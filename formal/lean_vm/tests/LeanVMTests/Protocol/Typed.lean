@@ -37,8 +37,8 @@ import LeanVM.Parameters.Whir
 import LeanXmss.Scheme
 import Security.LeanSphincs
 import LeanDa.Scheme
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Functional.Fast.QuadExt
+import Functional.Fast.FieldWords
 import LeanVM.Facts.Verifier
 import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith

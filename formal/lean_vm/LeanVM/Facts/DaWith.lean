@@ -11,8 +11,8 @@ module
 public import Security.LeanVmGuest
 public import LeanDa.Scheme
 public import Functional.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 public import LeanDa.WithHashBridge
 public import LeanVM.Guest.WithHash
 

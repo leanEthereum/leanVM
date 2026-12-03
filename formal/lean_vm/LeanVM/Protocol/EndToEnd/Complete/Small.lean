@@ -11,8 +11,8 @@ import LeanVM.Protocol.EndToEnd.Completeness
 public import Security.LeanVm
 import LeanVM.Facts.Verifier
 import Functional.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Functional.Fast.QuadExt
+import Functional.Fast.FieldWords
 import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete

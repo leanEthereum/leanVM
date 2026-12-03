@@ -26,7 +26,7 @@ from collections import defaultdict
 from functools import lru_cache
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["Functional", "Security", "fast_fields", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"]
+PROJECTS = ["Functional", "Security", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"]
 IMPORT = re.compile(r"^(public\s+)?(meta\s+)?import\s+(all\s+)?(\S+)")
 
 

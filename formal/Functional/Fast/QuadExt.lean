@@ -1,5 +1,5 @@
 /-
-  FastFields.QuadExt
+  Functional.Fast.QuadExt
 
   The product of CompPoly's extension fields of degree two, unrolled: the four coefficient
   products and the reduced monomial, proved equal to `Ext.mul` and swapped in for compilation
@@ -28,7 +28,7 @@ The `@[csimp]` lemmas swap the instances `Ext.instMul`, `Ext.instAdd`, `Ext.inst
 (`rfl`), so that their products are `mulFast`. Nothing here transcribes a source.
 
 This is a candidate for CompPoly, imported by `Functional.Field` for the reason given in
-`FastFields.FieldWords`.
+`Functional.Fast.FieldWords`.
 -/
 
 namespace CompPoly.Extension.Ext

@@ -11,8 +11,8 @@ module
 public import LeanVM.Arithmetization.Completeness.Bus
 public import Functional.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 
 @[expose] public section
 

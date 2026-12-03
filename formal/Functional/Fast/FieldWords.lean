@@ -1,5 +1,5 @@
 /-
-  FastFields.FieldWords
+  Functional.Fast.FieldWords
 
   Multiplication in CompPoly's `GF(2^64)` on machine words: the carry-less product on `UInt64`
   words and the reduction by `x^64 = x^4 + x^3 + x + 1` as shifts, proved equal to `BF64.mul` and

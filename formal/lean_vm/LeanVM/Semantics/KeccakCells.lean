@@ -10,8 +10,8 @@ module
 public import LeanVM.Semantics.Lemmas
 public import Functional.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 import LeanVM.KernelRfl
 
 /-!

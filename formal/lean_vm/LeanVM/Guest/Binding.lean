@@ -12,8 +12,8 @@ public import LeanXmss.Scheme
 public import Security.LeanSphincs
 public import LeanDa.Scheme
 public import Functional.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.KeccakHash
 public import LeanVM.Facts.ClaimBytes

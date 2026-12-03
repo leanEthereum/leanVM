@@ -23,8 +23,8 @@ import LeanVM.Protocol.Rpm.Paths
 import LeanVM.Facts.Verifier
 import LeanVM.Protocol.Verifier.Load
 import Functional.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Functional.Fast.QuadExt
+import Functional.Fast.FieldWords
 import Common.Keccak
 public import Common.Lanes
 

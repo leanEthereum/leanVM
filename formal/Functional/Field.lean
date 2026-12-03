@@ -3,8 +3,8 @@ module
 public import Functional.Keccak
 public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Extension
-public import FastFields.FieldWords
-public import FastFields.QuadExt
+public import Functional.Fast.FieldWords
+public import Functional.Fast.QuadExt
 public import Functional.Fast.Keccak
 public import Functional.Lemmas.FieldModulus
 

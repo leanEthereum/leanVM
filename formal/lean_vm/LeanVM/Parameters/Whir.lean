@@ -10,8 +10,8 @@ module
 public import Functional.Verifier.Lib
 public import LeanVM.Facts.Verifier
 public import Functional.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 
 /-!
 # The structure of the WHIR parameters

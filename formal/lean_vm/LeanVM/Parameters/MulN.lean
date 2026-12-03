@@ -13,7 +13,7 @@ public import LeanVM.Parameters.Field
 
 The kernel evaluates a product of `K` bit by bit, through `BitVec` and a well-founded fold.
 `mulN` is the product on the words of `K` as `ℕ`, by the loop of `BF64.mulShift`
-(`FastFields.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`): `mulShiftN`,
+(`Functional.Fast.FieldWords`) on `ℕ` operations the kernel evaluates natively (`ofBits_mulN`): `mulShiftN`,
 and for the kernel `mulShiftK`, the same loop by the recursor on the native operations themselves
 (`mulShiftK_eq`). -/
 

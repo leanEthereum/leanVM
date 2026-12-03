@@ -8,8 +8,8 @@
 module
 
 public import Functional.Field
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 public import LeanVM.GetElemDecide
 import Mathlib.Tactic.LinearCombination
 

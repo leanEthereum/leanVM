@@ -12,7 +12,7 @@ public import Functional.Field
 # Powers of `g`, compiled
 
 `addressOfIndex e = g ^ e` compiles as CompPoly's `npow`, whose products are bit-vector folds
-(`FastFields.FieldWords` restates the product and the instances, not `npow`). `gpowFast` is `g ^ e`
+(`Functional.Fast.FieldWords` restates the product and the instances, not `npow`). `gpowFast` is `g ^ e`
 by square-and-multiply on `K`'s product, which compiles as the word-level one (`gpowFast_eq`).
 -/
 

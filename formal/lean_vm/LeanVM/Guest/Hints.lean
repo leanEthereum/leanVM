@@ -13,8 +13,8 @@ public import LeanVM.Guest.Batch.Def
 public import LeanXmss.Scheme
 public import LeanDa.Scheme
 public import Functional.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+public import Functional.Fast.QuadExt
+public import Functional.Fast.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Guest.Word

@@ -9,8 +9,8 @@ module
 import Functional.Verifier.Lib
 import LeanVM.Facts.Verifier
 import Functional.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Functional.Fast.QuadExt
+import Functional.Fast.FieldWords
 import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field

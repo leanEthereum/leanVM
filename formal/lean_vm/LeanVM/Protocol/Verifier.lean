@@ -10,8 +10,8 @@ module
 public import Functional.Verifier.Lib
 import LeanVM.Facts.Verifier
 import Functional.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Functional.Fast.QuadExt
+import Functional.Fast.FieldWords
 
 /-!
 # The verifier on its files

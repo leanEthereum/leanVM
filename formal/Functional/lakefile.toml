@@ -13,12 +13,6 @@ name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
 rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
 
-# Proved `@[csimp]` lemmas that compile `K` and `E` arithmetic on machine words, which
-# `Functional.Field` imports so that the definitions are compiled with them.
-[[require]]
-name = "fast_fields"
-path = "../fast_fields"
-
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
@@ -28,7 +22,8 @@ rev = "v4.36.0"
 # The functional specification: what an implementation of leanVM computes. The files are
 # `Functional/*.lean` (modules `Functional.<Name>`), the verifier's pieces `Functional/Verifier/*.lean`,
 # the honest prover's `Functional/Prover/*.lean`, the generated guest data `Functional/Data/*.lean`,
-# the proved `@[csimp]` lemmas `Functional/Fast/*.lean` that make the compiled Keccak-f fast, and the
+# the proved `@[csimp]` lemmas `Functional/Fast/*.lean` that make the compiled Keccak-f and the fields'
+# arithmetic fast (`Functional.Field` imports them, so the definitions are compiled with them), and the
 # proofs of the laws the definitions need `Functional/Lemmas/*.lean`; the package directory is
 # `Functional/`, so the sources are found from its parent.
 [[lean_lib]]

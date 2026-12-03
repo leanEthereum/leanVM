@@ -13,8 +13,8 @@ import Security.LeanVm
 import Common.Transfer
 import LeanVM.Facts.Verifier
 import Functional.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
+import Functional.Fast.QuadExt
+import Functional.Fast.FieldWords
 import Common.Prob
 public import LeanVM.Protocol.WithHash
 import Common.ByteArray

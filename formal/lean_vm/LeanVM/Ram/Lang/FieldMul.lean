@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.Lang
-public import FastFields.FieldWords
+public import Functional.Fast.FieldWords
 
 /-!
 # The product in `GF(2^64)` on the machine
