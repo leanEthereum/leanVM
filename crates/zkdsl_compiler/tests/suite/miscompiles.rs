@@ -77,6 +77,11 @@ fn ill_formed_calls_are_rejected_when_lowered() {
             "@inline\ndef f(s: StackBuf(2)):\n    return s[0]\n\ndef main():\n    t = StackBuf(3)\n    t[0] = 1\n    r = f(t)\n    return\n",
             "is a StackBuf(2), got a StackBuf(3)",
         ),
+        // Built every copy before lowering any, with no bound on the count.
+        (
+            "def main():\n    x = 1\n    for i in unroll(0, 1048577):\n        x = x + 1\n    return\n",
+            "at most 1048576 copies",
+        ),
         // Collected one word per integer, and the failed allocation aborted the process.
         (
             "def main():\n    out = StackBuf(13)\n    keccak_cells([0 for k in unroll(0, 1048577)], out)\n    return\n",
