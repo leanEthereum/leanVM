@@ -1,6 +1,6 @@
 //! The compiled aggregation guest as Lean data (paths here are relative to `lean_vm/`). The
 //! statement's `Statement/Data/Bytecode*.lean`: the guest's code from pc `0` as blocks of at most
-//! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors, an operand `i` as `a i`
+//! `CHUNK` instructions (`Data.blocks`), written with the ISA's constructors (`lean_op`), an operand `i` as `a i`
 //! and a `SET` immediate as `k k0 k1` (its limbs), which `LeanVM.Guest.guestProgram`
 //! (`Statement/LeanVmGuest.lean`) joins. The proofs' `LeanVM/Guest/Data/Offsets*.lean`: the same
 //! blocks in offset form, read off the statement's by `offset_blocks`, so that no proof evaluates a
@@ -38,20 +38,22 @@ pub const CHUNK: usize = 2048;
 /// A chunk module closes after the chunk that takes it past this many instructions.
 const MODULE: usize = 16384;
 
+/// An instruction as a Lean `LeanIsaInstruction`, every constructor by its full name: a dot-constructor (`.xor`) in
+/// a list literal waits for the element type to elaborate, a full name elaborates at once, to the same term.
 pub fn lean_op(op: &Op) -> String {
     match *op {
-        Op::Xor { a, b, c } => format!(".xor (a {a}) (a {b}) (a {c})"),
-        Op::Mul { a, b, c } => format!(".mulNative (a {a}) (a {b}) (a {c})"),
-        Op::Set { o, k } => format!(".setConstant (a {o}) (k {} {})", k.c0, k.c1),
+        Op::Xor { a, b, c } => format!("LeanIsaInstruction.xor (a {a}) (a {b}) (a {c})"),
+        Op::Mul { a, b, c } => format!("LeanIsaInstruction.mulNative (a {a}) (a {b}) (a {c})"),
+        Op::Set { o, k } => format!("LeanIsaInstruction.setConstant (a {o}) (k {} {})", k.c0, k.c1),
         Op::Deref { o1, o2, o3, mode } => {
             let mode = match mode {
                 DerefMode::Cell => "cell",
                 DerefMode::Pc => "pc",
                 DerefMode::Fp => "fp",
             };
-            format!(".deref (a {o1}) (a {o2}) (a {o3}) .{mode}")
+            format!("LeanIsaInstruction.deref (a {o1}) (a {o2}) (a {o3}) DerefMode.{mode}")
         }
-        Op::Jump { oc, od, of } => format!(".jump (a {oc}) (a {od}) (a {of})"),
+        Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak {
             m: [m0, m1, m2, m3],
             tail,
@@ -68,7 +70,7 @@ pub fn lean_op(op: &Op) -> String {
                 OutCells::All => "all",
             };
             format!(
-                ".keccak ![a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) {in_odd} {out_odd} .{out_cells}"
+                "LeanIsaInstruction.keccak ![a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) {in_odd} {out_odd} KeccakOutputCells.{out_cells}"
             )
         }
     }

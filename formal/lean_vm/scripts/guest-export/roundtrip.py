@@ -18,8 +18,9 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 
 
 def offset_form(line):
-    """The statement's `.xor (a i) (a j) (a l)`, `.setConstant (a o) (k k0 k1)`, ... in offset syntax:
-    `.xor i j l`, `.set o k0 k1`, ..."""
+    """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
+    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ..."""
+    line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells)\.", ".", line)
     line = re.sub(r"!\[a (\d+), a (\d+), a (\d+), a (\d+)\]", r"\1 \2 \3 \4", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
