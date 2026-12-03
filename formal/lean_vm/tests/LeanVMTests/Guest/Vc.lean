@@ -546,6 +546,18 @@ open LeanVM.Guest.Check in
 noncomputable def bookOf (f : CompiledFunction) : Book :=
   ((exec F0 f).segs.flatMap fun s ↦ s.items.filterMap Item.atom?).foldl addFact .nil
 
+open LeanVM.Guest.Check in
+/-- `foldl addFact` for the kernel: each book forced (`Trie.seq`) before the next atom is filed,
+so that no chain of unevaluated books builds up. -/
+noncomputable def fileAll (as : List Exec.Atom) : Book → Book :=
+  List.rec (motive := fun _ ↦ Book → Book) id (fun a _ r B ↦ (addFact B a).seq r) as
+
+open LeanVM.Guest.Check in
+theorem fileAll_eq (as : List Exec.Atom) (B : Book) : fileAll as B = as.foldl addFact B := by
+  induction as generalizing B with
+  | nil => rfl
+  | cons a as ih => exact (Trie.seq_eq _ _).trans (ih _)
+
 /-- `shared_selector_tables`, compiled. -/
 abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
 
@@ -561,12 +573,13 @@ open LeanVM.Guest.Check in
 theorem r_g_bound : selBound (bookOf selTabs) selFuel 21 = some 4 := by decide +kernel
 
 open LeanVM.Guest.Check in
-set_option maxRecDepth 100000 in
-/-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once. -/
+/-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
+by `fileAll`. -/
 private theorem rem_g_bounds :
     selBound (bookOf verifyKeccak) selFuel 52 = some 8 ∧
       selBound (bookOf verifyKeccak) selFuel 45 = some 2 ∧
       selBound (bookOf verifyKeccak) selFuel 44 = none := by
+  rw [bookOf, ← fileAll_eq]
   decide +kernel
 
 open LeanVM.Guest.Check in
