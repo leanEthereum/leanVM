@@ -16,8 +16,10 @@
   **`Pre`.** The slot 8-aligned, in a window, on the caller's stack or in a block in use (`SlotH`, F's; `Ok` is
   stored before both tables are freed, harmless: a free writes only inside its block). The bytecode's 64-byte
   header readable across the allocations (`ReadAtH`: `verify_bus_balance` passes `layout.bytecode`), `BytecodeAtH`
-  owning `bbs`, each block in use and 8-aligned (its words and positions are read with aligned loads). The
-  point a slice (`ESliceH`) kept by the call (`KeptH`), as `EqKernelC` asks.
+  owning `bbs`, each block in use and 8-aligned (its words and positions are read with aligned loads), its `len`
+  below `2^64` (`BytecodeAtH` gives only the word `len mod 2^64`, which the size check compares; `Bytecode::new`'s
+  `len` is its word count, `newRust_len_lt`). The point a slice (`ESliceH`) kept by the call (`KeptH`), as
+  `EqKernelC` asks.
 
   **`Post`.** No panic, and the Model's `Result` at the slot (`ResultEAt`); the live set as it was (`ScopedXTH`).
 
@@ -51,12 +53,12 @@ def evaluateP (bc : Model.BytecodeRust) (n : Nat) : Nat :=
   if n < 64 ∧ bc.len = 2 ^ n then eqKernelP (lowLog n) + eqKernelP (n - lowLog n) else 0
 
 /-- **The precondition**: the slot (`SlotH`); the bytecode `bc` at `a1` (`ReadAtH` header, `BytecodeAtH` owning
-`bbs`, each block in use and 8-aligned); the point `pt` (`ESliceH`, `KeptH`). -/
+`bbs`, each block in use and 8-aligned, `len` below `2^64`); the point `pt` (`ESliceH`, `KeptH`). -/
 def EvaluatePre (env : EnvH) (bc : Model.BytecodeRust) (bbs : List Hole) (pt : List E) (live : List Hole) (_τ : Nat)
     (regs : Reg → Word) (m : MachineState) : Prop :=
   SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
     ReadAtH live (regs .x2) (regs .x11) GenF.Layouts.Bytecode.byteSize ∧ BytecodeAtH m (regs .x11) bc bbs ∧
-    (∀ b ∈ bbs, b ∈ live ∧ b.addr % 8 = 0) ∧ ESliceH env (regs .x2) (regs .x12) (regs .x13) pt m ∧
+    bc.len < 2 ^ 64 ∧ (∀ b ∈ bbs, b ∈ live ∧ b.addr % 8 = 0) ∧ ESliceH env (regs .x2) (regs .x12) (regs .x13) pt m ∧
     KeptH env live [] (regs .x2) (regs .x12) (GenF.Layouts.E.byteSize * pt.length)
 
 /-- **The panic**: the size check passes, and a position in a block the zip with the high table reaches lies at or

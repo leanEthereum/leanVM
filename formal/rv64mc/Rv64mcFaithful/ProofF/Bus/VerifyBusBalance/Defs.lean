@@ -40,7 +40,8 @@
   readable and kept (`ReadAtH`, `KeptH`: the code reads it at labels 2447, 2742, 2782, after allocating), each block
   in use and 8-aligned; every framework size and every block's `log_rows` at most the push depth (closure 3's
   `SelectorsC` asks it of the pull and count layouts' placements, map finding 3, R1-5; true of `build_layout`'s);
-  the bytecode `bc` at the layout's `bytecode` word (`BytecodeAtH`, owning `bbs`), likewise.
+  the bytecode `bc` at the layout's `bytecode` word (`BytecodeAtH`, owning `bbs`), likewise, its `len` below
+  `2^64` (`EvaluatePre` asks it; `newRust_len_lt` gives it of `Bytecode::new`'s).
   The layout, the bytecode and their blocks apart from the slot and the transcript, which the code writes first
   (`BusR`'s apartness).
 
@@ -272,7 +273,7 @@ def VerifyBusBalancePre (env : EnvH) (l : Model.LayoutRust) (bc : Model.Bytecode
     -- the push depth positive: the GKR's depth-0 path (645 to 2097) is dead (review R3-4)
     0 < (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth ∧
     -- the bytecode
-    BytecodeAtH m (bcAddr m (regs .x11)) bc bbs ∧
+    BytecodeAtH m (bcAddr m (regs .x11)) bc bbs ∧ bc.len < 2 ^ 64 ∧
     ReadAtH live (regs .x2) (bcAddr m (regs .x11)) GenF.Layouts.Bytecode.byteSize ∧
     KeptH env live [] (regs .x2) (bcAddr m (regs .x11)) GenF.Layouts.Bytecode.byteSize ∧
     (∀ b ∈ bbs, b ∈ live ∧ b.addr % 8 = 0) ∧

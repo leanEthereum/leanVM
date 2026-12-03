@@ -63,6 +63,23 @@ The review accepted this change (`review-wb2-r5-recheck.md`, addendum); its note
 
 `NextScalarsC'`, `Bus/Pending.lean`'s copy of T's contract, is deleted: faithful now has `NextScalarsC` (`Shared/Contracts/Transcript.lean`, textually identical) at the image (`Transcript.NextScalars.total_image`), so the three exclusions of the allocation check that rested on the copy rest on a proved contract.
 
+### `EvaluatePre` and `VerifyBusBalancePre` bound the bytecode's `len` (coordinator's decision (b))
+
+The Evaluate worker found `EvaluateC` false as frozen. `BytecodeAtH` (P1's, `BytecodeNew/Cut.lean`) states only `M.getMem (res + 24) = BitVec.ofNat 64 bc.len`, and nothing bounds `bc.len`. `evaluate`'s size check (labels 16 to 19) compares that word with `1 << (n & 63)`. At `bc = ⟨2^64 + 1, [], []⟩` and the empty point, the word is `1 = 1 << 0`: the code takes the `Ok` path and stores tag `0`. Meanwhile `evaluateRust` is `none`, since `bc.len ≠ 2^0`, so `EvaluatePost` asks for the `Err` tag. `verify_bus_balance` passes its bytecode through the same `BytecodeAtH`, and `EvalCall.pre` carries `EvaluatePre`, so its `Pre` needed the bound too.
+
+The change: `bc.len < 2 ^ 64` right after `BytecodeAtH` in both `EvaluatePre` and `VerifyBusBalancePre`, with each docstring updated. Not (a), a bound inside `BytecodeAtH`: that would reopen `Bytecode::new`'s closed P1 proof.
+
+Evidence:
+- `Bus/Obligations/NewLen.lean`, `newRust_len_lt`: `newRust words = some bc → bc.len < 2 ^ 64`. The proof uses `newRust`'s own shape check, `len = n <<< 4` with `n ≤ 2^30`. `walk` gets the conjunct from `Bytecode::new`'s `some` arm and this lemma, with no memory reasoning.
+- The same file, `evaluate_len_cex`, kernel-checked at the counterexample's values. It shows four things:
+  - the header word equals `1#64 <<< (0 &&& 63)`, which label 19 compares;
+  - `evaluateRust bc [] = none`;
+  - `EvaluatePost bc []` refuses every final state whose slot holds the `Ok` tag;
+  - `¬ bc.len < 2 ^ 64`.
+  It is a statement-level check, not a machine run as `DeallocateCex` is: `evaluate`'s run calls `eq_kernel`, `clmul` and `deallocate`.
+- Both lemmas build with rc 0. Axioms: `[propext, Classical.choice, Quot.sound]`.
+- Twins: `VerifyBusBalanceC`'s pre twin has the field `bytecode_len`, and `EvaluateC.pre` checks the length too. Both are vacuous by construction, because the twin's `len` is the 64-bit header word. The coordinator accepted `evaluate_len_cex` as the unit check in place of a mutation.
+
 ## Proofs at the image
 
 Every image theorem below carries the axiom pin `propext, Classical.choice, Quot.sound` (`#guard_msgs in #print axioms`), and its module built with rc 0 on the commit named. Heartbeats are measured with `set_option Elab.async false in #count_heartbeats in` on a scratch copy; every executor-run declaration is under 1M.

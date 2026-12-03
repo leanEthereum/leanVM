@@ -625,6 +625,9 @@ class EvaluateC(Contract):
         if not readable(c, a1, 64):
             return 'bytecode header'
         ln, blocks, bbs = bytecode_at(c, a1)
+        # `bc.len < 2 ^ 64` holds of the header word `ln`; `evaluate_len_cex` is the state the Lean conjunct excludes
+        if not ln < 1 << 64:
+            return 'bytecode len'
         if not all(block_live(c, b) and b[0] % 8 == 0 for b in bbs):
             return 'bytecode blocks'
         if n and not (a2 % 8 == 0 and in_window(a2, 16 * n) and kept(c, a2, 16 * n)):

@@ -308,6 +308,9 @@ def pre_fields(cap, s, x, live):
     out.append(('blocks_le_depth', all(b['log_rows'] <= d for b in s.lo['push'] + s.lo['pull'] + s.lo['count'])))
     out.append(('depth_pos', 0 < d))
     out.append(('bytecode', len(set(s.bbs)) == len(s.bbs)))
+    # `bc.len < 2 ^ 64`: the twin's `len` is the header word, so this holds of every state it builds; the Lean
+    # conjunct is what excludes `evaluate_len_cex`'s bytecode (`Bus/Obligations/NewLen.lean`).
+    out.append(('bytecode_len', cap.peek(bcA + 24) < 1 << 64))
     out.append(('bytecode_read', read_at(cap, sp, bcA, 64, live)))
     out.append(('bytecode_kept', kept(cap, sp, bcA, 64, live)))
     out.append(('bytecode_blocks', all(b in live and b[0] % 8 == 0 for b in s.bbs)))
