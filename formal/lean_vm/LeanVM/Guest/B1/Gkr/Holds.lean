@@ -245,6 +245,39 @@ theorem vbgAts_at {n : ℕ} {a : Atom} (h : atOf vbgAts n = some a) :
   rw [← B2C.dropR_eq]
   exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans vbgAts_ok) _ (mem_of_atOf h)
 
+/-- The blocks the soundness proofs read off the body, by their position in it. -/
+noncomputable def vbgSlices : List (ℕ × List Stmt) :=
+  [(148, ((List.range 5).map fun k ↦
+        Stmt.atom (.copy (.n ((val% «verify_bus_gkr» "sp[0]") + k)) (.n k)))),
+   (153, (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 0 (val% «verify_bus_gkr» "x@1"))),
+   (158, (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 1 (val% «verify_bus_gkr» "x@2"))),
+   (165, [.atom (.assertNe (.n (val% «verify_bus_gkr» "s14#1")) (.n (val% «verify_bus_gkr» "s14#2")) (.n (val% «verify_bus_gkr» "s14#3")))]),
+   (185, (((List.range 32).map fun e ↦
+      [Stmt.atom (.const (.n (140 + 3 * e)) (word (2 ^ ((e + 1) % 2)) 0)),
+        .atom (.load (.n (140 + 3 * e)) (.n (val% «verify_bus_gkr» "depth_odd")) (e + 1)),
+        .atom (.const (.n (141 + 3 * e)) (word (2 ^ (e / 8)) 0)),
+        .atom (.load (.n (141 + 3 * e)) (.n (val% «verify_bus_gkr» "four_bounds")) (e + 1)),
+        .atom (.const (.n (142 + 3 * e)) (word (2 ^ ((e / 2) % 4)) 0)),
+        .atom (.load (.n (142 + 3 * e)) (.n (val% «verify_bus_gkr» "four_rem")) (e + 1))]).flatten)),
+   (417, [.callIf (.n (val% «verify_bus_gkr» "s36#1")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"),
+        .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")]]),
+   (419, ((List.range 3).map fun k ↦
+      [Stmt.atom (.load (.n ((val% «verify_bus_gkr» "s38.u0.s0#0") + k)) (.n (val% «verify_bus_gkr» "last")) (6 + k)),
+        .atom (.load (.n ((val% «verify_bus_gkr» "s38.u0.s0#0") + k)) (.n (val% «verify_bus_gkr» "leaves")) k)]).flatten),
+   (425, ((List.range 5).map fun k ↦
+      Stmt.atom (.load (.n ((val% «verify_bus_gkr» "s39#0") + k)) (.n (val% «verify_bus_gkr» "last")) k)))]
+
+/-- Each block of `vbgSlices` is the body's at its position. -/
+private theorem vbgSlices_ok :
+    B2C.allR (fun p ↦ stmtsEqb p.2 ((B2C.dropR vbgPre p.1).take p.2.length)) vbgSlices = true := by
+  decide +kernel
+
+/-- A block of `vbgSlices` is the body's at its position. -/
+theorem vbgSlices_at {n : ℕ} {blk : List Stmt} (h : atOf vbgSlices n = some blk) :
+    stmtsEqb blk ((vbgPre.drop n).take blk.length) = true := by
+  rw [← B2C.dropR_eq]
+  exact List.all_eq_true.mp ((B2C.allR_eq _ _).symm.trans vbgSlices_ok) _ (mem_of_atOf h)
+
 /-- An atom of `vbgAts` holds. -/
 theorem vbg_holds_at {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ vbgPre True kret) {n : ℕ} {a : Atom} (ha : atOf vbgAts n = some a) :
@@ -274,15 +307,15 @@ theorem vbg_root (h : Stmt.HoldsList C rd σ vbgPre True kret) :
       σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[1]")) = 0 ∧ σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[2]")) = 0 ∧ σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[3]")) = 0 ∧ σ (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[4]")) = 0 := by
   have hnr := vbgPre_noRet
   have a : ∀ n (x : Atom), atOf vbgAts n = some x → x.Holds rd σ := fun _ _ hx ↦ vbg_holds_at h hx
-  have r0 := tb_holds_slice hnr h 153 (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 0 (val% «verify_bus_gkr» "x@1")) (by decide +kernel)
-  have r1 := tb_holds_slice hnr h 158 (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 1 (val% «verify_bus_gkr» "x@2")) (by decide +kernel)
+  have r0 := tb_holds_slice hnr h 153 (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 0 (val% «verify_bus_gkr» "x@1")) (vbgSlices_at rfl)
+  have r1 := tb_holds_slice hnr h 158 (fsNextT (.n (val% «verify_bus_gkr» "cursor@1")) 1 (val% «verify_bus_gkr» "x@2")) (vbgSlices_at rfl)
   rw [holds_fsNextT] at r0 r1
   obtain ⟨⟨l28, p28⟩, -⟩ := r0
   obtain ⟨⟨l33, p33⟩, -⟩ := r1
   have cp : ∀ k < 5, σ (.n ((val% «verify_bus_gkr» "sp[0]") + k)) = σ (.n k) := by
     intro k hk
     have := tb_holds_slice hnr h 148 ((List.range 5).map fun k ↦
-      Stmt.atom (.copy (.n ((val% «verify_bus_gkr» "sp[0]") + k)) (.n k))) (by decide +kernel)
+      Stmt.atom (.copy (.n ((val% «verify_bus_gkr» "sp[0]") + k)) (.n k))) (vbgSlices_at rfl)
     rw [tb_holdsList_mapAtoms] at this
     exact this k hk
   have q31 := a 156 (.copy (.n (val% «verify_bus_gkr» "vals[0]")) (.n (val% «verify_bus_gkr» "x@1"))) rfl
@@ -290,7 +323,7 @@ theorem vbg_root (h : Stmt.HoldsList C rd σ vbgPre True kret) :
   have q36 := a 161 (.copy (.n (val% «verify_bus_gkr» "vals[2]")) (.n (val% «verify_bus_gkr» "x@2"))) rfl
   have c37 := a 162 (.const (.n (val% «verify_bus_gkr» "s14#0")) (word 0 0)) rfl
   have a38 := a 163 (.add (.n (val% «verify_bus_gkr» "s14#1")) (.n (val% «verify_bus_gkr» "x@2")) (.n (val% «verify_bus_gkr» "s14#0"))) rfl
-  have n38 := vbg_holds_atom h (n := 165) (a := .assertNe (.n (val% «verify_bus_gkr» "s14#1")) (.n (val% «verify_bus_gkr» "s14#2")) (.n (val% «verify_bus_gkr» "s14#3"))) (by decide +kernel)
+  have n38 := tb_holds_atom hnr h 165 (.assertNe (.n (val% «verify_bus_gkr» "s14#1")) (.n (val% «verify_bus_gkr» "s14#2")) (.n (val% «verify_bus_gkr» "s14#3"))) (vbgSlices_at rfl)
   have c42 := a 167 (.const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[1]")) (word 0 0)) rfl
   have c43 := a 168 (.const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[2]")) (word 0 0)) rfl
   have c44 := a 169 (.const (.n (val% «verify_bus_gkr» "s15.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s3.t.s0#0[3]")) (word 0 0)) rfl
@@ -342,7 +375,7 @@ theorem vbg_tables (h : Stmt.HoldsList C rd σ vbgPre True kret) {depth : ℕ}
       .atom (.const (.n (141 + 3 * e)) (word (2 ^ (e / 8)) 0)),
       .atom (.load (.n (141 + 3 * e)) (.n (val% «verify_bus_gkr» "four_bounds")) (e + 1)),
       .atom (.const (.n (142 + 3 * e)) (word (2 ^ ((e / 2) % 4)) 0)),
-      .atom (.load (.n (142 + 3 * e)) (.n (val% «verify_bus_gkr» "four_rem")) (e + 1))]).flatten) (by decide +kernel)
+      .atom (.load (.n (142 + 3 * e)) (.n (val% «verify_bus_gkr» "four_rem")) (e + 1))]).flatten) (vbgSlices_at rfl)
   rw [tb_holdsList_flatten_range _ _ (fun _ => rfl)] at ht
   have hdt := ht (depth - 1) (by omega)
   simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true,
@@ -566,10 +599,10 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32)
       LoadHolds Lm.read (σ (.n (val% «verify_bus_gkr» "layers"))) (10 * depth + k) w := fun k w hw => by
     rw [e413, loadHolds_mul_gen_pow] at hw; exact hw
   have hcs := tb_holds_slice hnr h 425 ((List.range 5).map fun k ↦
-    Stmt.atom (.load (.n ((val% «verify_bus_gkr» "s39#0") + k)) (.n (val% «verify_bus_gkr» "last")) k)) (by decide +kernel)
+    Stmt.atom (.load (.n ((val% «verify_bus_gkr» "s39#0") + k)) (.n (val% «verify_bus_gkr» "last")) k)) (vbgSlices_at rfl)
   have hvs := tb_holds_slice hnr h 419 ((List.range 3).map fun k ↦
     [Stmt.atom (.load (.n ((val% «verify_bus_gkr» "s38.u0.s0#0") + k)) (.n (val% «verify_bus_gkr» "last")) (6 + k)),
-      .atom (.load (.n ((val% «verify_bus_gkr» "s38.u0.s0#0") + k)) (.n (val% «verify_bus_gkr» "leaves")) k)]).flatten (by decide +kernel)
+      .atom (.load (.n ((val% «verify_bus_gkr» "s38.u0.s0#0") + k)) (.n (val% «verify_bus_gkr» "leaves")) k)]).flatten (vbgSlices_at rfl)
   rw [tb_holdsList_mapAtoms] at hcs
   rw [tb_holdsList_flatten_range _ _ (fun _ => rfl)] at hvs
   simp only [Atom.Holds] at hcs
@@ -587,7 +620,7 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32)
   -- the point's copy
   obtain ⟨-, h7⟩ := tb_holds_callIf hnr h 417 (.n (val% «verify_bus_gkr» "s36#1")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr» "s36#2"), .n (val% «verify_bus_gkr» "g_bus_mu"),
       .n (val% «verify_bus_gkr» "zeta"), .n (val% «verify_bus_gkr» "final_point_row")]
-    (by decide +kernel)
+    (vbgSlices_at rfl)
   have hne7 : σ (.n (val% «verify_bus_gkr» "s36#1")) ≠ 0 := by
     rw [a425, c424, hg]
     intro h0

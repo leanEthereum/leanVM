@@ -83,14 +83,16 @@ theorem rtFour_check : ∀ i < 12,
       true := by
   decide +kernel
 
-/-- The atom of `l` at position `n`, on the recursors, which the elaborator reduces in a step an entry. -/
-noncomputable def atOf (l : List (ℕ × Atom)) (n : ℕ) : Option Atom :=
-  List.rec (motive := fun _ ↦ Option Atom) none (fun p _ r ↦ Bool.rec r (some p.2) (Nat.beq p.1 n)) l
+/-- The entry of `l` at position `n`, on the recursors, which the elaborator reduces in a step an
+entry. -/
+noncomputable def atOf {α : Type} (l : List (ℕ × α)) (n : ℕ) : Option α :=
+  List.rec (motive := fun _ ↦ Option α) none (fun p _ r ↦ Bool.rec r (some p.2) (Nat.beq p.1 n)) l
 
-theorem mem_of_atOf : ∀ {l : List (ℕ × Atom)} {n : ℕ} {a : Atom}, atOf l n = some a → (n, a) ∈ l
+theorem mem_of_atOf {α : Type} :
+    ∀ {l : List (ℕ × α)} {n : ℕ} {a : α}, atOf l n = some a → (n, a) ∈ l
   | [], _, _, h => nomatch h
   | (k, b) :: l, n, a, h => by
-    change Bool.rec (motive := fun _ ↦ Option Atom) (atOf l n) (some b) (Nat.beq k n) = some a at h
+    change Bool.rec (motive := fun _ ↦ Option α) (atOf l n) (some b) (Nat.beq k n) = some a at h
     cases hk : Nat.beq k n
     · rw [hk] at h
       exact List.mem_cons_of_mem _ (mem_of_atOf h)
