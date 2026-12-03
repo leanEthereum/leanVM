@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Print a compact Markdown summary of the `formal/lean_sig_asm` trusted surface and check status.
-# Designed for `$GITHUB_STEP_SUMMARY` in `.github/workflows/lean.yml` and local inspection.
+# Designed for `$GITHUB_STEP_SUMMARY` in `.github/workflows/sphincs-asm-proofs.yml` and local inspection.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -50,6 +50,16 @@ axiom_summary() {
 x64_ax=$(axiom_summary "${RUNNER_TEMP:-}/axioms_x64.txt")
 arm_ax=$(axiom_summary "${RUNNER_TEMP:-}/axioms_arm.txt")
 
+# `kernel-replay.sh`'s output, as the workflow records it, ends with `replayed N modules` only on success.
+replay_file="${RUNNER_TEMP:-}/kernel_replay.txt"
+if [[ ! -f "$replay_file" ]]; then
+  replay_status="not recorded"
+elif replayed=$(grep -E '^replayed [0-9]+ modules$' "$replay_file"); then
+  replay_status="pass ($replayed)"
+else
+  replay_status="FAIL"
+fi
+
 cat <<EOF
 ### leanSPHINCS Assembly Formalization Summary
 
@@ -64,6 +74,7 @@ cat <<EOF
 | \`lakefile-scan.py\` | $lake_status |
 | \`statement-scan.py --codeowners\` | $stmt_status |
 | End-theorem axioms (x86-64 / AArch64) | $x64_ax / $arm_ax |
+| \`kernel-replay.sh\` (\`formal/elf\`, \`formal/lean_sig_asm\`) | $replay_status |
 
 | Pinned assembly | SHA-256 (prefix) |
 | --- | --- |
