@@ -53,7 +53,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Multilinear.Scaler.New` | F | 2 | 293 | 3 | alloc | `ScalerNewC` (`Multilinear/ScalerNew/Defs`) | closed | `Multilinear.ScalerNew.total_image` | env | `5c46d990e` |
 | `Verifier.Field.Scaled.Mul` | F | 2 | 290 | 0 | none | `ScaledMulC` (`Field/ScaledMul/Defs`) | closed | `Field.ScaledMul.total_image` | env | `41e3b5c64` |
 | `Verifier.Field.E.SumChainIntoIterEIntoIterE` | F | 2 | 77 | 2 | consume | `ESumChainC` (`Shared/Contracts/Field`) | closed | `Field.ESumChain.total_image` | env | `9c9a48105` |
-| `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (`Shared/Contracts/Multilinear`; Pre fixed at `3c23e7f477`) | fuzzed |  |  |  |
+| `Verifier.Multilinear.StackOffsets` | F | 3 | 137 | 6 | alloc | `StackOffsetsC` (`Shared/Contracts/Multilinear`; Pre fixed at `3c23e7f477`) | closed | `Multilinear.StackOffsets.total_image` | env (`hae`: the image's allocator) |  |
 | `Core.Ptr.DropGlueVecTStackWeightEE` | F | 3 | 102 | 7 | consume | `StackClaimsDropC` (`Drop/DropGlueVecStackClaimsDefs`; `StackWeightAtH` over T's `RingWeightAtH`, pending in `Shared/Repr/PendingRingWeight`) | fuzzed |  |  |  |
 | `Verifier.Multilinear.Placement.EqAbove` | F | 3 | 102 | 1 | scoped | `EqAboveC` (`Shared/Contracts/Multilinear`; Pre excludes `variables > len`, owed below) | fuzzed |  |  |  |
 | `Verifier.Field.Powers` | F | 3 | 154 | 2 | alloc | `PowersC` (`Shared/Contracts/Field`) | closed | `Field.Powers.total_image` | env (`clmul`'s class mask in `env.data`) | `9c35ba1f04` |
