@@ -25,7 +25,7 @@
   * `dropPost_perm`, `nodup_own_of_perm`, and `bbB_perm_of`, `layoutB_perm_of`, `formsB_perm_of` at `a.toNat`
 -/
 
-import Rv64mcFaithful.ProofF.Drop.DropGlueLayoutDefs
+import Rv64mcFaithful.ProofF.Shared.Repr.DropBlocks
 import Rv64mcFaithful.ProofF.Shared.Repr.Layout
 
 namespace Rv64mc.ProofF.Layout.DropBridge

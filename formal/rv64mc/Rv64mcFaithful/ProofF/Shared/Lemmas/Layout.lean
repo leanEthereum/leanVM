@@ -31,7 +31,7 @@
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Layout
 import Rv64mcFaithful.ProofF.Heap.Step
-import Rv64mcFaithful.ProofF.Keccak.Segments
+import Rv64mcFaithful.ProofF.Shared.Repr.KeccakShape
 
 namespace Rv64mc.ProofF.Layout
 

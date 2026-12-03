@@ -24,57 +24,16 @@
 
   ## Main definitions
 
-  * `hcap`, `hptr`, `hlen`, `seqB`, `vecB`, `usizeB`, `formB`, `formsB`, `vvB`
-  * `formOk`, `formsOk`, `vvOk`, `HdrAt`, `DropPre`, `DropPost`, `DropSpecT`
+  * `HdrAt`, `DropPre`, `DropSpecT` (the block lists `vvB` and the rest, `vvOk` and `DropPost`:
+    `Shared/Repr/DropBlocks.lean`)
 -/
 
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
+import Rv64mcFaithful.ProofF.Shared.Repr.DropBlocks
 
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Alloc.Hyps (oldBlocks)
-
-/-- A `Vec`'s capacity, its header at `a`. -/
-def hcap (m : MachineState) (a : Nat) : Nat := memNat m a
-
-/-- A `Vec`'s pointer. -/
-def hptr (m : MachineState) (a : Nat) : Nat := memNat m (a + 8)
-
-/-- A `Vec`'s length. -/
-def hlen (m : MachineState) (a : Nat) : Nat := memNat m (a + 16)
-
-/-- The blocks of `n` elements of `sz` bytes from `c`, each element's (`f`) in order. -/
-def seqB (f : Nat → List Hole) (c sz : Nat) : Nat → List Hole
-  | 0 => []
-  | n + 1 => f c ++ seqB f (c + sz) sz n
-
-/-- The blocks a `Vec` of `sz`-byte elements at `a` owns: its elements', then its buffer. -/
-def vecB (sz : Nat) (f : Nat → List Hole) (m : MachineState) (a : Nat) : List Hole :=
-  seqB f (hptr m a) sz (hlen m a) ++ oldBlocks (hcap m a) (hptr m a) sz
-
-/-- A monomial `Vec<usize>`'s buffer. -/
-def usizeB (m : MachineState) (a : Nat) : List Hole := oldBlocks (hcap m a) (hptr m a) 8
-
-/-- A `Form`'s blocks: its terms' monomials, then the terms' buffer. -/
-def formB (m : MachineState) (a : Nat) : List Hole := vecB 40 (usizeB m) m a
-
-/-- A `Vec<Form>`'s blocks. -/
-def formsB (m : MachineState) (a : Nat) : List Hole := vecB 24 (formB m) m a
-
-/-- **A `Vec<Vec<Form>>`'s blocks**, in the order the drop frees them. -/
-def vvB (m : MachineState) (a : Nat) : List Hole := vecB 24 (formsB m) m a
-
-/-- A `Form`'s terms: the length at most the capacity. -/
-def formOk (m : MachineState) (a : Nat) : Prop := hlen m a ≤ hcap m a
-
-/-- A `Vec<Form>`: the length at most the capacity, every element a `Form`. -/
-def formsOk (m : MachineState) (a : Nat) : Prop :=
-  hlen m a ≤ hcap m a ∧ ∀ j < hlen m a, formOk m (hptr m a + 24 * j)
-
-/-- A `Vec<Vec<Form>>`: the length at most the capacity, every element a `Vec<Form>`. -/
-def vvOk (m : MachineState) (a : Nat) : Prop :=
-  hlen m a ≤ hcap m a ∧ ∀ k < hlen m a, formsOk m (hptr m a + 24 * k)
 
 /-- **Where the header lies**: 8-aligned, on the caller's stack (at or above `sp`) or inside a block in use that is
 not one of the blocks `B` the vector owns. The drop reads the capacity last, after freeing `B`. -/
@@ -86,9 +45,6 @@ within the capacities, the vector's blocks distinct and owned. -/
 def DropPre (live own : List Hole) (regs : Reg → Word) (m : MachineState) : Prop :=
   HdrAt live (vvB m (regs .x10).toNat) (regs .x2) (regs .x10).toNat ∧ vvOk m (regs .x10).toNat ∧
     (vvB m (regs .x10).toNat).Nodup ∧ ∀ b ∈ vvB m (regs .x10).toNat, b ∈ own
-
-/-- **The drop's relation to the live set** (R2-5): exactly the vector's blocks `B` removed, none left in use. -/
-def DropPost (live B live' : List Hole) : Prop := live' = live.diff B ∧ ∀ b ∈ B, b ∉ live'
 
 /-- **The total contract of `drop_glue::<Vec<Vec<Form>>>`**, with `need` bytes of stack, never stopping: from the
 vector at `a0` (`DropPre`) and the ghost allocator in memory (`HeapPre`), it returns with the allocator in memory

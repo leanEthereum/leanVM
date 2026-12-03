@@ -14,7 +14,8 @@
 
   ## Main definitions
 
-  * `tableB`, `layoutB`, `tableOk`, `layoutOk`, `LHdrAt`, `DropLayoutPre`, `DropLayoutSpecT`
+  * `LHdrAt`, `DropLayoutPre`, `DropLayoutSpecT` (`tableB`, `layoutB`, `tableOk`, `layoutOk`:
+    `Shared/Repr/DropBlocks.lean`)
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecBusBlockDefs
@@ -22,24 +23,6 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecBusBlockDefs
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Alloc.Hyps (oldBlocks)
-
-/-- **A `Table`'s blocks**: its padding row's buffer, then its push and pull `Vec<Vec<Form>>`s'. -/
-def tableB (m : MachineState) (t : Nat) : List Hole :=
-  oldBlocks (hcap m t) (hptr m t) 16 ++ vvB m (t + 24) ++ vvB m (t + 48)
-
-/-- **A `Layout`'s blocks**, in the order the drop frees them. -/
-def layoutB (m : MachineState) (a : Nat) : List Hole :=
-  vecB 80 (tableB m) m a ++ bbB m (a + 24) ++ bbB m (a + 48) ++ bbB m (a + 72) ++
-    oldBlocks (hcap m (a + 96)) (hptr m (a + 96)) 24 ++ oldBlocks (hcap m (a + 120)) (hptr m (a + 120)) 8
-
-/-- A `Table`'s flushes: each a `Vec<Vec<Form>>`. -/
-def tableOk (m : MachineState) (t : Nat) : Prop := vvOk m (t + 24) ∧ vvOk m (t + 48)
-
-/-- A `Layout`: its tables' length at most their capacity, each table's flushes, and the three bus sides. -/
-def layoutOk (m : MachineState) (a : Nat) : Prop :=
-  hlen m a ≤ hcap m a ∧ (∀ k < hlen m a, tableOk m (hptr m a + 80 * k)) ∧ bbOk m (a + 24) ∧ bbOk m (a + 48) ∧
-    bbOk m (a + 72)
 
 /-- **Where the `Layout`'s 192 bytes lie**: 8-aligned, on the caller's stack or inside a block in use that is not
 one of the blocks `B` the `Layout` owns. -/

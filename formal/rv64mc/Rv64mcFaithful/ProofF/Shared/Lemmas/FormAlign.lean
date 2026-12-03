@@ -8,7 +8,7 @@
   blocks, not of a buffer's pointer: an empty `Form` owns no block, so its dangling pointer is never constrained.
 
   B's `FormAtH` and `TermAtH` are a pending copy of track L's (`Shared/Repr/Layout.lean`), word for word
-  (`formAtH_iff`), so an L post's `FormAtH` is B's.
+  (`formAtH_iff`, in `Layout/FormEvalBridge.lean`), so an L post's `FormAtH` is B's.
 
   Moved from `Layout/FormAlign.lean`; the names keep its namespace, `Rv64mc.ProofF.Layout.FormAlign`.
 
@@ -16,10 +16,8 @@
 
   * `formEvalHeap`: the conjunct from `AllocAt` and `bs ⊆ live`
   * `formEvalHeap_of_perm`: the conjunct for the blocks an L post names
-  * `formAtH_iff`
 -/
 
-import Rv64mcFaithful.ProofF.Layout.FormEval.Defs
 import Rv64mcFaithful.ProofF.Shared.Repr.Layout
 
 namespace Rv64mc.ProofF.Layout.FormAlign
@@ -41,10 +39,6 @@ theorem formEvalHeap_of_perm {env : EnvH} {m : MachineState} {g : LHeap} {live' 
     (hA : AllocAt env.alloc m g live') (hp : live'.Perm (bufs ++ rest)) :
     ∀ b ∈ bufs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0 :=
   formEvalHeap hA fun _ hb => hp.mem_iff.2 (List.mem_append_left _ hb)
-
-/-- **B's pending `FormAtH` is L's.** -/
-theorem formAtH_iff {m : MachineState} {a : Word} {f : Form} {bs : List Hole} :
-    FormEval.FormAtH m a f bs ↔ Shared.FormAtH m a f bs := Iff.rfl
 
 /--
 info: 'Rv64mc.ProofF.Layout.FormAlign.formEvalHeap' depends on axioms: [propext]

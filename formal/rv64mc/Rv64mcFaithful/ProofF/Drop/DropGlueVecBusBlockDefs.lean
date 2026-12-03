@@ -11,7 +11,7 @@
 
   ## Main definitions
 
-  * `bbB`, `bbOk`, `DropBBPre`, `DropBBSpecT`
+  * `DropBBPre`, `DropBBSpecT` (`bbB`, `bbOk`: `Shared/Repr/DropBlocks.lean`)
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecFormDefs
@@ -19,13 +19,6 @@ import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecFormDefs
 namespace Rv64mc.ProofF.Drop.VecVecForm
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff
-
-/-- **A `Vec<BusBlock>`'s blocks**, in the order the drop frees them. -/
-def bbB (m : MachineState) (a : Nat) : List Hole := vecB 48 (formsB m) m a
-
-/-- A `Vec<BusBlock>`: the length at most the capacity, every `BusBlock`'s coordinates a `Vec<Form>`. -/
-def bbOk (m : MachineState) (a : Nat) : Prop :=
-  hlen m a ≤ hcap m a ∧ ∀ k < hlen m a, formsOk m (hptr m a + 48 * k)
 
 /-- **The drop's precondition**: `DropPre`'s, for `bbB` and `bbOk`. -/
 def DropBBPre (live own : List Hole) (regs : Reg → Word) (m : MachineState) : Prop :=
