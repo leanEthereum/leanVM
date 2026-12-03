@@ -15,7 +15,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Auto (AllocAtS GrowNew GrowHdr GrowHdrW)
 open Rv64mc.ProofF.Shared.Contracts (ClaimArrH capTo growsP claimCost extendP ExtendClaimsPre ExtendClaimsFail
-  StackPointPre stackPointP ESliceH)
+  StackPointPre stackPointP ESliceH capTo_room capTo_full)
 open Rv64mc.GenF.Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needE : Nat} {top : Word}
@@ -201,7 +201,7 @@ theorem Fx.hdr_apart (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs li
   rcases hs with ⟨h1, -⟩ | ⟨c, hc, hco, hc1, hc2⟩
   · exact .inr (by simp only [Hole.stop]; omega)
   · have hne : c ≠ b := by rintro rfl; exact hn.elim (· hc) (hco ·)
-    rcases Lay.live_disj hA (hlv c hc hco) hb hne with h | h
+    rcases Layout.live_disj hA (hlv c hc hco) hb hne with h | h
     · exact .inl (by simp only [Hole.stop] at h hc2; omega)
     · exact .inr (by simp only [Hole.stop] at h hc2 ⊢; omega)
 

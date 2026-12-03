@@ -36,7 +36,7 @@
 
   ## Main results
 
-  * `pro_saved`, `St.stk`, `St.keep`, `stackPointP_ge`, `not_room`, `offFree_mono`, `kept_slot`, `apart_blk`,
+  * `pro_saved`, `St.stk`, `St.keep`, `stackPointP_ge`, `not_room`, `kept_slot`, `apart_blk`,
     `post_keep`
 -/
 
@@ -149,14 +149,6 @@ theorem not_room {ae : AllocEnv} {τ n d : Nat} (ht : ae.top ≤ 0x78000000) (h 
   unfold Room
   rw [allocP_pos (by omega)] at h1
   omega
-
-/-- **`OffFree` for a live set that grows.** -/
-theorem offFree_mono {env : EnvH} {live lv : List Hole} {a : Word} {n : Nat} (h : OffFree env live a n)
-    (hl : ∀ b ∈ live, b ∈ lv) : OffFree env lv a n := by
-  rcases h with h | h | ⟨b, hb, h1, h2⟩
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr ⟨b, hl b hb, h1, h2⟩)
 
 /-- **A word the caller keeps, apart from the slot**, is outside the contract's write set with the slot. -/
 theorem kept_slot {env : EnvH} {live : List Hole} {regs : Reg → Word} {m0 : MachineState} {a : Word} {n : Nat}

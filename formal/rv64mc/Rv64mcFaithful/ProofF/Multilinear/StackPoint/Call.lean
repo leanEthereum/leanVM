@@ -191,7 +191,7 @@ theorem callC (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} {
           · exact .inl h
           rcases hoff with h' | h'
           · exact .inl h'
-          refine .inr ⟨?_, offFree_mono h' hlv⟩
+          refine .inr ⟨?_, h'.mono hlv⟩
           unfold Rv64mc.Spec.Transcript.Apart
           simp only [eB, vecB, GenF.Layouts.Vec.byteSize, GenF.Layouts.E.byteSize] at h ⊢
           omega

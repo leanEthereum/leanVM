@@ -17,7 +17,7 @@ namespace Rv64mc.ProofF.Multilinear.ExtendClaims
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.Multilinear.ExtendClaims.Lay (InBlocks)
+open Rv64mc.ProofF.Layout (InBlocks)
 open Rv64mc.GenF.Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 (Link)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {needE : Nat} {top : Word}
@@ -61,13 +61,6 @@ theorem heapW_sub {live own lv : List Hole} {XO Out : (Reg → Word) → Machine
   · have := hOut _ h; exact .inl ⟨this.1, by rw [h2]; exact this.2⟩
   · exact .inr (.inr (.inl h))
   · exact .inr (.inr (.inr ⟨h1, h3, fun ⟨b, hb, ho, hm⟩ => hp ⟨b, hlv b hb ho, List.not_mem_nil, hm⟩⟩))
-
-/-- **A word the loop keeps is kept by a callee** whose write set is within the loop's. -/
-theorem notW_sub {live own lv : List Hole} {XO Out : (Reg → Word) → MachineState → Word → Prop}
-    {R0 r : Reg → Word} {m0 M : MachineState} {top x : Word} (h2 : R0 .x2 = top) (hr2 : (r .x2).toNat ≤ top.toNat)
-    (hOut : ∀ y, Out r M y → env.stackLimit.toNat ≤ y.toNat ∧ y.toNat < top.toNat)
-    (hlv : ∀ b ∈ live, b ∉ own → b ∈ lv) (hk : ¬ HeapW env live own XO R0 m0 x) : ¬ HeapW env lv [] Out r M x :=
-  fun h => hk (heapW_sub h2 hr2 hOut hlv h)
 
 /-- **The heap's top after a call**, at most the entry's bound plus the drift: by `PostRel` where that fits the heap,
 else by the heap's end. -/

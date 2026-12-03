@@ -94,7 +94,7 @@ theorem Fx.pushed (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live 
   have kb : ∀ e ∈ lv, e ≠ b → (e ∉ live ∨ e ∈ own) → ∀ y : Word, e.Mem y.toNat →
       (m1.setMem (R .x8 + 16#64) (R .x18 + 1#64)).getMem y = M.getMem y := fun e he hne hn y hm => by
     obtain ⟨c1, c2, -⟩ := allocAt_block hA he
-    have hdj := Lay.live_disj hA he hbm hne
+    have hdj := Layout.live_disj hA he hbm hne
     have hap' := F.hdr_apart hA hlv he hn
     simp only [Disj, Hole.Mem, Hole.stop] at hm hdj hap'
     refine hF' y ?_
@@ -194,7 +194,7 @@ theorem Fx.pushed (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live 
     · exact .inl ⟨h.1, by rw [F.h2]; omega⟩
     · refine .inr (.inr (.inr ⟨by omega, by omega, fun ⟨e, he, ho, hm⟩ => ?_⟩))
       have hne : e ≠ b := fun h => by subst h; exact hbn.elim (· he) (ho ·)
-      have hdj := Lay.live_disj hA (hlv e he ho) hbm hne
+      have hdj := Layout.live_disj hA (hlv e he ho) hbm hne
       simp only [Disj, Hole.Mem, Hole.stop] at hm hdj
       omega
     · refine .inr (.inl ?_)

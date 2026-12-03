@@ -15,7 +15,8 @@ namespace Rv64mc.ProofF.Multilinear.ExtendClaims
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.Shared.Contracts (ClaimArrH capTo growsP claimCost extendP ExtendClaimsPre StackPointC)
+open Rv64mc.ProofF.Shared.Contracts (ClaimArrH capTo growsP claimCost extendP ExtendClaimsPre StackPointC
+  capTo_le_eq)
 open Rv64mc.GenF.Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needE : Nat} {top : Word}
@@ -67,7 +68,7 @@ theorem Fx.hs0 (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live own
       rw [toNat_add_ofNat (by omega)] at a1 a2
       rcases hx with h | h <;> omega
   have hcap : ∃ cap, m0.getMem (R0 .x10) = BitVec.ofNat 64 cap ∧ cs.length ≤ cap ∧ cap < 2 ^ 64 := by
-    obtain ⟨cap, -, -, hc, -, hle, hlt, -⟩ := Lay.VecAtH.arr hv
+    obtain ⟨cap, -, -, hc, -, hle, hlt, -⟩ := Layout.VecAtH.arr hv
     exact ⟨cap, by simpa using hc, hle, hlt⟩
   obtain ⟨cap, hc, hle, hlt⟩ := hcap
   have hm : memNat m0 (R0 .x10).toNat = cap := by

@@ -18,7 +18,7 @@ namespace Rv64mc.ProofF.Multilinear.ExtendClaims
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Shared.Contracts (ClaimArrH capTo growsP claimCost extendP ExtendClaimsPre HdrH)
-open Rv64mc.ProofF.Multilinear.ExtendClaims.Lay (InBlocks)
+open Rv64mc.ProofF.Layout (InBlocks)
 open Rv64mc.GenF.Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 (Link tmpl)
 
 /-- **An aligned readable range is in a window**, and below the stack limit or at or above `sp`. -/
@@ -88,7 +88,7 @@ theorem Fx.claimWin (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs liv
   rcases hne with h | ⟨-, hw, -⟩
   · subst h; simp at hj
   have : 48 * j + 48 ≤ 48 * claims.length := by omega
-  refine win_sub hw ?_ ?_ <;> rw [Lay.addN, toNat_add_ofNat (by omega)] <;> omega
+  refine win_sub hw ?_ ?_ <;> rw [Layout.addN, toNat_add_ofNat (by omega)] <;> omega
 
 /-- **The heap's facts at the entry**: its blocks in use, which `own` is among. -/
 theorem Fx.blk (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live own τ) {b : Hole} (hb : b ∈ live) :

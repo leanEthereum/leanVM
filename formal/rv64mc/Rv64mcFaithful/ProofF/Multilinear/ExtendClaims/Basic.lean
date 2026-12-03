@@ -2,20 +2,19 @@
   Rv64mcFaithful.ProofF.Multilinear.ExtendClaims.Basic
 
   **What `walk`'s claim loop needs of its values, apart from the code.** The growth chain of a `Vec` pushed one
-  element at a time (`capTo`, `growsP` one step at a time), and the representations the loop reads or keeps: a
+  element at a time is in `Shared/Contracts/Layout.lean`; here, the representations the loop reads or keeps: a
   `(StackWeight, E)` element moved with its 80 bytes and its blocks (`scEl_move`), the claims' vector kept, regrown
   (its elements copied to the new buffer) and pushed, the claims' array and the layout kept by a memory that agrees on
   their bytes and blocks (`ClaimArrH.keep`, `LayoutAtH.keep`).
 
   ## Main results
 
-  * `le_capTo`, `capTo_full`, `capTo_room`, `growsP_mono`
   * `scEl_move`, `StackClaimsAtH.keep`, `StackClaimsAtH.grow`, `StackClaimsAtH.push`
   * `ClaimArrH.keep`, `LayoutAtH.keep`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.ExtendClaims
-import Rv64mcFaithful.ProofF.Multilinear.ExtendClaims.Lay
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Layout
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Move
 import Rv64mcFaithful.ProofF.Shared.Lemmas.ColumnClaim
 
@@ -23,69 +22,9 @@ namespace Rv64mc.ProofF.Multilinear.ExtendClaims
 
 open RiscvZkvm.Rv64 Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared LeanVM.Parameters
 open LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.Shared.Contracts (ClaimArrH capTo growsP growsP_zero)
-open Rv64mc.ProofF.Multilinear.ExtendClaims.Lay (InBlocks ArrH addN inBlocks_flatten)
-
-/-! ## The growth chain, one push at a time -/
-
-theorem capTo_le_eq {c n : Nat} (h : n ≤ c) : capTo c n = c := by rw [capTo]; simp only [h, ↓reduceIte]
-
-theorem capTo_gt_eq {c n : Nat} (h : ¬ n ≤ c) : capTo c n = capTo (max (2 * c) 4) n := by
-  rw [capTo]; simp only [h, ↓reduceIte]
-
-theorem growsP_gt_eq {sz c n : Nat} (h : ¬ n ≤ c) :
-    growsP sz c n = alignSize (sz * max (2 * c) 4) + growsP sz (max (2 * c) 4) n := by
-  rw [growsP]; simp only [h, ↓reduceIte]
-
-/-- **`capTo` holds the length.** -/
-theorem le_capTo (c n : Nat) : n ≤ capTo c n := by
-  induction c using capTo.induct n with
-  | case1 c hc => rw [capTo_le_eq hc]; exact hc
-  | case2 c hc ih => rw [capTo_gt_eq hc]; exact ih
-
-/-- **A push onto a full vector**: one more step of the chain, from `n` to `max (2 n) 4`. -/
-theorem capTo_full (sz : Nat) {c n : Nat} (h : capTo c n = n) :
-    capTo c (n + 1) = max (2 * n) 4 ∧ growsP sz c (n + 1) = growsP sz c n + alignSize (sz * max (2 * n) 4) := by
-  induction c using capTo.induct n with
-  | case1 c hc =>
-    rw [capTo_le_eq hc] at h
-    subst h
-    have h1 : ¬ c + 1 ≤ c := by omega
-    have h2 : c + 1 ≤ max (2 * c) 4 := by omega
-    refine ⟨?_, ?_⟩
-    · rw [capTo_gt_eq h1, capTo_le_eq h2]
-    · rw [growsP_gt_eq h1, growsP_zero h2, growsP_zero (le_refl c), Nat.add_zero, Nat.zero_add]
-  | case2 c hc ih =>
-    rw [capTo_gt_eq hc] at h
-    obtain ⟨ih1, ih2⟩ := ih h
-    have h1 : ¬ n + 1 ≤ c := by omega
-    refine ⟨?_, ?_⟩
-    · rw [capTo_gt_eq h1]; exact ih1
-    · rw [growsP_gt_eq h1, growsP_gt_eq hc, ih2]; omega
-
-/-- **A push onto a vector with room**: the chain is unchanged. -/
-theorem capTo_room (sz : Nat) {c n : Nat} (h : n < capTo c n) :
-    capTo c (n + 1) = capTo c n ∧ growsP sz c (n + 1) = growsP sz c n := by
-  induction c using capTo.induct n with
-  | case1 c hc =>
-    rw [capTo_le_eq hc] at h
-    have h1 : n + 1 ≤ c := by omega
-    exact ⟨by rw [capTo_le_eq h1, capTo_le_eq hc], by rw [growsP_zero h1, growsP_zero hc]⟩
-  | case2 c hc ih =>
-    rw [capTo_gt_eq hc] at h
-    obtain ⟨ih1, ih2⟩ := ih h
-    have h1 : ¬ n + 1 ≤ c := by omega
-    exact ⟨by rw [capTo_gt_eq h1, capTo_gt_eq hc, ih1], by rw [growsP_gt_eq h1, growsP_gt_eq hc, ih2]⟩
-
-/-- **The chain's allocations grow with the length.** -/
-theorem growsP_mono (sz c : Nat) {n n' : Nat} (h : n ≤ n') : growsP sz c n ≤ growsP sz c n' := by
-  induction n', h using Nat.le_induction with
-  | base => exact le_refl _
-  | succ k _ ih =>
-    rcases Nat.lt_or_ge k (capTo c k) with hk | hk
-    · rw [(capTo_room sz hk).2]; exact ih
-    · have := le_capTo c k
-      rw [(capTo_full sz (show capTo c k = k by omega)).2]; omega
+open Rv64mc.ProofF.Shared.Contracts (ClaimArrH capTo growsP growsP_zero capTo_le_eq capTo_gt_eq growsP_gt_eq le_capTo
+  capTo_full capTo_room growsP_mono)
+open Rv64mc.ProofF.Layout (InBlocks ArrH addN inBlocks_flatten)
 
 /-! ## Words and blocks kept -/
 
@@ -125,7 +64,7 @@ theorem vec_move {α : Type} {sz : Nat} {El : MachineState → Word → α → L
       (∀ y, InBlocks eb y → M'.getMem y = M.getMem y) → El M' p x eb) (hsz : 0 < sz)
     {xs : List α} {bs : List Hole} (h : VecAtH sz El M p xs bs) (hw : WK M M' p q 24) (hb : BK M M' bs) :
     VecAtH sz El M' q xs bs :=
-  Lay.VecAtH.move hEl hsz h (hw 0 (by omega) (by omega)) (hw 8 (by omega) (by omega))
+  Layout.VecAtH.move hEl hsz h (hw 0 (by omega) (by omega)) (hw 8 (by omega) (by omega))
     (hw 16 (by omega) (by omega)) hb
 
 theorem eAt_move {e : Word × Word} (h : EAtH M p e) (hw : WK M M' p q 16) : EAtH M' q e :=
@@ -141,7 +80,7 @@ theorem form_move {f : Form} {bs : List Hole} (h : FormAtH M p f bs) (hw : WK M 
     FormAtH M' q f bs := by
   have h0 := hw 0 (by omega) (by omega)
   rw [show BitVec.ofNat 64 0 = 0#64 from rfl, BitVec.add_zero, BitVec.add_zero] at h0
-  exact Lay.formAtH_move h h0 (hw 8 (by omega) (by omega)) (hw 16 (by omega) (by omega)) hb
+  exact Layout.formAtH_move h h0 (hw 8 (by omega) (by omega)) (hw 16 (by omega) (by omega)) hb
 
 theorem forms_move {fs : List Form} {bs : List Hole} (h : FormsAtH M p fs bs) (hw : WK M M' p q 24)
     (hb : BK M M' bs) : FormsAtH M' q fs bs :=
@@ -207,7 +146,7 @@ theorem layout_move {l : Model.LayoutRust} {bc : Word} {bs : List Hole} (h : Lay
         rcases hk with rfl | rfl | rfl <;> exact hw' _ (by decide) (by decide))
       (fun x v hx hk he => optPl_move he (WK.of_rk hk hx)) hb.left.right.stop
   · have hw' := hw.sub (o := 120) (m := 24) (by decide) (by decide)
-    exact Lay.usizeVecAtH_move hth (hw' 0 (by omega) (by omega)) (hw' 8 (by omega) (by omega))
+    exact Layout.usizeVecAtH_move hth (hw' 0 (by omega) (by omega)) (hw' 8 (by omega) (by omega))
       (hw' 16 (by omega) (by omega)) hb.right
 
 /-- **A column claim moved** by its 48 bytes and its blocks. -/
@@ -299,18 +238,18 @@ theorem StackClaimsAtH.grow {cap nc : Nat} {ptr q : Word} {buf rest : List Hole}
     (hw : ∀ k, k < xs.length → WK M M' (ptr + BitVec.ofNat 64 (80 * k)) (q + BitVec.ofNat 64 (80 * k)) 80)
     (hk : BK M M' rest) : StackClaimsAtH M' a xs ([nb] ++ rest) := by
   unfold StackClaimsAtH at h ⊢
-  obtain ⟨cap', buf', ebs', hc0, -, -, hlt, -, hb', harr, hbs⟩ := Lay.VecAtH.arr h
+  obtain ⟨cap', buf', ebs', hc0, -, -, hlt, -, hb', harr, hbs⟩ := Layout.VecAtH.arr h
   have hcc : cap' = cap := by
     have h1 := congrArg BitVec.toNat (hc0.symm.trans hc)
     rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt, Nat.mod_eq_of_lt hcap] at h1
     exact h1
   subst hcc
   rw [hp] at hb' harr
-  have hbb : buf' = buf := Lay.BufH.unique hb' hbuf
+  have hbb : buf' = buf := Shared.BufH.unique hb' hbuf
   subst hbb
   have hee : ebs'.flatten = rest := List.append_cancel_left hbs.symm
   rw [← hee]
-  refine Lay.VecAtH.of_arr hc' hp' hl' hle hnc hq hnb ⟨harr.1, fun k hk1 hk2 => ?_⟩
+  refine Layout.VecAtH.of_arr hc' hp' hl' hle hnc hq hnb ⟨harr.1, fun k hk1 hk2 => ?_⟩
   exact scEl_move (harr.2 k hk1 hk2) (hw k hk1) fun y hy => hk y (hee ▸ inBlocks_flatten hk2 hy)
 
 /-- **A claim pushed** into a vector with room: its header's length one more, the claim's bytes at the end of the
@@ -325,15 +264,15 @@ theorem StackClaimsAtH.push {x : Model.StackWeightRust × E} {eb : List Hole} (h
     (hx : ScEl M' (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) + BitVec.ofNat 64 (80 * xs.length)) x eb)
     (hk : BK M M' bs.tail) : StackClaimsAtH M' a (xs ++ [x]) (bs ++ eb) := by
   unfold StackClaimsAtH at h ⊢
-  obtain ⟨cap, buf, ebs, hc0, -, -, hlt, hov, hb, harr, rfl⟩ := Lay.VecAtH.arr h
+  obtain ⟨cap, buf, ebs, hc0, -, -, hlt, hov, hb, harr, rfl⟩ := Layout.VecAtH.arr h
   rw [hc0, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at hroom
   replace hk : BK M M' ebs.flatten := by
     rcases hb with ⟨h0, -⟩ | ⟨-, b, rfl, -⟩
     · simp only [GenF.Layouts.StackClaim.byteSize] at h0; omega
     · exact hk
-  have := Lay.VecAtH.of_arr (M := M') (xs := xs ++ [x]) ((hh 0 (by omega) (by omega)).trans hc0)
+  have := Layout.VecAtH.of_arr (M := M') (xs := xs ++ [x]) ((hh 0 (by omega) (by omega)).trans hc0)
     (hh 8 (by omega) (by omega)) (by simpa using hl') (by simp only [List.length_append, List.length_singleton]; omega)
-    hlt hov hb (Lay.ArrH.snoc ⟨harr.1, fun k h1 h2 => scEl_move (harr.2 k h1 h2) (hw k h1)
+    hlt hov hb (Layout.ArrH.snoc ⟨harr.1, fun k h1 h2 => scEl_move (harr.2 k h1 h2) (hw k h1)
       fun y hy => hk y (inBlocks_flatten h2 hy)⟩ hx)
   simpa only [List.flatten_append, List.flatten_singleton, List.append_assoc] using this
 

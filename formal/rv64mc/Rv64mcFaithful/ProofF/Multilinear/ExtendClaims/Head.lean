@@ -44,10 +44,10 @@ theorem Fx.look (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live ow
   obtain ⟨l8, lw, ln⟩ := F.lay
   have le := win_end lw
   have hA := F.lay_at hF
-  obtain ⟨b, hv, -⟩ := Lay.LayoutAtH.placements hA
+  obtain ⟨b, hv, -⟩ := Shared.LayoutAtH.placements hA
   obtain ⟨cap, -, -, hle, hlt, -⟩ := hv.header
   have hl : M.getMem ((m0.getMem (R0 .x11 + 16#64)) + 112#64) = BitVec.ofNat 64 l.placements.length := by
-    have := hv.len_eq; rw [Lay.addN] at this; exact this
+    have := hv.len_eq; rw [Layout.addN] at this; exact this
   have e104 : ((m0.getMem (R0 .x11 + 16#64)) + 104#64).toNat = (m0.getMem (R0 .x11 + 16#64)).toNat + 104 :=
     toNat_add_ofNat (k := 104) (by omega)
   have e112 : ((m0.getMem (R0 .x11 + 16#64)) + 112#64).toNat = (m0.getMem (R0 .x11 + 16#64)).toNat + 112 :=
@@ -61,11 +61,11 @@ theorem Fx.look (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live ow
     rw [toNat_add_ofNat (k := 24) (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
   obtain ⟨-, hcl, hcs⟩ := F.arr_at hF
   obtain ⟨-, hcol, hcw, -⟩ := hcs j hj (hcl ▸ hj)
-  rw [Lay.addN] at hcw
+  rw [Layout.addN] at hcw
   refine ⟨win_sub lw (by omega) (by omega), by omega, win_sub lw (by omega) (by omega), by omega, hl,
     by omega, hF _ (ln _ (by omega) (by omega)), ?_, by omega, ?_, hcol⟩
   · exact F.claimWin hj (by omega)
-  · rw [← Lay.addN] at hcw; exact hcw
+  · rw [← Layout.addN] at hcw; exact hcw
 
 /-- **Placement `k`'s element**, in any memory framed since the entry: in a window, aligned, its tag's low bit `0`
 exactly for `None`, and the `Option<Placement>` there. -/
@@ -84,13 +84,13 @@ theorem Fx.plc (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live own
   have h104 : M.getMem (m0.getMem (R0 .x11 + 16#64) + 104#64) = m0.getMem (m0.getMem (R0 .x11 + 16#64) + 104#64) :=
     hF _ (ln _ (by rw [toNat_add_ofNat (k := 104) (by omega)]; omega)
       (by rw [toNat_add_ofNat (k := 104) (by omega)]; omega))
-  obtain ⟨b, hv, hsub⟩ := Lay.LayoutAtH.placements (F.lay_at hF)
+  obtain ⟨b, hv, hsub⟩ := Shared.LayoutAtH.placements (F.lay_at hF)
   have he := hv.elem hk
   obtain ⟨cap, -, hc, hle, hlt, hpb, -⟩ := hv.header
   obtain ⟨buf, hbuf, rfl⟩ := hv.blocks
   rw [hc, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at hbuf
   have e : m0.getMem (R0 .x11 + 16#64) + BitVec.ofNat 64 GenF.Layouts.Layout.placements +
-      BitVec.ofNat 64 GenF.Layouts.Vec.ptr = m0.getMem (R0 .x11 + 16#64) + 104#64 := Lay.addN _ _ _
+      BitVec.ofNat 64 GenF.Layouts.Vec.ptr = m0.getMem (R0 .x11 + 16#64) + 104#64 := Layout.addN _ _ _
   rw [e, h104] at he hpb hbuf
   obtain ⟨-, blk, rfl, hba, hbs⟩ := hbuf.resolve_left (by simp only [GenF.Layouts.OptionPlacement.byteSize]; omega)
   have hbl : blk ∈ live := ((F.pre.2.2.2.2.2.2.2.2.2.2.2.2.2.1) blk
@@ -110,7 +110,7 @@ theorem Fx.plc (F : Fx env p i L needE top R0 m0 cs claims l cbs bc lbs live own
     simp [ht]
 
 theorem add48 (p : Word) (j : Nat) : p + BitVec.ofNat 64 (48 * j) + 48#64 = p + BitVec.ofNat 64 (48 * (j + 1)) := by
-  rw [show (48#64 : Word) = BitVec.ofNat 64 48 from rfl, Lay.addN]; congr 2
+  rw [show (48#64 : Word) = BitVec.ofNat 64 48 from rfl, Layout.addN]; congr 2
 
 /-- **A claim without a placement** leaves the vector's state as it was, at the next claim. -/
 theorem Hs.skip {env : EnvH} {R0 : Reg → Word} {m0 M : MachineState} {cs : List (Model.StackWeightRust × E)}
