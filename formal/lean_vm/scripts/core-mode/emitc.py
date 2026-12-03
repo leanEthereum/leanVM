@@ -1970,8 +1970,25 @@ def lwits(ax, name, ws):
     if all(isinstance(g, list) for g in segs):
         return ax.lst(name, 'CoreMode.Wit', [x for g in segs for x in g], '        ')
     # a list of the segments, not a chain of `++`: the elaborator takes a long chain of binary operators slowly
-    return '(List.flatten [' + wrap([g if isinstance(g, str) else ax.lst(f'{name}{n}_', 'CoreMode.Wit', g, '        ')
+    return '(List.flatten [' + wrap([g if isinstance(g, str) else seg(ax, f'{name}{n}_', g)
                                      for n, g in enumerate(segs)], '        ') + '])'
+
+
+# Lean's list literal elaborates a list of this many or more through `have`s
+SHORT = 32
+
+
+def long_seg(g):
+    """Whether `seg` writes the segment `g` with `::`."""
+    return len(g) >= SHORT and sum(len(x) + 4 for x in g) <= LIM
+
+
+def seg(ax, name, g):
+    """A literal segment of `lwits`' `List.flatten`: a long one written with `::`, whose term is plain constructors
+    as `data%` builds them (`Guest/DataLit.lean`) and as the elaborator does."""
+    if not long_seg(g):
+        return ax.lst(name, 'CoreMode.Wit', g, '        ')
+    return '(' + wrap([x + ' ::' for x in g] + ['[])'], '        ').replace(' ::,', ' ::')
 
 
 def lreads(ax, H, pre):
