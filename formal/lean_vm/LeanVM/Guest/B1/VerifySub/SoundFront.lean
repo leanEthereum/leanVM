@@ -188,7 +188,6 @@ theorem map_gpow_inj : ∀ {as bs : List ℕ}, (∀ x ∈ as, x < 2 ^ 40) → (�
 
 /-! ## The front -/
 
-set_option maxHeartbeats 1000000 in
 /-- **`verify_sub`'s front.** -/
 theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
     (hC : CallRel.Le C (coreProgram.Rel L.read)) {bytecode : List K} (hbl : bytecode.length = 2 ^ 23)

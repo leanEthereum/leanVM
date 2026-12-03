@@ -48,7 +48,6 @@ theorem resLb_disj (fs : FnId → ℕ) (name : FnId) (F : E × E → E → E × 
     (q fp : ℕ) : DisjL (resLb fs name F a0 Pos q fp) := by
   simp [resLb, DisjL]
 
-set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_residual`'s trees is at least its frame and buffer**, frames below
 `2^32`, at query counts below `2^20`. -/
 theorem lr_size_le {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}

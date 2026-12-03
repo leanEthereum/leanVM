@@ -135,7 +135,6 @@ theorem termBs_sum (fs : FnId → ℕ) (Beqc K15 Bcs Brs : ℕ) :
     smul_eq_mul, Tables.nCommittedCols]
   omega
 
-set_option maxHeartbeats 1000000 in
 /-- **The terminal's callees are complete, placed, within `termBs`.** -/
 theorem termKids_completeB (κ : ℕ) (hκ : 6 ≤ κ) (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)

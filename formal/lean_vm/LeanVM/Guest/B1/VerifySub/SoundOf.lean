@@ -129,7 +129,6 @@ theorem filter_lanes_length {claims : List ColumnClaim}
   rw [h]
   decide +kernel
 
-set_option maxHeartbeats 4000000 in
 /-- **`verify_sub` is sound**, given `open_stacked`'s soundness with its witness, its child proof
 read off its valuation, the memory and the frame map. -/
 theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)

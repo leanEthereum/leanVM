@@ -248,6 +248,7 @@ theorem arm_lq_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur 
     · have hf' : ¬ (oqSA c l).final = 1 := fun h ↦ hf (hfinE.mp h)
       simp only [hf', ↓reduceIte]
       have hN : oqNA c l = lqIters (osLvA c l).queries (lvBase l) := by
+        clear * - hf'
         unfold oqNA lqIters lvBase
         split_ifs <;> simp_all
       simp only [lamInv', hf, ↓reduceIte, hN]
@@ -563,7 +564,6 @@ theorem tl_sub_body {c : OsCfg} {s : Stmt} (h : s ∈ osTlA c) : s ∈ osBodyPre
   unfold osBodyPre
   exact List.mem_append_right _ h
 
-set_option maxHeartbeats 800000 in
 /-- **The frames after the levels are placed.** -/
 theorem arm_rest_ok {Bd : Option (FnId → ℕ)} {c : OsCfg} {args : List E} {cur tabs : E}
     {xs : List E} {tgt inn res : E} {pt pt1 : List E}
