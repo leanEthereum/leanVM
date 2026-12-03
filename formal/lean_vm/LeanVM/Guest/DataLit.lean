@@ -8,6 +8,9 @@
 module
 
 public meta import Lean.Elab.SyntheticMVars
+public meta import Lean.Elab.MutualDef
+public meta import Lean.Meta.AbstractNestedProofs
+public meta import Lean.Meta.LetToHave
 public meta import Lean.Parser.Extension
 public meta import Lean.PrettyPrinter.Formatter
 public meta import Lean.PrettyPrinter.Parenthesizer
@@ -35,6 +38,12 @@ flattened `⟨a, b, c⟩` at a structure of two fields), is parsed and elaborate
 is trusted: the kernel checks each definition's value against its type. It is for the proofs'
 generated data only: the statement's data (`formal/Statement/`) stays plain Lean. Lake compiles
 this module (`precompileModules` in `lakefile.toml`).
+
+A generated module's `noncomputable def x : T := data% t`, in an exposed public section, is added by
+this module's own `declaration` elaborator (`elabDataDef`): the definition Lean's `def` would add,
+without the passes over its value that change nothing in a term of constructor applications and
+literals (`plainData`) and cost more than building it. Any other declaration falls through to
+Lean's `def`.
 -/
 
 namespace LeanVM.Guest.DataLit
@@ -458,6 +467,67 @@ end
   let some ty := ty? | throwError "data%: the expected type is not known"
   let t := stx[1].getAtomVal.toUTF8
   build t (read t) (← instantiateMVars ty)
+
+/-! ## Data definitions -/
+
+/-- Whether no application of constant `c`, to any arguments, is a proof: its type's final codomain
+lives in a universe that is never `Prop`. -/
+def neverProof (c : Name) : MetaM Bool := do
+  let some ci := (← getEnv).find? c | return false
+  forallTelescopeReducing ci.type fun _ b => do
+    let .sort u ← whnfD (← inferType b) | return false
+    return u.isNeverZero
+
+/-- Whether Lean's definition pipeline would leave `e` as it is: `e` is applications of constants
+to literals, sorts and such applications, and no application of its constants is a proof, so
+`abstractNestedProofs` finds nothing to abstract and `letToHave` no `let`. -/
+def plainData (e : Expr) : MetaM Bool := do
+  if (e.find? fun x => !(x.isApp || x.isConst || x.isLit || x.isSort)).isSome then return false
+  e.getUsedConstants.allM neverProof
+
+open Command in
+/-- `noncomputable def x : T := data% t`, in an exposed public section (the generated modules' form):
+the value is built as `data%` builds it and added as Lean's definition pipeline adds it
+(`Lean.Elab.addNonRec`), without the pipeline's passes over the value where they would leave it
+unchanged (`plainData`): `abstractNestedProofs` infers the type of every subterm, which costs more
+than building the term. The value, its sharing, the definition's reducibility hints, docstring and
+`noncomputable` mark are the pipeline's, and the kernel checks the definition. A declaration of
+any other form is elaborated by Lean's `def` (`throwUnsupportedSyntax` hands it on). -/
+@[command_elab Lean.Parser.Command.declaration] def elabDataDef : CommandElab := fun stx => do
+  let `($mods:declModifiers def $id:ident : $tyStx:term := $v:term) := stx | throwUnsupportedSyntax
+  unless v.raw.isOfKind ``dataLit do throwUnsupportedSyntax
+  let m ← elabModifiers mods
+  let sc ← getScope
+  -- as Lean's `declaration` elaborator: a public section's declarations are elaborated exporting
+  withExporting (isExporting := sc.isPublic) do
+  let env ← getEnv
+  let exposeSection := sc.attrs.all fun a => a.raw[1][0].getId.eraseMacroScopes == `expose
+  unless m.computeKind == .noncomputable && m.attrs.isEmpty && !m.isUnsafe && m.recKind matches .default &&
+    !m.isProtected && sc.levelNames.isEmpty && sc.varDecls.isEmpty &&
+    (!env.header.isModule || (m.isInferredPublic env && !sc.attrs.isEmpty && exposeSection)) do
+    throwUnsupportedSyntax
+  let declName ← liftTermElabM do return (← Elab.expandDeclId (← getCurrNamespace) [] id m).declName
+  liftTermElabM do
+    modifyEnv (addNoncomputable · declName)
+    withDeclName declName <| withSaveInfoContext do
+      let ty ← elabType tyStx
+      let val ← elabTermEnsuringType v ty
+      synthesizeSyntheticMVarsNoPostponing
+      let ty ← instantiateMVars ty
+      let val ← instantiateMVars val
+      if ty.hasMVar || val.hasMVar || ty.hasLevelParam || val.hasLevelParam then
+        throwError "data%: the definition's type or value is not closed"
+      let #[ty, val] := ShareCommon.shareCommon' #[ty, val] | unreachable!
+      let cleanup := cleanup.letToHave.get (← getOptions)
+      let val ← if ← plainData val then pure val else do
+        let val ← withDeclNameForAuxNaming declName (Meta.abstractNestedProofs val)
+        if cleanup then letToHave val else pure val
+      let ty ← if cleanup then letToHave ty else pure ty
+      let hints := .regular (getMaxHeight (← getEnv) val + 1)
+      addDecl <| .defnDecl { name := declName, levelParams := [], type := ty, value := val, hints, safety := .safe }
+      addDocString' declName .missing m.docString?
+      addTermInfo' id (← mkConstWithLevelParams declName) (isBinder := true)
+  addDeclarationRangesForBuiltin declName m.stx stx
 
 end
 
