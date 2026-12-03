@@ -2148,7 +2148,10 @@ noncomputable def fixedCostP (f : HashInput → HashOutput) (table : HiddenGraph
   | .inr (.inl _) => pure ()
   | .inr (.inr honest) => pure (f (HonestInputs.toInput honest))
 
-noncomputable def costRun {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)
+/-- The run of a cost computation under a fixed function and table. Irreducible: it is read
+through its equations, and an elaborator that puts a hypothesis on its support in weak head
+normal form would otherwise run the computation. -/
+@[irreducible] noncomputable def costRun {α : Type} (f : HashInput → HashOutput) (table : HiddenGraph.Table)
     (computation : OracleComp CostSpec α) : ProbComp (α × List (Entry HashInput)) :=
   simulateQ (fixedCostP f table) (trace computation)
 
