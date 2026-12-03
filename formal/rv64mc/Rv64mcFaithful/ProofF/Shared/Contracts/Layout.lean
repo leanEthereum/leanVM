@@ -1,8 +1,9 @@
 /-
   Rv64mcFaithful.ProofF.Shared.Contracts.Layout
 
-  **The frozen cross-track contract of track L** (`waves.md` 2.3): `AddScaledC`, `Form::add_scaled`, which track B's
-  `verify_bus_balance` calls. Owner: wave L1 (`Layout.AddScaled.total_image`).
+  **The frozen cross-track contracts of track L** (`waves.md` 2.3): `AddScaledC`, `Form::add_scaled`, which track B's
+  `verify_bus_balance` calls (owner: wave L1, `Layout.AddScaled.total_image`), and `BuildLayoutC`,
+  `build_layout`, which `walk` calls (owner: wave L3, `Layout.BuildLayout.total_image`).
 
   `self.add_scaled(other, weight)` (`a0` the `&mut Form`, `a1` the `&Form`, `a2`, `a3` the weight's limbs) adds
   `weight · other` into `self` term by term, keeping `self`'s terms sorted by monomial: core's `partition_point`, then
@@ -22,6 +23,7 @@
   * `HdrH`: where a header the callee reads or writes may lie
   * `growsP`, `bufCost`, `monoCost`, `addScaledP`
   * `AddScaledPre`, `AddScaledPost`, `AddScaledC`
+  * `buildLayoutErrTag`, `buildLayoutP`, `bytecodeLenAt`, `BuildLayoutPre`, `BuildLayoutPost`, `BuildLayoutC`
 
   ## Main results
 
@@ -130,5 +132,64 @@ def AddScaledC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Form.byteSize)
     (fun regs m => addScaledP f g (memNat m (regs .x10).toNat))
     (fun regs m => addScaledP f g (memNat m (regs .x10).toNat))
+
+/-! ## `build_layout` -/
+
+/-- **`Err`'s tag in `Result<Layout, VerifierError>`**: `GenF.Layouts` prints no layout of that type. Read off the
+code (legacy `Spec/Layout/BuildLayout.lean`'s `errNiche`), it is niche-encoded in the first word, `Layout.tables`'
+capacity: `Err` is the word `2^64 - 1` there, `Ok` the `Layout` itself at the slot. -/
+def buildLayoutErrTag : Word := 0xffffffffffffffff#64
+
+/-- **`build_layout`'s peak and drift**: `waves.md` section 6's allowance for it (`cP45`, 4 MiB). It is a constant
+because `BuildLayoutPre` fixes the rows' count at six, and with it every allocation's size: the heights (six
+words), `tables()`'s value (`Model.tablesRust`, a constant), the bus blocks and their coordinates' clones (one per
+flush and count column of `tablesRust`), the 158 column sizes, the stack's offsets and the placements; the
+arguments' values change only the words stored. The proof bounds the call's allocations (`alignSize`-charged,
+frees not credited, `tables`' and `stack_offsets`' peaks included) by it. -/
+def buildLayoutP : Nat := 2 ^ 22
+
+/-- **The bytecode's length**: the `len` word of the `Bytecode` at `bc` (`Bytecode::len`). -/
+def bytecodeLenAt (m : MachineState) (bc : Word) : Nat :=
+  (m.getMem (bc + BitVec.ofNat 64 GenF.Layouts.Bytecode.len)).toNat
+
+/-- **`build_layout`'s precondition**: owning nothing; six rows (`N_TABLES`; `walk` passes
+`announced[1..1 + N_TABLES]`, and with fewer the code indexes the heights out of bounds and panics) as the slice
+`a3`, `a4`; the result's slot (`a0`, 192 bytes), the `Bytecode` (`a1`, 64 bytes) and the rows where `HdrH` says (on
+the caller's stack or inside a block in use, so off the free heap the call allocates from); the slot apart from the
+bytecode and from the rows. -/
+def BuildLayoutPre (rows : List (BitVec 64)) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
+    (m : MachineState) : Prop :=
+  own = [] ∧ rows.length = 6 ∧ regs .x14 = BitVec.ofNat 64 rows.length ∧ WordsAt m (regs .x13) rows ∧
+    HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Layout.byteSize ∧
+    HdrH live own (regs .x2) (regs .x11).toNat GenF.Layouts.Bytecode.byteSize ∧
+    HdrH live own (regs .x2) (regs .x13).toNat (8 * rows.length) ∧
+    ((regs .x10).toNat + GenF.Layouts.Layout.byteSize ≤ (regs .x11).toNat ∨
+      (regs .x11).toNat + GenF.Layouts.Bytecode.byteSize ≤ (regs .x10).toNat) ∧
+    ((regs .x10).toNat + GenF.Layouts.Layout.byteSize ≤ (regs .x13).toNat ∨
+      (regs .x13).toNat + 8 * rows.length ≤ (regs .x10).toNat)
+
+/-- **`build_layout`'s postcondition, exact**: where `Model.buildLayoutRust` (on the bytecode's length, `log_memory`
+in `a2`, the rows) gives `l`, the slot holds `Ok(l)`: its first word not `Err`'s tag, the `Layout` `l` borrowing
+the bytecode at `a1` and owning `bs`, fresh, the live set `bs` and the entry's up to order; where it is `none`, the
+slot's first word is `Err`'s tag and the live set is the entry's up to order. -/
+def BuildLayoutPost (rows : List (BitVec 64)) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word)
+    (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
+  (∃ l bs, Model.buildLayoutRust (bytecodeLenAt m (regs .x11)) (regs .x12) rows = some l ∧
+      m'.getMem (regs .x10) ≠ buildLayoutErrTag ∧ LayoutAtH m' (regs .x10) l (regs .x11) bs ∧
+      live'.Perm (bs ++ live) ∧ ∀ b ∈ bs, b ∉ live) ∨
+    (Model.buildLayoutRust (bytecodeLenAt m (regs .x11)) (regs .x12) rows = none ∧
+      m'.getMem (regs .x10) = buildLayoutErrTag ∧ live'.Perm live)
+
+/-- **The frozen contract of `verifier::layout::build_layout`** (track L, wave L3; `walk`'s callee), function `i` of
+`p` with `need` bytes of stack: for every list of rows, the total contract with `BuildLayoutPre`,
+`BuildLayoutPost`, the slot (`a0`, 192 bytes) as `Out`, peak and drift `buildLayoutP`. It stops only on the
+allocator (`HeapStop`): `buildLayoutRust`'s `none` is the Rust's `Err`, never a panic, and `BuildLayoutPre`
+excludes the one panic (the heights indexed past fewer than six rows). Owner's theorem:
+`Layout.BuildLayout.total_image : BuildLayoutC env (liftProg GenF.fns) GenF.Idx.Verifier.Layout.BuildLayout need`
+for `need ≥ GenF.Needs.Verifier.Layout.BuildLayout`. -/
+def BuildLayoutC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
+  ∀ rows : List (BitVec 64), ContractTH env p i need (BuildLayoutPre rows) (BuildLayoutPost rows)
+    (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Layout.byteSize)
+    (fun _ _ => buildLayoutP) (fun _ _ => buildLayoutP)
 
 end Rv64mc.ProofF.Shared.Contracts
