@@ -27,7 +27,7 @@ theorem BlkOk.one {env : EnvH} {live : List Hole} {ptr : Word} {n : Nat} {bs : L
   obtain ⟨h1 | ⟨-, b, rfl, ha, hs⟩, h2⟩ := h
   · omega
   obtain ⟨hl, hlo, hhi, hal⟩ := h2 b (List.mem_singleton_self _)
-  have := Rv64mc.ProofF.Layout.le_alignSize' n
+  have := Rv64mc.ProofF.Shared.le_alignSize n
   exact ⟨b, rfl, ha, hs, by omega, hl, by omega, by omega, by omega⟩
 
 set_option maxHeartbeats 36000 in -- one executor run over the copy, its branches and their closing

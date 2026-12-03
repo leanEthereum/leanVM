@@ -6,9 +6,10 @@
   19) compares with `1 << point.len()`. `newRust` keeps a word count, at most `16 * 2^30` by its own shape check, so
   `walk` gets the conjunct from `Bytecode::new`'s `some` arm and this lemma, with no memory reasoning.
 
-  Without the conjunct `EvaluateC` is false (`evaluate_len_cex`): at `len = 2^64 + 1` and the empty point the word is
-  `1 = 1 << 0`, so the code passes the size check and stores `Ok` (tag `0`), while `evaluateRust` is `none` and
-  `EvaluatePost` asks the `Err` tag; the new conjunct is what excludes this `bc`.
+  Why the conjunct is needed (`evaluate_len_cex`, a statement-level check, not a run): at `len = 2^64 + 1` and the
+  empty point the header word is `1 = 1 << 0`, so by labels 14 to 19 the code takes the `Ok` path; `evaluateRust` is
+  `none`, so `EvaluatePost` refuses every final state whose slot holds the `Ok` tag (the hypothesis `hok`); and this
+  `bc` fails the new conjunct.
 
   ## Main results
 
@@ -37,9 +38,9 @@ theorem newRust_len_lt {words : List (BitVec 64)} {bc : Model.BytecodeRust} (h :
     omega
   · cases h
 
-/-- **`EvaluateC` without `bc.len < 2 ^ 64` is false**: at `len = 2^64 + 1` and the empty point, the header word the
-size check reads is `1 << 0`, so the code takes the `Ok` path, while `evaluateRust` is `none`, so `EvaluatePost`
-refuses every final state whose slot holds the `Ok` tag; and this `bc` fails the new conjunct. -/
+/-- **What `bc.len < 2 ^ 64` excludes**, checked on the statements (conditional on `hok`, not a machine run): at
+`len = 2^64 + 1` and the empty point, the header word the size check reads is `1 << 0`, `evaluateRust` is `none`,
+so `EvaluatePost` refuses every final state whose slot holds the `Ok` tag; and this `bc` fails the new conjunct. -/
 theorem evaluate_len_cex (live : List Hole) (τ : Nat) (regs r' : Reg → Word) (m m' : MachineState)
     (hok : m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.tagOffset) =
       BitVec.ofNat 64 GenF.Layouts.ResultE.Ok.tag) :
