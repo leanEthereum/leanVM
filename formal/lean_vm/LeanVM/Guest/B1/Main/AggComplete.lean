@@ -3,7 +3,7 @@
 
   `aggregate_claims`, completely: `m` children whose words the memory holds, the hints of an
   accepting batching and the memory an honest run leaves at its buffers give its core IR
-  relation, the claim at `defer_stmt` the batching (TRIAGE G #97).
+  relation, the claim at `defer_stmt` the batching.
 -/
 
 module

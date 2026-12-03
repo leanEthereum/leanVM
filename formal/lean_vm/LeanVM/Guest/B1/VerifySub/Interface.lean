@@ -25,7 +25,7 @@ public import Statement.LeanVmGuestBatching
 import LeanVM.Facts.Verifier
 
 /-!
-# `verify_sub` (TRIAGE G #71): the interface
+# `verify_sub`: the interface
 
 `verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out)` runs
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by

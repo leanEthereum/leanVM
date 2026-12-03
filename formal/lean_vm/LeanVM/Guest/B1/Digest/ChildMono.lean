@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ChildMono
 
-  B1 for `child_claim_list_mono` (TRIAGE #89): a child's claim list walked through
+  B1 for `child_claim_list_mono`: a child's claim list walked through
   this node's table by hinted gaps, every claim marked with the list's base, its slots strictly
   increasing, and its digest.
 -/

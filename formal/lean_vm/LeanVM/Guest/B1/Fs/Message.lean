@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Spec
 
 /-!
-# Messages and challenge runs (TRIAGE G, `opening_message`, `squeeze_point_from`)
+# Messages and challenge runs (`opening_message`, `squeeze_point_from`)
 
 The functions of `guests/lean_ethereum.py` (G below) that WHIR's levels and
 the level-0 OOD sample call:

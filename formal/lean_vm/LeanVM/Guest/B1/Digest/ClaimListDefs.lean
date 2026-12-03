@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ClaimListDefs
 
-  The checks `claim_list_digest`'s proof evaluates (TRIAGE #88): `claim_list_last__L{k}`'s chain,
+  The checks `claim_list_digest`'s proof evaluates: `claim_list_last__L{k}`'s chain,
   the frame loops' bodies, and the atoms and index of the 64-block frame loop `claim_list_chain_loop0`.
 -/
 

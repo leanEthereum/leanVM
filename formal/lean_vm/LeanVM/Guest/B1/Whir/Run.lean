@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Phase
 public import LeanVM.Guest.B1.Whir.Interface
 
 /-!
-# Runs of the stacked opening (TRIAGE G #42)
+# Runs of the stacked opening
 
 The Spec's side of `open_stacked`, no guest value in it.
 

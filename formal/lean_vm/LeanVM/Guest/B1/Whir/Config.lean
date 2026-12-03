@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Compiled
 
 /-!
-# The `LIG_*` tables and a size's configuration (TRIAGE G #42)
+# The `LIG_*` tables and a size's configuration
 
 `open_stacked(m_idx, rate_sel, …)` (`lean_ethereum.py`, `open_stacked`) is specialized on the
 committed log-size alone, `m_idx = μ - 20`, and reads the rate `g^rate_sel` at runtime. At compile

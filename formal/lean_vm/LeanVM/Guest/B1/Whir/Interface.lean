@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Protocol.Compile.Prog
 
 /-!
-# `open_stacked` (TRIAGE G #42): the interface
+# `open_stacked`: the interface
 
 `open_stacked(m_idx, rate_sel, fs0..fs4, target, commit_root_0, commit_root_1, cursor, tabs)`
 (`guests/lean_ethereum.py`, `open_stacked`) runs

@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Bits.GrindData
 public import LeanVM.Guest.B1.Sig.Frame
 
 /-!
-# `grind_check` (TRIAGE #21)
+# `grind_check`
 
 On `gcPre b`, `grind_check`'s expansion (`holds_gcPre`). Soundness: each window is `g^e` with
 `e` below its width (`rc_sound`, the range check on a memory image of `2^κ ≥ 2^11` words), the

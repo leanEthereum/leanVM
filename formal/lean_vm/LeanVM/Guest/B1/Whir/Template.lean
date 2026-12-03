@@ -24,7 +24,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# The template of `open_stacked` (TRIAGE G #42)
+# The template of `open_stacked`
 
 `osBody c` is the body of `open_stacked__L{c.m}` (`lean_ethereum.py`, `open_stacked`, G below) at
 the configuration `c = osCfg m`, value by value as the expansion numbers it: every block takes the
