@@ -27,8 +27,10 @@
 #                     `a0`, `a1` count as written) or the entry, on some path to it
 #   --sret f:bytes,.. a call to `f` with `a0 = sp + c` writes `c .. c + bytes` first (the contract's `SlotOut`); the
 #                     same as `--out f:0:bytes`
+#   --noret NAME      calls to NAME have no successor, besides `NORET`'s (repeatable)
 #
-# Calls to `NORET` (the panics, `halt`) have no successor. `sp`'s offset from entry is followed along control flow
+# Calls to `NORET` (the panics, `halt`, `capacityOverflow`, `handleError`; `--noret NAME` adds a callee, repeatable)
+# have no successor. `sp`'s offset from entry is followed along control flow
 # (the forward pass below, which also tracks frame pointers): an early return's epilogue does not shift the code after
 # it, and two paths reaching one position with different offsets stop the run.
 #
@@ -54,7 +56,8 @@
 import re, sys
 
 ESC = 96   # bytes from an escaped address within which a slot is marked `*` (a callee may write it)
-NORET = ('halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic')  # calls with no successor
+NORET = ['halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic', 'capacityOverflow',
+         'handleError']  # calls with no successor (`--noret` adds more)
 SPAN = {'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off`
 
 CALLER = ['x1', 'x5', 'x6', 'x7'] + ['x%d' % k for k in range(10, 18)] + ['x%d' % k for k in range(28, 32)]
@@ -634,6 +637,15 @@ def selftest():
     assert free_pins(*parse_lines(prog), ['1:Cut'], {'Cut': cut + ' ∧ M.getMem (sl sp 0x8) = 1#64'}, {},
                      'deallocate') == 0
     SPELL['base'] = ['X.at_']
+    # `capacityOverflow` and a `--noret` callee have no successor: what follows the call is not live before it
+    for f, extra in (('capacityOverflow', None), ('oops', 'oops')):
+        if extra:
+            NORET.append(extra)
+        lv = run([L(0), call % f, L(1), setr(10, reg(9)), L(2), 'LinstrR.Lret'])
+        assert 'x9' not in lv(0)[0], (f, lv(0))
+        if extra:
+            NORET.remove(extra)
+    assert 'x9' in run([L(0), call % 'foo', L(1), setr(10, reg(9)), L(2), 'LinstrR.Lret'])(0)[0]
     print('selftest: ok')
 
 
@@ -647,6 +659,8 @@ def main():
             return selftest()
         elif a in ('--frame', '--exact-args'):
             opts[a[2:].replace('-', '_')] = True
+        elif a == '--noret':
+            NORET.append(args.pop(0))
         elif a == '--calls':
             list_calls = True
         elif a in ('--out', '--arg'):
