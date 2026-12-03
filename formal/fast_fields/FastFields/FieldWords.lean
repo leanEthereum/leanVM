@@ -32,8 +32,8 @@ computes the same product on `UInt64` words:
 * `clmulFrom x y` is the carry-less product four bits at a time: Horner's rule on the nibbles of
   `x`, the products of `y` by the sixteen nibbles read from a table (`mulTable`), proved on
   polynomials (`toPoly_clmulFrom`);
-* `mulWords` is the product, `mulShift` on a smaller factor of at most four bits and `clmulFrom`
-  reduced otherwise, and `mul_eq_mulWords` is the `@[csimp]` lemma that compiles `BF64.mul` as
+* `mulWords` is the product: the other factor masked when the smaller is `0` or `1`, `mulShift`
+  when it has at most four bits and `clmulFrom` reduced otherwise, and `mul_eq_mulWords` is the `@[csimp]` lemma that compiles `BF64.mul` as
   `mulWords`.
 
 A `@[csimp]` lemma acts on code compiled where it is visible. CompPoly's instances, its inverse,
@@ -585,10 +585,31 @@ theorem carryLessMul_comm (x y : BitVec 64) :
   bitVec_toPoly_injective (by
     rw [toPoly_carryLessMul _ _ (by omega), toPoly_carryLessMul _ _ (by omega), mul_comm])
 
-/-- The product of two words of `K`, reduced, `x` the smaller: a bit at a time if `x` has at most
-four bits, which the table would not repay, else four bits at a time. -/
+/-- The product by a factor `x` of at most one bit, `0` or `1`, is `y` masked by `x`. -/
+theorem mulShift_of_le_one {x : UInt64} (y : UInt64) (h : x >>> 1 = 0) :
+    mulShift x 0 y 0 0 = y &&& (0 - x) := by
+  have hx : x.toNat < 2 := by
+    have := congrArg UInt64.toNat h
+    simp [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] at this
+    omega
+  obtain h0 | h1 : x = 0 ∨ x = 1 := by
+    rcases (show x.toNat = 0 ∨ x.toNat = 1 by omega) with h' | h'
+    · exact .inl (UInt64.toNat_inj.mp h')
+    · exact .inr (UInt64.toNat_inj.mp h')
+  · subst h0
+    rw [mulShift, ite_eq_left rfl]
+    simp [reduceWords, tailLow, tailHigh]
+  · subst h1
+    rw [mulShift, ite_eq_right (by decide), mulShift, ite_eq_left (by decide),
+      show (1 : UInt64) &&& 1 = 1 by decide]
+    simp [reduceWords, tailLow, tailHigh]
+
+/-- The product of two words of `K`, reduced, `x` the smaller: `y` masked if `x` is `0` or `1`, a
+bit at a time if `x` has at most four bits, which the table would not repay, else four bits at a
+time. -/
 @[inline] def mulOrdered (x y : UInt64) : UInt64 :=
-  if x >>> 4 = 0 then mulShift x 0 y 0 0
+  if x >>> 1 = 0 then y &&& (0 - x)
+  else if x >>> 4 = 0 then mulShift x 0 y 0 0
   else
     let w := clmulFrom x y
     reduceWords w.1 w.2
@@ -596,10 +617,13 @@ four bits, which the table would not repay, else four bits at a time. -/
 /-- **`mulOrdered` is the reduced carry-less product.** -/
 theorem toBitVec_mulOrdered (x y : UInt64) :
     (mulOrdered x y).toBitVec = reduce (carryLessMul (w := 128) x.toBitVec y.toBitVec) := by
+  have hshift : (mulShift x 0 y 0 0).toBitVec =
+      reduce (carryLessMul (w := 128) x.toBitVec y.toBitVec) :=
+    (congrArg BF64.toBitVec (mul_eq_mulShift (ofBitVec x.toBitVec) (ofBitVec y.toBitVec))).symm
   rw [mulOrdered]
-  split
-  · exact (congrArg BF64.toBitVec
-      (mul_eq_mulShift (ofBitVec x.toBitVec) (ofBitVec y.toBitVec))).symm
+  split_ifs with h1 h4
+  · rw [← mulShift_of_le_one y h1, hshift]
+  · exact hshift
   · rw [reduceWords_eq, Prod.mk.eta]
     congr 1
     apply bitVec_toPoly_injective
