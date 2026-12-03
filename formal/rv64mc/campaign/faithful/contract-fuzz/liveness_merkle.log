@@ -1,3 +1,15 @@
+# rerun after faithful's consolidated liveness.py (0a098b9bdd): --exact-args alone keeps the entry's argument registers live up to the first call; --arity gives each callee its arity (read off the Rust signatures).
+$ campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Verifier/Transcript/Transcript/Merkle.lean --cuts Rv64mcFaithful/ProofF/Transcript/Merkle/Defs.lean --exact-args --arity allocateFirstFit:4 --arity deallocate:4 --arity halt:0 --arity keccakF:1 --arity keccakHash:3 --arity memcmp:3 --arity memcpy:3 --arity memset:3 --arity rustAlloc:2 --saved 0x118:0x180 --sret allocateFirstFit:24,keccakHash:32 --dead campaign/faithful/contract-fuzz/liveness_merkle.dead 98:PathAt 174:SibAt 83:Chk' 306:Chk 348:Coll 325:Ret
+label 98 PathAt: regs x2 x18; slots 0x0 0x8 0x10 0x18 0x28 0x58 0x60 0x68 0x118 0x120 0x128 0x130 0x138 0x140 0x148 0x150 0x158 0x160 0x168 0x170 0x178; not in the cut: none
+label 174 SibAt: regs x2 x8 x18 x21 x22 x23 x24 x26 x27; slots 0x0 0x8 0x10 0x18 0x20 0x28 0x118 0x120 0x128 0x130 0x138 0x140 0x148 0x150 0x158 0x160 0x168 0x170 0x178; not in the cut: none
+label 83 Chk': regs x2 x8 x18 x26 x27; slots 0x0 0x8 0x10 0x18 0x20 0x28 0x58 0x60 0x68 0x118 0x120 0x128 0x130 0x138 0x140 0x148 0x150 0x158 0x160 0x168 0x170 0x178; not in the cut: none
+label 306 Chk: regs x2 x18; slots 0x0 0x8 0x10 0x18 0x28 0x58 0x60 0x68 0x118 0x120 0x128 0x130 0x138 0x140 0x148 0x150 0x158 0x160 0x168 0x170 0x178; not in the cut: none
+label 348 Coll: regs x2 x15 x18; slots 0x8 0x118 0x120 0x128 0x130 0x138 0x140 0x148 0x150 0x158 0x160 0x168 0x170 0x178; not in the cut: none
+label 325 Ret: regs x2 x10 x11; slots 0x118 0x120 0x128 0x130 0x138 0x140 0x148 0x150 0x158 0x160 0x168 0x170 0x178; not in the cut: none
+gaps: 0
+rc=0
+
+# the earlier run, by the pre-merge tool:
 liveness of Rv64mc/GenF/Tmpl/Verifier/Transcript/Transcript/Merkle.lean (376 instructions, 376 labels); escaped frame slots (entry-sp offsets): [-336, -304, -296, -232, -184]
 label 98: regs x2/sp x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x18/s2; frame slots (sp + off, bytes) sp+0:8 sp+8:8 sp+16:8 sp+24:8 sp+40:8 sp+48:8* sp+56:8* sp+64:8* sp+72:8* sp+80:8* sp+88:8* sp+96:8* sp+104:8* sp+280:8* sp+288:8* sp+296:8 sp+304:8 sp+312:8 sp+320:8 sp+328:8 sp+336:8 sp+344:8 sp+352:8 sp+360:8 sp+368:8 sp+376:8
 label 174: regs x2/sp x8/s0 x18/s2 x21/s5 x22/s6 x23/s7 x24/s8 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+0:8 sp+8:8 sp+16:8 sp+24:8 sp+32:8 sp+40:8 sp+280:8* sp+288:8* sp+296:8 sp+304:8 sp+312:8 sp+320:8 sp+328:8 sp+336:8 sp+344:8 sp+352:8 sp+360:8 sp+368:8 sp+376:8
