@@ -167,7 +167,7 @@ theorem length_treeCells {leaves : List (E × E)} {k : ℕ} (hlen : leaves.lengt
 
 theorem reads_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {xs : List E}
     (hq : (b, xs) ∈ L) : ReadsAt rd (gen ^ b) xs := by
-  rw [gen_pow_eq_ofK]; exact h _ hq
+  rw [gen_pow_eq_ofK]; exact h (b, xs) hq
 
 theorem regionL_of_mem {L : Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {k : ℕ}
     (hk : k < xs.length) : RegionL L (b + k) := ⟨(b, xs), hq, by simp, by simp; omega⟩
