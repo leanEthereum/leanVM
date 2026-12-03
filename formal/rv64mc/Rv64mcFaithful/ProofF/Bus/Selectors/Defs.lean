@@ -76,7 +76,8 @@ the live set `bs ++ live`. -/
 def SelectorsPost (pls : List Model.PlacementRust) (pt : List E) (live _own : List Hole) (_τ : Nat)
     (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ∃ vs, pls.mapM (·.eqAbove pt) = some vs ∧ ∃ bs, live' = bs ++ live ∧ (∀ b ∈ bs, b ∉ live) ∧
-    EVecAtH m' (regs .x10) (vs.map Model.limbs) bs
+    EVecAtH m' (regs .x10) (vs.map Model.limbs) bs ∧
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 pls.length
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def SelectorsOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

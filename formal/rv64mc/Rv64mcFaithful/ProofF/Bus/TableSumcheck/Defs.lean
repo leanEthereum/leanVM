@@ -165,7 +165,12 @@ def TableSumcheckPost (env : EnvH) (tables : List Model.TableRust) (heights : Li
   ¬ TableSumcheckFail tables heights busForms fps target t ∧
     match (Model.tableSumcheckRust tables heights busForms cps fps eqp target).run t with
     | some (rows, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-        RowsAtH m' (regs .x10) rows bufs ∧ TranscriptAtH env m' (trAddr regs m) t' bs ∧
+        RowsAtH m' (regs .x10) rows bufs ∧
+        m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 tables.length ∧
+        (∀ k (h : k < rows.length), m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
+          BitVec.ofNat 64 (GenF.Layouts.VecEVecE.byteSize * k + GenF.Layouts.VecEVecE.f0 + GenF.Layouts.Vec.cap)) =
+            BitVec.ofNat 64 rows[k].1.length) ∧
+        TranscriptAtH env m' (trAddr regs m) t' bs ∧
         proofAddr m' (trAddr regs m) = proofAddr m (trAddr regs m)
     | none => live'.Perm live ∧
         m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultTableEvaluations.tagOffset) =

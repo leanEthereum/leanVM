@@ -76,7 +76,13 @@ def BusLayoutPost (fl : List Nat) (bl : List BusBlock) (live _own : List Hole) (
         (Model.busLayoutRust fl bl).tables bt ∧
     (Model.busLayoutRust fl bl).depth < 2 ^ 64 ∧
     m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusLayout.depth) =
-      BitVec.ofNat 64 (Model.busLayoutRust fl bl).depth
+      BitVec.ofNat 64 (Model.busLayoutRust fl bl).depth ∧
+    -- the capacities: `framework` keeps the placements' `n`, `tables` gets `n - k` (at `k = 0`, `split_off` hands the
+    -- whole vector over and gives `framework` a new one of capacity `n`: the same numbers)
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusLayout.framework + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
+      BitVec.ofNat 64 (fl.length + bl.length) ∧
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusLayout.tables + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
+      BitVec.ofNat 64 bl.length
 
 /-- **What it writes besides its stack and the heap's free bytes**: the result. -/
 def BusLayoutOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

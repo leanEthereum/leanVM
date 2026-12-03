@@ -54,9 +54,15 @@ def FromElemFormsPre (fs : List Form) (be : List Hole) (_live own : List Hole) (
 /-- **The postcondition**: the `Vec<Vec<Form>>` of `List.replicate n fs` at `a0`, owning `bs`, each new or the
 element's (`FreshBufs`); none for `n = 0`, every one of `be` otherwise. -/
 def FromElemFormsPost (fs : List Form) (be : List Hole) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word)
-    (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
+    (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ∃ bs, FreshBufs live be bs live' ∧ FormVecsAtH m' (regs .x10) (List.replicate (regs .x12).toNat fs) bs ∧
-    ((regs .x12).toNat = 0 → bs = []) ∧ ((regs .x12).toNat ≠ 0 → ∀ b ∈ be, b ∈ bs)
+    ((regs .x12).toNat = 0 → bs = []) ∧ ((regs .x12).toNat ≠ 0 → ∀ b ∈ be, b ∈ bs) ∧
+    -- the capacities: `n` rows; each clone as wide as `fs`, the last row the element itself
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = regs .x12 ∧
+    ∀ j < (regs .x12).toNat,
+      m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
+          BitVec.ofNat 64 (GenF.Layouts.Vec.byteSize * j) + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
+        if j + 1 = (regs .x12).toNat then m.getMem (regs .x11 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) else BitVec.ofNat 64 fs.length
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def FromElemFormsOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

@@ -45,7 +45,8 @@ def FromElemFormPre (be : List Hole) (live own : List Hole) (_τ : Nat) (regs : 
 the live set `b :: live`. -/
 def FromElemFormPost (be : List Hole) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState)
     (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
-  ∃ b : Hole, live' = b :: live ∧ b ∉ live ∧ FormsAtH m' (regs .x10) (List.replicate 3 {}) (b :: be)
+  ∃ b : Hole, live' = b :: live ∧ b ∉ live ∧ FormsAtH m' (regs .x10) (List.replicate 3 {}) (b :: be) ∧
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 3
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def FromElemFormOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

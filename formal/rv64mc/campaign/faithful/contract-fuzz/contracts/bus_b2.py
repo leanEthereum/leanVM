@@ -10,7 +10,7 @@
 # point one coordinate lower, `b2-forms-n` asks one row fewer, `b2-drop-noptr` leaves the claims' points out of the
 # drop's blocks, `b2-bl-first` leaves `tables`' buffer out of `BusLayout`'s, `b2-sides-all` counts the tuples before
 # `start` too, `b2-ts-rows` asks one row more, `b2-layout-P0` charges no peak, `b2-fe-cap` expects a capacity of four, `b2-ts-width` expects each table one
-# column wider.
+# column wider, `b2-cap-off` expects each placement vector one slot more capacity.
 from contracts.common import Contract, MUT, STACKTOP, BOT, TOP, stop_exact, stop_fail, read_ok, in_window
 from contracts.field import e_mul
 from llff import align_size
@@ -189,21 +189,23 @@ class FromElemFormsC(Contract):
         return None
 
     def snap(self, c):
-        return forms_blocks(c, c.regs[11]), c.emu.peek(c.regs[11] + 16)
+        return forms_blocks(c, c.regs[11]), c.emu.peek(c.regs[11] + 16), c.emu.peek(c.regs[11])
 
     def own(self, c):
         return c.data[0] if c.data else []
 
     def post(self, c, r):
-        be, k = c.data
+        be, k, ecap = c.data
         n = c.regs[12] - (1 if 'b2-forms-n' in MUT else 0)
         cap, ptr, ln = words(c, c.regs[10], 3)
-        if ln != n or cap < ln:
-            return 'rows %d, want %d' % (ln, n)
+        if ln != n or cap != n:
+            return 'rows %d capacity %d, want %d' % (ln, cap, n)
         for j in range(ln):
             fc, fp, fl = words(c, ptr + 24 * j, 3)
             if fl != k or fc < fl or any(c.emu.peek(fp + 24 * i + 16) != 0 for i in range(fl)):
                 return 'row %d differs' % j
+            if fc != (ecap if j + 1 == n else k):
+                return 'row %d capacity %d' % (j, fc)
         if n == 0 and cap != 0:
             return 'n = 0 with a buffer'
         if n != 0:
@@ -285,11 +287,13 @@ class BusLayoutC(Contract):
         if 'b2-layout-swap' in MUT:
             fw, tb = tb, fw
         a0 = c.regs[10]
-        for off, want in ((0, fw), (24, tb)):
+        for off, want, wcap in ((0, fw, len(sizes)), (24, tb, len(lr))):
             cap, ptr, ln = words(c, a0 + off, 3)
             got = [tuple(words(c, ptr + 16 * k, 2)) for k in range(ln)]
             if ln != len(want) or cap < ln or got != want:
                 return 'placements at %d differ' % off
+            if cap != wcap + (1 if 'b2-cap-off' in MUT else 0):
+                return 'placements at %d: capacity %d, want %d' % (off, cap, wcap)
         if c.emu.peek(a0 + 48) != depth:
             return 'depth'
         return None
@@ -360,6 +364,8 @@ class FrameworkC(Contract):
         if want is None:
             return 'returned where the Model fails'
         cap, ptr, ln, got = evec(c, c.regs[10])
+        if cap != 3:
+            return 'capacity %d, want 3' % cap
         return None if got == want and cap >= ln else 'fingerprints differ'
 
     def out(self, c, a):
@@ -429,6 +435,8 @@ class SelectorsC(Contract):
     def post(self, c, r):
         pls, pt = c.data
         cap, ptr, ln, got = evec(c, c.regs[10])
+        if cap != len(pls):
+            return 'capacity %d, want %d' % (cap, len(pls))
         return None if got == [eq_above(pl, pt) for pl in pls] and cap >= ln else 'selectors differ'
 
     def out(self, c, a):
@@ -729,6 +737,10 @@ class TableSumcheckC(Contract):
         want = min(len(ops), len(hs)) + (1 if 'b2-ts-rows' in MUT else 0)
         if ln != want or cap < ln:
             return 'rows %d, want %d' % (ln, want)
+        if cap != len(ops):
+            return 'rows capacity %d, want %d' % (cap, len(ops))
+        if any(row[0][0] != len(row[0][3]) for row in rows):
+            return 'a row point capacity differs from its length'
         pts = [row[0][3] for row in rows]
         full = max(pts, key=len, default=[])
         for k, row in enumerate(rows):
