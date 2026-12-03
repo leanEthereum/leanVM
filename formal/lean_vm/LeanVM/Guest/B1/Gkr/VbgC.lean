@@ -678,18 +678,23 @@ theorem vbg_body_of {depth : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 32) {cap0 
   obtain ⟨f0, f1, f2, f3, f4, hf5⟩ := tb_list5_eq hclF
   refine ⟨?_, ?_⟩
   · rw [vbgPre_eq']
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5 ++ vbR6 ++ vbR7 ++
-      vbR8) (by decide +kernel)).mpr ⟨?_, R9⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5 ++ vbR6 ++ vbR7)
-      (by decide +kernel)).mpr ⟨?_, R8⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5 ++ vbR6)
-      (by decide +kernel)).mpr ⟨?_, R7⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3 ++ vbR5)
-      (by decide +kernel)).mpr ⟨?_, R6⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2 ++ vbR3) (by decide +kernel)).mpr
-      ⟨?_, R5⟩
-    refine (tb_holdsList_append_noRet (A := vbR1 ++ vbR2) (by decide +kernel)).mpr ⟨?_, R3⟩
-    exact (tb_holdsList_append_noRet (A := vbR1) (by decide +kernel)).mpr ⟨R1, R2⟩
+    -- each prefix of the regions has no `ret`, as the body has none
+    have pre : ∀ {A B : List Stmt}, Stmt.noRetList (A ++ B) = true → Stmt.noRetList A = true :=
+      fun h ↦ by rw [tb_noRetList_append, Bool.and_eq_true] at h; exact h.1
+    have n8 := pre (vbgPre_eq' ▸ vbgPre_noRet)
+    have n7 := pre n8
+    have n6 := pre n7
+    have n5 := pre n6
+    have n3 := pre n5
+    have n2 := pre n3
+    have n1 := pre n2
+    refine (tb_holdsList_append_noRet n8).mpr ⟨?_, R9⟩
+    refine (tb_holdsList_append_noRet n7).mpr ⟨?_, R8⟩
+    refine (tb_holdsList_append_noRet n6).mpr ⟨?_, R7⟩
+    refine (tb_holdsList_append_noRet n5).mpr ⟨?_, R6⟩
+    refine (tb_holdsList_append_noRet n3).mpr ⟨?_, R5⟩
+    refine (tb_holdsList_append_noRet n2).mpr ⟨?_, R3⟩
+    exact (tb_holdsList_append_noRet n1).mpr ⟨R1, R2⟩
   · have hc : ∀ k < 5, σ (.n ((val% «verify_bus_gkr» "s39#0") + k)) = sF.cap.getD k 0 := fun k hk => (rC k hk).1
     rw [hf5] at hc
     have h0 := hc 0 (by decide)
