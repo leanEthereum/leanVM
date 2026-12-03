@@ -18,7 +18,7 @@
   `capacity_overflow` where a placement's `variables` exceeds `stack_log`: excluded in `Pre` (every committed
   placement fits the stack), owed likewise.
 
-  L's `LayoutAtH`, `HdrH`, `growsP`, `capTo` come from `Multilinear/Pending.lean` until L merges.
+  L's `LayoutAtH` (`Shared/Repr/Layout.lean`), `HdrH`, `growsP`, `capTo` (`Shared/Contracts/Layout.lean`).
 
   ## Main definitions
 
@@ -33,14 +33,14 @@
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.StackPoint
 import Rv64mcFaithful.ProofF.Shared.Repr.Bus
-import Rv64mcFaithful.ProofF.Multilinear.Pending
+import Rv64mcFaithful.ProofF.Shared.Repr.Layout
+import Rv64mcFaithful.ProofF.Shared.Contracts.Layout
 import Rv64mc.Model.Walk
 
 namespace Rv64mc.ProofF.Shared.Contracts
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.ProofF.Shared Rv64mc.Heap
   Rv64mc.Heap.Llff
-open Rv64mc.ProofF.Multilinear.Pending (LayoutAtH HdrH growsP capTo)
 
 /-- **One claim's allocations**: `stack_point`'s peak for the claim's point and its placement's selector bits, none
 when the column has no placement. -/
