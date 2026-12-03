@@ -168,7 +168,8 @@ def TableSumcheckPost (env : EnvH) (tables : List Model.TableRust) (heights : Li
         RowsAtH m' (regs .x10) rows bufs ∧
         m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 tables.length ∧
         (∀ k (h : k < rows.length), m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
-          BitVec.ofNat 64 (GenF.Layouts.VecEVecE.byteSize * k + GenF.Layouts.VecEVecE.f0 + GenF.Layouts.Vec.cap)) =
+          BitVec.ofNat 64 (GenF.Layouts.VecEVecE.byteSize * k) + BitVec.ofNat 64 GenF.Layouts.VecEVecE.f0 +
+          BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
             BitVec.ofNat 64 rows[k].1.length) ∧
         TranscriptAtH env m' (trAddr regs m) t' bs ∧
         proofAddr m' (trAddr regs m) = proofAddr m (trAddr regs m)

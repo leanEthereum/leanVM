@@ -12,7 +12,8 @@
     `GenF.Layouts`, bounded, review of L1 R1-5). Track L, `Shared/Contracts/Layout.lean` at `38d1d2d2d4` (branch
     `formal/rv64mc-faithful-wl1b`, `AddScaledPost` pinning the capacity, review of L1 round 3 cleared): `HdrH`,
     `growsP`, `capTo`, `bufCost`, `monoCost`, `addScaledP`, `AddScaledPre`, `AddScaledPost`, `AddScaledC`.
-  * Track F (wave F3), `Shared/Repr/Multilinear.lean` and `Shared/Contracts/Multilinear.lean` at `0cd273a88b`
+  * Track F (wave F3), `Shared/Repr/Multilinear.lean` and `Shared/Contracts/Multilinear.lean` at `0cd273a88b`, and
+    `StackOffsetsPre` at `3c23e7f477` (its fifth conjunct, the slot apart from the sizes)
     (branch `formal/rv64mc-faithful-wf3`, head `d76389af93`): `PlacementAtH`, `UsizeSliceH`, `KeptH`, `SlotH`,
     `SlotOut`, `FreshBufs`; `stackOffsetsP`, `StackOffsetsPre`, `StackOffsetsPost`, `StackOffsetsC`, `eqAboveP`,
     `EqAbovePre`, `EqAbovePost`, `EqAboveC`, `eqKernelD`, `eqKernelP`, `EqKernelPre`, `EqKernelPost`, `EqKernelC`.
@@ -200,7 +201,8 @@ def AddScaledC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 end LC
 
 
-/-! ## Track F (wave F3): `Shared/Repr/Multilinear.lean`, `Shared/Contracts/Multilinear.lean` at `0cd273a88b` -/
+/-! ## Track F (wave F3): `Shared/Repr/Multilinear.lean`, `Shared/Contracts/Multilinear.lean` at `0cd273a88b`
+(`StackOffsetsPre` at `3c23e7f477`) -/
 
 section F
 
@@ -251,12 +253,16 @@ def FreshBufs (live own bufs live' : List Hole) : Prop :=
 def stackOffsetsP (n : Nat) : Nat := if n = 0 then 0 else alignSize (GenF.Layouts.K.byteSize * n)
 
 /-- **`stack_offsets`' arguments**: it owns nothing; the result's `32` bytes at `a0` (`SlotH`); the sizes' slice at
-`(a1, a2)` (`UsizeSliceH`), kept by the call (`KeptH`: it reads them after allocating the offsets). -/
+`(a1, a2)` (`UsizeSliceH`), kept by the call (`KeptH`: it reads them after allocating the offsets), and apart from
+the slot when nonempty (the code stores the result's header after its last read of the sizes, and the post restates
+the slice). -/
 def StackOffsetsPre (env : EnvH) (ns : List Nat) (live own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) : Prop :=
   own = [] ∧ SlotH live own (regs .x2) (regs .x10) (GenF.Layouts.Vec.byteSize + usizeBytes) ∧
     UsizeSliceH env (regs .x2) (regs .x11) (regs .x12) ns m ∧
-    KeptH env live own (regs .x2) (regs .x11) (usizeBytes * ns.length)
+    KeptH env live own (regs .x2) (regs .x11) (usizeBytes * ns.length) ∧
+    (ns = [] ∨ (regs .x10).toNat + (GenF.Layouts.Vec.byteSize + usizeBytes) ≤ (regs .x11).toNat ∨
+      (regs .x11).toNat + usizeBytes * ns.length ≤ (regs .x10).toNat)
 
 /-- **`stack_offsets`' result** `(Vec<u64>, usize)` at `a0`: `Model.stackOffsetsRust`'s offsets as a `Vec<u64>`
 (`U64VecAtH`) owning the returned blocks `bufs` (`FreshBufs`), and its `log2` after the header; the sizes' slice

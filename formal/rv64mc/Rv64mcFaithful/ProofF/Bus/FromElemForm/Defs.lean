@@ -43,10 +43,15 @@ def FromElemFormPre (be : List Hole) (live own : List Hole) (_τ : Nat) (regs : 
 
 /-- **The postcondition**: the `Vec<Form>` of `List.replicate 3 {}` at `a0`, owning its new buffer `b` then `be`;
 the live set `b :: live`. -/
-def FromElemFormPost (be : List Hole) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState)
+def FromElemFormPost (be : List Hole) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState)
     (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ∃ b : Hole, live' = b :: live ∧ b ∉ live ∧ FormsAtH m' (regs .x10) (List.replicate 3 {}) (b :: be) ∧
-    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 3
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 3 ∧
+    -- each form's terms: none in the two clones, the element's own in the last
+    ∀ i < 3, m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
+        BitVec.ofNat 64 (GenF.Layouts.Form.byteSize * i) +
+        BitVec.ofNat 64 (GenF.Layouts.Form.terms + GenF.Layouts.Vec.cap)) =
+      if i = 2 then m.getMem (regs .x11 + BitVec.ofNat 64 (GenF.Layouts.Form.terms + GenF.Layouts.Vec.cap)) else 0
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def FromElemFormOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

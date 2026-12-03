@@ -10,7 +10,8 @@
 # point one coordinate lower, `b2-forms-n` asks one row fewer, `b2-drop-noptr` leaves the claims' points out of the
 # drop's blocks, `b2-bl-first` leaves `tables`' buffer out of `BusLayout`'s, `b2-sides-all` counts the tuples before
 # `start` too, `b2-ts-rows` asks one row more, `b2-layout-P0` charges no peak, `b2-fe-cap` expects a capacity of four, `b2-ts-width` expects each table one
-# column wider, `b2-cap-off` expects each placement vector one slot more capacity.
+# column wider, `b2-cap-off` expects each placement vector one slot more capacity, `b2-terms-cap`
+# expects the last row's terms capacities zero, as the clones'.
 from contracts.common import Contract, MUT, STACKTOP, BOT, TOP, stop_exact, stop_fail, read_ok, in_window
 from contracts.field import e_mul
 from llff import align_size
@@ -189,13 +190,15 @@ class FromElemFormsC(Contract):
         return None
 
     def snap(self, c):
-        return forms_blocks(c, c.regs[11]), c.emu.peek(c.regs[11] + 16), c.emu.peek(c.regs[11])
+        a1 = c.regs[11]
+        k, eptr = c.emu.peek(a1 + 16), c.emu.peek(a1 + 8)
+        return forms_blocks(c, a1), k, c.emu.peek(a1), [c.emu.peek(eptr + 24 * i) for i in range(k)]
 
     def own(self, c):
         return c.data[0] if c.data else []
 
     def post(self, c, r):
-        be, k, ecap = c.data
+        be, k, ecap, tcaps = c.data
         n = c.regs[12] - (1 if 'b2-forms-n' in MUT else 0)
         cap, ptr, ln = words(c, c.regs[10], 3)
         if ln != n or cap != n:
@@ -206,6 +209,9 @@ class FromElemFormsC(Contract):
                 return 'row %d differs' % j
             if fc != (ecap if j + 1 == n else k):
                 return 'row %d capacity %d' % (j, fc)
+            last = j + 1 == n and 'b2-terms-cap' not in MUT
+            if [c.emu.peek(fp + 24 * i) for i in range(fl)] != (tcaps if last else [0] * fl):
+                return 'row %d terms capacities' % j
         if n == 0 and cap != 0:
             return 'n = 0 with a buffer'
         if n != 0:

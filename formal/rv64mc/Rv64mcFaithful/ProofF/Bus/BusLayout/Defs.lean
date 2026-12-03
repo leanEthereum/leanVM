@@ -77,8 +77,8 @@ def BusLayoutPost (fl : List Nat) (bl : List BusBlock) (live _own : List Hole) (
     (Model.busLayoutRust fl bl).depth < 2 ^ 64 ∧
     m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusLayout.depth) =
       BitVec.ofNat 64 (Model.busLayoutRust fl bl).depth ∧
-    -- the capacities: `framework` keeps the placements' `n`, `tables` gets `n - k` (at `k = 0`, `split_off` hands the
-    -- whole vector over and gives `framework` a new one of capacity `n`: the same numbers)
+    -- the capacities: `framework` keeps the placements' buffer, capacity `n` (empty at `k = 0`), and `split_off`
+    -- gives `tables` a new one of capacity `n - k`
     m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusLayout.framework + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
       BitVec.ofNat 64 (fl.length + bl.length) ∧
     m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusLayout.tables + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =

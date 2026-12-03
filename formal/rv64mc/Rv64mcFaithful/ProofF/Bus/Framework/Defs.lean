@@ -73,7 +73,8 @@ def FrameworkFail (ws mem : List E) (mi bi bs pc mc bcnt : E) (_live _own : List
 def FrameworkPost (ws mem : List E) (mi bi bs pc mc bcnt : E) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   ∃ v, Model.frameworkRust ws mem mi bi bs pc mc bcnt = some v ∧ ∃ b, live' = b ++ live ∧ (∀ x ∈ b, x ∉ live) ∧
-    EVecAtH m' (regs .x10) (v.map Model.limbs) b ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 3
+    EVecAtH m' (regs .x10) (v.map Model.limbs) b ∧
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 3
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def FrameworkOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

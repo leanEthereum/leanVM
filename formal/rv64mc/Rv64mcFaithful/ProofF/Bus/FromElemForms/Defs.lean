@@ -59,10 +59,22 @@ def FromElemFormsPost (fs : List Form) (be : List Hole) (live _own : List Hole) 
     ((regs .x12).toNat = 0 → bs = []) ∧ ((regs .x12).toNat ≠ 0 → ∀ b ∈ be, b ∈ bs) ∧
     -- the capacities: `n` rows; each clone as wide as `fs`, the last row the element itself
     m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = regs .x12 ∧
-    ∀ j < (regs .x12).toNat,
+    (∀ j < (regs .x12).toNat,
       m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
           BitVec.ofNat 64 (GenF.Layouts.Vec.byteSize * j) + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
-        if j + 1 = (regs .x12).toNat then m.getMem (regs .x11 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) else BitVec.ofNat 64 fs.length
+        if j + 1 = (regs .x12).toNat then m.getMem (regs .x11 + BitVec.ofNat 64 GenF.Layouts.Vec.cap)
+        else BitVec.ofNat 64 fs.length) ∧
+    -- each form's terms: none in a clone (`terms.to_vec()` of no term), the element's own in the last row
+    ∀ j < (regs .x12).toNat, ∀ i < fs.length,
+      m'.getMem (m'.getMem (m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
+          BitVec.ofNat 64 (GenF.Layouts.Vec.byteSize * j) + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
+          BitVec.ofNat 64 (GenF.Layouts.Form.byteSize * i) +
+          BitVec.ofNat 64 (GenF.Layouts.Form.terms + GenF.Layouts.Vec.cap)) =
+        if j + 1 = (regs .x12).toNat then
+          m.getMem (m.getMem (regs .x11 + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) +
+            BitVec.ofNat 64 (GenF.Layouts.Form.byteSize * i) +
+            BitVec.ofNat 64 (GenF.Layouts.Form.terms + GenF.Layouts.Vec.cap))
+        else 0
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def FromElemFormsOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=
