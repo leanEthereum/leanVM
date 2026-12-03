@@ -51,6 +51,17 @@ Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): 
 
 **Evidence.** By the sub-agent: `lake build Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep` rc 0; `lake build Rv64mcFaithful.ProofF.Transcript.NextScalarImage Rv64mcFaithful.ProofF.Transcript.GrindCheckImage` rc 0; no heartbeat raise; every theorem pinned (most to `[propext, Quot.sound]`, `layout_offsets` to none).
 
+## Review of the statements (`review-wt4-statements.md`, round 1): no critical or major; the six minors fixed, no statement changed
+
+- **M1.** `wt3.py`'s `t_clone` now checks, for every `n` (also `0`), that the hole list after is the one before minus `[ptr, ptr + alignSize (16 n))` and that `used` grew by `alignSize (16 n)`, and that `ptr` is 8-aligned.
+- **M2.** `t_clone` and `t_fromelem` run a quarter of their cases on a heap of 16 to 160 bytes (`small_stop`): a stop must be `a0 = 2` without `Room` at `P` (`tau + P + minSize <= top`). The mutation `stop-p-low` (in `MUT=1`) checks the stop's `Room` at `P - 32`, more than `minSize` low.
+- **M3.** `VecRuntime.lean`'s module docstring and `CloneEC`'s say why `clone` has no zero-size test: LLVM removed `try_allocate_in`'s test and `to_vec`'s `len > 0` guard because the one call site (`walk`) has `len ≠ 0`.
+- **M4.** `RingWeightDropC`'s docstring now says its stop is `HeapStop` at peak `0`, which the code never takes (the docstring fix; the no-stop `HoldsTH` form may come with the drop's proof).
+- **M5.** `status.md`: the five rows have their contracts and `fuzzed`.
+- **M6.** `TranscriptStep.layout_offsets` adds `Proof.stream + Vec.ptr = 8`, `Sponge.byteSize = 328`, `Transcript.byteSize = 360`; `sample_take`'s docstring un-wrapped.
+
+**Evidence.** `wt3.py` seed 931, 3000 cases (`run_wt3_clone_931.log`, `run_wt3_fromelem_931.log`, overwritten): `clone` 1432 ok, 830 `n = 0` ok, 414 small-heap returns with room, 86 without, 238 stops, 0 failures; `fromelem` 1504, 764, 421, 82, 229 stops, 0 failures. `MUT=1` seed 933, 300 cases: `clone` 140 failures (130 `header`, 10 `stop`), `fromelem` 136 (128 `elements`, 8 `stop`). `lake build Rv64mcFaithful.ProofF.Shared.Contracts.VecRuntime Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep` rc 0, no warning from them.
+
 ## Not done / open
 
 (filled in as the wave goes)

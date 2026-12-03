@@ -10,7 +10,10 @@
   * `CloneEC`: `<Vec<E> as Clone>::clone`, as compiled: `sret` in `a0`, the source's pointer and length in `a1`,
     `a2` (the slice's `to_vec`); it allocates `16 n` bytes **also for `n = 0`** (the image's code has no zero-size
     check: the block of `alignSize 0` is then live and owned by no `Vec`, a leak the post names), writes the header
-    `(n, ptr, n)` and copies the source. Legacy `Spec/Runtime/CloneR.lean`.
+    `(n, ptr, n)` and copies the source. The std's `try_allocate_in` has the zero-size test and `to_vec` a `len > 0`
+    guard on the copy; LLVM removed both because the image's one call site (`walk`, `public_point.clone()`, after
+    `public_point[0]`'s bounds check) has `len ≠ 0`, so `n = 0` is the machine code's behaviour on an input the
+    program never passes, not the Rust's. Legacy `Spec/Runtime/CloneR.lean`.
   * `FromElemEC`: `<E as SpecFromElem>::from_elem` specialised to `E::ZERO` (`vec![E::ZERO; n]`): `sret` in `a0`, `n`
     in `a1`; for `n ≠ 0` one block of `alignSize (16 n)` bytes, zeroed (`memset` of all but the last element, then
     the last's two stores), the header `(n, ptr, n)`; for `n = 0` the header `(0, 8, 0)` and no block. `RawVec`'s
@@ -50,7 +53,8 @@ def BoxNewUninitC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 /-- **`<Vec<E> as Clone>::clone`** (`sret` in `a0`, the source `xs` at `(a1, a2)`): the source a slice
 (`ESliceH`) off the free heap and apart from `sret`, `16 |xs|` at most `isize::MAX`; on return a `Vec<E>` of `xs`
 with capacity `|xs|` at `sret`, owning the new block `b` of `alignSize (16 |xs|)` bytes, which is in use and new
-(for `xs = []` the `Vec` owns nothing and `b` is leaked, still in use). It stops only without `Room` for `b`. -/
+(for `xs = []` the `Vec` owns nothing and `b` is leaked, still in use: the code has no zero-size test, since its
+one call site has `xs ≠ []`). It stops only without `Room` for `b`. -/
 def CloneEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ xs : List E, ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ Contracts.ESliceH env (regs .x2) (regs .x11) (regs .x12) xs m ∧
@@ -81,7 +85,8 @@ def RingWeightAtH (M : MachineState) (a : Word) (pt cs : List (Word × Word)) (b
   EVecAtH M (a + BitVec.ofNat 64 GenF.Layouts.RingWeight.point) pt bp ∧
     EVecAtH M (a + BitVec.ofNat 64 GenF.Layouts.RingWeight.coefficients) cs bc
 
-/-- **`drop_glue::<RingWeight>`** (`consume`, `P = D = 0`, never stopping): for the `RingWeight` at `a0` owning
+/-- **`drop_glue::<RingWeight>`** (`consume`, `P = D = 0`; its stop is `HeapStop` at peak `0`, which the code, with
+no halt, never takes): for the `RingWeight` at `a0` owning
 `bp ++ bc`, distinct and owned by the call, its 48 bytes 8-aligned on the caller's stack or inside a block in use
 that is not one of them (`HdrAtN`), every one of `bp ++ bc` freed and nothing else (`DropPost`). -/
 def RingWeightDropC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=

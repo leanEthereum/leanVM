@@ -11,9 +11,12 @@
 #           most `tau + alignSize 80`; with a full heap, `halt` (the stop) exactly when no room.
 #   clone   `CloneEC`: random source (0 to 9 elements, on the stack or in a block in use), `sret` on the stack or
 #           in a block in use (the `Pre`'s `OffFree`, `Apart`); header `(n, ptr, n)`, contents, the one new block
-#           (also for `n = 0`), the frame (`sret`'s 24 bytes, the stack, the static, the free heap).
+#           (also for `n = 0`: the hole list after = before minus `[ptr, ptr + alignSize (16 n))`, `used` grown by
+#           its size), the frame (`sret`'s 24 bytes, the stack, the static, the free heap). A quarter of the cases
+#           run on a heap of 16 to 160 bytes: a stop is `a0 = 2` without `Room` at `P` (`CloneEC.stop`).
 #   fromelem `FromElemEC`: random `n` (0 to 40), `sret` on the stack or in a block in use; header `(n, ptr, n)`,
-#           every element `(0, 0)` (the new block filled with junk first), one new block exactly when `n > 0`.
+#           every element `(0, 0)` (the new block filled with junk first), one new block exactly when `n > 0`; a
+#           quarter of the cases on a small heap, as `clone`'s (`FromElemEC.stop`).
 #   rwdrop  `RingWeightDropC`: two `Vec<E>`s built by `from_elem` (capacity `0` or not), a `RingWeight` of them on the
 #           stack or in a block in use; after the drop the hole list is the one before the two clones.
 #   badargs negative controls of the `Pre`: `clone` with `sret` overlapping the source, `fromelem` with `sret` in a
@@ -21,7 +24,7 @@
 #
 # MUT=1 switches on mutations of the references: `frob-one-short` (`8 p - 1` squarings), `clone-cap-zero` (the
 # reference's capacity `0`), `fromelem-one` (the reference's elements `(1, 0)`), `rwdrop-keep` (the reference keeps
-# the coefficients' block).
+# the coefficients' block), `stop-p-low` (a stop's `Room` checked at `P - 32`, more than `minSize` low).
 import sys, random, time
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
 sys.path.insert(0, HERE)
@@ -29,7 +32,7 @@ import emu, emu_fast
 from llff import align_size
 MUT = set()
 if len(sys.argv) > 6 and sys.argv[6] == '1':
-    MUT = {'frob-one-short', 'clone-cap-zero', 'fromelem-one', 'rwdrop-keep'}
+    MUT = {'frob-one-short', 'clone-cap-zero', 'fromelem-one', 'rwdrop-keep', 'stop-p-low'}
 
 BOT = 0x20000000; TOP = 0x78000000; SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
 ALLOC = 0xa0002008; SELF = ALLOC + 8; STAT = 48
@@ -181,8 +184,53 @@ def place(n, live, avoid=()):
     return None
 
 
+def used(): return E.peek(ALLOC)
+
+
+def norm(hs):
+    """The free bytes of a hole list as sorted, merged intervals."""
+    out = []
+    for a, b in sorted((a, a + z) for a, z in hs if z):
+        if out and out[-1][1] == a: out[-1] = (out[-1][0], b)
+        else: out.append((a, b))
+    return out
+
+
+def minus(hs, a, z):
+    """The free intervals of `hs` with `[a, a + z)` removed, or `None` when `[a, a + z)` was not all free."""
+    iv = norm(hs)
+    if not any(lo <= a and a + z <= hi_ for lo, hi_ in iv): return None
+    out = []
+    for lo, hi_ in iv:
+        if hi_ <= a or a + z <= lo: out.append((lo, hi_)); continue
+        if lo < a: out.append((lo, a))
+        if a + z < hi_: out.append((a + z, hi_))
+    return out
+
+
+def small_stop(fn, args, P, top):
+    """On a heap whose one hole is `[BOT, top)`, the run of `fn`: a stop must be `a0 = 2` without `Room` at `P`
+    (`tau + P + minSize <= top`, `tau = BOT`); `stop-p-low` checks it at `P - 32`, more than `minSize` low."""
+    if 'stop-p-low' in MUT: P = max(P - 32, 0)
+    room = BOT + P + 16 <= top
+    r = go(F[fn], args)
+    if r.startswith('halt'):
+        if r != 'halt2' or room: fail('stop', r, 'room' if room else 'no room', hex(top)); return None
+        bump('stop'); return None
+    if r != 'ret': fail('run', r); return None
+    bump('small ret room' if room else 'small ret no room')
+    return r
+
+
 def t_clone():
     E.reset()
+    if rng.random() < 0.25:
+        top = BOT + rng.choice([0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x80, 0xa0])
+        empty_heap(top)
+        n = rng.randrange(0, 8)
+        src = SP + 0x200; put_elems(src, [(rng.getrandbits(64), rng.getrandbits(64)) for _ in range(n)])
+        small_stop('clone', [SP + 0x100, src, n], align_size(16 * n), top)
+        return
     empty_heap()
     live = [(b, align_size(80)) for b in (carve(rng.randrange(0, 4)) or [])]
     n = rng.choice([0, 0, 1, 2, 3, rng.randrange(0, 6)])
@@ -192,7 +240,7 @@ def t_clone():
     if n: put_elems(src, xs)
     sret = place(24, live, [(src, src + 16 * n)] if n else [])
     if sret is None: bump('no place'); return
-    tau = hi()
+    tau = hi(); hb = holes(); ub = used()
     r = go(F['clone'], [sret, src, n])
     if r != 'ret': fail('run', r, n); return
     cap, ptr, ln = E.peek(sret), E.peek(sret + 8), E.peek(sret + 16)
@@ -202,6 +250,10 @@ def t_clone():
     b = (ptr, align_size(16 * n))
     if not (BOT <= ptr and ptr + b[1] <= TOP) or any(not (ptr + b[1] <= a or a + s <= ptr) for a, s in live):
         fail('block', hex(ptr)); return
+    if ptr % 8: fail('align', hex(ptr)); return
+    # the block in use, also for `n = 0`: taken from the holes, `used` grown by its size
+    if minus(hb, ptr, b[1]) != norm(holes()): fail('holes', n); return
+    if used() - ub != b[1]: fail('used', used() - ub, n); return
     if hi() > max(tau, ptr + b[1]) or ptr + b[1] > tau + b[1] and ptr < tau: fail('peak'); return
     w = frame_ok([(sret, sret + 24)], live)
     if w: fail('frame', w); return
@@ -210,6 +262,12 @@ def t_clone():
 
 def t_fromelem():
     E.reset()
+    if rng.random() < 0.25:
+        top = BOT + rng.choice([0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x80, 0xa0])
+        empty_heap(top)
+        n = rng.randrange(0, 8)
+        small_stop('fromelem', [SP + 0x100, n], 0 if n == 0 else align_size(16 * n), top)
+        return
     empty_heap()
     for a in range(BOT + 16, BOT + 0x2000, 8): E.poke(a, rng.getrandbits(64))  # junk where the block will be
     E.poke(BOT, TOP - BOT); E.poke(BOT + 8, 0)

@@ -186,8 +186,8 @@ variable {env : EnvH} {M M' : MachineState} {a : Word} {t : Model.TState} {bs : 
 /-! ## The fields -/
 
 /-- **The literal offsets below are `GenF.Layouts`'**: the ground challenge's tag and limbs, the lanes, the absorb
-buffer's slots and tags, the count, the proof reference, the cursor, the opening offset, `checked`, and the proof's
-stream length. -/
+buffer's slots and tags, the count, the proof reference, the cursor, the opening offset, `checked`, the proof's
+stream pointer and length, and the sponge's and the transcript's sizes. -/
 theorem layout_offsets :
     GenF.Layouts.Transcript.sponge + GenF.Layouts.Sponge.ground + GenF.Layouts.OptionE.tagOffset = 0 ∧
     GenF.Layouts.Transcript.sponge + GenF.Layouts.Sponge.ground + GenF.Layouts.OptionE.Some.f0 + GenF.Layouts.E.c0 =
@@ -202,7 +202,8 @@ theorem layout_offsets :
     GenF.Layouts.Transcript.sponge + GenF.Layouts.Sponge.n_pending = 320 ∧
     GenF.Layouts.Transcript.proof = 328 ∧ GenF.Layouts.Transcript.stream_offset = 336 ∧
     GenF.Layouts.Transcript.opening_offset = 344 ∧ GenF.Layouts.Transcript.checked = 352 ∧
-    GenF.Layouts.Proof.stream + GenF.Layouts.Vec.len = 16 := by
+    GenF.Layouts.Proof.stream + GenF.Layouts.Vec.ptr = 8 ∧ GenF.Layouts.Proof.stream + GenF.Layouts.Vec.len = 16 ∧
+    GenF.Layouts.Sponge.byteSize = 328 ∧ GenF.Layouts.Transcript.byteSize = 360 := by
   decide
 
 /-- **The ground challenge** (`Option<E>` at `0x0`, `Transcript.sponge + Sponge.ground`): its tag word `0` where
@@ -480,8 +481,7 @@ variable {env : EnvH} {M M' : MachineState} {a : Word} {t : Model.TState} {bs : 
 /-! ## `sample` -/
 
 /-- **`sample` taking the cached challenge**: read from `0x8`, `0x10` before the tag at `0x0` is cleared (offsets as in
-`ground_cases`), the
-transcript after the store is the Model's next (`TranscriptStep.sample_run`). -/
+`ground_cases`), the transcript after the store is the Model's next (`TranscriptStep.sample_run`). -/
 theorem TranscriptAtH.sample_take (h : TranscriptAtH env M a t bs)
     (hbs : ∀ b ∈ bs, b.addr + b.size ≤ a.toNat ∨ a.toNat + GenF.Layouts.Transcript.byteSize ≤ b.addr) {e : E}
     (hg : t.sponge.ground = some e) :
