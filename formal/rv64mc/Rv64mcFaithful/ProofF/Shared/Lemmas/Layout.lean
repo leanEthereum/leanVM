@@ -50,9 +50,6 @@ def ArrH {α : Type} (sz : Nat) (El : MachineState → Word → α → List Hole
 theorem addN (p : Word) (a b : Nat) : p + BitVec.ofNat 64 a + BitVec.ofNat 64 b = p + BitVec.ofNat 64 (a + b) := by
   rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add, Nat.add_mod]
 
-theorem le_alignSize' (n : Nat) : n ≤ alignSize n := by
-  unfold alignSize; exact (le_max_left _ _).trans (le_alignUp _ 8 (by omega))
-
 theorem inBlocks_flatten {ebs : List (List Hole)} {k : Nat} (h : k < ebs.length) {x : Word}
     (hx : InBlocks ebs[k] x) : InBlocks ebs.flatten x := by
   obtain ⟨b, hb, hm⟩ := hx
@@ -84,7 +81,7 @@ theorem VecAtH.move {α : Type} {sz : Nat} {El : MachineState → Word → α �
     rcases hbuf with ⟨h0', -⟩ | ⟨-, b, rfl, hba, hbs⟩
     · have := Nat.mul_le_mul_left sz hkc; omega
     · refine hk y ⟨b, List.mem_append_left _ (List.mem_singleton_self _), ?_⟩
-      have := le_alignSize' (sz * cap)
+      have := le_alignSize (sz * cap)
       simp only [Hole.Mem, Hole.stop, hba, hbs]; omega
   · intro y hy
     exact hk y (by

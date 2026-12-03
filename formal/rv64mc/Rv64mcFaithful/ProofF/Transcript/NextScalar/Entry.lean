@@ -96,10 +96,15 @@ theorem entry_a {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
     show match Model.TM.nextScalar.run t with
       | some (v, t') => _ | none => _
     rw [run_none hnone]
-    refine ⟨⟨?_, ?_⟩, fun h => by simp [nextScalarFail, hnone] at h⟩
+    refine ⟨⟨?_, ?_⟩, ?_, fun h => by simp [nextScalarFail, hnone] at h⟩
     · simp only [Layouts.ResultE.tagOffset, Layouts.ResultE.Err.tag]
       rw [BitVec.add_zero, MachineState.getMem_setMem_eq]
     · simp only [Layouts.ResultE.Err.f0]
+      rw [MachineState.getMem_setMem_ne (Proof.Transcript.ne_add_self (n := 24) (by omega) (by decide)
+        (by decide)).symm]
+      rw [show (BitVec.ofNat 64 8 : Word) = 8#64 from rfl, MachineState.getMem_setMem_eq]; decide
+    · unfold ErrWordOk
+      simp only [GenF.Layouts.ResultE.Err.f0]
       rw [MachineState.getMem_setMem_ne (Proof.Transcript.ne_add_self (n := 24) (by omega) (by decide)
         (by decide)).symm]
       rw [show (BitVec.ofNat 64 8 : Word) = 8#64 from rfl, MachineState.getMem_setMem_eq]; decide

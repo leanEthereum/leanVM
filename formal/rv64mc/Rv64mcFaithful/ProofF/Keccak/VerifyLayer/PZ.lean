@@ -572,6 +572,7 @@ theorem z1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
       | none => live'.Perm (bP ++ bM ++ bE ++ V.live) ∧
           m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
             BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
+          ErrWordOk m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧
           ¬ sumcheckFail 3 (V.c.point.map some) ([], Model.polyEvalRust product s) t2)
     (h2 : r' .x2 = V.sp) (h20 : r' .x20 = V.tr) (hKR : KRg s kappaRegs r') : C1267 V r' m1 := by
   have hfr := hO.frame
@@ -648,7 +649,7 @@ theorem z1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
       · rw [hptr, hcap, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hclt]; exact hE
   · rename_i hrun
     rw [hrun]
-    obtain ⟨hp, htag, hnf⟩ := hm
+    obtain ⟨hp, htag, -, hnf⟩ := hm
     rw [e] at hp
     have hr0 : PostRel ((bP ++ bM ++ bE) ++ V.live) [] (V.τ + spentZ V) 0 live' :=
       ⟨fun b hb _ => hp.mem_iff.2 hb, fun b hb hbl => absurd (hp.mem_iff.1 hb) hbl⟩

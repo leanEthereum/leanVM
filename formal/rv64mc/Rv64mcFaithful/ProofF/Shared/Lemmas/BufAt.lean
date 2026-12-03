@@ -97,4 +97,34 @@ theorem blk_not_hole {env : EnvH} {live : List Hole} {P A : Nat} {M : MachineSta
     ∀ h ∈ g.list.holes, ¬ h.Mem x := fun h hh hm =>
   (hole_free hA.1 hh hm).2.2 _ (List.mem_cons_self ..) (by simp only [Hole.Mem, Hole.stop]; omega)
 
+/-- Erasing a block from the middle of a list. -/
+theorem erase_mid {bF R : List Hole} {b : Hole} : ((bF ++ b :: R).erase b).Perm (bF ++ R) := by
+  have := (List.perm_middle (a := b) (l₁ := bF) (l₂ := R)).erase b
+  rwa [List.erase_cons_head] at this
+
+/-- **A plain vector's blocks are its buffer's.** -/
+theorem pvec_buf {α : Type} {sz : Nat} {E : MachineState → Word → α → Prop} {M : MachineState} {a : Word}
+    {xs : List α} {bs : List Hole} (h : PVecAtH sz E M a xs bs) :
+    ∃ (cap : Nat) (ptr : Word), M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧
+      M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) = ptr ∧ cap < 2 ^ 64 ∧ ptr.toNat + sz * cap < 2 ^ 64 ∧
+      BufH ptr (sz * cap) bs := by
+  obtain ⟨cap, ptr, buf, ebs, h0, h8, -, -, hlt, hw, hb, hlen, he, rfl⟩ := h
+  have : ebs.flatten = [] := List.flatten_eq_nil_iff.2 fun x hx => by
+    obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 hx
+    exact (he k (by omega) hk).2
+  rw [this, List.append_nil]
+  exact ⟨cap, ptr, h0, h8, hlt, hw, hb⟩
+
+/-- A list of lists dropped from `j`: its `j`-th then the rest. -/
+theorem drop_split {ebs : List (List Hole)} {j : Nat} (hj : j < ebs.length) :
+    (ebs.drop j).flatten = ebs[j] ++ (ebs.drop (j + 1)).flatten := by
+  rw [List.drop_eq_getElem_cons hj, List.flatten_cons]
+
+/-- **A nonempty buffer is one block.** -/
+theorem buf_blk {ptr : Word} {sz cap : Nat} {buf : List Hole} (h : BufH ptr (sz * cap) buf) (hs : 0 < sz)
+    (hc : cap ≠ 0) : buf = [⟨ptr.toNat, alignSize (sz * cap)⟩] := by
+  rcases h with ⟨h0, -⟩ | ⟨-, ⟨ba, bs⟩, rfl, hba, hbs⟩
+  · exact absurd h0 (Nat.mul_ne_zero (by omega) hc)
+  · simp only at hba hbs; subst hba hbs; rfl
+
 end Rv64mc.ProofF.Shared

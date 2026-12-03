@@ -325,6 +325,7 @@ theorem aa1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : N
       | none => live'.Perm (bP ++ bM ++ bE ++ bPt ++ V.live) ∧
           m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
             BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
+          ErrWordOk m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧
           ¬ sumcheckFail 4 (List.replicate 11 none) ([], v1) t3)
     (hTr : Tr V (bP ++ bM ++ bE ++ bPt) t3 M) (h2 : r' .x2 = V.sp) (h20 : r' .x20 = V.tr)
     (h22 : r' .x22 = 0xffffffffffffffff#64) (h23 : r' .x23 = M.getMem (V.sl 0x2b0))
@@ -345,7 +346,7 @@ theorem aa1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : N
     refine ⟨bufs, hbase hA' hr hp hfrs hS hc h2, ⟨hT, hq.trans hTr.2⟩, ?_, ?_⟩
     · simpa only [GenF.Layouts.VecEE.f0, BitVec.add_zero] using hev
     · simpa only [Ent.sl, GenF.Layouts.VecEE.f1, BitVec.add_assoc, BitVec.ofNat_add_ofNat] using hea
-  · obtain ⟨hp, htag, hnf⟩ := hm
+  · obtain ⟨hp, htag, -, hnf⟩ := hm
     rw [e] at hp
     have hr0 : PostRel ((bP ++ bM ++ bE ++ bPt) ++ V.live) [] (V.τ + (spentZ V + scD V.c.point.length)) 0 live' :=
       ⟨fun b hb _ => hp.mem_iff.2 hb, fun b hb hbl => absurd (hp.mem_iff.1 hb) hbl⟩
@@ -610,7 +611,8 @@ theorem aa2_post (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
           TranscriptAtH V.env m1 V.tr t' V.bs ∧
           proofAddr m1 V.tr = proofAddr (st5 V M (r .x25) (r .x24)) V.tr
       | none => live'.Perm (bP ++ bM ++ bE ++ bPt ++ bL ++ V.live) ∧ ResultVecEAt m1 (V.sl 0x2b0) none [] ∧
-          ¬ nextScalarsFail 3 t4)
+          m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
+            BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧ ¬ nextScalarsFail 3 t4)
     (h2 : r' .x2 = V.sp) (h20 : r' .x20 = V.tr) (h22 : r' .x22 = M.getMem (V.sl 0x2d0)) (h23 : r' .x23 = r .x23)
     (h8 : r' .x8 = M.getMem (V.sl 0x2c0)) (hKR : ∀ q ∈ kappaRegs, r' q.1 = r q.1) : A1298 V r' m1 := by
   obtain ⟨hK5, hc5, hsk5, w168, w170, w178, w180, w160⟩ := st5_facts hO M (r .x25) (r .x24)
@@ -659,7 +661,7 @@ theorem aa2_post (hTK : TrKeepT) {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer
   · obtain ⟨bufs, hp, hfrs, hev, -, hT, hq⟩ := hm
     rw [e] at hp hfrs
     exact ⟨bufs, hbase hA' hr hp hfrs hS (hc.trans hc5) h2, ⟨hT, hq.trans hTr5.2⟩, hev⟩
-  · obtain ⟨hp, ⟨-, htag⟩, hnf⟩ := hm
+  · obtain ⟨hp, ⟨-, htag⟩, -, hnf⟩ := hm
     rw [e] at hp
     have hr0 : PostRel ((bP ++ bM ++ bE ++ bPt ++ bL) ++ V.live) []
         (V.τ + (spentZ V + scD V.c.point.length + scD 11)) 0 live' :=

@@ -1,0 +1,852 @@
+N 3000 seed 1631  [('noroom: err code 3 (grind pow)', 3), ('noroom: ok', 110), ('noroom: stop, no Room', 227), ('ok: err code 3 (grind pow)', 223), ('ok: ok', 807), ('panic: stop, panic', 333), ('placed on the Proof', 4), ('short: err code 2 (grind nonce)', 13), ('short: err code 2 (next_scalar)', 70), ('short: err code 2 (next_scalars)', 299), ('short: err code 3 (grind pow)', 56), ('short: ok', 208), ('two: ok', 320), ('zero: ok', 331)] 105s
+cut visits, noroom c10 n1 edge err: sc-rd 2
+cut visits, noroom c10 n1 edge ok: sc-rd 2
+cut visits, noroom c10 n1 eq_after_slot err: sc-rd 1
+cut visits, noroom c10 n1 eq_after_slot holes err: sc-rd 2
+cut visits, noroom c10 n1 eq_after_slot holes ok: sc-rd 1
+cut visits, noroom c10 n1 eq_before_slot err: sc-rd 2
+cut visits, noroom c10 n1 heap err: sc-rd 5
+cut visits, noroom c10 n1 heap holes err: sc-rd 3, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, noroom c10 n1 heap holes ok: sc-rd 3
+cut visits, noroom c10 n1 heap ok: sc-rd 3
+cut visits, noroom c10 n1 heap_tr holes err: sc-rd 3
+cut visits, noroom c10 n1 heap_tr holes ok: sc-rd 4
+cut visits, noroom c10 n1 heap_tr ok: sc-rd 2
+cut visits, noroom c10 n1 low holes err: sc-rd 1
+cut visits, noroom c10 n1 low holes ok: sc-rd 1
+cut visits, noroom c10 n1 low ok: sc-rd 2
+cut visits, noroom c10 n1 on_proof holes ok: sc-rd 1
+cut visits, noroom c10 n1 on_proof ok: sc-rd 2
+cut visits, noroom c10 n1 one_block err: sc-rd 1
+cut visits, noroom c10 n1 one_block holes ok: sc-rd 3, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c10 n1 one_block_on err: sc-rd 1
+cut visits, noroom c10 n1 one_block_on holes err: sc-rd 1
+cut visits, noroom c10 n1 one_block_on holes ok: sc-rd 6, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c10 n1 proof err: sc-rd 2
+cut visits, noroom c10 n1 proof holes err: sc-rd 1
+cut visits, noroom c10 n1 proof holes ok: sc-rd 5, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c10 n1 slot holes err: sc-rd 4
+cut visits, noroom c10 n1 slot holes ok: sc-rd 3
+cut visits, noroom c10 n1 slot_low err: sc-rd 2
+cut visits, noroom c10 n1 slot_low holes err: sc-rd 2, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, noroom c10 n1 slot_low holes ok: sc-rd 2
+cut visits, noroom c10 n1 slot_low ok: sc-rd 1
+cut visits, noroom c10 n1 slot_mid err: sc-rd 1
+cut visits, noroom c10 n1 slot_mid holes err: sc-rd 2
+cut visits, noroom c10 n1 slot_mid holes ok: sc-rd 1
+cut visits, noroom c10 n1 slot_mid ok: sc-rd 1
+cut visits, noroom c10 n1 stack err: sc-rd 4
+cut visits, noroom c10 n1 stack holes err: sc-rd 1, sc-gd 1, sc-er 1, sc-ret 1
+cut visits, noroom c10 n1 stack holes ok: sc-rd 3
+cut visits, noroom c10 n1 tr_touch err: sc-rd 3
+cut visits, noroom c10 n1 tr_touch holes err: sc-rd 2
+cut visits, noroom c10 n1 tr_touch holes ok: sc-rd 1
+cut visits, noroom c10 n1 tr_touch ok: sc-rd 1
+cut visits, noroom c2 n1 edge holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c2 n1 edge ok: sc-rd 6, sc-gd 1, sc-gd0 3, sc-smp 4, sc-ret 2
+cut visits, noroom c2 n1 eq_after_slot holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c2 n1 eq_after_slot ok: sc-rd 1
+cut visits, noroom c2 n1 eq_before_slot holes ok: sc-rd 3, sc-gd 2, sc-gd0 1, sc-smp 3, sc-ret 1
+cut visits, noroom c2 n1 eq_before_slot ok: sc-rd 2
+cut visits, noroom c2 n1 heap holes ok: sc-rd 6, sc-gd 2, sc-gd0 4, sc-smp 6, sc-ret 5
+cut visits, noroom c2 n1 heap ok: sc-rd 1
+cut visits, noroom c2 n1 heap_tr ok: sc-rd 1
+cut visits, noroom c2 n1 low ok: sc-rd 2, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, noroom c2 n1 on_proof holes ok: sc-rd 3, sc-gd 1, sc-gd0 2, sc-smp 3, sc-ret 1
+cut visits, noroom c2 n1 on_proof ok: sc-rd 3, sc-gd0 2, sc-smp 2, sc-ret 1
+cut visits, noroom c2 n1 one_block holes ok: sc-rd 8, sc-gd 1, sc-gd0 6, sc-smp 7, sc-ret 3
+cut visits, noroom c2 n1 one_block_on holes ok: sc-rd 3, sc-gd 1, sc-gd0 2, sc-smp 3, sc-ret 1
+cut visits, noroom c2 n1 one_block_on ok: sc-rd 3, sc-gd0 2, sc-smp 2, sc-ret 1
+cut visits, noroom c2 n1 proof holes ok: sc-rd 4, sc-gd 2, sc-gd0 2, sc-smp 4, sc-ret 1
+cut visits, noroom c2 n1 slot holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c2 n1 slot ok: sc-rd 2
+cut visits, noroom c2 n1 slot_low holes ok: sc-rd 9, sc-gd 3, sc-gd0 4, sc-smp 7, sc-ret 3
+cut visits, noroom c2 n1 slot_low ok: sc-rd 1, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, noroom c2 n1 slot_mid holes ok: sc-rd 2, sc-gd 1, sc-gd0 1, sc-smp 2, sc-ret 1
+cut visits, noroom c2 n1 slot_mid ok: sc-rd 2
+cut visits, noroom c2 n1 stack holes ok: sc-rd 2, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, noroom c2 n1 tr_touch holes ok: sc-rd 5, sc-gd 3, sc-gd0 2, sc-smp 5, sc-ret 2
+cut visits, noroom c2 n1 tr_touch ok: sc-rd 3, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c3 n1 edge holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c3 n1 edge ok: sc-rd 1
+cut visits, noroom c3 n1 eq_after_slot holes ok: sc-rd 9, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, noroom c3 n1 eq_after_slot ok: sc-rd 1
+cut visits, noroom c3 n1 eq_before_slot holes ok: sc-rd 7, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c3 n1 eq_before_slot ok: sc-rd 1
+cut visits, noroom c3 n1 heap holes ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 3
+cut visits, noroom c3 n1 heap ok: sc-rd 5, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c3 n1 heap_tr holes ok: sc-rd 4, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c3 n1 low holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, noroom c3 n1 on_proof holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c3 n1 on_proof ok: sc-rd 1
+cut visits, noroom c3 n1 one_block holes ok: sc-rd 8, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, noroom c3 n1 one_block ok: sc-rd 3, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c3 n1 one_block_on holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c3 n1 one_block_on ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c3 n1 proof holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 3
+cut visits, noroom c3 n1 proof ok: sc-rd 5, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c3 n1 slot holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, noroom c3 n1 slot ok: sc-rd 6, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c3 n1 slot_low holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 3
+cut visits, noroom c3 n1 slot_low ok: sc-rd 1
+cut visits, noroom c3 n1 slot_mid holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c3 n1 slot_mid ok: sc-rd 1
+cut visits, noroom c3 n1 stack holes ok: sc-rd 1
+cut visits, noroom c3 n1 stack ok: sc-rd 1
+cut visits, noroom c3 n1 tr_touch holes ok: sc-rd 7, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, noroom c3 n1 tr_touch ok: sc-rd 1
+cut visits, noroom c4 n1 edge holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 2
+cut visits, noroom c4 n1 edge ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c4 n1 eq_before_slot holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c4 n1 heap holes ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 4
+cut visits, noroom c4 n1 heap ok: sc-rd 4, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, noroom c4 n1 heap_tr holes ok: sc-rd 3, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c4 n1 heap_tr ok: sc-rd 2
+cut visits, noroom c4 n1 low holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c4 n1 low ok: sc-rd 3, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c4 n1 on_proof holes ok: sc-rd 1
+cut visits, noroom c4 n1 on_proof ok: sc-rd 2
+cut visits, noroom c4 n1 one_block holes ok: sc-rd 1
+cut visits, noroom c4 n1 one_block_on holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c4 n1 proof holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, noroom c4 n1 proof ok: sc-rd 1
+cut visits, noroom c4 n1 slot holes ok: sc-rd 10, sc-gd 8, sc-smp 8, sc-ret 3
+cut visits, noroom c4 n1 slot ok: sc-rd 3, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c4 n1 slot_low holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c4 n1 slot_low ok: sc-rd 4, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c4 n1 slot_mid holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c4 n1 slot_mid ok: sc-rd 1
+cut visits, noroom c4 n1 stack holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c4 n1 stack ok: sc-rd 2
+cut visits, noroom c4 n1 tr_touch holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c4 n1 tr_touch ok: sc-rd 3, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, noroom c5 n1 edge holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 3
+cut visits, noroom c5 n1 edge ok: sc-rd 1
+cut visits, noroom c5 n1 eq_after_slot holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c5 n1 eq_after_slot ok: sc-rd 2
+cut visits, noroom c5 n1 eq_before_slot holes ok: sc-rd 2, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c5 n1 eq_before_slot ok: sc-rd 6, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, noroom c5 n1 heap holes ok: sc-rd 14, sc-gd 12, sc-smp 12, sc-ret 4
+cut visits, noroom c5 n1 heap ok: sc-rd 7, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c5 n1 heap_tr holes ok: sc-rd 8, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, noroom c5 n1 heap_tr ok: sc-rd 1
+cut visits, noroom c5 n1 low holes ok: sc-rd 1
+cut visits, noroom c5 n1 low ok: sc-rd 2
+cut visits, noroom c5 n1 on_proof holes ok: sc-rd 1
+cut visits, noroom c5 n1 on_proof ok: sc-rd 1
+cut visits, noroom c5 n1 one_block_on holes ok: sc-rd 4, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, noroom c5 n1 one_block_on ok: sc-rd 3
+cut visits, noroom c5 n1 slot holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, noroom c5 n1 slot ok: sc-rd 4
+cut visits, noroom c5 n1 slot_low holes ok: sc-rd 5, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, noroom c5 n1 slot_mid holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 2
+cut visits, noroom c5 n1 slot_mid ok: sc-rd 1
+cut visits, noroom c5 n1 stack holes ok: sc-rd 1
+cut visits, noroom c5 n1 stack ok: sc-rd 1
+cut visits, noroom c5 n1 tr_touch ok: sc-rd 3
+cut visits, ok c10 n1 edge err: sc-rd 6, sc-gd 6, sc-smp 1, sc-er 5, sc-ret 5
+cut visits, ok c10 n1 edge holes err: sc-rd 14, sc-gd 14, sc-smp 4, sc-er 10, sc-ret 10
+cut visits, ok c10 n1 edge holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, ok c10 n1 edge ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, ok c10 n1 eq_after_slot err: sc-rd 8, sc-gd 8, sc-smp 3, sc-er 5, sc-ret 5
+cut visits, ok c10 n1 eq_after_slot holes err: sc-rd 6, sc-gd 6, sc-smp 1, sc-er 5, sc-ret 5
+cut visits, ok c10 n1 eq_after_slot holes ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 5
+cut visits, ok c10 n1 eq_after_slot ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 2
+cut visits, ok c10 n1 eq_before_slot err: sc-rd 11, sc-gd 11, sc-smp 4, sc-er 7, sc-ret 7
+cut visits, ok c10 n1 eq_before_slot holes err: sc-rd 12, sc-gd 12, sc-smp 4, sc-er 8, sc-ret 8
+cut visits, ok c10 n1 eq_before_slot holes ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 5
+cut visits, ok c10 n1 eq_before_slot ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, ok c10 n1 heap err: sc-rd 16, sc-gd 16, sc-smp 6, sc-er 10, sc-ret 10
+cut visits, ok c10 n1 heap holes err: sc-rd 22, sc-gd 22, sc-smp 5, sc-er 17, sc-ret 17
+cut visits, ok c10 n1 heap holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, ok c10 n1 heap ok: sc-rd 15, sc-gd 15, sc-smp 15, sc-ret 7
+cut visits, ok c10 n1 heap_tr err: sc-rd 3, sc-gd 3, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, ok c10 n1 heap_tr holes err: sc-rd 7, sc-gd 7, sc-smp 1, sc-er 6, sc-ret 6
+cut visits, ok c10 n1 heap_tr holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 3
+cut visits, ok c10 n1 heap_tr ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, ok c10 n1 low err: sc-rd 5, sc-gd 5, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, ok c10 n1 low holes err: sc-rd 10, sc-gd 10, sc-smp 3, sc-er 7, sc-ret 7
+cut visits, ok c10 n1 low holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 4
+cut visits, ok c10 n1 low ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 6
+cut visits, ok c10 n1 on_proof err: sc-rd 11, sc-gd 11, sc-smp 5, sc-er 6, sc-ret 6
+cut visits, ok c10 n1 on_proof holes err: sc-rd 13, sc-gd 13, sc-smp 3, sc-er 10, sc-ret 10
+cut visits, ok c10 n1 on_proof holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 3
+cut visits, ok c10 n1 on_proof ok: sc-rd 21, sc-gd 21, sc-smp 21, sc-ret 10
+cut visits, ok c10 n1 one_block err: sc-rd 13, sc-gd 13, sc-smp 4, sc-er 9, sc-ret 9
+cut visits, ok c10 n1 one_block holes err: sc-rd 10, sc-gd 10, sc-smp 2, sc-er 8, sc-ret 8
+cut visits, ok c10 n1 one_block holes ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 7
+cut visits, ok c10 n1 one_block ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 4
+cut visits, ok c10 n1 one_block_on err: sc-rd 6, sc-gd 6, sc-smp 1, sc-er 5, sc-ret 5
+cut visits, ok c10 n1 one_block_on holes err: sc-rd 12, sc-gd 12, sc-smp 5, sc-er 7, sc-ret 7
+cut visits, ok c10 n1 one_block_on holes ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 5
+cut visits, ok c10 n1 one_block_on ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, ok c10 n1 proof err: sc-rd 10, sc-gd 10, sc-smp 2, sc-er 8, sc-ret 8
+cut visits, ok c10 n1 proof holes err: sc-rd 4, sc-gd 4, sc-smp 1, sc-er 3, sc-ret 3
+cut visits, ok c10 n1 proof holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, ok c10 n1 proof ok: sc-rd 20, sc-gd 20, sc-smp 20, sc-ret 7
+cut visits, ok c10 n1 slot err: sc-rd 5, sc-gd 5, sc-er 5, sc-ret 5
+cut visits, ok c10 n1 slot holes err: sc-rd 10, sc-gd 10, sc-smp 2, sc-er 8, sc-ret 8
+cut visits, ok c10 n1 slot holes ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 5
+cut visits, ok c10 n1 slot ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 6
+cut visits, ok c10 n1 slot_low err: sc-rd 8, sc-gd 8, sc-smp 4, sc-er 4, sc-ret 4
+cut visits, ok c10 n1 slot_low holes err: sc-rd 15, sc-gd 15, sc-smp 6, sc-er 9, sc-ret 9
+cut visits, ok c10 n1 slot_low holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 5
+cut visits, ok c10 n1 slot_low ok: sc-rd 12, sc-gd 12, sc-smp 12, sc-ret 4
+cut visits, ok c10 n1 slot_mid err: sc-rd 6, sc-gd 6, sc-smp 2, sc-er 4, sc-ret 4
+cut visits, ok c10 n1 slot_mid holes err: sc-rd 12, sc-gd 12, sc-smp 1, sc-er 11, sc-ret 11
+cut visits, ok c10 n1 slot_mid holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, ok c10 n1 slot_mid ok: sc-rd 18, sc-gd 18, sc-smp 18, sc-ret 6
+cut visits, ok c10 n1 stack err: sc-rd 14, sc-gd 14, sc-smp 5, sc-er 9, sc-ret 9
+cut visits, ok c10 n1 stack holes err: sc-rd 11, sc-gd 11, sc-smp 2, sc-er 9, sc-ret 9
+cut visits, ok c10 n1 stack holes ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 3
+cut visits, ok c10 n1 stack ok: sc-rd 23, sc-gd 23, sc-smp 23, sc-ret 9
+cut visits, ok c10 n1 tr_touch err: sc-rd 15, sc-gd 15, sc-smp 4, sc-er 11, sc-ret 11
+cut visits, ok c10 n1 tr_touch holes err: sc-rd 17, sc-gd 17, sc-smp 5, sc-er 12, sc-ret 12
+cut visits, ok c10 n1 tr_touch holes ok: sc-rd 14, sc-gd 14, sc-smp 14, sc-ret 5
+cut visits, ok c10 n1 tr_touch ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 3
+cut visits, ok c2 n1 edge holes ok: sc-rd 16, sc-gd 7, sc-gd0 9, sc-smp 16, sc-ret 7
+cut visits, ok c2 n1 edge ok: sc-rd 7, sc-gd 2, sc-gd0 5, sc-smp 7, sc-ret 4
+cut visits, ok c2 n1 eq_after_slot holes ok: sc-rd 13, sc-gd 8, sc-gd0 5, sc-smp 13, sc-ret 6
+cut visits, ok c2 n1 eq_after_slot ok: sc-rd 22, sc-gd 11, sc-gd0 11, sc-smp 22, sc-ret 6
+cut visits, ok c2 n1 eq_before_slot holes ok: sc-rd 11, sc-gd 4, sc-gd0 7, sc-smp 11, sc-ret 4
+cut visits, ok c2 n1 eq_before_slot ok: sc-rd 11, sc-gd 3, sc-gd0 8, sc-smp 11, sc-ret 5
+cut visits, ok c2 n1 heap holes ok: sc-rd 47, sc-gd 19, sc-gd0 28, sc-smp 47, sc-ret 18
+cut visits, ok c2 n1 heap ok: sc-rd 23, sc-gd 11, sc-gd0 12, sc-smp 23, sc-ret 8
+cut visits, ok c2 n1 heap_tr holes ok: sc-rd 16, sc-gd 11, sc-gd0 5, sc-smp 16, sc-ret 8
+cut visits, ok c2 n1 heap_tr ok: sc-rd 5, sc-gd 3, sc-gd0 2, sc-smp 5, sc-ret 2
+cut visits, ok c2 n1 low holes ok: sc-rd 20, sc-gd 9, sc-gd0 11, sc-smp 20, sc-ret 8
+cut visits, ok c2 n1 low ok: sc-rd 13, sc-gd 8, sc-gd0 5, sc-smp 13, sc-ret 6
+cut visits, ok c2 n1 on_proof holes ok: sc-rd 13, sc-gd 4, sc-gd0 9, sc-smp 13, sc-ret 5
+cut visits, ok c2 n1 on_proof ok: sc-rd 12, sc-gd 3, sc-gd0 9, sc-smp 12, sc-ret 4
+cut visits, ok c2 n1 one_block holes ok: sc-rd 8, sc-gd 3, sc-gd0 5, sc-smp 8, sc-ret 4
+cut visits, ok c2 n1 one_block ok: sc-rd 10, sc-gd 6, sc-gd0 4, sc-smp 10, sc-ret 4
+cut visits, ok c2 n1 one_block_on holes ok: sc-rd 14, sc-gd 10, sc-gd0 4, sc-smp 14, sc-ret 4
+cut visits, ok c2 n1 one_block_on ok: sc-rd 11, sc-gd 9, sc-gd0 2, sc-smp 11, sc-ret 5
+cut visits, ok c2 n1 proof holes ok: sc-rd 10, sc-gd 6, sc-gd0 4, sc-smp 10, sc-ret 4
+cut visits, ok c2 n1 proof ok: sc-rd 10, sc-gd 8, sc-gd0 2, sc-smp 10, sc-ret 4
+cut visits, ok c2 n1 slot holes ok: sc-rd 9, sc-gd 4, sc-gd0 5, sc-smp 9, sc-ret 4
+cut visits, ok c2 n1 slot ok: sc-rd 20, sc-gd 6, sc-gd0 14, sc-smp 20, sc-ret 7
+cut visits, ok c2 n1 slot_low holes ok: sc-rd 2, sc-gd 1, sc-gd0 1, sc-smp 2, sc-ret 2
+cut visits, ok c2 n1 slot_low ok: sc-rd 18, sc-gd 11, sc-gd0 7, sc-smp 18, sc-ret 8
+cut visits, ok c2 n1 slot_mid holes ok: sc-rd 19, sc-gd 12, sc-gd0 7, sc-smp 19, sc-ret 7
+cut visits, ok c2 n1 slot_mid ok: sc-rd 7, sc-gd 5, sc-gd0 2, sc-smp 7, sc-ret 3
+cut visits, ok c2 n1 stack holes ok: sc-rd 17, sc-gd 11, sc-gd0 6, sc-smp 17, sc-ret 5
+cut visits, ok c2 n1 stack ok: sc-rd 9, sc-gd 6, sc-gd0 3, sc-smp 9, sc-ret 4
+cut visits, ok c2 n1 tr_touch holes ok: sc-rd 9, sc-gd 3, sc-gd0 6, sc-smp 9, sc-ret 3
+cut visits, ok c2 n1 tr_touch ok: sc-rd 8, sc-gd 4, sc-gd0 4, sc-smp 8, sc-ret 4
+cut visits, ok c3 n1 edge holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, ok c3 n1 edge ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 3
+cut visits, ok c3 n1 eq_after_slot holes ok: sc-rd 20, sc-gd 20, sc-smp 20, sc-ret 6
+cut visits, ok c3 n1 eq_after_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, ok c3 n1 eq_before_slot holes ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 5
+cut visits, ok c3 n1 eq_before_slot ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 5
+cut visits, ok c3 n1 heap holes ok: sc-rd 27, sc-gd 27, sc-smp 27, sc-ret 12
+cut visits, ok c3 n1 heap ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 9
+cut visits, ok c3 n1 heap_tr holes ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 8
+cut visits, ok c3 n1 heap_tr ok: sc-rd 25, sc-gd 25, sc-smp 25, sc-ret 10
+cut visits, ok c3 n1 low holes ok: sc-rd 23, sc-gd 23, sc-smp 23, sc-ret 9
+cut visits, ok c3 n1 low ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 4
+cut visits, ok c3 n1 on_proof holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, ok c3 n1 on_proof ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 5
+cut visits, ok c3 n1 one_block holes ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 4
+cut visits, ok c3 n1 one_block ok: sc-rd 12, sc-gd 12, sc-smp 12, sc-ret 5
+cut visits, ok c3 n1 one_block_on holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 2
+cut visits, ok c3 n1 one_block_on ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, ok c3 n1 proof holes ok: sc-rd 15, sc-gd 15, sc-smp 15, sc-ret 6
+cut visits, ok c3 n1 proof ok: sc-rd 12, sc-gd 12, sc-smp 12, sc-ret 6
+cut visits, ok c3 n1 slot holes ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 9
+cut visits, ok c3 n1 slot ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 2
+cut visits, ok c3 n1 slot_low holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 3
+cut visits, ok c3 n1 slot_low ok: sc-rd 20, sc-gd 20, sc-smp 20, sc-ret 6
+cut visits, ok c3 n1 slot_mid holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 3
+cut visits, ok c3 n1 slot_mid ok: sc-rd 15, sc-gd 15, sc-smp 15, sc-ret 7
+cut visits, ok c3 n1 stack holes ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 4
+cut visits, ok c3 n1 stack ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c3 n1 tr_touch holes ok: sc-rd 25, sc-gd 25, sc-smp 25, sc-ret 8
+cut visits, ok c3 n1 tr_touch ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 8
+cut visits, ok c4 n1 edge holes ok: sc-rd 29, sc-gd 29, sc-smp 29, sc-ret 10
+cut visits, ok c4 n1 edge ok: sc-rd 30, sc-gd 30, sc-smp 30, sc-ret 9
+cut visits, ok c4 n1 eq_after_slot holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, ok c4 n1 eq_after_slot ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 8
+cut visits, ok c4 n1 eq_before_slot holes ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 4
+cut visits, ok c4 n1 eq_before_slot ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 4
+cut visits, ok c4 n1 heap holes ok: sc-rd 25, sc-gd 25, sc-smp 25, sc-ret 9
+cut visits, ok c4 n1 heap ok: sc-rd 20, sc-gd 20, sc-smp 20, sc-ret 10
+cut visits, ok c4 n1 heap_tr holes ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 8
+cut visits, ok c4 n1 heap_tr ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 4
+cut visits, ok c4 n1 low holes ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 4
+cut visits, ok c4 n1 low ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 9
+cut visits, ok c4 n1 on_proof holes ok: sc-rd 18, sc-gd 18, sc-smp 18, sc-ret 8
+cut visits, ok c4 n1 on_proof ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, ok c4 n1 one_block holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, ok c4 n1 one_block ok: sc-rd 18, sc-gd 18, sc-smp 18, sc-ret 7
+cut visits, ok c4 n1 one_block_on holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, ok c4 n1 one_block_on ok: sc-rd 12, sc-gd 12, sc-smp 12, sc-ret 5
+cut visits, ok c4 n1 proof holes ok: sc-rd 19, sc-gd 19, sc-smp 19, sc-ret 6
+cut visits, ok c4 n1 proof ok: sc-rd 14, sc-gd 14, sc-smp 14, sc-ret 8
+cut visits, ok c4 n1 slot holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, ok c4 n1 slot ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 2
+cut visits, ok c4 n1 slot_low holes ok: sc-rd 18, sc-gd 18, sc-smp 18, sc-ret 8
+cut visits, ok c4 n1 slot_low ok: sc-rd 20, sc-gd 20, sc-smp 20, sc-ret 6
+cut visits, ok c4 n1 slot_mid holes ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 4
+cut visits, ok c4 n1 slot_mid ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 6
+cut visits, ok c4 n1 stack holes ok: sc-rd 15, sc-gd 15, sc-smp 15, sc-ret 5
+cut visits, ok c4 n1 stack ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, ok c4 n1 tr_touch holes ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 6
+cut visits, ok c4 n1 tr_touch ok: sc-rd 22, sc-gd 22, sc-smp 22, sc-ret 7
+cut visits, ok c5 n1 edge holes ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 7
+cut visits, ok c5 n1 edge ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 4
+cut visits, ok c5 n1 eq_after_slot holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, ok c5 n1 eq_after_slot ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 6
+cut visits, ok c5 n1 eq_before_slot holes ok: sc-rd 14, sc-gd 14, sc-smp 14, sc-ret 7
+cut visits, ok c5 n1 eq_before_slot ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 4
+cut visits, ok c5 n1 heap holes ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 8
+cut visits, ok c5 n1 heap ok: sc-rd 22, sc-gd 22, sc-smp 22, sc-ret 8
+cut visits, ok c5 n1 heap_tr holes ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 5
+cut visits, ok c5 n1 heap_tr ok: sc-rd 17, sc-gd 17, sc-smp 17, sc-ret 6
+cut visits, ok c5 n1 low holes ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 3
+cut visits, ok c5 n1 low ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, ok c5 n1 on_proof holes ok: sc-rd 24, sc-gd 24, sc-smp 24, sc-ret 9
+cut visits, ok c5 n1 on_proof ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 4
+cut visits, ok c5 n1 one_block holes ok: sc-rd 22, sc-gd 22, sc-smp 22, sc-ret 7
+cut visits, ok c5 n1 one_block ok: sc-rd 12, sc-gd 12, sc-smp 12, sc-ret 5
+cut visits, ok c5 n1 one_block_on holes ok: sc-rd 14, sc-gd 14, sc-smp 14, sc-ret 6
+cut visits, ok c5 n1 one_block_on ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 4
+cut visits, ok c5 n1 proof holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 5
+cut visits, ok c5 n1 proof ok: sc-rd 11, sc-gd 11, sc-smp 11, sc-ret 7
+cut visits, ok c5 n1 slot holes ok: sc-rd 21, sc-gd 21, sc-smp 21, sc-ret 7
+cut visits, ok c5 n1 slot ok: sc-rd 12, sc-gd 12, sc-smp 12, sc-ret 6
+cut visits, ok c5 n1 slot_low holes ok: sc-rd 22, sc-gd 22, sc-smp 22, sc-ret 8
+cut visits, ok c5 n1 slot_low ok: sc-rd 22, sc-gd 22, sc-smp 22, sc-ret 8
+cut visits, ok c5 n1 slot_mid holes ok: sc-rd 16, sc-gd 16, sc-smp 16, sc-ret 6
+cut visits, ok c5 n1 slot_mid ok: sc-rd 27, sc-gd 27, sc-smp 27, sc-ret 9
+cut visits, ok c5 n1 stack holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 3
+cut visits, ok c5 n1 stack ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 5
+cut visits, ok c5 n1 tr_touch holes ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 6
+cut visits, ok c5 n1 tr_touch ok: sc-rd 17, sc-gd 17, sc-smp 17, sc-ret 6
+cut visits, panic c10 n1 edge holes panic: sc-rd 6
+cut visits, panic c10 n1 edge panic: sc-rd 5
+cut visits, panic c10 n1 eq_after_slot holes panic: sc-rd 4
+cut visits, panic c10 n1 eq_after_slot panic: sc-rd 1
+cut visits, panic c10 n1 eq_before_slot holes panic: sc-rd 5
+cut visits, panic c10 n1 eq_before_slot panic: sc-rd 5
+cut visits, panic c10 n1 heap holes panic: sc-rd 7
+cut visits, panic c10 n1 heap panic: sc-rd 5
+cut visits, panic c10 n1 heap_tr holes panic: sc-rd 2
+cut visits, panic c10 n1 heap_tr panic: sc-rd 4
+cut visits, panic c10 n1 low holes panic: sc-rd 3
+cut visits, panic c10 n1 low panic: sc-rd 3
+cut visits, panic c10 n1 on_proof holes panic: sc-rd 6
+cut visits, panic c10 n1 on_proof panic: sc-rd 5
+cut visits, panic c10 n1 one_block holes panic: sc-rd 1
+cut visits, panic c10 n1 one_block panic: sc-rd 6
+cut visits, panic c10 n1 one_block_on holes panic: sc-rd 5
+cut visits, panic c10 n1 one_block_on panic: sc-rd 1
+cut visits, panic c10 n1 proof holes panic: sc-rd 5
+cut visits, panic c10 n1 proof panic: sc-rd 1
+cut visits, panic c10 n1 slot holes panic: sc-rd 1
+cut visits, panic c10 n1 slot panic: sc-rd 5
+cut visits, panic c10 n1 slot_low holes panic: sc-rd 6
+cut visits, panic c10 n1 slot_low panic: sc-rd 4
+cut visits, panic c10 n1 slot_mid holes panic: sc-rd 3
+cut visits, panic c10 n1 slot_mid panic: sc-rd 3
+cut visits, panic c10 n1 stack holes panic: sc-rd 4
+cut visits, panic c10 n1 stack panic: sc-rd 7
+cut visits, panic c10 n1 tr_touch holes panic: sc-rd 1
+cut visits, panic c10 n1 tr_touch panic: sc-rd 1
+cut visits, panic c2 n1 edge panic: sc-rd 1
+cut visits, panic c2 n1 eq_after_slot holes panic: sc-rd 2
+cut visits, panic c2 n1 eq_before_slot holes panic: sc-rd 1
+cut visits, panic c2 n1 eq_before_slot panic: sc-rd 1
+cut visits, panic c2 n1 heap holes panic: sc-rd 2
+cut visits, panic c2 n1 heap panic: sc-rd 2
+cut visits, panic c2 n1 heap_tr holes panic: sc-rd 1
+cut visits, panic c2 n1 heap_tr panic: sc-rd 1
+cut visits, panic c2 n1 low holes panic: sc-rd 1
+cut visits, panic c2 n1 low panic: sc-rd 5
+cut visits, panic c2 n1 on_proof holes panic: sc-rd 1
+cut visits, panic c2 n1 on_proof panic: sc-rd 3
+cut visits, panic c2 n1 one_block holes panic: sc-rd 1
+cut visits, panic c2 n1 one_block panic: sc-rd 2
+cut visits, panic c2 n1 one_block_on holes panic: sc-rd 2
+cut visits, panic c2 n1 proof holes panic: sc-rd 3
+cut visits, panic c2 n1 proof panic: sc-rd 1
+cut visits, panic c2 n1 slot holes panic: sc-rd 2
+cut visits, panic c2 n1 slot panic: sc-rd 2
+cut visits, panic c2 n1 slot_low panic: sc-rd 3
+cut visits, panic c2 n1 slot_mid holes panic: sc-rd 2
+cut visits, panic c2 n1 slot_mid panic: sc-rd 1
+cut visits, panic c2 n1 stack holes panic: sc-rd 3
+cut visits, panic c2 n1 stack panic: sc-rd 1
+cut visits, panic c2 n1 tr_touch holes panic: sc-rd 3
+cut visits, panic c2 n1 tr_touch panic: sc-rd 1
+cut visits, panic c3 n1 edge holes panic: sc-rd 3
+cut visits, panic c3 n1 edge panic: sc-rd 4
+cut visits, panic c3 n1 eq_after_slot holes panic: sc-rd 1
+cut visits, panic c3 n1 eq_after_slot panic: sc-rd 3
+cut visits, panic c3 n1 eq_before_slot panic: sc-rd 3
+cut visits, panic c3 n1 heap holes panic: sc-rd 3
+cut visits, panic c3 n1 heap panic: sc-rd 1
+cut visits, panic c3 n1 heap_tr holes panic: sc-rd 4
+cut visits, panic c3 n1 heap_tr panic: sc-rd 5
+cut visits, panic c3 n1 low holes panic: sc-rd 3
+cut visits, panic c3 n1 low panic: sc-rd 2
+cut visits, panic c3 n1 on_proof panic: sc-rd 1
+cut visits, panic c3 n1 one_block holes panic: sc-rd 1
+cut visits, panic c3 n1 one_block panic: sc-rd 1
+cut visits, panic c3 n1 one_block_on panic: sc-rd 1
+cut visits, panic c3 n1 proof holes panic: sc-rd 3
+cut visits, panic c3 n1 proof panic: sc-rd 2
+cut visits, panic c3 n1 slot holes panic: sc-rd 1
+cut visits, panic c3 n1 slot_low panic: sc-rd 1
+cut visits, panic c3 n1 slot_mid holes panic: sc-rd 3
+cut visits, panic c3 n1 stack holes panic: sc-rd 2
+cut visits, panic c3 n1 stack panic: sc-rd 2
+cut visits, panic c3 n1 tr_touch holes panic: sc-rd 3
+cut visits, panic c3 n1 tr_touch panic: sc-rd 3
+cut visits, panic c4 n1 edge holes panic: sc-rd 1
+cut visits, panic c4 n1 edge panic: sc-rd 1
+cut visits, panic c4 n1 eq_after_slot holes panic: sc-rd 2
+cut visits, panic c4 n1 eq_after_slot panic: sc-rd 3
+cut visits, panic c4 n1 eq_before_slot holes panic: sc-rd 1
+cut visits, panic c4 n1 eq_before_slot panic: sc-rd 3
+cut visits, panic c4 n1 heap holes panic: sc-rd 4
+cut visits, panic c4 n1 heap panic: sc-rd 4
+cut visits, panic c4 n1 heap_tr holes panic: sc-rd 2
+cut visits, panic c4 n1 heap_tr panic: sc-rd 2
+cut visits, panic c4 n1 low holes panic: sc-rd 2
+cut visits, panic c4 n1 low panic: sc-rd 3
+cut visits, panic c4 n1 on_proof holes panic: sc-rd 2
+cut visits, panic c4 n1 on_proof panic: sc-rd 2
+cut visits, panic c4 n1 one_block holes panic: sc-rd 2
+cut visits, panic c4 n1 one_block panic: sc-rd 3
+cut visits, panic c4 n1 one_block_on holes panic: sc-rd 1
+cut visits, panic c4 n1 proof holes panic: sc-rd 1
+cut visits, panic c4 n1 proof panic: sc-rd 2
+cut visits, panic c4 n1 slot holes panic: sc-rd 2
+cut visits, panic c4 n1 slot_low holes panic: sc-rd 5
+cut visits, panic c4 n1 slot_low panic: sc-rd 2
+cut visits, panic c4 n1 slot_mid holes panic: sc-rd 1
+cut visits, panic c4 n1 slot_mid panic: sc-rd 3
+cut visits, panic c4 n1 stack panic: sc-rd 2
+cut visits, panic c4 n1 tr_touch holes panic: sc-rd 2
+cut visits, panic c4 n1 tr_touch panic: sc-rd 2
+cut visits, panic c5 n1 edge panic: sc-rd 1
+cut visits, panic c5 n1 eq_after_slot holes panic: sc-rd 2
+cut visits, panic c5 n1 eq_after_slot panic: sc-rd 3
+cut visits, panic c5 n1 eq_before_slot holes panic: sc-rd 1
+cut visits, panic c5 n1 eq_before_slot panic: sc-rd 2
+cut visits, panic c5 n1 heap holes panic: sc-rd 4
+cut visits, panic c5 n1 heap panic: sc-rd 2
+cut visits, panic c5 n1 heap_tr holes panic: sc-rd 3
+cut visits, panic c5 n1 heap_tr panic: sc-rd 1
+cut visits, panic c5 n1 low holes panic: sc-rd 1
+cut visits, panic c5 n1 low panic: sc-rd 2
+cut visits, panic c5 n1 on_proof holes panic: sc-rd 2
+cut visits, panic c5 n1 on_proof panic: sc-rd 1
+cut visits, panic c5 n1 one_block holes panic: sc-rd 3
+cut visits, panic c5 n1 one_block panic: sc-rd 1
+cut visits, panic c5 n1 one_block_on holes panic: sc-rd 1
+cut visits, panic c5 n1 one_block_on panic: sc-rd 2
+cut visits, panic c5 n1 proof holes panic: sc-rd 1
+cut visits, panic c5 n1 proof panic: sc-rd 1
+cut visits, panic c5 n1 slot holes panic: sc-rd 1
+cut visits, panic c5 n1 slot_low holes panic: sc-rd 4
+cut visits, panic c5 n1 slot_low panic: sc-rd 4
+cut visits, panic c5 n1 slot_mid holes panic: sc-rd 3
+cut visits, panic c5 n1 slot_mid panic: sc-rd 2
+cut visits, panic c5 n1 stack panic: sc-rd 1
+cut visits, panic c5 n1 tr_touch holes panic: sc-rd 2
+cut visits, panic c5 n1 tr_touch panic: sc-rd 3
+cut visits, short c10 n1 edge err: sc-rd 13, sc-gd 5, sc-smp 3, sc-er 10, sc-ret 10
+cut visits, short c10 n1 edge holes err: sc-rd 13, sc-gd 8, sc-smp 5, sc-er 8, sc-ret 8
+cut visits, short c10 n1 eq_after_slot err: sc-rd 11, sc-gd 6, sc-smp 3, sc-er 8, sc-ret 8
+cut visits, short c10 n1 eq_after_slot holes err: sc-rd 9, sc-gd 5, sc-smp 3, sc-er 6, sc-ret 6
+cut visits, short c10 n1 eq_before_slot err: sc-rd 7, sc-gd 4, sc-smp 2, sc-er 5, sc-ret 5
+cut visits, short c10 n1 eq_before_slot holes err: sc-rd 7, sc-gd 5, sc-smp 2, sc-er 5, sc-ret 5
+cut visits, short c10 n1 heap err: sc-rd 18, sc-gd 7, sc-smp 4, sc-er 14, sc-ret 14
+cut visits, short c10 n1 heap holes err: sc-rd 11, sc-gd 5, sc-er 11, sc-ret 11
+cut visits, short c10 n1 heap_tr err: sc-rd 11, sc-gd 7, sc-smp 5, sc-er 6, sc-ret 6
+cut visits, short c10 n1 heap_tr holes err: sc-rd 9, sc-gd 5, sc-smp 4, sc-er 5, sc-ret 5
+cut visits, short c10 n1 low err: sc-rd 11, sc-gd 5, sc-smp 1, sc-er 10, sc-ret 10
+cut visits, short c10 n1 low holes err: sc-rd 3, sc-gd 1, sc-er 3, sc-ret 3
+cut visits, short c10 n1 on_proof err: sc-rd 8, sc-gd 3, sc-smp 1, sc-er 7, sc-ret 7
+cut visits, short c10 n1 on_proof holes err: sc-rd 10, sc-gd 6, sc-smp 3, sc-er 7, sc-ret 7
+cut visits, short c10 n1 one_block err: sc-rd 8, sc-gd 4, sc-smp 2, sc-er 6, sc-ret 6
+cut visits, short c10 n1 one_block holes err: sc-rd 8, sc-gd 4, sc-smp 3, sc-er 5, sc-ret 5
+cut visits, short c10 n1 one_block holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c10 n1 one_block ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c10 n1 one_block_on err: sc-rd 9, sc-gd 5, sc-smp 3, sc-er 6, sc-ret 6
+cut visits, short c10 n1 one_block_on holes err: sc-rd 9, sc-gd 6, sc-smp 4, sc-er 5, sc-ret 5
+cut visits, short c10 n1 one_block_on ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c10 n1 proof err: sc-rd 14, sc-gd 6, sc-smp 4, sc-er 10, sc-ret 10
+cut visits, short c10 n1 proof holes err: sc-rd 11, sc-gd 6, sc-smp 4, sc-er 7, sc-ret 7
+cut visits, short c10 n1 slot err: sc-rd 10, sc-gd 6, sc-smp 4, sc-er 6, sc-ret 6
+cut visits, short c10 n1 slot holes err: sc-rd 3, sc-gd 1, sc-er 3, sc-ret 3
+cut visits, short c10 n1 slot_low err: sc-rd 15, sc-gd 8, sc-smp 4, sc-er 11, sc-ret 11
+cut visits, short c10 n1 slot_low holes err: sc-rd 13, sc-gd 7, sc-smp 4, sc-er 9, sc-ret 9
+cut visits, short c10 n1 slot_mid err: sc-rd 14, sc-gd 8, sc-smp 4, sc-er 10, sc-ret 10
+cut visits, short c10 n1 slot_mid holes err: sc-rd 10, sc-gd 6, sc-smp 4, sc-er 6, sc-ret 6
+cut visits, short c10 n1 stack err: sc-rd 12, sc-gd 8, sc-smp 4, sc-er 8, sc-ret 8
+cut visits, short c10 n1 stack holes err: sc-rd 5, sc-gd 2, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c10 n1 stack ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c10 n1 tr_touch err: sc-rd 7, sc-gd 2, sc-smp 2, sc-er 5, sc-ret 5
+cut visits, short c10 n1 tr_touch holes err: sc-rd 14, sc-gd 6, sc-smp 4, sc-er 10, sc-ret 10
+cut visits, short c2 n1 edge err: sc-rd 6, sc-gd 1, sc-gd0 1, sc-smp 2, sc-er 4, sc-ret 4
+cut visits, short c2 n1 edge holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 edge holes ok: sc-rd 11, sc-gd 3, sc-gd0 8, sc-smp 11, sc-ret 4
+cut visits, short c2 n1 edge ok: sc-rd 9, sc-gd 8, sc-gd0 1, sc-smp 9, sc-ret 5
+cut visits, short c2 n1 eq_after_slot err: sc-rd 5, sc-gd 1, sc-gd0 1, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c2 n1 eq_after_slot holes err: sc-rd 8, sc-gd 1, sc-gd0 3, sc-smp 4, sc-er 4, sc-ret 4
+cut visits, short c2 n1 eq_after_slot holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c2 n1 eq_before_slot err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 eq_before_slot holes ok: sc-rd 2, sc-gd 1, sc-gd0 1, sc-smp 2, sc-ret 1
+cut visits, short c2 n1 eq_before_slot ok: sc-rd 7, sc-gd 4, sc-gd0 3, sc-smp 7, sc-ret 2
+cut visits, short c2 n1 heap err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 heap holes err: sc-rd 2, sc-gd0 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 heap holes ok: sc-rd 13, sc-gd 5, sc-gd0 8, sc-smp 13, sc-ret 7
+cut visits, short c2 n1 heap ok: sc-rd 9, sc-gd 3, sc-gd0 6, sc-smp 9, sc-ret 6
+cut visits, short c2 n1 heap_tr err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 heap_tr holes err: sc-rd 9, sc-gd 3, sc-gd0 3, sc-smp 6, sc-er 3, sc-ret 3
+cut visits, short c2 n1 heap_tr holes ok: sc-rd 4, sc-gd 3, sc-gd0 1, sc-smp 4, sc-ret 1
+cut visits, short c2 n1 heap_tr ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c2 n1 low holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c2 n1 low ok: sc-rd 3, sc-gd0 3, sc-smp 3, sc-ret 2
+cut visits, short c2 n1 on_proof err: sc-rd 8, sc-gd 2, sc-gd0 3, sc-smp 5, sc-er 3, sc-ret 3
+cut visits, short c2 n1 on_proof holes err: sc-rd 11, sc-gd 2, sc-gd0 4, sc-smp 6, sc-er 5, sc-ret 5
+cut visits, short c2 n1 on_proof holes ok: sc-rd 10, sc-gd 2, sc-gd0 8, sc-smp 10, sc-ret 3
+cut visits, short c2 n1 one_block err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 one_block holes err: sc-rd 2, sc-er 2, sc-ret 2
+cut visits, short c2 n1 one_block holes ok: sc-rd 9, sc-gd 2, sc-gd0 7, sc-smp 9, sc-ret 3
+cut visits, short c2 n1 one_block ok: sc-rd 5, sc-gd 3, sc-gd0 2, sc-smp 5, sc-ret 2
+cut visits, short c2 n1 one_block_on err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 one_block_on holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 one_block_on holes ok: sc-rd 1, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, short c2 n1 one_block_on ok: sc-rd 10, sc-gd 5, sc-gd0 5, sc-smp 10, sc-ret 3
+cut visits, short c2 n1 proof holes err: sc-rd 3, sc-gd0 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c2 n1 proof holes ok: sc-rd 5, sc-gd 2, sc-gd0 3, sc-smp 5, sc-ret 2
+cut visits, short c2 n1 proof ok: sc-rd 7, sc-gd 5, sc-gd0 2, sc-smp 7, sc-ret 3
+cut visits, short c2 n1 slot err: sc-rd 5, sc-gd 1, sc-gd0 2, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c2 n1 slot holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 slot holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c2 n1 slot ok: sc-rd 13, sc-gd 7, sc-gd0 6, sc-smp 13, sc-ret 4
+cut visits, short c2 n1 slot_low err: sc-rd 6, sc-gd 2, sc-smp 2, sc-er 4, sc-ret 4
+cut visits, short c2 n1 slot_low holes err: sc-rd 6, sc-gd0 3, sc-smp 3, sc-er 3, sc-ret 3
+cut visits, short c2 n1 slot_low holes ok: sc-rd 4, sc-gd 2, sc-gd0 2, sc-smp 4, sc-ret 2
+cut visits, short c2 n1 slot_low ok: sc-rd 1, sc-gd0 1, sc-smp 1, sc-ret 1
+cut visits, short c2 n1 slot_mid err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 slot_mid holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c2 n1 slot_mid holes ok: sc-rd 11, sc-gd 7, sc-gd0 4, sc-smp 11, sc-ret 3
+cut visits, short c2 n1 slot_mid ok: sc-rd 14, sc-gd 6, sc-gd0 8, sc-smp 14, sc-ret 4
+cut visits, short c2 n1 stack err: sc-rd 4, sc-gd 1, sc-gd0 2, sc-smp 3, sc-er 1, sc-ret 1
+cut visits, short c2 n1 stack holes err: sc-rd 4, sc-gd 2, sc-smp 2, sc-er 2, sc-ret 2
+cut visits, short c2 n1 stack ok: sc-rd 8, sc-gd 3, sc-gd0 5, sc-smp 8, sc-ret 4
+cut visits, short c2 n1 tr_touch err: sc-rd 3, sc-er 3, sc-ret 3
+cut visits, short c2 n1 tr_touch holes ok: sc-rd 11, sc-gd 6, sc-gd0 5, sc-smp 11, sc-ret 4
+cut visits, short c3 n1 edge err: sc-rd 8, sc-gd 4, sc-smp 4, sc-er 4, sc-ret 4
+cut visits, short c3 n1 edge holes err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c3 n1 edge holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c3 n1 edge ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 3
+cut visits, short c3 n1 eq_after_slot err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 eq_after_slot holes err: sc-rd 2, sc-er 2, sc-ret 2
+cut visits, short c3 n1 eq_after_slot ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c3 n1 eq_before_slot holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c3 n1 eq_before_slot holes ok: sc-rd 10, sc-gd 10, sc-smp 10, sc-ret 4
+cut visits, short c3 n1 eq_before_slot ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c3 n1 heap err: sc-rd 9, sc-gd 4, sc-smp 4, sc-er 5, sc-ret 5
+cut visits, short c3 n1 heap holes err: sc-rd 7, sc-gd 1, sc-smp 1, sc-er 6, sc-ret 6
+cut visits, short c3 n1 heap holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c3 n1 heap ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c3 n1 heap_tr err: sc-rd 8, sc-gd 5, sc-smp 5, sc-er 3, sc-ret 3
+cut visits, short c3 n1 heap_tr holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 heap_tr holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c3 n1 heap_tr ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c3 n1 low holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 low holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 2
+cut visits, short c3 n1 low ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c3 n1 on_proof err: sc-rd 7, sc-gd 4, sc-smp 4, sc-er 3, sc-ret 3
+cut visits, short c3 n1 on_proof ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c3 n1 one_block err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 one_block holes err: sc-rd 4, sc-gd 2, sc-smp 2, sc-er 2, sc-ret 2
+cut visits, short c3 n1 one_block holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c3 n1 one_block ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, short c3 n1 one_block_on err: sc-rd 6, sc-gd 4, sc-smp 4, sc-er 2, sc-ret 2
+cut visits, short c3 n1 one_block_on holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c3 n1 one_block_on ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 4
+cut visits, short c3 n1 proof err: sc-rd 4, sc-gd 2, sc-smp 2, sc-er 2, sc-ret 2
+cut visits, short c3 n1 proof holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c3 n1 proof holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, short c3 n1 proof ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c3 n1 slot err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c3 n1 slot holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c3 n1 slot holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 2
+cut visits, short c3 n1 slot ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, short c3 n1 slot_low err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 slot_low holes err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c3 n1 slot_low holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, short c3 n1 slot_low ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 3
+cut visits, short c3 n1 slot_mid err: sc-rd 6, sc-gd 4, sc-smp 4, sc-er 2, sc-ret 2
+cut visits, short c3 n1 slot_mid holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c3 n1 slot_mid holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c3 n1 slot_mid ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c3 n1 stack err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c3 n1 stack holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, short c3 n1 stack ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, short c3 n1 tr_touch err: sc-rd 7, sc-gd 5, sc-smp 5, sc-er 2, sc-ret 2
+cut visits, short c3 n1 tr_touch holes err: sc-rd 6, sc-gd 3, sc-smp 3, sc-er 3, sc-ret 3
+cut visits, short c3 n1 tr_touch holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, short c3 n1 tr_touch ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c4 n1 edge err: sc-rd 7, sc-gd 3, sc-smp 3, sc-er 4, sc-ret 4
+cut visits, short c4 n1 edge holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c4 n1 edge ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 eq_after_slot err: sc-rd 4, sc-gd 1, sc-smp 1, sc-er 3, sc-ret 3
+cut visits, short c4 n1 eq_after_slot holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 eq_after_slot ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 2
+cut visits, short c4 n1 eq_before_slot err: sc-rd 9, sc-gd 6, sc-smp 6, sc-er 3, sc-ret 3
+cut visits, short c4 n1 eq_before_slot holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c4 n1 heap err: sc-rd 9, sc-gd 5, sc-smp 5, sc-er 4, sc-ret 4
+cut visits, short c4 n1 heap holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c4 n1 heap holes ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 4
+cut visits, short c4 n1 heap ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, short c4 n1 heap_tr holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c4 n1 heap_tr ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 low err: sc-rd 7, sc-gd 2, sc-smp 2, sc-er 5, sc-ret 5
+cut visits, short c4 n1 low holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 low holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c4 n1 low ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 on_proof err: sc-rd 4, sc-gd 2, sc-smp 2, sc-er 2, sc-ret 2
+cut visits, short c4 n1 on_proof holes err: sc-rd 6, sc-gd 4, sc-smp 4, sc-er 2, sc-ret 2
+cut visits, short c4 n1 on_proof holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c4 n1 one_block err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c4 n1 one_block holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c4 n1 one_block holes ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c4 n1 one_block ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 3
+cut visits, short c4 n1 one_block_on err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 one_block_on holes err: sc-rd 4, sc-gd 2, sc-smp 2, sc-er 2, sc-ret 2
+cut visits, short c4 n1 one_block_on holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, short c4 n1 proof err: sc-rd 2, sc-er 2, sc-ret 2
+cut visits, short c4 n1 proof holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c4 n1 proof holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 proof ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, short c4 n1 slot err: sc-rd 11, sc-gd 7, sc-smp 7, sc-er 4, sc-ret 4
+cut visits, short c4 n1 slot holes err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 slot holes ok: sc-rd 14, sc-gd 14, sc-smp 14, sc-ret 4
+cut visits, short c4 n1 slot ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c4 n1 slot_low err: sc-rd 6, sc-gd 3, sc-smp 3, sc-er 3, sc-ret 3
+cut visits, short c4 n1 slot_low holes err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c4 n1 slot_low holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 3
+cut visits, short c4 n1 slot_low ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c4 n1 slot_mid holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c4 n1 slot_mid holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 2
+cut visits, short c4 n1 slot_mid ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 2
+cut visits, short c4 n1 stack err: sc-rd 9, sc-gd 4, sc-smp 4, sc-er 5, sc-ret 5
+cut visits, short c4 n1 stack holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c4 n1 stack ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 4
+cut visits, short c4 n1 tr_touch err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c4 n1 tr_touch ok: sc-rd 9, sc-gd 9, sc-smp 9, sc-ret 3
+cut visits, short c5 n1 edge err: sc-rd 5, sc-gd 2, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c5 n1 edge holes err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c5 n1 edge ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c5 n1 eq_after_slot err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 eq_after_slot ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c5 n1 eq_before_slot err: sc-rd 5, sc-gd 2, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c5 n1 eq_before_slot holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 2
+cut visits, short c5 n1 eq_before_slot ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c5 n1 heap err: sc-rd 16, sc-gd 8, sc-smp 8, sc-er 8, sc-ret 8
+cut visits, short c5 n1 heap holes err: sc-rd 10, sc-gd 4, sc-smp 4, sc-er 6, sc-ret 6
+cut visits, short c5 n1 heap_tr err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c5 n1 heap_tr holes err: sc-rd 6, sc-gd 3, sc-smp 3, sc-er 3, sc-ret 3
+cut visits, short c5 n1 heap_tr holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c5 n1 heap_tr ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 2
+cut visits, short c5 n1 low holes ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c5 n1 low ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, short c5 n1 on_proof err: sc-rd 3, sc-gd 2, sc-smp 2, sc-er 1, sc-ret 1
+cut visits, short c5 n1 on_proof holes err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c5 n1 one_block err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 one_block holes err: sc-rd 2, sc-er 2, sc-ret 2
+cut visits, short c5 n1 one_block holes ok: sc-rd 13, sc-gd 13, sc-smp 13, sc-ret 4
+cut visits, short c5 n1 one_block ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c5 n1 one_block_on err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c5 n1 one_block_on holes err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c5 n1 one_block_on holes ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c5 n1 one_block_on ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c5 n1 proof err: sc-rd 8, sc-gd 3, sc-smp 3, sc-er 5, sc-ret 5
+cut visits, short c5 n1 proof holes err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 proof holes ok: sc-rd 1, sc-gd 1, sc-smp 1, sc-ret 1
+cut visits, short c5 n1 slot err: sc-rd 5, sc-gd 3, sc-smp 3, sc-er 2, sc-ret 2
+cut visits, short c5 n1 slot holes err: sc-rd 5, sc-gd 2, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c5 n1 slot holes ok: sc-rd 5, sc-gd 5, sc-smp 5, sc-ret 3
+cut visits, short c5 n1 slot ok: sc-rd 7, sc-gd 7, sc-smp 7, sc-ret 3
+cut visits, short c5 n1 slot_low err: sc-rd 2, sc-gd 1, sc-smp 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 slot_low holes err: sc-rd 7, sc-gd 4, sc-smp 4, sc-er 3, sc-ret 3
+cut visits, short c5 n1 slot_mid err: sc-rd 3, sc-gd 1, sc-smp 1, sc-er 2, sc-ret 2
+cut visits, short c5 n1 slot_mid holes err: sc-rd 2, sc-er 2, sc-ret 2
+cut visits, short c5 n1 slot_mid holes ok: sc-rd 6, sc-gd 6, sc-smp 6, sc-ret 3
+cut visits, short c5 n1 slot_mid ok: sc-rd 2, sc-gd 2, sc-smp 2, sc-ret 1
+cut visits, short c5 n1 stack err: sc-rd 5, sc-gd 2, sc-smp 2, sc-er 3, sc-ret 3
+cut visits, short c5 n1 stack holes err: sc-rd 8, sc-gd 5, sc-smp 5, sc-er 3, sc-ret 3
+cut visits, short c5 n1 stack ok: sc-rd 3, sc-gd 3, sc-smp 3, sc-ret 1
+cut visits, short c5 n1 tr_touch err: sc-rd 1, sc-er 1, sc-ret 1
+cut visits, short c5 n1 tr_touch holes ok: sc-rd 8, sc-gd 8, sc-smp 8, sc-ret 2
+cut visits, short c5 n1 tr_touch ok: sc-rd 4, sc-gd 4, sc-smp 4, sc-ret 1
+cut visits, two c2 n1 edge holes ok: sc-rd 24, sc-gd0 24, sc-smp 24, sc-ret 11
+cut visits, two c2 n1 edge ok: sc-rd 23, sc-gd0 23, sc-smp 23, sc-ret 9
+cut visits, two c2 n1 eq_after_slot holes ok: sc-rd 29, sc-gd0 29, sc-smp 29, sc-ret 10
+cut visits, two c2 n1 eq_after_slot ok: sc-rd 27, sc-gd0 27, sc-smp 27, sc-ret 11
+cut visits, two c2 n1 eq_before_slot holes ok: sc-rd 15, sc-gd0 15, sc-smp 15, sc-ret 5
+cut visits, two c2 n1 eq_before_slot ok: sc-rd 10, sc-gd0 10, sc-smp 10, sc-ret 4
+cut visits, two c2 n1 heap holes ok: sc-rd 39, sc-gd0 39, sc-smp 39, sc-ret 18
+cut visits, two c2 n1 heap ok: sc-rd 61, sc-gd0 61, sc-smp 61, sc-ret 21
+cut visits, two c2 n1 heap_tr holes ok: sc-rd 32, sc-gd0 32, sc-smp 32, sc-ret 12
+cut visits, two c2 n1 heap_tr ok: sc-rd 31, sc-gd0 31, sc-smp 31, sc-ret 11
+cut visits, two c2 n1 low holes ok: sc-rd 27, sc-gd0 27, sc-smp 27, sc-ret 12
+cut visits, two c2 n1 low ok: sc-rd 11, sc-gd0 11, sc-smp 11, sc-ret 4
+cut visits, two c2 n1 on_proof holes ok: sc-rd 34, sc-gd0 34, sc-smp 34, sc-ret 11
+cut visits, two c2 n1 on_proof ok: sc-rd 45, sc-gd0 45, sc-smp 45, sc-ret 16
+cut visits, two c2 n1 one_block holes ok: sc-rd 37, sc-gd0 37, sc-smp 37, sc-ret 12
+cut visits, two c2 n1 one_block ok: sc-rd 22, sc-gd0 22, sc-smp 22, sc-ret 10
+cut visits, two c2 n1 one_block_on holes ok: sc-rd 33, sc-gd0 33, sc-smp 33, sc-ret 10
+cut visits, two c2 n1 one_block_on ok: sc-rd 15, sc-gd0 15, sc-smp 15, sc-ret 7
+cut visits, two c2 n1 proof holes ok: sc-rd 29, sc-gd0 29, sc-smp 29, sc-ret 12
+cut visits, two c2 n1 proof ok: sc-rd 30, sc-gd0 30, sc-smp 30, sc-ret 12
+cut visits, two c2 n1 slot holes ok: sc-rd 19, sc-gd0 19, sc-smp 19, sc-ret 8
+cut visits, two c2 n1 slot ok: sc-rd 21, sc-gd0 21, sc-smp 21, sc-ret 10
+cut visits, two c2 n1 slot_low holes ok: sc-rd 40, sc-gd0 40, sc-smp 40, sc-ret 16
+cut visits, two c2 n1 slot_low ok: sc-rd 21, sc-gd0 21, sc-smp 21, sc-ret 11
+cut visits, two c2 n1 slot_mid holes ok: sc-rd 14, sc-gd0 14, sc-smp 14, sc-ret 7
+cut visits, two c2 n1 slot_mid ok: sc-rd 28, sc-gd0 28, sc-smp 28, sc-ret 10
+cut visits, two c2 n1 stack holes ok: sc-rd 26, sc-gd0 26, sc-smp 26, sc-ret 10
+cut visits, two c2 n1 stack ok: sc-rd 34, sc-gd0 34, sc-smp 34, sc-ret 15
+cut visits, two c2 n1 tr_touch holes ok: sc-rd 27, sc-gd0 27, sc-smp 27, sc-ret 10
+cut visits, two c2 n1 tr_touch ok: sc-rd 15, sc-gd0 15, sc-smp 15, sc-ret 5
+cut visits, zero c10 n0 edge holes ok: sc-ret 5
+cut visits, zero c10 n0 edge ok: sc-ret 2
+cut visits, zero c10 n0 eq_after_slot holes ok: sc-ret 2
+cut visits, zero c10 n0 eq_after_slot ok: sc-ret 3
+cut visits, zero c10 n0 eq_before_slot holes ok: sc-ret 5
+cut visits, zero c10 n0 eq_before_slot ok: sc-ret 5
+cut visits, zero c10 n0 heap holes ok: sc-ret 5
+cut visits, zero c10 n0 heap ok: sc-ret 5
+cut visits, zero c10 n0 heap_tr holes ok: sc-ret 5
+cut visits, zero c10 n0 heap_tr ok: sc-ret 2
+cut visits, zero c10 n0 low holes ok: sc-ret 4
+cut visits, zero c10 n0 low ok: sc-ret 1
+cut visits, zero c10 n0 on_proof holes ok: sc-ret 2
+cut visits, zero c10 n0 on_proof ok: sc-ret 2
+cut visits, zero c10 n0 one_block holes ok: sc-ret 7
+cut visits, zero c10 n0 one_block ok: sc-ret 2
+cut visits, zero c10 n0 one_block_on holes ok: sc-ret 3
+cut visits, zero c10 n0 one_block_on ok: sc-ret 6
+cut visits, zero c10 n0 proof holes ok: sc-ret 5
+cut visits, zero c10 n0 proof ok: sc-ret 1
+cut visits, zero c10 n0 slot holes ok: sc-ret 1
+cut visits, zero c10 n0 slot ok: sc-ret 2
+cut visits, zero c10 n0 slot_low holes ok: sc-ret 6
+cut visits, zero c10 n0 slot_low ok: sc-ret 4
+cut visits, zero c10 n0 slot_mid holes ok: sc-ret 1
+cut visits, zero c10 n0 slot_mid ok: sc-ret 3
+cut visits, zero c10 n0 stack holes ok: sc-ret 3
+cut visits, zero c10 n0 stack ok: sc-ret 5
+cut visits, zero c10 n0 tr_touch holes ok: sc-ret 4
+cut visits, zero c10 n0 tr_touch ok: sc-ret 1
+cut visits, zero c2 n0 edge holes ok: sc-ret 2
+cut visits, zero c2 n0 edge ok: sc-ret 1
+cut visits, zero c2 n0 eq_after_slot holes ok: sc-ret 1
+cut visits, zero c2 n0 eq_after_slot ok: sc-ret 2
+cut visits, zero c2 n0 eq_before_slot holes ok: sc-ret 5
+cut visits, zero c2 n0 eq_before_slot ok: sc-ret 2
+cut visits, zero c2 n0 heap holes ok: sc-ret 7
+cut visits, zero c2 n0 heap ok: sc-ret 5
+cut visits, zero c2 n0 heap_tr ok: sc-ret 3
+cut visits, zero c2 n0 low holes ok: sc-ret 1
+cut visits, zero c2 n0 low ok: sc-ret 2
+cut visits, zero c2 n0 on_proof holes ok: sc-ret 2
+cut visits, zero c2 n0 on_proof ok: sc-ret 2
+cut visits, zero c2 n0 one_block holes ok: sc-ret 2
+cut visits, zero c2 n0 one_block ok: sc-ret 1
+cut visits, zero c2 n0 one_block_on holes ok: sc-ret 1
+cut visits, zero c2 n0 one_block_on ok: sc-ret 1
+cut visits, zero c2 n0 proof holes ok: sc-ret 2
+cut visits, zero c2 n0 proof ok: sc-ret 1
+cut visits, zero c2 n0 slot holes ok: sc-ret 1
+cut visits, zero c2 n0 slot_low holes ok: sc-ret 2
+cut visits, zero c2 n0 slot_low ok: sc-ret 2
+cut visits, zero c2 n0 slot_mid holes ok: sc-ret 4
+cut visits, zero c2 n0 stack holes ok: sc-ret 1
+cut visits, zero c2 n0 tr_touch holes ok: sc-ret 2
+cut visits, zero c2 n0 tr_touch ok: sc-ret 1
+cut visits, zero c3 n0 eq_after_slot holes ok: sc-ret 2
+cut visits, zero c3 n0 eq_after_slot ok: sc-ret 2
+cut visits, zero c3 n0 eq_before_slot holes ok: sc-ret 1
+cut visits, zero c3 n0 eq_before_slot ok: sc-ret 1
+cut visits, zero c3 n0 heap holes ok: sc-ret 3
+cut visits, zero c3 n0 heap ok: sc-ret 7
+cut visits, zero c3 n0 heap_tr holes ok: sc-ret 1
+cut visits, zero c3 n0 low holes ok: sc-ret 1
+cut visits, zero c3 n0 low ok: sc-ret 1
+cut visits, zero c3 n0 on_proof holes ok: sc-ret 2
+cut visits, zero c3 n0 on_proof ok: sc-ret 2
+cut visits, zero c3 n0 one_block holes ok: sc-ret 2
+cut visits, zero c3 n0 one_block ok: sc-ret 2
+cut visits, zero c3 n0 one_block_on holes ok: sc-ret 1
+cut visits, zero c3 n0 one_block_on ok: sc-ret 2
+cut visits, zero c3 n0 proof ok: sc-ret 1
+cut visits, zero c3 n0 slot ok: sc-ret 3
+cut visits, zero c3 n0 slot_low holes ok: sc-ret 4
+cut visits, zero c3 n0 slot_mid holes ok: sc-ret 2
+cut visits, zero c3 n0 slot_mid ok: sc-ret 1
+cut visits, zero c3 n0 stack holes ok: sc-ret 2
+cut visits, zero c4 n0 edge holes ok: sc-ret 1
+cut visits, zero c4 n0 edge ok: sc-ret 5
+cut visits, zero c4 n0 eq_after_slot holes ok: sc-ret 3
+cut visits, zero c4 n0 eq_after_slot ok: sc-ret 2
+cut visits, zero c4 n0 eq_before_slot ok: sc-ret 1
+cut visits, zero c4 n0 heap holes ok: sc-ret 6
+cut visits, zero c4 n0 heap ok: sc-ret 2
+cut visits, zero c4 n0 heap_tr ok: sc-ret 3
+cut visits, zero c4 n0 low holes ok: sc-ret 1
+cut visits, zero c4 n0 low ok: sc-ret 3
+cut visits, zero c4 n0 on_proof holes ok: sc-ret 4
+cut visits, zero c4 n0 on_proof ok: sc-ret 1
+cut visits, zero c4 n0 one_block holes ok: sc-ret 2
+cut visits, zero c4 n0 one_block ok: sc-ret 2
+cut visits, zero c4 n0 proof holes ok: sc-ret 2
+cut visits, zero c4 n0 slot holes ok: sc-ret 1
+cut visits, zero c4 n0 slot ok: sc-ret 3
+cut visits, zero c4 n0 slot_low holes ok: sc-ret 3
+cut visits, zero c4 n0 slot_low ok: sc-ret 5
+cut visits, zero c4 n0 slot_mid holes ok: sc-ret 4
+cut visits, zero c4 n0 slot_mid ok: sc-ret 1
+cut visits, zero c4 n0 stack holes ok: sc-ret 3
+cut visits, zero c4 n0 stack ok: sc-ret 3
+cut visits, zero c4 n0 tr_touch holes ok: sc-ret 2
+cut visits, zero c4 n0 tr_touch ok: sc-ret 2
+cut visits, zero c5 n0 edge holes ok: sc-ret 1
+cut visits, zero c5 n0 edge ok: sc-ret 1
+cut visits, zero c5 n0 eq_after_slot holes ok: sc-ret 4
+cut visits, zero c5 n0 eq_after_slot ok: sc-ret 4
+cut visits, zero c5 n0 eq_before_slot holes ok: sc-ret 1
+cut visits, zero c5 n0 eq_before_slot ok: sc-ret 1
+cut visits, zero c5 n0 heap holes ok: sc-ret 6
+cut visits, zero c5 n0 heap ok: sc-ret 5
+cut visits, zero c5 n0 heap_tr holes ok: sc-ret 1
+cut visits, zero c5 n0 heap_tr ok: sc-ret 1
+cut visits, zero c5 n0 low holes ok: sc-ret 1
+cut visits, zero c5 n0 low ok: sc-ret 4
+cut visits, zero c5 n0 on_proof holes ok: sc-ret 2
+cut visits, zero c5 n0 on_proof ok: sc-ret 3
+cut visits, zero c5 n0 one_block holes ok: sc-ret 3
+cut visits, zero c5 n0 one_block ok: sc-ret 1
+cut visits, zero c5 n0 one_block_on holes ok: sc-ret 1
+cut visits, zero c5 n0 proof holes ok: sc-ret 2
+cut visits, zero c5 n0 proof ok: sc-ret 3
+cut visits, zero c5 n0 slot holes ok: sc-ret 2
+cut visits, zero c5 n0 slot ok: sc-ret 1
+cut visits, zero c5 n0 slot_low holes ok: sc-ret 3
+cut visits, zero c5 n0 slot_low ok: sc-ret 1
+cut visits, zero c5 n0 slot_mid holes ok: sc-ret 1
+cut visits, zero c5 n0 stack holes ok: sc-ret 2
+cut visits, zero c5 n0 stack ok: sc-ret 5
+cut visits, zero c5 n0 tr_touch holes ok: sc-ret 3
+cut visits, zero c5 n0 tr_touch ok: sc-ret 2
+rc=0

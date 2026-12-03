@@ -8,7 +8,8 @@
 # ground none or some), for the transcript modes a transcript (on the caller's stack or in the heap) whose proof's
 # stream is a heap buffer of 0 to 6 scalars, the offset at or before its end. Checked: the stop exactly where the
 # reference panics (`a0 = 2`), else the return and the post against the reference; every doubleword written on the
-# stack below `sp` or in `Out`; the ABI's registers restored. MUT=1 switches on all of t2.py's mutations.
+# stack below `sp` or in `Out`; the ABI's registers restored. MUT=1 switches on all of t2.py's mutations, another
+# value names them, comma-separated.
 import sys, random, time
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
 sys.path.insert(0, HERE)
@@ -16,7 +17,10 @@ import emu, emu_fast
 from contracts import common
 if len(sys.argv) > 6 and sys.argv[6] == '1':
     common.MUT.update({'duplex-skip-tag', 'sample-swap', 'next-noobserve', 'grind-mask-off1', 'runtime-P-zero',
-                       'scalars-P-low', 'scalars-cap-len'})
+                       'scalars-P-low', 'scalars-cap-len', 'scalars-err-code', 'grind-err-code',
+                       'next-errword-low'})
+elif len(sys.argv) > 6:
+    common.MUT.update(sys.argv[6].split(','))
 from contracts import t2, t2c
 
 BOT = 0x20000000; SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
@@ -106,6 +110,7 @@ def t_next():
     if r != 'ret': fail('run', r, kind); return
     if kind == 'err':
         if E.peek(res) != 1 or E.peek(res + 8) == t2.OK_UNIT: fail('Err slot'); return
+        if not t2.err_word_ok(E.peek(res + 8)): fail('err word', E.peek(res + 8)); return
     else:
         if E.peek(res) != 0 or (E.peek(res + 8), E.peek(res + 16)) != v: fail('Ok slot'); return
         if E.peek(tr + 336) != t['off'] + 1: fail('offset'); return
@@ -132,9 +137,10 @@ def t_grind():
     if kind == 'ok':
         if E.peek(tr + 336) != t['off']: fail('offset'); return
         if not t2.sponge_eq(E, tr, t['sponge']): fail('sponge', bits); return
+    elif not t2.grind_err_ok(E.x[10]): fail('err word', E.x[10]); return
     w = frame_ok([(tr, tr + 360)])
     if w: fail('frame', w); return
-    bump('ok ' + kind)
+    bump('ok ' + kind + ('' if kind == 'ok' else ' %d' % E.x[10]))
 
 def t_unaligned():
     # the Pre's alignment is needed: an unaligned stream buffer faults where a scalar is read
@@ -238,6 +244,35 @@ def t_peak():
     if top_used > BOT + P: fail('peak', which, top_used - BOT, P); return
     bump('ok ' + which)
 
+def t_scalarserr():
+    # `next_scalars` past the stream's end (`count > |stream|`, no ground waiting, checked or not): `Err`, the niche in
+    # the first word and `StreamExhausted` (`2`) in the second, the hole list back to the empty heap's; both exits
+    # (the first scalar missing, label 131; a later one, label 150, after the buffer's allocation)
+    E.reset()
+    empty_heap()
+    tr = SP + 0x100; q = SP + 0x800; buf = SP + 0x1000
+    n = rng.choice([0, 0, 1, rng.randrange(0, 40)]); E.poke(tr + 320, rng.randrange(0, 4)); E.poke(tr, 0)
+    for k in range(25): E.poke(tr + 24 + 8 * k, rng.getrandbits(64))
+    for k in range(n): E.poke(buf + 16 * k, rng.getrandbits(64)); E.poke(buf + 16 * k + 8, rng.getrandbits(64))
+    E.poke(q, n); E.poke(q + 8, buf); E.poke(q + 16, n)
+    E.poke(tr + 328, q); E.poke(tr + 336, 0); E.poke(tr + 352, rng.randrange(0, 2))
+    cnt = n + rng.randrange(1, 10)
+    before = holes()
+    r = go(NEXT_SCALARS, [SP + 0x40, tr, cnt])
+    if r != 'ret': fail('err run', r); return
+    want = 3 if 'scalars-err-code' in common.MUT else 2
+    if E.peek(SP + 0x40) != (1 << 64) - 1: fail('err tag', hex(E.peek(SP + 0x40))); return
+    if E.peek(SP + 0x48) != want: fail('err code', E.peek(SP + 0x48), n, cnt); return
+    if holes() != before: fail('err holes', n, cnt); return
+    bump('ok err first' if n == 0 else 'ok err later')
+
+
+def holes():
+    hs = []; pnt = E.peek(SELF + 8)
+    while pnt: hs.append((pnt, E.peek(pnt))); pnt = E.peek(pnt + 8)
+    return hs
+
+
 t0 = time.time()
 for _ in range(N):
     if MODE in ('duplex', 'sample'): t_sponge(MODE)
@@ -247,5 +282,6 @@ for _ in range(N):
     elif MODE == 'sretfree': t_sretfree()
     elif MODE == 'badargs': t_badargs()
     elif MODE == 'peak': t_peak()
+    elif MODE == 'scalarserr': t_scalarserr()
     else: sys.exit('mode?')
 print(MODE, N, 'seed', SEED, 'mut' if common.MUT else '', sorted(stats.items()), '%.0fs' % (time.time() - t0))

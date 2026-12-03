@@ -155,7 +155,7 @@ theorem formAtH_setCoef {M M' : MachineState} {a : Word} {ts : List (List Nat ×
     rcases hbuf with ⟨h0, -⟩ | ⟨-, hb⟩
     · omega
     · exact hb
-  have hal := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap)
+  have hal := Rv64mc.ProofF.Shared.le_alignSize (40 * cap)
   have hov' : P.toNat + 40 * cap < 2 ^ 64 := hov
   have hic : idx + 1 ≤ cap := by omega
   have hbd : ∀ x ∈ ebs.flatten, Disj bb x := (List.pairwise_cons.1 hpw).1

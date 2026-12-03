@@ -19,7 +19,10 @@
 # apart, not as failures. `MUT` (the second argument) is a deliberate mutation, each of which must fail: `reg`
 # (`LoopRegs` with `s9 = 9`, `CS2` with `s2 = 16`, `Ops` with `s9 = 2`), `heap` (`HeapAt` with the last block of `B`
 # left out), `model` (`HC` with `kfCell s (c + 1)`, `CV`'s `values` of the next cell, `CP`'s padding with its first
-# output lane changed, and in every cut from `CF` on one Model value replaced by another: `MUT_MODEL`).
+# output lane changed, and in every cut from `CF` on one Model value replaced by another: `MUT_MODEL`), `frame`
+# (`Base.frame`'s and `CR.frame`'s `StepW` without the function's own frame, `[sp, sp + 0x600)`), `saved` (`Saved`
+# with the slots of `ra` and `s0` swapped), `sret` (`Base.sret` at `sp + 0x18`), `cap` (the capacity words `CC0`, `CC1`,
+# `CM1` and `CM2` pin to 1, for the frees of 40 bytes, expected 2).
 # Standard library only.
 #
 #   python3 -I cut_tables.py SEED MUT|- WORDS...
@@ -310,7 +313,7 @@ def frame_ok(c, out=None):
         for o in range(0, PS, 8):
             if pg[o:o + 8] != old[o:o + 8]:
                 a = p * PS + o
-                if STACKLIM <= a < t['top'] or (out and out[0] <= a < out[1]):
+                if STACKLIM <= a < (t['sp'] if 'frame' in MUTN else t['top']) or (out and out[0] <= a < out[1]):
                     continue
                 if ALLOC <= a < ALLOC + 48:
                     continue
@@ -343,9 +346,11 @@ def base(c, B):
     R0 = t['R0']
     saves = [(0x5f8, 1), (0x5f0, 8), (0x5e8, 9), (0x5e0, 18), (0x5d8, 19), (0x5d0, 20), (0x5c8, 21), (0x5c0, 22),
              (0x5b8, 23), (0x5b0, 24), (0x5a8, 25), (0x5a0, 26), (0x598, 27)]
+    if 'saved' in MUTN:
+        saves = [(0x5f0 if r == 1 else 0x5f8 if r == 8 else o, r) for o, r in saves]
     for o, r in saves:
         chk('Base.saved', c.peek(sp + o) == R0[r], 'slot %x' % o)
-    chk('Base.sret', c.peek(sp + 0x10) == R0[10])
+    chk('Base.sret', c.peek(sp + (0x18 if 'sret' in MUTN else 0x10)) == R0[10])
     heap_at(c, B, t['spent'])
     f = frame_ok(c)
     chk('Base.frame', f is None, f or '')
@@ -358,6 +363,11 @@ def alc(c):
 
 def reg(c, r, v, name):
     chk(name, c.x[r] == v, 'x%d = %x, want %x' % (r, c.x[r], v))
+
+
+def pin1(c, a, name):
+    """A capacity word pinned to 1 (`M.getMem a = 1#64`; mutation `cap`: to 2)."""
+    chk(name, c.peek(a) == (2 if 'cap' in MUTN else 1), 'cap %d at %x' % (c.peek(a), a))
 
 
 def form_at(c, a, want, name):
@@ -574,6 +584,7 @@ def cut_cc0(c):
     reg(c, 27, sp + 0x520, 'CC0.x27')
     bv = vals(c, 0, k, 'CC0')
     bk = form_at(c, sp + 0x538, const(GEN), 'CC0.const')
+    pin1(c, sp + 0x538, 'CC0.cap')
     chk('CC0.x22', c.x[22] == c.peek(sp + 0x540))
     ba = form_at(c, sp + 0x550, address(k), 'CC0.addr')
     cell_ctx(c, 'CC0', lambda k: k + 1, bv + bk + ba)
@@ -589,8 +600,10 @@ def cut_cc1(c):
         reg(c, 25, 8, 'CC1.x24x25')
     bv = vals(c, 1, k, 'CC1')
     bk = form_at(c, sp + 0x538, const(GEN), 'CC1.const')
+    pin1(c, sp + 0x538, 'CC1.cap')
     chk('CC1.x23', c.x[23] == c.peek(sp + 0x540))
     ba = form_at(c, sp + 0x550, k_addr(1, k), 'CC1.addr')
+    pin1(c, sp + 0x550, 'CC1.addrcap')
     chk('CC1.x22', c.x[22] == c.peek(sp + 0x558))
     cell_ctx(c, 'CC1', lambda k: k + 1, bv + bk + ba)
 
@@ -620,6 +633,7 @@ def cut_cm1(c):
     ba = term_buf(c, c.x[22], k_addr(1, k), 'CM1.addr')
     bc = form_at(c, sp + 0xf0, add(col(n, 0), prod(f, n, 1)), 'CM1.acc')
     br = form_at(c, sp + 0x538, prod(f, n, 1), 'CM1.rhs')
+    pin1(c, sp + 0x538, 'CM1.cap')
     chk('CM1.x23', c.x[23] == c.peek(sp + 0x540))
     cell_ctx(c, 'CM1', lambda k: k, bv + ba + bc + br)
 
@@ -635,6 +649,7 @@ def cut_cm2(c):
     ba = term_buf(c, c.x[22], k_addr(1, k), 'CM2.addr')
     bc = form_at(c, sp + 0xf0, k_counter(1, k), 'CM2.counter')
     br = form_at(c, sp + 0x538, prod(f, n, 0), 'CM2.rhs')
+    pin1(c, sp + 0x538, 'CM2.cap')
     chk('CM2.x23', c.x[23] == c.peek(sp + 0x540))
     cell_ctx(c, 'CM2', lambda k: k, bv + ba + bc + br)
 

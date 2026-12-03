@@ -166,6 +166,6 @@ theorem tail_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
           0#64) = false := by rw [hck]; simpa using hz
       rw [ite_eq_right_of_eq_false _ _ (eq_false (by rw [hcond]; decide)),
         ite_eq_right_of_eq_false _ _ (eq_false hz)]
-      exact ⟨by decide, fun h => by simp [grindFail, hM_25] at h⟩
+      exact ⟨.inr rfl, fun h => by simp [grindFail, hM_25] at h⟩
 
 end Rv64mc.ProofF.Transcript.GrindCheck

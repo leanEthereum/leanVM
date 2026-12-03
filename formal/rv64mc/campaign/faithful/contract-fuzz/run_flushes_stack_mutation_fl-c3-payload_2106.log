@@ -1,0 +1,192 @@
+fuzz_flushes.py mode stack seed 2106
+capture.py --contracts flushes --jobs 16 --flips 15 --seed 2106 --mutate fl-c3-payload /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words
+mode contracts, contracts flushes, mutations fl-c3-payload, cuts -, windows on, seed 2106, 64 runs
+mutation fl-c3-payload: closure 3's Pre asks a None's payload to be zero: fails where it is not (m3)
+run chain4-rate1: 38700 words, 3644599 steps, 5s, halt 537218672; allocations 2477, frees 882
+run chain4-rate1+flip@w3616b26: 38700 words, 3693907 steps, 4s, halt 350320; allocations 2597, frees 932
+run chain4-rate1+flip@w3428b3: 38700 words, 3667757 steps, 5s, halt 348784; allocations 2535, frees 910
+run chain4-rate1+flip@w4173b26: 38700 words, 3667757 steps, 5s, halt 348784; allocations 2535, frees 910
+run chain4-rate1+flip@w2546b34: 38700 words, 3606434 steps, 5s, halt 344784; allocations 2386, frees 846
+run chain4-rate1+flip@w4918b18: 38700 words, 3639842 steps, 4s, halt 346624; allocations 2462, frees 882
+run chain4-rate1+flip@w2331b6: 38700 words, 3079399 steps, 4s, halt 4; allocations 1033, frees 201
+run chain4-rate1+flip@w4487b60: 38700 words, 3535599 steps, 5s, halt 537200296; allocations 2243, frees 787
+run chain4-rate1+flip@w5041b28: 38700 words, 3606434 steps, 5s, halt 344784; allocations 2386, frees 846
+run chain4-rate1+flip@w5683b55: 38700 words, 3607077 steps, 5s, halt 344672; allocations 2386, frees 850
+run chain4-rate1+flip@w3937b6: 38700 words, 3307283 steps, 5s, halt 4; allocations 1715, frees 524
+run chain4-rate1+flip@w3375b7: 38700 words, 3240711 steps, 4s, halt 323400; allocations 1531, frees 437
+run chain4-rate1+flip@w3935b57: 38700 words, 3765636 steps, 6s, halt 354656; allocations 2753, frees 993
+run chain4-rate1+flip@w5107b25: 38700 words, 3639842 steps, 5s, halt 346624; allocations 2462, frees 882
+run chain4-rate1+flip@w2057b42: 38700 words, 3091056 steps, 4s, halt 1; allocations 830, frees 830
+run chain4-rate1+flip@w5625b26: 38700 words, 3644599 steps, 5s, halt 537218672; allocations 2477, frees 882
+run hint-rate4: 16152 words, 1530689 steps, 3s, halt 173568; allocations 2090, frees 880
+run hint-rate4+flip@w1157b45: 16152 words, 992037 steps, 1s, halt 4; allocations 693, frees 236
+run hint-rate4+flip@w1606b23: 16152 words, 1051398 steps, 1s, halt 4; allocations 870, frees 325
+run hint-rate4+flip@w2211b57: 16152 words, 1433950 steps, 2s, halt 537036856; allocations 1848, frees 778
+run hint-rate4+flip@w3425b21: 16152 words, 1446756 steps, 2s, halt 167920; allocations 1879, frees 798
+run hint-rate4+flip@w2563b8: 16152 words, 1436012 steps, 2s, halt 167040; allocations 1848, frees 791
+run hint-rate4+flip@w1598b62: 16152 words, 1436012 steps, 2s, halt 167040; allocations 1848, frees 791
+run hint-rate4+flip@w1614b11: 16152 words, 1479050 steps, 2s, halt 169760; allocations 1955, frees 834
+run hint-rate4+flip@w3297b50: 16152 words, 1557925 steps, 3s, halt 175152; allocations 2142, frees 903
+run hint-rate4+flip@w3163b23: 16152 words, 1318140 steps, 2s, halt 4; allocations 1584, frees 676
+run hint-rate4+flip@w3818b22: 16152 words, 1479050 steps, 2s, halt 169760; allocations 1955, frees 834
+run hint-rate4+flip@w915b52: 16152 words, 1518698 steps, 2s, halt 172688; allocations 2059, frees 873
+run hint-rate4+flip@w3400b49: 16152 words, 1009197 steps, 1s, halt 4; allocations 748, frees 263
+run hint-rate4+flip@w2879b24: 16152 words, 897718 steps, 1s, halt 537001744; allocations 339, frees 60
+run hint-rate4+flip@w895b59: 16152 words, 1332357 steps, 2s, halt 159896; allocations 1624, frees 695
+run hint-rate4+flip@w2475b28: 16152 words, 1669764 steps, 3s, halt 181152; allocations 2382, frees 1008
+run fibonacci-rate4: 16664 words, 2102212 steps, 3s, halt 168192; allocations 1895, frees 815
+run fibonacci-rate4+flip@w3928b8: 16664 words, 2331458 steps, 4s, halt 181536; allocations 2398, frees 1021
+run fibonacci-rate4+flip@w1184b7: 16664 words, 2248129 steps, 3s, halt 177296; allocations 2231, frees 951
+run fibonacci-rate4+flip@w3733b48: 16664 words, 2331458 steps, 3s, halt 181536; allocations 2398, frees 1021
+run fibonacci-rate4+flip@w4581b62: 16664 words, 2217678 steps, 3s, halt 175136; allocations 2158, frees 923
+run fibonacci-rate4+flip@w2930b32: 16664 words, 2248129 steps, 3s, halt 177296; allocations 2231, frees 951
+run fibonacci-rate4+flip@w3946b45: 16664 words, 2088288 steps, 3s, halt 537037264; allocations 1864, frees 791
+run fibonacci-rate4+flip@w1122b53: 16664 words, 2102212 steps, 2s, halt 168192; allocations 1895, frees 815
+run fibonacci-rate4+flip@w3620b62: 16664 words, 2139734 steps, 2s, halt 537042192; allocations 1986, frees 847
+run fibonacci-rate4+flip@w1522b32: 16664 words, 1551942 steps, 1s, halt 133808; allocations 477, frees 133
+run fibonacci-rate4+flip@w4164b41: 16664 words, 2222809 steps, 2s, halt 537047296; allocations 2173, frees 923
+run fibonacci-rate4+flip@w1542b53: 16664 words, 2217678 steps, 3s, halt 175136; allocations 2158, frees 923
+run fibonacci-rate4+flip@w3365b51: 16664 words, 2331458 steps, 4s, halt 181536; allocations 2398, frees 1021
+run fibonacci-rate4+flip@w3555b54: 16664 words, 2102212 steps, 3s, halt 168192; allocations 1895, frees 815
+run fibonacci-rate4+flip@w3279b51: 16664 words, 2133469 steps, 3s, halt 537042096; allocations 1971, frees 838
+run fibonacci-rate4+flip@w3555b34: 16664 words, 2189042 steps, 3s, halt 173840; allocations 2106, frees 897
+run unroll-rate4: 16664 words, 2235530 steps, 3s, halt 177520; allocations 2248, frees 963
+run unroll-rate4+flip@w1314b30: 16664 words, 2024629 steps, 3s, halt 537024016; allocations 1769, frees 764
+run unroll-rate4+flip@w2568b2: 16664 words, 2063643 steps, 2s, halt 537037440; allocations 1823, frees 788
+run unroll-rate4+flip@w1529b43: 16664 words, 2150551 steps, 3s, halt 537042416; allocations 2061, frees 874
+run unroll-rate4+flip@w3215b24: 16664 words, 1567112 steps, 2s, halt 134032; allocations 494, frees 145
+run unroll-rate4+flip@w4151b52: 16664 words, 2105569 steps, 3s, halt 169184; allocations 1943, frees 838
+run unroll-rate4+flip@w2782b44: 16664 words, 2125825 steps, 2s, halt 170368; allocations 1988, frees 859
+run unroll-rate4+flip@w4282b21: 16664 words, 2125825 steps, 2s, halt 170368; allocations 1988, frees 859
+run unroll-rate4+flip@w3706b15: 16664 words, 2205972 steps, 2s, halt 175360; allocations 2175, frees 935
+run unroll-rate4+flip@w1645b58: 16664 words, 2235530 steps, 3s, halt 177520; allocations 2248, frees 963
+run unroll-rate4+flip@w4199b51: 16664 words, 1567112 steps, 2s, halt 134032; allocations 494, frees 145
+run unroll-rate4+flip@w2795b19: 16664 words, 2152847 steps, 3s, halt 172528; allocations 2061, frees 887
+run unroll-rate4+flip@w4162b53: 16664 words, 2094150 steps, 3s, halt 168416; allocations 1912, frees 827
+run unroll-rate4+flip@w4284b5: 16664 words, 1799390 steps, 2s, halt 537023776; allocations 1231, frees 484
+run unroll-rate4+flip@w3139b0: 16664 words, 2176967 steps, 2s, halt 537042464; allocations 2123, frees 902
+run unroll-rate4+flip@w3245b24: 16664 words, 2205972 steps, 2s, halt 175360; allocations 2175, frees 935
+BytecodeFC: 143 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Bytecode) 80026df4 | stack target | flushes caller stack | allocated 2016 peak 1528 P 2208 net 1312 | Pre held: 5
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Bytecode) 80026df4 | stack | flushes caller stack | allocated 2016 peak 1528 P 2208 net 1312 | Pre held: 63
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80027ef8 | stack target | flushes caller stack | allocated 3792 peak 2712 P 3984 net 2496 | Pre held: 3
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80027ef8 | stack | flushes caller stack | allocated 3792 peak 2712 P 3984 net 2496 | Pre held: 59
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029358 | stack target | flushes caller stack | allocated 2016 peak 1536 P 2208 net 1312 | Pre held: 4
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029358 | stack | flushes caller stack | allocated 2016 peak 1536 P 2208 net 1312 | Pre held: 5
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029d5c | stack | flushes caller stack | allocated 2112 peak 1592 P 2304 net 1376 | Pre held: 4
+Closure3C: 2808 calls (0 in flight at the stop), Pre fails at 1401, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack target | slot caller stack env caller stack | allocated 376 peak 0 P - net 208 | Pre FAILED: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack target | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 3
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack target | slot caller stack env caller stack | allocated 56 peak 0 P - net 56 | Pre FAILED: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack target | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack | slot caller stack env caller stack | allocated 304 peak 160 P - net 192 | Pre FAILED: 54
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack | slot caller stack env caller stack | allocated 376 peak 0 P - net 208 | Pre FAILED: 477
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 454
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack | slot caller stack env caller stack | allocated 56 peak 0 P - net 56 | Pre FAILED: 198
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stack | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 218
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack target | slot caller stack env caller stack | allocated 232 peak 0 P - net 176 | Pre FAILED: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack target | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 232 peak 0 P - net 176 | Pre FAILED: 51
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 376 peak 0 P - net 208 | Pre FAILED: 156
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 455
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 376 peak 160 P - net 208 | Pre FAILED: 264
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 376 peak 160 P 376 net 208 | Pre held: 57
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 56 peak 0 P - net 56 | Pre FAILED: 198
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stack | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 218
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281fc; sp bfffeff0 args bffff528 bffff080 1 1; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 2; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281fc; sp bfffeff0 args bffff528 bffff080 1 3; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 4; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281fc; sp bfffeff0 args bffff528 bffff080 1 5; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 6; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281fc; sp bfffeff0 args bffff528 bffff080 1 7; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 8; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281fc; sp bfffeff0 args bffff528 bffff080 1 9; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+  [chain4-rate1] Pre fails (a None payload is not zero (mutation fl-c3-payload)) at Verifier.Layout.Tables ra 800281dc; sp bfffeff0 args bffff0e0 bffff080 1 a; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout > Verifier.Layout.Tables
+CountedC: 1720 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack target | flushes caller stack | allocated 1432 peak 1376 P 1432 net 1376 | Pre held: 1
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack target | flushes caller stack | allocated 824 peak 768 P 1112 net 768 | Pre held: 1
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack | flushes caller stack | allocated 1432 peak 1376 P 1432 net 1376 | Pre held: 33
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack | flushes caller stack | allocated 1544 peak 1432 P 1544 net 1488 | Pre held: 15
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack | flushes caller stack | allocated 792 peak 368 P 984 net 736 | Pre held: 4
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack | flushes caller stack | allocated 824 peak 424 P 1016 net 768 | Pre held: 5
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack | flushes caller stack | allocated 824 peak 496 P 1016 net 768 | Pre held: 63
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stack | flushes caller stack | allocated 824 peak 768 P 1112 net 768 | Pre held: 53
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stack target | flushes caller stack | allocated 1368 peak 1056 P 1560 net 1312 | Pre held: 3
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stack | flushes caller stack | allocated 1368 peak 1056 P 1560 net 1312 | Pre held: 68
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stack | flushes caller stack | allocated 1368 peak 1080 P 1560 net 1312 | Pre held: 9
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stack | flushes caller stack | allocated 1432 peak 1088 P 1624 net 1376 | Pre held: 4
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stack | flushes caller stack | allocated 2552 peak 1624 P 2744 net 2496 | Pre held: 31
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stack | flushes caller stack | allocated 2552 peak 1648 P 2744 net 2496 | Pre held: 31
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 800284c4 | stack | flushes caller stack | allocated 1160 peak 1048 P 2600 net 1104 | Pre held: 54
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack target | flushes caller stack | allocated 2864 peak 2528 P 2864 net 2808 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack target | flushes caller stack | allocated 880 peak 608 P 3376 net 824 | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1104 peak 856 P 3312 net 1048 | Pre held: 51
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1328 peak 1056 P 3152 net 1272 | Pre held: 52
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1328 peak 1056 P 3344 net 1272 | Pre held: 52
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1328 peak 552 P 2960 net 1272 | Pre held: 52
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1328 peak 976 P 3056 net 1272 | Pre held: 52
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1328 peak 976 P 3248 net 1272 | Pre held: 52
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 1328 peak 976 P 3440 net 1272 | Pre held: 52
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 2864 peak 2528 P 2864 net 2808 | Pre held: 53
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 880 peak 576 P 3184 net 824 | Pre held: 50
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 880 peak 608 P 3280 net 824 | Pre held: 50
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 880 peak 608 P 3376 net 824 | Pre held: 48
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stack | flushes caller stack | allocated 880 peak 608 P 3472 net 824 | Pre held: 48
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 1048 P 1752 net 1216 | Pre held: 58
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 1080 P 1848 net 1216 | Pre held: 57
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 1216 P 1560 net 1216 | Pre held: 58
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 1216 P 1944 net 1216 | Pre held: 56
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 1216 P 2232 net 1216 | Pre held: 55
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 608 P 1464 net 1216 | Pre held: 59
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1272 peak 880 P 2136 net 1216 | Pre held: 55
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 1656 peak 1600 P 1656 net 1600 | Pre held: 58
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 2040 peak 1984 P 2040 net 1984 | Pre held: 56
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 824 peak 512 P 1880 net 768 | Pre held: 55
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 824 peak 768 P 1976 net 768 | Pre held: 55
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 824 peak 768 P 2072 net 768 | Pre held: 54
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stack | flushes caller stack | allocated 824 peak 768 P 2168 net 768 | Pre held: 54
+FlushesArithC: 47 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 80029048 | stack target | slot caller stack op 0 mul 0 | allocated 7360 peak 5232 P 8032 net 4672 | Pre held: 6
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 80029048 | stack | slot caller stack op 0 mul 0 | allocated 7360 peak 5232 P 8032 net 4672 | Pre held: 27
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 800290d8 | stack target | slot caller stack op 1 mul 1 | allocated 7576 peak 5008 P 8248 net 4784 | Pre held: 4
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 800290d8 | stack | slot caller stack op 1 mul 1 | allocated 7576 peak 5008 P 8248 net 4784 | Pre held: 10
+MemoryC: 173 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack target | flushes caller stack | allocated 920 peak 424 P 1112 net 768 | Pre held: 1
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack target | flushes caller stack | allocated 920 peak 496 P 1112 net 768 | Pre held: 3
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack target | flushes caller stack | allocated 920 peak 768 P 1208 net 768 | Pre held: 1
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack | flushes caller stack | allocated 888 peak 368 P 1080 net 736 | Pre held: 4
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack | flushes caller stack | allocated 920 peak 424 P 1112 net 768 | Pre held: 4
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack | flushes caller stack | allocated 920 peak 496 P 1112 net 768 | Pre held: 60
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stack | flushes caller stack | allocated 920 peak 768 P 1208 net 768 | Pre held: 52
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Memory) 800277f8 | stack target | flushes caller stack | allocated 1640 peak 1432 P 1640 net 1488 | Pre held: 1
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Memory) 800277f8 | stack | flushes caller stack | allocated 1528 peak 1376 P 1528 net 1376 | Pre held: 33
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Memory) 800277f8 | stack | flushes caller stack | allocated 1640 peak 1432 P 1640 net 1488 | Pre held: 14
+MemoryColsC: 120 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e2c | stack target | flushes caller stack | allocated 1032 peak 496 P 1224 net 768 | Pre held: 6
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e2c | stack | flushes caller stack | allocated 1032 peak 496 P 1224 net 768 | Pre held: 54
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e64 | stack target | flushes caller stack | allocated 1032 peak 768 P 1320 net 768 | Pre held: 3
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e64 | stack | flushes caller stack | allocated 1032 peak 768 P 1320 net 768 | Pre held: 49
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029390 | stack | flushes caller stack | allocated 1032 peak 424 P 1224 net 768 | Pre held: 4
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029d94 | stack target | flushes caller stack | allocated 984 peak 368 P 1176 net 736 | Pre held: 4
+StateDerivedC: 152 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | stack target | flushes caller stack | allocated 528 peak 376 P 528 net 528 | Pre held: 1
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | stack target | flushes caller stack | allocated 528 peak 96 P 528 net 528 | Pre held: 3
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | stack | flushes caller stack | allocated 528 peak 376 P 528 net 528 | Pre held: 47
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | stack | flushes caller stack | allocated 528 peak 96 P 528 net 528 | Pre held: 24
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80027c64 | stack target | flushes caller stack | allocated 528 peak 528 P 528 net 528 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80027c64 | stack | flushes caller stack | allocated 528 peak 512 P 528 net 528 | Pre held: 16
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80027c64 | stack | flushes caller stack | allocated 528 peak 528 P 528 net 528 | Pre held: 46
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 800291b0 | stack target | flushes caller stack | allocated 528 peak 192 P 528 net 528 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 800291b0 | stack | flushes caller stack | allocated 528 peak 192 P 528 net 528 | Pre held: 9
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80029c3c | stack | flushes caller stack | allocated 528 peak 448 P 528 net 528 | Pre held: 4
+summary: contracts flushes, 64 runs, 5163 calls checked, 1401 failures (Pre 1401, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 14s (BytecodeFC 143 calls, Pre fails 0, other failures 0; Closure3C 2808 calls, Pre fails 1401, other failures 0; CountedC 1720 calls, Pre fails 0, other failures 0; FlushesArithC 47 calls, Pre fails 0, other failures 0; MemoryC 173 calls, Pre fails 0, other failures 0; MemoryColsC 120 calls, Pre fails 0, other failures 0; StateDerivedC 152 calls, Pre fails 0, other failures 0)

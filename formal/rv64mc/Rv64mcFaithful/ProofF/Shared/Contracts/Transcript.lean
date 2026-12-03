@@ -32,9 +32,14 @@
 
   * `DuplexC`, `SampleC`, `TranscPre`, `nextScalarFail`, `NextScalarC`, `grindFail`, `GrindCheckC`
   * `TranscSlotPre`, `nextScalarsFail`, `collectCaps`, `collectP`, `ResultVecEAt`, `NextScalarsC`
+
+  ## Main results
+
+  * `GrindCheckC.err_ne_ok`, `GrindCheckC.err_lt`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Transcript
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mc.CoreH.Contract
 
@@ -80,7 +85,8 @@ def nextScalarFail (t : Model.TState) : Prop :=
 
 /-- **`Transcript::next_scalar(&mut self) -> Result<E, VerifierError>`** (`sret` slot in `a0`, transcript in `a1`):
 for every transcript `t` owning `bs`, where `Model.TM.nextScalar` gives `(v, t')`, `Ok(v)` in the slot and the
-transcript `t'`; where it is `none` and the stream is exhausted, an `Err` in the slot; where it fails at `absorb`'s
+transcript `t'`; where it is `none` and the stream is exhausted, an `Err` in the slot, its payload naming a
+`VerifierError` variant (`ErrWordOk`; the code stores `StreamExhausted`); where it fails at `absorb`'s
 assertion (`nextScalarFail`), the call stops with `a0 = 2`, and only there. It writes its stack, the slot and the
 transcript. -/
 def NextScalarC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -93,7 +99,8 @@ def NextScalarC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs m _ m' => match Model.TM.nextScalar.run t with
       | some (v, t') => ResultEAt m' (regs .x10) (some v) ∧ TranscriptAtH env m' (regs .x11) t' bs ∧
           proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => ResultEAt m' (regs .x10) none ∧ ¬ nextScalarFail t)
+      | none => ResultEAt m' (regs .x10) none ∧
+          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0) ∧ ¬ nextScalarFail t)
     (fun regs _ a => StackW env (regs .x2)
       (fun a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultE.byteSize) ∨
         ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize)) a)
@@ -105,8 +112,9 @@ def grindFail (bits : Nat) (t : Model.TState) : Prop :=
 
 /-- **`Transcript::grind_check(&mut self, bits: u32) -> Result<(), VerifierError>`** (transcript in `a0`, bits in
 `a1`, below `2^32`): for every transcript `t` owning `bs`, where `Model.TM.grindCheck bits` succeeds, `Ok` (the
-niche tag in `a0`) and the transcript the Model's; where it is `none` otherwise, an `Err` (another tag); where it
-fails at `absorb`'s assertion (`grindFail`), the call stops with `a0 = 2`, and only there. It writes its stack and
+niche tag in `a0`) and the transcript the Model's; where it is `none` otherwise, an `Err`: `a0` is the
+`VerifierError` discriminant, `StreamExhausted` (no nonce left) or `GrindingNonce` (the proof of work short); where
+it fails at `absorb`'s assertion (`grindFail`), the call stops with `a0 = 2`, and only there. It writes its stack and
 the transcript. -/
 def GrindCheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), HoldsTH env p i need
@@ -114,10 +122,25 @@ def GrindCheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs m r' m' => match (Model.TM.grindCheck (regs .x11).toNat).run t with
       | some ((), t') => r' .x10 = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧
           TranscriptAtH env m' (regs .x10) t' bs ∧ proofAddr m' (regs .x10) = proofAddr m (regs .x10)
-      | none => r' .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ ¬ grindFail (regs .x11).toNat t)
+      | none => (r' .x10 = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∨
+          r' .x10 = BitVec.ofNat 64 GenF.Layouts.VerifierError.GrindingNonce.tag) ∧ ¬ grindFail (regs .x11).toNat t)
     (fun regs _ a => StackW env (regs .x2)
       (fun a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.Transcript.byteSize) a)
     (fun regs _ r' _ => r' .x10 = 2 ∧ grindFail (regs .x11).toNat t)
+
+/-- **`GrindCheckC`'s `Err` word is not `Ok`'s niche.** -/
+theorem GrindCheckC.err_ne_ok {w : Word}
+    (h : w = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∨
+      w = BitVec.ofNat 64 GenF.Layouts.VerifierError.GrindingNonce.tag) :
+    w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag := by
+  rcases h with rfl | rfl <;> decide
+
+/-- **`GrindCheckC`'s `Err` word names a `VerifierError` variant** (`ErrWordOk`'s bound, for a register). -/
+theorem GrindCheckC.err_lt {w : Word}
+    (h : w = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∨
+      w = BitVec.ofNat 64 GenF.Layouts.VerifierError.GrindingNonce.tag) :
+    w.toNat < errVariants := by
+  rcases h with rfl | rfl <;> decide
 
 /-- **Where a heap-using transcript method's transcript and result slot lie**, for a callee whose stack pointer is
 `sp`: the transcript `t` at `a` owning `bs` (`TranscPre`), the proof's blocks in use, the transcript and its `Proof`
@@ -160,8 +183,9 @@ def ResultVecEAt (M : MachineState) (a : Word) : Option (List (Word × Word)) �
 transcript in `a1`, `count` in `a2`), owning nothing: for every transcript `t` owning `bs` (blocks in use), where
 `Model.TM.nextScalars count` gives `(vs, t')`, `Ok` with a `Vec<E>` of `vs` whose buffer (none when `count = 0`) is
 new and in use, its capacity `collectCap count` (a caller growing it charges from there), and the transcript `t'`;
-where it is `none` without `absorb`'s panic, an `Err` and the live set as it was; it stops only without `Room` for `collectP count` or at the panic (`nextScalarsFail`). Peak and drift
-`collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
+where it is `none` without `absorb`'s panic, an `Err` (the niche in the first word, `StreamExhausted` in the second,
+the only error the code writes) and the live set as it was; it stops only without `Room` for `collectP count` or at
+the panic (`nextScalarsFail`). Peak and drift `collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
     (fun live own _ regs m => own = [] ∧
@@ -173,7 +197,10 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
             BitVec.ofNat 64 (collectCap (regs .x12).toNat) ∧
           TranscriptAtH env m' (regs .x11) t' bs ∧
           proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧
+          m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
+            BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧
+          ¬ nextScalarsFail (regs .x12).toNat t)
     (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
       ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
     (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)

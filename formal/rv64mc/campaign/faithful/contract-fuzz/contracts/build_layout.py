@@ -3,12 +3,15 @@
 # in `a2`, the rows' slice in `a3`, `a4`. Each conjunct of the Lean `BuildLayoutPre` and `BuildLayoutPost` is checked
 # here (`pre`, `post`); the value is the Model's, `buildLayoutRust`, through the Model route (`model_src`, the layout
 # read from memory rendered as the Lean `f` renders the Model's), and its `none` case also by `model_none`, a port of
-# `buildLayoutRust`'s guards. `MUT` names a deliberate mutation (`MUTATIONS`). Standard library only.
+# `buildLayoutRust`'s guards. `MUT` names a deliberate mutation (`MUTATIONS`). An `Err` past the guards is accepted
+# only at a call where `fuzz_build_layout.py`'s mode `errpast` cleared an offset's tag (`c.inj`): the placements'
+# exits, off the Model, so that mode skips the Model route. Standard library only.
 from llff import align_size
 from contracts.common import Contract, MUT, STACKTOP, stop_exact
 from contracts.layout import Bad, read_vec, read_forms, read_usizes, live_blocks, hdr_h, apart
 
 ERR_TAG = (1 << 64) - 1          # `buildLayoutErrTag`: `Err`'s niche in the first word (`Layout.tables`' capacity)
+ERR_PLACEMENT = 0x1c             # `VerifierError::CommittedSize`: the placements' `Err` code (`0x80026804`)
 LAYOUT, BYTECODE, ROWS = 192, 64, 6
 P_CONST = 1 << 22                # `buildLayoutP`
 MUTATIONS = {
@@ -26,12 +29,19 @@ MUTATIONS = {
     'bl-rows7': 'the Pre asks seven rows: every call fails Pre',
     'bl-apart': 'the Pre asks the rows above the slot: the apartness conjunct',
     'bl-stop-loose': 'the stop accepted only with Room: every allocator stop fails',
+    'bl-errpast-code': 'mode errpast: word 1 expected to be the guards\' code 0xf: the placements\' Err code',
+    'bl-errpast-strict': 'mode errpast: the injected Err refused as in the honest modes: the Err branch\'s gate',
+    'bl-frame-below': 'the write set loses the stack below the entry sp (callees\' writes into the frame): the frame',
+    'bl-frame-caller': 'a write into the caller\'s frame just above the slot, outside Out, at the entry: the frame',
+    'bl-saves': 'the saved s1 (sp + 0x228) flipped in the frame at 0x800267b0: the callee-saved registers',
+    'bl-sret': 'the saved sret (sp + 0x18) moved 8 bytes up at 0x800267b0: the frame and the post',
 }
 
 
 def model_none(n, lm, rows):
-    """`buildLayoutRust n lm rows = none` by its guards (`log2StrictRust`, the size checks); the placements' `mapM`
-    is left to the Model route."""
+    """`buildLayoutRust n lm rows = none` by its guards (`log2StrictRust`, the size checks). Past the guards the
+    Model is `some` (every column but a q_keccak slot and an output lane has an offset), so `post` refuses an `Err`
+    there, but for mode `errpast`'s injected one (`c.inj`); the Model route checks the placements' `mapM` too."""
     if n == 0 or n & (n - 1) or n >= 1 << 64:
         return True
     log = n.bit_length() - 1
@@ -213,12 +223,26 @@ class BuildLayoutC(Contract):
     def post(self, c, r):
         """`BuildLayoutPost`: either the Model gives `l` and the slot holds `LayoutAtH … l a1 bs` with `bs` fresh,
         `live' ~ bs ++ live` (with the capture's heap check: the returned blocks are `bs`, no entry block freed),
-        or the Model is `none`, the first word is `Err`'s tag and `live' ~ live` (no block returned)."""
+        or the Model is `none`, the first word is `Err`'s tag and `live' ~ live` (no block returned). At a call of
+        mode `errpast` (`c.inj`): the tag and word 1 `= 0x1c` (the heap check gives `live' ~ live`), no Model."""
         nbc, lm, rows, live = c.data
         e, a = c.emu, c.regs[10]
         tag = e.peek(a)
         none = model_none(nbc, lm, rows)
         want_err = (ERR_TAG - 1) if 'bl-errtag' in MUT else ERR_TAG
+        if getattr(c, 'inj', None) is not None:
+            # Mode `errpast`: an offset's tag was cleared past the guards, so the code must take a placements' exit.
+            c.result = None
+            if none:
+                return 'offset cleared at a call the guards refuse'
+            if tag != want_err:
+                return 'tag %x after clearing offsets[%d], want Err %x' % (tag, c.inj[1], want_err)
+            code, want_code = e.peek(a + 8), 0xf if 'bl-errpast-code' in MUT else ERR_PLACEMENT
+            if code != want_code:
+                return 'Err code %x after clearing offsets[%d], want %x' % (code, c.inj[1], want_code)
+            if 'bl-errpast-strict' in MUT:
+                return 'Err where the Model guards pass (mutation bl-errpast-strict)'
+            return None
         if tag == ERR_TAG:
             c.result = None
             if not none:
