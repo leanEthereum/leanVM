@@ -107,7 +107,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Ptr.DropGlueLayout` | L | 1 | 96 | 2 | consume | `DropLayoutSpecT` (`Drop/DropGlueLayoutDefs`) | closed | `Drop.VecVecForm.layout_total_image` | env | `20c9bfbfc` |
 | `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`) | parts 3/6 |  |  | `ddcf5a3e09` |
 | `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (`Shared/Contracts/Layout`) | parts 11/14 |  |  | `301fd2c292` |
-| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc | `ConcatFormC` (`Layout/Defs`) | fuzzed |  |  | `bbac9f024` |
+| `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc | `ConcatFormC` (`Layout/Defs`) | image | `Layout.Concat.total_image` | `SpecExtendFormC`, env (`d_c8` at `0xa0000388`) | (this commit) |
 | `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.FlushesKeccak.Closure3` | L | 2 | 322 | 8 | alloc |  | todo |  |  |  |
 | `Verifier.Layout.Flushes.Counted` | L | 2 | 183 | 6 | alloc |  | todo |  |  |  |
