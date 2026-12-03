@@ -8,10 +8,11 @@
 
   ## Main results
 
-  * `busLayout_image`
+  * `busLayout_image`, `columnClaims_image`
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueBusLayout
+import Rv64mcFaithful.ProofF.Drop.DropGlueVecColumnClaim
 import Rv64mc.GenF.Link.Core
 import Rv64mc.GenF.Needs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
@@ -28,6 +29,15 @@ theorem busLayout_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : 
     (GenF.Core.Ptr.DropGlueBusLayout.wf.d_ALLOCATOR.trans rfl)
     (Rv64mc.ProofF.Alloc.Deallocate.total_image env le_rfl) live own τ).mono_need hn
 
+/-- **`drop_glue::<Vec<ColumnClaim>>` of the faithful image never stops and frees the claims' point buffers, then
+the claims' buffer.** -/
+theorem columnClaims_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
+    (hn : GenF.Needs.Core.Ptr.DropGlueVecColumnClaim ≤ need) :
+    DropVecColumnClaimC env (liftProg GenF.fns) GenF.Idx.Core.Ptr.DropGlueVecColumnClaim need := fun live own τ =>
+  (ColumnClaims.total hae GenF.Core.Ptr.DropGlueVecColumnClaim.tmpl_eq GenF.Core.Ptr.DropGlueVecColumnClaim.wf
+    (GenF.Core.Ptr.DropGlueVecColumnClaim.wf.d_ALLOCATOR.trans rfl)
+    (Rv64mc.ProofF.Alloc.Deallocate.total_image env le_rfl) live own τ).mono_need hn
+
 end Rv64mc.ProofF.Drop.Bus
 
 /--
@@ -35,3 +45,9 @@ info: 'Rv64mc.ProofF.Drop.Bus.busLayout_image' depends on axioms: [propext, Clas
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Rv64mc.ProofF.Drop.Bus.busLayout_image
+
+/--
+info: 'Rv64mc.ProofF.Drop.Bus.columnClaims_image' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Drop.Bus.columnClaims_image
