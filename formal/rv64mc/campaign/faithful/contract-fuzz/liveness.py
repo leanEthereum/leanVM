@@ -66,7 +66,8 @@ import re, sys
 ESC = 96   # bytes from an escaped address within which a slot is marked `*` (a callee may write it)
 NORET = ['halt', 'panicFmt', 'panicBoundsCheck', 'sliceIndexFail', 'panic', 'capacityOverflow',
          'handleError']  # calls with no successor (`--noret` adds more)
-SPAN = {'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}  # words at `X.at_ off` (`--span`)
+# words a structural predicate at `X.at_ off` covers (`--span` adds)
+SPAN = {'DigestAtH': 4, 'EVecAtH': 3, 'EAtH': 2, 'KeccakClaimAtH': 11, 'OptVecAt': 3, 'VecAt': 3}
 SPAN_INDEX = {}  # NAME: (base, stride, words, count), from `--span-index`
 
 CALLER = ['x1', 'x5', 'x6', 'x7'] + ['x%d' % k for k in range(10, 18)] + ['x%d' % k for k in range(28, 32)]
@@ -415,7 +416,7 @@ OPTS = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}
 def lean_defs(path):
     out, cur = {}, None
     for line in open(path):
-        m = re.match(r'(?:def|abbrev|structure) (\w+)', line)
+        m = re.match(r"(?:def|abbrev|structure) ([\w']+)", line)
         if m or re.match(r'(?:theorem|lemma|namespace|end |/-)', line):
             cur = m.group(1) if m else None
             if cur:
@@ -471,7 +472,7 @@ def mentions(name, ds, seen, sp=SPELL):
         if si and si[:2] == (int(b, 0), int(st, 0)):
             ws = {si[0] + si[1] * j + 8 * w for j in range(si[3]) for w in range(si[2])}
             (ts if t in sp['top'] else ss).update(ws)
-    for ident in set(re.findall(r'\b([A-Za-z]\w*)\b', body)) - {name}:
+    for ident in set(re.findall(r"\b([A-Za-z][\w']*)", body)) - {name}:
         a, b, c = mentions(ident, ds, seen, sp)
         rs |= a
         ss |= b
@@ -507,7 +508,8 @@ def body_of(name, ds, seen=None):
     if name in seen or name not in ds:
         return ''
     seen.add(name)
-    return ds[name] + ''.join(body_of(i, ds, seen) for i in set(re.findall(r'\b([A-Za-z]\w*)\b', ds[name])) - {name})
+    names = set(re.findall(r"\b([A-Za-z][\w']*)", ds[name])) - {name}
+    return ds[name] + ''.join(body_of(i, ds, seen) for i in names)
 
 
 def free_pins(ins, lab, wanted, lean, opts, free):
@@ -677,6 +679,7 @@ def selftest():
     assert ts == {0x218 + 8 * k for k in range(7)} | {0x10 + 8 * k for k in range(7)} | {
         0x3d0 + 8 * k for k in range(30)}, sorted(ts)
     SPAN.clear(), SPAN.update(old[0]), SPAN_INDEX.clear(), SPAN_INDEX.update(old[1])
+    assert mentions('C', {'C': "Chk' M ∧ r .x9 = 0", "Chk'": 'r .x10 = 0'}, set())[0] == {'x9', 'x10'}
     print('selftest: ok')
 
 
