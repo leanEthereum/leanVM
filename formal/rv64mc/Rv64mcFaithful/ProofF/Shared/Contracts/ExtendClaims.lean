@@ -137,8 +137,10 @@ theorem EVecAtH.offFree {env : EnvH} {M : MachineState} {a : Word} {es : List (W
   simp only [GenF.Layouts.E.byteSize] at this hbsz ⊢
   omega
 
-/-- **Each claim's point is `OffFree`** under `ExtendClaimsPre`: the claim's `Vec<E>` owns `cbs[k]`, whose blocks are
-in use. This is `StackPointPre`'s `OffFree` conjunct at the call for claim `k`. -/
+/-- **Each claim's point is `OffFree` at entry** under `ExtendClaimsPre`: the claim's `Vec<E>` owns `cbs[k]`, whose
+blocks are in use. The entry-state instance of `StackPointPre`'s `OffFree` conjunct for claim `k`; the loop's proof
+applies `EVecAtH.offFree` at each iteration's state instead, where after a regrowth the live set is
+`bufs ++ live.diff own` (the claims' blocks are not owned, so they stay in it). -/
 theorem ExtendClaimsPre.point_offFree {env : EnvH} {cs : List (Model.StackWeightRust × E)}
     {claims : List ColumnClaim} {l : Model.LayoutRust} {cbs : List (List Hole)} {bc : Word} {lbs live own : List Hole}
     {τ : Nat} {regs : Reg → Word} {m : MachineState}
