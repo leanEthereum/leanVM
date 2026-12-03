@@ -30,11 +30,6 @@ public section
 
 theorem natF_eq {β : Type} (n : ℕ) (k : ℕ → β) : natF n k = k n := rfl
 
-theorem listF_eq {α β : Type} (l : List α) (k : List α → β) : listF l k = k l := by
-  induction l generalizing k with
-  | nil => rfl
-  | cons a l ih => exact ih _
-
 theorem hasU_eq (t : Trie Unit) (o : ℕ) : hasU t o = has t o := by
   simp only [hasU, has, getF_eq]
   cases t.get o <;> rfl
@@ -121,7 +116,7 @@ theorem memFindK_eq (m : List (ℕ × ℕ × Sym)) (q off : ℕ) : memFindK m q 
 
 theorem forceK_eq {β : Type} (A : FSt) (k : FSt → β) : forceK A k = k A := by
   obtain ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩ := A
-  simp only [forceK, Trie.seq_eq, listF_eq, natF_eq]
+  rfl
 
 theorem optF_eq {β : Type} (o : Option FSt) (k : Option FSt → β) : optF o k = k o := by
   cases o with
