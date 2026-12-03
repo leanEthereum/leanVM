@@ -123,3 +123,66 @@ Usable as an induction on `s`. `C564 s` (`1 ≤ s < 12`), `verify_layer` at step
 3. m5's two scenario additions in the same rerun.
 
 **Round 1 closed; `VerifyKeccakC` unchanged and fit. The cuts fit once M1 is fixed.**
+
+## Re-check (head `aa64db48fc`)
+
+Read-only. `lake build --no-build` of `VerifyKeccak.Parts`, `VerifyKeccak.ModelL`, `Shared.Lemmas.TranscriptFail`, `Open.PSumC`: `All targets up-to-date (5236 jobs)`, rc 0, so the committed pins (`total_of_parts`, `RunL.sized`, the `TranscriptFail` lemmas) hold. `liveness.py` was run here to stdout only, with and without `--exact-args`.
+
+**Verdict: M1 is closed and the cuts fit; the parts can start. One new finding, R1, is about the liveness tool, not the cuts: `--exact-args` as implemented drops every argument register, so `liveness_vk.out`'s "0 gaps" does not cover them. I ran the tool without the option and checked the difference by hand: no cut is missing a live word. Fix the option before another track cites the tool.**
+
+### (1) M1: closed
+
+- `Cut.lean` `Lp` and `Tl` both state `M.getMem (X.at_ 0x100) = 1600#64`. Part F can supply it (it stores `0x100` at label 500) and every later part keeps it (no store to `0x100` after 500; callees do not write the caller's frame outside their slots).
+- Twins `lp` and `tl` check `(0x100, 1600)` through `cap1600()`.
+- `k3-cut-cap` (capacity 1601 wanted) is caught: `cut vk-564 FAILED: slot 100: 640, want 641`, rc 1.
+
+### (2) Rule 17: the liveness pass
+
+**R1 (major for the tool, no consequence for these cuts). `--exact-args` makes every call use no argument register.** `liveness.py`, the `args` computation in `analyse`: the walk back from a call stops at the first label that is in `targets`, and `targets` is built from all of `succ`, fall-through successors included, so every label is a target. The walk therefore sees only the `set x1` before the call, and `args[k]` is empty for every call.
+- Evidence (run here): at label 892, without the option `a0 .. a7` are live; with it none is. `x10 .. x14` are truly live there (`multilinear_eval`'s five arguments, set at 886 to 890), and `liveness_vk.out`'s line for 892 lists none of them.
+- Why no cut is affected: without the option the tool reports 105 gaps, all of them `x13 .. x17` at some cut. Each is above the arity of the call that the conservative rule blames: `concat` and `eq_kernel` (3), `clmul` (2), `verify_layer` (6: `x16`, `x17` flagged), `sumcheck` (7: `x17`), `multilinear_eval` (5: `x15` to `x17`), `dot` (4), `deallocate` (4). No `x10 .. x12` appears at any cut, and at 892 `C892` states `x10 .. x14`.
+- Failure scenario for a later user: a cut placed between an argument's `mv` and its call (as `C892` is) with the argument missing from the predicate; the tool prints "none".
+- Fix: replace the option by `--arity callee:n,…` (the callee contracts' argument counts) and use `a0 .. a(n-1)`; or build `targets` from branch and goto targets only. Then rerun; the expected output is still 0 gaps.
+
+The other options and fixes:
+
+| item | sound | tied to | note |
+| --- | --- | --- | --- |
+| `--decided 29:fall,31:taken,345:fall,347:taken,683:fall,686:taken,535:fall` | yes | `Pre`'s `depth = 12`, carried as `x24 = 12` by `C109`, `Wt`, `C488`, `Lp` at each decided branch | each arm checked against the listing; the map calls 345/347 "`log_inv_rate`'s table", it is `segments() - 1`'s index (wording) |
+| `--sret` | yes | the callees' slot sizes (24, 24, 24, 88, 1064, 40, 24) | applied only when `a0 = sp + c` is set in the block, so `concat`'s table at `0x5c0` and the call at 1112 (`a0 = x25`) are not killed; a word the callee's post does not define would fail in the kernel, not pass silently |
+| `--saved 0x9e8:0xa50` | yes | `Fr`'s `Saved` | the thirteen slots |
+| `sp` along control flow | yes | | it stops with an error if two paths disagree |
+| aborts without successor | yes | | `halt` and the panics |
+| `--exact-args` | **no** | nothing | R1 |
+
+Three limits of the pass to state beside "0 gaps" (minor, R2):
+- `mentions` counts an address as a mention of its content: `r .x19 = X.at_ 0x140` hides slot `0x140` at `C541` (it is live in the tool's sense and is not in the dead list, which names `0x148` to `0x178` only). It is dead for the same reason as the listed six (stored through `x19` at 545), so nothing real is hidden; add it to the list and match only `getMem (X.at_ …)` and the structural predicates.
+- Any textual `r .xN` in a reachable definition counts, whatever the conjunct says.
+- Slots read by a callee through a pointer are invisible: `0x90`, `0x98` (`segments`), the claims' words at `0x100 .. 0x138`, `0x168`. The cuts state them, but the pass would not have found M1 (`0x100` is never loaded by this function).
+
+**The dead-on-purpose list (map section 6): all nine lines hold.**
+- `Err` payload words (627 `x9`, `x25`; 670 `0x5c8`, `0x5d0`; 902 `x22`; 917 `x20`, `x21`; 1034 `x11`, `x21`; 1042 `x8`, `x12`; 1051 `x12`, `x13`): each is stored once into the slot's words 1 and 2 (in `VkOut`) and then overwritten or reloaded before any other use (`x9` at 634, `x21` at 922 and 1039, `x8` at 1047). `VkPost`'s `none` side restates only word 0. Right.
+- `a0`, `a1` at 1023: live only through the direct branch to the epilogue; `VkPost` ignores `r'`. Right.
+- `C541`'s staged claim: 545 to 560 store all eight words `0x140 .. 0x178` through `x19`, which `C541` states, and 541 to 552 load only `0x180 .. 0x1b8`. Right (with `0x140` to add, above).
+
+### (3) `C892`'s `hi`
+
+Right. Label 891 is `x1 := L.s40.hi`, 892 the call through `(x1 + L.s40.lo) & ~1`; at label 892 `x1` holds the upper half and is read by the call, so it belongs in the cut. `hi` is a parameter of `C892`, and `C892` is no end of any goal in `Parts.lean` (`InputsGoal` runs from `C823` to `C1094`, `C1174` or an `Err` entry), so the change touches no frozen goal: part I instantiates `hi := L.s40.hi` from its own step at 891. The twin computes the same value from the image and `vk-892` held in every checked run.
+
+### (4) Lemmas and the `E902` route
+
+- `vkS_le`, `vkS_succ`, `vkSL_succ` are in `Cut.lean` and built.
+- `E902`: the pass-through route is chosen (defence line "m4": `MultilinearEvalEC`'s `none` side gives `MNone` through `ContF`), `InputsGoal` has the `E902` continuation, and `ModelL.mle_isSome` exists for the other route. Map and defence agree.
+- Also done: `Parts.lean` (16 goals, `Fx`, `total_of_parts` proved and pinned), `ModelL.lean` (`sized_verifyLayer`, `RunL.sized`, the lengths), `allocA` and `LimbsIn` reused, `TranscriptFail.lean` pinned.
+
+### (5) Fuzz reruns and the driver
+
+- Capture 3151: 72 runs, 19 calls, 0 failures, 0 cut failures, rc 0. Scenarios 3152: 23 scenarios, 0 failures, rc 0. Mutations 3153: all eight rc 1, the new `k3-cut-cap` and `k3-cut-errcap` (`vk-e1042 FAILED: OutB`) included.
+- New scenarios: `slot:7`, `slot:5+short:100`, `slotnext` with the cuts (rule 16), and `E670` at `log_steps = 4`, `E627` at 12.
+- Driver fix: a moved slot's 88 bytes are copied back to the caller's slot when `verify_keccak` returns, after the post is checked (`super().ret` first), and the overwritten caller words restored. The moved-slot runs now end `halt 0` instead of the fault in `walk`. Sound: it changes nothing the contract or a cut sees.
+- Still thin (minor): `E917`, `E925`, `E1034`, `E1042` are visited at `log_steps = 9` only.
+
+### To do
+
+1. R1: fix `--exact-args` (or replace it by arities), rerun `liveness.py`, keep the output. Not blocking the parts.
+2. R2: the three notes on the pass, and `0x140` in the dead list.
