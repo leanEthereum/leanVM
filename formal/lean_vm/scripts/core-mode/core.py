@@ -569,6 +569,10 @@ FARET = ('core_faret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.fa
          'CoreMode.faRetOk_of_K %s')
 
 
+# set by `checks`: each function's proof of `bodyCore` (`core_body`), by name in its namespace
+BODY = {}
+
+
 def checks(k, j, frame, heap, split=False, pre=()):
     """The kernel's checks of function `k` on the core route (`CoreMode.CoreOk`): its Boolean ones and `pre` in one
     declaration (`merged`), a long body's heavy passes each its own, hence its frame interface."""
@@ -579,6 +583,7 @@ def checks(k, j, frame, heap, split=False, pre=()):
              # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
              ('core_nzrc', nzr, f'CoreMode.trieNil cfun.frame.nzr || {nzr}', 'CoreMode.nzrOk_of_or %s'), FARET]
     m, refs = merged(k, parts)
+    BODY[k] = refs.get('core_body', 'core_body')
     return (m + sig + code +
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
@@ -1249,8 +1254,13 @@ def main(check=False):
             # a short body's cells read from a lane vector (`CoreMode.honL`), checked with its frame in one pass, at its
             # data the glue states (`CoreMode.FnV.of_tie`), not looked up by its index
             if k not in LONG and nstmts(heap.CORE[k][1]) <= HON_SPLIT:
-                gl = (f'CoreMode.honB_of_honL (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
-                      f'(CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) (by decide +kernel)')
+                # its body's shape from its route's check where that is in this module (`core_body`), its selectors'
+                # atoms kept by the selectors (`honLS`)
+                hbody = (f'(Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».{BODY[k]}))'
+                         if k in BODY and os.path.join(GEN, p, 'Defs.lean') not in files else '(by decide +kernel)')
+                gl = (f'CoreMode.honB_of_honLS (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
+                      f'(S := {sel_bits(heap.CORE[k][1])}) (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) {hbody} '
+                      '(by decide +kernel)')
                 rsplit.add('LeanVM.Guest.CoreMode.CellLanes')
                 hb = (f'(by rw [{gl}]; decide +kernel)' if hb == '(by decide +kernel)' else
                       hb.replace('(by rw [', f'(by rw [{gl}, ', 1))
