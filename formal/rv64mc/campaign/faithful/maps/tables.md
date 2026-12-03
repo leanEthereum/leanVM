@@ -172,11 +172,11 @@ No cut predicate was run through `capture.py --cut` (this map is from the listin
 | `CX` | 1166 | T15's entry | `flushesKeccakRust` at `0x4c0` |
 | `CV` | 410 | T6's end; T7, T10, T12 start here (the dispatch 411 to 415 is in each arm) | `Cell` (`HC`'s facts with `n` cells folded and the temporaries' blocks), `LoopRegs`, the count `kCount s c` in `s10`, `Vals` (`kLimbs s c` at `0x508`, `0x520`) |
 | `CA0` | 955 | T7 to T8 | side 0: `keccakAddressRust c` at `0xc0` |
-| `CC0` | 1036 | T8 to T9 | side 0, after `counted`: `kfCell 0 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s6`), the address at `0x550`, `s9 = 8`, `s11` |
-| `CC1` | 574, 859 | T10's and T14's ends, T11's entry | side 1, after `counted`: `kfCell 1 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s7`), `kAddr 1 c` at `0x550` (buffer in `s6`), `s11`; past cell 0 `s8 = 2`, `s9 = 8` |
+| `CC0` | 1036 | T8 to T9 | side 0, after `counted`: `kfCell 0 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s6`, capacity 1), the address at `0x550`, `s9 = 8`, `s11` |
+| `CC1` | 574, 859 | T10's and T14's ends, T11's entry | side 1, after `counted`: `kfCell 1 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s7`), `kAddr 1 c` at `0x550` (buffer in `s6`), both of capacity 1, `s11`; past cell 0 `s8 = 2`, `s9 = 8` |
 | `CM0` | 681 | T12 to T13a | side 1, `c > 0`: the address's terms' buffer in `s6` (`TermBufH`, no header yet), `col(count, 0)` at `0xf0`, the flag `kFlag c` in `s4`, the count in `s10` |
-| `CM1` | 738 | T13a to T13b | after the first `+`: the sum at `0xf0`, `prod(flag, count, 1)` at `0x538` (buffer in `s7`), `max` and `min` of flag and count in `s4`, `s5` |
-| `CM2` | 806 | T13b to T14 | after the second `+`: `kCounter 1 c` at `0xf0`, `prod(flag, count, 0)` at `0x538`, `LoopRegs` |
+| `CM1` | 738 | T13a to T13b | after the first `+`: the sum at `0xf0`, `prod(flag, count, 1)` at `0x538` (buffer in `s7`, capacity 1), `max` and `min` of flag and count in `s4`, `s5` |
+| `CM2` | 806 | T13b to T14 | after the second `+`: `kCounter 1 c` at `0xf0`, `prod(flag, count, 0)` at `0x538` (capacity 1), `LoopRegs` |
 | `HV` | 1093 | T9a to T9b, T11's end | the prefix dropped: only `Vals` left, `kfCell s (c + 1)`, `LoopRegs` |
 | `CP` | 1292 | T15's end | `flushesKeccakRust` at `0x30`, the padding `keccakPaddingRust` in the buffer at `s3` (`EBufH`, no header yet) |
 | `CF` | 1386 | T16's end | `Kept` (the result's buffer at `s5`, `KECCAK`'s table: flushes at `0x30`, padding at `s3`), `XOR`'s and `MUL`'s tables (`TabAt`: flushes at `0x60`, `0x90`, paddings at `s8`, `s9`), `Flushes::default()` at `0x120`, `s7 = sp + 0x520` |
@@ -228,6 +228,8 @@ Rerun with the consolidated tool (`liveness.py` after K's `--cuts` mode was merg
 
 Limits of the tool. An address mention in a cut is not checked by the tool against the content: the comparison above is what applies the content rule. Slots a callee reads through a pointer it is given are invisible to the pass except where `--arg` or `--obj` declare the bytes read (else the `ESC` window after a frame-pointer argument), and a pointer the forward pass loses (two paths storing different values, or a callee overwriting the slot holding it) makes the reads through it invisible.
 
+
+**Constant-size frees (rule 17, after the pause).** `liveness.py --frees deallocate` walks every path from each cut to the next and, at each call to `deallocate` whose size `a3` is a constant, follows the pointer `a1` back to the frame slot it was loaded from (in the walk, or by the cut's equation `r .xN = M.getMem (sl sp C)`): that buffer's `Vec` capacity word at `C - 8` must be pinned by the cut, because a representation (`FormAtH`'s `VecAtH`) leaves the capacity existential. Six frees of `0x28` bytes are found, all of a one-term `Form`'s terms' buffer: 1052 (`CC0`: `constant(GEN)` at `0x538`), 590 and 875 (`CC1`: `constant(GEN)` at `0x538`), 1089 from 894 (`CC1`: the address at `0x550`), 754 (`CM1`: `prod(flag, count, 1)` at `0x538`), 822 (`CM2`: `prod(flag, count, 0)` at `0x538`); no constant-size free is unattributed. The four cuts pin those words to 1 (`M.getMem (sl sp 0x538) = 1#64`, and for `CC1` also `0x550`). The monomials' frees and side 0's address (1059 to 1092) take their sizes from the capacity words, so they need no pin. Output and its mutation (the pins dropped: 7 gaps, rc 1): `contract-fuzz/liveness/tables_frees.txt`.
 
 ## 11. Parts over existing contracts only (wave L3, checked against the frozen cuts)
 

@@ -309,21 +309,25 @@ def CA0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live :
     r .x26 = BitVec.ofNat 64 (kCount 0 c) ∧ Vals sp M 0 c bv ∧ FormAtH M (sl sp 0xc0) (keccakAddressRust c) ba
 
 /-- **After side 0's `counted`** (label 1036, T8's end): cell `c` folded; `memory`'s prefix left to drop, the
-`constant(GEN)` at `sp + 0x538` (its terms' buffer also in `s6`) and the address at `sp + 0x550`; `s9 = 8`. -/
+`constant(GEN)` at `sp + 0x538` (its terms' buffer also in `s6`, of capacity 1: T9a frees it as 40 bytes) and the
+address at `sp + 0x550`; `s9 = 8`. -/
 def CC0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bv bk ba, Cell env sp R0 m0 live τ D 0 c (c + 1) (bv ++ bk ++ ba) r M g lv ∧ r .x25 = 8#64 ∧
     r .x27 = sl sp 0x520 ∧ Vals sp M 0 c bv ∧ FormAtH M (sl sp 0x538) (constantRust gen) bk ∧
-    r .x22 = M.getMem (sl sp 0x540) ∧ FormAtH M (sl sp 0x550) (keccakAddressRust c) ba
+    M.getMem (sl sp 0x538) = 1#64 ∧ r .x22 = M.getMem (sl sp 0x540) ∧
+    FormAtH M (sl sp 0x550) (keccakAddressRust c) ba
 
 /-- **After side 1's `counted`** (label 574 for cell 0, T10's end; label 859 for the cells past 0, T14's end):
 cell `c` folded; the prefix left to drop, `constant(GEN)` at `sp + 0x538` (its terms' buffer in `s7`) and the
-address at `sp + 0x550` (in `s6`); past cell 0, `s8 = 2` and `s9 = 8`. -/
+address at `sp + 0x550` (in `s6`), both of capacity 1 (T11 frees each terms' buffer as 40 bytes); past cell 0,
+`s8 = 2` and `s9 = 8`. -/
 def CC1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bv bk ba, Cell env sp R0 m0 live τ D 1 c (c + 1) (bv ++ bk ++ ba) r M g lv ∧ r .x27 = sl sp 0x520 ∧
     (c ≠ 0 → r .x24 = 2#64 ∧ r .x25 = 8#64) ∧ Vals sp M 1 c bv ∧ FormAtH M (sl sp 0x538) (constantRust gen) bk ∧
-    r .x23 = M.getMem (sl sp 0x540) ∧ FormAtH M (sl sp 0x550) (kAddr 1 c) ba ∧ r .x22 = M.getMem (sl sp 0x558)
+    M.getMem (sl sp 0x538) = 1#64 ∧ r .x23 = M.getMem (sl sp 0x540) ∧ FormAtH M (sl sp 0x550) (kAddr 1 c) ba ∧
+    M.getMem (sl sp 0x550) = 1#64 ∧ r .x22 = M.getMem (sl sp 0x558)
 
 /-- **Side 1 past cell 0, `col(count, 0)` built** (label 681, T12's end): the address's terms' buffer in `s6`
 (no header yet), `col(count, 0)` at `sp + 0xf0`, the flag in `s4`, the count in `s10`. -/
@@ -334,24 +338,26 @@ def CM0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live :
     TermBufH M (r .x22) (kAddr 1 c) ba ∧ FormAtH M (sl sp 0xf0) (colRust (kCount 1 c) 0) bc
 
 /-- **After the first `+` of the counter** (label 738, T13's first half): `col(count, 0) + prod(flag, count, 1)`
-at `sp + 0xf0`, the right operand still at `sp + 0x538` (its terms' buffer in `s7`), `min` and `max` of the flag
-and the count in `s5` and `s4`. -/
+at `sp + 0xf0`, the right operand still at `sp + 0x538` (its terms' buffer in `s7`, of capacity 1: T13b frees it as
+40 bytes), `min` and `max` of the flag and the count in `s5` and `s4`. -/
 def CM1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   0 < c ∧ ∃ bv ba bc br, Cell env sp R0 m0 live τ D 1 c c (bv ++ ba ++ bc ++ br) r M g lv ∧
     r .x20 = BitVec.ofNat 64 (max (kFlag c) (kCount 1 c)) ∧ r .x21 = BitVec.ofNat 64 (min (kFlag c) (kCount 1 c)) ∧
     r .x26 = BitVec.ofNat 64 (kCount 1 c) ∧ Vals sp M 1 c bv ∧ TermBufH M (r .x22) (kAddr 1 c) ba ∧
     FormAtH M (sl sp 0xf0) (addRust (colRust (kCount 1 c) 0) (prodRust (kFlag c) (kCount 1 c) 1)) bc ∧
-    FormAtH M (sl sp 0x538) (prodRust (kFlag c) (kCount 1 c) 1) br ∧ r .x23 = M.getMem (sl sp 0x540)
+    FormAtH M (sl sp 0x538) (prodRust (kFlag c) (kCount 1 c) 1) br ∧ M.getMem (sl sp 0x538) = 1#64 ∧
+    r .x23 = M.getMem (sl sp 0x540)
 
 /-- **After the second `+`** (label 806, T13's end): the counter `kCounter 1 c` at `sp + 0xf0`, the right operand
-`prod(flag, count, 0)` still at `sp + 0x538` (its terms' buffer in `s7`); the loop registers back. -/
+`prod(flag, count, 0)` still at `sp + 0x538` (its terms' buffer in `s7`, of capacity 1: T14 frees it as 40 bytes);
+the loop registers back. -/
 def CM2 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   0 < c ∧ ∃ bv ba bc br, Cell env sp R0 m0 live τ D 1 c c (bv ++ ba ++ bc ++ br) r M g lv ∧ LoopRegs sp r ∧
     r .x26 = BitVec.ofNat 64 (kCount 1 c) ∧ Vals sp M 1 c bv ∧ TermBufH M (r .x22) (kAddr 1 c) ba ∧
     FormAtH M (sl sp 0xf0) (kCounter 1 c) bc ∧ FormAtH M (sl sp 0x538) (prodRust (kFlag c) (kCount 1 c) 0) br ∧
-    r .x23 = M.getMem (sl sp 0x540)
+    M.getMem (sl sp 0x538) = 1#64 ∧ r .x23 = M.getMem (sl sp 0x540)
 
 /-- **The prefix dropped** (label 1093: T9's first half on side 0, T11's end on side 1): only the `values` left
 to drop; the loop registers. -/
