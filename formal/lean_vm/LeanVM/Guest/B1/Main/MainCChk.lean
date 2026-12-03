@@ -83,7 +83,6 @@ noncomputable def mainCOk : Bool :=
   (chk 0 mFlatE).isSome &&
   (atomsIn mFlat).all (fun a => !needsSide a || mSideOk a)
 
-set_option maxRecDepth 100000 in
 theorem mainc_ok : mainCOk = true := by decide +kernel
 
 /-- The statements defining `main`'s oracle values: hints, `HeapBuf`s, calls' returns. -/

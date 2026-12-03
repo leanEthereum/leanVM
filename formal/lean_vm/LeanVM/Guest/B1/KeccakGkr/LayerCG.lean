@@ -301,7 +301,6 @@ theorem layOff_ok {first : ℕ} (hf : first < 2) : LayOff (layOff first) := by
   · exact Or.inl rfl
   · exact Or.inr rfl
 
-set_option maxRecDepth 20000 in
 /-- **A layer's body, completely.** -/
 theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     {rd : Reader} {w : ℕ → E} {p0 p1 cur claim out iota tb st : E} {cw : List E}

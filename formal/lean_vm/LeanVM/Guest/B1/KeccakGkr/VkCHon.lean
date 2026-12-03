@@ -374,7 +374,6 @@ theorem vi_layers {L : ℕ} : ∀ (steps : List ℕ) (c : KeccakClaim) (s : Fs) 
 
 /-! ## `verifyKeccak` -/
 
-set_option maxRecDepth 20000 in
 /-- **`verifyKeccak`, read back**: the committed word, the layers' words, the openings' rounds,
 the word, the slices; the two opening checks; the results and the sponge after the slices. -/
 theorem vi_vk {τ : ℕ} {inst outs : List E} {f xs op point slices : List E} {word : E} {S' : Fs}
@@ -555,7 +554,6 @@ def Ok : Prop :=
 
 end VkData
 
-set_option maxRecDepth 20000 in
 /-- **An accepting run of `verifyKeccak` is a `VkData`'s.** -/
 theorem vkData_of_run {τ : ℕ} {f chis outs xs op point slices : List E} {word : E} {s' : Fs}
     (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (hchis : τ ≤ chis.length) (houts : outs.length = 25)

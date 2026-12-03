@@ -380,8 +380,8 @@ theorem mEvs_alloc {σ : Val} {d s : V} (h : ((d, .inr s) : V × (ℕ ⊕ V)) �
     ((d, .inr s) : V × (ℕ ⊕ V)) ∈ mMid.filterMap Stmt.allocSz) : Ev.atom (.hint (.allocDyn d s)) ∈ mEvs σ := by
   have hst : ∀ st : Stmt, Stmt.allocSz st = some (d, .inr s) → st = .atom (.hint (.allocDyn d s)) := by
     intro st hs
-    rcases st with ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _⟩ | _⟩ | _ | _ | _ | _ | _ | _ <;>
-      simp_all [Stmt.allocSz]
+    unfold Stmt.allocSz at hs
+    split at hs <;> simp_all
   apply mEvs_atom
   rcases h with h | h
   · obtain ⟨st, hm, hs⟩ := List.mem_filterMap.mp h

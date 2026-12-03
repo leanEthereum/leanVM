@@ -66,7 +66,6 @@ def cellLPre : List Stmt :=
 def cellLBody : List Stmt :=
   cellLPre ⧺ [.callIf (.n (val% «da_verify_blob_loop0» "s7#3")) fn_idx% «da_verify_blob_loop0» [.n (val% «da_verify_blob_loop0» "s7#5"), .n (val% «da_verify_blob_loop0» "weights"), .n (val% «da_verify_blob_loop0» "base")], .ret []]
 
-set_option maxRecDepth 100000 in
 theorem dv_loops_body : Fn.body (coreProgram.getD idx% «da_verify_loop0» default) = blobLPre ++
     tailAt fn_idx% «da_verify_loop0» 8 3 ∧
     Fn.body (coreProgram.getD idx% «da_pad_loop0» default) = padLPre ++
@@ -74,7 +73,6 @@ theorem dv_loops_body : Fn.body (coreProgram.getD idx% «da_verify_loop0» defau
     Fn.body (coreProgram.getD idx% «da_verify_blob_loop0» default) = cellLBody := by
   refine ⟨stmtsEqb_sound ?_, stmtsEqb_sound ?_, stmtsEqb_sound ?_⟩ <;> decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem dv_loops_shape :
     (loopShapeF (coreProgram.getD idx% «da_verify_loop0» default) fn_idx% «da_verify_loop0» = true ∧
       (coreProgram.getD idx% «da_verify_loop0» default).params.length = 4) ∧

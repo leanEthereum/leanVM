@@ -198,7 +198,6 @@ noncomputable def aggA : List Atom := (atomsIn aggP).filter fun a => decide (a �
 theorem mem_aggA {a : Atom} : a ∈ aggA ↔ a ∈ atomsIn aggP ∧ a ∉ aggStores := by
   simp [aggA]
 
-set_option maxRecDepth 100000 in
 theorem agg_stores : storesOf 6 (Fn.body fn% «aggregate_claims») = aggStores := by decide +kernel
 
 /-- **`aggregate_claims`' body, evaluated**: its values defined in order, its atoms but its stores
@@ -219,7 +218,6 @@ noncomputable def aggCOk : Bool :=
   isMul P (.n (val% «aggregate_claims» "lam_sq")) (.n (val% «aggregate_claims» "fs_perm.nxt[0]")) (.n (val% «aggregate_claims» "fs_perm.nxt[0]")) &&
   (List.range 23).all (fun k => P.any (isAddAt (.n (180 + 3 * k)) (.n (178 + 3 * k)) (.n (179 + 3 * k))))
 
-set_option maxRecDepth 100000 in
 theorem aggc_ok : aggCOk = true := by
   simp only [aggCOk, aggA, decide_not, Digest.decide_mem_eq]
   decide +kernel
@@ -236,7 +234,6 @@ noncomputable def aggOk0 : Bool :=
   aggA0.any (isKeccakAt aggKi aggKo false false) && rowInOk aggA0 (.n (val% «aggregate_claims» "absorbed")) aggKi &&
   allIn aggA0 aggNonceA && aggA0.any (isKeccakAt aggNi aggNo false false)
 
-set_option maxRecDepth 100000 in
 theorem agg_ok0 : aggOk0 = true := by
   simp only [aggOk0, aggA0, decide_not, Digest.decide_mem_eq]
   decide +kernel

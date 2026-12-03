@@ -151,7 +151,7 @@ theorem gl_tail {off : ℕ} (hoff : off ≤ 8)
   simp only [glNext, chValT, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true,
     List.map_cons, List.map_nil, List.range_succ, List.range_zero, List.nil_append,
     List.cons_append] at hN'
-  obtain ⟨s0, s1, s2, s3, s4, c277, m278, l278, v0, v1, v2, v3, v4, v5, v6, v7, v8, l0,
+  have ⟨s0, s1, s2, s3, s4, c277, m278, l278, v0, v1, v2, v3, v4, v5, v6, v7, v8, l0,
     w0, w1, w2, w3, w4, w5, w6, w7, w8, l1, u0, u1, u2, u3, u4, u5, u6, u7, u8, l2,
     c305, m306, m307, m308, m309, m310, m311, l311⟩ := hN'
   rw [word_two_pow (by omega)] at c277
@@ -164,7 +164,7 @@ theorem gl_tail {off : ℕ} (hoff : off ≤ 8)
   · -- the check (`gkr_product_check`, Horner in the combiner from the top tree)
     have hC' := hC
     simp only [glCheck, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, word_zero] at hC'
-    obtain ⟨m233, m234, m235, c236, m237, a238, m239, m240, m241, m242, a243, m244, m245, m246,
+    have ⟨m233, m234, m235, c236, m237, a238, m239, m240, m241, m242, a243, m244, m245, m246,
       m247, a248, q⟩ := hC'
     rw [e_add_eq_zero_iff.mp q, a248, m247, a243, m242, a238, m237, c236, m235, m234, m233, m241,
       m240, m239, m246, m245, m244, hw 0 (by omega), hw 1 (by omega), hw 2 (by omega)]

@@ -43,7 +43,6 @@ open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Da
 
 variable {rd : Reader}
 
-set_option maxRecDepth 20000 in
 /-- **A child's record** (`aggregate_claims_loop1`). -/
 theorem l26_block {x N chainT lfT lcT lamSq lam pf pc fv cv pw acc : E}
     (hrow : ReadsAt rd (chainT * x ^ 2) [pw, acc])
@@ -136,7 +135,6 @@ theorem l26_block {x N chainT lfT lcT lamSq lam pf pc fv cv pw acc : E}
     rename_i a
     exact ⟨hat a (mem_atomsIn hs), trivial⟩
 
-set_option maxRecDepth 20000 in
 /-- **A child's weight** (`aggregate_claims_loop2`). -/
 theorem l27_block {x N lfT lcT pt1 chainT wT lam pf pc pw wc : E} {pp pq r1 : List E}
     (hlf : LoadHolds rd (lfT * x) 0 pf) (hlc : LoadHolds rd (lcT * x) 0 pc)
@@ -507,7 +505,6 @@ structure AggVals (rd : Reader) (σ : Val) (m : ℕ) (cpi cfresh ccarried dst ta
   /-- The inlined grind's table reads are table words. -/
   gptrs : ∀ p ∈ gcPtrs 2 aggGo, ∃ e < 2 ^ 11, σ p = tabs * gen ^ e
 
-set_option maxRecDepth 20000 in
 /-- **`aggregate_claims`' honest valuation** on `m` children whose words the memory holds, the
 hints of an accepting batching and the honest memory at its buffers `P`. -/
 theorem agg_core {m : ℕ} {cpi cfresh ccarried dst tabs : E}

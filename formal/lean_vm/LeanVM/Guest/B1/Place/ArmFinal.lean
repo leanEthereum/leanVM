@@ -62,7 +62,6 @@ def NamesOk (m : ℕ) : Prop :=
 
 instance (m : ℕ) : Decidable (NamesOk m) := by unfold NamesOk; infer_instance
 
-set_option maxRecDepth 100000 in
 theorem namesOk_all : ∀ m < osArms, NamesOk m := by decide +kernel
 
 /-- A named callee or a `level_queries` specialization is no `level_positions`, `level_residual` or

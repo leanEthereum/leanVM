@@ -53,11 +53,11 @@ theorem cellBytes_ctr_getD {i j : Nat} (hi : i < 256) (hj : 4 ≤ j) :
     (cellBytes (word (i * 2 ^ 24) 0)).getD j 0 = 0 := by
   rw [cellBytes_eq_leBytes, word_eq_eOfNat, cellNat_eOfNat (by omega)]
   by_cases hj16 : j < 16
-  · rw [List.getD_eq_getElem _ _ (by simp [leBytes]; omega), getElem_leBytes]
+  · rw [List.getD_eq_getElem _ _ (by simp; omega), getElem_leBytes]
     rw [Nat.div_eq_of_lt (lt_of_lt_of_le (show i * 2 ^ 24 < 256 ^ 4 by omega) (Nat.pow_le_pow_right
       (by norm_num) hj))]
     rfl
-  · rw [List.getD_eq_default _ _ (by simp [leBytes]; omega)]
+  · rw [List.getD_eq_default _ _ (by simp; omega)]
 
 /-- The counter cell with the `0x01` padding byte after it. -/
 theorem word_ctr_pad {i : Nat} (hi : i < 256) :
@@ -90,8 +90,8 @@ theorem kec84_sound {ins : List V} {o n : Nat} {a b c d e : E} {i : Nat} (hi : i
       rw [show cellBytes a ++ (cellBytes b ++ (cellBytes c ++ (cellBytes d ++ (cellBytes e ++
           cellBytes (word (i * 2 ^ 24) 0))))) = (cellBytes a ++ cellBytes b ++ cellBytes c ++
           cellBytes d ++ cellBytes e) ++ cellBytes (word (i * 2 ^ 24) 0) by simp,
-        getD_append_right' (by simp [cellBytes_eq_leBytes, leBytes]; omega)]
-      exact cellBytes_ctr_getD hi (by simp [cellBytes_eq_leBytes, leBytes]; omega))
+        getD_append_right' (by simp [cellBytes_eq_leBytes]; omega)]
+      exact cellBytes_ctr_getD hi (by simp [cellBytes_eq_leBytes]; omega))
     (fun k hk => by rw [hget, hpad]; exact hrate k hk)
     (fun k hk => by rw [hget]; exact hcap k hk k.isLt) hk
   rw [hcellLen, ← this.2]
@@ -456,7 +456,7 @@ theorem hmsg_take {R s r c d : E} {i : Nat} (hi : i < 256) :
         cellBytes (word (i * 2 ^ 24) 0) := by
     rw [← cells2_bytes]; simp [cellsBytes]
   have hl : (cellBytes R ++ cellBytes s ++ cellBytes r ++ leBytes (msgNat c d) 32).length = 80 := by
-    simp [cellBytes_eq_leBytes, leBytes]
+    simp [cellBytes_eq_leBytes]
   rw [e, show 84 = 80 + 4 from rfl, ← hl, List.take_length_add_append, hmsgBytes, ctr_bytes hi]
 
 /-- **The message digest's block, sound**: the padding run; the claim's keys and message cells

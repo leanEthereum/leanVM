@@ -9,6 +9,8 @@ import LeanVM.Arithmetization.Tables.Deref
 import LeanVM.Arithmetization.Tables.Jump
 import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
+import LeanVM.Parameters.MulN
+import LeanVM.Guest.Value.FieldBits
 
 -- tests/LeanVMTests/Arithmetization/Boundary.lean
 section
@@ -1253,10 +1255,15 @@ theorem keccakRow_inOffset : ∀ c : Fin 13,
     keccakRow.fp * keccakInputCellOffset keccakRow.oms keccakRow.otail keccakRow.ob8
         keccakRow.ocap c =
       addressOfIndex (kInIdx c) := by
+  simp only [K.mul_eq_ofBits_mulN]
   decide +kernel
 
 theorem keccakRow_outOffset : ∀ c : Fin 13,
     keccakRow.fp * (g ^ c.val * keccakRow.oout) = addressOfIndex (c.val + 13) := by
+  intro c
+  rw [addressOfIndex, LeanVM.Guest.Value.g_pow_eq_ofBits (by omega),
+    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega), K.mul_eq_ofBits_mulN, K.mul_eq_ofBits_mulN]
+  revert c
   decide +kernel
 
 /-- The honest row is bound to the image. -/

@@ -17,23 +17,18 @@ open LeanVM.Guest.Core LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem mOrcStmts_ok : mOrcStmts.all (fun s => mFlatE.any (stmtEqb · s)) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mDefAtoms_ok : mDefAtoms.all (fun a => (atomsIn mFlatE).any (atomEqb a)) = true :=
   all_any_of_allMatch' (kx := atomKey) (ky := atomKey) (d := 12) (by decide +kernel)
 
-set_option maxRecDepth 100000 in
 theorem mStores_eq : mStores = mStoresL := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mByte_ok : (List.range 256).all (fun v =>
     (atomsIn mFlatE).any (atomEqb (.const (.n ((val% «main» "s43.u0.s0#0") + v)) (word v 0)))) = true :=
   all_any_of_allMatch' (kx := fun v ↦ (val% «main» "s43.u0.s0#0") + v) (ky := atomKey) (d := 12)
     (by decide +kernel)
 
-set_option maxRecDepth 100000 in
 theorem mLeafC_ok : (List.range 23).all (fun k =>
     (atomsIn mFlatE).any (atomEqb (.const (.n (420 + k)) (word 0 0)))) = true :=
   all_any_of_allMatch' (kx := (420 + ·)) (ky := atomKey) (d := 12) (by decide +kernel)
@@ -74,7 +69,6 @@ theorem mStoreB_eqK : mStoreB = mStoreBK (atomIdx mStoresL) := by
   rw [← atomEqb_sound h]
   rfl
 
-set_option maxRecDepth 100000 in
 /-- Each block's stores. -/
 theorem mStoresIn :
     (atomsIn (mPre ++ mMid ++ mPost)).filter (fun a => decide (a ∈ mStoresL)) =
@@ -97,14 +91,12 @@ theorem mem_storesIn {P : List Stmt} {L : List Atom}
   rw [← h]
   exact List.mem_filter.mpr ⟨ha, by simpa using hs⟩
 
-set_option maxRecDepth 100000 in
 theorem mDaZC_ok : (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s50.e.s0#0")) (word 0 0))) = true ∧
     (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s50.e.s1#0")) (word 0 0))) = true := by decide +kernel
 
 /-- The own DA claim's digest, its chain on `mDa`'s atoms but the stores. -/
 noncomputable def daSpec : ChainSpec := pairSpec (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z")) (.n (val% «main» "s50.t.s1#1[1]")) (noStores mDa)
 
-set_option maxRecDepth 100000 in
 theorem daSpec_ok : daSpec.check (noStores mDa) = true ∧
     daSpec.outV (daSpec.nb - 1) 0 = .n (val% «main» "s50.t.s1#0") ∧ daSpec.outV (daSpec.nb - 1) 1 = .n (val% «main» "s50.t.s1#0[1]") := by
   decide +kernel

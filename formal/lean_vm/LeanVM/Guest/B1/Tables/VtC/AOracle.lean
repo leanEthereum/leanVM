@@ -131,7 +131,6 @@ theorem vtWVals_split :
 theorem ownB_map_length : ((H.ownB B).map (fun b ↦ ofK (addressOfIndex b))).length = 122 := by
   simp [VtHonest.ownB, VtHonest.sizes, VtHonest.shSizes, LeanVM.Guest.Memory.length_bases]
 
-set_option maxRecDepth 100000 in
 theorem vtWKeys_alloc : ∀ j < 122, vtWKeys.idxOf (vtAllocVars.getD j 0) = j := by
   simp only [← idxOfR_eq]; decide +kernel
 
@@ -151,27 +150,22 @@ theorem flatMap_len {α : Type} {S : ℕ} (m : ℕ) (f : ℕ → List α) (hf : 
     ((List.range m).flatMap f).length = S * m := by
   rw [List.length_flatMap]; simp [hf, List.sum_replicate, Nat.mul_comm]
 
-set_option maxRecDepth 100000 in
 theorem vtWKeys_pads : ∀ t < 6, vtWKeys.idxOf (vtPadV t) = 122 + 3 * t ∧
     vtWKeys.idxOf (vtPadV t + 1) = 122 + (3 * t + 1) ∧
     vtWKeys.idxOf (vtPadV t + 2) = 122 + (3 * t + 2) := by
   simp only [← idxOfR_eq]; decide +kernel
-set_option maxRecDepth 100000 in
 theorem vtWKeys_misc : vtWKeys.idxOf 803 = 140 ∧ vtWKeys.idxOf 2240 = 141 ∧
     vtWKeys.idxOf 854 = 142 ∧ vtWKeys.idxOf 882 = 143 := by
   decide +kernel
-set_option maxRecDepth 100000 in
 theorem vtWKeys_fw : ∀ b < 3, vtWKeys.idxOf (vtFwW b + 10) = 144 + 2 * b ∧
     vtWKeys.idxOf (vtFwW b + 11) = 144 + (2 * b + 1) := by
   simp only [← idxOfR_eq]; decide +kernel
-set_option maxRecDepth 100000 in
 theorem vtWKeys_push : ∀ i < 51,
     vtWKeys.idxOf (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1) =
       150 + 2 * i ∧
     vtWKeys.idxOf (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1 + 1) =
       150 + (2 * i + 1) := by
   simp only [← idxOfR_eq]; decide +kernel
-set_option maxRecDepth 100000 in
 theorem vtWKeys_count : ∀ i < 45,
     vtWKeys.idxOf (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1) =
       252 + 2 * i ∧
@@ -228,7 +222,6 @@ theorem vtWVals_count {i c j : ℕ} (hi : i < 45) (hc : c < 2)
     List.getD_append _ _ _ _ (by rw [flatMap_len (S := 2) _ _ (fun _ ↦ rfl)]; omega)]
   exact getD_flatMap_const' (S := 2) 0 _ (fun _ ↦ rfl) 45 i c hi hc
 
-set_option maxRecDepth 100000 in
 theorem vtWKeys_tail : ∀ i < 24, vtWKeys.idxOf (1572 + i) = 342 + i := by
   simp only [← idxOfR_eq]; decide +kernel
 
