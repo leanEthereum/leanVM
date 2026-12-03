@@ -73,9 +73,14 @@ Regions V0 to V18, the frame's slots, the 17 back-edges, every panic and what ex
 - **The callee's precondition.** `verify_layer`'s `TranscSlotPre` from `tslotK` (the slot `sp + 0x5c0`, 88 bytes, below `0x9e8`); its blocks apart from the transcript from `allocAt_block` (blocks in the heap, the transcript on the caller's stack above `top`); `InstH`'s `ESliceH`, the claim at `0xd0` (`first_at`), `ReadOk` of the claim (`readOk_frame`), the budget `vlPR488 = vlP ls (ls - 3)` and `vkSL 1 = vkS488 + vlP` (`vkSL_succ`).
 - **Imports.** `PL0Call` imports `Shared/Lemmas/Block` (`allocAt_block`); no Shared, Core, Tactic, Model or GenF file is edited.
 
+## 4e. Part J, `CheckGoal` (`Keccak/VerifyKeccak/PCheck.lean`, `check_proof`, axiom-pinned)
+
+- One `rv_symTH` pass with both contracts (`DotC` at the row and the slices, `EMulC`). `dot`'s stop is unreachable: both lists have 64 elements (`RunI.is_length`, `RunN.sl_length`), so `dotRust` is `some`. `In` is kept across both calls (`In.keepS`, `in_calls`). The product's limbs are `limbs (a * d)` (`prod_limbs`, `Model.eMul_eq`). Three arms: equal limbs give `C1096` (`kFinish_check`, `ok_of_cont`, `limbs_inj'`); either limb unequal gives `E902` with `x12 = 8` (`e902_of`, `mnone_check`, CompleteVerdict only).
+- New helpers: `evecW_eb`, `ESliceH.of_evecW` (an `EVecW` over a heap block is a callee's slice), `row_slice`, `limbs_inj'` (a local copy of `VerifyLayer.PT1.limbs_inj`, which is not imported here; a Shared candidate). Imports `Shared/Lemmas/Block`.
+
 ## 5. Open items
 
-- Parts at the image: A, B, C, D, F, K (`SkipGoal`), L1, L2, L3. Open: E, G (head and latch), H, I, J, K (`OkGoal`), then `total`, `total_image`.
+- Parts at the image: A, B, C, D, F, J, K (`SkipGoal`), L1, L2, L3. Open: E, G (head and latch), H, I, K (`OkGoal`), then `total`, `total_image`.
 - `vkP_le` at the allowance (WFcommon section 4, a `Budget` file), owed: it needs walk's bound on `log_steps`.
 - For E: `depth = 12` (the route above), no stop under `Room` (`not_vkFail`), and walk's side of `Pre` (slot and transcript on its stack, `instance` and `output` blocks `OffFree` and apart).
 - F's `MultilinearEvalEC` and its peak land from wf3; `Pending.mleP` is then replaced by F's `multilinearEvalEP`.
