@@ -92,9 +92,12 @@ name = "NativeRustc"
 globs = ["NativeRustc.+"]
 
 # Shared x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
-# `Hasher::finalize`) and short-input Keccak helpers, built on `formal/elf`.
+# `Hasher::finalize`) and short-input Keccak helpers, built on `formal/elf`. No roots: a root
+# would claim every module below it, the `Code` modules too, which belong to the `*Code` libraries
+# (their `needs` make the assembly an input of each `Code` module's trace).
 [[lean_lib]]
 name = "NativeRustcArm"
+roots = []
 globs = [
   "NativeRustcArm",
   "NativeRustcArm.Hasher.+",
@@ -114,6 +117,7 @@ globs = [
 
 [[lean_lib]]
 name = "NativeRustcX64"
+roots = []
 globs = [
   "NativeRustcX64",
   "NativeRustcX64.Hasher.+",

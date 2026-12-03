@@ -68,7 +68,12 @@ def NatTree.ofListAux : Nat → List Nat → NatTree
 def NatTree.ofList (xs : List Nat) : NatTree :=
   NatTree.ofListAux 16 xs
 
-/-- Align a list of per-instruction byte sizes to directive indices (pure `List`, no `Array`). -/
+/-- Align a list of per-instruction byte sizes to directive indices (pure `List`, no `Array`).
+The `1`s are fillers that a checked layout never uses: a directive other than `.instr` has the
+size of its own content (`Layout.size` does not read `instrSize` for it), and an `.instr` past the
+end of the list or of size `0` cannot occur, because `verifyX64ElfBytes` accepts a function's
+sizes only when they are its instructions' decoded sizes (`matchX64Program`: one positive size per
+`.instr`). The `max 1` keeps `Layout.instrSize_pos`. -/
 def instrSizeList {Instr Const : Type} : Program Instr Const → List Nat → List Nat
   | [], _ => []
   | .instr _ :: ds, s :: ss => max 1 s :: instrSizeList ds ss
