@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# Merkle caps: meanings (TRIAGE G #33, #34)
+# Merkle caps: meanings
 
 The guest (`lean_ethereum.py`, G below) opens a WHIR commitment in two
 parts: each query climbs its leaf's hash up `depth - cap_depth` levels (`walk_path`, inline in `opening_query`) to a node of the cap, a hinted top of the tree whose
@@ -36,7 +36,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- **`verify_merkle_cap(cap, flags, D)`** (TRIAGE #34): the cap's cells `cell k`,
+/-- **`verify_merkle_cap(cap, flags, D)`**: the cap's cells `cell k`,
 `2 ≤ k < 2^(D+2)` (node `k / 2`'s cell `k % 2`), are in memory; the flags `fl k` of the internal
 nodes `2 ≤ k < 2^D` are in memory and in `K`; the root and every flagged internal node hash their
 children; an unflagged internal node whose children are internal has their flags zero; the

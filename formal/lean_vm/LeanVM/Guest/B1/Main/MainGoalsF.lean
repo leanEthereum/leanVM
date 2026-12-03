@@ -9,13 +9,61 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.MainGoalsFChk
 public import LeanVM.Guest.B1.Main.KidCoverAt
 public import LeanVM.Guest.B1.Digest.ClaimListAt
 public import LeanVM.Guest.Limits
 public import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.Lists
+
+/-!
+# `main`'s first loops, checked
+
+`main_loop0`, `main_loop1` write the hinted duplicate signature claims: each block is
+atoms and one heap hint, no load. `mfLoop_pure`: the two place nothing and call only each other.
+-/
+
+namespace LeanVM.Guest.B1.Main
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Digest
+
+@[expose] public section
+
+theorem mfL1_idx : coreProgram.find? fn_idx% «main_loop0» = some (coreProgram.getD idx% «main_loop0» default) :=
+  find_of_idx
+
+theorem mfL2_idx : coreProgram.find? fn_idx% «main_loop1» = some (coreProgram.getD idx% «main_loop1» default) :=
+  find_of_idx
+
+theorem mfL1_shape : loopShapeF (coreProgram.getD idx% «main_loop0» default) fn_idx% «main_loop0» =
+    true := by decide +kernel
+
+theorem mfL2_shape : loopShapeF (coreProgram.getD idx% «main_loop1» default) fn_idx% «main_loop1» =
+    true := by decide +kernel
+
+/-- `main`'s first two loops. -/
+def mfLoopSet : List FnId := [fn_idx% «main_loop0», fn_idx% «main_loop1»]
+
+/-- Every member of `mfLoopSet` places nothing and calls members only. -/
+noncomputable def mfLoopOk : Bool :=
+  mfLoopSet.all fun g => match coreProgram.find? g with
+    | some fn => Stmt.pureList mfLoopSet fn.body
+    | none => true
+
+theorem mfLoop_ok : mfLoopOk = true := by decide +kernel
+
+theorem mfLoop_pure : coreProgram.PureIn mfLoopSet := by
+  intro g hg fn hf
+  have h := List.all_eq_true.mp mfLoop_ok g hg
+  rw [hf] at h
+  exact h
+
+end
+end LeanVM.Guest.B1.Main
 
 /-!
 # `main`'s first callees on an honest run

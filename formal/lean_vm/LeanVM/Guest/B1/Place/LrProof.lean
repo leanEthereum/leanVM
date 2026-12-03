@@ -205,7 +205,6 @@ theorem resPre_loads (sm : Bool) (l1 l2 : FnId) : ∀ x ∈ (resPre sm l1 l2).fi
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     tauto
 
-set_option maxHeartbeats 1600000 in
 /-- **`level_residual` or `level_residual_sum` placed** at `fp`: its state buffer `W` at `fp + fs name` (the batches'
 pairs from `0`, the rest's from `2·(q / resBatch)`), its loops' trees of `m1` and `m2` words after them. -/
 theorem res_relAtIn {name loop1 loop2 : FnId} {sm : Bool} {q : ℕ}
@@ -470,7 +469,6 @@ def LrSizes (cols nhs hbits : ℕ) : Prop :=
 instance (cols nhs hbits : ℕ) : Decidable (LrSizes cols nhs hbits) := by
   unfold LrSizes; infer_instance
 
-set_option maxRecDepth 100000 in
 /-- Every entry of `lrTable` has its sizes, by the kernel. -/
 theorem lrTable_sizes : ∀ e ∈ lrTable, LrSizes e.2.1 e.2.2.1 e.2.2.2.1 := by
   decide +kernel
@@ -538,7 +536,6 @@ theorem pos_of_guard {n : ℕ} (hg : 1 + gen ^ n ≠ 0) : 0 < n := by
   · exact absurd (by rw [h0, pow_zero, e_add_self]) hg
   · exact h0
 
-set_option maxHeartbeats 1600000 in
 /-- **A residual at `fp`, its buffer's words honest**: by its frame, its buffer and its loops' trees of `m` words,
 on every memory holding the buffer and the caller's words (the positions, and the words `f1`, `f2` the loops read),
 its loops complete on every memory holding their words and the buffer's states. -/

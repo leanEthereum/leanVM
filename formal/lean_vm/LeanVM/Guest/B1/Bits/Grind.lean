@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Bits.GrindData
 public import LeanVM.Guest.B1.Sig.Frame
 
 /-!
-# `grind_check` (TRIAGE #21)
+# `grind_check`
 
 On `gcPre b`, `grind_check`'s expansion (`holds_gcPre`). Soundness: each window is `g^e` with
 `e` below its width (`rc_sound`, the range check on a memory image of `2^κ ≥ 2^11` words), the
@@ -441,7 +441,8 @@ theorem gcInline_sound {C : CallRel} {κ : ℕ} (hκ : κ ≤ 32) (hκ11 : 11 �
     (h : Stmt.HoldsList C L.read σ (gcInlineT b o w tabs) next kret) :
     ((σ w).limb 0).lane.toNat % 2 ^ b = 0 ∧ next := by
   obtain ⟨hh, hi, htl, hn⟩ := (holds_gcInlineT b o w tabs next kret).mp h
-  exact ⟨gc_sound hκ hκ11 L (gc_shape b hb) ht hh hi htl, hn⟩
+  have hw := gc_sound hκ hκ11 L (gc_shape b hb) ht hh hi htl
+  exact ⟨hw, hn⟩
 
 /-- **`grind_check` inlined is sound on a reader**: wherever the tables are at `tabs`, the word
 passes the proof of work. -/

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.MonoDefs
 
-  The checks `child_claim_list_mono`'s proof evaluates (TRIAGE #89): a claim of the
+  The checks `child_claim_list_mono`'s proof evaluates: a claim of the
   gap walk (`child_claims_mono`), the walk's records, the frame loops' bodies, the specializations
   `child_claim_list_mono_last__L{k}`, and the atoms and index of the 64-block frame loop
   `child_claim_list_mono_loop0`.

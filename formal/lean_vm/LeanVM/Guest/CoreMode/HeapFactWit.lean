@@ -23,7 +23,7 @@ of a lean check, in the order of `HeapLoc.lean`'s item kinds:
   cases (`loLe_eq`, `loLe_const`, `loLe_succ`; `hiLe_eq`, `hiLe_const`, `hiLe_lt`, `hiLe_pred`, `hiLe_next`,
   `hiLe_constFact`); `run_of_subR` (a residual `subR`);
 * a value's monomial: `cellAt_env` (a load's cell), `env_base`, `env_const`, `env_copy`, `env_mul`, `env_congr`;
-* order and residual facts: `lt_congr`, `lt_of_term`, `lt_of_res`, `lt_of_arm`, `sub_of_res`, `subR_of_res`;
+* order and residual facts: `lt_of_term`, `lt_of_res`, `lt_of_arm`, `sub_of_res`, `subR_of_res`;
 * a callee's signature at a site: `MsOk` from the words' monomials (`msOk_of`), a post cell or run instantiated
   (`instC`, `instR`) written where its slot form is (`w_of_inst`, `run_of_inst`) and conversely (`inst_of_w`,
   `inst_of_run`).
@@ -120,11 +120,6 @@ theorem HFact.w_of_idx {R : PRun} (hR : (HFact.run R).Holds rd W σ) {c J : CCel
 theorem HFact.w_of_sub {c : CCell} {R : PRun} (hs : (HFact.sub c R).Holds rd W σ) (hR : (HFact.run R).Holds rd W σ) :
     (HFact.w c).Holds rd W σ :=
   hR _ hs
-
-/-- A precondition of the function (`HLoc` kind `pre`): written where the preconditions are. -/
-theorem HFact.w_of_pre {H : HCert} (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {c : CCell} (hc : c ∈ H.sig.pre) :
-    (HFact.w c).Holds rd W σ :=
-  hpre c hc
 
 /-! ## Runs inside runs -/
 
@@ -243,16 +238,7 @@ theorem HFact.env_congr {k : ℕ} {m m' : CCell} (h : (HFact.env k m).Holds rd W
     (HFact.env k m').Holds rd W σ :=
   HFact.env_of_valW ((HFact.env_valW h).trans he)
 
-/-- **An index's monomial** (`idxF`) by an environment row. -/
-theorem idxC_valW_env {k : ℕ} {m : CCell} (h : (HFact.env k m).Holds rd W σ) :
-    (idxC (.val k)).valW (vw σ) = m.valW (vw σ) := by
-  rw [idxC, valW_baseC]; exact (HFact.env_valW h)
-
 /-! ## Order and residual facts -/
-
-theorem HFact.lt_congr {a b a' b' : CCell} (h : (HFact.lt a b).Holds rd W σ) (ha : a.valW (vw σ) = a'.valW (vw σ))
-    (hb : b.valW (vw σ) = b'.valW (vw σ)) : (HFact.lt a' b').Holds rd W σ :=
-  (ltF_congr ha hb).mp h
 
 /-- **A termination fact** of the function (`HLoc` kind `fact`): its sides' words given. -/
 theorem HFact.lt_of_term {sigOf : FnId → HSig} {H : HCert} {f : Fn} {X : CX} (hX : XOk sigOf H rd f σ X)

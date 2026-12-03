@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCD
 public import LeanVM.Guest.B1.KeccakGkr.VkIn
-public import LeanVM.Guest.B1.KeccakGkr.VkSlices
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_keccak»
 public import LeanVM.Guest.Data.NameStrings

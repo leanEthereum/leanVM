@@ -22,6 +22,11 @@ open LeanVM.Extraction.Fast LeanVM.Ram.Lang.Flat
 
 @[expose] public section
 
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure LeanVM.Guest.Fast.squaresFrom := fun _ n ↦ n
+ram_measure LeanVM.Guest.Fast.powsFrom := fun _ n ↦ n
+
 ram_compile decKidRC := @decKidR
 
 ram_compile kidsRC := @kidsR

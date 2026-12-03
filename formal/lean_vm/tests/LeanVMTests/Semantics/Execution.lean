@@ -1,5 +1,6 @@
 import LeanVM.Semantics.Lemmas
 import LeanVM.Semantics.KeccakCells
+import Statement.Fast.Keccak
 
 /-!
 # Tests: steps, runs, and valid executions
@@ -484,8 +485,10 @@ theorem keccak_reads (out0 : E) :
     Option.bind_eq_bind, Option.bind_some, Registers.next, mul_one]
 
 /-- Keccak-f[1600] of the row's input cells, in the odd layout, is `kOut`: one kernel evaluation
-of the permutation, which the four rows below share. -/
+of the permutation, in its scalar form (`keccakF_eq_keccakFScalar`), which the four rows below
+share. -/
 theorem kOut_eq : ∀ c : Fin 13, cellsOfState (keccakF1600 (stateOfCells kIn false)) true c = kOut c := by
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
 /-- The row steps: the cells are a Keccak-f[1600] permutation, even layout in, odd layout out. -/

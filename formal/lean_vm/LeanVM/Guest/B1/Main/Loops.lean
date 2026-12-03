@@ -96,12 +96,8 @@ def l3Ok (fn : Fn) : Bool :=
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
     monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#2")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx@1")) 4
 
-set_option maxRecDepth 100000 in
 theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
-theorem l3_idx : coreProgram.find? fn_idx% «main_loop2» = some (coreProgram.getD idx% «main_loop2» default) :=
-  find_of_idx
 
 /-! ## `main_loop3`: raw leanSPHINCS signatures -/
 
@@ -114,10 +110,8 @@ def l4Ok (fn : Fn) : Bool :=
     monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#2")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) 4 &&
     hasCall (loopPre fn) fn_idx% «verify_sig_lean_sphincs» [.n (val% «main_loop3» "s3#2"), .n (val% «main_loop3» "byte_bits")] []
 
-set_option maxRecDepth 100000 in
 theorem l4_ok : l4Ok (coreProgram.getD idx% «main_loop3» default) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l4_idx : coreProgram.find? fn_idx% «main_loop3» = some (coreProgram.getD idx% «main_loop3» default) :=
   find_of_idx
 
@@ -199,10 +193,8 @@ def l5Ok (fn : Fn) : Bool :=
   isMul A (.n (val% «main_loop4» "s19#1")) (.n (val% «main_loop4» "written")) (.n (val% «main_loop4» "xc")) &&
   isLoad A (.n (val% «main_loop4» "s19#0")) (.n (val% «main_loop4» "s19#1")) 1
 
-set_option maxRecDepth 100000 in
 theorem l5_ok : l5Ok (coreProgram.getD idx% «main_loop4» default) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l5_idx : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.getD idx% «main_loop4» default) :=
   find_of_idx
 

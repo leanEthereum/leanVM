@@ -361,6 +361,12 @@ theorem astep_setAvail {c : ℕ} {i : EInstr} (he : ∀ fa, EntryOk Ψ Cl fa c i
   · exact he _
   · exact hA c' e h
 
+theorem astep_fileUnless (u : Bool) {c : ℕ} {i : EInstr} (he : ∀ fa, EntryOk Ψ Cl fa c i) (st : St) :
+    AStep Ψ Cl st (fileUnless u c i st) := by
+  cases u
+  · exact astep_setAvail he st
+  · exact AStep.refl st
+
 /-- A step of the emitter that keeps the scope's holding, by its kind. -/
 macro "astep" : tactic => `(tactic| first
   | exact AStep.refl _
@@ -522,13 +528,13 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
   cases a with
   | const d x =>
     show AStep Ψ Cl st (atConst X cl s d x st)
-    refine astep_cond _ (astep_need _ _ _) ((astep_put _ _).trans (astep_setAvail (fun _ h2 ↦ ?_) _))
+    refine astep_cond _ (astep_need _ _ _) ((astep_put _ _).trans (astep_fileUnless _ (fun _ h2 ↦ ?_) _))
     obtain ⟨h1, h3⟩ := w d List.mem_cons_self h2
     exact ⟨h1, h3.trans ((ha : σ d = x).trans (eq_imm_of_limbs rfl rfl))⟩
   | add d x y =>
     show AStep Ψ Cl st (atAdd X cl s d x y st)
     refine astep_cond _ (astep_need _ _ _) ?_
-    refine astep_cond _ (astep_put _ _) ((astep_put _ _).trans (astep_setAvail (fun _ hx hy hd ↦ ?_) _))
+    refine astep_cond _ (astep_put _ _) ((astep_put _ _).trans (astep_fileUnless _ (fun _ hx hy hd ↦ ?_) _))
     obtain ⟨cd, ed⟩ := w d (by simp [atomUses]) hd
     obtain ⟨cx, ex⟩ := w x (by simp [atomUses]) hx
     obtain ⟨cy, ey⟩ := w y (by simp [atomUses]) hy
@@ -536,7 +542,7 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
   | mul d x y =>
     show AStep Ψ Cl st (atMul X cl s d x y st)
     refine astep_cond _ (astep_need _ _ _) ?_
-    refine astep_cond _ (astep_put _ _) ((astep_put _ _).trans (astep_setAvail (fun _ _ hx hy hd ↦ ?_) _))
+    refine astep_cond _ (astep_put _ _) ((astep_put _ _).trans (astep_fileUnless _ (fun _ _ hx hy hd ↦ ?_) _))
     obtain ⟨cd, ed⟩ := w d (by simp [atomUses]) hd
     obtain ⟨cx, ex⟩ := w x (by simp [atomUses]) hx
     obtain ⟨cy, ey⟩ := w y (by simp [atomUses]) hy
@@ -1558,8 +1564,6 @@ theorem arms_step (ra ras : St × SC → St × SC) {a : List Core.Stmt} {as : Li
     · simp only [hx, ↓reduceIte] at he ⊢
       exact IH.2 he
 
-
-
 /-- The state an arm starts from (`aConsH`'s `sF`). -/
 def armF (sc0 : Scope) (ent : St) (first j : ℕ) (st : St) : St :=
   { fork sc0 ent st with tbl := (Nat.add first j, .pc st.pc) :: st.tbl }
@@ -1614,7 +1618,6 @@ theorem armsOk_cons {a : List Core.Stmt} {as : List (List Core.Stmt)}
       fun st r Ψ0 Cl0 hok hg hh ↦ has first jn one fpc nx sc0 ent c0 xv (Nat.succ k) st r Ψ0 Cl0 hok hg hh⟩, e2,
       hk.grows⟩
     rw [walkAH_fst]; exact (adv_walkA X cl fs np as first jn one fpc nx sc0 ent (Nat.succ k) p.1 hm).1.gr
-
 
 /-- **A `match`**: its site checked, its selector named, then the arms from the header's companion;
 the companion after keeps the path's arm's values and claims, the branch point's scope and loads. -/
@@ -1683,7 +1686,6 @@ theorem pathOk_match (hnf : NoFail fin) (x : V) (arms : List (List Core.Stmt))
     all_goals first
       | exact fun _ hg ↦ absurd (push_fail_false hg hnf) id
       | exact out _ _ rfl (Keeps.grows ⟨rfl, rfl⟩)
-
 
 mutual
 /-- **Every block passes on its path.** -/
@@ -2108,8 +2110,6 @@ variable {q : SQ} {cl : Core.V → ℕ} {rd : Core.Reader} {σ : Core.Val} {fin 
 
 /-- The companion before the parameters are named (`c0Of`'s). -/
 def base (q : SQ) : SC := ⟨0, Nat.shiftLeft q.statK 64, .nil, true, false⟩
-
-theorem c0Of_eq (cf : Core.Fn) : c0Of q cl cf = nmL q cl cf.params (base q) := rfl
 
 /-- **The sharing walk's conclusion on a returning path**, from a start where the invariant holds:
 every value the path names, the parameters first, holds its cell's word, and the start's claimed

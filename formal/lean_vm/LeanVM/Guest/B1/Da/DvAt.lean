@@ -159,7 +159,6 @@ theorem dvK_holds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
         .n (val% «da_verify» "s10#2[3]"), .n (val% «da_verify» "s10#2[4]")] [.n (val% «da_verify» "commitment[0]"), .n (val% «da_verify» "commitment[1]")] false false)) :=
   holds_of_good (dvK_good (rd := rd) r L z q bw bb c0 c1 tb) trivial
 
-set_option maxRecDepth 20000 in
 /-- **`da_verify`'s statements hold** on its valuation, the count table read. -/
 theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ)
     (hload : LoadHolds rd (gen ^ tb * gen ^ r) 0 (word r 0)) :
@@ -176,7 +175,6 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
     | exact hload
     | exact ⟨by rw [word_one]; exact one_add_gen_isInK _, fun _ => True.intro⟩
 
-set_option maxRecDepth 20000 in
 /-- `da_verify` dispatches nothing. -/
 theorem dv_dispOk (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × ℕ) (bw bb : ℕ) (c0 c1 : E) (tb : ℕ) :
     ∀ st ∈ dvP, B1.DispOk (Val.ofArgs (dvVals r L z q bw bb c0 c1 tb)) st := by
@@ -230,7 +228,6 @@ theorem kidsAt_outsL : ∀ (ks : List KidD) (prev outs : List (List E × Layout)
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-set_option maxRecDepth 20000 in
 /-- **`da_verify` is complete, placed, by a tree of its honest shape exposing the hinted words, within `dvB`**, on
 `r` blobs of cells `syms` orthogonal to the dual codeword of `z`, padded to `2^L = LeanDa.maxRows`, its count table at
 `g^tb` in the layout `Lin` it reads; its blobs by trees of their honest shape. -/

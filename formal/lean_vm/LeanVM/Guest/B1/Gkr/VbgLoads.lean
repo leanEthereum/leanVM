@@ -65,43 +65,42 @@ theorem vbg_ptrs (hσ : σ = B1.Val.ofArgs (ev rd W args vbgEvL))
     rw [hσ]; exact ev_params rd W (by rw [hl]; exact hc') (by rw [hl]; exact hi)
   have e5 : σ (.n (val% «verify_bus_gkr» "cursor@1")) = cur := by rw [par 5 (by decide), hargs]; simp [hcl]
   have e6 : σ (.n (val% «verify_bus_gkr» "g_bus_mu")) = gen ^ depth := by rw [par 6 (by decide), hargs]; simp [hcl]
-  have g : ∀ n (a : Atom), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
-      fixNe (.atom a) = .atom a → Good rd vbgS W σ a :=
-    fun n a h hf ↦ vb_good hG n a h hf
-  have mul : ∀ n d x y : ℕ, stmtsEqb [.atom (.mul (.n d) (.n x) (.n y))] ((vbgBody.drop n).take 1)
-      = true → x < d → y < d → σ (.n d) = σ (.n x) * σ (.n y) :=
-    fun n d x y h hx hy ↦ good_mul (g n _ h rfl) hx hy
+  have g : ∀ n (a : Atom), atOf vbgAts n = some a → Good rd vbgS W σ a :=
+    fun n _ h ↦ vb_goodAt hG n h
+  have mul : ∀ n d x y : ℕ, atOf vbgAts n = some (.mul (.n d) (.n x) (.n y)) → x < d → y < d →
+      σ (.n d) = σ (.n x) * σ (.n y) :=
+    fun n d x y h hx hy ↦ good_mul (g n _ h) hx hy
   have c10 : σ (.n (val% «verify_bus_gkr» "layers~0")) = gen ^ 2 := by
-    rw [← tb_word_four]; exact g 0 (.const (.n (val% «verify_bus_gkr» "layers~0")) (word 4 0)) (by decide +kernel) rfl
-  have m11 := mul 1 11 6 10 (by decide +kernel) (by decide) (by decide)
-  have m12 := mul 2 12 11 11 (by decide +kernel) (by decide) (by decide)
-  have m13 := mul 3 13 12 12 (by decide +kernel) (by decide) (by decide)
-  have m14 := mul 4 14 13 11 (by decide +kernel) (by decide) (by decide)
-  have m15 := mul 5 15 14 14 (by decide +kernel) (by decide) (by decide)
-  have al : ∀ n (a : Atom) (d : ℕ), stmtsEqb [.atom a] ((vbgBody.drop n).take 1) = true →
-      fixNe (.atom a) = .atom a → Good rd vbgS W σ a = (σ (.n d) = W d) → σ (.n d) = W d :=
-    fun n a d h hf e ↦ e ▸ g n a h hf
+    rw [← tb_word_four]; exact g 0 (.const (.n (val% «verify_bus_gkr» "layers~0")) (word 4 0)) rfl
+  have m11 := mul 1 11 6 10 rfl (by decide) (by decide)
+  have m12 := mul 2 12 11 11 rfl (by decide) (by decide)
+  have m13 := mul 3 13 12 12 rfl (by decide) (by decide)
+  have m14 := mul 4 14 13 11 rfl (by decide) (by decide)
+  have m15 := mul 5 15 14 14 rfl (by decide) (by decide)
+  have al : ∀ n (a : Atom) (d : ℕ), atOf vbgAts n = some a →
+      Good rd vbgS W σ a = (σ (.n d) = W d) → σ (.n d) = W d :=
+    fun n a d h e ↦ e ▸ g n a h
   have e16 : σ (.n (val% «verify_bus_gkr» "layers")) = layers := by
-    rw [al 6 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "layers~5")))) (val% «verify_bus_gkr» "layers") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 6 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "layers")) (.n (val% «verify_bus_gkr» "layers~5")))) (val% «verify_bus_gkr» "layers") rfl rfl, hW]; simp [vbgW]
   have e17 : σ (.n (val% «verify_bus_gkr» "gkr_sizes")) = sizes := by
-    rw [al 7 (.hint (.alloc (.n (val% «verify_bus_gkr» "gkr_sizes")) 66)) (val% «verify_bus_gkr» "gkr_sizes") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 7 (.hint (.alloc (.n (val% «verify_bus_gkr» "gkr_sizes")) 66)) (val% «verify_bus_gkr» "gkr_sizes") rfl rfl, hW]; simp [vbgW]
   have e90 : σ (.n (val% «verify_bus_gkr» "rounds")) = rounds := by
-    rw [al 144 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "rounds")) (.n (val% «verify_bus_gkr» "rounds~1")))) (val% «verify_bus_gkr» "rounds") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 144 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "rounds")) (.n (val% «verify_bus_gkr» "rounds~1")))) (val% «verify_bus_gkr» "rounds") rfl rfl, hW]; simp [vbgW]
   have e93 : σ (.n (val% «verify_bus_gkr» "gkr_pts")) = rows := by
-    rw [al 147 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "gkr_pts~1")))) (val% «verify_bus_gkr» "gkr_pts") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 147 (.hint (.allocDyn (.n (val% «verify_bus_gkr» "gkr_pts")) (.n (val% «verify_bus_gkr» "gkr_pts~1")))) (val% «verify_bus_gkr» "gkr_pts") rfl rfl, hW]; simp [vbgW]
   have e134 : σ (.n (val% «verify_bus_gkr» "depth_odd")) = odd := by
-    rw [al 176 (.hint (.alloc (.n (val% «verify_bus_gkr» "depth_odd")) 33)) (val% «verify_bus_gkr» "depth_odd") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 176 (.hint (.alloc (.n (val% «verify_bus_gkr» "depth_odd")) 33)) (val% «verify_bus_gkr» "depth_odd") rfl rfl, hW]; simp [vbgW]
   have e136 : σ (.n (val% «verify_bus_gkr» "four_bounds")) = bnd := by
-    rw [al 179 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_bounds")) 33)) (val% «verify_bus_gkr» "four_bounds") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 179 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_bounds")) 33)) (val% «verify_bus_gkr» "four_bounds") rfl rfl, hW]; simp [vbgW]
   have e137 : σ (.n (val% «verify_bus_gkr» "four_rem")) = rem := by
-    rw [al 180 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_rem")) 33)) (val% «verify_bus_gkr» "four_rem") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
+    rw [al 180 (.hint (.alloc (.n (val% «verify_bus_gkr» "four_rem")) 33)) (val% «verify_bus_gkr» "four_rem") rfl rfl, hW]; simp [vbgW]
   have e494 : σ (.n (val% «verify_bus_gkr» "leaves")) = vals := by
-    rw [al 418 (.hint (.alloc (.n (val% «verify_bus_gkr» "leaves")) 3)) (val% «verify_bus_gkr» "leaves") (by decide +kernel) rfl rfl, hW]; simp [vbgW]
-  have m236 := mul 377 (val% «verify_bus_gkr» "odd_g~0") (val% «verify_bus_gkr» "depth_odd") 6 (by decide +kernel) (by decide) (by decide)
-  have m466 := mul 389 (val% «verify_bus_gkr» "n_four~0") (val% «verify_bus_gkr» "four_bounds") 6 (by decide +kernel) (by decide) (by decide)
-  have m468 := mul 391 (val% «verify_bus_gkr» "rem_g~0") (val% «verify_bus_gkr» "four_rem") 6 (by decide +kernel) (by decide) (by decide)
-  have m88 := mul 142 (val% «verify_bus_gkr» "rounds~0") (val% «verify_bus_gkr» "gkr_sizes") 6 (by decide +kernel) (by decide) (by decide)
-  have m91 := mul 145 (val% «verify_bus_gkr» "gkr_pts~0") (val% «verify_bus_gkr» "gkr_sizes") 6 (by decide +kernel) (by decide) (by decide)
+    rw [al 418 (.hint (.alloc (.n (val% «verify_bus_gkr» "leaves")) 3)) (val% «verify_bus_gkr» "leaves") rfl rfl, hW]; simp [vbgW]
+  have m236 := mul 377 (val% «verify_bus_gkr» "odd_g~0") (val% «verify_bus_gkr» "depth_odd") 6 rfl (by decide) (by decide)
+  have m466 := mul 389 (val% «verify_bus_gkr» "n_four~0") (val% «verify_bus_gkr» "four_bounds") 6 rfl (by decide) (by decide)
+  have m468 := mul 391 (val% «verify_bus_gkr» "rem_g~0") (val% «verify_bus_gkr» "four_rem") 6 rfl (by decide) (by decide)
+  have m88 := mul 142 (val% «verify_bus_gkr» "rounds~0") (val% «verify_bus_gkr» "gkr_sizes") 6 rfl (by decide) (by decide)
+  have m91 := mul 145 (val% «verify_bus_gkr» "gkr_pts~0") (val% «verify_bus_gkr» "gkr_sizes") 6 rfl (by decide) (by decide)
   refine ⟨e5, e6, ?_, e16, e90, e93, e134, e136, e137, by rw [m236, e134, e6], by rw [m466, e136, e6],
     by rw [m468, e137, e6], e494, e17, by rw [m88, e17, e6], by rw [m91, e17, e6]⟩
   rw [m15, m14, m13, m12, m11, e6, c10, ← pow_add, ← pow_add, ← pow_add, ← pow_add, ← pow_add]

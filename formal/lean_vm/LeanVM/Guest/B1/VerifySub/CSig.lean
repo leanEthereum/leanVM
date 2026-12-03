@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.C.Body
 public import LeanVM.Guest.B1.VerifySub.H.Outs
-public import LeanVM.Guest.B1.VerifySub.H.Own
 public import LeanVM.Guest.B1.VerifySub.H.Lin
 public import LeanVM.Guest.B1.VerifySub.H.KFacts
 public import LeanVM.Guest.B1.VerifySub.H.KidsB

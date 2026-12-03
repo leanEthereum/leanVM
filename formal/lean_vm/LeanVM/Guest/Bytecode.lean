@@ -11,6 +11,7 @@ public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.Bytecode
 import LeanVM.Guest.Fast.Assemble
+import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
 public import LeanVM.Guest.FunctionTable
@@ -48,11 +49,37 @@ def guestArray : LeanIsaProgram := assembleArray Data.functions 19 (by decide)
 theorem functions_consecutive : consecutive 0 Data.functions Data.codeLen = true := by
   decide +kernel
 
+/-- `toLeanIsaInstruction` by the recursor, its operands and immediates in the statement's own
+terms (`Data.a`, `Data.k`): the kernel's comparison of the blocks (`blocks_eq`) unfolds the
+instruction once and meets the statement's terms as written. -/
+private noncomputable def toIsaR (i : OffsetInstruction) : LeanIsaInstruction :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ LeanIsaInstruction) i
+    (fun a b c ↦ .xor (Data.a a) (Data.a b) (Data.a c))
+    (fun a b c ↦ .mulNative (Data.a a) (Data.a b) (Data.a c))
+    (fun o k0 k1 ↦ .setConstant (Data.a o) (Data.k k0 k1))
+    (fun a b c mode ↦ .deref (Data.a a) (Data.a b) (Data.a c) mode)
+    (fun a b c ↦ .jump (Data.a a) (Data.a b) (Data.a c))
+    (fun m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells ↦
+      .keccak ![Data.a m0, Data.a m1, Data.a m2, Data.a m3] (Data.a tail) (Data.a b8) (Data.a cap)
+        (Data.a out) inOdd outOdd outCells)
+
+private theorem toIsaR_eq : toIsaR = OffsetInstruction.toLeanIsaInstruction := by
+  funext i
+  cases i <;> rfl
+
 /-- The statement's blocks are the function table's chunks in layout order, in ISA form (by the
 kernel alone: the elaborator's unifier recurses once per block; the kernel only unfolds the
 statement's instructions, never a power of `g`). -/
-kernel_rfl blocks_eq : Data.blocks =
-    (Data.functions.flatMap (·.chunks)).map (·.map OffsetInstruction.toLeanIsaInstruction)
+private kernel_rfl blocks_eqR : Data.blocks =
+    B2C.mapR (B2C.mapR toIsaR) (Data.functions.flatMap (·.chunks))
+
+/-- **The statement's blocks are the function table's chunks in layout order**, each instruction in
+ISA form. -/
+theorem blocks_eq : Data.blocks =
+    (Data.functions.flatMap (·.chunks)).map (·.map OffsetInstruction.toLeanIsaInstruction) := by
+  rw [blocks_eqR, toIsaR_eq, B2C.mapR_eq,
+    show B2C.mapR OffsetInstruction.toLeanIsaInstruction = (·.map OffsetInstruction.toLeanIsaInstruction) from
+      funext (B2C.mapR_eq _)]
 
 private theorem toArray_getD {α : Type} (l : List α) (n : ℕ) (d : α) : l.toArray.getD n d = l.getD n d := by
   simp [Array.getD, List.getD_eq_getElem?_getD]

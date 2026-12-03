@@ -90,7 +90,7 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   | lvl, lv, [], [level], st, ws, recs, R, root, hok, hin, hA, hT => by
     obtain ⟨hF, hcal⟩ := hok
     simp only [osLevels, List.append_nil] at hA hT
-    obtain ⟨xs, gs, fold, T, hxl, hrd, hgl, hfl, hTl, hrun, hfm, hTr, lg, hmT, e, hre, hrt⟩ :=
+    have ⟨xs, gs, fold, T, hxl, hrd, hgl, hfl, hTl, hrun, hfm, hTr, lg, hmT, e, hre, hrt⟩ :=
       osLevelLast_sound hU hle hwt hF hcal hin hA hT lane
     refine ⟨xs, [], gs, fold, T, R, by simp [hxl, lvsWords], hrd, ?_, rfl,
       fun i hi ↦ absurd hi (by simp), hin.recF, by simp [hgl, lvsFolds], ?_, hfm, hfl, hTr, hTl,
@@ -114,9 +114,9 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     rw [osLevels_cons] at hA
     rw [osLevels_cons_snd] at hT ⊢
     rw [allOk_append] at hA
-    obtain ⟨xs1, ws1, r, root', hxl1, hrd1, hrun1, hin1, hrec, hcur1, ⟨gs1, hgs1, hgl1⟩, e1, hre1, hrt1⟩ :=
+    have ⟨xs1, ws1, r, root', hxl1, hrd1, hrun1, hin1, hrec, hcur1, ⟨gs1, hgs1, hgl1⟩, e1, hre1, hrt1⟩ :=
       osLevelMid_sound hU hle hwt hF hcal hin hA.1
-    obtain ⟨xs2, recs', gs2, fold, T, R', hxl2, hrd2, hrun2, hrl, hrecs, -, hgl2, hfch, hfm,
+    have ⟨xs2, recs', gs2, fold, T, R', hxl2, hrd2, hrun2, hrl, hrecs, _, hgl2, hfch, hfm,
       hfl, hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
       osLevels_sound hU hle hwt lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2 ws1
         (recs ++ [r]) _ root' hrest hin1 hA.2 hT

@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Place.OsKids
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.StmtsAppend
+meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -463,7 +464,9 @@ theorem osFinishA_callSF (σ : Val) (c : OsCfg) (st : OsSt) (tch : ℕ) :
 /-! ## The body's frames -/
 
 theorem osHead_callSF (σ : Val) (c : OsCfg) : (osHead c).1.filterMap (Stmt.callSF σ) = [] :=
-  callSF_atoms σ _ rfl
+  -- the head's statements are atoms whatever `c`: the kernel checks it, the elaborator's `rfl`
+  -- unfolds the template far more slowly
+  callSF_atoms σ _ (show (osHead c).1.all atomS = true by kernel_rfl)
 
 /-- The closing rounds' statements. -/
 def osTlA (c : OsCfg) : List Stmt := (osTail c (osLevels c 0 c.levels (osHead c).2).2).1

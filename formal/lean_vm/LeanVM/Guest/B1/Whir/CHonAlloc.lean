@@ -115,8 +115,8 @@ def lvAllocsV (c : OsCfg) (l : ℕ) : List (V × (ℕ ⊕ V)) :=
 /-- The head's allocations: nine buffers sized by the value before each, `pos_totals`, the positions'
 two sized by the rate's total. -/
 def headAllocsV : List (V × (ℕ ⊕ V)) :=
-  (List.range 9).map (fun i ↦ (.n (12 + 2 * i), .inr (.n (11 + 2 * i)))) ++
-    [(.n osPosTab, .inl ligNRates), (.n osQpos, .inr (.n (31 + ligNRates))),
+  (List.range 9).map (fun i ↦ (V.n (12 + 2 * i), Sum.inr (V.n (11 + 2 * i)))) ++
+    [(V.n osPosTab, Sum.inl ligNRates), (.n osQpos, .inr (.n (31 + ligNRates))),
       (.n osQbp, .inr (.n (31 + ligNRates)))]
 
 /-- **The body's allocation statements and sizes at a configuration.** -/

@@ -22,7 +22,7 @@ import LeanVM.Guest.Data.ValNames.«main»
 import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
-# `main` and `aggregate_claims`: meanings (TRIAGE G #96, #97)
+# `main` and `aggregate_claims`: meanings
 
 **`aggregate_claims`**: from the batching iv (`AGG_SEED_*`), the duplex sponge
 absorbs the children's count and every child's words, checks the proof of work on the hinted
@@ -102,7 +102,7 @@ def deferOfCells (cs : List E) : BytecodeClaim := ⟨cs.take bytecodeVars, cs.ge
 /-- A proof's claim on the bytecode of its `24` cells (`defer_out`). -/
 def fixedOfCells (cs : List E) : BytecodeClaim := ⟨cs.take bytecodeVars, cs.getD bytecodeVars 0⟩
 
-/-! ## `aggregate_claims` (TRIAGE #97) -/
+/-! ## `aggregate_claims` -/
 
 /-- **Child `c`'s words in memory**: its public input's two cells at `child_pi · g^(2c)`, its
 proof's claim at `child_fresh · g^(24c)`, its statement's deferred claim at

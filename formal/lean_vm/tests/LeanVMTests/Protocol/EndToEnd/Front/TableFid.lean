@@ -164,13 +164,15 @@ def eOf (t : Fin 6) : Fin (width (opIdx t)) → E := fun i ↦ yE * (i.val : E) 
 
 /-- The verifier's flushes of a side, evaluated at `eOf t`. -/
 def refVals (t : Fin 6) (side : Side) : List (List E) :=
+  let r := rowE (eOf t)
   (Complete.refSide t side).map fun coords ↦
-    (List.range 16).map fun k ↦ (coords.getD k {}).evaluate (rowE (eOf t))
+    (List.range 16).map fun k ↦ (coords.getD k {}).evaluate r
 
 /-- The instance's flushes of a side, evaluated at `eOf t`. -/
 def instVals (t : Fin 6) (side : Side) : List (List E) :=
+  let r := eOf t
   ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = side)).map
-    fun f ↦ f.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) (eOf t)
+    fun f ↦ f.2.toList.map fun P ↦ P.eval₂ (algebraMap K E) r
 
 #guard refVals 3 .push == instVals 3 .push
 #guard refVals 3 .pull == instVals 3 .pull

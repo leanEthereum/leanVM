@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Common.Find
 
 /-!
-# `sumcheck_round4` (TRIAGE #30)
+# `sumcheck_round4`
 
 `sumcheck_round4` is inlined into its caller: the record's capacity loaded, the three stream words
 read and absorbed, the permutation (`fs_grind_squeeze` at zero bits), the capacity stored into the

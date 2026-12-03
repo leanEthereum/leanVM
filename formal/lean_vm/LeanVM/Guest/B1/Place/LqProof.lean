@@ -143,7 +143,6 @@ instance (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     unfold LqFacts LqFactsK lqOqS lqOqN
     rw [oqEntry_name_iff', oqShapeOf_oqName]
 
-set_option maxRecDepth 100000 in
 /-- **Every entry of `lqTable` has its facts**, by the kernel. -/
 theorem lqTable_facts : ∀ e ∈ lqTable,
     LqFacts e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1

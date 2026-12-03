@@ -32,7 +32,6 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-! ## The pure digests -/
 
-set_option maxRecDepth 100000 in
 theorem sd_pure : coreProgram.PureIn [fn_idx% «statement_digest»] := by
   intro g hg fn hf
   rw [List.mem_singleton] at hg

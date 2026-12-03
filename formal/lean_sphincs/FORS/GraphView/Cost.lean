@@ -840,6 +840,19 @@ instance (D : Type) : HonestInputs D D := ⟨id⟩
 
 abbrev SourceCostSpec (D R ι : Type) (H : Type := Empty) :=
   HiddenRows.SourceSpec D R ι + ((Nat →ₒ Unit) + (H →ₒ R))
+
+/-! The lifts into `SourceCostSpec`, found once here: a search for them otherwise tries the
+chains of `MonadLift`s through the sum's sub-specs at every lift. -/
+
+omit [Params] in
+instance liftProbCost {D R ι H : Type} : MonadLiftT ProbComp (OracleComp (SourceCostSpec D R ι H)) :=
+  inferInstance
+
+omit [Params] in
+instance liftHashCost {D R ι H : Type} :
+    MonadLiftT (OracleComp (D →ₒ R)) (OracleComp (SourceCostSpec D R ι H)) :=
+  inferInstance
+
 abbrev Entry (D : Type) := D ⊕ Nat
 
 def sourceCost {D R ι H : Type} : (SourceCostSpec D R ι H).Domain → Nat
@@ -1542,7 +1555,7 @@ noncomputable def programCache (base : QueryCache HashSpec) (seed : MasterSeed)
 
 theorem programCache_parameter (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material) :
     programCache base seed material (parameterInput seed) = some (parameterOutput material) := by
-  simp [programCache]
+  rw [programCache, QueryCache.ofFn_apply, ite_eq_left rfl]
 
 theorem programCache_prf (base : QueryCache HashSpec) (seed : MasterSeed) (material : Material) :
     programCache base seed material (prfInput seed) = some (prf material) := by
@@ -4140,9 +4153,11 @@ instance coordinateFintype : Fintype Coordinate where
       Coordinate.chain x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf × Fin 2 =>
       Coordinate.fors x.1 x.2.1 x.2.2.1 x.2.2.2)
-  complete := by
-    intro p
-    cases p <;> simp
+  complete
+    | .chain lay tree leaf chainIdx position => Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (lay, tree, leaf, chainIdx, position)))
+    | .fors index κ leaf position => Finset.mem_union_right _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (index, κ, leaf, position)))
 
 inductive Address where
   | chain (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chainIdx : ChainIndex)
@@ -4155,9 +4170,11 @@ instance addressFintype : Fintype Address where
     (Finset.univ.image fun x : Layer × TreeIndex × LeafIndex × ChainIndex × ChainStep =>
       Address.chain x.1 x.2.1 x.2.2.1 x.2.2.2.1 x.2.2.2.2) ∪
     (Finset.univ.image fun x : Index × FTree × FLeaf => Address.fleaf x.1 x.2.1 x.2.2)
-  complete := by
-    intro p
-    cases p <;> simp
+  complete
+    | .chain lay tree leaf chainIdx step => Finset.mem_union_left _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (lay, tree, leaf, chainIdx, step)))
+    | .fleaf index κ leaf => Finset.mem_union_right _
+        (Finset.mem_image_of_mem _ (Finset.mem_univ (index, κ, leaf)))
 
 def Address.position : Address → Position
   | .chain lay tree leaf chainIdx step => .chain lay tree leaf chainIdx step
@@ -4702,12 +4719,19 @@ noncomputable def stoppedStep {α : Type} (model : HiddenRows.Model D R A ι) (t
           else ordinary
 
 /-- Actual programmed row evaluation uses the real canonical successor. All noncanonical
-inputs use the actual lazy outside cache, and a hidden input match stops before exposure. -/
-noncomputable def stopped {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest)
+inputs use the actual lazy outside cache, and a hidden input match stops before exposure.
+Irreducible: it is read through its equations, and an elaborator that puts a hypothesis on its
+support in weak head normal form would otherwise run the computation. -/
+@[irreducible] noncomputable def stopped {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest)
     (computation : OracleComp (HiddenRows.SourceSpec D R ι) α) :
     HiddenReveal.Knowledge ι → Cache D R → ProbComp (Option (α × Cache D R)) :=
   OracleComp.construct (fun value _ cache => pure (some (value, cache)))
     (fun input _ next => stoppedStep model table input next) computation
+
+theorem stopped_pure {α : Type} (model : HiddenRows.Model D R A ι) (table : ι → Digest) (value : α)
+    (known : HiddenReveal.Knowledge ι) (cache : Cache D R) :
+    stopped model table (pure value) known cache = pure (some (value, cache)) := by
+  unfold stopped; rfl
 
 noncomputable def stoppedExperiment {α : Type} (model : HiddenRows.Model D R A ι)
     (computation : OracleComp (HiddenRows.SourceSpec D R ι) α)

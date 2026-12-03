@@ -19,6 +19,10 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 @[expose] public section
 
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure BF64.powTwoPow := fun _ k ↦ k
+
 ram_compile hatTableC := LeanVM.Prover.hatTable
 
 ram_compile derivConstsC := derivConsts

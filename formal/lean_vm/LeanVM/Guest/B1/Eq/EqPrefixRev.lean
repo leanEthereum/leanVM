@@ -13,7 +13,7 @@ import LeanVM.Guest.Data.ValNames.«eq_prefix_run_rev__L»
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.StmtsAppend
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

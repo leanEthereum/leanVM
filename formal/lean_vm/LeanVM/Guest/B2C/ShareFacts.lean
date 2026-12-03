@@ -63,7 +63,6 @@ theorem testBit_lor' (x y i : ℕ) : (Nat.lor x y).testBit i = (x.testBit i || y
 theorem testBit_land' (x y i : ℕ) : (Nat.land x y).testBit i = (x.testBit i && y.testBit i) :=
   Nat.testBit_and x y i
 
-
 /-! ## Keys -/
 
 /-- **What a key says** of an output word and its inputs' words: a sum (`0`), a product (`1`), a
@@ -87,45 +86,6 @@ theorem keccakOp_inj {k k' : Fin 13} {a b a' b' : Bool}
   unfold keccakOp at h
   cases a <;> cases b <;> cases a' <;> cases b' <;> simp at h <;>
     first | exact ⟨Fin.ext (by omega), rfl, rfl⟩ | omega
-
-theorem keyHolds_add {rd : Reader} {out a b : E} : KeyHolds rd out 0 [a, b] ↔ out = a + b := by
-  unfold KeyHolds
-  constructor
-  · rintro (⟨-, a', b', h, rfl⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨k, i, o, h, -⟩)
-    · simp only [List.cons.injEq, and_true] at h; rw [h.1, h.2]
-    · cases h
-    · omega
-    · have := keccakOp_lt k i o; omega
-  · exact fun h ↦ .inl ⟨rfl, a, b, rfl, h⟩
-
-theorem keyHolds_mul {rd : Reader} {out a b : E} : KeyHolds rd out 1 [a, b] ↔ out = a * b := by
-  unfold KeyHolds
-  constructor
-  · rintro (⟨h, -⟩ | ⟨-, a', b', h, rfl⟩ | ⟨h, -⟩ | ⟨k, i, o, h, -⟩)
-    · cases h
-    · simp only [List.cons.injEq, and_true] at h; rw [h.1, h.2]
-    · omega
-    · have := keccakOp_lt k i o; omega
-  · exact fun h ↦ .inr (.inl ⟨rfl, a, b, rfl, h⟩)
-
-theorem keyHolds_load {rd : Reader} {out p : E} {off : ℕ} :
-    KeyHolds rd out (off + 56) [p] ↔ LoadHolds rd p off out := by
-  unfold KeyHolds
-  constructor
-  · rintro (⟨h, -⟩ | ⟨h, -⟩ | ⟨-, p', h, hl⟩ | ⟨k, i, o, h, -⟩)
-    · omega
-    · omega
-    · simp only [List.cons.injEq, and_true] at h
-      rw [h, Nat.add_sub_cancel] at *
-      exact hl
-    · have := keccakOp_lt k i o; omega
-  · exact fun h ↦ .inr (.inr (.inl ⟨by omega, p, rfl, by rwa [Nat.add_sub_cancel]⟩))
-
-theorem keyHolds_keccak {rd : Reader} {out : E} {ins : List E} {k : Fin 13} {inOdd outOdd : Bool}
-    (output : Fin 13 → E) (h : KeccakCellsRelation (cells13 ins) inOdd output outOdd .all)
-    (ho : output k = out) :
-    KeyHolds rd out (keccakOp k inOdd outOdd) ins :=
-  .inr (.inr (.inr ⟨k, inOdd, outOdd, rfl, output, h, ho⟩))
 
 /-- `KECCAK`'s written cells are a function of the cells it reads. -/
 theorem keccakCells_output {input output output' : Fin 13 → E} {inOdd outOdd : Bool}
@@ -162,37 +122,6 @@ theorem KeyHolds.unique {rd : Reader} {x y : E} {op : ℕ} {ins : List E}
     · omega
     · obtain ⟨rfl, rfl, rfl⟩ := keccakOp_inj h
       rw [keccakCells_output hk hk']
-
-/-- A sum's and a product's inputs in either order. -/
-theorem keyHolds_keyCells {rd : Reader} {x : E} {Ψ : ℕ → E} (op : ℕ) (cs : List ℕ) :
-    KeyHolds rd x op ((keyCells op cs).map Ψ) ↔ KeyHolds rd x op (cs.map Ψ) := by
-  match op, cs with
-  | 0, [a, b] =>
-    simp only [keyCells]
-    cases Nat.ble a b <;> simp [keyHolds_add, add_comm]
-  | 1, [a, b] =>
-    simp only [keyCells]
-    cases Nat.ble a b <;> simp [keyHolds_mul, mul_comm]
-  | 0, [] => simp [keyCells]
-  | 0, [_] => simp [keyCells]
-  | 0, _ :: _ :: _ :: _ => simp [keyCells]
-  | 1, [] => simp [keyCells]
-  | 1, [_] => simp [keyCells]
-  | 1, _ :: _ :: _ :: _ => simp [keyCells]
-  | n + 2, cs => simp [keyCells]
-
-
-theorem mem_keyCells {c op : ℕ} {cs : List ℕ} : c ∈ keyCells op cs ↔ c ∈ cs := by
-  match op, cs with
-  | 0, [a, b] => simp only [keyCells]; cases Nat.ble a b <;> simp [or_comm]
-  | 1, [a, b] => simp only [keyCells]; cases Nat.ble a b <;> simp [or_comm]
-  | 0, [] => simp [keyCells]
-  | 0, [_] => simp [keyCells]
-  | 0, _ :: _ :: _ :: _ => simp [keyCells]
-  | 1, [] => simp [keyCells]
-  | 1, [_] => simp [keyCells]
-  | 1, _ :: _ :: _ :: _ => simp [keyCells]
-  | n + 2, cs => simp [keyCells]
 
 /-! ## Paths -/
 
@@ -364,21 +293,6 @@ theorem testBit_lor_l {x y c : ℕ} (h : x.testBit c = true) : (Nat.lor x y).tes
 
 theorem testBit_lor_r {x y c : ℕ} (h : y.testBit c = true) : (Nat.lor x y).testBit c = true := by
   rw [testBit_lor', h, Bool.or_true]
-
-theorem land_beq_iff (x y : ℕ) : Nat.beq (Nat.land x y) x = true ↔ ∀ i, x.testBit i → y.testBit i := by
-  rw [Nat.beq_eq]
-  constructor
-  · intro h i hi
-    rw [← h, testBit_land'] at hi
-    simp only [Bool.and_eq_true] at hi
-    exact hi.2
-  · intro h
-    apply Nat.eq_of_testBit_eq
-    intro i
-    rw [testBit_land']
-    cases hx : x.testBit i
-    · simp
-    · simp [h i hx]
 
 end Bits
 

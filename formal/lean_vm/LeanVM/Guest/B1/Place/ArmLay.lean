@@ -90,7 +90,7 @@ theorem lkA_mem {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout}
 /-- **A memory holding the callees' words holds the buffers** but `query_win_ptrs`. -/
 theorem osMemA_of_lk {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout}
     (hl : own.length = (osSizesL c).length) (hm : MemL rd (osLkA c b own Lin)) :
-    OsMemA rd c b own := fun _ hj hne ↦ hm _ (lkA_mem (Lin := Lin) hl hj hne)
+    OsMemA rd c b own := fun j hj hne ↦ hm (baseA c b j, own.getD j []) (lkA_mem (Lin := Lin) hl hj hne)
 
 theorem regionL_lkA_buf {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout}
     (hl : own.length = (osSizesL c).length) {j t : ℕ} (hj : j < (osSizesL c).length)

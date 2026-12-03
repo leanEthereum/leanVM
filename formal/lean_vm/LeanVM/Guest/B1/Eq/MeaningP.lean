@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
-# Multilinear primitives: meanings (TRIAGE G #25-29)
+# Multilinear primitives: meanings
 
 For each function of the guest (`lean_ethereum.py`, G below) its meaning
 on its argument and return words, and `…_Spec`, the statement that its core IR relation is that
@@ -38,7 +38,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-! ## `eq_prefix_run`, `eq_prefix_chain` (TRIAGE #25, #26) -/
+/-! ## `eq_prefix_run`, `eq_prefix_chain` -/
 
 /-- The prefix product `seed · Π_{k<j} (as[k] + bs[k])`, left to right. -/
 def prefixProd (seed : E) (as bs : List E) (j : ℕ) : E :=
@@ -88,7 +88,7 @@ def eq_prefix_chain_SpecP (P : Program) : Prop :=
   ∀ (rd : Reader) (args rets : List E),
     P.Rel rd fn_idx% «eq_prefix_chain» args rets ↔ MeaningEqPrefixChain rd args rets
 
-/-! ## `plus_one_run` (TRIAGE #27) -/
+/-! ## `plus_one_run` -/
 
 /-- **`plus_one_run(out, src, n)`**: `out[k] = 1 + src[k]`, `k < n`; it returns `0`. -/
 def MeaningPlusOneRun (n : ℕ) (rd : Reader) : List E → List E → Prop
@@ -114,7 +114,7 @@ def plus_one_run_SpecP (P : Program) : Prop :=
     P.Rel rd (plusOneRunNames.getD n 0) args rets ↔
       MeaningPlusOneRun n rd args rets
 
-/-! ## `rs_eq_run` (TRIAGE #28) -/
+/-! ## `rs_eq_run` -/
 
 /-- Row entry `k` after the coordinates `i < j`: `c · Π_{i<j} (z_i^(2^k) + p_i)`, left to right
 (`p_i = 1 + r'_i`, the factor `1 + r_i^(2^k) + r'_i` of `ringWeight`). -/
@@ -159,7 +159,7 @@ def MeaningRsEqRun (rd : Reader) : List E → List E → Prop
         rets = [chain * gen ^ (64 * ((count + 7) / 8))]
   | _, _ => False
 
-/-! ## `fold_final_msg` (TRIAGE #29) -/
+/-! ## `fold_final_msg` -/
 
 /-- **`fold_final_msg(msg, point, n)`**: the `2^n` words at `msg` folded at the `n` words at
 `point`: `multilinearEval`. -/

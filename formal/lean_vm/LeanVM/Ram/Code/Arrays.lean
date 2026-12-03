@@ -55,6 +55,7 @@ theorem fill_spec {s : State} {p δ n w H : ℕ}
         s₂.m rE = δ + n ∧ s₂.m rB = w ∧ s₂.m rOne = 1 ∧
         (∀ k, k < j + 1 → s₂.m (δ + k) = w) ∧
         (∀ x, x ≠ rD → x ≠ rC → x ≠ rT → x < δ ∨ δ + (j + 1) ≤ x → s₂.m x = s.m x) := by
+      code_norm hc
       rstep hc 7 a [hpc₁, hD₁, hE₁]
       rstep hc 8 1 []
       rstep hc 9 1 [hD₁, hE₁, hlt]
@@ -83,6 +84,7 @@ theorem fill_spec {s : State} {p δ n w H : ℕ}
     have hrun : RunsTo Q s₁ (a + 2) fun s₂ ↦ s₂.pc = p + 10 ∧
         (∀ k, k < n → s₂.m (δ + k) = w) ∧
         ∀ x, x ≠ rD → x ≠ rC → x ≠ rT → x < δ ∨ δ + n ≤ x → s₂.m x = s.m x := by
+      code_norm hc
       rstep hc 7 a [hpc₁, hD₁, hE₁]
       rstep hc 8 1 []
       rstep hc 9 1 [hD₁, hE₁, hge]
@@ -159,6 +161,7 @@ theorem ofList_round {s : State} {p h₀ n H : ℕ} {xs : List MachineValue}
       (∀ k u, xs[k]? = some u → k < j + 1 → ValRep L D s.m (s₂.m (h₀ + 1 + k)) u) ∧
       (∀ x, x ≠ rD → x ≠ rC → x ≠ rT → x ≠ rV → x ≠ rA → x < h₀ + 1 ∨ h₀ + 1 + (j + 1) ≤ x →
         s₂.m x = s.m x) := by
+    code_norm hc
     rstep hc 1 a [hpc₁, hA, hs1]
     rstep hc 2 1 []
     rstep hc 3 1 [hA, hs1]
@@ -231,6 +234,7 @@ theorem ofList_exit {s : State} {p h₀ n H : ℕ} {xs : List MachineValue}
       (∀ k u, xs[k]? = some u → ValRep L D s.m (s₂.m (h₀ + 1 + k)) u) ∧
       ∀ x, x ≠ rD → x ≠ rC → x ≠ rT → x ≠ rV → x ≠ rA → x < h₀ ∨ h₀ + 1 + n ≤ x →
         s₂.m x = s.m x := by
+    code_norm hc
     rstep hc 1 a [hpc₁, hA, hs0]
     rstep hc 2 1 []
     rstep hc 3 1 [hA, hs0]

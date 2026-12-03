@@ -24,7 +24,7 @@ registers with `Registers.final prog` at every step. Here the same search for a 
   `layoutLite layout` by `rfl`;
 * `candidateExecutionFastVec` (per stack) and `candidateRunner` (the tables built once, then a
   closure over the stacks), both equal to `candidateExecutionFast`
-  (`candidateExecutionFastVec_apply`, `candidateRunner_eq`).
+  (`candidateRunner_eq`).
 
 The extractor's finish (`finishL`, `Extraction/AS/Lite.lean`) runs `candidateRunner`, so the
 tables `powTable layout.logMemory`, `powTable prog.logSize` are built once, not once per stack.
@@ -199,21 +199,6 @@ step cap computed once per stack; `none` above `2^63` words, where no stack has 
     candidateExecutionVec memT codeT prog input layout fin cap q
   else none
 
-theorem candidateExecutionFastVec_apply (prog : LeanIsaProgram) (input : PublicInput)
-    (layout : Verifier.Layout) (q : Vector K (2 ^ layout.stackLog)) :
-    candidateExecutionFastVec prog input (layoutLite layout) q =
-      candidateExecutionFast prog input layout q := by
-  rw [candidateExecutionFast_eq]
-  unfold candidateExecutionFastVec
-  by_cases h : layout.logMemory < 64
-  · simp only [layoutLite_logMemory, stepCapLite_layoutLite, h, ↓reduceIte]
-    exact (candidateExecutionVec_eq (powTable layout.logMemory) (powTable prog.logSize) prog input
-      layout q).trans (candidateExecutionTable_eq h q)
-  · simp only [layoutLite_logMemory, h, ↓reduceIte]
-    have hl : maxLogMem < layout.logMemory := by unfold maxLogMem; omega
-    exact (candidateExecutionIn_eq_none (powIndex layout.logMemory) (powIndex prog.logSize) prog
-      input layout hl q).symm
-
 /-- **The search over the stacks**: the address tables, the final registers and the step cap
 built once, then a closure over the stacks. -/
 @[expose] def candidateRunner (prog : LeanIsaProgram) (input : PublicInput) (layout : LayoutLite) :
@@ -241,7 +226,6 @@ theorem candidateRunner_eq (prog : LeanIsaProgram) (input : PublicInput) (layout
     have hl : maxLogMem < layout.logMemory := by unfold maxLogMem; omega
     exact (candidateExecutionIn_eq_none (powIndex layout.logMemory) (powIndex prog.logSize) prog
       input layout hl q).symm
-
 
 /-- The runner's tables: the address tables, the final registers and the step cap, built once per
 layout (`none` above `2^63` words, where no stack has an execution). -/

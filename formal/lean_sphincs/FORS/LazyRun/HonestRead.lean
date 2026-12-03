@@ -1978,6 +1978,10 @@ theorem interp_bind {α β : Type} (first : OracleComp (SourceCostSpec D R ι H)
       · rw [pure_bind]
         rfl
 
+-- From here on `interp` is read through its equations: a hypothesis on the support of an
+-- interpreted run, put in weak head normal form when passed as an argument, would run it.
+attribute [irreducible] interp
+
 end FORS.Security.HiddenDebt
 end
 

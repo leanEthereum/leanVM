@@ -17,7 +17,7 @@ import LeanVM.Guest.StmtsAppend
 
 `stepCore s b`: step `s` but its call (`stepT = stepCore ++ stepTailT`). `stepKer`: what the
 kernel checks of it (the loads that are not stores, the residual loads' pointers), checked for the
-twelve steps in one evaluation in `VkCCK.lean` (`step_ker`).
+twelve steps in one evaluation in `VkCDK.lean` (`step_ker`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub

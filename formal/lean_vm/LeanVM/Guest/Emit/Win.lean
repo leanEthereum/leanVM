@@ -75,7 +75,6 @@ variable (o : List EInstr) (t : List (ℕ × Imm)) (st : St)
 
 theorem push_app (i : EInstr) : push i (st.app o t) = (push i st).app o t := rfl
 theorem need_app (b : Bool) (w : ℕ) : need b w (st.app o t) = (need b w st).app o t := by cases b <;> rfl
-theorem bad1_app : bad1 (st.app o t) = (bad1 st).app o t := rfl
 theorem freshW_app (c : ℕ) : freshW c (st.app o t) = (freshW c st).app o t := by
   unfold freshW; simp only [St.app_may]; cases has c <;> cases bit st.may c <;> rfl
 theorem rdC_app (c : ℕ) : rdC c (st.app o t) = (rdC c st).app o t := by
@@ -131,9 +130,13 @@ theorem put_app (o : List EInstr) (t : List (ℕ × Imm)) (i : EInstr) (st : St)
 theorem setAvail_app (o : List EInstr) (t : List (ℕ × Imm)) (c : ℕ) (i : EInstr) (st : St) :
     setAvail c i (st.app o t) = (setAvail c i st).app o t := rfl
 
-theorem setConst_app (o : List EInstr) (t : List (ℕ × Imm)) (c k0 k1 : ℕ) (st : St) :
-    setConst c k0 k1 (st.app o t) = (setConst c k0 k1 st).app o t := by
-  unfold setConst; rw [put_app, setAvail_app]
+theorem fileUnless_app (o : List EInstr) (t : List (ℕ × Imm)) (u : Bool) (c : ℕ) (i : EInstr) (st : St) :
+    fileUnless u c i (st.app o t) = (fileUnless u c i st).app o t := by
+  cases u <;> rfl
+
+theorem setConst_app (o : List EInstr) (t : List (ℕ × Imm)) (u : Bool) (c k0 k1 : ℕ) (st : St) :
+    setConst u c k0 k1 (st.app o t) = (setConst u c k0 k1 st).app o t := by
+  unfold setConst; rw [put_app, fileUnless_app]
 
 theorem emitFa_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (src k p : ℕ) (st : St) :
     emitFa X src k p (st.app o t) = (emitFa X src k p st).app o t := by
@@ -146,7 +149,7 @@ theorem emitFa_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (src k p 
 theorem plumb1_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (p : Plumb) (st : St) :
     plumb1 X p (st.app o t) = (plumb1 X p st).app o t := by
   cases p with
-  | const c k0 k1 => exact setConst_app o t c k0 k1 st
+  | const c k0 k1 => exact setConst_app o t false c k0 k1 st
   | gp c e => simp only [plumb1, put_app, setAvail_app]
   | selfFp q c => simp only [plumb1, freshW_app, put_app]; rfl
   | fa src k p => exact emitFa_app o t X src k p st
@@ -177,10 +180,10 @@ theorem hintW_app (o : List EInstr) (t : List (ℕ × Imm)) (loc : Trie ℕ) (h 
     hintW loc h (st.app o t) = (hintW loc h st).app o t := by
   cases h <;> simp only [hintW, destW_app, freshL_app, freshW_app]
 
-theorem putArith_app (o : List EInstr) (t : List (ℕ × Imm)) (d : ℕ) (i : EInstr) (st : St) :
-    putArith d i (st.app o t) = (putArith d i st).app o t := by
+theorem putArith_app (o : List EInstr) (t : List (ℕ × Imm)) (u : Bool) (d : ℕ) (i : EInstr) (st : St) :
+    putArith u d i (st.app o t) = (putArith u d i st).app o t := by
   unfold putArith; simp only [St.app_must, St.app_sc]
-  cases bit st.must d && !idemNew st.sc d i <;> simp only [put_app, setAvail_app, Bool.cond_true, Bool.cond_false]
+  cases bit st.must d && !idemNew st.sc d i <;> simp only [put_app, fileUnless_app, Bool.cond_true, Bool.cond_false]
 
 theorem fileFa_app (o : List EInstr) (t : List (ℕ × Imm)) (p fpc r0 : ℕ) (st : St) :
     fileFa p fpc r0 (st.app o t) = (fileFa p fpc r0 st).app o t := by
@@ -499,7 +502,6 @@ theorem walkA_app (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) (o : List EInstr) (t 
     exact aCons_app o t X _ fs np first jn one fpc nx sc0 ent o' t' j a as _ _ _ (walkL_app X loc fs np o t a)
       (fun j st ↦ walkA_app X loc fs np o t as first jn one fpc nx sc0 ent o' t' j st) st
 end
-
 
 /-! ## Windows -/
 

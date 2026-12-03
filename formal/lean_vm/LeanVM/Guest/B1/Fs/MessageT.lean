@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«opening_message__L20_L1»
 import LeanVM.Guest.Data.ValNames.«opening_message__L36_L1»
 import LeanVM.Guest.Data.ValNames.«opening_message__L6_L1»
 import LeanVM.Guest.Data.ValNames.«opening_message__L8_L1»
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
 /-!
@@ -93,24 +93,24 @@ def omTail (n nonce : ℕ) : List Atom × ℕ × ℕ :=
   if nonce = 0 then
     if n - 4 * K = 4 then ([omKeccak K], omO K, e + 13)
     else
-      (padAs e ++ [.keccak ([.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (omW (4 * K + 1) + 1),
+      (padAs e ++ [Atom.keccak ([V.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (omW (4 * K + 1) + 1),
           .n (omW (4 * K + 1) + 2), .n (e + 1), .n (e + 2), .n (e + 3), .n (e + 4)] ++
           run5 (omCap K)) (run13 (e + 5)) false false], e + 5, e + 18)
   else if n - 4 * K = 4 then
-    ([omKeccak K, .load (.n (e + 13)) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 14)) (.n (e + 13)),
+    ([omKeccak K, Atom.load (.n (e + 13)) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 14)) (.n (e + 13)),
       .const (.n (e + 15)) (word 0 dsPowNonce)] ++ padAs (e + 16) ++
-      [.keccak ([.n (e + 14), .n (e + 15), .n (e + 17), .n (e + 17), .n (e + 17), .n (e + 18),
+      [Atom.keccak ([V.n (e + 14), .n (e + 15), .n (e + 17), .n (e + 17), .n (e + 17), .n (e + 18),
         .n (e + 19), .n (e + 20)] ++ run5 (e + 8)) (run13 (e + 21)) false false], e + 21, e + 34)
   else if n - 4 * K = 2 then
-    ([.load (.n e) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 1)) (.n e), .const (.n (e + 2)) (word 0 dsPowNonce),
+    ([Atom.load (.n e) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 1)) (.n e), .const (.n (e + 2)) (word 0 dsPowNonce),
       .const (.n (e + 3)) (word 0 0), .const (.n (e + 4)) (word 0 0)] ++
-      [.keccak ([.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (omW (4 * K + 1) + 1),
+      [Atom.keccak ([V.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (omW (4 * K + 1) + 1),
         .n (omW (4 * K + 1) + 2), .n (e + 1), .n (e + 2), .n (e + 3), .n (e + 4)] ++ run5 (omCap K))
         (run13 (e + 5)) false false], e + 5, e + 18)
   else
-    ([.load (.n e) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 1)) (.n e), .const (.n (e + 2)) (word 0 dsPowNonce)] ++
+    ([Atom.load (.n e) (.n (valf% «opening_message» "cursor")) n, .copy (.n (e + 1)) (.n e), .const (.n (e + 2)) (word 0 dsPowNonce)] ++
       padAs (e + 3) ++
-      [.keccak ([.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (e + 1), .n (e + 2), .n (e + 4),
+      [Atom.keccak ([V.n (omW (4 * K) + 1), .n (omW (4 * K) + 2), .n (e + 1), .n (e + 2), .n (e + 4),
         .n (e + 5), .n (e + 6), .n (e + 7)] ++ run5 (omCap K)) (run13 (e + 8)) false false],
       e + 8, e + 21)
 

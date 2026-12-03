@@ -135,6 +135,11 @@ def noCallSB : Stmt → Bool
   | .call .. | .callIf .. | .dispatch .. => false
   | _ => true
 
+/-- A statement that is no call sets up no frame. -/
+theorem callSF_eq_none_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) :
+    Stmt.callSF σ s = none := by
+  cases s <;> first | rfl | simp [noCallSB] at h
+
 theorem dispOk_of_noCall {σ : Val} {s : Stmt} (h : noCallSB s = true) : DispOk σ s := by
   cases s with
   | dispatch => simp [noCallSB] at h

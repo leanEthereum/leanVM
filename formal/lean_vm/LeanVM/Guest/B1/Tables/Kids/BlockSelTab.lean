@@ -120,8 +120,8 @@ theorem block_selector_tab_relIn {n : ℕ} (hn : n < 34) {rd : Reader} {R : ℕ 
   · exfalso
     obtain ⟨t, ht, -⟩ := List.mem_map.mp hc
     obtain ⟨s, hs, hst⟩ := List.mem_filterMap.mp ht
-    have := hnc s hs
-    cases s <;> simp_all [noCallSB, Stmt.callSF, Main.Stmt.callS]
+    rw [callSF_eq_none_of_noCall (hnc s hs)] at hst
+    exact nomatch hst
 
 end
 end LeanVM.Guest.B1.Tables

@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 
 /-!
-# The inline field-packing helpers (TRIAGE G #1-4)
+# The inline field-packing helpers
 
 * `splitLimbsT w b` (`split_limbs(w)`): the hinted low limb `b`, the derived high limb `b + 3`;
   `holds_splitLimbsT`: it holds exactly when the limbs are `w`'s limbs (`split_iff`).

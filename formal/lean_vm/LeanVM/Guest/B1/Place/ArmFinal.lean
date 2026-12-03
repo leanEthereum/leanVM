@@ -11,11 +11,10 @@ public import LeanVM.Guest.B1.Place.ArmLift
 public import LeanVM.Guest.B1.Place.LpProof
 public import LeanVM.Guest.B1.Place.LqProof
 public import LeanVM.Guest.B1.Place.LqBoundP
-public import LeanVM.Guest.B1.Place.OsMeanB
 public import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Place.LpE
 public import LeanVM.Guest.B1.Place.ArmNamedE
-public import LeanVM.Guest.B1.Place.Ls
+public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Place.LsTable
 
 /-!
@@ -63,7 +62,6 @@ def NamesOk (m : ℕ) : Prop :=
 
 instance (m : ℕ) : Decidable (NamesOk m) := by unfold NamesOk; infer_instance
 
-set_option maxRecDepth 100000 in
 theorem namesOk_all : ∀ m < osArms, NamesOk m := by decide +kernel
 
 /-- A named callee or a `level_queries` specialization is no `level_positions`, `level_residual` or

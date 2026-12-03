@@ -49,7 +49,7 @@ theorem inR_entry {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L)
   ⟨b + j + off, ptr_mul_gen_limb b j off, ⟨(b, ws), hq, by simp; omega, by simp; omega⟩⟩
 
 theorem memL_entry {rd : Reader} {L : Main.Layout} (h : MemL rd L) {b : ℕ} {ws : List E}
-    (hq : (b, ws) ∈ L) : ReadsAt rd (ptr b) ws := h _ hq
+    (hq : (b, ws) ∈ L) : ReadsAt rd (ptr b) ws := h (b, ws) hq
 
 /-- The window tables' words (`WinTabs`). -/
 def winTabWords : List E := (List.range (2 ^ winTabBits)).map eOfNat

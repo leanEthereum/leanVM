@@ -1,5 +1,7 @@
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.MulN
 
 /-!
 # Tests: the constraint statement
@@ -38,11 +40,11 @@ forty-four cells the run touches, decided in the kernel with the tables' reads, 
 untouched suffix, whose seed and finalize messages coincide because its finalize counts are `1`
 (`memCnt_of_ge`). The kernel evaluates a table's interactions through Clean's
 `Component.rowOperations` (`table_interactions_eq`), since `Component.operations` reaches them
-through `instantiate` and `toSubcircuit`, which the kernel does not unfold. The `KECCAK` table's
-and the bytecode block's sends, the costliest, are first put in the closed form of
-`keccak_sends_gen` and `bytecode_sends_gen` (`keccak_sends_closed`, `bytecode_sends_closed`), so
-that each decision reads them off the rows' fields instead of evaluating the row and the circuit
-again. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`), in the scalar form
+through `instantiate` and `toSubcircuit`, which the kernel does not unfold. Every table's
+sends are first put in the closed form of its `*_sends_gen` (`sends_closed`), so that each
+decision reads them off the rows' fields instead of evaluating the row and the circuit again, and
+their products of `K` on words (`K.mul_eq_ofBits_mulN`), which the kernel multiplies by native operations
+on `ℕ`. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`), in the scalar form
 the hash compiles to.
 
 **Rejections**, each the honest witness with one thing changed, are `StatementRejections.lean`.
@@ -547,12 +549,11 @@ sends, never the data. -/
 def sendsOver (t : Air.Flat.Table K) (d : ProverData K) : List (String × Array K) :=
   t.table.flatMap fun row ↦ rowSends t.component (Environment.fromArray row d)
 
-/-- The `KECCAK` table's sends, over any data, are its circuit's on the row. -/
-theorem kT_sendsOver (L : Vector K 25) (d : ProverData K) :
-    sendsOver (kT L) d =
-      rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (kRow L)) d) := by
-  simp only [sendsOver, kT, opT, ownTable, List.map_cons, List.map_nil, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil]
+/-- An opcode table's sends, over any data, are its circuit's on each row. -/
+theorem sendsOver_opT {Row : TypeMap} [ProvableType Row] (c : GeneralFormalCircuit K Row Registers)
+    (rows : List (Array K)) (hw hlen) (d : ProverData K) :
+    sendsOver (opT c rows hw hlen) d =
+      rows.flatMap fun row ↦ rowSends (opcodeComponent c) (Environment.fromArray row d) := rfl
 
 /-- A bytecode block row's sends, as `bytecode_sends_gen` gives them. -/
 def bcSendsOf (r : BytecodeRow K) : List (String × Array K) :=
@@ -563,27 +564,45 @@ def bcSendsOf (r : BytecodeRow K) : List (String × Array K) :=
     #[r.idx, r.cntFin, r.opcode, r.op[0], r.op[1], r.op[2], r.op[3], r.op[4], r.op[5],
       r.op[6], r.op[7], r.op[8], r.op[9], r.op[10], r.op[11]])]
 
+/-- Slot `i`'s row, its index `g^i` written as the word `2^i` (`g_pow_eq_ofBits`), which the
+kernel reads without multiplying in `K`. -/
+def bcRowLit (i : Fin (2 ^ walkProg.logSize)) : BytecodeRow K :=
+  { bytecodeRowOf walkProg i (bcCntFin i) with idx := K.ofBits (2 ^ (i : ℕ)) }
+
 /-- The bytecode block's sends, over any data, read off its typed rows: the kernel then never
 flattens a row into its cells nor evaluates the circuit. -/
-theorem bcT_sendsOver (d : ProverData K) :
-    sendsOver bcT d =
-      (List.ofFn fun i ↦ bytecodeRowOf walkProg i (bcCntFin i)).flatMap bcSendsOf := by
+theorem bcT_sendsOver (d : ProverData K) : sendsOver bcT d = (List.ofFn bcRowLit).flatMap bcSendsOf := by
   have h (r : BytecodeRow K) :
       rowSends (bytecodeComponent walkProg) (Environment.fromArray (rawRow r) d) = bcSendsOf r := by
     rw [rowSends_bytecodeComponent, bytecode_sends_gen _ _ _ _ (eval_rowVar _ d)]
     rfl
-  simp only [sendsOver, bcT, ownTable, bcRows, List.ofFn_eq_map, List.flatMap_map, h]
+  have hl (i : Fin (2 ^ walkProg.logSize)) : bytecodeRowOf walkProg i (bcCntFin i) = bcRowLit i := by
+    rw [bcRowLit, bytecodeRowOf, addressOfIndex,
+      LeanVM.Guest.Value.g_pow_eq_ofBits (lt_trans i.isLt (by decide))]
+  simp only [sendsOver, bcT, ownTable, bcRows, List.ofFn_eq_map, List.flatMap_map, h, hl]
 
-/-- Before a kernel decision: the `KECCAK` table's sends in the closed form of `keccak_sends_gen`,
-read off the row's fields, so that the kernel never flattens the row into its cells nor evaluates
-the circuit. -/
-macro "keccak_sends_closed" : tactic =>
-  `(tactic| rw [LeanVMTests.Arithmetization.Statement.kT_sendsOver, rowSends_mk,
-    keccak_sends_gen _ _ _ _ (eval_rowVar _ _)])
-
-/-- The same for the bytecode block. -/
-macro "bytecode_sends_closed" : tactic =>
-  `(tactic| rw [LeanVMTests.Arithmetization.Statement.bcT_sendsOver])
+/-- Before a kernel decision: every table's sends in the closed form of its `*_sends_gen` (the
+`JUMP` rows' `jumpRaw_sends`, the bytecode block's `bcT_sendsOver`), read off the rows' fields,
+so that the kernel never flattens a row into its cells nor evaluates a circuit; then their
+products of `K` on words (`K.mul_eq_ofBits_mulN`). -/
+macro "sends_closed" : tactic =>
+  `(tactic| (
+    simp only [LeanVMTests.Arithmetization.Statement.xorT, LeanVMTests.Arithmetization.Statement.mulT,
+      LeanVMTests.Arithmetization.Statement.setT, LeanVMTests.Arithmetization.Statement.derefT,
+      LeanVMTests.Arithmetization.Statement.jumpT, LeanVMTests.Arithmetization.Statement.kT,
+      LeanVMTests.Arithmetization.Statement.sendsOver_opT,
+      LeanVMTests.Arithmetization.Statement.bcT_sendsOver, List.map_cons, List.map_nil,
+      List.flatMap_cons, List.flatMap_nil, List.append_nil, jumpRaw_sends]
+    simp only [rowSends_mk, xor_sends_gen _ _ _ _ (eval_rowVar _ _),
+      mul_sends_gen _ _ _ _ (eval_rowVar _ _), set_sends_gen _ _ _ _ (eval_rowVar _ _),
+      deref_sends_gen _ _ _ _ (eval_rowVar _ _), keccak_sends_gen _ _ _ _ (eval_rowVar _ _)]
+    simp (disch := decide) only [LeanVMTests.Arithmetization.Statement.xorRow,
+      LeanVMTests.Arithmetization.Statement.mulRow, LeanVMTests.Arithmetization.Statement.setRow0,
+      LeanVMTests.Arithmetization.Statement.setRow1, LeanVMTests.Arithmetization.Statement.derefRow,
+      LeanVMTests.Arithmetization.Statement.jumpRow3, LeanVMTests.Arithmetization.Statement.jumpRow5,
+      LeanVMTests.Arithmetization.Statement.jumpRow7, LeanVMTests.Arithmetization.Statement.jumpRow9,
+      LeanVMTests.Arithmetization.Statement.kRow, addressOfIndex, LeanVM.Guest.Value.g_pow_eq_ofBits]
+    simp only [LeanVM.Parameters.K.mul_eq_ofBits_mulN]))
 
 /-- Before a kernel decision of a pair's balance: the messages compared as lists, whose
 equality the kernel decides several times faster than arrays'. -/
@@ -706,6 +725,27 @@ theorem seeds_split (L : Vector K 25) : List.ofFn (seedMsg L) =
     from rfl, List.ofFn_add]
   rfl
 
+/-- The seed message of touched cell `i`, its address `g^i` written as the word `2^i`
+(`g_pow_eq_ofBits`), which the kernel reads without multiplying in `K`. -/
+def seedLit (L : Vector K 25) (i : Fin touched) : Array K :=
+  #[K.ofBits (2 ^ (i : ℕ)), 1, (walkImage L (Fin.castAdd untouched i)).limb 0,
+    (walkImage L (Fin.castAdd untouched i)).limb 1]
+
+/-- The finalize message of touched cell `i`, its address written the same way. -/
+def finLit (L : Vector K 25) (cnt : ℕ → K) (i : Fin touched) : Array K :=
+  #[K.ofBits (2 ^ (i : ℕ)), cnt i, (walkImage L (Fin.castAdd untouched i)).limb 0,
+    (walkImage L (Fin.castAdd untouched i)).limb 1]
+
+theorem seedMsg_castAdd (L : Vector K 25) (i : Fin touched) :
+    seedMsg L (Fin.castAdd untouched i) = seedLit L i := by
+  rw [seedMsg, seedLit, Fin.val_castAdd, addressOfIndex,
+    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
+
+theorem finMsg_castAdd (L : Vector K 25) (cnt : ℕ → K) (i : Fin touched) :
+    finMsg L cnt (Fin.castAdd untouched i) = finLit L cnt i := by
+  rw [finMsg, finLit, Fin.val_castAdd, addressOfIndex,
+    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
+
 /-- The finalizes, split the same way: past the touched cells, with counts `1`, they are the
 seeds. -/
 theorem fins_split (L : Vector K 25) (cnt : ℕ → K) (h : ∀ i, touched ≤ i → cnt i = 1) :
@@ -766,7 +806,7 @@ theorem walk_state_balanced :
     memT_filter _ _ _ StatePull.toRaw.name (by decide) (by decide),
     bcT_filter _ StatePush.toRaw.name (by decide) (by decide),
     bcT_filter _ StatePull.toRaw.name (by decide) (by decide)]
-  keccak_sends_closed
+  sends_closed
   perm_as_lists
   decide +kernel
 
@@ -779,14 +819,13 @@ theorem walk_bytecode_balanced :
     List.filter_append, List.map_append,
     memT_filter _ _ _ BytecodePush.toRaw.name (by decide) (by decide),
     memT_filter _ _ _ BytecodePull.toRaw.name (by decide) (by decide)]
-  keccak_sends_closed
-  bytecode_sends_closed
+  sends_closed
   perm_as_lists
   decide +kernel
 
 /-- The memory pair, reduced to the touched cells: with the block's seeds and finalizes split
 at cell `touched` and the untouched suffix cancelled, balance is a permutation the kernel
-decides. -/
+decides, the touched cells' addresses written as words (`seedLit`, `finLit`). -/
 theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
     (h : ∀ i, touched ≤ i → cnt i = 1) :
     BalancedPair (walkW L c rA cnt) MemPull.toRaw MemPush.toRaw ↔
@@ -796,26 +835,26 @@ theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
           sendsOver (setT c) (walkW L c rA cnt).data ++ sendsOver derefT (walkW L c rA cnt).data ++
           sendsOver jumpT (walkW L c rA cnt).data ++ sendsOver (kT L) (walkW L c rA cnt).data)).map
             (·.2) ++
-        List.ofFn fun i : Fin touched ↦ seedMsg L (Fin.castAdd untouched i)).Perm
+        List.ofFn (seedLit L)).Perm
       ((List.filter (·.1 = MemPull.toRaw.name)
         ([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
           sendsOver xorT (walkW L c rA cnt).data ++ sendsOver (mulT rA) (walkW L c rA cnt).data ++
           sendsOver (setT c) (walkW L c rA cnt).data ++ sendsOver derefT (walkW L c rA cnt).data ++
           sendsOver jumpT (walkW L c rA cnt).data ++ sendsOver (kT L) (walkW L c rA cnt).data)).map
             (·.2) ++
-        List.ofFn fun i : Fin touched ↦ finMsg L cnt (Fin.castAdd untouched i)) := by
+        List.ofFn (finLit L cnt)) := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
     bcT_filter _ MemPush.toRaw.name (by decide) (by decide),
     bcT_filter _ MemPull.toRaw.name (by decide) (by decide), memT_pushes, memT_pulls,
-    seeds_split, fins_split L cnt h, ← List.append_assoc]
+    seeds_split, fins_split L cnt h, seedMsg_castAdd, finMsg_castAdd, ← List.append_assoc]
   exact List.perm_append_right_iff _
 
 /-- The memory pair balances. -/
 theorem walk_mem_balanced : BalancedPair (walkW kLout 1 g memCnt) MemPull.toRaw MemPush.toRaw := by
   rw [mem_balanced_iff kLout 1 g memCnt fun _ ↦ memCnt_of_ge]
-  keccak_sends_closed
+  sends_closed
   perm_as_lists
   decide +kernel
 
@@ -842,7 +881,7 @@ theorem walk_countsNonzero : CountsNonzero (walkW kLout 1 g memCnt) :=
   mkW_countsNonzero _ _ (by
     simp only [List.take_succ_cons, List.take_zero, List.forall_mem_cons, List.not_mem_nil,
       IsEmpty.forall_iff, implies_true, and_true]
-    keccak_sends_closed
+    sends_closed
     decide +kernel)
 
 /-- Tables within the row cap are within the caps: the memory log-size is `16`. -/

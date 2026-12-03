@@ -50,12 +50,10 @@ theorem gen_pow_mul_invGen (L : ℕ) : gen ^ (L + 1) * invGenWord = gen ^ L := b
 
 /-! ## The specializations -/
 
-set_option maxRecDepth 100000 in
 theorem find_lce_L0 : coreProgram.find? fn_idx% «log2_ceil_in_the_exponent__L0_L34» = some
     fn% «log2_ceil_in_the_exponent__L0_L34» :=
   coreProgram_find?_at (j := idx% «log2_ceil_in_the_exponent__L0_L34») rfl
 
-set_option maxRecDepth 100000 in
 theorem find_lce_L16 :
     coreProgram.find? fn_idx% «log2_ceil_in_the_exponent__L16_L34» = some
         fn% «log2_ceil_in_the_exponent__L16_L34» :=

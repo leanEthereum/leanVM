@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.CLoads
 public import LeanVM.Guest.B1.VerifySub.H.Fits
-public import LeanVM.Guest.B1.VerifySub.H.Regions
+public import LeanVM.Guest.B1.VerifySub.H.TermC
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 

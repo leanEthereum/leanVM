@@ -582,14 +582,20 @@ def advice():
     return out
 
 
+def ctor(h, ty):
+    """The name of constructor `h` of the advice's type `ty`, which the advice writes in full (`Hint.alloc`)."""
+    assert h.startswith(ty + '.'), (h, ty)
+    return h[len(ty) + 1:]
+
+
 def bdest(e):
     h, a = head(e)
-    return (h[1:], a[0])
+    return (ctor(h, 'BitsDest'), a[0])
 
 
 def isa_hint(e):
     h, a = head(e)
-    h = h[1:]
+    h = ctor(h, 'Hint')
     if h in ('witnessStack', 'witnessHeap'):
         return (h,) + tuple(x[1] if isinstance(x, tuple) and x[0] == 'str' else x for x in a)
     if h in ('log2Ceil',):

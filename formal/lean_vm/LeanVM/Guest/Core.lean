@@ -174,7 +174,6 @@ inductive Atom where
   | touch (t p : V)
   deriving DecidableEq, Inhabited
 
-
 /-- A statement. -/
 inductive Stmt where
   | atom (a : Atom)
@@ -248,21 +247,6 @@ theorem dropR_eq {α : Type} (l : List α) (n : ℕ) : dropR l n = l.drop n := b
   | cons x l ih => cases n with
     | zero => rfl
     | succ n => show dropR l n = _; rw [ih]; rfl
-
-/-- The step of `takeR` at the list `x :: _`, `r` the take of the rest, the count cased as in `dropStep`. -/
-noncomputable def takeStep {α : Type} (x : α) (r : ℕ → List α) (n : ℕ) : List α :=
-  Nat.rec (motive := fun _ => List α) [] (fun m _ => x :: r m) n
-
-/-- `l.take n` by the recursor. -/
-noncomputable def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
-  List.rec (motive := fun _ => ℕ → List α) (fun _ => []) (fun x _ r n => takeStep x r n) l n
-
-theorem takeR_eq {α : Type} (l : List α) (n : ℕ) : takeR l n = l.take n := by
-  induction l generalizing n with
-  | nil => cases n <;> rfl
-  | cons x l ih => cases n with
-    | zero => rfl
-    | succ n => show x :: takeR l n = _; rw [ih]; rfl
 
 /-! A list's last two elements (`last2`) and the list without them (`dropLast2`), each in one pass of the recursor:
 a loop helper's tail and body. -/

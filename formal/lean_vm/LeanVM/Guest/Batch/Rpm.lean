@@ -447,13 +447,6 @@ theorem batch_node_sound {M : ℕ} {bytecode : List K}
       ⟨hE.1, cs, hE.2.1, hE.2.2.1, ⟨_, (batchingStream_split cs h).symm⟩, hE.2.2.2⟩⟩
   · exact Or.inr fun _ hE ↦ hg ⟨hE.2.1, hE.2.2.1⟩
 
-/-- Past `2^128` queries `BatchingSound`'s bound exceeds one. -/
-theorem one_le_batchingSoundBound {Q : ℕ} (hQ : 2 ^ 128 < Q) :
-    1 ≤ (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
-      5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 :=
-  le_add_right (Common.one_le_mul_inv_two_pow (le_add_right (by
-    exact_mod_cast (by norm_num : 2 ^ 125 ≤ 2 ^ 128).trans hQ.le)))
-
 end LeanVM.Guest.Batch
 
 end

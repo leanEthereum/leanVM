@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 /-!
 # `keccak_layer`, complete and placed
 
-`layer_completeAtFB` (`LayerCPlacedBE`): for a layer's honest data `D` (the claim's projection check, the nonce's
+`layer_completeAtFBE` (`VkKidsB`): for a layer's honest data `D` (the claim's projection check, the nonce's
 grind and the layer's final check holding, `1 ≤ y ≤ 30`), the claim's layout `CL` holding its
 record (`ClaimLay.Ok`), the stream at `ptr bcur`, the next claim's record at `ptr bout` and the
 window tables at `ptr tbE`, on memories defined below `2^κ`, `11 ≤ κ`, `keccak_layer__L{first}`
@@ -163,8 +163,6 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 -- The linter puts each named binder's type in weak head normal form: here the layer's body.
 set_option linter.constructorNameAsVariable false in
-set_option maxHeartbeats 300000 in
-set_option maxRecDepth 20000 in
 /-- **The layer's honest valuation, placed from `b`**: the obligation `completeAt_flatOutFBE`
 asks of the body, on a memory holding the caller's words and the
 buffers. -/

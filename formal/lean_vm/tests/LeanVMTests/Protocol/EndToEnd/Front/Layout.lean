@@ -75,8 +75,8 @@ def instancePlacement (prog : LeanIsaProgram) (s : Sizes) (c : Col) : Option Pla
 
 /-- The verifier's placement of every column agrees with the instance's. -/
 def placementsAgree (prog : LeanIsaProgram) (s : Sizes) : Bool :=
-  columns.all fun c ↦
-    (verifierLayout prog s).placements.getD (refCol c) none = instancePlacement prog s c
+  let ps := (verifierLayout prog s).placements
+  columns.all fun c ↦ ps.getD (refCol c) none = instancePlacement prog s c
 
 #guard placementsAgree prog4 s₁
 #guard placementsAgree prog4 s₂

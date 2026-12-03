@@ -428,6 +428,11 @@ theorem OnlyC.costGameX (parameter : PublicParameter) (data : GraphView.PublicDa
   · exact OnlyC.costInteraction _ _ _ (Internalize.OnlyAdv.map _ (Internalize.OnlyAdv.internal _ _))
   · exact OnlyC.bind (OnlyC.liftHash (Short.Only.verify _ _ _)) (fun _ => OnlyC.pure' _)
 
+theorem OnlyC.richProgram (adversary : Adversary) (q : Nat) (parameter : PublicParameter)
+    (data : GraphView.PublicData) :
+    OnlyC (richProgram (Internalize.internalize adversary) q parameter data) :=
+  OnlyC.withReveals (OnlyC.cap (OnlyC.costGameX parameter data adversary) q)
+
 theorem sampleModel_parse (parameterOutput : HashOutput) (highs : CoordinateHighs) :
     (sampleModel parameterOutput highs).parse =
       HiddenGraph.parse (truncateHash parameterOutput) (candidateActive (truncateHash parameterOutput)) := by
@@ -2341,7 +2346,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
-  FORS.Base.Domination FORS.LoopWalk
+  FORS.Base.Domination Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 
@@ -2945,7 +2950,7 @@ variable [Params]
 
 open FORS.Base
 open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice ForsSigner
-  FORS.Base.Domination FORS.LoopWalk
+  FORS.Base.Domination Common.LoopWalk FORS.LoopWalk
 
 attribute [local instance] Classical.propDecidable
 

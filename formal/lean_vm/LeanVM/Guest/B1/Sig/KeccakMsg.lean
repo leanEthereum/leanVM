@@ -346,14 +346,14 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
       simp only [kIns] at h ⊢
       rw [getD_ins13 (hT _) c hc]
       simp only [prevVal, zero_add]
-      have e0 := kCell_sound (k := blk.getD 0 .zero) (b := b) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+      have e0 := kCell_sound (k := blk.getD 0 .zero) (b := b) hp h.left.left.left.left.left
       have e1 := kCell_sound (k := blk.getD 1 .zero) (b := (kCell pad (blk.getD 0 .zero) b).2.2) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
-      have e2 := kCell_sound (k := blk.getD 2 .zero) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
-      have e3 := kCell_sound (k := blk.getD 3 .zero) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.left.right
+      have e2 := kCell_sound (k := blk.getD 2 .zero) hp h.left.left.left.right
+      have e3 := kCell_sound (k := blk.getD 3 .zero) hp h.left.left.right
       have et := kRun_sound (k0 := blk.getD 4 .zero) (k1 := blk.getD 5 .zero) (k2 := blk.getD 6 .zero)
-        (k3 := blk.getD 7 .zero) hp htr (h.sub fun x hx => by simp only [List.mem_append]; tauto)
-      have e8 := kCell_sound (k := blk.getD 8 .zero) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        (k3 := blk.getD 7 .zero) hp htr h.left.right
+      have e8 := kCell_sound (k := blk.getD 8 .zero) hp h.right
       interval_cases c
       · simpa using e0
       · simpa using e1
@@ -371,16 +371,16 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
   | some st =>
       simp only [kIns] at h ⊢
       have e0 := kXor_sound (st := st.getD 0 default) (k := blk.getD 0 .zero) (b := b) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.left.left
       have e1 := kXor_sound (st := st.getD 1 default) (k := blk.getD 1 .zero)
         (b := (kXor pad (st.getD 0 default) (blk.getD 0 .zero) b).2.2) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.left.right
       have e2 := kXor_sound (st := st.getD 2 default) (k := blk.getD 2 .zero) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.left.right
       have e3 := kXor_sound (st := st.getD 3 default) (k := blk.getD 3 .zero) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.left.left.right
       have e8 := kXor_sound (st := st.getD 8 default) (k := blk.getD 8 .zero) hp
-        (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+        h.right
       by_cases hz : [blk.getD 4 .zero, blk.getD 5 .zero, blk.getD 6 .zero, blk.getD 7 .zero].all
           KC.isZero = true
       · simp only [hz, ↓reduceIte] at h e8 ⊢
@@ -392,11 +392,25 @@ theorem kIns_sound {pad : Nat} (hp : PadOK σ pad) {blk : List KC} {tailRun : Bo
         have z4 := hz4 0 (by omega); have z5 := hz4 1 (by omega)
         have z6 := hz4 2 (by omega); have z7 := hz4 3 (by omega)
         simp only [List.getD_cons_zero, List.getD_cons_succ] at z4 z5 z6 z7
-        interval_cases c <;> simp_all [prevVal]
+        rw [getD_ins13' rfl c hc]
+        interval_cases c
+        · simpa [prevVal] using e0
+        · simpa [prevVal] using e1
+        · simpa [prevVal] using e2
+        · simpa [prevVal] using e3
+        · simpa [prevVal] using z4
+        · simpa [prevVal] using z5
+        · simpa [prevVal] using z6
+        · simpa [prevVal] using z7
+        · simpa [prevVal] using e8
+        · simp [prevVal]
+        · simp [prevVal]
+        · simp [prevVal]
+        · simp [prevVal]
       · simp only [hz, Bool.false_eq_true, ↓reduceIte] at h e8 ⊢
         have et := kTailXor_sound (sts := [st.getD 4 default, st.getD 5 default, st.getD 6 default,
           st.getD 7 default]) (ks := [blk.getD 4 .zero, blk.getD 5 .zero, blk.getD 6 .zero,
-          blk.getD 7 .zero]) hp (h.sub fun x hx => by simp only [List.mem_append]; tauto)
+          blk.getD 7 .zero]) hp h.left.right
         have t4 := et 0 (by simp) (by simp); have t5 := et 1 (by simp) (by simp)
         have t6 := et 2 (by simp) (by simp); have t7 := et 3 (by simp) (by simp)
         simp only [List.getD_cons_zero, List.getD_cons_succ] at t4 t5 t6 t7

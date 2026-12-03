@@ -35,7 +35,6 @@ theorem oqName_eq (base folds leaf pd mu nhs hbits fin : ℕ) :
     oqName base folds leaf pd mu nhs hbits fin =
       specId openingQueriesS (oqKey base folds leaf pd mu nhs hbits fin) := rfl
 
-set_option maxRecDepth 100000 in
 /-- Every entry's index is its shape's numbers'. -/
 theorem oq_names : ∀ e ∈ openingQueriesLoops, e.2.2.key ∈ openingQueriesS.map (·.1) ∧
     e.1 = specId openingQueriesS e.2.2.key := by

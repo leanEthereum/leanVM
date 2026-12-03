@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.CheckSplit
+public import LeanVM.Guest.TrieExact
 public import LeanVM.Guest.B2C.KernelList
 
 /-!
@@ -16,8 +16,8 @@ public import LeanVM.Guest.B2C.KernelList
 
 What the completeness and frame proofs read off a function's windows' checks is static: each
 window's cells consecutive (`Cert.contOk`), its insertions (`Cert.insOk`), and at the first window
-the parameters at cells `2, 3, …` (`runAt`). `StaticOk` is that part of every window's `checkWin`
-(`winStatic_of`), decided on its own (`staticFast`) without running the windows' code.
+the parameters at cells `2, 3, …` (`runAt`). `StaticOk` is that part of every window's `checkWin`,
+decided on its own (`staticFast`) without running the windows' code.
 -/
 
 namespace LeanVM.Guest.Check
@@ -40,8 +40,9 @@ def StaticOk (cf : Core.Fn) (C : Cert) : Prop := ∀ i ≤ C.cuts.length, winSta
 Window by window, `winStatic` reads `los`, `cells` and `ins` by index, each insertion's window by
 index, and builds window `0`'s cells' trie for its parameters. `staticFast` walks `los` and `cells` in
 step once (`contL`); when some window takes insertions, it stores each window's start and cells by its
-index (`winT`), where an insertion reads its window; and it reads the parameters' cells off window
-`0`'s list (`parW`). -/
+index (`winT`), where an insertion reads its window, each window's insertions in order reading on from the cell the
+one before read (`insL`, a cursor: the certificates list them by window and value); and it reads the parameters'
+cells off window `0`'s list (`parW`). -/
 
 /-- A list's length, by its recursor. -/
 def lenS {α : Type} (l : List α) : ℕ := List.rec (motive := fun _ ↦ ℕ) 0 (fun _ _ r ↦ Nat.succ r) l
@@ -72,10 +73,38 @@ noncomputable def insW (W : Trie (ℕ × List ℕ)) (n : ℕ) (p : ℕ × ℕ ×
     (fun e ↦ Nat.ble e.1 p.1 && Option.rec (motive := fun _ ↦ Bool) false (fun c ↦ Nat.beq c p.2.1)
       (nthO e.2 (Nat.sub p.1 e.1))) (getF W p.2.2)
 
+/-- `l.drop n`, read as `nthO` reads `l[n]?`. -/
+def dropO (l : List ℕ) : ℕ → List ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ [])
+    (fun a t r n ↦ bif Nat.beq n 0 then a :: t else natSeq (Nat.sub n 1) r) l
+
+/-- A cursor in window `w`'s cells, from `lo`: the offset `k` reached and the cells `cs` from it. -/
+abbrev Cur := ℕ × ℕ × ℕ × List ℕ
+
+/-- The cursor at offset `k` of window `w` from `lo`, its cells `cs` from there, if the first is `c`. -/
+def atCell (c w lo k : ℕ) (cs : List ℕ) : Option Cur :=
+  List.rec (motive := fun _ ↦ Option Cur) none (fun c' _ _ ↦ bif Nat.beq c' c then some (w, lo, k, cs) else none) cs
+
+/-- **Insertion `p` from the cursor `q`**: `insW`'s test, the cell read on from the cursor when `p` is in its window
+at or past its offset, else from the start of `p`'s window; the cursor at `p`'s cell. -/
+noncomputable def insCur (W : Trie (ℕ × List ℕ)) (n : ℕ) (p : ℕ × ℕ × ℕ) (q : Cur) : Option Cur :=
+  bif Nat.ble p.2.2 n then
+    (bif Nat.beq p.2.2 q.1 && Nat.ble (Nat.add q.2.1 q.2.2.1) p.1 then
+      atCell p.2.1 q.1 q.2.1 (Nat.sub p.1 q.2.1) (dropO q.2.2.2 (Nat.sub (Nat.sub p.1 q.2.1) q.2.2.1))
+    else Option.rec (motive := fun _ ↦ Option Cur) none
+      (fun e ↦ bif Nat.ble e.1 p.1 then atCell p.2.1 p.2.2 e.1 (Nat.sub p.1 e.1) (dropO e.2 (Nat.sub p.1 e.1))
+        else none) (getF W p.2.2))
+  else none
+
+/-- A window's insertions in order, each from the cursor the one before leaves. -/
+noncomputable def insL (W : Trie (ℕ × List ℕ)) (n : ℕ) (ps : List (ℕ × ℕ × ℕ)) (q : Cur) : Bool :=
+  List.rec (motive := fun _ ↦ Cur → Bool) (fun _ ↦ true)
+    (fun p _ r q ↦ Option.rec (motive := fun _ ↦ Bool) false r (insCur W n p q)) ps q
+
 /-- Every window's insertions against its cells, when there are any. -/
 noncomputable def insAll (C : Cert) (n : ℕ) : Bool :=
   bif B2C.allR (fun ps ↦ ps.isEmpty) C.ins then true
-  else (winT C.los C.cells 0 .nil).seq (fun W ↦ B2C.allR (fun ps ↦ B2C.allR (insW W n) ps) C.ins)
+  else (winT C.los C.cells 0 .nil).seq (fun W ↦ B2C.allR (fun ps ↦ insL W n ps (Nat.succ n, 0, 0, [])) C.ins)
 
 /-- The values `vs` at cells `base, base + 1, …` in window `0`'s own cells `cs` from value `lo`, none
 of them among its insertions `ps` (`runAt` on `Cert.locAt 0`, without building its trie). -/
@@ -103,6 +132,87 @@ theorem nthO_eq : ∀ (l : List ℕ) (n : ℕ), nthO l n = l[n]?
   | a :: l, n + 1 => by
     show (bif Nat.beq (n + 1) 0 then some a else natSeq (Nat.sub (n + 1) 1) (nthO l)) = _
     rw [natSeq_eq, show Nat.sub (n + 1) 1 = n from Nat.add_sub_cancel _ _, nthO_eq l n]; rfl
+
+theorem dropO_eq : ∀ (l : List ℕ) (n : ℕ), dropO l n = l.drop n
+  | [], _ => by simp [dropO]
+  | _ :: _, 0 => rfl
+  | a :: l, n + 1 => by
+    show (bif Nat.beq (n + 1) 0 then a :: l else natSeq (Nat.sub (n + 1) 1) (dropO l)) = _
+    rw [natSeq_eq, show Nat.sub (n + 1) 1 = n from Nat.add_sub_cancel _ _, dropO_eq l n]; rfl
+
+/-- A cursor of a function of `n` cuts in the windows `W`: past the windows, or at its offset of a window's cells. -/
+def CurOk (W : Trie (ℕ × List ℕ)) (n : ℕ) (q : Cur) : Prop :=
+  q.1 ≤ n → ∃ cells, getF W q.1 = some (q.2.1, cells) ∧ q.2.2.2 = cells.drop q.2.2.1
+
+theorem atCell_spec {c w lo k : ℕ} {cells : List ℕ} {q : Cur} (h : atCell c w lo k (cells.drop k) = some q) :
+    cells[k]? = some c ∧ q = (w, lo, k, cells.drop k) := by
+  unfold atCell at h
+  rw [← List.head?_drop]
+  rcases hd : cells.drop k with _ | ⟨c', t⟩
+  · rw [hd] at h; cases h
+  · rw [hd] at h
+    change (bif Nat.beq c' c then some (w, lo, k, c' :: t) else none) = some q at h
+    cases hb : Nat.beq c' c
+    · rw [hb] at h; cases h
+    · rw [hb] at h
+      rw [Nat.beq_eq] at hb
+      cases h
+      exact ⟨by simp [hb], rfl⟩
+
+/-- **A step of the cursor passes `insW`'s test**, and leaves a cursor. -/
+theorem insCur_spec {W : Trie (ℕ × List ℕ)} {n : ℕ} {p : ℕ × ℕ × ℕ} {q q' : Cur} (hq : CurOk W n q)
+    (h : insCur W n p q = some q') : insW W n p = true ∧ CurOk W n q' := by
+  -- the cell at offset `k` of a window `(lo, cells)` of `W` at `p`'s window
+  have fin : ∀ lo cells, getF W p.2.2 = some (lo, cells) → lo ≤ p.1 → Nat.ble p.2.2 n = true →
+      atCell p.2.1 p.2.2 lo (p.1 - lo) (cells.drop (p.1 - lo)) = some q' → insW W n p = true ∧ CurOk W n q' := by
+    intro lo cells hg hlo hn ha
+    obtain ⟨hc, rfl⟩ := atCell_spec ha
+    refine ⟨?_, fun _ ↦ ⟨cells, hg, rfl⟩⟩
+    simp only [insW, hn, hg, Bool.true_and, Nat.ble_eq.mpr hlo]
+    rw [show Nat.sub p.1 lo = p.1 - lo from rfl, nthO_eq, hc]
+    exact Nat.beq_refl _
+  unfold insCur at h
+  cases hn : Nat.ble p.2.2 n
+  · rw [hn] at h; cases h
+  rw [hn] at h
+  simp only [Bool.cond_true] at h
+  cases hc : (Nat.beq p.2.2 q.1 && Nat.ble (Nat.add q.2.1 q.2.2.1) p.1)
+  · rw [hc] at h
+    simp only [Bool.cond_false] at h
+    rcases hg : getF W p.2.2 with _ | ⟨lo, cells⟩
+    · rw [hg] at h; cases h
+    · rw [hg] at h
+      change (bif Nat.ble lo p.1 then atCell p.2.1 p.2.2 lo (Nat.sub p.1 lo) (dropO cells (Nat.sub p.1 lo))
+        else none) = some q' at h
+      cases hl : Nat.ble lo p.1
+      · rw [hl] at h; cases h
+      · rw [hl, Bool.cond_true, dropO_eq] at h
+        exact fin lo cells hg (Nat.ble_eq.mp hl) hn h
+  · rw [hc, Bool.cond_true] at h
+    simp only [Bool.and_eq_true, Nat.beq_eq, Nat.ble_eq] at hc
+    obtain ⟨hw, hk⟩ := hc
+    obtain ⟨w, lo, k, cs⟩ := q
+    simp only at hw hk h
+    subst hw
+    obtain ⟨cells, hg, hcs⟩ := hq (Nat.ble_eq.mp hn)
+    simp only at hg hcs
+    subst hcs
+    have hk' : lo + k ≤ p.1 := hk
+    rw [dropO_eq, List.drop_drop, show k + Nat.sub (Nat.sub p.1 lo) k = p.1 - lo by
+      show k + ((p.1 - lo) - k) = p.1 - lo; omega] at h
+    exact fin lo cells hg (by omega) hn h
+
+/-- **A window's insertions in order pass `insW`'s test**, from any cursor. -/
+theorem insL_spec {W : Trie (ℕ × List ℕ)} {n : ℕ} :
+    ∀ (ps : List (ℕ × ℕ × ℕ)) (q : Cur), CurOk W n q → insL W n ps q = true → ∀ p ∈ ps, insW W n p = true
+  | [], _, _, _ => fun _ h ↦ absurd h List.not_mem_nil
+  | p :: ps, q, hq, h => by
+    change Option.rec (motive := fun _ ↦ Bool) false (insL W n ps) (insCur W n p q) = true at h
+    rcases hc : insCur W n p q with _ | q'
+    · rw [hc] at h; cases h
+    · rw [hc] at h
+      obtain ⟨h1, h2⟩ := insCur_spec hq hc
+      exact List.forall_mem_cons.mpr ⟨h1, insL_spec ps q' h2 h⟩
 
 theorem lenS_eq {α : Type} : ∀ l : List α, lenS l = l.length
   | [] => rfl
@@ -239,7 +349,7 @@ theorem staticOk_of_fast {cf : Core.Fn} {C : Cert} (h : staticFast cf C = true) 
       cases hE : B2C.allR (fun ps ↦ ps.isEmpty) C.ins
       · rw [hE] at hins
         simp only [Bool.cond_false, Trie.seq_eq, B2C.allR_eq, List.all_eq_true] at hins
-        have hw := hins _ hm p hp
+        have hw := insL_spec _ _ (fun h ↦ absurd h (Nat.not_succ_le_self _)) (hins _ hm) p hp
         simp only [insW, Bool.and_eq_true, Nat.ble_eq] at hw
         obtain ⟨hn, hg⟩ := hw
         rcases hget : getF (winT C.los C.cells 0 .nil) p.2.2 with _ | e
@@ -272,22 +382,6 @@ theorem staticOk_of_fast {cf : Core.Fn} {C : Cert} (h : staticFast cf C = true) 
       exact runAt_of_parW hb (fun p hp' ↦ hp p hp') _ _ hw
 
 variable {G : Glob} {f : CompiledFunction} {cf : Core.Fn} {C : Cert}
-
-/-- A window's check passes its static checks. -/
-theorem winStatic_of {main : Bool} {i : ℕ} (hc : checkWin G f cf C main i = true) : winStatic cf C i = true := by
-  unfold checkWin at hc
-  rcases hR : execWinS C.facts f (C.cutAt i).J (C.cutAt i).env ((C.succAt i).drop 1) (C.endAt f i) with
-    ⟨segs, dead⟩
-  rw [hR] at hc
-  simp only [listSeq_eq, Trie.seq_eq, Bool.and_eq_true] at hc
-  obtain ⟨⟨⟨⟨⟨h1, h2⟩, -⟩, -⟩, h0⟩, -⟩ := hc
-  simp only [winStatic, Trie.seq_eq, Bool.and_eq_true]
-  refine ⟨⟨h1, h2⟩, ?_⟩
-  cases hi : (i == 0)
-  · rfl
-  · rw [hi] at h0
-    simp only [Bool.cond_true, Bool.and_eq_true] at h0
-    simpa [Trie.seq_eq] using h0.1
 
 theorem winStatic_parts {i : ℕ} (h : winStatic cf C i = true) :
     C.contOk i = true ∧ C.insOk (listElementOrDefault C.ins i []) = true := by
