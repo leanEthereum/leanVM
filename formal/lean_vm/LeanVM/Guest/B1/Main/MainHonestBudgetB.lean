@@ -18,11 +18,10 @@ public import LeanVM.Guest.B1.Main.MainGoalsClT
 public import LeanVM.Guest.B1.Digest.ClaimListAtTB
 public import LeanVM.Guest.B1.Main.AggAtTB
 public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.B1.Main.MainGoalsHBase
+public import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.AggAt
 public import LeanVM.Protocol.Verifier.DeferredShape
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.MainGoalsHClT
 public import LeanVM.Guest.B1.Main.AggAtT
 
 /-!
