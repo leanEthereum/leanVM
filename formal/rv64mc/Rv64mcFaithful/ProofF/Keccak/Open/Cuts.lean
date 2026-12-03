@@ -193,7 +193,7 @@ def SumAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 def ErrAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Al X M ∧ (∃ eqb, EqB X r M eqb) ∧
     (Model.TM.sumcheck X.v 3 (List.replicate X.sb none)).run X.t = none ∧
-    r .x10 = BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag
+    ¬ openFail X.t X.v X.regs ∧ r .x10 = BitVec.ofNat 64 GenF.Layouts.ResultLayerOut.Err.tag
 
 /-! ## After `sumcheck`: `slot`, `v'`, `t'` its result -/
 
