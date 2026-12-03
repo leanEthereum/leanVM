@@ -108,13 +108,13 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend` | L | 1 | 146 | 6 | alloc | `SpecExtendFormC` (`Layout/Defs`, corrected at `98fdbe2e7`) | closed | `Layout.SpecExtend.total_image` | env | `2697dae56d` |
 | `Verifier.Layout.Form.AddScaled` | L | 1 | 325 | 12 | alloc | `AddScaledC` (`Shared/Contracts/Layout`) | closed | `Layout.AddScaled.total_image` | env (`hae`, class mask at `0xa0000348`) | `1213b88ae2` |
 | `Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat` | L | 1 | 87 | 0 | alloc | `ConcatFormC` (`Layout/Defs`) | closed | `Layout.Concat.total_image` | env (`d_c8` at `0xa0000388`) | `3d3808eebb` |
-| `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.FlushesKeccak.Closure3` | L | 2 | 322 | 8 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Flushes.Counted` | L | 2 | 183 | 6 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Flushes.Bytecode` | L | 2 | 392 | 12 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Flushes.Memory` | L | 2 | 129 | 2 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.Flushes.MemoryCols` | L | 2 | 173 | 4 | alloc |  | todo |  |  |  |
-| `Verifier.Layout.FlushesArith` | L | 3 | 883 | 18 | alloc |  | todo |  |  |  |
+| `Verifier.Layout.Flushes.StateDerived` | L | 2 | 168 | 2 | alloc | `StateDerivedC` (`Layout/Flushes/Defs`; post `FlushesPost (stateDerived f 0 1 npc nfp)` keeping `ebs ++ nbs ++ fbs`; own the two buffers; peak and drift `stateDerivedP` at the lengths; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
+| `Verifier.Layout.FlushesKeccak.Closure3` | L | 2 | 322 | 8 | alloc | `Closure3C` (`Layout/Flushes/Defs`; post `FreshForm (layoutLimbRust …)`; `Pre` `LimbEnvH`, `OptRegH` (a `None`'s payload free); peak and drift `closure3P`; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
+| `Verifier.Layout.Flushes.Counted` | L | 2 | 183 | 6 | alloc | `CountedC` (`Layout/Flushes/Defs`; post `FlushesPost (counted f pre counter count suffix)`; own the buffers and `counter`'s blocks; peak and drift `countedP`; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
+| `Verifier.Layout.Flushes.Bytecode` | L | 2 | 392 | 12 | alloc | `BytecodeFC` (`Layout/Flushes/Defs`; post `FlushesPost (bytecode f 0 count opcode operands)`; own the buffers and the operands' blocks; peak and drift `bytecodeP`; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
+| `Verifier.Layout.Flushes.Memory` | L | 2 | 129 | 2 | alloc | `MemoryC` (`Layout/Flushes/Defs`; post `FlushesPost (memory f address count values)`; own the buffers and `address`' blocks; peak and drift `memoryP`; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
+| `Verifier.Layout.Flushes.MemoryCols` | L | 2 | 173 | 4 | alloc | `MemoryColsC` (`Layout/Flushes/Defs`; post `FlushesPost (memoryCols f address count cols)`; `Pre` `1 ≤ cols.length`, `DataWords`; peak and drift `memoryColsP`; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
+| `Verifier.Layout.FlushesArith` | L | 3 | 883 | 18 | alloc | `FlushesArithC` (`Layout/Flushes/Defs`; post `FlushesAtH M' a0 (flushesArithRust opcode multiply) bufs`, fresh, `live' ~ bufs ++ live`; `Pre` `own = []`, slot under `HdrH`; peak and drift `flushesArithP`; no `Fail`, stop `HeapStop`) | frozen, fuzzed |  |  |  |
 | `Verifier.Layout.BuildLayout` | L | 3 | 1448 | 54 | alloc | `BuildLayoutC` (`Shared/Contracts/Layout`; post `buildLayoutRust … = some l ∧ LayoutAtH M' a l bc bs`, or `none` and `Err`'s tag; `Pre` six rows; no `Fail`, stop `HeapStop`) | frozen |  |  |  |
 | `Verifier.Layout.Tables` | L | 4 | 2823 | 37 | alloc | `TablesC` (`Shared/Contracts/Layout`; post `VecAtH 80 TableAtH M' a0 tablesRust bs`, `bs` fresh, `live' ~ bs ++ live`; `Pre` `own = []` and the slot under `HdrH`; peak and drift `tablesP = 2^18`; no `Fail`, stop `HeapStop`; cuts frozen in `Layout/Tables/Cut`) | frozen, fuzzed, reviewed |  |  |  |
 | `Core.Iter.Adapters.Zip.ZipIntoIterUsizeN2IntoIterTU64U64EN2.AsZipImplIntoIterUsizeN2Hde75014b.Next` | E | 1 | 27 | 0 | none |  | todo |  |  |  |
