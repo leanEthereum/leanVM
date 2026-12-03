@@ -84,7 +84,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Core.Ptr.DropGlueBusLayout` | B | 2 | 34 | 0 | consume | `DropBusLayoutC` (`Drop/DropGlueBusDefs`) | closed | `Drop.Bus.busLayout_image` | env | `58ae644e7a` |
 | `Core.Ptr.DropGlueEnumerateIntoIteHf1b15719` | B | 2 | 44 | 2 | consume | `DropSidesC` (`Drop/DropGlueBusDefs`) | closed | `Drop.Bus.sides_image` | env | `6bf4320e43` |
 | `Core.Ptr.DropGlueVecColumnClaim` | B | 2 | 57 | 2 | consume | `DropVecColumnClaimC` (`Drop/DropGlueBusDefs`) | closed | `Drop.Bus.columnClaims_image` | env | `9ba8413d6a` |
-| `Verifier.Bus.BusLayout` | B | 2 | 186 | 6 | alloc | `BusLayoutC` (`Bus/BusLayout/Defs`) | fuzzed |  |  |  |
+| `Verifier.Bus.BusLayout` | B | 2 | 186 | 6 | alloc | `BusLayoutC` (`Bus/BusLayout/Defs`) | closed | `Bus.BusLayout.total_image` | env | `8794438c9d` |
 | `Verifier.Bus.VerifyBusBalance.Closure2` | B | 2 | 167 | 0 | alloc | `FrameworkC` (`Bus/Framework/Defs`); Fail `frameworkRust` fails (`weights` shorter than five) | closed | `Bus.Framework.total_image` | env (the class mask in `env.data`) | `443c30225e` |
 | `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter` | B | 2 | 69 | 1 | alloc | `SelectorsC` (`Bus/Selectors/Defs`) | closed | `Bus.Selectors.total_image` | env (`eq_eval`'s class-mask word in `env.data`, through F3's `EqAbove.total_image`) | `a9dee01eba` |
 | `Verifier.Bytecode.Bytecode.Evaluate` | B | 3 | 724 | 7 | scoped | `EvaluateC` (`Bytecode/Evaluate/Defs`); Fail `EvaluateFail` (a position past the low table, where the Model's `getD` falls back) | fuzzed |  |  |  |

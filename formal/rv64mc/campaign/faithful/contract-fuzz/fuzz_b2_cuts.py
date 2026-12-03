@@ -14,6 +14,22 @@ capture.CONTRACTS.update(BC.ALL)
 capture.CUTS.update(BC.CUTS)
 BC.install(capture)
 
+# Every distinct failure reason per cut (`capture.py` keeps only the first 20 failures of a run).
+REASONS = collections.defaultdict(set)
+
+
+def _keep_reasons(n, fn):
+    def cut(cap):
+        r = fn(cap)
+        if r is not None:
+            REASONS[n].add(str(r)[:200])
+        return r
+    return cut
+
+
+for _n, (_mod, _lab, _fn) in list(BC.CUTS.items()):
+    capture.CUTS[_n] = (_mod, _lab, _keep_reasons(_n, _fn))
+
 WALK_RET = ('Verifier.Walk', 0x80007c3c)
 # The exits and panic sites probed: label -> what it is (`vbb.ann`).
 PROBES = {186: 'Err exit (layouts left)', 2078: 'GKR Err exit', 2083: 'GKR Err, weights left', 2115: 'BusCountZero',
@@ -133,6 +149,7 @@ def p_trunc(which):
         lay1 = R.layers[1] if len(R.layers) > 1 else {}
         offs = {'shared': R.t_beta, 'count': R.t_shared, 'gkr-sumcheck': lay1.get('t_comb'),
                 'gkr-children': lay.get('t_sc'), 'gkr-children-2': lay.get('t_child1'),
+                'gkr-children-l1': lay1.get('t_sc'), 'gkr-children-2-l1': lay1.get('t_child1'),
                 'memory': R.t_gkr, 'memory_final': R.t_memory, 'bytecode_final': R.t_mf, 'share': R.t_bf,
                 'bytecode-sumcheck': R.t_share, 'bytecode_value': R.t_bsc}
         put(cap, q + 16, offs[which][4])
@@ -167,7 +184,9 @@ PATCHES = {'none': lambda cap: None, 'ground': p_ground, 'ground-empty': lambda 
            'owner-pull': p_owner(1), 'owner-count': p_owner(2),
            'count-coords': p_count_coords, 'monomial': p_monomial, 'unchecked': p_unchecked,
            'one-row': p_one_row, 'flip-bv': p_flip_bv, 'bytecode-word': p_bytecode_word, 'bytecode-len': p_bytecode_len}
-for _w in ('shared', 'count', 'gkr-sumcheck', 'gkr-children', 'gkr-children-2', 'memory', 'memory_final',
+# `-l1`: the same truncations in the second layer, where the point, `x` and the equalities are nonempty
+for _w in ('shared', 'count', 'gkr-sumcheck', 'gkr-children', 'gkr-children-2', 'gkr-children-l1',
+           'gkr-children-2-l1', 'memory', 'memory_final',
            'bytecode_final', 'share', 'bytecode-sumcheck', 'bytecode_value'):
     PATCHES['trunc-' + _w] = p_trunc(_w)
 
@@ -208,6 +227,7 @@ def run(args):
     name, words, mut = args
     PATCH[0], DONE[0] = name, False
     PROBE_HITS.clear()
+    REASONS.clear()
     opts = dict(mode='contracts', contracts=['vbb'], mutate=mut, limit=3_000_000_000,
                 cuts=sorted(BC.CUTS) + ['walk-ret'] + ['p%d' % L for L in PROBES],
                 elf=os.path.join(capture.ROOT, 'out/genF.elf'), windows=True)
@@ -215,7 +235,8 @@ def run(args):
     calls = [s for s in BC.CALLS.values()]
     fail = [s.R.fail for s in calls if s.ok_read]
     return dict(name=name, outcome=r['outcome'], steps=r['steps'], wall=r['wall'], fail=fail,
-                probes=dict(PROBE_HITS), cres=r['cres'], cutres=r['cutres'], cutfail=r['cutfail'], errs=r['errs'][:5])
+                probes=dict(PROBE_HITS), cres=r['cres'], cutres=r['cutres'], cutfail=r['cutfail'], errs=r['errs'][:5],
+                reasons={n: sorted(v) for n, v in REASONS.items()})
 
 
 def main():
@@ -255,8 +276,9 @@ def main():
             if not ok:
                 print('  cut %s: FAILED %d' % (n, k))
                 bad += k
-        for n, m in r['cutfail']:
-            print('  cut %s FAILED: %s' % (n, m))
+        for n, ms in sorted(r['reasons'].items()):
+            for m in ms:
+                print('  cut %s FAILED: %s' % (n, m))
         for e in r['errs']:
             print('  ERR %s' % str(e)[:300])
             bad += 1
