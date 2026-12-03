@@ -148,6 +148,46 @@ end
 
 theorem selsLK_eq : @selsLK = @CplK.selsL := funext fun b ↦ funext (selsLK_eq' b)
 
+/-! ## The tail call's next cells, on the recursors
+
+`B2C.nextCells` reads each tail argument's cell by `List.getD` from the certificate's cells, a structural recursion
+the kernel evaluates through `brecOn`; `nextCellsK` reads it on the recursors (`nextCellsK_eq`), each step through a
+constant so that the kernel's head reduction walks a long list an entry at a time. A long function's windows state
+its completeness data as data (`emitQ`), which a pack checks equal to `CplK.qOf`'s by this form. -/
+
+/-- `getK`'s step: the entry, or the rest's at `i - 1`. -/
+def getStepK (a : ℕ) (r : ℕ → ℕ) (i : ℕ) : ℕ := Nat.rec (motive := fun _ ↦ ℕ) a (fun m _ ↦ r m) i
+
+/-- `l.getD i 0` on the recursors. -/
+def getK (l : List ℕ) (i : ℕ) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → ℕ) (fun _ ↦ 0) (fun a _ r i ↦ getStepK a r i) l i
+
+theorem getK_eq : ∀ (l : List ℕ) (i : ℕ), getK l i = l.getD i 0
+  | [], _ => by simp [getK]
+  | a :: l, 0 => by show a = _; simp
+  | a :: l, i + 1 => by show getK l i = _; rw [getK_eq l i]; simp
+
+/-- `B2C.nextCells` from the tail argument at position `p` on. -/
+noncomputable def nxFromK (locs : List ℕ) (n : ℕ) (ta : List Core.V) (p : ℕ) : List ℕ :=
+  List.rec (motive := fun _ ↦ ℕ → List ℕ) (fun _ ↦ [])
+    (fun v _ r p ↦ bif Nat.beq (getK locs v.idx) (n + (2 + p)) then (n + (2 + p)) :: r (p + 1) else r (p + 1)) ta p
+
+/-- `B2C.nextCells` on the recursors. -/
+noncomputable def nextCellsK (locs : List ℕ) (n : ℕ) (ta : List Core.V) : List ℕ := nxFromK locs n ta 0
+
+theorem nxFromK_eq (locs : List ℕ) (n : ℕ) : ∀ (ta : List Core.V) (p : ℕ), nxFromK locs n ta p =
+    (ta.zipIdx p).filterMap fun q ↦ bif Nat.beq (locs.getD q.1.idx 0) (n + (2 + q.2)) then some (n + (2 + q.2))
+      else none
+  | [], _ => rfl
+  | v :: ta, p => by
+    show (bif Nat.beq (getK locs v.idx) (n + (2 + p)) then (n + (2 + p)) :: nxFromK locs n ta (p + 1)
+      else nxFromK locs n ta (p + 1)) = _
+    rw [getK_eq, nxFromK_eq locs n ta (p + 1), List.zipIdx_cons, List.filterMap_cons]
+    cases Nat.beq (locs.getD v.idx 0) (n + (2 + p)) <;> rfl
+
+theorem nextCellsK_eq : @nextCellsK = @B2C.nextCells :=
+  funext fun locs ↦ funext fun n ↦ funext fun ta ↦ nxFromK_eq locs n ta 0
+
 
 end
 

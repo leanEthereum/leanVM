@@ -345,7 +345,7 @@ def texts(P, k, header, guest, sig_imports, site):
            "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
            'theorem emitQ_eq : emitQ =\n'
            '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
-           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq]\n  kernel_rfl\n\n' % P.j[k] +
+           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq, ← Emit.nextCellsK_eq]\n  kernel_rfl\n\n' % P.j[k] +
            '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
            'windows. -/\n' % k +
            'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
