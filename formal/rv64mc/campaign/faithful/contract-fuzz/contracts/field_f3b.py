@@ -1,12 +1,13 @@
-# Track F's drafted contracts of wave F3 beyond the five frozen at `0cd273a88b`, for the capture fuzzer:
-# `StackPointC` (`Shared/Contracts/StackPoint.lean`) and `StackClaimsDropC`
-# (`ProofF/Drop/DropGlueVecStackClaimsDefs.lean`).
+# Track F's contracts of wave F3 beyond the five frozen at `0cd273a88b`, for the capture fuzzer and `f3_states.py`:
+# `StackPointC` (`Shared/Contracts/StackPoint.lean`), `StackClaimsDropC`
+# (`ProofF/Drop/DropGlueVecStackClaimsDefs.lean`) and `ExtendClaimsC` (`Shared/Contracts/ExtendClaims.lean`).
 #
 # `StackPointC.pre` checks each Lean conjunct: `own = []` (capture's alloc shape owns nothing), `SlotH` (`slot_h`),
 # `PlacementAtH` (read; `variables < 2^64` holds of a word), the placement's alignment and `ReadOk`, its `KeptH`,
-# `ESliceH` (`eslice`), the point's `KeptH`, `stack_log` in `a4` (a word), `variables <= stack_log`, the slot apart
-# from the placement and from a nonempty point. Its post: the result `Vec<E>` against the port of
-# `Model.PlacementRust.stackPoint`, the placement and the point unchanged; peak and drift `stackPointP`.
+# `ESliceH` (`eslice`), the point's `KeptH` and, when nonempty, `OffFree` (`off_free`), `stack_log` in `a4` (a word),
+# `variables <= stack_log`, the slot apart from the placement and from a nonempty point. Its post: the result `Vec<E>`
+# against the port of `Model.PlacementRust.stackPoint`, the placement and the point unchanged; peak and drift
+# `stackPointP`.
 #
 # `StackClaimsDropC.pre` reads `StackClaimsAtH` from memory: the outer header (80-byte elements), each weight by its
 # tag word (`Eq` at `2^63`, its point at 8; `Ring` at `2^63 + 1`, its `RingWeight` at 8; otherwise `PlacedRing`, its
@@ -14,12 +15,12 @@
 # the header where `HdrAtN` says. Post: exactly those blocks freed, the header kept (capture's `consume` check).
 #
 # Mutations: `f3b-sp-sel` shifts the reference's selector by one more bit; `f3b-sp-P` drops the selector's buffer
-# from the peak; `f3b-sp-noapart` drops `StackPointPre`'s slot-apart-from-the-point conjunct; `drops-own-short`
-# (k1_drops) drops the last owned block; `f3b-ext-cap` expects one capacity more than `capTo`'s; `f3b-ext-noapart`
-# drops `ExtendClaimsPre`'s header-apart-from-the-claims conjunct; `f3b-ext-fail-lt` states `Fail` with `<` for `≤`;
-# `f3b-ext-bufs-short` drops the last block from the live-set check's `bufs`; `f3-stop-P` (field_f3) evaluates
-# `ExtendClaimsC`'s exact stop at a quarter of `extendP` too.
-from contracts.common import MUT, read_ok, stop_exact
+# from the peak; `f3b-sp-nooff` drops `StackPointPre`'s `OffFree` conjunct; `f3b-sp-noapart` drops `StackPointPre`'s
+# slot-apart-from-the-point conjunct; `drops-own-short` (k1_drops) drops the last owned block; `f3b-ext-cap` expects
+# one capacity more than `capTo`'s; `f3b-ext-noapart` drops `ExtendClaimsPre`'s header-apart-from-the-claims
+# conjunct; `f3b-ext-fail-lt` states `Fail` with `<` for `≤`; `f3b-ext-bufs-short` drops the last block from the
+# live-set check's `bufs`; `f3-stop-P` (field_f3) evaluates `ExtendClaimsC`'s exact stop at a quarter of `extendP`.
+from contracts.common import MUT, read_ok, stop_exact, off_free
 from contracts.field_f1 import eslice, elems
 from contracts.field_f3 import AllocF3, slot_h, kept_h, first, evec
 from contracts.k1_drops import DropBase, vec_blocks, hdr_ok, blocks_ok
@@ -51,6 +52,8 @@ class StackPointC(AllocF3):
         r = first(slot_h(c, a, 24), kept_h(c, q, 16), eslice(c, p, n), kept_h(c, p, 16 * n))
         if r is not None:
             return r
+        if n and not off_free({b: v[0] for b, v in c.cap.live.items()}, p, 16 * n) and 'f3b-sp-nooff' not in MUT:
+            return 'point not OffFree (not in one block in use, nor off the heap and the static)'
         if c.emu.peek(q) > s:
             return 'variables %d above stack_log %d' % (c.emu.peek(q), s)
         if not (a + 24 <= q or q + 16 <= a):

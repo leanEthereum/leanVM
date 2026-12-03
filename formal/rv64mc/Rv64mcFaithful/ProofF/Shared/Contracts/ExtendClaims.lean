@@ -24,6 +24,11 @@
 
   * `claimCost`, `extendP`, `ClaimArrH`, `ExtendClaimsPre`, `ExtendClaimsPost`, `ExtendClaimsFail`,
     `ExtendClaimsC`
+
+  ## Main results
+
+  * `EVecAtH.offFree`, `ExtendClaimsPre.point_offFree`: each claim's point is `OffFree` (one block in use), as
+    `StackPointPre` asks at the inner call.
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.StackPoint
@@ -116,5 +121,41 @@ def ExtendClaimsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun regs m => extendP l claims (memNat m (regs .x10).toNat) cs.length)
     (fun regs m => extendP l claims (memNat m (regs .x10).toNat) cs.length)
     (fun _ _ _ _ _ => ExtendClaimsFail claims l)
+
+/-- **A `Vec<E>`'s elements lie in one block of `live`** when every block it owns is in `live`: its buffer. -/
+theorem EVecAtH.offFree {env : EnvH} {M : MachineState} {a : Word} {es : List (Word × Word)} {bs live : List Hole}
+    (h : EVecAtH M a es bs) (hl : ∀ b ∈ bs, b ∈ live) :
+    OffFree env live (M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr)) (GenF.Layouts.E.byteSize * es.length) := by
+  obtain ⟨cap, ptr, buf, ebs, -, hp, -, hlen, -, -, hbuf, -, -, hbs⟩ := h
+  rw [hp]
+  rcases Nat.eq_zero_or_pos es.length with h0 | h0
+  · exact .inl (by rw [h0]; rfl)
+  rcases hbuf with ⟨hz, -⟩ | ⟨-, b, rfl, hba, hbsz⟩
+  · simp [GenF.Layouts.E.byteSize] at hz; omega
+  refine .inr (.inr ⟨b, hl b (by rw [hbs]; simp), by omega, ?_⟩)
+  have := le_alignSize (GenF.Layouts.E.byteSize * cap)
+  simp only [GenF.Layouts.E.byteSize] at this hbsz ⊢
+  omega
+
+/-- **Each claim's point is `OffFree`** under `ExtendClaimsPre`: the claim's `Vec<E>` owns `cbs[k]`, whose blocks are
+in use. This is `StackPointPre`'s `OffFree` conjunct at the call for claim `k`. -/
+theorem ExtendClaimsPre.point_offFree {env : EnvH} {cs : List (Model.StackWeightRust × E)}
+    {claims : List ColumnClaim} {l : Model.LayoutRust} {cbs : List (List Hole)} {bc : Word} {lbs live own : List Hole}
+    {τ : Nat} {regs : Reg → Word} {m : MachineState}
+    (h : ExtendClaimsPre env cs claims l cbs bc lbs live own τ regs m) (k : Nat) (hk : k < claims.length) :
+    OffFree env live
+      (m.getMem (m.getMem (regs .x11) + BitVec.ofNat 64 (GenF.Layouts.ColumnClaim.byteSize * k) +
+        BitVec.ofNat 64 GenF.Layouts.ColumnClaim.point + BitVec.ofNat 64 GenF.Layouts.Vec.ptr))
+      (GenF.Layouts.E.byteSize * claims[k].point.length) := by
+  obtain ⟨-, -, -, -, -, -, ⟨-, hcl, hcbs⟩, -, -, -, -, -, -, hb, -⟩ := h
+  have hk' : k < cbs.length := hcl ▸ hk
+  have := EVecAtH.offFree (env := env) (live := live) (hcbs k hk hk').1 fun b hb' =>
+    (hb b (List.mem_append_left _ (List.mem_flatten.2 ⟨_, List.getElem_mem hk', hb'⟩))).1
+  simpa using this
+
+/-- info: 'Rv64mc.ProofF.Shared.Contracts.ExtendClaimsPre.point_offFree' depends on axioms: [propext,
+ Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ExtendClaimsPre.point_offFree
 
 end Rv64mc.ProofF.Shared.Contracts

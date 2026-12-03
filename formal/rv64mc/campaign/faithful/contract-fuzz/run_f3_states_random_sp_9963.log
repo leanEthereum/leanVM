@@ -1,0 +1,4 @@
+f3_states.py random 3500 9963 only=sp
+sp: 3500 states, Pre held at 1967
+summary: random N 3500 seed 9963, mutations -: states 3500, pre held 1967, returns 1967, stops 0, unsound 0, pre verdict wrong 0
+rc 0

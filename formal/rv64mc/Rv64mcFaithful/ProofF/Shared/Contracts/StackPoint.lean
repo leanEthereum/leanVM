@@ -33,7 +33,9 @@ def stackPointP (n d : Nat) : Nat :=
 
 /-- **`stack_point`'s arguments**: it owns nothing; the result's `24` bytes at `a0` (`SlotH`); `&self` at `a1`
 (`PlacementAtH`, 8-aligned, readable, kept so that the post restates it); the point's slice at `(a2, a3)`
-(`ESliceH`), kept by the call (`KeptH`: `concat` reads it after the selector's allocation); `stack_log` in `a4`, at
+(`ESliceH`), kept by the call (`KeptH`: `concat` reads it after the selector's allocation) and, when nonempty, in
+one block in use or off the heap and the allocator's static (`OffFree`, which `ConcatSliceEC` asks of each slice and
+`KeptH`, pointwise, does not give); `stack_log` in `a4`, at
 least `variables`; the slot apart from the placement and from a nonempty point (`concat` writes the slot). -/
 def StackPointPre (env : EnvH) (pl : Model.PlacementRust) (pt : List E) (stackLog : Nat) (live own : List Hole)
     (_τ : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
@@ -43,6 +45,7 @@ def StackPointPre (env : EnvH) (pl : Model.PlacementRust) (pt : List E) (stackLo
     KeptH env live own (regs .x2) (regs .x11) GenF.Layouts.Placement.byteSize ∧
     ESliceH env (regs .x2) (regs .x12) (regs .x13) pt m ∧
     KeptH env live own (regs .x2) (regs .x12) (GenF.Layouts.E.byteSize * pt.length) ∧
+    (pt = [] ∨ OffFree env live (regs .x12) (GenF.Layouts.E.byteSize * pt.length)) ∧
     stackLog < 2 ^ 64 ∧ regs .x14 = BitVec.ofNat 64 stackLog ∧ pl.variableCount ≤ stackLog ∧
     ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ (regs .x11).toNat ∨
       (regs .x11).toNat + GenF.Layouts.Placement.byteSize ≤ (regs .x10).toNat) ∧

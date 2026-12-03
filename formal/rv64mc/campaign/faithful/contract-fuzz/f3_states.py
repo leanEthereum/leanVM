@@ -352,6 +352,14 @@ def unit():
                                         ('sp slot = placement (excluded)', 1, 2, 4, False, slot, slot + 128)):
         bl, tau = heap(); put_e(p, pt(n)); E.poke(q, v); E.poke(q + 8, 0xdeadbeefcafef00d)
         go(label, 'sp', {10: slot, 11: q, 12: p, 13: n, 14: s_}, bl, tau, want)
+    # the review's StackPointPre gap (round 5): a point spanning two adjacent blocks in use, or straddling the heap's
+    # bottom from the input window, is KeptH but not OffFree (excluded); one inside one block is OffFree
+    for label, blocks_, p, want in (('sp point across two adjacent blocks (excluded)', [(BOT, 16), (BOT + 16, 16)], BOT,
+                                     False),
+                                    ('sp point across the heap bottom (excluded)', [(BOT, 32)], BOT - 16, False),
+                                    ('sp point in one block', [(BOT, 32)], BOT, True)):
+        bl, tau = heap(blocks_); put_e(p, pt(2)); E.poke(slot + 64, 1); E.poke(slot + 72, 5)
+        go(label, 'sp', {10: slot, 11: slot + 64, 12: p, 13: 2, 14: 3}, bl, tau, want)
     # drop<Vec<(StackWeight, E)>> (drafted `StackClaimsDropC`): every weight, empty vectors, spare capacity, the header
     # on the stack or inside a block it does not own, and the excluded headers
     for label, ws, cap, hdr, want in (
@@ -560,6 +568,8 @@ def rand_mode():
                 s_ = rng.randrange(0, 12) if rng.random() < 0.95 else rng.choice([63, 64, 70])
                 v = rng.randrange(0, s_ + 2)
                 q, p = place(16), (place(16 * n) if n else rng.choice([8, 3]))
+                if n and rng.random() < 0.08:
+                    p = rng.choice([BOT + 0x4000, BOT + 0x8000, BOT]) - 16 * rng.randrange(1, n + 1)
                 put_e(p, es(n)) if n else None
                 E.poke(q, v); E.poke(q + 8, rng.getrandbits(64))
                 regs = {10: place(24), 11: q, 12: p, 13: n, 14: s_}
