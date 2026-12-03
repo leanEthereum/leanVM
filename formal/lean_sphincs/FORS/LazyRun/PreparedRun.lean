@@ -232,6 +232,8 @@ theorem interp_sequenceDep_none (Inv : State → Prop) : ∀ {n : ℕ} {α : Fin
 
 end Dep
 
+-- The linter puts each named binder's type in weak head normal form: here the interpreted run of the prepared search.
+set_option linter.constructorNameAsVariable false in
 /-- **A failed layer search is a failed prepared search.** -/
 theorem layerCostSearch_fail (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
     (remaining : RemainingOutputs) (steps : Message → Randomness)
@@ -278,6 +280,8 @@ theorem layerCostSearch_fail (parameterOutput : HashOutput) (fixed : HiddenGraph
     rw [hv]
     exact fun h => by cases h
 
+-- The linter puts each named binder's type in weak head normal form: here the interpreted run of the prepared search.
+set_option linter.constructorNameAsVariable false in
 /-- **A failed final assembly is at a failing index.** -/
 theorem finishRest_fail (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
     (remaining : RemainingOutputs) (steps : Message → Randomness)
