@@ -40,7 +40,7 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
-| `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc |  | todo |  |  |  |
+| `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc | `RingSwitchC` (`Shared/Contracts/RingSwitch`) | fuzzed |  |  |  |
 | `Verifier.Field.Clmul` | F | 1 | 273 | 0 | none | `ClmulC` (`Shared/Contracts/Field`) | closed | `Field.Clmul.total_image` | env (class mask in `env.data`) | `b9be43ce5` |
 | `Verifier.Field.E.AsMul.Mul` | F | 1 | 75 | 0 | none | `EMulC` (`Shared/Contracts/Field`) | closed | `Field.EMul.total_image` | env | `b9be43ce5` |
 | `Verifier.Field.E.Pow` | F | 1 | 227 | 2 | none | `EPowC` (`Shared/Contracts/Field`) | closed | `Field.EPow.total_image` | env (two `env.data` words) | `b9be43ce5` |

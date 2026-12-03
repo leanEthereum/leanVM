@@ -1,0 +1,269 @@
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 17
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x38', 'slot': '0x1e0', 's': '0x220', 'proof': '0x220', 'hdr': '0x250'} 0xbfff0320
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 2 stack 1 {'s': '0x28', 'slot': '0x28', 'proof': '0x68', 'tr': '0x98', 'hdr': '0x208'} 0xbfff0128
+FAIL rand target ns 1 npt 0 cap 0 stack 1 {'hdr': '0x8', 'slot': '0x20', 'tr': '0x68', 'proof': '0x1d8', 's': '0x210'} 0xbfff0310
+FAIL rand target ns 0 npt 0 cap 2 stack 0 {'tr': '0x18', 'proof': '0x188', 'slot': '0x270', 'hdr': '0x2b8', 's': '0x2d0'} 0x20000358
+FAIL rand target ns 0 npt 12 cap 12 stack 1 {'s': '0x0', 'hdr': '0x0', 'tr': '0x20', 'proof': '0x188', 'slot': '0x260'} 0x39add075953a8fb8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 3 npt 8 cap 8 stack 1 {'slot': '0x30', 'proof': '0x168', 's': '0x198', 'hdr': '0x1c8', 'tr': '0x1e0'} 0xbfff0298
+FAIL rand target ns 0 npt 0 cap 2 stack 1 {'proof': '0x38', 'hdr': '0xe8', 's': '0x108', 'tr': '0x190', 'slot': '0x3d0'} 0x8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 1 stack 1 {'s': '0x20', 'tr': '0x20', 'hdr': '0x190', 'proof': '0x1a8', 'slot': '0x230'} 0xbfff0120
+FAIL rand target ns 3 npt 5 cap 6 stack 0 {'tr': '0x10', 's': '0x178', 'proof': '0x200', 'slot': '0x230', 'hdr': '0x338'} 0x200003d0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x30', 'hdr': '0x68', 'slot': '0x88', 'tr': '0x178', 's': '0x2e0'} 0xbfff03e0
+FAIL rand target ns 23 npt 8 cap 9 stack 0 {'hdr': '0x18', 'proof': '0x38', 'slot': '0x70', 's': '0xb8', 'tr': '0x310'} 0x20000148
+FAIL rand stop with Room panic 0
+FAIL rand stop with Room panic 5
+FAIL rand target ns 21 npt 0 cap 0 stack 0 {'s': '0x28', 'hdr': '0x240', 'slot': '0x258', 'tr': '0x298', 'proof': '0x400'} 0x200001a8
+FAIL rand target ns 2 npt 12 cap 13 stack 0 {'s': '0x38', 'proof': '0x58', 'hdr': '0x90', 'slot': '0x148', 'tr': '0x190'} 0x200001c0
+FAIL rand target ns 0 npt 2 cap 4 stack 0 {'slot': '0x8', 'tr': '0x50', 'proof': '0x1e8', 's': '0x2d0', 'hdr': '0x2d8'} 0xae095bdacfbbf730
+FAIL rand target ns 3 npt 0 cap 0 stack 0 {'proof': '0x38', 's': '0x98', 'tr': '0xf8', 'hdr': '0x260', 'slot': '0x280'} 0x20000128
+FAIL rand target ns 3 npt 0 cap 0 stack 1 {'tr': '0x20', 'hdr': '0x190', 'proof': '0x280', 'slot': '0x2c0', 's': '0x300'} 0xbfff0400
+FAIL rand target ns 16 npt 0 cap 0 stack 0 {'slot': '0x28', 'proof': '0xa0', 's': '0xd0', 'tr': '0x1d0', 'hdr': '0x340'} 0x200003b8
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x10', 'hdr': '0x88', 'slot': '0xa0', 'tr': '0xe0', 's': '0x2f0'} 0xbfff03f0
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x28', 's': '0x198', 'proof': '0x198', 'slot': '0x280', 'hdr': '0x2c0'} 0xbfff0298
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'proof': '0x38', 'hdr': '0x70', 's': '0x90', 'tr': '0x90', 'slot': '0x1f8'} 0x200001b0
+FAIL rand target ns 0 npt 7 cap 8 stack 0 {'hdr': '0x28', 'proof': '0x48', 'tr': '0x128', 's': '0x290', 'slot': '0x340'} 0x20000450
+FAIL rand target ns 0 npt 12 cap 14 stack 0 {'s': '0x28', 'tr': '0xc0', 'slot': '0x228', 'hdr': '0x270', 'proof': '0x2b8'} 0x200001d0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 12 cap 14 stack 0 {'tr': '0x18', 'proof': '0x188', 'hdr': '0x298', 's': '0x388', 'slot': '0x388'} 0x8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'proof': '0x8', 's': '0x38', 'hdr': '0x40', 'tr': '0x58', 'slot': '0x228'} 0x200001f0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 8 cap 8 stack 1 {'proof': '0x28', 's': '0x58', 'hdr': '0x58', 'tr': '0x70', 'slot': '0x290'} 0x1c798728b45b4000
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 18 npt 0 cap 0 stack 0 {'hdr': '0x10', 'proof': '0xa8', 'tr': '0xe8', 'slot': '0x250', 's': '0x290'} 0x20000328
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'s': '0x10', 'slot': '0x18', 'tr': '0x58', 'hdr': '0x1c0', 'proof': '0x1e0'} 0x8
+FAIL rand target ns 0 npt 12 cap 13 stack 0 {'proof': '0x18', 'slot': '0x48', 'tr': '0x88', 's': '0x1f0', 'hdr': '0x278'} 0x8c41f52a0344f990
+FAIL rand stop with Room panic 14
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'tr': '0x20', 'hdr': '0x188', 'proof': '0x1f0', 's': '0x220', 'slot': '0x220'} 0x43f46d1318fc1ee0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 1 npt 0 cap 0 stack 1 {'slot': '0x10', 'hdr': '0x50', 's': '0x68', 'tr': '0x78', 'proof': '0x258'} 0xbfff0168
+FAIL rand target ns 0 npt 0 cap 2 stack 1 {'tr': '0x8', 's': '0x170', 'hdr': '0x170', 'slot': '0x188', 'proof': '0x290'} 0xbfff0270
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'tr': '0x30', 'proof': '0x1a0', 'hdr': '0x250', 's': '0x270', 'slot': '0x270'} 0x8
+FAIL rand target ns 8 npt 1 cap 1 stack 0 {'slot': '0x20', 'tr': '0x68', 'proof': '0x210', 's': '0x240', 'hdr': '0x2d8'} 0x20000370
+FAIL rand stop with Room panic 1
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 11 npt 8 cap 8 stack 0 {'proof': '0x20', 'slot': '0x70', 'tr': '0xb0', 'hdr': '0x220', 's': '0x238'} 0x20000320
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x28', 's': '0x58', 'tr': '0x110', 'slot': '0x280', 'hdr': '0x2c0'} 0x8
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'slot': '0x8', 'hdr': '0x50', 's': '0x68', 'tr': '0x68', 'proof': '0x1d0'} 0x8
+FAIL rand target ns 6 npt 0 cap 0 stack 1 {'tr': '0x18', 'slot': '0x1b0', 'proof': '0x1f0', 'hdr': '0x220', 's': '0x238'} 0xbfff0338
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 10 npt 4 cap 4 stack 0 {'s': '0x0', 'proof': '0xa0', 'hdr': '0xd0', 'tr': '0x1e0', 'slot': '0x348'} 0x20000070
+FAIL rand target ns 4 npt 0 cap 0 stack 1 {'proof': '0x0', 'slot': '0x38', 's': '0x80', 'tr': '0xc8', 'hdr': '0x238'} 0xbfff0180
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x28', 'proof': '0x198', 'hdr': '0x268', 'slot': '0x280', 's': '0x2c0'} 0xbfff03c0
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x38', 's': '0x1a8', 'hdr': '0x1b0', 'slot': '0x1c8', 'proof': '0x208'} 0xbfff02a8
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 9 cap 10 stack 0 {'hdr': '0x10', 'slot': '0x28', 's': '0x68', 'proof': '0x68', 'tr': '0xe0'} 0x20000350
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x20', 'slot': '0x188', 's': '0x240', 'hdr': '0x290', 'proof': '0x2b0'} 0xbfff0340
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x30', 'tr': '0x90', 's': '0x210', 'slot': '0x210', 'hdr': '0x258'} 0xbfff0310
+FAIL rand stop with Room panic 4
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'hdr': '0x18', 'tr': '0x30', 'slot': '0x1a0', 'proof': '0x1e0', 's': '0x210'} 0x5f3f6097d15534e8
+FAIL rand target ns 0 npt 4 cap 6 stack 1 {'hdr': '0x28', 'tr': '0x48', 's': '0x1c0', 'proof': '0x1c0', 'slot': '0x1f0'} 0x8
+FAIL rand target ns 4 npt 0 cap 2 stack 0 {'slot': '0x38', 's': '0x78', 'proof': '0x120', 'hdr': '0x1b0', 'tr': '0x1d0'} 0x20000270
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 0 cap 2 stack 0 {'hdr': '0x20', 'tr': '0x90', 's': '0x1f8', 'proof': '0x1f8', 'slot': '0x230'} 0x20000438
+FAIL rand stop with Room panic 11
+FAIL rand target ns 2 npt 0 cap 0 stack 1 {'tr': '0x30', 'hdr': '0x198', 'proof': '0x1b0', 's': '0x1e8', 'slot': '0x208'} 0xbfff02e8
+FAIL rand target ns 0 npt 0 cap 1 stack 1 {'s': '0x8', 'slot': '0x10', 'hdr': '0x50', 'proof': '0x108', 'tr': '0x140'} 0x43132da71915ea30
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 3 npt 3 cap 5 stack 1 {'s': '0x28', 'slot': '0x60', 'hdr': '0x140', 'tr': '0x158', 'proof': '0x2c0'} 0xbfff0128
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 1 stack 1 {'slot': '0x8', 'hdr': '0x48', 'proof': '0x60', 's': '0xa0', 'tr': '0x178'} 0x8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x0', 'proof': '0x1d0', 's': '0x200', 'slot': '0x200', 'hdr': '0x248'} 0x8
+FAIL rand target ns 13 npt 0 cap 0 stack 0 {'tr': '0x0', 's': '0x168', 'proof': '0x238', 'slot': '0x268', 'hdr': '0x2a8'} 0x200002d8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 3 npt 0 cap 2 stack 0 {'hdr': '0x38', 'proof': '0x50', 'slot': '0xe0', 'tr': '0x178', 's': '0x2e0'} 0x20000300
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 13 npt 0 cap 0 stack 1 {'hdr': '0x18', 'proof': '0x30', 'slot': '0x60', 'tr': '0xa8', 's': '0x2a0'} 0xbfff03a0
+FAIL rand target ns 1 npt 0 cap 0 stack 0 {'s': '0x8', 'tr': '0x18', 'hdr': '0x218', 'proof': '0x230', 'slot': '0x268'} 0x20000078
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'hdr': '0x18', 'proof': '0x38', 'slot': '0x68', 's': '0xa8', 'tr': '0x140'} 0x8c34028e65466f0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 1 npt 0 cap 2 stack 1 {'hdr': '0x38', 's': '0x50', 'tr': '0x90', 'slot': '0x1f8', 'proof': '0x238'} 0xbfff0150
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'tr': '0x30', 'slot': '0x198', 'proof': '0x1e0', 's': '0x210', 'hdr': '0x2c0'} 0xf5ebde0fa892d4b8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 14
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x20', 'hdr': '0x58', 'slot': '0x78', 'tr': '0xb8', 's': '0x220'} 0x8
+FAIL rand stop with Room panic 9
+FAIL rand target ns 21 npt 0 cap 0 stack 1 {'s': '0x38', 'slot': '0x248', 'hdr': '0x288', 'proof': '0x2a0', 'tr': '0x340'} 0xbfff0138
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x20', 'slot': '0x50', 's': '0x90', 'tr': '0x98', 'hdr': '0x200'} 0xbfff0190
+FAIL rand target ns 1 npt 0 cap 0 stack 1 {'proof': '0x20', 'slot': '0x58', 'tr': '0x98', 's': '0x208', 'hdr': '0x220'} 0xbfff0308
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 2 npt 0 cap 0 stack 1 {'slot': '0x8', 'proof': '0x48', 's': '0x78', 'tr': '0x98', 'hdr': '0x200'} 0xbfff0178
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 4 npt 0 cap 0 stack 1 {'hdr': '0x30', 'tr': '0x48', 's': '0x1b0', 'slot': '0x1f8', 'proof': '0x240'} 0xbfff02b0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 1 stack 0 {'proof': '0x18', 's': '0x48', 'tr': '0x48', 'hdr': '0x1b8', 'slot': '0x2a8'} 0x51732bc796de9f60
+FAIL rand target ns 1 npt 0 cap 2 stack 1 {'tr': '0x10', 'proof': '0x180', 's': '0x288', 'slot': '0x2e8', 'hdr': '0x328'} 0xbfff0388
+FAIL rand target ns 2 npt 0 cap 2 stack 1 {'tr': '0x38', 'hdr': '0x1a0', 'slot': '0x1b8', 's': '0x1f8', 'proof': '0x218'} 0xbfff02f8
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'hdr': '0x38', 'slot': '0x58', 's': '0x148', 'tr': '0x148', 'proof': '0x2b0'} 0x20000190
+FAIL rand target ns 16 npt 0 cap 2 stack 1 {'tr': '0x8', 'slot': '0x178', 'hdr': '0x1b8', 'proof': '0x1d0', 's': '0x200'} 0xbfff0300
+FAIL rand target ns 0 npt 10 cap 12 stack 1 {'proof': '0x20', 'hdr': '0x58', 's': '0x110', 'tr': '0x110', 'slot': '0x278'} 0xbfff0210
+FAIL rand target ns 2 npt 9 cap 9 stack 0 {'hdr': '0x38', 'slot': '0x50', 'proof': '0x98', 'tr': '0xc8', 's': '0x248'} 0x200002d8
+FAIL rand target ns 0 npt 0 cap 2 stack 0 {'tr': '0x30', 's': '0x1a0', 'hdr': '0x1a8', 'slot': '0x1c0', 'proof': '0x208'} 0xc93e17f5d26c4ba0
+FAIL rand target ns 1 npt 0 cap 0 stack 1 {'s': '0x10', 'hdr': '0x20', 'slot': '0x40', 'proof': '0xc8', 'tr': '0xf8'} 0xbfff0110
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'tr': '0x10', 'hdr': '0x178', 'slot': '0x190', 's': '0x1d8', 'proof': '0x1e0'} 0x200002f0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 24 npt 0 cap 0 stack 1 {'hdr': '0x28', 'proof': '0x40', 'tr': '0x78', 's': '0x228', 'slot': '0x498'} 0xbfff0328
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'s': '0x18', 'tr': '0x18', 'proof': '0x180', 'hdr': '0x1b8', 'slot': '0x1d8'} 0x200000e8
+FAIL rand target ns 5 npt 0 cap 1 stack 0 {'s': '0x30', 'tr': '0xf0', 'proof': '0x258', 'hdr': '0x288', 'slot': '0x2a0'} 0x20000040
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 4 cap 4 stack 0 {'hdr': '0x10', 'tr': '0x30', 'slot': '0x198', 's': '0x1e0', 'proof': '0x1e8'} 0x68ad44d033115110
+FAIL rand stop with Room panic 1
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 5 npt 4 cap 4 stack 0 {'proof': '0x10', 'hdr': '0x40', 's': '0xc0', 'slot': '0x110', 'tr': '0x150'} 0x20000308
+FAIL rand target ns 1 npt 0 cap 2 stack 0 {'hdr': '0x8', 'proof': '0x20', 'slot': '0x50', 'tr': '0x98', 's': '0x208'} 0x20000460
+FAIL rand target ns 0 npt 0 cap 2 stack 0 {'tr': '0x30', 's': '0x1a8', 'proof': '0x268', 'hdr': '0x298', 'slot': '0x2b8'} 0x33c09066f518dc80
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'hdr': '0x18', 'tr': '0x30', 'proof': '0x1d8', 's': '0x208', 'slot': '0x208'} 0x20000310
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'slot': '0x20', 'proof': '0xf0', 'tr': '0x1e0', 'hdr': '0x348', 's': '0x370'} 0x8
+FAIL rand target ns 4 npt 0 cap 0 stack 1 {'hdr': '0x20', 's': '0x38', 'slot': '0x78', 'tr': '0xb8', 'proof': '0x228'} 0xbfff0138
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'tr': '0x38', 'hdr': '0x1a8', 'slot': '0x1c8', 's': '0x208', 'proof': '0x2f8'} 0xbfff0308
+FAIL rand target ns 2 npt 0 cap 2 stack 1 {'tr': '0x38', 'slot': '0x1a8', 's': '0x1e8', 'proof': '0x210', 'hdr': '0x290'} 0xbfff02e8
+FAIL rand target ns 8 npt 0 cap 0 stack 1 {'hdr': '0x0', 'slot': '0x18', 'proof': '0x58', 'tr': '0x150', 's': '0x300'} 0xbfff0400
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 9 npt 0 cap 0 stack 0 {'tr': '0x10', 'proof': '0x180', 'slot': '0x1b0', 's': '0x1f8', 'hdr': '0x288'} 0x20000368
+FAIL rand stop with Room panic 0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 15 npt 0 cap 1 stack 1 {'tr': '0x30', 'hdr': '0x198', 'slot': '0x1b0', 'proof': '0x2c0', 's': '0x2f8'} 0xbfff03f8
+FAIL rand target ns 2 npt 4 cap 5 stack 0 {'s': '0x30', 'tr': '0x58', 'hdr': '0x248', 'proof': '0x260', 'slot': '0x290'} 0x200003a8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 2 npt 0 cap 0 stack 0 {'proof': '0x38', 'hdr': '0x140', 'tr': '0x158', 'slot': '0x2c8', 's': '0x3a8'} 0x20000690
+FAIL rand stop with Room panic 0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 0
+FAIL rand target ns 1 npt 0 cap 0 stack 0 {'hdr': '0x20', 'tr': '0xa0', 'proof': '0x228', 'slot': '0x258', 's': '0x298'} 0x20000378
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 19 npt 10 cap 12 stack 1 {'hdr': '0x18', 'slot': '0xa8', 's': '0xe8', 'proof': '0x220', 'tr': '0x258'} 0xbfff01e8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 2 stack 0 {'proof': '0x0', 'hdr': '0x38', 'slot': '0x58', 'tr': '0x190', 's': '0x2f8'} 0x1beb38fdccc8e738
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'proof': '0x28', 'slot': '0x58', 'tr': '0x98', 'hdr': '0x208', 's': '0x220'} 0x200003a0
+FAIL rand target ns 3 npt 10 cap 11 stack 1 {'s': '0x18', 'tr': '0x48', 'proof': '0x1b0', 'slot': '0x1e0', 'hdr': '0x220'} 0xbfff0118
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'hdr': '0x30', 'proof': '0x48', 'slot': '0x80', 'tr': '0xc0', 's': '0x228'} 0x20000248
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 3 cap 4 stack 1 {'s': '0x38', 'proof': '0x38', 'tr': '0x68', 'hdr': '0x1d0', 'slot': '0x1e8'} 0xbfff0138
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 4
+FAIL rand target ns 4 npt 0 cap 0 stack 0 {'slot': '0x18', 'hdr': '0x58', 'proof': '0x70', 's': '0xc0', 'tr': '0x100'} 0x200001c8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 21 npt 0 cap 0 stack 0 {'slot': '0x10', 'hdr': '0x130', 'proof': '0x148', 'tr': '0x178', 's': '0x2f8'} 0x200003f8
+FAIL rand target ns 4 npt 0 cap 2 stack 1 {'hdr': '0x10', 'proof': '0xc0', 'tr': '0xf0', 'slot': '0x308', 's': '0x350'} 0xbfff0450
+FAIL rand target ns 1 npt 0 cap 0 stack 0 {'proof': '0x10', 'slot': '0x40', 'tr': '0x80', 'hdr': '0x2c0', 's': '0x2d8'} 0x200004d8
+FAIL rand target ns 0 npt 6 cap 6 stack 1 {'proof': '0x30', 'tr': '0x60', 'hdr': '0x238', 's': '0x300', 'slot': '0x308'} 0xbfff0400
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 1
+FAIL rand target ns 21 npt 0 cap 1 stack 0 {'tr': '0x10', 'hdr': '0x178', 'proof': '0x190', 's': '0x1c8', 'slot': '0x318'} 0x200002b8
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 2 cap 3 stack 1 {'slot': '0x0', 'proof': '0x40', 'tr': '0x70', 'hdr': '0x1d8', 's': '0x1f8'} 0xbfff02f8
+FAIL rand stop with Room panic 3
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x18', 's': '0x48', 'hdr': '0xc8', 'slot': '0x110', 'tr': '0x248'} 0x8
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'tr': '0x20', 'proof': '0x190', 's': '0x278', 'slot': '0x280', 'hdr': '0x3b0'} 0x200004c0
+FAIL rand target ns 0 npt 1 cap 3 stack 1 {'tr': '0x18', 's': '0x188', 'slot': '0x188', 'hdr': '0x1d0', 'proof': '0x1e8'} 0xbfff0288
+FAIL rand target ns 4 npt 0 cap 1 stack 0 {'proof': '0x28', 'slot': '0x98', 's': '0xd0', 'tr': '0x1c8', 'hdr': '0x330'} 0x200000e0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 4 npt 12 cap 13 stack 0 {'tr': '0x38', 's': '0x280', 'proof': '0x2c0', 'slot': '0x2f8', 'hdr': '0x338'} 0x20000638
+FAIL rand target ns 11 npt 0 cap 0 stack 0 {'s': '0x10', 'slot': '0xc8', 'hdr': '0x1c8', 'tr': '0x208', 'proof': '0x370'} 0x20000010
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 2 npt 2 cap 3 stack 1 {'proof': '0x20', 's': '0x20', 'tr': '0xa8', 'hdr': '0x210', 'slot': '0x228'} 0xbfff0120
+FAIL rand target ns 0 npt 7 cap 7 stack 1 {'hdr': '0x0', 'tr': '0x20', 'slot': '0x188', 'proof': '0x1c8', 's': '0x200'} 0x98915814af014c88
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 2 npt 0 cap 2 stack 1 {'slot': '0x10', 'proof': '0x58', 's': '0x150', 'hdr': '0x170', 'tr': '0x188'} 0xbfff0250
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'s': '0x18', 'proof': '0xb0', 'hdr': '0xe0', 'slot': '0x100', 'tr': '0x148'} 0xbfff0118
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 8
+FAIL rand target ns 0 npt 7 cap 9 stack 0 {'proof': '0x30', 's': '0x60', 'slot': '0x68', 'tr': '0x100', 'hdr': '0x358'} 0x20000168
+FAIL rand target ns 0 npt 12 cap 12 stack 1 {'proof': '0x38', 'slot': '0x68', 's': '0xa8', 'tr': '0xa8', 'hdr': '0x210'} 0xbfff01a8
+FAIL rand stop with Room panic 0
+FAIL rand target ns 4 npt 3 cap 3 stack 0 {'hdr': '0x10', 'tr': '0x28', 'proof': '0x198', 's': '0x1c8', 'slot': '0x208'} 0x200002e8
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'hdr': '0x28', 's': '0x48', 'proof': '0x50', 'slot': '0x80', 'tr': '0xc8'} 0x2837233bc3664178
+FAIL rand target ns 4 npt 0 cap 0 stack 1 {'s': '0x38', 'hdr': '0x78', 'tr': '0xd8', 'proof': '0x298', 'slot': '0x2c8'} 0xbfff0138
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 1 stack 1 {'proof': '0x28', 'hdr': '0x60', 's': '0x78', 'slot': '0x78', 'tr': '0xc0'} 0xebcdc13e86a2cf0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 16 npt 0 cap 0 stack 1 {'proof': '0x30', 's': '0x60', 'slot': '0x168', 'tr': '0x1b0', 'hdr': '0x318'} 0xbfff0160
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 2 npt 0 cap 0 stack 1 {'s': '0x8', 'slot': '0x30', 'hdr': '0x70', 'tr': '0x88', 'proof': '0x1f0'} 0xbfff0108
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 8 npt 0 cap 1 stack 0 {'slot': '0x28', 'tr': '0x68', 'proof': '0x1d0', 'hdr': '0x200', 's': '0x218'} 0x20000490
+FAIL rand target ns 0 npt 7 cap 8 stack 0 {'hdr': '0x20', 'tr': '0x40', 's': '0x248', 'proof': '0x340', 'slot': '0x370'} 0x8
+FAIL rand target ns 1 npt 0 cap 1 stack 0 {'tr': '0x8', 'proof': '0x170', 'hdr': '0x1c0', 's': '0x1d8', 'slot': '0x1e8'} 0x20000300
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'hdr': '0x18', 'slot': '0x38', 's': '0x88', 'tr': '0x88', 'proof': '0x1f0'} 0xbfff0188
+FAIL rand target ns 0 npt 0 cap 2 stack 0 {'proof': '0x20', 'slot': '0x58', 'hdr': '0xc0', 'tr': '0xd8', 's': '0x240'} 0x88e6a916ba07d660
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'proof': '0x28', 'tr': '0x58', 'slot': '0x1c0', 'hdr': '0x200', 's': '0x298'} 0x200002c8
+FAIL rand target ns 0 npt 0 cap 2 stack 1 {'tr': '0x0', 'hdr': '0x170', 'proof': '0x1c0', 's': '0x1f8', 'slot': '0x1f8'} 0x8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 18 npt 0 cap 0 stack 1 {'proof': '0x38', 'tr': '0xd0', 'hdr': '0x2a0', 's': '0x2b8', 'slot': '0x3e0'} 0xbfff03b8
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'proof': '0x18', 's': '0x48', 'tr': '0x50', 'slot': '0x1b8', 'hdr': '0x200'} 0x8
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 4 npt 7 cap 8 stack 0 {'proof': '0x20', 's': '0x50', 'slot': '0xe8', 'hdr': '0x1f8', 'tr': '0x210'} 0x200000d0
+FAIL rand target ns 0 npt 4 cap 6 stack 1 {'slot': '0x0', 's': '0x40', 'proof': '0x40', 'tr': '0x70', 'hdr': '0x260'} 0x8
+FAIL rand target ns 1 npt 3 cap 3 stack 0 {'proof': '0x18', 's': '0x48', 'tr': '0x70', 'slot': '0x210', 'hdr': '0x258'} 0x20000078
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'slot': '0x30', 'proof': '0x70', 's': '0x190', 'hdr': '0x1e8', 'tr': '0x200'} 0x8
+FAIL rand stop with Room panic 0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 0 npt 2 cap 2 stack 0 {'tr': '0x28', 'slot': '0x190', 's': '0x1d0', 'hdr': '0x1d8', 'proof': '0x1e8'} 0x8
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'slot': '0x0', 'tr': '0x48', 'hdr': '0x210', 's': '0x230', 'proof': '0x230'} 0xbfff0330
+FAIL rand target ns 0 npt 0 cap 2 stack 1 {'slot': '0x10', 'proof': '0x58', 'hdr': '0x88', 'tr': '0xa0', 's': '0x210'} 0xbfff0310
+FAIL rand stop with Room panic 19
+FAIL rand target ns 0 npt 0 cap 1 stack 1 {'s': '0x0', 'proof': '0x8', 'tr': '0x38', 'hdr': '0x1a0', 'slot': '0x1b8'} 0x8
+FAIL rand target ns 6 npt 0 cap 0 stack 1 {'s': '0x20', 'slot': '0x90', 'hdr': '0x150', 'proof': '0x168', 'tr': '0x198'} 0xbfff0120
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 3
+FAIL rand stop with Room panic 0
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand stop with Room panic 18
+FAIL rand target ns 0 npt 0 cap 1 stack 0 {'tr': '0x30', 'proof': '0x270', 'slot': '0x2a0', 'hdr': '0x2e0', 's': '0x350'} 0x20000360
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand GrindAt: mutated, a panic wanted
+FAIL rand target ns 4 npt 0 cap 2 stack 0 {'tr': '0x28', 'slot': '0x190', 'hdr': '0x1f0', 'proof': '0x218', 's': '0x2e8'} 0x20000308
+FAIL rand stop with Room panic 0
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'s': '0x38', 'hdr': '0x38', 'tr': '0x58', 'proof': '0x1c0', 'slot': '0x228'} 0x20000238
+FAIL rand target ns 0 npt 0 cap 0 stack 1 {'proof': '0x28', 's': '0x60', 'hdr': '0x60', 'slot': '0x118', 'tr': '0x160'} 0x65a91413df6a5d50
+FAIL rand target ns 0 npt 0 cap 0 stack 0 {'s': '0x28', 'tr': '0x28', 'slot': '0x190', 'hdr': '0x1d0', 'proof': '0x1e8'} 0x8
+FAIL rand target ns 20 npt 0 cap 0 stack 0 {'tr': '0x10', 'proof': '0x190', 'hdr': '0x1c8', 's': '0x1e0', 'slot': '0x320'} 0x20000208
+FAIL rand target ns 15 npt 11 cap 11 stack 1 {'hdr': '0x28', 'tr': '0x88', 'slot': '0x1f8', 'proof': '0x248', 's': '0x278'} 0xbfff0378
+rand 300 seed 941 mut [('FAIL', 268), ('excluded (EVecAtH): fault', 1), ('excluded (EVecAtH): ret', 3), ('excluded (InputOk s): halt2', 1), ('excluded (InputOk s): ret', 2), ('excluded (TranscSlotPre): halt2', 6), ('excluded (TranscSlotPre): ret', 7), ('excluded (the header meets the slot or the transcript): halt2', 2), ('excluded (the header meets the slot or the transcript): ret', 9), ('excluded (the point block a proof block): ret', 1)] 217s

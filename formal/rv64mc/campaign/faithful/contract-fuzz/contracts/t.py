@@ -1,6 +1,6 @@
 # Track T's contracts (`ProofF/Mem`, `Hash`, `Runtime`, `Transcript`): `CONTRACTS`, a dict from a `capture.py
 # --contracts` key to a list of `Contract`s. A new T contract is registered here, never in `capture.py`.
-from contracts import t1, t2, t2b, t2c, t3
+from contracts import t1, t2, t2b, t2c, t3, t3rs
 
 CONTRACTS = {'memmove': [t1.MemmoveGH()], 'memcmp': [t1.MemcmpH()], 'keccakf': [t1.KeccakFC()],
              'aborts': [t1.AbortsH()],
@@ -10,4 +10,7 @@ CONTRACTS = {'memmove': [t1.MemmoveGH()], 'memcmp': [t1.MemcmpH()], 'keccakf': [
              'fromelemopt': [t2c.FromElemOptEC()],
              'merkle': [t2b.MerkleC()], 'sumcheck': [t2b.SumcheckC()],
              'box': [t3.BoxNewUninitC()], 'clone3': [t3.CloneEC()], 'fromelem': [t3.FromElemEC()],
-             'frob': [t3.Frobenius8C()]}
+             'frob': [t3.Frobenius8C()],
+             'rs': [t3rs.RingSwitchC()]}
+# Track T's cut predicates (`capture.py --cut`), a dict from a name to `(module, pc, predicate)`.
+CUTS = dict(t3rs.CUTS)
