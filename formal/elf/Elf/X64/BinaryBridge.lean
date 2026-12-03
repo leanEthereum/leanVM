@@ -471,14 +471,19 @@ def x64DuplicateCopies (fns : List (String × Program)) (elf : File) : List (Str
 
 /-- The x86-64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
 address of each `call` or `jmp` with a 32-bit displacement (`E8`, `E9`) to `target`, and of each
-`call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) that holds an `R_X86_64_RELATIVE`
-relocation to `target` and that `File.resolveGotSlot` accepts (RELRO-protected when writable).
-A byte scan of every executable `PT_LOAD` segment finds them, so a match can also lie inside the
-bytes of another instruction. This is an accident gate, not a proof: it shows that the binary
-holds such an edge, not that the edge ever runs. -/
+`call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) whose value, as the loader leaves it,
+is `target` (`File.resolveGotSlot`: the `R_X86_64_RELATIVE` addend, or the file content of a slot
+without a relocation in `ET_EXEC`), on a page that is read-only at run time (a segment without
+`PF_W`, or RELRO). A byte scan of every executable `PT_LOAD` segment finds them, so a match can also
+lie inside the bytes of another instruction. This is an accident gate, not a proof: it shows that
+the binary holds such an edge, not that the edge ever runs. -/
 def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
-  let slots := elf.relas.filterMap fun r =>
+  let relSlots := elf.relas.filterMap fun r =>
     if r.rType == R_X86_64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none
+  -- A slot is resolved only if a relocation or its file content names `target`.
+  let names (slot : Nat) : Bool :=
+    relSlots.contains slot ||
+      ((elf.vaddrToSlice slot 8).bind (readU64LE · 0)).any (·.toNat == target)
   let mut hits : List Nat := []
   for seg in elf.execSegments do
     let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
@@ -495,7 +500,7 @@ def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : Li
           if m == 0x15 || m == 0x25 then
             if let some rel := readI32LE elf.bytes (pos + 2) then
               let slot := ((va : Int) + 6 + rel).toNat
-              if slots.contains slot then
+              if names slot then
                 if let .ok t := elf.resolveGotSlot slot then
                   if t == target then hits := va :: hits
   hits.reverse

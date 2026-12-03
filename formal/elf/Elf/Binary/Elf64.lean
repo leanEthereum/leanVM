@@ -668,15 +668,15 @@ def File.hasNonExecStack (f : File) : Bool :=
 
 /-- Check that `[vaddr, vaddr + size)` is fully protected by a unique `PT_GNU_RELRO` segment.
 Matches `glibc`/`musl` dynamic loader behavior: requires exactly one `PT_GNU_RELRO` header and
-full 4 KiB page containment inside `[alignDown(p_vaddr), alignDown(p_vaddr + p_memsz))`, rejecting
+full `page` containment inside `[alignDown(p_vaddr), alignDown(p_vaddr + p_memsz))`, rejecting
 duplicate RELRO headers and partial tail pages that remain writable after `mprotect`. -/
-def File.inRelro (f : File) (vaddr size : Nat) : Bool :=
+def File.inRelro (f : File) (vaddr size : Nat) (page : Nat := PAGE_SIZE) : Bool :=
   match f.phdrs.filter (fun p => p.pType == PT_GNU_RELRO) with
   | [p] =>
-    let relroStart := pageAlignDown p.pVaddr
-    let relroEnd := pageAlignDown (p.pVaddr + p.pMemsz)
-    let slotStart := pageAlignDown vaddr
-    let slotEnd := pageAlignUp (vaddr + size)
+    let relroStart := pageAlignDown p.pVaddr page
+    let relroEnd := pageAlignDown (p.pVaddr + p.pMemsz) page
+    let slotStart := pageAlignDown vaddr page
+    let slotEnd := pageAlignUp (vaddr + size) page
     decide (p.pVaddr ≤ vaddr) &&
     decide (vaddr + size ≤ p.pVaddr + p.pMemsz) &&
     decide (relroStart ≤ slotStart) &&
@@ -704,12 +704,13 @@ def File.findSym (f : File) (name : String) : Option Sym :=
 def File.findSymAt (f : File) (vaddr : Nat) : Option Sym :=
   f.symtab.find? fun s => s.value == vaddr && s.shndx != SHN_UNDEF && s.size > 0
 
-/-- Validate a single `R_X86_64_RELATIVE` relocation entry (enforcing `symIdx == 0` per the x86-64
-psABI and rejecting negative addends). -/
-def validateRelativeRela (slotVaddr : Nat) (r : Rela) : Except String Nat := do
+/-- Validate a single `R_X86_64_RELATIVE` relocation entry, or one of type `relativeType` (enforcing
+`symIdx == 0` per the psABI and rejecting negative addends). -/
+def validateRelativeRela (slotVaddr : Nat) (r : Rela) (relativeType : UInt32 := R_X86_64_RELATIVE) :
+    Except String Nat := do
   if r.offset != slotVaddr then
     throw s!"misaligned relocation at GOT slot {hexNat slotVaddr}"
-  if r.rType != R_X86_64_RELATIVE then
+  if r.rType != relativeType then
     throw s!"non-RELATIVE relocation type {r.rType} at GOT slot {hexNat slotVaddr}"
   if r.symIdx != 0 then
     throw s!"non-zero symbol index {r.symIdx} in R_X86_64_RELATIVE at GOT slot {hexNat slotVaddr}"
@@ -717,19 +718,21 @@ def validateRelativeRela (slotVaddr : Nat) (r : Rela) : Except String Nat := do
     throw s!"negative addend {r.addend} in R_X86_64_RELATIVE at GOT slot {hexNat slotVaddr}"
   pure r.addend.toBitVec.toNat
 
-/-- Resolve an 8-byte GOT slot at `slotVaddr`, enforcing `PT_GNU_RELRO` on writable segments and
-`R_X86_64_RELATIVE`-only (`symIdx == 0`, `addend ≥ 0`) relocations on `ET_DYN` (never `GLOB_DAT` or
-`JUMP_SLOT`). -/
-def File.resolveGotSlot (f : File) (slotVaddr : Nat) : Except String Nat := do
+/-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, enforcing
+`PT_GNU_RELRO` (with `page`-sized pages) on writable segments and `relativeType`-only (`symIdx == 0`,
+`addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most one on `ET_EXEC`, whose slot without a
+relocation holds its value in the file (never `GLOB_DAT` or `JUMP_SLOT`). -/
+def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R_X86_64_RELATIVE)
+    (page : Nat := PAGE_SIZE) : Except String Nat := do
   let some flags := f.vaddrFlags slotVaddr 8
     | throw s!"GOT slot {hexNat slotVaddr} not in any PT_LOAD segment"
-  if (flags &&& PF_W) != 0 && !f.inRelro slotVaddr 8 then
+  if (flags &&& PF_W) != 0 && !f.inRelro slotVaddr 8 page then
     throw s!"writable GOT slot {hexNat slotVaddr} is not covered by PT_GNU_RELRO"
   let touching := f.relas.filter fun r =>
     decide (r.offset < slotVaddr + 8) && decide (slotVaddr < r.offset + 8)
   if f.ehdr.eType == ET_DYN then
     match touching with
-    | [r] => validateRelativeRela slotVaddr r
+    | [r] => validateRelativeRela slotVaddr r relativeType
     | [] =>
       throw s!"missing R_X86_64_RELATIVE relocation for ET_DYN GOT slot {hexNat slotVaddr}"
     | _ =>
@@ -742,7 +745,7 @@ def File.resolveGotSlot (f : File) (slotVaddr : Nat) : Except String Nat := do
       let some val := readU64LE slice 0
         | throw s!"failed to decode GOT slot {hexNat slotVaddr}"
       pure val.toNat
-    | [r] => validateRelativeRela slotVaddr r
+    | [r] => validateRelativeRela slotVaddr r relativeType
     | _ =>
       throw s!"multiple relocations touching ET_EXEC GOT slot"
 

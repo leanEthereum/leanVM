@@ -11,7 +11,8 @@ Zero invocations of `clang`, `ld`, `objdump`, or `.s` text parsing.
 
 Beyond `checkLinkedElfX64`, it rejects a binary that holds a second copy of a proved entry point
 (`x64DuplicateCopies`) and, unless `--no-require-caller`, a binary in which no call or jump outside
-the proved code reaches each selected wrapper (`sphincs_verify` when no wrapper is selected), by
+the proved code (direct, or through a GOT slot that is read-only at run time) reaches each selected
+wrapper (`sphincs_verify` when no wrapper is selected), by
 `x64CallersOf`. The caller check is an accident gate, not a proof: a binary can hold a call that
 never runs.
 -/

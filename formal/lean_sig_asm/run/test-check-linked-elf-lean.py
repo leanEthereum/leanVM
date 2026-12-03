@@ -199,7 +199,9 @@ def build_shared(
     return out
 
 
-def build_static_exec(clang: str, linker: str, arch: str, d: Path, tag: str) -> Path:
+def build_static_exec(
+    clang: str, linker: str, arch: str, d: Path, tag: str, no_plt: bool = False, relro: bool = True
+) -> Path:
     target = f"{arch}-unknown-linux-musl"
     s1 = ASM_DIR / f"signatures-{arch}.s"
     s2 = ASM_DIR / f"wrapper-{arch}.s"
@@ -208,14 +210,17 @@ def build_static_exec(clang: str, linker: str, arch: str, d: Path, tag: str) -> 
     o1 = d / f"sig-static-{arch}-{tag}.o"
     o2 = d / f"wrap-static-{arch}-{tag}.o"
     o3 = d / f"stub-static-{arch}-{tag}.o"
-    out = d / f"sphincs-static-{arch}-{tag}.elf"
+    out = d / f"sphincs-static-{arch}-{tag}{'-noplt' if no_plt else ''}{'' if relro else '-norelro'}.elf"
     asm_extra = ["-Wa,-mrelax-relocations=no"] if arch == "x86_64" else []
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s1), "-o", str(o1)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s2), "-o", str(o2)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(stub), "-o", str(o3)], check=True)
-    o4 = compile_c(clang, arch, d, "caller")
+    o4 = compile_c(clang, arch, d, "caller", no_plt)
     subprocess.run(
-        [linker, "-static", "-z", "noexecstack", "-z", "relro", "-z", "now", "--no-relax", str(o3), str(o1), str(o2), str(o4), "-o", str(out)],
+        # AArch64 kernels can run with 64 KiB pages, so RELRO must end on a 64 KiB boundary to cover the GOT.
+        [linker, "-static", "-z", "noexecstack", "-z", "relro" if relro else "norelro", "-z", "now", "--no-relax"]
+        + (["-z", "common-page-size=65536"] if arch == "aarch64" else [])
+        + [str(o3), str(o1), str(o2), str(o4), "-o", str(out)],
         check=True,
     )
     return out
@@ -329,7 +334,7 @@ def main() -> int:
         # Caller check (on by default): an exported entry that never calls the proved wrappers
         # (`run/linked-elf-evil.c`) MUST fail; `--no-require-caller` turns the check off; a caller
         # that reaches the wrappers through the GOT (`-fno-plt`) MUST pass on x86-64.
-        for arch, binp, msg in (("x86_64", BIN_X64, "no call or jump"), ("aarch64", BIN_ARM, "no bl or b")):
+        for arch, binp, msg in (("x86_64", BIN_X64, "no call or jump"), ("aarch64", BIN_ARM, "no call outside")):
             evil = build_shared(clang, lld, arch, d, hide_all=True, caller="evil")
             expect_fail(f"{arch} evil.so: exported entry never calls the proved wrappers", binp, [str(evil)], msg)
             expect_ok(f"{arch} evil.so with --no-require-caller", binp, ["--no-require-caller", str(evil)])
@@ -338,8 +343,17 @@ def main() -> int:
             expect_fail(f"{arch} two copies of the proved code", binp, [str(dup)], "copies of proved function")
         x64_noplt = build_shared(clang, lld, "x86_64", d, hide_all=True, no_plt=True)
         expect_ok("x86-64 .so whose caller reaches the wrappers through the GOT (-fno-plt)", BIN_X64, [str(x64_noplt)])
-        pos_extra_caller = 3
-        neg_extra_caller = 4
+        # Static consumers (as Go, Nim and Zig link the static archive): the caller reaches the
+        # wrappers through a GOT slot that holds the wrapper address in the file (`-fno-plt`), with no
+        # relocation. A writable slot (no RELRO) MUST fail: on x86-64 the proved code's own GOT check
+        # rejects it first, on AArch64 (whose proved code has no GOT slot) the caller check does.
+        for arch, binp, msg in (("x86_64", BIN_X64, "not covered by PT_GNU_RELRO"), ("aarch64", BIN_ARM, "no call outside")):
+            st = build_static_exec(clang, lld, arch, d, tag="lld", no_plt=True)
+            expect_ok(f"{arch} static ET_EXEC whose caller reaches the wrappers through the GOT", binp, [str(st)])
+            st_w = build_static_exec(clang, lld, arch, d, tag="lld", no_plt=True, relro=False)
+            expect_fail(f"{arch} static ET_EXEC whose GOT slots are writable (-z norelro)", binp, [str(st_w)], msg)
+        pos_extra_caller = 5
+        neg_extra_caller = 6
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()

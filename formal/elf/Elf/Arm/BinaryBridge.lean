@@ -380,23 +380,65 @@ def armDuplicateCopies (fns : List (String × Program)) (elf : File) : List (Str
     | copies@(_ :: _ :: _) => some (name, copies)
     | _ => none
 
-/-- The AArch64 call edges into `target` from outside the `excluded` ranges `(start, size)`: the
-address of each `bl` or `b` (26-bit immediate) at a 4-byte-aligned position of an executable
-`PT_LOAD` segment whose target is `target`. This is an accident gate, not a proof: it shows that
-the binary holds such an edge, not that the edge ever runs. -/
+/-- `R_AARCH64_RELATIVE`. -/
+def R_AARCH64_RELATIVE : UInt32 := 1027
+
+/-- How many instructions `armCallersOf` looks ahead from `adrp` to `ldr`, and from `ldr` to `blr`. -/
+def armGotWindow : Nat := 8
+
+/-- The AArch64 call edges into `target` from outside the `excluded` ranges `(start, size)`, at
+4-byte-aligned positions of an executable `PT_LOAD` segment: the address of each `bl` or `b`
+(26-bit immediate) to `target`, and of each `adrp xN, page` followed, within `armGotWindow`
+instructions, by `ldr xM, [xN, #imm]` and then, within as many again, by `blr xM` or `br xM`
+(compilers schedule other instructions between them), whose slot value, as the loader leaves it, is
+`target` (`File.resolveGotSlot` with `R_AARCH64_RELATIVE`: the relocation addend, or the file
+content of a slot without a relocation in `ET_EXEC`), on a page that is read-only at run time (a
+segment without `PF_W`, or RELRO with 64 KiB pages). The scan does not check that the instructions
+between keep `xN` and `xM`. This is an accident gate, not a proof: it shows that the binary holds
+such an edge, not that the edge ever runs. -/
 def armCallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
+  let relSlots := elf.relas.filterMap fun r =>
+    if r.rType == R_AARCH64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none
+  -- A slot is resolved only if a relocation or its file content names `target`.
+  let names (slot : Nat) : Bool :=
+    relSlots.contains slot ||
+      ((elf.vaddrToSlice slot 8).bind (readU64LE · 0)).any (·.toNat == target)
   let mut hits : List Nat := []
   for seg in elf.execSegments do
     if seg.pVaddr % 4 == 0 then
       let avail := min seg.pFilesz (elf.bytes.size - seg.pOffset)
       for wi in [:avail / 4] do
         let va := seg.pVaddr + 4 * wi
+        let pos := seg.pOffset + 4 * wi
         if !excluded.any (fun (s, n) => s ≤ va && va < s + n) then
-          if let some w := readU32LE elf.bytes (seg.pOffset + 4 * wi) then
+          if let some w := readU32LE elf.bytes pos then
             if w &&& 0x7C000000 == 0x14000000 then
               let imm := (w &&& 0x3FFFFFF).toNat
               let rel : Int := if imm < 2 ^ 25 then imm else (imm : Int) - 2 ^ 26
               if (va : Int) + 4 * rel == (target : Int) then hits := va :: hits
+            else if w &&& 0x9F000000 == 0x90000000 then
+              -- `adrp xN`: the page of `va` plus the signed 21-bit page offset.
+              let rn := w &&& 31
+              let immN := (((w >>> 5) &&& 0x7FFFF) <<< 2 ||| ((w >>> 29) &&& 3)).toNat
+              let immP : Int := if immN < 2 ^ 20 then immN else (immN : Int) - 2 ^ 21
+              let page : Int := ((va / 4096) * 4096 : Nat) + immP * 4096
+              let wordAt (k : Nat) : Option UInt32 :=
+                if 4 * (wi + k) + 4 ≤ avail then readU32LE elf.bytes (pos + 4 * k) else none
+              -- The first `ldr xM, [xN, #imm12 * 8]` in the window, then `blr xM` or `br xM`.
+              let ldrAt := (List.range' 1 armGotWindow).find? fun k =>
+                (wordAt k).any fun (l : UInt32) => l &&& 0xFFC00000 == 0xF9400000 && (l >>> 5) &&& 31 == rn
+              if let some k := ldrAt then
+                if let some l := wordAt k then
+                  let rt := l &&& 31
+                  let callAt := (List.range' (k + 1) armGotWindow).any fun j =>
+                    (wordAt j).any fun (c : UInt32) =>
+                      (c &&& 0xFFFFFC1F == 0xD63F0000 || c &&& 0xFFFFFC1F == 0xD61F0000) &&
+                        (c >>> 5) &&& 31 == rt
+                  if callAt then
+                    let slot := (page + (((l >>> 10) &&& 0xFFF).toNat * 8 : Nat)).toNat
+                    if names slot then
+                      if let .ok t := elf.resolveGotSlot slot R_AARCH64_RELATIVE AARCH64_PAGE_SIZE then
+                        if t == target then hits := va :: hits
   hits.reverse
 
 end

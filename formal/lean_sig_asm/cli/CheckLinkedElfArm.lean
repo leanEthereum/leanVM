@@ -10,8 +10,9 @@ Verifies linked AArch64 ELF binaries directly from raw bytes using the pure Lean
 Zero invocations of `clang`, `ld`, `objdump`, or `.s` text parsing.
 
 Beyond `checkLinkedElfArm`, it rejects a binary that holds a second copy of a proved entry point
-(`armDuplicateCopies`) and, unless `--no-require-caller`, a binary in which no `bl` or `b` outside
-the proved code reaches each selected wrapper (`sphincs_verify` when no wrapper is selected), by
+(`armDuplicateCopies`) and, unless `--no-require-caller`, a binary in which no call outside the
+proved code (`bl`, `b`, or `blr`/`br` through a GOT slot that is read-only at run time) reaches each
+selected wrapper (`sphincs_verify` when no wrapper is selected), by
 `armCallersOf`. The caller check is an accident gate, not a proof: a binary can hold a call that
 never runs.
 -/
@@ -76,8 +77,8 @@ def parseAllArgs (args : List String) : Except String CliArgs := do
   let parsed ← go args {}
   if parsed.files.isEmpty then
     throw "usage: check-linked-elf-arm [--wrappers all|bool|checked|none] [--no-wrappers] [--allow-aarch64-adrp-relax] [--no-require-caller] [--entry-hint NAME=ADDR] ELF...\n\
-      The caller check (on by default) requires a `bl` or `b` from outside the proved code to each selected\n\
-      wrapper; it is an accident gate, not a proof."
+      The caller check (on by default) requires a call (`bl`, `b`, or `blr`/`br` through a read-only GOT slot)\n\
+      from outside the proved code to each selected wrapper; it is an accident gate, not a proof."
   pure parsed
 
 /-- The entry points a binding calls: the selected wrappers, or `sphincs_verify` when there is none. -/
@@ -101,7 +102,7 @@ def checkBytes (elfBytes : ByteArray) (wrappers : WrapperMode)
       let some (_, va) := (spec.codeFns.map (·.1)).zip lay.codeAddrs |>.find? (·.1 == name)
         | throw s!"internal: no address for `{name}`"
       match armCallersOf elf va proved with
-      | [] => throw s!"no bl or b outside the proved code reaches `{name}` at {hexNat va} (caller check; --no-require-caller turns it off)"
+      | [] => throw s!"no call outside the proved code reaches `{name}` at {hexNat va} (caller check; --no-require-caller turns it off)"
       | callers => callerLines := callerLines ++ [s!"  caller {name}: {callers.map hexNat}"]
   let mut lines : List String := []
   for ((name, _), va) in spec.codeFns.zip lay.codeAddrs do
