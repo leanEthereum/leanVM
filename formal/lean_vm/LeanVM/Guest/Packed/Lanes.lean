@@ -35,9 +35,6 @@ the carry of `v + (2^(w-1) - 1)` into it.
 `lo ≤ i < hi` all ones) are built from powers of two. `pack f w n`, the vector of lanes
 `f 0, …, f (n-1)`, is the specs' normal form: every fitting vector is the `pack` of its lanes
 (`pack_lane`), and sums and scalar products of `pack`s are `pack`s.
-
-Reading a big vector's lanes one at a time copies it at each read: a vector to be walked is
-chunked (`Chunks.lean`).
 -/
 
 namespace LeanVM.Guest.Packed
