@@ -1,0 +1,27 @@
+capture.py --contracts box,clone3,fromelem,frob --mutate t3-box-size --seed 935 --jobs 2 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words
+mode contracts, contracts box,clone3,fromelem,frob, mutations t3-box-size, cuts -, windows on, seed 935, 2 runs
+run chain4-rate1: 38700 words, 184831937 steps, 141s, halt 0; allocations 11221, frees 11221
+run hint-rate4: 16152 words, 113321094 steps, 78s, halt 0; allocations 8592, frees 8592
+BoxNewUninitC: 2 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 2
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Alloc.Boxed.BoxNewUninit) 80008680 | None | Pre held: 2
+  [chain4-rate1] heap at Verifier.Walk ra 80008680: returned blocks are not bufs; args 2006bee0 1 40 40; stack Start > Main > Verifier.Walk
+  [hint-rate4] heap at Verifier.Walk ra 80008680: returned blocks are not bufs; args 20040c00 1 40 40; stack Start > Main > Verifier.Walk
+CloneEC: 4 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Alloc.Vec.VecE.AsClone.Clone) 800083d4 | None | Pre held: 4
+Frobenius8C: 32 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 80017488 | p 1 | Pre held: 16
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 0 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 1 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 2 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 3 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 4 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 5 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 6 | Pre held: 2
+    Verifier.RingSwitch.RingSwitch (Verifier.RingSwitch.Frobenius8) 800174bc | p 7 | Pre held: 2
+FromElemEC: 2 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal) 80008338 | n >= 4 | Pre held: 2
+summary: contracts box,clone3,fromelem,frob, 2 runs, 40 calls checked, 2 failures (Pre 0, other 2), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 141s (BoxNewUninitC 2 calls, Pre fails 0, other failures 2; CloneEC 4 calls, Pre fails 0, other failures 0; Frobenius8C 32 calls, Pre fails 0, other failures 0; FromElemEC 2 calls, Pre fails 0, other failures 0)

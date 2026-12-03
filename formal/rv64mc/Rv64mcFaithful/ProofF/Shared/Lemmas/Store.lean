@@ -11,7 +11,7 @@
   ## Main results
 
   * `shl4`, `disj_head`: a shift's value; a new block apart from every block in use before it
-  * `copy_elems`: `memcpy`'s copy of a slice of `E`s, as its elements
+  * `copy_pairs`, `copy_elems`: `memcpy`'s copy of limb pairs, or of a slice of `E`s, as its elements
   * `claimStores_keep`, `claimStores_frame`, `claimAt_claimStores`; `vecHdr_keep`, `vecAt_vecHdr`
   * `readAtH_keep`: a `ReadAtH` range as numbers, outside a scoped contract's write set
 -/
@@ -29,12 +29,12 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier
 theorem shl4 {n : Word} (h : n.toNat < 2 ^ 60) : (n <<< 4).toNat = 16 * n.toNat := by
   rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt (by omega)]; omega
 
-/-- **The copy's elements**: after `memcpy(d, s, 16 n)` from an 8-aligned slice of `E`s, the copy holds them. -/
-theorem copy_elems {mS mD : MachineState} {d s : Word} {pt : List E} (hd : d.toNat % 8 = 0)
-    (hs : s.toNat % 8 = 0) (hdn : d.toNat + 16 * pt.length < 2 ^ 64) (hsn : s.toNat + 16 * pt.length < 2 ^ 64)
-    (h : ∀ j, j < 16 * pt.length → mD.getByte (d + BitVec.ofNat 64 j) = mS.getByte (s + BitVec.ofNat 64 j))
-    (he : ∀ k (h : k < pt.length), EAtH mS (s + BitVec.ofNat 64 (16 * k)) (Model.limbs pt[k])) :
-    ∀ k (h : k < pt.length), EAtH mD (d + BitVec.ofNat 64 (16 * k)) (Model.limbs pt[k]) := by
+/-- **The copy's limb pairs**: after `memcpy(d, s, 16 n)` from 8-aligned `n` pairs of words, the copy holds them. -/
+theorem copy_pairs {mS mD : MachineState} {d s : Word} {es : List (Word × Word)} (hd : d.toNat % 8 = 0)
+    (hs : s.toNat % 8 = 0) (hdn : d.toNat + 16 * es.length < 2 ^ 64) (hsn : s.toNat + 16 * es.length < 2 ^ 64)
+    (h : ∀ j, j < 16 * es.length → mD.getByte (d + BitVec.ofNat 64 j) = mS.getByte (s + BitVec.ofNat 64 j))
+    (he : ∀ k (h : k < es.length), EAtH mS (s + BitVec.ofNat 64 (16 * k)) es[k]) :
+    ∀ k (h : k < es.length), EAtH mD (d + BitVec.ofNat 64 (16 * k)) es[k] := by
   intro k hk
   obtain ⟨h0, h1⟩ := he k hk
   have w0 := getMem_copy (k := 2 * k) hd hs hdn hsn (by omega) h
@@ -49,6 +49,17 @@ theorem copy_elems {mS mD : MachineState} {d s : Word} {pt : List E} (hd : d.toN
   refine ⟨?_, ?_⟩
   · rw [a0, w0, ← a0]; exact h0
   · rw [a1, w1, ← a1]; exact h1
+
+/-- **The copy's elements**: after `memcpy(d, s, 16 n)` from an 8-aligned slice of `E`s, the copy holds them. -/
+theorem copy_elems {mS mD : MachineState} {d s : Word} {pt : List E} (hd : d.toNat % 8 = 0)
+    (hs : s.toNat % 8 = 0) (hdn : d.toNat + 16 * pt.length < 2 ^ 64) (hsn : s.toNat + 16 * pt.length < 2 ^ 64)
+    (h : ∀ j, j < 16 * pt.length → mD.getByte (d + BitVec.ofNat 64 j) = mS.getByte (s + BitVec.ofNat 64 j))
+    (he : ∀ k (h : k < pt.length), EAtH mS (s + BitVec.ofNat 64 (16 * k)) (Model.limbs pt[k])) :
+    ∀ k (h : k < pt.length), EAtH mD (d + BitVec.ofNat 64 (16 * k)) (Model.limbs pt[k]) := fun k hk => by
+  have hl : (pt.map Model.limbs).length = pt.length := List.length_map ..
+  have := copy_pairs (es := pt.map Model.limbs) hd hs (hl ▸ hdn) (hl ▸ hsn) (hl ▸ h)
+    (fun k hk => by simp only [List.getElem_map]; exact he k (hl ▸ hk)) k (hl ▸ hk)
+  simpa only [List.getElem_map] using this
 
 /-- **The claim's six stores** at `a`: the point's `Vec` (`n`, `q`, `n`), the column, the value's limbs. -/
 def claimStores (M : MachineState) (a n q c v0 v1 : Word) : MachineState :=

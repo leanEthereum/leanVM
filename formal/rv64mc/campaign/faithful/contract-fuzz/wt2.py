@@ -16,7 +16,7 @@ import emu, emu_fast
 from contracts import common
 if len(sys.argv) > 6 and sys.argv[6] == '1':
     common.MUT.update({'duplex-skip-tag', 'sample-swap', 'next-noobserve', 'grind-mask-off1', 'runtime-P-zero',
-                       'scalars-P-low', 'scalars-cap-len'})
+                       'scalars-P-low', 'scalars-cap-len', 'scalars-err-code'})
 from contracts import t2, t2c
 
 BOT = 0x20000000; SP = 0xbffff000; STACKLIM = 0xb0000000; RET = 0x80000000
@@ -238,6 +238,35 @@ def t_peak():
     if top_used > BOT + P: fail('peak', which, top_used - BOT, P); return
     bump('ok ' + which)
 
+def t_scalarserr():
+    # `next_scalars` past the stream's end (`count > |stream|`, no ground waiting, checked or not): `Err`, the niche in
+    # the first word and `StreamExhausted` (`2`) in the second, the hole list back to the empty heap's; both exits
+    # (the first scalar missing, label 131; a later one, label 150, after the buffer's allocation)
+    E.reset()
+    empty_heap()
+    tr = SP + 0x100; q = SP + 0x800; buf = SP + 0x1000
+    n = rng.choice([0, 0, 1, rng.randrange(0, 40)]); E.poke(tr + 320, rng.randrange(0, 4)); E.poke(tr, 0)
+    for k in range(25): E.poke(tr + 24 + 8 * k, rng.getrandbits(64))
+    for k in range(n): E.poke(buf + 16 * k, rng.getrandbits(64)); E.poke(buf + 16 * k + 8, rng.getrandbits(64))
+    E.poke(q, n); E.poke(q + 8, buf); E.poke(q + 16, n)
+    E.poke(tr + 328, q); E.poke(tr + 336, 0); E.poke(tr + 352, rng.randrange(0, 2))
+    cnt = n + rng.randrange(1, 10)
+    before = holes()
+    r = go(NEXT_SCALARS, [SP + 0x40, tr, cnt])
+    if r != 'ret': fail('err run', r); return
+    want = 3 if 'scalars-err-code' in common.MUT else 2
+    if E.peek(SP + 0x40) != (1 << 64) - 1: fail('err tag', hex(E.peek(SP + 0x40))); return
+    if E.peek(SP + 0x48) != want: fail('err code', E.peek(SP + 0x48), n, cnt); return
+    if holes() != before: fail('err holes', n, cnt); return
+    bump('ok err first' if n == 0 else 'ok err later')
+
+
+def holes():
+    hs = []; pnt = E.peek(SELF + 8)
+    while pnt: hs.append((pnt, E.peek(pnt))); pnt = E.peek(pnt + 8)
+    return hs
+
+
 t0 = time.time()
 for _ in range(N):
     if MODE in ('duplex', 'sample'): t_sponge(MODE)
@@ -247,5 +276,6 @@ for _ in range(N):
     elif MODE == 'sretfree': t_sretfree()
     elif MODE == 'badargs': t_badargs()
     elif MODE == 'peak': t_peak()
+    elif MODE == 'scalarserr': t_scalarserr()
     else: sys.exit('mode?')
 print(MODE, N, 'seed', SEED, 'mut' if common.MUT else '', sorted(stats.items()), '%.0fs' % (time.time() - t0))
