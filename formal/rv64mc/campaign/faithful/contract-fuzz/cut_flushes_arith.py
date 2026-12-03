@@ -12,22 +12,33 @@
 # is not an argument (the callee-saved ones are the caller's: `Saved` and `CR` check them), random words over the stack
 # the call may use and over the result's slot, and on half the calls the heap's last hole carved into blocks in use with
 # the result's slot moved into one of them (`fuzz_flushes.py`'s `heap` carving, copied; the result is copied back to the
-# caller's slot after `CR`). Each cut's `D` is the composition's (`Parts.lean`): the sum of the charges `cF1`, `cF2`,
-# `cM0`, `cM`, `cA`, `cT` of the parts before it on the run's path, transcribed from the Lean through
-# `contracts/flushes.py`'s peaks; `charge` checks that the run has allocated at most that by the cut (every block's
-# `alignSize`, frees not credited). The Model's values are Python ports of `Rv64mc.Model.Layout` and of the cut module's
+# caller's slot after `CR`), and on 60% of the other calls the result's slot at the entry's `sp` exactly, directly
+# above the saves (the lowest stack address `HdrH` admits; the caller's 48 bytes there are saved at the entry and
+# restored after `CR`). MODE `stop` is `shape` with the heap's last hole cut down at each entry (a block in use before
+# it) so that allocations fail inside the parts. On half the runs the first call is aimed: it multiplies, one of the
+# arm's parts M1 to M5 is chosen, and a probe pass of the same run records the allocator's top at its peak in each part,
+# so that the hole ends between the peak before the chosen part and the part's own (M2, M4 and M5 allocate only what
+# the previous part's drop freed, so the probe reports them unreachable). The other calls cut the hole near a cut's
+# `D` or anywhere up to the peak. A run that halts inside `flushes_arith` must have `a0 = 2` and no `Room` for the next
+# cut's `D` above `τ` (`Parts.lean`'s `Stops`); a halt outside it ends the run without failing it. Each cut's `D` is
+# the composition's (`Parts.lean`): the sum of the charges `cF1`, `cF2`, `cM0`, `cM`, `cA`, `cT` of the parts before
+# it on the run's path, transcribed from the Lean through `contracts/flushes.py`'s peaks; `charge` checks that the run
+# allocates at most the part's own charge between the previous cut and this one (every block's `alignSize`, frees not
+# credited). The Model's values are Python ports of `Rv64mc.Model.Layout` and of the cut module's
 # prefixes (`aF0` to `aF3`, `mLane`, `aSum`, `arithResult`); `CR` compares the image's result with the port's
 # `flushesArithRust` on every call, which a port wrong at any prefix fails (the Model against the Rust is
-# `fuzz_flushes.py`'s `FlushesArithC`). The run stops after the second `CR`. Inputs that halt before `tables` never reach
-# `flushes_arith`: counted apart, not as failures.
+# `fuzz_flushes.py`'s `FlushesArithC`). The run stops after the second `CR`. Inputs that halt before `tables` never
+# reach `flushes_arith`: counted apart, not as failures.
 #
 # `MUT` (the third argument) is a deliberate mutation, each of which must fail: `reg` (`Alc` with `s6` and `s0`
 # swapped), `heap` (`HeapAt` with the last block of `B` left out), `model` (every cut's Model value replaced by
 # another: `C70`'s first operand by the second, `aF3` by `aF2`, each partial sum by the next, `aSum 0` by `aSum 1`,
 # `result` and `CR`'s value by the other arm's), `frame` (`Base.frame`'s and `CR.frame`'s `StepW` without the
 # function's own frame), `saved` (`Saved` with the slots of `ra` and `s0` swapped), `sret` (`Base.sret` as `a0 + 8`),
-# `cap` (the capacity pins of `C402`, `C580`, `C668`, `4`, expected `2`), `charge` (each cut's `D` lowered by 16).
-# Standard library only.
+# `cap` (the capacity pins of `C402`, `C580`, `C668`, `4`, expected `2`), `charge` (each part's charge lowered by 16),
+# `regs` (shifts each of `C70.x18`, `C70.x19`, `C171.x18`, the `x27` equations of `C402`, `C490`, `C580`,
+# `C70.OpBuf`'s address, the arm conjuncts `R0 .x12 ≠ 0` / `= 0`, `CR.sp` and `CR.regs`; each shifted conjunct records
+# its failure and the cut goes on, so the log's `conjuncts failed` line names every one). Standard library only.
 #
 #   python3 -I cut_flushes_arith.py MODE SEED MUT|- WORDS...
 import sys, os, time, struct, collections, random, bisect
@@ -45,7 +56,7 @@ BASE = 0x80026bb8
 NEED = capture.needs()[MOD]
 M64 = (1 << 64) - 1
 MODE, SEED, MUTN = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-assert MODE in ('capture', 'shape'), MODE
+assert MODE in ('capture', 'shape', 'stop'), MODE
 ONE, GEN, ZERO = (1, 0), (2, 0), (0, 0)
 FRAME = 0x1a0
 
@@ -169,6 +180,14 @@ def charge_at(name, mul):
     return d if name == 'J772' else d + c_t(mul)
 
 
+def part_charge(name, mul):
+    """The charge of the part that ends at cut `name` on the path of `multiply = mul`."""
+    if name == 'CR':
+        return c_t(mul)
+    return {'C70': C_F1, 'C171': C_F2, 'C402': C_M0, 'C490': C_M, 'C580': C_M0, 'C668': C_M, 'C300': C_A,
+            'J772': C_M if mul else C_A}[name]
+
+
 # ---- the static data (`Fx.dVA`, `Fx.dVB`) from the image's link and the template ----
 def data_refs():
     import re
@@ -189,16 +208,26 @@ def data_refs():
 DATA = data_refs()
 COV = collections.Counter()      # conjunct -> evaluations
 FAILS = collections.Counter()
+SOFT = []                         # the shifted conjuncts that failed in the current cut (mutation `regs`)
+REGS = {'C70.x18', 'C70.x19', 'C171.x18', 'C402.x27', 'C490.x27', 'C580.x27', 'C70.OpBuf', 'C402.arm', 'C490.arm',
+        'C580.arm', 'C668.arm', 'C300.arm', 'CR.sp', 'CR.regs'}
 
 
 class Fail(Exception):
     pass
 
 
+def shifted(name):
+    return mut('regs') and name in REGS
+
+
 def chk(name, ok, msg=''):
     COV[name] += 1
     if not ok:
         FAILS[name] += 1
+        if shifted(name):
+            SOFT.append('%s %s' % (name, msg))
+            return
         raise Fail('%s %s' % (name, msg))
 
 
@@ -219,11 +248,12 @@ class FCap(capture.Cap):
 
     def wrap(self, pred):
         def p(cap):
+            del SOFT[:]
             try:
                 pred(cap)
-                return None
+                return '; '.join(SOFT) or None
             except Fail as e:
-                return str(e)
+                return '; '.join(SOFT + [str(e)])
             except Bad as e:
                 FAILS['read'] += 1
                 return 'read: %s' % e
@@ -234,6 +264,7 @@ class FCap(capture.Cap):
         super().on_alloc(f)
         if self.t is not None and len(self.live) > n0:
             self.t['spent'] += self.live[self.order[self.seq - 1]][0]
+            self.t['hpk'] = max(self.t['hpk'], self.hi - self.t['tau'])
 
 
 # ---- the `shape` perturbation (`fuzz_flushes.py`'s `heap` carving, copied: that module patches the capture) ----
@@ -282,7 +313,7 @@ def carve(cap, pieces, slack=1 << 20):
     return blocks
 
 
-def perturb(c, r):
+def perturb(c, r, place=True):
     x = c.x
     x[11] = r.choice([r.randrange(64), r.getrandbits(64)])
     x[12] = r.choice([0, 1, r.getrandbits(64)])
@@ -291,7 +322,7 @@ def perturb(c, r):
     for a in range((x[2] - NEED) & ~7, x[2], 8):
         c.store(a, 8, r.getrandbits(64), track=False)
     placed = ''
-    if r.random() < 0.5:
+    if place and r.random() < 0.5:
         pieces = []
         for _ in range(r.randrange(1, 9)):
             pieces.append(('use', 16 * r.randrange(1, 1025)))
@@ -303,6 +334,11 @@ def perturb(c, r):
             c.moved = x[10]
             x[10] = p + 8 * r.randrange(0, (s - 48) // 8 + 1)
             placed = ' sret in a block'
+    if not placed and r.random() < 0.6:
+        c.saved = [(x[2] + k, c.peek(x[2] + k)) for k in range(0, 48, 8)]
+        c.moved = x[10]
+        x[10] = x[2]
+        placed = ' sret at the entry sp'
     for k in range(0, 48, 8):
         c.store(x[10] + k, 8, r.getrandbits(64), track=False)
     return 'opcode %x multiply %x%s' % (x[11], x[12], placed)
@@ -340,8 +376,14 @@ def frame_ok(c, out=None):
 
 def heap_at(c, B, name):
     t = c.t
-    D = charge_at(name, t['mul']) - (16 if mut('charge') else 0)
-    chk('charge', t['spent'] <= D, 'spent %d > D %d at %s' % (t['spent'], D, name))
+    D = charge_at(name, t['mul'])
+    ch = part_charge(name, t['mul']) - (16 if mut('charge') else 0)
+    d = t['spent'] - t['spent0']
+    t['spent0'], t['last'] = t['spent'], name
+    chk('charge', d <= ch, 'part to %s spent %d > its charge %d' % (name, d, ch))
+    if len(c.calls) == 1:
+        c.peaks1.append((name, t['hpk']))
+    t['hpk'] = c.hi - t['tau']
     if mut('heap') and B:
         B = B[:-1]
     chk('HeapAt.AllocAt', c.mem_holes() == c.holes and c.peek(ALLOC) == sum(s for s, _ in c.live.values()) and
@@ -384,6 +426,7 @@ def alc(c):
 
 
 def reg(c, r, v, name):
+    v += 8 if shifted(name) else 0
     chk(name, c.x[r] == v & M64, 'x%d = %x, want %x' % (r, c.x[r], v & M64))
 
 
@@ -433,10 +476,17 @@ def flushes_at(c, a, want, name):
 def cut_entry(c):
     x = c.x
     note = ''
-    if MODE == 'shape':
-        note = perturb(c, c.rng)
+    aim = MODE == 'stop' and not c.calls and c.rng.random() < 0.5
+    if MODE in ('shape', 'stop'):
+        note = perturb(c, c.rng, not aim)
+    if MODE == 'stop':
+        note += cut_down(c, c.rng, aim)
+        c.inside = True
+        if not c.calls:
+            c.peaks1.append(('entry', 0))
     R0 = list(x)
-    c.t = dict(R0=R0, sp=(x[2] - FRAME) & M64, top=x[2], tau=c.hi, spent=0, snap=mem_snapshot(c),
+    c.t = dict(R0=R0, sp=(x[2] - FRAME) & M64, top=x[2], tau=c.hi, spent=0, spent0=0, last='entry', hpk=0,
+               snap=mem_snapshot(c),
                live0={p: s for p, (s, _) in c.live.items()}, op=x[11], mul=x[12] != 0, path=[])
     c.calls.append(note or 'opcode %x multiply %x' % (x[11], x[12]))
     chk('Fx.stk', STACKLIM + NEED <= x[2])
@@ -456,8 +506,8 @@ def cut_c70(c):
     reg(c, 18, R0[12], 'C70.x18')
     reg(c, 19, R0[11], 'C70.x19')
     bF = flushes_at(c, sp + 0x18, AF0, 'C70.flushes')
-    chk('C70.OpBuf', x[20] % 8 == 0)
-    ob = (x[20], align_size(0x78))
+    ob = (x[20] + (8 if shifted('C70.OpBuf') else 0), align_size(0x78))
+    chk('C70.OpBuf', ob[0] % 8 == 0 and c.live.get(ob[0], (None,))[0] == ob[1], 'at %x' % ob[0])
     c0 = form_at(c, sp + 0xc0, OPERANDS[1 if mut('model') else 0], 'C70.op0')
     c1 = form_at(c, sp + 0xd8, OPERANDS[1], 'C70.op1')
     c2 = form_at(c, sp + 0x120, OPERANDS[2], 'C70.op2')
@@ -482,7 +532,7 @@ def mid(c, Bt, name):
 
 def arm(c, name, mul):
     c.t['path'].append(name)
-    chk(name + '.arm', (c.t['R0'][12] != 0) == mul)
+    chk(name + '.arm', (c.t['R0'][12] != 0) == (mul != shifted(name + '.arm')))
 
 
 def lane(k, n):
@@ -547,10 +597,71 @@ def cut_cr(c):
     try:
         check_cr(c)
     finally:
+        c.inside = False
         if c.moved is not None:
             for k in range(0, 48, 8):
                 c.store(c.moved + k, 8, c.peek(c.t['R0'][10] + k), track=False)
             c.moved = None
+        for a, v in c.saved:
+            c.store(a, 8, v, track=False)
+        c.saved = []
+
+
+# ---- the `stop` mode ----
+SEQ = {True: ['entry', 'C70', 'C171', 'C402', 'C490', 'C580', 'C668', 'J772', 'CR'],
+       False: ['entry', 'C70', 'C171', 'C300', 'J772', 'CR']}
+AIM = [('M1', 'C171'), ('M2', 'C402'), ('M3', 'C490'), ('M4', 'C580'), ('M5', 'C668')]
+STOPS = collections.Counter()
+
+
+def cut_down(c, r, aim):
+    """Cut the heap's last hole down to `X` bytes (a block in use before it). On half the runs the first call is aimed
+    (`aim`, and the result's slot not carved into the heap): `multiply` set and one of the multiplying arm's parts
+    chosen; a probe pass of the same run with the hole left large records the allocator's top above `τ` at its peak in
+    each part (`peaks`), and `X` is drawn above the highest peak before the chosen part and below that part's own peak,
+    so that an allocation inside it fails. A part whose peak is not above the earlier ones (its allocations fit in the
+    blocks the previous part's drop freed) is reported unreachable. Otherwise `X` is near a cut's `D` or uniform up to
+    the peak."""
+    x = c.x
+    h0, hs = c.holes[-1]
+    if aim:
+        x[12] = 1
+        name, prev = r.choice(AIM)
+        u = r.random()
+        nxt = SEQ[True][SEQ[True].index(prev) + 1]
+        if c.peaks is None:
+            X = hs - 64
+        else:
+            lo = max(v for n, v in c.peaks if SEQ[True].index(n) <= SEQ[True].index(prev))
+            hi = dict(c.peaks).get(nxt, lo)
+            if hi <= lo:
+                return ' multiply set, aimed at %s, unreachable (peak %d before it, %d in it)' % (name, lo, hi)
+            X = lo + 16 + 16 * int(u * max(0, (hi - lo) // 16 - 2))
+        note = ' multiply set, aimed at %s' % name
+    elif r.random() < 0.7:
+        mul = x[12] != 0
+        X = charge_at(r.choice(SEQ[mul][1:]), mul) + 16 * r.randrange(-3, 4)
+        note = ''
+    else:
+        X = 16 * r.randrange(1, (8248 + 64) // 16)
+        note = ''
+    X = max(16, X)
+    if h0 + hs != TOP or hs <= X + 32 or not carve(c, [('use', hs - X)], slack=X):
+        return note + ' last hole not cut'
+    return note + ' last hole %d' % X
+
+
+def on_halt(c):
+    """A halt in `stop` mode: inside `flushes_arith`, `Stops V D` for the next cut's `D`."""
+    t = c.t
+    seq = SEQ[t['mul']]
+    nxt = seq[seq.index(t['last']) + 1]
+    D = charge_at(nxt, t['mul'])
+    key = '%s->%s' % (t['last'], nxt)
+    STOPS[key] += 1
+    room = t['tau'] + D + 16 <= TOP
+    chk('Stops', c.x[10] == 2 and not room, 'in part %s: a0 %d, %d bytes above tau, D %d' % (
+        key, c.x[10], TOP - t['tau'], D))
 
 
 def check_cr(c):
@@ -558,9 +669,10 @@ def check_cr(c):
     R0 = t['R0']
     t['path'].append('CR')
     c.ncr += 1
-    chk('CR.sp', x[2] == t['top'])
+    k = 8 if mut('regs') else 0
+    chk('CR.sp', x[2] == (t['top'] + k) & M64)
     for r in [1, 8, 9] + list(range(18, 28)):
-        chk('CR.regs', x[r] == R0[r], 'x%d' % r)
+        chk('CR.regs', x[r] == (R0[r] + k) & M64, 'x%d' % r)
     bs = flushes_at(c, R0[10], flushes_arith(t['op'], t['mul'] != mut('model')), 'CR.flushes')
     heap_at(c, bs, 'CR')
     f = frame_ok(c, (R0[10], R0[10] + 48))
@@ -574,11 +686,14 @@ CUTDEFS = [('entry', 0, cut_entry), ('C70', 70, cut_c70), ('C171', 171, cut_c171
            ('J772', 772, cut_j772), ('CR', 880, cut_cr)]
 
 
-def run_one(label, words, elf):
+def run_one(label, words, elf, peaks=None):
     c = FCap(elf)
+    c.peaks, c.peaks1 = peaks, []
     c.load_input(words)
     c.ncr = 0
     c.moved = None
+    c.saved = []
+    c.inside = False
     c.rng = random.Random('%d/%s' % (SEED, label))
     orig = c.hooks[lab(880)]
 
@@ -595,9 +710,15 @@ def run_one(label, words, elf):
         outcome = 'stopped after the second CR'
     except emu.Halt:
         outcome = 'halt %d' % c.x[10]
+        if c.inside:
+            try:
+                on_halt(c)
+                outcome = 'stop inside flushes_arith (%s)' % outcome
+            except Fail as e:
+                c.errs.append(str(e))
     except emu.Fault as e:
         outcome = 'fault: %s' % e
-    return dict(label=label, outcome=outcome, wall=time.time() - t0, cutres=c.cutres, cutfail=c.cutfail,
+    return dict(label=label, outcome=outcome, peaks=c.peaks1, wall=time.time() - t0, cutres=c.cutres, cutfail=c.cutfail,
                 errs=c.errs, calls=c.calls, cov=dict(COV), fails=dict(FAILS))
 
 
@@ -608,15 +729,22 @@ def main():
     out('mode: %s, mutation: %s' % (MODE, MUTN))
     tot = collections.Counter()
     cov = collections.Counter()
+    failed = collections.Counter()
     fails = unreached = 0
     t0 = time.time()
     for p in sys.argv[4:]:
         d = open(p, 'rb').read()
         words = list(struct.unpack('<%dQ' % (len(d) // 8), d))
         label = os.path.basename(p).replace('.words', '')
+        peaks = None
+        if MODE == 'stop':
+            st = STOPS.copy()
+            peaks = run_one(label, words, elf)['peaks']
+            STOPS.clear()
+            STOPS.update(st)
         COV.clear()
         FAILS.clear()
-        r = run_one(label, words, elf)
+        r = run_one(label, words, elf, peaks)
         out('run %s: %s, %.0fs; calls: %s' % (label, r['outcome'], r['wall'], '; '.join(r['calls'])))
         for e in r['errs']:
             out('  ERROR ' + e)
@@ -635,11 +763,18 @@ def main():
             else:
                 out('  ERROR the run neither reached flushes_arith nor halted')
                 fails += 1
+        elif MODE == 'stop' and r['outcome'].startswith(('stop inside', 'halt')):
+            out('  stopped: %s' % r['outcome'])
         elif r['outcome'] != 'stopped after the second CR':
             out('  ERROR the run did not reach the second CR')
             fails += 1
         cov.update(r['cov'])
+        failed.update(r['fails'])
     out('conjuncts evaluated: ' + ', '.join('%s %d' % kv for kv in sorted(cov.items())))
+    out('conjuncts failed: ' + (', '.join('%s %d' % kv for kv in sorted(failed.items())) or 'none'))
+    if MODE == 'stop':
+        out('stops inside flushes_arith, by part: ' + (', '.join('%s %d' % kv for kv in sorted(STOPS.items())) or
+                                                        'none'))
     out('summary: %d runs (%d never reach flushes_arith), %s, %d failures, %.0fs' % (
         len(sys.argv) - 4, unreached, ', '.join('%s %s %d' % (n[6:], 'held' if ok else 'FAILED', k)
                                      for (n, ok), k in sorted(tot.items())), fails, time.time() - t0))
