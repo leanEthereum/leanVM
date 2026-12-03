@@ -1,0 +1,3 @@
+fuzz_whir.py queries 3000 945
+SampleQueriesC at 8001e634, 3000 cases, seed 945, mutations -
+summary: SampleQueriesC 3000 cases, 0 failures; halt 2 (no Room) 555, ret Err 741, ret Ok 1704
