@@ -73,6 +73,8 @@ statement's instructions, never a power of `g`). -/
 private kernel_rfl blocks_eqR : Data.blocks =
     B2C.mapR (B2C.mapR toIsaR) (Data.functions.flatMap (·.chunks))
 
+/-- **The statement's blocks are the function table's chunks in layout order**, each instruction in
+ISA form. -/
 theorem blocks_eq : Data.blocks =
     (Data.functions.flatMap (·.chunks)).map (·.map OffsetInstruction.toLeanIsaInstruction) := by
   rw [blocks_eqR, toIsaR_eq, B2C.mapR_eq,
