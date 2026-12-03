@@ -143,7 +143,15 @@ fn dropin_api_rejects_invalid_inputs_and_tampered_children() {
     );
 
     // Valid leaf, then negative tests against it.
-    let leaf = aggregate(&[], vec![(pk, MSG_0, sig)], vec![], None, OutputClaims::All, 1).unwrap();
+    let leaf = aggregate(&[], vec![(pk, MSG_0, sig)], vec![], None, OutputClaims::All, 2).unwrap();
+    // A child proved at another rate than the uniform step's is rejected before proving.
+    let sig1 = lean_xmss::sign(&sk, &MSG_0, 3);
+    let off_rate = aggregate(&[], vec![(pk, MSG_0, sig1)], vec![], None, OutputClaims::All, 1).unwrap();
+    assert!(off_rate.1.verify(&off_rate.0), "a root at any rate verifies");
+    assert_eq!(
+        aggregate(&[off_rate], vec![], vec![], None, OutputClaims::All, 2).unwrap_err(),
+        AggregateError::InvalidChild
+    );
     assert!(leaf.1.verify(&leaf.0));
 
     // Uncovered `OutputClaims::Only` rejected.
@@ -269,7 +277,7 @@ fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
     assert_eq!(multi_claims.lean_sphincs.len(), 5);
     assert!(multi_proof.verify(&multi_claims));
 
-    // Three children at different rates (1, 2, 3), with DA on child #2 (index 2), folded via binary tree
+    // Three children at the uniform step's rate, with DA on child #2 (index 2), folded via binary tree
     // and narrowed via `OutputClaims::Only` keeping child #2's DA and a subset of claims from all three children.
     let (sk2, pk2) = lean_xmss::key_gen(&[22u8; lean_xmss::SECRET_KEY_LEN]);
     let s_a = lean_xmss::sign(&sk2, &MSG_0, 0);
@@ -279,7 +287,7 @@ fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
     let matrix_c = lean_da::BlobMatrix::build(&blobs_c).unwrap();
     let comm_c = matrix_c.commitment();
 
-    let child0 = aggregate(&[], vec![(pk2, MSG_0, s_a)], vec![], None, OutputClaims::All, 1).unwrap();
+    let child0 = aggregate(&[], vec![(pk2, MSG_0, s_a)], vec![], None, OutputClaims::All, 2).unwrap();
     let child1 = aggregate(&[], vec![(pk2, MSG_1, s_b)], vec![], None, OutputClaims::All, 2).unwrap();
     let child2 = aggregate(
         &[],
@@ -287,7 +295,7 @@ fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
         vec![],
         Some(&matrix_c),
         OutputClaims::All,
-        3,
+        2,
     )
     .unwrap();
 
@@ -309,9 +317,9 @@ fn dropin_api_multichunk_and_three_child_binary_tree_folding() {
     let rt = AggregateProof::from_bytes(&folded_proof.to_bytes()).unwrap();
     assert!(rt.verify(&folded_claims));
 
-    // Two children where neither is at `rec1_rate` (rate 1 + rate 3) transparently re-wraps one via `rec0`.
-    let (rewrap_claims, rewrap_proof) =
+    // Two children merged with nothing else, the root at rate 1/2.
+    let (pair_claims, pair_proof) =
         aggregate(&[child0, child2], vec![], vec![], None, OutputClaims::Only(&wanted), 1).unwrap();
-    assert_eq!(rewrap_claims, wanted);
-    assert!(rewrap_proof.verify(&rewrap_claims));
+    assert_eq!(pair_claims, wanted);
+    assert!(pair_proof.verify(&pair_claims));
 }

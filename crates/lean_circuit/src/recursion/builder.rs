@@ -60,6 +60,29 @@ struct WireInfo {
     scope: usize,
 }
 
+/// The `DUP` rows a resolution made, as the wire each copies; the wiring is fixed, so a witness of the same circuit
+/// makes the same rows and only their values change.
+#[derive(Clone, Debug, Default)]
+pub struct DupPlan {
+    /// The wire each `DUP` row copies, in row order.
+    pub sources: Vec<u32>,
+    /// The wires and reads the resolution saw.
+    pub wires: usize,
+    /// The reads.
+    pub reads: usize,
+}
+
+/// What [`Builder::finish_padded`] returns: the tables, the Keccak table's index, the witness, the profile, the row
+/// counts per kind, and the resolved wiring's `DUP` rows.
+pub type PaddedFinish = (
+    Vec<Table>,
+    usize,
+    CircuitWitness,
+    Profile,
+    Vec<(Kind, usize)>,
+    Option<std::sync::Arc<DupPlan>>,
+);
+
 /// A combination's terms: most have one or two.
 type Terms = SmallVec<[(E, Wire); 2]>;
 
@@ -209,7 +232,35 @@ impl std::ops::Add<E> for Var {
 }
 
 /// A combination as a key: its terms' coefficients and wires, its constant.
-type Combination = (Vec<(u64, u64, Wire)>, u64, u64);
+type Combination = (SmallVec<[(u64, u64, Wire); 2]>, u64, u64);
+
+/// A fast hasher for the builder's own keys (wire indices and field limbs): FxHash's multiply-rotate.
+#[derive(Default, Clone, Copy)]
+pub(crate) struct FxHasher(u64);
+
+impl std::hash::Hasher for FxHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for chunk in bytes.chunks(8) {
+            let mut b = [0u8; 8];
+            b[..chunk.len()].copy_from_slice(chunk);
+            self.write_u64(u64::from_le_bytes(b));
+        }
+    }
+    fn write_u64(&mut self, x: u64) {
+        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+    fn write_u32(&mut self, x: u32) {
+        self.write_u64(u64::from(x));
+    }
+    fn write_usize(&mut self, x: usize) {
+        self.write_u64(x as u64);
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
 
 /// Rows per phase and kind: where the circuit's size goes.
 pub type Profile = Vec<(String, String, u64)>;
@@ -283,7 +334,16 @@ pub struct Builder {
     scopes: Vec<&'static str>,
     profile: Vec<Vec<u64>>,
     /// The wire each linear combination already became, so a combination read twice is made once.
-    made: HashMap<Combination, Wire>,
+    made: FxMap<Combination, Wire>,
+    /// Kinds kept in one table whatever their row count, so a fixed point cannot flip between one and two pieces.
+    pub whole: Vec<Kind>,
+    /// The resolved wiring's `DUP` rows, recorded: the wire each copies, in row order, with the wire and read counts.
+    pub dup_plan: Option<std::sync::Arc<DupPlan>>,
+    /// Whether `resolve` replayed `dup_plan`.
+    planned: bool,
+    /// Probe: time spent per scope.
+    pub scope_time: Vec<f64>,
+    scope_clock: Option<std::time::Instant>,
 }
 
 impl Default for Builder {
@@ -312,7 +372,12 @@ impl Builder {
             scope: 0,
             scopes: vec![""],
             profile: vec![Vec::new()],
-            made: HashMap::new(),
+            made: FxMap::default(),
+            whole: Vec::new(),
+            dup_plan: None,
+            planned: false,
+            scope_time: vec![0.0],
+            scope_clock: std::env::var_os("LC_TIME").map(|_| std::time::Instant::now()),
         }
     }
 
@@ -321,8 +386,13 @@ impl Builder {
         let index = self.scopes.iter().position(|&s| s == scope).unwrap_or_else(|| {
             self.scopes.push(scope);
             self.profile.push(Vec::new());
+            self.scope_time.push(0.0);
             self.scopes.len() - 1
         });
+        if let Some(c) = self.scope_clock.as_mut() {
+            self.scope_time[self.scope] += c.elapsed().as_secs_f64();
+            *c = std::time::Instant::now();
+        }
         self.scopes[std::mem::replace(&mut self.scope, index)]
     }
 
@@ -338,6 +408,26 @@ impl Builder {
         }
         out.sort();
         out
+    }
+
+    /// Probe: print time per scope.
+    pub fn print_scope_times(&self) {
+        if self.scope_clock.is_some() {
+            for (n, t) in self.scopes.iter().zip(&self.scope_time) {
+                eprintln!("SCOPE {n:<20} {:>7.1} ms", t * 1e3);
+            }
+        }
+    }
+
+    /// Probe: committed cells and Keccak calls recorded so far (rows times committed width, before padding).
+    pub(crate) fn probe_size(&self) -> (u64, u64) {
+        let cells = self
+            .kinds
+            .iter()
+            .zip(&self.recs)
+            .map(|(k, r)| u64::from(r.rows) * k.widths().0 as u64)
+            .sum();
+        (cells, self.calls.len() as u64)
     }
 
     /// The index of a table kind, registered on first use.
@@ -822,7 +912,13 @@ impl Builder {
         if let Some(target_dup) = target_of(Kind::Dup) {
             let dup_k = self.kind(Kind::Dup);
             let cur_dup = self.recs[dup_k].rows as usize;
-            if cur_dup < target_dup {
+            if cur_dup < target_dup && self.planned {
+                // Replayed wiring: the chain's rows carry zeros; their registered values are the key's.
+                for _ in cur_dup..target_dup {
+                    let new_row = self.row(dup_k);
+                    self.set_e(dup_k, new_row, 0, ZERO);
+                }
+            } else if cur_dup < target_dup {
                 let seed_id = id(self.wires[pad_dup_wire as usize].exponent).0;
                 let n_reg = Kind::Dup.widths().1;
                 let sink_row = (0..cur_dup)
@@ -851,14 +947,11 @@ impl Builder {
     /// recursion circuit produces the exact same table shapes across different witness runs.
     ///
     /// Returns `(tables, keccak_idx, witness, profile, row_counts)`.
-    pub fn finish_padded(
-        mut self,
-        extra: Vec<(Table, TableWitness)>,
-        targets: &[(Kind, usize)],
-    ) -> (Vec<Table>, usize, CircuitWitness, Profile, Vec<(Kind, usize)>) {
+    pub fn finish_padded(mut self, extra: Vec<(Table, TableWitness)>, targets: &[(Kind, usize)]) -> PaddedFinish {
         let counts = self.pad_and_resolve(targets);
+        let plan = self.dup_plan.take();
         let (tables, keccak, witness, profile) = self.finish_resolved(extra);
-        (tables, keccak, witness, profile, counts)
+        (tables, keccak, witness, profile, counts, plan)
     }
 
     /// Fast witness-only counterpart to [`Self::finish_padded`]: skips rebuilding `Table`s and `Structure::registered`
@@ -869,30 +962,54 @@ impl Builder {
         targets: &[(Kind, usize)],
         circuit: &verifier::circuit::Circuit,
     ) -> CircuitWitness {
+        let t0 = std::time::Instant::now();
         let _ = self.pad_and_resolve(targets);
-        let mut witnesses = Vec::with_capacity(circuit.tables.len());
-        let mut t_idx = 0usize;
+        let t1 = std::time::Instant::now();
+        // The committed columns, transposed from the recorded rows, one column per task.
+        let mut pieces_of: Vec<(usize, usize, usize, usize)> = Vec::new();
         for (k, kind) in self.kinds.iter().enumerate() {
             let rec = &self.recs[k];
             if rec.rows == 0 {
                 continue;
             }
-            let (n_committed, _) = kind.widths();
-            let parts = pieces(rec.rows as usize);
+            let parts = if self.whole.contains(kind) {
+                whole_piece(rec.rows as usize)
+            } else {
+                pieces(rec.rows as usize)
+            };
             for &(start, len, _) in &parts {
-                let table = &circuit.tables[t_idx];
-                t_idx += 1;
-                debug_assert_eq!(table.rows as usize, len);
-                let mut columns: Vec<Vec<u64>> = vec![Vec::new(); table.columns.len()];
-                for (c, column) in columns.iter_mut().enumerate().take(n_committed) {
-                    let mut vals = Vec::with_capacity(len);
-                    for row in start..start + len {
-                        vals.push(rec.committed[row * n_committed + c]);
-                    }
-                    *column = vals;
-                }
-                witnesses.push(TableWitness { columns });
+                pieces_of.push((k, start, len, kind.widths().0));
             }
+        }
+        let jobs: Vec<(usize, usize)> = (pieces_of.iter().enumerate())
+            .flat_map(|(p, &(_, _, _, n))| (0..n).map(move |c| (p, c)))
+            .collect();
+        let recs = &self.recs;
+        let mut transposed = parallel::map_collect(jobs.len(), |j| {
+            let (p, c) = jobs[j];
+            let (k, start, len, n) = pieces_of[p];
+            let committed = &recs[k].committed;
+            (start..start + len)
+                .map(|row| committed[row * n + c])
+                .collect::<Vec<u64>>()
+        })
+        .into_iter();
+        let mut witnesses = Vec::with_capacity(circuit.tables.len());
+        for (t_idx, &(_, _, len, n)) in pieces_of.iter().enumerate() {
+            let table = &circuit.tables[t_idx];
+            debug_assert_eq!(table.rows as usize, len);
+            let mut columns: Vec<Vec<u64>> = vec![Vec::new(); table.columns.len()];
+            for column in columns.iter_mut().take(n) {
+                *column = transposed.next().expect("a column per job");
+            }
+            witnesses.push(TableWitness { columns });
+        }
+        if self.scope_clock.is_some() {
+            eprintln!(
+                "TIME resolve {:.1} ms, transpose {:.1} ms",
+                (t1 - t0).as_secs_f64() * 1e3,
+                t1.elapsed().as_secs_f64() * 1e3
+            );
         }
         witnesses.extend(extra_witnesses);
         let keccak_table = &circuit.tables[circuit.keccak.table];
@@ -933,7 +1050,11 @@ impl Builder {
             if rec.rows == 0 {
                 continue;
             }
-            let parts = pieces(rec.rows as usize);
+            let parts = if self.whole.contains(kind) {
+                whole_piece(rec.rows as usize)
+            } else {
+                pieces(rec.rows as usize)
+            };
             for (i, &(start, len, log)) in parts.iter().enumerate() {
                 let name = if parts.len() == 1 {
                     kind.name()
@@ -975,6 +1096,30 @@ impl Builder {
     /// sunk, or its gated push switched off.
     fn resolve(&mut self) {
         let dup = self.kind(Kind::Dup);
+        if let Some(plan) = self.dup_plan.clone()
+            && plan.wires == self.wires.len()
+            && plan.reads == self.reads.len()
+        {
+            // The wiring is the recorded one: only the copies' values are new.
+            self.planned = true;
+            let start = self.recs[dup].rows as usize;
+            let n_c = Kind::Dup.widths().0;
+            let n_r = Kind::Dup.widths().1;
+            let rec = &mut self.recs[dup];
+            rec.rows += plan.sources.len() as u32;
+            rec.committed.resize((start + plan.sources.len()) * n_c, 0);
+            rec.registered.resize((start + plan.sources.len()) * n_r, 0);
+            let wires = &self.wires;
+            let rows = &mut rec.committed[start * n_c..];
+            for (row, &w) in rows.chunks_exact_mut(n_c).zip(&plan.sources) {
+                let v = wires[w as usize].value;
+                row[0] = v.c0;
+                row[1] = v.c1;
+            }
+            return;
+        }
+        let mut sources: Vec<u32> = Vec::new();
+        let (n_wires, n_reads) = (self.wires.len(), self.reads.len());
         // The reads grouped by wire, in the order they were made: a counting sort.
         let mut starts = vec![0usize; self.wires.len() + 1];
         for &(w, _) in &self.reads {
@@ -1006,6 +1151,7 @@ impl Builder {
                 if gate.is_none() {
                     let row = self.row(dup);
                     self.set_e(dup, row, 0, value);
+                    sources.push(w as u32);
                     self.set_reg(dup, row, super::tables::DUP_IN, id(exponent).0);
                 }
                 continue;
@@ -1025,6 +1171,7 @@ impl Builder {
                 }
                 let row = self.row(dup);
                 self.set_e(dup, row, 0, value);
+                sources.push(w as u32);
                 self.set_reg(dup, row, super::tables::DUP_IN, id(source).0);
                 let serve = if rest.len() <= 4 { rest.len() } else { 3 };
                 let out = |slot: u64| Self::id_base(dup) + 4 * u64::from(row) + slot;
@@ -1040,6 +1187,11 @@ impl Builder {
                 source = out(3);
             }
         }
+        self.dup_plan = Some(std::sync::Arc::new(DupPlan {
+            sources,
+            wires: n_wires,
+            reads: n_reads,
+        }));
     }
 }
 
@@ -1053,6 +1205,10 @@ struct Piece {
 
 /// A kind's rows cut into tables of powers of two: the halves of the next power of two while the rows fill no more
 /// than three quarters of it, so that padding wastes less than a quarter of any table.
+fn whole_piece(rows: usize) -> Vec<(usize, usize, usize)> {
+    vec![(0, rows, (usize::BITS - rows.saturating_sub(1).leading_zeros()) as usize)]
+}
+
 fn pieces(rows: usize) -> Vec<(usize, usize, usize)> {
     let mut out = Vec::new();
     let (mut start, mut rest) = (0, rows);

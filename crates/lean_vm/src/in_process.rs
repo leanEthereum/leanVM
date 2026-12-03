@@ -16,7 +16,7 @@ pub mod lean_da {
 /// Internal hook for language bindings to build the universal Clean-circuit recursion key without starting the pool.
 #[doc(hidden)]
 pub fn __init_circuit_key() {
-    let _ = lean_circuit::recursion::universal::default_universal_key();
+    let _ = lean_circuit::agg::key();
 }
 
 /// Call this function before generating / verifying proofs: it starts the prover's thread pool, with `threads` threads

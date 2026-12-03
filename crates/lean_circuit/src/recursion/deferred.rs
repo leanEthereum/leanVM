@@ -275,197 +275,160 @@ pub fn prove_deferred_batch_with_w(
         );
     }
 
-    // 3] Build the combined weight table `Q` over `{0, 1}^{k_reg}` in parallel.
+    // 3] Build the combined weight table `Q` over `{0, 1}^{k_reg}`: one parallel pass, each chunk of `Q` summing the
+    //    fresh claims' kernels over the slots it meets and the carried claims' `eq` tables.
+    let t_q = std::time::Instant::now();
     let q_len = 1usize << k_reg;
+    let fresh_active: Vec<(usize, E)> = (fresh_weights.iter().enumerate())
+        .filter(|&(_, &w)| w != ZERO)
+        .map(|(i, &w)| (i, w))
+        .collect();
+    let heights: Vec<usize> = {
+        let mut h: Vec<usize> = stack.slots.iter().map(|s| s.placement.variables).collect();
+        h.sort_unstable();
+        h.dedup();
+        h
+    };
+    // Kernels per (active fresh claim, height), built in parallel.
+    let kernel_jobs: Vec<(usize, usize)> = (0..fresh_active.len())
+        .flat_map(|a| heights.iter().map(move |&h| (a, h)))
+        .collect();
+    let kernels: Vec<Vec<E>> = parallel::map_collect(kernel_jobs.len(), |j| {
+        let (a, h) = kernel_jobs[j];
+        native_eq_kernel(&fresh[fresh_active[a].0].table_point[..h])
+    });
+    let kernel_of = |a: usize, h: usize| -> &[E] {
+        let hi = heights.binary_search(&h).expect("a slot's height");
+        &kernels[a * heights.len() + hi]
+    };
+    let mut order: Vec<usize> = (0..n_slots).collect();
+    order.sort_by_key(|&i| stack.slots[i].placement.index);
+    let starts: Vec<usize> = order.iter().map(|&i| stack.slots[i].placement.index as usize).collect();
+    let mid = k_reg / 2;
+    let carried_eq: Vec<(E, Vec<E>, Vec<E>)> = (carried.iter().zip(&carried_weights))
+        .filter(|&(_, &w)| w != ZERO)
+        .map(|(c, &w)| {
+            (
+                w,
+                native_eq_kernel(&c.claim.point[..mid]),
+                native_eq_kernel(&c.claim.point[mid..]),
+            )
+        })
+        .collect();
     let mut q = parallel::filled(q_len, ZERO);
-
-    for (f, &weight) in fresh.iter().zip(&fresh_weights) {
-        if weight == ZERO {
-            continue;
+    const Q_CHUNK: usize = 1 << 14;
+    parallel::chunks_mut(&mut q, Q_CHUNK.min(q_len), |ci, dst| {
+        let base = ci * Q_CHUNK.min(q_len);
+        let end = base + dst.len();
+        for (w, eq_lo, eq_hi) in &carried_eq {
+            let lo_mask = eq_lo.len() - 1;
+            for (k, v) in dst.iter_mut().enumerate() {
+                let x = base + k;
+                *v += *w * eq_hi[x >> mid] * eq_lo[x & lo_mask];
+            }
         }
-        let mut kernels: BTreeMap<usize, Vec<E>> = BTreeMap::new();
-        for slot in &stack.slots {
+        if fresh_active.is_empty() {
+            return;
+        }
+        let first = starts.partition_point(|&s| s <= base).saturating_sub(1);
+        for &si in &order[first..] {
+            let slot = &stack.slots[si];
+            let s = slot.placement.index as usize;
             let h = slot.placement.variables;
-            kernels
-                .entry(h)
-                .or_insert_with(|| native_eq_kernel(&f.table_point[..h]));
-        }
-        for (slot_idx, slot) in stack.slots.iter().enumerate() {
-            let scale = weight * alpha_pows[slot_idx];
-            if scale == ZERO {
+            if s >= end {
+                break;
+            }
+            if s + (1 << h) <= base {
                 continue;
             }
-            let h = slot.placement.variables;
-            let start = slot.placement.index as usize;
-            let kernel = &kernels[&h];
-            let dst = &mut q[start..start + kernel.len()];
-            if kernel.len() >= 1 << 13 {
-                parallel::chunks_mut(dst, 1 << 12, |chunk_idx, chunk| {
-                    let base = chunk_idx << 12;
-                    for (k, slot_q) in chunk.iter_mut().enumerate() {
-                        *slot_q += scale * kernel[base + k];
-                    }
-                });
-            } else {
-                for (slot_q, &eq_val) in dst.iter_mut().zip(kernel) {
-                    *slot_q += scale * eq_val;
+            let (lo, hi) = (s.max(base), (s + (1 << h)).min(end));
+            for (a, &(_, weight)) in fresh_active.iter().enumerate() {
+                let scale = weight * alpha_pows[si];
+                if scale == ZERO {
+                    continue;
+                }
+                let kernel = kernel_of(a, h);
+                for (v, &e) in dst[lo - base..hi - base].iter_mut().zip(&kernel[lo - s..hi - s]) {
+                    *v += scale * e;
                 }
             }
         }
-    }
-    for (c, &weight) in carried.iter().zip(&carried_weights) {
-        if weight == ZERO {
-            continue;
-        }
-        let mid = k_reg / 2;
-        let lo_len = 1usize << mid;
-        let eq_lo = native_eq_kernel(&c.claim.point[..mid]);
-        let eq_hi = native_eq_kernel(&c.claim.point[mid..]);
-        if q_len >= 1 << 13 {
-            parallel::chunks_mut(&mut q, lo_len, |hi, chunk| {
-                let scale = weight * eq_hi[hi];
-                for (slot_q, &el) in chunk.iter_mut().zip(&eq_lo) {
-                    *slot_q += scale * el;
-                }
-            });
-        } else {
-            for (hi, &eh) in eq_hi.iter().enumerate() {
-                let scale = weight * eh;
-                let dst = &mut q[hi * lo_len..(hi + 1) * lo_len];
-                for (slot_q, &el) in dst.iter_mut().zip(&eq_lo) {
-                    *slot_q += scale * el;
-                }
-            }
-        }
-    }
+    });
 
-    // 4] Degree-2 product sumcheck over `k_reg` LSB-first rounds: `sum_x W(x) * Q(x)`.
-    const PAR_MIN_HALF: usize = 1 << 13;
+    let t_rounds = std::time::Instant::now();
+    if std::env::var_os("LC_TIME").is_some() {
+        eprintln!("TIME deferred Q build {:.1} ms", t_q.elapsed().as_secs_f64() * 1e3);
+    }
+    // 4] Degree-2 product sumcheck over `k_reg` LSB-first rounds: `sum_x W(x) * Q(x)`. Each round folds `(W, Q)` by
+    //    its challenge and sums the next round's two values in the same pass.
     const CHUNK: usize = 1 << 12;
     let mut challenges = Vec::with_capacity(k_reg);
-    let mut w_e: Vec<E> = Vec::new();
-    for round in 0..k_reg {
-        let half = 1usize << (k_reg - 1 - round);
-        let (c0, c2) = if round == 0 {
-            if half >= PAR_MIN_HALF {
-                let n_chunks = half / CHUNK;
-                parallel::fold_reduce(
-                    n_chunks,
-                    || (ZERO, ZERO),
-                    |(s0, s2), ci| {
-                        let start = ci * CHUNK;
-                        for j in start..start + CHUNK {
-                            let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
-                            let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                            *s0 += q0 * w0;
-                            *s2 += (q0 + q1) * (w0 + w1);
-                        }
-                    },
-                    |(a0, a2), (b0, b2)| (a0 + b0, a2 + b2),
-                )
-            } else {
-                let mut c0 = ZERO;
-                let mut c2 = ZERO;
-                for j in 0..half {
+    let (mut c0, mut c2) = if k_reg == 0 {
+        (ZERO, ZERO)
+    } else {
+        let half = q_len / 2;
+        let chunk = CHUNK.min(half);
+        parallel::fold_reduce(
+            half / chunk,
+            || (ZERO, ZERO),
+            |(s0, s2), ci| {
+                for j in ci * chunk..(ci + 1) * chunk {
                     let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
                     let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                    c0 += q0 * w0;
-                    c2 += (q0 + q1) * (w0 + w1);
+                    *s0 += q0 * w0;
+                    *s2 += (q0 + q1) * (w0 + w1);
                 }
-                (c0, c2)
-            }
-        } else if half >= PAR_MIN_HALF {
-            let n_chunks = half / CHUNK;
-            parallel::fold_reduce(
-                n_chunks,
-                || (ZERO, ZERO),
-                |(s0, s2), ci| {
-                    let start = ci * CHUNK;
-                    for j in start..start + CHUNK {
-                        let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
-                        let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                        *s0 += w0 * q0;
-                        *s2 += (w0 + w1) * (q0 + q1);
-                    }
-                },
-                |(a0, a2), (b0, b2)| (a0 + b0, a2 + b2),
-            )
-        } else {
-            let mut c0 = ZERO;
-            let mut c2 = ZERO;
-            for j in 0..half {
-                let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
-                let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                c0 += w0 * q0;
-                c2 += (w0 + w1) * (q0 + q1);
-            }
-            (c0, c2)
-        };
+            },
+            |(a0, a2), (b0, b2)| (a0 + b0, a2 + b2),
+        )
+    };
+    let mut cur: Vec<[E; 2]> = Vec::new();
+    for round in 0..k_reg {
         prover.add_scalar(c0);
         prover.add_scalar(c2);
         prover.grind(grinding_bits(2));
         let r = prover.sample();
         challenges.push(r);
-
+        let half = 1usize << (k_reg - 1 - round);
+        let chunk = CHUNK.min(half);
+        let mut next = parallel::filled(half, [ZERO; 2]);
+        let acc = std::sync::Mutex::new((ZERO, ZERO));
+        let (q_ref, cur_ref) = (&q, &cur);
+        parallel::chunks_mut(&mut next, chunk, |ci, out| {
+            let start = ci * chunk;
+            for (i, o) in out.iter_mut().enumerate() {
+                let j = start + i;
+                *o = if round == 0 {
+                    let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
+                    let (q0, q1) = (q_ref[2 * j], q_ref[2 * j + 1]);
+                    [E::from(w0) + r * (w0 + w1), q0 + r * (q0 + q1)]
+                } else {
+                    let ([w0, q0], [w1, q1]) = (cur_ref[2 * j], cur_ref[2 * j + 1]);
+                    [w0 + r * (w0 + w1), q0 + r * (q0 + q1)]
+                };
+            }
+            if out.len() >= 2 {
+                let (mut s0, mut s2) = (ZERO, ZERO);
+                for [[w0, q0], [w1, q1]] in out.as_chunks::<2>().0 {
+                    let (w0, q0, w1, q1) = (*w0, *q0, *w1, *q1);
+                    s0 += w0 * q0;
+                    s2 += (w0 + w1) * (q0 + q1);
+                }
+                let mut a = acc.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                a.0 += s0;
+                a.1 += s2;
+            }
+        });
+        (c0, c2) = acc.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner);
+        cur = next;
         if round == 0 {
-            if half >= PAR_MIN_HALF {
-                let mut next_w = parallel::filled(half, ZERO);
-                parallel::chunks_mut(&mut next_w, CHUNK, |ci, chunk| {
-                    let start = ci * CHUNK;
-                    for (k, dst) in chunk.iter_mut().enumerate() {
-                        let j = start + k;
-                        let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
-                        *dst = E::from(w0) + r * (w0 + w1);
-                    }
-                });
-                w_e = next_w;
-            } else {
-                w_e = (0..half)
-                    .map(|j| {
-                        let (w0, w1) = (w_base[2 * j], w_base[2 * j + 1]);
-                        E::from(w0) + r * (w0 + w1)
-                    })
-                    .collect();
-            }
-        } else if half >= PAR_MIN_HALF {
-            let mut next_w = parallel::filled(half, ZERO);
-            parallel::chunks_mut(&mut next_w, CHUNK, |ci, chunk| {
-                let start = ci * CHUNK;
-                for (k, dst) in chunk.iter_mut().enumerate() {
-                    let j = start + k;
-                    let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
-                    *dst = w0 + r * (w0 + w1);
-                }
-            });
-            w_e = next_w;
-        } else {
-            for j in 0..half {
-                let (w0, w1) = (w_e[2 * j], w_e[2 * j + 1]);
-                w_e[j] = w0 + r * (w0 + w1);
-            }
-            w_e.truncate(half);
-        }
-
-        if half >= PAR_MIN_HALF {
-            let mut next_q = parallel::filled(half, ZERO);
-            parallel::chunks_mut(&mut next_q, CHUNK, |ci, chunk| {
-                let start = ci * CHUNK;
-                for (k, dst) in chunk.iter_mut().enumerate() {
-                    let j = start + k;
-                    let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                    *dst = q0 + r * (q0 + q1);
-                }
-            });
-            q = next_q;
-        } else {
-            for j in 0..half {
-                let (q0, q1) = (q[2 * j], q[2 * j + 1]);
-                q[j] = q0 + r * (q0 + q1);
-            }
-            q.truncate(half);
+            q = Vec::new();
         }
     }
-
+    let w_e: Vec<E> = cur.iter().map(|p| p[0]).collect();
+    if std::env::var_os("LC_TIME").is_some() {
+        eprintln!("TIME deferred rounds {:.1} ms", t_rounds.elapsed().as_secs_f64() * 1e3);
+    }
     let w_star = if k_reg == 0 { E::from(w_base[0]) } else { w_e[0] };
     let mut stream = prover.into_proof().stream;
     stream.push(w_star);

@@ -353,6 +353,8 @@ fn clean_universal_r_lcir_matches_rust_and_proves() {
         parent_xmss: &dedup,
         parent_sphincs: &[],
         da_pick: DaPick::None,
+        xmss_inline: None,
+        sphincs_inline: None,
     });
     assert!(n1.failures.is_empty());
     let (p1, _) =
@@ -381,6 +383,8 @@ fn clean_universal_r_lcir_matches_rust_and_proves() {
         parent_xmss: &dedup,
         parent_sphincs: &[],
         da_pick: DaPick::None,
+        xmss_inline: None,
+        sphincs_inline: None,
     });
     assert!(n2.failures.is_empty());
     let (p2, _) =

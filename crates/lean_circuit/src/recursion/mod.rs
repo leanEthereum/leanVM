@@ -16,6 +16,7 @@ mod arith;
 mod builder;
 pub mod claim_pool;
 pub mod deferred;
+pub mod embed;
 mod tables;
 mod transcript;
 pub mod universal;

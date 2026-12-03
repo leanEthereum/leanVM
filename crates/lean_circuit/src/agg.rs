@@ -20,8 +20,13 @@ use crate::prove_with_iv;
 use crate::recursion::claim_pool::blocks_for_claims;
 use crate::recursion::deferred::DeferredWiringClaim;
 use crate::recursion::universal::{
-    DaPick, LeafChildInput, RecChildInput, UniversalKey, UniversalNodeInput, default_universal_key,
+    DaPick, InlineLeaf, LeafChildInput, RecChildInput, UniversalKey, UniversalNodeInput, uniform_key,
 };
+
+/// The recursion key the API proves and verifies with: the uniform step.
+pub fn key() -> &'static UniversalKey {
+    uniform_key()
+}
 
 /// Maximum number of child proofs accepted in one [`aggregate`] call (matching `aggregation::MAX_RECURSIONS`).
 pub const MAX_RECURSIONS: usize = 16;
@@ -85,7 +90,7 @@ impl AggregateProof {
 
     /// Decode a canonical [`AggregateProof`] produced by [`Self::to_bytes`].
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
-        let key = default_universal_key();
+        let key = key();
         let expected_len = key.reg_stack.vars;
         let len_bytes: [u8; 8] = bytes.get(..8)?.try_into().ok()?;
         let n = usize::try_from(u64::from_le_bytes(len_bytes)).ok()?;
@@ -115,7 +120,7 @@ impl AggregateProof {
         if claims.lean_xmss.is_empty() && claims.lean_sphincs.is_empty() && claims.da_commitment.is_none() {
             return false;
         }
-        let key = default_universal_key();
+        let key = key();
         let xmss_lanes = xmss_claims_to_lanes(&claims.lean_xmss);
         let sphincs_lanes = sphincs_claims_to_lanes(&claims.lean_sphincs);
         let xmss_digest = if xmss_lanes.is_empty() {
@@ -146,7 +151,7 @@ pub fn setup(threads: usize) {
         parallel::set_num_threads(threads);
     }
     parallel::init();
-    let _ = default_universal_key();
+    let _ = key();
 }
 
 fn is_strictly_sorted<T: Ord>(items: &[T]) -> bool {
@@ -258,53 +263,6 @@ fn prove_universal_node(
     })
 }
 
-fn prepare_rec_pair(
-    key: &UniversalKey,
-    a: OwnedRecNode,
-    b: OwnedRecNode,
-) -> Result<(OwnedRecNode, OwnedRecNode), AggregateError> {
-    let rec1_rate = key.profile.rec1_rate;
-    if b.log_inv_rate == rec1_rate {
-        return Ok((a, b));
-    }
-    if a.log_inv_rate == rec1_rate {
-        return Ok((b, a));
-    }
-    let da_pick = if b.claims.da_commitment.is_some() {
-        DaPick::Rec0
-    } else {
-        DaPick::None
-    };
-    let wrapped_b = prove_universal_node(
-        key,
-        &UniversalNodeInput {
-            rec0: Some(b.as_input()),
-            rec1: None,
-            xmss_leaf: None,
-            sphincs_leaf: None,
-            da_leaf: None,
-            parent_xmss: &b.xmss_lanes,
-            parent_sphincs: &b.sphincs_lanes,
-            da_pick,
-        },
-        b.claims.clone(),
-        rec1_rate,
-    )?;
-    Ok((a, wrapped_b))
-}
-
-fn merge_claims(a: &AggregateClaims, b: &AggregateClaims, da_commitment: Option<[u8; 32]>) -> AggregateClaims {
-    let mut xmss: BTreeSet<LeanXmssClaim> = a.lean_xmss.iter().cloned().collect();
-    xmss.extend(b.lean_xmss.iter().cloned());
-    let mut sphincs: BTreeSet<LeanSphincsClaim> = a.lean_sphincs.iter().cloned().collect();
-    sphincs.extend(b.lean_sphincs.iter().cloned());
-    AggregateClaims {
-        lean_xmss: xmss.into_iter().collect(),
-        lean_sphincs: sphincs.into_iter().collect(),
-        da_commitment,
-    }
-}
-
 /// Aggregate any combination of child proofs, raw leanXMSS signatures, raw leanSPHINCS signatures, and a LeanDA
 /// [`BlobMatrix`] into one universal fixed-key [`AggregateProof`].
 ///
@@ -327,7 +285,7 @@ pub fn aggregate(
         return Err(AggregateError::InvalidInput("more than MAX_RECURSIONS children"));
     }
 
-    let key = default_universal_key();
+    let key = key();
     let mut rec_nodes = Vec::with_capacity(children.len());
     for (c_claims, c_proof) in children {
         if !is_sorted(c_claims)
@@ -422,140 +380,27 @@ pub fn aggregate(
     }
 
     let _guard = PROVING.lock().unwrap_or_else(|e| e.into_inner());
-    let leaf_rate = key.profile.leaf_rate;
-    let rec1_rate = key.profile.rec1_rate;
-
-    // 1] Prove fixed-key XMSS leaf chunks.
-    let mut xmss_leaves: Vec<(Vec<LeanXmssClaim>, Vec<[u64; CLAIM_LANES]>, Proof)> = Vec::new();
-    for chunk in unique_xmss.chunks(key.profile.xmss_cap) {
-        let mut padded = chunk.to_vec();
-        while padded.len() < key.profile.xmss_cap {
-            padded.push(chunk[0].clone());
-        }
-        let claims_set: Vec<LeanXmssClaim> = {
-            let mut s: Vec<_> = chunk.iter().map(|(pk, msg, _)| (*pk, *msg)).collect();
-            s.sort();
-            s.dedup();
-            s
-        };
-        let leaf_lanes: Vec<[u64; CLAIM_LANES]> = padded
-            .iter()
-            .map(|(pk, msg, _)| claim_lanes(&pk.to_bytes(), msg))
-            .collect();
-        let (w, pi) = key.leaves.xmss.witness(&padded);
-        let (proof, _) = prove_with_iv(&key.leaves.xmss.circuit, key.leaves.xmss_iv, &w, &pi, leaf_rate)
-            .map_err(|_| AggregateError::ProvingFailed)?;
-        xmss_leaves.push((claims_set, leaf_lanes, proof));
+    let rate = key.profile.rec1_rate;
+    if rec_nodes.iter().any(|n| n.log_inv_rate != rate) {
+        // The uniform step verifies its recursive children at one rate.
+        return Err(AggregateError::InvalidChild);
     }
 
-    // 2] Prove fixed-key SPHINCS leaf chunks.
-    let mut sphincs_leaves: Vec<(Vec<LeanSphincsClaim>, Vec<[u64; CLAIM_LANES]>, Proof)> = Vec::new();
-    for chunk in unique_sphincs.chunks(key.profile.sphincs_cap) {
-        let mut padded = chunk.to_vec();
-        while padded.len() < key.profile.sphincs_cap {
-            padded.push(chunk[0].clone());
-        }
-        let claims_set: Vec<LeanSphincsClaim> = {
-            let mut s: Vec<_> = chunk.iter().map(|(pk, msg, _)| (*pk, *msg)).collect();
-            s.sort();
-            s.dedup();
-            s
-        };
-        let leaf_lanes: Vec<[u64; CLAIM_LANES]> = padded
-            .iter()
-            .map(|(pk, msg, _)| claim_lanes(&pk.to_bytes(), msg))
-            .collect();
-        let (w, pi) = key.leaves.sphincs.witness(&padded);
-        let (proof, _) = prove_with_iv(&key.leaves.sphincs.circuit, key.leaves.sphincs_iv, &w, &pi, leaf_rate)
-            .map_err(|_| AggregateError::ProvingFailed)?;
-        sphincs_leaves.push((claims_set, leaf_lanes, proof));
-    }
-
-    // 3] Prove fixed-key DA leaf if blobs were supplied.
+    // 1] The work items: a chunk of up to `xmss_cap` leanXMSS and `sphincs_cap` leanSPHINCS signatures, computed
+    //    inside one node each.
+    let xmss_chunks: Vec<_> = unique_xmss.chunks(key.profile.xmss_cap).collect();
+    let sphincs_chunks: Vec<_> = unique_sphincs.chunks(key.profile.sphincs_cap).collect();
+    let n_items = xmss_chunks.len().max(sphincs_chunks.len());
+    let mut items: std::collections::VecDeque<usize> = (0..n_items).collect();
     let da_leaf: Option<([u8; 32], [u64; 4], Proof)> = if let Some(matrix) = blobs {
         let commitment = matrix.commitment();
         let digest = da_digest_lanes(Some(commitment));
         let (w, pi) = key.leaves.da.witness(matrix);
-        let (proof, _) = prove_with_iv(&key.leaves.da.circuit, key.leaves.da_iv, &w, &pi, leaf_rate)
+        let (proof, _) = prove_with_iv(&key.leaves.da.circuit, key.leaves.da_iv, &w, &pi, key.profile.leaf_rate)
             .map_err(|_| AggregateError::ProvingFailed)?;
         Some((commitment, digest, proof))
     } else {
         None
-    };
-
-    // 4] Wrap any extra leaf chunks (beyond the first of each scheme) into intermediate `R` nodes.
-    let root_xmss_leaf = if !xmss_leaves.is_empty() {
-        Some(xmss_leaves.remove(0))
-    } else {
-        None
-    };
-    for (claims_set, leaf_lanes, proof) in xmss_leaves {
-        let parent_lanes = xmss_claims_to_lanes(&claims_set);
-        let node = prove_universal_node(
-            key,
-            &UniversalNodeInput {
-                rec0: None,
-                rec1: None,
-                xmss_leaf: Some(LeafChildInput {
-                    proof: &proof,
-                    claims: &leaf_lanes,
-                    da_digest: [0; 4],
-                }),
-                sphincs_leaf: None,
-                da_leaf: None,
-                parent_xmss: &parent_lanes,
-                parent_sphincs: &[],
-                da_pick: DaPick::None,
-            },
-            AggregateClaims {
-                lean_xmss: claims_set,
-                lean_sphincs: Vec::new(),
-                da_commitment: None,
-            },
-            rec1_rate,
-        )?;
-        rec_nodes.push(node);
-    }
-
-    let root_sphincs_leaf = if !sphincs_leaves.is_empty() {
-        Some(sphincs_leaves.remove(0))
-    } else {
-        None
-    };
-    for (claims_set, leaf_lanes, proof) in sphincs_leaves {
-        let parent_lanes = sphincs_claims_to_lanes(&claims_set);
-        let node = prove_universal_node(
-            key,
-            &UniversalNodeInput {
-                rec0: None,
-                rec1: None,
-                xmss_leaf: None,
-                sphincs_leaf: Some(LeafChildInput {
-                    proof: &proof,
-                    claims: &leaf_lanes,
-                    da_digest: [0; 4],
-                }),
-                da_leaf: None,
-                parent_xmss: &[],
-                parent_sphincs: &parent_lanes,
-                da_pick: DaPick::None,
-            },
-            AggregateClaims {
-                lean_xmss: Vec::new(),
-                lean_sphincs: claims_set,
-                da_commitment: None,
-            },
-            rec1_rate,
-        )?;
-        rec_nodes.push(node);
-    }
-
-    // 5] Fold `rec_nodes` in pairs until at most two remain, preserving any child DA commitment needed by `out_claims`
-    //    and pruning claims dropped by `OutputClaims::Only` so intermediate nodes stay within `ClaimBlock` capacity.
-    let wanted_da = if da_leaf.is_some() {
-        None
-    } else {
-        out_claims.da_commitment
     };
     let wanted_xmss: Option<BTreeSet<LeanXmssClaim>> = match output {
         OutputClaims::All => None,
@@ -565,131 +410,119 @@ pub fn aggregate(
         OutputClaims::All => None,
         OutputClaims::Only(d) => Some(d.lean_sphincs.iter().cloned().collect()),
     };
-    while rec_nodes.len() > 2 {
-        // Pair non-`rec1_rate` children with `rec1_rate` children when possible to avoid extra re-wraps.
-        let (mut at_rec1, mut other): (Vec<_>, Vec<_>) =
-            rec_nodes.into_iter().partition(|n| n.log_inv_rate == rec1_rate);
-        let mut pairs = Vec::with_capacity((at_rec1.len() + other.len()).div_ceil(2));
-        while !other.is_empty() && !at_rec1.is_empty() {
-            pairs.push((other.pop().unwrap(), Some(at_rec1.pop().unwrap())));
-        }
-        let mut rem = at_rec1;
-        rem.extend(other);
-        let mut rem_iter = rem.into_iter();
-        while let Some(a) = rem_iter.next() {
-            pairs.push((a, rem_iter.next()));
-        }
 
-        let mut next_round = Vec::with_capacity(pairs.len());
-        for (a, b_opt) in pairs {
-            if let Some(b_node) = b_opt {
-                let (a, b_node) = prepare_rec_pair(key, a, b_node)?;
-                let (da_pick, da_comm) = if wanted_da.is_some() && a.claims.da_commitment == wanted_da {
-                    (DaPick::Rec0, a.claims.da_commitment)
-                } else if wanted_da.is_some() && b_node.claims.da_commitment == wanted_da {
-                    (DaPick::Rec1, b_node.claims.da_commitment)
-                } else if a.claims.da_commitment.is_some() {
-                    (DaPick::Rec0, a.claims.da_commitment)
-                } else if b_node.claims.da_commitment.is_some() {
-                    (DaPick::Rec1, b_node.claims.da_commitment)
+    // 2] Nodes: each takes the next item, if any, and up to two earlier results; the last one is the root, which also
+    //    takes the DA leaf and publishes exactly `out_claims`.
+    let mut queue: std::collections::VecDeque<OwnedRecNode> = rec_nodes.into();
+    loop {
+        let is_root = items.len() <= 1 && queue.len() <= 2;
+        let item = items.pop_front();
+        let n_rec = if is_root { queue.len() } else { queue.len().min(2) };
+        if item.is_none() && n_rec < 2 && !is_root {
+            unreachable!("a node without an item merges two results");
+        }
+        let recs: Vec<OwnedRecNode> = queue.drain(..n_rec).collect();
+        let xs: Vec<_> = item
+            .and_then(|i| xmss_chunks.get(i))
+            .map(|c| c.to_vec())
+            .unwrap_or_default();
+        let ss: Vec<_> = item
+            .and_then(|i| sphincs_chunks.get(i))
+            .map(|c| c.to_vec())
+            .unwrap_or_default();
+        let xmss_inline = (!xs.is_empty()).then(|| {
+            let mut padded = xs.clone();
+            padded.resize(key.profile.xmss_cap, xs[0].clone());
+            InlineLeaf {
+                witness: key.leaves.xmss.witness(&padded).0,
+                claims: padded.iter().map(|(pk, m, _)| claim_lanes(&pk.to_bytes(), m)).collect(),
+            }
+        });
+        let sphincs_inline = (!ss.is_empty()).then(|| {
+            let mut padded = ss.clone();
+            padded.resize(key.profile.sphincs_cap, ss[0].clone());
+            InlineLeaf {
+                witness: key.leaves.sphincs.witness(&padded).0,
+                claims: padded.iter().map(|(pk, m, _)| claim_lanes(&pk.to_bytes(), m)).collect(),
+            }
+        });
+        let mut xmss: BTreeSet<LeanXmssClaim> = xs.iter().map(|(pk, m, _)| (*pk, *m)).collect();
+        let mut sphincs: BTreeSet<LeanSphincsClaim> = ss.iter().map(|(pk, m, _)| (*pk, *m)).collect();
+        for r in &recs {
+            xmss.extend(r.claims.lean_xmss.iter().cloned());
+            sphincs.extend(r.claims.lean_sphincs.iter().cloned());
+        }
+        let (node_claims, da_pick, node_rate) = if is_root {
+            let da_pick = match out_claims.da_commitment {
+                None => DaPick::None,
+                Some(target) => {
+                    if da_leaf.as_ref().is_some_and(|(c, _, _)| *c == target) {
+                        DaPick::DaLeaf
+                    } else if recs.first().is_some_and(|n| n.claims.da_commitment == Some(target)) {
+                        DaPick::Rec0
+                    } else if recs.get(1).is_some_and(|n| n.claims.da_commitment == Some(target)) {
+                        DaPick::Rec1
+                    } else {
+                        return Err(AggregateError::InvalidInput("the requested DA root is not a child's"));
+                    }
+                }
+            };
+            (out_claims.clone(), da_pick, log_inv_rate)
+        } else {
+            if let Some(keep) = &wanted_xmss {
+                xmss.retain(|c| keep.contains(c));
+            }
+            if let Some(keep) = &wanted_sphincs {
+                sphincs.retain(|c| keep.contains(c));
+            }
+            let wanted_da = out_claims.da_commitment;
+            let (da_pick, da) =
+                if wanted_da.is_some() && recs.first().is_some_and(|n| n.claims.da_commitment == wanted_da) {
+                    (DaPick::Rec0, wanted_da)
+                } else if wanted_da.is_some() && recs.get(1).is_some_and(|n| n.claims.da_commitment == wanted_da) {
+                    (DaPick::Rec1, wanted_da)
                 } else {
                     (DaPick::None, None)
                 };
-                let mut merged = merge_claims(&a.claims, &b_node.claims, da_comm);
-                if let Some(ref keep) = wanted_xmss {
-                    merged.lean_xmss.retain(|c| keep.contains(c));
-                }
-                if let Some(ref keep) = wanted_sphincs {
-                    merged.lean_sphincs.retain(|c| keep.contains(c));
-                }
-                let mx = xmss_claims_to_lanes(&merged.lean_xmss);
-                let ms = sphincs_claims_to_lanes(&merged.lean_sphincs);
-                let folded = prove_universal_node(
-                    key,
-                    &UniversalNodeInput {
-                        rec0: Some(a.as_input()),
-                        rec1: Some(b_node.as_input()),
-                        xmss_leaf: None,
-                        sphincs_leaf: None,
-                        da_leaf: None,
-                        parent_xmss: &mx,
-                        parent_sphincs: &ms,
-                        da_pick,
-                    },
-                    merged,
-                    rec1_rate,
-                )?;
-                next_round.push(folded);
+            let claims = AggregateClaims {
+                lean_xmss: xmss.into_iter().collect(),
+                lean_sphincs: sphincs.into_iter().collect(),
+                da_commitment: da,
+            };
+            (claims, da_pick, rate)
+        };
+        let parent_xmss = xmss_claims_to_lanes(&node_claims.lean_xmss);
+        let parent_sphincs = sphincs_claims_to_lanes(&node_claims.lean_sphincs);
+        let input = UniversalNodeInput {
+            rec0: recs.first().map(OwnedRecNode::as_input),
+            rec1: recs.get(1).map(OwnedRecNode::as_input),
+            xmss_leaf: None,
+            sphincs_leaf: None,
+            da_leaf: if is_root {
+                da_leaf.as_ref().map(|(_, digest, proof)| LeafChildInput {
+                    proof,
+                    claims: &[],
+                    da_digest: *digest,
+                })
             } else {
-                next_round.push(a);
-            }
-        }
-        rec_nodes = next_round;
-    }
-
-    // 6] Prove the root `R` node at the caller's requested `log_inv_rate`.
-    if rec_nodes.len() == 2 {
-        let b_node = rec_nodes.pop().unwrap();
-        let a_node = rec_nodes.pop().unwrap();
-        let (a_node, b_node) = prepare_rec_pair(key, a_node, b_node)?;
-        rec_nodes.push(a_node);
-        rec_nodes.push(b_node);
-    }
-    let rec0 = rec_nodes.first().map(OwnedRecNode::as_input);
-    let rec1 = rec_nodes.get(1).map(OwnedRecNode::as_input);
-    let da_pick = match out_claims.da_commitment {
-        None => DaPick::None,
-        Some(target) => {
-            if da_leaf.as_ref().is_some_and(|(c, _, _)| *c == target) {
-                DaPick::DaLeaf
-            } else if rec_nodes
-                .first()
-                .is_some_and(|n| n.claims.da_commitment == Some(target))
-            {
-                DaPick::Rec0
-            } else if rec_nodes.get(1).is_some_and(|n| n.claims.da_commitment == Some(target)) {
-                DaPick::Rec1
-            } else {
-                return Err(AggregateError::InvalidInput("the requested DA root is not a child's"));
-            }
-        }
-    };
-
-    let parent_xmss = xmss_claims_to_lanes(&out_claims.lean_xmss);
-    let parent_sphincs = sphincs_claims_to_lanes(&out_claims.lean_sphincs);
-    let root = prove_universal_node(
-        key,
-        &UniversalNodeInput {
-            rec0,
-            rec1,
-            xmss_leaf: root_xmss_leaf.as_ref().map(|(_, lanes, proof)| LeafChildInput {
-                proof,
-                claims: lanes,
-                da_digest: [0; 4],
-            }),
-            sphincs_leaf: root_sphincs_leaf.as_ref().map(|(_, lanes, proof)| LeafChildInput {
-                proof,
-                claims: lanes,
-                da_digest: [0; 4],
-            }),
-            da_leaf: da_leaf.as_ref().map(|(_, digest, proof)| LeafChildInput {
-                proof,
-                claims: &[],
-                da_digest: *digest,
-            }),
+                None
+            },
             parent_xmss: &parent_xmss,
             parent_sphincs: &parent_sphincs,
             da_pick,
-        },
-        out_claims,
-        log_inv_rate,
-    )?;
-
-    Ok((
-        root.claims,
-        AggregateProof {
-            w_point: root.defer.point,
-            proof: root.proof,
-        },
-    ))
+            xmss_inline: xmss_inline.as_ref(),
+            sphincs_inline: sphincs_inline.as_ref(),
+        };
+        let node = prove_universal_node(key, &input, node_claims, node_rate)?;
+        if is_root {
+            return Ok((
+                node.claims,
+                AggregateProof {
+                    w_point: node.defer.point,
+                    proof: node.proof,
+                },
+            ));
+        }
+        queue.push_back(node);
+    }
 }

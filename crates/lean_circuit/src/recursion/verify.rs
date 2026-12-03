@@ -1053,7 +1053,8 @@ pub fn verify_child(
     statement: &Call,
     source: &mut dyn Source,
 ) -> FreshRegistered {
-    assert!(circuit.validate().is_ok(), "a child circuit is well formed");
+    // Every circuit a node verifies is a key's, validated when the key was built.
+    debug_assert!(circuit.validate().is_ok(), "a child circuit is well formed");
     let iv = circuit.fiat_shamir_iv().words();
     let (mut tx, public) = Transcript::new(b, source, iv, statement);
     verify_child_with_tx(b, circuit, log_inv_rate, &mut tx, public)
@@ -1069,7 +1070,8 @@ pub fn verify_child_with_tx(
     public: [Var; 4],
 ) -> FreshRegistered {
     // What the native verifier checks of the circuit alone: none of it costs a row.
-    assert!(circuit.validate().is_ok(), "a child circuit is well formed");
+    // Every circuit a node verifies is a key's, validated when the key was built.
+    debug_assert!(circuit.validate().is_ok(), "a child circuit is well formed");
     let layout = CircuitLayout::new(circuit).expect("a child circuit fits the commitment");
     assert!(
         verifier::circuit::stacked_claims(&layout) <= MAX_BATCHED_CLAIMS,
@@ -1107,7 +1109,8 @@ pub fn verify_child_any_rate(
     active_rate: Option<usize>,
     source: &mut dyn Source,
 ) -> FreshRegistered {
-    assert!(circuit.validate().is_ok(), "a child circuit is well formed");
+    // Every circuit a node verifies is a key's, validated when the key was built.
+    debug_assert!(circuit.validate().is_ok(), "a child circuit is well formed");
     let layout = CircuitLayout::new(circuit).expect("a child circuit fits the commitment");
     assert!(
         verifier::circuit::stacked_claims(&layout) <= MAX_BATCHED_CLAIMS,

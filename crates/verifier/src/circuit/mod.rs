@@ -30,7 +30,7 @@ pub use keccak::{
 pub use layout::CircuitLayout;
 pub use registered::{RegisteredSlot, RegisteredStack};
 pub use structure::{G, Separable, Structure, gpow};
-pub use verify::{bus_depth, stacked_claims, verify_circuit, verify_circuit_with_iv};
+pub use verify::{bus_depth, stacked_claims, table_claims, verify_circuit, verify_circuit_with_iv};
 
 use crate::field::K;
 use crate::hash::{Digest, STATE_LANES, keccak_hash};

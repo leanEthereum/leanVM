@@ -17,23 +17,24 @@ use std::sync::OnceLock;
 
 use verifier::circuit::{
     Channels, Circuit, CircuitLayout, Column, Expr, KeccakSpec, RegisteredStack, Structure, Table, TableBuilder, gpow,
-    keccak_component, keccak_output_part, verify_circuit_with_iv,
+    keccak_component, keccak_output_part, table_claims, verify_circuit_with_iv,
 };
 use verifier::{Digest, E, K, MAX_LOG_INV_RATE, MIN_LOG_INV_RATE, Proof};
 
-use super::builder::{Builder, Call, ONE, Var, ZERO};
+use super::builder::{Builder, Call, DupPlan, ONE, Var, ZERO};
 use super::claim_pool::{ClaimBlock, ClaimPoolChannels, ClaimStreamSpec, blocks_for_claims, plan_emissions};
 use super::deferred::{
     CarriedWiringInput, CarriedWiringVars, DeferredWiringClaim, FreshWiringInput, FreshWiringVars, digest_to_scalars,
     evaluate_w_parallel, prove_deferred_batch_with_w, verify_deferred_batch,
 };
+use super::embed::Embedded;
 use super::tables::{
     Kind, SB_DIGEST, SB_DONE_CH, SB_EMIT, SB_EMIT_ID, SB_IS_PARENT, SB_PUSH, SB_SCHEME, SB_START_CH, SB_STREAM,
 };
 use super::transcript::{ProofSource, ShapeSource, Source, StreamSource, Transcript, digest_of_call, hash_leaf};
 use super::verify::{FreshRegistered, verify_child_any_rate, verify_child_fixed_rate, verify_child_with_tx};
 use crate::clean::{CleanError, decode_circuit, universal_r_meta};
-use crate::programs::common::{CLAIM_LANES, empty_list_digest, statement_seed};
+use crate::programs::common::{CLAIM_LANES, claim_lanes, empty_list_digest, list_digest, statement_seed};
 use crate::programs::da::FixedDaCircuit;
 use crate::programs::sphincs::SphincsCircuit;
 use crate::programs::xmss::XmssCircuit;
@@ -62,6 +63,11 @@ pub struct UniversalProfile {
     ///
     /// `rec0` verifies any rate in `MIN_LOG_INV_RATE..=MAX_LOG_INV_RATE`, while `rec1` verifies this single fixed rate.
     pub rec1_rate: usize,
+    /// Whether `rec0` verifies every rate (four WHIR branches) or `rec1_rate` alone, like `rec1`.
+    pub rec0_any_rate: bool,
+    /// Whether the leanXMSS and leanSPHINCS leaf circuits run inside `R`'s own tables (no leaf proof, no leaf verifier)
+    /// instead of being verified as separate leaf proofs.
+    pub inline_leaves: bool,
 }
 
 impl Default for UniversalProfile {
@@ -72,6 +78,22 @@ impl Default for UniversalProfile {
             claim_cap_blocks: 256,
             leaf_rate: 3,
             rec1_rate: 2,
+            rec0_any_rate: true,
+            inline_leaves: false,
+        }
+    }
+}
+
+impl UniversalProfile {
+    /// The uniform step: both recursive slots at one rate, leanXMSS and leanSPHINCS computed in-node, the DA leaf
+    /// verified, and `claim_cap_blocks` claim blocks.
+    pub fn uniform(rate: usize, claim_cap_blocks: usize) -> Self {
+        Self {
+            rec1_rate: rate,
+            rec0_any_rate: false,
+            inline_leaves: true,
+            claim_cap_blocks,
+            ..Self::default()
         }
     }
 }
@@ -90,6 +112,19 @@ pub struct UniversalLeaves {
     pub sphincs_iv: Digest,
     /// Cached Fiat-Shamir IV of `da`.
     pub da_iv: Digest,
+    /// For inline leaves: a valid witness of `xmss` over one dummy signature repeated, and its claims, filling an
+    /// inactive in-node leaf.
+    dummy_xmss: Option<(CircuitWitness, Vec<[u64; CLAIM_LANES]>)>,
+    /// Likewise for `sphincs`.
+    dummy_sphincs: Option<(CircuitWitness, Vec<[u64; CLAIM_LANES]>)>,
+}
+
+/// A witness of an in-node leaf circuit and the claims it hashes (`xmss_cap` or `sphincs_cap` of them, padded).
+pub struct InlineLeaf {
+    /// The leaf circuit's witness (from `XmssCircuit::witness` or `SphincsCircuit::witness`).
+    pub witness: CircuitWitness,
+    /// Its claims, in the leaf's order.
+    pub claims: Vec<[u64; CLAIM_LANES]>,
 }
 
 impl UniversalLeaves {
@@ -100,6 +135,23 @@ impl UniversalLeaves {
         let xmss_iv = xmss.circuit.fiat_shamir_iv();
         let sphincs_iv = sphincs.circuit.fiat_shamir_iv();
         let da_iv = da.circuit.fiat_shamir_iv();
+        let (dummy_xmss, dummy_sphincs) = if profile.inline_leaves {
+            let (sk, pk) = lean_xmss::key_gen(&[0xd0; lean_xmss::SECRET_KEY_LEN]);
+            let msg = [0xd0; lean_xmss::MESSAGE_LEN];
+            let sig = lean_xmss::sign(&sk, &msg, 0);
+            let signed = vec![(pk, msg, sig); profile.xmss_cap];
+            let claims = vec![claim_lanes(&pk.to_bytes(), &msg); profile.xmss_cap];
+            let x = (xmss.witness(&signed).0, claims);
+            let ssk = [0xd0; lean_sphincs::SECRET_KEY_LEN];
+            let spk = lean_sphincs::key_gen(&ssk);
+            let ssig = lean_sphincs::sign(&ssk, &msg);
+            let signed = vec![(spk, msg, ssig); profile.sphincs_cap];
+            let claims = vec![claim_lanes(&spk.to_bytes(), &msg); profile.sphincs_cap];
+            let s = (sphincs.witness(&signed).0, claims);
+            (Some(x), Some(s))
+        } else {
+            (None, None)
+        };
         Self {
             xmss,
             sphincs,
@@ -107,6 +159,8 @@ impl UniversalLeaves {
             xmss_iv,
             sphincs_iv,
             da_iv,
+            dummy_xmss,
+            dummy_sphincs,
         }
     }
 }
@@ -133,12 +187,33 @@ pub struct UniversalKey {
     pub_table_idx: usize,
     /// Converged per-`Kind` row targets guaranteeing identical skeleton across every run.
     targets: Vec<(Kind, usize)>,
+    /// The resolved wiring's `DUP` rows, replayed by every witness.
+    plan: Option<std::sync::Arc<DupPlan>>,
 }
 
 /// Return the process-wide default [`UniversalKey`] (computed once to a fixed point).
 pub fn default_universal_key() -> &'static UniversalKey {
     static KEY: OnceLock<UniversalKey> = OnceLock::new();
     KEY.get_or_init(|| UniversalKey::build(UniversalProfile::default()))
+}
+
+/// The uniform step's profile: both recursive slots at rate `1/4`, leanXMSS and leanSPHINCS computed in-node, the DA
+/// leaf verified, 2048 claim blocks.
+pub fn uniform_profile() -> UniversalProfile {
+    let xmss_cap = std::env::var("LC_XMSS_CAP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(16);
+    UniversalProfile {
+        xmss_cap,
+        ..UniversalProfile::uniform(2, 2048)
+    }
+}
+
+/// Return the process-wide uniform-step [`UniversalKey`] (computed once to a fixed point).
+pub fn uniform_key() -> &'static UniversalKey {
+    static KEY: OnceLock<UniversalKey> = OnceLock::new();
+    KEY.get_or_init(|| UniversalKey::build(uniform_profile()))
 }
 
 /// Compute the 32-byte statement public input of a universal `R` proof.
@@ -228,6 +303,10 @@ pub struct UniversalNodeInput<'a> {
     pub parent_sphincs: &'a [[u64; CLAIM_LANES]],
     /// Which source supplies the parent's DA digest.
     pub da_pick: DaPick,
+    /// With inline leaves: the in-node leanXMSS leaf, `None` to leave it inactive.
+    pub xmss_inline: Option<&'a InlineLeaf>,
+    /// With inline leaves: the in-node leanSPHINCS leaf, `None` to leave it inactive.
+    pub sphincs_inline: Option<&'a InlineLeaf>,
 }
 
 /// Output of [`UniversalKey::build_witness`].
@@ -387,8 +466,63 @@ fn build_public_pull(
     (table, w, pi)
 }
 
+/// Build the 1-row table that pushes `call`'s digest as an embedded leaf's public tuple, on `channel`.
+fn build_leaf_link(
+    shared: &crate::programs::common::SharedChannels,
+    call: &Call,
+    channel: K,
+    name: &str,
+) -> (Table, TableWitness) {
+    let mut t = TableBuilder::with_height(name, 1, 0);
+    let out: [Expr; 16] = t.committed_array("out");
+    let req = Expr::constant(super::builder::id(call.exponent));
+    keccak_output_part(&mut t, &shared.keccak, "leaf link: out 0", &req, 0, &out[..2], None);
+    keccak_output_part(&mut t, &shared.keccak, "leaf link: out 1", &req, 1, &out[2..], None);
+    t.push(
+        "leaf link: public tuple",
+        vec![
+            Expr::constant(channel),
+            out[0].clone(),
+            out[1].clone(),
+            out[2].clone(),
+            out[3].clone(),
+        ],
+    );
+    let table = t.build();
+    let mut w = TableWitness::zeros(&table);
+    for l in 0..16 {
+        w.set(0, &out[l], call.output[l]);
+    }
+    (table, w)
+}
+
+/// A deferred batch proved ahead: its inputs, its stream and the reduced claim.
+type PreDeferred = (
+    Vec<FreshWiringInput>,
+    Vec<CarriedWiringInput>,
+    Vec<E>,
+    DeferredWiringClaim,
+);
+
+fn same_inputs(
+    a: &[FreshWiringInput],
+    b: &[FreshWiringInput],
+    c: &[CarriedWiringInput],
+    d: &[CarriedWiringInput],
+) -> bool {
+    a.len() == b.len()
+        && c.len() == d.len()
+        && a.iter()
+            .zip(b)
+            .all(|(x, y)| x.active == y.active && x.table_point == y.table_point && x.evals == y.evals)
+        && c.iter().zip(d).all(|(x, y)| x.active == y.active && x.claim == y.claim)
+}
+
 /// Cached metadata from a converged [`UniversalKey`] used to skip rebuilding `Circuit` / `Table` / `W` on witness runs.
 struct KeyCache<'a> {
+    /// The deferred batch, precomputed beside the builder from the children's natively read claims.
+    pre: Option<std::sync::mpsc::Receiver<PreDeferred>>,
+    plan: Option<std::sync::Arc<DupPlan>>,
     reg_stack: &'a RegisteredStack,
     w_base: &'a [K],
     claim_block: &'a ClaimBlock,
@@ -405,6 +539,7 @@ struct BuiltR {
     deferred: DeferredWiringClaim,
     counts: Vec<(Kind, usize)>,
     failures: Vec<String>,
+    plan: Option<std::sync::Arc<DupPlan>>,
 }
 
 /// Core builder for both fixed-point key generation (`input == None`, `key_cache == None`) and fast witness generation
@@ -427,8 +562,62 @@ fn build_r_instance(
     };
     let k_reg = reg_stack.vars;
     let mut b = Builder::new();
+    if profile != UniversalProfile::default() {
+        b.whole = vec![Kind::Sponge];
+    }
+    if let Some(cache) = key_cache {
+        b.dup_plan = cache.plan.clone();
+    }
+    let probe_on = std::env::var_os("LC_PROFILE").is_some() && input.is_none();
+    let mut probe_last = (0u64, 0u64);
+    let time_on = std::env::var_os("LC_TIME").is_some() && input.is_some();
+    let mut clock = std::time::Instant::now();
+    let mut probe = |b: &Builder, what: &str| {
+        if time_on {
+            eprintln!("TIME {what:<14} {:>7.1} ms", clock.elapsed().as_secs_f64() * 1e3);
+            clock = std::time::Instant::now();
+        }
+        let (c, k) = b.probe_size();
+        if probe_on {
+            eprintln!(
+                "PROFILE {what:<14} cells {:>10} keccak {:>7}",
+                c - probe_last.0,
+                k - probe_last.1
+            );
+        }
+        probe_last = (c, k);
+    };
     let cp = ClaimPoolChannels::new(&mut b.channels);
     let stream_ids: [K; NUM_STREAMS] = std::array::from_fn(|i| gpow(100 + i as u64));
+
+    // 0] Inline leaves: the leaf circuits relocated into `R`, each with the public channel its link row pushes on.
+    let inline = profile.inline_leaves.then(|| {
+        let pub_x = b.channels.fresh();
+        let pub_s = b.channels.fresh();
+        let ex = Embedded::new(&leaves.xmss.circuit, &b.shared.keccak, pub_x, &mut b.channels, 1 << 36);
+        let es = Embedded::new(
+            &leaves.sphincs.circuit,
+            &b.shared.keccak,
+            pub_s,
+            &mut b.channels,
+            2 << 36,
+        );
+        (pub_x, pub_s, ex, es)
+    });
+    let dummy = |d: &Option<(CircuitWitness, Vec<[u64; CLAIM_LANES]>)>| {
+        let (w, c) = d.as_ref().expect("inline leaves carry dummy witnesses");
+        (w.clone(), c.clone())
+    };
+    let inline_x: Option<(CircuitWitness, Vec<[u64; CLAIM_LANES]>)> =
+        inline.as_ref().map(|_| match input.and_then(|i| i.xmss_inline) {
+            Some(l) => (l.witness.clone(), l.claims.clone()),
+            None => dummy(&leaves.dummy_xmss),
+        });
+    let inline_s: Option<(CircuitWitness, Vec<[u64; CLAIM_LANES]>)> =
+        inline.as_ref().map(|_| match input.and_then(|i| i.sphincs_inline) {
+            Some(l) => (l.witness.clone(), l.claims.clone()),
+            None => dummy(&leaves.dummy_sphincs),
+        });
 
     // 1] Allocate (key build) or reuse (witness build) the fixed-capacity `ClaimBlock` table.
     let (cb_table_opt, cb_owned_opt) = if let Some(cache) = key_cache {
@@ -454,15 +643,29 @@ fn build_r_instance(
     let (cb_w, cb_calls, stream_digests) = if let Some(inp) = input {
         let r0_active = inp.rec0.is_some();
         let r1_active = inp.rec1.is_some();
-        let x_active = inp.xmss_leaf.is_some();
-        let s_active = inp.sphincs_leaf.is_some();
+        let x_active = if inline.is_some() {
+            inp.xmss_inline.is_some()
+        } else {
+            inp.xmss_leaf.is_some()
+        };
+        let s_active = if inline.is_some() {
+            inp.sphincs_inline.is_some()
+        } else {
+            inp.sphincs_leaf.is_some()
+        };
 
         let r0_x = inp.rec0.as_ref().map_or(empty_claims, |c| c.xmss_claims);
         let r0_s = inp.rec0.as_ref().map_or(empty_claims, |c| c.sphincs_claims);
         let r1_x = inp.rec1.as_ref().map_or(empty_claims, |c| c.xmss_claims);
         let r1_s = inp.rec1.as_ref().map_or(empty_claims, |c| c.sphincs_claims);
-        let lx = inp.xmss_leaf.as_ref().map_or(empty_claims, |c| c.claims);
-        let ls = inp.sphincs_leaf.as_ref().map_or(empty_claims, |c| c.claims);
+        let lx = match &inline_x {
+            Some((_, c)) => c.as_slice(),
+            None => inp.xmss_leaf.as_ref().map_or(empty_claims, |c| c.claims),
+        };
+        let ls = match &inline_s {
+            Some((_, c)) => c.as_slice(),
+            None => inp.sphincs_leaf.as_ref().map_or(empty_claims, |c| c.claims),
+        };
 
         let x_emits = plan_emissions(&[(r0_active, r0_x), (r1_active, r1_x), (x_active, lx)], inp.parent_xmss)
             .expect("parent XMSS claims covered by active inputs");
@@ -540,14 +743,21 @@ fn build_r_instance(
         ];
         cb_ref.fill(cb_table_ref, &streams)
     } else {
+        let no_emit = vec![false; profile.xmss_cap.max(profile.sphincs_cap)];
         let streams: Vec<ClaimStreamSpec> = (0..NUM_STREAMS)
             .map(|i| ClaimStreamSpec {
                 stream_id: stream_ids[i],
                 scheme: (i & 1) as u8,
                 is_parent: i >= 6,
                 can_emit: false,
-                claims: empty_claims,
-                emit: &[],
+                claims: match (i, &inline_x, &inline_s) {
+                    (4, Some((_, c)), _) | (5, _, Some((_, c))) => c.as_slice(),
+                    _ => empty_claims,
+                },
+                emit: match (i, &inline_x, &inline_s) {
+                    (4, Some((_, c)), _) | (5, _, Some((_, c))) => &no_emit[..c.len()],
+                    _ => &[],
+                },
             })
             .collect();
         cb_ref.fill(cb_table_ref, &streams)
@@ -561,8 +771,16 @@ fn build_r_instance(
     };
     let act_r0 = hint_bool(&mut b, input.is_some_and(|i| i.rec0.is_some()), "act_r0");
     let act_r1 = hint_bool(&mut b, input.is_some_and(|i| i.rec1.is_some()), "act_r1");
-    let act_x = hint_bool(&mut b, input.is_some_and(|i| i.xmss_leaf.is_some()), "act_x");
-    let act_s = hint_bool(&mut b, input.is_some_and(|i| i.sphincs_leaf.is_some()), "act_s");
+    let act_x = hint_bool(
+        &mut b,
+        input.is_some_and(|i| i.xmss_leaf.is_some() || i.xmss_inline.is_some()),
+        "act_x",
+    );
+    let act_s = hint_bool(
+        &mut b,
+        input.is_some_and(|i| i.sphincs_leaf.is_some() || i.sphincs_inline.is_some()),
+        "act_s",
+    );
     let act_d = hint_bool(&mut b, input.is_some_and(|i| i.da_leaf.is_some()), "act_d");
 
     let parent_iv_lanes: [Var; 4] = std::array::from_fn(|l| b.hint(E::new(iv_words[l], 0)));
@@ -582,6 +800,7 @@ fn build_r_instance(
     let parent_xmss = emit_stream_bridge(&mut b, &cp, stream_ids[6], 0, true, &zero_var, stream_digests[6]);
     let parent_sphincs = emit_stream_bridge(&mut b, &cp, stream_ids[7], 1, true, &zero_var, stream_digests[7]);
 
+    probe(&b, "bridges");
     // 4] Witness DA digests and select parent DA digest.
     let r0_da_vals = input.and_then(|i| i.rec0.as_ref()).map_or([0; 4], |c| c.da_digest);
     let r1_da_vals = input.and_then(|i| i.rec1.as_ref()).map_or([0; 4], |c| c.da_digest);
@@ -627,7 +846,7 @@ fn build_r_instance(
     let rec_specs = [
         (
             "rec0",
-            true,
+            profile.rec0_any_rate,
             input.and_then(|i| i.rec0.as_ref()),
             &act_r0,
             &r0_xmss,
@@ -644,6 +863,7 @@ fn build_r_instance(
             &r1_da,
         ),
     ];
+    probe(&b, "da select");
     for (slot_name, any_rate, rec_opt, act, cx, cs, cda) in rec_specs {
         let carried_point: Vec<Var> = (0..k_reg)
             .map(|j| {
@@ -701,7 +921,7 @@ fn build_r_instance(
             (false, Some(c)) => {
                 assert_eq!(
                     c.log_inv_rate, profile.rec1_rate,
-                    "rec1 child rate {} must match profile.rec1_rate {}",
+                    "{slot_name} child rate {} must match profile.rec1_rate {}",
                     c.log_inv_rate, profile.rec1_rate
                 );
                 let mut proof_source = ProofSource::new(c.proof);
@@ -756,6 +976,7 @@ fn build_r_instance(
             point: carried_point,
             value: carried_val,
         });
+        probe(&b, slot_name);
     }
 
     // 6] Verify the three fixed-key leaf slots (`xmss_leaf`, `sphincs_leaf`, `da_leaf`) at `profile.leaf_rate`.
@@ -803,24 +1024,67 @@ fn build_r_instance(
         }
     };
 
-    verify_leaf_slot(
-        &mut b,
-        "xmss_leaf",
-        &leaves.xmss.circuit,
-        leaves.xmss_iv,
-        [&leaf_xmss, &empty_vars, &zero_lanes],
-        &act_x,
-        input.and_then(|i| i.xmss_leaf.as_ref()),
-    );
-    verify_leaf_slot(
-        &mut b,
-        "sphincs_leaf",
-        &leaves.sphincs.circuit,
-        leaves.sphincs_iv,
-        [&empty_vars, &leaf_sphincs, &zero_lanes],
-        &act_s,
-        input.and_then(|i| i.sphincs_leaf.as_ref()),
-    );
+    let mut inline_extra: Vec<(Table, TableWitness)> = Vec::new();
+    if let Some((pub_x, pub_s, ex, es)) = &inline {
+        // The in-node leaves: each leaf's statement, recomputed from its claim stream's digest, pushed as the public
+        // tuple its embedded statement row pulls; its tables and calls join `R`'s.
+        let links = [
+            (
+                ex,
+                *pub_x,
+                [&leaf_xmss, &empty_vars, &zero_lanes],
+                inline_x.clone(),
+                "leaf link xmss",
+            ),
+            (
+                es,
+                *pub_s,
+                [&empty_vars, &leaf_sphincs, &zero_lanes],
+                inline_s.clone(),
+                "leaf link sphincs",
+            ),
+        ];
+        for (emb, channel, parts, leaf, name) in links {
+            let mut k_lanes = Vec::with_capacity(16);
+            k_lanes.extend_from_slice(&seed_vars);
+            for part in parts {
+                k_lanes.extend_from_slice(part);
+            }
+            let stmt_call = hash_statement_call(&mut b, &k_lanes, &[]);
+            b.read_wide(&stmt_call);
+            let (leaf_w, _) = leaf.expect("inline leaf witness");
+            let (tables_w, calls) = emb.witness(leaf_w);
+            for call in calls {
+                b.record_call(call);
+            }
+            for (t, w) in emb.tables.iter().cloned().zip(tables_w) {
+                inline_extra.push((t, w));
+            }
+            inline_extra.push(build_leaf_link(&b.shared, &stmt_call, channel, name));
+        }
+        probe(&b, "inline leaves");
+    } else {
+        verify_leaf_slot(
+            &mut b,
+            "xmss_leaf",
+            &leaves.xmss.circuit,
+            leaves.xmss_iv,
+            [&leaf_xmss, &empty_vars, &zero_lanes],
+            &act_x,
+            input.and_then(|i| i.xmss_leaf.as_ref()),
+        );
+        probe(&b, "xmss_leaf");
+        verify_leaf_slot(
+            &mut b,
+            "sphincs_leaf",
+            &leaves.sphincs.circuit,
+            leaves.sphincs_iv,
+            [&empty_vars, &leaf_sphincs, &zero_lanes],
+            &act_s,
+            input.and_then(|i| i.sphincs_leaf.as_ref()),
+        );
+        probe(&b, "sphincs_leaf");
+    }
     verify_leaf_slot(
         &mut b,
         "da_leaf",
@@ -830,10 +1094,20 @@ fn build_r_instance(
         &act_d,
         input.and_then(|i| i.da_leaf.as_ref()),
     );
+    probe(&b, "da_leaf");
 
     // 7] Batch all recursive deferred wiring claims over `W = RegisteredStack(r_skeleton)`.
     let (batch_point, batch_val, reduced_defer) = if input.is_some() {
-        let (stream, reduced) = if let Some(cache) = key_cache {
+        let pre = key_cache.and_then(|c| c.pre.as_ref()).and_then(|rx| rx.recv().ok());
+        let (stream, reduced) = if let Some((f, c, stream, reduced)) =
+            pre.filter(|(f, c, _, _)| same_inputs(f, &fresh_inputs, c, &carried_inputs))
+        {
+            let _ = (f, c);
+            if time_on {
+                eprintln!("TIME deferred precomputed beside the builder");
+            }
+            (stream, reduced)
+        } else if let Some(cache) = key_cache {
             prove_deferred_batch_with_w(reg_stack, cache.w_base, &fresh_inputs, &carried_inputs)
         } else {
             let w_base = reg_stack.materialize(r_skeleton);
@@ -855,6 +1129,7 @@ fn build_r_instance(
         )
     };
 
+    probe(&b, "deferred");
     // 8] Hash parent's own statement and bind it to the public tuple via `PublicPull`.
     let mut parent_k_lanes = Vec::with_capacity(16);
     parent_k_lanes.extend_from_slice(&parent_iv_lanes);
@@ -865,6 +1140,7 @@ fn build_r_instance(
     parent_e_scalars.push(batch_val);
     let parent_call = hash_statement_call(&mut b, &parent_k_lanes, &parent_e_scalars);
     b.read_wide(&parent_call);
+    probe(&b, "parent stmt");
 
     // 9] Append `ClaimBlock`'s Keccak calls and finish with fixed row padding.
     let mut failures = b.failures().to_vec();
@@ -883,7 +1159,17 @@ fn build_r_instance(
         for l in 0..4 {
             public_input[l * 8..(l + 1) * 8].copy_from_slice(&parent_call.output[l].to_le_bytes());
         }
-        let witness = b.finish_padded_witness_only(vec![cb_w, pub_w], targets, r_skeleton);
+        let mut extra_w: Vec<TableWitness> = inline_extra.into_iter().map(|(_, w)| w).collect();
+        extra_w.push(cb_w);
+        extra_w.push(pub_w);
+        if time_on {
+            b.print_scope_times();
+        }
+        let t_fin = std::time::Instant::now();
+        let witness = b.finish_padded_witness_only(extra_w, targets, r_skeleton);
+        if time_on {
+            eprintln!("TIME finish        {:>7.1} ms", t_fin.elapsed().as_secs_f64() * 1e3);
+        }
         BuiltR {
             circuit: None,
             claim_block: None,
@@ -892,13 +1178,16 @@ fn build_r_instance(
             deferred: reduced_defer,
             counts: Vec::new(),
             failures,
+            plan: None,
         }
     } else {
         let (pub_table, pub_w, public_input) = build_public_pull(&b.shared, &parent_call);
         let shared = b.shared;
         let cb_table = cb_table_opt.expect("key build creates ClaimBlock table");
-        let extra = vec![(cb_table, cb_w), (pub_table, pub_w)];
-        let (tables, keccak, witness, _profile, counts) = b.finish_padded(extra, targets);
+        let mut extra = inline_extra;
+        extra.push((cb_table, cb_w));
+        extra.push((pub_table, pub_w));
+        let (tables, keccak, witness, _profile, counts, plan) = b.finish_padded(extra, targets);
         let circuit = Circuit {
             name: format!(
                 "universal recursion (xmss={}, sphincs={}, claims={})",
@@ -919,6 +1208,7 @@ fn build_r_instance(
             deferred: reduced_defer,
             counts,
             failures,
+            plan,
         }
     }
 }
@@ -973,6 +1263,7 @@ impl UniversalKey {
             cb_table_idx,
             pub_table_idx,
             targets,
+            plan: None,
         }
     }
 
@@ -1051,6 +1342,21 @@ impl UniversalKey {
         for iter in 0..8 {
             let built = build_r_instance(profile, &leaves, &skeleton, &targets, [0; 4], None, None);
             let circuit = built.circuit.expect("key build returns Circuit");
+            if std::env::var_os("LC_PROFILE").is_some() {
+                let l = CircuitLayout::new(&circuit).expect("fits");
+                let sig: Vec<String> = circuit
+                    .tables
+                    .iter()
+                    .map(|t| format!("{}:{}/{}", t.name, t.rows, t.log_height))
+                    .collect();
+                eprintln!(
+                    "ITER {iter} stack {} placed 2^{:.3} tables {} | {}",
+                    l.stack_log,
+                    (l.placed_words as f64).log2(),
+                    circuit.tables.len(),
+                    sig.join(";")
+                );
+            }
             let mut next_targets: Vec<(Kind, usize)> = Vec::new();
             let mut grew = false;
             for &kind in &pad_kinds {
@@ -1094,6 +1400,7 @@ impl UniversalKey {
                     cb_table_idx,
                     pub_table_idx,
                     targets,
+                    plan: built.plan,
                 };
             }
             targets = next_targets;
@@ -1131,22 +1438,76 @@ impl UniversalKey {
             self.profile.claim_cap_blocks
         );
 
+        // Both recursive children active: read their deferred claims natively and prove the batch beside the builder.
+        let native = |c: &RecChildInput| -> Option<FreshWiringInput> {
+            let digest = |v: &[[u64; CLAIM_LANES]]| {
+                if v.is_empty() {
+                    empty_list_digest()
+                } else {
+                    list_digest(v)
+                }
+            };
+            let pi = universal_statement_digest(
+                self.iv,
+                digest(c.xmss_claims),
+                digest(c.sphincs_claims),
+                c.da_digest,
+                &c.carried_defer,
+            );
+            let (point, evaluations) = table_claims(&self.circuit, self.iv, &pi, c.proof).ok()?;
+            let mut evals = Vec::with_capacity(self.reg_stack.slots.len());
+            for (t, table) in self.circuit.tables.iter().enumerate() {
+                for (col, column) in table.columns.iter().enumerate() {
+                    if matches!(column, Column::Structure(s) if s.registered.is_some()) {
+                        evals.push(evaluations[t][col]);
+                    }
+                }
+            }
+            Some(FreshWiringInput {
+                active: Some(E::new(1, 0)),
+                table_point: point,
+                evals,
+            })
+        };
+        let pre_inputs = match (&input.rec0, &input.rec1) {
+            (Some(a), Some(b)) => native(a).zip(native(b)).map(|(fa, fb)| {
+                let carried = [a, b].map(|c| CarriedWiringInput {
+                    active: Some(E::new(1, 0)),
+                    claim: c.carried_defer.clone(),
+                });
+                (vec![fa, fb], carried.to_vec())
+            }),
+            _ => None,
+        };
+        let (tx, rx) = std::sync::mpsc::channel::<PreDeferred>();
+        let pre = pre_inputs.is_some().then_some(rx);
         let cache = KeyCache {
+            pre,
+            plan: self.plan.clone(),
             reg_stack: &self.reg_stack,
             w_base: &self.w_base,
             claim_block: &self.claim_block,
             cb_table_idx: self.cb_table_idx,
             pub_table_idx: self.pub_table_idx,
         };
-        let built = build_r_instance(
-            self.profile,
-            &self.leaves,
-            &self.circuit,
-            &self.targets,
-            self.iv.words(),
-            Some(input),
-            Some(&cache),
-        );
+        let built = std::thread::scope(|scope| {
+            if let Some((fresh, carried)) = pre_inputs {
+                let (reg_stack, w_base) = (&self.reg_stack, &self.w_base);
+                scope.spawn(move || {
+                    let (stream, reduced) = prove_deferred_batch_with_w(reg_stack, w_base, &fresh, &carried);
+                    let _ = tx.send((fresh, carried, stream, reduced));
+                });
+            }
+            build_r_instance(
+                self.profile,
+                &self.leaves,
+                &self.circuit,
+                &self.targets,
+                self.iv.words(),
+                Some(input),
+                Some(&cache),
+            )
+        });
         UniversalNodeWitness {
             witness: built.witness,
             public_input: built.public_input,
@@ -1234,6 +1595,8 @@ mod tests {
             parent_xmss: &dedup_claims,
             parent_sphincs: &[],
             da_pick: DaPick::None,
+            xmss_inline: None,
+            sphincs_inline: None,
         });
         assert!(n1.failures.is_empty(), "depth-1 failures: {:?}", n1.failures);
         check(&key.circuit, &n1.witness, &n1.public_input).expect("depth-1 checks");
@@ -1264,6 +1627,8 @@ mod tests {
             parent_xmss: &narrowed,
             parent_sphincs: &[],
             da_pick: DaPick::None,
+            xmss_inline: None,
+            sphincs_inline: None,
         });
         assert!(n2.failures.is_empty(), "depth-2 failures: {:?}", n2.failures);
         check(&key.circuit, &n2.witness, &n2.public_input).expect("depth-2 checks");
@@ -1308,6 +1673,8 @@ mod tests {
             parent_xmss: &dedup_claims,
             parent_sphincs: &[],
             da_pick: DaPick::None,
+            xmss_inline: None,
+            sphincs_inline: None,
         });
         assert!(n3.failures.is_empty(), "depth-3 failures: {:?}", n3.failures);
         check(&key.circuit, &n3.witness, &n3.public_input).expect("depth-3 checks");

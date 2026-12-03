@@ -140,6 +140,43 @@ pub fn verify_circuit(circuit: &Circuit, public_input: &[u8; 32], proof: &crate:
     verify_circuit_with_iv(circuit, circuit.fiat_shamir_iv(), public_input, proof)
 }
 
+/// A proof's table sumcheck point (LSB-first, as the recursion reads it) and every table's column evaluations at it,
+/// read by replaying the transcript up to the table sumcheck's terminal, which this does not check: a prover's helper
+/// to precompute what a recursion node reads, never a verdict.
+///
+/// # Errors
+///
+/// If the proof runs out of scalars or fails a grind, or the circuit is not well formed.
+pub fn table_claims(
+    circuit: &Circuit,
+    iv: Digest,
+    public_input: &[u8; 32],
+    proof: &crate::Proof,
+) -> Result<(Vec<E>, Vec<Vec<E>>), VerifierError> {
+    let layout = CircuitLayout::new(circuit)?;
+    let mut transcript = Transcript::new(proof, iv, Digest(*public_input), true);
+    let _rate = transcript.next_scalar()?;
+    let _root = transcript.next_scalars(2)?;
+    let _ood = read_ood(&mut transcript, layout.stack_log, OOD_GRINDING_BITS)?;
+    let depth = bus_depth(circuit);
+    require(depth < 64, VerifierError::AnnouncedTableSizes)?;
+    transcript.grind_check(bus_grinding_bits(depth))?;
+    let _weights = transcript.samples(1 << BUS_BITS);
+    let _beta = transcript.sample();
+    let _ = verify_gkr_grand_products(depth, &mut transcript)?;
+    let n_constraints: usize = circuit.tables.iter().map(|t| t.constraints.len()).sum();
+    transcript.grind_check(grinding_bits((n_constraints + N_TREES) as u128 - 1))?;
+    let _xi = transcript.sample();
+    let n_rounds = circuit.tables.iter().map(|t| t.log_height).max().unwrap_or(0);
+    let (challenges, _claim) = sumcheck(&mut transcript, ZERO, 4, &vec![None; n_rounds])?;
+    let point: Vec<E> = challenges.into_iter().rev().collect();
+    let mut evaluations = Vec::with_capacity(circuit.tables.len());
+    for table in &circuit.tables {
+        evaluations.push(transcript.next_scalars(table.width())?);
+    }
+    Ok((point, evaluations))
+}
+
 /// The verification of a circuit's proof with its Fiat-Shamir IV computed beforehand, once per circuit: its
 /// verification key.
 ///
