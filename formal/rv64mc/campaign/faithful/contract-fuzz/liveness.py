@@ -28,6 +28,7 @@
 #   --sret f:bytes,.. a call to `f` with `a0 = sp + c` writes `c .. c + bytes` first (the contract's `SlotOut`); the
 #                     same as `--out f:0:bytes`
 #   --noret NAME      calls to NAME have no successor, besides `NORET`'s (repeatable)
+#   --site-args L:x10,x11,..  the call at label L reads only these argument registers (repeatable; over `--arity`)
 #
 # Calls to `NORET` (the panics, `halt`, `capacityOverflow`, `handleError`; `--noret NAME` adds a callee, repeatable)
 # have no successor. `sp`'s offset from entry is followed along control flow
@@ -365,7 +366,7 @@ def analyse(ins, lab, opts=None):
                 r |= regs_of(x[1])
             elif x[0] == 'call':
                 r -= set(CALLER)
-                use = set(ARGS[:opts['arity'].get(callee(x), 8)])
+                use = opts['site_args'].get(lab_of(ins, k), set(ARGS[:opts['arity'].get(callee(x), 8)]))
                 r |= (use & W[k] if W else use) | regs_of(x[1].split('Target.')[1])
                 rd, wr = call_slots(lab_of(ins, k), x, env[k], opts, delta[k])
                 s = {(o, w) for o, w in s if not any(c <= o and o + w <= c + 8 for c, _ in wr)} | rd
@@ -399,15 +400,15 @@ def frame_addr(e, k, delta, env, opts):
     return ('fpx', {(o, 8) for o in range(a[1], a[1] + opts['index'][a[1] - delta[k]], 8)})
 
 
-OPTS = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}, 'frame': False,
+OPTS = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}, 'site_args': {}, 'frame': False,
         'exact_args': False}
 
 
 def lean_defs(path):
     out, cur = {}, None
     for line in open(path):
-        m = re.match(r'(?:def|abbrev) (\w+)', line)
-        if m or re.match(r'(?:theorem|lemma|structure|namespace|end |/-)', line):
+        m = re.match(r'(?:def|abbrev|structure) (\w+)', line)
+        if m or re.match(r'(?:theorem|lemma|namespace|end |/-)', line):
             cur = m.group(1) if m else None
             if cur:
                 out[cur] = ''
@@ -450,7 +451,7 @@ def mentions(name, ds, seen, sp=SPELL):
         for pred, a in re.findall(r'\b(\w+) %s \(%s \+ %s#64\)' % (_alt(sp['state']), _alt(sp['top']), num),
                                   body):
             ts |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
-    for ident in set(re.findall(r'\b([A-Z]\w*)\b', body)) - {name}:
+    for ident in set(re.findall(r'\b([A-Za-z]\w*)\b', body)) - {name}:
         a, b, c = mentions(ident, ds, seen, sp)
         rs |= a
         ss |= b
@@ -486,7 +487,7 @@ def body_of(name, ds, seen=None):
     if name in seen or name not in ds:
         return ''
     seen.add(name)
-    return ds[name] + ''.join(body_of(i, ds, seen) for i in set(re.findall(r'\b([A-Z]\w*)\b', ds[name])) - {name})
+    return ds[name] + ''.join(body_of(i, ds, seen) for i in set(re.findall(r'\b([A-Za-z]\w*)\b', ds[name])) - {name})
 
 
 def free_pins(ins, lab, wanted, lean, opts, free):
@@ -651,7 +652,7 @@ def selftest():
 
 def main():
     args, list_calls = sys.argv[1:], False
-    opts = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}}
+    opts = {'out': {}, 'arg': {}, 'index': {}, 'obj': {}, 'arity': {}, 'decided': {}, 'site_args': {}}
     lean, dead, saved, rest, free = None, {}, set(), [], None
     while args:
         a = args.pop(0)
@@ -671,6 +672,9 @@ def main():
         elif a == '--arity':
             name, kk = args.pop(0).split(':')
             opts['arity'][name] = int(kk)
+        elif a == '--site-args':
+            l, rs = args.pop(0).split(':')
+            opts['site_args'][int(l)] = set(rs.split(',')) - {''}
         elif a in ('--index', '--obj'):
             c, b = args.pop(0).split(':')
             opts[a[2:]][int(c, 0)] = int(b, 0)
