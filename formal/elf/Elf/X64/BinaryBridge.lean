@@ -576,16 +576,12 @@ private theorem mem_rawSections_rodata (spec : X64ElfSpec) (lay : X64ElfLayout)
   refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
   simp [List.getElem_zip]
 
-/-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
-`mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`),
-resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT slot through
-`lay.lookupGot`. The proof uses only `lay.structuralOk spec`, so the theorem is a fact about the
-layout `lay` and says nothing about `elfBytes`: the byte checks of `verifyX64ElfBytes` (decoded
-instructions, `.rodata` contents, GOT relocations, segment permissions) are executable checks that
-no theorem uses. -/
-theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
-    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
-    let hst := verifyX64Elf_structuralOk hok
+/-- **Layout theorem for a structurally checked layout.** If `lay.structuralOk spec`, the `Host`
+that `mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns`
+(`Placed`), resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT
+slot through `lay.lookupGot`. -/
+theorem X64ElfLayout.structuralOk_layout (spec : X64ElfSpec) (lay : X64ElfLayout)
+    (hst : lay.structuralOk spec = true) :
     let host := mkX64Host spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
@@ -593,7 +589,6 @@ theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X6
         Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
     (∀ l, @Labels.gotSlot (@instLabelsOfHost host) l = Int64.ofNat ((lay.lookupGot l).getD 0)) := by
   dsimp only
-  have hst := verifyX64Elf_structuralOk hok
   have hst' := hst
   simp only [X64ElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨⟨⟨⟨hlenC, hlenS⟩, hlenR⟩, _⟩, hflatOk⟩, _⟩ := hst'
@@ -641,6 +636,24 @@ theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X6
       simp [List.getD, hj']
     rw [hlbl, haddr, hsec_eq, hgetD]
     rfl
+
+/-- **Layout theorem for `verifyX64Elf`.** If `verifyX64Elf` accepts `lay`, the `Host` that
+`mkX64Host` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`),
+resolves every `.rodata` label to its address in `lay.rodataAddrs`, and maps each GOT slot through
+`lay.lookupGot`. The proof uses only `lay.structuralOk spec` (`X64ElfLayout.structuralOk_layout`),
+so the theorem is a fact about the layout `lay` and says nothing about `elfBytes`: the byte checks
+of `verifyX64ElfBytes` (decoded instructions, `.rodata` contents, GOT relocations, segment
+permissions) are executable checks that no theorem uses. -/
+theorem verifyX64Elf_layout (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout)
+    (hok : verifyX64Elf spec elfBytes lay = .ok ()) :
+    let hst := verifyX64Elf_structuralOk hok
+    let host := mkX64Host spec lay hst
+    (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
+    (∀ j (hj : j < spec.rodataSecs.length),
+      @Labels.label (@instLabelsOfHost host) spec.rodataSecs[j].1 =
+        Int64.ofNat (lay.rodataAddrs.getD j 0)) ∧
+    (∀ l, @Labels.gotSlot (@instLabelsOfHost host) l = Int64.ofNat ((lay.lookupGot l).getD 0)) :=
+  X64ElfLayout.structuralOk_layout spec lay (verifyX64Elf_structuralOk hok)
 
 /-- Soundness of the self-discovering entry point `checkLinkedElfX64`. -/
 theorem checkLinkedElfX64_verify {spec : X64ElfSpec} {elfBytes : ByteArray}

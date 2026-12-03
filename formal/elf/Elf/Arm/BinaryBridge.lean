@@ -473,22 +473,17 @@ private theorem mem_rawSections_rodata (spec : ArmElfSpec) (lay : ArmElfLayout)
   refine List.mem_map.mpr ⟨(spec.rodataSecs.zip lay.rodataAddrs)[j], List.getElem_mem hj', ?_⟩
   simp [List.getElem_zip]
 
-/-- **Layout theorem for `verifyArmElf`.** If `verifyArmElf` accepts `lay`, the `Host` that
-`mkArmHost` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`) and
-resolves every `.rodata` label to its address in `lay.rodataAddrs`. The proof uses only
-`lay.structuralOk spec`, so the theorem is a fact about the layout `lay` and says nothing about
-`elfBytes`: the byte checks of `verifyArmElfBytes` (decoded instructions, `.rodata` contents,
-segment permissions) are executable checks that no theorem uses. -/
-theorem verifyArmElf_layout (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : ArmElfLayout)
-    (hok : verifyArmElf spec elfBytes lay = .ok ()) :
-    let hst := verifyArmElf_structuralOk hok
+/-- **Layout theorem for a structurally checked layout.** If `lay.structuralOk spec`, the `Host`
+that `mkArmHost` builds from `spec` and `lay` holds every code function of `spec.codeFns`
+(`Placed`) and resolves every `.rodata` label to its address in `lay.rodataAddrs`. -/
+theorem ArmElfLayout.structuralOk_layout (spec : ArmElfSpec) (lay : ArmElfLayout)
+    (hst : lay.structuralOk spec = true) :
     let host := mkArmHost spec lay hst
     (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
     (∀ j (hj : j < spec.rodataSecs.length),
       @Labels.label (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
         Int64.ofNat (lay.rodataAddrs.getD j 0)) := by
   dsimp only
-  have hst := verifyArmElf_structuralOk hok
   have hst' := hst
   simp only [ArmElfLayout.structuralOk, Bool.and_eq_true, decide_eq_true_eq] at hst'
   obtain ⟨⟨⟨hlenC, hlenR⟩, hflatOk⟩, _⟩ := hst'
@@ -536,6 +531,23 @@ theorem verifyArmElf_layout (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : Ar
       simp [List.getD, hj']
     rw [hlbl, haddr, hsec_eq, hgetD]
     rfl
+
+/-- **Layout theorem for `verifyArmElf`.** If `verifyArmElf` accepts `lay`, the `Host` that
+`mkArmHost` builds from `spec` and `lay` holds every code function of `spec.codeFns` (`Placed`) and
+resolves every `.rodata` label to its address in `lay.rodataAddrs`. The proof uses only
+`lay.structuralOk spec` (`ArmElfLayout.structuralOk_layout`), so the theorem is a fact about the
+layout `lay` and says nothing about `elfBytes`: the byte checks of `verifyArmElfBytes` (decoded
+instructions, `.rodata` contents, segment permissions) are executable checks that no theorem
+uses. -/
+theorem verifyArmElf_layout (spec : ArmElfSpec) (elfBytes : ByteArray) (lay : ArmElfLayout)
+    (hok : verifyArmElf spec elfBytes lay = .ok ()) :
+    let hst := verifyArmElf_structuralOk hok
+    let host := mkArmHost spec lay hst
+    (∀ i (hi : i < spec.codeFns.length), ∃ k, @Placed host spec.codeFns[i].2 k) ∧
+    (∀ j (hj : j < spec.rodataSecs.length),
+      @Labels.label (@NativeRustcArm.instLabelsOfHost host) spec.rodataSecs[j].1 =
+        Int64.ofNat (lay.rodataAddrs.getD j 0)) :=
+  ArmElfLayout.structuralOk_layout spec lay (verifyArmElf_structuralOk hok)
 
 /-- Soundness of the self-discovering entry point `checkLinkedElfArm`. -/
 theorem checkLinkedElfArm_verify {spec : ArmElfSpec} {elfBytes : ByteArray}
