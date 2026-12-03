@@ -2,7 +2,7 @@
 //!
 //! The committed states of every `KECCAK` step are one column of leanVM's ONE stacked `F64`
 //! witness (§sec:stacking), a lane per slot and a word per step, with no separate commitment:
-//! the input and the state after every `DEPTH` rounds before the output. The output is not
+//! the input and the state after every `KECCAK_DEPTH` rounds before the output. The output is not
 //! committed. The VM's `KECCAK` table commits no value column of its own: a claim on an input lane is
 //! a claim on its slot of that column, and the claims on the output lanes are the reduction's
 //! claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction proves the
@@ -22,10 +22,8 @@ use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
-use verifier::layout::keccak_cell_lanes;
+use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
 
-/// Rounds between two committed states.
-pub const DEPTH: usize = 12;
 /// The reduction's shape at its fewest steps.
 const MIN_SHAPE: Shape = shape(0);
 /// `log2` of the slots the committed column holds per step: one per lane of each state but the
@@ -44,7 +42,7 @@ pub(crate) fn n_steps_log(n: usize) -> usize {
 }
 
 const fn shape(n_steps: usize) -> Shape {
-    Shape::new(n_steps, DEPTH)
+    Shape::new(n_steps, KECCAK_DEPTH)
 }
 
 /// `log2` of the committed column, in words.
@@ -151,7 +149,7 @@ impl Sink<'_> {
         let block = std::mem::replace(&mut self.pending, Vec::with_capacity(BLOCK));
         match self.jobs {
             Some(jobs) => jobs.send((self.blocks, block)).expect("the workers outlive the run"),
-            None => self.inline.push((self.blocks, block_lanes(DEPTH, &block))),
+            None => self.inline.push((self.blocks, block_lanes(KECCAK_DEPTH, &block))),
         }
         self.blocks += 1;
     }
@@ -179,7 +177,7 @@ impl Steps for Sink<'_> {
         let whole = rest.len() / BLOCK;
         let done = parallel::map_collect(whole, |b| {
             let block: Vec<_> = rest[b * BLOCK..(b + 1) * BLOCK].iter().map(|&&lanes| lanes).collect();
-            block_lanes(DEPTH, &block)
+            block_lanes(KECCAK_DEPTH, &block)
         });
         for lanes in done {
             self.inline.push((self.blocks, lanes));
@@ -206,7 +204,7 @@ pub(crate) fn while_executing<R>(run: impl FnOnce(&mut dyn Steps) -> R) -> (R, B
                     loop {
                         let job = queue.lock().expect("a worker panicked").recv();
                         let Ok((g, steps)) = job else { break };
-                        done.push((g, block_lanes(DEPTH, &steps)));
+                        done.push((g, block_lanes(KECCAK_DEPTH, &steps)));
                     }
                     done
                 })

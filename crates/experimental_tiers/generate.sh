@@ -32,7 +32,7 @@ fiat_shamir_prover fiat_shamir_prover verifier keccak256
 experimental_primitives experimental_prover/primitives keccak256 parallel=experimental_parallel fiat_shamir_prover
 experimental_pcs experimental_prover/pcs parallel=experimental_parallel primitives=experimental_primitives fiat_shamir=fiat_shamir_prover tracing verifier
 experimental_keccak_gkr experimental_prover/keccak_gkr parallel=experimental_parallel primitives=experimental_primitives fiat_shamir=fiat_shamir_prover pcs=experimental_pcs tracing verifier
-experimental_lean_vm_core experimental_prover/lean_vm_core isa parallel=experimental_parallel primitives=experimental_primitives fiat_shamir=fiat_shamir_prover pcs=experimental_pcs keccak_gkr=experimental_keccak_gkr verifier tracing
+experimental_lean_vm_core experimental_prover/lean_vm_core isa parallel=experimental_parallel primitives=experimental_primitives pcs=experimental_pcs keccak_gkr=experimental_keccak_gkr verifier tracing
 "
 copied=$(echo "$crates" | cut -d' ' -f1)
 
