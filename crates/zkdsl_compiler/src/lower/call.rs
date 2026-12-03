@@ -146,7 +146,7 @@ impl FnLower<'_> {
         // The frame-pointer hint fires before the first DEREF that reads `nfp`.
         if let Some(&(start, end)) = self.loop_bounds.get(callee) {
             let count = match end {
-                Some(end) => LoopCount::Constant(end - start + 1),
+                Some(end) => LoopCount::Constant(end - start),
                 None => LoopCount::Bound {
                     cell: arg_offs[1].1,
                     start,
