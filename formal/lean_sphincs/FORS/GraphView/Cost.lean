@@ -840,6 +840,19 @@ instance (D : Type) : HonestInputs D D := ⟨id⟩
 
 abbrev SourceCostSpec (D R ι : Type) (H : Type := Empty) :=
   HiddenRows.SourceSpec D R ι + ((Nat →ₒ Unit) + (H →ₒ R))
+
+/-! The lifts into `SourceCostSpec`, found once here: a search for them otherwise tries the
+chains of `MonadLift`s through the sum's sub-specs at every lift. -/
+
+omit [Params] in
+instance liftProbCost {D R ι H : Type} : MonadLiftT ProbComp (OracleComp (SourceCostSpec D R ι H)) :=
+  inferInstance
+
+omit [Params] in
+instance liftHashCost {D R ι H : Type} :
+    MonadLiftT (OracleComp (D →ₒ R)) (OracleComp (SourceCostSpec D R ι H)) :=
+  inferInstance
+
 abbrev Entry (D : Type) := D ⊕ Nat
 
 def sourceCost {D R ι H : Type} : (SourceCostSpec D R ι H).Domain → Nat
