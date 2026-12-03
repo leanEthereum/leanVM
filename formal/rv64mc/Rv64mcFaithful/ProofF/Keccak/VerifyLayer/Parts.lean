@@ -78,6 +78,8 @@ load them). -/
   hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64
   hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64
   data : VlDataAt V.env L
+  /-- The eleven `None`s passed to the second `sumcheck` (static data) end below the stack limit (its `ReadOk`). -/
+  hNB : L.d_c264_44b8aa4d.addr.toNat + 264 ≤ V.env.stackLimit.toNat
   pre : HoldsTH.pre V.env need (fun regs m => VlPre V.env V.t V.bs V.shape V.step V.c V.cbs V.live [] V.τ regs m ∧
     HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.regs V.m
   hk : ∀ r' m', HoldsTH.post V.env (fun regs m r' m' => HeapPost V.env.alloc V.live [] V.τ (vlPR regs m)
@@ -248,6 +250,7 @@ theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L :
     (hDA : L.d_ALLOCATOR.addr = 0xa0002008#64)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hD : VlDataAt env L)
+    (hNB : L.d_c264_44b8aa4d.addr.toNat + 264 ≤ env.stackLimit.toNat)
     (hA : GA) (hP : ∀ k, k < 14 → GP k) (hQ : GQ) (hR : GR) (hS1 : GS1) (hS0 : GS0) (hS2 : GS2) (hT0 : GT0)
     (hT1 : GT1) (hE0 : GE0) (hU : GU) (hV : GV) (hW1 : GW1) (hW2 : GW2) (hX : GX) (hY : GY) (hZ : GZ)
     (hZ0 : GZ0) (hZ1 : GZ1) (hAA : GAA) (hAB : GAB) (hAC : GAC) (hAD : GAD) (hE1a : GE1a) (hE1b : GE1b)
@@ -257,7 +260,7 @@ theorem total_of_parts {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L :
   have hown : own = [] := hpre.1.2.2.2.1.1.1
   subst hown
   let V : Ent := ⟨env, p, i, Q, ret, top, rest, regs, m, live, τ, t, bs, shape, step, c, cbs⟩
-  have O : Ok V L need := ⟨hp, hL, hC, hae, hDA, hDA1, hDA2, hDA3, hD, hpre, hk, hstop⟩
+  have O : Ok V L need := ⟨hp, hL, hC, hae, hDA, hDA1, hDA2, hDA3, hD, hNB, hpre, hk, hstop⟩
   -- the tail, backwards from the epilogue
   have k1572 : ∀ r M, C1572 V r M → At V 3144 r M := fun r M h => hRet V L need r M O h
   have k1561 : ∀ r M, C1561 V r M → At V 3122 r M := fun r M h => hL0 V L need r M O h k1572
