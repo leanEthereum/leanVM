@@ -361,7 +361,7 @@ local macro "saved%" : term =>
   `(memS_saved hpf hfr2 hsv hsp80 hsl56 hA8c hh56 h56 (by rw [hq2]; exact le_trans hq2t hT56) hAlo)
 
 -- The cut at label 28.
-set_option maxHeartbeats 1500000 in -- one executor run: 40 instructions, three calls, and its 38 side goals
+set_option maxHeartbeats 900000 in -- one executor run: 40 instructions, three calls, and its 38 side goals
 set_option rv_sym.heap true in
 /-- **From label 28** (after the first allocation and the store of `index`): the call of `E::pow`, the second
 allocation, the stores and the return, to `PostX` or `StopX`. -/
@@ -454,9 +454,19 @@ theorem tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hO : Offs env.alloc)
     have := (hA1.1.2.2.1.hole g hg).2.2.2.2
     rw [hA1.1.2.1] at this; omega
   have hm1q : Hole.Mem ⟨q, 16⟩ p1w.toNat := by simp only [Hole.Mem, Hole.stop]; omega
+  -- the side goals' facts, hidden from the executor's arithmetic during the run
+  have hK := fun _ : True => And.intro hk1 <| And.intro hsl80 <| And.intro h80 <| And.intro h80r <| And.intro h64 <|
+    And.intro hd8 <| And.intro hstk <| And.intro hlt <| And.intro h56 <| And.intro hT56 <| And.intro hsl56 <|
+    And.intro hsp80 <| And.intro hsp80r <| And.intro hA8a <| And.intro hA8b <| And.intro hA8c <| And.intro hA8d <|
+    And.intro hA8e <| And.intro hT80 <| And.intro hT80b <| And.intro hTsl <| And.intro hAlo <| And.intro hAt <|
+    And.intro hAs <| And.intro hTt <| And.intro hHt <| And.intro hst0 <| And.intro hs56 <| And.intro hh56 <| hm1q
+  clear hk1 hsl80 h80 h80r h64 hd8 hstk hlt h56 hT56 hsl56 hsp80 hsp80r hA8a hA8b hA8c hA8d hA8e hT80 hT80b hTsl hAlo
+    hAt hAs hTt hHt hst0 hs56 hh56 hm1q
   have hF2 := hF g'.list.holes
   rv_introT hR
   rv_symTH hp stop [] with [hL] using [hP, hF2, hH]
+  all_goals obtain ⟨hk1, hsl80, h80, h80r, h64, hd8, hstk, hlt, h56, hT56, hsl56, hsp80, hsp80r, hA8a, hA8b, hA8c,
+    hA8d, hA8e, hT80, hT80b, hTsl, hAlo, hAt, hAs, hTt, hHt, hst0, hs56, hh56, hm1q⟩ := hK trivial
   all_goals have hpf : FrameW (fun a => StackW env (top + 18446744073709551536#64) (fun _ => False) a) M1 m1 := hret1_14
   all_goals have hA2 : AllocAt env.alloc m1 g' (⟨q, 16⟩ :: live) := allocAt_keep hA1 hpf hstk
   -- `allocate_first_fit`'s precondition

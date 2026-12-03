@@ -80,7 +80,7 @@ theorem capTo_of_le {c n : ℕ} (h : n ≤ c) : capTo c n = c := by rw [capTo]; 
 theorem capTo_of_lt {c n : ℕ} (h : c < n) : capTo c n = capTo (max (2 * c) 4) n := by
   rw [capTo]; simp only [show ¬ n ≤ c by omega, ↓reduceIte]
 
-theorem growsP_of_le {sz c n : ℕ} (h : n ≤ c) : growsP sz c n = 0 := by rw [growsP]; simp only [h, ↓reduceIte]
+theorem growsP_of_le {sz c n : ℕ} (h : n ≤ c) : growsP sz c n = 0 := Shared.Contracts.growsP_zero h
 
 theorem growsP_of_lt {sz c n : ℕ} (h : c < n) :
     growsP sz c n = alignSize (sz * max (2 * c) 4) + growsP sz (max (2 * c) 4) n := by

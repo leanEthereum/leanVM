@@ -161,8 +161,7 @@ def Slots (top : Word) (regs : Reg → Word) (P : Nat) (M1 : MachineState) : Pro
     M1.getMem (top + 18446744073709551512#64) = regs .x27 ∧ M1.getMem (top + 18446744073709551496#64) = regs .x10 ∧
     (M1.getMem (top + 18446744073709551504#64)).toNat = P
 
--- measured 228k (`#count_heartbeats`, `Elab.async false`): the four levels' parts composed with their frees
-set_option maxHeartbeats 350000 in
+set_option maxHeartbeats 350000 in -- the four levels' parts composed with their frees
 set_option rv_sym.heap true in
 /-- **The drop of an outer vector of `os k`-byte elements, each a `Vec<Form>` at its offset 0, is total**
 (`DropSpecG`), over any program holding `G.tmplG L k`, on the image's allocator, from `deallocate`'s contract with

@@ -22,6 +22,10 @@
   * `HdrH`: where a header the callee reads or writes may lie
   * `growsP`, `bufCost`, `monoCost`, `addScaledP`
   * `AddScaledPre`, `AddScaledPost`, `AddScaledC`
+
+  ## Main results
+
+  * `growsP_zero`, `growsP_one` (and `growsP_one_40`, `growsP_one_80`), `capTo_le`: one call's regrowth bounds
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Layout
@@ -49,6 +53,42 @@ next, `max (2 c) 4`. -/
 def capTo (c n : Nat) : Nat := if n ≤ c then c else capTo (max (2 * c) 4) n
 termination_by n - c
 decreasing_by omega
+
+/-- **No regrowth** when the capacity already holds the length. -/
+theorem growsP_zero {sz cap n : Nat} (h : n ≤ cap) : growsP sz cap n = 0 := by
+  rw [growsP]; simp only [h, ↓reduceIte]
+
+/-- **At most one regrowth** when the length is at most twice the capacity: the chain's first step,
+`max (2 cap) 4`, holds it. -/
+theorem growsP_one {sz cap n : Nat} (h : n ≤ 2 * cap) : growsP sz cap n ≤ alignSize (sz * max (2 * cap) 4) := by
+  rw [growsP]
+  split
+  · exact Nat.zero_le _
+  · rw [growsP_zero (h.trans (Nat.le_max_left _ _)), Nat.add_zero]
+
+/-- **`growsP_one` for `add_scaled`'s 40-byte terms.** -/
+theorem growsP_one_40 {cap len k : Nat} (h : len + k ≤ 2 * cap) :
+    growsP 40 cap (len + k) ≤ alignSize (40 * max (2 * cap) 4) :=
+  growsP_one h
+
+/-- **`growsP_one_40` from capacity two on**, where the chain's step is the doubling. -/
+theorem growsP_one_80 {cap len k : Nat} (hc : 2 ≤ cap) (h : len + k ≤ 2 * cap) :
+    growsP 40 cap (len + k) ≤ alignSize (80 * cap) := by
+  have e : 40 * max (2 * cap) 4 = 80 * cap := by rw [Nat.max_eq_left (by omega)]; omega
+  exact e ▸ growsP_one h
+
+/-- **The capacity `capTo` reaches from at most the length** is at most twice the length, or four. -/
+theorem capTo_le {c n : Nat} (h : c ≤ n) : capTo c n ≤ max (2 * n) 4 := by
+  induction c using capTo.induct n with
+  | case1 c hc =>
+    rw [capTo]; simp only [hc, ↓reduceIte]
+    exact h.trans ((Nat.le_mul_of_pos_left n (by decide)).trans (Nat.le_max_left _ _))
+  | case2 c hc ih =>
+    rw [capTo]; simp only [show ¬ n ≤ c by omega, ↓reduceIte]
+    by_cases h' : max (2 * c) 4 ≤ n
+    · exact ih h'
+    · rw [capTo]; simp only [show n ≤ max (2 * c) 4 by omega, ↓reduceIte]
+      exact max_le_max (by omega) (le_refl _)
 
 /-- **A buffer of `n` elements of `sz` bytes**: none when `n = 0`, else `alignSize (sz n)`. -/
 def bufCost (sz n : Nat) : Nat := if n = 0 then 0 else alignSize (sz * n)

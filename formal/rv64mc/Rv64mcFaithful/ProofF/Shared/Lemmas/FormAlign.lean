@@ -1,5 +1,5 @@
 /-
-  Rv64mcFaithful.ProofF.Layout.FormAlign
+  Rv64mcFaithful.ProofF.Shared.Lemmas.FormAlign
 
   **The heap conjunct of track B's `FormEvalPre`** (`Layout/FormEval/Defs.lean`) from a live set. `FormEvalPre`
   asks of a `Form`'s blocks `bs` that each lies in the heap and is 8-aligned. Every track L post names the result's
@@ -9,6 +9,8 @@
 
   B's `FormAtH` and `TermAtH` are a pending copy of track L's (`Shared/Repr/Layout.lean`), word for word
   (`formAtH_iff`), so an L post's `FormAtH` is B's.
+
+  Moved from `Layout/FormAlign.lean`; the names keep its namespace, `Rv64mc.ProofF.Layout.FormAlign`.
 
   ## Main results
 

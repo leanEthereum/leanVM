@@ -1,5 +1,5 @@
 /-
-  Rv64mcFaithful.ProofF.Layout.DropBridge
+  Rv64mcFaithful.ProofF.Shared.Lemmas.DropBridge
 
   **From the representations to the drops' block lists.** The representations (`Shared/Repr/Layout.lean`) name the
   blocks a value owns in `VecAtH`'s order (a buffer, then its elements'); the drops (`DropBBSpecT`,
@@ -14,6 +14,8 @@
 
   Every address is a `Nat` `c` naming the header's word `a` (`BitVec.ofNat 64 c = a`), so no lemma needs a bound
   against wrapping.
+
+  Moved from `Layout/DropBridge.lean`; the names keep its namespace, `Rv64mc.ProofF.Layout.DropBridge`.
 
   ## Main results
 

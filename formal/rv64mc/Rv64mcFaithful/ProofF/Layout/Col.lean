@@ -177,4 +177,10 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     · exact galloc_none_not_room hgo (show g.list.hi ≤ τ + 16 by omega) ⟨1, rfl⟩ hn2
         (by unfold Room; rw [show alignSize 40 = 40 by decide]; omega)
 
+/--
+info: 'Rv64mc.ProofF.Layout.Col.total' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms total
+
 end Rv64mc.ProofF.Layout.Col
