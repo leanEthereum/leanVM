@@ -1,0 +1,267 @@
+fuzz_build_layout.py mode ok seed 1407
+capture.py --contracts build_layout --model --model-dir /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wl1b/build_layout/lean --jobs 16 --flips 3 --seed 1407 --mutate bl-saves /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts build_layout, mutations bl-saves, cuts -, windows on, seed 1407, 144 runs
+mutation bl-saves: the saved s1 (sp + 0x228) flipped in the frame at 0x800267b0: the callee-saved registers
+run chain1000-rate3-flip: 24044 words, 4089490 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3-flip+flip@w2419b59: 24044 words, 4089488 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3-flip+flip@w2455b31: 24044 words, 4093467 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3-flip+flip@w3625b0: 24044 words, 4089488 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4262b11: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4036b38: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w5760b25: 24043 words, 2836950 steps, 2s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 4093463 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3+flip@w4742b19: 24044 words, 4093461 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3+flip@w5015b38: 24044 words, 4089477 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain1000-rate3+flip@w5746b27: 24044 words, 4093461 steps, 5s, halt 314112; allocations 4291, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2-flip: 26574 words, 4115842 steps, 5s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2-flip+flip@w4846b46: 26574 words, 4111853 steps, 5s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2-flip+flip@w5747b38: 26574 words, 4111926 steps, 6s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2-flip+flip@w4818b28: 26574 words, 4111876 steps, 5s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2-trunc: 26573 words, 2859471 steps, 3s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3724b46: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4760b7: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3579b18: 26573 words, 2859471 steps, 2s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 4115838 steps, 5s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2+flip@w5757b38: 26574 words, 4115840 steps, 4s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2+flip@w2174b38: 26574 words, 4111892 steps, 4s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain300-rate2+flip@w3436b47: 26574 words, 4111839 steps, 4s, halt 335200; allocations 4344, frees 1285
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1-flip: 38700 words, 4293252 steps, 5s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1-flip+flip@w3187b43: 38700 words, 4293190 steps, 4s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1-flip+flip@w4718b33: 38700 words, 4293212 steps, 6s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1-flip+flip@w4822b41: 38700 words, 4293221 steps, 6s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w4161b43: 38699 words, 2989582 steps, 3s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2541b33: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2424b3: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 4297198 steps, 6s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1+flip@w2158b37: 38700 words, 4293288 steps, 5s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1+flip@w2220b15: 38700 words, 4293185 steps, 6s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run chain4-rate1+flip@w2684b11: 38700 words, 4293218 steps, 5s, halt 436896; allocations 4638, frees 1284
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2-flip: 24906 words, 4114564 steps, 5s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2-flip+flip@w4764b61: 24906 words, 4114625 steps, 5s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2-flip+flip@w5114b35: 24906 words, 4118561 steps, 4s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2-flip+flip@w5641b2: 24906 words, 4114585 steps, 4s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w5147b38: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3994b27: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3762b17: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 4114587 steps, 5s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2+flip@w2823b58: 24906 words, 4118565 steps, 5s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2+flip@w4901b58: 24906 words, 4114572 steps, 5s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run conditionals-rate2+flip@w2810b59: 24906 words, 4114587 steps, 5s, halt 321536; allocations 4334, frees 1269
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4-flip: 16664 words, 2792356 steps, 4s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4-flip+flip@w2479b38: 16664 words, 2792354 steps, 3s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4-flip+flip@w1885b16: 16664 words, 2788374 steps, 4s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4-flip+flip@w1838b52: 16664 words, 2788470 steps, 4s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2573b30: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3264b42: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1623b55: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4: 16664 words, 2790353 steps, 4s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4+flip@w3029b20: 16664 words, 2788384 steps, 4s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4+flip@w2649b25: 16664 words, 2788375 steps, 3s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run fibonacci-rate4+flip@w4481b16: 16664 words, 2792354 steps, 2s, halt 260416; allocations 4147, frees 1249
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3-flip: 19077 words, 2772737 steps, 4s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3-flip+flip@w4421b46: 19077 words, 2772749 steps, 3s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3-flip+flip@w2159b23: 19077 words, 2776705 steps, 3s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3-flip+flip@w2041b59: 19077 words, 2772740 steps, 4s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3139b21: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3562b18: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2158b21: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 2772755 steps, 4s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3+flip@w1455b0: 19077 words, 2772754 steps, 4s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3+flip@w4615b40: 19077 words, 2772727 steps, 4s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-heap-chain-rate3+flip@w2106b27: 19077 words, 2776701 steps, 2s, halt 280904; allocations 4215, frees 1255
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1-flip: 37164 words, 2403858 steps, 4s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1-flip+flip@w2915b35: 37164 words, 2403857 steps, 3s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1-flip+flip@w1455b16: 37164 words, 2403846 steps, 4s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1-flip+flip@w1221b14: 37164 words, 2403861 steps, 4s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3345b3: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w925b47: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w912b62: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 2403886 steps, 3s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1+flip@w1357b25: 37164 words, 2406498 steps, 3s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1+flip@w2287b61: 37164 words, 2403898 steps, 3s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hash-slices-rate1+flip@w1852b17: 37164 words, 2403882 steps, 3s, halt 435344; allocations 4570, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2-flip: 23370 words, 2186935 steps, 3s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2-flip+flip@w628b50: 23370 words, 2186962 steps, 3s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2-flip+flip@w3455b37: 23370 words, 2186914 steps, 3s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2-flip+flip@w1668b26: 23370 words, 2190258 steps, 3s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2689b34: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2033b1: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1850b62: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2: 23370 words, 2186955 steps, 3s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2+flip@w1531b27: 23370 words, 2190925 steps, 3s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2+flip@w1893b53: 23370 words, 2186965 steps, 2s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run heapbuf-dyn-rate2+flip@w2280b37: 23370 words, 2190927 steps, 2s, halt 320032; allocations 4280, frees 1234
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4-flip: 16152 words, 2106893 steps, 3s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4-flip+flip@w2856b22: 16152 words, 2106902 steps, 3s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4-flip+flip@w1988b5: 16152 words, 2106904 steps, 3s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4-flip+flip@w1883b23: 16152 words, 2106919 steps, 3s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w4055b60: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3512b59: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1121b0: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4: 16152 words, 2110877 steps, 3s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4+flip@w2556b7: 16152 words, 2106931 steps, 2s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4+flip@w3161b49: 16152 words, 2106899 steps, 2s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run hint-rate4+flip@w1906b18: 16152 words, 2106931 steps, 2s, halt 260032; allocations 4131, frees 1236
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3-flip: 22149 words, 6583403 steps, 7s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3-flip+flip@w7275b15: 22149 words, 6583400 steps, 8s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3-flip+flip@w7342b27: 22149 words, 6583386 steps, 8s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3-flip+flip@w7375b53: 22149 words, 6583454 steps, 7s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4586b18: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4904b50: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7193b52: 22148 words, 5279612 steps, 7s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 6583492 steps, 7s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3+flip@w5264b46: 22149 words, 6584706 steps, 8s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3+flip@w5540b2: 22149 words, 6583404 steps, 8s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run match-arms-rate3+flip@w6167b61: 22149 words, 6583422 steps, 5s, halt 283160; allocations 4265, frees 1288
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4-flip: 16664 words, 2753633 steps, 2s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4-flip+flip@w3395b29: 16664 words, 2743602 steps, 4s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4-flip+flip@w3875b27: 16664 words, 2753670 steps, 2s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4-flip+flip@w3443b34: 16664 words, 2757602 steps, 4s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3024b29: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4087b47: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4434b30: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 2757608 steps, 3s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4+flip@w3680b30: 16664 words, 2757606 steps, 3s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4+flip@w1476b16: 16664 words, 2757604 steps, 4s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run unroll-rate4+flip@w3059b12: 16664 words, 2753631 steps, 3s, halt 260640; allocations 4164, frees 1261
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1-flip: 38700 words, 4271465 steps, 5s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1-flip+flip@w2125b49: 38700 words, 4267503 steps, 5s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1-flip+flip@w2373b29: 38700 words, 4271463 steps, 4s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1-flip+flip@w3056b3: 38700 words, 4267489 steps, 4s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w5591b53: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2183b49: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2405b47: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 4267491 steps, 4s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1+flip@w4998b10: 38700 words, 4267440 steps, 4s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1+flip@w3321b9: 38700 words, 4267463 steps, 4s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+run wots-walk-rate1+flip@w5241b39: 38700 words, 4271467 steps, 4s, halt 436944; allocations 4644, frees 1293
+  ERROR Verifier.Layout.BuildLayout: ABI registers not restored (stack Start > Main > Verifier.Walk)
+BuildLayoutC: 96 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 96
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 140984 | Pre held: 8
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 141000 | Pre held: 8
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 141032 | Pre held: 16
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 141048 | Pre held: 8
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 141064 | Pre held: 16
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 141072 | Pre held: 8
+    Verifier.Walk (Verifier.Layout.BuildLayout) 80007b40 | ok | slot caller stack bytecode caller stack rows heap block | allocated 197432 peak 141080 | Pre held: 32
+  [chain1000-rate3-flip] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 1e 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3-flip+flip@w2419b59] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 14 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3-flip+flip@w2455b31] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 a 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3-flip+flip@w3625b0] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 13 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 1 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3+flip@w4742b19] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 1 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3+flip@w5015b38] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 17 20000858; stack Start > Main > Verifier.Walk
+  [chain1000-rate3+flip@w5746b27] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 1e 20000858; stack Start > Main > Verifier.Walk
+  [chain300-rate2-flip] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 9 20000830; stack Start > Main > Verifier.Walk
+  [chain300-rate2-flip+flip@w4846b46] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 17 20000830; stack Start > Main > Verifier.Walk
+  [chain300-rate2-flip+flip@w5747b38] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 19 20000830; stack Start > Main > Verifier.Walk
+  [chain300-rate2-flip+flip@w4818b28] abi at Verifier.Walk ra 80007b40: registers not restored; args bffffc48 bffffea8 8 20000830; stack Start > Main > Verifier.Walk
+model BuildLayoutC batch 0: 96 calls (96 distinct) evaluated by Lean, 0 differ
+summary: contracts build_layout, 144 runs, 96 calls checked, 192 failures (Pre 0, other 96), 96 shadow/ABI errors, 0 cut failures, Model route 96 checked 0 failures, 39s (BuildLayoutC 96 calls, Pre fails 0, other failures 96)

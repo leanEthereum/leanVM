@@ -66,7 +66,7 @@ theorem monosAt_of_form (hae : env.alloc = AllocEnv.image) {M : MachineState} {g
     · omega
     · exact hb
   have hbi := blk_img hae hA (hsub bb (List.mem_cons_self ..))
-  have hal := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap)
+  have hal := Rv64mc.ProofF.Shared.le_alignSize (40 * cap)
   unfold MonosAt; simp only [List.length_map]
   refine ⟨by omega, by omega, by omega, fun j hj => ?_⟩
   have hel := harr.2 j hj (by rw [harr.1]; exact hj)
@@ -97,7 +97,7 @@ theorem monosAt_of_form (hae : env.alloc = AllocEnv.image) {M : MachineState} {g
   have hbq : bq ∈ [bb] ++ ebs.flatten :=
     List.mem_append_right _ (List.mem_flatten.2 ⟨_, hjb, by rw [he']; exact List.mem_cons_self ..⟩)
   have hqi := blk_img hae hA (hsub bq hbq)
-  have hal' := Rv64mc.ProofF.Layout.le_alignSize' (8 * cap')
+  have hal' := Rv64mc.ProofF.Shared.le_alignSize (8 * cap')
   refine ⟨by omega, by omega, by omega, fun i hi => ?_⟩
   obtain ⟨⟨h1, h2⟩, -⟩ := harr'.2 i hi (by rw [harr'.1]; exact hi)
   refine ⟨h1, ?_⟩
@@ -132,7 +132,7 @@ theorem form_cap (hae : env.alloc = AllocEnv.image) {M : MachineState} {gh : LHe
   · refine ⟨by omega, hle, fun b hb => ?_⟩
     simp [oldBlocks, show c = 0 by omega] at hb
   · have hbi := blk_img hae hA (hsub bb (List.mem_cons_self ..))
-    have hal := Rv64mc.ProofF.Layout.le_alignSize' (40 * c)
+    have hal := Rv64mc.ProofF.Shared.le_alignSize (40 * c)
     refine ⟨by omega, hle, fun b hb => ?_⟩
     have hc0 : c ≠ 0 := by omega
     simp only [oldBlocks, hc0, ↓reduceIte, List.mem_singleton] at hb
@@ -290,7 +290,7 @@ theorem stopG_room (hae : env.alloc = AllocEnv.image) {E : En} {k : Nat} (hk : k
   rcases hc with hc | hc
   · unfold GrowOvf at hc
     unfold Room at hroom
-    have := Rv64mc.ProofF.Layout.le_alignSize' (40 * max (2 * cap) 4)
+    have := Rv64mc.ProofF.Shared.le_alignSize (40 * max (2 * cap) 4)
     rw [(imgFacts hae).2.2.2.2.2.2.2.2.2.2.2] at hroom
     generalize max (2 * cap) 4 = X at hc hroom this
     omega

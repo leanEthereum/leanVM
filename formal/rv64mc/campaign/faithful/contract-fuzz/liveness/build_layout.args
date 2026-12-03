@@ -1,0 +1,5 @@
+--frame --calls
+--index 0x180:0x40
+--out allocateFirstFit:0:24 --out tables:0:24 --out stackOffsets:0:24
+--arg doReserveAndHandleGlobal:0:24 --arg dropGlueVecBusBlock:0:24 --arg memcpy:1:0x60
+--arity deallocate:4 --arity dropGlueVecBusBlock:1 --arity dropGlueVecVecForm:1

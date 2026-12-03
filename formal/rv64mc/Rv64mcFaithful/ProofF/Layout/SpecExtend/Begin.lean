@@ -103,7 +103,7 @@ theorem ou_start {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
         omega
       · have hb := hperm.mem_iff.2 (List.mem_append_left _ (List.mem_singleton_self b))
         obtain ⟨-, h3⟩ := hheap b hb
-        have := le_alignSize' (24 * Cp)
+        have := le_alignSize (24 * Cp)
         simp only [Hole.stop] at h3
         omega
     · exact hinb _ (fun b hb => ⟨(F.hebs b hb).1, (F.hebs b hb).2.1⟩) y hy

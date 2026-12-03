@@ -65,7 +65,7 @@ theorem arr_keep_store {M : MachineState} {Pd a v : Word} {Cp : Nat} {bufB : Lis
     have h24 : 24 * k + 24 ≤ 24 * Cp := by omega
     rcases hbuf with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
     · omega
-    · have := le_alignSize' (24 * Cp)
+    · have := le_alignSize (24 * Cp)
       have hb := hout b (by simp)
       apply getMem_setMem_nat
       rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]

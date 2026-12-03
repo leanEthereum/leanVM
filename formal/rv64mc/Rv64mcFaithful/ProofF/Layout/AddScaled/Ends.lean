@@ -184,7 +184,7 @@ theorem otherT_of (hae : env.alloc = AllocEnv.image)
     · omega
     · exact hb
   have hbi := blk_img hae hA (hsub bb (List.mem_cons_self ..))
-  have hal := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap)
+  have hal := Rv64mc.ProofF.Shared.le_alignSize (40 * cap)
   refine ⟨fun j hj => ?_, by omega⟩
   have hjc : 40 * j + 40 ≤ 40 * cap := by omega
   refine ⟨by omega, ⟨bb, hU bb (List.mem_cons_self ..), by omega,
@@ -220,7 +220,7 @@ theorem otherT_of (hae : env.alloc = AllocEnv.image)
   have hbq : bq ∈ [bb] ++ ebs.flatten :=
     List.mem_append_right _ (List.mem_flatten.2 ⟨_, hjb, by rw [he']; exact List.mem_cons_self ..⟩)
   have hqi := blk_img hae hA (hsub bq hbq)
-  have hal' := Rv64mc.ProofF.Layout.le_alignSize' (8 * cap')
+  have hal' := Rv64mc.ProofF.Shared.le_alignSize (8 * cap')
   refine ⟨⟨by omega, by omega, by omega, fun i hi => ?_⟩, bq, hU bq hbq, by omega,
     by simp only [Hole.stop]; omega⟩
   obtain ⟨⟨h1, h2⟩, -⟩ := harr'.2 i hi (by rw [harr'.1]; exact hi)

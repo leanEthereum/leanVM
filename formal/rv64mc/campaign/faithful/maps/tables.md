@@ -12,7 +12,7 @@ Throughout: `sp` is the function's own stack pointer (entry `sp` minus `0x600`);
 
 **No panic, no Model failure.** The only callee besides the allocator and the frozen contracts that can stop is `halt` at label 2822, reached from label 2821 only, which every inlined `allocate_first_fit` failure jumps to (36 sites). Every bounds check on the constant arrays (`O_M[cell]` at label 417, the `TOWER_LANES` and the `keccak_cell_lanes` tables) is on constants the code itself loops over and is folded or dead. So the contract is a plain `ContractTH` with `HeapStop`: `Pre` is `own = []` and `HdrH live [] sp sret 24`; no `Fail`.
 
-**Heap.** 36 `allocate_first_fit` sites and 45 `deallocate` sites inlined here (81, `waves.md` 3.6), plus every callee's. Observed on `chain4-rate1-flip` (capture census, one call): peak above `τ` 58,616 bytes, drift 58,616, net live 57,760. The temporaries freed inside (the right operands of `+`, the `values` arrays and `address` forms of `memory`, the `operands` vectors' contents moved into `bytecode`) are allocated and freed in strict nesting, so a summary `P` charging every allocation (no reuse credit) is a constant near 60 KB; `D = P`. State `tablesP` as a closed constant computed by a `Nat` function of its atoms (`WFcommon.md` 6: never unfold a closed sum under `omega`).
+**Heap.** 36 `allocate_first_fit` sites and 45 `deallocate` sites inlined here (81, `waves.md` 3.6), plus every callee's. Observed on `chain4-rate1-flip` (capture census, one call): peak above `τ` 58,616 bytes, drift 58,616, net live 57,760. The temporaries freed inside (the right operands of `+`, the `values` arrays and `address` forms of `memory`, the `operands` vectors' contents moved into `bytecode`) are allocated and freed in strict nesting, so a summary `P` charging every allocation (no reuse credit) is a constant: the fuzz measures that charge at 97,168 bytes a call (58,616 is the peak, with frees reused), and `tablesP = 2^18` bounds the charge (`wl3-defence.md`, "`tablesP`"); `D = P`. State `tablesP` as a closed constant computed by a `Nat` function of its atoms (`WFcommon.md` 6: never unfold a closed sum under `omega`).
 
 ## 1. Layouts (`GenF.Layouts`)
 
@@ -172,11 +172,11 @@ No cut predicate was run through `capture.py --cut` (this map is from the listin
 | `CX` | 1166 | T15's entry | `flushesKeccakRust` at `0x4c0` |
 | `CV` | 410 | T6's end; T7, T10, T12 start here (the dispatch 411 to 415 is in each arm) | `Cell` (`HC`'s facts with `n` cells folded and the temporaries' blocks), `LoopRegs`, the count `kCount s c` in `s10`, `Vals` (`kLimbs s c` at `0x508`, `0x520`) |
 | `CA0` | 955 | T7 to T8 | side 0: `keccakAddressRust c` at `0xc0` |
-| `CC0` | 1036 | T8 to T9 | side 0, after `counted`: `kfCell 0 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s6`), the address at `0x550`, `s9 = 8`, `s11` |
-| `CC1` | 574, 859 | T10's and T14's ends, T11's entry | side 1, after `counted`: `kfCell 1 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s7`), `kAddr 1 c` at `0x550` (buffer in `s6`), `s11`; past cell 0 `s8 = 2`, `s9 = 8` |
+| `CC0` | 1036 | T8 to T9 | side 0, after `counted`: `kfCell 0 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s6`, capacity 1), the address at `0x550`, `s9 = 8`, `s11` |
+| `CC1` | 574, 859 | T10's and T14's ends, T11's entry | side 1, after `counted`: `kfCell 1 (c + 1)`, `constant(GEN)` at `0x538` (buffer in `s7`), `kAddr 1 c` at `0x550` (buffer in `s6`), both of capacity 1, `s11`; past cell 0 `s8 = 2`, `s9 = 8` |
 | `CM0` | 681 | T12 to T13a | side 1, `c > 0`: the address's terms' buffer in `s6` (`TermBufH`, no header yet), `col(count, 0)` at `0xf0`, the flag `kFlag c` in `s4`, the count in `s10` |
-| `CM1` | 738 | T13a to T13b | after the first `+`: the sum at `0xf0`, `prod(flag, count, 1)` at `0x538` (buffer in `s7`), `max` and `min` of flag and count in `s4`, `s5` |
-| `CM2` | 806 | T13b to T14 | after the second `+`: `kCounter 1 c` at `0xf0`, `prod(flag, count, 0)` at `0x538`, `LoopRegs` |
+| `CM1` | 738 | T13a to T13b | after the first `+`: the sum at `0xf0`, `prod(flag, count, 1)` at `0x538` (buffer in `s7`, capacity 1), `max` and `min` of flag and count in `s4`, `s5` |
+| `CM2` | 806 | T13b to T14 | after the second `+`: `kCounter 1 c` at `0xf0`, `prod(flag, count, 0)` at `0x538` (capacity 1), `LoopRegs` |
 | `HV` | 1093 | T9a to T9b, T11's end | the prefix dropped: only `Vals` left, `kfCell s (c + 1)`, `LoopRegs` |
 | `CP` | 1292 | T15's end | `flushesKeccakRust` at `0x30`, the padding `keccakPaddingRust` in the buffer at `s3` (`EBufH`, no header yet) |
 | `CF` | 1386 | T16's end | `Kept` (the result's buffer at `s5`, `KECCAK`'s table: flushes at `0x30`, padding at `s3`), `XOR`'s and `MUL`'s tables (`TabAt`: flushes at `0x60`, `0x90`, paddings at `s8`, `s9`), `Flushes::default()` at `0x120`, `s7 = sp + 0x520` |
@@ -209,3 +209,68 @@ Changed from section 6:
 - **`store`'s headers live in registers.** From 1864 `store[0]`'s header is only in `s11`, `s4`, `s6` (its slot `0x460` is reused), and from 2045 `store[1]`'s in `s9`, `s2`, `s10`; the copy at `0x4c0` is what `memory` borrows, the registers are what the drop at 2200 reads. `CD1` names `store[0]` by `FormRegH` (`VecAtH`'s facts with the header given), `CD2` both by `FormAtH` at `0x4c0` and the six register equalities.
 - **The halt at 2821** (every allocation's failure) is not a cut: no input reaches it, and its part is the allocator site's error branch (`AffErr`).
 - **`sF1_full`, `dF1_full`, `jF2_full`** (`Cut.lean`, `rfl`): the prefixes the cuts name chain to `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`; `tab k` is `tablesRust`'s table `k`, which `TabAt` and `CR` read.
+
+## 10. Liveness, frame-slot half (WFcommon rule 17)
+
+`contract-fuzz/liveness/tables_slots.txt` compares, at each of the 35 cut labels, the frame slots loaded before their next store on some path (`liveness.py --frame`, options in `tables.args`, raw output `tables_live.txt`) with the slots the cut names. No live slot is missing from a cut. The live slots no cut names are dead on purpose:
+
+| slot | why | live at |
+| --- | --- | --- |
+| `0x2c8` | the payload of the `None` in cell 0's odd pair (`(None, 0)`): never written; the cell loop loads both words of each `Option` (labels 374 to 391) and the `limb` closure uses the payload only under tag 1 | 203 to 1093 (at 60 and 152 it is `col`'s word, stated) |
+| `0x238` | the payload of the `None` in cell 8's even pair (`(16, None)`): as `0x2c8` | 0 to 1093 |
+| `0x4b8` | the payload of side 1's `missing = None` in its tuple: never written; side 1's step copies it to `0x68` (label 360) | 0 to 1093 |
+| `0x68` on side 1 | that copy: the closure loads both words of `missing` through its environment, the payload used only under tag 1 | the side-1 cuts (`HC`, `HD`, `CV`, `HV` with `s = 1`, `CC1`, `CM0` to `CM2`) |
+| `0x470..0x490`, `0x498..0x4b0` | side 0's and side 1's tuples once their side's step (labels 341 to 353) has read them: live only because the tool reads the whole window `sp + 0x470 + 40 s` for that indexed read | the cuts on a side past its step (`HS` with `s = 1`, every cell cut) |
+
+The cuts after the loops (1166 on) name every live slot.
+
+Rerun with the consolidated tool (`liveness.py` after K's `--cuts` mode was merged in): `tables_live.txt` and `tables_slots.txt` are unchanged. `tables` has an early-return epilogue (`sp += 0x600` and the return, listing lines 6006 to 6008, followed by the panic calls from label 2821 on), but `--frame` already took `sp` per path, and the consolidated tool takes it along control flow in every mode, so no slot was misplaced. The calls with no successor (panics) change no live set at these labels. The stated slots count a slot as stated only through its content (`getMem` of it, or a structural predicate such as `FormAtH`, `TabAt`, `FlushesAtH`, `OptUsizeAtH` over it), never through an address equation such as `r .x24 = sl sp 0x478`; under that rule every slot the comparison credits is stated by content, so nothing changes.
+
+Limits of the tool. An address mention in a cut is not checked by the tool against the content: the comparison above is what applies the content rule. Slots a callee reads through a pointer it is given are invisible to the pass except where `--arg` or `--obj` declare the bytes read (else the `ESC` window after a frame-pointer argument), and a pointer the forward pass loses (two paths storing different values, or a callee overwriting the slot holding it) makes the reads through it invisible.
+
+
+**Constant-size frees (rule 17, after the pause).** `liveness.py --frees deallocate` walks every path from each cut to the next and, at each call to `deallocate` whose size `a3` is a constant, follows the pointer `a1` back to the frame slot it was loaded from (in the walk, or by the cut's equation `r .xN = M.getMem (sl sp C)`): that buffer's `Vec` capacity word at `C - 8` must be pinned by the cut, because a representation (`FormAtH`'s `VecAtH`) leaves the capacity existential. Six frees of `0x28` bytes are found, all of a one-term `Form`'s terms' buffer: 1052 (`CC0`: `constant(GEN)` at `0x538`), 590 and 875 (`CC1`: `constant(GEN)` at `0x538`), 1089 from 894 (`CC1`: the address at `0x550`), 754 (`CM1`: `prod(flag, count, 1)` at `0x538`), 822 (`CM2`: `prod(flag, count, 0)` at `0x538`); no constant-size free is unattributed. The four cuts pin those words to 1 (`M.getMem (sl sp 0x538) = 1#64`, and for `CC1` also `0x550`). The monomials' frees and side 0's address (1059 to 1092) take their sizes from the capacity words, so they need no pin. Output and its mutation (the pins dropped: 7 gaps, rc 1): `contract-fuzz/liveness/tables_frees.txt`.
+
+## 11. Parts over existing contracts only (wave L3, checked against the frozen cuts)
+
+The review's list (T2, T4, T5, T7, T9, T11 to T13, T15, T19 to T23, T27 to T29, T32) used section 6's numbering. Against section 9's frozen cuts and section 5's call sites, a part calls no L2 or L3 function (`state_derived` 37, 1400, 2075, 2509; `bytecode` 202, 1506, 2147, 2611; `counted` 573, 858, 1035; `memory` 2173; `memory_cols` 1520, 2161, 2187, 2626, 2641, 2655; closure 3 387, 395; `flushes_arith` 1310, 1346) exactly when no such site lies in its labels. Those parts, which can be proved now over `ColC`, `ProdC`, `AddScaledC`, `EPowC`, `MemsetGH`, `KeccakFC`, the allocator's sites and the drop sites:
+
+| part | labels | from, to | callees |
+| --- | --- | --- | --- |
+| T2 | 60 to 151 | `C60`, `C152` | `ColC` ×8 |
+| T4 | 203 to 339 | `C203`, `HS 0` | none |
+| T5 | 340 to 368 | `HS s`, `HC s 0` | none |
+| step | 366 to 368, 337 to 339 | `HD s c`; `HC s (c + 1)`, `HS (s + 1)` or `CX` | none |
+| T7 | 410 to 460, 895 to 954 | `CV 0 c`, `CA0 c` | aff, `EPowC`, `ProdC` |
+| T9a | 1036 to 1092 | `CC0 c`, `HV 0 c` | dealloc |
+| T9b | 1093 to 1165 | `HV s c`, `HD s c` | dealloc |
+| T11 | 574 to 598 (from 574, `c = 0`) or 859 to 880 (from 859), then 881 to 894, 1088 to 1092 | `CC1 c`, `HV 1 c` | dealloc |
+| T12 | 410, 599 to 680 | `CV 1 c` (`c > 0`), `CM0 c` | aff, `EPowC` |
+| T13a | 681 to 737 | `CM0 c`, `CM1 c` | aff, `AddScaledC`, dealloc |
+| T13b | 738 to 805 | `CM1 c`, `CM2 c` | aff, `AddScaledC`, dealloc |
+| T15 | 1166 to 1291 | `CX`, `CP` | aff, `MemsetGH` ×2, `KeccakFC` |
+| T19 to T22 | 1564 to 1936 | `CS2`; `CD0 1`, `CD0 3`, `CD0 5`; `CD1` | `ColC`, `ProdC`, `AddScaledC`, drops |
+| T26 | 2200 to 2302 | `CD2` (2200), `CD5` | drops, aff, `MemsetGH` |
+| T27 | 2303 to 2356 | `CD5`, `CJ1` | `ProdC` ×2, `AddScaledC`, drop |
+| T28 | 2357 to 2457 | `CJ1`, `CJ2` | `ColC`, `ProdC` ×2, `AddScaledC`, drops |
+| T32 | 2686 to 2820 | `CJ5`, `CR` | none (`halt` is the allocation sites' stop, in no part here) |
+
+Differences from the review's list: its T23 and T29 are, in the frozen numbering, 1937 to 2075 and 2458 to 2537, which call `state_derived` (2075, 2509), so they wait; T26 (2200 to 2302) and the loop step (366 to 368, 337 to 339) call nothing of L2 and are added. Waiting for L2 and L3: T1, T3, T6, T8, T10, T14, T16, T17, T18, T23, T24, T25, T29, T30, T31.
+
+## 12. The L2 and L3 callees: what each contract must give `tables`
+
+None is frozen (`status.md` rows 111 to 117). `Flushes` is `{ push, pull : Vec<Vec<Form>> }` (two 24-byte headers, 24-byte elements); a `Form` is `Vec<(Vec<usize>, E)>` (40-byte terms, each with a monomial buffer of `8 d` bytes for degree `d`, none for a constant). Every method below ends in `pair`, which pushes one side vector onto `push` and one onto `pull`: two `Vec::push`es, each regrowing (`do_reserve`, to `max (2 len, 4)` elements) exactly when `cap = len`.
+
+| function (`layout.rs`) | sites in `tables` (calls per run) | arguments and ownership | allocations per call |
+| --- | --- | --- | --- |
+| `Flushes::state_derived(pc, fp, npc, nfp)` (`state_step` inlines into it) | 37, 1400, 2075, 2509 (4) | `&mut Flushes` (owned blocks grow), `npc`, `nfp` moved (consumed into the push side) | `constant` ×2, `col` ×2, two side vectors of 3 forms, the two regrowths |
+| `Flushes::counted(prefix, counter, count, suffix)` (and `memory`, `memory_if` inlined into it) | 573, 858, 1035 (26: one a cell) | `&mut Flushes`, `prefix: &[Form; 2]` and `suffix: &[Form]` borrowed (`suffix` the `values` at `0x508`, length 2), `counter` moved and dropped after its clone | two side vectors of `3 + |suffix|` forms, clones of `prefix` and `suffix` (twice each) and of `counter`, `col(count, 0)`, the regrowths; frees `counter`'s blocks |
+| `Flushes::bytecode(pc, count, opcode, operands)` | 202, 1506, 2147, 2611 (4) | `&mut Flushes`, `operands: Vec<Form>` moved (consumed: its blocks freed after the concat's clones) | `constant(g^opcode)`, the suffix vector `1 + n` forms with the operands' clones, `constant(SEP_BYTECODE)`, `col(pc, 0)`, `col(count, 1)`, then `counted`'s; frees the operands, the suffix and the prefix |
+| `Flushes::memory(address, count, values)` | 2173 (1) | `&mut Flushes`, `address` moved, `values: &[Form; 2]` borrowed | `constant(SEP_MEM)`, `col(count, 1)`, then `counted`'s; frees `address` and the prefix |
+| `Flushes::memory_cols(address, count, columns)` | 1520, 2161, 2187, 2626, 2641, 2655 (6) | `&mut Flushes`, `address` moved, `columns` a `.rodata` slice | the two `values` forms (`col` or `constant(ZERO)`), then `memory`'s; frees them |
+| `flushes_keccak`'s closure 3 (`layout_limb`) | 387, 395 (52: two a cell) | the lane indices and flag by value, the result `Form` out (`a0`) | a `Form` of at most three terms (`col`, two `prod`s) and their buffers, or one term; temporaries of `Form::sum` |
+| `flushes_arith(opcode, multiply)` (L3) | 1310, 1346 (2) | the result `Flushes` out (`a0`) | a whole table's flushes from `Flushes::default()` (its own `state_step`, `bytecode`, `memory_cols` and product lanes) |
+
+**`P` and `D` each needs.** For every method, the peak and the drift are a function of the arguments' shapes, which the cuts pin (`FlushesAtH`'s `len` of `push` and `pull`, each argument `Form`'s terms and degrees by `FormAtH`), and never of a capacity the cuts leave existential: the regrowth is charged by the two cases, `cap = len` (one buffer of `alignSize (24 · max (2 len, 4))` bytes, the old one freed) and `cap > len` (none), bounded by the first. The drift is the side vectors and their forms (retained in `push` and `pull`), plus at most the regrowth, minus the consumed arguments' blocks (`counter`, `operands`, `address`); as an upper bound, peak and drift may be stated equal, as `addScaledP` does. The posts must be exact about the live set (`live' ~ bufs ++ live.diff own`, `own` the consumed arguments' blocks and, on a regrowth, the old `push`/`pull` buffer), keep `&mut Flushes` under `HdrH` at a stack slot (`sp + 0x4c0`, `0x120` or `0x538` of `tables`' frame), and give the new `FlushesAtH` with lengths `len + 1`. The longest `Flushes` built is `KECCAK`'s, 28 pairs, so every regrowth is to at most 32 elements (768 bytes).
+
+**`tablesP = 2^18` against them.** The fuzz's charge for a whole `tables` call (every allocation `alignSize`d, frees not credited, L1's and L2's callees and the inlined allocations together) is the same on every input, 97,168 bytes; `2^18` is 262,144. The L2 contracts' constants, stated as the sums of their allocations' `alignSize`s with the regrowth bound above, charge each call at most what it allocates plus one regrowth of at most 768 bytes on each side, so the composition's sum stays within a small multiple of the measured charge as long as each L2 `P` is stated per call (a function of the pinned lengths and term counts), not as a loose per-function constant. That is the condition for freezing `tablesP` before L2: L2's freeze states `P` from the allocations, and its review checks the per-site sum against `tablesP`.
