@@ -80,6 +80,53 @@ Evidence:
 - Both lemmas build with rc 0. Axioms: `[propext, Classical.choice, Quot.sound]`.
 - Twins: `VerifyBusBalanceC`'s pre twin has the field `bytecode_len`, and `EvaluateC.pre` checks the length too. Both are vacuous by construction, because the twin's `len` is the 64-bit header word. The coordinator accepted `evaluate_len_cex` as the unit check in place of a mutation.
 
+### `TableSumcheckPre` keeps the inputs apart from the transcript (coordinator's decision)
+
+The TableSumcheckC worker found the contract false as frozen and stopped before writing any proof.
+
+Why it was false:
+- `TableSumcheckPre` kept the input slices only by `KeptH`. `KeptH` excludes the call's generic writes (its stack below `sp`, the free heap) but not its `Out` region, the transcript's 360 bytes.
+- `TranscSlotPre` keeps apart from the transcript only the slot and the proof's blocks. So an input on the caller's stack could lie inside the transcript.
+- `sumcheck` and `next_scalars` write the transcript (the sponge at offset 0, `stream_offset` at 336). The code reads its inputs again afterwards:
+  - the heights at labels 1057 and 1101;
+  - `equality_point` at 308 to 316;
+  - the opcodes at 1124, 1129 and 1240;
+  - the bus forms from 1292;
+  - the powers inside `dot`;
+  - stack word 0 at 303.
+
+The counterexample, worked out by hand (not kernel-checked):
+- The inputs: one table (opcode 0), the point of length 1, and `heights = [1]` with its pointer at `trAddr + 336`, where `t.streamOffset = 1`. The transcript is unchecked, the stream long enough, and the sponge holds no ground challenge.
+- `sumcheck` (one round, count 4) reads three scalars, so the re-read height is 4.
+- At label 1103 the point's length 1 is below it, so the code jumps to 1536 and calls `slice_index_fail` (1542).
+- The run stops with `Room` and with `¬ TableSumcheckFail`, which `ContractXTH` forbids.
+
+The machine run of this state confirms it: `fuzz_b2.py ts_alias`, below. Under the mutation that drops the new conjunct, the emulated run halts in `slice_index_fail` at label 1542 with room, and the harness flags the stop.
+
+The change: `TableSumcheckPre` gains one conjunct per input, in `BusR`'s form (`Apart`, `Spec/Transcript/Repr.lean`), apart from `trAddr`'s `Transcript.byteSize` bytes:
+- the four stack words (`Apart (regs .x2) 32 ..`);
+- `tables = [] ∨ ..` (the tables' `80 · |tables|` bytes);
+- the heights;
+- the bus forms' headers;
+- every block of every bus form's `FormsAtH`;
+- `cps`, `fps` and `eqp`, each `xs = [] ∨ ..`.
+
+`walk` can supply them: Rust's `&mut Transcript` aliases nothing, and at `walk` the inputs are in the layout's heap blocks or `walk`'s frame, apart from `walk`'s transcript.
+
+The slot needs no `Apart` against the inputs. Checked on the listing:
+- The slot is written at the three `Err` stores (labels 124 to 127, 1378 to 1382, 1439 to 1443) and on the `Ok` path after the last input read.
+- After each `Err` store the code only frees and returns. It reads the frame, the allocator's static (`s6`, `s3`, `s0` at 1390, 1430, 1492, 1505) and the rows' new blocks (1457 to 1470, through `sp + 0x1c8`), never an input.
+- `TranscSlotPre`, `SlotH` and freshness keep the slot apart from all of those.
+
+The cross-track audit (`scratchpad/review/audit-transcript-alias.md`) found no other contract with this gap.
+
+Evidence (from `formal/rv64mc`):
+- `lake build Rv64mcFaithful.ProofF.Bus.TableSumcheck.Defs Rv64mcFaithful.ProofF.Bus.Obligations.Defs`: rc 0.
+- Twins: `contracts/bus_b2.py`'s `TableSumcheckC.pre` checks each new conjunct with its own message. The mutation `b2-ts-apart` drops the heights' check.
+- `fuzz_b2.py ../../../out/genF.elf ts_alias 20 9751`: the `Pre` twin refuses all 20 constructed states (`run_fuzz_b2_ts_alias_9751.log`).
+- With `b2-ts-apart`, all 20 runs halt with room where the Model fails nowhere: 20 failures, `stop halt2 room` (`run_fuzz_b2_ts_alias_mutation_b2-ts-apart_9751.log`).
+- `capture_b2.py --contracts table_sumcheck --flips 1 --seed 9752 --jobs 8` over the 36 input files: 72 runs, 21 calls, 0 failures, `Pre` failures 0 (`run_capture_b2_ts_apart_9752.log`): every real call meets the new conjuncts.
+
 ## Proofs at the image
 
 Every image theorem below carries the axiom pin `propext, Classical.choice, Quot.sound` (`#guard_msgs in #print axioms`), and its module built with rc 0 on the commit named. Heartbeats are measured with `set_option Elab.async false in #count_heartbeats in` on a scratch copy; every executor-run declaration is under 1M.

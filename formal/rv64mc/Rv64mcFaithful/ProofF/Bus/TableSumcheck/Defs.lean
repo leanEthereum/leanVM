@@ -32,7 +32,8 @@
   (`UsizeSliceH`), the bus forms (`FormsAtH`, L's, each block in use and 8-aligned), the three `E` slices
   (`ESliceH`). The tables and the bus forms also readable where they are placed (`ReadAtH`: on the caller's stack or
   inside one block in use; review R1-1, `KeptH` alone places no byte in a window), and the four stack words below
-  the stack's top.
+  the stack's top. Each input slice, each bus form's blocks, and the four stack words apart from the transcript
+  (`Apart`, as `BusR`'s): `sumcheck` and `next_scalars` write it, and the code reads the inputs again after them.
 
   **`Post`.** No panic; where `tableSumcheckRust` gives `(rows, t')`, `Ok` with a `Vec<(Vec<E>, Vec<E>)>` of `rows`
   (`RowsAtH`) owning new blocks, the live set those blocks and the entry's, the transcript `t'` at the same address
@@ -54,6 +55,7 @@ namespace Rv64mc.ProofF.Bus.TableSumcheck
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared Rv64mc.ProofF.Bus.Pending
 open Rv64mc.ProofF.Shared.Contracts (ESliceH)
+open Rv64mc.Spec.Transcript (Apart)
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 /-- The stack word `k` at entry: the arguments past the registers. -/
@@ -157,7 +159,25 @@ def TableSumcheckPre (env : EnvH) (tables : List Model.TableRust) (heights : Lis
     -- the bounds the layout gives
     heights.length ≤ tables.length ∧ maxHeight heights ≤ eqp.length ∧
     (tables.map (·.nConstraints)).sum ≤ cps.length ∧
-    GenF.Layouts.OptionE.byteSize * maxHeight heights ≤ 2 ^ 63 - 1
+    GenF.Layouts.OptionE.byteSize * maxHeight heights ≤ 2 ^ 63 - 1 ∧
+    -- every input apart from the transcript, which `sumcheck` and `next_scalars` write before the inputs are read
+    -- again (`BusR`'s apartness; the slot is written after the last read)
+    Apart (regs .x2) 32 (trAddr regs m) GenF.Layouts.Transcript.byteSize ∧
+    (tables = [] ∨ Apart (regs .x11) (GenF.Layouts.Table.byteSize * tables.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize) ∧
+    (heights = [] ∨ Apart (regs .x13) (usizeBytes * heights.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize) ∧
+    (busForms = [] ∨ Apart (regs .x15) (GenF.Layouts.Vec.byteSize * busForms.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize) ∧
+    (∀ k (h : k < busForms.length), ∀ bk,
+      FormsAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.Vec.byteSize * k)) busForms[k] bk →
+        ∀ b ∈ bk, Apart (BitVec.ofNat 64 b.addr) b.size (trAddr regs m) GenF.Layouts.Transcript.byteSize) ∧
+    (cps = [] ∨ Apart (regs .x17) (GenF.Layouts.E.byteSize * cps.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize) ∧
+    (fps = [] ∨ Apart (regs .x29) (GenF.Layouts.E.byteSize * fps.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize) ∧
+    (eqp = [] ∨ Apart (regs .x31) (GenF.Layouts.E.byteSize * eqp.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize)
 
 /-- **The postcondition**: no panic; the Model's rows at the slot (new blocks) and its transcript, or `Err` and the
 live set as it was. -/

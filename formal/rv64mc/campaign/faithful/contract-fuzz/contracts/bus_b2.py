@@ -11,7 +11,8 @@
 # drop's blocks, `b2-bl-first` leaves `tables`' buffer out of `BusLayout`'s, `b2-sides-all` counts the tuples before
 # `start` too, `b2-ts-rows` asks one row more, `b2-layout-P0` charges no peak, `b2-fe-cap` expects a capacity of four, `b2-ts-width` expects each table one
 # column wider, `b2-cap-off` expects each placement vector one slot more capacity, `b2-terms-cap`
-# expects the last row's terms capacities zero, as the clones', `b2-eval-cap` each row's evaluations one more.
+# expects the last row's terms capacities zero, as the clones', `b2-eval-cap` each row's evaluations one more,
+# `b2-ts-apart` drops `TableSumcheckPre`'s heights-apart-from-the-transcript conjunct.
 from contracts.common import Contract, MUT, STACKTOP, BOT, TOP, stop_exact, stop_fail, read_ok, in_window
 from contracts.field import e_mul
 from llff import align_size
@@ -716,6 +717,24 @@ class TableSumcheckC(Contract):
         if not (len(hs) <= len(ops) and max(hs, default=0) <= a['en'] and
                 sum(N_CONSTRAINTS[o] for o in ops) <= a['cn']):
             return 'layout bounds'
+        tr = a['tr']
+
+        def apart(p, n):
+            return n == 0 or p + n <= tr or tr + 360 <= p
+        if not apart(c.sp, 32):
+            return 'stack words apart from the transcript'
+        if not apart(a['tp'], 80 * a['tn']):
+            return 'tables apart from the transcript'
+        if not (apart(a['hp'], 8 * a['hn']) or 'b2-ts-apart' in MUT):
+            return 'heights apart from the transcript'
+        if not apart(a['fp'], 24 * a['fn']):
+            return 'forms apart from the transcript'
+        for k in range(a['fn']):
+            if not all(apart(b[0], b[1]) for b in forms_blocks(c, a['fp'] + 24 * k)):
+                return 'form blocks apart from the transcript'
+        for p, n in ((a['cp'], a['cn']), (a['pp'], a['pn']), (a['ep'], a['en'])):
+            if not apart(p, 16 * n):
+                return 'E slice apart from the transcript'
         return None
 
     def snap(self, c):

@@ -10,7 +10,7 @@
 #   python3 -I fuzz_b2.py ELF MODE N SEED [MUTATION]
 #
 # MODE: from_elem_form, from_elem_forms, bus_layout, framework, selectors, drop_claims, drop_bus_layout, drop_sides,
-# evaluate. MUTATION: `stop-loose` accepts no stop, `post-off` perturbs each reference, `frame-tight` drops `Out` from
+# evaluate, ts_alias (`table_sumcheck` with its heights on the transcript's cursor: the `Pre` twin must refuse it). MUTATION: `stop-loose` accepts no stop, `post-off` perturbs each reference, `frame-tight` drops `Out` from
 # the write set, `P-low` lowers each peak by 16 (a call with exactly that much room then stops where the Lean
 # contract would forbid it), and a `b2-...` mutation of `contracts/bus_b2.py` switches that reference's mutation on.
 import sys, os, random
@@ -507,7 +507,53 @@ def t_evaluate():
     bump('ok %s' % kind)
 
 
-T = {'from_elem_form': t_from_elem_form, 'from_elem_forms': t_from_elem_forms, 'bus_layout': t_bus_layout,
+# ---- table_sumcheck with its heights inside the transcript ----
+def t_ts_alias():
+    """`TableSumcheckPre`'s apartness (review of wave B2's proof): one table (opcode 0, no constraints), the point of
+    length 1, and the heights slice `[1]` placed on the transcript's `stream_offset` word (offset 336), equal to 1.
+    `sumcheck` (one round, count 4) reads three scalars, so the re-read height is 4 and the code stops at
+    `slice_index_fail` with room, while the Model fails nowhere (the stream holds enough scalars, the sponge no
+    ground challenge, the transcript is unchecked, so no row and no terminal runs before the stop). The `Pre` twin
+    must refuse the state; with `b2-ts-apart` it accepts it and the stop is flagged."""
+    E.reset()
+    ns = rng.choice([4, 6, 8])
+    sizes = [80, 16, 48, 16 * ns]
+    holes, live, (tp, ep, qp, sp_) = heap(sizes)
+    put(holes, live)
+    E.poke(tp + 72, 0)
+    poke_e(ep, rand_e())
+    for j in range(ns):
+        poke_e(sp_ + 16 * j, rand_e())
+    E.poke(qp, ns); E.poke(qp + 8, sp_); E.poke(qp + 16, ns)
+    E.poke(qp + 24, 0); E.poke(qp + 32, 8); E.poke(qp + 40, 0)
+    tr = SP + 0x400
+    for k in range(0, 360, 8):
+        E.poke(tr + k, 0)
+    E.poke(tr + 328, qp)
+    E.poke(tr + 336, 1)
+    slot = SP + 0x100
+    t = rand_e()
+    stack = (1, t[0], t[1], tr)
+    for k, v in enumerate(stack):
+        E.poke(SP + 8 * k, v)
+    regs = [0] * 32
+    regs[10:18] = [slot, tp, 1, tr + 336, 1, 8, 0, 8]
+    regs[28:32] = [0, 8, 0, ep]
+    con = B.TableSumcheckC()
+    c = C(regs, live)
+    why = con.pre(c)
+    if why:
+        if why == 'heights apart from the transcript':
+            return bump('pre refuses heights on the transcript')
+        return fail('pre', why)
+    c.data = con.snap(c)
+    P = con.P(c)
+    r = go(F[ENTRY['table_sumcheck']], [regs[k] for k in (10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31)], stack)
+    check('ts-alias', holes, live, lambda a: slot <= a < slot + 24 or tr <= a < tr + 360, [], P, P, False, r)
+    bump('ran %s' % r)
+
+
+T = {'ts_alias': t_ts_alias, 'from_elem_form': t_from_elem_form, 'from_elem_forms': t_from_elem_forms, 'bus_layout': t_bus_layout,
      'framework': t_framework, 'selectors': t_selectors, 'evaluate': t_evaluate,
      'drop_claims': lambda: t_drop('drop_claims'), 'drop_bus_layout': lambda: t_drop('drop_bus_layout'),
      'drop_sides': lambda: t_drop('drop_sides')}
