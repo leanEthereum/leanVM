@@ -6,14 +6,16 @@
   label, the frame's `sp` and saves, `sret`'s slot, the callee-saved registers the rest of the function reads, the
   frame slots it reads, the ghost heap (the entry's live set and the blocks of the values built so far, each value's
   representation at its place, `Shared/Repr/Layout.lean`), and the Model's value built so far, a prefix of
-  `Model.tablesRust`'s computation (`flushesKeccakRust`'s here).
+  `Model.tablesRust`'s computation.
 
   Frozen here: the entry (`TablesPre`, under `Fx`), `C60` (after label 59), `C152`, `C203`, the side loop's head
   `HS` (label 340), the cell loop's head `HC` (label 369), a cell's end `HD` (label 366), the cuts inside a cell
   (`CV` at 410, `CA0` at 955, `CC0` at 1036, `CC1` at 574 and 859, `CM0` at 681, `CM1` at 738, `CM2` at 806, `HV`
-  at 1093), the loops' exit `CX` (label 1166) and `KECCAK`'s table built, `CP` (label 1292). Where these differ from
-  the map's section 6 (the loop heads, one cut at the arm dispatch, no cut inside a value, T9 cut at 1093),
-  `maps/tables.md` section 9 says why. The cuts after label 1292 (T16 to T32) are not frozen here.
+  at 1093), the loops' exit `CX` (label 1166) and `KECCAK`'s table built, `CP` (label 1292); then `CF` (1386, both
+  `flushes_arith`), `CS1` (1430), `CS2` (1564, `SET` built), `CD0` (1647, 1756, 1864: `store[0]`'s sum), `CD1`
+  (1937), `CD2` (2076, 2148, 2200: `DEREF`'s flushes beside `store`), `CD5` (2303, `DEREF` built), `CJ1` (2357),
+  `CJ2` (2458), `CJ3` (2538), `CJ4` (2627), `CJ5` (2686, every table built) and the return `CR` (2820). Where these
+  differ from the map's section 6, `maps/tables.md` section 9 says why.
 
   Every cut takes `D`, the bound on the ends of the blocks built since the entry and on the allocator's top, as an
   argument: the composition instantiates it with what the run has charged (every allocation `alignSize`d, the frees
@@ -26,11 +28,16 @@
   * `Fx`, `TablesPre`, `Saved`, `HeapAt`, `Base`, `Alc`, `OptUsizeAtH`, `LaneTabs`, `SideTup`, `SideSlots`
   * `TermBufH`, `Cell`, `Vals`, `EBufH`
   * `C60`, `C152`, `C203`, `HS`, `HC`, `HD`, `CV`, `CA0`, `CC0`, `CC1`, `CM0`, `CM1`, `CM2`, `HV`, `CX`, `CP`
+  * `tab`, `sOps`, `sF0`, `sF1`, `dGated`, `dS0`, `dS1`, `dPos0`, `dStore`, `dOps`, `dF0`, `dF1`, `jNpc`, `jNfp`,
+    `jOps`, `jF0`, `jF2`: the other tables' prefixes
+  * `TabAt`, `Kept`, `Fin3`, `OpBuf`, `FormRegH`, `StoreAt`, `Ops`
+  * `CF`, `CS1`, `CS2`, `CD0`, `CD1`, `CD2`, `CD5`, `CJ1`, `CJ2`, `CJ3`, `CJ4`, `CJ5`, `CR`
 
   ## Main results
 
   * `kfSide_two`, `kfCell_zero`, `kfCell_full`: the prefixes chain to `flushesKeccakRust`
   * `kfCell_succ`: one cell is `counted` of its prefix, address, counter, count and `values`
+  * `sF1_full`, `dF1_full`, `jF2_full`: the prefixes chain to `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Defs
@@ -374,5 +381,236 @@ def CP (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : 
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bF bp, Base env sp R0 m0 live τ D (bF ++ bp) r M g lv ∧ Alc r ∧
     FlushesAtH M (sl sp 0x30) flushesKeccakRust bF ∧ EBufH M (r .x19) (keccakPaddingRust.map Model.limbs) bp
+
+/-! ## The other tables' Model prefixes (`flushes_set`, `flushes_deref`, `flushes_jump`) -/
+
+/-- Table `k` of `tablesRust` (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`). -/
+def tab (k : Nat) : TableRust := tablesRust.getD k default
+
+/-- `flushes_set`'s operands. -/
+def sOps : List Form :=
+  [colRust SetCol.o 0, colRust (SetCol.k.getD 0 0) 0, colRust (SetCol.k.getD 1 0) 0, constantRust 0, constantRust 0]
+
+/-- `flushes_set` after `state_step`. -/
+def sF0 : Flushes := FlushesRust.stateStep {} SetCol.pc SetCol.fp
+
+/-- `flushes_set` after `bytecode`. -/
+def sF1 : Flushes := FlushesRust.bytecode sF0 SetCol.pc SetCol.cntBc 2 sOps
+
+/-- `flushes_deref`'s `gated(lane)`. -/
+def dGated (lane : Nat) : List Form :=
+  [colRust lane 0, prodRust DerefCol.fPc lane 0, prodRust DerefCol.fFp lane 0]
+
+/-- The summands of `store[0]`. -/
+def dS0 : List Form :=
+  dGated (DerefCol.v3.getD 0 0) ++ [prodRust DerefCol.fPc DerefCol.pc 2, prodRust DerefCol.fFp DerefCol.fp 0]
+
+/-- The summands of `store[1]`. -/
+def dS1 : List Form := dGated (DerefCol.v3.getD 1 0)
+
+/-- Where the code builds `dS0`'s summands (frame offsets). -/
+def dPos0 : List Nat := [0x120, 0x138, 0x150, 0x508, 0x520]
+
+/-- `flushes_deref`'s `store`. -/
+def dStore : List Form := [formSumRust dS0, formSumRust dS1]
+
+/-- `flushes_deref`'s operands. -/
+def dOps : List Form :=
+  [colRust DerefCol.o1 0, colRust DerefCol.o2 0, colRust DerefCol.o3 0, colRust DerefCol.fPc 0,
+    colRust DerefCol.fFp 0]
+
+/-- `flushes_deref` after `state_step`. -/
+def dF0 : Flushes := FlushesRust.stateStep {} DerefCol.pc DerefCol.fp
+
+/-- `flushes_deref` after `bytecode`. -/
+def dF1 : Flushes := FlushesRust.bytecode dF0 DerefCol.pc DerefCol.cntBc 3 dOps
+
+/-- `flushes_jump`'s `next_pc`. -/
+def jNpc : Form :=
+  addRust (addRust (prodRust JumpCol.b JumpCol.vPc 0) (prodRust JumpCol.b JumpCol.pc 1)) (colRust JumpCol.pc 1)
+
+/-- `flushes_jump`'s `next_fp`. -/
+def jNfp : Form :=
+  addRust (addRust (prodRust JumpCol.b JumpCol.vFp 0) (prodRust JumpCol.b JumpCol.fp 0)) (colRust JumpCol.fp 0)
+
+/-- `flushes_jump`'s operands. -/
+def jOps : List Form :=
+  [colRust JumpCol.oC 0, colRust JumpCol.oD 0, colRust JumpCol.oF 0, constantRust 0, constantRust 0]
+
+/-- `flushes_jump` after `state_derived`. -/
+def jF0 : Flushes := FlushesRust.stateDerived {} JumpCol.pc JumpCol.fp jNpc jNfp
+
+/-- `flushes_jump` after `bytecode` and the first `memory_cols`. -/
+def jF2 : Flushes :=
+  FlushesRust.memoryCols (FlushesRust.bytecode jF0 JumpCol.pc JumpCol.cntBc 4 jOps)
+    (prodRust JumpCol.fp JumpCol.oC 0) JumpCol.cntC [JumpCol.vCond]
+
+theorem sF1_full : FlushesRust.memoryCols sF1 (prodRust SetCol.fp SetCol.o 0) SetCol.cnt SetCol.k = flushesSetRust :=
+  rfl
+
+theorem dF1_full :
+    FlushesRust.memoryCols
+      (FlushesRust.memory (FlushesRust.memoryCols dF1 (prodRust DerefCol.fp DerefCol.o1 0) DerefCol.cntPtr
+        [DerefCol.ptr]) (prodRust DerefCol.ptr DerefCol.o2 0) DerefCol.cntTarget dStore)
+      (prodRust DerefCol.fp DerefCol.o3 0) DerefCol.cntLocal DerefCol.v3 = flushesDerefRust := rfl
+
+theorem jF2_full :
+    FlushesRust.memoryCols (FlushesRust.memoryCols jF2 (prodRust JumpCol.fp JumpCol.oD 0) JumpCol.cntD [JumpCol.vPc])
+      (prodRust JumpCol.fp JumpCol.oF 0) JumpCol.cntF [JumpCol.vFp] = flushesJumpRust := rfl
+
+/-! ## The finished tables (T16 to T32) -/
+
+/-- **A finished table** but its `Vec` headers: its flushes at `fa`, its padding row in the buffer at `pa`. -/
+def TabAt (M : MachineState) (fa pa : Word) (t : TableRust) (bs : List Hole) : Prop :=
+  ∃ b1 b2, FlushesAtH M fa t.flushes b1 ∧ EBufH M pa (t.padding.map Model.limbs) b2 ∧ bs = b1 ++ b2
+
+/-- **Kept from label 1305 to the end**: the result's buffer (`0x1e0` bytes, nothing in it yet) at `s5`, its block
+first in `bs`, and `KECCAK`'s table (flushes at `sp + 0x30`, padding at `s3`). -/
+def Kept (sp : Word) (r : Reg → Word) (M : MachineState) (bs : List Hole) : Prop :=
+  ∃ b bk, b.addr = (r .x21).toNat ∧ b.size = alignSize 0x1e0 ∧ (r .x21).toNat % 8 = 0 ∧
+    TabAt M (sl sp 0x30) (r .x19) (tab 5) bk ∧ bs = b :: bk
+
+/-- **`XOR`, `MUL`, `SET` finished** (from label 1560): flushes at `sp + 0x60`, `0x90`, `0xc0`, the paddings'
+pointers at `sp + 0x28`, `0x20`, `0x18`. -/
+def Fin3 (sp : Word) (M : MachineState) (bs : List Hole) : Prop :=
+  ∃ b0 b1 b2, TabAt M (sl sp 0x60) (M.getMem (sl sp 0x28)) (tab 0) b0 ∧
+    TabAt M (sl sp 0x90) (M.getMem (sl sp 0x20)) (tab 1) b1 ∧
+    TabAt M (sl sp 0xc0) (M.getMem (sl sp 0x18)) (tab 2) b2 ∧ bs = b0 ++ b1 ++ b2
+
+/-- **An operands' buffer, nothing in it yet**: one block of `alignSize 0x78` bytes at `p` (five `Form`s). -/
+def OpBuf (p : Word) (b : Hole) : Prop := b.addr = p.toNat ∧ b.size = alignSize 0x78 ∧ p.toNat % 8 = 0
+
+/-- **After both `flushes_arith`** (label 1386, T16's end): `XOR`'s and `MUL`'s tables, their paddings in `s8`,
+`s9`; `Flushes::default()` at `sp + 0x120` (`SET`'s); `s7 = sp + 0x520`. -/
+def CF (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK b0 b1, Base env sp R0 m0 live τ D (bK ++ b0 ++ b1) r M g lv ∧ Alc r ∧ r .x23 = sl sp 0x520 ∧
+    Kept sp r M bK ∧ TabAt M (sl sp 0x60) (r .x24) (tab 0) b0 ∧ TabAt M (sl sp 0x90) (r .x25) (tab 1) b1 ∧
+    FlushesAtH M (sl sp 0x120) {} []
+
+/-- **`SET`'s `state_step` and three operands** (label 1430, T17's end): `sF0` at `sp + 0x120`, the operands'
+buffer at `s4`, `col(O, 0)`, `col(K[0], 0)`, `col(K[1], 0)` at `sp + 0x4c0`, `0x508`, `0x538`. -/
+def CS1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK b0 b1 bF ob c0 c1 c2, Base env sp R0 m0 live τ D (bK ++ b0 ++ b1 ++ bF ++ [ob] ++ c0 ++ c1 ++ c2) r M g lv ∧
+    Alc r ∧ r .x23 = sl sp 0x520 ∧ Kept sp r M bK ∧ TabAt M (sl sp 0x60) (r .x24) (tab 0) b0 ∧
+    TabAt M (sl sp 0x90) (r .x25) (tab 1) b1 ∧ FlushesAtH M (sl sp 0x120) sF0 bF ∧ OpBuf (r .x20) ob ∧
+    FormAtH M (sl sp 0x4c0) (sOps.getD 0 {}) c0 ∧ FormAtH M (sl sp 0x508) (sOps.getD 1 {}) c1 ∧
+    FormAtH M (sl sp 0x538) (sOps.getD 2 {}) c2
+
+/-- **`SET`'s table built** (label 1564, T18's end): `Fin3`; `s2 = 8`, `s7 = sp + 0x520`. -/
+def CS2 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT, Base env sp R0 m0 live τ D (bK ++ bT) r M g lv ∧ Alc r ∧ r .x18 = 8#64 ∧ r .x23 = sl sp 0x520 ∧
+    Kept sp r M bK ∧ Fin3 sp M bT
+
+/-- **`store[0]`'s sum after `k` summands** (`k = 1`, `3`, `5`: labels 1647, 1756, 1864; T19's to T21's ends): the
+accumulator at `sp + 0x460`, the summands left at their `dPos0` slots; `s8 = sp + 0x478` (the operand's slot). -/
+def CD0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (k : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  (k = 1 ∨ k = 3 ∨ k = 5) ∧ ∃ (bK bT bA : List Hole) (ebs : List (List Hole)),
+    Base env sp R0 m0 live τ D (bK ++ bT ++ bA ++ ebs.flatten) r M g lv ∧ Alc r ∧ r .x24 = sl sp 0x478 ∧
+    (k = 1 → r .x25 = sl sp 0x150 ∧ r .x26 = sl sp 0x138) ∧
+    (k = 3 → r .x22 = sl sp 0x520) ∧ Kept sp r M bK ∧ Fin3 sp M bT ∧
+    FormAtH M (sl sp 0x460) (formSumRust (dS0.take k)) bA ∧ ebs.length = 5 - k ∧
+    ∀ j (h : j < ebs.length), FormAtH M (sl sp (dPos0.getD (k + j) 0)) (dS0.getD (k + j) {}) ebs[j]
+
+/-- **A `Form` whose `terms` header `(cap, ptr, len)` is in registers**: `VecAtH`'s facts with the header given. -/
+def FormRegH (M : MachineState) (cap ptr len : Word) (f : Form) (bs : List Hole) : Prop :=
+  ∃ (c : Nat) (buf : List Hole) (ebs : List (List Hole)), cap = BitVec.ofNat 64 c ∧
+    len = BitVec.ofNat 64 f.terms.length ∧ f.terms.length ≤ c ∧ c < 2 ^ 64 ∧
+    ptr.toNat + GenF.Layouts.VecUsizeE.byteSize * c < 2 ^ 64 ∧ BufH ptr (GenF.Layouts.VecUsizeE.byteSize * c) buf ∧
+    ebs.length = f.terms.length ∧
+    (∀ k (h : k < f.terms.length) (h' : k < ebs.length),
+      TermAtH M (ptr + BitVec.ofNat 64 (GenF.Layouts.VecUsizeE.byteSize * k)) f.terms[k] ebs[k]) ∧
+    bs = buf ++ ebs.flatten
+
+/-- **`store[1]`'s first summand added** (label 1937, T22's end): `store[0]` in `s11`, `s4`, `s6` (`cap`, `ptr`,
+`len`), the accumulator at `sp + 0x538`, `prod(F_PC, V3[1], 0)` and `prod(F_FP, V3[1], 0)` at `sp + 0x478` (`s8`)
+and `0x490` (`s9`). -/
+def CD1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b0 bA e1 e2, Base env sp R0 m0 live τ D (bK ++ bT ++ b0 ++ bA ++ e1 ++ e2) r M g lv ∧ Alc r ∧
+    r .x24 = sl sp 0x478 ∧ r .x25 = sl sp 0x490 ∧ Kept sp r M bK ∧ Fin3 sp M bT ∧
+    FormRegH M (r .x27) (r .x20) (r .x22) (formSumRust dS0) b0 ∧
+    FormAtH M (sl sp 0x538) (formSumRust (dS1.take 1)) bA ∧ FormAtH M (sl sp 0x478) (dS1.getD 1 {}) e1 ∧
+    FormAtH M (sl sp 0x490) (dS1.getD 2 {}) e2
+
+/-- **`store` at `sp + 0x4c0`** (two `Form`s), its headers also in `s11`, `s4`, `s6` and `s9`, `s2`, `s10` (the
+copies the drop at 2200 reads). -/
+def StoreAt (sp : Word) (r : Reg → Word) (M : MachineState) (bs : List Hole) : Prop :=
+  ∃ b0 b1, FormAtH M (sl sp 0x4c0) (dStore.getD 0 {}) b0 ∧ FormAtH M (sl sp 0x4d8) (dStore.getD 1 {}) b1 ∧
+    bs = b0 ++ b1 ∧ r .x27 = M.getMem (sl sp 0x4c0) ∧ r .x20 = M.getMem (sl sp 0x4c8) ∧
+    r .x22 = M.getMem (sl sp 0x4d0) ∧ r .x25 = M.getMem (sl sp 0x4d8) ∧ r .x18 = M.getMem (sl sp 0x4e0) ∧
+    r .x26 = M.getMem (sl sp 0x4e8)
+
+/-- **`DEREF`'s flushes `f` at `a`, `store` beside them** (labels 2076, 2148, 2200: T24's to T26's ends, with
+`f = dF0` at `sp + 0x538`, `dF1` at `sp + 0x538`, `flushesDerefRust` at `sp + 0xf0`). -/
+def CD2 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (a : Nat)
+    (f : Flushes) (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT bS bF, Base env sp R0 m0 live τ D (bK ++ bT ++ bS ++ bF) r M g lv ∧ Alc r ∧ Kept sp r M bK ∧
+    Fin3 sp M bT ∧ StoreAt sp r M bS ∧ FlushesAtH M (sl sp a) f bF
+
+/-- **`DEREF`'s table built** (label 2303, T27's end): its flushes at `sp + 0x538`, its padding at `s2`;
+`Flushes::default()` at `sp + 0x120` (`JUMP`'s). -/
+def CD5 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b3, Base env sp R0 m0 live τ D (bK ++ bT ++ b3) r M g lv ∧ Alc r ∧ Kept sp r M bK ∧ Fin3 sp M bT ∧
+    TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧ FlushesAtH M (sl sp 0x120) {} []
+
+/-- **`next_pc`'s first `+`** (label 2357, T28's end): `prod(B, V_PC, 0) + prod(B, PC, 1)` at `sp + 0x568`. -/
+def CJ1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b3 bn, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ bn) r M g lv ∧ Alc r ∧ Kept sp r M bK ∧
+    Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧ FlushesAtH M (sl sp 0x120) {} [] ∧
+    FormAtH M (sl sp 0x568) (addRust (prodRust JumpCol.b JumpCol.vPc 0) (prodRust JumpCol.b JumpCol.pc 1)) bn
+
+/-- **`next_pc` built, `next_fp`'s first `+`** (label 2458, T29's end): `jNpc` at `sp + 0x568`,
+`prod(B, V_FP, 0) + prod(B, FP, 0)` at `sp + 0x580`. -/
+def CJ2 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b3 bn bf, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ bn ++ bf) r M g lv ∧ Alc r ∧ Kept sp r M bK ∧
+    Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧ FlushesAtH M (sl sp 0x120) {} [] ∧
+    FormAtH M (sl sp 0x568) jNpc bn ∧
+    FormAtH M (sl sp 0x580) (addRust (prodRust JumpCol.b JumpCol.vFp 0) (prodRust JumpCol.b JumpCol.fp 0)) bf
+
+/-- **`JUMP`'s `state_derived` and three operands** (label 2538, T30's end): `jF0` at `sp + 0x120`, the operands'
+buffer at `s6`, `col(O_C, 0)`, `col(O_D, 0)`, `col(O_F, 0)` at `sp + 0xf0`, `0x4c0`, `0x508`. -/
+def CJ3 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b3 bF ob c0 c1 c2, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ bF ++ [ob] ++ c0 ++ c1 ++ c2) r M g lv ∧
+    Alc r ∧ Kept sp r M bK ∧ Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧
+    FlushesAtH M (sl sp 0x120) jF0 bF ∧ OpBuf (r .x22) ob ∧ FormAtH M (sl sp 0xf0) (jOps.getD 0 {}) c0 ∧
+    FormAtH M (sl sp 0x4c0) (jOps.getD 1 {}) c1 ∧ FormAtH M (sl sp 0x508) (jOps.getD 2 {}) c2
+
+/-- The opcodes the epilogue stores: `MUL`'s `1` in `s9`, `SET`'s `2` in `s10`, `JUMP`'s `4` in `s6`, `KECCAK`'s
+`5` in `s4`. -/
+def Ops (r : Reg → Word) : Prop := r .x25 = 1#64 ∧ r .x26 = 2#64 ∧ r .x22 = 4#64 ∧ r .x20 = 5#64
+
+/-- **`JUMP` after `bytecode` and the first `memory_cols`** (label 2627, T31a's end): `jF2` at `sp + 0x120`. -/
+def CJ4 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b3 bF, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ bF) r M g lv ∧ Alc r ∧ Ops r ∧ Kept sp r M bK ∧
+    Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧ FlushesAtH M (sl sp 0x120) jF2 bF
+
+/-- **Every table built** (label 2686, T31b's end): `JUMP`'s flushes at `sp + 0x460`, its padding at `s0` (the
+allocator's registers are dead); `DEREF`'s `3` in `s8`. -/
+def CJ5 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bK bT b3 b4, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ b4) r M g lv ∧ Ops r ∧ r .x24 = 3#64 ∧
+    Kept sp r M bK ∧ Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧
+    TabAt M (sl sp 0x460) (r .x8) (tab 4) b4
+
+/-- **The return** (label 2820, T32's end): `tablesRust` in the `Vec<Table>` at `sret`, owning the blocks built;
+`sp`, `ra` and the callee-saved registers restored; memory written only where `StepW` allows or in `sret`'s header
+(the contract's `Out`). -/
+def CR (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
+    (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
+  ∃ bs, r .x2 = sp + 0x600#64 ∧ (∀ x ∈ [Reg.x1, .x8, .x9, .x18, .x19, .x20, .x21, .x22, .x23, .x24, .x25, .x26, .x27],
+      r x = R0 x) ∧ HeapAt env live τ D bs M g lv ∧
+    VecAtH GenF.Layouts.Table.byteSize TableAtH M (R0 .x10) tablesRust bs ∧
+    FrameW (fun a => StepW env live (sp + 0x600#64) a ∨
+      ((R0 .x10).toNat ≤ a.toNat ∧ a.toNat < (R0 .x10).toNat + GenF.Layouts.Vec.byteSize)) m0 M ∧
+    env.Static M ∧ M.code = m0.code
 
 end Rv64mc.ProofF.Layout.Tables

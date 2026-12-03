@@ -5,16 +5,21 @@
 #
 #   entry (label 0; `Fx`'s dynamic facts, `TablesPre`, `HeapPre`), `C60`, `C152`, `C203`, `HS` (340), `HC` (369),
 #   `HD` (366), inside a cell `CV` (410), `CA0` (955), `CC0` (1036), `CC1` (574, 859), `CM0` (681), `CM1` (738),
-#   `CM2` (806), `HV` (1093); `CX` (1166), `CP` (1292).
+#   `CM2` (806), `HV` (1093); `CX` (1166), `CP` (1292); `CF` (1386), `CS1` (1430), `CS2` (1564), `CD0` (1647, 1756,
+#   1864), `CD1` (1937), `CD2` (2076, 2148, 2200), `CD5` (2303), `CJ1` (2357), `CJ2` (2458), `CJ3` (2538), `CJ4`
+#   (2627), `CJ5` (2686), the return `CR` (2820).
 #
 # The Model's values are Python ports of `Rv64mc.Model.Layout` (`colRust`, `prodRust`, `constantRust`, `addRust`,
-# `FlushesRust.*`, `keccakCellLanesRust`, `layoutLimbRust`, `keccakAddressRust`, `keccakCellRust`) and of the cut
-# module's prefixes (`kf0`, `kf1`, `kSide`, `kfSide`, `kfCell`). Each cut's `D` is what the run has allocated since the
+# `FlushesRust.*` with `memoryCols`, `keccakCellLanesRust`, `layoutLimbRust`, `keccakAddressRust`, `keccakCellRust`,
+# `flushesArithRust`, `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`, `tablesRust`) and of the cut module's
+# prefixes (`kf0`, `kf1`, `kSide`, `kfSide`, `kfCell`, `sF0`, `dS0`, `dStore`, `dF0`, `dF1`, `jNpc`, `jF0`, `jF2`, ..),
+# compared once with the Lean definitions' `#eval` (wave L1b). Each cut's `D` is what the run has allocated since the
 # entry (every block's `alignSize`, no credit for frees), the instantiation the composition will use. The run stops
 # after the last cut (`LAST`). Inputs that halt before `tables`' entry (the truncated ones) never reach it: counted
-# apart, not as failures. `MUT` (the fourth argument) is a deliberate mutation, each of which must fail: `reg`
-# (`LoopRegs` with `s9 = 9`), `heap` (`HeapAt` with the last block of `B` left out), `model` (`HC` with
-# `kfCell s (c + 1)`, `CV`'s `values` of the next cell, `CP`'s padding with its first output lane changed).
+# apart, not as failures. `MUT` (the second argument) is a deliberate mutation, each of which must fail: `reg`
+# (`LoopRegs` with `s9 = 9`, `CS2` with `s2 = 16`, `Ops` with `s9 = 2`), `heap` (`HeapAt` with the last block of `B`
+# left out), `model` (`HC` with `kfCell s (c + 1)`, `CV`'s `values` of the next cell, `CP`'s padding with its first
+# output lane changed, and in every cut from `CF` on one Model value replaced by another: `MUT_MODEL`).
 # Standard library only.
 #
 #   python3 -I cut_tables.py SEED MUT|- WORDS...
@@ -290,9 +295,9 @@ def mem_snapshot(c):
     return {p: bytes(pg) for p, pg in c.pages.items()}
 
 
-def frame_ok(c):
+def frame_ok(c, out=None):
     """`FrameW (StepW env live (sp + 0x600))`: every changed word is in the stack below the entry's `sp`, in the
-    allocator's static, or in the heap outside the entry's blocks in use."""
+    allocator's static, or in the heap outside the entry's blocks in use (or in `out`, `CR`'s `sret` header)."""
     t = c.t
     PS = len(next(iter(c.pages.values())))
     for p, pg in c.pages.items():
@@ -305,7 +310,7 @@ def frame_ok(c):
         for o in range(0, PS, 8):
             if pg[o:o + 8] != old[o:o + 8]:
                 a = p * PS + o
-                if STACKLIM <= a < t['top']:
+                if STACKLIM <= a < t['top'] or (out and out[0] <= a < out[1]):
                     continue
                 if ALLOC <= a < ALLOC + 48:
                     continue
@@ -677,11 +682,314 @@ def cut_cp(c):
     base(c, bF + bp)
 
 
+# ---- the other tables' Model (`flushesArithRust`, `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`) ----
+EMPTY = ([], [])
+ZOPS = [const(ZERO), const(ZERO)]
+TOWER = [[(0, 0, 0), (1, 1, 0)], [(0, 1, 0), (1, 0, 0), (1, 1, 1)]]      # `towerLanesRust`
+
+
+def memory_cols(f, address, count, columns):
+    """`FlushesRust.memoryCols`: limb `l` is `col(columns[l], 0)`, or `constant(0)` past the slice."""
+    return memory(f, address, count, [col(columns[l], 0) if l < len(columns) else const(ZERO) for l in range(2)])
+
+
+def flushes_arith(opcode, multiply):
+    """`flushesArithRust` (`ArithCol`: pc 0, fp 1, o_a 2, o_b 3, o_c 4, va [5, 6], vb [7, 8], counts 9 to 12)."""
+    va, vb = [5, 6], [7, 8]
+    f = state_step(EMPTY, 0, 1)
+    f = bytecode(f, 0, 12, opcode, [col(2, 0), col(3, 0), col(4, 0)] + ZOPS)
+    f = memory_cols(f, prod(1, 2, 0), 9, va)
+    f = memory_cols(f, prod(1, 3, 0), 10, vb)
+    if multiply:
+        res = [form_sum([prod(va[j], vb[k], e) for j, k, e in lane]) for lane in TOWER]
+    else:
+        res = [add(col(va[i], 0), col(vb[i], 0)) for i in range(2)]
+    return memory(f, prod(1, 4, 0), 11, res)
+
+
+# `SetCol`: pc 0, fp 1, o 2, k [3, 4], cnt 5, cnt_bc 6
+S_OPS = [col(2, 0), col(3, 0), col(4, 0)] + ZOPS
+S_F0 = state_step(EMPTY, 0, 1)
+S_F1 = bytecode(S_F0, 0, 6, 2, S_OPS)
+FLUSHES_SET = memory_cols(S_F1, prod(1, 2, 0), 5, [3, 4])
+
+
+# `DerefCol`: pc 0, fp 1, o1 2, o2 3, o3 4, f_pc 5, f_fp 6, ptr 7, v3 [8, 9], counts 10 to 13
+def d_gated(lane):
+    return [col(lane, 0), prod(5, lane, 0), prod(6, lane, 0)]
+
+
+D_S0 = d_gated(8) + [prod(5, 0, 2), prod(6, 1, 0)]
+D_S1 = d_gated(9)
+D_POS0 = [0x120, 0x138, 0x150, 0x508, 0x520]
+D_STORE = [form_sum(D_S0), form_sum(D_S1)]
+D_OPS = [col(2, 0), col(3, 0), col(4, 0), col(5, 0), col(6, 0)]
+D_F0 = state_step(EMPTY, 0, 1)
+D_F1 = bytecode(D_F0, 0, 13, 3, D_OPS)
+FLUSHES_DEREF = memory_cols(memory(memory_cols(D_F1, prod(1, 2, 0), 10, [7]), prod(7, 3, 0), 11, D_STORE),
+                            prod(1, 4, 0), 12, [8, 9])
+
+# `JumpCol`: pc 0, fp 1, o_c 2, o_d 3, o_f 4, v_cond 5, v_pc 6, v_fp 7, counts 8 to 11, w 12, b 13
+J_ADD1 = add(prod(13, 6, 0), prod(13, 0, 1))
+J_NPC = add(J_ADD1, col(0, 1))
+J_ADD2 = add(prod(13, 7, 0), prod(13, 1, 0))
+J_NFP = add(J_ADD2, col(1, 0))
+J_OPS = [col(2, 0), col(3, 0), col(4, 0)] + ZOPS
+J_F0 = state_derived(EMPTY, 0, 1, J_NPC, J_NFP)
+J_F2 = memory_cols(bytecode(J_F0, 0, 11, 4, J_OPS), prod(1, 2, 0), 8, [5])
+FLUSHES_JUMP = memory_cols(memory_cols(J_F2, prod(1, 3, 0), 9, [6]), prod(1, 4, 0), 10, [7])
+
+# `tablesRust`: (opcode, padding, flushes)
+TABLES = [(0, [ZERO] * 13, flushes_arith(0, False)), (1, [ZERO] * 13, flushes_arith(1, True)),
+          (2, [ZERO] * 7, FLUSHES_SET), (3, [ZERO] * 14, FLUSHES_DEREF), (4, [ZERO] * 14, FLUSHES_JUMP),
+          (5, KECCAK_PADDING, FLUSHES_KECCAK)]
+
+
+# ---- the cuts after `KECCAK`'s table (T16 to T32) ----
+def mut(name):
+    """The `model` mutation of the cut `name`."""
+    return 'model' in MUTN and name in MUT_MODEL
+
+
+MUT_MODEL = {'CF', 'CS1', 'CS2', 'CD0', 'CD1', 'CD2', 'CD5', 'CJ1', 'CJ2', 'CJ3', 'CJ4', 'CJ5', 'CR'}
+
+
+def tab_at(c, fa, pa, k, name):
+    """`TabAt`: table `k`'s flushes at `fa`, its padding in the buffer at `pa`."""
+    _, pad, fl = TABLES[k]
+    return flushes_at(c, fa, fl, name + '.flushes') + e_buf(c, pa, pad, name + '.padding')
+
+
+def kept(c, name):
+    """`Kept`: the result's buffer at `s5`, `KECCAK`'s table."""
+    x, sp = c.x, c.t['sp']
+    chk(name + '.Kept.res', x[21] % 8 == 0)
+    return [(x[21], align_size(0x1e0))] + tab_at(c, sp + 0x30, x[19], 5, name + '.Kept.keccak')
+
+
+def fin3(c, name, swap=False):
+    """`Fin3`: `XOR`, `MUL`, `SET` at their slots (`swap`: the `model` mutation, `SET`'s and `MUL`'s tables)."""
+    sp = c.t['sp']
+    return (tab_at(c, sp + 0x60, c.peek(sp + 0x28), 0, name + '.Fin3') +
+            tab_at(c, sp + 0x90, c.peek(sp + 0x20), 2 if swap else 1, name + '.Fin3') +
+            tab_at(c, sp + 0xc0, c.peek(sp + 0x18), 1 if swap else 2, name + '.Fin3'))
+
+
+def op_buf(c, p, name):
+    chk(name + '.OpBuf', p % 8 == 0)
+    return [(p, align_size(0x78))]
+
+
+def empty_flushes(c, a, name):
+    """`FlushesAtH M a {} []`."""
+    chk(name + '.nil', flushes_at(c, a, EMPTY, name) == [])
+
+
+def ops(c, name):
+    for r, v in [(25, 1), (26, 2), (22, 4), (20, 5)]:
+        reg(c, r, (v + 1) if ('reg' in MUTN and r == 25) else v, name + '.Ops')
+
+
+def cut_cf(c):
+    sp, x = c.t['sp'], c.x
+    alc(c)
+    reg(c, 23, sp + 0x520, 'CF.x23')
+    bK = kept(c, 'CF')
+    b0 = tab_at(c, sp + 0x60, x[24], 1 if mut('CF') else 0, 'CF.xor')
+    b1 = tab_at(c, sp + 0x90, x[25], 1, 'CF.mul')
+    empty_flushes(c, sp + 0x120, 'CF.default')
+    base(c, bK + b0 + b1)
+
+
+def cut_cs1(c):
+    sp, x = c.t['sp'], c.x
+    alc(c)
+    reg(c, 23, sp + 0x520, 'CS1.x23')
+    bK = kept(c, 'CS1')
+    b0 = tab_at(c, sp + 0x60, x[24], 0, 'CS1.xor')
+    b1 = tab_at(c, sp + 0x90, x[25], 1, 'CS1.mul')
+    bF = flushes_at(c, sp + 0x120, S_F0, 'CS1.flushes')
+    ob = op_buf(c, x[20], 'CS1')
+    o = S_OPS[1:] if mut('CS1') else S_OPS
+    cs = [form_at(c, sp + a, o[j], 'CS1.ops') for j, a in enumerate([0x4c0, 0x508, 0x538])]
+    base(c, bK + b0 + b1 + bF + ob + sum(cs, []))
+
+
+def cut_cs2(c):
+    sp = c.t['sp']
+    alc(c)
+    reg(c, 18, 16 if 'reg' in MUTN else 8, 'CS2.x18')
+    reg(c, 23, sp + 0x520, 'CS2.x23')
+    bK = kept(c, 'CS2')
+    bT = fin3(c, 'CS2', mut('CS2'))
+    base(c, bK + bT)
+
+
+def cut_cd0(k):
+    def p(c):
+        sp = c.t['sp']
+        chk('CD0.k', k in (1, 3, 5))
+        alc(c)
+        reg(c, 24, sp + 0x478, 'CD0.x24')
+        if k == 1:
+            reg(c, 25, sp + 0x150, 'CD0.k1')
+            reg(c, 26, sp + 0x138, 'CD0.k1')
+        if k == 3:
+            reg(c, 22, sp + 0x520, 'CD0.k3')
+        bK = kept(c, 'CD0')
+        bT = fin3(c, 'CD0')
+        bA = form_at(c, sp + 0x460, form_sum(D_S0[:k - 1 if mut('CD0') else k]), 'CD0.acc')
+        ebs = [form_at(c, sp + D_POS0[j], D_S0[j], 'CD0.rest') for j in range(k, 5)]
+        chk('CD0.len', len(ebs) == 5 - k)
+        base(c, bK + bT + bA + sum(ebs, []))
+    return p
+
+
+class RegHdr:
+    """A memory whose words at `HB` are a `Vec` header held in registers (`FormRegH`)."""
+    HB = 1 << 63
+
+    def __init__(self, c, cap, ptr, ln):
+        self.c, self.h = c, {self.HB: cap, self.HB + 8: ptr, self.HB + 16: ln}
+
+    def peek(self, a):
+        return self.h[a] if a in self.h else self.c.peek(a)
+
+
+def form_reg(c, cap, ptr, ln, want, name):
+    """`FormRegH`: the `Form` whose header is `(cap, ptr, len)`."""
+    f, bs = read_form(RegHdr(c, cap, ptr, ln), RegHdr.HB)
+    chk(name, f == want, 'header %x %x %x' % (cap, ptr, ln))
+    return bs
+
+
+def cut_cd1(c):
+    sp, x = c.t['sp'], c.x
+    alc(c)
+    reg(c, 24, sp + 0x478, 'CD1.x24')
+    reg(c, 25, sp + 0x490, 'CD1.x25')
+    bK = kept(c, 'CD1')
+    bT = fin3(c, 'CD1')
+    b0 = form_reg(c, x[27], x[20], x[22], D_STORE[0], 'CD1.store0')
+    bA = form_at(c, sp + 0x538, form_sum(D_S1[:2 if mut('CD1') else 1]), 'CD1.acc')
+    e1 = form_at(c, sp + 0x478, D_S1[1], 'CD1.rest')
+    e2 = form_at(c, sp + 0x490, D_S1[2], 'CD1.rest')
+    base(c, bK + bT + b0 + bA + e1 + e2)
+
+
+def store_at(c, name):
+    sp, x = c.t['sp'], c.x
+    bs = form_at(c, sp + 0x4c0, D_STORE[0], name + '.store') + form_at(c, sp + 0x4d8, D_STORE[1], name + '.store')
+    for r, o in [(27, 0x4c0), (20, 0x4c8), (22, 0x4d0), (25, 0x4d8), (18, 0x4e0), (26, 0x4e8)]:
+        reg(c, r, c.peek(sp + o), name + '.store.regs')
+    return bs
+
+
+def cut_cd2(a, f, g):
+    """`CD2 a f` (`g`: the `model` mutation's flushes)."""
+    def p(c):
+        sp = c.t['sp']
+        alc(c)
+        bK = kept(c, 'CD2')
+        bT = fin3(c, 'CD2')
+        bS = store_at(c, 'CD2')
+        bF = flushes_at(c, sp + a, g if mut('CD2') else f, 'CD2.flushes')
+        base(c, bK + bT + bS + bF)
+    return p
+
+
+def deref_done(c, name):
+    alc(c)
+    bK = kept(c, name)
+    bT = fin3(c, name)
+    b3 = tab_at(c, c.t['sp'] + 0x538, c.x[18], 4 if mut(name) and name == 'CD5' else 3, name + '.deref')
+    return bK + bT + b3
+
+
+def cut_cd5(c):
+    bs = deref_done(c, 'CD5')
+    empty_flushes(c, c.t['sp'] + 0x120, 'CD5.default')
+    base(c, bs)
+
+
+def cut_cj1(c):
+    sp = c.t['sp']
+    bs = deref_done(c, 'CJ1')
+    empty_flushes(c, sp + 0x120, 'CJ1.default')
+    bn = form_at(c, sp + 0x568, J_ADD2 if mut('CJ1') else J_ADD1, 'CJ1.npc')
+    base(c, bs + bn)
+
+
+def cut_cj2(c):
+    sp = c.t['sp']
+    bs = deref_done(c, 'CJ2')
+    empty_flushes(c, sp + 0x120, 'CJ2.default')
+    bn = form_at(c, sp + 0x568, J_NFP if mut('CJ2') else J_NPC, 'CJ2.npc')
+    bf = form_at(c, sp + 0x580, J_ADD2, 'CJ2.nfp')
+    base(c, bs + bn + bf)
+
+
+def cut_cj3(c):
+    sp, x = c.t['sp'], c.x
+    bs = deref_done(c, 'CJ3')
+    bF = flushes_at(c, sp + 0x120, J_F2 if mut('CJ3') else J_F0, 'CJ3.flushes')
+    ob = op_buf(c, x[22], 'CJ3')
+    cs = [form_at(c, sp + a, J_OPS[j], 'CJ3.ops') for j, a in enumerate([0xf0, 0x4c0, 0x508])]
+    base(c, bs + bF + ob + sum(cs, []))
+
+
+def cut_cj4(c):
+    sp = c.t['sp']
+    bs = deref_done(c, 'CJ4')
+    ops(c, 'CJ4')
+    bF = flushes_at(c, sp + 0x120, J_F0 if mut('CJ4') else J_F2, 'CJ4.flushes')
+    base(c, bs + bF)
+
+
+def cut_cj5(c):
+    sp, x = c.t['sp'], c.x
+    ops(c, 'CJ5')
+    reg(c, 24, 3, 'CJ5.x24')
+    bK = kept(c, 'CJ5')
+    bT = fin3(c, 'CJ5')
+    b3 = tab_at(c, sp + 0x538, x[18], 3, 'CJ5.deref')
+    b4 = tab_at(c, sp + 0x460, x[8], 3 if mut('CJ5') else 4, 'CJ5.jump')
+    base(c, bK + bT + b3 + b4)
+
+
+def read_table(e, a):
+    """`TableAtH`: ((opcode, padding, flushes), blocks: the padding's, then the flushes')."""
+    pad, b1 = read_vec(e, a, 16, lambda e, p: ((e.peek(p), e.peek(p + 8)), []))
+    fl, b2 = read_flushes(e, a + 24)
+    return (e.peek(a + 72), pad, fl), b1 + b2
+
+
+def cut_cr(c):
+    t, x = c.t, c.x
+    R0 = t['R0']
+    chk('CR.sp', x[2] == t['top'])
+    for r in [1, 8, 9] + list(range(18, 28)):
+        chk('CR.regs', x[r] == R0[r], 'x%d' % r)
+    ts, bs = read_vec(c, R0[10], 80, read_table)
+    want = [(op, pad, (list(fl[0]), list(fl[1]))) for op, pad, fl in TABLES]
+    if mut('CR'):
+        want = [want[1], want[0]] + want[2:]
+    chk('CR.tables', ts == want, '%d tables' % len(ts))
+    heap_at(c, bs, t['spent'])
+    f = frame_ok(c, (R0[10], R0[10] + 24))
+    chk('CR.frame', f is None, f or '')
+
 CUTDEFS = [('entry', 0, cut_entry), ('C60', 60, cut_c60), ('C152', 152, cut_c152), ('C203', 203, cut_c203),
            ('HS', 340, cut_hs), ('HC', 369, cut_hc), ('HD', 366, cut_hd), ('CV', 410, cut_cv), ('CA0', 955, cut_ca0),
            ('CC0', 1036, cut_cc0),
            ('CC1', 574, cut_cc1), ('CC1', 859, cut_cc1), ('CM0', 681, cut_cm0), ('CM1', 738, cut_cm1),
-           ('CM2', 806, cut_cm2), ('HV', 1093, cut_hv), ('CX', 1166, cut_cx), ('CP', 1292, cut_cp)]
+           ('CM2', 806, cut_cm2), ('HV', 1093, cut_hv), ('CX', 1166, cut_cx), ('CP', 1292, cut_cp),
+           ('CF', 1386, cut_cf), ('CS1', 1430, cut_cs1), ('CS2', 1564, cut_cs2), ('CD0', 1647, cut_cd0(1)),
+           ('CD0', 1756, cut_cd0(3)), ('CD0', 1864, cut_cd0(5)), ('CD1', 1937, cut_cd1),
+           ('CD2', 2076, cut_cd2(0x538, D_F0, D_F1)), ('CD2', 2148, cut_cd2(0x538, D_F1, D_F0)),
+           ('CD2', 2200, cut_cd2(0xf0, FLUSHES_DEREF, FLUSHES_SET)), ('CD5', 2303, cut_cd5), ('CJ1', 2357, cut_cj1),
+           ('CJ2', 2458, cut_cj2), ('CJ3', 2538, cut_cj3), ('CJ4', 2627, cut_cj4), ('CJ5', 2686, cut_cj5),
+           ('CR', 2820, cut_cr)]
 LAST = CUTDEFS[-1]
 
 

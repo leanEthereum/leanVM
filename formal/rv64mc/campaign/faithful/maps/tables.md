@@ -158,7 +158,7 @@ No cut predicate was run through `capture.py --cut` (this map is from the listin
 
 ## 9. Cuts frozen (wave L1b)
 
-`Rv64mcFaithful/ProofF/Layout/Tables/Cut.lean` freezes the entry and the cuts in order through T15's end (label 1292): R0, the loops, every cut inside a cell, and `KECCAK`'s table built. `contract-fuzz/cut_tables.py` checks each conjunct at its label on all 36 inputs (`run_cut_tables_9610.log`; the 12 truncated inputs halt before `tables`' entry and are counted apart) and catches one mutation each of a register, a heap and a Model-value conjunct (`run_cut_tables_mutation_{reg,heap,model}_9611.log`). Section 8 no longer holds for these cuts.
+`Rv64mcFaithful/ProofF/Layout/Tables/Cut.lean` freezes the entry and every cut in order to the return (label 2820): R0, the loops, every cut inside a cell, `KECCAK`'s table, the other five tables and the result. `contract-fuzz/cut_tables.py` checks each conjunct at its label on all 36 inputs (`run_cut_tables_9620.log`; the 12 truncated inputs halt before `tables`' entry and are counted apart) and catches the mutations of a register, a heap and a Model-value conjunct (`run_cut_tables_mutation_{reg,heap,model}_9621.log`; `model` mutates one Model value in every cut from `CF` on). The Python ports of the Model's tables (`flushesArithRust` to `flushesJumpRust`, `memoryCols`, the prefixes below) were compared with the Lean definitions' `#eval`: all 22 values equal. Section 8 no longer holds.
 
 | cut | label | part boundary | what it names beyond `Base` (sp, saves, `sret` at `0x10`, `HeapAt`, `StepW` frame, static, code) |
 | --- | --- | --- | --- |
@@ -179,6 +179,19 @@ No cut predicate was run through `capture.py --cut` (this map is from the listin
 | `CM2` | 806 | T13b to T14 | after the second `+`: `kCounter 1 c` at `0xf0`, `prod(flag, count, 0)` at `0x538`, `LoopRegs` |
 | `HV` | 1093 | T9a to T9b, T11's end | the prefix dropped: only `Vals` left, `kfCell s (c + 1)`, `LoopRegs` |
 | `CP` | 1292 | T15's end | `flushesKeccakRust` at `0x30`, the padding `keccakPaddingRust` in the buffer at `s3` (`EBufH`, no header yet) |
+| `CF` | 1386 | T16's end | `Kept` (the result's buffer at `s5`, `KECCAK`'s table: flushes at `0x30`, padding at `s3`), `XOR`'s and `MUL`'s tables (`TabAt`: flushes at `0x60`, `0x90`, paddings at `s8`, `s9`), `Flushes::default()` at `0x120`, `s7 = sp + 0x520` |
+| `CS1` | 1430 | T17's end | `sF0` at `0x120`, the operands' buffer at `s4` (`OpBuf`), `sOps[0..3]` at `0x4c0`, `0x508`, `0x538` |
+| `CS2` | 1564 | T18's end | `Fin3` (`XOR`, `MUL`, `SET` at `0x60`, `0x90`, `0xc0`, paddings' pointers at `0x28`, `0x20`, `0x18`), `s2 = 8`, `s7` |
+| `CD0 k` | 1647, 1756, 1864 | T19's to T21's ends (`k = 1, 3, 5`) | `store[0]`'s accumulator `formSum (dS0.take k)` at `0x460`, the summands left at `dPos0`, `s8 = sp + 0x478`; the registers that address the summands left |
+| `CD1` | 1937 | T22's end | `store[0]` in `s11`, `s4`, `s6` (`FormRegH`: a header in registers), `store[1]`'s accumulator at `0x538`, its summands left at `0x478`, `0x490` |
+| `CD2 a f` | 2076, 2148, 2200 | T23's to T25's ends | `store` at `0x4c0` with its headers' register copies (`StoreAt`), `DEREF`'s flushes `dF0`, `dF1` at `0x538`, then `flushesDerefRust` at `0xf0` |
+| `CD5` | 2303 | T26's end | `DEREF`'s table (flushes `0x538`, padding `s2`), `Flushes::default()` at `0x120` |
+| `CJ1` | 2357 | T27's end | `prod(B, V_PC, 0) + prod(B, PC, 1)` at `0x568` |
+| `CJ2` | 2458 | T28's end | `jNpc` at `0x568`, `prod(B, V_FP, 0) + prod(B, FP, 0)` at `0x580` |
+| `CJ3` | 2538 | T29's end | `jF0` at `0x120`, the operands' buffer at `s6`, `jOps[0..3]` at `0xf0`, `0x4c0`, `0x508` |
+| `CJ4` | 2627 | T30's end (the map's T31 split) | `jF2` at `0x120`, the opcodes `1`, `2`, `4`, `5` in `s9`, `s10`, `s6`, `s4` (`Ops`) |
+| `CJ5` | 2686 | T31's end | every table: `JUMP`'s flushes at `0x460`, padding at `s0` (`Alc` dead), `s8 = 3` |
+| `CR` | 2820 | T32's end, the return | `tablesRust` in the `Vec<Table>` at `sret` owning the blocks built (`HeapAt` with them), `sp`, `ra` and `s0` to `s11` restored, the frame `StepW` or `sret`'s header (the contract's `Out`) |
 
 Changed from section 6:
 
@@ -191,4 +204,8 @@ Changed from section 6:
 - **T9 is cut at 1093** (`HV`) rather than given a second entry at 1088: 1088 is the argument set-up of a `dealloc` in the middle of the address's drop, while at 1093 both paths have dropped the prefix and only the `values` are left. T11 runs through 1088 to 1092 to `HV`; T9a is 1036 to 1092, T9b 1093 to 1165.
 - **T15 ends at 1292**, after the padding's 25 output lanes are stored, not at the call at 1297: the next instructions are the result buffer's allocation arguments.
 - **`kfCell_succ`** (`Cut.lean`, proved): `kfCell s (c + 1)` is `counted` of `kfCell s c` with `[constant(GEN), kAddr s c]`, `kCounter s c`, `kCount s c` and `kLimbs s c`, the names the cell cuts use.
-- **Not frozen here:** the cuts after T15 (T16 to T32, T31 split at 2627).
+- **After T15, cuts after a drop, not after an `add_scaled`.** The map cut the sums of `store` and of `JUMP`'s `next_pc`, `next_fp` right after an `add_scaled` (1611, 1720, 1828, 1901, 1988, 2368, 2463), with the moved operand still to drop. The cuts are at the drops' joins instead (1647, 1756, 1864, 1937, 2357, 2458), where only the accumulator and the summands not yet added are live; a drop (two `dealloc` sites, section 4's lemma) counts as one call. Parts: T19 1564 to 1646 (`col`, `prod` ×4, `add_scaled`, drop), T20 and T21 two `add_scaled` and drops each, T22 1864 to 1936 (`col`, `prod` ×2, `add_scaled`, drop), T23 1937 to 2075 (two `add_scaled` and drops, `col` ×2, `state_derived`: 7 calls, 139 instructions), T24 2076 to 2147 (aff, `col` ×5, `bytecode`), T25 2148 to 2199, T26 2200 to 2302 (`store`'s drops, the padding), T27 2303 to 2356, T28 2357 to 2457, T29 2458 to 2537 (`col`, `add_scaled`, drop, `state_derived`, aff, `col` ×3), T30 2538 to 2626, T31 2627 to 2685, T32 2686 to 2820.
+- **Other moves.** T16 ends at 1386 (before `col`'s arguments), T17 at 1430 (before the two constants' allocations, the operands' buffer still empty), T18 at 1564 (after `SET`'s flushes are moved to `0xc0`), `DEREF`'s flushes are cut at 2200 after their move to `0xf0`, and the map's T31 split at 2627 is `CJ4`.
+- **`store`'s headers live in registers.** From 1864 `store[0]`'s header is only in `s11`, `s4`, `s6` (its slot `0x460` is reused), and from 2045 `store[1]`'s in `s9`, `s2`, `s10`; the copy at `0x4c0` is what `memory` borrows, the registers are what the drop at 2200 reads. `CD1` names `store[0]` by `FormRegH` (`VecAtH`'s facts with the header given), `CD2` both by `FormAtH` at `0x4c0` and the six register equalities.
+- **The halt at 2821** (every allocation's failure) is not a cut: no input reaches it, and its part is the allocator site's error branch (`AffErr`).
+- **`sF1_full`, `dF1_full`, `jF2_full`** (`Cut.lean`, `rfl`): the prefixes the cuts name chain to `flushesSetRust`, `flushesDerefRust`, `flushesJumpRust`; `tab k` is `tablesRust`'s table `k`, which `TabAt` and `CR` read.
