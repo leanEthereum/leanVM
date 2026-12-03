@@ -15,19 +15,20 @@
   `none` the slot's first word is `Err`'s niche and the live set is the entry's. The heap shape is `alloc`
   (`ContractXTH`, owning nothing): every other block the call or its callees allocate is freed on every path.
 
-  **`depth = 12`** (`Pre`): the image's one caller, `walk`, passes `layout::keccak_shape`'s `KECCAK_DEPTH = 12`, a
-  constant (track E discharges it). At `depth = 12` every bound K2's callees ask holds: `verify_layer`'s
-  `step < depth ≤ 24` (its `0 < depth` too: at `depth = 0` the code's round-constant index wraps where the Model's
-  `getD` does not), `open`'s `depth ≤ 24`, two segments (one segment bit, six slot bits), so the outputs' opening is
-  always made. A general `0 < depth ≤ 24` would add the code's seven-way case split on `depth` (labels 29 to 49,
-  341 to 361, 682 to 721) to the proof for no caller.
+  **`depth = 12`** (`Pre`): the image's one caller, `walk`, loads `a3` from its frame (`sp + 0x5a8`, the `depth` field
+  of `layout.keccak`, which `build_layout` writes as `KECCAK_DEPTH = 12`); track E discharges it from L's
+  `LayoutAtH`'s `keccak` field and `buildLayoutRust_depth`. At `depth = 12` every bound K2's callees ask holds:
+  `verify_layer`'s `step < depth ≤ 24` (its `0 < depth` too: at `depth = 0` the code's round-constant index wraps
+  where the Model's `getD` does not), `open`'s `depth ≤ 24`, two segments (one segment bit, six slot bits), so the
+  outputs' opening is always made. A general `0 < depth ≤ 24` would add the code's seven-way case split on `depth`
+  (labels 29 to 49, 341 to 361, 682 to 721) to the proof for no caller.
 
   **What `Pre` excludes**: no panic is reachable on its states but the transcript callees' (`absorb`'s assertion,
-  `vkFail`). The `require` on the shapes is an `Err`, not a panic, and is not excluded: `instance.len() ==
-  log_steps` and `log_steps >= 4` are tested (`output.len() == 25` is the type's, `Pre`'s `output.length = 25`).
-  Every bounds check after it (`eq_kernel(&segment)[segments() - 1]`, `lanes[j / 64]`, `lanes[..25]`, `dot`'s
-  `assert_eq!`, the inlined `absorb`'s position, `claim.point[..pack_bits]`) holds at `depth = 12` on the Model's
-  values; `multilinear_eval`'s and `dot`'s length checks hold on them too.
+  `vkFail`), and at `depth = 12` not those either (`Fail.not_vkFail`). The `require` on the shapes is an `Err`, not a
+  panic, and is not excluded: `instance.len() == log_steps` and `log_steps >= 4` are tested (`output.len() == 25` is
+  the type's, `Pre`'s `output.length = 25`). Every bounds check after it (`eq_kernel(&segment)[segments() - 1]`,
+  `lanes[j / 64]`, `lanes[..25]`, `dot`'s `assert_eq!`, the inlined `absorb`'s position, `claim.point[..pack_bits]`)
+  holds at `depth = 12` on the Model's values; `multilinear_eval`'s and `dot`'s length checks hold on them too.
 
   **Where it is read and written.** The transcript and the slot as K2's callees ask them (`TranscSlotPre`, both on
   the caller's stack: `verify_layer`'s and `open`'s `Pre`s put the transcript there, C3). `instance` and `output`

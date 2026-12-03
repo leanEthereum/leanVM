@@ -8,6 +8,7 @@
   ## Main results
 
   * `openFail_none`
+  * `openRust_ground0`: no ground left after `open` (review of `VerifyKeccakC`, M1)
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.Open.Defs
@@ -24,5 +25,16 @@ theorem openFail_none {t : Model.TState} {v : E} {regs : Reg → Word} {c : Kecc
 
 /-- info: 'Rv64mc.ProofF.Keccak.Open.openFail_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms openFail_none
+
+theorem openRust_ground0 {shape : Model.KeccakShape} {c : KeccakClaim} {first count : Nat} {v : E}
+    {r : List E × List E × E} {t t' : Model.TState} (h0 : Ground0 t)
+    (h : (Model.openRust shape c first count v).run t = some (r, t')) : Ground0 t' := by
+  unfold Model.openRust at h
+  obtain ⟨⟨_, _⟩, _, h1, h⟩ := bind_some_inv h
+  simp only [StateT.run, Pure.pure, StateT.pure, Option.some.injEq, Prod.mk.injEq] at h
+  exact h.2 ▸ sumcheck_ground0 h0 h1
+
+/-- info: 'Rv64mc.ProofF.Keccak.Open.openRust_ground0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms openRust_ground0
 
 end Rv64mc.ProofF.Keccak.Open
