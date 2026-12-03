@@ -1,0 +1,6 @@
+so: 3500 states, Pre held at 2769
+pow: 3500 states, Pre held at 3168
+eqa: 3500 states, Pre held at 2271
+eqk: 3500 states, Pre held at 2732
+mle: 3500 states, Pre held at 2341
+summary: random N 3500 seed 9907, mutations -: states 17500, pre held 13281, returns 13281, stops 0, unsound 0, pre verdict wrong 0

@@ -1,0 +1,18 @@
+capture.py --contracts stack_offsets --mutate f3-so-log --seed 9702 --jobs 2 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words
+mode contracts, contracts stack_offsets, mutations f3-so-log, cuts -, windows on, seed 9702, 2 runs
+run chain4-rate1: 38700 words, 184831937 steps, 263s, halt 0; allocations 11221, frees 11221
+run conditionals-rate2: 24906 words, 139432821 steps, 182s, halt 0; allocations 9570, frees 9570
+StackOffsetsC: 8 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 8
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.BusLayout (Verifier.Multilinear.StackOffsets) 80017794 | slot caller stack, sizes heap block, n 45 | Pre held: 2
+    Verifier.Bus.BusLayout (Verifier.Multilinear.StackOffsets) 80017794 | slot caller stack, sizes heap block, n 54 | Pre held: 4
+    Verifier.Layout.BuildLayout (Verifier.Multilinear.StackOffsets) 800264b4 | slot caller stack, sizes heap block, n 94 | Pre held: 2
+  [chain4-rate1] post at Verifier.Layout.BuildLayout ra 800264b4: log2 16, want 17; args bffff750 200692d8 5e 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout
+  [chain4-rate1] post at Verifier.Bus.BusLayout ra 80017794: log2 14, want 15; args bffff1e0 20069418 36 20069430; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.BusLayout
+  [chain4-rate1] post at Verifier.Bus.BusLayout ra 80017794: log2 14, want 15; args bffff1e0 20069418 36 20069430; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.BusLayout
+  [chain4-rate1] post at Verifier.Bus.BusLayout ra 80017794: log2 14, want 15; args bffff1e0 20069418 2d 168; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.BusLayout
+  [conditionals-rate2] post at Verifier.Layout.BuildLayout ra 800264b4: log2 16, want 17; args bffff750 2004d038 5e 0; stack Start > Main > Verifier.Walk > Verifier.Layout.BuildLayout
+  [conditionals-rate2] post at Verifier.Bus.BusLayout ra 80017794: log2 14, want 15; args bffff1e0 2004d178 36 2004d190; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.BusLayout
+  [conditionals-rate2] post at Verifier.Bus.BusLayout ra 80017794: log2 14, want 15; args bffff1e0 2004d178 36 2004d190; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.BusLayout
+  [conditionals-rate2] post at Verifier.Bus.BusLayout ra 80017794: log2 14, want 15; args bffff1e0 2004d178 2d 168; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Bus.BusLayout
+summary: contracts stack_offsets, 2 runs, 8 calls checked, 8 failures (Pre 0, other 8), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 264s (StackOffsetsC 8 calls, Pre fails 0, other failures 8)
