@@ -43,9 +43,9 @@ theorem gpw_pathExact : PathExactFn fn% «g_power_of_word» := by
     holdsList_of_walk _ (by rw [hw]; exact ⟨fun e he => ⟨hes e he, fun _ _ _ _ => trivial⟩, trivial⟩)
   simp only [show (fn% «g_power_of_word»).body = Fn.«g_power_of_word».core.body from rfl,
     Fn.«g_power_of_word».core.body, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and] at h
-  obtain ⟨b0, e7, e8, e9, e10, b1, e11, e12, e13, e14, e15, e16, e17, e18, b2, e19, e20,
+  have ⟨b0, e7, e8, e9, e10, b1, e11, e12, e13, e14, e15, e16, e17, e18, b2, e19, e20,
       e21, e22, e23, e24, e25, e26, b3, e27, e28, e29, e30, e31, e32, e33, e34, b4, e35, e36, e37,
-      e38, e39, e40, e41, e42, b5, e43, e44, e45, e46, e47, e48, e49, e50, ha, -⟩ := h
+      e38, e39, e40, e41, e42, b5, e43, e44, e45, e46, e47, e48, e49, e50, ha, _⟩ := h
   have hb : ∀ j < 6, σ (.n ((val% «g_power_of_word» "bits[0]") + j)) * σ (.n ((val% «g_power_of_word» "bits[0]") + j)) = σ (.n ((val% «g_power_of_word» "bits[0]") + j)) := by
     intro j hj
     interval_cases j

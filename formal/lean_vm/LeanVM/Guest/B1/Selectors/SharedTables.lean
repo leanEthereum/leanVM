@@ -526,9 +526,9 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
   simp only [List.map_cons, List.map_nil] at hpar hret
   subst hpar hret
   simp only [ssPre, Stmt.HoldsList, Stmt.Holds, Atom.Holds, true_and, and_true] at hpre
-  obtain ⟨p6, p7, p8, p9, p10, p11, c12, c13, m14, a15, c16, c17, m18, a19, m20, c21, c22, m23,
+  have ⟨p6, p7, p8, p9, p10, p11, c12, c13, m14, a15, c16, c17, m18, a19, m20, c21, c22, m23,
     a24, c25, c26, m27, a28, m29, c30, c31, m32, a33, m34, c35, c36, m37, a38, m39, m40, m41, m42,
-    e42, c43, a44, c45, -, hloop, m46, m47, m48, m49, m50, m51, m52, m53, hdisp⟩ := hpre
+    e42, c43, a44, c45, _, hloop, m46, m47, m48, m49, m50, m51, m52, m53, hdisp⟩ := hpre
   -- the bits
   let f : ℕ → Bool := fun k ↦ decide (σ (.n (6 + k)) = 1)
   have pin : ∀ k < 6, σ (.n ((val% «shared_selector_tables» "nb[0]") + k)) * σ (.n ((val% «shared_selector_tables» "nb[0]") + k)) = σ (.n ((val% «shared_selector_tables» "nb[0]") + k)) := by
@@ -601,7 +601,7 @@ theorem shared_selector_tables_holds : shared_selector_tables_Spec := by
     have hsp := sel_partial_nibble_holds jd hjd4 rd _ _
       (by rw [← lName_sel_partial jd hjd4]; exact ⟨nd, hcall⟩)
     simp only [List.map_cons, List.map_nil, SelPartialOut] at hsp
-    obtain ⟨-, zs', zs1', gl', hl, hl1, hlg, rz', rz1', rg', reqs, rgs⟩ := hsp
+    have ⟨_, zs', zs1', gl', hl, hl1, hlg, rz', rz1', rg', reqs, rgs⟩ := hsp
     rw [hjr] at hl hl1 hlg rgs
     have hlen : ∀ l : List E, l.length = 4 * q + r → (nib l q).length = r := fun l hl => by
       simp [nib, hl]; omega
