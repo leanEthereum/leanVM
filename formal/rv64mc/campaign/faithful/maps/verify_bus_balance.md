@@ -27,8 +27,10 @@ Throughout: `sp` is the function's own stack pointer (entry `sp` minus `0x5d0`);
 | `0xf0`, `0xe8` | the count root `count` | 594, 595 |
 | `0x158` | the GKR `layer` (from 54, 687); from 2875 the `forms` buffer pointer | |
 | `0x160` | `t` | 554 |
-| `0xb0`, `0xb8` | `values` (ptr, len) during the GKR; `slot_point` (cap, ptr) from 2334 | 703, 686 |
-| `0xc0`, `0x120`, `0x140` | `point` (cap, ptr, len) | 646 to 649, 1987 to 1990, 2125 |
+| `0xb0`, `0xb8` | `values` (ptr, cap) during the GKR; `slot_point` (cap, ptr) from 2334 | 703, 686 |
+| `0xc0`, `0x120` | `point` (cap, ptr) during the GKR; `0xc0` the tree values' capacity from 2210 | 646 to 649, 1987 to 1990 |
+| `0x140` | the values' pointer (stored 1947, reloaded 2066); the tree values' pointer from 2125 (3467 frees them) | 1947, 2125 |
+| `0x2d8`, `0x2e0`, `0x2e8` | the copy of `point` (cap, ptr, len) that the result takes (2397 frees the GKR's) | 2106 to 2109 |
 | `0x80`, `0x40` | `equalities` (cap, ptr) | 724, 726, 766 |
 | `0xa8`, `0xe0`, `0x88` | `x`, the sumcheck's challenges (cap, ptr, len); `0x28` and `x20` the sumcheck's claim | 762 to 769 |
 | `0x78`, `0xa0` | `layer & 1`; `2^step` | 748, 729 |
@@ -45,7 +47,7 @@ Throughout: `sp` is the function's own stack pointer (entry `sp` minus `0x5d0`);
 | `0x3c0` and up | callees' result slot; from 2748 the `Enumerate<IntoIter<Side, 3>>` (index at `0x3c0`, sides from `0x3d0`, 80 bytes each); from 3407 the `BusResult` assembled | |
 | `0x4c8`, `0x4d0` | the side's `beta` | 2819 |
 | `0x4d8`, `0x4f0`, `0x508` | `framework_selectors`, `table_selectors`, `shifted` (`Vec<E>` each) | 2829, 2840, 2851 |
-| `0x10`, `0x08`, `0x68` | `res`, `layout`, `ALLOC` (saved callee registers `s9`, `s11`, `s10`) | 951 to 954 |
+| `0x10`, `0x08`, `0x68` | `res`, `layout`, `ALLOC` (saved callee registers `s9`, `s11`, `s10`), on the checked path only; `res` again for every path at 2338 (`la` then in `x21`) | 951 to 954, 2338 |
 
 Callee-saved registers: `s1 = t` and `s10 = ALLOC` before the GKR loop; `s9 = res`, `s11 = layout` before 951 and from 1778 on; in the side loop `s8` is the side index (`x24`), `s7` the block index (`x23`) and `s11 = ALLOC + 8`.
 
@@ -333,21 +335,38 @@ Indirect allocator sites through callees: `bus_layout` (B2), `next_scalars` (T3)
 
 ## 9. Contract and cut predicates (wave B2)
 
-The contract `VerifyBusBalanceC` (`ProofF/Bus/VerifyBusBalance/Defs.lean`) and the GKR front's cut predicates (`Cut.lean`) are written and fuzzed: `contracts/bus_b2_cuts.py` holds their Python twins, driven by `capture_b2_cuts.py` (`--contracts vbb`, `--cut vbb-all`), over `vbb_model.py`'s port of `verifyBusBalanceRust`. Each twin checks the Lean structure's fields one by one, by name and in order (`GkrSlots` flattened). The frame slots of section 2 that the cuts name are now confirmed by the runs.
+The contract `VerifyBusBalanceC` (`ProofF/Bus/VerifyBusBalance/Defs.lean`) and the cut predicates (`Cut.lean`) are written and fuzzed: `contracts/bus_b2_cuts.py` holds their Python twins, driven by `capture_b2_cuts.py` (`--contracts vbb`, `--cut vbb-all`) on the fixtures and by `fuzz_b2_cuts.py` on constructed states, over `vbb_model.py`'s port of `verifyBusBalanceRust`. Each twin checks the Lean structure's fields one by one, by name and in order (`Fr`, `GkrSlots`, `ErrCommon` flattened; a Python check may cover a field whose Lean statement has several leaves, such as `words`, `heap`, `consts`).
 
-| cut | label(s) | Lean fields (leaves) | Python checks | reached (seed 9801) |
+The statement review of `3561573e28` (`campaign/faithful/review-wb2-vbb.md`) is applied to the front (round R1): `VW`'s stack clause is the whole frame below the entry's `sp` and every cut carries `Saved` (the 13 callee-saved words) and the proof's address (`Fr`, C1); the live registers and slots the review lists are fields (M1: `LayoutRegs`, `alloc`, `GkrConsts`, the pull and count words, `count` at `Gkr0`); every state cut states its live set up to order, the three `BusLayout`s (`BusLayoutAtH`, `BusLayoutPost`'s shape), aligned buffers, `cap = 0` only for an empty vector, and a budget against the entry's `τ0` (`HeapAt`, M2); the front's `Err` exits have cuts (M3); the `Post` pins the claims' capacity to `4` (M4); `VbbNoFailObligation` and `VbbPreObligation` are stated in `Bus/Obligations/Defs.lean` (M5); `memory.length < 2` follows the two `next_scalar`s in `Fail` (m1); the twin's post checks the proof's blocks (m2). The capture needs no change for C1: its untracked window is the stack below the top frame's `sp`, and with `VW` covering the whole stack below the entry's `sp` no write there can fail `frame`; the twin checks the saved words at every cut.
+
+| cut | label(s) | Lean fields (leaves) | Python checks | reached: fixtures (seed 9901), constructed |
 | --- | --- | --- | --- | --- |
-| `Grd` | 71 | 10 | 10 | 24 |
-| `Wts` | 534 | 12 | 12 | 24 |
-| `Gkr0` | 619 | 14 (7 of them `GkrSlots`) | 14 | 24 |
-| `GInv` | 686 | 17 | 17 | 168 (7 layers a call) |
-| `GkrOut` | 2071 | 16 | 16 | 21 (3 calls end in `GkrLayer`'s `Err`) |
-| `MlCall` | 1857, 1903 | 6 | 6 | 165, 330 |
+| `Grd` | 71 | 22 | 16 | 23, 22 |
+| `Wts` | 534 | 24 | 18 | 23, 22 |
+| `Gkr0` | 619 | 23 | 22 | 23, 20 |
+| `GInv` | 686 | 37 | 27 | 171, 117 |
+| `GkrOut` | 2071 | 26 | 25 | 23, 16 |
+| `MlCall` | 1857, 1903 | 8 | 8 | 171 and 342, 113 and 226 |
+| `ErrOut` | 186 | 11 | 10 | 1, 1 |
+| `ErrG` | 2078 | 11 | 10 | 0, 6 |
+| `ErrG2` | 2083 | 12 | 11 | 0, 15 |
+| `ErrL` | 2355, 2461, 2482, 2603 | 11 | 10 | 0, 1 at each of 2355, 2461, 2482 and 3 at 2603 |
 
-Each family has a mutation (`cut-<family>`), and so do the contract's post (`vbb-post-off`) and its stop (`vbb-stop-loose`): on `fibonacci-rate4`, each `cut-<family>` fails its own cut at every hit (`GInv` 7 of 7, `MlCall` 21 of 21, the others 1 of 1) and `vbb-post-off` fails the post (1 of 1); `vbb-stop-loose` is not caught, because no fixture reaches a Model panic (the logs are `run_capture_b2_cuts_mutation_*.log`). The run on all 36 fixtures with `--flips 1 --seed 9801` (`run_capture_b2_cuts_9801.log`, 72 runs) checked 24 calls and every cut hit, with 0 failures.
+**Constructed states** (`fuzz_b2_cuts.py` on `fibonacci-rate4`, `run_fuzz_b2_cuts_fibonacci.log`): each patches the call's entry state before the contract's `Pre`, and every run holds the contract (`Pre`, post or exact stop) and every cut it reaches.
 
-**Open** (B4's lead, or a later wave):
+- `ground` (a ground challenge waiting, depth 14): `grindFail`, the run stops with `a0 = 2` in `grind_check`; with `vbb-stop-loose` the stop fails (`run_fuzz_b2_cuts_mutation_vbb-stop-loose.log`).
+- `ground-empty` (the same, the stream exhausted): `Err` at 186, no stop. `ground-small` (no blocks, both logs 1, depth 2): no grind, the ground challenge is the first weight; `Err` in the GKR (`GkrLayer`, 2461, 2603, 2078, 2083).
+- `owner-push`, `owner-pull`, `owner-count` (a block's owner at `|tables|`): the stop at 3574 (`forms[owner]`) on each side. `count-coords` (a count block and a push block of two coordinates swap their coordinates): the stop at 3556 (`side_weights[slot]`). `monomial` (a coordinate's index at its table's padding length): the stop in `Form::evaluate`.
+- `unchecked` (`checked = false`): the replay, to `Ok`.
+- `trunc-*` (the stream cut at `shared`, `count`, a layer's sumcheck, its first and second child, `memory`, `memory_final`, `bytecode_final`, the share, the bytecode sumcheck, `bytecode_value`), `flip-bv` (`BytecodeShare`), `bytecode-word` (`BytecodeValue`), `bytecode-len` (`evaluate`'s size `Err`): every `Err` exit but `BusCountZero`.
+- Mutations caught: `vbb-pre-tight` (the `Pre` twin), `vbb-stop-loose` (the stop), `cut-err` (`ErrOut`), `cut-errl` (`ErrL`), `cut-saved` (`Saved`, at every cut it reaches), with the earlier `cut-<family>` and `vbb-post-off`.
 
-- the cuts after the GKR: the memory claims and `try_map` (labels 2115 to 2241), the bytecode share, the bytecode sumcheck and `Bytecode::evaluate` (2328 to 2517), the two fingerprint vectors (closure 2), `from_elem` of the forms, and the three sides with their block loop and `add_scaled` (3400 to 3490), and the `Ok` copy and the frees (3435 to 3490). The section 2 slots for these were read off the code only;
-- the panic paths: on the fixtures the Model never panics (walk's facts exclude every Rust-only panic, `Defs.lean`'s docstring), so the exact stop's `Fail` side and `vbb-stop-loose` are untested; the `Err` path is reached (3 calls, `GkrLayer`);
-- `vbbP` is a function of the layout's shape and the bytecode with the forms' terms capacities tracked from `0` (`FromElemFormPost`, `FromElemFormsPost`); at the fixtures it is far below the heap (`0x20000000` to `0x78000000`, the run's call-site lines give it); there is no proof of a bound for every `walk` layout yet.
+**Unreached, and why**: `BusCountZero` (2115) needs a GKR that verifies with `count = 0`, a forged proof; `tables[owner]` (3579) is shadowed by `forms[owner]` (`|forms| = |tables|`); `forms[owner][side]`, `tree_values[side]`, `point[..log_rows]`, `point[..log_memory]` and `point[..log_bytecode]` are excluded by `Pre` or the Model's shapes (`Defs.lean`'s docstring); a push block of 17 coordinates needs a fresh heap buffer under `Pre` (the count side's case reaches the same panic); labels 2540 and 2551 (`multilinear_eval`'s length checks in the layer) are dead; no `Room` (the heap's top within `vbbP` of its end) needs a heap-shaping harness the capture does not have; `nextScalarFail`, `nextScalarsFail` and `sumcheckFail` after the first `sample` are dead (it clears the ground challenge).
+
+**Open** (for the proofs, or a later wave):
+
+- `VbbPSplit` (the front's budgets fit in `vbbP`) and `vbbP_le` at the allowance, which needs `main`'s `k ≤ 23` (`LayoutBounds` alone gives `logBytecode ≤ 30`, and `evaluateP` then exceeds `cB`), review M6;
+- `blockBuildP`'s independence of the weights (`add_scaled`'s monomials, lengths and `monoCost` do not depend on the weight; no zero term is dropped), review M6;
+- a forms predicate exposing the terms' capacities (`FormVecsAtH` hides what `blocksP` tracks in `fc.2`), for the side cuts, review M6;
+- `VbbNoFailObligation`, `VbbPreObligation` (track E, at `walk`'s call);
+- the cuts after the GKR (map section 5 from B24 on): their twins are in `bus_b2_cuts.py` and hold on the fixtures and the constructed states; their Lean statements follow in the same wave.

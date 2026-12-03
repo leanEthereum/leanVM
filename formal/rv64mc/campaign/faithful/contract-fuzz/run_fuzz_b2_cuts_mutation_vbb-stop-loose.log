@@ -1,0 +1,7 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 1 patches, mutations vbb-stop-loose
+patch ground: halt 2, 3124037 steps, 5s; Model [('panic', 'bus grind: absorb with a ground challenge')]
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 1, pre_fail 0, vacuous False
+    stop at Verifier.Walk ra 80007c3c: stops with Room at P 285768 and no Model failure; args bffffc48 bffffd20 bffff928 bffffa08; stack Verifier.Walk > Verifier.Bus.VerifyBusBalance > Verifier.Transcript.Transcript.GrindCheck > Core.Panicking.PanicFmt > VerifierRv64.Halt
+cuts held: 
+summary: 1 patches, 1 failures

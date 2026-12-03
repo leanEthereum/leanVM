@@ -1,0 +1,14 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 1 patches, mutations cut-saved
+patch trunc-count: halt 260736, 3451306 steps, 6s; Model [('err', 'count: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g: FAILED 1
+  cut vbb-err-g2: FAILED 1
+  cut vbb-grd: FAILED 1
+  cut vbb-wts: FAILED 1
+  cut vbb-grd FAILED: Grd: saved
+  cut vbb-wts FAILED: Wts: saved
+  cut vbb-err-g FAILED: ErrG: saved
+  cut vbb-err-g2 FAILED: ErrG2: saved
+cuts held: p2078 1, p2083 1, vbb-err-g 0, vbb-err-g2 0, vbb-grd 0, vbb-wts 0
+summary: 1 patches, 4 failures

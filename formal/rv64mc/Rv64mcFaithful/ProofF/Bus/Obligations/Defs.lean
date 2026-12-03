@@ -18,13 +18,22 @@
     owner below `6`, every coordinate's monomial indices below the owner's table width, every table's padding as
     long as its width; it excludes `sideFail`'s `FormFail` (a block's form against its owner's padding row).
 
+  * `VbbNoFailObligation`: `verify_bus_balance`'s `Fail` (`VerifyBusBalanceFail`) does not hold at `walk`'s call: a
+    layout `build_layout` made, a bytecode `Bytecode::new` made, a transcript keeping `TState.Inv` with no ground
+    challenge waiting (review of the vbb statements, M5). It covers the Rust-only panics of the map's finding 3:
+    `side_weights[slot]` (at most `16` coordinates on a push or pull block, exactly one on a count block),
+    `forms[owner]` and `tables[owner]` (`|tables| = 6`), `point[..log_rows]`, `tree_values[side]`.
+  * `VbbPreObligation`: `VerifyBusBalancePre`'s depth conjuncts for such a layout: both logs and every block's
+    `log_rows` at most the push depth (for pull and count blocks because every table pushes), and `|tables| = 6`.
+
   ## Main definitions
 
   * `EvaluateNewObligation`, `NextScalarsLengthObligation`, `JumpWidthObligation`, `FormsIndexObligation`,
-    `LayoutBlocksObligation`
+    `LayoutBlocksObligation`, `VbbNoFailObligation`, `VbbPreObligation`
 -/
 
 import Rv64mcFaithful.ProofF.Bytecode.Evaluate.Defs
+import Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Defs
 import Rv64mc.Model.Bus
 
 namespace Rv64mc.ProofF.Bus.Obligations
@@ -63,5 +72,22 @@ def LayoutBlocksObligation : Prop :=
       (∀ b ∈ l.push ++ l.pull ++ l.count, b.owner < 6 ∧
         ∀ f ∈ b.coordinates, ∀ tm ∈ f.terms, ∀ i ∈ tm.1, i < (l.tables.getD b.owner default).width) ∧
       ∀ t ∈ l.tables, t.padding.length = t.width
+
+/-- **`verify_bus_balance` does not panic at `walk`'s call**: for a layout `build_layout` made, a bytecode
+`Bytecode::new` made, and a transcript keeping its invariant with no ground challenge waiting. -/
+def VbbNoFailObligation : Prop :=
+  ∀ (len : Nat) (lm : BitVec 64) (rows words : List (BitVec 64)) (l : Model.LayoutRust) (bc : Model.BytecodeRust)
+    (t : Model.TState),
+    rows.length = 6 → Model.buildLayoutRust len lm rows = some l → Model.newRust words = some bc → t.Inv →
+      t.sponge.ground = none → ¬ VerifyBusBalance.VerifyBusBalanceFail l bc t
+
+/-- **`VerifyBusBalancePre`'s layout conjuncts hold of a layout `build_layout` made**: both logs and every block's
+`log_rows` at most the push depth, and six tables. -/
+def VbbPreObligation : Prop :=
+  ∀ (len : Nat) (lm : BitVec 64) (rows : List (BitVec 64)) (l : Model.LayoutRust),
+    rows.length = 6 → Model.buildLayoutRust len lm rows = some l →
+      let d := (Model.busLayoutRust [0, l.logMemory, l.logBytecode] l.push).depth
+      l.logMemory ≤ d ∧ l.logBytecode ≤ d ∧ (∀ b ∈ l.push ++ l.pull ++ l.count, b.logRows ≤ d) ∧
+        l.tables.length = 6
 
 end Rv64mc.ProofF.Bus.Obligations

@@ -45,8 +45,9 @@
   (`BusR`'s apartness).
 
   **`Post`.** No panic; where `verifyBusBalanceRust l bc` gives `(r, t')`, `Ok` with the `BusResult` of `r` at the
-  slot (`BusResultAtH`) owning new blocks, the live set those blocks and the entry's, the transcript `t'` at the same
-  address with the same proof; where it is `none`, `Err` (the niche word) and the live set as it was.
+  slot (`BusResultAtH`) owning new blocks, the claims' capacity `4` (`walk` grows that vector; review M4), the live
+  set those blocks and the entry's, the transcript `t'` at the same address with the same proof; where it is `none`,
+  `Err` (the niche word) and the live set as it was.
 
   ## Main definitions
 
@@ -133,9 +134,9 @@ def VerifyBusBalanceFail (l : Model.LayoutRust) (bc : Model.BytecodeRust) (t : M
     Then (Model.TM.whenChecked (Model.TM.require (count ≠ 0))) t fun _ t =>
     vp.2.length < l.logMemory ∨ vp.2.length < l.logBytecode ∨
     nextScalarsFail 2 t ∨ Then (Model.TM.nextScalars 2) t fun memory t =>
-    memory.length < 2 ∨
     nextScalarFail t ∨ Then Model.TM.nextScalar t fun memoryFinal t =>
     nextScalarFail t ∨ Then Model.TM.nextScalar t fun bytecodeFinal t =>
+    memory.length < 2 ∨
     nextScalarFail t ∨ Then Model.TM.nextScalar t fun share t =>
     sumcheckFail 3 (List.replicate 4 none) ([], share) t ∨
     Then (Model.TM.sumcheck share 3 (List.replicate 4 none)) t fun sc t =>
@@ -289,7 +290,9 @@ def VerifyBusBalancePost (env : EnvH) (l : Model.LayoutRust) (bc : Model.Bytecod
   ¬ VerifyBusBalanceFail l bc t ∧
     match (Model.verifyBusBalanceRust l bc).run t with
     | some (r, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-        BusResultAtH m' (regs .x10) r bufs ∧ TranscriptAtH env m' (regs .x12) t' bs ∧
+        BusResultAtH m' (regs .x10) r bufs ∧
+        m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.BusResult.claims + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
+          4#64 ∧ TranscriptAtH env m' (regs .x12) t' bs ∧
         proofAddr m' (regs .x12) = proofAddr m (regs .x12)
     | none => live'.Perm live ∧
         m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.tagOffset) =

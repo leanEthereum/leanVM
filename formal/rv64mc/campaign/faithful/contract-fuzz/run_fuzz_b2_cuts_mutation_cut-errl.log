@@ -1,0 +1,10 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 1 patches, mutations cut-errl
+patch trunc-gkr-children-2: halt 260736, 3493757 steps, 6s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2482 layer Err (children) x1, 2603 layer Err (sumcheck) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-l-c: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-l-c FAILED: ErrL: heap
+  cut vbb-err-l-d FAILED: ErrL: heap
+cuts held: p2078 1, p2083 1, p2482 1, p2603 1, vbb-err-g 1, vbb-err-g2 1, vbb-err-l-c 0, vbb-err-l-d 0, vbb-ginv 1, vbb-gkr0 1, vbb-grd 1, vbb-wts 1
+summary: 1 patches, 2 failures

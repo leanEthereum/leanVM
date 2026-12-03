@@ -5,8 +5,9 @@
 # recording every intermediate state a cut names.
 #
 # `MUT` (deliberate mutations, one per predicate family): `vbb-post-off` (the contract's post compares the totals
-# against a perturbed Model), `vbb-stop-loose` (the stop asks no Model panic), and `cut-<family>` (that family's
-# twin expects a perturbed Model value or slot; `CUT_MUTATIONS` lists them).
+# against a perturbed Model), `vbb-stop-loose` (the stop asks no Model panic; caught by `fuzz_b2_cuts.py`'s `ground`
+# state), `vbb-pre-tight` (the `Pre` twin asks the layout at an address no call passes), and `cut-<family>` (that
+# family's twin expects a perturbed Model value or slot; `CUT_MUTATIONS` lists them).
 import collections
 from llff import align_size
 from contracts.common import Contract, MUT, STACKLIM, STACKTOP, BOT, TOP, ALLOC, ALLOC_SIZE, stop_exact, in_window, \
@@ -204,6 +205,9 @@ def state_of(cap, f):
         x = f.regs
         s.sp0, s.sp, s.res, s.la, s.ta = x[2], x[2] - 0x5d0, x[10], x[11], x[12]
         s.regs0 = list(x)
+        s.tau0 = f.tau
+        s.q0 = cap.peek(s.ta + 328)
+        s.la_words = [cap.peek(s.la + o) for o in (0x20, 0x28, 0x38, 0x40, 0x50, 0x58)]
         s.live0 = live_set(cap)
         s.ok_read = True
         try:
@@ -225,7 +229,7 @@ def state_of(cap, f):
 def frame_write_ok(s, a):
     """The function body's write set `VW` (`Cut.lean`): its stack below the callee-saved area, the allocator's static,
     the heap outside the entry's blocks, the slot and the transcript."""
-    if STACKLIM <= a < s.sp + 0x568:
+    if STACKLIM <= a < s.sp0:
         return True
     if ALLOC <= a < ALLOC + ALLOC_SIZE:
         return True
@@ -267,7 +271,7 @@ def pre_fields(cap, s, x, live):
     out.append(('transc_slot', trans))
     bcA = s.lo['bytecode']
     out.append(('layout', s.lo['log_memory'] < 1 << 64 and len(set(s.bl)) == len(s.bl)))
-    out.append(('layout_read', read_at(cap, sp, la, 192, live)))
+    out.append(('layout_read', read_at(cap, sp, la, 192, live) and ('vbb-pre-tight' not in MUT or la % 16 == 8)))
     out.append(('layout_kept', kept(cap, sp, la, 192, live)))
     out.append(('layout_blocks', all(b in live and b[0] % 8 == 0 for b in s.bl)))
     d = VM.bus_layout([0, s.lo['log_memory'], s.lo['log_bytecode']], s.lo['push'])['depth']
@@ -328,8 +332,10 @@ class VerifyBusBalanceC(Contract):
         if got != want:
             names = ['claims', 'bytecode_point', 'point', 'forms', 'totals']
             return 'BusResult differs: %s' % ','.join(n for n, g, w in zip(names, got, want) if g != w)
-        t, q, _ = RD.transcript(e, s.ta)
-        if t.key() != s.R.t_out or q != s.q:
+        if e.peek(s.res) != 4:
+            return 'claims capacity %d, want 4' % e.peek(s.res)
+        t, q, sb = RD.transcript(e, s.ta)
+        if t.key() != s.R.t_out or q != s.q or sb != s.bs:
             return 'transcript differs from the Model'
         if len(set(bs)) != len(bs):
             return 'result blocks repeat'
@@ -380,7 +386,7 @@ def es_at(cap, a, es):
 
 def buf_live(cap, ptr, n, cap_):
     """The buffer of a `Vec<E>` of capacity `cap_` in use (none where `cap_ = 0`)."""
-    return cap_ == 0 or ((ptr, align_size(16 * cap_)) in live_set(cap) and n <= cap_)
+    return (cap_ == 0 and n == 0) or ((ptr, align_size(16 * cap_)) in live_set(cap) and n <= cap_ and ptr % 8 == 0)
 
 
 def evec_at(cap, a, es):
@@ -389,10 +395,66 @@ def evec_at(cap, a, es):
     return n == len(es) and buf_live(cap, ptr, n, c) and es_at(cap, ptr, es)
 
 
+SAVED = (1, 8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27)
+
+
 def fr_fields(cap, s):
-    """`Fr`: the frame (`sp`, the write set `VW` since the entry)."""
+    """`Fr`: the stack pointer, the write set `VW` since the entry, the callee-saved area, the proof's address. A
+    write below the entry's `sp` is inside `VW`, so the capture's untracked window (below the top frame's `sp`)
+    hides none that `frame` could fail on."""
     x = cap.x
-    return [('sp', x[2] == s.sp), ('frame', not s.bad_writes)]
+    saved = all(cap.peek(s.sp + 0x5c8 - 8 * k) == s.regs0[r] for k, r in enumerate(SAVED))
+    if cut_mut('saved'):
+        saved = saved and cap.peek(s.sp + 0x5c8) == s.regs0[8]
+    return [('sp', x[2] == s.sp), ('frame', not s.bad_writes), ('saved', saved),
+            ('proof', cap.peek(s.ta + 328) == s.q0)]
+
+
+def vbuf(sz, ptr, cap_):
+    return [] if cap_ == 0 else [(ptr, align_size(sz * cap_))]
+
+
+def ebuf(ptr, cap_):
+    return vbuf(16, ptr, cap_)
+
+
+def heap_fields(cap, s, own, spent):
+    """`HeapAt`: the live set the entry's and `own`, the top within `spent` of the entry's."""
+    lv = live_set(cap)
+    perm = len(set(own)) == len(own) and not (set(own) & s.live0) and lv == set(own) | s.live0
+    return [('heap', perm and cap.hi <= s.tau0 + spent)]
+
+
+def layout_at_h(cap, a, fl, blocks):
+    """`BusLayoutAtH`: the placements, the depth, the two capacities; its blocks."""
+    L = VM.bus_layout(fl, blocks)
+    p = cap.peek
+    fw, tb, d = layout_at(cap, a)
+    ok = (fw == [tuple(x) for x in L['framework']] and tb == [tuple(x) for x in L['tables']] and d == L['depth'] and
+          p(a) == len(fl) + len(blocks) and p(a + 24) == len(blocks) and p(a + 16) <= p(a) and p(a + 40) <= p(a + 24))
+    return ok, vbuf(16, p(a + 8), p(a)) + vbuf(16, p(a + 32), p(a + 24))
+
+
+def layouts_fields(cap, s):
+    lo = s.lo
+    fl = [0, lo['log_memory'], lo['log_bytecode']]
+    bl = []
+    ok = True
+    for off, fl_, blocks in ((0x218, fl, lo['push']), (0x250, fl, lo['pull']), (0x288, [], lo['count'])):
+        o, b = layout_at_h(cap, s.sp + off, fl_, blocks)
+        ok, bl = ok and o, bl + b
+    return [('layouts', ok)], bl
+
+
+def layouts_p(lo):
+    return (bus_layout_p(3 + len(lo['push']), 3) + bus_layout_p(3 + len(lo['pull']), 3) +
+            bus_layout_p(len(lo['count']), 0))
+
+
+def layout_regs(cap, s):
+    x, w, lo = cap.x, s.la_words, s.lo
+    return [('words', (x[21], x[19], x[20], x[18], x[24], x[22]) ==
+             (w[0], len(lo['push']), w[2], len(lo['pull']), w[4], len(lo['count'])))]
 
 
 def tr_at(cap, s, a, key):
@@ -418,6 +480,16 @@ def depth_of(s):
     return s.R.pushL['depth']
 
 
+def weights_fields(cap, s):
+    w = s.R.weights
+    return [('weights', evec_at(cap, s.sp + 0x2c0, w) and cap.peek(s.sp + 0x2c0) == 16 and
+             cap.peek(s.sp + 0x2c8) % 8 == 0)]
+
+
+def weights_buf(cap, s):
+    return ebuf(cap.peek(s.sp + 0x2c8), cap.peek(s.sp + 0x2c0))
+
+
 def cut_grd(cap):
     """`Grd` (label 71): after the bus grind."""
     s = ctx(cap)
@@ -425,16 +497,13 @@ def cut_grd(cap):
         return 'Grd reached where the Model fails before it'
     x = cap.x
     d = depth_of(s) + (1 if cut_mut('grd') else 0)
+    lay, bl = layouts_fields(cap, s)
     return check('Grd', s, fr_fields(cap, s) + [
         ('ta', x[9] == s.ta), ('res', x[25] == s.res), ('la', x[27] == s.la),
-        ('lm', x[23] == s.lo['log_memory']), ('lb', x[8] == s.lo['log_bytecode']),
-        ('depth', cap.peek(s.sp + 0x158) == d),
+        ('lm', x[23] == s.lo['log_memory']), ('lb', x[8] == s.lo['log_bytecode']), ('alloc', x[26] == ALLOC)] +
+        layout_regs(cap, s) + [('depth', cap.peek(s.sp + 0x158) == d)] + lay +
+        heap_fields(cap, s, bl, layouts_p(s.lo)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_grind)), ('model', True)])
-
-
-def weights_fields(cap, s):
-    w = s.R.weights
-    return [('weights', evec_at(cap, s.sp + 0x2c0, w) and cap.peek(s.sp + 0x2c0) == 16)]
 
 
 def cut_wts(cap):
@@ -442,22 +511,29 @@ def cut_wts(cap):
     s = ctx(cap)
     if not s.ok_read or s.R.t_beta is None:
         return 'Wts reached where the Model fails before it'
-    x = cap.x
+    x, p = cap.x, cap.peek
     beta = s.R.beta if not cut_mut('wts') else (s.R.beta[0] ^ 1, s.R.beta[1])
+    lay, bl = layouts_fields(cap, s)
     return check('Wts', s, fr_fields(cap, s) + [
         ('ta', x[9] == s.ta), ('res', x[25] == s.res), ('la', x[27] == s.la),
-        ('lm', cap.peek(s.sp + 0x130) == s.lo['log_memory']), ('lb', cap.peek(s.sp + 0x128) == s.lo['log_bytecode']),
-        ('depth', cap.peek(s.sp + 0x158) == depth_of(s)),
-        ('beta', (x[14], x[15]) == tuple(beta))] + weights_fields(cap, s) + [
+        ('lm', p(s.sp + 0x130) == s.lo['log_memory']), ('lb', p(s.sp + 0x128) == s.lo['log_bytecode']),
+        ('alloc', x[26] == ALLOC and p(s.sp + 0x150) == ALLOC + 8)] + layout_regs(cap, s) + [
+        ('depth', p(s.sp + 0x158) == depth_of(s)),
+        ('beta', (x[14], x[15]) == tuple(beta))] + weights_fields(cap, s) + lay +
+        heap_fields(cap, s, bl + weights_buf(cap, s), layouts_p(s.lo) + align_size(256)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_beta)), ('model', True)])
 
 
 def gkr_slots(cap, s):
-    """What every GKR cut keeps in the frame: the transcript's address, `beta`, `count`, the depth's bounds."""
-    p = cap.peek
-    return [('ta', p(s.sp + 0x160) == s.ta), ('res', cap.x[25] == s.res), ('la', cap.x[27] == s.la),
-            ('lm', p(s.sp + 0x130) == s.lo['log_memory']), ('lb', p(s.sp + 0x128) == s.lo['log_bytecode']),
-            ('beta', (p(s.sp + 0xf8), p(s.sp + 0x100)) == tuple(s.R.beta))] + weights_fields(cap, s)
+    """`GkrSlots`: what every GKR cut keeps; its layouts' blocks."""
+    p, x, w, lo = cap.peek, cap.x, s.la_words, s.lo
+    lay, bl = layouts_fields(cap, s)
+    return [('ta', p(s.sp + 0x160) == s.ta), ('res', x[25] == s.res), ('la', x[27] == s.la),
+            ('lm', p(s.sp + 0x130) == lo['log_memory']), ('lb', p(s.sp + 0x128) == lo['log_bytecode']),
+            ('beta', (p(s.sp + 0xf8), p(s.sp + 0x100)) == tuple(s.R.beta))] + weights_fields(cap, s) + lay + [
+            ('alloc', x[26] == ALLOC and p(s.sp + 0x150) == ALLOC + 8),
+            ('push', (x[21], x[19]) == (w[0], len(lo['push']))),
+            ('lens', (p(s.sp + 0x108), p(s.sp + 0xd0)) == (len(lo['pull']), len(lo['count'])))], bl
 
 
 def cut_gkr0(cap):
@@ -465,12 +541,19 @@ def cut_gkr0(cap):
     s = ctx(cap)
     if not s.ok_read or s.R.t_count is None:
         return 'Gkr0 reached where the Model fails before it'
-    x = cap.x
+    x, p, w = cap.x, cap.peek, s.la_words
     cnt = s.R.count if not cut_mut('gkr0') else (s.R.count[0] ^ 1, s.R.count[1])
-    return check('Gkr0', s, fr_fields(cap, s) + gkr_slots(cap, s) + [
-        ('depth', cap.peek(s.sp + 0x158) == depth_of(s)),
-        ('shared', (x[8], x[9]) == tuple(s.R.shared)), ('count', (x[15], x[16]) == tuple(cnt)),
+    sl, bl = gkr_slots(cap, s)
+    return check('Gkr0', s, fr_fields(cap, s) + sl + [
+        ('ptrs', (x[20], x[24]) == (w[2], w[4])), ('depth', p(s.sp + 0x158) == depth_of(s)),
+        ('shared', (x[8], x[9]) == tuple(s.R.shared)),
+        ('count', (x[15], x[16]) == tuple(cnt) and (p(s.sp + 0xf0), p(s.sp + 0xe8)) == tuple(cnt))] +
+        heap_fields(cap, s, bl + weights_buf(cap, s), layouts_p(s.lo) + align_size(256)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_count)), ('model', True)])
+
+
+GKR_CONSTS = {0x48: 0x11111111, 0x50: 0x22222222, 0x58: 0x44444444, 0x60: 0xffffffffaaaaaaab, 0x168: 0x55555555,
+              0x170: 0x33333333, 0x178: 0x0f0f0f0f, 0x1d0: 0xff000000, 0x1d8: 0xff00, 0xd8: 0x0555555555555555}
 
 
 def cut_ginv(cap):
@@ -480,15 +563,21 @@ def cut_ginv(cap):
     if not s.ok_read or i >= len(s.R.layers):
         return 'GInv reached past the Model\'s layers'
     lay = s.R.layers[i]
-    x, p = cap.x, cap.peek
+    x, p, w = cap.x, cap.peek, s.la_words
     L = lay['L'] + (1 if cut_mut('ginv') else 0)
     pp, pc = p(s.sp + 0x120), p(s.sp + 0xc0)
-    return check('GInv', s, fr_fields(cap, s) + gkr_slots(cap, s) + [
+    sl, bl = gkr_slots(cap, s)
+    d = depth_of(s)
+    spent = layouts_p(s.lo) + align_size(256) + align_size(48) + gkr_p(d, 0) - gkr_p(lay['L'], len(lay['point']))
+    return check('GInv', s, fr_fields(cap, s) + sl + [
+        ('consts', all(p(s.sp + o) == v for o, v in GKR_CONSTS.items())),
+        ('ptrs', (p(s.sp + 0x98), p(s.sp + 0x90)) == (w[2], w[4])), ('tr', x[9] == s.ta),
         ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == tuple(s.R.count)),
         ('layer', x[12] == L), ('values_len', x[11] == 3 and len(lay['values']) == 3),
         ('values', buf_live(cap, x[13], 3, x[10]) and es_at(cap, x[13], lay['values'])),
         ('point_len', x[8] == len(lay['point'])),
-        ('point', buf_live(cap, pp, len(lay['point']), pc) and es_at(cap, pp, lay['point'])),
+        ('point', buf_live(cap, pp, len(lay['point']), pc) and es_at(cap, pp, lay['point']))] +
+        heap_fields(cap, s, bl + weights_buf(cap, s) + ebuf(x[13], x[10]) + ebuf(pp, pc), spent) + [
         ('transcript', tr_at(cap, s, s.ta, lay['t0'])), ('model', True)])
 
 
@@ -497,15 +586,19 @@ def cut_gkr_out(cap):
     s = ctx(cap)
     if not s.ok_read or s.R.t_gkr is None:
         return 'GkrOut reached where the Model fails before it'
-    x, p = cap.x, cap.peek
+    x, p, w = cap.x, cap.peek, s.la_words
     pt = s.R.point
     pp, pc = p(s.sp + 0x120), p(s.sp + 0xc0)
     tv = s.R.tv if not cut_mut('gkrout') else s.R.tv[::-1]
-    return check('GkrOut', s, fr_fields(cap, s) + gkr_slots(cap, s) + [
+    sl, bl = gkr_slots(cap, s)
+    spent = layouts_p(s.lo) + align_size(256) + align_size(48) + gkr_p(depth_of(s), 0)
+    return check('GkrOut', s, fr_fields(cap, s) + sl + [
+        ('ptrs', (x[20], x[24]) == (w[2], w[4])), ('tr', x[9] == s.ta),
         ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == tuple(s.R.count)),
         ('point_len', x[8] == len(pt)), ('point', buf_live(cap, pp, len(pt), pc) and es_at(cap, pp, pt)),
         ('values_len', x[11] == 3 and len(tv) == 3),
-        ('values', buf_live(cap, x[23], 3, x[18]) and es_at(cap, x[23], tv)),
+        ('values', buf_live(cap, x[23], 3, x[18]) and es_at(cap, x[23], tv))] +
+        heap_fields(cap, s, bl + weights_buf(cap, s) + ebuf(x[23], x[18]) + ebuf(pp, pc), spent) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_gkr)), ('model', True)])
 
 
@@ -523,11 +616,812 @@ def cut_ml_call(cap):
         ('apart_pt', apart(x[13], x[14]))])
 
 
-CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cut-mlcall']
+# ---- the front's `Err` exits ----
+def err_common(cap, s):
+    """`ErrCommon`: the frame, the Model's failure without a panic, the allocator (`x26`), the layouts; their
+    blocks."""
+    x = cap.x
+    lay, bl = layouts_fields(cap, s)
+    model = s.R.fail is not None and s.R.fail[0] == 'err'
+    return fr_fields(cap, s) + [('model', model), ('alloc', x[26] == ALLOC)] + lay, bl
+
+
+def err_gate(cap, name):
+    s = ctx(cap)
+    if not s.ok_read or s.R.fail is None:
+        return s, '%s reached where the Model does not fail' % name
+    return s, None
+
+
+def cut_err_out(cap):
+    """`ErrOut` (label 186): an `Err` before the weights (the bus grind's); the tag word in `x11`; the layouts left."""
+    s, r = err_gate(cap, 'ErrOut')
+    if r:
+        return r
+    f, bl = err_common(cap, s)
+    return check('ErrOut', s, f + [('res', cap.x[25] == s.res),
+                                   ('tag', cap.x[11] == ERR ^ (1 if cut_mut('err') else 0))] +
+                 heap_fields(cap, s, bl, s.P))
+
+
+def cut_err_g(cap):
+    """`ErrG` (label 2078): the GKR's `Err`, its payload in `x16`, `x15`; the layouts and the weights left."""
+    s, r = err_gate(cap, 'ErrG')
+    if r:
+        return r
+    f, bl = err_common(cap, s)
+    return check('ErrG', s, f + [('res', cap.x[25] == s.res)] + weights_fields(cap, s) +
+                 heap_fields(cap, s, bl + weights_buf(cap, s), s.P))
+
+
+def cut_err_g2(cap):
+    """`ErrG2` (label 2083): an `Err` written to the slot (every `Err` after the weights passes here); `x10` the
+    allocator's `ALLOC + 8`; the layouts and the weights left."""
+    s, r = err_gate(cap, 'ErrG2')
+    if r:
+        return r
+    f, bl = err_common(cap, s)
+    return check('ErrG2', s, f + [('written', cap.peek(s.res) == ERR), ('a0', cap.x[10] == ALLOC + 8)] +
+                 weights_fields(cap, s) + heap_fields(cap, s, bl + weights_buf(cap, s), s.P))
+
+
+def child_bufs(cap, ptr, n):
+    out = []
+    for k in range(n):
+        out += ebuf(cap.peek(ptr + 24 * k + 8), cap.peek(ptr + 24 * k))
+    return out
+
+
+def layer_err_rest(cap, s, L):
+    """`layerErrRest L`: the GKR layer's blocks left at its `Err` exit `L`, as the frees after `L` release them."""
+    p, x, sp = cap.peek, cap.x, s.sp
+
+    def tail(eqp):
+        return vbuf(24, eqp, p(sp + 0x80)) + ebuf(p(sp + 0x120), p(sp + 0xc0)) + ebuf(p(sp + 0xb0), p(sp + 0xb8))
+
+    def at2603():
+        return ebuf(p(sp + 0xe0), p(sp + 0xa8)) + tail(p(sp + 0x40))
+    if L == 2355:
+        return tail(x[18])
+    if L == 2603:
+        return at2603()
+    if L == 2482:
+        return child_bufs(cap, p(sp + 0x148), x[18] + 1) + vbuf(24, p(sp + 0x148), x[11]) + at2603()
+    return (ebuf(x[18], x[9]) + child_bufs(cap, p(sp + 0x148), x[22]) + vbuf(24, p(sp + 0x148), p(sp + 0x70)) +
+            at2603())
+
+
+def cut_err_l(L):
+    def cut(cap):
+        """`ErrL` (labels 2355, 2461, 2482, 2603): a GKR layer's `Err` (the sumcheck's, `GkrLayer`, a child's
+        `next_scalars`, the first child's); the layouts, the weights and the layer's blocks left."""
+        s, r = err_gate(cap, 'ErrL')
+        if r:
+            return r
+        f, bl = err_common(cap, s)
+        rest = layer_err_rest(cap, s, L)
+        if cut_mut('errl'):
+            rest = rest[1:]
+        return check('ErrL', s, f + [('res', cap.x[25] == s.res)] + weights_fields(cap, s) +
+                     heap_fields(cap, s, bl + weights_buf(cap, s) + rest, s.P))
+    return cut
+
+
+# ---- after the GKR (`Cut.lean`'s second half) ----
+from contracts import bus_b1 as B1, bus_b2 as B2
+
+
+class SiteCall:
+    """A callee's view of a call site: the caller's registers (the callee's entry ones but `ra`), its `sp`."""
+
+    def __init__(self, cap):
+        self.cap = self.emu = cap
+        self.regs, self.sp, self.tau, self.data = list(cap.x), cap.x[2], cap.hi, None
+
+    def region(self, p, n):
+        return self.cap.region(p, n, self.sp)
+
+
+def callee_pre(cap, con):
+    """The callee's `Pre` twin at this call site, and its `snap` (the arguments it reads), or None."""
+    c = SiteCall(cap)
+    if con.pre(c) is not None:
+        return False, None
+    return True, con.snap(c)
+
+
+def norm_form(f):
+    return [(list(m), tuple(c)) for m, c in f]
+
+
+def norm_forms(fss):
+    return [[norm_form(f) for f in row] for row in fss]
+
+
+def mstep(fam, v):
+    """`v` perturbed under the family's mutation (an `E`'s low limb flipped)."""
+    return (v[0] ^ 1, v[1]) if cut_mut(fam) else tuple(v)
+
+
+def blocks_live(cap, bs):
+    lv = live_set(cap)
+    return all(b in lv for b in bs)
+
+
+def kept_fields(cap, s, values_cap):
+    """`Kept`: what the post-GKR cuts keep until the result's copy: the weights, the point (`Vec` at `0x2d8`, capacity
+    its length), the tree values (`0x140`, three, capacity `values_cap`)."""
+    p, R = cap.peek, s.R
+    pt = R.point
+    return weights_fields(cap, s) + [
+        ('point', evec_at(cap, s.sp + 0x2d8, pt) and p(s.sp + 0x2d8) == len(pt)),
+        ('values', buf_live(cap, p(s.sp + 0x140), 3, values_cap) and es_at(cap, p(s.sp + 0x140), R.tv))]
+
+
+def head_fields(cap, s, late=False):
+    """`Hd`: the transcript's, the slot's and the layout's addresses, the allocator's static, the two logs and
+    `beta`, as the parts from label 2121 to 2747 keep them: `res` in `x25` and `la` in `x27` before label 2338, at
+    `sp + 0x10` and in `x21` after it."""
+    p, x = cap.peek, cap.x
+    res = p(s.sp + 0x10) if late else x[25]
+    la = x[21] if late else x[27]
+    return [('ta', p(s.sp + 0x160) == s.ta), ('res', res == s.res), ('la', la == s.la),
+            ('alloc', x[26] == ALLOC and p(s.sp + 0x150) == ALLOC + 8),
+            ('lm', p(s.sp + 0x130) == s.lo['log_memory']), ('lb', p(s.sp + 0x128) == s.lo['log_bytecode']),
+            ('beta', (p(s.sp + 0xf8), p(s.sp + 0x100)) == tuple(s.R.beta))]
+
+
+def memory_fields(cap, s):
+    return [('memory', evec_at(cap, s.sp + 0x2f0, s.R.memory) and cap.peek(s.sp + 0x2f0) == B2.caps(2)[-1])]
+
+
+def claims_fields(cap, s, want=None):
+    got, bs = RD.claims(cap, s.sp + 0x308)
+    want = [(c, list(pt), tuple(v)) for c, pt, v in (s.R.claims if want is None else want)]
+    got = [(c, list(pt), tuple(v)) for c, pt, v in got]
+    return [('claims', got == want and cap.peek(s.sp + 0x308) == 4 and blocks_live(cap, bs))]
+
+
+def fin_fields(cap, s):
+    """`mf` (`x23`, `sp + 0x1e8`) and `bf` (`sp + 0x1f0`) as labels 2293 to 2716 keep them."""
+    p = cap.peek
+    return [('mf', (cap.x[23], p(s.sp + 0x1e8)) == tuple(s.R.memory_final)),
+            ('bf', (p(s.sp + 0x1f0), p(s.sp + 0x1f8)) == tuple(s.R.bytecode_final))]
+
+
+def share_fields(cap, s):
+    p, R = cap.peek, s.R
+    return [('mi', (p(s.sp + 0x320), p(s.sp + 0x328)) == tuple(R.mi)),
+            ('bi', (p(s.sp + 0x330), p(s.sp + 0x338)) == tuple(R.bi)),
+            ('share', (p(s.sp + 0x340), p(s.sp + 0x348)) == tuple(R.share))]
+
+
+def slot_point_fields(cap, s):
+    p = cap.peek
+    return [('slot_point', p(s.sp + 0xb0) == 4 and buf_live(cap, p(s.sp + 0xb8), 4, 4) and
+             es_at(cap, p(s.sp + 0xb8), s.R.slot_point))]
+
+
+def bpoint_fields(cap, s):
+    bp = s.R.bpoint
+    return [('bpoint', evec_at(cap, s.sp + 0x350, bp) and cap.peek(s.sp + 0x350) == len(bp))]
+
+
+def rget(rec, k):
+    """A `Rec` field, set as a key or as an attribute."""
+    return vars(rec)[k] if k in vars(rec) else rec.get(k)
+
+
+def rhas(rec, k):
+    return k in vars(rec) or k in rec
+
+
+def need(s, key, name):
+    if not s.ok_read or rget(s.R, key) is None:
+        return '%s reached where the Model fails before it' % name
+    return None
+
+
+def cut_mem(cap):
+    """`Mem` (label 2121): the GKR done and `count != 0` checked; the values at `x23` (capacity `x18`)."""
+    s = ctx(cap)
+    r = need(s, 't_gkr', 'Mem')
+    if r or s.R.fail == ('err', 'BusCountZero'):
+        return r or 'Mem reached where count is zero'
+    x, p = cap.x, cap.peek
+    pt = s.R.point
+    return check('Mem', s, fr_fields(cap, s) + head_fields(cap, s) + weights_fields(cap, s) + [
+        ('point', evec_at(cap, s.sp + 0x2d8, pt) and p(s.sp + 0x2d8) == len(pt)),
+        ('point_len', x[12] == len(pt)),
+        ('values', x[11] == 3 and buf_live(cap, x[23], 3, x[18]) and es_at(cap, x[23], s.R.tv)),
+        ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == mstep('mem', s.R.count)),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_gkr)), ('model', True)])
+
+
+def cut_fin(cap):
+    """`Fin` (label 2208): after `memory`, `memory_final` (`x23`, `x8`), `bytecode_final` (`x12`, `x11`)."""
+    s = ctx(cap)
+    r = need(s, 't_bf', 'Fin')
+    if r:
+        return r
+    x = cap.x
+    return check('Fin', s, fr_fields(cap, s) + head_fields(cap, s) + kept_fields(cap, s, x[18]) +
+                 memory_fields(cap, s) + [
+        ('mf', (x[23], x[8]) == mstep('fin', s.R.memory_final)), ('bf', (x[12], x[11]) == tuple(s.R.bytecode_final)),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
+
+
+def cut_trymap_call(cap):
+    """`TryMapCall` (label 2228): `[0, 1].try_map(closure 1)`, its result at `sp + 0x3c0`, the captures at
+    `sp + 0x520`; `TryMapPre` of the memory point and `memory`."""
+    s = ctx(cap)
+    r = need(s, 't_bf', 'TryMapCall')
+    if r:
+        return r
+    x, p, sp = cap.x, cap.peek, s.sp
+    lm = s.lo['log_memory'] + (1 if cut_mut('trymap') else 0)
+    ok, data = callee_pre(cap, B1.TryMapC())
+    return check('TryMapCall', s, fr_fields(cap, s) + [
+        ('slot', x[10] == sp + 0x3c0), ('cols', x[11] == 0 and x[12] == 1), ('caps', x[13] == sp + 0x520),
+        ('cap_low', p(x[13] + 8) == p(sp + 0x2e0) and p(x[13] + 16) == lm), ('cap_mem', p(x[13] + 24) == sp + 0x2f0),
+        ('pre', ok and data == ([tuple(e) for e in s.R.point[:lm]], [tuple(e) for e in s.R.memory]))])
+
+
+def cut_claim_call(col):
+    def cut(cap):
+        """`ClaimCall` (labels 2241, 2273): closure 0 for column 2 (`memory_final`) or 3 (`bytecode_final`)."""
+        s = ctx(cap)
+        r = need(s, 't_bf', 'ClaimCall')
+        if r:
+            return r
+        x, p, sp = cap.x, cap.peek, s.sp
+        n = s.lo['log_memory'] if col == 2 else s.lo['log_bytecode']
+        v = s.R.memory_final if col == 2 else s.R.bytecode_final
+        ok, data = callee_pre(cap, B1.ClaimC())
+        return check('ClaimCall', s, fr_fields(cap, s) + [
+            ('slot', x[10] == sp + 0x3c0), ('col', x[11] == col),
+            ('low', x[12] == p(sp + 0x2e0) and x[13] == n), ('value', (x[14], x[15]) == mstep('claim', v)),
+            ('pre', ok and data == [tuple(e) for e in s.R.point[:n]])])
+    return cut
+
+
+def cut_cl(cap):
+    """`Cl` (label 2293): the four claims at `sp + 0x308`."""
+    s = ctx(cap)
+    r = need(s, 't_bf', 'Cl')
+    if r:
+        return r
+    want = s.R.claims[::-1] if cut_mut('cl') else s.R.claims
+    return check('Cl', s, fr_fields(cap, s) + head_fields(cap, s) + kept_fields(cap, s, cap.peek(s.sp + 0xc0)) +
+                 memory_fields(cap, s) + claims_fields(cap, s, want) + fin_fields(cap, s) + [
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
+
+
+def opt_none_at(cap, a, n):
+    return all(cap.peek(a + 24 * k) == 0 for k in range(n))
+
+
+def transc_slot(cap, s, sp, ta, slot, n, live):
+    """`TranscSlotPre env live bs sp ta slot n t m` but the transcript's value (the cut's `transcript` field)."""
+    q = cap.peek(ta + 328)
+    return (ta % 8 == 0 and q == s.q and q % 8 == 0 and (q + 48 <= ta or ta + 360 <= q) and
+            all(b in live for b in s.bs) and dst_ok(sp, ta, 360) and read_ok(sp, q, 48) and
+            all(apart(p, z, ta, 360) for p, z in s.bs) and off_free(cap, ta, 360, live) and
+            off_free(cap, q, 48, live) and dst_ok(sp, slot, n) and slot % 8 == 0 and off_free(cap, slot, n, live) and
+            apart(slot, n, ta, 360) and apart(slot, n, q, 48) and all(apart(p, z, slot, n) for p, z in s.bs))
+
+
+def cut_sc_call(cap):
+    """`ScCall` (label 2328): `sumcheck(bytecode_share, 3, [None; 4])`, its result at `sp + 0x3c0`."""
+    s = ctx(cap)
+    r = need(s, 't_share', 'ScCall')
+    if r:
+        return r
+    x, sp = cap.x, s.sp
+    return check('ScCall', s, fr_fields(cap, s) + share_fields(cap, s) + [
+        ('slot', x[10] == sp + 0x3c0), ('ta', x[11] == s.ta),
+        ('claim', (x[12], x[13]) == mstep('sc', s.R.share)), ('count', x[14] == 3), ('eqs_len', x[16] == 4),
+        ('pre', transc_slot(cap, s, x[2], x[11], x[10], 40, live_set(cap)) and x[15] % 8 == 0 and
+         not (BOT <= x[15] < TOP) and opt_none_at(cap, x[15], 4)),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_share)), ('model', True)])
+
+
+def cut_bs(cap):
+    """`Bs` (label 2403): after the bytecode sumcheck (its point at `sp + 0xb8`, capacity `sp + 0xb0`; its claim at
+    `x19`, `x18`) and `bytecode_value` (`x27`, `x25`)."""
+    s = ctx(cap)
+    r = need(s, 't_bv', 'Bs')
+    if r:
+        return r
+    x, p = cap.x, cap.peek
+    return check('Bs', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
+                 memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
+                 slot_point_fields(cap, s) + [
+        ('sc_claim', (x[19], x[18]) == mstep('bs', s.R.sc_claim)), ('bv', (x[27], x[25]) == tuple(s.R.bvalue)),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+
+
+def cut_bp(cap):
+    """`Bp` (label 2415): `bytecode_point` at `sp + 0x350`, capacity its length."""
+    s = ctx(cap)
+    r = need(s, 't_bv', 'Bp')
+    if r:
+        return r
+    x, p = cap.x, cap.peek
+    R = s.R
+    bp = R.bpoint if not cut_mut('bp') else R.bpoint[1:]
+    return check('Bp', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
+                 memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
+                 slot_point_fields(cap, s) + [
+        ('bpoint', evec_at(cap, s.sp + 0x350, bp) and p(s.sp + 0x350) == len(bp)),
+        ('sc_claim', (x[19], x[18]) == tuple(R.sc_claim)), ('bv', (x[27], x[25]) == tuple(R.bvalue)),
+        ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
+
+
+def cut_eval_call(cap):
+    """`EvalCall` (label 2452): `Bytecode::evaluate(bytecode, &bytecode_point)`, its result at `sp + 0x3c0`."""
+    s = ctx(cap)
+    r = need(s, 't_bv', 'EvalCall')
+    if r:
+        return r
+    x, p = cap.x, cap.peek
+    bp = s.R.bpoint
+    ok, data = callee_pre(cap, B2.EvaluateC())
+    n = len(bp) + (1 if cut_mut('eval') else 0)
+    return check('EvalCall', s, fr_fields(cap, s) + [
+        ('slot', x[10] == s.sp + 0x3c0), ('bc', x[11] == s.lo['bytecode']),
+        ('pt', x[12] == p(s.sp + 0x358) and x[13] == n),
+        ('pre', ok and data is not None and data[0] == s.bc[0] and data[2] == [tuple(e) for e in bp])])
+
+
+def chk_passed(s):
+    return s.ok_read and rhas(s.R, 'fp_push')
+
+
+def cut_chkd(cap):
+    """`Chkd` (label 2668): the bytecode checks passed (or skipped unchecked)."""
+    s = ctx(cap)
+    if not chk_passed(s):
+        return 'Chkd reached where the Model fails before it'
+    x, p = cap.x, cap.peek
+    R = s.R
+    return check('Chkd', s, fr_fields(cap, s) + head_fields(cap, s, True) + kept_fields(cap, s, p(s.sp + 0xc0)) +
+                 memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
+                 slot_point_fields(cap, s) + bpoint_fields(cap, s) + [
+        ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
+
+
+def cut_fw_call(side):
+    def cut(cap):
+        """`FwCall` (labels 2698, 2716): closure 2 (`frameworkRust`) for the push side (`pc = 1`, counts `1`) and the
+        pull side (`pc = gpow(2^lb - 1)`, `memory_final`, `bytecode_final`); captures at `sp + 0x368`."""
+        s = ctx(cap)
+        if not chk_passed(s):
+            return 'FwCall reached where the Model fails before it'
+        x, p, sp, R = cap.x, cap.peek, s.sp, s.R
+        if side == 0:
+            args = (VM.gpow(0), VM.ONE, VM.ONE)
+        else:
+            args = (VM.gpow(((1 << (s.lo['log_bytecode'] % 64)) - 1) & M64), R.memory_final, R.bytecode_final)
+        args = [tuple(a) for a in args]
+        if cut_mut('fw'):
+            args = args[::-1]
+        ok, data = callee_pre(cap, B2.FrameworkC())
+        want = ([tuple(e) for e in R.weights], [tuple(e) for e in R.memory], [tuple(R.mi), tuple(R.bi), tuple(R.share)])
+        return check('FwCall', s, fr_fields(cap, s) + [
+            ('slot', x[10] == sp + (0x3c0 if side == 0 else 0x520)), ('caps', x[11] == sp + 0x368),
+            ('cap_words', [p(sp + 0x368 + 8 * k) for k in range(5)] ==
+             [sp + 0x2c0, sp + 0x320, sp + 0x2f0, sp + 0x330, sp + 0x340]),
+            ('args', [(x[12], x[13]), (x[14], x[15]), (x[16], x[17])] == args),
+            ('pre', ok and data is not None and (data[0], data[1], [tuple(e) for e in data[2]]) == want)])
+    return cut
+
+
+def cut_forms_call(cap):
+    """`FormsCall` (label 2747): `vec![row; tables.len()]` into `sp + 0x3a8`, the row (three empty forms, consumed)
+    at `sp + 0x508`."""
+    s = ctx(cap)
+    if not chk_passed(s):
+        return 'FormsCall reached where the Model fails before it'
+    x, p, sp = cap.x, cap.peek, s.sp
+    ok, data = callee_pre(cap, B2.FromElemFormsC())
+    n = len(s.lo['tables']) + (1 if cut_mut('forms') else 0)
+    return check('FormsCall', s, fr_fields(cap, s) + [
+        ('slots', x[10] == sp + 0x3a8 and x[11] == sp + 0x508), ('n', x[12] == n),
+        ('pre', ok and data is not None and data[1] == 3 and all(c == 0 for c in data[3]))])
+
+
+# -- the sides --
+def side_args(s, k):
+    """Side `k`'s blocks, layout, fingerprints, weights and `beta` (`sideArgs`)."""
+    R, lo = s.R, s.lo
+    if k == 0:
+        return lo['push'], R.pushL, R.fp_push, R.weights, R.beta
+    if k == 1:
+        return lo['pull'], R.pullL, R.fp_pull, R.weights, R.beta
+    return lo['count'], R.countL, [], [VM.ONE], VM.ZERO
+
+
+def fc_side(s, k):
+    """The forms and their terms' capacities at side `k`'s start (`fcAt`)."""
+    lo = s.lo
+    fc = ([[[] for _ in range(3)] for _ in lo['tables']], [[0] * 3 for _ in lo['tables']])
+    for side in range(k):
+        for b in side_args(s, side)[0]:
+            fc = block_step(side, fc, b)
+    return fc
+
+
+def caps_at(cap, a):
+    """The terms' capacities of the `Vec<Vec<Form>>` at `a`."""
+    p = cap.peek
+    ptr, ln = p(a + 8), p(a + 16)
+    out = []
+    for i in range(ln):
+        rp, rl = p(ptr + 24 * i + 8), p(ptr + 24 * i + 16)
+        out.append([p(rp + 24 * j) for j in range(rl)])
+    return out
+
+
+def forms_fields(cap, s, forms, caps):
+    got, bs = RD.form_vecs(cap, s.sp + 0x3a8)
+    return [('forms', norm_forms(got) == norm_forms(forms) and blocks_live(cap, bs) and
+             cap.peek(s.sp + 0x3a8) == len(s.lo['tables'])),
+            ('caps', caps_at(cap, s.sp + 0x3a8) == caps)]
+
+
+def totals_fields(cap, s, k):
+    tot = [S.total for S in s.R.sides[:k]]
+    return [('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == (0 if k == 0 else 4))]
+
+
+def side_fields(cap, s):
+    """`Sd`: what the side loop keeps: the slot's and the layout's addresses, the allocator's static (`x26`, `x27`),
+    the tables' pointer and length."""
+    p, x = cap.peek, cap.x
+    return [('res', p(s.sp + 0x10) == s.res), ('alloc', x[26] == ALLOC and x[27] == ALLOC + 8),
+            ('tables', p(s.sp + 0x128) == p(s.la + 8) and p(s.sp + 0x130) == len(s.lo['tables']))]
+
+
+def rest_fields(cap, s):
+    """What the side loop keeps of the parts before it (`Kept`, the memory, claims, sumcheck point,
+    `bytecode_point`)."""
+    return (kept_fields(cap, s, cap.peek(s.sp + 0xc0)) + memory_fields(cap, s) + claims_fields(cap, s) +
+            slot_point_fields(cap, s) + bpoint_fields(cap, s))
+
+
+def layout_at(cap, a):
+    p = cap.peek
+
+    def pls(v):
+        ptr, ln = p(v + 8), p(v + 16)
+        return [(p(ptr + 16 * k), p(ptr + 16 * k + 8)) for k in range(ln)]
+    return pls(a), pls(a + 24), p(a + 48)
+
+
+def records_fields(cap, s, k0):
+    """`Recs`: the sides' iterator's end at `sp + 0x3c8` (3; its start is the side, in `x24`) and each side
+    `k >= k0`'s record at
+    `sp + 0x3d0 + 80 k`: its fingerprints' `Vec`, its blocks, its layout, its weights, its `beta`."""
+    p, sp = cap.peek, s.sp
+    ok = p(sp + 0x3c8) == 3
+    lays = True
+    for k in range(k0, 3):
+        r = sp + 0x3d0 + 80 * k
+        blocks, L, fps, sw, beta = side_args(s, k)
+        lo_off = (24, 48, 72)[k]
+        ok = ok and evec_at(cap, r, fps) and (p(r) == len(fps))
+        ok = ok and p(r + 24) == p(s.la + lo_off + 8) and p(r + 32) == len(blocks)
+        ok = ok and p(r + 40) == sp + 0x218 + 56 * k
+        ok = ok and p(r + 56) == len(sw) and es_at(cap, p(r + 48), sw)
+        ok = ok and (p(r + 64), p(r + 72)) == tuple(beta)
+        fw, tb, d = layout_at(cap, sp + 0x218 + 56 * k)
+        lays = lays and fw == [tuple(x) for x in L['framework']] and tb == [tuple(x) for x in L['tables']] and \
+            d == L['depth']
+    return [('records', ok), ('layouts', lays)]
+
+
+def cut_sinv(cap):
+    """`SInv` (label 2797): the side loop's head at side `k` (`x24`), the Model's sides before it done."""
+    s = ctx(cap)
+    k = s.reached['SInv']
+    if not chk_passed(s) or s.R.fp_push is None or s.R.fp_pull is None or len(s.R.sides) < k or \
+            (k > 0 and rget(s.R.sides[k - 1], 'total') is None):
+        return 'SInv reached where the Model fails before it'
+    s.cur_side, s.cur_j = k, 0
+    forms = s.R.sides[k].forms0 if k < len(s.R.sides) else s.R.forms
+    fc = fc_side(s, k)
+    return check('SInv', s, fr_fields(cap, s) + side_fields(cap, s) + [
+        ('side', cap.x[24] == k + (1 if cut_mut('sinv') else 0))] + records_fields(cap, s, k) +
+        rest_fields(cap, s) + forms_fields(cap, s, forms, fc[1]) + totals_fields(cap, s, k) + [
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+
+
+def cut_sel_call(tables):
+    def cut(cap):
+        """`SelCall` (labels 2829, 2840): closure 3 over side `k`'s framework or table placements, into
+        `sp + 0x4d8` or `sp + 0x4f0`; the iterator at `sp + 0x520` (the placements, `&point` at `sp + 0x2d8`)."""
+        s = ctx(cap)
+        k = getattr(s, 'cur_side', None)
+        if k is None or k >= len(s.R.sides):
+            return 'SelCall reached past the Model\'s sides'
+        x, p, sp = cap.x, cap.peek, s.sp
+        L = side_args(s, k)[1]
+        pls = [tuple(a) for a in L['tables' if tables else 'framework']]
+        if cut_mut('sel'):
+            pls = pls[1:]
+        ok, data = callee_pre(cap, B2.SelectorsC())
+        return check('SelCall', s, fr_fields(cap, s) + [
+            ('slot', x[10] == sp + (0x4f0 if tables else 0x4d8)), ('iter', x[11] == sp + 0x520),
+            ('point_ref', p(sp + 0x530) == sp + 0x2d8),
+            ('pre', ok and data is not None and data[0] == pls and data[1] == [tuple(e) for e in s.R.point])])
+    return cut
+
+
+def cut_sh_call(cap):
+    """`ShCall` (label 2851): closure 5, `beta + f` over side `k`'s fingerprints, into `sp + 0x508`; the iterator at
+    `sp + 0x520` (`&beta` at `sp + 0x4c8`)."""
+    s = ctx(cap)
+    k = getattr(s, 'cur_side', None)
+    if k is None or k >= len(s.R.sides):
+        return 'ShCall reached past the Model\'s sides'
+    x, p, sp = cap.x, cap.peek, s.sp
+    _, _, fps, _, beta = side_args(s, k)
+    ok, data = callee_pre(cap, B1.ShiftedC())
+    beta = mstep('sh', beta)
+    return check('ShCall', s, fr_fields(cap, s) + [
+        ('slot', x[10] == sp + 0x508), ('iter', x[11] == sp + 0x520), ('beta_ref', p(sp + 0x530) == sp + 0x4c8),
+        ('pre', ok and data is not None and [tuple(e) for e in data[0]] == [tuple(e) for e in fps] and
+         tuple(data[1]) == beta)])
+
+
+def loop_fields(cap, s, k, S):
+    """`Lp`: what the block loop keeps of side `k`: the selectors (`sp + 0xf8`, `sp + 0x178`), `known`, `beta`, the
+    weights, the side's words."""
+    p, sp = cap.peek, s.sp
+    blocks, _, _, sw, beta = side_args(s, k)
+    return [('fsel', p(sp + 0xe8) == len(S.fsel) and (not S.fsel or es_at(cap, p(sp + 0xf8), S.fsel))),
+            ('tsel', p(sp + 0xc8) == len(S.tsel) and (not S.tsel or es_at(cap, p(sp + 0x178), S.tsel))),
+            ('known', (p(sp + 0x108), p(sp + 0x100)) == tuple(S.known)),
+            ('sbeta', (p(sp + 0x4c8), p(sp + 0x4d0)) == tuple(beta)),
+            ('sw', p(sp + 0x120) == len(sw) and es_at(cap, p(sp + 0x118) - 8, sw)),
+            ('words', p(sp + 0x148) == k and p(sp + 0x138) == min(len(S.tsel), len(blocks)) and
+             p(sp + 0x158) == p(sp + 0x3b0) and p(sp + 0x160) == len(s.lo['tables']) and
+             p(sp + 0x168) == p(s.la + (24, 48, 72)[k] + 8) and p(sp + 0x170) == 16 * k)]
+
+
+def cut_binv(cap):
+    """`BInv` (label 2930): the block loop's head at block `j` (`x23`) of side `k` (`x24`), `n` blocks (`x22`), the
+    partial total at `x13`, `x25`."""
+    s = ctx(cap)
+    k, j = getattr(s, 'cur_side', None), getattr(s, 'cur_j', 0)
+    if k is None or k >= len(s.R.sides) or j >= len(rget(s.R.sides[k], 'blocks') or []):
+        return 'BInv reached past the Model\'s blocks'
+    S = s.R.sides[k]
+    B = S.blocks[j]
+    s.cur_j, s.cur_k = j + 1, 0
+    s.cur_block = (k, j)
+    x = cap.x
+    blocks = side_args(s, k)[0]
+    fc = fc_side(s, k)
+    for b in blocks[:j]:
+        fc = block_step(k, fc, b)
+    if j == 0:
+        s.hi_b = cap.hi
+        s.fc_b = fc
+    budget = cap.hi + blocks_p(k, fc, blocks[j:]) <= s.hi_b + blocks_p(k, s.fc_b, blocks)
+    n = min(len(S.tsel), len(blocks))
+    return check('BInv', s, fr_fields(cap, s) + side_fields(cap, s) + [
+        ('side', x[24] == k), ('j', x[23] == j + (1 if cut_mut('binv') else 0)), ('n', x[22] == n),
+        ('pr', (x[13], x[25]) == tuple(B.pr0))] + loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) +
+        rest_fields(cap, s) + forms_fields(cap, s, B.forms0, fc[1]) + totals_fields(cap, s, k) + [
+        ('budget', budget), ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+
+
+def partial_form(b, sw, beta, k):
+    f = [([], tuple(beta))]
+    for slot, co in enumerate(b['coords'][:k]):
+        f = VM.add_scaled(f, co, sw[slot] if slot < len(sw) else VM.ZERO)
+    return f
+
+
+def partial_cap(b, k):
+    c, f = 1, [([], VM.ZERO)]
+    for co in b['coords'][:k]:
+        f = VM.add_scaled(f, co, VM.ZERO)
+        c = cap_to(c, len(f))
+    return c
+
+
+def add_scaled_pre(cap, own):
+    """`AddScaledPre f g live own` but the values (the cut's `self`, `other` fields): both headers (`HdrH`), `self`'s
+    blocks exactly `own`, distinct; `other`'s in use, not owned, apart from `self`'s header."""
+    x, live = cap.x, live_set(cap)
+
+    def hdr(a):
+        return a % 8 == 0 and ((x[2] <= a and a + 24 <= STACKTOP) or
+                               any(p <= a and a + 24 <= p + z and (p, z) not in own for p, z in live))
+    _, gbs = RD.form(cap, x[11])
+    return (hdr(x[10]) and len(set(own)) == len(own) and hdr(x[11]) and
+            all(b in live and b not in own and (x[10] + 24 <= b[0] or b[0] + b[1] <= x[10]) for b in gbs))
+
+
+def cut_as_coord(cap):
+    """`AsCoord` (label 3003): `add_scaled(coordinate, side_weights[slot])` into the block's form at `sp + 0x520`,
+    its `slot`-th coordinate; the form so far, its capacity `capTo`'s chain from `1`."""
+    s = ctx(cap)
+    kj = getattr(s, 'cur_block', None)
+    if kj is None:
+        return 'AsCoord reached outside a block'
+    k, j = kj
+    b = side_args(s, k)[0][j]
+    sl = s.cur_k
+    s.cur_k += 1
+    if sl >= len(b['coords']):
+        return 'AsCoord reached past the block\'s coordinates'
+    _, _, _, sw, beta = side_args(s, k)
+    x, p = cap.x, cap.peek
+    f, fbs = RD.form(cap, x[10])
+    g, _ = RD.form(cap, x[11])
+    w = sw[sl] if sl < len(sw) else VM.ZERO
+    return check('AsCoord', s, fr_fields(cap, s) + [
+        ('self', x[10] == s.sp + 0x520 and norm_form(f) == norm_form(partial_form(b, sw, beta, sl)) and
+         p(x[10]) == partial_cap(b, sl)),
+        ('other', norm_form(g) == norm_form(b['coords'][sl])),
+        ('weight', (x[12], x[13]) == mstep('as', w)), ('pre', add_scaled_pre(cap, fbs))])
+
+
+def cut_as_form(cap):
+    """`AsForm` (label 3015): `forms[owner][side].add_scaled(&block_form, selector)`; the block's form at
+    `sp + 0x520`, the target's capacity the chain's."""
+    s = ctx(cap)
+    kj = getattr(s, 'cur_block', None)
+    if kj is None:
+        return 'AsForm reached outside a block'
+    k, j = kj
+    S = s.R.sides[k]
+    B = S.blocks[j]
+    blocks, _, _, sw, beta = side_args(s, k)
+    b = blocks[j]
+    o = b['owner']
+    x, p = cap.x, cap.peek
+    fc = fc_side(s, k)
+    for bb in blocks[:j]:
+        fc = block_step(k, fc, bb)
+    row = p(p(s.sp + 0x3b0) + 24 * o + 8)
+    f, fbs = RD.form(cap, x[10])
+    g, _ = RD.form(cap, x[11])
+    return check('AsForm', s, fr_fields(cap, s) + [
+        ('self', x[10] == row + 24 * k and norm_form(f) == norm_form(B.forms0[o][k]) and p(x[10]) == fc[1][o][k]),
+        ('other', x[11] == s.sp + 0x520 and norm_form(g) == norm_form(B.bf) and
+         p(x[11]) == partial_cap(b, len(b['coords']))),
+        ('weight', (x[12], x[13]) == tuple(B.sel)), ('pre', add_scaled_pre(cap, fbs))])
+
+
+def pad_low(pt, n):
+    low = VM.ONE
+    for kk, r in enumerate(pt):
+        bb = VM.bit_e(n, kk)
+        low = VM.eadd(VM.emul(VM.eadd(VM.ONE, bb), r), VM.emul(VM.eadd(VM.eadd(VM.ONE, bb), r), low))
+    return low
+
+
+def cut_pw(cap):
+    """`Pw` (label 3156, where the loop's exit and its skip at `log_rows = 0` meet): `padding_weight`'s low part as
+    `x21` and `x21 xor x22`, the owner at `x13` and `x10 = 16 * owner`."""
+    s = ctx(cap)
+    kj = getattr(s, 'cur_block', None)
+    if kj is None:
+        return 'Pw reached outside a block'
+    k, j = kj
+    b = side_args(s, k)[0][j]
+    x, p = cap.x, cap.peek
+    low = pad_low(s.R.point[:b['log_rows']], b['rows'])
+    return check('Pw', s, fr_fields(cap, s) + [
+        ('low', (x[21], x[21] ^ x[22]) == mstep('pw', low)),
+        ('owner', x[13] == b['owner'] and x[10] == 16 * b['owner']),
+        ('j', p(s.sp + 0x190) == j)])
+
+
+def cut_ev_call(cap):
+    """`EvCall` (label 3254): `block_form.evaluate(&tables[owner].padding)`, the form at `sp + 0x520`."""
+    s = ctx(cap)
+    kj = getattr(s, 'cur_block', None)
+    if kj is None:
+        return 'EvCall reached outside a block'
+    k, j = kj
+    B = s.R.sides[k].blocks[j]
+    b = side_args(s, k)[0][j]
+    o = b['owner']
+    x, p = cap.x, cap.peek
+    tp = p(s.la + 8) + 80 * o
+    pad = s.lo['tables'][o]
+    ok, data = callee_pre(cap, B1.FormEvalC())
+    ln = len(pad) + (1 if cut_mut('ev') else 0)
+    return check('EvCall', s, fr_fields(cap, s) + [
+        ('self', x[10] == s.sp + 0x520), ('cols', x[11] == p(tp + 8) and x[12] == ln and x[19] == tp),
+        ('pre', ok and data is not None and norm_form(data[0]) == norm_form(B.bf) and
+         [tuple(e) for e in data[1]] == [tuple(e) for e in pad])])
+
+
+def cut_bout(cap):
+    """`BOut` (label 3313): side `k`'s block loop done, `n` blocks (`x23`), its total at `x13`, `x25`."""
+    s = ctx(cap)
+    k = getattr(s, 'cur_side', None)
+    if k is None or k >= len(s.R.sides) or rget(s.R.sides[k], 'pr') is None:
+        return 'BOut reached where the Model fails before it'
+    S = s.R.sides[k]
+    blocks = side_args(s, k)[0]
+    fc = fc_side(s, k)
+    for b in blocks:
+        fc = block_step(k, fc, b)
+    x = cap.x
+    n = min(len(S.tsel), len(blocks))
+    return check('BOut', s, fr_fields(cap, s) + side_fields(cap, s) + [
+        ('side', x[24] == k), ('n', x[23] == n), ('pr', (x[13], x[25]) == mstep('bout', S.pr))] +
+        records_fields(cap, s, k + 1) + rest_fields(cap, s) + forms_fields(cap, s, S.forms1, fc[1]) +
+        totals_fields(cap, s, k) + [('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+
+
+def cut_sout(cap):
+    """`SOut` (label 3395): the three sides done; the totals at `sp + 0x390`."""
+    s = ctx(cap)
+    if not s.ok_read or s.R.fail is not None:
+        return 'SOut reached where the Model fails'
+    fc = fc_side(s, 3)
+    x = cap.x
+    tot = s.R.totals if not cut_mut('sout') else s.R.totals[::-1]
+    return check('SOut', s, fr_fields(cap, s) + side_fields(cap, s) + [('side', x[24] == 3)] + rest_fields(cap, s) +
+                 forms_fields(cap, s, s.R.forms, fc[1]) + [
+        ('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == 4),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+
+
+def cut_ok_out(cap):
+    """`OkOut` (label 3448): the `BusResult` copied to the slot, the sumcheck point freed; what is left to free (the
+    memory, the tree values, the weights, the layouts) still in use."""
+    s = ctx(cap)
+    if not s.ok_read or s.R.fail is not None:
+        return 'OkOut reached where the Model fails'
+    want = model_value(s)
+    if cut_mut('ok'):
+        want = want[:4] + (want[4][::-1],)
+    got, bs = RD.bus_result(cap, s.res)
+    p = cap.peek
+    lv = live_set(cap)
+    return check('OkOut', s, fr_fields(cap, s) + [
+        ('res', p(s.sp + 0x10) == s.res),
+        ('result', got == want and all(b in lv for b in bs) and len(set(bs)) == len(bs)),
+        ('rest', evec_at(cap, s.sp + 0x2f0, s.R.memory) and buf_live(cap, p(s.sp + 0x140), 3, p(s.sp + 0xc0)) and
+         weights_fields(cap, s)[0][1]),
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_out)), ('model', True)])
+
+
+CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cut-mlcall', 'cut-mem', 'cut-fin',
+                 'cut-trymap', 'cut-claim', 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw',
+                 'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
+                 'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-gkr0': (MOD, lab(619), cut_gkr0), 'vbb-ginv': (MOD, lab(686), cut_ginv),
         'vbb-gkr-out': (MOD, lab(2071), cut_gkr_out), 'vbb-ml-call-a': (MOD, lab(1857), cut_ml_call),
-        'vbb-ml-call-b': (MOD, lab(1903), cut_ml_call)}
+        'vbb-ml-call-b': (MOD, lab(1903), cut_ml_call),
+        'vbb-err-out': (MOD, lab(186), cut_err_out), 'vbb-err-g': (MOD, lab(2078), cut_err_g),
+        'vbb-err-g2': (MOD, lab(2083), cut_err_g2), 'vbb-err-l-a': (MOD, lab(2355), cut_err_l(2355)),
+        'vbb-err-l-b': (MOD, lab(2461), cut_err_l(2461)), 'vbb-err-l-c': (MOD, lab(2482), cut_err_l(2482)),
+        'vbb-err-l-d': (MOD, lab(2603), cut_err_l(2603)),
+        'vbb-mem': (MOD, lab(2121), cut_mem), 'vbb-fin': (MOD, lab(2208), cut_fin),
+        'vbb-trymap-call': (MOD, lab(2228), cut_trymap_call), 'vbb-claim-call-a': (MOD, lab(2241), cut_claim_call(2)),
+        'vbb-claim-call-b': (MOD, lab(2273), cut_claim_call(3)), 'vbb-cl': (MOD, lab(2293), cut_cl),
+        'vbb-sc-call': (MOD, lab(2328), cut_sc_call), 'vbb-bs': (MOD, lab(2403), cut_bs),
+        'vbb-bp': (MOD, lab(2415), cut_bp), 'vbb-eval-call': (MOD, lab(2452), cut_eval_call),
+        'vbb-chkd': (MOD, lab(2668), cut_chkd), 'vbb-fw-call-a': (MOD, lab(2698), cut_fw_call(0)),
+        'vbb-fw-call-b': (MOD, lab(2716), cut_fw_call(1)), 'vbb-forms-call': (MOD, lab(2747), cut_forms_call),
+        'vbb-sinv': (MOD, lab(2797), cut_sinv), 'vbb-sel-call-a': (MOD, lab(2829), cut_sel_call(False)),
+        'vbb-sel-call-b': (MOD, lab(2840), cut_sel_call(True)), 'vbb-sh-call': (MOD, lab(2851), cut_sh_call),
+        'vbb-binv': (MOD, lab(2930), cut_binv), 'vbb-as-coord': (MOD, lab(3003), cut_as_coord),
+        'vbb-as-form': (MOD, lab(3015), cut_as_form), 'vbb-pw': (MOD, lab(3156), cut_pw),
+        'vbb-ev-call': (MOD, lab(3254), cut_ev_call), 'vbb-bout': (MOD, lab(3313), cut_bout),
+        'vbb-sout': (MOD, lab(3395), cut_sout), 'vbb-ok-out': (MOD, lab(3448), cut_ok_out)}
 
 
 def install(capture):
