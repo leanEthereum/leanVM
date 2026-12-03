@@ -8,6 +8,7 @@
 //! (`.listComp body var lo hi`, a `keccak_cells` argument).
 
 use super::*;
+use super::bytecode::OPTIONS;
 use crate::compiler_overlay::{
     Ast, Expr, ForBound, Func, LtBound, ParamKind, Shape, Stmt, StmtKind, compile, parse, parse_const,
     parse_with_constants,
@@ -175,7 +176,7 @@ fn render_consts(ast: &Ast, consts: &[(String, String)], kbc: usize) -> String {
          `const_NAME`, the literals the compiler substitutes for them\nwith the deployed placeholders \
          (`placeholder_map`, at the bytecode's log size `bytecodeLog`), and its constant\narrays, \
          `arr_NAME`. Apart from the source (`Data/Source.lean`), so that what reads only constants does not\nsee the functions' \
-         bodies.\n-/\n\nnamespace LeanVM.Guest.Data\n\n@[expose] public section\n\n/-- The log size of the bytecode \
+         bodies.\n-/\n\nnamespace LeanVM.Guest.Data\n\n@[expose] public section\n\n{OPTIONS}/-- The log size of the bytecode \
          the placeholders are computed for. -/\ndef bytecodeLog : Nat := {kbc}\n"
     )
     .unwrap();
@@ -206,7 +207,7 @@ fn render(ast: &Ast) -> String {
          `zkdsl_compiler::parse_with_replacements` returns it with\nthe deployed placeholders \
          (`placeholder_map`, at the bytecode's log size `bytecodeLog`): one definition\nper \
          function, then the program over them and the constant arrays (`Data/Consts.lean`, with the global\nconstants).\n-/\n\nnamespace LeanVM.Guest.Data\n\n\
-         open LeanVM.Guest.Source\n\n@[expose] public section\n"
+         open LeanVM.Guest.Source\n\n@[expose] public section\n\n{OPTIONS}"
     )
     .unwrap();
     for f in &ast.funcs {
