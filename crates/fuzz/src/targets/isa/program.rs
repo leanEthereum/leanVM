@@ -190,7 +190,7 @@ impl Frame {
         let f = self.fresh(1);
         let ptr = self.fresh(1);
         let off = src.below(f as usize + 1) as u32;
-        self.set(ptr, F128::from(F64(g_pow((self.base + f - off) as u32))));
+        self.set(ptr, F128::from(F64(g_pow(self.base + f - off))));
         let o3 = self.pick(src, None).map_or(0, |(c, _)| c);
         self.code.push(Op::Deref {
             o1: ptr,
@@ -664,7 +664,7 @@ impl Built {
         Program::from(CompiledProgram {
             prog: self.prog.clone(),
             hints: HashMap::new(),
-            main_frame: main_frame,
+            main_frame,
             fn_ranges: Vec::new(),
             src_lines: Vec::new(),
         })

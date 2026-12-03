@@ -31,3 +31,5 @@ dsl = ["fuzz/dsl"]
 isa = ["fuzz/isa"]
 soundness = ["fuzz/soundness"]
 aggregation = ["fuzz/aggregation"]
+# Not by default: see the `fuzz` crate's.
+cpu_tiers = ["fuzz/cpu_tiers"]

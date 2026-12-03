@@ -269,7 +269,7 @@ impl<'a> FillCtx<'a> {
 
 /// One instruction table. Indices in [`flushes`](Table::flushes) and
 /// [`count_columns`](Table::count_columns) are local to this table.
-pub trait Table: Sync {
+pub(crate) trait Table: Sync {
     /// Number of committed columns (local indices `0..n_committed_columns`).
     fn n_committed_columns(&self) -> usize;
     /// Local indices of this table's read-count columns, one contiguous run: the `g^{count}` of each accessed cell
@@ -302,7 +302,7 @@ pub trait Table: Sync {
 /// order of `row_counts` / `taus` throughout `cpu`.
 pub use verifier::layout::N_TABLES;
 
-pub fn tables() -> [&'static dyn Table; N_TABLES] {
+pub(crate) fn tables() -> [&'static dyn Table; N_TABLES] {
     [
         &Arith { is_xor: true },
         &Arith { is_xor: false },

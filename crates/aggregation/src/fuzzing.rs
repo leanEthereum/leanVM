@@ -13,7 +13,7 @@ pub use super::error::AggregateError as AggregationError;
 use super::hints::FORGE;
 use super::hints::Forgery;
 pub use super::hints::Hints;
-pub use super::node::build_node;
+use super::node::build_node;
 use super::placeholders::placeholder_map;
 use super::statement::statement_digest;
 pub use crate::OutputClaims;
@@ -205,7 +205,7 @@ impl std::fmt::Display for AggregateVerifyError {
 pub struct EthereumProof {
     pub claims: AggregateClaims,
     /// The deferred bytecode claim the aggregate carries: its point and value.
-    pub defer: DeferredBytecodeClaim,
+    pub(crate) defer: DeferredBytecodeClaim,
     proof: AggregateProof,
 }
 
@@ -291,11 +291,11 @@ pub struct Parts {
 
 /// A child as [`aggregate_compat`] takes it: the claims the parent's coverage adopts, and the proof.
 pub fn child_of(proof: &EthereumProof) -> (AggregateClaims, AggregateProof) {
-    (proof.claims.clone(), proof.into_inner_cloned())
+    (proof.claims.clone(), proof.inner_cloned())
 }
 
 impl EthereumProof {
-    fn into_inner_cloned(&self) -> AggregateProof {
+    fn inner_cloned(&self) -> AggregateProof {
         AggregateProof {
             bytecode_point: self.proof.bytecode_point.clone(),
             proof: self.proof.proof.clone(),

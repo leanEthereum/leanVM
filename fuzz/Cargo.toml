@@ -73,6 +73,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "kernel-vrf"
+path = "fuzz_targets/kernel_vrf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "kernel-parallel"
 path = "fuzz_targets/kernel_parallel.rs"
 test = false

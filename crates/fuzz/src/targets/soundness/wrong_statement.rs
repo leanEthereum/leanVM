@@ -5,7 +5,6 @@
 //! is announced inside the proof, not passed to `verify`: lies about it are `soundness-transcript-tamper`'s.
 
 use super::fixtures::{self, Fixture};
-use crate::Source as _Source_unused;
 use crate::mutate_proof::perturb_f128;
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use isa::{CompiledProgram, Op, Program};

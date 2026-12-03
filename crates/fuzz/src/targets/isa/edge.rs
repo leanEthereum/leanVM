@@ -167,7 +167,7 @@ fn table_rows(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     prog.push(Op::Xor { a: 0, b: 0, c: 0 });
     let program = Program::from(CompiledProgram {
-        prog: prog,
+        prog,
         hints: HashMap::new(),
         main_frame: 64,
         fn_ranges: Vec::new(),
@@ -231,7 +231,7 @@ fn self_loop(src: &mut Source, ctx: &Ctx) -> Outcome {
         prog.insert(prog.len() - 1, garbage(src));
     }
     let program = Program::from(CompiledProgram {
-        prog: prog,
+        prog,
         hints: HashMap::new(),
         main_frame: 8,
         fn_ranges: Vec::new(),
@@ -389,7 +389,7 @@ fn odd_lengths(src: &mut Source, ctx: &Ctx) -> Outcome {
     }
     match catch(|| {
         Program::from(CompiledProgram {
-            prog: prog,
+            prog,
             hints: HashMap::new(),
             main_frame: 8,
             fn_ranges: Vec::new(),

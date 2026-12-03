@@ -62,6 +62,10 @@ enum Command {
         /// `target=weight,...`: a larger share of worker time for some targets (default weight 1).
         #[arg(long, default_value = "")]
         weights: String,
+        /// Comma-separated experimental prover tiers, each worker in one of them (`LEANVM_TIER`). Default: every tier
+        /// this build runs on this CPU.
+        #[arg(long, default_value = "")]
+        tiers: String,
     },
     /// List the targets.
     List,
@@ -239,6 +243,7 @@ fn main() {
             mem_limit_mb,
             timeout_scale,
             weights,
+            tiers,
         } => {
             let store = Store::new(&out);
             let seed = seed.unwrap_or_else(|| {
@@ -254,8 +259,19 @@ fn main() {
                 .map(|(k, v)| (k.trim().to_string(), v.trim().parse().expect("weight")))
                 .collect();
             let chosen = select(&targets, &exclude);
+            let here = fuzz::pick::tiers_here();
+            let tiers: Vec<String> = if tiers.is_empty() {
+                here
+            } else {
+                let tiers: Vec<String> = tiers.split(',').map(|t| t.trim().to_string()).collect();
+                if let Some(t) = tiers.iter().find(|t| !here.contains(t)) {
+                    panic!("--tiers {t}: this build runs {here:?} on this CPU");
+                }
+                tiers
+            };
             let line = format!(
-                "start seed={seed} jobs={jobs} depth={depth} targets={}\n",
+                "start seed={seed} jobs={jobs} depth={depth} tiers={} targets={}\n",
+                tiers.join(","),
                 chosen.iter().map(|t| t.name).collect::<Vec<_>>().join(",")
             );
             eprint!("{line}");
@@ -277,6 +293,7 @@ fn main() {
                     mem_limit_mb,
                     timeout_scale,
                     weights,
+                    tiers,
                 },
             );
             print_report(&store);

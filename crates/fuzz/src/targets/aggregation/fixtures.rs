@@ -4,7 +4,7 @@
 use crate::{Ctx, Finding, Rng};
 use lean_sphincs::{self, LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::{self, LeanXmssPublicKey, LeanXmssSignature};
-use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof, aggregate_compat as aggregate};
+use rec_aggregation::fuzzing::{EthereumClaims, EthereumProof};
 use rec_aggregation::{LeanSphincsClaim, LeanXmssClaim};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

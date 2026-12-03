@@ -6,9 +6,7 @@
 //! whose prepared bottom tree holds their fixture leaves, one range ending at the last leaf index, and a leanSPHINCS key.
 
 use crate::{Ctx, Finding, Outcome, Source, catch};
-use lean_sphincs::{
-    self, LeanSphincsPublicKey, LeanSphincsSignature, SECRET_KEY_LEN, SecretKey as LeanSphincsSecretKey,
-};
+use lean_sphincs::{self, LeanSphincsPublicKey, LeanSphincsSignature, SECRET_KEY_LEN};
 use lean_xmss::{self, LeanXmssExpandedSecretKey as LeanXmssSecretKey, LeanXmssPublicKey, LeanXmssSignature};
 use std::sync::OnceLock;
 

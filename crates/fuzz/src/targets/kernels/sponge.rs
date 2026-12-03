@@ -6,7 +6,7 @@ use super::reference as r;
 use crate::{Ctx, Outcome, Source};
 use fiat_shamir::{FiatShamirState, merkle::hash_to_scalars};
 use fiat_shamir::{ProverState, Sequential};
-use verifier::{E, K};
+use verifier::E;
 
 /// The duplex as `fiat_shamir`'s module docs state it.
 #[derive(Clone)]
@@ -123,7 +123,7 @@ fn duplex(src: &mut Source, ctx: &Ctx) -> Outcome {
                     "hash_to_scalars",
                     "{root:02x?}"
                 );
-                check!(verifier::Digest(*&root).words() == w, "digest_words", "{root:02x?}");
+                check!(verifier::Digest(root).words() == w, "digest_words", "{root:02x?}");
                 ps.add_root(&root);
                 for h in halves {
                     want.absorb(h, OBSERVE);

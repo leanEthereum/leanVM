@@ -22,6 +22,8 @@ isa = ["kernels"]
 soundness = []
 # The recursion guest and the public aggregation API: forged hints, invalid children, adversarial inputs.
 aggregation = []
+# The experimental prover's CPU tiers, each worker in the one its `LEANVM_TIER` names: build with `scripts/tier-rustc` as `RUSTC_WRAPPER` and a baseline below the CPU (`-C target-cpu=x86-64`), or the tiers are copies of the base.
+cpu_tiers = ["experimental_dispatch/cpu_tiers"]
 
 [dependencies]
 # The stable tree, the reference prover: the production target the aggregation and decoders derive from.
@@ -35,6 +37,8 @@ exp_primitives = { package = "experimental_primitives", path = "../experimental_
 exp_parallel = { package = "experimental_parallel", path = "../experimental_prover/parallel" }
 exp_pcs = { package = "experimental_pcs", path = "../experimental_prover/pcs" }
 exp_keccak_gkr = { package = "experimental_keccak_gkr", path = "../experimental_prover/keccak_gkr" }
+# What the shared crates prove with: the experimental prover in the tier `LEANVM_TIER` names.
+experimental_dispatch = { path = "../experimental_dispatch" }
 exp_leanvm_core = { package = "experimental_lean_vm_core", path = "../experimental_prover/lean_vm_core", features = ["fuzzing"] }
 # The shared crates.
 fiat_shamir = { package = "fiat_shamir_prover", path = "../fiat_shamir_prover", features = ["fuzzing"] }
@@ -45,5 +49,6 @@ lean_compiler = { package = "zkdsl_compiler", path = "../zkdsl_compiler" }
 lean_da.workspace = true
 lean_xmss.workspace = true
 lean_sphincs.workspace = true
+lean_vrf.workspace = true
 rec_aggregation = { package = "aggregation", path = "../aggregation", features = ["fuzzing", "signers-cache"] }
 sha3.workspace = true

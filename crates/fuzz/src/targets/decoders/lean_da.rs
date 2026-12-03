@@ -26,11 +26,11 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         3 => BLOB_SYMBOLS - 1,
         4 => BLOB_SYMBOLS + 1,
         5 => 4 * BLOB_SYMBOLS,
-        6 => DA_MAX_ROWS as usize * BLOB_SYMBOLS,
-        7 => (DA_MAX_ROWS as usize + 1) * BLOB_SYMBOLS,
+        6 => DA_MAX_ROWS * BLOB_SYMBOLS,
+        7 => (DA_MAX_ROWS + 1) * BLOB_SYMBOLS,
         _ => src.below(9 * BLOB_SYMBOLS),
     };
-    let valid = symbols.is_multiple_of(BLOB_SYMBOLS) && symbols / BLOB_SYMBOLS <= DA_MAX_ROWS as usize && symbols > 0;
+    let valid = symbols.is_multiple_of(BLOB_SYMBOLS) && symbols / BLOB_SYMBOLS <= DA_MAX_ROWS && symbols > 0;
     ctx.note(format!("lean_da {} symbols", symbols));
     let rows = if valid || symbols < (4 << 20) {
         payload(src, symbols)
@@ -111,7 +111,7 @@ pub fn run(src: &mut Source, ctx: &Ctx) -> Outcome {
         .collect();
     if matrix.n_blobs() > 0 {
         // The tree's root, then the blob count as a little-endian 32-byte word.
-        let tree_root = merkle_root_padded(&blob_roots, DA_MAX_ROWS as usize);
+        let tree_root = merkle_root_padded(&blob_roots, DA_MAX_ROWS);
         let count = (matrix.n_blobs() as u128).to_le_bytes();
         let expected = lean_da_hash(&[&tree_root[..], &count, &[0; 16]].concat());
         if matrix.commitment() != expected {

@@ -340,7 +340,7 @@ fn edit(kind: &str, view: &mut WitnessView, rng: &mut Rng) -> Option<(String, bo
                 return None;
             }
             let base = BASES[t];
-            let n = leanvm_core::tables::tables()[t].n_committed_columns();
+            let n = leanvm_core::cpu::tamper::committed_columns(t);
             let skip = partial.then(|| base + rng.below(n as u64) as usize);
             for c in base..base + n {
                 if Some(c) == skip {
@@ -405,7 +405,7 @@ fn edit(kind: &str, view: &mut WitnessView, rng: &mut Rng) -> Option<(String, bo
             let mut output = inputs[step];
             primitives::hash::keccak_f(&mut output);
             let base = BASES[KECCAK];
-            for c in base..base + leanvm_core::tables::tables()[KECCAK].n_committed_columns() {
+            for c in base..base + leanvm_core::cpu::tamper::committed_columns(KECCAK) {
                 if let Some(KeccakLane::Output(l)) = keccak_value(c) {
                     view.column_mut(c)[step] = F64(output[l]);
                 }

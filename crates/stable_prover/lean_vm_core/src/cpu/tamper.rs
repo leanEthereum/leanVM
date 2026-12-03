@@ -177,10 +177,10 @@ impl WitnessView<'_> {
                 continue;
             }
             let public = self.instructions();
-            let gpow: Vec<F64> = (0..block.rows).map(|z| primitives::field::g_pow(z)).collect();
+            let gpow = primitives::field::g_powers(block.rows);
             for row in 0..block.rows {
                 let at = |c: &Coord| eval(&cols, &public, c, row, &gpow);
-                let tuple = |b: &crate::leaf::Block| b.coords.iter().map(|c| at(c)).collect::<Vec<_>>();
+                let tuple = |b: &crate::leaf::Block| b.coords.iter().map(&at).collect::<Vec<_>>();
                 if tuple(&self.layout.push[k]) == tuple(block) {
                     continue;
                 }
@@ -229,8 +229,8 @@ impl WitnessView<'_> {
         let mut balance: HashMap<Vec<u64>, isize> = HashMap::new();
         for (blocks, sign) in [(&self.layout.push, 1isize), (&self.layout.pull, -1)] {
             for block in blocks {
+                let gpow = primitives::field::g_powers(block.rows);
                 for row in 0..block.rows {
-                    let gpow: Vec<F64> = (0..block.rows).map(|z| primitives::field::g_pow(z)).collect();
                     let mut tuple: Vec<u64> = block
                         .coords
                         .iter()
@@ -248,8 +248,8 @@ impl WitnessView<'_> {
         }
         // Every read count is nonzero.
         for block in &self.layout.count {
+            let gpow = primitives::field::g_powers(block.rows);
             for row in 0..block.rows {
-                let gpow: Vec<F64> = (0..block.rows).map(|z| primitives::field::g_pow(z)).collect();
                 if eval(&cols, &public, &block.coords[0], row, &gpow) == F64::ZERO {
                     return Err("read count zero".into());
                 }
@@ -259,10 +259,8 @@ impl WitnessView<'_> {
         let owners = block_owners();
         for blocks in [&self.layout.push, &self.layout.pull] {
             for (k, block) in blocks.iter().enumerate() {
+                let gpow = primitives::field::g_powers(1 << block.kappa);
                 for row in block.rows..1 << block.kappa {
-                    let gpow: Vec<F64> = (0..(1usize << block.kappa))
-                        .map(|z| primitives::field::g_pow(z))
-                        .collect();
                     let tuple: Vec<F64> = block
                         .coords
                         .iter()
@@ -365,6 +363,11 @@ fn block_owners() -> HashMap<usize, usize> {
         }
     }
     owners
+}
+
+/// Table `t`'s committed column count.
+pub fn committed_columns(t: usize) -> usize {
+    tables::tables()[t].n_committed_columns()
 }
 
 /// A flush coordinate at `row`, over global columns. `gpow` holds `g^z` for the index coordinate;

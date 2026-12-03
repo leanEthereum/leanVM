@@ -81,7 +81,7 @@ pub(super) struct BuiltNode {
 
 /// Everything [`aggregate`] does but prove: the checks, the children's replay and witness, the batching,
 /// the statement. The FORGE hook of `hints` (the fuzzer's forgery) runs here.
-pub fn build_node<P: Prover>(
+pub(super) fn build_node<P: Prover>(
     children: &[(AggregateClaims, AggregateProof)],
     mut raw_lean_xmss: Vec<(LeanXmssPublicKey, lean_xmss::Message, LeanXmssSignature)>,
     mut raw_lean_sphincs: Vec<(LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature)>,

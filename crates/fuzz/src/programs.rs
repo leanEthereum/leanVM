@@ -18,6 +18,9 @@ use crate::{Finding, catch};
 use isa::Program;
 use lean_compiler::{compile, parse, parse_const};
 use leanvm_core::cpu::{ExecError, Execution, Fault, ProveError};
+
+/// A program's witness streams: each name with its calls' values, in the order they are popped.
+pub type Witness = Vec<(String, Vec<Vec<F128>>)>;
 use primitives::field::F128;
 
 include!(concat!(env!("OUT_DIR"), "/programs.rs"));
@@ -95,7 +98,7 @@ impl Spec {
     }
 
     /// The program and its witness streams.
-    pub fn compile(&self) -> Result<(Program, Vec<(String, Vec<Vec<F128>>)>), CompileFailure> {
+    pub fn compile(&self) -> Result<(Program, Witness), CompileFailure> {
         let program = compile_source(self.source)?;
         Ok((program, self.witness.clone()))
     }
@@ -215,10 +218,6 @@ fn published(result: &Result<Execution, ExecError>) -> Option<F128> {
     }
 }
 
-fn discover(program: &Program) -> (Result<Execution, ExecError>, [F128; 2]) {
-    discover2(program, &[])
-}
-
 fn discover2(program: &Program, witness: &[(String, Vec<Vec<F128>>)]) -> (Result<Execution, ExecError>, [F128; 2]) {
     let mut pi = [F128::ZERO; 2];
     let mut result = leanvm_core::cpu::execute(program, witness, pi);
@@ -285,19 +284,73 @@ pub fn prove_honest2(
     log_inv_rate: usize,
     context: &str,
 ) -> Result<Option<leanvm_core::cpu::Proof>, Finding> {
-    match leanvm_core::cpu::prove(program, witness, public_input, log_inv_rate) {
+    let stable = leanvm_core::cpu::prove(program, witness, public_input, log_inv_rate);
+    let proof = match stable {
         Ok((proof, _)) => match leanvm_core::cpu::verify(program, &public_input, &proof) {
-            Ok(_) => Ok(Some(proof)),
-            Err(e) => Err(Finding::high(
-                format!("{context}: honest proof rejected: {e:?}"),
-                format!("rate {log_inv_rate}, public input {public_input:?}"),
-            )),
+            Ok(_) => Some(proof),
+            Err(e) => {
+                return Err(Finding::high(
+                    format!("{context}: honest proof rejected: {e:?}"),
+                    format!("rate {log_inv_rate}, public input {public_input:?}"),
+                ));
+            }
         },
-        Err(ProveError::WitnessOutOfRange { .. }) => Ok(None),
-        Err(e) => Err(Finding::high(
-            format!("{context}: prove refused an executed run: {}", prove_error_kind(&e)),
-            format!("{e}"),
+        Err(ProveError::WitnessOutOfRange { .. }) => None,
+        Err(e) => {
+            return Err(Finding::high(
+                format!("{context}: prove refused an executed run: {}", prove_error_kind(&e)),
+                format!("{e}"),
+            ));
+        }
+    };
+    same_as_experimental(program, witness, public_input, log_inv_rate, proof.as_ref())?;
+    Ok(proof)
+}
+
+/// The experimental prover, in this worker's CPU tier, gives the stable prover's proof byte for byte, and refuses
+/// exactly the runs it refuses (`stable` `None`): both trees prove one protocol with one transcript.
+fn same_as_experimental(
+    program: &Program,
+    witness: &[(String, Vec<Vec<F128>>)],
+    public_input: [F128; 2],
+    log_inv_rate: usize,
+    stable: Option<&leanvm_core::cpu::Proof>,
+) -> Result<(), Finding> {
+    use isa::Prover;
+    let tier = crate::pick::tier();
+    use leanvm_core::cpu::to_scalar;
+    let witness: Vec<(String, Vec<Vec<verifier::E>>)> = witness
+        .iter()
+        .map(|(name, calls)| {
+            (
+                name.clone(),
+                calls.iter().map(|c| c.iter().map(to_scalar).collect()).collect(),
+            )
+        })
+        .collect();
+    let scalars = public_input.map(|x| to_scalar(&x));
+    let experimental = catch(|| {
+        crate::pick::ExperimentalProver::prove(program, &witness, scalars, log_inv_rate).map(|(proof, _)| proof)
+    })
+    .map_err(|(m, l)| Finding::panic(&m, &l).in_context(&format!("experimental prover, tier {tier}")))?;
+    let detail = format!(
+        "rate {log_inv_rate}, {} instructions, public input {public_input:?}",
+        program.prog.len()
+    );
+    match (stable, experimental) {
+        (Some(stable), Ok(experimental)) if *stable != experimental => Err(Finding::high(
+            format!("experimental prover ({tier}) and stable prover give different proofs"),
+            detail,
         )),
+        (Some(_), Err(e)) => Err(Finding::high(
+            format!("experimental prover ({tier}) refuses a run the stable prover proves"),
+            format!("{detail}: {e}"),
+        )),
+        (None, Ok(_)) => Err(Finding::high(
+            format!("experimental prover ({tier}) proves a run past the stable prover's window"),
+            detail,
+        )),
+        _ => Ok(()),
     }
 }
 

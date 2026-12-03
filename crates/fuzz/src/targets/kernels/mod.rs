@@ -15,6 +15,7 @@ mod multilinear;
 mod ntt;
 mod parallel;
 mod sponge;
+mod vrf;
 
 pub static TARGETS: &[&Target] = &[
     &Target {
@@ -58,6 +59,12 @@ pub static TARGETS: &[&Target] = &[
         about: "bit transposes, the bit fold and streaming copies against naive loops",
         cost: Cost::Cheap,
         run: bits::run,
+    },
+    &Target {
+        name: "kernel-vrf",
+        about: "lean_vrf's pruned keys against a reference tree: roots and proofs equal, every proof of the range verifies, forged proofs, other slots and tampered caches refused",
+        cost: Cost::Cheap,
+        run: vrf::run,
     },
     &Target {
         name: "kernel-parallel",

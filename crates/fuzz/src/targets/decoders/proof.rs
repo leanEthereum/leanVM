@@ -9,7 +9,6 @@ use super::honest;
 use crate::source::{Rng, mutate};
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use fiat_shamir::merkle::{hash_pair, hash_words, open};
-use isa::Program;
 use primitives::field::{F64, F128};
 use verifier::Proof;
 

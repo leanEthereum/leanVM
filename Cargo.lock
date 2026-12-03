@@ -696,6 +696,7 @@ name = "fuzz"
 version = "0.1.0"
 dependencies = [
  "aggregation",
+ "experimental_dispatch",
  "experimental_keccak_gkr",
  "experimental_lean_vm_core",
  "experimental_parallel",
@@ -706,6 +707,7 @@ dependencies = [
  "keccak256",
  "lean_da",
  "lean_sphincs",
+ "lean_vrf",
  "lean_xmss",
  "sha3",
  "stable_keccak_gkr",

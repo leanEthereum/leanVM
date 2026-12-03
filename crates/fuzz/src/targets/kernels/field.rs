@@ -3,7 +3,7 @@
 
 use super::edge_k_exp;
 use super::reference as r;
-use super::{bulk_e, bulk_k, check, edge_e, edge_k};
+use super::{bulk_e, bulk_k, check, edge_e};
 use crate::{Ctx, Outcome, Source};
 use exp_primitives::field::{
     self, F64, F64x8, F128, F128Unreduced, F128x8, Prod8, Weights8, dot_base, fold_lones8_ext, fold_pairs8_ext, g_pow,

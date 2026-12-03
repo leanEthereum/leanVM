@@ -25,6 +25,8 @@ pub struct CampaignArgs {
     pub mem_limit_mb: Option<u64>,
     pub timeout_scale: f64,
     pub weights: BTreeMap<String, u32>,
+    /// The experimental prover's tiers, one drawn per worker.
+    pub tiers: Vec<String>,
 }
 
 #[derive(Default, Clone)]
@@ -52,6 +54,7 @@ struct Worker {
     case_started: Option<Instant>,
     in_case: bool,
     threads: usize,
+    tier: String,
     last_rss_check: Instant,
 }
 
@@ -185,6 +188,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 let fair = (ncpu / args.jobs).max(1);
                 [1, 2, 3, fair, fair, fair][seed.below(6) as usize]
             });
+            let tier = args.tiers[seed.below(args.tiers.len() as u64) as usize].clone();
             let stderr = std::fs::File::create(store.worker_file(&id, "stderr")).expect("worker stderr");
             let worker_seed = seed.next_u64();
             let mut child = Command::new(&exe)
@@ -194,6 +198,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 .args(["--seed", &worker_seed.to_string(), "--depth", &args.depth.to_string()])
                 .args(["--max-secs", &args.slice.as_secs().to_string()])
                 .env("LEANVM_NUM_THREADS", threads.to_string())
+                .env("LEANVM_TIER", &tier)
                 .env("RUST_BACKTRACE", "1")
                 .stdout(Stdio::piped())
                 .stderr(stderr)
@@ -210,6 +215,7 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 case_started: None,
                 in_case: false,
                 threads,
+                tier,
                 last_rss_check: Instant::now(),
             });
         }
@@ -287,8 +293,9 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 verdict = Some((
                     format!("hang: one case over {}s", timeout.as_secs()),
                     format!(
-                        "killed after {}s in one case, LEANVM_NUM_THREADS={}",
+                        "killed after {}s in one case, LEANVM_TIER={} LEANVM_NUM_THREADS={}",
                         timeout.as_secs(),
+                        w.tier,
                         w.threads
                     ),
                 ));
@@ -302,7 +309,10 @@ pub fn run(store: &Store, args: CampaignArgs) {
                 {
                     verdict = Some((
                         format!("memory: resident set over {limit} MiB"),
-                        format!("killed at {rss} MiB resident, LEANVM_NUM_THREADS={}", w.threads),
+                        format!(
+                            "killed at {rss} MiB resident, LEANVM_TIER={} LEANVM_NUM_THREADS={}",
+                            w.tier, w.threads
+                        ),
                     ));
                 }
             }
@@ -341,7 +351,8 @@ fn record_dead(store: &Store, w: &Worker, finding: Finding) {
             prefix: Vec::new(),
             tail_seed: None,
         });
-    if store.record(w.target.name, &finding, &case) {
+    let env = format!("LEANVM_TIER={} LEANVM_NUM_THREADS={}", w.tier, w.threads);
+    if store.record(w.target.name, &finding, &case, &env) {
         eprintln!("NEW [{}] {}: {}", finding.severity.as_str(), w.target.name, finding.key);
     }
 }

@@ -5,9 +5,8 @@
 //! for no program with one instruction changed (Critical); and when the generator built the program, the run's memory
 //! holds the values the generator computed by itself.
 
-use crate::programs::{self, fault_kind, prove_honest, prove_honest2};
+use crate::programs::{self, fault_kind, prove_honest2};
 use crate::{Cost, Ctx, Finding, Outcome, Source, Target, catch};
-use isa::g_pow;
 use isa::{CompiledProgram, DerefMode, Op, OutCells, Program};
 use leanvm_core::cpu::ProveError;
 use primitives::field::F128;
@@ -122,7 +121,7 @@ pub fn check(
     let before = &program.prog;
     if prog != *before {
         let changed = Program::from(CompiledProgram {
-            prog: prog,
+            prog,
             hints: Default::default(),
             main_frame: 0,
             fn_ranges: Vec::new(),

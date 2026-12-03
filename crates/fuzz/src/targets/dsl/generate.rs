@@ -7,7 +7,6 @@ use crate::findings::normalize;
 use crate::programs::{self, CompileFailure};
 use crate::{Ctx, Finding, Outcome, Source};
 use isa::Program;
-use leanvm_core::cpu::{Execution, Fault};
 use primitives::field::F128;
 
 /// Runs longer than this are not proven: a generated program is small, and a long one is the generator's doing.
@@ -57,11 +56,7 @@ pub fn bucket(n: usize) -> String {
 }
 
 /// The program with the generator's witness streams installed.
-pub fn compile(
-    source: &str,
-    g: &Generated,
-    context: &str,
-) -> Result<(Program, Vec<(String, Vec<Vec<F128>>)>), Finding> {
+pub fn compile(source: &str, g: &Generated, context: &str) -> Result<(Program, programs::Witness), Finding> {
     let program = programs::compile_source(source).map_err(|f| compile_finding(&f, source, context))?;
     Ok((program, g.witness.clone()))
 }
@@ -88,40 +83,6 @@ fn short(m: &str) -> String {
     m.chars().take(90).collect()
 }
 
-pub fn compile_and_run(
-    source: &str,
-    g: &Generated,
-    context: &str,
-) -> Result<(Program, Vec<(String, Vec<Vec<F128>>)>), Finding> {
-    compile(source, g, context)
-}
-
-/// Run on the public input the generator computed: any fault is the program computing something else.
-pub fn run_expect(
-    program: &Program,
-    witness: &[(String, Vec<Vec<F128>>)],
-    pi: [F128; 2],
-    source: &str,
-    g: &Generated,
-    context: &str,
-) -> Result<Execution, Finding> {
-    match leanvm_core::cpu::execute(program, witness, pi) {
-        Ok(exec) => Ok(exec),
-        Err(e) => {
-            let kind = match &e.fault {
-                Fault::Conflict { cell, .. } if *cell < 2 => "publishes another public input".to_string(),
-                Fault::Conflict { hint: Some(h), .. } => format!("conflict in hint {h}"),
-                Fault::Conflict { .. } => "a write-once conflict (an assertion fails)".to_string(),
-                other => format!("faults: {}", programs::fault_kind(other)),
-            };
-            Err(Finding::high(
-                format!("{context}: a generated program {kind}"),
-                format!("{e}\n\n{}", annotated(source, g)),
-            ))
-        }
-    }
-}
-
 /// Prove and verify, then check the proof does not verify for a neighbouring statement.
 pub fn prove_and_perturb(
     program: &Program,
@@ -133,7 +94,7 @@ pub fn prove_and_perturb(
     source: &str,
 ) -> Outcome {
     let rate = programs::log_inv_rate(src);
-    let proof = programs::prove_honest2(program, &witness, pi, rate, context).map_err(|mut f| {
+    let proof = programs::prove_honest2(program, witness, pi, rate, context).map_err(|mut f| {
         f.detail = format!("{}\n\n{source}", f.detail);
         f
     })?;

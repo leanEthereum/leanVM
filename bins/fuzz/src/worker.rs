@@ -67,7 +67,7 @@ pub fn run(store: &Store, args: WorkerArgs) {
         let micros = t.elapsed().as_micros();
         let severity = match &result.finding {
             Some(finding) => {
-                store.record(args.target.name, finding, &case);
+                store.record(args.target.name, finding, &case, &fuzz::pick::case_env());
                 finding.severity.as_str()
             }
             None => "-",

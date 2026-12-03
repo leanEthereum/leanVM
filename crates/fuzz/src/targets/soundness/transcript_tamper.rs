@@ -8,8 +8,9 @@
 use super::fixtures::{self, Fixture, Honest};
 use crate::mutate_proof::{ANNOUNCED, perturb};
 use crate::{Ctx, Outcome, Source, catch};
+use leanvm_core::cpu::tamper::committed_columns;
 use leanvm_core::cpu::tamper::transcript;
-use leanvm_core::tables::{N_TABLES, TABLE_LOG_FLOORS, tables};
+use leanvm_core::tables::{N_TABLES, TABLE_LOG_FLOORS};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -36,7 +37,7 @@ impl Stages {
             })
             .collect();
         // The table sumcheck: three scalars a round over the tallest table, then every table's column evaluations.
-        let widths: usize = tables().iter().map(|t| t.n_committed_columns()).sum();
+        let widths: usize = (0..N_TABLES).map(committed_columns).sum();
         let table_len = 3 * taus.iter().max().copied().unwrap_or(0) + widths;
         let table_start = keccak.start.saturating_sub(table_len).max(ANNOUNCED + 2);
         let tail = len.saturating_sub(32).max(keccak.end);

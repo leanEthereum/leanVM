@@ -14,7 +14,7 @@ use crate::source::{Rng, mutate};
 use crate::{Ctx, Finding, Outcome, Source, catch};
 use primitives::field::{F64, F128};
 use rec_aggregation::fuzzing::{
-    AggregateVerifyError, EthereumClaims, EthereumProof, OutputClaims, leaf_deferred, true_deferred_value,
+    AggregateVerifyError, EthereumClaims, EthereumProof, leaf_deferred, true_deferred_value,
 };
 use rec_aggregation::unified_guest;
 

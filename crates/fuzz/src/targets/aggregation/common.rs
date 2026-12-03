@@ -44,30 +44,6 @@ impl Inputs {
         self.children.iter().map(rec_aggregation::fuzzing::child_of).collect()
     }
 
-    /// Build and run the node's guest on the prover `src` picks, publishing everything covered
-    /// (`OutputClaims::All`), a leaf's default.
-    pub fn execute_pick(&self, src: &mut Source) -> Result<NodeRun, AggregationError> {
-        let children = self.child_pairs();
-        let blobs = self.blob_matrix();
-        if src.prover() {
-            execute_node::<crate::pick::ExperimentalProver>(
-                &children,
-                self.lean_xmss.clone(),
-                self.sphincs.clone(),
-                blobs.as_ref(),
-                OutputClaims::All,
-            )
-        } else {
-            execute_node::<crate::pick::StableProver>(
-                &children,
-                self.lean_xmss.clone(),
-                self.sphincs.clone(),
-                blobs.as_ref(),
-                OutputClaims::All,
-            )
-        }
-    }
-
     pub fn execute(&self) -> Result<NodeRun, AggregationError> {
         let children = self.child_pairs();
         let blobs = self.blob_matrix();

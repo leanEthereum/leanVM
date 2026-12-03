@@ -11,9 +11,20 @@ cargo leanvm-fuzz report                             # what it found, worst firs
 fuzz/campaign.sh --duration 24h --libfuzzer-jobs 8   # plus coverage-guided libFuzzer on the cheap targets (bash 4+)
 ```
 
-`run` is a supervisor: it starts `--jobs` worker processes (a quarter of the CPUs by default, since proofs use the thread pool), gives each one target for a time slice (`--slice`, 600 s), and rotates targets by power scheduling: each gets at least its share of worker time (`--weights target=3,...` to change the shares), and a target whose time keeps reaching new behaviour earns up to five times more, so a long campaign drifts toward the targets still discovering something. Each worker draws its own `LEANVM_NUM_THREADS` unless `--threads` is given, so proofs run at many thread counts. A worker that panics, aborts, overflows its stack, exceeds `--mem-limit-mb` or spends longer than its target's timeout on one case (`--timeout-scale` to stretch) is killed if needed, recorded as a finding against the exact case it announced, and replaced. Everything persists in `--out` (`fuzz-out` by default): stopping and restarting resumes with the same corpus and findings, under a new base seed (`--seed` to fix it).
+`run` is a supervisor: it starts `--jobs` worker processes (a quarter of the CPUs by default, since proofs use the thread pool), gives each one target for a time slice (`--slice`, 600 s), and rotates targets by power scheduling: each gets at least its share of worker time (`--weights target=3,...` to change the shares), and a target whose time keeps reaching new behaviour earns up to five times more, so a long campaign drifts toward the targets still discovering something. Each worker draws its own `LEANVM_NUM_THREADS` unless `--threads` is given, so proofs run at many thread counts. It also runs the experimental prover in a CPU tier drawn from `--tiers` (every tier this build runs on this CPU by default), as its `LEANVM_TIER`; a finding's `finding.txt` reproduces in the environment it was first seen in, and `envs.txt` beside it lists every one it reproduced in. A worker that panics, aborts, overflows its stack, exceeds `--mem-limit-mb` or spends longer than its target's timeout on one case (`--timeout-scale` to stretch) is killed if needed, recorded as a finding against the exact case it announced, and replaced. Everything persists in `--out` (`fuzz-out` by default): stopping and restarting resumes with the same corpus and findings, under a new base seed (`--seed` to fix it).
 
 `cargo leanvm-fuzz` builds with the `fuzz` profile: release speed with `debug_assert!` and integer-overflow checks on, since an overflow is a bug a fuzzer should see. `LEANVM_FUZZ_SELFTEST=1 cargo leanvm-fuzz run --targets selftest --duration 3m --mem-limit-mb 4096` checks on a new machine that every kind of failure is caught (each `selftest-*` target fails one way on purpose).
+
+### CPU tiers
+
+The experimental prover proves through `experimental_dispatch`, which runs one of several copies of the experimental crates, each compiled for a CPU tier (`crates/experimental_tiers`). A build has tiers only above its own baseline, so a campaign that covers them builds with the `cpu_tiers` feature, the tier wrapper and a low baseline:
+
+```bash
+RUSTFLAGS="-C target-cpu=x86-64" RUSTC_WRAPPER=$PWD/scripts/tier-rustc \
+  cargo build --profile fuzz -p leanvm-fuzz --features cpu_tiers --target-dir target/tiers
+```
+
+On an AVX-512 machine with GFNI that build runs every x86 tier, `x86avx2` to `x86v4gfni`; a `target-cpu=native` build beside it covers the native kernels at full speed. Every honest proof a target makes (`programs::prove_honest2`: the generated, mutated and hand-written programs, the hand-assembled bytecode, the soundness fixtures) is made by both provers, and the experimental one, in the worker's tier, must give the stable one's bytes (High otherwise).
 
 ## Triage
 
@@ -95,6 +106,7 @@ Differential tests of the prover's kernels against plain references and the veri
 | `kernel-merkle` | cheap | the WHIR commitment root against an encode-and-hash reference, openings authenticated as the verifier does, mutated ones refused |
 | `kernel-multilinear` | cheap | eq tables, MLE evaluation, packed dot products and the verifier's bytecode evaluation against naive sums |
 | `kernel-bits` | cheap | bit transposes, the bit fold and streaming copies against naive loops |
+| `kernel-vrf` | cheap | `lean_vrf`'s pruned keys against a reference tree: roots and proofs equal, every proof of the range verifies, forged proofs, other slots and tampered caches refused |
 | `kernel-parallel` | cheap | every thread-pool primitive on random counts and chunk sizes against a sequential loop |
 
 ### `decoders`

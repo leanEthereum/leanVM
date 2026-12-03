@@ -112,8 +112,8 @@ impl Store {
         self.out.join("workers").join(format!("{id}.{ext}"))
     }
 
-    /// Record a finding. Returns whether its key is new to the campaign.
-    pub fn record(&self, target: &str, finding: &Finding, case: &CaseInput) -> bool {
+    /// Record a finding, `env` the environment its case ran in. Returns whether its key is new to the campaign.
+    pub fn record(&self, target: &str, finding: &Finding, case: &CaseInput, env: &str) -> bool {
         let suppressed = self.suppressed(target, &finding.key);
         let dir = self
             .out
@@ -137,10 +137,19 @@ impl Store {
             .append(true)
             .open(&hits)
             .and_then(|mut f| f.write_all(b"."));
+        // The environments it reproduced in: a finding in one tier or at one thread count alone says where to look.
+        let envs = dir.join("envs.txt");
+        if !fs::read_to_string(&envs).is_ok_and(|seen| seen.lines().any(|line| line == env)) {
+            let _ = fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(&envs)
+                .and_then(|mut f| writeln!(f, "{env}"));
+        }
         if new {
             let case_file = dir.join(format!("case-{}.bin", hash(&case.encode())));
             let report = format!(
-                "target:   {target}\nseverity: {}\nkey:      {}\n\nreproduce:\n  cargo leanvm-fuzz repro {target} --input {}\n\n{}\n",
+                "target:   {target}\nseverity: {}\nkey:      {}\n\nreproduce:\n  {env} cargo leanvm-fuzz repro {target} --input {}\n\n{}\n",
                 finding.severity.as_str(),
                 finding.key,
                 case_file.display(),

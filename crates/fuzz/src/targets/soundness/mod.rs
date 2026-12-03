@@ -85,7 +85,7 @@ pub fn replay_caught(
 ) -> Result<Result<verifier::Summary, verifier::VerifierError>, Finding> {
     let bytecode = fixture.program.bytecode();
     let pi = leanvm_core::cpu::public_input_bytes(&fixture.public_input);
-    catch(|| verifier::replay_unchecked(&bytecode, &pi, proof))
+    catch(|| verifier::replay_unchecked(bytecode, &pi, proof))
         .map_err(|(m, l)| Finding::panic(&m, &l).in_context(context))
 }
 
