@@ -14,6 +14,18 @@ Prebuilt for linux/amd64 and linux/arm64 (glibc), darwin/amd64 and darwin/arm64,
 
 Needs Go 1.24+ with cgo (`CGO_ENABLED=1`) and a C compiler: gcc or clang on Linux, the Xcode command line tools on macOS, [MinGW-w64](https://www.mingw-w64.org/) gcc on Windows (not MSVC).
 
+## Linking on Linux
+
+On Linux `amd64` and `arm64`, leanSPHINCS verification runs machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)). The final link must keep those instructions as they are: GNU `ld` otherwise rewrites the `amd64` GOT loads to `lea`, and `lld` rewrites the `arm64` `adrp` and `add` pairs to `nop` and `adr`. cgo does not allow `-Wl,--no-relax` in `#cgo LDFLAGS`, so this module cannot set the flag. Pass it to every `go build`, `go test` and `go install` that links this module:
+
+```sh
+go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+go test -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+go install -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+```
+
+Without the flag, a binary works but need not hold the proved code: a plain `go build` on `amd64` with GNU `ld` does not hold it. Zig as the C compiler (`CC="zig cc"`) rejects the flag and rewrites the `arm64` pairs: link with gcc instead.
+
 ## Example
 
 ```go
@@ -145,16 +157,10 @@ rustup target add x86_64-unknown-linux-gnu
 rustup component add llvm-tools
 cargo install cargo-zigbuild --locked
 sh bindings/native/scripts/stage-static.sh x86_64-unknown-linux-gnu bindings/go/internal/native/linux_amd64
-cd bindings/go && go test ./...
+cd bindings/go && go test -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
 ```
 
 Other platforms stage `aarch64-unknown-linux-gnu` into `linux_arm64`, `universal2-apple-darwin` into `darwin_universal` (on macOS, with both Apple Rust targets), and `x86_64-pc-windows-gnu` into `windows_amd64`.
-
-On Linux `amd64` and `arm64`, preserving the exact proved `leanSPHINCS` machine instructions without linker relaxation (GNU `ld.bfd` `R_X86_64_GOTPCREL` relaxation on `amd64` or `lld` `adrp + add` relaxation on `arm64`) requires disabling linker relaxation at link time (Go's cgo flag allowlist rejects `-Wl,--no-relax` inside `#cgo LDFLAGS`, so pass it on the `go` command line):
-
-```sh
-go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
-```
 
 ## License
 

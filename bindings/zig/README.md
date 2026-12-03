@@ -22,6 +22,8 @@ exe.root_module.addImport("lean_pq", lean_pq.module("lean_pq"));
 
 Prebuilt for Linux x86_64 and aarch64 (glibc), macOS (universal) and Windows `x86_64-windows-gnu` (not MSVC). For any other target, pass `-Dnative-dir=DIR` holding your own `liblean_pq_native.a`.
 
+On Linux `x86_64` and `aarch64`, leanSPHINCS verification runs machine code whose instructions are proved in Lean (see [Verified leanSPHINCS notes](https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux)), and the final link must keep them as they are. On `x86_64`, `lld` keeps them: nothing to do. On `aarch64`, `lld` rewrites their `adrp` and `add` pairs to `nop` and `adr`, and Zig rejects `-Wl,--no-relax`. Zig's own linker keeps them: on Linux `aarch64`, set `exe.use_lld = false` on the executable that imports `lean_pq`, as this package's `build.zig` does for its tests.
+
 ## Example
 
 ```zig
@@ -114,8 +116,6 @@ cd bindings/zig && zig build test -Dnative-dir=.native
 Other platforms stage `aarch64-unknown-linux-gnu`, `universal2-apple-darwin` (on macOS, with both Apple Rust targets) or `x86_64-pc-windows-gnu`.
 
 Then pass that directory as `-Dnative-dir`, or as an absolute `.@"native-dir"` to `b.dependency`.
-
-On Linux `aarch64`, Zig's bundled `lld` relaxes adjacent `adrp + add` pairs into `nop + adr` (`zig cc` does not currently forward `-Wl,--no-relax`). On Linux `x86_64`, `proved_sphincs` disables relaxable GOT relocations at assembly time so all proved bytes remain exact; use `formal/lean_sig_asm/run/check-linked-elf.py` (with `--allow-aarch64-adrp-relax` on `lld`-linked `aarch64` binaries) to verify linked outputs.
 
 ## License
 
