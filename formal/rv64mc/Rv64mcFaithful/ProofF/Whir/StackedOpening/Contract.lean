@@ -9,9 +9,8 @@
 
   A `ScopedXTH` (it returns no block and frees every block it allocates): two-sided against
   `Model.verifyStackedOpeningRust` (`Ok` exactly where the Model is `some`, with the transcript the Model's; another
-  word where it is `none`); its stop is no `Room` for `vsoP` or the Model's `none` (a panic of a callee or of an
-  inlined `assert!` is a Model `none`). The Model's `Err` and panics are not told apart: no composite panic predicate
-  exists for `verify_whir` (an open question of the freeze defence, `ww2-freeze-defence.md`).
+  word and no panic where it is `none`); its stop is no `Room` for `vsoP` or the panic `vsoFail`, the callees' panic
+  predicates composed along the Model's run (an `Err` is a Model `none` without a panic).
 
   The peak `vsoP` follows W1's convention (`Whir/Contracts.lean`): every allocation of the call and its callees'
   peaks, summed along the one path the arguments fix (`Model.deriveConfigRust`'s ladder), so a callee's `HeapStop` at
@@ -20,11 +19,12 @@
 
   ## Main definitions
 
-  * `VsoOut`, `VsoPre`, `VsoPost`, `vsoFail`, `vsoP` (with `growGluedP`, `commonP`, `nonFinalP`, `finalP`,
+  * `VsoOut`, `VsoPre`, `vsoFail`, `VsoPost`, `vsoP` (with `growGluedP`, `commonP`, `nonFinalP`, `finalP`,
     `levelsP`), `VsoC`
 -/
 
 import Rv64mcFaithful.ProofF.Whir.Callees
+import Rv64mcFaithful.ProofF.Whir.StackedOpening.Tails
 import Rv64mcFaithful.ProofF.Shared.Contracts.Whir
 import Rv64mcFaithful.ProofF.Shared.Contracts.Merkle
 import Rv64mcFaithful.ProofF.Shared.Contracts.Sumcheck
@@ -78,20 +78,33 @@ def vsoRun (t : Model.TState) (d : List (BitVec 8)) (cs : List (Model.StackWeigh
     Option (Unit × Model.TState) :=
   (Model.verifyStackedOpeningRust d (regs .x12).toNat (regs .x13).toNat cs).run t
 
+/-! ## The panic
+
+`Model.verifyStackedOpeningRust` is `none` both where the Rust returns an `Err` and where it panics. `vsoFail` is the
+panic alone: the callees' own panic predicates (their contracts' stops) along the Model's run, at the first step that
+does not return (`Tails.lean`'s `levelsFail` and its fragments). -/
+
+/-- **Its panic** (WFcommon section 3; `BoolVerdict`'s obligation, rule 18): along `Model.verifyStackedOpeningRust`,
+`dot`'s (`DotStop`) for the target, or the levels' (`levelsFail`) with closure 1 (`basisRust`) as the basis. -/
+def vsoFail (t : Model.TState) (d : List (BitVec 8)) (cs : List (Model.StackWeightRust × E)) (regs : Reg → Word) :
+    Prop :=
+  cs.length ≤ 512 ∧ ∃ c t₁, Model.TM.sample.run t = some (c, t₁) ∧
+    let scales := (Model.powersM (Model.limbs c) cs.length).map Model.ofLimbsW
+    match Model.dotRust scales (cs.map (·.2)), Model.deriveConfigRust (regs .x12).toNat (regs .x13).toNat with
+    | none, _ => True
+    | some _, none => False
+    | some target, some cfg => levelsFail (regs .x12).toNat cfg (basisRust cs scales) 0
+        (cfg.folds.zip cfg.logInvRates) ⟨target, [], [], d⟩ t₁
+
 /-- **Its result, two-sided**: `Ok` (the niche `2^64 - 1` in `a0`) and the transcript the Model's, its `proof`
-reference kept, where the Model is `some`; another word in `a0` where it is `none`. -/
+reference kept, where the Model is `some`; another word in `a0` and no panic (`vsoFail`) where it is `none`. -/
 def VsoPost (env : EnvH) (t : Model.TState) (bs : List Hole) (d : List (BitVec 8))
     (cs : List (Model.StackWeightRust × E)) (regs : Reg → Word) (m : MachineState) (r' : Reg → Word)
     (m' : MachineState) : Prop :=
   match vsoRun t d cs regs with
   | some ((), t') => r' .x10 = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧
       TranscriptAtH env m' (regs .x10) t' bs ∧ proofAddr m' (regs .x10) = proofAddr m (regs .x10)
-  | none => r' .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag
-
-/-- **Its failure**: the Model's `none`. -/
-def vsoFail (t : Model.TState) (d : List (BitVec 8)) (cs : List (Model.StackWeightRust × E)) (regs : Reg → Word) :
-    Prop :=
-  vsoRun t d cs regs = none
+  | none => r' .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ ¬ vsoFail t d cs regs
 
 /-! ## The peak -/
 
@@ -155,7 +168,7 @@ def vsoP (logN rate : Nat) (cs : List (Model.StackWeightRust × E)) : Nat :=
 
 /-- **`verify_stacked_opening(transcript, root, stack_log, log_inv_rate, claims)`**, for every transcript `t` owning
 `bs`, root `d` and claims `cs` owning `cb`: `VsoPost`, two-sided; it stops only without `Room` for `vsoP` or where
-the Model is `none`. It writes its stack, the transcript, the root's 32 bytes, the allocator's static and the heap
+it panics (`vsoFail`). It writes its stack, the transcript, the root's 32 bytes, the allocator's static and the heap
 outside the blocks in use. -/
 def VsoC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole) (d : List (BitVec 8)) (cs : List (Model.StackWeightRust × E))

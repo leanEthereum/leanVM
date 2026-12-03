@@ -282,7 +282,7 @@ def carve(cap, a, size):
 def p_root(cap, rng):
     """The caller's root moved next to a region `VsoPre` keeps it apart from: on the stack beside the transcript, in a
     block in use carved from a hole touching a proof block or the claims (either side), in a fresh block; or over the
-    transcript or the `Proof`, which `VsoPre` must refuse."""
+    transcript, the `Proof`, the claims' slice, a claim's block or a proof block, which `VsoPre` must refuse."""
     tr = cap.x[10]
     q, ptr, ln, off = proof_of(cap)
     root = [cap.peek(cap.x[11] + 8 * k) for k in range(4)]
@@ -290,7 +290,7 @@ def p_root(cap, rng):
     bs = whir2.proof_blocks(cap, q)
     cl = (cap.x[14], cap.live.get(cap.x[14], (80 * n,))[0])
     names = ['after transcript', 'before transcript', 'heap block', 'touching a proof block', 'touching the claims',
-             'over transcript', 'over proof']
+             'over transcript', 'over proof', 'over claims slice', 'over claim block', 'over proof block']
     if os.environ.get('VSO_ROOT'):  # one placement only, e.g. `over transcript` for `w2-pre-root-apart`
         names = [os.environ['VSO_ROOT']]
     name = rng.choice(names)
@@ -305,6 +305,12 @@ def p_root(cap, rng):
         a = q + 8 * rng.randrange(-3, PROOF // 8)
     elif name == 'heap block':
         a = add_block(cap, 32)
+    elif name == 'over claims slice':
+        a = cap.x[14] + 8 * rng.randrange(0, (80 * n - 32) // 8 + 1) if n else None
+    elif name in ('over claim block', 'over proof block'):
+        blks = (read_claims(cap, cap.x[14], n)[1] or []) if name == 'over claim block' else list(bs)
+        big = [b for b, sz in blks if sz >= 48]
+        a = rng.choice(big) if big else None
     else:
         regions = list(bs) if name == 'touching a proof block' else [cl]
         rng.shuffle(regions)

@@ -129,8 +129,8 @@ def cf(cap, f, d):
     bl += slots_vec(cap, sp, 0xd0, 0xb8, 0xb0, 8, list(folds), cap.peek, 'CfAt: folds')
     d['qptr'] = cap.peek(sp + 0x98)
     need([cap.peek(d['qptr'] + 8 * k) for k in range(len(queries))] == list(queries), 'CfAt: queries in data')
-    need(cap.peek(sp + 0x88) == max(len(rates), Ln) and cap.peek(sp + 0x60) == (Ln - 1) & M64,
-         'CfAt: 0x88 = max(|rates|, |folds|), 0x60 = |folds| - 1')
+    need(cap.peek(sp + 0x88) == min(len(rates), Ln) and cap.peek(sp + 0x60) == (Ln - 1) & M64,
+         'CfAt: 0x88 = min(|rates|, |folds|), 0x60 = |folds| - 1')
     need(cap.peek(sp + 0x258) == len(queries) and cap.peek(sp + 0x90) == (len(queries) + 1) & M64,
          'CfAt: 0x258 = |queries|, 0x90 = |queries| + 1')
     return bl
@@ -777,6 +777,7 @@ def res(cap, f, d, w):
         tr(cap, f, d['tN'])
     else:
         need(w != M64, 'Res: Ok where the Model is none')
+        need(d['outcome'] == 'err', 'ResErr: an Err where the run panics (vsoFail)')
 
 
 def blk_s(cap, c, q, sh):

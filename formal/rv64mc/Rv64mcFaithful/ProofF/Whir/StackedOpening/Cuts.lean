@@ -40,7 +40,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff LeanVM.Parame
 open Rv64mc.ProofF.Whir
 open Rv64mc.ProofF.Shared.Contracts (powersP multilinearEvalEP)
 open Rv64mc.ProofF.Shared.Contracts (EListAtH)
-open _root_.Rv64mc.ProofF.StackedOpening (Mid blkS blkJ blocks blkG)
+open _root_.Rv64mc.ProofF.StackedOpening (Mid blkS blkJ blocks blkG vecBlocks)
 open LeanVM.Protocol.Verifier (FoldRound)
 
 /-- **One call of `verify_stacked_opening`**: the entry's registers and memory and the contract's ghosts (the
@@ -93,10 +93,24 @@ def pairsOf (cfg : Model.WhirConfigRust) : List (Nat × Nat) := cfg.folds.zip cf
 /-- **The rest of the run from `t'` is `k`**: the function's Model run from the entry's state is `k`'s from `t'`. -/
 def Rest (X : Ctx) (k : Model.TM Unit) (t' : Model.TState) : Prop := X.run = k.run t'
 
+/-- **The panic from `t'` is `P`** (`BoolVerdict`'s side, WFcommon rule 18: a part keeps it apart from the `Ok`
+path): the call panics (`vsoFail`) exactly where the rest does from `t'`, `P` the panic of the cut's `Rest`
+(`Tails.lean`'s fragment of the same name with `Fail`). -/
+def PRest (X : Ctx) (P : Model.TState → Prop) (t' : Model.TState) : Prop := vsoFail X.t X.d X.cs X.regs ↔ P t'
+
 /-- **The level `ℓ`'s rest**: `Model.whirLevelsRust` from `ℓ` with the locals `s`. -/
 def levelRest (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) :
     Model.TM Unit :=
   Model.whirLevelsRust X.logN cfg (basisRust X.cs sc) ℓ ((pairsOf cfg).drop ℓ) s
+
+/-- `levelRest`'s panic. -/
+def levelFail (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) :
+    Model.TState → Prop :=
+  levelsFail X.logN cfg (basisRust X.cs sc) ℓ ((pairsOf cfg).drop ℓ) s
+
+/-- The next level's panic, as a non-final level's fragments take it. -/
+def nextOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) : Model.WhirLocals → Model.TState → Prop :=
+  levelFail X cfg sc (ℓ + 1)
 
 /-- The folds of level `ℓ`. -/
 def foldOf (cfg : Model.WhirConfigRust) (ℓ : Nat) : Nat := cfg.folds.getD ℓ 0
@@ -193,14 +207,14 @@ def UsizeAt (M : MachineState) (a : Word) (k : Nat) : Prop := k < 2 ^ 64 ∧ M.g
 
 /-- **The config** (labels 97 to 146), its fields copied to the frame: `log_inv_rates` (capacity `0xa0`, pointer
 `0xd8`) owning `bR`, `folds` (`0xd0`, `0xb8`, length `0xb0`) owning `bF`, `queries`' pointer `0x98` (static data);
-`max |log_inv_rates| |folds|` in `0x88`, `|folds| - 1` in `0x60`, `|queries|` in `0x258` and `|queries| + 1` in
-`0x90`. -/
+`min |log_inv_rates| |folds|` in `0x88` (the zip's length, labels 116 to 122), `|folds| - 1` in `0x60`, `|queries|`
+in `0x258` and `|queries| + 1` in `0x90`. -/
 def CfAt (X : Ctx) (M : MachineState) (cfg : Model.WhirConfigRust) (bR bF : List Hole) : Prop :=
   SlotsVecH 8 UsizeAt X M 0xa0 0xd8 none cfg.logInvRates bR ∧
     SlotsVecH 8 UsizeAt X M 0xd0 0xb8 (some 0xb0) cfg.folds bF ∧
     (∀ k (h : k < cfg.queries.length),
       (M.getMem (X.at_ 0x98) + BitVec.ofNat 64 (8 * k), BitVec.ofNat 64 cfg.queries[k]) ∈ X.env.data) ∧
-    M.getMem (X.at_ 0x88) = BitVec.ofNat 64 (max cfg.logInvRates.length cfg.folds.length) ∧
+    M.getMem (X.at_ 0x88) = BitVec.ofNat 64 (min cfg.logInvRates.length cfg.folds.length) ∧
     M.getMem (X.at_ 0x60) = BitVec.ofNat 64 (cfg.folds.length - 1) ∧
     M.getMem (X.at_ 0x258) = BitVec.ofNat 64 cfg.queries.length ∧
     M.getMem (X.at_ 0x90) = BitVec.ofNat 64 (cfg.queries.length + 1)
@@ -327,12 +341,18 @@ def C2At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     r .x27 = BitVec.ofNat 64 (foldOf cfg ℓ) ∧ r .x16 = BitVec.ofNat 64 (rateOf cfg ℓ) ∧
     r .x10 = BitVec.ofNat 64 (ℓ + 1) ∧ r .x13 = BitVec.ofNat 64 (GenF.Layouts.FoldRound.byteSize * foldOf cfg ℓ) ∧
     r .x14 = BitVec.ofNat 64 cfg.folds.length ∧ r .x9 = 0x7ffffffffffffff8#64 ∧
-    Rest X (levelRest X cfg sc ℓ s) t'
+    Rest X (levelRest X cfg sc ℓ s) t' ∧ PRest X (levelFail X cfg sc ℓ s) t'
 
 /-- The level's rest after its first `j` rounds, from `(c, al)` with the rounds `rs` done. -/
 def roundsRestOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (j : Nat)
     (c : E) (al : List E) (rs : List FoldRound) : Model.TM Unit :=
   roundsRest X.logN cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) (rateOf cfg ℓ) ((pairsOf cfg).drop (ℓ + 1)) s
+    (foldOf cfg ℓ - j) c al rs
+
+/-- `roundsRestOf`'s panic. -/
+def roundsFailOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (j : Nat)
+    (c : E) (al : List E) (rs : List FoldRound) : Model.TState → Prop :=
+  roundsFail X.logN cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) (rateOf cfg ℓ) (nextOf X cfg sc ℓ) s
     (foldOf cfg ℓ - j) c al rs
 
 /-- **The rounds' frame** at level `ℓ` (labels 171 to 177): `Cf1`, `r` in `0xa8`, `f` in `0xc8`, the cached
@@ -352,7 +372,8 @@ def C3At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     (al : List E) (rs : List FoldRound) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
   j < foldOf cfg ℓ ∧ (∃ bRd, Lv X cfg sc ℓ al s.glued s.currentRoot bRd (roundP X cfg ℓ j) t' r M ∧
     RdAt X M (foldOf cfg ℓ) rs bRd) ∧ rs.length = j ∧ RF X cfg ℓ M ∧ Kp X r ∧ EReg r .x22 .x20 c ∧
-    r .x27 = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧ RpAt X M ∧ Rest X (roundsRestOf X cfg sc ℓ s j c al rs) t'
+    r .x27 = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧ RpAt X M ∧ Rest X (roundsRestOf X cfg sc ℓ s j c al rs) t' ∧
+    PRest X (roundsFailOf X cfg sc ℓ s j c al rs) t'
 
 /-- **A round's values** (labels 304 to 367): `table = [u0, w, c0, c1]`, `alpha`, `beta`, and the claim folded. -/
 def roundClaim (c : E) (table : List E) (alpha beta : E) : E :=
@@ -373,6 +394,8 @@ def RoundIn (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s 
     M.getMem (X.at_ 0x178) = (Model.limbs (table.getD 3 0)).2 ∧
     M.getMem (X.at_ 0x1b8) = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧
     Rest X (roundsRestOf X cfg sc ℓ s (j + 1) (roundClaim c table alpha beta) (al ++ [alpha])
+      (rs ++ [⟨alpha, beta⟩])) t' ∧
+    PRest X (roundsFailOf X cfg sc ℓ s (j + 1) (roundClaim c table alpha beta) (al ++ [alpha])
       (rs ++ [⟨alpha, beta⟩])) t'
 
 /-- **C3a** (label 368): `RoundIn`, `alpha` in `x8`, `x27`, `beta` in `x23`, `x9`, the table's `w` in `x19`, `x21`
@@ -423,6 +446,11 @@ def afterRoundsOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Na
     (al : List E) (rs : List FoldRound) : Model.TM Unit :=
   afterRounds X.logN cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) (rateOf cfg ℓ) ((pairsOf cfg).drop (ℓ + 1)) s c al rs
 
+/-- `afterRoundsOf`'s panic. -/
+def afterRoundsFailOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
+    (al : List E) (rs : List FoldRound) : Model.TState → Prop :=
+  afterRoundsFail X.logN cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) (rateOf cfg ℓ) (nextOf X cfg sc ℓ) s c al rs
+
 /-- **C4, the rounds' exit** (label 181): `f` rounds done, `(c, al, rs)`, the claim in `x22`, `x20` and `0x1d0`,
 `0x1c8`, `|al|` in `0x170`, `f` in `0x1d8`, `x27 = 0`, `RpAt`; the rest `afterRoundsOf`. -/
 def C4At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
@@ -430,7 +458,8 @@ def C4At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
   (∃ bRd, Lv X cfg sc ℓ al s.glued s.currentRoot bRd (roundP X cfg ℓ (foldOf cfg ℓ)) t' r M ∧
     RdAt X M (foldOf cfg ℓ) rs bRd) ∧ rs.length = foldOf cfg ℓ ∧ RF X cfg ℓ M ∧ Kp X r ∧ EReg r .x22 .x20 c ∧
     M.getMem (X.at_ 0x170) = BitVec.ofNat 64 al.length ∧ M.getMem (X.at_ 0x1d8) = BitVec.ofNat 64 (foldOf cfg ℓ) ∧
-    r .x27 = 0#64 ∧ RpAt X M ∧ Rest X (afterRoundsOf X cfg sc ℓ s c al rs) t'
+    r .x27 = 0#64 ∧ RpAt X M ∧ Rest X (afterRoundsOf X cfg sc ℓ s c al rs) t' ∧
+    PRest X (afterRoundsFailOf X cfg sc ℓ s c al rs) t'
 
 /-- `μ`, `block_length` and `leaf_words` of a level after its rounds. -/
 def blOf (logN rate : Nat) (al : List E) : Word := 1#64 <<< ((logN - al.length + rate) % 64)
@@ -458,7 +487,9 @@ def C5At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     (M : MachineState) : Prop :=
   Sub X cfg sc ℓ s c al rs sub t' r M ∧ ℓ ≠ cfg.folds.length - 1 ∧
     Rest X (nonFinalBody X.logN cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) ((pairsOf cfg).drop (ℓ + 1)) s c al rs
-      (X.logN - al.length) sub (blOf X.logN (rateOf cfg ℓ) al) (leafWordsOf ℓ (foldOf cfg ℓ))) t'
+      (X.logN - al.length) sub (blOf X.logN (rateOf cfg ℓ) al) (leafWordsOf ℓ (foldOf cfg ℓ))) t' ∧
+    PRest X (nonFinalBodyFail (nextOf X cfg sc ℓ) cfg ℓ (foldOf cfg ℓ) s c al rs (X.logN - al.length) sub
+      (blOf X.logN (rateOf cfg ℓ) al) (leafWordsOf ℓ (foldOf cfg ℓ))) t'
 
 /-- **C11, the final level after `Subspace::new`** (label 1466): `Sub`, `ℓ = L - 1`, `f` in `x12`; the rest
 `finalBody`. -/
@@ -467,6 +498,8 @@ def C11At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     (M : MachineState) : Prop :=
   Sub X cfg sc ℓ s c al rs sub t' r M ∧ ℓ = cfg.folds.length - 1 ∧ r .x12 = BitVec.ofNat 64 (foldOf cfg ℓ) ∧
     Rest X (finalBody cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) s c al rs (X.logN - al.length) sub
+      (blOf X.logN (rateOf cfg ℓ) al) (leafWordsOf ℓ (foldOf cfg ℓ))) t' ∧
+    PRest X (finalBodyFail cfg (basisRust X.cs sc) ℓ (foldOf cfg ℓ) s c al rs (X.logN - al.length) sub
       (blOf X.logN (rateOf cfg ℓ) al) (leafWordsOf ℓ (foldOf cfg ℓ))) t'
 
 /-! ## A non-final level's reads and its batched queries -/
@@ -533,6 +566,16 @@ def batchedRest (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat)
   glueRest X.logN cfg (basisRust X.cs sc) ℓ ((pairsOf cfg).drop (ℓ + 1)) s c al (X.logN - al.length) R.nextRoot
     R.oodPoint R.oodValue R.queries R.lambda R.qw batched
 
+/-- `batchedRest`'s panic: the queries' from `k` (a `none` is a panic), or `glueRest`'s. -/
+def batchedRestFail (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
+    (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (R : Reads) (k : Nat) (b : E) :
+    Model.TState → Prop :=
+  match (((R.queries.zip R.words).zip R.qw).drop k).foldlM
+      (Model.batchedStep sub (X.logN - al.length) (Model.lanesOfRust ℓ) rs R.high) b with
+  | none => fun _ => True
+  | some batched => glueFail (nextOf X cfg sc ℓ) s c al (X.logN - al.length) R.nextRoot R.oodPoint R.oodValue
+      R.queries R.lambda R.qw batched
+
 /-- **C6, after the reads** (label 734): `NF`, `ALLOC` in `x23`, `x28`, `-1` in `x24`, `|queries|` in `x19`,
 `|words|` in `x25`, `μ` in `x9`; the rest `batchedRest 0 0`
 (`afterReads`). -/
@@ -544,7 +587,9 @@ def C6At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     r .x19 = BitVec.ofNat 64 R.queries.length ∧ r .x25 = BitVec.ofNat 64 R.words.length ∧
     r .x9 = BitVec.ofNat 64 (X.logN - al.length) ∧
     Rest X (afterReads X.logN cfg (basisRust X.cs sc) ℓ ((pairsOf cfg).drop (ℓ + 1)) s c al rs
-      (X.logN - al.length) sub R.nextRoot R.high R.oodPoint R.oodValue R.queries R.lambda R.qw R.words) t'
+      (X.logN - al.length) sub R.nextRoot R.high R.oodPoint R.oodValue R.queries R.lambda R.qw R.words) t' ∧
+    PRest X (afterReadsFail (nextOf X cfg sc ℓ) ℓ s c al rs (X.logN - al.length) sub R.nextRoot R.high R.oodPoint
+      R.oodValue R.queries R.lambda R.qw R.words) t'
 
 /-- **The query loop's cursors at query `k`** at the places `pq`, `pw`, `pqw`: into the queries (from `0x148`), the
 opened rows (from `0x118`), the weights (from `0x2f0`). -/
@@ -565,7 +610,7 @@ def C7At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     r .x28 = BitVec.ofNat 64 X.env.alloc.heap ∧ r .x23 = BitVec.ofNat 64 (8 * (R.queries.length - k)) ∧
     r .x10 = BitVec.ofNat 64 (16 * (R.queries.length - k)) ∧ r .x12 = r .x10 ∧
     CursAt X r M k (.rg .x30) (.rg .x29) (.rg .x7) ∧
-    Rest X (batchedRest X cfg sc ℓ s c al rs sub R k b) t'
+    Rest X (batchedRest X cfg sc ℓ s c al rs sub R k b) t' ∧ PRest X (batchedRestFail X cfg sc ℓ s c al rs sub R k b) t'
 
 /-- A `K` element as a word. -/
 def KEl (M : MachineState) (a : Word) (x : BF64) : Prop := M.getMem a = x.toBitVec
@@ -589,7 +634,8 @@ def C7aAt (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     M.getMem (X.at_ 0x1b0) = M.getMem (X.at_ 0x1a8) ∧
     M.getMem (X.at_ 0x1b8) = BitVec.ofNat 64 (8 * (R.queries.length - k)) ∧
     CursAt X r M k (.sl 0x198) (.sl 0x1a0) (.sl 0x1c0) ∧
-    Rest X (batchedRest X cfg sc ℓ s c al rs sub R (k + 1) (b + R.qw.getD k 0 * v)) t'
+    Rest X (batchedRest X cfg sc ℓ s c al rs sub R (k + 1) (b + R.qw.getD k 0 * v)) t' ∧
+    PRest X (batchedRestFail X cfg sc ℓ s c al rs sub R (k + 1) (b + R.qw.getD k 0 * v)) t'
 
 /-- **C8, the batched loop's exit** (label 919): `batched` in `x8`, `x27`, `μ` in `x9`, `-1` in `x24`, `ALLOC` in
 `x28`; the rest `glueRest`. -/
@@ -600,7 +646,9 @@ def C8At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     EReg r .x8 .x27 b ∧ r .x9 = BitVec.ofNat 64 (X.logN - al.length) ∧ r .x24 = 0xffffffffffffffff#64 ∧
     r .x28 = BitVec.ofNat 64 X.env.alloc.heap ∧
     Rest X (glueRest X.logN cfg (basisRust X.cs sc) ℓ ((pairsOf cfg).drop (ℓ + 1)) s c al (X.logN - al.length)
-      R.nextRoot R.oodPoint R.oodValue R.queries R.lambda R.qw b) t'
+      R.nextRoot R.oodPoint R.oodValue R.queries R.lambda R.qw b) t' ∧
+    PRest X (glueFail (nextOf X cfg sc ℓ) s c al (X.logN - al.length) R.nextRoot R.oodPoint R.oodValue R.queries
+      R.lambda R.qw b) t'
 
 /-- **The next level's locals** after the glue: `glueRest`'s `⟨claim, alphas, glued, nextRoot⟩`. -/
 def glued' (s : Model.WhirLocals) (al : List E) (mu : Nat) (R : Reads) : List Model.GluedClaimRust :=
@@ -650,7 +698,8 @@ def C9At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     r .x23 = BitVec.ofNat 64 s.glued.length ∧ r .x26 = BitVec.ofNat 64 (s.glued.length + 1) ∧
     r .x25 = BitVec.ofNat 64 al.length ∧ r .x11 = BitVec.ofNat 64 (X.logN - al.length) ∧
     r .x9 = (Model.limbs R.lambda).1 ^^^ (Model.limbs R.lambda).2 ∧ LamOodAt X r M R ∧
-    Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
+    Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t' ∧
+    PRest X (levelFail X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
 
 /-- **C10, after the queries' claim's push** (label 1072): `Gl` with both claims pushed; the queries' count in
 `x13`, `x14`, `μ` in `x11`, `|alphas|` in `x25`, `lambda^2` in `x22`, `x21`, `glued`'s pointer in `x9`,
@@ -663,7 +712,8 @@ def C10At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     r .x11 = BitVec.ofNat 64 (X.logN - al.length) ∧ r .x25 = BitVec.ofNat 64 al.length ∧
     EReg r .x22 .x21 (R.lambda * R.lambda) ∧ r .x9 = M.getMem (X.at_ 0x280) ∧
     r .x19 = BitVec.ofNat 64 (s.glued.length + 2) ∧ Lam2BAt X r M R b ∧ LamOodAt X r M R ∧
-    Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
+    Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t' ∧
+    PRest X (levelFail X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
 
 /-- **C10a, the next level's set-up** (label 1194): the halves, `high`, the rounds and the subspace freed, the root's
 32 bytes `next_root`; `Cf1`, the claim in `0x1d0`, `0x1c8`, the OOD value in `0x8`, `0x28`, `lambda` in `0x10`,
@@ -680,7 +730,8 @@ def C10aAt (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s :
     r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧
     M.getMem (X.at_ 0x1a0) = BitVec.ofNat 64 (GenF.Layouts.GluedClaim.byteSize * s.glued.length) ∧
     Lam2BAt X r M R b ∧ LamOodAt X r M R ∧
-    Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
+    Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t' ∧
+    PRest X (levelFail X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
 
 /-! ## The final level -/
 
@@ -725,6 +776,11 @@ def afterMerkleOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Na
     (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) : Model.TM Unit :=
   afterMerkleF cfg (basisRust X.cs sc) ℓ s.glued c al rs (X.logN - al.length) sub F.folded F.queries F.words
 
+/-- `afterMerkleOf`'s panic. -/
+def afterMerkleFailOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
+    (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) : Model.TState → Prop :=
+  afterMerkleFFail cfg (basisRust X.cs sc) ℓ s.glued c al rs (X.logN - al.length) sub F.folded F.queries F.words
+
 /-- **C12, after the final level's reads** (label 1719): `FN` (the words' pointer in `x20`), `|queries|` in `x27`,
 `x9`, `x22`, `x10`, the claim's low limb in `x21`, `ALLOC` in `x23`, the transcript in `x25`; the rest
 `afterMerkleF`. -/
@@ -734,7 +790,7 @@ def C12At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
   FN X cfg sc ℓ s c al rs sub F true (some .x20) (freadsP X cfg ℓ al) t' r M ∧
     r .x27 = BitVec.ofNat 64 F.queries.length ∧ r .x9 = r .x27 ∧ r .x22 = r .x27 ∧ r .x10 = r .x27 ∧
     r .x21 = (Model.limbs c).1 ∧ r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧ r .x25 = X.regs .x10 ∧
-    Rest X (afterMerkleOf X cfg sc ℓ s c al rs sub F) t'
+    Rest X (afterMerkleOf X cfg sc ℓ s c al rs sub F) t' ∧ PRest X (afterMerkleFailOf X cfg sc ℓ s c al rs sub F) t'
 
 /-- **C13 `FC k`, the checks' head** (label 1736): checked (`1` in `0x1b8`), `k < |queries|` checks passed,
 `|queries|` in `x27`, `16 (|queries| - k)` in `x22`, `8 (|queries| - k)` in `x21`, `ALLOC + 8` in `x9`, the cursors
@@ -753,7 +809,13 @@ def C13At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
         let value ← Model.foldRowRust (Model.lanesOfRust ℓ qr.2) (BF64.ofBitVec qr.1) rs
         let expected ← Model.novelEvalRust F.folded (sub.at (BF64.ofBitVec qr.1))
         if value = expected then pure () else none)
-      afterChecks cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) F.folded c) t'
+      afterChecks cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) F.folded c) t' ∧
+    PRest X (Then (Model.TM.ofOption (((F.queries.zip F.words).drop k).forM fun qr => do
+        let value ← Model.foldRowRust (Model.lanesOfRust ℓ qr.2) (BF64.ofBitVec qr.1) rs
+        let expected ← Model.novelEvalRust F.folded (sub.at (BF64.ofBitVec qr.1))
+        if value = expected then pure () else none))
+      (fun _ => checksFail sub (Model.lanesOfRust ℓ) rs F.folded ((F.queries.zip F.words).drop k))
+      fun _ => afterChecksFail cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) c) t'
 
 /-- **C14, the checks' exit** (label 1804): checked or not (the flag in `x19`), the words freed where checked (their
 pointer in `x20` either way, their count in `0x1e8`), `|queries|` in `x27`, the claim's low limb in `x21`, `ALLOC` in
@@ -766,7 +828,8 @@ def C14At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     r .x27 = BitVec.ofNat 64 F.queries.length ∧ r .x19 = (if t'.checked then 1#64 else 0#64) ∧
     M.getMem (X.at_ 0x1e8) = BitVec.ofNat 64 F.words.length ∧ (t'.checked = false ∨ r .x20 = M.getMem (X.at_ 0x1c0)) ∧
     r .x21 = (Model.limbs c).1 ∧ r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧ r .x25 = X.regs .x10 ∧
-    Rest X (afterChecks cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) F.folded c) t'
+    Rest X (afterChecks cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) F.folded c) t' ∧
+    PRest X (afterChecksFail cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) c) t'
 
 /-- The budget after closure 1 (C15). -/
 def c15P (X : Ctx) (cfg : Model.WhirConfigRust) (ℓ : Nat) (al : List E) : Nat :=
@@ -807,7 +870,8 @@ def C15At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
       let weight ← Model.TM.ofOption (s.glued.foldlM (fun weight g => do
         let value ← g.weight.evaluate ((al ++ tail).drop g.foldStart)
         pure (weight + g.scalar * value)) w0)
-      residualRest (X.logN - al.length) F.folded tail c' weight) t'
+      residualRest (X.logN - al.length) F.folded tail c' weight) t' ∧
+    PRest X (fun _ => gluedSumFail (al ++ tail) s.glued) t'
 
 /-- **C16, the terminal weight** (label 1929): `w` in `x19`, `x20`; the rest `residualRest`. -/
 def C16At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (al : List E)
@@ -815,7 +879,7 @@ def C16At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     (r : Reg → Word) (M : MachineState) : Prop :=
   Term X cfg sc ℓ s al rs sub F tail c'
       (c15P X cfg ℓ al + ((prevOf X.logN cfg ℓ).map fun p => subspaceP p.1 p.2).sum) t' r M ∧
-    EReg r .x19 .x20 w ∧ Rest X (residualRest (X.logN - al.length) F.folded tail c' w) t'
+    EReg r .x19 .x20 w ∧ Rest X (residualRest (X.logN - al.length) F.folded tail c' w) t' ∧ PRest X (fun _ => False) t'
 
 /-! ## The exits -/
 
@@ -824,10 +888,10 @@ transcript at its final state. -/
 def ResOk (X : Ctx) (w : Word) (M : MachineState) : Prop :=
   w = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → ∃ t', X.run = some ((), t') ∧ Tr X M t'
 
-/-- **The result word's `Err` side** (WFcommon rule 18: only `CompleteVerdict` needs it): another word only where the
-Model is `none`. -/
+/-- **The result word's `Err` side** (WFcommon rule 18: only `CompleteVerdict` and `BoolVerdict` need it): another
+word only where the Model is `none` and the run does not panic. -/
 def ResErr (X : Ctx) (w : Word) : Prop :=
-  w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → X.run = none
+  w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → X.run = none ∧ ¬ vsoFail X.t X.d X.cs X.regs
 
 /-- **The result word `w`, two-sided**: `ResOk` and `ResErr`, kept apart so that a proof of the `Ok` side never uses
 the `Err` side's Model facts. Equivalent to `Ok` and the transcript where the Model is `some`, another word where it
@@ -861,9 +925,13 @@ def D0At (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ v8 v22, Dr X (blkS M X.sp 0x128 0 4 ++ (blkS M X.sp 0x220 0x228 3 ++
     (blkJ M X.sp (r .x18) ++ blocks M X.sp (r .x21) (M.getMem (X.at_ 0x280))))) v8 (r .x9) v22 (r .x9) r M ∧ GlOk X M
 
-/-- **`D1`** (label 1561): as `D0` with the halves' capacity (nonzero) and pointer in `x13`, `x11`. -/
+/-- **`D1`** (label 1561): as `D0`, the first `Vec` given by its capacity (nonzero) in `x13` and pointer in `x11`
+rather than by the slots: from `D0` they are loaded from `0x128`, `0x0`, from the final level (2052) `x11` is
+`folded`'s pointer while `0x0` still holds a freed level's halves. -/
 def D1At (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  D0At X r M ∧ r .x11 = M.getMem (X.at_ 0) ∧ r .x13 = M.getMem (X.at_ 0x128) ∧ r .x13 ≠ 0#64
+  ∃ v8 v22, Dr X (vecBlocks (r .x13) (r .x11) (r .x13 <<< 4) ++ (blkS M X.sp 0x220 0x228 3 ++
+    (blkJ M X.sp (r .x18) ++ blocks M X.sp (r .x21) (M.getMem (X.at_ 0x280))))) v8 (r .x9) v22 (r .x9) r M ∧
+    GlOk X M ∧ r .x13 ≠ 0#64
 
 /-- **`D2`** (label 1569): the halves freed, the result in `x9`; to free as `D3`. -/
 def D2At (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=

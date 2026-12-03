@@ -144,14 +144,16 @@ def GluedEvalPre (env : EnvH) (g : Model.GluedWeightRust) (x : List E) (live : L
       (GenF.Layouts.E.byteSize * x.length))
 
 /-- **`GluedWeight::evaluate(&self, x) -> Result<E, VerifierError>`**, for every weight `g` and point `x`: the
-Model's `Option E` in the slot (`ResultEAtH`), its `none` only without a panic; it stops only without `Room` for
+Model's `Option E` in the slot (`ResultEAtH`), its `none` only without a panic and with a variant's discriminant at
+`Err.f0` (`ErrWordOk`); it stops only without `Room` for
 `gluedP g x` or at `eq_eval`'s assertion (`gluedFail`). It writes its stack, the slot, the allocator's static and
 the heap outside the blocks in use. -/
 def GluedEvalC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (g : Model.GluedWeightRust) (x : List E), ScopedXTH env p i need (GluedEvalPre env g x)
     (fun _ _ regs _ _ m' => match g.evaluate x with
       | some v => ResultEAtH m' (regs .x10) (some v)
-      | none => ResultEAtH m' (regs .x10) none ∧ ¬ gluedFail g x)
+      | none => ResultEAtH m' (regs .x10) none ∧
+          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0) ∧ ¬ gluedFail g x)
     (SlotOut GenF.Layouts.ResultE.byteSize) (fun _ _ => gluedP g x) (fun _ _ _ _ => gluedFail g x)
 
 /-! ## `verify_stacked_opening`'s closure 1, `evaluate_basis` -/

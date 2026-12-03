@@ -67,12 +67,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc | `SampleQueriesC` (`Whir/Contracts`) | image | `Whir.SampleQueries.total_image` | `DuplexC` | `16504b3a1` |
 | `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc | `SubspaceAtC` (`Whir/Contracts`) | image | `Whir.SubspaceAt.total_image` | `ClmulC` | `6defb41f9` |
 | `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc | `SubspaceRootsC` (`Whir/Contracts`) | image | `Whir.SubspaceRoots.total_image` | `MemmoveGH`, `MemcpyGH` | `03d64d3323` |
-| `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped |  | todo |  |  |  |
-| `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped |  | todo |  |  |  |
-| `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped |  | todo |  |  |  |
-| `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped |  | todo |  |  |  |
-| `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc |  | todo |  |  |  |
+| `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped | none frozen in W2 (reached only inside closure 1, whose `Closure1C` states it through F's `StackWeightAtH`; Fail `basisRust` none) | todo |  |  |  |
+| `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc | `ReadOodC` (`Shared/Contracts/Whir`; exact stop, Fail `readOodFail`; `Err` payload `ErrWordOk`) | fuzzed |  |  |  |
+| `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped | `NovelEvalC` (`Whir/Callees`; Fail `novelEvalRust` none, `novel_basis`'s assertion: the Model has no `Err`) | fuzzed |  |  |  |
+| `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped | `Closure1C` (`Whir/Callees`; Fail `basisRust` none: the closure returns no `Result`) | fuzzed |  |  |  |
+| `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped | `GluedEvalC` (`Whir/Callees`; exact stop, Fail `gluedFail`; `Err` payload `ErrWordOk`) | fuzzed |  |  |  |
+| `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc | `VsoC` (`Whir/StackedOpening/Contract`; exact stop, Fail `vsoFail`: the callees' panics along the run, `Tails.lean`'s `levelsFail`; goals over `MerkleEC`, `SumcheckEC`, `DeriveConfigEC`, `SampleQueriesEC` until those pin their `Err` payload) | parts 1/22 (A2) |  |  |  |
 | `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc | `ClaimsFromC` (`Bus/ClaimsFrom/Defs`) | closed | `Bus.ClaimsFrom.total_image` | env | `aa82e33601` |
 | `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc | `ClaimC` (`Bus/Claim/Defs`) | closed | `Bus.Claim.total_image` | env | `aa82e33601` |
 | `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | closed | `Bus.Shifted.total_image` | env | `86dc49f2d` |

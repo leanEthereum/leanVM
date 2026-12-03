@@ -8,7 +8,8 @@
     compiled body fixes `bits = 15`, both call sites' constant): a `ContractXTH` (`alloc`). Where
     `Model.readOodRust vars 15` gives `((z, v), t')`, the `Ok` with a `Vec<E>` of `z` whose buffer (none for
     `vars = 0`) is new and in use, of capacity `vars`, the value `v` at the tuple's second field, and the transcript
-    `t'`; where it is `none` without a panic, the `Err` niche in the slot's first word and the live set as at entry
+    `t'`; where it is `none` without a panic, the `Err` niche in the slot's first word, a variant's discriminant at
+    `Err.f0` (`ErrWordOk`) and the live set as at entry
     (the samples' buffer, allocated before `next_scalar`'s `Err`, is freed again). It stops only without `Room` for
     the samples' buffer or at `absorb`'s assertion (`readOodFail`): in `grind_check`, or in `next_scalar` after the
     samples. Peak and drift the samples' buffer.
@@ -23,6 +24,7 @@
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Transcript
 import Rv64mcFaithful.ProofF.Shared.Contracts.Runtime
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mc.Model.Whir
 
 namespace Rv64mc.ProofF.Shared
@@ -42,7 +44,7 @@ def readOodFail (vars : Nat) (t : Model.TState) : Prop :=
 def readOodP (vars : Nat) : Nat := allocP (GenF.Layouts.E.byteSize * vars)
 
 /-- **`read_ood`'s result, two-sided**: `Ok((z, v))` with `z`'s buffer new, capacity `vars`, and the transcript the
-Model's; or the `Err` niche, the live set as at entry, and no panic. -/
+Model's; or the `Err` niche, its payload a variant (`ErrWordOk`), the live set as at entry, and no panic. -/
 def ReadOodPost (env : EnvH) (t : Model.TState) (bs live : List Hole) (regs : Reg → Word) (m : MachineState)
     (m' : MachineState) (live' : List Hole) : Prop :=
   match (Model.readOodRust (regs .x12).toNat readOodBits).run t with
@@ -54,7 +56,7 @@ def ReadOodPost (env : EnvH) (t : Model.TState) (bs live : List Hole) (regs : Re
   | none => live'.Perm live ∧
       m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
         BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
-      ¬ readOodFail (regs .x12).toNat t
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧ ¬ readOodFail (regs .x12).toNat t
 
 /-- **`read_ood(transcript, vars, 15) -> Result<(Vec<E>, E), VerifierError>`** (`sret` slot in `a0`, transcript in
 `a1`, `vars` in `a2`), owning nothing: for every transcript `t` owning `bs` (blocks in use), `ReadOodPost`; it stops

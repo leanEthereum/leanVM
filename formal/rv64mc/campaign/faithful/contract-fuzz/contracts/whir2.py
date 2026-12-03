@@ -14,6 +14,9 @@
 #   w2-c4-alphas        the `C4` cut expects one alpha fewer
 #   w2-novel-p          `NovelEvalC`'s peak without the reserve's buffers
 #   w2-glued-fail       `GluedEvalC`'s failure drops the length test
+#   rv-pre-root-cb      `VsoPre` drops the claims' blocks' apartness from the root (the reviewer's; a Pre conjunct)
+#   rv-pre-root-slice   `VsoPre` drops the claims' slice's apartness from the root (a Pre conjunct)
+#   rv-pre-root-pb      `VsoPre` drops the proof blocks' apartness from the root (a Pre conjunct)
 # Standard library only.
 import copy
 from contracts.common import Contract, MUT, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, \
@@ -451,7 +454,7 @@ def vso_ref(e, t, root, log_n, rate, cs):
         rec['scales'], rec['t1'] = scales, snapt(t)
         target = dot_r(scales, values)
         if target is None:
-            raise NoneM()
+            raise Panic()
         rec['target'] = target
         cfg = derive_config_rust(log_n, rate)
         if cfg is None:
@@ -508,7 +511,9 @@ def vso_ref(e, t, root, log_n, rate, cs):
                         value = fold_row_rust(lanes_of_rust(level, row), x, rounds)
                         expected = novel_eval_r(folded, subspace_at(sub[0], sub[1], x))
                         lv['checks'].append((value, expected))
-                        if value is None or expected is None or value != expected:
+                        if value is None or expected is None:
+                            raise Panic()
+                        if value != expected:
                             raise NoneM()
                 kind, tail, claim2 = sumcheck_ref(e, t, claim, 3, [None] * mu)
                 if kind != 'ok':
@@ -523,10 +528,12 @@ def vso_ref(e, t, root, log_n, rate, cs):
                 w0 = basis_r(cs, scales, rot)
                 lv.update(point=point, rot=rot, w0=w0)
                 if w0 is None:
-                    raise NoneM()
+                    raise Panic()
                 wt, ws_ = w0, []
                 for g in glued:
                     v = glued_eval_r(g[2], point[g[1]:])
+                    if g[2][0] == 'ood' and len(g[2][1]) != len(point[g[1]:]):
+                        raise Panic()
                     if v is None:
                         raise NoneM()
                     wt = eadd(wt, emul(g[0], v))
@@ -566,11 +573,11 @@ def vso_ref(e, t, root, log_n, rate, cs):
                 what = subspace_at(sub[0], sub[1], x)
                 corr = novel_eval_r(high, what)
                 if corr is None:
-                    raise NoneM()
+                    raise Panic()
                 corr = mul_ke(corr, what[mu] if mu < len(what) else 0)
                 fo = fold_row_rust(lanes_of_rust(level, row), x, rounds)
                 if fo is None:
-                    raise NoneM()
+                    raise Panic()
                 batched = eadd(batched, emul(wq, eadd(fo, corr)))
                 bsteps.append(batched)
                 fcs.append(eadd(fo, corr))
@@ -637,7 +644,7 @@ class VsoC(Contract):
             return 'root: aligned, ReadOk, DstOk, OffFree'
         if 'w2-pre-root-apart' not in MUT and not apart(a1, 32, R[10], TRANSCRIPT):
             return 'root meets the transcript'
-        if not apart(a1, 32, q, PROOF) or any(not apart(b, s, a1, 32) for b, s in bs):
+        if not apart(a1, 32, q, PROOF) or ('rv-pre-root-pb' not in MUT and any(not apart(b, s, a1, 32) for b, s in bs)):
             return 'root meets the Proof or a proof block'
         n = R[15]
         cs, cb = self.args(c) if 'w2-pre-claims-len' not in MUT else read_claims(e, R[14], n + 1)
@@ -646,12 +653,13 @@ class VsoC(Contract):
         if R[14] + 80 * n >= 1 << 64:
             return 'claims end'
         if n and (R[14] % 8 or not read_ok(sp, R[14], 80 * n) or not off_free_c(c, R[14], 80 * n) or
-                  not apart(R[14], 80 * n, R[10], TRANSCRIPT) or not apart(R[14], 80 * n, a1, 32)):
+                  not apart(R[14], 80 * n, R[10], TRANSCRIPT) or
+                  ('rv-pre-root-slice' not in MUT and not apart(R[14], 80 * n, a1, 32))):
             return 'claims slice'
         for b, s in cb:
             if c.cap.live.get(b, (None,))[0] != s or not in_heap_b((b, s)):
                 return 'a claim block not in use or not in the heap'
-            if not apart(b, s, R[10], TRANSCRIPT) or not apart(b, s, a1, 32):
+            if not apart(b, s, R[10], TRANSCRIPT) or ('rv-pre-root-cb' not in MUT and not apart(b, s, a1, 32)):
                 return 'a claim block meets the transcript or the root'
         return None if placed_fits(R[12], cs) else 'PlacedFits'
 
@@ -671,11 +679,13 @@ class VsoC(Contract):
         return 0 if 'w2-stop-room' in MUT else p
 
     def stop(self, c, x, mem):
-        fail = c.data['outcome'] != 'ok' and 'w2-stop-nofail' not in MUT
+        fail = c.data['outcome'] == 'panic' and 'w2-stop-nofail' not in MUT
         return stop_exact(c, x, self.P(c), fail)
 
     def post(self, c, r):
         d = c.data
+        if d['outcome'] == 'panic':
+            return 'returned where it panics (vsoFail)'
         if d['outcome'] != 'ok':
             return None if r[10] != M64 else 'Ok where the Model is none'
         if r[10] != M64:

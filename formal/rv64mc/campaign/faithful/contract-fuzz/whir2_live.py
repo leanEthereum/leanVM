@@ -1,19 +1,38 @@
 # WFcommon rule 17 for `verify_stacked_opening`'s cuts: at each cut label, every register live there and every frame
-# slot loaded before its next store (`liveness_arity.py` over the generated template) must be stated by the cut, that
-# is read by its twin in `contracts/whir2_cuts.py` on some visit (the `W2STATED` dumps of a capture run), or be listed
-# below as dead on purpose with the reason. Prints one line per cut and exits 1 if any live word is neither.
+# slot loaded before its next store (`liveness_arity.py` over the generated template) must be stated by the cut in the
+# Lean (`Whir/StackedOpening/Cuts.lean`: L's `liveness.mentions` of its predicate, through the defs it names, or the
+# register `r .xN` or the slot's offset `0xOFF` in their text, as the structural predicates `ESl X M 0x1d0 0x1c8` and
+# `blkS M X.sp 0x220 0x228 3` name slots), or be listed below as dead on purpose with the reason. The twin's reads
+# (`contracts/whir2_cuts.py`, the `W2STATED` dumps of a capture run) are the cross-check: a live word the Lean states
+# and the twin never reads there, or the twin reads and the Lean does not state, gets its own line. Exits 1 if a live
+# word is not stated in the Lean nor dead on purpose.
 #
 #   W2STATED=/tmp/st python3 -I capture.py --mode contracts --contracts whir2 --cut w2-... WORDS...
 #   python3 -I whir2_live.py /tmp/st
 #
 # Standard library only.
-import glob, json, os, sys
+import glob, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import liveness  # noqa: E402
 import liveness_arity  # noqa: E402
 
 TMPL = os.path.join(HERE, '..', '..', '..', 'Rv64mc', 'GenF', 'Tmpl', 'Verifier', 'VerifyStackedOpening.lean')
+PROOF = os.path.join(HERE, '..', '..', '..', 'Rv64mcFaithful', 'ProofF')
+# the cuts and the drop chain's predicates they name (`Mid`, `St`, `blkS`, `blocks`, ...)
+LEAN = [os.path.join(PROOF, 'Whir', 'StackedOpening', 'Cuts.lean'), os.path.join(PROOF, 'StackedOpening', 'Chain.lean'),
+        os.path.join(PROOF, 'StackedOpening', 'Defs.lean'), os.path.join(PROOF, 'StackedOpening', 'Region.lean')]
+# words a structural predicate covers at the slot it is applied to (beyond `liveness.SPAN`)
+SPAN = dict(liveness.SPAN, SubspaceAtH=6, VecAtH=3, KVecAtH=3, U64VecAtH=3, PVecAtH=3)
+
+
+def body(name, ds, seen=None):
+    """The text of def `name` and of every def of `ds` it names, transitively (lower-case names too: `blocks`)."""
+    seen = set() if seen is None else seen
+    if name in seen or name not in ds:
+        return ''
+    seen.add(name)
+    return ds[name] + ''.join(body(i, ds, seen) for i in set(re.findall(r'\b(\w+)\b', ds[name])) & set(ds))
 
 PAYLOAD = ("the error's payload word, returned in a1: VsoPost states only the result's tag (the Model's none carries "
            "no error value)")
@@ -41,6 +60,33 @@ TABLE = [('w2-c0', 0), ('w2-c2', 147), ('w2-c3', 304), ('w2-c3a', 368), ('w2-c3b
          ('w2-d3', 1571), ('w2-m', 1326), ('w2-xc', 1427), ('w2-xs', 1446), ('w2-x', 1449)]
 
 
+def lean_name(name):
+    """The Lean predicate of a cut: `w2-c3a` is `C3aAt`, `w2-xs` is `XSAt`."""
+    t = name[3:]
+    return t[0].upper() + (t[1:] if t[0] == 'c' else t[1:].upper()) + 'At'
+
+
+def lean_stated(name, ds):
+    """The registers and slots the cut's Lean predicate states: `liveness.mentions`, or the register or the offset
+    named in its text (through the defs it names)."""
+    rs, ss, _ = liveness.mentions(name, ds, set())
+    text = body(name, ds)
+    regs = {int(x[1:]) for x in rs} | {int(x) for x in re.findall(r'(?<![\w\'.])(?:r|\.rg) \.x(\d+)\b', text)}
+    for a, b in re.findall(r'\bEReg r \.x(\d+) \.x(\d+)', text):
+        regs |= {int(a), int(b)}
+    regs |= {int(x) for x in re.findall(r'\bsome \.x(\d+)\b', text)}
+    if re.search(r'\br = X\.regs\b', text):
+        regs |= set(range(1, 32))
+    slots = set(ss) | {int(x, 16) for x in re.findall(r'\b0x([0-9a-f]+)\b', text)}
+    for a, b in re.findall(r'\bblkS M X\.sp (0x[0-9a-f]+|\d+) (0x[0-9a-f]+|\d+) ', text):
+        slots |= {int(a, 0), int(b, 0)}
+    for line in text.split('\n'):
+        for m in re.finditer(r'\bM \(X\.at_ (0x[0-9a-f]+)\)', line):
+            names = [n for n in re.findall(r'\b(\w+)\b', line[:m.start()]) if n in SPAN]
+            slots |= {int(m.group(1), 16) + 8 * k for k in range(SPAN[names[-1]] if names else 1)}
+    return regs, slots
+
+
 def stated(prefix):
     out = {}
     for fn in glob.glob(prefix + '.*'):
@@ -53,6 +99,9 @@ def stated(prefix):
 
 def main():
     st = stated(sys.argv[1])
+    ds = {}
+    for f in LEAN:
+        ds.update(liveness.lean_defs(os.path.abspath(f)))
     path = os.path.abspath(TMPL)
     gen = path.split('/Tmpl/')[0]
     arity = liveness_arity.arities(gen, path, {}, {path})
@@ -67,21 +116,31 @@ def main():
         k = lab[l]
         regs, slots = live[k]
         sr, ss = st.get(name, (set(), set()))
+        lr, ls = lean_stated(lean_name(name), ds)
         items = ['x%d' % int(x[1:]) for x in sorted(regs, key=lambda r: int(r[1:])) if x != 'x2']
         items += ['s0x%x' % (o - delta[k]) for o, _ in sorted(slots) if 0 <= o - delta[k] < 0x380]
         visited = name in st
-        ok, dead, miss = [], [], []
+        ok, dead, miss, lean_only, twin_only = [], [], [], [], []
         for it in items:
-            if (it[0] == 'x' and int(it[1:]) in sr) or (it[0] == 's' and int(it[1:], 16) in ss):
-                ok.append(it)
-            elif it in DEAD.get(name, {}):
+            in_lean = (it[0] == 'x' and int(it[1:]) in lr) or (it[0] == 's' and int(it[1:], 16) in ls)
+            in_twin = (it[0] == 'x' and int(it[1:]) in sr) or (it[0] == 's' and int(it[1:], 16) in ss)
+            if it in DEAD.get(name, {}):  # first: an existential's binding (`Mid`'s `r .x8 = v8`) reads as a mention
                 dead.append(it)
+            elif in_lean:
+                ok.append(it)
+                if visited and not in_twin:
+                    lean_only.append(it)
             else:
                 miss.append(it)
-        bad += len(miss) if visited else 0
-        print('%s (label %d)%s: %d live, %d stated, dead on purpose %s, MISSING %s' % (
-            name, l, '' if visited else ' [not visited: no twin reads recorded]', len(items), len(ok),
-            ' '.join(dead) or '-', ' '.join(miss) or '-'))
+                if in_twin:
+                    twin_only.append(it)
+        bad += len(miss)
+        print('%s (label %d, %s)%s: %d live, %d stated in the Lean, dead on purpose %s, MISSING %s' % (
+            name, l, lean_name(name), '' if visited else ' [not visited: no twin reads recorded]', len(items),
+            len(ok), ' '.join(dead) or '-', ' '.join(miss) or '-'))
+        if lean_only or twin_only:
+            print('    cross-check: stated in the Lean, not read by the twin: %s; read by the twin, not in the Lean: '
+                  '%s' % (' '.join(lean_only) or '-', ' '.join(twin_only) or '-'))
     for name, why in sorted({(n, w) for d in DEAD.values() for n, w in d.items()}):
         print('dead on purpose, %s: %s' % (name, why))
     print('result: %s' % ('every live word stated or dead on purpose' if not bad else '%d missing' % bad))
