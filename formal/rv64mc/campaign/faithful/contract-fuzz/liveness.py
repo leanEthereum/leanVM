@@ -58,7 +58,7 @@ def parse(path):
     """The listing as a list of (kind, data), labels mapped to positions."""
     ins, lab = [], {}
     for line in open(path):
-        t = line.strip().rstrip(',')
+        t = line.strip().rstrip(',').rstrip(']').rstrip()
         m = re.match(r'LinstrR\.Llabel \(LabelKind\.\w+\) (\d+)', t)
         if m:
             lab[int(m.group(1))] = len(ins)
