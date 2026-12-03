@@ -160,8 +160,9 @@ def ResultVecEAt (M : MachineState) (a : Word) : Option (List (Word × Word)) �
 transcript in `a1`, `count` in `a2`), owning nothing: for every transcript `t` owning `bs` (blocks in use), where
 `Model.TM.nextScalars count` gives `(vs, t')`, `Ok` with a `Vec<E>` of `vs` whose buffer (none when `count = 0`) is
 new and in use, its capacity `collectCap count` (a caller growing it charges from there), and the transcript `t'`;
-where it is `none` without `absorb`'s panic, an `Err` and the live set as it was; it stops only without `Room` for `collectP count` or at the panic (`nextScalarsFail`). Peak and drift
-`collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
+where it is `none` without `absorb`'s panic, an `Err` (the niche in the first word, `StreamExhausted` in the second,
+the only error the code writes) and the live set as it was; it stops only without `Room` for `collectP count` or at
+the panic (`nextScalarsFail`). Peak and drift `collectP count`. It writes its stack, the slot, the transcript and the heap outside the blocks in use. -/
 def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (t : Model.TState) (bs : List Hole), ContractXTH env p i need
     (fun live own _ regs m => own = [] ∧
@@ -173,7 +174,10 @@ def NextScalarsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
             BitVec.ofNat 64 (collectCap (regs .x12).toNat) ∧
           TranscriptAtH env m' (regs .x11) t' bs ∧
           proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧ ¬ nextScalarsFail (regs .x12).toNat t)
+      | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧
+          m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
+            BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧
+          ¬ nextScalarsFail (regs .x12).toNat t)
     (fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
       ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
     (fun regs _ => collectP (regs .x12).toNat) (fun regs _ => collectP (regs .x12).toNat)

@@ -1,0 +1,58 @@
+capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --cut rs-psi --cut rs-psiend --cut rs-tgt --cut rs-tgtdone --cut rs-samp1 --cut rs-samp2 --cut rs-samp3 --cut rs-samp4 --cut rs-samp5 --cut rs-samp6 --cut rs-samp7 --cut rs-samp8 --cut rs-samp9 --cut rs-samp10 --cut rs-samp11 --cut rs-samp12 --cut rs-samp13 --cut rs-samp14 --cut rs-samp15 --mutate rs-pre-cap --seed 942 --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words
+mode contracts, contracts rs, mutations rs-pre-cap, cuts rs-grind,rs-coef,rs-mul,rs-mulend,rs-sq,rs-coefdone,rs-psi,rs-psiend,rs-tgt,rs-tgtdone,rs-samp1,rs-samp2,rs-samp3,rs-samp4,rs-samp5,rs-samp6,rs-samp7,rs-samp8,rs-samp9,rs-samp10,rs-samp11,rs-samp12,rs-samp13,rs-samp14,rs-samp15, windows on, seed 942, 3 runs
+  cut rs-coef: FAILED 8
+  cut rs-coefdone: FAILED 1
+  cut rs-grind: FAILED 1
+  cut rs-mul: FAILED 64
+  cut rs-mulend: FAILED 64
+  cut rs-psi: FAILED 512
+  cut rs-psiend: FAILED 512
+  cut rs-samp1: FAILED 1
+  cut rs-samp10: FAILED 1
+  cut rs-samp11: FAILED 1
+  cut rs-samp12: FAILED 1
+  cut rs-samp13: FAILED 1
+  cut rs-samp14: FAILED 1
+  cut rs-samp15: FAILED 1
+  cut rs-samp2: FAILED 1
+  cut rs-samp3: FAILED 1
+  cut rs-samp4: FAILED 1
+  cut rs-samp5: FAILED 1
+rc=1
+capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --cut rs-psi --cut rs-psiend --cut rs-tgt --cut rs-tgtdone --cut rs-samp1 --cut rs-samp2 --cut rs-samp3 --cut rs-samp4 --cut rs-samp5 --cut rs-samp6 --cut rs-samp7 --cut rs-samp8 --cut rs-samp9 --cut rs-samp10 --cut rs-samp11 --cut rs-samp12 --cut rs-samp13 --cut rs-samp14 --cut rs-samp15 --mutate rs-post-target --seed 942 --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words
+mode contracts, contracts rs, mutations rs-post-target, cuts rs-grind,rs-coef,rs-mul,rs-mulend,rs-sq,rs-coefdone,rs-psi,rs-psiend,rs-tgt,rs-tgtdone,rs-samp1,rs-samp2,rs-samp3,rs-samp4,rs-samp5,rs-samp6,rs-samp7,rs-samp8,rs-samp9,rs-samp10,rs-samp11,rs-samp12,rs-samp13,rs-samp14,rs-samp15, windows on, seed 942, 3 runs
+RingSwitchC: 1 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 1
+  [hint-rate4] post at Verifier.Walk ra 80008614: the target is not the Model's; args bffffc48 bffffc30 2004de90 40; stack Start > Main > Verifier.Walk
+summary: contracts rs, 3 runs, 1 calls checked, 1 failures (Pre 0, other 1), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 130s (RingSwitchC 1 calls, Pre fails 0, other failures 1)
+rc=1
+capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --cut rs-psi --cut rs-psiend --cut rs-tgt --cut rs-tgtdone --cut rs-samp1 --cut rs-samp2 --cut rs-samp3 --cut rs-samp4 --cut rs-samp5 --cut rs-samp6 --cut rs-samp7 --cut rs-samp8 --cut rs-samp9 --cut rs-samp10 --cut rs-samp11 --cut rs-samp12 --cut rs-samp13 --cut rs-samp14 --cut rs-samp15 --mutate rs-cut-psi --seed 942 --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words
+mode contracts, contracts rs, mutations rs-cut-psi, cuts rs-grind,rs-coef,rs-mul,rs-mulend,rs-sq,rs-coefdone,rs-psi,rs-psiend,rs-tgt,rs-tgtdone,rs-samp1,rs-samp2,rs-samp3,rs-samp4,rs-samp5,rs-samp6,rs-samp7,rs-samp8,rs-samp9,rs-samp10,rs-samp11,rs-samp12,rs-samp13,rs-samp14,rs-samp15, windows on, seed 942, 3 runs
+  cut rs-psi: FAILED 512
+  cut rs-psi FAILED: Psi 0 0: (psi, power)
+  cut rs-psi FAILED: Psi 0 1: (psi, power)
+  cut rs-psi FAILED: Psi 0 2: (psi, power)
+  cut rs-psi FAILED: Psi 0 3: (psi, power)
+  cut rs-psi FAILED: Psi 0 4: (psi, power)
+  cut rs-psi FAILED: Psi 0 5: (psi, power)
+  cut rs-psi FAILED: Psi 0 6: (psi, power)
+  cut rs-psi FAILED: Psi 0 7: (psi, power)
+  cut rs-psi FAILED: Psi 1 0: (psi, power)
+  cut rs-psi FAILED: Psi 1 1: (psi, power)
+  cut rs-psi FAILED: Psi 1 2: (psi, power)
+  cut rs-psi FAILED: Psi 1 3: (psi, power)
+  cut rs-psi FAILED: Psi 1 4: (psi, power)
+  cut rs-psi FAILED: Psi 1 5: (psi, power)
+  cut rs-psi FAILED: Psi 1 6: (psi, power)
+  cut rs-psi FAILED: Psi 1 7: (psi, power)
+  cut rs-psi FAILED: Psi 2 0: (psi, power)
+rc=1
+capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --cut rs-psi --cut rs-psiend --cut rs-tgt --cut rs-tgtdone --cut rs-samp1 --cut rs-samp2 --cut rs-samp3 --cut rs-samp4 --cut rs-samp5 --cut rs-samp6 --cut rs-samp7 --cut rs-samp8 --cut rs-samp9 --cut rs-samp10 --cut rs-samp11 --cut rs-samp12 --cut rs-samp13 --cut rs-samp14 --cut rs-samp15 --mutate rs-grind-err --seed 942 --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words
+mode contracts, contracts rs, mutations rs-grind-err, cuts rs-grind,rs-coef,rs-mul,rs-mulend,rs-sq,rs-coefdone,rs-psi,rs-psiend,rs-tgt,rs-tgtdone,rs-samp1,rs-samp2,rs-samp3,rs-samp4,rs-samp5,rs-samp6,rs-samp7,rs-samp8,rs-samp9,rs-samp10,rs-samp11,rs-samp12,rs-samp13,rs-samp14,rs-samp15, windows on, seed 942, 3 runs
+RingSwitchC: 1 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+summary: contracts rs, 3 runs, 1 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 84s (RingSwitchC 1 calls, Pre fails 0, other failures 0)
+rc=0
+capture.py --mode contracts --contracts rs --cut rs-grind --cut rs-coef --cut rs-mul --cut rs-mulend --cut rs-sq --cut rs-coefdone --cut rs-psi --cut rs-psiend --cut rs-tgt --cut rs-tgtdone --cut rs-samp1 --cut rs-samp2 --cut rs-samp3 --cut rs-samp4 --cut rs-samp5 --cut rs-samp6 --cut rs-samp7 --cut rs-samp8 --cut rs-samp9 --cut rs-samp10 --cut rs-samp11 --cut rs-samp12 --cut rs-samp13 --cut rs-samp14 --cut rs-samp15 --mutate rs-stop-nofail --seed 942 --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words
+mode contracts, contracts rs, mutations rs-stop-nofail, cuts rs-grind,rs-coef,rs-mul,rs-mulend,rs-sq,rs-coefdone,rs-psi,rs-psiend,rs-tgt,rs-tgtdone,rs-samp1,rs-samp2,rs-samp3,rs-samp4,rs-samp5,rs-samp6,rs-samp7,rs-samp8,rs-samp9,rs-samp10,rs-samp11,rs-samp12,rs-samp13,rs-samp14,rs-samp15, windows on, seed 942, 3 runs
+RingSwitchC: 1 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+summary: contracts rs, 3 runs, 1 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 75s (RingSwitchC 1 calls, Pre fails 0, other failures 0)
+rc=0
