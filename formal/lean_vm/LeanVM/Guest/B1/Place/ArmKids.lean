@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmLay
-public import LeanVM.Guest.B1.Place.ArmData
 public import LeanVM.Guest.B1.Place.OsKidsOT
 public import LeanVM.Guest.B1.Place.LqAtOP
 public import LeanVM.Guest.B1.Place.Lq
@@ -17,8 +16,109 @@ public import LeanVM.Guest.B1.Place.Lr
 public import LeanVM.Guest.B1.Place.ArmXT
 public import LeanVM.Guest.B1.Place.LpAtE
 public import LeanVM.Guest.B1.Place.ArmSlow
-public import LeanVM.Guest.B1.Place.Ls
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Place.ArmDataBody0
+public import LeanVM.Guest.B1.Place.ArmDataBody1
+public import LeanVM.Guest.B1.Place.ArmDataBody2
+public import LeanVM.Guest.B1.Place.ArmDataBody3
+public import LeanVM.Guest.B1.Place.ArmDataLv0
+public import LeanVM.Guest.B1.Place.ArmDataLv1
+public import LeanVM.Guest.B1.Place.HelperAt
+public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B1.Whir.SlowSpec
+public import LeanVM.Guest.B1.Whir.Config
+public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.Lift.RegD
+
+/-!
+# `level_residual_slow`, placed
+
+`level_residual_slow__L{pre}_L{yr}_L{vo}(positions, fold_cs, tail_cs, λ, z, g^(Q / resBatch), g^(Q % resBatch))`
+returns `0` at `z = 0` and, at `z = 1`, the unfactored sum over its `Q` positions (`slowVal`).
+
+**The statement** (`LsAtO`): on every memory holding the caller's words `Lin` (the positions `p k`,
+`k < Q`, at `positions`, the challenges `cs t` at `fold_cs` for `t < pre` and at `tail_cs` for the
+`yr` after, all where `RegPtrs` says), at a flag `z ∈ {0, 1}`, the helper relates its arguments to
+`slowVal`, within the optional bound. `level_residual_slow_completeAt_Spec`: every entry of `lrsTable`
+at every query count `resBatch ≤ Q ≤ 2^20`, at no bound and, frames below `2^32`, within every bound of
+its trees on the arguments of that count.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol.Verifier (gen)
+
+@[expose] public section
+
+/-- **`level_residual_slow` at `(name, pre, yr, vo)` and `Q` queries, placed at an optional words bound**: its loads
+among the caller's words, on every memory holding the positions `p` and the challenges `cs`, at a flag `z ∈ {0, 1}`,
+complete, returning `slowVal`. -/
+def LsAtO (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId) (Q pre yr vo : ℕ)
+    (Bd : Option ℕ) : Prop :=
+  ∀ (Lin : Layout) (P F T lam z : E) (p cs : ℕ → E), (z = 0 ∨ z = 1) →
+    RegPtrs [(0, Q), (1, pre), (2, yr)] [P, F, T, lam, z, gen ^ (Q / resBatch), gen ^ (Q % resBatch)]
+      (RegionL Lin) →
+    (∀ rd, LowDef κ rd → MemL rd Lin →
+      (∀ k < Q, LoadHolds rd P k (p k)) ∧ (∀ t < pre, LoadHolds rd F t (cs t)) ∧
+        ∀ j < yr, LoadHolds rd T j (cs (pre + j))) →
+    CompleteAtO fs cert κ name Lin [P, F, T, lam, z, gen ^ (Q / resBatch), gen ^ (Q % resBatch)]
+      (Returns [slowVal Q (pre + yr) vo p cs lam z]) Bd
+
+/-- **`level_residual_slow` is complete placed at every specialization**: for frame runs fitting their frames, their
+cells consecutive, on memories defined below `2^κ`, at every entry of `lrsTable` and query count
+`resBatch ≤ Q ≤ 2^20`, at no bound and, frames below `2^32`, within every bound of its trees on the arguments of that
+count. -/
+def level_residual_slow_completeAt_Spec : Prop :=
+  ∀ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ), Lift.RunsFit fs cert → RunsConsec cert →
+    11 ≤ κ → ∀ e ∈ lrsTable, ∀ Q, resBatch ≤ Q → Q ≤ 2 ^ 20 → ∀ Bd : Option ℕ,
+      (∀ B ∈ Bd, (∀ f, fs f < 2 ^ 32) ∧
+        TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 5 0 = ofK (addressOfIndex (Q / resBatch)) ∧
+          a.getD 6 0 = ofK (addressOfIndex (Q % resBatch))) (fun _ ↦ B)) →
+      LsAtO fs cert κ e.1 Q e.2.1 e.2.2.1 e.2.2.2.1 Bd
+
+end
+end LeanVM.Guest.B1
+
+/-!
+# The arms' decided facts
+
+`armBody_ok`, `armLv_ok`: `BodyOk` and `LvFacts` (`ArmDataDefs`) at every arm `m < 11` and rate
+`ri < 4`, from the kernel's checks, one per arm, in modules of their own (`ArmDataBody{k}`,
+`ArmDataLv{k}`): one check of all the arms at once holds too much memory, and in one module they
+run one after another.
+-/
+
+namespace LeanVM.Guest.B1.Arm
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
+
+@[expose] public section
+
+/-- **Every arm's body has its decided facts at every rate** (a kernel check per arm: all at once
+hold too much memory). -/
+theorem armBody_ok {m : ℕ} (ri : ℕ) (hm : m < 11) : BodyOk (osCfgR m ri) := by
+  rw [bodyOk_rate]
+  interval_cases m
+  exacts [armBody_0, armBody_1, armBody_2, armBody_3, armBody_4, armBody_5, armBody_6, armBody_7,
+    armBody_8, armBody_9, armBody_10]
+
+theorem armLv_all : ∀ m < 11, ∀ ri < 4, ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l := by
+  intro m hm
+  interval_cases m
+  exacts [armLv_0, armLv_1, armLv_2, armLv_3, armLv_4, armLv_5, armLv_6, armLv_7, armLv_8, armLv_9,
+    armLv_10]
+
+/-- **Every arm's levels have their decided facts at every rate.** -/
+theorem armLv_ok {m ri : ℕ} (hm : m < 11) (hri : ri < 4) :
+    ∀ l < (osCfgR m ri).levels.length, LvFacts (osCfgR m ri) l :=
+  armLv_all m hm ri hri
+
+end
+end LeanVM.Guest.B1.Arm
 
 /-!
 # The callees, placed

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Gkr.GlCurs
 public import LeanVM.Guest.B1.Gkr.GlCMid
-public import LeanVM.Guest.B1.Gkr.GlLoop
+public import LeanVM.Guest.B1.Gkr.GlLayer
 public import LeanVM.Guest.B1.Tables.Kids.Walk
 public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.Data.NameStrings

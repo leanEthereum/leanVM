@@ -399,9 +399,134 @@ noncomputable def visitOther (P : PairCtx) (i i' : ℕ) (hs' : List (ℕ × List
     (tabs : List (ℕ × Zip × ℕ)) (c z : Zip) : Option (St × Option (ℕ × Zip)) :=
   Bool.rec none (some (⟨i', hs', some z, rest, tabs⟩, some (i, c))) (kindNoneK P i)
 
+/-! ### A jump's step by the recursors -/
+
+/-- Fixed cell `o`'s word: `k` of a constant's limbs, `f` of a frame power, `n` of none. -/
+noncomputable def statK {β : Type} (X : AlignCtx) (o : ℕ) (n : β) (k : ℕ → ℕ → β) (f : ℕ → β) : β :=
+  Option.rec (motive := fun _ ↦ β) n (fun p ↦ B2C.PC.rec (motive := fun _ ↦ β) k f p) (getF X.stat o)
+
+/-- `AlignCtx.zeroAt`. -/
+noncomputable def zeroAtK (X : AlignCtx) (o : ℕ) : Bool :=
+  statK X o false (fun k0 k1 ↦ Nat.beq k0 0 && Nat.beq k1 0) fun _ ↦ false
+
+/-- `AlignCtx.nzAt`. -/
+noncomputable def nzAtK (X : AlignCtx) (o : ℕ) : Bool :=
+  statK X o false (fun k0 k1 ↦ !(Nat.beq k0 0 && Nat.beq k1 0)) fun _ ↦ false
+
+/-- `AlignCtx.selfAt`. -/
+noncomputable def selfAtK (X : AlignCtx) (o : ℕ) : Bool :=
+  statK X o false (fun k0 k1 ↦ Nat.beq k0 1 && Nat.beq k1 0 && X.main) fun e ↦ Nat.beq e 0
+
+/-- `AlignCtx.pcAt`. -/
+noncomputable def pcAtK (X : AlignCtx) (o : ℕ) : Option ℕ :=
+  statK X o none (fun k0 k1 ↦ Bool.rec none (X.pows.find k0) (Nat.beq k1 0)) fun _ ↦ none
+
+/-- `AlignCtx.nextAt`. -/
+noncomputable def nextAtK (X : AlignCtx) (o : ℕ) : Bool :=
+  statK X o (X.nxt.any (Nat.beq o)) (fun _ _ ↦ false) fun S ↦ !(Nat.beq S 0)
+
+/-- `AlignCtx.entOk`. -/
+noncomputable def entOkK (X : AlignCtx) (t : ℕ) (f : FnId) : Bool :=
+  Option.rec (motive := fun _ ↦ Bool) false (fun f' ↦ Nat.beq f' f) (getF X.ents t)
+
+/-- `l` lists the values `vs`' numbers. -/
+noncomputable def idxsEqK (l : List ℕ) (vs : List V) : Bool :=
+  List.rec (motive := fun _ ↦ List V → Bool) (fun m ↦ List.casesOn (motive := fun _ ↦ Bool) m true fun _ _ ↦ false)
+    (fun x _ ih m ↦ List.casesOn (motive := fun _ ↦ Bool) m false fun v m ↦ Nat.beq x v.idx && ih m) l vs
+
+/-- `AlignCtx.siteAt`. -/
+noncomputable def siteAtK (X : AlignCtx) (q : ℕ) (args rets : List V) : Option B2C.Site :=
+  Option.rec (motive := fun _ ↦ Option B2C.Site) none
+    (fun s ↦ Bool.rec none (some s) (idxsEqK s.args args && idxsEqK s.rets rets)) (getF X.sites q)
+
+/-- `fwdJ`. -/
+noncomputable def fwdJK (X : AlignCtx) (i oc od of : ℕ) : Bool :=
+  nzAtK X oc && selfAtK X of && Option.rec (motive := fun _ ↦ Bool) false
+    (fun t ↦ (X.fwdOff i t).isSome && Nat.blt t (Nat.add X.entry X.len)) (pcAtK X od)
+
+/-- A jump by an `ite`'s guard (`headStepH`). -/
+noncomputable def hsIte (P : PairCtx) (i oc od of : ℕ) (z : Zip) (s : Stmt) (ss : List Stmt) (c : V) :
+    Option (Option Zip × List (ℕ × Zip)) :=
+  Bool.rec none
+    (Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+      (fun t ↦ Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+        (fun cz ↦ Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+          (fun cn ↦ (P.X.fwdOff i t).map fun o ↦ (some cz, [(o, cn)])) (normK stopLK P.X.fuel (z.enter s ss 1)))
+        (normK stopLK P.X.fuel (z.enter s ss 0))) (pcAtK P.X od))
+    (Nat.beq (locAtK P.X c.idx) oc && selfAtK P.X of)
+
+/-- A table jump by a `match` (`headStepH`). -/
+noncomputable def hsMatch (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z : Zip) (ss : List Stmt) (x : V)
+    (arms : List (List Stmt)) : Option (Option Zip × List (ℕ × Zip)) :=
+  Bool.rec none
+    (Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+      (fun a ↦ Bool.rec none
+        (Bool.rec ((armZsH P i z ss a.2 0 arms).map fun l ↦ (none, l)) (some (none, [])) (tabHit tabs a.2 z i))
+        (Nat.beq a.1 x.idx)) (getF P.X.arms od))
+    (nzAtK P.X oc && selfAtK P.X of)
+
+/-- A call (`headStepH`). -/
+noncomputable def hsCall (P : PairCtx) (i oc od of : ℕ) (z : Zip) (ss : List Stmt) (f : FnId) (args rets : List V) :
+    Option (Option Zip × List (ℕ × Zip)) :=
+  Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+    (fun s ↦ Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+      (fun t ↦ Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+        (fun c ↦ Bool.rec none ((P.X.fwdOff i s.r).map fun o ↦ (none, [(o, c)])) (nzAtK P.X oc && entOkK P.X t f))
+        (normK stopLK P.X.fuel (z.next ss))) (pcAtK P.X od)) (siteAtK P.X of args rets)
+
+/-- A conditional call (`headStepH`). -/
+noncomputable def hsCallIf (P : PairCtx) (i oc od of : ℕ) (z : Zip) (ss : List Stmt) (c : V) (f : FnId)
+    (args : List V) : Option (Option Zip × List (ℕ × Zip)) :=
+  Bool.rec none
+    (Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+      (fun t ↦ Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+        (fun ca ↦ Bool.rec none
+          (Bool.rec
+            (Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+              (fun s ↦ Bool.rec none (some (some ca, [])) (Nat.beq s.r (P.X.entry + i + 1))) (siteAtK P.X of args []))
+            (Bool.rec none (some (some ca, [])) (retNil ca.pos)) (nextAtK P.X of))
+          (entOkK P.X t f))
+        (normK stopLK P.X.fuel (z.next ss))) (pcAtK P.X od))
+    (Nat.beq (locAtK P.X c.idx) oc)
+
+/-- A dispatch (`headStepH`). -/
+noncomputable def hsDispatch (P : PairCtx) (i oc od of : ℕ) (z : Zip) (ss : List Stmt) (args rets : List V) :
+    Option (Option Zip × List (ℕ × Zip)) :=
+  Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+    (fun s ↦ Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+      (fun c ↦ Bool.rec none ((P.X.fwdOff i s.r).map fun o ↦ (none, [(o, c)]))
+        (nzAtK P.X oc && Nat.beq s.tgt od && !Nat.beq od 0))
+      (normK stopLK P.X.fuel (z.next ss))) (siteAtK P.X of args rets)
+
+/-- A return (`headStepH`). -/
+noncomputable def hsRet (P : PairCtx) (oc od of : ℕ) : Option (Option Zip × List (ℕ × Zip)) :=
+  Bool.rec (Bool.rec none (some (none, [])) (nzAtK P.X oc && Nat.beq od 0 && Nat.beq of 1))
+    (Bool.rec none (some (none, [])) (nzAtK P.X oc && selfAtK P.X of && pcAtK P.X od == some P.X.halt)) P.X.main
+
+/-- **`headStepH`**, dispatched once on the head statement. -/
+noncomputable def headStepK (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z : Zip) :
+    Option (Option Zip × List (ℕ × Zip)) :=
+  List.casesOn (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) z.cur none fun s ss ↦
+    Stmt.rec (motive_1 := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) (motive_2 := fun _ ↦ Unit)
+      (motive_3 := fun _ ↦ Unit)
+      (fun _ ↦ none) (fun c _ _ _ _ ↦ hsIte P i oc od of z s ss c) (fun x arms _ ↦ hsMatch P i oc od of tabs z ss x arms)
+      (fun f args rets ↦ hsCall P i oc od of z ss f args rets) (fun c f args ↦ hsCallIf P i oc od of z ss c f args)
+      (fun _ _ args rets ↦ hsDispatch P i oc od of z ss args rets) (fun _ ↦ hsRet P oc od of)
+      () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+
+/-- **`jumpStepH`** by the recursors. -/
+noncomputable def jumpStepK (P : PairCtx) (i oc od of : ℕ) (tabs : List (ℕ × Zip × ℕ)) (z zs : Zip) :
+    Option (Option Zip × List (ℕ × Zip)) :=
+  Bool.rec
+    (Bool.rec (headStepK P i oc od of tabs zs)
+      (Option.rec (motive := fun _ ↦ Option (Option Zip × List (ℕ × Zip))) none
+        (fun t ↦ (P.X.fwdOff i t).map fun o ↦ (none, [(o, z)])) (pcAtK P.X od))
+      (fwdJK P.X i oc od of))
+    (some (some z, [])) (zeroAtK P.X oc)
+
 noncomputable def visitJump3 (P : PairCtx) (i i' oc od of : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip))
     (tabs : List (ℕ × Zip × ℕ)) (c z zs : Zip) : Option (St × Option (ℕ × Zip)) :=
-  (jumpStepH P i oc od of tabs z zs).map fun r ↦
+  (jumpStepK P i oc od of tabs z zs).map fun r ↦
     (⟨i', hs', r.1, mergeP r.2 rest, tabReg P.X i (.jump oc od of) zs r.2 tabs⟩, some (i, c))
 
 noncomputable def visitJump (P : PairCtx) (i i' oc od of : ℕ) (hs' : List (ℕ × List Prover.Exec.Hint)) (rest : List (ℕ × Zip))

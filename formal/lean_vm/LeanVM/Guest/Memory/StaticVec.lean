@@ -228,10 +228,6 @@ noncomputable def AccV.joinK (a b : AccV) : AccV :=
   Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => AffV.casesOn a1 fun c cs => AffV.casesOn b1 fun c' cs' =>
     (⟨vmaxK c c', appR cs cs'⟩, appR a2 b2)
 
-/-- `Option.addAccV`, for the kernel. -/
-noncomputable def Option.addAccVK (x y : Option AccV) : Option AccV :=
-  Option.rec none (fun a => Option.rec none (fun b => some (AccV.addK a b)) y) x
-
 /-- `Option.maxAccV`, for the kernel. -/
 noncomputable def Option.maxAccVK (x y : Option AccV) : Option AccV :=
   Option.rec none (fun a => Option.rec none (fun b => some (AccV.joinK a b)) y) x

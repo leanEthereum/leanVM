@@ -487,10 +487,6 @@ noncomputable def Acc.joinK (a b : Acc) : Acc :=
   Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => Aff.casesOn a1 fun c cs => Aff.casesOn b1 fun c' cs' =>
     (⟨maxK c c', appR cs cs'⟩, appR a2 b2)
 
-/-- `Option.addAcc`, for the kernel. -/
-noncomputable def Option.addAccK (x y : Option Acc) : Option Acc :=
-  Option.rec none (fun a => Option.rec none (fun b => some (Acc.addK a b)) y) x
-
 /-- `Option.maxAcc`, for the kernel. -/
 noncomputable def Option.maxAccK (x y : Option Acc) : Option Acc :=
   Option.rec none (fun a => Option.rec none (fun b => some (Acc.joinK a b)) y) x

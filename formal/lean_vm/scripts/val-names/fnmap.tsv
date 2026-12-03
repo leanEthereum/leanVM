@@ -105,11 +105,9 @@ LeanVM/Guest/B1/Main/MainPops.lean main
 LeanVM/Guest/B1/Main/HintsX.lean main
 LeanVM/Guest/B1/Main/Facts.lean main
 LeanVM/Guest/B1/Main/Decode.lean main
-LeanVM/Guest/B1/Main/Digests.lean main
 LeanVM/Guest/B1/Main/Holders.lean main
 LeanVM/Guest/B1/Main/Interface.lean main
 LeanVM/Guest/B1/Main/Kids.lean main
-LeanVM/Guest/B1/Main/Sound.lean main
 LeanVM/Guest/B1/Main/SoundV.lean main
 LeanVM/Guest/B1/Main/SoundVX.lean main
 LeanVM/Guest/B1/Main/World.lean main
