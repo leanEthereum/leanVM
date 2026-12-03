@@ -103,7 +103,7 @@ def opCount (steps : Array Step) (op : Opcode) : ℕ :=
   steps.countP fun st ↦ decide (st.ins.opcode = op)
 
 /-- The committed size of an execution from its memory log-size and its counts
-(`Execution.committedSize`, with `log2Ceil` for `Nat.clog 2`). -/
+(`Execution.committedSize`, `LeanVm.lean`, with `log2Ceil` for `Nat.clog 2`). -/
 def committedSizeOf (logSize κ : ℕ) (count : Opcode → ℕ) : ℕ :=
   let height (op : Opcode) : ℕ := 2 ^ log2Ceil (count op)
   let keccakHeight : ℕ := 2 ^ max (log2Ceil (count .keccak)) 9

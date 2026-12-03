@@ -2,7 +2,7 @@
   LeanVM.Facts.IsaWith
 
   leanISA under any `KECCAK` semantics (`KeccakSem`, `executeWithB`, `runB`, `ValidExecutionB`),
-  moved here from `Functional/LeanIsa.lean` (no end statement names them), and under the deployed
+  outside the statement (no end statement names them), and under the deployed
   semantics it is leanISA: `executeWithB_deployed`, `stepB_deployed`, `runB_deployed`,
   `validExecutionB_deployed`.
 -/

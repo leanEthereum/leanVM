@@ -33,7 +33,7 @@ the definitions above. `keccakF1600` compiles as `keccakFScalar`: the twenty-fou
 Keccak-f[1600] in `Id`, without the monad
 and with the blocks read from arrays (`keccak256_eq_keccak256Blocks`); the lemma equating each
 with its restatement compiles it as the restatement in every module that imports this one
-(`Functional.Field` and `Functional.LeanDa, `Security.LeanDa` do, so the statement's own definitions and every module
+(`Functional.Field` and `Functional.HashSignatures` do, so the statement's own definitions and every module
 of the repository compile them so). `keccak256With`, over any permutation in any monad, is
 restated with the blocks read from arrays (`keccak256With_eq_keccak256WithArray`): the verifier,
 the prover and the schemes hash with it, over Keccak-f[1600] when run. Nothing here transcribes

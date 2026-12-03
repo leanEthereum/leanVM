@@ -48,8 +48,8 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- **The deployed verifier**: `verifier` with Keccak-256 and Keccak-f[1600] (moved here from
-`Functional/LeanVm.lean`; no end statement names it). -/
+/-- **The deployed verifier**: `verifier` with Keccak-256 and Keccak-f[1600] (outside the statement:
+no end statement names it). -/
 def verify (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : Bool :=
   Id.run (verifierWithHash (m := Id) keccak256 keccakF1600 prog input proof)
 

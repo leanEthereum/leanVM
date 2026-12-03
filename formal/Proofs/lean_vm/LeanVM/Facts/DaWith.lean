@@ -2,8 +2,8 @@
   LeanVM.Facts.DaWith
 
   The membership challenge the outer verifier derives from a root (`membershipChallengeOf`), and
-  its form with the proofs' hash and duplex. Moved here from `Functional/LeanVmGuest.lean`, names
-  kept: no end statement names them.
+  its form with the proofs' hash and duplex, outside the statement: no end statement names
+  them.
 -/
 
 module
