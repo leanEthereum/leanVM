@@ -29,4 +29,19 @@ def ResultEAtH (m : MachineState) (a : Word) : Option E → Prop
       m.getMem (a + BitVec.ofNat 64 (GenF.Layouts.ResultE.Ok.f0 + 8)) = (Model.limbs v).2
   | none => m.getMem a = BitVec.ofNat 64 GenF.Layouts.ResultE.Err.tag
 
+/-- **`VerifierError`'s variant count**: one past its last variant's index (`BytecodeShape`, `lib.rs`). -/
+abbrev errVariants : Nat := GenF.Layouts.VerifierError.BytecodeShape.index + 1
+
+/-- **A `VerifierError` discriminant at `a`** (a `Result`'s `Err.f0` word): it names a variant. A contract's `Err`
+arm states this bound; an exact code (`StreamExhausted`, say) implies it and is optional, since the Model names no
+error. -/
+def ErrWordOk (m : MachineState) (a : Word) : Prop := (m.getMem a).toNat < errVariants
+
+/-- A forwarded discriminant is not `Result<(), VerifierError>`'s `Ok` niche. -/
+theorem ErrWordOk.ne_ok {m : MachineState} {a : Word} (h : ErrWordOk m a) :
+    m.getMem a ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag := by
+  intro e
+  simp only [ErrWordOk, e] at h
+  exact absurd h (by decide)
+
 end Rv64mc.ProofF.Shared
