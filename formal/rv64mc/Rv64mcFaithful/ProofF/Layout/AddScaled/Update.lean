@@ -220,7 +220,8 @@ theorem update (F : Fx env p i L top m0) {needC : Nat} (hC : Hyp.ClmulC env p L.
       · refine env.static_setMem (env.static_setMem hP.st (.inl ?_)) (.inl ?_)
         · rw [t (k := 24) (by decide) (by omega)]; omega
         · rw [t (k := 32) (by decide) (by omega)]; omega
-    have e32 : M3.getMem (r .x2 + 32#64) = M.getMem (r .x2 + 32#64) := hP.mem _ (nS (t (k := 32) (by decide) (by omega)))
+    have e32 : M3.getMem (r .x2 + 32#64) = M.getMem (r .x2 + 32#64) :=
+      hP.mem _ (nS (t (k := 32) (by decide) (by omega)))
     have e8 : M3.getMem (r .x2 + 8#64) = M.getMem (r .x2 + 8#64) := hP.mem _ (nS (t (k := 8) (by decide) (by omega)))
     rw [hP.x2] at k2 ⊢
     rw [hP.x8] at k8

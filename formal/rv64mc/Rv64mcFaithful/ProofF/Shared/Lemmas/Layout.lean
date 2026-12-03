@@ -1,15 +1,15 @@
 /-
   Rv64mcFaithful.ProofF.Shared.Lemmas.Layout
 
-  **Bridge lemmas for `Shared/Repr/Layout.lean`'s representations**, for every track that holds a `Form`, a
-  `Vec<Form>` or a `Layout`. A value at `a` reads its header words and the words inside the blocks it owns: it is kept
-  by a frame that misses them (`VecAtH.keep`, `FormAtH.keep`, `FormsAtH.keep`), and it moves with its header
-  (`VecAtH.move`, `formAtH_move`). Memory determines the blocks a `Form` owns (`FormAtH.unique`), and blocks a post
-  names in its duplicate-free live set are distinct (`nodup_of_live`, `nodup_of_post`). An empty `Form` or `Vec<Form>`
-  is its header's zero capacity and length (`FormAtH.nil`, `FormsAtH.nil`). A `Vec<Form>`'s elements, or a stack array
-  of `Form`s, are a slice (`FormsAtH.slice`, `FormSliceAtH.cons`, `FormSliceAtH.of_arr`). A `Layout`'s fields are its
-  projections, `keccak` as `KeccakShape::segments` reads it and a `Some` placement with track F's `PlacementAtH`
-  shape.
+  **Bridge lemmas for `Shared/Repr/Layout.lean`'s representations**, for every track that holds a `Form`, a `Vec<Form>`
+  or a `Layout`. A value at `a` reads its header words and the words inside the blocks it owns: it is kept by a frame
+  that misses them (`VecAtH.keep`, `FormAtH.keep`, `FormsAtH.keep`), and it moves with its header (`VecAtH.move`,
+  `formAtH_move`). Memory determines the blocks a `Form` owns (`FormAtH.unique`), and blocks a post names in its
+  duplicate-free live set are distinct (`nodup_of_live`, `nodup_of_post`); blocks in use are apart (`Layout.live_disj`).
+  An empty `Form` or `Vec<Form>` is its header's zero capacity and length (`FormAtH.nil`, `FormsAtH.nil`). A
+  `Vec<Form>`'s elements, or a stack array of `Form`s, are a slice (`FormsAtH.slice`, `FormSliceAtH.cons`,
+  `FormSliceAtH.of_arr`). A `Layout`'s fields are its projections, `keccak` as `KeccakShape::segments` reads it and a
+  `Some` placement with track F's `PlacementAtH` shape.
 
   The array lemmas (`ArrH` to `ArrH.keepT`) keep the names they had in `Layout/CloneLemmas.lean`, namespace
   `Rv64mc.ProofF.Layout`, so that its importers are unchanged; that module now only re-exports this one.
@@ -22,7 +22,7 @@
 
   * `VecAtH.keep`, `FormAtH.keep`, `FormsAtH.keep`; `Layout.VecAtH.move`, `Layout.formAtH_move`,
     `Layout.formAtH_congr`
-  * `BufH.unique`, `VecAtH.unique`, `FormAtH.unique`, `nodup_of_live`, `nodup_of_post`
+  * `BufH.unique`, `VecAtH.unique`, `FormAtH.unique`, `nodup_of_live`, `nodup_of_post`, `Layout.live_disj`
   * `FormAtH.nil`, `FormsAtH.nil`
   * `FormsAtH.slice`, `FormSliceAtH.nil`, `FormSliceAtH.cons`, `FormSliceAtH.of_arr`, `Layout.formSliceAtH_arr`
   * `LayoutAtH.logMemory`, `logBytecode`, `bytecode`, `stackLog`, `keccak`, `tables`, `push`, `pull`, `count`,
@@ -243,6 +243,12 @@ theorem ArrH.keepT {M M' : MachineState} {p : Word} {ts : List (List Nat × Lean
     (hk : ∀ y : Word, (p.toNat ≤ y.toNat ∧ y.toNat < p.toNat + 40 * ts.length) ∨ InBlocks ebs.flatten y →
       M'.getMem y = M.getMem y) : ArrH 40 TermAtH M' p ts ebs :=
   ArrH.keep (sz := 40) (El := TermAtH) (fun _ _ _ _ _ he hp' hk' hb => termAtH_congr he hp' hk' hb) h hp hk
+
+/-- **Two blocks in use are apart.** -/
+theorem live_disj {ae : AllocEnv} {m : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt ae m g lv)
+    {a b : Hole} (ha : a ∈ lv) (hb : b ∈ lv) (hne : a ≠ b) : Disj a b := by
+  have : Std.Symm Disj := ⟨fun _ _ h => h.symm⟩
+  exact (List.pairwise_append.1 hA.1.2.2.1.disj).2.1.forall ha hb hne
 
 end Rv64mc.ProofF.Layout
 

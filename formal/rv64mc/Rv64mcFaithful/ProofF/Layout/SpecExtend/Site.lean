@@ -23,7 +23,8 @@ open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifie
 /-- **`allocate_first_fit`'s writes at a site lie in `Wf top lvk`**: its result's three words in the frame's
 scratch slots, `first.next` in the allocator's static, and the holes, outside every block in use. -/
 theorem affW_wf {env : EnvH} {top : Word} {lv lvk : List Hole} {M : MachineState} {g : LHeap}
-    (hae : env.alloc = AllocEnv.image) (hA : AllocAt env.alloc M g lv) (hsub : ∀ b ∈ lvk, b ∈ lv) (hsl : env.stackLimit.toNat + 176 ≤ top.toNat)
+    (hae : env.alloc = AllocEnv.image) (hA : AllocAt env.alloc M g lv) (hsub : ∀ b ∈ lvk, b ∈ lv)
+    (hsl : env.stackLimit.toNat + 176 ≤ top.toNat)
     (htp : top.toNat ≤ 0xc0000000) {regs : Reg → Word} (h10 : (regs .x10).toNat = top.toNat - 128)
     (h11 : (regs .x11).toNat = env.alloc.heap + 8) {y : Word} (hw : AffW g.list.holes regs M y) :
     Wf env top lvk y := by
@@ -91,7 +92,8 @@ outside `Wf top lvk`. -/
 theorem site_ok {env : EnvH} (hae : env.alloc = AllocEnv.image) {M m1 : MachineState} {g : LHeap}
     {lv lvk : List Hole} {τ' : Nat} {regs r' : Reg → Word} {top : Word} (hA : AllocAt env.alloc M g lv)
     (hf : ∀ a, ¬ AffW g.list.holes regs M a → m1.getMem a = M.getMem a)
-    (hpost : AffPost g.list.holes regs M r' m1) (hτ : g.list.hi ≤ τ') (hsub : ∀ b ∈ lvk, b ∈ lv) (hsl : env.stackLimit.toNat + 176 ≤ top.toNat)
+    (hpost : AffPost g.list.holes regs M r' m1) (hτ : g.list.hi ≤ τ') (hsub : ∀ b ∈ lvk, b ∈ lv)
+    (hsl : env.stackLimit.toNat + 176 ≤ top.toNat)
     (htp : top.toNat ≤ 0xc0000000) (h10 : regs .x10 = top + 18446744073709551488#64)
     (h11 : (regs .x11).toNat = env.alloc.heap + 8) (h12 : regs .x12 = 8#64) {sz : Nat}
     (h13 : (regs .x13).toNat = sz) (hok : m1.getMem (top + 18446744073709551496#64) ≠ 0) :

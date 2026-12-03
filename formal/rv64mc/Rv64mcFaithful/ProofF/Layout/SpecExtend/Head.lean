@@ -191,7 +191,8 @@ theorem head_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {need
     have hbuf40 : bufCost 40 f.terms.length = alignSize (40 * f.terms.length) := by
       simp only [bufCost, hl0, ite_false]
     obtain ⟨-, hsw⟩ := F.self_where
-    have hstA : (2684362760#64 : Word).toNat < env.staticLo.toNat ∨ env.staticHi.toNat ≤ (2684362760#64 : Word).toNat := by
+    have hstA : (2684362760#64 : Word).toNat < env.staticLo.toNat ∨
+        env.staticHi.toNat ≤ (2684362760#64 : Word).toNat := by
       have h5 := env.alloc_ok.2.2.2.2
       rw [i1, i2] at h5
       show 2684362760 < _ ∨ _ ≤ 2684362760

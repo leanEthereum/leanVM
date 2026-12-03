@@ -71,8 +71,7 @@ theorem CloneOut.sum {sp v30 : Word} {lv : List Hole} {g : LHeap} {τ : Nat} {b 
     · simp only [bufCost, show b.length ≠ 0 by omega, ↓reduceIte]; omega
     · rintro rfl; simp at h0
 
--- the insert path's whole step, one proof over the four memories
-set_option maxHeartbeats 750000 in
+set_option maxHeartbeats 750000 in -- the insert path's whole step, one proof over the four memories
 /-- **The insert path keeps the loop's memory invariant**: after the search (`SMem`) and the insert (`InsPost`) of
 `other`'s `k`-th term at the partition point, where no term has its monomial, `self` is the Model's `pre (k + 1)`. -/
 theorem ins_core (hae : env.alloc = AllocEnv.image) (hh : HdrE E)

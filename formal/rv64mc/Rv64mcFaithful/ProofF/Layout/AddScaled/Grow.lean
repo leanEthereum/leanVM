@@ -1,12 +1,13 @@
 /-
   Rv64mcFaithful.ProofF.Layout.AddScaled.Grow
 
-  **The insert path's products, grow and dispatch** (labels 194 to 221 and 298 to 307, from the clone's exit at
-  label 194): the three `clmul`s of the weight and `other`'s coefficient (Karatsuba, `ClmulC`); where `self` is full
-  (`len = cap`), `grow_one` for `RawVec<(Vec<usize>, E)>` (`GrowOneSpecT 8 40` through `GrowSpecT.site`, its
-  model step `growStep`, the only stop `GrowStop`); then to label 222 (the tail to shift) or 33 (the new term goes last). Its exits: `MidRegs`
-  (the registers: `self`, its length, the buffer, the new term's address, the products) and `MidMem` (the memory and
-  the heap: no grow, or `growStep`'s new buffer with the old bytes copied, a `PostRel` at its aligned size).
+  **The insert path's products, grow and dispatch** (labels 194 to 221 and 298 to 307, from the clone's exit at label
+  194): the three `clmul`s of the weight and `other`'s coefficient (Karatsuba, `ClmulC`); where `self` is full
+  (`len = cap`), `grow_one` for `RawVec<(Vec<usize>, E)>` (`GrowOneSpecT 8 40` through `GrowSpecT.site`, its model step
+  `growStep`, the only stop `GrowStop`); then to label 222 (the tail to shift) or 33 (the new term goes last). Its
+  exits: `MidRegs` (the registers: `self`, its length, the buffer, the new term's address, the products) and `MidMem`
+  (the memory and the heap: no grow, or `growStep`'s new buffer with the old bytes copied, a `PostRel` at its aligned
+  size).
 
   ## Main definitions
 
@@ -198,14 +199,17 @@ theorem ins_mid (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image) {ne
   have hs8 := hhdr.1
   have hnb : ∀ {a : Word} {k : Nat}, a.toNat = self.toNat + k → k < 16 →
       ¬ (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < (r .x2).toNat) := fun h _ ⟨h1, h2⟩ => by omega
-  have es8 : (self + 8#64).toNat = self.toNat + 8 := toNat_addK (by omega)
+  have es8 : (self + 8#64).toNat = self.toNat + 8 := toNat_add_ofNat (by omega)
   have nsp : ∀ {k : Nat}, k < 0xc0 → ¬ (env.stackLimit.toNat ≤ (r .x2 + BitVec.ofNat 64 k).toNat ∧
-      (r .x2 + BitVec.ofNat 64 k).toNat < (r .x2).toNat) := fun hk ⟨_, h⟩ => by rw [toNat_addK (by omega)] at h; omega
+      (r .x2 + BitVec.ofNat 64 k).toNat < (r .x2).toNat) := fun hk ⟨_, h⟩ => by
+        rw [toNat_add_ofNat (by omega)] at h; omega
   have hlen' : len < 2 ^ 64 := by omega
   have g32n : ¬ MidW env lv cap ptr (r .x2) self (r .x2 + 32#64) :=
-    notMidW hab2 (by omega) (by omega) (by rw [toNat_addK (by omega)]; omega) (by rw [toNat_addK (by omega)]; omega)
+    notMidW hab2 (by omega) (by omega) (by rw [toNat_add_ofNat (by omega)]; omega)
+      (by rw [toNat_add_ofNat (by omega)]; omega)
   have g56n : ¬ MidW env lv cap ptr (r .x2) self (r .x2 + 56#64) :=
-    notMidW hab2 (by omega) (by omega) (by rw [toNat_addK (by omega)]; omega) (by rw [toNat_addK (by omega)]; omega)
+    notMidW hab2 (by omega) (by omega) (by rw [toNat_add_ofNat (by omega)]; omega)
+      (by rw [toNat_add_ofNat (by omega)]; omega)
   have nsp0 : ¬ (env.stackLimit.toNat ≤ (r .x2).toNat ∧ (r .x2).toNat < (r .x2).toNat) := fun h => by omega
   rv_symT hp stop [444, 66] with [hL] using [hC, hG']
   all_goals try first

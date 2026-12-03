@@ -222,7 +222,8 @@ theorem res_nc (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL s
     {Rc : Reg → Word} (hr10 : Rc .x10 = R0 .x10)
     (hr11 : Rc .x11 = (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64))
     (hr12 : Rc .x12 = (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64) :
-    max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4 = max (max (2 * cap) (fs.length + src.length)) 4 := by
+    max (max (2 * hdrCap Rc (mpro m0 top ret R0)) ((Rc .x11).toNat + (Rc .x12).toNat)) 4 =
+      max (max (2 * cap) (fs.length + src.length)) 4 := by
   have hw := F.win
   have hstk : env.stackLimit.toNat + 176 ≤ top.toNat := by have := F.stk; omega
   have htp := hw.top_le
@@ -260,7 +261,8 @@ theorem res_ot (F : Fx env p i L needM needR top m0 R0 live own τ fs src ebsL s
     (hc : (mpro14 m0 top ret R0).getMem (R0 .x10) - (mpro14 m0 top ret R0).getMem (R0 .x10 + 16#64) <
       (R0 .x12 - R0 .x11) >>> 3 * 12297829382473034411#64)
     {Rc : Reg → Word} (hr2 : Rc .x2 = top + 18446744073709551440#64) {h : LHeap} {m1 : MachineState}
-    (hpo : ∃ q g', GrowNew env h live τ cap (m0.getMem (R0 .x10 + 8#64)).toNat (max (max (2 * cap) (fs.length + src.length)) 4) 8 24 q g' m1 ∧
+    (hpo : ∃ q g', GrowNew env h live τ cap (m0.getMem (R0 .x10 + 8#64)).toNat
+        (max (max (2 * cap) (fs.length + src.length)) 4) 8 24 q g' m1 ∧
       memNat m1 (R0 .x10).toNat = max (max (2 * cap) (fs.length + src.length)) 4 ∧ memNat m1 ((R0 .x10).toNat + 8) = q ∧
       Copied (mpro m0 top ret R0) m1 (m0.getMem (R0 .x10 + 8#64)).toNat q (24 * cap))
     (hW : ∀ a, ¬ GrowHdrW env live own (R0 .x10) Rc (mpro m0 top ret R0) a →

@@ -59,7 +59,8 @@ theorem ou_start {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
   have e160 : (top + 18446744073709551456#64).toNat = top.toNat - 160 := toNat_neg rfl (by omega)
   have e8 : (R0 .x10 + 8#64).toNat = (R0 .x10).toNat + 8 := toNat_add_ofNat (k := 8) (by omega)
   have e16 : (R0 .x10 + 16#64).toNat = (R0 .x10).toNat + 16 := toNat_add_ofNat (k := 16) (by omega)
-  have hkf : ∀ y : Word, (y.toNat < top.toNat - 176 ∨ top.toNat ≤ y.toNat) → M2.getMem y = M1.getMem y := fun y hy => hk y (by omega) (by omega)
+  have hkf : ∀ y : Word, (y.toNat < top.toNat - 176 ∨ top.toNat ≤ y.toNat) → M2.getMem y = M1.getMem y :=
+    fun y hy => hk y (by omega) (by omega)
   have hslot : ∀ (c : Word) (k : Nat), c.toNat + k = 2 ^ 64 → k ≤ 104 ∨ k = 144 ∨ k = 152 →
       M2.getMem (top + c) = M1.getMem (top + c) := fun c k hc hk' => by
     have := toNat_neg (t := top) hc (by omega)

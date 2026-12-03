@@ -11,7 +11,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.SpecExtend.Site
-import Rv64mcFaithful.ProofF.Layout.AddScaled.Bytes
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
 
 namespace Rv64mc.ProofF.Layout.SpecExtend
 
@@ -133,7 +133,7 @@ theorem mono_clone {env : EnvH} (hae : env.alloc = AllocEnv.image) {M m1 m3 : Ma
     have h2 : c.addr + c.size ≤ env.alloc.top := e2 ▸ hck2
     omega
   have hsrcn : src.toNat + 8 * n < 2 ^ 64 := by omega
-  rw [AddScaled.word_of_bytes (n := 8 * n) (o := 8 * i) (by rw [hq]; exact hq8) hs8 (by rw [hq]; omega) hsrcn
+  rw [word_of_bytes (n := 8 * n) (o := 8 * i) (by rw [hq]; exact hq8) hs8 (by rw [hq]; omega) hsrcn
     (by omega) (by omega) hby]
   -- the source's words are kept up to `M2`
   have hy : (src + BitVec.ofNat 64 (8 * i)).toNat = src.toNat + 8 * i := toNat_add_ofNat (by omega)

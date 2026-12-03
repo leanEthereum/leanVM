@@ -12,13 +12,12 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.SpecExtend.Loop
-import Rv64mcFaithful.ProofF.Layout.AddScaled.Bytes
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
 
 namespace Rv64mc.ProofF.Layout.SpecExtend
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.Layout.AddScaled (word_of_bytes addK_addK)
 open Rv64mc.GenF.Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend (Link tmpl)
 
 /-- **The count of a slice of `Form`s**: `(end - begin) / 24` as the code computes it, a shift by 3 and a product by

@@ -18,6 +18,7 @@ import Rv64mcFaithful.ProofF.Mem.Closure
 import Rv64mcFaithful.ProofF.Mem.Memcmp
 import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mcFaithful.ProofF.Alloc.Halt
+import Rv64mcFaithful.ProofF.Layout.AddScaledBudget
 
 namespace Rv64mc.ProofF.Layout.AddScaled
 

@@ -17,12 +17,13 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.AddScaled.Grow
-import Rv64mcFaithful.ProofF.Layout.AddScaled.Bytes
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
 
 namespace Rv64mc.ProofF.Layout.AddScaled
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.Layout.Form.AddScaled (Link tmpl)
+open Rv64mc.ProofF.Shared (word_of_bytes)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {top : Word} {m0 : MachineState}
   {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
@@ -87,19 +88,20 @@ theorem shift (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image) {need
         ¬ StackW env (r .x2) (fun a => (r .x21 + 40#64).toNat / 8 * 8 ≤ a.toNat ∧
           a.toNat < (r .x21 + 40#64).toNat + ((r .x6 - r .x19) <<< 5 + (r .x6 - r .x19) <<< 3).toNat) a :=
       fun h _ hw => by rcases hw with hw | hw <;> [omega; (rw [eD] at hw; omega)]
-    have e32 : (r .x2 + 32#64).toNat = (r .x2).toNat + 32 := toNat_addK (by omega)
-    have e56 : (r .x2 + 56#64).toNat = (r .x2).toNat + 56 := toNat_addK (by omega)
-    refine hk _ _ ⟨fun j o hj hjl ho => ?_, fun a hapart hst => ?_, hret1_15, hret1_18⟩ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+    have e32 : (r .x2 + 32#64).toNat = (r .x2).toNat + 32 := toNat_add_ofNat (by omega)
+    have e56 : (r .x2 + 56#64).toNat = (r .x2).toNat + 56 := toNat_add_ofNat (by omega)
+    refine hk _ _ ⟨fun j o hj hjl ho => ?_, fun a hapart hst => ?_, hret1_15, hret1_18⟩
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     · have hb := word_of_bytes (M := M) (M' := m1) (d := r .x21 + 40#64) (s := r .x21)
         (n := 40 * (len - idx)) (o := 40 * (j - idx) + 8 * o) (by rw [eD]; omega) (by rw [h21n]; omega)
         (by rw [eD]; omega) (by rw [h21n]; omega) (by omega) (by omega) (fun k hk => by
           rw [← eN] at hk; exact hret1_16 k hk)
       have a1 : r .x21 + 40#64 + BitVec.ofNat 64 (40 * (j - idx) + 8 * o) =
           BitVec.ofNat 64 (ptr + 40 * (j + 1) + 8 * o) := by
-        apply BitVec.eq_of_toNat_eq; rw [toNat_addK (by rw [eD]; omega), eD, BitVec.toNat_ofNat]; omega
+        apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat (by rw [eD]; omega), eD, BitVec.toNat_ofNat]; omega
       have a2 : r .x21 + BitVec.ofNat 64 (40 * (j - idx) + 8 * o) =
           BitVec.ofNat 64 (ptr + 40 * j + 8 * o) := by
-        apply BitVec.eq_of_toNat_eq; rw [toNat_addK (by rw [h21n]; omega), h21n, BitVec.toNat_ofNat]; omega
+        apply BitVec.eq_of_toNat_eq; rw [toNat_add_ofNat (by rw [h21n]; omega), h21n, BitVec.toNat_ofNat]; omega
       rw [← a1, ← a2]; exact hb
     · refine hret1_14 a fun hw => ?_
       rcases hw with hw | hw

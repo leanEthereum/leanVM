@@ -17,7 +17,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.AddScaled.Update
-import Rv64mcFaithful.ProofF.Layout.AddScaled.Bytes
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
 
 namespace Rv64mc.ProofF.Layout.AddScaled
 
@@ -76,16 +76,16 @@ theorem write (F : Fx env p i L top m0) {M : MachineState} {r : Reg → Word} {w
   have hroom := F.room
   have hsp : (r .x2).toNat = top.toNat - 192 := by rw [h2]; exact Rv64mc.ProofF.Heap.toNat_neg rfl (by omega)
   have et : ∀ {k : Nat}, k ≤ 32 → (r .x21 + BitVec.ofNat 64 k).toNat = (r .x21).toNat + k :=
-    fun hk => toNat_addK (by omega)
+    fun hk => toNat_add_ofNat (by omega)
   have et8 := et (k := 8) (by omega)
   have et16 := et (k := 16) (by omega)
   have et24 := et (k := 24) (by omega)
   have et32 := et (k := 32) (by omega)
   have hsw' := hsw
   rw [inWindow_iff] at hsw'
-  have es16 : (r .x5 + 16#64).toNat = (r .x5).toNat + 16 := toNat_addK (by omega)
+  have es16 : (r .x5 + 16#64).toNat = (r .x5).toNat + 16 := toNat_add_ofNat (by omega)
   have ep : ∀ {k : Nat}, k < 192 → (r .x2 + BitVec.ofNat 64 k).toNat = (r .x2).toNat + k :=
-    fun hk => toNat_addK (by omega)
+    fun hk => toNat_add_ofNat (by omega)
   have ep8 := ep (k := 8) (by omega)
   have ep40 := ep (k := 40) (by omega)
   have ep48 := ep (k := 48) (by omega)

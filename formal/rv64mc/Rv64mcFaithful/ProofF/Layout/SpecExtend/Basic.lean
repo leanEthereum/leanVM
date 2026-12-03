@@ -53,11 +53,6 @@ theorem getMem_setMem_nat {M : MachineState} {a b v : Word} (h : a.toNat ≠ b.t
     (M.setMem a v).getMem b = M.getMem b :=
   MachineState.getMem_setMem_ne fun e => by rw [e] at h; exact h rfl
 
-/-- A word of a frame slot, `top - c` as a number. -/
-theorem toNat_top {top c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64) (hk : k ≤ top.toNat) :
-    (top + c).toNat = top.toNat - k :=
-  toNat_neg hc hk
-
 /-- **The elements kept by a store at `a`**: the vector's slots lie in its buffer `bufB`, the elements' blocks in
 `ebs`, and `a` lies outside every one of them. -/
 theorem arr_keep_store {M : MachineState} {Pd a v : Word} {Cp : Nat} {bufB : List Hole} {xs : List Form}
@@ -81,16 +76,6 @@ theorem arr_keep_store {M : MachineState} {Pd a v : Word} {Cp : Nat} {bufB : Lis
     apply getMem_setMem_nat
     omega
 
-/-- **The entry's live set is its owned blocks and the rest.** -/
-theorem live_perm_own {live : List Hole} {cap ptr sz : Nat}
-    (hown : ∀ b ∈ oldBlocks cap ptr sz, b ∈ live) :
-    live.Perm (oldBlocks cap ptr sz ++ live.diff (oldBlocks cap ptr sz)) := by
-  by_cases hc : cap = 0
-  · simp [oldBlocks, hc]
-  · have hb := hown ⟨ptr, alignSize (sz * cap)⟩ (by simp [oldBlocks, hc])
-    simp only [oldBlocks, hc, ite_false, List.singleton_append, List.diff_cons, List.diff_nil]
-    exact List.perm_cons_erase hb
-
 /-- **A grow's live set** is the new buffer and the entry's without the old one. -/
 theorem growLive_perm {live : List Hole} {cap ptr sz q nc : Nat}
     (hold : ∀ b ∈ oldBlocks cap ptr sz, b ∈ live) (hnb : (⟨q, alignSize (sz * nc)⟩ : Hole) ∉ live) :
@@ -101,21 +86,6 @@ theorem growLive_perm {live : List Hole} {cap ptr sz q nc : Nat}
     have hne : (⟨q, alignSize (sz * nc)⟩ : Hole) ≠ ⟨ptr, alignSize (sz * cap)⟩ := fun e => hnb (e ▸ hb)
     simp only [growLive, oldBlocks, hc, ite_false, List.singleton_append, List.diff_cons, List.diff_nil]
     rw [List.erase_cons_tail (by simpa using hne)]
-
-/-- **The top after a call is at most `τ + D`** where every block it added ends there. -/
-theorem hi_le_of_new {ae : AllocEnv} {m0 M : MachineState} {h0 g : LHeap} {live lv : List Hole} {τ D : Nat}
-    (hok : ae.bottom ≤ ae.top) (hA0 : AllocAt ae m0 h0 live) (hτ : h0.list.hi ≤ τ) (hA : AllocAt ae M g lv)
-    (hr : ∀ b ∈ lv, b ∉ live → b.stop ≤ τ + D) (hl : ∀ b ∈ lv, b ∈ live → b.stop ≤ τ) : g.list.hi ≤ τ + D := by
-  have hb0 := GhostOk.bottom_le_hi hA0.1 hok
-  have e1 := hA0.1.1
-  have e2 := hA.1.1
-  have e3 := hA.1.2.1
-  by_cases ht : τ + D ≤ ae.top
-  · refine hA.1.2.2.1.hi_le (by omega) (by omega) fun b hb => ?_
-    by_cases hbl : b ∈ live
-    · have := hl b hb hbl; omega
-    · exact hr b hb hbl
-  · have := hA.1.2.2.1.hi_le_top; omega
 
 /-- **The calling convention's registers on return**, from the register file's callee-saved entries. -/
 theorem abiRegs_rf {top : Word} {R0 : Reg → Word}

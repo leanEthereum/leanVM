@@ -6,7 +6,7 @@
 
   ## Main results
 
-  * `live_disj`, `own_perm`, `nores_ou`
+  * `own_perm`, `nores_ou`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.SpecExtend.Begin
@@ -16,12 +16,6 @@ namespace Rv64mc.ProofF.Layout.SpecExtend
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
 open Rv64mc.GenF.Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend (Link tmpl)
-
-/-- **Two blocks in use are apart.** -/
-theorem live_disj {ae : AllocEnv} {m : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt ae m g lv)
-    {a b : Hole} (ha : a ∈ lv) (hb : b ∈ lv) (hne : a ≠ b) : Disj a b := by
-  have : Std.Symm Disj := ⟨fun _ _ h => h.symm⟩
-  exact (List.pairwise_append.1 hA.1.2.2.1.disj).2.1.forall ha hb hne
 
 /-- **The live set as the owned buffer and the rest.** -/
 theorem own_perm {live : List Hole} {cap ptr sz : Nat} (h : ∀ b ∈ oldBlocks cap ptr sz, b ∈ live) :
@@ -86,7 +80,8 @@ theorem nores_ou {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     exact hfr a ha
   have hc1 : M1.getMem (R0 .x10) = BitVec.ofNat 64 cap := (hkf (R0 .x10) (by omega)).trans hcw
   have hp1 : M1.getMem (R0 .x10 + 8#64) = m0.getMem (R0 .x10 + 8#64) := hkf (R0 .x10 + 8#64) (by rw [e8]; omega)
-  have hl1 : M1.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length := (hkf (R0 .x10 + 16#64) (by rw [e16]; omega)).trans hlen
+  have hl1 : M1.getMem (R0 .x10 + 16#64) = BitVec.ofNat 64 fs.length :=
+    (hkf (R0 .x10 + 16#64) (by rw [e16]; omega)).trans hlen
   have hle2 : fs.length + src.length ≤ cap := by omega
   refine ou_start F hsv s24 s32 hc1 hp1 hl1 hle2 hcap64 hpn hbuf ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hk ?_ hcode2
   · -- the old elements: the buffer and the elements' blocks lie in the heap

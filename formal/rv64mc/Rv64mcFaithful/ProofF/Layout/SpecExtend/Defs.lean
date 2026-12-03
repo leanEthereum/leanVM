@@ -2,8 +2,7 @@
   Rv64mcFaithful.ProofF.Layout.SpecExtend.Defs
 
   The states of `Vec<Form>::spec_extend` (`Rv64mc.GenF.Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.
-  SpecExtend`, 146 instructions) between its parts, over the corrected precondition `SpecExtendPre'` (the entry's
-  `SpecExtendPre` and the old elements' blocks in use, not owned, apart from the header; see `SpecExtendFormC'`).
+  SpecExtend`, 146 instructions) between its parts.
 
   **The code.** The prologue saves thirteen registers (frame 176 bytes, `sp = top - 176`) and stores `self`
   (`sp + 8`), the count `n` (`sp + 24`, `(end - begin) / 24` by the multiplicative inverse of 3) and `begin`
@@ -20,7 +19,6 @@
 
   ## Main definitions
 
-  * `SpecExtendPre'`, `SpecExtendFormC'`
   * `spOf`, `Saved`, `Wf`, `Fx`, `spent`, `Ou`, `In`
 -/
 
@@ -38,21 +36,6 @@ open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffW AffPost)
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.BytecodeNew (MemcpyGH)
 open Rv64mc.GenF.Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend (Link tmpl)
-
-/-- **The corrected precondition** (proposed to the lead): `SpecExtendPre` and the old elements' blocks `ebs` in
-use, not owned, apart from the header. Without it the frozen `SpecExtendPre` admits elements whose blocks lie in free
-holes, which the clones' allocations may then overwrite. -/
-def SpecExtendPre' (fs src : List Form) (ebs : List Hole) (live own : List Hole) (τ : Nat) (regs : Reg → Word)
-    (m : MachineState) : Prop :=
-  SpecExtendPre fs src ebs live own τ regs m ∧ ∀ b ∈ ebs, b ∈ live ∧ b ∉ own ∧
-    ((regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ b.addr ∨ b.stop ≤ (regs .x10).toNat)
-
-/-- **`SpecExtendFormC` over the corrected precondition.** -/
-def SpecExtendFormC' (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ (fs src : List Form) (ebs : List Hole), ContractTH env p i need (SpecExtendPre' fs src ebs)
-    (SpecExtendPost fs src ebs) FormOut
-    (fun regs m => specExtendP fs src (memNat m (regs .x10).toNat))
-    (fun regs m => specExtendP fs src (memNat m (regs .x10).toNat))
 
 /-- The frame's stack pointer, `top - 176`. -/
 abbrev spOf (top : Word) : Word := top + 18446744073709551440#64

@@ -85,7 +85,9 @@ theorem probe (F : Fx env p i L top m0) {M : MachineState} {ms : List (List Nat)
       rw [List.eq_nil_of_length_eq_zero hl0]
       obtain ⟨x, xs, hx⟩ := List.exists_cons_of_length_pos (show 0 < b.length by omega)
       rw [hx]; exact List.nil_lt_cons _ _
-    refine hk _ (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) (by simp [updReg]) (by simp [updReg]) (by simp [updReg, e14]) ?_
+    refine hk _ (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by
+        simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte])
+      (by simp [updReg]) (by simp [updReg]) (by simp [updReg, e14]) ?_
     simp only [updReg, reduceCtorEq, ↓reduceIte, hlt, e19]
   · rw [lt_ofNat (by omega) (by omega)] at hc_1
     exact absurd hc_1 ((ult_ofNat_eq_zero (by omega) (by omega)).1 hc)
@@ -98,9 +100,13 @@ theorem probe (F : Fx env p i L top m0) {M : MachineState} {ms : List (List Nat)
       hmq.resolve_left fun e => hla0 (by simp [e])
     have hb' : UsizesAt M pb b := hb.resolve_left fun e => hlb0 (by simp [e])
     refine cmp_loop F hmq' hb' (min ms[base + size / 2].length b.length) 0 _ (by omega) (by omega)
-      (by simp [updReg]) (by simp [updReg, h11]) (by simp only [updReg, reduceCtorEq, ↓reduceIte]; rw [Nat.min_eq_left (by omega)])
-      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h19 => hk r'' (KeepS.trans (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) hK.keepS)
-        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg]) (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
+      (by simp [updReg]) (by simp [updReg, h11])
+      (by simp only [updReg, reduceCtorEq, ↓reduceIte]; rw [Nat.min_eq_left (by omega)])
+      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h19 => hk r''
+        (KeepS.trans (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by
+          simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) hK.keepS)
+        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
+        (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
         (by rw [hK .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg, e14]) ?_
     rw [h19, cmpFrom_zero]
     by_cases hlt : ms[base + size / 2] < b <;> simp [hlt, updReg, e19, e19b, h13]
@@ -110,7 +116,9 @@ theorem probe (F : Fx env p i L top m0) {M : MachineState} {ms : List (List Nat)
     have hl0 : b.length = 0 := (ofNat_inj (by omega) (by decide)).1 hc_2
     have hlt : ¬ ms[base + size / 2] < b := by
       rw [List.eq_nil_of_length_eq_zero hl0]; exact List.not_lt_nil _
-    refine hk _ (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) (by simp [updReg]) (by simp [updReg]) (by simp [updReg, e14]) ?_
+    refine hk _ (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by
+        simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte])
+      (by simp [updReg]) (by simp [updReg]) (by simp [updReg, e14]) ?_
     simp only [updReg, reduceCtorEq, ↓reduceIte, hlt, h13]
   · rw [eP, inWindow_iff, BitVec.toNat_ofNat]; omega
   · rw [eP, BitVec.toNat_ofNat]; omega
@@ -121,9 +129,13 @@ theorem probe (F : Fx env p i L top m0) {M : MachineState} {ms : List (List Nat)
       hmq.resolve_left fun e => hla0 (by simp [e])
     have hb' : UsizesAt M pb b := hb.resolve_left fun e => hlb0 (by simp [e])
     refine cmp_loop F hmq' hb' (min ms[base + size / 2].length b.length) 0 _ (by omega) (by omega)
-      (by simp [updReg]) (by simp [updReg, h11]) (by simp only [updReg, reduceCtorEq, ↓reduceIte]; rw [Nat.min_eq_right (by omega)])
-      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h19 => hk r'' (KeepS.trans (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) hK.keepS)
-        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg]) (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
+      (by simp [updReg]) (by simp [updReg, h11])
+      (by simp only [updReg, reduceCtorEq, ↓reduceIte]; rw [Nat.min_eq_right (by omega)])
+      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h19 => hk r''
+        (KeepS.trans (fun x h5 h6 h7 h12 h13 h14 h15 h16 h17 h19 => by
+          simp only [updReg, h5, h6, h7, h12, h13, h14, h15, h16, h17, h19, ↓reduceIte]) hK.keepS)
+        (by rw [hK .x12 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
+        (by rw [hK .x13 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg])
         (by rw [hK .x14 (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; simp [updReg, e14]) ?_
     rw [h19, cmpFrom_zero]
     by_cases hlt : ms[base + size / 2] < b <;> simp [hlt, updReg, e19, e19b, h13]

@@ -13,12 +13,13 @@
 
   ## Main results
 
-  * `pw_disj`, `live_disj`, `notCloneW_stack`, `notCloneW_live`, `buf_room`, `mid_keep`, `term_addr`, `insert`
+  * `notCloneW_stack`, `notCloneW_live`, `buf_room`, `mid_keep`, `term_addr`, `insert`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.AddScaled.Shift
 import Rv64mcFaithful.ProofF.Layout.AddScaled.Write
 import Rv64mcFaithful.ProofF.Shared.Contracts.Layout
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Layout
 
 namespace Rv64mc.ProofF.Layout.AddScaled
 
@@ -42,23 +43,6 @@ def InsPost (env : EnvH) (sp self v30 : Word) (lv : List Hole) (g : LHeap) (τ :
     (idx < len → ShiftMem env sp ptr' idx len M2 M3) ∧ (len ≤ idx → M3 = M2) ∧
     M' = insMem M3 (BitVec.ofNat 64 (ptr' + 40 * idx)) self (BitVec.ofNat 64 b.length) (M3.getMem (sp + 40#64)) e
       (BitVec.ofNat 64 len + 1#64)
-
-/-- Two distinct members of a list of pairwise apart blocks are apart. -/
-theorem pw_disj :
-    ∀ {l : List Hole}, l.Pairwise Disj → ∀ {c d : Hole}, c ∈ l → d ∈ l → c ≠ d → Disj c d
-  | [], _, _, _, hc, _, _ => absurd hc List.not_mem_nil
-  | x :: l, hp, c, d, hc, hd, hne => by
-    rw [List.pairwise_cons] at hp
-    rcases List.mem_cons.1 hc with h1 | h1 <;> rcases List.mem_cons.1 hd with h2 | h2
-    · exact absurd (h1.trans h2.symm) hne
-    · subst h1; exact hp.1 _ h2
-    · subst h2; exact (hp.1 _ h1).symm
-    · exact pw_disj hp.2 h1 h2 hne
-
-/-- **Two blocks in use are apart.** -/
-theorem live_disj {ae : AllocEnv} {M : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt ae M g lv)
-    {c d : Hole} (hc : c ∈ lv) (hd : d ∈ lv) (hne : c ≠ d) : Disj c d :=
-  pw_disj (List.pairwise_append.1 hA.1.2.2.1.disj).2.1 hc hd hne
 
 /-- **A frame word the clone keeps**: at or above `sp`, below `sp + 0x28`, the length slot `sp + 0x38`, or above the
 allocation's result slot. -/
@@ -209,12 +193,12 @@ theorem insert (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
   have hsp : (r .x2).toNat = top.toNat - 192 := by rw [h2]; exact Rv64mc.ProofF.Heap.toNat_neg rfl (by omega)
   have hsl : env.stackLimit.toNat ≤ (r .x2).toNat := by omega
   have eS : ∀ {k : Nat}, k < 0xc0 → (r .x2 + BitVec.ofNat 64 k).toNat = (r .x2).toNat + k :=
-    fun hk => toNat_addK (by omega)
+    fun hk => toNat_add_ofNat (by omega)
   have hcgk := hA.1.2.2.1.block cg hcg
   rw [hA.1.1, hA.1.2.1, Ib, It] at hcgk
   simp only [Hole.stop] at hcgk hcg2
   have eg : ∀ {k : Nat}, k < 40 → (r .x23 + BitVec.ofNat 64 k).toNat = (r .x23).toNat + k :=
-    fun hk => toNat_addK (by omega)
+    fun hk => toNat_add_ofNat (by omega)
   -- where `self`'s header lies: above the frame or in a block in use
   have hsa : top.toNat ≤ self.toNat ∨ self.toNat + 24 ≤ 0x78000000 := by
     rcases hhdr with h | ⟨c, hc, -, -, h⟩
@@ -224,7 +208,7 @@ theorem insert (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     rcases hhdr with h | ⟨c, hc, -, -, h⟩
     · exact h.2
     · have := hA.1.2.2.1.block c hc; rw [hA.1.1, hA.1.2.1, It] at this; simp only [Hole.stop] at h this; omega
-  have es8 : (self + 8#64).toNat = self.toNat + 8 := toNat_addK (by omega)
+  have es8 : (self + 8#64).toNat = self.toNat + 8 := toNat_add_ofNat (by omega)
   refine clone F hae hA8 hF hH hMc hroomM h2 hS hcode hA hτ h18 hgp (by omega) (by omega) hgt8 hb hstopA ?_
   intro r1 M1 g1 lv1 hco hkc
   have hco' := hco

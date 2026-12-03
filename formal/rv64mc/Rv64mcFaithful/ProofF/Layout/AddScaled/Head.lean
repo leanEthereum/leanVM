@@ -129,7 +129,8 @@ theorem head (F : Fx env p i L top m0) (hM : Hyp.MemcmpH env p L.memcmp.idx 0) {
     · exact ⟨by rw [MachineState.getMem_setMem_eq, h5], fun a ha _ => MachineState.getMem_setMem_ne ha,
         env.static_setMem_stack hS (by omega), MachineState.code_setMem⟩
     all_goals simp only [updReg, reduceCtorEq, ↓reduceIte, ppIdx, Model.partitionPointRust, List.length_nil]
-    all_goals first | rfl | rw [getMem_setMem_below (by rw [BitVec.toNat_add]; have : (16#64 : Word).toNat = 16 := rfl; omega), hgl]
+    all_goals first | rfl | rw [getMem_setMem_below (by
+      rw [BitVec.toNat_add]; have : (16#64 : Word).toNat = 16 := rfl; omega), hgl]
   · -- two or more: the search loop, the last comparison, the tail
     have h2l : 2 ≤ ms.length := by
       have h0 : ms.length ≠ 0 := fun e => hc_1 (by rw [h5, e])

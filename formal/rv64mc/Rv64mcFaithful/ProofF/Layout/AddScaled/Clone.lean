@@ -20,12 +20,13 @@
 import Rv64mcFaithful.ProofF.Layout.AddScaled.Head
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
-import Rv64mcFaithful.ProofF.Layout.AddScaled.Bytes
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
 
 namespace Rv64mc.ProofF.Layout.AddScaled
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.GenF.Verifier.Layout.Form.AddScaled (Link tmpl)
+open Rv64mc.ProofF.Shared (word_of_bytes)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT AffPre AffPost AffW HolesOk)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {top : Word} {m0 : MachineState}
@@ -55,7 +56,7 @@ def KeepC (r r' : Reg → Word) : Prop :=
     r' .x24 = r .x24 ∧ r' .x25 = r .x25 ∧ r' .x26 = r .x26 ∧ r' .x27 = r .x27
 
 /-- Word sums below `2^64` as numbers, then `omega`. -/
-local macro "ta" : tactic => `(tactic| ((repeat rw [toNat_addK (by omega)]) <;> try omega))
+local macro "ta" : tactic => `(tactic| ((repeat rw [toNat_add_ofNat (by omega)]) <;> try omega))
 
 theorem alignSize_ge (x : Nat) : x ≤ alignSize x := by
   unfold alignSize
@@ -202,7 +203,7 @@ theorem clone_post (hae : env.alloc = AllocEnv.image) {M m1 m3 : MachineState} {
   have hnd : ∀ {k : Nat}, k < 0x58 → ¬ StackW env sp (fun a => (m1.getMem (sp + 64#64)).toNat / 8 * 8 ≤
       a.toNat ∧ a.toNat < (m1.getMem (sp + 64#64)).toNat + 8 * b.length) (sp + BitVec.ofNat 64 k) := by
     intro k hk h
-    have e := toNat_addK (a := sp) (k := k) (by omega)
+    have e := toNat_add_ofNat (a := sp) (k := k) (by omega)
     rw [hqn] at h; rcases h with h | h <;> omega
   refine ⟨g', q, q, ?_, ?_, hm3, hAt3, hS3, hcd, .inr ⟨hpos, hga, rfl, hfresh, hhi, hqb, hqt, ?_⟩⟩
   · rw [hf3 _ (hnd (k := 40) (by omega)), MachineState.getMem_setMem_eq, hq']
@@ -269,11 +270,11 @@ theorem clone (F : Fx env p i L top m0) (hae : env.alloc = AllocEnv.image)
     rw [h18, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]; omega
   have eA : (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo).toNat = env.alloc.heap := by rw [hA8, Ih]; rfl
   have eA8 : (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo + 8#64).toNat = env.alloc.heap + 8 := by rw [hA8, Ih]; rfl
-  have e48 : (r .x2 + 48#64).toNat = (r .x2).toNat + 48 := toNat_addK (by omega)
-  have e40 : (r .x2 + 40#64).toNat = (r .x2).toNat + 40 := toNat_addK (by omega)
-  have e64 : (r .x2 + 64#64).toNat = (r .x2).toNat + 64 := toNat_addK (by omega)
-  have e72 : (r .x2 + 72#64).toNat = (r .x2).toNat + 72 := toNat_addK (by omega)
-  have eg8 : (r .x23 + 8#64).toNat = (r .x23).toNat + 8 := toNat_addK (by omega)
+  have e48 : (r .x2 + 48#64).toNat = (r .x2).toNat + 48 := toNat_add_ofNat (by omega)
+  have e40 : (r .x2 + 40#64).toNat = (r .x2).toNat + 40 := toNat_add_ofNat (by omega)
+  have e64 : (r .x2 + 64#64).toNat = (r .x2).toNat + 64 := toNat_add_ofNat (by omega)
+  have e72 : (r .x2 + 72#64).toNat = (r .x2).toNat + 72 := toNat_add_ofNat (by omega)
+  have eg8 : (r .x23 + 8#64).toNat = (r .x23).toNat + 8 := toNat_add_ofNat (by omega)
   have hsrc : (M.setMem (r .x2 + 48#64) (r .x24)).getMem (r .x23 + 8#64) = BitVec.ofNat 64 pb := by
     rw [MachineState.getMem_setMem_ne fun he => by have := congrArg BitVec.toNat he; omega, hgp]
   have hA1 : AllocAt env.alloc (M.setMem (r .x2 + 48#64) (r .x24)) g lv :=

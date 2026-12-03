@@ -182,7 +182,7 @@ local macro "saved%" : term =>
   `(memS_saved hpf hfr2 hsv hsp80 hsl56 hA8c hh56 h56 (by rw [hq2]; exact le_trans hq2t hT56) hAlo)
 
 -- The cut at label 36.
-set_option maxHeartbeats 1150000 in -- one executor run: 42 instructions, three calls, and its 38 side goals
+set_option maxHeartbeats 465000 in -- one executor run: 42 instructions, three calls, and its 38 side goals
 set_option rv_sym.heap true in
 /-- **From label 36** (after the first allocation and the stores of the monomial): the call of `E::pow`, the second
 allocation, the stores and the return, to `PostX` or `StopX`. -/
@@ -288,6 +288,8 @@ theorem tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hO : Offs env.alloc)
     And.intro hp18 <| hm1q'
   clear hk1 hsl80 h80 h80r h64 hd8 hstk hlt h56 hT56 hsl56 hsp80 hsp80r hA8a hA8b hA8c hA8d hA8e hT80 hT80b hTsl hAlo
     hAt hAs hTt hHt hst0 hh56 hm1q hp18 hm1q'
+  -- the frame offsets' equations only served the facts above; the run's arithmetic is cheaper without them
+  clear e8 e16 e24 e32 e40 e48 e56 e64 e72 e80 e88 e96
   have hF2 := hF g'.list.holes
   rv_introT hR
   rv_symTH hp stop [] with [hL] using [hP, hF2, hH]

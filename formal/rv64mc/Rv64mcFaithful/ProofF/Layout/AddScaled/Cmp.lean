@@ -63,12 +63,14 @@ theorem cmp_loop (F : Fx env p i L top m0) {M : MachineState} {a b : List Nat} {
     · -- a word differs, `a[k] < b[k]`: the probe is the new base
       have hne : a[k] ≠ b[k] := fun e => hc_1 (by rw [e17, e5, e])
       rw [e17, e5, ult_ofNat_eq_zero hak hbk] at hc
-      refine hk _ (fun x h5 h6 h7 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h15, h16, h17, h19, ↓reduceIte]) ?_
+      refine hk _ (fun x h5 h6 h7 h15 h16 h17 h19 => by
+        simp only [updReg, h5, h6, h7, h15, h16, h17, h19, ↓reduceIte]) ?_
       simp only [updReg, reduceCtorEq, ↓reduceIte, hcmp hne, decide_eq_true (not_not.1 hc)]
     · -- a word differs, not below: the base stays
       have hne : a[k] ≠ b[k] := fun e => hc_1 (by rw [e17, e5, e])
       rw [e17, e5, ult_ofNat_eq_zero hak hbk] at hc
-      refine hk _ (fun x h5 h6 h7 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h15, h16, h17, h19, ↓reduceIte]) ?_
+      refine hk _ (fun x h5 h6 h7 h15 h16 h17 h19 => by
+        simp only [updReg, h5, h6, h7, h15, h16, h17, h19, ↓reduceIte]) ?_
       simp only [updReg, reduceCtorEq, ↓reduceIte, hcmp hne, decide_eq_false hc, Bool.false_eq_true]
     · -- equal words, more left: the next word
       have he : a[k] = b[k] := (ofNat_inj hak hbk).1 (by rw [← e17, ← e5]; exact hc_1)
@@ -100,7 +102,8 @@ theorem cmp_loop (F : Fx env p i L top m0) {M : MachineState} {a b : List Nat} {
       rw [h15, h10, ult_ofNat_eq_zero hla hlb] at hc
       have hend : cmpFrom a b k = decide (a.length < b.length) := by
         rw [hcmp' he, cmpFrom]; simp only [show ¬ (k + 1 < a.length ∧ k + 1 < b.length) by omega, ↓reduceDIte]
-      refine hk _ (fun x h5 h6 h7 h15 h16 h17 h19 => by simp only [updReg, h5, h6, h7, h15, h16, h17, h19, ↓reduceIte]) ?_
+      refine hk _ (fun x h5 h6 h7 h15 h16 h17 h19 => by
+        simp only [updReg, h5, h6, h7, h15, h16, h17, h19, ↓reduceIte]) ?_
     · simp only [updReg, reduceCtorEq, ↓reduceIte, hend, decide_eq_true (not_not.1 hc)]
     · simp only [updReg, reduceCtorEq, ↓reduceIte, hend, decide_eq_false hc, Bool.false_eq_true]
 end Rv64mc.ProofF.Layout.AddScaled

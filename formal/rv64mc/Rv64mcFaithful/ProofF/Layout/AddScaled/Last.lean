@@ -162,7 +162,8 @@ theorem last_cmp (F : Fx env p i L top m0) {M : MachineState} {ms : List (List N
     refine cmp2_loop F hmq' hb' (min ms[base].length b.length) 0 _ (by omega) (by omega)
       (by simp [updReg]) (by simp [updReg, h11])
       (by simp only [updReg, reduceCtorEq, ↓reduceIte]; rw [Nat.min_eq_left (by omega)])
-      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h10' => hk r'' (KeepL.trans (fun x a1 a2 a3 a4 a5 a6 a7 => by simp only [updReg, a1, a2, a3, a4, a5, a6, a7, ↓reduceIte]) hK) ?_
+      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h10' => hk r'' (KeepL.trans (fun x a1 a2 a3 a4 a5 a6 a7 =>
+        by simp only [updReg, a1, a2, a3, a4, a5, a6, a7, ↓reduceIte]) hK) ?_
     rw [h10', cmpFrom_zero]
     by_cases hlt : ms[base] < b <;> simp [hlt]
   · -- `other`'s monomial empty
@@ -182,7 +183,8 @@ theorem last_cmp (F : Fx env p i L top m0) {M : MachineState} {ms : List (List N
     refine cmp2_loop F hmq' hb' (min ms[base].length b.length) 0 _ (by omega) (by omega)
       (by simp [updReg]) (by simp [updReg, h11])
       (by simp only [updReg, reduceCtorEq, ↓reduceIte]; rw [Nat.min_eq_right (by omega)])
-      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h10' => hk r'' (KeepL.trans (fun x a1 a2 a3 a4 a5 a6 a7 => by simp only [updReg, a1, a2, a3, a4, a5, a6, a7, ↓reduceIte]) hK) ?_
+      (by simp [updReg]) (by simp [updReg, h10]) fun r'' hK h10' => hk r'' (KeepL.trans (fun x a1 a2 a3 a4 a5 a6 a7 =>
+        by simp only [updReg, a1, a2, a3, a4, a5, a6, a7, ↓reduceIte]) hK) ?_
     rw [h10', cmpFrom_zero]
     by_cases hlt : ms[base] < b <;> simp [hlt]
 

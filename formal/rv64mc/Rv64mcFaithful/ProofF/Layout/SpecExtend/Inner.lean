@@ -23,7 +23,7 @@ open Rv64mc.GenF.Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecEx
 
 open Lean Elab Tactic in
 /-- Run `t` only on a goal whose head (or, for an equation, whose left side's head) is named `n`. -/
-elab "on_head " n:ident " => " t:tactic : tactic => do
+local elab "on_head " n:ident " => " t:tactic : tactic => do
   let tgt := (← instantiateMVars (← getMainTarget)).consumeMData
   let hd (e : Expr) : Name := e.consumeMData.getAppFn.constName?.getD .anonymous
   let h := if tgt.isAppOfArity ``Eq 3 then hd (tgt.getArg! 1) else hd tgt
@@ -31,7 +31,7 @@ elab "on_head " n:ident " => " t:tactic : tactic => do
 
 open Lean Elab Tactic in
 /-- `assumption`, matching types up to reducible unfolding only (no literal arithmetic). -/
-elab "assumption_syn" : tactic => withMainContext do
+local elab "assumption_syn" : tactic => withMainContext do
   let tgt ← instantiateMVars (← getMainTarget)
   for d in ← getLCtx do
     if d.isImplementationDetail then continue
@@ -158,14 +158,14 @@ local macro "ad" : tactic => `(tactic| (first
 
 
 /-- A register of an `rf` register file, by its read lemma (the kernel never unfolds a memory read). -/
-macro "rfr" : tactic => `(tactic| first
+local macro "rfr" : tactic => `(tactic| first
   | with_reducible exact Tactic.rf_get_x2 .. | with_reducible exact Tactic.rf_get_x8 ..
   | with_reducible exact Tactic.rf_get_x9 .. | with_reducible exact Tactic.rf_get_x12 ..
   | with_reducible exact Tactic.rf_get_x18 .. | with_reducible exact Tactic.rf_get_x19 ..
   | with_reducible exact Tactic.rf_get_x20 .. | with_reducible exact Tactic.rf_get_x21 ..
   | with_reducible exact Tactic.rf_get_x25 .. | with_reducible exact Tactic.rf_get_x27 ..)
 
-set_option maxHeartbeats 710000 in -- one executor run: 3 calls (the allocation, halt, memcpy), 69 side goals
+set_option maxHeartbeats 580000 in -- one executor run: 3 calls (the allocation, halt, memcpy), 69 side goals
 set_option rv_sym.heap true in
 theorem inner_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needM needR : Nat} {top ret : Word}
     {m0 : MachineState} {R0 : Reg → Word} {live own : List Hole} {τ : Nat} {fs src : List Form}
