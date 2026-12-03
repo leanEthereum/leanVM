@@ -590,13 +590,13 @@ def CJ3 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live :
 `5` in `s4`. -/
 def Ops (r : Reg → Word) : Prop := r .x25 = 1#64 ∧ r .x26 = 2#64 ∧ r .x22 = 4#64 ∧ r .x20 = 5#64
 
-/-- **`JUMP` after `bytecode` and the first `memory_cols`** (label 2627, T31a's end): `jF2` at `sp + 0x120`. -/
+/-- **`JUMP` after `bytecode` and the first `memory_cols`** (label 2627, T30's end): `jF2` at `sp + 0x120`. -/
 def CJ4 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bK bT b3 bF, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ bF) r M g lv ∧ Alc r ∧ Ops r ∧ Kept sp r M bK ∧
     Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧ FlushesAtH M (sl sp 0x120) jF2 bF
 
-/-- **Every table built** (label 2686, T31b's end): `JUMP`'s flushes at `sp + 0x460`, its padding at `s0` (the
+/-- **Every table built** (label 2686, T31's end): `JUMP`'s flushes at `sp + 0x460`, its padding at `s0` (the
 allocator's registers are dead); `DEREF`'s `3` in `s8`. -/
 def CJ5 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
