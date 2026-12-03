@@ -30,8 +30,8 @@ theorem gRet : GRet := by
   have htop : V.sp + 1536#64 = V.top := by
     simp only [Ent.sp, BitVec.add_assoc]; exact BitVec.add_zero _
   obtain ⟨hA, hperm, hB, -⟩ := hheap
-  refine hk _ _ ⟨⟨⟨htop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun a ha => hfr a fun hw => ha ?_, hst,
-    g, lv, hA, ⟨fun b hb _ => hperm.symm.subset (List.mem_append_right _ hb), fun b hb hbl => ?_⟩,
+  refine hk _ _ ⟨⟨⟨htop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, fun a ha => hfr a fun hw => ha ?_,
+    hst, g, lv, hA, ⟨fun b hb _ => hperm.symm.subset (List.mem_append_right _ hb), fun b hb hbl => ?_⟩,
     bs, hvec, fun b hb => (hB b hb).1, hperm⟩, hcode⟩
   all_goals try exact hregs _ (by simp)
   · rcases hw with hw | hw

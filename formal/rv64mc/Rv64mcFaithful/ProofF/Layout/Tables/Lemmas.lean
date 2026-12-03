@@ -93,15 +93,15 @@ theorem fw_blk (hO : Ok V L need) {M : MachineState} {g : LHeap} {lv : List Hole
     {lo hi : Nat} {b : Hole} (hb : b ∈ lv) (x : Word) (hx : x.toNat < b.addr + b.size) : ¬ FW V lo hi x := by
   have := blk_heap hO hA hb; have := hO.fr; unfold FW; omega
 
-/-- **`Base` is kept by stores into a window of the frame** that misses the saves and `sret`. -/
-theorem base_keep (hO : Ok V L need) {D : Nat} {B : List Hole} {r r' : Reg → Word} {M M' : MachineState}
-    {g : LHeap} {lv : List Hole} {lo hi : Nat} (hB : Base V.env V.sp V.R0 V.m0 V.live V.τ D B r M g lv)
-    (hf : FrameW (FW V lo hi) M M') (hlo : 0x18 ≤ lo) (hhi : hi ≤ 0x598) (hc : M'.code = M.code)
-    (h2 : r' .x2 = V.sp) : Base V.env V.sp V.R0 V.m0 V.live V.τ D B r' M' g lv := by
+/-- **`Base` is kept by stores into the frame** that miss the saves and `sret`. -/
+theorem base_keepW (hO : Ok V L need) {D : Nat} {B : List Hole} {r r' : Reg → Word} {M M' : MachineState}
+    {g : LHeap} {lv : List Hole} {W : Word → Prop} (hB : Base V.env V.sp V.R0 V.m0 V.live V.τ D B r M g lv)
+    (hf : FrameW W M M') (hW : ∀ x, W x → V.sp.toNat + 0x18 ≤ x.toNat ∧ x.toNat < V.sp.toNat + 0x598)
+    (hc : M'.code = M.code) (h2 : r' .x2 = V.sp) : Base V.env V.sp V.R0 V.m0 V.live V.τ D B r' M' g lv := by
   have hfr := hO.fr
   obtain ⟨-, hsv, hsr, ⟨hA, hp, hb, hhi'⟩, hF, hst, hcd⟩ := hB
-  have e : ∀ o, 0x598 ≤ o → o < 0x600 → M'.getMem (sl V.sp o) = M.getMem (sl V.sp o) := fun o h1 h2 =>
-    fw_out hO hf h2 (.inr (by omega))
+  have e : ∀ o, o < 0x600 → (o < 0x18 ∨ 0x598 ≤ o) → M'.getMem (sl V.sp o) = M.getMem (sl V.sp o) :=
+    fun o h1 h2 => hf _ fun hx => by have := hW _ hx; have := sl_toNat hO h1; omega
   obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := hsv
   refine ⟨h2, ⟨(e _ (by decide) (by decide)).trans s1, (e _ (by decide) (by decide)).trans s2,
     (e _ (by decide) (by decide)).trans s3, (e _ (by decide) (by decide)).trans s4,
@@ -109,28 +109,44 @@ theorem base_keep (hO : Ok V L need) {D : Nat} {B : List Hole} {r r' : Reg → W
     (e _ (by decide) (by decide)).trans s7, (e _ (by decide) (by decide)).trans s8,
     (e _ (by decide) (by decide)).trans s9, (e _ (by decide) (by decide)).trans s10,
     (e _ (by decide) (by decide)).trans s11, (e _ (by decide) (by decide)).trans s12,
-    (e _ (by decide) (by decide)).trans s13⟩, (fw_out hO hf (by decide) (.inl (by omega))).trans hsr,
-    ⟨Drop.VecVecForm.allocAt_above hA fun a ha => fw_low hO hf ha, hp, hb, hhi'⟩,
-    fun a ha => (hf a fun hw => ha (StepW.stack (by unfold FW at hw; omega)
-      (by rw [toNat_add_ofNat (by omega)]; unfold FW at hw; omega))).trans (hF a ha),
-    V.env.static_frameW hst hf fun a hw => by have := V.env.layout; unfold FW at hw; omega, hc.trans hcd⟩
+    (e _ (by decide) (by decide)).trans s13⟩, (e _ (by decide) (by decide)).trans hsr,
+    ⟨Drop.VecVecForm.allocAt_above hA fun a ha => hf a fun hx => by have := hW _ hx; omega, hp, hb, hhi'⟩,
+    fun a ha => (hf a fun hw => ha (StepW.stack (by have := hW _ hw; omega)
+      (by rw [toNat_add_ofNat (by omega)]; have := hW _ hw; omega))).trans (hF a ha),
+    V.env.static_frameW hst hf fun a hw => by have := V.env.layout; have := hW _ hw; omega, hc.trans hcd⟩
 
-/-- **A `Form` at a slot outside the window**, owning blocks in use, is kept. -/
+theorem base_keep (hO : Ok V L need) {D : Nat} {B : List Hole} {r r' : Reg → Word} {M M' : MachineState}
+    {g : LHeap} {lv : List Hole} {lo hi : Nat} (hB : Base V.env V.sp V.R0 V.m0 V.live V.τ D B r M g lv)
+    (hf : FrameW (FW V lo hi) M M') (hlo : 0x18 ≤ lo) (hhi : hi ≤ 0x598) (hc : M'.code = M.code)
+    (h2 : r' .x2 = V.sp) : Base V.env V.sp V.R0 V.m0 V.live V.τ D B r' M' g lv :=
+  base_keepW hO hB hf (fun x hx => by unfold FW at hx; omega) hc h2
+
+/-- **A `Form` at a slot the stores miss**, owning blocks in use, is kept. -/
+theorem form_keepW (hO : Ok V L need) {M M' : MachineState} {g : LHeap} {lv : List Hole}
+    (hA : AllocAt V.env.alloc M g lv) {W : Word → Prop} {a : Nat} (hf : FrameW W M M') (ha : a + 24 ≤ 0x600)
+    (hW : ∀ x, W x → V.sp.toNat ≤ x.toNat ∧ (x.toNat < V.sp.toNat + a ∨ V.sp.toNat + a + 24 ≤ x.toNat))
+    {f : Form} {bs : List Hole} (hF : FormAtH M (sl V.sp a) f bs) (hbs : ∀ b ∈ bs, b ∈ lv) :
+    FormAtH M' (sl V.sp a) f bs := by
+  refine hF.keep hf (fun o ho => ?_) fun b hb x _ hx hw => ?_
+  · have : (sl V.sp a + BitVec.ofNat 64 o) = sl V.sp (a + o) := addN _ _ _
+    rw [this]; intro hx
+    have := sl_toNat hO (o := a + o) (by omega)
+    have := hW _ hx; omega
+  · have := blk_heap hO hA (hbs b hb); have := hO.fr; have := hW _ hw; omega
+
 theorem form_keep (hO : Ok V L need) {M M' : MachineState} {g : LHeap} {lv : List Hole}
     (hA : AllocAt V.env.alloc M g lv) {lo hi a : Nat} (hf : FrameW (FW V lo hi) M M') (ha : a + 24 ≤ 0x600)
     (hw : a + 24 ≤ lo ∨ hi ≤ a) {f : Form} {bs : List Hole} (hF : FormAtH M (sl V.sp a) f bs)
-    (hbs : ∀ b ∈ bs, b ∈ lv) : FormAtH M' (sl V.sp a) f bs := by
-  refine hF.keep hf (fun o ho => ?_) fun b hb x _ hx => fw_blk hO hA (hbs b hb) x (by omega)
-  have : (sl V.sp a + BitVec.ofNat 64 o) = sl V.sp (a + o) := addN _ _ _
-  rw [this]; intro hx
-  have := sl_toNat hO (o := a + o) (by omega)
-  unfold FW at hx; omega
+    (hbs : ∀ b ∈ bs, b ∈ lv) : FormAtH M' (sl V.sp a) f bs :=
+  form_keepW hO hA hf ha (fun x hx => by unfold FW at hx; omega) hF hbs
 
-/-- **A `Flushes` at a slot outside the window**, owning blocks in use, is kept. -/
-theorem flushes_keep (hO : Ok V L need) {M M' : MachineState} {g : LHeap} {lv : List Hole}
-    (hA : AllocAt V.env.alloc M g lv) {lo hi a : Nat} (hf : FrameW (FW V lo hi) M M') (ha : a + 48 ≤ 0x600)
-    (hw : a + 48 ≤ lo ∨ hi ≤ a) {f : Flushes} {bs : List Hole} (hF : FlushesAtH M (sl V.sp a) f bs)
-    (hbs : ∀ b ∈ bs, b ∈ lv) : FlushesAtH M' (sl V.sp a) f bs := by
+/-- **A `Flushes` at a slot the stores miss**, owning blocks in use, is kept. -/
+theorem flushes_keepW (hO : Ok V L need) {M M' : MachineState} {g : LHeap} {lv : List Hole}
+    (hA : AllocAt V.env.alloc M g lv) {W : Word → Prop} {a : Nat} (hf : FrameW W M M') (ha : a + 48 ≤ 0x600)
+    (hW : ∀ x, W x → V.sp.toNat ≤ x.toNat ∧ (x.toNat < V.sp.toNat + a ∨ V.sp.toNat + a + 48 ≤ x.toNat))
+    {f : Flushes} {bs : List Hole} (hF : FlushesAtH M (sl V.sp a) f bs) (hbs : ∀ b ∈ bs, b ∈ lv) :
+    FlushesAtH M' (sl V.sp a) f bs := by
+  have hfr := hO.fr
   obtain ⟨b1, b2, h1, h2, rfl⟩ := hF
   have hb : ∀ (o : Nat) (fss : List (List Form)) (bs' : List Hole), o + 24 ≤ 48 → (∀ b ∈ bs', b ∈ lv) →
       FormVecsAtH M (sl V.sp a + BitVec.ofNat 64 o) fss bs' →
@@ -138,13 +154,74 @@ theorem flushes_keep (hO : Ok V L need) {M M' : MachineState} {g : LHeap} {lv : 
     fun o fss bs' ho hbs' h => by
       have e : ∀ k, sl V.sp a + BitVec.ofNat 64 o + BitVec.ofNat 64 k = sl V.sp (a + o + k) := fun k => by
         simp only [sl, addN, Nat.add_assoc]
-      have nw : ∀ k, k < 24 → ¬ FW V lo hi (sl V.sp a + BitVec.ofNat 64 o + BitVec.ofNat 64 k) := fun k hk hx => by
-        rw [e] at hx; have := sl_toNat hO (o := a + o + k) (by omega); unfold FW at hx; omega
+      have nw : ∀ k, k < 24 → ¬ W (sl V.sp a + BitVec.ofNat 64 o + BitVec.ofNat 64 k) := fun k hk hx => by
+        rw [e] at hx; have := sl_toNat hO (o := a + o + k) (by omega); have := hW _ hx; omega
       refine VecAtH.keep h hf ⟨nw _ (by decide), nw _ (by decide), nw _ (by decide)⟩
-        (fun b hb x _ hx => fw_blk hO hA (hbs' b hb) x (by omega)) fun _ _ _ _ hw hb' he => ?_
+        (fun b hb x _ hx hw => by have := blk_heap hO hA (hbs' b hb); have := hW _ hw; omega)
+        fun _ _ _ _ hw hb' he => ?_
       exact he.keep hf ⟨hw 0 (by decide), hw 8 (by decide), hw 16 (by decide)⟩ hb'
   exact ⟨b1, b2, hb _ _ _ (by decide) (fun b h => hbs b (List.mem_append_left _ h)) h1,
     hb _ _ _ (by decide) (fun b h => hbs b (List.mem_append_right _ h)) h2, rfl⟩
+
+theorem flushes_keep (hO : Ok V L need) {M M' : MachineState} {g : LHeap} {lv : List Hole}
+    (hA : AllocAt V.env.alloc M g lv) {lo hi a : Nat} (hf : FrameW (FW V lo hi) M M') (ha : a + 48 ≤ 0x600)
+    (hw : a + 48 ≤ lo ∨ hi ≤ a) {f : Flushes} {bs : List Hole} (hF : FlushesAtH M (sl V.sp a) f bs)
+    (hbs : ∀ b ∈ bs, b ∈ lv) : FlushesAtH M' (sl V.sp a) f bs :=
+  flushes_keepW hO hA hf ha (fun x hx => by unfold FW at hx; omega) hF hbs
+
+/-- **Stores into the frame slots `os`**, each offset below `0x600`. -/
+def SW (V : Ent) (os : List Nat) (x : Word) : Prop := ∃ o ∈ os, o < 0x600 ∧ x = V.sp + BitVec.ofNat 64 o
+
+theorem sw_sl {os : List Nat} {o : Nat} (h : o ∈ os) (h2 : o < 0x600) : SW V os (V.sp + BitVec.ofNat 64 o) :=
+  ⟨o, h, h2, rfl⟩
+
+/-- **A run of stores into the listed frame slots, as a frame** (`FrameW (SW V os) M M'`, `M'` the stores' chain). -/
+macro "fw_tac" : tactic =>
+  `(tactic| ((repeat refine FrameW.setMem ?_ (sw_sl (by decide) (by decide))); exact FrameW.refl _ _))
+
+/-- The slots `os` lie between `lo` and `hi`, none in `[a, a + n)`. -/
+theorem sw_within (hO : Ok V L need) {os : List Nat} {lo hi a n : Nat}
+    (h : ∀ o ∈ os, lo ≤ o ∧ o < hi ∧ (o < a ∨ a + n ≤ o)) :
+    ∀ x, SW V os x → V.sp.toNat + lo ≤ x.toNat ∧ x.toNat < V.sp.toNat + hi ∧
+      (x.toNat < V.sp.toNat + a ∨ V.sp.toNat + a + n ≤ x.toNat) := by
+  rintro x ⟨o, ho, h6, rfl⟩
+  have e : (V.sp + BitVec.ofNat 64 o).toNat = V.sp.toNat + o := sl_toNat hO h6
+  have := h o ho; omega
+
+/-- A slot not among `os` is kept. -/
+theorem sw_out (hO : Ok V L need) {os : List Nat} {M M' : MachineState} (hf : FrameW (SW V os) M M') {o : Nat}
+    (ho : o < 0x600) (hn : o ∉ os) : M'.getMem (sl V.sp o) = M.getMem (sl V.sp o) :=
+  hf _ fun ⟨o', ho', h6, he⟩ => hn (by
+    have e := congrArg BitVec.toNat he
+    rw [sl_toNat hO ho, show (V.sp + BitVec.ofNat 64 o').toNat = _ from sl_toNat hO h6] at e
+    rw [show o = o' by omega]; exact ho')
+
+theorem optU_keep {M M' : MachineState} {a : Word} {v : Option Nat} (h0 : M'.getMem a = M.getMem a)
+    (h8 : M'.getMem (a + 8#64) = M.getMem (a + 8#64)) (h : OptUsizeAtH M a v) : OptUsizeAtH M' a v := by
+  cases v with
+  | none => exact h0.trans h
+  | some _ => exact ⟨h0.trans h.1, h8.trans h.2⟩
+
+theorem sl_add8 (sp : Word) (o : Nat) : sl sp o + 8#64 = sl sp (o + 8) := addN _ _ _
+
+/-- **The lane tables are kept** where the slots `[0x120, 0x460)` are. -/
+theorem laneTabs_keep {sp : Word} {M M' : MachineState}
+    (h : ∀ o, 0x120 ≤ o → o < 0x460 → M'.getMem (sl sp o) = M.getMem (sl sp o)) (hL : LaneTabs sp M) :
+    LaneTabs sp M' := fun c hc => by
+  simp only [keccakCellsRust] at hc
+  obtain ⟨a1, a2, a3, a4⟩ := hL c hc
+  refine ⟨optU_keep (h _ (by omega) (by omega)) ?_ a1, optU_keep (h _ (by omega) (by omega)) ?_ a2,
+    optU_keep (h _ (by omega) (by omega)) ?_ a3, optU_keep (h _ (by omega) (by omega)) ?_ a4⟩ <;>
+  · rw [sl_add8]; exact h _ (by omega) (by omega)
+
+/-- **Side `t`'s tuple is kept** where the slots `[0x470 + 40 t, 0x498 + 40 t)` are. -/
+theorem sideTup_keep {sp : Word} {M M' : MachineState} {t : Nat}
+    (h : ∀ o, 0x470 + 40 * t ≤ o → o < 0x498 + 40 * t → M'.getMem (sl sp o) = M.getMem (sl sp o))
+    (hT : SideTup sp M t) : SideTup sp M' t := by
+  obtain ⟨a1, a2, a3, a4⟩ := hT
+  refine ⟨(h _ (by omega) (by omega)).trans a1, (h _ (by omega) (by omega)).trans a2,
+    (h _ (by omega) (by omega)).trans a3, optU_keep (h _ (by omega) (by omega)) ?_ a4⟩
+  rw [sl_add8]; exact h _ (by omega) (by omega)
 
 /-- A store into one frame slot misses another. -/
 theorem getMem_sl_ne {M : MachineState} {t : Word} {c d : Word} {v : Word} (h : c ≠ d) :
