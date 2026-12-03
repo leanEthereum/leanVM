@@ -14,7 +14,8 @@
   `sp`, `FrameW (VW ..) m0 m`, `Saved`, and the transcript's `proofAddr`. Every state cut carries `HeapAt`: the live
   set the entry's and the blocks the cut names, up to order, the allocator in memory (`allocator`), and apart from it
   (`budget`, which only `BoolVerdict` needs) the heap's top within the parts' budget so far of the entry's `τ0` (the
-  prefixes of `vbbP`, `vbbPSplit`; after the GKR, `spentTo`'s of `vbbParts`).
+  prefixes of `vbbP`, `vbbPSplit`; after the GKR, `spentTo`'s of `vbbParts`). Every cut owning the layouts' blocks
+  `bL` states them (`LayoutsAt`): they are on this frame, inside the write set.
 
   **The cuts**: `Grd` (label 71, after `grind_check`), `Wts` (534, after `samples(16)` and `sample`), `Gkr0` (619,
   after `shared` and `count`), `GInv` (686, the loop's head with `layer > 0`: one of `gkrHeads`), `GkrOut` (2071,
@@ -41,7 +42,8 @@
     `layoutsP`, `vbbPSplit`, `gkrTop`, `lOwn`, `XAt`, `ChildrenAt`, `chOwn`, `layerErrRest`
   * after the GKR: `memRun`, `Mid`, `finRun`, `shareRun`, `Bcv`, `bvRun`, `chkdRun`, `fwRows`, `sideBlocks`,
     `sideArgs`, `fcAt`, `sidesTo`, `SideVals`, `sideVals`, `blocksTo`, `vbbParts`, `spentTo`, `vcapOf`, `clOwn`,
-    `bpOwn`, `sideOwn`, `loopOwn`, `capsTo`, `fwPc`, `fwMc`, `fwBc`, `partialForm`, `partialCap`, `asFormP`
+    `bpOwn`, `sideOwn`, `loopOwn`, `capsTo`, `fwPc`, `fwMc`, `fwBc`, `partialForm`, `partialCap`, `asFormP`,
+    `spentTo_four`, `spentTo_twenty`
   * `Fr`, `HeapAt`, `LayoutRegs`, `Grd`, `Wts`, `GkrSlots`, `Gkr0`, `GkrConsts`, `GInv`, `GkrOut`, `Smp`, `LSlots`,
     `LHeap`, `Sc`, `Ch1`, `Chk`, `Prod`, `Prods`, `Ys`, `Vals`, `ErrCommon`, `ErrOut`, `ErrG`, `ErrG2`, `ErrL`,
     `MlCall`
@@ -386,6 +388,22 @@ def vbbParts (l : Model.LayoutRust) (bc : Model.BytecodeRust) : List Nat :=
 
 /-- The first `k` parts. -/
 def spentTo (l : Model.LayoutRust) (bc : Model.BytecodeRust) (k : Nat) : Nat := ((vbbParts l bc).take k).sum
+
+/-- **The GKR's budget is `spentTo`'s first four parts** (`GkrOut` to `Mem`). -/
+theorem spentTo_four (l : Model.LayoutRust) (bc : Model.BytecodeRust) : spentTo l bc 4 = gkrTop l := by
+  simp only [spentTo, vbbParts, gkrTop, layoutsP, List.take, List.sum_cons, List.sum_nil]
+  omega
+
+/-- **All of `vbbParts` is `vbbP`** (`OkOut` to the `Post`). -/
+theorem spentTo_twenty (l : Model.LayoutRust) (bc : Model.BytecodeRust) : spentTo l bc 20 ≤ vbbP l bc := by
+  have h1 : fcAt l 1 = l.push.foldl (blockStep 0) (forms0 l, List.replicate l.tables.length (List.replicate 3 0)) := by
+    simp [fcAt, sideBlocks]
+  have h2 : fcAt l 2 = l.pull.foldl (blockStep 1) (fcAt l 1) := by
+    simp [fcAt, sideBlocks, List.range_succ]
+  have h0 : fcAt l 0 = (forms0 l, List.replicate l.tables.length (List.replicate 3 0)) := by simp [fcAt]
+  simp only [spentTo, vbbParts, vbbP, List.take, List.sum_cons, List.sum_nil, h2, h1, h0, forms0, layoutsP,
+    busDepth]
+  omega
 
 /-! ## The cuts -/
 
@@ -995,6 +1013,7 @@ structure Mem (bc : Model.BytecodeRust) (bL wb bp : List Hole) (w : List E) (b c
     (regs .x22)
   count_len : m.getMem (spOf R0 + 0xd0#64) = BitVec.ofNat 64 l.count.length
   point_ptr : m.getMem (spOf R0 + 0x120#64) = m.getMem (spOf R0 + 0x2e0#64)
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ bp ++ eBuf (regs .x23) (regs .x18).toNat) (spentTo l bc 4)
   transcript : TranscriptAtH env m (R0 .x12) tm bs
   model : (memRun l).run t = some ((w, b, ct, pt, tv), tm)
@@ -1013,6 +1032,7 @@ structure Fin (bc : Model.BytecodeRust) (bL wb bp bm : List Hole) (M : Mid) (tf 
     (regs .x22)
   values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
   point_ptr : m.getMem (spOf R0 + 0x120#64) = m.getMem (spOf R0 + 0x2e0#64)
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ bp ++ eBuf (m.getMem (spOf R0 + 0x140#64)) (regs .x18).toNat ++ bm)
     (spentTo l bc 5)
   transcript : TranscriptAtH env m (R0 .x12) tf bs
@@ -1039,6 +1059,7 @@ structure Cl (bc : Model.BytecodeRust) (bL wb bp bm bk : List Hole) (M : Mid) (t
   blocks : BlocksIn l R0 m0 (regs .x21) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
     (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
   values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (clOwn bL wb bp bm bk R0 m) (spentTo l bc 10)
   transcript : TranscriptAtH env m (R0 .x12) tf bs
   model : (finRun l).run t = some (M, tf)
@@ -1063,6 +1084,7 @@ structure Bs (bc : Model.BytecodeRust) (bL wb bp bm bk : List Hole) (V : Bcv) (t
   blocks : BlocksIn l R0 m0 (m.getMem (spOf R0 + 0x18#64)) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
     (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
   values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (clOwn bL wb bp bm bk R0 m ++
     eBuf (m.getMem (spOf R0 + 0xb8#64)) (m.getMem (spOf R0 + 0xb0#64)).toNat) (spentTo l bc 11)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
@@ -1092,6 +1114,7 @@ structure Bp (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (V : Bcv)
   blocks : BlocksIn l R0 m0 (m.getMem (spOf R0 + 0x18#64)) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
     (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
   values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (bpOwn bL wb bp bm bk bb R0 m) (spentTo l bc 12)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : (bvRun l).run t = some (V, tb)
@@ -1112,6 +1135,7 @@ structure Chkd (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (V : Bc
   blocks : BlocksIn l R0 m0 (m.getMem (spOf R0 + 0x18#64)) (m.getMem (spOf R0 + 0x38#64)) (m.getMem (spOf R0 + 0x98#64))
     (m.getMem (spOf R0 + 0x108#64)) (m.getMem (spOf R0 + 0x90#64)) (regs .x22)
   values_len : m.getMem (spOf R0 + 0xf0#64) = 3#64
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (bpOwn bL wb bp bm bk bb R0 m) (spentTo l bc 14)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : (chkdRun l bc).run t = some (V, tb)
@@ -1295,7 +1319,8 @@ structure BOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : BlocksModel l bc t V tb fp0 fp1 k fs ts S (min S.tsel.length (sideBlocks l k).length) fn pr
 
-/-- **`SOut`, label 3395**: the three sides done (`x24 = 3`), the forms `fs` and the totals `ts` (four). -/
+/-- **`SOut`, label 3395**: the three sides done (`x24 = 3`), the forms `fs` and the totals `ts` (four); the records'
+iterator's end, `3` at `sp + 0x3c8`, which the drop at 3400 reads. -/
 structure SOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfm bt : List Hole) (V : Bcv)
     (tb : Model.TState) (fp0 fp1 : List E) (fs : List (List Form)) (ts : List E) : Prop where
   fr : Fr env live0 R0 m0 regs m
@@ -1304,6 +1329,8 @@ structure SOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfm bt
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m fs (fcAt l 3).2 bfm
   totals : TotalsAt R0 m ts bt ∧ m.getMem (spOf R0 + 0x390#64) = 4#64
+  layouts : LayoutsAt l (spOf R0) m bL
+  iter_end : m.getMem (spOf R0 + 0x3c8#64) = 3#64
   heap : HeapAt env live0 τ0 live m (sideOwn bL wb bp bm bk bb [] bfm bt R0 m) (spentTo l bc 20)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : SidesModel l bc t V tb fp0 fp1 3 fs ts
@@ -1318,6 +1345,7 @@ structure OkOut (bc : Model.BytecodeRust) (bL wb bm brs : List Hole) (V : Bcv) (
   result : BusResultAtH m (R0 .x10) r brs ∧ (∀ h ∈ brs, h ∈ live) ∧ brs.Nodup
   rest : EVecAtH m (spOf R0 + 0x2f0#64) (V.mid.mem.map Model.limbs) bm ∧
     BufLive live (m.getMem (spOf R0 + 0x140#64)) 3 (vcapOf R0 m) ∧ WeightsAt R0 m V.mid.w wb
+  layouts : LayoutsAt l (spOf R0) m bL
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ eBuf (m.getMem (spOf R0 + 0x140#64)) (vcapOf R0 m) ++ bm ++ brs)
     (spentTo l bc 20)
   transcript : TranscriptAtH env m (R0 .x12) tr bs

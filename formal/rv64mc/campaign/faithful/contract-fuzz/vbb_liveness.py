@@ -1,12 +1,13 @@
 # Liveness check of `verify_bus_balance`'s cut twins (`contracts/bus_b2_cuts.py`): for every cut label it computes,
 # from the template, the registers live there and the frame slots loaded before their next store, then runs the
-# constructed states of `fuzz_b2_cuts.py` with every twin wrapped so that its register and frame reads are recorded.
-# A live register or slot the twin never reads at that label is reported, unless `DEAD` lists it with the reason it
-# needs no field. The twins mirror `Cut.lean` field for field, so this is a check of the Lean statements too.
+# constructed states of `fuzz_b2_cuts.py` with every twin wrapped: on its first visits each live register and slot
+# is perturbed in turn and the twin rerun, and a word whose change no field notices is reported, unless `DEAD` lists
+# it with the reason it needs no field. A call reads the frame objects its frame-pointer arguments reach (`ARG`,
+# `OBJ`). The twins mirror `Cut.lean` field for field, so this is a check of the Lean statements too.
 # It refines `liveness.py`'s conservative rules (callees' arities, results written on every return, slots no path
 # has written yet, an auxiliary call-site cut needing only the callee's arguments) and prints, per cut, every word
 # those rules would call live that a refinement dropped, under the rule's name, for review.
-# Usage: `vbb_liveness.py [--only P,..] [--save-reads F] WORDS` or `vbb_liveness.py --reads F` (the twins' reads a
+# Usage: `vbb_liveness.py [--only P,..] [--save-reads F] WORDS` or `vbb_liveness.py --reads F` (the pinned words a
 # previous run saved); exit status 1 if anything is uncovered.
 import os, re, sys, json, struct, functools, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -235,6 +236,109 @@ def set_args(ins, i):
     return {'x%d' % (10 + int(k)) for k in re.findall(r'\ba(\d)=', row[1])}
 
 
+# A callee reads, through an argument holding `sp + c`, the bytes `ARG` declares for its argument `aK`, else those
+# `OBJ` declares for the object at `sp + c`, else `ESC`; and through every `sp + c'` stored in those bytes, likewise
+# (`liveness.py`'s `--arg`, `--obj`, `--frame`, `62ba749f6a`). A result the callee writes before reading (`OUT`,
+# `OK_OUT`, its `a0`) is not read.
+ARG = {('busLayout', 1): 8, ('doReserveAndHandleGlobal', 0): 24, ('sliceVecE_AsConcatE_Concat', 1): 48,
+       ('tryMapNeverShortCircuitCH2be087e3', 3): 32, ('«from»', 1): 96, ('dropGlueVecColumnClaim', 0): 24,
+       ('sliceRefSliceE_AsConcatE_Concat', 1): 32, ('rawVecColumnClaim_GrowOne', 0): 24, ('closure2', 1): 40,
+       ('form_AsSpecFromElem_FromElemGlobal', 1): 24, ('vecForm_AsSpecFromElem_FromElemGlobal', 1): 24,
+       ('asSpecFromIterNestedEMapH0a73a2e7_FromIter', 1): 24, ('asSpecFromIterNestedEMapHe708b3b5_FromIter', 1): 24,
+       ('addScaled', 0): 24, ('addScaled', 1): 24, ('form_Evaluate', 0): 24, ('sumChainIntoIterEIntoIterE', 0): 64,
+       ('rawVecE_GrowOne', 0): 24, ('dropGlueEnumerateIntoIteHf1b15719', 0): 256, ('memcpy', 1): 120,
+       ('dropGlueBusLayout', 0): 56}
+# Objects a pointer stored in an argument's bytes reaches: `Vec` headers, `E`s, the layouts.
+OBJ = {0x2d8: 24, 0x4c8: 16, 0x218: 56, 0x250: 56, 0x288: 56, 0x2c0: 24, 0x2f0: 24, 0x320: 16, 0x330: 16, 0x340: 16,
+       0x567: 1}
+
+
+def frames():
+    """Before each instruction, the registers and frame slots that hold `sp + c` on every path (`{name: c}`)."""
+    ins = listing()
+    st = [None] * len(ins)
+    st[0] = {}
+    work = [0]
+    while work:
+        i = work.pop()
+        e = dict(st[i])
+        x = ins[i]
+        m = re.match(r'Lopn \(set (x\d+) (.*)\)$', x)
+        ml = re.match(r'Lopn \(load (x\d+) d \w+ \(add x2 (0x[0-9a-f]+)\)\)', x)
+        ms = re.match(r'Lopn \(store (\w+) \(add x2 (0x[0-9a-f]+)\) (\S+)\)', x)
+        if m:
+            ma = re.fullmatch(r'\(add (x\d+) (0x[0-9a-f]+)\)', m[2])
+            v = (0 if ma[1] == 'x2' else e.get(ma[1])) if ma else None
+            if m[1] == 'x2':
+                pass
+            elif v is not None:
+                e[m[1]] = (v + int(ma[2], 16)) & ((1 << 64) - 1)
+            else:
+                e.pop(m[1], None)
+        elif ml:
+            v = e.get('m%#x' % int(ml[2], 16))
+            if v is None:
+                e.pop(ml[1], None)
+            else:
+                e[ml[1]] = v
+        elif x.startswith('Lopn (load'):
+            e.pop(re.match(r'Lopn \(load (x\d+)', x)[1], None)
+        elif ms:
+            k = 'm%#x' % (int(ms[2], 16) & ~7)
+            if ms[1] == 'd' and ms[3] in e:
+                e[k] = e[ms[3]]
+            else:
+                e.pop(k, None)
+        elif x.startswith('Lcall'):
+            for r in CALLER:
+                e.pop(r, None)
+        for j in step(x, i)[2]:
+            if j >= len(ins):
+                continue
+            old = st[j]
+            new = e if old is None else {k: v for k, v in old.items() if e.get(k) == v}
+            if new != old:
+                st[j] = new
+                work.append(j)
+    return st
+
+
+UNDECLARED = set()
+
+
+@functools.lru_cache(maxsize=None)
+def frame_reads():
+    """Per call, the frame slots the callee reads through its frame-pointer arguments."""
+    ins = listing()
+    st = frames()
+    out = {}
+    for i, x in enumerate(ins):
+        m = re.match(r'Lcall -> (\S+)', x)
+        if not m or m[1] in STOP or st[i] is None:
+            continue
+        f, e, rd, todo = m[1], st[i], set(), []
+        for r in sorted(set_args(ins, i)):
+            k = int(r[1:]) - 10
+            if r not in e or (k == 0 and (f in OUT or f in OK_OUT)):
+                continue
+            todo.append((e[r], ARG.get((f, k))))
+        seen = set()
+        while todo:
+            c, n = todo.pop()
+            if c >= FRAME or c in seen:
+                continue
+            seen.add(c)
+            if n is None and c not in OBJ:
+                UNDECLARED.add((i, f, c))
+            n = n or OBJ.get(c, ESC)
+            for o in range(c - c % 8, min(c + n, FRAME), 8):
+                rd.add('m%#x' % o)
+                if 'm%#x' % o in e:
+                    todo.append((e['m%#x' % o], None))
+        out[i] = rd
+    return out
+
+
 def liveness(arity=True, out=2, faint=True):
     """Live registers and slots before each instruction. Without `arity` a call reads all of `a0`..`a7`; with `out`
     `0` a call kills no slot, `1` only a total callee's result, `2` also a fallible one's on success; without `faint`
@@ -247,6 +351,8 @@ def liveness(arity=True, out=2, faint=True):
         m = re.match(r'Lcall -> (\S+)', s)
         if m and arity:
             info[i] = (set_args(ins, i) | {'x2'}, info[i][1], info[i][2])
+        if m:
+            info[i] = (info[i][0] | frame_reads().get(i, set()), info[i][1], info[i][2])
         if s.startswith('Lret') and arity:
             # `verify_bus_balance` returns nothing in `a0`, `a1`: its result is in the slot
             info[i] = (SAVED | {'x1'}, set(), [])
@@ -351,12 +457,37 @@ class RecX(list):
 
 READS = collections.defaultdict(lambda: (set(), set()))
 HITS = collections.Counter()
+# A live word counts as covered only when the twin pins it: changing it (each of `DELTAS`, xored in) makes some
+# field fail, on one of the cut's first `PIN_VISITS` visits where it held. A word the twin reads only to compute
+# something whose verdict it drops (an owned block list, a helper's other result) is not pinned.
+LIVEW = {}
+PINNED = collections.defaultdict(lambda: (set(), set()))
+PIN_VISITS = 2
+DELTAS = (1, 8)
+
+
+def snapshot():
+    return dict(BC.CALLS), {k: (dict(v.__dict__), collections.Counter(getattr(v, 'reached', {})))
+                            for k, v in BC.CALLS.items()}
+
+
+def restore(snap):
+    calls, st = snap
+    BC.CALLS.clear()
+    BC.CALLS.update(calls)
+    for k, (d, r) in st.items():
+        v = calls[k]
+        v.__dict__.clear()
+        v.__dict__.update(d)
+        if 'reached' in d:
+            v.reached = collections.Counter(r)
 
 
 def wrap(name, fn):
     def rec(cap):
         rx, rm = READS[name]
         sp = cap.x[2]
+        s0 = snapshot()
         orig_x, orig_peek = cap.x, cap.peek
         cap.x = RecX(orig_x, rx)
 
@@ -366,11 +497,40 @@ def wrap(name, fn):
             return orig_peek(a)
         cap.peek = peek
         try:
-            return fn(cap)
+            v0 = fn(cap)
         finally:
             cap.x = orig_x
             del cap.peek
-            HITS[name] += 1
+        if v0 is None and HITS[name] < PIN_VISITS and name in LIVEW:
+            s1 = snapshot()
+            pr, pm = PINNED[name]
+            rs, ms = LIVEW[name]
+            for kind, w in [('r', r) for r in sorted(rs)] + [('m', o) for o in sorted(ms)]:
+                for dl in DELTAS:
+                    restore(s0)
+                    if kind == 'r':
+                        old = cap.x[w]
+                        cap.x[w] = old ^ dl
+                    else:
+                        old = cap.peek(sp + w)
+                        cap.put_bytes(sp + w, struct.pack('<Q', old ^ dl))
+                    try:
+                        v = fn(cap)
+                    except Exception as ex:
+                        v = 'raised %r' % ex
+                    finally:
+                        if kind == 'r':
+                            cap.x[w] = old
+                        else:
+                            cap.put_bytes(sp + w, struct.pack('<Q', old))
+                    if v is not None:
+                        (pr if kind == 'r' else pm).add(w)
+                        break
+            restore(s1)
+            print('pinned %s visit %d: %d of %d words' % (name, HITS[name] + 1, len(pr) + len(pm), len(rs) + len(ms)),
+                  file=sys.stderr, flush=True)
+        HITS[name] += 1
+        return v0
     return rec
 
 
@@ -390,22 +550,27 @@ def main():
         d = open(a[0], 'rb').read()
         words = list(struct.unpack('<%dQ' % (len(d) // 8), d))
     labels = {}
+    ins = listing()
+    assert ins[0] == 'Lopn (set x2 (add x2 0xfffffffffffffa30))' and FRAME <= 0x5d0, 'the frame is sp .. sp + 0x5d0'
+    starts = part_starts()
+    live, wr = liveness(), written()
     for n, (mod, lab, fn) in list(BC.CUTS.items()):
-        labels[n] = (lab - BC.ENTRY) // 4
+        labels[n] = L = (lab - BC.ENTRY) // 4
+        rs, ms = live_at(live, L, wr)
+        args = call_args(L)
+        if args is not None and not (L in starts or L + 1 in starts):
+            rs, ms = rs & args, set()
+        LIVEW[n] = (rs, ms)
         capture.CUTS[n] = BC.CUTS[n] = (mod, lab, wrap(n, fn))
     if cached:
         for n, (rx, rm, h) in json.load(open(cached)).items():
-            READS[n] = (set(rx), set(rm))
+            PINNED[n] = (set(rx), set(rm))
             HITS[n] = h
     else:
         for p in [p for p in FZ.PATCHES if only is None or p in only]:
             FZ.run((p, words, []))
     if save:
-        json.dump({n: (sorted(READS[n][0]), sorted(READS[n][1]), HITS[n]) for n in BC.CUTS}, open(save, 'w'))
-    ins = listing()
-    assert ins[0] == 'Lopn (set x2 (add x2 0xfffffffffffffa30))' and FRAME <= 0x5d0, 'the frame is sp .. sp + 0x5d0'
-    starts = part_starts()
-    live, wr = liveness(), written()
+        json.dump({n: (sorted(PINNED[n][0]), sorted(PINNED[n][1]), HITS[n]) for n in BC.CUTS}, open(save, 'w'))
     cons, ar = liveness(False, 0, False), liveness(True, 0, False)
     to, ou = liveness(True, 1, False), liveness(True, 2, False)
     bad = 0
@@ -428,7 +593,7 @@ def main():
         if kind == 'auxiliary':
             drops.append(('call-cut', ['x%d' % r for r in sorted(rs - args)] + ['%#x' % o for o in sorted(ms)]))
             rs, ms = rs & args, set()
-        rx, rm = READS[n]
+        rx, rm = PINNED[n]
         dead = dict(DEAD['*'], **DEAD.get(n, {}))
         miss_r = sorted(r for r in rs if r not in rx and 'x%d' % r not in dead)
         miss_m = sorted(o for o in ms if o not in rm and '%#x' % o not in dead)
@@ -454,8 +619,12 @@ def main():
         print('    %s (calls %s): %s' % ('test at %d' % k if isinstance(k, int) else k, ' '.join(map(str, sites)), why))
     for i, j, w in eb:
         print('    UNJUSTIFIED: the call at %d, its failure path at %d: %s' % (i, j, w))
-    print('summary: %d cuts, %d not ok; %d unjustified failure-path reads' % (len(BC.CUTS), bad, len(eb)))
-    sys.exit(1 if bad or eb else 0)
+    for i, f, c in sorted(UNDECLARED):
+        print('    UNDECLARED: the call at %d (%s) reads through `sp + %#x`, no size declared (`ARG`, `OBJ`)' % (
+            i, f, c))
+    print('summary: %d cuts, %d not ok; %d unjustified failure-path reads; %d undeclared frame reads' % (
+        len(BC.CUTS), bad, len(eb), len(UNDECLARED)))
+    sys.exit(1 if bad or eb or UNDECLARED else 0)
 
 
 if __name__ == '__main__':

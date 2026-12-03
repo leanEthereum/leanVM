@@ -36,7 +36,7 @@ ok   1778 -> 1843: parts y; prefix 7 to 8: y
 ok   1843 -> 1946: parts ml ml ml vals; prefix 8 to 12: vals ml ml ml
 ok   1946 ->  686: parts concat; prefix 12 to 13: concat
 after the GKR (frame facts from callee posts):
-    after 2232: `ClaimsFromPost`: `ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: ..)` (length 2 at `sp + 0x318`); capacity 2 at `sp + 0x308` only through `BufH` (`bf.size = alignSize (48 cap)`) and `ClaimsFromC`'s drift `alignSize 96`, not a conjunct of its own
+    after 2232: `ClaimsFromPost`: `ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: ..)` (length 2 at `sp + 0x318`); capacity 2 at `sp + 0x308` by `m'.getMem (regs .x10 + Vec.cap) = 2#64` (`45392969d4`)
     after 2474: `GrowOneSpecT`: the new capacity `max (2 * hdrCap regs m) 4` (at least 4 at `sp + 0x308`)
     after 2479: `GrowOneSpecT`: as 2474
 ok   2071 -> 2121: parts -; prefix 4 to 4: -

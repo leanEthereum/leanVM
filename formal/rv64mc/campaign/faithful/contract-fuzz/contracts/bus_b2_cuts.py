@@ -473,7 +473,7 @@ def layout_at_h(cap, a, fl, blocks):
 
 def layouts_fields(cap, s):
     lo = s.lo
-    fl = [0, lo['log_memory'], lo['log_bytecode']]
+    fl = [0, lo['log_memory'] + (1 if cut_mut('layouts') else 0), lo['log_bytecode']]
     bl = []
     ok = True
     for off, fl_, blocks in ((0x218, fl, lo['push']), (0x250, fl, lo['pull']), (0x288, [], lo['count'])):
@@ -1224,6 +1224,7 @@ def cut_mem(cap):
         ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == mstep('mem', s.R.count)), ('tr', x[9] == s.ta),
         blocks_in(s, x[21], x[19], x[20], p(s.sp + 0x108), x[24], x[22]),
         ('count_len', p(s.sp + 0xd0) == len(s.lo['count'])), ('point_ptr', p(s.sp + 0x120) == p(s.sp + 0x2e0))] +
+        layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'mem', (x[23], x[18])), spent_to(s, 4)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_gkr)), ('model', True)])
 
@@ -1240,6 +1241,7 @@ def cut_fin(cap):
         ('mf', (x[23], x[8]) == mstep('fin', s.R.memory_final)), ('bf', (x[12], x[11]) == tuple(s.R.bytecode_final)),
         blocks_in(s, x[21], x[19], x[20], cap.peek(s.sp + 0x108), x[24], x[22]),
         ('values_len', cap.peek(s.sp + 0xf0) == 3), ('point_ptr', cap.peek(s.sp + 0x120) == cap.peek(s.sp + 0x2e0))] +
+        layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'fin', (cap.peek(s.sp + 0x140), x[18])), spent_to(s, 5)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
 
@@ -1292,7 +1294,8 @@ def cut_cl(cap):
         ('point_ptr', x[8] == p(sp + 0x2e0)), ('lb', x[24] == s.lo['log_bytecode']),
         blocks_in(s, x[21], p(sp + 0x38), p(sp + 0x98), p(sp + 0x108), p(sp + 0x90), x[22]),
         ('values_len', p(sp + 0xf0) == 3)] +
-                 heap_fields(cap, s, post_own(cap, s, 'cl', vals_c(cap, s)), spent_to(s, 10)) + [
+                 layouts_fields(cap, s)[0] +
+        heap_fields(cap, s, post_own(cap, s, 'cl', vals_c(cap, s)), spent_to(s, 10)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
 
 
@@ -1338,6 +1341,7 @@ def cut_bs(cap):
                  slot_point_fields(cap, s) + [
         ('sc_claim', (x[19], x[18]) == mstep('bs', s.R.sc_claim)), ('bv', (x[27], x[25]) == tuple(s.R.bvalue)),
         ('point_ptr', x[8] == p(s.sp + 0x2e0)), ('slot_len', x[9] == 4), ('tr', x[20] == s.ta)] + late_fields(cap, s) +
+        layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'bs', vals_c(cap, s)), spent_to(s, 11)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
@@ -1357,6 +1361,7 @@ def cut_bp(cap):
         ('bpoint', evec_at(cap, s.sp + 0x350, bp) and p(s.sp + 0x350) == len(bp)),
         ('sc_claim', (x[19], x[18]) == tuple(R.sc_claim)), ('bv', (x[27], x[25]) == tuple(R.bvalue)),
         ('slot_len', x[9] == 4), ('tr', x[20] == s.ta), ('mf_lo', x[24] == x[23])] + late_fields(cap, s) +
+        layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 12)) + [
         ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
 
@@ -1393,7 +1398,8 @@ def cut_chkd(cap):
                  memory_fields(cap, s) + claims_fields(cap, s) + fin_fields(cap, s) + share_fields(cap, s) +
                  slot_point_fields(cap, s) + bpoint_fields(cap, s) + [('mf_lo', x[24] == x[23])] +
                  late_fields(cap, s) +
-                 heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 14)) + [
+                 layouts_fields(cap, s)[0] +
+        heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 14)) + [
         ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
 
 
@@ -1827,7 +1833,8 @@ def cut_sout(cap):
     tot = s.R.totals if not cut_mut('sout') else s.R.totals[::-1]
     return check('SOut', s, fr_fields(cap, s) + side_fields(cap, s) + [('side', x[24] == 3)] + rest_fields(cap, s) +
                  forms_fields(cap, s, s.R.forms, fc[1]) + [
-        ('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == 4)] +
+        ('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == 4)] + layouts_fields(cap, s)[0] + [
+        ('iter_end', cap.peek(s.sp + 0x3c8) == 3 + (1 if cut_mut('iter') else 0))] +
         heap_fields(cap, s, side_own(cap, s, 3), spent_to(s, 20)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
 
@@ -1851,7 +1858,7 @@ def cut_ok_out(cap):
         ('alloc', cap.x[26] == ALLOC and cap.x[27] == ALLOC + 8 and p(s.sp + 0x150) == ALLOC + 8),
         ('result', got == want and all(b in lv for b in bs) and len(set(bs)) == len(bs)),
         ('rest', evec_at(cap, s.sp + 0x2f0, s.R.memory) and buf_live(cap, p(s.sp + 0x140), 3, p(s.sp + 0xc0)) and
-         weights_fields(cap, s)[0][1])] + heap_fields(cap, s, own, spent_to(s, 20)) + [
+         weights_fields(cap, s)[0][1])] + layouts_fields(cap, s)[0] + heap_fields(cap, s, own, spent_to(s, 20)) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_out)), ('model', True)])
 
 
@@ -1859,7 +1866,8 @@ CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cu
                  'cut-trymap', 'cut-claim', 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw',
                  'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
                  'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',
-                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw']
+                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw',
+                 'cut-iter', 'cut-layouts']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-smp-a': (MOD, lab(269), cut_smp(269)), 'vbb-smp-b': (MOD, lab(380), cut_smp(380)),
         'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-smp-1': (MOD, lab(284), cut_smp(284)),

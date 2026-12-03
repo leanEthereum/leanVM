@@ -320,3 +320,91 @@ Audit of `vbb_liveness.py` and its log (51 cuts, 12 not ok, all post-GKR; 0 unju
 2. Minor: `out_slots` should stop at any write of `x10` and at branch targets; say in the map that `arity` trusts section 7 and that the check is of reads.
 3. Minor: write `0 < depth`'s discharge route in the map.
 4. For the post-GKR round: the totality of the `OUT` callees' posts; the call cuts at 2747, 3015, 3254; `from_elem<Form>` at 2741 passes no `a2`.
+
+## Round 5 (commit `b21ea89559`, `formal/rv64mc-faithful-wb2`)
+
+Reviewed the committed tree at `b21ea89559` (t12's head is now the merge `77848a82b1`, which does not touch `ProofF/Bus`). `lake build --no-build` reports `VerifyBusBalance.Cut` up to date. Nothing edited; one scratch Lean probe, removed.
+
+**Verdict: accept after fixes.** Two statement gaps (R5-1, R5-2) and one tool gap that hid them (R5-3). R4-1 is closed. The budgets after the GKR, the excluded edges, the boundary cuts and BOut's over-charge are sound.
+
+### (1) R4-1: closed
+
+`layerParts` (`Cut.lean:630`) now lists child 0's `collectP` before the children's `Vec`; `Ch1` charges prefix 3 (`:707`), `Chk` 6. The twin's `layer_parts` and the map agree. `vbb_allocs.py`'s walk gives `766 -> 851: collect` and `851 -> 937: collect collect vec`, matching my reading of the listing.
+
+### R5-1 (major): `LayoutsAt` is missing at `Mem`, `Fin`, `Cl`, `Bs`, `Bp`, `Chkd`, `SOut` and `OkOut`
+
+`Cut.lean:983` (`Mem`), `:1005`, `:1030`, `:1049`, `:1077`, `:1101`, `:1299` (`SOut`), `:1313` (`OkOut`). Each of these owns `bL` in its heap but has no `layouts : LayoutsAt l (spOf R0) m bL` field; only `SInv`, `BInv`, `BOut`, `AsForm`, `Pw`, `EvCall` and `ErrCommon` have it. The three `BusLayout`s are on vbb's own frame (`sp + 0x218`, `0x250`, `0x288`), inside the write set, so `FrameW` gives nothing about them.
+
+Scenarios, all sufficiency (the statements are true, the layouts are untouched):
+- `Chkd` (2668) to `SInv 0` (2797): `SInv.layouts` is asked and no field of `Chkd` gives it.
+- `OkOut` (3448) to the return: 3484, 3487, 3490 call `dropGlueBusLayout` on `sp + 0x288`, `0x250`, `0x218`; its `Pre` needs the layout at that address owning its blocks. `SOut` to `OkOut` must carry it too.
+- Every `Err` path of the parts from `Mem` to `Bp` (2133, 2187, 2309, 2328, 2344, 2452 failing, then the frees through 3511, 3523, 2362, 2366, 2379) ends at `ErrG`/`ErrG2`, whose `ErrCommon.layouts` is asked.
+
+Why the checks passed: the twin reads the layouts' words at these cuts only to compute `own` (`post_own` calls `layouts_fields` and drops its verdict, `bus_b2_cuts.py:1157`), so `vbb_liveness.py` sees the slots read; and `dropGlueBusLayout` reads them through a pointer, which the tool does not count at all (R5-3).
+
+Fix: add `layouts : LayoutsAt l (spOf R0) m bL` to the eight cuts (or to `PostHd` and to `SOut`, `OkOut`), and the twin's `layouts` check (the first component of `layouts_fields`).
+
+### R5-2 (major, one conjunct): `SOut` does not state the records iterator's end, which 3400 reads
+
+`Cut.lean:1299`. After `SOut` the code writes `3` to `sp + 0x3c0` (3396) and calls `dropGlueEnumerateIntoIte` on `sp + 0x3c0` (3400). `array::IntoIter<Side, 3>` keeps `alive.start` at `sp + 0x3c0` and `alive.end` at `sp + 0x3c8` (written at 2750, 2751); the drop frees the records from start to end. `RecordsAt` states `sp + 0x3c8 = 3` at `SInv` and in the block loop, but `SOut` has no `records` field, so the drop's `Pre` (start = end, nothing to free) cannot be discharged. Fix: `m.getMem (spOf R0 + 0x3c8#64) = 3#64` in `SOut` (or `RecordsAt .. 3 []`), and in the twin.
+
+### R5-3 (major for the tool, rule 17): `vbb_liveness.py` does not count what a callee reads through a frame pointer
+
+`vbb_liveness.py`'s `step` gives a call only its argument registers as uses. A frame object passed as `sp + c` and read by the callee is never live for it: the layouts at 3484 to 3490, the iterator at 3400, the claims' `Vec` at 2364, the block's form at 3015 and 3254, closure 2's environment at 2698 and 2716. L's `liveness.py` (`62ba749f6a`) has this rule (`--frame`, `--arg`, `--obj`: a call reads the declared bytes through each frame-pointer argument). Together with "a twin's read counts even when its verdict is dropped", this is how R5-1 and R5-2 passed with `0 not ok`. I checked the other pointer-read objects by hand and they are stated where a cut separates the write from the call (`ClaimsAt` at `Cl`, `Bs`, `Bp`; `FormAtH` at `sp + 0x520` in `AsForm`, `Pw`, `EvCall`; the records through `RecordsAt`); the rest are built inside the calling part.
+
+Fix: give `step` the callee's frame reads (L's `--arg`/`--obj` table, or reuse L's tool with `--frame`), and record a twin read only when it reaches a returned check.
+
+Rule 17 otherwise, checked against the Lean directly (my script: B's refined live sets against the registers and `sp` offsets each structure names through its definitions): at all 14 cuts every live register is a field, and every live slot is named or is the second or third word of a `Vec` a structural predicate covers (`WeightsAt` 0x2c0, the point 0x2d8, `MemAt` 0x2f0, `ClaimsAt` 0x308, `BpAt` 0x350, `TotalsAt` 0x390, `FormsAt` 0x3a8, `FormAtH` 0x520), except the layouts of R5-1.
+
+### (2) `vbb_allocs.py` and its excluded edges
+
+The walk is sound for what it checks (multisets of parts per edge; `over` only where the path allocates a subset). Each exclusion against its conjunct:
+- 785, 797, 810, 882 (word 0 against `2^64 - 2`): justified. `NextScalarsC'`'s `some` arm states `m'.getMem (regs .x10 + Vec.cap) = collectCap n` and its `none` arm `ResultVecEAt .. none []` (word 0 is `2^64 - 1`); `collectCap` is a small power of two.
+- 829 to 831, 921 to 923: justified by the `none` arm's word 1 (`StreamExhausted`, 2) with `Sc.held` (`x24 = 2^64 - 1`) and `Ch1.held` (`x22`).
+- 1863 to 1864, 1908 to 1932: justified by `MlCall.mle_len` only together with F4's `MultilinearEvalEC`, which is not on this branch. Owed.
+- 2245 to 2246: not justified at `b21ea89559` (see (5)).
+- The second grow (2274 to 2477): justified by `GrowOneSpecT`'s new capacity `max (2 cap) 4` against the length 3.
+All three `NextScalarsC'` exclusions rest on a `Pending` hypothesis.
+
+### (3) The post-GKR cuts
+
+- Truth: the capture on 9901 and the constructed run hold every cut (147 visits of `BInv`, `AsForm`, `Pw`, `EvCall`; 3 of `SInv`, `BOut`; 1 of the others), 0 failures; `cut-asf` and `cut-evw` fail 147 times each on `AsForm: part` and `EvCall: weight`.
+- Saved registers: every cut has `Fr` (`Saved`).
+- `Err` exits: the post-GKR `Err` paths have no cut of their own and need none (loop-free, they end at `ErrG2`); the words their frees read are stated (`sp + 0x150`, `BpAt`, `SlotAt`, `ClaimsAt`, `MemAt`, `Kept`'s values and point), apart from R5-1. All sizes come from the capacity words the same predicates state.
+- Budgets: `spentTo`'s prefixes 4, 5, 10, 11, 12, 14, 17 match the parts between the cuts. In the loops: `SInv k` (17 + k) to `BInv 0` charges the selectors and `shifted`, leaving `blocksP` and the totals' 64, which is `BInv`'s form; `BInv j` to `AsForm` charges `(blockBuildP b).1` and `blocksP = (blockBuildP b).1 + asFormP`; `AsForm` to `Pw` charges `addScaledP`, leaving `blocksP` from `j + 1`; `Pw`, `EvCall`, `BInv (j + 1)` agree; `SInv 2` to `SOut` is `spentTo 20`. `asFormP` is in allocation order.
+- Owed lemmas (minor): `spentTo l bc 4 = gkrTop l` (holds up to associativity, my probe reduced it to an `omega` goal) for `GkrOut` to `Mem`, and `spentTo l bc 20 ≤ vbbP l bc` for `OkOut` to the `Post` (not stated; `simp` alone timed out on it, it needs `fcAt` unfolded against `vbbP`'s `fc1`, `fc2`). State both beside `vbbPSplit`, as `layerParts_sum` is.
+- Minor: `AsForm.pre` is `∃ own τ, AddScaledPre ..`. `τ` is unused by `AddScaledPre`, but `own` is the target form's blocks, and `AddScaledPost` returns `live.diff own`; to rebuild `Pw`'s `perm` and `FormsAt` the proof must identify `own` inside `bfm`. Say so in the cut (`own` a sublist of `bfm`) or note the lemma it needs.
+
+### (4) B's flags
+
+- Totality of the `OUT` callees' posts: the out-kill rule needs only that the callee does not read its result slot before writing it; all the listed contracts are `ContractTH`, or `ContractXTH` whose failing return is a stop (`TryMapC`, `FrameworkC`). I read `TryMapPost` (both claims, 96 bytes), `ClaimPost` (48), `FrameworkPost` (the `Vec` and its capacity 3). A word a post left unstated would stop the caller's proof, not hide a cut omission.
+- 3015 and 3254 as boundaries, 2747 auxiliary: right. Parts B33 and B35 end at the call, B34 and B36 start after it, and `AsForm` and `EvCall` carry the full loop state (`x8`, `x23`, `x25`, `x9`, `x20` and the frame). 2747 is inside B31 (2668 to 2796).
+- Rule 18: the allocator invariant is its own field everywhere (`HeapAt.allocator`, `LHeap.allocator`, the four loop cuts). The map's sentence "no cut states the Model's `Fail` unreachable" is inexact: `ErrCommon.model` (`Cut.lean:842`) is `run t = none ∧ ¬ VerifyBusBalanceFail l bc t`, an `Err`-side Model fact inside every `Err` cut. It is a field of its own, like the budgets; but a field of the structure the part must establish is not deletable later without restating the cut. If rule 18 means deletable, the budget and `ErrCommon.model` want to be separate predicates over the same cut; that is a decision for the coordinator, not a defect of this commit.
+
+### (5) `ClaimsFromPost`'s capacity
+
+Not in `b21ea89559` or `77848a82b1`: owed. The working copy has it uncommitted (`Bus/ClaimsFrom/Defs.lean`, `m'.getMem (regs .x10 + Vec.cap) = 2#64` in `ClaimsFromPost`, and a 6-line change in `ClaimsFrom.lean`). The conjunct is the right one: `Cl`'s `ClaimsAt` (capacity 4) and prefix 10 need exactly one grow, from 2 to 4, at the first push. The map's alternative route (through `BufH` and the drift) does not give it: a drift bounds the top, not the block's size. Review the commit when it lands (the proof and a fuzz log; `run_capture_b1_claims_cap_9741.log` is untracked).
+
+### (6) `BOut`'s over-charge on sides 1 and 2
+
+Safe and usable. `BOut k` states `spentTo (18 + k) - 64`, derivable from `Pw` or `BInv` (`τ + blocksP .. + 64 ≤ spentTo (18 + k)`), and the subtraction does not truncate (`sideP` contains the 64). On side 0 the grow at 3391 spends the 64 and gives `SInv 1` exactly; on sides 1 and 2 the grow branch is refutable (`TotalsAt`: capacity 4 when `ts ≠ []`, and `|ts| = k < 4` from `sidesTo`), so `SInv (k + 1)` and `SOut` hold with 64 to spare. `vbbP` is an upper bound by its docstring, so the slack costs nothing.
+
+### List
+
+1. R5-1 (major): `layouts : LayoutsAt` in `Mem`, `Fin`, `Cl`, `Bs`, `Bp`, `Chkd`, `SOut`, `OkOut`; twin check.
+2. R5-2 (major): `sp + 0x3c8 = 3` in `SOut`; twin check.
+3. R5-3 (major, tool): callee reads through frame pointers in `vbb_liveness.py`; do not count reads whose verdict is dropped. Rerun.
+4. Owed: `ClaimsFromPost`'s capacity (uncommitted in t12); F4's `MultilinearEvalEC`; `NextScalarsC'` (Pending).
+5. Minor: the two `spentTo` lemmas; `AsForm.pre`'s `own`; the map's rule-18 sentence.
+
+Not checked: the 9901 capture beyond the reach counts; the callee contracts still to be written (`dropGlueBusLayout`, `dropGlueEnumerateIntoIter`, `dropGlueVecColumnClaim`), whose `Pre`s R5-1 and R5-2 anticipate; L's `liveness.py` was read for its rules, not run on this template (its `--cuts` mode does not parse this file's `spOf R0 + c` spelling).
+
+### Round 5 addendum: `45392969d4` (`ClaimsFromPost` pins the capacity)
+
+This replaces "owed" in (5) and the 2245 to 2246 line in (2).
+
+- Statement: `ClaimsFromPost` gains `m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 2#64` (`Bus/ClaimsFrom/Defs.lean`), the same form as `FrameworkPost`'s and `NextScalarsC'`'s capacity conjuncts. `ClaimsFromPre`, `ClaimsFromOut` and the drift are unchanged, and the contract has no other user in `Rv64mcFaithful` yet, so nothing else moves.
+- Against the code: the template's last three stores before `ret` write the pointer at `a0 + 8` and one register at `a0 + 0` and `a0 + 16`, which the proof's `fin` models as `2` at both. Capacity 2 is the header store, not an inference.
+- Proof: `ClaimsFrom.run` closes the new goal from `fin` by two `getMem_setMem` rewrites; `lake build --no-build Rv64mcFaithful.ProofF.Bus.ClaimsFrom` is up to date on the committed file, and `#print axioms ClaimsFrom.total_image` gives `propext, Classical.choice, Quot.sound`.
+- Fuzz: the capture on 9741 holds 23 calls with 0 failures; `b1-claims-cap` fails 3 of 3 calls on `capacity`; `fuzz_b1 claims_from` passes 847 and `cap-off` fails 126 on `capacity`.
+- The excluded edge: 2245 to 2246 is now justified by this conjunct (length 2 from `ColumnClaimsAtH`, capacity 2 from the new word, so the first `push` grows, to 4 by `GrowOneSpecT`). Minor, stale text: the commit did not update what cites it. `vbb_allocs.py`'s `AFTER_WHY[2232]`, `run_vbb_allocs.log` line 39, the map's row for 2245 to 2246 (section 9, still "(open)") and its open-items line still say the capacity follows "only through `BufH` and the drift, not a conjunct of its own". Update the three and regenerate the log.

@@ -68,8 +68,7 @@ GE4 = 'cap >= 4'
 AFTER = {2232: {0x308: 2, 0x318: 2}, 2474: {0x308: GE4}, 2479: {0x308: GE4}}
 AFTER_WHY = {2232: ('`ClaimsFromPost`: `ColumnClaimsAtH m\' (regs .x10) [c0, c1] (bf :: ..)` (length 2 at '
                     '`sp + 0x318`); '
-                    'capacity 2 at `sp + 0x308` only through `BufH` (`bf.size = alignSize (48 cap)`) and '
-                    '`ClaimsFromC`\'s drift `alignSize 96`, not a conjunct of its own'),
+                    'capacity 2 at `sp + 0x308` by `m\'.getMem (regs .x10 + Vec.cap) = 2#64` (`45392969d4`)'),
              2474: '`GrowOneSpecT`: the new capacity `max (2 * hdrCap regs m) 4` (at least 4 at `sp + 0x308`)',
              2479: '`GrowOneSpecT`: as 2474'}
 WIDEN = 64
