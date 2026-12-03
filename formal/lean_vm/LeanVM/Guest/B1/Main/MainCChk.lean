@@ -39,10 +39,10 @@ noncomputable def mFlatE : List Stmt := mFlat
 /-- `main`'s stores: the byte table, the own DA digest (both branches), the first running count,
 the leaf's deferred claim. -/
 def mStoresL : List Atom :=
-  (List.range 256).map (fun v => .load (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v) ++
-    [.load (.n (val% «main» "s50.t.s1#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s50.t.s1#0[1]")) (.n (val% «main» "own_da")) 1, .load (.n (val% «main» "s50.e.s0#0")) (.n (val% «main» "own_da")) 0,
+  (List.range 256).map (fun v => Atom.load (.n ((val% «main» "s43.u0.s0#0") + v)) (.n (val% «main» "byte_bits")) v) ++
+    [Atom.load (.n (val% «main» "s50.t.s1#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s50.t.s1#0[1]")) (.n (val% «main» "own_da")) 1, .load (.n (val% «main» "s50.e.s0#0")) (.n (val% «main» "own_da")) 0,
       .load (.n (val% «main» "s50.e.s1#0")) (.n (val% «main» "own_da")) 1, .load (.n (val% «main» "s55#0")) (.n (val% «main» "written")) 0] ++
-    (List.range 23).map (fun k => .load (.n ((val% «main» "s63.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++ [.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23]
+    (List.range 23).map (fun k => Atom.load (.n ((val% «main» "s63.t.s1.u0.s0#0") + k)) (.n (val% «main» "defer_stmt")) k) ++ [Atom.load (.n (val% «main» "leaf_value")) (.n (val% «main» "defer_stmt")) 23]
 
 /-- `main`'s loads, by their words' numbers: the five reads, then the stores. -/
 def mLoadOk (d p o : ℕ) : Bool :=
@@ -106,7 +106,7 @@ def mOrcStmts : List Stmt :=
 
 /-- The atoms defining `main`'s words the proof reads. -/
 def mDefAtoms : List Atom :=
-  [.mul (.n (val% «main» "lx_slots_g")) (.n (val% «main» "meta[0]")) (.n (val% «main» "meta[1]")), .mul (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "meta[3]")) (.n (val% «main» "meta[4]")), .mul (.n (val% «main» "n_total_g")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")),
+  [Atom.mul (.n (val% «main» "lx_slots_g")) (.n (val% «main» "meta[0]")) (.n (val% «main» "meta[1]")), .mul (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "meta[3]")) (.n (val% «main» "meta[4]")), .mul (.n (val% «main» "n_total_g")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")),
     .mul (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lx_slots_g")), .mul (.n (val% «main» "lx_table_size")) (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_table_size~0")),
     .mul (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")), .mul (.n (val% «main» "lean_sphincs_table_size")) (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_table_size~0")), .mul (.n (val% «main» "sp_cover")) (.n (val% «main» "cover")) (.n (val% «main» "lx_slots_g")),
     .const (.n (val% «main» "s38#0")) (word 1 0), .add (.n (val% «main» "s38#1")) (.n (val% «main» "s38#0")) (.n (val% «main» "meta[1]")), .const (.n (val% «main» "s38#2")) (word 1 0),
@@ -132,7 +132,7 @@ def mDefAtoms : List Atom :=
     .const (.n (val% «main» "s16#0")) (word 65536 0), .const (.n (val% «main» "s17#0")) (word 2 0),
     .load (.n (val% «main» "s57#1")) (.n (val% «main» "s57#0")) 0, .load (.n (val% «main» "own_0~2")) (.n (val% «main» "da")) 0, .load (.n (val% «main» "own_0~3")) (.n (val% «main» "da")) 1,
     .load (.n (val% «main» "s66#1")) (.n (val% «main» "s66#0")) 0, .load (.n (val% «main» "s67#1")) (.n (val% «main» "s67#0")) 0] ++
-  (List.range 51).map fun j => .const (.n ((val% «main» "lx_tags[0]") + j)) (word (lxTagVals.getD j 0) 0)
+  (List.range 51).map fun j => Atom.const (.n ((val% «main» "lx_tags[0]") + j)) (word (lxTagVals.getD j 0) 0)
 
 end
 end LeanVM.Guest.B1.Main

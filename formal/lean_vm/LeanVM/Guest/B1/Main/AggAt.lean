@@ -217,11 +217,11 @@ theorem aggP_calls : aggP.filterMap Main.Stmt.callS =
 `defer_stmt`, its last row, record and weight, the point and `bc_point1`, the nonce, the inlined
 grind's table reads. -/
 def aggLoadSet : List (V × ℕ) :=
-  (List.range 13).map (fun i => (.n (val% «aggregate_claims» "absorb"), i)) ++ [(.n (val% «aggregate_claims» "bc_chain"), 0), (.n (val% «aggregate_claims» "bc_chain"), 1)] ++
-    [(.n (val% «aggregate_claims» "bc_wsum"), 0)] ++ (List.range 24).map (fun k => (.n (val% «aggregate_claims» "defer_stmt"), k)) ++
-    (List.range 13).map (fun k => (.n (val% «aggregate_claims» "absorbed"), k)) ++ [(.n (val% «aggregate_claims» "bc_end"), 1)] ++
-    [(.n (val% «aggregate_claims» "s32#0"), 0)] ++ (List.range 23).map (fun k => (.n (val% «aggregate_claims» "bc_point"), k)) ++
-    (List.range 23).map (fun k => (.n (val% «aggregate_claims» "bc_point1"), k)) ++ [(.n (val% «aggregate_claims» "bc_msgs"), 0)] ++
+  (List.range 13).map (fun i => (V.n (val% «aggregate_claims» "absorb"), i)) ++ [(V.n (val% «aggregate_claims» "bc_chain"), 0), (V.n (val% «aggregate_claims» "bc_chain"), 1)] ++
+    [(V.n (val% «aggregate_claims» "bc_wsum"), 0)] ++ (List.range 24).map (fun k => (V.n (val% «aggregate_claims» "defer_stmt"), k)) ++
+    (List.range 13).map (fun k => (V.n (val% «aggregate_claims» "absorbed"), k)) ++ [(V.n (val% «aggregate_claims» "bc_end"), 1)] ++
+    [(V.n (val% «aggregate_claims» "s32#0"), 0)] ++ (List.range 23).map (fun k => (V.n (val% «aggregate_claims» "bc_point"), k)) ++
+    (List.range 23).map (fun k => (V.n (val% «aggregate_claims» "bc_point1"), k)) ++ [(V.n (val% «aggregate_claims» "bc_msgs"), 0)] ++
     (gcPtrs 2 aggGo).map fun p => (p, 0)
 
 set_option maxRecDepth 100000 in
