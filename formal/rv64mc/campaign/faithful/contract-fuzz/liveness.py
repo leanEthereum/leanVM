@@ -13,7 +13,9 @@
 #       --saved LO:HI     the spill slots, which the cut's frame predicate states
 #       --reg R,..        the register files' names (`R .xN`; default `r`)
 #       --state M,..      the states' names a structural predicate is applied to (default `M`)
-#       --base B,..       slot bases at the current `sp` (`getMem (B 0xOFF)`; default `X.at_`)
+#       --base B,..       slot bases at the current `sp`, as `getMem (B 0xOFF)` or `getMem (B + C#64)` (default
+#                         `X.at_`; B's vbb cuts: `--base 'spOf R0' --reg R,r`, where `spOf R0 = R0 .x2 - 0x5d0`
+#                         is the `sp` after the prologue)
 #       --top T,..        slot bases at the entry's `sp` (`getMem (T + C#64)`, `C` mod 2^64 signed; default none)
 #   python3 -I liveness.py --selftest      checks the tool on small listings
 #
@@ -417,7 +419,7 @@ def _signed(c):
 
 def mentions(name, ds, seen, sp=SPELL):
     """The registers and slots def `name` states the content of, through the defs it names: `R .xN` for `R` among
-    `sp['reg']`; `getMem (B 0xOFF)` (`B` among `sp['base']`, an offset from the current `sp`) or `getMem (T + C#64)`
+    `sp['reg']`; `getMem (B 0xOFF)` or `getMem (B + C#64)` (`B` among `sp['base']`, an offset from the current `sp`) or `getMem (T + C#64)`
     (`T` among `sp['top']`, an offset from the entry's `sp`), or the words a structural predicate applied to a state
     among `sp['state']` at such an address covers (SPAN). An address equation (`R .x11 = top + C`) is no mention.
     Returns the registers, the `sp`-relative slots and the entry-relative slots."""
@@ -427,9 +429,10 @@ def mentions(name, ds, seen, sp=SPELL):
     body = ds[name]
     num = r'(0x[0-9a-f]+|\d+)'
     rs = {'x' + x for x in re.findall(r'\b%s \.x(\d+)' % _alt(sp['reg']), body)}
-    ss = {int(x, 0) for x in re.findall(r'getMem \(%s %s\)' % (_alt(sp['base']), num), body)}
-    for pred, a in re.findall(r'\b(\w+) %s \(%s %s\)' % (_alt(sp['state']), _alt(sp['base']), num), body):
-        ss |= {int(a, 0) + 8 * k for k in range(SPAN.get(pred, 1))}
+    at = r'%s (?:\+ )?%s(?:#64)?' % (_alt(sp['base']), num)
+    ss = {_signed(x) for x in re.findall(r'getMem \(%s\)' % at, body)}
+    for pred, a in re.findall(r'\b(\w+) %s \(%s\)' % (_alt(sp['state']), at), body):
+        ss |= {_signed(a) + 8 * k for k in range(SPAN.get(pred, 1))}
     ts = set()
     if sp['top']:
         ts = {_signed(x) for x in re.findall(r'getMem \(%s \+ %s#64\)' % (_alt(sp['top']), num), body)}
@@ -522,6 +525,9 @@ def selftest():
     rs, ss, ts = mentions('Cut', ds, set(), sp1)
     assert rs == {'x8', 'x11'} and ss == {0x10} and ts == {-8, -32, -24, -16}, (rs, ss, ts)
     assert mentions('Cut', ds, set())[0] == set()
+    ds = {'Cut': 'r .x9 = 0#64 ∧ M.getMem (spOf R0 + 0x18#64) = 0 ∧ R .x10 = spOf R0 + 0x20#64'}
+    rs, ss, ts = mentions('Cut', ds, set(), {'reg': ['r'], 'state': ['M'], 'base': ['spOf R0'], 'top': []})
+    assert rs == {'x9'} and ss == {0x18} and ts == set(), (rs, ss, ts)
     print('selftest: ok')
 
 
