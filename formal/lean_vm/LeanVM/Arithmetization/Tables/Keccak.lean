@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Arithmetization.Tables.Basic
+import LeanVM.Arithmetization.ReqLawful
 public import LeanVM.Semantics.KeccakCells
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
@@ -303,9 +304,7 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
   -- pull: a gated pull of multiplicity `flag` requires the flag to be `0` or `1`, which the
   -- soundness proof gives, the flags being an entry's (`decode`).
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw]
-  requirementsChannelsLawful input offset := by
-    simp only [circuit_norm, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg]
-    tauto
+  requirementsChannelsLawful input offset := by req_lawful offset
   -- The named assumption: the Keccak reduction's proof of the permutation on the row's lanes.
   Assumptions r _ := KeccakRelation r
   Spec := KeccakSpec
