@@ -80,9 +80,9 @@ def osHeap (e k : ℕ) : List Stmt :=
 /-! ## Products in `K` of the vanishing tables -/
 
 /-- The normalizer of a high-part coefficient: the product of the vanishing
-inverses `vanishInv (v + i)` over the set bits `i < bits` of `c`, from `init`, by `Pow.mulN`. -/
+inverses `vanishInv (v + i)` over the set bits `i < bits` of `c`, from `init`, by `mulN`. -/
 def hsScale (v bits c init : ℕ) : ℕ :=
-  (List.range bits).foldl (fun sc i ↦ if c.testBit i then Pow.mulN sc (vanishInv (v + i)) else sc) init
+  (List.range bits).foldl (fun sc i ↦ if c.testBit i then mulN sc (vanishInv (v + i)) else sc) init
 
 /-! ## Materialized pointers -/
 

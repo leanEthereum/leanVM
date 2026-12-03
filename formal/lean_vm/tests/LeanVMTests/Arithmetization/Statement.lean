@@ -1,7 +1,7 @@
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Pow
+import LeanVM.Parameters.MulN
 
 /-!
 # Tests: the constraint statement
@@ -43,7 +43,7 @@ untouched suffix, whose seed and finalize messages coincide because its finalize
 through `instantiate` and `toSubcircuit`, which the kernel does not unfold. Every table's
 sends are first put in the closed form of its `*_sends_gen` (`sends_closed`), so that each
 decision reads them off the rows' fields instead of evaluating the row and the circuit again, and
-their products of `K` on words (`mul_eq_mulN`), which the kernel multiplies by native operations
+their products of `K` on words (`K.mul_eq_ofBits_mulN`), which the kernel multiplies by native operations
 on `ℕ`. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`), in the scalar form
 the hash compiles to.
 
@@ -581,16 +581,10 @@ theorem bcT_sendsOver (d : ProverData K) : sendsOver bcT d = (List.ofFn bcRowLit
       LeanVM.Guest.Value.g_pow_eq_ofBits (lt_trans i.isLt (by decide))]
   simp only [sendsOver, bcT, ownTable, bcRows, List.ofFn_eq_map, List.flatMap_map, h, hl]
 
-/-- A product of `K` on its words (`ofBits_mulN`), which the kernel multiplies by native
-operations on `ℕ` rather than bit by bit through `BitVec`. -/
-theorem mul_eq_mulN (a b : K) :
-    a * b = K.ofBits (LeanVM.Guest.Pow.mulN a.toBitVec.toNat b.toBitVec.toNat) := by
-  rw [LeanVM.Guest.Pow.ofBits_mulN, K.ofBits_toNat, K.ofBits_toNat]
-
 /-- Before a kernel decision: every table's sends in the closed form of its `*_sends_gen` (the
 `JUMP` rows' `jumpRaw_sends`, the bytecode block's `bcT_sendsOver`), read off the rows' fields,
 so that the kernel never flattens a row into its cells nor evaluates a circuit; then their
-products of `K` on words (`mul_eq_mulN`). -/
+products of `K` on words (`K.mul_eq_ofBits_mulN`). -/
 macro "sends_closed" : tactic =>
   `(tactic| (
     simp only [LeanVMTests.Arithmetization.Statement.xorT, LeanVMTests.Arithmetization.Statement.mulT,
@@ -608,7 +602,7 @@ macro "sends_closed" : tactic =>
       LeanVMTests.Arithmetization.Statement.jumpRow3, LeanVMTests.Arithmetization.Statement.jumpRow5,
       LeanVMTests.Arithmetization.Statement.jumpRow7, LeanVMTests.Arithmetization.Statement.jumpRow9,
       LeanVMTests.Arithmetization.Statement.kRow, addressOfIndex, LeanVM.Guest.Value.g_pow_eq_ofBits]
-    simp only [LeanVMTests.Arithmetization.Statement.mul_eq_mulN]))
+    simp only [LeanVM.Parameters.K.mul_eq_ofBits_mulN]))
 
 /-- Before a kernel decision of a pair's balance: the messages compared as lists, whose
 equality the kernel decides several times faster than arrays'. -/
