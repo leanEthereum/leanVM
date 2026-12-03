@@ -1,5 +1,6 @@
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # Tests: the constraint statement
@@ -706,6 +707,27 @@ theorem seeds_split (L : Vector K 25) : List.ofFn (seedMsg L) =
     from rfl, List.ofFn_add]
   rfl
 
+/-- The seed message of touched cell `i`, its address `g^i` written as the word `2^i`
+(`g_pow_eq_ofBits`), which the kernel reads without multiplying in `K`. -/
+def seedLit (L : Vector K 25) (i : Fin touched) : Array K :=
+  #[K.ofBits (2 ^ (i : ℕ)), 1, (walkImage L (Fin.castAdd untouched i)).limb 0,
+    (walkImage L (Fin.castAdd untouched i)).limb 1]
+
+/-- The finalize message of touched cell `i`, its address written the same way. -/
+def finLit (L : Vector K 25) (cnt : ℕ → K) (i : Fin touched) : Array K :=
+  #[K.ofBits (2 ^ (i : ℕ)), cnt i, (walkImage L (Fin.castAdd untouched i)).limb 0,
+    (walkImage L (Fin.castAdd untouched i)).limb 1]
+
+theorem seedMsg_castAdd (L : Vector K 25) (i : Fin touched) :
+    seedMsg L (Fin.castAdd untouched i) = seedLit L i := by
+  rw [seedMsg, seedLit, Fin.val_castAdd, addressOfIndex,
+    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
+
+theorem finMsg_castAdd (L : Vector K 25) (cnt : ℕ → K) (i : Fin touched) :
+    finMsg L cnt (Fin.castAdd untouched i) = finLit L cnt i := by
+  rw [finMsg, finLit, Fin.val_castAdd, addressOfIndex,
+    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
+
 /-- The finalizes, split the same way: past the touched cells, with counts `1`, they are the
 seeds. -/
 theorem fins_split (L : Vector K 25) (cnt : ℕ → K) (h : ∀ i, touched ≤ i → cnt i = 1) :
@@ -786,7 +808,7 @@ theorem walk_bytecode_balanced :
 
 /-- The memory pair, reduced to the touched cells: with the block's seeds and finalizes split
 at cell `touched` and the untouched suffix cancelled, balance is a permutation the kernel
-decides. -/
+decides, the touched cells' addresses written as words (`seedLit`, `finLit`). -/
 theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
     (h : ∀ i, touched ≤ i → cnt i = 1) :
     BalancedPair (walkW L c rA cnt) MemPull.toRaw MemPush.toRaw ↔
@@ -796,20 +818,20 @@ theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
           sendsOver (setT c) (walkW L c rA cnt).data ++ sendsOver derefT (walkW L c rA cnt).data ++
           sendsOver jumpT (walkW L c rA cnt).data ++ sendsOver (kT L) (walkW L c rA cnt).data)).map
             (·.2) ++
-        List.ofFn fun i : Fin touched ↦ seedMsg L (Fin.castAdd untouched i)).Perm
+        List.ofFn (seedLit L)).Perm
       ((List.filter (·.1 = MemPull.toRaw.name)
         ([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
           sendsOver xorT (walkW L c rA cnt).data ++ sendsOver (mulT rA) (walkW L c rA cnt).data ++
           sendsOver (setT c) (walkW L c rA cnt).data ++ sendsOver derefT (walkW L c rA cnt).data ++
           sendsOver jumpT (walkW L c rA cnt).data ++ sendsOver (kT L) (walkW L c rA cnt).data)).map
             (·.2) ++
-        List.ofFn fun i : Fin touched ↦ finMsg L cnt (Fin.castAdd untouched i)) := by
+        List.ofFn (finLit L cnt)) := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
     bcT_filter _ MemPush.toRaw.name (by decide) (by decide),
     bcT_filter _ MemPull.toRaw.name (by decide) (by decide), memT_pushes, memT_pulls,
-    seeds_split, fins_split L cnt h, ← List.append_assoc]
+    seeds_split, fins_split L cnt h, seedMsg_castAdd, finMsg_castAdd, ← List.append_assoc]
   exact List.perm_append_right_iff _
 
 /-- The memory pair balances. -/
