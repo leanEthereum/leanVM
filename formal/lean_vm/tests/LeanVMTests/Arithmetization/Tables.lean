@@ -1343,7 +1343,7 @@ theorem keccak'_bindings :
 example : ConstraintsHold.Completeness (rowEnv (dataOf (kMemOf wrongLout)))
     ((keccakTable.main (const keccakRow')).operations 0) :=
   (keccakTable.completeness 0 (rowEnv (dataOf (kMemOf wrongLout))) (const _)
-    (by simp only [circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
+    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
     _ ProvableType.eval_const_prover ⟨false, true, .all, ⟨rfl, rfl, rfl, rfl⟩, keccak'_bindings⟩).1
 
 theorem keccak'_no_relation : ¬ KeccakRelation keccakRow' := by
