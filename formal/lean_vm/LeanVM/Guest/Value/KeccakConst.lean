@@ -142,7 +142,10 @@ the kernel evaluates the permutations alone, not the absorption of each zero byt
 private def zeroStepN (s : List ℕ) : List ℕ := keccakFN (List.ofFn fun i : Fin 25 ↦ s.getD i 0)
 
 private theorem absorbBlockN_zero (s : List ℕ) : absorbBlockN s (List.replicate rate 0) = zeroStepN s := by
-  have h (i : ℕ) : leLaneN (List.replicate rate 0) i = 0 := by simp [leLaneN]
+  have h (i : ℕ) : (lanesN (List.replicate rate 0) 17).getD i 0 = 0 := by
+    by_cases hi : i < 17
+    · rw [lanesN_getD 17 _ hi]; simp [leLaneN]
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_lanesN]; omega)]; rfl
   simp only [absorbBlockN, zeroStepN, h, Nat.xor_zero, ite_self]
 
 private theorem absorbN_zero (r : ℕ) : ∀ (k : ℕ) (s : List ℕ),
