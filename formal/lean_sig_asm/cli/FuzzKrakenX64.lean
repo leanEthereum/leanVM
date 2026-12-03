@@ -2,6 +2,7 @@ module
 
 import Lean.Data.Json
 import Kraken.X64.Parser
+import Kraken.X64.PrintATT
 import Kraken.X64.Semantics
 import NativeRustcX64.Code.Common.Memcpy
 import NativeRustcX64.Code.Common.Memset
@@ -9,15 +10,21 @@ import NativeRustcX64.Code.Common.KeccakF
 import NativeRustcX64.Code.Common.Update
 import NativeRustcX64.Code.Common.Finalize
 import NativeRustcX64.Code.Sphincs.SphincsVerify
+import NativeRustcX64.Wrapper.Code.Bool
+import NativeRustcX64.Wrapper.Code.Checked
 
 /-!
 # Instruction-Level x86-64 Kraken vs Physical Silicon Deterministic Boundary Sweep
 
-Audits every non-control-flow instruction form used in the 6 proved `NativeRustcX64.Code.*`
-modules (failing if any `(mnemonic, width)` form is uncovered), evaluates Kraken's `Instr.interp`
-across a deterministic boundary operand and flag matrix under dual `Effects.undefined` seeds (`0`
-and `2^64 - 1`) to derive the exact defined-flag mask (`CF`, `PF`, `AF`, `ZF`, `SF`, `OF`), and
-emits JSON test vectors for `fuzz_kraken_x64.py` to execute on physical x86-64 silicon.
+Lists every instruction form of the eight proved `NativeRustcX64` programs (the six cores and the
+two wrappers): its operation, its width and the shape of its operands (registers only, an
+immediate, a memory operand, a `%rip`-relative operand). Evaluates Kraken's `Instr.interp` on each
+fuzzed form across a deterministic boundary operand and flag matrix under dual `Effects.undefined`
+seeds (`0` and `2^64 - 1`) to derive the exact defined-flag mask (`CF`, `PF`, `AF`, `ZF`, `SF`,
+`OF`), and emits JSON test vectors, with the required and the fuzzed forms, for
+`fuzz_kraken_x64.py` to execute on physical x86-64 silicon. Control flow (`jmp`, `call`, `ret`) and
+`nop` padding are not forms; `jcc` counts as the `setcc` of its condition, which shares its
+`CondCode.interp`.
 -/
 
 namespace FuzzKrakenX64
@@ -35,7 +42,10 @@ def opKey : Instr → Option String
   | .regular _ w op =>
     let ws := toString w.bits
     match op with
-    | .mov _ _ | .push _ | .pop _ | .jmp _ | .call _ | .ret | .nop _ | .nopalign _ _ => none
+    | .jmp _ | .call _ | .ret | .nop _ | .nopalign _ _ => none
+    | .mov _ _ => some s!"mov_{ws}"
+    | .push _ => some s!"push_{ws}"
+    | .pop _ => some s!"pop_{ws}"
     | .add _ _ => some s!"add_{ws}"
     | .sub _ _ => some s!"sub_{ws}"
     | .inc _ => some s!"inc_{ws}"
@@ -71,6 +81,19 @@ def opKey : Instr → Option String
     | .jcc cc _ => some s!"set_{ccTag cc}_8"
     | _ => some s!"other_{ws}"
 
+/-- The shape of an instruction's operands, read from its AT&T text: `_rip` with a
+`%rip`-relative operand, `_mem` with another memory operand, `_imm` with an immediate, nothing
+with registers only. -/
+def shapeOf (txt : String) : String :=
+  if (txt.splitOn "(%rip)").length > 1 then "_rip"
+  else if (txt.splitOn "(").length > 1 then "_mem"
+  else if (txt.splitOn "$").length > 1 then "_imm"
+  else ""
+
+/-- The form of an instruction: its `opKey` and its operand shape. -/
+def formOf (i : Instr) : Option String :=
+  (opKey i).map (· ++ shapeOf (Kraken.X64.ATT.instr i))
+
 def flagsToU64 (f : StatusFlags) : UInt64 :=
   (if f.cf then 0x001 else 0) |||
   (if f.pf then 0x004 else 0) |||
@@ -89,19 +112,26 @@ def u64ToFlags (v : UInt64) : StatusFlags :=
 
 def allStatusMask : UInt64 := 0x8d5
 
-def evalSingleInstr (instr : Instr) (regs : Reg64s) (sf : StatusFlags) (seed : UInt64) :
+/-- Runs `instrs` in order from `regs` and `sf`, on a stack of 64 written bytes below `rsp` (the
+stack of a `push`, `pop` pair). -/
+def evalSeq (instrs : List Instr) (regs : Reg64s) (sf : StatusFlags) (seed : UInt64) :
     Except String MachineData :=
   let labels : Labels := { label := fun _ => 0, gotSlot := fun _ => 0 }
-  let eff := @Instr.interp labels instr { regs := regs, status := sf } ⟨0, 4⟩
-    (fun s' => .done ⟨s', 4⟩) (fun pc' s' => .done ⟨s', pc'⟩)
-  go eff
+  let rsp : UInt64 := 0x7fff_0000
+  let stack : DataMem := (List.range 64).foldl (fun m i => m.insert (BitVec.ofNat 64 (rsp.toNat - 64 + i)) 0) ∅
+  instrs.foldlM (init := { regs := { regs with rsp := rsp }, status := sf, dmem := stack }) fun data instr =>
+    go (@Instr.interp labels instr data ⟨0, 4⟩ (fun s' => .done ⟨s', 4⟩) (fun pc' s' => .done ⟨s', pc'⟩))
 where
   go : Effects → Except String MachineData
     | .done st => .ok st.data
     | .require_exec_access _ ok => go (ok ())
+    | .require_read_access _ ok => go (ok ())
+    | .require_write_access _ ok => go (ok ())
     | @Effects.undefined _ t cont => go (cont (t.from_hash seed))
     | .unimplemented msg => .error s!"unimplemented: {msg}"
-    | _ => .error "unexpected memory effect in register-only instruction fuzz"
+    | .nonmem_load _ addr _ _ => .error s!"load from unwritten memory at {addr}"
+    | .nonmem_store _ addr _ _ => .error s!"store to unwritten memory at {addr}"
+    | .gp_unaligned addr w => .error s!"#GP unaligned {addr} width {w}"
 
 inductive CaseKind where
   | binop
@@ -116,6 +146,8 @@ inductive CaseKind where
 structure FuzzSpec where
   asm : String
   instr : Instr
+  /-- The instructions that follow `instr` in `asm`, in order. -/
+  next : List Instr := []
   kind : CaseKind
 
 def fuzzSpecs : List FuzzSpec := [
@@ -214,7 +246,37 @@ def fuzzSpecs : List FuzzSpec := [
   { asm := "setb %al",           instr := ⸨instr| setb %al ⸩,           kind := .condFlag },
   { asm := "setbe %al",          instr := ⸨instr| setbe %al ⸩,          kind := .condFlag },
   { asm := "sete %al",           instr := ⸨instr| sete %al ⸩,           kind := .condFlag },
-  { asm := "setne %al",          instr := ⸨instr| setne %al ⸩,          kind := .condFlag }
+  { asm := "setne %al",          instr := ⸨instr| setne %al ⸩,          kind := .condFlag },
+
+  -- Moves (registers and immediates) and a `push`, `pop` round trip through the stack
+  { asm := "movb %bl, %al",      instr := ⸨instr| movb %bl, %al ⸩,      kind := .binop },
+  { asm := "movw %bx, %ax",      instr := ⸨instr| movw %bx, %ax ⸩,      kind := .binop },
+  { asm := "movl %ebx, %eax",    instr := ⸨instr| movl %ebx, %eax ⸩,    kind := .binop },
+  { asm := "movq %rbx, %rax",    instr := ⸨instr| movq %rbx, %rax ⸩,    kind := .binop },
+  { asm := "movb $-91, %al",     instr := ⸨instr| movb $-91, %al ⸩,     kind := .unop },
+  { asm := "movw $-23131, %ax",  instr := ⸨instr| movw $-23131, %ax ⸩,  kind := .unop },
+  { asm := "movl $-1515870811, %eax", instr := ⸨instr| movl $-1515870811, %eax ⸩, kind := .unop },
+  { asm := "movq $-7, %rax",     instr := ⸨instr| movq $-7, %rax ⸩,     kind := .unop },
+  { asm := "movq $2147483647, %rax", instr := ⸨instr| movq $2147483647, %rax ⸩, kind := .unop },
+  { asm := "pushq %rbx; popq %rax", instr := ⸨instr| pushq %rbx ⸩, next := [⸨instr| popq %rax ⸩],
+    kind := .binop },
+
+  -- Arithmetic and logic with an immediate
+  { asm := "addb $1, %al",       instr := ⸨instr| addb $1, %al ⸩,       kind := .unop },
+  { asm := "addb $-1, %al",      instr := ⸨instr| addb $-1, %al ⸩,      kind := .unop },
+  { asm := "addq $16, %rax",     instr := ⸨instr| addq $16, %rax ⸩,     kind := .unop },
+  { asm := "addq $12780, %rax",  instr := ⸨instr| addq $12780, %rax ⸩,  kind := .unop },
+  { asm := "subq $56, %rax",     instr := ⸨instr| subq $56, %rax ⸩,     kind := .unop },
+  { asm := "subq $4096, %rax",   instr := ⸨instr| subq $4096, %rax ⸩,   kind := .unop },
+  { asm := "andb $3, %al",       instr := ⸨instr| andb $3, %al ⸩,       kind := .unop },
+  { asm := "andl $6, %eax",      instr := ⸨instr| andl $6, %eax ⸩,      kind := .unop },
+  { asm := "xorb $7, %al",       instr := ⸨instr| xorb $7, %al ⸩,       kind := .unop },
+  { asm := "xorb $126, %al",     instr := ⸨instr| xorb $126, %al ⸩,     kind := .unop },
+  { asm := "cmpq $137, %rax",    instr := ⸨instr| cmpq $137, %rax ⸩,    kind := .unop },
+  { asm := "cmpq $1024, %rax",   instr := ⸨instr| cmpq $1024, %rax ⸩,   kind := .unop },
+  { asm := "cmpq $-1, %rax",     instr := ⸨instr| cmpq $-1, %rax ⸩,     kind := .unop },
+  { asm := "testb $64, %al",     instr := ⸨instr| testb $64, %al ⸩,     kind := .unop },
+  { asm := "testb $7, %al",      instr := ⸨instr| testb $7, %al ⸩,      kind := .unop }
 ]
 
 def boundaryVals : Array UInt64 := #[
@@ -284,34 +346,33 @@ def vectorsForKind (k : CaseKind) : Array (UInt64 × UInt64 × UInt64 × UInt64)
       out := out.push (0x0000_0000_ffff_ffff, 0xffff_ffff_0000_0000, 0, fl ||| 0x014)
   return out
 
-def auditSphincsCoverage : Except String (Nat × Nat) := do
+/-- The forms of the proved programs, and the forms `fuzzSpecs` exercises, each sorted. -/
+def forms : List String × List String := Id.run do
   let mut covered : Std.HashSet String := {}
   for sp in fuzzSpecs do
-    if let some k := opKey sp.instr then
-      covered := covered.insert k
-
+    for i in sp.instr :: sp.next do
+      if let some k := formOf i then
+        covered := covered.insert k
   let progs : List Program := [
     Common.Memcpy.code,
     Common.Memset.code,
     Common.KeccakF.code,
     Common.Update.code,
     Common.Finalize.code,
-    Sphincs.SphincsVerify.code
+    Sphincs.SphincsVerify.code,
+    Wrapper.Bool.code,
+    Wrapper.Checked.code
   ]
   let mut required : Std.HashSet String := {}
   for prog in progs do
     for d in prog do
       if let .instr i := d then
-        if let some k := opKey i then
+        if let some k := formOf i then
           required := required.insert k
-
-  let missing := (required.toList.filter (!covered.contains ·)).mergeSort (· < ·)
-  if !missing.isEmpty then
-    throw s!"uncovered opcodes in proved NativeRustcX64.Code.*: {missing}"
-  return (required.size, covered.size)
+  return (required.toList.mergeSort (· < ·), covered.toList.mergeSort (· < ·))
 
 def run (outPath : String) : IO UInt32 := do
-  let (reqCount, covCount) ← IO.ofExcept auditSphincsCoverage
+  let (required, covered) := forms
   let mut instrEntries : Array Json := #[]
   let mut totalVectors : Nat := 0
 
@@ -321,8 +382,8 @@ def run (outPath : String) : IO UInt32 := do
     for (rax0, rbx0, rcx0, fl0) in vecs do
       let initRegs : Reg64s := { rax := rax0, rbx := rbx0, rcx := rcx0, rdx := 0x0123_4567_89ab_cdef }
       let initSf := u64ToFlags fl0
-      let st0 ← IO.ofExcept (evalSingleInstr sp.instr initRegs initSf 0)
-      let st1 ← IO.ofExcept (evalSingleInstr sp.instr initRegs initSf 0xffff_ffff_ffff_ffff)
+      let st0 ← IO.ofExcept (evalSeq (sp.instr :: sp.next) initRegs initSf 0)
+      let st1 ← IO.ofExcept (evalSeq (sp.instr :: sp.next) initRegs initSf 0xffff_ffff_ffff_ffff)
       if st0.regs.rax != st1.regs.rax || st0.regs.rbx != st1.regs.rbx ||
          st0.regs.rcx != st1.regs.rcx || st0.regs.rdx != st1.regs.rdx then
         IO.eprintln s!"{sp.asm}: non-deterministic GPR output under dual seeds"
@@ -351,13 +412,13 @@ def run (outPath : String) : IO UInt32 := do
     ])
 
   let root := Json.mkObj [
-    ("required_op_forms", Json.num reqCount),
-    ("covered_op_forms", Json.num covCount),
+    ("required_forms", Json.arr (required.toArray.map Json.str)),
+    ("fuzzed_forms", Json.arr (covered.toArray.map Json.str)),
     ("total_vectors", Json.num totalVectors),
     ("instructions", Json.arr instrEntries)
   ]
   IO.FS.writeFile outPath root.compress
-  IO.println s!"GENERATED Kraken x86_64 silicon fuzz table: instructions={fuzzSpecs.length} vectors={totalVectors} sphincs_op_forms={reqCount}/{reqCount} (fuzzed_forms={covCount})"
+  IO.println s!"GENERATED Kraken x86_64 silicon fuzz table: instructions={fuzzSpecs.length} vectors={totalVectors} required_forms={required.length} fuzzed_forms={covered.length}"
   return 0
 
 end FuzzKrakenX64

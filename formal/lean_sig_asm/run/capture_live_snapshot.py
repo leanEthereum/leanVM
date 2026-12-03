@@ -1,48 +1,39 @@
 #!/usr/bin/env python3
-"""Capture a live runtime snapshot at `sphincs_verify` entry under GDB (Linux x86-64).
+"""Capture a live runtime snapshot at `sphincs_verify` entry under GDB (Linux x86-64), or count the
+entries of the proved code (Linux x86-64 and AArch64).
 
 Usage:
   capture_live_snapshot.py --elf PATH --out SNAPSHOT.json [--expected {0,1}] -- CMD [ARGS...]
+  capture_live_snapshot.py --elf PATH --assert-entry [--checker-arg=OPTION]... -- CMD [ARGS...]
 
-Locates `sphincs_verify` inside the live process (supporting ASLR on ET_DYN shared libraries /
-PIE executables and fixed-base ET_EXEC binaries, even when `sphincs_verify` is STV_HIDDEN),
-records exact runtime section load bias, registers, return address, stack VMA coverage, live
-`.rodata` bytes, live post-dlopen GOT slot values, and input buffers `(pk, msg, sig)`, then
-continues to `*ret_addr` and checks the live ABI postcondition (`rax`, `rsp`, callee-saved regs,
-and unchanged input/GOT/return-address memory).
+Both modes check `PATH` with `check-linked-elf-{x64,arm}` first and read the addresses of the
+proved code from it. Locates the proved code inside the live process (supporting ASLR on ET_DYN
+shared libraries / PIE executables and fixed-base ET_EXEC binaries, even when `sphincs_verify` is
+STV_HIDDEN).
+
+The snapshot mode records exact runtime section load bias, registers, return address, stack VMA
+coverage, live `.rodata` bytes, live post-dlopen GOT slot values, and input buffers
+`(pk, msg, sig)`, then continues to `*ret_addr` and checks the live ABI postcondition (`rax`, `rsp`,
+callee-saved regs, and unchanged input/GOT/return-address memory).
+
+The `--assert-entry` mode counts the entries of each wrapper that the checker selects (with
+`--wrappers none`, of `sphincs_verify`) while `CMD` runs, and exits 0 only if `CMD` exits 0 and the
+count is at least 1.
 """
 
 import argparse
-import importlib.util
 import json
 import os
 import pathlib
-import struct
 import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import linked_layout  # noqa: E402
 
-def load_module(path, name):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def first_pt_load_base(elf_path):
-    """Return (etype, first_load_vaddr - first_load_offset) from ELF program headers."""
-    data = pathlib.Path(elf_path).read_bytes()
-    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
-        raise SystemExit(f"not a 64-bit little-endian ELF: {elf_path}")
-    etype, _, _, _, phoff, _, _, _, phentsize, phnum = struct.unpack_from("<HHIQQQIHHH", data, 16)
-    for i in range(phnum):
-        off = phoff + i * phentsize
-        p_type, _p_flags, p_offset, p_vaddr = struct.unpack_from("<IIQQ", data, off)
-        if p_type == 1:  # PT_LOAD
-            return etype, p_vaddr - p_offset
-    raise SystemExit(f"no PT_LOAD segment in {elf_path}")
-
+ET_DYN = 3
+MACHINE_ARCH = {0x3E: "x86_64", 0xB7: "aarch64"}
 
 GDB_SCRIPT_TEMPLATE = r"""
 import gdb
@@ -54,22 +45,13 @@ import struct
 CFG = json.loads(open({cfg_path!r}).read())
 OUT_PATH = CFG["out_path"]
 ELF_REAL = os.path.realpath(CFG["elf_path"])
-ELF_BASE = os.path.basename(ELF_REAL)
 IS_DYN = CFG["is_dyn"]
 FIRST_LOAD_DIFF = CFG["first_load_diff"]
-ENTRY_VADDR = CFG["entry_vaddr"]
-FUNCS = CFG["funcs"]
-RODATA = CFG["rodata"]
-GOT_SLOTS = CFG["got_slots"]
-EXPECTED_RC = bytes.fromhex(CFG["expected_rc_hex"])
-EXPECTED_LH = bytes.fromhex(CFG["expected_lh_hex"])
-EXPECTED_RAX = CFG["expected_rax"]
-ALLOW_GROWABLE = CFG["allow_growable"]
-STACK_SIZE = 22304
 
 gdb.execute("set pagination off")
 gdb.execute("set confirm off")
 gdb.execute("set disable-randomization off")
+gdb.execute("set debuginfod enabled off")
 
 def find_load_bias(pid):
     if not IS_DYN:
@@ -139,12 +121,46 @@ if IS_DYN:
     while bias is None:
         gdb.execute("continue")
         pid = gdb.selected_inferior().pid
+        if pid == 0:
+            raise RuntimeError(f"the program exited without loading {{ELF_REAL}}")
         bias = find_load_bias(pid)
     gdb.execute("set stop-on-solib-events 0")
 else:
     gdb.execute("starti")
     pid = gdb.selected_inferior().pid
     bias = 0
+
+if CFG["mode"] == "entries":
+    # Count each entry without stopping; signals go to the program, as without a debugger.
+    gdb.execute("handle all nostop noprint pass")
+
+    class Counter(gdb.Breakpoint):
+        def __init__(self, name, addr):
+            super().__init__(f"*{{addr:#x}}", internal=True)
+            self.name = name
+            self.hits = 0
+
+        def stop(self):
+            self.hits += 1
+            return False
+
+    counters = [Counter(name, bias + va) for name, va in CFG["entries"].items()]
+    gdb.execute("continue")
+    code = gdb.parse_and_eval("$_exitcode")
+    exit_code = None if code.type.code == gdb.TYPE_CODE_VOID else int(code)
+    with open(OUT_PATH, "w") as f:
+        json.dump({{"hits": {{c.name: c.hits for c in counters}}, "exit_code": exit_code}}, f)
+    gdb.execute("quit 0")
+
+ENTRY_VADDR = CFG["entry_vaddr"]
+FUNCS = CFG["funcs"]
+RODATA = CFG["rodata"]
+GOT_SLOTS = CFG["got_slots"]
+EXPECTED_RC = bytes.fromhex(CFG["expected_rc_hex"])
+EXPECTED_LH = bytes.fromhex(CFG["expected_lh_hex"])
+EXPECTED_RAX = CFG["expected_rax"]
+ALLOW_GROWABLE = CFG["allow_growable"]
+STACK_SIZE = 22304
 
 live_entry = bias + ENTRY_VADDR
 bp = gdb.Breakpoint(f"*{{live_entry:#x}}", internal=True)
@@ -253,12 +269,58 @@ gdb.execute("quit 0")
 """
 
 
+def run_gdb(gdb, cfg, cmd, tmp):
+    cfg_path = pathlib.Path(tmp) / "cfg.json"
+    cfg_path.write_text(json.dumps(cfg))
+    gdb_py = pathlib.Path(tmp) / "capture.py"
+    gdb_py.write_text(GDB_SCRIPT_TEMPLATE.format(cfg_path=str(cfg_path)))
+    gdb_cmd = [gdb, "--batch", "-nx", "-ex", "set python print-stack full", "-x", str(gdb_py), "--args"] + cmd
+    res = subprocess.run(gdb_cmd, text=True, capture_output=True)
+    if res.stdout:
+        print(res.stdout, end="")
+    if res.returncode != 0 or not pathlib.Path(cfg["out_path"]).exists():
+        if res.stderr:
+            print(res.stderr, file=sys.stderr, end="")
+        raise SystemExit(f"GDB run failed (rc={res.returncode})")
+
+
+def assert_entry(args, cmd, elf_path):
+    etype, machine, first_load_diff = linked_layout.elf_type(elf_path)
+    if machine not in MACHINE_ARCH:
+        raise SystemExit(f"{elf_path}: unsupported e_machine {machine:#x}")
+    code, _, _ = linked_layout.run_checker(MACHINE_ARCH[machine], elf_path, args.checker_arg)
+    entries = {n: code[n] for n in linked_layout.WRAPPER_FUNCS if n in code} or {
+        "sphincs_verify": code["sphincs_verify"]}
+    with tempfile.TemporaryDirectory() as tmp:
+        out_path = pathlib.Path(tmp) / "entries.json"
+        cfg = {
+            "mode": "entries",
+            "out_path": str(out_path),
+            "elf_path": str(elf_path),
+            "is_dyn": etype == ET_DYN,
+            "first_load_diff": first_load_diff,
+            "entries": entries,
+        }
+        run_gdb(args.gdb, cfg, cmd, tmp)
+        result = json.loads(out_path.read_text())
+    hits = result["hits"]
+    summary = ", ".join(f"{n}={h}" for n, h in hits.items())
+    if result["exit_code"] != 0:
+        raise SystemExit(f"FAIL {elf_path}: command exited {result['exit_code']} (entries: {summary})")
+    if sum(hits.values()) < 1:
+        raise SystemExit(f"FAIL {elf_path}: the command never entered the proved code (entries: {summary})")
+    print(f"OK {elf_path}: proved code entered ({summary})")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Capture live runtime snapshot at sphincs_verify entry")
     parser.add_argument("--elf", required=True, help="Linked ELF containing sphincs_verify (.so, .node, or exe)")
-    parser.add_argument("--out", required=True, help="Output JSON snapshot path")
+    parser.add_argument("--out", help="Output JSON snapshot path (snapshot mode)")
     parser.add_argument("--expected", type=int, choices=(0, 1), default=None, help="Expected RAX return value")
     parser.add_argument("--allow-growable", action="store_true", help="Allow unmapped [stack] growth within RLIMIT_STACK")
+    parser.add_argument("--assert-entry", action="store_true", help="Count wrapper entries instead of a snapshot")
+    parser.add_argument("--checker-arg", action="append", default=[],
+                        help="Option for check-linked-elf-{x64,arm} (repeatable), such as --wrappers=bool")
     parser.add_argument("--asm", help="Path to signatures-x86_64.s")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
@@ -269,66 +331,36 @@ def main():
     cmd = args.cmd
     if cmd and cmd[0] == "--":
         cmd = cmd[1:]
-    if not cmd:
-        raise SystemExit("usage: capture_live_snapshot.py --elf ELF --out OUT -- CMD [ARGS...]")
-
-    run_dir = pathlib.Path(__file__).resolve().parent
-    repo_root = run_dir.parents[2]
-    asm_path = pathlib.Path(args.asm) if args.asm else repo_root / "formal/lean_sig_asm/rustc/asm/signatures-x86_64.s"
-
-    cle = load_module(run_dir / "check-linked-elf.py", "check_linked_elf")
-    ew = load_module(run_dir / "elf_witness.py", "elf_witness")
-
+    if not cmd or (not args.assert_entry and not args.out):
+        raise SystemExit(__doc__)
     elf_path = pathlib.Path(args.elf).resolve()
-    funcs, rodata, got_slots, _ = ew.inspect_elf(cle, "x86_64", asm_path, elf_path, args.clang, args.objdump)
+    if args.assert_entry:
+        assert_entry(args, cmd, elf_path)
+        return
 
-    # Extract exact expected .rodata bytes from the reference object via check-linked-elf.
+    funcs, rodata, got_slots, _, _, tables = linked_layout.inspect_elf(
+        "x86_64", elf_path, args.clang, args.objdump, args.checker_arg, args.asm
+    )
+    etype, _, first_load_diff = linked_layout.elf_type(elf_path)
+    out_path = pathlib.Path(args.out).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg = {
+        "mode": "snapshot",
+        "out_path": str(out_path),
+        "elf_path": str(elf_path),
+        "is_dyn": etype == ET_DYN,
+        "first_load_diff": first_load_diff,
+        "entry_vaddr": funcs["sphincs_verify"][0],
+        "funcs": {k: list(v) for k, v in funcs.items()},
+        "rodata": rodata,
+        "got_slots": got_slots,
+        "expected_rc_hex": tables["rc"].hex(),
+        "expected_lh_hex": tables["lh"].hex(),
+        "expected_rax": args.expected,
+        "allow_growable": args.allow_growable,
+    }
     with tempfile.TemporaryDirectory() as tmp:
-        ref_obj = pathlib.Path(tmp) / "ref.o"
-        subprocess.run(
-            [args.clang, "--target=x86_64-unknown-linux-musl", "-c", str(asm_path), "-o", str(ref_obj)],
-            check=True,
-        )
-        ref = cle.Elf(ref_obj)
-        rc_bytes = lh_bytes = None
-        for s in ref.secs:
-            if len(s["data"]) == 24 and struct.unpack("<3Q", s["data"]) == (8, 8, 10):
-                lh_bytes = s["data"]
-            if len(s["data"]) == 192 and struct.unpack_from("<Q", s["data"], 0)[0] == 1:
-                rc_bytes = s["data"]
-        if rc_bytes is None or lh_bytes is None:
-            raise SystemExit("failed to extract reference .rodata bytes")
-
-        etype, first_load_diff = first_pt_load_base(elf_path)
-        out_path = pathlib.Path(args.out).resolve()
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        cfg = {
-            "out_path": str(out_path),
-            "elf_path": str(elf_path),
-            "is_dyn": etype == cle.ET_DYN,
-            "first_load_diff": first_load_diff,
-            "entry_vaddr": funcs["sphincs_verify"][0],
-            "funcs": {k: list(v) for k, v in funcs.items()},
-            "rodata": rodata,
-            "got_slots": got_slots,
-            "expected_rc_hex": rc_bytes.hex(),
-            "expected_lh_hex": lh_bytes.hex(),
-            "expected_rax": args.expected,
-            "allow_growable": args.allow_growable,
-        }
-        cfg_path = pathlib.Path(tmp) / "cfg.json"
-        cfg_path.write_text(json.dumps(cfg))
-        gdb_py = pathlib.Path(tmp) / "capture.py"
-        gdb_py.write_text(GDB_SCRIPT_TEMPLATE.format(cfg_path=str(cfg_path)))
-
-        gdb_cmd = [args.gdb, "--batch", "-nx", "-ex", "set python print-stack full", "-x", str(gdb_py), "--args"] + cmd
-        res = subprocess.run(gdb_cmd, text=True, capture_output=True)
-        if res.stdout:
-            print(res.stdout, end="")
-        if res.returncode != 0 or not out_path.exists():
-            if res.stderr:
-                print(res.stderr, file=sys.stderr, end="")
-            raise SystemExit(f"GDB snapshot capture failed (rc={res.returncode})")
+        run_gdb(args.gdb, cfg, cmd, tmp)
 
 
 if __name__ == "__main__":

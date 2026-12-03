@@ -18,9 +18,10 @@ import NativeRustcX64.Sphincs
 
 Executes `NativeRustcX64.Sphincs` using Kraken's exact `Directives.interp` on the address-sorted
 `Host` layout exported from a real linked Linux x86-64 ELF binary, checks dynamic memory
-confinement on every read/write access, and optionally verifies 100% bit-for-bit `rip` + all 16
-GPR agreement at every executed instruction against a raw `ptrace(PTRACE_SINGLESTEP)` hardware
-trace (`--trace-bin`).
+confinement on every read/write access, and optionally checks `rip`, all 16 GPRs and every status
+flag that Kraken defines at every executed instruction against a raw `ptrace(PTRACE_SINGLESTEP)`
+hardware trace (`--trace-bin`). `--callee-batch` runs the same check from the entry of each proved
+callee, case by case.
 -/
 
 namespace RunElfX64
@@ -88,10 +89,6 @@ def mkFlatLayout (startAddr : Int64) (dirSizes : Array Nat) : Layout :=
       split
       · exact Nat.lt_of_lt_of_le (by decide : 0 < 1) (Nat.le_max_left 1 _)
       · decide }
-
-@[instance_reducible]
-def mkSectionLayout (startAddr : UInt64) (prog : Program) (sizes : Array Nat) : Layout :=
-  mkFlatLayout (Int64.ofBitVec startAddr.toBitVec) (instrSizeArray prog sizes)
 
 def mnemonicOf (d : Directive) : Option String :=
   match d with
@@ -191,24 +188,14 @@ def sliceFlagKind (ds : List (Kraken.Sized Directive)) : FlagKind :=
     | .instr _ => .probe
     | _ => acc) .keep
 
-def compareHwRecord (ba : ByteArray) (hwIdx : Nat) (pc : UInt64) (r : Reg64s) (stepLabel : String) :
-    Except String Unit := do
-  let off := hwIdx * 136
-  if off + 136 > ba.size then
-    throw s!"{stepLabel}: hardware trace ended early at hwIdx={hwIdx} (expected pc={fmtHex pc})"
-  let hwRip := readU64LE ba off
-  if hwRip != pc then
-    throw s!"{stepLabel}: rip mismatch at hwIdx={hwIdx}: kraken={fmtHex pc} hw={fmtHex hwRip}"
-  let kr := regsArray r
-  for i in [0 : 16] do
-    let hwVal := readU64LE ba (off + 8 + 8 * i)
-    if kr[i]! != hwVal then
-      throw s!"{stepLabel}: {regNames[i]!} mismatch at pc={fmtHex pc} (hwIdx={hwIdx}): kraken={fmtHex kr[i]!} hw={fmtHex hwVal}"
+/-- Size of one hardware trace record: `rip`, the 16 GPRs and `rflags`, each a little-endian
+`u64` (the tracers in `run/diff_kraken_cpu.py` and `run/diff_callees_cpu.py`). -/
+def recSize : Nat := 144
 
-def compareHwRecordWithFlags (ba : ByteArray) (hwIdx : Nat) (pc : UInt64) (d : MachineData)
+def compareHwRecord (ba : ByteArray) (hwIdx : Nat) (pc : UInt64) (d : MachineData)
     (definedMask : UInt64) (stepLabel : String) : Except String Unit := do
-  let off := hwIdx * 144
-  if off + 144 > ba.size then
+  let off := hwIdx * recSize
+  if off + recSize > ba.size then
     throw s!"{stepLabel}: hardware trace ended early at hwIdx={hwIdx} (expected pc={fmtHex pc})"
   let hwRip := readU64LE ba off
   if hwRip != pc then
@@ -304,11 +291,68 @@ def effUndefFlags (eff : Effects) (readRegions : List (UInt64 × Nat))
   let st1 ← handleStepEffects eff 0xFFFFFFFFFFFFFFFF readRegions writeRegions
   return (flagsToU64 st0.data.status st0.data.df ^^^ flagsToU64 st1.data.status st1.data.df) &&& allFlagsMask
 
-def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFlags : Bool)
-    (stackInitPath? stackExitPath? : Option String) (undefSeed : UInt64)
-    (minUniquePcs : Nat := 0) : IO UInt32 := do
+/-- The status-flag bits left undefined by the step `eff` of the slice `ds` at `pc` from `data`,
+given the bits `undefMask` undefined before it. A bit is undefined when Kraken's two extreme
+`Effects.undefined` seeds disagree on it. -/
+def stepUndefMask (labels : Labels) (ds : List (Kraken.Sized Directive)) (data : MachineData)
+    (pc : Int64) (kind : FlagKind) (eff : Effects) (hadUndef : Bool) (undefMask : UInt64)
+    (readRegions writeRegions : List (UInt64 × Nat)) : Except String UInt64 := do
+  match kind with
+  | .keep =>
+    if !hadUndef then return undefMask
+    return undefMask ||| (← effUndefFlags eff readRegions writeRegions)
+  | .overwriteAll6 =>
+    if !hadUndef then return undefMask &&& 0x400
+    return (undefMask &&& 0x400) ||| (← effUndefFlags eff readRegions writeRegions)
+  | .probe =>
+    if undefMask == 0 then
+      if !hadUndef then return 0
+      effUndefFlags eff readRegions writeRegions
+    else
+      -- Run the step from both extreme values of the bits undefined before it.
+      let interp (d : MachineData) := @Directives.interp labels ds d pc (fun pc' s' => .done ⟨s', pc'⟩)
+      let st0 ← handleStepEffects (interp (maskFlagBits data undefMask false)) 0 readRegions writeRegions
+      let st1 ← handleStepEffects (interp (maskFlagBits data undefMask true)) 0xFFFFFFFFFFFFFFFF
+        readRegions writeRegions
+      return (flagsToU64 st0.data.status st0.data.df ^^^ flagsToU64 st1.data.status st1.data.df) &&& allFlagsMask
+
+/-- Checks the hardware records of the Kraken step from `cur` to `next`, which follow record
+`hwIdx`. One Kraken step over an alignment pad (`nopalign`) spans one hardware record for each
+`nop` it holds: each must lie strictly between the two PCs and hold `cur`'s state. Returns the
+index of `next`'s record and the number of flag bits compared. -/
+def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (cur next : MachineState)
+    (defMask : UInt64) (label : String) : Except String (Nat × Nat) := do
+  let numHw := ba.size / recSize
+  let curPc := UInt64.ofBitVec cur.pc.toBitVec
+  let nextPc := UInt64.ofBitVec next.pc.toBitVec
+  let mut idx := hwIdx + 1
+  let mut checks := 0
+  if isNop then
+    while idx < numHw && readU64LE ba (idx * recSize) != nextPc do
+      let midRip := readU64LE ba (idx * recSize)
+      if !(curPc < midRip && midRip < nextPc) then
+        throw s!"{label}: nop hw rip {fmtHex midRip} outside ({fmtHex curPc}, {fmtHex nextPc})"
+      compareHwRecord ba idx midRip cur.data defMask s!"{label} (nop)"
+      checks := checks + popcountFlags defMask
+      idx := idx + 1
+  compareHwRecord ba idx nextPc next.data defMask label
+  return (idx, checks + popcountFlags defMask)
+
+/-- The six proved programs placed at the addresses of a layout JSON, with their labels. -/
+structure Loaded where
+  exe : Executable
+  pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive))
+  flagKind : Std.HashMap Int64 FlagKind
+  staticOps : Std.HashSet String
+  labels : Labels
+  fnAddrs : Std.HashMap String UInt64
+  rcVaddr : UInt64
+  lhVaddr : UInt64
+  gotMemcpy : UInt64
+  gotMemset : UInt64
+
+def loadLayout (layoutPath : String) : IO Loaded := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
-  let snapJson ← IO.ofExcept (Json.parse (← IO.FS.readFile snapPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
   let gotJson ← IO.ofExcept (layoutJson.getObjVal? "got_slots")
@@ -348,9 +392,9 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
   let flatSizes := (flattenDirSizes sorted).toArray
   let exe : Executable := Kraken.Layout.apply (mkFlatLayout (flatStartAddr sorted) flatSizes) flatProg
   let (pcMap, labelMap, staticOps) := buildPcTable exe
-  let mut flagKindMap : Std.HashMap Int64 FlagKind := {}
+  let mut flagKind : Std.HashMap Int64 FlagKind := {}
   for (pc, ds) in pcMap.toList do
-    flagKindMap := flagKindMap.insert pc (sliceFlagKind ds)
+    flagKind := flagKind.insert pc (sliceFlagKind ds)
   let gotSlotFn (l : Kraken.Label) : Int64 :=
     if l == "memcpy" then Int64.ofBitVec gotMemcpy.toBitVec
     else if l == "memset" then Int64.ofBitVec gotMemset.toBitVec
@@ -360,36 +404,54 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
     gotSlot := gotSlotFn
   }
 
-  -- Verify fast labelMap matches Executable.labels on all 6 entries + rodata.
+  -- The fast label map must agree with `Executable.labels` on the entries and the rodata.
   let slowLabels := Executable.labels exe gotSlotFn
   for l in [NativeRustcX64.Sphincs.SphincsVerify.entryLabel, "memcpy", "memset",
       roundConstantsLabel, layerHeightsLabel] do
     if labels.label l != slowLabels.label l then
-      IO.eprintln s!"label mismatch for {l}"
-      return 1
+      throw (IO.userError s!"label mismatch for {l}")
+  return { exe, pcMap, flagKind, staticOps, labels, fnAddrs, rcVaddr, lhVaddr, gotMemcpy, gotMemset }
 
-  let regsJson ← IO.ofExcept (snapJson.getObjVal? "regs_entry")
-  let entryRegs : Reg64s := {
-    rax := ← IO.ofExcept (parseU64Field regsJson "rax")
-    rbx := ← IO.ofExcept (parseU64Field regsJson "rbx")
-    rcx := ← IO.ofExcept (parseU64Field regsJson "rcx")
-    rdx := ← IO.ofExcept (parseU64Field regsJson "rdx")
-    rsi := ← IO.ofExcept (parseU64Field regsJson "rsi")
-    rdi := ← IO.ofExcept (parseU64Field regsJson "rdi")
-    rbp := ← IO.ofExcept (parseU64Field regsJson "rbp")
-    rsp := ← IO.ofExcept (parseU64Field regsJson "rsp")
-    r8  := ← IO.ofExcept (parseU64Field regsJson "r8")
-    r9  := ← IO.ofExcept (parseU64Field regsJson "r9")
-    r10 := ← IO.ofExcept (parseU64Field regsJson "r10")
-    r11 := ← IO.ofExcept (parseU64Field regsJson "r11")
-    r12 := ← IO.ofExcept (parseU64Field regsJson "r12")
-    r13 := ← IO.ofExcept (parseU64Field regsJson "r13")
-    r14 := ← IO.ofExcept (parseU64Field regsJson "r14")
-    r15 := ← IO.ofExcept (parseU64Field regsJson "r15")
+/-- The rodata tables and the GOT slots of `memcpy` and `memset`, in memory. -/
+def baseMem (h : Loaded) : DataMem := Id.run do
+  let mut dmem : DataMem := ∅
+  dmem := storeArr dmem h.rcVaddr.toBitVec rcBytes.toArray
+  dmem := storeArr dmem h.lhVaddr.toBitVec SphincsVerifier.layerHeightsBytes.toArray
+  dmem := storeU64LE dmem h.gotMemcpy.toBitVec h.fnAddrs["memcpy"]!
+  dmem := storeU64LE dmem h.gotMemset.toBitVec h.fnAddrs["memset"]!
+  return dmem
+
+def parseRegs (regsJson : Json) : Except String Reg64s := do
+  return {
+    rax := ← parseU64Field regsJson "rax"
+    rbx := ← parseU64Field regsJson "rbx"
+    rcx := ← parseU64Field regsJson "rcx"
+    rdx := ← parseU64Field regsJson "rdx"
+    rsi := ← parseU64Field regsJson "rsi"
+    rdi := ← parseU64Field regsJson "rdi"
+    rbp := ← parseU64Field regsJson "rbp"
+    rsp := ← parseU64Field regsJson "rsp"
+    r8  := ← parseU64Field regsJson "r8"
+    r9  := ← parseU64Field regsJson "r9"
+    r10 := ← parseU64Field regsJson "r10"
+    r11 := ← parseU64Field regsJson "r11"
+    r12 := ← parseU64Field regsJson "r12"
+    r13 := ← parseU64Field regsJson "r13"
+    r14 := ← parseU64Field regsJson "r14"
+    r15 := ← parseU64Field regsJson "r15"
   }
-  let entryFlagsU64 : UInt64 := match parseU64Field regsJson "eflags" with
-    | .ok f => f
-    | .error _ => 0
+
+def calleeSavedEq (a b : Reg64s) : Bool :=
+  a.rbx == b.rbx && a.rbp == b.rbp && a.r12 == b.r12 && a.r13 == b.r13 && a.r14 == b.r14 && a.r15 == b.r15
+
+def run (layoutPath snapPath : String) (tracePath? : Option String)
+    (stackInitPath? stackExitPath? : Option String) (undefSeed : UInt64) : IO UInt32 := do
+  let h ← loadLayout layoutPath
+  let labels := h.labels
+  let snapJson ← IO.ofExcept (Json.parse (← IO.FS.readFile snapPath))
+  let regsJson ← IO.ofExcept (snapJson.getObjVal? "regs_entry")
+  let entryRegs ← IO.ofExcept (parseRegs regsJson)
+  let entryFlagsU64 ← IO.ofExcept (parseU64Field regsJson "eflags")
   let retAddrU64 ← IO.ofExcept (parseU64Field snapJson "ret_addr")
   let retAddr : Int64 := Int64.ofBitVec retAddrU64.toBitVec
   let pkBytes ← IO.ofExcept (hexBytes (← IO.ofExcept (snapJson.getObjValAs? String "pk_hex")))
@@ -397,7 +459,7 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
   let sigBytes ← IO.ofExcept (hexBytes (← IO.ofExcept (snapJson.getObjValAs? String "sig_hex")))
 
   let stkLowU64 : UInt64 := entryRegs.rsp - UInt64.ofNat sphincsStackSize
-  let mut dmem : DataMem := ∅
+  let mut dmem : DataMem := baseMem h
   match stackInitPath? with
   | some p =>
     let stkInit ← IO.FS.readBinFile p
@@ -408,23 +470,19 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
   | none =>
     dmem := storeZeroRange dmem stkLowU64.toBitVec sphincsStackSize
   dmem := storeU64LE dmem entryRegs.rsp.toBitVec retAddrU64
-  dmem := storeArr dmem rcVaddr.toBitVec rcBytes.toArray
-  dmem := storeArr dmem lhVaddr.toBitVec SphincsVerifier.layerHeightsBytes.toArray
   dmem := storeArr dmem entryRegs.rdi.toBitVec pkBytes
   dmem := storeArr dmem entryRegs.rsi.toBitVec msgBytes
   dmem := storeArr dmem entryRegs.rdx.toBitVec sigBytes
-  dmem := storeU64LE dmem gotMemcpy.toBitVec fnAddrs["memcpy"]!
-  dmem := storeU64LE dmem gotMemset.toBitVec fnAddrs["memset"]!
 
   let allowedRead : List (UInt64 × Nat) := [
     (stkLowU64, sphincsStackSize + 8),
     (entryRegs.rdi, 32),
     (entryRegs.rsi, 32),
     (entryRegs.rdx, 7740),
-    (rcVaddr, 192),
-    (lhVaddr, 24),
-    (gotMemcpy, 8),
-    (gotMemset, 8)
+    (h.rcVaddr, 192),
+    (h.lhVaddr, 24),
+    (h.gotMemcpy, 8),
+    (h.gotMemset, 8)
   ]
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, sphincsStackSize)]
 
@@ -439,24 +497,16 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
   let mut undefMask : UInt64 := 0
   let mut flagChecks : Nat := 0
 
-  let recSize : Nat := if traceWithFlags then 144 else 136
   let traceBa? ← match tracePath? with
     | some p => pure (some (← IO.FS.readBinFile p))
     | none => pure none
-  let numHwSteps : Nat := match traceBa? with
-    | some ba => ba.size / recSize
-    | none => 0
   let mut hwIdx : Nat := 0
   if let some ba := traceBa? then
     if ba.size % recSize != 0 then
       IO.eprintln s!"trace binary size {ba.size} is not a multiple of {recSize}"
       return 1
-    if traceWithFlags then
-      let defMask := allFlagsMask &&& ~~~undefMask
-      IO.ofExcept (compareHwRecordWithFlags ba 0 (UInt64.ofBitVec state.pc.toBitVec) state.data defMask "entry")
-      flagChecks := flagChecks + popcountFlags defMask
-    else
-      IO.ofExcept (compareHwRecord ba 0 (UInt64.ofBitVec state.pc.toBitVec) state.data.regs "entry")
+    IO.ofExcept (compareHwRecord ba 0 (UInt64.ofBitVec state.pc.toBitVec) state.data allFlagsMask "entry")
+    flagChecks := flagChecks + popcountFlags allFlagsMask
 
   let mut verifiedPcs : Std.HashSet Int64 := {}
   let mut seenOps : Std.HashSet String := {}
@@ -468,10 +518,10 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
     if steps ≥ maxSteps then
       IO.eprintln s!"exceeded maxSteps={maxSteps} at pc={fmtHex (UInt64.ofBitVec state.pc.toBitVec)}"
       return 1
-    let some ds := pcMap[state.pc]?
+    let some ds := h.pcMap[state.pc]?
       | do IO.eprintln s!"no directives at pc={fmtHex (UInt64.ofBitVec state.pc.toBitVec)} (step {steps})"; return 1
     if !verifiedPcs.contains state.pc then
-      let slowDs := exe.directivesAtAddress state.pc
+      let slowDs := h.exe.directivesAtAddress state.pc
       if !sizedListEq slowDs ds then
         IO.eprintln s!"pcMap disagreed with Executable.directivesAtAddress at pc={fmtHex (UInt64.ofBitVec state.pc.toBitVec)}"
         return 1
@@ -479,81 +529,30 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
     for sd in ds do
       if let some m := mnemonicOf sd.directive then
         seenOps := seenOps.insert m
-    let curPcU64 := UInt64.ofBitVec state.pc.toBitVec
-    let isNop := isNopSlice ds
     let eff := @Directives.interp labels ds state.data state.pc (fun pc' s' => .done ⟨s', pc'⟩)
     let (nextState, hadUndef) ← IO.ofExcept (handleStepEffectsTrack eff undefSeed allowedRead allowedWrite)
-    let nextUndefMask : UInt64 ← if !traceWithFlags then pure 0 else
-      match flagKindMap.getD state.pc .probe with
-      | .keep =>
-        if !hadUndef then pure undefMask
-        else
-          let stepU ← IO.ofExcept (effUndefFlags eff allowedRead allowedWrite)
-          pure (undefMask ||| stepU)
-      | .overwriteAll6 =>
-        if !hadUndef then pure (undefMask &&& 0x400)
-        else
-          let stepU ← IO.ofExcept (effUndefFlags eff allowedRead allowedWrite)
-          pure ((undefMask &&& 0x400) ||| stepU)
-      | .probe =>
-        if undefMask == 0 then
-          if !hadUndef then pure 0
-          else IO.ofExcept (effUndefFlags eff allowedRead allowedWrite)
-        else
-          let d0 := maskFlagBits state.data undefMask false
-          let d1 := maskFlagBits state.data undefMask true
-          let eff0 := @Directives.interp labels ds d0 state.pc (fun pc' s' => .done ⟨s', pc'⟩)
-          let eff1 := @Directives.interp labels ds d1 state.pc (fun pc' s' => .done ⟨s', pc'⟩)
-          let st0 ← IO.ofExcept (handleStepEffects eff0 0 allowedRead allowedWrite)
-          let st1 ← IO.ofExcept (handleStepEffects eff1 0xFFFFFFFFFFFFFFFF allowedRead allowedWrite)
-          pure ((flagsToU64 st0.data.status st0.data.df ^^^ flagsToU64 st1.data.status st1.data.df) &&& allFlagsMask)
-    let nextPcU64 := UInt64.ofBitVec nextState.pc.toBitVec
+    let nextUndefMask ← IO.ofExcept (stepUndefMask labels ds state.data state.pc
+      (h.flagKind.getD state.pc .probe) eff hadUndef undefMask allowedRead allowedWrite)
     if let some ba := traceBa? then
-      let defMask := allFlagsMask &&& ~~~nextUndefMask
-      if isNop then
-        hwIdx := hwIdx + 1
-        let mut inner := 0
-        while hwIdx < numHwSteps && readU64LE ba (hwIdx * recSize) != nextPcU64 do
-          let midRip := readU64LE ba (hwIdx * recSize)
-          if !(curPcU64 < midRip && midRip < nextPcU64) then
-            IO.eprintln s!"nop step {steps}: hw rip {fmtHex midRip} outside ({fmtHex curPcU64}, {fmtHex nextPcU64})"
-            return 1
-          if traceWithFlags then
-            IO.ofExcept (compareHwRecordWithFlags ba hwIdx midRip state.data defMask s!"nop-mid step {steps}")
-            flagChecks := flagChecks + popcountFlags defMask
-          else
-            IO.ofExcept (compareHwRecord ba hwIdx midRip state.data.regs s!"nop-mid step {steps}")
-          hwIdx := hwIdx + 1
-          inner := inner + 1
-        if inner > 0 then nopMerged := nopMerged + 1
-        if traceWithFlags then
-          IO.ofExcept (compareHwRecordWithFlags ba hwIdx nextPcU64 nextState.data defMask s!"nop-end step {steps}")
-          flagChecks := flagChecks + popcountFlags defMask
-        else
-          IO.ofExcept (compareHwRecord ba hwIdx nextPcU64 nextState.data.regs s!"nop-end step {steps}")
-      else
-        hwIdx := hwIdx + 1
-        if traceWithFlags then
-          IO.ofExcept (compareHwRecordWithFlags ba hwIdx nextPcU64 nextState.data defMask s!"step {steps}")
-          flagChecks := flagChecks + popcountFlags defMask
-        else
-          IO.ofExcept (compareHwRecord ba hwIdx nextPcU64 nextState.data.regs s!"step {steps}")
+      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) state nextState
+        (allFlagsMask &&& ~~~nextUndefMask) s!"step {steps}")
+      if idx > hwIdx + 1 then nopMerged := nopMerged + 1
+      hwIdx := idx
+      flagChecks := flagChecks + checks
     state := nextState
     undefMask := nextUndefMask
     steps := steps + 1
 
-  if let some _ := traceBa? then
-    if hwIdx + 1 != numHwSteps then
-      IO.eprintln s!"hardware trace has trailing steps: consumed {hwIdx + 1} of {numHwSteps}"
+  if let some ba := traceBa? then
+    if hwIdx + 1 != ba.size / recSize then
+      IO.eprintln s!"hardware trace has trailing steps: consumed {hwIdx + 1} of {ba.size / recSize}"
       return 1
 
   -- Check postconditions (ABI stack, callee-saved regs, non-stack memory framing).
   if state.data.regs.rsp != entryRegs.rsp + 8 then
     IO.eprintln s!"final rsp mismatch: got {fmtHex state.data.regs.rsp}, expected {fmtHex (entryRegs.rsp + 8)}"
     return 1
-  if state.data.regs.rbx != entryRegs.rbx || state.data.regs.rbp != entryRegs.rbp ||
-     state.data.regs.r12 != entryRegs.r12 || state.data.regs.r13 != entryRegs.r13 ||
-     state.data.regs.r14 != entryRegs.r14 || state.data.regs.r15 != entryRegs.r15 then
+  if !calleeSavedEq state.data.regs entryRegs then
     IO.eprintln "callee-saved register modified"
     return 1
   for (base, len) in allowedRead.tail! do
@@ -583,132 +582,50 @@ def run (layoutPath snapPath : String) (tracePath? : Option String) (traceWithFl
         return 1
     stackBytesDiffed := sphincsStackSize
 
-  let missing := (staticOps.toList.filter (!seenOps.contains ·)).mergeSort (· < ·)
-  if verifiedPcs.size < minUniquePcs then
-    IO.eprintln s!"unique_pcs={verifiedPcs.size} below required --min-unique-pcs={minUniquePcs}"
-    return 1
-  IO.println s!"OK x86_64 Kraken step1: steps={steps} hw_steps={if traceBa?.isSome then hwIdx + 1 else 0} merged_nops={nopMerged} unique_pcs={verifiedPcs.size} rax={state.data.regs.rax} opcodes={seenOps.size}/{staticOps.size} flag_checks={flagChecks} stack_bytes_diffed={stackBytesDiffed} unexecuted={missing}"
+  let missing := (h.staticOps.toList.filter (!seenOps.contains ·)).mergeSort (· < ·)
+  IO.println s!"OK x86_64 Kraken step1: steps={steps} hw_steps={if traceBa?.isSome then hwIdx + 1 else 0} merged_nops={nopMerged} unique_pcs={verifiedPcs.size} rax={state.data.regs.rax} opcodes={seenOps.size}/{h.staticOps.size} flag_checks={flagChecks} stack_bytes_diffed={stackBytesDiffed} unexecuted={missing}"
   return 0
 
 def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UInt32 := do
-  let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
+  let h ← loadLayout layoutPath
+  let labels := h.labels
   let batchJson ← IO.ofExcept (Json.parse (← IO.FS.readFile batchPath))
-  let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
-  let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
-  let gotJson ← IO.ofExcept (layoutJson.getObjVal? "got_slots")
-
-  let fnSpecs : List (String × Program) := [
-    ("memcpy", Common.Memcpy.code),
-    ("memset", Common.Memset.code),
-    ("sphincs_verify", Sphincs.SphincsVerify.code),
-    ("_RNvCsndc0WgnAaH_9keccak2568keccak_f", Common.KeccakF.code),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update", Common.Update.code),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize", Common.Finalize.code)
-  ]
-
-  let mut rawSecs : List (FlatSec Instr ConstExpr) := []
-  let mut fnAddrs : Std.HashMap String UInt64 := {}
-  let mut fnStaticPcs : Std.HashMap String (Std.HashSet Int64) := {}
-  for (sym, prog) in fnSpecs do
-    let fobj ← IO.ofExcept (funcsJson.getObjVal? sym)
-    let vaddr ← IO.ofExcept (parseU64Field fobj "vaddr")
-    let sizes ← IO.ofExcept (fobj.getObjValAs? (Array Nat) "instr_sizes")
-    fnAddrs := fnAddrs.insert sym vaddr
-    let dirSzs := (instrSizeArray prog sizes).toList
-    let byteLen := sizes.foldl (· + ·) 0
-    rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := dirSzs, byteLen := byteLen }]
-    let sec : Executable := Kraken.Layout.apply (mkSectionLayout vaddr prog sizes) prog
-    let mut cur : Int64 := sec.startAddr
-    let mut pcs : Std.HashSet Int64 := {}
-    for sd in sec.program do
-      if sd.size > 0 then
-        pcs := pcs.insert cur
-        cur := cur + Int64.ofNat sd.size
-    fnStaticPcs := fnStaticPcs.insert sym pcs
-
-  let rcVaddr ← IO.ofExcept (parseU64Field rodataJson "rc")
-  let lhVaddr ← IO.ofExcept (parseU64Field rodataJson "lh")
-  let gotMemcpy ← IO.ofExcept (parseU64Field gotJson "memcpy")
-  let gotMemset ← IO.ofExcept (parseU64Field gotJson "memset")
-
-  rawSecs := rawSecs ++ [
-    { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [1, 1], byteLen := rcBytes.length },
-    { vaddr := lhVaddr.toNat, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [1, 1], byteLen := SphincsVerifier.layerHeightsBytes.length }
-  ]
-
-  let sorted := sortByVaddr rawSecs
-  let flatProg := flattenProg (.int64 0) sorted
-  let flatSizes := (flattenDirSizes sorted).toArray
-  let exe : Executable := Kraken.Layout.apply (mkFlatLayout (flatStartAddr sorted) flatSizes) flatProg
-  let (pcMap, labelMap, _) := buildPcTable exe
-  let gotSlotFn (l : Kraken.Label) : Int64 :=
-    if l == "memcpy" then Int64.ofBitVec gotMemcpy.toBitVec
-    else if l == "memset" then Int64.ofBitVec gotMemset.toBitVec
-    else 0
-  let labels : Labels := {
-    label := fun l => labelMap.getD l (-1)
-    gotSlot := gotSlotFn
-  }
-
   let casesArr ← IO.ofExcept (batchJson.getArr?)
   let mut totalSteps : Nat := 0
   let mut totalHwSteps : Nat := 0
-  let mut visitedPcs : Std.HashSet Int64 := {}
+  let mut flagChecks : Nat := 0
 
-  for idx in [0 : casesArr.size] do
-    let c := casesArr[idx]!
+  for c in casesArr do
     let caseName ← IO.ofExcept (c.getObjValAs? String "name")
     let callee ← IO.ofExcept (c.getObjValAs? String "callee")
     let tracePath ← IO.ofExcept (c.getObjValAs? String "trace_bin")
     let stackSize : Nat := match callee with
-      | "memcpy" => 0
-      | "memset" => 0
       | "_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update" => updateStack
       | "_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize" => finalizeStack
       | "_RNvCsndc0WgnAaH_9keccak2568keccak_f" => keccakFStack
       | _ => 0
 
     let regsJson ← IO.ofExcept (c.getObjVal? "regs_entry")
-    let entryRegs : Reg64s := {
-      rax := ← IO.ofExcept (parseU64Field regsJson "rax")
-      rbx := ← IO.ofExcept (parseU64Field regsJson "rbx")
-      rcx := ← IO.ofExcept (parseU64Field regsJson "rcx")
-      rdx := ← IO.ofExcept (parseU64Field regsJson "rdx")
-      rsi := ← IO.ofExcept (parseU64Field regsJson "rsi")
-      rdi := ← IO.ofExcept (parseU64Field regsJson "rdi")
-      rbp := ← IO.ofExcept (parseU64Field regsJson "rbp")
-      rsp := ← IO.ofExcept (parseU64Field regsJson "rsp")
-      r8  := ← IO.ofExcept (parseU64Field regsJson "r8")
-      r9  := ← IO.ofExcept (parseU64Field regsJson "r9")
-      r10 := ← IO.ofExcept (parseU64Field regsJson "r10")
-      r11 := ← IO.ofExcept (parseU64Field regsJson "r11")
-      r12 := ← IO.ofExcept (parseU64Field regsJson "r12")
-      r13 := ← IO.ofExcept (parseU64Field regsJson "r13")
-      r14 := ← IO.ofExcept (parseU64Field regsJson "r14")
-      r15 := ← IO.ofExcept (parseU64Field regsJson "r15")
-    }
+    let entryRegs ← IO.ofExcept (parseRegs regsJson)
+    let entryFlagsU64 ← IO.ofExcept (parseU64Field regsJson "eflags")
     let retAddrU64 ← IO.ofExcept (parseU64Field c "ret_addr")
     let retAddr : Int64 := Int64.ofBitVec retAddrU64.toBitVec
     let stkLowU64 : UInt64 := entryRegs.rsp - UInt64.ofNat stackSize
 
-    let mut dmem : DataMem := ∅
+    let mut dmem : DataMem := baseMem h
     if stackSize > 0 then
       dmem := storeZeroRange dmem stkLowU64.toBitVec stackSize
     dmem := storeU64LE dmem entryRegs.rsp.toBitVec retAddrU64
-    dmem := storeArr dmem rcVaddr.toBitVec rcBytes.toArray
-    dmem := storeArr dmem lhVaddr.toBitVec SphincsVerifier.layerHeightsBytes.toArray
-    dmem := storeU64LE dmem gotMemcpy.toBitVec fnAddrs["memcpy"]!
-    dmem := storeU64LE dmem gotMemset.toBitVec fnAddrs["memset"]!
 
     let mut allowedRead : List (UInt64 × Nat) := [
       (stkLowU64, stackSize + 8),
-      (rcVaddr, 192),
-      (lhVaddr, 24),
-      (gotMemcpy, 8),
-      (gotMemset, 8)
+      (h.rcVaddr, 192),
+      (h.lhVaddr, 24),
+      (h.gotMemcpy, 8),
+      (h.gotMemset, 8)
     ]
     let mut allowedWrite : List (UInt64 × Nat) := if stackSize > 0 then [(stkLowU64, stackSize)] else []
-    let mut roCheck : List (UInt64 × Nat) := [(rcVaddr, 192), (lhVaddr, 24), (gotMemcpy, 8), (gotMemset, 8)]
+    let mut roCheck : List (UInt64 × Nat) := [(h.rcVaddr, 192), (h.lhVaddr, 24), (h.gotMemcpy, 8), (h.gotMemset, 8)]
 
     let memInit ← IO.ofExcept ((← IO.ofExcept (c.getObjVal? "mem_init")).getArr?)
     for mobj in memInit do
@@ -723,18 +640,24 @@ def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UIn
         roCheck := roCheck ++ [(addr, bs.size)]
 
     let initDmem := dmem
-    let some entryU64 := fnAddrs[callee]?
+    let some entryU64 := h.fnAddrs[callee]?
       | do IO.eprintln s!"unknown callee {callee}"; return 1
     let entryPc : Int64 := Int64.ofBitVec entryU64.toBitVec
-    let mut state : MachineState := ⟨{ regs := entryRegs, dmem := dmem }, entryPc⟩
+    let mut state : MachineState := ⟨{
+      regs := entryRegs
+      status := statusOfU64 entryFlagsU64
+      df := dfOfU64 entryFlagsU64
+      dmem := dmem
+    }, entryPc⟩
 
     let ba ← IO.FS.readBinFile tracePath
-    if ba.size % 136 != 0 then
-      IO.eprintln s!"{caseName}: trace binary size {ba.size} not multiple of 136"
+    if ba.size % recSize != 0 then
+      IO.eprintln s!"{caseName}: trace binary size {ba.size} not multiple of {recSize}"
       return 1
-    let numHwSteps := ba.size / 136
-    IO.ofExcept (compareHwRecord ba 0 (UInt64.ofBitVec state.pc.toBitVec) state.data.regs s!"{caseName}:entry")
+    IO.ofExcept (compareHwRecord ba 0 (UInt64.ofBitVec state.pc.toBitVec) state.data allFlagsMask s!"{caseName}:entry")
+    flagChecks := flagChecks + popcountFlags allFlagsMask
 
+    let mut undefMask : UInt64 := 0
     let mut hwIdx : Nat := 0
     let mut steps : Nat := 0
     let maxSteps : Nat := 200000
@@ -742,39 +665,27 @@ def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UIn
       if steps ≥ maxSteps then
         IO.eprintln s!"{caseName}: exceeded maxSteps"
         return 1
-      let some ds := pcMap[state.pc]?
+      let some ds := h.pcMap[state.pc]?
         | do IO.eprintln s!"{caseName}: no directives at pc={fmtHex (UInt64.ofBitVec state.pc.toBitVec)}"; return 1
-      visitedPcs := visitedPcs.insert state.pc
-      let curPcU64 := UInt64.ofBitVec state.pc.toBitVec
-      let isNop := isNopSlice ds
       let eff := @Directives.interp labels ds state.data state.pc (fun pc' s' => .done ⟨s', pc'⟩)
-      let nextState ← IO.ofExcept (handleStepEffects eff undefSeed allowedRead allowedWrite)
-      let nextPcU64 := UInt64.ofBitVec nextState.pc.toBitVec
-      if isNop then
-        hwIdx := hwIdx + 1
-        while hwIdx < numHwSteps && readU64LE ba (hwIdx * 136) != nextPcU64 do
-          let midRip := readU64LE ba (hwIdx * 136)
-          if !(curPcU64 < midRip && midRip < nextPcU64) then
-            IO.eprintln s!"{caseName}: nop hw rip {fmtHex midRip} outside ({fmtHex curPcU64}, {fmtHex nextPcU64})"
-            return 1
-          IO.ofExcept (compareHwRecord ba hwIdx midRip state.data.regs s!"{caseName}:nop-mid {steps}")
-          hwIdx := hwIdx + 1
-        IO.ofExcept (compareHwRecord ba hwIdx nextPcU64 nextState.data.regs s!"{caseName}:nop-end {steps}")
-      else
-        hwIdx := hwIdx + 1
-        IO.ofExcept (compareHwRecord ba hwIdx nextPcU64 nextState.data.regs s!"{caseName}:step {steps}")
+      let (nextState, hadUndef) ← IO.ofExcept (handleStepEffectsTrack eff undefSeed allowedRead allowedWrite)
+      let nextUndefMask ← IO.ofExcept (stepUndefMask labels ds state.data state.pc
+        (h.flagKind.getD state.pc .probe) eff hadUndef undefMask allowedRead allowedWrite)
+      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) state nextState
+        (allFlagsMask &&& ~~~nextUndefMask) s!"{caseName}:step {steps}")
+      hwIdx := idx
+      flagChecks := flagChecks + checks
       state := nextState
+      undefMask := nextUndefMask
       steps := steps + 1
 
-    if hwIdx + 1 != numHwSteps then
-      IO.eprintln s!"{caseName}: trailing hw steps ({hwIdx + 1} of {numHwSteps})"
+    if hwIdx + 1 != ba.size / recSize then
+      IO.eprintln s!"{caseName}: trailing hw steps ({hwIdx + 1} of {ba.size / recSize})"
       return 1
     if state.data.regs.rsp != entryRegs.rsp + 8 then
       IO.eprintln s!"{caseName}: final rsp mismatch"
       return 1
-    if state.data.regs.rbx != entryRegs.rbx || state.data.regs.rbp != entryRegs.rbp ||
-       state.data.regs.r12 != entryRegs.r12 || state.data.regs.r13 != entryRegs.r13 ||
-       state.data.regs.r14 != entryRegs.r14 || state.data.regs.r15 != entryRegs.r15 then
+    if !calleeSavedEq state.data.regs entryRegs then
       IO.eprintln s!"{caseName}: callee-saved register modified"
       return 1
     for (base, len) in roCheck do
@@ -796,35 +707,21 @@ def runCalleeBatch (layoutPath batchPath : String) (undefSeed : UInt64) : IO UIn
     totalSteps := totalSteps + steps
     totalHwSteps := totalHwSteps + hwIdx + 1
 
-  let mut covParts : List String := []
-  for (sym, _) in fnSpecs do
-    if sym != "sphincs_verify" then
-      let allPcs := fnStaticPcs.getD sym {}
-      let mut hit := 0
-      for pc in allPcs do
-        if visitedPcs.contains pc then hit := hit + 1
-      let shortName := match sym with
-        | "_RNvCsndc0WgnAaH_9keccak2568keccak_f" => "keccak_f"
-        | "_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update" => "update"
-        | "_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize" => "finalize"
-        | s => s
-      covParts := covParts ++ [s!"{shortName}={hit}/{allPcs.size}"]
-  IO.println s!"OK x86_64 callee cold-path diff: cases={casesArr.size} steps={totalSteps} hw_steps={totalHwSteps} pc_coverage=[{", ".intercalate covParts}]"
+  IO.println s!"OK x86_64 callee cold-path diff: cases={casesArr.size} steps={totalSteps} hw_steps={totalHwSteps} flag_checks={flagChecks}"
   return 0
 
 end RunElfX64
 
 open RunElfX64 in
 public def main (args : List String) : IO UInt32 := do
+  let usage := "usage: run-elf-x64 --layout FILE (--snapshot FILE [--trace-bin FILE] [--stack-init-bin FILE] [--stack-exit-bin FILE] | --callee-batch FILE) [--undef-seed N]"
   let mut layoutPath : Option String := none
   let mut snapPath : Option String := none
   let mut batchPath : Option String := none
   let mut tracePath : Option String := none
-  let mut traceWithFlags : Bool := false
   let mut stackInitPath : Option String := none
   let mut stackExitPath : Option String := none
   let mut undefSeed : UInt64 := 0
-  let mut minUniquePcs : Nat := 0
   let mut i := 0
   let arr := args.toArray
   while i < arr.size do
@@ -833,22 +730,18 @@ public def main (args : List String) : IO UInt32 := do
     | "--snapshot" => snapPath := arr[i + 1]?; i := i + 2
     | "--callee-batch" => batchPath := arr[i + 1]?; i := i + 2
     | "--trace-bin" => tracePath := arr[i + 1]?; i := i + 2
-    | "--trace-with-flags" => traceWithFlags := true; i := i + 1
     | "--stack-init-bin" => stackInitPath := arr[i + 1]?; i := i + 2
     | "--stack-exit-bin" => stackExitPath := arr[i + 1]?; i := i + 2
     | "--undef-seed" =>
-      if let some s := arr[i + 1]? then
-        undefSeed := UInt64.ofNat (s.toNat?.getD 0)
-      i := i + 2
-    | "--min-unique-pcs" =>
-      if let some s := arr[i + 1]? then
-        minUniquePcs := s.toNat?.getD 0
+      let some n := (arr[i + 1]?).bind String.toNat?
+        | do IO.eprintln s!"--undef-seed needs a decimal number\n{usage}"; return 2
+      undefSeed := UInt64.ofNat n
       i := i + 2
     | other =>
-      IO.eprintln s!"unknown arg: {other}"
+      IO.eprintln s!"unknown arg: {other}\n{usage}"
       return 2
-  let some lp := layoutPath | do IO.eprintln "usage: run-elf-x64 --layout FILE (--snapshot FILE [--trace-bin FILE] [--trace-with-flags] [--stack-init-bin FILE] [--stack-exit-bin FILE] [--min-unique-pcs N] | --callee-batch FILE) [--undef-seed N]"; return 2
+  let some lp := layoutPath | do IO.eprintln usage; return 2
   if let some bp := batchPath then
     return ← runCalleeBatch lp bp undefSeed
-  let some sp := snapPath | do IO.eprintln "usage: run-elf-x64 --layout FILE (--snapshot FILE [--trace-bin FILE] [--trace-with-flags] [--stack-init-bin FILE] [--stack-exit-bin FILE] [--min-unique-pcs N] | --callee-batch FILE) [--undef-seed N]"; return 2
-  run lp sp tracePath traceWithFlags stackInitPath stackExitPath undefSeed minUniquePcs
+  let some sp := snapPath | do IO.eprintln usage; return 2
+  run lp sp tracePath stackInitPath stackExitPath undefSeed

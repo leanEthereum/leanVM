@@ -2,17 +2,20 @@
 """Cold-path hardware differential check for the 5 proved leanSPHINCS callees on x86-64.
 
 Usage:
-  diff_callees_cpu.py [--elf PATH] [--undef-seed N]
+  diff_callees_cpu.py --unexecuted FILE [--update-sites] [--elf PATH] [--undef-seed N]
 
 Directly invokes `memcpy`, `memset`, `Hasher::update`, and `Hasher::finalize` (and transitively
 `keccak_f`) inside the real linked Linux x86-64 ELF (`liblean_pq_native.so`) across cold-path
 edge lengths (0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64, 135, 136, 137, 272, 273) and
-unaligned pointer offsets (+0, +1, +3, +5, +7) under `ptrace(PTRACE_SINGLESTEP)`, asserting 100%
-bit-for-bit `rip` + 16 GPRs + output buffer agreement with Kraken `step1` at every instruction.
+unaligned pointer offsets (+0, +1, +3, +5, +7) under `ptrace(PTRACE_SINGLESTEP)`, asserting
+bit-for-bit `rip`, 16 GPRs and every status flag that Kraken defines at every instruction, and the
+output buffer at return, against Kraken `step1`.
+
+The instruction sites of the five callees that no case executes must be exactly the committed list
+`--unexecuted` (`symbol+0xoffset` per line); `--update-sites` rewrites it.
 """
 
 import argparse
-import importlib.util
 import json
 import os
 import pathlib
@@ -20,6 +23,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import linked_layout  # noqa: E402
 
 
 CALLEE_TRACER_C = r"""
@@ -108,11 +114,11 @@ static void write_hex_json(FILE *f, const uint8_t *buf, size_t len) {
 }
 
 static void write_regs_record(FILE *f, const struct user_regs_struct *r) {
-    uint64_t rec[17] = {
+    uint64_t rec[18] = {
         r->rip, r->rax, r->rbx, r->rcx, r->rdx, r->rsi, r->rdi, r->rbp, r->rsp,
-        r->r8, r->r9, r->r10, r->r11, r->r12, r->r13, r->r14, r->r15
+        r->r8, r->r9, r->r10, r->r11, r->r12, r->r13, r->r14, r->r15, r->eflags
     };
-    if (fwrite(rec, sizeof(uint64_t), 17, f) != 17) {
+    if (fwrite(rec, sizeof(uint64_t), 18, f) != 18) {
         perror("fwrite trace");
         exit(6);
     }
@@ -407,9 +413,10 @@ int main(int argc, char **argv) {
         fprintf(bf, "      \"r8\": %llu, \"r9\": %llu, \"r10\": %llu, \"r11\": %llu,\n",
                 (unsigned long long)regs_entry.r8, (unsigned long long)regs_entry.r9,
                 (unsigned long long)regs_entry.r10, (unsigned long long)regs_entry.r11);
-        fprintf(bf, "      \"r12\": %llu, \"r13\": %llu, \"r14\": %llu, \"r15\": %llu\n",
+        fprintf(bf, "      \"r12\": %llu, \"r13\": %llu, \"r14\": %llu, \"r15\": %llu, \"eflags\": %llu\n",
                 (unsigned long long)regs_entry.r12, (unsigned long long)regs_entry.r13,
-                (unsigned long long)regs_entry.r14, (unsigned long long)regs_entry.r15);
+                (unsigned long long)regs_entry.r14, (unsigned long long)regs_entry.r15,
+                (unsigned long long)regs_entry.eflags);
         fprintf(bf, "    },\n");
         fprintf(bf, "    \"mem_init\": [");
         for (uint32_t b = 0; b < hdr.num_init; b++) {
@@ -445,28 +452,12 @@ int main(int argc, char **argv) {
 """
 
 
-def load_module(path, name):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def first_pt_load_diff(elf_path):
-    data = pathlib.Path(elf_path).read_bytes()
-    _, _, _, _, phoff, _, _, _, phentsize, phnum = struct.unpack_from("<HHIQQQIHHH", data, 16)
-    for i in range(phnum):
-        off = phoff + i * phentsize
-        p_type, _, p_offset, p_vaddr = struct.unpack_from("<IIQQ", data, off)
-        if p_type == 1:
-            return p_vaddr - p_offset
-    raise SystemExit(f"no PT_LOAD in {elf_path}")
-
-
 def main():
     parser = argparse.ArgumentParser(description="Cold-path hardware differential check for proved x86-64 callees")
     parser.add_argument("--elf", help="Path to linked x86-64 .so (default: bindings/target/release/liblean_pq_native.so)")
     parser.add_argument("--undef-seed", type=int, default=0, help="Seed for Kraken Effects.undefined")
+    parser.add_argument("--unexecuted", required=True, help="Committed list of the callee sites no case executes")
+    parser.add_argument("--update-sites", action="store_true", help="Rewrite --unexecuted instead of checking it")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
     parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
     args = parser.parse_args()
@@ -475,12 +466,11 @@ def main():
     native_dir = run_dir.parent
     repo_root = native_dir.parents[1]
     elf_path = pathlib.Path(args.elf) if args.elf else repo_root / "bindings/target/release/liblean_pq_native.so"
-    asm_path = native_dir / "rustc/asm/signatures-x86_64.s"
 
-    cle = load_module(run_dir / "check-linked-elf.py", "check_linked_elf")
-    ew = load_module(run_dir / "elf_witness.py", "elf_witness")
-    funcs, rodata, got_slots, instr_sizes = ew.inspect_elf(cle, "x86_64", asm_path, elf_path, args.clang, args.objdump)
-    first_diff = first_pt_load_diff(elf_path)
+    funcs, rodata, got_slots, instr_sizes, _, _ = linked_layout.inspect_elf(
+        "x86_64", elf_path, args.clang, args.objdump
+    )
+    _, _, first_diff = linked_layout.elf_type(elf_path)
 
     run_elf_bin = native_dir / ".lake/build/bin/run-elf-x64"
     if not run_elf_bin.exists():
@@ -535,6 +525,16 @@ def main():
                 str(args.undef_seed),
             ],
             check=True,
+        )
+
+        # Kraken agreed with every hardware `rip`, so the traces give the executed sites.
+        executed = set()
+        for case in json.loads(batch_json.read_text()):
+            data = pathlib.Path(case["trace_bin"]).read_bytes()
+            executed.update(struct.unpack_from("<Q", data, off)[0] - load_bias for off in range(0, len(data), 144))
+        callees = {k: v for k, v in funcs.items() if k != "sphincs_verify"}
+        linked_layout.check_sites(
+            args.unexecuted, linked_layout.site_names(callees, instr_sizes, "x86_64"), executed, args.update_sites
         )
 
 

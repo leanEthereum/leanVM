@@ -4,8 +4,8 @@
 Usage:
   elf_witness.py --arch {x86_64,aarch64} --elf PATH --out PATH [options]
 
-Verifies the linked ELF against the proved leanSPHINCS assembly (reusing `check-linked-elf.py`),
-extracts exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
+Verifies the linked ELF with the Lean checker `check-linked-elf-{x64,arm}` (`linked_layout.py`),
+reads exact virtual addresses, per-instruction byte sizes, `.rodata` addresses, and (on x86-64)
 GOT slot addresses, and emits a standalone Lean module that:
   1. Constructs a concrete Kraken `Host` instance from the real linked ELF's 8 address-sorted
      sections separated by `.word` gap fillers (optionally shifted by a live ASLR `--load-bias`
@@ -19,170 +19,14 @@ GOT slot addresses, and emits a standalone Lean module that:
 """
 
 import argparse
-import importlib.util
 import json
 import os
 import pathlib
-import re
-import struct
-import subprocess
 import sys
-import tempfile
 
 
-def load_checker():
-    checker_path = pathlib.Path(__file__).resolve().with_name("check-linked-elf.py")
-    spec = importlib.util.spec_from_file_location("check_linked_elf", checker_path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def extract_x64_instr_sizes(elf_path, vaddr, rsize, objdump):
-    """Return merged per-instruction byte sizes matching Kraken's `.nopalign` directives."""
-    out = subprocess.check_output(
-        [
-            objdump,
-            "-d",
-            f"--start-address={vaddr:#x}",
-            f"--stop-address={vaddr + rsize:#x}",
-            str(elf_path),
-        ],
-        text=True,
-    )
-    raw = []
-    for line in out.splitlines():
-        m = re.match(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2}\s)+)\s*(.*)$", line)
-        if m:
-            nbytes = len(m.group(2).split())
-            text = m.group(3).strip()
-            is_nop = text.startswith("nop") or text.startswith("data16 nop")
-            raw.append((nbytes, is_nop))
-    # Merge consecutive nop instructions emitted by a single `.p2align` directive.
-    merged = []
-    for nbytes, is_nop in raw:
-        if is_nop and merged and merged[-1][1]:
-            merged[-1] = (merged[-1][0] + nbytes, True)
-        else:
-            merged.append((nbytes, is_nop))
-    sizes = [n for n, _ in merged]
-    if sum(sizes) != rsize:
-        raise SystemExit(f"x86-64 disassembly size mismatch at {vaddr:#x}: sum={sum(sizes)} != rsize={rsize}")
-    return sizes
-
-
-def inspect_elf(cle, arch, asm_path, elf_path, clang, objdump):
-    target = f"{arch}-unknown-linux-musl"
-    with tempfile.TemporaryDirectory() as tmp:
-        ref_obj = pathlib.Path(tmp) / f"ref-{arch}.o"
-        subprocess.run(
-            [clang, f"--target={target}", "-c", str(asm_path), "-o", str(ref_obj)],
-            check=True,
-        )
-        ref = cle.Elf(ref_obj)
-        linked = cle.Elf(elf_path)
-        if not cle.check_linked_elf(ref, linked):
-            raise SystemExit(f"check-linked-elf.py rejected {elf_path}")
-
-        entry_syms = [
-            s for s in linked.syms
-            if s["name"] in ("sphincs_verify", "__leanvm_proved_sphincs_verify") and s["shndx"] != cle.SHN_UNDEF
-        ]
-        entry_vaddr = entry_syms[0]["value"]
-        ref_fns = ref.ref_functions()
-
-        rc_shndx = None
-        lh_shndx = None
-        for idx, s in enumerate(ref.secs):
-            if len(s["data"]) == 24 and struct.unpack("<3Q", s["data"]) == (8, 8, 10):
-                lh_shndx = idx
-            if len(s["data"]) == 192 and struct.unpack_from("<Q", s["data"], 0)[0] == 1:
-                rc_shndx = idx
-        if rc_shndx is None or lh_shndx is None:
-            raise SystemExit("failed to identify roundConstants / layerHeights rodata sections in ref.o")
-
-        funcs = {}
-        rodata = {}
-        got_slots = {}
-
-        def visit_func(name, vaddr):
-            if name.endswith(cle.PANIC_SUFFIXES) or name in funcs:
-                return
-            shndx = ref_fns[name]
-            rsym = [s for s in ref.syms if s["name"] == name and s["shndx"] == shndx and s["value"] == 0]
-            rbytes_full = ref.secs[shndx]["data"]
-            rsize = rsym[0]["size"] if rsym and rsym[0]["size"] else len(rbytes_full)
-            rrels = {o: entries for o, entries in ref.sec_relocs.get(shndx, {}).items() if o < rsize}
-            lbytes, _ = linked.read_vaddr(vaddr, rsize)
-            funcs[name] = (vaddr, rsize)
-
-            if arch == "x86_64":
-                for off, entries in sorted(rrels.items()):
-                    rtype, symidx, addend = entries[0]
-                    disp32, = struct.unpack_from("<i", lbytes, off)
-                    target_info = ref.ref_target(symidx, addend)
-                    if rtype in (cle.R_X86_64_GOTPCREL, cle.R_X86_64_GOTPCRELX, cle.R_X86_64_REX_GOTPCRELX):
-                        callee = target_info[1]
-                        got_vaddr = vaddr + off + disp32 - addend
-                        if linked.etype == cle.ET_DYN:
-                            _, _, target_vaddr = linked.dyn_relocs[got_vaddr]
-                        else:
-                            slot_bytes, _ = linked.read_vaddr(got_vaddr, 8)
-                            target_vaddr, = struct.unpack("<Q", slot_bytes)
-                        got_slots[callee] = got_vaddr
-                        visit_func(callee, target_vaddr)
-                    elif rtype in (cle.R_X86_64_PLT32, cle.R_X86_64_PC32):
-                        if target_info[0] == "func":
-                            visit_func(target_info[1], vaddr + off + disp32 - addend)
-                        elif target_info[0] == "data":
-                            ref_shndx, sec_off_plus_a = target_info[1], target_info[2]
-                            target_vaddr = vaddr + off + 4 + disp32
-                            base_vaddr = target_vaddr - (sec_off_plus_a + 4)
-                            if ref_shndx == rc_shndx:
-                                rodata["rc"] = base_vaddr
-                            elif ref_shndx == lh_shndx:
-                                rodata["lh"] = base_vaddr
-            else:
-                adrp_pages = {}
-                for off in range(0, len(lbytes), 4):
-                    lw, = struct.unpack_from("<I", lbytes, off)
-                    entries = rrels.get(off)
-                    if not entries:
-                        continue
-                    rtype, symidx, addend = entries[0]
-                    target_info = ref.ref_target(symidx, addend)
-                    if rtype in (cle.R_AARCH64_CALL26, cle.R_AARCH64_JUMP26):
-                        imm26 = cle.sign_extend(lw & 0x03FFFFFF, 26)
-                        visit_func(target_info[1], vaddr + off + imm26 * 4)
-                    elif rtype == cle.R_AARCH64_ADR_PREL_PG_HI21:
-                        rd = lw & 0x1F
-                        immlo = (lw >> 29) & 0x3
-                        immhi = (lw >> 5) & 0x7FFFF
-                        imm21 = cle.sign_extend((immhi << 2) | immlo, 21)
-                        page = ((vaddr + off) & ~0xFFF) + (imm21 << 12)
-                        adrp_pages[rd] = (page, target_info)
-                    elif rtype in cle.AARCH64_LO12_SHIFT:
-                        rn = (lw >> 5) & 0x1F
-                        page, _ = adrp_pages[rn]
-                        imm12 = (lw >> 10) & 0xFFF
-                        target_vaddr = page + (imm12 << cle.AARCH64_LO12_SHIFT[rtype])
-                        if target_info[0] == "data":
-                            base_vaddr = target_vaddr - target_info[2]
-                            if target_info[1] == rc_shndx:
-                                rodata["rc"] = base_vaddr
-                            elif target_info[1] == lh_shndx:
-                                rodata["lh"] = base_vaddr
-                        elif target_info[0] == "func":
-                            visit_func(target_info[1], target_vaddr)
-
-        visit_func("sphincs_verify", entry_vaddr)
-
-        fn_sizes = {}
-        if arch == "x86_64":
-            for name, (vaddr, rsize) in funcs.items():
-                fn_sizes[name] = extract_x64_instr_sizes(elf_path, vaddr, rsize, objdump)
-
-        return funcs, rodata, got_slots, fn_sizes
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import linked_layout  # noqa: E402
 
 
 def shift_addresses(funcs, rodata, got_slots, load_bias):
@@ -1602,20 +1446,15 @@ def main():
     parser.add_argument("--kat-hex", help="known_answer.hex file supplying real valid (pk, msg, sig) bytes")
     parser.add_argument("--edge-layouts", action="store_true", help="Also emit adversarial edge-layout witnesses")
     parser.add_argument("--emit-layout-json", help="Export verified 8-section layout JSON for concrete Kraken runners")
+    parser.add_argument("--checker-arg", action="append", default=[],
+                        help="Option for check-linked-elf-{x64,arm} (repeatable), such as --no-wrappers")
     args = parser.parse_args()
 
     if not args.out and not args.emit_layout_json:
         raise SystemExit("pass at least one of --out or --emit-layout-json")
 
-    repo_root = pathlib.Path(__file__).resolve().parents[3]
-    asm_path = (
-        pathlib.Path(args.asm)
-        if args.asm
-        else repo_root / "formal/lean_sig_asm/rustc/asm" / f"signatures-{args.arch}.s"
-    )
-    cle = load_checker()
-    funcs, rodata, got_slots, fn_sizes = inspect_elf(
-        cle, args.arch, asm_path, pathlib.Path(args.elf), args.clang, args.objdump
+    funcs, rodata, got_slots, fn_sizes, _, _ = linked_layout.inspect_elf(
+        args.arch, pathlib.Path(args.elf), args.clang, args.objdump, args.checker_arg, args.asm
     )
 
     load_bias = int(args.load_bias, 0)

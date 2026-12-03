@@ -2,14 +2,16 @@
 """Single-instruction physical x86-64 silicon deterministic boundary sweep against Kraken `Instr.interp`.
 
 Usage:
-  fuzz_kraken_x64.py [--clang CLANG]
+  fuzz_kraken_x64.py [--unfuzzed FILE] [--update-forms] [--clang CLANG]
 
-Invokes `lake exe fuzz-kraken-x64` to audit opcode coverage across all 6 proved
-`NativeRustcX64.Code.*` modules (failing if any `(mnemonic, width)` form is uncovered) and
-generate deterministic boundary-operand / flag test vectors with exact Kraken-expected GPRs and
-defined status-flag masks (`CF`, `PF`, `AF`, `ZF`, `SF`, `OF`). Compiles a native C harness that
-executes every instruction directly on physical x86-64 silicon with `pushfq`/`popfq` flag setup
-and readback, asserting 100% bit-for-bit agreement on registers and every defined status flag.
+Runs `fuzz-kraken-x64`, which lists the instruction forms (operation, width, operand shape) of the
+eight proved `NativeRustcX64` programs and generates deterministic boundary-operand and flag test
+vectors, with exact Kraken-expected GPRs and defined status-flag masks (`CF`, `PF`, `AF`, `ZF`, `SF`,
+`OF`), for the fuzzed forms. The proved forms that no vector exercises must be exactly the
+committed list `--unfuzzed` (default `sites/x64-unfuzzed-forms.txt`); `--update-forms` rewrites it.
+Compiles a native C harness that executes every fuzzed instruction directly on physical x86-64
+silicon with `pushfq`/`popfq` flag setup and readback, asserting bit-for-bit agreement on `rax` to
+`rdx` and every defined status flag.
 """
 
 import argparse
@@ -84,10 +86,13 @@ __attribute__((naked)) static void run_instr_{idx}(struct State *st) {{
 def main():
     parser = argparse.ArgumentParser(description="Single-instruction x86-64 silicon differential fuzzer vs Kraken")
     parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
+    parser.add_argument("--unfuzzed", help="Committed list of the proved forms that no vector exercises")
+    parser.add_argument("--update-forms", action="store_true", help="Rewrite --unfuzzed instead of checking it")
     args = parser.parse_args()
 
     run_dir = pathlib.Path(__file__).resolve().parent
     native_dir = run_dir.parent
+    unfuzzed_path = pathlib.Path(args.unfuzzed) if args.unfuzzed else run_dir / "sites/x64-unfuzzed-forms.txt"
     fuzz_bin = native_dir / ".lake/build/bin/fuzz-kraken-x64"
     if not fuzz_bin.exists():
         subprocess.run(["lake", "build", "fuzz-kraken-x64"], cwd=native_dir, check=True)
@@ -97,10 +102,21 @@ def main():
         vec_json = t / "vectors.json"
         subprocess.run([str(fuzz_bin), "--out", str(vec_json)], check=True)
         data = json.loads(vec_json.read_text())
-        if data["required_op_forms"] <= 0 or data["covered_op_forms"] < data["required_op_forms"]:
-            raise SystemExit(
-                f"incomplete opcode coverage: required={data['required_op_forms']}, covered={data['covered_op_forms']}"
-            )
+        required = data["required_forms"]
+        unfuzzed = sorted(set(required) - set(data["fuzzed_forms"]))
+        lines = unfuzzed_path.read_text().splitlines() if unfuzzed_path.exists() else []
+        header = [l for l in lines if l.startswith("#")]
+        if args.update_forms:
+            unfuzzed_path.write_text("".join(f"{l}\n" for l in header + unfuzzed))
+            print(f"wrote {len(unfuzzed)} unfuzzed forms to {unfuzzed_path}")
+        else:
+            want = sorted(l.strip() for l in lines if l.strip() and not l.startswith("#"))
+            if not required or unfuzzed != want:
+                raise SystemExit(
+                    f"unfuzzed forms differ from {unfuzzed_path}:\n"
+                    f"  newly unfuzzed: {sorted(set(unfuzzed) - set(want))}\n"
+                    f"  newly fuzzed: {sorted(set(want) - set(unfuzzed))}"
+                )
 
         c_parts = [HARNESS_HEADER]
         instrs = data["instructions"]
@@ -148,8 +164,8 @@ int main(void) {
     }}
 """)
         c_parts.append(f"""
-    printf("OK x86_64 physical silicon instruction fuzzer: instructions=%zu vectors=%" PRIu64 " defined_flag_checks=%" PRIu64 " sphincs_op_forms=%d/%d mismatches=0\\n",
-           (size_t){len(instrs)}, total, flags_checked, {data['required_op_forms']}, {data['required_op_forms']});
+    printf("OK x86_64 physical silicon instruction fuzzer: instructions=%zu vectors=%" PRIu64 " defined_flag_checks=%" PRIu64 " fuzzed_forms=%d/%d mismatches=0\\n",
+           (size_t){len(instrs)}, total, flags_checked, {len(required) - len(unfuzzed)}, {len(required)});
     return 0;
 }}
 """)

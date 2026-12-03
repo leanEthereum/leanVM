@@ -51,6 +51,10 @@ def checkVector (label : String) (pk msg sig : List UInt8) (expected : Bool) : I
   IO.println s!"{label}: spec={gotSpec} model={gotModel} expected={expected} ({if ok then "ok" else "MISMATCH"})"
   return ok
 
+/-- The fixed-size vectors: the 22 of the vendored EthLib set (`ethlib/COMMIT`, pinned by
+`ethlib/SHA256SUMS`) and `known_answer.hex`. A re-vendor that changes the set changes this count. -/
+def expectedVectors : Nat := 23
+
 end CheckSphincsBytesKat
 
 open CheckSphincsBytesKat in
@@ -121,5 +125,8 @@ public def main (args : List String) : IO UInt32 := do
   else
     mismatches := mismatches + 1
   IO.println s!"summary: {checked} fixed-size vectors checked ({validPassed} valid, {invalidPassed} invalid, {skippedNonCanonicalLen} non-canonical-length invalid skipped), {mismatches} mismatches"
-  if checked == 0 || validPassed == 0 || invalidPassed == 0 || mismatches != 0 then return 1
+  if checked != expectedVectors then
+    IO.eprintln s!"expected {expectedVectors} fixed-size vectors, checked {checked}"
+    return 1
+  if validPassed == 0 || invalidPassed == 0 || mismatches != 0 then return 1
   return 0
