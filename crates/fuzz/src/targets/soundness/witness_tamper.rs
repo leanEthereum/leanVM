@@ -530,12 +530,6 @@ fn add_word(view: &mut WitnessView, values: &[Option<usize>; 2], row: usize, del
     }
 }
 
-/// Whether an access carries its word in the memory image itself (the memory boundary's), which the shifts below
-/// move once: moving it again would cancel the shift, in characteristic 2.
-fn in_image(a: &Access) -> bool {
-    a.values.iter().any(|&c| c == Some(MEM_LO) || c == Some(MEM_HI))
-}
-
 /// Add `delta` to memory cell `cell` and to every read of it a column carries, leaving out the reads of table
 /// `keep` (whose values a public column pins).
 fn shift_cell(view: &mut WitnessView, accesses: &[Access], cell: usize, delta: F128, keep: Option<usize>) {
@@ -544,7 +538,7 @@ fn shift_cell(view: &mut WitnessView, accesses: &[Access], cell: usize, delta: F
     }
     for a in accesses
         .iter()
-        .filter(|a| a.cell == Some(cell) && Some(a.owner) != keep && !in_image(a))
+        .filter(|a| a.cell == Some(cell) && Some(a.owner) != keep)
     {
         add_word(view, &a.values, a.row, delta);
     }
@@ -556,7 +550,7 @@ fn shift_cell_except(view: &mut WitnessView, accesses: &[Access], cell: usize, d
     }
     for a in accesses
         .iter()
-        .filter(|a| a.cell == Some(cell) && (a.owner, a.row) != skip && !in_image(a))
+        .filter(|a| a.cell == Some(cell) && (a.owner, a.row) != skip)
     {
         add_word(view, &a.values, a.row, delta);
     }

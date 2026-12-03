@@ -171,7 +171,7 @@ impl WitnessView<'_> {
             .enumerate()
             .map(|(i, g)| (g.0, i))
             .collect();
-        let owners = block_owners();
+        let owners = block_owners(self.layout.pull.len());
         let mut out = Vec::new();
         for (k, block) in self.layout.pull.iter().enumerate() {
             if !matches!(block.coords.first(), Some(Coord::Const(sep)) if sep.0 == tables::SEP_MEM.0) {
@@ -196,7 +196,11 @@ impl WitnessView<'_> {
                 };
                 out.push(Access {
                     block: k,
-                    owner: owners[&k],
+                    // The memory boundary's flush is the image itself, no table's access.
+                    owner: match owners.get(&k) {
+                        Some(&owner) => owner,
+                        None => continue,
+                    },
                     row,
                     addr,
                     cell: cells.get(&addr.0).copied(),
@@ -259,7 +263,7 @@ impl WitnessView<'_> {
             }
         }
         // Padding rows flush their table's padding tuple.
-        let owners = block_owners();
+        let owners = block_owners(self.layout.pull.len());
         for blocks in [&self.layout.push, &self.layout.pull] {
             for (k, block) in blocks.iter().enumerate() {
                 let gpow = primitives::field::g_powers(1 << block.kappa);
@@ -270,7 +274,8 @@ impl WitnessView<'_> {
                         .map(|c| eval(&cols, &public, c, row, &gpow))
                         .collect();
                     if tuple != block.padding {
-                        return Err(format!("padding row of {}'s block {k}", Stats::TABLES[owners[&k]]));
+                        let owner = owners.get(&k).map_or("a boundary", |&t| Stats::TABLES[t]);
+                        return Err(format!("padding row of {owner}'s block {k}"));
                     }
                 }
             }
@@ -354,13 +359,19 @@ pub struct Access {
 }
 
 /// Each table's flush's index in `Layout::push` (and `pull`, which pairs with it), and the table that owns it.
-fn block_owners() -> HashMap<usize, usize> {
+fn block_owners(n_blocks: usize) -> HashMap<usize, usize> {
+    let flushes: Vec<usize> = (tables::tables().iter())
+        .map(|table| {
+            let mut builder = FlushBuilder::new();
+            table.flushes(&mut builder);
+            builder.push.len()
+        })
+        .collect();
+    // The boundary blocks (state, memory, bytecode) come first, then each table's flushes.
+    let mut k = n_blocks - flushes.iter().sum::<usize>();
     let mut owners = HashMap::new();
-    let mut k = 0;
-    for (t, table) in tables::tables().iter().enumerate() {
-        let mut builder = FlushBuilder::new();
-        table.flushes(&mut builder);
-        for _ in 0..builder.push.len() {
+    for (t, &n) in flushes.iter().enumerate() {
+        for _ in 0..n {
             owners.insert(k, t);
             k += 1;
         }
