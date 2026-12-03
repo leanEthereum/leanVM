@@ -371,10 +371,6 @@ attribute [local instance] Classical.propDecidable
 attribute [local instance] sampleCellFintypeInst sampleCellDecEq hiddenTableSampleable highsSampleable
   remainingSampleable
 
--- The linter puts each named binder's type in weak head normal form: here the stopped run of the rich program.
-set_option linter.constructorNameAsVariable false in
--- The rich programs stay folded: an argument's type is put in weak head normal form, which would run them.
-attribute [local irreducible] richProgramH in
 /-- One table, honest program: the stopped run against the comparison run. -/
 theorem stopped_table_le (hb : 0 < keptHeight topLayer) (adversary : Adversary) (q : ℕ) (hq : q < 2 ^ 256)
     (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : CoordinateHighs)
