@@ -1,30 +1,31 @@
 #!/usr/bin/env bash
-# The deployed signature verifiers and the no_std leanVM verifier compiled by rustc to x86-64 and AArch64 assembly.
-# `signatures.rs` exports `xmss_verify` and `sphincs_verify`; `vm/src/lib.rs` exports `leanvm_verify`.
-# `run/check.sh` links the output, byte for byte the same in every checkout.
+# The deployed leanSPHINCS and leanXMSS verifiers and the bindings wrappers compiled by rustc to x86-64 and AArch64
+# assembly: `signatures.rs` exports `sphincs_verify` and `xmss_verify` in one fat-LTO module, and `wrapper.rs` exports
+# `sphincs_verify_bool` and `sphincs_verify_checked`. The output is byte for byte the same in every checkout, and
+# `SHA256SUMS` pins it.
 #
 # Usage, from anywhere:
 #   rustc/build.sh            # writes asm/*.s, and fails if it is not the assembly SHA256SUMS pins
 #   rustc/build.sh --check    # rebuilds in two fresh trees and checks against SHA256SUMS (and asm/, if present)
 #   rustc/build.sh --pin      # writes asm/*.s and SHA256SUMS: after a change that moves the assembly, with the proofs
 #
-# Needs rustup with the toolchain of `rust-toolchain.toml` and the four targets below (`rustup target add`).
+# Needs rustup with the toolchain of `rust-toolchain.toml` and its two musl targets (`rustup target add`).
 #
 # Plain rustc, not cargo: cargo derives each crate's `-C metadata` (which every symbol name hashes) from the
 # dependency's absolute path when it lies outside the workspace, as the deployed crates do here, and it would apply the
 # repository's `.cargo/config.toml` (`target-cpu=native`). Here every crate's metadata is its name, every source path is
 # relative to the repository, the sysroot and the output directory are remapped, nothing is incremental, and the
-# target CPU is the baseline. Signatures use musl targets, the harness's libc; the VM uses no_std targets without SIMD.
+# target CPU is the baseline. The signatures use musl targets.
 # `-C lto=fat` on the static library with one codegen unit makes the assembly one module holding exactly what the
 # export reaches. The no_std entry crate aborts on panic; `-C panic=abort` leaves out unwinding tables.
 # `runtime.rs` supplies the required global allocator, trapping if the allocation-free verifier ever allocates.
 #
 # No SIMD or floating-point registers: the signature crates use `-neon` on AArch64 and `-sse,-sse2` on x86-64.
-# The VM's targets already disable them. Kraken models general-purpose registers only. rustc warns that musl's ABI
-# wants those features: no floating-point value crosses any function boundary here, so the ABI is not affected. The
-# entry crate defines `memcpy` and `memset` itself (`mem.rs`), so the assembly holds every instruction a
-# verification runs. The raw assembly is the artifact (`run/check.sh` assembles it): rustc's own object is not emitted, as
-# rustc 1.99.1's object and assembly code generation differ under fat LTO.
+# Kraken models general-purpose registers only. rustc warns that musl's ABI wants those features: no
+# floating-point value crosses any function boundary here, so the ABI is not affected. The entry crate defines
+# `memcpy` and `memset` itself (`mem.rs`), so the assembly holds every instruction a verification runs. The raw
+# assembly is the artifact (`bindings/proved_sphincs/build.rs` and `ingest/faithful.sh` assemble it): rustc's own
+# object is not emitted, as rustc 1.99.1's object and assembly code generation differ under fat LTO.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

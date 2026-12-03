@@ -5,15 +5,18 @@
 //
 // On Linux amd64 and arm64, leanSPHINCS verification runs machine code whose instructions are
 // proved in Lean, and the final link must keep them as they are. cgo does not allow
-// -Wl,--no-relax in #cgo LDFLAGS, so pass it to every go build, go test and go install that links
+// -Wl,--no-relax in #cgo LDFLAGS, so set it for every go build, go test and go install that links
 // this package:
 //
-//	go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
-//	go test -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
-//	go install -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+//	CGO_LDFLAGS=-Wl,--no-relax go build ./...
 //
-// Without the flag, a binary works but need not hold the proved code: a plain go build on amd64
-// with GNU ld does not hold it. How to check a binary:
+// or pass it to the external linker:
+//
+//	go build -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' ./...
+//
+// Without the flag, a plain go build on amd64 with GNU ld gives a binary that works but does not
+// hold the proved code. Check a binary with check-linked-elf-x64 --wrappers checked
+// (check-linked-elf-arm on arm64), built in formal/lean_sig_asm:
 // https://github.com/leanEthereum/leanVM/tree/main/bindings#verified-leansphincs-notes-linux
 package leanpq
 
