@@ -107,7 +107,7 @@ def sigs():
     for p in glob.glob(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', '*', 'Sig.lean')):
         parts = re.split(r'^namespace LeanVM\.Guest\.Fn\.«([^»]+)»$', open(p).read(), flags=re.M)
         for ns, seg in zip(parts[1::2], parts[2::2]):
-            m = re.search(r'def sig : Check\.Sig :=\s*⟨(.*?)⟩\s*\nend', seg, re.S)
+            m = re.search(r'def sig : Check\.Sig :=\s*(?:data% )?⟨(.*?)⟩\s*\nend', seg, re.S)
             if m:
                 f = _fields(m.group(1))
                 nm = BD.fn_name(int(f[0]))

@@ -28,7 +28,7 @@ def load():
     for b in sorted(glob.glob(ROOT+'/Pack/*/Sig.lean')):
         s=open(b).read()
         # each signature by its function's index (`Check.Sig.id`)
-        for m in re.finditer(r'def sig : Check.Sig :=\s*⟨(\d+), (\d+|Fn\.«[^»]+»\.entry), (\d+), (\d+),',s):
+        for m in re.finditer(r'def sig : Check.Sig :=\s*(?:data% )?⟨(\d+), (\d+|Fn\.«[^»]+»\.entry), (\d+), (\d+),',s):
             nm=BD.fn_name(int(m.group(1)))
             fns[nm]['nargs']=int(m.group(3)); fns[nm]['nret']=int(m.group(4))
     # the hints by pc, as the bridge reads them (`data.isa_hint`)
