@@ -1,0 +1,8 @@
+$ python3 -I campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Verifier/Multilinear/Placement/StackPoint.lean 27 55 63 71 81
+liveness of Rv64mc/GenF/Tmpl/Verifier/Multilinear/Placement/StackPoint.lean (95 instructions, 95 labels); escaped frame slots (entry-sp offsets): [-112]
+label 27: regs x2/sp x9/s1 x10/a0 x12/a2 x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x18/s2 x19/s3 x21/s5 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+0:8* sp+8:8* sp+16:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+72:8* sp+80:8* sp+88:8* sp+96:8 sp+104:8
+label 55: regs x2/sp x8/s0 x9/s1 x10/a0 x11/a1 x12/a2 x13/a3 x14/a4 x15/a5 x18/s2 x20/s4 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+72:8* sp+80:8* sp+88:8* sp+96:8 sp+104:8
+label 63: regs x2/sp x8/s0 x9/s1 x10/a0 x12/a2 x13/a3 x14/a4 x15/a5 x16/a6 x17/a7 x18/s2 x20/s4 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+72:8* sp+80:8* sp+88:8* sp+96:8 sp+104:8
+label 71: regs x2/sp x8/s0 x9/s1 x10/a0 x11/a1 x14/a4 x15/a5 x16/a6 x17/a7 x20/s4 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+72:8* sp+80:8* sp+88:8* sp+96:8 sp+104:8
+label 81: regs x2/sp x10/a0 x11/a1 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+72:8* sp+80:8* sp+88:8* sp+96:8 sp+104:8
+rc=0
