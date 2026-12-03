@@ -155,9 +155,9 @@ theorem bufs_keep {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : 
       · exact hsk _ (by decide) (by decide) (by decide)
       · exact hsk _ (by decide) (by decide) (by decide)
     · exact hK a hs
-  · simp only [Layouts.Vec.cap, BitVec.add_zero]; exact fun h => h.2.1 rfl
-  · simp only [Layouts.Vec.ptr]; rw [e8]; exact fun h => h.2.2.1 rfl
-  · simp only [Layouts.Vec.len]; rw [e16]; exact fun h => h.2.2.2 rfl
+  · simp only [GenF.Layouts.Vec.cap, BitVec.add_zero]; exact fun h => h.2.1 rfl
+  · simp only [GenF.Layouts.Vec.ptr]; rw [e8]; exact fun h => h.2.2.1 rfl
+  · simp only [GenF.Layouts.Vec.len]; rw [e16]; exact fun h => h.2.2.2 rfl
   · have := own_block hO hH (m (.inr (.inr (.inr (.inl hc)))))
     omega
 

@@ -123,7 +123,7 @@ theorem point_slice {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need 
     rw [e0] at h1 h2
     obtain ⟨cap, ptr, buf, ebs, -, hptr, -, hle', hcl, hpc, hbuf, hel, -, hbv'⟩ := hpv
     simp only [List.length_map] at hle' hel
-    simp only [GenF.Layouts.KeccakClaim.point, Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat,
+    simp only [GenF.Layouts.KeccakClaim.point, GenF.Layouts.Vec.ptr, BitVec.add_assoc, BitVec.ofNat_add_ofNat,
       Nat.reduceAdd] at hptr
     have hpt : P.toNat = ptr.toNat := by
       rw [← hP, (hdr_kept hO hB (k := 32) (by decide)).2.2.1]; exact congrArg BitVec.toNat hptr
