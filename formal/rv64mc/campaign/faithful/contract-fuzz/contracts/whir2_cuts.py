@@ -65,11 +65,17 @@ def fr(cap, f, d):
         need([cap.peek(d['qptr'] + 8 * k) for k in range(len(cfg[2]))] == list(cfg[2]), 'Fr: Static (queries table)')
 
 
-def args(cap, f, d):
+def args_e(cap, f, d):
     sp, R, n = cap.x[2], f.regs, f.regs[15]
-    need(cap.peek(sp + 0xe0) == R[11] and cap.peek(sp + 0xf8) == R[12] and cap.peek(sp + 0x100) == R[10] and
-         cap.peek(sp + 0x110) == R[15], 'Args: a1, a2, a0, a5')
-    need(cap.peek(sp + 0xf0) == 16 * n, 'Args: 16 n')
+    need(cap.peek(sp + 0xe0) == R[11] and cap.peek(sp + 0xf8) == R[12] and cap.peek(sp + 0x110) == R[15],
+         'ArgsE: a1, a2, a5')
+    need(cap.peek(sp + 0xf0) == 16 * n, 'ArgsE: 16 n')
+
+
+def args(cap, f, d):
+    sp, R = cap.x[2], f.regs
+    args_e(cap, f, d)
+    need(cap.peek(sp + 0x100) == R[10], 'Args: a0')
     need(cap.peek(sp + 0x120) == ALLOC, 'Args: the allocator static')
 
 
@@ -849,7 +855,7 @@ def cut_m(cap, f, d):
 
 def cut_d3(cap, f, d):
     rem = blk_s(cap, 0x220, 0x228, 3) + blk_j(cap, cap.x[18]) + blocks(cap, cap.x[21], gp(cap))
-    dr(cap, f, d, rem, cap.x[22], x9=cap.x[22], x22=cap.x[22])
+    dr(cap, f, d, rem, cap.x[22], x22=cap.x[22])
     gl_ok(cap)
 
 
@@ -880,7 +886,7 @@ def cut_xc(cap, f, d):
 
 def cut_xs(cap, f, d):
     fr(cap, f, d)
-    args(cap, f, d)
+    args_e(cap, f, d)
     n = f.regs[15]
     if n > 512:
         need(cap.x[9] == (28 if 'w2-xs-tag' in MUT else 29), 'XSAt: x9 = 29 (more than 512 claims)')
@@ -891,7 +897,7 @@ def cut_xs(cap, f, d):
 
 
 def cut_x(cap, f, d):
-    dr(cap, f, d, [], cap.x[9], x9=cap.x[9], x22=cap.x[9])
+    dr(cap, f, d, [], cap.x[9], x9=cap.x[9])
 
 
 STATED = {}

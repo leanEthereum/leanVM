@@ -21,11 +21,11 @@
 
   ## Main definitions
 
-  * `Ctx`, `Rest`, `Fr`, `Args`, `ValsAt`, `ScAt`, `CfAt`, `Cf1`, `LcAt`, `RdAt`, `Hp`, `Tr`
+  * `Ctx`, `Rest`, `Fr`, `ArgsE`, `Args`, `ValsAt`, `ScAt`, `CfAt`, `Cf1`, `LcAt`, `RdAt`, `Hp`, `Tr`
   * `prefixP` (with `aBefore`, `muOf`, `prevOf`, `levelP`, `baseP`)
   * `C0At`, `C2At`, `C3At`, `C3aAt`, `C3bAt`, `C3cAt`, `C4At`, `C5At`, `C6At`, `C7At`, `C7aAt`, `C8At`, `C9At`,
     `C10At`, `C10aAt`, `C11At`, `C12At`, `C13At`, `C14At`, `C15At`, `C16At`
-  * `Res`, `D0At`, `D1At`, `D2At`, `D3At`, `MAt`, `XCAt`, `XSAt`, `XAt`
+  * `ResOk`, `ResErr`, `Res`, `D0At`, `D1At`, `D2At`, `D3At`, `MAt`, `XCAt`, `XSAt`, `XAt`
 -/
 
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.Contract
@@ -153,12 +153,14 @@ def Fr (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
     M.getMem (X.at_ 0x318) = X.regs .x27 ∧
     FrameW X.Wr X.m M ∧ X.env.Static M ∧ M.code = X.m.code
 
-/-- **The arguments' slots** (labels 0 to 23): `a1`, `a2`, `a0`, `a5`, `16 a5`, the allocator's static. -/
-def Args (X : Ctx) (M : MachineState) : Prop :=
+/-- **The arguments' first slots** (labels 0 to 23): `a1`, `a2`, `a5`, `16 a5`. -/
+def ArgsE (X : Ctx) (M : MachineState) : Prop :=
   M.getMem (X.at_ 0xe0) = X.regs .x11 ∧ M.getMem (X.at_ 0xf8) = X.regs .x12 ∧
-    M.getMem (X.at_ 0x100) = X.regs .x10 ∧ M.getMem (X.at_ 0x110) = X.regs .x15 ∧
-    M.getMem (X.at_ 0xf0) = BitVec.ofNat 64 (GenF.Layouts.E.byteSize * X.n) ∧
-    M.getMem (X.at_ 0x120) = BitVec.ofNat 64 X.env.alloc.heap
+    M.getMem (X.at_ 0x110) = X.regs .x15 ∧ M.getMem (X.at_ 0xf0) = BitVec.ofNat 64 (GenF.Layouts.E.byteSize * X.n)
+
+/-- **The arguments' slots**: `ArgsE`, then (labels 144, 145) the allocator's static and `a0`. -/
+def Args (X : Ctx) (M : MachineState) : Prop :=
+  ArgsE X M ∧ M.getMem (X.at_ 0x100) = X.regs .x10 ∧ M.getMem (X.at_ 0x120) = BitVec.ofNat 64 X.env.alloc.heap
 
 /-- **`values`** (labels 24 to 50): the buffer at the pointer in `0x108` (capacity `n` in `0x110`), owning `bV`
 (`Chain.blkG`'s block), holding the claims' values. -/
@@ -817,12 +819,20 @@ def C16At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
 
 /-! ## The exits -/
 
-/-- **The result word `w`, two-sided**: `Ok` and the transcript at the Model's final state where the Model is `some`;
-another word where it is `none`. -/
-def Res (X : Ctx) (w : Word) (M : MachineState) : Prop :=
-  match X.run with
-  | some ((), t') => w = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ Tr X M t'
-  | none => w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag
+/-- **The result word's `Ok` side** (the soundness path): an `Ok` word only where the Model is `some`, with the
+transcript at its final state. -/
+def ResOk (X : Ctx) (w : Word) (M : MachineState) : Prop :=
+  w = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → ∃ t', X.run = some ((), t') ∧ Tr X M t'
+
+/-- **The result word's `Err` side** (WFcommon rule 18: only `CompleteVerdict` needs it): another word only where the
+Model is `none`. -/
+def ResErr (X : Ctx) (w : Word) : Prop :=
+  w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → X.run = none
+
+/-- **The result word `w`, two-sided**: `ResOk` and `ResErr`, kept apart so that a proof of the `Ok` side never uses
+the `Err` side's Model facts. Equivalent to `Ok` and the transcript where the Model is `some`, another word where it
+is `none`. -/
+def Res (X : Ctx) (w : Word) (M : MachineState) : Prop := ResOk X w M ∧ ResErr X w
 
 /-- **What the drops keep** (the pilot's `Mid` with the frame's memory as its `M0`): the saved registers, the
 frame outside the write set, the blocks `rem` still to free, `x8`, `x9`, `x22` as given, `glued`'s pointer in `0x280`
@@ -840,11 +850,11 @@ def GlOk (X : Ctx) (M : MachineState) : Prop :=
 def MAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ v8 w9, Dr X (blocks M X.sp (r .x21) (M.getMem (X.at_ 0x280))) v8 w9 (r .x22) (r .x22) r M ∧ GlOk X M
 
-/-- **`D3`** (label 1571): the result in `x22` (and `x9`), the inverses' size in `x18`; to free the subspace's roots,
-`blkJ`, `Chain.blocks`. -/
+/-- **`D3`** (label 1571): the result in `x22`, the inverses' size in `x18`; to free the subspace's roots, `blkJ`,
+`Chain.blocks`. -/
 def D3At (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  ∃ v8, Dr X (blkS M X.sp 0x220 0x228 3 ++ (blkJ M X.sp (r .x18) ++ blocks M X.sp (r .x21) (M.getMem (X.at_ 0x280))))
-    v8 (r .x22) (r .x22) (r .x22) r M ∧ GlOk X M
+  ∃ v8 v9, Dr X (blkS M X.sp 0x220 0x228 3 ++ (blkJ M X.sp (r .x18) ++ blocks M X.sp (r .x21) (M.getMem (X.at_ 0x280))))
+    v8 v9 (r .x22) (r .x22) r M ∧ GlOk X M
 
 /-- **`D0`** (label 1556): the result in `x9`; to free the halves' (or `folded`'s) `Vec` at `0x128`, `0x0`, then as
 `D3`. -/
@@ -870,14 +880,14 @@ def XCAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 /-- **`XS`** (label 1446, more than 512 claims): `values` freed but `used` not yet lowered (`AllocPend` by `16 n`,
 in `x11`), the result `29` in `x9`. -/
 def XSAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  Fr X r M ∧ Args X M ∧ r .x9 = 29#64 ∧ Res X (r .x9) M ∧ 512 < X.n ∧
+  Fr X r M ∧ ArgsE X M ∧ r .x9 = 29#64 ∧ Res X (r .x9) M ∧ 512 < X.n ∧
     r .x11 = BitVec.ofNat 64 (GenF.Layouts.E.byteSize * X.n) ∧
     r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧
     ∃ h, Rv64mc.ProofF.StackedOpening.AllocPend X.env.alloc M h X.live (GenF.Layouts.E.byteSize * X.n) ∧
       h.list.hi ≤ X.τ + allocP (GenF.Layouts.E.byteSize * X.n)
 
-/-- **`X`** (label 1449): every block freed, the result in `x9` (and `x22`). -/
+/-- **`X`** (label 1449): every block freed, the result in `x9` (`x22` holds it on every path but `XS`'s). -/
 def XAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  ∃ v8, Dr X [] v8 (r .x9) (r .x9) (r .x9) r M
+  ∃ v8 v22, Dr X [] v8 (r .x9) v22 (r .x9) r M
 
 end Rv64mc.ProofF.Whir.StackedOpening

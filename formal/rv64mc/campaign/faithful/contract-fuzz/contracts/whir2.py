@@ -842,7 +842,7 @@ class GluedEvalC(Contract):
         e, R = c.emu, c.regs
         g, _ = read_glued_weight(e, R[11])
         x = eslice(e, R[12], R[13])
-        fail = g[0] == 'ood' and (len(g[1]) != len(x) or 'w2-glued-fail' in MUT)
+        fail = g[0] == 'ood' and len(g[1]) != len(x) and 'w2-glued-fail' not in MUT
         return g, x, glued_eval_r(g, x), fail
 
     def P(self, c):
