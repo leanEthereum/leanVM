@@ -14,16 +14,23 @@
   composition turns into `TablesC`'s `HeapStop` at `tablesP` once the charges sum to at most `tablesP`. A part that
   allocates nothing keeps `D` and takes no stop.
 
-  **Callees.** `Ok` bundles the frozen contracts (`Callees`) and the entry; the parts over them (`maps/tables.md`
-  section 11) take `Ok` only. The parts that call a function of track L2 (`Flushes`' methods, `flushes_keccak`'s
-  closure 3) or L3 (`flushes_arith`) take `OkP Pd`, `Ok` with placeholders `Pd : Pend` for those contracts, and their
-  charges as parameters, until L2 and L3 freeze them.
+  **Callees.** `Ok` bundles L1's, F1's, T1's and the allocator's frozen contracts (`Callees`) and the entry; the parts
+  over them (`maps/tables.md` section 11) take `Ok` only. The parts that call a function of track L2 (`Flushes`'
+  methods, `flushes_keccak`'s closure 3) or L3 (`flushes_arith`) take `OkP`, `Ok` with those seven frozen contracts
+  (`CalleesL`, `Layout/Flushes/Defs.lean`).
+
+  **Charges.** The parts over L2's and L3's callees state their charge as a parameter (`GT1 c`, `GT6 c`, ...);
+  `tablesCharges` instantiates them from the frozen peaks at the arguments each cut pins (`cT1`, `cT3`, `cT6`, ...),
+  and each such part is proved at its field of `tablesCharges`. `total tablesCharges ≤ tablesP`, the budget, is
+  proved apart (`Tables/Budget.lean`).
 
   ## Main definitions
 
-  * `Ent`, `Ent.on`, `At`, `From`, `Stops`, `TablesOut`, `Rets`, `Callees`, `Ok`, `Pend`, `PendOk`, `OkP`
+  * `Ent`, `Ent.on`, `At`, `From`, `Stops`, `TablesOut`, `Rets`, `Callees`, `Ok`, `CalleesL`, `OkP`
   * `asP`, the charges `cT2`, `cT7`, `cT12`, `cT13a`, `cT13b`, `cT15`, `cT19`, `cT20`, `cT21`, `cT22`, `cT26`,
     `cT27`, `cT28`; `Charges`, `cellCharge`, `cellsLeft`, `tailC`, `total`
+  * the charges over L2's and L3's callees: `limbLane`, `dF2`, `dF3`, `jF1`, `jF3`, `cT1`, `cT3`, `cT6`, `cT8`,
+    `cT10`, `cT14`, `cT16`, `cT17`, `cT18`, `cT23`, `cT24`, `cT25`, `cT29`, `cT30`, `cT31`; `tablesCharges`
   * the goals over frozen contracts: `GT2`, `GT4`, `GT5`, `GStep`, `GT7`, `GT9a`, `GT9b`, `GT11`, `GT12`, `GT13a`,
     `GT13b`, `GT15`, `GT19`, `GT20`, `GT21`, `GT22`, `GT26`, `GT27`, `GT28`, `GT32`, `GRet`
   * the goals over L2's and L3's: `GT1`, `GT3`, `GT6`, `GT8`, `GT10`, `GT14`, `GT16`, `GT17`, `GT18`, `GT23`,
@@ -32,10 +39,11 @@
 
   ## Main results
 
-  * `total_of_parts`: `TotalOfPartsGoal` for every placeholder and charge
+  * `total_of_parts`: `TotalOfPartsGoal` for every charge
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Tables.Cut
+import Rv64mcFaithful.ProofF.Layout.Flushes.Defs
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
@@ -120,31 +128,21 @@ structure Ok (V : Ent) (L : Link) (need : Nat) : Prop where
     (fun regs m => TablesPre V.live [] V.τ regs m ∧ HeapPre V.env.alloc V.live [] V.τ m) V.ret V.top V.R0 V.m0
   hk : Rets V
 
-/-- **The callees not frozen yet**, each a placeholder of a contract's shape `env p i need`, to be replaced by the
-frozen contract: L2's `Flushes::state_derived`, `bytecode`, `counted`, `memory`, `memory_cols`, `flushes_keccak`'s
-closure 3 (`layout_limb`), and L3's `flushes_arith`. No part over frozen contracts uses them. -/
-structure Pend where
-  stateDerived : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
-  bytecode : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
-  counted : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
-  memory : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
-  memoryCols : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
-  closure3 : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
-  flushesArith : EnvH → Lprog (Op Reg) Reg → Nat → Nat → Prop
+/-- **L2's and L3's frozen contracts** (`Layout/Flushes/Defs.lean`), each at a stack need that fits below the frame
+within `need`: `Flushes::state_derived`, `bytecode`, `counted`, `memory`, `memory_cols`, `flushes_keccak`'s closure 3
+(`layout_limb`), and `flushes_arith`. No part over `Callees` alone uses them. -/
+structure CalleesL (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
+  stateDerived : ∃ n, StateDerivedC env p L.stateDerived.idx n ∧ 0x600 + n ≤ need
+  bytecode : ∃ n, BytecodeFC env p L.bytecode.idx n ∧ 0x600 + n ≤ need
+  counted : ∃ n, CountedC env p L.counted.idx n ∧ 0x600 + n ≤ need
+  memory : ∃ n, MemoryC env p L.memory.idx n ∧ 0x600 + n ≤ need
+  memoryCols : ∃ n, MemoryColsC env p L.memoryCols.idx n ∧ 0x600 + n ≤ need
+  closure3 : ∃ n, Closure3C env p L.closure3.idx n ∧ 0x600 + n ≤ need
+  flushesArith : ∃ n, FlushesArithC env p L.flushesArith.idx n ∧ 0x600 + n ≤ need
 
-/-- **The placeholders hold** at the link's callees, each at a need below the frame within `need`. -/
-structure PendOk (Pd : Pend) (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (need : Nat) : Prop where
-  stateDerived : ∃ n, Pd.stateDerived env p L.stateDerived.idx n ∧ 0x600 + n ≤ need
-  bytecode : ∃ n, Pd.bytecode env p L.bytecode.idx n ∧ 0x600 + n ≤ need
-  counted : ∃ n, Pd.counted env p L.counted.idx n ∧ 0x600 + n ≤ need
-  memory : ∃ n, Pd.memory env p L.memory.idx n ∧ 0x600 + n ≤ need
-  memoryCols : ∃ n, Pd.memoryCols env p L.memoryCols.idx n ∧ 0x600 + n ≤ need
-  closure3 : ∃ n, Pd.closure3 env p L.closure3.idx n ∧ 0x600 + n ≤ need
-  flushesArith : ∃ n, Pd.flushesArith env p L.flushesArith.idx n ∧ 0x600 + n ≤ need
-
-/-- **What a part over an L2 or L3 callee may use**: `Ok` and the placeholders. -/
-structure OkP (Pd : Pend) (V : Ent) (L : Link) (need : Nat) : Prop extends Ok V L need where
-  pend : PendOk Pd V.env V.p L need
+/-- **What a part over an L2 or L3 callee may use**: `Ok` and L2's and L3's contracts. -/
+structure OkP (V : Ent) (L : Link) (need : Nat) : Prop extends Ok V L need where
+  l2 : CalleesL V.env V.p L need
 
 /-! ## The charges of the parts over frozen contracts -/
 
@@ -282,72 +280,73 @@ def GRet : Prop := ∀ V L need, Ok V L need → ∀ D, D ≤ tablesP → From V
 
 /-- **T1** (labels 0 to 59): the prologue, `col` twice, `state_derived`, the operands' buffer (`0x120` bytes),
 `col(2, 0)`. Its charge: those allocations and `state_derived`'s peak. -/
-def GT1 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → Stops V c →
+def GT1 (c : Nat) : Prop := ∀ V L need, OkP V L need → Stops V c →
   From V (V.on C60 c) 120 → At V 0 V.R0 V.m0
 
 /-- **T3** (labels 152 to 202): three `col`s, `bytecode`. -/
-def GT3 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT3 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on C203 (D + c)) 406 → From V (V.on C152 D) 304
 
 /-- **T6** (labels 369 to 409): the two `limb` calls (closure 3), the count; charge `c s c'` for cell `c'` of side
 `s`. -/
-def GT6 (Pd : Pend) (c : Nat → Nat → Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D s c',
+def GT6 (c : Nat → Nat → Nat) : Prop := ∀ V L need, OkP V L need → ∀ D s c',
   Stops V (D + c s c') → From V (V.on CV (D + c s c') s c') 820 → From V (V.on HC D s c') 738
 
 /-- **T8** (labels 955 to 1035): side 0's `memory`: `constant(GEN)` inlined, `counted`; charge `c c'` for cell
 `c'`. -/
-def GT8 (Pd : Pend) (c : Nat → Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D c', Stops V (D + c c') →
+def GT8 (c : Nat → Nat) : Prop := ∀ V L need, OkP V L need → ∀ D c', Stops V (D + c c') →
   From V (V.on CC0 (D + c c') c') 2072 → From V (V.on CA0 D c') 1910
 
 /-- **T10** (labels 410, 461 to 573): side 1's cell 0: `memory(prod(FP, O_OUT, 0), …)` inlined, `counted`. -/
-def GT10 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT10 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CC1 (D + c) 0) 1148 → From V (V.on CV D 1 0) 820
 
 /-- **T14** (labels 806 to 858): side 1 past cell 0: `constant(GEN)` inlined, `counted`; charge `c c'` for cell
 `c'`. -/
-def GT14 (Pd : Pend) (c : Nat → Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D c', Stops V (D + c c') →
+def GT14 (c : Nat → Nat) : Prop := ∀ V L need, OkP V L need → ∀ D c', Stops V (D + c c') →
   From V (V.on CC1 (D + c c') c') 1718 → From V (V.on CM2 D c') 1612
 
 /-- **T16** (labels 1292 to 1385): the result's buffer, `XOR`'s and `MUL`'s tables (`flushes_arith` twice, their
 paddings). -/
-def GT16 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT16 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CF (D + c)) 2772 → From V (V.on CP D) 2584
 
 /-- **T17** (labels 1386 to 1429): `SET`'s `state_step`, the operands' buffer, three `col`s. -/
-def GT17 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT17 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CS1 (D + c)) 2860 → From V (V.on CF D) 2772
 
 /-- **T18** (labels 1430 to 1563): `SET`'s two constants, `bytecode`, `memory_cols`, its padding. -/
-def GT18 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT18 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CS2 (D + c)) 3128 → From V (V.on CS1 D) 2860
 
 /-- **T23** (labels 1937 to 2075): `store[1]`'s last summands, `store` built, `DEREF`'s `state_step`. -/
-def GT23 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT23 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CD2 (D + c) 0x538 dF0) 4152 → From V (V.on CD1 D) 3874
 
 /-- **T24** (labels 2076 to 2147): `DEREF`'s operands, `bytecode`. -/
-def GT24 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT24 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CD2 (D + c) 0x538 dF1) 4296 → From V (V.on CD2 D 0x538 dF0) 4152
 
 /-- **T25** (labels 2148 to 2199): `memory_cols`, `memory`, `memory_cols`; the flushes moved to `sp + 0xf0`. -/
-def GT25 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT25 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CD2 (D + c) 0xf0 flushesDerefRust) 4400 → From V (V.on CD2 D 0x538 dF1) 4296
 
 /-- **T29** (labels 2458 to 2537): `next_fp` built, `state_derived`, `JUMP`'s operands' buffer, three `col`s. -/
-def GT29 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT29 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CJ3 (D + c)) 5076 → From V (V.on CJ2 D) 4916
 
 /-- **T30** (labels 2538 to 2626): two constants, `bytecode`, the first `memory_cols`. -/
-def GT30 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT30 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CJ4 (D + c)) 5254 → From V (V.on CJ3 D) 5076
 
 /-- **T31** (labels 2627 to 2685): the other two `memory_cols`, `JUMP`'s padding. -/
-def GT31 (Pd : Pend) (c : Nat) : Prop := ∀ V L need, OkP Pd V L need → ∀ D, Stops V (D + c) →
+def GT31 (c : Nat) : Prop := ∀ V L need, OkP V L need → ∀ D, Stops V (D + c) →
   From V (V.on CJ5 (D + c)) 5372 → From V (V.on CJ4 D) 5254
 
 /-! ## The composition -/
 
-/-- **The charges of the parts over L2's and L3's callees**, unsettled until those contracts are frozen. -/
+/-- **The charges of the parts over L2's and L3's callees**, the composition's parameters; `tablesCharges` gives the
+values the parts are proved at. -/
 structure Charges where
   c1 : Nat
   c3 : Nat
@@ -385,31 +384,128 @@ def tailC (Q : Charges) : Nat :=
 def total (Q : Charges) : Nat :=
   Q.c1 + cT2 + Q.c3 + cellsLeft Q 0 keccakCellsRust + cellsLeft Q 1 keccakCellsRust + tailC Q
 
-/-- **`tables` meets `TablesC`** from its parts' goals, its callees (the placeholders `Pd` included), the run's fixed
+/-! ## The charges over L2's and L3's callees, at the frozen peaks
+
+Each is what its part allocates inline (`alignSize`-charged, the inlined `col`, `prod` and `constant` as `colP`,
+`prodP` and one 40-byte terms' buffer) and its callees' peaks at the arguments its cuts pin, in program order. -/
+
+/-- Limb `k` (`0` or `1`) of cell `c` of side `s`, `lane(l).or(missing)` for the even (`odd = false`) or odd lanes:
+`Closure3C`'s peak argument at T6's calls. -/
+def limbLane (s c k : Nat) (odd : Bool) : Option Nat :=
+  let x := kSide s
+  let l := if k = 0 then (keccakCellLanesRust odd c).1 else (keccakCellLanesRust odd c).2
+  (l.map (x.2.1 + ·)).or x.2.2.2
+
+/-- `DEREF`'s flushes after its first `memory_cols`. -/
+def dF2 : Flushes := FlushesRust.memoryCols dF1 (prodRust DerefCol.fp DerefCol.o1 0) DerefCol.cntPtr [DerefCol.ptr]
+
+/-- `DEREF`'s flushes after `memory`. -/
+def dF3 : Flushes := FlushesRust.memory dF2 (prodRust DerefCol.ptr DerefCol.o2 0) DerefCol.cntTarget dStore
+
+/-- `JUMP`'s flushes after `bytecode`. -/
+def jF1 : Flushes := FlushesRust.bytecode jF0 JumpCol.pc JumpCol.cntBc 4 jOps
+
+/-- `JUMP`'s flushes after its second `memory_cols`. -/
+def jF3 : Flushes := FlushesRust.memoryCols jF2 (prodRust JumpCol.fp JumpCol.oD 0) JumpCol.cntD [JumpCol.vPc]
+
+/-- T1: `col` twice, `state_derived` on `Flushes::default()`, the operands' buffer, `col`. -/
+def cT1 : Nat :=
+  2 * colP + stateDerivedP ({} : Flushes).push.length ({} : Flushes).pull.length + alignSize 0x120 + colP
+
+/-- T3: three `col`s, `bytecode` on `kf0`. -/
+def cT3 : Nat := 3 * colP + bytecodeP kf0.push.length kf0.pull.length keccakCntBcRust opKeccakRust kOperands
+
+/-- T6: closure 3 on cell `c` of side `s`'s two limbs. -/
+def cT6 (s c : Nat) : Nat :=
+  closure3P (limbLane s c 0 false) (limbLane s c 0 true) + closure3P (limbLane s c 1 false) (limbLane s c 1 true)
+
+/-- T8: `constant(GEN)`'s terms' buffer, `col(count, 1)`, `counted` on cell `c` of side 0. -/
+def cT8 (c : Nat) : Nat :=
+  alignSize 40 + colP + countedP (kfCell 0 c).push.length (kfCell 0 c).pull.length [constantRust gen, kAddr 0 c]
+    (kCounter 0 c) (kCount 0 c) (kLimbs 0 c)
+
+/-- T10: `prod(FP, O_OUT, 0)`, `constant(GEN)`'s terms' buffer, `col(count, 1)`, `counted` on side 1's cell 0. -/
+def cT10 : Nat :=
+  prodP + alignSize 40 + colP + countedP (kfCell 1 0).push.length (kfCell 1 0).pull.length
+    [constantRust gen, kAddr 1 0] (kCounter 1 0) (kCount 1 0) (kLimbs 1 0)
+
+/-- T14: `constant(GEN)`'s terms' buffer, `counted` on cell `c` of side 1. -/
+def cT14 (c : Nat) : Nat :=
+  alignSize 40 + countedP (kfCell 1 c).push.length (kfCell 1 c).pull.length [constantRust gen, kAddr 1 c]
+    (kCounter 1 c) (kCount 1 c) (kLimbs 1 c)
+
+/-- T16: the result's buffer, `flushes_arith(XOR, false)`, its padding, `flushes_arith(MUL, true)`, its padding. -/
+def cT16 : Nat := alignSize 0x1e0 + flushesArithP 0 false + alignSize 0xd0 + flushesArithP 1 true + alignSize 0xd0
+
+/-- T17: `SET`'s `state_step` (`col` twice, `state_derived` on `Flushes::default()`), the operands' buffer, three
+`col`s. -/
+def cT17 : Nat :=
+  2 * colP + stateDerivedP ({} : Flushes).push.length ({} : Flushes).pull.length + alignSize 0x78 + 3 * colP
+
+/-- T18: two `constant(ZERO)`s' terms' buffers, `bytecode` on `sF0`, `prod`, `memory_cols` on `sF1`, the padding. -/
+def cT18 : Nat :=
+  2 * alignSize 40 + bytecodeP sF0.push.length sF0.pull.length SetCol.cntBc 2 sOps + prodP +
+    memoryColsP sF1.push.length sF1.pull.length (prodRust SetCol.fp SetCol.o 0) SetCol.cnt SetCol.k + alignSize 0x70
+
+/-- T23: `store[1]`'s second and third summands added, `DEREF`'s `state_step`. -/
+def cT23 : Nat := asP 1 2 + asP 2 2 + 2 * colP + stateDerivedP ({} : Flushes).push.length ({} : Flushes).pull.length
+
+/-- T24: `DEREF`'s operands' buffer, five `col`s, `bytecode` on `dF0`. -/
+def cT24 : Nat := alignSize 0x78 + 5 * colP + bytecodeP dF0.push.length dF0.pull.length DerefCol.cntBc 3 dOps
+
+/-- T25: three `prod`s, `memory_cols` on `dF1`, `memory` on `dF2`, `memory_cols` on `dF3`. -/
+def cT25 : Nat :=
+  3 * prodP + memoryColsP dF1.push.length dF1.pull.length (prodRust DerefCol.fp DerefCol.o1 0) DerefCol.cntPtr
+      [DerefCol.ptr] +
+    memoryP dF2.push.length dF2.pull.length (prodRust DerefCol.ptr DerefCol.o2 0) DerefCol.cntTarget dStore +
+    memoryColsP dF3.push.length dF3.pull.length (prodRust DerefCol.fp DerefCol.o3 0) DerefCol.cntLocal DerefCol.v3
+
+/-- T29: `col(FP, 0)` added to the two-term sum, `state_derived` on `Flushes::default()`, the operands' buffer,
+three `col`s. -/
+def cT29 : Nat :=
+  colP + asP 2 1 + stateDerivedP ({} : Flushes).push.length ({} : Flushes).pull.length + alignSize 0x78 + 3 * colP
+
+/-- T30: two `constant(ZERO)`s' terms' buffers, `bytecode` on `jF0`, `prod`, `memory_cols` on `jF1`. -/
+def cT30 : Nat :=
+  2 * alignSize 40 + bytecodeP jF0.push.length jF0.pull.length JumpCol.cntBc 4 jOps + prodP +
+    memoryColsP jF1.push.length jF1.pull.length (prodRust JumpCol.fp JumpCol.oC 0) JumpCol.cntC [JumpCol.vCond]
+
+/-- T31: two `prod`s, `memory_cols` on `jF2` and on `jF3`, the padding. -/
+def cT31 : Nat :=
+  2 * prodP + memoryColsP jF2.push.length jF2.pull.length (prodRust JumpCol.fp JumpCol.oD 0) JumpCol.cntD
+      [JumpCol.vPc] +
+    memoryColsP jF3.push.length jF3.pull.length (prodRust JumpCol.fp JumpCol.oF 0) JumpCol.cntF [JumpCol.vFp] +
+    alignSize 0xe0
+
+/-- **The charges the parts over L2's and L3's callees are proved at.** -/
+def tablesCharges : Charges :=
+  ⟨cT1, cT3, cT6, cT8, cT10, cT14, cT16, cT17, cT18, cT23, cT24, cT25, cT29, cT30, cT31⟩
+
+/-- **`tables` meets `TablesC`** from its parts' goals, its callees (L2's and L3's included), the run's fixed
 facts at every entry, and the charges' sum within `tablesP`. -/
-def TotalOfPartsGoal (Pd : Pend) (Q : Charges) : Prop :=
+def TotalOfPartsGoal (Q : Charges) : Prop :=
   ∀ (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) (L : Link), Callees env p L need →
-    PendOk Pd env p L need →
+    CalleesL env p L need →
     (∀ ret top R0 m0 live τ, HoldsTH.pre env need
       (fun regs m => TablesPre live [] τ regs m ∧ HeapPre env.alloc live [] τ m) ret top R0 m0 →
       Fx env p i L need (top + 0xfffffffffffffa00#64) m0 R0 live τ) →
-    GT1 Pd Q.c1 → GT2 → GT3 Pd Q.c3 → GT4 → GT5 → GT6 Pd Q.c6 → GT7 → GT8 Pd Q.c8 → GT9a → GT9b →
-    GT10 Pd Q.c10 → GT11 → GT12 → GT13a → GT13b → GT14 Pd Q.c14 → GStep → GT15 → GT16 Pd Q.c16 →
-    GT17 Pd Q.c17 → GT18 Pd Q.c18 → GT19 → GT20 → GT21 → GT22 → GT23 Pd Q.c23 → GT24 Pd Q.c24 →
-    GT25 Pd Q.c25 → GT26 → GT27 → GT28 → GT29 Pd Q.c29 → GT30 Pd Q.c30 → GT31 Pd Q.c31 → GT32 → GRet →
+    GT1 Q.c1 → GT2 → GT3 Q.c3 → GT4 → GT5 → GT6 Q.c6 → GT7 → GT8 Q.c8 → GT9a → GT9b →
+    GT10 Q.c10 → GT11 → GT12 → GT13a → GT13b → GT14 Q.c14 → GStep → GT15 → GT16 Q.c16 →
+    GT17 Q.c17 → GT18 Q.c18 → GT19 → GT20 → GT21 → GT22 → GT23 Q.c23 → GT24 Q.c24 →
+    GT25 Q.c25 → GT26 → GT27 → GT28 → GT29 Q.c29 → GT30 Q.c30 → GT31 Q.c31 → GT32 → GRet →
     total Q ≤ tablesP → TablesC env p i need
 
 /-- **`TablesC` from the parts**: the composition backwards from the return, the cell loop by the cells left on
 each side; each part's stop within `tablesP`, since the charges left from its cut sum to at most `tablesP` minus
 its bound. -/
-theorem total_of_parts (Pd : Pend) (Q : Charges) : TotalOfPartsGoal Pd Q := by
-  intro env p i need L hC hPd hfx g1 g2 g3 g4 g5 g6 g7 g8 g9a g9b g10 g11 g12 g13a g13b g14 gS g15 g16 g17 g18
+theorem total_of_parts (Q : Charges) : TotalOfPartsGoal Q := by
+  intro env p i need L hC hL2 hfx g1 g2 g3 g4 g5 g6 g7 g8 g9a g9b g10 g11 g12 g13a g13b g14 gS g15 g16 g17 g18
     g19 g20 g21 g22 g23 g24 g25 g26 g27 g28 g29 g30 g31 g32 gR htot live own τ Qc ret top rest regs m hpre hstop hk
   have hown : own = [] := hpre.1.2.2.2.1.1.1
   subst hown
   let V : Ent := ⟨env, p, i, Qc, ret, top, rest, regs, m, live, τ⟩
   have O : Ok V L need := ⟨hfx ret top regs m live τ hpre, hC, hpre, hk⟩
-  have O' : OkP Pd V L need := ⟨O, hPd⟩
+  have O' : OkP V L need := ⟨O, hL2⟩
   have st : ∀ P, P ≤ tablesP → Stops V P := fun P hP fr st r' m' h ha =>
     hstop fr st r' m' ⟨h.1, fun hR : τ + tablesP + minSize ≤ env.alloc.top =>
       h.2 (show τ + P + minSize ≤ env.alloc.top by omega)⟩ ha

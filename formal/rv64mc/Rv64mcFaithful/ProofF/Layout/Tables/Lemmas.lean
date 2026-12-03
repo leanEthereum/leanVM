@@ -13,6 +13,7 @@
 
   * `sp_add`, `Ok.fr`, `sl_toNat`, `fw_sl`, `fw_low`, `fw_out`, `blk_heap`, `fw_blk`
   * `base_keep`, `form_keep`, `flushes_keep`, `getMem_sl_ne`
+  * `optMemH_eq`: closure 3's `OptMemH` is the cuts' `OptUsizeAtH`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Tables.Parts
@@ -238,5 +239,9 @@ theorem ofNat_eq {a n : Nat} (ha : a < 2 ^ 64) (hn : n < 2 ^ 64) : BitVec.ofNat 
 theorem getMem_sl_ne {M : MachineState} {t : Word} {c d : Word} {v : Word} (h : c ≠ d) :
     (M.setMem (t + d) v).getMem (t + c) = M.getMem (t + c) :=
   MachineState.getMem_setMem_ne fun he => h ((BitVec.add_right_inj t).1 he)
+
+/-- **Closure 3's `OptMemH` is the cuts' `OptUsizeAtH`** (`Closure3Pre`'s `missing` from `SideSlots`). -/
+theorem optMemH_eq (M : MachineState) (a : Word) (o : Option Nat) : OptMemH M a o = OptUsizeAtH M a o := by
+  cases o <;> rfl
 
 end Rv64mc.ProofF.Layout.Tables

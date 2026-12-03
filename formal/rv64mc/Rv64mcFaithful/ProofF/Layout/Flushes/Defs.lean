@@ -37,7 +37,11 @@
     `closure3P`, `arithOperands`, `arithResult`, `arithResultP`, `flushesArithP`
   * the contracts `StateDerivedC`, `CountedC`, `BytecodeFC`, `MemoryC`, `MemoryColsC`, `Closure3C`, `FlushesArithC`
     with their `…Pre` and `…Post`
-  * `TablesFlushesBudget`, the budget obligation (`WFcommon` rule 18)
+
+  **The budget.** Each contract's `P` is part of its statement, so `TablesC`'s proof charges these peaks at its call
+  sites and needs them to sum within `tablesP`: that obligation is `Tables/Budget.lean`'s `TablesBudget`, over the
+  charges `Tables/Parts.lean`'s `tablesCharges` instantiates from the peaks here. `WFcommon` rule 18 keeps apart the
+  budget against the heap at `walk` (`Room` for `tablesP`), not a contract's own `P`.
 
   ## Main results
 
@@ -400,14 +404,5 @@ def FlushesArithC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ContractTH env p i need FlushesArithPre FlushesArithPost FlushesOut
     (fun regs _ => flushesArithP (regs .x11).toNat (decide (regs .x12 ≠ 0#64)))
     (fun regs _ => flushesArithP (regs .x11).toNat (decide (regs .x12 ≠ 0#64)))
-
-/-! ## m1: the budget, a separate obligation -/
-
-/-- **`tables`' budget obligation for the seven contracts** (review m1; `WFcommon` rule 18: it serves `BoolVerdict`
-alone, so no contract here states it and the soundness path does not use it). `inline` is what `tables` allocates
-itself (`alignSize`-charged) and `charges` the peaks of its calls, at the arguments its cuts give: the seven
-contracts' `P` (`countedP`, `closure3P`, `flushesArithP`, ...) and L1's (`colP`, `prodP`, `addScaledP`). `tables`'
-proof discharges it at its own call list; `sim_tables_budget.py` computes that sum. -/
-def TablesFlushesBudget (inline : Nat) (charges : List Nat) : Prop := inline + charges.sum ≤ tablesP
 
 end Rv64mc.ProofF.Layout
