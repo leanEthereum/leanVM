@@ -261,7 +261,7 @@ def imports(pack, packs, gens, glue, pows=True):
            'public import LeanVM.Guest.CoreMode.Env',
            *['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.GlueA', q) for q in set(glue) or {pack}})],
            'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
-    out += ['public import %s' % pair_mod(g, n) for g, n in sorted(set(gens))]
+    out += ['public import %s' % m for m in sorted({pair_mod(g, n) for g, n in gens})]
     out += ['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.Sig', p) for p in packs | {pack}})]
     # the walks read the advice's values, which `Statement/Data` does not expose
     out += ['import all Statement.Data.AdviceHints']
