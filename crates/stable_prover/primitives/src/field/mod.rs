@@ -102,7 +102,6 @@ mod tests {
         for (a, b) in pairs() {
             let (ea, eb, k) = (E::from(a), E::from(b), K(b.c1));
             assert_eq!(E::from(a * b), ea * eb);
-            assert_eq!(E::from(a.mul_unreduced(b).reduce()), ea * eb);
             assert_eq!(E::from(a.square()), ea.square());
             assert_eq!(E::from(a.mul_base(F64(k.0))), ea * k);
             assert_eq!(E::from(a.mul_base_unreduced(F64(k.0)).reduce()), ea * k);

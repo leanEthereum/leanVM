@@ -171,7 +171,7 @@ impl Mul for F128 {
     type Output = Self;
     #[inline]
     fn mul(self, rhs: Self) -> Self {
-        super::lanes::mul(self, rhs)
+        self.mul_unreduced(rhs).reduce()
     }
 }
 
