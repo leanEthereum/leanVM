@@ -10,11 +10,20 @@
   - `f7923aa11` feat: `addScaledP_le`, the drop bridges, `Form` alignment for B.
   - `1dca852de` fix: `AddScaledPre` asks `own.Nodup` (R1-1); `OptPlacementAtH` over `GenF.Layouts`, bounded (R1-5).
   - `38d1d2d2d` fix: `AddScaledPost` pins the capacity to `capTo` (R2-1).
-  - the commit adding this file.
+  - `4cd32e956` docs: this defence's first version.
+  - `d8db14c30f` feat: `Shared/Lemmas/Layout.lean` (R1-6), the one-step growth bounds (R3-1), `Col.Tail.tail` cut, pins (R1-8 to R1-10).
+  - `0b6822b9c4` feat: `concat` at the image, `SpecExtendFormC` open. `fc2f11124a` docs: WFcommon 13's `GrowSpecT.site` notes.
+  - `d1ea7ac7e7` refactor: `Shared/` imports no track module (review R2).
+  - `2697dae56d` feat: `spec_extend` at the image (open `hae`). `451ef6ce87` docs: its status hash.
+  - `cc0c7d2930` feat: `tables`' cut predicates through T15 (label 1292), fuzzed.
+  - `5fcfe2f88f` feat: `Auto/SiteGrow.lean` (`GrowSpecT.siteH`, `siteHdr`), measured at `spec_extend`'s `do_reserve` (section 4).
+  - `3d3808eebb` feat: `concat` closed at the image through `spec_extend`'s `total_image`.
+  - `883b711439` feat: `buildLayoutRust_depth` (walk's K3 `depth = 12`).
+  - `1213b88ae2` feat: `add_scaled` at the image.
 
 The lead proved nothing itself; sub-agents got fresh briefs (`scratchpad/run-wl1b/common.md` and one brief per function), never forks. Statement changes, their fuzz and the merges were the lead's. Every Lean command ran through `lean-slot.sh` with `LEAN_SLOTS=12 LEAN_SLOT_MIN_FREE=40 LEAN_SLOT_NOSCOPE=1` and a timeout (`run-wl1b/lean.sh`).
 
-**The wave was cut short:** at 17:00 UTC the organization's monthly spend limit (HTTP 429, resetting at 21:30 UTC) stopped the `spec_extend` and `concat` workers mid-proof; the `add_scaled` worker had handed back twice to protect its context. No function of items 1 to 3 is finished. Their work in progress is in the worktree, uncommitted (a finished function is one commit, `WFcommon` 9), each with a handoff (section 3).
+**Interruptions:** the organization's spend limit (HTTP 429) stopped workers twice; each resumed from its own handoff or transcript. The first version of this defence (`4cd32e956`) was written at the first stop; sections 3 and 4 below replace its account of unfinished work.
 
 ## 1. Frozen statements changed
 
@@ -56,42 +65,37 @@ The lead proved nothing itself; sub-agents got fresh briefs (`scratchpad/run-wl1
 - `Layout/DropBridge.lean`: `formsB_perm_of (h : FormsAtH M a fs bs) : (formsB M a.toNat).Perm bs`, `bbB_perm_of`, `layoutB_perm_of (h : LayoutAtH M a l bc bs) : (layoutB M a.toNat).Perm bs`, the generic `vecB_perm`, the drops' length conjuncts (`bbOk_of`, `layoutOk_of`, …), `dropPost_perm` (any live set), `nodup_own_of_perm`. `bs.Nodup` does not follow from a representation; the caller supplies it.
 - `Layout/FormAlign.lean`: `formEvalHeap (hA : AllocAt env.alloc m g live) (hb : ∀ b ∈ bs, b ∈ live) : ∀ b ∈ bs, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0` (B's `FormEvalPre` block conjunct), `formEvalHeap_of_perm`, `formAtH_iff` (B's `FormAtH` is L's).
 - **Evidence.** `lake build …DropBridge …FormAlign …AddScaledBudget`: rc 0, about 2 s a module, no raise; axiom pins pass (some within fewer than the three standard axioms).
-- **To do (review R2):** move `FormAlign` and `DropBridge` into `Shared/` (brief written).
+- Moved to `Shared/Lemmas/` at `d8db14c30f` (review R2).
 
-## 3. Not finished (work in progress in the worktree, uncommitted)
+## 3. Functions at the image
 
-### 3.1 `add_scaled` (two workers, both handed back to protect context)
+| function | theorem | open | lines (modules) | raises |
+| --- | --- | --- | --- | --- |
+| `Form::add_scaled` | `Layout.AddScaled.total_image (env) (hae) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) (hn : GenF.Needs…AddScaled ≤ need) : AddScaledC env (liftProg GenF.fns) GenF.Idx…AddScaled need` | `hae`, clmul's class mask in `env.data` | 4,964 | `InsCore` 750k, `Ends.prologue` 360k |
+| `Vec<Form>::spec_extend` | `Layout.SpecExtend.total_image (env) (hae) (hn) : SpecExtendFormC env (liftProg GenF.fns) GenF.Idx…SpecExtend need` | `hae` | 3,665 | `Inner.inner_ok` 710k |
+| `[&[Form]]::concat` | `Layout.Concat.total_image (env) (hae) (hn) (hd : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data) : ConcatFormC …` | `hae`, `d_c8` in `env.data` | 1,280 | none |
 
-- Done: `FieldCopy.lean` deleted, `Update.lean`/`Write.lean` import `Shared/Lemmas/FieldBlocks` and `Exec` (review R1-7). `Inv.lean` (the invariant at label 81: `En`, `SavedA`, `HeapK` with the live set, provenance, `FormAtH` of `pre k`, the top bound and `capTo` capacity, `Core`, `Inv`), `Step.lean` (`upd_core : Core env E k M → … → Core env E (k + 1) M2`, the update case), `InsCore.lean` (`ins_perm`, `insMem_ne`, `CloneOut.sum`). Part hypotheses weakened (internal, no frozen statement): `head`'s `ms = [] ∨ MonosAt …` and `insert`/`ins_mid`'s `ptr < 2 ^ 64` (an empty `self`'s dangling pointer); `MidMem`'s no-grow case keeps every word outside the stack; `ShiftMem`'s keep clause without alignment. All build rc 0 (`lake build …AddScaled.InsCore`), no raise.
-- Open: `ins_core` (first 100 lines in `run-wl1b/add_scaled/ins_core_wip.lean`, no obstacle found), `iter`, the loop, prologue and epilogue, `total`, `total_image`, the grow site re-proved with `GrowSpecT.site`. Plan: `run-wl1b/add_scaled/HANDOFF.md`.
+`add_scaled`'s `total` takes its callees' contracts (`AffSpecT`, `HaltH`, `MemcpyGH`, `ClmulC`, `GrowOneSpecT 8 40`, `MemmoveGH`, `MemcmpH`); `total_image` discharges each by its image theorem (`alloc_image_c`, `Mem.Closure`, `Field.Clmul.total_image`, `memcmp_image`, `halt_image`). Its loop is `Auto.loopUp` over `Inv` with `iter` (78k heartbeats); the prologue's `len = 0` branch skips three slots, so the epilogue takes `SavedA`, static, code, frame and `HeapK`, not `Core`. Part hypotheses weakened during the wave (internal): `head`'s `ms = [] ∨ MonosAt …`, `insert`/`ins_mid`'s `ptr < 2 ^ 64`, `MidMem`'s no-grow case, `ShiftMem`'s keep clause.
 
-### 3.2 `spec_extend` (stopped by the spend limit)
+**`tables`** (item 4): cut predicates frozen and fuzzed through T15 (`cc0c7d2930`: entry, `C60`, `C152`, `C203`, `HS`, `HC`, `HD`, `CV`, `CA0`, `CC0`, `CC1`, `CM0`, `CM1`, `CM2`, `HV`, `CP`, `CX`; 36 inputs, every path reached, `reg`/`heap`/`model` mutations caught). T16 to T32 are in progress. `D` (the peak) and the callee contracts stay parameters of `Fx` until L2/L3 freeze them.
 
-- Done (worker's handoff; builds rc 0 through `SpecExtend.Begin`): `Inner.lean` `inner_ok` closed. The kernel deep recursion was not the memory match (the memories were syntactically identical) but register goals closed by `rfl`, where the kernel unfolded `getMem` over the `setMem` chain; cure: `with_reducible exact Tactic.rf_get_xK ..`. 472,779 heartbeats (raise 710,000); its inner `aff` site still reads the raw `AffSpecT`. `Loop.lean`: `inner_loop`, `outer_loop`, `loops_ok`. `Start.lean`, `Begin.lean` (`ou_start`). The corrected contract absorbed (`OuMem`'s capacity conjunct, `exit_post` proves it).
-- In progress at the stop: the entry with `do_reserve` (`NoRes.lean`, `Res.lean`, not checked to build), with `GrowSpecT.site` (`F.hres.site`): a probe run gives 11 goals in 7 s. Open: the entry, `total`, `total_image`. Plan: `run-wl1b/spec_extend/HANDOFF.md`.
+**`BuildLayoutC`**: being frozen with the post `buildLayoutRust … = some l ∧ LayoutAtH M' a l bc bs` (coordinator's decision), so walk gets K3's `depth = 12` from `LayoutAtH.keccak` and `buildLayoutRust_depth`.
 
-### 3.3 `concat`
+## 4. Costs and allocator sites
 
-- The first worker found F1, F2 (section 1.1) and stopped at the contract; its probe of the entry run with `haff.site` is `run-wl1b/concat/P0.lean`. The second worker stopped at its call lemma (the spend limit); its files are `Layout/Concat/` (not checked to build). The image theorem will leave open `SpecExtendFormC` and the environment fact `(0xa0000388#64, 0x0555555555555555#64) ∈ env.data` (the `d_c8` constant; review R1-11).
-
-### 3.4 Item 4 and the review's remaining findings
-
-- `tables`' cut predicates: not started (brief `run-wl1b/tables-brief.md`, with the K2 and B2 rules).
-- R1-6's `Shared/` lemmas (`FormAtH.keep`, `VecAtH.keep`, `FormAtH.unique`, `nodup_of_live`, `FormsAtH.slice`, the `nil` cases, `LayoutAtH` projections with K's `shapeAt`), the reviewer's `nodup_of_post`, moving `FormAlign`/`DropBridge`, R1-8 (cut `Col.Tail.tail`, 987k), R1-9 (pins on `Col.total`, `Prod.total`), R1-10 (the measurement in `totalG`'s comment): not started (brief `run-wl1b/r16-brief.md`).
-
-## 4. Costs
-
-| item | agent time | lines | allocator sites |
+| site | form | call-site lines | heartbeats of the containing declaration |
 | --- | --- | --- | --- |
-| `add_scaled` (two handoffs) | about 2.3 h | `Inv` 269, `Step` 214, `InsCore` 73 (plus edits to parts) | none proved this wave |
-| `spec_extend` | about 3.5 h | `Inner`, `Loop`, `Start`, `Begin` (in progress) | inner `aff` with the raw contract; `do_reserve` with `GrowSpecT.site` not finished |
-| `concat` (two workers) | about 1.2 h | probe only | `aff` with `haff.site`: entry run to the call, 17 goals, not closed |
-| item 4 | about 0.2 h | 431 (`AddScaledBudget` 119, `DropBridge` 253, `FormAlign` 59) | none |
+| `concat`'s `aff` | `AffSpecT.site` | 145 (`aff`) | 78,564 |
+| `concat`'s call to `spec_extend` | `ContractTH.call` | 144 (`call_ok`) | 30,278 |
+| `add_scaled`'s `grow_one` (`ins_mid`) | `GrowSpecT.site` | 9 (was 17), bridge 23 (was 59) | 157,761 (was 198,223) |
+| `spec_extend`'s `do_reserve` | `GrowSpecT.site` | about 15, bridges about 110 | 155,583 |
+| `spec_extend`'s `do_reserve` | `GrowSpecT.siteHdr` | 7, bridges 143 lines in all (was 183) | 155,808 |
 
-**Per-site cost and `GrowSpecT.site`: no measurement.** No allocator site was closed with A0's tools this wave: `GrowSpecT.site` was reached at `spec_extend`'s `do_reserve` (a run with it gives 11 goals in 7 s, cheap so far) but not closed, and `add_scaled`'s grow re-proof was the last item of its plan. The figure is still owed.
+`siteHdr`'s precondition keeps the call's five equations in one structure (`GrowHdr`): as five conjuncts the executor ran its side-goal closer on each and `entry_ok` took 413,307 heartbeats. Usage and figures: `a0-defence.md`, "A grow site (wave L1b)".
 
 ## Where to look hardest
 
-- The four statement changes (section 1), each implying or strengthening as claimed, and `capTo`'s move (Model's lemmas now unfold the shared `def`).
+- The four statement changes (section 1), each implying or strengthening as claimed, and `capTo`'s move.
 - `fuzz_l1b.py`: whether its `pre` is the Lean `Pre` conjunct for conjunct (it places headers and slices on the caller's stack only; `HdrH`'s heap case is reached only by the fixtures).
-- The weakened part hypotheses of `add_scaled` (3.1): internal, but `ShiftMem` and `MidMem` changed meaning.
+- `add_scaled`'s weakened part hypotheses (section 3): internal, but `ShiftMem` and `MidMem` changed meaning.
+- `GrowSpecT.siteHdr`: that `GrowHdrW` is `GrowW` at the caller's numbers and the stop no weaker than `GrowStop` allows.
