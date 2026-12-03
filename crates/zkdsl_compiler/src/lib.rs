@@ -185,7 +185,7 @@ fn assemble(mut lowered: Vec<Lowered>, tables: JumpTables) -> CompiledProgram {
                             match count {
                                 LoopCount::Constant(n) => RHint::Alloc {
                                     ptr,
-                                    size: u32::try_from(n - 1)
+                                    size: u32::try_from(n)
                                         .ok()
                                         .and_then(|n| size.checked_mul(n))
                                         .and_then(|frames| frames.checked_add(tail))
