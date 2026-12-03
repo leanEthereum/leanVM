@@ -12,10 +12,11 @@
 # to eight blocks in use separated by holes, and on half the runs moves the `Flushes` header (copied) or the result's
 # slot into one of those blocks; `stack` writes random words over the stack the call may use, random values into
 # every register that is not an argument (nor `ra`, `sp`, `gp`, `tp`), and for closure 3 random payloads under every
-# `None` tag (`e`, `o` and `missing`: review m3); `full` leaves a hole of `16..2^14` bytes at the top of the heap
-# (the allocator's stop may fire); `shape` varies the arguments within the Pre: `counted`'s suffix length, the
+# `None` tag (`e`, `o` and `missing`: review m3); `full` leaves a hole of `16..P + 64` bytes at the top of the heap,
+# `P` the targeted call's peak (the allocator's stop fires on about half the runs); `shape` varies the arguments within the Pre: `counted`'s suffix length, the
 # counts and opcodes, `memory_cols`' column count (one: the `constant(ZERO)` branch), `bytecode`'s operand count
-# (truncated), closure 3's options and lanes, `flushes_arith`'s opcode and `multiply`. The perturbed call's outer
+# (truncated), closure 3's options and lanes, `flushes_arith`'s opcode and `multiply`; `place` moves the written
+# region on or next to an argument region where `Pre` allows it (`place`, review m2). The perturbed call's outer
 # calls are not checked in those runs (the perturbation changed the heap under them); mode `capture` checks them.
 import sys, os, random, zlib, bisect
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,10 +24,10 @@ sys.path.insert(0, HERE)
 import capture, emu, bcmodel
 from llff import align_size
 from contracts import flushes as fl
-from contracts.common import TOP
+from contracts.common import TOP, STACKTOP
 
 MODE, SEED = sys.argv[1], int(sys.argv[2])
-assert MODE in ('capture', 'heap', 'stack', 'full', 'shape'), MODE
+assert MODE in ('capture', 'heap', 'stack', 'full', 'shape', 'place'), MODE
 del sys.argv[1:3]
 capture.MUTATIONS.update(fl.MUTATIONS)
 ARGS = {c.modules[0]: (c, n) for c, n in zip(fl.ALL, (3, 6, 4, 4, 5, 6, 3))}  # each module's argument registers
@@ -44,6 +45,7 @@ def run_one(args):
     m = r.choice(sorted(COUNT))
     TARGET[:] = [[m, r.randrange(COUNT[m])]]
     CHARGE.clear()
+    PLACED[0] = ''
     return _run_one(args)
 
 
@@ -136,10 +138,27 @@ def stack(cap, mod):
             cap.store(pm + 8, 8, r.getrandbits(64), track=False)
 
 
+def target_p(cap, mod):
+    """The targeted call's `P`, from its contract on the state at its entry (None if `Pre` fails there)."""
+    con = ARGS[mod][0]
+    f = capture.Frame()
+    f.regs, f.sp, f.tau = list(cap.x), cap.x[2], cap.hi
+    c = capture.Call(cap, f, con)
+    if con.pre(c) is not None:
+        return None
+    c.data = con.snap(c)
+    return con.P(c)
+
+
 def full(cap, mod):
+    """A hole of `16..P + 64` bytes left at the top of the heap, `P` the targeted call's peak, on half the runs at
+    most 128 bytes (review m3: a gap up to 16 KiB never made closure 3 stop; its `P`, at most 376, is well above
+    what most of its calls allocate)."""
     r = RNG[0]
     h0, hs = cap.holes[-1]
-    gap = 16 * r.randrange(1, 1 << 10)  # up to 16 KiB: around the seven calls' peaks
+    P = target_p(cap, mod)
+    hi = ((1 << 14) if P is None else P + 64) // 16 + 1
+    gap = 16 * r.randrange(1, (min(hi, 8) if r.random() < 0.5 else hi) + 1)  # half the runs: at most 128 bytes
     if hs - gap >= 16:
         carve(cap, [('use', hs - gap)], 0)
 
@@ -173,6 +192,54 @@ def shape(cap, mod):
         x[11], x[12] = big(), r.choice([0, 1, r.getrandbits(64)])
 
 
+PLACED = ['']
+
+
+def pre_holds(cap, mod):
+    """The targeted call's `Pre` on the state at its entry."""
+    con = ARGS[mod][0]
+    f = capture.Frame()
+    f.regs, f.sp, f.tau = list(cap.x), cap.x[2], cap.hi
+    return con.pre(capture.Call(cap, f, con)) is None
+
+
+def place(cap, mod):
+    """Rule 16's adversarial placement (review m2): the written region (the `Flushes` header at `a0`, 48 bytes; for
+    closure 3 and `flushes_arith` the result's slot, 24 or 48 bytes) moved on, or next to, an argument region (each
+    argument register pointing into the stack above `sp` or into a block in use, taken as 24 bytes there), at an
+    8-aligned offset within 48 bytes of it, where `Pre` still holds; the `Flushes` header is copied there first, so
+    on an overlap the argument's words are the header's. Candidates are tried in random order, overlaps first; a
+    placement whose `Pre` fails is undone. The target's site line names the outcome (`placed on`, `placed next`
+    with the offset from the region, or `placed none`)."""
+    r, x = RNG[0], cap.x
+    n = 24 if mod.endswith('Closure3') else 48
+    copy = not mod.endswith(('Closure3', 'FlushesArith'))
+    live = sorted(cap.live.items())
+    inmem = lambda a, k: (x[2] <= a and a + k <= STACKTOP) or any(p <= a and a + k <= p + z for p, (z, _) in live)
+    regs = [x[10 + k] for k in range(1, ARGS[mod][1]) if x[10 + k] % 8 == 0 and inmem(x[10 + k], 8)]
+    cands = []
+    for v in regs:
+        for d in range(-48, 49, 8):
+            a = (v + d) & ((1 << 64) - 1)
+            if a != x[10] and inmem(a, n):
+                cands.append((0 if a < v + 24 and v < a + n else 1, r.random(), a))
+    old, saved = x[10], {}
+    for kind, _, a in sorted(cands):
+        saved = {k: cap.peek(a + k) for k in range(0, n, 8)}
+        if copy:
+            hdr = [cap.peek(old + k) for k in range(0, 48, 8)]
+            for k in range(0, 48, 8):
+                cap.store(a + k, 8, hdr[k // 8], track=False)
+        x[10] = a
+        if pre_holds(cap, mod):
+            PLACED[0] = ' placed %s a0 %x' % ('on' if kind == 0 else 'next', a)
+            return
+        x[10] = old
+        for k, w in saved.items():
+            cap.store(a + k, 8, w, track=False)
+    PLACED[0] = ' placed none'
+
+
 def enter(self, fi):
     mod = self.mods[fi]
     fire = False
@@ -180,7 +247,7 @@ def enter(self, fi):
         t = TARGET[0]
         if t[0] == mod:
             if t[1] == 0:
-                {'heap': heap, 'stack': stack, 'full': full, 'shape': shape}[MODE](self, mod)
+                {'heap': heap, 'stack': stack, 'full': full, 'shape': shape, 'place': place}[MODE](self, mod)
                 fire = True
                 for g in self.stack:  # the perturbation changed the heap under the outer calls: they are not checked
                     if g.cons:
@@ -225,7 +292,7 @@ def charged(base):
         def site(self, c):
             net = sum(z for _, z in c.cap.new_live(c.f)) if c.f.nalloc else 0
             return '%s%s | %s | allocated %d peak %d P %s net %d' % (
-                MODE, ' target' if id(c.f) in TARGET[1:] else '', super().site(c), CHARGE.get(id(c.f), 0),
+                MODE, (' target' + PLACED[0]) if id(c.f) in TARGET[1:] else '', super().site(c), CHARGE.get(id(c.f), 0),
                 c.f.peak - c.f.tau, self.P(c) if c.data else '-', net)
     Site.__name__ = base.__name__
     return Site()
