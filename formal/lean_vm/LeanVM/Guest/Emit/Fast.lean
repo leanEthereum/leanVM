@@ -148,6 +148,119 @@ end
 
 theorem selsLK_eq : @selsLK = @CplK.selsL := funext fun b ↦ funext (selsLK_eq' b)
 
+/-! ## A long function's body checks in one walk
+
+A windowed function's `EmitWin` decides `B2C.lastOkC`, `retOkK` and `arityOkK` of its body, three walks over it.
+`bodyK` is one: no `ret` but the last statement, which returns `n` values, and every call's arity
+(`hr_of_bodyK`). -/
+
+/-- A statement without `ret` whose calls have their callees' arities. -/
+noncomputable def okSK (ss : List Check.Sig) : Core.Stmt → Bool :=
+  Core.Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra)
+    (fun f args rets ↦ sigIsK ss f args.length rets.length) (fun _ f args ↦ sigIsK ss f args.length 0)
+    (fun _ fs args rets ↦ allSigK ss args.length rets.length fs) (fun _ ↦ false) true
+    (fun _ _ rs rss ↦ rs && rss) true (fun _ _ ra ras ↦ ra && ras)
+
+/-- `okSK` of a block. -/
+noncomputable def okLK (ss : List Check.Sig) : List Core.Stmt → Bool :=
+  Core.Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra)
+    (fun f args rets ↦ sigIsK ss f args.length rets.length) (fun _ f args ↦ sigIsK ss f args.length 0)
+    (fun _ fs args rets ↦ allSigK ss args.length rets.length fs) (fun _ ↦ false) true
+    (fun _ _ rs rss ↦ rs && rss) true (fun _ _ ra ras ↦ ra && ras)
+
+/-- `okSK` of a `match`'s arms. -/
+noncomputable def okAK (ss : List Check.Sig) : List (List Core.Stmt) → Bool :=
+  Core.Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
+    (fun _ ↦ true) (fun _ _ _ rz rn ↦ rz && rn) (fun _ _ ra ↦ ra)
+    (fun f args rets ↦ sigIsK ss f args.length rets.length) (fun _ f args ↦ sigIsK ss f args.length 0)
+    (fun _ fs args rets ↦ allSigK ss args.length rets.length fs) (fun _ ↦ false) true
+    (fun _ _ rs rss ↦ rs && rss) true (fun _ _ ra ras ↦ ra && ras)
+
+mutual
+theorem okSK_spec (n : ℕ) (ss : List Check.Sig) : ∀ s, okSK ss s = true →
+    noRetSK s = true ∧ retsSK n s = true ∧ aritiesSK ss s = true
+  | .atom _, _ => ⟨rfl, rfl, rfl⟩
+  | .ite _ z m, h => by
+      change (okLK ss z && okLK ss m) = true at h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨a1, b1, c1⟩ := okLK_spec n ss z h.1
+      obtain ⟨a2, b2, c2⟩ := okLK_spec n ss m h.2
+      exact ⟨show (noRetLK z && noRetLK m) = true by rw [a1, a2]; rfl,
+        show (retsK n z && retsK n m) = true by rw [b1, b2]; rfl,
+        show (aritiesK ss z && aritiesK ss m) = true by rw [c1, c2]; rfl⟩
+  | .match_ _ arms, h => okAK_spec n ss arms h
+  | .call _ _ _, h => ⟨rfl, rfl, h⟩
+  | .callIf _ _ _, h => ⟨rfl, rfl, h⟩
+  | .dispatch _ _ _ _, h => ⟨rfl, rfl, h⟩
+  | .ret _, h => absurd h Bool.false_ne_true
+
+theorem okLK_spec (n : ℕ) (ss : List Check.Sig) : ∀ b, okLK ss b = true →
+    noRetLK b = true ∧ retsK n b = true ∧ aritiesK ss b = true
+  | [], _ => ⟨rfl, rfl, rfl⟩
+  | s :: b, h => by
+      change (okSK ss s && okLK ss b) = true at h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨a1, b1, c1⟩ := okSK_spec n ss s h.1
+      obtain ⟨a2, b2, c2⟩ := okLK_spec n ss b h.2
+      exact ⟨show (noRetSK s && noRetLK b) = true by rw [a1, a2]; rfl,
+        show (retsSK n s && retsK n b) = true by rw [b1, b2]; rfl,
+        show (aritiesSK ss s && aritiesK ss b) = true by rw [c1, c2]; rfl⟩
+
+theorem okAK_spec (n : ℕ) (ss : List Check.Sig) : ∀ as, okAK ss as = true →
+    noRetAK as = true ∧ retsAK n as = true ∧ aritiesAK ss as = true
+  | [], _ => ⟨rfl, rfl, rfl⟩
+  | a :: as, h => by
+      change (okLK ss a && okAK ss as) = true at h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨a1, b1, c1⟩ := okLK_spec n ss a h.1
+      obtain ⟨a2, b2, c2⟩ := okAK_spec n ss as h.2
+      exact ⟨show (noRetLK a && noRetAK as) = true by rw [a1, a2]; rfl,
+        show (retsK n a && retsAK n as) = true by rw [b1, b2]; rfl,
+        show (aritiesK ss a && aritiesAK ss as) = true by rw [c1, c2]; rfl⟩
+end
+
+/-- A last statement `ret` of `n` values. -/
+def retLastK (n : ℕ) (s : Core.Stmt) : Bool :=
+  Core.Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ ↦ false)
+    (fun _ _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun vs ↦ Nat.beq vs.length n)
+
+/-- **A body's checks in one walk**: its statements but the last `okSK`, the last a `ret` of `n` values. -/
+noncomputable def bodyK (n : ℕ) (ss : List Check.Sig) (b : List Core.Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) false
+    (fun s t r ↦ List.casesOn (motive := fun _ ↦ Bool) t (retLastK n s) fun _ _ ↦ okSK ss s && r) b
+
+theorem bodyK_spec (n : ℕ) (ss : List Check.Sig) : ∀ b, bodyK n ss b = true →
+    lastOkCK b = true ∧ lastRetK b = true ∧ retsK n b = true ∧ aritiesK ss b = true
+  | [], h => absurd h Bool.false_ne_true
+  | [s], h => by
+      cases s with
+      | ret vs =>
+        have hv : Nat.beq vs.length n = true := h
+        exact ⟨rfl, rfl, show (Nat.beq vs.length n && true) = true by rw [hv]; rfl, rfl⟩
+      | _ => exact absurd h Bool.false_ne_true
+  | s :: t :: b, h => by
+      change (okSK ss s && bodyK n ss (t :: b)) = true at h
+      rw [Bool.and_eq_true] at h
+      obtain ⟨a1, b1, c1⟩ := okSK_spec n ss s h.1
+      obtain ⟨a2, l2, b2, c2⟩ := bodyK_spec n ss (t :: b) h.2
+      exact ⟨show (noRetSK s && lastOkCK (t :: b)) = true by rw [a1, a2]; rfl, l2,
+        show (retsSK n s && retsK n (t :: b)) = true by rw [b1, b2]; rfl,
+        show (aritiesSK ss s && aritiesK ss (t :: b)) = true by rw [c1, c2]; rfl⟩
+
+/-- **A windowed function's body checks from one walk** (`emitOkK2CLS_of_winsRCS`'s `hr`). -/
+theorem hr_of_bodyK {cf : Core.Fn} {C : Check.Cert} {ss : List Check.Sig} {b e1 e2 : Bool}
+    (h : (bodyK C.nret ss cf.body && (Nat.blt 0 C.nret || C.post.isEmpty) && (!C.facts.fpOne || Nat.beq C.nret 0) &&
+      b && e1 && e2) = true) :
+    (B2C.lastOkC cf.body && b && retOkK cf C && arityOkK cf ss && e1 && e2) = true := by
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨hb, hp⟩, hf⟩, h1⟩, h2⟩, h3⟩ := h
+  obtain ⟨hl, hr, hs, ha⟩ := bodyK_spec _ _ _ hb
+  rw [← lastOkCK_eq]
+  simp only [retOkK, arityOkK, Bool.and_eq_true]
+  exact ⟨⟨⟨⟨⟨hl, h1⟩, ⟨⟨hr, hs⟩, hp⟩, hf⟩, ha⟩, h2⟩, h3⟩
+
 /-! ## The tail call's next cells, on the recursors
 
 `B2C.nextCells` reads each tail argument's cell by `List.getD` from the certificate's cells, a structural recursion

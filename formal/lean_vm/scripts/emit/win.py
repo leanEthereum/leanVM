@@ -354,8 +354,8 @@ def texts(P, k, header, guest, sig_imports, site):
            '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (T := emitLocT) (ch0 := emitSitesC0) (W0 := emitW0)\n'
            '    (T0 := emitT0) (ws := %s)\n' % wl +
            '    emitQ_eq rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
-           # the body's `ret` test on the recursor (`lastOkCK`), as `emitOkK2CLS`'s copy reads it
-           '    rfl rfl (by decide +kernel) (by rw [← Emit.lastOkCK_eq]; decide +kernel) (by decide +kernel)\n'
+           # the body's `ret`, returns' and arities' tests in one walk (`bodyK`)
+           '    rfl rfl (by decide +kernel) (Emit.hr_of_bodyK (by decide +kernel)) (by decide +kernel)\n'
            '    (by decide +kernel) rfl\n\n' +
            P.cpl_tail(k) +
            P.ok_text(k))
