@@ -3,6 +3,7 @@
 //! sizes and public input. Plus the prover-side witness build.
 
 use super::*;
+pub use crate::witness::StackShape;
 use std::mem::MaybeUninit;
 
 // ---- column schema -----------------------------------------------------------
@@ -126,8 +127,8 @@ pub struct Layout {
     /// columns' log-sizes alone, so reconstructable by the verifier.
     pub placements: Vec<witness::Placement>,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
-    /// blocks of it the prover actually commits (see [`witness::StackShape`]).
-    pub shape: witness::StackShape,
+    /// blocks of it the prover actually commits (see [`StackShape`]).
+    pub shape: StackShape,
     /// Public input: the first two memory cells `m[0], m[1]` (each a 128-bit
     /// word), bound to the committed memory at verification (§sec:e2e-pi).
     pub pi: [F128; 2],
