@@ -324,7 +324,7 @@ theorem keccak_sends_gen (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
   subst hx
   obtain ⟨pc, fp, om, otail, ob8, ocap, oout, oddIn, oddOut, outTwo, outAll, free, lin, lout, cnt,
     rbc⟩ := x
-  simp only [Operations.interactionValues, circuit_norm, keccakTable, memRead, memReadIf,
+  simp only [Operations.interactionValues, circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf,
     bytecodeRead,
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, Vector.getElem_map, -BitVec.reduceNeg]

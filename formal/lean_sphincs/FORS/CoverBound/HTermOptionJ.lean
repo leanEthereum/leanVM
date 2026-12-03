@@ -1024,29 +1024,10 @@ theorem hTermO_le_optJ {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
   simp only [checkOptJ, Bool.and_eq_true, decide_eq_true_eq] at ho
   obtain ⟨hok, hB⟩ := ho
   obtain ⟨hc1, hlen, hθs, hcthr, hnb, hc2n, hT, hnx, h1, h150, hg0, hah0, hEg0, hEah0⟩ := okJ_parts hok
-  have hlw : lam * w ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (mul_le_one' hlam hw)
   have hcard : Fintype.card (Fin (2 ^ subtreeHeight)) = 2 ^ b := by rw [Fintype.card_fin, hb]
-  set α : ℝ≥0 := ((2 : ℝ≥0) ^ b)⁻¹ with hαdef
-  set γ : ℝ≥0 := (lam * w).toNNReal / (2 : ℝ≥0) ^ b with hγdef
-  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
-  have h2b0 : ((2 : ℝ≥0) ^ b) ≠ 0 := pow_ne_zero _ two_ne_zero
   have hL : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) = (2 : ℝ≥0∞) ^ b := by rw [hcard]; push_cast; rfl
-  have hα : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * α = 1 := by
-    rw [hL, hαdef, ENNReal.coe_inv h2b0]
-    push_cast
-    exact ENNReal.mul_inv_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hγ : (Fintype.card (Fin (2 ^ subtreeHeight)) : ℝ≥0∞) * γ = lam * w := by
-    rw [hL, hγdef, ENNReal.coe_div h2b0, ENNReal.coe_toNNReal hlw]
-    push_cast
-    exact ENNReal.mul_div_cancel (pow_ne_zero _ two_ne_zero) (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
-  have hμ : (N : ℝ≥0) * α + (q : ℝ≥0) * γ ≤ μ := by
-    rw [← NNReal.coe_le_coe]
-    push_cast
-    rw [hμdef, hγdef, hαdef]
-    push_cast
-    calc (N : ℝ) * ((2 : ℝ) ^ b)⁻¹ + (q : ℝ) * ((lam * w).toReal / 2 ^ b)
-        = (N : ℝ) / 2 ^ b + (q : ℝ) * (lam * w).toReal / 2 ^ b := by ring
-      _ ≤ _ := hrate
+  set μ : ℝ≥0 := ⟨(t.mu : ℝ), by exact_mod_cast t.mu_nonneg⟩ with hμdef
+  obtain ⟨α, γ, hα, hγ, hμ⟩ := rate_scalars hb hw hlam μ hrate
   -- the scalars
   have hc2 : ((c2Q H k a o.nb : ℚ) : ℝ) ≤ (o.c1 : ℝ) := by
     have := nat_div_le_of hc1 hc2n
