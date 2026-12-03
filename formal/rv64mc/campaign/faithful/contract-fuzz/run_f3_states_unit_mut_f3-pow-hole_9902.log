@@ -1,0 +1,39 @@
+mle A slot = table, Ok: Pre fails (slot overlaps the table) 
+mle B slot = table, Err: Pre fails (slot overlaps the table) 
+mle C slot = point: Pre fails (slot overlaps the point) 
+mle slot and table in one block in use: Pre fails (slot overlaps the table) 
+mle apart: Pre holds; ret; post holds
+mle n = 64, t = 1 (Err): Pre holds; ret; post holds
+mle t = 3, n = 2 (Err): Pre holds; ret; post holds
+mle t = 0, n = 0 (Err), dangling: Pre holds; ret; post holds
+mle t = 1, n = 0: Pre holds; ret; post holds
+so overlap, same address: Pre fails (slot overlaps the sizes slice) 
+so overlap, slice at the log2 word: Pre fails (slot overlaps the sizes slice) 
+so [65, 3, 64]: Pre holds; ret; post holds
+so [64]: Pre holds; ret; post holds
+so [63, 63, 1]: Pre holds; ret; post holds
+so [0, 0, 0]: Pre holds; ret; post holds
+so [130, 2, 66, 2]: Pre holds; ret; post holds
+so [5]: Pre holds; ret; post holds
+so [] dangling: Pre holds; ret; post holds
+so [] pointer 3: Pre holds; ret; post holds
+eqa v = 70, n = 72: Pre holds; ret; post holds
+eqa v = 0, n = 70: Pre holds; ret; post holds
+eqa d = 0: Pre holds; ret; post holds
+eqa v = 0, n = 0: Pre holds; ret; post holds
+eqa v = 2, n = 5: Pre holds; ret; post holds
+eqa v = 4, n = 3 (panic, excluded): Pre fails (variables 4 above the point length 3) 
+eqk n = 0: Pre holds; ret; post holds
+eqk n = 1: Pre holds; ret; post holds
+eqk n = 3: Pre holds; ret; post holds
+eqk n = 9: Pre holds; ret; post holds
+eqk n = 64 (excluded): Pre fails (point of 64 coordinates) 
+eqk slot = point (excluded): Pre fails (slot overlaps the point) 
+pow n = 0: Pre holds; ret; post holds
+pow n = 1: Pre holds; ret; post holds
+pow n = 5: Pre holds; ret; post holds
+pow slot in a heap hole (excluded): Pre holds; ret; PRE VERDICT WRONG (want fails) UNSOUND: element 4 differs
+pow n = 2^60: Pre holds; halt a0=2; post holds
+pow n = 2^59: Pre holds; halt a0=2; post holds
+pow n = 2^59: Pre holds; halt a0=2; post holds
+summary: unit , mutations f3-pow-hole: states 38, pre held 29, returns 26, stops 3, unsound 1, pre verdict wrong 1

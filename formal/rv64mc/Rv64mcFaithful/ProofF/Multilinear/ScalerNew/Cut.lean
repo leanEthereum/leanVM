@@ -21,7 +21,7 @@
 
   ## Main results
 
-  * `pw_iter`, `gsn`, `getMem_zero`
+  * `pw_iter`, `getMem_zero`
   * `TabAt.zero`, `TabAt.read`, `TabAt.frame`, `TabAt.store`, `TabAt.block`, `TabAt.list`
   * `blk_not_prot`, `blk_not_hole`, `St.keep`
 -/
@@ -33,6 +33,7 @@ import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitImage
 import Rv64mcFaithful.ProofF.BytecodeNew.Defs
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
+import Rv64mcFaithful.ProofF.Shared.Lemmas.StackWords
 import Rv64mc.GenF.Tmpl.Verifier.Multilinear.Scaler.New
 import Rv64mc.Core.ReprBytes
 import Rv64mc.TacticH.SymTH
@@ -88,11 +89,6 @@ def St (env : EnvH) (top : Word) (live : List Hole) (τ : Nat) (regs : Reg → W
 theorem pw_iter (r : Limbs) (t k b : ℕ) :
     pw r t (k + b) = ((Rv64mc.Model.timesX^[b]) (pw r t k).1, (Rv64mc.Model.timesX^[b]) (pw r t k).2) := by
   rw [pw_add, ltimesX_iter]
-
-/-- A read past a store at another offset from the same base. -/
-theorem gsn {M : MachineState} {A c1 c2 v : Word} (h : c1 ≠ c2) :
-    (M.setMem (A + c1) v).getMem (A + c2) = M.getMem (A + c2) :=
-  MachineState.getMem_setMem_ne fun e => h (by simpa using e.symm)
 
 /-! ## The table in memory -/
 

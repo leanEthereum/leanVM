@@ -26,7 +26,7 @@ namespace Rv64mc.ProofF.Keccak.Open
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending Rv64mc.ProofF.Heap Rv64mc.ProofF.Auto
-open Rv64mc.ProofF.Keccak.VerifyLayer (TrKeepT hi_ge_bottom offFree_mono)
+open Rv64mc.ProofF.Keccak.VerifyLayer (TrKeepT hi_ge_bottom)
 open Rv64mc.GenF.Verifier.Keccak.Open (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nS nE nC need : Nat}
@@ -63,8 +63,8 @@ theorem tslotO {X : Ctx} (G : Geo X) {M : MachineState} {t : Model.TState}
   have t : (X.at_ off).toNat = X.sp.toNat + off := G.at (by omega)
   unfold ReadOk at hrq
   simp only [GenF.Layouts.Proof.byteSize, GenF.Layouts.Transcript.byteSize] at hrq h11' ⊢
-  refine ⟨fun b hb => hlv b (hbl b hb), ⟨hT, ?_, ?_, hapB⟩, offFree_mono hoffT hlv,
-    by rw [hq]; exact offFree_mono hoffP hlv, .inr (.inl ⟨by omega, by omega⟩), by omega,
+  refine ⟨fun b hb => hlv b (hbl b hb), ⟨hT, ?_, ?_, hapB⟩, Shared.OffFree.mono hoffT hlv,
+    by rw [hq]; exact Shared.OffFree.mono hoffP hlv, .inr (.inl ⟨by omega, by omega⟩), by omega,
     .inr (.inl ⟨.inr (by omega), .inr (by omega)⟩), .inl (by omega), ?_, fun b hb => ?_⟩
   · rcases hdT with h | ⟨h1, h2⟩ | h
     · exact .inl h
