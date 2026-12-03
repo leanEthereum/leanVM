@@ -11,6 +11,7 @@ public import Statement.Data.AdviceHints
 import all Statement.Data.AdviceHints
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.B2C.KernelList
 
 /-!
 # The advice's streams
@@ -43,9 +44,22 @@ end
 
 public section
 
-theorem adviceHints_ok : Data.adviceHints.all (fun p ↦ p.2.all advHintOk) = true := by decide +kernel
+/-- Both checks of every hint of the advice, in one kernel walk (`B2C.allR`). -/
+private theorem adviceHints_both :
+    Data.adviceHints.all (fun p ↦ p.2.all fun h ↦ advHintOk h && posHintOk h) = true := by
+  have h : B2C.allR (fun p ↦ B2C.allR (fun h ↦ advHintOk h && posHintOk h) p.2) Data.adviceHints = true := by
+    decide +kernel
+  simpa only [B2C.allR_eq] using h
 
-theorem adviceHints_pos : Data.adviceHints.all (fun p ↦ p.2.all posHintOk) = true := by decide +kernel
+theorem adviceHints_ok : Data.adviceHints.all (fun p ↦ p.2.all advHintOk) = true := by
+  have h := adviceHints_both
+  simp only [List.all_eq_true, Bool.and_eq_true] at h ⊢
+  exact fun p hp x hx ↦ (h p hp x hx).1
+
+theorem adviceHints_pos : Data.adviceHints.all (fun p ↦ p.2.all posHintOk) = true := by
+  have h := adviceHints_both
+  simp only [List.all_eq_true, Bool.and_eq_true] at h ⊢
+  exact fun p hp x hx ↦ (h p hp x hx).2
 
 /-- **Every hint the executor runs on the guest's advice has a nonempty run.** -/
 theorem hints_pos {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) (ha : adv.hints = Data.adviceHints)
