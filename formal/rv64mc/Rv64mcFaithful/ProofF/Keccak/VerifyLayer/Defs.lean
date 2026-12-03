@@ -19,7 +19,9 @@
 `chunks(64)`, whose short last chunk would stop `dot` at its `assert_eq!`: review of K2 statements, C2),
   `4 ≤ log_steps ≤ claim.point.length + 4` (`point[pack_bits..]`), `step < depth ≤ 24` (the round constant's index
   `depth (seg + 1) - step - 1 < 24`; and the inlined `segments()`, which differs from `Model.KeccakShape.segments`
-  above `depth = 24`), `claim.point.length < 2^59` (`24 point.len` does not overflow), and
+  above `depth = 24`), `claim.point.length < 2^59` (`24 point.len` does not overflow; `capacity_overflow` at
+  label 1192, past `0x0555555555555555`, is excluded by the point's buffer being a block in use below the heap's
+  top: `point_len_lt` in `PZ.lean`), and
 `claim.point.length - pack_bits < 59` (`eq_kernel`'s bound on its point, M2). The callees' results bound
   the rest (`product`'s 47 scalars, `t`'s 3, `local`'s 11). The stop is then T's exact shape (`ContractXTH`): an
   allocation's failure without room, or a transcript callee's panic at `absorb` (`vlFail`, the Model's failure by
