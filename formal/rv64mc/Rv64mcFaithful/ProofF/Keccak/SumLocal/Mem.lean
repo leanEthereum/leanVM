@@ -12,7 +12,8 @@
     `frame_call`, `frame_chain`, `addk`, `subk`, `len_lt`, `len_ge`
 -/
 
-import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Blocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Keccak.SumLocal.Model
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mc.Proof.Multilinear.OwnSliceT
@@ -22,7 +23,7 @@ namespace Rv64mc.ProofF.Keccak.SumLocal
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters
 open Rv64mc.ProofF.Heap (toNat_neg)
-open Rv64mc.ProofF.Keccak.LaneWeights (stackW_sub)
+open Rv64mc.ProofF.Shared (stackW_sub)
 
 /-- The second word of an element, back to the first. -/
 theorem addm8 (a : Word) (x : Nat) :

@@ -7,7 +7,7 @@
   The template: a prologue (labels 0 to 20) reading the length and the buffer `P`; a loop over the pairs (the cursor
   `s4` the pair's address plus 32, `s5` its end), whose body frees the pair's first buffer (`free0`, label 23 to 34)
   and its second (`free1`, label 34 to 21), then steps the cursor (`next`, label 21); the outer buffer's free
-  (`outer`, label 46); the epilogue (label 59). The heap's state between the parts is `Drop.VecVecForm.HS`, a part
+  (`outer`, label 46); the epilogue (label 59). The heap's state between the parts is `Shared.HS`, a part
   closes a free with `Claim.site_gen`; each pair's header is read from the outer buffer, still in use until the end
   (`VecVecForm.rd`), and the vector's header from where `HdrAtN` puts it (`Claim.hdr_keptN`).
 
@@ -28,8 +28,8 @@ namespace Rv64mc.ProofF.Drop.VecPairs
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap LeanVM.Parameters
 open Rv64mc.ProofF.Alloc.Hyps Rv64mc.ProofF.Alloc.Deallocate
-open Rv64mc.ProofF.Drop.VecVecForm (Wr HS hs_post FreePre freePre_intro free_contract allocA allocAt_above
-  le_alignSize toNat_addc word_eq ne_of_toNat_ne rd At)
+open Rv64mc.ProofF.Drop.VecVecForm (allocAt_above toNat_addc word_eq ne_of_toNat_ne rd At)
+open Rv64mc.ProofF.Shared (Wr HS hs_post hs_block FreePre freePre_intro free_contract allocA le_alignSize)
 open Rv64mc.ProofF.Drop.Claim (HdrAtN site_gen hdr_keptN vec_site shl4)
 open Rv64mc.ProofF.BytecodeNew.Front (toNat_ofNat_lt)
 open Rv64mc.ProofF.Shared (EVecPairsAtH EPairAtH EVecAtH VecAtH BufH)
@@ -102,7 +102,7 @@ theorem free0 (F : Fx env p i L needD top m0) {P len k : Nat} {B : Hole} {b0 lat
     rw [toNat_neg (k := 32) (by decide) (by omega), h20]; omega
   have ha8 : (r .x20 + 0xffffffffffffffe8#64).toNat = P + 48 * k + 8 := by
     rw [toNat_neg (k := 24) (by decide) (by omega), h20]; omega
-  have hBb := VecVecForm.hs_block F.hae hHS (List.mem_append_right _ hB)
+  have hBb := hs_block F.hae hHS (List.mem_append_right _ hB)
   have hm0 : M.getMem (r .x20 + 0xffffffffffffffe0#64) = BitVec.ofNat 64 c := by
     rw [rd hHS (List.mem_append_right _ hB) ha0 hBa (by omega), hc0]
   have hm8 : M.getMem (r .x20 + 0xffffffffffffffe8#64) = q := by
@@ -171,7 +171,7 @@ theorem free1 (F : Fx env p i L needD top m0) {P len k : Nat} {B : Hole} {b0 lat
   have ha0 : (r .x20 + 0xfffffffffffffff8#64).toNat = P + 48 * k + 24 := by
     rw [toNat_neg (k := 8) (by decide) (by omega), h20]; omega
   have ha8 : (r .x20).toNat = P + 48 * k + 24 + 8 := by rw [h20]; omega
-  have hBb := VecVecForm.hs_block F.hae hHS (List.mem_append_right _ hB)
+  have hBb := hs_block F.hae hHS (List.mem_append_right _ hB)
   have hm0 : M.getMem (r .x20 + 0xfffffffffffffff8#64) = BitVec.ofNat 64 c := by
     rw [rd hHS (List.mem_append_right _ hB) ha0 (by omega) (by omega), hc0]
   have hm8 : M.getMem (r .x20) = q := by
@@ -469,7 +469,7 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
     have hbuf1 : buf = [⟨PW.toNat, alignSize (48 * cap)⟩] := by
       rcases hbB with ⟨h, -⟩ | ⟨-, h⟩; exact absurd h hc0'; exact h
     subst hbuf1
-    have hBb := VecVecForm.hs_block hae hHS0 (b := ⟨PW.toNat, alignSize (48 * cap)⟩) (by simp)
+    have hBb := hs_block hae hHS0 (b := ⟨PW.toNat, alignSize (48 * cap)⟩) (by simp)
     simp only at hBb
     have hal48 := le_alignSize (48 * cap)
     have hel' : ∀ j (hj : j < ebs.length), ∃ b0 b1, ebs[j] = b0 ++ b1 ∧ VecOk m (PW.toNat + 48 * j) b0 ∧

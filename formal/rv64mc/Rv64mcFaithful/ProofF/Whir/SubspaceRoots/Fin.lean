@@ -12,7 +12,7 @@
 
 import Rv64mcFaithful.ProofF.Whir.SubspaceRoots.Ret
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
-import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Free
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Free
 
 namespace Rv64mc.ProofF.Whir.SubspaceRoots
 
@@ -21,7 +21,6 @@ open LeanVM.Parameters
 open Rv64mc.GenF.Verifier.Whir.SubspaceRoots (Link tmpl)
 open Rv64mc.ProofF.Whir.SubspaceAt (total_upd ofNat_inj live_in_heap subK)
 
-set_option maxRecDepth 8192 in
 set_option rv_sym.heap true in
 theorem fin {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link}
     (hp : p[i]? = some (tmpl L)) (hL : GenF.Verifier.Whir.SubspaceRoots.Link.WF p L)
@@ -148,7 +147,7 @@ theorem fin {env : EnvH} (hae : env.alloc = AllocEnv.image) {p : Lprog (Op Reg) 
     exact absurd h4 (by simp)
   -- after `deallocate`: the frame kept, then `used -= size`
   have hx10 : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo + 8#64 = 0xa0002010#64 := by rw [hA8]; rfl
-  obtain ⟨⟨h', hA2⟩, hw⟩ := Rv64mc.ProofF.Drop.VecVecForm.free_step hae hA1 hlbm hx10 rfl
+  obtain ⟨⟨h', hA2⟩, hw⟩ := Rv64mc.ProofF.Shared.free_step hae hA1 hlbm hx10 rfl
     (by show alignSize (BitVec.ofNat 64 (regs .x11).toNat <<< 3).toNat = _
         rw [Rv64mc.ProofF.Whir.SubspaceAt.ofNat_shl3 (by omega), BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)])
     hret1_14 hret1_16

@@ -26,7 +26,7 @@ import Rv64mc.GenF.Link.Verifier.Field.E
 namespace Rv64mc.ProofF.Keccak.SumLocal
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Spec.Field
-open Rv64mc.ProofF.Keccak.Callees (ESliceH DotC ClmulC)
+open Rv64mc.ProofF.Shared.Contracts (ESliceH DotC ClmulC)
 open Rv64mc.ProofF.Heap (toNat_neg)
 open Rv64mc.GenF.Verifier.Field.E.SumMapZipChunksEIterEVerifyLayerClosure3 (Link tmpl)
 

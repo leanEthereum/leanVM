@@ -23,7 +23,7 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.
 open Rv64mc.GenF.Verifier.Keccak.LinearTransposeE (Link tmpl)
 open Rv64mc.Proof.Keccak (PairsAt)
 open Rv64mc.Proof.Keccak.LinearTranspose (gF pi_lt rho_lt)
-open Rv64mc.ProofF.Keccak.Callees (ESliceH)
+open Rv64mc.ProofF.Shared.Contracts (ESliceH)
 
 /-- Registers at the fill's outer head (label 32), lane `lane`. -/
 def RegsO (L : Link) (top : Word) (regs R : Reg → Word) (lane : Nat) : Prop :=

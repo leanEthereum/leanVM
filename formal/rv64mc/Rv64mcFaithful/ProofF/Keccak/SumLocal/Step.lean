@@ -12,11 +12,13 @@
   * `step_eq`
 -/
 
-import Rv64mcFaithful.ProofF.Keccak.LaneWeights.Blocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 
 namespace Rv64mc.ProofF.Keccak.SumLocal
+open Rv64mc.ProofF.Shared (reduce64)
 
-open Rv64mc.Spec.Field Rv64mc.ProofF.Keccak.LaneWeights
+open Rv64mc.Spec.Field Rv64mc.ProofF.Shared
 
 /-- **The sum plus one term**, the Model's limbs (left) and the code's words (right). -/
 theorem step_eq (a1 a2 e0 e1 d0 d1 : BitVec 64) :

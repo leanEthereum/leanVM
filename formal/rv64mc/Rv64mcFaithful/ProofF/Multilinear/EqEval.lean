@@ -199,13 +199,14 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC needA : Nat} {
 
 open MachineChecked.RiscV.Lift in
 /-- **`eq_eval` of the faithful image meets `EqEvalC`**, for every `need` at least its own (`GenF.Needs`' 272),
-given `clmul`'s class mask in `env.data` and `assert_failed`'s `AbortsH` (track T's panic stub). -/
+given `clmul`'s class mask in `env.data`, with `assert_failed`'s `AbortsH` at the image (track T's
+`Runtime.Panics.assertFailedUsizeUsize_image`). -/
 theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
-    (hA : AbortsH env (liftProg GenF.fns) GenF.Idx.Core.Panicking.AssertFailedUsizeUsize 0) {need : Nat}
-    (hn : 272 ≤ need) :
+    {need : Nat} (hn : 272 ≤ need) :
     EqEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.EqEval need :=
   total GenF.Verifier.Multilinear.EqEval.tmpl_eq GenF.Verifier.Multilinear.EqEval.wf
-    (Field.Clmul.total_image env hd le_rfl) hA hn (by omega)
+    (Field.Clmul.total_image env hd le_rfl) (Runtime.Panics.assertFailedUsizeUsize_image env 0) hn
+    (by omega)
 
 end Rv64mc.ProofF.Multilinear.EqEval
 

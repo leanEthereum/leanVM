@@ -3,7 +3,7 @@
 
   **`fold_row`'s assert and return** (labels 922 to 969): `assert_eq!(len, 1)` stops through `assert_failed`
   (`AbortsH`) exactly where the Model fails; else `values[0]` is read, the buffer freed (`deallocate` through
-  `DeallocSpecTC`, as `Drop.VecVecForm.free_contract`, then `used -= size`), the saves restored and `values[0]`
+  `DeallocSpecTC`, as `Shared.free_contract`, then `used -= size`), the saves restored and `values[0]`
   returned.
 
   ## Main results
@@ -12,8 +12,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.FoldRow.Defs
-import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.Free
-import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm.State
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Free
 
 namespace Rv64mc.ProofF.Whir.FoldRow
 
@@ -71,7 +70,7 @@ theorem exit2 {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p
   · exact hF
   · exact hpost _ (by simp only [Tactic.rf_get_x10]) (by simp only [Tactic.rf_get_x11])
 
-open Rv64mc.ProofF.Drop.VecVecForm (free_contract free_step allocA freePre_intro) in
+open Rv64mc.ProofF.Shared (free_contract free_step allocA freePre_intro) in
 set_option rv_sym.heap true in
 theorem exit {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
     (hL : L.WF p) (hae : env.alloc = AllocEnv.image) (hDa : L.d_ALLOCATOR.addr = 0xa0002008#64)
