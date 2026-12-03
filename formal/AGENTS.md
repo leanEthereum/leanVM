@@ -46,7 +46,7 @@ The Lean build is most of CI's time. CI rebuilds, on a 4-core, 16 GB runner, eve
 - Kernel checks (`decide +kernel`, `kernel_rfl`) run the definitions they reach: write those on raw `Nat.*` operations, branch with `Bool.rec` (the `kif` macro), recurse with the recursors, force counters and indices before passing them on, walk lists by their chunks (`Core.flatR`), name functions by index (`FnId`), never compare `String`s, and give each case its own small definition, proved equal to the readable one (`@[csimp]` keeps compiled code on the readable form).
 - Hand-written proofs: no `change`, definitional `simp`/`dsimp` or `exact` against a projection where both sides are large (the kernel then evaluates both), but a rewrite by an equation lemma or a `generalize`; no `ring`, `simp` or `omega` over large numerals (generalize the numeral first); a value several proofs need computed once, in one declaration, and cited.
 - Modules: each one pays a fixed cost to import the guest's stack, so do not split into small modules without a reason; but keep a slow check in a module of its own, away from the proofs that use it, so an edit rebuilds little.
-- Generated code: data the kernel alone reads is `noncomputable def`, literals are `data%` and `nat_hex%`, and every generated module carries `generated_module` (no linters).
+- Generated code: data the kernel alone reads is `noncomputable def`, literals are `data%` and `nat_hex%`, and every generated module carries `generated_module` (no linters; the statement's data, which cannot import it, sets `linter.all false`).
 
 ## Kernel-checked certificates
 

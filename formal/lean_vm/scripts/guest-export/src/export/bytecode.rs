@@ -26,6 +26,12 @@ pub const OFFSETS: &str = "LeanVM/Guest/Data/Offsets";
 /// its chunks.
 pub const HIDDEN: &str = "The bodies are not exposed, for build locality; their values are those written here.";
 
+/// The options of the statement's data modules, after `public section`. They change how a module is checked and
+/// compiled, not its terms: no linter runs on generated text, and a definition compiles to one constant built when
+/// the module is initialized, its closed subterms not extracted into constants of their own.
+pub const OPTIONS: &str = "-- These change how the module is linted and compiled, not its terms.\n\
+                           set_option linter.all false\nset_option compiler.extract_closed false\n\n";
+
 /// Instructions per chunk definition: `LeanVM.Guest.chunkSize`.
 pub const CHUNK: usize = 2048;
 
@@ -80,6 +86,11 @@ fn header(module: &str, about: &str, imports: &str) -> String {
     header_in(module, about, imports, "LeanVM.Guest.Data")
 }
 
+/// The header of a statement's data module.
+fn data_header(module: &str, about: &str, imports: &str) -> String {
+    header(module, about, imports) + OPTIONS
+}
+
 const FOOTER: &str = "end\nend LeanVM.Guest.Data\n";
 
 /// The data modules.
@@ -109,7 +120,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     let mut names: Vec<Vec<String>> = vec![Vec::new()];
     let close = |files: &mut Vec<File>, body: &mut String| {
         let module = format!("Bytecode{:02}", files.len());
-        let text = header(
+        let text = data_header(
             &format!("Statement.Data.{module}"),
             "Blocks of the aggregation guest's code.",
             "public import Statement.LeanIsa",
@@ -178,7 +189,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
          `SET fp[0] = 0` follows. -/\ndef blocks : List (List LeanIsaInstruction) := [\n{}]\n\n",
         rows.join(",\n")
     );
-    let text = header(
+    let text = data_header(
         "Statement.Data.Bytecode",
         "The code of the aggregation guest.",
         &imports.join("\n"),
