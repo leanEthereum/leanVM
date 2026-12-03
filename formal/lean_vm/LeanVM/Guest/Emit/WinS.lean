@@ -20,7 +20,8 @@ hooks. `emitOkK2CLS_of_winsRCS` gives it from windows, as `emitOkK2CL_of_winsRC`
   from a state with output `o` and obligations `t` added is the walk without them, then `o`, `t` added to the state
   (`walkLH_apS`).
 * **A window's equation is on triples** (`WinEqCS`): the kernel walks the emitter once for both companions. Its
-  projections are completeness's window (`WinEqC`) and sharing's (`walkPH_map`).
+  projections are completeness's window (`WinEqC`) and sharing's (`walkPH_map`); sharing's companion is compared
+  whole, completeness's under `CS.norm`.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -29,19 +30,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 
 @[expose] public section
-
-/-! ## The prefix walk projected -/
-
-/-- **A prefix walk on `C₂`, projected, is the prefix walk on `C₁`.** -/
-theorem walkPH_map {C₁ C₂ : Type} {H₁ : Hooks C₁} {H₂ : Hooks C₂} {π : C₂ → C₁} (hm : Hooks.Hom H₁ H₂ π)
-    (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
-    ∀ (ss : List Core.Stmt) (p : St × C₂), mapP π (walkPH H₂ X cl fs np ss p) = walkPH H₁ X cl fs np ss (mapP π p)
-  | [], _ => rfl
-  | s :: ss, p => by
-    show mapP π (walkPH H₂ X cl fs np ss (walkSH H₂ X cl fs np s (chainOk s (forceS p.1), H₂.force p.2))) =
-      walkPH H₁ X cl fs np ss (walkSH H₁ X cl fs np s (chainOk s (forceS p.1), H₁.force (π p.2)))
-    rw [walkPH_map hm X cl fs np ss, walkSH_map hm X cl fs np s]
-    simp only [mapP, hm.force]
 
 /-! ## The sharing hooks under added output -/
 
@@ -235,34 +223,43 @@ end Walk
 
 /-! ## Windows on triples -/
 
-/-- A window entry with both companions: completeness's counts and named values, sharing's companion. -/
+/-- A window entry with both companions: completeness's counts, named values and `pend`, sharing's companion. -/
 abbrev WinECS := WinEC × ShareK.SC
 
 /-- The sites of the windows from an entry on. -/
 def sitesOfCS (ws : List WinECS) : List Site := sitesOfC (ws.map (·.1))
 
+/-- Both companions, completeness's under `CS.norm`. -/
+def normCS (c : CplK.CS × ShareK.SC) : CplK.CS × ShareK.SC := (c.1.norm, c.2)
+
 /-- **One window on triples**: `WinEqC`'s walk with the sharing hooks beside completeness's, from sharing's companion
 `s` to `s'`. -/
 def WinEqCS (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (sq : ShareK.SQ) (b : List Core.Stmt) (L : St)
-    (k : CplK.C6) (nm : ℕ) (s : ShareK.SC) (ch R : List Site) (L' : St) (k' : CplK.C6) (nm' : ℕ) (s' : ShareK.SC)
-    (W : List EInstr) (T : List (ℕ × Imm)) : Prop :=
-  walkPH ((CplK.hooks X cl np q).prod (ShareK.hooks sq cl)) X cl fs np b
-      (L.setSites (ch ++ R), (⟨k, L.setSites (ch ++ R), nm, true, [], 0⟩, s)) =
-    ((L'.setSites R).app W T, (⟨k', (L'.setSites R).app W T, nm', true, [], 0⟩, s'))
+    (k : CplK.C6) (nm p : ℕ) (s : ShareK.SC) (ch R : List Site) (L' : St) (k' : CplK.C6) (nm' p' : ℕ)
+    (s' : ShareK.SC) (W : List EInstr) (T : List (ℕ × Imm)) : Prop :=
+  mapP normCS (walkPH ((CplK.hooks X cl np q).prod (ShareK.hooks sq cl)) X cl fs np b
+      (L.setSites (ch ++ R), (cAt (L.setSites (ch ++ R)) k nm p, s))) =
+    mapP normCS ((L'.setSites R).app W T, (cAt ((L'.setSites R).app W T) k' nm' p', s'))
 
 theorem winEqC_of_CS {X : Ctx} {cl : Core.V → ℕ} {fs np : ℕ} {q : CplK.Q} {sq : ShareK.SQ} {b : List Core.Stmt}
-    {L : St} {k : CplK.C6} {nm : ℕ} {s : ShareK.SC} {ch R : List Site} {L' : St} {k' : CplK.C6} {nm' : ℕ}
-    {s' : ShareK.SC} {W : List EInstr} {T : List (ℕ × Imm)} (h : WinEqCS X cl fs np q sq b L k nm s ch R L' k' nm' s' W T) :
-    WinEqC X cl fs np q b L k nm ch R L' k' nm' W T := by
-  have e := congrArg (mapP Prod.fst) h
+    {L : St} {k : CplK.C6} {nm p : ℕ} {s : ShareK.SC} {ch R : List Site} {L' : St} {k' : CplK.C6} {nm' p' : ℕ}
+    {s' : ShareK.SC} {W : List EInstr} {T : List (ℕ × Imm)}
+    (h : WinEqCS X cl fs np q sq b L k nm p s ch R L' k' nm' p' s' W T) :
+    WinEqC X cl fs np q b L k nm p ch R L' k' nm' p' W T := by
+  have e : mapP CS.norm (mapP Prod.fst (walkPH ((CplK.hooks X cl np q).prod (ShareK.hooks sq cl)) X cl fs np b
+      (L.setSites (ch ++ R), (cAt (L.setSites (ch ++ R)) k nm p, s)))) =
+      mapP CS.norm ((L'.setSites R).app W T, cAt ((L'.setSites R).app W T) k' nm' p') := congrArg (mapP Prod.fst) h
   rw [walkPH_map (Hooks.hom_fst _ _)] at e
   exact e
 
 theorem winEqS_of_CS {X : Ctx} {cl : Core.V → ℕ} {fs np : ℕ} {q : CplK.Q} {sq : ShareK.SQ} {b : List Core.Stmt}
-    {L : St} {k : CplK.C6} {nm : ℕ} {s : ShareK.SC} {ch R : List Site} {L' : St} {k' : CplK.C6} {nm' : ℕ}
-    {s' : ShareK.SC} {W : List EInstr} {T : List (ℕ × Imm)} (h : WinEqCS X cl fs np q sq b L k nm s ch R L' k' nm' s' W T) :
+    {L : St} {k : CplK.C6} {nm p : ℕ} {s : ShareK.SC} {ch R : List Site} {L' : St} {k' : CplK.C6} {nm' p' : ℕ}
+    {s' : ShareK.SC} {W : List EInstr} {T : List (ℕ × Imm)}
+    (h : WinEqCS X cl fs np q sq b L k nm p s ch R L' k' nm' p' s' W T) :
     walkPH (ShareK.hooks sq cl) X cl fs np b (L.setSites (ch ++ R), s) = ((L'.setSites R).app W T, s') := by
-  have e := congrArg (mapP Prod.snd) h
+  have e : mapP Prod.snd (walkPH ((CplK.hooks X cl np q).prod (ShareK.hooks sq cl)) X cl fs np b
+      (L.setSites (ch ++ R), (cAt (L.setSites (ch ++ R)) k nm p, s))) = ((L'.setSites R).app W T, s') :=
+    congrArg (mapP Prod.snd) h
   rw [walkPH_map (Hooks.hom_snd _ _)] at e
   exact e
 
@@ -271,12 +268,12 @@ def WinsRCS (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np : ℕ) (q : C
     (C : List (List OffsetInstruction)) : List WinECS → Prop
   | [] => True
   | [_] => True
-  | (((a, c, L, ch, W, T), k, nm), s) :: (((a', c', L', ch', W', T'), k', nm'), s') :: rest =>
-      (WinEqCS X cl fs np q sq (seg body a a') L k nm s ch (sitesOfCS ((((a', c', L', ch', W', T'), k', nm'), s') :: rest))
-          L' k' nm' s' W T ∧
+  | (((a, c, L, ch, W, T), k, nm, p), s) :: (((a', c', L', ch', W', T'), k', nm', p'), s') :: rest =>
+      (WinEqCS X cl fs np q sq (seg body a a') L k nm p s ch (sitesOfCS ((((a', c', L', ch', W', T'), k', nm', p'), s') :: rest))
+          L' k' nm' p' s' W T ∧
         (lockstepK X (Bridge.slice C c c') (revK W []) && tblOkK X jt T && Bridge.sliceOk C c c') = true ∧
           L'.out = [] ∧ L'.tbl = [] ∧ a ≤ a') ∧
-        WinsRCS X jt cl fs np q sq body C ((((a', c', L', ch', W', T'), k', nm'), s') :: rest)
+        WinsRCS X jt cl fs np q sq body C ((((a', c', L', ch', W', T'), k', nm', p'), s') :: rest)
 
 /-- Windows on triples are windows on pairs. -/
 theorem winsRC_of_winsRCS (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (sq : ShareK.SQ)
@@ -284,7 +281,7 @@ theorem winsRC_of_winsRCS (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np
       WinsRCS X jt cl fs np q sq body C ws → WinsRC X jt cl fs np q body C (ws.map (·.1))
   | [], _ => trivial
   | [_], _ => trivial
-  | (((_, _, _, _, _, _), _, _), _) :: (((_, _, _, _, _, _), _, _), _) :: _, ⟨⟨hw, hk, ho, ht, ha⟩, hr⟩ =>
+  | (((_, _, _, _, _, _), _, _, _), _) :: (((_, _, _, _, _, _), _, _, _), _) :: _, ⟨⟨hw, hk, ho, ht, ha⟩, hr⟩ =>
     ⟨⟨winEqC_of_CS hw, hk, ho, ht, ha⟩, winsRC_of_winsRCS X jt cl fs np q sq body C _ hr⟩
 
 /-- **Sharing's windows from an entry to the last**: from the entry's state with the sites of the windows from it on
@@ -294,29 +291,30 @@ windows' outputs and obligations added. -/
 theorem winsS_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q : CplK.Q) (sq : ShareK.SQ)
     (body : List Core.Stmt) (C : List (List OffsetInstruction)) :
     ∀ (ws : List WinECS) (a : ℕ) (c : Bridge.PCut) (L : St) (ch : List Site) (W0 : List EInstr) (T0 : List (ℕ × Imm))
-      (k : C6) (nm : ℕ) (s : ShareK.SC) (aE : ℕ) (cE : Bridge.PCut) (LE : St) (chE : List Site) (WE : List EInstr)
-      (TE : List (ℕ × Imm)) (kE : C6) (nmE : ℕ) (sE : ShareK.SC),
-      WinsRCS X jt (cellOf loc) fs np q sq body C ((((a, c, L, ch, W0, T0), k, nm), s) :: ws) →
-      ((((a, c, L, ch, W0, T0), k, nm), s) :: ws).getLast? = some (((aE, cE, LE, chE, WE, TE), kE, nmE), sE) →
+      (k : C6) (nm p : ℕ) (s : ShareK.SC) (aE : ℕ) (cE : Bridge.PCut) (LE : St) (chE : List Site) (WE : List EInstr)
+      (TE : List (ℕ × Imm)) (kE : C6) (nmE pE : ℕ) (sE : ShareK.SC),
+      WinsRCS X jt (cellOf loc) fs np q sq body C ((((a, c, L, ch, W0, T0), k, nm, p), s) :: ws) →
+      ((((a, c, L, ch, W0, T0), k, nm, p), s) :: ws).getLast? = some (((aE, cE, LE, chE, WE, TE), kE, nmE, pE), sE) →
       ∀ o t, ∃ W T,
         walkPH (ShareK.hooks sq (cellOf loc)) X (cellOf loc) fs np (seg body a aE)
-            (papS o t (L.setSites (sitesOfCS ((((a, c, L, ch, W0, T0), k, nm), s) :: ws)), s)) =
+            (papS o t (L.setSites (sitesOfCS ((((a, c, L, ch, W0, T0), k, nm, p), s) :: ws)), s)) =
           papS (W ++ o) (T ++ t) (LE.setSites chE, sE) ∧ a ≤ aE
-  | [], a, c, L, ch, W0, T0, k, nm, s, aE, cE, LE, chE, WE, TE, kE, nmE, sE, _, hl, o, t => by
+  | [], a, c, L, ch, W0, T0, k, nm, p, s, aE, cE, LE, chE, WE, TE, kE, nmE, pE, sE, _, hl, o, t => by
     simp only [List.getLast?_singleton, Option.some.injEq, Prod.mk.injEq] at hl
-    obtain ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩, rfl⟩ := hl
+    obtain ⟨⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl⟩, rfl⟩ := hl
     refine ⟨[], [], ?_, le_refl _⟩
     simp [seg, walkPH, sitesOfCS, sitesOfC, sitesOf]
-  | (((a', c', L', ch', W', T'), k', nm'), s') :: ws, a, c, L, ch, W0, T0, k, nm, s, aE, cE, LE, chE, WE, TE, kE, nmE,
-      sE, h, hl, o, t => by
+  | (((a', c', L', ch', W', T'), k', nm', p'), s') :: ws, a, c, L, ch, W0, T0, k, nm, p, s, aE, cE, LE, chE, WE, TE, kE,
+      nmE, pE, sE, h, hl, o, t => by
     obtain ⟨⟨hw, -, -, -, ha⟩, hrest⟩ := h
-    have hl' : ((((a', c', L', ch', W', T'), k', nm'), s') :: ws).getLast? = some (((aE, cE, LE, chE, WE, TE), kE, nmE), sE) := by
+    have hl' : ((((a', c', L', ch', W', T'), k', nm', p'), s') :: ws).getLast? = some (((aE, cE, LE, chE, WE, TE), kE, nmE, pE), sE) := by
       rw [List.getLast?_cons_cons] at hl; exact hl
     obtain ⟨W2, T2, h1, ha'⟩ :=
-      winsS_spec X jt loc fs np q sq body C ws a' c' L' ch' W' T' k' nm' s' aE cE LE chE WE TE kE nmE sE hrest hl' [] []
+      winsS_spec X jt loc fs np q sq body C ws a' c' L' ch' W' T' k' nm' p' s' aE cE LE chE WE TE kE nmE pE sE hrest hl'
+        [] []
     rw [papS_nil, List.append_nil, List.append_nil] at h1
-    have hs : sitesOfCS ((((a, c, L, ch, W0, T0), k, nm), s) :: (((a', c', L', ch', W', T'), k', nm'), s') :: ws) =
-        ch ++ sitesOfCS ((((a', c', L', ch', W', T'), k', nm'), s') :: ws) := rfl
+    have hs : sitesOfCS ((((a, c, L, ch, W0, T0), k, nm, p), s) :: (((a', c', L', ch', W', T'), k', nm', p'), s') :: ws) =
+        ch ++ sitesOfCS ((((a', c', L', ch', W', T'), k', nm', p'), s') :: ws) := rfl
     refine ⟨W2 ++ W0, T2 ++ T0, ?_, le_trans ha ha'⟩
     rw [← seg_append body ha ha', walkPH_append, hs]
     show walkPH _ X _ fs np _ (walkPH _ X _ fs np _ ((L.setSites _).app o t, s)) = _
@@ -335,18 +333,18 @@ theorem emitOkK2CLS_of_winsRCS {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Cho
     {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {P : B2C.Plumb}
     {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)} {main : Bool} {mc lkc : ℕ} {ch0 : List Site}
     {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinECS} {aE : ℕ} {LE : St} {chE : List Site}
-    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE : ℕ} {sE : ShareK.SC} {q : Q}
+    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE pE : ℕ} {sE : ShareK.SC} {q : Q}
     (hq : q = qOf cf A P selfs acs) (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
     (hs : A.sites = sitesOfCS ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
-      addN q 0 cf.params),
+      addN q 0 cf.params, 0),
       ShareK.c0Of (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) (cellOf T) cf) :: ws))
     (hw : WinsRCS X jt (cellOf T) A.fs cf.params.length q
       (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) cf.body C
-      ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN q 0 cf.params),
+      ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN q 0 cf.params, 0),
         ShareK.c0Of (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) (cellOf T) cf) :: ws))
-    (hl : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN q 0 cf.params),
+    (hl : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN q 0 cf.params, 0),
         ShareK.c0Of (ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc) (cellOf T) cf) :: ws).getLast? =
-      some (((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE), sE))
+      some (((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE, pE), sE))
     (ha : aE = cf.body.length)
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
     (hr : (B2C.lastOkC cf.body && (bif has A.fp0 then statFpg q A.fp0 0 else true) &&
@@ -359,13 +357,13 @@ theorem emitOkK2CLS_of_winsRCS {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Cho
   set sq := ShareK.sqOf cf A P (fun i ↦ cellOf T ⟨[], 0, i⟩) lkc
   set np := cf.params.length
   have hl1 : (List.map (fun e : WinECS ↦ e.1) ((((0, (0, 0), init np X.main A.fp0 [], ch0, W0, T0), ({} : C6),
-      addN (qOf cf A P selfs acs) 0 cf.params), ShareK.c0Of sq (cellOf T) cf) :: ws)).getLast? =
-      some ((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE) := by
+      addN (qOf cf A P selfs acs) 0 cf.params, 0), ShareK.c0Of sq (cellOf T) cf) :: ws)).getLast? =
+      some ((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE, pE) := by
     rw [List.getLast?_map, hl]; rfl
   have hCL := emitOkK2CL_of_winsRC (ws := ws.map fun e : WinECS ↦ e.1) hcode hT hX hs
     (winsRC_of_winsRCS X jt (cellOf T) A.fs np (qOf cf A P selfs acs) sq cf.body C _ hw) hl1 ha hE hr hB
   obtain ⟨W, T', h1, -⟩ := winsS_spec X jt T A.fs np (qOf cf A P selfs acs) sq cf.body C ws 0 (0, 0) _ ch0 W0 T0 {}
-    (addN (qOf cf A P selfs acs) 0 cf.params) _ aE _ LE chE WE TE kE nmE sE hw hl [] []
+    (addN (qOf cf A P selfs acs) 0 cf.params) 0 _ aE _ LE chE WE TE kE nmE pE sE hw hl [] []
   have hb : seg cf.body 0 aE = cf.body := by subst ha; simp [seg]
   rw [hb, papS_nil, ← hs, ← init_setSites] at h1
   set H1 := CplK.hooks X (cellOf T) np (qOf cf A P selfs acs)
