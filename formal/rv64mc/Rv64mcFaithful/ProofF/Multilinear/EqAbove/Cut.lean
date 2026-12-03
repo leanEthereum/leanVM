@@ -17,8 +17,8 @@
 
   ## Main results
 
-  * `pro_getMem`, `readOk16`, `ofNat_sub`, `bit_limbs`, `sel_succ`, `sel_len`, `sel_eq`, `eqAboveP_pos`, `not_room`,
-    `and63`, `bufAt_push2`, `St.keep`
+  * `readOk16`, `ofNat_sub`, `bit_limbs`, `sel_succ`, `sel_len`, `sel_eq`, `eqAboveP_pos`, `not_room`, `bufAt_push2`,
+    `St.keep`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
@@ -31,7 +31,7 @@ import Rv64mcFaithful.ProofF.Auto.Site
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.StackWords
 import Rv64mcFaithful.ProofF.Field.Powers.Cut
-import Rv64mcFaithful.ProofF.Multilinear.StackOffsets.Cut
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Transcript
 import Rv64mc.GenF.Tmpl.Verifier.Multilinear.Placement.EqAbove
 import Rv64mc.TacticH.SymTH
 
@@ -43,7 +43,6 @@ open Rv64mc.Model (Limbs)
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.ProofF.Shared.Contracts (eqAboveP EqAbovePre EqEvalC ESliceH EListAtH)
-open Rv64mc.ProofF.Field.Powers (BufAt Bk Hp blk_not_prot blk_not_hole)
 open Rv64mc.GenF.Verifier.Multilinear.Placement.EqAbove (Link tmpl)
 
 /-- The fixed facts: the template, its links, the callees' contracts, the image's allocator, the stack. -/
@@ -70,18 +69,6 @@ def pro (m : MachineState) (top : Word) (regs : Reg → Word) : MachineState :=
     (regs .x18)).setMem (top + 0xffffffffffffffd8#64) (regs .x19)).setMem (top + 0xffffffffffffffd0#64)
     (regs .x20)).setMem (top + 0xffffffffffffffc8#64) (regs .x21)).setMem (top + 0xffffffffffffffc0#64)
     (regs .x22)).setMem (top + 0xffffffffffffffb8#64) (regs .x23)
-
-/-- **A word outside the saved registers' slots reads through the prologue.** -/
-theorem pro_getMem {m : MachineState} {top : Word} {regs : Reg → Word} {a : Word} (ht : 72 ≤ top.toNat)
-    (ha : a.toNat < top.toNat - 72 ∨ top.toNat ≤ a.toNat) : (pro m top regs).getMem a = m.getMem a := by
-  have e : ∀ (c : Word) (k : Nat), c.toNat + k = 2 ^ 64 → k ≤ 72 → a ≠ top + c := fun c k hc hk h => by
-    have := congrArg BitVec.toNat h; rw [toNat_neg hc (by omega)] at this; omega
-  unfold pro
-  rw [MachineState.getMem_setMem_ne (e _ 72 rfl le_rfl), MachineState.getMem_setMem_ne (e _ 64 rfl (by omega)),
-    MachineState.getMem_setMem_ne (e _ 56 rfl (by omega)), MachineState.getMem_setMem_ne (e _ 48 rfl (by omega)),
-    MachineState.getMem_setMem_ne (e _ 40 rfl (by omega)), MachineState.getMem_setMem_ne (e _ 32 rfl (by omega)),
-    MachineState.getMem_setMem_ne (e _ 24 rfl (by omega)), MachineState.getMem_setMem_ne (e _ 16 rfl (by omega)),
-    MachineState.getMem_setMem_ne (e _ 8 rfl (by omega))]
 
 /-- **The saved registers**, read from a memory that agrees with the prologue's on the frame's top `72` bytes. -/
 theorem pro_saved {M m0 : MachineState} {top : Word} {regs : Reg → Word} (ht : 72 ≤ top.toNat)
@@ -171,10 +158,6 @@ theorem bit_limbs (n : Word) (k : Nat) :
     Model.limbs (Model.bitE n k) = ((n >>> (BitVec.ofNat 64 k &&& 63#64).toNat) &&& 1#64, 0#64) := by
   rw [Model.bitE, Model.eNew, Model.limbs_ofK, BF64.toBitVec_ofBitVec, shift_amt]
 
-/-- The selector's shift: `index >> (variables & 63)`. -/
-theorem and63 (x : Word) : (x &&& 63#64).toNat = x.toNat % 64 := by
-  rw [BitVec.toNat_and, show (63#64).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-
 theorem eqAboveP_pos {d : Nat} (h : 0 < d) : eqAboveP d = alignSize (16 * d) := by
   unfold eqAboveP; split_ifs <;> first | omega | rfl
 
@@ -222,30 +205,11 @@ theorem eslice_frame {env : EnvH} {sp sp' ptr len : Word} {xs : List E} {m M : M
 theorem eslice_drop {env : EnvH} {sp sp' ptr : Word} {xs : List E} {m : MachineState} {v : Nat}
     (h : ESliceH env sp ptr (BitVec.ofNat 64 xs.length) xs m) (hv : v ≤ xs.length) (hsp : sp'.toNat ≤ sp.toNat) :
     ESliceH env sp' (ptr + BitVec.ofNat 64 v <<< 4) (BitVec.ofNat 64 (xs.length - v)) (xs.drop v) m := by
-  have hb := h.bound
-  have ep : (ptr + BitVec.ofNat 64 v <<< 4).toNat = ptr.toNat + 16 * v := by
-    have : (BitVec.ofNat 64 v).toNat = v := by rw [BitVec.toNat_ofNat]; omega
-    rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, this]; omega
-  refine ⟨by rw [List.length_drop], ⟨by simp only [List.length_map, List.length_drop, GenF.Layouts.E.byteSize]; omega,
-    fun k hk => ?_⟩, ?_⟩
-  · simp only [List.length_map, List.length_drop] at hk
-    have hk' : v + k < xs.length := by omega
-    have e : ptr + BitVec.ofNat 64 v <<< 4 + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * k) =
-        ptr + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * (v + k)) := by
-      apply BitVec.eq_of_toNat_eq
-      rw [BitVec.toNat_add, ep, BitVec.toNat_add, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
-      simp only [GenF.Layouts.E.byteSize]; omega
-    rw [e]
-    have := h.2.1.2 (v + k) (by simpa using hk')
-    simpa [List.getElem_drop] using this
-  · rcases h.2.2 with h0 | ⟨ha, hw, hs⟩
-    · exact .inl (by simp [h0])
-    · simp only [GenF.Layouts.E.byteSize] at hw hs ⊢
-      refine .inr ⟨by rw [ep]; omega, ?_, ?_⟩
-      · rw [inWindow_iff, ep, List.length_drop]
-        have := inWindow_iff.1 hw
-        omega
-      · rw [ep, List.length_drop]; omega
+  have e : ptr + BitVec.ofNat 64 v <<< 4 = ptr + BitVec.ofNat 64 (16 * v) := by
+    congr 1; apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
+  rw [e]
+  exact eslice_frame (h.sub hv) (W := fun _ => False) (fun _ _ => rfl) (fun _ _ _ h => h) hsp
 
 /-- **The selector point in its block** at `P`, in the heap below the stack. -/
 theorem eslice_sel {env : EnvH} {sp : Word} {M : MachineState} {P d : Nat} {s : Word} (hb : BufAt M P (sel s d))

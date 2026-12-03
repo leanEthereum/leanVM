@@ -85,12 +85,12 @@ theorem entry (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} {
   · -- `16 d = 0` with `d ≠ 0`: never
     have h59 := Field.Powers.no_ovf hc_1
     have := congrArg BitVec.toNat hc_2
-    rw [Field.Powers.shl4 h59, hd] at this
+    rw [Shared.shl4 (by omega), hd] at this
     exact absurd (BitVec.eq_of_toNat_eq (by rw [hd]; simp at this ⊢; omega)) hc
   · have h59 := Field.Powers.no_ovf hc_1
     rw [hd] at h59
     refine h26 _ (Nat.pos_of_ne_zero fun h => hc ?_) h59 rfl rfl rfl rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl⟩
-    exact BitVec.eq_of_toNat_eq (by rw [Field.Powers.shl4 (by rw [hd]; exact h59), hd, h]; rfl)
+    exact BitVec.eq_of_toNat_eq (by rw [Shared.shl4 (by rw [hd]; omega), hd, h]; rfl)
   · have := Field.Powers.ovf hc
     rw [hd] at this
     exact not_room hwf.2.2.2.2.2.2.1 this

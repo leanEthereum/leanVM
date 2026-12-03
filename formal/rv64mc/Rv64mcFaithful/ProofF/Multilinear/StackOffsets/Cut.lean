@@ -13,11 +13,11 @@
 
   ## Main definitions
 
-  * `Fx`, `Ar`, `pro`, `Bk`, `Hp`, `St`, `LocW`, `I126`, `I39`, `I52`, `I47`, `I58`, `I108`
+  * `Fx`, `Ar`, `pro`, `St`, `LocW`, `I126`, `I39`, `I52`, `I47`, `I58`, `I108`
 
   ## Main results
 
-  * `Ar.of_pre`, `St.sz`, `St.keep`, `blk_not_prot`, `blk_not_hole`, `WordsAt.frame`, `step_skip`, `step_hit`
+  * `Ar.of_pre`, `St.sz`, `St.keep`, `WordsAt.frame`, `step_skip`, `step_hit`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Multilinear
@@ -28,6 +28,7 @@ import Rv64mcFaithful.ProofF.BytecodeNew.Defs
 import Rv64mcFaithful.ProofF.Auto.Site
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.StackWords
+import Rv64mcFaithful.ProofF.Shared.Lemmas.BufAt
 import Rv64mc.Proof.Multilinear.StackOffsetsW.Vals
 import Rv64mc.GenF.Tmpl.Verifier.Multilinear.StackOffsets
 import Rv64mc.TacticH.SymTH
@@ -109,29 +110,6 @@ def pro (m : MachineState) (top : Word) (regs : Reg → Word) : MachineState :=
     (regs .x20)).setMem (top + 0xffffffffffffffc8#64) (regs .x21)
 
 /-! ## The block and the states -/
-
-/-- **The block's place**: in the heap, 8-aligned, not in use at the call. -/
-def Bk (env : EnvH) (live : List Hole) (P A : Nat) : Prop :=
-  env.alloc.bottom ≤ P ∧ P + A ≤ env.alloc.top ∧ P % 8 = 0 ∧ (⟨P, A⟩ : Hole) ∉ live
-
-/-- **The ghost allocator with the block in use**, the top at most `τ + A`. -/
-def Hp (env : EnvH) (live : List Hole) (τ P A : Nat) (M : MachineState) : Prop :=
-  ∃ g, AllocAt env.alloc M g (⟨P, A⟩ :: live) ∧ g.list.hi ≤ τ + A
-
-/-- **The block is in no block in use at the call.** -/
-theorem blk_not_prot {env : EnvH} {live : List Hole} {τ P A : Nat} {M : MachineState} (hB : Bk env live P A)
-    (hH : Hp env live τ P A M) {x : Nat} (hx : P ≤ x) (hx' : x < P + A) : ¬ Prot live [] x := by
-  obtain ⟨g, hA, -⟩ := hH
-  rintro ⟨b, hb, -, hbm⟩
-  have := hA.1.2.2.1.eq_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ hb))
-    (List.mem_append_right _ (List.mem_cons_self ..)) hbm (by simp only [Hole.Mem, Hole.stop]; omega)
-  exact hB.2.2.2 (this ▸ hb)
-
-/-- **The block is in no hole.** -/
-theorem blk_not_hole {env : EnvH} {live : List Hole} {P A : Nat} {M : MachineState} {g : LHeap}
-    (hA : AllocAt env.alloc M g (⟨P, A⟩ :: live)) {x : Nat} (hx : P ≤ x) (hx' : x < P + A) :
-    ∀ h ∈ g.list.holes, ¬ h.Mem x := fun h hh hm =>
-  (hole_free hA.1 hh hm).2.2 _ (List.mem_cons_self ..) (by simp only [Hole.Mem, Hole.stop]; omega)
 
 /-- **The callee-saved registers the code never writes**, `s6` to `s11`, as at the entry. -/
 def Sv (regs R : Reg → Word) : Prop :=

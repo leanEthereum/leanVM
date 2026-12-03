@@ -16,7 +16,6 @@ namespace Rv64mc.ProofF.Multilinear.EqAbove
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Shared
 open LeanVM.Parameters
-open Rv64mc.ProofF.Field.Powers (BufAt)
 open Rv64mc.GenF.Verifier.Multilinear.Placement.EqAbove (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needE : Nat} {top : Word}
@@ -118,6 +117,7 @@ theorem step51 (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} 
     · exact h11
     · exact h12
     · exact hb
+
 /-- **The loop**: from label 51 with `n + 1` coordinates left, out to label 59. -/
 theorem loop51 (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} {pl : Model.PlacementRust}
     {pt : List E} {P : Nat} (h2r : regs .x2 = top)

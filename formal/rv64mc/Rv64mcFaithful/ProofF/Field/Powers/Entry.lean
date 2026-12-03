@@ -80,10 +80,10 @@ theorem entry (F : Fx env p i L needC top m0) {regs : Reg → Word} {τ : Nat}
         (by rv_frameTH) fun a h => ⟨by omega, by omega⟩
     · rw [h0]; simpa [powersP] using hτ
   · have h4 := congrArg BitVec.toNat hc_2
-    rw [shl4 (no_ovf hc_1)] at h4
+    rw [Shared.shl4 (by have := no_ovf hc_1; omega)] at h4
     exact absurd (BitVec.eq_of_toNat_eq (by simp at h4 ⊢; omega)) hc
   · refine h31 _ (Nat.pos_of_ne_zero fun h => hc ?_) (no_ovf hc_1) rfl rfl rfl
-    exact BitVec.eq_of_toNat_eq (by rw [shl4 (no_ovf hc_1), h]; rfl)
+    exact BitVec.eq_of_toNat_eq (by rw [Shared.shl4 (by have := no_ovf hc_1; omega), h]; rfl)
   · exact not_room hwf.2.2.2.2.2.2.1 (ovf hc)
 
 end Rv64mc.ProofF.Field.Powers

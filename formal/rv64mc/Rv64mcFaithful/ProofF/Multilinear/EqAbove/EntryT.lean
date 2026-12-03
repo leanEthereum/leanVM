@@ -64,7 +64,7 @@ theorem entryT (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} 
   have hdn : (BitVec.ofNat 64 (pt.length - pl.variableCount)).toNat = pt.length - pl.variableCount := by
     rw [BitVec.toNat_ofNat]; omega
   have hsz : (BitVec.ofNat 64 (pt.length - pl.variableCount) <<< 4).toNat = 16 * (pt.length - pl.variableCount) := by
-    rw [Field.Powers.shl4 (by rw [hdn]; exact hd), hdn]
+    rw [Shared.shl4 (by rw [hdn]; omega), hdn]
   have hWp : WindowsH env top (pro m0 top regs) := hW.after (by simp [pro])
   have hStp : env.Static (pro m0 top regs) := by
     unfold pro

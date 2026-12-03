@@ -75,7 +75,7 @@ theorem entryT (F : Fx env p i L needC top m0) {regs : Reg → Word} {τ : Nat} 
       (by unfold pre1 pro; rv_frameTH) fun a h => ⟨by omega, by omega⟩
   have hHO := holesOk_of_canon hA.1.2.2.1
   rw [hA.1.1, hA.1.2.1] at hHO
-  have h16 := shl4 hn
+  have h16 := Shared.shl4 (n := regs .x13) (by omega)
   have hP := powersP_pos hn0
   have e80 : (top + 0xffffffffffffff80#64).toNat = top.toNat - 128 := toNat_neg rfl (by omega)
   have e88 : (top + 0xffffffffffffff88#64).toNat = top.toNat - 120 := toNat_neg rfl (by omega)

@@ -9,7 +9,7 @@
 
   ## Main results
 
-  * `tailB`
+  * `tailB1`, `tailB2`
 -/
 
 import Rv64mcFaithful.ProofF.Multilinear.EqAbove.Cut
@@ -20,7 +20,6 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open LeanVM.Parameters
 open Rv64mc.ProofF.Shared.Contracts (eqAboveP EqAbovePre EqAbovePost EqEvalC ESliceH)
 open Rv64mc.GenF.Verifier.Multilinear.Placement.EqAbove (Link tmpl)
-open Rv64mc.ProofF.Field.Powers (Bk Hp BufAt)
 open Rv64mc.ProofF.Auto (AllocAtS)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needE : Nat} {top : Word}
@@ -116,7 +115,7 @@ theorem tailB2 (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} 
   have hdn : (BitVec.ofNat 64 (pt.length - pl.variableCount)).toNat = pt.length - pl.variableCount := by
     rw [BitVec.toNat_ofNat]; omega
   have hsz : (BitVec.ofNat 64 (pt.length - pl.variableCount) <<< 4).toNat = 16 * (pt.length - pl.variableCount) := by
-    rw [Field.Powers.shl4 (by rw [hdn]; exact hd), hdn]
+    rw [Shared.shl4 (by rw [hdn]; omega), hdn]
   obtain ⟨l', hd', -, -, -⟩ := deallocate_canon _ _ _ hA.1.2.2.1 (List.mem_cons_self ..)
   have hgD := F.hD.site hae (b := ⟨P, alignSize (16 * (pt.length - pl.variableCount))⟩)
     (lv := _ :: live) (List.mem_cons_self ..) (List.erase_cons_head ..) hd' eA
@@ -132,24 +131,13 @@ theorem tailB2 (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} 
   have hR := And.intro h2 (And.intro h9 (And.intro h21 (And.intro h19 (And.intro h8 (And.intro h20 h18)))))
   rv_introT hR
   rv_symTH hp stop [] with [hL] using [hgD]
-  · -- `d = 0` here: never
-    exfalso
-    have := congrArg BitVec.toNat hc
-    rw [hdn] at this
-    simp at this
-    omega
-  · -- `d = 0` here: never
-    exfalso
-    have := congrArg BitVec.toNat hc
-    rw [hdn] at this
-    simp at this
-    omega
-  · -- `d = 0` here: never
-    exfalso
-    have := congrArg BitVec.toNat hc
-    rw [hdn] at this
-    simp at this
-    omega
+  iterate 3
+    · -- `d = 0` here: never
+      exfalso
+      have := congrArg BitVec.toNat hc
+      rw [hdn] at this
+      simp at this
+      omega
   · rw [hsz]
   all_goals
     have hs := pro_saved (by omega) (keep_frame hkeep hret1_14 (by omega) hlow)

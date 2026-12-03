@@ -11,12 +11,12 @@
 
   ## Main definitions
 
-  * `Fx`, `pro`, `pre1`, `pst`, `BufAt`, `Hp`, `Bk`, `St`, `LocW`, `I123`, `I130`
+  * `Fx`, `pro`, `pre1`, `pst`, `St`, `LocW`, `I123`, `I130`
 
   ## Main results
 
-  * `no_ovf`, `ovf`, `shl4`, `powersP_pos`, `not_room`: `Vec::with_capacity`'s size check
-  * `pst_succ`, `pst_len`, `BufAt.push`, `BufAt.frame`, `blk_not_prot`, `blk_not_hole`, `St.keep`
+  * `no_ovf`, `ovf`, `powersP_pos`, `not_room`: `Vec::with_capacity`'s size check
+  * `pst_succ`, `pst_len`, `St.keep`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Field
@@ -26,6 +26,8 @@ import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitImage
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mcFaithful.ProofF.Shared.Lemmas.FieldBlocks
 import Rv64mcFaithful.ProofF.Shared.Lemmas.StackWords
+import Rv64mcFaithful.ProofF.Shared.Lemmas.BufAt
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mc.GenF.Tmpl.Verifier.Field.Powers
 import Rv64mc.TacticH.SymTH
@@ -98,9 +100,6 @@ theorem ovf {c : Word}
     simp only [BitVec.ult, BitVec.toNat_ushiftRight, decide_eq_false_iff_not]; simp; omega
   rw [h1, h2] at h; simp at h
 
-theorem shl4 {c : Word} (h : c.toNat < 2 ^ 59) : (c <<< 4).toNat = 16 * c.toNat := by
-  rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-
 theorem powersP_pos {c : Nat} (h : 0 < c) : powersP c = alignSize (16 * c) := by
   unfold powersP; split_ifs <;> first | omega | rfl
 
@@ -125,80 +124,7 @@ theorem pst_len (b : Limbs) : ∀ k, (pst b k).1.length = k
   | 0 => rfl
   | k + 1 => by rw [pst_succ, List.length_append, pst_len b k]; rfl
 
-/-- **The elements `l` from `P`**, `E`'s layout. -/
-def BufAt (M : MachineState) (P : Nat) (l : List Limbs) : Prop :=
-  ∀ j (h : j < l.length), EAtH M (BitVec.ofNat 64 P + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * j)) l[j]
-
-/-- **One element pushed**: `e`'s limbs stored at `P + 16 k`, `k = l.length`. -/
-theorem BufAt.push {M : MachineState} {P : Nat} {l : List Limbs} (h : BufAt M P l) {w : Word} {e : Limbs}
-    (hP : P + 16 * l.length + 16 < 2 ^ 64) (hw : w.toNat = P + 16 * l.length) :
-    BufAt ((M.setMem w e.1).setMem (w + 8#64) e.2) P (l ++ [e]) := by
-  intro j hj
-  rw [List.length_append, List.length_singleton] at hj
-  have ej : ∀ c : Nat, c ≤ 8 → (BitVec.ofNat 64 P + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * j) +
-      BitVec.ofNat 64 c).toNat = P + 16 * j + c := fun c hc => by
-    simp only [GenF.Layouts.E.byteSize, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  have hw8 : (w + 8#64).toNat = P + 16 * l.length + 8 := by rw [BitVec.toNat_add, hw]; simp; omega
-  unfold EAtH
-  simp only [GenF.Layouts.E.c0, GenF.Layouts.E.c1]
-  by_cases hjl : j < l.length
-  · rw [List.getElem_append_left hjl]
-    have h0 := ej 0 (by omega)
-    have h1 := ej 8 (by omega)
-    rw [MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
-      MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
-      MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
-      MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega)]
-    exact h j hjl
-  · have hj' : j = l.length := by omega
-    subst hj'
-    rw [List.getElem_append_right (Nat.le_refl _)]
-    simp only [Nat.sub_self, List.getElem_cons_zero]
-    have h0 : BitVec.ofNat 64 P + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * l.length) + BitVec.ofNat 64 0 = w :=
-      BitVec.eq_of_toNat_eq (by rw [ej 0 (by omega), hw]; rfl)
-    have h1 : BitVec.ofNat 64 P + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * l.length) + BitVec.ofNat 64 8 =
-        w + 8#64 := BitVec.eq_of_toNat_eq (by rw [ej 8 (by omega), hw8])
-    rw [h0, h1, MachineState.getMem_setMem_ne (fun e => by have := congrArg BitVec.toNat e; omega),
-      MachineState.getMem_setMem_eq, MachineState.getMem_setMem_eq]
-    exact ⟨rfl, rfl⟩
-
-/-- **The elements kept by writes outside `[P, P + 16 l.length)`.** -/
-theorem BufAt.frame {M M' : MachineState} {P : Nat} {l : List Limbs} {W : Word → Prop} (h : BufAt M P l)
-    (hP : P + 16 * l.length < 2 ^ 64) (hf : FrameW W M M')
-    (hW : ∀ a : Word, W a → a.toNat < P ∨ P + 16 * l.length ≤ a.toNat) : BufAt M' P l := by
-  intro j hj
-  have ej : ∀ c : Nat, c ≤ 8 → (BitVec.ofNat 64 P + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * j) +
-      BitVec.ofNat 64 c).toNat = P + 16 * j + c := fun c hc => by
-    simp only [GenF.Layouts.E.byteSize, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
-  obtain ⟨h0, h1⟩ := h j hj
-  refine ⟨?_, ?_⟩
-  · rw [hf _ fun hx => by have := hW _ hx; rw [ej 0 (by omega)] at this; omega]; exact h0
-  · rw [hf _ fun hx => by have := hW _ hx; rw [ej 8 (by omega)] at this; omega]; exact h1
-
 /-! ## The block and the states -/
-
-/-- **The block's place**: in the heap, 8-aligned, not in use at the call. -/
-def Bk (env : EnvH) (live : List Hole) (P A : Nat) : Prop :=
-  env.alloc.bottom ≤ P ∧ P + A ≤ env.alloc.top ∧ P % 8 = 0 ∧ (⟨P, A⟩ : Hole) ∉ live
-
-/-- **The ghost allocator with the block in use**, the top at most `τ + A`. -/
-def Hp (env : EnvH) (live : List Hole) (τ P A : Nat) (M : MachineState) : Prop :=
-  ∃ g, AllocAt env.alloc M g (⟨P, A⟩ :: live) ∧ g.list.hi ≤ τ + A
-
-/-- **The block is in no block in use at the call.** -/
-theorem blk_not_prot {env : EnvH} {live : List Hole} {τ P A : Nat} {M : MachineState} (hB : Bk env live P A)
-    (hH : Hp env live τ P A M) {x : Nat} (hx : P ≤ x) (hx' : x < P + A) : ¬ Prot live [] x := by
-  obtain ⟨g, hA, -⟩ := hH
-  rintro ⟨b, hb, -, hbm⟩
-  have := hA.1.2.2.1.eq_of_mem (List.mem_append_right _ (List.mem_cons_of_mem _ hb))
-    (List.mem_append_right _ (List.mem_cons_self ..)) hbm (by simp only [Hole.Mem, Hole.stop]; omega)
-  exact hB.2.2.2 (this ▸ hb)
-
-/-- **The block is in no hole.** -/
-theorem blk_not_hole {env : EnvH} {live : List Hole} {P A : Nat} {M : MachineState} {g : LHeap}
-    (hA : AllocAt env.alloc M g (⟨P, A⟩ :: live)) {x : Nat} (hx : P ≤ x) (hx' : x < P + A) :
-    ∀ h ∈ g.list.holes, ¬ h.Mem x := fun h hh hm =>
-  (hole_free hA.1 hh hm).2.2 _ (List.mem_cons_self ..) (by simp only [Hole.Mem, Hole.stop]; omega)
 
 /-- **Every state after the allocation**: `sp`, the saved words, the slot and `base`'s limbs on the stack, the `Vec`'s
 capacity and pointer, `count` in `s0` and `s3`, the pointer in `s11`, the frame since the entry (no slot write yet),
