@@ -2,23 +2,21 @@
   Rv64mcFaithful.ProofF.Runtime.ConcatVec.Defs
 
   **What `[Vec<E>; 2]::concat`'s parts share** (`Rv64mc.GenF.Alloc.Slice.SliceVecE.AsConcatE.Concat`, 112
-  instructions, wave T3): `ConcatVecEC`'s precondition (`VPre`), the run's fixed facts (`Fx`), and its state once the
-  buffer is allocated (`Stg`): the vector's capacity and buffer `q` in the frame's slots `top - 88` and `top - 80`,
-  the buffer holding the elements copied so far, its block new since the entry and ending below `τ + allocP (16 S)`,
-  the frame's saved registers, and the memory changed only where the entry's blocks in use are not (`StepW`).
+  instructions, wave T3): `ConcatVecEC`'s precondition (`VPre`) and the run's fixed facts (`Fx`); its state once the
+  buffer is allocated is `Runtime.VecStg`.
 
   ## Main definitions
 
-  * `VPre`, `Fx`, `Stg`
+  * `VPre`, `Fx`
 
   ## Main results
 
   * `evec_src`: a `Vec<E>` in use as a source of `memcpy`
   * `Fx.hdr_kept`, `Fx.hdr_win`, `Fx.xs_at`, `Fx.ys_at`: what the run reads of the entry
-  * `Stg.app`, `Stg.store`: elements appended to the buffer, a store to the frame's slots
 -/
 
-import Rv64mcFaithful.ProofF.Runtime.ConcatSlice.Next
+import Rv64mcFaithful.ProofF.Runtime.VecStage
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Concat
 import Rv64mc.GenF.Tmpl.Alloc.Slice.SliceVecE.AsConcatE.Concat
 
 namespace Rv64mc.ProofF.Runtime.ConcatVec
@@ -26,7 +24,6 @@ namespace Rv64mc.ProofF.Runtime.ConcatVec
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Layout.Concat (Saved vOf saved_keep)
 open Rv64mc.GenF.Alloc.Slice.SliceVecE.AsConcatE.Concat (Link tmpl)
 
 /-- **`ConcatVecEC`'s precondition** after `own = []`. -/
@@ -76,54 +73,11 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needC :
   pre : VPre env xs ys bx by' live R0 m0
   hheap : ∃ h, AllocAt env.alloc m0 h live ∧ h.list.hi ≤ τ
 
-/-- **The state once the buffer is allocated**: the vector's capacity `N` and buffer `q` in the frame's slots, the
-buffer's block `B` new since the entry and ending below `τ + allocP (16 N)`, its first words the elements `done`, the
-allocator in memory with `B` and the entry's blocks in use, the memory written only where `StepW` of the entry
-says, the saved registers, the static data, the code. -/
-structure Stg (env : EnvH) (top ret : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ N : Nat)
-    (done : List (Word × Word)) (q : Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop where
-  cap : M.getMem (vOf top) = BitVec.ofNat 64 N
-  ptr : M.getMem (top + 18446744073709551536#64) = q
-  buf : ∃ B, BufH q (eB * N) B ∧ lv.Perm (B ++ live) ∧ ∀ b ∈ B, b ∉ live ∧ b.stop ≤ τ + allocP (eB * N)
-  qlt : q.toNat + eB * N < 2 ^ 64
-  q8 : N = 0 ∨ q.toNat % 8 = 0
-  dle : done.length ≤ N
-  els : EListAtH M q done
-  mem : AllocAt env.alloc M g lv
-  hi : g.list.hi ≤ τ + allocP (eB * N)
-  frame : FrameW (StepW env live top) m0 M
-  saved : Saved top ret R0 M
-  static : env.Static M
-  code : M.code = m0.code
-
 section Fx
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needC : Nat} {top ret : Word}
   {m0 : MachineState} {R0 : Reg → Word} {live : List Hole} {τ : Nat} {xs ys : List (Word × Word)}
   {bx by' : List Hole}
-
-/-- The entry's blocks in use, inside the heap and ending below `τ`. -/
-theorem Fx.live_bound (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {b : Hole} (hb : b ∈ live) :
-    env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ b.stop ≤ τ ∧ 0 < b.size := by
-  obtain ⟨h, hA, hτ⟩ := F.hheap
-  have hk := hA.1.2.2.1.block b hb
-  have e1 := hA.1.1
-  have e2 := hA.1.2.1
-  have := hA.1.2.2.1.stop_le_hi hb
-  have : 0 < minSize := by decide
-  exact ⟨by omega, by omega, by omega, by omega⟩
-
-/-- **A word inside a block in use at entry is not written.** -/
-theorem Fx.not_stepW_live (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {a : Word} {b : Hole}
-    (hb : b ∈ live) (hm : b.Mem a.toNat) : ¬ StepW env live top a := by
-  obtain ⟨f1, f2, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  obtain ⟨b1, b2, -, -⟩ := F.live_bound hb
-  simp only [Hole.Mem, Hole.stop] at hm b2
-  rintro (h' | h' | h' | ⟨-, -, hp⟩)
-  · omega
-  · exact h'
-  · omega
-  · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
 /-- **The headers' bytes**: readable and `OffFree`, below `2^32`. -/
 theorem Fx.hdr_facts (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') :
@@ -146,17 +100,9 @@ theorem Fx.hdr_lt (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') : (R0 
 /-- **A word of the headers is not written** by a step of the run. -/
 theorem Fx.hdr_not (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {y : Word}
     (h1 : (R0 .x11).toNat ≤ y.toNat) (h2 : y.toNat < (R0 .x11).toNat + 48) : ¬ StepW env live top y := by
-  obtain ⟨f1, f2, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  have := F.stk
+  obtain ⟨_, hA0, -⟩ := F.hheap
   obtain ⟨-, hs, ho⟩ := F.hdr_facts
-  rcases ho with ho | ⟨ho1, ho2⟩ | ⟨b, hb, hb1, hb2⟩
-  · omega
-  · rintro (h' | h' | h' | ⟨h', h'', -⟩)
-    · omega
-    · exact h'
-    · omega
-    · omega
-  · exact F.not_stepW_live hb (by simp only [Hole.Mem, Hole.stop]; omega)
+  exact Concat.not_stepW_in hA0 hs ho h1 h2
 
 /-- **The headers are kept** by a memory written only where `StepW` says. -/
 theorem Fx.hdr_kept (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {M : MachineState}

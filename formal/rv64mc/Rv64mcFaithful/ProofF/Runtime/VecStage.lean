@@ -1,27 +1,75 @@
 /-
-  Rv64mcFaithful.ProofF.Runtime.ConcatVec.Stg
+  Rv64mcFaithful.ProofF.Runtime.VecStage
 
-  **The buffer's state through the run** (no code): the state after the header's stores (`stg0`), a store to the
-  frame's length slot (`Stg.store`), and elements appended after those already copied (`Stg.app`).
+  **A new `Vec<E>` being filled in a `concat`'s frame** (no code; both `[&[E]]::concat` and `[Vec<E>; 2]::concat`):
+  the state once the buffer is allocated (`VecStg`): the vector's capacity `N` and buffer `q` in the frame's slots
+  `top - 88` and `top - 80`, the buffer's block new since the entry and ending below `τ + allocP (16 N)`, its first
+  words the elements copied so far, the frame's saved registers, and the memory changed only where the entry's blocks
+  in use are not (`StepW`). It is reached from the inlined allocation (`VecStg.alloc`, or `stg0` with no buffer),
+  kept by a store to the length slot (`VecStg.store`), and grown by a copy (`VecStg.copy_els`, `VecStg.app`).
+
+  ## Main definitions
+
+  * `VecStg`
 
   ## Main results
 
-  * `Stg.buf_word`, `Stg.q_top`, `stg0`, `Stg.store`, `Stg.app`
+  * `allocP_eB`, `stop_room`: the buffer's peak, and no room where the allocator found none
+  * `VecStg.buf_word`, `VecStg.q_top`, `VecStg.live_off`: where the buffer lies
+  * `stg0`, `VecStg.alloc`, `VecStg.store`, `VecStg.copy_els`, `VecStg.app`
 -/
 
-import Rv64mcFaithful.ProofF.Runtime.ConcatVec.Defs
+import Rv64mcFaithful.ProofF.Runtime.VecPost
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
+import Rv64mcFaithful.ProofF.Auto.Site
+import Rv64mc.TacticH.SymTH
 
-namespace Rv64mc.ProofF.Runtime.ConcatVec
+namespace Rv64mc.ProofF.Runtime
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Layout.Concat (Saved vOf saved_keep)
+open Rv64mc.ProofF.Shared.Concat (Saved saved_keep)
+open Rv64mc.ProofF.Layout.Concat (vOf)
+open Rv64mc.ProofF.Auto (AffNew)
+
+/-- **The state once the buffer is allocated**: the vector's capacity `N` and buffer `q` in the frame's slots, the
+buffer's block `B` new since the entry and ending below `τ + allocP (16 N)`, its first words the elements `done`, the
+allocator in memory with `B` and the entry's blocks in use, the memory written only where `StepW` of the entry
+says, the saved registers, the static data, the code. -/
+structure VecStg (env : EnvH) (top ret : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ N : Nat)
+    (done : List (Word × Word)) (q : Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop where
+  cap : M.getMem (vOf top) = BitVec.ofNat 64 N
+  ptr : M.getMem (top + 18446744073709551536#64) = q
+  buf : ∃ B, BufH q (eB * N) B ∧ lv.Perm (B ++ live) ∧ ∀ b ∈ B, b ∉ live ∧ b.stop ≤ τ + allocP (eB * N)
+  qlt : q.toNat + eB * N < 2 ^ 64
+  q8 : N = 0 ∨ q.toNat % 8 = 0
+  dle : done.length ≤ N
+  els : EListAtH M q done
+  mem : AllocAt env.alloc M g lv
+  hi : g.list.hi ≤ τ + allocP (eB * N)
+  frame : FrameW (StepW env live top) m0 M
+  saved : Saved top ret R0 M
+  static : env.Static M
+  code : M.code = m0.code
 
 variable {env : EnvH} {top ret : Word} {m0 : MachineState} {R0 : Reg → Word} {live : List Hole} {τ N : Nat}
   {done : List (Word × Word)} {q : Word} {M : MachineState} {g : LHeap} {lv : List Hole}
 
+/-- **The buffer's peak**: its aligned size. -/
+theorem allocP_eB {N : Nat} (h : N ≠ 0) : allocP (eB * N) = alignSize (16 * N) := by
+  unfold allocP; simp only [eB, GenF.Layouts.E.byteSize]; split
+  · omega
+  · rfl
+
+/-- **No room for the buffer** where the allocator found none (the `HeapStop` side's room arithmetic). -/
+theorem stop_room {M : MachineState} {g : LHeap} {S : Nat} (hA : AllocAt env.alloc M g live) (hτ : g.list.hi ≤ τ)
+    (hS : S ≠ 0) (hn : galloc g (16 * S) 8 = none) : ¬ Room env.alloc τ (allocP (eB * S)) := by
+  rw [allocP_eB hS]
+  exact galloc_none_not_room hA.1 hτ ⟨1, rfl⟩ hn
+
 /-- **The buffer's words**: inside its block, in the heap, not protected at entry. -/
-theorem Stg.buf_word (hS : Stg env top ret R0 m0 live τ N done q M g lv) {y : Nat} (h1 : q.toNat ≤ y)
+theorem VecStg.buf_word (hS : VecStg env top ret R0 m0 live τ N done q M g lv) {y : Nat} (h1 : q.toNat ≤ y)
     (h2 : y < q.toNat + 16 * N) :
     ∃ b ∈ lv, b ∉ live ∧ b.Mem y ∧ env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ ¬ Prot live [] y := by
   obtain ⟨B, hB, hperm, hBl⟩ := hS.buf
@@ -42,7 +90,7 @@ theorem Stg.buf_word (hS : Stg env top ret R0 m0 live τ N done q M g lv) {y : N
   exact (hBl b hb).1 (this ▸ hb')
 
 /-- **The buffer lies in the heap**, unless it is empty. -/
-theorem Stg.q_top (hS : Stg env top ret R0 m0 live τ N done q M g lv) :
+theorem VecStg.q_top (hS : VecStg env top ret R0 m0 live τ N done q M g lv) :
     N = 0 ∨ (env.alloc.bottom ≤ q.toNat ∧ q.toNat + 16 * N ≤ env.alloc.top) := by
   rcases Nat.eq_zero_or_pos N with h | h
   · exact .inl h
@@ -52,16 +100,16 @@ theorem Stg.q_top (hS : Stg env top ret R0 m0 live τ N done q M g lv) :
   exact .inr ⟨by omega, by omega⟩
 
 /-- **A word of a block in use at entry misses the buffer.** -/
-theorem Stg.live_off (hS : Stg env top ret R0 m0 live τ N done q M g lv) {b : Hole} (hb : b ∈ live) {y : Nat}
+theorem VecStg.live_off (hS : VecStg env top ret R0 m0 live τ N done q M g lv) {b : Hole} (hb : b ∈ live) {y : Nat}
     (hm : b.addr ≤ y ∧ y < b.stop) : y < q.toNat ∨ q.toNat + 16 * N ≤ y := by
   by_contra h
   obtain ⟨-, -, -, -, -, -, hnp⟩ := hS.buf_word (y := y) (by omega) (by omega)
   exact hnp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop] at hm ⊢; omega⟩
 
 /-- **A store to the frame's length slot** keeps the state. -/
-theorem Stg.store (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0)
-    (hS : Stg env top ret R0 m0 live τ N done q M g lv) (v : Word) :
-    Stg env top ret R0 m0 live τ N done q (M.setMem (top + 18446744073709551544#64) v) g lv := by
+theorem VecStg.store (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0)
+    (hS : VecStg env top ret R0 m0 live τ N done q M g lv) (v : Word) :
+    VecStg env top ret R0 m0 live τ N done q (M.setMem (top + 18446744073709551544#64) v) g lv := by
   obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
   have hlay := env.layout
   have e72 : (top + 18446744073709551544#64).toNat = top.toNat - 72 := toNat_neg rfl (by omega)
@@ -94,16 +142,16 @@ theorem Stg.store (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : Windows
   · exact EnvH.static_setMem_stack hS.static (by omega)
   · rw [MachineState.code_setMem, hS.code]
 
-/-- **Elements appended**: from `Stg … done`, a memory `M1` changed only on the callee's stack below `top - 96` and
-on the buffer's range after `done`, holding `zs` there. -/
-theorem Stg.app (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0)
-    (hS : Stg env top ret R0 m0 live τ N done q M g lv) {zs : List (Word × Word)} (hn : done.length + zs.length ≤ N)
-    {M1 : MachineState}
+/-- **Elements appended**: from `VecStg … done`, a memory `M1` changed only on the callee's stack below `top - 96`
+and on the buffer's range after `done`, holding `zs` there. -/
+theorem VecStg.app (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0)
+    (hS : VecStg env top ret R0 m0 live τ N done q M g lv) {zs : List (Word × Word)}
+    (hn : done.length + zs.length ≤ N) {M1 : MachineState}
     (hfr1 : FrameW (fun a => (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat - 96) ∨
       (q.toNat + 16 * done.length ≤ a.toNat ∧ a.toNat < q.toNat + 16 * (done.length + zs.length))) M M1)
     (hel1 : ∀ t (ht : t < zs.length), EAtH M1 (q + BitVec.ofNat 64 (16 * (done.length + t))) zs[t])
     (hst1 : env.Static M1) (hcd1 : M1.code = M.code) :
-    Stg env top ret R0 m0 live τ N (done ++ zs) q M1 g lv := by
+    VecStg env top ret R0 m0 live τ N (done ++ zs) q M1 g lv := by
   obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
   have hlay := env.layout
   have hqt := hS.q_top
@@ -167,6 +215,29 @@ theorem Stg.app (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH 
   · exact saved_keep (by omega) hS.saved fun a h1 h2 => hkeep a (by omega) h2
   · rw [hcd1, hS.code]
 
+/-- **A copy to the buffer**: `memcpy` of `16 |zs|` bytes from an 8-aligned `zs` to the buffer after `n` elements
+(`q + (n << 4)`) puts `zs` there. -/
+theorem VecStg.copy_els (hS : VecStg env top ret R0 m0 live τ N done q M g lv) {n : Nat} {zs : List (Word × Word)}
+    (hn : n + zs.length ≤ N) (hne : zs ≠ []) {P : Word} {mS m1 : MachineState} (hP8 : P.toNat % 8 = 0)
+    (hel : EListAtH mS P zs)
+    (hb : ∀ j, j < 16 * zs.length →
+      m1.getByte (q + BitVec.ofNat 64 n <<< 4 + BitVec.ofNat 64 j) = mS.getByte (P + BitVec.ofNat 64 j)) :
+    ∀ t (ht : t < zs.length), EAtH m1 (q + BitVec.ofNat 64 (16 * (n + t))) zs[t] := by
+  have hqlt := hS.qlt
+  simp only [eB, GenF.Layouts.E.byteSize] at hqlt
+  have hpos := List.length_pos_iff.2 hne
+  have hq8 : q.toNat % 8 = 0 := by rcases hS.q8 with h | h <;> omega
+  have hd : (q + BitVec.ofNat 64 n <<< 4).toNat = q.toNat + 16 * n := by
+    rw [shl4_eq, toNat_add_ofNat (by omega)]
+  obtain ⟨hsn, he⟩ := hel
+  simp only [GenF.Layouts.E.byteSize] at hsn he
+  have hc := copy_pairs (es := zs) (by rw [hd]; omega) hP8 (by rw [hd]; omega) hsn hb he
+  intro t ht
+  have e : q + BitVec.ofNat 64 n <<< 4 + BitVec.ofNat 64 (16 * t) = q + BitVec.ofNat 64 (16 * (n + t)) := by
+    rw [shl4_eq, addK_addK, Nat.mul_add]
+  rw [← e]
+  exact hc t ht
+
 /-- **The state after the header's stores**: capacity `N`, the buffer `ptr`, length `0`, stored in the frame's slots
 over a memory with the buffer `B` in use. -/
 theorem stg0 (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0) {B : List Hole} {ptr : Word}
@@ -175,7 +246,7 @@ theorem stg0 (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env
     (hcode : M.code = m0.code) (hB : BufH ptr (eB * N) B) (hpt : ptr.toNat + eB * N < 2 ^ 64)
     (hp8 : N = 0 ∨ ptr.toNat % 8 = 0) (hperm : lv.Perm (B ++ live))
     (hBn : ∀ b ∈ B, b ∉ live ∧ b.stop ≤ τ + allocP (eB * N)) :
-    Stg env top ret R0 m0 live τ N [] ptr
+    VecStg env top ret R0 m0 live τ N [] ptr
       (((M.setMem (vOf top) (BitVec.ofNat 64 N)).setMem (top + 18446744073709551536#64) ptr).setMem
         (top + 18446744073709551544#64) 0#64) g lv := by
   obtain ⟨f1, -, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
@@ -185,8 +256,8 @@ theorem stg0 (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env
   have hW : ∀ a : Word, env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat →
       ¬ (env.alloc.heap ≤ a.toNat ∧ a.toNat < env.alloc.heap + env.alloc.statSize) ∧
         ¬ (env.alloc.bottom ≤ a.toNat ∧ a.toNat < env.alloc.top) := fun a ha => ⟨by omega, by omega⟩
-  refine Stg.store hstk hw ⟨?_, ?_, ⟨B, hB, hperm, hBn⟩, hpt, hp8, Nat.zero_le _, ⟨by simp; omega, fun k h => absurd h
-    (by simp)⟩, allocAt_keep hA (((FrameW.refl _ _).setMem (W := fun a =>
+  refine VecStg.store hstk hw ⟨?_, ?_, ⟨B, hB, hperm, hBn⟩, hpt, hp8, Nat.zero_le _,
+    ⟨by simp; omega, fun k h => absurd h (by simp)⟩, allocAt_keep hA (((FrameW.refl _ _).setMem (W := fun a =>
       env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat) ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩) hW,
     hhi, (hf.setMem (StepW.stack (by omega) (by omega))).setMem (StepW.stack (by omega) (by omega)),
     saved_keep (by omega) hsv fun a h1 h2 => ?_,
@@ -197,4 +268,69 @@ theorem stg0 (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env
   · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
 
-end Rv64mc.ProofF.Runtime.ConcatVec
+/-- **The inlined allocation's `Ok` branch**: from `allocate_first_fit`'s frame and `AffNew` for `16 N` bytes with
+its result in the slot at `top - 88`, the caller's `used` store keeps the entry's frame, and the header's three
+stores after it give the state with no element copied. -/
+theorem VecStg.alloc (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0)
+    (hae : env.alloc = AllocEnv.image) {A : Word} (eA : A.toNat = env.alloc.heap) {m1 : MachineState} {g' : LHeap}
+    {al q : Nat}
+    (hf : FrameW (StepW env live top) m0 M) (hsv : Saved top ret R0 M) (hcode : M.code = m0.code)
+    (h14 : FrameW (fun a => StepW env live (top + 18446744073709551520#64) a ∨ a = top + 18446744073709551528#64 ∨
+      a = top + 18446744073709551528#64 + 8 ∨ a = top + 18446744073709551528#64 + 16) M m1)
+    (h15 : env.Static m1) (h17 : m1.code = M.code)
+    (hNw : AffNew env g live τ (16 * N) al q g' (top + 18446744073709551528#64).toNat A m1) (hN0 : N ≠ 0) :
+    FrameW (StepW env live top) m0 (m1.setMem A (m1.getMem A + m1.getMem (top + 18446744073709551544#64))) ∧
+    VecStg env top ret R0 m0 live τ N [] (m1.getMem (top + 18446744073709551528#64))
+      ((((m1.setMem A (m1.getMem A + m1.getMem (top + 18446744073709551544#64))).setMem (vOf top)
+        (BitVec.ofNat 64 N)).setMem (top + 18446744073709551536#64) (m1.getMem (top + 18446744073709551528#64))).setMem
+        (top + 18446744073709551544#64) 0#64) g' ([⟨q, alignSize (16 * N)⟩] ++ live) := by
+  obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
+  obtain ⟨-, i2, -⟩ := imgFacts hae
+  have hsl := env.stackLimit.isLt
+  have eV : (top + 18446744073709551528#64).toNat = top.toNat - 88 := toNat_neg rfl (by omega)
+  have eS : (top + 18446744073709551520#64).toNat = top.toNat - 96 := toNat_neg rfl (by omega)
+  have e72 : (top + 18446744073709551544#64).toNat = top.toNat - 72 := toNat_neg rfl (by omega)
+  have s8 : (top + 18446744073709551528#64 + 8).toNat = top.toNat - 80 := by
+    rw [BitVec.toNat_add, eV]; simp; omega
+  have s16 : (top + 18446744073709551528#64 + 16).toNat = top.toNat - 72 := by
+    rw [BitVec.toNat_add, eV]; simp; omega
+  have hq := hNw.ptr (top + 18446744073709551528#64) rfl
+  have hD := hNw.done (top + 18446744073709551544#64) (by rw [e72, eV]; omega)
+  have hP := allocP_eB hN0
+  have hfA : FrameW (StepW env live top) m0
+      (m1.setMem A (m1.getMem A + m1.getMem (top + 18446744073709551544#64))) := by
+    refine (hf.trans h14 fun a ha => ?_).setMem (StepW.static (by rw [eA]) (by rw [eA]; omega))
+    rcases ha with h | rfl | rfl | rfl
+    · exact h.mono (fun b hb => hb) (by rw [eS]; omega)
+    · exact StepW.stack (by omega) (by omega)
+    · exact StepW.stack (by rw [s8]; omega) (by rw [s8]; omega)
+    · exact StepW.stack (by rw [s16]; omega) (by rw [s16]; omega)
+  have hsvA : Saved top ret R0 (m1.setMem A (m1.getMem A + m1.getMem (top + 18446744073709551544#64))) := by
+    refine saved_keep (by omega) hsv fun a h1 h2 => ?_
+    rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [eA]; omega))]
+    refine h14 a ?_
+    rintro (h | rfl | rfl | rfl)
+    · rcases h with h | h | h | h
+      · rw [eS] at h; omega
+      · exact h
+      · omega
+      · omega
+    · omega
+    · rw [s8] at h1; omega
+    · rw [s16] at h1; omega
+  refine ⟨hfA, stg0 hstk hw hD.mem (by rw [hP]; exact hD.top) hfA hsvA
+    (EnvH.static_setMem h15 (StepW.static_apart (StepW.static (lv := live) (sp := top) (by rw [eA])
+      (by rw [eA]; omega))))
+    (by simp only [MachineState.code_setMem, h17, hcode])
+    (.inr ⟨by simp only [eB, GenF.Layouts.E.byteSize]; omega, _, rfl, hq.symm, rfl⟩)
+    (by rw [hq]; have := hD.hi; have := le_alignSize (16 * N); simp only [eB, GenF.Layouts.E.byteSize]; omega)
+    (.inr (by rw [hq]; exact hD.al8)) (List.Perm.refl _)
+    (by
+      simp only [List.mem_singleton]
+      rintro b rfl
+      refine ⟨hD.fresh, ?_⟩
+      have := hD.mem.1.2.2.1.stop_le_hi (List.mem_cons_self ..)
+      have := hD.top
+      rw [hP]; omega)⟩
+
+end Rv64mc.ProofF.Runtime

@@ -11,7 +11,8 @@
   ## Main results
 
   * `collectCap_one`, `collectP_one`, `le_collectCap`, `collectCap_succ_lt`, `collectCap_succ_eq`, `collectP_mono`
-  * `nextScalars_one`, `nextScalars_len`, `fail_of_prefix`, `exhausted_of_prefix`, `notFail_of_some`
+  * `nextScalars_one`, `nextScalars_len`, `fail_of_prefix`, `none_of_exhausted`, `notFail_of_exhausted`,
+    `notFail_of_some`
 -/
 
 import Rv64mcFaithful.ProofF.Transcript.NextScalars.Defs
@@ -203,12 +204,20 @@ theorem fail_of_prefix : ∀ {j n : Nat} {t tj : Model.TState} {xs : List E},
         obtain ⟨-, rfl⟩ := hj
         exact Or.inr ⟨x, t1, h1, fail_of_prefix h2 hf (by omega)⟩
 
-/-- A prefix ending at an exhausted stream: every longer read is `none`, without the panic. -/
-theorem exhausted_of_prefix {j n : Nat} {t tj : Model.TState} {xs : List E}
+/-- **The exhausted stream's Model value** (the complete side): past a prefix ending at an exhausted stream, every
+longer read is `none`. -/
+theorem none_of_exhausted {j n : Nat} {t tj : Model.TState} {xs : List E}
     (hj : (Model.TM.nextScalars j).run t = some (xs, tj)) (he : tj.proof.stream[tj.streamOffset]? = none)
-    (hn : j < n) : (Model.TM.nextScalars n).run t = none ∧ ¬ nextScalarsFail n t := by
+    (hn : j < n) : (Model.TM.nextScalars n).run t = none := by
   obtain ⟨k, rfl⟩ : ∃ k, n = j + 1 + k := ⟨n - j - 1, by omega⟩
-  refine ⟨Model.nextScalars_fail j k hj (TranscriptStep.run_none he), ?_⟩
+  exact Model.nextScalars_fail j k hj (TranscriptStep.run_none he)
+
+/-- **The exhausted stream does not panic** (the no-abort side): past a prefix ending at an exhausted stream, no
+longer read panics. -/
+theorem notFail_of_exhausted {j n : Nat} {t tj : Model.TState} {xs : List E}
+    (hj : (Model.TM.nextScalars j).run t = some (xs, tj)) (he : tj.proof.stream[tj.streamOffset]? = none)
+    (hn : j < n) : ¬ nextScalarsFail n t := by
+  obtain ⟨k, rfl⟩ : ∃ k, n = j + 1 + k := ⟨n - j - 1, by omega⟩
   refine notFail_append j (1 + k) hj ?_ |> fun h => by rwa [← Nat.add_assoc] at h
   rw [Nat.add_comm, nextScalarsFail]
   rintro (⟨hs, -⟩ | ⟨v, t', hv, -⟩)

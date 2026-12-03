@@ -105,8 +105,7 @@ theorem st_hd {env : EnvH} {live bs : List Hole} {τ : Nat} {ret top : Word} {re
   obtain ⟨hT', h328', hF'⟩ := heap_keep C hW hk (by simp only [stM, MachineState.code_setMem]) hT h328 hF
   have hsl : ∀ c : Word, 2 ^ 64 - 160 < c.toNat → c.toNat ≠ 2 ^ 64 - 136 →
       (stM M a0 a1 top v w).getMem (top + c) = M.getMem (top + c) := fun c hc hc' => by
-    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-      rw [BitVec.toNat_add]; have := c.isLt; omega
+    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := top_add_toNat (by omega)
     exact hne _ (by rw [e]; omega) (by rw [e]; omega)
   refine ⟨saves_keep hS fun c hc => hsl c (by omega) (by omega), (hsl _ (by decide) (by decide)).trans hcap,
     (hsl _ (by decide) (by decide)).trans hQs, hT', h328', buf_iff.2 ⟨⟨?_, hhi, hfr, hQ8, hQb, hQt, ?_⟩,
@@ -268,8 +267,7 @@ theorem grow_st {env : EnvH} {live bs : List Hole} {τ : Nat} {A ret top : Word}
     · omega
   obtain ⟨hT', h328', hF'⟩ := heap_keep C hGW hW1 hcode hT h328 hF
   have hS' : Saves ret top regs m1 := saves_keep hS fun c hc => by
-    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-      rw [BitVec.toNat_add]; have := c.isLt; omega
+    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := top_add_toNat (by omega)
     exact hst _ (by rw [e]; omega) (by rw [e]; omega) (by rw [e]; omega)
   have hlt : q + 16 * (2 * collectCap j) ≤ env.alloc.top := by
     have := hG.hi; have := le_alignSize (16 * (2 * collectCap j)); omega

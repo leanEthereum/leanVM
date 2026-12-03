@@ -56,8 +56,7 @@ theorem loop_keep {env : EnvH} {live bs : List Hole} {top : Word} {regs : Reg �
   have hap := apart_of_unw C.uT (by decide) (by omega) (q := Q.toNat) (n := alignSize (16 * collectCap j))
     fun y h1 h2 => heapW_of_blk hA.1 h1 h2
   have hst : ∀ c : Word, 2 ^ 64 - 160 < c.toNat → M'.getMem (top + c) = M.getMem (top + c) := fun c hc => by
-    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-      rw [BitVec.toNat_add]; have := c.isLt; omega
+    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := top_add_toNat (by omega)
     refine hk _ ?_
     unfold RdW
     rw [e]

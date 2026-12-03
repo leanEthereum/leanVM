@@ -15,14 +15,14 @@
 -/
 
 import Rv64mcFaithful.ProofF.Runtime.ConcatSlice.Defs
-import Rv64mcFaithful.ProofF.Runtime.VecPost
 import Rv64mc.TacticH.SymTH
 
 namespace Rv64mc.ProofF.Runtime.ConcatSlice
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Parameters
-open Rv64mc.ProofF.Layout.Concat (Saved vOf memX getMem_setMem_nat' abiRegs_rf')
+open Rv64mc.ProofF.Layout.Concat (vOf memX abiRegs_rf')
+open Rv64mc.ProofF.Shared.Concat (Saved)
 open Rv64mc.GenF.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat (Link tmpl)
 
 /-- `ConcatSliceEC`'s write set besides the heap's: the result's slot. -/
@@ -71,7 +71,7 @@ theorem exit_post (F : Fx env p i L needC top m0 R0 live τ ss) {q : Word} {M : 
     HeapPost env.alloc live [] τ (cD R0 m0)
       (fun live' => FreshEVec live R0 (memX M (R0 .x10) top) live' (ss.flatten.map Model.limbs))
       (memX M (R0 .x10) top) := by
-  obtain ⟨hcap, hptr, hlen, ⟨B, hB, hperm, hBl⟩, hqlt, -, hels, hA, -, hfr, hsv, hst, -⟩ := hS
+  obtain ⟨⟨hcap, hptr, ⟨B, hB, hperm, hBl⟩, hqlt, -, -, hels, hA, -, hfr, hsv, hst, -⟩, hlen⟩ := hS
   rw [List.take_of_length_le (le_refl _)] at hels
   rw [preLen_all] at hlen
   subst hptr
@@ -102,7 +102,8 @@ theorem exit_ok (F : Fx env p i L needC top m0 R0 live τ ss) {Q : State rvIsa �
     rcases hd with ⟨h1, h3⟩ | ⟨b, hb, h1, h3⟩
     · have e : (R0 .x10 + BitVec.ofNat 64 j).toNat = (R0 .x10).toNat + j := toNat_add_ofNat (by omega)
       exact hw.stackObj (by rw [e]; have := hw.stackLimit_ge; omega) (by rw [e]; omega)
-    · have := F.live_bound hb
+    · obtain ⟨_, hA0, hτ0⟩ := F.hheap
+      have := Concat.live_bound hA0 hτ0 hb
       have e : (R0 .x10 + BitVec.ofNat 64 j).toNat = (R0 .x10).toNat + j := toNat_add_ofNat (by omega)
       exact hw.heap (by rw [e]; omega) (by rw [e]; omega)
   have hw0 : inWindow (R0 .x10) 8 = true := by simpa using hwin 0 (by omega)

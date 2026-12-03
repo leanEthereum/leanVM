@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `okMem_keep`, `vecAt_okMem`, `ok_ret`, `ret_ok`, `ok_exit`
+  * `okMem_keep`, `vecAt_okMem`, `top_add_toNat`, `saves_keep`, `ok_ret`, `ret_ok`, `ok_exit`
 -/
 
 import Rv64mcFaithful.ProofF.Transcript.NextScalars.Caps
@@ -89,6 +89,22 @@ theorem vecAt_okMem {M : MachineState} {a q : Word} {es : List (Word × Word)} {
   · rw [okMem_keep ha (by simp only [GenF.Layouts.E.c0, BitVec.add_zero]; rw [hq']; omega)]; exact h0
   · rw [okMem_keep ha (by rw [hq8]; omega)]; exact h1
 
+/-- A word `top + c` below `top`, `c` read as `-(2 ^ 64 - c)`. -/
+theorem top_add_toNat {top c : Word} (h : 2 ^ 64 - c.toNat ≤ top.toNat) :
+    (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
+  rw [BitVec.toNat_add]; have := c.isLt; omega
+
+/-- The saves through a run that keeps them. -/
+theorem saves_keep {ret top : Word} {regs : Reg → Word} {M M' : MachineState} (hS : Saves ret top regs M)
+    (hk : ∀ c : Word, 2 ^ 64 - 104 ≤ c.toNat → M'.getMem (top + c) = M.getMem (top + c)) :
+    Saves ret top regs M' := by
+  obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := hS
+  exact ⟨(hk _ (by decide)).trans s1, (hk _ (by decide)).trans s2, (hk _ (by decide)).trans s3,
+    (hk _ (by decide)).trans s4, (hk _ (by decide)).trans s5, (hk _ (by decide)).trans s6,
+    (hk _ (by decide)).trans s7, (hk _ (by decide)).trans s8, (hk _ (by decide)).trans s9,
+    (hk _ (by decide)).trans s10, (hk _ (by decide)).trans s11, (hk _ (by decide)).trans s12,
+    (hk _ (by decide)).trans s13⟩
+
 /-- **What the `Ok` header leaves** (`Ret` but the stack pointer): the saves, the contract's heap post with the
 buffer new and in use, the frame. -/
 theorem ok_ret {env : EnvH} {live bs : List Hole} {τ : Nat} {t : Model.TState} {ret top : Word}
@@ -112,19 +128,8 @@ theorem ok_ret {env : EnvH} {live bs : List Hole} {τ : Nat} {t : Model.TState} 
   have hK : ∀ y : Word, ¬ ((regs .x10).toNat ≤ y.toNat ∧ y.toNat < (regs .x10).toNat + 24) →
       Mf.getMem y = M.getMem y := fun y hy => by rw [← hMf]; exact okMem_keep ha hy
   have hFW : FrameW (fun y => (regs .x10).toNat ≤ y.toNat ∧ y.toNat < (regs .x10).toNat + 24) M Mf := hK
-  have hsv : ∀ c : Word, ∀ k, 8 ≤ k → k ≤ 104 → c.toNat + k = 2 ^ 64 →
-      Mf.getMem (top + c) = M.getMem (top + c) :=
-    fun c k hk1 hk2 hck => hK _ (by rw [toNat_neg hck (by omega)]; omega)
   have hcode : Mf.code = M.code := by rw [← hMf]; simp only [MachineState.code_setMem]
-  -- the saves
-  obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := hS
-  refine ⟨⟨by rw [hsv _ 8 (by omega) (by omega) rfl, s1], by rw [hsv _ 16 (by omega) (by omega) rfl, s2],
-    by rw [hsv _ 24 (by omega) (by omega) rfl, s3], by rw [hsv _ 32 (by omega) (by omega) rfl, s4],
-    by rw [hsv _ 40 (by omega) (by omega) rfl, s5], by rw [hsv _ 48 (by omega) (by omega) rfl, s6],
-    by rw [hsv _ 56 (by omega) (by omega) rfl, s7], by rw [hsv _ 64 (by omega) (by omega) rfl, s8],
-    by rw [hsv _ 72 (by omega) (by omega) rfl, s9], by rw [hsv _ 80 (by omega) (by omega) rfl, s10],
-    by rw [hsv _ 88 (by omega) (by omega) rfl, s11], by rw [hsv _ 96 (by omega) (by omega) rfl, s12],
-    by rw [hsv _ 104 (by omega) (by omega) rfl, s13]⟩, ?_, ?_⟩
+  refine ⟨saves_keep hS fun c hc' => hK _ (by rw [top_add_toNat (by omega)]; omega), ?_, ?_⟩
   rotate_left
   -- the frame
   · refine ⟨fun y hy => by rw [hK y fun h => hy (HeapW.out (.inl h)), hFr y hy], ?_, hW'.after hcode,

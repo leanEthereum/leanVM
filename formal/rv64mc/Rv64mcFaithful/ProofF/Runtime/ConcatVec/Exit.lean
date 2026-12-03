@@ -14,16 +14,15 @@
   * `Fx.cD_eq`, `exit_ok`
 -/
 
-import Rv64mcFaithful.ProofF.Runtime.ConcatVec.Stg
-import Rv64mcFaithful.ProofF.Runtime.VecPost
+import Rv64mcFaithful.ProofF.Runtime.ConcatVec.Defs
 import Rv64mc.TacticH.SymTH
 
 namespace Rv64mc.ProofF.Runtime.ConcatVec
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Layout.Concat (Saved vOf abiRegs_rf')
-open Rv64mc.ProofF.Runtime (VecOut memV)
+open Rv64mc.ProofF.Layout.Concat (vOf abiRegs_rf')
+open Rv64mc.ProofF.Runtime (VecOut memV VecStg)
 open Rv64mc.GenF.Alloc.Slice.SliceVecE.AsConcatE.Concat (Link tmpl)
 
 /-- **The caller's continuation** at `ConcatVecEC`'s post. -/
@@ -52,7 +51,7 @@ set_option rv_sym.heap true in
 /-- **The exit**: the header stored at `a0`, the registers restored, `ConcatVecEC`'s postcondition. -/
 theorem exit_ok (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State rvIsa → Prop} {rest : List Frame}
     (hk : Cont env p live τ xs ys Q ret top rest R0 m0) {q : Word} {R : Reg → Word} {M : MachineState} {g : LHeap}
-    {lv : List Hole} (hS : Stg env top ret R0 m0 live τ (xs.length + ys.length) (xs ++ ys) q M g lv)
+    {lv : List Hole} (hS : VecStg env top ret R0 m0 live τ (xs.length + ys.length) (xs ++ ys) q M g lv)
     (h2 : R .x2 = top + 18446744073709551520#64) (h9 : R .x9 = R0 .x10) (h19 : R .x19 = BitVec.ofNat 64 xs.length)
     (h8 : R .x8 = BitVec.ofNat 64 ys.length) (h23 : R .x23 = R0 .x23)
     (h24 : R .x24 = R0 .x24) (h25 : R .x25 = R0 .x25) (h26 : R .x26 = R0 .x26) (h27 : R .x27 = R0 .x27) :
@@ -70,7 +69,8 @@ theorem exit_ok (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : Sta
     rcases hd with ⟨h1, h3⟩ | ⟨b, hb, h1, h3⟩
     · have e : (R0 .x10 + BitVec.ofNat 64 j).toNat = (R0 .x10).toNat + j := toNat_add_ofNat (by omega)
       exact hw.stackObj (by rw [e]; have := hw.stackLimit_ge; omega) (by rw [e]; omega)
-    · have := F.live_bound hb
+    · obtain ⟨_, hA0, hτ0⟩ := F.hheap
+      have := Concat.live_bound hA0 hτ0 hb
       have e : (R0 .x10 + BitVec.ofNat 64 j).toNat = (R0 .x10).toNat + j := toNat_add_ofNat (by omega)
       exact hw.heap (by rw [e]; omega) (by rw [e]; omega)
   have hw0 : inWindow (R0 .x10) 8 = true := by simpa using hwin 0 (by omega)
@@ -99,6 +99,7 @@ theorem exit_ok (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : Sta
   rv_symTH hp with [hL]
   have hcD := F.cD_eq
   rw [← hlm] at hcD
-  exact hk _ _ ⟨⟨abiRegs_rf' w2 w3 w4 w5 w6 w7 w8 h23 h24 h25 h26 h27, hfr2, hst2, by beta_reduce; rw [hcD]; exact hpo2⟩, hcd2⟩
+  exact hk _ _ ⟨⟨abiRegs_rf' w2 w3 w4 w5 w6 w7 w8 h23 h24 h25 h26 h27, hfr2, hst2,
+    by beta_reduce; rw [hcD]; exact hpo2⟩, hcd2⟩
 
 end Rv64mc.ProofF.Runtime.ConcatVec

@@ -103,8 +103,7 @@ theorem err_exit {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp 
   have hcode : (m1.setMem A (m1.getMem A - r1 .x11)).code = M.code := by
     simp only [MachineState.code_setMem] at hret1_19 ⊢; exact hret1_19
   have hS' : Saves ret top regs (m1.setMem A (m1.getMem A - r1 .x11)) := saves_keep hS fun c hc => by
-    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-      rw [BitVec.toNat_add]; have := c.isLt; omega
+    have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := top_add_toNat (by omega)
     refine hFW _ ?_
     rintro (h | h | h)
     · exact hnS _ (by rw [e]; omega) (by rw [e]; omega) h

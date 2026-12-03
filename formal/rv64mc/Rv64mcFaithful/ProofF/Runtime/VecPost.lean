@@ -17,12 +17,14 @@
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Runtime
 import Rv64mcFaithful.ProofF.Layout.Concat.Exit
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Concat
 
 namespace Rv64mc.ProofF.Runtime
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Layout.Concat (Saved getMem_setMem_nat')
+open Rv64mc.ProofF.Layout.Concat (getMem_setMem_nat')
+open Rv64mc.ProofF.Shared.Concat (Saved)
 
 /-- The write set of a function returning a `Vec` at `sret`, besides the heap's: the result's slot. -/
 abbrev VecOut : (Reg → Word) → MachineState → Word → Prop :=

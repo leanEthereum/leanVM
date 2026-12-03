@@ -16,8 +16,7 @@ namespace Rv64mc.ProofF.Runtime.ConcatVec
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts
-open Rv64mc.ProofF.Layout.Concat (Saved vOf)
-open Rv64mc.ProofF.Runtime.ConcatSlice (shl4 elist_copy)
+open Rv64mc.ProofF.Runtime (VecStg)
 open Rv64mc.GenF.Alloc.Slice.SliceVecE.AsConcatE.Concat (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needC : Nat} {top ret : Word}
@@ -27,7 +26,8 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needC : Nat
 /-- **A source vector's elements are kept** by a memory written only where `StepW` says: they lie in a block in use. -/
 theorem Fx.src_kept (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {M : MachineState}
     (hf : FrameW (StepW env live top) m0 M) {P : Word} {zs : List (Word × Word)}
-    (hlt : P.toNat + 16 * zs.length < 2 ^ 64) (hel : ∀ t (ht : t < zs.length), EAtH m0 (P + BitVec.ofNat 64 (16 * t)) zs[t])
+    (hlt : P.toNat + 16 * zs.length < 2 ^ 64)
+    (hel : ∀ t (ht : t < zs.length), EAtH m0 (P + BitVec.ofNat 64 (16 * t)) zs[t])
     (hb : zs ≠ [] → P.toNat % 8 = 0 ∧ ∃ b ∈ live, b.addr = P.toNat ∧ P.toNat + 16 * zs.length ≤ b.stop) :
     EListAtH M P zs := by
   refine ⟨by simp only [GenF.Layouts.E.byteSize]; omega, fun t ht => ?_⟩
@@ -37,10 +37,12 @@ theorem Fx.src_kept (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {M :
   unfold EAtH
   simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c0, GenF.Layouts.E.c1] at e0 e1 ⊢
   have ea : (P + BitVec.ofNat 64 (16 * t)).toNat = P.toNat + 16 * t := toNat_add_ofNat (by omega)
+  obtain ⟨_, hA0, -⟩ := F.hheap
   refine ⟨?_, ?_⟩
-  · rw [hf _ (F.not_stepW_live hbl (by simp only [Hole.Mem, Hole.stop] at hbe ⊢; rw [BitVec.add_zero, ea]; omega))]
+  · rw [hf _ (Concat.not_stepW_live hA0 hbl (by
+      simp only [Hole.Mem, Hole.stop] at hbe ⊢; rw [BitVec.add_zero, ea]; omega))]
     exact e0
-  · rw [hf _ (F.not_stepW_live hbl (by
+  · rw [hf _ (Concat.not_stepW_live hA0 hbl (by
       simp only [Hole.Mem, Hole.stop] at hbe ⊢; rw [toNat_add_ofNat (by omega), ea]; omega))]
     exact e1
 
@@ -48,7 +50,7 @@ set_option rv_sym.heap true in
 /-- **The second copy and the exit**, from label 53 with `xs` copied. -/
 theorem copy2 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State rvIsa → Prop} {rest : List Frame}
     (hk : Cont env p live τ xs ys Q ret top rest R0 m0) {q : Word} {R : Reg → Word} {M : MachineState} {g : LHeap}
-    {lv : List Hole} (hS : Stg env top ret R0 m0 live τ (xs.length + ys.length) xs q M g lv)
+    {lv : List Hole} (hS : VecStg env top ret R0 m0 live τ (xs.length + ys.length) xs q M g lv)
     (h2 : R .x2 = top + 18446744073709551520#64) (h9 : R .x9 = R0 .x10) (h18 : R .x18 = R0 .x11)
     (h19 : R .x19 = BitVec.ofNat 64 xs.length) (h8 : R .x8 = BitVec.ofNat 64 ys.length) (h10 : R .x10 = 0#64)
     (h20 : R .x20 = BitVec.ofNat 64 (xs.length + ys.length)) (h21 : R .x21 = q) (h23 : R .x23 = R0 .x23)
@@ -73,8 +75,10 @@ theorem copy2 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
   simp only [eB, GenF.Layouts.E.byteSize] at hqlt
   have eS : (top + 18446744073709551520#64).toNat = top.toNat - 96 := toNat_neg rfl (by omega)
   have e72 : (top + 18446744073709551544#64).toNat = top.toNat - 72 := toNat_neg rfl (by omega)
-  have hshx : (BitVec.ofNat 64 xs.length <<< 4).toNat = 16 * xs.length := shl4 (by omega)
-  have hshy : (BitVec.ofNat 64 ys.length <<< 4).toNat = 16 * ys.length := shl4 (by omega)
+  have hshx : (BitVec.ofNat 64 xs.length <<< 4).toNat = 16 * xs.length := by
+    rw [shl4_eq, BitVec.toNat_ofNat]; omega
+  have hshy : (BitVec.ofNat 64 ys.length <<< 4).toNat = 16 * ys.length := by
+    rw [shl4_eq, BitVec.toNat_ofNat]; omega
   have hd : (q + BitVec.ofNat 64 xs.length <<< 4).toNat = q.toNat + 16 * xs.length := by
     rw [BitVec.toNat_add, hshx]; omega
   have hS1 := hS.store (by omega) hw (BitVec.ofNat 64 xs.length)
@@ -100,7 +104,8 @@ theorem copy2 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
   -- `memcpy`'s source: `ys`'s buffer, in a block in use
   · have hne : ys ≠ [] := fun h => hc (by simp [h])
     obtain ⟨hP8, b, hb, hba, hbe⟩ := hyb hne
-    obtain ⟨b1, b2, -, -⟩ := F.live_bound hb
+    obtain ⟨_, hA0, hτ0⟩ := F.hheap
+    obtain ⟨b1, b2, -, -⟩ := Concat.live_bound hA0 hτ0 hb
     rw [hPM, hshy]
     have hpos := List.length_pos_iff.2 hne
     have e1 : P.toNat / 8 * 8 = P.toNat := by omega
@@ -130,17 +135,8 @@ theorem copy2 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
         · exact .inl (by rw [eS] at h; exact h)
         · rw [hd, hshy] at h; exact .inr (by omega))
     rw [hPM, hshy] at hret1_16
-    have hcp := elist_copy (es := ys) (d := q + BitVec.ofNat 64 xs.length <<< 4) (by rw [hd]; omega) hP8
-      (by rw [hd]; omega) (F.src_kept hS1.frame hy64 hyel hyb) hret1_16
-    have hel1 : ∀ t (ht : t < ys.length), EAtH m1 (q + BitVec.ofNat 64 (16 * (xs.length + t))) ys[t] := by
-      intro t ht
-      have h := hcp t ht
-      have e : q + BitVec.ofNat 64 xs.length <<< 4 + BitVec.ofNat 64 (16 * t) =
-          q + BitVec.ofNat 64 (16 * (xs.length + t)) := by
-        apply BitVec.eq_of_toNat_eq
-        rw [toNat_add_ofNat (by omega), hd, toNat_add_ofNat (by omega)]
-        ring
-      rwa [e] at h
+    have hel1 := hS1.copy_els (n := xs.length) (zs := ys) (by omega) hne hP8 (F.src_kept hS1.frame hy64 hyel hyb)
+      hret1_16
     have hS2 := hS1.app (zs := ys) (by omega) (hw := hw) (by omega) hfr1 hel1 hret1_15
       (by rw [hret1_18])
     exact exit_ok F hk hS2 rfl rfl rfl rfl h23 h24 h25 h26 h27
@@ -149,7 +145,7 @@ set_option rv_sym.heap true in
 /-- **The first copy**, from label 44 with no element copied, then `copy2`. -/
 theorem copy1 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State rvIsa → Prop} {rest : List Frame}
     (hk : Cont env p live τ xs ys Q ret top rest R0 m0) {q : Word} {R : Reg → Word} {M : MachineState} {g : LHeap}
-    {lv : List Hole} (hS : Stg env top ret R0 m0 live τ (xs.length + ys.length) [] q M g lv)
+    {lv : List Hole} (hS : VecStg env top ret R0 m0 live τ (xs.length + ys.length) [] q M g lv)
     (h2 : R .x2 = top + 18446744073709551520#64) (h9 : R .x9 = R0 .x10) (h18 : R .x18 = R0 .x11)
     (h19 : R .x19 = BitVec.ofNat 64 xs.length) (h8 : R .x8 = BitVec.ofNat 64 ys.length)
     (h11 : R .x11 = m0.getMem (R0 .x11 + 8#64))
@@ -169,7 +165,8 @@ theorem copy1 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
   have hqlt := hS.qlt
   simp only [eB, GenF.Layouts.E.byteSize] at hqlt
   have eS : (top + 18446744073709551520#64).toNat = top.toNat - 96 := toNat_neg rfl (by omega)
-  have hshx : (BitVec.ofNat 64 xs.length <<< 4).toNat = 16 * xs.length := shl4 (by omega)
+  have hshx : (BitVec.ofNat 64 xs.length <<< 4).toNat = 16 * xs.length := by
+    rw [shl4_eq, BitVec.toNat_ofNat]; omega
   have hq8 : xs ≠ [] → q.toNat % 8 = 0 := fun h => by
     have := List.length_pos_iff.2 h; rcases hS.q8 with h | h <;> omega
   rw [hP] at h11
@@ -187,7 +184,8 @@ theorem copy1 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
   -- `memcpy`'s source: `xs`'s buffer, in a block in use
   · have hne : xs ≠ [] := fun h => hc (by simp [h])
     obtain ⟨hP8, b, hb, hba, hbe⟩ := hxb hne
-    obtain ⟨b1, b2, -, -⟩ := F.live_bound hb
+    obtain ⟨_, hA0, hτ0⟩ := F.hheap
+    obtain ⟨b1, b2, -, -⟩ := Concat.live_bound hA0 hτ0 hb
     rw [hshx]
     have hpos := List.length_pos_iff.2 hne
     have e1 : P.toNat / 8 * 8 = P.toNat := by omega
@@ -217,12 +215,8 @@ theorem copy1 (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
         · exact .inl (by rw [eS] at h; exact h)
         · rw [hshx] at h; exact .inr (by simp only [List.length_nil]; omega))
     rw [hshx] at hret1_16
-    have hcp := elist_copy (es := xs) (d := q) hq hP8 (by omega) (F.src_kept hS.frame hx64 hxel hxb)
-      (by simpa only [BitVec.add_zero] using hret1_16)
-    have hel1 : ∀ t (ht : t < xs.length),
-        EAtH m1 (q + BitVec.ofNat 64 (16 * (([] : List (Word × Word)).length + t))) xs[t] := by
-      intro t ht
-      simpa only [List.length_nil, Nat.zero_add] using hcp t ht
+    have hel1 := hS.copy_els (n := 0) (zs := xs) (by omega) hne hP8 (F.src_kept hS.frame hx64 hxel hxb)
+      (by rw [shl4_eq]; simpa only [Nat.mul_zero, BitVec.add_zero] using hret1_16)
     have hS2 := hS.app (zs := xs) (by omega) (hw := hw) (by simp only [List.length_nil]; omega) hfr1 hel1 hret1_15
       (by rw [hret1_18])
     rw [List.nil_append] at hS2

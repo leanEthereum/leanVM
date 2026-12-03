@@ -12,15 +12,14 @@
 -/
 
 import Rv64mcFaithful.ProofF.Runtime.ConcatVec.Copy
-import Rv64mcFaithful.ProofF.Runtime.ConcatSlice.Entry
 
 namespace Rv64mc.ProofF.Runtime.ConcatVec
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Parameters
-open Rv64mc.ProofF.Layout.Concat (Saved vOf saved_keep memP)
+open Rv64mc.ProofF.Shared.Concat (Saved memP memP_ok)
 open Rv64mc.ProofF.Auto (AllocAtS AffNew AffErr)
-open Rv64mc.ProofF.Runtime.ConcatSlice (shl4 stop_room memP_ok)
+open Rv64mc.ProofF.Runtime (VecStg stg0 stop_room)
 open Rv64mc.GenF.Alloc.Slice.SliceVecE.AsConcatE.Concat (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needC : Nat} {top ret : Word}
@@ -64,7 +63,8 @@ theorem alloc_ok (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : St
   have eS : (top + 18446744073709551520#64).toNat = top.toNat - 96 := toNat_neg rfl (by omega)
   have e80 : (top + 18446744073709551536#64).toNat = top.toNat - 80 := toNat_neg rfl (by omega)
   have e72 : (top + 18446744073709551544#64).toNat = top.toNat - 72 := toNat_neg rfl (by omega)
-  have hsh : (BitVec.ofNat 64 (xs.length + ys.length) <<< 4).toNat = 16 * (xs.length + ys.length) := shl4 (by omega)
+  have hsh : (BitVec.ofNat 64 (xs.length + ys.length) <<< 4).toNat = 16 * (xs.length + ys.length) := by
+    rw [shl4_eq, BitVec.toNat_ofNat]; omega
   have hR := And.intro h2 (And.intro h10 (And.intro h18 (And.intro h19 (And.intro h8 (And.intro h20 h13)))))
   rv_introT hR
   rv_symTH hp stop [88, 174] with [hL] using [ha, hH]
@@ -96,58 +96,9 @@ theorem alloc_ok (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : St
     omega
   -- `Ok`: the buffer
   · have hN0 : xs.length + ys.length ≠ 0 := fun h => hc_1 (by apply BitVec.eq_of_toNat_eq; rw [hsh, h]; rfl)
-    have hsl := env.stackLimit.isLt
-    have s8 : (top + 18446744073709551528#64 + 8).toNat = top.toNat - 80 := by
-      rw [BitVec.toNat_add, eV]; simp; omega
-    have s16 : (top + 18446744073709551528#64 + 16).toNat = top.toNat - 72 := by
-      rw [BitVec.toNat_add, eV]; simp; omega
     obtain ⟨q, g', hNw⟩ := AffNew.of_ne hret1_16 (w := top + 18446744073709551536#64) (by rw [e80, eV]; omega) hc_2
     rw [hsh] at hNw
-    have hq := hNw.ptr (top + 18446744073709551528#64) rfl
-    have hD' := hNw.done (top + 18446744073709551544#64) (by rw [e72, eV]; omega)
-    have hP : allocP (eB * (xs.length + ys.length)) = alignSize (16 * (xs.length + ys.length)) := by
-      unfold allocP; simp only [eB, GenF.Layouts.E.byteSize]; split
-      · omega
-      · rfl
-    have hfA : FrameW (StepW env live top) m0 (m1.setMem (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo)
-        (m1.getMem (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo) + m1.getMem (top + 18446744073709551544#64))) := by
-      refine (hf.trans hret1_14 fun a ha => ?_).setMem (StepW.static (by rw [eA]) (by rw [eA]; omega))
-      rcases ha with h | rfl | rfl | rfl
-      · exact h.mono (fun b hb => hb) (by rw [eS]; omega)
-      · exact StepW.stack (by omega) (by omega)
-      · exact StepW.stack (by rw [s8]; omega) (by rw [s8]; omega)
-      · exact StepW.stack (by rw [s16]; omega) (by rw [s16]; omega)
-    have hsvA : Saved top ret R0 (m1.setMem (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo)
-        (m1.getMem (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo) + m1.getMem (top + 18446744073709551544#64))) := by
-      refine saved_keep (by omega) hsv fun a h1 h2 => ?_
-      rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [eA]; omega))]
-      refine hret1_14 a ?_
-      rintro (h | rfl | rfl | rfl)
-      · rcases h with h | h | h | h
-        · rw [eS] at h; omega
-        · exact h
-        · omega
-        · omega
-      · omega
-      · rw [s8] at h1; omega
-      · rw [s16] at h1; omega
-    have hS := stg0 (τ := τ) (by omega) hw (ptr := m1.getMem (top + 18446744073709551528#64))
-      (B := [⟨q, alignSize (16 * (xs.length + ys.length))⟩])
-      hD'.mem (by rw [hP]; exact hD'.top) hfA hsvA
-      (EnvH.static_setMem hret1_15 (StepW.static_apart (StepW.static (lv := live) (sp := top) (by rw [eA])
-        (by rw [eA]; omega))))
-      (by simp only [MachineState.code_setMem, hret1_17, hcode])
-      (.inr ⟨by simp only [eB, GenF.Layouts.E.byteSize]; omega, _, rfl, hq.symm, rfl⟩)
-      (by rw [hq]; have := hD'.hi; have := le_alignSize (16 * (xs.length + ys.length))
-          simp only [eB, GenF.Layouts.E.byteSize]; omega)
-      (.inr (by rw [hq]; exact hD'.al8)) (List.Perm.refl _)
-      (by
-        simp only [List.mem_singleton]
-        rintro b rfl
-        refine ⟨hD'.fresh, ?_⟩
-        have := hD'.mem.1.2.2.1.stop_le_hi (List.mem_cons_self ..)
-        have := hD'.top
-        rw [hP]; omega)
+    obtain ⟨hfA, hS⟩ := VecStg.alloc (by omega) hw hae eA hf hsv hcode hret1_14 hret1_15 hret1_17 hNw hN0
     exact copy1 F hk hS rfl rfl rfl rfl rfl
       (by rw [Tactic.rf_get_x11]; exact F.hdr_kept hfA (c := 8) (by omega)) rfl rfl h23 h24 h25 h26 h27
 
@@ -183,7 +134,8 @@ theorem entry (F : Fx env p i L needC top m0 R0 live τ xs ys bx by') {Q : State
   have hw40 : inWindow (R0 .x11 + 40#64) 8 = true := F.hdr_win (c := 40) (by omega)
   have hsum : BitVec.ofNat 64 ys.length + BitVec.ofNat 64 xs.length = BitVec.ofNat 64 (xs.length + ys.length) := by
     rw [BitVec.ofNat_add, BitVec.add_comm]
-  have hsh : (BitVec.ofNat 64 (xs.length + ys.length) <<< 4).toNat = 16 * (xs.length + ys.length) := shl4 (by omega)
+  have hsh : (BitVec.ofNat 64 (xs.length + ys.length) <<< 4).toNat = 16 * (xs.length + ys.length) := by
+    rw [shl4_eq, BitVec.toNat_ofNat]; omega
   simp only [memP] at h16 h40
   have hR := And.intro he F.hsp
   rv_introT hR

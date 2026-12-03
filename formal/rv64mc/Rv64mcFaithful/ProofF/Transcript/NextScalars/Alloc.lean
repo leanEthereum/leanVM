@@ -131,8 +131,7 @@ theorem post_mem {env : EnvH} {live bs : List Hole} {top : Word} {regs : Reg →
   refine ⟨saves_keep hS fun c hc => ?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_, rfl, fun k hk => ?_⟩, ⟨fun y hy => ?_, ?_,
     C.win.after hcode, hcode⟩, ?_, ?_⟩
   -- the saves
-  · have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-      rw [BitVec.toNat_add]; have := c.isLt; omega
+  · have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := top_add_toNat (by omega)
     refine hK _ (by omega) (by omega) (by omega) ?_
     rintro (h | h | h | h)
     · simp only [e160] at h; omega

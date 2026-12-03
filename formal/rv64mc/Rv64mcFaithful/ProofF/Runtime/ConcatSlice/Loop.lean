@@ -22,7 +22,6 @@ namespace Rv64mc.ProofF.Runtime.ConcatSlice
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Parameters
-open Rv64mc.ProofF.Layout.Concat (Saved vOf)
 open Rv64mc.GenF.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat (Link tmpl)
 
 /-- **The registers at the copy loop's head** after `k` slices: the frame's `sp`, `sret` in `s0`, the cursor `s1` at
@@ -65,7 +64,8 @@ theorem loop2 (F : Fx env p i L needC top m0 R0 live τ ss) {Q : State rvIsa →
   have hS16 := F.total_le
   have hpk : preLen ss (k + 1) ≤ ss.flatten.length := preLen_le ss (k + 1)
   have hps : preLen ss (k + 1) = preLen ss k + ss[k].length := preLen_succ hkn
-  have hsh : (BitVec.ofNat 64 ss[k].length <<< 4).toNat = 16 * ss[k].length := shl4 (by omega)
+  have hsh : (BitVec.ofNat 64 ss[k].length <<< 4).toNat = 16 * ss[k].length := by
+    rw [shl4_eq, BitVec.toNat_ofNat]; omega
   have hd := hS.dst hkn
   have hqt := hS.qlt
   simp only [eB, GenF.Layouts.E.byteSize] at hqt

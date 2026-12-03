@@ -3,10 +3,8 @@
 
   **What `[&[E]]::concat`'s parts share** (`Rv64mc.GenF.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat`, 97
   instructions, wave T3): `ConcatSliceEC`'s precondition (`CPre`), the run's fixed facts (`Fx`), and its state at the
-  copy loop's head (`Stg`): the vector in the frame's slots `top - 88` to `top - 72` with capacity the total, its
-  buffer `q` holding the first `k` slices' limbs, the buffer's block new since the entry and ending below
-  `τ + allocP (16 S)`, the frame's saved registers, and the memory changed only where the entry's blocks in use are not
-  (`StepW` of the entry's live set at the entry's `sp`).
+  copy loop's head (`Stg`): `Runtime.VecStg` at capacity the total with the first `k` slices' limbs copied, and the
+  frame's length slot `top - 72` holding their count.
 
   ## Main definitions
 
@@ -14,15 +12,12 @@
 
   ## Main results
 
-  * `flatten_take_succ`, `preLen_succ`, `preLen_le`: the slices' lengths as the loops add them
+  * `preLen_succ`, `preLen_le`: the slices' lengths as the loops add them
   * `Fx.arr_kept`, `Fx.arr_win`, `Fx.len_at`, `Fx.ptr_at`, `Fx.slice_kept`: what the run keeps of the entry
 -/
 
-import Rv64mcFaithful.ProofF.Shared.Contracts.Runtime
-import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
-import Rv64mcFaithful.ProofF.Auto.Site
-import Rv64mcFaithful.ProofF.Layout.Concat.Entry
-import Rv64mcFaithful.ProofF.Layout.Concat.Exit
+import Rv64mcFaithful.ProofF.Runtime.VecStage
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Concat
 import Rv64mc.GenF.Tmpl.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat
 
 namespace Rv64mc.ProofF.Runtime.ConcatSlice
@@ -30,7 +25,8 @@ namespace Rv64mc.ProofF.Runtime.ConcatSlice
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Parameters
-open Rv64mc.ProofF.Layout.Concat (Saved vOf)
+open Rv64mc.ProofF.Layout.Concat (vOf)
+open Rv64mc.ProofF.Runtime (VecStg)
 open Rv64mc.GenF.Alloc.Slice.SliceRefSliceE.AsConcatE.Concat (Link tmpl)
 
 /-- **`ConcatSliceEC`'s precondition** after `own = []`. -/
@@ -54,10 +50,6 @@ def lenSum (m : MachineState) (a : Word) (k : Nat) : Nat :=
 theorem lenSum_succ (m : MachineState) (a : Word) (k : Nat) :
     lenSum m a (k + 1) = lenSum m a k + (m.getMem (a + BitVec.ofNat 64 (sliceB * k + sliceLen))).toNat := by
   simp [lenSum, List.range_succ]
-
-theorem flatten_take_succ {ss : List (List E)} {k : Nat} (hk : k < ss.length) :
-    (ss.take (k + 1)).flatten = (ss.take k).flatten ++ ss[k] := by
-  rw [List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some, List.flatten_append, List.flatten_singleton]
 
 theorem preLen_succ {ss : List (List E)} {k : Nat} (hk : k < ss.length) :
     preLen ss (k + 1) = preLen ss k + ss[k].length := by
@@ -89,81 +81,17 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (needC :
   pre : CPre env ss live R0 m0
   hheap : ∃ h, AllocAt env.alloc m0 h live ∧ h.list.hi ≤ τ
 
-/-- **The state at the copy loop's head after `k` slices**: the vector's header in the frame's slots (capacity the
-total `S`, the buffer `q`, the length the first `k` slices'), the buffer's block `B` new since the entry and ending
-below `τ + allocP (16 S)`, its first words the first `k` slices' limbs, the allocator in memory with `B` and the
-entry's blocks in use, the memory written only where `StepW` of the entry says, the saved registers, the static data,
-the code. -/
+/-- **The state at the copy loop's head after `k` slices**: `VecStg` at capacity the total `S` with the first `k`
+slices' limbs in the buffer `q`, and their count in the frame's length slot. -/
 structure Stg (env : EnvH) (top ret : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ : Nat)
-    (ss : List (List E)) (k : Nat) (q : Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop where
-  cap : M.getMem (vOf top) = BitVec.ofNat 64 ss.flatten.length
-  ptr : M.getMem (top + 18446744073709551536#64) = q
+    (ss : List (List E)) (k : Nat) (q : Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop
+    extends VecStg env top ret R0 m0 live τ ss.flatten.length ((ss.take k).flatten.map Model.limbs) q M g lv where
   len : M.getMem (top + 18446744073709551544#64) = BitVec.ofNat 64 (preLen ss k)
-  buf : ∃ B, BufH q (eB * ss.flatten.length) B ∧ lv.Perm (B ++ live) ∧
-    ∀ b ∈ B, b ∉ live ∧ b.stop ≤ τ + allocP (eB * ss.flatten.length)
-  qlt : q.toNat + eB * ss.flatten.length < 2 ^ 64
-  q8 : ss.flatten.length = 0 ∨ q.toNat % 8 = 0
-  els : EListAtH M q ((ss.take k).flatten.map Model.limbs)
-  mem : AllocAt env.alloc M g lv
-  hi : g.list.hi ≤ τ + allocP (eB * ss.flatten.length)
-  frame : FrameW (StepW env live top) m0 M
-  saved : Saved top ret R0 M
-  static : env.Static M
-  code : M.code = m0.code
 
 section Fx
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needC : Nat} {top : Word}
   {m0 : MachineState} {R0 : Reg → Word} {live : List Hole} {τ : Nat} {ss : List (List E)}
-
-/-- The entry's blocks in use, inside the heap and ending below `τ`. -/
-theorem Fx.live_bound (F : Fx env p i L needC top m0 R0 live τ ss) {b : Hole} (hb : b ∈ live) :
-    env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ b.stop ≤ τ ∧ 0 < b.size := by
-  obtain ⟨h, hA, hτ⟩ := F.hheap
-  have hk := hA.1.2.2.1.block b hb
-  have e1 := hA.1.1
-  have e2 := hA.1.2.1
-  have := hA.1.2.2.1.stop_le_hi hb
-  have : 0 < minSize := by decide
-  exact ⟨by omega, by omega, by omega, by omega⟩
-
-/-- **The caller's stack at and above the entry `sp` is not written.** -/
-theorem Fx.not_stepW_above (F : Fx env p i L needC top m0 R0 live τ ss) {a : Word} (h : top.toNat ≤ a.toNat) :
-    ¬ StepW env live top a := by
-  obtain ⟨f1, -, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  have := F.stk
-  rintro (h' | h' | h' | h')
-  · omega
-  · exact h'
-  · omega
-  · omega
-
-/-- **A word inside a block in use at entry is not written.** -/
-theorem Fx.not_stepW_live (F : Fx env p i L needC top m0 R0 live τ ss) {a : Word} {b : Hole} (hb : b ∈ live)
-    (hm : b.Mem a.toNat) : ¬ StepW env live top a := by
-  obtain ⟨f1, f2, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  obtain ⟨b1, b2, -, -⟩ := F.live_bound hb
-  simp only [Hole.Mem, Hole.stop] at hm b2
-  rintro (h' | h' | h' | ⟨-, -, hp⟩)
-  · omega
-  · exact h'
-  · omega
-  · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
-
-/-- **An input range is not written**: readable (below the stack limit or at and above `sp`) and `OffFree`. -/
-theorem Fx.not_stepW_in (F : Fx env p i L needC top m0 R0 live τ ss) {a y : Word} {n : Nat}
-    (hs : a.toNat + n ≤ env.stackLimit.toNat ∨ top.toNat ≤ a.toNat) (ho : OffFree env live a n)
-    (h1 : a.toNat ≤ y.toNat) (h2 : y.toNat < a.toNat + n) : ¬ StepW env live top y := by
-  obtain ⟨f1, f2, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  have := F.stk
-  rcases ho with ho | ⟨ho1, ho2⟩ | ⟨b, hb, hb1, hb2⟩
-  · omega
-  · rintro (h' | h' | h' | ⟨h', h'', -⟩)
-    · omega
-    · exact h'
-    · omega
-    · omega
-  · exact F.not_stepW_live hb (by simp only [Hole.Mem, Hole.stop]; omega)
 
 theorem Fx.len_pos (F : Fx env p i L needC top m0 R0 live τ ss) : 0 < ss.length := by
   obtain ⟨h, -⟩ := F.pre
@@ -197,7 +125,8 @@ theorem Fx.arr_kept (F : Fx env p i L needC top m0 R0 live τ ss) {M : MachineSt
   obtain ⟨-, hs, ho⟩ := F.arr_facts
   have hl := F.arr_lt
   have e : (R0 .x11 + BitVec.ofNat 64 c).toNat = (R0 .x11).toNat + c := toNat_add_ofNat (by omega)
-  exact hf _ (F.not_stepW_in hs ho (by omega) (by omega))
+  obtain ⟨_, hA, -⟩ := F.hheap
+  exact hf _ (Concat.not_stepW_in hA hs ho (by omega) (by omega))
 
 /-- **A word of the slice array is in a window.** -/
 theorem Fx.arr_win (F : Fx env p i L needC top m0 R0 live τ ss) {c : Nat} (hc : c + 8 ≤ 16 * ss.length) :
@@ -258,9 +187,10 @@ theorem Fx.slice_kept (F : Fx env p i L needC top m0 R0 live τ ss) {M : Machine
     rw [toNat_add_ofNat (by omega), ea]
   have ec : (a + BitVec.ofNat 64 (16 * t) + BitVec.ofNat 64 0).toNat = a.toNat + 16 * t := by
     rw [BitVec.add_zero, ea]
+  obtain ⟨_, hA, -⟩ := F.hheap
   refine ⟨?_, ?_⟩
-  · rw [hf _ (F.not_stepW_in hs ho (by omega) (by omega))]; exact e0
-  · rw [hf _ (F.not_stepW_in hs ho (by omega) (by omega))]; exact e1
+  · rw [hf _ (Concat.not_stepW_in hA hs ho (by omega) (by omega))]; exact e0
+  · rw [hf _ (Concat.not_stepW_in hA hs ho (by omega) (by omega))]; exact e1
 
 /-- **The total in bytes is at most `isize::MAX`.** -/
 theorem Fx.total_le (F : Fx env p i L needC top m0 R0 live τ ss) : 16 * ss.flatten.length ≤ 2 ^ 63 - 1 := by

@@ -36,8 +36,8 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.FromElemOpt.total_image` | env (`isize::MAX / 24` word in `env.data`) | `e82ea37841` |
 | `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume | `RingWeightDropC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
 | `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (`Shared/Contracts/Merkle`) | fuzzed |  |  |  |
-| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatSlice.total_image` | env (`hae`; `320 ≤ need`) | `be0b1d6683` |
-| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatVec.total_image` | env (`hae`; `320 ≤ need`) | `be0b1d6683` |
+| `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatSlice.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
+| `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatVec.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
 | `Verifier.Transcript.Transcript.NextScalars` | T | 3 | 195 | 5 | alloc | `NextScalarsC` (`Shared/Contracts/Transcript`) | closed | `Transcript.NextScalars.total_image` | env (`hae`, `KeccakFData`, stack limit 8-aligned; `1040 ≤ need`) | `89a08217f3` (parts in `61061e147b`) |
 | `Verifier.Transcript.Sumcheck` | T | 4 | 542 | 6 | alloc | `SumcheckC` (planned, `waves.md` 2.3) | todo |  |  |  |
 | `Verifier.RingSwitch.RingSwitch` | T | 5 | 2481 | 8 | alloc | `RingSwitchC` (`Shared/Contracts/RingSwitch`) | fuzzed |  |  |  |

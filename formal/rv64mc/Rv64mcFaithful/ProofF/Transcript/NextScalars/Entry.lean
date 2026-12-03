@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `frame_of`, `ret_of`, `zero_ret`, `err_ret`, `push_fst`: what the run keeps, and the posts it leaves
+  * `frame_of`, `ret_of`, `zero_ret`, `err_ret`, `err_spec`, `push_fst`: what the run keeps, and the posts it leaves
   * `entry_a0`, `entry_a1`, `entry_a2`, `entry_a`, `entry_b`, `push0` .. `push3`, `push_ok`, `entry_ok`
 -/
 
@@ -49,10 +49,8 @@ theorem savesMem_frame {env : EnvH} {m : MachineState} {ret top : Word} {regs : 
     FrameW (StackW env top W) m (savesMem m ret top regs) := by
   intro x hx
   simp only [StackW, not_or, not_and, not_lt] at hx
-  have e : ∀ c : Word, 2 ^ 64 - 104 ≤ c.toNat → (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := fun c hc => by
-    rw [BitVec.toNat_add]; have := c.isLt; omega
   have n : ∀ c : Word, 2 ^ 64 - 104 ≤ c.toNat → x ≠ top + c := fun c hc he => by
-    have := congrArg BitVec.toNat he; rw [e c hc] at this; have := c.isLt
+    have := congrArg BitVec.toNat he; rw [top_add_toNat (by omega)] at this; have := c.isLt
     by_cases h : env.stackLimit.toNat ≤ x.toNat
     · have := hx.1 h; omega
     · omega
@@ -83,17 +81,6 @@ theorem frame_of {env : EnvH} {live bs : List Hole} {top : Word} {regs : Reg →
     have e2 : GenF.Layouts.Transcript.byteSize = 360 := rfl
     simp only [StackW] at ha
     omega
-
-/-- The saves through a run that keeps them. -/
-theorem saves_keep {ret top : Word} {regs : Reg → Word} {M M' : MachineState} (hS : Saves ret top regs M)
-    (hk : ∀ c : Word, 2 ^ 64 - 104 ≤ c.toNat → M'.getMem (top + c) = M.getMem (top + c)) :
-    Saves ret top regs M' := by
-  obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := hS
-  exact ⟨(hk _ (by decide)).trans s1, (hk _ (by decide)).trans s2, (hk _ (by decide)).trans s3,
-    (hk _ (by decide)).trans s4, (hk _ (by decide)).trans s5, (hk _ (by decide)).trans s6,
-    (hk _ (by decide)).trans s7, (hk _ (by decide)).trans s8, (hk _ (by decide)).trans s9,
-    (hk _ (by decide)).trans s10, (hk _ (by decide)).trans s11, (hk _ (by decide)).trans s12,
-    (hk _ (by decide)).trans s13⟩
 
 /-- The transcript through a run that writes only its stack and the slot. -/
 theorem transcript_keep {env : EnvH} {live bs : List Hole} {top : Word} {regs : Reg → Word} {m : MachineState}
@@ -164,19 +151,8 @@ theorem zero_ret {env : EnvH} {live bs : List Hole} {τ : Nat} {t : Model.TState
   refine ret_of C hT h2 hA hst (fun y hy => ?_) (by simp only [MachineState.code_setMem]) ?_ (fun hTM hpa => ?_) hR
   · rw [okMem_keep ha fun h => hy (.inr h)]
     exact savesMem_frame hroom y hy
-  · obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := savesMem_saves (m := m) (ret := ret)
-      (top := top) (regs := regs)
-    have hsv : ∀ c : Word, ∀ k, 8 ≤ k → k ≤ 104 → c.toNat + k = 2 ^ 64 →
-        (okMem (savesMem m ret top regs) (regs .x10) 0#64 8#64 (regs .x12)).getMem (top + c) =
-          (savesMem m ret top regs).getMem (top + c) :=
-      fun c k hk1 hk2 hck => okMem_keep ha (by have := C.sst; rw [toNat_neg hck (by omega)]; omega)
-    exact ⟨by rw [hsv _ 8 (by omega) (by omega) rfl, s1], by rw [hsv _ 16 (by omega) (by omega) rfl, s2],
-      by rw [hsv _ 24 (by omega) (by omega) rfl, s3], by rw [hsv _ 32 (by omega) (by omega) rfl, s4],
-      by rw [hsv _ 40 (by omega) (by omega) rfl, s5], by rw [hsv _ 48 (by omega) (by omega) rfl, s6],
-      by rw [hsv _ 56 (by omega) (by omega) rfl, s7], by rw [hsv _ 64 (by omega) (by omega) rfl, s8],
-      by rw [hsv _ 72 (by omega) (by omega) rfl, s9], by rw [hsv _ 80 (by omega) (by omega) rfl, s10],
-      by rw [hsv _ 88 (by omega) (by omega) rfl, s11], by rw [hsv _ 96 (by omega) (by omega) rfl, s12],
-      by rw [hsv _ 104 (by omega) (by omega) rfl, s13]⟩
+  · have := C.sst
+    exact saves_keep savesMem_saves fun c hc' => okMem_keep ha (by rw [top_add_toNat (by omega)]; omega)
   · dsimp only [Spec]
     rw [hc] at hTM hpa ⊢
     rw [show (0#64 : Word).toNat = 0 from rfl, nextScalars_zero]
@@ -185,13 +161,14 @@ theorem zero_ret {env : EnvH} {live bs : List Hole} {τ : Nat} {t : Model.TState
       (fun k h => absurd h (by simp)) fun k h => absurd h (by simp)
 
 /-- **The stream exhausted at the first read** (labels 131 to 134): `Err(StreamExhausted)`, the niche `-1` in the
-slot's first word, `2` in its second. -/
+slot's first word, `2` in its second. The memory-safety half: the post's `Spec` is `hspec` (`err_spec`). -/
 theorem err_ret {env : EnvH} {live bs : List Hole} {τ : Nat} {t : Model.TState} {ret top : Word}
     {regs : Reg → Word} {m : MachineState} (C : Cx env live bs top regs m)
     (hT : TranscriptAtH env m (regs .x11) t bs) (h2 : regs .x2 = top) {g : LHeap} (hA : AllocAt env.alloc m g live)
-    (hst : env.Static m) (hc0 : ¬ regs .x12 = 0#64)
-    (hc : m.getMem (m.getMem (regs .x11 + 328#64) + 16#64) ≤ m.getMem (regs .x11 + 336#64)) {R : Reg → Word}
-    (hR : R .x2 = top + 18446744073709551456#64) :
+    (hst : env.Static m)
+    (hspec : Spec env t bs live regs m
+      (((savesMem m ret top regs).setMem (regs .x10) 18446744073709551615#64).setMem (regs .x10 + 8#64) 2#64) live)
+    {R : Reg → Word} (hR : R .x2 = top + 18446744073709551456#64) :
     Ret env live bs τ ret top regs m t R
       (((savesMem m ret top regs).setMem (regs .x10) 18446744073709551615#64).setMem (regs .x10 + 8#64) 2#64) := by
   have hwf := C.win.winFacts
@@ -205,35 +182,38 @@ theorem err_ret {env : EnvH} {live bs : List Hole} {τ : Nat} {t : Model.TState}
         2#64).getMem y = (savesMem m ret top regs).getMem y := fun y hy => by
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
       MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
-  refine ret_of C hT h2 hA hst (fun y hy => ?_) (by simp only [MachineState.code_setMem]) ?_ (fun _ _ => ?_) hR
-  · rw [hkeep y fun h => hy (.inr h)]
-    exact savesMem_frame hroom y hy
-  · obtain ⟨s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13⟩ := savesMem_saves (m := m) (ret := ret)
-      (top := top) (regs := regs)
-    have hsv : ∀ c : Word, ∀ k, 8 ≤ k → k ≤ 104 → c.toNat + k = 2 ^ 64 →
-        (((savesMem m ret top regs).setMem (regs .x10) 18446744073709551615#64).setMem (regs .x10 + 8#64)
-          2#64).getMem (top + c) = (savesMem m ret top regs).getMem (top + c) :=
-      fun c k hk1 hk2 hck => hkeep _ (by rw [toNat_neg hck (by omega)]; omega)
-    exact ⟨by rw [hsv _ 8 (by omega) (by omega) rfl, s1], by rw [hsv _ 16 (by omega) (by omega) rfl, s2],
-      by rw [hsv _ 24 (by omega) (by omega) rfl, s3], by rw [hsv _ 32 (by omega) (by omega) rfl, s4],
-      by rw [hsv _ 40 (by omega) (by omega) rfl, s5], by rw [hsv _ 48 (by omega) (by omega) rfl, s6],
-      by rw [hsv _ 56 (by omega) (by omega) rfl, s7], by rw [hsv _ 64 (by omega) (by omega) rfl, s8],
-      by rw [hsv _ 72 (by omega) (by omega) rfl, s9], by rw [hsv _ 80 (by omega) (by omega) rfl, s10],
-      by rw [hsv _ 88 (by omega) (by omega) rfl, s11], by rw [hsv _ 96 (by omega) (by omega) rfl, s12],
-      by rw [hsv _ 104 (by omega) (by omega) rfl, s13]⟩
-  · have hn : 0 < (regs .x12).toNat := by
-      rcases Nat.eq_zero_or_pos (regs .x12).toNat with h | h
-      · exact absurd (BitVec.eq_of_toNat_eq h) hc0
-      · exact h
-    obtain ⟨hnone, hnf⟩ := exhausted_of_prefix (nextScalars_zero t) (stream_none hT hc) hn
-    dsimp only [Spec]
-    rw [hnone]
-    refine ⟨List.Perm.refl _, ⟨rfl, ?_⟩, ?_, hnf⟩
-    · simp only [GenF.Layouts.ResultVecE.tagOffset, GenF.Layouts.ResultVecE.Err.tag]
-      rw [BitVec.add_zero, MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
-        MachineState.getMem_setMem_eq]
-    · simp only [GenF.Layouts.ResultVecE.Err.f0, GenF.Layouts.VerifierError.StreamExhausted.tag]
-      rw [show (BitVec.ofNat 64 8 : Word) = 8#64 from rfl, MachineState.getMem_setMem_eq]
+  refine ret_of C hT h2 hA hst (fun y hy => ?_) (by simp only [MachineState.code_setMem])
+    (saves_keep savesMem_saves fun c hc => hkeep _ (by rw [top_add_toNat (by omega)]; omega)) (fun _ _ => hspec)
+    hR
+  rw [hkeep y fun h => hy (.inr h)]
+  exact savesMem_frame hroom y hy
+
+/-- **The stream exhausted at the first read, its Model step** (the complete side): `Err(StreamExhausted)` is the
+Model's `none`, without the panic. -/
+theorem err_spec {env : EnvH} {live bs : List Hole} {t : Model.TState} {ret top : Word} {regs : Reg → Word}
+    {m : MachineState} (C : Cx env live bs top regs m) (hT : TranscriptAtH env m (regs .x11) t bs)
+    (hc0 : ¬ regs .x12 = 0#64)
+    (hc : m.getMem (m.getMem (regs .x11 + 328#64) + 16#64) ≤ m.getMem (regs .x11 + 336#64)) :
+    Spec env t bs live regs m
+      (((savesMem m ret top regs).setMem (regs .x10) 18446744073709551615#64).setMem (regs .x10 + 8#64) 2#64)
+      live := by
+  have hwf := C.win.winFacts
+  unfold WinFacts at hwf
+  have hSw := C.sw
+  have e8 : (regs .x10 + 8#64).toNat = (regs .x10).toNat + 8 := toNat_add_lt (by omega)
+  have hn : 0 < (regs .x12).toNat := by
+    rcases Nat.eq_zero_or_pos (regs .x12).toNat with h | h
+    · exact absurd (BitVec.eq_of_toNat_eq h) hc0
+    · exact h
+  have he := stream_none hT hc
+  dsimp only [Spec]
+  rw [none_of_exhausted (nextScalars_zero t) he hn]
+  refine ⟨List.Perm.refl _, ⟨rfl, ?_⟩, ?_, notFail_of_exhausted (nextScalars_zero t) he hn⟩
+  · simp only [GenF.Layouts.ResultVecE.tagOffset, GenF.Layouts.ResultVecE.Err.tag]
+    rw [BitVec.add_zero, MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+      MachineState.getMem_setMem_eq]
+  · simp only [GenF.Layouts.ResultVecE.Err.f0, GenF.Layouts.VerifierError.StreamExhausted.tag]
+    rw [show (BitVec.ofNat 64 8 : Word) = 8#64 from rfl, MachineState.getMem_setMem_eq]
 
 /-- **The cut at label 31**: the first scalar `v` read (its limbs in `s4`, `s7`), the cursor stored past it, no
 ground challenge waiting; the slot, the count (not zero) and the transcript in `s0`, `s1`, `s2`; the saves; the frame
@@ -330,9 +310,7 @@ theorem entry_a2 {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp 
     · exact (savesMem_frame (W := fun _ => False) hroom _ (by simp only [StackW, or_false]; rw [hE]; omega)).trans hv0
     · exact (savesMem_frame (W := fun _ => False) hroom _ (by simp only [StackW, or_false]; rw [hE8]; omega)).trans hv1
     · refine saves_keep savesMem_saves fun c hc' => MachineState.getMem_setMem_ne (Tactic.ne_of_toNat ?_)
-      have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-        rw [BitVec.toNat_add]; have := c.isLt; omega
-      rw [e, hx336]; omega
+      rw [top_add_toNat (by omega), hx336]; omega
     · exact hT1
     · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
       exact hF0 _ (by simp only [StackW]; omega)
@@ -368,7 +346,7 @@ theorem entry_a1 {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp 
   rv_introT hRr
   rv_symTH hp stop [44, 270]
   -- the stream exhausted: `Err`
-  · exact ret_ok hp h2 hroom hal hk (err_ret C hT h2 hA hst hz hc (by rw [Tactic.rf_get_x2]))
+  · exact ret_ok hp h2 hroom hal hk (err_ret C hT h2 hA hst (err_spec C hT hz hc) (by rw [Tactic.rf_get_x2]))
   · exact hpro2 _ _ ⟨rfl, ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, hz, hc⟩
 
 set_option maxHeartbeats 750000 in -- two executor runs: labels 0 to 16, the zero exit by `zero_ret`
@@ -475,9 +453,7 @@ theorem entry_b {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
     refine hmid v _ _ ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, hT2.count.1, rfl⟩, ?_, hn1, hT2,
       (hD _ (by omega) (by omega)).trans h328, fun y hy => ?_, hret1_15, hret1_17.trans hcd, hv, hg⟩
     · refine saves_keep hS fun c hc' => hD _ ?_ ?_ <;>
-      · have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-          rw [BitVec.toNat_add]; have := c.isLt; omega
-        rw [e]; omega
+      · rw [top_add_toNat (by omega)]; omega
     · refine (hD y (fun h => hy (.inl ⟨h.1, by omega⟩)) fun h => hy (.inr (.inr ⟨h.1, ?_⟩))).trans (hF y hy)
       simp only [GenF.Layouts.Transcript.byteSize]; omega
 
@@ -535,9 +511,7 @@ theorem push_fst {env : EnvH} {live bs : List Hole} {g : LHeap} {ret top : Word}
   obtain ⟨hAM, hFr⟩ := frame_of C h2 hA hst hFW (by simp only [MachineState.code_setMem]; exact hcd)
   refine ⟨v, _, hR, saves_keep hS fun c hc => pushMem_keep hAn hk ?_, hn1, hrun, hT',
     (pushMem_keep hAn hk (by rw [toNat_add_ofNat (by omega)]; omega)).trans h328, hAM, hFr⟩
-  have e : (top + c).toNat = top.toNat - (2 ^ 64 - c.toNat) := by
-    rw [BitVec.toNat_add]; have := c.isLt; omega
-  rw [e]; omega
+  rw [top_add_toNat (by omega)]; omega
 
 set_option hygiene false in
 /-- One executor run of the push at slot `k` (`hkk`), its goal closed by `push_fst`. -/

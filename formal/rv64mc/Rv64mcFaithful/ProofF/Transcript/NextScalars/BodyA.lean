@@ -75,8 +75,9 @@ theorem exhausted_er {env : EnvH} {live bs : List Hole} {τ : Nat} {A ret top : 
     (hc : M.getMem (M.getMem (regs .x11 + 328#64) + 16#64) ≤ M.getMem (regs .x11 + 336#64))
     (hB : Buf env live τ j g' Q xs M) (hF : Frame env live top regs m M) :
     Er env live τ A ret top regs m t R M := by
-  obtain ⟨hn, hf⟩ := exhausted_of_prefix hrun (stream_none hT hc) hjn
-  exact ⟨j, xs, g', Q, hR, hS, hcap, hQs, hj1, hjn, hn, hf, hB, hF⟩
+  have he := stream_none hT hc
+  exact ⟨j, xs, g', Q, hR, hS, hcap, hQs, hj1, hjn, none_of_exhausted hrun he hjn, notFail_of_exhausted hrun he hjn,
+    hB, hF⟩
 
 set_option rv_sym.heap true in
 /-- **The stream's check and the element's read** (labels 77 to 89): `Er` where the stream is exhausted, the stop
