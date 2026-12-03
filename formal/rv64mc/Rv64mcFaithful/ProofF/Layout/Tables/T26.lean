@@ -41,7 +41,7 @@ theorem ebuf_keep {M M' : MachineState} {p : Word} {es : List (Word × Word)} {b
   obtain ⟨e0, e1⟩ := hel k hk1
   rcases hbuf with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
   · simp only [GenF.Layouts.E.byteSize] at h0; omega
-  have hal := le_alignSize' (GenF.Layouts.E.byteSize * es.length)
+  have hal := le_alignSize (GenF.Layouts.E.byteSize * es.length)
   simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c0, GenF.Layouts.E.c1] at *
   have hpk : (p + BitVec.ofNat 64 (16 * k)).toNat = p.toNat + 16 * k := toNat_add_ofNat (by omega)
   have kw : ∀ o, o < 16 → M'.getMem (p + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 o) =

@@ -115,7 +115,7 @@ theorem a1 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P Q mb : List Hol
     have hbl : (⟨tp.toNat, alignSize (8 * tc)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (8 * tc)
+    have hal := le_alignSize (8 * tc)
     have hsh : (M.getMem (r .x22) <<< 3).toNat = 8 * tc := by
       rw [h0, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -316,7 +316,7 @@ theorem a3 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF bv : List Hole
     have hbl : (⟨ptr.toNat, alignSize (40 * cap)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (40 * cap)
+    have hal := le_alignSize (40 * cap)
     have hsh : (M.getMem (V.sp + 1360#64) <<< 5 + M.getMem (V.sp + 1360#64) <<< 3).toNat = 40 * cap := by
       rw [hm0, Drop.VecVecForm.sh53 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -350,7 +350,7 @@ theorem gT9a : GT9a := by
   have hkl : (⟨kp.toNat, alignSize 40⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
   obtain ⟨b1, b2, -, b4⟩ := blk_bd hO hB.heap.1 hkl
   simp only at b1 b2 b4
-  have hal := le_alignSize' 40
+  have hal := le_alignSize 40
   have hK : Keep V 0 c M bF bv := ⟨hs, hcc, hF, hSS, hLT, hST, hV⟩
   have kC : ∀ r' M' g' lv', LX V D c M (bF ++ bv) [] ptr buf r' M' g' lv' → At V 2160 r' M' :=
     fun r' M' g' lv' hX => a3 hO hK hc hcap hbuf hX k

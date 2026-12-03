@@ -11,13 +11,16 @@
 
   ## Main results
 
-  * `sp_add`, `Ok.fr`, `sl_toNat`, `fw_sl`, `fw_low`, `fw_out`, `blk_heap`, `fw_blk`
+  * `sp_add`, `Ok.fr`, `sl_toNat`, `fw_sl`, `fw_low`, `fw_out`, `blk_heap`, `blk_bd`, `fw_blk`
   * `base_keep`, `form_keep`, `flushes_keep`, `getMem_sl_ne`
+  * `PW`, `getMem_p0_ne`, `getMem_pp_ne`: a buffer's words, stores into a buffer missing its other words
   * `optMemH_eq`: closure 3's `OptMemH` is the cuts' `OptUsizeAtH`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Tables.Parts
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecVecForm
+import Rv64mcFaithful.ProofF.Shared.Lemmas.BufAt
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 
 namespace Rv64mc.ProofF.Layout.Tables
 
@@ -232,9 +235,6 @@ theorem ofNat_succ_eq {c n : Nat} (hc : c + 1 < 2 ^ 64) (hn : n < 2 ^ 64) :
   · intro h; have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at this; omega
   · intro h; rw [h]
 
-theorem ofNat_eq {a n : Nat} (ha : a < 2 ^ 64) (hn : n < 2 ^ 64) : BitVec.ofNat 64 a = BitVec.ofNat 64 n ↔ a = n :=
-  ⟨fun h => by have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at this; omega, fun h => h ▸ rfl⟩
-
 /-- A store into one frame slot misses another. -/
 theorem getMem_sl_ne {M : MachineState} {t : Word} {c d : Word} {v : Word} (h : c ≠ d) :
     (M.setMem (t + d) v).getMem (t + c) = M.getMem (t + c) :=
@@ -243,5 +243,26 @@ theorem getMem_sl_ne {M : MachineState} {t : Word} {c d : Word} {v : Word} (h : 
 /-- **Closure 3's `OptMemH` is the cuts' `OptUsizeAtH`** (`Closure3Pre`'s `missing` from `SideSlots`). -/
 theorem optMemH_eq (M : MachineState) (a : Word) (o : Option Nat) : OptMemH M a o = OptUsizeAtH M a o := by
   cases o <;> rfl
+
+/-- A block in use lies in the heap, 8-aligned, at least a header. -/
+theorem blk_bd (hO : Ok V L need) {M : MachineState} {g : LHeap} {lv : List Hole}
+    (hA : AllocAt V.env.alloc M g lv) {b : Hole} (hb : b ∈ lv) :
+    0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ 16 ≤ b.size ∧ b.addr % 8 = 0 :=
+  alloc_block_bd hO.fx.hae hA hb
+
+/-- The buffer's words from `p + lo` to `p + hi`, a run of stores into it. -/
+def PW (p : Word) (lo hi : Nat) (a : Word) : Prop := ∃ d, lo ≤ d ∧ d < hi ∧ a = p + BitVec.ofNat 64 d
+
+theorem getMem_p0_ne {M : MachineState} {p v : Word} {d : Nat} (hd : d % 2 ^ 64 ≠ 0) :
+    (M.setMem (p + BitVec.ofNat 64 d) v).getMem p = M.getMem p :=
+  MachineState.getMem_setMem_ne fun he => hd (by
+    have := congrArg BitVec.toNat ((BitVec.add_right_inj p).1 (he.symm.trans (BitVec.add_zero p).symm))
+    simpa using this)
+
+theorem getMem_pp_ne {M : MachineState} {p v : Word} {c d : Nat} (h : c % 2 ^ 64 ≠ d % 2 ^ 64) :
+    (M.setMem (p + BitVec.ofNat 64 d) v).getMem (p + BitVec.ofNat 64 c) = M.getMem (p + BitVec.ofNat 64 c) :=
+  MachineState.getMem_setMem_ne fun he => h (by
+    have := congrArg BitVec.toNat ((BitVec.add_right_inj p).1 he)
+    simpa using this)
 
 end Rv64mc.ProofF.Layout.Tables

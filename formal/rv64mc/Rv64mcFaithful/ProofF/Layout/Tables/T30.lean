@@ -302,7 +302,7 @@ theorem moveS (hO : Ok V L need) {D : Nat} {r : Reg → Word} {M : MachineState}
   have hob : ob ∈ bK ++ bT ++ b3 ++ bF ++ [ob] ++ c0 ++ c1 ++ c2 ++ z0 ++ z1 := by simp
   have hobl := hin ob hob
   have hbh := blk_heap hO hA hobl
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hno : ob ∉ bK ++ bT ++ b3 ++ bF ++ (c0 ++ c1 ++ c2 ++ z0 ++ z1) := by
     have : (bK ++ bT ++ b3 ++ bF ++ ob :: (c0 ++ c1 ++ c2 ++ z0 ++ z1)).Nodup := by
       simpa only [List.append_assoc, List.singleton_append, List.cons_append, List.nil_append] using hnd
@@ -357,7 +357,7 @@ theorem segC (hO : Ok V L need) {D : Nat} {r : Reg → Word} {M : MachineState} 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x78 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x78 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -410,7 +410,7 @@ theorem tailC (hO : OkP V L need) {D P : Nat}
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
   have hbh := blk_heap hO' hA hobl
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hB2 := base_keep hO' hB hf (by decide) (by decide) hcode h2
   have hK2 : KpO V lv 0x508 24 M M2 :=
     ⟨fun o' ho' hw => fw_out hO' hf ho' (by omega), fun c hc a ha => hf a (fw_blk hO' hA hc a (by

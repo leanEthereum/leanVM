@@ -8,10 +8,6 @@
   (`total_image`), the frozen callees' contracts are their image theorems; L2's and L3's seven contracts
   (`CalleesL`) are not proved at the image yet and stay a hypothesis.
 
-  ## Main definitions
-
-  * `TablesData`: `tables`' constant arrays in the image's static data
-
   ## Main results
 
   * `fx_of_pre`: `Fx` from the entry's precondition
@@ -20,6 +16,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Tables.Budget
+import Rv64mcFaithful.ProofF.Shared.Contracts.LayoutData
 import Rv64mcFaithful.ProofF.Layout.Tables.T1
 import Rv64mcFaithful.ProofF.Layout.Tables.T2
 import Rv64mcFaithful.ProofF.Layout.Tables.T3
@@ -120,24 +117,6 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (fun _ _ _ _ _ _ h => fx_of_pre hp hL hae hA dOM dK d7 dV3 d5 d6 d7' hn h)
     gT1 gT2 gT3 gT4 gT5 gT6 T7.gT7 gT8 gT9a gT9b gT10 gT11 T12.gT12 T13.gT13a T13.gT13b gT14 gStep gT15 gT16 gT17
     gT18 gT19 gT20 gT21 gT22 gT23 gT24 gT25 gT26 gT27 gT28 gT29 gT30 gT31 gT32 gRet tablesBudget
-
-/-- **`tables`' constant arrays in the image's static data**: `O_M` and the `memory_cols` column slices at the
-addresses the image's link gives them, with the words the image holds there. An environment fact. -/
-def TablesData (env : EnvH) : Prop :=
-  DataWords env GenF.Verifier.Layout.Tables.link.d_c32_b0e6f25f.addr
-      GenF.Verifier.Layout.Tables.d_c32_b0e6f25f_words ∧
-    DataWords env GenF.Verifier.Layout.Tables.link.d_c16_fd223b85.addr
-      GenF.Verifier.Layout.Tables.d_c16_fd223b85_words ∧
-    DataWords env GenF.Verifier.Layout.Tables.link.d_c8_aae89fc0.addr
-      GenF.Verifier.Layout.Tables.d_c8_aae89fc0_words ∧
-    DataWords env GenF.Verifier.Layout.Tables.link.d_c16_5ec0616d.addr
-      GenF.Verifier.Layout.Tables.d_c16_5ec0616d_words ∧
-    DataWords env GenF.Verifier.Layout.Tables.link.d_c8_f13ee6ed.addr
-      GenF.Verifier.Layout.Tables.d_c8_f13ee6ed_words ∧
-    DataWords env GenF.Verifier.Layout.Tables.link.d_c8_23d7f42b.addr
-      GenF.Verifier.Layout.Tables.d_c8_23d7f42b_words ∧
-    DataWords env GenF.Verifier.Layout.Tables.link.d_c8_aae89fc0_1.addr
-      GenF.Verifier.Layout.Tables.d_c8_aae89fc0_1_words
 
 open MachineChecked.RiscV.Lift GenF.Verifier.Layout.Tables in
 /-- **`tables` of the faithful image is total** (`TablesC`), on the image's allocator, for every `need` at least its

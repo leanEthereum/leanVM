@@ -8,11 +8,11 @@
 
   ## Main definitions
 
-  * `TabW`, `WA`, `PW`, `SR`, `LA`, `LBm`, `LB`
+  * `TabW`, `WA`, `SR`, `LA`, `LBm`, `LB`
 
   ## Main results
 
-  * `o48`, `getMem_p0_ne`, `getMem_pp_ne`, `getMem_sp_p`, `getMem_sp_p0`, `wa_p`, `wa_p0`, `wa_sl`, `blk_bd'`, `buf_bd`,
+  * `o48`, `getMem_sp_p`, `getMem_sp_p0`, `wa_p`, `wa_p0`, `wa_sl`, `buf_bd`,
     `slotA`, `pw_lo`, `sret_bd`
   * `tabW_keep`: a table's words are kept by stores elsewhere
   * `tab_move`: a finished table whose words are in the buffer is a `Table` there
@@ -41,9 +41,6 @@ def TabW (M M0 : MachineState) (sp p : Word) (c n : Nat) (pa : Word) (f op : Nat
 /-- The write set of T32's stores before the result's header: the frame slots `[0x120, 0x150)` (`JUMP`'s flushes
 copied there) and the result's buffer at `p`. -/
 def WA (V : Ent) (p a : Word) : Prop := FW V 0x120 0x150 a ∨ (p.toNat ≤ a.toNat ∧ a.toNat < p.toNat + 0x1e0)
-
-/-- The buffer's words from `p + lo` to `p + hi`, a run of stores into it. -/
-def PW (p : Word) (lo hi : Nat) (a : Word) : Prop := ∃ d, lo ≤ d ∧ d < hi ∧ a = p + BitVec.ofNat 64 d
 
 /-- The result's header at `sret`. -/
 def SR (V : Ent) (a : Word) : Prop := (V.R0 .x10).toNat ≤ a.toNat ∧ a.toNat < (V.R0 .x10).toNat + 24
@@ -82,18 +79,6 @@ theorem o48 {o : Nat} (h1 : o < 48) (h2 : o % 8 = 0) :
 
 theorem add_ofNat_zero (p : Word) : p + BitVec.ofNat 64 0 = p := BitVec.add_zero p
 
-theorem getMem_p0_ne {M : MachineState} {p v : Word} {d : Nat} (hd : d % 2 ^ 64 ≠ 0) :
-    (M.setMem (p + BitVec.ofNat 64 d) v).getMem p = M.getMem p :=
-  MachineState.getMem_setMem_ne fun he => hd (by
-    have := congrArg BitVec.toNat ((BitVec.add_right_inj p).1 (he.symm.trans (BitVec.add_zero p).symm))
-    simpa using this)
-
-theorem getMem_pp_ne {M : MachineState} {p v : Word} {c d : Nat} (h : c % 2 ^ 64 ≠ d % 2 ^ 64) :
-    (M.setMem (p + BitVec.ofNat 64 d) v).getMem (p + BitVec.ofNat 64 c) = M.getMem (p + BitVec.ofNat 64 c) :=
-  MachineState.getMem_setMem_ne fun he => h (by
-    have := congrArg BitVec.toNat ((BitVec.add_right_inj p).1 he)
-    simpa using this)
-
 /-- A store into the buffer misses every frame slot. -/
 theorem getMem_sp_p (hO : Ok V L need) {p : Word} (hp : p.toNat + 0x1e0 ≤ 0x78000000) {M : MachineState}
     {o d : Nat} {v : Word} (ho : o < 0x600) (hd : d < 0x1e0) :
@@ -120,25 +105,14 @@ theorem wa_p0 {p : Word} : WA V p p := .inr ⟨le_refl _, by omega⟩
 theorem wa_sl (hO : Ok V L need) {p : Word} {o : Nat} (h1 : 0x120 ≤ o) (h2 : o < 0x150) :
     WA V p (V.sp + BitVec.ofNat 64 o) := .inl (fw_sl hO h1 h2 (by decide))
 
-/-- A block in use lies in the image's heap, 8-aligned, at least a header. -/
-theorem blk_bd' (hO : Ok V L need) {M : MachineState} {g : LHeap} {lv : List Hole}
-    (hA : AllocAt V.env.alloc M g lv) {b : Hole} (hb : b ∈ lv) :
-    0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ 16 ≤ b.size ∧ b.addr % 8 = 0 := by
-  have hk := hA.1.2.2.1.block b hb
-  have hbot := hA.1.1
-  have htp := hA.1.2.1
-  rw [hO.fx.hae] at hbot htp
-  simp only [AllocEnv.image, Hole.stop, minSize] at hbot htp hk
-  omega
-
 /-- The result's buffer lies in the heap. -/
 theorem buf_bd (hO : Ok V L need) {D : Nat} {r : Reg → Word} {M : MachineState} {g : LHeap} {lv : List Hole}
     (hC : V.on CJ5 D r M g lv) :
     0x20000000 ≤ (r .x21).toNat ∧ (r .x21).toNat + 0x1e0 ≤ 0x78000000 ∧ (r .x21).toNat % 8 = 0 := by
   obtain ⟨bK, bT, b3, b4, hB, -, -, ⟨b, bk, hba, hbs, -, -, rfl⟩, -⟩ := hC
   have hbl : b ∈ lv := hB.heap.2.1.symm.subset (by simp)
-  have := blk_bd' hO hB.heap.1 hbl
-  have := le_alignSize' 0x1e0
+  have := blk_bd hO hB.heap.1 hbl
+  have := le_alignSize 0x1e0
   omega
 
 /-- A frame slot outside `[0x120, 0x150)` is kept by stores into `WA`. -/
@@ -172,7 +146,7 @@ theorem sret_bd (hO : Ok V L need) {M : MachineState} {g : LHeap} {lv : List Hol
   refine ⟨hs8, ?_⟩
   rcases hs with h | ⟨c, hc, -, h1, h2⟩
   · exact .inl h
-  · have := blk_bd' hO hA (hl c hc); simp only [Hole.stop] at h2; omega
+  · have := blk_bd hO hA (hl c hc); simp only [Hole.stop] at h2; omega
 
 /-- **A table's words are kept** by stores missing them. -/
 theorem tabW_keep {M M' M0 : MachineState} {W : Word → Prop} {sp p pa : Word} {c n f op : Nat}
@@ -235,8 +209,8 @@ theorem asm (hO : Ok V L need) {D : Nat} {r0 : Reg → Word} {M0 MX : MachineSta
   have liveLv : ∀ c ∈ V.live, c ∈ lv := fun c hc => hperm.symm.subset (List.mem_append_right _ hc)
   have hbl : b ∈ lv := inLv b (by simp)
   have hbnl : b ∉ V.live := (hBb b (by simp)).1
-  have hbd := blk_bd' hO hA hbl
-  have hal := le_alignSize' 0x1e0
+  have hbd := blk_bd hO hA hbl
+  have hal := le_alignSize 0x1e0
   have eqm : ∀ {c d : Hole}, c ∈ lv → d ∈ lv → ∀ x, c.Mem x → d.Mem x → c = d := fun hc hd x hcx hdx =>
     hcn.eq_of_mem (List.mem_append_right _ hc) (List.mem_append_right _ hd) hcx hdx
   have inB : ∀ y : Word, p.toNat ≤ y.toNat → y.toNat < p.toNat + 0x1e0 → b.Mem y.toNat := fun y h1 h2 => by
@@ -251,11 +225,11 @@ theorem asm (hO : Ok V L need) {D : Nat} {r0 : Reg → Word} {M0 MX : MachineSta
       (0x20000000 ≤ (V.R0 .x10).toNat ∧ (V.R0 .x10).toNat + 24 ≤ 0x78000000) := by
     rcases hs with h | ⟨c, hc, -, h1, h2⟩
     · exact .inl h
-    · have := blk_bd' hO hA (liveLv c hc); simp only [Hole.stop] at h2; omega
+    · have := blk_bd hO hA (liveLv c hc); simp only [Hole.stop] at h2; omega
   -- what the stores write misses the other blocks
   have notW : ∀ c ∈ lv, c ≠ b → c ∉ V.live → ∀ y : Word, c.Mem y.toNat → ¬ (WA V p y ∨ SR V y) := by
     intro c hc hcb hcl y hy hw
-    have hcd := blk_bd' hO hA hc
+    have hcd := blk_bd hO hA hc
     have hy' := hy
     simp only [Hole.Mem, Hole.stop] at hy'
     rcases hw with (hw | hw) | hw
@@ -318,7 +292,7 @@ theorem asm (hO : Ok V L need) {D : Nat} {r0 : Reg → Word} {M0 MX : MachineSta
     · refine ⟨by omega, fun h hh hm => ?_⟩
       have := (hcn.hole h hh).2.2.2.2
       rw [htop, hO.fx.hae] at this; simp only [AllocEnv.image, Hole.Mem, Hole.stop] at this hm; omega
-    · have := blk_bd' hO hA hc
+    · have := blk_bd hO hA hc
       simp only [Hole.Mem, Hole.stop] at hm
       exact ⟨by omega, fun h hh hm' =>
         (hcn.hole_live hh hc).not_mem hm' (by simp only [Hole.Mem, Hole.stop]; omega)⟩
@@ -371,7 +345,7 @@ theorem asm (hO : Ok V L need) {D : Nat} {r0 : Reg → Word} {M0 MX : MachineSta
   · refine V.env.static_frameW hB.static hFall fun a ha => ?_
     rcases inW a ha with h | ⟨c, hc, hm⟩
     · omega
-    · have := blk_bd' hO hA hc; simp only [Hole.Mem, Hole.stop] at hm; omega
+    · have := blk_bd hO hA hc; simp only [Hole.Mem, Hole.stop] at hm; omega
   · subst hM; simp only [MachineState.code_setMem, hc, hB.code]
 
 end Rv64mc.ProofF.Layout.Tables

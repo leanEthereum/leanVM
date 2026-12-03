@@ -8,7 +8,6 @@
 
   ## Main results
 
-  * `T15.getMem_pp_ne'`: a store into a buffer misses its other words
   * `T15.padFold`, `T15.keccakPadding_elem`: `keccakPaddingRust`'s elements, `keccak_f`'s output left symbolic
   * `T15.finC`: `CP` from the run's facts
   * `T15.runC`, `gT15`
@@ -27,13 +26,6 @@ open LeanVM.Parameters (E)
 namespace T15
 
 variable {V : Ent} {L : Link} {need : Nat}
-
-/-- A store into a buffer at `p + d` misses its word at `p + c`, `c ≠ d` (`T32a.getMem_pp_ne`'s statement). -/
-theorem getMem_pp_ne' {M : MachineState} {p v : Word} {c d : Nat} (h : c % 2 ^ 64 ≠ d % 2 ^ 64) :
-    (M.setMem (p + BitVec.ofNat 64 d) v).getMem (p + BitVec.ofNat 64 c) = M.getMem (p + BitVec.ofNat 64 c) :=
-  MachineState.getMem_setMem_ne fun he => h (by
-    have := congrArg BitVec.toNat ((BitVec.add_right_inj p).1 he)
-    simpa using this)
 
 /-- The padding's fold: after the lanes `< n`, element `k` is lane `k - 40`'s value inside `[40, 40 + n)`, else
 zero. -/
@@ -155,8 +147,8 @@ theorem runC (hO : Ok V L need) (D : Nat) (k : From V (V.on CP (D + cT15)) 2584)
   · repeat refine FrameW.setMem ?_ ⟨_, by decide, by decide, rfl⟩
     exact FrameW.refl _ _
   · intro j hj
-    interval_cases j <;> exact ⟨by simp (disch := decide) only [Nat.reduceMul, Nat.reduceAdd, getMem_pp_ne',
-      MachineState.getMem_setMem_eq], by simp (disch := decide) only [Nat.reduceMul, Nat.reduceAdd, getMem_pp_ne',
+    interval_cases j <;> exact ⟨by simp (disch := decide) only [Nat.reduceMul, Nat.reduceAdd, getMem_pp_ne,
+      MachineState.getMem_setMem_eq], by simp (disch := decide) only [Nat.reduceMul, Nat.reduceAdd, getMem_pp_ne,
       MachineState.getMem_setMem_eq]⟩
 
 end T15

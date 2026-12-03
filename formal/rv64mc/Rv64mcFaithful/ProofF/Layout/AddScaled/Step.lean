@@ -113,7 +113,7 @@ theorem upd_core (hae : env.alloc = AllocEnv.image) (hh : HdrE E)
     rcases hbuf with ⟨h0, -⟩ | ⟨-, hb⟩
     · omega
     · exact hb
-  have hal := Rv64mc.ProofF.Layout.le_alignSize' (40 * cap)
+  have hal := Rv64mc.ProofF.Shared.le_alignSize (40 * cap)
   have hbbs : bb ∈ bb :: ebs.flatten := List.mem_cons_self ..
   have hbbl : bb ∈ lv := hp.mem_iff.2 (List.mem_append_left _ hbbs)
   have hbk := hA.1.2.2.1.block bb hbbl

@@ -71,7 +71,7 @@ theorem b1z (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P Q mb : List Ho
     have hbl : (⟨tp.toNat, alignSize (8 * tc)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (8 * tc)
+    have hal := le_alignSize (8 * tc)
     have hsh : (M.getMem (r .x23) <<< 3).toNat = 8 * tc := by
       rw [h0, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -123,7 +123,7 @@ theorem b1s (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P Q mb : List Ho
     have hbl : (⟨tp.toNat, alignSize (8 * tc)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (8 * tc)
+    have hal := le_alignSize (8 * tc)
     have hsh : (M.getMem (r .x23) <<< 3).toNat = 8 * tc := by
       rw [h0, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -183,7 +183,7 @@ theorem b2z (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P amb : List Hol
       hret1_17
     have hB3 := base_perm hB2 (erase_mid.trans (by rw [List.append_assoc]))
       (B' := P ++ amb ++ [⟨(r .x22).toNat, alignSize 40⟩])
-    have hal := le_alignSize' 40
+    have hal := le_alignSize 40
     have hne : r .x22 ≠ 2684362760#64 := fun h => by
       have h' := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at h'; omega
     have hm := (MachineState.getMem_setMem_ne hne).symm.trans
@@ -237,7 +237,7 @@ theorem b2s (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P amb : List Hol
       hret1_17
     have hB3 := base_perm hB2 (erase_mid.trans (by rw [List.append_assoc]))
       (B' := P ++ amb ++ [⟨(r .x22).toNat, alignSize 40⟩])
-    have hal := le_alignSize' 40
+    have hal := le_alignSize 40
     have hne : r .x22 ≠ 2684362760#64 := fun h => by
       have h' := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at h'; omega
     have hm := (MachineState.getMem_setMem_ne hne).symm.trans
@@ -268,7 +268,7 @@ theorem b3 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P amb : List Hole
   have hat := hB.heap.1
   obtain ⟨nD, hD, hnD⟩ := hO.callees.dealloc
   have hFree := Shared.free_contract hO.fx.hae hD g lv ⟨atp.toNat, alignSize (8 * atc)⟩
-  have hal := le_alignSize' 40
+  have hal := le_alignSize 40
   have h8 : M.getMem (r .x22 + 8#64) = atp := (hK.2 ⟨(r .x22).toNat, alignSize 40⟩
     (hB.heap.2.1.symm.subset (by simp)) _ (by
       simp only [Hole.Mem, Hole.stop]; rw [BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega)).trans ha8
@@ -277,7 +277,7 @@ theorem b3 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P amb : List Hole
   have hbl : (⟨atp.toNat, alignSize (8 * atc)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
   obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
   simp only at b2
-  have hal' := le_alignSize' (8 * atc)
+  have hal' := le_alignSize (8 * atc)
   have hsh : (r .x13 <<< 3).toNat = 8 * atc := by
     rw [h13, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]; omega
   have hR := And.intro h2 (And.intro hLR.1.1 hLR.1.2)
@@ -353,7 +353,7 @@ theorem gT11 : GT11 := by
   obtain ⟨kp, tc, tp, mb, hkp, rfl, h0, h8, htw, htb⟩ := one_term hk rfl hk1
   obtain ⟨ap, atc, atp, amb, hap, rfl, ha0, ha8, hatw, hatb⟩ := one_term ha (t := _) rfl ha1
   rw [sl_add8] at hkp hap
-  have hal := le_alignSize' 40
+  have hal := le_alignSize 40
   obtain ⟨k1, k2, -, k4⟩ := blk_bd hO hB.heap.1 (b := ⟨kp.toNat, alignSize 40⟩)
     (hB.heap.2.1.symm.subset (by simp))
   obtain ⟨a1, a2, -, a4⟩ := blk_bd hO hB.heap.1 (b := ⟨ap.toNat, alignSize 40⟩)

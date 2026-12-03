@@ -9,7 +9,6 @@
 
   ## Main definitions
 
-  * `T15.PW`: the words of a buffer between two offsets
   * `T15.PadZ`: the padding zeroed, with its bounds
   * `T15.LA`, `T15.LB`: the states at labels 1197 and 1217
 
@@ -35,9 +34,6 @@ open Rv64mc.ProofF.Auto (AllocAtS AffNew AffErr allocAt_frame keepA_out)
 namespace T15
 
 variable {V : Ent} {L : Link} {need : Nat}
-
-/-- The words `p + d` for `lo ≤ d < hi`: a run of stores into a buffer. -/
-def PW (p : Word) (lo hi : Nat) (a : Word) : Prop := ∃ d, lo ≤ d ∧ d < hi ∧ a = p + BitVec.ofNat 64 d
 
 /-- `KECCAK`'s padding zeroed: `0x5c0` bytes at `pp`, 8-aligned, in the heap. -/
 def PadZ (M : MachineState) (pp : Word) : Prop :=

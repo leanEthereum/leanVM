@@ -236,7 +236,7 @@ theorem segB (hO : Ok V L need) {D c : Nat} (hS : Stops V (D + cT12)) {bF bv : L
     have hal8 := hD.al8
     have hwf := hWs.winFacts
     unfold WinFacts at hwf
-    have aS : 40 ≤ alignSize 40 := le_alignSize' 40
+    have aS : 40 ≤ alignSize 40 := le_alignSize 40
     have x8 : (m1.getMem (V.sp + 1336#64) + 8#64).toNat = (m1.getMem (V.sp + 1336#64)).toNat + 8 :=
       toNat_add_ofNat (by omega)
     have x16 : (m1.getMem (V.sp + 1336#64) + 16#64).toNat = (m1.getMem (V.sp + 1336#64)).toNat + 16 :=
@@ -332,7 +332,7 @@ theorem segC (hO : Ok V L need) {D c : Nat} (hS : Stops V (D + cT12)) {bF bv : L
     have hal8 := hD.al8
     have hwf := hWs.winFacts
     unfold WinFacts at hwf
-    have aS : 8 ≤ alignSize 8 := le_alignSize' 8
+    have aS : 8 ≤ alignSize 8 := le_alignSize 8
     have x8 : (m1.getMem (V.sp + 1336#64) + 8#64).toNat = (m1.getMem (V.sp + 1336#64)).toNat + 8 :=
       toNat_add_ofNat (by omega)
     have x16 : (m1.getMem (V.sp + 1336#64) + 16#64).toNat = (m1.getMem (V.sp + 1336#64)).toNat + 16 :=
@@ -416,7 +416,7 @@ theorem segD (hO : Ok V L need) {D c : Nat} (hS : Stops V (D + cT12)) {bF bv : L
     have hal8 := hD.al8
     have hwf := hWs.winFacts
     unfold WinFacts at hwf
-    have aS : 40 ≤ alignSize 40 := le_alignSize' 40
+    have aS : 40 ≤ alignSize 40 := le_alignSize 40
     have x8 : (m1.getMem (V.sp + 1336#64) + 8#64).toNat = (m1.getMem (V.sp + 1336#64)).toNat + 8 :=
       toNat_add_ofNat (by omega)
     have x16 : (m1.getMem (V.sp + 1336#64) + 16#64).toNat = (m1.getMem (V.sp + 1336#64)).toNat + 16 :=

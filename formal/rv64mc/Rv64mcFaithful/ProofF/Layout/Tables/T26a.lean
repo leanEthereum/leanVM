@@ -57,7 +57,7 @@ theorem term_rdC (hO : Ok V L need) {D : Nat} {Ms : MachineState} {P rest : List
   · omega
   have hbl : bb ∈ lv := hB.heap.2.1.symm.subset (by simp)
   obtain ⟨b1, b2, -, b4⟩ := blk_bd hO hB.heap.1 hbl
-  have hal := le_alignSize' (40 * cap)
+  have hal := le_alignSize (40 * cap)
   obtain ⟨ba, bsz⟩ := bb
   simp only at hba hbs hbl b1 b2 b4
   subst hba hbs
@@ -118,7 +118,7 @@ theorem ent0 (hO : Ok V L need) {D : Nat} {Ms : MachineState} {R : Reg → Word}
     exact kX _ _ _ _ ⟨{ base_perm hB (by simp) with hsp := rfl }, ⟨rfl, rfl⟩, h19, h21, h27, h20, h25, h18, h26,
       hK⟩
   · have hn0 : n ≠ 0 := fun e => hc (by rw [h22, e])
-    have hal := le_alignSize' (40 * cap)
+    have hal := le_alignSize (40 * cap)
     have hbb := buf_blk hbuf (by decide) (by omega : cap ≠ 0)
     have hbl : (⟨ptr.toNat, alignSize (40 * cap)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by rw [hbb]; simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hB.heap.1 hbl
@@ -262,7 +262,7 @@ theorem fA (hO : Ok V L need) {D : Nat} {Ms : MachineState} {R : Reg → Word} {
     have hbl : (⟨ptr.toNat, alignSize (40 * cap)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (40 * cap)
+    have hal := le_alignSize (40 * cap)
     have hsh : (r .x27 <<< 5 + r .x27 <<< 3).toNat = 40 * cap := by
       rw [h27, Drop.VecVecForm.sh53 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -325,7 +325,7 @@ theorem ent1C (hO : Ok V L need) {D : Nat} {Ms : MachineState} {R : Reg → Word
     subst hlen
     exact kX _ _ _ _ ⟨{ base_perm hB (by simp) with hsp := rfl }, ⟨rfl, rfl⟩, h19, h21, h25, h18, hK⟩
   · have hn0 : n ≠ 0 := fun e => hc (by rw [h26, e])
-    have hal := le_alignSize' (40 * cap)
+    have hal := le_alignSize (40 * cap)
     have hbb := buf_blk hbuf (by decide) (by omega : cap ≠ 0)
     have hbl : (⟨ptr.toNat, alignSize (40 * cap)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by rw [hbb]; simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hB.heap.1 hbl
@@ -467,7 +467,7 @@ theorem fB (hO : Ok V L need) {D : Nat} {Ms : MachineState} {R : Reg → Word} {
     have hbl : (⟨ptr.toNat, alignSize (40 * cap)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (40 * cap)
+    have hal := le_alignSize (40 * cap)
     have hsh : (r .x25 <<< 5 + r .x25 <<< 3).toNat = 40 * cap := by
       rw [h25, Drop.VecVecForm.sh53 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_

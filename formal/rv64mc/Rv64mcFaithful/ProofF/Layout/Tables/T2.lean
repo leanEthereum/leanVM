@@ -97,7 +97,7 @@ theorem seg_tail (hO : Ok V L need) {D P k : Nat} (hk8 : k < 8) (hP : D + colP �
   have hob : ob ∈ bF ++ [ob] ++ ebs.flatten ++ bc := by simp
   have hobl := hin ob hob
   have hbh := blk_heap hO hA hobl
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   simp only [GenF.Layouts.Form.byteSize] at hE
   -- a block other than `ob` misses the step's window
   have hapart : ∀ b ∈ bF ++ [ob] ++ ebs.flatten ++ bc, b ≠ ob → ∀ y : Word, b.Mem y.toNat →
@@ -172,7 +172,7 @@ theorem seg0 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -203,7 +203,7 @@ theorem seg1 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -234,7 +234,7 @@ theorem seg2 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -265,7 +265,7 @@ theorem seg3 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -296,7 +296,7 @@ theorem seg4 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -327,7 +327,7 @@ theorem seg5 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -358,7 +358,7 @@ theorem seg6 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -389,7 +389,7 @@ theorem seg7 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)

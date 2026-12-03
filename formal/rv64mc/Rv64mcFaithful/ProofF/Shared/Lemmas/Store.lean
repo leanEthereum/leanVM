@@ -204,4 +204,8 @@ theorem readAtH_keep {env : EnvH} {live : List Hole} {g : LHeap} (hg : GhostOk e
     · omega
     · exact hw ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
+/-- Two words of numbers below `2^64` are equal exactly when the numbers are. -/
+theorem ofNat_eq {a n : Nat} (ha : a < 2 ^ 64) (hn : n < 2 ^ 64) : BitVec.ofNat 64 a = BitVec.ofNat 64 n ↔ a = n :=
+  ⟨fun h => by have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at this; omega, fun h => h ▸ rfl⟩
+
 end Rv64mc.ProofF.Shared

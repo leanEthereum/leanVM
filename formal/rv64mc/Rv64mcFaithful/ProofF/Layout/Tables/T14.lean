@@ -203,7 +203,7 @@ theorem d1 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {P Q mb : List Hol
     have hbl : (⟨tp.toNat, alignSize (8 * tc)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (8 * tc)
+    have hal := le_alignSize (8 * tc)
     have hsh : (M.getMem (r .x23) <<< 3).toNat = 8 * tc := by
       rw [h0, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -534,7 +534,7 @@ theorem gT14 : GT14 cT14 := by
   have hO' := hO.toOk
   obtain ⟨kp, tc, tp, mb, hkp, rfl, h0, h8, htw, htb⟩ := one_term hFr (t := _) rfl h538
   rw [sl_add8] at hkp
-  have hal := le_alignSize' 40
+  have hal := le_alignSize 40
   obtain ⟨k1, k2, -, k4⟩ := blk_bd hO' hB.heap.1 (b := ⟨kp.toNat, alignSize 40⟩)
     (hB.heap.2.1.symm.subset (by simp))
   obtain ⟨t, b, bt, ht, rfl, hba, hbz, hTa⟩ := hT

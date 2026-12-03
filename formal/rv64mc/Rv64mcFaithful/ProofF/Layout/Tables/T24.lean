@@ -323,7 +323,7 @@ theorem tailA (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V
   have hnd : (bK ++ bT ++ bS ++ bF ++ [ob]).Nodup :=
     (List.nodup_append.1 (hB.heap.2.1.nodup_iff.1 (canon_nodup hA.1.2.2.1))).1
   have hobl : ob ∈ lv := hin ob (by simp)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hbh := blk_heap hO hA hobl
   refine col_callH hO hP hS hB hi hc (ob := ob) (by simp) (by rw [h10]; omega)
     (by rw [h10]; simp only [Hole.stop]; omega) (by rw [h10]; exact h8)
@@ -355,7 +355,7 @@ theorem tail1 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V
   have hin : ∀ b ∈ bK ++ bT ++ bS ++ bF ++ [ob] ++ c0, b ∈ lv := fun b hb =>
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hbh := blk_heap hO hB.heap.1 hobl
   refine col_call hO hP hS { hB with hsp := h2 } hi hc (o := 0x4f0) (by decide) (by decide) (by decide) h10
     fun r' M' g' lv' bc hB' hF' habi hK => ?_
@@ -382,7 +382,7 @@ theorem tail2 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V
   have hin : ∀ b ∈ bK ++ bT ++ bS ++ bF ++ [ob] ++ c0 ++ c1, b ∈ lv := fun b hb =>
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hbh := blk_heap hO hB.heap.1 hobl
   refine col_call hO hP hS { hB with hsp := h2 } hi hc (o := 0x568) (by decide) (by decide) (by decide) h10
     fun r' M' g' lv' bc hB' hF' habi hK => ?_
@@ -410,7 +410,7 @@ theorem tail3 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V
   have hin : ∀ b ∈ bK ++ bT ++ bS ++ bF ++ [ob] ++ c0 ++ c1 ++ c2, b ∈ lv := fun b hb =>
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hbh := blk_heap hO hB.heap.1 hobl
   refine col_call hO hP hS { hB with hsp := h2 } hi hc (o := 0x580) (by decide) (by decide) (by decide) h10
     fun r' M' g' lv' bc hB' hF' habi hK => ?_
@@ -439,7 +439,7 @@ theorem tail4 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V
   have hin : ∀ b ∈ bK ++ bT ++ bS ++ bF ++ [ob] ++ c0 ++ c1 ++ c2 ++ c3, b ∈ lv := fun b hb =>
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hbh := blk_heap hO hB.heap.1 hobl
   refine col_call hO hP hS { hB with hsp := h2 } hi hc (o := 0xf0) (by decide) (by decide) (by decide) h10
     fun r' M' g' lv' bc hB' hF' habi hK => ?_
@@ -631,7 +631,7 @@ theorem move (hO : Ok V L need) {D : Nat} {r : Reg → Word} {M : MachineState} 
   have hob : ob ∈ bK ++ bT ++ bS ++ bF ++ [ob] ++ c0 ++ c1 ++ c2 ++ c3 ++ c4 := by simp
   have hobl := hin ob hob
   have hbh := blk_heap hO hA hobl
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   -- the blocks other than `ob`
   have hno : ob ∉ bK ++ bT ++ bS ++ bF ++ (c0 ++ c1 ++ c2 ++ c3 ++ c4) := by
     have : (bK ++ bT ++ bS ++ bF ++ ob :: (c0 ++ c1 ++ c2 ++ c3 ++ c4)).Nodup := by
@@ -702,7 +702,7 @@ theorem tailB (hO : OkP V L need) {D P : Nat}
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
   have hbh := blk_heap hO' hA hobl
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hB2 := base_keep hO' hB hf (by decide) (by decide) hcode h2
   have hK2 : KpO V lv 0x580 24 M M2 :=
     ⟨fun o' ho' hw => fw_out hO' hf ho' (by omega), fun c hc a ha => hf a (fw_blk hO' hA hc a (by
@@ -738,7 +738,7 @@ theorem seg5a (hO : Ok V L need) {D : Nat} {r : Reg → Word} {M : MachineState}
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x78
+  have hal := le_alignSize 0x78
   have hx24 : 0x20000000 ≤ (r .x24).toNat ∧ (r .x24).toNat + 0x78 ≤ 0x78000000 := by omega
   have e24 : ∀ o, o < 0x78 → (r .x24 + BitVec.ofNat 64 o).toNat = (r .x24).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)

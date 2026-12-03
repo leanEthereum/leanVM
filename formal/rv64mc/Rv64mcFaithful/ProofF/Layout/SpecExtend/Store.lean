@@ -37,7 +37,7 @@ theorem inBlocks_buf {Pd y : Word} {sz Cp n : Nat} {bufB : List Hole} (hbuf : Bu
   rcases hbuf with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
   · omega
   · refine ⟨b, List.mem_singleton_self _, ?_⟩
-    have := le_alignSize' (sz * Cp)
+    have := le_alignSize (sz * Cp)
     simp only [Hole.Mem, Hole.stop, hba, hbs]; omega
 
 /-- **The stored form's memory and heap**: from the outer state at the form's start (`Mk`, blocks `lv`), the clone's
@@ -81,7 +81,7 @@ theorem store_mem {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {ne
   have hgb := hA.1.1
   have hgt := hA.1.2.1
   have hb0k := hcan.block b0 hb0lv
-  have halg := le_alignSize' (24 * Cp)
+  have halg := le_alignSize (24 * Cp)
   simp only [Hole.stop] at hb0k
   have hlvE : ∀ b ∈ ebsL.flatten, b ∈ lv := fun b hb =>
     hperm.mem_iff.2 (List.mem_append_right _ ((hnd.mem_sdiff_iff).2 ⟨(F.hebs b hb).1, (F.hebs b hb).2.1⟩))
@@ -312,7 +312,7 @@ theorem store_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
   have hb0k := hA.1.2.2.1.block b0 (hperm.mem_iff.2 (by simp))
   have hgb := hA.1.1
   have hgt := hA.1.2.1
-  have halg := le_alignSize' (24 * Cp)
+  have halg := le_alignSize (24 * Cp)
   simp only [Hole.stop] at hb0k
   have hPd8 : Pd.toNat % 8 = 0 := by rw [← hb0a]; exact Nat.mod_eq_zero_of_dvd hb0k.2.1
   have eL : (BitVec.ofNat 64 (fs.length + k)).toNat = fs.length + k := toNat_ofNat_lt' (by omega)

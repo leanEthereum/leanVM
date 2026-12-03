@@ -91,7 +91,7 @@ theorem nores_ou {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
       · have : fs.length = 0 := by omega
         omega
       · have h3 := hheap b (hown b (by rw [hb]; exact List.mem_singleton_self b))
-        have h4 := le_alignSize' (24 * cap)
+        have h4 := le_alignSize (24 * cap)
         simp only [Hole.stop] at h3
         omega
     · have := hheap b (F.hebs b hb).1

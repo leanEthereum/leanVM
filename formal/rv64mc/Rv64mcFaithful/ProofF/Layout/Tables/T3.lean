@@ -76,7 +76,7 @@ theorem store (hO : Ok V L need) {D k : Nat} (hk : k < 12) {r : Reg → Word} {M
   have hob : ob ∈ bF ++ [ob] ++ ebs.flatten ++ bc := by simp
   have hobl := hin ob hob
   have hbh := blk_heap hO hA hobl
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hapart : ∀ b ∈ bF ++ [ob] ++ ebs.flatten ++ bc, b ≠ ob → ∀ y : Word, b.Mem y.toNat →
       ¬ ((r .x22).toNat + 24 * k ≤ y.toNat ∧ y.toNat < (r .x22).toNat + 24 * k + 24) := fun b hb hne y hy hw => by
     have hd := Layout.live_disj hA hobl (hin b hb) (Ne.symm hne)
@@ -132,7 +132,7 @@ theorem colT (hO : Ok V L need) {D P k : Nat} (hk : k < 11) (hP : D + colP ≤ P
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
   have hbh := blk_heap hO hA' hobl
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hk' : k + 1 ≤ 12 := by omega
   refine col_call hO hP hS hB hi hc (o := 0x2c0) (by decide) (by decide) (by decide) h10
     fun r' M' g' lv' bc hB' hF' habi hK => kS r' M' g' lv' ?_
@@ -181,7 +181,7 @@ theorem tailB (hO : OkP V L need) {D P : Nat}
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb)
   have hobl : ob ∈ lv := hin ob (by simp)
   have hbh := blk_heap hO' hA' hobl
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have e12 : kOperands.take (11 + 1) = kOperands := rfl
   rw [e12] at hE
   have hB2 := base_keep hO' hB hf (by decide) (by decide) hcode h2
@@ -223,7 +223,7 @@ theorem seg8 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -256,7 +256,7 @@ theorem seg9 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V 
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -290,7 +290,7 @@ theorem seg10 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)
@@ -323,7 +323,7 @@ theorem seg11a (hO : Ok V L need) {D : Nat} {r : Reg → Word} {M : MachineState
   have hfr := hO.fr
   have h2 := hB.hsp
   have hbh := blk_lo hO hB.heap.1 (hB.heap.2.1.symm.subset (List.mem_append_left _ (by simp)) : ob ∈ lv)
-  have hal := le_alignSize' 0x120
+  have hal := le_alignSize 0x120
   have hx22 : 0x20000000 ≤ (r .x22).toNat ∧ (r .x22).toNat + 0x120 ≤ 0x78000000 := by omega
   have e22 : ∀ o, o < 0x120 → (r .x22 + BitVec.ofNat 64 o).toNat = (r .x22).toNat + o := fun o ho =>
     toNat_add_ofNat (by omega)

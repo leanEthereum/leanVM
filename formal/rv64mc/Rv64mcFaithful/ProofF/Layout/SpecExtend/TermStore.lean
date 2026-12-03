@@ -122,7 +122,7 @@ theorem term_store {env : EnvH} {top : Word} {lv lv'' : List Hole} {Mk Mc : Mach
         rw [hst _ ?_, hwi]
         rcases hnb with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
         · omega
-        · have hle := le_alignSize' (8 * t.1.length)
+        · have hle := le_alignSize (8 * t.1.length)
           exact hob b (hnbl b (by simp)).1 (hnbl b (by simp)).2 _
             ⟨by rw [hy]; omega, by simp only [Hole.stop]; rw [hy]; omega⟩
       have := VecAtH.of_arr (a := q + BitVec.ofNat 64 (40 * ts.length) + BitVec.ofNat 64 GenF.Layouts.VecUsizeE.f0)

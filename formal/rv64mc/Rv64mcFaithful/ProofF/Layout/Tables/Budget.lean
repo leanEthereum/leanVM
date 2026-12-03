@@ -24,7 +24,7 @@ open Rv64mc.ProofF.Shared.Contracts
 /-- **`tables`' budget obligation**: the run's charge at the frozen peaks within `tablesP`. -/
 def TablesBudget : Prop := total tablesCharges ≤ tablesP
 
-set_option maxRecDepth 100000 in
+set_option maxRecDepth 100000 in -- the kernel evaluates the 26 cells' charges
 theorem tablesBudget : TablesBudget := by
   unfold TablesBudget; decide +kernel
 

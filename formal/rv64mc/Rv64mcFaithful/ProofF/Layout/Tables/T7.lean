@@ -301,7 +301,7 @@ theorem allocTerm (hO : Ok V L need) {D s1 : Nat} {B : List Hole} {q1 : Word} {m
   have a40 : alignSize 40 = 40 := by decide
   have hbl1 : (⟨q1.toNat, alignSize (8 * ms.length)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
   have hq1 := blk_heap hO hB.heap.1 hbl1
-  have hal := le_alignSize' (8 * ms.length)
+  have hal := le_alignSize (8 * ms.length)
   simp only at hq1
   refine ⟨hB', hK, ⟨(ms, e), _, _, rfl, rfl, rfl, rfl, termAtH_of hn (by omega) t0 t8 t16 t24 t32 fun j hj => ?_⟩,
     by omega⟩

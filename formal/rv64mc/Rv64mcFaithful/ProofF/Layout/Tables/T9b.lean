@@ -39,44 +39,12 @@ def LX (V : Ent) (D c : Nat) (Ms : MachineState) (bF rest : List Hole) (ptr : Wo
 
 variable {V : Ent} {L : Link} {need : Nat}
 
-/-- A block in use lies in the heap, 8-aligned, at least a header. -/
-theorem blk_bd (hO : Ok V L need) {M : MachineState} {g : LHeap} {lv : List Hole}
-    (hA : AllocAt V.env.alloc M g lv) {b : Hole} (hb : b ∈ lv) :
-    0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ 16 ≤ b.size ∧ b.addr % 8 = 0 := by
-  have hk := hA.1.2.2.1.block b hb
-  have hbot := hA.1.1
-  have htp := hA.1.2.1
-  rw [hO.fx.hae] at hbot htp
-  simp only [AllocEnv.image, Hole.stop, minSize] at hbot htp hk
-  omega
-
-theorem erase_mid {bF R : List Hole} {b : Hole} : ((bF ++ b :: R).erase b).Perm (bF ++ R) := by
-  have := (List.perm_middle (a := b) (l₁ := bF) (l₂ := R)).erase b
-  rwa [List.erase_cons_head] at this
-
-/-- **A plain vector's blocks are its buffer's.** -/
-theorem pvec_buf {α : Type} {sz : Nat} {E : MachineState → Word → α → Prop} {M : MachineState} {a : Word}
-    {xs : List α} {bs : List Hole} (h : PVecAtH sz E M a xs bs) :
-    ∃ (cap : Nat) (ptr : Word), M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 cap ∧
-      M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) = ptr ∧ cap < 2 ^ 64 ∧ ptr.toNat + sz * cap < 2 ^ 64 ∧
-      BufH ptr (sz * cap) bs := by
-  obtain ⟨cap, ptr, buf, ebs, h0, h8, -, -, hlt, hw, hb, hlen, he, rfl⟩ := h
-  have : ebs.flatten = [] := List.flatten_eq_nil_iff.2 fun x hx => by
-    obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 hx
-    exact (he k (by omega) hk).2
-  rw [this, List.append_nil]
-  exact ⟨cap, ptr, h0, h8, hlt, hw, hb⟩
-
 /-- **After term `j`** (the back-edge): its monomial freed, the cursor still at it. -/
 def LN (V : Ent) (D c : Nat) (Ms : MachineState) (bF rest : List Hole) (ptr : Word) (buf : List Hole)
     (ebs : List (List Hole)) (n j : Nat) (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   Base V.env V.sp V.R0 V.m0 V.live V.τ D (bF ++ (ebs.drop (j + 1)).flatten ++ buf ++ rest) r M g lv ∧
     LoopRegs V.sp r ∧ r .x19 = BitVec.ofNat 64 c ∧ r .x21 = ptr ∧ (r .x20).toNat = ptr.toNat + 40 * j + 8 ∧
     (r .x22).toNat = ptr.toNat + 40 * n + 8 ∧ j < n ∧ Kp V lv Ms M
-
-theorem drop_split {ebs : List (List Hole)} {j : Nat} (hj : j < ebs.length) :
-    (ebs.drop j).flatten = ebs[j] ++ (ebs.drop (j + 1)).flatten := by
-  rw [List.drop_eq_getElem_cons hj, List.flatten_cons]
 
 /-- **The terms' facts a step reads**: term `j`'s header words in the terms' buffer, the buffer's block. -/
 theorem term_rd (hO : Ok V L need) {D : Nat} {Ms : MachineState} {bF rest : List Hole} {ptr : Word}
@@ -92,7 +60,7 @@ theorem term_rd (hO : Ok V L need) {D : Nat} {Ms : MachineState} {bF rest : List
   · omega
   have hbl : bb ∈ lv := hB.heap.2.1.symm.subset (by simp)
   obtain ⟨b1, b2, -, b4⟩ := blk_bd hO hB.heap.1 hbl
-  have hal := le_alignSize' (40 * cap)
+  have hal := le_alignSize (40 * cap)
   obtain ⟨ba, bsz⟩ := bb
   simp only at hba hbs b1 b2 b4 hbl
   subst hba hbs
@@ -103,7 +71,6 @@ theorem term_rd (hO : Ok V L need) {D : Nat} {Ms : MachineState} {bF rest : List
     hK.2 _ hbl _ (by simp only [Hole.Mem, Hole.stop]; omega)⟩
   rw [t0, BitVec.toNat_add, h20]; simp only [BitVec.toNat_ofNat]; omega
 
-set_option maxHeartbeats 1000000 in
 -- one executor run of 14 instructions with a call to `deallocate`
 set_option rv_sym.heap true in
 theorem term0 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF rest : List Hole} {ptr : Word} {cap : Nat}
@@ -206,7 +173,6 @@ theorem next0 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF rest : List
   · have hne : j + 1 ≠ n := fun e => hc (BitVec.eq_of_toNat_eq (by rw [he, h22, e]))
     exact kJ _ _ _ _ ⟨{ hB with hsp := rfl }, ⟨⟨rfl, rfl⟩, hLR.2⟩, h19, h21, he, h22, by omega, hK⟩
 
-set_option maxHeartbeats 1000000 in
 -- one executor run of 14 instructions with a call to `deallocate`
 set_option rv_sym.heap true in
 theorem term1 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF rest : List Hole} {ptr : Word} {cap : Nat}
@@ -323,12 +289,6 @@ theorem loop_gen {D c : Nat} {Ms : MachineState} {bF rest : List Hole} {ptr : Wo
   | m + 1, j, r, M, g, lv, hm, hJ => hterm j r M g lv hJ fun r M g lv hN =>
     hnext j r M g lv hN (fun r M g lv hJ' => loop_gen hterm hnext kX m (j + 1) r M g lv (by omega) hJ') kX
 
-theorem buf_blk {ptr : Word} {sz cap : Nat} {buf : List Hole} (h : BufH ptr (sz * cap) buf) (hs : 0 < sz)
-    (hc : cap ≠ 0) : buf = [⟨ptr.toNat, alignSize (sz * cap)⟩] := by
-  rcases h with ⟨h0, -⟩ | ⟨-, ⟨ba, bs⟩, rfl, hba, hbs⟩
-  · exact absurd h0 (Nat.mul_ne_zero (by omega) hc)
-  · simp only at hba hbs; subst hba hbs; rfl
-
 /-- **The second value's terms' loop entered**, from the first value's blocks freed. -/
 theorem ent1 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF b1 : List Hole} {ptr1 : Word}
     {cap1 n1 : Nat} {buf1 : List Hole} {ebs1 : List (List Hole)}
@@ -344,7 +304,7 @@ theorem ent1 (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF b1 : List Ho
   have hbl : (⟨p.toNat, alignSize (40 * cap1)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
   obtain ⟨-, b2, -, -⟩ := blk_bd hO hB.heap.1 hbl
   simp only at b2
-  have hal := le_alignSize' (40 * cap1)
+  have hal := le_alignSize (40 * cap1)
   have t20 : (R .x20).toNat = p.toNat + 8 := by
     rw [hx20, BitVec.toNat_add]; simp only [BitVec.toNat_ofNat]; omega
   refine ⟨base_perm hB (by simpa only [List.drop_zero, List.append_assoc] using
@@ -370,7 +330,6 @@ def LY (V : Ent) (D c : Nat) (Ms : MachineState) (bF b1 : List Hole) (r : Reg �
   Base V.env V.sp V.R0 V.m0 V.live V.τ D (bF ++ b1) r M g lv ∧ LoopRegs V.sp r ∧ r .x19 = BitVec.ofNat 64 c ∧
     Kp V lv Ms M
 
-set_option maxHeartbeats 1000000 in
 -- one executor run of 13 instructions with a call to `deallocate`
 set_option rv_sym.heap true in
 /-- **Labels 1116 to 1128**: the first value's terms' buffer freed. -/
@@ -405,7 +364,7 @@ theorem partB (hO : Ok V L need) {D c : Nat} {Ms : MachineState} {bF b1 : List H
     have hbl : (⟨ptr0.toNat, alignSize (40 * cap0)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (40 * cap0)
+    have hal := le_alignSize (40 * cap0)
     have hsh : (M.getMem (V.sp + 1288#64) <<< 5 + M.getMem (V.sp + 1288#64) <<< 3).toNat = 40 * cap0 := by
       rw [hm0, Drop.VecVecForm.sh53 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -463,7 +422,6 @@ theorem hd_of (_hO : Ok V L need) {D s c : Nat} {Ms : MachineState} {bF : List H
     hB.heap.2.1.symm.subset (List.mem_append_left _ hb), hK.sideSlots hSS, hK.laneTabs hLT,
     fun t h1 h2 => hK.sideTup h2 (hST t h1 h2)⟩
 
-set_option maxHeartbeats 1000000 in
 -- one executor run of 14 instructions with a call to `deallocate`
 set_option rv_sym.heap true in
 /-- **Labels 1152 to 1165**: the second value's terms' buffer freed, to the cell's end. -/
@@ -499,7 +457,7 @@ theorem partC (hO : Ok V L need) {D s c : Nat} {Ms : MachineState} {bF : List Ho
     have hbl : (⟨ptr1.toNat, alignSize (40 * cap1)⟩ : Hole) ∈ lv := hB.heap.2.1.symm.subset (by simp)
     obtain ⟨-, b2, -, -⟩ := blk_bd hO hat hbl
     simp only at b2
-    have hal := le_alignSize' (40 * cap1)
+    have hal := le_alignSize (40 * cap1)
     have hsh : (M.getMem (V.sp + 1312#64) <<< 5 + M.getMem (V.sp + 1312#64) <<< 3).toNat = 40 * cap1 := by
       rw [hm0, Drop.VecVecForm.sh53 (by rw [BitVec.toNat_ofNat]; omega), BitVec.toNat_ofNat]; omega
   · refine Shared.freePre_intro hat hbl ?_ ?_ ?_ ?_
@@ -520,7 +478,6 @@ theorem partC (hO : Ok V L need) {D s c : Nat} {Ms : MachineState} {bF : List Ho
     generalize m1.setMem 2684362760#64 (m1.getMem 2684362760#64 - r1 .x11) = M2 at hB3 hK2 ⊢
     exact k _ _ _ _ (hd_of hO hs hcc hF hSS hLT hST { hB3 with hsp := rfl } hK2 ⟨⟨rfl, rfl⟩, hLR.2⟩ h19)
 
-set_option maxHeartbeats 1000000 in
 -- one executor run of 9 instructions, then the two loops and the frees as lemmas
 set_option rv_sym.heap true in
 theorem gT9b : GT9b := by

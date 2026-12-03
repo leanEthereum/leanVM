@@ -17,13 +17,6 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier Rv64mc.Model
 open Rv64mc.ProofF.Layout (InBlocks VecAtH.move formAtH_move)
 
-/-- The three header words of an element of `sz ≥ 24` bytes, kept with its bytes. -/
-theorem hdr3 {M M' : MachineState} {p : Word} {sz : Nat} (h24 : 24 ≤ sz) (hp : p.toNat + sz < 2 ^ 64)
-    (hk : ∀ y : Word, p.toNat ≤ y.toNat → y.toNat < p.toNat + sz → M'.getMem y = M.getMem y) (o : Nat)
-    (ho : o + 8 ≤ 24) : M'.getMem (p + BitVec.ofNat 64 o) = M.getMem (p + BitVec.ofNat 64 o) := by
-  have e : (p + BitVec.ofNat 64 o).toNat = p.toNat + o := toNat_add_ofNat (by omega)
-  exact hk _ (by omega) (by omega)
-
 theorem formsAtH_move {M M' : MachineState} {a a' : Word} {fs : List Form} {bs : List Hole}
     (h : FormsAtH M a fs bs)
     (h0 : M'.getMem (a' + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = M.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.cap))
@@ -72,7 +65,7 @@ theorem eVecAtH_of_ebuf {M M' : MachineState} {p a : Word} {es : List (Word × W
   obtain ⟨e0, e1⟩ := hel k hk1
   rcases hbuf with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
   · simp only [GenF.Layouts.E.byteSize] at h0; omega
-  have hal := le_alignSize' (GenF.Layouts.E.byteSize * es.length)
+  have hal := le_alignSize (GenF.Layouts.E.byteSize * es.length)
   simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c0, GenF.Layouts.E.c1] at *
   have hpk : (p + BitVec.ofNat 64 (16 * k)).toNat = p.toNat + 16 * k := toNat_add_ofNat (by omega)
   have kw : ∀ o, o < 16 → M'.getMem (p + BitVec.ofNat 64 (16 * k) + BitVec.ofNat 64 o) =
@@ -81,12 +74,6 @@ theorem eVecAtH_of_ebuf {M M' : MachineState} {p a : Word} {es : List (Word × W
       rw [toNat_add_ofNat (by omega), hpk]
     exact hk _ ⟨c, List.mem_singleton_self _, by simp only [Hole.Mem, Hole.stop, hca, hcs]; omega⟩
   exact ⟨(kw 0 (by decide)).trans e0, (kw 8 (by decide)).trans e1⟩
-
-theorem foldl_set_length {α : Type} (xs : List Nat) (i : Nat → Nat) (v : Nat → α) (l : List α) :
-    (xs.foldl (fun pad lane => pad.set (i lane) (v lane)) l).length = l.length := by
-  induction xs generalizing l with
-  | nil => rfl
-  | cons x xs ih => rw [List.foldl_cons, ih, List.length_set]
 
 theorem keccakPadding_length : keccakPaddingRust.length = 92 := by
   unfold keccakPaddingRust

@@ -79,7 +79,7 @@ The lead proved nothing itself; sub-agents got fresh briefs (`scratchpad/run-wl1
 
 `add_scaled`'s `total` takes its callees' contracts (`AffSpecT`, `HaltH`, `MemcpyGH`, `ClmulC`, `GrowOneSpecT 8 40`, `MemmoveGH`, `MemcmpH`); `total_image` discharges each by its image theorem (`alloc_image_c`, `Mem.Closure`, `Field.Clmul.total_image`, `memcmp_image`, `halt_image`). Its loop is `Auto.loopUp` over `Inv` with `iter` (78k heartbeats); the prologue's `len = 0` branch skips three slots, so the epilogue takes `SavedA`, static, code, frame and `HeapK`, not `Core`. Part hypotheses weakened during the wave (internal): `head`'s `ms = [] ∨ MonosAt …`, `insert`/`ins_mid`'s `ptr < 2 ^ 64`, `MidMem`'s no-grow case, `ShiftMem`'s keep clause.
 
-**`tables`** (item 4): cut predicates frozen and fuzzed through T15 (`cc0c7d2930`: entry, `C60`, `C152`, `C203`, `HS`, `HC`, `HD`, `CV`, `CA0`, `CC0`, `CC1`, `CM0`, `CM1`, `CM2`, `HV`, `CP`, `CX`; 36 inputs, every path reached, `reg`/`heap`/`model` mutations caught). T16 to T32 are in progress. `D` (the peak) and the callee contracts stay parameters of `Fx` until L2/L3 freeze them.
+**`tables`** (item 4): cut predicates frozen and fuzzed through T15 (`cc0c7d2930`: entry, `C60`, `C152`, `C203`, `HS`, `HC`, `HD`, `CV`, `CA0`, `CC0`, `CC1`, `CM0`, `CM1`, `CM2`, `HV`, `CP`, `CX`; 36 inputs, every path reached, `reg`/`heap`/`model` mutations caught). T16 to T32 are proved since, with the composition: `wl3-defence.md` section 4. `D` (the peak) and the callee contracts stay parameters of `Fx` until L2/L3 freeze them.
 
 **`BuildLayoutC`**: frozen and reviewed (`review-wl1b-buildlayout-tables.md`, part A, accepted); section 3.1 below is its defence, written after the review (A-1, A-3, A-4, B-2).
 
