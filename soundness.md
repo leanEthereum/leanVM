@@ -4,7 +4,7 @@ leanVM comes with machine-checked proofs. This page says, in one place, what the
 
 Three words are used in one sense each. **Proved**: a Lean theorem whose axioms are `propext`, `Classical.choice` and `Quot.sound`. **Checked**: a test or a script that ran and passed, on the inputs it was given. **Trusted**: neither.
 
-> **Draft.** The two detailed pages this one links to are not on `main` yet. "Status" at the end says which pull request carries each part; those references become paths as the parts merge.
+> **Draft.** The two detailed pages this one links to are not on `main` yet.
 
 ## Three claims, one on top of another
 
@@ -45,10 +45,10 @@ Both routes prove the same sentence about a different object: this `verify` retu
 | Trusted translation | the rustc front end Charon reads MIR from, Charon, Aeneas, and the hax library's models of the standard library | Kraken's parser for assembly text |
 | Trusted semantics | Aeneas's model of safe, sequential Rust | Kraken's model of the instruction set |
 | The compiler | trusted entirely, from source to machine code | not trusted: the proof is about its output |
-| After the compiler | trusted, and not looked at | the assembler, linker and loader are trusted, and their output is checked: a script compares each linked binary with the proved assembly, and the theorem's hypotheses about the loaded program are instantiated on real binaries |
+| After the compiler | trusted, and not looked at | the assembler, linker and loader are trusted, and their output is checked: a validator written in Lean reads each released binary, compares its bytes with the proved assembly, and checks the layout the theorem assumes of the loaded program. That an accepted layout meets the theorem's hypotheses is proved. That the validator decodes the bytes correctly is checked, not proved, so this removes nothing from the trusted base |
 | Weakest link | patches: rewrites of Rust the tools cannot translate. The theorem is about the patched Rust, and tests relate it to the committed Rust | the configuration: a build with vector instructions, another compiler version, or another platform is a different program with no theorem |
-| Reads bytes | no: the theorem takes a Rust key and signature | yes: the entry takes the wire bytes, and parsing is inside what is proved |
-| Detail | `formal/extraction/TCB.md` | `formal/lean_sphincs_asm/TCB.md` |
+| Reads bytes | no: the theorem takes a Rust key and signature | yes: the entry takes the wire bytes, and parsing is inside what is proved. For leanSPHINCS a theorem carries claim 1's unforgeability over to the wire bytes |
+| Detail | `formal/extraction/TCB.md` | `formal/lean_sig_asm/TCB.md` |
 
 The routes share the specification and Lean, and nothing else. Neither implies the other, and nothing relates the Lean translation of the source to the assembly. A defect in one route's trusted base is not a defect in the other's, which is the reason to keep both.
 
@@ -78,7 +78,7 @@ So the assembly route gives the strongest statement about exactly one artifact, 
 
 - leanVM's Rust verifier, prover and guest against their Lean: checked on vectors.
 - Signing and key generation of both schemes, and the encodings' writers.
-- The language bindings' glue around the verifiers.
+- Each language binding's own code around the verifiers. The assembly route proves the two entry points the bindings call for leanSPHINCS, and nothing outside them.
 - Side channels, in any of it.
 - The operating system, the CPU and the toolchains named above as trusted.
 
@@ -86,15 +86,6 @@ So the assembly route gives the strongest statement about exactly one artifact, 
 
 - **Which configuration is the reference.** The assembly route needs one compiler, flag set and target named as the artifact that carries the theorem, and a decision on whether releases are built that way.
 - **Reproducible builds.** The assembly is reproducible from the source by a pinned compiler. The assembler, the linker and the CI image are not pinned.
-- **A guard on statements.** Nothing tells a change to a theorem's statement from a change to its proof. A recorded hash of each end statement, checked in CI, would; so would code owners for `formal/Statement`.
+- **A guard on statements.** The assembly route keeps its end statements in files that hold no proofs. A script (`formal/tools/statement-scan.py`) enforces that, and code owners are required for those files, for what they import and for `formal/Statement`. The source route's theorem files have no such guard. Whether code owners are enough, or each end statement's hash should also be recorded, is open.
 - **Proof repair.** What a change to the Rust or to the compiler costs to re-prove, and what ships when a fix is urgent and the proof is not ready.
 - **Dependencies.** How Mathlib, VCVio and the other Lean libraries are reviewed, and Kraken, hax, Charon and Aeneas on the tools' side.
-
-## Status
-
-| Part | Where | Tracked by |
-| --- | --- | --- |
-| Claim 1 and its limits | `formal/Statement`, `formal/LIMITATIONS.md` | on `main` |
-| The source route and its trusted base | `formal/extraction`, `formal/extraction/TCB.md` | #893, #874 |
-| The assembly route and its trusted base | `formal/elf`, `formal/lean_sphincs_asm`, `formal/lean_sphincs_asm/TCB.md` | #946, #947, #978, #979, #983, #984 (leanSPHINCS, with the trusted-base page for #870); #960 (leanXMSS, to be re-ported onto that layout) |
-| This page | `soundness.md` | #866, #876 |
