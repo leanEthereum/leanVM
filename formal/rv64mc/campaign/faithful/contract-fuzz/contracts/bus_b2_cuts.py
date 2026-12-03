@@ -131,7 +131,8 @@ def gkr_p(layer, plen):
     return total
 
 
-def vbb_p(lo, bc):
+def vbb_parts(lo, bc):
+    """`vbbParts`: `vbbP`'s terms in the order the code spends them."""
     lm, lb = lo['log_memory'], lo['log_bytecode']
     d = VM.bus_layout([0, lm, lb], lo['push'])['depth']
     f0 = ([[[] for _ in range(3)] for _ in lo['tables']], [[0] * 3 for _ in lo['tables']])
@@ -141,12 +142,20 @@ def vbb_p(lo, bc):
     f2 = f1
     for b in lo['pull']:
         f2 = block_step(1, f2, b)
-    return (bus_layout_p(3 + len(lo['push']), 3) + bus_layout_p(3 + len(lo['pull']), 3) +
-            bus_layout_p(len(lo['count']), 0) + align_size(256) + align_size(48) + gkr_p(d, 0) + collect_p(2) +
-            2 * alloc_p(16 * lm) + align_size(96) + align_size(192) + alloc_p(16 * lm) + alloc_p(16 * lb) +
-            sumcheck_p(3, 4) + alloc_p(16 * (lb + 4)) + eq_kernel_p(4) + evaluate_p(bc, lb + 4) + 2 * align_size(48) +
-            align_size(72) + from_elem_forms_p(len(lo['tables']), 3) + side_p(0, 3, d, f0, lo['push']) +
-            side_p(1, 3, d, f1, lo['pull']) + side_p(2, 0, d, f2, lo['count']))
+    return [layouts_p(lo), align_size(256), align_size(48), gkr_p(d, 0), collect_p(2), 2 * alloc_p(16 * lm),
+            align_size(96), align_size(192), alloc_p(16 * lm), alloc_p(16 * lb), sumcheck_p(3, 4),
+            alloc_p(16 * (lb + 4)), eq_kernel_p(4), evaluate_p(bc, lb + 4), 2 * align_size(48), align_size(72),
+            from_elem_forms_p(len(lo['tables']), 3), side_p(0, 3, d, f0, lo['push']), side_p(1, 3, d, f1, lo['pull']),
+            side_p(2, 0, d, f2, lo['count'])]
+
+
+def vbb_p(lo, bc):
+    return sum(vbb_parts(lo, bc))
+
+
+def spent_to(s, k):
+    """`spentTo l bc k`: the first `k` parts."""
+    return sum(s.parts[:k])
 
 
 # ---- the call's state, per frame: the entry's reads and the Model's record ----
@@ -219,7 +228,8 @@ def state_of(cap, f):
             s.err = str(ex)
         if s.ok_read:
             s.R = VM.run(s.lo, s.bc, s.t)
-            s.P = vbb_p(s.lo, s.bc)
+            s.parts = vbb_parts(s.lo, s.bc)
+            s.P = sum(s.parts)
         s.bad_writes = []
         s.reached = collections.Counter()
         CALLS[k] = s

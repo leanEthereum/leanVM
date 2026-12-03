@@ -34,12 +34,25 @@
 -/
 
 import Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Defs
+import Rv64mcFaithful.ProofF.Bus.TryMap.Defs
+import Rv64mcFaithful.ProofF.Bus.Claim.Defs
+import Rv64mcFaithful.ProofF.Bus.Framework.Defs
+import Rv64mcFaithful.ProofF.Bus.Selectors.Defs
+import Rv64mcFaithful.ProofF.Bus.Shifted.Defs
 
 namespace Rv64mc.ProofF.Bus.VerifyBusBalance
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared Rv64mc.ProofF.Bus.Pending
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Bus.BusLayout (busLayoutP)
+open Rv64mc.ProofF.Bytecode.Evaluate (evaluateP EvaluatePre)
+open Rv64mc.ProofF.Bus.FromElemForms (fromElemFormsP FromElemFormsPre)
+open Rv64mc.ProofF.Bus.TryMap (TryMapPre)
+open Rv64mc.ProofF.Bus.Claim (ClaimPre)
+open Rv64mc.ProofF.Bus.Framework (FrameworkPre)
+open Rv64mc.ProofF.Bus.Selectors (SelectorsPre)
+open Rv64mc.ProofF.Bus.Shifted (ShiftedPre)
+open Rv64mc.ProofF.Layout.FormEval (FormEvalPre)
 
 /-! ## The Model's stages -/
 
@@ -158,6 +171,159 @@ def layoutsP (l : Model.LayoutRust) : Nat :=
 def VbbPSplit (l : Model.LayoutRust) (bc : Model.BytecodeRust) : Prop :=
   layoutsP l + alignSize (16 * GenF.Layouts.E.byteSize) + alignSize (3 * GenF.Layouts.E.byteSize) +
     gkrP (busDepth l) 0 ≤ vbbP l bc
+
+/-! ## The Model's stages after the GKR -/
+
+/-- Up to label 2121: the GKR and, checked, `count ≠ 0`: the weights, `beta`, the count, the point, the tree
+values. -/
+def memRun (l : Model.LayoutRust) : Model.TM (List E × E × E × List E × List E) := do
+  let (w, b) ← wtsRun l
+  let (ct, pt, tv) ← Model.verifyGkrRust (busDepth l)
+  Model.TM.whenChecked (Model.TM.require (ct ≠ 0))
+  Pure.pure (w, b, ct, pt, tv)
+
+/-- **The Model's values from label 2208 on**: the weights, `beta`, the count, the point, the tree values, `memory`,
+`memory_final`, `bytecode_final`. -/
+structure Mid where
+  w : List E
+  b : E
+  ct : E
+  pt : List E
+  tv : List E
+  mem : List E
+  mf : E
+  bf : E
+
+/-- Up to label 2208: `memory`, `memory_final`, `bytecode_final`. -/
+def finRun (l : Model.LayoutRust) : Model.TM Mid := do
+  let (w, b, ct, pt, tv) ← memRun l
+  let mem ← Model.TM.nextScalars 2
+  let mf ← Model.TM.nextScalar
+  let bf ← Model.TM.nextScalar
+  Pure.pure ⟨w, b, ct, pt, tv, mem, mf, bf⟩
+
+/-- The four claims. -/
+def Mid.claims (l : Model.LayoutRust) (M : Mid) : List ColumnClaim :=
+  ([0, 1].map fun c => (⟨c, M.pt.take l.logMemory, M.mem.getD c 0⟩ : ColumnClaim)) ++
+    [⟨2, M.pt.take l.logMemory, M.mf⟩, ⟨3, M.pt.take l.logBytecode, M.bf⟩]
+
+/-- `memory_index`. -/
+def Mid.mi (l : Model.LayoutRust) (M : Mid) : E := Model.indexMleRust (M.pt.take l.logMemory)
+
+/-- `bytecode_index`. -/
+def Mid.bi (l : Model.LayoutRust) (M : Mid) : E := Model.indexMleRust (M.pt.take l.logBytecode)
+
+/-- Up to label 2328: `bytecode_share`. -/
+def shareRun (l : Model.LayoutRust) : Model.TM (Mid × E) := do
+  let M ← finRun l
+  let sh ← Model.TM.nextScalar
+  Pure.pure (M, sh)
+
+/-- **The Model's values from label 2403 on**: `Mid`, `bytecode_share`, the bytecode sumcheck's point and claim,
+`bytecode_value`. -/
+structure Bcv where
+  mid : Mid
+  sh : E
+  slot : List E
+  claim : E
+  bv : E
+
+/-- Up to label 2403: the bytecode sumcheck and `bytecode_value`. -/
+def bvRun (l : Model.LayoutRust) : Model.TM Bcv := do
+  let (M, sh) ← shareRun l
+  let (slot, claim) ← Model.TM.sumcheck sh 3 (List.replicate 4 none)
+  let bv ← Model.TM.nextScalar
+  Pure.pure ⟨M, sh, slot, claim, bv⟩
+
+/-- `bytecode_point`. -/
+def Bcv.bpoint (l : Model.LayoutRust) (V : Bcv) : List E := V.mid.pt.take l.logBytecode ++ V.slot
+
+/-- Up to label 2668: the bytecode checks, where checked. -/
+def chkdRun (l : Model.LayoutRust) (bc : Model.BytecodeRust) : Model.TM Bcv := do
+  let V ← bvRun l
+  Model.TM.whenChecked (do
+    let d ← Model.TM.ofOption (Model.dotRust (Model.eqKernelRust V.slot) V.mid.w)
+    Model.TM.require (V.claim = d * V.bv)
+    let v ← Model.TM.ofOption (Model.evaluateRust bc (V.bpoint l))
+    Model.TM.require (v = V.bv))
+  Pure.pure V
+
+/-- The push side's fingerprints. -/
+def Bcv.fp0 (l : Model.LayoutRust) (V : Bcv) : Option (List E) :=
+  Model.frameworkRust V.mid.w V.mid.mem (V.mid.mi l) (V.mid.bi l) V.sh (Model.gpowRust 0) 1 1
+
+/-- The pull side's fingerprints. -/
+def Bcv.fp1 (l : Model.LayoutRust) (V : Bcv) : Option (List E) :=
+  Model.frameworkRust V.mid.w V.mid.mem (V.mid.mi l) (V.mid.bi l) V.sh
+    (Model.gpowRust ((1#64 <<< (l.logBytecode % 64)) - 1#64)) V.mid.mf V.mid.bf
+
+/-- The framework's rows. -/
+abbrev fwRows (l : Model.LayoutRust) : List Nat := [0, l.logMemory, l.logBytecode]
+
+/-- Side `k`'s blocks: push, pull, count. -/
+def sideBlocks (l : Model.LayoutRust) : Nat → List BusBlock
+  | 0 => l.push
+  | 1 => l.pull
+  | _ => l.count
+
+/-- **Side `k`'s arguments** (`sideRust`'s): its blocks, its layout, its fingerprints, its weights, its `beta`. -/
+def sideArgs (l : Model.LayoutRust) (w : List E) (b : E) (fp0 fp1 : List E) :
+    Nat → List BusBlock × Model.BusLayoutRust × List E × List E × E
+  | 0 => (l.push, Model.busLayoutRust (fwRows l) l.push, fp0, w, b)
+  | 1 => (l.pull, Model.busLayoutRust (fwRows l) l.pull, fp1, w, b)
+  | _ => (l.count, Model.busLayoutRust [] l.count, [], [1], 0)
+
+/-- The forms before the sides: three empty forms a table. -/
+def forms0 (l : Model.LayoutRust) : List (List Form) := List.replicate l.tables.length (List.replicate 3 ({} : Form))
+
+/-- **The forms and their terms' capacities before side `k`** (`blockStep` over the blocks of the sides before). -/
+def fcAt (l : Model.LayoutRust) (k : Nat) : List (List Form) × List (List Nat) :=
+  (List.range k).foldl (fun fc s => (sideBlocks l s).foldl (blockStep s) fc)
+    (forms0 l, List.replicate l.tables.length (List.replicate 3 0))
+
+/-- **The forms and the totals after `k` sides.** -/
+def sidesTo (l : Model.LayoutRust) (pt tv w : List E) (b : E) (fp0 fp1 : List E) :
+    Nat → Option (List (List Form) × List E)
+  | 0 => some (forms0 l, [])
+  | k + 1 => do
+    let (f, ts) ← sidesTo l pt tv w b fp0 fp1 k
+    let (bl, L, fp, sw, sb) := sideArgs l w b fp0 fp1 k
+    let (f', tot) ← Model.sideRust l.tables pt tv f k bl L fp sw sb
+    Pure.pure (f', ts ++ [tot])
+
+/-- **A side's selectors and known part.** -/
+structure SideVals where
+  fsel : List E
+  tsel : List E
+  known : E
+
+/-- A side's selectors and known part, as `sideRust` computes them. -/
+def sideVals (pt : List E) (L : Model.BusLayoutRust) (fp : List E) (sb : E) : Option SideVals := do
+  let fsel ← L.framework.mapM (·.eqAbove pt)
+  let tsel ← L.tables.mapM (·.eqAbove pt)
+  let known ← Model.dotRust fsel (fp.map (sb + ·))
+  Pure.pure ⟨fsel, tsel, known⟩
+
+/-- **The block loop after `j` blocks** of side `k` from the forms `f`: the forms and the partial total. -/
+def blocksTo (l : Model.LayoutRust) (pt : List E) (k : Nat) (sw : List E) (sb : E) (S : SideVals) (bl : List BusBlock)
+    (f : List (List Form)) (j : Nat) : List (List Form) × E :=
+  ((S.tsel.zip bl).take j).foldl (Model.sideStepRust l.tables pt k sw sb) (f, 0)
+
+/-- **`vbbP`'s parts** in the order the code spends them: the layouts, the weights, the values, the GKR, `memory`,
+the memory points, the claims, the points, the bytecode sumcheck, `bytecode_point`, the checks, the fingerprints, the
+forms' row and rows, the three sides. -/
+def vbbParts (l : Model.LayoutRust) (bc : Model.BytecodeRust) : List Nat :=
+  let d := busDepth l
+  let e := GenF.Layouts.E.byteSize
+  [layoutsP l, alignSize (16 * e), alignSize (3 * e), gkrP d 0, collectP 2, 2 * allocP (e * l.logMemory),
+    alignSize (2 * GenF.Layouts.ColumnClaim.byteSize), alignSize (4 * GenF.Layouts.ColumnClaim.byteSize),
+    allocP (e * l.logMemory), allocP (e * l.logBytecode), sumcheckP 3 4, allocP (e * (l.logBytecode + 4)),
+    eqKernelP 4, evaluateP bc (l.logBytecode + 4), 2 * alignSize (3 * e), alignSize (3 * GenF.Layouts.Form.byteSize),
+    fromElemFormsP l.tables.length 3, sideP 0 3 d (fcAt l 0) l.push, sideP 1 3 d (fcAt l 1) l.pull,
+    sideP 2 0 d (fcAt l 2) l.count]
+
+/-- The first `k` parts. -/
+def spentTo (l : Model.LayoutRust) (bc : Model.BytecodeRust) (k : Nat) : Nat := ((vbbParts l bc).take k).sum
 
 /-! ## The cuts -/
 
