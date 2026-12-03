@@ -8,11 +8,12 @@
 
   ## Main results
 
-  * `busLayout_image`, `columnClaims_image`
+  * `busLayout_image`, `columnClaims_image`, `sides_image`
 -/
 
 import Rv64mcFaithful.ProofF.Drop.DropGlueBusLayout
 import Rv64mcFaithful.ProofF.Drop.DropGlueVecColumnClaim
+import Rv64mcFaithful.ProofF.Drop.DropGlueSides
 import Rv64mc.GenF.Link.Core
 import Rv64mc.GenF.Needs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
@@ -38,6 +39,16 @@ theorem columnClaims_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need
     (GenF.Core.Ptr.DropGlueVecColumnClaim.wf.d_ALLOCATOR.trans rfl)
     (Rv64mc.ProofF.Alloc.Deallocate.total_image env le_rfl) live own τ).mono_need hn
 
+/-- **`drop_glue::<Enumerate<IntoIter<Side, 3>>>` of the faithful image never stops and frees the remaining
+tuples' buffers.** -/
+theorem sides_image (env : EnvH) (hae : env.alloc = AllocEnv.image) {need : Nat}
+    (hn : GenF.Needs.Core.Ptr.DropGlueEnumerateIntoIteHf1b15719 ≤ need) :
+    DropSidesC env (liftProg GenF.fns) GenF.Idx.Core.Ptr.DropGlueEnumerateIntoIteHf1b15719 need := fun live own τ =>
+  (Sides.total hae GenF.Core.Ptr.DropGlueEnumerateIntoIteHf1b15719.tmpl_eq
+    GenF.Core.Ptr.DropGlueEnumerateIntoIteHf1b15719.wf
+    (GenF.Core.Ptr.DropGlueEnumerateIntoIteHf1b15719.wf.d_ALLOCATOR.trans rfl)
+    (Rv64mc.ProofF.Alloc.Deallocate.total_image env le_rfl) live own τ).mono_need hn
+
 end Rv64mc.ProofF.Drop.Bus
 
 /--
@@ -51,3 +62,9 @@ info: 'Rv64mc.ProofF.Drop.Bus.columnClaims_image' depends on axioms: [propext, C
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Rv64mc.ProofF.Drop.Bus.columnClaims_image
+
+/--
+info: 'Rv64mc.ProofF.Drop.Bus.sides_image' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Drop.Bus.sides_image
