@@ -41,6 +41,16 @@ Five contracts T3 owns and no earlier wave froze (`status.md` had them `todo`): 
 - Capture negative controls on `chain4-rate1` and `hint-rate4` (`--mutate <m> --seed 935`, `run_capture_t3_mut_<m>_935.log`): `t3-box-size` 2 of 2 box calls fail; `t3-clone-cap0` 4 of 4 clone calls; `t3-fromelem-one` 2 of 2 `from_elem` calls; `t3-frob-short` 30 of 32 `frobenius_8` calls (the two passes are `p = 0`). Each rc 1, no other contract failing.
 - `HdrAtN` is a window: the 48 bytes 8-aligned on the caller's stack below `0xc0000000` or inside a block in use (heap, inside `inWindow`'s range). `EVecAtH`'s empty rule: a capacity-0 `Vec` owns no block and its pointer is unconstrained; the drop tests the capacity before freeing (labels 8 and 19), so a dangling pointer is never read.
 
+## Transcript step lemmas for B, K, W (`Shared/Lemmas/TranscriptStep.lean`)
+
+**What.** Track B's request (via the coordinator): projections of `TranscriptAtH`'s fields and memory-level step lemmas for an inlined `next_scalar` and `sample`, shared by B, K and W. `NextScalar/Defs.lean`'s `base`, `base_lt`, `run_some`, `run_none`, `sponge0`, `ground_word`, `elem`, `stream_none` moved there unchanged (re-exported from `Defs` by `export`, so `NextScalar.*` and `GrindCheck` build unchanged). New: `base_lt'`, `base_four`, `base_ne`, `run_grounded`, `sample_run`; `nextScalar_cursor`, `nextScalar_duplex`, `nextScalar_noDuplex`, `nextScalar_push`, `nextScalar_exhausted`, `slot_addr`; `TranscriptAtH.ground_cases`, `.lane`, `.slot`, `.count`, `.streamLen`, `.of_inside`, `.setCursor`, `.push`, `.clearGround`, `.of_duplex`, `.sample_take`, `.take_none`, `.sample_squeeze`; `layout_offsets`.
+
+**Why literal offsets.** Statements over sums of `GenF.Layouts` names did not rewrite against the executor's `a + 320#64` (only `exact` by defeq matched), so the statements use the executor's literals; `layout_offsets` (by `decide`) pins each literal to its layout sum, so a layout change breaks the build. `samples` needs no lemma of its own: `sample_run` has the shape `Model.samples_snoc` appends.
+
+**Caveats for callers.** `hbs` (the proof's blocks apart from the transcript) is in `Nat` form, as `Fx.bsa`; from `TranscPre`'s `Apart (ofNat b.addr) …` a caller converts with `b.addr < 2^64`. Merged `{t with a := …, b := …}` next states are defeq to nested ones (`exact`/`show`).
+
+**Evidence.** By the sub-agent: `lake build Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep` rc 0; `lake build Rv64mcFaithful.ProofF.Transcript.NextScalarImage Rv64mcFaithful.ProofF.Transcript.GrindCheckImage` rc 0; no heartbeat raise; every theorem pinned (most to `[propext, Quot.sound]`, `layout_offsets` to none).
+
 ## Not done / open
 
 (filled in as the wave goes)
