@@ -1,6 +1,7 @@
 #!/bin/sh
 # Prove a packaged tarball works as a dependency: a fresh project fetches it with
-# `zig fetch --save`, imports the `lean_pq` module, and runs the README example.
+# `zig fetch --save`, imports the `lean_pq` module, and runs the README example. With
+# LEAN_PQ_CONSUMER_OUT set, it also copies the consumer it runs to that path.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -44,5 +45,6 @@ sed -n '/^## Example$/,/^## /p' "$readme" | sed -n '/^```zig$/,/^```$/p' | sed '
 test -s src/main.zig
 
 zig build -Doptimize=ReleaseSafe
+if [ -n "${LEAN_PQ_CONSUMER_OUT:-}" ]; then cp zig-out/bin/consumer "$LEAN_PQ_CONSUMER_OUT"; fi
 ./zig-out/bin/consumer
 echo "consumer built and ran against $(basename -- "$tarball")"

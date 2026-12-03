@@ -15,11 +15,21 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - formal/lean_sig_asm/rustc/**
-      - formal/elf/Elf/Binary/**
-      - formal/elf/Elf/X64/BinaryBridge.lean
-      - formal/elf/Elf/Arm/BinaryBridge.lean
-      - formal/lean_sig_asm/SphincsAsm/Statement/Binary*.lean
+      - formal/elf/lakefile.toml
+      - formal/elf/lake-manifest.json
+      - formal/elf/lean-toolchain
+      - formal/elf/Elf/**
+      - formal/lean_sig_asm/lakefile.toml
+      - formal/lean_sig_asm/lake-manifest.json
+      - formal/lean_sig_asm/lean-toolchain
+      - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/NativeRustc*/Code/**
       - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/lean_sig_asm/run/assert-proved-entry.sh
+      - formal/lean_sig_asm/run/capture_live_snapshot.py
+      - formal/lean_sig_asm/run/linked_layout.py
+      - formal/Statement/**
+      - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
   pull_request:
@@ -33,11 +43,21 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - formal/lean_sig_asm/rustc/**
-      - formal/elf/Elf/Binary/**
-      - formal/elf/Elf/X64/BinaryBridge.lean
-      - formal/elf/Elf/Arm/BinaryBridge.lean
-      - formal/lean_sig_asm/SphincsAsm/Statement/Binary*.lean
+      - formal/elf/lakefile.toml
+      - formal/elf/lake-manifest.json
+      - formal/elf/lean-toolchain
+      - formal/elf/Elf/**
+      - formal/lean_sig_asm/lakefile.toml
+      - formal/lean_sig_asm/lake-manifest.json
+      - formal/lean_sig_asm/lean-toolchain
+      - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/NativeRustc*/Code/**
       - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
+      - formal/lean_sig_asm/run/assert-proved-entry.sh
+      - formal/lean_sig_asm/run/capture_live_snapshot.py
+      - formal/lean_sig_asm/run/linked_layout.py
+      - formal/Statement/**
+      - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
@@ -45,6 +65,16 @@ on:
 
 permissions:
   contents: read
+
+# Each Linux job that links a library or a program holding the proved leanSPHINCS code checks it
+# with the linked-ELF checker of its architecture (strict: no relaxed form is accepted), in the
+# wrapper mode of the binary: the native library holds both wrappers, the Python and Node.js
+# extensions only `sphincs_verify_bool`, and the Go, Nim and Zig programs only
+# `sphincs_verify_checked`. A job that runs the binary also runs it under assert-proved-entry.sh,
+# which fails unless the run enters the proved code. Both read the checkers from CHECKERS.
+env:
+  CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
+  ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -133,13 +163,36 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
+          path: ${{ env.CHECKERS }}
+
+      - name: Install gdb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
 
       - name: Check verified leanSPHINCS ELF (native .so, pure Lean)
         run: |
           cargo build --release -p lean-pq-native
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" target/release/liblean_pq_native.so
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-x64" target/release/liblean_pq_native.so
+        working-directory: bindings
+
+      # Signs and verifies through the library's C ABI, which calls sphincs_verify_checked.
+      - name: Check a run of the native .so enters the proved code
+        run: |
+          cat > "$RUNNER_TEMP/native-smoke.py" <<'EOF'
+          import ctypes, sys
+          lib = ctypes.CDLL(sys.argv[1])
+          class Buffer(ctypes.Structure):
+              _fields_ = [("data", ctypes.POINTER(ctypes.c_uint8)), ("len", ctypes.c_size_t)]
+          key, public_key, signature = ctypes.c_void_p(), Buffer(), Buffer()
+          message = bytes([0x42]) * 32
+          assert lib.lpq_sphincs_secret_key_from_seed(bytes(32), 32, ctypes.byref(key)) == 0
+          assert lib.lpq_sphincs_secret_key_public_key(key, ctypes.byref(public_key)) == 0
+          assert lib.lpq_sphincs_secret_key_sign(key, message, 32, ctypes.byref(signature)) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 32, signature.data, signature.len) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(32), 32, signature.data, signature.len) == 1
+          EOF
+          so="$PWD/target/release/liblean_pq_native.so"
+          "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
         working-directory: bindings
 
       - name: Lint Rust bindings
@@ -200,14 +253,19 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
+          path: ${{ env.CHECKERS }}
+
+      - name: Install gdb
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
 
       - name: Check verified leanSPHINCS ELF (Python .so, pure Lean)
         if: runner.os == 'Linux'
         run: |
-          so=$(uv run --extra dev python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool "$so"
+          so=$(.venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-x64" --wrappers bool "$so"
+          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))'
         working-directory: bindings/python
 
       - name: Check type stubs match runtime
@@ -216,6 +274,7 @@ jobs:
 
   java:
     name: Java 25
+    needs: elf-verifier
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -248,6 +307,17 @@ jobs:
       # fresh modular consumer of io.github.crate-crypto:lean-pq without lean.pq.native.path.
       - name: Run a Maven consumer of the Java bindings
         run: sh bindings/java/scripts/consumer-smoke.sh
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ env.CHECKERS }}
+
+      # The jar bundles bindings/target/release/liblean_pq_native.so as it is (build.gradle.kts).
+      - name: Check verified leanSPHINCS ELF (bundled .so, pure Lean)
+        run: |
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
 
   # The release's Windows build: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships,
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
@@ -283,6 +353,7 @@ jobs:
 
   dotnet:
     name: .NET 10
+    needs: elf-verifier
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -311,6 +382,17 @@ jobs:
       # consumer of Ethereum.LeanPq without LEAN_PQ_NATIVE_PATH.
       - name: Run a NuGet consumer of the .NET bindings
         run: sh bindings/dotnet/scripts/consumer-smoke.sh
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ env.CHECKERS }}
+
+      # The package bundles bindings/target/release/liblean_pq_native.so as it is (Ethereum.LeanPq.csproj).
+      - name: Check verified leanSPHINCS ELF (bundled .so, pure Lean)
+        run: |
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
 
   # The tests against the host (MSVC) build, then a fresh consumer loading the release's Windows
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
@@ -377,12 +459,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
+          path: ${{ env.CHECKERS }}
+
+      - name: Install gdb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
 
       - name: Check verified leanSPHINCS ELF (Node .node, pure Lean)
         run: |
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
+          "$ASSERT_PROVED_ENTRY" --wrappers bool lean_pq_node.linux-x64-gnu.node -- node -e '
+            const lpq = require("./index.js")
+            ;(async () => {
+              const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
+              const message = Buffer.alloc(32)
+              lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
+            })().catch((error) => { console.error(error); process.exit(1) })'
         working-directory: bindings/node
 
       # napi generates index.js, index.d.ts and the per-platform npm/ packages; they must be committed.
@@ -473,7 +565,7 @@ jobs:
 
   zig:
     name: Zig / ${{ matrix.platform.name }}
-    needs: native
+    needs: [native, elf-verifier]
     strategy:
       fail-fast: false
       matrix:
@@ -481,6 +573,11 @@ jobs:
           - name: Linux x86_64
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
+            checker: x64
+          - name: Linux aarch64
+            runner: ubuntu-24.04-arm
+            bundle_dir: aarch64-linux-gnu
+            checker: arm
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
@@ -501,14 +598,46 @@ jobs:
         run: zig build test -Dnative-dir="$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}"
         working-directory: bindings/zig
 
+      - if: runner.os == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ env.CHECKERS }}
+
+      - name: Install gdb
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+
+      # Checks and runs the ReleaseSafe test binary, the mode consumer-smoke.sh builds in. On x86_64
+      # the Debug one links with Zig's own linker, whose GOT has no PT_GNU_RELRO, so the checker
+      # rejects it.
+      - name: Check the ReleaseSafe test binary holds and enters the proved code
+        if: runner.os == 'Linux'
+        run: |
+          cache="$RUNNER_TEMP/zig-release-test"
+          zig build test -Doptimize=ReleaseSafe --cache-dir "$cache" -Dnative-dir="$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}"
+          find "$cache/o" -type f -name test -perm -u+x > "$RUNNER_TEMP/zig-tests"
+          test "$(wc -l < "$RUNNER_TEMP/zig-tests")" -eq 1
+          test_binary=$(cat "$RUNNER_TEMP/zig-tests")
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$test_binary"
+          "$ASSERT_PROVED_ENTRY" --wrappers checked "$test_binary" -- "$test_binary"
+        working-directory: bindings/zig
+
       - name: Package and consume the Zig release tarball
         run: |
           sh bindings/zig/scripts/package.sh 0.0.0 native "$RUNNER_TEMP/lean-pq-zig.tar.gz"
-          sh bindings/zig/scripts/consumer-smoke.sh "$RUNNER_TEMP/lean-pq-zig.tar.gz"
+          LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/zig-consumer" sh bindings/zig/scripts/consumer-smoke.sh "$RUNNER_TEMP/lean-pq-zig.tar.gz"
+
+      - name: Check the consumer holds and enters the proved code
+        if: runner.os == 'Linux'
+        run: |
+          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
 
   nim:
     name: Nim / ${{ matrix.platform.name }}
-    needs: native
+    needs: [native, elf-verifier]
     strategy:
       fail-fast: false
       matrix:
@@ -516,6 +645,11 @@ jobs:
           - name: Linux x86_64
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
+            checker: x64
+          - name: Linux aarch64
+            runner: ubuntu-24.04-arm
+            bundle_dir: aarch64-linux-gnu
+            checker: arm
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
@@ -544,6 +678,25 @@ jobs:
         run: nimble test -y
         working-directory: bindings/nim
 
+      - if: runner.os == 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: check-linked-elf-bins
+          path: ${{ env.CHECKERS }}
+
+      - name: Install gdb
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+
+      # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
+      - name: Check the test binary holds and enters the proved code
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked nimcache/test_lean_pq
+          "$ASSERT_PROVED_ENTRY" --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
+        working-directory: bindings/nim
+
       - name: Package and consume the Nimble package
         run: |
           sh bindings/nim/scripts/stage-release.sh bindings/nim/native "$RUNNER_TEMP/nim-package"
@@ -552,7 +705,13 @@ jobs:
           no_rust_path=$(printf '%s\n' "$PATH" | tr ':' '\n' | while IFS= read -r dir; do
             [ -x "$dir/cargo" ] || [ -x "$dir/rustc" ] || [ -x "$dir/rustup" ] || printf '%s\n' "$dir"
           done | paste -sd: -)
-          PATH=$no_rust_path sh bindings/nim/scripts/consumer-smoke.sh "$RUNNER_TEMP/nim-package" 0.0.0
+          PATH=$no_rust_path LEAN_PQ_CONSUMER_OUT="$RUNNER_TEMP/nim-consumer" sh bindings/nim/scripts/consumer-smoke.sh "$RUNNER_TEMP/nim-package" 0.0.0
+
+      - name: Check the consumer holds and enters the proved code
+        if: runner.os == 'Linux'
+        run: |
+          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$RUNNER_TEMP/nim-consumer"
+          "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
 
   go:
     name: Go cgo / ${{ matrix.platform.name }}
@@ -565,6 +724,8 @@ jobs:
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
             go_dir: linux_amd64
+            checker: x64
+            test_binary: /tmp/leanpq-amd64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
           # go.mod's version is the oldest supported; the newest Go checks cgo linker inputs further.
           - name: Linux amd64 / latest Go
@@ -572,12 +733,17 @@ jobs:
             bundle_dir: x86_64-linux-gnu
             go_dir: linux_amd64
             go_version: stable
+            checker: x64
+            test_binary: /tmp/leanpq-amd64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
+          # cgo links with the runner's gcc.
           - name: Linux arm64
-            runner: ubuntu-latest
+            runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
             go_dir: linux_arm64
-            go_test_command: CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC="zig cc -target aarch64-linux-gnu" go test -c -o /tmp/leanpq-arm64.test .
+            checker: arm
+            test_binary: /tmp/leanpq-arm64.test
+            go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64.test . && /tmp/leanpq-arm64.test
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
@@ -611,34 +777,26 @@ jobs:
           go-version-file: bindings/go/go.mod
           cache-dependency-path: bindings/go/go.mod
 
-      - if: matrix.platform.go_dir == 'linux_arm64'
-        uses: mlugg/setup-zig@v2
-        with:
-          version: 0.15.2
-
       - name: Test Go bindings
         run: ${{ matrix.platform.go_test_command }}
         working-directory: bindings/go
 
-      - if: matrix.platform.go_dir == 'linux_amd64' || matrix.platform.go_dir == 'linux_arm64'
+      - if: runner.os == 'Linux'
         uses: actions/download-artifact@v4
         with:
           name: check-linked-elf-bins
-          path: ${{ runner.temp }}/elf-verifiers
+          path: ${{ env.CHECKERS }}
 
-      - name: Check verified leanSPHINCS ELF (Linux amd64, pure Lean)
-        if: matrix.platform.go_dir == 'linux_amd64'
-        run: |
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64"
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-x64" /tmp/leanpq-amd64.test
-        working-directory: bindings/go
+      - name: Install gdb
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
 
-      - name: Check verified leanSPHINCS ELF (Linux arm64, pure Lean)
-        if: matrix.platform.go_dir == 'linux_arm64'
+      - name: Check the test binary holds and enters the proved code
+        if: runner.os == 'Linux'
         run: |
-          python3 ../../formal/lean_sig_asm/run/check-linked-elf.py --arch aarch64 --allow-aarch64-adrp-relax /tmp/leanpq-arm64.test
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu libc6-dev-arm64-cross
-          CGO_ENABLED=1 GOOS=linux GOARCH=arm64 CC=aarch64-linux-gnu-gcc go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64-gnu.test .
-          chmod +x "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm"
-          "$RUNNER_TEMP/elf-verifiers/check-linked-elf-arm" /tmp/leanpq-arm64-gnu.test
+          chmod +x "$CHECKERS"/check-linked-elf-*
+          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$TEST_BINARY"
+          "$ASSERT_PROVED_ENTRY" --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Sphincs
+        env:
+          TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
