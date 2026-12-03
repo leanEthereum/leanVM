@@ -21,18 +21,6 @@ namespace SphincsAsm.Statement.BinaryArm
 open NativeRustc NativeRustcArm NativeRustcArm.BinaryBridge
 open SphincsAsm.Statement SphincsAsm.Statement.Arm
 
-/-- Unreachable Rust panic stubs and panic-location structs permitted to remain external in
-AArch64 code sections. Never includes any internal branch label, verified function, or verified
-`.rodata` table. -/
-def sphincsArmDeadLabels : List Kraken.Label :=
-  [ "_RNvNtCs8l20omZJ7ql_4core9panicking9panic_fmt",
-    "_RNvNtNtCs8l20omZJ7ql_4core5slice5index16slice_index_fail",
-    ".Lanon.a3eab490d7bb79746d86208fa5d3786c.12",
-    ".Lanon.a3eab490d7bb79746d86208fa5d3786c.13",
-    ".Lanon.a3eab490d7bb79746d86208fa5d3786c.15",
-    ".Lanon.a3eab490d7bb79746d86208fa5d3786c.16",
-    ".Lanon.bee145f0cb2eac5728ff95be1b200579.4" ]
-
 /-- Which bindings wrappers to include in the linked AArch64 ELF specification. -/
 inductive WrapperMode where
   | none
@@ -68,7 +56,7 @@ def sphincsArmElfSpecFor (mode : WrapperMode) : ArmElfSpec where
       | .checked => [ Sphincs.SphincsVerify.entryLabel, Wrapper.Checked.entryLabel ]
       | .all => [ Sphincs.SphincsVerify.entryLabel, Wrapper.Bool.entryLabel, Wrapper.Checked.entryLabel ]
     base ++ base.map (fun s => "__leanvm_proved_" ++ s)
-  allowExt := fun l => sphincsArmDeadLabels.contains l
+  allowExt := fun l => NativeRustcArm.deadLabels.contains l
 
 /-- Binary ELF64 specification for AArch64 `sphincs_verify` (and optionally both bindings wrappers). -/
 def sphincsArmElfSpec (withWrappers : Bool := true) : ArmElfSpec :=

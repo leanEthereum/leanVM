@@ -21,12 +21,6 @@ namespace SphincsAsm.Statement.BinaryX64
 open NativeRustc NativeRustcX64 NativeRustcX64.BinaryBridge
 open LeanVM.Protocol.KeccakHash SphincsAsm.Statement SphincsAsm.Statement.X64
 
-/-- Unreachable Rust panic stubs permitted to remain external in x86-64 code sections.
-Never includes any internal branch label, verified function, `.rodata` table, or GOT slot. -/
-def sphincsX64DeadLabels : List Kraken.Label :=
-  [ "_RNvNtCs1gUZZmupoa8_4core9panicking9panic_fmt",
-    "_RNvNtNtCs1gUZZmupoa8_4core5slice5index16slice_index_fail" ]
-
 /-- Which bindings wrappers to include in the linked x86-64 ELF specification. -/
 inductive WrapperMode where
   | none
@@ -67,7 +61,7 @@ def sphincsX64ElfSpecFor (mode : WrapperMode) : X64ElfSpec where
       | .checked => [ Sphincs.SphincsVerify.entryLabel, Wrapper.Checked.entryLabel ]
       | .all => [ Sphincs.SphincsVerify.entryLabel, Wrapper.Bool.entryLabel, Wrapper.Checked.entryLabel ]
     base ++ base.map (fun s => "__leanvm_proved_" ++ s)
-  allowExt := fun l => sphincsX64DeadLabels.contains l
+  allowExt := fun l => NativeRustcX64.deadLabels.contains l
 
 /-- Binary ELF64 specification for x86-64 `sphincs_verify` (and optionally both bindings wrappers). -/
 def sphincsX64ElfSpec (withWrappers : Bool := true) : X64ElfSpec :=
