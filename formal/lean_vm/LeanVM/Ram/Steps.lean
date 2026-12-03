@@ -79,18 +79,6 @@ theorem run_of_steps {Q : Program} {s s' : State} {fuel : ℕ} (h : Steps Q s s'
     simp only [CostMachine.run, hi]
     exact ih hend (by omega)
 
-theorem run_eq_of_steps {Q : Program} {s s' s'' : State} {fuel : ℕ} (h : Steps Q s s')
-    (hend : Q[s'.pc]? = none) (hr : CostMachine.run Q fuel s = some s'') : s'' = s' := by
-  induction h generalizing fuel with
-  | refl s =>
-    cases fuel with
-    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
-    | succ n => simp only [CostMachine.run, hend, Option.some.injEq] at hr; exact hr.symm
-  | step hi _ ih =>
-    cases fuel with
-    | zero => simp only [CostMachine.run, reduceCtorEq] at hr
-    | succ n => simp only [CostMachine.run, hi] at hr; exact ih hend hr
-
 /-! ## Runs at a price -/
 
 /-- Steps inside `Q` from `s` to `s'` at price at most `c`, the input and the output unchanged. -/

@@ -12,7 +12,7 @@ public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
 meta import Lean.Elab.Term
 public import LeanVM.Guest.Data.NameStrings
 

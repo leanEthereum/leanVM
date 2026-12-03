@@ -325,29 +325,6 @@ noncomputable def listGo : ℕ → List ℕ → Trie ℕ → Trie ℕ
   | i, c :: l, t => bif Nat.blt (i + 1) (2 ^ Exec.indexDepth) then (setF c Exec.indexDepth t i).seq fun t ↦ listGo (i + 1) l t
     else t
 
-theorem listGo_spec {k c : ℕ} : ∀ (i : ℕ) (l : List ℕ) (t : Trie ℕ), getF (listGo i l t) k = some c →
-    getF t k = some c ∨ (i ≤ k ∧ l[k - i]? = some c)
-  | _, [], t, h => Or.inl h
-  | i, c' :: l, t, h => by
-    unfold listGo at h
-    cases hb : Nat.blt (i + 1) (2 ^ Exec.indexDepth) <;> rw [hb] at h
-    · exact Or.inl h
-    rw [Bool.cond_true, Exec.Trie.seq_eq] at h
-    have hi : i + 1 < 2 ^ Exec.indexDepth := by rw [← Nat.blt_eq]; exact hb
-    have hs : getF (setF c' Exec.indexDepth t i) k = if k = i then some c' else getF t k := by
-      rw [Check.getF_eq, Check.setF_eq, Check.get_set_eq c' _ t i k hi, ← Check.getF_eq]
-    rcases listGo_spec (i + 1) l _ h with h | ⟨hk, h⟩
-    · rw [hs] at h
-      by_cases hki : k = i
-      · subst hki
-        simp only [↓reduceIte] at h
-        exact Or.inr ⟨le_refl _, by simpa using h⟩
-      · simp only [hki, ↓reduceIte] at h
-        exact Or.inl h
-    · refine Or.inr ⟨by omega, ?_⟩
-      rw [show k - i = k - (i + 1) + 1 by omega, List.getElem?_cons_succ]
-      exact h
-
 end
 
 end LeanVM.Guest.CoreMode

@@ -12,7 +12,7 @@ public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
 
 /-!
 # The cells of `KECCAK`

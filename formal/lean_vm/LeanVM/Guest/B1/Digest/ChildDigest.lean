@@ -12,7 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.ToMathlib.List
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

@@ -2183,7 +2183,6 @@ class Cert:
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
         # the body (its chunks joined by `Core.flatR`) by the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
         b0, P0 = 'core.body', 'rfl'
-        self.preF = None
         if self.loop:
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
                           f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
@@ -2195,7 +2194,6 @@ class Cert:
                 B, P = f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})'
             else:
                 B, P = b0, P0
-            self.preF = f'HLoc.preBodyF {self.ns}.tabs {fn} {self.cert} {g.n} {B}'
             proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
             out = [
                 f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
@@ -2294,15 +2292,11 @@ class Function:
 
     def pre(self):
         """What the chain reads of the data alone: each certificate's, and the split's or selector's check. A split's
-        shared check and its arms' `pre` are one declaration (`HeapLoc.preAll`, `HLoc.andL`, `HLoc.andR`), which
-        evaluates the body and each arm's once."""
+        shared check and its arms' `pre` are one declaration (`HeapLoc.preAll`, `HLoc.splitPreF`), which evaluates the
+        body and each arm's once."""
         if self.split and not self.sel and all(not c.loop for c in self.certs):
-            n = len(self.certs)
             for r, c in enumerate(self.certs):
-                e = 'HeapLoc.preAll'
-                for _ in range(r + 1):
-                    e = f'(HLoc.andR {e})'
-                c.fused = e if r == n - 1 else f'(HLoc.andL {e})'
+                c.fused = f'HLoc.preBodyF_of_pre {r} HeapLoc.preAll rfl rfl'
         out = [namespace(c.ns, c.pre()) for c in self.certs]
         if self.sel:
             x, n = self.sel
@@ -2315,13 +2309,10 @@ class Function:
                          f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; decide +kernel']
                 out.append(namespace(self.ns, decls))
             else:
-                parts = [sp] + [c.preF for c in self.certs]
-                conj = parts[-1]
-                for q in reversed(parts[:-1]):
-                    conj = f'({q} &&\n    {conj})'
-                pre_all = f'theorem HeapLoc.preAll : {conj} = true := by\n  decide +kernel'
+                arms = ',\n    '.join(f'({c.ns}.tabs, {c.g.n})' for c in self.certs)
+                pre_all = f'theorem HeapLoc.preAll : HLoc.splitPreF core hcert {b0} [\n    {arms}] = true := by\n  decide +kernel'
                 decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
-                         f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.andL HeapLoc.preAll']
+                         f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.splitOkF_of_pre HeapLoc.preAll']
                 # the fused check first: the arms' `pre` read it
                 out.insert(0, namespace(self.ns, [pre_all]))
                 out.append(namespace(self.ns, decls))
@@ -2362,7 +2353,7 @@ def module(mod, what, imports, parts):
     for the environment's shared reference counts, about twice the CPU for the same instructions."""
     return (HEADER(mod, what) + ''.join(f'public import {m}\n' for m in sorted(imports)) +
             'public meta import LeanVM.Guest.DataLit\npublic meta import LeanVM.Guest.Packed.NatLit\n'
-            'meta import LeanVM.Guest.KernelRfl\n\n'
+            'meta import LeanVM.KernelRfl\n\n'
             'set_option maxRecDepth 100000\nset_option Elab.async false\n\nopen LeanVM.Guest.CoreMode\n\n' + '\n'.join(parts))
 
 

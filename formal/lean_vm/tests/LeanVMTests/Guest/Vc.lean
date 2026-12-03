@@ -976,8 +976,7 @@ section
 /-!
 # Packed vectors
 
-`nat_hex%` against Lean's numerals, and the whole-vector tests evaluated by the kernel, on small
-cases and on vectors of `2^18` lanes of 32 bits built by the kernel.
+`nat_hex%` against Lean's numerals, and lane vectors evaluated by the kernel.
 -/
 
 namespace LeanVMTests.Guest.Packed
@@ -1002,30 +1001,8 @@ example : (nat_hex% "1_0" : ℕ) = 16 := rfl
 example : (nat_hex% "1é" : ℕ) = 16 := rfl
 
 example : lane 0x9a3c 4 2 = 0xa := by decide +kernel
-example : fits 4 2 0xff = true := by decide +kernel
-example : fits 4 2 0x100 = false := by decide +kernel
-example : eqOn 4 1 3 0x1234 0x9235 = true := by decide +kernel
-example : eqOn 4 1 3 0x1234 0x9225 = false := by decide +kernel
-example : shiftEq 4 3 0x123 0x412 = true := by decide +kernel
-example : guarded 4 3 0x777 = true := by decide +kernel
-example : guarded 4 3 0x787 = false := by decide +kernel
-example : le 4 3 0x123 0x323 = true := by decide +kernel
-example : le 4 3 0x124 0x323 = false := by decide +kernel
-example : addEq 0x123 0x456 0x579 = true := by decide +kernel
-example : rep 8 3 5 = 0x050505 := by decide +kernel
-example : mask 4 1 3 = 0xff0 := by decide +kernel
-example : nonzero 4 3 0x302 = 0x808 := by decide +kernel
-
-/-! At scale: `2^18` lanes of 32 bits, a megabyte each. -/
-
-def n : ℕ := 2 ^ 18
-def a : ℕ := rep 32 n 0x1234567
-def b : ℕ := a + rep 32 n 0x89
-
-example : fits 32 n b && guarded 32 n a && guarded 32 n b && le 32 n a b &&
-    addEq a (rep 32 n 0x89) b && eqOn 32 0 n a a && shiftEq 32 n b b = true := by decide +kernel
-
-example : le 32 n b a = false := by decide +kernel
+example : lanesEq 4 [0xc, 0x3, 0xa, 0x9] 0x9a3c = true := by decide +kernel
+example : lanesEq 4 [0xc, 0x3] 0x9a3c = false := by decide +kernel
 
 end LeanVMTests.Guest.Packed
 

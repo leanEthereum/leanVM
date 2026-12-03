@@ -15,7 +15,7 @@ public import LeanVM.Guest.B1.Terminal.Loop15Complete
 public import LeanVM.Guest.B1.Ring.WeightComplete
 public import LeanVM.Guest.B1.Terminal.Holds
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.KernelRfl
+import LeanVM.KernelRfl
 
 /-!
 # The terminal's callees

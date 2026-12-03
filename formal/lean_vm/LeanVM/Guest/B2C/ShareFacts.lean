@@ -87,26 +87,6 @@ theorem keccakOp_inj {k k' : Fin 13} {a b a' b' : Bool}
   cases a <;> cases b <;> cases a' <;> cases b' <;> simp at h <;>
     first | exact ⟨Fin.ext (by omega), rfl, rfl⟩ | omega
 
-theorem keyHolds_add {rd : Reader} {out a b : E} : KeyHolds rd out 0 [a, b] ↔ out = a + b := by
-  unfold KeyHolds
-  constructor
-  · rintro (⟨-, a', b', h, rfl⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨k, i, o, h, -⟩)
-    · simp only [List.cons.injEq, and_true] at h; rw [h.1, h.2]
-    · cases h
-    · omega
-    · have := keccakOp_lt k i o; omega
-  · exact fun h ↦ .inl ⟨rfl, a, b, rfl, h⟩
-
-theorem keyHolds_mul {rd : Reader} {out a b : E} : KeyHolds rd out 1 [a, b] ↔ out = a * b := by
-  unfold KeyHolds
-  constructor
-  · rintro (⟨h, -⟩ | ⟨-, a', b', h, rfl⟩ | ⟨h, -⟩ | ⟨k, i, o, h, -⟩)
-    · cases h
-    · simp only [List.cons.injEq, and_true] at h; rw [h.1, h.2]
-    · omega
-    · have := keccakOp_lt k i o; omega
-  · exact fun h ↦ .inr (.inl ⟨rfl, a, b, rfl, h⟩)
-
 /-- `KECCAK`'s written cells are a function of the cells it reads. -/
 theorem keccakCells_output {input output output' : Fin 13 → E} {inOdd outOdd : Bool}
     (h : KeccakCellsRelation input inOdd output outOdd .all)

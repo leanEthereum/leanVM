@@ -365,12 +365,12 @@ def render_pack(pack, fs):
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
-                   f'advice = true := by decide +kernel\n' for f in fs)
+                   f'advice = true :=\n  CoreMode.pairOk_of_B rfl rfl (by decide +kernel)\n' for f in fs)
     return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
-        imports(['LeanVM.Guest.CoreMode.PairDefs', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
+        imports(['LeanVM.Guest.CoreMode.PairBits', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
                 + [ctx_mod(f) for f in fs]),
         'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,

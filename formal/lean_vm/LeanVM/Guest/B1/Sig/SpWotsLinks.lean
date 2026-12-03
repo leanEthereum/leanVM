@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Sig.SpWotsRef
 public import LeanVM.Guest.Pack.sp_wots.Core
 public import LeanVM.Guest.Fast.SpWotsTables
 public import LeanVM.Guest.Fast.Numbers
-public import LeanVM.Guest.KernelRfl
+public import LeanVM.KernelRfl
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.SpWotsRef
 

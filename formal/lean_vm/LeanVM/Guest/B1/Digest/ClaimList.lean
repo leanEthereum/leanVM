@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«claim_list_tail»
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
-meta import LeanVM.Guest.KernelRfl
+meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 
 /-!

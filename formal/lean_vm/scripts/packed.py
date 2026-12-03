@@ -3,7 +3,7 @@
 - `nat_hex(n)`: the Lean literal `nat_hex% "…"` of `n` (`Packed/NatLit.lean`), read in time quasi-linear in its length.
 - `bits(xs)`: the literal of the bitset of `xs`.
 - `ntree(items, val)`: the literal of an `NTree` search tree (`CoreMode/Fam/TabDefs.lean`).
-- `pack(values, w)`: the vector whose lane `i` of `w` bits is `values[i]` (`Packed.pack`).
+- `pack(values, w)`: the vector whose lane `i` of `w` bits is `values[i]` (`Packed.lane`).
 """
 
 

@@ -337,8 +337,14 @@ noncomputable def stopSK (R : Trie (List (ℕ × ℕ × Wit))) (a : Atom) : Bool
     (fun d p off ↦ Bool.rec true false (isReadK R d p off)) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false)
     (fun _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ _ ↦ false) (fun h ↦ coreFlow h) (fun _ _ ↦ false)
 
+/-- `AlignCtx.locAt` by the recursors. -/
+noncomputable def locAtK (X : AlignCtx) (i : ℕ) : ℕ :=
+  List.rec (motive := fun _ ↦ ℕ)
+    (Option.rec (motive := fun _ ↦ ℕ) 0 (fun ch ↦ digit ch (Nat.mod i 64)) (getF X.loc (Nat.div i 64)))
+    (fun p _ r ↦ Bool.rec r p.2 (Nat.beq i p.1)) X.extra
+
 noncomputable def cellsAtK (X : AlignCtx) (o1 o2 o3 : ℕ) (d p : V) (off : ℕ) : Bool :=
-  Bool.rec false (Bool.rec false (Nat.beq (X.locAt d.idx) o3) (Nat.beq off o2)) (Nat.beq (X.locAt p.idx) o1)
+  Bool.rec false (Bool.rec false (Nat.beq (locAtK X d.idx) o3) (Nat.beq off o2)) (Nat.beq (locAtK X p.idx) o1)
 
 noncomputable def zNext (up : List (ℕ × ℕ × List Stmt)) (k : ℕ) (ss : List Stmt) : Zip := natSeq (Nat.succ k) fun k ↦ ⟨up, k, ss⟩
 
@@ -432,14 +438,26 @@ noncomputable def stepKD (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (cur 
       (fun p _ _ ↦ stepKSome P ins i i' h1 hs' rest tabs here p.2) here)
     (stepKSome P ins i i' h1 hs' rest tabs here) cur
 
+/-- `hintsAt` by the recursors. -/
+noncomputable def hintsAtK (pc : ℕ) (hs : List (ℕ × List Prover.Exec.Hint)) :
+    List Prover.Exec.Hint × List (ℕ × List Prover.Exec.Hint) :=
+  List.casesOn (motive := fun _ ↦ List Prover.Exec.Hint × List (ℕ × List Prover.Exec.Hint)) hs ([], [])
+    (fun p hs' ↦ Bool.rec ([], p :: hs') (p.2, hs') (Nat.beq p.1 pc))
+
+/-- `spanP` by the recursors. -/
+noncomputable def spanPK (i : ℕ) (l : List (ℕ × Zip)) : List (ℕ × Zip) × List (ℕ × Zip) :=
+  List.rec (motive := fun _ ↦ List (ℕ × Zip) × List (ℕ × Zip)) ([], [])
+    (fun a l r ↦ Bool.rec ([], a :: l)
+      (Prod.casesOn (motive := fun _ ↦ List (ℕ × Zip) × List (ℕ × Zip)) r fun h t ↦ (a :: h, t)) (Nat.beq a.1 i)) l
+
 noncomputable def stepKC (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (hs : List (ℕ × List Prover.Exec.Hint)) (cur : Option Zip)
     (tabs : List (ℕ × Zip × ℕ)) (i' : ℕ) (here rest : List (ℕ × Zip)) : Option (St × Option (ℕ × Zip)) :=
   Prod.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKD P ins i cur tabs i' here rest)
-    (hintsAt (Nat.add P.X.entry i) hs)
+    (hintsAtK (Nat.add P.X.entry i) hs)
 
 noncomputable def stepKB (P : PairCtx) (ins : OffsetInstruction) (i : ℕ) (hs : List (ℕ × List Prover.Exec.Hint)) (cur : Option Zip)
     (pend : List (ℕ × Zip)) (tabs : List (ℕ × Zip × ℕ)) (i' : ℕ) : Option (St × Option (ℕ × Zip)) :=
-  Prod.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKC P ins i hs cur tabs i') (spanP i pend)
+  Prod.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip))) (stepKC P ins i hs cur tabs i') (spanPK i pend)
 
 noncomputable def stepK (P : PairCtx) (ins : OffsetInstruction) (st : St) : Option (St × Option (ℕ × Zip)) :=
   St.rec (motive := fun _ ↦ Option (St × Option (ℕ × Zip)))

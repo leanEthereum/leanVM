@@ -176,11 +176,6 @@ namespace Price
 
 variable {a b : ℕ}
 
-theorem op_add_lt (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hab : a + b < 2 ^ 64) :
-    op .add a b = 2 * fetch + 1 + put := by
-  simp only [op, opBody, Op.price, Op.eval, limbs_eq_one ha, limbs_eq_one hb, limbs_eq_one hab,
-    Nat.max_self]
-
 end Price
 
 end

@@ -1,43 +1,29 @@
 /-
   LeanVM.Guest.CheckWinC
 
-  A window's check, its code read past whole chunks first, decided by the kernel for the guest's
-  functions.
+  A function's signature in `glob` from its code, core IR and certificate, and its windows without
+  obligations.
 -/
 
 module
 
-public import LeanVM.Guest.ExecC
+public import LeanVM.Guest.CheckView
+public import LeanVM.Guest.Glob
+public import LeanVM.Guest.FunctionTable
 
 /-!
-# A window's check by chunks
+# Signatures and plain windows
 
-`checkWinC G j` is `checkWin G (fnOf j)` with the window's code read by `B2C.execWinCS`, which
-skips the whole chunks before the window instead of walking the flattened code; the two agree
-(`checkWinC_eq`), so the kernel decides `WinOk` through it (`winOk_of_C`).
-`Checked.Plain j` says function `j`'s windows take nothing from obligations.
+`sig_of_link` gives function `j`'s signature in `glob` from its code, core IR and certificate
+(`sigFrom`), as `Checked/Link*` states it. `Checked.Plain j` says function `j`'s windows take
+nothing from obligations.
 -/
 
 namespace LeanVM.Guest.Check
 
-open LeanVM.Guest LeanVM.Guest.Exec LeanVM.Guest.B2C
+open LeanVM.Guest LeanVM.Guest.Exec
 
 @[expose] public section
-
-/-- `checkWin` of function `j`, the window's code read by `execWinCS`. -/
-noncomputable def checkWinC (G : Glob) (j : ℕ) (cf : Core.Fn) (C : Cert) (main : Bool) (i : ℕ) :
-    Bool :=
-  checkWinCF G (fnOf j) cf C main i
-
-theorem checkWinC_eq (G : Glob) (j : ℕ) (cf : Core.Fn) (C : Cert) (main : Bool) (i : ℕ) :
-    checkWinC G j cf C main i = checkWin G (fnOf j) cf C main i :=
-  checkWinCF_eq (fnOf_wellChunked j) G cf C main i
-
-/-- **A window's check**, decided by chunks. -/
-theorem winOk_of_C {j i : ℕ} (h : checkWinC glob j (coreOf j) (certOf j) (j == 1) i = true) :
-    WinOk j i := by
-  unfold WinOk
-  rwa [← checkWinC_eq]
 
 /-- What a caller knows of a function of code `f`, core IR `cf` and certificate `C` (`sigOf`). -/
 def sigFrom (f : CompiledFunction) (cf : Core.Fn) (C : Cert) : Sig :=

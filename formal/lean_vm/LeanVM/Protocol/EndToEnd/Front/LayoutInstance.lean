@@ -372,8 +372,15 @@ theorem blockCols_eq :
       committedColumns.map refCol := by
   decide +kernel
 
+/-- The columns are distinct: their keys `256·j + i` increase along the list (a linear pass of
+the kernel, where `Nodup` compares every pair of columns). -/
+theorem nodup_columns : columns.Nodup :=
+  List.Nodup.of_map (fun c : Col ↦ c.1.val * 256 + c.2.val) <|
+    (List.isChain_iff_pairwise.1 (by decide +kernel)).imp Nat.ne_of_lt
+
 /-- The committed columns are distinct. -/
-theorem nodup_committedColumns : committedColumns.Nodup := by decide +kernel
+theorem nodup_committedColumns : committedColumns.Nodup :=
+  nodup_columns.sublist List.filter_sublist
 
 /-- The verifier's block index of a committed column is its index among the committed
 columns. -/

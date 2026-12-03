@@ -82,12 +82,6 @@ end Da
 
 namespace Guest
 
-theorem Batch.runBatching_deployed (prog : VerifierProgram Bool) (proof : Proof) :
-    Batch.runBatching (m := Id) keccakF1600 prog proof =
-      Batch.runBatchingWithHash (m := Id) keccak256 keccakF1600 prog proof := by
-  simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash,
-    keccak256With_keccakF1600]
-
 theorem Limits.climbTo_eq_withHash (node : Digest256) (q : ℕ) (path : List Digest256) :
     Limits.climbTo node q path = Id.run (climbWithHash (m := Id) keccak256 node q path) := by
   rw [Limits.climbTo, climb_eq_withHash, keccak256With_keccakF1600]

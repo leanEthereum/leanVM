@@ -328,21 +328,6 @@ def candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : Public
     else (d, none)
   else (d, none)
 
-theorem keeps_candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : PublicInput)
-    (layout : LayoutLite) (q : Vector K (2 ^ layout.stackLog)) :
-    Keeps [tagMem, tagCode] d (candidateD d kc prog input layout q).1 := by
-  have h : Keeps [tagMem, tagCode] d (powTableD tagCode (powTableD tagMem d (2 ^ layout.logMemory)
-      0 1) (2 ^ prog.logSize) 0 1) :=
-    ((keeps_powTableD (by decide) _ _ _ _).mono (by simp)).trans
-      ((keeps_powTableD (by decide) _ _ _ _).mono (by simp))
-  unfold candidateD
-  split
-  · split
-    · dsimp only
-      split <;> exact h
-    · exact Keeps.refl _ _
-  · exact Keeps.refl _ _
-
 /-- **The run on the dictionary is `candidateRunner`'s**, from empty tables `tagMem`,
 `tagCode`. -/
 theorem candidateD_eq {d : Dict} (hm : Fresh d tagMem) (hc : Fresh d tagCode)
