@@ -4,7 +4,7 @@ public import LeanVM.Guest.CoreMode.FrameK
 public import LeanVM.Guest.CoreMode.FrameSlice
 public import LeanVM.Guest.CoreMode.PairDefs
 public import LeanVM.Guest.Pow
-import LeanVM.Guest.CheckSplit
+import LeanVM.Guest.TrieExact
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.AlignRun
 
@@ -27,8 +27,6 @@ open LeanVM.Semantics (DerefMode)
 public section
 
 /-! ## The primitives -/
-
-theorem natF_eq {β : Type} (n : ℕ) (k : ℕ → β) : natF n k = k n := rfl
 
 theorem hasU_eq (t : Trie Unit) (o : ℕ) : hasU t o = has t o := by
   simp only [hasU, has, getF_eq]

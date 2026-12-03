@@ -119,7 +119,7 @@ lake exe signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs
 - `python3 -I tools/firewall-canary.py`: checks that rule against Lake (the gate runs it); the plan that rests on it is `notes/per-function-cone.md`.
 - `python3 -I tools/profile.py FILE`: where a slow file's time goes, by declaration and step; its docstring lists the usual fixes.
 - `lake env lean --run ../tools/NeededImports.lean MODULE`: the imports `MODULE` does not need, and the modules to split.
-- `lake env lean --run ../tools/Unused.lean ROOT... --prefix P`: declarations under `P` that no root uses; read before deleting.
+- `lake env lean --run ../tools/Unused.lean ROOT... --prefix P [--also ROOT]...`: declarations under `P` that no root uses; a root that cannot be imported beside the others (an executable, a test that runs `ram_compile`) goes in its own `--also`; read before deleting.
 - `python3 -I tools/escape-scan.py DIR...`: fails on a proof escape outside comments (the gate runs it).
 - `python3 -I tools/lakefile-scan.py .`: fails on an option that skips the kernel in a project's lakefile, read as TOML, or on a project's lakefile in Lean (the gate runs it); `bash tools/test-lakefile-scan.sh` tests it.
 - `python3 -I tools/early.py TARGET...`: the modules and executables of a build from `lean_vm` that import nothing the regeneration writes after the export, which the gate builds during it.

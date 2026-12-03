@@ -1371,7 +1371,7 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
       | [] => none
       | fs => some (idx, fs.flatMap (·.2.1), fs.flatMap (·.2.2.1), fs.flatMap (·.2.2.2))
     let nextJ := if k + 1 < cands.size then cands[k + 1]!.2.1 else f.instructionCount
-    -- a `match` of many arms is a window of its own, which `Check.checkWinS` splits by arms
+    -- a `match` of many arms is a window of its own
     let isBig (i : ℕ) : Bool := match cf.body[i]? with
       | some (.match_ _ arms) => arms.length > bigArms
       | _ => false
@@ -2894,7 +2894,7 @@ def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : L
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
     (b2c : Bool) : List (System.FilePath × String) := Id.run do
   let fns := Data.functions.toArray
-  -- a function cut in windows has its `CheckOk` from its windows'
+  -- a function cut in windows has its `Plain` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
   let alone (j : ℕ) : Bool := largeOf wins splits j
   let dirOf (j : ℕ) : String := if alone j then I[j]!.key else hashDir I[j]!.key

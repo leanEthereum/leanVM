@@ -25,10 +25,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 variable {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {sigOf : FnId → HSig} {rd : Reader} {σ : Val}
   {ws0 : List E}
 
-theorem writtenC_prefix {l l' : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 l x) :
-    WrittenC sigOf H rd σ ws0 (l ++ l') x :=
-  writtenC_left h
-
 /-- **Atoms that are no heap events** write nothing: what is written after them was before. -/
 theorem writtenC_skips {p p' : List Stmt} (hn : Skips stopL p p') {es : List Ev} {vs : List V}
     (hp : walk σ p = .ret es vs) :
