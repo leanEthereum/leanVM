@@ -113,7 +113,6 @@ def osKindEntryOk : FnId × OsKind → Bool
   | (f, .ffm n) => decide ((f, n) ∈ foldFinalMsgNames)
   | (f, .iz) => f == fn_idx% «is_zero»
 
-set_option maxRecDepth 100000 in
 theorem osKindTable_ok : osKindTable.all osKindEntryOk = true := by decide +kernel
 
 theorem osKindOf_isZero : osKindOf fn_idx% «is_zero» = some .iz := by decide +kernel

@@ -92,7 +92,6 @@ theorem low_load {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {e : ℕ} (he : 
     rw [Da.limb0_gen_pow_mul, Nat.add_zero]]
   exact this
 
-set_option maxRecDepth 20000 in
 /-- **A child's block holds** on its honest valuation. -/
 theorem l5_core {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {c : ℕ}
     {N written lxt cover lxs lst spc lss carried dadig s0 s1 cpi gsq cfresh : E}

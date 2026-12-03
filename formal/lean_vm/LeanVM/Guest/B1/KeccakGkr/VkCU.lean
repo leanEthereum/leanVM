@@ -56,7 +56,6 @@ theorem layer_match (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE (D.lsO
   rw [ho.1]
   exact hr
 
-set_option maxRecDepth 20000 in
 /-- **The frames match the callees.** -/
 theorem calls_match (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE (D.lsOf fs fps))
     {σ : Val} (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) (hfl : fps.length = 18)

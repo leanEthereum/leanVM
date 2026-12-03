@@ -32,18 +32,15 @@ def mKind (cs : List ℕ) : Stmt → Bool
   | .callIf c _ _ => decide (c = .n c.idx) && decide (c.idx ∈ cs)
   | _ => false
 
-set_option maxRecDepth 100000 in
 theorem mBlocks_straight : mPre.all Main.Stmt.straight = true ∧ mDa.all Main.Stmt.straight = true ∧
     mDaZ.all Main.Stmt.straight = true ∧ mMid.all Main.Stmt.straight = true ∧
     mLeaf.all Main.Stmt.straight = true ∧ mAgg.all Main.Stmt.straight = true ∧
     mPost.all Main.Stmt.straight = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mBlocks_kind : mPre.all (mKind [54, 57, 370, 373]) = true ∧ mDa.all (mKind []) = true ∧
     mDaZ.all (mKind []) = true ∧ mMid.all (mKind [401]) = true ∧ mLeaf.all (mKind []) = true ∧
     mAgg.all (mKind []) = true ∧ mPost.all (mKind []) = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mBlocks_allocs : mPre.filterMap Main.Stmt.allocSz = [(.n (val% «main» "lx_table"), .inr (.n (val% «main» "lx_table_size"))),
       (.n (val% «main» "lean_sphincs_table"), .inr (.n (val% «main» "lean_sphincs_table_size"))), (.n (val% «main» "cover"), .inr (.n (val% «main» "n_total_g"))), (.n (val% «main» "byte_bits"), .inl 256),
       (.n (val% «main» "da_digests"), .inr (.n (val% «main» "da_digests_size")))] ∧ mDa.filterMap Main.Stmt.allocSz = [] ∧
@@ -53,13 +50,11 @@ theorem mBlocks_allocs : mPre.filterMap Main.Stmt.allocSz = [(.n (val% «main» 
     mLeaf.filterMap Main.Stmt.allocSz = [] ∧ mAgg.filterMap Main.Stmt.allocSz = [] ∧
     mPost.filterMap Main.Stmt.allocSz = [] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mBlocks_addrs : mPre.filterMap Main.Stmt.addrS = [] ∧ mDa.filterMap Main.Stmt.addrS = [] ∧
     mDaZ.filterMap Main.Stmt.addrS = [] ∧ mMid.filterMap Main.Stmt.addrS = [] ∧
     mLeaf.filterMap Main.Stmt.addrS = [] ∧ mAgg.filterMap Main.Stmt.addrS = [] ∧
     mPost.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
     [(none, fn_idx% «exponent_tables», [], [.n (val% «main» "g_squares")]),
       (none, fn_idx% «claim_list_digest», [.n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [.n (val% «main» "xd_0"), .n (val% «main» "xd_1")]),
@@ -71,34 +66,27 @@ theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
           [])] := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mDa_calls : mDa.filterMap Main.Stmt.callS =
     [(none, fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])] := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mDaZ_calls : mDaZ.filterMap Main.Stmt.callS = [] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mMid_calls : mMid.filterMap Main.Stmt.callS =
     [(some (.n (val% «main» "s56#1")), fn_idx% «main_loop4», [.n (val% «main» "s56#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
         .n (val% «main» "lean_sphincs_slots_g"),
       .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [])] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mLeaf_calls : mLeaf.filterMap Main.Stmt.callS = [] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mAgg_calls : mAgg.filterMap Main.Stmt.callS =
     [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s63.e.s0#1")], [])] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mPost_calls : mPost.filterMap Main.Stmt.callS =
     [(none, fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")])] := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = (List.range 256).map (fun v => (.n (val% «main» "byte_bits"), v)) ∧
     mDa.filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
     mDaZ.filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
@@ -108,7 +96,6 @@ theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = (List.range 256).map (fun
     mPost.filterMap B1.Stmt.loadS = [(.n (val% «main» "da"), 0), (.n (val% «main» "da"), 1), (.n (val% «main» "s66#0"), 0), (.n (val% «main» "s67#0"), 0)] := by
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem main_loop : coreProgram.loop fn_idx% «main» = false := by
   rw [Program.loop_of_find? find_main]; decide +kernel
 

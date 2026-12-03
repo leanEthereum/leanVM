@@ -64,7 +64,6 @@ instance (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     Decidable (LqSmall q base folds leaf d cd mu nhs hbits fin) := by
   unfold LqSmall; infer_instance
 
-set_option maxRecDepth 100000 in
 /-- **Every entry of `lqTable` is small**, by the kernel. -/
 theorem lqTable_small : ∀ e ∈ lqTable,
     LqSmall e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1

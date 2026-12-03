@@ -15,10 +15,8 @@ open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem off_ok : offOk fn% «da_column_offsets» = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem offLoop_ok : ∀ b < 7, offLoopOk (coreProgram.getD (idx% «da_column_offsets_loop0» + b)
     default) b = true := by
   decide +kernel

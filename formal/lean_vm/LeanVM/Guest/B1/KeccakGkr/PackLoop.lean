@@ -441,7 +441,6 @@ theorem pk8_mem_round {q : ℕ} (hq : q < 8) {a : Atom} (ha : Stmt.atom a ∈ pk
   List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatten.2 ⟨pkRound q, List.mem_map.2 ⟨q, List.mem_range.2 hq, rfl⟩, ha⟩))
 
-set_option maxRecDepth 20000 in
 /-- **The eight-round loop's step**: at depth `d + 1` and `x`, an iteration's meaning, and the
 call at `x·g` one level shallower unless `x·g = step_g`. -/
 theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
@@ -533,7 +532,6 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
     have := hcall (by rw [e]; exact hne)
     simpa [e'] using this
 
-set_option maxRecDepth 20000 in
 /-- **The remainder loop's step**: at depth `d + 1` and `x`, an iteration's meaning, and the call
 at `x·g` one level shallower unless `x·g = rem_g`. -/
 theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)

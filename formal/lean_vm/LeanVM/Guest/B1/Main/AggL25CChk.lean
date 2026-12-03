@@ -54,7 +54,6 @@ theorem mem_l25A {a : Atom} :
         l25Stores := by
   simp [l25A]
 
-set_option maxRecDepth 100000 in
 theorem l25_stores : storesOf 8 (coreProgram.getD idx% «aggregate_claims_loop0» default).body =
     l25Stores := by
   decide +kernel
@@ -82,12 +81,10 @@ noncomputable def l25DOk : Bool :=
   monoIs P (.n (val% «aggregate_claims_loop0» "s9.u1.s1.t.s0#0")) (.n (val% «aggregate_claims_loop0» "child_pi")) (.n (val% «aggregate_claims_loop0» "xc")) 2 && monoIs P (.n (val% «aggregate_claims_loop0» "fresh")) (.n (val% «aggregate_claims_loop0» "child_fresh")) (.n (val% «aggregate_claims_loop0» "xc")) 24 &&
   monoIs P (.n (val% «aggregate_claims_loop0» "carried")) (.n (val% «aggregate_claims_loop0» "child_carried")) (.n (val% «aggregate_claims_loop0» "xc")) 24 && isMul P (.n (val% «aggregate_claims_loop0» "s6#0")) (.n (val% «aggregate_claims_loop0» "fresh_row")) (.n (val% «aggregate_claims_loop0» "xc")) && isMul P (.n (val% «aggregate_claims_loop0» "s8#0")) (.n (val% «aggregate_claims_loop0» "carried_row")) (.n (val% «aggregate_claims_loop0» "xc"))
 
-set_option maxRecDepth 100000 in
 theorem l25c_ok : l25COk = true := by
   simp only [l25COk, l25A, decide_not, Digest.decide_mem_eq]
   decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem l25d_ok : l25DOk = true := by
   simp only [l25DOk, l25A, decide_not, Digest.decide_mem_eq]
   decide +kernel

@@ -62,7 +62,6 @@ theorem expTables_of_reads {rd : Reader} {b : ℕ} (h : ReadsAt rd (gen ^ b) exp
       rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD, ite_pos' ho]
     rwa [e] at this
 
-set_option maxRecDepth 20000 in
 /-- **`exponent_tables` at `fp`**, on a memory holding its table. -/
 theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp : ℕ} {R : ℕ → Prop}
     (hm : ExpTables rd (gen ^ etB fs fp) ∧ ExpWinTab rd (gen ^ etB fs fp)) :

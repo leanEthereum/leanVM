@@ -127,7 +127,6 @@ noncomputable def csLin (ept ept1 ese bg : ℕ) (p p1 : List E) : Main.Layout :=
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-set_option maxRecDepth 10000 in
 /-- **`column_selector__L{κ}` is complete, placed, within its frame**, on `selector_tables`'
 buffer, the point and the shares, the memory defined below `2^4`: it returns the eq weight of the
 offset's bits above `κ`. -/

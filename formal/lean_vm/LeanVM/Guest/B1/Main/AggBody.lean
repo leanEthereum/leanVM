@@ -133,7 +133,6 @@ noncomputable def aggOk : Bool :=
     A.any (isLoadAt (.n ((val% «aggregate_claims» "s33.u0.s0#0") + k)) (.n (val% «aggregate_claims» "defer_stmt")) k)) &&
   A.any (isLoadAt (.n (val% «aggregate_claims» "bytecode_star")) (.n (val% «aggregate_claims» "defer_stmt")) 23)
 
-set_option maxRecDepth 100000 in
 theorem agg_ok : aggOk = true := by decide +kernel
 
 /-- **The seed's constants are the batching seed's capacity cells.** -/

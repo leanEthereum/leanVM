@@ -469,7 +469,6 @@ def LrSizes (cols nhs hbits : ℕ) : Prop :=
 instance (cols nhs hbits : ℕ) : Decidable (LrSizes cols nhs hbits) := by
   unfold LrSizes; infer_instance
 
-set_option maxRecDepth 100000 in
 /-- Every entry of `lrTable` has its sizes, by the kernel. -/
 theorem lrTable_sizes : ∀ e ∈ lrTable, LrSizes e.2.1 e.2.2.1 e.2.2.2.1 := by
   decide +kernel
