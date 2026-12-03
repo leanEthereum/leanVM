@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlacedBE
+public import LeanVM.Guest.B1.KeccakGkr.VkKidsB
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 public import LeanVM.Guest.Data.NameStrings
 

@@ -15,7 +15,7 @@ import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
 /-!
 # `keccak_layer`, complete and placed
 
-`layer_completeAtFB` (`LayerCPlacedBE`): for a layer's honest data `D` (the claim's projection check, the nonce's
+`layer_completeAtFB` (`VkKidsB`): for a layer's honest data `D` (the claim's projection check, the nonce's
 grind and the layer's final check holding, `1 ≤ y ≤ 30`), the claim's layout `CL` holding its
 record (`ClaimLay.Ok`), the stream at `ptr bcur`, the next claim's record at `ptr bout` and the
 window tables at `ptr tbE`, on memories defined below `2^κ`, `11 ≤ κ`, `keccak_layer__L{first}`

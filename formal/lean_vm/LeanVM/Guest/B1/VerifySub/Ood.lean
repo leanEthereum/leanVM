@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.GrindOff
+public import LeanVM.Guest.B1.VerifySub.Template
 public import LeanVM.Guest.B1.Fs.SqueezePoint
 public import LeanVM.Guest.B1.Fs.MessageComplete
 import LeanVM.Guest.ValRef
