@@ -40,7 +40,7 @@ theorem getMem_copy {m m' : MachineState} {d s : Word} {n k : Nat} (hd : d.toNat
 inside its buffer's block kept, where every element's `ElemAt` reads (`hr`). -/
 theorem PVecAtH.move {α : Type} {sz : Nat} {ElemAt : MachineState → Word → α → Prop} {M M' : MachineState}
     {a a' : Word} {xs : List α} {bs : List Hole} (h : PVecAtH sz ElemAt M a xs bs)
-    (hh : ∀ o ∈ [Layouts.Vec.cap, Layouts.Vec.ptr, Layouts.Vec.len],
+    (hh : ∀ o ∈ [GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len],
       M'.getMem (a' + BitVec.ofNat 64 o) = M.getMem (a + BitVec.ofNat 64 o))
     (hr : ∀ (x : Word) (v : α), x.toNat + sz < 2 ^ 64 →
       (∀ y : Word, x.toNat ≤ y.toNat → y.toNat < x.toNat + sz → M'.getMem y = M.getMem y) → ElemAt M x v →
@@ -74,7 +74,7 @@ theorem EAtH.keep {M M' : MachineState} {x : Word} {e : Word × Word}
 /-- **A `Vec<E>` moved.** -/
 theorem EVecAtH.move {M M' : MachineState} {a a' : Word} {es : List (Word × Word)} {bs : List Hole}
     (h : EVecAtH M a es bs)
-    (hh : ∀ o ∈ [Layouts.Vec.cap, Layouts.Vec.ptr, Layouts.Vec.len],
+    (hh : ∀ o ∈ [GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len],
       M'.getMem (a' + BitVec.ofNat 64 o) = M.getMem (a + BitVec.ofNat 64 o))
     (hb : ∀ b ∈ bs, ∀ y : Word, b.addr ≤ y.toNat → y.toNat < b.stop → M'.getMem y = M.getMem y) :
     EVecAtH M' a' es bs :=
