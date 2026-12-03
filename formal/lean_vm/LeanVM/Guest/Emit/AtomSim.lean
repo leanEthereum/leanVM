@@ -834,14 +834,17 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
   | const d x =>
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
-    · have hg' := (keeps_setAvail _ _ _).grows.trans hg
+    · have hg' := (keeps_fileUnless _ _ _ _).grows.trans hg
       obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
       have he' := he
       obtain ⟨w, hr, hw⟩ := he'
-      refine ⟨?_, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), (put_chain _ st).trans hc⟩
-      show wd E.L E.fp (cellOf E.loc d) = x
-      rw [wd_of hr, show w = _ from hw]
-      exact (eq_imm_of_limbs rfl rfl).symm
+      have hx : wd E.L E.fp (cellOf E.loc d) = x := by
+        rw [wd_of hr, show w = _ from hw]
+        exact (eq_imm_of_limbs rfl rfl).symm
+      unfold setConst fileUnless
+      cases Nat.beq s.form 4
+      · exact ⟨hx, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), (put_chain _ st).trans hc⟩
+      · exact ⟨hx, k', by omega, hs', (put_chain _ st).trans hc⟩
     · have hb := need_true hag hg
       rw [hb]
       obtain ⟨w, hr, hw⟩ := hs.scope.availSet hb
@@ -856,10 +859,13 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       cases hm : (bit st.must (cellOf E.loc d) &&
           !idemNew st.sc (cellOf E.loc d) (.xor (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d))) <;>
         simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
-      · have hg' := (keeps_setAvail _ _ _).grows.trans hg
+      · have hg' := (keeps_fileUnless _ _ _ _).grows.trans hg
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
-        exact ⟨holds_add (perm3_refl _ _ _) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
-          by show (put _ st).chain = []; rw [put_chain, hc]⟩
+        unfold fileUnless
+        cases Nat.beq s.form 4
+        · exact ⟨holds_add (perm3_refl _ _ _) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
+            by show (put _ st).chain = []; rw [put_chain, hc]⟩
+        · exact AtomStep.of_put rfl (holds_add (perm3_refl _ _ _) he) hs' hc
       · obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
         exact AtomStep.of_put rfl (holds_add (perm3_refl _ _ _) he) hs' hc
     · have hb := need_true hag hg
@@ -878,10 +884,13 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       cases hm : (bit st.must (cellOf E.loc d) &&
           !idemNew st.sc (cellOf E.loc d) (.mul (cellOf E.loc a) (cellOf E.loc b) (cellOf E.loc d))) <;>
         simp only [hm, Bool.cond_true, Bool.cond_false] at hg ⊢
-      · have hg' := (keeps_setAvail _ _ _).grows.trans hg
+      · have hg' := (keeps_fileUnless _ _ _ _).grows.trans hg
         obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
-        exact ⟨holds_mul (Or.inl ⟨rfl, rfl⟩) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
-          by show (put _ st).chain = []; rw [put_chain, hc]⟩
+        unfold fileUnless
+        cases Nat.beq s.form 4
+        · exact ⟨holds_mul (Or.inl ⟨rfl, rfl⟩) he, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩),
+            by show (put _ st).chain = []; rw [put_chain, hc]⟩
+        · exact AtomStep.of_put rfl (holds_mul (Or.inl ⟨rfl, rfl⟩) he) hs' hc
       · obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg hs hc
         exact AtomStep.of_put rfl (holds_mul (Or.inl ⟨rfl, rfl⟩) he) hs' hc
     · have hb := need_true hag hg

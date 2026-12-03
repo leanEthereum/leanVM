@@ -248,17 +248,17 @@ noncomputable def lNil (st : St) : St :=
 /-- `emitAtom` at `.const`. -/
 noncomputable def atConst (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (x : E) (st : St) : St :=
       bif Nat.beq s.form 1 then need (availSet st.sc (cl d) (.lit (limbNat x 0) (limbNat x 1))) 10 st
-      else setConst (cl d) (limbNat x 0) (limbNat x 1) st
+      else setConst (Nat.beq s.form 4) (cl d) (limbNat x 0) (limbNat x 1) st
 
 /-- `emitAtom` at `.add`. -/
 noncomputable def atAdd (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (a : Core.V) (b : Core.V) (st : St) : St :=
       bif Nat.beq s.form 1 then need (availXor st.sc (cl d) (cl a) (cl b)) 11 st
-      else putArith (cl d) (.xor (cl a) (cl b) (cl d)) st
+      else putArith (Nat.beq s.form 4) (cl d) (.xor (cl a) (cl b) (cl d)) st
 
 /-- `emitAtom` at `.mul`. -/
 noncomputable def atMul (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (a : Core.V) (b : Core.V) (st : St) : St :=
       bif Nat.beq s.form 1 then need (availMul st.sc (cl d) (cl a) (cl b)) 12 st
-      else putArith (cl d) (.mul (cl a) (cl b) (cl d)) st
+      else putArith (Nat.beq s.form 4) (cl d) (.mul (cl a) (cl b) (cl d)) st
 
 /-- `emitAtom` at `.copy`. -/
 noncomputable def atCopy (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (s' : Core.V) (st : St) : St :=
