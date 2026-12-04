@@ -78,12 +78,14 @@ def pre (X : Ctx) (k : Nat) : Option (List E × Model.TState) :=
 /-! ## `grind_check` and the samples -/
 
 /-- **`grind_check` returned** (label 23): the arguments kept, nothing allocated; `Ok` (`x10` the unit's tag) with
-the transcript at the grind's state, or an `Err` (another `x10`) that is no panic. -/
+the transcript at the grind's state, or an `Err` (another `x10`, naming a `VerifierError` variant) that is no
+panic. -/
 def GrindAt (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Inp X M ∧ Args X r ∧ Hp X M X.live 0 ∧
     match (Model.TM.grindCheck 13).run X.t with
     | some ((), t1) => r .x10 = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ Tr X t1 M
-    | none => r .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ ¬ grindFail 13 X.t
+    | none => r .x10 ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag ∧ (r .x10).toNat < errVariants ∧
+        ¬ grindFail 13 X.t
 
 /-- **The challenges' buffer** `cb` (16 `E`s), the first `k` samples `chs` in it, the transcript at `t'`. -/
 def Ch (X : Ctx) (M : MachineState) (k : Nat) (chs : List E) (t' : Model.TState) (cb : Hole) : Prop :=
