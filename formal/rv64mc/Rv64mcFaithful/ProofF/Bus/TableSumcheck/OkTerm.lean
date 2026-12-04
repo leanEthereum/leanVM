@@ -7,7 +7,7 @@
 
   ## Main results
 
-  * `ok_term`
+  * `bud_le`, `ok_term`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkMid
@@ -30,10 +30,33 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
+/-- **The terminal's budget from the entry's**: the reversed point, the weights, the rows' buffer, the rows and the
+terminal on top of `sumcheck`'s top `hi` are within `tableSumcheckP`, for `hi` within `vec![None; n]` and
+`sumcheck`'s peak. -/
+theorem bud_le {tables : List Model.TableRust} {heights : List Nat} {busForms : List (List Form)} {τ0 τ2 hi : Nat}
+    (hT0 : 0 < tables.length)
+    (hg : hi ≤ τ0 + allocP (GenF.Layouts.OptionE.byteSize * maxHeight heights) + sumcheckP 4 (maxHeight heights))
+    (hτ0 : maxHeight heights = 0 → τ2 = hi)
+    (hτp : 0 < maxHeight heights → τ2 = hi + alignSize (16 * maxHeight heights)) :
+    τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) + ((tables.zip heights).map rcost).sum +
+      ((tables.zip busForms).map tcostT).sum ≤ τ0 + tableSumcheckP tables heights busForms := by
+  have eT : allocP (GenF.Layouts.E.byteSize * tables.length) = alignSize (16 * tables.length) := by
+    simp only [allocP, GenF.Layouts.E.byteSize]; split <;> omega
+  have eV : allocP (GenF.Layouts.VecEVecE.byteSize * tables.length) = alignSize (48 * tables.length) := by
+    simp only [allocP, GenF.Layouts.VecEVecE.byteSize]; split <;> omega
+  have eP : τ2 ≤ hi + allocP (GenF.Layouts.E.byteSize * maxHeight heights) := by
+    rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
+    · rw [hτ0 h]; omega
+    · rw [hτp h]; simp only [allocP, GenF.Layouts.E.byteSize]; split <;> omega
+  unfold tableSumcheckP
+  rw [eT, eV]
+  change _ ≤ _ + (_ + ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum)
+  omega
+
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
 through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops, the
-terminal's stops for an empty zip (`hKz`) and after the rows (`hKd`) and its budget `hbudT` stay as hypotheses;
-`next_scalars`' `Err` returns through `hkp`. -/
+terminal's stops for an empty zip (`hKz`) and after the rows (`hKd`) stay as hypotheses, the terminal's budget
+from `hDP` and `hg` (`bud_le`); `next_scalars`' `Err` returns through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hDA4 : L.d_ALLOCATOR_4.addr = 0xa0002008#64)
@@ -207,8 +230,9 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
         bss)
-    (hbudT : τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
-      ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum ≤ τ0 + D) :
+    (hDP : D = tableSumcheckP tables heights busForms)
+    (hg : g'.list.hi ≤ τ0 + allocP (GenF.Layouts.OptionE.byteSize * maxHeight heights) +
+      sumcheckP 4 (maxHeight heights)) :
     At p i Q ret top rest 186 r' M' := by
   have hlv : ∀ b ∈ live, b ∈ lv := by
     rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
@@ -254,7 +278,7 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     hstopR hstopA hstopN hDA7 hDA8 hDA9 hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hC hD hDe hEv hCl hroomC hroomD hroom
     hroomE hroomCl hx16 hTf hKf hRf hfm hAf hAb hcps hKc hAc hfps hKp hAp hsum hNC m520 m576 hwt5
     (wOut_length _ _ _ _ _) m552 m560 m568 hkp hlnd hrun (fun b hb => ?_) (hKz wp lv3 M5) (hKd pp wp lv3 M5)
-    (tableWeightsRust_wOut _ _ _ _).symm rfl hbudT
+    (tableWeightsRust_wOut _ _ _ _).symm rfl fun hT0 => hDP ▸ bud_le hT0 hg hτ0 hτp
   rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
   · exact .inl ((hpz h).mem_iff.1 hb)
   · rcases List.mem_cons.1 ((hpe h).mem_iff.1 hb) with e | e

@@ -481,7 +481,7 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
         bss)
     (hws : ws = Model.tableWeightsRust tables.length heights eqp ch.reverse) (hcl : cl = Model.limbs cE)
-    (hbudT : τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
+    (hbudT : 0 < tables.length → τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
       ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum ≤ τ0 + D) :
     At p i Q ret top rest 2126 r'' M5 := by
   have hW1 := hM1.2.2.2.2.1
@@ -631,7 +631,8 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     have h := tmk_rw hp hL hae hroom h16 hx2 hpre hkp hrun hop6 hsum hws hwl hcl hT hn hl3 hlv3 hpp hlnd hJ hpq hRW0
       j128 j120 ((kz (k := 512) rfl (by omega) (by omega)).trans w512)
       ((kz (k := 520) rfl (by omega) (by omega)).trans w520) ((kz (k := 552) rfl (by omega) (by omega)).trans w552)
-      ((kz (k := 544) rfl (by omega) (by omega)).trans w544) hbudT hT0' (by rw [e]; exact hKz rp M0 hT0' hz0 hJ bss)
+      ((kz (k := 544) rfl (by omega) (by omega)).trans w544) (hbudT hT0') hT0'
+      (by rw [e]; exact hKz rp M0 hT0' hz0 hJ bss)
     rwa [e] at h
   · intro rp M0 hmin hJ r' Mr lv' t' rows ebs e11 hRW hq5
     obtain ⟨-, -, -, j128, j120, -, j200, hM0, -⟩ := id hJ
@@ -670,7 +671,7 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         ((hrf.1 _ (by omega) (by omega) (by omega) (by omega)).trans j120)
         ((kr (k := 512) rfl (by omega) (by omega)).trans w512) ((kr (k := 520) rfl (by omega) (by omega)).trans w520)
         ((kr (k := 552) rfl (by omega) (by omega)).trans w552) ((kr (k := 544) rfl (by omega) (by omega)).trans w544)
-        hbudT hT0 (hKd rp M0 hmin hJ r' Mr lv' t' rows ebs e11 hRW bss)
+        (hbudT hT0) hT0 (hKd rp M0 hmin hJ r' Mr lv' t' rows ebs e11 hRW bss)
     · refine wt_keep (wt_keep hwt5 (fun y h1 h2 => hjf.2 wb (List.mem_cons_self ..) hwb (by omega) y (hwm y h1 h2))
         hwb16) (fun y h1 h2 => hrf.2 wb (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hdj y (hwm y h1 h2)
           (hwO y (hwm y h1 h2))) hwb16
