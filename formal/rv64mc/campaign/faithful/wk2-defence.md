@@ -4,7 +4,7 @@
 - **Head:** `f0825084c`. Commits: `git log --first-parent c9d8827e2..f0825084c` (37, listed in the coordinator's report).
 - **Brief:** `waves.md` 3.5 wave K2, corrected by K1's maps (`9bbbb9934`, `0e83e2e57`); the review of K2's statements (`scratchpad/review/review-wk2-statements.md`); WFcommon 13 (one working agent for track K).
 
-Every theorem below is pinned to `[propext, Classical.choice, Quot.sound]`; no `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`. Every declaration is under 1M heartbeats; the raised limits are about 1.5 times the measured use, with the reason beside each. Builds: `lake build Rv64mcFaithful.ProofF.Keccak.VerifyLayerImage` (6,050 jobs) and `...Keccak.OpenImage` (6,116 jobs with both), rc 0, no warning from these modules.
+Every theorem below is pinned to `[propext, Classical.choice, Quot.sound]`; no `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`. Every declaration is under 1M heartbeats; the raised limits are about 1.5 times the measured use, with the reason beside each. Builds: `lake build Rv64mcFaithful.ProofF.Keccak.VerifyLayerImage` (6,050 jobs) and `...Keccak.OpenImage` (6,116 jobs with both), rc 0; no warning from these modules but the toolchain's module-system advisory for importing `Mathlib.Tactic.IntervalCases` in `Open/ModelC.lean` and `Open/PEntry.lean` (as in `Rv64mc/Heap/Bound.lean`; review round 2, R2-3).
 
 ## 1. What is proved
 

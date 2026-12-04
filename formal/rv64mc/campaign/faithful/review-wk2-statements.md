@@ -202,3 +202,94 @@ Consequences beyond C1 and C4:
 2. In `VlPre` and `OpenPre`: transcript on the caller's stack (C3), slot apart from the `Proof` (C4), the ground or `Fail` decision (C1), `weights.length = 1600` (C2, C6), the tail bound (M2).
 3. The cut fixes C5, C7, C8, C9, each local.
 4. Make the Python cuts check what the Lean ones say, add a fixture or random-state run with an unchecked transcript and with a failing callee, then a second review round, as the statements change.
+
+# Round 2: the repaired statements, and one proof round
+
+- **Reviewed:** `formal/rv64mc-faithful-wk2` at `9fb44c0e4` (the repairs `611a33c15`, `8f4ef0e58`, `9941f482d`; the five later statement changes; the proofs up to `f0825084c`; the defence `campaign/faithful/wk2-defence.md`), against WFcommon at `ab35483e6a`. Read through `git show` and the worktree's files, which are clean at that head; nothing edited, nothing built there.
+- **Verdict: clean. K2 can merge.** Every round-1 finding is resolved, the five later changes are true and minimal, the two image theorems take only what the defence says, and no `important` finding remains. Five nits, the first worth doing at the close-out.
+
+## How it was checked
+
+- **Build state.** `lake build --no-build Rv64mcFaithful.ProofF.Keccak.VerifyLayerImage Rv64mcFaithful.ProofF.Keccak.OpenImage`: "All targets up-to-date (6116 jobs)", rc 0, so the oleans are those of the head's sources and every `#guard_msgs` axiom pin passed. I did not re-elaborate the 65 part modules.
+- **Kernel checks** (`wk2s/r2/R2.lean`, elaborated read-only against the worktree's oleans, rc 0, standard axioms): `vlFail_none`, `openFail_none` (each `Fail` is a failure of the Model), `c1_vl`, `c3_c4_vl`, `c3_c4_open` (the round-1 counter-states are now outside `Pre` or inside `Fail`).
+- **Round-1 counterexamples re-run.** `wk2s/cex/Cex.lean` and `wk2s/forkV/Cex.lean` no longer elaborate (2 and 9 errors): the predicates they refuted (`TrHomeH`, the old `VlPost`, `OpenPost`, `C549`, `C1267`, `C1487`, `C1497`, `C1508`, `C1561`, `C1589`) are gone or restated. Their replacements are the positive checks above and the reads below.
+- **Heartbeats.** `VerifyLayer/PW.lean` with its two limits above 1M lowered to 1,000,000 elaborates (rc 0, `wk2s/r2/PW1M.log`).
+- **Owners' statements.** `git diff` of the shared contract files between `9fb44c0e4`, the faithful head `ab35483e6a` and T's head (`wt3`, `5c910578b3`); K's `EqKernelC` copy against F's head (`wf3`, `3d888ea153`).
+
+## 1. Statements
+
+### Round-1 findings
+
+| finding | state | how |
+| --- | --- | --- |
+| C1 `absorb`'s panic | resolved | Both contracts are `ContractXTH` with `Fail := vlFail` / `openFail`, the transcript callees' panics in the Model's order; the `none` posts carry `¬ Fail`. Kernel-checked that each `Fail` implies the Model is `none` (so the `some` posts imply `¬ Fail` and the stop is exact both ways). The second `grind_check` (0 bits) is in `vlFail` and is vacuous, as it should be. |
+| C2 `|weights|` | resolved | `c.weights.length = 1600` in `VlArgs`. |
+| C3 transcript in a block | resolved | Both `Pre`s put the transcript's 360 bytes on the caller's stack; `VlPre` adds the claim's blocks apart from it. Kernel-checked projections. |
+| C4 slot and `Proof` | resolved | T's `TranscSlotPre` (slot apart from the transcript, the `Proof` and its blocks). |
+| C5 `FillAt` | resolved | `k + 1 < X.sb`. |
+| C6 slot `0x168` | resolved | Stated as the chunk's end, and `OpenPre` has `|weights| = 1600`. |
+| C7 `C1267` | resolved | Stated on the slots `0x2b0`, `0x2b8`, `0x2c0`. |
+| C8 forwarded `Err`s | resolved | `ErrSt0`: no tag, slot `0x48` pinned. |
+| C9 unchecked path | resolved | `0x1f8` gone from `C549`; `Ladder 0` no longer pins `0x50`, `0x58`; `0x128` only in the checked cuts. |
+| M1 drafts | resolved | T's statements are imported from `Shared/Contracts`, identical to the faithful head and to T's head. `EqKernelC` and its eight helper definitions are textually identical to F's at `wf3`'s head (last changed in `0cd273a88`). `FreshH` is gone; posts use `Perm`; `Nodup` comes with T's `TranscriptAtH`. |
+| M2 tail bound | resolved | `c.point.length - (shape.logSteps - 4) < 59` in `VlArgs`. |
+| M3 `TrLiveH` | resolved | The transcript's blocks `bs` are explicit, as T has them; no uniqueness lemma is needed. |
+| N2 `BufRd` | resolved | `n = 0 ∨ …`. |
+| N3, N5 | resolved or moot | `TrHomeH` is gone; the docstrings are current; the defence exists. |
+| N4 `point.length < 2^59` | unchanged | Harmless, still weaker than the code's constant. |
+| N1 fuzz coverage | resolved | Unit drivers `wk2_verifylayer.py` (16 scenarios) and `wk2_open.py` (8) reach the unchecked path, all five forwarded-`Err` cuts, failing callees and the panic; mutations now touch a `Pre` (`vl-pre-weights`, `k2open-pre-weights`), a stop (`*-stop-nofail`) and an error cut (`vl-errcut-tag`, `k2open-errcut-model`), each caught (rc 1). |
+
+### The five later changes
+
+| commits | change | true? | minimal? |
+| --- | --- | --- | --- |
+| `94991bb11`, `40deca06c` | `RcTab`: the table ends below the stack limit, as `a + 184 < stackLimit` | Yes: the table is static data below the allocator's static, and `total_image` gets the bound from `env.stat_le_stack`. | Yes: one conjunct of a cut helper, with its Python twin. The odd form (`+ 184 <` instead of `+ 192 ≤`) is what the proof's arithmetic produced; fine. |
+| `81355d81f`, `6259a19b6` | `Ok.hDA` to `hDA3`, `Fx.hDA`: the link's `ALLOCATOR` references are `0xa0002008` | Yes: discharged by `rfl` at the image's link. | Yes: link facts in the parts' context, not in the contract. |
+| `accb3a695` | `Ladder 0`: `pcap ≠ 0` | Yes: label 1561 is reached only from `557: ne x18 0` and by falling through `1560: eq x18 0 → 1572`. | Yes. |
+| `5e7007c62` | `Ok.hNB`: the eleven static `None`s end below the stack limit | Yes: `0xa0001d50 + 264 ≤ stackLimit`, by `omega` from `stat_le_stack` at the image. | Yes. |
+| `d61103907` | `ErrAt` keeps `¬ openFail` | Yes: T's `SumcheckC` gives it in its `none` case, and `OpenPost`'s `none` case needs it. | Yes. |
+
+None touches `VlPre`, `VlPost`, `OpenPre`, `OpenPost` or a `Fail`. All five sit inside predicates that the kernel-checked composition consumes, so a false one would have left a goal unprovable.
+
+### The current WFcommon rules
+
+- **`KeptH` is not a window.** Every region the two functions load through has a window fact: the claim's header `ReadOk`, the transcript and the slot a stack bound below `0xc0000000`, the `Proof` `ReadOk` (T's `TranscPre`), the claim's and the proof's blocks in the heap, `open`'s buffers `BufRd`. `KeptH` appears only inside F's `EqKernelPre`, beside `ESliceH`.
+- **Rust-only `Fail`s.** Neither `Fail` is Rust-only: both are the Model's failure (kernel-checked), so no unreachability lemma is owed. Every other panic is excluded by `Pre`.
+- **`own.Nodup`.** Both contracts have `own = []`.
+- **Growing functions pin the capacity.** Neither function regrows a buffer it is given; the results are fresh `Vec`s.
+- **Python covers the Lean, and every path has a state.** Met for the contracts (`pre` checks each conjunct group of `VlPre`; `stop_exact` with the computed `Fail`); see the gaps below for the cuts.
+- **Vacuity.** `Pre` held at all 203 `verify_layer` and 26 `open` calls on the 72 fixture runs (logs `2401`, `2141`, committed with the repairs; `Pre` has not changed since).
+- **Chaining.** `VlPost`'s `some` case gives the next call what it needs: the claim at the slot with its blocks in `live'` and 8-aligned, `TranscriptAtH … t' bs`, `proofAddr` kept. The lengths of the next claim (`|mu| = 16`, 1,600 weights, the point's length) are Model facts K3 must prove about `verifyLayerRust`'s result.
+
+## 2. Proofs
+
+- **Hypotheses.** `VerifyLayer.total_image`: `TrKeepT`, `TrSpongeT`, `hae`, `VlData`, `ClassMaskData`, `LtData`, `KeccakFData`, `stackLimit % 8 = 0`, and `NextScalarsC`, `GrindCheckC`, `SumcheckC`, `EqKernelC` at the image's indices and generated needs. `Open.total_image`: `TrKeepT`, `hae`, `ClassMaskData`, `SumcheckC`, `EqKernelC`. Nothing else; every other callee is discharged by its image theorem, and the link facts by `rfl` and `omega`. This matches the defence and the two `status.md` rows.
+- **Are the four contracts the owners' current statements?** Yes. The three transcript contracts are T's own definitions, with no difference to the faithful head or to T's head. `EqKernelC` is a verbatim copy of F's, which is not on the faithful branch yet; if F's F3 review changes it, K re-points.
+- **`TrKeepT`, `TrSpongeT`.** Universally quantified statements taken as hypotheses, in the form T announced in `Shared/Lemmas/Transcript.lean`. T has not landed them (nothing on `wt3`'s head). The T2 contract review judged both true; I read K's forms and agree (everything `TranscriptAtH` reads is in the 360 bytes, the 48 bytes or a block of `bs`; `TrSpongeT` takes the new offset's word and its bound as hypotheses). I did not prove them. They are the one unproved, non-environment input, and are listed as open in `status.md`.
+- **Axiom pins.** Present on both `total_image`s and both `total_of`s, `[propext, Classical.choice, Quot.sound]`, and passing (the build is up to date). No `sorry`, `admit`, `axiom`, `native_decide`, `bv_decide`, `implemented_by` in `Keccak/Open`, `Keccak/VerifyLayer` or the top modules.
+- **Heartbeats.** 32 raises, each with its reason beside it. Two limits exceed 1M (`VerifyLayer/PW.lean`: 1,200,000 and 1,150,000); the file elaborates with both at 1,000,000, so every declaration uses under 1M.
+
+### The author's flagged gaps
+
+None matters for the merge.
+
+- **Unreached forwarded-`Err` cuts, `Io`'s `EBuf`/`RcTab`, `C1093`/`C1193`, `open`'s sampled loop cuts.** These are cut predicates. No cut appears in `VerifyLayerC`, `OpenC` or a hypothesis of either `total_image`; each is an intermediate of a proof the kernel checked from the contract's `Pre` to its `Post`. A cut the fuzz under-checks can no longer hide a false statement: a false cut would have left its part goal unprovable (which is how the five later changes were found).
+- **What fuzz still has to carry** is the contracts' vacuity and the `Pre`s' Python twins, and those are covered (above). The forwarded-`Err` and unchecked paths are also now reached by the unit drivers.
+
+## Findings
+
+- **R2-1 (nit, do at close-out).** No shipped lemma says `vlFail → (Model.verifyLayerRust …).run t = none` or `openFail → … = none`, nor T's `nextScalarsFail`, `grindFail`, `sumcheckFail` → `none`. K3 needs them to turn a stop at `Fail` into its own Model failure, and WFcommon 3 asks that `Fail` be the Model's failure "stated as such". They are true: `wk2s/r2/R2.lean` proves all five (about 70 lines). Adopt them (the three base lemmas belong in T's module).
+- **R2-2 (nit).** Lower `PW.lean`'s two limits to at most 1,000,000; the proofs fit.
+- **R2-3 (nit).** The defence says "no warning from these modules"; `Open/ModelC.lean` and `Open/PEntry.lean` each warn about importing `Mathlib.Tactic.IntervalCases`.
+- **R2-4 (nit).** The two `status.md` rows have an empty extra cell (`env (…) || \`hash\``), as K1's rows did (K1 review R1-6).
+- **R2-5 (nit).** `VlArgs` still states `point.length < 2^59` rather than the code's bound (round 1 N4).
+
+## Verdict
+
+| item | verdict |
+| --- | --- |
+| `VerifyLayerC`, `OpenC` (`Pre`, `Post`, `Fail`, `Out`, `P`, `D`) | fit: frozen, two-sided, exact stop |
+| callee statements used | fit: T's and F's current texts |
+| cut predicates and part goals | proved; no longer trust-bearing |
+| `Keccak.VerifyLayer.total_image`, `Keccak.Open.total_image` | proved, pinned, hypotheses as declared |
+| merge | **yes**, with `TrKeepT`, `TrSpongeT` and the four callee contracts recorded as open (they are), and R2-1 to R2-4 in the close-out pass |

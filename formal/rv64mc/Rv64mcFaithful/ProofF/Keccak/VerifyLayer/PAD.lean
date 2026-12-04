@@ -482,7 +482,8 @@ theorem ad2 (hTK : TrKeepT) : ∀ V L need r M, Ok V L need → OkSt V 2 r M →
   ad_setup
   obtain ⟨h8, h19, h20⟩ := h5 (by decide)
   obtain ⟨-, -, -, -, -, hva⟩ := hO.vl
-  obtain ⟨-, -, -, -, -, -, -, h59, -⟩ := hva
+  obtain ⟨-, -, -, -, -, -, -, h59', -⟩ := hva
+  have h59 : V.c.point.length < 2 ^ 59 := by omega
   have h19' : r .x19 = BitVec.ofNat 64 V.c.point.length := h19.trans hBf.2.2.2.2.2.2.1
   have hFree := Shared.free_contract hO.hae hD g (bs ++ V.live)
     ⟨(M.getMem (V.sl 0x210)).toNat, alignSize (24 * V.c.point.length)⟩

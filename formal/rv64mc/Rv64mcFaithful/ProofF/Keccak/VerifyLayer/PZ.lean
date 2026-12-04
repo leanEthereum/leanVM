@@ -17,7 +17,7 @@
   ## Main results
 
   * `blk_keep`, `mid_own`, `opts_snoc`, `z0_mk`, `gZ0_of`
-  * `hi_ge_bottom`, `heap_call`, `base_call`, `offFree_mono`, `tslot_pre`, `ebuf_blk`, `mid_keep`, `callW_facts`
+  * `hi_ge_bottom`, `heap_call`, `base_call`, `tslot_pre`, `ebuf_blk`, `mid_keep`, `callW_facts`
   * `vlFail_sc1`, `vlPR_ge_sc1`, `eqs_facts`, `z1_post`, `gZ1_of`
   * `z_mk`, `z_empty`, `point_len_lt`, `gZ_of` (`GZ`, labels 1185 to 1248: `equalities`' allocation)
 -/
@@ -25,6 +25,7 @@
 import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.PY
 import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.PAD
 import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.PDiamond
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Transcript
 
 namespace Rv64mc.ProofF.Keccak.VerifyLayer
 
@@ -363,14 +364,6 @@ theorem vlFail_sc1 {shape : Model.KeccakShape} {step : Nat} {c : KeccakClaim} {t
     (hf : sumcheckFail 3 (c.point.map some) ([], Model.polyEvalRust product s) t2) : vlFail shape step c t :=
   Or.inr ⟨product, t1, hns, t1, hpc, Or.inr ⟨tg, hg, s, t2, hs, Or.inl hf⟩⟩
 
-/-- `OffFree` for a larger live set. -/
-theorem offFree_mono {env : EnvH} {live live' : List Hole} {a : Word} {n : Nat} (h : OffFree env live a n)
-    (hl : ∀ b ∈ live, b ∈ live') : OffFree env live' a n := by
-  rcases h with h | h | ⟨b, hb, h1, h2⟩
-  · exact .inl h
-  · exact .inr (.inl h)
-  · exact .inr (.inr ⟨b, hl b hb, h1, h2⟩)
-
 /-- **A transcript callee's slot in the frame**: T's `TranscSlotPre` for the transcript at a cut, its slot at
 `sp + off`, for any live set holding the entry's. -/
 theorem tslot_pre {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Nat} (hO : Ok V L need)
@@ -390,8 +383,9 @@ theorem tslot_pre {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : 
   rw [hO.sp0, show V.regs .x11 = V.tr from rfl] at hrq
   unfold ReadOk at hrq
   simp only [GenF.Layouts.Proof.byteSize] at hrq
-  refine ⟨fun b hb => hlv b (hbl b hb), hpre, offFree_mono hoffT hlv, by rw [hq]; exact offFree_mono hoffP hlv,
-    .inr (.inl ⟨by omega, by omega⟩), by omega, .inr (.inl ⟨.inr (by omega), .inr (by omega)⟩),
+  refine ⟨fun b hb => hlv b (hbl b hb), hpre, Shared.OffFree.mono hoffT hlv,
+    by rw [hq]; exact Shared.OffFree.mono hoffP hlv, .inr (.inl ⟨by omega, by omega⟩), by omega,
+    .inr (.inl ⟨.inr (by omega), .inr (by omega)⟩),
     .inl (by simp only [Ent.tr] at htt ⊢; omega), ?_, fun b hb => ?_⟩
   · rw [hq]
     unfold Apart
@@ -722,7 +716,7 @@ theorem gZ1_of (hTK : TrKeepT) : GZ1 := by
   · exact ⟨g, Drop.VecVecForm.allocAt_above hat fun a ha => MachineState.getMem_setMem_ne fun e => by subst e; omega,
       by simp, hhi⟩
   · obtain ⟨-, -, -, -, -, hva⟩ := hO.vl
-    have hl59 : V.c.point.length < 2 ^ 59 := hva.2.2.2.2.2.2.2.1
+    have hl59 : V.c.point.length < 2 ^ 59 := by have := hva.2.2.2.2.2.2.2.1; omega
     rcases hs_2 with hr | hf
     · left; intro hroom; apply hr
       have := vlPR_ge_sc1 hO
@@ -736,7 +730,7 @@ theorem gZ1_of (hTK : TrKeepT) : GZ1 := by
       obtain ⟨tg, hg, hsm⟩ := hMid.2.2.1
       exact vlFail_sc1 hMid.1.1 hMid.2.1 hg hsm hf
   · obtain ⟨-, -, -, -, -, hva⟩ := hO.vl
-    have hl59 : V.c.point.length < 2 ^ 59 := hva.2.2.2.2.2.2.2.1
+    have hl59 : V.c.point.length < 2 ^ 59 := by have := hva.2.2.2.2.2.2.2.1; omega
     obtain ⟨h', live', hA', hr, hm⟩ := hret1_16
     have el : (BitVec.ofNat 64 V.c.point.length).toNat = V.c.point.length := by
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
@@ -1095,7 +1089,7 @@ theorem gZ_of (hTK : TrKeepT) : GZ := by
   obtain ⟨-, -, -, -, ⟨-, -, -, -, hcl, hcb, -⟩, hva⟩ := hO.vl
   obtain ⟨bm, bp, bw, -, -, hpv, -, hbsc⟩ := hcl
   obtain ⟨cp, pp, -, hpp, hplen, -, -⟩ := evec_ebuf hpv
-  have hl59 : V.c.point.length < 2 ^ 59 := hva.2.2.2.2.2.2.2.1
+  have hl59 : V.c.point.length < 2 ^ 59 := by have := hva.2.2.2.2.2.2.2.1; omega
   obtain ⟨t40, a40, hk40, w40⟩ := hdr_kept hO hB (k := 40) (by decide)
   obtain ⟨t32, a32, hk32, w32⟩ := hdr_kept hO hB (k := 32) (by decide)
   have hlen : M.getMem (V.ca + 40#64) = BitVec.ofNat 64 V.c.point.length := by

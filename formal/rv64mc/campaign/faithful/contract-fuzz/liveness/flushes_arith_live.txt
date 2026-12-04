@@ -1,0 +1,49 @@
+# python3 -I campaign/faithful/contract-fuzz/liveness.py $(cat campaign/faithful/contract-fuzz/liveness/flushes_arith.args) Rv64mc/GenF/Tmpl/Verifier/Layout/FlushesArith.lean 0 70 171 402 490 580 668 300 772 880   (from formal/rv64mc), rc 0
+call at label 28 to col: a0=sp+288
+call at label 33 to col: a0=sp+240
+call at label 38 to stateDerived: a0=sp+24 a1=sp+288 a2=sp+240
+call at label 47 to allocateFirstFit: a0=sp+240
+call at label 59 to col: a0=sp+192
+call at label 64 to col: a0=sp+216
+call at label 69 to col: a0=sp+288
+call at label 76 to allocateFirstFit: a0=sp+240
+call at label 94 to allocateFirstFit: a0=sp+240
+call at label 142 to bytecode: a0=sp+24 a3=sp+72
+call at label 148 to prod: a0=sp+240
+call at label 156 to memoryCols: a0=sp+24 a1=sp+240
+call at label 162 to prod: a0=sp+240
+call at label 170 to memoryCols: a0=sp+24 a1=sp+240
+call at label 177 to allocateFirstFit: a0=sp+288
+call at label 195 to allocateFirstFit: a0=sp+288
+call at label 222 to addScaled: a0=sp+240 a1=sp+264
+call at label 252 to col: a0=sp+288
+call at label 257 to col: a0=sp+240
+call at label 263 to addScaled: a0=sp+288 a1=sp+240
+call at label 313 to col: a0=sp+288
+call at label 318 to col: a0=sp+240
+call at label 324 to addScaled: a0=sp+288 a1=sp+240
+call at label 408 to allocateFirstFit: a0=sp+288
+call at label 424 to allocateFirstFit: a0=sp+288
+call at label 450 to addScaled: a0=sp+240 a1=sp+264
+call at label 496 to allocateFirstFit: a0=sp+288
+call at label 513 to allocateFirstFit: a0=sp+288
+call at label 540 to addScaled: a0=sp+240 a1=sp+264
+call at label 585 to allocateFirstFit: a0=sp+288
+call at label 602 to allocateFirstFit: a0=sp+288
+call at label 628 to addScaled: a0=sp+240 a1=sp+264
+call at label 675 to allocateFirstFit: a0=sp+288
+call at label 700 to allocateFirstFit: a0=sp+288
+call at label 724 to addScaled: a0=sp+240 a1=sp+264
+call at label 777 to prod: a0=sp+288
+call at label 783 to memory: a0=sp+24 a1=sp+288 a3=sp+240
+liveness of Rv64mc/GenF/Tmpl/Verifier/Layout/FlushesArith.lean (883 instructions, 883 labels); escaped frame slots (entry-sp offsets): [-392, -344, -224, -200, -176, -152, -128]
+label 0: regs x1/ra x2/sp x8/s0 x9/s1 x10/a0 x11/a1 x12/a2 x18/s2 x19/s3 x20/s4 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) -
+label 70: regs x2/sp x8/s0 x9/s1 x18/s2 x19/s3 x20/s4 x22/s6; frame slots (sp + off, bytes) sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+192:8* sp+200:8* sp+208:8* sp+216:8* sp+224:8* sp+232:8* sp+288:8* sp+296:8* sp+304:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 171: regs x2/sp x8/s0 x9/s1 x18/s2 x22/s6; frame slots (sp + off, bytes) sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 402: regs x2/sp x8/s0 x9/s1 x20/s4 x21/s5 x22/s6 x23/s7 x27/s11; frame slots (sp + off, bytes) sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 490: regs x2/sp x8/s0 x9/s1 x21/s5 x22/s6 x23/s7 x24/s8 x27/s11; frame slots (sp + off, bytes) sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 580: regs x2/sp x8/s0 x9/s1 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+16:8 sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 668: regs x2/sp x8/s0 x9/s1 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) sp+16:8 sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 300: regs x2/sp x8/s0 x9/s1 x22/s6; frame slots (sp + off, bytes) sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+288:8* sp+296:8* sp+304:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 772: regs x2/sp x8/s0 x9/s1 x19/s3 x22/s6 x23/s7; frame slots (sp + off, bytes) sp+24:8* sp+32:8* sp+40:8* sp+48:8* sp+56:8* sp+64:8* sp+240:8* sp+248:8* sp+256:8* sp+264:8* sp+272:8* sp+280:8* sp+312:8* sp+320:8* sp+328:8* sp+336:8* sp+344:8* sp+352:8* sp+360:8* sp+368:8* sp+376:8* sp+384:8 sp+392:8 sp+400:8 sp+408:8
+label 880: regs x1/ra x2/sp x8/s0 x9/s1 x18/s2 x19/s3 x20/s4 x21/s5 x22/s6 x23/s7 x24/s8 x25/s9 x26/s10 x27/s11; frame slots (sp + off, bytes) -

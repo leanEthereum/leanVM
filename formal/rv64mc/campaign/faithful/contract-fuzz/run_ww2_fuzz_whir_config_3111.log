@@ -1,0 +1,4 @@
+fuzz_whir.py config 3000 3111
+fuzz_whir.py config 3000 3111
+DeriveConfigC at 8001e300, 3000 cases, seed 3111, mutations -
+summary: DeriveConfigC 3000 cases, 0 failures; halt 2 (no Room) 61, ret Err 2445, ret Ok 494

@@ -1,0 +1,100 @@
+cut_flushes_arith.py capture 1704 sret chain1000-rate3-flip.words chain1000-rate3.words chain4-rate1-flip.words chain4-rate1.words conditionals-rate2-flip.words conditionals-rate2.words
+mode: capture, mutation: sret
+run chain1000-rate3-flip: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: Base.sret 
+  cut arith-C171@171 FAILED: Base.sret 
+  cut arith-C300@300 FAILED: Base.sret 
+  cut arith-J772@772 FAILED: Base.sret 
+  cut arith-C70@70 FAILED: Base.sret 
+run chain1000-rate3: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: Base.sret 
+  cut arith-C171@171 FAILED: Base.sret 
+  cut arith-C300@300 FAILED: Base.sret 
+  cut arith-J772@772 FAILED: Base.sret 
+  cut arith-C70@70 FAILED: Base.sret 
+run chain4-rate1-flip: stopped after the second CR, 4s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: Base.sret 
+  cut arith-C171@171 FAILED: Base.sret 
+  cut arith-C300@300 FAILED: Base.sret 
+  cut arith-J772@772 FAILED: Base.sret 
+  cut arith-C70@70 FAILED: Base.sret 
+run chain4-rate1: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: Base.sret 
+  cut arith-C171@171 FAILED: Base.sret 
+  cut arith-C300@300 FAILED: Base.sret 
+  cut arith-J772@772 FAILED: Base.sret 
+  cut arith-C70@70 FAILED: Base.sret 
+run conditionals-rate2-flip: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: Base.sret 
+  cut arith-C171@171 FAILED: Base.sret 
+  cut arith-C300@300 FAILED: Base.sret 
+  cut arith-J772@772 FAILED: Base.sret 
+  cut arith-C70@70 FAILED: Base.sret 
+run conditionals-rate2: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: Base.sret 
+  cut arith-C171@171 FAILED: Base.sret 
+  cut arith-C300@300 FAILED: Base.sret 
+  cut arith-J772@772 FAILED: Base.sret 
+  cut arith-C70@70 FAILED: Base.sret 
+conjuncts evaluated: Alc 66, Base.hsp 66, Base.saved 858, Base.sret 66, C171.flushes 12, C171.x18 12, C300.Mid.flushes 6, C300.arm 6, C300.lane0 6, C402.Mid.flushes 6, C402.acc 6, C402.arm 6, C402.cap 6, C402.x27 6, C490.Mid.flushes 6, C490.arm 6, C490.lane0 6, C490.x27 6, C580.Mid.flushes 6, C580.arm 6, C580.cap 6, C580.lane0 6, C580.lane1 6, C580.x27 6, C668.Mid.flushes 6, C668.arm 6, C668.cap 6, C668.lane0 6, C668.lane1 6, C70.OpBuf 12, C70.flushes 12, C70.op0 12, C70.op1 12, C70.op2 12, C70.x18 12, C70.x19 12, CR.flushes 12, CR.frame 12, CR.regs 156, CR.sp 12, FlushesArithPre.HdrH 12, Fx.al 12, Fx.data 24, Fx.stk 12, HeapAt.AllocAt 12, HeapAt.fresh 1308, HeapAt.hi 12, HeapAt.perm 12, HeapAt.stop 1308, HeapPre 12, J772.Mid.flushes 12, J772.res0 12, J772.res1 12, J772.x19 12, J772.x23 12, charge 12, path 12
+summary: 6 runs (0 never reach flushes_arith), C171@171 FAILED 12, C300@300 FAILED 6, C402@402 FAILED 6, C490@490 FAILED 6, C580@580 FAILED 6, C668@668 FAILED 6, C70@70 FAILED 12, CR@880 held 12, J772@772 FAILED 12, entry@0 held 12, 66 failures, 20s

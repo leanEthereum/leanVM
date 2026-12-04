@@ -1,0 +1,154 @@
+capture.py --mode contracts --contracts whir2 --cut w2-c0 --cut w2-c2 --cut w2-c3 --cut w2-c3a --cut w2-c3b --cut w2-c3c --cut w2-c4 --cut w2-c5 --cut w2-c6 --cut w2-c7 --cut w2-c7a --cut w2-c8 --cut w2-c9 --cut w2-c10 --cut w2-c10a --cut w2-c11 --cut w2-c12 --cut w2-c13 --cut w2-c14 --cut w2-c15 --cut w2-c16 --cut w2-d0 --cut w2-d1 --cut w2-d2 --cut w2-d3 --cut w2-m --cut w2-xc --cut w2-xs --cut w2-x --cut w2-mle --mutate w2-stop-room --flips 1 --seed 2202 --jobs 4 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words
+mode contracts, contracts whir2, mutations w2-stop-room, cuts w2-c0,w2-c2,w2-c3,w2-c3a,w2-c3b,w2-c3c,w2-c4,w2-c5,w2-c6,w2-c7,w2-c7a,w2-c8,w2-c9,w2-c10,w2-c10a,w2-c11,w2-c12,w2-c13,w2-c14,w2-c15,w2-c16,w2-d0,w2-d1,w2-d2,w2-d3,w2-m,w2-xc,w2-xs,w2-x,w2-mle, windows on, seed 2202, 10 runs
+run hint-rate4: 16152 words, 113321094 steps, 67s, halt 0; allocations 8592, frees 8592
+  cut w2-c0: held 1
+  cut w2-c10: held 2
+  cut w2-c10a: held 2
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 27
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 3
+  cut w2-c3: held 14
+  cut w2-c3a: held 14
+  cut w2-c3b: held 14
+  cut w2-c3c: held 14
+  cut w2-c4: held 3
+  cut w2-c5: held 2
+  cut w2-c6: held 2
+  cut w2-c7: held 89
+  cut w2-c7a: held 89
+  cut w2-c8: held 2
+  cut w2-c9: held 2
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run hint-rate4+flip@w586b10: 16152 words, 3588292 steps, 3s, halt 1; allocations 4171, frees 4171
+run heapbuf-dyn-rate2: 23370 words, 136856694 steps, 84s, halt 0; allocations 9499, frees 9499
+  cut w2-c0: held 1
+  cut w2-c10: held 2
+  cut w2-c10a: held 2
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 35
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 3
+  cut w2-c3: held 14
+  cut w2-c3a: held 14
+  cut w2-c3b: held 14
+  cut w2-c3c: held 14
+  cut w2-c4: held 3
+  cut w2-c5: held 2
+  cut w2-c6: held 2
+  cut w2-c7: held 159
+  cut w2-c7a: held 159
+  cut w2-c8: held 2
+  cut w2-c9: held 2
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run heapbuf-dyn-rate2+flip@w3953b18: 23370 words, 66393929 steps, 36s, halt 1; allocations 7614, frees 7614
+  cut w2-c0: held 1
+  cut w2-c2: held 1
+  cut w2-c3: held 2
+  cut w2-c3a: held 1
+  cut w2-c3b: held 1
+  cut w2-c3c: held 1
+  cut w2-m: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run match-arms-rate3: 22149 words, 126709430 steps, 76s, halt 0; allocations 8999, frees 8999
+  cut w2-c0: held 1
+  cut w2-c10: held 2
+  cut w2-c10a: held 2
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 30
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 3
+  cut w2-c3: held 14
+  cut w2-c3a: held 14
+  cut w2-c3b: held 14
+  cut w2-c3c: held 14
+  cut w2-c4: held 3
+  cut w2-c5: held 2
+  cut w2-c6: held 2
+  cut w2-c7: held 113
+  cut w2-c7a: held 113
+  cut w2-c8: held 2
+  cut w2-c9: held 2
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run match-arms-rate3+flip@w7614b16: 22149 words, 101327563 steps, 59s, halt 1; allocations 8290, frees 8290
+  cut w2-c0: held 1
+  cut w2-c10: held 1
+  cut w2-c10a: held 1
+  cut w2-c2: held 2
+  cut w2-c3: held 7
+  cut w2-c3a: held 6
+  cut w2-c3b: held 6
+  cut w2-c3c: held 6
+  cut w2-c4: held 1
+  cut w2-c5: held 1
+  cut w2-c6: held 1
+  cut w2-c7: held 74
+  cut w2-c7a: held 74
+  cut w2-c8: held 1
+  cut w2-c9: held 1
+  cut w2-m: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run hint-rate4-flip: 16152 words, 2707807 steps, 2s, halt 1; allocations 4132, frees 4132
+run hint-rate4-flip+flip@w870b16: 16152 words, 2707807 steps, 2s, halt 1; allocations 4132, frees 4132
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w4176b34: 38699 words, 2989582 steps, 2s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+Closure1C: 3 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.VerifyStackedOpening.Closure1) 8000741c | None | Pre held: 3
+GluedEvalC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Whir.GluedWeight.Evaluate) 80007498 | None | Pre held: 12
+NovelEvalC: 527 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Whir.NovelEval) 80006394 | None | Pre held: 435
+    Verifier.VerifyStackedOpening (Verifier.Whir.NovelEval) 80007238 | None | Pre held: 92
+ReadOodC: 15 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.ReadOod) 800060f8 | None | Pre held: 7
+    Verifier.Walk (Verifier.ReadOod) 80007bf8 | None | Pre held: 8
+VsoC: 5 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 4
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 2; err | Pre held: 1
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 2; ok | Pre held: 1
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 3; err | Pre held: 1
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 3; ok | Pre held: 1
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 4; ok | Pre held: 1
+  [hint-rate4] heap at Verifier.Walk ra 8000877c: peak 2192 above P 0; args bffff928 bffffa90 10 4; stack Start > Main > Verifier.Walk
+  [heapbuf-dyn-rate2] heap at Verifier.Walk ra 8000877c: peak 3696 above P 0; args bffff928 bffffa90 10 2; stack Start > Main > Verifier.Walk
+  [match-arms-rate3] heap at Verifier.Walk ra 8000877c: peak 2688 above P 0; args bffff928 bffffa90 10 3; stack Start > Main > Verifier.Walk
+  [match-arms-rate3+flip@w7614b16] heap at Verifier.Walk ra 8000877c: peak 1024 above P 0; args bffff928 bffffa90 10 3; stack Start > Main > Verifier.Walk
+summary: contracts whir2, 10 runs, 562 calls checked, 4 failures (Pre 0, other 4), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 95s (Closure1C 3 calls, Pre fails 0, other failures 0; GluedEvalC 12 calls, Pre fails 0, other failures 0; NovelEvalC 527 calls, Pre fails 0, other failures 0; ReadOodC 15 calls, Pre fails 0, other failures 0; VsoC 5 calls, Pre fails 0, other failures 4)
