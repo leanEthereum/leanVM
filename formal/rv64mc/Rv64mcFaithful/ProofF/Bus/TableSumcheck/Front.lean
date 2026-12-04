@@ -66,7 +66,8 @@ theorem front_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hk : ∀ r' M' (lv : List Hole) (τ' : Nat) (q : Word), r' .x2 = top + 18446744073709551040#64 →
       r' .x8 = regs .x14 <<< 3 → r' .x21 = regs .x16 → r' .x22 = regs .x14 →
-      r' .x16 = BitVec.ofNat 64 (maxHeight heights) → r' .x26 = q → Mx env Out live lv τ' top ret regs m M' →
+      r' .x16 = BitVec.ofNat 64 (maxHeight heights) → r' .x18 = BitVec.ofNat 64 (maxHeight heights) → r' .x26 = q →
+      Mx env Out live lv τ' top ret regs m M' →
       (maxHeight heights = 0 → lv = live ∧ τ' = τ ∧ q = 8#64) →
       (0 < maxHeight heights → lv = ⟨q.toNat, alignSize (24 * maxHeight heights)⟩ :: live ∧
         τ' = τ + alignSize (24 * maxHeight heights) ∧ q.toNat % 8 = 0 ∧ env.alloc.bottom ≤ q.toNat ∧
@@ -107,15 +108,15 @@ theorem front_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
   have h8 : r .x8 = BitVec.ofNat 64 (8 * heights.length) := by
     rw [e8, hlen, ofNat_shl, show heights.length * 2 ^ 3 = 8 * heights.length by omega]
   refine mx_all hp hrd hval hlt hHs e13 (e14.trans hlen) (e22.trans hlen) h8
-    (fun hnil r' f2 f8 f21 f22 _ => no_height hp fun r'' g2 g8 g21 g22 g16 _ g26 => ?_)
+    (fun hnil r' f2 f8 f21 f22 _ => no_height hp fun r'' g2 g8 g21 g22 g16 g18 g26 => ?_)
     fun r' x16 f2 f8 f21 f22 _ => ?_
   · subst hnil
     exact hk r'' _ live τ 8#64 (g2.trans (f2.trans e2)) (g8.trans (f8.trans e8)) (g21.trans (f21.trans e21))
-      (g22.trans (f22.trans e22)) g16 g26 hM (fun _ => ⟨rfl, rfl, rfl⟩) fun h => absurd h (by decide)
+      (g22.trans (f22.trans e22)) g16 (by rw [g18]; rfl) g26 hM (fun _ => ⟨rfl, rfl, rfl⟩) fun h => absurd h (by decide)
   refine alloc_opts hp hL hae hDA hF hH hroom h16 hM hx2 (fun _ hb => hb) hn hdat (f2.trans e2) x16 hstop
-    (fun h0 r'' g2 g8 g21 g22 g16 _ g26 => ?_) fun qw r'' M' hpos g2 g8 g21 g22 g18 g9 g26 qa qb qt hM' => ?_
+    (fun h0 r'' g2 g8 g21 g22 g16 g18 g26 => ?_) fun qw r'' M' hpos g2 g8 g21 g22 g18 g9 g26 qa qb qt hM' => ?_
   · exact hk r'' _ live τ 8#64 g2 (g8.trans (f8.trans e8)) (g21.trans (f21.trans e21)) (g22.trans (f22.trans e22))
-      (by rw [g16, h0]) g26 hM (fun _ => ⟨rfl, rfl, rfl⟩) fun h => absurd h0 (by omega)
+      (by rw [g16, h0]) (by rw [g18, h0]) g26 hM (fun _ => ⟨rfl, rfl, rfl⟩) fun h => absurd h0 (by omega)
   have hWn := hM'.2.2.2.2.1
   obtain ⟨w1, w2, w3, w4, w5, w6, w7, w8, -⟩ := hWn.winFacts
   obtain ⟨f1, f2', f3, f4⟩ := allocFacts env hWn
@@ -137,12 +138,13 @@ theorem front_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
       (fun y hy => .inr (.inr ⟨_, List.mem_cons_self .., hnd.1, by
         simp only [Hole.Mem, Hole.stop]; omega⟩))
       (fun a ha => hBK.1 a (by omega)) hBK.2.1 hBK.2.2
-  refine hk r3 M3 _ _ qw ?_ ?_ ?_ ?_ h16'' ?_ hM3 (fun h => absurd hpos (by omega)) fun _ =>
+  refine hk r3 M3 _ _ qw ?_ ?_ ?_ ?_ h16'' ?_ ?_ hM3 (fun h => absurd hpos (by omega)) fun _ =>
     ⟨rfl, rfl, qa, qb, qt, hN⟩
   · rw [hregs .x2 (by decide) (by decide) (by decide)]; exact g2
   · rw [hregs .x8 (by decide) (by decide) (by decide)]; exact g8.trans (f8.trans e8)
   · rw [hregs .x21 (by decide) (by decide) (by decide)]; exact g21.trans (f21.trans e21)
   · rw [hregs .x22 (by decide) (by decide) (by decide)]; exact g22.trans (f22.trans e22)
+  · rw [hregs .x18 (by decide) (by decide) (by decide)]; exact g18
   · rw [hregs .x26 (by decide) (by decide) (by decide)]; exact g26
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.front_opts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
