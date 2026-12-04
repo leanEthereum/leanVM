@@ -14,6 +14,9 @@
 # closed by one of its own continuations proves nothing. A small lemma may close so harmlessly (a projection
 # stated as a theorem); each hit is read by hand.
 #
+# `GOAL_RE` (a Perl regex, default `\w+Goal`) names the part goals; parts named otherwise (`G...`) need
+# `GOAL_RE='(?:G\w+|\w+Goal)'`, or they are skipped silently.
+#
 # `goal-taut-probe.sh --selftest` probes built-in controls instead (no project import): circular goals, a loop goal
 # with its continuation at the same index, a continuation whose conclusion is a definition over binders (`Run`),
 # and a circular theorem must be flagged; their fixed forms must not. Exit 0 when every verdict is as expected.
@@ -143,7 +146,7 @@ EOF
       continue
     fi
     ns=$(grep -m1 -oP '^namespace \K\S+' "$f")
-    grep -oP '^def \K\w+Goal(?=\b)' "$f" | while read -r g; do echo "#taut_probe $ns.$g"; done
+    grep -oP "^def \\K(?:${GOAL_RE:-\\w+Goal})(?=\\b)" "$f" | while read -r g; do echo "#taut_probe $ns.$g"; done
   done
 } > "$probe"
 n=$(grep -c '^#taut_probe' "$probe")

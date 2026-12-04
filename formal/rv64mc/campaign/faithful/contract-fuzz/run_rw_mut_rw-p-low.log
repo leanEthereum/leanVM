@@ -1,0 +1,22 @@
+fuzz_rw.py 24 31 --jobs 3 --kinds noroom --mutate rw-p-low /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words
+  FAIL unroll-rate4 seed 3100109 [noroom, gap 248; vals] halt 2: RingEvalC: ['stop at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: stops with Room at P 224 and no Model failure; args 2005e550 2005b780 f 639d8; stack Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1 > Verifier.RingSwitch.RingWeight.Evaluate > VerifierRv64.Halt']
+  FAIL unroll-rate4 seed 3100111 [noroom, gap 256] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100113 [noroom, gap 240] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100102 [noroom, gap 240] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100103 [noroom, gap 256] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100105 [noroom, gap 248; vals] halt 2: RingEvalC: ['stop at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: stops with Room at P 224 and no Model failure; args 2005e550 2005b780 f 639d8; stack Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1 > Verifier.RingSwitch.RingWeight.Evaluate > VerifierRv64.Halt']
+  FAIL unroll-rate4 seed 3100107 [noroom, gap 240] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100094 [noroom, gap 240] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100098 [noroom, gap 240; vals] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+  FAIL unroll-rate4 seed 3100099 [noroom, gap 248] halt 2: RingEvalC: ['stop at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: stops with Room at P 224 and no Model failure; args 2005e550 2005b780 f 639d8; stack Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1 > Verifier.RingSwitch.RingWeight.Evaluate > VerifierRv64.Halt']
+  FAIL unroll-rate4 seed 3100100 [noroom, gap 256; vals] ret: RingEvalC: ['heap at Verifier.VerifyStackedOpening.Closure1 ra 80004c5c: peak 240 above P 224; args 2005e550 2005b780 f 639d8; stack Start > Main > Verifier.Walk > Verifier.VerifyStackedOpening > Verifier.VerifyStackedOpening.Closure1']
+cases by kind, end, Pre:
+      4  noroom | halt 2 | Pre held
+      6  noroom | ret | Pre held
+      3  noroom+noroom | halt 2 | Pre held
+      3  noroom+noroom+vals | halt 2 | Pre held
+      6  noroom+vals | halt 2 | Pre held
+      2  noroom+vals | ret | Pre held
+Pre refused (binds nothing), by first perturbation: 
+cut visits (Pre held): rw-c0 24, rw-i0 7680, rw-i1 7680, rw-i2 7680, rw-i3 7680, rw-i4 7680, rw-i5 7680, rw-i6 7680, rw-r 8, rw-x 8
+summary: 24 cases, 11 failures, mutations rw-p-low
