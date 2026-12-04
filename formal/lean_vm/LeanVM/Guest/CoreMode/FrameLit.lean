@@ -9,6 +9,7 @@ module
 
 public meta import Lean.Elab.Command
 public meta import Lean.Elab.Term
+public import LeanVM.Guest.CoreMode.FrameFast
 
 /-!
 # A routed function's frame walk in one line
@@ -24,7 +25,8 @@ public meta import Lean.Elab.Term
   the walk reads as bits) and stores `pairS`, no cut (stride `1`, no entries);
 * `noncomputable def Fn.«k».frameSl : List ℕ`, the stores' list (`offs_list%`);
 * `theorem Fn.«k».frameOk : CoreMode.frameOk frameFun code.chunks.flatten = true`, from the kernel's
-  check of the walk written for it (`CoreMode.FK.frameOkK`, `FrameKEq.lean`).
+  check of the walk written for it (`CoreMode.FK.frameOkK`, `FrameKEq.lean`), decided on its copy
+  (`FrameFast.lean`).
 
 The clauses, each when it is not the default: `sigs [«m₀», …]`, `env e`, `fpOne`, `scaled l`,
 `nzr t`, `tidx t`, `arms t`, `calls t`, `fnz t` (`.nil` by default), `main` (`false`). Unhygienic:
@@ -83,7 +85,7 @@ macro_rules
       noncomputable def $(fnDot k `frameSl) : List Nat := offs_list% $(fnDot k `pairS)
       set_option maxRecDepth 100000 in
       theorem $(fnDot k `frameOk) : CoreMode.frameOk frameFun code.chunks.flatten = true :=
-        CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by decide +kernel))
+        CoreMode.FK.frameOk_of_K (Sl := frameSl) rfl rfl (by rw [← CoreMode.FK.frameOkK.kc_eq]; decide +kernel))
 
 end LeanVM.Guest.FrameLit
 
