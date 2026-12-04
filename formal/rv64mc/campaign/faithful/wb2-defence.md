@@ -243,7 +243,7 @@ Dead exits:
 **Claims.**
 - The `ErrL` exits are plain `FrE`.
 - `b13` takes the env fact `(L.d_c8_d07a1b83.addr, 0x8888888888888888#64) ∈ env.data`, which the image theorem supplies, as for B9's.
-- `b10` takes one named premise, the point's capacity `m'.getMem (sp + 0x3c0) = |pt|`. The frozen cut `Sc` pins the capacity, while `SumcheckC`'s `Ok` post gives `EVecAtH` (capacity at least the length). By the coordinator's decision (a), T's `SumcheckC` gains the capacity pin. The premise is discharged in one line after that merge; until then it is the one conditional continuation in the parts.
+- `b10` takes one named premise, the point's capacity `m'.getMem (sp + 0x3c0) = |pt|`. The frozen cut `Sc` pins the capacity, while `SumcheckC`'s `Ok` post gives `EVecAtH` (capacity at least the length). By the coordinator's decision (a), T's `SumcheckC` gains the capacity pin. After faithful 6c629f80c0 (merged at `5946cfdffe`), `03016c4d07` discharges it: the post's pin with `sumcheck_length` gives `|pt|`, and `b10`'s continuation is plain. `table_sumcheck`'s `sc_call` drops the new conjunct into its `ScPost`.
 
 **Budget**, derived from `layerParts` and `gkrP`:
 - B10: the allocation at 722 and sumcheck's stop and growth, within `vbbP`.
