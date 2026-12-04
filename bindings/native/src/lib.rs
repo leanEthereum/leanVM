@@ -146,6 +146,11 @@ pub extern "C" fn lpq_setup(threads: usize) -> c_int {
 }
 
 #[no_mangle]
+pub extern "C" fn lpq_set_low_memory(on: i32) {
+    lean_pq::set_low_memory(on != 0);
+}
+
+#[no_mangle]
 pub extern "C" fn lpq_protocol_version() -> u32 {
     lean_pq::PROTOCOL_VERSION
 }

@@ -142,6 +142,7 @@ def test_exports_the_protocol_version():
 
 def test_setup_keeps_its_first_thread_count():
     lpq.setup()
+    lpq.set_low_memory(False)
     with pytest.raises(lpq.LeanPqError, match="already started with 0 threads, not 1"):
         lpq.setup(1)
 

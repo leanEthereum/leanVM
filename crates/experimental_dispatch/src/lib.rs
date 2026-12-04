@@ -61,6 +61,14 @@ macro_rules! tiers {
                 }
             }
 
+            /// Sets the mode of every copy this CPU runs, as [`__with_tier`] can run any.
+            fn set_low_memory(on: bool) {
+                $(#[$cfg] if Tier::$tier.runs_here() {
+                    $tier::ExperimentalProver::set_low_memory(on);
+                })*
+                base::ExperimentalProver::set_low_memory(on);
+            }
+
             fn dot_rows(self, rows: &[u64], weights: &[E]) -> Vec<E> {
                 match self {
                     $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::dot_rows(rows, weights),)*
@@ -167,6 +175,10 @@ impl Prover for ExperimentalProver {
 
     fn set_num_threads(n: usize) {
         base::ExperimentalProver::set_num_threads(n)
+    }
+
+    fn set_low_memory(on: bool) {
+        Tier::set_low_memory(on)
     }
 
     fn prove(

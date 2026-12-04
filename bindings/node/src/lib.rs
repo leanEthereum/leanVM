@@ -569,6 +569,12 @@ impl Task for AggregateTask {
 #[napi]
 pub const PROTOCOL_VERSION: u32 = lean_pq::PROTOCOL_VERSION;
 
+/// When `on`, lower peak memory, slower proving. Off by default.
+#[napi]
+pub fn set_low_memory(on: bool) {
+    lean_pq::set_low_memory(on);
+}
+
 #[napi(ts_return_type = "Promise<void>")]
 pub fn setup(env: &Env, threads: Option<f64>) -> Result<Object<'_>> {
     on_own_thread(

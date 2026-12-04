@@ -34,6 +34,7 @@ async function aggregate(input) {
 module.exports = {
   PROTOCOL_VERSION: native.PROTOCOL_VERSION,
   setup,
+  setLowMemory: native.setLowMemory,
   XmssSecretKey,
   xmssVerify: native.xmssVerify,
   SphincsSecretKey,

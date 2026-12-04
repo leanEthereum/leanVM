@@ -228,6 +228,7 @@ public class LeanPqTests
     {
         // 0 also passes after an earlier test's aggregation started the prover, with 0 threads.
         LeanPq.Setup(0);
+        LeanPq.SetLowMemory(false);
         Assert.Throws<LeanPqException>(() => LeanPq.Setup(1));
         Assert.Throws<ArgumentOutOfRangeException>(() => LeanPq.Setup(-1));
     }

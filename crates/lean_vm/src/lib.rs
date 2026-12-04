@@ -13,7 +13,7 @@ pub use claims::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim, OutputClaims}
 pub use verifier::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 
 mod in_process;
-pub use in_process::{AggregateError, AggregateProof, aggregate, lean_da, setup};
+pub use in_process::{AggregateError, AggregateProof, aggregate, lean_da, set_low_memory, setup};
 
 pub mod lean_xmss {
     pub use lean_xmss::{

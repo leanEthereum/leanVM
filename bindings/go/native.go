@@ -128,6 +128,15 @@ func Setup(threads int) error {
 	return call(func() C.int32_t { return C.lpq_setup(C.size_t(threads)) })
 }
 
+// SetLowMemory, when on, lowers peak memory and slows proving. Off by default.
+func SetLowMemory(on bool) {
+	v := C.int32_t(0)
+	if on {
+		v = 1
+	}
+	C.lpq_set_low_memory(v)
+}
+
 // ProtocolVersion returns the protocol version: builds are compatible only if it matches.
 func ProtocolVersion() uint32 {
 	return uint32(C.lpq_protocol_version())

@@ -462,6 +462,7 @@ func TestSetupKeepsItsThreadCount(t *testing.T) {
 	if err := Setup(0); err != nil {
 		t.Fatal(err)
 	}
+	SetLowMemory(false)
 	if err := Setup(0); err != nil {
 		t.Fatalf("Setup must accept the running thread count again: %v", err)
 	}

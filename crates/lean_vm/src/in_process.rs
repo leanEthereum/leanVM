@@ -30,6 +30,12 @@ pub fn setup(threads: usize) {
     aggregation::unified_guest();
 }
 
+/// When `on`, the experimental prover keeps an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory for large
+/// proofs, slower proving. Off by default. The stable prover, and macOS on Apple silicon, ignore it.
+pub fn set_low_memory(on: bool) {
+    P::set_low_memory(on);
+}
+
 /// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs.
 ///
 /// - `children`: at most [`MAX_RECURSIONS`](crate::MAX_RECURSIONS), each with its claims.

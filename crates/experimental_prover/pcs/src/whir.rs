@@ -30,6 +30,7 @@ use primitives::field::{Acc8, F64, F128, F128Unreduced, F128x8, fold_pairs8_ext,
 use primitives::multilinear::{eq_table, interp};
 use primitives::transcript::ProverState;
 use std::mem::MaybeUninit;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use verifier::{FOLD_GRINDING_BITS, INITIAL_FOLDING_FACTOR, OOD_GRINDING_BITS, QUERY_GRINDING_BITS, WhirConfig};
 
@@ -77,13 +78,21 @@ pub struct ProverData {
     pub(crate) merkle_tree: merkle::CutTree,
 }
 
-/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes.
+/// The largest L0 codeword the commit keeps where [`primitives::REBUILD_OVER_STORE`], in bytes, a quarter of it when
+/// [`set_low_memory`] is on.
 ///
 /// - Up to it, the commit keeps the codeword before its deep layers: its size adds to the peak memory, and it saves
 ///   the opening a rebuild from the stack and the encode a second stage fill.
 /// - Above it, the codeword dominates the peak: when one gathered pass covers the layers before the deep pass,
 ///   the commit keeps none and encodes half of the cosets at a time; otherwise it keeps them as below.
 const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
+
+static LOW_MEMORY: AtomicBool = AtomicBool::new(false);
+
+/// Sets whether commits keep an L0 codeword only up to 1 GiB, not 4 GiB: lower peak memory, slower proving.
+pub fn set_low_memory(on: bool) {
+    LOW_MEMORY.store(on, Ordering::Relaxed);
+}
 
 /// Commit to the `F64` message of a `2^log_n`-word witness: the message is its
 /// leading `n_lanes` lane blocks of `2^(log_n - INITIAL_FOLDING_FACTOR)` words each, one
@@ -103,7 +112,12 @@ const KEEP_CODEWORD_MAX_BYTES: usize = 1 << 32;
 /// in front, so the NTT has no masked tail. The padding is the image's zeros and
 /// never rides the proof.
 pub fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> (Commitment, ProverData) {
-    commit_keeping(message, log_n, log_inv_rate, KEEP_CODEWORD_MAX_BYTES)
+    let max_keep = if LOW_MEMORY.load(Ordering::Relaxed) {
+        KEEP_CODEWORD_MAX_BYTES / 4
+    } else {
+        KEEP_CODEWORD_MAX_BYTES
+    };
+    commit_keeping(message, log_n, log_inv_rate, max_keep)
 }
 
 /// [`commit`], with `max_keep` in place of [`KEEP_CODEWORD_MAX_BYTES`].

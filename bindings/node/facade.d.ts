@@ -20,6 +20,9 @@ export declare const PROTOCOL_VERSION: number
  */
 export declare function setup(threads?: number): Promise<void>
 
+/** When `on`, lower peak memory, slower proving. Off by default. */
+export declare function setLowMemory(on: boolean): void
+
 /**
  * A stateful leanXMSS secret key with `2^32` leaf indices. Never sign two different messages at
  * the same leaf index.

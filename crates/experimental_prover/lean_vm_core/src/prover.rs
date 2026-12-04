@@ -22,6 +22,10 @@ impl isa::Prover for ExperimentalProver {
         parallel::set_num_threads(n)
     }
 
+    fn set_low_memory(on: bool) {
+        pcs::whir::set_low_memory(on)
+    }
+
     fn prove(
         program: &isa::Program,
         witness: &[(String, Vec<Vec<E>>)],

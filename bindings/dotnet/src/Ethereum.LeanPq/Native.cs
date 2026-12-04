@@ -48,6 +48,9 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "lpq_buffer_free")]
     private static partial void BufferFree(byte* data, nuint length);
 
+    [LibraryImport(Library, EntryPoint = "lpq_set_low_memory")]
+    internal static partial void SetLowMemory(int on);
+
     [LibraryImport(Library, EntryPoint = "lpq_protocol_version")]
     internal static partial uint ProtocolVersion();
 
