@@ -148,7 +148,7 @@ theorem mid162 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : V
     refine elist_frame hES hk1 fun x h1 h2 => ?_
     rcases hB20 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     simp only [List.length_map, hseg] at h2
     exact nB c (by simp) x (by omega) (by omega)
   have hmem := hN.mem
@@ -483,7 +483,7 @@ theorem sl149 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Va
       · exact .inr (.inr ⟨b, List.mem_append_right _ hb, by omega, by omega⟩)
   · rcases hB with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
     · omega
-    rw [align16] at hbs
+    rw [alignSize_16] at hbs
     have hbh := block_heap hat (b := b) (by simp)
     have e0 : (st149 X M r20 1#64).getMem (X.sp + 1472#64 + BitVec.ofNat 64 (sliceB * 1)) = r20 := by
       rw [show X.sp + 1472#64 + BitVec.ofNat 64 (sliceB * 1) = X.sp + 1488#64 by
@@ -688,7 +688,7 @@ theorem post149 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : 
     refine elist_frame hES hk0 fun x h1 h2 => ?_
     rcases hB20 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     have hseg : V.seg.length = 1 := seg_length (Ctx.depth12 hFr.1) hR2
     simp only [List.length_map, hseg] at h2
     exact nB c (by simp) x (by omega) (by omega)

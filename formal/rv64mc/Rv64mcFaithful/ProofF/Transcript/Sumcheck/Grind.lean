@@ -211,16 +211,6 @@ theorem gcall_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
     rw [h10] at hT1 hq1
     exact hS _ _ ⟨pt, c, tk, Qp, poly, t3, bp, hL1, hH1, Msg.rp_some hM hgg, ⟨hT1, hq1.trans T.2⟩, hP1⟩
 
-/-- The heap's top at most `t` where every block in use ends by `t`. -/
-theorem hi_le_of_stops {ae : AllocEnv} {g : LHeap} {lv : List Hole} (hg : GhostOk ae g lv) {b0 : Hole} (hb0 : b0 ∈ lv)
-    {t : Nat} (h : ∀ b ∈ lv, b.stop ≤ t) : g.list.hi ≤ t := by
-  have hk := hg.2.2.1.block b0 hb0
-  have h0 := h b0 hb0
-  simp only [Hole.stop] at hk h0
-  by_cases ht : t ≤ g.list.top
-  · exact hg.2.2.1.hi_le (by omega) ht h
-  · have := hg.2.2.1.hi_le_top; omega
-
 /-- A frame slot is outside a step's write set at `sp`. -/
 theorem slot_stepW (O : X.Ok need) {lv : List Hole} {o : Nat} (ho : o < 0x150) :
     ¬ StepW X.env lv X.sp (X.at_ o) := by

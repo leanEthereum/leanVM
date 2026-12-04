@@ -297,7 +297,7 @@ theorem partN {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Lin
   · exact (hSl _ hf1).2.2
   have hm1 : ∀ a : Word, a.toNat < X.env.stackLimit.toNat → m1.getMem a = M.getMem a := fun a ha => by
     rw [f1 a fun h => by rcases h with ⟨h, -⟩ | h; omega; exact h]
-    rw [gne (by rw [eo hX (o := 424) (by omega)]; omega), gne (by rw [eo hX (o := 416) (by omega)]; omega)]
+    rw [get_ne (by rw [eo hX (o := 424) (by omega)]; omega), get_ne (by rw [eo hX (o := 416) (by omega)]; omega)]
   refine total_upd .x26 (v := (Model.limbs (chs.getD (7 - q) 0)).1)
     (by rw [Tactic.rf_get_x26, hm1 _ (by rw [ea]; omega), e0]) ?_
   rw [Tactic.rf_set_x26]

@@ -83,14 +83,8 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needP needS
 /-- The entry's blocks in use, inside the heap and ending below `τ`. -/
 theorem Fx.live_bound (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
     {b : Hole} (hb : b ∈ live) :
-    env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ b.stop ≤ τ ∧ 0 < b.size := by
-  obtain ⟨h, hA, -, hτ⟩ := F.hheap
-  have hk := hA.1.2.2.1.block b hb
-  have e1 := hA.1.1
-  have e2 := hA.1.2.1
-  have := hA.1.2.2.1.stop_le_hi hb
-  have : 0 < minSize := by decide
-  exact ⟨by omega, by omega, by omega, by omega⟩
+    env.alloc.bottom ≤ b.addr ∧ b.stop ≤ env.alloc.top ∧ b.stop ≤ τ ∧ 0 < b.size :=
+  let ⟨_, hA, _, hτ⟩ := F.hheap; Shared.Concat.live_bound hA hτ hb
 
 /-- **A word inside a block of `base ⊆ live` is not written** by a step that protects `base`. -/
 theorem Fx.not_stepW_live (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
@@ -107,14 +101,8 @@ theorem Fx.not_stepW_live (F : Fx env p i L needP needS needC needK needD top m0
 
 /-- **A word above the entry `sp` is not written** by a step. -/
 theorem Fx.not_stepW_above (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
-    {base : List Hole} {a : Word} (h : top.toNat ≤ a.toNat) : ¬ StepW env base top a := by
-  obtain ⟨f1, -, f3, -⟩ := Rv64mc.ProofF.Auto.allocFacts env F.win
-  have := F.stkC
-  rintro (h' | h' | h' | h')
-  · omega
-  · exact h'
-  · omega
-  · omega
+    {base : List Hole} {a : Word} (h : top.toNat ≤ a.toNat) : ¬ StepW env base top a :=
+  Shared.Concat.not_stepW_above (by have := F.stkC; omega) h
 
 /-- **A header where `HdrH` says is kept** by a step's frame protecting `base`, which holds its block. -/
 theorem Fx.keep_hdr (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)

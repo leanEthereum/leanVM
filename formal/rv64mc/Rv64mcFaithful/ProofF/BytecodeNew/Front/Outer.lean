@@ -15,6 +15,7 @@
 
 import Rv64mcFaithful.ProofF.BytecodeNew.Front.Tail
 import Rv64mcFaithful.ProofF.BytecodeNew.Front.Model
+import Rv64mcFaithful.ProofF.Shared.Repr.Vec
 
 namespace Rv64mc.ProofF.BytecodeNew.Front
 
@@ -31,9 +32,6 @@ theorem InputAt.mono {env : EnvH} {sp : Word} {E E' : List Hole} {M : MachineSta
 theorem slot24' {n : Nat} (h : 24 * n < 2 ^ 64) :
     BitVec.ofNat 64 n <<< 4 + BitVec.ofNat 64 n <<< 3 = BitVec.ofNat 64 (24 * n) := by
   rw [shl (by omega), shl (by omega), Rv64mc.Proof.Bytecode.StartsB.add_ofNat]; congr 1; omega
-
-theorem le_alignSize (x : Nat) : x ≤ alignSize x := by
-  unfold alignSize; exact (le_max_left _ _).trans (le_alignUp _ 8 (by omega))
 
 theorem shl3 {x : Nat} (h : 8 * x < 2 ^ 64) : BitVec.ofNat 64 x <<< 3 = BitVec.ofNat 64 (8 * x) := by
   rw [shl (by omega)]; congr 1; omega
@@ -209,7 +207,7 @@ theorem push_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp :
     obtain ⟨hlk, hk30⟩ := valid_length hv
     have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hk30
     rw [nb_eq]; omega
-  have hosz : 24 * (chunksW 16384 ws).length ≤ o.size := hos ▸ le_alignSize _
+  have hosz : 24 * (chunksW 16384 ws).length ≤ o.size := hos ▸ Shared.le_alignSize _
   have hbp : bp.toNat + o.size ≤ env.alloc.top := by
     have := hob.2.2.2.2; simp only [Hole.stop] at this; rw [htp] at this; omega
   have hbp0 : env.alloc.bottom ≤ bp.toNat := by have := hob.2.2.2.1; rw [hbot] at this; omega

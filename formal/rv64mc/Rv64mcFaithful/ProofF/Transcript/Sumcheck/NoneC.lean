@@ -73,9 +73,9 @@ theorem nb_keep (O : X.Ok need) (C : Cx X.env X.live X.bs X.top X.regs X.m) {k :
   have hl : ∀ b ∈ X.live, b ∈ (hb :: bt) ++ X.pb Q :: X.live := fun b hb' =>
     List.mem_append_right _ (List.mem_cons_of_mem _ hb')
   have hW : ∀ y : Word, ((r .x20).toNat ≤ y.toNat ∧ y.toNat < (r .x20).toNat + 32) → WrU X y := fun y hy =>
-    heapW_of_mem hg hbm hbl hl (by simp only [hhb]; omega) (by simp only [hhb, a32]; omega)
+    heapW_of_mem hg hbm hbl hl (by simp only [hhb]; omega) (by simp only [hhb, alignSize_32]; omega)
   have hmem : ∀ y : Word, ((r .x20).toNat ≤ y.toNat ∧ y.toNat < (r .x20).toNat + 32) → hb.Mem y.toNat :=
-    fun y hy => by simp only [hhb, Hole.Mem, Hole.stop, a32]; omega
+    fun y hy => by simp only [hhb, Hole.Mem, Hole.stop, alignSize_32]; omega
   have hs : ∀ y : Word, ((r .x20).toNat ≤ y.toNat ∧ y.toNat < (r .x20).toNat + 32) →
       y.toNat < X.top.toNat - 0x68 ∨ X.top.toNat ≤ y.toNat := fun y hy => by left; omega
   have hst : X.env.Static M' := X.env.static_frameW F.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hf fun a ha => by

@@ -240,7 +240,7 @@ theorem newContractT {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} 
     have hkb : ∀ b ∈ bbs.flatten, b ∈ o :: kb ++ live := fun b hb' =>
       List.mem_cons_of_mem _ (List.mem_append_left _ (hPe.mem_iff.1 hb'))
     have hob := hcan.block o (List.mem_cons_self ..)
-    have hosz : 24 * (chunksW 16384 ws).length ≤ o.size := hos' ▸ le_alignSize _
+    have hosz : 24 * (chunksW 16384 ws).length ≤ o.size := hos' ▸ Shared.le_alignSize _
     have hbp : bp.toNat + o.size ≤ env.alloc.top := by
       have := hob.2.2.2.2; simp only [Hole.stop] at this; rw [htp] at this; omega
     have hnodup := Rv64mc.ProofF.Heap.canon_nodup hcan

@@ -32,6 +32,7 @@ import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mc.TacticH.SymTH
 import Rv64mc.GenF.Link.Alloc.Vec
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Word
 
 namespace Rv64mc.ProofF.Keccak.NextWeights
 
@@ -224,11 +225,6 @@ theorem cnt_eq {s e : Nat} (hs : s < 2 ^ 64) (he : e < 2 ^ 64) :
   apply BitVec.eq_of_toNat_eq
   rw [cnt_toNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hs,
     Nat.mod_eq_of_lt he, Nat.mod_eq_of_lt (by omega)]
-
-theorem shl4 (n : Nat) : BitVec.ofNat 64 n <<< 4 = BitVec.ofNat 64 (16 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-  omega
 
 /-- **No capacity overflow** for at most `1600` elements. -/
 theorem ovf_zero {n : Nat} (hn : n ≤ 1600) :

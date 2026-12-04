@@ -103,7 +103,7 @@ theorem concatB (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat}
   obtain ⟨hd0, hd, hB, hH, hS, h8, h18, h20, h10, h12, h13, hbuf⟩ := hI
   obtain ⟨h2, h19, h21, h9, hsv, hkeep, hF, hSt, hcode⟩ := id hS
   obtain ⟨hB0, hB1, hB2, hB3⟩ := id hB
-  have hA16 := align16 hd0
+  have hA16 := alignSize_mul16 hd0
   have eP : (BitVec.ofNat 64 P).toNat = P := by rw [BitVec.toNat_ofNat]; omega
   have hR := And.intro h2 (And.intro h8 (And.intro h18 (And.intro h12 h13)))
   rv_introT hR

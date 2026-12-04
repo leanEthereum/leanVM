@@ -117,7 +117,7 @@ theorem sd_hdr {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
   have hbl : (⟨(R .x8).toNat, alignSize 16⟩ : Hole) ∉ X.live := fun h =>
     hfr _ (List.mem_cons_self ..) (List.mem_cons_of_mem _ h)
   have hkb : ∀ y : Word, (R .x8).toNat ≤ y.toNat → y.toNat < (R .x8).toNat + 16 → _ := fun y h1 h2 =>
-    blk_sw' O C hf hg hl hbm hbl (y := y) h1 (by simp only [a16]; omega)
+    blk_sw' O C hf hg hl hbm hbl (y := y) h1 (by simp only [alignSize_16]; omega)
   have hkA : ∀ y : Word, (X.sp.toNat + 0xb8 ≤ y.toNat ∧ y.toNat < X.sp.toNat + 0xe8) → Auto.KeepA X.env g y :=
     fun y hy => Auto.keepA_out hg (by omega)
   refine hN _ _ ⟨pt, c, tk, Qp, f, tail, t2, bt, cap,

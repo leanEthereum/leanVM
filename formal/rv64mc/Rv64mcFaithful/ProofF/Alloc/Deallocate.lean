@@ -11,12 +11,13 @@
 
   ## Main results
 
-  * `check_small`, `pow2_of_dvd`, `le_alignSize`, `size_le`, `ctxD_of`: the entry's facts
+  * `check_small`, `pow2_of_dvd`, `size_le`, `ctxD_of`: the entry's facts
   * `total`
 -/
 
 import Rv64mcFaithful.ProofF.Alloc.Deallocate.Holes
 import Rv64mcFaithful.ProofF.Alloc.Deallocate.Empty
+import Rv64mcFaithful.ProofF.Shared.Repr.Vec
 
 namespace Rv64mc.ProofF.Alloc.Deallocate
 
@@ -36,13 +37,9 @@ theorem check_small {a S : Word} (ha : a.toNat ≤ 8) (hS : S.toNat < 2 ^ 62) : 
 theorem pow2_of_dvd {a : Word} (ha : a.toNat ∣ 8) : (a &&& a + 18446744073709551615#64) = 0#64 := by
   rcases dvd8w ha with rfl | rfl | rfl | rfl <;> decide
 
-/-- `align_layout` never shrinks the size. -/
-theorem le_alignSize (x : Nat) : x ≤ alignSize x := by
-  simp only [alignSize, alignUp, minSize]; omega
-
 /-- The size argument is at most the heap's end: the aligned size fits between the block and it. -/
 theorem size_le (hpre : DeallocPreC env l regs m) : (regs .x13).toNat ≤ l.top := by
-  have := le_alignSize (regs .x13).toNat
+  have := Shared.le_alignSize (regs .x13).toNat
   have := hpre.1.2.2.2.2.2.2.2.2.2.2.2.1
   simp only [freed, Hole.stop] at this
   omega

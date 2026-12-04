@@ -9,6 +9,7 @@
   * `pre_length`, `elist_dup`
   * `samp1` to `samp7`: `SampAt k` to `SampAt (k + 1)`
   * `partD`
+  * `get_ne`, `blk_notW`, `blk_disj`, `fresh_of'`: store, block and allocation helpers of parts F to O
 -/
 
 import Rv64mcFaithful.ProofF.RingSwitch2.C
@@ -549,5 +550,68 @@ theorem partD {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Lin
   samp1 hp hL hX hDup (fun _ _ h2 => samp2 hp hL hX hDup (fun _ _ h3 => samp3 hp hL hX hDup (fun _ _ h4 =>
     samp4 hp hL hX hDup (fun _ _ h5 => samp5 hp hL hX hDup (fun _ _ h6 => samp6 hp hL hX hDup (fun _ _ h7 =>
       samp7 hp hL hX hDup hk h7) h6) h5) h4) h3) h2) hS
+
+/-! ## Helpers shared by the later parts -/
+
+section
+
+variable {X : Ctx}
+
+/-- A store's word read past other stores. -/
+theorem get_ne {M : MachineState} {a b v : Word} (h : a.toNat ≠ b.toNat) : (M.setMem b v).getMem a = M.getMem a :=
+  MachineState.getMem_setMem_ne (Tactic.ne_of_toNat h)
+
+/-- **A word of a block in use is in no step's write set** of any live set holding it. -/
+theorem blk_notW {M : MachineState} {g : LHeap} {lv lv' : List Hole} (hA : AllocAt X.env.alloc M g lv) {b : Hole}
+    (hb : b ∈ lv) (hb' : b ∈ lv') {sp a : Word} (h1 : b.addr ≤ a.toNat) (h2 : a.toNat < b.addr + b.size) :
+    ¬ StepW X.env lv' sp a := fun h => by
+  have hc := (hA.1.2.2.1.block b hb)
+  rw [hA.1.1, hA.1.2.1] at hc
+  simp only [Hole.stop] at hc
+  have hl := X.env.layout
+  have hs := X.env.stat_le_stack
+  have ho := X.env.alloc_ok.2.2.1
+  rcases h with h | h | h | ⟨-, -, hp⟩
+  · omega
+  · exact h
+  · omega
+  · exact hp ⟨b, hb', by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
+
+/-- Two blocks in use, different, are apart. -/
+theorem blk_disj {M : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt X.env.alloc M g lv) {b c : Hole}
+    (hb : b ∈ lv) (hc : c ∈ lv) (hne : b ≠ c) : b.addr + b.size ≤ c.addr ∨ c.addr + c.size ≤ b.addr := by
+  have hb' := hA.1.2.2.1.block b hb
+  have hc' := hA.1.2.2.1.block c hc
+  have hm : minSize = 16 := rfl
+  by_contra h
+  refine hne (hA.1.2.2.1.eq_of_mem (List.mem_append_right _ hb) (List.mem_append_right _ hc)
+    (x := max b.addr c.addr) ?_ ?_) <;> simp only [Hole.Mem, Hole.stop] at * <;> omega
+
+/-- **A block the call allocated is `Fresh`**, `fresh_of` with more blocks in use than the entry's. -/
+theorem fresh_of' {r : Reg → Word} {M : MachineState} (hF : Fr X r M) {g g' : LHeap} {lv : List Hole}
+    (hl : ∀ b ∈ X.live, b ∈ lv) {τ s al q : Nat} {m : MachineState} (hN : Auto.AllocNew X.env g lv τ s al q g' m)
+    {n : Nat} (hn : alignSize s = alignSize n) (hns : n ≤ alignSize s) : Fresh X ⟨q, alignSize s⟩ n := by
+  obtain ⟨⟨-, -, -, ⟨-, -, hot, hoq, -, -, hos, -⟩, -⟩, -⟩ := hF
+  have hc := hN.mem.1.2.2.1
+  have hlo := hN.lo
+  have hhi := hN.hi
+  have hs := X.env.alloc_ok.2.2.1
+  have hq : (BitVec.ofNat 64 q).toNat = q := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := X.env.layout; have := X.env.staticLo.isLt; omega)]
+  have ap : ∀ {x : Word} {k : Nat}, 0 < k → OffFree X.env X.live x k → Apart (BitVec.ofNat 64 q) (alignSize s) x k :=
+      fun {x k} hk ho => by
+    unfold Apart
+    rw [hq]
+    rcases ho with h0 | ⟨h3, -⟩ | ⟨b, hb, hb1, hb2⟩
+    · omega
+    · omega
+    · have hd := (List.pairwise_cons.1 (List.pairwise_append.1 hc.disj).2.1).1 b (hl b hb)
+      unfold Disj Hole.stop at hd
+      simp only at hd
+      omega
+  exact ⟨fun h => hN.fresh (hl _ h), hn, hN.al8, hlo, show q + n ≤ _ by omega, ap (by decide) hos, ap (by decide) hot,
+    ap (by decide) hoq⟩
+
+end
 
 end Rv64mc.ProofF.RingSwitch2

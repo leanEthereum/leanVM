@@ -29,33 +29,6 @@ open Late
 
 variable {X : Ctx} {need : Nat}
 
-/-- **A block the call allocated is `Fresh`**, with more blocks in use than the entry's. -/
-theorem fresh' {r : Reg → Word} {M : MachineState} (hF : Fr X r M) {g g' : LHeap} {lv : List Hole}
-    (hl : ∀ b ∈ X.live, b ∈ lv) {τ s al q : Nat} {m : MachineState} (hN : AllocNew X.env g lv τ s al q g' m)
-    {n : Nat} (hn : alignSize s = alignSize n) (hns : n ≤ alignSize s) : Fresh X ⟨q, alignSize s⟩ n := by
-  obtain ⟨⟨-, -, -, ⟨-, -, hot, hoq, -, -, hos, -⟩, -⟩, -⟩ := hF
-  have hc := hN.mem.1.2.2.1
-  have hlo := hN.lo
-  have hhi := hN.hi
-  have hs := X.env.alloc_ok.2.2.1
-  have hq : (BitVec.ofNat 64 q).toNat = q := by
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := X.env.layout; have := X.env.staticLo.isLt; omega)]
-  have ap : ∀ {x : Word} {k : Nat}, 0 < k → OffFree X.env X.live x k →
-      Apart (BitVec.ofNat 64 q) (alignSize s) x k :=
-      fun {x k} hk ho => by
-    unfold Apart
-    rw [hq]
-    rcases ho with h0 | ⟨h3, -⟩ | ⟨b, hb, hb1, hb2⟩
-    · omega
-    · omega
-    · have hd := (List.pairwise_cons.1 (List.pairwise_append.1 hc.disj).2.1).1 b (hl b hb)
-      unfold Disj Hole.stop at hd
-      simp only at hd
-      omega
-  exact ⟨fun h => hN.fresh (hl _ h), hn, hN.al8, hlo, show q + n ≤ _ by omega, ap (by decide) hos,
-    ap (by decide) hot,
-    ap (by decide) hoq⟩
-
 
 /-- The memory at the images' loop head from part K: the images' block's words stored after the allocation. -/
 def kMf (X : Ctx) (m2 : MachineState) (cb : Hole) : MachineState :=
@@ -75,20 +48,20 @@ set_option hygiene false in
 local macro "kv" : tactic => `(tactic| (
   simp only [Ctx.at_, kMf]
   simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-    only [gne, MachineState.getMem_setMem_eq]))
+    only [get_ne, MachineState.getMem_setMem_eq]))
 
 set_option hygiene false in
 /-- A word part K copied before the free (`0x1b0 .. 0x1c0`), read back through the allocation and the free. -/
 local macro "kr" : tactic => `(tactic| (
   simp only [Ctx.at_, kMf]
   simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-    only [gne]
+    only [get_ne]
   rw [rd_aff hX h14b (by omega) (by omega)]
   simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-    only [gne]
+    only [get_ne]
   rw [rd_free hX h14a (by omega)]
   simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-    only [kM1, gne, MachineState.getMem_setMem_eq]))
+    only [kM1, get_ne, MachineState.getMem_setMem_eq]))
 
 /-- **Part K's images allocated** (labels 1369 to 1404): the images' loop head `PsiHd 0` at label 1405. -/
 theorem k_post (hX : X.Ok need) {r R : Reg → Word} {M m1 m2 : MachineState} {u v208 : Word} (hF : Fr X r M)
@@ -170,13 +143,13 @@ theorem k_post (hX : X.Ok need) {r R : Reg → Word} {M m1 m2 : MachineState} {u
     simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or] at hm
     simp only [Ctx.at_, kMf]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_aff hX h14b (by omega) (by omega)]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_free hX h14a (by omega)]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [kM1, gne]
+      only [kM1, get_ne]
   have st : ∀ o : Nat, o < 0x228 → ∀ w : Word, (X.sp + BitVec.ofNat 64 o) ≠ 0xa0002008#64 := fun o ho w h => by
     have := congrArg BitVec.toNat h; rw [eo hX (by omega), eA] at this; omega
   obtain ⟨hCh, hFx, hkF, hpF, hcbk, hcbp, hkp, -, hkbt, h1f8, h200, -, -⟩ := id hCo
@@ -184,7 +157,7 @@ theorem k_post (hX : X.Ok need) {r R : Reg → Word} {M m1 m2 : MachineState} {u
   obtain ⟨hF', hI', hCh', hFx', hEk'⟩ := k_keep hX hF hI hCo hEk hAg hfM hcf hR.1 (by
     intro o ho; simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
     rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact rd _ (by omega) (by simp))
-  have hib := fresh' hF (fun b hb => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hD rfl (le_alignSize _)
+  have hib := fresh_of' hF (fun b hb => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb)) hD rfl (le_alignSize _)
   have hfr := hD.fresh
   have hns : X.s.length ≠ 0 := fun h => hs0 (List.length_eq_zero_iff.1 h)
   have hsl := s_len hF
@@ -208,7 +181,7 @@ theorem k_post (hX : X.Ok need) {r R : Reg → Word} {M m1 m2 : MachineState} {u
   have vd0 : (kMf X m2 cb).getMem (X.at_ 0xd0) = BitVec.ofNat 64 (16 * X.s.length) := by
     simp only [Ctx.at_, kMf]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_aff hX h14b (by omega) (by omega), MachineState.getMem_setMem_eq, hv208]
   have rsP : ringSwitchP X.s.length = ringSwitchP 0 + alignSize (16 * X.s.length) := by
     simp only [ringSwitchP, allocP, GenF.Layouts.E.byteSize, Nat.mul_zero, ↓reduceIte, Nat.mul_eq_zero, hns,
@@ -283,10 +256,10 @@ theorem k_empty (hX : X.Ok need) {r R : Reg → Word} {M m1 : MachineState} {u v
     simp only [List.mem_cons, List.mem_nil_iff, or_false, not_or] at hm
     simp only [Ctx.at_, hMe]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_free hX h14a (by omega)]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [kM1, gne]
+      only [kM1, get_ne]
   obtain ⟨hCh, hFx, hkF, hpF, hcbk, hcbp, hkp, -, hkbt, h1f8, h200, -, -⟩ := id hCo
   obtain ⟨hF', hI', hCh', hFx', hEk'⟩ := k_keep hX hF hI hCo hEk hAg hfM hcf hR.1 (by
     intro o ho; simp only [List.mem_cons, List.mem_nil_iff, or_false] at ho
@@ -296,23 +269,23 @@ theorem k_empty (hX : X.Ok need) {r R : Reg → Word} {M m1 : MachineState} {u v
   have v1b0 : Me.getMem (X.at_ 0x1b0) = 64#64 := by
     simp only [Ctx.at_, hMe]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_free hX h14a (by omega)]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [kM1, gne, MachineState.getMem_setMem_eq]
+      only [kM1, get_ne, MachineState.getMem_setMem_eq]
     simpa only [Ctx.at_] using h1f8
   have v1b8 : Me.getMem (X.at_ 0x1b8) = BitVec.ofNat 64 kb.addr := by
     simp only [Ctx.at_, hMe]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_free hX h14a (by omega)]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [kM1, gne, MachineState.getMem_setMem_eq]
+      only [kM1, get_ne, MachineState.getMem_setMem_eq]
     simpa only [Ctx.at_] using h200
   have v1c0 : Me.getMem (X.at_ 0x1c0) = 64#64 := by
     simp only [Ctx.at_, hMe]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne]
+      only [get_ne]
     rw [rd_free hX h14a (by omega)]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
       only [kM1, MachineState.getMem_setMem_eq]
@@ -320,7 +293,7 @@ theorem k_empty (hX : X.Ok need) {r R : Reg → Word} {M m1 : MachineState} {u v
   have vd0 : Me.getMem (X.at_ 0xd0) = BitVec.ofNat 64 (16 * X.s.length) := by
     simp only [Ctx.at_, hMe]
     simp (disch := first | (rw [eo hX (by omega), eo hX (by omega)]; omega) | (rw [eo hX (by omega), eA]; omega))
-      only [gne, MachineState.getMem_setMem_eq]
+      only [get_ne, MachineState.getMem_setMem_eq]
     exact hv208
   have vf0 : ibAddr Me X = 8#64 := by
     simp only [ibAddr, Ctx.at_, hMe]
@@ -375,22 +348,22 @@ set_option hygiene false in
 /-- `A1`: the allocator's address read back from the frame after the powers' free. -/
 local macro "a1" : tactic => `(tactic| have A1 : m1.getMem (X.sp + 16#64) = 0xa0002008#64 :=
   (Late.rd_free hX hret1_14 (o := 16) (by decide)).trans
-    (by simp (disch := (rw [Late.eo hX (by omega), Late.eo hX (by omega)]; omega)) only [Late.gne]
+    (by simp (disch := (rw [Late.eo hX (by omega), Late.eo hX (by omega)]; omega)) only [get_ne]
         simpa only [Ctx.at_] using hFx.2.2.1))
 
 set_option hygiene false in
 /-- `rdF o`: a frame slot through the powers' free and the `used` store, back to the entry of part K. -/
 local macro "rdF" o:num : tactic => `(tactic|
-  (rw [Late.gne (by rw [Late.eo hX (by omega), BitVec.toNat_ofNat]; omega),
+  (rw [get_ne (by rw [Late.eo hX (by omega), BitVec.toNat_ofNat]; omega),
      Late.rd_free hX hret1_14 (o := $o) (by decide)]
-   simp (disch := (rw [Late.eo hX (by omega), Late.eo hX (by omega)]; omega)) only [Late.gne]))
+   simp (disch := (rw [Late.eo hX (by omega), Late.eo hX (by omega)]; omega)) only [get_ne]))
 
 set_option hygiene false in
 /-- `b1`: the allocator's address read back from the frame after the images' allocation. -/
 local macro "b1" : tactic => `(tactic|
   have B1 : m2.getMem (X.sp + 16#64) = 0xa0002008#64 := (by
     rw [Late.rd_aff hX hret2_14 (o := 16) (by decide) (by decide),
-      Late.gne (by rw [Late.eo hX (by omega), Late.eo hX (by omega)]; omega)]
+      get_ne (by rw [Late.eo hX (by omega), Late.eo hX (by omega)]; omega)]
     rdF 16
     simpa only [Ctx.at_] using hFx.2.2.1))
 

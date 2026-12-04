@@ -455,8 +455,6 @@ def Nb (X : Ctx) (k : Nat) (pt : List E) (c : E) (tk : Model.TState) (Q : Word) 
 def N274 (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
   ∃ pt c tk Q c0 t1 tail t2 bt cap, Nb X k pt c tk Q c0 t1 tail t2 bt cap r M
 
-theorem a32 : alignSize 32 = 32 := by decide
-
 /-- **The peak covers the head and the concatenation** from the top after `next_scalars (count - 2)`. -/
 theorem room_round {r : Reg → Word} {M : MachineState} (F : Fr X r M) (hn : X.n ≠ 0)
     (h : Room X.env.alloc X.τ (sumcheckP X.count X.n)) :
@@ -466,7 +464,7 @@ theorem room_round {r : Reg → Word} {M : MachineState} (F : Fr X r M) (hn : X.
   have hm := NextScalars.collectP_mono (j := X.cs2) (n := X.count - 1) (by omega)
     (by have := (X.regs .x14).isLt; unfold Ctx.count; omega)
   unfold Room sumcheckP Ctx.D at *
-  simp only [hn, ↓reduceIte, GenF.Layouts.E.byteSize, Nat.reduceMul, a32] at h ⊢
+  simp only [hn, ↓reduceIte, GenF.Layouts.E.byteSize, Nat.reduceMul, alignSize_32] at h ⊢
   omega
 
 theorem at_b8_8 (X : Ctx) : X.at_ 0xb8 + 8#64 = X.at_ 0xc0 := by unfold Ctx.at_; rw [BitVec.add_assoc]; rfl
@@ -554,7 +552,7 @@ theorem nb_alloc {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
       have hfr' := hD.fresh
       have e32 : (32#64 : Word).toNat = 32 := rfl
       have e8 : (8#64 : Word).toNat = 8 := rfl
-      simp only [e32, e8, a32] at hlo hhi' h8' htop hfr' hD
+      simp only [e32, e8, alignSize_32] at hlo hhi' h8' htop hfr' hD
       have hAm := hD.mem
       have hstA : StepW X.env (bt ++ X.pb Qp :: X.live) X.sp allocA :=
         StepW.static (by rw [hAd]) (by rw [hAd]; omega)

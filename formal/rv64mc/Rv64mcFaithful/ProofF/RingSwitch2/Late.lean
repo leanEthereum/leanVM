@@ -12,6 +12,7 @@
 
 import Rv64mcFaithful.ProofF.RingSwitch2.B
 import Rv64mcFaithful.ProofF.RingSwitch2.D
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Word
 
 namespace Rv64mc.ProofF.RingSwitch2
 
@@ -31,10 +32,6 @@ theorem eo (hX : X.Ok need) {o : Nat} (ho : o < 0x290) : (X.sp + BitVec.ofNat 64
   have h0 := at_toNat hX (o := 0) (by omega)
   simp only [Ctx.at_, BitVec.add_zero] at h h0
   omega
-
-/-- A store's word read past other stores. -/
-theorem gne {M : MachineState} {a b v : Word} (h : a.toNat ≠ b.toNat) : (M.setMem b v).getMem a = M.getMem a :=
-  MachineState.getMem_setMem_ne (Tactic.ne_of_toNat h)
 
 /-- **A frame slot through a free** (`deallocate`'s write set: the stack below `sp`, the static, the holes). -/
 theorem rd_free (hX : X.Ok need) {lv : List Hole} {m1 Mc : MachineState}
@@ -79,23 +76,7 @@ theorem allocAtS_stk (hX : X.Ok need) {M : MachineState} {g : LHeap} {lv : List 
   unfold WinFacts at hwf
   have hs := at_toNat hX (o := 0) (by omega)
   simp only [Ctx.at_, BitVec.add_zero] at hs
-  exact h.keep (fun b h1 h2 => gne (by omega)) (fun b h1 h2 => gne (by omega))
-
-/-- **A word of a block in use is in no step's write set** of a live set holding it. -/
-theorem blk_notW {M : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt X.env.alloc M g lv) {b : Hole}
-    (hb : b ∈ lv) {sp a : Word} (h1 : b.addr ≤ a.toNat) (h2 : a.toNat < b.addr + b.size) :
-    ¬ StepW X.env lv sp a := fun h => by
-  have hc := (hA.1.2.2.1.block b hb)
-  rw [hA.1.1, hA.1.2.1] at hc
-  simp only [Hole.stop] at hc
-  have hl := X.env.layout
-  have hs := X.env.stat_le_stack
-  have ho := X.env.alloc_ok.2.2.1
-  rcases h with h | h | h | ⟨-, -, hp⟩
-  · omega
-  · exact h
-  · omega
-  · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
+  exact h.keep (fun b h1 h2 => get_ne (by omega)) (fun b h1 h2 => get_ne (by omega))
 
 /-- The allocator's `used` word lies in a window, 8-aligned. -/
 theorem A_win : inWindow (0xa0002008#64) 8 = true := by rw [inWindow_iff, BitVec.toNat_ofNat]; omega
@@ -155,22 +136,6 @@ namespace Late
 
 variable {X : Ctx} {need : Nat}
 
-/-- **A word of a block in use is in no step's write set** of any live set holding it. -/
-theorem blk_notW' {M : MachineState} {g : LHeap} {lv lv' : List Hole} (hA : AllocAt X.env.alloc M g lv) {b : Hole}
-    (hb : b ∈ lv) (hb' : b ∈ lv') {sp a : Word} (h1 : b.addr ≤ a.toNat) (h2 : a.toNat < b.addr + b.size) :
-    ¬ StepW X.env lv' sp a := fun h => by
-  have hc := (hA.1.2.2.1.block b hb)
-  rw [hA.1.1, hA.1.2.1] at hc
-  simp only [Hole.stop] at hc
-  have hl := X.env.layout
-  have hs := X.env.stat_le_stack
-  have ho := X.env.alloc_ok.2.2.1
-  rcases h with h | h | h | ⟨-, -, hp⟩
-  · omega
-  · exact h
-  · omega
-  · exact hp ⟨b, hb', by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
-
 /-- The lengths through `coefStep`'s fold. -/
 theorem coef_len (l : List LeanVM.Parameters.E) (acc : List LeanVM.Parameters.E × List LeanVM.Parameters.E) :
     (l.foldl coefStep acc).1.length = acc.1.length + l.length * acc.2.length ∧
@@ -224,7 +189,7 @@ theorem k_keep (hX : X.Ok need) {r R : Reg → Word} {M M' : MachineState} (hF :
     rw [hcb] at h1
     simp only [List.length_map, pre_length hpre] at h2
     rw [hcb] at h2
-    exact blk_notW' hAg (by simp) (by simp) h1 (by omega)
+    exact blk_notW hAg (by simp) (by simp) h1 (by omega)
   · obtain ⟨f0, f8, f10, f18, f20, f48, f40⟩ := hFx
     simp only [List.mem_cons, List.mem_nil_iff, or_false, forall_eq_or_imp, forall_eq] at hfx
     obtain ⟨g0, g8, g10, g18, g20, g48, g40⟩ := hfx
@@ -234,7 +199,7 @@ theorem k_keep (hX : X.Ok need) {r R : Reg → Word} {M M' : MachineState} (hF :
     rw [hkb] at h1 h2
     have hl := rc_len (pre_length hpre)
     simp only [List.length_map, hl] at h2
-    exact blk_notW' hAg (by simp) (by simp) h1 (by omega)
+    exact blk_notW hAg (by simp) (by simp) h1 (by omega)
 
 /-- **The stack below the saved registers**, where the images' loop stores. -/
 def StkW (X : Ctx) (a : Word) : Prop := X.env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < (X.at_ 0x228).toNat
@@ -314,19 +279,13 @@ theorem s_addr {r : Reg → Word} {M : MachineState} (hF : Fr X r M) {k : Nat} (
     rw [Nat.mod_eq_of_lt (a := k) (by omega)]
     rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; omega
 
-/-- `16 k` as the code computes it, `k <<< 4`. -/
-theorem shl4' (k : Nat) : BitVec.ofNat 64 k <<< 4 = BitVec.ofNat 64 (16 * k) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq, Nat.reducePow]
-  omega
-
 /-- **`s[k]`'s limbs** where the code loads them. -/
 theorem s_get {M : MachineState} (hI : Inp X M) {k : Nat} (hk : k < X.s.length) :
     M.getMem (X.regs .x12 + BitVec.ofNat 64 k <<< 4) = (Model.limbs (X.s.getD k 0)).1 ∧
       M.getMem (X.regs .x12 + BitVec.ofNat 64 k <<< 4 + 8#64) = (Model.limbs (X.s.getD k 0)).2 := by
   obtain ⟨e0, e1⟩ := hI.2.2 k (by simpa using hk)
   simp only [GenF.Layouts.E.c0, GenF.Layouts.E.c1, GenF.Layouts.E.byteSize, List.getElem_map] at e0 e1
-  rw [shl4', List.getD_eq_getElem _ _ hk]
+  rw [Shared.shl4_eq, List.getD_eq_getElem _ _ hk]
   exact ⟨by simpa using e0, e1⟩
 
 end Late
@@ -375,7 +334,7 @@ theorem psiHead {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : L
     have rd : ∀ o : Nat, o < 0x290 → o ≠ 224 → o ≠ 232 → M'.getMem (X.at_ o) = M.getMem (X.at_ o) :=
       fun o ho h1 h2 => by
         simp only [Ctx.at_, hM']
-        rw [gne (by rw [eo hX ho, eo hX (by omega)]; omega), gne (by rw [eo hX ho, eo hX (by omega)]; omega)]
+        rw [get_ne (by rw [eo hX ho, eo hX (by omega)]; omega), get_ne (by rw [eo hX ho, eo hX (by omega)]; omega)]
     have hI' := Inp.keepL hX hF hI hin hfl
     have hl0 : Model.limbs (0 : LeanVM.Parameters.E) = (0#64, 0#64) := by decide
     have hP0 : Model.limbs (psiAcc (chs.drop 8) (X.s.getD k 0) 0).1 = (0#64, 0#64) := hl0
@@ -402,9 +361,9 @@ theorem psiHead {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : L
         have := hibF.2.2.2.2.1; have := X.env.stackLimit.isLt; rw [BitVec.toNat_ofNat]; omega
       refine ⟨hks, (rd _ (by omega) (by omega) (by omega)).trans hd8, ?_, ?_,
         (rd _ (by omega) (by omega) (by omega)).trans hf8, ?_⟩
-      · simp only [Ctx.at_, hM', MachineState.getMem_setMem_eq, shl4']
+      · simp only [Ctx.at_, hM', MachineState.getMem_setMem_eq, Shared.shl4_eq]
       · simp only [Ctx.at_, hM']
-        rw [gne (by rw [eo hX (by omega), eo hX (by omega)]; omega), MachineState.getMem_setMem_eq]
+        rw [get_ne (by rw [eo hX (by omega), eo hX (by omega)]; omega), MachineState.getMem_setMem_eq]
       · have e0 : ibAddr M' X = ibAddr M X := rd _ (by omega) (by omega) (by omega)
         rw [e0]
         refine elistAtH_keep hEi hfw fun a h1 h2 hw => ?_

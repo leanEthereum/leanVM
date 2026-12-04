@@ -14,6 +14,7 @@
 
   * `HA.nodup`, `HA.memB`, `HA.memK`, `HA.notK`, `Img.mem_diff`: a cut's blocks
   * `Img.live_heap`, `Img.a48`, `hdr_word`, `apartB`: the header
+  * `hdrH_word_of`: a word of a region placed by `HdrH`
   * `blk_word`: a word of a block of `B`
 -/
 
@@ -172,5 +173,29 @@ theorem blk_word {D : Nat} {B : List Hole} {M : MachineState} {g : LHeap} {lv : 
   exact hd c (hH.memK hck) (fun e => hH.notK hb (e ▸ hck)) hm
 
 end Img
+
+/-- **A word of a region a precondition places by `HdrH`**, for any method's fixed facts: its number, outside the
+stack, in a window. -/
+theorem hdrH_word_of (hw : WindowsH V.env V.top V.m0) (hae : V.env.alloc = AllocEnv.image)
+    (hlive : ∀ b ∈ V.live, 0x20000000 ≤ b.addr ∧ b.addr + b.size ≤ 0x78000000 ∧ b.stop ≤ V.τ)
+    (hs : V.env.stackLimit.toNat ≤ V.top.toNat) (hl : 0xa0000000 ≤ V.env.stackLimit.toNat) {w : Word} {n : Nat}
+    (h : HdrH V.live V.own V.top w.toNat n) {k : Nat} (hk : k + 8 ≤ n) : (w + BitVec.ofNat 64 k).toNat = w.toNat + k ∧
+      ¬(V.env.stackLimit.toNat ≤ (w + BitVec.ofNat 64 k).toNat ∧ (w + BitVec.ofNat 64 k).toNat < V.top.toNat) ∧
+      inWindow (w + BitVec.ofNat 64 k) 8 = true := by
+  have hn : w.toNat + n ≤ 0xc0000000 := by
+    rcases h.2 with ⟨-, h3⟩ | ⟨c, hc, -, -, h3⟩
+    · exact h3
+    · have := hlive c hc; simp only [Hole.stop] at h3 this; omega
+  have e : (w + BitVec.ofNat 64 k).toNat = w.toNat + k := toNat_add_ofNat (by omega)
+  refine ⟨e, ?_, ?_⟩
+  · rw [e]
+    rcases h.2 with ⟨h1, -⟩ | ⟨c, hc, -, h1, h3⟩
+    · omega
+    · have := hlive c hc; simp only [Hole.stop] at h3 this; omega
+  · rcases h.2 with ⟨h1, h3⟩ | ⟨c, hc, -, h1, h3⟩
+    · exact hw.stackObj (by rw [e]; omega) (by rw [e]; omega)
+    · have := hlive c hc
+      simp only [Hole.stop] at h3
+      exact hw.heapObj (by rw [e]; omega) (by rw [e, hae]; simp only [AllocEnv.image]; omega)
 
 end Rv64mc.ProofF.Layout.StateDerived

@@ -80,7 +80,7 @@ theorem mid {env : EnvH} {p : Lprog (Op Reg) Reg} {i needC : Nat} {L : Link} (hp
     refine exit hp (by omega) h16 hW hsp hslot (n := e - s) (q := q) (cap := e - s)
       (bs := [⟨q.toNat, 16 * (e - s)⟩])
       (by omega) hk R' M' ⟨h2', h27', hSl', le_refl _, by omega, by omega,
-        .inr ⟨by omega, _, rfl, rfl, (alignSize_16 hn).symm⟩, .inr (by omega),
+        .inr ⟨by omega, _, rfl, rfl, (alignSize_mul16 hn).symm⟩, .inr (by omega),
         ⟨h1, _, hA', hPR, rfl, fun b hb => by rw [List.mem_singleton] at hb; rw [hb]; exact hfresh⟩,
         hF', hS', hc', hel'⟩
   all_goals try (rv_mem; try rfl)

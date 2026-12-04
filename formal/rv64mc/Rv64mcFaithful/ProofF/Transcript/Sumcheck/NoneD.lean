@@ -123,7 +123,7 @@ theorem nd_hdr {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
   have hbl : (⟨(R .x20).toNat, alignSize 32⟩ : Hole) ∉ X.live := fun h =>
     hfr _ (List.mem_cons_self ..) (List.mem_cons_of_mem _ h)
   have hkb : ∀ y : Word, (R .x20).toNat ≤ y.toNat → y.toNat < (R .x20).toNat + 32 → _ := fun y h1 h2 =>
-    blk_sw' O C hf hg hl hbm hbl (y := y) h1 (by simp only [a32]; omega)
+    blk_sw' O C hf hg hl hbm hbl (y := y) h1 (by simp only [alignSize_32]; omega)
   have hkA : ∀ y : Word, (X.sp.toNat + 0xb8 ≤ y.toNat ∧ y.toNat < X.sp.toNat + 0xe8) → Auto.KeepA X.env g y :=
     fun y hy => Auto.keepA_out hg (by omega)
   have t16 : (R .x20 + 16#64).toNat = (R .x20).toNat + 16 := toNat_add_ofNat (by omega)

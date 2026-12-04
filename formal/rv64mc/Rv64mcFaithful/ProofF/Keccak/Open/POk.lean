@@ -80,17 +80,17 @@ theorem OkRes.keep {X : Ctx} (G : Geo X) {slot row : List E} {v' : E} {M M' : Ma
     · have := e (0x18 + 16 * k) (by simp at hk'; omega)
       rw [show X.regs .x10 + 0x18#64 + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * k) =
         X.regs .x10 + BitVec.ofNat 64 (0x18 + 16 * k) by
-          rw [BitVec.add_assoc, ofNat_add_ofNat]] at h1
+          rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]] at h1
       omega
     · have := e (0x18 + 16 * k) (by simp at hk'; omega)
       rw [show X.regs .x10 + 0x18#64 + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * k) =
         X.regs .x10 + BitVec.ofNat 64 (0x18 + 16 * k) by
-          rw [BitVec.add_assoc, ofNat_add_ofNat]] at h2
+          rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]] at h2
       simp at hk'; omega
     · have := e (0x18 + 16 * k) (by simp at hk'; omega)
       rw [show X.regs .x10 + 0x18#64 + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * k) =
         X.regs .x10 + BitVec.ofNat 64 (0x18 + 16 * k) by
-          rw [BitVec.add_assoc, ofNat_add_ofNat]]
+          rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]]
       simp at hk'; omega
   · have := e 0x418 (by decide)
     exact EAtH.keep (fun y h1 h2 => kp y (by omega) (by omega)) h3 (by omega)

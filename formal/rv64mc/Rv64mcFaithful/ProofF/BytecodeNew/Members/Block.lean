@@ -81,7 +81,7 @@ theorem res_final {M8 M9 M13 : MachineState} {q Rs : Word} {d : Nat} {ms : List 
     (hk913 : ∀ Y ∈ Rb :: pbs, ∀ y : Word, Y.Mem y.toNat → M13.getMem y = M9.getMem y)
     (hk89 : ∀ Y ∈ pbs, ∀ y : Word, Y.Mem y.toNat → M9.getMem y = M8.getMem y) :
     ResultAt M13 Rs (xs.map fun x => ms.getD x (0, [])) (xs.map fun x => pbs.getD x Rb) := by
-  have hla := le_alignSize (32 * d)
+  have hla := Shared.le_alignSize (32 * d)
   have hRm : ∀ t o, t < d → o < 32 → Rb.Mem (Rs + BitVec.ofNat 64 (32 * t) + BitVec.ofNat 64 o).toNat :=
     fun t o ht ho => by
       rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
@@ -147,7 +147,7 @@ theorem members_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n
   intro O g1 R1 M1 hga1 ⟨r1_11, r1_23, r1_10, r1_2, r1_8, r1_9, r1_19, r1_20, r1_21, r1_22, r1_18⟩ hA1 hfr1 hOb hOt hO8
     hF1 hSt1 hc1
   set Ob : Hole := ⟨O, alignSize (8 * d)⟩ with hObd
-  have hla8 := le_alignSize (8 * d)
+  have hla8 := Shared.le_alignSize (8 * d)
   have hw1 : WindowsH env sp M1 := hw.after (hc1.trans hcode0)
   obtain ⟨pk1, hrun1⟩ := tr_alloc (k := kOrder) hrun hga1
   rw [← opsO_pos hd0] at hrun1
@@ -200,7 +200,7 @@ theorem members_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n
   intro S g2 R3 M3 hga2 ⟨r3_27, r3_24, r3_25, r3_11, r3_12, r3_2, r3_8, r3_9, r3_18, r3_19, r3_20, r3_21, r3_22, r3_23,
     r3_26, hA3, hfr3, hSb, hSt3', hS8, hst3, hF3, hSt3, hc3⟩ hz3
   set Sb : Hole := ⟨S.toNat, alignSize (8 * (n + 2))⟩ with hSbd
-  have hla2 := le_alignSize (8 * (n + 2))
+  have hla2 := Shared.le_alignSize (8 * (n + 2))
   obtain ⟨pk2, hrun2⟩ := tr_alloc (k := kStarts) hrun1 hga2
   have hE2 : ∀ b ∈ E, b ∈ Sb :: Ob :: Mq :: pbs ++ E := fun b hb => by simp [hb]
   have hC3 := hC2.keep hF3 (fun a ha => wr_slots hE1 (by omega) ha) hal htop r3_2 (r3_9.trans hC2.r9)
@@ -402,7 +402,7 @@ theorem members_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n
   have hlv4 : ∀ b ∈ E, b ∈ Db :: Ob :: Mq :: pbs ++ E := fun b hb => by simp [hb]
   have hC8 := hC7.keep hF8 (fun a ha => wr_slot (o := 0x50) (by omega) hlv4 (by omega) ha) hal htop r8_2
     (r8_9.trans hC7.r9) (r8_8.trans hC7.r8) (r8_19.trans hC7.r19) hSt8 hc8
-  have hla32 := le_alignSize (32 * d)
+  have hla32 := Shared.le_alignSize (32 * d)
   have hRE : ∀ Y ∈ Db :: Ob :: Mq :: pbs ++ E, Y ≠ Rb := fun Y hY e => hfr8 (e ▸ hY)
   have hRq := blk_apart hA8 (List.mem_cons_self ..) (show Mq ∈ Rb :: Db :: Ob :: Mq :: pbs ++ E by simp)
     (hRE Mq (by simp))
@@ -764,7 +764,7 @@ theorem members_zero_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Lin
   intro S g2 R3 M3 hga2 ⟨r3_27, r3_24, r3_25, r3_11, r3_12, r3_2, r3_8, r3_9, r3_18, r3_19, r3_20, r3_21, r3_22, r3_23,
     r3_26, hA3, hfr3, hSb, hSt3', hS8, hst3, hF3, hSt3, hc3⟩ _
   set Sb : Hole := ⟨S.toNat, alignSize (8 * (n + 2))⟩ with hSbd
-  have hla2 := le_alignSize (8 * (n + 2))
+  have hla2 := Shared.le_alignSize (8 * (n + 2))
   obtain ⟨pk2, hrun2⟩ := tr_alloc (k := kStarts) hrun hga2
   have hE2 : ∀ b ∈ E, b ∈ Sb :: E := fun b hb => List.mem_cons_of_mem _ hb
   have hC3 := hC1.keep hF3 (fun a ha => wr_slots (fun b hb => hb) (by omega) ha) hal htop r3_2 (r3_9.trans hC1.r9)

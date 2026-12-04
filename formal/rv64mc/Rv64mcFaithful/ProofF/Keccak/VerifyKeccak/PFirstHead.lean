@@ -84,7 +84,7 @@ theorem EK.keep {X : Ctx} {V : Vals} {bS bP bL bW : List Hole} {M M' : MachineSt
     refine es_move hES fun w h1 h2 => ?_
     rcases hBS with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     rw [hseg] at h2
     exact nB c (by simp) w (by omega) (by simp only [Hole.stop]; omega)
   · rw [e70]
@@ -337,7 +337,7 @@ theorem b336 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
   obtain ⟨c, hc1, hca, hcs⟩ : ∃ c, bS = [c] ∧ c.addr = (M.getMem (X.at_ 0x68)).toNat ∧ c.size = 16 := by
     rcases hBS with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
     · exact absurd h0 (by decide)
-    exact ⟨b, rfl, hba, by rw [hbs, align16]⟩
+    exact ⟨b, rfl, hba, by rw [hbs, alignSize_16]⟩
   have hcm : c ∈ bW ++ bL ++ bP ++ bS ++ X.live := by rw [hc1]; simp
   have hcb := block_heap hat hcm
   have hev : EVecW M 1#64 (M.getMem (X.at_ 0x68)) 1#64 V.seg bS := by

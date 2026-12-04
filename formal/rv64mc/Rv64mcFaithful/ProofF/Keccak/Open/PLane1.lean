@@ -80,7 +80,7 @@ theorem lane_proof (hTK : TrKeepT) (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Na
   obtain ⟨a, ha⟩ : ∃ a, a = Model.limbs sa := ⟨_, rfl⟩
   have hPT : M.getMem (X.sp + 152#64) = M.getMem (X.at_ 0x6f8) := d3
   have hsh : BitVec.ofNat 64 (25 * (X.first + seg) + lane) <<< 4 =
-      BitVec.ofNat 64 (16 * (25 * (X.first + seg) + lane)) := shl4_eq (by omega)
+      BitVec.ofNat 64 (16 * (25 * (X.first + seg) + lane)) := Shared.shl4_eq _
   have hea : (M.getMem (X.at_ 0x6f8) + BitVec.ofNat 64 (16 * (25 * (X.first + seg) + lane))).toNat =
       (M.getMem (X.at_ 0x6f8)).toNat + 16 * (25 * (X.first + seg) + lane) := Rv64mc.toNat_add_ofNat (by omega)
   have hea8 : (M.getMem (X.at_ 0x6f8) + BitVec.ofNat 64 (16 * (25 * (X.first + seg) + lane)) + 8#64).toNat =

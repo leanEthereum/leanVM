@@ -199,7 +199,7 @@ theorem o_free {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa �
         · exact List.mem_cons_self ..
         · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
       rintro (h | rfl)
-      · exact blk_notW' hA hb' hb h1 h2 h
+      · exact blk_notW hA hb' hb h1 h2 h
       · have hc := hA.1.2.2.1.block b hb'
         rw [hA.1.1, hA.1.2.1] at hc
         simp only [Hole.stop] at hc
@@ -323,7 +323,7 @@ theorem o_mid {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa →
       rw [h256] at hsz
       rw [hcb] at h1 h2
       simp only [List.length_map, pre_length hCh.1] at h2
-      exact blk_notW' hA (b := cb) (lv' := kb :: cb :: X.live) (by simp) (by simp) (sp := X.top) h1 (by omega)
+      exact blk_notW hA (b := cb) (lv' := kb :: cb :: X.live) (by simp) (by simp) (sp := X.top) h1 (by omega)
         (StepW.stack (hsto a hw).1 (hsto a hw).2)
   have hEks : EListAtH Ms (BitVec.ofNat 64 kb.addr)
       ((Model.ringCoefficientsRust (chs.take 8) (chs.drop 8)).map Model.limbs) :=
@@ -332,7 +332,7 @@ theorem o_mid {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa →
       rw [h1024] at hsz
       rw [hkb] at h1 h2
       simp only [List.length_map, hl] at h2
-      exact blk_notW' hA (b := kb) (lv' := kb :: cb :: X.live) (by simp) (by simp) (sp := X.top) h1 (by omega)
+      exact blk_notW hA (b := kb) (lv' := kb :: cb :: X.live) (by simp) (by simp) (sp := X.top) h1 (by omega)
         (StepW.stack (hsto a hw).1 (hsto a hw).2)
   obtain ⟨hs8, hsw, hos⟩ := slot_num hX hF.1 hF.2.1
   have hHs : Hp X Ms (kb :: cb :: X.live) δ :=
@@ -515,7 +515,7 @@ theorem o_tail {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa �
   case hc1 => simp only [MachineState.code_setMem]
   case hS =>
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-      simp (disch := (simp only [t8, t16, t24, t32, t40, t48, t56]; omega)) only [gne,
+      simp (disch := (simp only [t8, t16, t24, t32, t40, t48, t56]; omega)) only [get_ne,
         MachineState.getMem_setMem_eq, k1, k2, k3, hR18, hR19]
   case hR =>
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rfs
@@ -629,7 +629,7 @@ theorem partO {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Lin
       have hbW : ∀ b ∈ kb :: cb :: X.live, ∀ x : Word, b.addr ≤ x.toNat → x.toNat < b.addr + b.size →
           ¬ (StepW X.env (kb :: cb :: X.live) X.sp x ∨ x = 0xa0002008#64) := fun b hb x h1 h2 => by
         rintro (h | rfl)
-        · exact blk_notW' hA (List.mem_cons_of_mem _ hb) hb h1 h2 h
+        · exact blk_notW hA (List.mem_cons_of_mem _ hb) hb h1 h2 h
         · have hc := hA.1.2.2.1.block b (List.mem_cons_of_mem _ hb)
           rw [hA.1.1, hA.1.2.1] at hc
           simp only [Hole.stop] at hc

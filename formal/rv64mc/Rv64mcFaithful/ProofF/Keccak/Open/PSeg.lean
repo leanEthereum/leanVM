@@ -266,7 +266,7 @@ theorem seg_proof (hTK : TrKeepT) : SegGoal env p i L nS nE nC need := by
   have hTl10 : (Model.eqKernelRust slot).length ≤ 2 ^ 10 := by
     rw [hTl]; exact Nat.pow_le_pow_right (by norm_num) hsb
   have hPS : M.getMem (X.sp + 88#64) = M.getMem (X.at_ 736) := d1
-  have hsh : BitVec.ofNat 64 seg <<< 4 = BitVec.ofNat 64 (16 * seg) := shl4_eq (by omega)
+  have hsh : BitVec.ofNat 64 seg <<< 4 = BitVec.ofNat 64 (16 * seg) := Shared.shl4_eq _
   have hwin : WindowsH X.env X.top X.m := F.win
   have hwf := hwin.winFacts
   unfold WinFacts at hwf
@@ -279,7 +279,7 @@ theorem seg_proof (hTK : TrKeepT) : SegGoal env p i L nS nE nC need := by
     rw [show X.sp + 120#64 = X.at_ 0x78 from rfl, hFr.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1]
     exact BitVec.eq_of_toNat_eq (by simp [Ctx.first])
   have e9 : (BitVec.ofNat 64 seg + M.getMem (X.sp + 120#64)) * 25#64 = BitVec.ofNat 64 (25 * (X.first + seg)) := by
-    rw [hx15, ofNat_add_ofNat, show (25#64 : Word) = BitVec.ofNat 64 25 from rfl, ofNat_mul_ofNat,
+    rw [hx15, BitVec.ofNat_add_ofNat, show (25#64 : Word) = BitVec.ofNat 64 25 from rfl, BitVec.ofNat_mul_ofNat,
       show (seg + X.first) * 25 = 25 * (X.first + seg) by ring]
   have e664 : M.getMem (X.sp + 664#64) = 0xff00#64 := m298
   have e680 : M.getMem (X.sp + 680#64) = 0xff000000#64 := m2a8
@@ -315,7 +315,7 @@ theorem seg_proof (hTK : TrKeepT) : SegGoal env p i L nS nE nC need := by
       all_goals exact segR_at (G trivial) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
     · simp only [MachineState.code_setMem]
     all_goals rv_mem
-    · exact ofNat_add_ofNat seg 1
+    · exact BitVec.ofNat_add_ofNat seg 1
     iterate 4 rw [hlo]
     iterate 3 (rw [e664, e680, hlo, ← reverse_net]; rfl)
     · rfl

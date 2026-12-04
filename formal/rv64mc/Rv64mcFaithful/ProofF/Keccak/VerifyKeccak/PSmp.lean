@@ -172,7 +172,7 @@ theorem smq_mv {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : V
     refine elist_frame hES20 hk fun x h1 h2 => ?_
     rcases hB20 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     simp only [List.length_map, hseg] at h2
     exact nB c (by simp) x (by omega) (by omega)
   have hES9' : ES M' (r' .x9) (xs ++ es) := by

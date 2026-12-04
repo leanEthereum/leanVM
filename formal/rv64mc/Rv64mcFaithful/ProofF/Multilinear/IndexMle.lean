@@ -17,7 +17,7 @@
 
   ## Main results
 
-  * `st_succ`, `indexMleRust_eq`, `st_snd`, `sq_fst`, `fwd16`, `fwd16_exit`, `shl4`, `st_zero`
+  * `st_succ`, `indexMleRust_eq`, `st_snd`, `sq_fst`, `fwd16`, `fwd16_exit`, `st_zero`
   * `body`, `total`, `total_image`
 -/
 
@@ -27,6 +27,7 @@ import Rv64mcFaithful.ProofF.Field.Clmul
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Exec
 import Rv64mc.GenF.Link.Verifier.Multilinear
 import Rv64mc.TacticH.SymTH
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Word
 
 namespace Rv64mc.ProofF.Multilinear.IndexMle
 
@@ -219,11 +220,6 @@ theorem body {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Lin
     field_norm
     ac_rfl
 
-theorem shl4 (n : Nat) : BitVec.ofNat 64 n <<< 4 = BitVec.ofNat 64 (16 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  simp [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-  omega
-
 theorem st_zero (xs : List E) : st xs 0 = (1, LeanVM.Protocol.Verifier.gen) := by
   simp only [st, List.take_zero, List.foldl_nil]
 
@@ -251,7 +247,7 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Li
   refine body (top := top) hp hL hC hn ⟨hpre_5, ⟨hpre_6, hpre_7⟩, hpre_8⟩ hpre_3 hpre_9 hpre_10 hk hpre_2
     (xs.length - 1) _ _ ?_
   refine ⟨0, by omega, rfl, by simp [Tactic.rf], ?_, ?_, ?_, rfl, rfl, ?_, ?_, ?_,
-    fun a _ => by rw [shl4]⟩
+    fun a _ => by rw [Shared.shl4_eq]⟩
   · rw [st_zero, Model.limbs_one]; rfl
   · rw [st_zero, Model.limbs_one]; rfl
   · rw [st_zero]; dsimp only; rw [Model.limbs_gen]; rfl

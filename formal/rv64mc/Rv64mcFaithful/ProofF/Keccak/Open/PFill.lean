@@ -95,7 +95,7 @@ theorem fill_proof (hTK : TrKeepT) : FillGoal env p i L nS nE nC need := by
   unfold AtO
   rv_introT hR
   have e24 : r .x27 + BitVec.ofNat 64 (24 * k) + 24#64 = r .x27 + BitVec.ofNat 64 (24 * (k + 1)) := by
-    rw [BitVec.add_assoc, show (24#64 : Word) = BitVec.ofNat 64 24 from rfl, ofNat_add_ofNat,
+    rw [BitVec.add_assoc, show (24#64 : Word) = BitVec.ofNat 64 24 from rfl, BitVec.ofNat_add_ofNat,
       show 24 * k + 24 = 24 * (k + 1) by ring]
   have hsl : 24 * (X.sb - 1) = 24 * (k + 1) ↔ X.sb - 1 = k + 1 := by omega
   have eL := tag_toNat (hEq trivial) (j := X.sb - 1) (by omega)

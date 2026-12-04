@@ -208,7 +208,7 @@ theorem after_alloc
   have hP : nwP s e = alignSize (16 * (e - s)) := by unfold nwP; simp [hes]
   have h16 : (BitVec.ofNat 64 (16 * (e - s))).toNat = 16 * (e - s) := by
     rw [BitVec.toNat_ofNat]; omega
-  simp only [hs, he, hD, cnt_eq (s := s) (e := e) hs64 (by omega), shl4 (e - s), h16,
+  simp only [hs, he, hD, cnt_eq (s := s) (e := e) hs64 (by omega), Shared.shl4_eq (e - s), h16,
     show (8#64 : Word).toNat = 8 from rfl] at hret1_16
   have w0 : (regs .x2 + 18446744073709551488#64).toNat = (regs .x2).toNat - 128 :=
     toNat_neg (k := 128) rfl (by omega)
@@ -245,8 +245,8 @@ theorem after_alloc
     have hP0 : (m1.getMem (regs .x2 + 18446744073709551488#64)).toNat = P := by
       rw [← memNat_word w0]; exact hret1_16.1
     have hn0 : 0 < e - s := by omega
-    rw [alignSize_16 hn0, ← hP0] at hAS hPR hfresh
-    rw [alignSize_16 hn0] at hP
+    rw [alignSize_mul16 hn0, ← hP0] at hAS hPR hfresh
+    rw [alignSize_mul16 hn0] at hP
     have hBk := hAS.1.2.2.1.block _ (List.mem_cons_self ..)
     rw [hAS.1.1, hAS.1.2.1] at hBk
     simp only [Hole.stop] at hBk

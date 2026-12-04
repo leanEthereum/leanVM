@@ -14,7 +14,7 @@
 
   ## Main results
 
-  * `samp_last`, `fresh_of'`, `blk_notW`, `blk_disj`, `get_ne`, `kb_post`, `pw_post`
+  * `samp_last`, `kb_post`, `pw_post`
   * `f_dup`, `f_kb`, `f_pw`
   * `partF`
 -/
@@ -157,61 +157,6 @@ section
 
 variable {X : Ctx} {need : Nat}
 
-/-- **A block the call allocated is `Fresh`**, `fresh_of` with more blocks in use than the entry's. -/
-theorem fresh_of' {r : Reg → Word} {M : MachineState} (hF : Fr X r M) {g g' : LHeap} {lv : List Hole}
-    (hl : ∀ b ∈ X.live, b ∈ lv) {τ s al q : Nat} {m : MachineState} (hN : AllocNew X.env g lv τ s al q g' m)
-    {n : Nat} (hn : alignSize s = alignSize n) (hns : n ≤ alignSize s) : Fresh X ⟨q, alignSize s⟩ n := by
-  obtain ⟨⟨-, -, -, ⟨-, -, hot, hoq, -, -, hos, -⟩, -⟩, -⟩ := hF
-  have hc := hN.mem.1.2.2.1
-  have hlo := hN.lo
-  have hhi := hN.hi
-  have hs := X.env.alloc_ok.2.2.1
-  have hq : (BitVec.ofNat 64 q).toNat = q := by
-    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by have := X.env.layout; have := X.env.staticLo.isLt; omega)]
-  have ap : ∀ {x : Word} {k : Nat}, 0 < k → OffFree X.env X.live x k → Apart (BitVec.ofNat 64 q) (alignSize s) x k :=
-      fun {x k} hk ho => by
-    unfold Apart
-    rw [hq]
-    rcases ho with h0 | ⟨h3, -⟩ | ⟨b, hb, hb1, hb2⟩
-    · omega
-    · omega
-    · have hd := (List.pairwise_cons.1 (List.pairwise_append.1 hc.disj).2.1).1 b (hl b hb)
-      unfold Disj Hole.stop at hd
-      simp only at hd
-      omega
-  exact ⟨fun h => hN.fresh (hl _ h), hn, hN.al8, hlo, show q + n ≤ _ by omega, ap (by decide) hos, ap (by decide) hot,
-    ap (by decide) hoq⟩
-
-/-- **A word of a block in use is in no step's write set** of a live set holding it. -/
-theorem blk_notW {M : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt X.env.alloc M g lv) {b : Hole}
-    (hb : b ∈ lv) {sp a : Word} (h1 : b.addr ≤ a.toNat) (h2 : a.toNat < b.addr + b.size) :
-    ¬ StepW X.env lv sp a := fun h => by
-  have hc := (hA.1.2.2.1.block b hb)
-  rw [hA.1.1, hA.1.2.1] at hc
-  simp only [Hole.stop] at hc
-  have hl := X.env.layout
-  have hs := X.env.stat_le_stack
-  have ho := X.env.alloc_ok.2.2.1
-  rcases h with h | h | h | ⟨-, -, hp⟩
-  · omega
-  · exact h
-  · omega
-  · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
-
-/-- Two blocks in use, different, are apart. -/
-theorem blk_disj {M : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt X.env.alloc M g lv) {b c : Hole}
-    (hb : b ∈ lv) (hc : c ∈ lv) (hne : b ≠ c) : b.addr + b.size ≤ c.addr ∨ c.addr + c.size ≤ b.addr := by
-  have hb' := hA.1.2.2.1.block b hb
-  have hc' := hA.1.2.2.1.block c hc
-  have hm : minSize = 16 := rfl
-  by_contra h
-  refine hne (hA.1.2.2.1.eq_of_mem (List.mem_append_right _ hb) (List.mem_append_right _ hc)
-    (x := max b.addr c.addr) ?_ ?_) <;> simp only [Hole.Mem, Hole.stop] at * <;> omega
-
-/-- A store's word read past other stores. -/
-theorem get_ne {M : MachineState} {a b v : Word} (h : a.toNat ≠ b.toNat) : (M.setMem b v).getMem a = M.getMem a :=
-  MachineState.getMem_setMem_ne (Tactic.ne_of_toNat h)
-
 /-- **The coefficients' buffer allocated** (labels 313 to 327): `allocate_first_fit` returned `Ok`, the three
 stores to the frame, `used` raised, the `Vec`'s words; `K328`. -/
 theorem kb_post (hX : X.Ok need) {r R' : Reg → Word} {M m1 : MachineState} (hF : Fr X r M) (hI : Inp X M)
@@ -297,7 +242,7 @@ theorem kb_post (hX : X.Ok need) {r R' : Reg → Word} {M m1 : MachineState} (hF
     have hcb : (BitVec.ofNat 64 cb.addr).toNat = cb.addr := by have := hFr.2.2.2.2.1; rw [BitVec.toNat_ofNat]; omega
     rw [hcb] at h1 h2
     simp only [List.length_map, pre_length hpre] at h2
-    exact blk_notW hAg (List.mem_cons_self ..) h1 (by omega)
+    exact blk_notW hAg (List.mem_cons_self ..) (List.mem_cons_self ..) h1 (by omega)
   -- the new allocator
   have hHf : Hp X Mf (kb :: cb :: X.live) (alignSize 256 + alignSize 1024) := by
     refine ⟨g', allocAt_keep' hD3.mem
@@ -535,7 +480,8 @@ theorem pw_post (hX : X.Ok need) {r R' : Reg → Word} {M m1 m2 : MachineState} 
     elistAtH_keep hE hf fun a h1 h2 => by
       rw [hcbv] at h1 h2
       simp only [List.length_map, hlen] at h2
-      exact blk_notW hAg (List.mem_cons_of_mem _ (List.mem_cons_self ..)) h1 (by omega)
+      exact blk_notW hAg (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+        (List.mem_cons_of_mem _ (List.mem_cons_self ..)) h1 (by omega)
   -- reads through the stores
   have r1 : ∀ o : Nat, o < 528 → m1.getMem (X.sp + BitVec.ofNat 64 o) =
       (M.setMem (X.sp + 24#64) 0xa0002010#64).getMem (X.sp + BitVec.ofNat 64 o) := fun o ho => by

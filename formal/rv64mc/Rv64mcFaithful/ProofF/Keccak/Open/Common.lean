@@ -9,12 +9,13 @@
 
   * `Entry.pre`, `Entry.x2`, `Entry.wlen`, `Entry.slots`, `Entry.count_le`, `Entry.depth`, `Entry.logSteps`
   * `Loop.congr`, `Loop.fr`, `Loop.al`, `Loop.hd`, `Loop.wat`, `Loop.masks`, `Loop.mid`
-  * `EVecAtH.len_word`, `ofNat_add_ofNat`, `add_neg64`, `shl4_eq`, `sp_toNat`, `at_toNat`
+  * `EVecAtH.len_word`, `add_neg64`, `sp_toNat`, `at_toNat`
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.Open.Parts
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mc.TacticH.SymTH
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Word
 
 namespace Rv64mc.ProofF.Keccak.Open
 
@@ -86,12 +87,6 @@ theorem EVecAtH.len_word {M : MachineState} {a : Word} {xs : List (Word × Word)
   obtain ⟨_, _, _, _, -, -, hl, -⟩ := h
   exact hl
 
-theorem ofNat_add_ofNat (a b : Nat) : BitVec.ofNat 64 a + BitVec.ofNat 64 b = BitVec.ofNat 64 (a + b) := by
-  apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]
-
-theorem ofNat_mul_ofNat (a b : Nat) : BitVec.ofNat 64 a * BitVec.ofNat 64 b = BitVec.ofNat 64 (a * b) := by
-  apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_mul, Nat.mul_mod]
-
 /-- Subtracting `64` as the code does, adding `2^64 - 64`. -/
 theorem add_neg64 {a : Nat} (h : 64 ≤ a) (ha : a < 2 ^ 64) :
     BitVec.ofNat 64 a + 18446744073709551552#64 = BitVec.ofNat 64 (a - 64) := by
@@ -100,14 +95,6 @@ theorem add_neg64 {a : Nat} (h : 64 ≤ a) (ha : a < 2 ^ 64) :
   rw [BitVec.toNat_add, show (18446744073709551552#64 : Word).toNat = 18446744073709551552 from rfl,
     BitVec.toNat_ofNat, BitVec.toNat_ofNat, h64]
   rw [h64] at ha
-  omega
-
-/-- A length in bytes, `len << 4`. -/
-theorem shl4_eq {a : Nat} (h : a < 2 ^ 59) : BitVec.ofNat 64 a <<< 4 = BitVec.ofNat 64 (16 * a) := by
-  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := by norm_num
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq, h64]
-  have h' : a < 576460752303423488 := by simpa using h
   omega
 
 theorem sp_toNat (h : 0x770 ≤ X.top.toNat) : X.sp.toNat = X.top.toNat - 0x770 :=
@@ -133,7 +120,7 @@ theorem fr_ne {a : Word} {o : Nat} (h : 0x770 ≤ X.top.toNat) (ho : o < 0x770)
   ne_toNat (by rw [fr_toNat h ho]; omega)
 
 theorem at_add (o k : Nat) : X.at_ o + BitVec.ofNat 64 k = X.at_ (o + k) := by
-  unfold Ctx.at_; rw [BitVec.add_assoc, ofNat_add_ofNat]
+  unfold Ctx.at_; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
 
 /-- The frame's top room: `0x770 ≤ top`. -/
 theorem top_ge {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : GenF.Verifier.Keccak.Open.Link}

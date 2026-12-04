@@ -360,7 +360,7 @@ theorem fill0_mk (hTK : TrKeepT) {X : Ctx} (G : Geo X) (hae : X.env.alloc = Allo
       simp only [Hole.stop] at hd
       unfold Ctx.a24
       omega
-  · rw [h11, show 24 * X.sb = 24 * (X.sb - 1) + 24 by omega, ← ofNat_add_ofNat]
+  · rw [h11, show 24 * X.sb = 24 * (X.sb - 1) + 24 by omega, ← BitVec.ofNat_add_ofNat]
     generalize r' .x27 = x
     generalize BitVec.ofNat 64 (24 * (X.sb - 1)) = y
     calc y + BitVec.ofNat 64 24 + x + 18446744073709551592#64

@@ -174,7 +174,7 @@ theorem wt_mv {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Va
     obtain ⟨hB68, -, -⟩ := hSB
     rcases hB68 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     simp only [List.length_map, hseg] at h2
     exact nB c (by simp) x (by omega) (by omega)
   have hESW' : ES M' (M'.getMem (X.at_ 0x70)) ((vkWeights V.lanes).take (j + 1)) := by

@@ -173,7 +173,7 @@ theorem lnk_keep {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V :
     refine elist_frame hES hk fun x h1 h2 => ?_
     rcases hB with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     have hseg : V.seg.length = 1 := seg_length (Ctx.depth12 ⟨G.x2, G.pre⟩) hR3.choose_spec.1
     simp only [List.length_map] at h2
     exact nB c (by simp) x (by omega) (by omega)
@@ -399,7 +399,7 @@ theorem post252 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : 
     refine elist_frame hES hf1 fun x h1 h2 hx => ?_
     rcases hB20 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     simp only [List.length_map, hseg] at h2
     have hd := hdl c (by simp)
     have hb := hhb c (by simp)

@@ -29,16 +29,6 @@ open Late
 
 variable {X : Ctx} {need : Nat}
 
-/-- Two blocks in use, different, are apart. -/
-theorem blk_disj {M : MachineState} {g : LHeap} {lv : List Hole} (hA : AllocAt X.env.alloc M g lv) {b c : Hole}
-    (hb : b ∈ lv) (hc : c ∈ lv) (hne : b ≠ c) : b.addr + b.size ≤ c.addr ∨ c.addr + c.size ≤ b.addr := by
-  have hb' := hA.1.2.2.1.block b hb
-  have hc' := hA.1.2.2.1.block c hc
-  have hm : minSize = 16 := rfl
-  by_contra h
-  refine hne (hA.1.2.2.1.eq_of_mem (List.mem_append_right _ hb) (List.mem_append_right _ hc)
-    (x := max b.addr c.addr) ?_ ?_) <;> simp only [Hole.Mem, Hole.stop] at * <;> omega
-
 /-- **`ring_psi` after the eight `g_b`**: the step's fold over all of `g`. -/
 theorem psiAcc_eight {g : List LeanVM.Parameters.E} (h : g.length = 8) (v : LeanVM.Parameters.E) :
     (psiAcc g v 8).1 = Model.ringPsiRust v g := by
@@ -246,7 +236,7 @@ theorem m_tgt (hX : X.Ok need) {r R : Reg → Word} {M : MachineState} {k : Nat}
       M2.getMem (X.at_ o) := fun o ho => by
     by_cases h : o = 240
     · subst h; simp only [Ctx.at_, MachineState.getMem_setMem_eq]; exact e240.symm
-    · simp only [Ctx.at_]; exact gne (by rw [eo hX ho, eo hX (by omega)]; omega)
+    · simp only [Ctx.at_]; exact get_ne (by rw [eo hX ho, eo hX (by omega)]; omega)
   have hIm3 := im_keepS hX hF' hIm' hfw fun o ho => rd3 o (by simp at ho; omega)
   obtain ⟨g, hA, -⟩ := id hIm'.2.2.2.2.2.2.2.2.2.2.2
   have hin := live_in hA fun b hb => by simp [hb]

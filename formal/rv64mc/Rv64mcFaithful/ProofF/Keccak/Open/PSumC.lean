@@ -406,7 +406,7 @@ theorem sumC (hTK : TrKeepT) {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {
   have hpb : X.pb ≤ X.c.point.length := hE.logSteps.2
   have hpre := fun (_ : True) => s101_pre G hae hFr hat hpb (r .x20) (r .x19) (r .x18)
   have hlen : X.c.point.length < 2 ^ 27 := (hpre trivial).2.2.2.2.2
-  have e14 : BitVec.ofNat 64 X.pb <<< 4 = BitVec.ofNat 64 (16 * X.pb) := shl4_eq (by omega)
+  have e14 : BitVec.ofNat 64 X.pb <<< 4 = BitVec.ofNat 64 (16 * X.pb) := Shared.shl4_eq _
   have e12 : BitVec.ofNat 64 X.c.point.length - BitVec.ofNat 64 X.pb = BitVec.ofNat 64 (X.c.point.length - X.pb) :=
     BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)
   have hcl0 := claim_plen_word G.pre.2.2.2.2.2.2.1
@@ -787,7 +787,7 @@ theorem s123_post (hTK : TrKeepT) {X : Ctx} (G : Geo X) (hae : X.env.alloc = All
     intro o ho ho8
     have e := G.at_off (o := 0x2f0) (k := o) (by omega)
     refine Rv64mc.Proof.Keccak.LinearTranspose.getMem_eq_zero (by rw [e]; omega) (by rw [e]; omega) fun j hj => ?_
-    rw [BitVec.add_assoc, ofNat_add_ofNat]
+    rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
     exact hz (o + j) (by omega)
   refine ⟨hFr1, ⟨(sl 0x38 (by norm_num) (by unfold Fm3; omega)).trans hAl.1,
       (sl 0x40 (by norm_num) (by unfold Fm3; omega)).trans hAl.2⟩, h22, claim_fr G hFr1, ⟨bS, bSeg, bT, hrun,
@@ -809,10 +809,10 @@ theorem s123_post (hTK : TrKeepT) {X : Ctx} (G : Geo X) (hae : X.env.alloc = All
   · simp only [List.length_map, List.length_replicate] at hk
     simp only [List.getElem_map, List.getElem_replicate, Model.limbs_zero]
     refine ⟨?_, ?_⟩
-    · rw [BitVec.add_assoc, ofNat_add_ofNat]
+    · rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
       exact z _ (by simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c0]; omega)
         (by simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c0]; omega)
-    · rw [BitVec.add_assoc, ofNat_add_ofNat]
+    · rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]
       exact z _ (by simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c1]; omega)
         (by simp only [GenF.Layouts.E.byteSize, GenF.Layouts.E.c1]; omega)
 

@@ -11,6 +11,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Multilinear.MultilinearEvalE.Common
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Word
 
 namespace Rv64mc.ProofF.Multilinear.MultilinearEvalE
 
@@ -27,11 +28,6 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : GenF.Verifier.Mult
 theorem amt {k : Nat} (hk : k < 64) : (BitVec.ofNat 64 k &&& 63#64).toNat = k := by
   rw [BitVec.toNat_and, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega : k < 2 ^ 64),
     show (63#64 : Word).toNat = 2 ^ 6 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod]
-  omega
-
-theorem shl4 (n : Nat) : BitVec.ofNat 64 n <<< 4 = BitVec.ofNat 64 (16 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat, Nat.reducePow]
   omega
 
 /-- **The size check** (labels 17 to 24) fails exactly where the sizes are not `n < 64`, `t = 2^n`. -/
@@ -255,7 +251,7 @@ theorem seg1 (X : Ctx) (Q : State rvIsa → Prop) (ret : Word) (rest : List Fram
   · exact ⟨1, rfl⟩
   · have hS : Sz X := by by_contra h; exact hc (hchk.2 h)
     have := hwt hS
-    rw [h12, shl4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * X.t < 2 ^ 64 by omega)]
+    rw [h12, Shared.shl4_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * X.t < 2 ^ 64 by omega)]
     norm_num
     omega
   -- `halt`: the allocation failed
@@ -268,7 +264,7 @@ theorem seg1 (X : Ctx) (Q : State rvIsa → Prop) (ret : Word) (rest : List Fram
     have hnr := galloc_none_not_room hA.1 hτ ⟨1, rfl⟩ hgn
     refine hst fr st r' m' ⟨h10, fun hR => hnr ?_⟩ hacc
     show Room _ _ (alignSize (X.regs .x12 <<< 4).toNat)
-    rw [h12, shl4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * X.t < 2 ^ 64 by omega)]
+    rw [h12, Shared.shl4_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * X.t < 2 ^ 64 by omega)]
     unfold multilinearEvalEP at hR
     split_ifs at hR with hc' <;>
       first | exact absurd hS hc' | (unfold Room at hR ⊢; simp only [Ctx.t, GenF.Layouts.E.byteSize] at hR ⊢; omega)
@@ -288,7 +284,7 @@ theorem seg1 (X : Ctx) (Q : State rvIsa → Prop) (ret : Word) (rest : List Fram
         (by show _ = (X.top + 0xffffffffffffff80#64).toNat + 16; omega) rfl
     have hD : alignSize (affR X (L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo) .x13).toNat = X.D := by
       show alignSize (X.regs .x12 <<< 4).toNat = alignSize (GenF.Layouts.E.byteSize * X.t)
-      rw [h12, shl4, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * X.t < 2 ^ 64 by omega)]
+      rw [h12, Shared.shl4_eq, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (show 16 * X.t < 2 ^ 64 by omega)]
     rw [hD] at hAt hnl hhi' hb1
     have hq' : (m1.getMem (X.top + 0xffffffffffffff80#64)).toNat = q := hq
     have hx20 : m1.getMem (X.top + 0xffffffffffffff80#64) = pw ⟨q, X.D⟩ := by
@@ -327,11 +323,11 @@ theorem seg1 (X : Ctx) (Q : State rvIsa → Prop) (ret : Word) (rest : List Fram
     refine kL ⟨q, X.D⟩ _ _ ⟨⟨fr_of htop rfl hk hFW (by rv_staticTH)
       (by simp only [MachineState.code_setMem, hret1_17]), In.keep hE ⟨hPre.2.1, hPre.2.2.2.1⟩ hFW fun a h => h,
       hS, ⟨rfl, hnl, le_trans (hAt.1.2.2.1.stop_le_hi List.mem_cons_self) hhi', hb2, hb0,
-        by show q + _ ≤ _; unfold Ctx.D at hb1; omega⟩, ⟨g', hAt, hhi'⟩, hDA, rfl, hx20, by rw [h12, shl4]; rfl,
-      rfl, rfl,
+        by show q + _ ≤ _; unfold Ctx.D at hb1; omega⟩, ⟨g', hAt, hhi'⟩, hDA, rfl, hx20,
+      by rw [h12, Shared.shl4_eq]; rfl, rfl, rfl,
       rfl, hw30⟩, ?_, rfl, by rw [hx20]; rfl, ?_, ?_⟩
     · have := hS.2; rw [this]; exact Nat.two_pow_pos _
-    · rw [hx20, h12, shl4, BitVec.add_assoc, BitVec.ofNat_add_ofNat, Nat.add_comm 8]
+    · rw [hx20, h12, Shared.shl4_eq, BitVec.add_assoc, BitVec.ofNat_add_ofNat, Nat.add_comm 8]
       rfl
     · refine ⟨?_, fun k hk => by simp at hk⟩
       simp only [List.take_zero, List.map_nil, List.length_nil, Nat.mul_zero, Nat.add_zero]
@@ -614,7 +610,7 @@ theorem seg3 (X : Ctx) (Q : State rvIsa → Prop) (ret : Word) (rest : List Fram
       refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
       all_goals (rv_mem; try rfl)
       · exact h30
-      · rw [h14, shl4]
+      · rw [h14, Shared.shl4_eq]
       · rw [hd8]
         refine X.env.static_data _ (EnvH.static_frameW hSt
           (W := fun a => X.sp.toNat ≤ a.toNat ∧ a.toNat < X.sp.toNat + 0x1d8) ?_ fun a h => .inr (by omega)) _ hdat
