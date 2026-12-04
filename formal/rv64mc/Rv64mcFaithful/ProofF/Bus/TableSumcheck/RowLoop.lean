@@ -42,7 +42,7 @@ theorem rw_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (herr : ∀ k (hk : k < c.Z.length) r' M' lv' lv t rows ebs pw pb,
       RE env Out live top ret regs m c k c.Z[k] r' M' lv' lv t rows ebs pw pb → At p i Q ret top rest 2756 r' M')
-    (hdone : ∀ r' M' lv' t' rows' ebs',
+    (hdone : ∀ r' M' lv' t' rows' ebs', r' .x11 = BitVec.ofNat 64 c.Z.length →
       RW env Out live top ret regs m c c.Z.length r' M' lv' t' rows' ebs' → At p i Q ret top rest 2334 r' M') :
     ∀ n k, c.Z.length = k + n + 1 → ∀ r M lv t rows ebs,
       RW env Out live top ret regs m c k r M lv t rows ebs → At p i Q ret top rest 2202 r M
@@ -58,8 +58,8 @@ theorem rw_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       | n + 1, hn =>
         exact rw_loop hp hL hae hDA hF hH hMC hNS hroomM hroomN hc hx2 hA hstopA hstopN herr hdone n
           (k + 1) (by omega) r'' M'' lv'' t' rows' ebs' hRW
-    · intro r'' M'' lv'' t' rows' ebs' hk1 hRW
-      exact hdone r'' M'' lv'' t' rows' ebs' (hk1 ▸ hRW)
+    · intro r'' M'' lv'' t' rows' ebs' hk1 h11 hRW
+      exact hdone r'' M'' lv'' t' rows' ebs' h11 (hk1 ▸ hRW)
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.rw_loop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

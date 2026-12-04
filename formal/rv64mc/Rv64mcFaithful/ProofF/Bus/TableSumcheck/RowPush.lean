@@ -58,6 +58,7 @@ theorem rw_push (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLim
     (hk : r .x8 ≠ M.getMem (top + 18446744073709551488#64) → ∀ pc r',
       (M.getMem (top + 18446744073709551416#64) ≠ r .x8 + 1#64 → pc = 2202) →
       (M.getMem (top + 18446744073709551416#64) = r .x8 + 1#64 → pc = 2334) →
+      (pc = 2334 → r' .x11 = r .x8 + 1#64) →
       r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 + 1#64 → r' .x9 = r .x9 → r' .x18 = r .x18 →
       r' .x19 = r .x19 → r' .x20 = r .x20 → r' .x21 = r .x21 + 8#64 → r' .x22 = r .x22 →
       r' .x23 = r .x23 + 48#64 → r' .x24 = r .x24 + 80#64 → r' .x25 = r .x25 → r' .x26 = r .x26 →
@@ -123,7 +124,8 @@ theorem rw_push (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLim
       | rw [Tactic.rf_get_x25]
       | rw [Tactic.rf_get_x26]
       | rw [Tactic.rf_get_x27]
-  · refine hk hc_1 _ _ (fun _ => rfl) (fun h => (hc ?_).elim) rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hMp
+  · refine hk hc_1 _ _ (fun _ => rfl) (fun h => (hc ?_).elim) (fun h => absurd h (by decide)) rfl
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hMp
     all_goals first
       | repeat rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
         try rw [Tactic.rf_get_x8]
@@ -140,7 +142,8 @@ theorem rw_push (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLim
       | rw [Tactic.rf_get_x25]
       | rw [Tactic.rf_get_x26]
       | rw [Tactic.rf_get_x27]
-  · refine hk hc_1 _ _ (fun h => (h ?_).elim) (fun _ => rfl) rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hMp
+  · refine hk hc_1 _ _ (fun h => (h ?_).elim) (fun _ => rfl) (fun _ => by rw [Tactic.rf_get_x11]; exact hc) rfl
+      ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ hMp
     all_goals first
       | have hc' := hc
         repeat rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))] at hc'

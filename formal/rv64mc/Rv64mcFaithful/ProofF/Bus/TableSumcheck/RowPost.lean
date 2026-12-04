@@ -102,7 +102,7 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
       At p i Q ret top rest 2756 r' M')
     (hnext : ∀ r' M' lv' t' rows' ebs', k + 1 < c.Z.length →
       RW env Out live top ret regs m c (k + 1) r' M' lv' t' rows' ebs' → At p i Q ret top rest 2202 r' M')
-    (hdone : ∀ r' M' lv' t' rows' ebs', k + 1 = c.Z.length →
+    (hdone : ∀ r' M' lv' t' rows' ebs', k + 1 = c.Z.length → r' .x11 = BitVec.ofNat 64 c.Z.length →
       RW env Out live top ret regs m c (k + 1) r' M' lv' t' rows' ebs' → At p i Q ret top rest 2334 r' M') :
     At p i Q ret top rest 2264 r M := by
   obtain ⟨r2, r8, r21, r22, r23, r24, r26, r10, r18, r20, hMx, hl0, hpbn, hK, h112, hperm, hen, hRo, hlen, hT, hpa,
@@ -232,7 +232,7 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
     refine rw_push hp hL hc.room hc.h16 hMx' hx2 hlv' hc.hOs e2 hrbl' hc.rbl (by rw [hd, hdn]; omega)
       (by rw [hd, hdn]; omega) (by rw [hd, hdn]; have := hrb.2.2; omega)
       (fun h => absurd (h.trans mT) (by rw [x8]; exact ofNat_ne (by omega) (by omega) (by omega))) ?_
-    intro hne pc' r'' hp1 hp2 f2 f8 f9 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 hMp
+    intro hne pc' r'' hp1 hp2 f11 f2 f8 f9 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 hMp
     rw [hd] at hMp ⊢
     set d := c.rp + BitVec.ofNat 64 (48 * k) with hdD
     set hh := c.Z[k].2 with hhh
@@ -375,7 +375,7 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
     by_cases hlast : k + 1 = c.Z.length
     · have hpc' : pc' = 2334 := hp2 (by rw [mZ, x8, ← BitVec.ofNat_add, hlast])
       subst hpc'
-      exact hdone _ _ _ _ _ _ hlast hRW
+      exact hdone _ _ _ _ _ _ hlast (by rw [f11 rfl, x8, ← BitVec.ofNat_add, hlast]) hRW
     · have hpc' : pc' = 2202 := hp1 (by
         rw [mZ, x8, ← BitVec.ofNat_add]; exact ofNat_ne (by omega) (by omega) (Ne.symm hlast))
       subst hpc'
