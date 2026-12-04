@@ -199,6 +199,33 @@ Invariants: from the end of the entry, `Fr` (memory outside `[stackLimit, top - 
 
 Evidence (from `formal/rv64mc`, through `lean-slot.sh`): `lake build Rv64mcFaithful.ProofF.Bytecode.Evaluate` rc 0, no warning in `ProofF/Bytecode`; the axiom guards of `total` and `total_image` pass with `[propext, Classical.choice, Quot.sound]`; no `sorry`, `admit`, `native_decide`, `bv_decide`, `implemented_by` or `axiom` in the Evaluate files. Heartbeats measured with `#count_heartbeats` and `Elab.async false` (with async on, the count misses most of the proof): `Prod` 283180 (limit 425000) and `Outer` 277612 (420000); `Weight` 112232 and `Member` 86259 run at the default.
 
+## `verify_bus_balance`'s parts (proved over any program holding the template; composed at the end)
+
+### Parts B1 to B4 (`9f1201670c`, `10ab3f8951`) and B5 to B9 (`9e66431c43`)
+
+**What.**
+- B1 `front`, and B1 with B3 as `front_grd` (`Front.lean`, `Bits.lean`): entry to `Grd` or `ErrOut`.
+- B2 `grd_alloc`, `smp_of` (`Weights.lean`).
+- B4 `errOut` (`ErrOut.lean`): `ErrOut` to the return, the six frees and the epilogue.
+- B5 to B7 `smp_b5_0`, `smp_b5_1`, `smp_b6`, `smp_b7` (`Samples.lean`): `Smp k` to `Wts`, given `DuplexC`.
+- B8 `wts_gkr0` (`Wts.lean`): `Wts` to `Gkr0`, or `ErrG` at 2078. The duplex calls (561, 600), the bounds stubs (3564, 3585) and the tag panics (2533, 3497) are refuted: after `beta` no challenge waits and the queue is empty (`wts_ground`).
+- B9 `gkr0_ginv` (`Gkr0.lean`): `Gkr0` to `GInv` at the first layer. The depth-0 exit 2097 is dead, by the `Pre`'s `0 < depth` and `busDepth < 64`.
+
+**Claims.**
+- Each part's theorem takes its callees' contracts as hypotheses at their needs, and one continuation per exit cut. The `Err` continuations are plain (`FrE`, above).
+- B9 takes one environment fact `Vx` does not carry: `(L.d_c8_d6dfd6bc.addr, 0x0555555555555555#64) ∈ env.data`, the constant loaded at 651. `Layout/Concat.lean` takes it the same way, and the image theorem supplies it.
+
+**Budget at the stop and grow sites**, each derived from the cut's `HeapAt.budget`, not from fixtures:
+- B9's allocator `Err` (631, halt 3562): `stop_room` needs `layoutsP + 256 + alignSize 48 ≤ vbbP`, which follows from `vbbPSplit`.
+- B9's values block (628): `GInv`'s `τ + gkrP d 0 ≤ τ0 + gkrTop l`, from `gkrTop`'s definition.
+- B8's `ErrG`: `τ ≤ τ0 + vbbP`.
+- B1 to B4 were checked in the same way, and no gap was found. B5 to B8 neither allocate nor stop.
+
+**Evidence.**
+- `lake build` of `…VerifyBusBalance.Front`, `.ErrOut`, `.Weights`, `.Samples`, `.Wts` and `.Gkr0`: rc 0, rebuilt by the lead after each worker's commit.
+- Every part theorem carries an axiom guard `[propext, Classical.choice, Quot.sound]`.
+- The local cuts for loads after stores, which the executor does not resolve, are `C555`, `C580` (`Wts.lean`) and `Gv` (`Gkr0.lean`). Each fixes the memory with its facts proved first.
+
 ## Review round 5 of `verify_bus_balance`'s statements (`review-wb2-vbb.md`)
 
 ### R5-1, R5-2: the layouts and the records iterator's end
