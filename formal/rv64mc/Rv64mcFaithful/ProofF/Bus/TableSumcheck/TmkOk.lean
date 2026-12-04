@@ -45,8 +45,8 @@ theorem slot_ne {Out : Word → Prop} {live F : List Hole} {τ' : Nat} {regs : R
 /-- **`TmK`'s `Ok` exit** (its fifth conjunct) for the rows `rows` written at `rp` owning `ebs` (`RowsOk` at the
 rows' exit `M'`), the sumcheck's challenges `ch` and the transcript `t'` after the rows, the weights `ws` the
 Model's, the claim `cl` the limbs of the sumcheck's `cv`, the blocks `lv'` at the rows' exit the rows' blocks, the
-rows' buffer, the weights' block and `lv3`, the transcript kept by any memory keeping the caller's words but the
-slot's, and the budget `ttau ≤ τ + D`. -/
+rows' buffer, the weights' block and `lv3`, the transcript kept by any memory keeping the words no step writes
+since the entry and the caller's words but the slot's, and the budget `ttau ≤ τ + D`. -/
 theorem tmk_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat)
     (h16 : top.toNat % 16 = 0) {regs : Reg → Word} {m : MachineState} (hx2 : regs .x2 = top) {live : List Hole}
     {τ Dd : Nat} {tables : List Model.TableRust} {heights : List Nat} {busForms : List (List Form)}
@@ -83,7 +83,9 @@ theorem tmk_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLimi
     (q0 : top.toNat ≤ (regs .x10).toNat ∨ ∃ b ∈ live, b.Mem (regs .x10).toNat)
     (q8 : top.toNat ≤ (regs .x10 + 8#64).toNat ∨ ∃ b ∈ live, b.Mem (regs .x10 + 8#64).toNat)
     (q16 : top.toNat ≤ (regs .x10 + 16#64).toNat ∨ ∃ b ∈ live, b.Mem (regs .x10 + 16#64).toNat)
-    (hTk : ∀ M'' : MachineState, (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) →
+    (hTk : ∀ M'' : MachineState, (∀ y, ¬ MayWriteH env.stackLimit env.alloc live [] (regs .x2)
+      (TableSumcheckOut regs m) y → M''.getMem y = m.getMem y) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) →
       y ≠ regs .x10 → y ≠ regs .x10 + 8#64 → y ≠ regs .x10 + 16#64 → M''.getMem y = M'.getMem y) →
       TranscriptAtH env M'' (trAddr regs m) t' bs ∧ proofAddr M'' (trAddr regs m) = proofAddr m (trAddr regs m))
     (hbud : ttau (tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss)
@@ -175,7 +177,7 @@ theorem tmk_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLimi
     (fun x h1 h2 => hnW rb hrbF hrbn x (by simp only [Hole.Mem, Hole.stop, hrb]; omega))
     (fun b hb x h1 h2 => hnW b ((hFmem b).2 (.inl (List.mem_cons_of_mem _ hb))) (hbl b (List.mem_cons_of_mem _ hb)) x
       (by simp only [Hole.Mem, Hole.stop]; omega))
-  have hTx := hTk M'' fun y hy n0 n8 n16 => hK y (hy.imp id fun ⟨b, hb, hm⟩ => ⟨b, hlF b hb, hm⟩) n0 n8 n16
+  have hTx := hTk M'' hM.2.1 fun y hy n0 n8 n16 => hK y (hy.imp id fun ⟨b, hb, hm⟩ => ⟨b, hlF b hb, hm⟩) n0 n8 n16
   obtain ⟨⟨g, hA, hhi⟩, -⟩ := id hM
   have hrel : PostRel live [] τ Dd F :=
     ⟨fun b hb _ => hlF b hb, fun b hb _ => (Canon.stop_le_hi hA.1.2.2.1 hb).trans (hhi.trans hbud)⟩
