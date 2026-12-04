@@ -99,7 +99,7 @@ def spWalk (i k a : ℕ) : List (Cmd SpName) :=
 /-- `walk_group(at, pp, walks, powers, 3p, n, k, 0, powers, digit_product, encoded)`, arm `k` of
 group `p`: its walks, then the product and the encoding into the next group's names. -/
 def spGroup (p n k : ℕ) : List (Cmd SpName) :=
-  unroll 0 n (fun r => spWalk (3 * p + r) (k / 4 ^ r % 4) k) ++
+  appR (unroll 0 n (fun r => spWalk (3 * p + r) (k / 4 ^ r % 4) k))
     [.eq (.v (.prod (p + 1))) (if p = 0 then .v (.powers (digitSum k n))
         else .mul (.v (.prod p)) (.v (.powers (digitSum k n)))),
       .eq (.v (.enc (p + 1))) (if p = 0 then .const (lit (spDigitsC (3 * p) n k))
@@ -193,7 +193,7 @@ private theorem satList_spGroup {p n k : ℕ} :
       (∀ r < n, Cmd.SatList rd ρ (spWalk (3 * p + r) (k / 4 ^ r % 4) k)) ∧
       ρ (.prod (p + 1)) = (if p = 0 then 1 else ρ (.prod p)) * ρ (.powers (digitSum k n)) ∧
       ρ (.enc (p + 1)) = (if p = 0 then 0 else ρ (.enc p)) + lit (spDigitsC (3 * p) n k) := by
-  simp only [spGroup, ref_norm, and_true, zero_le, true_implies]
+  simp only [spGroup, appR_eq, ref_norm, and_true, zero_le, true_implies]
   split_ifs <;> simp [Tm.eval, eval_addLit]
 
 /-- **What `sp_wots`'s commands give**, on the names: the arm `spArm ρ p` each group's `match`
