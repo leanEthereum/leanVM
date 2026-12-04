@@ -2,7 +2,7 @@
   Rv64mcFaithful.ProofF.RingSwitch2.L
 
   **Part L of `ring_switch`** (labels 1416 to 2320, `Defs.lean`'s map): one step of `ring_psi`, `psi += g_b * power`
-  and `power = power.square()`, both inlined, from `PsiAt i b` at label 1416 to `PsiEnd i b` at label 2321.
+  and `power = power.square()`, both inlined, from `PsiAt k b` at label 1416 to `PsiEnd k b` at label 2321.
 
   The product is `E`'s Karatsuba product as in part H, but with both operands masked inline: three `clmul`s, each two
   `clmul_low`s (the second on bit-reversed operands) and a reversal of that low product, then `reduce`; the square is
@@ -67,7 +67,7 @@ theorem lw_stk (hX : X.Ok need) {a : Word} (h : LW X a) : Late.StkW X a := by
   rw [e]
   exact Late.stkW hX (by omega)
 
-/-- **Step `b` done** (labels 1416 to 2321): `PsiEnd i b` from `PsiAt i b`'s facts, any stores to the written slots
+/-- **Step `b` done** (labels 1416 to 2321): `PsiEnd k b` from `PsiAt k b`'s facts, any stores to the written slots
 (`LW`), and the registers at label 2321. -/
 theorem l_post (hX : X.Ok need) {r R' : Reg → Word} {M M' : MachineState} (hF : Fr X r M) (hI : Inp X M)
     (hPM : PMasks X r M) {k b : Nat} (hb : b < 8) {chs : List E} {t' : Model.TState} {cb kb : Hole}
@@ -165,9 +165,9 @@ local macro "lfin" : tactic => `(tactic| (
     BitVec.or_zero, BitVec.zero_or]
   ac_rfl))
 
-set_option maxHeartbeats 625000 in -- one executor run: 905 instructions, seventeen stops and their namings
+set_option maxHeartbeats 625000 in -- one executor run: 905 instructions, seventeen stops (the last at the cut), namings
 set_option rv_sym.heap true in
-/-- **Part L**: from `PsiAt i b` at label 1416 to `PsiEnd i b` at label 2321. -/
+/-- **Part L**: from `PsiAt k b` at label 1416 to `PsiEnd k b` at label 2321. -/
 theorem partL {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop}
     {rest : List Frame} (hp : p[i]? = some (tmpl L)) (hX : X.Ok need) {k b : Nat}
     (hk : ∀ r M, PsiEnd X k b r M → At X p i Q rest 4642 r M) {R : Reg → Word} {M : MachineState}

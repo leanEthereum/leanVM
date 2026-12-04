@@ -2,7 +2,7 @@
   Rv64mcFaithful.ProofF.RingSwitch2.H
 
   **Part H of `ring_switch`** (labels 588 to 1202, `Defs.lean`'s map): the product `f_p * pw[b]`, inlined, from
-  `MulAt p b` at label 588 to `MulEnd p b` at label 1203.
+  `MulAt q b` at label 588 to `MulEnd q b` at label 1203.
 
   The block is `E`'s Karatsuba product: three `clmul`s, each two `clmul_low`s by masked integer products against
   `f_p`'s pieces in the frame (the second on bit-reversed operands) and a reversal of that low product, then `reduce`.
@@ -181,7 +181,7 @@ local macro "hfin" : tactic => `(tactic| (
     BitVec.or_zero, BitVec.zero_or]
   ac_rfl))
 
-set_option maxHeartbeats 625000 in -- one executor run: 615 instructions, fourteen stops and their namings
+set_option maxHeartbeats 625000 in -- one executor run: 615 instructions, fifteen stops (the last at the cut), namings
 set_option rv_sym.heap true in
 /-- **Part H**: from `MulAt q b` at label 588 to `MulEnd q b` at label 1203. -/
 theorem partH {X : Ctx} {need : Nat} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop}
