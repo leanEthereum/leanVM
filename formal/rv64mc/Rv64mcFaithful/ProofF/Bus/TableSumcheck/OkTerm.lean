@@ -31,8 +31,9 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
   {rest : List Frame}
 
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
-through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops and the
-exits past the rows (`hKz`, `hKd`) stay as hypotheses; `next_scalars`' `Err` returns through `hkp`. -/
+through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops, the
+exits of an empty zip (`hKz`), the terminal's stops (`hKd`) and its budget `hbudT` stay as hypotheses;
+`next_scalars`' `Err` returns through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hDA4 : L.d_ALLOCATOR_4.addr = 0xa0002008#64)
@@ -199,13 +200,15 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0)
         (tables.zip heights).length r' Mr lv' t' rows ebs →
-      ∀ bss, TmK env p i L Q ret top rest live regs m Mr tables rows busForms
+      ∀ bss, TmS env p L Q top regs m Mr tables rows busForms
         (wOut tables.length heights eqp ch.reverse ch.reverse.length) cps fps wp rp lv'
         (rtau (rf0 regs m tables heights rp pp
         (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
-        t' (Model.limbs c) bss) :
+        bss)
+    (hbudT : τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
+      ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum ≤ τ0 + D) :
     At p i Q ret top rest 186 r' M' := by
   have hlv : ∀ b ∈ live, b ∈ lv := by
     rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
@@ -251,6 +254,7 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     hstopR hstopA hstopN hDA7 hDA8 hDA9 hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hC hD hDe hEv hCl hroomC hroomD hroom
     hroomE hroomCl hx16 hTf hKf hRf hfm hAf hAb hcps hKc hAc hfps hKp hAp hsum hNC m520 m576 hwt5
     (wOut_length _ _ _ _ _) m552 m560 m568 hkp hlnd hrun (fun b hb => ?_) (hKz wp lv3 M5) (hKd pp wp lv3 M5)
+    (tableWeightsRust_wOut _ _ _ _).symm rfl hbudT
   rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
   · exact .inl ((hpz h).mem_iff.1 hb)
   · rcases List.mem_cons.1 ((hpe h).mem_iff.1 hb) with e | e

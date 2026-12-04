@@ -172,7 +172,8 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0)
-        (tables.zip heights).length r' M' lv' t' rows' ebs' → At p i Q ret top rest 2334 r' M') :
+        (tables.zip heights).length r' M' lv' t' rows' ebs' →
+      proofAddr M5 (trAddr regs m) = proofAddr m (trAddr regs m) → At p i Q ret top rest 2334 r' M') :
     At p i Q ret top rest 2126 r'' M5 := by
   have hW1 := hM1.2.2.2.2.1
   have hsl := hW1.stackLimit_ge
@@ -305,7 +306,8 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   exact rows_join hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hT hU hKh hAh hKt hRt hop
     hAt hTr h32 hAs hTW hM5 hl3 m40' m30' mn' mP' m98' m88' (by omega) hzn hpp' hpt hT5 hq5 e2 e22 hstopR hstopA
     hstopN (fun h _ _ _ _ => absurd h (by omega))
-    (fun rp r' M' a b c d e f => hz rp r' M' a b c d e f hT5 hq5) herr hdone
+    (fun rp r' M' a b c d e f => hz rp r' M' a b c d e f hT5 hq5) herr
+    fun rp M0 a b r' M' lv' t' rows' ebs' c d => hdone rp M0 a b r' M' lv' t' rows' ebs' c d hq5
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.mid_join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
