@@ -450,7 +450,7 @@ theorem ginv_of {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
       ⟨(k 0x108 (by simp)).trans h.slots.lens.1, (k 0xd0 (by simp)).trans h.slots.lens.2⟩⟩,
     hc, ⟨h98.trans h.ptrs.1, h90.trans h.ptrs.2⟩, r9, ?_, r12, ⟨r11, rfl⟩,
     ⟨by rw [r13, r10]; exact h.vals.1, ?_⟩, by rw [r8]; rfl,
-    ⟨.inl ⟨by rw [hc0]; rfl, rfl⟩, fun k hk => absurd hk (Nat.not_lt_zero _)⟩, ?_,
+    ⟨.inl ⟨by rw [hc0]; rfl, rfl⟩, fun k hk => absurd hk (Nat.not_lt_zero _)⟩, hc0, ?_,
     ⟨τ, g, hA', ho, hhi⟩, ⟨τ, ⟨g, hA', ho, hhi⟩, ?_⟩,
     V.tr_keep h.transcript h.fr.proof hA hf (fun x hx => .inr ⟨hx.1, hx.2.1⟩) hl (Nat.le_refl _),
     h.model, ?_⟩
