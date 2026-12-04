@@ -320,7 +320,6 @@ end
 
 kernel_copy emitOkK2CLS walkPH CplK.hooks ShareK.hooks within LeanVM.Guest.Emit LeanVM.Guest.B2C.ShareW
   LeanVM.Guest.B2C.bitN
-  keep LocT.locOk
   unfold List.isEmpty Option.getD Exec.Trie.seq
   matches_kept sIte sIteH sMatch sMatchH sCall sCallIf sDispatch sRet pop plumb1 matchHead aCons aConsH semCallOk
     semDispOk

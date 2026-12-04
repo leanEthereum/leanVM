@@ -339,7 +339,7 @@ def texts(P, k, header, guest, sig_imports, site):
         a, cut(i), i, 'emitSitesC%d' % i if i < len(ws) - 1 else '[]', 'emitW%d' % i if i < len(ws) - 1 else '[]',
         'emitT%d' % i if i < len(ws) - 1 else '[]')) for i, (a, c, *_) in enumerate(ws) if i > 0]
     loc_ok = ('/-- `%s`: the values\' cells\' trie holds its choices\' cells. -/\n' % k +
-              'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  decide +kernel\n\n')
+              'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  rw [← Emit.LocT.locOk.kc_eq]\n  decide +kernel\n\n')
     wl = lst('((%s, emitK%d, emitN%d, %d), emitS%d)' % (e, i, i, ks[i][1], i) for i, e in ents)
     win = (loc_ok +
            "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
