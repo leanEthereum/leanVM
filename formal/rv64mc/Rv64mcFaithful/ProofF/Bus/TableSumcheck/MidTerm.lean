@@ -14,7 +14,7 @@
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TermJoin
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.MidJoin
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.NsPost
-import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TmkAll
+import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TmFail
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -326,8 +326,8 @@ variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop
 rows loop each run through `tm_join`, and its exit at label 1378 through `ns_join` to the return (`hkp`), with the
 frame's words read at `M5` from `M3`, `M1` and the entry, carried to the exit by `hj_fr` and `rw_fr`, and the weights
 `ws` at `M5` likewise. After the rows, the terminal's exits are `tmk_rw`'s (from `HJ` and `RW`, the weights the
-Model's, the claim `cE`'s limbs and the budget `hbudT`) and its stops `hKd`'s (`TmS`); with no row likewise,
-from `RW 0` (`rw_zero`) and `hKz`. -/
+Model's, the claim `cE`'s limbs and the budget `hbudT`) and its stops `tms_all`'s, from the contract's stops
+`hstR` (no `Room τ0 D`) and `hstF` (`TableSumcheckFail`); with no row likewise, from `RW 0` (`rw_zero`). -/
 theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA5 : L.d_ALLOCATOR_5.addr = 0xa0002008#64) (hDA6 : L.d_ALLOCATOR_6.addr = 0xa0002008#64)
     (hF : AffSpecT env p L.allocateFirstFit.idx) (hH : HaltH env p L.halt.idx) {nM nN : Nat}
@@ -459,27 +459,10 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hrun : (Model.TM.sumcheck target 4 (List.replicate (maxHeight heights) none)).run t = some ((ch, cE), t₁))
     (hlv3 : ∀ b ∈ lv3, b ∈ live ∨ 0 < maxHeight heights ∧
       b = ⟨pp.toNat, alignSize (16 * maxHeight heights)⟩)
-    (hKz : ∀ (rp : Word) (M0 : MachineState), 0 < tables.length → min tables.length heights.length = 0 →
-      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ bss, TmS env p L Q top regs m M0 tables [] busForms ws cps fps wp rp
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) t₁.checked bss)
-    (hKd : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
-      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ r' Mr lv' t' rows ebs, r' .x11 = BitVec.ofNat 64 (tables.zip heights).length →
-      RW env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0)
-        (tables.zip heights).length r' Mr lv' t' rows ebs →
-      ∀ bss, TmS env p L Q top regs m Mr tables rows busForms ws cps fps wp rp lv'
-        (rtau (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
-        t'.checked bss)
+    (hstR : ∀ fr st r' m', r' .x10 = 2 → ¬ Room env.alloc τ0 D → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hstF : ∀ fr st r' m', r' .x10 = 2 → TableSumcheckFail tables heights busForms fps target t →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hws : ws = Model.tableWeightsRust tables.length heights eqp ch.reverse) (hcl : cl = Model.limbs cE)
     (hbudT : 0 < tables.length → τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
       ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum ≤ τ0 + D) :
@@ -628,17 +611,21 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     refine tmj rp M0 _ _ [] [] t₁ r' hM0 (by simp [hwbd]) (by simp) ⟨rfl, fun j h => absurd h (by simp)⟩ (Nat.zero_le _)
       hT0M (wt_keep hwt5 (fun y h1 h2 => hjf.2 wb (List.mem_cons_self ..) hwb (by omega) y (hwm y h1 h2)) hwb16)
       hjf.1 j128 j120 (by rw [j200, hz0]; rfl) e2' (by rw [e11]; rfl) fun bss => ?_
-    have h := tmk_rw hp hL hae hroom h16 hx2 hpre hkp hrun hop6 hsum hws hwl hcl hT hn hl3 hlv3 hpp hlnd hJ hpq hRW0
-      j128 j120 ((kz (k := 512) rfl (by omega) (by omega)).trans w512)
+    have h := tmk_rw (bss := bss) hp hL hae hroom h16 hx2 hpre hkp hrun hop6 hsum hws hwl hcl hT hn hl3 hlv3 hpp
+      hlnd hJ hpq hRW0 j128 j120 ((kz (k := 512) rfl (by omega) (by omega)).trans w512)
       ((kz (k := 520) rfl (by omega) (by omega)).trans w520) ((kz (k := 552) rfl (by omega) (by omega)).trans w552)
       ((kz (k := 544) rfl (by omega) (by omega)).trans w544) (hbudT hT0') hT0'
-      (by rw [e]; exact hKz rp M0 hT0' hz0 hJ bss)
+      (tms_all hrun (by
+        rw [List.eq_nil_of_length_eq_zero (l := tables.zip heights) (by rw [List.length_zip, hz0])]; rfl)
+        (by rw [e]; have := hbudT hT0'; omega) hstR hstF)
     rwa [e] at h
   · intro rp M0 hmin hJ r' Mr lv' t' rows ebs e11 hRW hq5
     obtain ⟨-, -, -, j128, j120, -, j200, hM0, -⟩ := id hJ
     obtain ⟨⟨g0, hA0, -⟩, -⟩ := id hM0
     have hjf := hj_fr hroom hW1 hJ
-    obtain ⟨e2', -, -, -, -, -, -, hMr, -, hkr, -, hperm, hnl, hR, hrl, hTx, -, -⟩ := id hRW
+    obtain ⟨e2', -, -, -, -, -, -, hMr, -, hkr, -, hperm, hnl, hR, hrl, hTx, -, hrk⟩ := id hRW
+    have hrr : ((tables.zip heights).mapM (rowStep ch.reverse)).run t₁ = some (rows, t') := by
+      rw [← rowsK_full]; exact hrk
     have hrb : env.alloc.bottom ≤ rp.toNat ∧ rp.toNat + alignSize (48 * tables.length) ≤ env.alloc.top :=
       ⟨hJ.2.1, hJ.2.2.1⟩
     have hnd0 := (List.nodup_cons.1 hM0.nodup).1
@@ -671,7 +658,8 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         ((hrf.1 _ (by omega) (by omega) (by omega) (by omega)).trans j120)
         ((kr (k := 512) rfl (by omega) (by omega)).trans w512) ((kr (k := 520) rfl (by omega) (by omega)).trans w520)
         ((kr (k := 552) rfl (by omega) (by omega)).trans w552) ((kr (k := 544) rfl (by omega) (by omega)).trans w544)
-        (hbudT hT0) hT0 (hKd rp M0 hmin hJ r' Mr lv' t' rows ebs e11 hRW bss)
+        (hbudT hT0) hT0 (tms_all hrun hrr (by have := hbudT hT0; simp only [rtau, rf0, List.take_length]; omega)
+          hstR hstF)
     · refine wt_keep (wt_keep hwt5 (fun y h1 h2 => hjf.2 wb (List.mem_cons_self ..) hwb (by omega) y (hwm y h1 h2))
         hwb16) (fun y h1 h2 => hrf.2 wb (List.mem_cons_of_mem _ (List.mem_cons_self ..)) hdj y (hwm y h1 h2)
           (hwO y (hwm y h1 h2))) hwb16

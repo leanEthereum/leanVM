@@ -53,10 +53,11 @@ theorem bud_le {tables : List Model.TableRust} {heights : List Nat} {busForms : 
   change _ ≤ _ + (_ + ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum)
   omega
 
+set_option maxHeartbeats 800000 in -- `mid_term`'s and `ok_mid`'s arguments unified with the context's
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
-through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops, the
-terminal's stops for an empty zip (`hKz`) and after the rows (`hKd`) stay as hypotheses, the terminal's budget
-from `hDP` and `hg` (`bud_le`); `next_scalars`' `Err` returns through `hkp`. -/
+through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, and the stops up
+to the rows stay as hypotheses; the terminal's stops are the contract's (`hstR`: no `Room τ0 D`; `hstF`:
+`TableSumcheckFail`), its budget from `hDP` and `hg` (`bud_le`); `next_scalars`' `Err` returns through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hDA4 : L.d_ALLOCATOR_4.addr = 0xa0002008#64)
@@ -205,31 +206,10 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (TableSumcheckPost env tables heights busForms cps fps eqp target t bs live [] τ0 regs m r' m') m')
       (HeapW env live [] TableSumcheckOut) ret top regs m r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
     (hlnd : live.Nodup)
-    (hKz : ∀ (wp : Word) (lv3 : List Hole) (M5 : MachineState) (rp : Word) (M0 : MachineState), 0 < tables.length →
-      min tables.length heights.length = 0 →
-      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ bss, TmS env p L Q top regs m M0 tables [] busForms
-        (wOut tables.length heights eqp ch.reverse ch.reverse.length) cps fps wp rp
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) t₁.checked bss)
-    (hKd : ∀ (pp wp : Word) (lv3 : List Hole) (M5 : MachineState) (rp : Word) (M0 : MachineState),
-      0 < min tables.length heights.length →
-      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ r' Mr lv' t' rows ebs, r' .x11 = BitVec.ofNat 64 (tables.zip heights).length →
-      RW env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0)
-        (tables.zip heights).length r' Mr lv' t' rows ebs →
-      ∀ bss, TmS env p L Q top regs m Mr tables rows busForms
-        (wOut tables.length heights eqp ch.reverse ch.reverse.length) cps fps wp rp lv'
-        (rtau (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
-        t'.checked bss)
+    (hstR : ∀ fr st r' m', r' .x10 = 2 → ¬ Room env.alloc τ0 D → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
+      Q ⟨fr :: st, r', m'⟩)
+    (hstF : ∀ fr st r' m', r' .x10 = 2 → TableSumcheckFail tables heights busForms fps target t →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hDP : D = tableSumcheckP tables heights busForms)
     (hg : g'.list.hi ≤ τ0 + allocP (GenF.Layouts.OptionE.byteSize * maxHeight heights) +
       sumcheckP 4 (maxHeight heights)) :
@@ -277,7 +257,7 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     hTr h32 hAs hTW hn hch hTs hqs hT0 e2' e22' hkT hfr3 hM3 hl3 hpp hpw m40 mn mP m98 hwb hwt hM1 hk1 m30 hFr hko
     hstopR hstopA hstopN hDA7 hDA8 hDA9 hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hC hD hDe hEv hCl hroomC hroomD hroom
     hroomE hroomCl hx16 hTf hKf hRf hfm hAf hAb hcps hKc hAc hfps hKp hAp hsum hNC m520 m576 hwt5
-    (wOut_length _ _ _ _ _) m552 m560 m568 hkp hlnd hrun (fun b hb => ?_) (hKz wp lv3 M5) (hKd pp wp lv3 M5)
+    (wOut_length _ _ _ _ _) m552 m560 m568 hkp hlnd hrun (fun b hb => ?_) hstR hstF
     (tableWeightsRust_wOut _ _ _ _).symm rfl fun hT0 => hDP ▸ bud_le hT0 hg hτ0 hτp
   rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
   · exact .inl ((hpz h).mem_iff.1 hb)
