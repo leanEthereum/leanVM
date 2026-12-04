@@ -665,7 +665,8 @@ def cfun_lc(k, j, frame):
         return ('', thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) +
                 thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
                     'cfun.gl = true') +
-                thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true') + LONG[k][3] + loop_long(k, j, frame))
+                thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true',
+                    f'CoreMode.loopCodeC_of_K {DK}') + LONG[k][3] + loop_long(k, j, frame))
     # the checks the frame interface reads, by field: a `big` helper's in place (each its own evaluation), else in
     # `merged`'s one
     ck = CODE_K.format('false')
@@ -685,7 +686,9 @@ def cfun_lc(k, j, frame):
                'CoreMode.nzrOk_of_or %s')]
     inplace = k in BIG
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl'),
-             ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
+             # the code by one walk of its chunks (`CoreMode.loopCodeK`)
+             ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten', 'CoreMode.loopCodeK cfun code.chunks',
+              'CoreMode.loopCodeC_of_K %s'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
     if not inplace:
         parts += [tuple(f[1:]) for f in fields]
     # an in-place check read back through its walk's lemma states what it evaluates (`show`); the code's walk, which
