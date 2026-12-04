@@ -29,6 +29,3 @@ fiat_shamir = { package = "fiat_shamir_prover_armaes", path = "../fiat_shamir_pr
 pcs = { package = "experimental_pcs_armaes", path = "../experimental_pcs" }
 tracing = "0.1.26"
 verifier = { path = "../../../verifier" }
-
-[features]
-bench = []

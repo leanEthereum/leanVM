@@ -93,7 +93,7 @@ impl Reduction {
 /// slots, `states`: the spare slots past them are their columns' to fill.
 pub(crate) fn place(inputs: &[[u64; STATE_LANES]], states: &mut [F64]) -> Reduction {
     let shape = shape(inputs.len());
-    keccak_gkr::witness::commit_states(shape, inputs, states);
+    keccak_gkr::commit_states(shape, inputs, states);
     Reduction {
         shape,
         steps: inputs.len(),

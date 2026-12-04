@@ -103,7 +103,6 @@ echo "$tiers" | while read -r tier arch features; do
             case "$name" in
             keccak256) printf '\n[features]\nstd = []\n' ;;
             experimental_primitives) printf '\n[features]\ntest-util = []\n' ;;
-            experimental_keccak_gkr) printf '\n[features]\nbench = []\n' ;;
             esac
         } > "$tier/$name/Cargo.toml"
         # Cargo tracks neither RUSTC_WRAPPER nor the wrapper and features it applies.
