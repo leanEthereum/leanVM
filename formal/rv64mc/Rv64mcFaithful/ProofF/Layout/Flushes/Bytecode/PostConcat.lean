@@ -12,7 +12,7 @@
 
   ## Main results
 
-  * `innFree`, `innNext`, `innLoop` (generated from `PostCol`'s loop), `formBuf`, `outHead`, `outNext`, `outBody`,
+  * `innFree`, `innNext`, `innLoop` (generated from `PostCol`'s loop), `formBufC`, `outHead`, `outNext`, `outBody`,
     `outLoop`, `concatStart`
 -/
 
@@ -204,7 +204,7 @@ theorem wOf_toNat {cp : Word} {N j : Nat} (hcp : cp.toNat + 24 * N ≤ 0x7800000
 set_option rv_sym.heap true in
 /-- **A concatenated `Form`'s terms' buffer** (pc 696 to pc 638): read at its header `w21` (inside the
 concatenation's buffer, not yet freed), freed where its capacity is not zero. -/
-theorem formBuf (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
+theorem formBufC (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
     {cp : Word} {N a j : Nat} {w21 : Word} {L2 fin : List Hole} {r : Reg → Word} {M : MachineState}
     (hwa : w21.toNat = a) (ha8 : a % 8 = 0) (hbuf : (⟨cp.toNat, alignSize (24 * N)⟩ : Hole) ∈ L2) (ha1 : cp.toNat ≤ a)
     (ha2 : a + 24 ≤ cp.toNat + alignSize (24 * N))
@@ -404,8 +404,8 @@ theorem outBody (F : Fx env p i L needP needS needC needK needD top m0 R0 live o
   have hsz := le_alignSize (24 * N)
   exact outHead F hcp hok hH
     (fun T r' M' hI => innLoop F _ _ r' M' hI fun r'' M'' hXI =>
-      formBuf F hwj (by omega) hbuf (by omega) (by omega) hXI hk)
-    fun r' M' hXI => formBuf F hwj (by omega) hbuf (by omega) (by omega) hXI hk
+      formBufC F hwj (by omega) hbuf (by omega) (by omega) hXI hk)
+    fun r' M' hXI => formBufC F hwj (by omega) hbuf (by omega) (by omega) hXI hk
 
 /-- **The concatenation's outer loop**: from pc 642 at index `j`, every `Form` dropped, out at pc 724. -/
 theorem outLoop (F : Fx env p i L needP needS needC needK needD top m0 R0 live own τ f operands ebs obs)
