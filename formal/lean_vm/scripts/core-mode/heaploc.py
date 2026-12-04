@@ -2143,6 +2143,14 @@ class Cert:
             return f'(HLoc.dispL ({t}))'
         return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
 
+    def fw(self):
+        """The wrapper `F` of the walk's statements (`F`), as a function."""
+        if self.chunks is None:
+            return 'id'
+        if self.disp:
+            return 'HLoc.dispL'
+        return f'(Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else 'id'
+
     def slice(self, pc):
         """A piece's statements: from its chunk, the next ones up to the next piece's (the last, the rest), or from
         the body."""
@@ -2173,14 +2181,16 @@ class Cert:
                 c1 = self.ps[j + 1]
                 ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
-                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  {lp} (by decide +kernel)')
+                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n'
+                          f'  HLoc.pieceOk_take {self.fw()} ({lp} (by decide +kernel))')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
-                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  {lw} (by decide +kernel)')
+                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n'
+                          f'  HLoc.walkOk_{"drop" if self.chunks is None else "app"} {self.fw()} ({lw} (by decide +kernel))')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 

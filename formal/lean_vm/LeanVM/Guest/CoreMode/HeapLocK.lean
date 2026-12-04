@@ -690,6 +690,36 @@ theorem walkOk_of_K {g : G} {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List
     (h : walkOkK g ss exit p st es = true) : walkOk g ss exit p st es = true := by
   rwa [walkOkK_eq] at h
 
+/-! ## A piece's statements by the recursors
+
+A piece's statements are `(L.drop a).take n` or `L.drop a ++ R` (at an arm `F` of them), which the kernel reduces
+through the structural recursion of `List.drop`, `List.take` and `List.append` at each statement the walk reads. A
+check reads the same lists by the recursors (`Core.dropR`, `takeR`, `Core.appR`). -/
+
+/-- `l.take n` by the recursors (`takeR_eq`). -/
+def takeR {α : Type} (l : List α) (n : ℕ) : List α :=
+  List.rec (motive := fun _ => ℕ → List α) (fun _ => [])
+    (fun a _ r n => Nat.rec (motive := fun _ => List α) [] (fun m _ => a :: r m) n) l n
+
+theorem takeR_eq {α : Type} : ∀ (l : List α) (n : ℕ), takeR l n = l.take n
+  | [], n => by cases n <;> rfl
+  | _ :: _, 0 => rfl
+  | a :: l, n + 1 => congrArg (a :: ·) (takeR_eq l n)
+
+theorem pieceOk_take {g : G} {exit : ℕ} (F : List Stmt → List Stmt) {l : List Stmt} {a n p : ℕ} {st : WS}
+    {es : List ℕ} {p' : ℕ} {st' : WS} (h : pieceOk g exit (F (takeR (Core.dropR l a) n)) p st es p' st' = true) :
+    pieceOk g exit (F ((l.drop a).take n)) p st es p' st' = true := by
+  rwa [takeR_eq, Core.dropR_eq] at h
+
+theorem walkOk_drop {g : G} (F : List Stmt → List Stmt) {l : List Stmt} {a exit p : ℕ} {st : WS} {es : List ℕ}
+    (h : walkOk g (F (Core.dropR l a)) exit p st es = true) : walkOk g (F (l.drop a)) exit p st es = true := by
+  rwa [Core.dropR_eq] at h
+
+theorem walkOk_app {g : G} (F : List Stmt → List Stmt) {l r : List Stmt} {a exit p : ℕ} {st : WS} {es : List ℕ}
+    (h : walkOk g (F (Core.appR (Core.dropR l a) r)) exit p st es = true) :
+    walkOk g (F (l.drop a ++ r)) exit p st es = true := by
+  rwa [Core.appR_eq, Core.dropR_eq] at h
+
 /-! ## The certificate's tries as literals
 
 A check of a function with several pieces reads its residuals and frame run cells from trie literals stated once
