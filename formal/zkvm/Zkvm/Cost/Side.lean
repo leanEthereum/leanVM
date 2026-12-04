@@ -1,6 +1,9 @@
 module
 
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 import Isa.Semantics.Lemmas
 import Common.Linear
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation

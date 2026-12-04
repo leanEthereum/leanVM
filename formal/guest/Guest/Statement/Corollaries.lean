@@ -1,19 +1,22 @@
 module
 
 public import Guest.Statement.Theorems
+public import Guest.Statement.LeanVmGuestProver
 public import Zkvm.Statement.Theorems
+public import Executable.Statement.Theorems
 
 /-!
 # Corollaries
 
 End statements that follow from leanVM's end theorems (`Zkvm.Statement.Theorems`,
-`zkvm/Zkvm/Statement/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
+`zkvm/Zkvm/Statement/Theorems.lean`), the executable prover's (`Executable.Statement.Theorems`,
+`executable/Executable/Statement/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
 `Theorems.lean`), stated in their composed form: what an accepted proof of the leanISA guest
-program establishes (`AggregateSound`). `guest/Guest.lean` proves `Guest.corollaries_of_theorems`,
-that the two bundles imply `Guest.Statement.Corollaries` for the same extractor and decoder
-programs, from their fields alone, and `Guest.corollaries_hold`. A reviewer who trusts the two
-bundles need not read this file. That the guest's prover makes a proof the verifier accepts is
-`executable`'s (`Executable.Statement.Theorems`, `executable/Executable/Statement/Theorems.lean`).
+program establishes (`AggregateSound`), and that the guest's prover makes a proof the verifier
+accepts (`GuestProverComplete`, `LeanVmGuestProver.lean`). `guest/Guest/Corollaries.lean` proves
+`Guest.corollaries_of_theorems`, that the three bundles imply `Guest.Statement.Corollaries` for the
+same extractor and decoder programs, from their fields alone, and `guest/Guest.lean` proves
+`Guest.corollaries_hold`. A reviewer who trusts the three bundles need not read this file.
 -/
 
 @[expose] public section
@@ -71,8 +74,9 @@ end LeanVM.Node
 
 namespace Guest.Statement
 
-/-- **The corollaries**, each following from `Zkvm.Statement.Theorems` and `Theorems`, for the
-same extractor and decoder programs (two parameters of the same type: every use names them). -/
+/-- **The corollaries**, each following from `Zkvm.Statement.Theorems`,
+`Executable.Statement.Theorems` and `Theorems`, for the same extractor and decoder programs (two
+parameters of the same type: every use names them). -/
 structure Corollaries
     (leanVmKnowledgeExtractor guestWitnessDecoder : Cost.Machine.Program) : Prop where
   /-- An accepted proof of the leanISA guest program on the digest of `s` under the deployed IV,
@@ -83,6 +87,12 @@ structure Corollaries
   through children carry no knowledge of their own (`AggregateSound`). -/
   aggregateSound : LeanVM.Node.AggregateSound guestWitnessDecoder
     (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
+  /-- The guest's prover (`LeanVM.Guest.guestProve`), run on a node's statement and witness and a
+  rate that an adversary of at most `Q` queries chooses, makes a proof the verifier rejects, or
+  none, on a choice in scope (a node `guestExecutionComplete` covers, no Keccak-256 collision in a
+  child's openings), with probability at most `completenessBound Q` in the random-permutation
+  model: from `guestExecutionComplete` and `leanVmAdaptiveCompleteness` (`GuestProverComplete`). -/
+  guestProverComplete : LeanVM.Guest.Completeness.GuestProverComplete
 
 end Guest.Statement
 

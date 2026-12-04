@@ -1,6 +1,7 @@
 module
 
 public import Zkvm.Statement.Limits
+public import Zkvm.Statement.CostMachine
 public import Isa.Semantics.Lemmas
 
 /-!

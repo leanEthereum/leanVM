@@ -1,10 +1,10 @@
 import Executable.Prover.Fast.Prover
-import Executable.Statement.LeanVmGuestProver
+import Guest.Statement.LeanVmGuestProver
 
 /-!
 # The guest's prover, compiled with the fast prover
 
-`LeanVM.Guest.guestProve` (`Executable/Statement/LeanVmGuestProver.lean`) copied word for word, so that its call of
+`LeanVM.Guest.guestProve` (`Guest/Statement/LeanVmGuestProver.lean`) copied word for word, so that its call of
 `prove` compiles as `prove.fast` (`Fast/Prover.lean`), and `@[csimp]` by `rfl`: `guest-run --prove`
 calls `guestProve` and runs this.
 -/

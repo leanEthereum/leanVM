@@ -7,6 +7,7 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
 public import Common.Lanes
 public import Common.Rerun
 public import Common.WithHash
+public import Common.HashSig.HashOracle
 
 @[expose] public section
 

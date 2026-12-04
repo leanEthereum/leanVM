@@ -4,8 +4,8 @@
   python3 -I tools/early.py [--before-export] [--in executable] TARGET ...
 
 TARGETs as `lake-build.py guest` takes them: a library or an executable of guest, `@package/library`,
-`@package/+Module`, and `@executable/TARGET`, a target of `executable`, which requires guest and which guest's workspace
-does not see. Prints, one per line, each executable whose modules are all early, and `+Module` for each early module of
+`@package/+Module`, and `@executable/TARGET`, a target of `executable`, which `check-all.sh` builds from its own
+workspace. Prints, one per line, each executable whose modules are all early, and `+Module` for each early module of
 the other targets, as guest's workspace builds them: of `executable`'s targets, the early modules of the other projects.
 With `--in executable`, the part of `executable`'s targets that only its workspace builds, as `lake-build.py executable`
 takes them: its executables whose modules are all early, and its own early modules of the other targets. A module is late if its file is not tracked by git (written from the guest, or being

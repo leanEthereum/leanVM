@@ -1,6 +1,7 @@
 module
 
 public import Snark.Statement.Compiler.Snark
+public import Snark.Statement.Compiler.SnarkTheory
 public import Snark.Statement.Compiler.Whir
 public import Snark.Statement.Compiler.CompiledIop
 public import Snark.Statement.Compiler.Bcs

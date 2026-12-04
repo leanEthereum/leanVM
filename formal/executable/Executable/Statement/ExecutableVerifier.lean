@@ -1,6 +1,6 @@
 module
 
-public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.Wire
 
 /-!

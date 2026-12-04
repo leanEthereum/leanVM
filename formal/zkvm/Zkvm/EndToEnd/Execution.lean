@@ -11,6 +11,7 @@ import Zkvm.Piop.LeanIsa.Sound
 import Zkvm.Piop.Arithmetization.Soundness.Theorem
 public import Zkvm.Piop.LeanIsa
 public import Pcs.Statement.Scheme
+public import Zkvm.Statement.CostMachine
 
 /-!
 # The extracted stack has an execution

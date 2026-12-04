@@ -10,6 +10,7 @@ module
 
 public import Iop.RoundByRound.Prog
 public import Iop.RoundByRound.Strategy
+public import Iop.Statement.Verifier.Interact
 public import Iop.Statement.Verifier.RoundByRound
 public import Iop.Statement.Prover.Script
 

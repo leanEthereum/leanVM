@@ -1,8 +1,8 @@
-import Executable.Statement.LeanVmGuestProver
+import Guest.Statement.LeanVmGuestProver
 import Guest.Bytecode
 import Guest.Cli.GuestCase
 import Executable.Statement.Prover.Prove
-import Executable.Prover.Fast.Guest
+import Guest.Prover.Fast
 import Zkvm.Facts.Verifier
 import Executable.Cli.Execute
 

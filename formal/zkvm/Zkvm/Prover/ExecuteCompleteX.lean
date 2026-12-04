@@ -1,7 +1,10 @@
 module
 
 public import Isa.Execute.Complete
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 
 /-!
 # The executor's execution commits no more than the reference

@@ -7,7 +7,10 @@
 
 module
 
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.GCongr
 

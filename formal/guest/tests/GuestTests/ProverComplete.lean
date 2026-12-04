@@ -1,4 +1,5 @@
-import Executable.Statement.LeanVmGuestProver
+import Guest.Statement.LeanVmGuestProver
+import Guest.Prover.EndChild
 import Zkvm.EndToEnd.Complete.Fixed
 
 /-!
@@ -6,10 +7,11 @@ import Zkvm.EndToEnd.Complete.Fixed
 
 `GuestProverComplete` at the adversary that outputs a choice without a query, at `Q = 0`: on a
 choice in scope, the guest's prover makes no proof, or the verifier rejects it, with probability at
-most `2^-256`.
+most `2^-256`. And the guest's prover's step, locked: a child carrying the executable prover's
+proof is acceptable (`LeanVM.Guest.Budget.guest_child_complete`, `Guest/Prover/EndChild.lean`).
 -/
 
-namespace ExecutableTests.ProverComplete
+namespace GuestTests.ProverComplete
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Common.KeccakHash
 open LeanVM.Node LeanVM.Guest LeanVM.Guest.Completeness
@@ -36,4 +38,9 @@ theorem fixed (h : GuestProverComplete) {c : GuestChoice} (hc : c.Valid) :
   refine le_trans (le_of_eq ?_) (h0.trans Rpm.completenessBound_zero_le)
   simp only [hc, true_and]
 
-end ExecutableTests.ProverComplete
+end GuestTests.ProverComplete
+
+/--
+info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms LeanVM.Guest.Budget.guest_child_complete

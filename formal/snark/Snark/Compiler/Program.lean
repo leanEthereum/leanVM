@@ -7,6 +7,7 @@
 module
 
 public import Snark.Statement.Compiler.Snark
+public import Snark.Statement.Compiler.SnarkTheory
 public import Snark.Compiler.Sound
 
 /-!

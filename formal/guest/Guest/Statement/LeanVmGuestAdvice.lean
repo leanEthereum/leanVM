@@ -2,7 +2,8 @@ module
 
 public import Guest.Statement.LeanVmGuest
 public import Isa.Statement.Execute
-public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.LeanVmSpec
+public import Zkvm.Statement.CostMachine
 public import Guest.Statement.Data.AdviceHints
 
 /-!

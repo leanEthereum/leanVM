@@ -19,8 +19,8 @@ A straight-line extractor reads the statement, the proof and the adversary's tra
 else (`Compiler/Snark.lean`). These are the transcript's readings it is built from; every one is
 computable and deterministic.
 
-* `permutationQueries`: the transcript's queries to `π` and `π⁻¹` with their answers, its coins
-  left out.
+* `permutationQueries` (`Snark.lean`): the transcript's queries to `π` and `π⁻¹` with their
+  answers, its coins left out.
 * `keccakEvaluationsOfTranscript`, `lookupEvaluation`: the byte strings whose whole padded sponge
   path the transcript holds as a chain of forward queries from the zero state, and their
   Keccak-256 digests.
@@ -42,15 +42,6 @@ namespace Snark
 open Common.Parameters Common
 open Common.KeccakHash
 open Common (OracleQueryLog PermutationQuery PermutationEdges)
-
-/-! ## The permutation queries -/
-
-/-- The permutation queries of a transcript and their answers, oldest first: its coins left out. -/
-def permutationQueries (transcript : OracleQueryLog) : List
-    (PermutationQuery KeccakState × KeccakState) :=
-  transcript.filterMap fun
-    | ⟨.inl _, _⟩ => none
-    | ⟨.inr q, y⟩ => some (q, y)
 
 /-! ## The Keccak-256 evaluations -/
 

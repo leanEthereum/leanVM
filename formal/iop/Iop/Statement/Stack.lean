@@ -1,6 +1,7 @@
 module
 
 public import Iop.Statement.Multilinear
+public import Iop.Statement.StackClaim
 public import Iop.Statement.Verifier.Script
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
@@ -9,8 +10,8 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 # A committed stack and claims on it
 
 The prover of a polynomial IOP commits one stack: a column `q : Column μ` of `2^μ` values in `K`,
-the values of a multilinear on the cube. A claim on it (`StackClaim`) is a weight function `w` and
-a value `t`, holding of the stack when the weight's values on the cube, paired with the stack, give
+the values of a multilinear on the cube. A claim on it (`StackClaim`, `StackClaim.lean`) is a weight function `w`
+and a value `t`, holding of the stack when the weight's values on the cube, paired with the stack, give
 the value (`StackClaim.Holds`). A weight is multilinear (`IsMultilinearFn`) when it is the
 multilinear extension of its cube values, multiaffine (`IsMultiaffine`) when it is affine in each
 coordinate. Nothing here is particular to a commitment scheme: the scheme
@@ -40,9 +41,6 @@ end Iop
 namespace Iop
 
 open Common.Parameters
-
-/-- A claim on the stack: the weight it puts on the stack, and the value it claims for it. -/
-abbrev StackClaim : Type := (List E → E) × E
 
 end Iop
 
@@ -80,7 +78,6 @@ def IsMultilinearFn (μ : ℕ) (w : List E → E) : Prop :=
 end Iop
 
 namespace Iop
-
 
 /-- The first word of a list of commitments. -/
 def firstWordC (cs : List (ℕ × ℕ × Word)) : Option Word := cs.head?.map (·.2.2)

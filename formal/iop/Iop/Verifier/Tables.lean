@@ -9,6 +9,7 @@
 module
 
 public import Iop.Statement.Multilinear
+public import Iop.Statement.StackClaim
 public import Iop.Statement.Stack
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List

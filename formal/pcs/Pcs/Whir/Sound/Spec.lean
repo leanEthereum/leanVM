@@ -7,6 +7,7 @@ public import Iop.RoundByRound.Prog
 public import Iop.Statement.Multilinear
 public import Pcs.Statement.Parameters
 public import Iop.Statement.Prover.Script
+public import Iop.Statement.Verifier.Interact
 public import Iop.Statement.Verifier.RoundByRound
 public import Iop.Statement.Sumcheck
 public import Pcs.Statement.Whir

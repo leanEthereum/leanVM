@@ -10,6 +10,7 @@ module
 
 public import Snark.Extraction.Committed
 public import Snark.Statement.Compiler.Snark
+public import Snark.Statement.Compiler.SnarkTheory
 public import Snark.Rom.Bridge
 
 /-!

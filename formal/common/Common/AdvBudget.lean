@@ -2,6 +2,7 @@ module
 
 public import Common.WithHash
 public import Common.PiOnly
+public import Common.HashSig.PiOnly
 public import Common.Linear
 public import Common.StaticSwap
 

@@ -9,8 +9,8 @@
 #   ./check-all.sh [lean] [vectors] [statement] [common] [cost] [iop] [pcs] [isa] [snark] [zkvm] [lean_xmss] [lean_sphincs] [lean_da] [guest] [executable] [leanvm]
 #   (default: all; `lean` is every Lean project, built together first, `vectors` is `leanvm`)
 #
-# `executable` requires guest, whose workspace holds the other eleven projects but not it: it builds in its
-# own workspace, from guest's packages (its lakefile's `packagesDir`), after guest's builds, never beside one.
+# guest requires `executable`, which builds in its own workspace too, from guest's packages (its lakefile's
+# `packagesDir`), after guest's builds, never beside one.
 #
 # The compiled checks and `lean` run under a virtual-memory cap of LEAN_VMEM_KB (default 40 GB);
 # `lake` itself cannot, as it reserves about 1 GB of address space per job: every build runs in
@@ -379,12 +379,12 @@ lean_da() {
 # Every executable of guest's workspace, in one build from guest (zkvm's by `@zkvm/`); those the checks run
 # without the build's other outputs (`exes`). Zkvm's are written to `zkvm/.lake/build/bin`, guest's to
 # `guest/.lake/build/bin`.
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff @zkvm/wire-diff test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff @zkvm/wire-diff)
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff guest-run @zkvm/wire-diff test-runs)
+RUNS=(node-vectors scheme-vectors guest-diff guest-run @zkvm/wire-diff)
 # `executable`'s libraries, and the executables the checks run, from its own workspace (`executable`), written
 # to `executable/.lake/build/bin`.
 EXECUTABLE=(ExecutableStatement ExecutableProofs ExecutableTests executable-test-runs)
-EXECUTABLE_EXES=(leanvm-verify leanvm-prove leanvm-execute guest-run)
+EXECUTABLE_EXES=(leanvm-verify leanvm-prove leanvm-execute)
 
 # Every project's targets and the executables in one build from guest, whose workspace holds the other eleven,
 # so that their modules build beside guest's instead of one project after another, then `executable`'s from its
@@ -502,10 +502,7 @@ executable() {
   axioms executable Executable Executable.theorems_hold LeanVM.Prover.executableScript_isHonest \
     LeanVM.Prover.proveRunsExecutableScript_holds LeanVM.Prover.prove_eq_honestComp \
     LeanVM.adaptiveCompleteness_holds LeanVM.completeness_of_choice LeanVM.completeness_fixed \
-    LeanVM.Guest.Completeness.GuestChoice.toChoice_valid LeanVM.Wire.proveWithHash_wireDecodable \
-    LeanVM.verifyWire_sound_holds LeanVM.verifyWire_eq \
-    LeanVM.Guest.Budget.guest_child_complete LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children \
-    LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
+    LeanVM.Wire.proveWithHash_wireDecodable LeanVM.verifyWire_sound_holds LeanVM.verifyWire_eq
   # The tests' runs too slow for the interpreter (`tests/SnarkTests/Runs.lean`), compiled.
   bg "executable: the tests' runs (executable-test-runs)" in_executable .lake/build/bin/executable-test-runs
 }
@@ -548,7 +545,7 @@ guest_diff() {
   await exes
   in_guest .lake/build/bin/guest-diff "$gd"/diff/*.txt
   in_executable .lake/build/bin/leanvm-execute "$gd"/exec/*/
-  in_executable .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
+  in_guest .lake/build/bin/guest-run --rust "$gd/exec" --prove-case leaf "$gd"/diff/*.txt
   rm -rf "$gd"
 }
 fuzz_verifier() {

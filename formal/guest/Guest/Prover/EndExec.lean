@@ -1,15 +1,15 @@
 /-
-  Executable.Prover.EndExec
+  Guest.Prover.EndExec
 
   The executor and the guest's prover on children carrying the executable prover's proofs.
 -/
 
 module
 
-public import Executable.Prover.EndChild
+public import Guest.Prover.EndChild
 public import Guest.EndExecFinal
 public import Guest.FreshClaim
-public import Executable.Statement.LeanVmGuestProver
+public import Guest.Statement.LeanVmGuestProver
 
 @[expose] public section
 

@@ -3,7 +3,10 @@ module
 public import Snark.Sponge.WithHash
 import Zkvm.Extraction.Extractor
 public import Zkvm.FiatShamir.RunWithHash
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 public import CompPoly.Univariate.Basic
 
 /-!

@@ -3,7 +3,10 @@ module
 public import Snark.Rpm.Cost
 import Zkvm.Verifier.Claims
 import Zkvm.EndToEnd.LeanVM
+import Zkvm.Statement.LeanVmSpec
 import Zkvm.Statement.LeanVm
+import Zkvm.Statement.CostMachine
+import Zkvm.Statement.CompletenessChoice
 import Common.Transfer
 import Zkvm.Facts.Verifier
 import Common.Statement.Fast.Keccak

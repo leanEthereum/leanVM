@@ -8,6 +8,7 @@
 module
 
 import Iop.RoundByRound.SpecRules.Basic
+public import Iop.Statement.Verifier.Interact
 public import Iop.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Security
 public import Common.FieldBits

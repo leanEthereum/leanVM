@@ -8,6 +8,7 @@
 module
 
 public import Pcs.RingVerifier
+public import Iop.Statement.StackClaim
 public import Iop.Statement.Stack
 
 /-!

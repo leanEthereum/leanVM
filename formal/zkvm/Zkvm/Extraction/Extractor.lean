@@ -1,6 +1,9 @@
 module
 
+import Zkvm.Statement.LeanVmSpec
 import Zkvm.Statement.LeanVm
+import Zkvm.Statement.CostMachine
+import Zkvm.Statement.CompletenessChoice
 public import CompPoly.Univariate.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Lemmas
@@ -11,6 +14,7 @@ public import Common.Statement.RandomPermutation
 public import Zkvm.Statement.AddressIndex
 public import Pcs.Extraction.NovelInv
 public import Snark.Statement.Compiler.Transcript
+public import Snark.Statement.Compiler.Snark
 
 /-!
 # The knowledge extractor's pieces

@@ -143,7 +143,7 @@ lake test && lake exe node-vectors
 python3 -I scripts/fuzz-verifier.py ../zkvm/tests/fixtures/verifier --jobs 4     # after lake build leanvm-verify (in executable) and cargo build of scripts/rust-verifier-cli
 python3 -I scripts/wire-diff.py ../zkvm/tests/fixtures/verifier --jobs 8         # after lake build wire-diff (in zkvm) and cargo build of scripts/wire-diff
 scripts/export-prover-traces-rust.sh /tmp/p && ../executable/.lake/build/bin/leanvm-execute /tmp/p/*/   # the executor against the Rust interpreter
-LEANVM_GUEST_DIFF=/tmp/g LEANVM_GUEST_EXEC=/tmp/e cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff && ../executable/.lake/build/bin/guest-run --rust /tmp/e [--prove | --prove-case leaf] /tmp/g/*.txt   # the guest from statement and witness, in Lean
+LEANVM_GUEST_DIFF=/tmp/g LEANVM_GUEST_EXEC=/tmp/e cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff && .lake/build/bin/guest-run --rust /tmp/e [--prove | --prove-case leaf] /tmp/g/*.txt   # the guest from statement and witness, in Lean
 scripts/export-prover-traces-rust.sh /tmp/p && python3 -I scripts/prover-diff.py /tmp/p --mutations 40 --jobs 4 --identical --expected ../zkvm/tests/fixtures/verifier
 scripts/export-verifier-fixtures-rust.sh ../zkvm/tests/fixtures/verifier   # the fixtures, not committed: before the differential tests above
 scripts/regen-guest.sh --jobs 24 [--check] [--from STEP]                 # every file derived from the guest, after a change to it
@@ -154,7 +154,7 @@ cargo test --release -p verifier --test whir_table                       # the W
 LEANVM_GUEST_DIFF=/tmp/g cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- --guest-diff && lake exe guest-diff /tmp/g/*.txt
 
 # executable, after guest's build: the executable prover's proofs and tests, and the executables above
-python3 -I ../lake-build.py . ExecutableProofs ExecutableTests executable-test-runs leanvm-verify leanvm-prove leanvm-execute guest-run
+python3 -I ../lake-build.py . ExecutableProofs ExecutableTests executable-test-runs leanvm-verify leanvm-prove leanvm-execute
 .lake/build/bin/executable-test-runs
 
 # lean_sphincs and lean_xmss: the crates' known answers on the compiled statement, each from its project

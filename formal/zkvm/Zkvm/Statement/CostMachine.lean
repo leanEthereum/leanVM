@@ -1,10 +1,19 @@
 module
 
-public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.Limits
 public import Zkvm.Statement.IsaEncode
+public import Zkvm.Statement.Verifier.Announced
+public import Snark.Statement.Compiler.Snark
 
 /-!
-# The extractor a program computes
+# leanISA's SNARK: statements, relation and the extractor a program computes
+
+A statement of leanVM's argument is a program and a public input (`ProgramAndInput`); a witness is
+an execution of the program, valid on the input (`ValidExecution`, `Isa/Statement/LeanIsa.lean`)
+and within leanVM's memory sizes (`WithinLimits`). A straight-line extractor
+(`StraightLineExtractor`) reads the statement, the adversary's transcript and the proof, and
+nothing else. Completeness also bounds the execution's committed size
+(`Execution.committedSize`): at most `2^30` cells, the most the verifier admits.
 
 The cost machine and its prices are `Cost/Statement/Machine.lean`'s, the generic encodings
 `Cost/Statement/Encoding.lean`'s, those of leanISA's objects and proofs `IsaEncode.lean`'s. Here,
@@ -16,6 +25,48 @@ encoded statement, transcript and proof within its size bound and budget, its ou
 execution (`decodeExecution`). The guest decoder is a program of the same machine
 (`Guest/Statement/LeanVmGuest.lean`).
 -/
+
+@[expose] public section
+
+namespace LeanVM
+
+open LeanVM.Parameters LeanVM.Semantics
+
+/-- A statement: a program and a public input. -/
+abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
+
+/-- **A straight-line extractor**: from the statement (a program and a public input), the
+adversary's transcript and the proof, an execution of the program, or none. It reads nothing
+else: it neither queries `π` nor runs the adversary again. -/
+abbrev StraightLineExtractor : Type :=
+  Snark.StraightLineExtractor ProgramAndInput fun x ↦ Execution x.1
+
+/-- **An execution within leanVM's limits**: between `2^minLogMem` and `2^maxLogMem` memory
+words. -/
+def WithinLimits {program : LeanIsaProgram} (execution : Execution program) : Prop :=
+  minLogMem ≤ execution.logMemorySize ∧ execution.logMemorySize ≤ maxLogMem
+
+/-- **The committed size of an execution**: the number of cells the honest prover commits to, every
+committed column at its table's height, the least power of two holding the table's rows (`1` for no
+row), and at least `2^9` for the `KECCAK` table (`tableLogFloors`, `Verifier/Layout.lean`). The
+memory has three columns of `2^κ` rows (its two limbs and its final counts), and the bytecode's
+counts one of `2^logSize` rows (`columnKappas`). Each opcode has a table of one row per instruction
+of that opcode the execution executes (`Execution.opcodeCount`), with `13, 13, 7, 14, 14, 28`
+committed columns for `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK` (of the
+`KECCAK` table's `92` columns, the `25` input lanes and `14` more ride `q_keccak`'s slots and the
+`25` output lanes are not committed); and `q_keccak` has `2^6` rows per row of the `KECCAK`
+table. -/
+noncomputable def Semantics.Execution.committedSize {program : LeanIsaProgram}
+    (execution : Execution program) : ℕ :=
+  let height (op : Opcode) : ℕ := 2 ^ Nat.clog 2 (execution.opcodeCount op)
+  let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (execution.opcodeCount .keccak)) 9
+  3 * 2 ^ execution.logMemorySize + 2 ^ program.logSize +
+    13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
+    14 * height .jump + 28 * keccakHeight + 2 ^ 6 * keccakHeight
+
+end LeanVM
+
+end
 
 namespace LeanVM.CostMachine
 
@@ -55,12 +106,6 @@ proves the compiled extractor's price within it on a transcript of at most `2^12
 queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
-
-/-- The stack log-size a proof of `program` announces (`Verifier.announcedLayoutAndRate`), `0` if
-it announces none. -/
-def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Iop.Proof) : ℕ :=
-  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
-    (·.1.stackLog)).getD 0
 
 end
 

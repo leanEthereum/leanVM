@@ -22,6 +22,11 @@ path = "../snark"
 name = "zkvm"
 path = "../zkvm"
 
+# The executable prover: the guest's prover proves the guest program's run with it.
+[[require]]
+name = "executable"
+path = "../executable"
+
 # The machine (`Isa/Statement/LeanIsa.lean`, the executor `Isa/Statement/Execute.lean`).
 [[require]]
 name = "isa"
@@ -173,4 +178,12 @@ srcDir = "cli"
 [[lean_exe]]
 name = "test-runs"
 root = "TestRuns"
+srcDir = "cli"
+
+# The guest's prover in Lean from a node's statement and witness (cli/GuestRun.lean): the honest
+# streams, the executor, against the Rust's execution, the honest prover and the verifier; not a
+# default target.
+[[lean_exe]]
+name = "guest-run"
+root = "GuestRun"
 srcDir = "cli"

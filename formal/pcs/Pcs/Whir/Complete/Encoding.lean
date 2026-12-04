@@ -14,6 +14,7 @@ public import Pcs.Whir.NovelBasis
 public import Common.FieldBits
 public import Iop.Statement.Multilinear
 public import Iop.Statement.Prover.Script
+public import Iop.Statement.Verifier.Interact
 public import Iop.Statement.Verifier.RoundByRound
 public import Pcs.Statement.Scheme
 public import Pcs.Statement.Whir

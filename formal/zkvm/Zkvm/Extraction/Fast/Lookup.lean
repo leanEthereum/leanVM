@@ -1,6 +1,9 @@
 module
 
+import Zkvm.Statement.LeanVmSpec
 import Zkvm.Statement.LeanVm
+import Zkvm.Statement.CostMachine
+import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Extraction.Extractor
 public import Zkvm.Extraction.Fast.SortedMap
 

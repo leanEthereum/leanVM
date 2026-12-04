@@ -11,6 +11,7 @@ import Zkvm.Piop.LeanIsa.Complete
 import Zkvm.Piop.Arithmetization.Completeness.Theorem
 import Zkvm.FiatShamir.WithHash
 public import Zkvm.Facts.Verifier
+public import Zkvm.Statement.CostMachine
 
 -- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
 open Iop Snark

@@ -1,6 +1,8 @@
 module
 
 public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CompletenessChoice
 import Zkvm.Facts.Encode
 import Zkvm.Verifier.Cost
 import Zkvm.Wire.Honest

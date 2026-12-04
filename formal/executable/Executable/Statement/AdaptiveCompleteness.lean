@@ -1,6 +1,7 @@
 module
 
-public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CompletenessChoice
+public import VCVio.EvalDist.ProbabilityNotation
 public import Executable.Statement.Prover.Prove
 
 /-!

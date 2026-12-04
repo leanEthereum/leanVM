@@ -8,6 +8,7 @@ public import Guest.Statement.Data.Bytecode
 public import Zkvm.Statement.Encoding
 public import Zkvm.Statement.IsaEncode
 public import Zkvm.Statement.Limits
+public import Zkvm.Statement.CostMachine
 
 /-!
 # The leanISA guest program: what a node proves

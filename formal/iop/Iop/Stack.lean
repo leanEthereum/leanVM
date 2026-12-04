@@ -7,6 +7,7 @@
 
 module
 
+public import Iop.Statement.StackClaim
 public import Iop.Statement.Stack
 public import Iop.Bridges.ToCompPoly.AmbientStacking
 import Common.Field

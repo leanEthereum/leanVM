@@ -10,6 +10,7 @@ import Common.Linear
 import Common.StaticSwap
 import Common.AdvBudget
 import Common.CostCombinators
+import Common.HashSig.CostCombinators
 import Common.SequenceFin
 import Common.ByteArray
 import Common.Field

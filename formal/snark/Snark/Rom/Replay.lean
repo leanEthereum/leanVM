@@ -9,6 +9,7 @@ module
 
 public import Snark.Rom.History
 public import Snark.Statement.Compiler.Transcript
+public import Snark.Statement.Compiler.Snark
 
 /-!
 # The replay

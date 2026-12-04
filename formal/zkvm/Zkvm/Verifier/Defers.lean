@@ -9,7 +9,10 @@ module
 
 public import Zkvm.Verifier.DeferredShape
 public import Zkvm.Verifier.ClaimHolds
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 import Zkvm.FiatShamir.WithHashBridge
 public import Pcs.Statement.Scheme
 

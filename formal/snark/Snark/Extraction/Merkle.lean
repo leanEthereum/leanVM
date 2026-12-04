@@ -5,6 +5,7 @@ public import Common.Statement.Keccak
 public import Iop.Statement.Verifier.Program
 public import Snark.Extraction.Committed
 public import Snark.Statement.Compiler.Transcript
+public import Snark.Statement.Compiler.Snark
 public import Mathlib.Data.List.Basic
 public import Mathlib.Tactic.IntervalCases
 import Snark.Sponge.WithHash

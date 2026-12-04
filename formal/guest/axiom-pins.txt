@@ -7,6 +7,10 @@ Guest.theorems_hold
 Guest.theorems_hold_of
 Guest.corollaries_hold
 Guest.corollaries_of_theorems
+LeanVM.Guest.Completeness.GuestChoice.toChoice_valid
+LeanVM.Guest.Budget.guest_child_complete
+LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children
+LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
 LeanVM.Guest.Batch.children_sound
 LeanVM.Guest.Batch.batch_rpm
 LeanVM.Guest.Batch.batch_rpm_bits

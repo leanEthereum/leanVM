@@ -8,7 +8,10 @@
 module
 
 public import Snark.Compiler.Bcs.Defs
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Verifier.Cost
 public import Zkvm.EndToEnd.Front.LayoutInstance
 public import Zkvm.EndToEnd.Complete.Public

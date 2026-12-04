@@ -7,7 +7,9 @@
 
 module
 
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Facts.Verifier
 public import Common.Statement.Fast.Keccak
 public import FastFields.QuadExt

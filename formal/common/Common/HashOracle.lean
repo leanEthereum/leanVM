@@ -1,6 +1,5 @@
 module
 
-public import Common.Statement.SufCma
 public import Common.WithHash
 
 @[expose] public section
@@ -9,11 +8,11 @@ public import Common.WithHash
 # The model with a Keccak-256 oracle, a proof device
 
 The statement's model has coins, `π` and `π⁻¹` and nothing else (`RandomPermutationOracles`): every party hashes
-with Keccak-256 over `π` (`keccak256OverPermutation`). The proofs of `common`, `lean_xmss`, `lean_sphincs` and
-`lean_da` reason with Keccak-256 as one more oracle, answered by the sponge over the same lazily
-sampled permutation (`KSpecH`, `kImplH`, `runKH`), a hash of `n` bytes costing its `⌊n / 136⌋ + 1`
-permutation calls (`permCallsH`), and with the SUF-CMA game over it (`SufCma.rpmGameH`). `Common.PiOnly` proves that the statement's games are these games with each hash
-call expanded into its permutation calls, with one distribution and one cost.
+with Keccak-256 over `π` (`keccak256OverPermutation`). Proofs may reason with Keccak-256 as one more oracle,
+answered by the sponge over the same lazily sampled permutation (`KSpecH`, `kImplH`, `runKH`), a hash of `n`
+bytes costing its `⌊n / 136⌋ + 1` permutation calls (`permCallsH`). `Common.PiOnly` proves that a game of
+this model is the statement's with each hash call expanded into its permutation calls, with one distribution
+and one cost.
 -/
 
 open OracleComp OracleSpec
@@ -45,37 +44,5 @@ noncomputable def kImplH : QueryImpl KSpecH (StateT (PermutationEdges KeccakStat
 edge. -/
 noncomputable def runKH {α : Type} (G : OracleComp KSpecH α) : ProbComp α :=
   (simulateQ kImplH G).run' []
-
-namespace SufCma
-
-variable {Seed PK SK Req Resp F : Type}
-
-/-- The hash as the Keccak-256 oracle (`digestBytesEquivBitVec`). -/
-def hashKH : QueryImpl SchemeHashSpec (OracleComp KSpecH) :=
-  fun m ↦ digestBytesEquivBitVec <$> (liftM (KSpecH.query (.inr (.inl m))) : OracleComp KSpecH
-      DigestBytes)
-
-/-- The signing oracle with the hash oracle. -/
-def signingOracleKH (S : SchemeWithHash Seed PK SK Req Resp F) (sk : SK) :
-    QueryImpl (Req →ₒ Resp) (WriterT (QueryLog (Req →ₒ Resp)) (OracleComp KSpecH)) :=
-  QueryImpl.withLogging fun r ↦ simulateQ hashKH (S.sign sk r)
-
-/-- The RPM game with the hash oracle: an adversary that also queries Keccak-256. -/
-noncomputable def rpmGameH (S : SchemeWithHash Seed PK SK Req Resp F)
-    (main : PK → OracleComp (KSpecH + (Req →ₒ Resp)) F) : OracleComp KSpecH Bool := do
-  let seed ← liftM S.sample
-  let (pk, sk) ← simulateQ hashKH (S.keygen seed)
-  let ((forgery, log) : F × QueryLog (Req →ₒ Resp)) ←
-    (simulateQ (QueryImpl.ofLift KSpecH (WriterT (QueryLog (Req →ₒ Resp)) (OracleComp KSpecH)) +
-      signingOracleKH S sk) (main pk)).run
-  let verified ← simulateQ hashKH (S.verify pk forgery)
-  return S.win log forgery && verified
-
-/-- The RPM experiment with the hash oracle. -/
-noncomputable def rpmExperimentH (S : SchemeWithHash Seed PK SK Req Resp F)
-    (main : PK → OracleComp (KSpecH + (Req →ₒ Resp)) F) : ProbComp Bool :=
-  runKH (rpmGameH S main)
-
-end SufCma
 
 end Common

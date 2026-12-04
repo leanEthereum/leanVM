@@ -3,6 +3,7 @@ module
 public import FORS.GraphView.Position
 public import Sphincs.Statement.LeanSphincs
 public import Common.WithHash
+public import Common.HashSig.WithHash
 import Common.SequenceFin
 
 @[expose] public section

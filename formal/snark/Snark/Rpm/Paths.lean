@@ -9,6 +9,7 @@ module
 
 public import Iop.Statement.Verifier.Program
 public import Snark.Statement.Compiler.Transcript
+public import Snark.Statement.Compiler.Snark
 public import Common.Lanes
 public import Snark.Sponge.WithHash
 

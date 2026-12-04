@@ -4,7 +4,10 @@ public import Executable.Statement.Prover.Columns
 public import Zkvm.Piop.Arithmetization.Completeness.Theorem
 public import Zkvm.Extraction.Run
 public import Zkvm.EndToEnd.Front.LayoutStack
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Piop.Arithmetization.Completeness.Witness
 public import Zkvm.Piop.LeanIsa.Complete
 public import Zkvm.EndToEnd.Complete.Claims

@@ -8,6 +8,7 @@
 module
 
 public import Zkvm.Piop.Arithmetization.Completeness.Satisfied
+public import Zkvm.Statement.CostMachine
 
 @[expose] public section
 

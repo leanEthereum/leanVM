@@ -1,7 +1,6 @@
 # The executable prover and its command-line tools: leanVM's honest prover, compiled, proved to be
-# its honest script compiled, the guest's prover from a node's statement and witness, proved
-# complete, and the compiled verifier, executor and prover the differential tests run. Nothing
-# requires it.
+# its honest script compiled, and the compiled verifier, executor and prover the differential tests
+# run. guest requires it (the guest's prover).
 name = "executable"
 version = "0.1.0"
 defaultTargets = ["ExecutableStatement", "ExecutableProofs"]
@@ -16,10 +15,10 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The guest program, and through it every other project and their packages, at guest's versions.
+# leanVM, and through it every project below it and their packages, at guest's versions.
 [[require]]
-name = "guest"
-path = "../guest"
+name = "zkvm"
+path = "../zkvm"
 
 # The statement: definitions and end statements only, importing no proof.
 [[lean_lib]]
@@ -58,14 +57,6 @@ srcDir = "cli"
 [[lean_exe]]
 name = "leanvm-verify"
 root = "LeanvmVerify"
-srcDir = "cli"
-
-# The guest's prover in Lean from a node's statement and witness (cli/GuestRun.lean): the honest
-# streams, the executor, against the Rust's execution, the honest prover and the verifier; not a
-# default target.
-[[lean_exe]]
-name = "guest-run"
-root = "GuestRun"
 srcDir = "cli"
 
 # The tests' runs too slow for the interpreter (cli/ExecutableTestRuns.lean, `SnarkTests/Runs.lean`):

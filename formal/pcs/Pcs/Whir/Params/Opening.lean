@@ -19,6 +19,7 @@ import Pcs.Rom.SpecRules.CommitStack
 import Iop.Statement.Multilinear
 import Pcs.Statement.Parameters
 import Iop.Statement.Prover.Script
+import Iop.Statement.Verifier.Interact
 import Iop.Statement.Verifier.RoundByRound
 import Pcs.Statement.Security
 import Pcs.Statement.Scheme

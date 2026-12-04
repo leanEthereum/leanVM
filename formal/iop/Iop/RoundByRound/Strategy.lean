@@ -7,6 +7,7 @@
 
 module
 
+public import Iop.Statement.Verifier.Interact
 public import Iop.Statement.Verifier.RoundByRound
 
 /-!

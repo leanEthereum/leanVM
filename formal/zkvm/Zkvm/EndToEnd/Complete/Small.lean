@@ -8,7 +8,10 @@
 module
 
 import Zkvm.EndToEnd.Completeness
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 import Zkvm.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt

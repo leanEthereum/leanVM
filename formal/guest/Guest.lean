@@ -1,6 +1,7 @@
 module
 
 public import Zkvm
+public import Executable
 public import Guest.Batch.Children
 public import Guest.Batch.Rpm
 public import Guest.Batch.Transcript
@@ -26,11 +27,12 @@ public section
 (`Guest/Statement/Theorems.lean`), the guest program's end statements, for the compiled
 decoder program `LeanVM.CostMachine.guestWitnessDecoderProgram`. `Guest.corollaries_of_theorems`
 (`Guest/Corollaries.lean`) proves `Guest.Statement.Corollaries` (`Guest/Statement/Corollaries.lean`)
-from the fields of leanVM's end theorems (`Zkvm.Statement.Theorems`, proved in `zkvm/Zkvm.lean`)
+from the fields of leanVM's end theorems (`Zkvm.Statement.Theorems`, proved in `zkvm/Zkvm.lean`),
+of the executable prover's (`Executable.Statement.Theorems`, proved in `executable/Executable.lean`)
 and of the guest's alone, and `Guest.corollaries_hold` for the compiled extractor and decoder
 programs (`LeanVM.CostMachine.knowledgeExtractorProgram`,
-`LeanVM.CostMachine.guestWitnessDecoderProgram`), from `Zkvm.theorems_hold` and
-`Guest.theorems_hold`.
+`LeanVM.CostMachine.guestWitnessDecoderProgram`), from `Zkvm.theorems_hold`,
+`Executable.theorems_hold` and `Guest.theorems_hold`.
 
 **The guest decoder.** `Guest.Statement.Theorems` takes the guest program's decoder as a program of
 the cost machine (`GuestKnowledgeSoundness`, `Guest/Statement/LeanVmGuest.lean`):
@@ -69,9 +71,8 @@ random-permutation model where an adversary is involved, except the memory-decod
   the advice `Guest/Statement/LeanVmGuestAdvice.lean` makes from the statement and the witness, on every node
   within the deployed limits whose children the verifier accepts, unless a child's proof exhibits a
   Keccak-256 collision (`OpeningsCollide`); with `LeanVM.adaptiveCompleteness_holds` it gives
-  `GuestProverComplete`, the guest's prover's proof accepted on a choice an adversary makes, a field of
-  `executable`'s end theorems (`executable/Executable/Statement/Theorems.lean`, proved in
-  `executable/Executable.lean`).
+  `GuestProverComplete`, the guest's prover's proof accepted on a choice an adversary makes, a
+  corollary (`Guest/Statement/Corollaries.lean`).
 
 **The executor on the guest.** `LeanVM.Guest.EndExec.honestExecution_complete_on_accepted_children :
 ExecGaps Ks Km E0 X Pro → AdviceComplete honestAdvice` (`Guest/EndExecHonest.lean`): the
@@ -92,7 +93,7 @@ random-permutation model `batch_rpm`, `batch_rpm_bits`, `batch_stream_sound_hold
 (`LeanVM.Guest.Budget.guest_complete_on_acceptable_children`, `AcceptableChild`,
 `Guest/AcceptableChild.lean`; a node `NodeRelation` admits has such children, or a child's
 proof exhibits a Keccak-256 collision, by `LeanVM.Guest.Child.acceptableChildren_or_collide`; an
-honest proof's child is one, by `executable`'s `guest_child_complete`; a child the deployed verifier
+honest proof's child is one, by `LeanVM.Guest.Budget.guest_child_complete` (`Guest/Prover/EndChild.lean`), so the executor runs the guest program to completion on honest children with no collision alternative (`LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children`, `guestExecution_complete_on_verified_honest_children`, `Guest/Prover/EndExec.lean`); a child the deployed verifier
 accepts has a true fresh claim, by `LeanVM.Guest.Completeness.freshClaim_holds_of_leanVmVerifier`,
 from zkvm's `LeanVM.verifyDeferred_of_leanVmVerifier`), and the guest's completeness within its
 deployed budget (`LeanVM.Guest.Budget.guest_complete`, `guest_complete_numeric`).
@@ -244,13 +245,39 @@ example :
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   Guest.theorems_hold
 
+example : LeanVM.Guest.Completeness.GuestChildComplete := LeanVM.Guest.Budget.guest_child_complete
+
+/-- info: 'LeanVM.Guest.Completeness.GuestChoice.toChoice_valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Guest.Completeness.GuestChoice.toChoice_valid
+
+/-- info: 'LeanVM.Guest.Budget.guest_child_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms LeanVM.Guest.Budget.guest_child_complete
+
+/--
+info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVM.Guest.EndExec.guestExecution_complete_on_honest_children
+
+/--
+info: 'LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVM.Guest.EndExec.guestExecution_complete_on_verified_honest_children
+
 /-- **Every corollary**, `Guest/Statement/Corollaries.lean`, for the compiled extractor and
-decoder programs: from `Zkvm.theorems_hold` and `Guest.theorems_hold`. -/
+decoder programs: from `Zkvm.theorems_hold`, `Executable.theorems_hold` and `Guest.theorems_hold`. -/
 theorem Guest.corollaries_hold :
     Guest.Statement.Corollaries
       (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
-  Guest.corollaries_of_theorems Zkvm.theorems_hold Guest.theorems_hold
+  Guest.corollaries_of_theorems Zkvm.theorems_hold Executable.theorems_hold Guest.theorems_hold
 
 /-- info: 'Guest.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -2,6 +2,7 @@ module
 
 public import LeanXmss.Statement.LeanXmss
 public import Common.WithHash
+public import Common.HashSig.WithHash
 
 /-!
 # leanXMSS with a hash oracle

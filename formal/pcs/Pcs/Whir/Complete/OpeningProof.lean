@@ -14,6 +14,7 @@ import Pcs.Statement.Prover.Mle
 import Pcs.Statement.Prover.Ntt
 import Iop.Statement.Prover.Script
 import Pcs.Statement.Prover.Whir
+import Iop.Statement.Verifier.Interact
 import Iop.Statement.Verifier.RoundByRound
 import Pcs.Statement.Scheme
 import Iop.Statement.Sumcheck

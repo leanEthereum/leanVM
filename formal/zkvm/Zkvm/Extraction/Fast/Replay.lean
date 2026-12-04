@@ -5,7 +5,10 @@ import Snark.Rpm.Paths
 import Common.Sponge
 public import Common.Defs
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
+import Zkvm.Statement.LeanVmSpec
 import Zkvm.Statement.LeanVm
+import Zkvm.Statement.CostMachine
+import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Extraction.Fast.SortedMap
 public import Zkvm.FiatShamir.WithHash
 

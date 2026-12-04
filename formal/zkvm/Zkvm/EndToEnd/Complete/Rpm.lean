@@ -1,6 +1,9 @@
 module
 
+public import Zkvm.Statement.LeanVmSpec
 public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.CompletenessChoice
 public import Zkvm.EndToEnd.Complete.Small
 public import Zkvm.EndToEnd.Complete.Theorem
 public import Zkvm.EndToEnd.Complete.Rom

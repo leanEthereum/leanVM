@@ -10,7 +10,7 @@ public import Zkvm.EndToEnd.Errors
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
--- Executable/Prover/EndChild.lean
+-- Guest/Prover/EndChild.lean
 open Snark
 
 section

@@ -12,7 +12,10 @@ public import Zkvm.EndToEnd.Complete.Claims
 public import Iop.RoundByRound.Script
 public import Snark.M3.PublicInput
 import Snark.Sponge.KeccakHash
+import Zkvm.Statement.LeanVmSpec
 import Zkvm.Statement.LeanVm
+import Zkvm.Statement.CostMachine
+import Zkvm.Statement.CompletenessChoice
 import Zkvm.Facts.Verifier
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt

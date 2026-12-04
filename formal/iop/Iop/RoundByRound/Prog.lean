@@ -9,6 +9,7 @@
 module
 
 public import Iop.Statement.Verifier.Script
+public import Iop.Statement.Verifier.Interact
 public import Iop.Statement.Verifier.RoundByRound
 import Common.Statement.Fast.Keccak
 import FastFields.QuadExt

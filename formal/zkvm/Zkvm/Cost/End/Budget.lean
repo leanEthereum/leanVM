@@ -3,6 +3,8 @@ module
 public import Cost.Output
 public import Zkvm.Cost.InputBound
 public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Cost.Lang
 
 /-!

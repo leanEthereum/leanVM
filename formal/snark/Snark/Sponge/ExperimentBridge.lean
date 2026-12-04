@@ -1,6 +1,7 @@
 module
 
 public import Snark.Statement.Compiler.Transcript
+public import Snark.Statement.Compiler.Snark
 public import Snark.Sponge.WithHashBridge
 public import Snark.Rom.Bridge
 import Snark.Prover.Refine

@@ -8,7 +8,7 @@ public import Executable.FiatShamir.WithHashProver
 /-!
 # The executable prover
 
-The executable prover is an honest prover (`LeanVM.completeness_holds`, `Zkvm/EndToEnd/Instance.lean`, covers it): its script is honest (`executableScript_isHonest`: at the execution's witness it makes the specification's moves, `corr_honestScript`, `Executable/Prover/Assemble.lean`, and the specification's honest script follows the verifier program to acceptance), and `prove` is that script compiled (`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's `GuestChildComplete` reads (`executable/Executable/Prover/EndChild.lean`).
+The executable prover is an honest prover (`LeanVM.completeness_holds`, `Zkvm/EndToEnd/Instance.lean`, covers it): its script is honest (`executableScript_isHonest`: at the execution's witness it makes the specification's moves, `corr_honestScript`, `Executable/Prover/Assemble.lean`, and the specification's honest script follows the verifier program to acceptance), and `prove` is that script compiled (`proveRunsExecutableScript_holds`). With the oracle calls, `proveWithHash` is the specification's honest prover at the execution's witness (`prove_eq_honestComp`), which the guest's `GuestChildComplete` reads (`guest/Guest/Prover/EndChild.lean`).
 -/
 
 @[expose] public section

@@ -1,6 +1,8 @@
 module
 
 public import Zkvm.Statement.CostMachine
+public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CompletenessChoice
 public import Zkvm.Extraction.AgreementSet.Lite
 public import Zkvm.EndToEnd.Sound.SkelPairs
 import all Zkvm.Extraction.AgreementSet.Lite

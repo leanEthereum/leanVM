@@ -2,7 +2,8 @@ module
 
 public import Guest.Statement.LeanVmGuestCompleteness
 public import Executable.Statement.Prover.Prove
-public import Zkvm.Statement.LeanVm
+public import Zkvm.Statement.CompletenessChoice
+public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # The guest's prover, from a node's statement and witness

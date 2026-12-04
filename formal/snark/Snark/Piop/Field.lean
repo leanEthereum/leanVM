@@ -9,6 +9,7 @@
 module
 
 public import Common.FieldBits
+public import Iop.Statement.StackClaim
 public import Iop.Statement.Stack
 public import Iop.Bridges.ToArkLib.InnerProduct
 public import ArkLib.OracleReduction.OracleInterface
