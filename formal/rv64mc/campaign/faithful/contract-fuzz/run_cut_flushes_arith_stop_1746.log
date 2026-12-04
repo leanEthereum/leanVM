@@ -1,0 +1,69 @@
+cut_flushes_arith.py stop 1746 - chain1000-rate3-flip.words chain1000-rate3.words chain4-rate1-flip.words chain4-rate1.words conditionals-rate2-flip.words conditionals-rate2.words fibonacci-rate4-flip.words fibonacci-rate4.words
+mode: stop, mutation: -
+run chain1000-rate3-flip: stop inside flushes_arith (halt 2), 4s; calls: opcode 52270b83e91774ad multiply 1 multiply 1, aimed at M1 last hole 3616
+  cut arith-C171@171: held 1
+  cut arith-C70@70: held 1
+  cut arith-entry@0: held 1
+  stopped: stop inside flushes_arith (halt 2)
+run chain1000-rate3: stop inside flushes_arith (halt 2), 3s; calls: opcode e multiply 0 sret at the entry sp multiply 1, aimed at M3 last hole 3808
+  cut arith-C171@171: held 1
+  cut arith-C402@402: held 1
+  cut arith-C490@490: held 1
+  cut arith-C70@70: held 1
+  cut arith-entry@0: held 1
+  stopped: stop inside flushes_arith (halt 2)
+run chain4-rate1-flip: stop inside flushes_arith (halt 2), 4s; calls: opcode 9f480f877b3dd091 multiply 1 sret at the entry sp multiply 1, aimed at M5, unreachable (peak 3856 before it, 3856 in it); opcode 4884b60cace2cf50 multiply 1 last hole 4672
+  cut arith-C171@171: held 2
+  cut arith-C402@402: held 2
+  cut arith-C490@490: held 2
+  cut arith-C580@580: held 2
+  cut arith-C668@668: held 2
+  cut arith-C70@70: held 2
+  cut arith-CR@880: held 1
+  cut arith-J772@772: held 2
+  cut arith-entry@0: held 2
+  stopped: stop inside flushes_arith (halt 2)
+run chain4-rate1: stop inside flushes_arith (halt 2), 3s; calls: opcode 1f multiply da3d1d03a6ab1909 last hole 4336
+  cut arith-C171@171: held 1
+  cut arith-C402@402: held 1
+  cut arith-C490@490: held 1
+  cut arith-C580@580: held 1
+  cut arith-C668@668: held 1
+  cut arith-C70@70: held 1
+  cut arith-J772@772: held 1
+  cut arith-entry@0: held 1
+  stopped: stop inside flushes_arith (halt 2)
+run conditionals-rate2-flip: stop inside flushes_arith (halt 2), 3s; calls: opcode 36 multiply 0 sret in a block last hole 6176; opcode c99212e8376cd863 multiply 1ad7e386ccd195d0 last hole not cut
+  cut arith-C171@171: held 1
+  cut arith-C300@300: held 1
+  cut arith-C70@70: held 2
+  cut arith-CR@880: held 1
+  cut arith-J772@772: held 1
+  cut arith-entry@0: held 2
+  stopped: stop inside flushes_arith (halt 2)
+run conditionals-rate2: stop inside flushes_arith (halt 2), 3s; calls: opcode 1c multiply 1 sret at the entry sp multiply 1, aimed at M3 last hole 3808
+  cut arith-C171@171: held 1
+  cut arith-C402@402: held 1
+  cut arith-C490@490: held 1
+  cut arith-C70@70: held 1
+  cut arith-entry@0: held 1
+  stopped: stop inside flushes_arith (halt 2)
+run fibonacci-rate4-flip: stop inside flushes_arith (halt 2), 2s; calls: opcode 24ddb9368a899c50 multiply b3fdc278950509b4 sret at the entry sp multiply 0, aimed at A1 last hole 3584
+  cut arith-C171@171: held 1
+  cut arith-C70@70: held 1
+  cut arith-entry@0: held 1
+  stopped: stop inside flushes_arith (halt 2)
+run fibonacci-rate4: stopped after the second CR, 2s; calls: opcode 1c multiply 8e5359177719adb4 sret at the entry sp multiply 1, aimed at M4, unreachable (peak 3856 before it, 3856 in it); opcode 7 multiply a6a83348c1b14d37 sret in a block last hole 7616
+  cut arith-C171@171: held 2
+  cut arith-C402@402: held 2
+  cut arith-C490@490: held 2
+  cut arith-C580@580: held 2
+  cut arith-C668@668: held 2
+  cut arith-C70@70: held 2
+  cut arith-CR@880: held 2
+  cut arith-J772@772: held 2
+  cut arith-entry@0: held 2
+conjuncts evaluated: Alc 52, Base.frame 52, Base.hsp 52, Base.saved 676, Base.sret 52, C171.flushes 10, C171.x18 10, C300.Mid.flushes 1, C300.arm 1, C300.lane0 1, C402.Mid.flushes 7, C402.acc 7, C402.arm 7, C402.cap 7, C402.x27 7, C490.Mid.flushes 7, C490.arm 7, C490.lane0 7, C490.x27 7, C580.Mid.flushes 5, C580.arm 5, C580.cap 5, C580.lane0 5, C580.lane1 5, C580.x27 5, C668.Mid.flushes 5, C668.arm 5, C668.cap 5, C668.lane0 5, C668.lane1 5, C70.OpBuf 11, C70.flushes 11, C70.op0 11, C70.op1 11, C70.op2 11, C70.x18 11, C70.x19 11, CR.flushes 4, CR.frame 4, CR.regs 52, CR.sp 4, FlushesArithPre.HdrH 11, Fx.al 11, Fx.data 22, Fx.stk 11, HeapAt.AllocAt 56, HeapAt.fresh 4247, HeapAt.hi 56, HeapAt.perm 56, HeapAt.stop 4247, HeapPre 11, J772.Mid.flushes 6, J772.res0 6, J772.res1 6, J772.x19 6, J772.x23 6, Stops 7, charge 56, path 4
+conjuncts failed: none
+stops inside flushes_arith, by part: C171->C300 1, C171->C402 1, C490->C580 2, C70->C171 1, J772->CR 2
+summary: 8 runs (0 never reach flushes_arith), C171@171 held 10, C300@300 held 1, C402@402 held 7, C490@490 held 7, C580@580 held 5, C668@668 held 5, C70@70 held 11, CR@880 held 4, J772@772 held 6, entry@0 held 11, 0 failures, 51s

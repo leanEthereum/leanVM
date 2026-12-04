@@ -1,0 +1,100 @@
+cut_flushes_arith.py capture 1704 heap chain1000-rate3-flip.words chain1000-rate3.words chain4-rate1-flip.words chain4-rate1.words conditionals-rate2-flip.words conditionals-rate2.words
+mode: capture, mutation: heap
+run chain1000-rate3-flip: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: FAILED 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: HeapAt.perm live 1145 blocks, B ++ live 1144
+  cut arith-C171@171 FAILED: HeapAt.perm live 1208 blocks, B ++ live 1207
+  cut arith-C300@300 FAILED: HeapAt.perm live 1211 blocks, B ++ live 1210
+  cut arith-J772@772 FAILED: HeapAt.perm live 1214 blocks, B ++ live 1213
+  cut arith-CR@880 FAILED: HeapAt.perm live 1232 blocks, B ++ live 1231
+run chain1000-rate3: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: FAILED 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: HeapAt.perm live 1145 blocks, B ++ live 1144
+  cut arith-C171@171 FAILED: HeapAt.perm live 1208 blocks, B ++ live 1207
+  cut arith-C300@300 FAILED: HeapAt.perm live 1211 blocks, B ++ live 1210
+  cut arith-J772@772 FAILED: HeapAt.perm live 1214 blocks, B ++ live 1213
+  cut arith-CR@880 FAILED: HeapAt.perm live 1232 blocks, B ++ live 1231
+run chain4-rate1-flip: stopped after the second CR, 4s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: FAILED 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: HeapAt.perm live 1493 blocks, B ++ live 1492
+  cut arith-C171@171 FAILED: HeapAt.perm live 1556 blocks, B ++ live 1555
+  cut arith-C300@300 FAILED: HeapAt.perm live 1559 blocks, B ++ live 1558
+  cut arith-J772@772 FAILED: HeapAt.perm live 1562 blocks, B ++ live 1561
+  cut arith-CR@880 FAILED: HeapAt.perm live 1580 blocks, B ++ live 1579
+run chain4-rate1: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: FAILED 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: HeapAt.perm live 1493 blocks, B ++ live 1492
+  cut arith-C171@171 FAILED: HeapAt.perm live 1556 blocks, B ++ live 1555
+  cut arith-C300@300 FAILED: HeapAt.perm live 1559 blocks, B ++ live 1558
+  cut arith-J772@772 FAILED: HeapAt.perm live 1562 blocks, B ++ live 1561
+  cut arith-CR@880 FAILED: HeapAt.perm live 1580 blocks, B ++ live 1579
+run conditionals-rate2-flip: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: FAILED 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: HeapAt.perm live 1204 blocks, B ++ live 1203
+  cut arith-C171@171 FAILED: HeapAt.perm live 1267 blocks, B ++ live 1266
+  cut arith-C300@300 FAILED: HeapAt.perm live 1270 blocks, B ++ live 1269
+  cut arith-J772@772 FAILED: HeapAt.perm live 1273 blocks, B ++ live 1272
+  cut arith-CR@880 FAILED: HeapAt.perm live 1291 blocks, B ++ live 1290
+run conditionals-rate2: stopped after the second CR, 3s; calls: opcode 0 multiply 0; opcode 1 multiply 1
+  cut arith-C171@171: FAILED 2
+  cut arith-C300@300: FAILED 1
+  cut arith-C402@402: FAILED 1
+  cut arith-C490@490: FAILED 1
+  cut arith-C580@580: FAILED 1
+  cut arith-C668@668: FAILED 1
+  cut arith-C70@70: FAILED 2
+  cut arith-CR@880: FAILED 2
+  cut arith-J772@772: FAILED 2
+  cut arith-entry@0: held 2
+  cut arith-C70@70 FAILED: HeapAt.perm live 1204 blocks, B ++ live 1203
+  cut arith-C171@171 FAILED: HeapAt.perm live 1267 blocks, B ++ live 1266
+  cut arith-C300@300 FAILED: HeapAt.perm live 1270 blocks, B ++ live 1269
+  cut arith-J772@772 FAILED: HeapAt.perm live 1273 blocks, B ++ live 1272
+  cut arith-CR@880 FAILED: HeapAt.perm live 1291 blocks, B ++ live 1290
+conjuncts evaluated: Alc 66, Base.hsp 66, Base.saved 858, Base.sret 66, C171.flushes 12, C171.x18 12, C300.Mid.flushes 6, C300.arm 6, C300.lane0 6, C402.Mid.flushes 6, C402.acc 6, C402.arm 6, C402.cap 6, C402.x27 6, C490.Mid.flushes 6, C490.arm 6, C490.lane0 6, C490.x27 6, C580.Mid.flushes 6, C580.arm 6, C580.cap 6, C580.lane0 6, C580.lane1 6, C580.x27 6, C668.Mid.flushes 6, C668.arm 6, C668.cap 6, C668.lane0 6, C668.lane1 6, C70.OpBuf 12, C70.flushes 12, C70.op0 12, C70.op1 12, C70.op2 12, C70.x18 12, C70.x19 12, CR.flushes 12, CR.regs 156, CR.sp 12, FlushesArithPre.HdrH 12, Fx.al 12, Fx.data 24, Fx.stk 12, HeapAt.AllocAt 78, HeapAt.perm 78, HeapPre 12, J772.Mid.flushes 12, J772.res0 12, J772.res1 12, J772.x19 12, J772.x23 12, charge 78
+summary: 6 runs (0 never reach flushes_arith), C171@171 FAILED 12, C300@300 FAILED 6, C402@402 FAILED 6, C490@490 FAILED 6, C580@580 FAILED 6, C668@668 FAILED 6, C70@70 FAILED 12, CR@880 FAILED 12, J772@772 FAILED 12, entry@0 held 12, 78 failures, 19s
