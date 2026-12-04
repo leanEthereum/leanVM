@@ -353,7 +353,9 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
       rw [rtau_succ c hk]; unfold rcost; rw [← hhh]; omega
     have hRW : RW env Out live top ret regs m c (k + 1) r'' (pushM M' top d r') lv' t' (rows ++ [(c.pt.take hh, vs)])
         (ebs ++ [pb ++ bufs]) := by
-      refine ⟨f2, by rw [f8, x8, ← BitVec.ofNat_add], by rw [f21, e21, r21, ofNat_add_ofNat']; exact congrArg (fun z => c.H + BitVec.ofNat 64 z) (by omega),
+      refine ⟨f2, by rw [f8, x8, ← BitVec.ofNat_add], (by
+          rw [f21, e21, r21, ofNat_add_ofNat']
+          exact congrArg (fun z => c.H + BitVec.ofNat 64 z) (by omega)),
         f22.trans (e22.trans r22),
         by rw [f23, e23, r23, ← BitVec.ofNat_add]; exact congrArg (BitVec.ofNat 64) (by omega),
         by rw [f24, e24, r24, ofNat_add_ofNat']; exact congrArg (fun z => c.Tb + BitVec.ofNat 64 z) (by omega),
@@ -365,7 +367,8 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
         rw [hpa', hpa] at h1 h2; exact hPY x (hc.hTY x (.inr (.inl ⟨h1, h2⟩)))
       · have hn := hT'.nowrap
         have e : (c.trp + BitVec.ofNat 64 GenF.Layouts.Transcript.proof).toNat = c.trp.toNat + 328 :=
-          toNat_add_ofNat (by simp only [GenF.Layouts.Transcript.byteSize, GenF.Layouts.Transcript.proof] at hn ⊢; omega)
+          toNat_add_ofNat (by
+            simp only [GenF.Layouts.Transcript.byteSize, GenF.Layouts.Transcript.proof] at hn ⊢; omega)
         unfold proofAddr at hpa hpa' ⊢
         rw [hPF _ (hPY _ (hc.hTY _ (.inl ⟨by rw [e]; omega,
           by rw [e]; simp only [GenF.Layouts.Transcript.byteSize]; omega⟩))), hpa', hpa]

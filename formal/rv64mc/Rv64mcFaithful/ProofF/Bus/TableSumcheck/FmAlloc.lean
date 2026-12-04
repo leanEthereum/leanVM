@@ -43,17 +43,18 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * c)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : c = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x9 = 0#64 →
-      r' .x19 = 0#64 → r' .x24 = r .x24 → r' .x25 = r .x25 → r' .x26 = r .x26 → r' .x27 = r .x27 →
+      r' .x18 = r .x18 → r' .x19 = 0#64 → r' .x24 = r .x24 → r' .x25 = r .x25 → r' .x26 = r .x26 → r' .x27 = r .x27 →
       At p i Q ret top rest 2660 r' M)
     (hk : ∀ (fp : Word) r' M', 0 < c → r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 →
-      r' .x9 = BitVec.ofNat 64 c → r' .x19 = BitVec.ofNat 64 c <<< 4 → r' .x20 = fp → r' .x21 = M.getMem (fa + 8#64) →
+      r' .x9 = BitVec.ofNat 64 c → r' .x18 = r .x18 → r' .x19 = BitVec.ofNat 64 c <<< 4 → r' .x20 = fp →
+      r' .x21 = M.getMem (fa + 8#64) →
       r' .x22 = fp + 8#64 →
       r' .x23 = M.getMem (fa + 8#64) + (BitVec.ofNat 64 c <<< 4 + BitVec.ofNat 64 c <<< 3) →
       r' .x24 = r .x24 → r' .x25 = r .x25 → r' .x26 = r .x26 → r' .x27 = r .x27 →
       fp.toNat % 8 = 0 → env.alloc.bottom ≤ fp.toNat → fp.toNat + alignSize (16 * c) ≤ env.alloc.top →
       Mx env Out live (⟨fp.toNat, alignSize (16 * c)⟩ :: lv) (τ' + alignSize (16 * c)) top ret regs m M' →
-      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 576 ≤ y.toNat ∧
-        y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y) →
+      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 168 ≤ y.toNat ∧
+        y.toNat < top.toNat - 144)) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 2638 r' M') :
     At p i Q ret top rest 2584 r M := by
   obtain ⟨⟨g, hA, hτ⟩, -⟩ := id hM
@@ -82,6 +83,9 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   have hsw : ∀ a : Word, (a = top + 18446744073709551448#64 ∨ a = top + 18446744073709551448#64 + 8 ∨
       a = top + 18446744073709551448#64 + 16) → top.toNat - 576 ≤ a.toNat ∧ a.toNat < top.toNat - 104 := by
     rintro a (rfl | rfl | rfl) <;> omega
+  have hsw' : ∀ a : Word, (a = top + 18446744073709551448#64 ∨ a = top + 18446744073709551448#64 + 8 ∨
+      a = top + 18446744073709551448#64 + 16) → top.toNat - 168 ≤ a.toNat ∧ a.toNat < top.toNat - 144 := by
+    rintro a (rfl | rfl | rfl) <;> omega
   have hs0 : 0 < env.alloc.statSize := by
     have := (env.alloc_fields.2.2.1 env.alloc.firstSizeOff (List.mem_cons_self ..)).2; omega
   obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hw
@@ -95,9 +99,10 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     | with_reducible exact wf16
   -- `c = 0`: to label 1330
   · have hc0 : c = 0 := by rw [hcv] at hc; bv_omega
-    refine h0 hc0 _ rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_
+    refine h0 hc0 _ rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
     all_goals first
       | (rw [Tactic.rf_get_x9]; exact hc)
+      | rw [Tactic.rf_get_x18]
       | (rw [Tactic.rf_get_x19, hc]; rfl)
       | rw [Tactic.rf_get_x8]
       | rw [Tactic.rf_get_x24]
@@ -118,9 +123,10 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     rw [hcv, h16c] at hN
     have hMa := Mx.allocS hM hx2 (by omega) hl hsw hret1_14 hret1_15 hret1_17 eA hN
     refine hk (m1.getMem (top + 18446744073709551448#64)) _ _ hc0 rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-      ?_ fun y hy => ?_
+      ?_ ?_ fun y hy => ?_
     all_goals try first
       | (rw [Tactic.rf_get_x9, hcv])
+      | rw [Tactic.rf_get_x18]
       | (rw [Tactic.rf_get_x19, hcv])
       | (rw [Tactic.rf_get_x23, hcv])
       | rw [Tactic.rf_get_x8]
@@ -140,7 +146,7 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     exact hret1_14 y fun h => hy (by
       rcases h with h | h
       · exact .inl h
-      · exact .inr (hsw y h))
+      · exact .inr (hsw' y h))
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.fm_alloc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
