@@ -164,9 +164,11 @@ theorem err_post {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
     EnvH.static_setMem (EnvH.static_setMem hst (.inr (by omega))) (.inr (by omega)),
     h, live, allocAt_keep hA hF fun a ha => ⟨by omega, by omega⟩, PostRel.refl _ _ _ _, ?_⟩
   simp only [QueriesPost, Rv64mc.Proof.Whir.SampleQueriesP.run_none (log2_none hn)]
-  refine ⟨?_, trivial⟩
-  simp only [GenF.Layouts.ResultVecU64.tagOffset, BitVec.add_zero, M2]
-  rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+  refine ⟨?_, ?_, trivial⟩
+  · simp only [GenF.Layouts.ResultVecU64.tagOffset, BitVec.add_zero, M2]
+    rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+  · simp only [ErrWordOk, GenF.Layouts.ResultVecU64.Err.f0, M2, MachineState.getMem_setMem_eq]
+    decide
 
 /-- **At label 35**: the frame's `sp`, the block length and its mask, `8 count`, the count, the test passed (a power
 of two), `count < 2^60`, the slot and the transcript saved, the heap and the sponge as at the entry. -/

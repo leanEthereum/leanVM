@@ -51,7 +51,7 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
-from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, whir, layout
+from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, whir, whir2, layout
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 ABI = (8, 9) + tuple(range(18, 28))
@@ -65,6 +65,7 @@ CONTRACTS = {'keccak': [chash.KeccakH()], 'memcpy': [mem.MemcpyGH()], 'memset': 
 CONTRACTS.update(t.CONTRACTS)
 CONTRACTS.update(k1.CONTRACTS)
 CONTRACTS['whir'] = whir.ALL
+CONTRACTS.update(whir2.CONTRACTS)
 DEFAULT_CONTRACTS = ['keccak', 'memcpy', 'memset', 'emul']
 # The negative controls implemented here (the contract modules have their own, `contracts/`):
 MUTATIONS = {
@@ -130,6 +131,7 @@ def cut_main_new(cap):
 
 CUTS = {'main-new': ('Main', 0x8002b880, cut_main_new)}
 CUTS.update(k1.CUTS)
+CUTS.update(whir2.CUTS)
 CUTS.update(t.CUTS)
 
 

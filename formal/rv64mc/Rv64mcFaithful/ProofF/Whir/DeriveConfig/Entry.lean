@@ -94,8 +94,11 @@ theorem err_fin {env : EnvH} {p : Lprog (Op Reg) Reg} {i needG : Nat} {L : Link}
     (W0.slot (by omega) (by omega)) (by omega) (by omega) (.inr (by omega)), g, live,
     allocAt_store (allocAt_store hA (by omega)) (by omega), PostRel.refl _ _ _ _, ?_⟩
   simp only [ConfigPost, hd, and_true]
-  rw [show regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.tagOffset = regs .x10 from BitVec.add_zero _,
-    MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+  refine ⟨?_, ?_⟩
+  · rw [show regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.tagOffset = regs .x10 from BitVec.add_zero _,
+      MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+  · simp only [ErrWordOk, GenF.Layouts.ResultWhirConfig.Err.f0, MachineState.getMem_setMem_eq]
+    decide
 
 set_option rv_sym.heap true in
 /-- **The prologue and the window test**: outside the window `Err` and the epilogue, inside it label 41. -/

@@ -10,6 +10,7 @@
 #   foldrow-pair      `foldRowStep` swaps `F` and `G`
 #   duplex-out-short  `DuplexC`'s `Out` misses the sponge's last doubleword (`n_pending`)
 #   config-err-tag    `DeriveConfigC`'s error arm expects another tag (a mutation on an error cut)
+#   config-err-word   `DeriveConfigC`'s and `SampleQueriesC`'s `ErrWordOk` bound taken 30 lower (any word but 0 fails)
 from contracts.common import Contract, MUT, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, \
     STACKTOP
 from contracts.field import clmul, reduce, e_mul
@@ -22,6 +23,12 @@ QUERIES_LO, QUERIES_HI = 0xa0000bb8, 0xa0001928
 VEC, SUBSPACE, RESULT_CONFIG, RESULT_VEC, SPONGE, ROUND = 24, 48, 64, 24, 328, 32
 ERR = M64                                        # `ResultWhirConfig.Err.tag`, `ResultVecU64.Err.tag`
 MIN_SIZE = 16                                    # `minSize`
+ERR_VARIANTS = 31                                # `errVariants`
+
+
+def err_word_ok(w):
+    """`ErrWordOk`'s bound on the `Err` payload `w` (at `Err.f0 = 8`)."""
+    return w + (30 if 'config-err-word' in MUT else 0) < ERR_VARIANTS
 
 
 # ---- K and E (`Model/Field.lean`) ----
@@ -415,7 +422,8 @@ class SubspaceRootsC(HeapC):
 
 
 class DeriveConfigC(HeapC):
-    """`derive_config(log_n, log_inv_rate)`: `Ok` with a fresh `WhirConfig`, or `Err`'s tag and the live set kept."""
+    """`derive_config(log_n, log_inv_rate)`: `Ok` with a fresh `WhirConfig`, or `Err`'s tag, `ErrWordOk` and the live
+    set kept."""
     name = 'DeriveConfigC'
     modules = ('Verifier.Whir.DeriveConfig',)
 
@@ -427,7 +435,9 @@ class DeriveConfigC(HeapC):
         want = derive_config_rust(c.regs[11], c.regs[12])
         if want is None:
             tag = ERR ^ 1 if 'config-err-tag' in MUT else ERR
-            return None if e.peek(a) == tag else 'not Err where the Model fails'
+            if e.peek(a) != tag:
+                return 'not Err where the Model fails'
+            return None if err_word_ok(e.peek(a + 8)) else 'Err word %d not below errVariants' % e.peek(a + 8)
         rates, folds, q = want
         for off, xs, what in ((0, rates, 'log_inv_rates'), (24, folds, 'folds')):
             if not vec_ok(e, a + off, 8) or vec_words(e, a + off) != xs:
@@ -458,7 +468,8 @@ class DeriveConfigC(HeapC):
 
 
 class SampleQueriesC(HeapC):
-    """`sample_queries(transcript, block_length, count)`: the Model's positions and next sponge, or `Err`'s tag."""
+    """`sample_queries(transcript, block_length, count)`: the Model's positions and next sponge, or `Err`'s tag and
+    `ErrWordOk`."""
     name = 'SampleQueriesC'
     modules = ('Verifier.Whir.SampleQueries',)
 
@@ -487,7 +498,9 @@ class SampleQueriesC(HeapC):
         e, a, t = c.emu, c.regs[10], c.regs[11]
         if log2_strict(c.regs[12]) is None:
             tag = ERR ^ 1 if 'config-err-tag' in MUT else ERR
-            return None if e.peek(a) == tag else 'not Err where the Model fails'
+            if e.peek(a) != tag:
+                return 'not Err where the Model fails'
+            return None if err_word_ok(e.peek(a + 8)) else 'Err word %d not below errVariants' % e.peek(a + 8)
         if c.regs[13] > 1 << 20:
             return 'too large to check'
         want = sample_queries_rust(c.data, c.regs[12], c.regs[13])

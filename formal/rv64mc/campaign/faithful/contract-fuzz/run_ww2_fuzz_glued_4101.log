@@ -1,0 +1,3 @@
+fuzz_whir.py glued 2000 4101
+GluedEvalC at 800113e4, 2000 cases, seed 4101, mutations -
+summary: GluedEvalC 2000 cases, 0 failures; halt 2 (no Room) 916, ret 1084

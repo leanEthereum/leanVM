@@ -63,16 +63,16 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Multilinear.MultilinearEvalE` | F | 4 | 1009 | 5 | scoped | `MultilinearEvalEC` (`Shared/Contracts/Multilinear`; Pre fixed in review round 1, C1) | fuzzed |  |  |  |
 | `Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0` | W | 1 | 92 | 2 | alloc | `LanesOfC` (`Whir/Contracts`) | closed | `Whir.LanesOf.total_image` | env | `87b66a307` |
 | `Verifier.Whir.FoldRow` | W | 1 | 970 | 3 | consume | `FoldRowC` (`Whir/Contracts`) | closed | `Whir.FoldRow.total_image` | env | `40447ae374` |
-| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc | `DeriveConfigC` (`Whir/Contracts`) | image | `Whir.DeriveConfig.total_image` | `MemcpyGH` | `ea68c79cf` |
-| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc | `SampleQueriesC` (`Whir/Contracts`) | image | `Whir.SampleQueries.total_image` | `DuplexC` | `16504b3a1` |
+| `Verifier.Whir.DeriveConfig` | W | 1 | 205 | 6 | alloc | `DeriveConfigC` (`Whir/Contracts`; `Err` arm with `ErrWordOk`, W2 round 3) | image | `Whir.DeriveConfig.total_image` | `MemcpyGH` | `ea68c79cf` |
+| `Verifier.Whir.SampleQueries` | W | 1 | 164 | 5 | alloc | `SampleQueriesC` (`Whir/Contracts`; `Err` arm with `ErrWordOk`, W2 round 3) | image | `Whir.SampleQueries.total_image` | `DuplexC` | `16504b3a1` |
 | `Verifier.Whir.Subspace.At` | W | 1 | 209 | 2 | alloc | `SubspaceAtC` (`Whir/Contracts`) | image | `Whir.SubspaceAt.total_image` | `ClmulC` | `6defb41f9` |
 | `Verifier.Whir.SubspaceRoots` | W | 1 | 541 | 4 | alloc | `SubspaceRootsC` (`Whir/Contracts`) | image | `Whir.SubspaceRoots.total_image` | `MemmoveGH`, `MemcpyGH` | `03d64d3323` |
-| `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped |  | todo |  |  |  |
-| `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc |  | todo |  |  |  |
-| `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped |  | todo |  |  |  |
-| `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped |  | todo |  |  |  |
-| `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped |  | todo |  |  |  |
-| `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc |  | todo |  |  |  |
+| `Verifier.RingSwitch.RingWeight.Evaluate` | W | 2 | 1057 | 3 | scoped | none frozen in W2 (reached only inside closure 1, whose `Closure1C` states it through F's `StackWeightAtH`; Fail `basisRust` none) | todo |  |  |  |
+| `Verifier.ReadOod` | W | 2 | 154 | 5 | alloc | `ReadOodC` (`Shared/Contracts/Whir`; exact stop, Fail `readOodFail`; `Err` payload `ErrWordOk`) | fuzzed |  |  |  |
+| `Verifier.Whir.NovelEval` | W | 2 | 520 | 5 | scoped | `NovelEvalC` (`Whir/Callees`; Fail `novelEvalRust` none, `novel_basis`'s assertion: the Model has no `Err`) | fuzzed |  |  |  |
+| `Verifier.VerifyStackedOpening.Closure1` | W | 3 | 196 | 4 | scoped | `Closure1C` (`Whir/Callees`; Fail `basisRust` none: the closure returns no `Result`) | fuzzed |  |  |  |
+| `Verifier.Whir.GluedWeight.Evaluate` | W | 3 | 1496 | 5 | scoped | `GluedEvalC` (`Whir/Callees`; exact stop, Fail `gluedFail`; `Err` payload `ErrWordOk`) | fuzzed |  |  |  |
+| `Verifier.VerifyStackedOpening` | W | 4 | 2127 | 29 | alloc | `VsoC` (`Whir/StackedOpening/Contract`; exact stop, Fail `vsoFail`: the callees' panics along the run, `Tails.lean`'s `levelsFail`; no named hypothesis; `Res` split into `ResOk`, `ResErr`, `ResNoFail` (rule 18); each part's `PRest` in a named `prest_*` lemma (A2: `prest_round0`), each stop site's `vsoFail` from the callee's `Fail` and `PRest`, each callee step's `¬ Fail` from `FailNone.lean`) | parts 1/22 (A2) |  |  |  |
 | `Alloc.Vec.VecColumnClaim.AsFromArrColumnClaimN2.From` | B | 1 | 41 | 0 | alloc | `ClaimsFromC` (`Bus/ClaimsFrom/Defs`) | closed | `Bus.ClaimsFrom.total_image` | env | `aa82e33601` |
 | `Verifier.Bus.VerifyBusBalance.Closure0` | B | 1 | 61 | 0 | alloc | `ClaimC` (`Bus/Claim/Defs`) | closed | `Bus.Claim.total_image` | env | `aa82e33601` |
 | `Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapHe708b3b5.FromIter` | B | 1 | 67 | 1 | alloc | `ShiftedC` (`Bus/Shifted/Defs`) | closed | `Bus.Shifted.total_image` | env | `86dc49f2d` |
