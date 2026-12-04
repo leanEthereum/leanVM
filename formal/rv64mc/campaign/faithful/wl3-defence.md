@@ -212,3 +212,39 @@ The map is `maps/flushes_arith.md`; the statements are `Rv64mcFaithful/ProofF/La
 - The `charge` mutation fails only at `C70`: at the later cuts the run's allocations stay at least 16 below `D` (frees are not credited, and the drops free blocks the bound counts), so `charge` there checks a non-tight bound.
 - The Python Model port: the twin compares each cut's Model prefix with the image's at that cut (and the full value at `CR`), so each prefix is checked where it is stated.
 - `flushesArithP op mul` mentions `op` through `bytecodeP`, which sees only the shapes of its arguments (the opcode's constant `Form` has one term of degree zero whatever `op` is), so its value does not depend on `op`. `cF2 op` keeps the argument so that `budget` matches syntactically, and the goals take `V.op = (R0 .x11).toNat` as the contract does.
+
+## 6. L2's and L3's proofs, and `tables` at the image with no contract hypothesis (wave L4, `CalleesL`)
+
+**What is proved.** Each of the seven frozen contracts of `Layout/Flushes/Defs.lean` has `total` (over any program holding the template, from its callees' contracts) and `total_image` (at `liftProg GenF.fns`, the callees discharged by their image theorems), each pinned to `propext`, `Classical.choice`, `Quot.sound`:
+
+| contract | `total` | `total_image` | frame, generated need | extra hypotheses of the image theorem |
+|---|---|---|---|---|
+| `StateDerivedC` | `Layout/Flushes/StateDerived.lean` | `StateDerivedImage.lean` | 0x70, 480 | none |
+| `CountedC` | `Counted.lean` | `CountedImage.lean` | 0xd0, 704 | the capacity word (concat's) |
+| `MemoryC` | `Memory.lean` | `MemoryImage.lean` | 144, 848 | the capacity word (counted's) |
+| `MemoryColsC` | `MemoryCols.lean` | `MemoryColsImage.lean` | 272, 1120 | the capacity word (memory's) |
+| `BytecodeFC` | `Bytecode.lean` | `BytecodeImage.lean` | 208, 912 | the capacity word (its own guard and counted's) |
+| `Closure3C` | `Closure3.lean` | `Closure3Image.lean` | 0xb0, 592 | none |
+| `FlushesArithC` | `FlushesArith/Total.lean` (`total_of`) | `FlushesArith/Total.lean` | 0x1a0, 1536 | `VA`, `VB` (`DataWords`), the capacity word |
+
+Every image theorem also takes `hae` and the masks of `clmul` and `E::pow` at `0xa0000348` and `0xa00003e0`. The capacity word is `(0xa0000388, 0x0555555555555555)`, the link's `d_c8_d6dfd6bc`: `concat`'s bound, which `Layout.Concat.total_image` already takes. Only `Bytecode.total` takes it at the `total` level, since its own `capacityOverflow` (label 70) is unreachable only through it (`len + 1 < 0x0555555555555555` as `len < 2^28`); everyone else inherits it from a callee's image. `Layout/Tables/Total.lean`'s `total_image` now builds `CalleesL` from the seven image theorems (their needs plus `0x600` fit in 3072) and takes environment facts only. `TablesData` gains three conjuncts for that: `flushes_arith`'s `VA` and `VB` and the capacity word, which `status.md`'s E3 note records; they are not yet checked by `decide +kernel` against `GenF.image.data` (the first seven were in the wl1b review), so the review should run that check.
+
+**Statements.** No frozen statement changed. No contract looked wrong to any worker: every peak decomposes exactly into the charges the proofs make (for example `MemoryCols.d4_peak`, `Closure3.Model.budget` for each `a != b` case, `Bytecode/Calls.lean`'s `pf_eq`), and the only stop in every function is the allocator's `HeapStop`, each `Err` branch closed by `galloc_none_not_room`.
+
+**Internal cuts worth a look.**
+- `Bytecode/Post.lean`'s `SC` at pc 520, the interface between the two workers who proved `bytecode`'s halves in parallel, is stated in the method's terms (frame `HeapW … FlushesOut R0 m0`, the post, `stops` against `PF`), as `Memory`'s state after `counted` is, not with `Bytecode/Defs.lean`'s running invariant `HC`: `HC.frame` is a `StepW` frame, which cannot hold once `counted` writes the `Flushes`' header and buffers, which may lie in a live block the method does not own. The concatenation's header at `sp + 0x20` is overwritten by the separator's `Form` before `counted`, so `SC` keeps it split (elements at `cp`, capacity at `sp + 0x10`, pointer and length in `x9`, `x18`).
+- `Counted`'s second `concat` may reuse the freed `counter` blocks' addresses, so those blocks may be in `V.live`; the proof assumes no freshness against `V.live` and gets disjointness from `B`'s `Nodup` (the post's `b ∉ live ∨ b ∈ own` covers it since the concat blocks are owned).
+- `Closure3`'s tail call (labels 49 to 67, `a = b = some`) goes through the executor's `Ltail` support (`stepT_tail`) at `ColC`; no new contract lemma.
+- Drops duplicated at other pcs or registers (MemoryCols' two limbs, Counted's two drops, Closure3's three summands, Bytecode's inner loops) were generated from one verified copy by text substitution; the generators live in the lead's scratchpad and are not needed to build. `PostConcat`'s `formBuf` became `formBufC`, since D2's of the same name shares the namespace.
+
+**Heartbeat raises** (per declaration, measured by `#count_heartbeats in` under `Elab.async false`): `FlushesArith` `M1.seg1` to `M5.seg1` 620,000 each (402,228, 411,436, 402,852, 411,849, 413,232); `StateDerived` `at124` 400,000 (252,903), `Alloc2.at96` 550,000 (354,682), `Seg212.at212` 1,000,000 (702,359); `Counted` `Push.at133` 400,000 (265,715), `Front.call71` 450,000 (294,799); `Closure3` `Front.at28` 825,000 (547,526). `Seg212.at212` sits at 1.42 times its measurement, not 1.5: 1.5 times would be 1,053,539, over the campaign's cap of 1,000,000, so it is at the cap (one executor run with nine stores, then the `Flushes` at the cut). Memory, MemoryCols, Bytecode and Closure3's other parts raise nothing.
+
+**Workers' lessons, briefly.**
+- `rv_symTH` closes window, alignment, callee and `noCodeAt` side goals only with the exact facts in context (`WindowsH env top M`, the static fact, `allocFacts`, block bounds, `eS : (spOf top).toNat = top.toNat - c` at an exit).
+- It rewrites loads through context keep facts (results come back over an earlier memory) but never reads a value from a value hypothesis: stop after the loads, `rw` the memory facts into the registers, run again.
+- It stops at a back-edge target even on fall-through, and a second run from a stop runs past it.
+- `rw [Tactic.rf_get_xN]` before `exact` for register goals: unifying `Tactic.rf … .xN` against a `getMem` unfolded memory until RSS passed 20 GB (killed).
+- Kernel deep recursion came from `simp` closing list membership and from `rfl` unfolding `alignSize`; explicit `List.mem_*` lemmas and `alignSize 40 = 40 := by decide` fix them.
+- In `refine` with a callee lemma pass the implicit `D`, `B`, `M` explicitly, and wrap arguments over unresolved metavariables in `by exact`.
+
+**Where to look hardest.** `SC` (above) against `CountedPost`; `TablesData`'s three new conjuncts against the image's data; `Closure3/Front.lean`'s eight-case split and its `OptMemH` closures of the missing tag's branches; the `Seg212` cap.
