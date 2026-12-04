@@ -22,11 +22,11 @@
 #     the Model's `sumcheckRoundPoly` done (`Smp`: the grind passed, the transcript after it);
 #   `Er`: the point's block with `0x88`, `0x90`, `Hp`, `0x0`, `s6`, `s8`, the Model `none` and no panic, `s7` below
 #     `errVariants` (31);  `Ret`: `RetS` (`SumcheckC`'s post, its `Err` arm with `ErrWordOk`, and its heap post
-#     (`PostRel`: no entry block freed, the new blocks the result's buffer, ending at most `tau + D`)) and `ErrSlot`
-#     (the niche at `sret`, the word at `sret + 8` below 31).
+#     (`PostRel`: no entry block freed, the new blocks the result's buffer, ending at most `tau + D`)); `Ret` is `RetS`,
+#     the post's `err_slot` (`t2b.py`) checking the niche at `sret` and the word at `sret + 8` below 31.
 # A cut's index is checked against the order of visits in the call (`Rd k` is the `k`-th visit; `Gd`, `Gd0`, `Smp`
 # are of the current round). `MUT`: `sc-fx-end` (`Fx`: the equalities' end one short), `sc-acc-claim` (`Rd`'s claim's
-# first limb flipped: the Model), `sc-hp-top` (`Hp`: the top at most `tau + D - 8`), `sc-err-code` (`Er`, `ErrSlot`:
+# first limb flipped: the Model), `sc-hp-top` (`Hp`: the top at most `tau + D - 8`), `sc-err-code` (`Er`:
 # the word read plus 29, so the code's `2` and `3` reach the bound), `sc-rg-k` (`Rg`: `s11 = k + 1`, the loop counter
 # off by one), `sc-smp-poly` (`Smp`'s polynomial's first coefficient's first limb flipped: a wrong value in a check
 # cut), `gd-numer` (`Gd`'s numerator plus one), `eqs` (`Eqs`: the first equality's tag word flipped in the snapshot).
@@ -365,11 +365,6 @@ def cut_ret(cap):
         return 'Ret: the new blocks are not the result\'s buffer'
     if any(b + z > d['tau'] + d['D'] for b, z in new.items()):
         return 'Ret: PostRel: a new block ends above tau + D'
-    if d['kind'] == 'ok':
-        return None
-    slot = d['R'][10]
-    if cap.peek(slot) != M64 or not err_word_ok(cap.peek(slot + 8)):
-        return 'Ret: ErrSlot: niche %x word %d' % (cap.peek(slot), cap.peek(slot + 8))
     return None
 
 

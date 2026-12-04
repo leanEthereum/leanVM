@@ -24,7 +24,10 @@
 # also: the stop only without `Room` for `sumcheckP` or at the Model's panic, else a return through `Ret` exactly once,
 # through `Er` exactly once where the Model fails, `Rd k` once per round reached. Visits are tabulated per cut and
 # shape.
-import sys, random, time
+#
+# `ONP=1` forces the `Proof`-struct placement (the mixed draw rarely meets its shape): every case takes `on_proof`, one
+# or two rounds, at most one stream scalar, and `count = 2` half the time.
+import sys, random, time, os
 HERE = sys.argv[1]; ELF = sys.argv[2]; N = int(sys.argv[3]); SEED = int(sys.argv[4])
 sys.path.insert(0, HERE)
 import emu, emu_fast
@@ -38,6 +41,7 @@ BOT = 0x20000000; TOP = 0x78000000; SP = 0xbfff0000; STACKLIM = 0xb0000000; RET 
 ALLOC = 0xa0002008; SELF = ALLOC + 8; STAT = 48
 SC = 0x80012b44; AFF = 0x80000c3c; DEALLOC = 0x800009a4
 TR, ARR = SP + 0x80, SP + 0x300
+ONP = os.environ.get('ONP') == '1'
 PLACES = ['heap', 'heap', 'stack', 'slot', 'slot_mid', 'edge', 'heap_tr', 'proof', 'eq_after_slot', 'eq_before_slot',
           'low', 'slot_low', 'tr_touch', 'one_block', 'one_block_on', 'on_proof']
 EDGE = 0xc0000000  # the stack window's end
@@ -188,6 +192,9 @@ def case():
            for _ in range(rounds)]
     need = rounds * count + 2
     ns = rng.randrange(0, need) if kind == 'short' else need
+    if ONP:
+        rounds = rng.randrange(1, 3); ns = rng.randrange(0, 2); eqs = eqs[:rounds] + [None] * (rounds - len(eqs))
+        if rng.random() < 0.5: count = 2
     holes_ = rng.random() < 0.5
     pads = [alloc(rng.choice([16, 32, 64, 96, 160, 320])) for _ in range(rng.randrange(1, 4) if holes_ else 0)]
     q = alloc(48)
@@ -197,7 +204,7 @@ def case():
         E.poke(sb + 16 * k, rng.getrandbits(64)); E.poke(sb + 16 * k + 8, rng.getrandbits(64))
     put_vec(q, ns, sb, ns)
     put_vec(q + 24, 0, 8, 0)
-    place = rng.choice(PLACES)
+    place = 'on_proof' if ONP else rng.choice(PLACES)
     poke = True
     slot = SP + 0x40
     if place == 'heap' and rounds:

@@ -274,6 +274,7 @@ The Lean statements were right: the goals use `XCAt` and `XSAt` only as A22's en
 
 - The `Err` payload: closed. `MerkleC` and `SumcheckC` carry `ErrWordOk` since faithful `3a02cf9178` (T4), merged here; `DeriveConfigC` and `SampleQueriesC` carry it since round 3 (section 11, Q4). `Fx` has no named hypothesis left. The census there lists every contract concerned.
 - `vsoFail → vsoRun = none` (a panic predicate holds only where the Model fails) is not proved: every callee `Fail` implies its own Model `none`, so it holds by construction, but nothing in the contract needs it. The caller (`walk`) will need `¬ vsoFail` on decodable input (`BoolVerdict`, rule 18), proved from the callees' unreachability lemmas (`not_vkFail`'s pattern for the grinds).
+- VSO's `total_image` discharges `Fx.hMk` by `Transcript.Merkle.total_image` (faithful `11f5f948cf`, merged here), at need `GenF.Needs.Verifier.Transcript.Transcript.Merkle` or more.
 - After the merge of W2 and B: one shared `Then` for `Tails.lean`'s and `wb2`'s `VerifyBusBalance/Defs.lean`'s (the coordinator's dedup note).
 - Whether the whole-function theorem wants `XS`'s `512 < n` as a cut conjunct (as now) or derived from the branch. The fixtures never reach `XS`.
 - Whether A19's tail (2039 to 2053), proved inside A15 to A18's error runs, should become its own goal with a cut. This would mean adding predicates at the joins.
