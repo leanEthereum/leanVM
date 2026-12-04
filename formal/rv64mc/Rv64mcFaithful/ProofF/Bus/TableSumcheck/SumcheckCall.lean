@@ -101,7 +101,12 @@ theorem sc_call (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {needS : Nat} (hSC : 
   obtain ⟨g', lv', hA', hP', hpost⟩ := hret1_16
   rw [hlen] at hP'
   simp only [h4] at hpost
-  exact hk _ m1 lv' g' rfl rfl rfl rfl rfl rfl hret1_14 hA' hP' hret1_15 hret1_17 hpost
+  refine hk _ m1 lv' g' rfl rfl rfl rfl rfl rfl hret1_14 hA' hP' hret1_15 hret1_17 ?_
+  unfold ScPost
+  rcases hrun : (Model.TM.sumcheck claim 4 eqs).run t with _ | ⟨⟨pt, c⟩, t'⟩ <;> simp only [hrun] at hpost ⊢
+  · exact hpost
+  · obtain ⟨bufs, h1, h2, h3, -, h5⟩ := hpost
+    exact ⟨bufs, h1, h2, h3, h5⟩
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.sc_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

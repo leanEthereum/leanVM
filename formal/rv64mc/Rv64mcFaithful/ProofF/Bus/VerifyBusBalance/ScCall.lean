@@ -5,9 +5,8 @@
   composition from `GInv` (label 686). The call writes a step's bytes (its stack, the allocator's static, the free
   heap), the result's slot (`sp + 0x3c0`) and the transcript, and returns the point's buffer.
 
-  `SumcheckC`'s `Ok` post gives the point's `Vec` by `EVecAtH`, whose capacity is only at least its length, while `Sc`
-  pins it (`sp + 0x3c0` and `sp + 0xa8` hold `|pt|`, the buffer `eBuf _ |pt|`): the `Sc` exit is reached under that
-  equality, `a3`'s and `b10`'s continuation taking it as a premise.
+  `Sc` pins the point's capacity (`sp + 0x3c0` and `sp + 0xa8` hold `|pt|`, the buffer `eBuf _ |pt|`): `SumcheckC`'s
+  `Ok` post pins it to the point's length, which is `|pt|` (`sumcheck_length`).
 
   ## Main definitions
 
@@ -502,8 +501,8 @@ theorem a3 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m
     {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E} {ti : Model.TState} {vp : Word}
     {vc : Nat} {eqp : Word}
     (h : Eqs env l t bs live0 R0 m0 τ0 live regs m bL wb w b sh ct tc Ly vs pt ti vp vc eqp)
-    (hk : ∀ live' regs' m' xs cl ts, (m'.getMem (spOf R0 + 0x3c0#64) = BitVec.ofNat 64 pt.length →
-      Sc env l t bs live0 R0 m0 τ0 live' regs' m' bL wb w b sh ct tc Ly vs pt ti ti.sponge.sample.1 xs cl ts) →
+    (hk : ∀ live' regs' m' xs cl ts,
+      Sc env l t bs live0 R0 m0 τ0 live' regs' m' bL wb w b sh ct tc Ly vs pt ti ti.sponge.sample.1 xs cl ts →
       Run p i Q ret top rest m0 1532 regs' m')
     (hx : ∀ live' regs' m', ErrL env l t live0 R0 m0 τ0 live' regs' m' bc 2355 bL wb w →
       Run p i Q ret top rest m0 4710 regs' m') :
@@ -680,15 +679,14 @@ theorem a3 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m
     simp only [GenF.Layouts.ResultVecEE.tagOffset, BitVec.add_zero] at htag
     rw [htag, hx24] at hc
     exact hc rfl
-  · obtain ⟨bufs, hlp, -, hev, hcl, htr, hpr⟩ := hpost
+  · obtain ⟨bufs, hlp, -, hev, hcp, hcl, htr, hpr⟩ := hpost
     have hev' : EVecAtH m1 (spOf R0 + 0x3c0#64) (xs.map Model.limbs) bufs := by
       simpa [GenF.Layouts.VecEE.f0] using hev
-    refine hk lv' _ _ xs cl ts (fun hcap => ?_) hcd'
     have hcap' : m1.getMem (spOf R0 + 0x3c0#64) = BitVec.ofNat 64 pt.length := by
-      rwa [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
-          rw [V.frame_toNat (by decide), V.frame_toNat (by decide)]; omega)),
-        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
-          rw [V.frame_toNat (by decide), V.frame_toNat (by decide)]; omega))] at hcap
+      have hxl : xs.length = pt.length := by
+        have := TableSumcheck.sumcheck_length hsc; simpa using this
+      simpa [GenF.Layouts.VecEE.f0, GenF.Layouts.Vec.cap, hxl] using hcp
+    refine hk lv' _ _ xs cl ts ?_ hcd'
     exact V.sc_mk he1 hents1 hcomb1 h78 hA1 hτg hτ hf hA' hPR hlp hev' hcl htr hpr hsc
       ((Tactic.rf_get_x2 ..).trans V.sp_eq.symm) (Tactic.rf_get_x8 ..) (Tactic.rf_get_x16 ..)
       (Tactic.rf_get_x18 ..) (Tactic.rf_get_x22 ..) (Tactic.rf_get_x23 ..) (Tactic.rf_get_x24 ..)
@@ -711,8 +709,8 @@ theorem a3 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m
     omega
 
 /-- **Part B10** (labels 686 to 765): from `GInv` at the layer's head, the combiner sampled (`a1`), the claim and the
-equalities' buffer (`a2`), the equalities written (`eq0_eqs`), the `sumcheck` call (`a3`): to `Sc` at 766, given that
-the point's capacity at `sp + 0x3c0` is its length (which `SumcheckC` leaves open), or to `ErrL` at 2355. -/
+equalities' buffer (`a2`), the equalities written (`eq0_eqs`), the `sumcheck` call (`a3`): to `Sc` at 766 (the point's
+capacity at `sp + 0x3c0` is its length, by `SumcheckC`'s pin), or to `ErrL` at 2355. -/
 theorem b10 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nD nP nA nS : Nat}
     (hD : DuplexC env p L.duplex.idx nD) (hnD : 0x5d0 + nD ≤ need)
     (hPE : Contracts.PolyEvalC env p L.polyEval.idx nP) (hnP : 0x5d0 + nP ≤ need)
@@ -720,8 +718,8 @@ theorem b10 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 
     (hSC : SumcheckC env p L.sumcheck.idx nS) (hnS : 0x5d0 + nS ≤ need) {bL wb : List Hole} {w : List E}
     {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E} {ti : Model.TState}
     (h : GInv env l t bs live0 R0 m0 τ0 live regs m bL wb w b sh ct tc Ly vs pt ti)
-    (hk : ∀ live' regs' m' xs cl ts, (m'.getMem (spOf R0 + 0x3c0#64) = BitVec.ofNat 64 pt.length →
-      Sc env l t bs live0 R0 m0 τ0 live' regs' m' bL wb w b sh ct tc Ly vs pt ti ti.sponge.sample.1 xs cl ts) →
+    (hk : ∀ live' regs' m' xs cl ts,
+      Sc env l t bs live0 R0 m0 τ0 live' regs' m' bL wb w b sh ct tc Ly vs pt ti ti.sponge.sample.1 xs cl ts →
       Run p i Q ret top rest m0 1532 regs' m')
     (hx : ∀ live' regs' m', ErrL env l t live0 R0 m0 τ0 live' regs' m' bc 2355 bL wb w →
       Run p i Q ret top rest m0 4710 regs' m') :
