@@ -1,0 +1,13 @@
+liveness.py ../../../Rv64mc/GenF/Tmpl/Verifier/VerifyStackedOpening/Closure1.lean --cuts ../../../Rv64mcFaithful/ProofF/Whir/Closure1/Cuts.lean $(cat liveness/closure1.args) 0:C0At 59:CLAt 149:CTAt
+label 0 C0At: regs x1 x2 x8 x9 x10 x11 x12 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27; slots ; not in the cut: none
+label 59 CLAt: regs x2 x8 x9 x18 x20 x21 x22; slots 0x8 0x10 0x18 0x20 0x28 0x30 0x38 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98 0xa0 0xa8 0xb0 0xb8; not in the cut: none
+label 149 CTAt: regs x2 x8 x10 x18 x19; slots 0x20 0x58 0x60 0x68 0x70 0x78 0x80 0x88 0x90 0x98 0xa0 0xa8 0xb0 0xb8; not in the cut: none
+gaps: 0
+rc=0
+
+liveness.py ... --frees deallocate
+label 0 C0At: constant-size frees none; unattributed none; capacity not pinned: none
+label 59 CLAt: constant-size frees none; unattributed none; capacity not pinned: none
+label 149 CTAt: constant-size frees none; unattributed none; capacity not pinned: none
+free pins missing: 0
+rc=0

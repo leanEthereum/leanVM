@@ -25,6 +25,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.StackedOpening.Loop
+import Rv64mcFaithful.ProofF.Shared.Repr.Vec
 
 namespace Rv64mc.ProofF.StackedOpening
 
@@ -313,9 +314,6 @@ def blocks (M0 : MachineState) (sp vA v9 : Word) : List Hole :=
     (blkS M0 sp 0x260 0x268 4 ++ (blkS M0 sp 0xa0 0xd8 3 ++ (blkS M0 sp 0xd0 0xb8 3 ++
       (blkS M0 sp 0x1f0 0x1f8 4 ++ (blkG M0 sp ++ [])))))))
 
-theorem le_alignSize (s : Nat) : s ≤ alignSize s := by
-  unfold alignSize alignUp; have := Nat.div_add_mod (max s minSize + 8 - 1) 8; omega
-
 /-- **The drop region of `verify_stacked_opening`** (labels 1326 to 1449): from the frame's vectors, their blocks
 in use and distinct, the claims' length at most their capacity and their buffer's size in range, the run reaches
 the epilogue with every block freed, the allocator in memory with the blocks in use `fin`, the frame kept, `s1`
@@ -353,7 +351,7 @@ theorem drop_ok (F : Fx env p i L needD sp M0) {vA w9 : Word}
     rw [shl_80, BitVec.toNat_ofNat]; exact Nat.mod_eq_of_lt hcap
   have hsize : 80 * c.toNat ≤ bB.size := by
     show 80 * c.toNat ≤ alignSize ((c <<< 6) + (c <<< 4)).toNat
-    rw [hsz]; exact le_alignSize _
+    rw [hsz]; exact Rv64mc.ProofF.Shared.le_alignSize _
   have hstop : bB.stop = v9.toNat + bB.size := rfl
   have hkeepB : ∀ a : Word, bB.addr ≤ a.toNat → a.toNat < bB.stop → M1.getMem a = M0.getMem a :=
     fun a h1 h2 => (hkeep bB (List.mem_append_right _ (List.mem_append_left _ hBl)) a h1 h2).trans

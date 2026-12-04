@@ -1,0 +1,5 @@
+fuzz_nv.py 2500 7 --stated /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/nv_stated.json
+NovelEvalC at 8001dae0, 2500 cases, seed 7, kinds ok,short,w0,c0,pow,frag,place, mutations -, bound off
+cut visits: nv-n0 held 2500, nv-n1 held 6097, nv-n2 held 26615, nv-n3 held 26615, nv-n4 held 4889, nv-n5 held 2265, nv-n6 held 19624, nv-n7 held 1780
+summary: NovelEvalC 2500 cases, 0 failures; c0 halt 13, c0 ret 306, frag halt 50, frag ret 319, ok halt 44, ok ret 345, place halt 38, place ret 357, pow halt 39, pow ret 298, short halt 358, w0 halt 178, w0 ret 155
+rc=0

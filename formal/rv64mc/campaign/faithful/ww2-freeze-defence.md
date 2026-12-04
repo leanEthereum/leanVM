@@ -373,6 +373,263 @@ The round-2 review (`review-ww2-statements.md`, "Round 2") found every round-1 i
 - W1's contracts with `ErrWordOk` (`fuzz_whir.py`): `run_ww2_fuzz_whir_config_3111.log` (`config 3000 3111`) 3000 cases, 0 failures, 2445 `Err` returns; `run_ww2_fuzz_whir_queries_3111.log` (`queries 3000 3111`) 3000 cases, 0 failures, 805 `Err` returns. With `--mutate config-err-word` (600 cases, seed 3112): `DeriveConfigC` 504 failures, `SampleQueriesC` 129 failures, every `Err` return caught.
 - `lake build Rv64mcFaithful` rc 0 (W1's `DeriveConfig`, `SampleQueries` and their images, `FailNone`, `Parts`, `PA2`; `FailNone`'s and `a2_proof`'s axiom pins pass).
 
+## 12. Round 4: two ghost relations the budget stops need (a cut change; `VsoC` unchanged)
+
+The parts' first worker found that `A18Goal` cannot reach `Stops` at `GluedEvalC`'s stop on a `Queries` claim, and checking it showed a wider gap. Both are fixed in `Cuts.lean` only: `Contract.lean` (`VsoPre`, `vsoRun`, `vsoFail`, `VsoPost`, `vsoP`, `VsoC`) is unchanged, and so are `Parts.lean`'s goals but for the cut predicates they name.
+
+**G1, `|alphas|` against the config.** Every cut budget after the rounds is written in `μ = X.logN - |al|` (`readsP`, `freadsP`, `c15P`, `Sub`'s `commonP`, the per-query terms), while `vsoP`'s level terms use `muOf X.logN cfg ℓ = logN - (aBefore cfg ℓ + foldOf cfg ℓ)`. No cut related the two, so at an allocation or callee stop from C5 or C11 on, `δ + request ≤ vsoP` (what turns the allocator's failure into `¬ Room X.τ vsoP`) did not follow from the cut. Now:
+- `C2At`: `s.alphas.length = aBefore cfg ℓ`;
+- `C3At` and `RoundIn` (so C3a to C3c): `al.length = aBefore cfg ℓ + j`;
+- `C4At`, `Sub` (C5, C11), `NF` (C6 to C8), `Gl` (C9, C10), `C10aAt`, `FN` (C12 to C14), `Term` (C15, C16): `al.length = aBefore cfg ℓ + foldOf cfg ℓ`.
+True by construction: level 0 starts with `[]` and `aBefore 0 = 0`; each round appends one alpha; C10a hands `al` on as the next level's `s.alphas`, and `aBefore (ℓ + 1) = aBefore ℓ + f`.
+
+**G2, a `Queries` claim's evaluation against `vsoP`.** At C15, `GluedEvalC` may stop without room for `gluedP g x = subspaceP ml (min |qs| |qw|)` (where `ml = |x|`); `Stops` then needs `c15P + gluedP ≤ vsoP`, and `vsoP`'s `finalP` holds `Σ subspaceP` over `prevOf ℓ`, but no cut said that the claim's `(ml, |qs|)` is an earlier level's `(muOf k, q_k)`. `Lv`'s glued conjunct is now `∀ g ∈ glued, GluedFits X cfg ℓ alphas g`, with `GluedFits` the round-3 `fold_start ≤ |alphas|` and: a `Queries` weight has some `k < ℓ + 1` with `k + 1 < L`, `ml = muOf X.logN cfg k` and `|qs| = q_k`. The bound is `k < ℓ + 1` because `Gl` at C10 and `C10aAt` state `Lv` at level `ℓ` with level `ℓ`'s claim already pushed; `k + 1 < L` makes it `k < ℓ` at the final level, which is `prevOf ℓ` membership, and `subspaceP` grows with `q` (so `min |qs| |qw| ≤ q_k` suffices). True: `glued'` pushes `ml = μ = X.logN - |al|`, which is `muOf ℓ` by G1, and `R.queries`, of length `q_ℓ` by `sample_queries`. The worker's other point, that `vsoFail ↔ gluedSumFail` fails for a `Queries` weight, is not a gap: that stop is `¬ Room` only, which is `Stops`' other disjunct.
+
+**Kept proofs.** `PA2.lean` threads C2's new conjunct into C3's (`c3_of` takes `hAl`; `hG`'s type is now `GluedFits`); `PA19.lean` (A19Mle) builds unchanged (`Term`'s new last conjunct is cleared by its pattern); A21 and A22 (`PDrops.lean`, finished meanwhile, committed after this change) build against the new cuts. A3 to A6 (in progress) take the new conjuncts; A18, the part that found the gap, and A1 were held until this round settles.
+
+**Why rounds 1 to 3 and the fuzz missed it.** Both are ghost relations among the cut's own parameters (`al`, `glued`, `cfg`) that no instruction reads and no Model step needs: they matter only to the budget arithmetic at a stop site, where `Stops`' disjunct `¬ Room X.τ vsoP` must follow from the cut's facts. Rule 17's liveness asks only that every live machine word be stated; the twins check only that what is stated is true at every visit (truth, not sufficiency); and the fuzz's stop check tests the contract's `vsoP` against the image's real peak, which is right, never whether a cut's own `δ` relates to `vsoP` through stated facts. The reviews checked each goal's `Ok` path and refuted stubs against the listing, and the budgets at the cuts, but not the derivation from each cut to each stop site's disjunct.
+
+**Proposed WFcommon addition** (one line, under the cut-review rules): "For every stop site a part can reach, check that the `Stops` disjunct (`¬ Room` at the contract's peak, or the panic) is derivable from the facts its cut states, not only true at the image: write the site's `δ + request ≤ P` (or `Fail`) chain in the defence."
+
+**Twins and mutations.** `whir2_cuts.py`: `al_eq` checks G1 at C2, C3, `RoundIn`, C4, `Sub`, `NF`, `Gl`, C10a, `FN`, `Term` against the Model's record (`|alphas|` there, `aBefore` from the config); `glued_fits` checks G2 in `lv` at every cut. Mutations: `w2-c4-al-off` (C4 expects `aBefore + f + 1`) and `w2-glued-k-strict` (`k < ℓ`, refuted where level `ℓ`'s claim is in `glued`: C10, C10a).
+
+**The budget mode.** `fuzz_vso.py --kinds stopsite` runs each case twice. A probe run takes every free hole at the entry but a large top gap and records the heap's top at every cut visit and its peak so far; the case then picks a C5, C11 or C15 visit and a top gap between the peak at that visit and the next higher peak, so the second run stops without room in the part after it. The summary names, for each halt, the last cut visited and the function in flight (`stop after <cut>, in <module>`). `VsoC`'s stop allows a halt only where `Room` fails for `vsoP`. A C15 target never has a window: after C15 the heap's top stays below its earlier peak (on `chain1000-rate3`, `hash-slices-rate1` and `fibonacci-rate4`, by 2 to 2.6 KB), because first fit reuses the blocks the sumcheck freed, so no entry layout of these fixtures stops at `GluedEvalC`. The proof must still cover that stop, so its arithmetic is checked as stated, by a new twin `stop_budget` at every C5, C11 and C15 visit, using only the cut's facts: `μ = logN - |al|` is the level's (G1), `readsP` (C5) and `freadsP` (C11) are at most `vsoP`, and for each `Queries` claim the `k` that `GluedFits` names is below `ℓ` (`prevOf`) and `c15P + subspaceP (muOf k) q_k ≤ vsoP` (G2). This is the chain A18 will write.
+
+**Evidence.** All logs in `contract-fuzz/`.
+- `run_ww2_fuzz_vso_4113.log`: the main fuzz, 720 cases over all kinds, 0 failures; the new twins (`al_eq`, `glued_fits`, `stop_budget`) held at every visit, `stop_budget` at 630 C5, 257 C11 and 162 (C15, `Queries` claim) visits.
+- `run_ww2_fuzz_vso_stopsite_4114.log`: the budget mode, 96 cases over the 12 honest fixtures, 0 failures; all 96 halt without room in a callee, after C5 (52), C11 (7), within C11's final level after C14 (35) and after C7 (2), each allowed by `VsoC`'s stop.
+- `run_ww2_fuzz_vso_mut_w2-c4-al-off_4115.log` and `run_ww2_fuzz_vso_mut_w2-glued-k-strict_4115.log`: 24 of 24 cases caught each, at C4 and at C10 and C10a.
+- `run_ww2_capture_cuts_4116.log` and `run_ww2_live_4116.log`: every cut on 4 fixtures, 976 calls, 0 failures; rule 17 liveness rc 0 (G1 and G2 state no machine word, so the stated sets are unchanged).
+- `lake build Rv64mcFaithful` rc 0, and `PA2`, `PA19`, `PDrops` rc 0 against the new `Cuts.lean`.
+
+## 13. Round 5: R4-1 to R4-3, and every stop and growth site
+
+Round 4 did not freeze (`review-ww2-statements.md`, "Round 4"). The sweep there found three more relations of G1's class; this round states them and, as asked, sweeps every stop, allocation and growth site of all 22 parts itself (the table below, which round 5 checks). `Contract.lean` is unchanged (`VsoPre`, `vsoRun`, `vsoFail`, `VsoPost`, `vsoP`, `VsoC`); `Cuts.lean` changes as follows.
+
+**R4-1, R4-2 (`NF`, `FN`).** `NF` states `R.queries.length = cfg.queries.getD ℓ 0`, `R.high.length = foldOf cfg ℓ`, `R.words.length = R.queries.length` and `∀ w ∈ R.words, w.length = leafWordsOf ℓ (foldOf cfg ℓ)`. `FN` states the same three for `F.queries` and `F.words`. All are the callees' posts in A8 and A15: `sample_queries` returns `count` queries, `next_scalars(f)` returns `f` scalars, and `TM.merkle` returns one leaf per query (`paths.map leafIndex = queries`), each of `leafWords` words (its `leaf.length == leafWords` test). `|words| = |queries|` is one more than the review listed. The query loops read row `k` for every `k < |queries|`, so they need it.
+
+**R4-3 (the growth).**
+- `baseP n` drops the growth constants. `prefixP` uses `baseP cs.length`, and `grownP na ng := collectP na + growGluedP ng` is the growth spent so far.
+- `Lv`'s `Hp` bound is `δ + grownP (|alphas| + ga) |glued|`, for the cut's own `alphas` and `glued`. So each cut's `δ` is its old `δ` less the growth constants, and every push charges exactly its buffer.
+- `LcAt` states each capacity as a function of its length: `alphas`' is `collectCap (|alphas| + ga)` and `glued`'s is `collectCap |glued|`. Both start empty with capacity `0`, and `grow_one` goes `4`, then doubles, which is `collectCaps`.
+- Every cut from C2 on states `s.glued.length = 2 * ℓ`, at the same places as G1's conjunct. `Gl` and `C10aAt` push one or two more onto `s.glued`.
+- `vsoP` keeps its constants as the bound. In `PA2.lean`, `grownP_le` gives `grownP na ng ≤ collectP Σ folds + growGluedP (2 (L - 1))` from `na ≤ Σ folds` and `ng ≤ 2 (L - 1)`, through `collectP_mono`, `growGluedP_mono` (`collectCaps_sublist`) and `aBefore_le_sum`.
+
+**A finding of this sweep: `alphas`' growth sits before C3c, not in A6.** At label 545 the code compares `|alphas|` with its capacity and, if they are equal, jumps to 586 to 589 (`grow_one`, s27), which return to 546 = C3c. Only from 546 on does it write the alpha and bump the length. So the grow is A5's, and at C3c `alphas` has its old length but its new capacity. The twin's capacity check failed there (capacity 16 at `|alphas|` 8, 8 at 4, 4 at 0) before this fix. The fix is an optional `ga : Nat := 0` on `LcAt`, `Lv` and `RoundIn`, and `C3cAt` passes `RoundIn … 1`. At C3c the capacity is `collectCap (|al| + 1)` and the growth charged is `grownP (|al| + 1) |glued|`. A6 then pushes into room that already exists. Every other cut keeps `ga = 0` by default, so no other statement's text changes.
+
+**Re-proved.**
+- `PA2.lean`: `a2_budget` and `a2_stop` take `na ≤ Σ folds` and `ng ≤ 2 (L - 1)` and charge `grownP`. `c3_of` threads `s.glued.length = 2 ℓ` and the `grownP` term. The build is rc 0, with the axiom pin unchanged.
+- `PA19.lean` and `PDrops.lean`: build rc 0 unchanged.
+- `Lemmas.lean`: the three `LcAt` destructurings take the two capacity words, carried by the frame (`(hd _ _ (by decide)).trans`). One is in `lvParts_keep`, committed; the other two are in W's uncommitted `mAt_of` and `lvParts_keepT`.
+- `PA3.lean` (A3, finished by W against round 4, unbuilt): it destructures `C3At`, `Lv` and `LcAt`, so it needs the refit. W refits it when released. It is not in this commit.
+
+**The table.** Notation:
+- `G = grownP (|al| + ga) |glued|` is the cut's growth term and `V = vsoP`.
+- "ok" is a call that cannot stop: `clmul`, `duplex`, `deallocate`, `mul`, `dot`. None of them allocates, and their contracts have no stop.
+- A stop's disjunct is either `¬ Room τ V` or `vsoFail`. `¬ Room τ V` follows from the allocator's or callee's failure at `τ + δ + G` once `δ + G + request ≤ V`. `vsoFail` follows from the callee's `Fail` through the cut's `PRest` (rule 18; `FailNone.lean` for the steps before).
+- A hand-over is the next cut's `Hp` (`hi' ≤ τ + δ' + G'`) and its new conjuncts.
+
+| part | site (label: callee) | what the stop or the next cut needs | the stated facts that give it |
+| --- | --- | --- | --- |
+| A1 | 31: `alloc` (values, `16 n`) | `allocP (16 n) ≤ V`; the halt at 2078 is `¬ Room` | `V`'s first term; `16 n < 2^63` from `VsoPre` |
+| A1 | 129, 134 to 1309: `rounds`' `with_capacity(f_0)` guards on `x27 = folds[0]` (loaded at 126): `f >> 59 = 0`, `0x7ff..f8 ≥ 32 f` | unreachable | `foldOf_mem` at level 0 (`1 ≤ f_0 ≤ 6`), after `derive_config`'s post at 96; the level-0 twin of 1286 to 1299 (round 6, N1) |
+| A1 | 80: `powers n`; 96: `derive_config` | `allocP (16 n) + powersP n ≤ V`; `+ 256` (W1's `configP ≤ 256`); `Err` to `XC` | `baseP n`; `DeriveConfigC`'s post (`ErrWordOk`, round 3) |
+| A1 | 59, 72, 89: ok; XS (n > 512) | `Res` via `TM.require` | `XSAt` (frozen) |
+| A1 | hand-over to C2 at level 0 | `hi ≤ τ + baseP n + grownP 0 0`; `|alphas| = 0 = aBefore 0`, `|glued| = 0`, both capacities `0 = collectCap 0`; `GluedFits` vacuous | `Vec::new()` for both; the allocations so far are `baseP n` |
+| A2 | 156: `alloc` (rounds, `32 f`) | `prefixP ℓ + G + allocP (32 f) ≤ V`; the halt is `¬ Room` | `a2_budget` with `|al| = aBefore ℓ ≤ Σ folds` (G1) and `|glued| = 2ℓ ≤ 2 (L - 1)` (`LvOk`'s `ℓ < L`) |
+| A2 | hand-over to C3(0) | `roundP 0 = prefixP + allocP (32 f)`; `|al| = aBefore + 0`, `|glued| = 2ℓ`, capacities untouched | `c3_of` (built) |
+| A3 | 308: `next_scalars(4)` | `roundP j + G + collectP 4 = roundP (j+1) + G ≤ V`; `Err` to `M` (1311, 1313) | `j < f` (C3), the growth bound as A2; `nextScalarsFail` to `vsoFail` |
+| A3 | 340: `grind_check`; 354, 365: `duplex` | `grindCheck`'s `Fail` to `vsoFail`; no allocation | `PRest` (round 3's `grindCheck_none_of_fail`) |
+| A3 | hand-over to C3a | `roundP (j+1) + G` (the table's buffer); `ga = 0` | as C3 |
+| A4 | 372 to 461: `clmul` (9) | ok | none |
+| A5 | 528 to 540: `clmul`; 588: `grow_one` (alphas), when `|al| = collectCap |al|` | request `alignSize (16 collectCap (|al|+1)) = collectP (|al|+1) - collectP |al|`; stop: `roundP (j+1) + grownP (|al|+1) (2ℓ) ≤ V`; hand-over to C3c: `hi' ≤ τ + roundP (j+1) + grownP (|al|+1) (2ℓ)`, capacity `collectCap (|al|+1)` | `LcAt`'s capacity `collectCap |al|`; `|al| + 1 = aBefore + j + 1 ≤ Σ folds` (`j < f`); `foldsSum_le` (`L ≤ Σ folds ≤ logN ≤ 30`) for `collectCap`'s side conditions and the word-to-`Nat` reading of the test at 545; `GrowSpecT`'s `PostRel`; when `|al| < collectCap |al|` no call and `collectCap |al| = collectCap (|al|+1)` |
+| A6 | 552 to 555: the push; 592: `grow_one` (rounds) | unreachable: `|rs| = j < f` = capacity | `RdAt` (capacity `f` in `0x290`), `rs.length = j` |
+| A6 | 581: `deallocate` (table) | ok | none |
+| A6 | hand-over to C3(j+1) or C4 | `|al'| = |al| + 1 = aBefore + (j + 1)`; capacity `collectCap |al'|`; `hi ≤ τ + roundP (j+1) + grownP |al'| (2ℓ)` | C3c's `ga = 1` facts; the push writes in bounds (`|al| < collectCap (|al|+1)`) |
+| A7 | 188: `Subspace::new` roots, 200: `alloc`, 213: `inv` | `roundP f + G + subspaceP μ 0 ≤ prefixP + commonP + G ≤ V`, `μ = logN - |al| = muOf ℓ` | G1 at C4 (`|al| = aBefore + f`); `commonP`'s terms; `Subspace::new` total (m9) |
+| A7 | hand-over to C5 or C11 | `prefixP + commonP f (logN - |al|)` | as C4 |
+| A8 | 624: `next_scalars(2)`; 647: `next_scalars(f)`; 659: `read_ood μ`; 672: `grind_check`; 687: `sample_queries q`; 705: `duplex`; 714: `powers q`; 723: `merkle (leafWords, q)` | each running sum `≤ readsP + G ≤ prefixP + levelP + G ≤ V`; each `Err` to `D0`, `D3` or `M` through R19; each `Fail` to `vsoFail` | `μ = muOf ℓ` (G1); `f` (RF), `q` (`cfg.queries`), `leafWords` (`x18`, Sub); the growth bound; `stop_budget` C5 |
+| A8 | hand-over to C6 | R4-1, R4-2: `|queries| = q`, `|high| = f`, `|words| = |queries|`, rows of `leafWordsOf ℓ f` | `SampleQueriesC`, `NextScalarsC`, `MerkleC`'s posts |
+| A9 | C6 to C7(0) or C8 | with no queries, straight to C8: `readsP = prefixP + levelP` when `q = 0` | `|queries| = q` (R4-1) |
+| A9 | 818: `at`; 826: `novel_eval(&high, &what)`; 864: `lanes_of(row_k)`; 870: `fold_row`; clmuls | `readsP + (k+1) queryNFP + G ≤ readsP + q queryNFP + G ≤ V`; `novelP |high| |what| = novelP f (rootsLen μ)`; `lanesP row_k = lanesBP f`; `fold_row`'s `Fail` to `vsoFail` | `k < |queries| = q` (C7, R4-1); `|high| = f`, `|row_k| = leafWordsOf ℓ f` with `k < |words|` (R4-2); `|what| = rootsLen μ` (`sub.at`); `stop_budget` C7 |
+| A10 | 912: `deallocate` (what); clmuls | ok; hand-over to C7(k+1) or, at `k + 1 = |queries| = q`, C8: `readsP + q queryNFP = prefixP + levelP` | R4-1 |
+| A11 | 927: `deallocate` (words); clmuls; 1303: `grow_one` (glued), when `2ℓ = collectCap (2ℓ)` | stop: `prefixP + levelP + grownP |al| (2ℓ+1) ≤ V`; hand-over to C9: `hi' ≤ τ + prefixP + levelP + grownP |al| (2ℓ+1)`, capacity `collectCap (2ℓ+1)`, `GluedFits` of the OOD claim (`fold_start = |al|`) | `LcAt`'s capacity; `2ℓ + 1 ≤ 2 (L - 1)` from `ℓ ≠ L - 1`; `foldsSum_le` (`L ≤ Σ folds ≤ logN ≤ 30`) for `collectCap`'s side conditions and the word-to-`Nat` reading of the test at 956; `GrowSpecT`; `stop_budget` C8; hand-over: `Gl`'s `|R.queries| = q_ℓ` from `NF` (round 6, R5-1) |
+| A12 | clmuls; 1307: `grow_one` (glued) | as A11 with `2ℓ + 2`; hand-over to C10: `GluedFits` of the queries claim: `k = ℓ`, `ℓ + 1 < L`, `ml = μ = muOf ℓ`, `|qs| = q_ℓ` | G1; `|R.queries| = q_ℓ` from C9's `Gl` (round 6, R5-1; `Gl` gets it from `NF` at A11); `foldsSum_le` for `collectCap`'s side conditions and the word-to-`Nat` reading of the test at 1047; `stop_budget` C9 |
+| A13 | 1145 to 1190: `deallocate` (5) | ok; frees keep `hi`'s bound | none |
+| A14 | 1299 to 1309: `capacity_overflow` | unreachable: `32 f_{ℓ+1} < 2^63` | `derive_config`'s fold bound (`LvOk`) |
+| A14 | hand-over to C2(ℓ+1) | `prefixP (ℓ+1) = prefixP ℓ + levelP ℓ`; `|al| = aBefore (ℓ+1)`; `|glued'| = 2ℓ + 2`; capacities carried; `GluedFits` from `k < ℓ + 1` to `k < ℓ + 2` | `aBefore (ℓ+1) = aBefore ℓ + f` (`ℓ < L`); `GluedFits.mono` (W's, in `Lemmas.lean`) |
+| A15 | 1472: `next_scalars(2^μ + f)`; 1483: `grind_check`; 1698: `sample_queries q`; 1713: `merkle` | each running sum `≤ freadsP + G ≤ V`; `Err` to `D3`, `D1`, `D2`; `Fail` to `vsoFail` | G1; `stop_budget` C11 |
+| A15 | hand-over to C12 | `|folded| = 2^μ + f` (round 3), R4-1, R4-2 for `F` | the callees' posts |
+| A16 | 1743: `lanes_of(row_k)`; 1749: `fold_row`; 1756: `at`; 1763: `novel_eval(&folded, &what)`; 1773, 1800: `deallocate` | `freadsP + (k+1) queryFP + G ≤ freadsP + q queryFP + G ≤ V`; `lanesP row_k = lanesBP f`; `novelP |folded| |what| = novelP (2^μ + f) (rootsLen μ)`; a failed check to `D1`, `D2` | `k < |queries| = q` (R4-1); rows (R4-2); `|folded| = 2^μ + f`; `stop_budget` C13 |
+| A16 | hand-over to C13(k+1), C14; unchecked C12 to C14 | `freadsP + q queryFP` at `k + 1 = q` | R4-1 |
+| A17 | 1809: `vec![None; μ]`; 1819: `sumcheck`; 1861, 1878: `concat`; 1884: closure 1; 1840, 1894: `deallocate` | the running sum `≤ c15P + G ≤ V`; `sumcheck`'s `Fail` to `vsoFail`, its `Err` and unchecked to `D1`, `D2` | `μ = logN - |al|`, `|al| + μ = a + μ` of `finalP` (G1) |
+| A18 | 1915: `evaluate` per claim; 1924: `mul` | `Ood`: no allocation; `Queries`: `c15P + subspaceP ml (min |qs| |qw|) + G ≤ c15P + subspaceP (muOf k) q_k + G ≤ V` (one evaluation live at a time); `Err` to `vsoFail` (`gluedSumFail`) | `GluedFits` (`k + 1 < L = ℓ + 1`, so `k ∈ prevOf ℓ`); `subspaceP` grows with `q`; `stop_budget` C15 |
+| A18 | hand-over to C16 | `c15P + Σ prevOf subspaceP` | the evaluations freed |
+| A19 | 1937: `multilinear_eval`; 1953 to 2045: `deallocate`, `mul`; 2054 to 2126: bounds panics | `+ multilinearEvalEP (2^μ) μ ≤ V`; panics unreachable | `|folded| = 2^μ + f`, `|tail| = μ` (Term, round 3) |
+| A21, A22 | 1321 to 1593: `deallocate` only | ok | none |
+| A20 (R19, R21) | 1311 to 1325, 1488 to 1555: `deallocate` | ok | none |
+
+`stop_budget` (the twin) checks each row marked with it at every visit, from these facts only: C3b (A5's grow), C5, C7 (per query), C8 and C9 (the glued grows), C11, C13 (per check) and C15.
+
+**Twins and mutations.**
+- `whir2_cuts.py` gains `lc`'s capacity checks (with `ga`), `lv`'s `Hp` with `grown`, `prefix` without the constants, `gl_len` at every G1 site, `reads_len` in `nf` and `fn`, and the extended `stop_budget`.
+- There is one mutation per new conjunct: `w2-glued-len-off`, `w2-alphas-cap-off`, `w2-glued-cap-off`, `w2-nf-q-off`, `w2-nf-words-off`, `w2-nf-row-off`, `w2-nf-high-off`, `w2-fn-q-off`, `w2-fn-words-off` and `w2-fn-row-off`. `w2-hp-nogrow` drops `grownP` from `Hp`.
+
+**WFcommon line, with the reviewer's second clause:** "For every stop site a part can reach, check that the `Stops` disjunct (`¬ Room` at the contract's peak, or the panic) is derivable from the facts its cut states, not only true at the image: write the site's `δ + request ≤ P` (or `Fail`) chain in the defence; and check that each new cut conjunct is provable at every hand-over into that cut from the facts the previous cut states (a ghost the next cut pins must be pinned upstream too)."
+
+**Evidence.** All logs are in `contract-fuzz/`.
+- `run_ww2_fuzz_vso_5113.log`, the main fuzz: 720 cases over all kinds, 0 failures. Every new twin held at every visit. `stop_budget` held at 4702 C3b, 688 C5, 46300 C7 (per query), 612 C8, 612 C9, 268 C11, 4713 C13 (per check) and 178 C15 visits with a `Queries` claim.
+- `run_ww2_fuzz_vso_stopsite_5114.log`, the budget mode: 96 cases, 96 no-room halts, 0 failures.
+- `run_ww2_fuzz_vso_mut_*_5115.log`, the mutations. Each was run on 16 cases (kinds `unchecked`, `ground`) over the multi-level fixtures.
+  - `w2-glued-len-off`, `w2-alphas-cap-off` and `w2-glued-cap-off` were caught in 16 of 16 cases, at C2.
+  - The four `w2-nf-*` and three `w2-fn-*` mutations were each caught in 7 of 16 cases, at C6 or C12. Those 7 are every case that reaches those cuts; the `ground` cases end with `Err 3` before them.
+  - `w2-hp-nogrow` was caught in 0 of 16. Dropping `grownP` from `Hp` is never refuted on real runs, because the other budget terms charge every buffer without crediting frees, and that slack covers the growth at every cut. The term is there for the proof: without it, the hand-over after a grow (A5, A11, A12) and the stop at the grow cannot be derived, as the table shows. No run can tell the difference.
+- `run_ww2_capture_cuts_5116.log` and `run_ww2_live_5116.log`: every cut on 4 fixtures, 976 calls, 0 failures. Rule 17 liveness rc 0; the capacity words were already stated inside `VecAtH`.
+- `lake build Rv64mcFaithful`: every module built, except W's uncommitted `PA3.lean`, which awaits its refit and is not in this commit. `PA2`, `PA19` and `PDrops` are rc 0 (`PA2`'s axiom pin is unchanged).
+
+## 14. Round 6: R5-1, the bound-carrying twin, N1, N2, N4
+
+Round 5 did not freeze (`review-ww2-r5.md`): one blocking finding, R5-1, and four notes. `Contract.lean` is unchanged.
+
+**R5-1 (`Gl`).** C10's `Lv` asks `GluedFits` of the queries claim, whose last clause is `R.queries.length = cfg.queries.getD ℓ 0`. Only `NF` (C6 to C8) stated it, so the hand-over from C9 (A12) could not derive it. `Gl` (C9 and C10) now ends with `∧ R.queries.length = cfg.queries.getD ℓ 0`. A11 gets it from `NF`, since `R` does not change from C8 to C9, and A12 carries it from C9's `Gl` to C10's `GluedFits`. The table's A11 and A12 rows say so. No proof destructures `Gl` yet. The twin checks the conjunct in `gl`, and its mutation is `w2-gl-q-off`.
+
+**N3 (the bound-carrying twin).** `contracts/common.py`'s `bound_cut`, with `capture.py`'s `Cap.bound_charge`, is written for any track whose cuts state a heap budget. A cut's ordinary check holds the real top to the stated bound, so a budget too small to cover what the path spent still passes wherever the run had slack. That is how `w2-hp-nogrow` escaped. This mode follows the proof's bound instead:
+- At a cut, the stated `top = τ + δ` is recorded for the cut's frame.
+- Each call that returns to that frame adds a charge: the larger of its observed rise above the top at its entry and the blocks it allocated and still holds. So an allocation is charged its block, a `grow_one` its new buffer, and a callee its returned buffers.
+- At the frame's next cut, the recorded `top` plus the charges must be at most that cut's stated `top`. The bound then restarts from there.
+
+The proofs credit no reuse of freed memory, so the charges are what they spend. A track switches the mode on with `cap.bound = {}` and calls `bound_cut` from its `Hp` check. `whir2_cuts.hp` does so, and `fuzz_vso.py --bound` turns it on.
+
+**N1.** The A1 row no longer credits the guards at 129 and 134 to `VsoPre`. They are `rounds`' `with_capacity(f_0)` guards on `x27 = folds[0]`, refuted by `foldOf_mem` at level 0. That is a row of its own now.
+
+**N2.** `PA2.lean`'s `foldsSum_le (h : LvOk X cfg ℓ) : cfg.folds.length ≤ cfg.folds.sum ∧ cfg.folds.sum ≤ X.logN ∧ X.logN ≤ 30` comes from `Model.ladder_facts`. The A5, A11 and A12 rows cite it for `collectCap`'s side conditions and for the word-to-`Nat` readings of the tests at 545, 956 and 1047.
+
+**N4.** Every `lake build` result in this document needs the generated, gitignored `Rv64mc/GenF/` (and `Rv64mc/Gen/`) sources. In a clean checkout, run `scripts/regen.sh` and `scripts/type-layouts.sh` (each also with `--legacy`) first, as the rv64mc `README.md` says.
+
+**Evidence.** All logs are in `contract-fuzz/`.
+- `run_ww2_fuzz_vso_6113.log`, the main fuzz with `--bound`: 720 cases over all kinds, 0 failures. Every cut's ordinary checks held, and so did every bound-carrying check, for every pair of consecutive `Hp` cuts the runs took (the log lists the counts, e.g. 4831 `C3b>C3c`, 626 `C8>C9`, 626 `C9>C10`, 47308 `C7>C7a`). `stop_budget` held at 4831 C3b, 701 C5, 47319 C7, 626 C8, 626 C9, 281 C11, 4707 C13 and 142 C15 visits with a `Queries` claim.
+- `run_ww2_fuzz_vso_stopsite_6114.log`, the budget mode with `--bound`: 96 cases, 0 failures.
+- `run_ww2_fuzz_vso_mut_*_6115.log`, the mutations with `--bound`, each on 16 cases (kinds `unchecked`, `ground`):
+  - `w2-hp-nogrow` is now caught in 12 of 16 cases: at C3c after `alphas`' first grow (`C3b`'s bound plus 64 charged is 64 above `C3c`'s), and in 8 of them also at C9 after `glued`'s grow (320 above). The other 4 are `ground` cases that end with `Err 3` before any C3c. Without `--bound`, round 5's `run_ww2_fuzz_vso_mut_w2-hp-nogrow_5115.log` caught it in 0 of 16.
+  - `w2-gl-q-off` was caught in 8 of 16, at C9 and C10. Those are the cases that reach C9.
+  - `w2-glued-len-off`, `w2-alphas-cap-off` and `w2-glued-cap-off` were caught in 16 of 16. The `w2-nf-*` and `w2-fn-*` mutations were caught in 8 of 16, every case reaching C6 or C12.
+- `run_ww2_capture_cuts_6116.log` and `run_ww2_live_6116.log`: every cut on 4 fixtures, 976 calls, 0 failures, and rule 17 liveness rc 0.
+- `lake build` of `PA2`, `PA3`, `PA19` and `PDrops` is rc 0. `PA3.lean` (A3, N's refit to round 5) and N's `Lemmas.lean` additions go in the commit after this one. The full `lake build Rv64mcFaithful` fails only on `PA1.lean`, the A1 worker's untracked file in progress (it still has a `sorry`). That file is not committed.
+
+## 15. After the freeze: N6-1, the twin charges what the proofs charge
+
+Round 6 froze the statements (`review-ww2-r6.md`). Its note N6-1 asked the bound-carrying twin to charge what the proofs spend, not what the run spent. No statement changes.
+
+**What the twin charges now.** `Cap.charge_at_entry` fixes the charge when a call into a followed frame starts, and `Cap.bound_charge` adds it on return:
+- **A callee with a contract** (any in `capture.CONTRACTS`, checked in this run or not) is charged its `D`, from the first contract whose `Pre` holds at entry.
+- **A callee whose Lean contract has no Python twin** is charged its stand-in from `common.CHARGES`:
+  - the allocator: `alignSize` of the request;
+  - `grow_one`: `alignSize (sz · max (2 cap) 4)`, from `GrowOneSpecT`, for each of the image's eight templates;
+  - `powers`: `powersP count`;
+  - `deallocate`, `clmul`, `K::inv` and `multilinear_eval::<E>`: none.
+- **A callee with neither** falls back to its observed drift (the top's rise or the blocks it still holds, the larger). The log tallies, per callee, how it was charged.
+- **A charge below the call's observed drift is an error**, so a wrong `D` or stand-in fails the run.
+
+The in-place `grow_one` the review named is now charged its whole new buffer. In W2's runs no callee falls back.
+
+**WFcommon.** Section 6 gains a pitfall line that points every track to the mode: call `bound_cut` from its `Hp` twin, add `CHARGES` stand-ins where needed, and keep a mutation that drops a charged term.
+
+**Evidence** (`contract-fuzz/`, all with `--bound`):
+- `run_ww2_fuzz_vso_7113.log`: 720 cases, 0 failures, 0 shadow or ABI errors. Every direct callee of `verify_stacked_opening` was charged by a contract's `D` (17 callees) or a stand-in (the other 8). None used the observed fallback.
+- `run_ww2_fuzz_vso_stopsite_7114.log`: 96 cases, 0 failures.
+- `run_ww2_fuzz_vso_mut_*_7115.log`, 16 cases each:
+  - `w2-hp-nogrow` was caught in 7 of 16, at C3c (64 above) and C9 (320 above). Those 7 are every case that reaches C3c; the 9 `ground` cases end with `Err 3` before it.
+  - `w2-gl-q-off` and the `w2-nf-*` and `w2-fn-*` mutations were caught in 7 of 16, the same cases.
+  - `w2-glued-len-off`, `w2-alphas-cap-off` and `w2-glued-cap-off` were caught in 16 of 16.
+
+## 16. After the freeze: the root at `a1`, and label 117 (the A1 worker's fragilities 1 and 2)
+
+No statement changes.
+
+**Fragility 1: where the root is read, and who states it.** The caller's 32-byte root buffer is at `a1`. Its pointer is saved at `sp + 0xe0` (label 17, A1). The slot is used three more times; I listed every access to it in the template:
+- **Label 717 (A8):** loads it into `x12` for `merkle` at 723, which reads the root of each non-final level.
+- **Label 1077 (A13):** loads it into `x14`, then writes `next_root`'s 32 bytes into the buffer (C10 to C10a).
+- **Label 1707 (A15):** loads it into `x12` for the final level's `merkle` at 1713.
+
+So the root is read outside A1, in A8 and A15. Every cut on the way already states it, so no amendment is needed:
+- **The pointer:** `VFr` states `M.getMem (X.at_ 0xe0) = X.regs .x11`, through `Args` and `ArgsE`.
+- **The bytes:** `LcAt`'s last conjunct is `DigestAtH M (X.regs .x11) root`, where `Lv` passes `root = s.currentRoot`. C10a's `Lv` passes `R.nextRoot`, which A13's write establishes.
+- **Every cut from C2 on** reaches both `LcAt` and `VFr` through `Lv`. I checked this mechanically over `Cuts.lean`'s definitions for C2 to C16, `RoundIn`, `Sub`, `NF`, `Gl`, `FN` and `Term`.
+- **Before C2:** the only cut is C0, A1's entry, where `VsoPre` gives the bytes. PA1's private `Dg` conjunct carries them inside A1 up to `c2_of`, which hands them to `LcAt`.
+- **The twin:** `lc` checks the root's bytes at `a1` at every cut, so the 6113 and 7113 runs held this fact at every visit.
+- **What A8, A13 and A15 must do:** they keep `LcAt`'s root across their callees. The callees' frames exclude `a1`'s 32 bytes because `VsoPre` states those bytes are apart from the transcript, the proof, the claims and the blocks in use. A13 replaces the root through its own store, framed by the same apartness.
+
+**Fragility 2: label 117.** Label 117 compares `|logInvRates|` with `|folds|` to take their minimum. Its `<` branch is refuted from a stated fact, not from the twin. `DeriveConfigC`'s post at label 96 gives `Model.deriveConfigRust X.logN X.rate = some cfg`. PA1's `cfg_facts` then proves, in Lean, `cfg.logInvRates.length = cfg.folds.length` (and `|queries| = |folds|`, `folds[0] = 6`) from `Model.deriveConfigRust_eq`, `Model.configOf` (the three lists are maps of one ladder) and `Model.ladder_facts`. From C2 on, `LvOk` restates the equalities.
+
+## 17. Round 7: four statement defects the proof workers found (a cut amendment)
+
+The queue-N worker stopped on A10, A11 and A12, and partway through A9, on defects in the frozen cuts. I confirmed each one against the Lean, then swept `Cuts.lean` for the third one's class. The queue-G worker found the fourth on A13. `Contract.lean` and `Parts.lean` are unchanged.
+
+**D7-1. False conjuncts in `ReadsAt` and `Gl`.**
+- Both stated `DigestAt M (X.at_ 0x48) (R.nextRoot.take 8)` and three more 8-byte pieces. `Rv64mc.DigestAt` requires `d.length = 32`, so each conjunct was false.
+- Consequence: `NF` (C6 to C8), C9 and C10 could never hold. A8 was unprovable, and A9 to A13 would have held only vacuously.
+- Fix: a new `RootWordsAt X M root`: `|root| = 32`, then four 8-byte `BytesAt` at `0x48`, `0x50`, `0x58`, `0x30`.
+- Why the twin passed it: it compared the four words but never checked `DigestAt`'s length conjunct, so it was not a faithful twin of the Lean. Its `root_words_at` now checks `|next_root| = 32`. Mutation: `w2-root-len-off`.
+
+**D7-2. C9's `x11` could not be derived.**
+- C9At states `r .x11 = logN - |al|` at label 976. The last write to `x11` is at 969, a load of `0x68`, which holds `|oodPoint|` (`ReadsAt`'s `SlotsVecH … (some 0x68) R.oodPoint`). No cut stated `|oodPoint| = logN - |al|`.
+- Fix: `NF` states `R.oodPoint.length = X.logN - al.length`. A8 proves it from `readOodRust`, since `TM.samples μ` returns `μ` elements, and A11 carries it to C9.
+- Mutation: `w2-nf-ood-off`.
+
+**D7-3. Capacities stated equal to lengths that no callee post gives.**
+- A callee's returned `Vec` is a `PVecAtH`/`VecAtH`, whose capacity is existential (`|xs| ≤ cap`). Several cuts stated such a capacity equal to the length. That is true at the image, which is why no twin could see it, but it cannot be derived.
+- The sweep found every case:
+
+  | where | the vector, its producer | the stated capacity |
+  | --- | --- | --- |
+  | `C7aAt` | `what`, `Subspace::at` (`AtPost`) | `0x300 = |what|` |
+  | `FN`, `C12At`, `C13At`, `C14At`, `Term` | the final queries, `sample_queries` (`QueriesPost`) | `x27 = |queries|` (and `BodyAtH` at `|queries|`) |
+  | `C12At`, `C14At` | the final words, `merkle` (`MerkleC`) | `x10 = |queries|`, `0x1e8 = |words|` |
+  | `Term` | `tail`, `sumcheck` (`SumcheckC`) | `x22 = μ` (and `BodyAtH` at `μ`) |
+
+- Fix: each gets an existential capacity tied to its register or slot:
+  - C7a: `∃ cw, 0x300 = cw ∧ BodyAtH 8 KEl M cw (x18) what`.
+  - `FN`: `∃ qc, x27 = qc ∧ BodyAtH 8 WEl M qc (x26) queries`.
+  - `Term`'s existential gains `qc tc`, with `x27 = qc` and `x22 = tc` and their `BodyAtH`.
+  - C12 states `x9 = |queries|`, `x22 = |words|` and `x10 = 0x1e8` (the words' capacity, which `FN` binds).
+  - C13 and C14 drop the `x27` equality. C14 drops `0x1e8 = |words|`.
+- The other capacity statements in `Cuts.lean` all come from inline allocations or exact grows. Those are `values` (`n`), `rounds` (`f`), the inverses' copy, `alphas` and `glued` (`collectCap`), and the config's fields; A1, A2, A3, A5 and A7 prove them.
+- Mutations: `w2-c7a-cap-below`, `w2-qc-below` and `w2-tc-below` read each vector at its capacity less one.
+
+**D7-4. `Gl` dropped two slots C10a reads.**
+- C10aAt states `ESl X M 0x8 0x28 R.oodValue` and `ESl X M 0x10 0x18 R.lambda` (the OOD value and the combination's `λ`, written at 693 and 731 to 733). `NF` states them, but `Gl`, the shared part of C9 and C10, did not, so A13 (C10 to C10a) could not carry them across the root copy and the frees.
+- Fix: `Gl` ends with the two `ESl` conjuncts. A11 and A12 take them from `NF`; A13 keeps them, since the root copy and the frees write no frame slot among `0x8` to `0x28`.
+- Mutation: `w2-gl-lam-off` (the twin's `gl` reads `λ` one word off).
+
+**The class, for WFcommon.** D7-2 and D7-3 are the second clause of the round-5 line, applied to callees: a cut conjunct about a value a callee produced (a length, a capacity, a register loaded from its result) must follow from that callee's post, not just hold at the image. A twin cannot see this, because the fact is true. The check is to trace each such conjunct to the post that gives it, as this sweep did for capacities.
+
+**Re-proved.** `PA19`'s `a19Mle_proof` destructures `Term`; its pattern takes `qc tc` and the moved conjuncts, and it builds. `Cuts`, `Lemmas`, `LemmasF`, `Parts`, `PA1`, `PA2`, `PA3` and `PDrops` build unchanged. Of the workers' parts, PA4, PA5, PA6, PA7, PA13 and PA14 build; PA9 (A9's first conjunct) needs a refit to `NF`'s new conjunct.
+
+**Evidence.**
+- `run_ww2_fuzz_vso_8113.log` (`fuzz_vso.py 720 8113 --jobs 24 --bound`, the main corpus): `summary: 720 cases, 0 failures`, the bound-carrying checks passing at every cut pair (C14 to C15 at 99 visits).
+- `run_ww2_capture_cuts_8116.log` (`W2STATED`, four runs): 976 calls checked, 0 failures, 0 cut failures. `run_ww2_live_8116.log`: every live word stated or dead on purpose, against the new C12 and C14 statements.
+- The mutations, each on its own log: `w2-root-len-off`, `w2-nf-ood-off`, `w2-c7a-cap-below`, `w2-qc-below` and `w2-gl-lam-off` (`--kinds unchecked,ground`, four fixtures, 16 cases, seed 8115) are caught, 4 failures each. `w2-tc-below` reads only at C15 and C16, which those kinds never reach (the 8115 run gave 0 failures and no C14 to C15 pair, so it was removed). It ran on the main corpus over all kinds instead, `run_ww2_fuzz_vso_mut_w2-tc-below_8117.log` (96 cases, seed 8117): caught, 8 failures, all at `Term: tail (capacity x22)`.
+
+**Review (`review-ww2-r7.md`): frozen, with one twin follow-up, T7-1.** Neither of the coordinator's two sweeps found a defect. The first checked every conjunct about a callee-produced value against that callee's frozen post. The second checked that every predicate's internal side conditions are satisfiable as instantiated. The one internal side condition the twin did not check was `KSliceAtH`'s third conjunct: a non-empty row's pointer starts a block in use whose size covers `8 |row|`. `words_at` now checks it for `ReadsAt`'s and `FN`'s words. Mutation `w2-row-ptr-off` looks each row up 8 bytes on. Evidence:
+- `run_ww2_fuzz_vso_8118.log` (720 cases, `--bound`, the main corpus): 0 failures.
+- `run_ww2_fuzz_vso_mut_w2-row-ptr-off_8119.log` (16 cases, `--kinds unchecked,ground`, four fixtures): caught, 9 failures, at `word row 0 not a block (KSliceAtH)`.
+
+## 18. The assembly (`StackedOpening.lean`) and the uncovered epilogue
+
+`total` derives `VsoC env p i need` from `A1Goal` to `A19Goal`, `A21Goal`, `A22Goal` and `Fx`'s facts (commit a33d7d8dea). Every goal's target cut is the next goal's source, at the same predicate and pc. The four loops go by strong induction on what is left: checks on `|F.queries| - k`, queries on `|R.queries| - k`, rounds on `foldOf cfg ℓ - j`, levels on `|folds| - ℓ`. `A19MleGoal` is not a hypothesis and has no proof: `A19Goal` runs from C16 to `D1` or `D2`, and its proof (`PA19b.lean`'s `a19_run`) runs labels 1929 to 1937 itself, through `Fx.hMle`. `A19MleGoal` stays in the frozen `Parts.lean` as an unused definition (proof review N1); its former proof `a19Mle_proof` was deleted.
+
+**The epilogue is covered by no part goal.** `A22Goal` ends at `X` (label 1449), and the 17 straight-line instructions from 1449 to the return at 1465 belong to no goal. As the coordinator decided, they are proved inside the assembly as `epi`, not as a goal of their own. `epi` builds `HeapPost` from `Mid`'s `HeapSt` with nothing left to free. `VsoPost`'s two sides come from `Res`'s three conjuncts: `ResOk` gives the `Ok` side and the transcript, `ResErr` refutes `Ok` where the Model is none, and `ResNoFail` gives `¬ vsoFail`. The proof review should read `epi` as part of the contract's proof: it is the only place where `XAt`'s facts meet `VsoPost`.
+
+## 19. The image (`Image.lean`): `total_image`
+
+`total_image` (f58cd70b70, dcbd5e6a6e) instantiates `total` at the generated program and link (`liftProg GenF.fns`, `GenF.Idx.Verifier.VerifyStackedOpening`, `GenF.Verifier.VerifyStackedOpening.link`) and concludes `VsoC` at every `need ≥ GenF.Needs.Verifier.VerifyStackedOpening = 2432`.
+
+- **`n = 1536`.** The frame is `0x380` bytes, so `total` needs `0x380 + n ≤ need`, and `n` is the stack left to the callees. `1536 = 2432 - 0x380` is the largest `n` the generated need allows, and every callee's need fits under it.
+- **The four hypotheses.** `ReadOodC`, `NovelEvalC`, `Closure1C` and `GluedEvalC` are taken at their generated needs (`ReadOod` 1024, `NovelEval` 672, `Closure1` 656, `GluedWeight::evaluate` 1136), the only contracts not yet proved. Each is lowered to `n` by `HoldsTH.mono_need`: a contract proved with less stack holds with more, so `need ≤ 1536` is the sound direction. Each hypothesis is dropped when its function's `total_image` lands. A16 entered as a fifth hypothesis in f58cd70b70 and was replaced by `a16_proof` in dcbd5e6a6e.
+- **Every other callee** comes from its own image theorem, `MerkleC` and `SumcheckC` included, at its own need, lowered the same way.
+- **The env facts.** `hae` (the image's allocator), `hdata` (`keccak_f`'s tables, `KeccakFData`), `hsl` (an 8-aligned stack limit), the class mask at `0xa0000348`, the de Bruijn multiplier at `0xa00003d0`, the two 9-word tables at `0xa0000640` (`SampleQueries.tabW`) and `0xa0000600` (`Transcript.Merkle.tabW`), `DeriveConfig.data`, and the `Option` niche word at `0xa0000388`. Each is a fact about the ELF's static data, which the proof review checked against `out/genF.elf` word for word, with no relocation in those ranges. They are passed unchanged to the image theorems that need them.
+- **Axioms.** `#guard_msgs` pins `total_image` to `[propext, Classical.choice, Quot.sound]`.
+
 ## Appendix: the statements, verbatim
 
 Generated from the files of this commit: each file's body between its first `namespace` line and its last `end`, in file order.
@@ -1144,7 +1401,8 @@ def LvOk (X : Ctx) (cfg : Model.WhirConfigRust) (ℓ : Nat) : Prop :=
 
 /-! ## The budget -/
 
-/-- The alphas before level `ℓ`. -/
+/-- The alphas before level `ℓ`. Every cut states `|alphas|` through it: `aBefore ℓ` at C2, plus `j` in the rounds,
+plus `f` after them, so a cut's budget in `X.logN - |al|` is `vsoP`'s in `muOf`. -/
 def aBefore (cfg : Model.WhirConfigRust) (ℓ : Nat) : Nat := (cfg.folds.take ℓ).sum
 
 /-- `μ` at level `ℓ`: the variables left after its rounds. -/
@@ -1161,14 +1419,17 @@ def levelP (logN : Nat) (cfg : Model.WhirConfigRust) (cs : List (Model.StackWeig
       (prevOf logN cfg ℓ)
   else nonFinalP ℓ (foldOf cfg ℓ) (muOf logN cfg ℓ) (cfg.queries.getD ℓ 0)
 
-/-- **`vsoP`'s terms before the levels**: `values`, `scales`, `derive_config`, `alphas`' and `glued`'s growth. -/
-def baseP (n : Nat) (cfg : Model.WhirConfigRust) : Nat :=
-  allocP (GenF.Layouts.E.byteSize * n) + powersP n + 256 + collectP cfg.folds.sum +
-    growGluedP (2 * (cfg.folds.length - 1))
+/-- **`vsoP`'s terms before the levels but the growth**: `values`, `scales`, `derive_config`. -/
+def baseP (n : Nat) : Nat := allocP (GenF.Layouts.E.byteSize * n) + powersP n + 256
 
-/-- **The budget at level `ℓ`'s head**: `baseP` and the earlier levels' terms. -/
+/-- **The growth spent so far**: `alphas`' buffers to `na` alphas and `glued`'s to `ng` claims. `Lv` adds it to a
+cut's `δ` for the cut's own `|alphas|` and `|glued|`, so each push charges exactly its buffer; `vsoP`'s growth
+constants bound it (`|alphas| ≤ Σ folds`, `|glued| ≤ 2 (L - 1)`, both growths monotone). -/
+def grownP (na ng : Nat) : Nat := collectP na + growGluedP ng
+
+/-- **The budget at level `ℓ`'s head** but the growth: `baseP` and the earlier levels' terms. -/
 def prefixP (logN : Nat) (cfg : Model.WhirConfigRust) (cs : List (Model.StackWeightRust × E)) (ℓ : Nat) : Nat :=
-  baseP cs.length cfg + ((List.range ℓ).map (levelP logN cfg cs)).sum
+  baseP cs.length + ((List.range ℓ).map (levelP logN cfg cs)).sum
 
 /-! ## The frame -/
 
@@ -1250,11 +1511,15 @@ def GluedClaimAtH (M : MachineState) (a : Word) (g : Model.GluedClaimRust) (bs :
     M.getMem (a + BitVec.ofNat 64 GenF.Layouts.GluedClaim.fold_start) = BitVec.ofNat 64 g.foldStart
 
 /-- **The level's locals** but the claim: `ℓ` in `0xe8`, `alphas` at `0x260` owning `bA`, `glued` at `0x278` owning
-`bG` (its buffer, then every claim's vectors), the current root's 32 bytes at `a1`. -/
+`bG` (its buffer, then every claim's vectors), each capacity the one its pushes from empty reach (`collectCap`: `0`,
+then `4`, doubling; `alphas`' that of `|alphas| + ga`, `ga = 1` between its `grow_one` and the push it makes room
+for), the current root's 32 bytes at `a1`. -/
 def LcAt (X : Ctx) (M : MachineState) (ℓ : Nat) (alphas : List E) (glued : List Model.GluedClaimRust)
-    (root : List (BitVec 8)) (bA bG : List Hole) : Prop :=
+    (root : List (BitVec 8)) (bA bG : List Hole) (ga : Nat := 0) : Prop :=
   M.getMem (X.at_ 0xe8) = BitVec.ofNat 64 ℓ ∧ EVecAtH M (X.at_ 0x260) (alphas.map Model.limbs) bA ∧
+    M.getMem (X.at_ 0x260 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap (alphas.length + ga)) ∧
     VecAtH GenF.Layouts.GluedClaim.byteSize GluedClaimAtH M (X.at_ 0x278) glued bG ∧
+    M.getMem (X.at_ 0x278 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap glued.length) ∧
     DigestAtH M (X.regs .x11) root
 
 /-- A `FoldRound`: `alpha`, `beta`. -/
@@ -1341,16 +1606,25 @@ def C0At (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-! ## A level's head and its rounds -/
 
-/-- **What every cut of level `ℓ` keeps**: `VFr`, the config's shape, every glued claim's `fold_start` at most
-`|alphas|` (so `&point[fold_start..]` at labels 1905, 1906 is in bounds), the level's locals, `Cf1` (unless at level
+/-- **A glued claim fits** at level `ℓ` with `alphas`: its `fold_start` at most `|alphas|` (so `&point[fold_start..]`
+at labels 1905, 1906 is in bounds), and a `Queries` weight is an earlier non-final level `k`'s (`k ≤ ℓ`): its
+`message_log` that level's `μ` (`muOf`) and its queries that level's count, so its evaluation's peak is a term of
+`vsoP`'s `prevOf` sum. -/
+def GluedFits (X : Ctx) (cfg : Model.WhirConfigRust) (ℓ : Nat) (alphas : List E) (g : Model.GluedClaimRust) : Prop :=
+  g.foldStart ≤ alphas.length ∧ ∀ ml qs qw, g.weight = .queries ml qs qw →
+    ∃ k, k < ℓ + 1 ∧ k + 1 < cfg.folds.length ∧ ml = muOf X.logN cfg k ∧ qs.length = cfg.queries.getD k 0
+
+/-- **What every cut of level `ℓ` keeps**: `VFr`, the config's shape, every glued claim fitting (`GluedFits`), the
+level's locals, `Cf1` (unless at level
 0's head), the blocks `own` (the function's: `values`, `scales`, the config's, `alphas`', `glued`'s and the level's
-`more`) in use and the top at most `τ + δ`, the transcript at `t'`. -/
+`more`) in use and the top at most `τ + δ + grownP (|alphas| + ga) |glued|`, the transcript at `t'`. `ga` is `1`
+only at C3c, after `alphas`' `grow_one` (label 588, A5's) and before the push. -/
 def Lv (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (alphas : List E)
     (glued : List Model.GluedClaimRust) (root : List (BitVec 8)) (more : List Hole) (δ : Nat) (t' : Model.TState)
-    (r : Reg → Word) (M : MachineState) : Prop :=
-  LvOk X cfg ℓ ∧ (∀ g ∈ glued, g.foldStart ≤ alphas.length) ∧
-    ∃ bV bS bR bF bA bG, VFr X cfg sc r M bV bS bR bF ∧ LcAt X M ℓ alphas glued root bA bG ∧
-    Hp X M (bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ more) δ ∧ Tr X M t'
+    (r : Reg → Word) (M : MachineState) (ga : Nat := 0) : Prop :=
+  LvOk X cfg ℓ ∧ (∀ g ∈ glued, GluedFits X cfg ℓ alphas g) ∧
+    ∃ bV bS bR bF bA bG, VFr X cfg sc r M bV bS bR bF ∧ LcAt X M ℓ alphas glued root bA bG ga ∧
+    Hp X M (bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ more) (δ + grownP (alphas.length + ga) glued.length) ∧ Tr X M t'
 
 /-- **C2, level `ℓ`'s head** (label 147): the locals `s`, the claim in `x22`, `x20`; `x27 = f`, `x16 = r`,
 `x10 = ℓ + 1`, `x13 = 32 f`, `x14 = L`, `x9 = 0x7ff..f8`; the rest `levelRest ℓ s` from `t'`. -/
@@ -1360,7 +1634,8 @@ def C2At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     (ℓ = 0 ∨ Cf1 X M cfg ℓ) ∧ Kp X r ∧ EReg r .x22 .x20 s.claim ∧
     r .x27 = BitVec.ofNat 64 (foldOf cfg ℓ) ∧ r .x16 = BitVec.ofNat 64 (rateOf cfg ℓ) ∧
     r .x10 = BitVec.ofNat 64 (ℓ + 1) ∧ r .x13 = BitVec.ofNat 64 (GenF.Layouts.FoldRound.byteSize * foldOf cfg ℓ) ∧
-    r .x14 = BitVec.ofNat 64 cfg.folds.length ∧ r .x9 = 0x7ffffffffffffff8#64 ∧
+    r .x14 = BitVec.ofNat 64 cfg.folds.length ∧ r .x9 = 0x7ffffffffffffff8#64 ∧ s.alphas.length = aBefore cfg ℓ ∧
+    s.glued.length = 2 * ℓ ∧
     Rest X (levelRest X cfg sc ℓ s) t' ∧ PRest X (levelFail X cfg sc ℓ s) t'
 
 /-- The level's rest after its first `j` rounds, from `(c, al)` with the rounds `rs` done. -/
@@ -1392,7 +1667,8 @@ def C3At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
     (al : List E) (rs : List FoldRound) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
   j < foldOf cfg ℓ ∧ (∃ bRd, Lv X cfg sc ℓ al s.glued s.currentRoot bRd (roundP X cfg ℓ j) t' r M ∧
     RdAt X M (foldOf cfg ℓ) rs bRd) ∧ rs.length = j ∧ RF X cfg ℓ M ∧ Kp X r ∧ EReg r .x22 .x20 c ∧
-    r .x27 = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧ RpAt X M ∧ Rest X (roundsRestOf X cfg sc ℓ s j c al rs) t' ∧
+    r .x27 = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧ RpAt X M ∧ al.length = aBefore cfg ℓ + j ∧
+    s.glued.length = 2 * ℓ ∧ Rest X (roundsRestOf X cfg sc ℓ s j c al rs) t' ∧
     PRest X (roundsFailOf X cfg sc ℓ s j c al rs) t'
 
 /-- **A round's values** (labels 304 to 367): `table = [u0, w, c0, c1]`, `alpha`, `beta`, and the claim folded. -/
@@ -1405,14 +1681,15 @@ the claim `c` in `0x1d0`, `0x1c8`, `u0` in `0x1e0`, `0x1e8`, `c1`'s high limb in
 the next round's with `alpha` pushed and the round done (the claim's formula is pure). -/
 def RoundIn (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (j : Nat) (c : E)
     (al : List E) (rs : List FoldRound) (table : List E) (alpha beta : E) (t' : Model.TState) (r : Reg → Word)
-    (M : MachineState) : Prop :=
+    (M : MachineState) (ga : Nat := 0) : Prop :=
   j < foldOf cfg ℓ ∧ table.length = 4 ∧
-    (∃ bRd bT, Lv X cfg sc ℓ al s.glued s.currentRoot (bRd ++ bT) (roundP X cfg ℓ (j + 1)) t' r M ∧
+    (∃ bRd bT, Lv X cfg sc ℓ al s.glued s.currentRoot (bRd ++ bT) (roundP X cfg ℓ (j + 1)) t' r M ga ∧
       RdAt X M (foldOf cfg ℓ) rs bRd ∧
       SlotsVecH GenF.Layouts.E.byteSize (fun M a e => EAtH M a (Model.limbs e)) X M 0x1c0 0x118 none table bT) ∧
     rs.length = j ∧ RF X cfg ℓ M ∧ ESl X M 0x1d0 0x1c8 c ∧ ESl X M 0x1e0 0x1e8 (table.getD 0 0) ∧
     M.getMem (X.at_ 0x178) = (Model.limbs (table.getD 3 0)).2 ∧
-    M.getMem (X.at_ 0x1b8) = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧
+    M.getMem (X.at_ 0x1b8) = BitVec.ofNat 64 (foldOf cfg ℓ - j) ∧ al.length = aBefore cfg ℓ + j ∧
+    s.glued.length = 2 * ℓ ∧
     Rest X (roundsRestOf X cfg sc ℓ s (j + 1) (roundClaim c table alpha beta) (al ++ [alpha])
       (rs ++ [⟨alpha, beta⟩])) t' ∧
     PRest X (roundsFailOf X cfg sc ℓ s (j + 1) (roundClaim c table alpha beta) (al ++ [alpha])
@@ -1447,13 +1724,14 @@ def C3bAt (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     M.getMem (X.at_ 0x190) = (Model.limbs beta).1 ∧ EReg r .x19 .x20 (innerOf c table alpha beta) ∧
     BetaC0At X r M table beta
 
-/-- **C3c** (label 546): `RoundIn`, `alpha` in `x24`, `x27`, `beta`'s high limb in `x23` (low in `0x190`), `|al|` in
+/-- **C3c** (label 546): `RoundIn` with room made for the push (`ga = 1`: reached from 545 directly or through
+`grow_one` at 588), `alpha` in `x24`, `x27`, `beta`'s high limb in `x23` (low in `0x190`), `|al|` in
 `x8` (`alphas`' length before the push), `alpha` times the inner sum's pieces in `x9`, `x18`; `x21`, `x26`; `x20`,
 `x19`, `beta * c0`'s pieces. -/
 def C3cAt (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (j : Nat) (c : E)
     (al : List E) (rs : List FoldRound) (table : List E) (alpha beta : E) (t' : Model.TState) (r : Reg → Word)
     (M : MachineState) : Prop :=
-  RoundIn X cfg sc ℓ s j c al rs table alpha beta t' r M ∧ EReg r .x24 .x27 alpha ∧
+  RoundIn X cfg sc ℓ s j c al rs table alpha beta t' r M 1 ∧ EReg r .x24 .x27 alpha ∧
     r .x23 = (Model.limbs beta).2 ∧ M.getMem (X.at_ 0x190) = (Model.limbs beta).1 ∧
     r .x8 = BitVec.ofNat 64 al.length ∧
     KaraAt X r M alpha (innerOf c table alpha beta) (.rg .x9, .rg .x18) (.rg .x21, .rg .x26) (.rg .x20, .rg .x19) ∧
@@ -1478,7 +1756,8 @@ def C4At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
   (∃ bRd, Lv X cfg sc ℓ al s.glued s.currentRoot bRd (roundP X cfg ℓ (foldOf cfg ℓ)) t' r M ∧
     RdAt X M (foldOf cfg ℓ) rs bRd) ∧ rs.length = foldOf cfg ℓ ∧ RF X cfg ℓ M ∧ Kp X r ∧ EReg r .x22 .x20 c ∧
     M.getMem (X.at_ 0x170) = BitVec.ofNat 64 al.length ∧ M.getMem (X.at_ 0x1d8) = BitVec.ofNat 64 (foldOf cfg ℓ) ∧
-    r .x27 = 0#64 ∧ RpAt X M ∧ Rest X (afterRoundsOf X cfg sc ℓ s c al rs) t' ∧
+    r .x27 = 0#64 ∧ RpAt X M ∧ al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧ s.glued.length = 2 * ℓ ∧
+    Rest X (afterRoundsOf X cfg sc ℓ s c al rs) t' ∧
     PRest X (afterRoundsFailOf X cfg sc ℓ s c al rs) t'
 
 /-- `μ`, `block_length` and `leaf_words` of a level after its rounds. -/
@@ -1499,7 +1778,8 @@ def Sub (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Mo
     M.getMem (X.at_ 0x40) = BitVec.ofNat 64 (8 * (X.logN - al.length + 1)) ∧
     r .x20 = blOf X.logN (rateOf cfg ℓ) al ∧
     r .x18 = BitVec.ofNat 64 (leafWordsOf ℓ (foldOf cfg ℓ)) ∧ r .x21 = M.getMem (X.at_ 0x298) ∧ RpAt X M ∧ JAt X M ∧
-    LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length)
+    LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length) ∧ al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧
+    s.glued.length = 2 * ℓ
 
 /-- **C5, a non-final level after `Subspace::new`** (label 620): `Sub`, `ℓ ≠ L - 1`; the rest `nonFinalBody`. -/
 def C5At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
@@ -1543,6 +1823,12 @@ def EEl (M : MachineState) (a : Word) (e : E) : Prop := EAtH M a (Model.limbs e)
 /-- A `u64` element. -/
 def WEl (M : MachineState) (a : Word) (w : Word) : Prop := M.getMem a = w
 
+/-- **`next_root`'s 32 bytes as four words in the frame**, `0x48`, `0x50`, `0x58`, `0x30`, 8 bytes each. -/
+def RootWordsAt (X : Ctx) (M : MachineState) (root : List (BitVec 8)) : Prop :=
+  root.length = GenF.Layouts.Digest.byteSize ∧ BytesAt M (X.at_ 0x48) (root.take 8) ∧
+    BytesAt M (X.at_ 0x50) ((root.drop 8).take 8) ∧ BytesAt M (X.at_ 0x58) ((root.drop 16).take 8) ∧
+    BytesAt M (X.at_ 0x30) (root.drop 24)
+
 /-- **The reads in the frame** (labels 620 to 733), owning `bH` (halves), `bHi` (high), `bO` (the OOD point), `bQ`
 (queries), `bW` (weights), `bWd` (words): the halves' `Vec` (capacity `0x128`, pointer `0x0`), `next_root`'s words in
 `0x48`, `0x50`, `0x58`, `0x30`, `high` (`0xa8`, `0x158`, `0x150`), the OOD point (`0x70`, `0xc8`, `0x68`) and value
@@ -1550,8 +1836,7 @@ def WEl (M : MachineState) (a : Word) (w : Word) : Prop := M.getMem a = w
 (`0x20`, `0x118`, each a slice into a proof block). -/
 def ReadsAt (X : Ctx) (M : MachineState) (R : Reads) (bH bHi bO bQ bW bWd : List Hole) : Prop :=
   (∃ hv, hv.length = 2 ∧ SlotsVecH GenF.Layouts.E.byteSize EEl X M 0x128 0x0 none hv bH) ∧
-    DigestAt M (X.at_ 0x48) (R.nextRoot.take 8) ∧ DigestAt M (X.at_ 0x50) ((R.nextRoot.drop 8).take 8) ∧
-    DigestAt M (X.at_ 0x58) ((R.nextRoot.drop 16).take 8) ∧ DigestAt M (X.at_ 0x30) (R.nextRoot.drop 24) ∧
+    RootWordsAt X M R.nextRoot ∧
     SlotsVecH GenF.Layouts.E.byteSize EEl X M 0xa8 0x158 (some 0x150) R.high bHi ∧
     SlotsVecH GenF.Layouts.E.byteSize EEl X M 0x70 0xc8 (some 0x68) R.oodPoint bO ∧
     ESl X M 0x8 0x28 R.oodValue ∧ ESl X M 0x10 0x18 R.lambda ∧
@@ -1576,7 +1861,10 @@ def NF (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Mod
       RdAt X M (foldOf cfg ℓ) rs bRd ∧ SubspaceAtH M (X.at_ 0x220) sub bSub ∧
       ReadsAt X M R bH bHi bO bQ bW bWd) ∧
     rs.length = foldOf cfg ℓ ∧ Cf1 X M cfg (ℓ + 1) ∧ ESl X M 0x1d0 0x1c8 c ∧ RpAt X M ∧ JAt X M ∧
-    LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length)
+    LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length) ∧ al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧
+    s.glued.length = 2 * ℓ ∧ R.queries.length = cfg.queries.getD ℓ 0 ∧ R.high.length = foldOf cfg ℓ ∧
+    R.oodPoint.length = X.logN - al.length ∧ R.words.length = R.queries.length ∧
+    ∀ w ∈ R.words, w.length = leafWordsOf ℓ (foldOf cfg ℓ)
 
 /-- The rest of a non-final level once `batched`'s prefix `b` is known after `k` queries. -/
 def batchedRest (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
@@ -1635,7 +1923,7 @@ def C7At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
 /-- A `K` element as a word. -/
 def KEl (M : MachineState) (a : Word) (x : BF64) : Prop := M.getMem a = x.toBitVec
 
-/-- **C7a, a query's middle** (label 885): query `k`'s `subspace.at(x)` (`what`, capacity its length in `0x300`) at
+/-- **C7a, a query's middle** (label 885): query `k`'s `subspace.at(x)` (`what`, its capacity in `0x300`) at
 `x18` owning `bWh`; its `fold_row` value plus correction `v` in `x9`, `x24`, which `batchedStep` adds to `b` (in
 `0x1e0`, `0x1e8`) with `lambda^k` (in `x20`, `x21`); `16 (|queries| - k)` in `0x1a8`, `0x1b0`, `8 (|queries| - k)` in
 `0x1b8`, the cursors in `0x198`, `0x1a0`, `0x1c0`; the rest `batchedRest (k + 1)` from `b + lambda^k v`. -/
@@ -1646,7 +1934,7 @@ def C7aAt (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
     (∃ bWh, NF X cfg sc ℓ s c al rs sub R bWh
         (readsP X cfg ℓ al + (k + 1) * queryNFP (foldOf cfg ℓ) (X.logN - al.length)) t' r M ∧
       let what := sub.at (BF64.ofBitVec (R.queries.getD k 0))
-      M.getMem (X.at_ 0x300) = BitVec.ofNat 64 what.length ∧ BodyAtH 8 KEl M what.length (r .x18) what bWh) ∧
+      ∃ cw, M.getMem (X.at_ 0x300) = BitVec.ofNat 64 cw ∧ BodyAtH 8 KEl M cw (r .x18) what bWh) ∧
     Model.batchedStep sub (X.logN - al.length) (Model.lanesOfRust ℓ) rs R.high b
       ((R.queries.getD k 0, R.words.getD k []), R.qw.getD k 0) = some (b + R.qw.getD k 0 * v) ∧
     EReg r .x9 .x24 v ∧ EReg r .x20 .x21 (R.qw.getD k 0) ∧ ESl X M 0x1e0 0x1e8 b ∧
@@ -1689,7 +1977,9 @@ def Lam2BAt (X : Ctx) (r : Reg → Word) (M : MachineState) (R : Reads) (b : E) 
 /-- **The glue's frame** (C9, C10): `glued` is `s.glued ++ pushed`; the level's blocks less the words' (freed) and
 the OOD point's (moved into `glued`), the queries' and weights' still owned where `keepQW` (C9; at C10 moved into
 `glued`), the halves', `high`'s and the subspace's still in use; `Cf1`, the claim in `0x1d0`, `0x1c8`, `next_root`'s
-words in `0x48`, `0x50`, `0x58`, `0x30`, `RpAt`, `JAt`, `LvlAt` (without `f`), `80 |s.glued|` in `0x1a0`. -/
+words in `0x48`, `0x50`, `0x58`, `0x30`, `RpAt`, `JAt`, `LvlAt` (without `f`), `80 |s.glued|` in `0x1a0`, and
+`|R.queries|`, which C10's `GluedFits` reads, and the OOD value in `0x8`, `0x28` and `lambda` in `0x10`, `0x18`,
+which C10a reads. -/
 def Gl (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E) (al : List E)
     (pushed : List Model.GluedClaimRust) (rs : List FoldRound) (sub : Model.SubspaceRust) (R : Reads) (keepQW : Bool)
     (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -1702,10 +1992,11 @@ def Gl (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Mod
     (keepQW = false ∨ SlotsVecH 8 WEl X M 0x38 0x148 (some 0x140) R.queries bQ ∧
       EVecAtH M (X.at_ 0x2e8) (R.qw.map Model.limbs) bW) ∧
     Cf1 X M cfg (ℓ + 1) ∧ ESl X M 0x1d0 0x1c8 c ∧
-    DigestAt M (X.at_ 0x48) (R.nextRoot.take 8) ∧ DigestAt M (X.at_ 0x50) ((R.nextRoot.drop 8).take 8) ∧
-    DigestAt M (X.at_ 0x58) ((R.nextRoot.drop 16).take 8) ∧ DigestAt M (X.at_ 0x30) (R.nextRoot.drop 24) ∧
+    RootWordsAt X M R.nextRoot ∧
     RpAt X M ∧ JAt X M ∧ LvlAt X M al none (X.logN - al.length) ∧
-    M.getMem (X.at_ 0x1a0) = BitVec.ofNat 64 (GenF.Layouts.GluedClaim.byteSize * s.glued.length)
+    M.getMem (X.at_ 0x1a0) = BitVec.ofNat 64 (GenF.Layouts.GluedClaim.byteSize * s.glued.length) ∧
+    al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧ s.glued.length = 2 * ℓ ∧ R.queries.length = cfg.queries.getD ℓ 0 ∧
+    ESl X M 0x8 0x28 R.oodValue ∧ ESl X M 0x10 0x18 R.lambda
 
 /-- **C9, after the OOD claim's push** (label 976): `Gl` with the OOD claim pushed, the queries and weights kept;
 `lambda` in `x19`, `x21` (its limbs' sum in `x9`), the OOD value in `x20`, `x22`, `batched` in `x8`, `x27`, `|s.glued|`
@@ -1749,7 +2040,7 @@ def C10aAt (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s :
     r .x9 = M.getMem (X.at_ 0x280) ∧ r .x19 = BitVec.ofNat 64 (s.glued.length + 2) ∧
     r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧
     M.getMem (X.at_ 0x1a0) = BitVec.ofNat 64 (GenF.Layouts.GluedClaim.byteSize * s.glued.length) ∧
-    Lam2BAt X r M R b ∧ LamOodAt X r M R ∧
+    Lam2BAt X r M R b ∧ LamOodAt X r M R ∧ al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧ s.glued.length = 2 * ℓ ∧
     Rest X (levelRest X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t' ∧
     PRest X (levelFail X cfg sc (ℓ + 1) ⟨claim' c R b, al, glued' s al (X.logN - al.length) R, R.nextRoot⟩) t'
 
@@ -1773,7 +2064,7 @@ def FoAt (X : Ctx) (r : Reg → Word) (M : MachineState) (folded : List E) (bFo 
     r .x8 = BitVec.ofNat 64 folded.length
 
 /-- **What C12 to C14 keep**: the final level after its rounds and `Subspace::new`; `folded` (`FoAt`), the queries
-at `x26` (capacity their count), the words (capacity in `0x1e8`, pointer in `0x1c0` or at C12 and C14 in `x20`, each
+at `x26` (their capacity in `x27`), the words (capacity in `0x1e8`, pointer in `0x1c0` or at C12 and C14 in `x20`, each
 a slice into a proof block) where owned, owning `bFo`, `bQ`, `bWd`; `|folded| = 2^μ + f` (`next_scalars`' count);
 `RF`, the claim in `0x1d0`, `0x1c8`, `2^μ` in `0x1e0`, `RpAt`, `JAt`, `LvlAt`. -/
 def FN (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
@@ -1783,14 +2074,16 @@ def FN (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Mod
     (∃ bRd bSub bFo bQ bWd, Lv X cfg sc ℓ al s.glued s.currentRoot
       (bRd ++ bSub ++ bFo ++ bQ ++ (if wordsOwned then bWd else [])) δ t' r M ∧
       RdAt X M (foldOf cfg ℓ) rs bRd ∧ SubspaceAtH M (X.at_ 0x220) sub bSub ∧ FoAt X r M F.folded bFo ∧
-      BodyAtH 8 WEl M F.queries.length (r .x26) F.queries bQ ∧
+      (∃ qc, r .x27 = BitVec.ofNat 64 qc ∧ BodyAtH 8 WEl M qc (r .x26) F.queries bQ) ∧
       (wordsOwned = false ∨ ∃ cap, M.getMem (X.at_ 0x1e8) = BitVec.ofNat 64 cap ∧
         BodyAtH GenF.Layouts.SliceE.byteSize (KSliceAtH X.bs) M cap
           (wp.elim (M.getMem (X.at_ 0x1c0)) r) F.words bWd)) ∧
     rs.length = foldOf cfg ℓ ∧ F.folded.length = 2 ^ ((X.logN - al.length) % 64) + foldOf cfg ℓ ∧ RF X cfg ℓ M ∧
     ESl X M 0x1d0 0x1c8 c ∧
     M.getMem (X.at_ 0x1e0) = BitVec.ofNat 64 (2 ^ ((X.logN - al.length) % 64)) ∧ RpAt X M ∧ JAt X M ∧
-    LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length)
+    LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length) ∧ al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧
+    s.glued.length = 2 * ℓ ∧ F.queries.length = cfg.queries.getD ℓ 0 ∧ F.words.length = F.queries.length ∧
+    ∀ w ∈ F.words, w.length = leafWordsOf ℓ (foldOf cfg ℓ)
 
 /-- The rest of the final level after its reads. -/
 def afterMerkleOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
@@ -1802,26 +2095,27 @@ def afterMerkleFailOf (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ 
     (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) : Model.TState → Prop :=
   afterMerkleFFail cfg (basisRust X.cs sc) ℓ s.glued c al rs (X.logN - al.length) sub F.folded F.queries F.words
 
-/-- **C12, after the final level's reads** (label 1719): `FN` (the words' pointer in `x20`), `|queries|` in `x27`,
-`x9`, `x22`, `x10`, the claim's low limb in `x21`, `ALLOC` in `x23`, the transcript in `x25`; the rest
-`afterMerkleF`. -/
+/-- **C12, after the final level's reads** (label 1719): `FN` (the words' pointer in `x20`), `|queries|` in `x9`,
+`|words|` in `x22`, the words' capacity (also in `0x1e8`) in `x10`, the claim's low limb in `x21`, `ALLOC` in
+`x23`, the transcript in `x25`; the rest `afterMerkleF`. -/
 def C12At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
     (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) (t' : Model.TState)
     (r : Reg → Word) (M : MachineState) : Prop :=
   FN X cfg sc ℓ s c al rs sub F true (some .x20) (freadsP X cfg ℓ al) t' r M ∧
-    r .x27 = BitVec.ofNat 64 F.queries.length ∧ r .x9 = r .x27 ∧ r .x22 = r .x27 ∧ r .x10 = r .x27 ∧
+    r .x9 = BitVec.ofNat 64 F.queries.length ∧ r .x22 = BitVec.ofNat 64 F.words.length ∧
+    r .x10 = M.getMem (X.at_ 0x1e8) ∧
     r .x21 = (Model.limbs c).1 ∧ r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧ r .x25 = X.regs .x10 ∧
     Rest X (afterMerkleOf X cfg sc ℓ s c al rs sub F) t' ∧ PRest X (afterMerkleFailOf X cfg sc ℓ s c al rs sub F) t'
 
 /-- **C13 `FC k`, the checks' head** (label 1736): checked (`1` in `0x1b8`), `k < |queries|` checks passed,
-`|queries|` in `x27`, `16 (|queries| - k)` in `x22`, `8 (|queries| - k)` in `x21`, `ALLOC + 8` in `x9`, the cursors
+`16 (|queries| - k)` in `x22`, `8 (|queries| - k)` in `x21`, `ALLOC + 8` in `x9`, the cursors
 into the words and the queries in `x23`, `x25`; the rest the checks from `k`, then `afterChecks`. -/
 def C13At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
     (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) (k : Nat) (t' : Model.TState)
     (r : Reg → Word) (M : MachineState) : Prop :=
   FN X cfg sc ℓ s c al rs sub F true none
       (freadsP X cfg ℓ al + k * queryFP (foldOf cfg ℓ) (X.logN - al.length)) t' r M ∧
-    t'.checked = true ∧ k < F.queries.length ∧ r .x27 = BitVec.ofNat 64 F.queries.length ∧
+    t'.checked = true ∧ k < F.queries.length ∧
     r .x22 = BitVec.ofNat 64 (16 * (F.queries.length - k)) ∧ r .x21 = BitVec.ofNat 64 (8 * (F.queries.length - k)) ∧
     r .x9 = BitVec.ofNat 64 (X.env.alloc.heap + 8) ∧ M.getMem (X.at_ 0x1b8) = 1#64 ∧
     r .x23 = M.getMem (X.at_ 0x1c0) + BitVec.ofNat 64 (16 * k) ∧ r .x25 = r .x26 + BitVec.ofNat 64 (8 * k) ∧
@@ -1839,15 +2133,14 @@ def C13At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : 
       fun _ => afterChecksFail cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) c) t'
 
 /-- **C14, the checks' exit** (label 1804): checked or not (the flag in `x19`), the words freed where checked (their
-pointer in `x20` either way, their count in `0x1e8`), `|queries|` in `x27`, the claim's low limb in `x21`, `ALLOC` in
+pointer in `x20` either way), the claim's low limb in `x21`, `ALLOC` in
 `x23`, the transcript in `x25`; the rest `afterChecks`. -/
 def C14At (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
     (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) (t' : Model.TState)
     (r : Reg → Word) (M : MachineState) : Prop :=
   FN X cfg sc ℓ s c al rs sub F (!t'.checked) (some .x20)
       (freadsP X cfg ℓ al + (cfg.queries.getD ℓ 0) * queryFP (foldOf cfg ℓ) (X.logN - al.length)) t' r M ∧
-    r .x27 = BitVec.ofNat 64 F.queries.length ∧ r .x19 = (if t'.checked then 1#64 else 0#64) ∧
-    M.getMem (X.at_ 0x1e8) = BitVec.ofNat 64 F.words.length ∧ (t'.checked = false ∨ r .x20 = M.getMem (X.at_ 0x1c0)) ∧
+    r .x19 = (if t'.checked then 1#64 else 0#64) ∧ (t'.checked = false ∨ r .x20 = M.getMem (X.at_ 0x1c0)) ∧
     r .x21 = (Model.limbs c).1 ∧ r .x23 = BitVec.ofNat 64 X.env.alloc.heap ∧ r .x25 = X.regs .x10 ∧
     Rest X (afterChecks cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) F.folded c) t' ∧
     PRest X (afterChecksFail cfg (basisRust X.cs sc) s.glued al (X.logN - al.length) c) t'
@@ -1861,27 +2154,28 @@ def c15P (X : Ctx) (cfg : Model.WhirConfigRust) (ℓ : Nat) (al : List E) : Nat 
 
 /-- **What C15 and C16 keep**: after `sumcheck` (`tail`, the claim `c'` in `0x1c8`, `0x1d8`), checked (`1` in
 `0x1b8`); the level's locals with the rounds, the subspace, `folded` (`FoAt`), the queries (pointer in `0x1d0`,
-capacity their count in `x27`), the point `alphas ++ tail` at `0x2a8` (its pointer also in `x9`, its length in `x18`)
-and `tail` (pointer in `0xc8`, length in `0x68`, capacity `μ`) owned; `|folded| = 2^μ + f` and `|tail| = μ` (so
+their capacity in `x27`), the point `alphas ++ tail` at `0x2a8` (its pointer also in `x9`, its length in `x18`)
+and `tail` (pointer in `0xc8`, length in `0x68`, capacity in `x22`) owned; `|folded| = 2^μ + f` and `|tail| = μ` (so
 `&folded[..1 << μ]` at 1930 is in bounds and `multilinear_eval` at 1937 returns `Ok`); `2^μ` in `0x1e0`, `8 (μ + 1)`
-in `0x40`, `μ` in `x22`, `RpAt`, `JAt`. -/
+in `0x40`, `RpAt`, `JAt`. -/
 def Term (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (al : List E)
     (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) (tail : List E) (c' : E) (δ : Nat)
     (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
   t'.checked = true ∧ Model.SubspaceRust.new (X.logN - al.length) = some sub ∧ ℓ = cfg.folds.length - 1 ∧
-    (∃ bRd bSub bFo bQ bPt bTl,
+    (∃ bRd bSub bFo bQ bPt bTl qc tc,
       Lv X cfg sc ℓ al s.glued s.currentRoot (bRd ++ bSub ++ bFo ++ bQ ++ bPt ++ bTl) δ t' r M ∧
       RdAt X M (foldOf cfg ℓ) rs bRd ∧ SubspaceAtH M (X.at_ 0x220) sub bSub ∧ FoAt X r M F.folded bFo ∧
-      BodyAtH 8 WEl M F.queries.length (M.getMem (X.at_ 0x1d0)) F.queries bQ ∧
+      r .x27 = BitVec.ofNat 64 qc ∧ BodyAtH 8 WEl M qc (M.getMem (X.at_ 0x1d0)) F.queries bQ ∧
       EVecAtH M (X.at_ 0x2a8) ((al ++ tail).map Model.limbs) bPt ∧
-      BodyAtH GenF.Layouts.E.byteSize EEl M (X.logN - al.length) (M.getMem (X.at_ 0xc8)) tail bTl) ∧
-    r .x27 = BitVec.ofNat 64 F.queries.length ∧ r .x9 = M.getMem (X.at_ 0x2b0) ∧
+      r .x22 = BitVec.ofNat 64 tc ∧ BodyAtH GenF.Layouts.E.byteSize EEl M tc (M.getMem (X.at_ 0xc8)) tail bTl) ∧
+    r .x9 = M.getMem (X.at_ 0x2b0) ∧
     r .x18 = BitVec.ofNat 64 (al ++ tail).length ∧ M.getMem (X.at_ 0x68) = BitVec.ofNat 64 tail.length ∧
     F.folded.length = 2 ^ ((X.logN - al.length) % 64) + foldOf cfg ℓ ∧ tail.length = X.logN - al.length ∧
     ESl X M 0x1c8 0x1d8 c' ∧ M.getMem (X.at_ 0x1b8) = 1#64 ∧
     M.getMem (X.at_ 0x1e0) = BitVec.ofNat 64 (2 ^ ((X.logN - al.length) % 64)) ∧
     M.getMem (X.at_ 0x40) = BitVec.ofNat 64 (8 * (X.logN - al.length + 1)) ∧
-    r .x22 = BitVec.ofNat 64 (X.logN - al.length) ∧ RpAt X M ∧ JAt X M
+    RpAt X M ∧ JAt X M ∧ al.length = aBefore cfg ℓ + foldOf cfg ℓ ∧
+    s.glued.length = 2 * ℓ
 
 /-- **C15, after closure 1** (label 1899): `Term`, closure 1's value `w0` in `x19`, `x20`; the rest the glued claims'
 sum from `w0`, then the residual. -/

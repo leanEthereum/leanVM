@@ -1,0 +1,160 @@
+fuzz_vso.py 720 6113 --jobs 24 --bound /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words
+cases by kind, end, Model outcome, Pre:
+     50  badrow | ret Err 19 | Model err | Pre held
+      1  badrow+badrow | ret Err 19 | Model err | Pre held
+      2  badrow+claimlen | ret Err 19 | Model err | Pre held
+      1  badrow+flip | ret Err 7 | Model err | Pre held
+      1  badrow+frag | ret Err 19 | Model err | Pre held
+      1  badrow+full | halt 2 | Model err | Pre held
+      2  badrow+ground | ret Err 3 | Model err | Pre held
+      1  badrow+noroom | ret Err 19 | Model err | Pre held
+      2  badrow+trunc | ret Err 2 | Model err | Pre held
+      3  badrow+unchecked | ret Ok | Model ok | Pre held
+      3  badrow+xc | ret Err 16 | Model err | Pre held
+     48  claimlen | halt 2 | Model panic | Pre held
+      2  claimlen+badrow | ret Err 19 | Model err | Pre held
+      2  claimlen+claimlen | halt 2 | Model panic | Pre held
+      1  claimlen+flip | ret Err 7 | Model err | Pre held
+      1  claimlen+frag | halt 2 | Model panic | Pre held
+      2  claimlen+full | halt 2 | Model panic | Pre held
+      1  claimlen+ground | ret Err 3 | Model err | Pre held
+      2  claimlen+noroom | halt 2 | Model panic | Pre held
+      1  claimlen+root | halt 2 | Model panic | Pre held
+      1  claimlen+root | ret Ok | Model None | Pre refused
+      1  claimlen+trunc | ret Err 2 | Model err | Pre held
+      2  claimlen+unchecked | ret Ok | Model ok | Pre held
+      3  claimlen+xc | ret Err 16 | Model err | Pre held
+      4  claimlen+xs | ret Err 29 | Model err | Pre held
+      1  flip | ret Err 20 | Model err | Pre held
+     17  flip | ret Err 3 | Model err | Pre held
+      1  flip | ret Err 7 | Model None | Pre refused
+     17  flip | ret Err 7 | Model err | Pre held
+      1  flip+badrow | ret Err 7 | Model err | Pre held
+      3  flip+claimlen | ret Err 3 | Model err | Pre held
+      1  flip+claimlen | ret Err 7 | Model err | Pre held
+      2  flip+flip | ret Err 3 | Model err | Pre held
+      1  flip+frag | ret Err 3 | Model err | Pre held
+      3  flip+frag | ret Err 7 | Model err | Pre held
+      2  flip+full | halt 2 | Model err | Pre held
+      1  flip+noroom | halt 2 | Model err | Pre held
+      1  flip+noroom | ret Err 7 | Model err | Pre held
+      1  flip+trunc | ret Err 2 | Model err | Pre held
+      1  flip+trunc | ret Err 7 | Model err | Pre held
+      2  flip+xc | ret Err 16 | Model err | Pre held
+     36  frag | ret Ok | Model ok | Pre held
+      2  frag+claimlen | halt 2 | Model panic | Pre held
+      2  frag+flip | ret Err 3 | Model err | Pre held
+      2  frag+frag | ret Ok | Model ok | Pre held
+      2  frag+noroom | halt 2 | Model ok | Pre held
+      2  frag+root | ret Ok | Model ok | Pre held
+      1  frag+trunc | ret Err 2 | Model err | Pre held
+      1  frag+unchecked | ret Ok | Model ok | Pre held
+      2  frag+xc | ret Err 16 | Model err | Pre held
+      1  frag+xs | ret Err 29 | Model err | Pre held
+     39  full | halt 2 | Model ok | Pre held
+      1  full+badrow | halt 2 | Model err | Pre held
+      1  full+claimlen | halt 2 | Model panic | Pre held
+      2  full+flip | halt 2 | Model err | Pre held
+      1  full+frag | halt 2 | Model ok | Pre held
+      4  full+full | halt 2 | Model ok | Pre held
+      1  full+ground | halt 2 | Model err | Pre held
+      1  full+noroom | halt 2 | Model ok | Pre held
+      1  full+trunc | halt 2 | Model err | Pre held
+      1  full+unchecked | halt 2 | Model ok | Pre held
+      1  full+xc | halt 2 | Model err | Pre held
+      3  full+xs | halt 2 | Model ok | Pre held
+     39  ground | ret Err 3 | Model err | Pre held
+      2  ground+badrow | ret Err 3 | Model err | Pre held
+      2  ground+flip | ret Err 3 | Model err | Pre held
+      2  ground+frag | ret Err 3 | Model err | Pre held
+      2  ground+full | halt 2 | Model err | Pre held
+      4  ground+ground | ret Err 3 | Model err | Pre held
+      2  ground+noroom | ret Err 3 | Model err | Pre held
+      1  ground+trunc | ret Err 3 | Model err | Pre held
+      1  ground+unchecked | ret Err 6 | Model err | Pre held
+      2  ground+xc | ret Err 16 | Model err | Pre held
+     21  noroom | halt 2 | Model ok | Pre held
+     10  noroom | ret Ok | Model ok | Pre held
+      2  noroom+badrow | halt 2 | Model err | Pre held
+      2  noroom+badrow | ret Err 19 | Model err | Pre held
+      1  noroom+flip | ret Err 3 | Model err | Pre held
+      2  noroom+frag | halt 2 | Model ok | Pre held
+      1  noroom+full | halt 2 | Model ok | Pre held
+      1  noroom+noroom | halt 2 | Model ok | Pre held
+      1  noroom+root | halt 2 | Model None | Pre refused
+      1  noroom+trunc | halt 2 | Model err | Pre held
+      3  noroom+trunc | ret Err 2 | Model err | Pre held
+      1  noroom+unchecked | halt 2 | Model ok | Pre held
+      2  noroom+unchecked | ret Ok | Model ok | Pre held
+      1  noroom+xc | ret Err 16 | Model err | Pre held
+      1  noroom+xs | halt 2 | Model ok | Pre held
+      3  root | fault | Model None | Pre refused
+      1  root | halt 2 | Model None | Pre refused
+      4  root | ret Err 20 | Model None | Pre refused
+      8  root | ret Err 7 | Model None | Pre refused
+      4  root | ret Ok | Model None | Pre refused
+     19  root | ret Ok | Model ok | Pre held
+      2  root+claimlen | halt 2 | Model panic | Pre held
+      1  root+flip | ret Err 7 | Model err | Pre held
+      1  root+frag | ret Err 20 | Model None | Pre refused
+      1  root+frag | ret Ok | Model ok | Pre held
+      2  root+full | halt 2 | Model ok | Pre held
+      2  root+ground | ret Err 3 | Model None | Pre refused
+      1  root+noroom | fault | Model None | Pre refused
+      1  root+trunc | ret Err 2 | Model None | Pre refused
+      1  root+unchecked | ret Ok | Model None | Pre refused
+      3  root+unchecked | ret Ok | Model ok | Pre held
+      1  root+xs | ret Err 29 | Model None | Pre refused
+      1  root+xs | ret Err 29 | Model err | Pre held
+     51  trunc | ret Err 2 | Model err | Pre held
+      2  trunc+claimlen | ret Err 2 | Model err | Pre held
+      1  trunc+flip | ret Err 2 | Model err | Pre held
+      2  trunc+flip | ret Err 3 | Model err | Pre held
+      2  trunc+frag | ret Err 2 | Model err | Pre held
+      1  trunc+full | halt 2 | Model err | Pre held
+      3  trunc+ground | ret Err 3 | Model err | Pre held
+      2  trunc+noroom | ret Err 2 | Model err | Pre held
+      2  trunc+root | ret Err 2 | Model None | Pre refused
+      1  trunc+root | ret Err 2 | Model err | Pre held
+      3  trunc+unchecked | ret Err 2 | Model err | Pre held
+      4  trunc+xc | ret Err 16 | Model err | Pre held
+     46  unchecked | ret Ok | Model ok | Pre held
+      4  unchecked+badrow | ret Ok | Model ok | Pre held
+      1  unchecked+flip | ret Err 6 | Model err | Pre held
+      1  unchecked+flip | ret Ok | Model ok | Pre held
+      2  unchecked+frag | ret Ok | Model ok | Pre held
+      2  unchecked+full | halt 2 | Model ok | Pre held
+      1  unchecked+ground | ret Err 6 | Model err | Pre held
+      1  unchecked+noroom | ret Ok | Model ok | Pre held
+      1  unchecked+root | ret Ok | Model None | Pre refused
+      3  unchecked+trunc | ret Err 2 | Model err | Pre held
+      4  unchecked+unchecked | ret Ok | Model ok | Pre held
+      3  unchecked+xc | ret Err 16 | Model err | Pre held
+      1  unchecked+xs | ret Err 29 | Model err | Pre held
+     46  xc | ret Err 16 | Model err | Pre held
+      1  xc+badrow | ret Err 16 | Model err | Pre held
+      2  xc+claimlen | ret Err 16 | Model err | Pre held
+      2  xc+flip | ret Err 16 | Model err | Pre held
+      2  xc+frag | ret Err 16 | Model err | Pre held
+      3  xc+full | halt 2 | Model err | Pre held
+      1  xc+ground | ret Err 16 | Model err | Pre held
+      1  xc+noroom | ret Err 16 | Model err | Pre held
+      2  xc+root | ret Err 16 | Model None | Pre refused
+      1  xc+unchecked | ret Err 16 | Model err | Pre held
+      2  xc+xc | ret Err 16 | Model err | Pre held
+     31  xs | ret Err 29 | Model err | Pre held
+      3  xs+badrow | ret Err 29 | Model err | Pre held
+      1  xs+claimlen | ret Err 29 | Model err | Pre held
+      2  xs+flip | ret Err 29 | Model err | Pre held
+      2  xs+frag | ret Err 29 | Model err | Pre held
+      1  xs+ground | ret Err 29 | Model err | Pre held
+      1  xs+noroom | ret Err 29 | Model err | Pre held
+      7  xs+trunc | ret Err 29 | Model err | Pre held
+      2  xs+xs | ret Err 29 | Model err | Pre held
+Pre refused (binds nothing), by perturbation: claim 36 point 16 to 15; root over late stream 1, flip block 20007968+536 1, gap 0; root over claims slice 1, log_n 16, rate 63; root over proof block 1, log_n 60, rate 3; root over transcript 1, root over claim block 4, root over claims slice 5, root over late stream 4, root over proof 5, root over proof block 5, root over transcript 4, stream 1740 of 1815 1, stream 1795 of 1815 1, unchecked; root over late stream 1
+visits (Pre held): C14 unchecked 69, XC entry (derive_config Err) 82, XS entry (n > 512) 57, stop (halt 2, at 2078) 72, stop (halt 2, in a callee) 90, stop after w2-c0, in VerifierRv64.Halt 72, stop after w2-c14, in VerifierRv64.Halt 64, stop after w2-c5, in VerifierRv64.Halt 15, stop after w2-c7, in VerifierRv64.Halt 11, w2-c0 685, w2-c10 626, w2-c10a 626, w2-c11 281, w2-c12 268, w2-c13 4707, w2-c14 209, w2-c15 71, w2-c16 71, w2-c2 1104, w2-c3 4953, w2-c3a 4831, w2-c3b 4831, w2-c3c 4831, w2-c4 982, w2-c5 701, w2-c6 637, w2-c7 47319, w2-c7a 47308, w2-c8 626, w2-c9 626, w2-d0 47, w2-d1 259, w2-d2 259, w2-d3 266, w2-m 388, w2-mle 71, w2-x 523, w2-xc 466, w2-xs 523
+stop-site arithmetic checked (Pre held): C11At 281, C13 4707, C15At, a Queries claim 142, C3b 4831, C5At 701, C7 47319, C8 626, C9 626
+bound-carrying checks passed (Pre held, cut pair: count): w2-c10>w2-c10a 626, w2-c10a>w2-c2 626, w2-c11>w2-c12 268, w2-c12>w2-c13 199, w2-c12>w2-c14 69, w2-c13>w2-c13 4508, w2-c13>w2-c14 140, w2-c14>w2-c15 71, w2-c15>w2-c16 71, w2-c2>w2-c3 1104, w2-c3>w2-c3a 4831, w2-c3a>w2-c3b 4831, w2-c3b>w2-c3c 4831, w2-c3c>w2-c3 3849, w2-c3c>w2-c4 982, w2-c4>w2-c11 281, w2-c4>w2-c5 701, w2-c5>w2-c6 637, w2-c6>w2-c7 637, w2-c7>w2-c7a 47308, w2-c7a>w2-c7 46682, w2-c7a>w2-c8 626, w2-c8>w2-c9 626, w2-c9>w2-c10 626
+labels without a cut (visits): 1311 34, 1313 88, 1485 4, 1488 7, 1490 10, 1494 7, 1498 4, 1508 26, 1714 66, 1944 5, 1961 69, 1964 59, 2039 208, 2049 208, 2050 212, 2078 72
+summary: 720 cases, 0 failures, mutations -
+rc=0

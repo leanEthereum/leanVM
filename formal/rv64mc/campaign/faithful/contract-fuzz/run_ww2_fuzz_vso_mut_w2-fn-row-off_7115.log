@@ -1,0 +1,21 @@
+fuzz_vso.py 16 7115 --kinds unchecked,ground --mutate w2-fn-row-off --jobs 4 --bound /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words
+  FAIL fibonacci-rate4 seed 711521345 [unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+  FAIL hash-slices-rate1 seed 711521346 [unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+  FAIL chain1000-rate3 seed 711521351 [unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+  FAIL hash-slices-rate1 seed 711521350 [unchecked; unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+  FAIL fibonacci-rate4 seed 711521353 [unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+  FAIL chain1000-rate3 seed 711521355 [unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+  FAIL hash-slices-rate1 seed 711521354 [unchecked] ret Ok: cut w2-c12: ['w2-c12: FN: a row of leafWords']; cut w2-c14: ['w2-c14: FN: a row of leafWords']
+cases by kind, end, Model outcome, Pre:
+      7  ground | ret Err 3 | Model err | Pre held
+      2  ground+ground | ret Err 3 | Model err | Pre held
+      6  unchecked | ret Ok | Model ok | Pre held
+      1  unchecked+unchecked | ret Ok | Model ok | Pre held
+Pre refused (binds nothing), by perturbation: 
+visits (Pre held): w2-c0 16, w2-c10 16, w2-c10a 16, w2-c11 7, w2-c12 7, w2-c14 7, w2-c2 32, w2-c3 115, w2-c3a 106, w2-c3b 106, w2-c3c 106, w2-c4 23, w2-c5 16, w2-c6 16, w2-c7 1318, w2-c7a 1318, w2-c8 16, w2-c9 16, w2-d1 7, w2-d2 7, w2-d3 7, w2-m 16, w2-x 16, w2-xc 16, w2-xs 16
+stop-site arithmetic checked (Pre held): C11At 7, C3b 106, C5At 16, C7 1318, C8 16, C9 16
+bound-carrying checks passed (Pre held, cut pair: count): w2-c10>w2-c10a 16, w2-c10a>w2-c2 16, w2-c11>w2-c12 7, w2-c12>w2-c14 7, w2-c2>w2-c3 32, w2-c3>w2-c3a 106, w2-c3a>w2-c3b 106, w2-c3b>w2-c3c 106, w2-c3c>w2-c3 83, w2-c3c>w2-c4 23, w2-c4>w2-c11 7, w2-c4>w2-c5 16, w2-c5>w2-c6 16, w2-c6>w2-c7 16, w2-c7>w2-c7a 1318, w2-c7a>w2-c7 1302, w2-c7a>w2-c8 16, w2-c8>w2-c9 16, w2-c9>w2-c10 16
+bound-carrying charges (Pre held, callee: how charged, count): Alloc.RawVec.RawVecE.GrowOne: stand-in 23, Alloc.RawVec.RawVecGluedClaim.GrowOne: stand-in 9, Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal: contract FromElemOptEC 7, LinkedListAllocator.Hole.HoleList.AllocateFirstFit: stand-in 55, LinkedListAllocator.Hole.HoleList.Deallocate: stand-in 1720, Verifier.Field.Clmul: stand-in 8006, Verifier.Field.K.Inv: stand-in 177, Verifier.Field.Powers: stand-in 16, Verifier.ReadOod: contract ReadOodC 16, Verifier.Transcript.Sponge.Duplex: contract DuplexC 122, Verifier.Transcript.Sumcheck: contract SumcheckC 7, Verifier.Transcript.Transcript.GrindCheck: contract GrindCheckC 138, Verifier.Transcript.Transcript.Merkle: contract MerkleC 23, Verifier.Transcript.Transcript.NextScalars: contract NextScalarsC 154, Verifier.Whir.FoldRow: contract FoldRowC 1318, Verifier.Whir.NovelEval: contract NovelEvalC 1318, Verifier.Whir.SampleQueries: contract SampleQueriesC 23, Verifier.Whir.Subspace.At: contract SubspaceAtC 1318, Verifier.Whir.SubspaceRoots: contract SubspaceRootsC 23, Verifier.Whir.VerifyWhirVerifyStackedOpeningClosure1.Closure0: contract LanesOfC 1318
+labels without a cut (visits): 1313 9, 1961 7, 2039 7, 2049 7, 2050 7
+summary: 16 cases, 7 failures, mutations w2-fn-row-off
+rc=0

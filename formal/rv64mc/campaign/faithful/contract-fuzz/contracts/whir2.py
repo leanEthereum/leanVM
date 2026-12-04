@@ -17,6 +17,26 @@
 #   rv-pre-root-cb      `VsoPre` drops the claims' blocks' apartness from the root (the reviewer's; a Pre conjunct)
 #   rv-pre-root-slice   `VsoPre` drops the claims' slice's apartness from the root (a Pre conjunct)
 #   rv-pre-root-pb      `VsoPre` drops the proof blocks' apartness from the root (a Pre conjunct)
+#   w2-c4-al-off        the `C4` cut expects `|alphas| = aBefore + f + 1` (round 4, G1)
+#   w2-glued-k-strict   `Lv`'s `GluedFits` asks a `Queries` claim's level `k < ℓ` (round 4, G2: refuted at C10, C10a)
+#   w2-glued-len-off    the `C2` cut expects `|glued| = 2 ℓ + 1` (round 5, R4-3)
+#   w2-alphas-cap-off   `LcAt` expects `alphas`' capacity `collectCap (|alphas| + ga) + 1` (round 5, R4-3)
+#   w2-glued-cap-off    `LcAt` expects `glued`'s capacity `collectCap |glued| + 1` (round 5, R4-3)
+#   w2-hp-nogrow        `Lv`'s `Hp` drops `grownP` (round 5, R4-3: the growth spent must be charged)
+#   w2-nf-q-off, w2-nf-words-off, w2-nf-row-off, w2-nf-high-off
+#                       `NF` expects `|queries| = q + 1`, `|words| = |queries| + 1`, rows of `leafWords + 1`,
+#                       `|high| = f + 1` (round 5, R4-1, R4-2)
+#   w2-fn-q-off, w2-fn-words-off, w2-fn-row-off
+#                       the same three in `FN` (round 5, R4-1, R4-2)
+#   w2-gl-q-off         `Gl` expects `|queries| = q + 1` (round 6, R5-1: C10's `GluedFits` reads it)
+#   w2-root-len-off     `RootWordsAt` (`ReadsAt`, `Gl`) expects `|next_root| = 33` (round 7)
+#   w2-nf-ood-off       `NF` expects `|oodPoint| = logN - |alphas| + 1` (round 7: C9's `x11` at 976)
+#   w2-c7a-cap-below    `C7aAt`'s `what` read at its capacity less one, below its length (round 7)
+#   w2-qc-below         `FN`'s and `Term`'s queries read at their capacity (`x27`) less one (round 7)
+#   w2-tc-below         `Term`'s `tail` read at its capacity (`x22`) less one (round 7)
+#   w2-gl-lam-off       `Gl` expects `lambda`'s low limb flipped in `0x10` (round 7: C10a reads `0x8` to `0x28`)
+#   w2-row-ptr-off      `ReadsAt`'s and `FN`'s word rows looked up as blocks 8 bytes on (round 7, T7-1: `KSliceAtH`)
+# `w2-hp-nogrow` is refuted only in the bound-carrying mode (`fuzz_vso.py --bound`, `contracts.common.bound_cut`).
 # Standard library only.
 import copy
 from contracts.common import Contract, MUT, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, \

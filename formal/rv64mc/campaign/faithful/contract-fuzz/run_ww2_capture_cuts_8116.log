@@ -1,0 +1,143 @@
+capture.py --mode contracts --contracts whir2 --cut w2-c0 --cut w2-c2 --cut w2-c3 --cut w2-c3a --cut w2-c3b --cut w2-c3c --cut w2-c4 --cut w2-c5 --cut w2-c6 --cut w2-c7 --cut w2-c7a --cut w2-c8 --cut w2-c9 --cut w2-c10 --cut w2-c10a --cut w2-c11 --cut w2-c12 --cut w2-c13 --cut w2-c14 --cut w2-c15 --cut w2-c16 --cut w2-d0 --cut w2-d1 --cut w2-d2 --cut w2-d3 --cut w2-m --cut w2-xc --cut w2-xs --cut w2-x --cut w2-mle --seed 8116 --jobs 8 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words
+mode contracts, contracts whir2, mutations -, cuts w2-c0,w2-c2,w2-c3,w2-c3a,w2-c3b,w2-c3c,w2-c4,w2-c5,w2-c6,w2-c7,w2-c7a,w2-c8,w2-c9,w2-c10,w2-c10a,w2-c11,w2-c12,w2-c13,w2-c14,w2-c15,w2-c16,w2-d0,w2-d1,w2-d2,w2-d3,w2-m,w2-xc,w2-xs,w2-x,w2-mle, windows on, seed 8116, 4 runs
+run fibonacci-rate4: 16664 words, 114356401 steps, 135s, halt 0; allocations 8638, frees 8638
+  cut w2-c0: held 1
+  cut w2-c10: held 2
+  cut w2-c10a: held 2
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 27
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 3
+  cut w2-c3: held 14
+  cut w2-c3a: held 14
+  cut w2-c3b: held 14
+  cut w2-c3c: held 14
+  cut w2-c4: held 3
+  cut w2-c5: held 2
+  cut w2-c6: held 2
+  cut w2-c7: held 89
+  cut w2-c7a: held 89
+  cut w2-c8: held 2
+  cut w2-c9: held 2
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run chain1000-rate3: 24044 words, 144238837 steps, 170s, halt 0; allocations 9336, frees 9336
+  cut w2-c0: held 1
+  cut w2-c10: held 3
+  cut w2-c10a: held 3
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 22
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 4
+  cut w2-c3: held 18
+  cut w2-c3a: held 18
+  cut w2-c3b: held 18
+  cut w2-c3c: held 18
+  cut w2-c4: held 4
+  cut w2-c5: held 3
+  cut w2-c6: held 3
+  cut w2-c7: held 135
+  cut w2-c7a: held 135
+  cut w2-c8: held 3
+  cut w2-c9: held 3
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run hash-slices-rate1: 37164 words, 182192166 steps, 216s, halt 0; allocations 11108, frees 11108
+  cut w2-c0: held 1
+  cut w2-c10: held 2
+  cut w2-c10a: held 2
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 42
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 3
+  cut w2-c3: held 14
+  cut w2-c3a: held 14
+  cut w2-c3b: held 14
+  cut w2-c3c: held 14
+  cut w2-c4: held 3
+  cut w2-c5: held 2
+  cut w2-c6: held 2
+  cut w2-c7: held 290
+  cut w2-c7a: held 290
+  cut w2-c8: held 2
+  cut w2-c9: held 2
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+run chain4-rate1: 38700 words, 184831937 steps, 219s, halt 0; allocations 11221, frees 11221
+  cut w2-c0: held 1
+  cut w2-c10: held 2
+  cut w2-c10a: held 2
+  cut w2-c11: held 1
+  cut w2-c12: held 1
+  cut w2-c13: held 42
+  cut w2-c14: held 1
+  cut w2-c15: held 1
+  cut w2-c16: held 1
+  cut w2-c2: held 3
+  cut w2-c3: held 14
+  cut w2-c3a: held 14
+  cut w2-c3b: held 14
+  cut w2-c3c: held 14
+  cut w2-c4: held 3
+  cut w2-c5: held 2
+  cut w2-c6: held 2
+  cut w2-c7: held 290
+  cut w2-c7a: held 290
+  cut w2-c8: held 2
+  cut w2-c9: held 2
+  cut w2-d1: held 1
+  cut w2-d2: held 1
+  cut w2-d3: held 1
+  cut w2-m: held 1
+  cut w2-mle: held 1
+  cut w2-x: held 1
+  cut w2-xc: held 1
+  cut w2-xs: held 1
+Closure1C: 4 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.VerifyStackedOpening.Closure1) 8000741c | None | Pre held: 4
+GluedEvalC: 18 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Whir.GluedWeight.Evaluate) 80007498 | None | Pre held: 18
+NovelEvalC: 937 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.Whir.NovelEval) 80006394 | None | Pre held: 804
+    Verifier.VerifyStackedOpening (Verifier.Whir.NovelEval) 80007238 | None | Pre held: 133
+ReadOodC: 13 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Verifier.ReadOod) 800060f8 | None | Pre held: 9
+    Verifier.Walk (Verifier.ReadOod) 80007bf8 | None | Pre held: 4
+VsoC: 4 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 1; ok | Pre held: 2
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 16; rate 4; ok | Pre held: 1
+    Verifier.Walk (Verifier.VerifyStackedOpening) 8000877c | n 137; log_n 20; rate 3; ok | Pre held: 1
+summary: contracts whir2, 4 runs, 976 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 219s (Closure1C 4 calls, Pre fails 0, other failures 0; GluedEvalC 18 calls, Pre fails 0, other failures 0; NovelEvalC 937 calls, Pre fails 0, other failures 0; ReadOodC 13 calls, Pre fails 0, other failures 0; VsoC 4 calls, Pre fails 0, other failures 0)
+rc=0

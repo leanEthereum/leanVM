@@ -4,14 +4,18 @@
 # (`VsoC`'s Pre, post, frame, heap, peak and stop, the callees' contracts, every `w2-*` cut) to its return or stop.
 # Standard library only.
 #
-#   python3 -I fuzz_vso.py N SEED [--kinds k1,k2] [--mutate NAME] [--jobs J] WORDS...
+#   python3 -I fuzz_vso.py N SEED [--kinds k1,k2] [--mutate NAME] [--jobs J] [--bound] WORDS...
+#
+# `--bound` switches on the bound-carrying twin (`contracts.common.bound_cut`): each `Hp` cut also checks that the
+# previous cut's stated bound plus the calls charged since is within its own.
 #
 # The kinds (`KINDS`): `claimlen` (a claim's point one shorter or longer: a failure with room), `full` (every free hole taken but a small gap: the stop at 2078), `trunc` (the stream cut short), `flip` (a bit of a proof block flipped), `unchecked` (the
 # transcript's checked flag cleared), `noroom` (a filler block leaving a small gap above the top), `xs` (more than
 # 512 claims, copies of the fixture's), `xc` (`derive_config`'s `Err`: another rate or `stack_log`), `root` (the
 # caller's 32-byte root placed adversarially: touching the transcript, the stream or the claims on either side, in a
 # fresh heap block, or over the transcript, which `VsoPre` must refuse), `frag` (the free heap fragmented into small
-# holes, so growing vectors move), `ground` (the sponge's cached squeeze set), `badrow` (a final-level row that passes
+# holes, so growing vectors move), `ground` (the sponge's cached squeeze set), `stopsite` (round 4's budget mode, `p_stopsite`: a probe run, then a top gap that stops without room after a
+# C5, C11 or C15 visit), `badrow` (a final-level row that passes
 # the Merkle check but fails its fold check, as a cheating prover's tree over a wrong row would: the Model's port
 # sees the row with one bit flipped in place of the opened leaf, and the emulator's memory gets the same flip right
 # after the code's `merkle` returns at label 1714, so the code and the port agree from there; this reaches label
@@ -198,6 +202,29 @@ def p_full(cap, rng):
     stop through the allocation-failure halt at 2078."""
     gap = rng.choice([0, 0, 16, 8 * rng.randrange(2, max(3, 2 * cap.x[15]))])
     gap = min(gap, max(0, 16 * cap.x[15] - 16))
+    return 'full, gap %d' % fill_holes(cap, gap)
+
+
+STOPGAP = {}  # the gap `one` chose for a `stopsite` case after its probe run
+
+
+def p_stopsite(cap, rng):
+    """Round 4's budget mode: every free hole taken but a gap at the top. `one` first runs the case with a large gap
+    (`STOPGAP['probe']`) and records the heap's top at every cut visit and its peak since the entry; it then picks a
+    target visit (C5, C11 or C15) and a gap between the peak at that visit and the peak at the next visit, so the
+    second run stops without room in the part after the target: a level's reads after C5 or C11, or `GluedEvalC`'s
+    `Subspace::new` after C15 on a `Queries` claim. `VsoC`'s stop allows the halt only where `Room` fails for `vsoP`.
+    A C15 target has a window only where the heap's top passes its earlier peak after C15; first fit reuses the
+    blocks the sumcheck freed, so no fixture has one, and that site's arithmetic is the twins' `stop_budget`, checked
+    at every C15 visit with a `Queries` claim."""
+    gap = STOPGAP.get('gap', STOPGAP.get('probe', 0))
+    got = fill_holes(cap, gap)
+    STOPGAP['base'] = TOP - got
+    return 'stopsite, gap %d%s' % (got, STOPGAP.get('why', ''))
+
+
+def fill_holes(cap, gap):
+    """Take every free hole but `gap` bytes at the top; the gap left (0 where the top hole is too small)."""
     holes = list(cap.holes)
     for h, hs in holes:
         size = hs - gap if h + hs == TOP and hs - gap >= 16 else hs
@@ -209,7 +236,7 @@ def p_full(cap, rng):
         cap.used += size
     cap.holes = [(TOP - gap, gap)] if gap and any(h + hs == TOP and hs - gap >= 16 for h, hs in holes) else []
     rewrite_free(cap)
-    return 'full, gap %d' % (cap.holes[0][1] if cap.holes else 0)
+    return cap.holes[0][1] if cap.holes else 0
 
 
 def p_claimlen(cap, rng):
@@ -365,22 +392,53 @@ def p_badrow(cap, rng):
 
 
 PERTURB = {'claimlen': p_claimlen, 'full': p_full, 'trunc': p_trunc, 'flip': p_flip, 'unchecked': p_unchecked, 'noroom': p_noroom, 'xs': p_xs,
-           'xc': p_xc, 'root': p_root, 'frag': p_frag, 'ground': p_ground, 'badrow': p_badrow}
+           'xc': p_xc, 'root': p_root, 'frag': p_frag, 'ground': p_ground, 'badrow': p_badrow, 'stopsite': p_stopsite}
 
 
 def one(args):
-    label, words, kinds, seed, muts, elf = args
+    label, words, kinds, seed, muts, elf, bound = args
     MUT.clear()
     MUT.update(muts)
     rng = random.Random(seed)
     ks = [rng.choice(kinds)] + ([rng.choice(kinds)] if rng.random() < 0.3 else [])
 
+    if 'stopsite' in ks:
+        ks = ['stopsite']
+        STOPGAP.clear()
+        STOPGAP['probe'] = 1 << 24
+        probe = VCap(elf, lambda c: p_stopsite(c, rng))
+        probe.cuttrace = []
+        probe.load_input(words)
+        try:
+            probe.run(probe.start, 0x7ffffff0, 3_000_000_000)
+        except (Done, emu.Halt, emu.Fault):
+            pass
+        base = STOPGAP.get('base', TOP)
+        tr = [(n, mx - base) for n, _, mx in probe.cuttrace]
+        tr.append(('end', getattr(probe, 'maxhi', base) - base))
+        cands = [(i, n) for i, (n, _) in enumerate(tr[:-1]) if n in ('w2-c5', 'w2-c11', 'w2-c15')]
+        rng.shuffle(cands)
+        STOPGAP.clear()
+        for i, n in cands:
+            lo, hi = tr[i][1], next((u for _, u in tr[i + 1:] if u > tr[i][1]), None)
+            if hi is not None and hi - lo >= 16:
+                STOPGAP['gap'] = 16 * rng.randrange((lo + 15) // 16, hi // 16)
+                STOPGAP['why'] = ' (target %s: peak %d there, %d next)' % (n, lo, hi)
+                break
+        else:
+            STOPGAP['gap'], STOPGAP['why'] = 1 << 24, ' (no target)'
+
     def perturb(cap):
         return '; '.join(PERTURB[k](cap, rng) for k in ks)
     cap = VCap(elf, perturb)
+    if bound:
+        cap.bound_on()
+        cap.bound_n = collections.Counter()
     cap.load_input(words)
     LAST.clear()
     BAD.clear()
+    whir2_cuts.STOPS.clear()
+    site = None
     try:
         cap.run(cap.start, 0x7ffffff0, 3_000_000_000)
         end = 'ran past'
@@ -388,13 +446,16 @@ def one(args):
         end = 'ret %s' % ('Ok' if cap.x[10] == M64 else 'Err %d' % cap.x[10])
     except emu.Halt:
         end = 'halt %d' % cap.x[10]
+        site = '%s, in %s' % (getattr(cap, 'lastcut', None), cap.mods[cap.stack[-1].fi] if cap.stack else None)
         cap.stop_inflight('halt')
     except emu.Fault as e:
         end = 'fault: %s' % e
         cap.stop_inflight('fault')
     r = cap.cres.get('VsoC', {})
     rec = LAST.get('rec') or {}
-    return dict(label=label, seed=seed, kinds=ks, note=getattr(cap, 'note', None), end=end,
+    return dict(label=label, seed=seed, kinds=ks, note=getattr(cap, 'note', None), end=end, site=site,
+                stops=dict(whir2_cuts.STOPS), bound_n=dict(getattr(cap, 'bound_n', {})),
+                bound_kinds=dict(getattr(cap, 'bound_kinds', {})),
                 calls=r.get('calls', 0), pre_fail=r.get('pre_fail', 0), fail=r.get('fail', 0),
                 first=r.get('first', [])[-1:], outcome=rec.get('outcome'), cutres=dict(cap.cutres),
                 xs=bool(rec) and 'ch' not in rec, xc=bool(rec) and 'target' in rec and 'cfg' not in rec,
@@ -406,13 +467,14 @@ def one(args):
 def main():
     a = sys.argv[1:]
     N, seed = int(a[0]), int(a[1])
-    kinds, muts, jobs, files = KINDS, [], 8, []
+    kinds, muts, jobs, files, bound = KINDS, [], 8, [], False
     elf = os.path.join(capture.ROOT, 'out/genF.elf')
     i = 2
     while i < len(a):
         if a[i] == '--kinds': kinds = a[i + 1].split(','); i += 2
         elif a[i] == '--mutate': muts.append(a[i + 1]); i += 2
         elif a[i] == '--jobs': jobs = int(a[i + 1]); i += 2
+        elif a[i] == '--bound': bound = True; i += 1
         else: files.append(a[i]); i += 1
     out = lambda s: print(s, flush=True)
     out('fuzz_vso.py %s' % ' '.join(sys.argv[1:]))
@@ -420,9 +482,10 @@ def main():
         d = open(f, 'rb').read()
         return list(struct.unpack('<%dQ' % (len(d) // 8), d))
     fx = [(os.path.basename(f).rsplit('.', 1)[0], rd(f)) for f in files]
-    cases = [(fx[k % len(fx)][0], fx[k % len(fx)][1], kinds, seed * 100003 + k, muts, elf) for k in range(N)]
+    cases = [(fx[k % len(fx)][0], fx[k % len(fx)][1], kinds, seed * 100003 + k, muts, elf, bound) for k in range(N)]
     stats, visits, extra, fails = collections.Counter(), collections.Counter(), collections.Counter(), []
-    refused = collections.Counter()
+    refused, stops, bnd = collections.Counter(), collections.Counter(), collections.Counter()
+    bkind = collections.Counter()
     with multiprocessing.Pool(jobs) as pool:
         for r in pool.imap_unordered(one, cases):
             pre_bad = r['pre_fail'] > 0
@@ -452,6 +515,9 @@ def main():
                     visits[name] += k
                 for lab, k in r['extra'].items():
                     extra[lab] += k
+                stops.update(r['stops'])
+                bnd.update(r['bound_n'])
+                bkind.update(r['bound_kinds'])
             if not pre_bad and r['xs']:
                 visits['XS entry (n > 512)'] += 1
             if not pre_bad and r['xc']:
@@ -460,6 +526,7 @@ def main():
                 visits['C14 unchecked'] += 1
             if not pre_bad and r['end'].startswith('halt'):
                 visits['stop (%s, %s)' % (r['end'], 'at 2078' if r['extra'].get(2078) else 'in a callee')] += 1
+                visits['stop after %s' % r['site']] += 1
             if pre_bad:
                 refused[(r['note'] or '').split(' (')[0]] += 1
                 bad = [b for b in bad if b == 'no VsoC call']
@@ -472,6 +539,12 @@ def main():
         out('  %5d  %s' % (v, k))
     out('Pre refused (binds nothing), by perturbation: ' + ', '.join('%s %d' % kv for kv in sorted(refused.items())))
     out('visits (Pre held): ' + ', '.join('%s %d' % kv for kv in sorted(visits.items())))
+    out('stop-site arithmetic checked (Pre held): ' + ', '.join('%s %d' % kv for kv in sorted(stops.items())))
+    if bound:
+        out('bound-carrying checks passed (Pre held, cut pair: count): ' +
+            ', '.join('%s>%s %d' % (a_, b_, n) for (a_, b_), n in sorted(bnd.items())))
+        out('bound-carrying charges (Pre held, callee: how charged, count): ' +
+            ', '.join('%s: %s %d' % (m, k, n) for (m, k), n in sorted(bkind.items())))
     out('labels without a cut (visits): ' + ', '.join('%d %d' % kv for kv in sorted(extra.items())))
     out('summary: %d cases, %d failures, mutations %s' % (N, len(fails), ','.join(muts) or '-'))
 

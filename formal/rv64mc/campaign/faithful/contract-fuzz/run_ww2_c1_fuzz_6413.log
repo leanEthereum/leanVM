@@ -1,0 +1,6 @@
+fuzz_c1.py 5000 6413
+Closure1C at 80004b00, 5000 cases, seed 6413, kinds ok,n0,dotbad,eqbad,ringbad,placedbad,big, mutations -, bound off
+cut visits: c1-c0 held 5000, c1-cl held 9437, c1-ct held 2665
+stops per site (label of the call in flight, the disjunct): 52 model 649, 72 model 626, 72 room 42, 78 room 35, 86 model 640, 86 room 13, 155 model 842, 195 alloc 330
+summary: Closure1C 5000 cases, 0 failures; big halt 97, big ret 644, dotbad halt 687, eqbad halt 712, n0 halt 226, n0 ret 534, ok halt 74, ok ret 645, placedbad halt 688, ringbad halt 693
+rc=0

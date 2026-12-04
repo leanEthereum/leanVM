@@ -161,7 +161,8 @@ class AllocF3(Contract):
         return stop_exact(c, x, self.P(c) // 4 if 'f3-stop-P' in MUT else self.P(c), False)
 
     def D(self, c):
-        return self.P(c)
+        # a scoped contract (`ScopedTH`, `ScopedXTH`) has drift 0
+        return 0 if self.shape == 'scoped' else self.P(c)
 
 
 class StackOffsetsC(AllocF3):

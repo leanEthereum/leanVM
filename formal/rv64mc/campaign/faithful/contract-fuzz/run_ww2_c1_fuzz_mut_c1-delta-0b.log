@@ -1,0 +1,5 @@
+fuzz_c1.py 400 6301 --mutate c1-delta-0b
+Closure1C at 80004b00, 400 cases, seed 6301, kinds ok,n0,dotbad,eqbad,ringbad,placedbad,big, mutations c1-delta-0b, bound off
+cut visits: c1-c0 held 400, c1-cl held 759, c1-ct held 204
+summary: Closure1C 400 cases, 0 failures; big halt 10, big ret 48, dotbad halt 49, eqbad halt 51, n0 halt 19, n0 ret 37, ok halt 8, ok ret 55, placedbad halt 63, ringbad halt 60
+rc=0

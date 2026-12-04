@@ -1,0 +1,16 @@
+fuzz_ge.py 40 5301 --mutate ge-inv-next --kinds q,ml0
+GluedEvalC at 800113e4, 40 cases, seed 5301, kinds q,ml0, mutations ge-inv-next, bound off
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 20000040 5
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 20000040 5
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 20000040 5
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 20000040 5
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 20000040 5
+  cut ge-g3: ge-g3: InvAt: word 0; args bff00000 bff00040 20000040 5
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 200001b0 4
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 200001b0 4
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 200001b0 4
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00000 bff00040 200001b0 4
+  cut ge-g3: ge-g3: InvAt: word 0; args bff00000 bff00040 200001b0 4
+  cut ge-g2: ge-g2: InvAt: word 0; args bff00008 bff00040 20000000 4
+cut visits: ge-g0 held 40, ge-g2 held 37, ge-g2 FAILED 56, ge-g3 held 23, ge-g3 FAILED 14, ge-g8 held 41, ge-g4 held 41, ge-g5 held 33, ge-i1 held 33, ge-i2 held 33, ge-i3 held 33, ge-i4 held 33, ge-i5 held 33, ge-i6 held 33, ge-i7 held 33, ge-i8 held 33, ge-i9 held 33, ge-g7 held 41, ge-ge held 37, ge-gx held 37
+summary: GluedEvalC 40 cases, 70 failures; FAIL cut ge-g2 56, FAIL cut ge-g3 14, ml0 halt 2, ml0 ret Ok 23, q halt 1, q ret Ok 14

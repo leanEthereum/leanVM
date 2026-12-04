@@ -1,0 +1,40 @@
+rule 17 liveness check of ../../../Rv64mc/GenF/Tmpl/Verifier/VerifyStackedOpening.lean; frame pointers to callees not modelled: none
+w2-c0 (label 0, C0At): 19 live, 19 stated in the Lean, dead on purpose -, MISSING -
+w2-c2 (label 147, C2At): 53 live, 53 stated in the Lean, dead on purpose -, MISSING -
+w2-c3 (label 304, C3At): 57 live, 57 stated in the Lean, dead on purpose -, MISSING -
+w2-c3a (label 368, C3aAt): 67 live, 67 stated in the Lean, dead on purpose -, MISSING -
+w2-c3b (label 525, C3bAt): 68 live, 68 stated in the Lean, dead on purpose -, MISSING -
+w2-c3c (label 546, C3cAt): 71 live, 71 stated in the Lean, dead on purpose -, MISSING -
+w2-c4 (label 181, C4At): 57 live, 57 stated in the Lean, dead on purpose -, MISSING -
+w2-c5 (label 620, C5At): 70 live, 70 stated in the Lean, dead on purpose -, MISSING -
+w2-c6 (label 734, C6At): 91 live, 91 stated in the Lean, dead on purpose -, MISSING -
+w2-c7 (label 799, C7At): 97 live, 97 stated in the Lean, dead on purpose -, MISSING -
+w2-c7a (label 885, C7aAt): 100 live, 100 stated in the Lean, dead on purpose -, MISSING -
+w2-c8 (label 919, C8At): 82 live, 82 stated in the Lean, dead on purpose -, MISSING -
+w2-c9 (label 976, C9At): 82 live, 82 stated in the Lean, dead on purpose -, MISSING -
+w2-c10 (label 1072, C10At): 76 live, 76 stated in the Lean, dead on purpose -, MISSING -
+w2-c10a (label 1194, C10aAt): 62 live, 62 stated in the Lean, dead on purpose -, MISSING -
+w2-c11 (label 1466, C11At): 63 live, 61 stated in the Lean, dead on purpose s0x308 s0x310, MISSING -
+w2-c12 (label 1719, C12At): 65 live, 63 stated in the Lean, dead on purpose s0x308 s0x310, MISSING -
+w2-c13 (label 1736, C13At): 66 live, 64 stated in the Lean, dead on purpose s0x308 s0x310, MISSING -
+w2-c14 (label 1804, C14At): 56 live, 54 stated in the Lean, dead on purpose s0x308 s0x310, MISSING -
+w2-c15 (label 1899, C15At): 54 live, 52 stated in the Lean, dead on purpose s0x1c0 s0x1e8, MISSING -
+w2-c16 (label 1929, C16At): 53 live, 51 stated in the Lean, dead on purpose s0x1c0 s0x1e8, MISSING -
+w2-d0 (label 1556, D0At) [not visited: no twin reads recorded]: 39 live, 38 stated in the Lean, dead on purpose x25, MISSING -
+w2-d1 (label 1561, D1At): 39 live, 38 stated in the Lean, dead on purpose x25, MISSING -
+w2-d2 (label 1569, D2At): 37 live, 36 stated in the Lean, dead on purpose x25, MISSING -
+w2-d3 (label 1571, D3At): 37 live, 36 stated in the Lean, dead on purpose x8, MISSING -
+w2-m (label 1326, MAt): 32 live, 31 stated in the Lean, dead on purpose x8, MISSING -
+w2-xc (label 1427, XCAt): 21 live, 20 stated in the Lean, dead on purpose x8, MISSING -
+    cross-check: stated in the Lean, not read by the twin: x9 x23 s0xf0 s0x108 s0x110 s0x1f0 s0x1f8 s0x318 s0x320 s0x328 s0x330 s0x338 s0x340 s0x348 s0x350 s0x358 s0x360 s0x368 s0x370 s0x378; read by the twin, not in the Lean: -
+w2-xs (label 1446, XSAt): 17 live, 16 stated in the Lean, dead on purpose x8, MISSING -
+    cross-check: stated in the Lean, not read by the twin: x9 x11 x23 s0x318 s0x320 s0x328 s0x330 s0x338 s0x340 s0x348 s0x350 s0x358 s0x360 s0x368 s0x370 s0x378; read by the twin, not in the Lean: -
+w2-x (label 1449, XAt): 15 live, 14 stated in the Lean, dead on purpose x8, MISSING -
+dead on purpose, s0x1c0: the rows' pointer and capacity, freed at label 1800: read only on the unchecked branch at label 2026, which 0x1b8 = 1 (stated) excludes
+dead on purpose, s0x1e8: the rows' pointer and capacity, freed at label 1800: read only on the unchecked branch at label 2026, which 0x1b8 = 1 (stated) excludes
+dead on purpose, s0x308: the payload of the None that vec![None; mu] (fromElemGlobal, label 1809) copies whole: only the copies' tags are read back
+dead on purpose, s0x310: the payload of the None that vec![None; mu] (fromElemGlobal, label 1809) copies whole: only the copies' tags are read back
+dead on purpose, x25: the error's payload word, returned in a1: VsoPost states only the result's tag (the Model's none carries no error value)
+dead on purpose, x8: the error's payload word, returned in a1: VsoPost states only the result's tag (the Model's none carries no error value)
+result: every live word stated or dead on purpose
+rc=0

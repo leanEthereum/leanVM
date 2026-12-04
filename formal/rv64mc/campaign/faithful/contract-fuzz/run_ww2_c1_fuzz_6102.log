@@ -1,0 +1,5 @@
+fuzz_c1.py 5000 6102
+Closure1C at 80004b00, 5000 cases, seed 6102, kinds ok,n0,dotbad,eqbad,ringbad,placedbad,big, mutations -, bound off
+cut visits: c1-c0 held 5000, c1-cl held 9321, c1-ct held 2579
+summary: Closure1C 5000 cases, 0 failures; big halt 111, big ret 596, dotbad halt 695, eqbad halt 706, n0 halt 218, n0 ret 507, ok halt 51, ok ret 639, placedbad halt 697, ringbad halt 780
+rc=0

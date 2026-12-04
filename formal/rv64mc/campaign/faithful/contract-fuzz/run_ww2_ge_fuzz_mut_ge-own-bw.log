@@ -1,0 +1,16 @@
+fuzz_ge.py 40 5301 --mutate ge-own-bw --kinds q
+GluedEvalC at 800113e4, 40 cases, seed 5301, kinds q, mutations ge-own-bw, bound off
+  cut ge-g5: ge-g5: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i1: ge-i1: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i2: ge-i2: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i3: ge-i3: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i4: ge-i4: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i5: ge-i5: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i6: ge-i6: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i7: ge-i7: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i8: ge-i8: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i9: ge-i9: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-g5: ge-g5: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+  cut ge-i1: ge-i1: Hp: own blocks differ (extra ['0x200000c0'], missing []); args bff00000 bff00040 20000010 4
+cut visits: ge-g0 held 40, ge-g2 held 177, ge-g3 held 36, ge-g8 held 46, ge-g4 held 46, ge-g5 FAILED 186, ge-i1 FAILED 186, ge-i2 FAILED 186, ge-i3 FAILED 186, ge-i4 FAILED 186, ge-i5 FAILED 186, ge-i6 FAILED 186, ge-i7 FAILED 186, ge-i8 FAILED 186, ge-i9 FAILED 186, ge-g7 FAILED 46, ge-ge held 36, ge-gx held 36
+summary: GluedEvalC 40 cases, 480 failures; FAIL cut ge-g5 48, FAIL cut ge-i1 48, FAIL cut ge-i2 48, FAIL cut ge-i3 48, FAIL cut ge-i4 48, FAIL cut ge-i5 48, FAIL cut ge-i6 48, FAIL cut ge-i7 48, FAIL cut ge-i8 48, FAIL cut ge-i9 48, q halt 4, q ret Ok 36

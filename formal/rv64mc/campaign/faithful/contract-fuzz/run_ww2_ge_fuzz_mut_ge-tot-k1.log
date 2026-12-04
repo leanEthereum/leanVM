@@ -1,0 +1,16 @@
+fuzz_ge.py 40 5301 --mutate ge-tot-k1 --kinds q
+GluedEvalC at 800113e4, 40 cases, seed 5301, kinds q, mutations ge-tot-k1, bound off
+  cut ge-g4: ge-g4: G4At: tot k in x15, x14; args bff00000 bff00040 20000010 4
+  cut ge-g5: ge-g5: G5At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i1: ge-i1: I1At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i2: ge-i2: I2At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i3: ge-i3: I3At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i4: ge-i4: I4At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i5: ge-i5: I5At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i6: ge-i6: I6At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i7: ge-i7: I7At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i8: ge-i8: I8At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-i9: ge-i9: I9At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+  cut ge-g5: ge-g5: G5At: tot k at 70, 78; args bff00000 bff00040 20000010 4
+cut visits: ge-g0 held 40, ge-g2 held 177, ge-g3 held 36, ge-g8 FAILED 45, ge-g8 held 1, ge-g4 FAILED 45, ge-g4 held 1, ge-g5 FAILED 183, ge-g5 held 3, ge-i1 FAILED 183, ge-i1 held 3, ge-i2 FAILED 183, ge-i2 held 3, ge-i3 FAILED 183, ge-i3 held 3, ge-i4 FAILED 183, ge-i4 held 3, ge-i5 FAILED 183, ge-i5 held 3, ge-i6 FAILED 183, ge-i6 held 3, ge-i7 FAILED 183, ge-i7 held 3, ge-i8 FAILED 183, ge-i8 held 3, ge-i9 FAILED 183, ge-i9 held 3, ge-g7 FAILED 45, ge-g7 held 1, ge-ge held 36, ge-gx held 36
+summary: GluedEvalC 40 cases, 460 failures; FAIL cut ge-g4 23, FAIL cut ge-g5 46, FAIL cut ge-i1 46, FAIL cut ge-i2 46, FAIL cut ge-i3 46, FAIL cut ge-i4 46, FAIL cut ge-i5 46, FAIL cut ge-i6 46, FAIL cut ge-i7 46, FAIL cut ge-i8 46, FAIL cut ge-i9 23, q halt 4, q ret Ok 36

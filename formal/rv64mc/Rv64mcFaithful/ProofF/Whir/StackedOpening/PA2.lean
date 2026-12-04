@@ -37,6 +37,19 @@ theorem foldOf_mem {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ : Nat} (h : LvOk 
     Option.map_some, Option.getD_some]
   exact ⟨this.2.2.1, this.2.2.2⟩
 
+/-- The levels of a derived config are at most its folds' sum, which is at most `logN`, at most `30`
+(`Model.ladder_facts`): every count of alphas or glued claims is small, so `collectCap`'s side conditions and the
+word-to-`Nat` readings of `|alphas|` and `|glued|` hold. -/
+theorem foldsSum_le {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ : Nat} (h : LvOk X cfg ℓ) :
+    cfg.folds.length ≤ cfg.folds.sum ∧ cfg.folds.sum ≤ X.logN ∧ X.logN ≤ 30 := by
+  obtain ⟨hd, -⟩ := h
+  rw [Model.deriveConfigRust_eq] at hd
+  obtain ⟨ls, hls, rfl⟩ := Option.map_eq_some_iff.1 hd
+  obtain ⟨h30, -, -, hall, hs⟩ := Model.ladder_facts hls
+  refine ⟨List.length_le_sum_of_one_le _ fun i hi => ?_, hs, h30⟩
+  obtain ⟨l, hl, rfl⟩ := List.mem_map.1 hi
+  exact (hall l hl).2.2.1
+
 /-- The ladder's pairs from level `ℓ`: level `ℓ`'s, then the rest. -/
 theorem drop_pairs {cfg : Model.WhirConfigRust} {ℓ : Nat} (hr : cfg.logInvRates.length = cfg.folds.length)
     (hl : ℓ < cfg.folds.length) :
@@ -102,10 +115,36 @@ theorem prefix_levels {logN : Nat} {cfg : Model.WhirConfigRust} {cs : List (Mode
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]
     omega
 
-/-- **The budget covers the allocation**: `prefixP` and `rounds`' buffer are within `vsoP`. -/
-theorem a2_budget {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ : Nat} (hOk : LvOk X cfg ℓ) :
-    prefixP X.logN cfg X.cs ℓ + allocP (GenF.Layouts.FoldRound.byteSize * foldOf cfg ℓ) ≤
+/-- The capacities of a shorter growth are a sublist of a longer one's. -/
+theorem collectCaps_sublist {n m : Nat} (h : n ≤ m) : (collectCaps n).Sublist (collectCaps m) := by
+  unfold collectCaps
+  by_cases hn : n = 0
+  · simp [hn]
+  · simp only [hn, show m ≠ 0 by omega, ↓reduceIte]
+    exact (List.monotone_filter_right _ fun j hj => by
+      simp only [decide_eq_true_eq] at hj ⊢; exact hj.imp_right fun h' => lt_of_lt_of_le h' h).map _
+
+theorem collectP_mono {n m : Nat} (h : n ≤ m) : collectP n ≤ collectP m :=
+  ((collectCaps_sublist h).map _).sum_le_sum fun _ _ => Nat.zero_le _
+
+theorem growGluedP_mono {n m : Nat} (h : n ≤ m) : growGluedP n ≤ growGluedP m :=
+  ((collectCaps_sublist h).map _).sum_le_sum fun _ _ => Nat.zero_le _
+
+theorem aBefore_le_sum (cfg : Model.WhirConfigRust) (ℓ : Nat) : aBefore cfg ℓ ≤ cfg.folds.sum :=
+  (List.take_sublist _ _).sum_le_sum fun _ _ => Nat.zero_le _
+
+/-- **The growth spent so far is within `vsoP`'s growth constants.** -/
+theorem grownP_le {cfg : Model.WhirConfigRust} {na ng : Nat} (hna : na ≤ cfg.folds.sum)
+    (hng : ng ≤ 2 * (cfg.folds.length - 1)) :
+    grownP na ng ≤ collectP cfg.folds.sum + growGluedP (2 * (cfg.folds.length - 1)) :=
+  Nat.add_le_add (collectP_mono hna) (growGluedP_mono hng)
+
+/-- **The budget covers the allocation**: `prefixP`, the growth so far and `rounds`' buffer are within `vsoP`. -/
+theorem a2_budget {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ na ng : Nat} (hOk : LvOk X cfg ℓ)
+    (hna : na ≤ cfg.folds.sum) (hng : ng ≤ 2 * (cfg.folds.length - 1)) :
+    prefixP X.logN cfg X.cs ℓ + grownP na ng + allocP (GenF.Layouts.FoldRound.byteSize * foldOf cfg ℓ) ≤
       vsoP X.logN X.rate X.cs := by
+  have hgr := grownP_le hna hng
   obtain ⟨hd, hr, -, hl⟩ := hOk
   have hp := prefix_levels (logN := X.logN) (cs := X.cs) hr ℓ hl
   have hge : allocP (GenF.Layouts.FoldRound.byteSize * foldOf cfg ℓ) ≤
@@ -119,13 +158,14 @@ theorem a2_budget {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ : Nat} (hOk : LvOk
   linarith
 
 /-- **`rounds`' allocation failed: no room for `vsoP`** (the stop's disjunct, `BoolVerdict` only). -/
-theorem a2_stop {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ : Nat} {g : LHeap} {lv : List Hole}
-    (hOk : LvOk X cfg ℓ) (hg : GhostOk X.env.alloc g lv) (hhi : g.list.hi ≤ X.τ + prefixP X.logN cfg X.cs ℓ)
+theorem a2_stop {X : Ctx} {cfg : Model.WhirConfigRust} {ℓ na ng : Nat} {g : LHeap} {lv : List Hole}
+    (hOk : LvOk X cfg ℓ) (hna : na ≤ cfg.folds.sum) (hng : ng ≤ 2 * (cfg.folds.length - 1))
+    (hg : GhostOk X.env.alloc g lv) (hhi : g.list.hi ≤ X.τ + (prefixP X.logN cfg X.cs ℓ + grownP na ng))
     (hn : galloc g (GenF.Layouts.FoldRound.byteSize * foldOf cfg ℓ) 8 = none) :
     ¬ Room X.env.alloc X.τ (vsoP X.logN X.rate X.cs) := by
   intro hR
   refine galloc_none_not_room hg hhi ⟨1, rfl⟩ hn ?_
-  have hb := a2_budget hOk
+  have hb := a2_budget hOk hna hng
   have hf := foldOf_mem hOk
   unfold Room at hR ⊢
   simp only [allocP, GenF.Layouts.FoldRound.byteSize, show 32 * foldOf cfg ℓ ≠ 0 by omega, ↓reduceIte] at hb
@@ -174,11 +214,12 @@ theorem c3_of {X : Ctx} {cfg : Model.WhirConfigRust} {sc : List E} {ℓ : Nat} {
     {t' : Model.TState} {r r' : Reg → Word} {M M2 : MachineState} {bV bS bR bF bA bG lv : List Hole} {g g' : LHeap}
     {q : Nat} (hlo : X.env.stackLimit.toNat + 0x380 ≤ (X.regs .x2).toNat) (hae : X.env.alloc = AllocEnv.image)
     (hP : VsoPre X.env X.t X.bs X.d X.cs X.cb X.live X.τ X.regs X.m) (hOk : LvOk X cfg ℓ)
-    (hG : ∀ g ∈ s.glued, g.foldStart ≤ s.alphas.length) (hV : VFr X cfg sc r M bV bS bR bF)
+    (hG : ∀ g ∈ s.glued, GluedFits X cfg ℓ s.alphas g) (hV : VFr X cfg sc r M bV bS bR bF)
     (hLc : LcAt X M ℓ s.alphas s.glued s.currentRoot bA bG) (hTr : Tr X M t')
     (hAt : AllocAt X.env.alloc M g lv) (hperm : lv.Perm (bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ [] ++ X.live))
     (hfr : ∀ b ∈ bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ [], b ∉ X.live)
-    (hN : AllocNew X.env g lv (X.τ + prefixP X.logN cfg X.cs ℓ) (32 * foldOf cfg ℓ) 8 q g' M2)
+    (hN : AllocNew X.env g lv (X.τ + (prefixP X.logN cfg X.cs ℓ + grownP s.alphas.length s.glued.length))
+      (32 * foldOf cfg ℓ) 8 q g' M2)
     (hk : FrameW (StepW X.env lv (X.regs .x2)) M M2)
     (hslot : ∀ o, o + 8 ≤ 0x380 → o ∉ a2Slots → M2.getMem (X.at_ o) = M.getMem (X.at_ o)) (hc : M2.code = M.code)
     (w78 : M2.getMem (X.at_ 0x78) = 0x7ffffffffffffff8#64)
@@ -189,8 +230,8 @@ theorem c3_of {X : Ctx} {cfg : Model.WhirConfigRust} {sc : List E} {ℓ : Nat} {
     (w290 : M2.getMem (X.at_ 0x290) = BitVec.ofNat 64 (foldOf cfg ℓ))
     (w298 : M2.getMem (X.at_ 0x298) = BitVec.ofNat 64 q) (w178 : M2.getMem (X.at_ 0x178) = BitVec.ofNat 64 q)
     (w2a0 : M2.getMem (X.at_ 0x2a0) = 0#64) (r2 : r' .x2 = X.sp) (hKp : Kp X r') (hER : EReg r' .x22 .x20 s.claim)
-    (r27 : r' .x27 = BitVec.ofNat 64 (foldOf cfg ℓ))
-    (hRest : Rest X (levelRest X cfg sc ℓ s) t' ∧ PRest X (levelFail X cfg sc ℓ s) t') :
+    (r27 : r' .x27 = BitVec.ofNat 64 (foldOf cfg ℓ)) (hAl : s.alphas.length = aBefore cfg ℓ)
+    (hGl : s.glued.length = 2 * ℓ) (hRest : Rest X (levelRest X cfg sc ℓ s) t' ∧ PRest X (levelFail X cfg sc ℓ s) t') :
     C3At X cfg sc ℓ s 0 s.claim s.alphas [] t' r' M2 := by
   have hf := foldOf_mem hOk
   have hkey : ∀ o ∈ lvSlots, o + 8 ≤ 0x380 ∧ o ∉ a2Slots := by decide
@@ -209,11 +250,14 @@ theorem c3_of {X : Ctx} {cfg : Model.WhirConfigRust} {sc : List E} {ℓ : Nat} {
     ⟨⟨foldOf cfg ℓ, BitVec.ofNat 64 q, [⟨q, alignSize (32 * foldOf cfg ℓ)⟩], [], ?_, ?_, ?_, by simp, by omega,
       ?_, ?_, rfl, fun k hk => absurd hk (by simp), by simp⟩, w290⟩⟩, rfl,
     ⟨⟨w78, by rw [w80, hOk.2.2.1], wc0⟩, wa8, wc8⟩, hKp, hER, by simpa using r27, w178.trans w298.symm,
+    by simpa using hAl, hGl,
     ⟨rest_round0 hOk hRest.1, prest_round0 hOk hRest.2⟩⟩
-  · have e : roundP X cfg ℓ 0 = prefixP X.logN cfg X.cs ℓ + alignSize (32 * foldOf cfg ℓ) := by
+  · have e : roundP X cfg ℓ 0 + grownP s.alphas.length s.glued.length =
+        prefixP X.logN cfg X.cs ℓ + grownP s.alphas.length s.glued.length + alignSize (32 * foldOf cfg ℓ) := by
       simp only [roundP, allocP, GenF.Layouts.FoldRound.byteSize, show 32 * foldOf cfg ℓ ≠ 0 by omega, ↓reduceIte,
         Nat.zero_mul, Nat.add_zero]
-    rw [e]
+      omega
+    rw [Nat.add_zero, e]
     simpa using hHp
   · rw [X.at_add]; simpa using w290
   · rw [X.at_add]; exact w298
@@ -228,7 +272,7 @@ set_option rv_sym.heap true in
 theorem a2_proof : A2Goal env p i L n need := by
   intro X Q ret top rest cfg sc ℓ s ⟨hXe, F, hE, hS⟩ k3 t' r M hC
   obtain ⟨⟨hOk, hG, bV, bS, bR, bF, bA, bG, hV, hLc, ⟨g, lv, hAt, hperm, hfr, hhi⟩, hTr⟩, hCf1, ⟨k23, k24, k25⟩,
-    ⟨e22, e20⟩, e27, e16, e10, e13, e14, e9, hRest⟩ := hC
+    ⟨e22, e20⟩, e27, e16, e10, e13, e14, e9, hAl, hGl, hRest⟩ := hC
   have hFr := hV.1
   have hp := F.hp
   have hL := F.hL
@@ -309,7 +353,7 @@ theorem a2_proof : A2Goal env p i L n need := by
       · rw [BitVec.add_assoc]; exact hst 560 (by omega)
     refine k3 t' _ _ (c3_of (q := q) (g' := g') (by rw [hXe, hx2]; omega) (by rw [hXe]; exact hae) hP hOk hG hV hLc
       hTr (by rw [hXe]; exact hAt) hperm hfr ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-      hRest)
+      hAl hGl hRest)
     · rw [hXe]
       refine hD.keep (W := fun a => env.stackLimit.toNat ≤ a.toNat) ?_ fun a ha => keepA_out hD.mem.1 ?_
       · refine (((((((FrameW.refl _ _).setMem ?_).setMem ?_).setMem ?_).setMem ?_).setMem ?_).setMem ?_) <;>
@@ -351,7 +395,8 @@ theorem a2_proof : A2Goal env p i L n need := by
     rw [h32, h8] at hret1_16
     have e544 := e 544 (by omega)
     have hn := AffErr.of_eq hret1_16 (w := X.sp + 552#64) (by rw [e 552 (by omega), e544]) hc
-    exact .inl (a2_stop hOk (by rw [hXe]; exact hAt.1) hhi hn)
+    exact .inl (a2_stop hOk (hAl ▸ aBefore_le_sum cfg ℓ) (by have := hOk.2.2.2; omega) (by rw [hXe]; exact hAt.1)
+      hhi hn)
 
 end Rv64mc.ProofF.Whir.StackedOpening
 

@@ -1,0 +1,20 @@
+CAUGHT nv-fr-off: 2053 failures;   cut nv-n1: nv-n1: Fr: saved x18 at 1a8; args bff00040 1 20000000 2
+CAUGHT nv-ar-what: 829 failures;   cut nv-n1: nv-n1: Ar: KListAtH word 4; args 20000040 10 20000140 4
+CAUGHT nv-sl0-heap: 2053 failures;   cut nv-n1: nv-n1: Sl0: 0x20 = ALLOC + 8; args bff00040 1 20000000 2
+CAUGHT nv-mks-mask: 1780 failures;   cut nv-n1: nv-n1: Mks: 98; args bff00040 1 20000000 2
+CAUGHT nv-bas-cap: 602 failures;   cut nv-n1: nv-n1: N1At: BasAt capacity capK k; args 200001e0 20 200000c8 8
+CAUGHT nv-bas-len: 1883 failures;   cut nv-n1: nv-n1: N1At: BasAt length 2^k; args bff00040 1 20000000 2
+CAUGHT nv-kbuf-word: 1642 failures;   cut nv-n1: nv-n1: N1At: BasAt: KBuf word 0; args 200001e0 20 200000c8 8
+CAUGHT nv-passed: 1196 failures;   cut nv-n1: nv-n1: N1At: Passed k; args bff00040 1 20000000 2
+CAUGHT nv-ps-v: 1396 failures;   cut nv-n2: nv-n2: N2At: PS 60; args 200001e0 20 200000c8 8
+CAUGHT nv-ps-dbl: 1142 failures;   cut nv-n4: nv-n4: N4At: PS products: KBuf word 0; args 200001e0 20 200000c8 8
+CAUGHT nv-n2-cursor: 1174 failures;   cut nv-n2: nv-n2: N2At: x26; args 200001e0 20 200000c8 8
+CAUGHT nv-n3-tm: 644 failures;   cut nv-n3: nv-n3: N3At: x18; args 200001e0 20 200000c8 8
+CAUGHT nv-n3-zp: 431 failures;   cut nv-n3: nv-n3: N3At: d8; args 200001e0 20 200000c8 8
+CAUGHT nv-n5-done: 37 failures;   cut nv-n5: nv-n5: N5At: Done k; args 20000048 1b 20000028 4
+CAUGHT nv-dot-i: 715 failures;   cut nv-n6: nv-n6: N6At: dotK k i in x21, x20; args bff00040 1 20000000 2
+CAUGHT nv-own-bd: 1607 failures;   cut nv-n2: nv-n2: Hp: own blocks differ (extra ['0x77ff0010'], missing []); args 200001e0 20 200000c8 8
+CAUGHT nv-n1-k: 469 failures;   cut nv-n1: nv-n1: N1At: Passed k; args bff00040 1 20000000 2
+CAUGHT nv-delta-pass: 1174 failures;   cut nv-n2: nv-n2: Hp: top 32 above tau + delta 16; args 200001e0 20 200000c8 8
+CAUGHT nv-grow-charge: 1348 failures;   cut nv-n1: nv-n1: Hp: top 64 above tau + delta 32; args 200001e0 20 200000c8 8
+CAUGHT w2-novel-p: 69 failures;   contract: heap at Memset ra 80000000: peak 512 above P 272; args 200001e0 20 200000c8 8; stack ; args 200001e0 20 200000c8 8

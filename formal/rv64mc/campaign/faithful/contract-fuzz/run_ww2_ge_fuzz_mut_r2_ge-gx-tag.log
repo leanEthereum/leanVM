@@ -1,0 +1,17 @@
+fuzz_ge.py 40 5311 --mutate ge-gx-tag --kinds qmis
+GluedEvalC at 800113e4, 40 cases, seed 5311, kinds qmis, mutations ge-gx-tag, bound off
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00018 bff00040 20000070 7
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00018 bff00040 20000020 6
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00010 bff00040 20000028 0
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00000 bff00040 20001010 1
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00010 bff00040 200000c8 9
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00010 bff00040 20000000 1
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00008 bff00040 20001108 2
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00018 bff00040 20000050 1
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00000 bff00040 20000000 4
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00000 bff00040 20000030 3
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00008 bff00040 20000018 7
+  cut ge-gx: ge-gx: GXAt: ResultEAtH none; args bff00000 bff00040 20000000 9
+cut visits: ge-g0 held 40, ge-gx FAILED 40
+cuts never visited: ge-g2, ge-g3, ge-g4, ge-g5, ge-i1, ge-i2, ge-i3, ge-i4, ge-i5, ge-i6, ge-i7, ge-i8, ge-i9, ge-g7, ge-g8, ge-ge
+summary: GluedEvalC 40 cases, 40 failures; FAIL cut ge-gx 40, qmis ret Err 40

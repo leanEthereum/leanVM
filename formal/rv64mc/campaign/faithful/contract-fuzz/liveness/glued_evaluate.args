@@ -1,0 +1,6 @@
+--exact-args --frame --calls
+--arity subspaceRoots:2 --arity allocateFirstFit:4 --arity inv:1 --arity eqEval:4 --arity at:3 --arity deallocate:4 --arity halt:0
+--out subspaceRoots:0:24 --out allocateFirstFit:0:24 --out at:0:24 --arg at:1:48
+--ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27 --saved 0x158:0x1c0
+--span SubspaceAtH:0+3,24+3 --span KVecAtH:3
+--dead liveness/glued_evaluate.dead

@@ -1,0 +1,17 @@
+fuzz_c1.py 400 6301 --mutate c1-kp-cb
+Closure1C at 80004b00, 400 cases, seed 6301, kinds ok,n0,dotbad,eqbad,ringbad,placedbad,big, mutations c1-kp-cb, bound off
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 200000f8 5
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 8 0
+  cut c1-ct: c1-ct: Kp: StackClaimsSliceH (its blocks cb); args bff00010 8 0
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 10000298 5
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 c
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 c
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 c
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 c
+  cut c1-ct: c1-ct: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 c
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 1
+  cut c1-cl: c1-cl: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 1
+  cut c1-ct: c1-ct: Kp: StackClaimsSliceH (its blocks cb); args bff00010 bff00700 1
+cut visits: c1-c0 held 400, c1-cl FAILED 756, c1-cl held 3, c1-ct FAILED 146, c1-ct held 58
+summary: Closure1C 400 cases, 902 failures; FAIL cut c1-cl 756, FAIL cut c1-ct 146, big halt 10, big ret 48, dotbad halt 49, eqbad halt 51, n0 halt 19, n0 ret 37, ok halt 8, ok ret 55, placedbad halt 63, ringbad halt 60
+rc=1

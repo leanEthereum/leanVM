@@ -1,0 +1,5 @@
+--exact-args --frame --calls
+--arity allocateFirstFit:4 --arity memcpy:3 --arity deallocate:4 --arity doReserveAndHandleGlobal:4 --arity clmul:2 --arity panicFmt:3 --arity halt:0
+--out allocateFirstFit:0:24 --arg doReserveAndHandleGlobal:0:24
+--saved 0x158:0x1c0
+--dead liveness/novel_eval.dead

@@ -1,0 +1,30 @@
+fuzz_vso.py 16 6115 --kinds unchecked,ground --mutate w2-glued-len-off --jobs 4 --bound /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words
+  FAIL hash-slices-rate1 seed 611518346 [ground set; unchecked] ret Err 6: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hint-rate4 seed 611518348 [unchecked; unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL fibonacci-rate4 seed 611518345 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL chain1000-rate3 seed 611518347 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL fibonacci-rate4 seed 611518349 [ground set] ret Err 3: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hash-slices-rate1 seed 611518350 [ground set; unchecked] ret Err 6: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL chain1000-rate3 seed 611518351 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hint-rate4 seed 611518352 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL fibonacci-rate4 seed 611518353 [ground set] ret Err 3: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hint-rate4 seed 611518356 [ground set] ret Err 3: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL chain1000-rate3 seed 611518355 [ground set] ret Err 3: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hash-slices-rate1 seed 611518354 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL fibonacci-rate4 seed 611518357 [unchecked; ground set] ret Err 6: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hash-slices-rate1 seed 611518358 [ground set; unchecked] ret Err 6: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL chain1000-rate3 seed 611518359 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+  FAIL hint-rate4 seed 611518360 [unchecked] ret Ok: cut w2-c2: ['w2-c2: C2At: |glued| = 2 l']
+cases by kind, end, Model outcome, Pre:
+      4  ground | ret Err 3 | Model err | Pre held
+      3  ground+unchecked | ret Err 6 | Model err | Pre held
+      7  unchecked | ret Ok | Model ok | Pre held
+      1  unchecked+ground | ret Err 6 | Model err | Pre held
+      1  unchecked+unchecked | ret Ok | Model ok | Pre held
+Pre refused (binds nothing), by perturbation: 
+visits (Pre held): C14 unchecked 8, w2-c0 16, w2-c10 19, w2-c10a 19, w2-c11 8, w2-c12 8, w2-c14 8, w2-c2 35, w2-c3 152, w2-c3a 148, w2-c3b 148, w2-c3c 148, w2-c4 31, w2-c5 23, w2-c6 19, w2-c7 1051, w2-c7a 1051, w2-c8 19, w2-c9 19, w2-d0 4, w2-d1 12, w2-d2 12, w2-d3 12, w2-m 16, w2-x 16, w2-xc 16, w2-xs 16
+stop-site arithmetic checked (Pre held): C11At 8, C3b 148, C5At 23, C7 1051, C8 19, C9 19
+bound-carrying checks passed (Pre held, cut pair: count): w2-c10>w2-c10a 19, w2-c10a>w2-c2 19, w2-c11>w2-c12 8, w2-c12>w2-c14 8, w2-c2>w2-c3 35, w2-c3>w2-c3a 148, w2-c3a>w2-c3b 148, w2-c3b>w2-c3c 148, w2-c3c>w2-c3 117, w2-c3c>w2-c4 31, w2-c4>w2-c11 8, w2-c4>w2-c5 23, w2-c5>w2-c6 19, w2-c6>w2-c7 19, w2-c7>w2-c7a 1051, w2-c7a>w2-c7 1032, w2-c7a>w2-c8 19, w2-c8>w2-c9 19, w2-c9>w2-c10 19
+labels without a cut (visits): 1313 4, 1508 4, 1961 8, 2039 8, 2049 8, 2050 8
+summary: 16 cases, 16 failures, mutations w2-glued-len-off
+rc=0

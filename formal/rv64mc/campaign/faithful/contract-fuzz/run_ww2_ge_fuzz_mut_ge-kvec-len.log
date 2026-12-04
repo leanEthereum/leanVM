@@ -1,0 +1,16 @@
+fuzz_ge.py 40 5301 --mutate ge-kvec-len --kinds q,ml0
+GluedEvalC at 800113e4, 40 cases, seed 5301, kinds q,ml0, mutations ge-kvec-len, bound off
+  cut ge-g2: ge-g2: G2At: roots at 0x140: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g3: ge-g3: G3At: roots at 0x140: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g4: ge-g4: G4At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g7: ge-g7: G7At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g8: ge-g8: G8At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g4: ge-g4: G4At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g7: ge-g7: G7At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g8: ge-g8: G8At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g4: ge-g4: G4At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g7: ge-g7: G7At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-g8: ge-g8: G8At: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+  cut ge-ge: ge-ge: GEAt: SubspaceAtH roots: KVecAtH length or capacity; args bff00000 bff00040 20000080 0
+cut visits: ge-g0 held 40, ge-g2 FAILED 93, ge-g3 FAILED 37, ge-g8 FAILED 41, ge-g4 FAILED 41, ge-g5 FAILED 33, ge-i1 FAILED 33, ge-i2 FAILED 33, ge-i3 FAILED 33, ge-i4 FAILED 33, ge-i5 FAILED 33, ge-i6 FAILED 33, ge-i7 FAILED 33, ge-i8 FAILED 33, ge-i9 FAILED 33, ge-g7 FAILED 41, ge-ge FAILED 37, ge-gx held 37
+summary: GluedEvalC 40 cases, 351 failures; FAIL cut ge-g2 93, FAIL cut ge-g3 37, FAIL cut ge-g4 39, FAIL cut ge-g5 12, FAIL cut ge-g7 33, FAIL cut ge-g8 33, FAIL cut ge-ge 31, FAIL cut ge-i1 12, FAIL cut ge-i2 11, FAIL cut ge-i3 8, FAIL cut ge-i4 7, FAIL cut ge-i5 7, FAIL cut ge-i6 7, FAIL cut ge-i7 7, FAIL cut ge-i8 7, FAIL cut ge-i9 7, ml0 halt 2, ml0 ret Ok 23, q halt 1, q ret Ok 14

@@ -1,0 +1,19 @@
+fuzz_c1.py 400 6301 --bound --mutate c1-delta-0b
+Closure1C at 80004b00, 400 cases, seed 6301, kinds ok,n0,dotbad,eqbad,ringbad,placedbad,big, mutations c1-delta-0b, bound on
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 48 charged over 1 calls is 48 above c1-cl's stated bound; args bff00010 200000f8 5
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 16 charged over 1 calls is 16 above c1-cl's stated bound; args bff00010 8 0
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 16 charged over 1 calls is 16 above c1-cl's stated bound; args bff00010 10000298 5
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 64 charged over 1 calls is 64 above c1-cl's stated bound; args bff00010 bff00700 c
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 32 charged over 1 calls is 32 above c1-cl's stated bound; args bff00010 bff00700 1
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 48 charged over 1 calls is 48 above c1-cl's stated bound; args bff00010 20001138 4
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 16 charged over 1 calls is 16 above c1-cl's stated bound; args bff00010 bff00700 3
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 16 charged over 1 calls is 16 above c1-cl's stated bound; args bff00010 20000080 2
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 48 charged over 1 calls is 48 above c1-cl's stated bound; args bff00010 8 0
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 80 charged over 1 calls is 80 above c1-cl's stated bound; args bff00010 20000188 9
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 16 charged over 1 calls is 16 above c1-cl's stated bound; args bff00010 200000a8 1
+  cut c1-cl: c1-cl: Hp: bound: c1-c0's stated bound plus 16 charged over 1 calls is 16 above c1-cl's stated bound; args bff00010 100001c0 4
+cut visits: c1-c0 held 400, c1-cl FAILED 316, c1-cl held 443, c1-ct held 204
+bound: 647 cut-to-cut segments checked
+bound charges (callee: how charged, count): LinkedListAllocator.Hole.HoleList.AllocateFirstFit: stand-in 344, LinkedListAllocator.Hole.HoleList.Deallocate: stand-in 103, Verifier.Field.Clmul: contract ClmulC 570, Verifier.Multilinear.Dot: contract DotC 140, Verifier.Multilinear.EqEval: contract EqEvalC 206, Verifier.Multilinear.Placement.EqAbove: contract EqAboveC 252, Verifier.RingSwitch.RingWeight.Evaluate: contract RingEvalC 385
+summary: Closure1C 400 cases, 316 failures; FAIL cut c1-cl 316, big halt 10, big ret 48, dotbad halt 49, eqbad halt 51, n0 halt 19, n0 ret 37, ok halt 8, ok ret 55, placedbad halt 63, ringbad halt 60
+rc=1

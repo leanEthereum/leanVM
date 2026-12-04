@@ -9,6 +9,53 @@ INPUT = 0x10000000
 MUT = set()  # the deliberate mutations switched on (`capture.py --mutate`)
 
 
+def _align(n):
+    return 0 if n == 0 else max(n, 16) + (-max(n, 16)) % 8   # `llff.align_size`, none for no bytes
+
+
+# `GrowOneSpecT`'s element sizes (`Rv64mcFaithful/ProofF/Alloc/Hyps.lean`), per template the image holds
+GROW_SZ = {'Alloc.RawVec.RawVecU16.GrowOne': 2, 'Alloc.RawVec.RawVecK.GrowOne': 8, 'Alloc.RawVec.RawVecE.GrowOne': 16,
+           'Alloc.RawVec.RawVecVecForm.GrowOne': 24, 'Alloc.RawVec.RawVecFoldRound.GrowOne': 32,
+           'Alloc.RawVec.RawVecTVecUsizeEE.GrowOne': 40, 'Alloc.RawVec.RawVecColumnClaim.GrowOne': 48,
+           'Alloc.RawVec.RawVecGluedClaim.GrowOne': 80}
+
+# The bound-carrying twin's stand-ins (`Cap.charge_at_entry`): the drift, from the entry registers and memory, of a
+# callee whose Lean contract has no Python twin. The allocator's is `alignSize` of the request (`x13`); `grow_one`'s
+# is its new buffer, `alignSize (sz * max (2 cap) 4)` with `cap` the header's first word (`GrowOneSpecT`);
+# `powers`' is `powersP count` (`PowersC`, `count` in `x13`); `deallocate`, `clmul`, `K::inv` and
+# `multilinear_eval::<E>` (`ScopedTH`) have none.
+CHARGES = {'LinkedListAllocator.Hole.HoleList.AllocateFirstFit': lambda regs, peek: _align(regs[13]),
+           'Verifier.Field.Powers': lambda regs, peek: _align(16 * regs[13])}
+CHARGES.update({m: lambda regs, peek: 0 for m in (
+    'LinkedListAllocator.Hole.HoleList.Deallocate', 'Verifier.Field.Clmul', 'Verifier.Field.K.Inv',
+    'Verifier.Multilinear.MultilinearEvalE')})
+CHARGES.update({m: (lambda z: lambda regs, peek: _align(z * max(2 * peek(regs[10]), 4)))(z)
+                for m, z in GROW_SZ.items()})
+
+
+def bound_cut(cap, top):
+    """The bound-carrying twin (round 6 of W2, N3), for every track whose cuts state a heap budget: a cut's check holds
+    the real heap top to its stated bound, so a budget too small to cover what the path spent passes wherever the real
+    run had slack. This mode follows the proof's bound instead: from a cut's stated `top` (`tau + delta`), each call
+    that returns to the cut's frame adds its charge (`Cap.bound_charge`), and at the frame's next cut the sum must be
+    at most that cut's stated `top`; it then restarts from there. The proofs credit no reuse of freed memory, so the
+    charges are what they spend: a callee's contract `D` where it has one (any contract `CONTRACTS` holds), a
+    stand-in from `CHARGES` (the allocator, `grow_one`), else its observed drift. Switched on by `cap.bound_on()`; a
+    track calls it from its `Hp` check and gets an error message or `None`."""
+    b = cap.bound
+    if b is None or not cap.stack:
+        return None
+    k = id(cap.stack[-1])
+    s = b.get(k)
+    b[k] = [top, cap.curcut, 0, 0]
+    if s is not None and getattr(cap, 'bound_n', None) is not None and s[0] + s[2] <= top:
+        cap.bound_n[(s[1], cap.curcut)] += 1
+    if s is not None and s[0] + s[2] > top:
+        return 'bound: %s\'s stated bound plus %d charged over %d calls is %d above %s\'s stated bound' % (
+            s[1], s[2], s[3], s[0] + s[2] - top, cap.curcut)
+    return None
+
+
 def in_window(a, w):
     """`inWindow` (`EndStatement.lean`)."""
     return (0x10000000 <= a and a + w <= 0x78000000) or (0xa0000000 <= a and a + w <= 0xc0000000)

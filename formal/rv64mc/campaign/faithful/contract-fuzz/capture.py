@@ -50,7 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
-from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT
+from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT, CHARGES
 from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, k3, whir, whir2, layout
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
@@ -141,7 +141,7 @@ CUTS.update(t.CUTS)
 
 class Frame:
     __slots__ = ('fi', 'ra', 'sp', 'regs', 'seq0', 'tau', 'peak', 'nalloc', 'nfree', 'freed', 'heapw', 'stackw',
-                 'other', 'cons', 'aux', 'step0', 'bst', 'bch')
+                 'other', 'cons', 'aux', 'step0', 'charge', 'bst', 'bch')
 
 
 class Call:
@@ -160,6 +160,9 @@ class Call:
 
 
 class Cap(emu_fast.FastEmu):
+    bound = None  # the bound-carrying twin's state, a dict once switched on (`contracts.common.bound_cut`)
+    curcut = None
+
     def __init__(self, elf, fs, cons, census, cuts, windows=True):
         super().__init__(elf)
         self.fs = fs
@@ -342,7 +345,11 @@ class Cap(emu_fast.FastEmu):
             if cs:
                 for name, mi, pred in cs:
                     if st and st[-1].fi == mi:
+                        self.curcut = name
                         r = pred(self)
+                        self.lastcut = name
+                        if getattr(self, 'cuttrace', None) is not None:
+                            self.cuttrace.append((name, self.hi, getattr(self, 'maxhi', self.hi)))
                         self.cutres[(name, r is None)] += 1
                         if r is not None and len(self.cutfail) < 20:
                             self.cutfail.append((name, r))
@@ -361,6 +368,9 @@ class Cap(emu_fast.FastEmu):
         f.freed = f.heapw = f.stackw = f.other = f.aux = None
         f.step0 = self.steps
         f.cons = None
+        f.charge = None
+        if self.bound is not None and st and id(st[-1]) in self.bound:
+            f.charge = self.charge_at_entry(f, fi)
         f.bst = f.bch = None
         st.append(f)
         self.wlo, self.whi = STACKLIM, x[2]
@@ -485,6 +495,8 @@ class Cap(emu_fast.FastEmu):
         x = self.x
         while st and st[-1].ra == pc and st[-1].sp == x[2]:
             f = st.pop()
+            if self.bound is not None:
+                self.bound_charge(f)
             if f.fi == self.fi_aff:
                 self.on_alloc(f)
             elif f.fi == self.fi_dealloc:
@@ -504,6 +516,62 @@ class Cap(emu_fast.FastEmu):
             self.wlo, self.whi = STACKLIM, st[-1].sp
         else:
             self.wlo, self.whi = 0, 1 << 64
+
+    def bound_on(self):
+        """Switch the bound-carrying twin on (`contracts.common.bound_cut`). Its charges come from every contract
+        `CONTRACTS` holds, checked here or not, and from `common.CHARGES`' stand-ins."""
+        self.bound = {}
+        self.bound_kinds = collections.Counter()
+        reg = {}
+        for cl in CONTRACTS.values():
+            for con in cl:
+                for m in con.modules:
+                    if m in self.mods:
+                        l = reg.setdefault(self.mods.index(m), [])
+                        if con not in l:
+                            l.append(con)
+        self.charge_cons = reg
+
+    def charge_at_entry(self, f, fi):
+        """A call into a frame the twin follows: what the proof charges for it, fixed at entry where it can be. The
+        first contract whose `Pre` holds gives its `D`; `common.CHARGES` gives a stand-in for a callee whose Lean
+        contract has no Python twin (the allocator's `alignSize`, `grow_one`'s new buffer); else `None`, the
+        observed value at return."""
+        m = self.mods[fi]
+        for con in self.charge_cons.get(fi, ()):
+            c = Call(self, f, con)
+            try:
+                if con.pre(c) is None:
+                    c.data = con.snap(c)
+                    return ('contract ' + con.name, con.D(c))
+            except Exception as e:  # a contract that cannot read this call charges nothing: reported
+                self.bound_kinds[(m, 'contract %s raised %s' % (con.name, type(e).__name__))] += 1
+        fn = CHARGES.get(m)
+        if fn is not None:
+            return ('stand-in', fn(f.regs, self.peek))
+        return None
+
+    def bound_charge(self, f):
+        """The bound-carrying twin's charge (`contracts.common.bound_cut`) for a call returning to a frame whose cut
+        stated a bound: what the proof charges (`charge_at_entry`), or, for a callee with neither a contract nor a
+        stand-in, the observed drift, the larger of the top's rise and the blocks the call allocated and still holds.
+        A charge below the observed drift is an error: the contract's `D` does not cover what the call left."""
+        b = self.bound
+        b.pop(id(f), None)
+        s = b.get(id(self.stack[-1])) if self.stack else None
+        if s is not None:
+            keep = sum(z for z, q in self.live.values() if q >= f.seq0)
+            seen = max(self.hi - f.tau, keep, 0)
+            m = self.mods[f.fi]
+            if f.charge is None:
+                kind, ch = 'observed', seen
+            else:
+                kind, ch = f.charge
+                if ch < seen:
+                    self.err('bound: %s charged %d (%s), below its observed drift %d' % (m, ch, kind, seen))
+            self.bound_kinds[(m, kind)] += 1
+            s[2] += ch
+            s[3] += 1
 
     def err(self, msg):
         self.st['shadow/abi errors'] += 1
@@ -540,6 +608,7 @@ class Cap(emu_fast.FastEmu):
         bisect.insort(self.starts, ptr)
         self.used += sz
         self.hi = hi = bcmodel.hi(self.holes, TOP)
+        self.maxhi = max(getattr(self, 'maxhi', hi), hi)
         if self.st['allocations'] % 4096 == 0:
             self.check_canon()
         for g in self.stack:
