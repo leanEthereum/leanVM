@@ -42,7 +42,6 @@ LeanVM/Guest/B1/VerifySub/Front.lean verify_sub
 LeanVM/Guest/B1/VerifySub/Known.lean verify_sub
 LeanVM/Guest/B1/VerifySub/Lam.lean verify_sub
 LeanVM/Guest/B1/VerifySub/Mid.lean verify_sub
-LeanVM/Guest/B1/VerifySub/Ood.lean verify_sub
 LeanVM/Guest/B1/VerifySub/Proof.lean verify_sub
 LeanVM/Guest/B1/VerifySub/SoundFront.lean verify_sub
 LeanVM/Guest/B1/VerifySub/Tail.lean verify_sub
@@ -91,7 +90,6 @@ LeanVM/Guest/B1/Main/L5Pops.lean main_loop4
 LeanVM/Guest/B1/Main/RawCChk.lean main_loop3
 LeanVM/Guest/B1/Main/RawAtSP.lean main_loop3
 LeanVM/Guest/B1/Main/RawAt.lean@rawS_relIn main_loop3
-LeanVM/Guest/B1/Main/RawAtP.lean@l2Pre_pops main_loop2
 LeanVM/Guest/B1/Main/Loops.lean@l3Ok main_loop2
 LeanVM/Guest/B1/Main/Loops.lean@l4Ok main_loop3
 LeanVM/Guest/B1/Main/Loops.lean@l5Ok main_loop4
@@ -594,3 +592,4 @@ LeanVM/Guest/B1/Da/LevelsTab.lean@dlOk da_levels__L
 LeanVM/Guest/B1/Main/MainPopsSR.lean@mfA main_loop0,main_loop1
 LeanVM/Guest/B1/Main/MainPopsSR.lean@mfPre main_loop0,main_loop1
 LeanVM/Guest/B1/Main/MainPopsSR.lean@mf_pops main_loop0,main_loop1
+LeanVM/Guest/B1/Main/MainPushes.lean@l2Pre_pops main_loop2

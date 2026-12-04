@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5
 public import LeanVM.Guest.B1.Main.MainHonestT
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings

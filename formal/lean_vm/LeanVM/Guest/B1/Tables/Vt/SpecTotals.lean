@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Tables.Vt.SpecBus
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.FormsVal
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie0
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
 
 /-!

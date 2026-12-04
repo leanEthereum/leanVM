@@ -10,7 +10,6 @@ public import LeanVM.Guest.B1.Place.LrProof
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.SlowSound
 public import LeanVM.Guest.B1.Whir.SlowComplete
-public import LeanVM.Guest.B1.Place.LrPure
 public import LeanVM.Guest.B1.Place.LrLoops
 import LeanVM.Guest.B1.Common.Vc
 
