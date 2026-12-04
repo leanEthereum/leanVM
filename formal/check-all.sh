@@ -223,7 +223,7 @@ lean_xmss() {
   cache_get lean_xmss
   build lean_xmss '(LeanXmss|XmssSecurity)'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
-    XmssSecurity.leanXmss_rpm_security
+    XmssSecurity.leanXmss_rom_adversary_bound_318 XmssSecurity.leanXmss_rpm_security
 }
 
 lean_sphincs() {

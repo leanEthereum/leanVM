@@ -4469,9 +4469,9 @@ namespace XmssSecurity
 /-- The model's constant: the verification's calls in each lane and lane 1's forgery probes. -/
 def ownModelSlack : Nat := 2 * verifyHashCalls + CappedChain.forgeryProbeCount
 
-theorem ownModelSlack_eq : ownModelSlack = 1058 := by
-  simp [ownModelSlack, verifyHashCalls, layerVerifyHashCalls, CappedChain.forgeryProbeCount, numChains, chainLength,
-    winternitzBits, treeHeight]
+theorem ownModelSlack_eq : ownModelSlack = 634 := by
+  simp [ownModelSlack, verifyHashCalls, layerVerifyHashCalls, verificationChainHashes, targetSum,
+    CappedChain.forgeryProbeCount, numChains, chainLength, winternitzBits, treeHeight]
 
 /-- **The model at the adversary's own count.** -/
 theorem concreteScheme_security (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
@@ -4586,7 +4586,7 @@ theorem modelAdversary_own (adversary : LeanXmss.Security.Adversary) (q : Nat)
 
 /-- The constant of the bound at the adversary's own count: half the model's (the verification's
 calls in each lane and lane 1's forgery probes) plus the two seed guesses. -/
-def romAdversaryConstant : Nat := 530
+def romAdversaryConstant : Nat := 318
 
 theorem romAdversaryConstant_eq : 2 * romAdversaryConstant = ownModelSlack + 2 := by
   rw [ownModelSlack_eq]; rfl
@@ -4654,9 +4654,23 @@ theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 127) (adversary : LeanXmss.
           ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := add_le_add (add_le_add hlanes le_rfl) le_rfl
     _ ≤ _ := final_arithmetic q Q hQ
 
-/-- The published slack, `2^10 - 1`: room above the proof's `530`, so that the slack plus the
+/-- The published slack, `2^10 - 1`: room above the proof's `318`, so that the slack plus the
 sponge's one unit in the random-permutation model is `2^10` (`LeanXmss.RandomPermutationModel.securitySlack`). -/
 def romAdversarySlack : Nat := 2 ^ 10 - 1
+
+/-- The ROM bound with the 318-call additive constant, for every direct hash budget. -/
+theorem leanXmss_security_tight (q : Nat) (adversary : LeanXmss.Security.Adversary)
+    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
+    (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
+    LeanXmss.Security.forgeAdvantage adversary ≤
+      ((q : ℝ≥0∞) + romAdversaryConstant) / ((2 ^ 127 : Nat) : ℝ≥0∞) := by
+  by_cases hq : q < 2 ^ 127
+  · simpa only [Nat.cast_add] using leanXmss_security_lt q hq adversary hadv hsign
+  · calc
+      LeanXmss.Security.forgeAdvantage adversary ≤ 1 := prEvent_le_one _
+      _ = ((2 ^ 127 : Nat) : ℝ≥0∞) / ((2 ^ 127 : Nat) : ℝ≥0∞) :=
+        (ENNReal.div_self (by norm_num) (ENNReal.natCast_ne_top _)).symm
+      _ ≤ _ := ENNReal.div_le_div ((Nat.cast_le.2 (Nat.le_of_not_gt hq)).trans le_self_add) le_rfl
 
 /-- **leanXMSS at the adversary's own hash calls**, for every own count `q`. -/
 theorem leanXmss_security (q : Nat) (adversary : LeanXmss.Security.Adversary)
@@ -4664,15 +4678,8 @@ theorem leanXmss_security (q : Nat) (adversary : LeanXmss.Security.Adversary)
     (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
     LeanXmss.Security.forgeAdvantage adversary ≤
       ((q : ℝ≥0∞) + romAdversarySlack) / ((2 ^ 127 : Nat) : ℝ≥0∞) := by
-  by_cases hq : q < 2 ^ 127
-  · refine (leanXmss_security_lt q hq adversary hadv hsign).trans (ENNReal.div_le_div ?_ le_rfl)
-    rw [Nat.cast_add]
-    exact add_le_add le_rfl (by simp only [romAdversaryConstant, romAdversarySlack]; norm_num)
-  · calc
-      LeanXmss.Security.forgeAdvantage adversary ≤ 1 := prEvent_le_one _
-      _ = ((2 ^ 127 : Nat) : ℝ≥0∞) / ((2 ^ 127 : Nat) : ℝ≥0∞) :=
-        (ENNReal.div_self (by norm_num) (ENNReal.natCast_ne_top _)).symm
-      _ ≤ _ := ENNReal.div_le_div ((Nat.cast_le.2 (Nat.le_of_not_gt hq)).trans le_self_add) le_rfl
+  refine (leanXmss_security_tight q adversary hadv hsign).trans (ENNReal.div_le_div ?_ le_rfl)
+  exact add_le_add le_rfl (by norm_num [romAdversaryConstant, romAdversarySlack])
 
 end XmssSecurity.Bridge
 end

@@ -19,8 +19,8 @@ namespace XmssSecurity
 /-- leanXMSS at the adversary's own hash calls, in the random-oracle model: an adversary making at most
 `q` hash calls of its own on every path (the signing oracle's, key generation's and the final
 verification's not counted) and at most `lifetime` signing requests forges with probability at
-most `(q + (2^10 - 1)) / 2^127`. The proof gives `530` in place of `2^10 - 1`: half of
-`2 · 384 + 290 + 2`, the verification's calls in each lane, lane 1's forgery probes and the two seed
+most `(q + (2^10 - 1)) / 2^127`. The proof gives `318` in place of `2^10 - 1`: half of
+`2 · 172 + 290 + 2`, the verification's calls in each lane, lane 1's forgery probes and the two seed
 guesses. -/
 theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)
     (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
@@ -29,6 +29,15 @@ theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Ad
       ((q : ENNReal) + Bridge.romAdversarySlack) / ((2 ^ 127 : Nat) : ENNReal) :=
   Bridge.leanXmss_security q adversary hadv hsign
 
+/-- With at most `q` direct hash calls on every path and at most `lifetime` signing requests,
+the ROM forgery probability is at most `(q + 318) / 2^127`. -/
+theorem leanXmss_rom_adversary_bound_318 (q : Nat) (adversary : LeanXmss.Security.Adversary)
+    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
+    (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
+    LeanXmss.Security.forgeAdvantage adversary ≤
+      ((q : ENNReal) + 318) / ((2 ^ 127 : Nat) : ENNReal) :=
+  Bridge.leanXmss_security_tight q adversary hadv hsign
+
 example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securitySlack := rfl
 
 /-! The build fails if the axiom footprint ever grows beyond Lean's three standard axioms, so a `sorry` or `native_decide` anywhere in the proof cannot go unnoticed. -/
@@ -36,6 +45,10 @@ example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securit
 /-- info: 'XmssSecurity.leanXmss_rom_adversary_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms leanXmss_rom_adversary_bound
+
+/-- info: 'XmssSecurity.leanXmss_rom_adversary_bound_318' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms leanXmss_rom_adversary_bound_318
 
 /-- info: 'XmssSecurity.leanXmss_rpm_security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

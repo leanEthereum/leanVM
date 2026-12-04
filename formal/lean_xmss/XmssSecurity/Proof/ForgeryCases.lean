@@ -596,16 +596,22 @@ theorem total_topChainWalk (parameter : PublicParameter) (key : TopIndex) (chain
       · exact total_tweakableHash _ _ _
       · exact total_pure _ _
 
-theorem total_sequenceFin {α : Type} (b : Nat) :
-    ∀ {n : Nat} (computation : Fin n → HC α), (∀ index, IsTotalQueryBound (computation index) b) →
-      IsTotalQueryBound (Concrete.sequenceFin computation) (n * b)
-  | 0, _, _ => total_pure _ _
-  | n + 1, computation, h => by
-      rw [Concrete.sequenceFin]
-      have hrest := total_sequenceFin b (fun index : Fin n => computation index.succ) fun index => h _
-      have hmul : (n + 1) * b = b + (n * b + 0) := by ring
-      rw [hmul]
-      exact isTotalQueryBound_bind (h 0) fun _ => isTotalQueryBound_bind hrest fun _ => total_pure _ 0
+private theorem total_sequenceFin_sum {α : Type} :
+    ∀ {n : Nat} (cost : Fin n → Nat) (computation : Fin n → HC α),
+      (∀ i, IsTotalQueryBound (computation i) (cost i)) →
+      IsTotalQueryBound (Concrete.sequenceFin computation) (∑ i, cost i)
+  | 0, _, _, _ => total_pure _ _
+  | n + 1, cost, computation, h => by
+      rw [Concrete.sequenceFin, Fin.sum_univ_succ]
+      have rest := total_sequenceFin_sum (fun i : Fin n => cost i.succ)
+        (fun i => computation i.succ) (fun i => h i.succ)
+      exact isTotalQueryBound_bind (h 0) fun _ =>
+        (isTotalQueryBound_bind rest fun _ => total_pure _ 0).mono (Nat.le_of_eq (Nat.add_zero _))
+
+theorem total_sequenceFin {α : Type} (b : Nat) {n : Nat} (computation : Fin n → HC α)
+    (h : ∀ i, IsTotalQueryBound (computation i) b) :
+    IsTotalQueryBound (Concrete.sequenceFin computation) (n * b) := by
+  simpa using total_sequenceFin_sum (fun _ => b) computation h
 
 theorem total_authenticationRoot (parameter : PublicParameter) (leafIndex : LeafIndex)
     (signature : Signature) :
@@ -654,7 +660,7 @@ theorem total_authenticationRoot_tree (parameter : PublicParameter) (leafIndex :
   exact h _ _
 
 /-- One layer's hash calls: the digest, the chains' remaining steps, the leaf and the path. -/
-def layerVerifyHashCalls : Nat := 1 + (numChains * (chainLength - 1) + (1 + treeHeight))
+def layerVerifyHashCalls : Nat := 1 + (verificationChainHashes + (1 + treeHeight))
 
 /-- The verifier's hash calls: two layers. -/
 def verifyHashCalls : Nat := layerVerifyHashCalls + layerVerifyHashCalls
@@ -674,10 +680,15 @@ theorem total_verifyTop (publicKey : PublicKey) (key : TopIndex) (root : Digest)
     IsTotalQueryBound (Concrete.verifyTop publicKey key root part : HC Bool) layerVerifyHashCalls := by
   unfold Concrete.verifyTop
   refine total_bind_le (by unfold Concrete.topEncodingHash; exact total_tweakableHash _ _ _)
-    (b := numChains * (chainLength - 1) + (1 + treeHeight)) (fun digest => ?_) (by simp [layerVerifyHashCalls])
+    (b := verificationChainHashes + (1 + treeHeight)) (fun digest => ?_) (by simp [layerVerifyHashCalls])
   split
-  · refine total_bind_le (total_sequenceFin (chainLength - 1) _ fun chain =>
-      (total_topChainWalk _ _ _ _ _ _).mono (Nat.sub_le _ _)) (b := 1 + treeHeight) (fun _ => ?_) (Nat.le_refl _)
+  · rename_i encoding hdecode
+    have work := TargetSum.verificationWork_eq encoding
+      (TargetSum.decodeDigest_eq_some_iff.mp hdecode).2
+    refine total_bind_le ((total_sequenceFin_sum
+      (fun chain : ChainIndex => chainLength - 1 - (encoding chain).val) _
+      (fun chain => total_topChainWalk _ _ chain _ _ _)).mono work.le)
+      (b := 1 + treeHeight) (fun _ => ?_) (Nat.le_refl _)
     refine total_bind_le (by unfold Concrete.topLeafHash; exact total_tweakableHash _ _ _)
       (b := treeHeight) (fun _ => ?_) (Nat.le_refl _)
     exact total_bind_pure _ (total_topAuthenticationRoot_tree _ _ _ _)
@@ -689,12 +700,16 @@ theorem total_verify (publicKey : PublicKey) (leafIndex : LeafIndex) (message : 
     IsTotalQueryBound (Concrete.verify publicKey leafIndex message signature : HC Bool) verifyHashCalls := by
   unfold Concrete.verify
   refine total_bind_le (by unfold Concrete.encodingHash; exact total_tweakableHash _ _ _)
-    (b := numChains * (chainLength - 1) + (1 + (treeHeight + layerVerifyHashCalls))) (fun digest => ?_)
+    (b := verificationChainHashes + (1 + (treeHeight + layerVerifyHashCalls))) (fun digest => ?_)
     (by simp [verifyHashCalls, layerVerifyHashCalls]; omega)
   split
-  · refine total_bind_le (total_sequenceFin (chainLength - 1) _ fun chain =>
-      (total_chainWalk _ _ _ _ _ _).mono (Nat.sub_le _ _)) (b := 1 + (treeHeight + layerVerifyHashCalls))
-        (fun _ => ?_) (Nat.le_refl _)
+  · rename_i encoding hdecode
+    have work := TargetSum.verificationWork_eq encoding
+      (TargetSum.decodeDigest_eq_some_iff.mp hdecode).2
+    refine total_bind_le ((total_sequenceFin_sum
+      (fun chain : ChainIndex => chainLength - 1 - (encoding chain).val) _
+      (fun chain => total_chainWalk _ _ chain _ _ _)).mono work.le)
+      (b := 1 + (treeHeight + layerVerifyHashCalls)) (fun _ => ?_) (Nat.le_refl _)
     refine total_bind_le (by unfold Concrete.leafHash; exact total_tweakableHash _ _ _)
       (b := treeHeight + layerVerifyHashCalls) (fun _ => ?_) (Nat.le_refl _)
     unfold Concrete.verifyAfterLeaf
