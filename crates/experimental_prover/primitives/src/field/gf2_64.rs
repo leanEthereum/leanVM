@@ -9,6 +9,12 @@
 use core::iter::{Product, Sum};
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
+#[cfg(feature = "test-util")]
+use rand::{
+    Rng,
+    distr::{Distribution, StandardUniform},
+};
+
 /// Reduction constant of the base field: `x^64 = x^4 + x^3 + x + 1 = 0x1B`.
 pub const R64: u64 = 0x1B;
 
@@ -217,6 +223,14 @@ impl<'a> Product<&'a F64> for F64 {
     #[inline]
     fn product<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
         iter.copied().product()
+    }
+}
+
+/// A uniform element.
+#[cfg(feature = "test-util")]
+impl Distribution<F64> for StandardUniform {
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> F64 {
+        F64(rng.random())
     }
 }
 
@@ -508,7 +522,7 @@ pub mod software {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Independent Python reference vectors: (a, b, a * b).
     const VECTORS: [(u64, u64, u64); 3] = [
@@ -542,9 +556,9 @@ mod tests {
 
     #[test]
     fn mul_and_square_match_the_reference() {
-        let mut rng = Rng::new(1);
+        let mut rng = StdRng::seed_from_u64(1);
         // Random operands, then every pair of corners.
-        let random = (0..10_000).map(|_| (rng.next_u64(), rng.next_u64()));
+        let random = (0..10_000).map(|_| rng.random());
         let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
         for (a, b) in random.chain(corners) {
             let want = reference_mul(a, b);
@@ -565,9 +579,9 @@ mod tests {
     fn neon_variants_match_software() {
         use core::arch::aarch64::vgetq_lane_u64;
 
-        let mut rng = Rng::new(5);
+        let mut rng = StdRng::seed_from_u64(5);
         // Random pairs, then every pair of corners.
-        let random = (0..10_000).map(|_| (rng.next_u64(), rng.next_u64()));
+        let random = (0..10_000).map(|_| rng.random());
         let corners = CORNERS.iter().flat_map(|&a| CORNERS.iter().map(move |&b| (a, b)));
         for (a, b) in random.chain(corners) {
             // SAFETY: aes target feature is enabled at compile time.
@@ -586,9 +600,9 @@ mod tests {
 
     #[test]
     fn inverses() {
-        let mut rng = Rng::new(2);
+        let mut rng = StdRng::seed_from_u64(2);
         // Random elements, then the nonzero corners.
-        let elements = (0..200).map(|_| rng.next_u64()).chain(CORNERS.into_iter().skip(1));
+        let elements = (0..200).map(|_| rng.random()).chain(CORNERS.into_iter().skip(1));
         for a in elements.map(F64) {
             assert_eq!(a * a.inv(), F64::ONE);
         }
@@ -598,8 +612,8 @@ mod tests {
 
     #[test]
     fn pow_matches_repeated_products() {
-        let mut rng = Rng::new(3);
-        let a = F64(rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(3);
+        let a: F64 = rng.random();
         // Small exponents against a running product: 0 gives one, 1 gives `a`.
         let mut want = F64::ONE;
         for e in 0..70u128 {

@@ -13,9 +13,6 @@ pub mod transcript;
 
 use core::mem::MaybeUninit;
 
-#[cfg(feature = "test-util")]
-pub mod test_rng;
-
 /// Whether the prover rebuilds what a later step reads rather than storing it. On x86 the
 /// stores' memory traffic costs more than the products that rebuild their contents, and every
 /// other target but Apple silicon follows it; on Apple silicon a store-only pass is as cheap as a

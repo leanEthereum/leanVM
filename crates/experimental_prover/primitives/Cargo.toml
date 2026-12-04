@@ -14,8 +14,8 @@ fiat_shamir_prover.workspace = true
 rand = { workspace = true, optional = true }
 
 [features]
-# Test-only helpers (`test_rng`) used by this and other crates' tests.
-# Kept off the default build so `rand` stays out of the production graph.
+# The uniform draws of `F64` and `F128` (`rand`'s `StandardUniform`), for the tests of this and other crates.
+# Off by default, so `rand` stays out of the build.
 test-util = ["dep:rand"]
 
 [dev-dependencies]
