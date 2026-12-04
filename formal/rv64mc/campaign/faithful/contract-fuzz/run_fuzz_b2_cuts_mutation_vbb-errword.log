@@ -1,0 +1,31 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 7 patches, mutations vbb-errword
+patch ground-empty: halt 260736, 3124524 steps, 5s; Model [('err', 'bus grind: grind nonce missing')]
+  exits and panics reached: 186 Err exit (layouts left) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 2; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+patch small: halt 260736, 3484365 steps, 4s; Model [('err', 'GkrLayer')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2461 layer Err (GkrLayer) x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 10; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+patch bytecode-len: halt 260736, 5530232 steps, 7s; Model [('err', 'Bytecode::evaluate')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3506 evaluate Err x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 0; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+patch trunc-gkr-sumcheck: halt 260736, 3594768 steps, 5s; Model [('err', 'gkr sumcheck: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2355 layer Err (sumcheck) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 2; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+patch trunc-gkr-children: halt 260736, 3473606 steps, 5s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 2; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+patch trunc-gkr-children-l1: halt 260736, 3645771 steps, 6s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 2; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+patch trunc-bytecode_value: halt 260736, 5503969 steps, 10s; Model [('err', 'bytecode_value: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 1, inflight 0, pre_fail 0, vacuous False
+    post at Verifier.Walk ra 80007c3c: Err payload 2; args bffffc48 bffffd20 bffff928 bffffa08; stack Start > Main > Verifier.Walk
+cuts held: p186 1, p2078 4, p2083 6, p2355 1, p2362 2, p2366 2, p2379 2, p2461 1, p2603 3, p3506 1, p3511 1, p3523 2, vbb-bp 1, vbb-bs 1, vbb-ch1 17, vbb-chk 17, vbb-cl 2, vbb-claim-call-a 2, vbb-claim-call-b 2, vbb-err-g 4, vbb-err-g2 6, vbb-err-l-a 1, vbb-err-l-b 1, vbb-err-l-d 3, vbb-err-out 1, vbb-eval-call 1, vbb-fin 2, vbb-ginv 20, vbb-gkr-out 2, vbb-gkr0 6, vbb-grd 6, vbb-mem 2, vbb-ml-call-a 16, vbb-ml-call-b 32, vbb-prod 198, vbb-prods 17, vbb-sc 19, vbb-sc-call 2, vbb-smp-1 6, vbb-smp-a 1, vbb-smp-b 6, vbb-smp-c 6, vbb-trymap-call 2, vbb-vals 16, vbb-wts 6, vbb-ys 16
+summary: 7 patches, 7 failures

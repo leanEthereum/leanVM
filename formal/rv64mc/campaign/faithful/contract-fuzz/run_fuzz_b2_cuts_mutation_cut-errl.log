@@ -1,0 +1,97 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 26 patches, mutations cut-errl
+patch none: halt 304432, 11654062 steps, 70s; Model [None]
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch ground: halt 2, 3124037 steps, 7s; Model [('panic', 'bus grind: absorb with a ground challenge')]
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
+patch ground-empty: halt 260736, 3124524 steps, 5s; Model [('err', 'bus grind: grind nonce missing')]
+  exits and panics reached: 186 Err exit (layouts left) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch ground-small: halt 260736, 3465162 steps, 5s; Model [('err', 'GkrLayer')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2461 layer Err (GkrLayer) x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-l-b: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-l-b FAILED: ErrL: heap
+  cut vbb-err-l-d FAILED: ErrL: heap
+patch small: halt 260736, 3484365 steps, 5s; Model [('err', 'GkrLayer')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2461 layer Err (GkrLayer) x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-l-b: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-l-b FAILED: ErrL: heap
+  cut vbb-err-l-d FAILED: ErrL: heap
+patch owner-push: halt 2, 6327406 steps, 19s; Model [('panic', 'forms[owner]')]
+  exits and panics reached: 3574 panic forms[owner] x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
+patch owner-pull: halt 2, 8656812 steps, 37s; Model [('panic', 'forms[owner]')]
+  exits and panics reached: 3574 panic forms[owner] x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
+patch owner-count: halt 2, 10825351 steps, 58s; Model [('panic', 'forms[owner]')]
+  exits and panics reached: 3574 panic forms[owner] x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
+patch count-coords: halt 2, 10824014 steps, 61s; Model [('panic', 'side_weights[slot]')]
+  exits and panics reached: 3556 panic side_weights[slot] x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
+patch monomial: halt 2, 6342626 steps, 21s; Model [('panic', 'Form::evaluate column')]
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 1, pre_fail 0, vacuous False
+patch unchecked: halt 304432, 11115510 steps, 55s; Model [None]
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch one-row: halt 304432, 11651687 steps, 73s; Model [None]
+  exits and panics reached: 3153 Pw skip (log_rows = 0) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch flip-bv: halt 260736, 5530180 steps, 11s; Model [('err', 'BytecodeShare')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 2516 BytecodeShare x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch bytecode-word: halt 260736, 5957922 steps, 16s; Model [('err', 'BytecodeValue')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3504 BytecodeValue x1, 3506 evaluate Err x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch bytecode-len: halt 260736, 5530232 steps, 11s; Model [('err', 'Bytecode::evaluate')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3506 evaluate Err x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-shared: halt 260736, 3451272 steps, 7s; Model [('err', 'shared: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-count: halt 260736, 3451306 steps, 5s; Model [('err', 'count: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-gkr-sumcheck: halt 260736, 3594768 steps, 6s; Model [('err', 'gkr sumcheck: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2355 layer Err (sumcheck) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-l-a: FAILED 1
+  cut vbb-err-l-a FAILED: ErrL: heap
+patch trunc-gkr-children: halt 260736, 3473606 steps, 6s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-l-d FAILED: ErrL: heap
+patch trunc-gkr-children-2: halt 260736, 3493757 steps, 6s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2482 layer Err (children) x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-l-c: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-l-c FAILED: ErrL: heap
+  cut vbb-err-l-d FAILED: ErrL: heap
+patch trunc-memory: halt 260736, 5370325 steps, 10s; Model [('err', 'memory: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2379 Err, values left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-memory_final: halt 260736, 5370554 steps, 11s; Model [('err', 'memory_final: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2366 Err, memory left x1, 2379 Err, values left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-bytecode_final: halt 260736, 5370612 steps, 11s; Model [('err', 'bytecode_final: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2366 Err, memory left x1, 2379 Err, values left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-share: halt 260736, 5393708 steps, 10s; Model [('err', 'bytecode_share: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-bytecode-sumcheck: halt 260736, 5413194 steps, 10s; Model [('err', 'bytecode sumcheck: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+patch trunc-bytecode_value: halt 260736, 5503969 steps, 11s; Model [('err', 'bytecode_value: stream exhausted')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+cuts held: p186 1, p2078 7, p2083 16, p2355 1, p2362 6, p2366 8, p2379 9, p2461 2, p2482 1, p2516 1, p2603 4, p3153 1, p3504 1, p3506 2, p3511 3, p3523 4, p3556 1, p3574 3, vbb-as-coord 3151, vbb-as-form 697, vbb-binv 701, vbb-bout 14, vbb-bp 11, vbb-bs 11, vbb-ch1 123, vbb-chk 122, vbb-chkd 8, vbb-cl 14, vbb-claim-call-a 14, vbb-claim-call-b 14, vbb-err-g 7, vbb-err-g2 16, vbb-err-l-a 0, vbb-err-l-b 0, vbb-err-l-c 0, vbb-err-l-d 0, vbb-err-out 1, vbb-ev-call 697, vbb-eval-call 9, vbb-fin 14, vbb-forms-call 8, vbb-fw-call-a 8, vbb-fw-call-b 8, vbb-ginv 125, vbb-gkr-out 17, vbb-gkr0 22, vbb-grd 24, vbb-mem 17, vbb-ml-call-a 120, vbb-ml-call-b 240, vbb-ok-out 3, vbb-prod 1368, vbb-prods 115, vbb-pw 697, vbb-sc 124, vbb-sc-call 13, vbb-sel-call-a 19, vbb-sel-call-b 19, vbb-sh-call 19, vbb-sinv 19, vbb-smp-a 1, vbb-smp-b 24, vbb-smp-c 24, vbb-sout 3, vbb-trymap-call 14, vbb-vals 120, vbb-wts 24, vbb-ys 120
+summary: 26 patches, 8 failures

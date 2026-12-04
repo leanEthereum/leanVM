@@ -31,10 +31,12 @@ def ClaimsFromPre (c0 c1 : ColumnClaim) (b0 b1 : List Hole) (live own : List Hol
     ColumnClaimAtH m (regs .x11) c0 b0 ∧ ColumnClaimAtH m (regs .x11 + 48#64) c1 b1 ∧ ∀ b ∈ b0 ++ b1, b ∈ live
 
 /-- **The postcondition**: the `Vec` `[c0, c1]` at `a0`, owning its new buffer `bf` and the claims' blocks, the live
-set `bf :: live`. -/
+set `bf :: live`, its capacity `2` (what the caller's pushes grow from). -/
 def ClaimsFromPost (c0 c1 : ColumnClaim) (b0 b1 : List Hole) (live _own : List Hole) (_τ : Nat)
     (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
-  ∃ bf : Hole, live' = bf :: live ∧ bf ∉ live ∧ ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: (b0 ++ b1))
+  ∃ bf : Hole, live' = bf :: live ∧ bf ∉ live ∧
+    m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 2#64 ∧
+    ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: (b0 ++ b1))
 
 /-- **What it writes besides its stack and the heap's free bytes**: the header. -/
 def ClaimsFromOut (regs : Reg → Word) (_m : MachineState) (a : Word) : Prop :=

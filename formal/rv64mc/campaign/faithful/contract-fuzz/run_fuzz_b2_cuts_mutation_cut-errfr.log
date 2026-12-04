@@ -1,0 +1,63 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 7 patches, mutations cut-errfr
+patch ground-empty: halt 260736, 3124524 steps, 9s; Model [('err', 'bus grind: grind nonce missing')]
+  exits and panics reached: 186 Err exit (layouts left) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-out: FAILED 1
+  cut vbb-err-out FAILED: ErrOut: sp
+patch small: halt 260736, 3484365 steps, 10s; Model [('err', 'GkrLayer')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2461 layer Err (GkrLayer) x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g: FAILED 1
+  cut vbb-err-g2: FAILED 1
+  cut vbb-err-l-b: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-g FAILED: ErrG: sp
+  cut vbb-err-g2 FAILED: ErrG2: sp
+  cut vbb-err-l-b FAILED: ErrL: sp
+  cut vbb-err-l-d FAILED: ErrL: sp
+patch bytecode-len: halt 260736, 5530232 steps, 22s; Model [('err', 'Bytecode::evaluate')]
+  exits and panics reached: 2083 GKR Err, weights left x1, 2362 Err, claims left x1, 2366 Err, memory left x1, 2379 Err, values left x1, 3506 evaluate Err x1, 3511 Err, bytecode_point left x1, 3523 Err, sumcheck point left x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g2: FAILED 1
+  cut vbb-err-g2 FAILED: ErrG2: sp
+patch trunc-gkr-sumcheck: halt 260736, 3594768 steps, 12s; Model [('err', 'gkr sumcheck: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2355 layer Err (sumcheck) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g: FAILED 1
+  cut vbb-err-g2: FAILED 1
+  cut vbb-err-l-a: FAILED 1
+  cut vbb-err-g FAILED: ErrG: sp
+  cut vbb-err-g2 FAILED: ErrG2: sp
+  cut vbb-err-l-a FAILED: ErrL: sp
+patch trunc-gkr-children: halt 260736, 3473606 steps, 12s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g: FAILED 1
+  cut vbb-err-g2: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-g FAILED: ErrG: sp
+  cut vbb-err-g2 FAILED: ErrG2: sp
+  cut vbb-err-l-d FAILED: ErrL: sp
+patch trunc-gkr-children-l1: halt 260736, 3645771 steps, 12s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g: FAILED 1
+  cut vbb-err-g2: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-g FAILED: ErrG: sp
+  cut vbb-err-g2 FAILED: ErrG2: sp
+  cut vbb-err-l-d FAILED: ErrL: sp
+patch trunc-gkr-children-2-l1: halt 260736, 3665922 steps, 14s; Model [('err', 'gkr children: stream exhausted')]
+  exits and panics reached: 2078 GKR Err exit x1, 2083 GKR Err, weights left x1, 2482 layer Err (children) x1, 2603 layer Err (first child) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-err-g: FAILED 1
+  cut vbb-err-g2: FAILED 1
+  cut vbb-err-l-c: FAILED 1
+  cut vbb-err-l-d: FAILED 1
+  cut vbb-err-g FAILED: ErrG: sp
+  cut vbb-err-g2 FAILED: ErrG2: sp
+  cut vbb-err-l-c FAILED: ErrL: sp
+  cut vbb-err-l-d FAILED: ErrL: sp
+cuts held: p186 1, p2078 5, p2083 6, p2355 1, p2362 1, p2366 1, p2379 1, p2461 1, p2482 1, p2603 4, p3506 1, p3511 1, p3523 1, vbb-bp 1, vbb-bs 1, vbb-ch1 12, vbb-chk 11, vbb-cl 1, vbb-claim-call-a 1, vbb-claim-call-b 1, vbb-err-g 0, vbb-err-g2 0, vbb-err-l-a 0, vbb-err-l-b 0, vbb-err-l-c 0, vbb-err-l-d 0, vbb-err-out 0, vbb-eval-call 1, vbb-fin 1, vbb-ginv 15, vbb-gkr-out 1, vbb-gkr0 6, vbb-grd 6, vbb-mem 1, vbb-ml-call-a 10, vbb-ml-call-b 20, vbb-prod 126, vbb-prods 11, vbb-sc 14, vbb-sc-call 1, vbb-smp-1 6, vbb-smp-a 1, vbb-smp-b 6, vbb-smp-c 6, vbb-trymap-call 1, vbb-vals 10, vbb-wts 6, vbb-ys 10
+summary: 7 patches, 19 failures
+rc 1

@@ -244,7 +244,12 @@ def t_claims_from():
     got = [E.peek(p + 8 * k) for k in range(12)]
     if MUT == 'post-off':
         got[0] ^= 1
-    if (cap, ln) != (2, 2) or got != words:
+    if MUT == 'cap-off':
+        cap ^= 1
+    if cap != 2:
+        fail('capacity')
+        return
+    if ln != 2 or got != words:
         fail('post')
         return
     if not check_new(res, live, [(p, 96)], 96, 96):

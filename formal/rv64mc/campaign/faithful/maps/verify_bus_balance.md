@@ -27,8 +27,10 @@ Throughout: `sp` is the function's own stack pointer (entry `sp` minus `0x5d0`);
 | `0xf0`, `0xe8` | the count root `count` | 594, 595 |
 | `0x158` | the GKR `layer` (from 54, 687); from 2875 the `forms` buffer pointer | |
 | `0x160` | `t` | 554 |
-| `0xb0`, `0xb8` | `values` (ptr, len) during the GKR; `slot_point` (cap, ptr) from 2334 | 703, 686 |
-| `0xc0`, `0x120`, `0x140` | `point` (cap, ptr, len) | 646 to 649, 1987 to 1990, 2125 |
+| `0xb0`, `0xb8` | `values` (ptr, cap) during the GKR; `slot_point` (cap, ptr) from 2334 | 703, 686 |
+| `0xc0`, `0x120` | `point` (cap, ptr) during the GKR; `0xc0` the tree values' capacity from 2210 | 646 to 649, 1987 to 1990 |
+| `0x140` | the values' pointer (stored 1947, reloaded 2066); the tree values' pointer from 2125 (3467 frees them) | 1947, 2125 |
+| `0x2d8`, `0x2e0`, `0x2e8` | the copy of `point` (cap, ptr, len) that the result takes (2397 frees the GKR's) | 2106 to 2109 |
 | `0x80`, `0x40` | `equalities` (cap, ptr) | 724, 726, 766 |
 | `0xa8`, `0xe0`, `0x88` | `x`, the sumcheck's challenges (cap, ptr, len); `0x28` and `x20` the sumcheck's claim | 762 to 769 |
 | `0x78`, `0xa0` | `layer & 1`; `2^step` | 748, 729 |
@@ -45,7 +47,7 @@ Throughout: `sp` is the function's own stack pointer (entry `sp` minus `0x5d0`);
 | `0x3c0` and up | callees' result slot; from 2748 the `Enumerate<IntoIter<Side, 3>>` (index at `0x3c0`, sides from `0x3d0`, 80 bytes each); from 3407 the `BusResult` assembled | |
 | `0x4c8`, `0x4d0` | the side's `beta` | 2819 |
 | `0x4d8`, `0x4f0`, `0x508` | `framework_selectors`, `table_selectors`, `shifted` (`Vec<E>` each) | 2829, 2840, 2851 |
-| `0x10`, `0x08`, `0x68` | `res`, `layout`, `ALLOC` (saved callee registers `s9`, `s11`, `s10`) | 951 to 954 |
+| `0x10`, `0x08`, `0x68` | `res`, `layout`, `ALLOC` (saved callee registers `s9`, `s11`, `s10`), on the checked path only; `res` again for every path at 2338 (`la` then in `x21`) | 951 to 954, 2338 |
 
 Callee-saved registers: `s1 = t` and `s10 = ALLOC` before the GKR loop; `s9 = res`, `s11 = layout` before 951 and from 1778 on; in the side loop `s8` is the side index (`x24`), `s7` the block index (`x23`) and `s11 = ALLOC + 8`.
 
@@ -111,14 +113,14 @@ Forty-two parts, each at most 150 instructions and 8 calls, cut at loop heads, a
 | B4 | 186 to 268 | 83 | 6 (6) | `ErrOut code`: the error's words in registers, the layouts live | return |
 | B5 | 269 to 379 | 111 | 7 (0) | `Smp k`: `weights` buffer at `s0`, the first `k` samples written | 380 (cut by sample index) |
 | B6 | 380 to 475 | 96 | 6 (0) | `Smp k` | 476 |
-| B7 | 476 to 533 | 58 | 4 (0) | `Smp 14` | 534 (`weights` complete, `beta` in `a4`, `a5`) |
+| B7 | 476 to 533 | 58 | 4 (0) | `Smp 13` | 534 (`weights` complete, `beta` in `a4`, `a5`) |
 | B8 | 534 to 618 | 85 | 2 (0) | `Wts`: `weights` at `0x2c0`, `beta` | 619, 2078 (stream end), halt and bounds stubs |
 | B9 | 619 to 685 | 67 | 1 (1) | `Gkr0`: `shared`, `count` | 686 (loop head), 2097 (depth 0) |
 | B10 | 686 to 765 | 80 | 4 (1) | `GInv L` (section 4) | 766, 2355 (`sumcheck` `Err`) |
-| B11 | 766 to 850 | 85 | 3 (0) | `Sc`: `x`, the claim, `equalities` | 851, 933, 937 |
-| B12 | 851 to 936 | 86 | 3 (2) | `Ch j` (children pulled so far) | 937, 2482, 2603 (`Err`) |
-| B13 | 937 to 1012 | 76 | 1 (1) | `Chk`: `children` complete | 1013 (product loop), 1809 (replay), 2095 |
-| B14 | 1013 to 1140 | 128 | 0 | `Prod c k` (accumulator limbs, child `c`, value `k`) | 1141 |
+| B11 | 766 to 850 | 85 | 3 (0) | `Sc`: `x`, the claim, `equalities` | 851, 2603 (`next_scalars`' `Err`, the first child); 933 and 937 unreachable from B11 (`b11`) |
+| B12 | 851 to 936 | 86 | 3 (2) | `Ch1` (the first child pulled) | 937, 2482 (`Err`); 2603 dead from B12 (`b12`) |
+| B13 | 937 to 1012 | 76 | 1 (1) | `Chk`: `children` complete | 1013 (product loop), 1809 (replay: `Chk` with `checked = false`, no named cut); 2095 dead (`b13`) |
+| B14 | 1013 to 1140 | 128 | 0 | `Prod j k` (accumulator limbs, child `j`, value `k`) | 1141 |
 | B15 | 1141 to 1268 | 128 | 0 | the straight-line product's intermediate words at 1141 (the three carry-less products' partial words) | 1269 |
 | B16 | 1269 to 1396 | 128 | 0 | as B15 at 1269 | 1397 |
 | B17 | 1397 to 1524 | 128 | 0 | as B15 at 1397 | 1525 |
@@ -135,12 +137,12 @@ Forty-two parts, each at most 150 instructions and 8 calls, cut at loop heads, a
 | B28 | 2415 to 2481 | 67 | 8 (4) | `Bp`: `bytecode_point` | 2668, 3506, 2516, 2246, 2275 |
 | B29 | 2482 to 2560 | 79 | 5 (4) | `ErrCh` | 2588, 2565, 2603 |
 | B30 | 2561 to 2667 | 107 | 6 (6) | `ErrCh'` | 2078, 3504 |
-| B31 | 2668 to 2747 | 80 | 5 (0) | `Chkd`: the bytecode checks passed or skipped | 2748 |
-| B32 | 2748 to 2869 | 122 | 4 (0) | `SInv s` (the side loop's head, 2797) | 2870, 3320 |
+| B31 | 2668 to 2796 | 129 | 5 (0) | `Chkd`: the bytecode checks passed or skipped | 2797 (`SInv 0`) |
+| B32 | 2797 to 2869 | 73 | 4 (0) | `SInv s` (the side loop's head) | 2870, 3320 |
 | B33 | 2870 to 3015 | 146 | 3 (1) | `BInv j` (the block loop's head, 2930; first entry 2885) | 3016, 3313, stubs |
-| B34 | 3016 to 3155 | 140 | 5 (0) | `Blk`: `block_form` built and added | 3156, stubs |
+| B34 | 3016 to 3155 | 140 | 5 (0) | `AsForm` (3015, a boundary: the block loop's state) with `add_scaled`'s post | 3156, stubs |
 | B35 | 3156 to 3254 | 99 | 6 (0) | `Pw`: `padding_weight`'s value | 3255 |
-| B36 | 3255 to 3312 | 58 | 5 (2) | `Ev`: `block_form.evaluate(padding)` | 2886 (`BInv (j+1)` through 2929) |
+| B36 | 3255 to 3312 | 58 | 5 (2) | `EvCall` (3254, a boundary: `Pw`'s frame state) with `evaluate`'s post | 2886 (`BInv (j+1)` through 2929) |
 | B37 | 3313 to 3394 | 82 | 4 (3) | `BOut`: the side's blocks done | 2794 (`SInv (s+1)`), 3395 |
 | B38 | 3395 to 3447 | 53 | 3 (1) | `SOut`: three sides done | 3448 |
 | B39 | 3448 to 3491 | 44 | 6 (3) | `OkOut`: `res` written | 254 (epilogue, in B4) |
@@ -148,7 +150,7 @@ Forty-two parts, each at most 150 instructions and 8 calls, cut at loop heads, a
 | B41 | 3538 to 3563 | 26 | 5 (0) | abort stubs (each one call) | stop |
 | B42 | 3564 to 3600 | 37 | 7 (0) | abort stubs | stop |
 
-B14 to B19 are one straight-line `E` product (about 760 instructions, no call): the cuts there are register predicates naming the carry-less products' 64-bit halves (as F1's `EMul` proof composes them), with no heap or frame content beyond `Prod c k`'s. The 38 back-edges (source to target): 185 to 71 (the grind's `Ok`), 744 to 737, 885 to 872, 905 to 870, 915 to 890, 1005 to 986, 1776 to 1013, 1777 to 988, 1834 to 1823, 1842 to 1823, 1921 to 1895, 1931 to 1913, 2023 to 2020, 2033 to 2020, 2070 to 686, 3006 to 2995, 3147 to 3034, 3288 to 3285, 3298 to 3285, 3300 to 2886, 3312 to 2886, 3376 to 2794, 3386 to 2794, 3394 to 3350 (after `totals` grows), and on the `Err` and exit paths 2085, 2094 to 188, 2391, 2402 to 2083, 2476 to 2246, 2481 to 2275 (after `claims` grows), 2495, 2506 to 2492, 2576, 2587 to 2573, 2662 to 2078, 3491 to 254, 3527, 3537 to 2362.
+B14 to B19 are one straight-line `E` product (about 760 instructions, no call). Only its head 1013 has a cut (`Prod j k`); the entries of B15 to B19 (1141, 1269, 1397, 1525, 1653) have none and are open: a proof either composes the product through them as one part (as F1's `EMul` proof composes the carry-less halves) or adds register predicates naming those halves, with no heap or frame content beyond `Prod j k`'s. The 38 back-edges (source to target): 185 to 71 (the grind's `Ok`), 744 to 737, 885 to 872, 905 to 870, 915 to 890, 1005 to 986, 1776 to 1013, 1777 to 988, 1834 to 1823, 1842 to 1823, 1921 to 1895, 1931 to 1913, 2023 to 2020, 2033 to 2020, 2070 to 686, 3006 to 2995, 3147 to 3034, 3288 to 3285, 3298 to 3285, 3300 to 2886, 3312 to 2886, 3376 to 2794, 3386 to 2794, 3394 to 3350 (after `totals` grows), and on the `Err` and exit paths 2085, 2094 to 188, 2391, 2402 to 2083, 2476 to 2246, 2481 to 2275 (after `claims` grows), 2495, 2506 to 2492, 2576, 2587 to 2573, 2662 to 2078, 3491 to 254, 3527, 3537 to 2362.
 
 ## 6. Allocator sites (53)
 
@@ -327,11 +329,112 @@ Indirect allocator sites through callees: `bus_layout` (B2), `next_scalars` (T3)
 
 1. **Wave B1's call sites meet the drafted preconditions.** Closure 0 (2241, 2273): the slot is `sp + 0x3c0` on this (the caller's) stack; the point is `point`'s buffer (`0x120`) with length `log_memory` or `log_bytecode`, both checked at most `point.len` (2121, 2126), so a nonempty point lies in `point`'s live block, and an empty one may have the dangling pointer 8 (depth 0). `try_map` (2228): the out array `sp + 0x3c0` (96 bytes) on the caller's stack, columns `0`, `1`, the closure's captures at `sp + 0x520`: word 1 `point`'s pointer, word 2 `log_memory`, word 3 the address of `memory`'s header (`sp + 0x2f0`, on the caller's stack; its buffer a live block holding two `E` from `next_scalars(2)`, so `memory[column]` never panics here); word 0 is `sp + 0x567`, which closure 1 does not read. `From` (2232): out `sp + 0x308`, the array `sp + 0x3c0`, both on the caller's stack, each claim owning its point's block. Closure 5's `from_iter` (2851): iterator at `sp + 0x520` = `(start, end, &beta)` with `beta` at `sp + 0x4c8` (caller's stack); the slice is the side's fingerprints, a live block from closure 2 for push and pull, and for count `vec![]`: an empty slice with the dangling pointer 8, which the contract must allow. `Form::evaluate` (3254): the form `block_form` at `sp + 0x520` (header on the caller's stack, its terms a live block, monomials live blocks or empty), the column `layout.tables[owner].padding` (a `Vec<E>` in the layout's heap).
 2. **Inlined transcript steps.** `sample` (sixteen in R3, R4, R7, R10), `samples`, and two `next_scalar`s (R5, R15's `memory_final`) are inlined: their proof is not `SampleC`'s or `NextScalarC`'s but a lemma on the inlined code over `TranscriptAtH` (T's `Shared/Repr/Transcript.lean`), which must expose the squeeze cache (`0x0` to `0x10`), the absorb buffer and its count (`0xe0`, `0x140`), the stream (`0x148`, `0x150`) and `checked` (`0x160`). The zero-bit grinds of `gkrStepRust` (`grindingBitsRust (3 - 1)`, `grindingBitsRust (step << last)`) are compiled out: B4 needs `TM.grindCheck 0` to be the identity on the transcript, or the Model's step to be read with it removed.
-3. **Panics the Model does not have.** The code panics where `verifyBusBalanceRust` reads with `getD` or `take`: `memory[column]` (in `try_map`), `side_weights[slot]` (3556), `forms[owner]` (3574), `forms[owner][side]` (3569), `tables[owner]` (3579), `point[..log_rows]` (3492), `tree_values[side]` (3595), `point[..log_memory]` and `point[..log_bytecode]` (3538, 3544), and `Form::evaluate`'s `column[index]`. B4's contract must take each as `Fail` (exact stop) or exclude it in `Pre` from the layout's shape (`build_layout`'s: every block's owner below `tables.len`, coordinates at most `2^BUS_BITS`, `log_rows` at most the depth, monomial indices below the owner's width), and the same holds of `FormEvalC`'s `Fail` (an index at or above `column.len`).
+3. **Panics the Model does not have.** The code panics where `verifyBusBalanceRust` reads with `getD` or `take`: `memory[column]` (in `try_map`), `side_weights[slot]` (3556), `forms[owner]` (3574), `forms[owner][side]` (3569), `tables[owner]` (3579), `point[..log_rows]` (3492), `tree_values[side]` (3595), `point[..log_memory]` and `point[..log_bytecode]` (3538, 3544), and `Form::evaluate`'s `column[index]`. B4's contract must take each as `Fail` (exact stop) or exclude it in `Pre` from the layout's shape (`build_layout`'s: every block's owner below `tables.len`, coordinates at most `2^BUS_BITS`, `log_rows` at most the depth, monomial indices below the owner's width), and the same holds of `FormEvalC`'s `Fail` (an index at or above `column.len`). One more panic can be excluded by `Pre` only (review of wave B2's statements, R1-5): `eq_above`'s `&point[variables..]` in closure 3 (`SelectorsC`'s `Pre` asks every placement's `variables` at most the point's length, and `SelectorsC` is a `ContractTH`, so outside its `Pre` it says nothing). `verify_bus_balance` calls it on the push, pull and count layouts with `point` of the push depth, so its own `Pre` must imply that every framework size and every pull and count block's `log_rows` is at most the push depth (true of `build_layout`'s layouts: every table has a push block of the same `log_rows`, and the framework sizes are shared); likewise for every other callee whose `Pre` excludes a panic.
 4. **`Bytecode::evaluate`, `table_sumcheck`.** `Bytecode::evaluate` is called with `layout.bytecode` (`layout + 0x90`), `bytecode_point`'s pointer and length, its result slot `sp + 0x3c0`; `E::mul` (2433) is called, not inlined, here, while the GKR's and the padding rows' products are inlined.
 5. **Static data.** `sumcheck` at 2328 passes the equalities `&[None; 4]` from a static table (`d_c96_2ea9ab91`), so `SumcheckC`'s `Pre` must allow a read-only slice outside the heap and the stack.
 
-## 9. Not yet done
+## 9. Contract and cut predicates (wave B2)
 
-- No cut predicate here has been checked by `capture.py --cut`; the frame slots of section 2 were read off the code only. Before B4's parts use one, add it to `CUTS` and run the fixtures.
-- The per-part entry predicates are named, not written; B4's lead writes them in `ProofF/Bus/VerifyBusBalance/Cut.lean` as `p1-bytecode-map.md` section 6's step 0 did.
+The contract `VerifyBusBalanceC` (`ProofF/Bus/VerifyBusBalance/Defs.lean`) and the cut predicates (`Cut.lean`) are written and fuzzed: `contracts/bus_b2_cuts.py` holds their Python twins, driven by `capture_b2_cuts.py` (`--contracts vbb`, `--cut vbb-all`) on the fixtures and by `fuzz_b2_cuts.py` on constructed states, over `vbb_model.py`'s port of `verifyBusBalanceRust`. Each twin checks the Lean structure's fields one by one, by name and in order (`Fr`, `GkrSlots`, `ErrCommon` flattened; a Python check may cover a field whose Lean statement has several leaves, such as `words`, `heap`, `consts`).
+
+The statement review of `3561573e28` (`campaign/faithful/review-wb2-vbb.md`) is applied to the front (round R1): `VW`'s stack clause is the whole frame below the entry's `sp` and every cut carries `Saved` (the 13 callee-saved words) and the proof's address (`Fr`, C1); the live registers and slots the review lists are fields (M1: `LayoutRegs`, `alloc`, `GkrConsts`, the pull and count words, `count` at `Gkr0`); every state cut states its live set up to order, the three `BusLayout`s (`BusLayoutAtH`, `BusLayoutPost`'s shape), aligned buffers, `cap = 0` only for an empty vector, and a budget against the entry's `τ0` (`HeapAt`, M2); the front's `Err` exits have cuts (M3); the `Post` pins the claims' capacity to `4` (M4); `VbbNoFailObligation` and `VbbPreObligation` are stated in `Bus/Obligations/Defs.lean` (M5); `memory.length < 2` follows the two `next_scalar`s in `Fail` (m1); the twin's post checks the proof's blocks (m2). The capture needs no change for C1: its untracked window is the stack below the top frame's `sp`, and with `VW` covering the whole stack below the entry's `sp` no write there can fail `frame`; the twin checks the saved words at every cut.
+
+The review's round R2 is applied too: `ErrG` and `ErrL` keep `ALLOC + 8` at `sp + 0x150` and, at 2603 and 2482, the first child's buffer in `x14` (R2-1); the front's interior has cuts (R2-2, the rows from `Smp` to `Vals` below); `GInv`'s budget is additive (R2-3); `vbbPSplit` is a theorem, `gkrTop l ≤ vbbP l bc` (R2-4); `VbbPreObligation` states `0 < busDepth l` (the depth-0 path, 645 to 2097, is dead under it) and `|tables| = 6` (R2-5).
+
+Round R3: a layer's cuts charge what the layer has used so far, `LHeap`'s `spent` (`layerSpent L |pt| k`, the first `k` of `layerParts`, `layerP`'s summands in allocation order, `layerParts_sum`): `Sc` 2, `Ch1` 3, `Chk` 6, `Prod` and `Prods` 7, `Ys` 8, `Vals` 12 (R3-1; round R4 put the first child's growth, 775, before the children's `Vec`, 854, which follows `Ch1` at 851: R4-1). The interior cuts state every word their parts read (R3-2): `LSlots` the layer's parity at `sp + 0x78`; `Sc` `x`'s pointer in `x16` and its capacity at `sp + 0xa8`, `2^step` in `x23`, `2^64 - 1` in `x24`; `Ch1` the count `1` in `x8`, `2^step` in `x9`, the collected capacity in `x18`, `0` in `x19`, `2^64 - 1` in `x22`, the combiner's low limb in `x23`; `Chk` `3` in `x22`, the low limb in `x23`, `2^64 - 1` in `x24`; `Prod` the cursor `x12` into child `j` at scalar `k`, the end at `sp + 0x180`, `j` and `16 j` at `sp + 0x140`, `0x138`, and `ProdMasks` (the four carry-less masks in `x23`, `x22`, `x19`, `x8` and at `sp + 0x1e0`, `0x1e8`, `0x1f8`, `0x1f0`; `x20`, `x25` the words at `sp + 0x1d0`, `0x1d8`; `0xff0000` in `x21`); `Ys` `3` in `x22`; `Vals` the old point's buffer in `x8`, `x`'s in `x12`, `72` at `sp + 0x1e8`, `16 step` at `sp + 0x1f0`. `next_scalars`' `Err` word 1, tested at 829 and 921 against `2^64 - 1`, is `StreamExhausted` (`2`) by T's strengthened contract (`853e04f953`), copied as `NextScalarsC'` into `Bus/Pending.lean` until faithful has it, so both tests take the `Err` exit; `ErrL` states the word in `x19` at 2482 (2603 also joins the `GkrLayer` exit, whose word differs) (R3-3). `VerifyBusBalancePre` has `0 < busDepth l` (R3-4): `walk` holds `LayoutAtH` for the layout `build_layout` returned, so `VbbPreObligation` at that layout gives it with the other depth conjuncts (the route: `logMemory ≤ depth`, since `stackOffsetsRust`'s depth is at least each stacked size and `logMemory` is one of the framework's, and `1 ≤ logMemory`, `buildLayoutRust`'s first check); `|tables| = 6` is no longer an obligation but the lemmas `tablesRust_length` and `buildLayoutRust_tables` (`Obligations/Defs.lean`). `Smp 1` cuts 284, the first sample taken from the cache (R3-5).
+
+**Allocation-order check** (`contract-fuzz/vbb_allocs.py`, output `run_vbb_allocs.log`). The fuzz cannot see a budget that over-charges (the twins compare it with the actual top), so this walks the template from each layer cut to the next ones, tracking the registers and frame slots that hold constants or `sp + c` (from the cut's stated constants), and checks that every path allocates exactly the parts between the two cuts' prefixes of `layerParts`. The edges a callee's post excludes are listed with the conjuncts that exclude them (table below, printed beside each exclusion); a path may skip a part its target charges (`over`: the equalities when the point is empty, the products on the unchecked path, `eq_kernel` and `evaluate` when the bytecode check is skipped), which only weakens the target. The `Vec` grows at 912 and 1928 are on no path. After the GKR the walk runs from `GkrOut` (2071, `gkrTop`, the first four of `vbbParts`) through `Chkd` against `spentTo`'s prefixes (`Mem` 4, `Fin` 5, `Cl` 10, `Bs` 11, `Bp` 12, `Chkd` 14, `SInv 0` 17), with the frame facts a callee's post gives (`AFTER`: the claims' length and capacity after 2232, the capacity at least 4 after a grow). The loops' budgets depend on the data (`sideP`, `blocksP`), so there each edge's allocations are checked against the kinds its target charges beyond its source: `SInv k` to `BInv 0` the selectors and `shifted`; `BInv j` to `Pw j` the block's form, its `add_scaled`s (one per coordinate) and the one into `forms[owner][side]`; `Pw j` to `BInv (j+1)` or `BOut` nothing; `BOut k` (or `SInv k` with no block) to `SInv (k+1)` or `SOut` the totals' growth, which `BOut`'s budget leaves out; `SOut` to `OkOut` nothing. Every walk converges and no path allocates outside its target's charge.
+
+| excluded edge | why | the conjunct |
+| --- | --- | --- |
+| 785, 797, 810, 882 to the next label (the arm testing word 0 against `2^64 - 2`) | word 0 of `next_scalars`' result is never `2^64 - 2` | `NextScalarsC` (`Shared/Contracts/Transcript.lean`), post, `some` arm: `m'.getMem (regs .x10 + Vec.cap) = collectCap n` (`Vec.cap = 0`, at most 4); `none` arm: `ResultVecEAt m' (regs .x10) none []`, word 0 `ResultVecE.Err.tag = 2^64 - 1` |
+| 829 to 831, 921 to 923 | word 1 on `Err` is not `2^64 - 1` | `NextScalarsC`, post, `none` arm: `m'.getMem (regs .x10 + ResultVecE.Err.f0) = VerifierError.StreamExhausted.tag` (`2`; review R3-3) |
+| 1863 to 1864, 1908 to 1932 (to the `Err` exits 2540, 2551) | `multilinear_eval` returns `Ok` | `MlCall.mle_len` (`mle.length = 2 ^ pt.length`), with F4's `MultilinearEvalEC`, whose `Err` arm needs `|evals| ≠ 2^|point|`: owed until F's `MultilinearEvalEC` merges into this branch |
+| 2245 to 2246 (no grow at the first `push`) | the claims' capacity is 2 after `From` | `ClaimsFromPost` (`Bus/ClaimsFrom/Defs.lean`): `ColumnClaimsAtH m' (regs .x10) [c0, c1] (bf :: (b0 ++ b1))` gives the length 2, `m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 2#64` the capacity (`45392969d4`) |
+| 2274 to 2477 (a second grow) | the capacity is at least 4 after the first | `GrowOneSpecT` (`Alloc/Hyps.lean`): the new capacity `max (2 * hdrCap regs m) 4` |
+
+**Liveness check** (L's `contract-fuzz/liveness.py` at `2b1e526d1e`, in `--cuts` mode; options `contract-fuzz/vbb_liveness.args`, dead-on-purpose table `vbb_liveness.dead`, cut list `vbb_liveness.cuts`; output `run_liveness_vbb.log`, 51 cuts, 0 gaps; review of round 5's re-check, which retired B's own `vbb_liveness.py`). At each cut label it computes from the template the registers live there and the frame slots loaded before their next store, following frame pointers (`--frame`): a load or store through a register or slot holding `sp + c`, the side records read through `sp + 0x3d0 + 80 side` (`--index 0x3d0:0xf0`), and what a callee reads through a frame-pointer argument (`--arg` per callee and argument, `--obj` per object; `--out` for a result the callee writes first, fallible ones included). Then it checks that the cut's Lean structure, through the definitions it names, mentions each: a register `regs .xN`, a slot `getMem (spOf R0 + c)`, or a word a structural predicate covers (`--span`: `BusLayoutAtH` 7 words, `LayoutsAt` the three layouts, `ColumnClaimsAtH`, `FormAtH`, `FormsAtH`, `FormVecsAtH`, `BusResultAtH` 3). Narrower rows than the callee's general reads: `sp + 0x567`, word 0 of `try_map`'s captures, which its inlined closure 1 never loads (`--obj 0x567:0`); `drop<Enumerate<IntoIter<Side, 3>>>`, called only at 3400 where the iterator is empty (`SOut`'s `iter_end` and the store of 3 at 3396), reads `alive.start` and `alive.end` only (`--arg …:0:16`); `bus_layout`'s framework sizes are 24 bytes. Each call site's arguments come from section 7's table (`--site-args`); `verify_bus_balance` returns through its slot, so `a0`, `a1` are not read at `ret` (`--ret`). The dead table lists, with reasons: the return address (stored at entry); the `Err` payload words (`VerifyBusBalancePost` states only the tag); the auxiliary call-site cuts' words other than their arguments (no part starts at or right after them; `MlCall`'s `x11`, `x13` are unpinned on purpose, part B21 takes the slices from `Ys`); and the side records at `SInv`, `BInv`, `AsForm`, `Pw`, `EvCall`, `BOut`, which `RecordsAt` states for the sides still to come through `RecordAt`'s `let`-bound address (which the tool does not resolve; read by hand), the earlier sides' records being dead. What the tool does not mechanize: the failure paths of fallible callees, whose result slots `--out` treats as written (B's earlier tool followed each and found every unstated word reaching only the `Err` payload, `a0`, `a1` or a dead exit, at this template); and the empty buffers' dangling pointers at `Smp` 269 and `ErrL`, whose nonempty case the second-layer truncation patches `trunc-gkr-children-l1`, `trunc-gkr-children-2-l1` reach at `ErrL` 2482 and 2603, while 269 and 2461 are reached only in the `small` patch (no tables, point empty): there the pointers were checked by reading the Lean (`BusLayoutAtH`'s and `layerErrRest`'s owned-block lists pin a nonempty buffer's pointer).
+
+**`AsForm.pre`'s `own`** (round 5, minor): `pre : ∃ own τ, AddScaledPre …` is provable as stated, since `AddScaledPre` ties `own` by `FormAtH m (regs .x10) f own` and `FormsAt` gives the same form at the same address; the part after `add_scaled` (B34) needs the lemma that `FormAtH`'s blocks are determined by memory, to identify `own` inside `bfm` and rebuild `Pw`'s `perm` and `FormsAt`.
+
+**`OUT` callees' posts** (the out-kill rule needs the killed words stated on every return): `BusLayout`, `ClaimsFrom`, `Claim`, `FromElemForm`, `FromElemForms`, `Selectors`, `Shifted`, `EqKernelC` (`EqKernelPost`: `EVecAtH m' (regs .x10) ..`), `ConcatVecEC` and `ConcatSliceEC` (`FreshEVec live regs m' live' ..`) are total (`ContractTH`) and state the whole result header; `TryMapC` and `FrameworkC` are `ContractXTH`, whose failing return is a stop, and state the result on every return. `FromElemFormC` (2741, no `a2`) reads only `x2`, `x10`, `x11`.
+
+**Kept apart for `BoolVerdict`** (WFcommon rule 18): every cut's allocator invariant is its own field (`HeapAt.allocator`, `GInv.allocator`, `LHeap.allocator`, `BInv`, `AsForm`, `Pw`, `EvCall`'s `allocator`: `∃ τ, HeapPre env.alloc live [] τ m`), apart from the top's bound (`HeapAt.budget` and each `budget` field), so the `Ok` side and memory safety can be stated without the budget. The `Ok` cuts' `model` fields are `Ok` runs; `ErrCommon.model` (every `Err` cut) is `run t = none ∧ ¬ VerifyBusBalanceFail l bc t`, its `¬ Fail` a conjunct of its own. The cuts from `Mem` to `OkOut` state the layouts (`layouts : LayoutsAt l (spOf R0) m bL`, review R5-1), and `SOut` the records' iterator's end (`iter_end`, `sp + 0x3c8 = 3`, R5-2). `spentTo_four` (`spentTo l bc 4 = gkrTop l`) and `spentTo_twenty` (`spentTo l bc 20 ≤ vbbP l bc`) sit beside `vbbPSplit`.
+
+The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHeap`, `ErrCommon`, and after the GKR `PostHd`, `Kept`, `FinAt`, `ShareAt`, `SideHd`, `LoopAt`, `Rest` and `FormsAt` flattened, which is also the twin's check count: one Python check per Lean field, by the same name and in the same order.
+
+| cut | label(s) | kind | fields = Python checks | reached: fixtures (seed 9901), constructed |
+| --- | --- | --- | --- | --- |
+| `Grd` | 71 | interior | 16 | 23, 24 |
+| `Smp k` | 269, 284, 380, 476 (`k = 0, 1, 7, 13`) | interior | 20 | 0, 23, 23, 23; 1, 24, 24, 24 |
+| `Wts` | 534 | interior | 18 | 23, 24 |
+| `Gkr0` | 619 | interior | 22 | 23, 22 |
+| `GInv` | 686 | interior | 29 | 171, 125 |
+| `Sc` | 766 | interior | 33 | 171, 124 |
+| `Ch1` | 851 | interior | 34 | 171, 123 |
+| `Chk` | 937 | interior | 33 | 171, 122 |
+| `Prod j k` | 1013 | interior | 36 | 2028, 1368 |
+| `Prods` | 1778 | interior | 33 | 171, 115 |
+| `Ys` | 1843 | interior | 32 | 171, 120 |
+| `MlCall` | 1857, 1903 | auxiliary | 9 | 171 and 342, 120 and 240 |
+| `Vals` | 1946 | interior | 33 | 171, 120 |
+| `GkrOut` | 2071 | interior | 25 | 23, 17 |
+| `ErrOut` | 186 | interior | 10 | 1, 1 |
+| `ErrG` | 2078 | interior | 11 | 0, 7 |
+| `ErrG2` | 2083 | interior | 11 | 0, 16 |
+| `ErrL` | 2355, 2461, 2482, 2603 | interior | 13 | 0, 1 at 2355, 2 at 2461, 1 at 2482, 4 at 2603 |
+| `Mem` | 2121 | interior | 23 | 23, 17 |
+| `Fin` | 2208 | interior | 23 | 23, 14 |
+| `Cl` | 2293 | interior | 25 | 23, 14 |
+| `Bs` | 2403 | interior | 32 | 23, 11 |
+| `Bp` | 2415 | interior | 33 | 23, 11 |
+| `Chkd` | 2668 | interior | 29 | 23, 8 |
+| `SInv k` | 2797 | interior | 25 | 69, 19 |
+| `BInv j` | 2930 | interior | 38 | 3381, 701 |
+| `Pw` | 3156 | interior | 42 | 3381, 697 |
+| `BOut` | 3313 | interior | 35 | 69, 14 |
+| `SOut` | 3395 | interior | 23 | 23, 3 |
+| `OkOut` | 3448 | interior | 11 | 23, 3 |
+| `TryMapCall` | 2228 | auxiliary | 11 | 23, 14 |
+| `ClaimCall` | 2241, 2273 | auxiliary | 10 | 23 and 23, 14 and 14 |
+| `ScCall` | 2328 | auxiliary | 15 | 23, 13 |
+| `EvalCall` | 2452 | auxiliary | 9 | 23, 9 |
+| `FwCall` | 2698, 2716 | auxiliary | 10 | 23 and 23, 8 and 8 |
+| `FormsCall` | 2747 | auxiliary | 8 | 23, 8 |
+| `SelCall` | 2829, 2840 | auxiliary | 9 | 69 and 69, 19 and 19 |
+| `ShCall` | 2851 | auxiliary | 9 | 69, 19 |
+| `AsCoord` | 3003 | auxiliary | 8 | 13639, 3151 |
+| `AsForm` | 3015 | boundary | 44 | 3381, 697 |
+| `EvCall` | 3254 | boundary | 42 | 3381, 697 |
+
+`Smp 0` (269) needs the bus grind to leave no ground challenge, which no fixture's does; the constructed `small` reaches it. The layer cuts keep `GInv`'s budget raised by the layer's charges so far (`τ + gkrP L |pt| ≤ τ0 + gkrTop l + layerSpent L |pt| k`). The entries of B15 to B19, inside the product at 1013, have no cut and are open (section 5).
+
+**Dead `Err` exits 2540 and 2551.** Both are reached only from the layer's `multilinear_eval` calls (1857, then 1903 for the other two children) when the call returns `Err`: 1863 and 1866 test the first call's result, 1908, 1935 and 1945 the loop's. `multilinear_eval(mle, point)` returns `Err` only when `mle.len() != 1 << point.len()`. At both calls `mle` is a child, `next_scalars(1 << step)` (`ChildrenAt`: `2 ^ step` scalars each), and `point` is `y`, `samples(step)` (`Ys.y`: `step` of them), so `MlCall.mle_len` (`|mle| = 2 ^ |pt|`) holds and neither exit is taken.
+
+**Constructed states** (`fuzz_b2_cuts.py` on `fibonacci-rate4`, `run_fuzz_b2_cuts_fibonacci.log`): each patches the call's entry state before the contract's `Pre`, and every run holds the contract (`Pre`, post or exact stop) and every cut it reaches.
+
+- `ground` (a ground challenge waiting, depth 14): `grindFail`, the run stops with `a0 = 2` in `grind_check`; with `vbb-stop-loose` the stop fails (`run_fuzz_b2_cuts_mutation_vbb-stop-loose.log`).
+- `ground-empty` (the same, the stream exhausted): `Err` at 186, no stop. `ground-small` (no blocks, both logs 1, depth 2): no grind, the ground challenge is the first weight; `Err` in the GKR (`GkrLayer`, 2461, 2603, 2078, 2083).
+- `owner-push`, `owner-pull`, `owner-count` (a block's owner at `|tables|`): the stop at 3574 (`forms[owner]`) on each side. `count-coords` (a count block and a push block of two coordinates swap their coordinates): the stop at 3556 (`side_weights[slot]`). `monomial` (a coordinate's index at its table's padding length): the stop in `Form::evaluate`.
+- `unchecked` (`checked = false`): the replay, to `Ok`.
+- `trunc-*` (the stream cut at `shared`, `count`, a layer's sumcheck, its first and second child, `memory`, `memory_final`, `bytecode_final`, the share, the bytecode sumcheck, `bytecode_value`), `flip-bv` (`BytecodeShare`), `bytecode-word` (`BytecodeValue`), `bytecode-len` (`evaluate`'s size `Err`): every `Err` exit but `BusCountZero`.
+- `small` (as `ground-small` with no ground challenge): the weights' first sample duplexes (`Smp 0`, 269), then the same GKR `Err`. `one-row` (a push block made one row, the depth unchanged): `padding_weight`'s loop is skipped (3153) and `Pw` holds on the skip path.
+- Mutations caught: `vbb-pre-tight` (the `Pre` twin), `vbb-stop-loose` (the stop), `cut-err` (`ErrOut`), `cut-errl` (`ErrL`, at 2355 and 2603 among others), `cut-saved` (`Saved`, at every cut it reaches), `cut-smp`, `cut-lsc`, `cut-ch`, `cut-chk` (caught at `Chk` and every later layer cut, which keep the children), `cut-prod`, `cut-prods`, `cut-ys`, `cut-vals`, `cut-cursor` (`Prod`'s cursor, R3-2), `cut-stream` (`ErrL`'s error word at 2482, R3-3), `cut-pw`, `cut-asf` (`AsForm`'s partial total) and `cut-evw` (`EvCall`'s weight), with the earlier `cut-<family>` and `vbb-post-off`.
+
+**Unreached, and why**: `BusCountZero` (2115) needs a GKR that verifies with `count = 0`, a forged proof; `tables[owner]` (3579) is shadowed by `forms[owner]` (`|forms| = |tables|`); `forms[owner][side]`, `tree_values[side]`, `point[..log_rows]`, `point[..log_memory]` and `point[..log_bytecode]` are excluded by `Pre` or the Model's shapes (`Defs.lean`'s docstring); a push block of 17 coordinates needs a fresh heap buffer under `Pre` (the count side's case reaches the same panic); labels 2540 and 2551 (the layer's `multilinear_eval` `Err`) are dead, as argued above; no `Room` (the heap's top within `vbbP` of its end) needs a heap-shaping harness the capture does not have; `nextScalarFail`, `nextScalarsFail` and `sumcheckFail` after the first `sample` are dead (it clears the ground challenge).
+
+**Open** (for the proofs, or a later wave):
+
+- `vbbP_le` at the allowance, which needs `main`'s `k ≤ 23` (`LayoutBounds` alone gives `logBytecode ≤ 30`, and `evaluateP` then exceeds `cB`), review M6;
+- `blockBuildP`'s independence of the weights (`add_scaled`'s monomials, lengths and `monoCost` do not depend on the weight; no zero term is dropped), review M6;
+- a forms predicate exposing the terms' capacities (`FormVecsAtH` hides what `blocksP` tracks in `fc.2`), for the side cuts, review M6;
+- `VbbNoFailObligation`, `VbbPreObligation` (track E, at `walk`'s call);
+- the entries of B15 to B19 inside the product at 1013 (no cut: composed with `Prod j k`'s part or given register predicates by the proof);
+- `0 < busDepth l` is `VbbPreObligation`'s (not proved from `LayoutBounds`: the depth needs `stackOffsetsRust` under a sum bound);
+- `NextScalarsC'` (`Bus/Pending.lean`) re-pointed at T's `NextScalarsC`: done at the merge of faithful `514f87070c`, the copy deleted;
+- `MultilinearEvalEC` (F4) for the excluded edges 1863 and 1908, owed until it merges; `NextScalarsC` is at the image (`Transcript.NextScalars.total_image`), so the three exclusions resting on it rest on a proved contract;
+- `Prod` and `Prods` keep their slots in `memSlots` (a definition, not a structure): the name check (`cmp.py`) compares them at the structure's level only, so their slots are checked by count (the Lean field count equals the twin's check count), not name by name.
+
+**`Err` words, for the parts (review of `4a03285028`, accepted).** Two edges into an `Err` cut with a `word` field must be refuted, not proved: 2077 to 2078 (from `GkrOut`'s path, `x16` the point's buffer; dead since `sp + 0xc0`, the point's length, would have to be `2^64 - 1`, which 2076 tests) and 936 to 2603 (`ErrL` at 2603, where `sp + 0x148` holds the children vector's pointer, not an error word; dead since the children vector's capacity in `x11`, which 935 tests against `2^64 - 1`, is 4 or a grown one, from 857 and the reserve's post). The review (`review-wb2-r5-recheck.md`, addendum) traces every other entry to a discriminant below 31. The callees' words enter as named hypotheses until their contracts carry `ErrWordOk`: `GrindCheckC`, `SumcheckC` (track T is adding both), `NextScalarC` (singular; the coordinator has told T), the GKR layer's, `evaluate`'s (`EvaluateC` carries it from `4a03285028`) and `dot`'s; `NextScalarsC` pins `StreamExhausted`, which implies it.
+
+**Capacity pins owed by T (coordinator's decisions after the cut sweep).** `Sc`'s and `ShareAt`'s point capacity (`SumcheckC`'s `Ok` arm) and `BpAt`'s `bytecode_point` capacity (`ConcatSliceEC`'s post) are pinned in the cuts but given by neither callee's frozen post (only `EVecAtH`, capacity at least the length). T adds both pins in one change. Until it is merged, `b10` (and the part entering `ShareAt` after 2328) and the part reaching `Bp` after 2414 (B27) take the pin as a named premise; each is discharged in one line after the merge.

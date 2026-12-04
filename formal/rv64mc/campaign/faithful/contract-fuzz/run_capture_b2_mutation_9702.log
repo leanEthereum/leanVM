@@ -1,0 +1,130 @@
+capture.py --contracts from_elem_form,from_elem_forms,bus_layout,framework,selectors,drop_claims,drop_bus_layout,drop_sides,evaluate,table_sumcheck --mutate b2-layout-swap --mutate b2-framework-nobs --mutate b2-selector-flip --mutate b2-eval-low --mutate b2-forms-n --mutate b2-drop-noptr --mutate b2-bl-first --mutate b2-ts-rows --mutate b2-fe-cap --jobs 6 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words
+mode contracts, contracts from_elem_form,from_elem_forms,bus_layout,framework,selectors,drop_claims,drop_bus_layout,drop_sides,evaluate,table_sumcheck, mutations b2-layout-swap,b2-framework-nobs,b2-selector-flip,b2-eval-low,b2-forms-n,b2-drop-noptr,b2-bl-first,b2-ts-rows,b2-fe-cap, cuts -, windows on, seed 0, 6 runs
+run hint-rate4: 16152 words, 113321094 steps, 65s, halt 0; allocations 8592, frees 8592
+run fibonacci-rate4: 16664 words, 114356401 steps, 66s, halt 0; allocations 8638, frees 8638
+run chain4-rate1: 38700 words, 184831937 steps, 109s, halt 0; allocations 11221, frees 11221
+run wots-walk-rate1: 38700 words, 184586010 steps, 108s, halt 0; allocations 11213, frees 11213
+run unroll-rate4: 16664 words, 114169209 steps, 65s, halt 0; allocations 8641, frees 8641
+run conditionals-rate2: 24906 words, 139432821 steps, 80s, halt 0; allocations 9570, frees 9570
+BusLayoutC: 18 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 18
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Verifier.Bus.BusLayout) 8001929c | None | Pre held: 6
+    Verifier.Bus.VerifyBusBalance (Verifier.Bus.BusLayout) 800192c0 | None | Pre held: 6
+    Verifier.Bus.VerifyBusBalance (Verifier.Bus.BusLayout) 800192e4 | None | Pre held: 6
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001929c: placements at 0 differ; args bffff478 bffff460 3 20034a50; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 800192c0: placements at 0 differ; args bffff4b0 bffff460 3 20038e28; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 800192e4: placements at 0 differ; args bffff4e8 8 0 2003d198; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001929c: placements at 0 differ; args bffff478 bffff460 3 20034be8; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 800192c0: placements at 0 differ; args bffff4b0 bffff460 3 20038fc0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 800192e4: placements at 0 differ; args bffff4e8 8 0 2003d330; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001929c: placements at 0 differ; args bffff478 bffff460 3 2005fd48; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 800192c0: placements at 0 differ; args bffff4b0 bffff460 3 20064120; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 800192e4: placements at 0 differ; args bffff4e8 8 0 20068490; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001929c: placements at 0 differ; args bffff478 bffff460 3 2005fd60; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 800192c0: placements at 0 differ; args bffff4b0 bffff460 3 20064138; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 800192e4: placements at 0 differ; args bffff4e8 8 0 200684a8; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+DropBusLayoutC: 18 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 36
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Core.Ptr.DropGlueBusLayout) 8001c894 | None | Pre held: 6
+    Verifier.Bus.VerifyBusBalance (Core.Ptr.DropGlueBusLayout) 8001c8a0 | None | Pre held: 6
+    Verifier.Bus.VerifyBusBalance (Core.Ptr.DropGlueBusLayout) 8001c8ac | None | Pre held: 6
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c894: frees a block in use at entry that it does not own; args bffff4e8 100 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c894: consume; args bffff4e8 100 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8a0: frees a block in use at entry that it does not own; args bffff4b0 2d0 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8a0: consume; args bffff4b0 2d0 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8ac: frees a block in use at entry that it does not own; args bffff478 330 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8ac: consume; args bffff478 330 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c894: frees a block in use at entry that it does not own; args bffff4e8 100 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c894: consume; args bffff4e8 100 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8a0: frees a block in use at entry that it does not own; args bffff4b0 2d0 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8a0: consume; args bffff4b0 2d0 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8ac: frees a block in use at entry that it does not own; args bffff478 330 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] heap at Verifier.Bus.VerifyBusBalance ra 8001c8ac: consume; args bffff478 330 8 78000000; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+DropSidesC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Core.Ptr.DropGlueEnumerateIntoIteHf1b15719) 8001c744 | start 3 end 3 | Pre held: 6
+DropVecColumnClaimC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 12
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Core.Ptr.DropGlueVecColumnClaim) 80008a8c | None | Pre held: 6
+  [hint-rate4] heap at Verifier.Walk ra 80008a8c: frees a block in use at entry that it does not own; args bffffb58 50 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [hint-rate4] heap at Verifier.Walk ra 80008a8c: consume; args bffffb58 50 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [fibonacci-rate4] heap at Verifier.Walk ra 80008a8c: frees a block in use at entry that it does not own; args bffffb58 80 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [fibonacci-rate4] heap at Verifier.Walk ra 80008a8c: consume; args bffffb58 80 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [chain4-rate1] heap at Verifier.Walk ra 80008a8c: frees a block in use at entry that it does not own; args bffffb58 80 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [chain4-rate1] heap at Verifier.Walk ra 80008a8c: consume; args bffffb58 80 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [wots-walk-rate1] heap at Verifier.Walk ra 80008a8c: frees a block in use at entry that it does not own; args bffffb58 70 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [wots-walk-rate1] heap at Verifier.Walk ra 80008a8c: consume; args bffffb58 70 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [unroll-rate4] heap at Verifier.Walk ra 80008a8c: frees a block in use at entry that it does not own; args bffffb58 60 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [unroll-rate4] heap at Verifier.Walk ra 80008a8c: consume; args bffffb58 60 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [conditionals-rate2] heap at Verifier.Walk ra 80008a8c: frees a block in use at entry that it does not own; args bffffb58 70 a0002008 78000000; stack Start > Main > Verifier.Walk
+  [conditionals-rate2] heap at Verifier.Walk ra 80008a8c: consume; args bffffb58 70 a0002008 78000000; stack Start > Main > Verifier.Walk
+EvaluateC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 5
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Verifier.Bytecode.Bytecode.Evaluate) 8001b874 | k 10 | Pre held: 2
+    Verifier.Bus.VerifyBusBalance (Verifier.Bytecode.Bytecode.Evaluate) 8001b874 | k 11 | Pre held: 3
+    Verifier.Bus.VerifyBusBalance (Verifier.Bytecode.Bytecode.Evaluate) 8001b874 | k 9 | Pre held: 1
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b874: returned where it panics; args bffff620 bffffea8 2003fa18 a; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001b874: returned where it panics; args bffff620 bffffea8 2006abe8 b; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001b874: returned where it panics; args bffff620 bffffea8 2006aba8 b; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [unroll-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001b874: returned where it panics; args bffff620 bffffea8 2003faf8 a; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [conditionals-rate2] post at Verifier.Bus.VerifyBusBalance ra 8001b874: returned where it panics; args bffff620 bffffea8 2004e8d8 b; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+FrameworkC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 12
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Verifier.Bus.VerifyBusBalance.Closure2) 8001bc4c | None | Pre held: 6
+    Verifier.Bus.VerifyBusBalance (Verifier.Bus.VerifyBusBalance.Closure2) 8001bc94 | None | Pre held: 6
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bc4c: fingerprints differ; args bffff620 bffff5c8 1 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bc94: fingerprints differ; args bffff780 bffff5c8 80000000 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bc4c: fingerprints differ; args bffff620 bffff5c8 1 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bc94: fingerprints differ; args bffff780 bffff5c8 8000000000000000 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bc4c: fingerprints differ; args bffff620 bffff5c8 1 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bc94: fingerprints differ; args bffff780 bffff5c8 80000000000000af 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bc4c: fingerprints differ; args bffff620 bffff5c8 1 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bc94: fingerprints differ; args bffff780 bffff5c8 80000000000000af 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [unroll-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bc4c: fingerprints differ; args bffff620 bffff5c8 1 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [unroll-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bc94: fingerprints differ; args bffff780 bffff5c8 8000000000000000 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [conditionals-rate2] post at Verifier.Bus.VerifyBusBalance ra 8001bc4c: fingerprints differ; args bffff620 bffff5c8 1 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [conditionals-rate2] post at Verifier.Bus.VerifyBusBalance ra 8001bc94: fingerprints differ; args bffff780 bffff5c8 80000000000000af 0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+FromElemFormC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 6
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal) 8001bcf8 | None | Pre held: 6
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bcf8: header; args bffff768 bffff780 3 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bcf8: header; args bffff768 bffff780 3 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bcf8: header; args bffff768 bffff780 3 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bcf8: header; args bffff768 bffff780 3 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [unroll-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bcf8: header; args bffff768 bffff780 3 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [conditionals-rate2] post at Verifier.Bus.VerifyBusBalance ra 8001bcf8: header; args bffff768 bffff780 3 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+FromElemFormsC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 6
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Alloc.Vec.SpecFromElem.VecForm.AsSpecFromElem.FromElemGlobal) 8001bd10 | None | Pre held: 6
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bd10: rows 6, want 5; args bffff608 bffff768 6 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bd10: rows 6, want 5; args bffff608 bffff768 6 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bd10: rows 6, want 5; args bffff608 bffff768 6 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [wots-walk-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001bd10: rows 6, want 5; args bffff608 bffff768 6 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [unroll-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001bd10: rows 6, want 5; args bffff608 bffff768 6 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [conditionals-rate2] post at Verifier.Bus.VerifyBusBalance ra 8001bd10: rows 6, want 5; args bffff608 bffff768 6 3; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+SelectorsC: 36 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 30
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Bus.VerifyBusBalance (Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter) 8001be58 | None | Pre held: 18
+    Verifier.Bus.VerifyBusBalance (Alloc.Vec.SpecFromIterNested.VecE.AsSpecFromIterNestedEMapH0a73a2e7.FromIter) 8001be84 | None | Pre held: 18
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be58: selectors differ; args bffff738 bffff780 73e311c3667fca80 2003e498; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 90 413c0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be58: selectors differ; args bffff738 bffff780 73e311c3667fca80 2003eb28; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 90 460e0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [hint-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 2003f1b8 7ffffffffffffff8; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be58: selectors differ; args bffff738 bffff780 284401d6bee1f613 2003e618; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 80 415f0; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be58: selectors differ; args bffff738 bffff780 284401d6bee1f613 2003eca8; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 80 46310; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [fibonacci-rate4] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 2003f338 7ffffffffffffff8; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001be58: selectors differ; args bffff738 bffff780 cb2e477b82c248bc 20069778; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001be84: selectors differ; args bffff750 bffff780 70 6c770; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+TableSumcheckC: 6 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 6
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.Bus.TableSumcheck) 8000810c | tables 6 heights 6 forms 6 | Pre held: 6
+  [hint-rate4] post at Verifier.Walk ra 8000810c: rows 6, want 7; args bffffc48 20028528 6 2001fcf8; stack Start > Main > Verifier.Walk
+  [fibonacci-rate4] post at Verifier.Walk ra 8000810c: rows 6, want 7; args bffffc48 200286c0 6 2001fe68; stack Start > Main > Verifier.Walk
+  [chain4-rate1] post at Verifier.Walk ra 8000810c: rows 6, want 7; args bffffc48 20053820 6 2004afc8; stack Start > Main > Verifier.Walk
+  [wots-walk-rate1] post at Verifier.Walk ra 8000810c: rows 6, want 7; args bffffc48 20053838 6 200008e0; stack Start > Main > Verifier.Walk
+  [unroll-rate4] post at Verifier.Walk ra 8000810c: rows 6, want 7; args bffffc48 20028788 6 200004e0; stack Start > Main > Verifier.Walk
+  [conditionals-rate2] post at Verifier.Walk ra 8000810c: rows 6, want 7; args bffffc48 20037580 6 2002ed28; stack Start > Main > Verifier.Walk
+summary: contracts from_elem_form,from_elem_forms,bus_layout,framework,selectors,drop_claims,drop_bus_layout,drop_sides,evaluate,table_sumcheck, 6 runs, 120 calls checked, 131 failures (Pre 0, other 131), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 109s (BusLayoutC 18 calls, Pre fails 0, other failures 18; DropBusLayoutC 18 calls, Pre fails 0, other failures 36; DropSidesC 6 calls, Pre fails 0, other failures 0; DropVecColumnClaimC 6 calls, Pre fails 0, other failures 12; EvaluateC 6 calls, Pre fails 0, other failures 5; FrameworkC 12 calls, Pre fails 0, other failures 12; FromElemFormC 6 calls, Pre fails 0, other failures 6; FromElemFormsC 6 calls, Pre fails 0, other failures 6; SelectorsC 36 calls, Pre fails 0, other failures 30; TableSumcheckC 6 calls, Pre fails 0, other failures 6)

@@ -1,0 +1,1 @@
+fuzz_b2 drop_bus_layout n=2000 seed=9711 mutation=-: ok freed=0=110 ok freed=1=747 ok freed=2=1143

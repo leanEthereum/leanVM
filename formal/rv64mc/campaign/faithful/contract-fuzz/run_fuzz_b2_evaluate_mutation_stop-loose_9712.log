@@ -1,0 +1,60 @@
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 80
+FAIL evaluate ev stop halt2 no room False 144
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 144
+FAIL evaluate ev stop halt2 room True 80
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 144
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 80
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 144
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 room True 80
+FAIL evaluate ev stop halt2 no room True 272
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 144
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 80
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room True 144
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 room True 80
+FAIL evaluate ev stop halt2 room True 32
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 no room False 528
+FAIL evaluate ev stop halt2 no room False 272
+FAIL evaluate ev stop halt2 room True 80
+fuzz_b2 evaluate n=400 seed=9712 mutation=stop-loose: FAIL=59 ok err=80 ok ok=261
