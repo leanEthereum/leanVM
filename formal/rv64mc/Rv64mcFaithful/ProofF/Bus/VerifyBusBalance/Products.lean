@@ -334,7 +334,7 @@ end Vx
 
 set_option maxHeartbeats 1000000 in
 /-- **Part B13, labels 937 to 1012**: from `Chk`, unchecked to the replay at 1809 (`Chk` at the register file with
-`x8`, `x10` written), checked to `Prod 0 0` (label 1013). -/
+`x8`, `x10` written, `x8` the transcript), checked to `Prod 0 0` (label 1013). -/
 theorem b13 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nA : Nat}
     (hRA : Rv64mc.ProofF.Alloc.Hyps.RustAllocSpecT env p L.rustAlloc.idx nA) (hnA : 0x5d0 + nA ≤ need)
     (hdat : (L.d_c8_d07a1b83.addr, 0x8888888888888888#64) ∈ env.data)
@@ -344,7 +344,7 @@ theorem b13 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 
     (hk : ∀ live' regs' m', Prod env l t bs live0 R0 m0 τ0 live' regs' m' bL wb w b sh ct tc Ly vs pt ti c xs cl
       ch t3 0 0 → Run p i Q ret top rest m0 2026 regs' m')
     (hr : ∀ regs', Chk env l t bs live0 R0 m0 τ0 live regs' m bL wb w b sh ct tc Ly vs pt ti c xs cl ch t3 →
-      t3.checked = false → Run p i Q ret top rest m0 3618 regs' m) :
+      t3.checked = false → regs' .x8 = R0 .x12 → Run p i Q ret top rest m0 3618 regs' m) :
     Run p i Q ret top rest m0 1874 regs m := by
   intro hcd
   have hp := V.hp
@@ -481,7 +481,7 @@ theorem b13 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 
   · exact hr _ (Vx.chk_regs h ((Tactic.rf_get_x2 ..).trans V.sp_eq.symm) (Tactic.rf_get_x19 ..)
       (Tactic.rf_get_x20 ..) (Tactic.rf_get_x21 ..) ((Tactic.rf_get_x22 ..).trans hR_2.symm) (Tactic.rf_get_x23 ..)
       ((Tactic.rf_get_x24 ..).trans hR_3.symm) (Tactic.rf_get_x25 ..) (Tactic.rf_get_x26 ..)
-      (Tactic.rf_get_x27 ..)) (hck.1 ‹_›) hcd
+      (Tactic.rf_get_x27 ..)) (hck.1 ‹_›) ((Tactic.rf_get_x8 ..).trans h.slots.ta) hcd
   · exact absurd ‹(3#64 : Word) = 0#64› (by decide)
   · exact hd1a
   · rw [toNat_neg (k := 1488) rfl (by omega)]; have := V.stk; omega
