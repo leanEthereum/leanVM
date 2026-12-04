@@ -75,7 +75,7 @@ parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_cert=(cert cert_run emit_k) targets_cert=(guest-cert)
-parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
+parts_core_mode=(core_mode_warm core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
   core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
 parts_bridge=(bridge_align bridge_checks) targets_bridge=()
@@ -176,6 +176,14 @@ part_emit_k() {
 # which the pairings and the route data read too. The bodies with calls and the loop helpers then run at once, then
 # the heap certificates two ways at once, then the rest in turn. `res` runs after fnreg, which parses the core IR
 # for every later generator (`coreir.py`'s cache).
+# What the generators after read of the generated data, loaded while the certificates are computed (the core IR's
+# parse and the compiled data, kept by `memo.py`).
+part_core_mode_warm() {
+  [ ${#check[@]} -eq 0 ] || return 0
+  step "core-mode: the data the generators read, loaded once (scripts/core-mode/warm.py)"
+  python3 -I scripts/core-mode/warm.py
+}
+
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -339,7 +347,7 @@ after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames c
 after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
-after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
+after_core_mode_warm=(core_ir) after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
 after_core_mode_glue=(bridge_align)
 after_core_mode_callc=(core_mode_fnreg core_mode_anylink core_mode_sigc) after_core_mode_loopcc=(core_mode_fnreg
   core_mode_anylink core_mode_sigc)
