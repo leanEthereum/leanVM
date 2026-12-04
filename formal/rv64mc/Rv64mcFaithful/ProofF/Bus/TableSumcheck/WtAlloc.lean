@@ -44,7 +44,7 @@ theorem wt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hT : T < 2 ^ 58) (m40 : M.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 T)
     (hn : n < 2 ^ 64) (m48 : M.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 n) {r : Reg → Word}
     (h2 : r .x2 = top + 18446744073709551040#64)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * T)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < T ∧ ¬ Room env.alloc τ' (alignSize (16 * T)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : T = 0 → ∀ r' M', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x22 = r .x22 →
       M'.getMem (top + 18446744073709551096#64) = 8#64 →
@@ -107,6 +107,7 @@ theorem wt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   unfold At
   rv_introT hR
   rv_symTH hp stop [414, 462, 2126] with [hL] using [ha, hH]
+  all_goals try (show 0 < T; bv_omega)
   -- `T = 0`: the empty vector, the point's length tested
   · have hT0 : T = 0 := by rw [m40] at hc_1; bv_omega
     have hn0 : n = 0 := by rw [m48] at hc; bv_omega

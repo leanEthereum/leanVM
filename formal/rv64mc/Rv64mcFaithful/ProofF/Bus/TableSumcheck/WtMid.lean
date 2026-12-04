@@ -107,7 +107,8 @@ theorem wt_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (m90 : M.getMem (top + 18446744073709551184#64) = ep) {r : Reg → Word}
     (h2 : r .x2 = top + 18446744073709551040#64) (h8 : r .x8 = BitVec.ofNat 64 (8 * heights.length))
     (h22 : r .x22 = BitVec.ofNat 64 heights.length)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * T)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < T ∧
+      ¬ Room env.alloc τ' (alignSize (16 * T)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hz : T = 0 → ∀ r' M', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x22 = r .x22 →
       M'.getMem (top + 18446744073709551096#64) = 8#64 →
@@ -115,7 +116,7 @@ theorem wt_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       M'.getMem (top + 18446744073709551040#64) = r .x21 → Mx env Out live lv τ' top ret regs m M' →
       (∀ y, y.toNat ≠ top.toNat - 528 → y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 →
         M'.getMem y = M.getMem y) → At p i Q ret top rest 2126 r' M')
-    (hX : ∀ (wp : Word) r' (M1 M' : MachineState), r' .x2 = top + 18446744073709551040#64 →
+    (hX : ∀ (wp : Word) r' (M1 M' : MachineState), 0 < T → r' .x2 = top + 18446744073709551040#64 →
       r' .x22 = BitVec.ofNat 64 heights.length →
       wp.toNat % 8 = 0 → env.alloc.bottom ≤ wp.toNat → wp.toNat + alignSize (16 * T) ≤ env.alloc.top →
       Mx env Out live (⟨wp.toNat, alignSize (16 * T)⟩ :: lv) (τ' + alignSize (16 * T)) top ret regs m M1 →
@@ -177,7 +178,7 @@ theorem wt_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     ((kf _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans m98)
     ((kf _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans m90)
     hM1.2.2.2.1 e2 e10 e11 e18 (e8.trans h8) (e22.trans h22)
-    fun r' M' f2 f22 hwt hfw hko => hX wp r' M1 M' f2 f22 qa qb qt hM1 hk1 m38 m30 m00 hwt hfw hko
+    fun r' M' f2 f22 hwt hfw hko => hX wp r' M1 M' hT1 f2 f22 qa qb qt hM1 hk1 m38 m30 m00 hwt hfw hko
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.wt_mid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

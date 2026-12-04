@@ -40,7 +40,7 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     {fa : Word} (hfa : M.getMem (top + 18446744073709551136#64) + (r .x20 + r .x24 <<< 3) = fa)
     (hfal : fa.toNat % 8 = 0) (wf8 : inWindow (fa + 8#64) 8 = true) (wf16 : inWindow (fa + 16#64) 8 = true)
     {c : Nat} (hcv : M.getMem (fa + 16#64) = BitVec.ofNat 64 c) (hcn : c ≤ 0x0555555555555555)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * c)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < c ∧ ¬ Room env.alloc τ' (alignSize (16 * c)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : c = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x9 = 0#64 →
       r' .x18 = r .x18 → r' .x19 = 0#64 → r' .x24 = r .x24 → r' .x25 = r .x25 → r' .x26 = r .x26 → r' .x27 = r .x27 →
@@ -97,6 +97,7 @@ theorem fm_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   all_goals try first
     | with_reducible exact wf8
     | with_reducible exact wf16
+  all_goals try (show 0 < c; rw [hcv] at hc_1; bv_omega)
   -- `c = 0`: to label 1330
   · have hc0 : c = 0 := by rw [hcv] at hc; bv_omega
     refine h0 hc0 _ rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_

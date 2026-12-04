@@ -44,7 +44,7 @@ theorem tm_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
         (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopA : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc
+    (hstopA : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc
       (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopE : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →

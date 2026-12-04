@@ -76,11 +76,13 @@ theorem ok_pos (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (hpost : ScPost env t bs target (List.replicate (maxHeight heights) none) (top + 18446744073709551448#64)
       (trAddr regs m) lv lv' M0 M')
     (hn0 : 0 < maxHeight heights)
-    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
+    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
-    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc (g'.list.hi + alignSize (16 * maxHeight heights))
+    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < tables.length ∧
+      ¬ Room env.alloc (g'.list.hi + alignSize (16 * maxHeight heights))
       (alignSize (16 * tables.length)) → rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
-    (hX : ∀ (pp wp : Word) r'' (M3 M1 M5 : MachineState) (lv3 : List Hole),
+    (hX : ∀ (pp wp : Word) r'' (M3 M1 M5 : MachineState) (lv3 : List Hole), 0 < tables.length →
       r'' .x2 = top + 18446744073709551040#64 → r'' .x22 = BitVec.ofNat 64 heights.length →
       (∀ y, ¬ StepW env live (top + 18446744073709551040#64) y → (y.toNat < top.toNat - 576 ∨ top.toNat ≤ y.toNat) →
         M3.getMem y = M'.getMem y) →
@@ -260,14 +262,14 @@ theorem ok_pos (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (by rw [m48, List.length_reverse, hchl]) m20 m98 m90 l2
     (by rw [l8, k8, e8, hl14]; bv_omega) (by rw [l22, k22, e22, hl14]) hstopW
     (fun hT0 => absurd (hDv.hpos (by rw [List.length_reverse, hchl]; omega)) (by omega))
-    fun wp r4 M1w M5 f2 f22 qa' qb' qt' hM1w hk1 m38 m30 m00 hwt hfw hko => ?_
+    fun wp r4 M1w M5 hT1 f2 f22 qa' qb' qt' hM1w hk1 m38 m30 m00 hwt hfw hko => ?_
   have hfr3 : ∀ y : Word, top.toNat - 536 ≤ y.toNat → y.toNat < top.toNat - 416 → y.toNat ≠ top.toNat - 504 →
       M3.getMem y = (mem1 m top ret regs).getMem y := by
     clear hX hstopW
     intro y y1 y2 y3
     exact (kM3 y (by omega) (by omega)).trans
       (kM2 y (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) y3)
-  exact hX pp wp r4 M3 M1w M5 lv3 f2 f22 hkT hfr3 hM3 hl3 (fun _ => ⟨hpp3, fun h => hpn (hl1 _ h)⟩) hpt m40
+  exact hX pp wp r4 M3 M1w M5 lv3 hT1 f2 f22 hkT hfr3 hM3 hl3 (fun _ => ⟨hpp3, fun h => hpn (hl1 _ h)⟩) hpt m40
     (by rw [m48, List.length_reverse, hchl]) m20
     m98 m90 qa' qb' qt' hM1w hk1 m38 m30 (m00.trans (l21.trans (k21.trans e21))) hwt hfw hko
 
@@ -323,9 +325,11 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hpost : ScPost env t bs target (List.replicate (maxHeight heights) none) (top + 18446744073709551448#64)
       (trAddr regs m) lv lv' M0 M')
     (hz0 : maxHeight heights = 0)
-    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
+    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
-    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc g'.list.hi
+    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < tables.length ∧
+      ¬ Room env.alloc g'.list.hi
       (alignSize (16 * tables.length)) → rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
     (hZ : tables.length = 0 → ∀ r'' (M3 M5 : MachineState) (lv3 : List Hole),
       r'' .x2 = top + 18446744073709551040#64 → r'' .x8 = BitVec.ofNat 64 (8 * heights.length) →
@@ -344,7 +348,7 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (∀ y, y.toNat ≠ top.toNat - 528 → y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 →
         M5.getMem y = M3.getMem y) →
       At p i Q ret top rest 2126 r'' M5)
-    (hX : ∀ (pp wp : Word) r'' (M3 M1 M5 : MachineState) (lv3 : List Hole),
+    (hX : ∀ (pp wp : Word) r'' (M3 M1 M5 : MachineState) (lv3 : List Hole), 0 < tables.length →
       r'' .x2 = top + 18446744073709551040#64 → r'' .x22 = BitVec.ofNat 64 heights.length →
       (∀ y, ¬ StepW env live (top + 18446744073709551040#64) y → (y.toNat < top.toNat - 576 ∨ top.toNat ≤ y.toNat) →
         M3.getMem y = M'.getMem y) →
@@ -492,8 +496,8 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     hstopW (fun hT0 r4 M5 f2 f8 f22 m38 m30 m00 hM5 hk5 =>
       hZ hT0 r4 M3 M5 lv3 f2 (f8.trans r8) (f22.trans r22) hM3 hkT hfr3 hl3 m48 m98 m90 m38 m30
         (m00.trans (l21.trans (k21.trans e21))) hM5 hk5)
-    fun wp r4 M1w M5 f2 f22 qa' qb' qt' hM1w hk1 m38 m30 m00 hwt hfw hko => ?_
-  exact hX 8#64 wp r4 M3 M1w M5 lv3 f2 f22 hkT hfr3 hM3 hl3 (fun h => absurd hz0 (Nat.pos_iff_ne_zero.1 h))
+    fun wp r4 M1w M5 hT1 f2 f22 qa' qb' qt' hM1w hk1 m38 m30 m00 hwt hfw hko => ?_
+  exact hX 8#64 wp r4 M3 M1w M5 lv3 hT1 f2 f22 hkT hfr3 hM3 hl3 (fun h => absurd hz0 (Nat.pos_iff_ne_zero.1 h))
     (fun j h => absurd h (by simp))
     m40 m48 m20 m98 m90 qa' qb' qt' hM1w hk1 m38 m30 (m00.trans (l21.trans (k21.trans e21))) hwt hfw hko
 
@@ -546,11 +550,13 @@ theorem ok_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (hpost : ScPost env t bs target (List.replicate (maxHeight heights) none) (top + 18446744073709551448#64)
       (trAddr regs m) lv lv' M0 M')
     (h0 : maxHeight heights = 0 → lv = live)
-    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
+    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
     {τ2 : Nat} (hτ0 : maxHeight heights = 0 → τ2 = g'.list.hi)
     (hτp : 0 < maxHeight heights → τ2 = g'.list.hi + alignSize (16 * maxHeight heights))
-    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc τ2
+    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < tables.length ∧
+      ¬ Room env.alloc τ2
       (alignSize (16 * tables.length)) → rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
     (hZ : tables.length = 0 → ∀ r'' (M3 M5 : MachineState) (lv3 : List Hole),
       r'' .x2 = top + 18446744073709551040#64 → r'' .x8 = BitVec.ofNat 64 (8 * heights.length) →
@@ -569,7 +575,7 @@ theorem ok_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       (∀ y, y.toNat ≠ top.toNat - 528 → y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 →
         M5.getMem y = M3.getMem y) →
       At p i Q ret top rest 2126 r'' M5)
-    (hX : ∀ (pp wp : Word) r'' (M3 M1 M5 : MachineState) (lv3 : List Hole),
+    (hX : ∀ (pp wp : Word) r'' (M3 M1 M5 : MachineState) (lv3 : List Hole), 0 < tables.length →
       r'' .x2 = top + 18446744073709551040#64 → r'' .x22 = BitVec.ofNat 64 heights.length →
       (∀ y, ¬ StepW env live (top + 18446744073709551040#64) y → (y.toNat < top.toNat - 576 ∨ top.toNat ≤ y.toNat) →
         M3.getMem y = M'.getMem y) →

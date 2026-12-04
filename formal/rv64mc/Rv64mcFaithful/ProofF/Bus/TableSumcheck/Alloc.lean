@@ -68,7 +68,7 @@ theorem alloc_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
     (hn : n ≤ 0x0555555555555555)
     (hdat : (L.d_c8_d6dfd6bc.hi + L.d_c8_d6dfd6bc.lo, 0x0555555555555555#64) ∈ env.data) {r : Reg → Word}
     (h2 : r .x2 = top + 18446744073709551040#64) (h16' : r .x16 = BitVec.ofNat 64 n)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (24 * n)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < n ∧ ¬ Room env.alloc τ' (alignSize (24 * n)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : n = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x21 = r .x21 →
       r' .x22 = r .x22 → r' .x16 = 0#64 → r' .x18 = 0#64 → r' .x26 = 8#64 → At p i Q ret top rest 170 r' M)
@@ -109,6 +109,7 @@ theorem alloc_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
   all_goals try (guard_target =ₛ (L.d_c8_d6dfd6bc.hi + L.d_c8_d6dfd6bc.lo).toNat % 8 = 0; exact hd1.2)
   all_goals try rw [hdv] at hc_1
   all_goals try rw [h24n] at hc_2
+  all_goals try (show 0 < n; bv_omega)
   -- the capacity panic: excluded
   · rw [hdv] at hc; exfalso; bv_omega
   -- `24 n = 0` with `n ≥ 2`: impossible

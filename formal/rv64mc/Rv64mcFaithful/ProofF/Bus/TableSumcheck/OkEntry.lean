@@ -55,7 +55,8 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hrun : (Model.TM.sumcheck target 4 (List.replicate (maxHeight heights) none)).run t = some ((ch, c), t₁))
     (hpost : ScPost env t bs target (List.replicate (maxHeight heights) none) (top + 18446744073709551448#64) trp lv
       lv' M0 M')
-    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
+    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
     (hz : maxHeight heights = 0 → ∀ r'' (M1 : MachineState), r'' .x2 = top + 18446744073709551040#64 →
       r'' .x8 = r' .x8 →

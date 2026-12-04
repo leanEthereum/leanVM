@@ -116,7 +116,8 @@ theorem front_call (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
     {t : Model.TState} {bs : List Hole} {trp sl : Word} {nS : Nat} (hpre : TranscSlotPre env live bs top trp sl nS t m)
     (htr : m.getMem (top + 24#64) = trp) {target : E} (hc1 : m.getMem (top + 8#64) = (Model.limbs target).1)
     (hc2 : m.getMem (top + 16#64) = (Model.limbs target).2)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ (alignSize (24 * maxHeight heights)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc τ (alignSize (24 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopS : ∀ τ' fr st r' m', (maxHeight heights = 0 → τ' = τ) →
       (0 < maxHeight heights → τ' = τ + alignSize (24 * maxHeight heights)) →

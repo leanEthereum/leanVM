@@ -33,7 +33,7 @@ theorem rw_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hroomN : env.stackLimit.toNat + 0x240 + nN ≤ top.toNat)
     {Out : Word → Prop} {live : List Hole} {regs : Reg → Word} {m : MachineState} {c : Rf}
     (hc : RwH env top Out live c) (hx2 : regs .x2 = top) (hA : c.A = L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo)
-    (hstopA : ∀ k (hk : k < c.Z.length) fr st r' m', r' .x10 = 2 ∧
+    (hstopA : ∀ k (hk : k < c.Z.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.Z[k].2 ∧
       ¬ Room env.alloc (rtau c k) (alignSize (16 * c.Z[k].2)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopN : ∀ k (hk : k < c.Z.length) rows t, rowsK c.pt c.Z c.t₁ k = some (rows, t) → ∀ fr st r' m',

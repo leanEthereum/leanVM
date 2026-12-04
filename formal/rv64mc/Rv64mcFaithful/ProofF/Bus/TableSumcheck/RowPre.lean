@@ -158,7 +158,7 @@ theorem rw_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     {k : Nat} (hk : k < c.Z.length) {r : Reg → Word} {M : MachineState} {lv : List Hole} {t : Model.TState}
     {rows : List (List E × List E)} {ebs : List (List Hole)}
     (hR : RW env Out live top ret regs m c k r M lv t rows ebs)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc (rtau c k) (alignSize (16 * c.Z[k].2)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < c.Z[k].2 ∧ ¬ Room env.alloc (rtau c k) (alignSize (16 * c.Z[k].2)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hnext : ∀ r' M' pw pb, RP env Out live top ret regs m c k c.Z[k] r' M' lv t rows ebs pw pb →
       At p i Q ret top rest 2264 r' M') :

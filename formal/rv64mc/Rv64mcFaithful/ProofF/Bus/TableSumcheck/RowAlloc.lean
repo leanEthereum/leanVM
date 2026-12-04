@@ -39,7 +39,7 @@ theorem rw_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     {hh n : Nat} (mh : M.getMem (r .x21) = BitVec.ofNat 64 hh)
     (mn : M.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 n) (hhn : hh ≤ n)
     (hnb : n ≤ 0x0555555555555555) (wh : inWindow (r .x21) 8 = true) (ah : (r .x21).toNat % 8 = 0)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * hh)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < hh ∧ ¬ Room env.alloc τ' (alignSize (16 * hh)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : hh = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x9 = r .x9 → r' .x18 = 0#64 →
       r' .x19 = 0#64 → r' .x20 = r .x20 → r' .x21 = r .x21 → r' .x22 = r .x22 → r' .x23 = r .x23 →
@@ -92,6 +92,7 @@ theorem rw_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   rv_symTH hp stop [2244, 2256] with [hL] using [ha, hH]
   all_goals try with_reducible exact wh
   all_goals try (exfalso; rw [mh, mn] at hc; bv_omega)
+  all_goals try (show 0 < hh; rw [mh] at hc_1; bv_omega)
   -- `h = 0`: to label 1128
   · have hc0 : hh = 0 := by rw [mh] at hc; bv_omega
     refine h0 hc0 _ rfl ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_

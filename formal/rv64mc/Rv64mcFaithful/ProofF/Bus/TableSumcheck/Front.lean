@@ -62,7 +62,8 @@ theorem front_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
     (hK : KeptH env live [] top (regs .x13) (usizeBytes * heights.length))
     (hn : maxHeight heights ≤ 0x0555555555555555)
     (hdat : (L.d_c8_d6dfd6bc.hi + L.d_c8_d6dfd6bc.lo, 0x0555555555555555#64) ∈ env.data)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ (alignSize (24 * maxHeight heights)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc τ (alignSize (24 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hk : ∀ r' M' (lv : List Hole) (τ' : Nat) (q : Word), r' .x2 = top + 18446744073709551040#64 →
       r' .x8 = regs .x14 <<< 3 → r' .x21 = regs .x16 → r' .x22 = regs .x14 →

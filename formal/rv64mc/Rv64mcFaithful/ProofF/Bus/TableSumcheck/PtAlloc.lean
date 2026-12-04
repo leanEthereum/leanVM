@@ -92,7 +92,7 @@ theorem pt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hn : n ≤ 0x0555555555555555) {r : Reg → Word}
     (h2 : r .x2 = top + 18446744073709551040#64) (h11 : r .x11 = BitVec.ofNat 64 n)
     (h18 : r .x18 = BitVec.ofNat 64 n <<< 4)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * n)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < n ∧ ¬ Room env.alloc τ' (alignSize (16 * n)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : n = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x9 = r .x9 →
       r' .x19 = r .x19 → r' .x21 = r .x21 → r' .x22 = r .x22 → r' .x26 = r .x26 →
@@ -146,6 +146,7 @@ theorem pt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   unfold At
   rv_introT hR
   rv_symTH hp stop [328, 442] with [hL] using [ha, hH]
+  all_goals try (show 0 < n; bv_omega)
   -- `n = 0`: to label 221
   · exact h0 (by bv_omega) _ rfl rfl rfl rfl rfl rfl rfl
   -- `Ok`: the block

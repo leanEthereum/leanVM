@@ -448,9 +448,11 @@ theorem rows_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     (hq5 : proofAddr M5 (trAddr regs m) = proofAddr m (trAddr regs m))
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64)
     (h22 : r .x22 = BitVec.ofNat 64 heights.length)
-    (hstopR : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ1 (alignSize (48 * tables.length)) →
+    (hstopR : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < tables.length ∧
+      ¬ Room env.alloc τ1 (alignSize (48 * tables.length)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopA : ∀ k (hk : k < (tables.zip heights).length) fr st r' m', r' .x10 = 2 ∧
+      0 < (tables.zip heights)[k].2 ∧
       ¬ Room env.alloc (τ1 + alignSize (48 * tables.length) + (((tables.zip heights).take k).map rcost).sum)
         (alignSize (16 * (tables.zip heights)[k].2)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)

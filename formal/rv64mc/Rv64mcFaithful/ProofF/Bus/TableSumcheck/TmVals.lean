@@ -73,8 +73,8 @@ theorem tm_vals (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     {Out : Word → Prop} {live : List Hole} {regs : Reg → Word} {m : MachineState} {c : Tf}
     (hc : TmH env top Out live c) (hx2 : regs .x2 = top) {k : Nat} (hk : k < c.X.length) {r : Reg → Word}
     {M : MachineState} (hT : TA env Out live top ret regs m c k hk r M)
-    (hstopA : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc (ttau c k + (if c.X[k].1.1.1.opcode = 4 then
-      alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
+    (hstopA : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc (ttau c k +
+      (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopE : ∀ fr st r' m', r' .x10 = 2 → (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)

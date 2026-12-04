@@ -42,7 +42,8 @@ theorem run_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hk : ∀ r' m', HoldsTH.post env (fun regs m r' m' => HeapPost env.alloc live [] τ D
       (TableSumcheckPost env tables heights busForms cps fps eqp target t bs live [] τ regs m r' m') m')
       (HeapW env live [] TableSumcheckOut) ret top regs m r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ (alignSize (24 * maxHeight heights)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < maxHeight heights ∧
+      ¬ Room env.alloc τ (alignSize (24 * maxHeight heights)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopS : ∀ τ' fr st r' m', (maxHeight heights = 0 → τ' = τ) →
       (0 < maxHeight heights → τ' = τ + alignSize (24 * maxHeight heights)) →

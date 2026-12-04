@@ -109,7 +109,7 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hn : maxHeight heights ≤ 0x0555555555555555) {ch : List E} (hch : ch.length = maxHeight heights)
     {t₁ : Model.TState} {M' : MachineState} (hTs : TranscriptAtH env M' (trAddr regs m) t₁ bs)
     (hqs : proofAddr M' (trAddr regs m) = proofAddr m (trAddr regs m)) {τ2 : Nat}
-    {pp wp : Word} {r'' : Reg → Word} {M3 M1 M5 : MachineState} {lv3 : List Hole}
+    {pp wp : Word} {r'' : Reg → Word} {M3 M1 M5 : MachineState} {lv3 : List Hole} (hT0 : 0 < tables.length)
     (e2 : r'' .x2 = top + 18446744073709551040#64) (e22 : r'' .x22 = BitVec.ofNat 64 heights.length)
     (hkT : ∀ y, ¬ StepW env live (top + 18446744073709551040#64) y → (y.toNat < top.toNat - 576 ∨ top.toNat ≤ y.toNat) →
       M3.getMem y = M'.getMem y)
@@ -135,10 +135,12 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hFr : FrW env top wp tables.length M1 M5)
     (hko : ∀ o : Word, (o.toNat < 0x78 ∨ (0x88 ≤ o.toNat ∧ o.toNat < 0xa0)) →
       M5.getMem (top + 18446744073709551040#64 + o) = M1.getMem (top + 18446744073709551040#64 + o))
-    (hstopR : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc (τ2 + alignSize (16 * tables.length))
+    (hstopR : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < tables.length ∧
+      ¬ Room env.alloc (τ2 + alignSize (16 * tables.length))
       (alignSize (48 * tables.length)) → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopA : ∀ k (hk : k < (tables.zip heights).length) fr st r' m', r' .x10 = 2 ∧
-      ¬ Room env.alloc (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
+      0 < (tables.zip heights)[k].2 ∧ ¬ Room env.alloc (τ2 + alignSize (16 * tables.length) +
+        alignSize (48 * tables.length) +
         (((tables.zip heights).take k).map rcost).sum) (alignSize (16 * (tables.zip heights)[k].2)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopN : ∀ k (hk : k < (tables.zip heights).length) rows t', rowsK ch.reverse (tables.zip heights) t₁ k =
@@ -147,10 +149,6 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (((tables.zip heights).take k).map rcost).sum + allocP (GenF.Layouts.E.byteSize * (tables.zip heights)[k].2))
         (collectP (tables.zip heights)[k].1.width) ∨ nextScalarsFail (tables.zip heights)[k].1.width t') →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (h0 : tables.length = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 →
-      r' .x22 = BitVec.ofNat 64 heights.length → r' .x13 = 0#64 →
-      Mx env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 → At p i Q ret top rest 2740 r' M5)
     (hz : ∀ (rp : Word) r' M', 0 < tables.length → min tables.length heights.length = 0 →
       r' .x2 = top + 18446744073709551040#64 → r' .x26 = rp →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
@@ -305,7 +303,7 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   have hzn : ∀ h ∈ heights, h ≤ ch.reverse.length := fun h hh => hlen ▸ le_maxHeight hh
   exact rows_join hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hT hU hKh hAh hKt hRt hop
     hAt hTr h32 hAs hTW hM5 hl3 m40' m30' mn' mP' m98' m88' (by omega) hzn hpp' hpt hT5 hq5 e2 e22 hstopR hstopA
-    hstopN (fun hT0 r' f2 f22 f13 => h0 hT0 r' f2 (f22.trans e22) f13 hM5) hz herr hdone
+    hstopN (fun h _ _ _ _ => absurd h (by omega)) hz herr hdone
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.mid_join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

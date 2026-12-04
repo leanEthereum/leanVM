@@ -116,7 +116,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hT : T < 2 ^ 56) (hh : h < 2 ^ 64) (m40 : M.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 T)
     (m30 : M.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 T <<< 4) {r : Reg → Word}
     (h2 : r .x2 = top + 18446744073709551040#64) (h22 : r .x22 = BitVec.ofNat 64 h)
-    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (48 * T)) →
+    (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < T ∧ ¬ Room env.alloc τ' (alignSize (48 * T)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : T = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x22 = r .x22 → r' .x13 = 0#64 →
       At p i Q ret top rest 2740 r' M)
@@ -197,6 +197,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   unfold At
   rv_introT hR
   rv_symTH hp stop [2740, 2334, 2202, 2180] with [hL] using [ha, hH]
+  all_goals try (show 0 < T; bv_omega)
   -- `T = 0`
   · exact h0 (by rw [m40] at hc; exact (ofNat_eq0 (by omega)).1 hc) _ rfl h22.symm hc
   -- the size's bound
