@@ -24,33 +24,38 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
-/-- The frame below the saves agrees between `M` and `M'`. -/
+/-- The frame below the saves agrees between `M` and `M'`, but for the terminal's scratch (the frame's `0x160` to
+`0x170` and `0x180` to `0x1b0`). -/
 def FrEq (top : Word) (M M' : MachineState) : Prop :=
-  ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 104 → M'.getMem y = M.getMem y
+  ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 104 →
+    ¬ (top.toNat - 224 ≤ y.toNat ∧ y.toNat < top.toNat - 200) →
+    ¬ (top.toNat - 192 ≤ y.toNat ∧ y.toNat < top.toNat - 144) → M'.getMem y = M.getMem y
 
 section Keep
 
 variable {top : Word} {M M' : MachineState}
 
 theorem FrEq.at (h576 : 576 ≤ top.toNat) (h : FrEq top M M') {c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64)
-    (hk1 : 104 < k) (hk2 : k ≤ 576) : M'.getMem (top + c) = M.getMem (top + c) := by
+    (hk1 : 104 < k := by omega) (hk2 : k ≤ 576 := by omega)
+    (hk3 : k ≤ 144 ∨ 192 < k ∧ k ≤ 200 ∨ 224 < k := by omega) :
+    M'.getMem (top + c) = M.getMem (top + c) := by
   have e := toNat_neg (t := top) hc (by omega)
-  exact h _ (by omega) (by omega)
+  exact h _ (by omega) (by omega) (by omega) (by omega)
 
 theorem rwBlk_keep (h576 : 576 ≤ top.toNat) (h : FrEq top M M') (a : Word) : rwBlk top M' a = rwBlk top M a := by
-  unfold rwBlk; rw [h.at h576 (k := 128) rfl (by omega) (by omega)]
+  unfold rwBlk; rw [h.at h576 (k := 128) rfl]
 
 theorem wtBlk_keep (h576 : 576 ≤ top.toNat) (h : FrEq top M M') (a : Word) : wtBlk top M' a = wtBlk top M a := by
-  unfold wtBlk; rw [h.at h576 (k := 520) rfl (by omega) (by omega)]
+  unfold wtBlk; rw [h.at h576 (k := 520) rfl]
 
 theorem ptBlk_keep (h576 : 576 ≤ top.toNat) (h : FrEq top M M') : ptBlk top M' = ptBlk top M := by
-  unfold ptBlk; rw [h.at h576 (k := 544) rfl (by omega) (by omega), h.at h576 (k := 552) rfl (by omega) (by omega)]
+  unfold ptBlk; rw [h.at h576 (k := 544) rfl, h.at h576 (k := 552) rfl]
 
 theorem tailLv_keep (h576 : 576 ≤ top.toNat) (h : FrEq top M M') (a9 a21 : Word) (lv : List Hole) :
     tailLv top M' a9 a21 lv = tailLv top M a9 a21 lv := by
   unfold tailLv
-  rw [rwBlk_keep h576 h, wtBlk_keep h576 h, ptBlk_keep h576 h, h.at h576 (k := 552) rfl (by omega) (by omega),
-    h.at h576 (k := 512) rfl (by omega) (by omega), h.at h576 (k := 128) rfl (by omega) (by omega)]
+  rw [rwBlk_keep h576 h, wtBlk_keep h576 h, ptBlk_keep h576 h, h.at h576 (k := 552) rfl,
+    h.at h576 (k := 512) rfl, h.at h576 (k := 128) rfl]
 
 /-- The row words a memory change keeps leave the rows' buffers alone. -/
 theorem dAll_keep {a0 : Word} : ∀ {n : Nat}, (∀ k < n, ∀ y, dWord (dA a0 k) y → M'.getMem y = M.getMem y) →
@@ -79,9 +84,9 @@ structure TailB (top : Word) (M : MachineState) (R a21 : Word) (live lv D : List
 theorem TailB.keep {top R a21 : Word} {M M' : MachineState} {live lv D : List Hole} (h576 : 576 ≤ top.toNat)
     (hF : FrEq top M M') (hb : TailB top M R a21 live lv D) : TailB top M' R a21 live lv D := by
   obtain ⟨h1, h2, h3⟩ := hb
-  have c1 := hF.at h576 (c := 18446744073709551488#64) (k := 128) rfl (by omega) (by omega)
-  have c2 := hF.at h576 (c := 18446744073709551104#64) (k := 512) rfl (by omega) (by omega)
-  have c3 := hF.at h576 (c := 18446744073709551064#64) (k := 552) rfl (by omega) (by omega)
+  have c1 := hF.at h576 (c := 18446744073709551488#64) (k := 128) rfl
+  have c2 := hF.at h576 (c := 18446744073709551104#64) (k := 512) rfl
+  have c3 := hF.at h576 (c := 18446744073709551064#64) (k := 552) rfl
   have e1 := rwBlk_keep h576 hF R
   have e2 := wtBlk_keep h576 hF a21
   have e3 := ptBlk_keep h576 hF
@@ -175,7 +180,7 @@ theorem drop_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     fun r1 M1 e2 e9 e21 hM1 hk1 => ?_
   have keep1 : ∀ y : Word, top.toNat - 576 ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M1.getMem y = M.getMem y :=
     fun y hy => have s := hM.keepAt hl0 hl' e19 (by omega) hy; hk1 y s.1 s.2
-  have hF : FrEq top M M1 := fun y h1 _ => keep1 y (.inl h1)
+  have hF : FrEq top M M1 := fun y h1 _ _ _ => keep1 y (.inl h1)
   have hB1 := (TailB.erase (D2 := []) (by rw [List.append_nil]; exact hB)).keep h576 hF
   refine tail_free' hp hL hae hDA12 hDA13 hDA14 hDA8 hDe hroom h16 hM1 hx2 hl' hOs e2 e9 e21 hB1
     fun r2 M2 f2 hM2 hk2 => hk r2 M2 f2 ?_ fun y hy => (hk2 y hy).trans (keep1 y hy)
@@ -253,10 +258,10 @@ theorem ok_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     hS.o16 h2 hwb fun r1 M1 lv1 e2 g0 g1 hM1 s0 s8 s16 hF1 => ?_
   have hlv1 := ers_of_eq g0 g1
   subst hlv1
-  have hF : FrEq top M M1 := hF1
+  have hF : FrEq top M M1 := fun y h1 h2 _ _ => hF1 y h1 h2
   have hl1 : ∀ b ∈ live, b ∈ ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M (r .x21)) lv :=
     fun b hb => mem_ers' (hl b hb) fun h0 e => (hwb h0).2 (e ▸ hb)
-  have c3 := hF.at h576 (c := 18446744073709551064#64) (k := 552) rfl (by omega) (by omega)
+  have c3 := hF.at h576 (c := 18446744073709551064#64) (k := 552) rfl
   refine pt_free hp hL hae hDA14 hDA8 hDe hroom h16 hM1 hx2 hl1 (fun y hy => (hOs y hy).1) (fun h0 => ?_) e2
     fun r2 M2 lv2 f2 q0 q1 hM2 hk2 => ?_
   · rw [c3] at h0
@@ -324,7 +329,7 @@ theorem err_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   have hk1 : ∀ y, y ≠ sl → y ≠ sl + 8#64 →
       ((M.setMem sl 18446744073709551615#64).setMem (sl + 8#64) 14#64).getMem y = M.getMem y := fun y a b => by
     rw [MachineState.getMem_setMem_ne b, MachineState.getMem_setMem_ne a]
-  have hF : FrEq top M ((M.setMem sl 18446744073709551615#64).setMem (sl + 8#64) 14#64) := fun y h1 h2' =>
+  have hF : FrEq top M ((M.setMem sl 18446744073709551615#64).setMem (sl + 8#64) 14#64) := fun y h1 h2' _ _ =>
     hk1 y (Tactic.ne_of_toNat (by omega)) (Tactic.ne_of_toNat (by rw [s8]; omega))
   have r0 : ((M.setMem sl 18446744073709551615#64).setMem (sl + 8#64) 14#64).getMem sl = 18446744073709551615#64 := by
     rw [MachineState.getMem_setMem_ne n08, MachineState.getMem_setMem_eq]
