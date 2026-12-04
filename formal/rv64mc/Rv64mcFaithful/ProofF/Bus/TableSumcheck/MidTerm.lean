@@ -464,7 +464,7 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
       ∀ bss, TmS env p L Q top regs m M0 tables [] busForms ws cps fps wp rp
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) bss)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) t₁.checked bss)
     (hKd : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
@@ -479,7 +479,7 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
-        bss)
+        t'.checked bss)
     (hws : ws = Model.tableWeightsRust tables.length heights eqp ch.reverse) (hcl : cl = Model.limbs cE)
     (hbudT : 0 < tables.length → τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
       ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum ≤ τ0 + D) :

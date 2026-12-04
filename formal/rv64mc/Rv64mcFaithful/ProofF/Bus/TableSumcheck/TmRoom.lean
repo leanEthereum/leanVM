@@ -71,26 +71,26 @@ theorem tms_room {regs : Reg → Word} {m M' : MachineState} {tables : List Mode
 being a stop without room for `P` at `τ` (`tms_room`). -/
 theorem tms_of {regs : Reg → Word} {m M' : MachineState} {tables : List Model.TableRust}
     {rows : List (List E × List E)} {busForms : List (List Form)} {ws cps fps : List E} {wp rp : Word}
-    {lv' : List Hole} {τ' τ P : Nat} {bss : Nat → List (List Hole)}
+    {lv' : List Hole} {τ' τ P : Nat} {bss : Nat → List (List Hole)} {ck : Bool}
     (hB : τ' + ((tables.zip busForms).map tcostT).sum ≤ τ + P)
     (hR : ∀ fr st r' m', r' .x10 = 2 → ¬ Room env.alloc τ P → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
       Q ⟨fr :: st, r', m'⟩) :
     let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-    (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+    (ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
       (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩) →
-    (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+    (ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
       (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩) →
-    (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+    (ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
       Model.dotRust c.fps (vals c k hk) = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩) →
-    TmS env p L Q top regs m M' tables rows busForms ws cps fps wp rp lv' τ' bss := by
+    TmS env p L Q top regs m M' tables rows busForms ws cps fps wp rp lv' τ' ck bss := by
   intro c h1 h3 h4
   obtain ⟨hr1, hr2⟩ := tms_room (L := L) (top := top) (regs := regs) (m := m) (M' := M') (rows := rows) (ws := ws)
     (cps := cps) (fps := fps) (wp := wp) (rp := rp) (lv' := lv') (bss := bss) hB hR
-  exact ⟨fun k hk r M fr st r' m' h2 h => h.elim (hr1 k hk r M fr st r' m' h2) (h1 k hk fr st r' m' h2), hr2, h3,
-    h4⟩
+  exact ⟨fun hc k hk r M fr st r' m' h2 h => h.elim (hr1 k hk r M fr st r' m' h2) (h1 hc k hk fr st r' m' h2),
+    fun _ => hr2, h3, h4⟩
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.tms_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

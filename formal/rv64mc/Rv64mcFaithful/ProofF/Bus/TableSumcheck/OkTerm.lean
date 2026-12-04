@@ -212,7 +212,7 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       ∀ bss, TmS env p L Q top regs m M0 tables [] busForms
         (wOut tables.length heights eqp ch.reverse ch.reverse.length) cps fps wp rp
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) bss)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) t₁.checked bss)
     (hKd : ∀ (pp wp : Word) (lv3 : List Hole) (M5 : MachineState) (rp : Word) (M0 : MachineState),
       0 < min tables.length heights.length →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
@@ -229,7 +229,7 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length)
-        bss)
+        t'.checked bss)
     (hDP : D = tableSumcheckP tables heights busForms)
     (hg : g'.list.hi ≤ τ0 + allocP (GenF.Layouts.OptionE.byteSize * maxHeight heights) +
       sumcheckP 4 (maxHeight heights)) :

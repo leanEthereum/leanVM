@@ -257,17 +257,18 @@ def TmK (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (Q : State rv
     (ws cps fps : List E) (wp rp : Word) (lv' : List Hole) (τ' : Nat) (t' : Model.TState) (cl : Word × Word)
     (bss : Nat → List (List Hole)) : Prop :=
   let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-  (∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
+  (t'.checked = true → ∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
     (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
       (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc
-    (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
+  ∧ (t'.checked = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧
+    ¬ Room env.alloc (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0))
+      (alignSize (16 * c.X[k].1.2.length)) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+  ∧ (t'.checked = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
     (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+  ∧ (t'.checked = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
     Model.dotRust c.fps (vals c k hk) = none →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
   ∧ (t'.checked = false ∨ (∀ k, TOk c k) ∧ Model.limbs (tacc c c.X.length).1 = cl → ∀ r' M'',

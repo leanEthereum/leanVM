@@ -161,17 +161,19 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     (m1c8 : M.getMem (top + 18446744073709551496#64) = R)
     (hX : c.X.length = min (min mR F) T) (hM0 : c.M0 = zM L top R (min (min mR F) T) M)
     (hA30 : c.A30 = BitVec.ofNat 64 (16 * T))
-    (hstopC : ∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
+    (hstopC : ck = true → ∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
       (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
         (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopA : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc
-      (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
+    (hstopA : ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧
+      ¬ Room env.alloc (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0))
+        (alignSize (16 * c.X[k].1.2.length)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopE : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+    (hstopE : ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
       (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopD : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 → Model.dotRust c.fps (vals c k hk) = none →
+    (hstopD : ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+      Model.dotRust c.fps (vals c k hk) = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : TSlot top Out live sl)
     {n : Nat} (hn64 : n < 2 ^ 64) (m178 : M.getMem (top + 18446744073709551416#64) = BitVec.ofNat 64 n)
@@ -268,7 +270,7 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
           (by omega),
         fun y _ => (congrArg (fun M => M.getMem y) hM0).symm⟩
     exact tm_loop hp hL hae hDA7 hDA8 hDA9 hF hH hC hD hDe hE hCl hroomC hroomD hroomDe hroomE hroomCl hc hx2
-      hstopC hstopA hstopE hstopD
+      (hstopC hct) (hstopA hct) (hstopE hct) (hstopD hct)
       (fun r3 M3 f2 f16 f15 f21 hM3 hK3 hO => cmp M3 r3 _ (Kt.frEq hc hM3 hK3 hM0)
         (fun y hy _ => Kt.blk hc hM3 hK3 hM0 hy)
         (fun y hy => hy.elim (Kt.above hc hM3 hK3 hM0) (Kt.blk hc hM3 hK3 hM0)) hM3 f2 f16 f15

@@ -23,23 +23,24 @@ open Rv64mc.ProofF.Bytecode.Evaluate (At)
 open Rv64mc.ProofF.Auto (allocFacts)
 open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 
-/-- **`TmK`'s stops**: its first four conjuncts. -/
+/-- **`TmK`'s stops**: its first four conjuncts, each where the transcript is checked (`ck`). -/
 def TmS (env : EnvH) (p : Lprog (Op Reg) Reg) (L : Link) (Q : State rvIsa → Prop) (top : Word) (regs : Reg → Word)
     (m M' : MachineState) (tables : List Model.TableRust) (rows : List (List E × List E))
     (busForms : List (List Form)) (ws cps fps : List E) (wp rp : Word) (lv' : List Hole) (τ' : Nat)
-    (bss : Nat → List (List Hole)) : Prop :=
+    (ck : Bool) (bss : Nat → List (List Hole)) : Prop :=
   let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-  (∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
+  (ck = true → ∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
     (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
       (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc
-    (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
+  ∧ (ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧
+    ¬ Room env.alloc (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0))
+      (alignSize (16 * c.X[k].1.2.length)) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+  ∧ (ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
     (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+  ∧ (ck = true → ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
     Model.dotRust c.fps (vals c k hk) = none →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
 
@@ -106,7 +107,7 @@ theorem tmk_rw (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (hS : TmS env p L Q top regs m Mr tables rows busForms ws cps fps wp rp lv'
       (rtau (rf0 regs m tables heights rp pp TW A ch.reverse t₁ bs
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3) τR M0)
-        (tables.zip heights).length) bss) :
+        (tables.zip heights).length) t'.checked bss) :
     TmK env p i L Q ret top rest live regs m Mr tables rows busForms ws cps fps wp rp lv'
       (rtau (rf0 regs m tables heights rp pp TW A ch.reverse t₁ bs
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3) τR M0)
