@@ -302,6 +302,14 @@ From `campaign/faithful/contract-fuzz` (`ELF=../../../out/genF.elf`, `W` the 36 
 - `capture.py --contracts merkle-mk --cut mk-path --cut mk-sib --cut mk-chk1 --cut mk-chk2 --cut mk-coll --cut mk-ret --flips 1 --seed 1511 --jobs 8 $W/*.words`: `72 runs, 37 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures`, rc 0 (`run_capture_mk_cuts_1511.log`).
 - `capture.py --mode contracts --contracts nextscalar --flips 1 --seed 776 --jobs 12 $W/*.words`: `72 runs, 63 calls checked, 0 failures (Pre 0, other 0)`, rc 0 (`run_capture_t2_nextscalar_776.log`; the fixtures reach no `Err`, which `wt2.py` covers).
 
+## merkle at the image (wave T4)
+
+**What.** `MerkleC` proved over the template (`Transcript/Merkle.lean`: `run`, the path loop by strong induction on `n - k` and the sibling loop on `height - j`; `total`) and at the image (`MerkleImage.lean`'s `total_image`, open only `hae`, the de Bruijn words `hdmul`, `hdtab`, `KeccakFData`, `env.stackLimit.toNat % 8 = 0`, for every `need` at least the generated one). Parts, from the frozen cuts (`dbd0ac7cea`, `ErrWordOk` arm from `3d94cb4b77`): `Entry` (`entry_ok`, Err codes 1, 4, 5, 6), `Leaf`/`LeafN`/`LeafE`/`LeafT`/`LeafW` (`leaf_ok`: `leaf_cons` through a private cut `Lh` at label 128, `leaf_nil`, `lf_tail`), `Sib`/`SibW`/`Node` (`sib_ok`, the Model's hashes as single permutations), `Check` (`chk_ok`, `chk'_ok`, code 7), `Collect` (`coll_ok`, the copy loop), `Exit` (`exit_ok`); helpers `Keep`, `Phase`. Four workers in sequence (context), small commits `f0a8c19a52` to `cda3d486ec`.
+
+**Claims.** Nothing frozen found false. One draft hypothesis was wrong and fixed before it landed: `leaf_cons` took memcpy at need 0, which no image theorem meets; it takes `MemcpyGH` at 16 (`Mem.Closure.memcpy_image`). Rule 18: every Err exit's word in its own lemma (`errSlot1`, `4`, `5`, `6`, `7` through `errSlot_of_errAt`); the parts' continuations take only `RetS`; the only stop is the leaf buffer's allocation failure. The size bound `8 w + 8 ≤ 2013265920` is discharged from bounds (`w8_le`), not assumed. One legacy import (`MerkleP.log2_none`) uses `bv_omega` in its own proof.
+
+**Evidence.** `lean-slot.sh --timeout 2400 lake build Rv64mcFaithful.ProofF.Transcript.MerkleImage` (the lead's run): `Build completed successfully (6038 jobs)`, rc 0; no `sorry` in the modules. Pins on `Merkle.total` and `Merkle.total_image`: `[propext, Classical.choice, Quot.sound]`. Raises, measured (`#count_heartbeats in`, `Elab.async false`): `leaf_nil` 441,759 (660000), `leaf_hash` 324,005 (500000), `sib_bytes` 194,313 (300000), `sib_left` 180,285 (280000), `sib_tail` 162,713 (250000), `sib_right` 151,998 (240000); everything else under the default.
+
 ## Not done / open
 
 - **`next_scalars`**: done, at the image (see "next_scalars at the image" above).
