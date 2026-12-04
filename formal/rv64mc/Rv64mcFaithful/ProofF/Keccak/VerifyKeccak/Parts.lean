@@ -29,13 +29,10 @@
   The `Err` parts L1 to L3 state their entries together: given continuations from their ends, each entry is total.
   L1 and L2 may also reach `E1015` and `E1023` (the map's table lists them for L1 only; L2's ladders join 948 or 957).
 
-  `multilinear_eval::<E>` (label 892) is F's `MultilinearEvalEC`, copied below into `Pending` verbatim from
-  `formal/rv64mc-faithful-wf3` commit `f671125ee2`, before F's `Shared.Contracts.MultilinearEvalEC` reached this
-  branch. The coordinator replaces it by F's contract as a reviewed statement change.
+  `multilinear_eval::<E>` (label 892) is F's `Shared.Contracts.MultilinearEvalEC`.
 
   ## Main definitions
 
-  * `Pending.MultilinearEvalEPre`, `Pending.MultilinearEvalEPost`, `Pending.MultilinearEvalEC`
   * `Needs`, `Fx`, `AtO`, `Stops`, `Rets`, `Entry`, the goals above
 
   ## Main results
@@ -59,44 +56,6 @@ import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
 import Rv64mcFaithful.ProofF.Alloc.DeallocateDefs
 import Rv64mc.GenF.Tmpl.Verifier.Keccak.VerifyKeccak
-
-/-! ## Track F's `multilinear_eval::<E>` (verbatim, `formal/rv64mc-faithful-wf3` `f671125ee2`) -/
-
-namespace Rv64mc.ProofF.Keccak.Pending
-
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared
-
-/-- **`multilinear_eval::<E>`'s arguments** (F's, `f671125ee2`, verbatim): the result's slot at `a0` (`SlotH`); the
-table's and the point's slices at `(a1, a2)` and `(a3, a4)` (`ESliceH`), kept by the call (`KeptH`), each apart from
-the slot when nonempty (the code stores the `Result` at the slot on return, and the post restates both slices). -/
-def MultilinearEvalEPre (env : EnvH) (mle pt : List E) (live : List Hole) (_τ : Nat) (regs : Reg → Word)
-    (m : MachineState) : Prop :=
-  SlotH live [] (regs .x2) (regs .x10) GenF.Layouts.ResultE.byteSize ∧
-    ESliceH env (regs .x2) (regs .x11) (regs .x12) mle m ∧
-    KeptH env live [] (regs .x2) (regs .x11) (GenF.Layouts.E.byteSize * mle.length) ∧
-    ESliceH env (regs .x2) (regs .x13) (regs .x14) pt m ∧
-    KeptH env live [] (regs .x2) (regs .x13) (GenF.Layouts.E.byteSize * pt.length) ∧
-    (mle = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x11).toNat ∨
-      (regs .x11).toNat + GenF.Layouts.E.byteSize * mle.length ≤ (regs .x10).toNat) ∧
-    (pt = [] ∨ (regs .x10).toNat + GenF.Layouts.ResultE.byteSize ≤ (regs .x13).toNat ∨
-      (regs .x13).toNat + GenF.Layouts.E.byteSize * pt.length ≤ (regs .x10).toNat)
-
-/-- **`multilinear_eval::<E>`'s result** (F's, `f671125ee2`, verbatim), two-sided by `ResultEAtH`: `Ok` with
-`Model.multilinearEvalRust`'s value where it has one, `Err` exactly where it fails; both slices unchanged. -/
-def MultilinearEvalEPost (env : EnvH) (mle pt : List E) (_live : List Hole) (_τ : Nat) (regs : Reg → Word)
-    (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
-  ResultEAtH m' (regs .x10) (Model.multilinearEvalRust mle pt) ∧
-    ESliceH env (regs .x2) (regs .x11) (regs .x12) mle m' ∧ ESliceH env (regs .x2) (regs .x13) (regs .x14) pt m'
-
-/-- **`multilinear_eval::<E>(mle, point)`** (F's `MultilinearEvalEC`, `f671125ee2`, verbatim but for its peak's name,
-`mleP` for F's `multilinearEvalEP`), total, for every table and point: `ScopedTH`; it writes its stack and the slot,
-and stops only without `Room`. To be replaced by F's contract. -/
-def MultilinearEvalEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ mle pt, ScopedTH env p i need (MultilinearEvalEPre env mle pt)
-    (MultilinearEvalEPost env mle pt)
-    (SlotOut GenF.Layouts.ResultE.byteSize) (fun _ _ => mleP mle.length pt.length)
-
-end Rv64mc.ProofF.Keccak.Pending
 
 namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 
@@ -154,7 +113,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nee
   hSg : Segments.SegmentsC env p L.segments.idx n.segments
   hMc : MemcpyGH env p L.memcpy.idx n.memcpy
   hN : NextScalarsC env p L.nextScalars.idx n.nextScalars
-  hMl : MultilinearEvalEC env p L.multilinearEvalE.idx n.mle
+  hMl : Rv64mc.ProofF.Shared.Contracts.MultilinearEvalEC env p L.multilinearEvalE.idx n.mle
   hCd : Drop.Claim.ClaimDropC env p L.dropGlueClaim.idx n.claimDrop
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hPF : AbortsH env p L.panicFmt.idx 0

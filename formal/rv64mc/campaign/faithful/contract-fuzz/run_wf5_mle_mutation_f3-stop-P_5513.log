@@ -1,0 +1,10 @@
+FAIL stop: stops with Room at P 7680 and no Model failure notab n9 t512 touch_after holes
+FAIL stop: stops with Room at P 7680 and no Model failure notab n9 t512 touch_before holes
+FAIL stop: stops with Room at P 256 and no Model failure noroom n6 t64 touch_after holes
+FAIL stop: stops with Room at P 9728 and no Model failure notab n10 t1024 slot_heap holes
+FAIL stop: stops with Room at P 9728 and no Model failure notab n10 t1024 stack holes
+FAIL stop: stops with Room at P 9728 and no Model failure notab n10 t1024 one_block
+N 80 seed 5513  mut f3-stop-P [('FAIL', 6), ('err_len: ret Err', 5), ('err_n: ret Err', 2), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 5), ('excluded (slot overlaps the point) overlap_p', 5), ('excluded (slot overlaps the table) overlap_heap', 5), ('excluded (slot overlaps the table) overlap_t', 9), ('noroom: ret n0', 1), ('noroom: stop without Room', 1), ('ok: ret n0', 5), ('ok: ret n1', 5), ('ok: ret n2', 4), ('ok: ret n3', 3), ('ok: ret n5', 3), ('ok: ret n6', 2), ('ok: ret n7', 3), ('ok: ret n8', 3), ('table: ret n10', 5), ('table: ret n11', 2), ('table: ret n9', 6)] 114s
+cut visits: mle-fn 42, mle-hd 225, mle-in 4718, mle-lt 220, mle-pl 198, mle-ret 49, mle-tl 8960
+rc=1
+exit=1

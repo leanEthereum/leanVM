@@ -550,7 +550,7 @@ def ContF (X : Ctx) (V : Vals) (t10 : Model.TState) : Prop :=
 
 /-- **Label 892, `multilinear_eval(&claim.mu, &low)`** on a checked transcript: the arguments (the slot
 `sp + 0x5c0`, `mu`, `low`), the call's address register (`hi`: part I gives the site's `L.s40.hi`, set at 891),
-the value's high limb at `0x8`, and the slot apart from both (`f671125ee2`'s `MultilinearEvalEPre`: the slot is in
+the value's high limb at `0x8`, and the slot apart from both (F's `MultilinearEvalEPre`: the slot is in
 this frame, `mu` and `low` heap blocks). -/
 def C892 (X : Ctx) (V : Vals) (t10 : Model.TState) (hi : Word) (r : Reg → Word) (M : MachineState) : Prop :=
   (∃ bs, In X V bs (vkS892 X.ls) t10 r M) ∧ t10.checked ∧ ContF X V t10 ∧ r .x1 = hi ∧

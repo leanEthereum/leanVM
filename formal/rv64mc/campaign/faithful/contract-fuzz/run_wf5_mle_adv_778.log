@@ -1,0 +1,4 @@
+N 400 seed 778 adv  [('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 29), ('excluded (slot overlaps the point) overlap_p', 15), ('excluded (slot overlaps the table) overlap_heap', 19), ('excluded (slot overlaps the table) overlap_t', 28), ('noroom: ret n0', 6), ('noroom: ret n1', 2), ('noroom: ret n10', 1), ('noroom: ret n2', 6), ('noroom: ret n3', 3), ('noroom: ret n4', 2), ('noroom: ret n5', 2), ('noroom: ret n6', 3), ('noroom: ret n7', 3), ('noroom: ret n8', 3), ('noroom: ret n9', 2), ('noroom: stop without Room', 40), ('ok: ret n0', 12), ('ok: ret n1', 17), ('ok: ret n2', 7), ('ok: ret n3', 5), ('ok: ret n4', 11), ('ok: ret n5', 5), ('ok: ret n6', 7), ('ok: ret n7', 6), ('ok: ret n8', 9), ('table: ret n10', 35), ('table: ret n11', 43), ('table: ret n9', 79)] 679s
+cut visits: mle-fn 269, mle-hd 1942, mle-in 46159, mle-lt 1937, mle-pl 1655, mle-ret 269, mle-tl 125440
+rc=0
+exit=0
