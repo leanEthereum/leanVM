@@ -299,8 +299,7 @@ theorem osHead_allocs (c : OsCfg) : (osHead c).1.filterMap Stmt.allocSz = headAl
 /-- **The closing rounds' allocation**: `tail_challenges`. -/
 theorem osTail_allocs (c : OsCfg) (s : OsSt) :
     (osTail c s).1.filterMap Stmt.allocSz = [(.n (s.k + 1), .inr (.n s.k))] := by
-  simp only [osTail, List.filterMap_append, allocs_tailRounds, List.filterMap_flatten, List.map_map,
-    List.append_nil]
+  simp only [osTail, List.filterMap_append, allocs_tailRounds, List.filterMap_flatten, List.map_map]
   rw [List.flatten_eq_nil_iff.mpr fun l hl ↦ by obtain ⟨i, -, rfl⟩ := List.mem_map.mp hl; rfl,
     List.append_nil]
   rfl

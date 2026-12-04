@@ -246,7 +246,7 @@ theorem osResQuery_ssa (pos bd ro hp ho vo ncols nhs hbits k : ℕ) (hn : 0 < nh
   have e : osResQuery pos bd ro hp ho vo ncols nhs hbits k =
       (osCp k pos :: osLd (k + 1) bd ro :: osAdd (k + 2) (k + 1) pos :: (c.1 ++ (ne.1 ++
         [osMul ne.2.2 c.2.1 ne.2.1])), c.2.2.1, ne.2.2, ne.2.2 + 1) := by
-    simp only [osResQuery, hc, hne, List.cons_append, List.nil_append, List.append_assoc]
+    simp only [osResQuery, hc, hne, List.cons_append, List.nil_append]
   rw [e]
   dsimp only
   refine ⟨.copy le_rfl hpos (.load (by omega) (by omega) (.add (by omega) (by omega) (by omega)

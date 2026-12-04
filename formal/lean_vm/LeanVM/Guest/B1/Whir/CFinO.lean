@@ -110,7 +110,7 @@ theorem osOodWeights_ssa (c : OsCfg) (tch : ℕ) :
     · simp only [osOodWeights, ← hW0, ← hA0]
       exact r2
     · simp only [osOodWeights, ← hW0, ← hA0, loadsOf_append, List.mem_append, a3,
-        List.not_mem_nil, or_false] at hm
+        List.not_mem_nil, false_or] at hm
       simp only [OodLoads]
       rcases hm with hm | hm
       · exact Or.inl (w3 p o hm)

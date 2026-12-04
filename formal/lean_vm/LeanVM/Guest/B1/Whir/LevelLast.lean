@@ -139,7 +139,7 @@ theorem osTail_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → Mea
       (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.length = c.yrLog := by
   unfold osTail at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨⟨-, hR⟩, -⟩ := hok
+  obtain ⟨-, hR, -⟩ := hok
   obtain ⟨pairs, hpl, hrd, hF, hcl, hst, hTl, -, -, -⟩ :=
     osTailRounds_sound hT (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
   have eF : OsSt.F σ { s with k := s.k + 2 } = OsSt.F σ s := rfl
