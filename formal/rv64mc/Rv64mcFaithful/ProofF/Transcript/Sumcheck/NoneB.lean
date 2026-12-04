@@ -11,7 +11,7 @@
 
   * `SW`: a heap callee's write set at `sp`; `HpR`: the round's heap with its fresh blocks; `Ctx.cs2`
   * `Rgy`, `Ly`: the loop's registers kept through the round; `TB`: a buffer of `E`s
-  * `N256`: `next_scalars`' return; `N274`: the head allocated
+  * `N256`: `next_scalars`' return; `Nb`, `N274`: the head allocated
 
   ## Main results
 
@@ -438,10 +438,11 @@ theorem TB.keep {M M' : MachineState} {ptr : Word} {cap : Nat} {xs : List E} {b 
   have hx : (ptr + BitVec.ofNat 64 (16 * j)).toNat = ptr.toNat + 16 * j := toNat_add_ofNat (by omega)
   exact EAtH.keep (fun y h1 h2 => hk d (List.mem_singleton_self _) y (by omega) (by omega)) (hel j hj) (by omega)
 
-/-- **The head allocated** (label 274): the tail `(cap, ptr, len)` in `s2`, `s7`, `s9`, owning `bt`; the head's
-block of 32 bytes at `s4`, fresh; `count - 1` in `s5`; the transcript at `t2`. -/
-def N274 (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
-  ∃ pt c tk Q c0 t1 tail t2 bt cap, Ly X k pt c tk Q r M ∧
+/-- **The round's state from the head's allocation on**: the tail `(cap, ptr, len)` in `s2`, `s7`, `s9`, owning
+`bt`; the head's block of 32 bytes at `s4`, fresh; `count - 1` in `s5`; the transcript at `t2`. -/
+def Nb (X : Ctx) (k : Nat) (pt : List E) (c : E) (tk : Model.TState) (Q : Word) (c0 : E) (t1 : Model.TState)
+    (tail : List E) (t2 : Model.TState) (bt : List Hole) (cap : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
+  Ly X k pt c tk Q r M ∧
     HpR X Q (⟨(r .x20).toNat, alignSize 32⟩ :: bt) (X.τ + X.D + collectP X.cs2 + 32) M ∧ Tr X t2 M ∧
     M.getMem (X.at_ 0x78) = (Model.limbs c).1 ∧ M.getMem (X.at_ 0x80) = (Model.limbs c).2 ∧
     M.getMem (X.at_ 0x70) = BitVec.ofNat 64 (X.tag k) ∧ X.e k = none ∧
@@ -449,6 +450,10 @@ def N274 (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
     r .x8 = (Model.limbs c0).1 ∧ r .x9 = (Model.limbs c0).2 ∧ (r .x20).toNat % 8 = 0 ∧
     X.env.alloc.bottom ≤ (r .x20).toNat ∧ (r .x20).toNat + 32 ≤ X.env.alloc.top ∧
     r .x18 = BitVec.ofNat 64 cap ∧ r .x25 = BitVec.ofNat 64 tail.length ∧ TB M (r .x23) cap tail bt
+
+/-- **The head allocated** (label 274). -/
+def N274 (X : Ctx) (k : Nat) (r : Reg → Word) (M : MachineState) : Prop :=
+  ∃ pt c tk Q c0 t1 tail t2 bt cap, Nb X k pt c tk Q c0 t1 tail t2 bt cap r M
 
 theorem a32 : alignSize 32 = 32 := by decide
 
