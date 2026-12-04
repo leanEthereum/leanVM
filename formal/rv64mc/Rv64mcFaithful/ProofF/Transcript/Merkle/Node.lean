@@ -243,4 +243,42 @@ theorem state_words {M : MachineState} {b : Word} (hw : b.toNat + 200 < 2 ^ 64)
           simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))])
     first | rfl | exact hz _ (by decide) (by decide) (by decide)
 
+/-- **The pair's lanes but `8` and `16`**: the code's eight stores of the two digests' words over a memory whose
+lanes `9` to `24` are zero. -/
+theorem pst_lanes {M : MachineState} {b : Word}
+    (hz : ∀ o, 72 ≤ o → o < 200 → o % 8 = 0 → M.getMem (b + BitVec.ofNat 64 o) = 0#64) {a c : List Word}
+    {a1 a2 a3 a4 a5 a6 a7 : Word} (h1 : a1 = b + 8#64) (h2 : a2 = b + 16#64) (h3 : a3 = b + 24#64)
+    (h4 : a4 = b + 32#64) (h5 : a5 = b + 40#64) (h6 : a6 = b + 48#64) (h7 : a7 = b + 56#64) :
+    ∀ i < 25, i ≠ 8 → i ≠ 16 → (((((((((M.setMem b (a.getD 0 0)).setMem a1 (a.getD 1 0)).setMem a2 (a.getD 2 0)).setMem
+      a3 (a.getD 3 0)).setMem a4 (c.getD 0 0)).setMem a5 (c.getD 1 0)).setMem a6 (c.getD 2 0)).setMem a7
+      (c.getD 3 0))).getMem (b + BitVec.ofNat 64 (8 * i)) = (pst a c).getD i 0 := by
+  subst h1 h2 h3 h4 h5 h6 h7
+  intro i hi h8 h16
+  interval_cases i <;> (try contradiction) <;>
+  · simp only [Nat.reduceMul, BitVec.add_zero]
+    repeat (first
+      | rw [MachineState.getMem_setMem_eq]
+      | rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by
+          simp only [BitVec.toNat_add, BitVec.toNat_ofNat]; omega))])
+    first | rfl | exact hz _ (by decide) (by decide) (by decide)
+
+/-- **The state from its lanes but `8` and `16`**, and the code's two stores of them. -/
+theorem lanes_at {M : MachineState} {b : Word} {ws : List Word} (hw : b.toNat + 200 < 2 ^ 64) (hl : ws.length = 25)
+    (h : ∀ i < 25, i ≠ 8 → i ≠ 16 → M.getMem (b + BitVec.ofNat 64 (8 * i)) = ws.getD i 0) {a8 a16 v8 v16 : Word}
+    (e8 : a8 = b + 64#64) (e16 : a16 = b + 128#64) (hv8 : ws.getD 8 0 = v8) (hv16 : ws.getD 16 0 = v16) :
+    WordsAt ((M.setMem a8 v8).setMem a16 v16) b ws := by
+  subst e8 e16 hv8 hv16
+  refine ⟨by omega, fun k hk => ?_⟩
+  rw [← List.getD_eq_getElem _ 0 hk]
+  rw [hl] at hk
+  have e : ∀ c : Nat, c < 200 → (b + BitVec.ofNat 64 c).toNat = b.toNat + c := fun c hc =>
+    toNat_add_ofNat (by omega)
+  by_cases k16 : k = 16
+  · subst k16; exact MachineState.getMem_setMem_eq
+  rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e _ (by omega), e 128 (by omega)]; omega))]
+  by_cases k8 : k = 8
+  · subst k8; exact MachineState.getMem_setMem_eq
+  rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by rw [e _ (by omega), e 64 (by omega)]; omega))]
+  exact h k hk k8 k16
+
 end Rv64mc.ProofF.Transcript.Merkle
