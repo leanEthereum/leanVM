@@ -7,11 +7,12 @@
 
   ## Main results
 
-  * `bud_le`, `ok_term`
+  * `ok_term`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkMid
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.MidTerm
+import Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkStops
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -30,34 +31,11 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
-/-- **The terminal's budget from the entry's**: the reversed point, the weights, the rows' buffer, the rows and the
-terminal on top of `sumcheck`'s top `hi` are within `tableSumcheckP`, for `hi` within `vec![None; n]` and
-`sumcheck`'s peak. -/
-theorem bud_le {tables : List Model.TableRust} {heights : List Nat} {busForms : List (List Form)} {τ0 τ2 hi : Nat}
-    (hT0 : 0 < tables.length)
-    (hg : hi ≤ τ0 + allocP (GenF.Layouts.OptionE.byteSize * maxHeight heights) + sumcheckP 4 (maxHeight heights))
-    (hτ0 : maxHeight heights = 0 → τ2 = hi)
-    (hτp : 0 < maxHeight heights → τ2 = hi + alignSize (16 * maxHeight heights)) :
-    τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) + ((tables.zip heights).map rcost).sum +
-      ((tables.zip busForms).map tcostT).sum ≤ τ0 + tableSumcheckP tables heights busForms := by
-  have eT : allocP (GenF.Layouts.E.byteSize * tables.length) = alignSize (16 * tables.length) := by
-    simp only [allocP, GenF.Layouts.E.byteSize]; split <;> omega
-  have eV : allocP (GenF.Layouts.VecEVecE.byteSize * tables.length) = alignSize (48 * tables.length) := by
-    simp only [allocP, GenF.Layouts.VecEVecE.byteSize]; split <;> omega
-  have eP : τ2 ≤ hi + allocP (GenF.Layouts.E.byteSize * maxHeight heights) := by
-    rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
-    · rw [hτ0 h]; omega
-    · rw [hτp h]; simp only [allocP, GenF.Layouts.E.byteSize]; split <;> omega
-  unfold tableSumcheckP
-  rw [eT, eV]
-  change _ ≤ _ + (_ + ((tables.zip heights).map rcost).sum + ((tables.zip busForms).map tcostT).sum)
-  omega
-
-set_option maxHeartbeats 800000 in -- `mid_term`'s and `ok_mid`'s arguments unified with the context's
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
-through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, and the stops up
-to the rows stay as hypotheses; the terminal's stops are the contract's (`hstR`: no `Room τ0 D`; `hstF`:
-`TableSumcheckFail`), its budget from `hDP` and `hg` (`bud_le`); `next_scalars`' `Err` returns through `hkp`. -/
+through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ` stays a
+hypothesis; every stop from label 93 on is the contract's (`hstR`: no `Room τ0 D`; `hstF`: `TableSumcheckFail`),
+through `ok_stops` and `tms_all`, the budgets from `hDP` and `sumcheck`'s top `hg`; `next_scalars`' `Err` returns
+through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hDA4 : L.d_ALLOCATOR_4.addr = 0xa0002008#64)
@@ -101,14 +79,8 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hpost : ScPost env t bs target (List.replicate (maxHeight heights) none) (top + 18446744073709551448#64)
       (trAddr regs m) lv lv' M0 M')
     (h0 : maxHeight heights = 0 → lv = live)
-    (hstop : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < maxHeight heights ∧
-      ¬ Room env.alloc g'.list.hi (alignSize (16 * maxHeight heights)) →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
     {τ2 : Nat} (hτ0 : maxHeight heights = 0 → τ2 = g'.list.hi)
     (hτp : 0 < maxHeight heights → τ2 = g'.list.hi + alignSize (16 * maxHeight heights))
-    (hstopW : ∀ fr st r'' m'', r'' .x10 = 2 ∧ 0 < tables.length ∧
-      ¬ Room env.alloc τ2
-      (alignSize (16 * tables.length)) → rvIsa.accept p stmtCtx ⟨fr :: st, r'', m''⟩ → Q ⟨fr :: st, r'', m''⟩)
     (hZ : tables.length = 0 → ∀ r'' (M3 M5 : MachineState) (lv3 : List Hole),
       r'' .x2 = top + 18446744073709551040#64 → r'' .x8 = BitVec.ofNat 64 (8 * heights.length) →
       r'' .x22 = BitVec.ofNat 64 heights.length →
@@ -148,20 +120,6 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       BitVec.ofNat 64 (Model.tableWidthsRust.getD k 0)) ∈ env.data ∧
       inWindow (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo + BitVec.ofNat 64 (8 * k)) 8 = true ∧
       (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo + BitVec.ofNat 64 (8 * k)).toNat % 8 = 0)
-    (hstopR : ∀ fr st r' m', r' .x10 = 2 ∧ 0 < tables.length ∧
-      ¬ Room env.alloc (τ2 + alignSize (16 * tables.length))
-      (alignSize (48 * tables.length)) → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopA : ∀ k (hk : k < (tables.zip heights).length) fr st r' m', r' .x10 = 2 ∧
-      0 < (tables.zip heights)[k].2 ∧ ¬ Room env.alloc (τ2 + alignSize (16 * tables.length) +
-        alignSize (48 * tables.length) +
-        (((tables.zip heights).take k).map rcost).sum) (alignSize (16 * (tables.zip heights)[k].2)) →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopN : ∀ k (hk : k < (tables.zip heights).length) rows t', rowsK ch.reverse (tables.zip heights) t₁ k =
-      some (rows, t') → ∀ fr st r' m', r' .x10 = 2 →
-      (¬ Room env.alloc (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) +
-        (((tables.zip heights).take k).map rcost).sum + allocP (GenF.Layouts.E.byteSize * (tables.zip heights)[k].2))
-        (collectP (tables.zip heights)[k].1.width) ∨ nextScalarsFail (tables.zip heights)[k].1.width t') →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hDA7 : L.d_ALLOCATOR_7.addr = 0xa0002008#64) (hDA8 : L.d_ALLOCATOR_8.addr = 0xa0002008#64)
     (hDA9 : L.d_ALLOCATOR_9.addr = 0xa0002008#64) (hDA10 : L.d_ALLOCATOR_10.addr = 0xa0002008#64)
     (hDA11 : L.d_ALLOCATOR_11.addr = 0xa0002008#64) (hDA12 : L.d_ALLOCATOR_12.addr = 0xa0002008#64)
@@ -214,6 +172,7 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hg : g'.list.hi ≤ τ0 + allocP (GenF.Layouts.OptionE.byteSize * maxHeight heights) +
       sumcheckP 4 (maxHeight heights)) :
     At p i Q ret top rest 186 r' M' := by
+  obtain ⟨hstop, hstopW, hstopR, hstopA, hstopN⟩ := ok_stops hrun hDP hg hτ0 hτp hstR hstF
   have hlv : ∀ b ∈ live, b ∈ lv := by
     rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
     · rw [h0 h]; exact fun b hb => hb
