@@ -193,6 +193,10 @@ noncomputable def honestStrategy (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
     (q : Column (leanIsaμ prog s)) (P : Phases) : Strategy :=
   Strategy.ofScript (honestProver prog s ρ q P) 0
 
+private theorem follows_ret {R : Commits → Unit → Bool → Prop} {cs : Commits} {a : Unit} {b : Bool}
+    (h : R cs a b) : Follows R (.ret a) (.ret b) cs := h
+
+attribute [local irreducible] Follows in
 /-- The honest prover follows `leanVmVerifierProgram` to `true`. -/
 theorem follows_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
@@ -201,7 +205,7 @@ theorem follows_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     Follows (fun _ _ b ↦ b = true) (honestProver prog s ρ q P)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) [] := by
   rw [leanVmProgram_eq]
-  exact Follows.bind_of (follows_verifyExecution hs hρ hq P hP) fun _ _ _ _ ↦ rfl
+  exact Follows.bind_of (follows_verifyExecution hs hρ hq P hP) fun _ _ _ _ ↦ follows_ret rfl
 
 /-- **The honest strategy wins every interactive run** of the verifier program, with
 well-shaped words, from honest phases. -/
