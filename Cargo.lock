@@ -243,7 +243,6 @@ version = "0.1.0"
 dependencies = [
  "allocator",
  "bench_harness",
- "experimental_keccak_gkr",
  "experimental_parallel",
  "experimental_pcs",
  "experimental_primitives",
@@ -1026,6 +1025,7 @@ dependencies = [
  "allocator",
  "bench_harness",
  "fiat_shamir_prover",
+ "isa",
  "stable_parallel",
  "stable_pcs",
  "stable_primitives",

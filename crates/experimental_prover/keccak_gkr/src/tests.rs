@@ -1,13 +1,15 @@
 use fiat_shamir::Proof;
+use pcs::stack_open::StackClaim;
+use pcs::whir::ProverData;
 use primitives::field::F128;
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::test_rng::Rng;
 use primitives::transcript::ProverState;
 use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS};
-use verifier::{MIN_LOG_INV_RATE, VerifierError};
+use verifier::{MIN_LOG_INV_RATE, VerifierError, WhirConfig};
 
-use crate::batch_bench::{batch_instance, batch_transcript, commit_stack, open_commitment};
+use crate::Openings;
 use crate::kernels::SKIP;
 use crate::open::state_words;
 use crate::protocol::{Claim, first_claim};
@@ -97,6 +99,45 @@ fn layers_reduce_at_zero_coordinates() {
 
 const LABEL: &[u8] = b"keccak-gkr-test";
 
+/// The transcript of a batch proved alone, as `verifier::verify_keccak_batch` reads it: seeded from the label and, as
+/// its public input, the shape and the PCS rate.
+fn batch_transcript(shape: Shape) -> ProverState {
+    let iv = verifier::Digest(primitives::hash::hash(LABEL)).words();
+    let statement = [shape.n_log(), shape.depth(), MIN_LOG_INV_RATE, 0].map(|w| w as u64);
+    ProverState::new(iv, statement)
+}
+
+/// Commit to `stack`, send the root and take its OOD sample ([`pcs::ood`]): what precedes the output claim.
+fn commit_stack(ps: &mut ProverState, shape: Shape, stack: &[primitives::field::F64]) -> (ProverData, StackClaim) {
+    let (commitment, prover_data) = pcs::whir::commit(stack, shape.stack_log(), MIN_LOG_INV_RATE);
+    ps.add_root(&commitment.root);
+    let ood = pcs::ood::ood_sample(ps, stack, shape.stack_log());
+    (prover_data, ood)
+}
+
+/// The instance a batch's output is claimed at, after its grind: the point pins the committed middle states, a
+/// multilinear identity of degree `n_log` in it.
+fn batch_instance(ps: &mut ProverState, shape: Shape) -> Vec<F128> {
+    ps.grind(fiat_shamir::grinding_bits(shape.n_log() as u128));
+    ps.sample_vec(shape.n_log())
+}
+
+/// Discharge the reduction's openings and the OOD sample's claim, after them, against the commitment to `stack`, the
+/// whole committed block: its claims sit at offset 0.
+fn open_commitment(
+    ps: &mut ProverState,
+    shape: Shape,
+    stack: Vec<primitives::field::F64>,
+    prover_data: ProverData,
+    config: &WhirConfig,
+    openings: Openings,
+    ood: StackClaim,
+) {
+    let (ring, outputs) = openings.into_pcs_claims(0);
+    let points: Vec<_> = outputs.into_iter().chain([ood]).collect();
+    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &points, &ring);
+}
+
 fn verify(shape: Shape, proof: &Proof) -> Result<(), VerifierError> {
     let iv = primitives::hash::hash(LABEL);
     verifier::verify_keccak_batch(&iv, shape.n_log(), shape.depth(), MIN_LOG_INV_RATE, proof)
@@ -107,8 +148,8 @@ fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[primitives::f
     let mut honest = vec![primitives::field::F64(0); 1 << shape.stack_log()];
     let witness = Witness::generate_over(shape, inputs, &mut honest);
     let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
-    let mut ps = batch_transcript(LABEL, shape, MIN_LOG_INV_RATE);
-    let (prover_data, ood) = commit_stack(&mut ps, shape, committed, MIN_LOG_INV_RATE);
+    let mut ps = batch_transcript(shape);
+    let (prover_data, ood) = commit_stack(&mut ps, shape, committed);
     let mut output = crate::OutputClaim::of_inputs(shape, inputs, batch_instance(&mut ps, shape));
     output.lanes[7] += lane_error;
     ps.add_scalars(&output.lanes);
@@ -212,8 +253,8 @@ fn spare_slots_must_be_the_committed_ones() {
     folded[states] = primitives::field::F64(folded[states].0 ^ 1);
 
     let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
-    let mut ps = batch_transcript(LABEL, shape, MIN_LOG_INV_RATE);
-    let (prover_data, ood) = commit_stack(&mut ps, shape, &committed, MIN_LOG_INV_RATE);
+    let mut ps = batch_transcript(shape);
+    let (prover_data, ood) = commit_stack(&mut ps, shape, &committed);
     let output = crate::OutputClaim::of_inputs(shape, &inputs, batch_instance(&mut ps, shape));
     ps.add_scalars(&output.lanes);
     let openings = witness.prove(&mut ps, &folded, &output);

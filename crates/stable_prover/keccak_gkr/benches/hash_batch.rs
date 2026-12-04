@@ -1,6 +1,5 @@
-//! Standalone batch Keccak proving with the GKR protocol, isolated from the VM: the committed states of `n` random
-//! permutations, their commitment, the reduction and the opening, then the proof's verification.
-//! Where a pass's time goes is its span tree.
+//! Standalone batch Keccak proving with the GKR protocol, isolated from the VM: witness, commitment, reduction and
+//! opening of `n` random permutations, then the proof's verification.
 //!
 //! ```text
 //! BENCH_REPEAT=3 BENCH_COOLDOWN=2 KECCAK_N_LOG=18 cargo bench -p stable_keccak_gkr --bench hash_batch
@@ -11,6 +10,7 @@
 
 extern crate stable_keccak_gkr as keccak_gkr;
 use bench_harness::{Plan, env_usize};
+use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness, commit_states};
 use primitives::field::{F64, F128Unreduced};
 use primitives::hash::STATE_LANES;
@@ -33,7 +33,6 @@ fn main() {
     let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15 ^ n as u64);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
 
-    // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
     let (proof, prove) = plan.warm_then_measure(|final_pass| {
         let _quiet = (!final_pass).then(bench_harness::suppress_tracing);
         let _span = tracing::info_span!("Keccak GKR prove", n).entered();
@@ -49,6 +48,7 @@ fn main() {
         let mut ps = ProverState::new(iv, statement);
         let commitment = pcs::commit(&mut ps, &committed, shape.stack_log(), log_inv_rate);
         let output = tracing::info_span!("Output claim").in_scope(|| output_claim(&mut ps, shape, &inputs));
+        // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
         ps.add_scalars(&output.lanes);
         let openings = witness.prove(&mut ps, &committed, &output);
         let (ring, outputs) = openings.into_pcs_claims(0);
@@ -62,9 +62,11 @@ fn main() {
             .expect("the batch proof verifies");
     });
 
+    let permutations = shape.n();
     let prove_s = prove.mean();
     println!(
-        "\nKeccak GKR batch proving, {n} permutations, a state committed every {} rounds",
+        "\nKeccak GKR batch proving, {} permutations, a state committed every {} rounds",
+        pretty_integer(permutations),
         shape.depth()
     );
     println!(
@@ -74,15 +76,25 @@ fn main() {
         prove.spread()
     );
     println!("  {:<32}: {:>8.1} ms", "verify", verify.mean() * 1e3);
-    println!("  {:<32}: {:>14.0} permutations/s", "throughput", n as f64 / prove_s);
     println!(
-        "  {:<32}: {:>11.1} KiB",
+        "  {:<32}: {:>14} permutations/s{}",
+        "throughput",
+        pretty_integer((permutations as f64 / prove_s).round() as u64),
+        prove.spread()
+    );
+    let proof_bytes = proof.to_bytes().len();
+    let merkle_bytes = proof_bytes - 16 * proof.stream.len();
+    println!(
+        "  {:<32}: {:>11.1} KiB  ({} scalars, {:.1} KiB of Merkle openings)",
         "proof size",
-        proof.to_bytes().len() as f64 / 1024.0
+        proof_bytes as f64 / 1024.0,
+        proof.stream.len(),
+        merkle_bytes as f64 / 1024.0
     );
 }
 
-/// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance drawn after its grind.
+/// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance drawn after its grind: the
+/// point pins the committed middle states, a multilinear identity of degree `n_log` in it.
 fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
     ps.grind(fiat_shamir::grinding_bits(shape.n_log() as u128));
     let instance = ps.sample_vec(shape.n_log());

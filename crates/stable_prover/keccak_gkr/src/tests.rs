@@ -1,6 +1,6 @@
 use fiat_shamir::Proof;
 use pcs::Committed;
-use primitives::field::{F64, F128, F128Unreduced};
+use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::test_rng::Rng;
@@ -14,25 +14,24 @@ use crate::{Openings, OutputClaim};
 
 const LABEL: &[u8] = b"keccak-gkr-test";
 
-/// Writes the committed states of `inputs` over the first `slots * n` words of `committed`, and rebuilds the witness
-/// from them, as the VM does.
+/// Write the committed states of `inputs` over the first `slots * n` words of `committed`, and rebuild the witness from
+/// them, as the VM does.
 fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) -> Witness {
     let states = &mut committed[..shape.slots() * shape.n()];
     commit_states(shape, inputs, states);
     Witness::from_committed(shape, inputs.len(), states)
 }
 
-/// The transcript of a batch proved alone, as `verifier::verify_keccak_batch` reads it: seeded
-/// from `label` and, as its public input, the shape and the PCS rate.
-fn batch_transcript(label: &[u8], shape: Shape, log_inv_rate: usize) -> ProverState {
-    let iv = verifier::Digest(primitives::hash::hash(label)).words();
-    let statement = [shape.n_log(), shape.depth(), log_inv_rate, 0].map(|w| w as u64);
+/// The transcript of a batch proved alone, as `verifier::verify_keccak_batch` reads it: seeded from the label and, as
+/// its public input, the shape and the PCS rate.
+fn batch_transcript(shape: Shape) -> ProverState {
+    let iv = verifier::Digest(primitives::hash::hash(LABEL)).words();
+    let statement = [shape.n_log(), shape.depth(), MIN_LOG_INV_RATE, 0].map(|w| w as u64);
     ProverState::new(iv, statement)
 }
 
 /// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance drawn after its grind: the
-/// point pins the committed middle states, a multilinear identity of degree `n_log` in it.
-/// The caller binds the lanes.
+/// point pins the committed middle states, a multilinear identity of degree `n_log` in it. The caller binds the lanes.
 fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> OutputClaim {
     ps.grind(fiat_shamir::grinding_bits(shape.n_log() as u128));
     let instance = ps.sample_vec(shape.n_log());
@@ -41,22 +40,18 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
         state
     };
     let padding = permute([0; STATE_LANES]);
-    let eq = eq_table(&instance);
-    let mut lanes = [F128Unreduced::ZERO; STATE_LANES];
-    for (i, eq) in eq.iter().enumerate() {
+    let mut lanes = [F128::ZERO; STATE_LANES];
+    for (i, eq) in eq_table(&instance).into_iter().enumerate() {
         let output = inputs.get(i).map_or(padding, |&x| permute(x));
-        for (acc, word) in lanes.iter_mut().zip(output) {
-            *acc ^= eq.mul_base_unreduced(F64(word));
+        for (lane, word) in lanes.iter_mut().zip(output) {
+            *lane += eq.mul_base(F64(word));
         }
     }
-    OutputClaim {
-        instance,
-        lanes: lanes.map(F128Unreduced::reduce),
-    }
+    OutputClaim { instance, lanes }
 }
 
-/// Discharges the reduction's openings and the OOD sample's claim, after them, against the commitment to `stack`,
-/// which holds the committed states alone.
+/// Discharge the reduction's openings and the OOD sample's claim, after them, against the commitment to `stack`, the
+/// whole committed block: its claims sit at offset 0.
 fn open_commitment(ps: &mut ProverState, committed: Committed, stack: Vec<F64>, openings: Openings) {
     let (ring, outputs) = openings.into_pcs_claims(0);
     pcs::open(ps, committed, stack, outputs.as_slice(), &ring);
@@ -71,7 +66,7 @@ fn verify(shape: Shape, proof: &Proof) -> Result<(), VerifierError> {
 fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], lane_error: F128) -> Proof {
     let mut honest = vec![F64(0); 1 << shape.stack_log()];
     let witness = generate(shape, inputs, &mut honest);
-    let mut ps = batch_transcript(LABEL, shape, MIN_LOG_INV_RATE);
+    let mut ps = batch_transcript(shape);
     let commitment = pcs::commit(&mut ps, committed, shape.stack_log(), MIN_LOG_INV_RATE);
     let mut output = output_claim(&mut ps, shape, inputs);
     output.lanes[7] += lane_error;
@@ -124,12 +119,12 @@ fn end_to_end(n_instances: usize, depth: usize) {
         .collect();
     let shape = Shape::new(n_instances, depth);
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
-    generate(shape, &inputs, &mut committed);
-    // Other columns ride the slots the states leave free (`lean_vm_core::cpu::keccak_value`). The reduction weighs nothing
-    // there, but its openings are claims on the whole committed block, so they have to fold
-    // whatever sits in them: junk here, and the checks against the commitment below are what
-    // say the fold did.
-    for word in &mut committed[shape.slots() * shape.n()..] {
+    let states = shape.slots() * shape.n();
+    commit_states(shape, &inputs, &mut committed[..states]);
+    // Other columns ride the slots the states leave free (`lean_vm_core::cpu::keccak_value`). The reduction weighs
+    // nothing there, but its openings are claims on the whole committed block, so they have to fold whatever sits in
+    // them: junk here, and the checks against the commitment below are what say the fold did.
+    for word in &mut committed[states..] {
         *word = F64(rng.next_u64());
     }
     let proof = prove(shape, &inputs, &committed, F128::ZERO);
@@ -163,7 +158,7 @@ fn spare_slots_must_be_the_committed_ones() {
     let mut folded = committed.clone();
     folded[states] = F64(folded[states].0 ^ 1);
 
-    let mut ps = batch_transcript(LABEL, shape, MIN_LOG_INV_RATE);
+    let mut ps = batch_transcript(shape);
     let commitment = pcs::commit(&mut ps, &committed, shape.stack_log(), MIN_LOG_INV_RATE);
     let output = output_claim(&mut ps, shape, &inputs);
     ps.add_scalars(&output.lanes);
@@ -227,7 +222,7 @@ fn a_broken_committed_state_is_rejected() {
     let inputs: Vec<[u64; STATE_LANES]> = (0..600).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
     let shape = Shape::new(inputs.len(), 6);
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
-    generate(shape, &inputs, &mut committed);
+    commit_states(shape, &inputs, &mut committed[..shape.slots() * shape.n()]);
     let accepts =
         |committed: &[F64], lane_error: F128| verify(shape, &prove(shape, &inputs, committed, lane_error)).is_ok();
     assert!(accepts(&committed, F128::ZERO), "the honest column");

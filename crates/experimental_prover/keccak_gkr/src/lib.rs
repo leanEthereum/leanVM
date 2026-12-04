@@ -107,8 +107,6 @@ use protocol::{Claim, dot, first_claim};
 use verifier::keccak::LANE_BITS;
 
 mod basis;
-#[cfg(feature = "bench")]
-pub mod batch_bench;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
 mod clmul;
 pub mod kernels;
