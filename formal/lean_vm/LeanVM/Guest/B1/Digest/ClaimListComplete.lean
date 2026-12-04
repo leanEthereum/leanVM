@@ -11,11 +11,11 @@ public import LeanVM.Guest.B1.Digest.ClaimListCLast
 public import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-public import LeanVM.Guest.B1.Digest.ClaimListCBig1
 public import LeanVM.Guest.B1.Digest.ClaimListCBig2
 public import LeanVM.Guest.B1.Digest.ClaimListCBig4
 public import LeanVM.Guest.B1.Digest.ClaimListCBig5
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
 
 /-!
 # `claim_list_digest`, completely
@@ -31,6 +31,12 @@ namespace LeanVM.Guest.B1.Digest
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1.Fwd
 
 @[expose] public section
+
+theorem big_c1 : (loopShapeF bigFn fn_idx% «claim_list_chain_loop0» && (chk 4 bigFn.body).isSome &&
+    (loopPre bigFn).all isAtomS && atomsEqbL (atomsIn (loopPre bigFn)) (loopAtoms bigFn)) = true := by
+  have hs : (splitLoop bigFn.body).isSome = true := by decide +kernel
+  rw [loopHeadF_eq _ _ hs, ← loopShapeK_eq, show loopAtoms bigFn = bigAtoms from bigAtoms_eq, bigIdx_eq]
+  decide +kernel
 
 theorem grpc_big : grpcOk (coreProgram.getD idx% «claim_list_chain_loop0» default)
     fn_idx% «claim_list_chain_loop0» 136 21 565 20 = true := by

@@ -13,7 +13,6 @@ public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.FormsVal
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie0
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie3
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
 
 /-!
@@ -33,6 +32,10 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC)
 
 @[expose] public section
+
+theorem vtTie03 : vtTieCheck (refSideC 3 .push) vtBTerms03 = true := by decide +kernel
+
+theorem vtTie13 : vtTieCheck (refSideC 3 .pull) vtBTerms13 = true := by decide +kernel
 
 theorem vtTie04 : vtTieCheck (refSideC 4 .push) vtBTerms04 = true := by decide +kernel
 

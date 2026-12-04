@@ -110,7 +110,6 @@ LeanVM/Guest/B1/Main/Kids.lean main
 LeanVM/Guest/B1/Main/SoundV.lean main
 LeanVM/Guest/B1/Main/SoundVX.lean main
 LeanVM/Guest/B1/Main/World.lean main
-LeanVM/Guest/B1/Main/Final.lean main
 LeanVM/Guest/B1/Main/ExpTablesAt.lean exponent_tables
 # Da
 LeanVM/Guest/B1/Da/Blob.lean da_verify_blob_loop0
@@ -205,11 +204,9 @@ LeanVM/Guest/B1/Selectors/SharedTables.lean@ssCheck shared_selector_tables
 LeanVM/Guest/B1/Selectors/SharedTables.lean@ssFound shared_selector_tables
 LeanVM/Guest/B1/Selectors/SharedTables.lean@shared_selector_tables_holds shared_selector_tables
 LeanVM/Guest/B1/Selectors/SharedTablesComplete.lean@lp_iter shared_selector_tables_loop0
-LeanVM/Guest/B1/Selectors/SharedVals.lean shared_selector_tables
 LeanVM/Guest/B1/Selectors/SharedWeight.lean shared_selector_tables
 # Fs
 LeanVM/Guest/B1/Fs/MessageSound.lean opening_message__L
-LeanVM/Guest/B1/Fs/MessageT.lean opening_message__L
 # Bits
 LeanVM/Guest/B1/Bits/BusGrindPlacedE.lean bus_grind_check__L
 LeanVM/Guest/B1/Bits/Grind.lean grind_check__L
@@ -333,7 +330,6 @@ LeanVM/Guest/B1/Tables/VtC/FComplete.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/ZSetup.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/AsmForms.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/Shared.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/ABound.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/ZTail.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/ARelIn.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/AWeight.lean verify_tables
@@ -488,7 +484,6 @@ LeanVM/Guest/B1/Gkr/GlCLayer.lean@glc_layer gkr_layer__L0_L0
 LeanVM/Guest/B1/Gkr/GlLayer.lean@gl_layer gkr_layer__L0_L0
 LeanVM/Guest/B1/Gkr/Holds.lean verify_bus_gkr
 # Read per declaration (review round m29): templates and valuations of one function, family or set of loops
-LeanVM/Guest/B1/Da/Levels.lean@dlOk da_levels__L
 LeanVM/Guest/B1/Da/LevelsSound.lean@dl_sound da_levels__L
 LeanVM/Guest/B1/Da/LevelsComplete.lean@dl_complete da_levels__L
 LeanVM/Guest/B1/Da/LevelsCDefs.lean@lvlCall da_levels__L
@@ -507,9 +502,6 @@ LeanVM/Guest/B1/Place/SqAtE.lean@sqLoop_iterE level_positions__L_loop0
 LeanVM/Guest/B1/Main/HintsX.lean@dupPre main_loop0,main_loop1
 LeanVM/Guest/B1/Main/HintsX.lean@dupStep main_loop0,main_loop1
 LeanVM/Guest/B1/Main/HintsX.lean@dupLoopStep main_loop0,main_loop1
-LeanVM/Guest/B1/Main/DupPops.lean@mfA main_loop0,main_loop1
-LeanVM/Guest/B1/Main/DupPops.lean@mfPre main_loop0,main_loop1
-LeanVM/Guest/B1/Main/DupPops.lean@mf_pops main_loop0,main_loop1
 LeanVM/Guest/B1/Da/Offsets.lean@offLoopA da_column_offsets_loop0,da_column_offsets_loop1,da_column_offsets_loop2,da_column_offsets_loop3,da_column_offsets_loop4,da_column_offsets_loop5,da_column_offsets_loop6
 LeanVM/Guest/B1/KeccakGkr/CopyLoop.lean@copyLoopT verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
 LeanVM/Guest/B1/KeccakGkr/CopyLoop.lean@copyLoop_step verify_keccak_loop0,verify_keccak_loop1,verify_keccak_loop2
@@ -598,3 +590,7 @@ LeanVM/Guest/B1/KeccakGkr/LayerCLift.lean@pack8LoadOk keccak_layer__L_loop0
 LeanVM/Guest/B1/KeccakGkr/LayerCLift.lean@packRemLoadOk keccak_layer__L_loop1
 LeanVM/Guest/B1/Place/ArmLay.lean@sqEb decode_query_windows__L
 LeanVM/Guest/B1/Place/ArmLay.lean@sqGroupRuns_mem decode_query_windows__L
+LeanVM/Guest/B1/Da/LevelsTab.lean@dlOk da_levels__L
+LeanVM/Guest/B1/Main/MainPopsSR.lean@mfA main_loop0,main_loop1
+LeanVM/Guest/B1/Main/MainPopsSR.lean@mfPre main_loop0,main_loop1
+LeanVM/Guest/B1/Main/MainPopsSR.lean@mf_pops main_loop0,main_loop1
