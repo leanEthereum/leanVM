@@ -1,0 +1,10 @@
+cut_build_layout.py aim 1843 sites:347 chain300-rate2-flip.words hash-heap-chain-rate3-flip.words match-arms-rate3-flip.words
+mode: aim, mutation: sites:347
+probe chain300-rate2-flip: stopped after CR, 517s; lm 16 rows [26, 2, 1, 1073741823, 1, 1073741824] len 10; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x4, 831 x2, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 347: allocation 2318 of the run (40 bytes, end 59120 above tau), hole cut to 59112: stop inside build_layout (halt 2) at site 347, part UC.0->UT, Stops held, every cut before it held
+probe hash-heap-chain-rate3-flip: stopped after CR, 389s; lm 1 rows [1073741823, 51271, 37434, 2, 2, 30912] len 4000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 347: allocation 2318 of the run (40 bytes, end 59088 above tau), hole cut to 59080: stop inside build_layout (halt 2) at site 347, part UC.0->UT, Stops held, every cut before it held
+probe match-arms-rate3-flip: stopped after CR, 383s; lm 1 rows [16595, 3, 426352811, 1073741823, 2, 1024073665] len 10; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 347: allocation 2318 of the run (40 bytes, end 59160 above tau), hole cut to 59152: stop inside build_layout (halt 2) at site 347, part UC.0->UT, Stops held, every cut before it held
+site 347: stopped UC.0->UT 3
+summary: 3 inputs (0 never reach build_layout), sites 347, 0 failures, 1316s

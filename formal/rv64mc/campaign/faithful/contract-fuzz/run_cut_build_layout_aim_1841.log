@@ -1,0 +1,10 @@
+cut_build_layout.py aim 1841 sites:91 chain1000-rate3-flip.words fibonacci-rate4-flip.words hint-rate4-flip.words
+mode: aim, mutation: sites:91
+probe chain1000-rate3-flip: stopped after CR, 460s; lm 1 rows [1073741823, 2, 9, 1073741823, 1073741824, 2] len 20000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 91: allocation 0 of the run (48 bytes, end 48 above tau), hole cut to 40: stop inside build_layout (halt 2) at site 91, part E0->HH, Stops held, every cut before it held
+probe fibonacci-rate4-flip: stopped after CR, 314s; lm 30 rows [1073741824, 1, 1073741823, 0, 1, 2] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x3, 831 x3, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 91: allocation 0 of the run (48 bytes, end 48 above tau), hole cut to 40: stop inside build_layout (halt 2) at site 91, part E0->HH, Stops held, every cut before it held
+probe hint-rate4-flip: stopped after CR, 307s; lm 1 rows [0, 2, 1, 24485, 34, 0] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x4, 831 x2, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 91: allocation 0 of the run (48 bytes, end 48 above tau), hole cut to 40: stop inside build_layout (halt 2) at site 91, part E0->HH, Stops held, every cut before it held
+site 91: stopped E0->HH 3
+summary: 3 inputs (0 never reach build_layout), sites 91, 0 failures, 1091s

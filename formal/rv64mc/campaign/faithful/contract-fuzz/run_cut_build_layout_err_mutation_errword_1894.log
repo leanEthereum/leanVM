@@ -1,0 +1,21 @@
+cut_build_layout.py err 1894 errword chain4-rate1.words hint-rate4.words fibonacci-rate4.words
+mode: err, mutation: errword
+run chain4-rate1: stopped after CR, 2s; calls: lm 8 rows [21, 42, 52, 52, 10235781053233563278, 2] len 800; guard 47; 2 cuts on the path
+  cut bl-CEg@163: FAILED 1
+  cut bl-CR@166: FAILED 1
+  cut bl-CEg@163 FAILED: CEg.x11 a1 f
+  cut bl-CR@166 FAILED: CR.Err.word word f
+run hint-rate4: stopped after CR, 1s; calls: lm 5 rows [1, 5, 6, 8, 1, 0] len 3f2b35ac53; guard 34; 2 cuts on the path
+  cut bl-CEg@163: FAILED 1
+  cut bl-CR@166: FAILED 1
+  cut bl-CEg@163 FAILED: CEg.x11 a1 1
+  cut bl-CR@166 FAILED: CR.Err.word word 1
+run fibonacci-rate4: stopped after CR, 1s; calls: lm 8 rows [10, 93, 56, 42, 13, 0] len 1; guard 53; 2 cuts on the path
+  cut bl-CEg@163: FAILED 1
+  cut bl-CR@166: FAILED 1
+  cut bl-CEg@163 FAILED: CEg.x11 a1 f
+  cut bl-CR@166 FAILED: CR.Err.word word f
+conjuncts evaluated: CEg.Saved 39, CEg.frame 3, CEg.none 3, CEg.sp 3, CEg.x10 3, CEg.x11 3, CR.Err.tag 3, CR.Err.word 3, CR.Saved 39, CR.frame 3, CR.sp 3, Fx.al 3, Fx.dCC.countColumnsRust 3, Fx.data 27, Fx.stk 3, HeapAt.AllocAt 6, HeapAt.hi 6, HeapAt.perm 6, HeapPre 3, Pre.HdrH 3, Pre.apart 3, Pre.rows 3, charge 6, path 6
+conjuncts failed: CEg.x11 3, CR.Err.word 3
+guards' Err exits (guard label, a1 at CEg): 34 a1 1: 1, 47 a1 15: 1, 53 a1 15: 1
+summary: 3 runs (0 never reach build_layout), cuts CEg@163 FAILED 3, CR@166 FAILED 3, entry@0 held 3, 6 failures, 5s

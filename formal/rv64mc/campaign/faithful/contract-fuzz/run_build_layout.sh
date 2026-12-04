@@ -3,7 +3,8 @@
 # deliberate mutations (`contracts/build_layout.py`'s `MUTATIONS`), each of which must fail; then (review A-1, B-2)
 # mode `errpast` (the placements' `Err` exits, off the Model, so with no Model route) and the mutations on it and on
 # the frame, the saves and `sret`. WORDS is the fixtures' directory; every other run checks the value by the Model
-# route (Lean, through `lean-slot.sh`). The argument picks the runs: `l1b`, `a1` (the review's additions) or `all`.
+# route (Lean, through `lean-slot.sh`). The argument picks the runs: `l1b`, `a1` (the review's additions), `b2` (the
+# cut review's B2: mode `err` with the `Err` word's `ErrWordOk`, and its mutation `bl-errword`) or `all`.
 H=$(cd "$(dirname "$0")" && pwd); W=${WORDS:?set WORDS to the directory of the fixtures}
 export LEAN_SLOT_NOSCOPE=1 LEAN_SLOTS=12 LEAN_SLOT_MIN_FREE=40
 L=${CAPTURE_LEAN_DIR:-$H/capture-lean}
@@ -29,4 +30,9 @@ if [ "$WHICH" = all ] || [ "$WHICH" = a1 ]; then
     set -- $mm
     $F $1 1407 $O --flips 3 --seed 1407 --mutate $2 $W/*.words > $H/run_build_layout_${1}_mutation_${2}_1407.log 2>&1
   done
+fi
+if [ "$WHICH" = all ] || [ "$WHICH" = b2 ]; then
+  $F err 1895 $O --flips 9 --seed 1895 $W/*.words > $H/run_build_layout_err_1895.log 2>&1
+  $F err 1896 $O --flips 3 --seed 1896 --mutate bl-errword $W/*.words \
+    > $H/run_build_layout_err_mutation_bl-errword_1896.log 2>&1
 fi

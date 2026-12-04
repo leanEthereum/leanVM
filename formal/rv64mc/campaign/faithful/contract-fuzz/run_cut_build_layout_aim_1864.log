@@ -1,0 +1,10 @@
+cut_build_layout.py aim 1864 sites:1364 conditionals-rate2.words heapbuf-dyn-rate2.words wots-walk-rate1.words
+mode: aim, mutation: sites:1364
+probe conditionals-rate2: stopped after CR, 524s; lm 1 rows [2, 0, 0, 1073741823, 1073741824, 1] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x4, 831 x2, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 1364: allocation 3804 of the run (1536 bytes, end 131864 above tau), hole cut to 131856: stop inside build_layout (halt 2) at site 1364, part PL.32->PL, Stops held, every cut before it held
+probe heapbuf-dyn-rate2: stopped after CR, 435s; lm 30 rows [50783, 1073741823, 1073741824, 1, 7, 28] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x5, 831 x1, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 1364: allocation 3804 of the run (1536 bytes, end 131832 above tau), hole cut to 131824: stop inside build_layout (halt 2) at site 1364, part PL.32->PL, Stops held, every cut before it held
+probe wots-walk-rate1: stopped after CR, 557s; lm 30 rows [1073741824, 44, 1073741824, 586896930, 1, 738804697] len 80; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x5, 831 x1, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 1364: allocation 3804 of the run (1536 bytes, end 131784 above tau), hole cut to 131776: stop inside build_layout (halt 2) at site 1364, part PL.32->PL, Stops held, every cut before it held
+site 1364: stopped PL.32->PL 3
+summary: 3 inputs (0 never reach build_layout), sites 1364, 0 failures, 2824s

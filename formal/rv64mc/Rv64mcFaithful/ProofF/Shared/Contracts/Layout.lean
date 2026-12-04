@@ -34,6 +34,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Repr.Layout
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mc.CoreH.Contract
 
 namespace Rv64mc.ProofF.Shared.Contracts
@@ -232,7 +233,8 @@ def TablesC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
 
 /-- **`Err`'s tag in `Result<Layout, VerifierError>`**: `GenF.Layouts` prints no layout of that type. Read off the
 code (legacy `Spec/Layout/BuildLayout.lean`'s `errNiche`), it is niche-encoded in the first word, `Layout.tables`'
-capacity: `Err` is the word `2^64 - 1` there, `Ok` the `Layout` itself at the slot. -/
+capacity: `Err` is the word `2^64 - 1` there, its payload (the `VerifierError`'s discriminant) the next word, `Ok`
+the `Layout` itself at the slot. -/
 def buildLayoutErrTag : Word := 0xffffffffffffffff#64
 
 /-- **`build_layout`'s peak and drift**: `2 ^ 22 = 4,194,304` bytes, above `waves.md` section 6's allowance for it
@@ -267,14 +269,15 @@ def BuildLayoutPre (rows : List (BitVec 64)) (live own : List Hole) (_τ : Nat) 
 /-- **`build_layout`'s postcondition, exact**: where `Model.buildLayoutRust` (on the bytecode's length, `log_memory`
 in `a2`, the rows) gives `l`, the slot holds `Ok(l)`: its first word not `Err`'s tag, the `Layout` `l` borrowing
 the bytecode at `a1` and owning `bs`, fresh, the live set `bs` and the entry's up to order; where it is `none`, the
-slot's first word is `Err`'s tag and the live set is the entry's up to order. -/
+slot's first word is `Err`'s tag, the word after it (the `VerifierError`'s discriminant, which `walk` forwards)
+names a variant (`ErrWordOk`), and the live set is the entry's up to order. -/
 def BuildLayoutPost (rows : List (BitVec 64)) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word)
     (m : MachineState) (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   (∃ l bs, Model.buildLayoutRust (bytecodeLenAt m (regs .x11)) (regs .x12) rows = some l ∧
       m'.getMem (regs .x10) ≠ buildLayoutErrTag ∧ LayoutAtH m' (regs .x10) l (regs .x11) bs ∧
       live'.Perm (bs ++ live) ∧ ∀ b ∈ bs, b ∉ live) ∨
     (Model.buildLayoutRust (bytecodeLenAt m (regs .x11)) (regs .x12) rows = none ∧
-      m'.getMem (regs .x10) = buildLayoutErrTag ∧ live'.Perm live)
+      m'.getMem (regs .x10) = buildLayoutErrTag ∧ ErrWordOk m' (regs .x10 + 8#64) ∧ live'.Perm live)
 
 /-- **The frozen contract of `verifier::layout::build_layout`** (track L, wave L3; `walk`'s callee), function `i` of
 `p` with `need` bytes of stack: for every list of rows, the total contract with `BuildLayoutPre`,

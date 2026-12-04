@@ -1,0 +1,10 @@
+cut_build_layout.py aim 1892 sites:958 chain300-rate2.words hash-heap-chain-rate3.words match-arms-rate3.words
+mode: aim, mutation: sites:958
+probe chain300-rate2: stopped after CR, 221s; lm 30 rows [1073741824, 1073741823, 29451, 1073741823, 2, 1] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 958: allocation 3796 of the run (1024 bytes, end 127784 above tau), hole cut to 127776: stop inside build_layout (halt 2) at site 958, part FP.64->FP, Stops held, every cut before it held
+probe hash-heap-chain-rate3: stopped after CR, 199s; lm 5 rows [2, 1073741824, 990665305, 1073741823, 1, 1073741823] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x5, 831 x1, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 958: allocation 3796 of the run (1024 bytes, end 127752 above tau), hole cut to 127744: stop inside build_layout (halt 2) at site 958, part FP.64->FP, Stops held, every cut before it held
+probe match-arms-rate3: stopped after CR, 471s; lm 1 rows [1073741824, 41124, 1073741824, 25, 29405, 45] len 10; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 958: allocation 3796 of the run (1024 bytes, end 127800 above tau), hole cut to 127792: stop inside build_layout (halt 2) at site 958, part FP.64->FP, Stops held, every cut before it held
+site 958: stopped FP.64->FP 3
+summary: 3 inputs (0 never reach build_layout), sites 958, 0 failures, 1133s

@@ -12,6 +12,7 @@ from contracts.layout import Bad, read_vec, read_forms, read_usizes, live_blocks
 
 ERR_TAG = (1 << 64) - 1          # `buildLayoutErrTag`: `Err`'s niche in the first word (`Layout.tables`' capacity)
 ERR_PLACEMENT = 0x1c             # `VerifierError::CommittedSize`: the placements' `Err` code (`0x80026804`)
+ERR_VARIANTS = 31                # `errVariants`: `ErrWordOk`'s bound on the word after `Err`'s tag
 LAYOUT, BYTECODE, ROWS = 192, 64, 6
 P_CONST = 1 << 22                # `buildLayoutP`
 MUTATIONS = {
@@ -25,6 +26,7 @@ MUTATIONS = {
     'bl-bufs-drop': 'the layout\'s last owned block left out of bs: the heap post (returned blocks are bs)',
     'bl-bufs-dup': 'the layout\'s first owned block listed twice in bs: the Nodup of the live set\'s Perm',
     'bl-errtag': 'Err\'s tag expected to be 2^64 - 2: the Err branch',
+    'bl-errword': 'ErrWordOk\'s bound lowered to 1, below both guard codes (1, 0xf): the Err word conjunct',
     'bl-none-flip': 'the Model\'s guards read with log_memory\'s bound 29: the two-sidedness',
     'bl-rows7': 'the Pre asks seven rows: every call fails Pre',
     'bl-apart': 'the Pre asks the rows above the slot: the apartness conjunct',
@@ -223,8 +225,9 @@ class BuildLayoutC(Contract):
     def post(self, c, r):
         """`BuildLayoutPost`: either the Model gives `l` and the slot holds `LayoutAtH … l a1 bs` with `bs` fresh,
         `live' ~ bs ++ live` (with the capture's heap check: the returned blocks are `bs`, no entry block freed),
-        or the Model is `none`, the first word is `Err`'s tag and `live' ~ live` (no block returned). At a call of
-        mode `errpast` (`c.inj`): the tag and word 1 `= 0x1c` (the heap check gives `live' ~ live`), no Model."""
+        or the Model is `none`, the first word is `Err`'s tag, word 1 names a `VerifierError` variant (`ErrWordOk`)
+        and `live' ~ live` (no block returned). At a call of mode `errpast` (`c.inj`): the tag and word 1 `= 0x1c`
+        (the heap check gives `live' ~ live`), no Model."""
         nbc, lm, rows, live = c.data
         e, a = c.emu, c.regs[10]
         tag = e.peek(a)
@@ -249,6 +252,9 @@ class BuildLayoutC(Contract):
                 return 'Err where the Model guards pass'
             if tag != want_err:
                 return 'Err tag %x' % tag
+            code = e.peek(a + 8)
+            if code >= (1 if 'bl-errword' in MUT else ERR_VARIANTS):
+                return 'Err word %d: ErrWordOk' % code
             return None
         if none:
             return 'Ok (tag %x) where the Model fails' % tag

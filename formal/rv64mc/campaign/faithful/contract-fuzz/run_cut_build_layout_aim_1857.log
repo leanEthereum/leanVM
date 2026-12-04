@@ -1,0 +1,10 @@
+cut_build_layout.py aim 1857 sites:970 chain1000-rate3-flip.words fibonacci-rate4-flip.words hint-rate4-flip.words
+mode: aim, mutation: sites:970
+probe chain1000-rate3-flip: stopped after CR, 454s; lm 30 rows [0, 2, 1073741823, 7, 16, 28] len 400; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x5, 831 x1, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 970: reached 1 times, every block below the high-water mark, in a hole freed earlier in build_layout: not aimable by the heap's top on this input; allocations 3797 (end 124408, high-water 127792)
+probe fibonacci-rate4-flip: stopped after CR, 326s; lm 1 rows [2, 1, 0, 1073741824, 50, 36] len 10; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x4, 831 x2, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 970: reached 1 times, every block below the high-water mark, in a hole freed earlier in build_layout: not aimable by the heap's top on this input; allocations 3797 (end 124416, high-water 127800)
+probe hint-rate4-flip: stopped after CR, 320s; lm 30 rows [62602, 29, 936083509, 1073741824, 1, 14711023] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x5, 831 x1, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 970: reached 1 times, every block below the high-water mark, in a hole freed earlier in build_layout: not aimable by the heap's top on this input; allocations 3797 (end 124400, high-water 127784)
+site 970: below 3
+summary: 3 inputs (0 never reach build_layout), sites 970, 0 failures, 1101s

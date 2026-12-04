@@ -1,0 +1,10 @@
+cut_build_layout.py aim 1863 sites:958 conditionals-rate2-flip.words heapbuf-dyn-rate2-flip.words wots-walk-rate1-flip.words
+mode: aim, mutation: sites:958
+probe conditionals-rate2-flip: stopped after CR, 517s; lm 30 rows [52088, 1073741823, 1073741823, 1073741823, 650276910, 0] len 10; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 958: allocation 3796 of the run (1024 bytes, end 127800 above tau), hole cut to 127792: stop inside build_layout (halt 2) at site 958, part FP.64->FP, Stops held, every cut before it held
+probe heapbuf-dyn-rate2-flip: stopped after CR, 462s; lm 1 rows [539983494, 32328, 32953, 43, 9956, 1073741823] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x6, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 958: allocation 3796 of the run (1024 bytes, end 127768 above tau), hole cut to 127760: stop inside build_layout (halt 2) at site 958, part FP.64->FP, Stops held, every cut before it held
+probe wots-walk-rate1-flip: stopped after CR, 676s; lm 17 rows [0, 1, 0, 33149, 40, 13] len 400000000; 3807 allocations in build_layout at sites 1038 x1, 1198 x1, 1364 x6, 188 x2303, 305 x51, 347 x274, 383 x301, 460 x51, 502 x274, 538 x285, 612 x45, 626 x45, 645 x45, 659 x45, 676 x45, 724 x5, 737 x5, 747 x5, 761 x1, 813 x3, 831 x3, 855 x4, 909 x1, 91 x1, 958 x5, 970 x1, 998 x1
+  site 958: allocation 3796 of the run (1024 bytes, end 127720 above tau), hole cut to 127712: stop inside build_layout (halt 2) at site 958, part FP.64->FP, Stops held, every cut before it held
+site 958: stopped FP.64->FP 3
+summary: 3 inputs (0 never reach build_layout), sites 958, 0 failures, 2091s
