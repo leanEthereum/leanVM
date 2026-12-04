@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Bits.Meaning
 public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Pow
+import LeanVM.Parameters.MulN
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.Data.Consts
@@ -126,6 +128,60 @@ def etListK : List K :=
   squares 34 g ++ nibRuns g 9 ++ powRun (g ^ rankStride) 34 1 ++
     (List.range 24).map fun gi ↦ K.ofBits (groupSide gi)
 
+/-! The same runs on words in `ℕ`, products by `mulN`, which the kernel evaluates natively. -/
+
+/-- `squares` on words. -/
+private def squaresN : ℕ → ℕ → List ℕ
+  | 0, _ => []
+  | n + 1, x => x :: squaresN n (mulN x x)
+
+private theorem squaresN_map (n x : ℕ) : (squaresN n x).map K.ofBits = squares n (K.ofBits x) := by
+  induction n generalizing x with
+  | zero => rfl
+  | succ n ih => simp [squaresN, squares, ih, ofBits_mulN]
+
+/-- `powRun` on words. -/
+private def powRunN (b : ℕ) : ℕ → ℕ → List ℕ
+  | 0, _ => []
+  | n + 1, s => s :: powRunN b n (mulN s b)
+
+private theorem powRunN_map (b n s : ℕ) :
+    (powRunN b n s).map K.ofBits = powRun (K.ofBits b) n (K.ofBits s) := by
+  induction n generalizing s with
+  | zero => rfl
+  | succ n ih => simp [powRunN, powRun, ih, ofBits_mulN]
+
+/-- The square of a word. -/
+private def sqN (x : ℕ) : ℕ := mulN x x
+
+/-- `b ^ 16` on words, by four squarings. -/
+private def pow16N (b : ℕ) : ℕ := sqN (sqN (sqN (sqN b)))
+
+private theorem ofBits_pow16N (b : ℕ) : K.ofBits (pow16N b) = K.ofBits b ^ 16 := by
+  simp only [pow16N, sqN, ofBits_mulN]
+  ring
+
+/-- `nibRuns` on words. -/
+private def nibRunsN : ℕ → ℕ → List ℕ
+  | _, 0 => []
+  | b, j + 1 => powRunN b 16 1 ++ nibRunsN (pow16N b) j
+
+private theorem nibRunsN_map (b j : ℕ) : (nibRunsN b j).map K.ofBits = nibRuns (K.ofBits b) j := by
+  induction j generalizing b with
+  | zero => rfl
+  | succ j ih =>
+    simp only [nibRunsN, nibRuns, List.map_append, powRunN_map, ih, ofBits_pow16N, K.ofBits_one]
+
+/-- The table's honest words on words in `ℕ`. -/
+private def etListN : List ℕ :=
+  squaresN 34 2 ++ nibRunsN 2 9 ++ powRunN (Pow.gpowM rankStride) 34 1 ++ (List.range 24).map groupSide
+
+private theorem etListK_eq : etListK = etListN.map K.ofBits := by
+  have hp : K.ofBits (Pow.gpowM rankStride) = g ^ rankStride := Pow.ofBits_gpowM (by decide)
+  rw [etListN, List.map_append, List.map_append, List.map_append, squaresN_map, nibRunsN_map,
+    powRunN_map, hp, K.ofBits_one, List.map_map]
+  rfl
+
 /-- The table's words, by offset, as the compiler folds them. -/
 def etWordsN : List ℕ := [
   2, 4, 0x10, 0x100, 0x10000, 0x100000000, 0x1b, 0x145, 0x11011, 0x101000101, 0x100000001001a,
@@ -175,7 +231,8 @@ def etWordsN : List ℕ := [
 theorem length_etWordsN : etWordsN.length = 236 := by decide +kernel
 
 /-- **The folded words are the honest values**, decided by the kernel. -/
-theorem etWordsN_eq : etWordsN.map K.ofBits = etListK := by decide +kernel
+theorem etWordsN_eq : etWordsN.map K.ofBits = etListK := by
+  rw [etListK_eq, show etWordsN = etListN by decide +kernel]
 
 theorem length_etListK : etListK.length = 236 := by rw [← etWordsN_eq, List.length_map]; rfl
 
