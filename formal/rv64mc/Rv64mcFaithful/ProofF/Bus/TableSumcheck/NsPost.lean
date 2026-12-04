@@ -3,17 +3,19 @@
 
   **`table_sumcheck`'s `Err` after a row's `next_scalars`, at the return** (label 1520 to the caller,
   `campaign/faithful/maps/table_sumcheck.md`): the Model's run is `none` and no panic holds (`tsc_rows_none`,
-  `tsc_rows_nf`), so `epi` returns with `TableSumcheckPost`'s `Err` arm when the blocks in use are the caller's.
+  `tsc_rows_nf`), so `epi` returns with `TableSumcheckPost`'s `Err` arm when the blocks in use are the caller's (`ns_mem`: what
+  `ns_tail` leaves in use is).
 
   ## Main results
 
-  * `not_rowsFail_at`, `tsc_rows_none`, `tsc_rows_nf`, `ns_post`
+  * `not_rowsFail_at`, `tsc_rows_none`, `tsc_rows_nf`, `mem_foldl_erase_iff`, `mem_ers_iff`, `ns_mem`, `ns_post`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.ErrExit
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.Epi
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.ModelR
 import Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptFail
+import Rv64mcFaithful.ProofF.Bus.TableSumcheck.NsTail
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -96,6 +98,99 @@ theorem tsc_rows_nf {tables : List Model.TableRust} {heights : List Nat} {busFor
     rcases h' with h' | ⟨rows', t₂, h3, -⟩
     · exact not_rowsFail_at hk hrk hn hnf h'
     · rw [h2] at h3; exact absurd h3 (by simp)
+
+/-! ## The blocks left in use -/
+
+theorem nodup_foldl_erase : ∀ {L lv : List Hole}, lv.Nodup → (L.foldl List.erase lv).Nodup
+  | [], _, h => h
+  | a :: _, _, h => by rw [List.foldl_cons]; exact nodup_foldl_erase (h.erase a)
+
+theorem mem_foldl_erase_iff {b : Hole} : ∀ {L lv : List Hole}, lv.Nodup →
+    (b ∈ L.foldl List.erase lv ↔ b ∈ lv ∧ b ∉ L)
+  | [], _, _ => by simp
+  | a :: L, lv, h => by
+    rw [List.foldl_cons, mem_foldl_erase_iff (h.erase a), h.mem_erase_iff, List.mem_cons]
+    tauto
+
+theorem nodup_ers {w : Word} {c : Hole} {lv : List Hole} (h : lv.Nodup) : (ers w c lv).Nodup := by
+  unfold ers; split
+  · exact h
+  · exact h.erase _
+
+theorem mem_ers_iff {w : Word} {b c : Hole} {lv : List Hole} (h : lv.Nodup) :
+    b ∈ ers w c lv ↔ b ∈ lv ∧ (w ≠ 0#64 → b ≠ c) := by
+  unfold ers; split
+  · simp_all
+  · rw [h.mem_erase_iff]; simp_all [and_comm]
+
+/-- **What `ns_tail` leaves in use is the caller's**: from the blocks `lv'` at label 1378 (the prefix's `pb` over
+the rows' blocks `D`, the rows' buffer, the weights' block and `lv3`, the point's block and the caller's), the
+in-flight prefix, the rows' blocks and the three frees removed. -/
+theorem ns_mem {M : MachineState} {top rp wp pp x18 : Word} {T n : Nat} (hT0 : 0 < T) (hT58 : T < 2 ^ 58)
+    (hn60 : n ≤ 0x0555555555555555) {live lv' lv pb lv3 D : List Hole} {pB : Hole} (hnd' : lv'.Nodup)
+    (hperm' : lv'.Perm (pb ++ lv)) (hpbn : ∀ b ∈ pb, b ∉ lv) (hpb1 : ∀ b ∈ pb, x18 ≠ 0#64 ∧ b = pB)
+    (hpB : x18 ≠ 0#64 → pB ∈ pb)
+    (hperm : lv.Perm (D ++ (⟨rp.toNat, alignSize (48 * T)⟩ :: ⟨wp.toNat, alignSize (16 * T)⟩ :: lv3)))
+    (hDl : ∀ b ∈ D, b ∉ live) (hl3 : ∀ b ∈ live, b ∈ lv3)
+    (hlv3 : ∀ b ∈ lv3, b ∈ live ∨ 0 < n ∧ b = ⟨pp.toNat, alignSize (16 * n)⟩)
+    (hpp : 0 < n → (⟨pp.toNat, alignSize (16 * n)⟩ : Hole) ∉ live)
+    (hrbn : (⟨rp.toNat, alignSize (48 * T)⟩ : Hole) ∉ live) (hwbn : (⟨wp.toNat, alignSize (16 * T)⟩ : Hole) ∉ live)
+    (f128 : M.getMem (top + 18446744073709551488#64) = BitVec.ofNat 64 T)
+    (f512 : M.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 T)
+    (f520 : M.getMem (top + 18446744073709551096#64) = wp)
+    (f552 : M.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 n)
+    (f544 : M.getMem (top + 18446744073709551072#64) = pp) (b : Hole) :
+    b ∈ tailLv top M rp (BitVec.ofNat 64 (16 * T)) (D.foldl List.erase ((blkL x18 pB).foldl List.erase lv')) ↔
+      b ∈ live := by
+  have erw : rwBlk top M rp = ⟨rp.toNat, alignSize (48 * T)⟩ := by
+    unfold rwBlk; rw [f128]; congr 2
+    rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq,
+      Nat.shiftLeft_eq]
+    omega
+  have ewt : wtBlk top M (BitVec.ofNat 64 (16 * T)) = ⟨wp.toNat, alignSize (16 * T)⟩ := by
+    unfold wtBlk; rw [f520, BitVec.toNat_ofNat]; congr 2; omega
+  have ept : ptBlk top M = ⟨pp.toNat, alignSize (16 * n)⟩ := by
+    unfold ptBlk; rw [f544, f552]; congr 2
+    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
+    omega
+  have hT : BitVec.ofNat 64 T ≠ 0#64 := fun e => by
+    have := congrArg BitVec.toNat e; simp only [BitVec.toNat_ofNat] at this; omega
+  have hn : BitVec.ofNat 64 n ≠ 0#64 ↔ 0 < n := by
+    constructor
+    · intro h; rcases Nat.eq_zero_or_pos n with h0 | h0
+      · exact absurd (by rw [h0]) h
+      · exact h0
+    · intro h e; have := congrArg BitVec.toNat e; simp only [BitVec.toNat_ofNat] at this; omega
+  have nd1 := nodup_foldl_erase (L := blkL x18 pB) hnd'
+  have nd2 := nodup_foldl_erase (L := D) nd1
+  have nd3 := nodup_ers (w := M.getMem (top + 18446744073709551488#64)) (c := rwBlk top M rp) nd2
+  have nd4 := nodup_ers (w := M.getMem (top + 18446744073709551104#64))
+    (c := wtBlk top M (BitVec.ofNat 64 (16 * T))) nd3
+  have hbl : ∀ c, c ∉ blkL x18 pB ↔ (x18 ≠ 0#64 → c ≠ pB) := fun c => by
+    unfold blkL; split
+    · simp_all
+    · simp_all
+  unfold tailLv
+  rw [mem_ers_iff nd4, mem_ers_iff nd3, mem_ers_iff nd2, mem_foldl_erase_iff nd1, mem_foldl_erase_iff hnd', hbl,
+    f128, f512, f552, erw, ewt, ept, hn, hperm'.mem_iff, List.mem_append, hperm.mem_iff, List.mem_append,
+    List.mem_cons, List.mem_cons]
+  constructor
+  · rintro ⟨⟨⟨⟨⟨hb | hb, hbk⟩, hbD⟩, hr⟩, hw⟩, hp⟩
+    · obtain ⟨h1, h2⟩ := hpb1 b hb
+      exact absurd h2 (hbk h1)
+    · rcases hb with hb | hb | hb | hb
+      · exact absurd hb hbD
+      · exact absurd hb (hr hT)
+      · exact absurd hb (hw hT)
+      · rcases hlv3 b hb with h | ⟨h0, h⟩
+        · exact h
+        · exact absurd h (hp h0)
+  · intro hb
+    have hb3 := hl3 b hb
+    refine ⟨⟨⟨⟨⟨.inr (.inr (.inr (.inr hb3))), fun h0 e => ?_⟩, fun h => hDl b h hb⟩, fun _ e => hrbn (e ▸ hb)⟩,
+      fun _ e => hwbn (e ▸ hb)⟩, fun h0 e => hpp h0 (e ▸ hb)⟩
+    exact hpbn pB (hpB h0) (hperm.mem_iff.2 (List.mem_append_right _
+      (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (e ▸ hb3)))))
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
