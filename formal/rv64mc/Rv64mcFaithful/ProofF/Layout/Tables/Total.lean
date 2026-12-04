@@ -5,14 +5,14 @@
   theorems (`T1.lean` to `T32.lean`, `Step.lean`, `Ret.lean`) at `tablesCharges` and the budget `tablesBudget`
   (`Tables/Budget.lean`). The run's fixed facts `Fx` come from the entry's `HoldsTH` precondition (`fx_of_pre`), given
   the template, its link, the image's allocator and the constant arrays the code reads. At the faithful image
-  (`total_image`), the frozen callees' contracts are their image theorems; L2's and L3's seven contracts
-  (`CalleesL`) are not proved at the image yet and stay a hypothesis.
+  (`total_image`), the frozen callees' contracts and L2's and L3's (`CalleesL`) are their image theorems but
+  `flushes_keccak`'s closure 3, which stays a hypothesis until its image theorem lands.
 
   ## Main results
 
   * `fx_of_pre`: `Fx` from the entry's precondition
   * `total_of`: `TablesC` over any program holding the template (`total` is `Parts.lean`'s charge sum)
-  * `total_image`: `TablesC` at the faithful image, from `CalleesL` at its link
+  * `total_image`: `TablesC` at the faithful image
 -/
 
 import Rv64mcFaithful.ProofF.Layout.Tables.Budget
@@ -63,6 +63,8 @@ import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitImage
 import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
 import Rv64mcFaithful.ProofF.Alloc.Halt
 import Rv64mc.GenF.Link.Verifier.Layout
+import Rv64mcFaithful.ProofF.Layout.FlushesArith.Total
+import Rv64mcFaithful.ProofF.Layout.Flushes.BytecodeImage
 
 namespace Rv64mc.ProofF.Layout.Tables
 
@@ -121,14 +123,15 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
 open MachineChecked.RiscV.Lift GenF.Verifier.Layout.Tables in
 /-- **`tables` of the faithful image is total** (`TablesC`), on the image's allocator, for every `need` at least its
 generated stack need, given its constant arrays, `keccak_f`'s tables and the masks of `clmul` and `E::pow` in the
-static data, an 8-aligned stack limit (`keccak_f`'s), and L2's and L3's seven contracts at the image's link. -/
+static data, an 8-aligned stack limit (`keccak_f`'s), and closure 3's contract at the image's link. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : TablesData env)
     (hK : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hd' : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data) {need : Nat}
-    (hn : GenF.Needs.Verifier.Layout.Tables ≤ need) (hCL : CalleesL env (liftProg GenF.fns) link need) :
+    (hn : GenF.Needs.Verifier.Layout.Tables ≤ need)
+    (hC3 : ∃ n, Closure3C env (liftProg GenF.fns) link.closure3.idx n ∧ 0x600 + n ≤ need) :
     TablesC env (liftProg GenF.fns) GenF.Idx.Verifier.Layout.Tables need := by
-  obtain ⟨dOM, dK, d7, dV3, d5, d6, d7'⟩ := hdata
+  obtain ⟨dOM, dK, d7, dV3, d5, d6, d7', dVA, dVB, hdc⟩ := hdata
   have h3 : 3072 ≤ need := hn
   have hC : Callees env (liftProg GenF.fns) link need :=
     { col := ⟨_, Col.total_image env hae le_rfl hd hd', by unfold GenF.Needs.Verifier.Layout.Col; omega⟩
@@ -141,6 +144,20 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : Tab
       aff := Alloc.AllocateFirstFit.total_image env
       dealloc := ⟨80, Alloc.Deallocate.total_image env le_rfl, by omega⟩
       halt := Alloc.Halt.halt_image env }
+  have hCL : CalleesL env (liftProg GenF.fns) link need :=
+    { stateDerived := ⟨_, StateDerived.total_image env hae le_rfl hd hd',
+        by unfold GenF.Needs.Verifier.Layout.Flushes.StateDerived; omega⟩
+      bytecode := ⟨_, Flushes.Bytecode.total_image env hae le_rfl hd hd' hdc,
+        by unfold GenF.Needs.Verifier.Layout.Flushes.Bytecode; omega⟩
+      counted := ⟨_, Counted.total_image env hae le_rfl hd hd' hdc,
+        by unfold GenF.Needs.Verifier.Layout.Flushes.Counted; omega⟩
+      memory := ⟨_, Flushes.Memory.total_image env hae le_rfl hd hd' hdc,
+        by unfold GenF.Needs.Verifier.Layout.Flushes.Memory; omega⟩
+      memoryCols := ⟨_, Flushes.MemoryCols.total_image env hae le_rfl hd hd' hdc,
+        by unfold GenF.Needs.Verifier.Layout.Flushes.MemoryCols; omega⟩
+      closure3 := hC3
+      flushesArith := ⟨_, FlushesArith.total_image env hae dVA dVB hd hd' hdc le_rfl,
+        by unfold GenF.Needs.Verifier.Layout.FlushesArith; omega⟩ }
   exact total_of tmpl_eq wf hae (wf_d_ALLOCATOR.trans rfl) (by rw [wf_d_c32_b0e6f25f]; exact dOM)
     (by rw [wf_d_c16_fd223b85]; exact dK) (by rw [wf_d_c8_aae89fc0]; exact d7)
     (by rw [wf_d_c16_5ec0616d]; exact dV3) (by rw [wf_d_c8_f13ee6ed]; exact d5)
