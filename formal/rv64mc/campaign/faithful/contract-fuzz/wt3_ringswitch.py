@@ -218,7 +218,7 @@ def put_transcript(tr, q, kind):
             tt = copy.deepcopy(t)
             try:
                 if t2.grind_ref(E, tt, 13) == 'ok': return True
-            except t2.Panic:  # the `Proof` laid over the ground tag (`Pre` fails)
+            except (t2.Panic, IndexError):  # the `Proof` laid over the ground tag or the transcript (`Pre` fails)
                 return False
         return False
     return True
