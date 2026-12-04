@@ -174,7 +174,8 @@ theorem c3_of {X : Ctx} {cfg : Model.WhirConfigRust} {sc : List E} {ℓ : Nat} {
     {t' : Model.TState} {r r' : Reg → Word} {M M2 : MachineState} {bV bS bR bF bA bG lv : List Hole} {g g' : LHeap}
     {q : Nat} (hlo : X.env.stackLimit.toNat + 0x380 ≤ (X.regs .x2).toNat) (hae : X.env.alloc = AllocEnv.image)
     (hP : VsoPre X.env X.t X.bs X.d X.cs X.cb X.live X.τ X.regs X.m) (hOk : LvOk X cfg ℓ)
-    (hV : VFr X cfg sc r M bV bS bR bF) (hLc : LcAt X M ℓ s.alphas s.glued s.currentRoot bA bG) (hTr : Tr X M t')
+    (hG : ∀ g ∈ s.glued, g.foldStart ≤ s.alphas.length) (hV : VFr X cfg sc r M bV bS bR bF)
+    (hLc : LcAt X M ℓ s.alphas s.glued s.currentRoot bA bG) (hTr : Tr X M t')
     (hAt : AllocAt X.env.alloc M g lv) (hperm : lv.Perm (bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ [] ++ X.live))
     (hfr : ∀ b ∈ bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ [], b ∉ X.live)
     (hN : AllocNew X.env g lv (X.τ + prefixP X.logN cfg X.cs ℓ) (32 * foldOf cfg ℓ) 8 q g' M2)
@@ -203,7 +204,8 @@ theorem c3_of {X : Ctx} {cfg : Model.WhirConfigRust} {sc : List E} {ℓ : Nat} {
   have h8 := le_alignSize (32 * foldOf cfg ℓ)
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, i12⟩ := imgFacts hae
   have hq64 : q < 2 ^ 64 := by omega
-  refine ⟨by omega, ⟨[⟨q, alignSize (32 * foldOf cfg ℓ)⟩], ⟨hOk, bV, bS, bR, bF, bA, bG, hV', hLc', ?_, hTr'⟩,
+  refine ⟨by omega, ⟨[⟨q, alignSize (32 * foldOf cfg ℓ)⟩],
+    ⟨hOk, hG, bV, bS, bR, bF, bA, bG, hV', hLc', ?_, hTr'⟩,
     ⟨⟨foldOf cfg ℓ, BitVec.ofNat 64 q, [⟨q, alignSize (32 * foldOf cfg ℓ)⟩], [], ?_, ?_, ?_, by simp, by omega,
       ?_, ?_, rfl, fun k hk => absurd hk (by simp), by simp⟩, w290⟩⟩, rfl,
     ⟨⟨w78, by rw [w80, hOk.2.2.1], wc0⟩, wa8, wc8⟩, hKp, hER, by simpa using r27, w178.trans w298.symm,
@@ -225,7 +227,7 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n need : Na
 set_option rv_sym.heap true in
 theorem a2_proof : A2Goal env p i L n need := by
   intro X Q ret top rest cfg sc ℓ s ⟨hXe, F, hE, hS⟩ k3 t' r M hC
-  obtain ⟨⟨hOk, bV, bS, bR, bF, bA, bG, hV, hLc, ⟨g, lv, hAt, hperm, hfr, hhi⟩, hTr⟩, hCf1, ⟨k23, k24, k25⟩,
+  obtain ⟨⟨hOk, hG, bV, bS, bR, bF, bA, bG, hV, hLc, ⟨g, lv, hAt, hperm, hfr, hhi⟩, hTr⟩, hCf1, ⟨k23, k24, k25⟩,
     ⟨e22, e20⟩, e27, e16, e10, e13, e14, e9, hRest⟩ := hC
   have hFr := hV.1
   have hp := F.hp
@@ -305,7 +307,7 @@ theorem a2_proof : A2Goal env p i L n need := by
       · exact hst 544 (by omega)
       · rw [BitVec.add_assoc]; exact hst 552 (by omega)
       · rw [BitVec.add_assoc]; exact hst 560 (by omega)
-    refine k3 t' _ _ (c3_of (q := q) (g' := g') (by rw [hXe, hx2]; omega) (by rw [hXe]; exact hae) hP hOk hV hLc
+    refine k3 t' _ _ (c3_of (q := q) (g' := g') (by rw [hXe, hx2]; omega) (by rw [hXe]; exact hae) hP hOk hG hV hLc
       hTr (by rw [hXe]; exact hAt) hperm hfr ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
       hRest)
     · rw [hXe]

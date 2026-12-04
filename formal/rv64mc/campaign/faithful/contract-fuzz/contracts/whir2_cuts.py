@@ -292,6 +292,7 @@ def vfr(cap, f, d):
 
 def lv(cap, f, d, l, alphas, glued, root, more, delta, t):
     need(d.get('cfg') is not None and l < len(d['cfg'][1]), 'LvOk')
+    need(all(g[1] <= len(alphas) for g in glued), 'Lv: a glued fold_start past |alphas|')
     own = vfr(cap, f, d) + lc(cap, f, l, alphas, glued, root) + more
     hp(cap, d, own, delta)
     tr(cap, f, t)
@@ -672,6 +673,7 @@ def fn(cap, f, d, words_owned, delta, t, wreg=None):
     esl(cap, 0x1d0, 0x1c8, lvd['claim4'], 'FN: claim')
     need(cap.peek(sp + 0x1e0) == 1 << (lvd['mu'] % 64), 'FN: 2^mu at 0x1e0')
     need(cap.x[8] == len(lvd['folded']), 'FN: x8 = |folded|')
+    need(len(lvd['folded']) == (1 << (lvd['mu'] % 64)) + lvd['f'], 'FN: |folded| = 2^mu + f')
     rp(cap)
     jcopy(cap)
     lvl(cap, lvd)
@@ -738,6 +740,8 @@ def term(cap, f, d, delta):
     esl(cap, 0x1c8, 0x1d8, lvd['claim15'], 'Term: claim')
     need(cap.x[18] == len(point), 'Term: x18 = |point|')
     need(cap.x[22] == lvd['mu'], 'Term: x22 = mu')
+    need(len(lvd['folded']) == (1 << (lvd['mu'] % 64)) + lvd['f'], 'Term: |folded| = 2^mu + f')
+    need(len(lvd['tail']) == lvd['mu'], 'Term: |tail| = mu')
     return l, lvd
 
 
@@ -776,8 +780,8 @@ def res(cap, f, d, w):
         need(w == M64, 'Res: not Ok where the Model is some')
         tr(cap, f, d['tN'])
     else:
-        need(w != M64, 'Res: Ok where the Model is none')
-        need(d['outcome'] == 'err', 'ResErr: an Err where the run panics (vsoFail)')
+        need(w != M64, 'ResErr: Ok where the Model is none')
+        need(d['outcome'] == 'err', 'ResNoFail: an Err where the run panics (vsoFail)')
 
 
 def blk_s(cap, c, q, sh):

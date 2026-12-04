@@ -38,7 +38,6 @@
 
   ## Main definitions
 
-  * `DeriveConfigEC`, `SampleQueriesEC` (named hypotheses)
   * `Fx`, `AtV`, `Stops`, `Rets`, `Entry`, `A1Goal` to `A19Goal`, `A19MleGoal`, `A21Goal`, `A22Goal`
 -/
 
@@ -60,30 +59,6 @@ open Rv64mc.ProofF.Alloc.AllocateFirstFit (AffSpecT)
 open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.GenF.Verifier.VerifyStackedOpening (Link tmpl)
 open LeanVM.Protocol.Verifier (FoldRound)
-
-/-! ## The callees' `Err` payloads (named hypotheses)
-
-Where `verify_stacked_opening` forwards a callee's `Err` as its own result, the word it returns is the callee's
-`Err.f0` payload, which must not be `Ok`'s niche. `NextScalarsC`, `MerkleC`, `SumcheckC` (track T, `wt4`),
-`ReadOodC` and `GluedEvalC` pin it (`ErrWordOk`); `DeriveConfigC` and `SampleQueriesC` (W1) do not yet. Until
-their owners add the conjunct, the goals take each as the contract with it (`…EC`, `Fx`'s `e…` fields): the contract
-verbatim, its `none` arm strengthened by `ErrWordOk` at the slot's `Err.f0`. -/
-
-/-- **`derive_config`'s contract with its `Err` payload pinned** (`DeriveConfigC` and `ErrWordOk`). -/
-def DeriveConfigEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ContractTH env p i need ConfigPre
-    (fun live own τ regs m r' m' live' => ConfigPost env live own τ regs m r' m' live' ∧
-      (Model.deriveConfigRust (regs .x11).toNat (regs .x12).toNat = none →
-        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.Err.f0)))
-    (SretOut GenF.Layouts.ResultWhirConfig.byteSize) configP configP
-
-/-- **`sample_queries`' contract with its `Err` payload pinned** (`SampleQueriesC` and `ErrWordOk`). -/
-def SampleQueriesEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ t, ContractTH env p i need (QueriesPre env t)
-    (fun live own τ regs m r' m' live' => QueriesPost t live own τ regs m r' m' live' ∧
-      ((Model.sampleQueriesRust (regs .x12) (regs .x13).toNat).run t = none →
-        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecU64.Err.f0)))
-    QueriesOut queriesP queriesP
 
 /-- **The program and its callees**: the function's template at `i`, its links, the image's allocator, every callee's
 contract (the map's section 7) at the one need `n`, and room for the frame (`0x380` bytes) and the deepest callee. -/
@@ -126,9 +101,6 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hH : HaltH env p L.halt.idx
-  /-- Named hypotheses (the `Err` payloads), until `DeriveConfigC` and `SampleQueriesC` pin them. -/
-  eCfg : DeriveConfigEC env p L.deriveConfig.idx n
-  eSq : SampleQueriesEC env p L.sampleQueries.idx n
   room : env.stackLimit.toNat + 0x380 + n ≤ top.toNat
   al : top.toNat % 16 = 0
   win : WindowsH env top m

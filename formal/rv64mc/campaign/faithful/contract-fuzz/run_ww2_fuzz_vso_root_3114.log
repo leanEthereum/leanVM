@@ -1,0 +1,23 @@
+fuzz_vso.py 100 3114 --kinds root --jobs 12 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words
+fuzz_vso.py 100 3114 --kinds root --jobs 12 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words
+cases by kind, end, Model outcome, Pre:
+      4  root | fault | Model None | Pre refused
+      5  root | halt 2 | Model None | Pre refused
+     11  root | ret Err 20 | Model None | Pre refused
+      1  root | ret Err 3 | Model None | Pre refused
+     14  root | ret Err 7 | Model None | Pre refused
+      4  root | ret Ok | Model None | Pre refused
+     32  root | ret Ok | Model ok | Pre held
+      5  root+root | fault | Model None | Pre refused
+      2  root+root | halt 2 | Model None | Pre refused
+      1  root+root | ret Err 20 | Model None | Pre refused
+      1  root+root | ret Err 20 | Model err | Pre held
+      3  root+root | ret Err 3 | Model None | Pre refused
+      4  root+root | ret Err 7 | Model None | Pre refused
+      5  root+root | ret Ok | Model None | Pre refused
+      8  root+root | ret Ok | Model ok | Pre held
+Pre refused (binds nothing), by perturbation: root after transcript 1, root before transcript 3, root heap block 2, root over claim block 11, root over claims slice 8, root over late stream 6, root over proof 8, root over proof block 8, root over transcript 9, root skipped 1, root touching the claims at end 2
+visits (Pre held): w2-c0 41, w2-c10 82, w2-c10a 82, w2-c11 41, w2-c12 41, w2-c13 1327, w2-c14 41, w2-c15 40, w2-c16 40, w2-c2 123, w2-c3 574, w2-c3a 574, w2-c3b 574, w2-c3c 574, w2-c4 123, w2-c5 82, w2-c6 82, w2-c7 6553, w2-c7a 6553, w2-c8 82, w2-c9 82, w2-d1 41, w2-d2 41, w2-d3 41, w2-m 41, w2-mle 40, w2-x 41, w2-xc 41, w2-xs 41
+labels without a cut (visits): 1961 1, 2039 41, 2049 41, 2050 41
+summary: 100 cases, 0 failures, mutations -
+rc=0

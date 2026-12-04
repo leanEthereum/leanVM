@@ -282,7 +282,9 @@ def carve(cap, a, size):
 def p_root(cap, rng):
     """The caller's root moved next to a region `VsoPre` keeps it apart from: on the stack beside the transcript, in a
     block in use carved from a hole touching a proof block or the claims (either side), in a fresh block; or over the
-    transcript, the `Proof`, the claims' slice, a claim's block or a proof block, which `VsoPre` must refuse."""
+    transcript, the `Proof`, the claims' slice, a claim's block or a proof block, which `VsoPre` must refuse. `over late
+    stream` is the targeted proof-block case: unchecked (so level 0's `merkle` does not compare the root it covers), the
+    root over the stream's last two scalars, read in the final level after level 0's C10a writes `a1`."""
     tr = cap.x[10]
     q, ptr, ln, off = proof_of(cap)
     root = [cap.peek(cap.x[11] + 8 * k) for k in range(4)]
@@ -290,7 +292,8 @@ def p_root(cap, rng):
     bs = whir2.proof_blocks(cap, q)
     cl = (cap.x[14], cap.live.get(cap.x[14], (80 * n,))[0])
     names = ['after transcript', 'before transcript', 'heap block', 'touching a proof block', 'touching the claims',
-             'over transcript', 'over proof', 'over claims slice', 'over claim block', 'over proof block']
+             'over transcript', 'over proof', 'over claims slice', 'over claim block', 'over proof block',
+             'over late stream']
     if os.environ.get('VSO_ROOT'):  # one placement only, e.g. `over transcript` for `w2-pre-root-apart`
         names = [os.environ['VSO_ROOT']]
     name = rng.choice(names)
@@ -305,6 +308,10 @@ def p_root(cap, rng):
         a = q + 8 * rng.randrange(-3, PROOF // 8)
     elif name == 'heap block':
         a = add_block(cap, 32)
+    elif name == 'over late stream':
+        a = ptr + 16 * (ln - 2) if ln >= off + 2 else None
+        if a is not None:
+            p_unchecked(cap, rng)
     elif name == 'over claims slice':
         a = cap.x[14] + 8 * rng.randrange(0, (80 * n - 32) // 8 + 1) if n else None
     elif name in ('over claim block', 'over proof block'):

@@ -9,8 +9,10 @@ This is the defence of W2's freeze. It covers four things. The first is `verify_
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Contract.lean` | `VsoOut` (41), `VsoPre` (51), `vsoRun` (77), `vsoFail` (89, the panic, round 2), `VsoPost` (101), the peak `vsoP` (162) and its terms (112 to 151), `VsoC` (173) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Tails.lean` | the Model's rests the cuts name, from `residualRest` (37) to `roundsRest` (132); `whirLevels_cons` (139, `rfl`); their panics (round 2), `Then` (149) to `levelsFail` (276) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Cuts.lean` | `Ctx` (49), `Rest` (94), `PRest` (99, round 2), the components (`Fr` 159 to `LvlAt` 312), the cuts `C0At` (320) to `C16At` (877), the exits `Res` (888) to `XAt` (956) |
-| `Rv64mcFaithful/ProofF/Whir/StackedOpening/Parts.lean` | the named hypotheses `DeriveConfigEC` and `SampleQueriesEC` (round 2; `MerkleEC`, `SumcheckEC` removed at the merge of faithful `3a02cf9178`), `Fx` (140), `AtV` (190), `Stops` (197), `Rets` (203), `Entry` (211), `Hyp` (218), `A1Goal` (222) to `A22Goal` (390), `A19MleGoal` (368) |
+| `Rv64mcFaithful/ProofF/Whir/StackedOpening/Parts.lean` | no named hypothesis (round 2's `…EC` four removed: two at the merge of faithful `3a02cf9178`, two in round 3), `Fx` (140), `AtV` (190), `Stops` (197), `Rets` (203), `Entry` (211), `Hyp` (218), `A1Goal` (222) to `A22Goal` (390), `A19MleGoal` (368) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/PA2.lean`, `Lemmas.lean` | `a2_proof : A2Goal` (the first part proved) and the lemmas the other parts will reuse (`lvParts_keep`, `hp_alloc`) |
+| `Rv64mcFaithful/ProofF/Whir/StackedOpening/FailNone.lean` | round 3: each callee panic is its Model's `none` (`nextScalar_none_of_fail` to `glued_none_of_fail`), the step a part takes to keep `PRest` where a callee returns |
+| `Rv64mcFaithful/ProofF/Whir/Contracts.lean`, `DeriveConfig/Entry.lean`, `SampleQueries/Entry.lean` | round 3: `ConfigPost`'s and `QueriesPost`'s `none` arms with `ErrWordOk`, proved at W1's `Err` exits |
 | `Rv64mcFaithful/ProofF/Shared/Repr/Result.lean` | `errVariants` (33), `ErrWordOk` (36), `ErrWordOk.ne_ok` (39), round 2 |
 | (`Pending.lean`, removed) | the verbatim copies of F's and T's statements (`KeptH`, `SlotH`, `SlotOut`, `StackWeightAtH`, `PowersC`, `MultilinearEvalEC` and the rest) were deleted when faithful `bed49be498` (F3) landed their owners' `def`s: each copy was checked identical to the landed one, normalising whitespace (`RingWeightOwnsH` differs only in naming T's `RingWeightAtH` as `Pending.RingWeightAtH`, F's copy of it). `Callees.lean`, `Contract.lean`, `Cuts.lean` and `Parts.lean` now name `Shared`'s and `Shared.Contracts`' `def`s directly |
 | `Rv64mcFaithful/ProofF/Whir/Callees.lean` | `NovelEvalPre` (74), `NovelEvalC` (85), `GluedWeightAtH` (98), `GluedEvalPre` (133), `GluedEvalC` (151), `Closure1Pre` (202), `Closure1C` (223) |
@@ -19,7 +21,7 @@ This is the defence of W2's freeze. It covers four things. The first is `verify_
 | `campaign/faithful/contract-fuzz/contracts/whir2_cuts.py` | the cuts' Python twins (`CUTS`), one function per Lean cut, conjunct by conjunct |
 | `campaign/faithful/contract-fuzz/liveness_arity.py`, `whir2_live.py` | the rule 17 liveness pass and its check against the cuts |
 
-Every module builds (`lake build Rv64mcFaithful.ProofF.Whir.StackedOpening.Parts`, which imports the rest, rc 0). There is no `sorry`, `axiom`, `native_decide`, `bv_decide` or `implemented_by`.
+Every module builds (`lake build Rv64mcFaithful`, rc 0, round 3). There is no `sorry`, `axiom`, `native_decide`, `bv_decide` or `implemented_by`.
 
 ## 2. The contract `VsoC`
 
@@ -270,7 +272,7 @@ The Lean statements were right: the goals use `XCAt` and `XSAt` only as A22's en
 
 ## 8. Open questions
 
-- The `Err` payload of `DeriveConfigC` and `SampleQueriesC` (W1): until their owner adds `ErrWordOk` to the `none` arm, VSO's goals take the strengthened contracts as named hypotheses (`Fx`'s `eCfg`, `eSq`; section 10, B2). `MerkleC` and `SumcheckC` carry it since faithful `3a02cf9178` (T4), merged here: `Fx`'s `eMk` and `eSc` are gone and the goals use `hMk`, `hSc`. The census there lists every contract concerned.
+- The `Err` payload: closed. `MerkleC` and `SumcheckC` carry `ErrWordOk` since faithful `3a02cf9178` (T4), merged here; `DeriveConfigC` and `SampleQueriesC` carry it since round 3 (section 11, Q4). `Fx` has no named hypothesis left. The census there lists every contract concerned.
 - `vsoFail → vsoRun = none` (a panic predicate holds only where the Model fails) is not proved: every callee `Fail` implies its own Model `none`, so it holds by construction, but nothing in the contract needs it. The caller (`walk`) will need `¬ vsoFail` on decodable input (`BoolVerdict`, rule 18), proved from the callees' unreachability lemmas (`not_vkFail`'s pattern for the grinds).
 - After the merge of W2 and B: one shared `Then` for `Tails.lean`'s and `wb2`'s `VerifyBusBalance/Defs.lean`'s (the coordinator's dedup note).
 - Whether the whole-function theorem wants `XS`'s `512 < n` as a cut conjunct (as now) or derived from the branch. The fixtures never reach `XS`.
@@ -318,7 +320,7 @@ The census (the payload stated as the bound `ErrWordOk`, an exact code optional,
 
 Contracts whose `Fail` is a Model `none` rather than a named panic predicate (M1's question), on every branch above: `DotStop` (`dotRust`), `EqEvalStop` (`eqEvalRust`), `FoldFail` (`foldRowRust`), `NovelEvalC` (`novelEvalRust`), `Closure1C` (`basisRust`), `LtFail` (`linearTransposeRust`, K), `SumLocal`'s (`atLocalRust`, K), and on `wb2` `Framework`'s (`frameworkRust`) and `VerifyBusBalance`'s (a composite of `eqAbove`, `dotRust` nones, B). Each is the Model of a Rust function that returns no `Result`, so its `none` is a panic and the predicate is exact. The allocator's stops (`Alloc/Hyps.lean`) are allocator failures. The only `Fail` that was a `Result`-returning function's Model `none` was VSO's own (M1). `wb2`'s `VerifyBusBalance/Defs.lean` has a `Then` combinator of the same shape as `Tails.lean`'s, in its own namespace: a candidate for one shared definition later.
 
-**M1, `vsoFail` is now the panic.** `Tails.lean` defines, beside each rest fragment, its panic: `Then m F k t := F t ∨ ∃ a t', m.run t = some (a, t') ∧ k a t'` (the step panics, or returns and the continuation panics), and `terminalFail`, `afterSumcheckFail`, `afterChecksFail`, `checksFail`, `afterMerkleFFail`, `finalBodyFail`, `glueFail`, `afterReadsFail`, `nonFinalBodyFail`, `afterRoundsFail`, `roundFail`, `roundsFail`, `levelsFail`, each following its fragment step by step. A step's panic is its callee's contract stop: `nextScalarsFail` (`next_scalars`, `commit`'s two halves), `grindFail`, `readOodFail`, `sumcheckFail`, `gluedFail`, and the Model `none` of `fold_row`, `novel_eval` and closure 1 (functions without a `Result`). An `Err` (`require`, `derive_config`, `Subspace::new`, `sample_queries`, `merkle`, a check's mismatch, `multilinear_eval`, `WhirNoTerminalLevel`) has no panic; `sample` never fails. A non-final level's fragments take the next level's panic as `next`, so `levelsFail` is structural over the pairs. `vsoFail t d cs regs` is `cs.length ≤ 512 ∧ ∃ c t₁, sample … ∧ (dot's none ∨ levelsFail … 0 pairs ⟨target, [], [], d⟩ t₁)` (`dot` of equal lengths never fails, but it is the one panic site before the levels). `VsoPost`'s `none` arm is `a0 ≠ Ok ∧ ¬ vsoFail`, so `Post → ¬ Fail` (WFcommon section 3). `ResErr` is `w ≠ Ok → X.run = none ∧ ¬ vsoFail`, and every cut with a `Rest X k t'` gains `PRest X P t' := vsoFail X.t X.d X.cs X.regs ↔ P t'`, `P` the panic of the same fragment from `t'` (wrappers `levelFail`, `nextOf`, `roundsFailOf`, `afterRoundsFailOf`, `batchedRestFail`, `afterMerkleFailOf`; C13's and C15's inline, C16's `False`). A part keeps `PRest` by unfolding one `Then` per step: where the step returns, its callee's `¬ Fail` (the contract's `Post → ¬ Fail`) drops the left disjunct. At a stop site, the callee's `Fail` and `PRest` give `vsoFail`; at an `Err` exit, the callee's `¬ Fail` and `PRest` give `¬ vsoFail`. These are `BoolVerdict`-only (rule 18): `PRest` is its own conjunct, and no `Ok`-path conclusion reads it. A2 shows the cost: `prest_round0` (three lines: `levelFail` at the head is `roundsFailOf` at round 0 by `drop_pairs`).
+**M1, `vsoFail` is now the panic.** `Tails.lean` defines, beside each rest fragment, its panic: `Then m F k t := F t ∨ ∃ a t', m.run t = some (a, t') ∧ k a t'` (the step panics, or returns and the continuation panics), and `terminalFail`, `afterSumcheckFail`, `afterChecksFail`, `checksFail`, `afterMerkleFFail`, `finalBodyFail`, `glueFail`, `afterReadsFail`, `nonFinalBodyFail`, `afterRoundsFail`, `roundFail`, `roundsFail`, `levelsFail`, each following its fragment step by step. A step's panic is its callee's contract stop: `nextScalarsFail` (`next_scalars`, `commit`'s two halves), `grindFail`, `readOodFail`, `sumcheckFail`, `gluedFail`, and the Model `none` of `fold_row`, `novel_eval` and closure 1 (functions without a `Result`). An `Err` (`require`, `derive_config`, `sample_queries`, `merkle`, a check's mismatch, `multilinear_eval`, `WhirNoTerminalLevel`) has no panic; `sample` and `Subspace::new` never fail (round 3, m9). A non-final level's fragments take the next level's panic as `next`, so `levelsFail` is structural over the pairs. `vsoFail t d cs regs` is `cs.length ≤ 512 ∧ ∃ c t₁, sample … ∧ (dot's none ∨ levelsFail … 0 pairs ⟨target, [], [], d⟩ t₁)` (`dot` of equal lengths never fails, but it is the one panic site before the levels). `VsoPost`'s `none` arm is `a0 ≠ Ok ∧ ¬ vsoFail`, so `Post → ¬ Fail` (WFcommon section 3). `ResErr` was `w ≠ Ok → X.run = none ∧ ¬ vsoFail` (split in round 3, m11), and every cut with a `Rest X k t'` gains `PRest X P t' := vsoFail X.t X.d X.cs X.regs ↔ P t'`, `P` the panic of the same fragment from `t'` (wrappers `levelFail`, `nextOf`, `roundsFailOf`, `afterRoundsFailOf`, `batchedRestFail`, `afterMerkleFailOf`; C13's and C15's inline, C16's `False`). A part keeps `PRest` by unfolding one `Then` per step: where the step returns, the callee's Model lemma `Fail t → run t = none` (`FailNone.lean`, round 3; the review's m10: the contracts' `some` arms state no `¬ Fail`) drops the left disjunct. At a stop site, the callee's `Fail` and `PRest` give `vsoFail`; at an `Err` exit, the callee's `¬ Fail` and `PRest` give `¬ vsoFail`. These are `BoolVerdict`-only (rule 18): `PRest` is its own conjunct, and no `Ok`-path conclusion reads it. A2 shows the cost: `prest_round0` (three lines: `levelFail` at the head is `roundsFailOf` at round 0 by `drop_pairs`).
 
 The twin: `vso_ref` raises `Panic` exactly at these sites (it raised `NoneM` at `dot`, the checks' `fold_row`/`novel_eval` nones, closure 1, a glued `Ood` length mismatch, and the batched queries' nones before), `VsoC`'s stop allows a halt only on `panic`, its post refuses a return on `panic`, and `res` checks `ResErr`'s `¬ vsoFail` (an `Err` word only on `err`). `PRest` has no separate twin check: the twin's run is one Model run, so at a reached cut the rest's panic is the run's.
 
@@ -329,13 +331,46 @@ The twin: `vso_ref` raises `Panic` exactly at these sites (it raised `NoneM` at 
 **Rule 17, against the Lean.** `whir2_live.py` counts a live word as stated when the cut's Lean predicate states it: L's `liveness.mentions` (`r .xN`, `getMem (X.at_ 0xOFF)`, a structural predicate at a slot, with spans for `SubspaceAtH` 6, `VecAtH`, `PVecAtH`, `KVecAtH`, `U64VecAtH` 3), or the register (`r .xN`, `EReg r .xA .xB`, `.rg .xN`, `some .xN`, `r = X.regs`) or the slot's offset (`0xOFF`, `blkS M X.sp A B`) in the text of the predicate and of every definition it names, transitively, over `Cuts.lean` and the drop chain's `Chain.lean`, `Defs.lean`, `Region.lean`. A word dead on purpose is reported as such first, since an existential's binding (`Mid`'s `r .x8 = v8`) reads as a mention. The twin's recorded reads are the cross-check: a line per cut lists the words the Lean states and the twin never read there (B1's shape) and the words the twin read and the Lean does not state.
 
 **Evidence.** From `contract-fuzz`, with the twin above (seed 3106 onwards, the six fixtures of 3104 unless said):
-- `run_ww2_fuzz_vso_3106.log` (`W2STATED=$S/ww2r3/stated/st fuzz_vso.py 720 3106 --jobs 24`): `summary: 720 cases, 0 failures`. With room: 78 halts at 2078 and 100 in a callee, every one a panic of `vsoFail` (the twin allows a halt only there); `D1` 248 visits, now against the register form; 1964 51 visits; 1503 and 1996 still unvisited (dead, section 7).
+- `run_ww2_fuzz_vso_3106.log` (`W2STATED=$S/ww2r3/stated/st fuzz_vso.py 720 3106 --jobs 24`): `summary: 720 cases, 0 failures`. 78 halts at 2078 and 100 in a callee. The 78 are the inlined allocation failure's `halt` (from 34, 159, 203; the map's R25), reached by the `full` and `noroom` kinds, some with the Model `ok`: `¬ Room` stops, not panics (corrected in round 3, review m8). The 100 callee halts (closure 1's `eq_eval` on `claimlen`) are the panics of `vsoFail`; `D1` 248 visits, now against the register form; 1964 51 visits; 1503 and 1996 still unvisited (dead, section 7).
 - `run_ww2_live_3106.log` (`whir2_live.py $S/ww2r3/stated/st`, rule 17 against the Lean): `result: every live word stated or dead on purpose`, `rc=0`, and no cross-check line (no word the Lean states that the twin never read, none the reverse).
 - `run_ww2_fuzz_vso_root_3107.log` (`--kinds root`, 100 cases, four fixtures): 0 failures; `Pre` refused the new placements every time (`over claim block` 7, `over claims slice` 14, `over proof block` 10).
 - The mutations, 100 cases each, `--kinds root` mixing every placement (`…_3108.log`): `rv-pre-root-cb` 8 failures, `w2-pre-root-apart` 9, `rv-pre-root-slice` 0, `rv-pre-root-pb` 0; `w2-stop-nofail` (`--kinds claimlen`) 100 of 100, `w2-xs-tag` (`--kinds xs`) 100 of 100.
 - Targeted, `VSO_ROOT` fixed to the mutation's placement, 40 cases (`…_3109.log`): `rv-pre-root-cb` 40 of 40 caught (`C15At: w0 in x19, x20`: the next roots overwrite the claim's point before closure 1 reads it, as the review found); `rv-pre-root-slice` 0 of 9 bound (31 refused by `StackClaimsSliceH`, the root's words garbling a claim's header); `rv-pre-root-pb` 0 of 39 bound.
 
 So no run shows the slice's or the proof blocks' apartness from the root needed: on these fixtures nothing the code read after writing `a1` (at C10a and at the end) lay under the root's 32 bytes; I have not traced which words those placements covered. Both stay in `VsoPre`: the frame argument of the parts after C10a needs every region read later apart from `a1`, and a proof may well read them; they are listed as untested by mutation.
+
+## 11. Round 3: the round-2 review's findings and the fixes
+
+The round-2 review (`review-ww2-statements.md`, "Round 2") found every round-1 item fixed and `vsoFail` exact, and two goals false for want of a ghost length the code bounds-checks (B3, B4). This round fixes them with M3 (closed by the merge `373fe0ce8f`), Q3, Q4 and the minors m8 to m11, in one commit.
+
+**B3, `fold_start` bounded.** `Lv` gains `∀ g ∈ glued, g.foldStart ≤ alphas.length`, right after `LvOk`. Labels 1905 and 1906 compare `|point|` (`x18 = |al ++ tail|`, `Term`) with a claim's `fold_start` and branch to `sliceIndexFail` (2086) when it is larger; with the conjunct, `fold_start ≤ |al| ≤ |al ++ tail|` refutes the branch, so A18 holds on every state its cut admits. It is true at every cut: level 0's head has `glued = []`; C9 and C10 push claims with `fold_start = |al|` (`glued'`); `alphas` only grows. Twin: `lv` checks it at every cut (`Lv: a glued fold_start past |alphas|`). PA2 threads it through unchanged (`c3_of` takes it as `hG`: round 0 keeps `s.alphas` and `s.glued`).
+
+**B4, `|folded|` and `|tail|` pinned.** `FN` gains `F.folded.length = 2 ^ ((X.logN - al.length) % 64) + foldOf cfg ℓ`, which A15 has from `NextScalarsC` (the count `finalBody` reads); `Term` gains the same and `tail.length = X.logN - al.length`, which A17 has from `sumcheck` over `replicate μ none`. The review asked for the `folded` fact in `FN` only, but A19 starts at C16, whose predicate is `Term` (no `FN`), and its 1930 test reads `x8 = |folded|` (`FoAt`), so `Term` carries it as well, from C14's `FN` through A17 and A18, which do not touch `folded`. With both, `&folded[..1 << μ]` (1930 to 2110) is in bounds and `multilinear_eval (folded.take 2^μ) tail` is `some` (lengths `2^μ` and `μ`), so 1941 to 1943 (the forwarded tag-only `Err` word) is dead, as the review's alternative (an `ErrWordOk` in F's `MultilinearEvalEC`) would not have needed. Twins: `fn` and `term` check them (`FN: |folded| = 2^mu + f`, `Term: |folded| = 2^mu + f`, `Term: |tail| = mu`). The review's sweep of the other refuted panic stubs (2054 to 2072, 2080, 2092, 2098, 2104, 2117, 2123) needs no new conjunct.
+
+**M3.** Closed by the merge of faithful `3a02cf9178` (`373fe0ce8f`): `NextScalarsC` pins `StreamExhausted` at `Err.f0`, and `MerkleC`, `SumcheckC` carry `ErrWordOk`, so `Fx`'s `eMk`, `eSc` went.
+
+**Q4, `DeriveConfigC` and `SampleQueriesC` carry `ErrWordOk`.** `ConfigPost`'s and `QueriesPost`'s `none` arms gain `ErrWordOk` at `Err.f0` (offset 8), in the policy form (the bound only). W1's proofs discharge it at their one `Err` exit each: `DeriveConfig.err_fin` (`WhirShape`, 16) and `SampleQueries.err_post` (`NotPowerOfTwo`, 1), each two lines (`getMem_setMem_eq`, `decide`); the `some` exits are unchanged. `Fx`'s `eCfg`, `eSq` and the `…EC` definitions are gone: VSO takes the contracts directly, and `Parts.lean` has no named hypothesis left. Twins: `whir.py`'s `DeriveConfigC` and `SampleQueriesC` posts check the word on `Err`, and the mutation `config-err-word` (the bound taken 30 lower, so any word but 0 fails) is caught on every `Err` return.
+
+**Q3, the root's apartness.** Both conjuncts stay (needed to frame `TranscriptAtH` and `StackClaimsSliceH` across the write at `a1` from C10a on; `walk` supplies them, its root a copy in its own frame).
+- Proof blocks: `p_root` gains `over late stream`, the review's targeted state: unchecked (so level 0's `merkle` compares no root), the root over the stream's last two scalars, read in the final level after level 0's C10a. `VsoPre` must refuse it; the mutation `rv-pre-root-pb` admits it, and the run then reads the rewritten scalars.
+- The claims' slice cannot show in a run. A root over the slice must still let `StackClaimsSliceH` hold at entry, so it may cover only bytes the slice states the root's value for: over a claim's header it would have to equal the bytes it covers (31 of the 40 targeted placements at 3109 broke a header and `StackClaimsSliceH` refused them), and what is left is a claim's value and padding at `+64`, read once at entry, before C10a's first write. The conjunct is needed by the proof, not by any run: closure 1's `Pre` at the terminal asks `StackClaimsSliceH` of the current memory, and the parts frame it across every write at `a1`.
+
+**m8.** Section 10's evidence line is corrected: the 78 halts at 2078 are `¬ Room` stops (the inlined allocation failure's `halt`, reached by `full` and `noroom`, some with the Model `ok`), and only the 100 callee halts are `vsoFail` panics.
+
+**m9.** `Tails.lean`'s header and `afterRoundsFail`'s doc say that `Subspace::new` never fails (`subspaceRootsLoop_isSome`), so the `none => False` arm is dead; section 10's list of `Err`s no longer names it.
+
+**m10, a callee's panic is its Model's `none`.** `FailNone.lean` proves `nextScalar_none_of_fail`, `nextScalars_none_of_fail`, `grindCheck_none_of_fail`, `readOod_none_of_fail`, `roundPoly_none_of_fail`, `sumcheck_none_of_fail` and `glued_none_of_fail` (`F t → m.run t = none`; `gluedFail g x → g.evaluate x = none`), each from `absorb`'s assertion on a ground challenge (`TranscriptStep.run_grounded`, `absorb` with `ground = some _`) or `eqEvalRust`'s length test. A part that keeps `PRest` across a step that returned uses the contrapositive to drop `Then`'s left disjunct. Section 10's sentence that said the contracts gave `¬ Fail` on return is corrected.
+
+**m11, rule 18.** `ResErr` is now `w ≠ Ok → X.run = none` (`CompleteVerdict`'s) and the new `ResNoFail` is `w ≠ Ok → ¬ vsoFail` (`BoolVerdict`'s); `Res := ResOk ∧ ResErr ∧ ResNoFail`. Each part's `PRest` step goes in a named `prest_*` lemma (A2's `prest_round0`), and each stop site's `vsoFail` in a named lemma from the callee's `Fail` and `PRest`; `status.md` row 75 says so. The twin's `res` reports the two halves under their names.
+
+**Evidence.** From `contract-fuzz`, the six fixtures of 3104 unless said (four for the root runs):
+- `run_ww2_fuzz_vso_3113.log` (`W2STATED=$S/ww3/stated/st fuzz_vso.py 720 3113 --jobs 16`): `summary: 720 cases, 0 failures`. The new conjuncts are checked at every visit: `Lv`'s `fold_start` bound at every cut (C2 1096, C3 4932, C10 621, C12 259, C13 5077, C14 199, C15 97, C16 97 visits, among others), `FN`'s `|folded|` at C12 to C14, `Term`'s `|folded|` and `|tail|` at C15 and C16. Halts: 73 at 2078 (`¬ Room` stops) and 82 in a callee (`vsoFail`).
+- `run_ww2_live_3113.log` (`whir2_live.py $S/ww3/stated/st`): `result: every live word stated or dead on purpose`, `rc=0`, no cross-check line.
+- `run_ww2_fuzz_vso_root_3114.log` (`--kinds root`, 100 cases, every placement): 0 failures; `VsoPre` refused every placement over a region (`over late stream` 6 of them).
+- `run_ww2_fuzz_vso_late_3115.log` (`VSO_ROOT='over late stream'`, 40 cases): 0 failures; `VsoPre` refused all 40.
+- `run_ww2_fuzz_vso_mut_rv-pre-root-pb_3115.log` (the same 40 states, `--mutate rv-pre-root-pb`): `40 failures` of 40. Each run returns `Ok`, and `Tr` fails at `D1` to `D3` and at `VsoC`'s post with `Tr: sponge`: the final level read the scalars that C10a's write at `a1` had replaced, so the transcript's sponge is not the Model's. The proof-block conjunct is now shown needed by mutation.
+- W1's contracts with `ErrWordOk` (`fuzz_whir.py`): `run_ww2_fuzz_whir_config_3111.log` (`config 3000 3111`) 3000 cases, 0 failures, 2445 `Err` returns; `run_ww2_fuzz_whir_queries_3111.log` (`queries 3000 3111`) 3000 cases, 0 failures, 805 `Err` returns. With `--mutate config-err-word` (600 cases, seed 3112): `DeriveConfigC` 504 failures, `SampleQueriesC` 129 failures, every `Err` return caught.
+- `lake build Rv64mcFaithful` rc 0 (W1's `DeriveConfig`, `SampleQueries` and their images, `FailNone`, `Parts`, `PA2`; `FailNone`'s and `a2_proof`'s axiom pins pass).
 
 ## Appendix: the statements, verbatim
 
@@ -589,7 +624,7 @@ def nonFinalBodyFail (next : WhirLocals → TState → Prop) (config : WhirConfi
   afterReadsFail next level s claim alphas rounds mu subspace nextRoot high ood.1 ood.2 queries lambda queryWeights
     words
 
-/-- `afterRounds`' panic: none at `Subspace::new` (an `Err`), then the branch's. -/
+/-- `afterRounds`' panic: the branch's (`Subspace::new` never fails, so its `none` arm is dead). -/
 def afterRoundsFail (logN : Nat) (config : WhirConfigRust) (basis : List E → Option E)
     (level foldCount levelRate : Nat) (next : WhirLocals → TState → Prop) (s : WhirLocals) (claim : E)
     (alphas : List E) (rounds : List FoldRound) : TState → Prop :=
@@ -1305,13 +1340,15 @@ def C0At (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
 
 /-! ## A level's head and its rounds -/
 
-/-- **What every cut of level `ℓ` keeps**: `VFr`, the config's shape, the level's locals, `Cf1` (unless at level 0's
-head), the blocks `own` (the function's: `values`, `scales`, the config's, `alphas`', `glued`'s and the level's
+/-- **What every cut of level `ℓ` keeps**: `VFr`, the config's shape, every glued claim's `fold_start` at most
+`|alphas|` (so `&point[fold_start..]` at labels 1905, 1906 is in bounds), the level's locals, `Cf1` (unless at level
+0's head), the blocks `own` (the function's: `values`, `scales`, the config's, `alphas`', `glued`'s and the level's
 `more`) in use and the top at most `τ + δ`, the transcript at `t'`. -/
 def Lv (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (alphas : List E)
     (glued : List Model.GluedClaimRust) (root : List (BitVec 8)) (more : List Hole) (δ : Nat) (t' : Model.TState)
     (r : Reg → Word) (M : MachineState) : Prop :=
-  LvOk X cfg ℓ ∧ ∃ bV bS bR bF bA bG, VFr X cfg sc r M bV bS bR bF ∧ LcAt X M ℓ alphas glued root bA bG ∧
+  LvOk X cfg ℓ ∧ (∀ g ∈ glued, g.foldStart ≤ alphas.length) ∧
+    ∃ bV bS bR bF bA bG, VFr X cfg sc r M bV bS bR bF ∧ LcAt X M ℓ alphas glued root bA bG ∧
     Hp X M (bV ++ bS ++ bR ++ bF ++ bA ++ bG ++ more) δ ∧ Tr X M t'
 
 /-- **C2, level `ℓ`'s head** (label 147): the locals `s`, the claim in `x22`, `x20`; `x27 = f`, `x16 = r`,
@@ -1736,8 +1773,8 @@ def FoAt (X : Ctx) (r : Reg → Word) (M : MachineState) (folded : List E) (bFo 
 
 /-- **What C12 to C14 keep**: the final level after its rounds and `Subspace::new`; `folded` (`FoAt`), the queries
 at `x26` (capacity their count), the words (capacity in `0x1e8`, pointer in `0x1c0` or at C12 and C14 in `x20`, each
-a slice into a proof block) where owned, owning `bFo`, `bQ`, `bWd`; `RF`, the claim in `0x1d0`, `0x1c8`, `2^μ` in
-`0x1e0`, `RpAt`, `JAt`, `LvlAt`. -/
+a slice into a proof block) where owned, owning `bFo`, `bQ`, `bWd`; `|folded| = 2^μ + f` (`next_scalars`' count);
+`RF`, the claim in `0x1d0`, `0x1c8`, `2^μ` in `0x1e0`, `RpAt`, `JAt`, `LvlAt`. -/
 def FN (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (c : E)
     (al : List E) (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) (wordsOwned : Bool)
     (wp : Option Reg) (δ : Nat) (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -1749,7 +1786,8 @@ def FN (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Mod
       (wordsOwned = false ∨ ∃ cap, M.getMem (X.at_ 0x1e8) = BitVec.ofNat 64 cap ∧
         BodyAtH GenF.Layouts.SliceE.byteSize (KSliceAtH X.bs) M cap
           (wp.elim (M.getMem (X.at_ 0x1c0)) r) F.words bWd)) ∧
-    rs.length = foldOf cfg ℓ ∧ RF X cfg ℓ M ∧ ESl X M 0x1d0 0x1c8 c ∧
+    rs.length = foldOf cfg ℓ ∧ F.folded.length = 2 ^ ((X.logN - al.length) % 64) + foldOf cfg ℓ ∧ RF X cfg ℓ M ∧
+    ESl X M 0x1d0 0x1c8 c ∧
     M.getMem (X.at_ 0x1e0) = BitVec.ofNat 64 (2 ^ ((X.logN - al.length) % 64)) ∧ RpAt X M ∧ JAt X M ∧
     LvlAt X M al (some (foldOf cfg ℓ)) (X.logN - al.length)
 
@@ -1823,8 +1861,9 @@ def c15P (X : Ctx) (cfg : Model.WhirConfigRust) (ℓ : Nat) (al : List E) : Nat 
 /-- **What C15 and C16 keep**: after `sumcheck` (`tail`, the claim `c'` in `0x1c8`, `0x1d8`), checked (`1` in
 `0x1b8`); the level's locals with the rounds, the subspace, `folded` (`FoAt`), the queries (pointer in `0x1d0`,
 capacity their count in `x27`), the point `alphas ++ tail` at `0x2a8` (its pointer also in `x9`, its length in `x18`)
-and `tail` (pointer in `0xc8`, length in `0x68`, capacity `μ`) owned; `2^μ` in `0x1e0`, `8 (μ + 1)` in `0x40`, `μ` in
-`x22`, `RpAt`, `JAt`. -/
+and `tail` (pointer in `0xc8`, length in `0x68`, capacity `μ`) owned; `|folded| = 2^μ + f` and `|tail| = μ` (so
+`&folded[..1 << μ]` at 1930 is in bounds and `multilinear_eval` at 1937 returns `Ok`); `2^μ` in `0x1e0`, `8 (μ + 1)`
+in `0x40`, `μ` in `x22`, `RpAt`, `JAt`. -/
 def Term (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : Model.WhirLocals) (al : List E)
     (rs : List FoldRound) (sub : Model.SubspaceRust) (F : FReads) (tail : List E) (c' : E) (δ : Nat)
     (t' : Model.TState) (r : Reg → Word) (M : MachineState) : Prop :=
@@ -1837,6 +1876,7 @@ def Term (X : Ctx) (cfg : Model.WhirConfigRust) (sc : List E) (ℓ : Nat) (s : M
       BodyAtH GenF.Layouts.E.byteSize EEl M (X.logN - al.length) (M.getMem (X.at_ 0xc8)) tail bTl) ∧
     r .x27 = BitVec.ofNat 64 F.queries.length ∧ r .x9 = M.getMem (X.at_ 0x2b0) ∧
     r .x18 = BitVec.ofNat 64 (al ++ tail).length ∧ M.getMem (X.at_ 0x68) = BitVec.ofNat 64 tail.length ∧
+    F.folded.length = 2 ^ ((X.logN - al.length) % 64) + foldOf cfg ℓ ∧ tail.length = X.logN - al.length ∧
     ESl X M 0x1c8 0x1d8 c' ∧ M.getMem (X.at_ 0x1b8) = 1#64 ∧
     M.getMem (X.at_ 0x1e0) = BitVec.ofNat 64 (2 ^ ((X.logN - al.length) % 64)) ∧
     M.getMem (X.at_ 0x40) = BitVec.ofNat 64 (8 * (X.logN - al.length + 1)) ∧
@@ -1870,15 +1910,20 @@ transcript at its final state. -/
 def ResOk (X : Ctx) (w : Word) (M : MachineState) : Prop :=
   w = BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → ∃ t', X.run = some ((), t') ∧ Tr X M t'
 
-/-- **The result word's `Err` side** (WFcommon rule 18: only `CompleteVerdict` and `BoolVerdict` need it): another
-word only where the Model is `none` and the run does not panic. -/
+/-- **The result word's `Err` side, the Model** (WFcommon rule 18: only `CompleteVerdict` needs it): another word
+only where the Model is `none`. -/
 def ResErr (X : Ctx) (w : Word) : Prop :=
-  w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → X.run = none ∧ ¬ vsoFail X.t X.d X.cs X.regs
+  w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → X.run = none
 
-/-- **The result word `w`, two-sided**: `ResOk` and `ResErr`, kept apart so that a proof of the `Ok` side never uses
-the `Err` side's Model facts. Equivalent to `Ok` and the transcript where the Model is `some`, another word where it
-is `none`. -/
-def Res (X : Ctx) (w : Word) (M : MachineState) : Prop := ResOk X w M ∧ ResErr X w
+/-- **The result word's `Err` side, the panic** (WFcommon rule 18: only `BoolVerdict` needs it): another word only
+where the run does not panic. -/
+def ResNoFail (X : Ctx) (w : Word) : Prop :=
+  w ≠ BitVec.ofNat 64 GenF.Layouts.ResultUnit.Ok.tag → ¬ vsoFail X.t X.d X.cs X.regs
+
+/-- **The result word `w`, two-sided**: `ResOk`, `ResErr` and `ResNoFail`, kept apart so that a proof of the `Ok`
+side never uses the `Err` side's Model facts, nor `CompleteVerdict`'s the panic's. Equivalent to `Ok` and the
+transcript where the Model is `some`, another word where it is `none` and the run does not panic. -/
+def Res (X : Ctx) (w : Word) (M : MachineState) : Prop := ResOk X w M ∧ ResErr X w ∧ ResNoFail X w
 
 /-- **What the drops keep** (the pilot's `Mid` with the frame's memory as its `M0`): the saved registers, the
 frame outside the write set, the blocks `rem` still to free, `x8`, `x9`, `x22` as given, `glued`'s pointer in `0x280`
@@ -1949,30 +1994,6 @@ open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.GenF.Verifier.VerifyStackedOpening (Link tmpl)
 open LeanVM.Protocol.Verifier (FoldRound)
 
-/-! ## The callees' `Err` payloads (named hypotheses)
-
-Where `verify_stacked_opening` forwards a callee's `Err` as its own result, the word it returns is the callee's
-`Err.f0` payload, which must not be `Ok`'s niche. `NextScalarsC`, `MerkleC`, `SumcheckC` (track T, `wt4`),
-`ReadOodC` and `GluedEvalC` pin it (`ErrWordOk`); `DeriveConfigC` and `SampleQueriesC` (W1) do not yet. Until
-their owners add the conjunct, the goals take each as the contract with it (`…EC`, `Fx`'s `e…` fields): the contract
-verbatim, its `none` arm strengthened by `ErrWordOk` at the slot's `Err.f0`. -/
-
-/-- **`derive_config`'s contract with its `Err` payload pinned** (`DeriveConfigC` and `ErrWordOk`). -/
-def DeriveConfigEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ContractTH env p i need ConfigPre
-    (fun live own τ regs m r' m' live' => ConfigPost env live own τ regs m r' m' live' ∧
-      (Model.deriveConfigRust (regs .x11).toNat (regs .x12).toNat = none →
-        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.Err.f0)))
-    (SretOut GenF.Layouts.ResultWhirConfig.byteSize) configP configP
-
-/-- **`sample_queries`' contract with its `Err` payload pinned** (`SampleQueriesC` and `ErrWordOk`). -/
-def SampleQueriesEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ t, ContractTH env p i need (QueriesPre env t)
-    (fun live own τ regs m r' m' live' => QueriesPost t live own τ regs m r' m' live' ∧
-      ((Model.sampleQueriesRust (regs .x12) (regs .x13).toNat).run t = none →
-        ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecU64.Err.f0)))
-    QueriesOut queriesP queriesP
-
 /-- **The program and its callees**: the function's template at `i`, its links, the image's allocator, every callee's
 contract (the map's section 7) at the one need `n`, and room for the frame (`0x380` bytes) and the deepest callee. -/
 structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat) (top : Word) (m : MachineState) :
@@ -2014,9 +2035,6 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hH : HaltH env p L.halt.idx
-  /-- Named hypotheses (the `Err` payloads), until `DeriveConfigC` and `SampleQueriesC` pin them. -/
-  eCfg : DeriveConfigEC env p L.deriveConfig.idx n
-  eSq : SampleQueriesEC env p L.sampleQueries.idx n
   room : env.stackLimit.toNat + 0x380 + n ≤ top.toNat
   al : top.toNat % 16 = 0
   win : WindowsH env top m

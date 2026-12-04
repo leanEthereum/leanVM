@@ -1,0 +1,24 @@
+fuzz_whir.py config 600 3112 --mutate config-err-word
+fuzz_whir.py config 600 3112 --mutate config-err-word
+DeriveConfigC at 8001e300, 600 cases, seed 3112, mutations config-err-word
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00028 18 0 485dcb33ec408147; stack ; args bff00028 18 0
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00038 10 0 30f53265de86591c; stack ; args bff00038 10 0
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00008 9 3 d30203ddd7693330; stack ; args bff00008 9 3
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00018 9 0 cf2c627b519ee3c4; stack ; args bff00018 9 0
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00018 5 1 98bae7a3d17498f7; stack ; args bff00018 5 1
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00018 c 3 6e5af57a68f0f519; stack ; args bff00018 c 3
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 1f 0 d8eaffc0a98abef9; stack ; args bff00000 1f 0
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00018 ffffffffffffffff 4 1b5c06191e592b8a; stack ; args bff00018 ffffffffffffffff 4
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00010 12 0 bbd57d4540729301; stack ; args bff00010 12 0
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00008 12 5 14fdfc4a9becbe8d; stack ; args bff00008 12 5
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00028 f874b444619f608f 1 b0009d22bcb60323; stack ; args bff00028 f874b444619f608f 1
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00000 8 6
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00020 8000000000000000 669369b2598092f4
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00018 10 e6eeeeb7d944ddeb
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00038 1d 0
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00038 a 2
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00010 cacf8637d4576705 5
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00030 e 4
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00010 10 6
+  post/frame/heap: post at Memset ra 80000000: Err word 16 not below errVariants; args bff00000 8 6 b3b07c4d8774fad9; stack ; args bff00030 1f 0
+summary: DeriveConfigC 600 cases, 504 failures; FAIL post/frame/heap 504, halt 2 (no Room) 9, ret Ok 87

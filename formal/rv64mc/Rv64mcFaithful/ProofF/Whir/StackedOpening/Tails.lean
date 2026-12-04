@@ -14,8 +14,9 @@
   * The panics (`Contract.lean`'s `vsoFail`): `Then`, and per fragment its panic, `terminalFail` to `roundsFail`,
     `levelsFail`. Each follows its fragment step by step: a step's panic is its callee's contract stop
     (`nextScalarsFail`, `grindFail`, `readOodFail`, `sumcheckFail`, `gluedFail`, `fold_row`'s, `novel_eval`'s and
-    closure 1's Model `none`); an `Err` (of `Subspace::new`, `sample_queries`, `merkle`, a check, `multilinear_eval`,
-    `require`) has none. A non-final level's panic takes the next level's (`next`) as an argument.
+    closure 1's Model `none`); an `Err` (of `sample_queries`, `merkle`, a check, `multilinear_eval`, `require`) has
+    none, and `Subspace::new` never fails (`subspaceRootsLoop_isSome`). A non-final level's panic takes the next
+    level's (`next`) as an argument.
 
   ## Main results
 
@@ -244,7 +245,7 @@ def nonFinalBodyFail (next : WhirLocals → TState → Prop) (config : WhirConfi
   afterReadsFail next level s claim alphas rounds mu subspace nextRoot high ood.1 ood.2 queries lambda queryWeights
     words
 
-/-- `afterRounds`' panic: none at `Subspace::new` (an `Err`), then the branch's. -/
+/-- `afterRounds`' panic: the branch's (`Subspace::new` never fails, so its `none` arm is dead). -/
 def afterRoundsFail (logN : Nat) (config : WhirConfigRust) (basis : List E → Option E)
     (level foldCount levelRate : Nat) (next : WhirLocals → TState → Prop) (s : WhirLocals) (claim : E)
     (alphas : List E) (rounds : List FoldRound) : TState → Prop :=

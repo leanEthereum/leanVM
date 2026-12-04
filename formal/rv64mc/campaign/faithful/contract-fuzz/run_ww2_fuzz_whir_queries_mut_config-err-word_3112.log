@@ -1,0 +1,24 @@
+fuzz_whir.py queries 600 3112 --mutate config-err-word
+fuzz_whir.py queries 600 3112 --mutate config-err-word
+SampleQueriesC at 8001e634, 600 cases, seed 3112, mutations config-err-word
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00038 bff00080 8000000000000001 da; stack ; args bff00038 bff00080 8000000000000001 da
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00020 bff00080 7 2; stack ; args bff00020 bff00080 7 2
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00008 200000a8 6 da; stack ; args bff00008 200000a8 6 da
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00028 200010f0 5 4; stack ; args bff00028 200010f0 5 4
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00008 20000000 c 1; stack ; args bff00008 20000000 c 1
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00010 20000000 3 7; stack ; args bff00010 20000000 3 7
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00030 bff00080 7 7; stack ; args bff00030 bff00080 7 7
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00008 20000000 7 da; stack ; args bff00008 20000000 7 da
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00028 bff00080 ffffffffffffffff 8; stack ; args bff00028 bff00080 ffffffffffffffff 8
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00028 bff00080 daf9b30d4402c67b 4; stack ; args bff00028 bff00080 daf9b30d4402c67b 4
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00000 bff00080 7 6; stack ; args bff00000 bff00080 7 6
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00010 20000000 7 e6; stack ; args bff00010 20000000 7 e6
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00018 bff00080 7 3e8; stack ; args bff00018 bff00080 7 3e8
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00010 20000000 7 4; stack ; args bff00010 20000000 7 4
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00000 bff00080 c 6; stack ; args bff00000 bff00080 c 6
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00018 bff00080 6 2000000000000000; stack ; args bff00018 bff00080 6 2000000000000000
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00030 20000000 5 10000000000; stack ; args bff00030 20000000 5 10000000000
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00010 bff00080 ffffffffffffffff 1; stack ; args bff00010 bff00080 ffffffffffffffff 1
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00008 bff00080 5 1; stack ; args bff00008 bff00080 5 1
+  post/frame/heap: post at Memset ra 80000000: Err word 1 not below errVariants; args bff00038 bff00080 6 ffffffffffffffff; stack ; args bff00038 bff00080 6 ffffffffffffffff
+summary: SampleQueriesC 600 cases, 129 failures; FAIL post/frame/heap 129, halt 2 (no Room) 119, ret Ok 352
