@@ -1,9 +1,9 @@
 /-
   Rv64mcFaithful.ProofF.Bus.TableSumcheck.TePost
 
-  **`table_sumcheck`'s `Err(TableSumcheckTerminal)` return against the Post**: after the sumcheck and every row, checked,
-  with no terminal panic and the terminal not the claim, `tableSumcheckRust` is `none` and nothing panics; the
-  epilogue then gives `TableSumcheckPost`'s `Err` arm.
+  **`table_sumcheck`'s `Err(TableSumcheckTerminal)` return against the Post**: after the sumcheck and every row,
+  checked, with no terminal panic and the terminal not the claim, `tableSumcheckRust` is `none` and nothing panics;
+  the epilogue then gives `TableSumcheckPost`'s `Err` arm.
 
   ## Main results
 
