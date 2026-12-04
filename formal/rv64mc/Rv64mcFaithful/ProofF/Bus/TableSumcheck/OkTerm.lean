@@ -33,7 +33,7 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
 set_option maxHeartbeats 1000000 in -- `ok_mid` with its continuation `hX` discharged by `mid_term`
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
 through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops and the
-exits past the rows (`hKr`, `hKz`, `hKd`) stay as hypotheses. -/
+exits past the rows (`hKz`, `hKd`) stay as hypotheses; `next_scalars`' `Err` returns through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hDA4 : L.d_ALLOCATOR_4.addr = 0xa0002008#64)
@@ -177,28 +177,11 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       BitVec.ofNat 64 (Model.nConstraintsRust.getD k 0)) ∈ env.data ∧
       inWindow (L.d_c48_401b839e.hi + L.d_c48_401b839e.lo + BitVec.ofNat 64 (8 * k)) 8 = true ∧
       (L.d_c48_401b839e.hi + L.d_c48_401b839e.lo + BitVec.ofNat 64 (8 * k)).toNat % 8 = 0)
-    (hKr : ∀ (pp wp : Word) (lv3 : List Hole) (M5 : MachineState) (rp : Word) (M0 : MachineState),
-      0 < min tables.length heights.length →
-      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ k (hk : k < (tables.zip heights).length) r Mr lv' lv t' rows ebs pw pb,
-      RE env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) k
-        (tables.zip heights)[k] r Mr lv' lv t' rows ebs pw pb →
-      ∀ r' M', r' .x2 = top + 18446744073709551040#64 →
-      Mx env (TableSumcheckOut regs m) live (tailLv top Mr rp (BitVec.ofNat 64 (16 * tables.length))
-        ((dAll Mr (rp + 32#64) k).foldl List.erase
-          ((blkL (r .x18) ⟨(r .x20).toNat, alignSize (r .x19).toNat⟩).foldl List.erase lv')))
-        (rtau (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) k +
-          allocP (GenF.Layouts.E.byteSize * (tables.zip heights)[k].2) +
-          collectP (tables.zip heights)[k].1.width) top ret regs m M' →
-      M'.getMem (regs .x10) = 18446744073709551615#64 → M'.getMem (regs .x10 + 8#64) = r .x25 →
-      M'.getMem (regs .x10 + 16#64) = r .x9 → At p i Q ret top rest 3042 r' M')
+    {τ0 D : Nat}
+    (hkp : ∀ r' m', HoldsTH.post env (fun regs m r' m' => HeapPost env.alloc live [] τ0 D
+      (TableSumcheckPost env tables heights busForms cps fps eqp target t bs live [] τ0 regs m r' m') m')
+      (HeapW env live [] TableSumcheckOut) ret top regs m r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩)
+    (hlnd : live.Nodup)
     (hKz : ∀ (wp : Word) (lv3 : List Hole) (M5 : MachineState) (rp : Word) (M0 : MachineState), 0 < tables.length →
       min tables.length heights.length = 0 →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
@@ -262,13 +245,18 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   rw [hq0] at hqs
   refine ok_mid hp hL hae hDA1 hDA2 hDA3 hDA4 hF hH hDe hroom h16 hdat hx2 hpre rfl hn hT hTb hU hKh hE hKe h32 hAs
     hAh hAe hle hme e2 e8 e18 e21 e22 e26 hM hfr0 hpos hfr hA' hs hc hrun hpost h0 hstop hτ0 hτp hstopW hZ ?_
-  intro pp wp r'' M3 M1 M5 lv3 hT0 e2' e22' hkT hfr3 hM3 hl3 hpp hpw _ _ m552 m560 m568 m40 mn mP m98 _ _ hwb hwt hM1
-    hk1 m520 m30 m576 hwt5 hFr hko
-  exact mid_term hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hTb hU hKh hAh hKt hRt hop hAt
+  intro pp wp r'' M3 M1 M5 lv3 hT0 e2' e22' hkT hfr3 hM3 hl3 hpp hpw hpe hpz m552 m560 m568 m40 mn mP m98 _ _ hwb hwt
+    hM1 hk1 m520 m30 m576 hwt5 hFr hko
+  refine mid_term hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hTb hU hKh hAh hKt hRt hop hAt
     hTr h32 hAs hTW hn hch hTs hqs hT0 e2' e22' hkT hfr3 hM3 hl3 hpp hpw m40 mn mP m98 hwb hwt hM1 hk1 m30 hFr hko
     hstopR hstopA hstopN hDA7 hDA8 hDA9 hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hC hD hDe hEv hCl hroomC hroomD hroom
     hroomE hroomCl hx16 hTf hKf hRf hfm hAf hAb hcps hKc hAc hfps hKp hAp hsum hNC m520 m576 hwt5
-    (wOut_length _ _ _ _ _) m552 m560 m568 (hKr pp wp lv3 M5) (hKz wp lv3 M5) (hKd pp wp lv3 M5)
+    (wOut_length _ _ _ _ _) m552 m560 m568 hkp hlnd hrun (fun b hb => ?_) (hKz wp lv3 M5) (hKd pp wp lv3 M5)
+  rcases Nat.eq_zero_or_pos (maxHeight heights) with h | h
+  · exact .inl ((hpz h).mem_iff.1 hb)
+  · rcases List.mem_cons.1 ((hpe h).mem_iff.1 hb) with e | e
+    · exact .inr ⟨h, e⟩
+    · exact .inl e
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.ok_term' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
