@@ -9,12 +9,7 @@ pub(crate) const CACHED_NODES: usize = 1 << (LAYER_HEIGHT - CACHED_LEVEL);
 
 /// The Merkle parent at `level` and index `j` of `layer`.
 pub fn node(pp: &PublicParam, layer: usize, level: usize, j: u32, children: &[Digest; 2]) -> Digest {
-    th_digests(pp, &node_tweak(layer, level, j), children)
-}
-
-/// The address of node `j` at `level` of `layer`.
-fn node_tweak(layer: usize, level: usize, j: u32) -> Tweak {
-    tweak(TWEAK_NODE, layer_hi(layer, level as u32), j)
+    th_digests(pp, &node_adrs(layer, level, j), children)
 }
 
 /// Levels `from..=to` over `base`, level `from` from leaf `first` on.
@@ -24,7 +19,7 @@ fn levels(pp: &PublicParam, layer: usize, first: u32, from: usize, to: usize, ba
     for level in from + 1..=to {
         // As `node` computes them, one batch per level.
         let below = levels.last().unwrap().as_chunks::<2>().0.iter().enumerate();
-        let up = below.map(|(k, &children)| (node_tweak(layer, level, (first >> level) + k as u32), children));
+        let up = below.map(|(k, &children)| (node_adrs(layer, level, (first >> level) + k as u32), children));
         levels.push(th_digests_many(pp, up));
     }
     levels

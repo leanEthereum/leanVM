@@ -4,8 +4,8 @@
 //! `2^32` leaf indices. A public key is 32 bytes, a signature 2404, and a
 //! verification 186 permutations.
 //!
-//! `Th(P, A, M) = H(P | A | M)` truncated to 16 bytes, `H` the leanVM hash, with
-//! a 16-byte address `A` (the `hash` module).
+//! `Th(P, ADRS, M) = H(P | ADRS | M)` truncated to 16 bytes, `H` the leanVM hash, with
+//! FIPS 205's 32-byte address `ADRS` (the `hash` module).
 //!
 //! The default `std` feature provides the cached signing API. Verification works without std.
 //!
@@ -112,7 +112,7 @@ pub mod internals {
 /// the one-time leaf and the path.
 pub(crate) const VERIFY_PERMUTATIONS: usize = blocks(RANDOMIZER_LEN + MESSAGE_LEN)
     + blocks(RANDOMIZER_LEN + N)
-    + 2 * (CHAIN_HASHES * blocks(2 * N) + blocks(V * N) + LAYER_HEIGHT * blocks(2 * N));
+    + 2 * (CHAIN_HASHES * blocks(N) + blocks(V * N) + LAYER_HEIGHT * blocks(2 * N));
 
 const _: () = assert!(V == 58 && TARGET_SUM < V * (CHAIN_LEN - 1));
 const _: () = assert!(PUB_KEY_SIZE == 32 && LAYER_SIG_SIZE == 1200 && SIG_SIZE == 2404);
