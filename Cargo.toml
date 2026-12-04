@@ -13,6 +13,7 @@ members = [
     "crates/lean_da",
     "crates/claims",
     "crates/aggregation",
+    "crates/lean_circuit",
     "crates/lean_vm",
     "crates/stable_prover/*",
     "crates/experimental_prover/*",
@@ -50,6 +51,7 @@ lean_vrf = { path = "crates/lean_vrf" }
 lean_da = { path = "crates/lean_da" }
 claims = { path = "crates/claims" }
 aggregation = { path = "crates/aggregation" }
+lean_circuit = { path = "crates/lean_circuit" }
 libc = "0.2"
 rand = "0.9"
 sha3 = "0.11"

@@ -116,9 +116,14 @@ pub fn open(
             "every claim lies inside the stack"
         );
     }
-    assert!(ring.points.len() + point_claims.len() <= MAX_STACKED_CLAIMS);
+    let claims = ring.points.len() + point_claims.len();
+    assert!(claims <= verifier::MAX_BATCHED_CLAIMS);
     // One grind covers the map's challenges and lambda: one verifier message.
-    ps.grind(BATCH_GRINDING_BITS);
+    // Up to `MAX_STACKED_CLAIMS` claims, as
+    // every leanVM proof has, it is `BATCH_GRINDING_BITS`.
+    let bits = verifier::batch_grinding_bits(claims);
+    debug_assert!(claims > MAX_STACKED_CLAIMS || bits == BATCH_GRINDING_BITS);
+    ps.grind(bits);
     let phi = ring_switch::coordinate_weights(&std::array::from_fn(|_| ps.sample()));
     let lambdas = powers(ps.sample(), ring.points.len() + point_claims.len());
     let (ring_lambdas, point_lambdas) = lambdas.split_at(ring.points.len());

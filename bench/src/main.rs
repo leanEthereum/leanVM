@@ -8,6 +8,7 @@ use experimental_dispatch::ExperimentalProver;
 use stable_lean_vm_core::StableProver;
 
 mod benchmark;
+mod circuit;
 mod fibonacci;
 mod report;
 
@@ -17,7 +18,12 @@ fn run<P: isa::Prover>(cli: Cli) {
     P::set_low_memory(cli.low_memory);
     P::init();
     let plan = bench_harness::Plan::new(cli.repeat, cli.cooldown);
-    if cli.tracing && !matches!(&cli.command, Command::Recursion { .. }) {
+    if cli.tracing
+        && !matches!(
+            &cli.command,
+            Command::Recursion { .. } | Command::CircuitRecursion { .. }
+        )
+    {
         bench_harness::init_tracing();
     }
     match cli.command {
@@ -43,6 +49,27 @@ fn run<P: isa::Prover>(cli: Cli) {
             );
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
+        // The circuit prover is built on the stable prover's primitives.
+        Command::CircuitRecursion {
+            n,
+            xmss_per_leaf,
+            leaf_log_inv_rate,
+        } => {
+            assert_eq!(
+                P::NAME,
+                "stable",
+                "the circuit proves on the stable prover's pool: pass --prover stable"
+            );
+            circuit::run_recursion(n, xmss_per_leaf, leaf_log_inv_rate, cli.log_inv_rate, cli.tracing, plan);
+        }
+        Command::Circuit { xmss, sphincs, blobs } => {
+            assert_eq!(
+                P::NAME,
+                "stable",
+                "the circuit proves on the stable prover's pool: pass --prover stable"
+            );
+            circuit::run_circuit(xmss, sphincs, blobs, cli.log_inv_rate, plan);
+        }
     }
 }
 
@@ -143,6 +170,34 @@ enum Command {
             value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(1..=4)
         )]
         leaf_log_inv_rate: Option<usize>,
+    },
+    /// Prove the same signatures and blobs as `aggregate`, as a fixed circuit with no virtual machine.
+    Circuit {
+        /// leanXMSS signatures to aggregate.
+        #[arg(long, default_value = "0")]
+        xmss: usize,
+        /// leanSPHINCS signatures to aggregate.
+        #[arg(long, default_value = "0")]
+        sphincs: usize,
+        /// Blobs in one LeanDA commitment (128 KiB each).
+        #[arg(long, default_value_t = 0)]
+        blobs: usize,
+    },
+    /// Aggregate n leanXMSS circuit leaves with the recursion circuit, the VM's `recursion` on circuits.
+    CircuitRecursion {
+        /// Number of child leaves.
+        #[arg(long, default_value = "2")]
+        n: usize,
+        /// leanXMSS signatures in each leaf.
+        #[arg(long, default_value = "1400")]
+        xmss_per_leaf: usize,
+        /// WHIR inverse-rate logarithm of the leaves (1 through 4).
+        #[arg(
+            long,
+            default_value_t = 2,
+            value_parser = clap::builder::RangedU64ValueParser::<usize>::new().range(1..=4)
+        )]
+        leaf_log_inv_rate: usize,
     },
     /// Prove and verify Fibonacci in the exponent (demo).
     Fibonacci {

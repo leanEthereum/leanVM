@@ -1,0 +1,28 @@
+[package]
+name = "lean_circuit"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "leanCircuit: fixed circuits proved over leanVM's proof system, without a virtual machine."
+
+[lints]
+workspace = true
+
+[dependencies]
+verifier.workspace = true
+keccak256.workspace = true
+lean_xmss.workspace = true
+lean_sphincs.workspace = true
+lean_da.workspace = true
+lean_vm_core = { package = "stable_lean_vm_core", path = "../stable_prover/lean_vm_core" }
+parallel = { package = "stable_parallel", path = "../stable_prover/parallel" }
+primitives = { package = "stable_primitives", path = "../stable_prover/primitives" }
+pcs = { package = "stable_pcs", path = "../stable_prover/pcs" }
+keccak_gkr = { package = "stable_keccak_gkr", path = "../stable_prover/keccak_gkr" }
+fiat_shamir = { package = "fiat_shamir_prover", path = "../fiat_shamir_prover" }
+tracing.workspace = true
+smallvec = "1.15"
+
+[dev-dependencies]
+rand.workspace = true
+aggregation = { workspace = true, features = ["signers-cache"] }

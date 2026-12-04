@@ -32,6 +32,7 @@ Everything else exists once, leaves first:
 | `claims` | `AggregateClaims`, `OutputClaims` and their byte form |
 | `aggregation` | recursive aggregation, generic over the prover |
 | `lean_vm` | the public API, the only crate a user imports |
+| `lean_circuit` | research: leanXMSS, leanSPHINCS, LeanDA and recursion as fixed circuits with no VM, proved on the stable tree's `lean_vm_core` and checked by `verifier::circuit`; not part of the public API |
 
 - `guests/lean_ethereum.py`: the guest, in zkDSL.
 - `bench/`: the benchmark CLI, `leanvm-bench`.
@@ -43,7 +44,7 @@ Everything else exists once, leaves first:
 
 Rules:
 
-- Shared crates prove only through `isa::Prover` (`lean_vm_core::StableProver`, `experimental_dispatch::ExperimentalProver`).
+- Shared crates prove only through `isa::Prover` (`lean_vm_core::StableProver`, `experimental_dispatch::ExperimentalProver`). Exception: `lean_circuit` proves with the stable tree's bus, table sumcheck and Keccak glue directly; a change to those must keep its tests passing.
 - `aggregation` derives the guest's constants and a child's witness from the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
@@ -96,6 +97,9 @@ Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-
 cargo leanvm-bench --prover experimental aggregate --xmss <n> --sphincs <n> --blobs <b>
 cargo leanvm-bench --prover experimental recursion --n <children> --xmss-per-leaf <n>
 cargo leanvm-bench --prover stable fibonacci --n <steps>
+cargo leanvm-bench --prover stable circuit --xmss <n> | --sphincs <n> | --blobs 32
+cargo leanvm-bench --prover stable circuit-recursion --n <children> --xmss-per-leaf <n>
+bench/compare.py    # leanCircuit against leanVM's main, on the same inputs
 ```
 
 - `--prover stable|experimental` is required.

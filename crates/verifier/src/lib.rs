@@ -10,6 +10,7 @@
 
 mod bus;
 mod bytecode;
+pub mod circuit;
 pub mod da;
 mod field;
 mod hash;
@@ -89,6 +90,10 @@ pub enum VerifierError {
     CommittedSize,
     StackedClaims,
     BytecodeShape,
+    /// The circuit a proof is checked against is not well formed.
+    CircuitShape,
+    /// A structure column's evaluation is not the one the verifier computes.
+    StructureEvaluation,
 }
 
 impl std::fmt::Display for VerifierError {
@@ -125,6 +130,8 @@ impl std::fmt::Display for VerifierError {
             Self::CommittedSize => "committed size outside the PCS window",
             Self::StackedClaims => "too many stacked claims",
             Self::BytecodeShape => "bytecode is not the encoding of a program",
+            Self::CircuitShape => "the circuit is not well formed",
+            Self::StructureEvaluation => "a structure column's evaluation is not its closed form",
         };
         f.write_str(message)
     }
@@ -136,9 +143,27 @@ fn require(condition: bool, error: VerifierError) -> Result<(), VerifierError> {
     if condition { Ok(()) } else { Err(error) }
 }
 
-/// The stacked opening's batching is accounted for up to this many claims, the ring-switched one included. The count
-/// follows from the announced shape, so a replay checks it too, like the committed size.
+/// The stacked opening's batching is accounted for up to this many claims, the ring-switched one included, at the
+/// batching grind of `BATCH_GRINDING_BITS`.
+/// The count follows from the announced shape, so a replay checks it too, like the committed size.
 pub const MAX_STACKED_CLAIMS: usize = 512;
+
+/// The most claims one stacked opening takes at any grind.
+pub const MAX_BATCHED_CLAIMS: usize = 1 << 13;
+
+/// The grind before the batching challenge of an opening of `claims` claims.
+/// Its error is linear in their number, `(claims + 1) L_0 / |E|` with `L_0` the level-0 list size, so each doubling
+/// past the 512 claims the base grind covers adds a bit.
+/// A leanVM proof never has more, and grinds `BATCH_GRINDING_BITS`.
+pub const fn batch_grinding_bits(claims: usize) -> u32 {
+    let mut bits = BATCH_GRINDING_BITS;
+    let mut covered = MAX_STACKED_CLAIMS;
+    while covered < claims {
+        covered *= 2;
+        bits += 1;
+    }
+    bits
+}
 
 /// The weight a claim puts on the stack, and the value it claims for it.
 type StackClaim<'a> = (Box<dyn Fn(&[E]) -> E + 'a>, E);
@@ -146,17 +171,23 @@ type StackClaim<'a> = (Box<dyn Fn(&[E]) -> E + 'a>, E);
 /// Discharge every claim on the committed stack in one opening: the same powers of one challenge
 /// batch the values into the target, and the weights into the basis WHIR evaluates at its terminal point.
 ///
-/// The challenge is drawn right after the ring switch's map challenges, one verifier message under their one grind
-/// (`BATCH_GRINDING_BITS`), so it takes no grind of its own.
+/// The challenge is drawn right after the ring switch's map challenges, one verifier message under the grind the ring
+/// switch made, which must cover the claims, so it takes no grind of its own.
 fn verify_stacked_opening(
     transcript: &mut Transcript,
     root: Digest,
     stack_log: usize,
     log_inv_rate: usize,
+    grind: ring_switch::BatchGrind,
     claims: &[StackClaim],
 ) -> Result<(), VerifierError> {
+    let batch_bits = grind.bits();
     let values: Vec<E> = claims.iter().map(|(_, value)| *value).collect();
-    require(claims.len() <= MAX_STACKED_CLAIMS, VerifierError::StackedClaims)?;
+    // The batching challenge was drawn under `batch_bits` of grind, which must cover this many claims.
+    require(
+        claims.len() <= MAX_BATCHED_CLAIMS && batch_bits >= batch_grinding_bits(claims.len()),
+        VerifierError::StackedClaims,
+    )?;
     let scales = powers(transcript.sample(), claims.len());
     let evaluate_basis = |point: &[E]| {
         let weights: Vec<E> = claims.iter().map(|(weight, _)| weight(point)).collect();
@@ -244,13 +275,13 @@ pub fn verify_keccak_batch(
     let output = transcript.next_scalars(STATE_LANES)?;
     let openings = verify_keccak(&mut transcript, shape, &instance, &output)?;
     let (point, slices) = openings.inputs;
-    let (target, weight) = ring_switch(point, &slices, &mut transcript)?;
+    let (target, weight, grind) = ring_switch(point, &slices, BATCH_GRINDING_BITS, &mut transcript)?;
     let mut claims: Vec<StackClaim> = vec![(Box::new(weight), target)];
     if let Some((point, word)) = openings.outputs {
         claims.push((Box::new(move |x| eq_eval(&point, x)), word));
     }
     claims.push(ood);
-    verify_stacked_opening(&mut transcript, root, stack_log, log_inv_rate, &claims)?;
+    verify_stacked_opening(&mut transcript, root, stack_log, log_inv_rate, grind, &claims)?;
     transcript.finish()?;
     Ok(())
 }
@@ -352,7 +383,8 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
 
     // 7] Ring-switching
     let (point, slices) = openings.inputs;
-    let (ringswitch_target, ringswitch_weight) = ring_switch(point, &slices, &mut transcript)?;
+    let (ringswitch_target, ringswitch_weight, grind) =
+        ring_switch(point, &slices, BATCH_GRINDING_BITS, &mut transcript)?;
     // That claim is supported on q_keccak's region of the stack, so its weight carries the
     // placement's selector, and it leads the batch, taking the first power.
     let qkeccak = layout.placements[QKECCAK].expect("q_keccak is committed");
@@ -368,6 +400,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
         root,
         layout.stack_log,
         log_inverse_rate as usize,
+        grind,
         &stack_claims,
     )?;
     transcript.finish()?;
@@ -383,6 +416,38 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bit per doubling of the claims past 512, from the 13 a leanVM proof grinds.
+    #[test]
+    fn batching_grind_scales_with_the_claims() {
+        assert_eq!(
+            [1, 512, 513, 1024, 1025, 8192].map(batch_grinding_bits),
+            [13, 13, 14, 14, 15, 17]
+        );
+        assert_eq!(batch_grinding_bits(MAX_STACKED_CLAIMS), BATCH_GRINDING_BITS);
+    }
+
+    /// An opening of more claims than its grind covers is refused before its challenge.
+    #[test]
+    fn the_stacked_opening_needs_a_grind_for_its_claims() {
+        let proof = Proof::from_bytes(&[0u8; 8]).expect("empty proof decodes");
+        let claims = |n: usize| -> Vec<StackClaim> { (0..n).map(|_| (Box::new(|_: &[E]| ZERO) as _, ZERO)).collect() };
+        let open = |n: usize, bits: u32| {
+            let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
+            verify_stacked_opening(
+                &mut transcript,
+                Digest([0; 32]),
+                16,
+                1,
+                ring_switch::BatchGrind::of(bits),
+                &claims(n),
+            )
+        };
+        assert_eq!(open(513, BATCH_GRINDING_BITS), Err(VerifierError::StackedClaims));
+        // Past the check, the opening fails on the empty proof instead.
+        assert_ne!(open(513, BATCH_GRINDING_BITS + 1), Err(VerifierError::StackedClaims));
+        assert_ne!(open(512, BATCH_GRINDING_BITS), Err(VerifierError::StackedClaims));
+    }
 
     #[test]
     fn verify_keccak_batch_rejects_overflowing_log_steps() {

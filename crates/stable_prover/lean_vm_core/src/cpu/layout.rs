@@ -48,6 +48,8 @@ fn offset_coord(base: usize, c: Coord) -> Coord {
         Coord::Col(i) => Coord::Col(base + i),
         Coord::GCol(i, k) => Coord::GCol(base + i, k),
         Coord::Prod(i, j, k) => Coord::Prod(base + i, base + j, k),
+        Coord::Lin(c, i) => Coord::Lin(c, base + i),
+        Coord::Quad(c, i, j) => Coord::Quad(c, base + i, base + j),
         Coord::Sum(cs) => Coord::Sum(offset_coords(base, cs)),
         other => other,
     }
@@ -242,6 +244,7 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
             padding: coords.iter().map(|c| crate::leaf::coord_at(c, &padding)).collect(),
             coords: offset_coords(base, coords),
             owner: Some(t),
+            gate: None,
         };
         let mut fb = FlushBuilder::new();
         table.flushes(&mut fb);

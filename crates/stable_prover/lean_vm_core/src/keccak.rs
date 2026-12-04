@@ -75,14 +75,14 @@ pub(crate) fn permute_cells(cells: &[F128; STATE_CELLS], in_odd: bool, out_odd: 
 
 /// The reduction's sizes. Its witness, every round's state of every step, is rebuilt from `q_keccak`'s input states
 /// when it runs: held from the witness build instead, it would sit beside the bus's trees, at the prover's peak.
-pub(crate) struct Reduction {
+pub struct Reduction {
     shape: Shape,
     steps: usize,
 }
 
 impl Reduction {
     /// Rebuild the witness from `q_keccak`, the whole committed column, and run the reduction.
-    pub(crate) fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
+    pub fn prove(self, ps: &mut ProverState, q_keccak: &[F64], output: &OutputClaim) -> Openings {
         let witness =
             tracing::info_span!("Witness").in_scope(|| Witness::from_committed(self.shape, self.steps, q_keccak));
         witness.prove(ps, q_keccak, output)
@@ -91,7 +91,7 @@ impl Reduction {
 
 /// Write the committed states of the steps `inputs`, padded with all-zero steps, over `q_keccak`'s first [`SLOTS`]
 /// slots, `states`: the spare slots past them are their columns' to fill.
-pub(crate) fn place(inputs: &[[u64; STATE_LANES]], states: &mut [F64]) -> Reduction {
+pub fn place(inputs: &[[u64; STATE_LANES]], states: &mut [F64]) -> Reduction {
     let shape = shape(inputs.len());
     keccak_gkr::commit_states(shape, inputs, states);
     Reduction {
