@@ -32,7 +32,7 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
 
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
 through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops, the
-exits of an empty zip (`hKz`), the terminal's stops (`hKd`) and its budget `hbudT` stay as hypotheses;
+terminal's stops for an empty zip (`hKz`) and after the rows (`hKd`) and its budget `hbudT` stay as hypotheses;
 `next_scalars`' `Err` returns through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
@@ -186,10 +186,10 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       min tables.length heights.length = 0 →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ bss, TmK env p i L Q ret top rest live regs m M0 tables [] busForms
+      ∀ bss, TmS env p L Q top regs m M0 tables [] busForms
         (wOut tables.length heights eqp ch.reverse ch.reverse.length) cps fps wp rp
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) t₁ (Model.limbs c) bss)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) bss)
     (hKd : ∀ (pp wp : Word) (lv3 : List Hole) (M5 : MachineState) (rp : Word) (M0 : MachineState),
       0 < min tables.length heights.length →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)

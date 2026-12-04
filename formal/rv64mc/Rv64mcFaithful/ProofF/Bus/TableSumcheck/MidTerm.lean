@@ -8,7 +8,7 @@
 
   ## Main results
 
-  * `wt_keep`, `hj_fr`, `hj_kT`, `rw_fr`, `ns_join`, `mid_term`
+  * `wt_keep`, `hj_fr`, `hj_kT`, `rw_fr`, `rw_zero`, `ns_join`, `mid_term`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TermJoin
@@ -126,6 +126,29 @@ theorem rw_fr (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat) {M M0 : Machi
     · omega
     · omega
     · exact hO h
+
+/-- **`RW 0` at the rows loop's entry**, for registers chosen to match: the memory `M0` itself, no row, the
+transcript at the sumcheck's exit. -/
+theorem rw_zero {Out : Word → Prop} {live : List Hole} {ret : Word} {regs : Reg → Word} {m : MachineState}
+    {tables : List Model.TableRust} {heights : List Nat} {rp pp TW A : Word} {pt : List E}
+    {t₁ : Model.TState} {bs lv0 : List Hole} {τ0 : Nat} {M0 : MachineState} {k : Nat} (hk : k = 0)
+    (hM : Mx env Out live lv0 τ0 top ret regs m M0) (h112 : M0.getMem (top + 18446744073709551504#64) = 0#64)
+    (hT : TranscriptAtH env M0 (trAddr regs m) t₁ bs) :
+    ∃ r, RW env Out live top ret regs m (rf0 regs m tables heights rp pp TW A pt t₁ bs lv0 τ0 M0) k r M0 lv0 t₁
+      [] [] := by
+  subst hk
+  have e : rtau (rf0 regs m tables heights rp pp TW A pt t₁ bs lv0 τ0 M0) 0 = τ0 := by simp [rtau, rf0]
+  refine ⟨fun x => match x with
+      | .x2 => top + 18446744073709551040#64
+      | .x8 => BitVec.ofNat 64 0
+      | .x21 => regs .x13 + BitVec.ofNat 64 (8 * 0)
+      | .x22 => A
+      | .x23 => BitVec.ofNat 64 (48 * 0)
+      | .x24 => regs .x11 + BitVec.ofNat 64 (80 * 0 + 72)
+      | .x26 => rp
+      | _ => 0#64,
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl, e ▸ hM, fun _ h => h, fun _ _ => rfl, h112, List.Perm.refl _, by simp,
+    ⟨rfl, fun _ h => absurd h (by simp)⟩, rfl, hT, rfl, rowsK_zero ..⟩
 
 section Ns
 
@@ -303,7 +326,8 @@ variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop
 rows loop each run through `tm_join`, and its exit at label 1378 through `ns_join` to the return (`hkp`), with the
 frame's words read at `M5` from `M3`, `M1` and the entry, carried to the exit by `hj_fr` and `rw_fr`, and the weights
 `ws` at `M5` likewise. After the rows, the terminal's exits are `tmk_rw`'s (from `HJ` and `RW`, the weights the
-Model's, the claim `cE`'s limbs and the budget `hbudT`) and its stops `hKd`'s (`TmS`); with no row, `hKz`'s (`TmK`). -/
+Model's, the claim `cE`'s limbs and the budget `hbudT`) and its stops `hKd`'s (`TmS`); with no row likewise,
+from `RW 0` (`rw_zero`) and `hKz`. -/
 theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA5 : L.d_ALLOCATOR_5.addr = 0xa0002008#64) (hDA6 : L.d_ALLOCATOR_6.addr = 0xa0002008#64)
     (hF : AffSpecT env p L.allocateFirstFit.idx) (hH : HaltH env p L.halt.idx) {nM nN : Nat}
@@ -438,9 +462,9 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hKz : ∀ (rp : Word) (M0 : MachineState), 0 < tables.length → min tables.length heights.length = 0 →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ bss, TmK env p i L Q ret top rest live regs m M0 tables [] busForms ws cps fps wp rp
+      ∀ bss, TmS env p L Q top regs m M0 tables [] busForms ws cps fps wp rp
         (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) t₁ cl bss)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) bss)
     (hKd : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
@@ -560,22 +584,55 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   have t128 : (top + 18446744073709551488#64).toNat = top.toNat - 128 := toNat_neg rfl (by omega)
   have t120 : (top + 18446744073709551496#64).toNat = top.toNat - 120 := toNat_neg rfl (by omega)
   have t200 : (top + 18446744073709551416#64).toNat = top.toNat - 200 := toNat_neg rfl (by omega)
+  have hop6 : ∀ tb ∈ tables, tb.opcode < 6 := fun tb htb => by
+    obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 htb
+    exact (hop k hk).1
   refine mid_join hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hT hU hKh hAh hKt hRt hop
     hAt hTr h32 hAs hTW hn hch hTs hqs hT0 e2 e22 hkT hfr3 hM3 hl3 hpp hpw m40 mn mP m98 hwb hwt hM1 hk1 m30 hFr hko
     hstopR hstopA hstopN ?_ (fun rp M0 hmin hJ k hk r Mr lv' lv t' rows ebs pw pb hRE =>
       ns_join hp hL hae hDA6 hDA11 hDA12 hDA13 hDA14 hDA8b hDe hroomDe h16 hx2 hpre hOf hT hl3 hn hpp w536 w528 w520
         w552 w544 hJ rfl rfl rfl rfl rfl hRE hkp hlnd hrun rfl rfl rfl rfl hT0 hk rfl hlv3 w512) ?_
   · intro rp r' M0 hT0' hz0 e2' _ e11 hJ hT5 hq5
-    obtain ⟨-, -, -, j128, j120, -, j200, hM0, -⟩ := id hJ
+    obtain ⟨-, -, -, j128, j120, j112, j200, hM0, -⟩ := id hJ
     have hjf := hj_fr hroom hW1 hJ
+    have hT0M : TranscriptAtH env M0 (trAddr regs m) t₁ bs := by
+      refine hT5.keep (W := fun y => MayWriteH env.stackLimit env.alloc live [] top (fun _ => False) y)
+        (fun y hy => hj_kT hroom hl5 hJ y hy) (fun x h1 h2 => prot_tr hae hpre hW1 hblk x (.inl ⟨h1, h2⟩))
+        (fun x h1 h2 => ?_) fun b hb x h1 h2 => prot_tr hae hpre hW1 hblk x (.inr (.inr ⟨b, hb, h1, h2⟩))
+      rw [hq5] at h1 h2
+      exact prot_tr hae hpre hW1 hblk x (.inr (.inl ⟨h1, h2⟩))
+    have hpq : proofAddr M0 (trAddr regs m) = proofAddr m (trAddr regs m) := by
+      have hTn := hTs.nowrap
+      unfold proofAddr at hq5 ⊢
+      have e : (trAddr regs m + BitVec.ofNat 64 GenF.Layouts.Transcript.proof).toNat =
+          (trAddr regs m).toNat + 328 :=
+        toNat_add_ofNat (by
+          simp only [GenF.Layouts.Transcript.byteSize, GenF.Layouts.Transcript.proof] at hTn ⊢; omega)
+      have h1 : (trAddr regs m).toNat ≤ (trAddr regs m + BitVec.ofNat 64 GenF.Layouts.Transcript.proof).toNat := by
+        rw [e]; omega
+      have h2 : (trAddr regs m + BitVec.ofNat 64 GenF.Layouts.Transcript.proof).toNat <
+          (trAddr regs m).toNat + GenF.Layouts.Transcript.byteSize := by
+        rw [e]; simp only [GenF.Layouts.Transcript.byteSize]; omega
+      rw [hj_kT hroom hl5 hJ _ (prot_tr hae hpre hW1 hblk _ (.inl ⟨h1, h2⟩)), hq5]
+    have kz : ∀ {c : Word} {k : Nat}, c.toNat + k = 2 ^ 64 → 200 < k → k ≤ 576 →
+        M0.getMem (top + c) = M5.getMem (top + c) := fun hc h1 h2 => by
+      have t := toNat_neg (t := top) hc (by omega)
+      exact hjf.1 _ (by omega) (by omega)
+    have e : rtau (rf0 regs m tables heights rp pp 0#64 0#64 ch.reverse t₁ bs
+        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) (tables.zip heights).length =
+        τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length) := by
+      rw [List.length_zip, hz0]; simp [rtau, rf0]
+    obtain ⟨r0, hRW0⟩ := rw_zero (tables := tables) (heights := heights) (rp := rp) (pp := pp) (TW := 0#64)
+      (A := 0#64) (pt := ch.reverse) (k := (tables.zip heights).length) (by rw [List.length_zip, hz0]) hM0 j112 hT0M
     refine tmj rp M0 _ _ [] [] t₁ r' hM0 (by simp [hwbd]) (by simp) ⟨rfl, fun j h => absurd h (by simp)⟩ (Nat.zero_le _)
-      ?_ (wt_keep hwt5 (fun y h1 h2 => hjf.2 wb (List.mem_cons_self ..) hwb (by omega) y (hwm y h1 h2)) hwb16)
-      hjf.1 j128 j120 (by rw [j200, hz0]; rfl) e2' (by rw [e11]; rfl) (hKz rp M0 hT0' hz0 hJ)
-    refine hT5.keep (W := fun y => MayWriteH env.stackLimit env.alloc live [] top (fun _ => False) y)
-      (fun y hy => hj_kT hroom hl5 hJ y hy) (fun x h1 h2 => prot_tr hae hpre hW1 hblk x (.inl ⟨h1, h2⟩))
-      (fun x h1 h2 => ?_) fun b hb x h1 h2 => prot_tr hae hpre hW1 hblk x (.inr (.inr ⟨b, hb, h1, h2⟩))
-    rw [hq5] at h1 h2
-    exact prot_tr hae hpre hW1 hblk x (.inr (.inl ⟨h1, h2⟩))
+      hT0M (wt_keep hwt5 (fun y h1 h2 => hjf.2 wb (List.mem_cons_self ..) hwb (by omega) y (hwm y h1 h2)) hwb16)
+      hjf.1 j128 j120 (by rw [j200, hz0]; rfl) e2' (by rw [e11]; rfl) fun bss => ?_
+    have h := tmk_rw hp hL hae hroom h16 hx2 hpre hkp hrun hop6 hsum hws hwl hcl hT hn hl3 hlv3 hpp hlnd hJ hpq hRW0
+      j128 j120 ((kz (k := 512) rfl (by omega) (by omega)).trans w512)
+      ((kz (k := 520) rfl (by omega) (by omega)).trans w520) ((kz (k := 552) rfl (by omega) (by omega)).trans w552)
+      ((kz (k := 544) rfl (by omega) (by omega)).trans w544) hbudT hT0' (by rw [e]; exact hKz rp M0 hT0' hz0 hJ bss)
+    rwa [e] at h
   · intro rp M0 hmin hJ r' Mr lv' t' rows ebs e11 hRW hq5
     obtain ⟨-, -, -, j128, j120, -, j200, hM0, -⟩ := id hJ
     obtain ⟨⟨g0, hA0, -⟩, -⟩ := id hM0
@@ -607,9 +664,6 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
           (trAddr regs m).toNat + GenF.Layouts.Transcript.byteSize := by
         rw [e]; simp only [GenF.Layouts.Transcript.byteSize]; omega
       rw [hj_kT hroom hl5 hJ _ (prot_tr hae hpre hW1 hblk _ (.inl ⟨h1, h2⟩)), hq5]
-    have hop6 : ∀ tb ∈ tables, tb.opcode < 6 := fun tb htb => by
-      obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 htb
-      exact (hop k hk).1
     refine tmj rp Mr lv' _ rows ebs t' r' hMr hperm hnl hR (by omega) hTx ?_ ?_ ?_ ?_ ?_ e2' (by rw [e11, hrl])
       fun bss => tmk_rw hp hL hae hroom h16 hx2 hpre hkp hrun hop6 hsum hws hwl hcl hT hn hl3 hlv3 hpp hlnd hJ hpq
         hRW ((hrf.1 _ (by omega) (by omega) (by omega) (by omega)).trans j128)
