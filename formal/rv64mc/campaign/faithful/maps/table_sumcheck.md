@@ -2,7 +2,7 @@
 
 Template `Rv64mc/GenF/Tmpl/Verifier/Bus/TableSumcheck.lean`, function `GenF.Idx.Verifier.Bus.TableSumcheck`: 1573 instructions, 24 calls (`allocate_first_fit` 6, `deallocate` 15, `sumcheck`, `memcpy`, `next_scalars`, `grow_one`, `Table::constraints`, `dot` 2, `Form::evaluate`, `clmul` 3, the panics and `halt`). Contract `TableSumcheckC` (`Rv64mcFaithful/ProofF/Bus/TableSumcheck/Defs.lean`, `ContractXTH`, stop `TableSumcheckFail`). Model `Model.tableSumcheckRust`, `tableWeightsRust`, `termsRust` (`Rv64mc/Model/Bus.lean`). Labels are the listing's (a state at label `k` is at body index `2 k`); the listing was printed from the template with a small script (the shape of `contract-fuzz/liveness.py`'s parser), the live sets by `liveness.py --sret sumcheck:40,nextScalars:24,constraints:24` (its `a0` to `a7` before a call are its default arity's, wider than each callee reads).
 
-**Statement status: false as frozen** (see the last section): the input slices are not apart from the transcript, which `sumcheck` and `next_scalars` write before the code re-reads the slices. Every cut below assumes the fix proposed there.
+**Statement status**: the frozen statement was false (see the last section); 9935807e63 adds the fix proposed there (`TableSumcheckPre` keeps the inputs apart from the transcript), and the parts below assume it.
 
 ## Arguments and frame (`sp = top - 0x240`)
 
@@ -82,6 +82,33 @@ Notation: `n = maxHeight heights`; `(ch, claim, t₁)` from `TM.sumcheck target 
 
 Model lemmas the parts need (none exists yet): `maxHeight` as the loop's running max; `TM.sumcheck`'s point has `n` coordinates; `tableWeightsRust` as the nested loop's invariant (`foldl_modify_zipIdx` is private in `Model/Bus.lean`: restate it); `N_CONSTRAINTS[opcode] = nConstraints`, `TABLE_WIDTHS[opcode] = width`, `(tb.constraints evals).length = tb.nConstraints` (the first `dot` never fails); `termsRust`'s fold step by step.
 
-## The frozen statement is false
+## The frozen statement was false (fixed in 9935807e63)
 
 `TableSumcheckPre` does not keep the input slices (and the four stack words) apart from the transcript's 360 bytes, which `sumcheck` and `next_scalars` write (`stream_offset` at `+336`, the sponge at `+0`) before the code re-reads the heights (labels 1057, 1101), `eqp` (308 to 316), the tables' opcodes (1124, 1129, 1240), the bus forms (1292 onwards), the powers (`dot`) and stack word 0 (303). Concrete run: one table (opcode below 6), `heights = [1]` placed at `trAddr + 336` (`UsizeSliceH` allows `sp ≤ ptr`, `KeptH` allows the caller's stack, `TranscPre`'s `DstOk` allows the transcript there), `t.streamOffset = 1` (so `TranscriptAtH.streamOffset` and `UsizeSliceH` agree on the word), `t.checked = false`, a stream long enough and no ground challenge, `eqp` of length 1. Then `n = 1`, `sumcheck` reads three scalars (`sumcheckRoundPoly 4 _ none`: `nextScalar`, `nextScalars 2`), the word becomes `4`, and at label 1103 `point.len = 1 < 4` sends the run to `slice_index_fail` (1536) with room and with `TableSumcheckFail` false (`sumcheck` succeeded, no row's `next_scalars` was reached, unchecked): a stop `ContractXTH` does not allow. Proposed fix: in `Pre`, each of the tables' `80 · |tables|` bytes, the heights, the bus forms' headers and their `FormsAtH` blocks, `cps`, `fps`, `eqp` (each `xs = [] ∨ Apart …`) and the four stack words apart from `trAddr`'s `GenF.Layouts.Transcript.byteSize` bytes; every call site has them (Rust's `&mut Transcript` aliases nothing).
+
+## Status after wave B2 (partial)
+
+Every label from 0 to 1535 has a part but the unreachable `grow_one` arm (1162 to 1166, excluded at composition by `k < tables.len`) and the panics (1536 onwards, reached only by excluded branches; `halt` on an allocation failure enters every allocation site through `HaltH`). Not done: the cut predicates `RW k` and `TM k` as loops over these parts, the composition into `run`, `total`, `total_image` in `TableSumcheck.lean`, and the Model connection beyond `ModelL.lean`. Each part is an `At p i Q ret top rest pc r M` theorem from its entry pc (twice the label) with a continuation `hk` at each exit pc; heap parts carry `Mx` (`Mem.lean`), the frame and heap invariant from label 0.
+
+| file | labels | theorems | callees entered as |
+| --- | --- | --- | --- |
+| `Entry`, `MaxLoop`, `Alloc`, `NoneFill` | 0 to 84 | `entry`, `mx_all`, `alloc_opts`, `nf_all` | `AffSpecT.site`, `HaltH` |
+| `SumcheckCall` | 85 to 92 | `sc_call` (post `ScPost`) | `SumcheckC` (hypothesis) |
+| `ScOk`, `ScErr`, `Epi` | 93 to 137, 1521 to 1535 | `sc_ok`, `sc_err`, `epi` | `DeallocSpecTC.site` |
+| `PtAlloc`, `Rev`, `ChFree` | 138 to 182, 221 to 226 | `pt_alloc`, `rv_loop`, `ch_free`, `pt_zero` | allocator, deallocate |
+| `WtAlloc`, `WFill`, `WSetup`, `WLoop`, `WCut`, `Prod` | 183 to 1062 | `wt_alloc`, `wbuild`, `weights`, `wo_loop`, `prod_step` | none (the product inlined) |
+| `RowHead` | 1063 to 1100, 65 to 68 | `rw_head`, `no_height` | allocator |
+| `RowAlloc` | 1101 to 1121 | `rw_alloc` (to 1122 or 1128) | allocator |
+| `RowCp` | 1122 to 1131 | `rw_cp`, `rw_h0` (to 1132) | `MemcpyGH` (byte post passed on) |
+| `RowNs` | 1132 to 1144 | `rw_ns` (post `NsPost`; to 1145 or 1378) | `NextScalarsC` |
+| `RowPush` | 1145 to 1161 | `rw_push` (to 1101, 1162 or 1167) | none |
+| `Zip` | 1167 to 1190, 1398 to 1412, 1439 to 1445 | `zip_head`, `ex_cmp`, `ex_err` | none |
+| `TmHead` | 1235 to 1269 | `tm_head` (precondition on the spilled memory `tmS`) | `ConstraintsC` |
+| `FpDot` | 1270 to 1279, 1330 to 1336 | `cs_dot`, `fp_dot`, `fp_dot0` | `DotC` |
+| `TmFree`, `FmAlloc` | 1280 to 1318, 1358 to 1377 | `cv_free`, `fm_alloc`, `tm_free`, `rows_empty` | allocator, deallocate |
+| `EvLoop` | 1319 to 1329 | `ev_step`, `ev_loop` (an invariant `I` of the memory) | `FormEvalC` |
+| `TermMul`, `TermRed` | 1337 to 1357, 1191 to 1234 | `tm_mul`, `tm_red` | `ClmulC` |
+| `ErrOut`, `Drop`, `DropLoop` | 1378 to 1397, 1446 to 1479 | `err_out`, `drop_loop` | deallocate |
+| `OkExit`, `TailFree` | 1413 to 1438, 1480 to 1520 | `ok_out`, `pt_free`, `rw_free`, `wt_free`, `pt_free2` | deallocate |
+
+Named hypotheses the parts take (each to be discharged at composition): `SumcheckC`, `NextScalarsC`, `ConstraintsC`, `FormEvalC`, `DotC`, `ClmulC`, `MemcpyGH`, `AffSpecT`, `DeallocSpecTC`, `HaltH`; the allocator's data words at `0xa0002008` (`d_ALLOCATOR_k.addr`) and `0xa0002010` (`d_c48_17b0761f_at8`); `env.alloc = AllocEnv.image`; and per part the frame reads, windows and alignment of the words it loads, stated in the executor's address forms.
