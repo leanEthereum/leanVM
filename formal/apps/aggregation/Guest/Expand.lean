@@ -1811,6 +1811,7 @@ def lowerKeccakCells : Nat → List Expr → M Unit
             | fail "a list comprehension's bounds must be compile-time integers"
           let some h ← tryConstInt hi
             | fail "a list comprehension's bounds must be compile-time integers"
+          if h - l > 2 ^ 20 then fail "a list comprehension expands to at most 2^20 words"
           pure (Expr.list ((List.range' l (h - l)).map fun i => body.subst var (.lit i)))
       | e => pure e
     let cells : List SpongeCell ← match list with
@@ -1924,6 +1925,7 @@ def stmtKind : Nat → Nat → StmtKind → M Unit
         let some l ← tryConstIndex lo | fail "unroll bounds must be compile-time integers"
         let some h ← tryConstIndex hi | fail "unroll bounds must be compile-time integers"
         if h < l then fail s!"unroll(a, b) needs a <= b, got ({l}, {h})"
+        if h - l > 2 ^ 20 then fail s!"unroll expands to at most 2^20 copies, got {h - l}"
         -- Back-to-back dispatches chain: each arm of one enters the next (`unroll`).
         let iters := (List.range' l (h - l)).map fun j => (j, Source.Stmt.substList var (.lit j) body)
         let flat := iters.flatMap fun (j, ss) => ((List.range ss.length).zip ss).map fun (i, s) => (j, i, s)

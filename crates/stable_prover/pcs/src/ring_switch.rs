@@ -23,9 +23,7 @@
 //! over the coordinate basis `b_w` of `E`: a weighted claim on the packed words, which the stacked opening proves. A
 //! nonzero error in the slices survives with probability at most `2 / |E|` (`coordinate_weights`).
 
-use primitives::bit_fold::BitFold;
 use primitives::field::{F64, F128};
-use primitives::multilinear::eq_table_serial;
 
 /// The degree of `E` over F_2.
 pub(crate) const DEGREE_E: usize = 128;
@@ -105,46 +103,10 @@ impl RingWeight {
     }
 }
 
-/// `Phi(eq(point, y))` ready to be written out: `eq` as a low and a high table, `Phi` as a bit fold of the products.
-/// The low table, along which [`Self::add_chunk`] runs, takes half the point's variables, and at least four.
-pub(crate) struct RingFold {
-    eq_lo: Vec<F128>,
-    eq_hi: Vec<F128>,
-    fold: BitFold,
-}
-
-impl RingFold {
-    pub(crate) fn new(phi: [F128; DEGREE_E], point: &[F128]) -> Self {
-        let lo = (point.len() / 2).max(4).min(point.len());
-        Self {
-            eq_lo: eq_table_serial(&point[..lo]),
-            eq_hi: eq_table_serial(&point[lo..]),
-            fold: BitFold::new(&phi),
-        }
-    }
-
-    /// `out[j] += Phi(eq(point, start + j))`.
-    pub(crate) fn add_chunk(&self, start: usize, out: &mut [F128]) {
-        let block_len = self.eq_lo.len();
-        assert!(start + out.len() <= block_len * self.eq_hi.len());
-        let mut done = 0;
-        while done < out.len() {
-            let index = start + done;
-            let lo = index % block_len;
-            let len = (block_len - lo).min(out.len() - done);
-            let e_hi = self.eq_hi[index / block_len];
-            for (out, &e_lo) in out[done..done + len].iter_mut().zip(&self.eq_lo[lo..lo + len]) {
-                *out += self.fold.fold_row(&u128::from(e_lo * e_hi).to_le_bytes());
-            }
-            done += len;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Bit `w` of an `E` element in the basis `x^i y^j`, `w = 64 j + i`.
     fn ext_bit(e: F128, w: usize) -> u64 {
@@ -153,8 +115,8 @@ mod tests {
 
     #[test]
     fn rect_transpose_bit_relation() {
-        let mut rng = Rng::new(1);
-        let s_hat_v = std::array::from_fn(|_| rng.ext());
+        let mut rng = StdRng::seed_from_u64(1);
+        let s_hat_v = rng.random();
         let s_hat_u = transpose_s_hat(&s_hat_v);
         for i in 0..64 {
             for w in 0..DEGREE_E {
@@ -167,37 +129,15 @@ mod tests {
         }
     }
 
-    /// The written-out ring weight is `Phi` applied to every `eq` entry, at any start.
-    #[test]
-    fn ring_fold_writes_phi_of_eq() {
-        let mut rng = Rng::new(0xdec0_de01_2345_6789);
-        for vars in [0, 3, 10] {
-            let weight = RingWeight {
-                phi: std::array::from_fn(|_| rng.ext()),
-                point: rng.ext_vec(vars),
-            };
-            let want: Vec<F128> = eq_table_serial(&weight.point)
-                .iter()
-                .map(|&e| weight.apply(e))
-                .collect();
-            let fold = RingFold::new(weight.phi, &weight.point);
-            for start in [0, want.len() / 3] {
-                let mut got = vec![F128::ZERO; want.len() - start];
-                fold.add_chunk(start, &mut got);
-                assert_eq!(got, want[start..], "vars {vars}, start {start}");
-            }
-        }
-    }
-
     /// The contract between the native opener and every verifier that batches from `Phi`'s challenges (the recursion
     /// guest, the Lean verifier): weighting the column view by [`coordinate_weights`] equals applying `Phi` to the row
     /// view and combining with `x^j`.
     #[test]
     fn column_weights_match_the_row_side_linearized_map() {
-        let mut rng = Rng::new(0xF00D_BEEF_1234_5678);
+        let mut rng = StdRng::seed_from_u64(0xF00D_BEEF_1234_5678);
         for _ in 0..4 {
-            let challenges = std::array::from_fn(|_| rng.ext());
-            let s_hat_v: [F128; 64] = std::array::from_fn(|_| rng.ext());
+            let challenges = rng.random();
+            let s_hat_v: [F128; 64] = rng.random();
             let weights = coordinate_weights(&challenges);
             let lhs: F128 = transpose_s_hat(&s_hat_v)
                 .iter()
@@ -218,11 +158,11 @@ mod tests {
     /// coefficient table a verifier builds.
     #[test]
     fn map_expands_to_its_coefficients() {
-        let mut rng = Rng::new(0x1234_5678_9abc_def0);
+        let mut rng = StdRng::seed_from_u64(0x1234_5678_9abc_def0);
         for _ in 0..4 {
-            let challenges: [F128; MAP_CHALLENGES] = std::array::from_fn(|_| rng.ext());
+            let challenges: [F128; MAP_CHALLENGES] = rng.random();
             let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
-            let value = rng.ext();
+            let value = rng.random();
             let (mut expanded, mut frobenius) = (F128::ZERO, value);
             for k in 0..64 {
                 let mut g_b = g[k % 8];

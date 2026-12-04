@@ -140,7 +140,6 @@ def vtCalls : List Stmt :=
     (List.range 45).map (fun i ↦ selCall (vtCountSel.getD i default)) ⧺
     [otrCall 0, otrCall 1, otrCall 2, loopCall, epcCall]
 
-set_option maxRecDepth 100000 in
 /-- **The calls, by the kernel**: the statements that are not plain. -/
 theorem vt_calls : stmtsEqb (vtPre.filter fun s ↦ !plainStB s) vtCalls = true := by
   decide +kernel
@@ -149,7 +148,6 @@ theorem vt_call_mem {s : Stmt} (hs : s ∈ vtPre) (hp : plainStB s = false) : s 
   rw [← stmtsEqb_sound vt_calls]
   exact List.mem_filter.mpr ⟨hs, by simp [hp]⟩
 
-set_option maxRecDepth 100000 in
 /-- The shared tables' pointers: `zeta`, `zeta1` and the exponent table at `g^τ`. -/
 theorem vt_sh_muls : ∀ t < 6, stmtsEqb [.atom (.mul (.n (vtShZ t)) (.n (val% «verify_tables» "zeta")) (.n ((val% «verify_tables» "kb[2]") + t))),
     .atom (.mul (.n (vtShZ t + 1)) (.n (val% «verify_tables» "zeta1")) (.n ((val% «verify_tables» "kb[2]") + t))),
@@ -157,7 +155,6 @@ theorem vt_sh_muls : ∀ t < 6, stmtsEqb [.atom (.mul (.n (vtShZ t)) (.n (val% �
     ((vtPre.drop (vtShC t)).take 3) = true := by
   simp only [vtPre_drop]; decide +kernel
 
-set_option maxRecDepth 100000 in
 /-- A framework block's pointers. -/
 theorem vt_fw_muls : ∀ b < 3, stmtsEqb (vtFwSelT (vtFwW b) b ([val% «verify_tables» "kb[0]", val% «verify_tables» "kb[1]", val% «verify_tables» "kappa_g@2"].getD b 0)
     ([none, some (val% «verify_tables» "eq_hi@1"), some (val% «verify_tables» "selector_sum@1")].getD b none))
@@ -166,7 +163,6 @@ theorem vt_fw_muls : ∀ b < 3, stmtsEqb (vtFwSelT (vtFwW b) b ([val% «verify_t
     = true := by
   simp only [vtPre_drop]; decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem vt_sel_shapes : (∀ i < 51, (vtPushSel.getD i default).2.2.2.1 < 6 ∧
       val% «verify_tables» "block_index_mle" < (vtPushSel.getD i default).2.2.1) ∧
     ∀ i < 45, (vtCountSel.getD i default).2.2.2.1 < 6 ∧

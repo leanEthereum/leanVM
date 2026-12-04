@@ -29,9 +29,9 @@ def cellAt (R : Array (Array K)) (x i : ℕ) : K := ((R[x]?).bind (·[i]?)).getD
 def tableColumn (R : Array (Array K)) (h i : ℕ) : Array K :=
   Array.ofFn (n := 2 ^ h) fun x ↦ cellAt R x.val i
 
-/-- Rounds `12m` to `12m + 11` of Keccak-f[1600]. -/
-def segment (m : ℕ) (a : KeccakState) : KeccakState :=
-  ((keccakRC.drop (12 * m)).take 12).foldl Keccak.round a
+/-- `e` rounds of `keccakF1600` from round `start`. -/
+def roundsOf (start e : ℕ) (a : KeccakState) : KeccakState :=
+  ((keccakRC.drop start).take e).foldl Keccak.round a
 
 /-- The zero state. -/
 def zeroState : KeccakState := Vector.replicate 25 0
@@ -43,13 +43,13 @@ def inState (R : Array (Array K)) (x : ℕ) : KeccakState :=
 /-- The state after twelve rounds of every step of the `KECCAK` table at the height `2^h`, once
 per row; a padding row's is that of the zero state, computed once. -/
 def midStates (R : Array (Array K)) (h : ℕ) : Array KeccakState :=
-  let zMid := segment 0 zeroState
-  Array.ofFn (n := 2 ^ h) fun x ↦ if x.val < R.size then segment 0 (inState R x.val) else zMid
+  let zMid := roundsOf 0 12 zeroState
+  Array.ofFn (n := 2 ^ h) fun x ↦ if x.val < R.size then roundsOf 0 12 (inState R x.val) else zMid
 
 /-- The state after twenty-four rounds of every step, from its state after twelve. -/
 def outStates (R : Array (Array K)) (mids : Array KeccakState) : Array KeccakState :=
-  let zOut := segment 1 (segment 0 zeroState)
-  Array.ofFn (n := mids.size) fun x ↦ if x.val < R.size then segment 1 mids[x] else zOut
+  let zOut := roundsOf 12 12 (roundsOf 0 12 zeroState)
+  Array.ofFn (n := mids.size) fun x ↦ if x.val < R.size then roundsOf 12 12 mids[x] else zOut
 
 /-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
 `l` of row `x`, slot `25 + l` lane `l` of its state after twelve rounds, slot `50 + k` its cell of

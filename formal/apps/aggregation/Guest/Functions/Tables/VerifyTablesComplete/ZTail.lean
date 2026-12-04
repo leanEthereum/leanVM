@@ -45,7 +45,6 @@ def ZtOut (σ : Val) (S2 : Fs) : Prop :=
     σ (.n (val% «verify_tables» "s92#0[5]")) = σ (.n (val% «verify_tables» "cursor@5")) * gen ^ 153 ∧ σ (.n (val% «verify_tables» "s92#0[6]")) = σ (.n (val% «verify_tables» "g_zc_n")) ∧
     σ (.n (val% «verify_tables» "s92#0[7]")) = σ (.n (val% «verify_tables» "x@8")) ∧ σ (.n (val% «verify_tables» "s92#0[8]")) = S2.squeeze.1 ∧ σ (.n (val% «verify_tables» "s92#0[9]")) = σ (.n (val% «verify_tables» "cursor@5"))
 
-set_option maxRecDepth 100000 in
 /-- **Statements `nxt[0]@42 ..< ret`, completely.** -/
 theorem vtZt_complete {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) {S2 : Fs}
     (hSr : rateOf S2.pend =

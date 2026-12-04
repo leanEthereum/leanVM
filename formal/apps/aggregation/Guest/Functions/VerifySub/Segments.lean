@@ -9,9 +9,40 @@ module
 
 public import Guest.Functions.VerifySub.Ends
 public import Guest.Functions.Whir.CompleteIface
-public import Guest.Functions.VerifySub.CompleteSpec
 public import Guest.Functions.VerifySub.Sizes
 public import CompPoly.Fields.Binary.BF64
+public import Guest.Functions.VerifySub.Interface
+public import Guest.Limits
+public import Guest.Hints
+public import Guest.Memory.LiftPure
+public import Guest.Functions.Bits.QueryWindowsAt
+public import Guest.Functions.Bits.Log2Placed
+public import Guest.Functions.Bits.Tables
+public import Guest.AcceptableChild
+
+/-!
+# The caller's exponent tables
+
+`vsExpLin sqE`: the words a caller of `verify_sub` holds at `g^sqE`, the exponent table and its
+window section (`expTabAllWords`). `verify_sub`'s completeness is bounded, by its callees' trees
+(`Whir/CRecHosPE`'s `verify_sub_completeBTSE`): no statement at every frame size remains.
+-/
+
+namespace LeanVM.Guest.Functions.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+  LeanVM.Guest.Functions Common Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile Iop LeanVM.Protocol.Verifier
+  Common.Transcript
+open LeanVM.Node LeanVM.Guest.Functions.Main
+
+@[expose] public section
+
+/-- The caller's exponent tables at `g^sqE`: the exponent table and its window section. -/
+def vsExpLin (sqE : ℕ) : Main.Layout := [(sqE, expTabAllWords)]
+
+end
+end LeanVM.Guest.Functions.VerifySub
 
 /-!
 # The segments of an honest child's run

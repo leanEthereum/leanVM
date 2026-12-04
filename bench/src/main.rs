@@ -14,6 +14,7 @@ mod report;
 /// Run the CLI's command on prover `P`.
 fn run<P: isa::Prover>(cli: Cli) {
     P::set_num_threads(cli.threads);
+    P::set_low_memory(cli.low_memory);
     P::init();
     let plan = bench_harness::Plan::new(cli.repeat, cli.cooldown);
     if cli.tracing && !matches!(&cli.command, Command::Recursion { .. }) {
@@ -82,6 +83,10 @@ struct Cli {
     /// Thread count (0: one per physical core).
     #[arg(long, global = true, default_value_t = 0)]
     threads: usize,
+
+    /// Lower peak memory, slower proving (`lean_vm::set_low_memory`), experimental prover only.
+    #[arg(long, global = true)]
+    low_memory: bool,
 
     /// Idle seconds before each measured pass.
     #[arg(long, global = true, default_value_t = 2)]

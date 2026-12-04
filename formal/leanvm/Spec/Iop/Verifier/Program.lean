@@ -78,8 +78,8 @@ def grindProofOfWork (bits : ℕ) : VerifierProgram Unit :=
 /-- Read a commitment to a matrix of `2^height` rows of `width` words. -/
 def readCommitment (height width : ℕ) : VerifierProgram Unit := commit height width (ret ())
 
-def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) := query i
-    positions ret
+def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) :=
+  query i positions ret
 
 def require (c : Prop) [Decidable c] : VerifierProgram Unit := if c then ret () else fail
 

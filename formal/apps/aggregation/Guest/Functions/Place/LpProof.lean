@@ -490,7 +490,6 @@ theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {na
 
 /-! ## Every specialization -/
 
-set_option maxRecDepth 100000 in
 /-- The constants of `lpTable`'s entries the proof uses. -/
 theorem lpTable_facts : ∀ e ∈ lpTable,
     digitsVal (osPowDigits (128 / e.2.2.1)) 1 = 128 / e.2.2.1 ∧

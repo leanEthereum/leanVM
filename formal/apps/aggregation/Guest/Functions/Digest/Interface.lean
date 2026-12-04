@@ -28,7 +28,7 @@ import Guest.Data.Consts
 public import Guest.Data.NameStrings
 
 /-!
-# The digests: meanings (TRIAGE G #86-89, #94, #95)
+# The digests: meanings
 
 For each function of the guest (`guests/lean_ethereum.py`, G
 below) its meaning `Meaning…` on its argument and return words, and two
@@ -73,7 +73,7 @@ def BelowLog (b : E) (e : ℕ) : Prop := e < 2 ^ 32 ∧ ∃ e' < 2 ^ 32, b = gen
 /-- `g⁻¹`, the word a runtime range bound is multiplied by (`assert log x < log b`). -/
 abbrev ginvW : E := word 9223372036854775821 0
 
-/-! ## `statement_digest` (TRIAGE #86) -/
+/-! ## `statement_digest` -/
 
 /-- `DEFER_STMT_CELLS`: the cells of a statement's deferred claim, `BYTECODE_VARS = 23`
 coordinates and the value. -/
@@ -102,7 +102,7 @@ def statement_digest_complete_Spec : Prop :=
   ∀ (rd : Reader) (args rets : List E),
     MeaningStatementDigest rd args rets → coreProgram.Rel rd fn_idx% «statement_digest» args rets
 
-/-! ## `list_split` (TRIAGE #87) -/
+/-! ## `list_split` -/
 
 /-- `CLAIM_GROUP`: claims hashed a loop frame of a list's rest. -/
 abbrev claimGroup : ℕ := guest_const% CLAIM_GROUP
@@ -137,7 +137,7 @@ def list_split_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd fn_idx% «list_split» args rets → MeaningListSplit args rets
 
-/-! ## `claim_list_digest` (TRIAGE #88) -/
+/-! ## `claim_list_digest` -/
 
 /-- `rets` is the two cells of the Keccak-256 digest of the `4n` cells of `n` claims at `entries`
 (an empty list: the empty string's). -/
@@ -156,7 +156,7 @@ def claim_list_digest_sound_Spec : Prop :=
   ∀ (rd : Reader), MemOk rd → ∀ (args rets : List E),
     coreProgram.Rel rd fn_idx% «claim_list_digest» args rets → MeaningClaimListDigest rd args rets
 
-/-! ## `child_claim_list_digest` (TRIAGE #89) -/
+/-! ## `child_claim_list_digest` -/
 
 /-- The slot `e` lies below the log of the region's size `b`: `b = g^L`, `e < L < 2^33`. -/
 def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L

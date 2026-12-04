@@ -18,7 +18,7 @@ public import Guest.Functions.Tables.VerifyTables.PullSels
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
 public import Guest.Functions.Tables.VerifyTables.SelsAll
-public import Guest.Functions.Tables.VerifyTables.SpecPad
+public import Guest.Functions.Tables.VerifyTables.SpecTotals
 
 /-!
 # The evaluations and the forms' values

@@ -2,7 +2,7 @@
   Guest.Functions.KeccakGkr.LayerCPlacedB
 
   `keccak_layer`'s bound before the memory, for its two specializations: its frame, its buffers and
-  its callees' words (`LayerCPlacedBE` proves it complete within it).
+  its callees' words (`VkKidsB` proves it complete within it).
 -/
 
 module
@@ -16,7 +16,7 @@ public import Guest.Memory.LoopPre
 /-!
 # `keccak_layer`, complete and placed within a bound
 
-`layer_completeAtFB` (`LayerCPlacedBE`) bounds the size of the layer's run before the memory, by
+`layer_completeAtFBE` (`VkKidsB`) bounds the size of the layer's run before the memory, by
 
   `layerWords fs first y KP KR = fs (layerName first) + (y + 120)
     + (fs (packLoopName first) + ⌊y/8⌋ * KP) + (fs (remLoopName first) + (y % 8) * KR)`:

@@ -311,6 +311,12 @@ impl PyAggregate {
     }
 }
 
+/// When `on`, lower peak memory, slower proving. Off by default.
+#[pyfunction]
+fn set_low_memory(on: bool) {
+    lean_pq::set_low_memory(on);
+}
+
 #[pyfunction]
 #[pyo3(signature = (threads = None), text_signature = "(threads=0)")]
 fn setup(py: Python<'_>, threads: Option<&Bound<'_, PyInt>>) -> PyResult<()> {
@@ -447,6 +453,7 @@ fn py_lean_pq(py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyVrfKey>()?;
     module.add_class::<PyAggregate>()?;
     module.add_function(wrap_pyfunction!(setup, module)?)?;
+    module.add_function(wrap_pyfunction!(set_low_memory, module)?)?;
     module.add_function(wrap_pyfunction!(xmss_verify, module)?)?;
     module.add_function(wrap_pyfunction!(sphincs_verify, module)?)?;
     module.add_function(wrap_pyfunction!(vrf_verify, module)?)?;

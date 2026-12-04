@@ -89,7 +89,7 @@ theorem commitStack_eq {μ R : ℕ} (hadm : Whir.Admissible μ R) :
     commitStack μ R = VerifierProgram.readCommitment (μ - laneBits + R) (2 ^ laneBits) := by
   obtain ⟨q₀, rest, hc, -⟩ := Whir.Complete.exists_ladder hadm
   simp only [commitStack, hc, Iop.liftOption, VerifierProgram.bind_eq,
-    VerifierProgram.ret_bind, levelShape]
+    VerifierProgram.ret_bind, levelHeight]
 
 variable {thr listMax : ℕ → ℕ → ℕ} {ext : OpeningExtractor}
 

@@ -38,17 +38,6 @@ def addSlice.fast (off : ℕ) (vals : Array E) (s : E) : ℕ → Array E → Arr
   | zero => rfl
   | succ n ih => exact ih _
 
-/-- `mulLineFrom`, copied. -/
-def mulLineFrom.fast (a₀ a₁ : E) : E → List E → List E
-  | prev, [] => [mulE a₁ prev]
-  | prev, p :: ps => (mulE a₀ p + mulE a₁ prev) :: mulLineFrom.fast a₀ a₁ p ps
-
-@[csimp] theorem mulLineFrom.fast_eq : @mulLineFrom = @mulLineFrom.fast := by
-  funext a₀ a₁ prev ps
-  induction ps generalizing prev with
-  | nil => rfl
-  | cons p ps ih => simp only [mulLineFrom, mulLineFrom.fast, ih, mulE]
-
 /-- `treeLayers`, copied. -/
 def treeLayers.fast : ℕ → Array E → List (Array E)
   | 0, t => [t]
@@ -84,7 +73,7 @@ def _root_.Pcs.Prover.levelsA.fast : ℕ → List Whir.Level → Array E → Arr
     | [] => do
       Script.sendList p.toList
       Script.grindBits Whir.queryGrindingBits
-      let _ ← sampleQueriesS depth level.queries level.queries
+      let _ ← Script.follow (Pcs.Verifier.sampleQueries depth level.queries)
       let _ ← Script.queryS
       tailA mu w (p.extract 0 (2 ^ mu))
     | next :: _ => do
@@ -96,7 +85,7 @@ def _root_.Pcs.Prover.levelsA.fast : ℕ → List Whir.Level → Array E → Arr
       let e := eqTable z
       Script.sendE (dotA low e)
       Script.grindBits Whir.queryGrindingBits
-      let queries ← sampleQueriesS depth level.queries level.queries
+      let queries ← Script.follow (Pcs.Verifier.sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
       Pcs.Prover.levelsA.fast mu rest low

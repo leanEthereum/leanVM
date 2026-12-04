@@ -45,9 +45,6 @@ theorem rsPre_eq : rsPre = rsPre0 ++ [rsD, .atom (.copy (.n (val% «rs_eq_run» 
 
 theorem rs_flat : rsPre.all Stmt.flat = true := by decide +kernel
 
-theorem rsA_atoms : rsA.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
-  decide +kernel
-
 theorem rs_noDispB : rsPre0.all (fun s ↦ match s with | .dispatch .. => false | _ => true) =
     true := by decide +kernel
 

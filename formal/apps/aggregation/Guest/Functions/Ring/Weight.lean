@@ -12,7 +12,7 @@ public import Guest.Functions.KeccakGkr.Lib
 public import Guest.Functions.Eq.RsEqRun
 import Guest.ValRef
 import Guest.Data.ValNames.«ring_switch_weight»
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 

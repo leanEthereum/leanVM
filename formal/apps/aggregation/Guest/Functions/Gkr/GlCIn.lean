@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.Gkr.GlCurs
 public import Guest.Functions.Gkr.GlCMid
-public import Guest.Functions.Gkr.GlLoop
+public import Guest.Functions.Gkr.GlLayer
 public import Guest.Functions.Tables.Kids.Walk
 public import Guest.Functions.Tables.Kids.Loop9
 public import Guest.Data.NameStrings

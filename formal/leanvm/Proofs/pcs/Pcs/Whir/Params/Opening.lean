@@ -100,12 +100,11 @@ theorem shape_commitStack {μ R : ℕ} (h : Whir.Admissible μ R) {e : Ev}
   obtain ⟨rfl, rfl⟩ := heq
   have hfold := F.hℓ
   have hrate : level.logInvRate = R := by rw [F.hA.head.2, F.hR₀]
-  obtain rfl : e = Ev.commit (levelShape μ level (2 ^ level.fold)).1
-      (levelShape μ level (2 ^ level.fold)).2 W := by simpa using he
+  obtain rfl : e = Ev.commit (levelHeight μ level) (2 ^ level.fold) W := by simpa using he
   refine ⟨rfl, W, ?_, ?_⟩
-  · simp only [commits, List.getElem?_cons_zero, levelShape, hfold, hrate]
+  · simp only [commits, List.getElem?_cons_zero, levelHeight, hfold, hrate]
   · have := hw _ _ _ rfl
-    rwa [levelShape, hfold] at this
+    rwa [hfold] at this
 
 /-- The pooled relation at level 0's threshold is the opening's `StackedPre`. -/
 theorem stackedPre_of_pooled {μ R A : ℕ} {claims : List StackClaim} {Bad : Column μ → Prop}

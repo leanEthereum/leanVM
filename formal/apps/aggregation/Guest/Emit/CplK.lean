@@ -23,7 +23,7 @@ state is `walkL`'s (`walkLH_fst`), so the companion never changes what is emitte
 
 The companion holds the path's instruction counts by opcode (`cnt`, the most over a branch's
 paths at its join), the renumbered values named on every path (`nm`, a bitset, scoped), and the
-conjunction of the checks of `plumbsOk` (`ok`) against the completeness data,
+conjunction of the plumbing checks `plumbOk1` (`ok`) against the completeness data,
 given per function (`Q`): the fixed cells (a trie by cell), the call sites, the table reads, the
 callees' self cells (a small list by callee), the next frame's cells of a loop's tail arguments.
 
@@ -204,12 +204,13 @@ end Checks
 
 /-! ## The hooks -/
 
-/-- The companion, every field evaluated. -/
+/-- The companion with the fields every statement updates by a computation evaluated: the counts, the selectors
+named and the verdict. A statement sets `pend` to a literal, so it is left as it is. -/
 def forceC (c : CS) : CS :=
   CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ac pend ↦
   C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
   nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
-  nseqK nm fun nm ↦ bseqK ok fun ok ↦ nseqK pend fun pend ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
+  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
 
 section Hooks
 

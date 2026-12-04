@@ -648,10 +648,8 @@ theorem costs_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : inst.le
     simp only [List.length_drop, keccakSegmentBits]
     have : log2Ceil keccakSegments = 1 := by decide
     omega
-  have h1 : 1 < keccakSegments := by decide
   have hr3 : roundCost 3 = 11 := rfl
   unfold verifyKeccak
-  simp only [h1, ↓reduceIte]
   refine VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
     VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun segment hseg ↦
       VerifierProgram.Costs.seq
@@ -670,14 +668,13 @@ theorem costs_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : inst.le
       (fun claim _ ↦ VerifierProgram.Costs.seq (costs_keccakOpen logSteps _ 1 _ _) (fun r _ ↦
         VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun word _ ↦
             VerifierProgram.Costs.seq
-          (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦ VerifierProgram.Costs.seq
-              (VerifierProgram.Costs.pure0 _)
-            (fun outputs _ ↦ VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r2 _ ↦
+          (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
+            VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r2 _ ↦
               VerifierProgram.Costs.seq (costs_keccakOpen logSteps _ 0 _ _) (fun r3 _ ↦
                 VerifierProgram.Costs.seq (VerifierProgram.Costs.readN kBits) (fun slices _ ↦
                   VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
                       trivial)
-                    (Nat.zero_le _)) ?_) ?_) ?_) (Nat.zero_le _)) (Nat.zero_le _)) ?_) ?_) ?_
+                    (Nat.zero_le _)) ?_) ?_) ?_) (Nat.zero_le _)) ?_) ?_) ?_
     all_goals simp only [keccakCost, keccakFirstClaim, List.length_range, List.length_replicate,
       hr3] at hlay ⊢
     all_goals omega

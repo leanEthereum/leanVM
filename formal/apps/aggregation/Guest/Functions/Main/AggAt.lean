@@ -171,7 +171,6 @@ noncomputable def aggPureOk : Bool :=
     | some fn => Stmt.pureList aggPureSet fn.body
     | none => true
 
-set_option maxRecDepth 100000 in
 theorem aggPure_ok : aggPureOk = true := by decide +kernel
 
 theorem aggPure : coreProgram.PureIn aggPureSet := by
@@ -182,7 +181,6 @@ theorem aggPure : coreProgram.PureIn aggPureSet := by
 
 /-! ## The path -/
 
-set_option maxRecDepth 100000 in
 theorem aggP_straight : aggP.all Main.Stmt.straight = true := by decide +kernel
 
 /-- `aggregate_claims`' statements: atoms, the sumcheck's call and its guarded loops. -/
@@ -192,18 +190,14 @@ def aggKind : Stmt → Bool
   | .callIf c _ _ => decide (c ∈ [V.n (val% «aggregate_claims» "s12#1"), .n (val% «aggregate_claims» "s22#1"), .n (val% «aggregate_claims» "s31#1")])
   | _ => false
 
-set_option maxRecDepth 100000 in
 theorem aggP_kinds : aggP.all aggKind = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem aggP_allocs : aggP.filterMap Main.Stmt.allocSz = [(.n (val% «aggregate_claims» "bc_msgs"), .inl 47), (.n (val% «aggregate_claims» "fresh_row"), .inr (.n (val% «aggregate_claims» "n_children_g"))),
     (.n (val% «aggregate_claims» "carried_row"), .inr (.n (val% «aggregate_claims» "n_children_g"))), (.n (val% «aggregate_claims» "absorb"), .inr (.n (val% «aggregate_claims» "absorb~6"))), (.n (val% «aggregate_claims» "bc_chain"), .inr (.n (val% «aggregate_claims» "bc_chain~2"))), (.n (val% «aggregate_claims» "bc_point"), .inl 23),
     (.n (val% «aggregate_claims» "bc_point1"), .inl 23), (.n (val% «aggregate_claims» "bc_wsum"), .inr (.n (val% «aggregate_claims» "bc_wsum~1")))] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem aggP_addrs : aggP.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem aggP_calls : aggP.filterMap Main.Stmt.callS =
     [(some (.n (val% «aggregate_claims» "s12#1")), fn_idx% «aggregate_claims_loop0», [.n (val% «aggregate_claims» "s12#2"), .n (val% «aggregate_claims» "n_children_g"), .n (val% «aggregate_claims» "absorb"), .n (val% «aggregate_claims» "child_fresh"), .n (val% «aggregate_claims» "fresh_row"), .n (val% «aggregate_claims» "child_carried"), .n (val% «aggregate_claims» "carried_row"),
         .n (val% «aggregate_claims» "child_pi")], []),
@@ -219,14 +213,13 @@ theorem aggP_calls : aggP.filterMap Main.Stmt.callS =
 `defer_stmt`, its last row, record and weight, the point and `bc_point1`, the nonce, the inlined
 grind's table reads. -/
 def aggLoadSet : List (V × ℕ) :=
-  (List.range 13).map (fun i => (.n (val% «aggregate_claims» "absorb"), i)) ++ [(.n (val% «aggregate_claims» "bc_chain"), 0), (.n (val% «aggregate_claims» "bc_chain"), 1)] ++
-    [(.n (val% «aggregate_claims» "bc_wsum"), 0)] ++ (List.range 24).map (fun k => (.n (val% «aggregate_claims» "defer_stmt"), k)) ++
-    (List.range 13).map (fun k => (.n (val% «aggregate_claims» "absorbed"), k)) ++ [(.n (val% «aggregate_claims» "bc_end"), 1)] ++
-    [(.n (val% «aggregate_claims» "s32#0"), 0)] ++ (List.range 23).map (fun k => (.n (val% «aggregate_claims» "bc_point"), k)) ++
-    (List.range 23).map (fun k => (.n (val% «aggregate_claims» "bc_point1"), k)) ++ [(.n (val% «aggregate_claims» "bc_msgs"), 0)] ++
+  (List.range 13).map (fun i => (V.n (val% «aggregate_claims» "absorb"), i)) ++ [(V.n (val% «aggregate_claims» "bc_chain"), 0), (V.n (val% «aggregate_claims» "bc_chain"), 1)] ++
+    [(V.n (val% «aggregate_claims» "bc_wsum"), 0)] ++ (List.range 24).map (fun k => (V.n (val% «aggregate_claims» "defer_stmt"), k)) ++
+    (List.range 13).map (fun k => (V.n (val% «aggregate_claims» "absorbed"), k)) ++ [(V.n (val% «aggregate_claims» "bc_end"), 1)] ++
+    [(V.n (val% «aggregate_claims» "s32#0"), 0)] ++ (List.range 23).map (fun k => (V.n (val% «aggregate_claims» "bc_point"), k)) ++
+    (List.range 23).map (fun k => (V.n (val% «aggregate_claims» "bc_point1"), k)) ++ [(V.n (val% «aggregate_claims» "bc_msgs"), 0)] ++
     (gcPtrs 2 aggGo).map fun p => (p, 0)
 
-set_option maxRecDepth 100000 in
 theorem aggP_loads : (aggP.filterMap Functions.Stmt.loadS).all (fun q => decide (q ∈ aggLoadSet)) = true := by
   decide +kernel
 
@@ -240,7 +233,6 @@ noncomputable def aggSizeOk : Bool :=
   isMul A (.n (val% «aggregate_claims» "bc_chain~2")) (.n (val% «aggregate_claims» "bc_chain~1")) (.n (val% «aggregate_claims» "bc_chain~1")) &&
   A.any (isConstAt (.n (val% «aggregate_claims» "bc_wsum~0")) 2 0) && isMul A (.n (val% «aggregate_claims» "bc_wsum~1")) (.n (val% «aggregate_claims» "n_children_g")) (.n (val% «aggregate_claims» "bc_wsum~0"))
 
-set_option maxRecDepth 100000 in
 theorem aggSize_ok : aggSizeOk = true := by decide +kernel
 
 theorem agg_loop : coreProgram.loop fn_idx% «aggregate_claims» = false := by

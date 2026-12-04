@@ -57,6 +57,8 @@ ALLOWED = {
     ("leanvm/Proofs/cost/Cost/Compiler/Basic.lean", "modifyEnv"),
     # The compiled functions' environment extension entry.
     ("leanvm/Proofs/cost/Cost/Compiler/Translate.lean", "modifyEnv"),
+    # `elabDataDef` marks noncomputable the definition it adds with `addDecl`.
+    ("apps/aggregation/Guest/DataLit.lean", "modifyEnv"),
 }
 FORMAL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

@@ -93,25 +93,6 @@ theorem hintsInKids_nil {R : ℕ → Prop} {ps : List (ℕ × ℕ)} :
     Tree.HintsInKids P fs cert R ps [] := by
   cases ps <;> (rw [Tree.HintsInKids]; trivial)
 
-mutual
-/-- A larger region keeps the hints in. -/
-theorem hintsIn_mono : ∀ (t : Tree) {R R' : ℕ → Prop} (p : ℕ × ℕ), (∀ i, R i → R' i) →
-    t.HintsIn P fs cert R p → t.HintsIn P fs cert R' p
-  | .node f σ bufs kids, R, R', p, hR, h => by
-      rw [hintsIn_node] at h ⊢
-      exact ⟨fun A hA => let ⟨i, hi, h'⟩ := h.1 A hA; ⟨i, hi, h'.imp_right (hR i)⟩,
-        hintsInKids_mono kids _ (fun i h' => h'.imp_right (hR i)) h.2⟩
-  | .phantom .., _, _, _, _, _ => hintsIn_phantom
-
-/-- `hintsIn_mono` for the callees. -/
-theorem hintsInKids_mono : ∀ (ks : List Tree) {R R' : ℕ → Prop} (ps : List (ℕ × ℕ)),
-    (∀ i, R i → R' i) → Tree.HintsInKids P fs cert R ps ks → Tree.HintsInKids P fs cert R' ps ks
-  | [], _, _, _, _, _ => hintsInKids_nil
-  | _ :: _, _, _, [], _, _ => by rw [Tree.HintsInKids]; trivial
-  | k :: ks, R, R', p :: ps, hR, h => by
-      rw [hintsInKids_cons] at h ⊢
-      exact ⟨hintsIn_mono k p hR h.1, hintsInKids_mono ks ps hR h.2⟩
-end
 
 section Root
 

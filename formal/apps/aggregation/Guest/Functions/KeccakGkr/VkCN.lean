@@ -120,7 +120,6 @@ theorem CL_mem (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {s : �
 theorem step_bounds : ∀ s < 12, 157 ≤ stepT0 s (stepB s) ∧ 19 ≤ stepB s ∧
     stepCb s < stepT0 s (stepB s) ∧ stepPn s < stepT0 s (stepB s) := by decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **Step `s`, on the layout**: from the claim records' pointers it reads (`cb`: claim `s`'s,
 `pn`: claim `s + 1`'s, as the step before computed them). -/
 theorem step_on (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}

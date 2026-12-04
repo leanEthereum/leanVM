@@ -198,10 +198,6 @@ theorem monoC_bases_lt {G : Mode.Sig} {n : ℕ} {ent : Bool} {m : Mode.Mono} {c 
   exact h.1.1.2
 /-! ## The shape -/
 
-theorem bodyC_ctrl {body : List Stmt} (h : bodyCore body = true) : ∀ s ∈ stmtsOf body, ctrlOk s = true := by
-  simp only [bodyCore, stmtsAll_eq, Bool.and_eq_true, List.all_eq_true] at h
-  exact h.1
-
 theorem matchLens_mem {body : List Stmt} {x : V} {arms : List (List Stmt)} (h : Stmt.match_ x arms ∈ stmtsOf body) :
     (x.idx, arms.length) ∈ matchLens body := by
   rw [matchLens, stmtsFM_eq]; exact List.mem_filterMap.mpr ⟨_, h, rfl⟩

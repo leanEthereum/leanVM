@@ -148,7 +148,7 @@ def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧ lv.posOff < u128Bound ∧ 1 ≤ lv.squeezes ∧
   lv.squeezes < ordG ∧ lv.squeezes * 5 < u128Bound ∧ 2 * (lv.foldsOff + lv.folds) < u128Bound ∧
   5 * lv.folds + 2 < u128Bound ∧ (lvl + 1) * ligColsCap < u128Bound ∧ lvl * hsStride < u128Bound ∧
-  levelShape lv.logCols next (2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
+  (levelHeight lv.logCols next, 2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv') ∧
   lv'.foldsOff = lv.foldsOff + lv.folds ∧ QshOk c lvl lv 0 ∧
   lv.queries / (1 + if lvl = 0 then 1 else 0) < ordG ∧ lv.queries / (1 + lvBase lvl) < u128Bound ∧
   -- the callees' names

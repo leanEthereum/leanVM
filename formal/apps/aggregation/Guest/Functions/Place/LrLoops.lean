@@ -87,7 +87,6 @@ def Res1Steps (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E �
       AllOk (coreProgram.Rel rd) rd σ st.1 ∧
         (σ (.n st.2.1), σ (.n st.2.2.1)) = resAt F a0 Pos (resBatch * (j + 1))
 
-set_option maxHeartbeats 800000 in
 /-- **One iteration of a batches' loop, honestly**, at `x = g^j`: the frame evaluated in order, the steps by
 `Res1Steps`, the next state stored. -/
 theorem res1_iter {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
@@ -219,7 +218,6 @@ def Res2Blk (rd : Reader) (blk : List Stmt) (e : ℕ) (F : E × E → E → E ×
     ∃ sv : ℕ → E, ∀ σ : Val, (∀ i < 11, σ (.n i) = σ0 i) → (∀ i, 11 ≤ i → i < e → σ (.n i) = sv i) →
       AllOk (coreProgram.Rel rd) rd σ blk
 
-set_option maxHeartbeats 800000 in
 /-- **One iteration of a rest's loop, honestly**, at `x = g^j`. -/
 theorem res2_iter {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
     {RS T a b c N : E} {Pos : ℕ → E} {nb r j : ℕ} (hj : j < r) (he : 11 ≤ e)
@@ -380,7 +378,6 @@ def lr2Blk (cols nhs hbits : ℕ) : List Stmt :=
       osMul ((lr2Q cols nhs hbits).2.2.2 + 5) ((lr2Q cols nhs hbits).2.2.2 + 4) 6,
       osLd ((lr2Q cols nhs hbits).2.2.2 + 5) 8 3]
 
-set_option maxHeartbeats 800000 in
 /-- **`level_residual`'s rest's block, completely**: the position's inline `residual_query`, the state advanced. -/
 theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRow q cols nhs hbits) hsv)
     {rd : Reader} {BD HS mu : E} {D Pos : ℕ → E} (args : List E) (n : ℕ)

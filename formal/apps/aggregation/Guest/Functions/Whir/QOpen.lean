@@ -2,7 +2,7 @@
   Guest.Functions.Whir.QOpen
 
   A level's queries: the openings `toOpening` builds of the queries' witness and the cap's cells
-  pass `openOne` against the level's root.
+  pass `openOneWithHash` against the level's root.
 -/
 
 module
@@ -19,10 +19,10 @@ public import Guest.Facts.MerkleLeaf
 `cap_climb_w`: up the cap by the siblings `capSibsOf` reads off the cap's cells, a node whose cells
 the cap check (`verify_merkle_cap`) holds and whose parent is flagged reaches the root.
 `query_openOne_w`: a query's opening (`toOpening`: its row, its siblings below the cap, then the
-cap's) passes `openOne`. `queries_open`: `opening_queries`' meaning with its queries `ws` named
-(`MeaningOpeningQueriesW`), over a checked cap and at positions the decodes wrote, gives the
-openings `ws.map (toOpening …)` at the positions `qs`, each passing `openOne`, the rounds read
-from `coefs` and the chain of the folds returned.
+cap's) passes `openOneWithHash`. `queries_open`: `opening_queries`' meaning with its queries `ws`
+named (`MeaningOpeningQueriesW`), over a checked cap and at positions the decodes wrote, gives the
+openings `ws.map (toOpening …)` at the positions `qs`, each passing `openOneWithHash`, the rounds
+read from `coefs` and the chain of the folds returned.
 -/
 
 namespace LeanVM.Guest.Functions.Whir
@@ -162,8 +162,8 @@ theorem cap_climb_w {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E} {root : Diges
   refine capDigestScalars_injective ?_
   rw [← hcs, ← hroot, hret.1, hret.2]
 
-/-- **A query's opening passes `openOne`**: its row, its siblings below the cap, then the cap's
-siblings its cells hold. -/
+/-- **A query's opening passes `openOneWithHash`**: its row, its siblings below the cap, then the
+cap's siblings its cells hold. -/
 theorem query_openOne_w {D depth width : ℕ} (hD : 2 ≤ D) (hDd : D ≤ depth)
     {cap flags r0 r1 : E} {root : Digest256}
     (hcap : MeaningVerifyMerkleCap D rd [cap, flags] [r0, r1])
@@ -207,8 +207,8 @@ theorem winPos_unique {p : E} {d cd q q' : ℕ} (hcd : cd ≤ 8) (hq : q < 2 ^ d
 
 /-- **A level's queries, opened** (`opening_queries` over a checked cap of depth `cd`, its cap and
 flags offset past the levels above the leaves): the openings `ws.map (toOpening …)` sit at the
-positions `qs` and pass `openOne` against the root; the rounds and the final coefficients the
-meaning reads; each query's fold. -/
+positions `qs` and pass `openOneWithHash` against the root; the rounds and the final coefficients
+the meaning reads; each query's fold. -/
 theorem queries_open {sh : OqShape} {cd : ℕ}
     {cap flags capL flagsL lamInv coefs hs positions qptrs nG oddG r0 r1 : E}
     {rets : List E} {root : Digest256} {ws : List QW} {N0 odd0 Q : ℕ}

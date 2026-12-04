@@ -27,11 +27,9 @@ use isa::pretty_integer;
 use pcs::ood::ood_sample;
 use pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim, open_batch_mixed_whir_stacked};
 use pcs::whir::{commit, inner_product_base_ext};
-use primitives::{
-    field::{F64, F128},
-    multilinear::eq_table_serial,
-    test_rng::Rng,
-};
+use primitives::field::{F64, F128};
+use primitives::multilinear::eq_table_serial;
+use rand::{Rng, SeedableRng, rngs::StdRng};
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
@@ -47,10 +45,10 @@ fn main() {
     let trace_span = tracing::info_span!("PCS throughput", log_n, log_inv_rate).entered();
 
     // Random F64 witness (the committed polynomial) and a random E evaluation point.
-    let mut rng = Rng::new(0x0192_0000 ^ log_n as u64);
+    let mut rng = StdRng::seed_from_u64(0x0192_0000 ^ log_n as u64);
     let n = 1usize << log_n;
-    let witness: Vec<F64> = (0..n).map(|_| F64(rng.next_u64())).collect();
-    let point: Vec<F128> = rng.ext_vec(log_n);
+    let witness: Vec<F64> = (0..n).map(|_| rng.random()).collect();
+    let point: Vec<F128> = (0..log_n).map(|_| rng.random()).collect();
     let target = inner_product_base_ext(&witness, &eq_table_serial(&point));
     // One point claim over the whole witness, then smaller ones on its quarters, and ring claims on its first half.
     let mut claims = vec![StackClaim::Point {
@@ -60,7 +58,7 @@ fn main() {
     }];
     for c in 1..env_usize("PCS_POINT_CLAIMS", 1) {
         let offset = (c % 4) << (log_n - 2);
-        let low_point = rng.ext_vec(log_n - 2);
+        let low_point: Vec<F128> = (0..log_n - 2).map(|_| rng.random()).collect();
         let value = inner_product_base_ext(&witness[offset..offset + (n >> 2)], &eq_table_serial(&low_point));
         claims.push(StackClaim::Point {
             offset,
@@ -72,7 +70,7 @@ fn main() {
         offset: 0,
         claims: (0..env_usize("PCS_RING_CLAIMS", 0))
             .map(|_| RingSwitchClaim {
-                suffix_point: rng.ext_vec(log_n - 1),
+                suffix_point: (0..log_n - 1).map(|_| rng.random()).collect(),
                 s_hat_v: None,
             })
             .collect(),

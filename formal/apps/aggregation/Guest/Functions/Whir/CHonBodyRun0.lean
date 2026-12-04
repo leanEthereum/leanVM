@@ -55,8 +55,9 @@ theorem br_Rlen : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length, (Ls.
 theorem br_Rnext {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
     ∃ (rw : List E) (W : NextW), (Ls.getD l default).d = .next rw W ∧
       (Ls.getD (l + 1) default).R.getD (l + 1) default =
-        (digestFromHalves (W.x0, W.x1), levelShape (μ - (Ls.getD l default).s1.alphas.length)
-          (Ls.getD (l + 1) default).level (2 * 2 ^ (Ls.getD (l + 1) default).level.fold)) := by
+        (digestFromHalves (W.x0, W.x1),
+          (levelHeight (μ - (Ls.getD l default).s1.alphas.length) (Ls.getD (l + 1) default).level,
+            2 * 2 ^ (Ls.getD (l + 1) default).level.fold)) := by
   have hy := hR.yr
   obtain ⟨rw, W, hd, -, -, -, -, -, -, -, hRR⟩ := hR.step hl
   have hrw : (Ls.getD l default).rw = rw := by unfold LvAt.rw; rw [hd]

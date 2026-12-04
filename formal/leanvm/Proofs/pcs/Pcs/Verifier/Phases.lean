@@ -67,13 +67,13 @@ macro "phase_nf" : tactic => `(tactic| (
 /-- The shape of the stack's root, from the ladder's first level. -/
 def commitShapeOf (logN logInvRate : ℕ) : Option (ℕ × ℕ) :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => some (levelShape logN level (2 ^ level.fold))
+  | some (level :: _) => some ((levelHeight logN level, 2 ^ level.fold))
   | _ => none
 
 theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
     (h : commitShapeOf logN logInvRate = some shape) :
     ∃ level rest, Whir.ladder logN logInvRate = some (level :: rest) ∧
-      shape = levelShape logN level (2 ^ level.fold) := by
+      shape = (levelHeight logN level, 2 ^ level.fold) := by
   unfold commitShapeOf at h
   split at h
   · next level rest hl => exact ⟨level, rest, hl, (Option.some.inj h).symm⟩

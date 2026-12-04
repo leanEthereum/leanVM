@@ -77,6 +77,23 @@ theorem kvSK_idx {op : Opcode} {j : ℕ} {f : FnId} (h : (coreProgram[j]?).map F
     kvSK op f = kvSKJ op j := by
   unfold kvSK kvSKJ; rw [kvCert_idx h]
 
+/-- Core function `j` has the index `f`, by the recursors: `coreProgram[j]?` reaches its entry through the list's
+length and bound proof, which the kernel computes over the whole program at every index. -/
+noncomputable def idAt (j : ℕ) (f : FnId) : Bool :=
+  List.rec (motive := fun _ => Bool) false (fun fn _ _ => Nat.beq fn.id f) (dropR coreProgram j)
+
+theorem idAt_eq (j : ℕ) (f : FnId) : idAt j f = decide ((coreProgram[j]?).map Fn.id = some f) := by
+  unfold idAt
+  rw [dropR_eq]
+  cases h : coreProgram.drop j with
+  | nil =>
+    have : coreProgram[j]? = none := by rw [← List.head?_drop, h]; rfl
+    simp [this]
+  | cons fn l =>
+    have : coreProgram[j]? = some fn := by rw [← List.head?_drop, h]; rfl
+    simp only [this, Option.map_some, Option.some.injEq]
+    exact Bool.eq_iff_iff.2 (by simp)
+
 /-- Core function `j` is `f`, its certificate counting `op`'s instructions constant. -/
 noncomputable def kvOkB (op : Opcode) (j : ℕ) (f : FnId) : Bool :=
   decide ((coreProgram[j]?).map Fn.id = some f) && certConstB (kvCertJ op j)

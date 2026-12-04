@@ -15,7 +15,7 @@ The readers of `decodeSites` read a frame's words at the cells of the decoder's 
 site's packed cells (`Sites/Cells.lean`, four 16-bit cells a number) as an array, built once.
 They read them only by `siteAt` (one cell: a number, a shift and a mask, `siteAt_toArray`) and
 `siteList` (a site's first cells), and this module turns each site's fact (`Site.Ok`, its `_ok`,
-given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`, `siteAt_arms`,
+given `Facts.conts`) into theirs: `siteAt_rows`, `siteAt_line`, `siteAt_pts`,
 `siteList_line`. A change of the sites' layout is a change here.
 -/
 
@@ -116,12 +116,6 @@ theorem siteAt_rows {n K : ℕ} {r : ℕ → Row} {cs : List ℕ}
     siteAt cs.toArray (q * K + k) = cellOf (r q).fn ((r q).val k) := by
   rw [siteAt_toArray]
   exact (h.rows hq hk).symm
-
-theorem siteAt_arms {n K : ℕ} {r : ℕ → Row} {cs : List ℕ}
-    (h : (Site.arms n K r).Ok ((Site.arms n K r).cells cs)) {q k : ℕ} (hq : q < n) (hk : k < K) :
-    siteAt cs.toArray q = cellOf (r q).fn ((r q).val k) := by
-  rw [siteAt_toArray]
-  exact (h.arms hq hk).symm
 
 theorem siteAt_pts {n : ℕ} {f : ℕ → ℕ × ℕ} {cs : List ℕ} (h : (pts n f).Ok ((pts n f).cells cs))
     {k : ℕ} (hk : k < n) : siteAt cs.toArray k = cellOf (f k).1 (f k).2 := by

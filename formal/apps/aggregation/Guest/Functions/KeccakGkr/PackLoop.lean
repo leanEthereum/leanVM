@@ -443,7 +443,6 @@ theorem pk8_mem_round {q : ℕ} (hq : q < 8) {a : Atom} (ha : Stmt.atom a ∈ pk
   List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatten.2 ⟨pkRound q, List.mem_map.2 ⟨q, List.mem_range.2 hq, rfl⟩, ha⟩))
 
-set_option maxRecDepth 20000 in
 /-- **The eight-round loop's step**: at depth `d + 1` and `x`, an iteration's meaning, and the
 call at `x·g` one level shallower unless `x·g = step_g`. -/
 theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
@@ -469,10 +468,10 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
     H a (pk8_mem_round hq ha)
   simp only [pk8Head, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, Atom.Holds,
     Stmt.atom.injEq, forall_eq] at HH
-  obtain ⟨e6, e7, e8, e9, e10, e11, e12, e13, e14, L15, L16, L17, L18, L19, L20, L21⟩ := HH
+  have ⟨e6, e7, e8, e9, e10, e11, e12, e13, e14, L15, L16, L17, L18, L19, L20, L21⟩ := HH
   simp only [pk8Tail, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, Atom.Holds,
     Stmt.atom.injEq, forall_eq] at HT
-  obtain ⟨S267, S268, S269, S270, S271, e284, e285, S285, S282, e286, e287, e288, e289,
+  have ⟨S267, S268, S269, S270, S271, e284, e285, S285, S282, e286, e287, e288, e289,
     e290⟩ := HT
   have hz : pkZs.map σ = [0, 0, 0, 0] := by
     have z : ∀ v ∈ [30, 31, 32, 33], σ (.n v) = 0 := by
@@ -535,7 +534,6 @@ theorem pack8_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
     have := hcall (by rw [e]; exact hne)
     simpa [e'] using this
 
-set_option maxRecDepth 20000 in
 /-- **The remainder loop's step**: at depth `d + 1` and `x`, an iteration's meaning, and the call
 at `x·g` one level shallower unless `x·g = rem_g`. -/
 theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
@@ -555,7 +553,7 @@ theorem packRem_step {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some
   obtain ⟨-, hcall, -⟩ := hc
   simp only [packRemPre, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, Atom.Holds,
     Stmt.atom.injEq, forall_eq] at H
-  obtain ⟨e6, e7, L8_7_0, L9_6_0, L10_6_16, L11_6_32, L12_6_48, L13_6_64, L14_6_80, L15_14_0, e16,
+  have ⟨e6, e7, L8_7_0, L9_6_0, L10_6_16, L11_6_32, L12_6_48, L13_6_64, L14_6_80, L15_14_0, e16,
     e17, L18_14_1, e19, e20, e21, e22, e23, e24, e25, hk, e40, L39_40_0, e41,
     L34_6_1, L35_6_17, L36_6_33, L37_6_49, L38_6_65, e44, e45, L45_6_81, L46_6_96, e47, e48, e49,
     e50, e51, e52, L53_6_97, e56, e57, e58, e59, e60⟩ := H

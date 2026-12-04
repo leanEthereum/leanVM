@@ -6,7 +6,7 @@
 
 module
 
-public import Guest.Functions.KeccakGkr.VkCCK
+public import Guest.Functions.KeccakGkr.StepCores
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_keccak»
 

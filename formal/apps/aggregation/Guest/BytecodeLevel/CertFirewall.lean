@@ -43,7 +43,8 @@ open Lean Elab Command in
     `Theory.Snark.Theorems, `Theory.Zkvm.Corollaries, `Theory.Pcs.Theorems]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (m == `Common.Field ||
-      m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)))
+      m == `Common.FieldBits || m == `Common.MulN || m == `Common.GetElemDecide ||
+      m == `Common.KeccakLanes)))
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the functions they \
       evaluate in modules that do not (see `Guest/BytecodeLevel/CertFirewall.lean`)"

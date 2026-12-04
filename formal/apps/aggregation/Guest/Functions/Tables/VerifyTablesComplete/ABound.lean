@@ -6,14 +6,41 @@
 
 module
 
-public import Guest.Functions.Tables.VerifyTablesComplete.AComplete
 public import Guest.Functions.Tables.VerifyTablesComplete.Calls
 public import Guest.Functions.Tables.FlatLiftT
 public import Guest.Memory.LoopPre
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
+public import Guest.Functions.Tables.VerifyTablesComplete.ARelIn
+public import Guest.Functions.Tables.VerifyTablesComplete.Lift
 
+/-!
+# `verify_tables`, placed
+
+`VtBases.at B o`: the caller's buffers of `B`, the own buffers from `o`. `forall₂_length_le`: words
+fit buffers of their lengths.
+-/
+
+namespace LeanVM.Guest.Functions.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+  Common.Parameters
+open LeanVM.Guest.Functions.ForwardEval
+open LeanVM.Guest.Functions.Main (Layout MemL RegionL)
+
+@[expose] public section
+
+/-- The caller's buffers of `B`, the own buffers from `o`. -/
+def VtBases.at (B : VtBases) (o : ℕ) : VtBases := { B with own := o }
+
+theorem forall₂_length_le : ∀ l : List (List E),
+    List.Forall₂ (fun c s => c.length ≤ s) l (l.map List.length)
+  | [] => .nil
+  | _ :: l => .cons le_rfl (forall₂_length_le l)
+
+end
+end LeanVM.Guest.Functions.Tables
 /-!
 # `verify_tables`, placed, within its bound
 
@@ -37,6 +64,20 @@ open Common.Parameters (gen)
 
 @[expose] public section
 
+/-- A statement other than a call sets up no frame. -/
+theorem callSF_eq_none_of_callB {σ : Val} {s : Stmt} (h : callB s = false) : Stmt.callSF σ s = none := by
+  cases s <;> first | rfl | simp [callB] at h
+
+/-- A statement that sets up a frame is a call. -/
+theorem callB_of_callSF {σ : Val} {s : Stmt} {tup : Option V × FnId × List V × List V}
+    (h : Stmt.callSF σ s = some tup) : callB s = true := by
+  cases s <;> first | rfl | simp [Stmt.callSF, Main.Stmt.callS] at h
+
+/-- A call sets up a frame. -/
+theorem exists_callSF_of_callB {σ : Val} {s : Stmt} (h : callB s = true) :
+    ∃ tup, Stmt.callSF σ s = some tup := by
+  cases s <;> first | exact ⟨_, rfl⟩ | simp [callB] at h
+
 /-- A call's frame under `σ`, by its statement among the body's calls. -/
 theorem flatCalls_getElem {σ : Val} : ∀ (pre : List Stmt) (i : ℕ) (c : Call),
     (flatCalls pre σ)[i]? = some c → ∃ s, (pre.filter callB)[i]? = some s ∧
@@ -44,14 +85,12 @@ theorem flatCalls_getElem {σ : Val} : ∀ (pre : List Stmt) (i : ℕ) (c : Call
   | [], _, _, h => by simp [flatCalls] at h
   | s :: ss, i, c, h => by
     cases hs : callB s
-    · have hn : Stmt.callSF σ s = none := by
-        cases s <;> simp_all [callB, Stmt.callSF, Main.Stmt.callS]
+    · have hn : Stmt.callSF σ s = none := callSF_eq_none_of_callB hs
       have h' : (flatCalls ss σ)[i]? = some c := by
         simpa [flatCalls, List.filterMap_cons, hn] using h
       obtain ⟨s', h1, h2⟩ := flatCalls_getElem ss i c h'
       exact ⟨s', by simpa [List.filter_cons, hs] using h1, h2⟩
-    · obtain ⟨tup, ht⟩ : ∃ tup, Stmt.callSF σ s = some tup := by
-        cases s <;> simp_all [callB, Stmt.callSF, Main.Stmt.callS]
+    · obtain ⟨tup, ht⟩ := exists_callSF_of_callB (σ := σ) hs
       rcases i with _ | i
       · simp only [flatCalls, List.filterMap_cons, ht, List.map_cons, List.getElem?_cons_zero,
           Option.some.injEq] at h

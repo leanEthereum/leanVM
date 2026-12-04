@@ -64,17 +64,21 @@ def openAllWithHash (root : Digest256) (height width : ℕ) :
       pure (rest.map fun r ↦ (o.leaf :: r.1, r.2))
     else pure none
 
+/-- The root an opening's path climbs to from its leaf's digest, at its position. -/
+def climbRootWithHash (o : Opening) : m Digest256 := do
+  climbWithHash H (← H (o.leaf.flatMap K.toBytes)) o.leafIndex o.path
+
 /-- Open one phase of a commitment of the given shape at `positions` (the statement's
 `openPhase`): reject unless every leaf is `width` words and every
 path `height` siblings, then unless the phase's positions are `positions`, in order, then unless
-each path climbs to `root`, in order. The leaves. -/
+every path climbs to `root`, the first that does not ending the check. The leaves. -/
 def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)
     (phase : List Opening) : m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do
-    match ← openAllWithHash H root height width positions phase with
-    | some (rows, _) => pure (some rows)
-    | none => pure none
+    if ← phase.allM fun o ↦ return (← climbRootWithHash H o).toList = root.toList then
+      pure (some (phase.map Opening.leaf))
+    else pure none
   else pure none
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the
@@ -118,6 +122,56 @@ def runProofWithHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof
   match ← runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
   | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
   | _ => pure false
+
+/-- The climb check of an opening of the shape is `openOneWithHash` at its own position. -/
+private theorem openOneWithHash_eq_climbRoot [LawfulMonad m] {root : Digest256} {height width : ℕ}
+    {o : Opening} (hs : o.leaf.length = width ∧ o.path.length = height) :
+    openOneWithHash H root height width o.leafIndex o =
+      (do let r ← climbRootWithHash H o; return decide (r.toList = root.toList)) := by
+  simp only [openOneWithHash, hs, and_self, ↓reduceIte, climbRootWithHash, bind_assoc]
+
+/-- A check of each opening that is `openOneWithHash`'s, then the leaves, is `openAllWithHash`
+at the openings' positions. -/
+private theorem allM_openAll [LawfulMonad m] {root : Digest256} {height width : ℕ}
+    (p : Opening → m Bool) :
+    ∀ phase : List Opening,
+      (∀ o ∈ phase, openOneWithHash H root height width o.leafIndex o = p o) →
+      (phase.allM p >>= fun b ↦
+          if b = true then pure (some (phase.map Opening.leaf)) else pure none) =
+        Option.map Prod.fst <$>
+          openAllWithHash H root height width (phase.map Opening.leafIndex) phase
+  | [], _ => by simp [openAllWithHash]
+  | o :: os, hp => by
+    have ih := allM_openAll p os fun o' h' ↦ hp o' (List.mem_cons_of_mem _ h')
+    simp only [List.allM_cons, List.map_cons, openAllWithHash, hp o List.mem_cons_self,
+      bind_assoc, map_bind]
+    refine bind_congr fun b ↦ ?_
+    cases b
+    · simp
+    · have hK : (fun b : Bool ↦ if b = true then pure (some (o.leaf :: os.map Opening.leaf))
+            else (pure none : m (Option (List (List K))))) =
+          fun b ↦ Option.map (o.leaf :: ·) <$>
+            (if b = true then pure (some (os.map Opening.leaf)) else pure none) := by
+        funext b; cases b <;> simp
+      simp only [↓reduceIte, map_bind, map_pure]
+      rw [hK, ← map_bind, ih, ← comp_map, ← bind_pure_comp]
+      refine bind_congr fun r ↦ ?_
+      cases r <;> rfl
+
+/-- **The phase's check one opening at a time**: `openPhaseWithHash` is `openAllWithHash` on a
+phase of the shape at the positions, its leaves kept. -/
+theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest256) (height width : ℕ)
+    (ps : List ℕ) (phase : List Opening) :
+    openPhaseWithHash H root height width ps phase =
+      if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
+          phase.map Opening.leafIndex = ps then
+        Option.map Prod.fst <$> openAllWithHash H root height width ps phase
+      else pure none := by
+  unfold openPhaseWithHash
+  split_ifs with hc
+  · obtain ⟨hshape, rfl⟩ := hc
+    exact allM_openAll H _ phase fun o ho ↦ openOneWithHash_eq_climbRoot H (hshape o ho)
+  · rfl
 
 end Run
 

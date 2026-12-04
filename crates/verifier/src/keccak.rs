@@ -6,7 +6,7 @@
 
 use std::ops::{Add, AddAssign};
 
-use crate::field::{E, K, ONE, ZERO};
+use crate::field::{E, K};
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS, STATE_LANES};
 use crate::layout::K_BITS;
 use crate::multilinear::{dot, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
@@ -109,13 +109,13 @@ pub fn linear_transpose<T: Copy + Default + Add<Output = T> + AddAssign>(w: &[T]
 
 /// The instance weights of a claim made at the polynomial point `s`: each unit vector's embedding at `s`.
 fn instance_weights(s: E) -> Vec<E> {
-    let mut powers = [ONE; EMBED_BITS];
+    let mut powers = [E::ONE; EMBED_BITS];
     for b in 1..EMBED_BITS {
         powers[b] = powers[b - 1] * s;
     }
     RMFE_EMBED
         .iter()
-        .map(|&e| E::sum((0..EMBED_BITS).filter(|b| e >> b & 1 == 1).map(|b| powers[b])))
+        .map(|&e| (0..EMBED_BITS).filter(|b| e >> b & 1 == 1).map(|b| powers[b]).sum())
         .collect()
 }
 
@@ -129,23 +129,28 @@ fn verify_layer(
     // 1] The product polynomial: the claim's weighted sum of the packs' unprojected chi.
     let product = transcript.next_scalars(PRODUCT_BITS)?;
     if transcript.checked() {
-        let projected = E::sum((0..PRODUCT_BITS).map(|c| {
-            let functional = E::sum(
-                (0..PACK)
+        let projected = (0..PRODUCT_BITS)
+            .map(|c| {
+                let functional = (0..PACK)
                     .filter(|&i| RMFE_PROJECT[i] >> c & 1 == 1)
-                    .map(|i| claim.mu[i]),
-            );
-            functional * product[c]
-        }));
+                    .map(|i| claim.mu[i])
+                    .sum::<E>();
+                functional * product[c]
+            })
+            .sum::<E>();
         // iota flips known positions of lane 0 in every instance.
         let segments = eq_kernel(&claim.point[shape.pack_bits()..]);
-        let mut iota = ZERO;
+        let mut iota = E::ZERO;
         for (segment, &weight) in segments.iter().enumerate().take(shape.segments()) {
             let constant = KECCAK_RC[shape.depth * (segment + 1) - step - 1];
-            iota += weight * E::sum((0..64).filter(|z| constant >> z & 1 == 1).map(|z| claim.weights[z]));
+            iota += weight
+                * (0..64)
+                    .filter(|z| constant >> z & 1 == 1)
+                    .map(|z| claim.weights[z])
+                    .sum::<E>();
         }
         require(
-            projected + iota * E::sum(claim.mu.iter().copied()) == claim.value,
+            projected + iota * claim.mu.iter().sum::<E>() == claim.value,
             VerifierError::KeccakProduct,
         )?;
     }
@@ -155,7 +160,7 @@ fn verify_layer(
     transcript.grind_check(grinding_bits(PRODUCT_BITS as u128 - 1))?;
     let s = transcript.sample();
     let mu = instance_weights(s);
-    let kappa = E::sum(mu.iter().copied());
+    let kappa = mu.iter().sum::<E>();
     let value = poly_eval(&product, s);
 
     // 3] The pack and the segment.
@@ -168,13 +173,12 @@ fn verify_layer(
     // Position `j = 64 lane + z` splits the point in two, so `eq(local, j) = eq_z[z] * eq_lane[lane]`.
     let (eq_z, eq_lane) = (eq_kernel(&local[..6]), eq_kernel(&local[6..]));
     if transcript.checked() {
-        let at_local = E::sum(
-            claim
-                .weights
-                .chunks(64)
-                .zip(&eq_lane)
-                .map(|(lane, &e)| e * dot(&eq_z, lane)),
-        );
+        let at_local = claim
+            .weights
+            .chunks(64)
+            .zip(&eq_lane)
+            .map(|(lane, &e)| e * dot(&eq_z, lane))
+            .sum::<E>();
         require(
             at_local * (kappa * t[0] + (kappa + t[1]) * t[2]) == value,
             VerifierError::KeccakLayer,
@@ -214,7 +218,7 @@ fn open(
     // At the slot challenges, each slot's row of 64 scales by `eq(slot, s)`.
     let segments = eq_kernel(&claim.point[shape.pack_bits()..]);
     let slots = eq_kernel(&slot);
-    let mut row = [ZERO; 64];
+    let mut row = [E::ZERO; 64];
     for segment in 0..count {
         for (lane, weights) in claim.weights.chunks(64).enumerate() {
             let scale = segments[segment] * slots[STATE_LANES * (first + segment) + lane];
@@ -260,7 +264,7 @@ pub(crate) fn verify_keccak(
     let committed = if shape.segments() > 1 {
         transcript.next_scalar()?
     } else {
-        ZERO
+        E::ZERO
     };
     let first = Claim {
         value: committed + last,

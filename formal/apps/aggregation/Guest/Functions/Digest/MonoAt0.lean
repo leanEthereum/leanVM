@@ -9,7 +9,7 @@ module
 public import Guest.Functions.Digest.MonoCLasts
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_mono»
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 

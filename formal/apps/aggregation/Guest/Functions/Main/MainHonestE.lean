@@ -162,8 +162,8 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
     (hg.st.toR.andEvery (everyAll_exact statement_digest_exactFree).everyOn).mono le_rfl
       fun _ _ h => ⟨trivial, h.2⟩⟩
 
-/-- **`main`'s completeness on the honest run within its words, every node exact**: `main_honest_budgetBR`, the
-callees' trees satisfying `(mainPredsHP …).withExact`. -/
+/-- **`main`'s completeness on the honest run within its words, every node exact**: the callees' trees
+satisfying `(mainPredsHP …).withExact`. -/
 theorem main_honest_budgetBRE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop} {Bv : ℕ → ℕ} {q : MainPops}
     (hbl : bytecode.length = 2 ^ 23) (hr : NodeRelation bytecode iv s w) (hl : GuestLimits s w)
     (hxc : Sig.verify_lean_xmss_complete_Spec) (hsc : Sig.SphincsCompleteSpecs)

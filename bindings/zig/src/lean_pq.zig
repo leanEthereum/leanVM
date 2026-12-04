@@ -77,6 +77,11 @@ pub fn setup(threads: usize) Error!void {
     try checkStatus(c.lpq_setup(threads));
 }
 
+/// When `on`, lower peak memory, slower proving. Off by default.
+pub fn setLowMemory(on: bool) void {
+    c.lpq_set_low_memory(@intFromBool(on));
+}
+
 /// Proofs and signatures are compatible only between builds with the same protocol version.
 pub fn protocolVersion() u32 {
     return c.lpq_protocol_version();

@@ -228,10 +228,6 @@ noncomputable def AccV.joinK (a b : AccV) : AccV :=
   Prod.casesOn a fun a1 a2 => Prod.casesOn b fun b1 b2 => AffV.casesOn a1 fun c cs => AffV.casesOn b1 fun c' cs' =>
     (⟨vmaxK c c', appR cs cs'⟩, appR a2 b2)
 
-/-- `Option.addAccV`, for the kernel. -/
-noncomputable def Option.addAccVK (x y : Option AccV) : Option AccV :=
-  Option.rec none (fun a => Option.rec none (fun b => some (AccV.addK a b)) y) x
-
 /-- `Option.maxAccV`, for the kernel. -/
 noncomputable def Option.maxAccVK (x y : Option AccV) : Option AccV :=
   Option.rec none (fun a => Option.rec none (fun b => some (AccV.joinK a b)) y) x
@@ -241,9 +237,6 @@ theorem AccV.addK_eq' (a b : AccV) : AccV.addK a b = a.add b := by
   simp [AccV.addK, AccV.add, AffV.add, appR_eq, vaddK_eq]
 
 theorem AccV.addK_eq : AccV.addK = AccV.add := funext fun a => funext (AccV.addK_eq' a)
-
-theorem Option.addAccVK_eq (x y : Option AccV) : Option.addAccVK x y = Option.addAccV x y := by
-  rcases x with _ | a <;> rcases y with _ | b <;> simp [Option.addAccVK, Option.addAccV, AccV.addK_eq']
 
 theorem Option.maxAccVK_eq (x y : Option AccV) : Option.maxAccVK x y = Option.maxAccV x y := by
   rcases x with _ | ⟨⟨c, cs⟩, p⟩ <;> rcases y with _ | ⟨⟨c', cs'⟩, p'⟩ <;>

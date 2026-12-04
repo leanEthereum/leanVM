@@ -20,8 +20,8 @@ public import Snark.Sponge.WithHash
 The statement's compiled verifier hashes with Keccak-256 over the permutation it is given
 (`keccak256With F`); the proofs' forms take the hash `H` beside the permutation. With
 `H = keccak256With F` they are the statement's, by induction on the program for the runs
-(`run_eq_withHash`, `runFrom_eq_withHash`) and on the path or the list for the openings
-(`climb_eq_withHash`, `openAll_eq_withHash`). With Keccak-f[1600] in `Id` the hash is the deployed
+(`run_eq_withHash`, `runFrom_eq_withHash`) and on the path for the openings
+(`climb_eq_withHash`, `climbRoot_eq_withHash`). With Keccak-f[1600] in `Id` the hash is the deployed
 Keccak-256 (`keccak256With_keccakF1600`), the forms with Keccak-256 and Keccak-f[1600] are the deployed
 definitions.
 -/
@@ -68,27 +68,15 @@ theorem climb_eq_withHash (path : List Digest256) : ∀ (node : Digest256) (q : 
   | nil => intro node q; rfl
   | cons s ss ih => intro node q; simp only [climb, climbWithHash, ih]
 
-theorem openOne_eq_withHash (root : Digest256) (height width q : ℕ) (o : Opening) :
-    openOne F root height width q o = openOneWithHash (keccak256With F) root height width q o := by
-  simp only [openOne, openOneWithHash, climb_eq_withHash]
-
-theorem openAll_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ) :
-    ∀ os : List Opening,
-      openAll F root height width ps os = openAllWithHash
-        (keccak256With F) root height width ps os := by
-  induction ps with
-  | nil => intro os; rfl
-  | cons q qs ih =>
-    intro os
-    cases os with
-    | nil => rfl
-    | cons o os => simp only [openAll, openAllWithHash, openOne_eq_withHash, ih]
+theorem climbRoot_eq_withHash (o : Opening) :
+    o.climbRoot F = climbRootWithHash (keccak256With F) o := by
+  simp only [Opening.climbRoot, climbRootWithHash, climb_eq_withHash]
 
 theorem openPhase_eq_withHash (root : Digest256) (height width : ℕ) (ps : List ℕ)
     (phase : List Opening) :
     openPhase F root height width ps phase =
       openPhaseWithHash (keccak256With F) root height width ps phase := by
-  simp only [openPhase, openPhaseWithHash, openAll_eq_withHash]; rfl
+  simp only [openPhase, openPhaseWithHash, climbRoot_eq_withHash]
 
 theorem run_eq_withHash {α : Type} (P : VerifierProgram α) : ∀ s : VerifierProgramState,
     run F P s = runWithHash (keccak256With F) F P s := by

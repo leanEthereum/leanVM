@@ -14,7 +14,7 @@ public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«rs_eq_run»
 import Guest.StmtsAppend
-import Guest.KernelRfl
+import Common.KernelRfl
 
 /-!
 # `rs_eq_run`, placed

@@ -76,7 +76,7 @@ theorem spf_kidB {n : ℕ} (hn : n ∈ spfDeployed) (κ : ℕ) {B : ℕ}
       [(b, challengeOf S0 :: ((⟨capOf S0, []⟩ : Fs).squeezeN (n - 1)).1)]
       (capOf S0 ++ [challengeOf S0, ptr b])
       (Returns ((⟨capOf S0, []⟩ : Fs).squeezeN (n - 1)).2.cap) B :=
-  squeeze_point_from_completeB_of hn κ hT _ _ _ fun _ _ hL ↦ ⟨hL _ List.mem_cons_self, rfl⟩
+  squeeze_point_from_completeB_of hn κ hT _ _ _ fun _ _ hL ↦ ⟨hL (b, _) List.mem_cons_self, rfl⟩
 
 /-- **`opening_message__L1_L1`**: one value, then the nonce, at the cursor `b + 11`; the value
 stored at `o`. -/

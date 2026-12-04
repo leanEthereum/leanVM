@@ -23,7 +23,7 @@ the rate's selector over four names, and the body takes no frame address. `LvFac
 positions' slice sits at its offset (`posOff`) and holds its queries, its `opening_queries` shape matches its row, and its words fit
 their buffers. `armBody_ok`, `armLv_ok`: both at every arm `m < 11` and rate `ri < 4`, by the
 kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate), in modules of their
-own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmData`).
+own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmKids`).
 -/
 
 namespace LeanVM.Guest.Functions.Arm

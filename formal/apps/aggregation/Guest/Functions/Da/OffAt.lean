@@ -133,7 +133,6 @@ theorem isOffStmt_spec {s : Stmt} (h : isOffStmt s = true) :
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-set_option maxRecDepth 4000 in
 /-- **`da_column_offsets` is complete, placed, within its frame, its buffers and `offKB fs SK`**,
 returning its offsets, the powers `Z` read at `g^c`. -/
 theorem off_completeAtB {Lin : Layout} {c : ℕ} {Z : ℕ → E}

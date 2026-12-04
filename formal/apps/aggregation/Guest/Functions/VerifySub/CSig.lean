@@ -9,7 +9,6 @@ module
 
 public import Guest.Functions.VerifySub.Completeness.Body
 public import Guest.Functions.VerifySub.Honest.Outs
-public import Guest.Functions.VerifySub.Honest.Own
 public import Guest.Functions.VerifySub.Honest.Lin
 public import Guest.Functions.VerifySub.Honest.KFacts
 public import Guest.Functions.VerifySub.Honest.KidsB

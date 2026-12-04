@@ -48,73 +48,65 @@ theorem toNat_kBytes (a : K) (k : ℕ) (hk : k < 8) :
   rw [this, Nat.shiftRight_eq_div_pow]
   rfl
 
+/-- Byte `i` of `x * 2 ^ (8 * m) + y`, for `y` below `2 ^ (8 * m)`: `y`'s below `m`, `x`'s from
+`m` on. -/
+theorem byte_mulAdd {x y : ℕ} (m : ℕ) (hy : y < 2 ^ (8 * m)) (i : ℕ) :
+    (x * 2 ^ (8 * m) + y) / 2 ^ (8 * i) % 256 =
+      if i < m then y / 2 ^ (8 * i) % 256 else x / 2 ^ (8 * (i - m)) % 256 := by
+  split_ifs with h
+  · obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt h
+    rw [show x * 2 ^ (8 * (i + k + 1)) + y = y + x * 2 ^ (8 * k) * 256 * 2 ^ (8 * i) by ring,
+      Nat.add_mul_div_right _ _ (by positivity), Nat.add_mul_mod_self_right]
+  · obtain ⟨j, rfl⟩ := Nat.exists_eq_add_of_le (Nat.not_lt.mp h)
+    rw [Nat.add_sub_cancel_left, Nat.mul_add, pow_add, ← Nat.div_div_eq_div_mul,
+      Nat.add_comm (x * _), Nat.add_mul_div_right _ _ (by positivity), Nat.div_eq_of_lt hy,
+      Nat.zero_add]
+
+theorem toNat_littleEndianBytes {n : ℕ} (v : BitVec (8 * n)) (i : ℕ)
+    (h : i < (HashSig.littleEndianBytes n v).length) :
+    (HashSig.littleEndianBytes n v)[i].toNat = v.toNat / 2 ^ (8 * i) % 256 := by
+  simp only [HashSig.littleEndianBytes, List.getElem_ofFn]
+  exact toNat_byteOfBitVec v i
+
+theorem toNat_cellVal (a : E) :
+    (Sig.cellVal a).toNat = kToNat (a.limb 1) * 2 ^ (8 * 8) + kToNat (a.limb 0) := by
+  simp only [Sig.cellVal, BitVec.toNat_append]
+  rw [← Nat.shiftLeft_add_eq_or_of_lt (a.limb 0).toBitVec.isLt, Nat.shiftLeft_eq]
+  rfl
+
 /-- The bytes of a cell are its 128-bit value's (`Sig.cellVal`). -/
 theorem bytes16_cellVal (a : E) : HashSig.littleEndianBytes 16 (Sig.cellVal a) = cellBytes a := by
   apply List.ext_getElem (by simp [HashSig.littleEndianBytes])
   intro i h1 h2
-  have hi : i < 16 := by simpa [HashSig.littleEndianBytes] using h1
   apply UInt8.toNat_inj.mp
-  simp only [HashSig.littleEndianBytes, List.getElem_ofFn]
-  rw [toNat_byteOfBitVec]
-  have hv : (Sig.cellVal a).toNat = kToNat (a.limb 1) * 2 ^ 64 + kToNat (a.limb 0) := by
-    simp only [Sig.cellVal, BitVec.toNat_append]
-    rw [← Nat.shiftLeft_add_eq_or_of_lt (a.limb 0).toBitVec.isLt, Nat.shiftLeft_eq]
-    rfl
-  rw [hv]
-  have l0 := kToNat_lt (a.limb 0)
-  have l1 := kToNat_lt (a.limb 1)
+  rw [toNat_littleEndianBytes, toNat_cellVal, byte_mulAdd 8 (kToNat_lt _)]
   simp only [cellBytes]
   by_cases h8 : i < 8
-  · rw [List.getElem_append_left (by rw [length_kBytes]; exact h8), toNat_kBytes _ _ h8]
-    interval_cases i <;> omega
-  · rw [List.getElem_append_right (by rw [length_kBytes]; omega)]
+  · rw [List.getElem_append_left (by rw [length_kBytes]; exact h8), toNat_kBytes _ _ h8,
+      ite_eq_left h8]
+  · have hi : i < 16 := by simpa [HashSig.littleEndianBytes] using h1
+    rw [List.getElem_append_right (by rw [length_kBytes]; omega)]
     simp only [length_kBytes]
-    rw [toNat_kBytes _ _ (by omega)]
-    interval_cases i <;> omega
+    rw [toNat_kBytes _ _ (by omega), ite_eq_right h8]
 
 theorem bytes32_cellPairVal (c d : E) :
     HashSig.littleEndianBytes 32 (Sig.cellPairVal c d) = cellBytes c ++ cellBytes d := by
   apply List.ext_getElem (by simp [HashSig.littleEndianBytes])
   intro i h1 h2
-  have hi : i < 32 := by simpa [HashSig.littleEndianBytes] using h1
   apply UInt8.toNat_inj.mp
-  simp only [HashSig.littleEndianBytes, List.getElem_ofFn]
-  rw [toNat_byteOfBitVec]
   have hv : (Sig.cellPairVal c d).toNat =
-      (kToNat (d.limb 1) * 2 ^ 64 + kToNat (d.limb 0)) * 2 ^ 128 +
-        (kToNat (c.limb 1) * 2 ^ 64 + kToNat (c.limb 0)) := by
-    simp only [Sig.cellPairVal, Sig.cellVal, BitVec.toNat_append]
-    have c0 := (c.limb 0).toBitVec.isLt
-    have c1 := (c.limb 1).toBitVec.isLt
-    rw [← Nat.shiftLeft_add_eq_or_of_lt (d.limb 0).toBitVec.isLt,
-      ← Nat.shiftLeft_add_eq_or_of_lt (c.limb 0).toBitVec.isLt,
-      ← Nat.shiftLeft_add_eq_or_of_lt (b := (c.limb 1).toBitVec.toNat <<< 64 + (c.limb 0).toBitVec.toNat)
-        (by rw [Nat.shiftLeft_eq]; omega)]
-    simp only [Nat.shiftLeft_eq]
-    rfl
-  rw [hv]
-  have c0 := kToNat_lt (c.limb 0)
-  have c1 := kToNat_lt (c.limb 1)
-  have d0 := kToNat_lt (d.limb 0)
-  have d1 := kToNat_lt (d.limb 1)
-  simp only [cellBytes, List.append_assoc]
-  by_cases h8 : i < 8
-  · rw [List.getElem_append_left (by rw [length_kBytes]; exact h8), toNat_kBytes _ _ h8]
-    interval_cases i <;> omega
-  · rw [List.getElem_append_right (by rw [length_kBytes]; omega)]
-    simp only [length_kBytes]
-    by_cases h16 : i < 16
-    · rw [List.getElem_append_left (by rw [length_kBytes]; omega), toNat_kBytes _ _ (by omega)]
-      interval_cases i <;> omega
-    · rw [List.getElem_append_right (by rw [length_kBytes]; omega)]
-      simp only [length_kBytes]
-      by_cases h24 : i < 24
-      · rw [List.getElem_append_left (by rw [length_kBytes]; omega), toNat_kBytes _ _ (by omega)]
-        interval_cases i <;> omega
-      · rw [List.getElem_append_right (by rw [length_kBytes]; omega)]
-        simp only [length_kBytes]
-        rw [toNat_kBytes _ _ (by omega)]
-        interval_cases i <;> omega
+      (Sig.cellVal d).toNat * 2 ^ (8 * 16) + (Sig.cellVal c).toNat := by
+    rw [Sig.cellPairVal, BitVec.toNat_append,
+      ← Nat.shiftLeft_add_eq_or_of_lt (Sig.cellVal c).isLt, Nat.shiftLeft_eq]
+  have hl : ∀ a : E, (cellBytes a).length = 16 := fun a => by simp [cellBytes, length_kBytes]
+  rw [toNat_littleEndianBytes, hv, byte_mulAdd 16 (Sig.cellVal c).isLt]
+  by_cases h16 : i < 16
+  · rw [List.getElem_append_left (by rw [hl]; exact h16),
+      List.getElem_of_eq (bytes16_cellVal c).symm, toNat_littleEndianBytes, ite_eq_left h16]
+  · have hi : i < 32 := by simpa [HashSig.littleEndianBytes] using h1
+    rw [List.getElem_append_right (by rw [hl]; omega)]
+    simp only [hl]
+    rw [List.getElem_of_eq (bytes16_cellVal d).symm, toNat_littleEndianBytes, ite_eq_right h16]
 
 /-- **A claim's 64 bytes are its four cells' bytes.** -/
 theorem claimBytes_cells (a b c d : E) :

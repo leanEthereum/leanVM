@@ -74,7 +74,45 @@ class Scope:
         self.bnd = {} if bnd is None else bnd
 
     def copy(self):
-        return Scope(self.fp, dict(self.avail), dict(self.loads), dict(self.fa), dict(self.bnd))
+        return Scope(self.fp, self.avail.copy(), dict(self.loads), dict(self.fa), dict(self.bnd))
+
+
+class Filed(tuple):
+    """An instruction an atom's site filed, with that site (`site`), for `unread`."""
+
+
+class Avail(dict):
+    """`Scope.avail` that marks each atom's filing it hands out as read (`unread`)."""
+
+    def __init__(self, *a, read=None):
+        super().__init__(*a)
+        self.read = set() if read is None else read
+
+    def mark(self, v):
+        if isinstance(v, Filed):
+            self.read.add(id(v.site))
+        return v
+
+    def get(self, k, d=None):
+        return self.mark(dict.get(self, k, d))
+
+    def __getitem__(self, k):
+        return self.mark(dict.__getitem__(self, k))
+
+    def __contains__(self, k):
+        if dict.__contains__(self, k):
+            self.mark(dict.__getitem__(self, k))
+            return True
+        return False
+
+    def items(self):
+        return [(k, self.mark(v)) for k, v in dict.items(self)]
+
+    def values(self):
+        return [self.mark(v) for v in dict.values(self)]
+
+    def copy(self):
+        return Avail(self, read=self.read)
 
 
 class St:
@@ -235,6 +273,14 @@ class Emitter:
 
     def set_avail(self, c, i, st):
         st.sc.avail[c] = i
+
+    def file_if(self, s, c, i, st):
+        """`fileIf`: a `const`, `add` or `mul` atom's instruction filed, unless its site's form is `4`."""
+        if s['form'] != 4:
+            if isinstance(st.sc.avail, Avail):
+                i = Filed(i)
+                i.site = s
+            self.set_avail(c, i, st)
 
     def set_const(self, c, k0, k1, st):
         i = ('set', c, ('lit', k0, k1))
@@ -494,7 +540,9 @@ class Emitter:
             if s['form'] == 1:
                 self.need(self.avail_set(sc, d, ('lit', k0, k1)), 10, st)
             else:
-                self.set_const(d, k0, k1, st)
+                i = ('set', d, ('lit', k0, k1))
+                self.put(i, st)
+                self.file_if(s, d, i, st)
         elif k in ('add', 'mul'):
             d, x, y = c(a[1]), c(a[2]), c(a[3])
             op = 'xor' if k == 'add' else 'mul'
@@ -508,7 +556,7 @@ class Emitter:
                 filed = not bit(st.must, d) or (op == 'mul' and x == y == d and d not in st.sc.avail)
                 self.put(i, st)
                 if filed:
-                    self.set_avail(d, i, st)
+                    self.file_if(s, d, i, st)
         elif k == 'copy':
             d, s_ = c(a[1]), c(a[2])
             if d != s_:
@@ -912,6 +960,27 @@ def run(X, params, body, locs, sites, fs, fp0, soft=False):
     em.emit_l(body, st)
     st.local += em.pre_soft
     return st
+
+
+def unread(X, params, body, locs, sites, fs, fp0):
+    """The sites of `const`, `add` and `mul` atoms whose filed instruction no later read of the scope finds (a get, a
+    membership test or a walk over the entries), in a run at `sites`: filing none of them (form `4`, `fileIf`) leaves
+    every read as it was, since a read of a cell finds its latest filing."""
+    em = Emitter(X, locs, fs, len(params))
+    em.soft = True
+    st = em.init(sites, fp0)
+    st.sc.avail = Avail(st.sc.avail)
+    read = st.sc.avail.read
+    filed = []
+    file_if = em.file_if
+
+    def track(s, c, i, st):
+        if s['form'] != 4:
+            filed.append(s)
+        file_if(s, c, i, st)
+    em.file_if = track
+    em.emit_l(body, st)
+    return [s for s in filed if id(s) not in read]
 
 
 # Check.lean

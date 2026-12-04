@@ -12,7 +12,7 @@ public import Guest.CoreData
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
 import Guest.StmtsAppend
-import Guest.KernelRfl
+import Common.KernelRfl
 meta import Lean.Elab.Term
 public import Guest.Data.NameStrings
 

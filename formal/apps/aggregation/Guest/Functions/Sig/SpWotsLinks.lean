@@ -10,7 +10,7 @@ public import Guest.Functions.Sig.SpWotsRef
 public import Guest.Pack.sp_wots.Core
 public import Guest.Fast.SpWotsTables
 public import Guest.Fast.Numbers
-public import Guest.KernelRfl
+public import Common.KernelRfl
 meta import Guest.Ref.Elab
 meta import Guest.Functions.Sig.SpWotsRef
 

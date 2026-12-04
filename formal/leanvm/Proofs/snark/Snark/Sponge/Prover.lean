@@ -380,10 +380,7 @@ theorem openPhase_openingAt {height width : ℕ} {word : Word} (hw : WellShaped 
     exact List.map_id' ps
   have hopen := openAll_openingAt H hw (height := height) ps []
   simp only [List.append_nil] at hopen
-  unfold openPhaseWithHash
-  rw [ite_eq_left ⟨hshape, hpos⟩]
-  simp only [bind] at hopen ⊢
-  rw [hopen]
+  rw [openPhaseWithHash_eq_openAll, ite_eq_left ⟨hshape, hpos⟩, hopen]
   rfl
 
 end Merkle

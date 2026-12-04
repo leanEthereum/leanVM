@@ -12,6 +12,7 @@ public import Guest.CoreMode.Fam.LoopTree
 public import Guest.CoreMode.Gen.LoopCheck
 public import Guest.EndExecEntry
 public import Guest.CoreMode.Fam.RefAll
+public import Guest.CoreMode.Fam.LoopEnd
 
 /-!
 # The termination facts of the entered instances
@@ -82,6 +83,15 @@ theorem termOk_of {K : Mode.Cert} {j : ℕ} (h : termOkB K j = true) : TermOk K 
   rcases h with h | ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩
   · exact Or.inl h
   · exact Or.inr ⟨j, h1, h2, h3, h4, h5⟩
+
+/-- `termOkB` with the loop's end by `Res.endOfFnK`, for the kernel. -/
+noncomputable def termOkK (K : Mode.Cert) (j : ℕ) : Bool :=
+  K.F.sig.term.isEmpty || (decide (1 ≤ j) && decide (j < nFns) && (fnOf j).entryPc == K.F.entry &&
+    (coreOf j).loop && decide (K.F.sig.term = [(.ex (.fr 2) 0, endIdx ((Res.endOfFnK (coreOf j)).getD none))]))
+
+/-- `TermOk K` from the kernel's check `termOkK`. -/
+theorem termOk_of_K {K : Mode.Cert} {j : ℕ} (h : termOkK K j = true) : TermOk K :=
+  termOk_of (by rwa [termOkK, Res.endOfFnK_eq] at h)
 
 theorem ridx_fr {M : ℕ → E} {fp o e : ℕ} (h : M (fp + o) = ofK (addressOfIndex e)) (he : e < 2 ^ 62) :
     Mode.RIdx M fp (.ex (.fr o) 0) e :=

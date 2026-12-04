@@ -8,7 +8,6 @@ module
 
 public import Guest.Functions.KeccakGkr.VkCD
 public import Guest.Functions.KeccakGkr.VkIn
-public import Guest.Functions.KeccakGkr.VkSlices
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_keccak»
 public import Guest.Data.NameStrings

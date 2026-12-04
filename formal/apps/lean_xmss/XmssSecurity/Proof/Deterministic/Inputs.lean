@@ -34,6 +34,8 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
+open EncodingMonitor (ObservedAction)
+
 def ValidFreshSigningCollisionsRepresented
     (secretKey : SecretKey) (signingTrace : SigningCacheTrace)
     (actions : EncodingActionTrace) : Prop :=
@@ -43,8 +45,8 @@ def ValidFreshSigningCollisionsRepresented
         TargetSum.ValidDigest (truncateHash signedOutput) ∧
         TargetSum.ValidDigest (truncateHash oldOutput) ∧
         truncateHash signedOutput = truncateHash oldOutput ∧
-        actions = before ++ [.query entry.request.leafIndex oldOutput] ++ middle ++
-          [.sign entry.request.leafIndex signedOutput] ++ after
+        actions = before ++ [ObservedAction.query entry.request.leafIndex oldOutput] ++ middle ++
+          [ObservedAction.sign entry.request.leafIndex signedOutput] ++ after
 
 theorem ValidFreshSigningCollisionsRepresented.append_actions
     {secretKey : SecretKey} {signingTrace : SigningCacheTrace}
@@ -464,7 +466,7 @@ theorem cappedEncodingTracedMappedAdversaryImpl_query_validFreshSigningCollision
               holdValid, hdigest, ?_⟩
             rw [show encodingActionTraceUpdate secretKey (.inr request) initialState.1
                 (some signature) finalState initialState.2 =
-                initialState.2 ++ [.sign request.leafIndex signedOutput] by
+                initialState.2 ++ [ObservedAction.sign request.leafIndex signedOutput] by
               simp [encodingActionTraceUpdate, encodingObservation?, hfresh, hsigned]]
             rw [hqueryActions]
             simp [List.append_assoc]
@@ -534,7 +536,7 @@ theorem cappedEncodingTracedMappedAdversaryImpl_query_postSigningQueriesRepresen
               refine ⟨before, middle, [], ?_⟩
               rw [show encodingActionTraceUpdate secretKey (.inl (.inr targetInput))
                   initialState.1 targetOutput finalState initialState.2 =
-                  initialState.2 ++ [.query entry.request.leafIndex targetOutput] by
+                  initialState.2 ++ [ObservedAction.query entry.request.leafIndex targetOutput] by
                 simp [encodingActionTraceUpdate, encodingObservation?, hinitial,
                   hencoding]]
               rw [hsignActionsEq]
@@ -861,11 +863,11 @@ theorem CappedEncodingMonitor.runObserved_empty_eq_true_of_query_before_sign_of_
     (hsignedValid : TargetSum.ValidDigest (truncateHash signedOutput))
     (hdigest : truncateHash oldOutput = truncateHash signedOutput)
     (hnodup : (CappedEncodingMonitor.validObservedSignLeafIndices
-      (before ++ [.query leafIndex oldOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.query leafIndex oldOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after)).Nodup) :
     CappedEncodingMonitor.runObserved EncodingMonitor.State.empty
-      (before ++ [.query leafIndex oldOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.query leafIndex oldOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after) = true := by
   rw [CappedEncodingMonitor.runObserved_eq_standard_validActions _ _
     CappedEncodingMonitor.State.valid_empty]
   have hquery : CappedEncodingMonitor.ActionValid (.query leafIndex oldOutput) := holdValid
@@ -878,8 +880,8 @@ theorem CappedEncodingMonitor.runObserved_empty_eq_true_of_query_before_sign_of_
       (CappedEncodingMonitor.validActions after) hdigest
   change (EncodingMonitor.observedSignLeafIndices
     (CappedEncodingMonitor.validActions
-      (before ++ [.query leafIndex oldOutput] ++ middle ++
-        [.sign leafIndex signedOutput] ++ after))).Nodup at hnodup
+      (before ++ [ObservedAction.query leafIndex oldOutput] ++ middle ++
+        [ObservedAction.sign leafIndex signedOutput] ++ after))).Nodup at hnodup
   rw [CappedEncodingMonitor.validActions_append_two_valid before middle after
     (.query leafIndex oldOutput) (.sign leafIndex signedOutput) hquery hsign] at hnodup
   exact hnodup
@@ -891,11 +893,11 @@ theorem CappedEncodingMonitor.runObserved_empty_eq_true_of_sign_before_query_of_
     (hforgedValid : TargetSum.ValidDigest (truncateHash forgedOutput))
     (hdigest : truncateHash signedOutput = truncateHash forgedOutput)
     (hnodup : (CappedEncodingMonitor.validObservedSignLeafIndices
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex forgedOutput] ++ after)).Nodup) :
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex forgedOutput] ++ after)).Nodup) :
     CappedEncodingMonitor.runObserved EncodingMonitor.State.empty
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex forgedOutput] ++ after) = true := by
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex forgedOutput] ++ after) = true := by
   rw [CappedEncodingMonitor.runObserved_eq_standard_validActions _ _
     CappedEncodingMonitor.State.valid_empty]
   have hsign : CappedEncodingMonitor.ActionValid (.sign leafIndex signedOutput) := hsignedValid
@@ -908,8 +910,8 @@ theorem CappedEncodingMonitor.runObserved_empty_eq_true_of_sign_before_query_of_
       (CappedEncodingMonitor.validActions after) hdigest
   change (EncodingMonitor.observedSignLeafIndices
     (CappedEncodingMonitor.validActions
-      (before ++ [.sign leafIndex signedOutput] ++ middle ++
-        [.query leafIndex forgedOutput] ++ after))).Nodup at hnodup
+      (before ++ [ObservedAction.sign leafIndex signedOutput] ++ middle ++
+        [ObservedAction.query leafIndex forgedOutput] ++ after))).Nodup at hnodup
   rw [CappedEncodingMonitor.validActions_append_two_valid before middle after
     (.sign leafIndex signedOutput) (.query leafIndex forgedOutput) hsign hquery] at hnodup
   exact hnodup
@@ -1017,8 +1019,8 @@ theorem cappedDetailedGameWithEncodingTrace_postSigningFreshForgedCollision_moni
       have hactions :
           appendVerificationEncodingObservation secretKey forgery adversaryState.1
               finalCache encodingTrace =
-            before ++ [.sign entry.request.leafIndex signedOutput] ++ middle ++
-              [.query entry.request.leafIndex forgedOutput] ++ after := by
+            before ++ [ObservedAction.sign entry.request.leafIndex signedOutput] ++ middle ++
+              [ObservedAction.query entry.request.leafIndex forgedOutput] ++ after := by
         simpa [appendVerificationEncodingObservation, forgedInput,
           hadversaryForged] using hactionsBase
       rw [hactions]
@@ -1036,10 +1038,10 @@ theorem cappedDetailedGameWithEncodingTrace_postSigningFreshForgedCollision_moni
       have hactions :
           appendVerificationEncodingObservation secretKey forgery adversaryState.1
               finalCache encodingTrace =
-            before ++ [.sign entry.request.leafIndex signedOutput] ++ middle ++
-              [.query entry.request.leafIndex forgedOutput] ++ [] := by
+            before ++ [ObservedAction.sign entry.request.leafIndex signedOutput] ++ middle ++
+              [ObservedAction.query entry.request.leafIndex forgedOutput] ++ [] := by
         have hactionsBase' : encodingTrace =
-            before ++ [.sign entry.request.leafIndex signedOutput] ++ middle := by
+            before ++ [ObservedAction.sign entry.request.leafIndex signedOutput] ++ middle := by
           simpa using hactionsBase
         change finalCache forgedInput = some forgedOutput at hforgedFinal
         rw [hactionsBase']
@@ -2081,45 +2083,12 @@ theorem detailed_execution_verified_merkle_query_cached_as
         (Concrete.signaturePath execution.1.forgery.signature level.val)) = some output := by
   have hparameter :=
     (capped_detailed_execution_key_components_consistent adversary execution hmem).1
-  unfold detailedGameWithCache detailedGameCore at hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, _hkeygen, hrest⟩ := hmem
-  unfold detailedGameAfterKeygen at hrest
-  simp only at hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hrest
-  obtain ⟨⟨⟨forgery, signingLog⟩, adversaryCache⟩, _hadversary, hverifyRest⟩ := hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hverifyRest
-  obtain ⟨⟨verified, finalCache⟩, hverify, hfinal⟩ := hverifyRest
-  simp only [simulateQ_pure, StateT.run_pure, support_pure,
-    Set.mem_singleton_iff] at hfinal
-  cases hfinal
-  simp only at hparameter hverified hdecode ⊢
-  subst verified
-  have hroute :
-      simulateQ romImpl
-          (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message forgery.signature) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-            OracleComp HashSpec Bool) := by
-    simp only [Concrete.scheme, romImpl]
-    change simulateQ (unifFwdImpl HashSpec +
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)))
-      (liftM (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)
-  rw [hroute] at hverify
-  have hdecodePublic : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash finalCache publicKey.parameter forgery.leafIndex
-        (forgery.message, forgery.signature.randomness)) = some encoding := by
-    rw [hparameter]
-    exact hdecode
-  rw [← hparameter]
-  exact Concrete.CacheReplay.verify_true_merkle_query_cached_as_in_largerCache publicKey
-    forgery.leafIndex forgery.message forgery.signature encoding level adversaryCache finalCache
-    finalCache hverify hdecodePublic le_rfl
+  obtain ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
+  rw [hverified] at hverify
+  rw [← hparameter] at hdecode ⊢
+  exact Concrete.CacheReplay.verify_true_merkle_query_cached_as_in_largerCache execution.1.publicKey
+    execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature encoding
+    level adversaryCache execution.2 execution.2 hverify hdecode le_rfl
 
 def orderedNodePair (leafIndex : LeafIndex) (level : Nat) (current sibling : Digest) : Digest × Digest :=
   if leafIndex.val.testBit level then (sibling, current) else (current, sibling)
@@ -3405,48 +3374,14 @@ theorem CappedTop.detailed_execution_topQueriesCached
       execution.1.forgery.signature.top := by
   have hparameter :=
     (capped_detailed_execution_key_components_consistent adversary execution hmem).1
-  unfold detailedGameWithCache detailedGameCore at hmem
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-  obtain ⟨⟨⟨publicKey, secretKey⟩, keyCache⟩, _hkeygen, hrest⟩ := hmem
-  unfold detailedGameAfterKeygen at hrest
-  simp only at hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hrest
-  obtain ⟨⟨⟨forgery, signingLog⟩, adversaryCache⟩, _hadversary, hverifyRest⟩ := hrest
-  rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hverifyRest
-  obtain ⟨⟨verified, finalCache⟩, hverify, hfinal⟩ := hverifyRest
-  simp only [simulateQ_pure, StateT.run_pure, support_pure,
-    Set.mem_singleton_iff] at hfinal
-  cases hfinal
-  simp only at hparameter hverified hdecode ⊢
-  subst verified
-  have hroute :
-      simulateQ romImpl
-          (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message forgery.signature) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-            OracleComp HashSpec Bool) := by
-    simp only [Concrete.scheme, romImpl]
-    change simulateQ (unifFwdImpl HashSpec +
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)))
-      (liftM (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)
-  rw [hroute] at hverify
-  have hdecodePublic : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash finalCache publicKey.parameter forgery.leafIndex
-        (forgery.message, forgery.signature.randomness)) = some encoding := by
-    rw [hparameter]
-    exact hdecode
-  obtain ⟨topCache, htop⟩ := Concrete.CacheReplay.verify_true_verifyTop_run publicKey
-    forgery.leafIndex forgery.message forgery.signature encoding adversaryCache finalCache
-    finalCache hverify hdecodePublic le_rfl
-  have hcached := Concrete.CacheReplay.verifyTop_true_queries_cached publicKey _ _ _ topCache
-    finalCache finalCache htop le_rfl
-  rw [hparameter] at hcached
-  exact hcached
+  obtain ⟨adversaryCache, hverify⟩ := capped_detailed_execution_verify_mem adversary execution hmem
+  rw [hverified] at hverify
+  rw [← hparameter] at hdecode ⊢
+  obtain ⟨topCache, htop⟩ := Concrete.CacheReplay.verify_true_verifyTop_run execution.1.publicKey
+    execution.1.forgery.leafIndex execution.1.forgery.message execution.1.forgery.signature encoding
+    adversaryCache execution.2 execution.2 hverify hdecode le_rfl
+  exact Concrete.CacheReplay.verifyTop_true_queries_cached execution.1.publicKey _ _ _ topCache
+    execution.2 execution.2 htop le_rfl
 
 /-- The forgery's top value at a chain is the honest one at its own digit. -/
 noncomputable def OutcomeTopChainValueRevealed (cache : QueryCache HashSpec)

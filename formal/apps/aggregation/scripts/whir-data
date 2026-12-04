@@ -120,7 +120,7 @@ theorem osData_{m} (P : Program) [Finds P {fid(name)} Fn.«{key}».core] : OsDat
 def data_all(arms):
     imports = ("public import Guest.Functions.Whir.DataSpec\n"
                + "".join(f"public import Guest.Functions.Whir.Data{m}\n" for m in range(arms))
-               + "public import Mathlib.Tactic.IntervalCases\nimport Guest.KernelRfl\n")
+               + "public import Mathlib.Tactic.IntervalCases\nimport Common.KernelRfl\n")
     cases = "".join(f"\n  · exact @osData_{m} coreProgram {found(f'open_stacked__L{m}')}" for m in range(arms))
     return (HDR.format(mod="DataAll", doc="Every size's core IR is its template.", imports=imports) + f"""
 /-- **Every size's core IR is its template.** -/
@@ -237,7 +237,7 @@ def helpers(idx):
             mod=f"HelperFind{c}",
             doc=f"The functions of `HelperData{c}.lean`, found in `coreProgram`.",
             imports=f"public import Guest.Functions.Whir.HelperData{c}\n"
-            + "public import Guest.Functions.Whir.DataSpec\nimport Guest.KernelRfl\n")
+            + "public import Guest.Functions.Whir.DataSpec\nimport Common.KernelRfl\n")
             + "".join(y for k in ks for _, (_, y) in byPack[k]) + FTR)
     s = lambda x: str(fid(x))
     lpT = ",\n".join(f"  ({s(n)}, {s(l)}, {d}, {cd})" for n, l, d, cd, *_ in lp)

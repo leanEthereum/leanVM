@@ -9,6 +9,8 @@ import Zkvm.Piop.Arithmetization.Tables.Deref
 import Zkvm.Piop.Arithmetization.Tables.Jump
 import Zkvm.Piop.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
+import Common.MulN
+import Common.FieldBits
 
 -- tests/LeanVMTests/Arithmetization/Boundary.lean
 section
@@ -1253,10 +1255,15 @@ theorem keccakRow_inOffset : ∀ c : Fin 13,
     keccakRow.fp * keccakInputCellOffset keccakRow.oms keccakRow.otail keccakRow.ob8
         keccakRow.ocap c =
       addressOfIndex (kInIdx c) := by
+  simp only [K.mul_eq_ofBits_mulN]
   decide +kernel
 
 theorem keccakRow_outOffset : ∀ c : Fin 13,
     keccakRow.fp * (g ^ c.val * keccakRow.oout) = addressOfIndex (c.val + 13) := by
+  intro c
+  rw [addressOfIndex, Common.Parameters.g_pow_eq_ofBits (by omega),
+    Common.Parameters.g_pow_eq_ofBits (by omega), K.mul_eq_ofBits_mulN, K.mul_eq_ofBits_mulN]
+  revert c
   decide +kernel
 
 /-- The honest row is bound to the image. -/
@@ -1343,7 +1350,7 @@ theorem keccak'_bindings :
 example : ConstraintsHold.Completeness (rowEnv (dataOf (kMemOf wrongLout)))
     ((keccakTable.main (const keccakRow')).operations 0) :=
   (keccakTable.completeness 0 (rowEnv (dataOf (kMemOf wrongLout))) (const _)
-    (by simp only [circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
+    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
     _ ProvableType.eval_const_prover ⟨false, true, .all, ⟨rfl, rfl, rfl, rfl⟩, keccak'_bindings⟩).1
 
 theorem keccak'_no_relation : ¬ KeccakRelation keccakRow' := by

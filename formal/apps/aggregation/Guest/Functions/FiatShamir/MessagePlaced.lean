@@ -40,7 +40,6 @@ def omPre (n nonce : ℕ) (ws : List E) (rd : Reader) (args rets : List E) : Pro
   ws.length = n + nonce ∧ ReadsAt rd (args.getD 5 0) ws ∧ ReadsAt rd (args.getD 6 0) (ws.take n) ∧
     MeaningOpeningMessage n nonce rd args rets
 
-set_option maxRecDepth 100000 in
 theorem om_leafSpec : (omDeployed.all fun p => leafSpecB (omName p) (omSpec p.1 p.2)) = true := by
   decide +kernel
 

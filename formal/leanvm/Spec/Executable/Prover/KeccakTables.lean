@@ -1,14 +1,13 @@
 module
 
-public import Spec.Iop.Prover.Script
 public import Spec.Pcs.Prover.Mle
 public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # Tables for the Keccak prover
 
-Coefficient lists (constant first) added and scaled, and the byte tables by which a sum of
-weights selected by the bits of a word is a few table reads.
+The byte tables by which a sum of weights selected by the bits of a word is a few table
+reads.
 -/
 
 @[expose] public section
@@ -16,18 +15,6 @@ weights selected by the bits of a word is a few table reads.
 namespace LeanVM.Prover.KeccakGkr
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier Pcs.Prover Common.Parameters
-
-/-! ## Coefficient lists -/
-
-/-- The sum of two coefficient lists of the same length. -/
-def addCoeffs (a b : List E) : List E := List.zipWith (· + ·) a b
-
-/-- `Σ_{i < n} v i` for coefficient lists of `k` entries. -/
-def sumCoeffs (k n : ℕ) (v : ℕ → List E) : List E :=
-  (List.range n).foldl (fun acc i ↦ addCoeffs acc (v i)) (List.replicate k 0)
-
-/-- A coefficient list scaled. -/
-def scaleCoeffs (s : E) (a : List E) : List E := a.map (s * ·)
 
 /-! ## Bits -/
 

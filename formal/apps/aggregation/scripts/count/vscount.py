@@ -183,8 +183,9 @@ def write(g, OPS):
             nm = M[:-len('Data')] + 'Chk' + P
             genfiles.write(os.path.join(D, nm + '.lean'), 
                 HDR % (nm, 'The tables of `%s` checked at `%s`.' % (M, lop), 'public import Guest.Count.%s\n' % M)
-                + 'theorem %sTab_ok_%s : %sTabOk .%s = true := by\n  decide +kernel\n\nend\nend LeanVM.Guest.Count\n'
-                % (pre, P.lower(), pre, lop))
+                + 'theorem %sTab_ok_%s : %sTabOk .%s = true := by\n'
+                '  simp only [%sTabOk, kvOkB, kvOkK, ← idAt_eq]\n  decide +kernel\n\nend\nend LeanVM.Guest.Count\n'
+                % (pre, P.lower(), pre, lop, pre))
         for p in ps:
             if 'out' in p:
                 p['out']()

@@ -2,7 +2,7 @@
   Guest.Functions.Digest.Range
 
   Range checks on a memory image, the compile-time powers of `g` the guest bounds them by, and the function level
-  for `list_split` (TRIAGE #87).
+  for `list_split`.
 -/
 
 module
@@ -88,7 +88,7 @@ theorem belowLog_lt {b : E} {e M : ℕ} (hM : M < 2 ^ 33) (hb : b = gen ^ M) (h 
 
 theorem word_g16 : word 65536 0 = gen ^ 16 := word_two_pow (a := 16) (by decide)
 
-/-! ## `list_split` (TRIAGE #87) -/
+/-! ## `list_split` -/
 
 theorem word_g7 : word 128 0 = gen ^ 7 := word_two_pow (a := 7) (by decide)
 

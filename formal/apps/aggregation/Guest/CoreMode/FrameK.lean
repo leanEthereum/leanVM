@@ -14,7 +14,7 @@ checks' `frameOk` and `frameWinS` from them). It differs only in how it is evalu
 * one dispatch on the instruction per offset, to a small function per kind (`iXor`, …), each taking
   what the step reads and building the next state from it, so that a step instantiates a few small
   bodies rather than `offF`, `stepF`, `execF` and `nonJump` in turn;
-* the state forced at each offset, `Exec`'s stores and last instructions included (`forceK`), and the
+* the state taken apart at each offset, `Exec`'s stores and last instructions included (`forceK`), and the
   offset counter a literal (`nextK`);
 * tries read and written by `Check.getF` and `Check.setF`, sets of offsets as the bits of a number
   (`bhas`, `badd`), tests on `Bool.rec` and raw `Nat` operations;
@@ -57,10 +57,6 @@ def orK (a b : Bool) : Bool := Bool.rec b true a
 /-- `k n`, `n` evaluated to a literal first. -/
 def natF {β : Type} (n : ℕ) (k : ℕ → β) : β := Nat.casesOn (motive := fun _ ↦ β) (Nat.succ n) (k 0) k
 
-/-- `k l`, the spine of `l` evaluated first. -/
-noncomputable def listF {α β : Type} (l : List α) : (List α → β) → β :=
-  List.rec (motive := fun _ ↦ (List α → β) → β) (fun k ↦ k []) (fun a _ ih k ↦ ih fun as ↦ k (a :: as)) l
-
 /-- Key `o` is in the set of units. -/
 noncomputable def hasU (t : Trie Unit) (o : ℕ) : Bool :=
   Option.casesOn (motive := fun _ ↦ Bool) (getF t o) false fun _ ↦ true
@@ -100,15 +96,14 @@ noncomputable def memFindK (m : List (ℕ × ℕ × Sym)) (q off : ℕ) : Option
 
 /-! ## The state -/
 
-/-- `k A`, `A` and its parts evaluated first. -/
+/-- `k A`, `A` taken apart and rebuilt from its fields, so that a step reads a field, not a projection of the
+state before. Its fields are not forced: a field's next read evaluates it, and forcing each at every offset
+substitutes the rest of the step once per field. -/
 noncomputable def forceK {β : Type} (A : FSt) (k : FSt → β) : β :=
   FSt.casesOn (motive := fun _ ↦ β) A fun st w nz hq hs cp one ↦
-    St.casesOn (motive := fun _ ↦ β) st fun env mem prev ↦
-    env.seq fun env ↦ listF mem fun mem ↦ listF prev fun prev ↦ natF w fun w ↦ natF nz fun nz ↦
-    hq.seq fun hq ↦ hs.seq fun hs ↦ cp.seq fun cp ↦ one.seq fun one ↦
-      k ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩
+    St.casesOn (motive := fun _ ↦ β) st fun env mem prev ↦ k ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩
 
-/-- `k o`, `o`'s state evaluated first. -/
+/-- `k o`, `o`'s state taken apart first (`forceK`). -/
 noncomputable def optF {β : Type} (o : Option FSt) (k : Option FSt → β) : β :=
   Option.casesOn (motive := fun _ ↦ β) o (k none) fun A ↦ forceK A fun A ↦ k (some A)
 

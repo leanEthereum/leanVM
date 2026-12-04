@@ -17,7 +17,7 @@ import Guest.ValRef
 import Guest.Data.ValNames.«assert_small_g_power»
 import Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
 import Guest.Value.FieldBits
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 
@@ -92,7 +92,7 @@ theorem length_expTableWords : expTableWords.length = 236 := by
   simp [expTableWords, length_etWordsN]
 
 theorem memL_single {rd : Reader} {b : ℕ} {w : List E} (h : MemL rd [(b, w)]) :
-    ReadsAt rd (ofK (Common.Parameters.addressOfIndex b)) w := h _ (List.mem_singleton_self _)
+    ReadsAt rd (ofK (Common.Parameters.addressOfIndex b)) w := h (b, w) (List.mem_singleton_self _)
 
 theorem expTables_of_memL {rd : Reader} {sqE : ℕ} (h : MemL rd (log2Lin sqE)) :
     ExpTables rd (ofK (Common.Parameters.addressOfIndex sqE)) := by

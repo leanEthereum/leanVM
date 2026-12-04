@@ -335,16 +335,6 @@ theorem restChainF {F : E × E → E → E × E} {tail rest : E} {n : ℕ} {Pos 
     · rw [show 2 * (j + 1) = 2 * j + 2 by ring]; simpa using lc
     · rw [show 2 * (j + 1) + 1 = 2 * j + 3 by ring]; simpa using ld
 
-/-- **The rest's chains**: from `rest[0], rest[1] = a`, after `j ≤ n` iterations `rest[2j]`,
-`rest[2j + 1]` are the chains from `a` over the positions `Pos 0 .. Pos (j - 1)` at `tail`. -/
-theorem restChain {P H : E → E} {tail rest mu : E} {n : ℕ} {Pos : ℕ → E} {a : E × E}
-    (hP : ∀ i < n, LoadHolds rd tail i (Pos i))
-    (h0 : LoadHolds rd rest 0 a.1) (h1 : LoadHolds rd rest 1 a.2)
-    (hit : ∀ j < n, RestIter rd P H tail rest mu (gen ^ j)) :
-    ∀ j ≤ n, LoadHolds rd rest (2 * j) (resFold P H mu a ((List.range j).map Pos)).1 ∧
-      LoadHolds rd rest (2 * j + 1) (resFold P H mu a ((List.range j).map Pos)).2 :=
-  restChainF hP h0 h1 hit
-
 /-! ## `level_residual` -/
 
 /-- `level_residual`'s body but its return. -/

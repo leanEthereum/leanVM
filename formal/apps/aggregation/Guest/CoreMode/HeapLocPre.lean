@@ -397,10 +397,6 @@ theorem readsArmsF_eq {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {B : List S
 
 /-! ## The checks -/
 
-theorem andL {a b : Bool} (h : (a && b) = true) : a = true := by cases a <;> simp_all
-
-theorem andR {a b : Bool} (h : (a && b) = true) : b = true := by cases a <;> simp_all
-
 
 /-- **`splitOk`** of a function whose body is `B`, by the recursors. -/
 def splitOkF (f : Fn) (H : HCert) (B : List Stmt) : Bool :=
@@ -419,6 +415,64 @@ def preBodyF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool :=
 theorem preBodyF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h : B = f.body) :
     preBodyF T f H n B = preBody T f H n := by
   rw [preBodyF, preBody, topAtomsR_eq, h]
+
+/-- Arm `r` of a split, its body `Bd` (`selD`): its reads in `R` read in its certificate (`readsArmsF`'s test), and its
+`preBodyF` against its tables `T` to its end `n`. -/
+def armPre (R : Trie (List (ℕ × ℕ × Wit))) (f : Fn) (H : HCert) (T : Tabs) (n r : ℕ) (a : HArm) (Bd : List Stmt) :
+    Bool :=
+  (H.arm a).readT.seq (fun Ra ↦ atomsAllL (ldChk R Ra) Bd) && preBodyF T (selF H.sel r f) (H.arm a) n Bd
+
+/-- Each arm from `r` (`armPre`), with its tables and end from `Ts`, its body computed once for both of its checks. -/
+def armsPre (R : Trie (List (ℕ × ℕ × Wit))) (f : Fn) (H : HCert) (B : List Stmt) :
+    List (Tabs × ℕ) → ℕ → List HArm → Bool
+  | [], _, [] => true
+  | (T, n) :: Ts, r, a :: as => armPre R f H T n r a (selD H.sel r B) && armsPre R f H B Ts (r + 1) as
+  | _, _, _ => false
+
+/-- **A split's shared checks and each arm's `preBody`** in one pass over the arms (`splitOkF`, `preBodyF`): each arm's
+body is built once (`selD`) for its reads and its `preBody`. -/
+def splitPreF (f : Fn) (H : HCert) (B : List Stmt) (Ts : List (Tabs × ℕ)) : Bool :=
+  paramsN f.params 0 && noGhostF f B && dersOk H.ders && H.sig.term.isEmpty && Nat.blt 0 H.arms.length &&
+    Nat.blt H.arms.length capE && armLeL H.sel H.arms.length B && H.readT.seq fun R ↦ armsPre R f H B Ts 0 H.arms
+
+theorem readsArmsF_of_pre {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {H : HCert} {B : List Stmt} :
+    ∀ (Ts : List (Tabs × ℕ)) (r : ℕ) (as : List HArm), armsPre R f H B Ts r as = true → readsArmsF R B H r as = true
+  | [], _, [], _ => rfl
+  | (T, n) :: Ts, r, a :: as, h => by
+    simp only [armsPre, armPre, Bool.and_eq_true] at h
+    simp only [readsArmsF, Bool.and_eq_true]
+    exact ⟨h.1.1, readsArmsF_of_pre Ts (r + 1) as h.2⟩
+  | [], _, _ :: _, h => by simp [armsPre] at h
+  | _ :: _, _, [], h => by simp [armsPre] at h
+
+theorem armPre_of_pre {R : Trie (List (ℕ × ℕ × Wit))} {f : Fn} {H : HCert} {B : List Stmt} {T : Tabs} {n : ℕ} :
+    ∀ (Ts : List (Tabs × ℕ)) (r : ℕ) (as : List HArm) (j : ℕ), armsPre R f H B Ts r as = true → j < as.length →
+      Ts[j]? = some (T, n) → preBodyF T (selF H.sel (r + j) f) (H.arm as[j]!) n (selD H.sel (r + j) B) = true
+  | (T', n') :: Ts, r, a :: as, 0, h, _, hT => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq] at hT
+    obtain ⟨rfl, rfl⟩ := hT
+    simp only [armsPre, armPre, Bool.and_eq_true] at h
+    simpa using h.1.2
+  | _ :: Ts, r, _ :: as, j + 1, h, hj, hT => by
+    simp only [armsPre, Bool.and_eq_true] at h
+    have := armPre_of_pre Ts (r + 1) as j h.2 (by simpa using hj) (by simpa using hT)
+    rwa [show r + 1 + j = r + (j + 1) by omega] at this
+  | [], _, _, _, _, _, hT => by simp at hT
+  | _ :: _, _, [], _, _, hj, _ => by simp at hj
+
+/-- **A split's shared checks**, from the fused check. -/
+theorem splitOkF_of_pre {f : Fn} {H : HCert} {B : List Stmt} {Ts : List (Tabs × ℕ)} (h : splitPreF f H B Ts = true) :
+    splitOkF f H B = true := by
+  simp only [splitPreF, splitOkF, Bool.and_eq_true, Trie.seq_eq] at h ⊢
+  exact ⟨h.1, readsArmsF_of_pre Ts 0 H.arms h.2⟩
+
+/-- **Arm `j`'s `preBody`**, from the fused check. -/
+theorem preBodyF_of_pre {f : Fn} {H : HCert} {B : List Stmt} {Ts : List (Tabs × ℕ)} {T : Tabs} {n : ℕ} (j : ℕ)
+    (h : splitPreF f H B Ts = true) (hj : Nat.blt j H.arms.length = true) (hT : Ts[j]? = some (T, n)) :
+    preBodyF T (selF H.sel j f) (H.arm H.arms[j]!) n (selD H.sel j B) = true := by
+  simp only [splitPreF, Bool.and_eq_true, Trie.seq_eq] at h
+  have := armPre_of_pre Ts 0 H.arms j h.2 (by simpa using hj) hT
+  rwa [Nat.zero_add] at this
 
 /-- **`preLoop`** of a function whose body is `B`: the function with that body. -/
 def preLoopF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool := preLoop T ⟨f.id, f.params, B⟩ H n

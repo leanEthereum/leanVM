@@ -37,13 +37,6 @@ theorem zOk_iff {body : List Stmt} {z : Zip} :
 theorem zOk_init (body : List Stmt) : ZOk body (Zip.init body) := by
   simp [ZOk, Zip.init, zipOf, zUp, blockAt]
 
-theorem zOk_zipOf (body : List Stmt) (up : List (ℕ × ℕ)) (k : ℕ) : ZOk body (zipOf body up k) := by
-  have h : upKeys (zUp body up) = up := by
-    induction up with
-    | nil => rfl
-    | cons a up ih => obtain ⟨k', c⟩ := a; simp [zUp, ih]
-  simp [ZOk, zipOf, h]
-
 theorem Zip.next_eq (z : Zip) (ss : List Stmt) : z.next ss = ⟨z.up, z.k + 1, ss⟩ := by
   simp [Zip.next, natSeq_eq]
 

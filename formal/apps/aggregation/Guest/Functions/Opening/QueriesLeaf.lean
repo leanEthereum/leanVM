@@ -176,7 +176,8 @@ theorem cellsBytes_limbs (cs : List E) :
 
 /-- **The leaf hash** (`keccak_cells` of the leaf's cells): with the padding run `1, 0, 0, 0, 0` at
 `pr` and the leaf's cells `cs` whose bytes are the row's words' bytes, the last block's first two
-cells are the digest of the row, `digestHalves (merkleLeafDigest row)` (the leaf of `openOne`). -/
+cells are the digest of the row, `digestHalves (merkleLeafDigest row)` (the leaf of
+`openOneWithHash`). -/
 theorem oqLeaf_sound {s : Oq} (hs : s.RowShape) {b pr kL : ℕ} {row : List K} {cs : List E}
     (hA : ∀ a, Stmt.atom a ∈ oqLeafT s b pr kL → a.Holds rd σ)
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)

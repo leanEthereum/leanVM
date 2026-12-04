@@ -79,16 +79,9 @@ theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw 
   simp only [wSyms, h1, hj, and_self, ite_true, LeanDa.listCell, LeanDa.cellSymbols,
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some, mul_comm j 128]
 
-theorem toBytes_inj {d d' : Digest256}
-    (h : Common.Digest256.toBytes d = Common.Digest256.toBytes d') : d = d' := by
-  apply Snark.KeccakHash.digestBytes_injective
-  have := congrArg (fun x : Common.DigestBytes => x.toList) h
-  simpa [Common.Digest256.toBytes] using this
-
 theorem wSyms_len {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z)
     (i j : ℕ) : (wSyms w i j).length = 128 := wSyms_length w hw.2.2.1 i j
 
-set_option maxRecDepth 20000 in
 /-- **A witness's rows are orthogonal to the dual codeword**, cell by cell. -/
 theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Opens root z) :
     ∀ i < w.rows.length, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,

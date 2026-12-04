@@ -12,7 +12,7 @@ import Guest.ValRef
 import Guest.Data.ValNames.«assert_small_g_power»
 import Guest.Functions.Common.Vc
 import Guest.Value.FieldBits
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 

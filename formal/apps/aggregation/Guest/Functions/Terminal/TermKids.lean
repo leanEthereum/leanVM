@@ -15,7 +15,7 @@ public import Guest.Functions.Terminal.Loop15Complete
 public import Guest.Functions.Ring.WeightComplete
 public import Guest.Functions.Terminal.Holds
 public import Guest.Data.NameStrings
-import Guest.KernelRfl
+import Common.KernelRfl
 
 /-!
 # The terminal's callees

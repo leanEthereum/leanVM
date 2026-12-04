@@ -9,6 +9,7 @@ module
 
 public import Guest.CoreMode.LoopWin
 public import Guest.CoreMode.FrameK
+public import Guest.CoreMode.GhostK
 
 /-!
 # The code's passes, one walk
@@ -66,7 +67,7 @@ noncomputable def jtdAt (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl 
   | .deref o1 o2 o3 .cell => !J o1 o2 o3 || pendNext Cf E ml dl (some (o1, o2, o3)) code
   | .deref _ _ _ .pc | .deref _ _ _ .fp | .xor .. | .mul .. | .set .. | .jump .. | .keccak .. => true
 
-/-- `jtdGo` (`J` = `jtd`) and `jtdGoT` (`J` = `jtdT`): which `DEREF`s read the jump table. -/
+/-- `jtdGo` at `J` = `jtd`, and the kernel's walk at `J` = `jtdT`: which `DEREF`s read the jump table. -/
 noncomputable def jtdGoJ (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl : List (V × ℕ × List ℕ × List ℕ))
     (J : ℕ → ℕ → ℕ → Bool) : List OffsetInstruction → Bool
   | [] => true
@@ -171,10 +172,10 @@ noncomputable def pendJ (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl 
   Option.casesOn (motive := fun _ ↦ Bool) p true fun q ↦ Prod.casesOn (motive := fun _ ↦ Bool) q fun o1 r ↦
     Prod.casesOn (motive := fun _ ↦ Bool) r fun o2 o3 ↦ jtdJ Cf E ml dl o1 o2 o3 oc od of
 
-/-- `insOk` at a `JUMP`. -/
+/-- `insOk` at a `JUMP`, a call's callee checked over the body's index (`jumpCallOkK`). -/
 noncomputable def jumpK (Cf : CFun) (E : Mode.Env) (ml : List (ℕ × ℕ)) (dl : List (V × ℕ × List ℕ × List ℕ))
     (jc : Bool) (i : ℕ) (p : Pend) (oc od of : ℕ) : Bool :=
-  FK.andK (pendJ Cf E ml dl p oc od of) (FK.andK (tgtJ Cf ml i od of) (FK.orK (!jc) (jumpCallOk Cf (.jump oc od of))))
+  FK.andK (pendJ Cf E ml dl p oc od of) (FK.andK (tgtJ Cf ml i od of) (FK.orK (!jc) (jumpCallOkK Cf (.jump oc od of))))
 
 /-- `k` at `pendOf`'s read of a `DEREF`, its test `J` evaluated here. -/
 def derefK (J : ℕ → ℕ → ℕ → Bool) (o1 o2 o3 : ℕ) (m : DerefMode) (k : Pend → Bool) : Bool :=
@@ -212,7 +213,7 @@ theorem codeStepK_eq {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : L
   have hf : ∀ (n : ℕ) (g : ℕ → Bool), FK.natF (Nat.succ n) g = g (n + 1) := fun _ _ ↦ rfl
   cases ins with
   | jump oc od of =>
-    simp only [codeStepK, ha, hf, insOk, pendOf, jumpK, pendJ, FK.orK, Bool.and_assoc]
+    simp only [codeStepK, ha, hf, insOk, pendOf, jumpK, pendJ, FK.orK, Bool.and_assoc, jumpCallOkK_eq]
     rcases p with _ | ⟨o1, o2, o3⟩ <;> cases jc <;> rfl
   | deref o1 o2 o3 m =>
     simp only [codeStepK, ha, hf, hn, insOk]
@@ -239,12 +240,39 @@ theorem codeK_eq {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List 
     change codeC Cf E ml dl J jc ch (codeK Cf E ml dl J jc C) i p = _
     rw [List.flatten_cons, codeC_eq (codeK_eq C) ch i p]
 
+/-! ## The body's `match`es and `dispatch`es, one dispatch per statement -/
+
+/-- `matchLens`'s step, by the recursor on the statement. -/
+noncomputable def matchLenS (s : Stmt) (acc : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
+  Stmt.rec (motive_1 := fun _ ↦ List (ℕ × ℕ)) (motive_2 := fun _ ↦ Unit) (motive_3 := fun _ ↦ Unit) (fun _ ↦ acc)
+    (fun _ _ _ _ _ ↦ acc) (fun x arms _ ↦ (x.idx, arms.length) :: acc) (fun _ _ _ ↦ acc) (fun _ _ _ ↦ acc)
+    (fun _ _ _ _ ↦ acc) (fun _ ↦ acc) () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+
+/-- `dspLens`'s step, by the recursor on the statement. -/
+noncomputable def dspLenS (s : Stmt) (acc : List (V × ℕ × List ℕ × List ℕ)) : List (V × ℕ × List ℕ × List ℕ) :=
+  Stmt.rec (motive_1 := fun _ ↦ List (V × ℕ × List ℕ × List ℕ)) (motive_2 := fun _ ↦ Unit)
+    (motive_3 := fun _ ↦ Unit) (fun _ ↦ acc) (fun _ _ _ _ _ ↦ acc) (fun _ _ _ ↦ acc) (fun _ _ _ ↦ acc)
+    (fun _ _ _ ↦ acc) (fun x fs args rets ↦ (x, fs.length, args.map (·.idx), rets.map (·.idx)) :: acc) (fun _ ↦ acc)
+    () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+
+theorem matchLens_eqK (body : List Stmt) : stmtsFold matchLenS body [] = matchLens body := by
+  unfold matchLens stmtsFM
+  congr 1
+  funext s acc
+  cases s <;> rfl
+
+theorem dspLens_eqK (body : List Stmt) : stmtsFold dspLenS body [] = dspLens body := by
+  unfold dspLens stmtsFM
+  congr 1
+  funext s acc
+  cases s <;> rfl
+
 /-! ## The checks -/
 
 /-- **The code's passes in one walk of its chunks** (`codeOkK_spec`): the frame walk's tables (`tgtOk`), with `jc` each
 call's `JUMP` (`jumpCallOk`), and the jump table's reads (`jtdOk`), the call sites' targets as a trie (`tgtT`). -/
 noncomputable def codeOkK (Cf : CFun) (E : Mode.Env) (jc : Bool) (C : List (List OffsetInstruction)) : Bool :=
-  Exec.listSeq (matchLens Cf.fn.body) fun ml ↦ Exec.listSeq (dspLens Cf.fn.body) fun dl ↦
+  Exec.listSeq (stmtsFold matchLenS Cf.fn.body []) fun ml ↦ Exec.listSeq (stmtsFold dspLenS Cf.fn.body []) fun dl ↦
     (tgtT Cf.X.sites).seq fun T ↦ codeK Cf E ml dl (jtdT Cf.X T) jc C 0 none
 
 theorem jtdGoJ_of_T {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List (V × ℕ × List ℕ × List ℕ)} :
@@ -271,7 +299,7 @@ theorem jtdGoJ_of_T {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : Li
 theorem codeOkK_spec {Cf : CFun} {E : Mode.Env} {jc : Bool} {C : List (List OffsetInstruction)}
     (h : codeOkK Cf E jc C = true) : tgtOk Cf C.flatten = true ∧ (jc = true → C.flatten.all (jumpCallOk Cf) = true) ∧
       jtdOk Cf E C.flatten = true := by
-  rw [codeOkK, Exec.listSeq_eq, Exec.listSeq_eq, Exec.Trie.seq_eq, codeK_eq] at h
+  rw [codeOkK, Exec.listSeq_eq, Exec.listSeq_eq, Exec.Trie.seq_eq, codeK_eq, matchLens_eqK, dspLens_eqK] at h
   obtain ⟨ht, hc, hj⟩ := codeGo_spec h
   refine ⟨by rw [tgtOk, Exec.listSeq_eq]; exact ht, hc, ?_⟩
   rw [jtdOk, Exec.listSeq_eq, Exec.listSeq_eq, jtdGo_eqJ]

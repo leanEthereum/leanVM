@@ -15,6 +15,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Locate
 
 @[expose] public section
 
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure LeanVM.Guest.DecodeR.levelsR := fun _ _ _ _ _ _ _ cs ↦ cs.length
+
 ram_compile openingsRC := @openingsR
 
 ram_compile oqItersRC := @oqItersR

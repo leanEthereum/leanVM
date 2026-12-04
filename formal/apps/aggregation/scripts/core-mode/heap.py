@@ -380,7 +380,7 @@ def emit(out_dir, res, check=False):
     for (pack, coremod), ks in sorted(packs.items()):
         ok = HEADER(f'Guest.CoreMode.GenOk.«{pack}»',
                     f'The heap certificates of `{ks[0]}` and {len(ks) - 1} more, and the kernel\'s checks of them.')
-        ok += (f'public import Guest.CoreMode.Defs\npublic import Guest.CoreMode.HeapPost\n'
+        ok += (f'public import Guest.CoreMode.Defs\npublic import Guest.CoreMode.HeapK\n'
                f'public import Guest.DataLit\n'
                f'public import {genfiles.pack_module("CoreMode.Pows", pack)}\npublic import Guest.Pack.«{pack}».{coremod}\n'
                '\nsection\n\nset_option maxRecDepth 100000\n')
@@ -399,9 +399,10 @@ def emit(out_dir, res, check=False):
             if k in R and R[k]['post']:
                 # its pass run once, to its `ret`, for its guarantees and its heap check (`heapOk_of_postOk`)
                 oks += (f'theorem Fn.«{k}».post_ok : CoreMode.postOk Fn.«{k}».pows hcert hpost core.body = true := '
-                        'by decide +kernel\n' + st + 'CoreMode.heapOk_of_postOk (by decide +kernel) rfl post_ok\n')
+                        'CoreMode.postOk_of_K (by decide +kernel)\n' + st +
+                        'CoreMode.heapOk_of_postOk (by decide +kernel) rfl post_ok\n')
             else:
-                oks += st + 'by decide +kernel\n'
+                oks += st + 'CoreMode.heapOk_of_K (by decide +kernel)\n'
         ok += (data + '\nend\n\nset_option Elab.async false\n\n'
                'namespace LeanVM.Guest\n\npublic section\n\n' + oks + '\nend\n\nend LeanVM.Guest\n')
         files[os.path.join(out_dir, pack + '.lean')] = ok

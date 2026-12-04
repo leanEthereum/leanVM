@@ -9,14 +9,61 @@ module
 
 public import Guest.CoreRef
 public import Guest.Functions.Main.MainGoals
-public import Guest.Functions.Main.MainGoalsFChk
 public import Guest.Functions.Main.KidCoverAt
 public import Guest.Functions.Digest.ClaimListAt
 public import Guest.Limits
 public import Zkvm.Verifier.Load
 public import Guest.Batch.Node
 public import Guest.Data.NameStrings
+public import Guest.Memory.Uniform
+public import Guest.Functions.Digest.LoopComplete
+import Guest.Functions.Common.Find
+import Guest.Functions.Digest.Lists
 
+/-!
+# `main`'s first loops, checked
+
+`main_loop0`, `main_loop1` write the hinted duplicate signature claims: each block is
+atoms and one heap hint, no load. `mfLoop_pure`: the two place nothing and call only each other.
+-/
+
+namespace LeanVM.Guest.Functions.Main
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Functions.Digest
+
+@[expose] public section
+
+theorem mfL1_idx : coreProgram.find? fn_idx% «main_loop0» = some (coreProgram.getD idx% «main_loop0» default) :=
+  find_of_idx
+
+theorem mfL2_idx : coreProgram.find? fn_idx% «main_loop1» = some (coreProgram.getD idx% «main_loop1» default) :=
+  find_of_idx
+
+theorem mfL1_shape : loopShapeF (coreProgram.getD idx% «main_loop0» default) fn_idx% «main_loop0» =
+    true := by decide +kernel
+
+theorem mfL2_shape : loopShapeF (coreProgram.getD idx% «main_loop1» default) fn_idx% «main_loop1» =
+    true := by decide +kernel
+
+/-- `main`'s first two loops. -/
+def mfLoopSet : List FnId := [fn_idx% «main_loop0», fn_idx% «main_loop1»]
+
+/-- Every member of `mfLoopSet` places nothing and calls members only. -/
+noncomputable def mfLoopOk : Bool :=
+  mfLoopSet.all fun g => match coreProgram.find? g with
+    | some fn => Stmt.pureList mfLoopSet fn.body
+    | none => true
+
+theorem mfLoop_ok : mfLoopOk = true := by decide +kernel
+
+theorem mfLoop_pure : coreProgram.PureIn mfLoopSet := by
+  intro g hg fn hf
+  have h := List.all_eq_true.mp mfLoop_ok g hg
+  rw [hf] at h
+  exact h
+
+end
+end LeanVM.Guest.Functions.Main
 /-!
 # `main`'s first callees on an honest run
 

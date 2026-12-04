@@ -66,11 +66,6 @@ theorem coreOf_find {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) :
   rw [nth_eq h]
   exact coreProgram_find_getElem h
 
-/-- Function `j` is found at its index `j`. -/
-theorem find_coreOf {j : ℕ} (h1 : 1 ≤ j) (h2 : j < nFns) : coreProgram.find? j = some (coreOf j) := by
-  conv_lhs => rw [← coreOf_id h1 h2]
-  exact coreOf_find h1 h2
-
 /-- A function's cuts hand nothing on (`Checked.Plain`): every cut's memory bounds, conditional
 memory bounds and semantic tuples hold, vacuously. -/
 theorem known_of_plain {j : ℕ} (hp : Checked.Plain j) {κ : ℕ} {L : MemoryImage κ} {fp : K} {i : ℕ}
@@ -139,9 +134,6 @@ theorem sigSem_args {j : ℕ} (hj : j < nFns) :
   have h' := List.all_eq_true.mp (List.all_eq_true.mp h s hs') o ho
   simp only [Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at h'
   exact h'
-
-/-- Function `j`'s signature names it by `j`. -/
-theorem glob_sig_id (j : ℕ) : (glob.sig j).id = j := rfl
 
 /-! ## `verify_sub`'s window -/
 

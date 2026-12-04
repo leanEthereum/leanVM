@@ -91,8 +91,10 @@ theorem spVal_zero {w : ℕ} (P zs zs1 gl : List E) {k : ℕ}
   have := Nat.one_le_two_pow (n := w)
   have h5 : ¬ k < 5 := by rcases hk with h | h <;> simp only [spC, spP] at h <;> omega
   unfold spVal
-  simp only [h5, ↓reduceIte]
-  split_ifs <;> first | rfl | omega
+  rw [ite_neg' h5]
+  rcases hk with h | h
+  · rw [ite_neg' (by omega), ite_pos' h]
+  · rw [ite_pos' h]
 
 theorem spVal_last {w : ℕ} (P zs zs1 gl : List E) : spVal w P zs zs1 gl (spR w) = 0 :=
   spVal_zero P zs zs1 gl (Or.inr (by simp only [spR]; omega))

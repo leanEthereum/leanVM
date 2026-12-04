@@ -2,7 +2,7 @@
   Guest.Functions.Gkr.VbgFacts
 
   `verify_bus_gkr`'s kernel facts: its callees pure, its range check's reads, its body flat, without
-  addresses or loops, its `ite`s and calls as `vbgFlat` (`VbgBuf`) asks, beside its completeness.
+  addresses or loops, its `ite`s and calls as `vbgFlat` (`VbgMem`) asks, beside its completeness.
 -/
 
 module

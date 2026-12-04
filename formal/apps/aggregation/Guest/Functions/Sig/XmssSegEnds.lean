@@ -25,10 +25,8 @@ open LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem sLayer0_snd : (sLayer 0 88 (.n 0)).2 = (xTop, .n xRoot0) := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem sLayer1_snd : (sLayer 1 xTop (.n xRoot0)).2 = (xEnd, .n xRoot1) := by decide +kernel
 
 theorem sWin1_0 : (sWin1 0 88).2 = (xTop, xRoot0) := by

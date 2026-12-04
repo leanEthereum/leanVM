@@ -74,8 +74,6 @@ variable {height : ℕ}
 
 theorem _root_.Iop.VerifierProgram.Costs.ret' {a : α} {n : ℕ} {Q : α → Prop} (h : Q a) : Costs height (ret a) n Q := h
 
-theorem _root_.Iop.VerifierProgram.Costs.fail' {n : ℕ} {Q : α → Prop} : Costs height (fail : VerifierProgram α) n Q := trivial
-
 /-- Monotonicity in the budget and the postcondition. -/
 theorem _root_.Iop.VerifierProgram.Costs.mono {p : VerifierProgram α} {n m : ℕ} {Q R : α → Prop} (h : Costs height p n Q) (hnm
     : n ≤ m)
@@ -212,8 +210,6 @@ variable {height : ℕ}
 
 theorem _root_.Iop.VerifierProgram.CostLE.ret' (a : α) (n : ℕ) : CostLE height (ret a) n := trivial
 
-theorem _root_.Iop.VerifierProgram.CostLE.fail' (n : ℕ) : CostLE height (fail : VerifierProgram α) n := trivial
-
 theorem _root_.Iop.VerifierProgram.CostLE.read {k : E → VerifierProgram α} {n : ℕ} (h : ∀ x, CostLE height (k x) n) :
     CostLE height (VerifierProgram.read k) (n + 1) :=
   ⟨by omega, fun x ↦ by rw [Nat.add_sub_cancel]; exact h x⟩
@@ -297,11 +293,11 @@ theorem isTotalQueryBound_openPhase (root : Digest256) (ht w : ℕ) (ps : List �
     (phase : List Opening) :
     IsTotalQueryBound (openPhaseWithHash callKeccak256 root ht w ps phase)
       (ps.length * (1 + ht)) := by
-  unfold openPhaseWithHash
+  rw [openPhaseWithHash_eq_openAll]
   split
-  · rw [← Nat.add_zero (ps.length * (1 + ht))]
-    exact isTotalQueryBound_bind (isTotalQueryBound_openAll root ht w ps phase) fun o ↦ by
-      split <;> exact isTotalQueryBound_pure' _ 0
+  · rw [map_eq_bind_pure_comp, ← Nat.add_zero (ps.length * (1 + ht))]
+    exact isTotalQueryBound_bind (isTotalQueryBound_openAll root ht w ps phase) fun _ ↦
+      isTotalQueryBound_pure' _ 0
   · trivial
 
 /-- An absorption followed by a continuation: the continuation runs at the sponge with the

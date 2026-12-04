@@ -10,7 +10,7 @@ public import Guest.Functions.Whir.RoundSound
 public import Guest.Functions.Whir.Loops
 
 /-!
-# The fold rounds (TRIAGE G #35, #42)
+# The fold rounds
 
 The guest's running values, read through a valuation `σ` (`OsSt.F`, `OsSt.cur`): the sponge it
 carries (its five capacity cells, nothing waiting), the cursor `cb·g^co`. `osRound_sound`: one

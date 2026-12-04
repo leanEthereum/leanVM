@@ -41,6 +41,9 @@ public static unsafe class LeanPq
         Native.Check(Native.Setup((nuint)threads));
     }
 
+    /// <summary>When <paramref name="on"/>, lower peak memory, slower proving. Off by default.</summary>
+    public static void SetLowMemory(bool on) => Native.SetLowMemory(on ? 1 : 0);
+
     /// <summary>Proofs and signatures are compatible only between builds with the same protocol version.</summary>
     public static uint ProtocolVersion => Native.ProtocolVersion();
 

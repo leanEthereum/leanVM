@@ -23,6 +23,10 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AgreementSet Lea
 
 @[expose] public section
 
+-- The recursions compiled on demand here, by the parameter they decrease: the compiler would
+-- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
+ram_measure Pcs.Whir.Fast.firstNear := fun _ _ _ _ _ _ _ r ↦ r
+
 ram_compile erasureDecWithC := erasureDecWith
 
 ram_compile descTraceFC measure fun _ _ _ _ _ tr _ ↦ sizeOf tr := descTraceF

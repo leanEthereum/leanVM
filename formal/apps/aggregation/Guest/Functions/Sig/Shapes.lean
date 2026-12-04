@@ -8,6 +8,7 @@
 module
 
 public import Guest.Functions.Sig.Decide
+import Guest.KernelLit
 
 /-!
 # Statement shapes and the Keccak message
@@ -222,9 +223,14 @@ def k64 (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) : List Stmt :=
   [cst c (word (2 ^ 63) 0), kecS [m0, m1, m2, m3, .n pad, .n (pad + 1), .n (pad + 2), .n (pad + 3), .n c,
     .n (pad + 1), .n (pad + 2), .n (pad + 3), .n (pad + 4)] (runV o 1) false false]
 
+/-- `k64` is `kMsg` of its four cells, checked by the kernel alone: the elaborator's unifier
+unfolds the message far more slowly. -/
+private kernel_rfl k64_fn : k64 = fun pad m0 m1 m2 m3 c o =>
+    (kMsg pad [.cell m0, .cell m1, .cell m2, .cell m3] 64 false (some o) c).1
+
 theorem k64_eq (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) :
     k64 pad m0 m1 m2 m3 c o = (kMsg pad [.cell m0, .cell m1, .cell m2, .cell m3] 64 false (some o) c).1 := by
-  rfl
+  rw [k64_fn]
 
 end
 end LeanVM.Guest.Functions.Sig

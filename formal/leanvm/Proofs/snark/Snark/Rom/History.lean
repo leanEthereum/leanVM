@@ -225,15 +225,17 @@ theorem rows_of_openPhase {H : Bytes → Option Digest256} (hH : AnswersInj H) (
     (ht w : ℕ) (ps : List ℕ) (phase : List Opening) {rows : List (List K)}
     (h : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
     rows = ps.map fun q ↦ extract H root ht w (q % 2 ^ ht) := by
-  unfold openPhaseWithHash at h
+  rw [openPhaseWithHash_eq_openAll] at h
   split at h
-  · simp only [bind, Option.bind_eq_some_iff] at h
-    obtain ⟨o, ho, h⟩ := h
-    rcases o with _ | ⟨rows', rest⟩
-    · simp [pure] at h
-    · simp only [pure, Option.some.injEq] at h
-      rw [← h]
-      exact rows_of_openAll hH root ht w ps phase ho
+  · rcases ho : openAllWithHash (m := Option) H root ht w ps phase with _ | o
+    · rw [ho] at h
+      simp at h
+    · rw [ho] at h
+      rcases o with _ | ⟨rows', rest⟩
+      · simp at h
+      · have hrows : rows' = rows := by simpa using h
+        subst hrows
+        exact rows_of_openAll hH root ht w ps phase ho
   · simp [pure] at h
 
 /-- The roots a run holds, as the commitments of its extracted history. -/

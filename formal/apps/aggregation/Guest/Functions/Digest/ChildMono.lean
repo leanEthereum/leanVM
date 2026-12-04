@@ -1,7 +1,7 @@
 /-
   Guest.Functions.Digest.ChildMono
 
-  The function level for `child_claim_list_mono` (TRIAGE #89): a child's claim list walked through
+  The function level for `child_claim_list_mono`: a child's claim list walked through
   this node's table by hinted gaps, every claim marked with the list's base, its slots strictly
   increasing, and its digest.
 -/
@@ -17,7 +17,7 @@ import Guest.Data.ValNames.«child_claim_list_mono»
 import Guest.Data.ValNames.«child_claim_list_mono_last__L»
 import Guest.Functions.Common.Find
 import Iop.ToMathlib.List
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 
 /-!

@@ -21,8 +21,8 @@ compare them with these definitions, which are not computable or not efficient, 
 not part of the statement:
 
 * `committedWord`: leaf `v` of the word a Merkle root commits to under `answers` is the leaf of an
-  opening at position `v` that `openOne` accepts, if there is one (a classical choice), and zeros
-  otherwise; `committedWordC` is the extractor's computed word as a function
+  opening at position `v` that `openOneWithHash` accepts, if there is one (a classical choice), and
+  zeros otherwise; `committedWordC` is the extractor's computed word as a function
   (`leafAt (committedLeaves …)`), equal to it without collisions (`MerkleProofs.committedWordC_eq`);
 * `haltingRun`: the run of a memory image for the least number of steps after which it is in the
   final state (`Nat.find`); `haltingRunC` is the extractor's capped search with fresh indices,

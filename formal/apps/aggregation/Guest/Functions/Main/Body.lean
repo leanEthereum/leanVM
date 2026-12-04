@@ -167,22 +167,16 @@ noncomputable def postOk : Bool :=
   A.any (isConstAt (.n (val% «main» "s67#0")) 2 0) && isLoad A (.n (val% «main» "s67#1")) (.n (val% «main» "s67#0")) 0 &&
   A.any (isAssertEqAt (.n (val% «main» "s67#1")) (.n (val% «main» "own_1")))
 
-set_option maxRecDepth 100000 in
 theorem pre_ok : preOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem da_ok : daOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem daZ_ok : daZOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem mid_ok : midOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem leaf_ok : leafOk = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem post_ok : postOk = true := by decide +kernel
 
 end

@@ -14,6 +14,7 @@ import Guest.Value.KeccakEval
 import Guest.Value.Tower
 import Guest.Word
 import Isa.Semantics.KeccakCells
+import Common.KernelRfl
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -168,6 +169,7 @@ theorem leLane_cellsBytes (cs : List E) (l : ℕ) :
         Option.getD_some, List.drop_left' (length_wordBytes _)]
     · rfl
     · rfl
+
 
 /-! ## A block XORed into a state -/
 

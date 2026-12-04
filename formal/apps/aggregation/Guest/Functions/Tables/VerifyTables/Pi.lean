@@ -52,7 +52,6 @@ theorem vt_evalFs_eq {rd : Reader} {σ : Val} (h : VtH rd σ) :
     (by simp) (by simp), ← hp37]
   rfl
 
-set_option maxRecDepth 10000 in
 /-- **The public input's binding and the return.** -/
 theorem vt_pi {rd : Reader} {σ : Val} (h : VtH rd σ) :
     σ (.n (val% «verify_tables» "nxt[0]@42")) = (vtEvalFs σ).squeeze.1 ∧

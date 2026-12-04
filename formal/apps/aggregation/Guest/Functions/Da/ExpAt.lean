@@ -126,7 +126,6 @@ theorem tl_b (x a b : E) (m : ℕ) : (x :: (List.replicate m 0 ++ [a, b])).getD 
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-set_option maxRecDepth 4000 in
 /-- **`da_expand` is complete, placed, within its frame**, its tree in its frame run, returned at
 its leaves, the factors `F`, powers `Z` and shifts `S` read at `g^cf`, `g^cz`, `g^cs`. -/
 theorem exp_completeAtFB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)

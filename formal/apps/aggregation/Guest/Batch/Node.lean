@@ -117,6 +117,14 @@ theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} 
       rw [hw]
       rfl
 
+/-- The batching run on a stream, with the deployed hashes: the program from the batching seed,
+accepting where it returns `true` with the stream and the openings consumed. -/
+theorem runBatching_eq (P : VerifierProgram Bool) (stream : List E) :
+    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 P ⟨stream, []⟩) =
+      (match runD P ⟨⟨batchSeed, [], none⟩, stream, [], []⟩ with
+        | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
+        | _ => false) := rfl
+
 /-- **An accepting run reads the hints' rounds as the program's**: the hints have
 `log₂ |bytecode|` rounds. -/
 theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : List K}
@@ -124,10 +132,7 @@ theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : Li
     (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram check bytecode cs)
       ⟨batchingStream cs h, []⟩) = true) :
     h.sumcheckMessages.length = Nat.log2 bytecode.length := by
-  change (match runD (nodeBatchingProgram check bytecode cs)
-      ⟨⟨batchSeed, [], none⟩, batchingStream cs h, [], []⟩ with
-    | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
-    | _ => false) = true at hacc
+  rw [runBatching_eq] at hacc
   rw [batchStream_eq, runD_batchOf check, batchingAfterChildren,
     runD_grind_bind (by decide) _ (batchSponge_ground cs)] at hacc
   by_cases hp : powOk batchLambdaGrindBits (powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce).1
@@ -154,10 +159,7 @@ theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : 
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
       ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
-  change (match runD (nodeBatchingProgram (· = d) bytecode cs)
-      ⟨⟨batchSeed, [], none⟩, batchingStream cs h, [], []⟩ with
-    | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
-    | _ => false) = true ↔ _
+  rw [runBatching_eq]
   rw [batchStream_eq, runD_batchOf _, batchingAfterChildren,
     runD_grind_bind (by decide) _ (batchSponge_ground cs), batch_eq']
   rw [show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]

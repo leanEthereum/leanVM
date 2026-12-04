@@ -23,6 +23,9 @@ import packs  # noqa: E402
 # imports' closure listed and loaded, above one pack's part. A pack's group is its name's hash mod `GROUPS`, the same in
 # every family, so where a pack's module of one family imported its own of another, its group's imports its group's.
 GROUPS = 2  # and `cli/GuestCert.lean`'s `packGroup`
+# A family whose groups' modules are heavy is written by more groups, a multiple of `GROUPS`, so that they build side by
+# side: a pack's group there is within its group of the other families, whose imports stay the same.
+FAMILY_GROUPS = {'CoreMode.GenPair': 8}
 
 IMPORT = re.compile(r'^(?:public )?(?:meta )?import (?:all )?(\S+)$')
 
@@ -92,13 +95,14 @@ def merge(files, groups, head):
     return out
 
 
-def pack_group(pack):
-    return 'G%d' % (packs.fnv1a32(pack) % GROUPS)
+def pack_group(pack, fam=None):
+    """Pack `pack`'s group in family `fam` (`FAMILY_GROUPS`)."""
+    return 'G%d' % (packs.fnv1a32(pack) % FAMILY_GROUPS.get(fam, GROUPS))
 
 
 def pack_module(fam, pack):
     """The module holding pack `pack`'s part of family `fam` (`CoreMode.Pows`)."""
-    return f'Guest.{fam}.«{pack_group(pack)}»'
+    return f'Guest.{fam}.«{pack_group(pack, fam)}»'
 
 
 def pack_path(out, pack):
@@ -113,7 +117,7 @@ def group_packs(files, out, fam, head, what, skip=()):
     for p in sorted(files):
         name = os.path.basename(p)[:-len('.lean')]
         if os.path.dirname(p) == out and name not in skip:
-            g = pack_group(name)
+            g = pack_group(name, fam)
             groups.setdefault(os.path.join(out, g + '.lean'), (f'Guest.{fam}.«{g}»', what, []))[2].append(p)
     return merge(files, groups, head)
 

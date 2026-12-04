@@ -37,7 +37,31 @@ value number. -/
 structure CCell where
   bases : List (ℕ × ℕ)
   off : ℕ
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+/-- Equality of lists of bases, by the recursors on raw numbers: what the kernel decides `CCell`'s equality by. -/
+def basesEqK : List (ℕ × ℕ) → List (ℕ × ℕ) → Bool :=
+  List.rec (motive := fun _ ↦ List (ℕ × ℕ) → Bool) (fun l ↦ List.casesOn (motive := fun _ ↦ Bool) l true fun _ _ ↦ false)
+    fun p _ ih l ↦ List.casesOn (motive := fun _ ↦ Bool) l false fun q l ↦ Nat.beq p.1 q.1 && (Nat.beq p.2 q.2 && ih l)
+
+/-- `basesEqK` decides equality of lists of bases. -/
+theorem basesEqK_iff : ∀ {a b : List (ℕ × ℕ)}, basesEqK a b = true ↔ a = b
+  | [], [] => ⟨fun _ ↦ rfl, fun _ ↦ rfl⟩
+  | [], _ :: _ => by simp [basesEqK]
+  | _ :: _, [] => by simp [basesEqK]
+  | p :: a, q :: b => by
+    rw [show basesEqK (p :: a) (q :: b) = (Nat.beq p.1 q.1 && (Nat.beq p.2 q.2 && basesEqK a b)) from rfl]
+    simp [basesEqK_iff, Prod.ext_iff, and_assoc]
+
+/-- Equality of cells, for the kernel (`basesEqK`). -/
+def CCell.eqK (a b : CCell) : Bool := Nat.beq a.off b.off && basesEqK a.bases b.bases
+
+/-- `CCell.eqK` decides equality of cells. -/
+theorem CCell.eqK_iff {a b : CCell} : a.eqK b = true ↔ a = b := by
+  cases a; cases b
+  simp [CCell.eqK, basesEqK_iff, and_comm]
+
+instance : DecidableEq CCell := fun _ _ ↦ decidable_of_iff _ CCell.eqK_iff
 
 /-- The product of the bases' powers. -/
 def prodB (σ : Val) : List (ℕ × ℕ) → E
@@ -61,7 +85,20 @@ inductive CIdx where
   | num (n : ℕ)
   | val (v : ℕ)
   | mono (c : CCell)
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+/-- Equality of indices, one dispatch on each side, for the kernel. -/
+def CIdx.eqK (a b : CIdx) : Bool :=
+  CIdx.casesOn (motive := fun _ ↦ Bool) a
+    (fun n ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (Nat.beq n) (fun _ ↦ false) fun _ ↦ false)
+    (fun n ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) (Nat.beq n) fun _ ↦ false)
+    fun c ↦ CIdx.casesOn (motive := fun _ ↦ Bool) b (fun _ ↦ false) (fun _ ↦ false) c.eqK
+
+/-- `CIdx.eqK` decides equality of indices. -/
+theorem CIdx.eqK_iff {a b : CIdx} : a.eqK b = true ↔ a = b := by
+  cases a <;> cases b <;> simp [CIdx.eqK, CCell.eqK_iff]
+
+instance : DecidableEq CIdx := fun _ _ ↦ decidable_of_iff _ CIdx.eqK_iff
 
 /-- A run of cells `base · g^(stride · j)`, `lo ≤ j < hi` (loops). -/
 structure CRun where
@@ -69,7 +106,17 @@ structure CRun where
   stride : ℕ
   lo : CIdx
   hi : CIdx
-  deriving DecidableEq, Repr, Inhabited
+  deriving Repr, Inhabited
+
+/-- Equality of runs, for the kernel. -/
+def CRun.eqK (a b : CRun) : Bool := a.base.eqK b.base && Nat.beq a.stride b.stride && a.lo.eqK b.lo && a.hi.eqK b.hi
+
+/-- `CRun.eqK` decides equality of runs. -/
+theorem CRun.eqK_iff {a b : CRun} : a.eqK b = true ↔ a = b := by
+  cases a; cases b
+  simp [CRun.eqK, CCell.eqK_iff, CIdx.eqK_iff, and_assoc]
+
+instance : DecidableEq CRun := fun _ _ ↦ decidable_of_iff _ CRun.eqK_iff
 
 /-! ## The values a cell, an index or a run names -/
 

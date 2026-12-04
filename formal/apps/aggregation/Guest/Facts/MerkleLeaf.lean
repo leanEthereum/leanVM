@@ -16,15 +16,9 @@ open Common Common.KeccakHash
 
 open LeanVM.Parameters LeanVM.Protocol.Compile Common.Parameters Common.Transcript
 
-/-- The digest of a Merkle leaf over Keccak-f[1600]: the statement's `merkleLeafDigestWith`
-(`merkleLeafDigest_eq`). -/
+/-- The digest of a Merkle leaf over Keccak-f[1600]: the statement's `merkleLeafDigestWith`. -/
 def merkleLeafDigest (words : List K) : Digest256 :=
   keccak256 (words.flatMap K.toBytes)
-
-theorem merkleLeafDigest_eq (words : List K) :
-    merkleLeafDigest words =
-      Id.run (merkleLeafDigestWith (m := Id) Common.keccakF1600 words) :=
-  rfl
 
 end LeanVM.Protocol.KeccakHash
 

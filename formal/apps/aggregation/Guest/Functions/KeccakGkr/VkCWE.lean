@@ -7,7 +7,7 @@
 module
 
 public import Guest.Functions.KeccakGkr.VkCW
-public import Guest.Functions.KeccakGkr.LayerCPlacedBE
+public import Guest.Functions.KeccakGkr.VkKidsB
 public import Guest.Functions.VerifySub.CompleteBTE
 public import Guest.Data.NameStrings
 

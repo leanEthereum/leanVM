@@ -9,11 +9,406 @@ module
 
 public import Guest.Functions.KeccakGkr.LayerSecA
 public import Guest.Functions.KeccakGkr.LayerSecB
-public import Guest.Functions.KeccakGkr.LayerSecC
-public import Guest.Functions.KeccakGkr.LayerWeight1
 import Guest.ValRef
 import Guest.Data.ValNames.«keccak_layer__L»
+public import Guest.Functions.KeccakGkr.LayerT
+public import Guest.Functions.KeccakGkr.FormT
+import Iop.ToMathlib.List
 
+/-!
+# The flips
+
+* `laterWeights_low`: a later claim's weight at `2^i - 1` of lane `0` is the sum over
+  `flipOffs i` of the lane weight times the slice weight;
+* `eqAt_six`: the slice weight `eqAt a₆ z` is `eqAt a₅ (z % 32)` times the top coordinate's
+  factor (`slice_weight`);
+* `lflipT_holds`: the block `lflipT` sums those products.
+-/
+
+namespace LeanVM.Guest.Functions.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+open LeanVM.Protocol.KeccakGkr Finset
+
+@[expose] public section
+
+variable {C : CallRel} {rd : Reader} {σ : Val}
+
+/-- A sum over `flipOffs`. -/
+theorem flipOffs_sum (i : ℕ) (F : ℕ × ℕ → E) :
+    ((flipOffs i).map F).sum = F (keccakPi 0, (2 ^ i - 1 + keccakRho.getD 0 0) % 64) +
+      ∑ y ∈ range 5, (F (keccakPi (1 + 5 * y), (2 ^ i - 1 + keccakRho.getD (1 + 5 * y) 0) % 64) +
+        F (keccakPi (4 + 5 * y), (2 ^ i + keccakRho.getD (4 + 5 * y) 0) % 64)) := by
+  simp only [flipOffs, List.map_cons, List.sum_cons, List.map_flatMap]
+  rw [← listSum_range]
+  congr 1
+  rw [List.sum_flatMap]
+  simp only [List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+
+/-- **A later claim's weight at `2^i - 1`** (lane `0`): `θ`'s transpose through `ρ`, `π` on the
+lane and slice tables, as `flipOffs` lists them. -/
+theorem laterWeights_low (lanes a6 : List E) (ha : a6.length = 6) {i : ℕ} (hi : i < 7) :
+    (laterWeights lanes (eqKernel a6)).getD (2 ^ i - 1) 0 =
+      ((flipOffs i).map fun o ↦ lanes.getD o.1 0 * (eqKernel a6).getD o.2 0).sum := by
+  have hz : 2 ^ i - 1 < 64 := by
+    have : 2 ^ i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    omega
+  have h1 : 1 ≤ 2 ^ i := Nat.one_le_two_pow
+  have hg := gOf_later lanes a6 ha (l := 0) (by omega) hz
+  simp only [Nat.mul_zero, zero_add] at hg
+  rw [laterWeights, keccakLinearTranspose_getD _ (by omega), thetaT,
+    show (2 ^ i - 1) / 64 = 0 from Nat.div_eq_of_lt hz,
+    show (2 ^ i - 1) % 64 = 2 ^ i - 1 from Nat.mod_eq_of_lt hz, hg,
+    colL_later lanes a6 ha (by omega) hz, colL_later lanes a6 ha (by omega) (by omega),
+    flipOffs_sum]
+  have he : ∀ k, (eqKernel a6).getD (k % 64) 0 = eqAt a6 (k % 64) := by
+    intro k
+    rw [eqKernel_getD, ha]
+    simp [Nat.mod_lt k (show 0 < 64 by norm_num)]
+  have hs : (2 ^ i - 1 + 1) % 64 = 2 ^ i % 64 := by rw [Nat.sub_add_cancel h1]
+  simp only [he, kLane, kRho]
+  rw [add_assoc, ← Finset.sum_add_distrib]
+  refine congrArg₂ (· + ·) rfl (Finset.sum_congr rfl fun y _ ↦ ?_)
+  simp only [show (0 % 5 + 1) % 5 = 1 from rfl, show (0 % 5 + 4) % 5 = 4 from rfl]
+  rw [hs, Nat.mod_add_mod]
+
+theorem flipOffs_length (i : ℕ) : (flipOffs i).length = 11 := by
+  simp [flipOffs, List.length_flatMap]
+
+theorem flipOffs_lt (i : ℕ) : ∀ o ∈ flipOffs i, o.1 < 25 ∧ o.2 < 64 := by
+  intro o ho
+  simp only [flipOffs, List.mem_cons, List.mem_flatMap, List.mem_range, List.not_mem_nil,
+    or_false] at ho
+  rcases ho with rfl | ⟨y, hy, rfl | rfl⟩
+  · exact ⟨keccakPi_lt 0 (by norm_num), Nat.mod_lt _ (by norm_num)⟩
+  · exact ⟨keccakPi_lt _ (by omega), Nat.mod_lt _ (by norm_num)⟩
+  · exact ⟨keccakPi_lt _ (by omega), Nat.mod_lt _ (by norm_num)⟩
+
+/-- **The slice weight split at the top coordinate** (`slice_weight`). -/
+theorem eqAt_six (a6 : List E) (ha : a6.length = 6) {z : ℕ} (hz : z < 64) :
+    eqAt a6 z = eqAt (a6.take 5) (z % 32) *
+      (if z / 32 = 1 then a6.getD 5 0 else 1 + a6.getD 5 0) := by
+  have hs : a6 = a6.take 5 ++ [a6.getD 5 0] := by
+    apply List.ext_getElem (by simp [ha])
+    intro k h1 h2
+    rcases Nat.lt_or_ge k 5 with hk | hk
+    · rw [List.getElem_append_left (by simp [ha]; omega), List.getElem_take]
+    · rw [List.getElem_append_right (by simp [ha]; omega)]
+      have : k = 5 := by simp [ha] at h1; omega
+      subst this
+      simp [List.getElem?_eq_getElem (show 5 < a6.length by omega)]
+  conv_lhs => rw [hs]
+  rw [eqAt_append, eqAt_mod (a6.take 5) z, eqAt_cons, eqAt_nil, mul_one]
+  simp only [List.length_take, ha, show min 5 6 = 5 from rfl]
+  have h32 : z / 2 ^ 5 % 2 = z / 32 := by
+    rw [show (2 : ℕ) ^ 5 = 32 from rfl]; omega
+  rw [h32, show (2 : ℕ) ^ 5 = 32 from rfl]
+
+/-- **A flip's block**: over `flipOffs i`, the lane weight read at `lp` times the slice weight
+`slices[z % 32]·top(z)`, summed into the value `b + 42`. -/
+theorem lflipT_holds {lp : V} {sl : ℕ → ℕ} {top top1 i b : ℕ} {lanes : List E}
+    (hl : lanes.length = 25) (hlp : ReadsAt rd (σ lp) lanes) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (lflipT lp sl top top1 i b) next kret) :
+    σ (.n (b + 42)) = ((flipOffs i).map fun o ↦
+      lanes.getD o.1 0 * (σ (.n (sl (o.2 % 32))) * σ (.n (topOf top top1 o.2)))).sum ∧ next := by
+  have hlt := flipOffs_lt i
+  have hlen := flipOffs_length i
+  obtain ⟨o, os, hos⟩ : ∃ o os, flipOffs i = o :: os := by
+    rcases h' : flipOffs i with _ | ⟨o, os⟩
+    · rw [h'] at hlen; simp at hlen
+    · exact ⟨o, os, rfl⟩
+  have hosl : os.length = 10 := by rw [hos] at hlen; simpa using hlen
+  have hld : ∀ p ∈ flipOffs i, ∀ v, LoadHolds rd (σ lp) p.1 v → v = lanes.getD p.1 0 := by
+    intro p hp v hv
+    have := hlp p.1 (by rw [hl]; exact (hlt p hp).1)
+    rw [List.getD_eq_getElem _ _ (by rw [hl]; exact (hlt p hp).1)]
+    exact loadHolds_unique hv this
+  rw [lflipT, hos] at h
+  simp only at h
+  rw [holdsList_append, holdsList_range_flatten _ _ (fun _ ↦ rfl)] at h
+  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+  obtain ⟨l0, m0, p0, hall, hn⟩ := h
+  have T : ∀ (q : ℕ × ℕ), q ∈ flipOffs i → ∀ v w x : ℕ, LoadHolds rd (σ lp) q.1 (σ (.n v)) →
+      σ (.n w) = σ (.n (sl (q.2 % 32))) * σ (.n (topOf top top1 q.2)) →
+      σ (.n x) = σ (.n v) * σ (.n w) →
+      σ (.n x) = lanes.getD q.1 0 * (σ (.n (sl (q.2 % 32))) * σ (.n (topOf top top1 q.2)))  := by
+    intro q hq v w x hv hw hx
+    rw [hx, hw, hld q hq _ hv]
+  have hmem0 : o ∈ flipOffs i := by rw [hos]; exact List.mem_cons_self ..
+  have hmem : ∀ k < 10, os.getD k default ∈ flipOffs i := by
+    intro k hk
+    rw [hos, List.getD_eq_getElem _ _ (by omega)]
+    exact List.mem_cons_of_mem _ (List.getElem_mem _)
+  set F : ℕ × ℕ → E := fun q ↦
+    lanes.getD q.1 0 * (σ (.n (sl (q.2 % 32))) * σ (.n (topOf top top1 q.2))) with hF
+  have acc : ∀ k ≤ 10, σ (.n (b + 2 + 4 * k)) = F o + ((os.take k).map F).sum := by
+    intro k hk
+    induction k with
+    | zero => simpa [F] using T o hmem0 b (b + 1) (b + 2) l0 m0 p0
+    | succ k ih =>
+      have hk' := hall k (by omega)
+      obtain ⟨lk, mk, pk, ak, -⟩ := hk'
+      have tk := T _ (hmem k (by omega)) _ _ _ lk mk pk
+      rw [show b + 2 + 4 * (k + 1) = b + 6 + 4 * k by ring, ak, ih (by omega), tk,
+        List.take_add_one, List.map_append, List.sum_append, add_assoc]
+      congr 2
+      rw [List.getElem?_eq_getElem (by omega)]
+      simp [F, List.getElem?_eq_getElem (show k < os.length by omega)]
+  refine ⟨?_, hn⟩
+  have := acc 10 le_rfl
+  rw [show b + 2 + 4 * 10 = b + 42 by ring, List.take_of_length_le (by simp [hosl])] at this
+  rw [this, hos, List.map_cons, List.sum_cons]
+
+/-- **A later claim's flip**: its weight at `2^i - 1` of lane `0` is the sum over `flipOffs i` of
+the lane weight times `eqAt` of the first five slice coordinates and the top one's factor. -/
+theorem laterWeights_flip (lanes a6 : List E) (ha : a6.length = 6) {i : ℕ} (hi : i < 7) :
+    (laterWeights lanes (eqKernel a6)).getD (2 ^ i - 1) 0 =
+      ((flipOffs i).map fun o ↦ lanes.getD o.1 0 * (eqAt (a6.take 5) (o.2 % 32) *
+        (if o.2 / 32 = 1 then a6.getD 5 0 else 1 + a6.getD 5 0))).sum := by
+  rw [laterWeights_low lanes a6 ha hi]
+  refine congrArg List.sum (List.map_congr_left fun o ho ↦ ?_)
+  have h64 := (flipOffs_lt i o ho).2
+  have h64' : o.2 < 2 ^ 6 := by norm_num; omega
+  rw [eqKernel_getD, ha, eqAt_six a6 ha h64]
+  simp only [h64', ↓reduceIte]
+
+end
+end LeanVM.Guest.Functions.VerifySub
+/-!
+# The first claim's weight
+
+`lanesEqT_holds`: the statements compute `(Σ_lane f[lane]·lanes[lane])·Π_t (1 + l_t (1 + g^(2^t)))`
+from the lane weights `f` and the local point `l`; with `firstWeight_eq` (`Algebra`) that is the
+claim's weights (`firstWeights`) against the equality weights of the local point.
+-/
+
+namespace LeanVM.Guest.Functions.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Common.Parameters
+open LeanVM.Protocol.KeccakGkr Finset
+
+@[expose] public section
+
+variable {C : CallRel} {rd : Reader} {σ : Val}
+
+theorem word_bitc {t : ℕ} (ht : t < 6) : word (2 ^ (2 ^ t) + 1) 0 = 1 + gen ^ 2 ^ t := by
+  rw [word_eOfNat, show 2 ^ (2 ^ t) + 1 = 2 ^ (2 ^ t) ^^^ 1 by interval_cases t <;> decide,
+    eOfNat_xor, eOfNat_one, ← word_eOfNat, word_two_pow (by interval_cases t <;> decide), add_comm]
+
+/-- **The first claim's weight**. -/
+theorem lanesEqT_holds {lp loc : V} {f : ℕ → ℕ} {B : ℕ} {fl lanes locPt : List E}
+    (hfl : ∀ i < 25, σ (.n (f i)) = eqAt fl i) (hlanes : ReadsAt rd (σ lp) lanes)
+    (hlen : lanes.length = 25) (hloc : ReadsAt rd (σ loc) locPt) (hlocL : locPt.length = 11)
+    {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (lanesEqT lp loc f B) next kret) :
+    σ (.n (B + 109)) = (∑ l ∈ range 25, eqAt fl l * lanes.getD l 0) *
+      ((List.range 6).map fun t ↦ 1 + (locPt.take 6).getD t 0 * (1 + gen ^ 2 ^ t)).prod ∧ next := by
+  rw [lanesEqT, holdsList_append, holdsList_append] at h
+  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
+  obtain ⟨l0, m0, h⟩ := h
+  rw [holdsList_range_flatten _ _ (fun _ ↦ rfl), holdsList_range_flatten _ _ (fun _ ↦ rfl)] at h
+  obtain ⟨hL, hT, hn⟩ := h
+  have lane : ∀ i < 25, ∀ {v : E}, LoadHolds rd (σ lp) i v → v = lanes.getD i 0 := by
+    intro i hi v hv
+    rw [List.getD_eq_getElem _ _ (by omega)]
+    exact loadHolds_unique hv (hlanes i (by omega))
+  have acc : ∀ i ≤ 24, σ (.n (B + 1 + 3 * i)) =
+      ∑ l ∈ range (i + 1), eqAt fl l * lanes.getD l 0 := by
+    intro i
+    induction i with
+    | zero =>
+      intro _
+      simp only [Nat.mul_zero, Nat.add_zero, Nat.zero_add, Finset.sum_range_one]
+      rw [m0, hfl 0 (by omega), lane 0 (by omega) l0]
+    | succ i ih =>
+      intro hi
+      have hs := hL i (by omega)
+      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hs
+      obtain ⟨li, mi, ai⟩ := hs
+      rw [show B + 1 + 3 * (i + 1) = B + 4 + 3 * i by omega, ai, mi, ih (by omega),
+        hfl (i + 1) (by omega), lane (i + 1) (by omega) li, Finset.sum_range_succ _ (i + 1)]
+  have hloc6 : ∀ t < 6, ∀ {v : E}, LoadHolds rd (σ loc) t v → v = (locPt.take 6).getD t 0 := by
+    intro t ht v hv
+    rw [List.getD_eq_getElem _ _ (by simp [hlocL]; omega), List.getElem_take]
+    exact loadHolds_unique hv (hloc t (by omega))
+  have prod : ∀ t ≤ 6, σ (.n (B + 73 + 6 * t)) = (∑ l ∈ range 25, eqAt fl l * lanes.getD l 0) *
+      ((List.range t).map fun t ↦ 1 + (locPt.take 6).getD t 0 * (1 + gen ^ 2 ^ t)).prod := by
+    intro t
+    induction t with
+    | zero =>
+      intro _
+      rw [show B + 73 + 6 * 0 = B + 1 + 3 * 24 by omega, acc 24 le_rfl]
+      simp
+    | succ t ih =>
+      intro ht
+      have hs := hT t (by omega)
+      simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hs
+      obtain ⟨c1, lt, cw, mt, at', pt⟩ := hs
+      rw [show B + 73 + 6 * (t + 1) = B + 79 + 6 * t by omega, pt, at', mt, cw, c1, ih (by omega),
+        word_one, word_bitc (by omega), hloc6 t (by omega) lt, List.range_succ, List.map_append,
+        List.prod_append]
+      simp [mul_assoc]
+  refine ⟨?_, hn⟩
+  rw [show B + 109 = B + 73 + 6 * 6 by omega, prod 6 le_rfl]
+
+end
+end LeanVM.Guest.Functions.VerifySub
+/-!
+# The tail
+
+`tailT_holds`: from the local point (its lane weights `f` and its words at `loc`), `t`'s words
+packed, and the capacity after the local rounds, the tail's statements give the final check, the
+squeeze of `β` after `t`, the next claim's value, point, local point, lanes (`lanesOut`) and slices
+(`eqKernel` of the local point's first six coordinates), and the return: the capacity after `β`
+and the cursor past `t`.
+-/
+
+namespace LeanVM.Guest.Functions.VerifySub
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Functions
+  Common.Parameters
+open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier Iop
+  Common.Parameters Common.Transcript
+open LeanVM.Protocol.KeccakGkr
+
+@[expose] public section
+
+variable {C : CallRel} {rd : Reader} {σ : Val}
+
+/-- The next claim's lanes. -/
+theorem lanesOutT_holds {beta lp B : ℕ} {f : ℕ → ℕ} {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (lanesOutT beta f lp B) next kret) :
+    (∀ i < 25, σ (.n (B + 4 * i + 3)) = σ (.n (f i)) + σ (.n beta) *
+        (σ (.n (f ((i % 5 + 4) % 5 + 5 * (i / 5)))) + σ (.n beta) *
+          σ (.n (f ((i % 5 + 3) % 5 + 5 * (i / 5))))) ∧
+      LoadHolds rd (σ (.n lp)) i (σ (.n (B + 4 * i + 3)))) ∧ next := by
+  rw [lanesOutT, holdsList_range_flatten _ _ (fun _ ↦ rfl)] at h
+  refine ⟨fun i hi ↦ ?_, h.2⟩
+  have hi' := h.1 i hi
+  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at hi'
+  obtain ⟨e0, e1, e2, e3, l⟩ := hi'
+  exact ⟨by rw [e3, e2, e1, e0], l⟩
+
+theorem word_2p36 : word 68719476736 0 = gen ^ 36 := by
+  rw [show (68719476736 : ℕ) = 2 ^ 36 from rfl]; exact word_two_pow (by decide)
+
+theorem lflipBlk_noRet (lp : V) (sl : ℕ → ℕ) (top top1 i b : ℕ) (s : Stmt) :
+    Stmt.noRetList (lflipT lp sl top top1 i b ++ [s]) = Stmt.noRetList [s] := by
+  rw [noRetList_append]
+  unfold lflipT
+  split
+  · rfl
+  · rw [noRetList_append, noRetList_flatten_map _ (fun k ↦ rfl)]
+    rfl
+
+/-- **The tail**. -/
+theorem tailT_holds {o W wv : ℕ} {locPt : List E} (hlocL : locPt.length = 11)
+    (hloc : ReadsAt rd (σ (.n (o + 809))) locPt)
+    (hf : ∀ i < 25, σ (.n (laneW o i)) = eqAt (locPt.drop 6) i)
+    (p1 : FsPackOk σ (.n (o + 1162)) (o + 1162 + 1) dsObserve)
+    (p2 : FsPackOk σ (.n (o + 1165)) (o + 1165 + 1) dsObserve)
+    (p3 : FsPackOk σ (.n (o + 1168)) (o + 1168 + 1) dsObserve)
+    {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ (tailT o W wv) next kret) :
+      σ (.n wv) * (σ (.n (o + 688)) * σ (.n (o + 1162)) +
+        (σ (.n (o + 688)) + σ (.n (o + 1165))) * σ (.n (o + 1168))) = σ (.n (o + 1161)) ∧
+      ((⟨(cap5 (o + 1149)).map σ, []⟩ : Fs).absorbAll
+        [σ (.n (o + 1162)), σ (.n (o + 1165)), σ (.n (o + 1168))] dsObserve).squeeze =
+        (σ (.n (W + 8)), ⟨(cap5 (W + 16)).map σ, []⟩) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 0 (σ (.n (o + 1162)) + σ (.n (W + 8)) *
+        (σ (.n (o + 1165)) + σ (.n (W + 8)) * σ (.n (o + 1168)))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 2 (σ (.n (o + 782))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 4 (σ (.n (o + 809))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 3 (σ (.n (W + 25))) ∧
+      ReadsAt rd (σ (.n (W + 25))) (lanesOut locPt (σ (.n (W + 8)))) ∧
+      LoadHolds rd (σ (.n (valf% «keccak_layer» "out"))) 5 (σ (.n (topV W + 3))) ∧
+      ReadsAt rd (σ (.n (topV W + 3)))
+        (flipsOf (laterWeights (lanesOut locPt (σ (.n (W + 8)))) (eqKernel (locPt.take 6)))) ∧
+      kret ((cap5 (W + 16)).map σ ++ [σ (.n (o + 807)) * gen ^ 36]) := by
+  simp only [tailT, holdsList_append, List.append_assoc] at h
+  simp only [Stmt.HoldsList, Stmt.Holds, keccakA] at h
+  obtain ⟨e0, e2, e3, e4, e5, e6, heq, z0, z1, hk, h⟩ := h
+  obtain ⟨o1, o2, o3, o4, lo0, lo2, lo4, -, h⟩ := h
+  simp only [Atom.Holds] at e0 e2 e3 e4 e5 e6 heq z0 z1 o1 o2 o3 o4 lo0 lo2 lo4
+  obtain ⟨hl, h⟩ := lanesOutT_holds h
+  obtain ⟨lo3, h⟩ := h
+  simp only [Atom.Holds] at lo3
+  obtain ⟨⟨rs, hrsL, hrs, hent⟩, h⟩ := eqfT_holds (by omega) (by omega) (by decide) (by decide) h
+  obtain ⟨ltop, c1, etop, -, h⟩ := h
+  simp only [Atom.Holds] at ltop c1 etop
+  rw [lflipsT, holdsList_range_flatten _ _ (fun i ↦ by rw [lflipBlk_noRet]; rfl)] at h
+  obtain ⟨hfl, lo5, h⟩ := h
+  simp only [Atom.Holds] at lo5
+  rw [holdsList_map_atoms] at h
+  obtain ⟨hcp, c0', c1', c2', hret⟩ := h
+  simp only [Atom.Holds] at hcp c0' c1' c2'
+  have hsq := sq3_atoms (a := o + 1162) (o := W + 8) (cap := (cap5 (o + 1149)).map σ) p1
+    (by simpa [Nat.add_assoc] using p2) (by simpa [Nat.add_assoc] using p3)
+    (by simpa [cap5, Nat.add_assoc] using hk)
+    (by rw [z0, word_zero]) (by rw [z1, word_zero]) rfl
+  simp only [Nat.add_assoc, Nat.reduceAdd] at hsq
+  have hrs5 : rs = locPt.take 5 := by
+    apply List.ext_getElem (by simp [hrsL, hlocL])
+    intro k h1 h2
+    have := hloc k (by omega)
+    simp only [Nat.zero_add] at hrs
+    rw [List.getElem_take]
+    exact loadHolds_unique (hrs k h1) this
+  have htop : σ (.n (topV W)) = locPt.getD 5 0 := by
+    rw [List.getD_eq_getElem _ _ (by omega)]
+    exact loadHolds_unique ltop (hloc 5 (by omega))
+  have hlanes : ReadsAt rd (σ (.n (W + 25))) (lanesOut locPt (σ (.n (W + 8)))) := by
+    intro k hk
+    simp only [lanesOut, List.length_map, List.length_range] at hk
+    have := (hl k hk).2
+    rw [(hl k hk).1, hf k hk, hf ((k % 5 + 4) % 5 + 5 * (k / 5)) (by omega),
+      hf ((k % 5 + 3) % 5 + 5 * (k / 5)) (by omega)] at this
+    simp only [lanesOut, List.getElem_map, List.getElem_range]
+    exact this
+  refine ⟨?_, ?_, ?_, lo2, lo4, lo3, hlanes, lo5, ?_, ?_⟩
+  · rw [← eq_of_add_eq_zero' heq, e6, e5, e4, e3, e2, e0]
+  · refine Prod.ext hsq.1.symm ?_
+    have hs : ∀ s : Fs, s.squeeze.2 = ⟨s.squeeze.2.cap, []⟩ := fun _ ↦ rfl
+    rw [hs, ← hsq.2]
+    rfl
+  · rw [o4, o3, o2, o1] at lo0
+    exact lo0
+  · intro i hi
+    simp only [flipsOf, List.length_map, List.length_range] at hi
+    have hb := hfl i hi
+    rw [holdsList_append] at hb
+    obtain ⟨hv, hst⟩ := lflipT_holds (lanesOut_length _ _) hlanes hb
+    simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at hst
+    simp only [flipsOf, List.getElem_map, List.getElem_range]
+    rw [laterWeights_flip _ _ (by simp [hlocL]) hi]
+    convert hst.1 using 1
+    rw [hv]
+    refine congrArg List.sum (List.map_congr_left fun o ho ↦ ?_)
+    have h64 := (flipOffs_lt i o ho).2
+    rw [hent _ (Nat.mod_lt _ (by norm_num)), hrs5, List.take_take, show min 5 6 = 5 from rfl]
+    congr 2
+    simp only [topOf]
+    rw [List.getD_eq_getElem _ _ (by simp [hlocL]), List.getElem_take,
+      ← List.getD_eq_getElem _ 0 (by omega), ← htop]
+    split
+    · rfl
+    · rw [etop, c1, word_one]
+  · have h0 : σ (.n (topV W + 305)) = σ (.n (W + 16)) := by simpa using hcp 0 (by omega)
+    have h1 : σ (.n (topV W + 306)) = σ (.n (W + 17)) := by simpa [Nat.add_assoc] using hcp 1 (by omega)
+    have h2 : σ (.n (topV W + 307)) = σ (.n (W + 18)) := by simpa [Nat.add_assoc] using hcp 2 (by omega)
+    have h3 : σ (.n (topV W + 308)) = σ (.n (W + 19)) := by simpa [Nat.add_assoc] using hcp 3 (by omega)
+    have h4 : σ (.n (topV W + 309)) = σ (.n (W + 20)) := by simpa [Nat.add_assoc] using hcp 4 (by omega)
+    convert hret using 1
+    simp only [cap5, List.map_cons, List.map_nil, List.cons_append, List.nil_append, c2', c1', c0',
+      word_2p36, h0, h1, h2, h3, h4, Nat.add_assoc, Nat.reduceAdd]
+
+end
+end LeanVM.Guest.Functions.VerifySub
 /-!
 # A layer, assembled
 

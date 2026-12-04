@@ -23,7 +23,7 @@ The statement's guest specification computes over Keccak-f[1600], Keccak-256 the
 the proofs' forms take Keccak-256 as a function of its own. With Keccak-f[1600] in `Id` the sponge
 is the deployed Keccak-256 (`keccak256With_keccakF1600`), so:
 
-* the batching's run and the openings' climb (`runBatching_deployed`, `climbTo_eq_withHash`);
+* the batching's run and the openings' climb (`climbTo_eq_withHash`);
 * LeanDA's commitment (`commitCells_keccakF1600`);
 * leanXMSS's verification (`xmssVerify_eq_withHash`): the scheme reads a digest as the
   little-endian number of its 32 bytes, the guest's reading (`keccakHash_keccakF1600`); the
@@ -82,12 +82,6 @@ theorem commitCells_keccakF1600 (rows : List (List E))
 end Da
 
 namespace Guest
-
-theorem Batch.runBatching_deployed (prog : VerifierProgram Bool) (proof : Proof) :
-    Batch.runBatching (m := Id) keccakF1600 prog proof =
-      Batch.runBatchingWithHash (m := Id) keccak256 keccakF1600 prog proof := by
-  simp only [Batch.runBatching, Batch.runBatchingWithHash, runProof_eq_withHash,
-    keccak256With_keccakF1600]
 
 theorem Limits.climbTo_eq_withHash (node : Digest256) (q : ℕ) (path : List Digest256) :
     Limits.climbTo node q path = Id.run (climbWithHash (m := Id) keccak256 node q path) := by

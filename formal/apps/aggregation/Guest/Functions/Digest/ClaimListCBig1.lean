@@ -16,9 +16,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Functions
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem big_c1 : (loopShapeF bigFn fn_idx% «claim_list_chain_loop0» && (chk 4 bigFn.body).isSome &&
     (loopPre bigFn).all isAtomS && atomsEqbL (atomsIn (loopPre bigFn)) (loopAtoms bigFn)) = true := by
+  have hs : (splitLoop bigFn.body).isSome = true := by decide +kernel
+  rw [loopHeadF_eq _ _ hs, ← loopShapeK_eq, show loopAtoms bigFn = bigAtoms from bigAtoms_eq, bigIdx_eq]
   decide +kernel
 
 end

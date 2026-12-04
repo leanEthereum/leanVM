@@ -77,15 +77,12 @@ theorem ccd_body : Fn.body fn% «child_claim_list_digest» =
     ccdHead ++ .ite (.n (val% «child_claim_list_digest» "s1#1")) cc25Zero ccElse :: (ccdTail ⧺ [.ret [.n (val% «child_claim_list_digest» "s2#0"), .n (val% «child_claim_list_digest» "s2#0[1]")]]) := by
   rw [child_claim_list_digest_shape]; rfl
 
-set_option maxRecDepth 100000 in
 theorem cc25Zero_straight : cc25Zero.all Main.Stmt.straight = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem cc25Zero_parts : cc25Zero.filterMap Main.Stmt.allocSz = [] ∧
     cc25Zero.filterMap Main.Stmt.addrS = [] ∧ cc25Zero.filterMap Main.Stmt.callS = [] ∧
     cc25Zero.filterMap Functions.Stmt.loadS = [] ∧ cc25Zero.all isAtomS = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem ccd_loop : coreProgram.loop fn_idx% «child_claim_list_digest» = false := by
   rw [Program.loop_of_find? find_child_claim_list_digest]; decide +kernel
 
@@ -120,7 +117,6 @@ noncomputable def cczOk : Bool :=
   (chk 5 ccZEval).isSome && (storesOf 5 ccZEval).isEmpty &&
     (atomsIn ccZEval).all (fun a => !needsSide a)
 
-set_option maxRecDepth 100000 in
 theorem ccz_ok : cczOk = true := by decide +kernel
 
 /-- The empty list's valuation. -/
@@ -129,7 +125,6 @@ noncomputable def cczσ (rd : Reader) (args : List E) : Val :=
 
 variable {rd : Reader}
 
-set_option maxRecDepth 20000 in
 /-- **The empty list's valuation**: its atoms hold, it returns the empty string's digest. -/
 theorem ccz_core (entries region base limit : E) :
     let σ := cczσ rd [entries, region, base, limit, gen ^ 0]

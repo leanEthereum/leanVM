@@ -95,16 +95,3 @@ pub fn g_powers(n: usize) -> Vec<F64> {
 pub fn g_pow(i: usize) -> F64 {
     F64::G.pow(i as u128)
 }
-
-/// MLE of the index column `[g^0, …, g^{2^n−1}]` over the `n`-variable cube,
-/// evaluated at an `E`-point: `∏_k (1 + ζ_k·(1 + g^{2^k}))` in `O(n)` (§sec:idxcol).
-/// The `g^{2^k}` factors are `K`-constants, so each term is one mixed product.
-pub fn index_mle(zeta: &[F128]) -> F128 {
-    let mut acc = F128::ONE;
-    let mut g2k = F64::G; // g^{2^0} = g
-    for &z in zeta {
-        acc *= F128::ONE + z.mul_base(F64::ONE + g2k);
-        g2k = g2k * g2k;
-    }
-    acc
-}

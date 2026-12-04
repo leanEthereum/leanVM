@@ -17,7 +17,7 @@ import Guest.Data.ValNames.«claim_list_tail»
 import Guest.Functions.Common.Vc
 import Guest.Functions.Common.Find
 import Guest.Value.FieldBits
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 
 /-!

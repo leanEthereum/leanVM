@@ -18,12 +18,6 @@ pub const fn mul_wide(a: u64, b: u64) -> u128 {
     acc
 }
 
-/// One `E` product.
-#[inline(always)]
-pub(crate) fn mul(a: F128, b: F128) -> F128 {
-    a.mul_unreduced(b).reduce()
-}
-
 /// Eight `K` elements.
 #[derive(Clone, Copy, Debug)]
 pub struct F64x8([F64; 8]);

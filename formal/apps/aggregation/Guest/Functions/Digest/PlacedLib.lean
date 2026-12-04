@@ -73,7 +73,6 @@ theorem loads_none {σ : Val} {es : List Ev} (h : ∀ e ∈ es, Lift.EvLeafOk no
     | _ => rfl
   | _ => rfl
 
-set_option maxRecDepth 100000 in
 theorem list_split_leafOk : Lift.Stmt.leafOkList noLoad (fn% «list_split»).body = true :=
   by decide +kernel
 

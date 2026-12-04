@@ -58,7 +58,6 @@ theorem layer_match (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE (D.lsO
   rw [ho.1]
   exact hr
 
-set_option maxRecDepth 20000 in
 /-- **The frames match the callees.** -/
 theorem calls_match (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE (D.lsOf fs fps))
     {σ : Val} (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) (hfl : fps.length = 18)
@@ -66,15 +65,15 @@ theorem calls_match (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE (D.lsO
     (hout : OutsOk (atAllG [] (D.kids fs B curE chiE olE zvE slE tbE stE) fps) outs) :
     CallsMatch σ ((vkPre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
       (atAllG [] (D.kids fs B curE chiE olE zvE slE tbE stE) fps) outs := by
-  obtain ⟨-, -, p6, -, -, p9, p10, h17, -, -, a58, e60, e61, e63, -, -, -, -, e191, -, a201, -,
-    a274, -, -⟩ := head_first h hm hσd
-  obtain ⟨eL, e3690, e3691, e3692, e3693, eO, -, cellsW, e3971, e3972, e3974, -⟩ :=
+  have ⟨_, _, p6, _, _, p9, p10, h17, _, _, a58, e60, e61, e63, _, _, _, _, e191, _, a201, _,
+    a274, _, _⟩ := head_first h hm hσd
+  have ⟨eL, e3690, e3691, e3692, e3693, eO, _, cellsW, e3971, e3972, e3974, _⟩ :=
     out_on h hm hσd p6 p9 h17 a58 a274
   have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = ptr (curE + D.lcur 12 + 12) := by
     have := eO 5 (by norm_num)
     rw [this, oRets, List.getD_append_right _ _ _ _ (by rw [(O_ok h).2]), (O_ok h).2]
     simp [cL, ptr_mul_gen]
-  obtain ⟨e3976, e3977, e3979, eI, e4104, e4107, e4108, e4109, eS, -, -, -⟩ :=
+  have ⟨e3976, e3977, e3979, eI, e4104, e4107, e4108, e4109, eS, _, _, _⟩ :=
     in_on h hm hσd p6 p9 p10 a201 e3699
   have e4116 : σ (.n (val% «verify_keccak» "in_value")) = D.S.2.1 := by
     rw [show (1334 : ℕ) = 1328 + 6 from rfl, eS 6 (by norm_num), sRets,

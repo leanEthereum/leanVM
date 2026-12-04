@@ -158,49 +158,9 @@ theorem oqLoop0_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
       (w j) (bp j) (v j)) (hN0 : 0 < N) :
     RelAtInP coreProgram fs cert rd R (fun _ => False) fp (N * fs loop + fs (tailKey loop)) loop
       [gen ^ 0, gen ^ N, positions, qptrs, cap, flags, coefs, hsp, ch, mu] []
-      ((List.range N).flatMap fun j => oqQE s (w j)) := by
-  set it : ℕ → List Pop := fun j => oqQE s (w j) with hit'
-  set B := N * fs loop + fs (tailKey loop) with hB
-  suffices h : ∀ n j, j + n + 1 = N → RelAtInCP coreProgram fs cert rd R (fun _ => False)
-      (fp + j * fs loop) (fp + B) ((N - j) * fs loop + fs (tailKey loop)) 0 loop
-      [gen ^ j, gen ^ N, positions, qptrs, cap, flags, coefs, hsp, ch, mu]
-      [] ((List.range' j (n + 1)).flatMap it) by
-    have := h (N - 1) 0 (by omega)
-    simp only [Nat.zero_mul, Nat.add_zero, Nat.sub_zero, show N - 1 + 1 = N by omega,
-      ← List.range_eq_range'] at this
-    exact this.relAtInP
-  intro n
-  induction n with
-  | zero =>
-    intro j hj
-    obtain ⟨hK, hne⟩ := gen_pow_guard (j := j) hN (by omega)
-    have := oqIter0_relAtInP (fp := fp + j * fs loop) (c := fp + B) (Bt := fs (tailKey loop))
-      (m := 0) (kn := []) hP fs cert hs hfin hfl hpl hbl hlp (hit j (by omega)) hK
-      (by
-        split
-        · next h => exact absurd (hne.mp h) (by omega)
-        · exact ⟨rfl, rfl, rfl⟩)
-    rw [show (N - j) * fs loop + fs (tailKey loop) = fs loop + fs (tailKey loop) by
-        rw [show N - j = 1 by omega, Nat.one_mul],
-      show (List.range' j (0 + 1)).flatMap it = oqQE s (w j) ++ [] by simp [hit']]
-    exact this
-  | succ n ih =>
-    intro j hj
-    obtain ⟨hK, hne⟩ := gen_pow_guard (j := j) hN (by omega)
-    have ht := ih (j + 1) (by omega)
-    rw [show fp + (j + 1) * fs loop = fp + j * fs loop + fs loop by ring, pow_succ] at ht
-    have := oqIter0_relAtInP (fp := fp + j * fs loop) (c := fp + B)
-      (Bt := (N - (j + 1)) * fs loop + fs (tailKey loop)) (m := 0) hP fs cert hs hfin hfl hpl hbl hlp
-      (hit j (by omega)) hK
-      (by
-        split
-        · exact ht
-        · next h => exact absurd (hne.mpr (by omega)) h)
-    rw [show (N - j) * fs loop + fs (tailKey loop) =
-        fs loop + ((N - (j + 1)) * fs loop + fs (tailKey loop)) by
-        rw [show N - j = N - (j + 1) + 1 by omega]; ring,
-      List.range'_succ, List.flatMap_cons]
-    exact this
+      ((List.range N).flatMap fun j => oqQE s (w j)) :=
+  oqLoop_relAtInP_of_iter fs cert hN hN0 (fun j => oqQE s (w j)) fun j hj hK htail ↦
+    oqIter0_relAtInP hP fs cert hs hfin hfl hpl hbl hlp (hit j hj) hK htail
 
 end
 end LeanVM.Guest.Functions

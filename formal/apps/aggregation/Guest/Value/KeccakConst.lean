@@ -132,11 +132,49 @@ theorem aggSeed_cells (c : Fin 5) :
 def daPadCellDigest : Digest256 :=
   #v[15569472805043175342, 18354418831448413762, 11782766640862828499, 15718207409690975807]
 
-/-- **LeanDA's padding cell digest.** -/
+/-! ### Keccak-256 of zero bytes
+
+A block of zeros absorbed is the permutation of the state (`absorbBlockN_zero`), so Keccak-256 of
+`rate * k + r` zero bytes is `k` permutations and the padded block of `r` zeros (`absorbN_zero`):
+the kernel evaluates the permutations alone, not the absorption of each zero byte. -/
+
+/-- A zero block absorbed into a state: its `25` lanes, permuted. -/
+private def zeroStepN (s : List ℕ) : List ℕ := keccakFN (List.ofFn fun i : Fin 25 ↦ s.getD i 0)
+
+private theorem absorbBlockN_zero (s : List ℕ) : absorbBlockN s (List.replicate rate 0) = zeroStepN s := by
+  have h (i : ℕ) : (lanesN (List.replicate rate 0) 17).getD i 0 = 0 := by
+    by_cases hi : i < 17
+    · rw [lanesN_getD 17 _ hi]; simp [leLaneN]
+    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by rw [length_lanesN]; omega)]; rfl
+  simp only [absorbBlockN, zeroStepN, h, Nat.xor_zero, ite_self]
+
+private theorem absorbN_zero (r : ℕ) : ∀ (k : ℕ) (s : List ℕ),
+    absorbN k s (List.replicate (rate * k + r) 0) = absorbN 0 (zeroStepN^[k] s) (List.replicate r 0)
+  | 0, s => by rw [Nat.mul_zero, Nat.zero_add]; rfl
+  | k + 1, s => by
+    have h1 : min rate (rate * (k + 1) + r) = rate := Nat.min_eq_left (by rw [Nat.mul_succ]; omega)
+    have h2 : rate * (k + 1) + r - rate = rate * k + r := by rw [Nat.mul_succ]; omega
+    rw [absorbN.eq_2, List.take_replicate, List.drop_replicate, h1, h2, absorbBlockN_zero, absorbN_zero r k,
+      Function.iterate_succ_apply]
+
+private theorem flatMap_replicate {α β : Type} (f : α → List β) (a : α) (b : β) (m : ℕ)
+    (h : f a = List.replicate m b) : ∀ n, (List.replicate n a).flatMap f = List.replicate (n * m) b
+  | 0 => by simp
+  | n + 1 => by
+    rw [List.replicate_succ, List.flatMap_cons, flatMap_replicate f a b m h n, h, Nat.succ_mul, Nat.add_comm,
+      List.replicate_add]
+
+/-- **LeanDA's padding cell digest**: the zero cell is `rate * 15 + 8` zero bytes. -/
 theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = Common.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
   refine congrArg Common.Digest256.toBytes ?_
-  rw [keccak256_eq_iff]; decide +kernel
+  have hcell : ((List.replicate LeanDa.cellSymbols (0 : E)).flatMap E.toBytes).map UInt8.toNat =
+      List.replicate (rate * 15 + 8) 0 := by
+    rw [flatMap_replicate _ _ 0 16 (by decide +kernel), List.map_replicate]
+    rfl
+  rw [keccak256_eq_iff, hcell, keccak256N, List.length_replicate,
+    show (rate * 15 + 8) / rate = 15 from rfl, absorbN_zero]
+  decide +kernel
 
 /-- The zero codeword's blob root, level `7` of its tree. -/
 def daPadBlobDigest : Digest256 :=

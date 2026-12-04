@@ -11,7 +11,7 @@ module
 public import Guest.Bridge.AlignDefs
 public import Guest.Bridge.ProgAlDefs
 public import Guest.BytecodeLevel.FnIdx
-public import Guest.CheckSplit
+public import Guest.TrieExact
 public import Guest.Bytecode
 
 namespace LeanVM.Guest.Bridge

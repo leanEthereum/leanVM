@@ -180,13 +180,19 @@ theorem cacheInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (c
         rw [hc _ (by simp)] at hd
         exact h m' d hd
 
-/-- **The invariant along the adversary's run**: the adversary makes permutation queries only, so
-every cached hash answer is an evaluation of the simulator's rooted paths. -/
-theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    (s : (KSim × RLog) × HFS.QueryCache) (hs : CacheInv s.1.1 s.2) :
+/-- **An invariant of the simulator's state along the adversary's run**: the adversary makes
+permutation queries only, so an invariant of the simulator's bookkeeping, its byte transcript and
+the hash cache that every permutation query keeps holds after the run. -/
+theorem inv_run (I : KSim → RLog → HFS.QueryCache → Prop)
+    (hstep : ∀ (q : Common.PermutationQuery Common.KState) (σ : KSim) (log : RLog) (c : HFS.QueryCache),
+      I σ log c → ∀ v ∈ support ((simulateQ HFS.romImpl
+        ((Common.simulator2 (Msg := Bytes) Common.keccakPadding q).run σ)).run c),
+        I v.1.2 (log ++ [(q, v.1.1)]) v.2)
+    {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (s : (KSim × RLog) × HFS.QueryCache) (hs : I s.1.1 s.1.2 s.2) :
     ∀ w ∈ support ((simulateQ (Common.foldRO
         (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding)) (simulateQ relP A)).run s),
-      CacheInv w.2.1.1 w.2.2 := by
+      I w.2.1.1 w.2.1.2 w.2.2 := by
   induction A using OracleComp.inductionOn generalizing s with
   | pure a =>
     intro w hw
@@ -209,7 +215,16 @@ theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec K
             s.1.1 := rfl
     rw [e, simulateQ_map, StateT.run_map, support_map] at hy
     obtain ⟨u, hu, rfl⟩ := hy
-    exact cacheInv_step _ _ _ hs hu
+    exact hstep _ _ _ _ hs _ hu
+
+/-- **The invariant along the adversary's run**: the adversary makes permutation queries only, so
+every cached hash answer is an evaluation of the simulator's rooted paths. -/
+theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (s : (KSim × RLog) × HFS.QueryCache) (hs : CacheInv s.1.1 s.2) :
+    ∀ w ∈ support ((simulateQ (Common.foldRO
+        (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding)) (simulateQ relP A)).run s),
+      CacheInv w.2.1.1 w.2.2 :=
+  inv_run (fun σ _ c ↦ CacheInv σ c) (fun q σ _ c h _ hv ↦ cacheInv_step q σ c h hv) A s hs
 
 /-! ## The transcript's hashes -/
 
@@ -459,30 +474,8 @@ theorem fInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec Kecca
     (s : (KSim × RLog) × HFS.QueryCache) (hs : FInv s.1.1 s.1.2 s.2) :
     ∀ w ∈ support ((simulateQ (Common.foldRO
         (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding)) (simulateQ relP A)).run s),
-      FInv w.2.1.1 w.2.1.2 w.2.2 := by
-  induction A using OracleComp.inductionOn generalizing s with
-  | pure a =>
-    intro w hw
-    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact hs
-  | query_bind q k ih =>
-    intro w hw
-    simp only [simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-      id_map, relP, bind_map_left, StateT.run_bind, mem_support_bind_iff] at hw
-    obtain ⟨v, hv, hw⟩ := hw
-    refine ih _ v.2 ?_ w hw
-    rw [Common.foldRO_run] at hv
-    simp only [support_map, Set.mem_image] at hv
-    obtain ⟨y, hy, rfl⟩ := hv
-    have e : (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding
-        (.inr (.inr (permQueryToRpm q)))).run s.1 =
-        (fun z ↦ (z.1, (z.2, s.1.2 ++ [(permQueryToRpm q, z.1)]))) <$>
-          (Common.simulator2 (Msg := Bytes) Common.keccakPadding (permQueryToRpm q)).run
-            s.1.1 := rfl
-    rw [e, simulateQ_map, StateT.run_map, support_map] at hy
-    obtain ⟨u, hu, rfl⟩ := hy
-    exact fInv_step _ _ _ _ hs hu
+      FInv w.2.1.1 w.2.1.2 w.2.2 :=
+  inv_run FInv (fun q σ log c h _ hv ↦ fInv_step q σ log c h hv) A s hs
 
 theorem permQueryOfRpm_eq_forward {q : Common.PermutationQuery Common.KState} {s : KeccakState} :
     permQueryOfRpm q = .forward s ↔ q = .forward (KState.toRpm s) := by

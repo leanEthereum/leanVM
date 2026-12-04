@@ -8,10 +8,9 @@ module
 
 public import Guest.Functions.Main.MainGoalsHL5TB
 public import Guest.Functions.Main.MainGoalsDvT
-public import Guest.Functions.Main.MainCoverLemmas
+public import Guest.Functions.Main.MainGoalsG
 public import Guest.AcceptableChild
 public import Guest.Facts.Guest
-public import Guest.Functions.VerifySub.CompleteSpec
 public import Guest.Functions.Whir.Split
 public import Guest.Functions.VerifySub.Segments
 public import Guest.ChildShape

@@ -706,7 +706,7 @@ section
 # Word extraction from the random oracle
 
 The compiled verifier authenticates a row by climbing a Merkle path to a root
-(`Iop.run`, `openOne`). The random-oracle theorem replaces each commitment
+(`Iop.run`, `openOneWithHash`). The random-oracle theorem replaces each commitment
 of the interactive reading by the word the oracle's answers determine under the root
 (`extract`): at position `p`, an opening that climbs to the root at `p` through answered
 queries, if there is one, gives the row; otherwise the row is zero. Extracted words are well

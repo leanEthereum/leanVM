@@ -60,16 +60,6 @@ noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
       | .keccak i o _ _ => (i, o) :: r
       | _ => r) atoms
 
-theorem keccakBlocks_eq (atoms : List Atom) : keccakBlocks atoms = atoms.filterMap fun a =>
-    match a with
-    | .keccak i o _ _ => some (i, o)
-    | _ => none := by
-  induction atoms with
-  | nil => rfl
-  | cons a l ih =>
-    change (match a with | .keccak i o _ _ => (i, o) :: keccakBlocks l | _ => keccakBlocks l) = _
-    rw [ih]; cases a <;> rfl
-
 /-! ## Loads -/
 
 /-- `x` is loaded through `p` at offset `o`. -/

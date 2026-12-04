@@ -22,20 +22,6 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Protocol.Verifier Iop LeanVM.Protocol.Compile Iop.Prover Pcs.Prover
   Common.Grinding Common.Parameters
 
-/-! ## Coefficient lists -/
-
-/-- The coefficients (constant first) of `(a₀ + a₁·X)·P`, `prev` the coefficient of `P` before
-the first one given. -/
-def mulLineFrom (a₀ a₁ : E) : E → List E → List E
-  | prev, [] => [a₁ * prev]
-  | prev, p :: ps => (a₀ * p + a₁ * prev) :: mulLineFrom a₀ a₁ p ps
-
-/-- The coefficients of `(a₀ + a₁·X)·P`. -/
-def mulLine (a₀ a₁ : E) (P : List E) : List E := mulLineFrom a₀ a₁ 0 P
-
-/-- `acc + w·v`, coefficient by coefficient. -/
-def addScaled (acc v : List E) (w : E) : List E := List.zipWith (fun a b ↦ a + w * b) acc v
-
 /-! ## The trees -/
 
 /-- One level up a product tree: adjacent pairs multiplied. -/
@@ -77,10 +63,9 @@ equality weight of the remaining coordinates times the three trees' line product
 combiner `c`. -/
 def gkrRound (h : ℕ) (c : E) (st : GkrFold) : List E :=
   let eqT := eqTable st.rest.tail
-  let c2 := c * c
-  Nat.fold eqT.size (fun b _ acc ↦
-    addScaled acc (addScaled (addScaled (lineProd h st.t₀ b) (lineProd h st.t₁ b) c)
-      (lineProd h st.t₂ b) c2) (eqT.getD b 0)) (List.replicate (2 ^ h + 1) 0)
+  sumCoeffs (2 ^ h + 1) eqT.size fun b ↦ scaleCoeffs (eqT.getD b 0) <|
+    addCoeffs (lineProd h st.t₀ b)
+      (scaleCoeffs c (addCoeffs (lineProd h st.t₁ b) (scaleCoeffs c (lineProd h st.t₂ b))))
 
 /-- Bind the next coordinate at the challenge. -/
 def gkrFold (h : ℕ) (st : GkrFold) (r : E) : GkrFold :=

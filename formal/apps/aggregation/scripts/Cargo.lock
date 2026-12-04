@@ -76,7 +76,6 @@ dependencies = [
 name = "leanvm-export-rust"
 version = "0.0.0"
 dependencies = [
- "fiat_shamir_prover",
  "isa",
  "keccak256",
  "stable_lean_vm_core",
@@ -218,7 +217,6 @@ dependencies = [
 name = "stable_lean_vm_core"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover",
  "isa",
  "stable_keccak_gkr",
  "stable_parallel",
@@ -248,9 +246,9 @@ name = "stable_primitives"
 version = "0.1.0"
 dependencies = [
  "fiat_shamir_prover",
- "isa",
  "keccak256",
  "stable_parallel",
+ "verifier",
 ]
 
 [[package]]

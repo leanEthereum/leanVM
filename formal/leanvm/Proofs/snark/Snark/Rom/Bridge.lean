@@ -98,11 +98,10 @@ theorem simulateQ_openAll (root : Digest256) (ht w : ℕ) :
 theorem simulateQ_openPhase (root : Digest256) (ht w : ℕ) (ps : List ℕ) (phase : List Opening) :
     simulateQ impl (openPhaseWithHash callKeccak256 root ht w ps phase) =
       openPhaseWithHash (implH impl) root ht w ps phase := by
-  simp only [openPhaseWithHash]
+  rw [openPhaseWithHash_eq_openAll, openPhaseWithHash_eq_openAll]
   split
-  · simp only [simulateQ_bind, simulateQ_openAll]
-    congr 1; funext o
-    split <;> simp
+  · simp only [map_eq_bind_pure_comp, simulateQ_bind, simulateQ_openAll]
+    congr 1
   · simp
 
 theorem simulateQ_duplex (sp : Sponge) :

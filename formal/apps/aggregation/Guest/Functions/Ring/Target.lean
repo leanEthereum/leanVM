@@ -15,7 +15,7 @@ public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«ring_switch_target»
 import Guest.Data.ValNames.«ring_switch_target_loop0»
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 
 /-!

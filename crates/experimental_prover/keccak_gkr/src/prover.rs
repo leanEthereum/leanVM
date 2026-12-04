@@ -907,7 +907,7 @@ fn round_coefficients(zero: F128, infinity: F128, value: F128, r: F128) -> [F128
 
 #[cfg(test)]
 mod tests {
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     use super::*;
 
@@ -915,13 +915,13 @@ mod tests {
     /// nibble edges.
     #[test]
     fn rows_are_the_weighted_sums() {
-        let mut rng = Rng::new(0xB0C);
-        let mut weights: Vec<F128> = (0..BITS).map(|_| rng.ext()).collect();
+        let mut rng = StdRng::seed_from_u64(0xB0C);
+        let mut weights: Vec<F128> = (0..BITS).map(|_| rng.random()).collect();
         weights[0] = F128::new(u64::MAX, u64::MAX);
         weights[1] = F128::ZERO;
         weights[2] = F128::new(0x0F0F_0F0F_0F0F_0F0F, 0xF0F0_F0F0_F0F0_F0F0);
-        let payloads: [Part; BITS] = std::array::from_fn(|_| Part(std::array::from_fn(|_| rng.next_u64())));
-        let mut rows = [Part(std::array::from_fn(|_| rng.next_u64())); 128];
+        let payloads: [Part; BITS] = std::array::from_fn(|_| Part(rng.random()));
+        let mut rows = [Part(rng.random()); 128];
         Groups::new(&weights).add_rows(&payloads, &mut rows);
         for (r, row) in rows.iter().enumerate() {
             let mut want = Part::ZERO;
@@ -937,7 +937,7 @@ mod tests {
 
 #[cfg(all(test, target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni"))]
 mod gfni_tests {
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     use super::*;
     use crate::protocol::first_claim;
@@ -950,8 +950,8 @@ mod gfni_tests {
         // 1100 instances: three blocks written, a padding block for the fourth.
         {
             let (n, depth, seed) = (1100, 12, 2);
-            let mut rng = Rng::new(seed);
-            let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+            let mut rng = StdRng::seed_from_u64(seed);
+            let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
             let shape = Shape::new(n, depth);
             let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
             let witness = Witness::generate_over(shape, &inputs, &mut committed);
@@ -961,7 +961,12 @@ mod gfni_tests {
                     witness: &witness,
                     rounds: (0..shape.segments()).map(|m| shape.round(m, step)).collect(),
                 };
-                let mut claim = first_claim(shape, &rng.ext_vec(4), rng.ext_vec(shape.y_vars()), &rng.ext_vec(5));
+                let mut claim = first_claim(
+                    shape,
+                    &(0..4).map(|_| rng.random()).collect::<Vec<_>>(),
+                    (0..shape.y_vars()).map(|_| rng.random()).collect(),
+                    &(0..5).map(|_| rng.random()).collect::<Vec<_>>(),
+                );
                 claim.weights = (0..BITS)
                     .map(|j| {
                         // Sparse: whole lane bytes and some single positions are zero. Lanes: only
@@ -972,7 +977,7 @@ mod gfni_tests {
                         {
                             F128::ZERO
                         } else {
-                            rng.ext()
+                            rng.random()
                         }
                     })
                     .collect();

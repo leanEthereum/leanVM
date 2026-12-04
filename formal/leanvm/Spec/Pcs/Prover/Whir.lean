@@ -55,15 +55,6 @@ def ringPhi (f g : List E) (value : E) : E :=
 
 /-! ## Tables -/
 
-/-- The constant coefficient `Σ_x W(0,x)·g(0,x)` of a tail round's polynomial (`roundC0`). -/
-def roundC0A (W g : Array E) : E :=
-  sumRange (min W.size g.size / 2) fun x ↦ W.getD (2 * x) 0 * g.getD (2 * x) 0
-
-/-- The quadratic coefficient `Σ_x (W(0,x) + W(1,x))·(g(0,x) + g(1,x))` (`roundC2`). -/
-def roundC2A (W g : Array E) : E :=
-  sumRange (min W.size g.size / 2) fun x ↦
-    (W.getD (2 * x) 0 + W.getD (2 * x + 1) 0) * (g.getD (2 * x) 0 + g.getD (2 * x + 1) 0)
-
 /-- Gluing the claims' tables into the weight table, `W + Σ_k λ^(k+1)·T_k` (`glueTables`). -/
 def glueTablesA (lam : E) (W : Array E) (Ts : List (Array E)) : Array E :=
   (Ts.foldl (fun (acc : Array E × E) T ↦
@@ -169,23 +160,9 @@ def foldRoundsA : ℕ → ℕ → Array E → Array E → Script (Array E × Arr
 
 /-! ## The levels -/
 
-/-- The query positions (`sampleQueriesAux`), received as the verifier samples them. -/
-def sampleQueriesS (depth : ℕ) : ℕ → ℕ → Script (List ℕ)
-  | 0, _ => return []
-  | fuel + 1, remaining =>
-    if remaining = 0 then return []
-    else do
-      let bits := eToNat (← Script.sampleE)
-      let n := min (128 / depth) remaining
-      let chunk := (List.range n).map fun c ↦ (bits >>> (c * depth)) % 2 ^ depth
-      let rest ← sampleQueriesS depth fuel (remaining - n)
-      return chunk ++ rest
-
-/-- The tail sumcheck on the final level's low part: per round the constant and quadratic
-coefficients, then the challenge, both tables folded. -/
+/-- The tail sumcheck on the final level's low part, the product of the weight and the lane. -/
 def tailA (mu : ℕ) (w g : Array E) : Script Unit :=
-  (sumcheckBy (fun st : Array E × Array E ↦ [roundC0A st.1 st.2, 0, roundC2A st.1 st.2])
-    (fun st r ↦ (foldPairsA r st.1, foldPairsA r st.2)) (List.replicate mu none) (w, g)).bind
+  (sumcheckBy prodRound prodFold (List.replicate mu none) (w, g)).bind
     fun _ ↦ .ret ()
 
 /-- **The WHIR levels** from a level whose lanes and weight are the tables `f` and `w`, `mu` the
@@ -203,7 +180,7 @@ def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
     | [] => do
       Script.sendList p.toList
       Script.grindBits Whir.queryGrindingBits
-      let _ ← sampleQueriesS depth level.queries level.queries
+      let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       tailA mu w (p.extract 0 (2 ^ mu))
     | next :: _ => do
@@ -215,7 +192,7 @@ def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
       let e := eqTable z
       Script.sendE (dotA low e)
       Script.grindBits Whir.queryGrindingBits
-      let queries ← sampleQueriesS depth level.queries level.queries
+      let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
       levelsA mu rest low (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])

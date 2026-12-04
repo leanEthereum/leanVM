@@ -290,9 +290,10 @@ theorem hOnly_openAll (root : Digest256) (height width : ℕ) :
 
 theorem hOnly_openPhase (root : Digest256) (height width : ℕ) (ps : List ℕ) (phase : List Opening) :
     HOnly (openPhaseWithHash callKeccak256 root height width ps phase) := by
-  unfold openPhaseWithHash
+  rw [openPhaseWithHash_eq_openAll]
   split
-  · exact (hOnly_openAll root height width ps phase).bind fun _ ↦ by split <;> trivial
+  · rw [map_eq_bind_pure_comp]
+    exact (hOnly_openAll root height width ps phase).bind fun _ ↦ trivial
   · trivial
 
 /-- **The compiled run keeps the discipline**, from a sponge whose state is an earlier answer. -/

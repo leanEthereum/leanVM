@@ -15,16 +15,12 @@ open LeanVM.Guest.Core
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem anycWin_8 : anycWin 8 = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem anycWin_9 : anycWin 9 = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem anycWin_10 : anycWin 10 = true := by decide +kernel
 
-set_option maxRecDepth 100000 in
 theorem anycWin_11 : anycWin 11 = true := by decide +kernel
 
 end

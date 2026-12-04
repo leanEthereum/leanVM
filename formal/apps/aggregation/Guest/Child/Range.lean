@@ -284,7 +284,7 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
         exact (InRange.of_noCommit (noCommit_require _)).mono fun _ _ _ ↦ trivial
     | cons next rest' =>
       dsimp only
-      simp only [levelShape]
+      simp only [levelHeight]
       have hc : InRange (VerifierProgram.readCommitment (logN - s'.alphas.length - next.fold +
           next.logInvRate) (2 * 2 ^ next.fold)) hs
           (fun _ hs' ↦ hs' = hs ++ [logN - s'.alphas.length - next.fold + next.logInvRate]) :=

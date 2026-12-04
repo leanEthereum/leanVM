@@ -114,7 +114,7 @@ theorem vs_hos_ofE (hP : open_stacked_completeAtBPE_Spec) {bytecode : List K} {i
     hP S.μs S.rate S.hmu20 S.hmu30 S.hr1 S.hr4 fs cert κ W.Bnd hrf hcons hκ W.hleaf W.hfs W.htl
       S.s7.perm S.root S.target (ptr (S.cW bs))
       (ptr sqE * gen ^ winTabAt) S.xsW c.proof.openings S.w S.s' S.roots' S.runW
-      S.capsW _ fun _ _ hL ↦ ⟨hL _ List.mem_cons_self, winTabs_vsExp fun q hq ↦ hL q (by
+      S.capsW _ fun _ _ hL ↦ ⟨hL (S.cW bs, _) List.mem_cons_self, winTabs_vsExp fun q hq ↦ hL q (by
         simp only [vsExpLin, List.mem_singleton] at hq
         simp [hq])⟩
   refine h.mono le_rfl fun rd t ⟨⟨cfg, Ls, hR, hst, hss⟩, hE⟩ ↦ ⟨?_, hE⟩

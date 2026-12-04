@@ -15,6 +15,7 @@ public import Guest.CoreMode.Fn.verify_tables.Fam
 public import Guest.EndExecCoreFn
 public import Guest.CoreMode.HeapCSound
 import Guest.ValRef
+import Guest.Functions.Common.Basic
 import Guest.Data.ValNames.«verify_tables»
 public import Guest.Functions.Lmax
 public import Guest.Data.NameStrings
@@ -621,7 +622,31 @@ theorem topAtoms_uses : ∀ {ss : List Stmt} {a : Atom}, a ∈ Res.topAtoms ss �
       · exact hrest h
       · cases h
 
-theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body := by decide +kernel
+/-- `xs`, in order, among `ys`, atoms compared by `atomEqb`: one pass over `ys`, by its recursor. -/
+private noncomputable def subAtomsR (ys : List Atom) : List Atom → Bool :=
+  List.rec (motive := fun _ ↦ List Atom → Bool) (fun xs ↦ xs.isEmpty)
+    (fun y _ r xs ↦ List.casesOn (motive := fun _ ↦ Bool) xs true
+      fun x xs' ↦ Bool.rec (r (x :: xs')) (r xs') (atomEqb x y)) ys
+
+private theorem mem_of_subAtomsR : ∀ (ys xs : List Atom), subAtomsR ys xs = true → ∀ a ∈ xs, a ∈ ys
+  | [], xs, h, a, ha => by
+    have h' : xs.isEmpty = true := h
+    rw [List.isEmpty_iff] at h'
+    subst h'
+    cases ha
+  | _ :: _, [], _, _, ha => by cases ha
+  | y :: ys, x :: xs, h, a, ha => by
+    have h' : Bool.rec (motive := fun _ ↦ Bool) (subAtomsR ys (x :: xs)) (subAtomsR ys xs) (atomEqb x y) = true := h
+    cases hxy : atomEqb x y
+    · rw [hxy] at h'
+      exact List.mem_cons_of_mem _ (mem_of_subAtomsR ys _ h' a ha)
+    · rw [hxy] at h'
+      rcases List.mem_cons.mp ha with rfl | ha
+      · rw [atomEqb_sound hxy]; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (mem_of_subAtomsR ys xs h' a ha)
+
+theorem vtAtoms_top : ∀ a ∈ CoreMode.vtAtoms, a ∈ Res.topAtoms (fn% «verify_tables»).body :=
+  mem_of_subAtomsR _ _ (by decide +kernel)
 
 /-- **`verify_tables`' exponent family at an honest instance**, at a valuation `σ'` agreeing with its own below `GB`
 whose ghost slots hold its own parameter words (`GwR`), the body naming no ghost (`ngB`). -/

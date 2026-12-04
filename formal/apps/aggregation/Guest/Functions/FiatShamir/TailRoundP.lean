@@ -15,7 +15,7 @@ public import Guest.Pack.P45.Core
 public import Guest.Data.NameStrings
 
 /-!
-# `opening_tail_round` (TRIAGE G)
+# `opening_tail_round`
 
 `opening_tail_round(fs0..fs4, cursor, claim, tabs)` (`guests/lean_ethereum.py`) reads
 `c0`, `c2` at the cursor, absorbs them, and squeezes `r` after the round's grind

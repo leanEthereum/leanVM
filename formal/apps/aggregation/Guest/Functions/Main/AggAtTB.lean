@@ -85,7 +85,6 @@ theorem agg_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ a
     (fn% «aggregate_claims»).body = true := by
   decide +kernel
 
-set_option maxRecDepth 20000 in
 /-- **`aggregate_claims` is complete, placed, its tree of honest shape popping the batching's hints and exact, within
 `aggB`**: on
 `m ≤ 16` children whose words the caller's words `Lin` hold, the window tables at `tabs`, the hints of an accepting

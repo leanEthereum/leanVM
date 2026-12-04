@@ -23,7 +23,7 @@ public import Guest.Functions.FiatShamir.TailRound
 public import Guest.Functions.Eq.FoldFinal
 
 /-!
-# `open_stacked`, soundly (TRIAGE G #42)
+# `open_stacked`, soundly
 
 `open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW`: for every stack log `20 ≤ μ ≤ 30` and rate
 `1 ≤ r ≤ 4`, a call of `open_stacked__L{μ - 20}` on the rate's selector establishes `OpenOutW`

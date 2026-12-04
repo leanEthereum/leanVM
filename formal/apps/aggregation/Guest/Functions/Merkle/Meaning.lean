@@ -12,7 +12,7 @@ public import Guest.Functions.Common.HashPair
 public import Guest.Data.NameStrings
 
 /-!
-# Merkle caps: meanings (TRIAGE G #33, #34)
+# Merkle caps: meanings
 
 The guest (`lean_ethereum.py`, G below) opens a WHIR commitment in two
 parts: each query climbs its leaf's hash up `depth - cap_depth` levels (`walk_path`, inline in `opening_query`) to a node of the cap, a hinted top of the tree whose
@@ -21,7 +21,7 @@ cap's cells `2k`, `2k + 1`; the query writes the node it reached there and flags
 parent. `verify_merkle_cap(cap, flags, depth)` then hashes every flagged node of
 the cap, and the root always; an unflagged internal node pins its children's flags to zero, so
 every flagged node's ancestors are hashed. Together they are `climb` to the root, the
-root being what `openOne` compares (`Functions/Merkle/Climb.lean`).
+root being what `openOneWithHash` compares (`Functions/Merkle/Climb.lean`).
 
 * `HashesPair l0 l1 r0 r1 p0 p1` (`Functions/Common/HashPair.lean`): the parent's cells are the digest of
   the four child cells' 64 bytes (`keccak(…)` of two two-cell digests, `keccak_one`), which for
@@ -36,7 +36,7 @@ open LeanVM.Protocol Common.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.V
 
 @[expose] public section
 
-/-- **`verify_merkle_cap(cap, flags, D)`** (TRIAGE #34): the cap's cells `cell k`,
+/-- **`verify_merkle_cap(cap, flags, D)`**: the cap's cells `cell k`,
 `2 ≤ k < 2^(D+2)` (node `k / 2`'s cell `k % 2`), are in memory; the flags `fl k` of the internal
 nodes `2 ≤ k < 2^D` are in memory and in `K`; the root and every flagged internal node hash their
 children; an unflagged internal node whose children are internal has their flags zero; the

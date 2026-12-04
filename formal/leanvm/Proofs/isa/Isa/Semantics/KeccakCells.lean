@@ -13,6 +13,7 @@ public import Security.Isa
 public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
+import Common.KernelRfl
 
 /-!
 # The cells of `KECCAK`
@@ -55,12 +56,8 @@ def laneCells (L : Fin 25 → K) (odd : Bool) (free : K) (c : Fin 13) : E :=
 /-- **The state the cells hold is the lanes**, whatever the limb holding no lane holds. -/
 theorem stateOfCells_laneCells (L : Fin 25 → K) (odd : Bool) (free : K) :
     stateOfCells (laneCells L odd free) odd = laneState L := by
-  cases odd <;>
-  · apply Vector.ext
-    intro i hi
-    simp only [stateOfCells, List.finRange, List.ofFn, Fin.foldr, Fin.foldr.loop, List.foldl,
-      laneCells, cellLanes, laneLimb, limb_ofLimbs]
-    interval_cases i <;> simp [laneState]
+  -- both sides reduce to the same vector of lanes
+  cases odd <;> kernel_rfl
 
 /-- **The cells `KECCAK` writes** are the cells of the state's lanes, the free limb zero. -/
 theorem cellsOfState_eq_laneCells (S : KeccakState) (odd : Bool) :
@@ -91,9 +88,8 @@ theorem laneCells_stateOfCells (cells : Fin 13 → E) (odd : Bool) :
   funext c
   apply E.ext
   intro i
-  cases odd <;> fin_cases c <;> fin_cases i <;>
-    simp [laneCells, cellLanes, laneLimb, stateLanes, stateOfCells, freeLimb, List.finRange,
-      List.ofFn, Fin.foldr, Fin.foldr.loop, Keccak.lane]
+  -- each limb of each cell reduces to the limb it was read from
+  cases odd <;> fin_cases c <;> fin_cases i <;> kernel_rfl
 
 /-- **The deployed check implies the reduction-blind one**: the cells Keccak-f writes have their
 free limb zero. -/

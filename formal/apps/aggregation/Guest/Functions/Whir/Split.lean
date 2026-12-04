@@ -81,8 +81,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
       return ⟨point.drop laneFolds ++ point.take laneFolds, inner,
         multilinearEval (folded.take (2 ^ mu)) tail, claim⟩
     | next :: _ => do
-      let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-      VerifierProgram.readCommitment height width
+      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold)
       let high ← VerifierProgram.readScalars level.fold
       VerifierProgram.grindProofOfWork Whir.oodGrindingBits
       let oodPoint ← VerifierProgram.sampleChallenges mu
@@ -150,7 +149,7 @@ theorem verifyWhir_split (logN logInvRate : ℕ) (target : E) (eb : List E → E
 /-- The shape `commitStack` gives the stack's root: `(height, width)`. -/
 def stackShape (logN logInvRate : ℕ) : ℕ × ℕ :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => levelShape logN level (2 ^ level.fold)
+  | some (level :: _) => (levelHeight logN level, 2 ^ level.fold)
   | _ => (0, 0)
 
 /-- **`commitStack` commits the stack's shape**, when the configuration has a level. -/

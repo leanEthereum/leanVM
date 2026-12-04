@@ -1636,9 +1636,6 @@ theorem selArmsOk_cons {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HC
     (hs : selArmsOk pows sigOf f H (r + 1) as = true) : selArmsOk pows sigOf f H r (a :: as) = true := by
   simp [selArmsOk, h, hs]
 
-theorem selArmsOk_nil {pows : PowTree} {sigOf : FnId → HSig} {f : Fn} {H : HCert} {r : ℕ} :
-    selArmsOk pows sigOf f H r [] = true := rfl
-
 theorem getF_keysT : ∀ (l : List ℕ) (t : Trie Unit) {k : ℕ}, (getF (keysT l t) k).isSome = true →
     k ∈ l ∨ (getF t k).isSome = true
   | [], _, _, h => Or.inr h

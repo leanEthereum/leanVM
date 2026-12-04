@@ -222,12 +222,12 @@ impl AtS {
 mod tests {
     use super::*;
     use primitives::field::gf2_64::mul_wide;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn polynomials_take_their_values_at_s() {
-        let mut rng = Rng::new(41);
-        let s = rng.ext();
+        let mut rng = StdRng::seed_from_u64(41);
+        let s = rng.random();
         let at = AtS::new(s);
         let eval = |words: &[u64]| -> F128 {
             let powers = powers(s, 64 * words.len());
@@ -237,10 +237,10 @@ mod tests {
                 .sum()
         };
         for _ in 0..20 {
-            let w = rng.ext();
+            let w = rng.random();
             let p = at.poly(w).to_limbs();
             assert_eq!(eval(&p), w);
-            let product = rng.next_u64() >> 17;
+            let product = rng.random::<u64>() >> 17;
             let partial = [mul_wide(product, p[0]), mul_wide(product, p[1])];
             assert_eq!(at.eval(partial), w * eval(&[product]));
         }

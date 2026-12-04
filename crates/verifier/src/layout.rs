@@ -1,7 +1,7 @@
 //! The instruction tables, their bus flushes, and where every committed column sits in the stack.
 
 use crate::bytecode::Bytecode;
-use crate::field::{E, GEN, ONE, ZERO};
+use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
 use crate::keccak::KeccakShape;
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
@@ -36,18 +36,17 @@ impl Form {
     }
 
     pub fn evaluate(&self, column: &[E]) -> E {
-        E::sum(
-            self.terms
-                .iter()
-                .map(|(monomial, &c)| monomial.iter().fold(c, |acc, &index| acc * column[index])),
-        )
+        self.terms
+            .iter()
+            .map(|(monomial, &c)| monomial.iter().fold(c, |acc, &index| acc * column[index]))
+            .sum()
     }
 }
 
 impl Add for Form {
     type Output = Form;
     fn add(mut self, other: Form) -> Form {
-        self.add_scaled(&other, ONE);
+        self.add_scaled(&other, E::ONE);
         self
     }
 }
@@ -118,7 +117,7 @@ fn cols<const N: usize>(columns: &[&str], names: [&str; N]) -> [usize; N] {
 }
 
 pub fn gpow(index: u64) -> E {
-    GEN.pow(index)
+    E::GEN.pow(index)
 }
 
 pub fn constant(value: E) -> Form {
@@ -133,9 +132,12 @@ fn prod(a: usize, b: usize, exponent: u64) -> Form {
     Form::term(vec![a.min(b), a.max(b)], gpow(exponent))
 }
 
-pub const SEP_STATE: E = ONE;
-pub const SEP_MEM: E = GEN;
-pub const SEP_BYTECODE: E = E::new(4, 0); // GEN^2
+/// The VM state's domain separator, the first coordinate of its bus tuples: `g^0` (§sec:arith).
+pub const SEP_STATE: E = E::ONE;
+/// Memory's domain separator, the first coordinate of its bus tuples: `g^1` (§sec:arith).
+pub const SEP_MEM: E = E::GEN;
+/// Bytecode's domain separator, the first coordinate of its bus tuples: `g^2` (§sec:arith).
+pub const SEP_BYTECODE: E = E::new(4, 0);
 
 #[derive(Clone, Debug, Default)]
 pub struct Flushes {
@@ -184,7 +186,7 @@ impl Flushes {
 
     /// The cell's limbs are the named columns, a missing high one zero.
     fn memory_cols(&mut self, address: Form, count: usize, columns: &[usize]) {
-        let values = std::array::from_fn(|limb| columns.get(limb).map_or(constant(ZERO), |&column| col(column, 0)));
+        let values = std::array::from_fn(|limb| columns.get(limb).map_or(constant(E::ZERO), |&column| col(column, 0)));
         self.memory(address, count, &values);
     }
 }
@@ -200,7 +202,7 @@ pub struct Table {
 
 impl Table {
     pub fn n_constraints(&self) -> usize {
-        (self.constraints)(&vec![ZERO; self.width()]).len()
+        (self.constraints)(&vec![E::ZERO; self.width()]).len()
     }
 
     pub fn width(&self) -> usize {
@@ -221,7 +223,13 @@ fn flushes_arith(opcode: usize, multiply: bool) -> Flushes {
     let vb = cols(ARITH_COLUMNS, ["vb_0", "vb_1"]);
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let operands = vec![col(o_a, 0), col(o_b, 0), col(o_c, 0), constant(ZERO), constant(ZERO)];
+    let operands = vec![
+        col(o_a, 0),
+        col(o_b, 0),
+        col(o_c, 0),
+        constant(E::ZERO),
+        constant(E::ZERO),
+    ];
     flushes.bytecode(pc, cnt_bc, opcode, operands);
     flushes.memory_cols(prod(fp, o_a, 0), cnt_a, &va);
     flushes.memory_cols(prod(fp, o_b, 0), cnt_b, &vb);
@@ -241,7 +249,13 @@ fn flushes_set() -> Flushes {
     let k = cols(SET_COLUMNS, ["k_0", "k_1"]);
     let mut flushes = Flushes::default();
     flushes.state_step(pc, fp);
-    let operands = vec![col(o, 0), col(k[0], 0), col(k[1], 0), constant(ZERO), constant(ZERO)];
+    let operands = vec![
+        col(o, 0),
+        col(k[0], 0),
+        col(k[1], 0),
+        constant(E::ZERO),
+        constant(E::ZERO),
+    ];
     flushes.bytecode(pc, cnt_bc, OP_SET, operands);
     flushes.memory_cols(prod(fp, o, 0), cnt, &k);
     flushes
@@ -285,7 +299,13 @@ fn flushes_jump() -> Flushes {
         prod(b, dest, 0) + prod(b, pc, 1) + col(pc, 1),
         prod(b, frame, 0) + prod(b, fp, 0) + col(fp, 0),
     );
-    let operands = vec![col(o_c, 0), col(o_d, 0), col(o_f, 0), constant(ZERO), constant(ZERO)];
+    let operands = vec![
+        col(o_c, 0),
+        col(o_d, 0),
+        col(o_f, 0),
+        constant(E::ZERO),
+        constant(E::ZERO),
+    ];
     flushes.bytecode(pc, cnt_bc, OP_JUMP, operands);
     flushes.memory_cols(prod(fp, o_c, 0), cnt_c, &[cond]);
     flushes.memory_cols(prod(fp, o_d, 0), cnt_d, &[dest]);
@@ -295,7 +315,7 @@ fn flushes_jump() -> Flushes {
 
 fn jump_constraints(columns: &[E]) -> Vec<E> {
     let [condition, inverse, flag] = cols(JUMP_COLUMNS, ["v_cond", "w", "b"]).map(|index| columns[index]);
-    vec![flag + condition * inverse, condition * (flag + ONE)]
+    vec![flag + condition * inverse, condition * (flag + E::ONE)]
 }
 
 /// The lanes each of a sponge state's thirteen cells holds, `(lo, hi)`, in the even layout or the odd one, `None`
@@ -321,7 +341,7 @@ pub const fn keccak_cell_lanes(odd: bool) -> [(Option<usize>, Option<usize>); KE
 fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Option<usize>) -> Form {
     let (a, b) = (even.or(missing), odd.or(missing));
     if a == b {
-        return a.map_or(constant(ZERO), |a| col(a, 0));
+        return a.map_or(constant(E::ZERO), |a| col(a, 0));
     }
     Form::sum(
         [
@@ -449,7 +469,7 @@ fn keccak_columns() -> Vec<String> {
 pub fn tables() -> Vec<Table> {
     let table = |opcode, columns: Vec<String>, flushes, constraints| Table {
         opcode,
-        padding: vec![ZERO; columns.len()],
+        padding: vec![E::ZERO; columns.len()],
         columns,
         flushes,
         constraints,

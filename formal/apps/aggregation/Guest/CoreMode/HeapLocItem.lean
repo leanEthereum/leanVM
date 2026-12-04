@@ -299,9 +299,6 @@ theorem sideO_valW (h0 : B0 T) (hG : GoodE T S q) {r v o f : ℕ} (h : sideO T q
 
 /-! ## Witnesses -/
 
-theorem rows_R {r : ℕ} (h1 : r < T.nR) (h2 : live (lane T.R (5 * r + 4)) q = true) (hG : GoodAt T S q) :
-    (HFact.run (runOf T r)).Holds S.rd (S.W q) S.σ := hG.R r h1 h2
-
 /-- **A cell of a run** (`witItem`'s kinds 2, 3, 5, against a run row's lanes `rb`, `rS`, `rlo`, `rhi`): one of the
 run's cells. Kind 5's lower bound `J + 1` does not carry. -/
 theorem runIn (h0 : B0 T) (hp : prodsOk T = true) (hG : GoodAt T S q) {x k r2 c rb rS rlo rhi : ℕ}
@@ -676,7 +673,6 @@ theorem defR_hint (h0 : B0 T) (hG : GoodAt T S q) {x r1 c : ℕ} (h : defItem T 
   convert this using 1
   rw [one_mul, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add, ← addressOfIndex, limb0_mul_ofK]
   rfl
-
 
 /-! ## Dead arms and sources by an arm's selector -/
 

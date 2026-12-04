@@ -67,7 +67,6 @@ instance (q base folds leaf d cd mu nhs hbits fin : ℕ) :
     Decidable (LqSmall q base folds leaf d cd mu nhs hbits fin) := by
   unfold LqSmall; infer_instance
 
-set_option maxRecDepth 100000 in
 /-- **Every entry of `lqTable` is small**, by the kernel. -/
 theorem lqTable_small : ∀ e ∈ lqTable,
     LqSmall e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
@@ -89,7 +88,6 @@ theorem lqN_lt {fs : FnId → ℕ} {name : FnId} {q base folds leaf d cd mu nhs 
   have e5 := hfs (tailKey (oqLoopOf (lqOqN base folds leaf d cd mu nhs hbits fin)))
   omega
 
-set_option maxHeartbeats 800000 in
 /-- **A fresh copy of a queries' words**: the rounds, the high part, the positions, the window
 pointers and the windows, below `top ≤ 2^20`, where `level_queries` reads them. -/
 theorem lq_fresh {s : Oq} {cd q : ℕ} {rounds : List FoldRound} {hsv : List E} {qs : ℕ → ℕ}
@@ -189,7 +187,6 @@ theorem lq_fresh {s : Oq} {cd q : ℕ} {rounds : List FoldRound} {hsv : List E} 
       rw [← loadHolds_mul_gen_pow, ofK_addr_mul_gen_pow] at this
       exact this
 
-set_option maxHeartbeats 800000 in
 /-- **A words bound of `level_queries`' trees is at least `lqN`**, frames below `2^32`, from an
 instance's words. -/
 theorem lq_bound {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}

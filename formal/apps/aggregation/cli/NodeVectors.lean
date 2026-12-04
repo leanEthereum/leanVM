@@ -17,8 +17,8 @@ import GuestTests.Spec.NodeVectors
   statement's pin `expectedGuestIv` (`Guest/Statement/LeanVmGuest.lean`);
 * the DA root's membership challenge is the Rust's (`LeanVM.Da.membershipChallengeOf`).
 
-The other vectors are `#guard`s of `GuestTests.Spec.Node`. The exit code is `0` when every check
-passes.
+The other vectors are `#guard`s of `GuestTests.Protocol.Typed`'s section `LeanVMTests.Spec.Node`.
+The exit code is `0` when every check passes.
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Node LeanVM.Guest LeanVMTests Common

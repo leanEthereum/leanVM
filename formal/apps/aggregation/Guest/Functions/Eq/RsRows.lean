@@ -12,7 +12,7 @@ import Guest.Functions.Common.Family
 import Guest.ValRef
 import Guest.Data.ValNames.«rs_eq_rows__L»
 import Guest.Data.ValNames.«rs_eq_rows__L0»
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 

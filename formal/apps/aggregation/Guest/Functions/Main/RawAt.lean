@@ -344,7 +344,6 @@ theorem rawX_step (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ} 
   · rw [hext.apply (by omega)]; show gen ^ cv * gen ^ D.slot i = _; rw [← pow_add]
   · rw [hext.apply (by omega)]; exact h65
 
-set_option maxRecDepth 20000 in
 /-- **`main_loop2` loads from the caller's words**, from every counter below the count. -/
 theorem rawX_relIn (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb : ℕ} {Lin : Layout}
     (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {rd : Reader}
@@ -389,7 +388,6 @@ noncomputable def l4σ (rd : Reader) (j nrs Y cv X nrx tb bb s : ℕ) : Val :=
     gen ^ tb * (gen ^ s * gen ^ s * (gen ^ s * gen ^ s)), word 2 0, gen ^ j * word 2 0,
     gen ^ j * word 2 0 + gen ^ nrs, word 2 0, gen ^ j * word 2 0]
 
-set_option maxRecDepth 20000 in
 /-- **`main_loop3` loads from the caller's words**, from every counter below the count. -/
 theorem rawS_relIn (hc : Sig.SphincsCompleteSpecs)
     {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin)

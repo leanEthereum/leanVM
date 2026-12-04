@@ -278,7 +278,7 @@ theorem grindBits_grindP (bits : ℕ) (cs : Commits) :
     Follows (fun cs' _ _ ↦ cs' = cs) (Script.grindBits bits)
       (VerifierProgram.grindProofOfWork bits) cs := by
   by_cases h : bits = 0 <;>
-    simp [Follows, Script.grindBits, Script.grindS, VerifierProgram.grindProofOfWork, h]
+    simp [Follows, Script.grindBits, VerifierProgram.grindProofOfWork, h]
 
 /-- Passing a proof of work for a challenge outside `K`, then receiving it, meets checking the
 proof of work, then sampling the challenge. -/
@@ -308,6 +308,30 @@ theorem queryS_queryP {i : ℕ} {ps : List ℕ} {cs : Commits} {rows : List (Lis
 theorem ret_require {R : Commits → α → Unit → Prop} {a : α} {c : Prop} [Decidable c] {cs : Commits}
     (hc : c) (h : R cs a ()) : Follows R (Script.ret a) (VerifierProgram.require c) cs := by
   simp [VerifierProgram.require, hc, Follows, h]
+
+/-- A program that only samples and grinds, every result satisfying `Q`. -/
+def SamplesOnly {β : Type} (Q : β → Prop) : VerifierProgram β → Prop
+  | .ret b => Q b
+  | .sample k => ∀ c, SamplesOnly Q (k c)
+  | .grind _ k => SamplesOnly Q k
+  | _ => False
+
+theorem samplesOnly_bind {β γ : Type} {Q : β → Prop} {Q' : γ → Prop} {f : β → VerifierProgram γ}
+    (hf : ∀ b, Q b → SamplesOnly Q' (f b)) :
+    ∀ P : VerifierProgram β, SamplesOnly Q P → SamplesOnly Q' (P.bind f)
+  | .ret b, h => hf b h
+  | .sample k, h => fun c ↦ samplesOnly_bind hf (k c) (h c)
+  | .grind _ k, h => samplesOnly_bind hf k h
+  | .fail, h | .read _, h | .commit _ _ _, h | .query _ _ _, h => h.elim
+
+/-- **The script of a program that only samples and grinds follows it**, with its results. -/
+theorem follow_follows {β : Type} [Inhabited β] {Q : β → Prop} (cs : Commits) :
+    ∀ P : VerifierProgram β, SamplesOnly Q P →
+      Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ Q b) (Script.follow P) P cs
+  | .ret _, h => ⟨rfl, rfl, h⟩
+  | .sample k, h => fun c ↦ follow_follows cs (k c) (h c)
+  | .grind _ k, h => follow_follows cs k h
+  | .fail, h | .read _, h | .commit _ _ _, h | .query _ _ _, h => h.elim
 
 end Follows
 

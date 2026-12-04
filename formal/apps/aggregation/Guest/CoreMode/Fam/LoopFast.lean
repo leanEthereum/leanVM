@@ -91,6 +91,25 @@ theorem loopTailB_eq (fn : Fn) (endc : Option ℕ) : loopTailB fn endc = (loopTa
   · simp only [Option.isSome_none, Bool.eq_false_iff, ne_eq, Bool.and_eq_true, decide_eq_true_eq]
     tauto
 
+/-- **`loopTailB` over the body's defining atoms, listed once** (`defsOf`): each of its definitions is a walk of
+the body. -/
+noncomputable def loopTailK (fn : Fn) (endc : Option ℕ) : Bool :=
+  match last2 fn.body, fn.params with
+  | some (.callIf c g (i' :: rest), .ret []), p0 :: prest =>
+      decide (g = fn.id) && decide (rest = prest) &&
+      Exec.listSeq (defsOf fn.body) fun as ↦ isStepD as p0 i' &&
+        (match findDef c as with
+          | some (.add _ x y) => (isStepD as p0 x && isEndD as prest.head? endc y) ||
+              (isStepD as p0 y && isEndD as prest.head? endc x)
+          | _ => false)
+  | _, _ => false
+
+/-- The kernel's `loopTailK` says whether `loopTail` finds the loop's tail. -/
+theorem loopTailK_eq (fn : Fn) (endc : Option ℕ) : loopTailK fn endc = (loopTail fn endc).isSome := by
+  rw [← loopTailB_eq]
+  unfold loopTailK loopTailB
+  simp only [Exec.listSeq_eq, isStep_eq, isEnd_eq, defAtom_eq_findDef, Bool.and_assoc]
+
 /-- A function with a tail of the loop shape is a loop helper. -/
 theorem loop_of_loopTail {fn : Fn} {endc : Option ℕ} (h : (loopTail fn endc).isSome = true) : fn.loop = true := by
   unfold loopTail at h

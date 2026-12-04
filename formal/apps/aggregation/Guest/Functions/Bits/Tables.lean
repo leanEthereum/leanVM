@@ -13,9 +13,11 @@ import Guest.ValRef
 import Guest.LitRef
 import Guest.Data.Consts
 import Guest.Data.ValNames.«exponent_tables»
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
+public import Guest.Bridge.AlignDefs
+import Guest.Bridge.AlignRun
 
 /-!
 # `exponent_tables`
@@ -319,7 +321,7 @@ def etOff (t : ℕ) : ℕ :=
   if t < 34 then t else if t < 92 then t + 144 else if t < 236 then t - 58 else t
 
 /-- The word body position `t` writes, folded. -/
-def etWord (t : ℕ) : ℕ := if t < 236 then etWordsN.getD (etOff t) 0 else t - 236
+def etWord (t : ℕ) : ℕ := if t < 236 then Bridge.getR etWordsN (etOff t) 0 else t - 236
 
 /-- `g_squares[g^o] = w`, folded: the word at offset `etOff t`. -/
 def etBlk (t : ℕ) : List Stmt :=
@@ -341,7 +343,7 @@ theorem etOff_lt {t : ℕ} (ht : t < lit% expTabN) : etOff t < lit% expTabN := b
 
 /-- The word body position `t` writes is the honest word at its offset. -/
 theorem word_etWord (t : ℕ) : word (etWord t) 0 = expTabWord (etOff t) := by
-  rw [word_eOfNat, etWord, expTabWord]
+  rw [word_eOfNat, etWord, Bridge.getR_eq, expTabWord]
   by_cases a : t < 236
   · have e : etOff t < 236 := by simp only [etOff]; split_ifs <;> omega
     rw [ite_pos' a, ite_pos' e, expTableWords, List.getD_eq_getElem?_getD,

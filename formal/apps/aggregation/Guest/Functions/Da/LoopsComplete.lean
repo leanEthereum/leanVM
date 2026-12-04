@@ -72,7 +72,6 @@ theorem find_padL : coreProgram.find? fn_idx% «da_pad_loop0» = some (coreProgr
 
 /-! ## The blocks -/
 
-set_option maxRecDepth 20000 in
 /-- **A padding blob's root** (`da_pad_loop0`) at `roots·n_blob²·x²`. -/
 theorem padL_block {x N roots nb : E}
     (h0 : LoadHolds rd (roots * (nb * nb) * (x * x)) 0 (digestHalves daPadBlobDigest).1)

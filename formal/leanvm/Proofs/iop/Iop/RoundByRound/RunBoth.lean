@@ -197,7 +197,7 @@ theorem runBoth_grind (bits : ℕ) (h : List Ev) :
       some ((), (), h ++ Spec.grindEvs bits) := by
   by_cases hb : bits = 0
   · simp [VerifierProgram.grindProofOfWork, Script.grindBits, Spec.grindEvs, hb, runBoth]
-  · simp [VerifierProgram.grindProofOfWork, Script.grindBits, Script.grindS, Spec.grindEvs, hb,
+  · simp [VerifierProgram.grindProofOfWork, Script.grindBits, Spec.grindEvs, hb,
       runBoth]
 
 /-- **A scalar-only program beside its script**: where the interactive run of `p` against `S`

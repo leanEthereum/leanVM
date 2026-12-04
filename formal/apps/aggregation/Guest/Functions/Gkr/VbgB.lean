@@ -13,7 +13,7 @@ public import Guest.Functions.Tables.FlatLiftT
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_bus_gkr»
-public import Guest.Functions.Gkr.VbgBuf
+public import Guest.Functions.Gkr.VbgMem
 
 /-!
 # `verify_bus_gkr`'s callees, within their words

@@ -378,7 +378,7 @@ cfg_select! {
 
 #[cfg(test)]
 mod tests {
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     use super::*;
     use crate::basis::carry;
@@ -389,12 +389,12 @@ mod tests {
     /// The rows the per-position path builds: embeddings weighted by carry-less products, reduced.
     #[test]
     fn rows_match_the_carry_less_path() {
-        let mut rng = Rng::new(0x7AB1E);
-        let field = PowerField::new(rng.ext()).expect("a generator");
+        let mut rng = StdRng::seed_from_u64(0x7AB1E);
+        let field = PowerField::new(rng.random()).expect("a generator");
         // The fold weights: field elements in the power basis, by word.
-        let elems: Vec<Element> = (0..GROUP).map(|_| field.to_poly(rng.ext())).collect();
+        let elems: Vec<Element> = (0..GROUP).map(|_| field.to_poly(rng.random())).collect();
         let fold: [[u64; GROUP]; 2] = std::array::from_fn(|k| std::array::from_fn(|q| elems[q][k]));
-        let block: Vec<u64> = (0..BITS * BLOCK_WORDS).map(|_| rng.next_u64()).collect();
+        let block: Vec<u64> = (0..BITS * BLOCK_WORDS).map(|_| rng.random()).collect();
         let mut want = vec![0u64; 2 * 2 * BITS];
         let mut wide = vec![0u64; 2 * 3 * BITS];
         for j in 0..BITS {

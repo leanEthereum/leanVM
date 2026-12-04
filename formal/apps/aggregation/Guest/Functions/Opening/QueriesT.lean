@@ -171,14 +171,14 @@ def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
 /-- Block `k` of the leaf hash. -/
 def oqBlockT (s : Oq) (b pr kL k : ℕ) : List Stmt :=
   if k = 0 then
-    [.atom (.keccak (((List.range 9).map fun c ↦ .n (oqPk s b c)) ++
+    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (oqPk s b c)) ++
         [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
       ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) (Keccak.inLayout 0)
         (Keccak.outLayout s.B 0))]
   else
     ((List.range 9).map (oqXorT s b pr kL k)).flatten ⧺
-      [.atom (.keccak (((List.range 9).map fun c ↦ .n (oqIn s kL k c)) ++
-          ((List.range 4).map fun c ↦ .n (oqOut s kL (k - 1) (9 + c))))
+      [.atom (.keccak (((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++
+          ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))))
         ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) (Keccak.inLayout k)
           (Keccak.outLayout s.B k))]
 
@@ -218,9 +218,9 @@ def oqArmK (s : Oq) (ch i a : ℕ) : ℕ :=
 [n0, n1])` at `1`), the zero/padding run at `pr`. -/
 def oqStepT (pr ch l K n0 n1 : ℕ) (bit : Bool) : List Stmt :=
   [.atom (.const (.n K) (word (2 ^ 63) 0)),
-    .atom (.keccak ((if bit then [.n (ch + 2 * l), .n (ch + 2 * l + 1), .n n0, .n n1]
-        else [.n n0, .n n1, .n (ch + 2 * l), .n (ch + 2 * l + 1)]) ++
-      [.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n K, .n (pr + 1), .n (pr + 2), .n (pr + 3),
+    .atom (.keccak ((if bit then [V.n (ch + 2 * l), .n (ch + 2 * l + 1), .n n0, .n n1]
+        else [V.n n0, .n n1, .n (ch + 2 * l), .n (ch + 2 * l + 1)]) ++
+      [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n K, .n (pr + 1), .n (pr + 2), .n (pr + 3),
         .n (pr + 4)]) [.n (K + 1), .n (K + 2)] false false)]
 
 /-- The node before level `r` of arm `a` of window `i`. -/

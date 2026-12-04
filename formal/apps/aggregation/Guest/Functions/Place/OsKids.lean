@@ -10,7 +10,7 @@ module
 
 public import Guest.Memory.Uniform
 /-!
-# Callees in sequence (TRIAGE #36)
+# Callees in sequence
 
 * `os_kids_block`: calls each complete on the words `Lk` are `KidsFromIn` from any `b`, by one
   layout, claiming nothing.

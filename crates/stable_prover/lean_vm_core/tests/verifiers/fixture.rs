@@ -52,7 +52,8 @@ fn public_input(loop_steps: usize) -> [F128; 2] {
         .flat_map(|v| [v, 0])
         .flat_map(u64::to_le_bytes)
         .collect();
-    let digest: [F128; 2] = fiat_shamir::merkle::hash_to_scalars(&primitives::hash::hash(&message));
+    let (low, high) = verifier::Digest(primitives::hash::hash(&message)).halves();
+    let digest = [F128::from(low), F128::from(high)];
     let mut value = digest[0];
     let mut index = F128::ONE;
     let generator = F128::from(g_pow(1));

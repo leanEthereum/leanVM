@@ -10,6 +10,7 @@ public import Guest.Functions.Whir.FinishSplit
 public import Guest.Functions.Whir.ResLoop
 public import Guest.Functions.Whir.SqLoop
 public import Guest.Functions.Whir.RoundSound
+meta import Common.KernelRfl
 
 /-!
 # The body is flat
@@ -136,7 +137,9 @@ theorem osLevels_flat (c : OsCfg) : ∀ lvl lvs s, Flat (osLevels c lvl lvs s).1
   | _, [], _ => rfl
   | lvl, _ :: rest, _ => flat_append (osLevel_flat _ _ _ _) (osLevels_flat c (lvl + 1) rest _)
 
-theorem osHead_flat (c : OsCfg) : Flat (osHead c).1 := rfl
+theorem osHead_flat (c : OsCfg) : Flat (osHead c).1 := by
+  unfold Flat
+  kernel_rfl
 
 theorem osTailRounds_flat (tch : ℕ) : ∀ j n s, Flat (osTailRounds tch j n s).1
   | _, 0, _ => rfl

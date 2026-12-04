@@ -792,6 +792,7 @@ pub(crate) fn prove_balance(
 mod tests {
     use super::*;
     use crate::gkr::{Leaves, prove_products};
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// A level's four-tuple products cover every tuple, an incomplete last one padded with the identity, and a side
     /// with no leaves past its one identity leaf has the empty product, the identity, as its one tuple.
@@ -850,16 +851,10 @@ mod tests {
     /// leave the proof as it is.
     #[test]
     fn built_leaves_match_the_definition() {
-        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
-        let mut next = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed
-        };
-        let columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| F64(next())).collect()).collect();
+        let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15);
+        let columns: Vec<Vec<F64>> = (0..6).map(|_| (0..1 << 12).map(|_| rng.random()).collect()).collect();
         let cols: Vec<&[F64]> = columns.iter().map(Vec::as_slice).collect();
-        let bytecode: Vec<F64> = (0..1 << 11).map(|_| F64(next())).collect();
+        let bytecode: Vec<F64> = (0..1 << 11).map(|_| rng.random()).collect();
         let public = [bytecode.as_slice()];
         let block = |kappa: usize, rows: usize, coords: Vec<Coord>| Block { kappa, rows, coords };
         use Coord::*;
@@ -886,7 +881,7 @@ mod tests {
         ];
         let count = vec![block(12, 3001, vec![Col(1)]), block(11, 1 << 11, vec![Col(2)])];
         let lays = [&push, &pull, &count].map(|b| layout(b));
-        let w: Vec<F128> = (0..1 << BUS_BITS).map(|_| F128::new(next(), next())).collect();
+        let w: Vec<F128> = (0..1 << BUS_BITS).map(|_| rng.random()).collect();
         let count_w = count_weights();
         let beta = F128::new(27, 18);
         let sides = sides(

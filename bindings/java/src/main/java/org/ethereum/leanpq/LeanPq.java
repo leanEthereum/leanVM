@@ -20,6 +20,11 @@ public final class LeanPq {
         Native.setup(threads);
     }
 
+    /** When {@code on}, lower peak memory, slower proving. Off by default. */
+    public static void setLowMemory(boolean on) {
+        Native.setLowMemory(on);
+    }
+
     /** Proofs and signatures are compatible only between builds with the same protocol version. */
     public static int protocolVersion() {
         return Native.protocolVersion();

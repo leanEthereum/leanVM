@@ -242,7 +242,6 @@ theorem goodS_defs {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {s :
 def mOrcIdx : List ℕ := [0, 1, 2, 3, 4, 5, 6, 7, 26, 27, 46, 47, 48, 49, 50, 51, 52, 59, 61, 375,
   380, 381, 382, 393, 394, 395, 398, 405, 416, 419, 447, 448]
 
-set_option maxRecDepth 100000 in
 theorem mOrcIdx_defs : ∀ j ∈ mOrcIdx, ∃ s ∈ mOrcStmts, V.n j ∈ defsOf s := by decide +kernel
 
 end

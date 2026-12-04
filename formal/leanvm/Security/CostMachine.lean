@@ -45,14 +45,16 @@ namespace Cost.Machine
 /-- A number's 64-bit limbs, at least one. -/
 def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
 
+/-- The loop of `carryless`: `out` plus `a·x^i` for each set bit `i` of `b`, `a` shifted and `b`
+consumed a bit a step, at most `fuel` steps. -/
 def carrylessAux : (fuel a b out : ℕ) → ℕ
   | 0, _, _, out => out
   | fuel + 1, a, b, out =>
     if b = 0 then out
     else carrylessAux fuel (a <<< 1) (b >>> 1) (if b % 2 = 1 then out ^^^ a else out)
 
-/-- `carryless a b`: the product of two binary polynomials, bit `i` of a number the coefficient
-of `x^i`. -/
+/-- `carryless a b`: the product of two binary polynomials, bit `i` of a number the coefficient of
+`x^i`. -/
 def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
 
 /-- The operations on numbers: `+`, truncated `-`, `·`, `/` (by `0`: `0`), `and`, `xor`, the shifts,

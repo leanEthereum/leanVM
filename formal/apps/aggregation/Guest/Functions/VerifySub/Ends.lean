@@ -263,9 +263,8 @@ theorem endsAny_verifyKeccak (logSteps : ℕ) (inst output : List E) :
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   repeat' (first
     | with_reducible (refine (endsAny_readN (show 0 < kBits by decide)).bind fun _ ↦ ?_)
-    | with_reducible (refine endsAny_bind_right fun _ ↦ ?_)
-    | split)
-  all_goals ends
+    | with_reducible (refine endsAny_bind_right fun _ ↦ ?_))
+  ends
 
 theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     EndsAny (keccakPhaseClaims layout claims) := by

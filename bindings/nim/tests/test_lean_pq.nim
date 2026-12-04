@@ -252,6 +252,7 @@ suite "lean_pq":
     check leanPqProtocolVersion() >= 1
 
   test "setup keeps its thread count":
+    leanPqSetLowMemory(false)
     check:
       leanPqSetup(0).isOk()
       leanPqSetup(0).isOk()

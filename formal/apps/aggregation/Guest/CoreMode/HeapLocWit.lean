@@ -59,9 +59,6 @@ def ExObl (T : Tabs) (S : Sem) (q : ℕ) : Ex → Prop
 
 variable {g : G} {S : Sem} {q : ℕ}
 
-theorem exObl_srcEx (r lv : ℕ) (l : List (ℕ × ℕ × Bool)) : ExObl g.T S q (srcEx r lv l) := by
-  unfold srcEx; split <;> trivial
-
 theorem exObl_cellsEx {l : List CCell} {nx : Ex} (h : ExObl g.T S q (cellsEx l nx)) :
     (∀ cc ∈ l, S.W q (cc.addrW (vw S.σ))) ∧ ExObl g.T S q nx := by
   unfold cellsEx at h
@@ -654,7 +651,7 @@ theorem sigRun_valW (h0 : B0 g.T) (hE : GoodE g.T S q) {sl : ℕ → Option (ℕ
       (dec g.T (fld x 233 18446744073709551616)).valW (vw S.σ) = (idxC s'.hi).valW w ∧ ExObl g.T S q nx := by
   unfold sigRun at hs
   obtain ⟨hidx, hs⟩ := kif_none hs
-  simp only [Bool.and_eq_true] at hidx
+  simp only [sigIdxK_eq, Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd

@@ -3,6 +3,7 @@ import HashSignatures.StaticSwap
 import HashSignatures.AdvBudget
 import HashSignatures.CostCombinators
 import HashSignatures.SequenceFin
+import HashSignatures.LoopWalk
 
 /-! The hash-based signatures' shared base: their algorithms (`HashSignatures/Statement/HashSignatures.lean`) and the
 SUF-CMA game (`HashSignatures/Statement/SufCma.lean`), and the proofs leanXMSS, leanSPHINCS and the aggregation guest

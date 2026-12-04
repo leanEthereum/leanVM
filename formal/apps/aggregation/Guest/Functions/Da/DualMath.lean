@@ -75,11 +75,9 @@ def rowK (j : ℕ) : List K := (rowWords.getD j []).map K.ofBits
 def rowStep (previous : List K) : List K :=
   (previous.drop 1).map fun value ↦ value * (value + previous.headD 0)
 
-set_option maxRecDepth 10000 in
 theorem rowK_zero : rowK 0 = (List.range LeanDa.logM).map fun j ↦ K.ofBits (2 ^ j) := by
   decide +kernel
 
-set_option maxRecDepth 10000 in
 theorem rowK_step : ∀ j < 13, rowStep (rowK j) = rowK (j + 1) := by decide +kernel
 
 /-- **LeanDA's `subspaceRow` is `rowWords`.** -/
@@ -89,16 +87,13 @@ theorem subspaceRow_words : ∀ {j : ℕ}, j ≤ 13 → LeanDa.subspaceRow j = r
     rw [← rowK_step j (by omega), ← subspaceRow_words (j := j) (by omega)]
     rfl
 
-set_option maxRecDepth 10000 in
 /-- `omegaWords` times the row's head is the row: `Ŵ_j(e_(j+k)) · W_j(e_j) = W_j(e_(j+k))`. -/
 theorem omega_mul_head : ∀ j < 13, ∀ k < 14 - j,
     K.ofBits ((omegaWords.getD j []).getD k 0) * (rowK j).headD 0 = (rowK j).getD k 0 := by
   decide +kernel
 
-set_option maxRecDepth 10000 in
 theorem rowK_head_ne : ∀ j < 13, (rowK j).headD 0 ≠ 0 := by decide +kernel
 
-set_option maxRecDepth 10000 in
 theorem length_rowK : ∀ j < 14, (rowK j).length = 14 - j := by decide +kernel
 
 /-- **`Ŵ_j(e_(j+k))` is `omegaWords`' entry.** -/

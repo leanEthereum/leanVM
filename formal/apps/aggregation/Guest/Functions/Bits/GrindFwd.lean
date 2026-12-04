@@ -23,7 +23,7 @@ checks' complements and touched words being the only ones their relations allow.
 
 The proof is for `gcInlineOT b o off w tabs`, the expansion with its table reads at `off`, where
 the tables are a constant `tabs·g^off` folded into the reads (`gcInlineO_vals_of_good`, its blocks
-in `VerifySub/GrindOff`); `gcInlineT` is it at `off = 0`.
+in `VerifySub/Template`); `gcInlineT` is it at `off = 0`.
 -/
 
 namespace LeanVM.Guest.Functions

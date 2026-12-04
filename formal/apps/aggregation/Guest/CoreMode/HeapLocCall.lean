@@ -16,7 +16,7 @@ public import Guest.CoreMode.HeapLocDef
 The items of a position (`Path`) take entries of the statement's signature lists in order (`path_cur`, `CurSub`).
 What they expect next (`Ex`) is sound (`ExSem`): a guarantee run's row (`.rdef`, kind 21) is a run the call writes,
 once the factors of a product base (`.fac`) give its word. At a conditional call, the guard's sum (kind 25) is kept
-in the counters (`SumOk`). Elsewhere no guarantee run's row is expected (`path_noRdef`).
+in the counters (`SumOk`). Elsewhere no guarantee run's row is expected.
 -/
 
 namespace LeanVM.Guest.CoreMode.HLoc
@@ -239,7 +239,7 @@ theorem exSem_sigRun (h0 : B0 T) (hE : GoodE T S q) {sl : ℕ → Option (ℕ ×
     ExSem T S.σ P Pq e := by
   unfold sigRun at hs
   obtain ⟨hidx, hs⟩ := kif_none hs
-  simp only [Bool.and_eq_true] at hidx
+  simp only [sigIdxK_eq, Bool.and_eq_true] at hidx
   unfold dRun at hd
   simp only [natSeq_eq, Bool.and_eq_true, Bool.or_eq_true] at hd
   obtain ⟨⟨hb, hlo⟩, hhi⟩ := hd

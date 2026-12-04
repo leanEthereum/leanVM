@@ -130,34 +130,16 @@ theorem queryStepsOf_opened {α : Type} {Q : α → List ℕ → Prop} :
           · obtain ⟨phase', hp, h'⟩ := queryStepsOf_opened (k rows) hs _ (hir.2 rows) step h hR
             exact ⟨phase', List.mem_cons_of_mem _ hp, h'⟩
 
-/-- An opening the verifier accepts climbs to the root. -/
-theorem climbTo_of_openOne {root : Digest256} {height width q : ℕ} {o : Opening}
-    (h : Id.run (openOne (m := Id) keccakF1600 root height width q o) = true) :
-    Limits.climbTo (merkleLeafDigest o.leaf) q o.path = root := by
-  unfold openOne at h
-  split at h
-  · have h' : decide ((Limits.climbTo (merkleLeafDigest o.leaf) q o.path).toList = root.toList) =
-        true := h
-    exact Vector.toList_inj.mp (of_decide_eq_true h')
-  · cases h
-
-theorem openAll_climbs {root : Digest256} {height width : ℕ} :
-    ∀ (phase : List Opening) {x : List (List K) × List Opening},
-      openAll (m := Id) keccakF1600 root height width (phase.map Opening.leafIndex) phase = some x →
-      ∀ o ∈ phase, Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex o.path = root
-  | [], _, _, o, ho => absurd ho List.not_mem_nil
-  | o :: os, x, h, o', ho' => by
-    have h' : (if Id.run (openOne (m := Id) keccakF1600 root height width o.leafIndex o) = true then
-        (Id.run (openAll (m := Id) keccakF1600 root height width (os.map Opening.leafIndex) os)).map
-          (fun r ↦ (o.leaf :: r.1, r.2))
-        else none) = some x := h
-    split at h'
-    · rename_i hone
-      obtain ⟨y, hy, -⟩ := Option.map_eq_some_iff.mp h'
-      rcases List.mem_cons.mp ho' with rfl | ho'
-      · exact climbTo_of_openOne hone
-      · exact openAll_climbs os hy o' ho'
-    · cases h'
+/-- In `Id`, `allM` passes exactly when every element passes. -/
+private theorem allM_id_iff {α : Type} (p : α → Id Bool) :
+    ∀ l : List α, (l.allM p).run = true ↔ ∀ a ∈ l, (p a).run = true
+  | [] => by simp
+  | a :: l => by
+    rw [List.allM_cons, Id.run_bind]
+    have ih := allM_id_iff p l
+    by_cases h : (p a).run = true
+    · simp [h, ih]
+    · simp [h]
 
 /-- **An opened phase**: every path of the tree's height, the positions its openings', each opening
 climbing to the root. -/
@@ -166,15 +148,18 @@ theorem openPhase_climbs {root : Digest256} {height width : ℕ} {ps : List ℕ}
     (h : openPhase (m := Id) keccakF1600 root height width ps phase = some rows) :
     (∀ o ∈ phase, o.path.length = height) ∧ ps = phase.map Opening.leafIndex ∧
       ∀ o ∈ phase, Limits.climbTo (merkleLeafDigest o.leaf) o.leafIndex o.path = root := by
-  unfold openPhase at h
-  split_ifs at h with hc
-  refine ⟨fun o ho ↦ (hc.1 o ho).2, hc.2.symm, ?_⟩
-  rw [← hc.2] at h
-  generalize hx : openAll (m := Id) keccakF1600 root height width (phase.map Opening.leafIndex)
-    phase = r at h
-  cases r with
-  | none => cases h
-  | some x => exact openAll_climbs phase hx
+  have h' : (openPhase (m := Id) keccakF1600 root height width ps phase).run = some rows := h
+  unfold openPhase at h'
+  split_ifs at h' with hc
+  · rw [Id.run_bind] at h'
+    split at h'
+    · rename_i hall
+      refine ⟨fun o ho ↦ (hc.1 o ho).2, hc.2.symm, fun o ho ↦ ?_⟩
+      have ho' := (allM_id_iff _ phase).1 hall o ho
+      simp only [Id.run_bind, Id.run_pure, decide_eq_true_eq] at ho'
+      exact Vector.toList_inj.mp ho'
+    · simp at h'
+  · simp at h'
 
 /-! ## Climbs -/
 

@@ -12,7 +12,6 @@ namespace LeanVM.Guest.Functions.Da
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem dl_ok5 : dlEntryOk 5 = true := by decide +kernel
 
 end

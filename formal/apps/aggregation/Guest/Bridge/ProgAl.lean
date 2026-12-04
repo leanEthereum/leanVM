@@ -11,7 +11,7 @@ public import Guest.Bridge.ProgAlKeys
 public import Guest.BytecodeLevel.FrameAll
 public import Guest.BytecodeLevel.FnIdx
 public import Guest.BytecodeLevel.Cells
-public import Guest.CheckSplit
+public import Guest.TrieExact
 public import Guest.Exec
 public import Guest.JumpTable
 import all Guest.Data.Functions

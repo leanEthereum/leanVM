@@ -194,6 +194,7 @@ class LeanPqTest {
     void setupKeepsItsFirstThreadCount() {
         // 0, the count aggregating starts the prover with.
         LeanPq.setup(0);
+        LeanPq.setLowMemory(false);
         assertThrows(LeanPqException.class, () -> LeanPq.setup(1));
     }
 

@@ -152,7 +152,7 @@ private theorem find_keccakPi : ∀ p < 25,
   funext a rc
   apply Vector.ext
   intro j hj
-  simp only [Keccak.round]
+  simp only [Keccak.round, Keccak.linear]
   interval_cases j <;> simp only [Keccak.lane, Array.getD_eq_getD_getElem?, Vector.size_toArray,
     Fin.is_lt, getElem?_pos, Vector.getElem_toArray, Option.getD_some, Vector.getElem?_toArray,
     UInt64.xor_assoc, Vector.toArray_ofFn, keccakRho, List.getD_eq_getElem?_getD,

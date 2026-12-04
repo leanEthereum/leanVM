@@ -105,11 +105,9 @@ Guest/Functions/Main/MainPops.lean main
 Guest/Functions/Main/HintsX.lean main
 Guest/Functions/Main/Facts.lean main
 Guest/Functions/Main/Decode.lean main
-Guest/Functions/Main/Digests.lean main
 Guest/Functions/Main/Holders.lean main
 Guest/Functions/Main/Interface.lean main
 Guest/Functions/Main/Kids.lean main
-Guest/Functions/Main/Sound.lean main
 Guest/Functions/Main/SoundV.lean main
 Guest/Functions/Main/SoundVX.lean main
 Guest/Functions/Main/World.lean main

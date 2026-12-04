@@ -42,7 +42,6 @@ theorem l8A_atoms : AllAtoms l8A := by
   simp only [l8A, l8Body, List.take, List.mem_cons, List.not_mem_nil, or_false] at hs
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
-set_option maxRecDepth 10000 in
 /-- **`verify_bus_gkr_loop0`, completely.** -/
 theorem l8_complete {rd : Reader} {zeta row : E} {m : ℕ} (hm : 0 < m) (hmb : m < 2 ^ 62)
     {pt : List E} (hl : pt.length = m) (hr : ReadsAt rd row pt) (hz : ReadsAt rd zeta pt) :

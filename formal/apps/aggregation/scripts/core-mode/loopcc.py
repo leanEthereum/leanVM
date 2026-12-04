@@ -237,7 +237,7 @@ def emit(R, check):
             # runs of witnesses (`emitc.lwits`)
             text = text.replace('public import Guest.CoreMode.Defs\n',
                                 'public import Guest.CoreMode.Defs\npublic import Guest.CoreMode.WitOf\n', 1)
-        files[os.path.join(GENDLC, pack + '.lean')] = callc.noncomputable(text)
+        files[os.path.join(GENDLC, pack + '.lean')] = callc.noncomputable(callc.data_lit(text))
     # by groups of packs (`genfiles.pack_module`)
     files = genfiles.group_packs(files, GENDLC, 'CoreMode.GenDataLC', head,
                                  "The heap certificates of the packs' loop helpers with calls, their callees' heap signatures.")

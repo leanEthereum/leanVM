@@ -10,7 +10,7 @@ public import Guest.Functions.Sumcheck.Meaning
 public import Guest.Functions.Common.Run
 public import Guest.Functions.Common.Find
 import Guest.Functions.Common.Vc
-import Guest.KernelRfl
+import Common.KernelRfl
 
 /-!
 # `batch_sumcheck`

@@ -8,7 +8,6 @@
 
 module
 
-public import Guest.Functions.VerifySub.Honest.Regions
 public import Guest.Functions.VerifySub.Honest.TermC
 public import Guest.Functions.VerifySub.Honest.KFacts
 public import Guest.Functions.VerifySub.Honest.Vt

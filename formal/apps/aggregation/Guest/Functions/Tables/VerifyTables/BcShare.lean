@@ -79,7 +79,6 @@ theorem vt_list16 (w : List E) (hw : w.length = 16) :
   intro i h1 h2
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1]
 
-set_option maxRecDepth 10000 in
 /-- **The bytecode share.** -/
 theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E}
     (hwl : weights.length = 16) (hW : ReadsAt rd (σ (.n (val% «verify_tables» "fp_w"))) weights) (low : List E) :

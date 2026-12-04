@@ -601,10 +601,8 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : inst.le
     simp only [List.length_drop, keccakSegmentBits]
     have : log2Ceil keccakSegments = 1 := by decide
     omega
-  have h1 : 1 < keccakSegments := by decide
   have hr3 : roundReads 3 = 3 := rfl
   unfold verifyKeccak
-  simp only [h1, ↓reduceIte]
   refine Reads.seq (Reads.grindP _) (fun _ _ ↦
     Reads.seq (Reads.sampleN _) (fun segment hseg ↦
       Reads.seq
@@ -623,14 +621,13 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst output : List E) (hi : inst.le
       (fun claim _ ↦ Reads.seq (reads_keccakOpen logSteps _ 1 _ _) (fun r _ ↦
         Reads.seq Reads.readE (fun word _ ↦
             Reads.seq
-          (Reads.require (n := 0) _) (fun _ _ ↦ Reads.seq
-              (Reads.pure0 _)
-            (fun outputs _ ↦ Reads.seq (reads_sumcheck 3 _ _) (fun r2 _ ↦
+          (Reads.require (n := 0) _) (fun _ _ ↦
+            Reads.seq (reads_sumcheck 3 _ _) (fun r2 _ ↦
               Reads.seq (reads_keccakOpen logSteps _ 0 _ _) (fun r3 _ ↦
                 Reads.seq (Reads.readN kBits) (fun slices _ ↦
                   Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
                       trivial)
-                    (Nat.zero_le _)) ?_) ?_) ?_) (Nat.zero_le _)) (Nat.zero_le _)) ?_) ?_) ?_
+                    (Nat.zero_le _)) ?_) ?_) ?_) (Nat.zero_le _)) ?_) ?_) ?_
     all_goals simp only [keccakReads, keccakFirstClaim, List.length_range, List.length_replicate,
       hr3] at hlay ⊢
     all_goals omega

@@ -426,39 +426,6 @@ def streamWords (stream : List E) : List K :=
     simp only [streamWords, List.flatMap_cons, List.length_append] at ih ⊢
     rw [ih]; simp; ring
 
-private theorem ofLimbs_limbs (x : E) : E.ofLimbs (x.limb 0) (x.limb 1) = x :=
-  CompPoly.Extension.Ext.ext fun i ↦ by fin_cases i <;> rfl
-
-/-- The first element of a regrouped stream is its first two words. -/
-theorem streamOfWords_succ (length : ℕ) (a b : K) (words : List K) :
-    streamOfWords (length + 1) (a :: b :: words) =
-      E.ofLimbs a b :: streamOfWords length words := by
-  simp only [streamOfWords, List.range_succ_eq_map, List.map_cons, List.map_map]
-  refine congrArg₂ _ rfl (List.map_congr_left fun i _ ↦ ?_)
-  simp only [Function.comp_apply, List.getD_eq_getElem?_getD,
-    show 2 * (i + 1) = 2 * i + 2 by ring, List.getElem?_cons_succ]
-
-/-- Regrouping a stream's words gives the stream. -/
-theorem streamOfWords_streamWords :
-    ∀ stream : List E, streamOfWords stream.length (streamWords stream) = stream
-  | [] => rfl
-  | x :: stream => by
-    rw [streamWords, List.flatMap_cons, ← streamWords, List.length_cons, List.cons_append,
-      List.cons_append, List.nil_append, streamOfWords_succ,
-      streamOfWords_streamWords stream, ofLimbs_limbs]
-
-/-- The words of a stream regrouped from `2 * length` words are those words. -/
-theorem streamWords_streamOfWords :
-    ∀ (length : ℕ) {words : List K}, words.length = 2 * length →
-      streamWords (streamOfWords length words) = words
-  | 0, words, h => by simp_all [streamOfWords, streamWords]
-  | length + 1, a :: b :: words, h => by
-    rw [streamOfWords_succ, streamWords, List.flatMap_cons, ← streamWords,
-      streamWords_streamOfWords length (by simp at h; omega)]
-    rfl
-  | length + 1, [], h => by simp at h
-  | length + 1, [_], h => by simp at h; omega
-
 @[simp] theorem length_streamOfWords (length : ℕ) (words : List K) :
     (streamOfWords length words).length = length := by
   simp [streamOfWords]

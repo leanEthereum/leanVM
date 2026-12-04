@@ -40,6 +40,7 @@ theorem BodyRuns.size {xs : Array MachineValue} (pre : BodyPre L Hmax a D s dest
   have hlt := hA.array_lt fun x hx ↦ Nat.lt_of_not_le fun h ↦ pre.inv.fresh x h hx
   obtain ⟨-, hsz, -⟩ := hA.array_inv
   refine BodyRuns.regs pre (by decide) ?_ (hc.drop 1)
+  code_norm hc
   rstep hc 0 a [hp, hsz]
   refine RunsTo.stop ⟨by simp, fun x hx ↦ by step_simp [], ?_⟩
   step_simp [hp, hsz]
@@ -64,6 +65,7 @@ theorem BodyRuns.get {xs : Array MachineValue} {i : ℕ} {dv : MachineValue}
   have h1 := pre.inv.one
   refine BodyRuns.regs (R := rV) pre (by decide) ?_ (hc.drop 11)
   clear pre hA
+  code_norm hc
   rstep hc 0 a [hp, hsz]
   rstep hc 1 a [hp, hsz, hB]
   rstep hc 2 1 []
@@ -105,6 +107,7 @@ theorem BodyRuns.replicate {n : ℕ} {v : MachineValue} (pre : BodyPre L Hmax a 
   refine BodyRuns.alloc (X := rE) pre (by decide) (by decide) hroom ?_ (hc.drop 10)
   rw [hh] at hroom hheap hDlt
   simp only [hh]
+  code_norm hc
   rstep hc 0 a [hh, hA]
   rstep hc 1 a [hh, hA, h1]
   rstep hc 2 a [hh, hA, h1]
@@ -159,6 +162,7 @@ theorem BodyRuns.ofList {l : MachineValue} {xs : List MachineValue}
   have hP2' := hDlt _ hP2.1
   set n := xs.length with hn
   simp only [hh]
+  code_norm hc
   rstep hc 0 a [hh, h1]
   refine RunsTo.seq (ofList_loop (h₀ := h₀) (n := n) (H := Hmax) hc ha (by omega) hn.symm
     (fun x hx ↦ hDlt x hx) ⟨hP1.1, hP2.1⟩ (by step_simp [hP1.2]) (by step_simp [hP2.2])
@@ -292,6 +296,7 @@ theorem toListRun_exit {s : State} {p q h₀ n H c₀ : ℕ} {xs : Array Machine
   simp only [Nat.add_zero, List.drop_zero] at hS₁ hv₁
   have hrun : RunsTo Q s₁ (a + 2) fun s₂ ↦ s₂.pc = p + 18 ∧ s₂.m rHP = h₀ + 3 * n ∧
       s₂.m rP = s₁.m rP ∧ ∀ x, x ≠ rC → x ≠ rT → s₂.m x = s₁.m x := by
+    code_norm hc
     rstep hc 15 a [hpc₁, hS₁, hB₁]
     rstep hc 16 1 []
     rstep hc 17 1 [hS₁, hB₁, Nat.lt_irrefl]
@@ -377,6 +382,7 @@ theorem BodyRuns.toList {xs : Array MachineValue}
       (∀ x, x < rHP ∨ x = rFP ∨ (regEnd ≤ x ∧ x < h₀) → s₁.m x = s.m x) ∧
       ∀ x, Hmax < x → s₁.m x = s.m x := by
     clear pre hA
+    code_norm hc
     rstep hc 0 1 []
     rstep hc 1 a [hp, h1]
     rstep hc 2 a [hp, h1, hsz]

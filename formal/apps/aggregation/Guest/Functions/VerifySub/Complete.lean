@@ -9,7 +9,7 @@ module
 
 public import Guest.Functions.VerifySub.CLoads
 public import Guest.Functions.VerifySub.Honest.Fits
-public import Guest.Functions.VerifySub.Honest.Regions
+public import Guest.Functions.VerifySub.Honest.TermC
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 

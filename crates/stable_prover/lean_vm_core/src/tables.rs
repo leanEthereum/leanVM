@@ -923,9 +923,34 @@ const _: () = {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::leaf::coord_at;
     use primitives::field::powers;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
+    use verifier::layout::{BusBlock, build_layout};
+    use verifier::{Bytecode, E};
 
     const C: F128 = F128::new(0x0123_4567_89ab_cdef, 0xfeed_face_dead_beef);
+
+    /// Random rows each bus block is evaluated on, on top of the table's padding row.
+    const ROWS: usize = 4;
+
+    /// The verifier's copy of an `E` element.
+    fn to_e(v: F128) -> E {
+        let [c0, c1] = v.to_limbs();
+        E::new(c0, c1)
+    }
+
+    /// The verifier's push, pull and count blocks of the smallest execution of a one-instruction program, each over
+    /// its owner's local columns.
+    fn verifier_blocks() -> [Vec<BusBlock>; 3] {
+        // One `XOR` in the sixteen words of the least stacked bytecode: its opcode slot holds `g^OP_XOR`, every
+        // other slot zero.
+        let mut stacked = [0u64; 1 << verifier::layout::BUS_BITS];
+        stacked[3] = OP_XOR.0;
+        let bytecode = Bytecode::new(&stacked).expect("a one-instruction program");
+        let layout = build_layout(&bytecode, 1, &[1; N_TABLES]).expect("the least sizes are valid");
+        [layout.push, layout.pull, layout.count]
+    }
 
     /// One lane of the tower product, in the columns' own field.
     fn tower_lane(lane: usize, x: [F64; 2], y: [F64; 2]) -> F64 {
@@ -964,6 +989,84 @@ mod tests {
                 F128::ZERO,
                 "cond = {cond:?}"
             );
+        }
+    }
+
+    #[test]
+    fn flushes_match_the_verifier_layout() {
+        // Invariant: every table's push, pull and count blocks are the verifier's (`verifier::layout`), block by
+        // block and coordinate by coordinate, as polynomials in the table's local columns.
+        //
+        // Both sides are of degree at most two with coefficients in K: agreeing on a random K row pins them up to
+        // a `2/2^64` chance per coordinate.
+        // Values are compared rather than terms, since the verifier merges `g*x + x` into one monomial `(g + 1)*x`.
+        let blocks = verifier_blocks();
+        let mut rng = StdRng::seed_from_u64(0x51ab_1e5e_7ab1_e5e5);
+        for (t, table) in tables().iter().enumerate() {
+            let mut flushes = FlushBuilder::new();
+            table.flushes(&mut flushes);
+            let counts: Vec<Vec<Coord>> = table.count_columns().map(|c| vec![Col(c)]).collect();
+            let width = table.n_committed_columns();
+            // Fixture state: the padding row, then `ROWS` rows of uniform K values.
+            let rows: Vec<Vec<F64>> = std::iter::once(table.padding())
+                .chain((0..ROWS).map(|_| (0..width).map(|_| rng.random()).collect()))
+                .collect();
+            for ((side, ours), theirs) in ["push", "pull", "count"]
+                .into_iter()
+                .zip([&flushes.push, &flushes.pull, &counts])
+                .zip(&blocks)
+            {
+                let theirs: Vec<&Vec<_>> = theirs.iter().filter(|b| b.owner == t).map(|b| &b.coordinates).collect();
+                assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block count");
+                for (b, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
+                    assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block {b}'s arity");
+                    for row in &rows {
+                        let lifted: Vec<E> = row.iter().map(|&v| E::new(v.0, 0)).collect();
+                        for (i, (coord, form)) in ours.iter().zip(theirs).enumerate() {
+                            assert_eq!(
+                                E::new(coord_at(coord, row).0, 0),
+                                form.evaluate(&lifted),
+                                "table {t}: {side} block {b}, coordinate {i}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn padding_and_identities_match_the_verifier_tables() {
+        // Invariant: each table's padding row and identities are the verifier's.
+        //
+        // The identities are compared as the stable side folds them, `sum_i pows[i] * C_i`.
+        // They are evaluated on random E rows, as the table sumcheck evaluates the columns at a point in E.
+        let theirs = verifier::layout::tables();
+        assert_eq!(theirs.len(), N_TABLES, "the verifier's table count");
+        let mut rng = StdRng::seed_from_u64(0x1de7_7171_e5a7_0000);
+        for (t, (ours, theirs)) in tables().iter().zip(&theirs).enumerate() {
+            assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
+            let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0)).collect();
+            assert_eq!(padding, theirs.padding, "table {t}: padding row");
+            assert_eq!(
+                ours.n_constraints(),
+                theirs.n_constraints(),
+                "table {t}: identity count"
+            );
+            let pows: Vec<F128> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
+            for _ in 0..ROWS {
+                let row: Vec<F128> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
+                let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();
+                let folded = (theirs.constraints)(&lifted)
+                    .into_iter()
+                    .zip(&pows)
+                    .fold(E::new(0, 0), |acc, (c, &w)| acc + to_e(w) * c);
+                assert_eq!(
+                    to_e(ours.constraint(&pows).eval(&row, false)),
+                    folded,
+                    "table {t}: identities"
+                );
+            }
         }
     }
 }

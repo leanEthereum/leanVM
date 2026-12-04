@@ -67,39 +67,6 @@ theorem lt_two_pow_limbs (n : ℕ) : n < 2 ^ (64 * limbCount n) :=
 theorem limbs_mono {a b : ℕ} (h : a ≤ b) : limbCount a ≤ limbCount b :=
   (limbs_le_iff (one_le_limbs b)).2 (Nat.lt_of_le_of_lt h (lt_two_pow_limbs b))
 
-/-- Two limbs: from `2^64` to below `2^128`. -/
-theorem limbs_two {n : ℕ} (h : 2 ^ 64 ≤ n) (h' : n < 2 ^ 128) : limbCount n = 2 := by
-  have h2 := (limbs_le_iff (n := n) (L := 2) (by omega)).2 h'
-  have h1 : ¬ limbCount n ≤ 1 := fun e ↦ absurd ((limbs_le_iff (L := 1) le_rfl).1 e) (by omega)
-  omega
-
-theorem limbs_le_max_left {r a : ℕ} {b : ℕ} (h : r ≤ a) :
-    limbCount r ≤ max (limbCount a) (limbCount b) :=
-  Nat.le_trans (limbs_mono h) (Nat.le_max_left _ _)
-
-theorem limbs_le_mul_left {r a : ℕ} {b : ℕ} (h : r ≤ a) : limbCount r ≤ limbCount a * limbCount b :=
-  Nat.le_trans (limbs_mono h) (Nat.le_mul_of_pos_right _ (one_le_limbs b))
-
-theorem limbs_or_le (a b : ℕ) : limbCount (a ||| b) ≤ max (limbCount a) (limbCount b) := by
-  have hL : 1 ≤ max (limbCount a) (limbCount b) := Nat.le_trans (one_le_limbs a) (Nat.le_max_left _ _)
-  refine (limbs_le_iff hL).2 (Nat.or_lt_two_pow ?_ ?_)
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs a)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs b)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
-
-theorem limbs_xor_le (a b : ℕ) : limbCount (a ^^^ b) ≤ max (limbCount a) (limbCount b) := by
-  have hL : 1 ≤ max (limbCount a) (limbCount b) := Nat.le_trans (one_le_limbs a) (Nat.le_max_left _ _)
-  refine (limbs_le_iff hL).2 (Nat.xor_lt_two_pow ?_ ?_)
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs a)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_left _ _)))
-  · exact Nat.lt_of_lt_of_le (lt_two_pow_limbs b)
-      (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (Nat.le_max_right _ _)))
-
-theorem max_limbs_one (n : ℕ) : max (limbCount n) 1 = limbCount n := Nat.max_eq_left (one_le_limbs n)
-
-theorem max_one_limbs (n : ℕ) : max 1 (limbCount n) = limbCount n := Nat.max_eq_right (one_le_limbs n)
-
 /-- The primitive operations, on natural numbers and arrays. -/
 inductive PrimitiveOperation where
   /-- `and`, `or`, `xor`, the shifts, `+`, truncated `−`, `=`, `<`. -/
@@ -204,10 +171,6 @@ theorem Includes.get {P : MachineProgram} {l : List (ℕ × Term)} (h : Includes
 
 theorem Includes.mono {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
     (hl : ∀ p ∈ l', p ∈ l) : Includes P l' := fun p hp ↦ h p (hl p hp)
-
-theorem Includes.ofForall {P : MachineProgram} {l l' : List (ℕ × Term)} (h : Includes P l)
-    (hl : List.Forall (· ∈ l) l') : Includes P l' :=
-  h.mono fun _ hp ↦ List.forall_iff_forall_mem.1 hl _ hp
 
 /-- `Includes` of a sublist (the dependency lists are sorted by index: a callee's is a sublist of
 its caller's, proved by constructors alone). -/

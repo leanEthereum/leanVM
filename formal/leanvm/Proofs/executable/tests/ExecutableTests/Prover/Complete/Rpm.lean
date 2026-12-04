@@ -1,10 +1,10 @@
-import ZkvmTests.Protocol.EndToEnd.Complete.Rpm
+import ZkvmTests.Protocol.EndToEnd.Complete.Small
 import Executable.Prover.Complete.Rpm
 
 /-!
 # Adaptive completeness at an adversary that queries the permutation
 
-`LeanVM.adaptiveCompleteness_holds` at `oneQuery q` (`ZkvmTests.Protocol.EndToEnd.Complete.Rpm`),
+`LeanVM.adaptiveCompleteness_holds` at `oneQuery q` (`ZkvmTests.Protocol.EndToEnd.Complete.Small`),
 which queries `π` or `π⁻¹` once and chooses its rate from the answer, at `Q = 1`.
 -/
 

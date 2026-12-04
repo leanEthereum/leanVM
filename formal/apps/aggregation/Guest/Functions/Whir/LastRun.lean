@@ -15,7 +15,7 @@ public import Guest.Functions.Whir.TailRun
 
 `levelLast_run`: from a sponge with nothing waiting, the final lane `fold` read, the query nonce
 read and its grind passing, the positions sampled from its challenge, one phase of openings at
-the positions passing `openOne` and the final check, the closing rounds' words `pairs`:
+the positions passing `openOneWithHash` and the final check, the closing rounds' words `pairs`:
 `levelLast` returns the rotated point, the glued weight, the lane's low part at the tail
 challenges and the closing claim (`tailRun`).
 -/

@@ -146,16 +146,15 @@ theorem openPhaseWithHash_rows {H : Bytes → Option Digest256} {root : Digest25
     {ps : List ℕ} {phase : List Opening} {rows : List (List K)}
     (h : openPhaseWithHash (m := Option) H root height width ps phase = some (some rows)) :
     rows = phase.map (·.leaf) := by
-  unfold openPhaseWithHash at h
+  rw [openPhaseWithHash_eq_openAll] at h
   split_ifs at h with hc
   · rcases hr : openAllWithHash (m := Option) H root height width ps phase with _ | r
-    · rw [hr] at h; exact absurd h (by simp [bind])
+    · rw [hr] at h; simp at h
     · rw [hr] at h
-      change (match r with | some (rows, _) => some (some rows) | none => some none) = _ at h
       rcases r with _ | ⟨rows', rest⟩
       · simp at h
-      · simp only [Option.some.injEq] at h
-        rw [← h, openAllWithHash_rows ps phase hr]
+      · have hrows : rows' = rows := by simpa using h
+        rw [← hrows, openAllWithHash_rows ps phase hr]
         have hlen : phase.length = ps.length := by rw [← hc.2, List.length_map]
         rw [← hlen, List.take_length]
   · simp [pure] at h

@@ -9,6 +9,7 @@ module
 
 public import Guest.Emit.Win
 public import Guest.Emit.Complete.Hook
+public import Guest.Emit.HooksMap
 
 /-!
 # Completeness in windows
@@ -21,10 +22,11 @@ A long function's `emitOkK2CL` (`CplK.lean`) is one evaluation of the walk with 
   (`Grows`). So a walk on pairs from a state with output `o` and obligations `t` added, its companion's
   base with them too, is the walk without them, then `o`, `t` added to the state and to the companion's
   base (`walkLH_ap`, `walkSH_ap`, `walkAH_ap`).
-* **A window starts and ends where the companion's base is its state**: past a statement that does not
-  branch, whose hook counts up to the state after it (`CplK.hooks`). The windows are cut there, so each
-  window's companion is its counts, its named values and its verdict at the state the window starts from
-  (`WinEqC`).
+* **The hooks read the companion's base by its offset alone** (`spanAdd`): they respect `CS.norm`, which keeps
+  only the base's offset (`hooks_resp`), so two companions alike but for their bases at one offset walk to
+  companions alike but for their bases (`walkPH_norm`, by `Hooks.hom_post` and `walkPH_map`). A window is an
+  equation under `CS.norm` (`WinEqC`), and it starts from the companion of its counts, its named values and its
+  `pend` based at its state: past a `match`, whose companion is based at its last arm's join, as anywhere else.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -80,7 +82,25 @@ theorem walkCutsH_noCuts : ∀ (ss : List Core.Stmt) (i : ℕ) (p : St × C),
 
 end Prefix
 
+/-- **A prefix walk on `C₂`, projected, is the prefix walk on `C₁`.** -/
+theorem walkPH_map {C₁ C₂ : Type} {H₁ : Hooks C₁} {H₂ : Hooks C₂} {π : C₂ → C₁} (hm : Hooks.Hom H₁ H₂ π)
+    (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
+    ∀ (ss : List Core.Stmt) (p : St × C₂), mapP π (walkPH H₂ X cl fs np ss p) = walkPH H₁ X cl fs np ss (mapP π p)
+  | [], _ => rfl
+  | s :: ss, p => by
+    show mapP π (walkPH H₂ X cl fs np ss (walkSH H₂ X cl fs np s (chainOk s (forceS p.1), H₂.force p.2))) =
+      walkPH H₁ X cl fs np ss (walkSH H₁ X cl fs np s (chainOk s (forceS p.1), H₁.force (π p.2)))
+    rw [walkPH_map hm X cl fs np ss, walkSH_map hm X cl fs np s]
+    simp only [mapP, hm.force]
+
 namespace CplK
+
+/-- A state with `st`'s offset and nothing else: all the hooks read of a companion's base. -/
+def pcOnly (st : St) : St :=
+  { pc := st.pc, out := [], sites := [], sc := {}, tbl := [], may := 0, must := 0, bad := 0 }
+
+/-- **The companion as the hooks read it**: its base by its offset alone. -/
+def CS.norm (c : CS) : CS := ⟨c.cnt, pcOnly c.base, c.nm, c.ok, c.ac, c.pend⟩
 
 /-- The companion under output `o` and obligations `t` added before: its base's. -/
 def CS.ap (o : List EInstr) (t : List (ℕ × Imm)) (c : CS) : CS := ⟨c.cnt, c.base.app o t, c.nm, c.ok, c.ac, c.pend⟩
@@ -176,6 +196,12 @@ theorem nil_ap {st : St} (c : CS) (hb : Grows c.base st) : (H).nil (st.app o tb)
 theorem force_ap (c : CS) : (H).force (c.ap o tb) = ((H).force c).ap o tb := by
   show forceC (c.ap o tb) = (forceC c).ap o tb
   rw [forceC_eq, forceC_eq]
+
+/-- **The hooks read the companion's base by its offset alone.** -/
+theorem hooks_resp : (H).Resp CS.norm :=
+  ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl,
+    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl,
+    fun c ↦ by show CS.norm (forceC (CS.norm c)) = CS.norm (forceC c); rw [forceC_eq, forceC_eq]; rfl⟩
 
 end Hooks
 
@@ -352,12 +378,33 @@ theorem walkPH_ap : ∀ (ss : List Core.Stmt), ApW o tb (walkPH H X cl fs np ss)
     exact walkPH_ap ss _ _ (mono_walkSH X cl np q fs s (chainOk s st) c g0).1.base
 
 /-- `walkPH_ap` from a companion based at the state. -/
-theorem walkPH_ap₀ (ss : List Core.Stmt) (st : St) (k : C6) (nm : ℕ) (ok : Bool) :
-    walkPH H X cl fs np ss ((st.app o tb), (⟨k, st, nm, ok, [], 0⟩ : CS).ap o tb) =
-      pap o tb (walkPH H X cl fs np ss (st, ⟨k, st, nm, ok, [], 0⟩)) :=
-  walkPH_ap X loc np q fs o tb ss st ⟨k, st, nm, ok, [], 0⟩ (Grows.refl st)
+theorem walkPH_ap₀ (ss : List Core.Stmt) (st : St) (k : C6) (nm : ℕ) (ok : Bool) (p : ℕ) :
+    walkPH H X cl fs np ss ((st.app o tb), (⟨k, st, nm, ok, [], p⟩ : CS).ap o tb) =
+      pap o tb (walkPH H X cl fs np ss (st, ⟨k, st, nm, ok, [], p⟩)) :=
+  walkPH_ap X loc np q fs o tb ss st ⟨k, st, nm, ok, [], p⟩ (Grows.refl st)
 
 end Walk
+
+/-- **Walks from pairs alike under `CS.norm` end alike under it.** -/
+theorem walkPH_norm (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q) (fs : ℕ) (ss : List Core.Stmt) {p p' : St × CS}
+    (h : mapP CS.norm p = mapP CS.norm p') :
+    mapP CS.norm (walkPH (hooks X cl np q) X cl fs np ss p) = mapP CS.norm (walkPH (hooks X cl np q) X cl fs np ss p') := by
+  rw [walkPH_map (Hooks.hom_post (hooks_resp X cl np q)), walkPH_map (Hooks.hom_post (hooks_resp X cl np q)), h]
+
+/-- Pairs alike under `CS.norm` stay so under added output: it keeps a base's offset. -/
+theorem pap_norm (o : List EInstr) (t : List (ℕ × Imm)) {p p' : St × CS} (h : mapP CS.norm p = mapP CS.norm p') :
+    mapP CS.norm (pap o t p) = mapP CS.norm (pap o t p') := by
+  obtain ⟨st, c⟩ := p
+  obtain ⟨st', c'⟩ := p'
+  simp only [mapP, Prod.mk.injEq] at h
+  obtain ⟨rfl, h⟩ := h
+  exact congrArg (fun d ↦ ((st.app o t), d)) h
+
+/-- The verdict at a block's end reads the companion under `CS.norm`. -/
+theorem finalC_nil (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q) (P : BytecodeLevel.Plumb) (st : St) {c c' : CS}
+    (h : CS.norm c = CS.norm c') : finalC P ((hooks X cl np q).nil st c) = finalC P ((hooks X cl np q).nil st c') := by
+  have e := congrArg (fun d ↦ finalC P ((hooks X cl np q).nil st d)) h
+  exact e
 
 theorem pap_nil (p : St × CS) : pap [] [] p = p := by
   obtain ⟨st, c⟩ := p; simp only [pap, St.app_nil, CS.ap_nil]
@@ -390,32 +437,36 @@ end CplK
 
 /-! ## Windows on pairs -/
 
-/-- A window entry with its companion: the counts and the named values at its state. -/
-abbrev WinEC := WinE × C6 × ℕ
+/-- A window entry with its companion: the counts, the named values and the running `pend` at its state. -/
+abbrev WinEC := WinE × C6 × ℕ × ℕ
 
 /-- The sites of the windows from an entry on. -/
 def sitesOfC (ws : List WinEC) : List Site := sitesOf (ws.map (·.1))
 
+/-- The companion of counts `k`, named values `nm` and `pend` `p` based at `L`, the checks passing so far. -/
+abbrev cAt (L : St) (k : CplK.C6) (nm p : ℕ) : CplK.CS := ⟨k, L, nm, true, [], p⟩
+
 /-- **One window on pairs**: the walk of `b` with the completeness hooks, from `L` with its own sites `ch` before the
-rest `R` and the companion of counts `k` and named values `nm` based there, ends in `L'` with the rest `R`, its output
-`W` and its table obligations `T`, and the companion of counts `k'` and named values `nm'` based there, the checks
-passing. -/
-def WinEqC (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (b : List Core.Stmt) (L : St) (k : CplK.C6) (nm : ℕ)
-    (ch R : List Site) (L' : St) (k' : CplK.C6) (nm' : ℕ) (W : List EInstr) (T : List (ℕ × Imm)) : Prop :=
-  walkPH (CplK.hooks X cl np q) X cl fs np b (L.setSites (ch ++ R), ⟨k, L.setSites (ch ++ R), nm, true, [], 0⟩) =
-    ((L'.setSites R).app W T, ⟨k', (L'.setSites R).app W T, nm', true, [], 0⟩)
+rest `R` and the companion of counts `k`, named values `nm` and `pend` `p` based there, ends in `L'` with the rest
+`R`, its output `W` and its table obligations `T`, and, under `CS.norm`, the companion of counts `k'`, named values
+`nm'` and `pend` `p'` based there, the checks passing. -/
+def WinEqC (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (b : List Core.Stmt) (L : St) (k : CplK.C6)
+    (nm p : ℕ) (ch R : List Site) (L' : St) (k' : CplK.C6) (nm' p' : ℕ) (W : List EInstr) (T : List (ℕ × Imm)) :
+    Prop :=
+  mapP CplK.CS.norm (walkPH (CplK.hooks X cl np q) X cl fs np b (L.setSites (ch ++ R), cAt (L.setSites (ch ++ R)) k nm p)) =
+    mapP CplK.CS.norm ((L'.setSites R).app W T, cAt ((L'.setSites R).app W T) k' nm' p')
 
 /-- **Windows on pairs**: `WinsR`'s, each window's equation on pairs (`WinEqC`). -/
 def WinsRC (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (body : List Core.Stmt)
     (C : List (List OffsetInstruction)) : List WinEC → Prop
   | [] => True
   | [_] => True
-  | ((a, c, L, ch, W, T), k, nm) :: ((a', c', L', ch', W', T'), k', nm') :: rest =>
-      (WinEqC X cl fs np q (seg body a a') L k nm ch (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: rest)) L' k'
-          nm' W T ∧
+  | ((a, c, L, ch, W, T), k, nm, p) :: ((a', c', L', ch', W', T'), k', nm', p') :: rest =>
+      (WinEqC X cl fs np q (seg body a a') L k nm p ch (sitesOfC (((a', c', L', ch', W', T'), k', nm', p') :: rest))
+          L' k' nm' p' W T ∧
         (lockstepK X (Bridge.slice C c c') (revK W []) && tblOkK X jt T && Bridge.sliceOk C c c') = true ∧
           L'.out = [] ∧ L'.tbl = [] ∧ a ≤ a') ∧
-        WinsRC X jt cl fs np q body C (((a', c', L', ch', W', T'), k', nm') :: rest)
+        WinsRC X jt cl fs np q body C (((a', c', L', ch', W', T'), k', nm', p') :: rest)
 
 /-- Windows on pairs are windows. -/
 theorem winsR_of_winsRC (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (body : List Core.Stmt)
@@ -423,51 +474,55 @@ theorem winsR_of_winsRC (X : Ctx) (jt : Trie ℕ) (cl : Core.V → ℕ) (fs np :
       WinsR X jt cl fs np body C (ws.map (·.1))
   | [], _ => trivial
   | [_], _ => trivial
-  | ((a, c, L, ch, W, T), k, nm) :: ((a', c', L', ch', W', T'), k', nm') :: rest, ⟨⟨hw, hk, ho, ht, ha⟩, hr⟩ => by
+  | ((a, c, L, ch, W, T), k, nm, p) :: ((a', c', L', ch', W', T'), k', nm', p') :: rest, ⟨⟨hw, hk, ho, ht, ha⟩, hr⟩ => by
     refine ⟨⟨?_, hk, ho, ht, ha⟩, winsR_of_winsRC X jt cl fs np q body C _ hr⟩
     have h := congrArg Prod.fst hw
+    simp only [mapP] at h
     rw [walkPH_fst] at h
     exact h
 
 open CplK in
 /-- **The windows on pairs from an entry to the last**: from the entry's state with the sites of the windows from it on
 and its companion based there, under any earlier output and obligations, the walk on pairs of the body between their
-statement offsets ends in the last entry's state with its sites and its companion based there, the windows' outputs and
-obligations added. -/
+statement offsets ends, under `CS.norm`, in the last entry's state with its sites and its companion based there, the
+windows' outputs and obligations added. -/
 theorem winsRC_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q : Q) (body : List Core.Stmt)
     (C : List (List OffsetInstruction)) :
     ∀ (ws : List WinEC) (a : ℕ) (c : Bridge.PCut) (L : St) (ch : List Site) (W0 : List EInstr) (T0 : List (ℕ × Imm))
-      (k : C6) (nm : ℕ) (aE : ℕ) (cE : Bridge.PCut) (LE : St) (chE : List Site) (WE : List EInstr)
-      (TE : List (ℕ × Imm)) (kE : C6) (nmE : ℕ),
-      WinsRC X jt (cellOf loc) fs np q body C (((a, c, L, ch, W0, T0), k, nm) :: ws) →
-      (((a, c, L, ch, W0, T0), k, nm) :: ws).getLast? = some ((aE, cE, LE, chE, WE, TE), kE, nmE) → ∀ o t, ∃ W T,
-        walkPH (hooks X (cellOf loc) np q) X (cellOf loc) fs np (seg body a aE)
-            (pap o t (L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm) :: ws)),
-              ⟨k, L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm) :: ws)), nm, true, [], 0⟩)) =
-          pap (W ++ o) (T ++ t) (LE.setSites chE, ⟨kE, LE.setSites chE, nmE, true, [], 0⟩) ∧ a ≤ aE
-  | [], a, c, L, ch, W0, T0, k, nm, aE, cE, LE, chE, WE, TE, kE, nmE, _, hl, o, t => by
+      (k : C6) (nm p : ℕ) (aE : ℕ) (cE : Bridge.PCut) (LE : St) (chE : List Site) (WE : List EInstr)
+      (TE : List (ℕ × Imm)) (kE : C6) (nmE pE : ℕ),
+      WinsRC X jt (cellOf loc) fs np q body C (((a, c, L, ch, W0, T0), k, nm, p) :: ws) →
+      (((a, c, L, ch, W0, T0), k, nm, p) :: ws).getLast? = some ((aE, cE, LE, chE, WE, TE), kE, nmE, pE) → ∀ o t, ∃ W T,
+        mapP CS.norm (walkPH (hooks X (cellOf loc) np q) X (cellOf loc) fs np (seg body a aE)
+            (pap o t (L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm, p) :: ws)),
+              cAt (L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm, p) :: ws))) k nm p))) =
+          mapP CS.norm (pap (W ++ o) (T ++ t) (LE.setSites chE, cAt (LE.setSites chE) kE nmE pE)) ∧ a ≤ aE
+  | [], a, c, L, ch, W0, T0, k, nm, p, aE, cE, LE, chE, WE, TE, kE, nmE, pE, _, hl, o, t => by
     simp only [List.getLast?_singleton, Option.some.injEq, Prod.mk.injEq] at hl
-    obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩ := hl
+    obtain ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl⟩ := hl
     refine ⟨[], [], ?_, le_refl _⟩
     simp [seg, walkPH, sitesOfC, sitesOf]
-  | ((a', c', L', ch', W', T'), k', nm') :: ws, a, c, L, ch, W0, T0, k, nm, aE, cE, LE, chE, WE, TE, kE, nmE, h, hl,
-      o, t => by
+  | ((a', c', L', ch', W', T'), k', nm', p') :: ws, a, c, L, ch, W0, T0, k, nm, p, aE, cE, LE, chE, WE, TE, kE, nmE, pE,
+      h, hl, o, t => by
     obtain ⟨⟨hw, -, -, -, ha⟩, hrest⟩ := h
-    have hl' : (((a', c', L', ch', W', T'), k', nm') :: ws).getLast? = some ((aE, cE, LE, chE, WE, TE), kE, nmE) := by
+    have hl' : (((a', c', L', ch', W', T'), k', nm', p') :: ws).getLast? = some ((aE, cE, LE, chE, WE, TE), kE, nmE, pE) := by
       rw [List.getLast?_cons_cons] at hl; exact hl
     obtain ⟨W2, T2, h1, ha'⟩ :=
-      winsRC_spec X jt loc fs np q body C ws a' c' L' ch' W' T' k' nm' aE cE LE chE WE TE kE nmE hrest hl' [] []
-    rw [pap_nil, List.append_nil, List.append_nil] at h1
-    have hs : sitesOfC (((a, c, L, ch, W0, T0), k, nm) :: ((a', c', L', ch', W', T'), k', nm') :: ws) =
-        ch ++ sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws) := rfl
+      winsRC_spec X jt loc fs np q body C ws a' c' L' ch' W' T' k' nm' p' aE cE LE chE WE TE kE nmE pE hrest hl'
+        (W0 ++ o) (T0 ++ t)
+    have hs : sitesOfC (((a, c, L, ch, W0, T0), k, nm, p) :: ((a', c', L', ch', W', T'), k', nm', p') :: ws) =
+        ch ++ sitesOfC (((a', c', L', ch', W', T'), k', nm', p') :: ws) := rfl
+    -- the window's end, under `CS.norm`, is the next window's start with its output added
+    have hw' : mapP CS.norm (walkPH (hooks X (cellOf loc) np q) X (cellOf loc) fs np (seg body a a')
+        (L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm, p) :: ((a', c', L', ch', W', T'), k', nm', p') :: ws)),
+          cAt (L.setSites (sitesOfC (((a, c, L, ch, W0, T0), k, nm, p) :: ((a', c', L', ch', W', T'), k', nm', p') :: ws)))
+            k nm p)) =
+        mapP CS.norm (pap W0 T0 (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm', p') :: ws)),
+          cAt (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm', p') :: ws))) k' nm' p')) := by
+      rw [hs]; exact hw
     refine ⟨W2 ++ W0, T2 ++ T0, ?_, le_trans ha ha'⟩
-    rw [← seg_append body ha ha', walkPH_append, hs, pap_mk, walkPH_ap₀, hw,
-      show (((L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws))).app W0 T0,
-        (⟨k', (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws))).app W0 T0, nm', true, [], 0⟩ : CplK.CS)) :
-          St × CplK.CS) = pap W0 T0 (L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws)),
-            ⟨k', L'.setSites (sitesOfC (((a', c', L', ch', W', T'), k', nm') :: ws)), nm', true, [], 0⟩) from rfl,
-      pap_pap, pap_mk, walkPH_ap₀, h1, pap_pap,
-      List.append_assoc, List.append_assoc]
+    rw [← seg_append body ha ha', walkPH_append, pap_mk, walkPH_ap₀,
+      walkPH_norm X (cellOf loc) np q fs _ (pap_norm o t hw'), pap_pap, h1, List.append_assoc, List.append_assoc]
 
 open CplK in
 /-- **A pack's emitter and completeness check by windows on pairs** (`emitOkK2CL`, a function without cuts):
@@ -477,14 +532,15 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
     {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {P : BytecodeLevel.Plumb}
     {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)} {ch0 : List Site}
     {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinEC} {aE : ℕ} {LE : St} {chE : List Site}
-    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE : ℕ}
+    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE pE : ℕ}
     (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
     (hs : A.sites = sitesOfC (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
-      addN (qOf cf A P selfs acs) 0 cf.params) :: ws))
+      addN (qOf cf A P selfs acs) 0 cf.params, 0) :: ws))
     (hw : WinsRC X jt (cellOf T) A.fs cf.params.length (qOf cf A P selfs acs) cf.body C
-      (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params) :: ws))
-    (hl : (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params) ::
-      ws).getLast? = some ((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE))
+      (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params, 0) ::
+        ws))
+    (hl : (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params,
+      0) :: ws).getLast? = some ((aE, (C.length, 0), LE, chE, WE, TE), kE, nmE, pE))
     (ha : aE = cf.body.length)
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
     (hr : (BytecodeLevel.lastOkC cf.body && (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
@@ -494,16 +550,16 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
   simp only [Bool.and_eq_true] at hr
   obtain ⟨⟨⟨⟨⟨hlast, hfp⟩, hret⟩, har⟩, hent⟩, hpm⟩ := hr
   have hl0 : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
-      addN (qOf cf A P selfs acs) 0 cf.params) :: ws).map (·.1)).getLast? = some (aE, (C.length, 0), LE, chE, WE, TE) := by
+      addN (qOf cf A P selfs acs) 0 cf.params, 0) :: ws).map (·.1)).getLast? = some (aE, (C.length, 0), LE, chE, WE, TE) := by
     rw [List.getLast?_map, hl]; rfl
   have hfin := finalOk_of_winsR (fresh := true) hcode hs (winsR_of_winsRC _ _ _ _ _ _ _ _ _ hw) hl0 ha hE
     (by rw [hB]; rfl)
   obtain ⟨W, T', h1, -⟩ := winsRC_spec X jt T A.fs cf.params.length (qOf cf A P selfs acs) cf.body C ws 0 (0, 0) _ ch0 W0 T0
-    {} (addN (qOf cf A P selfs acs) 0 cf.params) aE _ LE chE WE TE kE nmE hw hl [] []
+    {} (addN (qOf cf A P selfs acs) 0 cf.params) 0 aE _ LE chE WE TE kE nmE pE hw hl [] []
   have hb : seg cf.body 0 aE = cf.body := by subst ha; simp [seg]
   rw [hb, pap_nil, List.append_nil, List.append_nil, ← hs, ← init_setSites] at h1
-  have hc0 : c0Of cf A X (qOf cf A P selfs acs) = ⟨{}, init cf.params.length X.main A.fp0 A.sites,
-      addN (qOf cf A P selfs acs) 0 cf.params, true, [], 0⟩ := rfl
+  have hc0 : c0Of cf A X (qOf cf A P selfs acs) =
+      cAt (init cf.params.length X.main A.fp0 A.sites) {} (addN (qOf cf A P selfs acs) 0 cf.params) 0 := rfl
   show (BytecodeLevel.lastOkC cf.body &&
     (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) && locOk T A.locs &&
     ((fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code true q.1.1 && finalC P q.1.2 && q.2)
@@ -512,8 +568,16 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
       retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T))) = true
   rw [hX, walkCutsH_noCuts]
   dsimp only
-  rw [walkLH_fst, hc0, walkLH_walkPH, h1]
-  simp only [pap, hlast, hfp, hT, hfin, hret, har, hent, Bool.and_true, Bool.true_and]
+  rw [walkLH_fst, hc0, walkLH_walkPH]
+  generalize walkPH (hooks X (cellOf T) cf.params.length (qOf cf A P selfs acs)) X (cellOf T) A.fs cf.params.length
+    cf.body (init cf.params.length X.main A.fp0 A.sites,
+      cAt (init cf.params.length X.main A.fp0 A.sites) {} (addN (qOf cf A P selfs acs) 0 cf.params) 0) = y at h1 ⊢
+  obtain ⟨st, c⟩ := y
+  simp only [mapP, pap, Prod.mk.injEq] at h1
+  obtain ⟨rfl, h2⟩ := h1
+  dsimp only
+  rw [finalC_nil X (cellOf T) cf.params.length (qOf cf A P selfs acs) P _ h2]
+  simp only [hlast, hfp, hT, hfin, hret, har, hent, Bool.and_true, Bool.true_and]
   show (true && C6.le (spanAdd ((LE.setSites chE).app W T') ((LE.setSites chE).app W T') kE) P.pmax) = true
   rw [spanAdd_self, hpm]
   rfl

@@ -58,7 +58,6 @@ theorem VkData.sizes_sum {D : VkData} (h : D.Ok) : D.sizes.sum = D.τ + 412 := b
 variable {cert : FnId → V → ℕ}
 
 open VkData in
-set_option maxRecDepth 20000 in
 
 end
 end LeanVM.Guest.Functions.VerifySub

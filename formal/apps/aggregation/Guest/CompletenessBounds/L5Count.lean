@@ -12,7 +12,7 @@ public import Guest.CoreRef
 public import Guest.CompletenessBounds.VsCount
 public import Guest.CompletenessBounds.Chain
 public import Guest.CompletenessBounds.Static
-public import Guest.Functions.Main.MainHonestBudget
+public import Guest.Functions.Main.MainHonestBudgetB
 public import Guest.CompletenessBounds.Instrs
 public import Guest.Count.VsMax
 public import Guest.AcceptableChild

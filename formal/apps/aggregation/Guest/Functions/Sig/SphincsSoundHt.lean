@@ -55,6 +55,26 @@ open Sphincs Sphincs.Verification
 
 /-! ## The statement's layer over cells -/
 
+/-- A counter whose encoding is a codeword recovers the leaf of its digits, over any permutation
+`π`: the kernel, checking it, has no permutation to evaluate. -/
+private theorem otsLeaf_of_valid_with (π : KeccakState → KeccakState) {P : PublicParameter}
+    {layer : Layer} {tree : TreeIndex} {lf : TreeLeafIndex} {msg : HashSig.Digest}
+    {ctr : EncodingCounter} {values : ChainIndex → HashSig.Digest} {d : HashSig.Digest}
+    (hd : Id.run (tweakableHash (m := Id) π P (.encoding layer tree lf)
+      (littleEndianBytes 16 msg ++ Sphincs.bigEndianBytes 4 ctr)) = d)
+    (hv : TargetSum.Valid (TargetSum.base2bDigits d)) :
+    Id.run (otsLeaf (m := Id) π P layer tree lf msg ctr values) =
+      some (Id.run do
+        let ends ← sequenceFin fun chainIndex =>
+          recoverChain (m := Id) π P layer tree lf chainIndex
+            (TargetSum.base2bDigits d chainIndex) (values chainIndex)
+        leafHash (m := Id) π P layer tree lf ends) := by
+  unfold otsLeaf encode
+  simp only [Id.run_bind, Id.run_pure] at hd ⊢
+  have hdec : TargetSum.decodeDigest d = some (TargetSum.base2bDigits d) := ite_eq_left hv
+  rw [hd, hdec]
+  rfl
+
 /-- **A counter whose encoding is a codeword recovers the leaf of its digits.** -/
 theorem otsLeaf_of_valid {P : PublicParameter} {layer : Layer} {tree : TreeIndex}
     {lf : TreeLeafIndex} {msg : HashSig.Digest} {ctr : EncodingCounter}
@@ -63,12 +83,8 @@ theorem otsLeaf_of_valid {P : PublicParameter} {layer : Layer} {tree : TreeIndex
       (littleEndianBytes 16 msg ++ Sphincs.bigEndianBytes 4 ctr)) = d)
     (hv : TargetSum.Valid (TargetSum.base2bDigits d)) :
     Id.run (otsLeaf (m := Id) keccakF1600 P layer tree lf msg ctr values) =
-      some (wotsLeafOf P layer tree lf d values) := by
-  unfold otsLeaf encode
-  simp only [Id.run_bind, Id.run_pure] at hd ⊢
-  have hdec : TargetSum.decodeDigest d = some (TargetSum.base2bDigits d) := ite_eq_left hv
-  rw [hd, hdec]
-  rfl
+      some (wotsLeafOf P layer tree lf d values) :=
+  otsLeaf_of_valid_with keccakF1600 hd hv
 
 /-- A path node's address cell is the statement's (type `TREE`, no key pair). -/
 theorem pathAdr_eq {h i : Nat} (hh : h < 256) (hi : i < 2 ^ 16) : pathAdr h i = adrsCell1 2 0 h i := by

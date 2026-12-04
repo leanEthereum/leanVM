@@ -337,8 +337,7 @@ theorem callsW_flatCalls_le {σ : Val} (W : Call → ℕ) (bnd : Stmt → ℕ) :
       refine ih.trans ?_
       rw [List.filter_cons]
       split <;> simp
-    · have hb : callB s = true := by
-        cases s <;> simp_all [callB, Stmt.callSF, Main.Stmt.callS]
+    · have hb : callB s = true := callB_of_callSF hs
       have := h s List.mem_cons_self tup hs
       simp only [List.filterMap_cons, hs, List.map_cons, List.sum_cons, List.filter_cons, hb,
         ↓reduceIte]

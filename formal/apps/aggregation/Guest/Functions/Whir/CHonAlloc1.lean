@@ -12,7 +12,6 @@ namespace LeanVM.Guest.Functions.Whir
 
 @[expose] public section
 
-set_option maxRecDepth 100000 in
 theorem bodySizes_all : ∀ m < 11, ∀ ri < 4, BodySizes (osCfgR m ri) := by decide +kernel
 
 end

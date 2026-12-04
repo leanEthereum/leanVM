@@ -13,7 +13,7 @@ import Guest.ValRef
 import Guest.Data.ValNames.«rs_eq_run»
 import Guest.Value.FieldBits
 import Iop.ToMathlib.List
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 
 /-!
@@ -347,14 +347,14 @@ theorem rs_eq_run_sound (rd : Reader) (args rets : List E)
   subst hp
   simp only [rsA, rsAlloc, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds,
     true_and] at h
-  obtain ⟨b0, h10, h11, h12, h13, b1, h14, h15, h16, h17, h18, b2, h19, h20, h21, h22, h23,
+  have ⟨b0, h10, h11, h12, h13, b1, h14, h15, h16, h17, h18, b2, h19, h20, h21, h22, h23,
     b3, h24, h25, h26, h27, b4, h28, h29, h30, h31, h32, b5, h33, h34, h35, h36, h37, h38, h39,
-    h40, h41, ha, -, -, -, -, -, -, -, -, h⟩ := h
+    h40, h41, ha, _, _, _, _, _, _, _, _, h⟩ := h
   rw [holdsList_append, rsInits, holdsList_range_flatten 64 rsInit rsInit_noRet] at h
   obtain ⟨hinit, h⟩ := h
   simp only [rsT, rsG, rsT0, rsD, List.cons_append, List.nil_append, Stmt.HoldsList,
     Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at h
-  obtain ⟨h42, h43, h44, hK, hcall, h45, h46, h47, h48, h49, h50, h51, h52, h53, h54,
+  have ⟨h42, h43, h44, hK, hcall, h45, h46, h47, h48, h49, h50, h51, h52, h53, h54,
     h55, h56, ⟨j, hj, hx, hdisp⟩, h58, hret⟩ := h
   have hbr : ∀ j < 3, σ (.n ((val% «rs_eq_run» "bits[0]") + j)) * σ (.n ((val% «rs_eq_run» "bits[0]") + j)) = σ (.n ((val% «rs_eq_run» "bits[0]") + j)) := by
     intro j hj; interval_cases j

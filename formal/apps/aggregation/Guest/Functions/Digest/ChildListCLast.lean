@@ -96,7 +96,6 @@ theorem isStSt_nil {stp : ℕ} {a : Atom} (h : isStSt [] stp a = true) : False :
     decide_eq_true_eq, List.length_nil, Nat.add_zero] at h
   omega
 
-set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 /-- **A frame of child claims' honest valuation** (a frame loop's block at `x = g^xj`), with
 where its loads read: the state's `13` words and the next state's at `chain · x^13`, a record's

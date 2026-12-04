@@ -107,6 +107,12 @@ theorem cs_not_loop {κ : ℕ} (hκ : κ < 31) {fn : Fn}
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   simp [Core.Fn.loop, hb, List.reverse_append]
 
+private theorem colKappaSrc_lt8 (c : ℕ) : Tables.colKappaSrc c < 8 := by
+  unfold Tables.colKappaSrc; split_ifs <;> omega
+
+private theorem colKappaAdj_lt64 (c : ℕ) : Tables.colKappaAdj c < 64 := by
+  unfold Tables.colKappaAdj; split_ifs <;> omega
+
 /-- **A selector block's dispatch**: its offset word, its selector `kb[src]·g^adj` naming an arm, and
 `sel_g = g_squares·g^34`. -/
 theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} {kret : List E → Prop}
@@ -115,7 +121,7 @@ theorem sel_args {C : CallRel} {rd : Reader} {σ : Val} {c : ℕ} {kret : List E
       σ (.n (selKap c).2.1) = σ (.n (kbV (Tables.colKappaSrc c))) * gen ^ Tables.colKappaAdj c ∧
       (∃ j < 31, σ (.n (selKap c).2.1) = ofK (addressOfIndex j)) ∧
       σ (.n ((selKap c).2.2 + 1)) = σ (.n (val% «check_opening_terminal» "g_squares")) * gen ^ 34 := by
-  have hadj : Tables.colKappaAdj c < 64 := by unfold Tables.colKappaAdj; split_ifs <;> omega
+  have hadj := colKappaAdj_lt64 c
   simp only [selBlockT, holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨loff, h⟩ := h
   obtain ⟨hkv, h⟩ := VerifySub.kapT_sound (src := Tables.colKappaSrc c) (r := selStart c + 1) (rest := [])
@@ -190,8 +196,8 @@ theorem csQ_step (hr : r.Ok) :
       have hKC := Tables.committedKappas_columnKappas lm hs hl
       have hKClen : KC.length = Tables.nCommittedCols := Tables.committedKappas_length _ hP.1
       -- the selector is `g` to the column's `κ`
-      have hsrc8 : Tables.colKappaSrc c' < 8 := by unfold Tables.colKappaSrc; split_ifs <;> omega
-      have hadj : Tables.colKappaAdj c' < 64 := by unfold Tables.colKappaAdj; split_ifs <;> omega
+      have hsrc8 := colKappaSrc_lt8 c'
+      have hadj := colKappaAdj_lt64 c'
       have hkb := VerifySub.kb_loads k0 k1 k2 k3 k4 k5 k6 k7 _ hsrc8
       have hkr := hkbR _ (by simp [hl]; omega)
       rw [VerifySub.kb_words hl hsrc8] at hkr

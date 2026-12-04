@@ -126,7 +126,8 @@ theorem PowTree.find_ok {t : PowTree} (ht : t.Ok) {k e : ℕ} (h : t.find k = so
   | leaf => exact absurd h (by simp [PowTree.find])
   | node k' e' l r ihl ihr =>
     have hf : (PowTree.node k' e' l r).find k =
-        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) := rfl
+        (bif k == k' then some e' else bif Nat.blt k k' then l.find k else r.find k) :=
+      PowTree.find_node ..
     rw [hf] at h
     simp only [Bool.cond_eq_ite, beq_iff_eq] at h
     split_ifs at h with h1 h2

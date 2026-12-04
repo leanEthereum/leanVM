@@ -92,9 +92,9 @@ class G:
             'Data.armMax (BytecodeLevel.xmssArmC) is not %s: rerun guest-cert' % self.C
         # The entry function's frame: its cells, then the jump table `__jump_tables` writes (one `SET` per slot).
         bc = open(os.path.join(lv, 'Guest', 'Data', 'Functions.lean'), encoding='utf-8').read()
-        self.jt_sets = int(re.search(r'⟨"__jump_tables", 0, (\d+),', bc).group(1))
+        self.jt_sets = int(re.search(r'CompiledFunction.mk "__jump_tables" 0 (\d+) ', bc).group(1))
         self.jt_base = self.fsz[1]
-        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*\.setConstant \(a (\d+)\) ',
+        first = re.search(r'def f0c0 : List LeanIsaInstruction := \[\s*LeanIsaInstruction\.setConstant \(a (\d+)\) ',
                           open(os.path.join(lv, 'Guest', 'Statement', 'Data', 'Bytecode00.lean'), encoding='utf-8').read())
         assert first and int(first.group(1)) == self.jt_base, \
             'the jump table does not start at the entry function\'s frame size'
@@ -212,7 +212,7 @@ def cmd_loops(g):
     assert all(f[0] or f[1] is None for f in facts), 'a function with an end but no loop flag'
     data = family.header('Guest.Memory.GuestLoops.Data',
                          'Each function of the guest\'s core IR\'s loop flag and end, by index.',
-                         'public import Guest.Memory.Static\n')
+                         'public import Guest.Memory.Static\npublic meta import Guest.DataLit\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('loopT', 'Bool × Option (Option ℕ)', [(i, f) for i, f in enumerate(facts) if f[0]], lit,
                              'The loop helpers\' loop flags and ends, by index.') + '\n'
@@ -236,7 +236,7 @@ def cmd_words(g):
     lit = writelean.lean_cert
     data = family.header('Guest.Memory.GuestWords.Data',
                          'The certificates counting words of the guest\'s core IR by index, and the frame sizes.',
-                         'public import Guest.Memory.Static\npublic import Guest.Renumber\n')
+                         'public import Guest.Memory.Static\npublic import Guest.Renumber\npublic meta import Guest.DataLit\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     data += family.tree_defs('wcertT', 'Cert', [(i, cert[g.fns[i]['name']]) for i in range(g.N) if g.fns[i]['name'] in cert],
                              lit, 'The certificates, by index.') + '\n'
@@ -313,7 +313,7 @@ def cmd_cnt(g):
     data = family.header('Guest.Memory.GuestCnt.Data',
                          'The certificates counting each opcode\'s instructions of the guest\'s core IR by index, a\n'
                          '  coordinate per opcode in `Opcode`\'s order, and the frames\' weights.',
-                         'public import Guest.Memory.StaticVec\npublic import Guest.Renumber\n')
+                         'public import Guest.Memory.StaticVec\npublic import Guest.Renumber\npublic meta import Guest.DataLit\n')
     data += '\nnamespace LeanVM.Guest.Data\n\nopen LeanVM.Guest.Memory\n\n@[expose] public section\n\n'
     items = [(i, g.fns[i]['name']) for i in range(g.N) if g.fns[i]['name'] in S]
     data += family.tree_defs('cntT', 'CertV × Vec', items,

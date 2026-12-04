@@ -210,14 +210,6 @@ theorem foldStepM_eq (n h : ℕ) : foldStepM n h = n * (2106 * h + 2506) + 308 :
   price_norm
   ring
 
-theorem sum_halves (w : ℕ) : ∀ K, sumTo (fun k ↦ w / 2 ^ (k + 1)) K + w / 2 ^ K ≤ w
-  | 0 => by simp [sumTo]
-  | K + 1 => by
-    have := sum_halves w K
-    have e : w / 2 ^ (K + 1) = w / 2 ^ K / 2 := by rw [Nat.div_div_eq_div_mul, Nat.pow_succ]
-    simp only [sumTo]
-    omega
-
 theorem foldsRevM_le (n w : ℕ) : ∀ K,
     foldsRevM n w K + n * 2106 * (w / 2 ^ K) ≤ n * (2106 * w + 4612 * K + 505) + 624 * K + 411
   | 0 => by

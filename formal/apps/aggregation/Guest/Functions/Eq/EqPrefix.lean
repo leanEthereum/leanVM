@@ -13,7 +13,7 @@ import Guest.ValRef
 import Guest.Data.ValNames.«eq_prefix_chain»
 import Guest.Data.ValNames.«eq_prefix_run__L»
 import Guest.Functions.Common.Vc
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 public import Guest.Data.NameStrings
 

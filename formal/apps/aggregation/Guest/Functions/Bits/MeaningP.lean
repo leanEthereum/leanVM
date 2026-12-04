@@ -12,7 +12,7 @@ public import Guest.ExpTables
 public import Guest.Data.NameStrings
 
 /-!
-# Bits, logs and the exponent: meanings (TRIAGE G #16-21)
+# Bits, logs and the exponent: meanings
 
 For each function of the guest (`guests/lean_ethereum.py`, G below) its
 meaning `Meaning…` on its argument and return words, and `…_SpecP P`, the statement that program
@@ -105,7 +105,7 @@ def log2_SpecP (P : Program) : Prop :=
   log2_ceil_in_the_exponent_SpecP P fn_idx% «log2_ceil_in_the_exponent__L0_L34» 0 ∧
     log2_ceil_in_the_exponent_SpecP P fn_idx% «log2_ceil_in_the_exponent__L16_L34» 16
 
-/-! ## `grind_check` (TRIAGE #21) -/
+/-! ## `grind_check` -/
 
 /-- The grinds the guest checks (`grind_check` is inlined at each). -/
 def grindBitsDeployed : List ℕ :=

@@ -80,7 +80,6 @@ theorem zsCells_get {z : E} {j : ℕ} (hj : j < 14) :
     (zsCells z)[j]'(by simp [zsCells]; exact hj) = zsVal z j := by
   simp [zsCells]
 
-set_option maxRecDepth 20000 in
 /-- **`da_vector`'s statements hold** on its valuation, `zs` and `above_top` holding their words. -/
 theorem vec_sholds {rd : Reader} (z bz r24 r26 r27 r28 : E)
     (hzv : ∀ j v, j < 14 → zsVal z j = v → LoadHolds rd bz j v)
@@ -98,7 +97,6 @@ theorem vec_sholds {rd : Reader} (z bz r24 r26 r27 r28 : E)
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-set_option maxRecDepth 20000 in
 /-- **`da_vector` is complete, placed, within `vecB fs SK`**, returning the powers, the top tree's
 run, the cell factors and the column offsets of `z`. -/
 theorem vec_completeAtB (hrf : Lift.RunsFit fs cert) {SK : FnId → ℕ}

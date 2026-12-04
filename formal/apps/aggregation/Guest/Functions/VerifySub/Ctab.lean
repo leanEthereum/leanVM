@@ -8,7 +8,7 @@
 module
 
 public import Guest.Functions.VerifySub.Front
-public import Guest.Functions.VerifySub.GrindOff
+public import Guest.Functions.VerifySub.Template
 public import Guest.Functions.Common.Run
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_sub»

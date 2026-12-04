@@ -10,7 +10,7 @@ import Zkvm.PcsBridge.OpeningIface
 # The scheme's bridge to the soundness assembly
 
 `openingIface D` fills `EndToEnd.Sound.OpeningIface` with the deployed opening, for every
-near-tuple decoder `D` (the deployed parameters' controls are `PcsTests.Whir.Params.Deployed`).
+near-tuple decoder `D` (the deployed parameters' controls are the `Params/Deployed` section of `PcsTests.Whir.Sound.Spec`).
 -/
 
 namespace LeanVMTests.Protocol.PcsBridge

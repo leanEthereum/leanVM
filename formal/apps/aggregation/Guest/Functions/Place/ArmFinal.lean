@@ -11,11 +11,10 @@ public import Guest.Functions.Place.ArmLift
 public import Guest.Functions.Place.LpProof
 public import Guest.Functions.Place.LqProof
 public import Guest.Functions.Place.LqBoundP
-public import Guest.Functions.Place.OsMeanB
 public import Guest.Functions.Whir.Sound
 public import Guest.Functions.Place.LpE
 public import Guest.Functions.Place.ArmNamedE
-public import Guest.Functions.Place.Ls
+public import Guest.Functions.Place.ArmKids
 public import Guest.Functions.Place.LsTable
 
 /-!
@@ -64,7 +63,6 @@ def NamesOk (m : ℕ) : Prop :=
 
 instance (m : ℕ) : Decidable (NamesOk m) := by unfold NamesOk; infer_instance
 
-set_option maxRecDepth 100000 in
 theorem namesOk_all : ∀ m < osArms, NamesOk m := by decide +kernel
 
 /-- A named callee or a `level_queries` specialization is no `level_positions`, `level_residual` or

@@ -84,7 +84,6 @@ theorem list_split_completeAtDTB (fs : FnId → ℕ) (cert : FnId → V → ℕ)
         exact absurd hA List.not_mem_nil)
       (list_split_complete' rd (hl.mono hκ) _ _ ⟨a, ha, b, hb, c, hc, rfl, rfl⟩)
 
-set_option maxRecDepth 20000 in
 /-- **`claim_list_chain` is complete, placed, by a tree of honest shape, within `chB`**: `0 < n < 136 · 2^20`
 claims' cells at `g^eP` among the caller's words, its chain buffer after its frame holding the states after each
 frame; it returns their digest's cells. -/
@@ -305,7 +304,6 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
     rw [hal]
     exact hown _ (by omega) (by omega)
 
-set_option maxRecDepth 20000 in
 /-- **`claim_list_digest` is complete, placed, by a tree of honest shape, within `clB`**: `n < 136 · 2^20` claims'
 cells at `g^eP` among the caller's words; it returns their digest's cells. -/
 theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Main.Layout}

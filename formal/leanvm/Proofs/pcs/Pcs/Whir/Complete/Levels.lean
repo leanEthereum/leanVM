@@ -33,7 +33,7 @@ theorem follows_foldRoundA (f w : Array E) (s : ℕ) (sv : WhirState) (cs : Comm
       (foldRoundA f w s) (foldRound sv) cs := by
   simp only [foldRoundA, foldRound, Script.grindBits, VerifierProgram.grindProofOfWork,
     Whir.foldGrindingBits, roundTableA, Script.bind_eq, VerifierProgram.bind_eq, Script.pure_eq,
-    VerifierProgram.pure_eq, Script.grindS, Script.sampleE, Script.sendList,
+    VerifierProgram.pure_eq, Script.sampleE, Script.sendList,
     VerifierProgram.readScalar, VerifierProgram.sampleChallenge, Script.bind, VerifierProgram.bind]
   intro α β
   exact ⟨rfl, α, β, _, _, _, _, rfl, rfl, rfl, rfl⟩
@@ -133,25 +133,29 @@ theorem follows_foldRoundsA {μ lf : ℕ} {B : List E → E} {κ P : ℕ} {rowOf
 
 /-! ## The queries -/
 
-/-- **The query positions**: the script receives the verifier's, each below `2^depth`. -/
-theorem follows_sampleQueriesS (depth : ℕ) (cs : Commits) : ∀ (fuel rem : ℕ),
-    Follows (fun cs' (a b : List ℕ) ↦ cs' = cs ∧ a = b ∧ ∀ q ∈ b, q < 2 ^ depth)
-      (sampleQueriesS depth fuel rem) (sampleQueriesAux depth fuel rem) cs
-  | 0, rem => by simp [sampleQueriesS, sampleQueriesAux, Follows]
+/-- The query sampler only samples, each position below `2^depth`. -/
+private theorem samplesOnly_sampleQueriesAux (depth : ℕ) : ∀ (fuel rem : ℕ),
+    Follows.SamplesOnly (fun b : List ℕ ↦ ∀ q ∈ b, q < 2 ^ depth)
+      (sampleQueriesAux depth fuel rem)
+  | 0, rem => by simp [sampleQueriesAux, Follows.SamplesOnly]
   | fuel + 1, rem => by
     by_cases h0 : rem = 0
-    · simp [sampleQueriesS, sampleQueriesAux, h0, Follows]
-    · simp only [sampleQueriesS, sampleQueriesAux, h0, ite_false, Script.bind_eq,
-        VerifierProgram.bind_eq, Script.pure_eq, VerifierProgram.pure_eq]
-      refine Follows.bind (fun cs₁ c c' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE cs)
-      obtain ⟨hcs, rfl⟩ := h
-      refine Follows.bind (fun cs₂ a b h ↦ ?_) _ _ _ (follows_sampleQueriesS depth cs₁ fuel _)
-      obtain ⟨hcs', rfl, hb⟩ := h
-      refine ⟨hcs'.trans hcs, rfl, fun q hq ↦ ?_⟩
+    · simp [sampleQueriesAux, h0, Follows.SamplesOnly]
+    · simp only [sampleQueriesAux, h0, ite_false, VerifierProgram.bind_eq,
+        VerifierProgram.pure_eq, VerifierProgram.sampleChallenge, VerifierProgram.bind]
+      intro c
+      refine Follows.samplesOnly_bind (fun b hb q hq ↦ ?_) _
+        (samplesOnly_sampleQueriesAux depth fuel _)
       rcases List.mem_append.mp hq with hq | hq
       · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hq
         exact Nat.mod_lt _ (Nat.two_pow_pos _)
       · exact hb q hq
+
+/-- **The query positions**: the script receives the verifier's, each below `2^depth`. -/
+theorem follows_sampleQueries (depth count : ℕ) (cs : Commits) :
+    Follows (fun cs' (a b : List ℕ) ↦ cs' = cs ∧ a = b ∧ ∀ q ∈ b, q < 2 ^ depth)
+      (Script.follow (sampleQueries depth count)) (sampleQueries depth count) cs :=
+  Follows.follow_follows cs _ (samplesOnly_sampleQueriesAux depth count count)
 
 /-! ## The tail sumcheck -/
 
@@ -162,8 +166,7 @@ entries, it ends at the challenges' point on the claim `w̃(r) g̃(r)`. -/
 theorem follows_tail (cs : Commits) : ∀ (n : ℕ) (w g : Array E), w.size = 2 ^ n → g.size = 2 ^ n →
     Follows (fun cs' _ (b : List E × E) ↦ cs' = cs ∧ b.1.length = n ∧
         b.2 = multilinearEval w.toList b.1 * multilinearEval g.toList b.1)
-      (sumcheckBy (fun st : Array E × Array E ↦ [roundC0A st.1 st.2, 0, roundC2A st.1 st.2])
-        (fun st r ↦ (foldPairsA r st.1, foldPairsA r st.2)) (List.replicate n none) (w, g))
+      (sumcheckBy prodRound prodFold (List.replicate n none) (w, g))
       (sumcheck (dot w.toList g.toList) 3 (List.replicate n none)) cs
   | 0, w, g, hw, hg => by
     have h1 : w.toList.length = 1 := by simp [hw]
@@ -175,7 +178,9 @@ theorem follows_tail (cs : Commits) : ∀ (n : ℕ) (w g : Array E), w.size = 2 
     rw [ha, hb]
     simp [dot, multilinearEval]
   | n + 1, w, g, hw, hg => by
-    simp only [List.replicate_succ, sumcheckBy, sumcheck, wire, roundGrind, Option.isSome_none,
+    simp only [List.replicate_succ, sumcheckBy]
+    rw [prodRound_eq w g (by rw [hw, hg])]
+    simp only [sumcheck, wire, roundGrind, Option.isSome_none,
       Bool.false_eq_true, ite_false, add_zero, List.length_cons,
       Nat.add_one_sub_one, grindingBits_two, Script.grindBits, ite_true, List.headD_cons,
       List.drop_succ_cons, List.drop_zero, sumcheckRoundPoly, VerifierProgram.grindProofOfWork,
@@ -186,9 +191,10 @@ theorem follows_tail (cs : Commits) : ∀ (n : ℕ) (w g : Array E), w.size = 2 
     have hW : w.toList.length = g.toList.length := by simp [hw, hg]
     have hE : Even w.toList.length := by simp [hw, pow_succ]
     have hpoly := polyEval_roundQuad c w.toList g.toList hW hE
-    simp only [roundQuad, ← roundC0A_eq, ← roundC2A_eq] at hpoly
+    simp only [roundQuad] at hpoly
     beta_reduce
     rw [hpoly, ← toList_foldPairsA, ← toList_foldPairsA]
+    simp only [prodFold]
     have hs : ∀ t : Array E, t.size = 2 ^ (n + 1) → (foldPairsA c t).size = 2 ^ n := fun t ht ↦ by
       simp [foldPairsA, ht, pow_succ]
     refine Follows.bind (fun cs₂ _ b h ↦ ?_) _ _ _
@@ -593,8 +599,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       obtain ⟨rfl, rfl⟩ := h
       refine Follows.bind (fun cs₃ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs₂)
       subst h
-      rw [sampleQueries]
-      refine Follows.bind (fun cs₄ _ queries h ↦ ?_) _ _ _ (follows_sampleQueriesS _ cs₃ _ _)
+      refine Follows.bind (fun cs₄ _ queries h ↦ ?_) _ _ _ (follows_sampleQueries _ _ cs₃)
       obtain ⟨rfl, rfl, hq⟩ := h
       refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP (hans _ hq))
       obtain ⟨rfl, -, rfl⟩ := h
@@ -635,7 +640,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
         rw [hp']; simp
     | cons next rest' =>
       dsimp only
-      simp only [levelShape]
+      simp only [levelHeight]
       obtain ⟨h1, h2, h28⟩ := ladderOK_cons hok
       have hok' : ladderOK κ (next :: rest') = true := by
         rw [ladderOK] at hok
@@ -668,8 +673,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       obtain ⟨rfl, rfl⟩ := h
       refine Follows.bind (fun cs₇ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ _)
       subst h
-      rw [sampleQueries]
-      refine Follows.bind (fun cs₈ queries queries' h ↦ ?_) _ _ _ (follows_sampleQueriesS _ _ _ _)
+      refine Follows.bind (fun cs₈ queries queries' h ↦ ?_) _ _ _ (follows_sampleQueries _ _ _)
       obtain ⟨rfl, rfl, hq⟩ := h
       refine Follows.bind (fun cs₁₀ lam lam' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
       obtain ⟨rfl, rfl⟩ := h

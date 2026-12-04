@@ -50,12 +50,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 noncomputable def valOf {κ : ℕ} (L : MemoryImage κ) (fp : K) (cell : Core.V → ℕ) : Core.Val :=
   fun v ↦ wd L fp (cell v)
 
-theorem valOf_cellOf {κ : ℕ} (L : MemoryImage κ) (fp : K) (loc : Trie ℕ) :
-    valOf L fp (cellOf loc) = val L fp loc := rfl
-
-theorem valOf_locs {κ : ℕ} (L : MemoryImage κ) (fp : K) (C : Cert) :
-    valOf L fp (fun v ↦ C.locs.getD v.idx 0) = valG L fp C := rfl
-
 /-! ## One instruction's effect on the words of its cells -/
 
 section Effects

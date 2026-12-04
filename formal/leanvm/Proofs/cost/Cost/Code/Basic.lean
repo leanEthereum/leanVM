@@ -11,7 +11,7 @@ public import Cost.Repr
 input and the output unchanged; one instruction at a time (`RunsTo.at`), a loop by induction on its
 remaining rounds (`Reaches.loop`). A primitive's own code runs from its operands in registers
 (`BodyPre`, `ArgsIn`), fetched from the environment (`fetchAll_spec`). The tactics the code's proofs
-step with (`rstep`, `price_tac`, `reg_omega`).
+step with (`code_norm`, `rstep`, `price_tac`, `reg_omega`).
 -/
 
 namespace Cost.Ram
@@ -185,6 +185,12 @@ macro "price_tac" : tactic => `(tactic| (try simp only [rZero, rOne, rHP, rFP, r
   | exact price_lt_le_left ‹_› (by omega)
   | exact price_lt_le_right ‹_› (by omega)
   | exact limbs_le_of ‹_› (by omega))
+
+/-- The code at `hc`, a primitive's body, written out as a list of instructions, so that each
+`rstep` reads its instruction off the list instead of unfolding the body's definition again. -/
+macro "code_norm " hc:ident : tactic => `(tactic|
+  simp only [primBodyI, binI, copyLoopI, jnzI, jmpI, addrI, copyI, fwdI, List.cons_append,
+    List.nil_append, List.append_assoc] at $hc:ident)
 
 /-- Runs instruction `k` of the code at `hc` at price `c`, with the given facts. -/
 syntax "rstep " term:max ppSpace term:max ppSpace term:max " [" Lean.Parser.Tactic.simpLemma,* "]" :

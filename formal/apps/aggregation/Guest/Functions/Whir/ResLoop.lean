@@ -38,10 +38,6 @@ def resStep (P H : E → E) (mu : E) (a : E × E) (p : E) : E × E := ((a.1 + P 
 /-- The two chains over the positions `ps` (`resStep`). -/
 def resFold (P H : E → E) (mu : E) (a : E × E) (ps : List E) : E × E := ps.foldl (resStep P H mu) a
 
-theorem resFold_append (P H : E → E) (mu : E) (a : E × E) (ps qs : List E) :
-    resFold P H mu a (ps ++ qs) = resFold P H mu (resFold P H mu a ps) qs := by
-  simp [resFold, List.foldl_append]
-
 /-- **A chain times `λ^n`**, `λ·μ = 1`, from `a`: `a + Σ_k λ^k d_k`. -/
 theorem chain_mul_pow {lam mu : E} (hlm : lam * mu = 1) (d : E → E) :
     ∀ (ps : List E) (a : E), lam ^ ps.length * ps.foldl (fun a p ↦ (a + d p) * mu) a =

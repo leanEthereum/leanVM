@@ -17,7 +17,7 @@ public import Guest.Functions.Tables.VerifyTablesComplete.FAir
 public import Guest.Functions.Tables.VerifyTables.AsmFinal
 import Guest.ValRef
 import Guest.Data.ValNames.«verify_tables»
-public import Guest.Functions.Tables.VerifyTables.SpecForms
+public import Guest.Functions.Tables.VerifyTables.SpecTotals
 public import Guest.Functions.Tables.VerifyTables.SpecPhase
 
 /-!

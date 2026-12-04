@@ -13,7 +13,7 @@ import Guest.Data.ValNames.«eq_prefix_run_rev__L»
 import Guest.Functions.Common.Vc
 import Guest.Functions.Common.Family
 import Guest.StmtsAppend
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 public import Guest.Data.NameStrings
 
 /-!

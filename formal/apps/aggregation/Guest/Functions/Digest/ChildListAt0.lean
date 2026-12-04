@@ -14,7 +14,7 @@ public import Guest.CompletenessBounds.Bounded
 public import Guest.Data.NameStrings
 import Guest.ValRef
 import Guest.Data.ValNames.«child_claim_list_any»
-meta import Guest.KernelRfl
+meta import Common.KernelRfl
 import Guest.StmtsAppend
 
 /-!

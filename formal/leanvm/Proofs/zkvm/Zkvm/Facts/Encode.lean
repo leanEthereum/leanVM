@@ -36,8 +36,6 @@ variable {α β : Type} [Encode α] [Encode β]
 
 @[simp] theorem encode_prod (a : α) (b : β) : encode (a, b) = encode a ++ encode b := rfl
 
-theorem encode_list (l : List α) : encode l = l.length :: l.flatMap encode := rfl
-
 theorem encode_fun {n : ℕ} (f : Fin n → α) : encode f = (List.ofFn f).flatMap encode := rfl
 
 /-! ## Numbers, words, vectors, options -/

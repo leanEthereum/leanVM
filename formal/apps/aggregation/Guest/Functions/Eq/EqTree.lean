@@ -13,7 +13,7 @@ import Guest.StmtsAppend
 public import Iop.Verifier.EqKernel
 
 /-!
-# `eqtree` (TRIAGE #23)
+# `eqtree`
 
 `eqtree(point_ptr, out, n)` writes `1 + r0`, `r0` at `out[0]`, `out[1]`, then for each coordinate
 `t = 1 .. n-1` doubles the previous level (the `2^t` words at `out[2^t - 2 ..]`) by `1 + r_t` and
