@@ -25,7 +25,10 @@ theorem sp_piece_14 : spPiece 14 = true :=
   spPiece_of (by kernel_rfl) (by decide +kernel)
 
 /-- No two values own one name. -/
-theorem sp_distinct : distinct spMap.ent 0 = true := by decide +kernel
+theorem sp_distinct : distinct spMap.ent 0 = true := by
+  -- the chunks joined by the recursor, not `List.flatten`'s structural recursion
+  rw [Map.ent, ← Core.flatR_eq]
+  decide +kernel
 
 /-- The parameters are the reference function's, owning their names. -/
 theorem sp_params : spMap.uses 0 Fn.«sp_wots».core.params = some spK0 ∧

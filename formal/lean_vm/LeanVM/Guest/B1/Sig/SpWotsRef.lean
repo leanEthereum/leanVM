@@ -68,7 +68,57 @@ inductive SpName where
   | st (b c : ℕ)
   /-- `leaf[0]`. -/
   | leaf
-  deriving DecidableEq
+
+/-- A name as numbers: its constructor and its fields. -/
+def SpName.key : SpName → ℕ × ℕ × ℕ
+  | .pp => (0, 0, 0)
+  | .a0 => (1, 0, 0)
+  | .a1 => (2, 0, 0)
+  | .encoding => (3, 0, 0)
+  | .powers s => (4, s, 0)
+  | .group p => (5, p, 0)
+  | .rc p j => (6, p, j)
+  | .start i k => (7, i, k)
+  | .walks o => (8, o, 0)
+  | .prod p => (9, p, 0)
+  | .enc p => (10, p, 0)
+  | .st b c => (11, b, c)
+  | .leaf => (12, 0, 0)
+
+/-- The name of a key. -/
+def SpName.ofKey : ℕ × ℕ × ℕ → SpName
+  | (0, _, _) => .pp
+  | (1, _, _) => .a0
+  | (2, _, _) => .a1
+  | (3, _, _) => .encoding
+  | (4, s, _) => .powers s
+  | (5, p, _) => .group p
+  | (6, p, j) => .rc p j
+  | (7, i, k) => .start i k
+  | (8, o, _) => .walks o
+  | (9, p, _) => .prod p
+  | (10, p, _) => .enc p
+  | (11, b, c) => .st b c
+  | _ => .leaf
+
+theorem SpName.ofKey_key (a : SpName) : SpName.ofKey a.key = a := by
+  cases a <;> rfl
+
+/-- Two names compared by their keys, by `Nat.beq`: the kernel's form of their equality. -/
+def SpName.eqb (a b : SpName) : Bool :=
+  Nat.beq a.key.1 b.key.1 && Nat.beq a.key.2.1 b.key.2.1 && Nat.beq a.key.2.2 b.key.2.2
+
+theorem SpName.eqb_iff (a b : SpName) : a.eqb b = true ↔ a = b := by
+  constructor
+  · intro h
+    simp only [SpName.eqb, Bool.and_eq_true] at h
+    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    rw [← SpName.ofKey_key a, ← SpName.ofKey_key b, Prod.ext (Nat.eq_of_beq_eq_true h1)
+      (Prod.ext (Nat.eq_of_beq_eq_true h2) (Nat.eq_of_beq_eq_true h3))]
+  · rintro rfl
+    simp only [SpName.eqb, Nat.beq_refl, Bool.and_self]
+
+instance : DecidableEq SpName := fun a b => decidable_of_iff _ (SpName.eqb_iff a b)
 
 instance : Coded SpName where
   code
