@@ -407,14 +407,21 @@ theorem splitOkF_eq {f : Fn} {H : HCert} {B : List Stmt} (h : B = f.body) : spli
   rw [splitOkF, splitOk, noGhostF_eq h, h]
   congr 1; congr 1; funext R; exact readsArmsF_eq rfl H 0 H.arms
 
-/-- **`preBody`** of a function whose body is `B`, its top-level atoms by the recursors. -/
+/-- No frame run cell at return holds whatever the atoms (`faOk` lists the body's runs first). -/
+theorem faOk_or (as : List Atom) (D : Trie Unit) (l : List (ℕ × ℕ)) : (l.isEmpty || faOk as D l) = faOk as D l := by
+  cases l
+  · rw [faOk, Exec.listSeq_eq]; rfl
+  · rfl
+
+/-- **`preBody`** of a function whose body is `B`, its top-level atoms by the recursors, none read when no frame run
+cell is guaranteed at return. -/
 def preBodyF (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (B : List Stmt) : Bool :=
-  paramsN f.params 0 && faOk (topAtomsR B) (dstKeys (topAtomsR B)) H.fas && H.arms.isEmpty &&
+  paramsN f.params 0 && (H.fas.isEmpty || faOk (topAtomsR B) (dstKeys (topAtomsR B)) H.fas) && H.arms.isEmpty &&
     H.sig.term.isEmpty && entryOk T n f.params.length H
 
 theorem preBodyF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h : B = f.body) :
     preBodyF T f H n B = preBody T f H n := by
-  rw [preBodyF, preBody, topAtomsR_eq, h]
+  rw [preBodyF, faOk_or, preBody, topAtomsR_eq, h]
 
 /-- Arm `r` of a split, its body `Bd` (`selD`): its reads in `R` read in its certificate (`readsArmsF`'s test), and its
 `preBodyF` against its tables `T` to its end `n`. -/
