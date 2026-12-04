@@ -127,6 +127,35 @@ Evidence (from `formal/rv64mc`):
 - With `b2-ts-apart`, all 20 runs halt with room where the Model fails nowhere: 20 failures, `stop halt2 room` (`run_fuzz_b2_ts_alias_mutation_b2-ts-apart_9751.log`).
 - `capture_b2.py --contracts table_sumcheck --flips 1 --seed 9752 --jobs 8` over the 36 input files: 72 runs, 21 calls, 0 failures, `Pre` failures 0 (`run_capture_b2_ts_apart_9752.log`): every real call meets the new conjuncts.
 
+### `verify_bus_balance`'s `Err` cuts drop the transcript's proof pointer (`FrE`, coordinator's decision)
+
+Found by the lead while writing part B3's `Err` exit, before any later part wrote one.
+
+Why the cuts were unusable: every `Err` cut (`ErrOut`, `ErrG`, `ErrG2`, `ErrL`) carried `ErrCommon.fr : Fr`, whose `proof` field says the transcript's proof pointer (`proofAddr m (R0 .x12)`) is the entry's. The transcript callees whose `Err` leads to these cuts (`GrindCheckC`, `NextScalarC`, `NextScalarsC`, `SumcheckC`) give `proofAddr` kept only on `Ok`. Their `Err` posts say nothing of the transcript, and their frames include it. So after a callee's `Err`, `Fr.proof` could not be derived. Parts B1 and B3 had passed around the gap by giving their `Err` continuations a conditional form (the cut given the pointer fact).
+
+The change is to the cuts only. No contract changes.
+- `Cut.lean` gains `structure FrE` (`sp`, `frame`, `saved`: `Fr` without `proof`) and `Fr.toFrE`. `ErrCommon.fr` is now `FrE`.
+- `ErrOut.lean`'s `ErrFree` and `Ret` (label 254, shared with `OkOut`'s part) also carry `FrE`. `ErrOut.toFree` no longer proves the pointer through the two slot stores.
+- `Common.lean` gains `Vx.frE_call` and `Vx.frE_step`, which are `fr_call` and `fr_step` without the pointer.
+- B3's `grind_call` and `bits_grind`, and B1's `lay_tail`, `front` and `front_grd`, now take plain `Err` continuations.
+
+Why nothing is lost:
+- No `Err` path reads the proof pointer. The `Err` cuts' live sets (`liveness.py --cuts`, rerun on the changed `Cut.lean`) hold the transcript's address at none of them: `x9`, the transcript's register, is dead at 186, 2078 and 2083, and at 2461, 2482 and 2603 it holds a size (`2^step`, the free size at 2468 and 2558, map section 6). Slot `0x148`, live at the `ErrL` labels, is the `Err` payload's discriminant (`ErrL.word` at 2603).
+- After the slot is written, the `Err` paths only free blocks: `ErrOut`'s six placement buffers (188 to 253), plus the GKR blocks on `ErrL`'s path. Then they run the epilogue. Each free reads only its own header in the frame and the allocator's static. `ErrOut.lean` builds with no use of the pointer: `ErrOut.toFree`'s pointer bullet was the only one, and it is deleted.
+- `VerifyBusBalancePost`'s `none` arm says nothing about the transcript (`live'.Perm live`, the tag, `ErrWordOk`). Its `Out` already allows transcript writes, and `FrE.frame` still bounds the write set.
+
+Evidence (from `formal/rv64mc`):
+- `lake build Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Front Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.ErrOut Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Weights` (which rebuilds `Cut`, `Common`, `Bits`): rc 0. The axiom guards of `bits_grind`, `front_grd` and `errOut` hold.
+- Twin: `bus_b2_cuts.py`'s `err_common` uses `fre_fields` (`fr_fields` without `proof`). The mutation `cut-errfr` expects `FrE.sp` one word off. Over the seven `Err` patches it gives 19 failures, all `<Cut>: sp`, at all seven `Err` cuts (`vbb-err-out`, `-g`, `-g2`, `-l-a` to `-l-d`), and every non-`Err` cut holds (`run_fuzz_b2_cuts_mutation_cut-errfr.log`).
+- `fuzz_b2_cuts.py --jobs 6 fibonacci-rate4.words`: 28 patches, 0 failures; every `Err` cut held as before (`run_fuzz_b2_cuts_fibonacci.log`).
+- `liveness.py --cuts` on the changed `Cut.lean` (command in `run_liveness_vbb.log`): `gaps: 0`, rc 0.
+
+What the statement reviews missed (all found while proving, each fixed by a coordinator decision above):
+- `EvaluatePre` with no bound on the bytecode's `len`.
+- `TableSumcheckPre` with no apartness of its inputs from the transcript.
+- The `Err` cuts' payload words. `ErrWordOk` was added to the `Post`, but the cuts at first did not carry the word the parts need to reach it.
+- `ErrCommon.fr`'s `proof` field, unreachable after a transcript callee's `Err` (this section).
+
 ## Proofs at the image
 
 Every image theorem below carries the axiom pin `propext, Classical.choice, Quot.sound` (`#guard_msgs in #print axioms`), and its module built with rc 0 on the commit named. Heartbeats are measured with `set_option Elab.async false in #count_heartbeats in` on a scratch copy; every executor-run declaration is under 1M.

@@ -445,6 +445,15 @@ def fr_fields(cap, s):
             ('proof', cap.peek(s.ta + 328) == s.q0)]
 
 
+def fre_fields(cap, s):
+    """`FrE`, the `Err` cuts' frame: `Fr` but the proof's address, which a callee's `Err` post does not keep
+    (`cut-errfr` expects the stack pointer one word off, failing every `Err` cut reached)."""
+    f = fr_fields(cap, s)[:3]
+    if cut_mut('errfr'):
+        f[0] = ('sp', cap.x[2] == s.sp + 8)
+    return f
+
+
 def vbuf(sz, ptr, cap_):
     return [] if cap_ == 0 else [(ptr, align_size(sz * cap_))]
 
@@ -933,12 +942,12 @@ def cut_vals(cap):
 
 # ---- the front's `Err` exits ----
 def err_common(cap, s):
-    """`ErrCommon`: the frame, the Model's failure without a panic, the allocator (`x26`), the layouts; their
+    """`ErrCommon`: the frame (`FrE`), the Model's failure without a panic, the allocator (`x26`), the layouts; their
     blocks."""
     x = cap.x
     lay, bl = layouts_fields(cap, s)
     model = s.R.fail is not None and s.R.fail[0] == 'err'
-    return fr_fields(cap, s) + [('model', model), ('alloc', x[26] == ALLOC)] + lay, bl
+    return fre_fields(cap, s) + [('model', model), ('alloc', x[26] == ALLOC)] + lay, bl
 
 
 def err_word(w):
@@ -1885,7 +1894,7 @@ CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cu
                  'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
                  'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',
                  'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw',
-                 'cut-iter', 'cut-layouts', 'cut-errword']
+                 'cut-iter', 'cut-layouts', 'cut-errword', 'cut-errfr']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-smp-a': (MOD, lab(269), cut_smp(269)), 'vbb-smp-b': (MOD, lab(380), cut_smp(380)),
         'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-smp-1': (MOD, lab(284), cut_smp(284)),

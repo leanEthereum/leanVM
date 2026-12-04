@@ -542,8 +542,7 @@ Model's `require`); `d = 0` (the precondition's positive depth) and `x15 ≥ 0` 
 theorem lay_tail (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {bL : List Hole}
     (h : Lay3 env l t bs live0 τ0 R0 m0 live regs m bL)
     (hk98 : ∀ regs' m', Bits env l t bs live0 τ0 R0 m0 live regs' m' bL → Run p i Q ret top rest m0 196 regs' m')
-    (hk186 : ∀ regs' m', (proofAddr m' (R0 .x12) = proofAddr m0 (R0 .x12) →
-      ErrOut env l t live0 R0 m0 τ0 live regs' m' bc bL) → Run p i Q ret top rest m0 372 regs' m') :
+    (hk186 : ∀ regs' m', ErrOut env l t live0 R0 m0 τ0 live regs' m' bc bL → Run p i Q ret top rest m0 372 regs' m') :
     Run p i Q ret top rest m0 98 regs m := by
   intro hcd
   have hp := V.hp
@@ -570,10 +569,10 @@ theorem lay_tail (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ
   all_goals rw [hdm'] at hc
   -- `d ≥ 64`: `Err` to `ErrOut`
   · have hge : ¬ busDepth l < 64 := by simp only [BitVec.le_def, BitVec.toNat_ofNat] at hc; omega
-    exact hk186 _ _ (fun _ => ⟨⟨{ h.fr with sp := (Tactic.rf_get_x2 ..).trans V.sp_eq.symm },
+    exact hk186 _ _ ⟨⟨⟨(Tactic.rf_get_x2 ..).trans V.sp_eq.symm, h.fr.frame, h.fr.saved⟩,
       ⟨req_none (P := busDepth l < 64) hge, fun hF => hge hF.1⟩, (Tactic.rf_get_x26 ..).trans (hA8.trans hAW.symm),
       h.layouts⟩, (Tactic.rf_get_x25 ..).trans h.res, Tactic.rf_get_x11 .., by rw [Tactic.rf_get_x10]; decide,
-      h.heap.mono hlv⟩) hcd
+      h.heap.mono hlv⟩ hcd
   -- `d = 0`: dead
   · have := congrArg BitVec.toNat hc
     simp only [BitVec.toNat_ofNat] at this
@@ -620,8 +619,8 @@ theorem front (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R
     (hB : BusLayoutC env p L.busLayout.idx nB) (hnB : 0x5d0 + nB ≤ need)
     (hk98 : ∀ regs' m' live' bL, Bits env l t bs live0 τ0 R0 m0 live' regs' m' bL →
       Run p i Q ret top rest m0 196 regs' m')
-    (hk186 : ∀ regs' m' live' bL, (proofAddr m' (R0 .x12) = proofAddr m0 (R0 .x12) →
-      ErrOut env l t live0 R0 m0 τ0 live' regs' m' bc bL) → Run p i Q ret top rest m0 372 regs' m') :
+    (hk186 : ∀ regs' m' live' bL, ErrOut env l t live0 R0 m0 τ0 live' regs' m' bc bL →
+      Run p i Q ret top rest m0 372 regs' m') :
     Run p i Q ret top rest m0 0 R0 m0 :=
   pro_run V fun _ _ h => call1 V hB hnB h fun _ _ _ _ h => call2 V hB hnB h fun _ _ _ _ h =>
     call3 V hB hnB h fun _ _ lv bL h => lay_tail V h (hk98 · · lv bL) (hk186 · · lv bL)
@@ -633,8 +632,8 @@ theorem front_grd (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 �
     (hG : GrindCheckC env p L.grindCheck.idx nG) (hnG : 0x5d0 + nG ≤ need)
     (hk71 : ∀ regs' m' live' bL tg, Grd env l t bs live0 R0 m0 τ0 live' regs' m' bL tg →
       Run p i Q ret top rest m0 142 regs' m')
-    (hk186 : ∀ regs' m' live' bL, (proofAddr m' (R0 .x12) = proofAddr m0 (R0 .x12) →
-      ErrOut env l t live0 R0 m0 τ0 live' regs' m' bc bL) → Run p i Q ret top rest m0 372 regs' m') :
+    (hk186 : ∀ regs' m' live' bL, ErrOut env l t live0 R0 m0 τ0 live' regs' m' bc bL →
+      Run p i Q ret top rest m0 372 regs' m') :
     Run p i Q ret top rest m0 0 R0 m0 :=
   front V hB hnB (fun _ _ lv bL h => bits_grind V hG hnG h (hk71 · · lv bL) (hk186 · · lv bL)) hk186
 

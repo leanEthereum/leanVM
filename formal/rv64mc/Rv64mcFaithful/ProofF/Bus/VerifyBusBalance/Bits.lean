@@ -6,9 +6,6 @@
   its two words' leading zeros), and `grind_check`: `Ok` to `Grd` (label 71), `Err` to `ErrOut` (label 186), its
   panic to the stop.
 
-  `GrindCheckC`'s `Err` post says nothing of the transcript and its frame holds the transcript's proof reference
-  (`0x148`), so `ErrOut`'s `Fr.proof` does not follow: the `Err` exit hands on `ErrOut` given that reference kept.
-
   ## Main definitions
 
   * `Bits`: the cut at label 98
@@ -161,13 +158,12 @@ theorem bits_val (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ
     decide +kernel
 
 set_option maxHeartbeats 400000 in
-/-- **Labels 181 to 185**: `grind_check`, `Ok` to `Grd`, `Err` to `ErrOut` (given the proof's reference kept). -/
+/-- **Labels 181 to 185**: `grind_check`, `Ok` to `Grd`, `Err` to `ErrOut`. -/
 theorem grind_call (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nG : Nat}
     (hG : GrindCheckC env p L.grindCheck.idx nG) (hnG : 0x5d0 + nG ≤ need) {bL : List Hole}
     (h : BitsCall env l t bs live0 τ0 R0 m0 live regs m bL)
     (hk71 : ∀ regs' m' tg, Grd env l t bs live0 R0 m0 τ0 live regs' m' bL tg → Run p i Q ret top rest m0 142 regs' m')
-    (hk186 : ∀ regs' m', (proofAddr m' (R0 .x12) = proofAddr m0 (R0 .x12) →
-      ErrOut env l t live0 R0 m0 τ0 live regs' m' bc bL) → Run p i Q ret top rest m0 372 regs' m') :
+    (hk186 : ∀ regs' m', ErrOut env l t live0 R0 m0 τ0 live regs' m' bc bL → Run p i Q ret top rest m0 372 regs' m') :
     Run p i Q ret top rest m0 362 regs m := by
   intro hcd
   have hp := V.hp
@@ -225,10 +221,10 @@ theorem grind_call (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 
   -- `Err`: to `ErrOut`
   · have hh := V.heap_call h.heap hf
     obtain ⟨τ, hτa, hτ⟩ := hh.budget
-    refine hk186 _ _ (fun hpa => ⟨⟨V.fr_call h.fr hf hsp ((Tactic.rf_get_x2 ..).trans V.sp_eq.symm)
-      (hpa.trans h.fr.proof.symm), grd_err h.lt (hbt ▸ hgg) (hbt ▸ hret1_16.2), (Tactic.rf_get_x26 ..).trans h.alloc,
+    refine hk186 _ _ ⟨⟨V.frE_call h.fr.toFrE hf hsp ((Tactic.rf_get_x2 ..).trans V.sp_eq.symm),
+      grd_err h.lt (hbt ▸ hgg) (hbt ▸ hret1_16.2), (Tactic.rf_get_x26 ..).trans h.alloc,
       V.layouts_call h.heap h.layouts hf hsp⟩, (Tactic.rf_get_x25 ..).trans h.res, Tactic.rf_get_x11 ..,
-      GrindCheckC.err_lt hret1_16.1, ⟨hh.perm, hh.allocator, ⟨τ, hτa, by omega⟩⟩⟩) (hret1_17.trans hcd)
+      GrindCheckC.err_lt hret1_16.1, ⟨hh.perm, hh.allocator, ⟨τ, hτa, by omega⟩⟩⟩ (hret1_17.trans hcd)
   · exact absurd hret1_16.1 hc
 
 /-- **Part B3** (labels 98 to 185): `bits_val`, then `grind_call`. -/
@@ -236,8 +232,7 @@ theorem bits_grind (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 
     (hG : GrindCheckC env p L.grindCheck.idx nG) (hnG : 0x5d0 + nG ≤ need) {bL : List Hole}
     (h : Bits env l t bs live0 τ0 R0 m0 live regs m bL)
     (hk71 : ∀ regs' m' tg, Grd env l t bs live0 R0 m0 τ0 live regs' m' bL tg → Run p i Q ret top rest m0 142 regs' m')
-    (hk186 : ∀ regs' m', (proofAddr m' (R0 .x12) = proofAddr m0 (R0 .x12) →
-      ErrOut env l t live0 R0 m0 τ0 live regs' m' bc bL) → Run p i Q ret top rest m0 372 regs' m') :
+    (hk186 : ∀ regs' m', ErrOut env l t live0 R0 m0 τ0 live regs' m' bc bL → Run p i Q ret top rest m0 372 regs' m') :
     Run p i Q ret top rest m0 196 regs m :=
   bits_val V h fun _ h' => grind_call V hG hnG h' hk71 hk186
 

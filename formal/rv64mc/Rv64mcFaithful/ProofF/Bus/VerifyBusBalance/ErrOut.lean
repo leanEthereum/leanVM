@@ -32,7 +32,7 @@ variable (env : EnvH) (l : Model.LayoutRust) (bc : Model.BytecodeRust) (t : Mode
 /-- **`Ret`, label 254** (the epilogue, from `ErrFree 6` and `OkOut`'s part): the frame, and the contract's heap
 post with its `Post` already holding of the memory. -/
 structure Ret : Prop where
-  fr : Fr env live0 R0 m0 regs m
+  fr : FrE env live0 R0 m0 regs m
   post : HeapPost env.alloc live0 [] τ0 (vbbP l bc) (VerifyBusBalancePost env l bc t bs live0 [] τ0 R0 m0 regs m) m
 
 /-- **The six placement `Vec`s' headers** in the frame, in the order labels 188 to 253 free them: count's framework
@@ -45,7 +45,7 @@ def plBuf (M : MachineState) (sp o : Word) : List Hole := vBuf 16 (M.getMem (sp 
 /-- **`ErrFree k`, label `188 + 11 k`**: the `Err` written into the slot, the first `k` placement buffers freed;
 each other header's capacity at most `2^60` (its `16 cap` bytes a word), its buffer in use. -/
 structure ErrFree (k : Nat) : Prop where
-  fr : Fr env live0 R0 m0 regs m
+  fr : FrE env live0 R0 m0 regs m
   model : (Model.verifyBusBalanceRust l bc).run t = none ∧ ¬ VerifyBusBalanceFail l bc t
   alloc : regs .x26 = allocW env
   tag : m.getMem (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.tagOffset) =
@@ -173,7 +173,7 @@ theorem ErrFree.free (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live
       (M.setMem A v).getMem (spOf R0 + o' + 8#64) = m.getMem (spOf R0 + o' + 8#64) := fun o' ho' => by
     have := hdr_toNat V (List.mem_of_mem_drop ho')
     exact ⟨hkeep _ (by omega), hkeep _ (by omega)⟩
-  refine ⟨V.fr_step h.fr hfA hl hsp hx2, h.model, hx26, ?_, ?_, fun o' ho' => ?_, ?_⟩
+  refine ⟨V.frE_step h.fr hfA hl hsp hx2, h.model, hx26, ?_, ?_, fun o' ho' => ?_, ?_⟩
   · rw [hres _ (by simp) (by simp)]; exact h.tag
   · unfold ErrWordOk
     have e : (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.ResultBusResult.Err.f0).toNat =
@@ -352,15 +352,10 @@ theorem ErrOut.toFree (V : Vx env p i L need Q ret top rest l bc t bs bl bbs liv
     have := hdr_toNat V ho
     have := freeOffs_le ho
     exact ⟨hkf _ (by omega) (by omega), hkf _ (by omega) (by omega)⟩
-  refine ⟨⟨hx2, ?_, ?_, ?_⟩, h.common.model, hx26, ?_, ?_, fun o ho => ?_, ?_⟩
+  refine ⟨⟨hx2, ?_, ?_⟩, h.common.model, hx26, ?_, ?_, fun o ho => ?_, ?_⟩
   · have hb : GenF.Layouts.ResultBusResult.byteSize = 120 := rfl
     exact frameW_res (frameW_res h.common.fr.frame (Nat.le_refl _) (by omega)) (by omega) (by omega)
   · exact Saved.keep' h.common.fr.saved (by have := V.win.top_le; omega) fun a h1 h2 => hkf a (by omega) (by omega)
-  · unfold proofAddr
-    have hb : GenF.Layouts.ResultBusResult.byteSize = 120 := rfl
-    rw [MachineState.getMem_setMem_ne (V.res_proof (by omega) (by omega)).symm,
-      MachineState.getMem_setMem_ne (V.res_proof (Nat.le_refl _) (by omega)).symm]
-    exact h.common.fr.proof
   · simp only [GenF.Layouts.ResultBusResult.tagOffset, BitVec.add_zero]
     rw [MachineState.getMem_setMem_ne n8, MachineState.getMem_setMem_eq]
     exact h.tag

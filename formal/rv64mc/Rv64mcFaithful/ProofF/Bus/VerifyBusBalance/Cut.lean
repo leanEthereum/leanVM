@@ -418,6 +418,16 @@ structure Fr : Prop where
   saved : Saved (spOf R0) R0 m
   proof : proofAddr m (R0 .x12) = proofAddr m0 (R0 .x12)
 
+/-- **What every `Err` cut keeps**: `Fr` but the transcript's proof, which a callee's `Err` post does not keep and
+no `Err` path reads. -/
+structure FrE : Prop where
+  sp : regs .x2 = spOf R0
+  frame : FrameW (VW env (R0 .x2) (R0 .x10) (R0 .x12) live0) m0 m
+  saved : Saved (spOf R0) R0 m
+
+theorem Fr.toFrE {env live0 R0 m0 regs m} (h : Fr env live0 R0 m0 regs m) : FrE env live0 R0 m0 regs m :=
+  ⟨h.sp, h.frame, h.saved⟩
+
 /-- **The heap at a cut**: the live set the entry's and `own` (the function's blocks, named by the cut), the
 allocator in memory, and (`budget`, apart for `BoolVerdict` alone) the top within `spent` of the entry's `τ0`. -/
 structure HeapAt (own : List Hole) (spent : Nat) : Prop where
@@ -853,10 +863,10 @@ layer's `Err` first frees its own blocks from 2355 (the sumcheck's), 2461 (`GkrL
 `next_scalars` after the first) or 2603 (the first child's). Labels 2540 and 2551 (`multilinear_eval`'s length
 checks) are dead: every child has `2^step` scalars and `y` has `step`. -/
 
-/-- **What every `Err` exit keeps**: the frame, the Model's failure without a panic, the allocator in `x26`, the
+/-- **What every `Err` exit keeps**: the frame (`FrE`), the Model's failure without a panic, the allocator in `x26`, the
 layouts (owning `bL`). -/
 structure ErrCommon (bc : Model.BytecodeRust) (bL : List Hole) : Prop where
-  fr : Fr env live0 R0 m0 regs m
+  fr : FrE env live0 R0 m0 regs m
   model : (Model.verifyBusBalanceRust l bc).run t = none ∧ ¬ VerifyBusBalanceFail l bc t
   alloc : regs .x26 = allocW env
   layouts : LayoutsAt l (spOf R0) m bL

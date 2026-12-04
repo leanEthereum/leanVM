@@ -649,6 +649,16 @@ theorem fr_step {lv : List Hole} {sp' : Word} {regs regs' : Reg → Word} {m m' 
   all_goals rw [toNat_add_ofNat (by simp only [GenF.Layouts.Transcript.proof]; omega)]
   all_goals simp only [GenF.Layouts.Transcript.proof, GenF.Layouts.Transcript.byteSize]; omega
 
+/-- **`FrE` across a callee's step** below the function's `sp`, the stack pointer back. -/
+theorem frE_step {lv : List Hole} {sp' : Word} {regs regs' : Reg → Word} {m m' : MachineState}
+    (h : FrE env live0 R0 m0 regs m) (hf : FrameW (StepW env lv sp') m m') (hl : ∀ b ∈ live0, b ∈ lv)
+    (hsp : sp'.toNat ≤ (spOf R0).toNat) (hx2 : regs' .x2 = spOf R0) : FrE env live0 R0 m0 regs' m' := by
+  have hs := V.sp_toNat
+  have hlim := V.lim
+  have hwt := V.win.top_le
+  exact ⟨hx2, frameW_step h.frame hf hl (by rw [V.x2]; omega), Saved.keep h.saved (by omega) fun a ha =>
+    hf a (notStep_frame (by omega) hsp ha)⟩
+
 /-- **`Fr` across writes** that are a later step's (`StepW` of a live set holding the entry's, below the function's
 `sp`), frame words below the saves, or the transcript's first word (the squeeze cache's tag). -/
 theorem fr_keep {lv : List Hole} {sp' : Word} {W : Word → Prop} {regs regs' : Reg → Word} {M M' : MachineState}
@@ -758,6 +768,18 @@ theorem fr_call {sp' : Word} {regs regs' : Reg → Word} {M M' : MachineState} (
   have hwt := V.win.top_le
   refine ⟨hx2, h.frame.trans hf fun a ha => ?_, Saved.keep' h.saved (by omega) fun a h1 h2 =>
     V.call_frame hf hsp (by omega) (by omega), hp.trans h.proof⟩
+  rcases ha with ⟨h1, h2⟩ | h3
+  · exact .inl ⟨h1, by rw [V.x2]; omega⟩
+  · exact .inr (.inr (.inr (.inr h3)))
+
+/-- **`FrE` across a transcript method's call.** -/
+theorem frE_call {sp' : Word} {regs regs' : Reg → Word} {M M' : MachineState} (h : FrE env live0 R0 m0 regs M)
+    (hf : FrameW (TrW env R0 sp') M M') (hsp : sp'.toNat ≤ (spOf R0).toNat) (hx2 : regs' .x2 = spOf R0) :
+    FrE env live0 R0 m0 regs' M' := by
+  have hs := V.sp_toNat
+  have hwt := V.win.top_le
+  refine ⟨hx2, h.frame.trans hf fun a ha => ?_, Saved.keep' h.saved (by omega) fun a h1 h2 =>
+    V.call_frame hf hsp (by omega) (by omega)⟩
   rcases ha with ⟨h1, h2⟩ | h3
   · exact .inl ⟨h1, by rw [V.x2]; omega⟩
   · exact .inr (.inr (.inr (.inr h3)))
