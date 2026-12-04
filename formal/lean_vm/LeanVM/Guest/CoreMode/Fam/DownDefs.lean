@@ -241,16 +241,31 @@ theorem siteDA_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX
   funext c
   simp only [siteDA, siteD, siteCHA, siteCH, siteExpHA, siteExpH, pinHA_eq, armExpB_eqA]
 
+/-- A hint's checks (`witAtomC`, `nzAtom`), one dispatch on it: a witness into the heap its pointer's, a dynamic
+allocation its size's, any other none. -/
+noncomputable def hintDK (fn : Fn) (spA : List Atom) (kv : List V) (spN : List Ev) (h : Hint) : Bool :=
+  Hint.casesOn (motive := fun _ ↦ Bool) h
+    (fun st d ↦ Dest.casesOn (motive := fun _ ↦ Bool) d (fun _ ↦ true)
+      (fun p off len ↦ witAtomC fn spA (.hint (.witness st (.heap p off len)))))
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true) (fun d sz ↦ nzAtom kv spN (.hint (.allocDyn d sz)))
+
+theorem hintDK_eq (fn : Fn) (spA : List Atom) (kv : List V) (spN : List Ev) (h : Hint) :
+    hintDK fn spA kv spN h = (witAtomC fn spA (.hint h) && nzAtom kv spN (.hint h)) := by
+  cases h with
+  | witness st d => cases d <;> simp [hintDK, witAtomC, nzAtom]
+  | _ => simp [hintDK, witAtomC, nzAtom]
+
 /-- **`stmtD` by the recursors** (`stmtDK_eq`): one dispatch on the statement and its atom, an atom but a hint passing
-at once, where `stmtD`, `witAtomC` and `nzAtom` each dispatch through their `match`es; the top-level arms' spines and
-calls listed. -/
+at once, a hint by `hintDK`, where `stmtD`, `witAtomC` and `nzAtom` each dispatch through their `match`es; the
+top-level arms' spines and calls listed. -/
 noncomputable def stmtDK (A : List (List (List Ev))) (C : List (FnId × List V × List V)) (D : DownT) (fn : Fn)
     (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
-      (fun h ↦ witAtomC fn spA (.hint h) && nzAtom kv spN (.hint h)) (fun _ _ ↦ true))
+      (hintDK fn spA kv spN) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun f args _ ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))
     (fun _ f args ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))
     (fun _ fs args _ ↦ fs.all fun f ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args)) (fun _ ↦ true)
@@ -258,7 +273,10 @@ noncomputable def stmtDK (A : List (List (List Ev))) (C : List (FnId × List V �
 theorem stmtDK_eq (D : DownT) (fn : Fn) (spA : List Atom) (kv : List V) (spN spX : List Ev) (k : ℕ) (s : Stmt) :
     stmtDK (topArmsE fn.body) (topCalls fn.body) D fn spA kv spN spX k s = stmtD D fn spA kv spN spX k s := by
   cases s with
-  | atom a => cases a <;> rfl
+  | atom a =>
+    cases a with
+    | hint h => exact hintDK_eq fn spA kv spN h
+    | _ => rfl
   | _ => simp only [stmtDK, stmtD, siteDA_eq]
 
 /-- `downWalk` at `stmtDK` (`downWalkK_eq`), the top-level arms' spines and calls each one term, evaluated once
