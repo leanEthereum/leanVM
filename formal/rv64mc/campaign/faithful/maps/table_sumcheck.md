@@ -111,6 +111,8 @@ Every label from 0 to 1535 has a part but the unreachable `grow_one` arm (1162 t
 | `ErrOut`, `Drop`, `DropLoop` | 1378 to 1397, 1446 to 1479 | `err_out`, `drop_loop` | deallocate |
 | `OkExit`, `TailFree` | 1413 to 1438, 1480 to 1520 | `ok_out`, `pt_free`, `rw_free`, `wt_free`, `pt_free2` | deallocate |
 | `OkMid` | 93 to 1063 (sumcheck's `Ok`) | `ok_pos`, `ok_zero`, `ok_mid`: exports the weights' slots `0x30`, `0x00`, `x22 = heights.len`, the transcript kept since `sumcheck`'s return, the entry's spilled arguments, `bP ∉ live` | as the parts |
-| `RowJoin` | 1063 to 1101 | `rwh_mk`: `RwH` (the rows loop's fixed facts) from `Pre`, the widths' data words and `rw_head`'s exit; `RwH`'s point facts hold only for `0 < n` (`RowPre`) | none |
+| `RowJoin` | 1063 to 1167 | `rwh_mk`: `RwH` (the rows loop's fixed facts) from `Pre`, the widths' data words and `rw_head`'s exit; `RwH`'s point facts hold only for `0 < n` (`RowPre`); `rows_join`: `rw_head`, `RW 0`, `rw_loop`, exits 1370 (`T = 0`), 1167 (`min T h = 0` or after the rows, with `HJ`), 1378 | allocator, `memcpy`, `next_scalars` |
+| `RowsNone` | 1370 to 1377, 1089 to 1091 | `z1090`, `z_tail`, `zero_join`: no table, to 1167 with `zM0` | none |
+| `MidJoin` | 1063 | `mid_join`: `ok_mid`'s `hX` facts carried to `M5` (`k51`, `k51f`) and into `rows_join` | as `rows_join` |
 
 Named hypotheses the parts take (each to be discharged at composition): `SumcheckC`, `NextScalarsC`, `ConstraintsC`, `FormEvalC`, `DotC`, `ClmulC`, `MemcpyGH`, `AffSpecT`, `DeallocSpecTC`, `HaltH`; the allocator's data words at `0xa0002008` (`d_ALLOCATOR_k.addr`) and `0xa0002010` (`d_c48_17b0761f_at8`); `env.alloc = AllocEnv.image`; and per part the frame reads, windows and alignment of the words it loads, stated in the executor's address forms.

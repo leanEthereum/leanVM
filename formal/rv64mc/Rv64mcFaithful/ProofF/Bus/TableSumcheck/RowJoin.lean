@@ -17,6 +17,7 @@
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.RowHead
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.RowLoop
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.DvIn
+import Rv64mcFaithful.ProofF.Bus.TableSumcheck.ErrExit
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -354,5 +355,226 @@ theorem rwh_mk (hae : env.alloc = AllocEnv.image) (hroom : env.stackLimit.toNat 
     · have := hblk b (hpre.1 b hb)
       have e : (BitVec.ofNat 64 b.addr).toNat = b.addr := by rw [BitVec.toNat_ofNat]; omega
       simp only [Apart, GenF.Layouts.ResultVecE.byteSize, e]; omega
+
+/-- **A word of a heap block in use is outside `rw_head`'s writes.** -/
+theorem blk_nRH {lv : List Hole} {b : Hole} {M : MachineState} {sp y : Word} (hb : b ∈ lv)
+    (hbb : env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top) (hW : WindowsH env top M)
+    (hroom : env.stackLimit.toNat + 200 ≤ top.toNat) (hy : b.Mem y.toNat) :
+    ¬ (StepW env lv sp y ∨ (top.toNat - 200 ≤ y.toNat ∧ y.toNat < top.toNat - 104)) := by
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hW
+  have hlay := env.layout
+  simp only [Hole.Mem, Hole.stop] at hy
+  rintro ((⟨h1, -⟩ | h | h | ⟨-, -, hp⟩) | ⟨h1, -⟩)
+  · omega
+  · exact h
+  · omega
+  · exact hp ⟨b, hb, List.not_mem_nil, by simp only [Hole.Mem, Hole.stop]; omega⟩
+  · omega
+
+/-- **A word an allocating callee entered at `top` keeps** is outside `rw_head`'s writes. -/
+theorem nMW_nRH {live lv : List Hole} {sp x : Word}
+    (hK : ¬ MayWriteH env.stackLimit env.alloc live [] top (fun _ => False) x) (hl : ∀ b ∈ live, b ∈ lv)
+    (hsp : sp.toNat ≤ top.toNat) (hroom : env.stackLimit.toNat + 200 ≤ top.toNat) :
+    ¬ (StepW env lv sp x ∨ (top.toNat - 200 ≤ x.toNat ∧ x.toNat < top.toNat - 104)) := by
+  rintro (h | ⟨h1, h2⟩)
+  · rcases stepW_lv h hl with ⟨h1, h2⟩ | h | h | h
+    · exact hK (.inl ⟨h1, by omega⟩)
+    · exact h.elim
+    · exact hK (.inr (.inr (.inl h)))
+    · exact hK (.inr (.inr (.inr h)))
+  · exact hK (.inl ⟨by omega, by omega⟩)
+
+/-- **`rw_head`'s facts at the rows' entry**: the rows' buffer at `rp` new over `lv`, the frame's words it stores,
+`Mx` with the buffer in use, and the memory `M` before it kept outside its writes. -/
+def HJ (env : EnvH) (Out : Word → Prop) (live lv : List Hole) (τ : Nat) (top ret : Word) (regs : Reg → Word)
+    (m M : MachineState) (T h : Nat) (rp : Word) (M' : MachineState) : Prop :=
+  rp.toNat % 8 = 0 ∧ env.alloc.bottom ≤ rp.toNat ∧ rp.toNat + alignSize (48 * T) ≤ env.alloc.top ∧
+    M'.getMem (top + 18446744073709551488#64) = BitVec.ofNat 64 T ∧
+    M'.getMem (top + 18446744073709551496#64) = rp ∧ M'.getMem (top + 18446744073709551504#64) = 0#64 ∧
+    M'.getMem (top + 18446744073709551416#64) = BitVec.ofNat 64 (min T h) ∧
+    Mx env Out live (⟨rp.toNat, alignSize (48 * T)⟩ :: lv) (τ + alignSize (48 * T)) top ret regs m M' ∧
+    (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 200 ≤ y.toNat ∧
+      y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y)
+
+set_option maxHeartbeats 800000 in -- `rwh_mk`'s and `RW 0`'s facts, each from `rw_head`'s exit or the entry
+/-- **Labels 1063 to 1167**: `rw_head`, then for a nonempty zip `RwH` and `RW 0` (`rwh_mk`) and the rows loop
+`rw_loop`, from the memory `M5` with the weights' block `wb` in use over `lv3`. Exits: label 1370 (`T = 0`), label
+1167 for an empty zip or after the last row, label 1378 at the first `next_scalars` `Err`. -/
+theorem rows_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
+    (hDA5 : L.d_ALLOCATOR_5.addr = 0xa0002008#64) (hDA6 : L.d_ALLOCATOR_6.addr = 0xa0002008#64)
+    (hF : AffSpecT env p L.allocateFirstFit.idx) (hH : HaltH env p L.halt.idx) {nM nN : Nat}
+    (hMC : MemcpyGH env p L.memcpy.idx nM) (hNS : NextScalarsC env p L.nextScalars.idx nN)
+    (hroomM : env.stackLimit.toNat + 0x240 + nM ≤ top.toNat) (hroomN : env.stackLimit.toNat + 0x240 + nN ≤ top.toNat)
+    (h16 : top.toNat % 16 = 0) {live : List Hole} {regs : Reg → Word} {m : MachineState}
+    (hx2 : regs .x2 = top)
+    (hOs : ∀ y, TrOut regs m y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
+      ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
+      (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
+    (hOf : ∀ y, TrOut regs m y → ¬ (env.stackLimit.toNat ≤ y.toNat ∧ y.toNat < top.toNat))
+    {tables : List Model.TableRust} {heights : List Nat} {t : Model.TState} {bs : List Hole} {sl : Word}
+    (hpre : TranscSlotPre env live bs top (trAddr regs m) sl GenF.Layouts.ResultTableEvaluations.byteSize t m)
+    (hT : tables.length < 2 ^ 58)
+    (hU : UsizeSliceH env top (regs .x13) (regs .x14) heights m)
+    (hKh : KeptH env live [] top (regs .x13) (usizeBytes * heights.length))
+    (hAh : heights = [] ∨ Apart (regs .x13) (usizeBytes * heights.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize)
+    (hKt : tables = [] ∨ (regs .x11).toNat % 8 = 0 ∧
+      KeptH env live [] top (regs .x11) (GenF.Layouts.Table.byteSize * tables.length))
+    (hRt : tables = [] ∨ ReadAtH live top (regs .x11) (GenF.Layouts.Table.byteSize * tables.length))
+    (hop : ∀ k (h : k < tables.length), tables[k].opcode < 6 ∧
+      m.getMem (regs .x11 + BitVec.ofNat 64 (GenF.Layouts.Table.byteSize * k + GenF.Layouts.Table.opcode)) =
+        BitVec.ofNat 64 tables[k].opcode)
+    (hAt : tables = [] ∨ Apart (regs .x11) (GenF.Layouts.Table.byteSize * tables.length) (trAddr regs m)
+      GenF.Layouts.Transcript.byteSize)
+    (hTr : (regs .x11).toNat + GenF.Layouts.Table.byteSize * tables.length < 2 ^ 64)
+    (h32 : top.toNat + 32 ≤ 0xc0000000) (hAs : Apart top 32 (trAddr regs m) GenF.Layouts.Transcript.byteSize)
+    (hTW : ∀ k, k < 6 → (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo + BitVec.ofNat 64 (8 * k),
+      BitVec.ofNat 64 (Model.tableWidthsRust.getD k 0)) ∈ env.data ∧
+      inWindow (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo + BitVec.ofNat 64 (8 * k)) 8 = true ∧
+      (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo + BitVec.ofNat 64 (8 * k)).toNat % 8 = 0)
+    {pp : Word} {pt : List E} {t₁ : Model.TState} {wb : Hole} {lv3 : List Hole} {τ1 : Nat} {M5 : MachineState}
+    (hM5 : Mx env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5) (hl3 : ∀ b ∈ live, b ∈ lv3)
+    (m40 : M5.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 tables.length)
+    (m30 : M5.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * tables.length))
+    (mn : M5.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 pt.length)
+    (mP : M5.getMem (top + 18446744073709551072#64) = pp)
+    (m98 : M5.getMem (top + 18446744073709551192#64) = regs .x13)
+    (m88 : M5.getMem (top + 18446744073709551176#64) = regs .x11)
+    (hnb : pt.length ≤ 0x0555555555555555) (hzn : ∀ h ∈ heights, h ≤ pt.length)
+    (hpp : 0 < pt.length → (⟨pp.toNat, alignSize (16 * pt.length)⟩ : Hole) ∈ lv3 ∧
+      (⟨pp.toNat, alignSize (16 * pt.length)⟩ : Hole) ∉ live)
+    (hpt : ∀ j, j < pt.length → EAtH M5 (pp + BitVec.ofNat 64 (16 * j)) (Model.limbs (pt.getD j 0)))
+    (hT5 : TranscriptAtH env M5 (trAddr regs m) t₁ bs)
+    (hq5 : proofAddr M5 (trAddr regs m) = proofAddr m (trAddr regs m))
+    {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64)
+    (h22 : r .x22 = BitVec.ofNat 64 heights.length)
+    (hstopR : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ1 (alignSize (48 * tables.length)) →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstopA : ∀ k (hk : k < (tables.zip heights).length) fr st r' m', r' .x10 = 2 ∧
+      ¬ Room env.alloc (τ1 + alignSize (48 * tables.length) + (((tables.zip heights).take k).map rcost).sum)
+        (alignSize (16 * (tables.zip heights)[k].2)) →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (hstopN : ∀ k (hk : k < (tables.zip heights).length) rows t', rowsK pt (tables.zip heights) t₁ k =
+      some (rows, t') → ∀ fr st r' m', r' .x10 = 2 →
+      (¬ Room env.alloc (τ1 + alignSize (48 * tables.length) + (((tables.zip heights).take k).map rcost).sum +
+        allocP (GenF.Layouts.E.byteSize * (tables.zip heights)[k].2)) (collectP (tables.zip heights)[k].1.width) ∨
+        nextScalarsFail (tables.zip heights)[k].1.width t') →
+      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+    (h0 : tables.length = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x22 = r .x22 →
+      r' .x13 = 0#64 → At p i Q ret top rest 2740 r' M5)
+    (hz : ∀ (rp : Word) r' M', 0 < tables.length → min tables.length heights.length = 0 →
+      r' .x2 = top + 18446744073709551040#64 → r' .x26 = rp →
+      HJ env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5 tables.length heights.length rp M' →
+      At p i Q ret top rest 2334 r' M')
+    (herr : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
+      HJ env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5 tables.length heights.length rp M0 →
+      ∀ k (hk : k < (tables.zip heights).length) r' M' lv' lv t' rows ebs pw pb,
+      RE env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
+        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) pt t₁ bs
+        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: wb :: lv3) (τ1 + alignSize (48 * tables.length)) M0) k
+        (tables.zip heights)[k] r' M' lv' lv t' rows ebs pw pb → At p i Q ret top rest 2756 r' M')
+    (hdone : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
+      HJ env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5 tables.length heights.length rp M0 →
+      ∀ r' M' lv' t' rows' ebs', r' .x11 = BitVec.ofNat 64 (tables.zip heights).length →
+      RW env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
+        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) pt t₁ bs
+        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: wb :: lv3) (τ1 + alignSize (48 * tables.length)) M0)
+        (tables.zip heights).length r' M' lv' t' rows' ebs' → At p i Q ret top rest 2334 r' M') :
+    At p i Q ret top rest 2126 r M5 := by
+  have hW := hM5.2.2.2.2.1
+  have hsl := hW.stackLimit_ge
+  have hlay := env.layout
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hW
+  have hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat := by omega
+  have hl5 : ∀ b ∈ live, b ∈ wb :: lv3 := fun b hb => List.mem_cons_of_mem _ (hl3 b hb)
+  have hblk : ∀ b ∈ live, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0 :=
+    fun b hb => hM5.blk (hl5 b hb)
+  have hhl : heights.length < 2 ^ 64 := by
+    have := hU.2.1; simp only [usizeBytes, GenF.Layouts.RawVecInner.ptr] at this; omega
+  have t040 : (top + 18446744073709551040#64).toNat = top.toNat - 576 := toNat_neg rfl (by omega)
+  have hT56 : tables.length < 2 ^ 56 := by
+    rcases hRt with h | ⟨-, ⟨-, h2⟩ | ⟨b, hb, -, h2⟩⟩
+    · simp [h]
+    · simp only [GenF.Layouts.Table.byteSize] at h2; omega
+    · have := hblk b hb; simp only [GenF.Layouts.Table.byteSize] at h2; omega
+  have m30' : M5.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 tables.length <<< 4 := by
+    rw [m30]; apply BitVec.eq_of_toNat_eq
+    rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]; omega
+  refine rw_head hp hL hae hDA5 hF hH hroom h16 hM5 hx2 hl5 hT56 hhl m40 m30' h2 h22 hstopR h0 ?_
+  intro rp r' M' hT0 e2 rp8 rpb rpt e26 e21 mT mrp m0 mZ hM' hkeep
+  have hJ : HJ env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5 tables.length heights.length rp M' :=
+    ⟨rp8, rpb, rpt, mT, mrp, m0, mZ, hM', hkeep⟩
+  refine ⟨fun hz0 => hz rp r' M' hT0 hz0 e2 e26 hJ, fun hm0 e8 e23 e24 e22 mTW => ?_⟩
+  -- the transcript and the point at the loop's entry
+  have hTn := hT5.nowrap
+  have hTp : ∀ x : Word, (trAddr regs m).toNat ≤ x.toNat →
+      x.toNat < (trAddr regs m).toNat + GenF.Layouts.Transcript.byteSize →
+      ¬ (StepW env (wb :: lv3) (top + 18446744073709551040#64) x ∨
+        (top.toNat - 200 ≤ x.toNat ∧ x.toNat < top.toNat - 104)) := fun x h1 h2 =>
+    nMW_nRH (prot_tr hae hpre hW hblk x (.inl ⟨h1, h2⟩)) hl5 (by rw [t040]; omega) (by omega)
+  have hq' : proofAddr M' (trAddr regs m) = proofAddr m (trAddr regs m) := by
+    unfold proofAddr at hq5 ⊢
+    have e : (trAddr regs m + BitVec.ofNat 64 GenF.Layouts.Transcript.proof).toNat = (trAddr regs m).toNat + 328 :=
+      toNat_add_ofNat (by simp only [GenF.Layouts.Transcript.byteSize, GenF.Layouts.Transcript.proof] at hTn ⊢; omega)
+    rw [hkeep _ (hTp _ (by rw [e]; omega) (by rw [e]; simp only [GenF.Layouts.Transcript.byteSize]; omega)), hq5]
+  have hT' : TranscriptAtH env M' (trAddr regs m) t₁ bs := by
+    refine hT5.keep hkeep hTp (fun x h1 h2 => ?_) fun b hb x h1 h2 => ?_
+    · rw [hq5] at h1 h2
+      exact nMW_nRH (prot_tr hae hpre hW hblk x (.inr (.inl ⟨h1, h2⟩))) hl5
+        (by rw [t040]; omega) (by omega)
+    · exact nMW_nRH (prot_tr hae hpre hW hblk x (.inr (.inr ⟨b, hb, h1, h2⟩))) hl5
+        (by rw [t040]; omega) (by omega)
+  have hpt' : ∀ j, j < pt.length → EAtH M' (pp + BitVec.ofNat 64 (16 * j)) (Model.limbs (pt.getD j 0)) := by
+    intro j hj
+    obtain ⟨hpb, -⟩ := hpp (by omega)
+    have hpb5 : (⟨pp.toNat, alignSize (16 * pt.length)⟩ : Hole) ∈ wb :: lv3 := List.mem_cons_of_mem _ hpb
+    have hpbh := hM5.blk hpb5
+    simp only at hpbh
+    have hle := le_alignSize (16 * pt.length)
+    obtain ⟨p0, p1⟩ := hpt j hj
+    simp only [GenF.Layouts.E.c0, GenF.Layouts.E.c1] at p0 p1 ⊢
+    have e0 : (pp + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 0).toNat = pp.toNat + 16 * j := by
+      rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega), Nat.add_zero]
+    have e1 : (pp + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 8).toNat = pp.toNat + 16 * j + 8 := by
+      rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
+    refine ⟨(hkeep _ (blk_nRH hpb5 ⟨hpbh.1, hpbh.2.1⟩ hW (by omega) ?_)).trans p0,
+      (hkeep _ (blk_nRH hpb5 ⟨hpbh.1, hpbh.2.1⟩ hW (by omega) ?_)).trans p1⟩
+    · simp only [Hole.Mem, Hole.stop]; rw [e0]; omega
+    · simp only [Hole.Mem, Hole.stop]; rw [e1]; omega
+  -- the frame's words at the loop's entry
+  have kF : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 200 → M'.getMem y = M5.getMem y := by
+    intro y h1 h2
+    refine hkeep y ?_
+    rintro ((⟨-, h⟩ | h | ⟨h3, h4⟩ | ⟨h3, h4, -⟩) | ⟨h3, -⟩)
+    · rw [t040] at h; omega
+    · exact h
+    · omega
+    · omega
+    · omega
+  have t504 : (top + 18446744073709551112#64).toNat = top.toNat - 504 := toNat_neg rfl (by omega)
+  have t544 : (top + 18446744073709551072#64).toNat = top.toNat - 544 := toNat_neg rfl (by omega)
+  have mn' := (kF _ (by omega) (by omega)).trans mn
+  have mP' := (kF _ (by omega) (by omega)).trans mP
+  have hc := rwh_mk (M0 := M') (A := L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) (t₁ := t₁) hae hroom h16 hx2 hOs hOf
+    (fun y => Iff.rfl) hpre hT hU hKh hAh hKt hRt hop hAt hTr h32 hAs hTW hM' hl3 mT mZ mn' mP' mTW hnb hzn hpp
+    hpt' hq'
+  have hRW : RW env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
+      (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) pt t₁ bs
+      (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: wb :: lv3) (τ1 + alignSize (48 * tables.length)) M') 0 r' M'
+      (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: wb :: lv3) t₁ [] [] := by
+    refine ⟨e2, e8, ?_, e22, e23, ?_, e26, ?_, fun _ h => h, fun _ _ => rfl, m0, by simp [rf0], by simp,
+      ⟨rfl, fun j h => absurd h (by simp)⟩, rfl, hT', rfl, rowsK_zero _ _ _⟩
+    · rw [e21, m98]; simp [rf0]
+    · rw [e24, m88]; simp [rf0]
+    · simpa [rtau, rf0] using hM'
+  have hzl : (tables.zip heights).length = min tables.length heights.length := List.length_zip
+  exact rw_loop hp hL hae hDA6 hF hH hMC hNS hroomM hroomN hc hx2 rfl
+    (fun k hk => hstopA k hk) (fun k hk rows t' h => hstopN k hk rows t' h)
+    (herr rp M' hm0 hJ) (hdone rp M' hm0 hJ) ((tables.zip heights).length - 1) 0 (by simp only [rf0]; omega)
+    r' M' _ t₁ [] [] hRW
+
+/-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.rows_join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms rows_join
 
 end Rv64mc.ProofF.Bus.TableSumcheck

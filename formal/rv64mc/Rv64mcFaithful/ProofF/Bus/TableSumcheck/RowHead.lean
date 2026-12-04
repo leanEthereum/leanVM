@@ -118,7 +118,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (h2 : r .x2 = top + 18446744073709551040#64) (h22 : r .x22 = BitVec.ofNat 64 h)
     (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (48 * T)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (h0 : T = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x22 = r .x22 →
+    (h0 : T = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x22 = r .x22 → r' .x13 = 0#64 →
       At p i Q ret top rest 2740 r' M)
     (hk : ∀ (rp : Word) r' M', 0 < T → r' .x2 = top + 18446744073709551040#64 →
       rp.toNat % 8 = 0 → env.alloc.bottom ≤ rp.toNat → rp.toNat + alignSize (48 * T) ≤ env.alloc.top →
@@ -198,7 +198,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   rv_introT hR
   rv_symTH hp stop [2740, 2334, 2202, 2180] with [hL] using [ha, hH]
   -- `T = 0`
-  · exact h0 (by rw [m40] at hc; exact (ofNat_eq0 (by omega)).1 hc) _ rfl h22.symm
+  · exact h0 (by rw [m40] at hc; exact (ofNat_eq0 (by omega)).1 hc) _ rfl h22.symm hc
   -- the size's bound
   · rw [m40, m30, h48]; simp only [BitVec.toNat_ofNat]; omega
   -- `Err`: no room
