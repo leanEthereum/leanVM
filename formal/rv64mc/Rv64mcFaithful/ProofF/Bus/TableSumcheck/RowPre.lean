@@ -105,7 +105,7 @@ def PfxOk (M : MachineState) (pw : Word) (h : Nat) (pt : List E) (pb : List Hole
     ∀ j, j < h → EAtH M (pw + BitVec.ofNat 64 (16 * j)) (Model.limbs (pt.getD j 0))
 
 /-- **Before `next_scalars`** (label 1132), at row `k` (`x = Z[k]`): `RW k`'s facts, the opcode in `a0`, the
-height in `s2`, the prefix `pt.take h` at `s4` owning `pb` (new). -/
+height in `s2`, the prefix `pt.take h` at `s4` owning `pb` (new), its size `16 h` in `s3`. -/
 def RP (env : EnvH) (Out : Word → Prop) (live : List Hole) (top ret : Word) (regs : Reg → Word) (m : MachineState)
     (c : Rf) (k : Nat) (x : Model.TableRust × Nat) (r : Reg → Word) (M : MachineState) (lv : List Hole)
     (t : Model.TState) (rows : List (List E × List E)) (ebs : List (List Hole)) (pw : Word) (pb : List Hole) : Prop :=
@@ -119,7 +119,7 @@ def RP (env : EnvH) (Out : Word → Prop) (live : List Hole) (top ret : Word) (r
     lv.Perm (ebs.flatten ++ c.lv0) ∧ (∀ b ∈ ebs.flatten, b ∉ c.lv0) ∧
     RowsOk M c.rp rows ebs ∧ rows.length = k ∧
     TranscriptAtH env M c.trp t c.bs ∧ proofAddr M c.trp = proofAddr c.M0 c.trp ∧
-    rowsK c.pt c.Z c.t₁ k = some (rows, t) ∧ PfxOk M pw x.2 c.pt pb
+    rowsK c.pt c.Z c.t₁ k = some (rows, t) ∧ PfxOk M pw x.2 c.pt pb ∧ (r .x19).toNat = 16 * x.2
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
@@ -206,7 +206,8 @@ theorem rw_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     refine hnext r'' M 8#64 [] ⟨f2, f8.trans (e8.trans r8), f21.trans (e21.trans r21), f22.trans (e22.trans r22),
       f23.trans (e23.trans r23), f24.trans (e24.trans r24), f26.trans (e26.trans r26), f10,
       f18.trans (e18.trans (by rw [hc0])), f20, ?_, hl0, fun _ h => absurd h List.not_mem_nil, hK, h112, hperm,
-      hen, hRo, hlen, hT, hpa, hrk, ⟨by rw [hc0]; exact BufH.nil _, by rw [hc0]; decide, fun j hj => by omega⟩⟩
+      hen, hRo, hlen, hT, hpa, hrk, ⟨by rw [hc0]; exact BufH.nil _, by rw [hc0]; decide, fun j hj => by omega⟩,
+      by rw [f19, e19, hc0]; rfl⟩
     simpa [hc0, allocP] using hMx
   · -- the prefix's block, then `memcpy`
     intro fp r' M' hpos e2 e8 e9 e18 e19 e20 e10 e11 e12 e21 e22 e23 e24 e25 e26 e27 fa fb ft hMx' hfr
@@ -301,7 +302,8 @@ theorem rw_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     refine hnext r'' M'' fp [fH] ⟨f2, f8.trans (e8.trans r8), f21.trans (e21.trans r21), f22.trans (e22.trans r22),
       f23.trans (e23.trans r23), f24.trans (e24.trans r24), f26.trans (e26.trans r26), f10, f18.trans e18,
       f20.trans e20, ?_, hl0, fun b hb => by rw [List.mem_singleton.1 hb]; exact hfbl,
-      fun y hy => (hKK y fun h => hy (.inl h)).trans (hK y hy), ?_, hperm, hen, ?_, hlen, ?_, ?_, hrk, ?_⟩
+      fun y hy => (hKK y fun h => hy (.inl h)).trans (hK y hy), ?_, hperm, hen, ?_, hlen, ?_, ?_, hrk, ?_,
+      by rw [f19, e19, h16c]⟩
     · rw [hap]
       refine hMx'.write (W := StackW env (top + 18446744073709551040#64)
         (fun a => fp.toNat / 8 * 8 ≤ a.toNat ∧ a.toNat < fp.toNat + 16 * hh)) hx2 (by omega)

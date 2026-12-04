@@ -8,11 +8,12 @@
 
   ## Main results
 
-  * `wt_keep`, `hj_fr`, `hj_kT`, `rw_fr`, `mid_term`
+  * `wt_keep`, `hj_fr`, `hj_kT`, `rw_fr`, `ns_join`, `mid_term`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TermJoin
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.MidJoin
+import Rv64mcFaithful.ProofF.Bus.TableSumcheck.NsTail
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -125,15 +126,154 @@ theorem rw_fr (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat) {M M0 : Machi
     · omega
     · exact hO h
 
+section Ns
+
+variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
+
+set_option maxHeartbeats 1000000 in -- the drop's facts, `TailB` and the slot at the `Err` exit, then `ns_tail`
+/-- **`next_scalars`' `Err` at row `k` to the epilogue** (labels 1378 to 1520): `ns_tail` at `RE k`'s memory `M`,
+for the loop's data `c` entered with the rows' buffer `⟨rp, alignSize (48 T)⟩` and the weights' block over `lv3`;
+the frame's words read at `M5` and carried by `hj_fr` and `rw_fr`, the drop's facts for the `k` rows written, the
+tail's blocks with the prefix's block in flight. -/
+theorem ns_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
+    (hDA6 : L.d_ALLOCATOR_6.addr = 0xa0002008#64) (hDA11 : L.d_ALLOCATOR_11.addr = 0xa0002008#64)
+    (hDA12 : L.d_ALLOCATOR_12.addr = 0xa0002008#64) (hDA13 : L.d_ALLOCATOR_13.addr = 0xa0002008#64)
+    (hDA14 : L.d_ALLOCATOR_14.addr = 0xa0002008#64) (hDA8b : L.d_c48_17b0761f_at8_2.addr = 0xa0002010#64)
+    {nDe : Nat} (hDe : DeallocSpecTC env p L.deallocate.idx nDe)
+    (hroomDe : env.stackLimit.toNat + 0x240 + nDe ≤ top.toNat) (h16 : top.toNat % 16 = 0)
+    {live : List Hole} {regs : Reg → Word} {m : MachineState} (hx2 : regs .x2 = top) {bs : List Hole}
+    {t : Model.TState}
+    (hpre : TranscSlotPre env live bs top (trAddr regs m) (regs .x10) GenF.Layouts.ResultTableEvaluations.byteSize t
+      m)
+    (hOf : ∀ y, TrOut regs m y → ¬ (env.stackLimit.toNat ≤ y.toNat ∧ y.toNat < top.toNat))
+    {T h : Nat} (hT58 : T < 2 ^ 58) {wp pp : Word} {n τ : Nat} {lv3 : List Hole} (hl3 : ∀ b ∈ live, b ∈ lv3)
+    (hn60 : n ≤ 0x0555555555555555)
+    (hpp : 0 < n → (⟨pp.toNat, alignSize (16 * n)⟩ : Hole) ∈ lv3 ∧ (⟨pp.toNat, alignSize (16 * n)⟩ : Hole) ∉ live)
+    {M5 : MachineState}
+    (w536 : M5.getMem (top + 18446744073709551080#64) = regs .x10)
+    (w528 : M5.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * T))
+    (w520 : M5.getMem (top + 18446744073709551096#64) = wp)
+    (w552 : M5.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 n)
+    (w544 : M5.getMem (top + 18446744073709551072#64) = pp)
+    {rp : Word} {M0 : MachineState}
+    (hJ : HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * T)⟩ :: lv3) τ top ret regs m M5 T h rp M0)
+    {c : Rf} (hc0 : c.lv0 = ⟨rp.toNat, alignSize (48 * T)⟩ :: ⟨wp.toNat, alignSize (16 * T)⟩ :: lv3)
+    (hcb : c.rb = ⟨rp.toNat, alignSize (48 * T)⟩) (hcM : c.M0 = M0) (hcr : c.rp = rp)
+    (hcA : c.A = L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo)
+    {k : Nat} (hkT : k ≤ T) {x : Model.TableRust × Nat} {r : Reg → Word} {M : MachineState} {lv' lv : List Hole}
+    {t' : Model.TState} {rows : List (List E × List E)} {ebs : List (List Hole)} {pw : Word} {pb : List Hole}
+    (hRE : RE env (TrOut regs m) live top ret regs m c k x r M lv' lv t' rows ebs pw pb)
+    (hk : ∀ r' M', r' .x2 = top + 18446744073709551040#64 →
+      Mx env (TableSumcheckOut regs m) live (tailLv top M rp (BitVec.ofNat 64 (16 * T))
+        ((dAll M (rp + 32#64) k).foldl List.erase
+          ((blkL (r .x18) ⟨(r .x20).toNat, alignSize (r .x19).toNat⟩).foldl List.erase lv')))
+        (rtau c k + allocP (GenF.Layouts.E.byteSize * x.2) + collectP x.1.width) top ret regs m M' →
+      M'.getMem (regs .x10) = 18446744073709551615#64 → M'.getMem (regs .x10 + 8#64) = r .x25 →
+      M'.getMem (regs .x10 + 16#64) = r .x9 → At p i Q ret top rest 3042 r' M') :
+    At p i Q ret top rest 2756 r M := by
+  obtain ⟨r2, r8, -, r22, -, -, -, r18, r20, hMx, hperm', hl0, hpbn, hkr, -, hperm, hnl, hR, hrl, -, hBuf, -, -, -,
+    -, h19, -, -⟩ := hRE
+  have hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat := by omega
+  have hW := hMx.2.2.2.2.1
+  have hlay := env.layout
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hW
+  obtain ⟨i1, -⟩ := imgFacts hae
+  obtain ⟨-, j1, j2, j128, j120, -, -, hM0, -⟩ := id hJ
+  obtain ⟨⟨g0, hA0, -⟩, -⟩ := id hM0
+  have hnd3 := hM0.nodup
+  have hjf := hj_fr hroom hW hJ
+  rw [hcM] at hkr
+  rw [hcr] at hR
+  have hle48 := le_alignSize (48 * T)
+  have hrf := rw_fr hroom hM0.2.2.2.2.1 hOf hkr (by rw [hcb]; exact ⟨j1, j2⟩)
+    (fun b hb => (hM0.blk (by rw [hc0] at hb; exact hb)).imp_right And.left)
+  have kp : ∀ {cc : Word} {kk : Nat}, cc.toNat + kk = 2 ^ 64 → 200 < kk → kk ≤ 576 →
+      M.getMem (top + cc) = M5.getMem (top + cc) := fun hc h1 h2 => by
+    have t := toNat_neg (t := top) hc (by omega)
+    exact (hrf.1 _ (by omega) (by omega) (by omega) (by omega)).trans (hjf.1 _ (by omega) (by omega))
+  have t128 : (top + 18446744073709551488#64).toNat = top.toNat - 128 := toNat_neg rfl (by omega)
+  have t120 : (top + 18446744073709551496#64).toNat = top.toNat - 120 := toNat_neg rfl (by omega)
+  have f128 := (hrf.1 _ (by omega) (by omega) (by omega) (by omega)).trans j128
+  have f120 := (hrf.1 _ (by omega) (by omega) (by omega) (by omega)).trans j120
+  have f536 := (kp (cc := 18446744073709551080#64) (kk := 536) rfl (by omega) (by omega)).trans w536
+  have f528 := (kp (cc := 18446744073709551088#64) (kk := 528) rfl (by omega) (by omega)).trans w528
+  have f520 := (kp (cc := 18446744073709551096#64) (kk := 520) rfl (by omega) (by omega)).trans w520
+  have f552 := (kp (cc := 18446744073709551064#64) (kk := 552) rfl (by omega) (by omega)).trans w552
+  have f544 := (kp (cc := 18446744073709551072#64) (kk := 544) rfl (by omega) (by omega)).trans w544
+  -- the blocks
+  have hli : ∀ b ∈ c.lv0, b ∈ lv := hl0
+  rw [hc0] at hli hnl
+  have hlv : ∀ b ∈ lv, b ∈ lv' := fun b hb => hperm'.symm.subset (List.mem_append_right _ hb)
+  have hl : ∀ b ∈ live, b ∈ lv := fun b hb => hli b (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hl3 b hb)))
+  have hblk : ∀ b ∈ live, env.alloc.bottom ≤ b.addr ∧ b.addr + b.size ≤ env.alloc.top ∧ b.addr % 8 = 0 :=
+    fun b hb => hMx.blk (hlv b (hl b hb))
+  have hOut := out_safe hpre rfl rfl
+  have hOs : ∀ y, TableSumcheckOut regs m y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
+      ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
+      (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat) := by
+    intro y hy
+    rcases hOut y hy with h | ⟨b, hb, hm⟩
+    · exact ⟨by omega, by omega, .inl (by omega)⟩
+    · have := hblk b hb
+      have hm' := hm
+      simp only [Hole.Mem, Hole.stop] at hm'
+      exact ⟨by omega, by omega, .inr ⟨b, hb, hm⟩⟩
+  have hS := tslot_mk hW hroom hpre
+  have h22 : (r .x22).toNat = env.alloc.heap := by
+    rw [r22, hcA, hL.d_ALLOCATOR_6.trans hDA6, i1]; rfl
+  set pB : Hole := ⟨(r .x20).toNat, alignSize (r .x19).toNat⟩ with hpB
+  have hpb : r .x18 ≠ 0#64 → pB ∈ pb := fun h0 => by
+    rcases hBuf with ⟨h1, -⟩ | ⟨-, b, rfl, ha, hs⟩
+    · exact absurd (show r .x18 = 0#64 by rw [r18, show x.2 = 0 by omega]) h0
+    · rw [hpB, r20, h19, ← ha, ← hs]; exact List.mem_singleton.2 rfl
+  have hrbn : (⟨rp.toNat, alignSize (48 * T)⟩ : Hole) ∉ live :=
+    fun h' => (List.nodup_cons.1 hnd3).1 (List.mem_cons_of_mem _ (hl3 _ h'))
+  have hdj : ∀ b ∈ live, Disj b c.rb := fun b hb => by
+    rw [hcb]
+    exact Layout.live_disj hA0 (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hl3 b hb)))
+      (List.mem_cons_self ..) fun e => hrbn (e ▸ hb)
+  have hndi : lv.Nodup := (List.nodup_append.1 (hperm'.nodup_iff.1 hMx.nodup)).2.1
+  obtain ⟨eD, hov, ha8, ha32, hw, hDd, hDl, hrw, hsr, hro⟩ := drop_facts hW hroom hR (rb := c.rb)
+    (by rw [hcb]) (by rw [hcb]; simp only; omega) (by rw [hcb]; exact hM0.blk (List.mem_cons_self ..)) hndi hperm
+    (by rw [hc0]; exact hnl) (by rw [hc0]; exact fun b hb => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (hl3 b hb)))
+    (by rw [hc0, hcb]; exact List.mem_cons_self ..) hdj hOut hS.o0 hS.o8
+  rw [hrl] at eD hov hw hrw hsr hro
+  have hB := tailB_mk (M := M) (top := top) (live := live) (lv := lv') (D := blkL (r .x18) pB ++ ebs.flatten) hT58
+    hn60 hnd3 (fun b hb => hlv b (hli b hb)) (fun b hb => ?_) hl3 hpp f128 f520 f552 f544
+  · refine ns_tail hp hL hae hDA11 hDA12 hDA13 hDA14 hDA8b hDe hroomDe h16 (hMx.mono fun _ h => .inr h) hx2
+      (fun b hb => hlv b (hl b hb)) hOs f536 hS r2 h22
+      (fun h0 => ⟨hperm'.symm.subset (List.mem_append_left _ (hpb h0)), fun h' => hpbn _ (hpb h0) (hl _ h')⟩)
+      f120 f528 r8 (by omega) hov ha8 ha32 hw (by rw [eD]; exact hDd) (fun b hb => ?_) (fun kk hkk y hy => ?_)
+      (fun kk hkk y hy => ⟨(hsr kk hkk y hy).1, (hsr kk hkk y hy).2, fun e => hro kk hkk y hy (e ▸ hS.o16)⟩)
+      (by rw [eD]; exact hB) hk
+    · rw [eD] at hb
+      obtain ⟨h1, h2⟩ := hDl b hb
+      exact ⟨hlv b h1, h2, fun h0 e => hpbn _ (hpb h0) (by rw [hpB, ← e]; exact h1)⟩
+    · obtain ⟨c', hc', hcD, hm⟩ := hrw kk hkk y hy
+      exact ⟨c', hlv c' hc', by rw [eD]; exact hcD, fun h0 e => hpbn _ (hpb h0) (by rw [hpB, ← e]; exact hc'), hm⟩
+  · rcases List.mem_append.1 hb with hb | hb
+    · unfold blkL at hb
+      split at hb
+      · exact absurd hb List.not_mem_nil
+      · rw [List.mem_singleton.1 hb]
+        exact fun h' => hpbn _ (hpb ‹_›) (hli _ h')
+    · exact hnl b hb
+
+/-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.ns_join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ns_join
+
+end Ns
+
 section Mid
 
 variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
 set_option maxHeartbeats 1000000 in -- the frame's words at `M5`, then `tm_join` at each of `mid_join`'s two exits
 /-- **From `ok_mid`'s continuation to the epilogue**: `mid_join`, its exits to label 1167 with no row or after the
-rows loop each run through `tm_join`, with the frame's words read at `M5` from `M3`, `M1` and the entry, carried to
-the exit by `hj_fr` and `rw_fr`, and the weights `ws` at `M5` likewise. The stops and the exits past the rows are
-`term_tail`'s, `TmK` at the rows' exit. -/
+rows loop each run through `tm_join`, and its exit at label 1378 through `ns_join`, with the frame's words read at
+`M5` from `M3`, `M1` and the entry, carried to the exit by `hj_fr` and `rw_fr`, and the weights `ws` at `M5`
+likewise. The stops and the exits past the rows are `term_tail`'s (`TmK` at the rows' exit) and `ns_tail`'s. -/
 theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA5 : L.d_ALLOCATOR_5.addr = 0xa0002008#64) (hDA6 : L.d_ALLOCATOR_6.addr = 0xa0002008#64)
     (hF : AffSpecT env p L.allocateFirstFit.idx) (hH : HaltH env p L.halt.idx) {nM nN : Nat}
@@ -210,15 +350,6 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (((tables.zip heights).take k).map rcost).sum + allocP (GenF.Layouts.E.byteSize * (tables.zip heights)[k].2))
         (collectP (tables.zip heights)[k].1.width) ∨ nextScalarsFail (tables.zip heights)[k].1.width t') →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (herr : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
-      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
-      ∀ k (hk : k < (tables.zip heights).length) r' M' lv' lv t' rows ebs pw pb,
-      RE env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
-        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
-        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
-        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) k
-        (tables.zip heights)[k] r' M' lv' lv t' rows ebs pw pb → At p i Q ret top rest 2756 r' M')
     (hDA7 : L.d_ALLOCATOR_7.addr = 0xa0002008#64) (hDA8 : L.d_ALLOCATOR_8.addr = 0xa0002008#64)
     (hDA9 : L.d_ALLOCATOR_9.addr = 0xa0002008#64) (hDA10 : L.d_ALLOCATOR_10.addr = 0xa0002008#64)
     (hDA11 : L.d_ALLOCATOR_11.addr = 0xa0002008#64) (hDA12 : L.d_ALLOCATOR_12.addr = 0xa0002008#64)
@@ -266,6 +397,27 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (m552 : M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights))
     (m560 : M3.getMem (top + 18446744073709551056#64) = cl.1)
     (m568 : M3.getMem (top + 18446744073709551048#64) = cl.2)
+    (hKe : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
+      HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
+        (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
+      ∀ k (hk : k < (tables.zip heights).length) r Mr lv' lv t' rows ebs pw pb,
+      RE env (TrOut regs m) live top ret regs m (rf0 regs m tables heights rp pp
+        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
+        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) k
+        (tables.zip heights)[k] r Mr lv' lv t' rows ebs pw pb →
+      ∀ r' M', r' .x2 = top + 18446744073709551040#64 →
+      Mx env (TableSumcheckOut regs m) live (tailLv top Mr rp (BitVec.ofNat 64 (16 * tables.length))
+        ((dAll Mr (rp + 32#64) k).foldl List.erase
+          ((blkL (r .x18) ⟨(r .x20).toNat, alignSize (r .x19).toNat⟩).foldl List.erase lv')))
+        (rtau (rf0 regs m tables heights rp pp
+        (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) (L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo) ch.reverse t₁ bs
+        (⟨rp.toNat, alignSize (48 * tables.length)⟩ :: ⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
+        (τ2 + alignSize (16 * tables.length) + alignSize (48 * tables.length)) M0) k +
+          allocP (GenF.Layouts.E.byteSize * (tables.zip heights)[k].2) +
+          collectP (tables.zip heights)[k].1.width) top ret regs m M' →
+      M'.getMem (regs .x10) = 18446744073709551615#64 → M'.getMem (regs .x10 + 8#64) = r .x25 →
+      M'.getMem (regs .x10 + 16#64) = r .x9 → At p i Q ret top rest 3042 r' M')
     (hKz : ∀ (rp : Word) (M0 : MachineState), 0 < tables.length → min tables.length heights.length = 0 →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M0 →
@@ -388,7 +540,10 @@ theorem mid_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   have t200 : (top + 18446744073709551416#64).toNat = top.toNat - 200 := toNat_neg rfl (by omega)
   refine mid_join hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hT hU hKh hAh hKt hRt hop
     hAt hTr h32 hAs hTW hn hch hTs hqs hT0 e2 e22 hkT hfr3 hM3 hl3 hpp hpw m40 mn mP m98 hwb hwt hM1 hk1 m30 hFr hko
-    hstopR hstopA hstopN ?_ herr ?_
+    hstopR hstopA hstopN ?_ (fun rp M0 hmin hJ k hk r Mr lv' lv t' rows ebs pw pb hRE =>
+      ns_join hp hL hae hDA6 hDA11 hDA12 hDA13 hDA14 hDA8b hDe hroomDe h16 hx2 hpre hOf hT hl3 hn hpp w536 w528 w520
+        w552 w544 hJ rfl rfl rfl rfl rfl (by simp only [List.length_zip] at hk; omega) hRE
+        (hKe rp M0 hmin hJ k hk r Mr lv' lv t' rows ebs pw pb hRE)) ?_
   · intro rp r' M0 hT0' hz0 e2' _ e11 hJ hT5 hq5
     obtain ⟨-, -, -, j128, j120, -, j200, hM0, -⟩ := id hJ
     have hjf := hj_fr hroom hW1 hJ

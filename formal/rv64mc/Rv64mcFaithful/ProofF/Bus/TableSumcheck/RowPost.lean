@@ -62,7 +62,7 @@ theorem pushM_read {M : MachineState} {top d : Word} {r : Reg → Word} (hd : d.
 
 /-- **After `next_scalars`' `Err`** (label 1378), at row `k` (`x = Z[k]`): `RW k`'s facts, the prefix's block `pb` in
 use (`lv'` a permutation of `pb ++ lv`), the scratch holding the `Err` niche and `StreamExhausted`, the Model's
-`next_scalars` failing without a panic. -/
+`next_scalars` failing without a panic; the prefix's size in `s3` and the error's words in `s9`, `s1`. -/
 def RE (env : EnvH) (Out : Word → Prop) (live : List Hole) (top ret : Word) (regs : Reg → Word) (m : MachineState)
     (c : Rf) (k : Nat) (x : Model.TableRust × Nat) (r : Reg → Word) (M : MachineState) (lv' lv : List Hole)
     (t : Model.TState) (rows : List (List E × List E)) (ebs : List (List Hole)) (pw : Word) (pb : List Hole) : Prop :=
@@ -79,7 +79,9 @@ def RE (env : EnvH) (Out : Word → Prop) (live : List Hole) (top ret : Word) (r
     M.getMem (top + 18446744073709551448#64) = 18446744073709551615#64 ∧
     M.getMem (top + 18446744073709551448#64 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
       BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧
-    (Model.TM.nextScalars x.1.width).run t = none ∧ ¬ nextScalarsFail x.1.width t
+    (Model.TM.nextScalars x.1.width).run t = none ∧ ¬ nextScalarsFail x.1.width t ∧
+    (r .x19).toNat = 16 * x.2 ∧ r .x25 = M.getMem (top + 18446744073709551456#64) ∧
+    r .x9 = M.getMem (top + 18446744073709551464#64)
 
 theorem ofNat_add_ofNat' (a : Word) (x y : Nat) :
     a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
@@ -106,7 +108,7 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
       RW env Out live top ret regs m c (k + 1) r' M' lv' t' rows' ebs' → At p i Q ret top rest 2334 r' M') :
     At p i Q ret top rest 2264 r M := by
   obtain ⟨r2, r8, r21, r22, r23, r24, r26, r10, r18, r20, hMx, hl0, hpbn, hK, h112, hperm, hen, hRo, hlen, hT, hpa,
-    hrk, hpf⟩ := hR
+    hrk, hpf, h19⟩ := hR
   have hlv : ∀ b ∈ live, b ∈ pb ++ lv := fun b hb => List.mem_append_right _ (hl0 b (hc.hl0 b hb))
   have hl0' : ∀ b ∈ c.lv0, b ∈ pb ++ lv := fun b hb => List.mem_append_right _ (hl0 b hb)
   have hW := hMx.2.2.2.2.1
@@ -212,7 +214,7 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
     subst hpc
     exact herr r' M' lv' ⟨e2, e8.trans r8, e21.trans r21, e22.trans r22, e23.trans r23, e24.trans r24,
       e26.trans r26, e18.trans r18, e20.trans r20, hMx', hperm', hl0, hpbn, hK0, m112, hperm, hen, hRoN, hlen, hrk,
-      hpf.1, htag, hse, hns, hnf⟩
+      hpf.1, htag, hse, hns, hnf, by rw [e19]; exact h19, e25, e9⟩
   · -- `Ok`: the push
     obtain ⟨bufs, hperm', hbn, hRV, hcap, hT', hpa'⟩ := hpost
     simp only [GenF.Layouts.Vec.cap, BitVec.add_zero] at hcap
