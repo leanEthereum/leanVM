@@ -1,0 +1,14 @@
+FAIL Pre holds at an overlapping or freed slot big n>10 overlap
+FAIL Pre holds at an overlapping or freed slot huge n>10 overlap_heap holes
+FAIL Pre holds at an overlapping or freed slot huge n>10 overlap_heap holes
+FAIL Pre holds at an overlapping or freed slot ok n4 overlap_heap
+FAIL Pre holds at an overlapping or freed slot ok n3 overlap holes
+FAIL Pre holds at an overlapping or freed slot table n10 overlap_heap holes
+FAIL Pre holds at an overlapping or freed slot table n9 overlap
+FAIL Pre holds at an overlapping or freed slot ok n6 overlap
+FAIL Pre holds at an overlapping or freed slot table n9 overlap holes
+N 60 seed 4403 mut f3-eqk-noapart [('FAIL', 9), ('big: stop without Room', 5), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 3), ('huge: stop without Room', 4), ('noroom: stop without Room', 2), ('notab: stop without Room', 5), ('ok: ret n1', 5), ('ok: ret n2', 1), ('ok: ret n3', 3), ('ok: ret n4', 3), ('ok: ret n5', 5), ('ok: ret n6', 3), ('ok: ret n7', 2), ('ok: ret n8', 3), ('table: ret n9', 7)] 22s
+cut visits: ek-hd 217, ek-in 4497, ek-lt 212, ek-pl 205, ek-ret 32, ek-tl 1792
+shapes with visits: 34
+rc=1
+rc=1

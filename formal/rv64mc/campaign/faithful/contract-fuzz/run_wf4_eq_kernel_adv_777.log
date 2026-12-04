@@ -1,0 +1,5 @@
+N 400 seed 777 adv  [('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 30), ('excluded (slot overlaps the point) overlap', 26), ('excluded (slot overlaps the point) overlap_heap', 30), ('noroom: ret n0', 9), ('noroom: ret n10', 2), ('noroom: ret n2', 3), ('noroom: ret n3', 4), ('noroom: ret n4', 3), ('noroom: ret n5', 4), ('noroom: ret n6', 4), ('noroom: ret n7', 2), ('noroom: ret n8', 3), ('noroom: ret n9', 1), ('noroom: stop without Room', 42), ('ok: ret n0', 10), ('ok: ret n1', 12), ('ok: ret n2', 5), ('ok: ret n3', 4), ('ok: ret n4', 9), ('ok: ret n5', 6), ('ok: ret n6', 10), ('ok: ret n7', 5), ('ok: ret n8', 8), ('table: ret n10', 68), ('table: ret n9', 100)] 300s
+cut visits: ek-hd 1998, ek-in 49273, ek-lt 1996, ek-pl 1755, ek-ret 272, ek-tl 79616
+shapes with visits: 93
+rc=0
+rc=0

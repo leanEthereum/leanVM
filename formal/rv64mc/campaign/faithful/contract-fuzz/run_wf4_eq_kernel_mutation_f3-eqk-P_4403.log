@@ -1,0 +1,10 @@
+FAIL stop: stops with Room at P 16384 and no Model failure notab n10 touch_before holes
+FAIL stop: stops with Room at P 8192 and no Model failure notab n9 slot_sp holes
+FAIL stop: stops with Room at P 16384 and no Model failure notab n10 heap
+FAIL stop: stops with Room at P 8192 and no Model failure notab n9 touch_before holes
+FAIL stop: stops with Room at P 8192 and no Model failure notab n9 stack holes
+N 60 seed 4403 mut f3-eqk-P [('FAIL', 5), ('big: stop without Room', 5), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 3), ('excluded (slot overlaps the point) overlap', 5), ('excluded (slot overlaps the point) overlap_heap', 4), ('huge: stop without Room', 4), ('noroom: stop without Room', 2), ('ok: ret n1', 5), ('ok: ret n2', 1), ('ok: ret n3', 3), ('ok: ret n4', 3), ('ok: ret n5', 5), ('ok: ret n6', 3), ('ok: ret n7', 2), ('ok: ret n8', 3), ('table: ret n9', 7)] 20s
+cut visits: ek-hd 217, ek-in 4497, ek-lt 212, ek-pl 205, ek-ret 32, ek-tl 1792
+shapes with visits: 34
+rc=1
+rc=1

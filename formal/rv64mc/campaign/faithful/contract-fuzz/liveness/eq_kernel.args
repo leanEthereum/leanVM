@@ -1,0 +1,3 @@
+--exact-args --arity capacityOverflow:0 --arity allocateFirstFit:4 --arity memset:3 --arity new:4 --arity mul:4
+--arity deallocate:4 --arity sliceIndexFail:4 --arity panicFmt:3 --arity halt:0 --sret allocateFirstFit:24,new:24
+--ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27 --saved 0x1b8:0x220 --span ScalerAtH:3
