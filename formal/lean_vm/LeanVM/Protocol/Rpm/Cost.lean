@@ -372,10 +372,11 @@ theorem allQ_openAll (root : Digest256) (height width : ℕ) (hw : width ≤ max
 theorem allQ_openPhase (root : Digest256) (height width : ℕ) (hw : width ≤ maxWidth) (ps : List ℕ)
     (phase : List Opening) :
     AllQueriesSatisfy (openPhaseWithHash callKeccak256 root height width ps phase) Short := by
-  unfold openPhaseWithHash
+  rw [openPhaseWithHash_eq_openAll]
   split
-  · exact allQueriesSatisfy_bind (allQ_openAll root height width hw ps phase) fun _ ↦ by
-      split <;> exact allQueriesSatisfy_pure _ _
+  · rw [map_eq_bind_pure_comp]
+    exact allQueriesSatisfy_bind (allQ_openAll root height width hw ps phase) fun _ ↦
+      allQueriesSatisfy_pure _ _
   · exact allQueriesSatisfy_pure _ _
 
 theorem allQ_run {α : Type} : ∀ (P : VerifierProgram α) (s : VerifierProgramState), WidthsLE

@@ -265,9 +265,7 @@ theorem noOpen_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : 
 
 theorem noOpen_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     NoOpen (verifyKeccak logSteps inst output) := by
-  have h1 : 1 < keccakSegments := by decide
   unfold verifyKeccak
-  simp only [h1, ↓reduceIte]
   refine NoOpen.bind (noOpen_grind _) fun _ ↦ NoOpen.bind (noOpen_sampleN _) fun _ ↦ ?_
   refine NoOpen.bind (noOpen_sampleN _) fun _ ↦ NoOpen.bind noOpen_readE fun _ ↦ ?_
   refine NoOpen.bind (noOpen_keccakLayers _ _ _) fun _ ↦ ?_
@@ -276,7 +274,7 @@ theorem noOpen_verifyKeccak (logSteps : ℕ) (inst output : List E) :
   refine NoOpen.bind ?_ fun _ ↦ ?_
   · exact noOpen_keccakOpen _ _ _ _ _
   refine NoOpen.bind noOpen_readE fun _ ↦ NoOpen.bind (noOpen_require _) fun _ ↦ ?_
-  refine NoOpen.bind (noOpen_ret _) fun _ ↦ NoOpen.bind (noOpen_sumcheck _ _ _) fun _ ↦ ?_
+  refine NoOpen.bind (noOpen_sumcheck _ _ _) fun _ ↦ ?_
   refine NoOpen.bind ?_ fun _ ↦ ?_
   · exact noOpen_keccakOpen _ _ _ _ _
   exact NoOpen.bind (noOpen_readN _) fun _ ↦ NoOpen.bind (noOpen_require _) fun _ ↦ noOpen_ret _
@@ -581,7 +579,7 @@ theorem wired_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       obtain ⟨tail, claim⟩ := r
       exact (Wired.of_noOpenA ((noOpen_iff _).1 (noOpen_require _))).mono fun _ _ _ _ ↦ trivial
     | cons next rest' =>
-      simp only [levelShape]
+      simp only [levelHeight]
       simp only [decide_eq_true_eq] at hnext
       have hc : Wired (VerifierProgram.readCommitment (logN - s'.alphas.length - next.fold +
           next.logInvRate) (2 * 2 ^ next.fold)) shapes n

@@ -330,12 +330,12 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
     exact bind_congr fun sp' ↦ ih hP hQ _ rest os roots rfl
 
 /-- `run_eq_of_after` for a proof. -/
-theorem runProof_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
+theorem runProofBool_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
     (π : KeccakState → m KeccakState) {P Q p : VerifierProgram Bool} {xs rest : List E}
     (hP : P.after (xs.map Ev.read) = some p) (hQ : Q.after (xs.map Ev.read) = some p)
     (proof : Proof) (hs : proof.stream = xs ++ rest) (seed : KeccakState) :
-    runProof π P seed proof = runProof π Q seed proof := by
-  unfold runProof
+    runProofBool π P seed proof = runProofBool π Q seed proof := by
+  unfold runProofBool
   rw [hs, run_eq_of_after π xs hP hQ ⟨seed, [], none⟩ rest proof.openings [] rfl]
 
 /-- After reading the children's cells, a node's batching is `batchingAfterChildren`. -/
@@ -370,7 +370,7 @@ theorem runBatching_node_eq_bounded {m : Type → Type} [Monad m] [LawfulMonad m
     rw [List.append_nil] at e
     rw [e]
     simp [VerifierProgram.after]
-  have key := runProof_eq_of_after π
+  have key := runProofBool_eq_of_after π
     (after_nodeBatching (BytecodeClaim.Holds bytecode) bytecode cs) hQ
     ⟨batchingStream cs h, []⟩ (batchingStream_split cs h)
   simp only [runBatching, key]

@@ -93,9 +93,9 @@ abbrev QW : Type := ℕ × List K × List Digest256
 /-- **One query opens** at the position `q`, with the siblings `sibs`, into the cap's leaves at
 `capL` and their parents' flags at `flagsL` (the cap and flags offset by the caller past the levels
 above, `cap·g^(2^(cd+1))`, `flags·g^(2^(cd-1))`): the row of `rowLen base folds` words of `K`, hashed
-(`merkleLeafDigest`, the leaf of `openOne`) and climbed `pd` levels by the siblings (`climbD`, the
-position's low bits); the node reached is written at leaf `q / 2^pd`'s cells and its parent
-flagged. -/
+(`merkleLeafDigest`, the leaf of `openOneWithHash`) and climbed `pd` levels by the siblings
+(`climbD`, the position's low bits); the node reached is written at leaf `q / 2^pd`'s cells and its
+parent flagged. -/
 def QueryOpensS (rd : Reader) (base folds pd : ℕ) (capL flagsL : E) (q : ℕ) (row : List K)
     (sibs : List Digest256) : Prop :=
   row.length = rowLen base folds ∧ sibs.length = pd ∧

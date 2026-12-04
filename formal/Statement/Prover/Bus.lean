@@ -114,24 +114,11 @@ def bytecodeSlotsA (bc : Array K) (logBc : ℕ) (low : List E) : Array E :=
   Array.ofFn (n := 2 ^ busBits) fun x ↦
     mleK (bc.extract (x.1 * 2 ^ logBc) ((x.1 + 1) * 2 ^ logBc)) low
 
-/-- A round of the share's sumcheck over the slot, the low bit first: the coefficients of
-`Σ_pairs (a₀ + X(a₀ + a₁))(p₀ + X(p₀ + p₁))`, constant first. -/
-def shareRound (st : Array E × Array E) : List E :=
-  let pairs := (List.range (st.1.size / 2)).map fun i ↦
-    (st.1.getD (2 * i) 0, st.1.getD (2 * i + 1) 0, st.2.getD (2 * i) 0, st.2.getD (2 * i + 1) 0)
-  [sumE (pairs.map fun (a0, _, p0, _) ↦ a0 * p0),
-    sumE (pairs.map fun (a0, a1, p0, p1) ↦ a0 * (p0 + p1) + (a0 + a1) * p0),
-    sumE (pairs.map fun (a0, a1, p0, p1) ↦ (a0 + a1) * (p0 + p1))]
-
-/-- The share's sumcheck fold at the challenge. -/
-def shareFold (st : Array E × Array E) (r : E) : Array E × Array E :=
-  (foldPairsA r st.1, foldPairsA r st.2)
-
-/-- **The bytecode's share**: the share `Σ_x w_x·P(low, x)`, the sumcheck over the slot `x`, then
-`P(low, r⃗)` at its challenges. -/
+/-- **The bytecode's share**: the share `Σ_x w_x·P(low, x)`, the sumcheck over the slot `x`, the
+low bit first (a product of the two tables), then `P(low, r⃗)` at its challenges. -/
 def bytecodeShareA (w : List E) (slots : Array E) : Script Unit :=
   (Script.sendE (dot w slots.toList)).bind fun _ ↦
-  (sumcheckBy shareRound shareFold (List.replicate busBits none) (w.toArray, slots)).bind fun r ↦
+  (sumcheckBy prodRound prodFold (List.replicate busBits none) (w.toArray, slots)).bind fun r ↦
     Script.sendE (r.2.2.getD 0 0)
 
 /-! ## The phase -/

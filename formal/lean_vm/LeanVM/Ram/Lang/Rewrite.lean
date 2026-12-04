@@ -15,7 +15,7 @@ public import LeanVM.Ram.Lang.FieldMul
 namespace LeanVM.Ram.Lang
 
 open LeanVM.Parameters
-open LeanVM.Protocol.Verifier (carryless)
+open LeanVM.CostMachine (carryless)
 
 @[expose] public section
 

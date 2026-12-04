@@ -2,7 +2,7 @@
 //!
 //! The VM's `KECCAK` is Keccak-f\[1600\] of the 25 lanes thirteen cells hold, read and written each in one of two
 //! layouts ([`keccak_cell_lanes`]). The committed column `q_keccak` holds every step's input lanes and its state every
-//! [`DEPTH`] rounds before the output, a slot per lane and a word per step; the output is not committed. The
+//! [`KECCAK_DEPTH`] rounds before the output, a slot per lane and a word per step; the output is not committed. The
 //! `KECCAK` table commits no lane of its own: a claim on an input lane is a claim on its slot of `q_keccak`, and the
 //! claims on the output lanes are the reduction's claim on the permutation's output ([`keccak_gkr::OutputClaim`]).
 //! The reduction proves the rounds between, and its two claims on `q_keccak` join the one opening.
@@ -11,12 +11,10 @@ use keccak_gkr::{Openings, OutputClaim, Shape, Witness};
 use primitives::field::{F64, F128};
 use primitives::hash::STATE_LANES;
 use primitives::transcript::ProverState;
-use verifier::layout::keccak_cell_lanes;
+use verifier::layout::{KECCAK_DEPTH, keccak_cell_lanes};
 
 pub use isa::STATE_CELLS;
 
-/// Rounds between two committed states.
-pub const DEPTH: usize = verifier::layout::KECCAK_DEPTH;
 /// The reduction's shape at its fewest steps.
 pub const MIN_SHAPE: Shape = shape(0);
 /// `log2` of `q_keccak`'s slots a step: one per lane of each committed state, rounded up to a power of two.
@@ -30,7 +28,7 @@ pub const MIN_STEPS: usize = MIN_SHAPE.n();
 pub(crate) const ROW_CELLS: usize = 2 * STATE_CELLS;
 
 const fn shape(n_steps: usize) -> Shape {
-    Shape::new(n_steps, DEPTH)
+    Shape::new(n_steps, KECCAK_DEPTH)
 }
 
 /// `log2` of the steps the reduction proves for `n` executed ones.
@@ -95,7 +93,7 @@ impl Reduction {
 /// slots, `states`: the spare slots past them are their columns' to fill.
 pub(crate) fn place(inputs: &[[u64; STATE_LANES]], states: &mut [F64]) -> Reduction {
     let shape = shape(inputs.len());
-    keccak_gkr::witness::commit_states(shape, inputs, states);
+    keccak_gkr::commit_states(shape, inputs, states);
     Reduction {
         shape,
         steps: inputs.len(),

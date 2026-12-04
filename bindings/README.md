@@ -20,20 +20,20 @@ x86_64 needs AVX2 and PCLMULQDQ.
 
 <!-- x-release-please-start-version -->
 ```sh
-pip install py-lean-pq==0.19.2
-npm install @kevaundray/lean-pq@0.19.2
-dotnet add package Ethereum.LeanPq --version 0.19.2
-go get leanvm.org/go@v0.19.2
-version=0.19.2
+pip install py-lean-pq==0.20.0
+npm install @kevaundray/lean-pq@0.20.0
+dotnet add package Ethereum.LeanPq --version 0.20.0
+go get leanvm.org/go@v0.20.0
+version=0.20.0
 zig fetch --save=lean_pq "https://github.com/leanEthereum/leanVM/releases/download/bindings-v$version/lean-pq-zig-$version.tar.gz"
 ```
 
 ```kotlin
-implementation("io.github.crate-crypto:lean-pq:0.19.2") // Java, Gradle
+implementation("io.github.crate-crypto:lean-pq:0.20.0") // Java, Gradle
 ```
 
 ```nim
-requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.19.2" # Nim, .nimble
+requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.20.0" # Nim, .nimble
 ```
 <!-- x-release-please-end -->
 
@@ -47,6 +47,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 
 - Prebuilt packages hold the prover once per CPU tier and run the fastest one the CPU supports, except Python, Java and .NET on Windows. A source build gets the tiers with `RUSTC_WRAPPER` set to the checkout's `scripts/tier-rustc` (not on Windows), or matches them with `RUSTFLAGS="-C target-cpu=native"` on the proving machine.
 - `setup(threads)`, before the first aggregation, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
+- `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default. For example, on 4 cores, aggregating 1400 leanXMSS signatures peaks at 3.2 GiB with it and 4.75 GiB without, and proves about 5% slower with it.
 - When the build leaves a faster tier unused on this CPU, the first aggregation prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
 - Except on Windows, the Rust code allocates with jemalloc, which keeps freed pages: a process that aggregated keeps its peak memory.
 

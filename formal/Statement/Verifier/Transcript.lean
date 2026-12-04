@@ -164,8 +164,8 @@ def grindProofOfWork (bits : ℕ) : VerifierProgram Unit :=
 /-- Read a commitment to a matrix of `2^height` rows of `width` words. -/
 def readCommitment (height width : ℕ) : VerifierProgram Unit := commit height width (ret ())
 
-def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) := query i
-    positions ret
+def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) :=
+  query i positions ret
 
 def require (c : Prop) [Decidable c] : VerifierProgram Unit := if c then ret () else fail
 
@@ -221,35 +221,21 @@ def climb : Digest256 → ℕ → List Digest256 → m Digest256
 
 abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (leaf.flatMap K.toBytes)
 
-def openOne (root : Digest256) (height width position : ℕ) (opening : Opening) : m Bool :=
-  if opening.leaf.length = width ∧ opening.path.length = height then do
-    let top ← climb π (← merkleLeafDigestWith π opening.leaf) position opening.path
-    pure (decide (top.toList = root.toList))
-  else pure false
-
-/-- Open every position in order, consuming one opening each (`openOne`); the leaves, and the
-openings left. -/
-def openAll (root : Digest256) (height width : ℕ) :
-    List ℕ → List Opening → m (Option (List (List K) × List Opening))
-  | [], os => pure (some ([], os))
-  | _ :: _, [] => pure none
-  | q :: qs, o :: os => do
-    if ← openOne π root height width q o then
-      let rest ← openAll root height width qs os
-      pure (rest.map fun r ↦ (o.leaf :: r.1, r.2))
-    else pure none
+/-- The root an opening's path climbs to from its leaf's digest, at its position. -/
+def Opening.climbRoot (opening : Opening) : m Digest256 := do
+  climb π (← merkleLeafDigestWith π opening.leaf) opening.leafIndex opening.path
 
 /-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf is
 `width` words and every path `height` siblings, then unless the phase's positions are `positions`,
-in order, then unless each path climbs to `root`, in order (at its position, which is the
-query's); the leaves. -/
+in order, then unless every path climbs to `root`, checked in order and stopping at the first that
+does not; the leaves. -/
 def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
     m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
       phase.map Opening.leafIndex = positions then do
-    match ← openAll π root height width positions phase with
-    | some (rows, _) => pure (some rows)
-    | none => pure none
+    if ← phase.allM fun opening ↦ return (← opening.climbRoot π).toList = root.toList then
+      pure (some (phase.map Opening.leaf))
+    else pure none
   else pure none
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the
@@ -289,12 +275,12 @@ def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option 
       | none => pure none
     | _, _ => pure none
 
-/-- Run a program on a proof from a seed state, and accept when it returns `true` with the
-stream and the openings fully consumed. -/
-def runProof (program : VerifierProgram Bool) (seed : KeccakState) (proof : Proof) : m Bool := do
+/-- Run a program on a proof from a seed state, and accept when it returns with the stream and the
+openings fully consumed. -/
+def runProof (program : VerifierProgram Unit) (seed : KeccakState) (proof : Proof) : m Bool := do
   match ← run π program ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩ with
-  | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
-  | _ => pure false
+  | some (_, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
+  | none => pure false
 
 end Run
 

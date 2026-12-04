@@ -54,9 +54,8 @@ def lane (a : KeccakState) (i : ℕ) : UInt64 := a.toArray.getD i 0
 def rot (x : UInt64) (n : ℕ) : UInt64 :=
   if n = 0 then x else (x <<< n.toUInt64) ||| (x >>> (64 - n).toUInt64)
 
-/-- One round of Keccak-f[1600] with the round constant `rc`: θ, then ρ and π
-(`b[keccakPi i] = rot a[i] keccakRho[i]`), then χ and ι. -/
-def round (a : KeccakState) (rc : UInt64) : KeccakState :=
+/-- A round's linear part: θ, then ρ and π (`b[keccakPi i] = rot a[i] keccakRho[i]`). -/
+def linear (a : KeccakState) : KeccakState :=
   let c : Vector UInt64 5 := Vector.ofFn fun x ↦
     lane a x ^^^ lane a (x + 5) ^^^ lane a (x + 10) ^^^ lane a (x + 15) ^^^ lane a (x + 20)
   let cAt := fun x ↦ c.toArray.getD x 0
@@ -64,9 +63,13 @@ def round (a : KeccakState) (rc : UInt64) : KeccakState :=
   let a : KeccakState := Vector.ofFn fun i ↦
     lane a i ^^^ cAt ((i.val + 4) % 5) ^^^ rot (cAt ((i.val + 1) % 5)) 1
   -- ρ and π
-  let b : KeccakState := (List.range 25).foldl
+  (List.range 25).foldl
     (fun b i ↦ b.setIfInBounds (keccakPi i) (rot (lane a i) (keccakRho.getD i 0)))
     (Vector.replicate 25 0)
+
+/-- One round of Keccak-f[1600] with the round constant `rc`: the linear part, then χ and ι. -/
+def round (a : KeccakState) (rc : UInt64) : KeccakState :=
+  let b := linear a
   -- χ
   let a : KeccakState := Vector.ofFn fun i ↦
     lane b i ^^^ (~~~ lane b (i.val - i.val % 5 + (i.val + 1) % 5) &&&

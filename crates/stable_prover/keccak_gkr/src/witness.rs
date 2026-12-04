@@ -12,7 +12,7 @@ use verifier::keccak::{BITS, along};
 use crate::kernels::xor;
 
 /// Instances a block holds, and the words one position of a block takes.
-pub const BLOCK: usize = 512;
+pub(crate) const BLOCK: usize = 512;
 pub(crate) const BLOCK_WORDS: usize = 8;
 /// Words one block of one state takes.
 pub(crate) const BLOCK_LEN: usize = BITS * BLOCK_WORDS;
@@ -211,13 +211,6 @@ pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [
 }
 
 impl Witness {
-    /// [`commit_states`] over the first `slots * n` words of `committed`, then the witness rebuilt from them.
-    pub fn generate(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &mut [F64]) -> Self {
-        let states = &mut committed[..shape.slots() * shape.n()];
-        commit_states(shape, inputs, states);
-        Self::from_committed(shape, inputs.len(), states)
-    }
-
     /// The witness of the first `instances` instances, rebuilt from their committed inputs.
     ///
     /// - `committed` is laid out as [`commit_states`] writes it.
@@ -278,9 +271,9 @@ mod tests {
         let mut rng = Rng::new(9);
         let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
         let shape = Shape::new(inputs.len(), 8);
-        let mut committed = vec![F64(0); 1 << shape.stack_log()];
-        Witness::generate(shape, &inputs, &mut committed);
         let n = shape.n();
+        let mut committed = vec![F64(0); shape.slots() * n];
+        commit_states(shape, &inputs, &mut committed);
         for x in (0..n).step_by(37) {
             let state = inputs.get(x).copied().unwrap_or([0; STATE_LANES]);
             for lane in 0..STATE_LANES {

@@ -3,8 +3,8 @@
 //! transcription (`formal/Statement/Verifier/`) is pinned against this crate by `formal/`'s differential tests.
 
 use crate::fixture::fixture;
-use fiat_shamir::grinding_bits;
 use lean_vm_core::cpu::prove;
+use verifier::grinding_bits;
 use verifier::{E, VerifierError, replay_unchecked, verify_execution};
 
 /// The replay reads out of an honest proof what verifying it leaves.

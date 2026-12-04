@@ -838,7 +838,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
 
     let mut layer = mu;
     while layer > 0 {
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
+        ps.grind(verifier::grinding_bits(N_BUS_TREES as u128 - 1));
         let lambda = ps.sample();
         let round_count = mu - layer;
         if layer % 2 == 1 {

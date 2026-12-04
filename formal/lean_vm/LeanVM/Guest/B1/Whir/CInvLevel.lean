@@ -164,7 +164,7 @@ def NextW.glued (W : NextW) (logN index : ℕ) (level : Whir.Level) (s : WhirSta
 /-- The roots after a non-final level. -/
 def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest256 × ℕ × ℕ)) :
     List (Digest256 × ℕ × ℕ) :=
-  R ++ [(digestFromHalves (W.x0, W.x1), levelShape mu next (2 * 2 ^ next.fold))]
+  R ++ [(digestFromHalves (W.x0, W.x1), (levelHeight mu next, 2 * 2 ^ next.fold))]
 
 /-- **A non-final level after its folds, backwards.** -/
 theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirState}
@@ -210,7 +210,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   rw [show xs5 = [] ++ xs5 from rfl] at hq2
   have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (capOf (W0.qS F mu))
     (challengeOf (W0.qS F mu))) ⟨⟨W0.qS F mu, [], some (challengeOf (W0.qS F mu))⟩, rfl, rfl, rfl⟩
-    xs5 os (R ++ [(digestFromHalves (x0, x1), levelShape mu next (2 * 2 ^ next.fold))])
+    xs5 os (R ++ [(digestFromHalves (x0, x1), (levelHeight mu next, 2 * 2 ^ next.fold))])
   rw [eS2] at hq2
   rw [hq2] at hfq
   simp only [Option.some.injEq, Prod.mk.injEq] at hfq

@@ -71,7 +71,8 @@ def prove {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) (pro
   | some W =>
     if 1 ≤ ρ ∧ ρ ≤ 4 then do
       let seed ← spongeSeedWith F (bytecodeWords prog) (publicInputDigest input)
-      runScript F (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
+      runScript F
+        (verifyExecution computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
         (honestScript W ρ (publicInputDigest input)) seed fuel
     else pure none
 

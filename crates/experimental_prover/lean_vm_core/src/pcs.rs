@@ -10,7 +10,7 @@
 //! The stacked witness is `2^μ` words, but its tail past the placed columns is
 //! zero, and the L0 interleaving makes that tail whole lanes: lane `l` is the
 //! contiguous block `q[l·2^(μ-LOG_BATCH) ..)`, so only
-//! [`crate::witness::StackShape::n_lanes`] of them are ever encoded, and the
+//! [`crate::cpu::StackShape::n_lanes`] of them are ever encoded, and the
 //! opening's dense weight, its first `LOG_BATCH` rounds and the stack allocation
 //! shrink with them. A leaf image is still `2^LOG_BATCH` words, the absent lanes
 //! contributing the zeros their codeword would have been, but they LEAD the image:
@@ -65,15 +65,10 @@ pub struct Committed {
 /// before any challenge is sampled, and take its OOD sample ([`::pcs::ood`]).
 ///
 /// `witness` is the stack truncated to the lane blocks that carry data
-/// ([`crate::witness::StackShape::committed_len`]); the zero tail past them is
+/// ([`crate::cpu::StackShape::committed_len`]); the zero tail past them is
 /// neither encoded nor hashed, and the resulting commitment is the same one the
 /// full `2^μ` witness would have produced.
-pub fn commit(
-    ps: &mut ProverState,
-    witness: &[F64],
-    shape: crate::witness::StackShape,
-    log_inv_rate: usize,
-) -> Committed {
+pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackShape, log_inv_rate: usize) -> Committed {
     let mu = shape.mu;
     assert!(
         mu >= MIN_STACKED_LOG,

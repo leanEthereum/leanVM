@@ -289,7 +289,7 @@ section
 * `corr_sumcheckBy_lt`: the stateful sumcheck makes the specification's moves when the round's
   coefficients evaluate as the claim while coordinates remain (the invariant need not hold after
   the last round's claim), and it draws one challenge per round;
-* `polyEval_mulLine`, `polyEval_addScaled`, `foldLines`, `foldAdd`: coefficient lists;
+* `foldLines`: a product of lines as coefficients;
 * `multilinearEval_affine`: an extension is affine in any one coordinate;
 * `TabInv`: a folded layer, entry `j + 2^h·b` the layer's extension at the child bits `j`, the
   challenges, the remaining bits `b`; `tabInv_init`, `tabInv_fold`, `toList_eq_child`;
@@ -382,50 +382,6 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
 
 /-! ## Coefficient lists -/
 
-theorem polyEval_cons' (c : E) (l : List E) (x : E) : polyEval (c :: l) x = polyEval l x * x + c :=
-  rfl
-
-theorem polyEval_nil' (x : E) : polyEval [] x = 0 := rfl
-
-theorem length_mulLineFrom (a₀ a₁ : E) :
-    ∀ (prev : E) (P : List E), (mulLineFrom a₀ a₁ prev P).length = P.length + 1
-  | _, [] => rfl
-  | _, _ :: ps => by simp [mulLineFrom, length_mulLineFrom a₀ a₁ _ ps]
-
-theorem polyEval_mulLineFrom (a₀ a₁ x : E) : ∀ (prev : E) (P : List E),
-    polyEval (mulLineFrom a₀ a₁ prev P) x = (a₀ + a₁ * x) * polyEval P x + a₁ * prev
-  | prev, [] => by simp only [mulLineFrom, polyEval_cons', polyEval_nil']; ring
-  | prev, p :: ps => by
-    simp only [mulLineFrom, polyEval_cons', polyEval_mulLineFrom a₀ a₁ x p ps]; ring
-
-theorem length_mulLine (a₀ a₁ : E) (P : List E) : (mulLine a₀ a₁ P).length = P.length + 1 :=
-  length_mulLineFrom a₀ a₁ 0 P
-
-/-- **A line times a polynomial.** -/
-theorem polyEval_mulLine (a₀ a₁ x : E) (P : List E) :
-    polyEval (mulLine a₀ a₁ P) x = (a₀ + a₁ * x) * polyEval P x := by
-  rw [mulLine, polyEval_mulLineFrom]; ring
-
-theorem length_addScaled (acc v : List E) (w : E) (h : acc.length = v.length) :
-    (addScaled acc v w).length = acc.length := by
-  simp [addScaled, h]
-
-/-- **A polynomial plus a multiple of another**, of the same length. -/
-theorem polyEval_addScaled (w x : E) : ∀ (acc v : List E), acc.length = v.length →
-    polyEval (addScaled acc v w) x = polyEval acc x + w * polyEval v x
-  | [], [], _ => by simp [addScaled, polyEval_nil']
-  | [], _ :: _, h => by simp at h
-  | _ :: _, [], h => by simp at h
-  | a :: acc, b :: v, h => by
-    have ih := polyEval_addScaled w x acc v (by simpa using h)
-    simp only [addScaled] at ih ⊢
-    simp only [List.zipWith_cons_cons, polyEval_cons', ih]
-    ring
-
-theorem polyEval_replicate_zero (x : E) : ∀ n : ℕ, polyEval (List.replicate n 0) x = 0
-  | 0 => rfl
-  | n + 1 => by rw [List.replicate_succ, polyEval_cons', polyEval_replicate_zero x n]; ring
-
 /-- **A product of lines**, expanded into coefficients. -/
 theorem foldLines (lo hi : ℕ → E) (x : E) : ∀ n : ℕ,
     (Nat.fold n (fun j _ P ↦ mulLine (lo j) (lo j + hi j) P) [1]).length = n + 1 ∧
@@ -437,20 +393,6 @@ theorem foldLines (lo hi : ℕ → E) (x : E) : ∀ n : ℕ,
     simp only [Nat.fold_succ]
     refine ⟨by rw [length_mulLine, h1], ?_⟩
     rw [polyEval_mulLine, h2, prod_range_succ]
-    ring
-
-/-- **A weighted sum of polynomials**, accumulated. -/
-theorem foldAdd (v : ℕ → List E) (w : ℕ → E) (x : E) (N : ℕ) (hv : ∀ b, (v b).length = N)
-    (acc₀ : List E) (h₀ : acc₀.length = N) : ∀ n : ℕ,
-    (Nat.fold n (fun b _ acc ↦ addScaled acc (v b) (w b)) acc₀).length = N ∧
-    polyEval (Nat.fold n (fun b _ acc ↦ addScaled acc (v b) (w b)) acc₀) x =
-      polyEval acc₀ x + ∑ b ∈ range n, w b * polyEval (v b) x
-  | 0 => by simp [h₀]
-  | n + 1 => by
-    obtain ⟨h1, h2⟩ := foldAdd v w x N hv acc₀ h₀ n
-    simp only [Nat.fold_succ]
-    refine ⟨by rw [length_addScaled _ _ _ (by rw [h1, hv]), h1], ?_⟩
-    rw [polyEval_addScaled _ _ _ _ (by rw [h1, hv]), h2, sum_range_succ]
     ring
 
 theorem length_lineProd (h : ℕ) (t : Array E) (b : ℕ) : (lineProd h t b).length = 2 ^ h + 1 :=
@@ -465,22 +407,19 @@ theorem polyEval_lineProd (h : ℕ) (t : Array E) (b : ℕ) (x : E) :
 
 /-- The three trees' line products of a row, batched by the combiner. -/
 theorem polyEval_rowPoly (h : ℕ) (st : GkrFold) (c : E) (b : ℕ) (x : E) :
-    (addScaled (addScaled (lineProd h st.t₀ b) (lineProd h st.t₁ b) c) (lineProd h st.t₂ b)
-      (c * c)).length = 2 ^ h + 1 ∧
-    polyEval (addScaled (addScaled (lineProd h st.t₀ b) (lineProd h st.t₁ b) c)
-      (lineProd h st.t₂ b) (c * c)) x =
+    (addCoeffs (lineProd h st.t₀ b) (scaleCoeffs c
+      (addCoeffs (lineProd h st.t₁ b) (scaleCoeffs c (lineProd h st.t₂ b))))).length = 2 ^ h + 1 ∧
+    polyEval (addCoeffs (lineProd h st.t₀ b)
+      (scaleCoeffs c (addCoeffs (lineProd h st.t₁ b) (scaleCoeffs c (lineProd h st.t₂ b))))) x =
       polyEval (lineProd h st.t₀ b) x + c * polyEval (lineProd h st.t₁ b) x +
         c * c * polyEval (lineProd h st.t₂ b) x := by
-  have l0 := length_lineProd h st.t₀ b
-  have l1 := length_lineProd h st.t₁ b
-  have l2 := length_lineProd h st.t₂ b
-  have la : (addScaled (lineProd h st.t₀ b) (lineProd h st.t₁ b) c).length = 2 ^ h + 1 := by
-    rw [length_addScaled _ _ _ (by rw [l0, l1]), l0]
-  refine ⟨by rw [length_addScaled _ _ _ (by rw [la, l2]), la], ?_⟩
-  rw [polyEval_addScaled _ _ _ _ (by rw [la, l2]), polyEval_addScaled _ _ _ _ (by rw [l0, l1])]
+  refine ⟨by simp only [length_addCoeffs, length_scaleCoeffs, length_lineProd, max_self], ?_⟩
+  rw [polyEval_addCoeffs, polyEval_scaleCoeffs, polyEval_addCoeffs, polyEval_scaleCoeffs]
+  ring
 
 theorem length_gkrRound (h : ℕ) (c : E) (st : GkrFold) : (gkrRound h c st).length = 2 ^ h + 1 :=
-  (foldAdd _ _ 0 (2 ^ h + 1) (fun b ↦ (polyEval_rowPoly h st c b 0).1) _ (by simp) _).1
+  (polyEval_sumCoeffs _ _ _ (fun b _ ↦ by
+    rw [length_scaleCoeffs]; exact (polyEval_rowPoly h st c b 0).1) 0).1
 
 /-- A round's polynomial: the equality weights times the rows' batched line products. -/
 theorem polyEval_gkrRound (h : ℕ) (c : E) (st : GkrFold) (x : E) :
@@ -488,9 +427,9 @@ theorem polyEval_gkrRound (h : ℕ) (c : E) (st : GkrFold) (x : E) :
       ∑ b ∈ range (eqTable st.rest.tail).size, (eqTable st.rest.tail).getD b 0 *
         (polyEval (lineProd h st.t₀ b) x + c * polyEval (lineProd h st.t₁ b) x +
           c * c * polyEval (lineProd h st.t₂ b) x) := by
-  rw [gkrRound, (foldAdd _ _ x (2 ^ h + 1) (fun b ↦ (polyEval_rowPoly h st c b 0).1) _
-    (by simp) _).2, polyEval_replicate_zero, zero_add]
-  exact sum_congr rfl fun b _ ↦ by rw [(polyEval_rowPoly h st c b x).2]
+  rw [gkrRound, (polyEval_sumCoeffs _ _ _ (fun b _ ↦ by
+    rw [length_scaleCoeffs]; exact (polyEval_rowPoly h st c b 0).1) x).2]
+  exact sum_congr rfl fun b _ ↦ by rw [polyEval_scaleCoeffs, (polyEval_rowPoly h st c b x).2]
 
 /-! ## Extensions in one coordinate -/
 
@@ -1031,28 +970,27 @@ theorem sumE_map_range (n : ℕ) (F : ℕ → E) : sumE ((List.range n).map F) =
   rw [sumE_eq, Finset.sum_range_eq_sum_map_range]
 
 /-- **The share's round polynomial** evaluates as the next claim. -/
-theorem shareRound_eval (w z pre : List E) (hw : w.length = 16) (st : Array E × Array E)
+theorem share_prodRound_eval (w z pre : List E) (hw : w.length = 16) (st : Array E × Array E)
     (h : ShareInv prog w z pre st) (hpre : pre.length < 4) :
-    (shareRound st).length = 3 ∧ ∀ x, polyEval (shareRound st) x = shareClaim prog w z (pre ++ [x]) := by
+    (prodRound st).length = 3 ∧
+      ∀ x, polyEval (prodRound st) x = shareClaim prog w z (pre ++ [x]) := by
   obtain ⟨h1, h2⟩ := h
-  refine ⟨rfl, fun x ↦ ?_⟩
+  refine ⟨length_prodRound _, fun x ↦ ?_⟩
   have hs1 : st.1.size = 2 ^ (4 - pre.length) := by
     rw [← Array.length_toList, h1]
     exact length_foldAll pre w _ (by rw [hw, show pre.length + (4 - pre.length) = 4 by omega]; rfl)
   have hm : st.1.size / 2 = 2 ^ (4 - (pre.length + 1)) := by
     rw [hs1, show 4 - pre.length = 4 - (pre.length + 1) + 1 by omega, pow_succ]; omega
-  rw [shareClaim_snoc prog w z pre x hw hpre, shareRound, polyEval_three]
-  simp only [List.map_map, Function.comp_def, sumE_map_range, hm]
-  rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
+  rw [shareClaim_snoc prog w z pre x hw hpre, polyEval_prodRound, hm]
   refine Finset.sum_congr rfl fun i _ ↦ ?_
-  rw [getD_toList st.1, getD_toList st.1, getD_toList st.2, getD_toList st.2, h1, h2]
+  simp only [getD_toList st.1, getD_toList st.2, h1, h2]
   ring
 
 theorem shareInv_fold (w z pre : List E) (st : Array E × Array E) (c : E)
-    (h : ShareInv prog w z pre st) : ShareInv prog w z (pre ++ [c]) (shareFold st c) := by
+    (h : ShareInv prog w z pre st) : ShareInv prog w z (pre ++ [c]) (prodFold st c) := by
   obtain ⟨h1, h2⟩ := h
-  exact ⟨by rw [shareFold, toList_foldPairsA, h1, foldAll_concat],
-    by rw [shareFold, toList_foldPairsA, h2, foldAll_concat]⟩
+  exact ⟨by rw [prodFold, toList_foldPairsA, h1, foldAll_concat],
+    by rw [prodFold, toList_foldPairsA, h2, foldAll_concat]⟩
 
 /-- **The bytecode's share makes the specification's moves.** -/
 theorem corr_bytecodeShareA (w z : List E) (hw : w.length = 16) (hz : z.length = prog.logSize) :
@@ -1071,8 +1009,8 @@ theorem corr_bytecodeShareA (w z : List E) (hw : w.length = 16) (hz : z.length =
   have hinit : ShareInv prog w z [] (w.toArray, bytecodeSlotsA (bytecodeWords prog).toArray
       prog.logSize z) := ⟨by simp, by rw [hsl]; rfl⟩
   refine Corr.bind (fun a b hab ↦ ?_) _ _
-    (corr_sumcheckBy_lt 3 (by norm_num) (by norm_num) (shareClaim prog w z) shareRound shareFold
-      (ShareInv prog w z) 4 (fun pre st h hlt ↦ shareRound_eval prog w z pre hw st h hlt)
+    (corr_sumcheckBy_lt 3 (by norm_num) (by norm_num) (shareClaim prog w z) prodRound prodFold
+      (ShareInv prog w z) 4 (fun pre st h hlt ↦ share_prodRound_eval prog w z pre hw st h hlt)
       (fun pre st c h _ ↦ shareInv_fold prog w z pre st c h) (List.replicate busBits none) []
       _ hinit (by simp [busBits]))
   obtain ⟨h1, -, h3⟩ := hab
@@ -1142,8 +1080,9 @@ section
 * `multilinearEval_foldHigh`: fixing a table's highest coordinate at `c` (`foldHigh`) and
   extending at `p` is extending the table at `p ++ [c]`; `multilinearEval_line`: on a cube point
   of the lower coordinates and `X` on the highest, the extension is the line between the halves.
-* `evalQuad_formQuad`: a polynomial whose monomials have at most two columns, each column a line
-  in `X`, is the quadratic `formQuad` computes.
+* `polyEval_formPoly`: a polynomial with each column a line in `X` is the polynomial `formPoly`
+  computes; `length_formPoly`: of at most three coefficients when its monomials have at most two
+  columns.
 * `evaluate_rowTerms`: a table's batched polynomial is the verifier's constraints and forms
   (`consPart`, `formPart`).
 -/
@@ -1227,125 +1166,112 @@ theorem multilinearEval_line (a : Array E) (m : ℕ) (ha : a.size = 2 ^ (m + 1))
     multilinearEval_boolPoint_getD m _ x (by simp [size_foldHigh, hs]) hx, toList_getD,
     getD_foldHigh X a x (by omega), hs]
 
-/-! ## Quadratics and cubics -/
+/-! ## Polynomials in the round's variable -/
 
-/-- The value of a quadratic at `X`. -/
-def evalQuad (a : Quad) (X : E) : E := a.1 + a.2.1 * X + a.2.2 * X ^ 2
+/-- A monomial with each column a line is the product of the lines. -/
+theorem polyEval_termPoly (line : ℕ → E × E) (X : E) : ∀ (m : List ℕ) (a : List E) (c : E),
+    polyEval a X = c →
+      polyEval (m.foldl (fun a i ↦ mulLine (line i).1 (line i).2 a) a) X =
+        m.foldl (fun acc i ↦ acc * ((line i).1 + X * (line i).2)) c
+  | [], _, _, h => h
+  | i :: m, a, c, h => by
+    rw [List.foldl_cons, List.foldl_cons]
+    exact polyEval_termPoly line X m _ _ (by rw [polyEval_mulLine, h]; ring)
 
-/-- The value of a cubic at `X`. -/
-def evalCubic (a : Cubic) (X : E) : E := a.1 + a.2.1 * X + a.2.2.1 * X ^ 2 + a.2.2.2 * X ^ 3
+theorem length_termPoly (line : ℕ → E × E) : ∀ (m : List ℕ) (a : List E),
+    (m.foldl (fun a i ↦ mulLine (line i).1 (line i).2 a) a).length = a.length + m.length
+  | [], _ => rfl
+  | i :: m, a => by
+    rw [List.foldl_cons, length_termPoly line m, length_mulLine, List.length_cons]; ring
 
-theorem evalQuad_add (a b : Quad) (X : E) :
-    evalQuad (Quad.add a b) X = evalQuad a X + evalQuad b X := by
-  simp only [evalQuad, Quad.add]; ring
-
-theorem evalQuad_smul (s : E) (a : Quad) (X : E) :
-    evalQuad (Quad.smul s a) X = s * evalQuad a X := by
-  simp only [evalQuad, Quad.smul]; ring
-
-theorem evalQuad_zero (X : E) : evalQuad (0, 0, 0) X = 0 := by
-  simp [evalQuad]
-
-theorem evalCubic_add (a b : Cubic) (X : E) :
-    evalCubic (Cubic.add a b) X = evalCubic a X + evalCubic b X := by
-  simp only [evalCubic, Cubic.add]; ring
-
-theorem evalCubic_zero (X : E) : evalCubic (0, 0, 0, 0) X = 0 := by
-  simp [evalCubic]
-
-/-- A monomial of at most two columns, each a line, is the quadratic `termQuad`. -/
-theorem evalQuad_termQuad (line : ℕ → E × E) (term : List ℕ × E) (h : term.1.length ≤ 2)
-    (X : E) : evalQuad (termQuad line term) X =
-      term.1.foldl (fun acc i ↦ acc * ((line i).1 + X * (line i).2)) term.2 := by
-  obtain ⟨m, c⟩ := term
-  match m, h with
-  | [], _ =>
-    simp only [termQuad, evalQuad, List.foldl_nil]
+private theorem polyEval_formPoly_foldl (line : ℕ → E × E) (X : E) :
+    ∀ (terms : List (List ℕ × E)) (a : List E),
+      polyEval (terms.foldl (fun acc term ↦ addCoeffs acc (termPoly line term)) a) X =
+        polyEval a X + (terms.map fun term ↦
+          term.1.foldl (fun acc i ↦ acc * ((line i).1 + X * (line i).2)) term.2).sum
+  | [], a => by simp
+  | term :: terms, a => by
+    rw [List.foldl_cons, polyEval_formPoly_foldl line X terms, polyEval_addCoeffs, termPoly,
+      polyEval_termPoly line X term.1 [term.2] term.2 (by simp [polyEval_cons', polyEval_nil']),
+      List.map_cons, List.sum_cons]
     ring
-  | [i], _ =>
-    simp only [termQuad, evalQuad, Quad.mulLine, List.foldl_cons, List.foldl_nil]
-    ring
-  | [i, j], _ =>
-    simp only [termQuad, evalQuad, Quad.mulLine, List.foldl_cons, List.foldl_nil]
-    ring
-  | _ :: _ :: _ :: _, h =>
-    simp only [List.length_cons] at h
+
+/-- **A row's polynomial at `X`**, every column a line in `X`. -/
+theorem polyEval_formPoly (terms : List (List ℕ × E)) (line : ℕ → E × E) (X : E) :
+    polyEval (formPoly terms line) X =
+      (Form.mk terms).evaluate fun i ↦ (line i).1 + X * (line i).2 := by
+  rw [formPoly, polyEval_formPoly_foldl, polyEval_nil', zero_add, Form.evaluate, sumE_eq]
+
+private theorem length_formPoly_foldl (line : ℕ → E × E) :
+    ∀ (terms : List (List ℕ × E)) (a : List E), a.length ≤ 3 →
+      (∀ term ∈ terms, term.1.length ≤ 2) →
+      (terms.foldl (fun acc term ↦ addCoeffs acc (termPoly line term)) a).length ≤ 3
+  | [], _, ha, _ => ha
+  | term :: terms, a, ha, h => by
+    rw [List.foldl_cons]
+    refine length_formPoly_foldl line terms _ ?_ fun t ht ↦ h t (by simp [ht])
+    rw [length_addCoeffs, termPoly, length_termPoly]
+    have := h term (by simp)
+    simp only [List.length_singleton]
     omega
 
-private theorem evalQuad_foldl (line : ℕ → E × E) (X : E) :
-    ∀ (terms : List (List ℕ × E)) (a : Quad), (∀ term ∈ terms, term.1.length ≤ 2) →
-      evalQuad (terms.foldl (fun acc term ↦ Quad.add acc (termQuad line term)) a) X =
-        evalQuad a X + (terms.map fun term ↦
-          term.1.foldl (fun acc i ↦ acc * ((line i).1 + X * (line i).2)) term.2).sum
-  | [], a, _ => by simp
-  | term :: terms, a, h => by
-    rw [List.foldl_cons, evalQuad_foldl line X terms _ fun t ht ↦ h t (by simp [ht]),
-      evalQuad_add, evalQuad_termQuad line term (h term (by simp)), List.map_cons, List.sum_cons]
-    ring
-
-/-- **A row's polynomial at `X`.** With every column a line in `X` and every monomial of at most
-two columns, the polynomial is the quadratic `formQuad`. -/
-theorem evalQuad_formQuad (terms : List (List ℕ × E)) (line : ℕ → E × E)
-    (h : ∀ term ∈ terms, term.1.length ≤ 2) (X : E) :
-    evalQuad (formQuad terms line) X =
-      (Form.mk terms).evaluate fun i ↦ (line i).1 + X * (line i).2 := by
-  rw [formQuad, evalQuad_foldl line X terms _ h, evalQuad_zero, zero_add, Form.evaluate, sumE_eq]
+/-- A polynomial whose monomials have at most two columns has at most three coefficients. -/
+theorem length_formPoly (terms : List (List ℕ × E)) (line : ℕ → E × E)
+    (h : ∀ term ∈ terms, term.1.length ≤ 2) : (formPoly terms line).length ≤ 3 :=
+  length_formPoly_foldl line terms [] (by simp) h
 
 /-! ## Loops as sums -/
-
-theorem evalQuad_fold (f : ℕ → Quad) (a : Quad) (X : E) : ∀ n : ℕ,
-    evalQuad (Nat.fold n (fun x _ acc ↦ Quad.add acc (f x)) a) X =
-      evalQuad a X + ∑ x ∈ range n, evalQuad (f x) X
-  | 0 => by simp
-  | n + 1 => by
-    rw [Nat.fold_succ, evalQuad_add, evalQuad_fold f a X n, sum_range_succ, add_assoc]
-
-theorem evalCubic_fold (f : ℕ → Cubic) (a : Cubic) (X : E) : ∀ n : ℕ,
-    evalCubic (Nat.fold n (fun x _ acc ↦ Cubic.add acc (f x)) a) X =
-      evalCubic a X + ∑ x ∈ range n, evalCubic (f x) X
-  | 0 => by simp
-  | n + 1 => by
-    rw [Nat.fold_succ, evalCubic_add, evalCubic_fold f a X n, sum_range_succ, add_assoc]
 
 theorem fold_add_eq_sum (f : ℕ → E) : ∀ n : ℕ,
     Nat.fold n (fun x _ acc ↦ acc + f x) 0 = ∑ x ∈ range n, f x
   | 0 => by simp
   | n + 1 => by rw [Nat.fold_succ, fold_add_eq_sum f n, sum_range_succ]
 
-/-- An active table's rows: the equality-weighted sum of the rows' quadratics. -/
-theorem evalQuad_activeQuad (terms : List (List ℕ × E)) (F : Array (Array E)) (eqm : Array E)
+/-- An active table's rows: the equality-weighted sum of the rows' polynomials. -/
+theorem polyEval_activePoly (terms : List (List ℕ × E)) (F : Array (Array E)) (eqm : Array E)
     (half : ℕ) (X : E) :
-    evalQuad (activeQuad terms F eqm half) X =
-      ∑ x ∈ range half, eqm.getD x 0 * evalQuad (formQuad terms (rowLine F half x)) X := by
-  rw [activeQuad, evalQuad_fold, evalQuad_zero, zero_add]
-  exact sum_congr rfl fun x _ ↦ evalQuad_smul _ _ _
+    polyEval (activePoly terms F eqm half) X =
+      ∑ x ∈ range half, eqm.getD x 0 * polyEval (formPoly terms (rowLine F half x)) X := by
+  rw [activePoly, polyEval_sumCoeffs_eq]
+  exact sum_congr rfl fun x _ ↦ polyEval_scaleCoeffs _ _ _
 
 /-- A waiting table's contribution: `ω·X·σ`. -/
-theorem evalCubic_tableCubic_wait (e : List E) (m : ℕ) (eqm : Array E) (h : ℕ) (w σ : E)
+theorem polyEval_tablePoly_wait (e : List E) (m : ℕ) (eqm : Array E) (h : ℕ) (w σ : E)
     (terms : List (List ℕ × E)) (F : Array (Array E)) (hh : h ≤ m) (X : E) :
-    evalCubic (tableCubic e m eqm h w σ terms F) X = w * (X * σ) := by
-  simp only [tableCubic, hh, ↓reduceIte, evalCubic]; ring
+    polyEval (tablePoly e m eqm h w σ terms F) X = w * (X * σ) := by
+  simp only [tablePoly, hh, ↓reduceIte, polyEval_cons', polyEval_nil']; ring
 
 /-- An active table's contribution: `ω·(1 + e_m + X)·Σ_x eq[x]·P(row x at X)`. -/
-theorem evalCubic_tableCubic_active (e : List E) (m : ℕ) (eqm : Array E) (h : ℕ) (w σ : E)
+theorem polyEval_tablePoly_active (e : List E) (m : ℕ) (eqm : Array E) (h : ℕ) (w σ : E)
     (terms : List (List ℕ × E)) (F : Array (Array E)) (hh : m < h) (X : E) :
-    evalCubic (tableCubic e m eqm h w σ terms F) X =
-      w * ((1 + e.getD m 0 + X) * evalQuad (activeQuad terms F eqm (2 ^ m)) X) := by
-  simp only [tableCubic, not_le.mpr hh, ↓reduceIte, evalCubic, evalQuad]; ring
+    polyEval (tablePoly e m eqm h w σ terms F) X =
+      w * ((1 + e.getD m 0 + X) * polyEval (activePoly terms F eqm (2 ^ m)) X) := by
+  simp only [tablePoly, not_le.mpr hh, ↓reduceIte, polyEval_mulLine]; ring
 
 /-- The round's message evaluates as the sum of the six tables' contributions. -/
 theorem polyEval_tableRound (e : List E) (logs : List ℕ) (terms : Array (List (List ℕ × E)))
     (sigma : Array E) (st : TableState) (X : E) :
     polyEval (tableRound e logs terms sigma st) X = ∑ t ∈ range 6,
-      evalCubic (tableCubic e (st.free - 1) (eqTable (e.take (st.free - 1))) (logs.getD t 0)
+      polyEval (tablePoly e (st.free - 1) (eqTable (e.take (st.free - 1))) (logs.getD t 0)
         (st.weights.getD t 0) (sigma.getD t 0) (terms.getD t []) (st.cols.getD t #[])) X := by
-  have key : ∀ c : Cubic, polyEval [c.1, c.2.1, c.2.2.1, c.2.2.2] X = evalCubic c X := by
-    intro c; simp [polyEval, evalCubic]; ring
-  simp only [tableRound]
-  rw [key, evalCubic_fold, evalCubic_zero, zero_add]
+  rw [tableRound, polyEval_sumCoeffs_eq]
 
+/-- The round's message has four coefficients when every table's monomials have at most two
+columns. -/
 theorem length_tableRound (e : List E) (logs : List ℕ) (terms : Array (List (List ℕ × E)))
-    (sigma : Array E) (st : TableState) : (tableRound e logs terms sigma st).length = 4 := rfl
+    (sigma : Array E) (st : TableState)
+    (hd : ∀ t < 6, ∀ term ∈ terms.getD t [], term.1.length ≤ 2) :
+    (tableRound e logs terms sigma st).length = 4 := by
+  refine length_sumCoeffs _ _ _ fun t ht ↦ ?_
+  unfold tablePoly
+  split
+  · simp
+  · rw [length_mulLine]
+    have : (activePoly (terms.getD t []) (st.cols.getD t #[])
+        (eqTable (e.take (st.free - 1))) (2 ^ (st.free - 1))).length = 3 :=
+      length_sumCoeffs _ _ _ fun x _ ↦ by
+        rw [length_scaleCoeffs]; exact length_formPoly _ _ (hd t ht)
+    omega
 
 /-! ## A table's polynomial -/
 
@@ -1700,8 +1626,9 @@ theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Lis
   have hl : logs.getD t 0 = s.τ t := by rw [hlogs, getD_tableLogs]
   rw [hm, hl, hw, hterms t]
   by_cases hτ : s.τ t ≤ nRounds s - pre.length - 1
-  · rw [ite_eq_left hτ, evalCubic_tableCubic_wait _ _ _ _ _ _ _ _ hτ, hsigma t (by omega)]
-  · rw [ite_eq_right hτ, evalCubic_tableCubic_active _ _ _ _ _ _ _ _ (by omega), evalQuad_activeQuad]
+  · rw [ite_eq_left hτ, polyEval_tablePoly_wait _ _ _ _ _ _ _ _ hτ, hsigma t (by omega)]
+  · rw [ite_eq_right hτ, polyEval_tablePoly_active _ _ _ _ _ _ _ _ (by omega),
+      polyEval_activePoly]
     refine congrArg (_ * ·) (congrArg (_ * ·) (sum_congr rfl fun x hx ↦ ?_))
     have hx' := mem_range.mp hx
     generalize hmd : nRounds s - pre.length - 1 = m at hτ hx' ⊢
@@ -1712,7 +1639,7 @@ theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Lis
       simp only [List.length_take]
       omega
     rw [eqTable_getD (bus.point.take m) x (by rw [hlen]; exact hx'), hlen, eqEval_comm,
-      evalQuad_formQuad _ _ (rowTerms_deg cp fp bus.forms t hb.forms_deg), rowPart,
+      polyEval_formPoly, rowPart,
       ← evaluate_rowTerms cp fp hcp bus t]
     refine congrArg (_ * ·) (congrArg (Form.evaluate _) (funext fun i ↦ ?_))
     by_cases hi : i < width (opIdx t)
@@ -1963,7 +1890,9 @@ theorem corr_tableFast (cols : Array (Array K))
             4 ∧ ∀ x, polyEval (tableRound bus.point (tableLogs s) (tableTermsOf xi bus)
               (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)) st) x =
                 claimOf prog s q (cpOf xi) (fpOf xi) bus (pre ++ [x]) :=
-      fun pre st hI hk ↦ ⟨length_tableRound _ _ _ _ _, fun x ↦ tableRound_eq hb (cpOf xi)
+      fun pre st hI hk ↦ ⟨length_tableRound _ _ _ _ _ (fun t ht term hterm ↦
+        rowTerms_deg (cpOf xi) (fpOf xi) bus.forms t hb.forms_deg term
+          (by rwa [tableTermsOf_getD xi bus ⟨t, ht⟩] at hterm)), fun x ↦ tableRound_eq hb (cpOf xi)
         (fpOf xi) (two_le_cpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
         (tableSigmas_getD cols hcols hb xi) pre st hI hk x⟩
     have hfold : ∀ pre st c, TInv prog s q bus pre st → pre.length < nRounds s →
@@ -2535,7 +2464,7 @@ theorem nq_sendE (x : E) : Script.NoQuery (Script.sendE x) := trivial
 theorem nq_sampleE : Script.NoQuery Script.sampleE := fun _ ↦ trivial
 
 theorem nq_grindBits (b : ℕ) : Script.NoQuery (Script.grindBits b) := by
-  unfold Script.grindBits Script.grindS
+  unfold Script.grindBits
   split <;> trivial
 
 theorem nq_grindSample (b : ℕ) : Script.NoQuery (Script.grindSample b) := by

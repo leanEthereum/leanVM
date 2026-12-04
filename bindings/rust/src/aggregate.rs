@@ -54,6 +54,11 @@ pub fn setup(threads: usize) -> Result<(), Error> {
     Ok(())
 }
 
+/// When `on`, lower peak memory, slower proving. Off by default.
+pub fn set_low_memory(on: bool) {
+    lean_vm::set_low_memory(on);
+}
+
 fn start(threads: usize) -> Result<usize, Error> {
     claim(&POOL_OWNER)?;
     build_guest()?;

@@ -97,7 +97,7 @@ def scalarResult : PrimitiveOperation → ℕ → ℕ → Option MachineValue
   | .multiply, a, b => some (.nat (a * b))
   | .divide, a, b => some (.nat (a / b))
   | .modulo, a, b => some (.nat (a % b))
-  | .carrylessMultiply, a, b => some (.nat (Protocol.Verifier.carryless a b))
+  | .carrylessMultiply, a, b => some (.nat (CostMachine.carryless a b))
   | _, _, _ => none
 
 

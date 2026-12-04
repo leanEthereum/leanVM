@@ -130,13 +130,15 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
     (h : Accepts prog input π) :
     ∃ L lm rows, buildLayoutLite (bytecodeWords prog) lm rows = some L ∧
       CostMachine.announcedStackLog prog π = L.stackLog ∧ Whir.minLogStack ≤ L.stackLog := by
-  unfold Accepts leanVmVerifier verifyWith runProof at h
+  unfold Accepts leanVmVerifier verifyWith at h
+  simp only [runProof_eq_runProofBool] at h
+  unfold runProofBool at h
   rw [mem_support_bind_iff] at h
   obtain ⟨_, -, h⟩ := h
   rw [mem_support_bind_iff] at h
   obtain ⟨r, hr, h⟩ := h
   split at h
-  · unfold leanVmVerifierProgram verifyExecution at hr
+  · unfold verifyExecution at hr
     simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at hr
     obtain ⟨hn, x, hx⟩ := sizes_of_run queryPermutation hr
     refine ⟨layoutLite x.1, _, _, lite_of_built (sizesOf_spec hx).layout, ?_,

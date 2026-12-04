@@ -169,10 +169,10 @@ def foldRounds : ℕ → WhirState → VerifierProgram (WhirState × List FoldRo
     let (s, rounds) ← foldRounds n s
     return (s, round :: rounds)
 
-/-- The shape `(height, width)` of the commitment a level opens: `2^height = 2^(μ + rate)` leaves
-of `width` words, `μ` the variables left after the level's folds. -/
-def levelShape (messageLogBefore : ℕ) (level : Whir.Level) (width : ℕ) : ℕ × ℕ :=
-  (messageLogBefore - level.fold + level.logInvRate, width)
+/-- The height of the commitment a level opens: `2^(μ + rate)` leaves, `μ` the variables left
+after the level's folds. -/
+def levelHeight (messageLogBefore : ℕ) (level : Whir.Level) : ℕ :=
+  messageLogBefore - level.fold + level.logInvRate
 
 /-- Glue a non-final level's claims into the running claim: the out-of-domain claim with `λ`,
 its weight `eq(point, ·)`, then the query batch with `λ²`, its weight the induced one. -/
@@ -213,8 +213,7 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       VerifierProgram.require (weight * multilinearEval (folded.take (2 ^ mu)) tail = claim)
     | next :: _ => do
       -- A non-final level.
-      let (height, width) := levelShape mu next (2 * 2 ^ next.fold)
-      VerifierProgram.readCommitment height width
+      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold)
       let high ← VerifierProgram.readScalars level.fold
       -- Its out-of-domain point, read as `readOod` reads the stack's.
       VerifierProgram.grindProofOfWork Whir.oodGrindingBits
@@ -249,8 +248,7 @@ def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
-    let (height, width) := levelShape logN level (2 ^ level.fold)
-    VerifierProgram.readCommitment height width
+    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold)
 
 /-- The stack commitment's out-of-domain sample, read right after its root, outside the PCS: a
 grind, a point `z` of the stack's variables, then the stack's multilinear at `z`; its claim

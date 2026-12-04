@@ -786,9 +786,8 @@ def skKeccak (L : ℕ) : List Op :=
 
 theorem skel_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     SkelP (verifyKeccak logSteps inst output) (skKeccak inst.length) fun _ ↦ True := by
-  have h1 : 1 < keccakSegments := by decide
   unfold verifyKeccak
-  simp only [h1, ↓reduceIte, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun seg hseg ↦
     (skel_sampleChallenges _).bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
     ((skel_keccakLayers logSteps (List.range keccakDepth) _).mono
@@ -1003,8 +1002,7 @@ theorem skel_verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List 
 /-- The skeleton of the stack's commitment. -/
 def skCommitStack (logN logInvRate : ℕ) : List Op :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => [.commit (levelShape logN level (2 ^ level.fold)).1
-      (levelShape logN level (2 ^ level.fold)).2]
+  | some (level :: _) => [.commit (levelHeight logN level) (2 ^ level.fold)]
   | _ => []
 
 theorem skel_commitStack (logN logInvRate : ℕ) :

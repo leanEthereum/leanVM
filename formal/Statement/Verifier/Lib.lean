@@ -8,9 +8,9 @@ public import Statement.Verifier.RingSwitch
 /-!
 # The leanVM verifier
 
-`leanVmVerifierProgram` is the verifier in the verifier language, one `VerifierProgram` function per
-numbered step of `verifyExecution`. The seed and the check that the proof is consumed are the
-compiled verifier's (`verifyWith`, `runProof`).
+`verifyExecution` is the verifier in the verifier language, one `VerifierProgram` function per
+numbered step. The seed and the check that the proof is consumed are the compiled verifier's
+(`verifyWith`, `runProof`).
 -/
 
 @[expose] public section
@@ -134,17 +134,6 @@ def claimedBytecodeValue (claim : BytecodeClaim) (_ : List K) (point : List E) (
     VerifierProgram Unit :=
   VerifierProgram.require (point = claim.bytecodePoint ∧ value = claim.bytecodeValue)
 
-/-! ### The programs -/
-
-def leanVmVerifierProgram (bytecode : List K) (publicInput : Digest256) : VerifierProgram Bool := do
-  verifyExecution computedBytecodeValue bytecode publicInput
-  return true
-
-def deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (publicInput : Digest256) :
-    VerifierProgram Bool := do
-  verifyExecution (claimedBytecodeValue claim) bytecode publicInput
-  return true
-
 /-! ### The seed and the compiled verifier -/
 
 def versionTag : Bytes := "leanvm-v1".toUTF8.toList
@@ -169,7 +158,7 @@ def spongeSeedWith (bytecode : List K) (publicInput : Digest256) : m KeccakState
 
 def verifyWith (bytecode : List K) (publicInput : Digest256) (proof : Proof) : m Bool := do
   let seed ← spongeSeedWith π bytecode publicInput
-  runProof π (leanVmVerifierProgram bytecode publicInput) seed proof
+  runProof π (verifyExecution computedBytecodeValue bytecode publicInput) seed proof
 
 /-- **The deferring verifier** over the permutation `π`, as an aggregate runs it on a child's proof
 (`verify_sub`): the IV is given rather than hashed from the bytecode, and the fixed polynomial's
@@ -177,7 +166,7 @@ point and value are held to `claim` instead of evaluated. Only the bytecode's le
 def verifyDeferredWith (bytecode : List K) (iv publicInput : Digest256) (claim : BytecodeClaim)
     (proof : Proof) : m Bool := do
   let seed ← π (seedInput iv publicInput)
-  runProof π (deferringVerifierProgram claim bytecode publicInput) seed proof
+  runProof π (verifyExecution (claimedBytecodeValue claim) bytecode publicInput) seed proof
 
 end Hash
 

@@ -65,7 +65,7 @@ impl FnLower<'_> {
             self.keccak_finish(out);
             return;
         }
-        let len = self.keccak_len(&kwargs, cells.len() as u32);
+        let len = self.keccak_len(&kwargs, cells.len());
         let padded = kwargs.contains_key("pad_tail");
         if padded {
             self.pad_tail_in_place(&kwargs, &cells, len);
@@ -156,7 +156,7 @@ impl FnLower<'_> {
             None => true,
         };
         let final_len = if is_final {
-            Some(self.keccak_len(&kwargs, cells.len() as u32))
+            Some(self.keccak_len(&kwargs, cells.len()))
         } else {
             if kwargs.contains_key("len") {
                 self.fail("keccak_cells final=0 absorbs whole cells: it takes no len=")
@@ -175,19 +175,19 @@ impl FnLower<'_> {
         self.keccak_finish(out);
     }
 
-    /// The message length `len=` names, at most the `n` cells' bytes and all of them by default.
-    fn keccak_len(&self, kwargs: &HashMap<&str, &Expr>, n: u32) -> u32 {
-        let Some(e) = kwargs.get("len") else { return 16 * n };
-        let len = self
-            .try_const_int(e)
-            .unwrap_or_else(|| self.fail(format!("keccak `len` must be a compile-time integer, got `{e:?}`")));
-        if len > u128::from(16 * n) {
-            self.fail(format!(
-                "keccak len= {len} is past the {} bytes of its {n} cells",
-                16 * n
-            ))
+    /// The message length `len=` names, at most the `n` cells' bytes and all of them by default, and below `2^32`.
+    fn keccak_len(&self, kwargs: &HashMap<&str, &Expr>, n: usize) -> u32 {
+        let bytes = 16 * n as u128;
+        let len = match kwargs.get("len") {
+            None => bytes,
+            Some(e) => self
+                .try_const_int(e)
+                .unwrap_or_else(|| self.fail(format!("keccak `len` must be a compile-time integer, got `{e:?}`"))),
         };
-        len as u32
+        if len > bytes {
+            self.fail(format!("keccak len= {len} is past the {bytes} bytes of its {n} cells"))
+        };
+        u32::try_from(len).unwrap_or_else(|_| self.fail(format!("a keccak message of {len} bytes is not below 2^32")))
     }
 
     /// The keywords after builtin `f`'s `positional` arguments, checked against `allowed`.

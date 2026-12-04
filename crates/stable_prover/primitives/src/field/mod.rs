@@ -46,10 +46,20 @@ pub fn powers(x: F128, n: usize) -> Vec<F128> {
     out
 }
 
-/// `[g^0, g^1, …, g^{n-1}]`, built in parallel by [`isa::g_pow`].
+/// The powers one task of the `g_powers` dispatch writes: one square-and-multiply, then a shift per power.
+const G_POWERS_CHUNK: usize = 1 << 12;
+
+/// `[g^0, g^1, …, g^{n-1}]`, built in parallel: each chunk starts at its own power and steps by `g`.
 pub fn g_powers(n: usize) -> Vec<F64> {
-    assert!(n <= 1 << 32, "a g-power index fits in 32 bits");
-    parallel::map_collect(n, |i| F64(isa::g_pow(i as u32)))
+    let mut out = parallel::filled(n, F64::ZERO);
+    parallel::chunks_mut(&mut out, G_POWERS_CHUNK, |c, chunk| {
+        let mut power = g_pow(c * G_POWERS_CHUNK);
+        for slot in chunk {
+            *slot = power;
+            power = mul_by_g(power);
+        }
+    });
+    out
 }
 
 /// `g^i = x^i` in the monomial basis of `K` by square-and-multiply: domain separators, opcodes, and the g-power
@@ -93,6 +103,20 @@ mod tests {
             .map(|_| (rng.ext(), rng.ext()))
             .chain(corner_pairs)
             .collect()
+    }
+
+    #[test]
+    fn g_powers_match_a_running_product() {
+        // The oracle: a running product by `g = x` in the verifier's field, over three chunks and a partial one.
+        let want: Vec<u64> = std::iter::successors(Some(K(1)), |&p| Some(p * K(2)))
+            .take(3 * G_POWERS_CHUNK + 5)
+            .map(|p| p.0)
+            .collect();
+        // Empty, one element, and every chunk boundary of the longest.
+        for n in [0, 1, want.len()] {
+            let got: Vec<u64> = g_powers(n).iter().map(|p| p.0).collect();
+            assert_eq!(got, want[..n]);
+        }
     }
 
     /// Both fields compute what the verifier's do, whose tests hold them to independent reference vectors. The

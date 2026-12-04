@@ -49,7 +49,7 @@ const FILL_CHUNK: usize = 1 << 16;
 /// [`split_stack`] hands out one window per committed column and zeroes the pad
 /// tail, which together cover the whole allocation, so it is written once each
 /// column's fill has written its own window.
-pub fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
+pub(crate) fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
     primitives::uninit_vec::<F64>(shape.committed_len())
 }
 
@@ -65,7 +65,7 @@ pub fn alloc_stack(shape: StackShape) -> Vec<MaybeUninit<F64>> {
 /// The placements tile the columns from offset 0, checked here, so consecutive
 /// `split_at_mut` hands out disjoint windows covering `[0, placed)` and this zeroes
 /// the rest.
-pub fn split_stack<'a>(
+pub(crate) fn split_stack<'a>(
     q: &'a mut [MaybeUninit<F64>],
     placements: &[Option<Placement>],
 ) -> Vec<&'a mut [MaybeUninit<F64>]> {

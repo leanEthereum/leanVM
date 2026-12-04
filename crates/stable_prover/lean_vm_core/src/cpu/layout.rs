@@ -2,6 +2,7 @@
 //! and the stack's placements, over the verifier's column numbering, and the prover's witness (`build`).
 
 use super::*;
+pub use crate::witness::StackShape;
 use verifier::Placement;
 use verifier::layout::{
     GLOBAL_COLUMN_BASES, KeccakLane, N_COLUMNS, OP_KECCAK, TABLE_WIDTHS, col_kappas, keccak_value, placements_of,
@@ -45,8 +46,8 @@ pub struct Layout {
     /// columns' log-sizes alone, so reconstructable by the verifier.
     pub placements: Vec<Option<Placement>>,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
-    /// blocks of it the prover actually commits (see [`witness::StackShape`]).
-    pub shape: witness::StackShape,
+    /// blocks of it the prover actually commits (see [`StackShape`]).
+    pub shape: StackShape,
     pub taus: [usize; tables::N_TABLES],
     /// Rows per table the program executed, at most `2^taus[t]`: the rest are padding
     /// rows (§sec:e2e-pad).

@@ -4,7 +4,7 @@
 //! live in `K = GF(2^64)` as powers of a fixed generator `g`, so an increment is a free multiplication by `g`. Every
 //! committed column is `K`-valued (a word is two columns); challenges and transcript scalars are in `E`.
 //!
-//! A proof ([`cpu::prove`]) runs the program, commits every column in one stacked witness ([`witness`], [`pcs`]),
+//! A proof ([`cpu::prove`]) runs the program, commits every column in one stacked witness ([`pcs`]),
 //! then proves:
 //! - [`leaf`]: the bus balances, by one batched grand product ([`gkr`]) whose leaf claims split into column claims
 //!   and one degree-two form per table (§sec:gp to §sec:leafstack);
@@ -23,7 +23,7 @@ pub mod leaf;
 pub mod pcs;
 mod prover;
 pub mod tables;
-pub mod witness;
+mod witness;
 
 pub use prover::StableProver;
 

@@ -48,6 +48,9 @@ export declare function generateXmssSecretKey(): Promise<XmssSecretKey>
 /** Proofs and signatures are compatible only between builds with the same protocol version. */
 export const PROTOCOL_VERSION: number
 
+/** When `on`, lower peak memory, slower proving. Off by default. */
+export declare function setLowMemory(on: boolean): void
+
 export declare function setup(threads?: number | undefined | null): Promise<void>
 
 /** A raw signature to aggregate. */

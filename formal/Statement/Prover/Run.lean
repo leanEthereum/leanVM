@@ -194,7 +194,7 @@ def runFrom (fuel : ℕ) {α β : Type} :
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `fuel`. -/
-def runScript (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : KeccakState) (fuel : ℕ) :
+def runScript (P : VerifierProgram Unit) {β : Type} (S : Script β) (seed : KeccakState) (fuel : ℕ) :
     m (Option Proof) := do
   let r ← runFrom F fuel P (some S) ⟨seed, [], none⟩ []
   pure (r.map fun t ↦ (⟨t.1, t.2⟩ : Proof))

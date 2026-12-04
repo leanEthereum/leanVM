@@ -17,12 +17,12 @@ A query step consumes one phase (`Compile.openPhaseWithHash`, `Transcript::merkl
 of the commitment's shape, the phase's positions the sampled queries, then every path climbing to
 the root (`openAllWithHash`).
 
-* `openOne_shape`: an opening `openOne` accepts has the commitment's shape.
-* `openPhase_of_openAll`: a phase of the queries' positions that `openAll` opens entirely is
+* `openOne_shape`: an opening `openOneWithHash` accepts has the commitment's shape.
+* `openPhase_of_openAll`: a phase of the queries' positions that `openAllWithHash` opens entirely is
   opened by `openPhase`, with the same leaves; `openPhase_eq_leaves`: one whose every opening
-  `openOne` accepts at its query gives its leaves.
+  `openOneWithHash` accepts at its query gives its leaves.
 * `openPhase_some`: what an accepted phase is: of the shape, at the queries' positions, opened by
-  `openAll` with nothing left.
+  `openAllWithHash` with nothing left.
 -/
 
 namespace LeanVM.Guest.B1
@@ -33,7 +33,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protoco
 
 variable (H : Bytes → Id Digest256)
 
-/-- **An opening `openOne` accepts has the commitment's shape.** -/
+/-- **An opening `openOneWithHash` accepts has the commitment's shape.** -/
 theorem openOne_shape {root : Digest256} {height width q : ℕ} {o : Opening}
     (h : Id.run (openOneWithHash (m := Id) H root height width q o) = true) :
     o.leaf.length = width ∧ o.path.length = height := by
@@ -41,7 +41,7 @@ theorem openOne_shape {root : Digest256} {height width q : ℕ} {o : Opening}
   simp only [Id.run, openOneWithHash, hs, ↓reduceIte, pure] at h
   exact Bool.false_ne_true h
 
-/-- `openAll` consumes one opening per position. -/
+/-- `openAllWithHash` consumes one opening per position. -/
 theorem openAll_length {root : Digest256} {height width : ℕ} :
     ∀ (ps : List ℕ) (os : List Opening) (rows : List (List K)) (rest : List Opening),
       Id.run (openAllWithHash (m := Id) H root height width ps os) = some (rows, rest) →
@@ -65,7 +65,7 @@ theorem openAll_length {root : Digest256} {height width : ℕ} :
         refine ⟨by simp [h1]; omega, by simp [h2]⟩
     · simp [pure] at h
 
-/-- `openAll` accepts at each position the opening at the same index. -/
+/-- `openAllWithHash` accepts at each position the opening at the same index. -/
 theorem openAll_openOne {root : Digest256} {height width : ℕ} :
     ∀ (ps : List ℕ) (os : List Opening) (rows : List (List K)) (rest : List Opening),
       Id.run (openAllWithHash (m := Id) H root height width ps os) = some (rows, rest) →
@@ -86,23 +86,19 @@ theorem openAll_openOne {root : Digest256} {height width : ℕ} :
         · exact openAll_openOne qs os rows' rest' hr k (by simpa using hk) (by simpa using ho)
     · simp [pure] at h
 
-/-- **A phase `openAll` opens entirely, of the shape and at the queries' positions, is opened by
-`openPhase`**, with the same leaves. -/
+/-- **A phase `openAllWithHash` opens entirely, of the shape and at the queries' positions, is
+opened by `openPhase`**, with the same leaves. -/
 theorem openPhase_of_openAll {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} {rows : List (List K)} {rest : List Opening}
     (hshape : ∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height)
     (hidx : phase.map Opening.leafIndex = ps)
     (h : Id.run (openAllWithHash (m := Id) H root height width ps phase) = some (rows, rest)) :
     Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows := by
-  simp only [Id.run] at h
-  have hc : (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
-      phase.map Opening.leafIndex = ps := ⟨hshape, hidx⟩
-  simp only [Id.run, openPhaseWithHash]
-  split_ifs
-  simp only [bind, h, pure]
+  rw [openPhaseWithHash_eq_openAll, ite_eq_left ⟨hshape, hidx⟩, Id.run_map, h]
+  rfl
 
-/-- **A phase at the queries' positions whose every opening `openOne` accepts at its query** gives
-its leaves. -/
+/-- **A phase at the queries' positions whose every opening `openOneWithHash` accepts at its query**
+gives its leaves. -/
 theorem openPhase_eq_leaves {root : Digest256} {height width : ℕ} {ps : List ℕ}
     {phase : List Opening} (hl : phase.length = ps.length)
     (hok : ∀ k (hk : k < ps.length) (ho : k < phase.length),
@@ -131,28 +127,31 @@ theorem openPhase_eq_leaves {root : Digest256} {height width : ℕ} {ps : List �
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ho
   exact openOne_shape H (hok k (by omega) hk)
 
-/-- **What an accepted phase is**: of the shape, at the queries' positions, opened by `openAll`
-with nothing left. -/
+/-- **What an accepted phase is**: of the shape, at the queries' positions, opened by
+`openAllWithHash` with nothing left. -/
 theorem openPhase_some {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
     {rows : List (List K)}
     (h : Id.run (openPhaseWithHash (m := Id) H root height width ps phase) = some rows) :
     (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
       phase.map Opening.leafIndex = ps ∧
       Id.run (openAllWithHash (m := Id) H root height width ps phase) = some (rows, []) := by
-  simp only [Id.run, openPhaseWithHash, bind, pure] at h
+  rw [openPhaseWithHash_eq_openAll] at h
   split_ifs at h with hc
   · obtain ⟨hshape, hidx⟩ := hc
     refine ⟨hshape, hidx, ?_⟩
-    split at h
-    · rename_i rows' rest hr
-      simp only [Option.some.injEq] at h
+    have hlen : phase.length = ps.length := by rw [← hidx, List.length_map]
+    rcases hr : Id.run (openAllWithHash (m := Id) H root height width ps phase) with
+      _ | ⟨rows', rest⟩
+    · rw [Id.run_map, hr] at h
+      simp at h
+    · rw [Id.run_map, hr] at h
+      simp only [Option.map_some, Option.some.injEq] at h
       subst h
       have hl := (openAll_length H ps phase rows' rest hr).1
-      have : phase.length = ps.length := by rw [← hidx, List.length_map]
       have hrest : rest = [] := List.eq_nil_of_length_eq_zero (by omega)
       subst hrest
-      exact hr
-    · simp at h
+      rfl
+  · simp at h
 
 end
 end LeanVM.Guest.B1

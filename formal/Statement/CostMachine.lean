@@ -30,6 +30,18 @@ namespace LeanVM.CostMachine
 /-- A number's 64-bit limbs, at least one. -/
 def limbs (n : ℕ) : ℕ := n.log2 / 64 + 1
 
+/-- The loop of `carryless`: `out` plus `a·x^i` for each set bit `i` of `b`, `a` shifted and `b`
+consumed a bit a step, at most `fuel` steps. -/
+def carrylessAux : (fuel a b out : ℕ) → ℕ
+  | 0, _, _, out => out
+  | fuel + 1, a, b, out =>
+    if b = 0 then out
+    else carrylessAux fuel (a <<< 1) (b >>> 1) (if b % 2 = 1 then out ^^^ a else out)
+
+/-- `carryless a b`: the product of two binary polynomials, bit `i` of a number the coefficient of
+`x^i`. -/
+def carryless (a b : ℕ) : ℕ := carrylessAux b a b 0
+
 /-- The operations on numbers: `+`, truncated `-`, `·`, `/` (by `0`: `0`), `and`, `xor`, the shifts,
 the carry-less product (as polynomials over `GF(2)`), `<` (`1` or `0`). -/
 inductive Op where
@@ -44,7 +56,7 @@ def Op.eval : Op → ℕ → ℕ → ℕ
   | .xor, a, b => a ^^^ b
   | .shiftLeft, a, b => a <<< b
   | .shiftRight, a, b => a >>> b
-  | .carrylessMultiply, a, b => Protocol.Verifier.carryless a b
+  | .carrylessMultiply, a, b => carryless a b
   | .lessThan, a, b => if a < b then 1 else 0
 
 /-- An operation's price: the most limbs of an operand or its result (for a product, quotient or

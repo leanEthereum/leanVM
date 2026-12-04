@@ -53,7 +53,7 @@ namespace Batch
 theorem runBatching_eq_withHash {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState)
     (prog : VerifierProgram Bool) (proof : Proof) :
     runBatching F prog proof = runBatchingWithHash (keccak256With F) F prog proof := by
-  simp only [runBatching, runBatchingWithHash, runProof_eq_withHash]
+  simp only [runBatching, runBatchingWithHash, runProofBool_eq_withHash]
 
 theorem simulateQ_runBatchingWithHash {r : Type → Type} [Monad r] [LawfulMonad r]
     (impl : QueryImpl KeccakCalls r) (prog : VerifierProgram Bool) (proof : Proof) :

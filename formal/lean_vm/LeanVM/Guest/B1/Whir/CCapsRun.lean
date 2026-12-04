@@ -555,7 +555,7 @@ theorem lvsAgree_of_run (logN lane : ℕ) :
         ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
       have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
-        xs' os (R ++ [(digestFromHalves (W.x0, W.x1), levelShape mu next (2 * 2 ^ next.fold))])
+        xs' os (R ++ [(digestFromHalves (W.x0, W.x1), (levelHeight mu next, 2 * 2 ^ next.fold))])
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e

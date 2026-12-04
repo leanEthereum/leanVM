@@ -294,8 +294,8 @@ def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × Li
 rejects the proof or its fresh claim. -/
 def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
   match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
-          c.statement)))
+      (recordQueries (verifyExecution (claimedBytecodeValue c.freshClaim) bytecode
+          (statementDigest iv c.statement)))
       ⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩,
         c.proof.stream, c.proof.openings, []⟩) with
   | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)

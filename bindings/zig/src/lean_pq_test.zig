@@ -221,6 +221,7 @@ test "exports the protocol version" {
 
 test "setup keeps its thread count" {
     try lpq.setup(0);
+    lpq.setLowMemory(false);
     try lpq.setup(0);
     try std.testing.expectError(error.NativeFailure, lpq.setup(1));
 }

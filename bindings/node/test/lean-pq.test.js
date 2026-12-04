@@ -68,6 +68,7 @@ test('exports the protocol version', () => {
 test('setup keeps its first thread count', async () => {
   await assert.rejects(lpq.setup(-1), /threads must be an integer/)
   await lpq.setup()
+  lpq.setLowMemory(false)
   await assert.rejects(lpq.setup(1), /already started with 0 threads, not 1/)
 })
 

@@ -13,7 +13,7 @@
 //! # Prover
 //!
 //! The witness holds every round's state before `chi`, sliced by bit position: a word is one position of 64
-//! instances, a block one of 512 ([`witness`]). A layer (`layer.rs`, whose steps the items name) walks it three
+//! instances, a block one of 512 (`witness.rs`). A layer (`layer.rs`, whose steps the items name) walks it three
 //! times:
 //!
 //! - `product.rs`, step 1: each product meets its position's weight bit by bit, as byte maps of the weights;
@@ -32,8 +32,6 @@ use primitives::transcript::ProverState;
 use protocol::first_claim;
 use verifier::keccak::LANE_BITS;
 
-#[cfg(feature = "bench")]
-pub mod batch_bench;
 mod kernels;
 mod layer;
 mod open;
@@ -41,13 +39,13 @@ mod product;
 mod protocol;
 mod skip;
 mod table;
-pub mod witness;
+mod witness;
 
 #[cfg(test)]
 mod tests;
 
 pub use open::Openings;
-pub use witness::{Shape, Witness};
+pub use witness::{Shape, Witness, commit_states};
 
 /// A claim on the permutation's output, from outside the reduction: `lanes[l]` is lane `l` of the output state, as
 /// words over the instances, evaluated at `instance` (an instance index's low four variables first). Both must be

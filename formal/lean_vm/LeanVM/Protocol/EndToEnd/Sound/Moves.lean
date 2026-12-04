@@ -533,14 +533,11 @@ theorem moves_verifyKeccak_le (hB : grindCap ≤ B) (logSteps : ℕ) (inst outpu
   refine Moves.seq (Moves.grindP fun _ ↦ grindingBits_le_of (le_two_pow_of_le hB (by decide)))
     (fun _ _ ↦ ?_) fun _ _ _ ↦ Moves.startsSample_sampleChallenges (by decide) _
   refine Moves.seq' (Moves.sampleN _) fun segment _ ↦ Moves.seq' (Moves.sampleN _) fun lanePoint _ ↦ ?_
-  -- `keccakSegments = 2`: the committed outputs are read.
   refine Moves.seq' Moves.readE fun committed _ ↦ ?_
   refine Moves.seq' (moves_keccakLayers_le hB _ _ _) fun claim _ ↦ ?_
-  simp only [show (1 < keccakSegments) ↔ True from iff_true_intro (by decide), ↓reduceIte]
   refine hopen _ _ _ _ _ fun r ↦ ?_
   obtain ⟨slot, weights, value⟩ := r
-  refine Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
-    Moves.seq' (Moves.pure (Q := fun _ ↦ True) trivial) fun outputs _ ↦ ?_
+  refine Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦ ?_
   refine Moves.seq' (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num)) _ _) fun r _ ↦ ?_
   obtain ⟨low, value⟩ := r
   refine hopen _ _ _ _ _ fun r ↦ ?_

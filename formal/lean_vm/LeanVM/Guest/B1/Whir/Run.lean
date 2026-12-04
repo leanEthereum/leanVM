@@ -20,8 +20,8 @@ The Spec's side of `open_stacked`, no guest value in it.
   `RunsWith` reading no opening; runs compose.
 * `runsWith_commitP`: a commitment reads the root's two scalars (absorbed with `dsObserve`) and
   appends the root they encode with its shape; `runsWith_queryP`: a query consumes one phase, one
-  opening per position at the position, each passing `openOne` against the commitment's root, and
-  returns their leaves.
+  opening per position at the position, each passing `openOneWithHash` against the commitment's
+  root, and returns their leaves.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -86,7 +86,7 @@ theorem runsWith_commitP (s : Fs) (x0 x1 : E) (height width : ℕ)
   rfl
 
 /-- **A query** consumes one phase: one opening per position, at the position, each passing
-`openOne` against commitment `i`'s root; it returns their leaves. -/
+`openOneWithHash` against commitment `i`'s root; it returns their leaves. -/
 theorem runsWith_queryP (s : Fs) (roots : List (Digest256 × ℕ × ℕ)) {i : ℕ} {root : Digest256}
     {height width : ℕ} (hi : roots[i]? = some (root, height, width)) (ps : List ℕ)
     (os : List Opening) (hl : os.length = ps.length)

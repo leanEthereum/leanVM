@@ -67,7 +67,7 @@ pub(crate) fn prove_products(
     if mu % 2 == 1 {
         // The root-most layer is binary, its two children the top level, with no sumcheck rounds.
         // Its `λ` is drawn as every layer's, though it batches nothing.
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
+        ps.grind(verifier::grinding_bits(N_BUS_TREES as u128 - 1));
         let _: F128 = ps.sample();
         for top in &tops {
             ps.add_scalars(top);
@@ -79,7 +79,7 @@ pub(crate) fn prove_products(
     }
     while !levels[0].is_empty() {
         let layer = Layer::new(levels.each_mut().map(|levels| levels.pop().unwrap()));
-        ps.grind(fiat_shamir::grinding_bits(N_BUS_TREES as u128 - 1));
+        ps.grind(verifier::grinding_bits(N_BUS_TREES as u128 - 1));
         let lambda = ps.sample();
         let (chi, mut children) = layer.sumcheck(&point, lambda, ps);
         for children in &mut children {

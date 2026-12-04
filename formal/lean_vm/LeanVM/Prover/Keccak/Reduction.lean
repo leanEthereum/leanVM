@@ -20,8 +20,6 @@ section
   `TabInv t F n acc`: `t` lists `F` at `acc` followed by the remaining cube points;
   `tabInv_fold`: `foldPairsA` keeps it, one coordinate further; `tabInv_split`: the next
   coordinate's values from the table's rows;
-* `polyEval_sumCoeffs`, `polyEval_scaleCoeffs`, `polyEval_addCoeffs`: coefficient lists add and
-  scale as their polynomials do;
 * `testBit_packBits`, `byteSums_getD`, `wordDot_laneTabs`, `addBits_getD`.
 -/
 
@@ -132,56 +130,6 @@ theorem tabInv_full {t : Array E} {F : List E → E} {n : ℕ} {acc : List E}
   simp [bitsE]
 
 /-! ## Coefficient lists -/
-
-theorem polyEval_nil' (x : E) : polyEval [] x = 0 := rfl
-
-theorem polyEval_cons' (c : E) (l : List E) (x : E) : polyEval (c :: l) x = polyEval l x * x + c :=
-  rfl
-
-theorem polyEval_addCoeffs : ∀ (a b : List E), a.length = b.length → ∀ x,
-    polyEval (addCoeffs a b) x = polyEval a x + polyEval b x
-  | [], [], _, x => by simp [addCoeffs, polyEval_nil']
-  | c :: a, d :: b, h, x => by
-    have ih := polyEval_addCoeffs a b (by simpa using h) x
-    simp only [addCoeffs, List.zipWith_cons_cons] at ih ⊢
-    rw [polyEval_cons', ih, polyEval_cons', polyEval_cons']
-    ring
-  | [], _ :: _, h, _ => by simp at h
-  | _ :: _, [], h, _ => by simp at h
-
-theorem length_addCoeffs (a b : List E) : (addCoeffs a b).length = min a.length b.length := by
-  simp [addCoeffs]
-
-theorem polyEval_replicate_zero : ∀ (k : ℕ) (x : E), polyEval (List.replicate k 0) x = 0
-  | 0, _ => rfl
-  | k + 1, x => by
-    rw [List.replicate_succ, polyEval_cons', polyEval_replicate_zero k x]; ring
-
-/-- **A sum of coefficient lists evaluates as the sum.** -/
-theorem polyEval_sumCoeffs (k n : ℕ) (v : ℕ → List E) (hv : ∀ i < n, (v i).length = k) (x : E) :
-    (sumCoeffs k n v).length = k ∧
-      polyEval (sumCoeffs k n v) x = ∑ i ∈ range n, polyEval (v i) x := by
-  unfold sumCoeffs
-  induction n with
-  | zero => simp [polyEval_replicate_zero]
-  | succ n ih =>
-    obtain ⟨h1, h2⟩ := ih fun i hi ↦ hv i (by omega)
-    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
-    have hl : (v n).length = k := hv n (by omega)
-    refine ⟨by rw [length_addCoeffs, h1, hl, min_self], ?_⟩
-    rw [polyEval_addCoeffs _ _ (by rw [h1, hl]), h2, Finset.sum_range_succ]
-
-theorem polyEval_scaleCoeffs (s : E) (a : List E) (x : E) :
-    polyEval (scaleCoeffs s a) x = s * polyEval a x := by
-  induction a with
-  | nil => simp [scaleCoeffs, polyEval_nil']
-  | cons c a ih =>
-    simp only [scaleCoeffs, List.map_cons] at ih ⊢
-    rw [polyEval_cons', ih, polyEval_cons']
-    ring
-
-theorem length_scaleCoeffs (s : E) (a : List E) : (scaleCoeffs s a).length = a.length := by
-  simp [scaleCoeffs]
 
 /-! ## Bits -/
 
@@ -419,32 +367,20 @@ def OpenInv (sc : E) (m n : ℕ) (F G : ℕ → List E → E) (pre : List E) (st
     TabInv (st.pairs.getD z (#[], #[])).1 (F z) n pre ∧
       TabInv (st.pairs.getD z (#[], #[])).2 (G z) n pre
 
-theorem length_prodCoeffs (a b : Array E) : (prodCoeffs a b).length = 3 :=
-  (polyEval_sumCoeffs 3 _ _ (fun _ _ ↦ rfl) 0).1
-
-theorem polyEval_prodCoeffs (a b : Array E) (x : E) :
-    polyEval (prodCoeffs a b) x = ∑ u ∈ range (a.size / 2),
-      (a.getD (2 * u) 0 + x * (a.getD (2 * u) 0 + a.getD (2 * u + 1) 0)) *
-        (b.getD (2 * u) 0 + x * (b.getD (2 * u) 0 + b.getD (2 * u + 1) 0)) := by
-  rw [prodCoeffs, (polyEval_sumCoeffs 3 _ _ (fun _ _ ↦ rfl) x).2]
-  refine Finset.sum_congr rfl fun u _ ↦ ?_
-  simp only [polyEval_cons', polyEval_nil']
-  ring
-
 theorem polyEval_foldl_pairs (x : E) : ∀ (L : List (Array E × Array E)) (acc : List E),
     acc.length = 3 →
-    (L.foldl (fun acc p ↦ addCoeffs acc (prodCoeffs p.1 p.2)) acc).length = 3 ∧
-      polyEval (L.foldl (fun acc p ↦ addCoeffs acc (prodCoeffs p.1 p.2)) acc) x =
+    (L.foldl (fun acc p ↦ addCoeffs acc (prodRound p)) acc).length = 3 ∧
+      polyEval (L.foldl (fun acc p ↦ addCoeffs acc (prodRound p)) acc) x =
         polyEval acc x + ∑ z ∈ range L.length,
-          polyEval (prodCoeffs (L.getD z (#[], #[])).1 (L.getD z (#[], #[])).2) x
+          polyEval (prodRound (L.getD z (#[], #[]))) x
   | [], acc, h => ⟨h, by simp⟩
   | p :: L, acc, h => by
     rw [List.foldl_cons]
-    have hl : (addCoeffs acc (prodCoeffs p.1 p.2)).length = 3 := by
-      rw [length_addCoeffs, h, length_prodCoeffs, min_self]
+    have hl : (addCoeffs acc (prodRound p)).length = 3 := by
+      rw [length_addCoeffs, h, length_prodRound, max_self]
     obtain ⟨h1, h2⟩ := polyEval_foldl_pairs x L _ hl
     refine ⟨h1, ?_⟩
-    rw [h2, polyEval_addCoeffs _ _ (by rw [h, length_prodCoeffs]), List.length_cons,
+    rw [h2, polyEval_addCoeffs, List.length_cons,
       Finset.sum_range_succ', add_assoc]
     congr 1
     rw [add_comm]
@@ -469,7 +405,7 @@ theorem polyEval_openRound {sc : E} {m n : ℕ} {F G : ℕ → List E → E}
   obtain ⟨h1, h2⟩ := hz z (Finset.mem_range.1 hzm)
   have hsz : (st.pairs.getD z (#[], #[])).1.size / 2 = 2 ^ (n - (pre.length + 1)) := by
     rw [h1.2.1, show n - pre.length = n - (pre.length + 1) + 1 by omega, pow_succ]; omega
-  rw [polyEval_prodCoeffs, hsz]
+  rw [polyEval_prodRound, hsz]
   refine Finset.sum_congr rfl fun u hu ↦ ?_
   rw [tabInv_split (hF z) h1 hlt (Finset.mem_range.1 hu),
     tabInv_split (hG z) h2 hlt (Finset.mem_range.1 hu)]
@@ -482,7 +418,7 @@ theorem openInv_fold {sc : E} {m n : ℕ} {F G : ℕ → List E → E}
   refine ⟨hsc, by simp [openFold, hm], fun z hzm ↦ ?_⟩
   have hget : (openFold st c).pairs.getD z (#[], #[]) =
       (foldPairsA c (st.pairs.getD z (#[], #[])).1, foldPairsA c (st.pairs.getD z (#[], #[])).2) := by
-    simp [openFold, List.getD_eq_getElem?_getD, hm, hzm]
+    simp [openFold, prodFold, List.getD_eq_getElem?_getD, hm, hzm]
   rw [hget]
   exact ⟨tabInv_fold (hF z) (hz z hzm).1 hlt c, tabInv_fold (hG z) (hz z hzm).2 hlt c⟩
 
@@ -529,8 +465,8 @@ theorem inStateOf_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' co
   funext l
   rw [hcol _ (slot_lt hx (by omega))]
 
-theorem bitOf_linearOf (a : KeccakState) {j : ℕ} (hj : j < 1600) :
-    bitOf (linearOf a) j = Lb (sbit a) j := by
+theorem bitOf_linear (a : KeccakState) {j : ℕ} (hj : j < 1600) :
+    bitOf (Keccak.linear a) j = Lb (sbit a) j := by
   show sbit (Stage.rhoPi (Stage.theta a)) j = _
   rw [Stage.sbit_rhoPi _ hj, Stage.sbit_theta _ rhoPiSrc_lt]
   rfl
@@ -549,7 +485,7 @@ theorem testBit_packMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P co
     rw [pow_add]
     omega
   rw [packMasks, array_getD_ofFn_lt _ hj, testBit_packBits, decide_eq_true hi, Bool.true_and,
-    array_getD_ofFn_lt _ hi, bitOf_linearOf _ hj, inStateOf_eq hcol hm hx, stAt]
+    array_getD_ofFn_lt _ hi, bitOf_linear _ hj, inStateOf_eq hcol hm hx, stAt]
   unfold statesAt
   rw [show 12 - (d + 1) = 11 - d by omega]
   rfl
@@ -809,9 +745,9 @@ def PackInv (acc : List E) (st : PackState) : Prop :=
 theorem affine_Shat (j : ℕ) : Affine (Shat T P s j) :=
   affine_mle (2 ^ (P + 1)) fun z ↦ Shat0 T P s z j
 
-theorem polyEval_chiCoeffs (κ w l0 d0 l1 d1 l2 d2 x : E) :
-    polyEval (chiCoeffs κ w l0 d0 l1 d1 l2 d2) x =
-      w * (κ * (l0 + x * d0) + (κ + (l1 + x * d1)) * (l2 + x * d2)) := by
+theorem polyEval_chiCoeffs (κ l0 d0 l1 d1 l2 d2 x : E) :
+    polyEval (chiCoeffs κ l0 d0 l1 d1 l2 d2) x =
+      κ * (l0 + x * d0) + (κ + (l1 + x * d1)) * (l2 + x * d2) := by
   simp only [chiCoeffs, polyEval_cons', polyEval_nil']
   ring
 
@@ -856,7 +792,7 @@ theorem packRound_eval (hr : r.length = P + 1) {acc : List E} {st : PackState}
   have hj' := Finset.mem_range.1 hj
   have h1 := keccakAlong_lt 1 hj'
   have h2 := keccakAlong_lt 2 hj'
-  rw [polyEval_chiCoeffs, array_getD_toArray]
+  rw [polyEval_scaleCoeffs, polyEval_chiCoeffs, array_getD_toArray]
   simp only [array_getD_ofFn_lt _ hj', array_getD_ofFn_lt _ h1, array_getD_ofFn_lt _ h2,
     List.append_assoc, List.singleton_append]
   rw [packInv_row h hlt hz' hj', packInv_row h hlt hz' h1, packInv_row h hlt hz' h2]
@@ -965,10 +901,10 @@ def PosInv (T : States) (P : ℕ) (s : E) (w c : List E) (pre : List E) (st : Po
 
 variable {T : States} {P : ℕ} {s : E} {w c : List E}
 
-theorem polyEval_posCoeffs (κ wl wd l0 d0 l1 d1 l2 d2 x : E) :
-    polyEval (posCoeffs κ wl wd l0 d0 l1 d1 l2 d2) x =
+theorem polyEval_posTerm (κ wl wd l0 d0 l1 d1 l2 d2 x : E) :
+    polyEval (mulLine wl wd (chiCoeffs κ l0 d0 l1 d1 l2 d2)) x =
       (wl + x * wd) * (κ * (l0 + x * d0) + (κ + (l1 + x * d1)) * (l2 + x * d2)) := by
-  simp only [posCoeffs, polyEval_cons', polyEval_nil']
+  rw [polyEval_mulLine, polyEval_chiCoeffs]
   ring
 
 theorem length_posRound (κ : E) (st : PosState) : (posRound κ st).length = 4 := by
@@ -986,7 +922,7 @@ theorem posRound_eval {pre : List E} {st : PosState} (h : PosInv T P s w c pre s
     List.length_append, List.length_singleton, hsz]
   refine Finset.sum_congr rfl fun u hu ↦ ?_
   have hu' := Finset.mem_range.1 hu
-  rw [polyEval_posCoeffs, phi, List.append_assoc, List.singleton_append,
+  rw [polyEval_posTerm, phi, List.append_assoc, List.singleton_append,
     tabInv_split (affine_Wt w) h3 hlt hu', tabInv_split (affine_Tk T P s c 0) h0 hlt hu',
     tabInv_split (affine_Tk T P s c 1) h1 hlt hu', tabInv_split (affine_Tk T P s c 2) h2 hlt hu']
 
