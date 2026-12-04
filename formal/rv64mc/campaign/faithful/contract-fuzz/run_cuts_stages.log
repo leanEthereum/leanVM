@@ -1,0 +1,1096 @@
+fuzz_walk_cuts.py --jobs 6 --stages /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+12 runs, mutations -
+done fibonacci-rate4: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+stages: 120 more runs
+done fibonacci-rate4+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t4@387: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t4@388: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t4@389: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t5@576: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t5@578: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t5@577: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t4@467: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t4@468: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t7@1827: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t7@1826: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t8@1829: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t4@469: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2+t7@1828: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t5@662: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t5@663: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t5@664: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t7@1912: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t7@1914: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t8@1915: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain1000-rate3+t7@1913: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t4@281: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t4@282: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t4@283: none at table terminal (image Err); cuts C1 C2 C3 C4 C5 E437 E477 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t5@461: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t5@462: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t5@463: none at verify_keccak; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x CT E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t7@1711: none at ring_switch; cuts C1 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1053 E1068 E1079 E479 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t7@1712: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t7@1713: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1+t8@1714: none at verify_stacked_opening err; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 CT E1068 E1079 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+run fibonacci-rate4: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run hash-heap-chain-rate3: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run chain300-rate2: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run conditionals-rate2: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run chain4-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run hint-rate4: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run heapbuf-dyn-rate2: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run match-arms-rate3: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run unroll-rate4: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run hash-slices-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run wots-walk-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run fibonacci-rate4+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run hash-heap-chain-rate3+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run hash-heap-chain-rate3+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run hash-heap-chain-rate3+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run hash-heap-chain-rate3+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run fibonacci-rate4+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run hash-heap-chain-rate3+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run fibonacci-rate4+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run fibonacci-rate4+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run hash-heap-chain-rate3+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run chain300-rate2+t4@387: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain300-rate2+t4@388: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run hash-heap-chain-rate3+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run hash-heap-chain-rate3+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run chain300-rate2+t4@389: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run hash-heap-chain-rate3+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run chain300-rate2+t5@576: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run hash-heap-chain-rate3+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run chain300-rate2+t5@578: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain300-rate2+t5@577: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t4@467: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t4@468: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain300-rate2+t7@1827: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain300-rate2+t7@1826: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain300-rate2+t8@1829: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t4@469: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain300-rate2+t7@1828: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t5@662: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t5@663: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t5@664: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run conditionals-rate2+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run conditionals-rate2+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run conditionals-rate2+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run chain1000-rate3+t7@1912: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t7@1914: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain1000-rate3+t8@1915: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run conditionals-rate2+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run conditionals-rate2+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run chain1000-rate3+t7@1913: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run conditionals-rate2+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run chain4-rate1+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run chain4-rate1+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run conditionals-rate2+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run conditionals-rate2+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run chain4-rate1+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run conditionals-rate2+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run conditionals-rate2+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run chain4-rate1+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run chain4-rate1+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run chain4-rate1+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run hint-rate4+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run hint-rate4+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run hint-rate4+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run hint-rate4+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run chain4-rate1+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run chain4-rate1+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run hint-rate4+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run chain4-rate1+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run hint-rate4+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run chain4-rate1+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run heapbuf-dyn-rate2+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run heapbuf-dyn-rate2+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run heapbuf-dyn-rate2+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run hint-rate4+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run hint-rate4+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run hint-rate4+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run heapbuf-dyn-rate2+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run hint-rate4+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run heapbuf-dyn-rate2+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run heapbuf-dyn-rate2+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run match-arms-rate3+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run match-arms-rate3+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run match-arms-rate3+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run heapbuf-dyn-rate2+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run heapbuf-dyn-rate2+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run heapbuf-dyn-rate2+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run match-arms-rate3+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run heapbuf-dyn-rate2+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run match-arms-rate3+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run match-arms-rate3+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run unroll-rate4+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run match-arms-rate3+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run match-arms-rate3+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run match-arms-rate3+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run unroll-rate4+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run match-arms-rate3+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run unroll-rate4+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run hash-slices-rate1+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run unroll-rate4+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run hash-slices-rate1+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run wots-walk-rate1+t4@281: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t4@282: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run hash-slices-rate1+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run wots-walk-rate1+t4@283: halt 1; twin none at table terminal (image Err); cuts C1:1 C2:1 C3:1 C4:1 C5:1 E437:1 E477:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run hash-slices-rate1+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run wots-walk-rate1+t5@461: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t5@462: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t5@463: halt 1; twin none at verify_keccak; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 CT:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t7@1711: halt 1; twin none at ring_switch; cuts C1:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1053:1 E1068:1 E1079:1 E479:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t7@1712: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t7@1713: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run wots-walk-rate1+t8@1714: halt 1; twin none at verify_stacked_opening err; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 CT:1 E1068:1 E1079:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+
+twin sides: none at ring_switch: 12, none at table terminal (image Err): 36, none at verify_keccak: 36, none at verify_stacked_opening err: 36, ok: 12
+cut M1: 132 visits on 132 runs
+  count                    held 132, failed 0
+  fr.alloc                 held 132, failed 0
+  fr.image                 held 132, failed 0
+  fr.input                 held 132, failed 0
+  fr.len                   held 132, failed 0
+  fr.pre                   held 132, failed 0
+  fr.saved                 held 132, failed 0
+  fr.sp                    held 132, failed 0
+  result.some              held 132, failed 0
+  result.some.heap.budget  held 132, failed 0
+  result.some.heap.heap    held 132, failed 0
+  result.some.heap.nodup   held 132, failed 0
+  result.some.heap.perm    held 132, failed 0
+cut M2: 11407 visits on 132 runs
+  buf                      held 11407, failed 0
+  count                    held 11407, failed 0
+  hd.bytecode              held 11407, failed 0
+  hd.fr.alloc              held 11407, failed 0
+  hd.fr.image              held 11407, failed 0
+  hd.fr.input              held 11407, failed 0
+  hd.fr.len                held 11407, failed 0
+  hd.fr.pre                held 11407, failed 0
+  hd.fr.saved              held 11407, failed 0
+  hd.fr.sp                 held 11407, failed 0
+  hd.pub                   held 11407, failed 0
+  heap.budget              held 11407, failed 0
+  heap.heap                held 11407, failed 0
+  heap.nodup               held 11407, failed 0
+  heap.perm                held 11407, failed 0
+  reader                   held 11407, failed 0
+cut M3P: 407 visits on 132 runs
+  bound                    held 407, failed 0
+  hd.bytecode              held 407, failed 0
+  hd.fr.alloc              held 407, failed 0
+  hd.fr.image              held 407, failed 0
+  hd.fr.input              held 407, failed 0
+  hd.fr.len                held 407, failed 0
+  hd.fr.pre                held 407, failed 0
+  hd.fr.saved              held 407, failed 0
+  hd.fr.sp                 held 407, failed 0
+  hd.pub                   held 407, failed 0
+  heap.budget              held 407, failed 0
+  heap.heap                held 407, failed 0
+  heap.nodup               held 407, failed 0
+  heap.perm                held 407, failed 0
+  idx                      held 407, failed 0
+  outer                    held 407, failed 0
+  reader                   held 407, failed 0
+  stream                   held 407, failed 0
+cut M3Q: 8800 visits on 132 runs
+  heap.budget              held 8800, failed 0
+  heap.heap                held 8800, failed 0
+  heap.nodup               held 8800, failed 0
+  heap.perm                held 8800, failed 0
+  idx                      held 8800, failed 0
+  pq.bound                 held 8800, failed 0
+  pq.hd.bytecode           held 8800, failed 0
+  pq.hd.fr.alloc           held 8800, failed 0
+  pq.hd.fr.image           held 8800, failed 0
+  pq.hd.fr.input           held 8800, failed 0
+  pq.hd.fr.len             held 8800, failed 0
+  pq.hd.fr.pre             held 8800, failed 0
+  pq.hd.fr.saved           held 8800, failed 0
+  pq.hd.fr.sp              held 8800, failed 0
+  pq.hd.pub                held 8800, failed 0
+  pq.head                  held 8800, failed 0
+  pq.outer                 held 8800, failed 0
+  pq.paths                 held 8800, failed 0
+  pq.phase                 held 8800, failed 0
+  pq.stream                held 8800, failed 0
+  reader                   held 8800, failed 0
+cut M3L: 22935 visits on 132 runs
+  heap.budget              held 22935, failed 0
+  heap.heap                held 22935, failed 0
+  heap.nodup               held 22935, failed 0
+  heap.perm                held 22935, failed 0
+  ix                       held 22935, failed 0
+  lf                       held 22935, failed 0
+  npaReg                   held 22935, failed 0
+  pq.bound                 held 22935, failed 0
+  pq.hd.bytecode           held 22935, failed 0
+  pq.hd.fr.alloc           held 22935, failed 0
+  pq.hd.fr.image           held 22935, failed 0
+  pq.hd.fr.input           held 22935, failed 0
+  pq.hd.fr.len             held 22935, failed 0
+  pq.hd.fr.pre             held 22935, failed 0
+  pq.hd.fr.saved           held 22935, failed 0
+  pq.hd.fr.sp              held 22935, failed 0
+  pq.hd.pub                held 22935, failed 0
+  pq.head                  held 22935, failed 0
+  pq.outer                 held 22935, failed 0
+  pq.paths                 held 22935, failed 0
+  pq.phase                 held 22935, failed 0
+  pq.stream                held 22935, failed 0
+  reader                   held 22935, failed 0
+cut M3S: 12188 visits on 132 runs
+  heap.budget              held 12188, failed 0
+  heap.heap                held 12188, failed 0
+  heap.nodup               held 12188, failed 0
+  heap.perm                held 12188, failed 0
+  ix                       held 12188, failed 0
+  lf                       held 12188, failed 0
+  npaReg                   held 12188, failed 0
+  pq.bound                 held 12188, failed 0
+  pq.hd.bytecode           held 12188, failed 0
+  pq.hd.fr.alloc           held 12188, failed 0
+  pq.hd.fr.image           held 12188, failed 0
+  pq.hd.fr.input           held 12188, failed 0
+  pq.hd.fr.len             held 12188, failed 0
+  pq.hd.fr.pre             held 12188, failed 0
+  pq.hd.fr.saved           held 12188, failed 0
+  pq.hd.fr.sp              held 12188, failed 0
+  pq.hd.pub                held 12188, failed 0
+  pq.head                  held 12188, failed 0
+  pq.outer                 held 12188, failed 0
+  pq.paths                 held 12188, failed 0
+  pq.phase                 held 12188, failed 0
+  pq.stream                held 12188, failed 0
+  reader                   held 12188, failed 0
+  sibs                     held 12188, failed 0
+cut M4: 132 visits on 132 runs
+  dec.bytecode             held 132, failed 0
+  dec.dec                  held 132, failed 0
+  dec.fr.alloc             held 132, failed 0
+  dec.fr.image             held 132, failed 0
+  dec.fr.input             held 132, failed 0
+  dec.fr.len               held 132, failed 0
+  dec.fr.pre               held 132, failed 0
+  dec.fr.saved             held 132, failed 0
+  dec.fr.sp                held 132, failed 0
+  dec.pub                  held 132, failed 0
+  noFail                   held 132, failed 0
+  proof                    held 132, failed 0
+  result.none              held 120, failed 0
+  result.none.heap         held 120, failed 0
+  result.some              held 12, failed 0
+  result.some.heap         held 12, failed 0
+cut M5P: 407 visits on 132 runs
+  fz.dec.bytecode          held 407, failed 0
+  fz.dec.dec               held 407, failed 0
+  fz.dec.fr.alloc          held 407, failed 0
+  fz.dec.fr.image          held 407, failed 0
+  fz.dec.fr.input          held 407, failed 0
+  fz.dec.fr.len            held 407, failed 0
+  fz.dec.fr.pre            held 407, failed 0
+  fz.dec.fr.saved          held 407, failed 0
+  fz.dec.fr.sp             held 407, failed 0
+  fz.dec.pub               held 407, failed 0
+  fz.list                  held 407, failed 0
+  fz.noFail                held 407, failed 0
+  fz.verdict               held 407, failed 0
+  heap                     held 407, failed 0
+  idx                      held 407, failed 0
+  outer                    held 407, failed 0
+cut M5Q: 8800 visits on 132 runs
+  fz.dec.bytecode          held 8800, failed 0
+  fz.dec.dec               held 8800, failed 0
+  fz.dec.fr.alloc          held 8800, failed 0
+  fz.dec.fr.image          held 8800, failed 0
+  fz.dec.fr.input          held 8800, failed 0
+  fz.dec.fr.len            held 8800, failed 0
+  fz.dec.fr.pre            held 8800, failed 0
+  fz.dec.fr.saved          held 8800, failed 0
+  fz.dec.fr.sp             held 8800, failed 0
+  fz.dec.pub               held 8800, failed 0
+  fz.list                  held 8800, failed 0
+  fz.noFail                held 8800, failed 0
+  fz.verdict               held 8800, failed 0
+  heap                     held 8800, failed 0
+  idx                      held 8800, failed 0
+  outer                    held 8800, failed 0
+  phase                    held 8800, failed 0
+cut M5B: 132 visits on 132 runs
+  blocks                   held 132, failed 0
+  fb.dec                   held 132, failed 0
+  fb.fr.alloc              held 132, failed 0
+  fb.fr.image              held 132, failed 0
+  fb.fr.input              held 132, failed 0
+  fb.fr.len                held 132, failed 0
+  fb.fr.pre                held 132, failed 0
+  fb.fr.saved              held 132, failed 0
+  fb.fr.sp                 held 132, failed 0
+  fb.header                held 132, failed 0
+  fb.list                  held 132, failed 0
+  fb.noFail                held 132, failed 0
+  fb.verdict               held 132, failed 0
+  heap                     held 132, failed 0
+  idx                      held 132, failed 0
+cut M5R: 4939 visits on 132 runs
+  block                    held 4939, failed 0
+  blocks                   held 4939, failed 0
+  fb.dec                   held 4939, failed 0
+  fb.fr.alloc              held 4939, failed 0
+  fb.fr.image              held 4939, failed 0
+  fb.fr.input              held 4939, failed 0
+  fb.fr.len                held 4939, failed 0
+  fb.fr.pre                held 4939, failed 0
+  fb.fr.saved              held 4939, failed 0
+  fb.fr.sp                 held 4939, failed 0
+  fb.header                held 4939, failed 0
+  fb.list                  held 4939, failed 0
+  fb.noFail                held 4939, failed 0
+  fb.verdict               held 4939, failed 0
+  heap                     held 4939, failed 0
+  idx                      held 4939, failed 0
+cut M5V: 132 visits on 132 runs
+  dec                      held 132, failed 0
+  fr.alloc                 held 132, failed 0
+  fr.image                 held 132, failed 0
+  fr.input                 held 132, failed 0
+  fr.len                   held 132, failed 0
+  fr.pre                   held 132, failed 0
+  fr.saved                 held 132, failed 0
+  fr.sp                    held 132, failed 0
+  heap                     held 132, failed 0
+  noFail                   held 132, failed 0
+  verdict                  held 132, failed 0
+cut C1: 132 visits on 132 runs
+  bcReg                    held 132, failed 0
+  fr.bytecode              held 132, failed 0
+  fr.pre                   held 132, failed 0
+  fr.saved                 held 132, failed 0
+  fr.sp                    held 132, failed 0
+  noFail                   held 132, failed 0
+  result.some              held 132, failed 0
+  result.some.heap.budget  held 132, failed 0
+  result.some.heap.charged held 132, failed 0
+  result.some.heap.fresh   held 132, failed 0
+  result.some.heap.nodup   held 132, failed 0
+  result.some.heap.perm    held 132, failed 0
+  slot                     held 132, failed 0
+  words                    held 132, failed 0
+cut C2: 132 visits on 132 runs
+  alloc                    held 132, failed 0
+  ann                      held 132, failed 0
+  fr.bytecode              held 132, failed 0
+  fr.pre                   held 132, failed 0
+  fr.saved                 held 132, failed 0
+  fr.sp                    held 132, failed 0
+  model                    held 132, failed 0
+  noFail                   held 132, failed 0
+  rate                     held 132, failed 0
+  result.some              held 132, failed 0
+  result.some.heap.budget  held 132, failed 0
+  result.some.heap.charged held 132, failed 0
+  result.some.heap.fresh   held 132, failed 0
+  result.some.heap.nodup   held 132, failed 0
+  result.some.heap.perm    held 132, failed 0
+  rows                     held 132, failed 0
+  slot                     held 132, failed 0
+  transcript               held 132, failed 0
+  words                    held 132, failed 0
+cut C3: 132 visits on 132 runs
+  alloc                    held 132, failed 0
+  halves                   held 132, failed 0
+  hd.alloc8                held 132, failed 0
+  hd.ann                   held 132, failed 0
+  hd.bus                   held 132, failed 0
+  hd.fr.bytecode           held 132, failed 0
+  hd.fr.pre                held 132, failed 0
+  hd.fr.saved              held 132, failed 0
+  hd.fr.sp                 held 132, failed 0
+  hd.halvesCap             held 132, failed 0
+  hd.layout                held 132, failed 0
+  hd.ood                   held 132, failed 0
+  hd.rate                  held 132, failed 0
+  hd.root                  held 132, failed 0
+  hd.rows                  held 132, failed 0
+  hd.slot                  held 132, failed 0
+  hd.words                 held 132, failed 0
+  heap.budget              held 132, failed 0
+  heap.charged             held 132, failed 0
+  heap.fresh               held 132, failed 0
+  heap.nodup               held 132, failed 0
+  heap.perm                held 132, failed 0
+  model                    held 132, failed 0
+  model.noFail             held 132, failed 0
+  nC                       held 132, failed 0
+  transcript               held 132, failed 0
+cut C4: 132 visits on 132 runs
+  alloc                    held 132, failed 0
+  grindF                   held 132, failed 0
+  halves                   held 132, failed 0
+  hd.alloc8                held 132, failed 0
+  hd.ann                   held 132, failed 0
+  hd.bus                   held 132, failed 0
+  hd.fr.bytecode           held 132, failed 0
+  hd.fr.pre                held 132, failed 0
+  hd.fr.saved              held 132, failed 0
+  hd.fr.sp                 held 132, failed 0
+  hd.halvesCap             held 132, failed 0
+  hd.layout                held 132, failed 0
+  hd.ood                   held 132, failed 0
+  hd.rate                  held 132, failed 0
+  hd.root                  held 132, failed 0
+  hd.rows                  held 132, failed 0
+  hd.slot                  held 132, failed 0
+  hd.words                 held 132, failed 0
+  heap.budget              held 132, failed 0
+  heap.charged             held 132, failed 0
+  heap.fresh               held 132, failed 0
+  heap.nodup               held 132, failed 0
+  heap.perm                held 132, failed 0
+  model                    held 132, failed 0
+  model.noFail             held 132, failed 0
+  nC                       held 132, failed 0
+  result.some              held 132, failed 0
+cut C5: 132 visits on 132 runs
+  alloc                    held 132, failed 0
+  halves                   held 132, failed 0
+  hd.alloc8                held 132, failed 0
+  hd.ann                   held 132, failed 0
+  hd.bus                   held 132, failed 0
+  hd.fr.bytecode           held 132, failed 0
+  hd.fr.pre                held 132, failed 0
+  hd.fr.saved              held 132, failed 0
+  hd.fr.sp                 held 132, failed 0
+  hd.halvesCap             held 132, failed 0
+  hd.layout                held 132, failed 0
+  hd.ood                   held 132, failed 0
+  hd.rate                  held 132, failed 0
+  hd.root                  held 132, failed 0
+  hd.rows                  held 132, failed 0
+  hd.slot                  held 132, failed 0
+  hd.words                 held 132, failed 0
+  model                    held 132, failed 0
+  model.noFail             held 132, failed 0
+  result.none              held 36, failed 0
+  result.none.heap.budget  held 36, failed 0
+  result.none.heap.charged held 36, failed 0
+  result.none.heap.fresh   held 36, failed 0
+  result.none.heap.nodup   held 36, failed 0
+  result.none.heap.perm    held 36, failed 0
+  result.some              held 96, failed 0
+  result.some.heap.budget  held 96, failed 0
+  result.some.heap.charged held 96, failed 0
+  result.some.heap.fresh   held 96, failed 0
+  result.some.heap.nodup   held 96, failed 0
+  result.some.heap.perm    held 96, failed 0
+  totP                     held 132, failed 0
+  tsF                      held 132, failed 0
+  xi                       held 132, failed 0
+cut C6: 576 visits on 96 runs
+  bases                    held 576, failed 0
+  claims                   held 576, failed 0
+  heap.budget              held 576, failed 0
+  heap.charged             held 576, failed 0
+  heap.fresh               held 576, failed 0
+  heap.nodup               held 576, failed 0
+  heap.perm                held 576, failed 0
+  idx                      held 576, failed 0
+  md.alloc                 held 576, failed 0
+  md.ann                   held 576, failed 0
+  md.busRest               held 576, failed 0
+  md.evs                   held 576, failed 0
+  md.fr.bytecode           held 576, failed 0
+  md.fr.pre                held 576, failed 0
+  md.fr.saved              held 576, failed 0
+  md.fr.sp                 held 576, failed 0
+  md.halves                held 576, failed 0
+  md.layout                held 576, failed 0
+  md.ptrs                  held 576, failed 0
+  md.rate                  held 576, failed 0
+  md.rows                  held 576, failed 0
+  md.slot                  held 576, failed 0
+  md.words                 held 576, failed 0
+  md.xi                    held 576, failed 0
+  model                    held 576, failed 0
+  model.noFail             held 576, failed 0
+  ood                      held 576, failed 0
+  root                     held 576, failed 0
+  slotReg                  held 576, failed 0
+  transcript               held 576, failed 0
+cut C7: 14688 visits on 96 runs
+  bases                    held 14688, failed 0
+  claims                   held 14688, failed 0
+  clone                    held 14688, failed 0
+  heap.budget              held 14688, failed 0
+  heap.charged             held 14688, failed 0
+  heap.fresh               held 14688, failed 0
+  heap.nodup               held 14688, failed 0
+  heap.perm                held 14688, failed 0
+  idx                      held 14688, failed 0
+  md.alloc                 held 14688, failed 0
+  md.ann                   held 14688, failed 0
+  md.busRest               held 14688, failed 0
+  md.evs                   held 14688, failed 0
+  md.fr.bytecode           held 14688, failed 0
+  md.fr.pre                held 14688, failed 0
+  md.fr.saved              held 14688, failed 0
+  md.fr.sp                 held 14688, failed 0
+  md.halves                held 14688, failed 0
+  md.layout                held 14688, failed 0
+  md.ptrs                  held 14688, failed 0
+  md.rate                  held 14688, failed 0
+  md.rows                  held 14688, failed 0
+  md.slot                  held 14688, failed 0
+  md.words                 held 14688, failed 0
+  md.xi                    held 14688, failed 0
+  model                    held 14688, failed 0
+  model.noFail             held 14688, failed 0
+  ood                      held 14688, failed 0
+  rg                       held 14688, failed 0
+  root                     held 14688, failed 0
+  transcript               held 14688, failed 0
+cut CT: 96 visits on 96 runs
+  claims                   held 96, failed 0
+  heap.budget              held 96, failed 0
+  heap.charged             held 96, failed 0
+  heap.fresh               held 96, failed 0
+  heap.nodup               held 96, failed 0
+  heap.perm                held 96, failed 0
+  md.alloc                 held 96, failed 0
+  md.ann                   held 96, failed 0
+  md.busRest               held 96, failed 0
+  md.evs                   held 96, failed 0
+  md.fr.bytecode           held 96, failed 0
+  md.fr.pre                held 96, failed 0
+  md.fr.saved              held 96, failed 0
+  md.fr.sp                 held 96, failed 0
+  md.halves                held 96, failed 0
+  md.layout                held 96, failed 0
+  md.ptrs                  held 96, failed 0
+  md.rate                  held 96, failed 0
+  md.rows                  held 96, failed 0
+  md.slot                  held 96, failed 0
+  md.words                 held 96, failed 0
+  md.xi                    held 96, failed 0
+  model                    held 96, failed 0
+  model.noFail             held 96, failed 0
+  ood                      held 96, failed 0
+  root                     held 96, failed 0
+  slotReg                  held 96, failed 0
+  transcript               held 96, failed 0
+cut C8: 192 visits on 96 runs
+  claims                   held 192, failed 0
+  heap.budget              held 192, failed 0
+  heap.charged             held 192, failed 0
+  heap.fresh               held 192, failed 0
+  heap.nodup               held 192, failed 0
+  heap.perm                held 192, failed 0
+  idx                      held 192, failed 0
+  item                     held 192, failed 0
+  md.alloc                 held 192, failed 0
+  md.ann                   held 192, failed 0
+  md.busRest               held 192, failed 0
+  md.evs                   held 192, failed 0
+  md.fr.bytecode           held 192, failed 0
+  md.fr.pre                held 192, failed 0
+  md.fr.saved              held 192, failed 0
+  md.fr.sp                 held 192, failed 0
+  md.halves                held 192, failed 0
+  md.layout                held 192, failed 0
+  md.ptrs                  held 192, failed 0
+  md.rate                  held 192, failed 0
+  md.rows                  held 192, failed 0
+  md.slot                  held 192, failed 0
+  md.words                 held 192, failed 0
+  md.xi                    held 192, failed 0
+  model                    held 192, failed 0
+  model.noFail             held 192, failed 0
+  ood                      held 192, failed 0
+  point.pubPt              held 192, failed 0
+  point.regs               held 192, failed 0
+  root                     held 192, failed 0
+  slotReg                  held 192, failed 0
+  transcript               held 192, failed 0
+  zip                      held 192, failed 0
+cut C8x: 96 visits on 96 runs
+  claims                   held 96, failed 0
+  halvesReg                held 96, failed 0
+  heap.budget              held 96, failed 0
+  heap.charged             held 96, failed 0
+  heap.fresh               held 96, failed 0
+  heap.nodup               held 96, failed 0
+  heap.perm                held 96, failed 0
+  md.alloc                 held 96, failed 0
+  md.ann                   held 96, failed 0
+  md.busRest               held 96, failed 0
+  md.evs                   held 96, failed 0
+  md.fr.bytecode           held 96, failed 0
+  md.fr.pre                held 96, failed 0
+  md.fr.saved              held 96, failed 0
+  md.fr.sp                 held 96, failed 0
+  md.halves                held 96, failed 0
+  md.layout                held 96, failed 0
+  md.ptrs                  held 96, failed 0
+  md.rate                  held 96, failed 0
+  md.rows                  held 96, failed 0
+  md.slot                  held 96, failed 0
+  md.words                 held 96, failed 0
+  md.xi                    held 96, failed 0
+  model                    held 96, failed 0
+  model.noFail             held 96, failed 0
+  ood                      held 96, failed 0
+  point                    held 96, failed 0
+  root                     held 96, failed 0
+  transcript               held 96, failed 0
+cut C9: 60 visits on 60 runs
+  claims                   held 60, failed 0
+  md.alloc                 held 60, failed 0
+  md.ann                   held 60, failed 0
+  md.busRest               held 60, failed 0
+  md.evs                   held 60, failed 0
+  md.fr.bytecode           held 60, failed 0
+  md.fr.pre                held 60, failed 0
+  md.fr.saved              held 60, failed 0
+  md.fr.sp                 held 60, failed 0
+  md.halves                held 60, failed 0
+  md.layout                held 60, failed 0
+  md.ptrs                  held 60, failed 0
+  md.rate                  held 60, failed 0
+  md.rows                  held 60, failed 0
+  md.slot                  held 60, failed 0
+  md.words                 held 60, failed 0
+  md.xi                    held 60, failed 0
+  model                    held 60, failed 0
+  model.noFail             held 60, failed 0
+  ood                      held 60, failed 0
+  point                    held 60, failed 0
+  pos                      held 60, failed 0
+  result.none              held 12, failed 0
+  result.none.heap.budget  held 12, failed 0
+  result.none.heap.charged held 12, failed 0
+  result.none.heap.fresh   held 12, failed 0
+  result.none.heap.nodup   held 12, failed 0
+  result.none.heap.perm    held 12, failed 0
+  result.some              held 48, failed 0
+  result.some.heap.budget  held 48, failed 0
+  result.some.heap.charged held 48, failed 0
+  result.some.heap.fresh   held 48, failed 0
+  result.some.heap.nodup   held 48, failed 0
+  result.some.heap.perm    held 48, failed 0
+  rg                       held 60, failed 0
+  ringF                    held 60, failed 0
+  root                     held 60, failed 0
+  slices                   held 60, failed 0
+cut C10: 48 visits on 48 runs
+  claims                   held 48, failed 0
+  extF                     held 48, failed 0
+  heap.budget              held 48, failed 0
+  heap.charged             held 48, failed 0
+  heap.fresh               held 48, failed 0
+  heap.nodup               held 48, failed 0
+  heap.perm                held 48, failed 0
+  md.alloc                 held 48, failed 0
+  md.ann                   held 48, failed 0
+  md.busRest               held 48, failed 0
+  md.evs                   held 48, failed 0
+  md.fr.bytecode           held 48, failed 0
+  md.fr.pre                held 48, failed 0
+  md.fr.saved              held 48, failed 0
+  md.fr.sp                 held 48, failed 0
+  md.halves                held 48, failed 0
+  md.layout                held 48, failed 0
+  md.ptrs                  held 48, failed 0
+  md.rate                  held 48, failed 0
+  md.rows                  held 48, failed 0
+  md.slot                  held 48, failed 0
+  md.words                 held 48, failed 0
+  md.xi                    held 48, failed 0
+  model                    held 48, failed 0
+  model.noFail             held 48, failed 0
+  point                    held 48, failed 0
+  pos                      held 48, failed 0
+  result.none              held 36, failed 0
+  result.some              held 12, failed 0
+  slices                   held 48, failed 0
+  stk                      held 48, failed 0
+cut COk: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  ann                      held 12, failed 0
+  busPt                    held 12, failed 0
+  forms                    held 12, failed 0
+  fr.bytecode              held 12, failed 0
+  fr.pre                   held 12, failed 0
+  fr.saved                 held 12, failed 0
+  fr.sp                    held 12, failed 0
+  halves                   held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  layout                   held 12, failed 0
+  model                    held 12, failed 0
+  totals                   held 12, failed 0
+  xi                       held 12, failed 0
+cut E522: 120 visits on 120 runs; 12 visits on Ok runs skipped
+  fin.fr.bytecode          held 120, failed 0
+  fin.fr.pre               held 120, failed 0
+  fin.fr.saved             held 120, failed 0
+  fin.fr.sp                held 120, failed 0
+  fin.model                held 120, failed 0
+  fin.tag                  held 120, failed 0
+  heap.budget              held 120, failed 0
+  heap.charged             held 120, failed 0
+  heap.fresh               held 120, failed 0
+  heap.nodup               held 120, failed 0
+  heap.perm                held 120, failed 0
+cut E511: 120 visits on 120 runs
+  ann                      held 120, failed 0
+  fin.fr.bytecode          held 120, failed 0
+  fin.fr.pre               held 120, failed 0
+  fin.fr.saved             held 120, failed 0
+  fin.fr.sp                held 120, failed 0
+  fin.model                held 120, failed 0
+  fin.tag                  held 120, failed 0
+  heap.budget              held 120, failed 0
+  heap.charged             held 120, failed 0
+  heap.fresh               held 120, failed 0
+  heap.nodup               held 120, failed 0
+  heap.perm                held 120, failed 0
+cut E501: 120 visits on 120 runs
+  alloc                    held 120, failed 0
+  ann                      held 120, failed 0
+  fin.fr.bytecode          held 120, failed 0
+  fin.fr.pre               held 120, failed 0
+  fin.fr.saved             held 120, failed 0
+  fin.fr.sp                held 120, failed 0
+  fin.model                held 120, failed 0
+  fin.tag                  held 120, failed 0
+  heap.budget              held 120, failed 0
+  heap.charged             held 120, failed 0
+  heap.fresh               held 120, failed 0
+  heap.nodup               held 120, failed 0
+  heap.perm                held 120, failed 0
+  rows                     held 120, failed 0
+cut E498: 120 visits on 120 runs
+  alloc                    held 120, failed 0
+  ann                      held 120, failed 0
+  fin.fr.bytecode          held 120, failed 0
+  fin.fr.pre               held 120, failed 0
+  fin.fr.saved             held 120, failed 0
+  fin.fr.sp                held 120, failed 0
+  fin.model                held 120, failed 0
+  fin.tag                  held 120, failed 0
+  heap.budget              held 120, failed 0
+  heap.charged             held 120, failed 0
+  heap.fresh               held 120, failed 0
+  heap.nodup               held 120, failed 0
+  heap.perm                held 120, failed 0
+  layout                   held 120, failed 0
+  rows                     held 120, failed 0
+cut E488: 120 visits on 120 runs
+  alloc                    held 120, failed 0
+  ann                      held 120, failed 0
+  fin.fr.bytecode          held 120, failed 0
+  fin.fr.pre               held 120, failed 0
+  fin.fr.saved             held 120, failed 0
+  fin.fr.sp                held 120, failed 0
+  fin.model                held 120, failed 0
+  fin.tag                  held 120, failed 0
+  halves                   held 120, failed 0
+  heap.budget              held 120, failed 0
+  heap.charged             held 120, failed 0
+  heap.fresh               held 120, failed 0
+  heap.nodup               held 120, failed 0
+  heap.perm                held 120, failed 0
+  layout                   held 120, failed 0
+  rows                     held 120, failed 0
+cut E477: 36 visits on 36 runs
+  e.alloc                  held 36, failed 0
+  e.ann                    held 36, failed 0
+  e.fin.fr.bytecode        held 36, failed 0
+  e.fin.fr.pre             held 36, failed 0
+  e.fin.fr.saved           held 36, failed 0
+  e.fin.fr.sp              held 36, failed 0
+  e.fin.model              held 36, failed 0
+  e.fin.tag                held 36, failed 0
+  e.halves                 held 36, failed 0
+  e.layout                 held 36, failed 0
+  e.ood                    held 36, failed 0
+  e.rows                   held 36, failed 0
+  heap.budget              held 36, failed 0
+  heap.charged             held 36, failed 0
+  heap.fresh               held 36, failed 0
+  heap.nodup               held 36, failed 0
+  heap.perm                held 36, failed 0
+cut E479: 84 visits on 84 runs
+  cap                      held 84, failed 0
+  e.e.alloc                held 84, failed 0
+  e.e.ann                  held 84, failed 0
+  e.e.fin.fr.bytecode      held 84, failed 0
+  e.e.fin.fr.pre           held 84, failed 0
+  e.e.fin.fr.saved         held 84, failed 0
+  e.e.fin.fr.sp            held 84, failed 0
+  e.e.fin.model            held 84, failed 0
+  e.e.fin.tag              held 84, failed 0
+  e.e.halves               held 84, failed 0
+  e.e.layout               held 84, failed 0
+  e.e.ood                  held 84, failed 0
+  e.e.rows                 held 84, failed 0
+  e.heap.budget            held 84, failed 0
+  e.heap.charged           held 84, failed 0
+  e.heap.fresh             held 84, failed 0
+  e.heap.nodup             held 84, failed 0
+  e.heap.perm              held 84, failed 0
+cut E437: 36 visits on 36 runs
+  bus                      held 36, failed 0
+  e.alloc                  held 36, failed 0
+  e.ann                    held 36, failed 0
+  e.fin.fr.bytecode        held 36, failed 0
+  e.fin.fr.pre             held 36, failed 0
+  e.fin.fr.saved           held 36, failed 0
+  e.fin.fr.sp              held 36, failed 0
+  e.fin.model              held 36, failed 0
+  e.fin.tag                held 36, failed 0
+  e.halves                 held 36, failed 0
+  e.layout                 held 36, failed 0
+  e.ood                    held 36, failed 0
+  e.rows                   held 36, failed 0
+  heap.budget              held 36, failed 0
+  heap.charged             held 36, failed 0
+  heap.fresh               held 36, failed 0
+  heap.nodup               held 36, failed 0
+  heap.perm                held 0, failed 36; e.g. live new [(536872032, 48)], own [(537125592, 48)], entry blocks gone 0 [fibonacci-rate4+t4@283]
+cut E1053: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  annRegs                  held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  late.alloc               held 12, failed 0
+  late.ann                 held 12, failed 0
+  late.busRest             held 12, failed 0
+  late.claims              held 12, failed 0
+  late.evs                 held 12, failed 0
+  late.fin.fr.bytecode     held 12, failed 0
+  late.fin.fr.pre          held 12, failed 0
+  late.fin.fr.saved        held 12, failed 0
+  late.fin.fr.sp           held 12, failed 0
+  late.fin.model           held 12, failed 0
+  late.fin.tag             held 12, failed 0
+  late.halves              held 12, failed 0
+  late.layout              held 12, failed 0
+  late.ptrs                held 12, failed 0
+  late.rows                held 12, failed 0
+  late.xi                  held 12, failed 0
+  ood                      held 12, failed 0
+  point                    held 12, failed 0
+  slices                   held 12, failed 0
+cut E1068: 84 visits on 84 runs
+  heap.budget              held 84, failed 0
+  heap.charged             held 84, failed 0
+  heap.fresh               held 84, failed 0
+  heap.nodup               held 84, failed 0
+  heap.perm                held 84, failed 0
+  late.alloc               held 84, failed 0
+  late.ann                 held 84, failed 0
+  late.busRest             held 84, failed 0
+  late.claims              held 84, failed 0
+  late.evs                 held 84, failed 0
+  late.fin.fr.bytecode     held 84, failed 0
+  late.fin.fr.pre          held 84, failed 0
+  late.fin.fr.saved        held 84, failed 0
+  late.fin.fr.sp           held 84, failed 0
+  late.fin.model           held 84, failed 0
+  late.fin.tag             held 84, failed 0
+  late.halves              held 84, failed 0
+  late.layout              held 84, failed 0
+  late.ptrs                held 84, failed 0
+  late.rows                held 84, failed 0
+  late.xi                  held 84, failed 0
+  ood                      held 84, failed 0
+  point                    held 84, failed 0
+  rg                       held 84, failed 0
+cut E1079: 84 visits on 84 runs
+  heap.budget              held 84, failed 0
+  heap.charged             held 84, failed 0
+  heap.fresh               held 84, failed 0
+  heap.nodup               held 84, failed 0
+  heap.perm                held 84, failed 0
+  late.alloc               held 84, failed 0
+  late.ann                 held 84, failed 0
+  late.busRest             held 84, failed 0
+  late.claims              held 84, failed 0
+  late.evs                 held 84, failed 0
+  late.fin.fr.bytecode     held 84, failed 0
+  late.fin.fr.pre          held 84, failed 0
+  late.fin.fr.saved        held 84, failed 0
+  late.fin.fr.sp           held 84, failed 0
+  late.fin.model           held 84, failed 0
+  late.fin.tag             held 84, failed 0
+  late.halves              held 84, failed 0
+  late.layout              held 84, failed 0
+  late.ptrs                held 84, failed 0
+  late.rows                held 84, failed 0
+  late.xi                  held 84, failed 0
+  ood                      held 84, failed 0
+  rg                       held 84, failed 0
+cuts never reached: -
+budget ratios ((tau - tau0) / the budget's room above tau0, max over visits):
+  budget C1: 1.0000
+  budget C10: 0.0552
+  budget C2: 0.0337
+  budget C3: 0.0417
+  budget C4: 0.0417
+  budget C5: 0.0416
+  budget C6: 0.0433
+  budget C7: 0.0469
+  budget C8: 0.0501
+  budget C8x: 0.0501
+  budget C9: 0.0434
+  budget COk: 0.0350
+  budget CT: 0.0469
+  budget E1053: 0.0434
+  budget E1068: 0.0434
+  budget E1079: 0.0434
+  budget E437: 0.0416
+  budget E477: 0.0315
+  budget E479: 0.0315
+  budget E488: 0.0315
+  budget E498: 0.0315
+  budget E501: 0.0000
+  budget E511: 0.0000
+  budget E522: 0.0000
+  budget M1: 0.0256
+  budget M2: 0.2157
+  budget M3L: 0.7205
+  budget M3P: 0.7034
+  budget M3Q: 0.7051
+  budget M3S: 0.7207
+summary: 132 runs, 87775 cut visits, 36 field failures, 0 capture or WalkC failures

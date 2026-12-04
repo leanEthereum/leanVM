@@ -1,0 +1,110 @@
+capture.py --contracts walk,mainc --mutate walk-fail-drop-ring --mutate walk-inject --jobs 3 --flips 2 --seed 4102 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words
+mode contracts, contracts walk,mainc, mutations walk-fail-drop-ring,walk-inject, cuts -, windows on, seed 4102, 12 runs
+mutation walk-fail-drop-ring: walkFail without grindFail 13: the constructed state of check c (walk-inject) fails
+mutation walk-inject: not a mutation: the constructed walkFail states of check c, at every return of walk
+run fibonacci-rate4: 16664 words, 114356401 steps, 153s, halt 0; allocations 8638, frees 8638
+run fibonacci-rate4+flip@w3727b18: 16664 words, 50228290 steps, 58s, halt 1; allocations 6948, frees 6948
+run fibonacci-rate4+flip@w4511b32: 16664 words, 67567776 steps, 79s, halt 1; allocations 7502, frees 7502
+run chain4-rate1: 38700 words, 184831937 steps, 250s, halt 0; allocations 11221, frees 11221
+run chain4-rate1+flip@w4744b37: 38700 words, 52113320 steps, 61s, halt 1; allocations 7440, frees 7440
+run chain4-rate1+flip@w3173b13: 38700 words, 21081740 steps, 27s, halt 1; allocations 6912, frees 6912
+run hash-slices-rate1: 37164 words, 182192166 steps, 202s, halt 0; allocations 11108, frees 11108
+run hash-slices-rate1+flip@w774b41: 37164 words, 4746133 steps, 8s, halt 1; allocations 4703, frees 4703
+run hash-slices-rate1+flip@w2626b10: 37164 words, 37897450 steps, 55s, halt 1; allocations 7129, frees 7129
+run fibonacci-rate4-flip: 16664 words, 3389630 steps, 6s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-flip+flip@w3901b26: 16664 words, 3389630 steps, 6s, halt 1; allocations 4148, frees 4148
+run fibonacci-rate4-flip+flip@w1995b23: 16664 words, 3389630 steps, 5s, halt 1; allocations 4148, frees 4148
+walk/main twin counts:
+  Err code 10: 1
+  Err code 22: 4
+  Err code 3: 4
+  calls: 12
+  chain: image calls the twin did not consume (ok side): 0
+  chain: transcripts compared at callee entries: 93
+  inject evalsShort walkFail: 3
+  inject extend walkFail: 3
+  inject keccakRow walkFail: 3
+  inject ns2 walkFail: 3
+  inject ns8 walkFail: 3
+  inject public walkFail: 3
+  inject readOod walkFail: 3
+  inject ring MISSED: 3
+  inject tsDot walkFail: 3
+  inject tsSumcheck walkFail: 6
+  inject vbb walkFail: 3
+  main returns 0, MainAcc True: 3
+  main returns 1, MainAcc False: 9
+  none at read_ood grind: 3
+  none at verify_bus_balance err GkrLayer: 1
+  none at verify_keccak: 4
+  none at verify_stacked_opening err: 1
+  obligation EvalsShapeObligation held: 8
+  obligation ExtendColumnsObligation held: 4
+  obligation Memory0VarsObligation held: 12
+  obligation PlacementsFitObligation held: 12
+  obligation RingPLe held: 4
+  obligation TsPLe held: 8
+  obligation TsShapeObligation held: 8
+  obligation VbbPLe held: 9
+  obligation VkPLe held: 12
+  obligation VsoPLe held: 4
+  obligation WalkNoFailObligation held: 12
+  obligation WalkOwnPLe held: 12
+  obligation WalkShapes held: 4
+  obligation extendP_le held: 4
+  obligation keccak_depth held: 12
+  obligation walkP_le held: 12
+  oracle agrees: 4
+  side none: 9
+  side ok: 3
+walk max ratios (observed / bound, the run reaching it):
+  charged drift / walkD: 1.0000 (chain4-rate1+flip@w4744b37)
+  charged seqP / walkP: 1.0000 (fibonacci-rate4)
+  entry extend / allowance: 0.0491 (hash-slices-rate1)
+  entry own / allowance: 0.0906 (chain4-rate1)
+  entry ring / allowance: 0.0023 (fibonacci-rate4)
+  entry ts / allowance: 0.0006 (chain4-rate1)
+  entry vbb / allowance: 0.0216 (chain4-rate1)
+  entry vk / allowance: 0.0585 (fibonacci-rate4)
+  entry vso / allowance: 0.0232 (chain4-rate1)
+  observed BuildLayout peak / allowance: 0.0336 (fibonacci-rate4)
+  observed BuildLayout peak / its walkCosts entry: 0.0336 (fibonacci-rate4)
+  observed ExtendDesugaredFilterMapH564fde45 peak / allowance: 0.0297 (fibonacci-rate4)
+  observed ExtendDesugaredFilterMapH564fde45 peak / its walkCosts entry: 0.6339 (chain4-rate1)
+  observed NextScalars peak / allowance: 0.0469 (hash-slices-rate1)
+  observed NextScalars peak / its walkCosts entry: 1.0000 (hash-slices-rate1)
+  observed Powers peak / allowance: 0.0000 (fibonacci-rate4)
+  observed Powers peak / its walkCosts entry: 0.0000 (fibonacci-rate4)
+  observed ReadOod peak / allowance: 0.0000 (fibonacci-rate4)
+  observed ReadOod peak / its walkCosts entry: 0.0000 (fibonacci-rate4)
+  observed RingSwitch peak / allowance: 0.0000 (fibonacci-rate4)
+  observed RingSwitch peak / its walkCosts entry: 0.0000 (fibonacci-rate4)
+  observed TableSumcheck peak / allowance: 0.0000 (fibonacci-rate4)
+  observed TableSumcheck peak / its walkCosts entry: 0.0000 (fibonacci-rate4)
+  observed VerifyBusBalance peak / allowance: 0.0039 (chain4-rate1)
+  observed VerifyBusBalance peak / its walkCosts entry: 0.1830 (chain4-rate1)
+  observed VerifyKeccak peak / allowance: 0.0085 (fibonacci-rate4)
+  observed VerifyKeccak peak / its walkCosts entry: 0.1459 (fibonacci-rate4)
+  observed VerifyStackedOpening peak / allowance: 0.0004 (chain4-rate1)
+  observed VerifyStackedOpening peak / its walkCosts entry: 0.0189 (chain4-rate1)
+  observed own allocations / ownAllow: 0.0498 (fibonacci-rate4)
+  observed own allocations / walkOwnP: 0.5526 (fibonacci-rate4)
+  walk peak above tau / walkP: 0.0615 (fibonacci-rate4+flip@w3727b18)
+  walkP / verifyBound: 0.0855 (chain4-rate1)
+  COUNTEREXAMPLE [fibonacci-rate4] inject ring ({'ground': 'ring'}): walkFail False, disjuncts ['ring'], outcome none ring_switch grind panic
+  COUNTEREXAMPLE [chain4-rate1] inject ring ({'ground': 'ring'}): walkFail False, disjuncts ['ring'], outcome none ring_switch grind panic
+  COUNTEREXAMPLE [hash-slices-rate1] inject ring ({'ground': 'ring'}): walkFail False, disjuncts ['ring'], outcome none ring_switch grind panic
+MainC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Start (Main) 8000001c | None | Pre held: 12
+WalkC: 12 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Main (Verifier.Walk) 8002be64 | none at read_ood grind | Pre held: 3
+    Main (Verifier.Walk) 8002be64 | none at verify_bus_balance err GkrLayer | Pre held: 1
+    Main (Verifier.Walk) 8002be64 | none at verify_keccak | Pre held: 4
+    Main (Verifier.Walk) 8002be64 | none at verify_stacked_opening err | Pre held: 1
+    Main (Verifier.Walk) 8002be64 | ok; ns8:ok ns2:ok readOod:ok vbb:ok tsDot:ok tsSumcheck:ok tsSumcheck:ok public:ok evalsShort:ok keccakRow:ok ring:MISSED extend:ok | Pre held: 3
+WalkProbe: 92862 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    (240 sites, not listed)
+summary: contracts walk,mainc, 12 runs, 92886 calls checked, 3 failures (Pre 0, other 0), 0 shadow/ABI errors, 3 cut failures, Model route 0 checked 0 failures, 356s (MainC 12 calls, Pre fails 0, other failures 0; WalkC 12 calls, Pre fails 0, other failures 0; WalkProbe 92862 calls, Pre fails 0, other failures 0)

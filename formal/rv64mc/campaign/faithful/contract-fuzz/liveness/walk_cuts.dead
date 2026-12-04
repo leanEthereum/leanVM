@@ -1,0 +1,25 @@
+# Liveness exceptions for `verifier::walk`'s cuts (`liveness.py --cuts`, with `walk_cuts.args` and
+# `walk_cuts.cuts`). Each line: labels, registers or slots, the reason (continued on indented lines). Groups:
+# (T), (B) stated by the cut in a spelling the tool does not resolve; then dead on purpose; then (M) the tool's
+# imprecision.
+#
+# (T) stated by `Tr` (`TranscriptAtH env m (tA R0)`: the transcript's 360 bytes at `tA R0 = sl R0 0xf8`; in C1,
+# C4, C5, C9 in the `some` arm, the `none` arm going to the `Err` ladder, which reads no transcript word). The
+# tool resolves neither `tA` nor a predicate whose state is not its first argument.
+151,215,301,432,586,639,662,709,756,840,908 0xf8,0x100,0x108,0x110,0x118,0x120,0x128,0x130,0x138,0x140,0x148 (T)
+151,215,301,432,586,639,662,709,756,840,908 0x150,0x158,0x160,0x168,0x170,0x178,0x180,0x188,0x190,0x198,0x1a0 (T)
+151,215,301,432,586,639,662,709,756,840,908 0x1a8,0x1b0,0x1b8,0x1c0,0x1c8,0x1d0,0x1d8,0x1e0,0x1e8,0x1f0,0x1f8 (T)
+151,215,301,432,586,639,662,709,756,840,908 0x200,0x208,0x210,0x218,0x220,0x228,0x230,0x238,0x240,0x248,0x250 (T)
+151,215,301,432,586,639,662,709,756,840,908 0x258 (T)
+998 0x240,0x248,0x250 (T) in `C10`'s `some` arm: `TranscriptAtH`'s `proof`, `streamOffset`, `openingOffset`
+  (`tA R0 + 328, 336, 344`), read by `finish` at 1138, 1139, 1143
+639,662 0x438,0x440,0x448,0x450,0x458,0x460 (B) stated by `Bases` (`m.getMem (sl R0 (0x438 + 8 * j))`, `j < 6`,
+  read at 648 through `a6`): the tool does not resolve an offset `(C + 8 * j)` outside a structural predicate
+998 x11 the `Err` payload's field, stored at `res + 16` (999 to 1002, 1274 to 1277); `WalkPost`'s `none` arm
+  reads the tag alone (`ErrFin.tag`)
+998 0x98,0xa0 the OOD point, moved into the stack claims at 980 to 985: the ladder runs with `s2 = 0` (1282),
+  so 1133 to 1134 mask 0xa0's test with `s2` and 479's free of 0x98 is not reached (`E1068`, `E1079`:
+  `regs .x18 = 0 ∧ bO = []`)
+151,215 0x568,0x570,0x578,0x580,0x588,0x590,0x598,0x5a0,0x5a8 (M) written first by the `memcpy` at 224 (168
+  bytes to `sp + 0x508`, up to 0x5b0); `--out memcpy:0:96` is per callee, sized for the `memcpy` at 289 (96
+  bytes to 0x298), so the tool kills only 0x508 to 0x560 at 224

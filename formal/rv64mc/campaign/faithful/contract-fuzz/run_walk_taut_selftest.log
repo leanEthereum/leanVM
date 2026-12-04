@@ -1,0 +1,9 @@
+TAUT TautSelf.FlatGoal
+TAUT TautSelf.LoopSameGoal
+TAUT TautSelf.RunSameGoal
+TAUT TautSelf.runSame
+ok TautSelf.LoopNextGoal
+ok TautSelf.RunNextGoal
+ok TautSelf.SymmGoal
+ok TautSelf.symm'
+selftest: all 8 controls as expected

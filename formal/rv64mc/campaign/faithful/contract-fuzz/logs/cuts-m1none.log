@@ -1,0 +1,62 @@
+fuzz_walk_cuts.py --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/m1words/chain4-rate1+bc0.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/m1words/chain4-rate1+bc15.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/m1words/chain4-rate1+bcbad.words
+3 runs, mutations -
+done chain4-rate1+bc0: None; cuts M1
+done chain4-rate1+bcbad: None; cuts M1
+done chain4-rate1+bc15: None; cuts M1
+run chain4-rate1+bc0: halt 1; twin None; cuts M1:1
+run chain4-rate1+bcbad: halt 1; twin None; cuts M1:1
+run chain4-rate1+bc15: halt 1; twin None; cuts M1:1
+
+twin sides: None: 3
+cut M1: 3 visits on 3 runs
+  count                    held 3, failed 0
+  fr.alloc                 held 3, failed 0
+  fr.image                 held 3, failed 0
+  fr.input                 held 3, failed 0
+  fr.len                   held 3, failed 0
+  fr.pre                   held 3, failed 0
+  fr.saved                 held 3, failed 0
+  fr.sp                    held 3, failed 0
+  result.none              held 3, failed 0
+  result.none.heap.budget  held 3, failed 0
+  result.none.heap.heap    held 3, failed 0
+  result.none.heap.nodup   held 3, failed 0
+  result.none.heap.perm    held 3, failed 0
+cut M2: 0 visits on 0 runs
+cut M3P: 0 visits on 0 runs
+cut M3Q: 0 visits on 0 runs
+cut M3L: 0 visits on 0 runs
+cut M3S: 0 visits on 0 runs
+cut M4: 0 visits on 0 runs
+cut M5P: 0 visits on 0 runs
+cut M5Q: 0 visits on 0 runs
+cut M5B: 0 visits on 0 runs
+cut M5R: 0 visits on 0 runs
+cut M5V: 0 visits on 0 runs
+cut C1: 0 visits on 0 runs
+cut C2: 0 visits on 0 runs
+cut C3: 0 visits on 0 runs
+cut C4: 0 visits on 0 runs
+cut C5: 0 visits on 0 runs
+cut C6: 0 visits on 0 runs
+cut C7: 0 visits on 0 runs
+cut CT: 0 visits on 0 runs
+cut C8: 0 visits on 0 runs
+cut C8x: 0 visits on 0 runs
+cut C9: 0 visits on 0 runs
+cut C10: 0 visits on 0 runs
+cut COk: 0 visits on 0 runs
+cut E522: 0 visits on 0 runs
+cut E511: 0 visits on 0 runs
+cut E501: 0 visits on 0 runs
+cut E498: 0 visits on 0 runs
+cut E488: 0 visits on 0 runs
+cut E477: 0 visits on 0 runs
+cut E479: 0 visits on 0 runs
+cut E437: 0 visits on 0 runs
+cut E1053: 0 visits on 0 runs
+cut E1068: 0 visits on 0 runs
+cut E1079: 0 visits on 0 runs
+cuts never reached: M2, M3P, M3Q, M3L, M3S, M4, M5P, M5Q, M5B, M5R, M5V, C1, C2, C3, C4, C5, C6, C7, CT, C8, C8x, C9, C10, COk, E522, E511, E501, E498, E488, E477, E479, E437, E1053, E1068, E1079
+budget ratios ((tau - tau0) / the budget's room above tau0, max over visits):
+summary: 3 runs, 3 cut visits, 0 field failures, 0 capture or WalkC failures

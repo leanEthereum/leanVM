@@ -19,6 +19,8 @@
 #   --cut NAME                a cut predicate (`CUTS`; `main-new` is the example)
 #   --waves PATH              waves.md for the census's comparison (default ../waves.md)
 #   --elf PATH                default ../../../out/genF.elf
+#   --cover MOD,MOD           record the instructions of these modules each run executes, and list the labels (the
+#                             instruction's index in the module) no run executes
 #
 # The input is loaded as the end statement's `Loaded` says: the words at `0x10000000`, their count in `a0`, the pc
 # at `_start` (which sets `sp`), every other register and word zero. The emulator faults, as the statement's machine
@@ -51,7 +53,7 @@ sys.path.insert(0, HERE)
 import emu, emu_fast, llff, bcmodel, census_map, model_route
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, ALLOC_SIZE, STACKLIM, STACKTOP, STATIC, INPUT, MUT, CHARGES
-from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, k3, whir, whir2, layout
+from contracts import t, mem, hash as chash, field, runtime, main as cmain, k1, k3, whir, whir2, layout, walk
 
 ROOT = os.path.normpath(os.path.join(HERE, '../../..'))
 ABI = (8, 9) + tuple(range(18, 28))
@@ -69,6 +71,8 @@ CONTRACTS['whir'] = whir.ALL
 BOUND = False  # `--bound`: the bound-carrying twin, through `BOUND_HOOK` (wave B2's `contracts/bus_b2.TsBound`)
 BOUND_HOOK = None
 CONTRACTS.update(whir2.CONTRACTS)
+CONTRACTS.update(walk.CONTRACTS)
+CONTRACTS.update(cmain.CONTRACTS)
 DEFAULT_CONTRACTS = ['keccak', 'memcpy', 'memset', 'emul']
 # The negative controls implemented here (the contract modules have their own, `contracts/`):
 MUTATIONS = {
@@ -79,6 +83,8 @@ MUTATIONS = {
     'conv-need': 'every contract\'s stack need is raised by 0x10000000: the convention check',
     'window-store': 'the first memcpy call\'s destination moved to the heap\'s last doubleword: the windows',
 }
+MUTATIONS.update(walk.MUTATIONS)
+QUIET = {'WalkProbe'}  # contracts whose call sites are not listed (a recording probe)
 
 
 def funcs():
@@ -163,7 +169,7 @@ class Cap(emu_fast.FastEmu):
     bound = None  # the bound-carrying twin's state, a dict once switched on (`contracts.common.bound_cut`)
     curcut = None
 
-    def __init__(self, elf, fs, cons, census, cuts, windows=True):
+    def __init__(self, elf, fs, cons, census, cuts, windows=True, cover=()):
         super().__init__(elf)
         self.fs = fs
         self.mods = [m for m, _, _ in fs]
@@ -197,6 +203,19 @@ class Cap(emu_fast.FastEmu):
         self.hooks = {}
         for pc in list(self.entry_fi) + list(self.cuts):
             self.hooks[pc] = self.make_hook(pc)
+        self.covered = set()
+        for m in cover:
+            _, base, n = fs[self.mods.index(m)]
+            for pc in range(base, base + 4 * n, 4):
+                self.hooks[pc] = self.cover_hook(pc, self.hooks.get(pc) or self.make_hook(pc))
+
+    def cover_hook(self, pc, h):
+        cov = self.covered
+
+        def g(e):
+            cov.add(pc)
+            h(e)
+        return g
 
     # ---- the input ----
     def load_input(self, words):
@@ -820,7 +839,8 @@ def run_one(args):
     MUT.clear()
     MUT.update(opts['mutate'])
     cons = [c for k in opts['contracts'] for c in CONTRACTS[k]] if opts['mode'] == 'contracts' else []
-    cap = Cap(opts['elf'], funcs(), cons, opts['mode'] == 'census', opts['cuts'], opts.get('windows', True))
+    cap = Cap(opts['elf'], funcs(), cons, opts['mode'] == 'census', opts['cuts'], opts.get('windows', True),
+              opts.get('cover', ()))
     cap.load_input(words)
     t0 = time.time()
     try:
@@ -837,9 +857,22 @@ def run_one(args):
     if cap.mem_holes() != cap.holes:
         cap.err('end: memory holes differ from the shadow')
     cap.check_canon()
+    ws = (dict(walk.STATS), dict(walk.RATIOS), list(walk.CEX))
+    walk.STATS.clear(), walk.RATIOS.clear(), walk.CEX.clear()
     return dict(label=label, words=len(words), steps=cap.steps, wall=time.time() - t0, outcome=outcome,
                 st=cap.st, errs=cap.errs, cen=cap.cen, cres=cap.cres, cutres=cap.cutres, cutfail=cap.cutfail,
-                halt_stack=cap.halt_stack, model=cap.model, inflight=cap.inflight)
+                halt_stack=cap.halt_stack, model=cap.model, inflight=cap.inflight, walk=ws, covered=cap.covered)
+
+
+def ranges(ks):
+    out, i = [], 0
+    while i < len(ks):
+        j = i
+        while j + 1 < len(ks) and ks[j + 1] == ks[j] + 1:
+            j += 1
+        out.append(str(ks[i]) if i == j else '%d-%d' % (ks[i], ks[j]))
+        i = j + 1
+    return ','.join(out) or '-'
 
 
 def merge_census(res):
@@ -938,6 +971,9 @@ def report_contracts(res, out):
                                                   ' (expected: a narrower existing contract)' if t['vacuous'] else '',
                                                   t['conv'], t['fail']))
         out('  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls')
+        if n in QUIET:
+            out('    (%d sites, not listed)' % len(t['sites']))
+            t['sites'] = {}
         for (caller, ra, site, ok), k in sorted(t['sites'].items(), key=lambda kv: (kv[0][1], str(kv[0][2]))):
             out('    %s %x | %s | Pre %s: %d' % (caller, ra, site, 'held' if ok else 'FAILED', k))
         for x in t['first']:
@@ -973,6 +1009,7 @@ def main():
         elif o == '--model': model = True
         elif o == '--model-dir': model_dir = os.path.abspath(v); i += 1
         elif o == '--no-windows': opts['windows'] = False
+        elif o == '--cover': opts['cover'] = v.split(','); i += 1
         elif o == '--bound':
             global BOUND
             BOUND = True
@@ -1021,6 +1058,29 @@ def main():
         for name, msg in r['cutfail']:
             out('  cut %s FAILED: %s' % (name, msg))
     cutf = sum(k for r in res for (name, ok), k in r['cutres'].items() if not ok)
+    wst, wra, wcx = collections.Counter(), {}, []
+    for r in res:
+        wst.update(r['walk'][0])
+        for k, v in r['walk'][1].items():
+            if k not in wra or v > wra[k][0]:
+                wra[k] = (v, r['label'])
+        wcx += ['[%s] %s' % (r['label'], x) for x in r['walk'][2]]
+    if wst or wra:
+        out('walk/main twin counts:')
+        for k in sorted(wst):
+            out('  %s: %d' % (k, wst[k]))
+        out('walk max ratios (observed / bound, the run reaching it):')
+        for k in sorted(wra):
+            out('  %s: %.4f (%s)' % (k, wra[k][0], wra[k][1]))
+        for x in wcx[:30]:
+            out('  COUNTEREXAMPLE ' + x)
+    cutf += len(wcx)
+    for m in opts.get('cover', ()):
+        fs = funcs()
+        _, base, n = next(f for f in fs if f[0] == m)
+        seen = set().union(*(r['covered'] for r in res))
+        dead = [k for k in range(n) if base + 4 * k not in seen]
+        out('cover %s: %d of %d labels executed; never executed: %s' % (m, n - len(dead), n, ranges(dead)))
     if opts['mode'] == 'census':
         calls, dis = report_census(res, waves, out)
         out('summary: census, %d runs, %d steps, %d calls observed, %d failures (shadow heap, ABI, faults, cuts), '

@@ -1,0 +1,581 @@
+0: sp := (sp + 0xfffffffffffffe60)
+1: store8 [(sp + 0x198)] := ra
+2: store8 [(sp + 0x190)] := s0
+3: store8 [(sp + 0x188)] := s1
+4: store8 [(sp + 0x180)] := s2
+5: store8 [(sp + 0x178)] := s3
+6: store8 [(sp + 0x170)] := s4
+7: store8 [(sp + 0x168)] := s5
+8: store8 [(sp + 0x160)] := s6
+9: store8 [(sp + 0x158)] := s7
+10: store8 [(sp + 0x150)] := s8
+11: store8 [(sp + 0x148)] := s9
+12: store8 [(sp + 0x140)] := s10
+13: store8 [(sp + 0x138)] := s11
+14: a1 := L.d_ALLOCATOR.hi
+15: a2 := 0x20000000
+16: s4 := (a1 + L.d_ALLOCATOR.lo)
+17: a1 := 0x58000000
+18: store8 [(s4 + 0x0)] := 0x0
+19: store8 [(a2 + 0x0)] := a1
+20: store8 [(a2 + 0x8)] := 0x0
+21: a1 := 0x78000000
+22: store8 [(s4 + 0x8)] := 0x0
+23: store8 [(s4 + 0x10)] := a2
+24: store8 [(s4 + 0x18)] := a2
+25: store8 [(s4 + 0x20)] := a1
+26: store1 [(s4 + 0x28)] := 0x0
+27: if a0 eq 0 goto 579
+28: s1 := 0x10000000
+29: s0 := load8 [(s1 + 0x0)]
+30: s2 := (a0 + 0xffffffffffffffff)
+31: if s2 ltu s0 goto 579
+32: s1 := (s1 + 0x8)
+33: a0 := (sp + 0xe8)
+34: a1 := (s1 + 0x0)
+35: a2 := (s0 + 0x0)
+36: ra := L.s0.hi
+37: call new
+38: a0 := load8 [(sp + 0xe8)]
+39: a1 := 0xffffffffffffffff
+40: if a0 eq a1 goto 99
+41: s2 := (s2 - s0)
+42: a0 := load8 [(sp + 0x108)]
+43: a1 := load8 [(sp + 0x110)]
+44: a2 := load8 [(sp + 0x118)]
+45: a3 := load8 [(sp + 0x120)]
+46: a4 := load8 [(sp + 0xe8)]
+47: a5 := load8 [(sp + 0xf0)]
+48: a6 := load8 [(sp + 0xf8)]
+49: a7 := load8 [(sp + 0x100)]
+50: store8 [(sp + 0x78)] := a0
+51: store8 [(sp + 0x80)] := a1
+52: store8 [(sp + 0x88)] := a2
+53: store8 [(sp + 0x90)] := a3
+54: a0 := 0x3
+55: store8 [(sp + 0x58)] := a4
+56: store8 [(sp + 0x60)] := a5
+57: store8 [(sp + 0x68)] := a6
+58: store8 [(sp + 0x70)] := a7
+59: if a0 geu s2 goto 579
+60: s0 := (s0 << 0x3)
+61: s1 := (s0 + s1)
+62: a0 := load8 [(s1 + 0x0)]
+63: a1 := load8 [(s1 + 0x8)]
+64: a2 := load8 [(s1 + 0x10)]
+65: a3 := load8 [(s1 + 0x18)]
+66: a4 := 0x4
+67: store8 [(sp + 0x98)] := a0
+68: store8 [(sp + 0xa0)] := a1
+69: store8 [(sp + 0xa8)] := a2
+70: store8 [(sp + 0xb0)] := a3
+71: if s2 eq a4 goto 579
+72: s8 := load8 [(s1 + 0x20)]
+73: a0 := 0xfffffffffffffff1
+74: a3 := (s8 << 0x4)
+75: a1 := (s8 lshr 0x3c)
+76: a0 := (a0 lshr 0x1)
+77: a1 := (0x0 ult a1)
+78: a0 := (a0 ult a3)
+79: a0 := (a1 | a0)
+80: if a0 ne 0 goto 141
+81: if a3 eq 0 goto 115
+82: a1 := (s4 + 0x8)
+83: a0 := (sp + 0xe8)
+84: a2 := 0x8
+85: ra := L.s1.hi
+86: call allocateFirstFit
+87: a0 := load8 [(sp + 0xf0)]
+88: if a0 eq 0 goto 579
+89: a0 := load8 [(s4 + 0x0)]
+90: a1 := load8 [(sp + 0xf8)]
+91: s6 := load8 [(sp + 0xe8)]
+92: a0 := (a0 + a1)
+93: store8 [(s4 + 0x0)] := a0
+94: s9 := (s8 + 0x0)
+95: s7 := (s1 + 0x28)
+96: s2 := (s2 + 0xfffffffffffffffb)
+97: if s8 ne 0 goto 120
+98: goto 136
+99: a0 := 0x1
+100: ra := load8 [(sp + 0x198)]
+101: s0 := load8 [(sp + 0x190)]
+102: s1 := load8 [(sp + 0x188)]
+103: s2 := load8 [(sp + 0x180)]
+104: s3 := load8 [(sp + 0x178)]
+105: s4 := load8 [(sp + 0x170)]
+106: s5 := load8 [(sp + 0x168)]
+107: s6 := load8 [(sp + 0x160)]
+108: s7 := load8 [(sp + 0x158)]
+109: s8 := load8 [(sp + 0x150)]
+110: s9 := load8 [(sp + 0x148)]
+111: s10 := load8 [(sp + 0x140)]
+112: s11 := load8 [(sp + 0x138)]
+113: sp := (sp + 0x1a0)
+114: ret
+115: s9 := 0x0
+116: s6 := 0x8
+117: s7 := (s1 + 0x28)
+118: s2 := (s2 + 0xfffffffffffffffb)
+119: if s8 eq 0 goto 136
+120: a0 := (s6 + 0x8)
+121: a1 := 0x1
+122: a2 := (s8 + 0x0)
+123: if s2 eq a1 goto 579
+124: if s2 eq 0 goto 579
+125: a4 := load8 [(s7 + 0x0)]
+126: a5 := load8 [(s7 + 0x8)]
+127: a3 := (s7 + 0x10)
+128: s2 := (s2 + 0xfffffffffffffffe)
+129: a2 := (a2 + 0xffffffffffffffff)
+130: store8 [(a0 + 0xfffffffffffffff8)] := a4
+131: store8 [(a0 + 0x0)] := a5
+132: a0 := (a0 + 0x10)
+133: s7 := (a3 + 0x0)
+134: if a2 ne 0 goto 123
+135: s7 := (a3 + 0x0)
+136: if s2 eq 0 goto 579
+137: a0 := L.d_c8_d6dfd6bc.hi
+138: s5 := load8 [(s7 + 0x0)]
+139: a0 := load8 [(a0 + L.d_c8_d6dfd6bc.lo)]
+140: if a0 geu s5 goto 143
+141: ra := L.s2.hi
+142: call capacityOverflow
+143: a3 := (s5 << 0x3)
+144: a0 := (s5 << 0x4)
+145: a3 := (a0 + a3)
+146: if a3 eq 0 goto 163
+147: a1 := (s4 + 0x8)
+148: a0 := (sp + 0xe8)
+149: a2 := 0x8
+150: ra := L.s3.hi
+151: call allocateFirstFit
+152: a0 := load8 [(sp + 0xf0)]
+153: if a0 eq 0 goto 579
+154: a0 := load8 [(s4 + 0x0)]
+155: a1 := load8 [(sp + 0xf8)]
+156: s0 := load8 [(sp + 0xe8)]
+157: a0 := (a0 + a1)
+158: store8 [(s4 + 0x0)] := a0
+159: s11 := (s5 + 0x0)
+160: s10 := (s2 + 0xffffffffffffffff)
+161: if s5 ne 0 goto 167
+162: goto 400
+163: s11 := 0x0
+164: s0 := 0x8
+165: s10 := (s2 + 0xffffffffffffffff)
+166: if s5 eq 0 goto 400
+167: a2 := 0x0
+168: a0 := L.d_c8_b47f51f3.hi
+169: s1 := load8 [(a0 + L.d_c8_b47f51f3.lo)]
+170: s7 := (s7 + 0x8)
+171: s3 := 0x1
+172: store8 [(sp + 0x50)] := s11
+173: if s10 eq 0 goto 579
+174: s11 := load8 [(s7 + 0x0)]
+175: if s1 ltu s11 goto 141
+176: store8 [(sp + 0x20)] := a2
+177: a0 := (s11 << 0x3)
+178: a3 := (s11 << 0x6)
+179: a3 := (a3 - a0)
+180: store8 [(sp + 0x30)] := s6
+181: store8 [(sp + 0x28)] := s1
+182: if a3 eq 0 goto 376
+183: a1 := (s4 + 0x8)
+184: a0 := (sp + 0xe8)
+185: a2 := 0x8
+186: ra := L.s4.hi
+187: call allocateFirstFit
+188: a0 := load8 [(sp + 0xf0)]
+189: if a0 eq 0 goto 579
+190: a0 := load8 [(s4 + 0x0)]
+191: a1 := load8 [(sp + 0xf8)]
+192: a2 := load8 [(sp + 0xe8)]
+193: store8 [(sp + 0x48)] := a2
+194: a0 := (a0 + a1)
+195: store8 [(s4 + 0x0)] := a0
+196: store8 [(sp + 0x18)] := s11
+197: s1 := (s7 + 0x8)
+198: s6 := (s10 + 0xffffffffffffffff)
+199: if s11 eq 0 goto 382
+200: a0 := 0x0
+201: store8 [(sp + 0x10)] := s9
+202: if s6 eq 0 goto 579
+203: if s6 eq s3 goto 579
+204: s2 := load8 [(s1 + 0x8)]
+205: a3 := (s6 + 0xfffffffffffffffe)
+206: if a3 ltu s2 goto 579
+207: store8 [(sp + 0x40)] := a0
+208: s7 := load8 [(s1 + 0x0)]
+209: s3 := (s1 + 0x10)
+210: s10 := (s2 << 0x3)
+211: if s2 eq 0 goto 235
+212: a1 := (s4 + 0x8)
+213: a0 := (sp + 0xe8)
+214: a2 := 0x8
+215: a3 := (s10 + 0x0)
+216: ra := L.s5.hi
+217: call allocateFirstFit
+218: a0 := load8 [(sp + 0xf0)]
+219: if a0 eq 0 goto 579
+220: a0 := load8 [(s4 + 0x0)]
+221: a1 := load8 [(sp + 0xf8)]
+222: t4 := load8 [(sp + 0xe8)]
+223: a1 := (a0 + a1)
+224: a0 := (t4 + s10)
+225: store8 [(s4 + 0x0)] := a1
+226: a1 := (s3 + 0x0)
+227: a2 := (t4 + 0x0)
+228: a3 := load8 [(a1 + 0x0)]
+229: store8 [(a2 + 0x0)] := a3
+230: a2 := (a2 + 0x8)
+231: a1 := (a1 + 0x8)
+232: if a2 ne a0 goto 228
+233: a3 := (s6 + 0xfffffffffffffffe)
+234: goto 236
+235: t4 := 0x8
+236: store8 [(sp + 0x38)] := s7
+237: if a3 eq s2 goto 579
+238: s7 := (s3 + s10)
+239: s9 := load8 [(s7 + 0x0)]
+240: s3 := (s9 << 0x5)
+241: a0 := (s9 lshr 0x3b)
+242: a0 := (0x0 ult a0)
+243: a1 := (s3 lshr 0x3f)
+244: a0 := (a0 | a1)
+245: if a0 ne 0 goto 141
+246: store8 [(sp + 0x8)] := s10
+247: if s3 eq 0 goto 266
+248: s10 := (t4 + 0x0)
+249: a1 := (s4 + 0x8)
+250: a0 := (sp + 0xe8)
+251: a2 := 0x1
+252: a3 := (s3 + 0x0)
+253: ra := L.s6.hi
+254: call allocateFirstFit
+255: a0 := load8 [(sp + 0xf0)]
+256: if a0 eq 0 goto 579
+257: a1 := load8 [(s4 + 0x0)]
+258: a2 := load8 [(sp + 0xf8)]
+259: a0 := load8 [(sp + 0xe8)]
+260: a1 := (a1 + a2)
+261: store8 [(s4 + 0x0)] := a1
+262: a1 := (s9 + 0x0)
+263: t4 := (s10 + 0x0)
+264: a3 := (s6 + 0xfffffffffffffffe)
+265: goto 268
+266: a1 := 0x0
+267: a0 := 0x1
+268: a2 := (s2 ^ 0xffffffffffffffff)
+269: s7 := (s7 + 0x8)
+270: s10 := (a3 + a2)
+271: if s9 eq 0 goto 354
+272: a3 := 0x3
+273: a2 := (s10 + 0x0)
+274: if s10 ltu a3 goto 276
+275: a2 := 0x3
+276: a2 := (s2 + a2)
+277: a2 := (s6 - a2)
+278: a2 := (a2 lshr 0x2)
+279: a3 := (s9 + 0xffffffffffffffff)
+280: if a3 geu a2 goto 579
+281: a2 := load8 [(sp + 0x8)]
+282: s3 := (s3 + a2)
+283: a3 := (s1 + s3)
+284: a2 := (a0 + 0x10)
+285: a3 := (a3 + 0x18)
+286: a6 := load8 [(s7 + 0x0)]
+287: s10 := (s10 + 0xfffffffffffffffc)
+288: a7 := load8 [(s7 + 0x8)]
+289: a5 := load8 [(s7 + 0x10)]
+290: a4 := load8 [(s7 + 0x18)]
+291: s7 := (s7 + 0x20)
+292: t0 := (a6 lshr 0x38)
+293: t1 := (a6 lshr 0x30)
+294: t2 := (a6 lshr 0x20)
+295: t3 := (a6 lshr 0x28)
+296: store1 [(a2 + 0xfffffffffffffff4)] := t2
+297: store1 [(a2 + 0xfffffffffffffff5)] := t3
+298: store1 [(a2 + 0xfffffffffffffff6)] := t1
+299: store1 [(a2 + 0xfffffffffffffff7)] := t0
+300: t0 := (a6 lshr 0x18)
+301: t1 := (a6 lshr 0x10)
+302: t2 := (a6 lshr 0x8)
+303: store1 [(a2 + 0xfffffffffffffff0)] := a6
+304: store1 [(a2 + 0xfffffffffffffff1)] := t2
+305: store1 [(a2 + 0xfffffffffffffff2)] := t1
+306: store1 [(a2 + 0xfffffffffffffff3)] := t0
+307: a6 := (a7 lshr 0x38)
+308: t0 := (a7 lshr 0x30)
+309: t1 := (a7 lshr 0x28)
+310: t2 := (a7 lshr 0x20)
+311: store1 [(a2 + 0xfffffffffffffffc)] := t2
+312: store1 [(a2 + 0xfffffffffffffffd)] := t1
+313: store1 [(a2 + 0xfffffffffffffffe)] := t0
+314: store1 [(a2 + 0xffffffffffffffff)] := a6
+315: a6 := (a7 lshr 0x18)
+316: t0 := (a7 lshr 0x10)
+317: t1 := (a7 lshr 0x8)
+318: store1 [(a2 + 0xfffffffffffffff8)] := a7
+319: store1 [(a2 + 0xfffffffffffffff9)] := t1
+320: store1 [(a2 + 0xfffffffffffffffa)] := t0
+321: store1 [(a2 + 0xfffffffffffffffb)] := a6
+322: a6 := (a5 lshr 0x38)
+323: a7 := (a5 lshr 0x30)
+324: t0 := (a5 lshr 0x20)
+325: t1 := (a5 lshr 0x28)
+326: store1 [(a2 + 0x4)] := t0
+327: store1 [(a2 + 0x5)] := t1
+328: store1 [(a2 + 0x6)] := a7
+329: store1 [(a2 + 0x7)] := a6
+330: a6 := (a5 lshr 0x18)
+331: a7 := (a5 lshr 0x10)
+332: t0 := (a5 lshr 0x8)
+333: store1 [(a2 + 0x0)] := a5
+334: store1 [(a2 + 0x1)] := t0
+335: store1 [(a2 + 0x2)] := a7
+336: store1 [(a2 + 0x3)] := a6
+337: a5 := (a4 lshr 0x38)
+338: a6 := (a4 lshr 0x30)
+339: a7 := (a4 lshr 0x28)
+340: t0 := (a4 lshr 0x20)
+341: store1 [(a2 + 0xc)] := t0
+342: store1 [(a2 + 0xd)] := a7
+343: store1 [(a2 + 0xe)] := a6
+344: store1 [(a2 + 0xf)] := a5
+345: a5 := (a4 lshr 0x18)
+346: a6 := (a4 lshr 0x10)
+347: a7 := (a4 lshr 0x8)
+348: store1 [(a2 + 0x8)] := a4
+349: store1 [(a2 + 0x9)] := a7
+350: store1 [(a2 + 0xa)] := a6
+351: store1 [(a2 + 0xb)] := a5
+352: a2 := (a2 + 0x20)
+353: if s7 ne a3 goto 286
+354: s3 := 0x1
+355: a4 := load8 [(sp + 0x40)]
+356: a2 := (a4 << 0x3)
+357: a3 := (a4 << 0x6)
+358: a3 := (a3 - a2)
+359: a2 := (a4 + 0x1)
+360: a4 := load8 [(sp + 0x48)]
+361: a3 := (a4 + a3)
+362: store8 [(a3 + 0x0)] := s2
+363: store8 [(a3 + 0x8)] := t4
+364: store8 [(a3 + 0x10)] := s2
+365: store8 [(a3 + 0x18)] := a1
+366: store8 [(a3 + 0x20)] := a0
+367: store8 [(a3 + 0x28)] := s9
+368: a0 := load8 [(sp + 0x38)]
+369: store8 [(a3 + 0x30)] := a0
+370: s6 := (s10 + 0x0)
+371: s1 := (s7 + 0x0)
+372: a0 := (a2 + 0x0)
+373: s9 := load8 [(sp + 0x10)]
+374: if a2 ne s11 goto 202
+375: goto 384
+376: store8 [(sp + 0x18)] := 0x0
+377: a0 := 0x8
+378: store8 [(sp + 0x48)] := a0
+379: s1 := (s7 + 0x8)
+380: s6 := (s10 + 0xffffffffffffffff)
+381: if s11 ne 0 goto 200
+382: s10 := (s6 + 0x0)
+383: s7 := (s1 + 0x0)
+384: a2 := load8 [(sp + 0x20)]
+385: a0 := (a2 << 0x3)
+386: a1 := (a2 << 0x4)
+387: a0 := (a1 + a0)
+388: a1 := (a2 + 0x1)
+389: a0 := (s0 + a0)
+390: a2 := load8 [(sp + 0x18)]
+391: store8 [(a0 + 0x0)] := a2
+392: a2 := load8 [(sp + 0x48)]
+393: store8 [(a0 + 0x8)] := a2
+394: store8 [(a0 + 0x10)] := s11
+395: a2 := (a1 + 0x0)
+396: s11 := load8 [(sp + 0x50)]
+397: s6 := load8 [(sp + 0x30)]
+398: s1 := load8 [(sp + 0x28)]
+399: if a1 ne s5 goto 173
+400: if s10 ne 0 goto 579
+401: store8 [(sp + 0xb8)] := s9
+402: store8 [(sp + 0xc0)] := s6
+403: store8 [(sp + 0xc8)] := s8
+404: store8 [(sp + 0xd0)] := s11
+405: store8 [(sp + 0xd8)] := s0
+406: store8 [(sp + 0xe0)] := s5
+407: a0 := (sp + 0xe8)
+408: a1 := (sp + 0x58)
+409: a2 := (sp + 0x98)
+410: a3 := (sp + 0xb8)
+411: a4 := 0x1
+412: ra := L.s7.hi
+413: call walk
+414: s3 := load8 [(sp + 0xe8)]
+415: a0 := 0xffffffffffffffff
+416: if s3 eq a0 goto 438
+417: if s3 eq 0 goto 427
+418: a1 := load8 [(sp + 0xf0)]
+419: a3 := (s3 << 0x3)
+420: a0 := (s4 + 0x8)
+421: a2 := 0x8
+422: ra := L.s8.hi
+423: call deallocate
+424: a0 := load8 [(s4 + 0x0)]
+425: a0 := (a0 - a1)
+426: store8 [(s4 + 0x0)] := a0
+427: a3 := load8 [(sp + 0x100)]
+428: if a3 eq 0 goto 438
+429: a1 := load8 [(sp + 0x108)]
+430: a3 := (a3 << 0x4)
+431: a0 := (s4 + 0x8)
+432: a2 := 0x8
+433: ra := L.s9.hi
+434: call deallocate
+435: a0 := load8 [(s4 + 0x0)]
+436: a0 := (a0 - a1)
+437: store8 [(s4 + 0x0)] := a0
+438: if s9 eq 0 goto 448
+439: a3 := (s9 << 0x4)
+440: a0 := (s4 + 0x8)
+441: a2 := 0x8
+442: a1 := (s6 + 0x0)
+443: ra := L.s10.hi
+444: call deallocate
+445: a0 := load8 [(s4 + 0x0)]
+446: a0 := (a0 - a1)
+447: store8 [(s4 + 0x0)] := a0
+448: if s5 eq 0 goto 506
+449: s6 := 0x0
+450: s1 := (s4 + 0x8)
+451: goto 454
+452: s6 := (s6 + 0x1)
+453: if s6 eq s5 goto 506
+454: a0 := (s6 << 0x3)
+455: a1 := (s6 << 0x4)
+456: a0 := (a1 + a0)
+457: s7 := (s0 + a0)
+458: a0 := load8 [(s7 + 0x10)]
+459: s2 := load8 [(s7 + 0x8)]
+460: if a0 eq 0 goto 492
+461: a1 := (a0 << 0x3)
+462: a0 := (a0 << 0x6)
+463: s8 := (s2 + 0x20)
+464: a0 := (a0 - a1)
+465: s9 := (s8 + a0)
+466: goto 469
+467: s8 := (s8 + 0x38)
+468: if s8 eq s9 goto 492
+469: a3 := load8 [(s8 + 0xffffffffffffffe0)]
+470: if a3 eq 0 goto 480
+471: a1 := load8 [(s8 + 0xffffffffffffffe8)]
+472: a3 := (a3 << 0x3)
+473: a2 := 0x8
+474: a0 := (s1 + 0x0)
+475: ra := L.s11.hi
+476: call deallocate
+477: a0 := load8 [(s4 + 0x0)]
+478: a0 := (a0 - a1)
+479: store8 [(s4 + 0x0)] := a0
+480: a3 := load8 [(s8 + 0xfffffffffffffff8)]
+481: if a3 eq 0 goto 467
+482: a1 := load8 [(s8 + 0x0)]
+483: a3 := (a3 << 0x5)
+484: a2 := 0x1
+485: a0 := (s1 + 0x0)
+486: ra := L.s12.hi
+487: call deallocate
+488: a0 := load8 [(s4 + 0x0)]
+489: a0 := (a0 - a1)
+490: store8 [(s4 + 0x0)] := a0
+491: goto 467
+492: a0 := load8 [(s7 + 0x0)]
+493: if a0 eq 0 goto 452
+494: a1 := (a0 << 0x3)
+495: a0 := (a0 << 0x6)
+496: a3 := (a0 - a1)
+497: a2 := 0x8
+498: a0 := (s1 + 0x0)
+499: a1 := (s2 + 0x0)
+500: ra := L.s13.hi
+501: call deallocate
+502: a0 := load8 [(s4 + 0x0)]
+503: a0 := (a0 - a1)
+504: store8 [(s4 + 0x0)] := a0
+505: goto 452
+506: if s11 eq 0 goto 518
+507: a3 := (s11 << 0x3)
+508: a0 := (s11 << 0x4)
+509: a3 := (a0 + a3)
+510: a0 := (s4 + 0x8)
+511: a2 := 0x8
+512: a1 := (s0 + 0x0)
+513: ra := L.s14.hi
+514: call deallocate
+515: a0 := load8 [(s4 + 0x0)]
+516: a0 := (a0 - a1)
+517: store8 [(s4 + 0x0)] := a0
+518: s5 := load8 [(sp + 0x68)]
+519: s0 := load8 [(sp + 0x60)]
+520: if s5 eq 0 goto 563
+521: s6 := 0x0
+522: s1 := (s4 + 0x8)
+523: goto 526
+524: s6 := (s6 + 0x1)
+525: if s6 eq s5 goto 563
+526: a0 := (s6 << 0x3)
+527: a1 := (s6 << 0x4)
+528: a0 := (a1 + a0)
+529: s7 := (s0 + a0)
+530: a0 := load8 [(s7 + 0x10)]
+531: s2 := load8 [(s7 + 0x8)]
+532: if a0 eq 0 goto 551
+533: s8 := (s2 + 0x10)
+534: a0 := (a0 << 0x5)
+535: s9 := (s8 + a0)
+536: goto 539
+537: s8 := (s8 + 0x20)
+538: if s8 eq s9 goto 551
+539: a3 := load8 [(s8 + 0xfffffffffffffff8)]
+540: if a3 eq 0 goto 537
+541: a1 := load8 [(s8 + 0x0)]
+542: a3 := (a3 << 0x1)
+543: a2 := 0x2
+544: a0 := (s1 + 0x0)
+545: ra := L.s15.hi
+546: call deallocate
+547: a0 := load8 [(s4 + 0x0)]
+548: a0 := (a0 - a1)
+549: store8 [(s4 + 0x0)] := a0
+550: goto 537
+551: a3 := load8 [(s7 + 0x0)]
+552: if a3 eq 0 goto 524
+553: a3 := (a3 << 0x5)
+554: a2 := 0x8
+555: a0 := (s1 + 0x0)
+556: a1 := (s2 + 0x0)
+557: ra := L.s16.hi
+558: call deallocate
+559: a0 := load8 [(s4 + 0x0)]
+560: a0 := (a0 - a1)
+561: store8 [(s4 + 0x0)] := a0
+562: goto 524
+563: a0 := load8 [(sp + 0x58)]
+564: s3 := (s3 + 0x1)
+565: if a0 eq 0 goto 577
+566: a3 := (a0 << 0x3)
+567: a0 := (a0 << 0x4)
+568: a3 := (a0 + a3)
+569: a0 := (s4 + 0x8)
+570: a2 := 0x8
+571: a1 := (s0 + 0x0)
+572: ra := L.s17.hi
+573: call deallocate
+574: a0 := load8 [(s4 + 0x0)]
+575: a0 := (a0 - a1)
+576: store8 [(s4 + 0x0)] := a0
+577: a0 := (s3 ult 0x1)
+578: goto 100
+579: ra := L.s18.hi
+580: call halt
