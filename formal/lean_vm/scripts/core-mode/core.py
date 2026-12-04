@@ -507,15 +507,18 @@ def code_checks(k):
     `core_body`); `shapeOk` from the body's, the code's and the rest's (`shapeOk_of`). The text, the parts and
     `core_shape`'s proof by name (`inline`)."""
     ck = CODE_K.format('true')
-    parts = [('core_body', 'CoreMode.bodyCore cfun.fn.body'), ('core_rest', 'CoreMode.shapeRest cfun'),
+    # the body's shape and the rest by the recursors (`bodyCoreK`, `shapeRestK`)
+    parts = [('core_body', 'CoreMode.bodyCore cfun.fn.body', 'CoreMode.bodyCoreK cfun.fn.body', 'CoreMode.bodyCore_of_K %s'),
+             ('core_rest', 'CoreMode.shapeRest cfun', 'CoreMode.shapeRestK cfun', 'CoreMode.shapeRest_of_K %s'),
              ('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
              ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)', ck, CODE_SPEC + '.2.1 rfl'),
              ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2')]
     shape = 'CoreMode.shapeOk_of core_body core_tgt core_rest'
     if k not in BIG and not long_body(k):
         return '', parts, {'core_shape': shape}
-    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true') +
-           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true') + thm(k, 'core_code', f'{ck} = true') +
+    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true', f'CoreMode.bodyCore_of_K {DK}') +
+           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true', f'CoreMode.shapeRest_of_K {DK}') +
+           thm(k, 'core_code', f'{ck} = true') +
            ''.join(thm(k, nm, f'{st} = true', w % 'core_code') for nm, st, _, w in parts[2:]))
     return out + thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true', shape), [], {}
 
@@ -569,7 +572,7 @@ FARET = ('core_faret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.fa
          'CoreMode.faRetOk_of_K %s')
 
 
-# set by `checks`: each function's proof of `bodyCore` (`core_body`), by name in its namespace
+# set by `checks`: each function's proof of `bodyCore` (`core_body`), qualified
 BODY = {}
 
 
@@ -583,7 +586,7 @@ def checks(k, j, frame, heap, split=False, pre=()):
              # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
              ('core_nzrc', nzr, f'CoreMode.trieNil cfun.frame.nzr || {nzr}', 'CoreMode.nzrOk_of_or %s'), FARET]
     m, refs = merged(k, parts)
-    BODY[k] = refs.get('core_body', 'core_body')
+    BODY[k] = re.sub(r'\bcore_all\b', f'Fn.«{k}».core_all', refs.get('core_body', f'Fn.«{k}».core_body'))
     return (m + sig + code +
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
@@ -670,12 +673,16 @@ def cfun_lc(k, j, frame):
               ('tgt', 'loop_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
               ('jtd', 'loop_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2'),
               ('calls', 'loop_calls', 'CoreMode.callsBL cfun', 'CoreMode.callsBLK cfun', 'CoreMode.callsBL_of_K %s'),
-              ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk'),
+              ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk', 'CoreMode.allTopK cfun.fn.body',
+               'CoreMode.allTop_of_K %s'),
               ('rdFree', 'loop_rd', '(CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body || CoreMode.noPtrL cfun)'),
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
               ('nofa', 'loop_nofa', 'CoreMode.noFA cfun.fn.body'),
               ('gtail', 'loop_gtail', 'CoreMode.tailG cfun'),
-              ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten')]
+              # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
+              ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten',
+               '(CoreMode.trieNil cfun.frame.nzr || CoreMode.nzrOk cfun funC.res code.chunks.flatten)',
+               'CoreMode.nzrOk_of_or %s')]
     inplace = k in BIG
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl'),
              ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
@@ -1113,7 +1120,7 @@ def main(check=False):
                 imps.add(genfiles.pack_module('CoreMode.GenOk', po[k][0]))
             if R[k].get('kind') == 'lc':
                 imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
-                imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
+                imps |= {'LeanVM.Guest.CoreMode.CoreLoopC', 'LeanVM.Guest.CoreMode.NzrNil'}
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
                 if k not in heaploc.HEAPC:
                     pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocLoop'}
@@ -1259,7 +1266,7 @@ def main(check=False):
             if k not in LONG and nstmts(heap.CORE[k][1]) <= HON_SPLIT:
                 # its body's shape from its route's check where that is in this module (`core_body`), its selectors'
                 # atoms kept by the selectors (`honLS`)
-                hbody = (f'(Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».{BODY[k]}))'
+                hbody = (f'(Bool.or_eq_true_iff.mpr (Or.inl ({BODY[k]})))'
                          if k in BODY and os.path.join(GEN, p, 'Defs.lean') not in files else '(by decide +kernel)')
                 gl = (f'CoreMode.honB_of_honLS (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
                       f'(S := {sel_bits(heap.CORE[k][1])}) (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) {hbody} '

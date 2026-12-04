@@ -109,10 +109,10 @@ theorem cellsWinL_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cel
   · rfl
   · rw [all_topOk_of_cellWinK hs]; rfl
 
-/-- `cellsB` with the cells `c` (`valCell_cellJ`), each statement's in one dispatch by the recursors (`cellPRK`). -/
+/-- `cellsB` with the cells `c` (`valCell_cellJ`), each statement's in one dispatch by the recursors (`cellPRK`, `allTopK`). -/
 theorem cellsB_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
-    (l : List Stmt) : cellsB j l = (stmtsAll (cellPRK c D) l && l.all topOk) := by
-  rw [cellsB, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h, cellPRK_eq]
+    (l : List Stmt) : cellsB j l = (stmtsAll (cellPRK c D) l && allTopK l) := by
+  rw [cellsB, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h, cellPRK_eq, allTopK_eq]
 
 /-- **A body window's checks**, from its one evaluation: the selectors' `s`, the loop's and the cells'. -/
 theorem bodyWin_spec {s : Bool} {j : ℕ} {Cf : CFun} {l : List Stmt} {ml : List (ℕ × ℕ)}
