@@ -188,7 +188,7 @@ theorem drop_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
 
 /-- **The output slot** `sl`'s three words: on the caller's stack or inside an entry block, in `Out`, aligned, in
 the windows. -/
-structure SlotH (top : Word) (Out : Word → Prop) (live : List Hole) (sl : Word) : Prop where
+structure TSlot (top : Word) (Out : Word → Prop) (live : List Hole) (sl : Word) : Prop where
   st : top.toNat ≤ sl.toNat ∨ ∃ b ∈ live, b.addr ≤ sl.toNat ∧ sl.toNat + 24 ≤ b.addr + b.size
   sw : sl.toNat + 24 ≤ 2 ^ 64
   sa : sl.toNat % 8 = 0
@@ -199,30 +199,30 @@ structure SlotH (top : Word) (Out : Word → Prop) (live : List Hole) (sl : Word
   o8 : Out (sl + 8#64)
   o16 : Out (sl + 16#64)
 
-section SlotH
+section TSlot
 
 variable {top sl : Word} {Out : Word → Prop} {live : List Hole}
 
-theorem SlotH.word (h : SlotH top Out live sl) {o : Nat} (ho : o < 24) :
+theorem TSlot.word (h : TSlot top Out live sl) {o : Nat} (ho : o < 24) :
     top.toNat ≤ sl.toNat + o ∨ ∃ b ∈ live, b.Mem (sl.toNat + o) := by
   rcases h.st with h | ⟨b, hb, h1, h2⟩
   · exact .inl (by omega)
   · exact .inr ⟨b, hb, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
-theorem SlotH.q0 (h : SlotH top Out live sl) : top.toNat ≤ sl.toNat ∨ ∃ b ∈ live, b.Mem sl.toNat :=
+theorem TSlot.q0 (h : TSlot top Out live sl) : top.toNat ≤ sl.toNat ∨ ∃ b ∈ live, b.Mem sl.toNat :=
   h.word (o := 0) (by omega)
 
-theorem SlotH.q8 (h : SlotH top Out live sl) :
+theorem TSlot.q8 (h : TSlot top Out live sl) :
     top.toNat ≤ (sl + 8#64).toNat ∨ ∃ b ∈ live, b.Mem (sl + 8#64).toNat := by
   have : (sl + 8#64).toNat = sl.toNat + 8 := by have := h.sw; bv_omega
   rw [this]; exact h.word (by omega)
 
-theorem SlotH.q16 (h : SlotH top Out live sl) :
+theorem TSlot.q16 (h : TSlot top Out live sl) :
     top.toNat ≤ (sl + 16#64).toNat ∨ ∃ b ∈ live, b.Mem (sl + 16#64).toNat := by
   have : (sl + 16#64).toNat = sl.toNat + 16 := by have := h.sw; bv_omega
   rw [this]; exact h.word (by omega)
 
-end SlotH
+end TSlot
 
 theorem frame_or {top y : Word} {live : List Hole} (h : top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) :
     top.toNat - 576 ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat :=
@@ -240,7 +240,7 @@ theorem ok_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
       (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
-    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : SlotH top Out live sl)
+    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : TSlot top Out live sl)
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64)
     (hwb : M.getMem (top + 18446744073709551104#64) ≠ 0#64 → wtBlk top M (r .x21) ∈ lv ∧ wtBlk top M (r .x21) ∉ live)
     (hpb : M.getMem (top + 18446744073709551064#64) ≠ 0#64 →
@@ -290,7 +290,7 @@ theorem err_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
       (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
-    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : SlotH top Out live sl)
+    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : TSlot top Out live sl)
     {R a178 : Word} {n : Nat} (hn : a178 = BitVec.ofNat 64 n) (hn64 : n < 2 ^ 64)
     (m1c8 : M.getMem (top + 18446744073709551496#64) = R)
     (hov : (R + 32#64).toNat + 48 * n < 2 ^ 64) (ha8 : (R + 32#64).toNat % 8 = 0) (ha32 : 32 ≤ (R + 32#64).toNat)
@@ -365,7 +365,7 @@ theorem cmp_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
       (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
-    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : SlotH top Out live sl)
+    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : TSlot top Out live sl)
     {R : Word} {n : Nat} (hn64 : n < 2 ^ 64)
     (m178 : M.getMem (top + 18446744073709551416#64) = BitVec.ofNat 64 n)
     (m1c8 : M.getMem (top + 18446744073709551496#64) = R)

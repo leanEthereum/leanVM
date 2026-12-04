@@ -145,7 +145,7 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopD : ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 → Model.dotRust c.fps (vals c k hk) = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : SlotH top Out live sl)
+    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : TSlot top Out live sl)
     {n : Nat} (hn64 : n < 2 ^ 64) (m178 : M.getMem (top + 18446744073709551416#64) = BitVec.ofNat 64 n)
     (hov : (R + 32#64).toNat + 48 * n < 2 ^ 64) (ha8 : (R + 32#64).toNat % 8 = 0) (ha32 : 32 ≤ (R + 32#64).toNat)
     (hw : ∀ k < n, inWindow (dA (R + 32#64) k + 18446744073709551584#64) 8 = true ∧

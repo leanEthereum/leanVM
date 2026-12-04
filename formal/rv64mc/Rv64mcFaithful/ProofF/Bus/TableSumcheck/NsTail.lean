@@ -51,7 +51,7 @@ theorem ns_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
       (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
-    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : SlotH top Out live sl)
+    {sl : Word} (hsl : M.getMem (top + 18446744073709551080#64) = sl) (hS : TSlot top Out live sl)
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64) (h22 : (r .x22).toNat = env.alloc.heap)
     (hb : r .x18 ≠ 0#64 → (⟨(r .x20).toNat, alignSize (r .x19).toNat⟩ : Hole) ∈ lv ∧
       (⟨(r .x20).toNat, alignSize (r .x19).toNat⟩ : Hole) ∉ live)
