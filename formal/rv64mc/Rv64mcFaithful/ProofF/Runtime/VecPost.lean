@@ -56,7 +56,7 @@ theorem sret_where (hsr : SretOk env live R0) (hsp : R0 .x2 = top) :
 
 /-- **The exit's memory and heap**: the header `(N, q, N)` stored at `sret` over a memory holding the buffer `B` of
 the `N` elements `es`; the frame of `HeapW … VecOut`, the static data, the saved registers, and `HeapPost` with
-`FreshEVec`. -/
+`FreshEVec` and the capacity `N`. -/
 theorem vec_post {m0 M : MachineState} {g : LHeap} {lv B : List Hole} {τ : Nat} {q c l : Word}
     {es : List (Word × Word)} (hstk : env.stackLimit.toNat + 96 ≤ top.toNat) (hw : WindowsH env top m0)
     (hsp : R0 .x2 = top) (hsr : SretOk env live R0) (hc : c = BitVec.ofNat 64 es.length)
@@ -67,7 +67,9 @@ theorem vec_post {m0 M : MachineState} {g : LHeap} {lv B : List Hole} {τ : Nat}
     FrameW (HeapW env live [] VecOut R0 m0) m0 (memV M (R0 .x10) c q l) ∧ env.Static (memV M (R0 .x10) c q l) ∧
     Saved top ret R0 (memV M (R0 .x10) c q l) ∧
     HeapPost env.alloc live [] τ (allocP (eB * es.length))
-      (fun live' => FreshEVec live R0 (memV M (R0 .x10) c q l) live' es) (memV M (R0 .x10) c q l) := by
+      (fun live' => FreshEVec live R0 (memV M (R0 .x10) c q l) live' es ∧
+        (memV M (R0 .x10) c q l).getMem (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 es.length)
+      (memV M (R0 .x10) c q l) := by
   obtain ⟨-, hwhere⟩ := sret_where hsr hsp
   obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
   have hhe := hw.heapEnd_le
@@ -117,8 +119,13 @@ theorem vec_post {m0 M : MachineState} {g : LHeap} {lv B : List Hole} {τ : Nat}
     · have := hlvb b0 (hliveL b0 hb0); rcases ha with rfl | rfl | rfl <;> omega
   have hfrX : FrameW (fun a => a = s ∨ a = s + 8#64 ∨ a = s + 16#64) M (memV M s c q l) :=
     ((((FrameW.refl _ M).setMem (.inl rfl)).setMem (.inr (.inl rfl))).setMem (.inr (.inr rfl)))
-  refine ⟨fun a ha => ?_, ?_, ?_, g, lv, ?_, ⟨fun b hb _ => hliveL b hb, fun b hb hbl => ?_⟩, B, hperm,
-    fun b hb => (hBl b hb).1, ?_⟩
+  have hc' : (memV M s c q l).getMem (s + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 es.length := by
+    rw [show s + BitVec.ofNat 64 GenF.Layouts.Vec.cap = s from BitVec.add_zero s]
+    unfold memV
+    rw [getMem_setMem_nat' (by rw [e16]; omega), getMem_setMem_nat' (by rw [e8]; omega),
+      MachineState.getMem_setMem_eq, hc]
+  refine ⟨fun a ha => ?_, ?_, ?_, g, lv, ?_, ⟨fun b hb _ => hliveL b hb, fun b hb hbl => ?_⟩, ⟨B, hperm,
+    fun b hb => (hBl b hb).1, ?_⟩, hc'⟩
   · rw [hfrX a fun h => ha (Or.inr (Or.inl (hout a h)))]
     exact hfr a fun h => ha (StepW.heapW h (fun b hb _ => hb) (by rw [hsp]))
   · exact EnvH.static_setMem (EnvH.static_setMem (EnvH.static_setMem hst (hstatic _ (.inl rfl)))
@@ -156,12 +163,6 @@ theorem vec_post {m0 M : MachineState} {g : LHeap} {lv B : List Hole} {τ : Nat}
       · exact absurd h hbl)).2
   · -- the vector moved to the slot
     rw [hs]
-    have z : ∀ x : Word, x + BitVec.ofNat 64 GenF.Layouts.Vec.cap = x := fun x => BitVec.add_zero x
-    have hc' : (memV M s c q l).getMem (s + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 es.length := by
-      rw [z]
-      unfold memV
-      rw [getMem_setMem_nat' (by rw [e16]; omega), getMem_setMem_nat' (by rw [e8]; omega),
-        MachineState.getMem_setMem_eq, hc]
     have hp : (memV M s c q l).getMem (s + BitVec.ofNat 64 GenF.Layouts.Vec.ptr) = q := by
       rw [show BitVec.ofNat 64 GenF.Layouts.Vec.ptr = 8#64 from rfl]
       unfold memV

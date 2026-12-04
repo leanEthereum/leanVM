@@ -34,12 +34,13 @@ theorem ok_exit {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
     (h88 : M.getMem (X.at_ 0x88) = BitVec.ofNat 64 cap) (h90 : M.getMem (X.at_ 0x90) = ptr)
     (h98 : M.getMem (X.at_ 0x98) = BitVec.ofNat 64 pt.length)
     (h78 : M.getMem (X.at_ 0x78) = (Model.limbs c).1) (h80 : M.getMem (X.at_ 0x80) = (Model.limbs c).2)
-    (hle : pt.length ≤ cap) (hcap : cap < 2 ^ 64) (hnw : ptr.toNat + 16 * cap < 2 ^ 64)
+    (hcl : cap = pt.length) (hcap : cap < 2 ^ 64) (hnw : ptr.toNat + 16 * cap < 2 ^ 64)
     (hbuf : BufH ptr (16 * cap) bufs)
     (hel : ∀ k (hk : k < pt.length), EAtH M (ptr + BitVec.ofNat 64 (16 * k)) (Model.limbs pt[k]))
     (hA : AllocAt X.env.alloc M h (bufs ++ X.live)) (hfr : ∀ b ∈ bufs, b ∉ X.live)
     (hst : ∀ b ∈ bufs, b.stop ≤ X.τ + X.D) (T : Tr X t' M) :
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 942, X.regs .x1, X.top⟩ :: rest, R, M⟩ := by
+  have hle : pt.length ≤ cap := hcl.ge
   have hae := O.alloc
   have hAd : allocA.toNat = X.env.alloc.heap := by rw [hae]; rfl
   obtain ⟨hW, -, -, -, -, -, hs8, hsw, hsst, -, q8, -, -, -, -, -, -, -, -, -⟩ := id C
@@ -147,13 +148,16 @@ theorem ok_exit {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
         rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
       exact hWu _ hy (heapW_of_blk hA.1 (by rw [ey]; omega) (by rw [ey]; omega))
     exact ⟨(hFW _ (hn 0 (by omega))).trans (hel k hk).1, (hFW _ (hn 8 (by omega))).trans (hel k hk).2⟩
-  refine ⟨bufs, List.Perm.refl _, hfr, ?_, ?_, ?_, ?_⟩
+  refine ⟨bufs, List.Perm.refl _, hfr, ?_, ?_, ?_, ?_, ?_⟩
   · show PVecAtH _ _ _ (sr + BitVec.ofNat 64 0) _ _
     refine ⟨cap, ptr, bufs, List.replicate pt.length [], ?_, ?_, ?_, by simpa using hle, hcap, hnw, hbuf,
       by simp, fun k hk _ => ⟨by simpa using hEl k (by simpa using hk), by simp⟩, by simp⟩
     · rw [BitVec.add_zero]; exact (hs4 0 (by omega) (by omega)).trans (by simp)
     · rw [BitVec.add_zero]; exact hs4 8 (by omega) (by omega)
     · rw [BitVec.add_zero, List.length_map]; exact hs4 16 (by omega) (by omega)
+  · show _ = BitVec.ofNat 64 pt.length
+    simp only [GenF.Layouts.VecEE.f0, GenF.Layouts.Vec.cap]
+    exact (hs4 0 (by omega) (by omega)).trans (by simp [hcl])
   · show EAtH _ (sr + BitVec.ofNat 64 24) _
     unfold EAtH
     simp only [GenF.Layouts.E.c0, GenF.Layouts.E.c1, BitVec.add_assoc, BitVec.reduceAdd]

@@ -4,7 +4,8 @@
 # `E` product), never the image. Mutations: `merkle-left-right` (the reference hashes a level's pair the other way),
 # `merkle-P-temp` (the peak without the leaf's buffer: the final buffer alone), `sumcheck-claim-off` (the reference's
 # final claim's first limb flipped), `sumcheck-D-zero` (drift 0), `sumcheck-panic-err` (the reference takes
-# `absorb`'s panic for an `Err`), `errword-low` (`ErrWordOk`'s bound `2` for `31`).
+# `absorb`'s panic for an `Err`), `errword-low` (`ErrWordOk`'s bound `2` for `31`), `sc-cap-plus1` (`SumcheckC`'s `Ok`
+# capacity pin wants the point's length plus one).
 import bcmodel
 from llff import align_size
 from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, BOT, TOP, ALLOC, ALLOC_SIZE, MUT
@@ -341,8 +342,10 @@ class SumcheckC(Contract):
         if kind == 'err':
             return err_slot(e, res)
         cap, ptr, ln = vec(e, res)
-        if ln != len(point) or cap < ln:
+        if ln != len(point):
             return 'Vec header'
+        if cap != ln + (1 if 'sc-cap-plus1' in MUT else 0):
+            return 'Vec capacity %d, length %d' % (cap, ln)
         if [(e.peek(ptr + 16 * k), e.peek(ptr + 16 * k + 8)) for k in range(ln)] != point:
             return 'point differs'
         if (e.peek(res + 24), e.peek(res + 32)) != claim:

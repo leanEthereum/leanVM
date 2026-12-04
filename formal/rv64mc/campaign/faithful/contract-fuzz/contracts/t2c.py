@@ -1,7 +1,8 @@
 # Track T's `Vec` runtime contracts (`ProofF/Shared/Contracts/Runtime.lean`): `ConcatVecEC`, `ConcatSliceEC`,
 # `FromElemOptEC`, each `alloc` with one new buffer (none for no bytes), peak and drift its `alignSize`, the stop
-# exact (no `Room`). Mutations: `concat-swap` (the reference `ys ++ xs`), `fromelem-n1` (one copy short),
-# `runtime-P-zero` (peak and drift 0).
+# exact (no `Room`); each `concat`'s result has capacity its length. Mutations: `concat-swap` (the reference
+# `ys ++ xs`), `fromelem-n1` (one copy short), `runtime-P-zero` (peak and drift 0), `concatvec-cap-plus1` and
+# `concatslice-cap-plus1` (that `concat`'s capacity pin wants the length plus one).
 from contracts.common import Contract, read_ok, dst_ok, apart, stop_exact, in_window, off_free, STACKLIM, MUT
 from llff import align_size
 
@@ -45,7 +46,7 @@ class Base(Contract):
 
     def check_vec(self, c, want):
         cap, ptr, got = evec(c.emu, c.regs[10])
-        if len(got) != len(want) or cap < len(got):
+        if len(got) != len(want) or cap != len(got) + (1 if self.cap_mut in MUT else 0):
             return 'header: cap %d len %d, want len %d' % (cap, len(got), len(want))
         return None if got == want else 'elements differ'
 
@@ -54,6 +55,7 @@ class ConcatVecEC(Base):
     name = 'ConcatVecEC'
     modules = ('Alloc.Slice.SliceVecE.AsConcatE.Concat',)
     size = 16
+    cap_mut = 'concatvec-cap-plus1'
 
     def pre(self, c):
         r = sret_ok(c)
@@ -84,6 +86,7 @@ class ConcatSliceEC(Base):
     name = 'ConcatSliceEC'
     modules = ('Alloc.Slice.SliceRefSliceE.AsConcatE.Concat',)
     size = 16
+    cap_mut = 'concatslice-cap-plus1'
 
     def slices(self, c):
         e, a, n = c.emu, c.regs[11], c.regs[12]

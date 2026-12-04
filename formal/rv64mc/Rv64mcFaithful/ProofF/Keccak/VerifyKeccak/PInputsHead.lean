@@ -306,6 +306,8 @@ theorem post823 {X : Ctx} (G : Geo X) {V : Vals} {t7 : Model.TState} {r r' : Reg
       | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ (bO ++ bC ++ bF ++ bL ++ bS ++ X.live)) ∧
           (∀ b ∈ bufs, b ∉ bO ++ bC ++ bF ++ bL ++ bS ++ X.live) ∧
           EVecAtH m1 (X.at_ 0x5c0 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          m1.getMem (X.at_ 0x5c0 + BitVec.ofNat 64 (GenF.Layouts.VecEE.f0 + GenF.Layouts.Vec.cap)) =
+            BitVec.ofNat 64 point.length ∧
           EAtH m1 (X.at_ 0x5c0 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
           TranscriptAtH X.env m1 X.tr t' X.bs ∧ proofAddr m1 X.tr = proofAddr M X.tr
       | none => live'.Perm (bO ++ bC ++ bF ++ bL ++ bS ++ X.live) ∧
@@ -333,7 +335,7 @@ theorem post823 {X : Ctx} (G : Geo X) {V : Vals} {t7 : Model.TState} {r r' : Reg
     have hp' : live'.Perm ([] ++ ((bO ++ bC ++ bF ++ bL ++ bS) ++ X.live)) := by simpa using hp
     have := heap_open G hH hA' hr hp' (by simp) hk
     exact ⟨by simpa using this.mono (by omega), by simpa using h0⟩
-  · obtain ⟨bufs, hp, hfr, hev, hea, hT', hq'⟩ := hm
+  · obtain ⟨bufs, hp, hfr, hev, -, hea, hT', hq'⟩ := hm
     rw [e] at hp hfr
     refine ⟨bufs, ?_, ⟨hT', hq'.trans hTr.2⟩, by simpa using hev, ?_⟩
     · have := heap_open G hH hA' hr hp hfr hk

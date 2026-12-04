@@ -259,7 +259,7 @@ theorem nd_call {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
     rw [show GenF.Layouts.E.byteSize * (2 + tail.length) = 16 * X.count by
       simp only [GenF.Layouts.E.byteSize]; omega]
     exact (room_round F (by omega) hr).2
-  · obtain ⟨h', live', hA', -, bufs, hperm, hbn, hEV⟩ := hret1_16
+  · obtain ⟨h', live', hA', -, ⟨bufs, hperm, hbn, hEV⟩, -⟩ := hret1_16
     obtain ⟨hLy, T⟩ := K ()
     have hA1 := allocAt_perm hA' hperm
     have hl : ∀ b ∈ X.live, b ∈ (⟨(R .x20).toNat, alignSize 32⟩ :: bt) ++ X.pb Qp :: X.live := fun b hb =>

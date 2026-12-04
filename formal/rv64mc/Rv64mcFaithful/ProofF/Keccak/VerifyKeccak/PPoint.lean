@@ -785,7 +785,7 @@ theorem b149 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
     refine hst fr st r' m' ⟨hs.1, .inl (noRoom161 (G trivial) hq fun hr => hs.2 ?_)⟩ hacc
     convert hr using 3
     exact sum149 (G trivial) (hIn trivial) hq (hrd0 trivial).2.1 (hrd0 trivial).2.2.2.1
-  · obtain ⟨h', live', hA', hr, bufs, hperm, hfr, hEV⟩ := hret1_16
+  · obtain ⟨h', live', hA', hr, ⟨bufs, hperm, hfr, hEV⟩, -⟩ := hret1_16
     have t160 : (X.sp + 160#64).toNat = X.sp.toNat + 160 := (G trivial).fr (o := 160) (by norm_num)
     refine k _ _ (post149 (G trivial) hae (hFr trivial) (hH0 trivial) hR2 (hTr trivial) hK hSh s80 hq h20
       (hES trivial) (fun a ha => hret1_14 a fun hw => ha ?_) (by rw [hret1_17]; simp only [MachineState.code_setMem])

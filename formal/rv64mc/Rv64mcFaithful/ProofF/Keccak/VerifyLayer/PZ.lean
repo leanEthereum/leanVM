@@ -567,6 +567,8 @@ theorem z1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
       | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ (bP ++ bM ++ bE ++ V.live)) ∧
           (∀ b ∈ bufs, b ∉ bP ++ bM ++ bE ++ V.live) ∧
           EVecAtH m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 (GenF.Layouts.VecEE.f0 + GenF.Layouts.Vec.cap)) =
+            BitVec.ofNat 64 point.length ∧
           EAtH m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
           TranscriptAtH V.env m1 V.tr t' V.bs ∧ proofAddr m1 V.tr = proofAddr (M.setMem (V.sl 0x210) eptr) V.tr
       | none => live'.Perm (bP ++ bM ++ bE ++ V.live) ∧
@@ -626,7 +628,7 @@ theorem z1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : Na
   split at hm
   · rename_i point c t' hrun
     rw [hrun]
-    obtain ⟨bufs, hp, hfrs, hev, hea, hT, hq⟩ := hm
+    obtain ⟨bufs, hp, hfrs, hev, -, hea, hT, hq⟩ := hm
     rw [e] at hp hfrs
     refine ⟨bufs, base_call hO hB1 rfl hA' hr hp hfrs hF hOW hOL hsv hS
       (by rw [hc]; simp only [MachineState.code_setMem]) h2, ⟨hT, ?_⟩, ?_⟩

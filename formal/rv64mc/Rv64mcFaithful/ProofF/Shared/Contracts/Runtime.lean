@@ -54,7 +54,8 @@ def concatBytes (regs : Reg → Word) (m : MachineState) : Nat :=
     (m.getMem (regs .x11 + BitVec.ofNat 64 (GenF.Layouts.Vec.byteSize + GenF.Layouts.Vec.len))).toNat)
 
 /-- **`<[Vec<E>] as Concat<E>>::concat`** on two vectors: for `xs` at `a1` owning `bx` and `ys` at `a1 + 24` owning
-`by'`, their blocks in use, the headers readable and apart from `sret`, a new `Vec<E>` of `xs ++ ys` at `sret`. -/
+`by'`, their blocks in use, the headers readable and apart from `sret`, a new `Vec<E>` of `xs ++ ys` at `sret`, its
+capacity its length. -/
 def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ (xs ys : List (Word × Word)) (bx by' : List Hole), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ (regs .x11).toNat % 8 = 0 ∧ EVecAtH m (regs .x11) xs bx ∧
@@ -63,7 +64,8 @@ def ConcatVecEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
       OffFree env live (regs .x11) (2 * vecB) ∧
       SretOk env live regs ∧
       Apart (regs .x10) vecB (regs .x11) (2 * vecB) ∧ eB * (xs.length + ys.length) ≤ 2 ^ 63 - 1)
-    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (xs ++ ys))
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (xs ++ ys) ∧
+      m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (xs ++ ys).length)
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + vecB)
     (fun regs m => allocP (concatBytes regs m)) (fun regs m => allocP (concatBytes regs m))
 
@@ -76,7 +78,7 @@ def SliceEAt (env : EnvH) (sp : Word) (M : MachineState) (a : Word) (xs : List E
 
 /-- **`<[&[E]] as Concat<E>>::concat`**: for the slices `ss` from `a1` (count in `a2`), each `SliceEAt`, each
 nonempty one apart from `sret` (an empty slice's pointer is never constrained: it may dangle), a new `Vec<E>` of
-`ss.flatten`'s limbs at `sret`. -/
+`ss.flatten`'s limbs at `sret`, its capacity its length. -/
 def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ ss : List (List E), ContractTH env p i need
     (fun live own _ regs m => own = [] ∧ ss ≠ [] ∧ (regs .x11).toNat % 8 = 0 ∧ regs .x12 = BitVec.ofNat 64 ss.length ∧
@@ -87,7 +89,8 @@ def ConcatSliceEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
             OffFree env live (m.getMem (regs .x11 + BitVec.ofNat 64 (sliceB * k))) (eB * ss[k].length))) ∧
       SretOk env live regs ∧ Apart (regs .x10) vecB (regs .x11) (sliceB * ss.length) ∧
       eB * ss.flatten.length ≤ 2 ^ 63 - 1)
-    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs))
+    (fun live _ _ regs _ _ m' live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs) ∧
+      m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 ss.flatten.length)
     (fun regs _ a => (regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + vecB)
     (fun regs m => allocP (eB * (((List.range (regs .x12).toNat).map fun k =>
       (m.getMem (regs .x11 + BitVec.ofNat 64 (sliceB * k + sliceLen))).toNat).sum)))

@@ -1,0 +1,1 @@
+sumcheck 3000 seed 762  [('err', 861), ('err no room', 45), ('ok', 1469), ('ok no room', 7), ('stop no room', 311), ('stop panic', 307)] 210s

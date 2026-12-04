@@ -250,7 +250,7 @@ theorem sumA {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
       simp only [GenF.Layouts.ResultVecEE.tagOffset, BitVec.add_zero] at hm
       exact absurd hm.2.1 hc
     rw [hmod] at hm
-    obtain ⟨bufs, hp, hfr, hev, hea, hT', hq'⟩ := hm
+    obtain ⟨bufs, hp, hfr, hev, -, hea, hT', hq'⟩ := hm
     have e0 : X.sp + 752#64 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0 = X.at_ 0x2f0 := by
       unfold Ctx.at_; simp only [GenF.Layouts.VecEE.f0, BitVec.add_zero]
     have e1 : X.sp + 752#64 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1 = X.at_ 0x308 := by

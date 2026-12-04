@@ -207,7 +207,7 @@ theorem branch_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = so
       ((hne 0 (by omega) (by omega) (by omega) (by omega)).trans h0) (pt := []) (c := X.claim) (t' := X.t)
       (cap := 0) (ptr := 8#64) (bufs := []) (by unfold Ctx.count; rw [he]; rfl) ?_ ?_ ?_
       ((hne 0x78 (by omega) (by omega) (by omega) (by omega)).trans h78)
-      ((hne 0x80 (by omega) (by omega) (by omega) (by omega)).trans h80) le_rfl (by norm_num) (by decide)
+      ((hne 0x80 (by omega) (by omega) (by omega) (by omega)).trans h80) rfl (by norm_num) (by decide)
       (.inl ⟨rfl, rfl⟩) (fun k hk => absurd hk (by simp)) (allocAt_loc O hA hf) (by simp) (by simp)
       (Tr.loc O C T hf)
     · rw [MachineState.getMem_setMem_ne (at_ne O (by omega) (by omega) (by omega)),

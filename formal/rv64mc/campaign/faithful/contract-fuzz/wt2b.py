@@ -15,6 +15,7 @@
 # post (on `Ok` the free holes the complement of the result's buffer alone, which ends by `τ + D`; on `Err` every byte
 # freed), and the frame (the stack below `sp`, `Out`, the allocator's static, the free heap at entry). An `Err`'s slot:
 # the niche and `ErrWordOk` (`t2b.err_slot`).
+# On `Ok` the point's capacity is its length (`SumcheckC`'s capacity pin).
 # MUT names one of `contracts/t2b.py`'s mutations.
 import sys, random, time
 HERE = sys.argv[1]; ELF = sys.argv[2]; MODE = sys.argv[3]; N = int(sys.argv[4]); SEED = int(sys.argv[5])
@@ -357,6 +358,9 @@ def t_sumcheck():
         cap, ptr, ln = t2b.vec(E, SLOT)
         if ln != len(point) or cap < ln:
             fail('Ok header')
+            return
+        if cap != ln + (1 if 'sc-cap-plus1' in common.MUT else 0):
+            fail('Ok capacity', cap, 'length', ln)
             return
         if [(E.peek(ptr + 16 * k), E.peek(ptr + 16 * k + 8)) for k in range(ln)] != point:
             fail('point')

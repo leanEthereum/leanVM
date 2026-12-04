@@ -622,7 +622,7 @@ theorem b1096 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fra
     refine hst fr st r' m' ⟨hs.1, .inl (noRoom1112 (G trivial) hq fun hr => hs.2 ?_)⟩ hacc
     convert hr using 3
     exact sum1101 (G trivial) h21 h72 h8 hls
-  obtain ⟨h', live', hA', hr, bP, hperm, hfr, hEV⟩ := hret1_16
+  obtain ⟨h', live', hA', hr, ⟨bP, hperm, hfr, hEV⟩, -⟩ := hret1_16
   simp only [List.flatten_cons, List.flatten_nil, List.append_nil] at hEV
   refine k _ _ (post1112 (G trivial) DG (hFr trivial) (hH0 trivial) hRN (hTr trivial) hrun hnf hSB hLV hFC h70 h100
     hCC h27 hOut h40 h38 hLow hIs hSl (fun a ha => hret1_14 a fun hw => ha ?_)
