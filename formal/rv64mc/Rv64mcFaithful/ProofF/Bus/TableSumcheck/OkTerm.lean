@@ -1,9 +1,10 @@
 /-
   Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkTerm
 
-  **`table_sumcheck` from `sumcheck`'s `Ok` to the epilogue** (labels 93 to 1520 with at least one table,
-  `campaign/faithful/maps/table_sumcheck.md`): `ok_mid`'s continuation at label 1063 run through `mid_term`, the
-  transcript after `sumcheck` and the challenges' count read from its post, the proof's address `hq0` kept to the call.
+  **`table_sumcheck` from `sumcheck`'s `Ok` to the epilogue** (labels 93 to 1520,
+  `campaign/faithful/maps/table_sumcheck.md`): `ok_mid`'s continuation at label 1063 run through `mid_term` with a
+  table and `zero_mid` without, the transcript after `sumcheck` and the challenges' count read from its post, the
+  proof's address `hq0` kept to the call.
 
   ## Main results
 
@@ -13,6 +14,7 @@
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkMid
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.MidTerm
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkStops
+import Rv64mcFaithful.ProofF.Bus.TableSumcheck.ZeroTail
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -32,10 +34,9 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
   {rest : List Frame}
 
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
-through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ` stays a
-hypothesis; every stop from label 93 on is the contract's (`hstR`: no `Room τ0 D`; `hstF`: `TableSumcheckFail`),
-through `ok_stops` and `tms_all`, the budgets from `hDP` and `sumcheck`'s top `hg`; `next_scalars`' `Err` returns
-through `hkp`. -/
+through `mid_term` with the weights `wOut` and the claim's limbs, without one by `zero_mid`; every stop from label 93
+on is the contract's (`hstR`: no `Room τ0 D`; `hstF`: `TableSumcheckFail`), through `ok_stops` and `tms_all`, the
+budgets from `hDP` and `sumcheck`'s top `hg`; `next_scalars`' `Err` returns through `hkp`. -/
 theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA1 : L.d_ALLOCATOR_1.addr = 0xa0002008#64) (hDA2 : L.d_ALLOCATOR_2.addr = 0xa0002008#64)
     (hDA3 : L.d_ALLOCATOR_3.addr = 0xa0002008#64) (hDA4 : L.d_ALLOCATOR_4.addr = 0xa0002008#64)
@@ -81,27 +82,6 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (h0 : maxHeight heights = 0 → lv = live)
     {τ2 : Nat} (hτ0 : maxHeight heights = 0 → τ2 = g'.list.hi)
     (hτp : 0 < maxHeight heights → τ2 = g'.list.hi + alignSize (16 * maxHeight heights))
-    (hZ : tables.length = 0 → ∀ r'' (M3 M5 : MachineState) (lv3 : List Hole),
-      r'' .x2 = top + 18446744073709551040#64 → r'' .x8 = BitVec.ofNat 64 (8 * heights.length) →
-      r'' .x22 = BitVec.ofNat 64 heights.length →
-      Mx env (TrOut regs m) live lv3 τ2 top ret regs m M3 →
-      (∀ y, ¬ StepW env live (top + 18446744073709551040#64) y → (y.toNat < top.toNat - 576 ∨ top.toNat ≤ y.toNat) →
-        M3.getMem y = M'.getMem y) →
-      (∀ y : Word, top.toNat - 536 ≤ y.toNat → y.toNat < top.toNat - 416 → y.toNat ≠ top.toNat - 504 →
-        M3.getMem y = (mem1 m top ret regs).getMem y) →
-      (∀ b ∈ live, b ∈ lv3) →
-      lv3.Perm live → M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) →
-      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 →
-      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 →
-      M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
-      M3.getMem (top + 18446744073709551192#64) = regs .x13 → M3.getMem (top + 18446744073709551184#64) = regs .x31 →
-      M5.getMem (top + 18446744073709551096#64) = 8#64 →
-      M5.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * tables.length) →
-      M5.getMem (top + 18446744073709551040#64) = regs .x16 →
-      Mx env (TrOut regs m) live lv3 τ2 top ret regs m M5 →
-      (∀ y, y.toNat ≠ top.toNat - 528 → y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 →
-        M5.getMem y = M3.getMem y) →
-      At p i Q ret top rest 2126 r'' M5)
     (hq0 : proofAddr M0 (trAddr regs m) = proofAddr m (trAddr regs m))
     (hDA5 : L.d_ALLOCATOR_5.addr = 0xa0002008#64) (hDA6 : L.d_ALLOCATOR_6.addr = 0xa0002008#64)
     {nM nN : Nat}
@@ -209,7 +189,9 @@ theorem ok_term (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   obtain ⟨-, -, -, -, -, hTs, hqs⟩ := hpost'
   rw [hq0] at hqs
   refine ok_mid hp hL hae hDA1 hDA2 hDA3 hDA4 hF hH hDe hroom h16 hdat hx2 hpre rfl hn hT hTb hU hKh hE hKe h32 hAs
-    hAh hAe hle hme e2 e8 e18 e21 e22 e26 hM hfr0 hpos hfr hA' hs hc hrun hpost h0 hstop hτ0 hτp hstopW hZ ?_
+    hAh hAe hle hme e2 e8 e18 e21 e22 e26 hM hfr0 hpos hfr hA' hs hc hrun hpost h0 hstop hτ0 hτp hstopW
+    (zero_mid hp hL hae hDA5 hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hF hH hDe hroom h16 hx2 hpre hAs h32 hT hx16
+      (by simp only [GenF.Layouts.Vec.byteSize] at hTf; omega) hle hkp hlnd hrun hTs hqs) ?_
   intro pp wp r'' M3 M1 M5 lv3 hT0 e2' e22' hkT hfr3 hM3 hl3 hpp hpw hpe hpz m552 m560 m568 m40 mn mP m98 _ _ hwb hwt
     hM1 hk1 m520 m30 m576 hwt5 hFr hko
   refine mid_term hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hTb hU hKh hAh hKt hRt hop hAt
