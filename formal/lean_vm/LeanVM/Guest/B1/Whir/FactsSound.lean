@@ -79,7 +79,7 @@ theorem osHead_st (c : OsCfg) : (osHead c).2 =
 
 theorem osHead_pad {c : OsCfg} (h : AllOk C rd σ (osHead c).1) : PadOk σ (some osPadV) := by
   have hp : AllOk C rd σ (osPad none osPadV).1 := fun s hs ↦ h s (by
-    unfold osHead; simp only [List.mem_append]; exact Or.inr hs)
+    unfold osHead; simp [hs])
   exact osPad_ok (fun p hp ↦ by simp at hp) hp
 
 /-! ## A candidate -/
@@ -137,7 +137,7 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V) (hle : CallRel.Le C (
   rw [hfb, osBody_eq, holdsList_flat_ret _ (osBodyA_flat c)] at hh
   obtain ⟨hA, hret⟩ := hh
   simp only [osBodyA, allOk_append] at hA
-  obtain ⟨⟨⟨hH, hL⟩, hT⟩, hFin⟩ := hA
+  obtain ⟨hH, hL, hT, hFin⟩ := hA
   obtain ⟨lv0, rest, hlv⟩ : ∃ lv0 rest, c.levels = lv0 :: rest := by
     rcases h : c.levels with _ | ⟨lv0, rest⟩
     · have := hFS.n2; rw [h] at this; simp at this

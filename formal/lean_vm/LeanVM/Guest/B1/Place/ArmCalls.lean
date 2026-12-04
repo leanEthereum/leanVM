@@ -458,7 +458,7 @@ theorem osFinishA_callSF (σ : Val) (c : OsCfg) (st : OsSt) (tch : ℕ) :
     Main.Stmt.callS, callSF_atoms σ _ (osPtBlks_atoms _ _ _ _ _ _ _),
     callSF_atoms σ _ (osHeap_atoms _ _),
     callSF_atoms σ _ (osOodWeights_atoms _ _ _ _ _ _ _), List.nil_append,
-    List.append_nil, List.cons_append, List.append_assoc]
+    List.append_nil, List.cons_append]
   rw [osResiduals_callSF]
 
 /-! ## The body's frames -/
@@ -485,7 +485,7 @@ theorem osBodyA_calls (σ : Val) (c : OsCfg) :
   unfold osBodyA
   dsimp only
   rw [List.filterMap_append, List.filterMap_append, List.filterMap_append, osHead_callSF,
-    List.nil_append, List.map_append, List.map_append, osLevels_callSF, List.append_assoc,
+    List.nil_append, List.map_append, List.map_append, osLevels_callSF,
     callSF_plain σ _ (osTail_plain _ _)]
   rfl
 

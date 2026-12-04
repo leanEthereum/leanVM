@@ -249,7 +249,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       let h := osHsFinal c lv sq.2
       let q := osQueries c lvl lv h.2
       (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ h.1 ++ q.1, q.2) := by
-    simp only [osLevel, hfin, ↓reduceIte, List.append_nil]
+    simp only [osLevel, hfin, ↓reduceIte, List.append_nil, List.nil_append, List.append_assoc]
   rw [hpre]
   rw [hlev] at hok hokT ⊢
   simp only at hok hokT ⊢

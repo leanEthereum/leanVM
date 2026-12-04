@@ -117,9 +117,9 @@ theorem osGlue_flat (lvl : ℕ) (s : OsSt) : Flat (osGlue lvl s).1 := rfl
 theorem osLevel_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osLevel c lvl lv s).1 := by
   unfold osLevel
   dsimp only
-  refine flat_append (flat_append (flat_append (flat_append (flat_append (flat_append (flat_append
-    (flat_append (osRates_flat _ _ _) (osRounds_flat _ _ _ _)) ?_) (osQGrind_flat _))
-    (osPositions_flat _ _ _)) ?_) ?_) (osQueries_flat _ _ _ _)) ?_
+  refine flat_append (osRates_flat _ _ _) (flat_append (osRounds_flat _ _ _ _) (flat_append ?_
+    (flat_append (osQGrind_flat _) (flat_append (osPositions_flat _ _ _) (flat_append ?_ (flat_append ?_
+      (flat_append (osQueries_flat _ _ _ _) ?_)))))))
   · split_ifs
     · exact osFinalMsg_flat _ _ _
     · exact osCommit_flat _ _ _ _
@@ -215,16 +215,15 @@ theorem osOodWeights_flat (c : OsCfg) (tch : ℕ) :
 theorem osFinishA_flat (c : OsCfg) (st : OsSt) (tch : ℕ) : Flat (osFinishA c st tch).1 := by
   unfold osFinishA
   dsimp only
-  refine flat_append (flat_append (flat_append (flat_append (flat_append (flat_append
-    (flat_append (flat_append (flat_append (flat_append rfl (osPtBlks_flat _ _ _ _ _ _ _))
-    (osHeap_flat _ _)) (osHeap_flat _ _)) (osHeap_flat _ _)) (osBases_flat _ _ _ _ _ _ _ _))
-    (osHeap_flat _ _)) rfl) (osResiduals_flat _ _ _ _ _ _ _ _ _ _ _)) (osOodWeights_flat _ _ _ _ _ _ _))
-    rfl
+  refine flat_append rfl (flat_append (osPtBlks_flat _ _ _ _ _ _ _) (flat_append (osHeap_flat _ _)
+    (flat_append (osHeap_flat _ _) (flat_append (osHeap_flat _ _) (flat_append (osBases_flat _ _ _ _ _ _ _ _)
+      (flat_append (osHeap_flat _ _) (flat_append rfl (flat_append (osResiduals_flat _ _ _ _ _ _ _ _ _ _ _)
+        (flat_append (osOodWeights_flat _ _ _ _ _ _ _) rfl)))))))))
 
 /-- **The body before its `ret` is flat.** -/
 theorem osBodyA_flat (c : OsCfg) : (osBodyA c).all Stmt.flat = true :=
-  flat_append (flat_append (flat_append (osHead_flat c) (osLevels_flat _ _ _ _)) (osTail_flat _ _))
-    (osFinishA_flat _ _ _)
+  flat_append (osHead_flat c) (flat_append (osLevels_flat _ _ _ _) (flat_append (osTail_flat _ _)
+    (osFinishA_flat _ _ _)))
 
 end
 end LeanVM.Guest.B1.Whir

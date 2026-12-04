@@ -338,15 +338,15 @@ def osHead (c : OsCfg) : List Stmt × OsSt :=
   let n := c.levels.length
   let lastFolds := (c.levels.getD c.yrLevel default).folds
   let t := 30 + ligNRates
-  (osHeap (c.yrLen + lastFolds) 11 ++ osHeap (2 * n) 13 ++ [osLd 7 osRoots 0, osLd 8 osRoots 1] ++
-    osHeap c.nFolds 15 ++ osHeap (2 * c.nFolds) 17 ++ osHeap n 19 ++ osHeap n 21 ++
-    osHeap (n * hsStride) 23 ++ osHeap (n * ligColsCap) 25 ++ osHeap n 27 ⧺
-    [.atom (.hint (.alloc (.n osPosTab) ligNRates))] ⧺
-    ((List.range ligNRates).map fun r ↦
+  (osHeap (c.yrLen + lastFolds) 11 ++ (osHeap (2 * n) 13 ++ ([osLd 7 osRoots 0, osLd 8 osRoots 1] ++
+    (osHeap c.nFolds 15 ++ (osHeap (2 * c.nFolds) 17 ++ (osHeap n 19 ++ (osHeap n 21 ++
+    (osHeap (n * hsStride) 23 ++ (osHeap (n * ligColsCap) 25 ++ (osHeap n 27 ⧺
+    ([.atom (.hint (.alloc (.n osPosTab) ligNRates))] ⧺
+    (((List.range ligNRates).map fun r ↦
       [osCst (30 + r) (gw (c.posTotal.getD r 0)), osLd (30 + r) osPosTab r]).flatten ++
-    [osMul t osPosTab osRate, osLd (t + 1) t 0, .atom (.hint (.allocDyn (.n osQpos) (.n (t + 1)))),
+    ([osMul t osPosTab osRate, osLd (t + 1) t 0, .atom (.hint (.allocDyn (.n osQpos) (.n (t + 1)))),
       .atom (.hint (.allocDyn (.n osQbp) (.n (t + 1))))] ++
-    (osPad none osPadV).1,
+    (osPad none osPadV).1)))))))))))),
    { k := osPadV + 5, fs := [1, 2, 3, 4, 5], cb := 9, co := 0, claim := 6, pad := some osPadV, mats := [] })
 
 /-- `FOLD_GRIND_BITS`. -/
@@ -586,7 +586,7 @@ def osLevel (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :
   let h := if fin then osHsFinal c lv la.2 else osHsMid lvl lv la.2
   let q := osQueries c lvl lv h.2
   let g := if fin then (([] : List Stmt), q.2) else osGlue lvl q.2
-  (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ la.1 ++ h.1 ++ q.1 ++ g.1, g.2)
+  (rt.1 ++ (f.1 ++ (m.1 ++ (gr.1 ++ (sq.1 ++ (la.1 ++ (h.1 ++ (q.1 ++ g.1))))))), g.2)
 
 /-- The levels `lvl ..`. -/
 def osLevels (c : OsCfg) : ℕ → List OsLv → OsSt → List Stmt × OsSt
@@ -829,19 +829,19 @@ def osFinish (c : OsCfg) (st : OsSt) (tch : ℕ) : List Stmt :=
   let k := od.2.2
   [.call (foldFinalMsgName c.yrLog) [.n osFmsg, .n tch] [.n yat],
     .atom (.hint (.alloc (.n pt) pointCap)), .atom (.hint (.alloc (.n (pt + 1)) pointCap))] ⧺
-    pts.1 ⧺ osHeap (n * ligColsCap) pts.2 ⧺ osHeap n (pts.2 + 2) ⧺ osHeap n (pts.2 + 4) ⧺ bs.1 ⧺
-    osHeap (2 * n) bs.2 ⧺ [osCst (bs.2 + 2) (word 0 0), osLd (bs.2 + 2) ich 0, osLd st.claim ich 1] ⧺
-    rs.1 ⧺ od.1 ⧺
+    (pts.1 ⧺ (osHeap (n * ligColsCap) pts.2 ⧺ (osHeap n (pts.2 + 2) ⧺ (osHeap n (pts.2 + 4) ⧺ (bs.1 ⧺
+    (osHeap (2 * n) bs.2 ⧺ ([osCst (bs.2 + 2) (word 0 0), osLd (bs.2 + 2) ich 0, osLd st.claim ich 1] ⧺
+    (rs.1 ⧺ (od.1 ⧺
     [osLd k ich (2 * c.yrLevel + 1), osCp (k + 1) pt, osCp (k + 2) (pt + 1), osLd (k + 3) ich (2 * c.yrLevel),
       osAdd (k + 4) (k + 3) (od.2.1.getD 0), osCp (k + 5) yat,
-      .ret [.n k, .n (k + 1), .n (k + 2), .n (k + 4), .n (k + 5)]]
+      .ret [.n k, .n (k + 1), .n (k + 2), .n (k + 4), .n (k + 5)]])))))))))
 
 /-- **The body of `open_stacked` at a configuration.** -/
 def osBody (c : OsCfg) : List Stmt :=
   let h := osHead c
   let lv := osLevels c 0 c.levels h.2
   let tl := osTail c lv.2
-  h.1 ⧺ lv.1 ⧺ tl.1 ⧺ osFinish c tl.2.1 tl.2.2
+  h.1 ⧺ (lv.1 ⧺ (tl.1 ⧺ osFinish c tl.2.1 tl.2.2))
 
 /-! ## The loop helpers' templates at a level's row
 

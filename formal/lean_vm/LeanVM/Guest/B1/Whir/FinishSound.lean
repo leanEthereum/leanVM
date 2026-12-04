@@ -153,7 +153,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   set od := osOodWeights c tch (c.levels.headD default).logCols 1 c.levels.tail none rs.2 with hod
   set kk := od.2.2 with hkk
   simp only [allOk_append] at hok
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hA, hpt⟩, -⟩, -⟩, -⟩, hB⟩, -⟩, hI⟩, hR⟩, hO⟩, hE⟩ := hok
+  obtain ⟨hA, hpt, -, -, -, hB, -, hI, hR, hO, hE⟩ := hok
   -- the final lane at the tail challenges
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil] at hA
   obtain ⟨hcall, -, -⟩ := hA
