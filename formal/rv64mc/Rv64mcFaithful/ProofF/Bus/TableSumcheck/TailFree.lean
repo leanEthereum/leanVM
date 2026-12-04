@@ -41,7 +41,7 @@ theorem rw_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat))
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64)
     (hb : M.getMem (top + 18446744073709551488#64) ≠ 0#64 → rwBlk top M (r .x9) ∈ lv ∧ rwBlk top M (r .x9) ∉ live)
-    (hk : ∀ r' M' lv', r' .x2 = top + 18446744073709551040#64 →
+    (hk : ∀ r' M' lv', r' .x2 = top + 18446744073709551040#64 → r' .x21 = r .x21 →
       (M.getMem (top + 18446744073709551488#64) = 0#64 → lv' = lv) →
       (M.getMem (top + 18446744073709551488#64) ≠ 0#64 → lv' = lv.erase (rwBlk top M (r .x9))) →
       Mx env Out live lv' τ' top ret regs m M' →
@@ -63,7 +63,7 @@ theorem rw_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   by_cases hn0 : M.getMem (top + 18446744073709551488#64) = 0#64
   · rv_symTH hp stop [2990] with [hL] using []
     all_goals try (exfalso; exact hc hn0)
-    exact hk _ _ lv rfl (fun _ => rfl) (fun h => absurd hn0 h) hM fun _ _ => rfl
+    exact hk _ _ lv rfl (by rw [Tactic.rf_get_x21]) (fun _ => rfl) (fun h => absurd hn0 h) hM fun _ _ => rfl
   · obtain ⟨hbm, hbn⟩ := hb hn0
     obtain ⟨g, hA, hτ⟩ := hM.1
     have hA' := AllocAtS.intro hA
@@ -81,9 +81,10 @@ theorem rw_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       rintro (⟨h1, h2⟩ | h | ⟨h1, h2⟩ | ⟨h1, h2, -⟩) <;> first | exact h | omega
     have hAy : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y ≠ L.d_ALLOCATOR_12.hi + L.d_ALLOCATOR_12.lo :=
       fun y hy e => by rw [e, e8] at hy; omega
-    refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
+    refine hk _ _ _ rfl ?_ (fun h => absurd h hn0) (fun _ => rfl)
       (hM.free hx2 hlim hl' (by omega) hOs hret1_14 e8 hret1_18.get ((free_hi hA.1 hbm hd).trans hτ) hret1_15
         hret1_19) fun y hy => ?_
+    · rw [Tactic.rf_get_x21]
     rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.rw_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
