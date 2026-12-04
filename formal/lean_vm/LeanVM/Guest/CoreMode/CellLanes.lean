@@ -49,6 +49,13 @@ theorem all_retCellB_of_P {j L : ℕ} {D : FnV} {l : List Stmt} (hD : FnV.of j =
   rw [retCellB, cellJ_of_lanes h]
   exact hl
 
+/-- **The pointers' and returned values' cells, from the lanes**, in one walk by the recursors (`cellPRK`). -/
+theorem all_cellB_of_PR {j L : ℕ} {D : FnV} {body : List Stmt} (hD : FnV.of j = D)
+    (h : lanesEq Bridge.cellBits D.locs L = true) (hk : stmtsAll (cellPRK (laneCell L) D) body = true) :
+    (Bridge.stmtsOf body).all (ptrCellB j) = true ∧ (Bridge.stmtsOf body).all (retCellB j) = true := by
+  rw [cellPRK_eq, stmtsAll_and, Bool.and_eq_true, stmtsAll_eq, stmtsAll_eq] at hk
+  exact ⟨all_ptrCellB_of_P hD h hk.1, all_retCellB_of_P hD h hk.2⟩
+
 /-- **The selectors' check from the lanes**, remembering only the atoms using a selector of `S` (`keepIn`). -/
 theorem selGo_of_keepL {j L : ℕ} {D : FnV} {ps : List V} {B : List Stmt} (S : ℕ) (hD : FnV.of j = D)
     (h : lanesEq Bridge.cellBits D.locs L = true)
@@ -94,9 +101,23 @@ over the cells, then each cell one shift. -/
 @[expose] noncomputable def honLS (L S : ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
   lanesEq Bridge.cellBits D.locs L && honAtS S (laneCell L) D j fn
 
+/-- **`honLS` for the kernel** (`honLS_of_K`): the cells' bound left to the lanes (`lanes_lt`), the pointers' and
+returned values' cells in one walk by the recursors (`cellPRK`), the selectors' check by the recursors (`selGoF`) on raw
+tests (`valCellK`). -/
+@[expose] noncomputable def honLSK (L S : ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
+  lanesEq Bridge.cellBits D.locs L && stmtsAll (cellPRK (laneCell L) D) fn.body && paramsN fn.params 0 &&
+    ((List.range fn.params.length).all fun k ↦ Nat.beq (laneCell L (V.n k)) (2 + k) && decide (2 + k < D.fs)) &&
+    Nat.blt 0 j && (selGoF (valCellK (laneCell L) D) fn.params fn.body (keepIn S) [] fn.body || loopBC fn)
+
+theorem honLS_of_K {L S j : ℕ} {D : FnV} {fn : Fn} (h : honLSK L S D j fn = true) : honLS L S D j fn = true := by
+  simp only [honLSK, cellPRK_eq, stmtsAll_and, valCellK_eq, ← selGoK_eq_F, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨hl, hp, hr⟩, ha⟩, hk⟩, hj⟩, hs⟩ := h
+  simp only [honLS, honAtS, hl, lanes_lt hl, hp, hr, ha, hk, hj, hs, Bool.and_self]
+
 /-- **`honB` from the lanes and the body's shape**, the selectors' atoms kept by `S`. -/
 theorem honB_of_honLS {j L S : ℕ} {D : FnV} {fn : Fn} (hD : FnV.of j = D) (hb : (bodyCore fn.body || loopBC fn) = true)
-    (h : honLS L S D j fn = true) : honB j fn = true := by
+    (hK : honLSK L S D j fn = true) : honB j fn = true := by
+  have h := honLS_of_K hK
   subst hD
   rw [honLS, Bool.and_eq_true] at h
   rw [honB, cellJ_of_lanes h.1]

@@ -1224,8 +1224,6 @@ def main(check=False):
                          ('ret', f'(Bridge.stmtsOf {fn}.body).all (CoreMode.retCellB {x})', 'its returned values\' cells'),
                          ('sel', f'(CoreMode.selGo {x} {fn}.params {fn}.body [] {fn}.body || CoreMode.loopBC {fn})', 'its `match`es\' selectors'),
                          ('rest', f'CoreMode.honRest {x} {fn}', 'the rest of its frame')]
-                # a pass over the body's statements by the recursor (`StmtWalk.lean`), not over their list
-                walk = 'rw [← CoreMode.stmtsAll_eq]; decide +kernel'
                 # the cells read from a lane vector checked against the certificate's (`CoreMode.lanesEq`), at the data
                 # the glue states (`CoreMode.FnV.of_tie`): once (`hon<i>_L`), or in each check where the pack's checks are
                 # cut into windows built side by side (`route_leaf`)
@@ -1237,11 +1235,15 @@ def main(check=False):
                                 f'theorem hon{i}_L : Packed.lanesEq Bridge.cellBits Fn.«{k}».cert.locs hon{i}_cells = true := '
                                 'by decide +kernel\n')
                     lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
-                prf = {'ptr': f'CoreMode.all_ptrCellB_of_P {lanes} (by {walk})',
+                # the pointers' and returned values' cells in one walk (`CoreMode.all_cellB_of_PR`)
+                hons.append(f'theorem hon{i}_pr : (Bridge.stmtsOf {fn}.body).all (CoreMode.ptrCellB {x}) = true ∧ '
+                            f'(Bridge.stmtsOf {fn}.body).all (CoreMode.retCellB {x}) = true :=\n'
+                            f'  CoreMode.all_cellB_of_PR {lanes} (by decide +kernel)\n')
+                prf = {'ptr': f'hon{i}_pr.1',
                        # its body's statements, checked with its route's (`core_body`) where both are in this module
                        **({'body': f'Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».core_body)'}
                           if R[k].get('kind') != 'lc' and os.path.join(GEN, p, 'Defs.lean') not in files else {}),
-                       'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
+                       'ret': f'hon{i}_pr.2',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
                               f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by rw [CoreMode.selGoK_eq_F]; decide +kernel), Bool.true_or]',

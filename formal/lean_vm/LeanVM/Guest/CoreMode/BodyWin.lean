@@ -32,15 +32,6 @@ end
 
 public section
 
-/-- A walk of two predicates is the two walks. -/
-theorem stmtsAll_and (p q : Stmt → Bool) (l : List Stmt) :
-    stmtsAll (fun s ↦ p s && q s) l = (stmtsAll p l && stmtsAll q l) := by
-  simp only [stmtsAll_eq]
-  generalize Bridge.stmtsOf l = L
-  induction L with
-  | nil => rfl
-  | cons s ss ih => simp only [List.all_cons, ih]; cases p s <;> cases q s <;> simp
-
 /-- **`cellsWinL`'s test of a statement**, one dispatch on it: its pointer's cell (`ptrCellAt`), its returned values'
 (`retCellAt`), a statement of a window (`isBW`) meeting `winP` (`cellWinK_eq`). -/
 @[expose] noncomputable def cellWinK (c : V → ℕ) (D : FnV) (Cf : CFun) : Stmt → Bool
@@ -67,30 +58,6 @@ theorem cellWinK_eq (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) :
     | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk, ptrOf]
   | call g args rets => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk, Bool.and_assoc]
   | _ => simp [cellWinK, ptrCellAt, retCellAt, isBW, winP, calleePtrOk]
-
-/-- `(l.lookup i).isNone`, by the recursor. -/
-@[expose] noncomputable def lookupNoneK (l : List (ℕ × ℕ)) (i : ℕ) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ Bool.rec r false (Nat.beq i p.1)) l
-
-theorem lookupNoneK_eq (i : ℕ) : ∀ l : List (ℕ × ℕ), lookupNoneK l i = (l.lookup i).isNone
-  | [] => rfl
-  | (a, b) :: l => by
-    show Bool.rec (motive := fun _ ↦ Bool) (lookupNoneK l i) false (Nat.beq i a) = _
-    cases h : Nat.beq i a
-    · have hne : (i == a) = false := by rw [beq_eq_false_iff_ne]; exact fun e ↦ by rw [e, Nat.beq_refl] at h; cases h
-      simp only [List.lookup, hne, lookupNoneK_eq i l]
-    · obtain rfl := Nat.eq_of_beq_eq_true h
-      simp [List.lookup]
-
-/-- `valCell` by the raw tests, the cell evaluated once (`valCellK_eq`). -/
-@[expose] noncomputable def valCellK (c : V → ℕ) (D : FnV) (v : V) : Bool :=
-  lookupNoneK D.ex v.idx && Nat.blt v.idx (Nat.pow 2 30) && Exec.natSeq (c v) fun x ↦ Nat.ble 2 x && Nat.blt x D.fs
-
-theorem valCellK_eq (c : V → ℕ) (D : FnV) : valCellK c D = valCell c D := by
-  have h1 : ∀ a b, Nat.blt a b = decide (a < b) := fun a b ↦ by rw [Bool.eq_iff_iff, Nat.blt_eq, decide_eq_true_iff]
-  have h2 : ∀ a b, Nat.ble a b = decide (a ≤ b) := fun a b ↦ by rw [Bool.eq_iff_iff, Nat.ble_eq, decide_eq_true_iff]
-  funext v
-  simp only [valCellK, valCell, lookupNoneK_eq, Exec.natSeq_eq, Nat.pow_eq, h1, h2, Bool.and_assoc]
 
 /-- **`cellWinK` by the recursors** (`cellWinKK_eq`): one dispatch on the statement and its atom. -/
 @[expose] noncomputable def cellWinKK (c : V → ℕ) (D : FnV) (Cf : CFun) (s : Stmt) : Bool :=
@@ -142,10 +109,10 @@ theorem cellsWinL_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cel
   · rfl
   · rw [all_topOk_of_cellWinK hs]; rfl
 
-/-- `cellsB` with the cells `c` (`valCell_cellJ`). -/
+/-- `cellsB` with the cells `c` (`valCell_cellJ`), each statement's in one dispatch by the recursors (`cellPRK`). -/
 theorem cellsB_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j) (FnV.of j) = valCell c D)
-    (l : List Stmt) : cellsB j l = (stmtsAll (fun s ↦ ptrCellAt c D s && retCellAt c D s) l && l.all topOk) := by
-  rw [cellsB, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h]
+    (l : List Stmt) : cellsB j l = (stmtsAll (cellPRK c D) l && l.all topOk) := by
+  rw [cellsB, ptrCellB, retCellB, ptrCellAt_congr h, retCellAt_congr h, cellPRK_eq]
 
 /-- **A body window's checks**, from its one evaluation: the selectors' `s`, the loop's and the cells'. -/
 theorem bodyWin_spec {s : Bool} {j : ℕ} {Cf : CFun} {l : List Stmt} {ml : List (ℕ × ℕ)}

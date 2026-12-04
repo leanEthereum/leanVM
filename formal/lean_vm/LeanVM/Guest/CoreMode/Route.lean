@@ -58,6 +58,59 @@ def retCellAt (c : V → ℕ) (D : FnV) : Stmt → Bool
   | .ret vs => vs.all (valCell c D)
   | _ => true
 
+/-- `(l.lookup i).isNone`, by the recursor. -/
+noncomputable def lookupNoneK (l : List (ℕ × ℕ)) (i : ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ Bool.rec r false (Nat.beq i p.1)) l
+
+theorem lookupNoneK_eq (i : ℕ) : ∀ l : List (ℕ × ℕ), lookupNoneK l i = (l.lookup i).isNone
+  | [] => rfl
+  | (a, b) :: l => by
+    show Bool.rec (motive := fun _ ↦ Bool) (lookupNoneK l i) false (Nat.beq i a) = _
+    cases h : Nat.beq i a
+    · have hne : (i == a) = false := by rw [beq_eq_false_iff_ne]; exact fun e ↦ by rw [e, Nat.beq_refl] at h; cases h
+      simp only [List.lookup, hne, lookupNoneK_eq i l]
+    · obtain rfl := Nat.eq_of_beq_eq_true h
+      simp [List.lookup]
+
+/-- `valCell` by the raw tests, the cell evaluated once (`valCellK_eq`). -/
+noncomputable def valCellK (c : V → ℕ) (D : FnV) (v : V) : Bool :=
+  lookupNoneK D.ex v.idx && Nat.blt v.idx (Nat.pow 2 30) && Exec.natSeq (c v) fun x ↦ Nat.ble 2 x && Nat.blt x D.fs
+
+theorem valCellK_eq (c : V → ℕ) (D : FnV) : valCellK c D = valCell c D := by
+  have h1 : ∀ a b, Nat.blt a b = decide (a < b) := fun a b ↦ by rw [Bool.eq_iff_iff, Nat.blt_eq, decide_eq_true_iff]
+  have h2 : ∀ a b, Nat.ble a b = decide (a ≤ b) := fun a b ↦ by rw [Bool.eq_iff_iff, Nat.ble_eq, decide_eq_true_iff]
+  funext v
+  simp only [valCellK, valCell, lookupNoneK_eq, Exec.natSeq_eq, Nat.pow_eq, h1, h2, Bool.and_assoc]
+
+/-- **`ptrCellAt` and `retCellAt` in one dispatch by the recursors** (`cellPRK_eq`). -/
+noncomputable def cellPRK (c : V → ℕ) (D : FnV) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
+    (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
+    (fun vs ↦ vs.all (valCellK c D))
+
+theorem cellPRK_eq (c : V → ℕ) (D : FnV) : cellPRK c D = fun s ↦ ptrCellAt c D s && retCellAt c D s := by
+  funext s
+  cases s with
+  | atom a =>
+    cases a with
+    | hint h => simp only [cellPRK, ptrCellAt, retCellAt, ptrOf, valCellK_eq]; cases hintHeap h <;> simp
+    | _ => simp [cellPRK, ptrCellAt, retCellAt, ptrOf, valCellK_eq]
+  | ret vs => simp [cellPRK, ptrCellAt, retCellAt, valCellK_eq]
+  | _ => rfl
+
+/-- A walk of two predicates is the two walks. -/
+theorem stmtsAll_and (p q : Stmt → Bool) (l : List Stmt) :
+    stmtsAll (fun s ↦ p s && q s) l = (stmtsAll p l && stmtsAll q l) := by
+  simp only [stmtsAll_eq]
+  generalize Bridge.stmtsOf l = L
+  induction L with
+  | nil => rfl
+  | cons s ss ih => simp only [List.all_cons, ih]; cases p s <;> cases q s <;> simp
+
 /-- A value at its certificate cell within the frame, not a hint-only value. -/
 noncomputable abbrev cellB (j : ℕ) : V → Bool := valCell (B2C.cellJ j) (FnV.of j)
 
