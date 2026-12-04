@@ -610,14 +610,15 @@ def cut_cr(c):
 # ---- the `stop` mode ----
 SEQ = {True: ['entry', 'C70', 'C171', 'C402', 'C490', 'C580', 'C668', 'J772', 'CR'],
        False: ['entry', 'C70', 'C171', 'C300', 'J772', 'CR']}
-AIM = [('M1', 'C171'), ('M2', 'C402'), ('M3', 'C490'), ('M4', 'C580'), ('M5', 'C668')]
+AIM = [('M1', 'C171', True), ('M2', 'C402', True), ('M3', 'C490', True), ('M4', 'C580', True), ('M5', 'C668', True),
+       ('A1', 'C171', False), ('A2', 'C300', False)]
 STOPS = collections.Counter()
 
 
 def cut_down(c, r, aim):
     """Cut the heap's last hole down to `X` bytes (a block in use before it). On half the runs the first call is aimed
-    (`aim`, and the result's slot not carved into the heap): `multiply` set and one of the multiplying arm's parts
-    chosen; a probe pass of the same run with the hole left large records the allocator's top above `τ` at its peak in
+    (`aim`, and the result's slot not carved into the heap): one part of either arm chosen, `multiply` set to 1 or 0
+    to match; a probe pass of the same run with the hole left large records the allocator's top above `τ` at its peak in
     each part (`peaks`), and `X` is drawn above the highest peak before the chosen part and below that part's own peak,
     so that an allocation inside it fails. A part whose peak is not above the earlier ones (its allocations fit in the
     blocks the previous part's drop freed) is reported unreachable. Otherwise `X` is near a cut's `D` or uniform up to
@@ -625,19 +626,20 @@ def cut_down(c, r, aim):
     x = c.x
     h0, hs = c.holes[-1]
     if aim:
-        x[12] = 1
-        name, prev = r.choice(AIM)
+        name, prev, arm = r.choice(AIM)
+        x[12] = 1 if arm else 0
+        sq = SEQ[arm]
         u = r.random()
-        nxt = SEQ[True][SEQ[True].index(prev) + 1]
+        nxt = sq[sq.index(prev) + 1]
         if c.peaks is None:
             X = hs - 64
         else:
-            lo = max(v for n, v in c.peaks if SEQ[True].index(n) <= SEQ[True].index(prev))
+            lo = max(v for n, v in c.peaks if n in sq and sq.index(n) <= sq.index(prev))
             hi = dict(c.peaks).get(nxt, lo)
             if hi <= lo:
-                return ' multiply set, aimed at %s, unreachable (peak %d before it, %d in it)' % (name, lo, hi)
+                return ' multiply %d, aimed at %s, unreachable (peak %d before it, %d in it)' % (x[12], name, lo, hi)
             X = lo + 16 + 16 * int(u * max(0, (hi - lo) // 16 - 2))
-        note = ' multiply set, aimed at %s' % name
+        note = ' multiply %d, aimed at %s' % (x[12], name)
     elif r.random() < 0.7:
         mul = x[12] != 0
         X = charge_at(r.choice(SEQ[mul][1:]), mul) + 16 * r.randrange(-3, 4)

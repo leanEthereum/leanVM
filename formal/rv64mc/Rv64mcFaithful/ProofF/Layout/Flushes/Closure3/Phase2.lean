@@ -111,3 +111,9 @@ theorem phase2 (hO : Ok V L nC nP nS nD A) {D cap : Nat} {T2 T3 S : List Hole} {
     exact phase3 hO ⟨hC', hsum, hcap'', h8', hq.1.trans a9, h20'⟩ hH3' hD hv
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.phase2' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.phase2

@@ -306,3 +306,21 @@ theorem Cut.store (hO : Ok V L nC nP nS nD A) {D : Nat} {B : List Hole} {r r' : 
   omega
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.col_call' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.col_call
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.prod_call' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.prod_call
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.addScaled_call' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.addScaled_call

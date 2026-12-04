@@ -172,3 +172,9 @@ theorem cut_free (hO : Ok V L nC nP nS nD A) {D : Nat} {B B1 rem : List Hole} {r
     · exact .inr (.inr (.inr ⟨h1, h3, fun ⟨b, hb, _, hm⟩ => h4 ⟨b, hlv b hb, hrl b hb, hm⟩⟩))
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.cut_free' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.cut_free

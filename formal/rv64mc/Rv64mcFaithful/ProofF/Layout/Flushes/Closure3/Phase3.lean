@@ -131,3 +131,9 @@ theorem phase3 (hO : Ok V L nC nP nS nD A) {D cap : Nat} {T S : List Hole} {acc 
       (by rw [BitVec.add_assoc]; exact hab _ (hge 40 (by omega))) fun y ⟨b, hb, hm⟩ => hkp b (hbl b hb) y hm
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.phase3' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.phase3

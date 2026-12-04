@@ -86,16 +86,6 @@ theorem term_rd (hO : Ok V L need) {D : Nat} {bF Y : List Hole} {Ms : MachineSta
     hK.2 _ hbl _ (by simp only [Hole.Mem, Hole.stop]; omega)⟩
   rw [t0, BitVec.toNat_add, h20]; simp only [BitVec.toNat_ofNat]; omega
 
-/-- Static after the `used` update. -/
-theorem static_used (hO : Ok V L need) {m1 : MachineState} (hS : V.env.Static m1) (v : Word) :
-    V.env.Static (m1.setMem 2684362760#64 v) := by
-  have hlay := V.env.layout
-  have hok := V.env.alloc_ok
-  unfold AllocEnv.Ok at hok
-  rw [hO.fx.hae] at hlay hok; simp only [AllocEnv.image] at hlay hok
-  refine V.env.static_setMem hS ?_
-  show 2684362760 < _ ∨ _ ≤ 2684362760; omega
-
 -- one executor run of 12 instructions with a call to `deallocate`
 set_option rv_sym.heap true in
 /-- **Labels 805 to 816**: term `j` of the first `Form`, its monomial freed where its capacity is not zero. -/

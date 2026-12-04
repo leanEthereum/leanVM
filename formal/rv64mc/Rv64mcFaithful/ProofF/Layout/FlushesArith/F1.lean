@@ -1,7 +1,7 @@
 /-
   Rv64mcFaithful.ProofF.Layout.FlushesArith.F1
 
-  **F1 of `flushes_arith`** (`GF1`, labels 0 to 69): the prologue and `col(PC, 1)` (`Smoke.seg0`), `col(FP, 0)` into
+  **F1 of `flushes_arith`** (`GF1`, labels 0 to 69): the prologue and `col(PC, 1)` (`F1Seg0.seg0`), `col(FP, 0)` into
   `sp + 0xf0`, `state_derived` on `Flushes::default()` at `sp + 0x18` (`state_step`), the operands' buffer (`0x78`
   bytes, the inlined allocation into `sp + 0xf0`, `halt` on `Err`, the part's stop), its pointer in `s4`, then
   `col(O_A, 0)`, `col(O_B, 0)`, `col(O_C, 0)` into `sp + 0xc0`, `0xd8`, `0x120`, to `C70`.
@@ -17,7 +17,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Layout.FlushesArith.Drop
-import Rv64mcFaithful.ProofF.Layout.FlushesArith.Smoke
+import Rv64mcFaithful.ProofF.Layout.FlushesArith.F1Seg0
 
 namespace Rv64mc.ProofF.Layout.FlushesArith
 
@@ -66,7 +66,7 @@ theorem opBuf_abi {r r' : Reg → Word} {ob : Hole} (h : OpBuf (r .x20) ob) (hab
 set_option rv_sym.heap true in
 /-- **Labels 29 to 33**: `col(FP, 0)` into `sp + 0xf0`. -/
 theorem seg1 (hO : Ok V L need) {D P : Nat} (hP : D + colP ≤ P) (hS : Stops V P)
-    {r : Reg → Word} {M : MachineState} {g : LHeap} {lv : List Hole} (hC : Smoke.S1 V D r M g lv)
+    {r : Reg → Word} {M : MachineState} {g : LHeap} {lv : List Hole} (hC : F1Seg0.S1 V D r M g lv)
     (k : ∀ r M g lv, S2 V (D + colP) r M g lv → At V 68 r M) : At V 58 r M := by
   obtain ⟨n1, hB, h18, h19, hFl, hN⟩ := hC
   have hp := hO.fx.hp
@@ -224,7 +224,7 @@ theorem gF1 : GF1 := by
   have eD : 0 + colP + colP + stateDerivedP ({} : Flushes).push.length ({} : Flushes).pull.length +
       alignSize 0x78 + colP + colP + colP = cF1 := by
     simp only [cF1, GenF.Layouts.Form.byteSize, Nat.reduceMul, List.length_nil]; omega
-  refine Smoke.seg0 hO' (by omega) hS fun r M g lv h => ?_
+  refine F1Seg0.seg0 hO' (by omega) hS fun r M g lv h => ?_
   refine seg1 hO' (by omega) hS h fun r M g lv h => ?_
   refine seg2 hO (by omega) hS h fun r M g lv h => ?_
   refine seg3 hO' (by omega) hS h fun r M g lv h => ?_

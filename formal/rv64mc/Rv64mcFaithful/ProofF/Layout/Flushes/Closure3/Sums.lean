@@ -283,3 +283,21 @@ theorem at152 (hO : Ok V L nC nP nS nD A) {av : Nat} {r : Reg → Word} {M : Mac
         (by omega) hval
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at216' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at216
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at190' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at190
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at152' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at152

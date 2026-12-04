@@ -236,3 +236,15 @@ theorem at546 (hO : Ok V L nC nP nS nD A) {D : Nat} {S : List Hole} {r : Reg →
   exact at610 hO (fin_copy hO hB hs hD rfl)
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at610' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at610
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at546' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at546

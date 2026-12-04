@@ -127,3 +127,9 @@ theorem phase1 (hO : Ok V L nC nP nS nD A) {D cap : Nat} {T1 T2 T3 S : List Hole
       (by simpa only [stepD, stepF, stepC, Nat.add_assoc] using hD) hv
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.phase1' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.phase1

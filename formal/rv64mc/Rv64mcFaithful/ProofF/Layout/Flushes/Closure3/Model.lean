@@ -80,3 +80,9 @@ theorem budget {a b : Option Nat} {flag : Nat} (hab : a ≠ b) :
       omega
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.budget' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.budget

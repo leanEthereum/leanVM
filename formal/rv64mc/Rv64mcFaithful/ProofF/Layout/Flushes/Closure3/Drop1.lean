@@ -322,3 +322,9 @@ theorem drop1 (hO : Ok V L nC nP nS nD A) {D : Nat} {B B1 Tb : List Hole} {f : F
       omega
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.drop1' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.drop1

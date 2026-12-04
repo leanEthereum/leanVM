@@ -5,7 +5,7 @@
   its frame base `sp`, the state `At` and the stop `Stops` over it, the frame's layout `Lay` (its size `fs`, the
   scratch slots `[lo, hi)` that calls and stores may write, the frame invariant `Km` on memory, the saves and any
   slot of `sret`, and `Kr` on registers, any register of `sret`), the generic cut base `BaseG` (each function's `Base`
-  is one, `Frame/Tables.lean`, `FlushesArith/Lemmas.lean`), and the run's fixed facts the lemmas read, `Ctx`. Then
+  is one, `FlushesArith/Lemmas.lean`), and the run's fixed facts the lemmas read, `Ctx`. Then
   what every part shares: the frame's numbers, a window of frame slots as a run's write set, and what such a run
   keeps (`BaseG`, a `Form` or a `Flushes` at a slot outside it).
 

@@ -382,7 +382,7 @@ theorem fin (hO : Ok V L need) (hm : V.R0 .x12 ≠ 0#64) {D : Nat} (hS : Stops V
     h11 h12 h13 hi hc k
 
 -- One executor run past an allocator call and a dozen stores, its error branch and its frame bookkeeping.
-set_option maxHeartbeats 620000 in
+set_option maxHeartbeats 620000 in -- one executor run: the allocator call and the term's stores
 set_option rv_sym.heap true in
 /-- **Labels 189 to 221**: the terms' 40 bytes allocated (halting on `Err`, the part's stop), the term (the monomial
 `(2, q1, 2)`, `ONE`) stored in it, the empty sum `(0, 8, 0)` at `sp + 0xf0`, the product's header `(1, buf, 1)` at

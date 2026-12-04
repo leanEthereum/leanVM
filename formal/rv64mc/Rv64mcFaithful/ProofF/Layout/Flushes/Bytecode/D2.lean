@@ -26,13 +26,9 @@ namespace Rv64mc.ProofF.Layout.Flushes.Bytecode
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap Rv64mc.ProofF.Alloc.Hyps
 open Rv64mc.ProofF.Alloc.Deallocate
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier
-open Rv64mc.ProofF.Drop.VecVecForm (seqB usizeB formB formsB vecB hcap hptr hlen formOk)
+open Rv64mc.ProofF.Drop.VecVecForm (seqB usizeB formB formsB vecB hcap hptr hlen formOk toNat_addc win8 formB_pos)
 open Rv64mc.ProofF.Layout (DropBridge.ofNat_toNat DropBridge.ofNat_add DropBridge.vec_header DropBridge.formsOk_of)
 open Rv64mc.GenF.Verifier.Layout.Flushes.Bytecode (Link tmpl)
-
-namespace VV
-export Rv64mc.ProofF.Drop.VecVecForm (rd toNat_addc word_eq win8 sh43 sh53 formB_pos)
-end VV
 
 /-- The terms' cursor: `cnt` terms left from `c` (`s6` at `c + 8`, `s3` the end), inside the terms' buffer `T`,
 which is freed later. -/
@@ -237,7 +233,7 @@ theorem formHead (F : Fx env p i L needP needS needC needK needD top m0 R0 live 
   simp only [Hole.stop] at hBs
   have h23 : (r .x23).toNat < 2 ^ 40 := by omega
   have hX : (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3)).toNat = fa := by
-    rw [BitVec.toNat_add, VV.sh43 h23, h25]; omega
+    rw [BitVec.toNat_add, Drop.VecVecForm.sh43 h23, h25]; omega
   have hp := F.hp
   have hL := F.hL
   have hstk := F.stkD
@@ -246,9 +242,9 @@ theorem formHead (F : Fx env p i L needP needS needC needK needD top m0 R0 live 
   obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
   have hWs : WindowsH env top M := hw.after hcode
   have hw16 : inWindow (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3) + 16#64) 8 = true :=
-    VV.win8 (VV.toNat_addc hX (by omega)) (by omega) (by omega)
+    win8 (toNat_addc hX (by omega)) (by omega) (by omega)
   have hw8 : inWindow (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3) + 8#64) 8 = true :=
-    VV.win8 (VV.toNat_addc hX (by omega)) (by omega) (by omega)
+    win8 (toNat_addc hX (by omega)) (by omega) (by omega)
   have hR := And.intro h2 (And.intro h8 h24)
   unfold spOf at hR
   unfold At
@@ -258,9 +254,9 @@ theorem formHead (F : Fx env p i L needP needS needC needK needD top m0 R0 live 
   · exact hw8
   all_goals
     have hLd : M.getMem (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3) + 16#64) = Ms.getMem (BitVec.ofNat 64 (fa + 16)) :=
-      VV.rd hHS (List.mem_append_right _ hB) (VV.toNat_addc hX (by omega)) (by omega) (by omega)
+      Drop.VecVecForm.rd hHS (List.mem_append_right _ hB) (toNat_addc hX (by omega)) (by omega) (by omega)
     have hPd : M.getMem (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3) + 8#64) = Ms.getMem (BitVec.ofNat 64 (fa + 8)) :=
-      VV.rd hHS (List.mem_append_right _ hB) (VV.toNat_addc hX (by omega)) (by omega) (by omega)
+      Drop.VecVecForm.rd hHS (List.mem_append_right _ hB) (toNat_addc hX (by omega)) (by omega) (by omega)
     rw [Memory.seqB_pos hcnt] at hHS
     have hok0 := hok 0 hcnt
     simp only [Nat.mul_zero, Nat.add_zero] at hok0
@@ -279,17 +275,17 @@ theorem formHead (F : Fx env p i L needP needS needC needK needD top m0 R0 live 
     clear hc
     have hL' : (M.getMem (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3) + 16#64)).toNat = hlen Ms fa := by rw [hLd]; rfl
     have hP' : (M.getMem (r .x25 + (r .x23 <<< 4 + r .x23 <<< 3) + 8#64)).toNat = hptr Ms fa := by rw [hPd]; rfl
-    rw [VV.formB_pos hok0 hl] at hHS
+    rw [formB_pos hok0 hl] at hHS
     simp only [List.append_assoc, List.singleton_append] at hHS
     have hTb := hs_block F.hae hHS (b := ⟨hptr Ms fa, alignSize (40 * hcap Ms fa)⟩) (by simp)
     simp only at hTb
     have hsz := le_alignSize (40 * hcap Ms fa)
     unfold formOk at hok0
     refine loopT F (hlen Ms fa) (hptr Ms fa) _ _ ⟨⟨rfl, rfl, rfl, h9, h18, hfr, hF, hS, hcode⟩,
-      ⟨VV.toNat_addc hP' (by omega), ?_, by omega, List.mem_cons_self .., le_refl _, by simp only [Hole.stop]; omega⟩,
+      ⟨toNat_addc hP' (by omega), ?_, by omega, List.mem_cons_self .., le_refl _, by simp only [Hole.stop]; omega⟩,
       hl, hHS⟩ fun r' M' hX3 hs => ?_
     · show ((_ : Word) + 8#64 + ((_ : Word) <<< 5 + (_ : Word) <<< 3)).toNat = _
-      rw [BitVec.toNat_add, VV.toNat_addc hP' (by omega), VV.sh53 (by rw [hL']; omega), hL']; omega
+      rw [BitVec.toNat_add, toNat_addc hP' (by omega), Drop.VecVecForm.sh53 (by rw [hL']; omega), hL']; omega
     · obtain ⟨s20, s21, s23, s25, s26, s27⟩ := hs
       have e : oldBlocks (hcap Ms fa) (hptr Ms fa) 40 = [⟨hptr Ms fa, alignSize (40 * hcap Ms fa)⟩] := by
         simp [oldBlocks, show hcap Ms fa ≠ 0 by omega]
@@ -320,7 +316,7 @@ theorem formBuf (F : Fx env p i L needP needS needC needK needD top m0 R0 live o
   have hal := F.al
   obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hw
   have hWs : WindowsH env top M := hw.after hcode
-  have hw0 : inWindow (r .x21) 8 = true := VV.win8 h21 (by omega) (by omega)
+  have hw0 : inWindow (r .x21) 8 = true := win8 h21 (by omega) (by omega)
   have hR := And.intro h2 (And.intro h8 h24)
   unfold spOf at hR
   unfold At
@@ -328,7 +324,8 @@ theorem formBuf (F : Fx env p i L needP needS needC needK needD top m0 R0 live o
   rv_symTH hp stop [324] with [hL] using [free_contract F.hae F.hdea h lv
     ⟨hptr Ms fa, alignSize (40 * hcap Ms fa)⟩]
   · exact hw0
-  all_goals have hk0 : M.getMem (r .x21) = Ms.getMem (BitVec.ofNat 64 fa) := VV.rd hHS hBm h21 hBa (by omega)
+  all_goals have hk0 : M.getMem (r .x21) = Ms.getMem (BitVec.ofNat 64 fa) :=
+    Drop.VecVecForm.rd hHS hBm h21 hBa (by omega)
   · -- no buffer: nothing freed
     have hz : hcap Ms fa = 0 := by
       show (Ms.getMem (BitVec.ofNat 64 fa)).toNat = 0; rw [← hk0, hc]; rfl
@@ -345,7 +342,7 @@ theorem formBuf (F : Fx env p i L needP needS needC needK needD top m0 R0 live o
     have hsz := le_alignSize (40 * hcap Ms fa)
     have h13 : alignSize (M.getMem (r .x21) <<< 5 + M.getMem (r .x21) <<< 3).toNat =
         alignSize (40 * hcap Ms fa) := by
-      rw [VV.sh53 (by rw [hk0]; show hcap Ms fa < _; omega), hk0]; rfl
+      rw [Drop.VecVecForm.sh53 (by rw [hk0]; show hcap Ms fa < _; omega), hk0]; rfl
   · exact freePre_intro hat hbl rfl h20 rfl h13
   · obtain ⟨hSt, hHS', -⟩ := site_step F hfr hF hcode hat hn hin hd hlo hkp (hf := hret1_14) (hpost := hret1_16)
       (hS1 := hret1_15) (hc1 := hret1_17) (by simp only [Tactic.rf_set_x1, Tactic.rf_get_x2, spOf])
@@ -449,7 +446,7 @@ theorem bufO (F : Fx env p i L needP needS needC needK needD top m0 R0 live own 
     simp only at hbk
     have hsz := le_alignSize (24 * k27.toNat)
     have h13 : alignSize (k27 <<< 4 + k27 <<< 3).toNat = alignSize (24 * k27.toNat) := by
-      rw [VV.sh43 (by omega)]
+      rw [Drop.VecVecForm.sh43 (by omega)]
   · exact freePre_intro hat hbl rfl rfl rfl h13
   · obtain ⟨hSt, hHS', -⟩ := site_step F hfr hF hcode hat hn hin hd hlo hkp (hf := hret1_14) (hpost := hret1_16)
       (hS1 := hret1_15) (hc1 := hret1_17) (by simp only [Tactic.rf_set_x1, Tactic.rf_get_x2, spOf])

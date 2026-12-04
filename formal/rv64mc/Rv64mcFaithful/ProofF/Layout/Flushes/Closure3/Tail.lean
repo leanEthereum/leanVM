@@ -64,3 +64,9 @@ theorem at98 (hO : Ok V L nC nP nS nD A) {av : Nat} {r : Reg → Word} {M : Mach
       rw [hval, ← h18]; exact hF
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at98' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at98

@@ -363,7 +363,7 @@ theorem fin (hO : Ok V L need) (hm : V.R0 .x12 ≠ 0#64) {D : Nat} (hS : Stops V
   · rw [show sl V.sp 0xf0 + 16#64 = sl V.sp 0x100 from addN _ _ _]; exact (hK2.1 _ (by decide)).trans p27.symm
 
 -- One executor run past an allocator call and a dozen stores, its error branch and its frame bookkeeping.
-set_option maxHeartbeats 620000 in
+set_option maxHeartbeats 620000 in -- one executor run: the allocator call and the term's stores
 set_option rv_sym.heap true in
 /-- **Labels 597 to 627**: the terms' 40 bytes allocated (halting on `Err`, the part's stop), the term (the monomial
 `(2, q1, 2)`, `ONE`) stored in it, lane 1's sum's header at `sp + 0xf0`, the product's `(1, buf, 1)` at

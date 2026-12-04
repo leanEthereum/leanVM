@@ -228,3 +228,15 @@ theorem at0 (hO : Ok V L nC nP nS nD A) : At V 0 V.R0 V.m0 := by
   rfl
 
 end Rv64mc.ProofF.Layout.Closure3
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at28' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at28
+
+/--
+info: 'Rv64mc.ProofF.Layout.Closure3.at0' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Rv64mc.ProofF.Layout.Closure3.at0

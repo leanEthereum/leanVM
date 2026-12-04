@@ -1,5 +1,5 @@
 /-
-  Rv64mcFaithful.ProofF.Layout.FlushesArith.Smoke
+  Rv64mcFaithful.ProofF.Layout.FlushesArith.F1Seg0
 
   **The frame kit on a real segment of `flushes_arith`** (part F1's start, labels 0 to 28): the prologue (`sp`
   lowered by `0x1a0`, `ra`, `s0` to `s11` saved), `multiply` and `opcode` in `s2`, `s3`, `sret` in `s1`,
@@ -8,11 +8,11 @@
 
   ## Main definitions
 
-  * `Smoke.S1`: the state after `col(0, 1)` (label 29)
+  * `F1Seg0.S1`: the state after `col(0, 1)` (label 29)
 
   ## Main results
 
-  * `Smoke.seg0`: from the entry to `S1` at `colP`
+  * `F1Seg0.seg0`: from the entry to `S1` at `colP`
 -/
 
 import Rv64mcFaithful.ProofF.Layout.FlushesArith.Call
@@ -25,7 +25,7 @@ open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifie
 open Rv64mc.ProofF.Layout.Tables (HeapAt sl getMem_sl_ne flushes_default)
 open Rv64mc.GenF.Verifier.Layout.FlushesArith (Link tmpl)
 
-namespace Smoke
+namespace F1Seg0
 
 /-- **After `col(0, 1)`** (label 29): the default `Flushes` at `sp + 0x18`, `col(0, 1)` at `sp + 0x120`,
 `multiply` in `s2`, `opcode` in `s3`. -/
@@ -68,10 +68,10 @@ theorem seg0 (hO : Ok V L need) {P : Nat} (hP : 0 + colP ≤ P) (hS : Stops V P)
   · rw [Tactic.rf_get_x11 .., Tactic.rf_get_x12 ..] at hF'
     exact hF'
 
-end Smoke
+end F1Seg0
 
 end Rv64mc.ProofF.Layout.FlushesArith
 
-/-- info: 'Rv64mc.ProofF.Layout.FlushesArith.Smoke.seg0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Rv64mc.ProofF.Layout.FlushesArith.F1Seg0.seg0' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Rv64mc.ProofF.Layout.FlushesArith.Smoke.seg0
+#print axioms Rv64mc.ProofF.Layout.FlushesArith.F1Seg0.seg0
