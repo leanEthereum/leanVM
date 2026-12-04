@@ -12,7 +12,7 @@ use primitives::field::F64;
 use primitives::hash::positions::linear;
 use primitives::hash::{RC, ROUNDS, STATE_LANES};
 use primitives::stream::Stream;
-use verifier::keccak::{BITS, along};
+use verifier::keccak::{BITS, KeccakShape, along};
 
 /// Instances a block holds, and the words one position of a block takes.
 pub const BLOCK: usize = 512;
@@ -64,15 +64,22 @@ impl Shape {
     pub const fn n_blocks(&self) -> usize {
         self.n() / BLOCK
     }
+    /// The verifier's shape of this batch, which the sizes below the block's come from.
+    pub const fn verifier_shape(&self) -> KeccakShape {
+        KeccakShape {
+            log_steps: self.n_log,
+            depth: self.depth,
+        }
+    }
     pub const fn segments(&self) -> usize {
-        ROUNDS / self.depth
+        self.verifier_shape().segments()
     }
     pub const fn seg_log(&self) -> usize {
-        self.segments().next_power_of_two().ilog2() as usize
+        self.verifier_shape().segment_bits()
     }
     /// Variables of a pack index: the instance index without its low four bits.
     pub(crate) const fn pack_vars(&self) -> usize {
-        self.n_log - 4
+        self.verifier_shape().pack_bits()
     }
     /// Variables the layer sumcheck binds: a pack, then a segment.
     pub(crate) const fn y_vars(&self) -> usize {
@@ -83,15 +90,15 @@ impl Shape {
         STATE_LANES * self.segments()
     }
     pub const fn slot_log(&self) -> usize {
-        self.slots().next_power_of_two().ilog2() as usize
+        self.verifier_shape().slot_bits()
     }
     /// `log2` of the committed stack, in words.
     pub const fn stack_log(&self) -> usize {
         self.n_log + self.slot_log()
     }
     /// The round whose output segment `segment` claims after `step` layers.
-    pub fn round(&self, segment: usize, step: usize) -> usize {
-        self.depth * (segment + 1) - step
+    pub const fn round(&self, segment: usize, step: usize) -> usize {
+        self.verifier_shape().round(segment, step)
     }
 }
 

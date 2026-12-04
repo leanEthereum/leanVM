@@ -58,23 +58,35 @@ pub struct KeccakShape {
 }
 
 impl KeccakShape {
-    pub fn segments(&self) -> usize {
+    /// The segments a permutation splits into, `depth` rounds each.
+    pub const fn segments(&self) -> usize {
         ROUNDS / self.depth
     }
 
-    fn pack_bits(&self) -> usize {
+    /// The variables of a segment index.
+    pub const fn segment_bits(&self) -> usize {
+        log2_ceil(self.segments() as u64)
+    }
+
+    /// The variables of a pack index: a step index without its low `PACK_BITS`.
+    pub const fn pack_bits(&self) -> usize {
         self.log_steps - PACK_BITS
     }
 
     /// The slot index of q_keccak: lane `l` of the state segment `m` starts from is slot `25 m + l`.
-    pub fn slot_bits(&self) -> usize {
+    pub const fn slot_bits(&self) -> usize {
         log2_ceil((STATE_LANES * self.segments()) as u64)
+    }
+
+    /// The round whose output segment `segment` claims after `step` layers, rounds counted from 1.
+    pub const fn round(&self, segment: usize, step: usize) -> usize {
+        self.depth * (segment + 1) - step
     }
 }
 
 struct Claim {
     value: E,
-    mu: Vec<E>,      // the weight of each instance of a pack
+    mu: [E; PACK],   // the weight of each instance of a pack
     point: Vec<E>,   // a pack index, then a segment index
     weights: Vec<E>, // the weight of each bit position
 }
@@ -108,15 +120,51 @@ pub fn linear_transpose<T: Copy + Default + Add<Output = T> + AddAssign>(w: &[T]
 }
 
 /// The instance weights of a claim made at the polynomial point `s`: each unit vector's embedding at `s`.
-fn instance_weights(s: E) -> Vec<E> {
+pub fn instance_weights(s: E) -> [E; PACK] {
     let mut powers = [ONE; EMBED_BITS];
     for b in 1..EMBED_BITS {
         powers[b] = powers[b - 1] * s;
     }
-    RMFE_EMBED
-        .iter()
-        .map(|&e| E::sum((0..EMBED_BITS).filter(|b| e >> b & 1 == 1).map(|b| powers[b])))
-        .collect()
+    RMFE_EMBED.map(|e| E::sum((0..EMBED_BITS).filter(|b| e >> b & 1 == 1).map(|b| powers[b])))
+}
+
+/// The first claim's position weights: the output lanes combined by `lanes` (the eq table of the lane challenges)
+/// as words, bit `z` of a word weighing `x^z`.
+pub fn first_weights(lanes: &[E]) -> Vec<E> {
+    (0..BITS).map(|j| lanes[j / 64] * K(1 << (j % 64))).collect()
+}
+
+/// The eq tables of a bit-position point `local`, by `z` then by lane: position `j = 64 lane + z` splits the point
+/// in two, so `eq(local, j) = eq_z[z] * eq_lane[lane]`.
+fn position_eq(local: &[E]) -> (Vec<E>, Vec<E>) {
+    assert_eq!(local.len(), LOCAL_BITS);
+    (eq_kernel(&local[..6]), eq_kernel(&local[6..]))
+}
+
+/// The position weights of the claim a layer leaves, whose bit-position sumcheck ended at `local`.
+///
+/// The layer leaves `t[k] = sum_j eq(local, j) T[j + k]` on the state before chi, and `beta` batches them:
+///
+/// ```text
+///     t[0] + beta t[1] + beta^2 t[2] = sum_j w[j] T[j]
+///     w[j] = eq[j] + beta eq[along(j, 4)] + beta^2 eq[along(j, 3)]
+/// ```
+///
+/// since position `j` is `k` columns along from `along(j, 5 - k)`.
+/// The linear map then moves `w` to the round's input.
+///
+/// # Panics
+///
+/// If `local` does not have `LOCAL_BITS` coordinates.
+pub fn next_weights(local: &[E], beta: E) -> Vec<E> {
+    let (eq_z, eq_lane) = position_eq(local);
+    // `along` moves the lane and keeps `z`.
+    let lane_weights: [E; STATE_LANES] = std::array::from_fn(|lane| {
+        let shifted = |k| eq_lane[along(64 * lane, k) / 64];
+        eq_lane[lane] + beta * (shifted(4) + beta * shifted(3))
+    });
+    let weights: Vec<E> = (0..BITS).map(|j| lane_weights[j / 64] * eq_z[j % 64]).collect();
+    linear_transpose(&weights)
 }
 
 /// A claim on the states `step` layers below the committed outputs becomes one on the states a layer further down.
@@ -141,7 +189,7 @@ fn verify_layer(
         let segments = eq_kernel(&claim.point[shape.pack_bits()..]);
         let mut iota = ZERO;
         for (segment, &weight) in segments.iter().enumerate().take(shape.segments()) {
-            let constant = KECCAK_RC[shape.depth * (segment + 1) - step - 1];
+            let constant = KECCAK_RC[shape.round(segment, step) - 1];
             iota += weight * E::sum((0..64).filter(|z| constant >> z & 1 == 1).map(|z| claim.weights[z]));
         }
         require(
@@ -165,8 +213,7 @@ fn verify_layer(
     // 4] The bit position: `sum_j w[j] (kappa T[j] + (kappa + T[j + 1]) T[j + 2])`, the weights one more multilinear factor.
     let (local, value) = sumcheck(transcript, value, 4, &[None; LOCAL_BITS])?;
     let t = transcript.next_scalars(3)?;
-    // Position `j = 64 lane + z` splits the point in two, so `eq(local, j) = eq_z[z] * eq_lane[lane]`.
-    let (eq_z, eq_lane) = (eq_kernel(&local[..6]), eq_kernel(&local[6..]));
+    let (eq_z, eq_lane) = position_eq(&local);
     if transcript.checked() {
         let at_local = E::sum(
             claim
@@ -182,20 +229,14 @@ fn verify_layer(
     }
 
     // 5] `t[k] = sum_j eq[j] T[j + k]`: one claim on the state before chi, then on the round's input through the linear map.
-    // Position `j` is `k` columns along from `along(j, 5 - k)`, which moves the lane and keeps `z`. The next claim is
-    // quadratic in beta.
+    // The next claim is quadratic in beta.
     transcript.grind_check(grinding_bits(2))?;
     let beta = transcript.sample();
-    let lane_weights: [E; STATE_LANES] = std::array::from_fn(|lane| {
-        let shifted = |k| eq_lane[along(64 * lane, k) / 64];
-        eq_lane[lane] + beta * (shifted(4) + beta * shifted(3))
-    });
-    let weights: Vec<E> = (0..BITS).map(|j| lane_weights[j / 64] * eq_z[j % 64]).collect();
     Ok(Claim {
         value: t[0] + beta * (t[1] + beta * t[2]),
         mu,
         point,
-        weights: linear_transpose(&weights),
+        weights: next_weights(&local, beta),
     })
 }
 
@@ -249,13 +290,13 @@ pub(crate) fn verify_keccak(
         VerifierError::AnnouncedTableSizes,
     )?;
     // One message, the segment then the lane: the first claim is multilinear in them.
-    let segment_bits = log2_ceil(shape.segments() as u64);
+    let segment_bits = shape.segment_bits();
     transcript.grind_check(grinding_bits((segment_bits + LANE_BITS) as u128))?;
     let segment = transcript.samples(segment_bits);
     let point = [&instance[PACK_BITS..], &segment[..]].concat();
     // The first claim combines the output lanes as words: bit z of a word weighs x^z.
     let lanes = eq_kernel(&transcript.samples(LANE_BITS));
-    let weights = (0..BITS).map(|j| lanes[j / 64] * K(1 << (j % 64))).collect();
+    let weights = first_weights(&lanes);
     let last = eq_kernel(&segment)[shape.segments() - 1] * dot(&lanes[..STATE_LANES], output);
     let committed = if shape.segments() > 1 {
         transcript.next_scalar()?
@@ -264,7 +305,9 @@ pub(crate) fn verify_keccak(
     };
     let first = Claim {
         value: committed + last,
-        mu: eq_kernel(&instance[..PACK_BITS]),
+        mu: eq_kernel(&instance[..PACK_BITS])
+            .try_into()
+            .expect("the eq table of PACK_BITS variables has PACK entries"),
         point,
         weights,
     };

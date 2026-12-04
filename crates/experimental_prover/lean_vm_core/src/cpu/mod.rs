@@ -366,11 +366,11 @@ fn bind_pi_claim(r: F128, l: &Layout) -> [ColumnClaim; 2] {
 
 /// A field element in the `verifier` crate's type, and back: the same limbs, no arithmetic.
 pub fn to_scalar(value: &F128) -> verifier::E {
-    verifier::E::new(value.c0, value.c1)
+    (*value).into()
 }
 
 pub fn from_scalar(value: verifier::E) -> F128 {
-    F128::new(value.c0, value.c1)
+    value.into()
 }
 
 /// The statement as the 32 bytes the `verifier` crate takes: the two limbs of each half.

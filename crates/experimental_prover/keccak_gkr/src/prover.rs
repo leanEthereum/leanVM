@@ -14,12 +14,12 @@ use primitives::hash::positions::row_positions;
 use primitives::multilinear::{eq_table, interp, poly_eval};
 use primitives::transcript::ProverState;
 use std::mem::MaybeUninit;
-use verifier::keccak::{BITS, LOCAL_BITS, along, linear_transpose};
+use verifier::keccak::{BITS, LOCAL_BITS, along};
 
 use crate::basis::{PolyEval, add_mul};
 use crate::kernels::{GROUP, MIXED, PACKS, SKIP, SkipBlock, TERNARY, embed, mixed_points, products, slot};
 use crate::power::{Element, PowerField, get, set};
-use crate::protocol::{Claim, chi_weights, mu_at};
+use crate::protocol::{Claim, mu_at, next_weights};
 use crate::witness::{Shape, Witness, transpose64, words};
 use verifier::keccak::PRODUCT_BITS;
 
@@ -883,7 +883,7 @@ pub fn prove_layer(
         value: t[0] + beta * (t[1] + beta * t[2]),
         mu: mu_at(s),
         point,
-        weights: linear_transpose(&chi_weights(&eq_table(&local), beta)),
+        weights: next_weights(&local, beta),
     }
 }
 
