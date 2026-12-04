@@ -31,7 +31,7 @@ LeanVM.Ram.End.extractorComputedBy_eq
 LeanVM.Ram.End.extractor_price_le
 LeanVM.Ram.End.extractor_total_le
 LeanVM.Ram.End.extractor_heap_le
-Cost.Ram.outputWithin_of_runsBody
+Cost.Ram.output_of_runsBody
 LeanVM.Extraction.AgreementSet.Direct.extractF_eq
 LeanVM.Ram.extractorInput_length_le_at
 LeanVM.Ram.knowledgeSoundness_of_agree

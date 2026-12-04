@@ -2,7 +2,7 @@
   Zkvm.Verifier.DeferredShape
 
   The claim a deferring verifier accepts is of the verifier's shape: the bytecode's point has the
-  bytecode's log-length.
+  bytecode's log-length, and the bytecode's length is a power of two.
 -/
 
 module
@@ -19,14 +19,14 @@ public import Theory.Pcs.Scheme
 The claimed evaluator (`claimedBytecodeValue c`) answers only at the point of `c`, so a run of
 the deferring verifier that returns passes through its call at `c`'s point, which is the
 verifier's own: the bus's `bytecodeLow` and the bytecode share's sumcheck point. Its length is fixed by the program
-(`verifyDeferred_shaped`).
+(`verifyDeferred_shaped`), and the bytecode's length is a power of two (`log2Strict` accepts it).
 
 The run is read through `VerifierProgram.Returns` (`returns_of_runProof`: an accepted proof's
 program may return `true`), and every phase on the way is walked with
 `VerifierProgram.returns_bind`:
 
-* `readSizes_logBytecode`: the layout's bytecode log-size is `Nat.log2 bytecode.length` less
-  `busBits`;
+* `readSizes_shape`: the layout's bytecode log-size is `Nat.log2 bytecode.length` less
+  `busBits`, and the bytecode's length is `2 ^ Nat.log2 bytecode.length`;
 * `busLayout_depth_ge`: the push side's GKR depth is at least the bytecode's log-size, so the
   bus point's `take` keeps all of it.
 -/
@@ -210,6 +210,23 @@ theorem returns_bytecodeShare {weights low : List E} {x : E × List E × E}
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   rw [VerifierProgram.returns_ret h, List.length_append, returns_sumcheck hp, List.length_replicate]
 
+/-- A positive `n` with no bit in common with `n - 1` is `2 ^ log₂ n`: otherwise bit `log₂ n` is set
+in both. -/
+private theorem two_pow_log2_of_and_pred {n : ℕ} (hn : 0 < n) (h : n &&& (n - 1) = 0) :
+    2 ^ Nat.log2 n = n := by
+  have hle := Nat.log2_self_le (Nat.pos_iff_ne_zero.mp hn)
+  have hlt : n < 2 ^ (Nat.log2 n + 1) := Nat.lt_log2_self
+  rw [Nat.pow_succ] at hlt
+  generalize Nat.log2 n = k at hle hlt ⊢
+  by_contra hne
+  have bit : ∀ m, 2 ^ k ≤ m → m < 2 ^ k * 2 → m.testBit k = true := fun m h1 h2 ↦ by
+    rw [show m = 2 ^ k + (m - 2 ^ k) by omega, Nat.testBit_two_pow_add_eq,
+      Nat.testBit_lt_two_pow (show m - 2 ^ k < 2 ^ k by omega)]
+    rfl
+  have t : (n &&& (n - 1)).testBit k = false := by rw [h, Nat.zero_testBit]
+  rw [Nat.testBit_and, bit n hle hlt, bit (n - 1) (by omega) (by omega)] at t
+  cases t
+
 /-- `log2Strict` gives `Nat.log2`. -/
 theorem log2Strict_eq {n k : ℕ} (h : log2Strict n = some k) : k = Nat.log2 n := by
   unfold log2Strict at h
@@ -219,6 +236,14 @@ theorem log2Strict_eq {n k : ℕ} (h : log2Strict n = some k) : k = Nat.log2 n :
     rw [← h]
     unfold bitLength
     split <;> omega
+  · cases h
+
+/-- `log2Strict` returns only on a power of two. -/
+theorem log2Strict_pow {n k : ℕ} (h : log2Strict n = some k) : 2 ^ k = n := by
+  rw [log2Strict_eq h]
+  unfold log2Strict at h
+  split at h
+  · next hn => exact two_pow_log2_of_and_pred hn.1 hn.2
   · cases h
 
 /-- `log2Ceil N` is at least `k` once `2 ^ k ≤ N`. -/
@@ -254,10 +279,12 @@ theorem busLayout_depth_ge (logMemory logBytecode : ℕ) (blocks : List BusBlock
   rw [(List.mergeSort_perm _ _).mem_iff, List.mem_range]
   simp
 
-/-- The layout `readAnnouncedSizes` returns has the bytecode's log-size, in tuples of `2 ^ busBits`. -/
-theorem readSizes_logBytecode {bytecode : List K} {x : Layout × ℕ}
+/-- The layout `readAnnouncedSizes` returns has the bytecode's log-size, in tuples of `2 ^ busBits`,
+and the bytecode's length is a power of two. -/
+theorem readSizes_shape {bytecode : List K} {x : Layout × ℕ}
     (h : VerifierProgram.Returns (readAnnouncedSizes bytecode) x) :
-    x.1.logBytecode + busBits = Nat.log2 bytecode.length := by
+    x.1.logBytecode + busBits = Nat.log2 bytecode.length ∧
+      2 ^ Nat.log2 bytecode.length = bytecode.length := by
   rw [readAnnouncedSizes_eq] at h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   have ho := (sizesOf_spec (returns_liftOption h)).layout
@@ -269,6 +296,7 @@ theorem readSizes_logBytecode {bytecode : List K} {x : Layout × ℕ}
     · next hc =>
       simp only [Option.some.injEq] at ho
       rw [← ho, ← log2Strict_eq hlog]
+      refine ⟨?_, log2Strict_pow hlog⟩
       show logLength - busBits + busBits = logLength
       omega
     · simp at ho
@@ -297,18 +325,21 @@ theorem verifyBusBalance_bytecodePoint {c : BytecodeClaim} {layout : Layout} {b 
   omega
 
 /-- **The verifier's claims, of the verifier's shapes**: a run of the verifier on the claimed
-evaluator that may return makes claims of the lengths the program fixes. -/
+evaluator that may return claims the bytecode at a point of `n = log₂ |bytecode|` coordinates, the
+bytecode of `2^n` words. -/
 theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicInput : Digest256}
     {u : Unit} (h : VerifierProgram.Returns (verifyExecutionClaims (claimedBytecodeValue c) bytecode
         publicInput) u) :
-    c.bytecodePoint.length = Nat.log2 bytecode.length := by
+    c.bytecodePoint.length = Nat.log2 bytecode.length ∧
+      2 ^ c.bytecodePoint.length = bytecode.length := by
   unfold verifyExecutionClaims at h
   obtain ⟨⟨layout, r⟩, hl, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, hb, -⟩ := VerifierProgram.returns_bind h
-  rw [verifyBusBalance_bytecodePoint hb]
-  exact readSizes_logBytecode hl
+  obtain ⟨hlog, hpow⟩ := readSizes_shape hl
+  rw [verifyBusBalance_bytecodePoint hb, hlog]
+  exact ⟨rfl, hpow⟩
 
 /-- **An accepted proof's claims are of the verifier's shapes**: a proof the deferring verifier
 accepts claims the bytecode at a point of the bytecode's log-length. -/
@@ -319,7 +350,7 @@ theorem verifyDeferred_shaped {bytecode : List K} {iv publicInput : Digest256} {
   have hP := VerifierProgram.returns_of_runProof keccak256 keccakF1600 h
   rw [deferredProgram_eq] at hP
   obtain ⟨_, hu, -⟩ := VerifierProgram.returns_bind hP
-  exact verifyExecution_shaped hu
+  exact (verifyExecution_shaped hu).1
 
 end
 end LeanVM.Protocol.Verifier

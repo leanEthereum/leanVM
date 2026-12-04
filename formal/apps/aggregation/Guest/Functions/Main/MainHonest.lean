@@ -132,10 +132,10 @@ def hOwn : List (List E) :=
     (List.range 256).map fun v => word v 0,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
-    w.children.flatMap (fun c => BytecodeClaim.cells c.freshClaim),
-    w.children.flatMap (fun c => c.statement.deferredClaim.cells),
+    w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
+    w.children.flatMap (fun c => c.statement.deferredClaim.toWords),
     (List.range (w.children.length + 1)).map (fun c => gen ^ hW s w c),
-    s.deferredClaim.cells]
+    s.deferredClaim.toWords]
 
 end
 end LeanVM.Guest.Functions.Main

@@ -25,7 +25,6 @@ namespace HashSig
 def digestBits : Nat := 128
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
-/-- A hash chain's positions, `2^w` (`4`): a digit's values. -/
 def chainLength : Nat := 2 ^ winternitzBits
 /-- The key's secret seed `S_0`, `256` bits. -/
 abbrev MasterSeed := BitVec 256
@@ -33,17 +32,14 @@ abbrev MasterSeed := BitVec 256
 abbrev Digest := BitVec digestBits
 /-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
 abbrev HashOutput := BitVec 256
-/-- A message to sign, `256` bits. -/
 abbrev Message := BitVec 256
 /-- The public parameter `P`, `128` bits, prefixed to every addressed (tweakable) hash call. -/
 abbrev PublicParameter := BitVec 128
-/-- A signature's randomizer, one digest. -/
 abbrev Randomizer := Digest
-/-- A Winternitz digit, a chain's position: `0` to `chainLength - 1`. -/
+/-- A Winternitz digit: a position on a hash chain. -/
 abbrev WinternitzDigit := Fin chainLength
 /-- A step along a chain, from position `t` to `t + 1`: `0` to `chainLength - 2`. -/
 abbrev ChainStep := Fin (chainLength - 1)
-/-- A hash call's input bytes. -/
 abbrev HashInput := List UInt8
 
 /-- `Truncate_16`: keep the first 16 bytes of a hash output, the low 128 bits of the
@@ -55,16 +51,13 @@ def truncateHash (output : HashOutput) : Digest :=
 structure PublicKey where
   /-- The Merkle root over the key's one-time public keys. -/
   root : Digest
-  /-- The public parameter `P`. -/
   parameter : PublicParameter
 deriving DecidableEq
 
-/-- Serialize a bit vector into a fixed number of bytes, least significant byte first. -/
 def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
-/-- `root ‖ P`, 32 bytes. -/
 def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
   littleEndianBytes 16 publicKey.root ++ littleEndianBytes 16 publicKey.parameter
 
@@ -77,7 +70,6 @@ def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
-/-- The sum of a word's digits. -/
 def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
 
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
@@ -86,7 +78,6 @@ def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word 
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
 
-/-- **The key's seed `S_0`**, sampled uniformly. -/
 noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
   letI := SampleableType.ofFintype MasterSeed
   $ᵗ MasterSeed
@@ -122,7 +113,6 @@ def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
       let previous ← walkChain step start steps value
       if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
 
-/-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
   littleEndianBytes 16 left ++ littleEndianBytes 16 right
 

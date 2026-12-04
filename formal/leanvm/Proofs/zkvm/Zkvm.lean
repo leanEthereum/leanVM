@@ -52,7 +52,7 @@ leanVM is `LeanVM.leanVmArgument` (`Security/LeanVm.lean`), an instance of the g
 (`Security/Snark.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the
 agreement-set extractor written for the compiler (`Zkvm/Cost/Extractor/`, over the linear-time
 replay of `Zkvm/Extraction/AgreementSet/Fast/`, equal to `transcriptExtractor`) compiled to the
-machine (`Ram.compile`, `Cost/Compile.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
+machine (`Ram.compile`, `Cost/Compile.lean`). Its size is within `Cost.Machine.maxProgramSize`
 (`Zkvm/Cost/End/ExtractorSize.lean`), its price within `leanVmKnowledgeExtractorBudget` on every
 accepted proof of at most `2^128` permutation queries (`Zkvm/Cost/Price/Extractor/`), and the
 extractor it computes there is `transcriptExtractor` (`LeanVM.Ram.End.extractorComputedBy_eq`,

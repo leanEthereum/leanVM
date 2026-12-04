@@ -33,14 +33,10 @@ namespace Common
 
 /-- A query to a permutation `π` of `S`: forward `π x` or inverse `π⁻¹ y`. -/
 inductive PermutationQuery (S : Type) where
-  /-- The forward query `π x`. -/
   | forward (x : S)
-  /-- The inverse query `π⁻¹ y`. -/
   | inverse (y : S)
   deriving DecidableEq
 
-/-- The oracle specification of the random-permutation model: both kinds of query answer a state.
--/
 abbrev permutationOracleSpec (S : Type) : OracleSpec (PermutationQuery S) := PermutationQuery S →ₒ S
 
 /-- The state of a lazily sampled permutation: the edges `(x, π x)` fixed so far, newest first. -/
@@ -48,12 +44,10 @@ abbrev PermutationEdges (S : Type) := List (S × S)
 
 variable {S : Type} [DecidableEq S]
 
-/-- The recorded forward answer at `x`: the output of the first edge with input `x`. -/
 def forwardLookup : PermutationEdges S → S → Option S
   | [], _ => none
   | (a, b) :: E, x => if a = x then some b else forwardLookup E x
 
-/-- The recorded inverse answer at `y`: the input of the first edge with output `y`. -/
 def inverseLookup : PermutationEdges S → S → Option S
   | [], _ => none
   | (a, b) :: E, y => if b = y then some a else inverseLookup E y
@@ -64,7 +58,7 @@ variable [Fintype S] [SampleableType S]
 `excludedPoints` covers `S` (which the lazy permutation never needs: a full range is a full domain).
 -/
 noncomputable def uniformAvoiding (excludedPoints : List S) : ProbComp S :=
-  if h : ∃ y, y ∉ excludedPoints then
+  if h : ∃ y : S, y ∉ excludedPoints then
     letI : Nonempty {y // y ∉ excludedPoints} := ⟨⟨h.choose, h.choose_spec⟩⟩
     letI : SampleableType {y // y ∉ excludedPoints} :=
       SampleableType.subtype S (· ∉ excludedPoints)
@@ -106,7 +100,6 @@ open Common Common.KeccakHash
 nothing else. Every party hashes with Keccak-256 over `π` (`keccak256With queryPermutation`). -/
 abbrev RandomPermutationOracles := unifSpec + permutationOracleSpec KeccakState
 
-/-- **The cost that counts permutation calls**: a call of `π` or `π⁻¹` costs one, a coin nothing. -/
 def permutationCallCost : RandomPermutationOracles.Domain → ℕ
   | .inl _ => 0
   | .inr _ => 1
@@ -116,24 +109,17 @@ one per block of the padded message (`⌊n / 136⌋ + 1` for `n` bytes). -/
 def queryPermutation (x : KeccakState) : OracleComp RandomPermutationOracles KeccakState :=
   liftM (RandomPermutationOracles.query (.inr (.forward x)))
 
-/-- The model's answers: coins forwarded, `π` and `π⁻¹` the lazily sampled permutation. -/
 noncomputable def lazyRandomPermutationOracles :
     QueryImpl RandomPermutationOracles (StateT (PermutationEdges KeccakState) ProbComp)
   | .inl n => liftM (unifSpec.query n : ProbComp (Fin (n + 1)))
   | .inr q => lazyRandomPermutation q
 
-/-- **A game in the random-permutation model, run** against the lazily sampled random
-permutation from no edge. -/
 noncomputable def runWithRandomPermutation {α : Type}
     (game : OracleComp RandomPermutationOracles α) : ProbComp α :=
   (simulateQ lazyRandomPermutationOracles game).run' []
 
-/-- A transcript: the queries of the model's oracles with their answers, in order (VCVio's
-`QueryLog`): coins, `π` and `π⁻¹`. -/
 abbrev OracleQueryLog := QueryLog RandomPermutationOracles
 
-/-- **A computation's queries, recorded**: each query asked of the model's oracles, and appended
-with its answer to the transcript. -/
 def loggedOracles :
     QueryImpl RandomPermutationOracles
       (StateT OracleQueryLog (OracleComp RandomPermutationOracles)) := fun t ↦ do

@@ -19,14 +19,9 @@ open scoped ENNReal
 
 open Common (RandomPermutationOracles queryPermutation)
 
-/-- **A completeness adversary's choice**: a program, a public input, an execution of the program,
-and the commitment's rate exponent `ρ`. -/
 structure CompletenessChoice where
-  /-- The program. -/
   program : LeanIsaProgram
-  /-- Its public input. -/
   input : PublicInput
-  /-- An execution of the program. -/
   execution : Execution program
   /-- The commitment's rate exponent. -/
   ρ : ℕ
@@ -40,8 +35,6 @@ def CompletenessChoice.Valid (c : CompletenessChoice) : Prop :=
 oracle access to `π` and `π⁻¹` that outputs its choice. -/
 abbrev CompletenessAdversary : Type := OracleComp RandomPermutationOracles CompletenessChoice
 
-/-- **The prover, then the verifier**: the prover `prover`, then the verifier's verdict on its proof
-of `program` on `input`, both over `π`; no proof is a failure. -/
 def proveAndVerify (program : LeanIsaProgram) (input : PublicInput)
     (prover : OracleComp RandomPermutationOracles (Option Proof)) :
     OracleComp RandomPermutationOracles Bool := do

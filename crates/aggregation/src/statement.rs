@@ -85,5 +85,5 @@ pub(super) fn statement_digest(claims: &AggregateClaims, defer: &DeferredBytecod
         claim_list_digest(claims.lean_sphincs.iter().map(lean_sphincs_claim_cells)),
         hash_to_scalars(&verifier::da::digest(claims.da_commitment)),
     ];
-    cell_hash(header.into_iter().flatten().chain(defer.cells()))
+    cell_hash(header.into_iter().flatten().chain(defer.to_words()))
 }

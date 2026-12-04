@@ -55,7 +55,6 @@ open HashSig
 
 /-! ### The instance: parameters, types, and hash-input layout -/
 
-/-- The encoding counter's bits, `32` (4 bytes). -/
 def counterBits : Nat := 32
 /-- `v`, the chains of a one-time key, `64`. -/
 def chainCount : Nat := 64
@@ -147,14 +146,12 @@ structure PublicKey where
   root : Digest
 deriving DecidableEq
 
-/-- `PK.seed ‖ PK.root`, 32 bytes. -/
 def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
   littleEndianBytes 16 publicKey.publicSeed ++ littleEndianBytes 16 publicKey.root
 
 /-- One FORS tree's opening: the selected leaf's secret, and its path from the leaf up to the
 root's other child. -/
 structure ForsTreeOpening where
-  /-- The selected leaf's secret. -/
   secret : Digest
   /-- The siblings from the leaf up, the sibling at height `z` first for `z = 0, ..., a - 1`. -/
   path : Fin forsTreeHeight → Digest
@@ -176,9 +173,7 @@ deriving DecidableEq
 structure Signature where
   /-- The randomizer `R`. -/
   randomizer : Randomizer
-  /-- The FORS opening, one per tree. -/
   forsOpening : ForsTreeIndex → ForsTreeOpening
-  /-- Each layer's signature, bottom first. -/
   layers : (layer : Layer) → LayerSignature layer
 deriving DecidableEq
 
@@ -204,7 +199,6 @@ inductive AddressType where
   | wotsEncoding
 deriving DecidableEq
 
-/-- The type word of each address type. -/
 def AddressType.word : AddressType → Nat
   | .wotsHash => 0
   | .wotsPublicKey => 1
@@ -221,28 +215,21 @@ the chain address or tree height, and the hash address or tree index. -/
 structure Address where
   /-- The layer, counted from the bottom. -/
   layer : BitVec 32
-  /-- The tree on that layer. -/
   tree : BitVec 64
-  /-- The type. -/
   addressType : AddressType
   /-- The key pair address: a one-time key's leaf. -/
   keyPair : BitVec 32
-  /-- The chain address, or the tree height. -/
   chainOrTreeHeight : BitVec 32
   /-- The hash address (the position a chain step leaves), or the tree index. -/
   hashOrTreeIndex : BitVec 32
 deriving DecidableEq
 
-/-- The 32 address bytes: eight big-endian words, the tree's 64 bits in the last two of the three
-tree words. -/
 def Address.toBytes (address : Address) : HashInput :=
   bigEndianBytes 4 address.layer ++ bigEndianBytes 4 0 ++ bigEndianBytes 8 address.tree ++
     bigEndianBytes 4 (BitVec.ofNat 32 address.addressType.word) ++
     bigEndianBytes 4 address.keyPair ++ bigEndianBytes 4 address.chainOrTreeHeight ++
     bigEndianBytes 4 address.hashOrTreeIndex
 
-/-- The address of tree `tree` of layer `layer`, of type `addressType`, with its last three words
-set. -/
 def makeAddress (layer tree : Nat) (addressType : AddressType)
     (keyPair chainOrTreeHeight hashOrTreeIndex : Nat) : Address :=
   ⟨BitVec.ofNat 32 layer, BitVec.ofNat 64 tree, addressType, BitVec.ofNat 32 keyPair,
@@ -261,9 +248,7 @@ inductive HashDomain where
       (step : ChainStep)
   /-- The one-time key's leaf, the hash of its chain ends. -/
   | leaf (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex)
-  /-- Node `nodeIndex` at height `height` of tree `tree` of layer `layer`. -/
   | node (layer : Layer) (tree : TreeIndex) (height : Nat) (nodeIndex : Nat)
-  /-- The WOTS+C encoding of the one-time key `(layer, tree, leaf)`. -/
   | encoding (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex)
   /-- Leaf `forsLeaf` of FORS tree `forsTree` of instance `index`, the hash of its secret. -/
   | forsLeaf (index : Index) (forsTree : ForsTreeIndex) (forsLeaf : ForsLeafIndex)
@@ -297,15 +282,11 @@ def hashDomainFields : HashDomain → Address
 /-- The secrets, one `PRF` call on `SK.seed` each: `oneTimeChain` the start of a chain of a
 one-time key, `forsSecret` the secret of a leaf of a FORS tree. -/
 inductive KeygenDomain where
-  /-- The start of chain `chainIndex` of the one-time key `(layer, tree, leaf)`. -/
   | oneTimeChain (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex)
       (chainIndex : ChainIndex)
-  /-- The secret of leaf `forsLeaf` of FORS tree `forsTree` of instance `index`. -/
   | forsSecret (index : Index) (forsTree : ForsTreeIndex) (forsLeaf : ForsLeafIndex)
 deriving DecidableEq
 
-/-- `WOTS_PRF` at the one-time key with the chain, `FORS_PRF` at the instance with the leaf's tree
-index, height `0`. -/
 def keygenDomainFields : KeygenDomain → Address
   | .oneTimeChain layer tree leaf chainIndex =>
       makeAddress layer.val tree.val .wotsPrf leaf.val chainIndex.val 0
@@ -313,7 +294,6 @@ def keygenDomainFields : KeygenDomain → Address
       makeAddress 0 (treeOfIndex 0 index).val .forsPrf (leafOfIndex 0 index).val 0
         (forsTreeIndex forsTree 0 forsLeaf.val)
 
-/-- `PK.seed ‖ ADRS ‖ M`, the input of every addressed hash. -/
 def addressedHashInput (publicSeed : PublicParameter) (address : Address) (payload : HashInput) :
     HashInput :=
   hasherInput publicSeed address.toBytes payload
@@ -360,7 +340,6 @@ def digestValue (outputs : DigestCall → HashOutput) : Nat :=
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=
   BitVec.ofNat (8 * digestByteCount) (digestValue outputs)
 
-/-- Byte `g_position` of the digest. -/
 def messageDigestByte (digest : MessageDigest) (position : Nat) : Nat :=
   (digest.extractLsb' (8 * position) 8).toNat
 
@@ -401,7 +380,6 @@ them, and the code is the words of digit sum `T = 128`. -/
 
 namespace TargetSum
 
-/-- Membership in the code `C`: digit sum `T`. -/
 abbrev Valid (x : Encoding) : Prop := digitSum x = targetSum
 
 /-- `base_2b(D, w, v)` (FIPS 205 Algorithm 4): digit `i` is bits `6 - 2 (i mod 4)` and
@@ -409,7 +387,6 @@ abbrev Valid (x : Encoding) : Prop := digitSum x = targetSum
 def base2bDigits (digest : Digest) : Encoding := fun i =>
   (digest.extractLsb' (8 * (i.val / 4) + 6 - 2 * (i.val % 4)) winternitzBits).toFin
 
-/-- A digest decodes exactly when its 64 digits reach the target sum. -/
 def decodeDigest (digest : Digest) : Option Encoding :=
   if Valid (base2bDigits digest) then some (base2bDigits digest) else none
 
@@ -534,7 +511,6 @@ def messageDigest (publicKey : PublicKey) (randomizer : Randomizer) (message : M
 
 /-! #### Verification -/
 
-/-- Layer `l`'s path, read as a function of the level (`0` past its height). -/
 def layerPath (signature : Signature) (layer : Layer) (level : Nat) : Digest :=
   if h : level < layerHeight layer then (signature.layers layer).authenticationPath ⟨level, h⟩
   else 0
@@ -623,7 +599,6 @@ def prfMessage (secretPrfKey : HashOutput) (optionalRandomness : Digest) (messag
 
 /-! #### Trees -/
 
-/-- Node `index` of a level, `0` past its end. -/
 def levelNode (levels : List (List Digest)) (level index : Nat) : Digest :=
   (levels.getD level []).getD index 0
 
@@ -650,7 +625,6 @@ def otsSecrets (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : Tr
     m (ChainIndex → Digest) :=
   sequenceFin fun chainIndex ↦ prf π key (.oneTimeChain layer tree leaf chainIndex)
 
-/-- The leaf of a one-time key from its secrets, the chains walked to their ends and hashed. -/
 def otsPublicLeaf (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex) :
     m Digest := do
   let secrets ← otsSecrets π key layer tree leaf
@@ -658,8 +632,6 @@ def otsPublicLeaf (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf :
     chainWalk π key.publicSeed layer tree leaf chainIndex 0 (chainLength - 1) (secrets chainIndex)
   leafHash π key.publicSeed layer tree leaf endpoints
 
-/-- The encoding counters `counter, counter + 1, ...`, at most `attempts` of them, stopping at the
-first that encodes the message; then the chain starts and the chains opened to its digits. -/
 def otsSignFrom (key : ExpandedKey) (layer : Layer) (tree : TreeIndex) (leaf : TreeLeafIndex)
     (message : Digest) : Nat → Nat → m (Option (EncodingCounter × (ChainIndex → Digest)))
   | 0, _ => pure none
@@ -744,7 +716,6 @@ def signLayer (key : ExpandedKey) (top : List (List Digest)) (index : Index) (la
   return some (⟨counter, values, fun z ↦ levelNode levels z.val ((leaf.val >>> z.val) ^^^ 1)⟩,
     levelNode levels (layerHeight layer) 0)
 
-/-- The three layers' signatures, bottom first. -/
 def layerSignatures (bottom : LayerSignature 0) (middle : LayerSignature 1)
     (top : LayerSignature 2) : (layer : Layer) → LayerSignature layer
   | ⟨0, _⟩ => bottom
@@ -777,11 +748,8 @@ end KeyGenerationAndSigning
 
 /-! ## Forgeries -/
 
-/-- A claimed forgery: a message and a signature. -/
 structure Forgery where
-  /-- The message. -/
   message : Message
-  /-- Its claimed signature. -/
   signature : Signature
 deriving DecidableEq
 

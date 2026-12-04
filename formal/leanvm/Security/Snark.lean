@@ -161,11 +161,11 @@ nothing else. Completeness also bounds the execution's committed size
 
 The cost machine, its prices and the encodings of values, of leanISA's objects and of proofs are
 `Security/CostMachine.lean`'s. This section adds the encoding of the transcript's permutation
-queries, the extractor's input and the decoding of its output, its budget and its size bound.
+queries, the extractor's input and the decoding of its output, and its budget.
 
 **The extractor a program computes** (`LeanVM.extractorComputedBy P`, at the end): `P` run on the
-encoded statement, transcript and proof within its size bound and budget, its output parsed as an
-execution (`decodeExecution`). The guest decoder is a program of the same machine
+encoded statement, transcript and proof within its budget, its size at most
+`Cost.Machine.maxProgramSize`, its output parsed as an execution (`decodeExecution`). The guest decoder is a program of the same machine
 (`apps/aggregation/Guest/Statement/LeanVmGuest.lean`).
 -/
 
@@ -175,7 +175,6 @@ namespace LeanVM
 
 open LeanVM.Parameters LeanVM.Semantics
 
-/-- A statement: a program and a public input. -/
 abbrev ProgramAndInput : Type := LeanIsaProgram × PublicInput
 
 /-- **A straight-line extractor**: from the statement (a program and a public input), the
@@ -224,8 +223,6 @@ variable {α : Type} [Encode α]
 instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
   .via fun | .forward x => (0, x) | .inverse y => (1, y)
 
-/-- **The extractor's input**: the program, the public input, the transcript's permutation
-queries, the proof. -/
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
     (transcript : OracleQueryLog) (proof : Proof) : List ℕ :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
@@ -242,11 +239,6 @@ def decodeExecution (program : Semantics.LeanIsaProgram) : List ℕ → Option (
 
 /-! ## The extractor's budget -/
 
-/-- **The extractor's budget**, for a proof announcing a stack of `2^μ` elements
-(`stackLog = μ`) and a transcript of `N = permutationQueryCount` permutation queries: the most the
-extractor's run may cost, in the machine's price, `2^35 + μ·2^(μ + 21) + 2^18·N`. `zkvm`
-proves the compiled extractor's price within it on a transcript of at most `2^128` permutation
-queries and a proof the verifier can accept. -/
 def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ :=
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
@@ -263,21 +255,17 @@ open Common
 
 @[expose] public section
 
-/-- **The bound on the extractor program's size** (`CostMachine.Program.size`): the compiled
-extractor's size and a slack of `120`, less than one leanXMSS signature's encoding. -/
-def leanVmKnowledgeExtractorSizeBound : ℕ := 288534
-
 /-- **The extractor a program computes**: on a statement `x` (a program `x.1` and a public input
-`x.2`), the program, of size at most `leanVmKnowledgeExtractorSizeBound`, run on the encoded
-statement, transcript and proof (`encodeLeanVmKnowledgeExtractorInput`) within the budget at the
-transcript's number of permutation queries and the stack size the proof announces
+`x.2`), the program, of size at most `Cost.Machine.maxProgramSize` (`Cost.Machine.output`), run
+on the encoded statement, transcript and proof (`encodeLeanVmKnowledgeExtractorInput`) within the
+budget at the transcript's number of permutation queries and the stack size the proof announces
 (`leanVmKnowledgeExtractorBudget`, `announcedStackLog`), its output parsed as an execution
 (`decodeExecution`); `none` if the program is larger, or the run fails, exceeds its budget, or
 outputs a list `decodeExecution` rejects, which an accepted proof makes a break of
 `KnowledgeSoundness`. -/
 def extractorComputedBy (knowledgeExtractorProgram : Cost.Machine.Program) : StraightLineExtractor :=
   fun x transcript proof ↦
-    (Cost.Machine.outputWithin knowledgeExtractorProgram leanVmKnowledgeExtractorSizeBound
+    (Cost.Machine.output knowledgeExtractorProgram
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog x.1 proof)
           (Snark.permutationQueries transcript).length)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput x.1 x.2 transcript proof)).bind

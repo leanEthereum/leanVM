@@ -19,9 +19,7 @@ open Common.Parameters Common Common.KeccakHash Common.Transcript
 /-- The verifier language: a program returns a value of type `α` after reading scalars,
 sampling challenges, checking proofs of work, reading commitments and opening rows, or fails. -/
 inductive VerifierProgram (α : Type) : Type where
-  /-- Return `a`. -/
   | ret (a : α)
-  /-- Reject. -/
   | fail
   /-- Read the next prover scalar, absorbed into the sponge. -/
   | read (k : E → VerifierProgram α)
@@ -41,7 +39,6 @@ namespace VerifierProgram
 
 variable {α β γ : Type}
 
-/-- Sequencing. -/
 def bind : VerifierProgram α → (α → VerifierProgram β) → VerifierProgram β
   | ret a, f => f a
   | fail, _ => fail
@@ -55,10 +52,8 @@ instance : Monad VerifierProgram where
   pure := ret
   bind := bind
 
-/-- Read one prover scalar. -/
 def readScalar : VerifierProgram E := read ret
 
-/-- Read `n` prover scalars, in order. -/
 def readScalars : ℕ → VerifierProgram (List E)
   | 0 => ret []
   | n + 1 => do
@@ -66,10 +61,8 @@ def readScalars : ℕ → VerifierProgram (List E)
     let xs ← readScalars n
     return x :: xs
 
-/-- Sample one challenge. -/
 def sampleChallenge : VerifierProgram E := sample ret
 
-/-- Sample `n` challenges, in order. -/
 def sampleChallenges : ℕ → VerifierProgram (List E)
   | 0 => ret []
   | n + 1 => do
@@ -85,11 +78,9 @@ def grindProofOfWork (bits : ℕ) : VerifierProgram Unit :=
 /-- Read a commitment to a matrix of `2^height` rows of `width` words. -/
 def readCommitment (height width : ℕ) : VerifierProgram Unit := commit height width (ret ())
 
-/-- Open rows of the `i`-th commitment. -/
 def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) := query i
     positions ret
 
-/-- Reject unless `c` holds. -/
 def require (c : Prop) [Decidable c] : VerifierProgram Unit := if c then ret () else fail
 
 end VerifierProgram
@@ -107,7 +98,6 @@ structure Proof where
 /-- The compiled verifier's state: the sponge, the scalars and openings not yet read, and the
 roots read so far, each with its height and width. -/
 structure VerifierProgramState where
-  /-- The Fiat-Shamir sponge. -/
   sponge : Sponge
   /-- The scalars not yet read. -/
   stream : List E

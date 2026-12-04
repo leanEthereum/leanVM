@@ -140,7 +140,7 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 5)
       (w.children.flatMap fun c => digestCells (statementDigest iv c.statement)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.cells) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 8)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
   have r0 := reads_hLmain fs fp iv s w hM (i := 0) (by omega)
@@ -216,8 +216,8 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
   have hsh := kid_shapes hbl hrel
   have hb : bytecodeVars = 23 := rfl
   have hmem := List.getElem_mem hc
-  have hdl : w.children[c].statement.deferredClaim.cells.length = 24 := by
-    simp [BytecodeClaim.cells, (hsh _ hmem).2, hb]
+  have hdl : w.children[c].statement.deferredClaim.toWords.length = 24 := by
+    simp [BytecodeClaim.toWords, (hsh _ hmem).2, hb]
   have hpi := hKid_pi iv (s := s) hc
   have hW1 : hW s w (c + 1) = hW s w c + (hEx w c + hEs w c) := by
     simp only [hW]
@@ -230,7 +230,7 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
     have p4 := readsAt_flatMap_of (w := 2) _ (fun _ _ => rfl) r4 c (by simp; omega)
     have p5 := readsAt_flatMap_of (w := 2) w.children (fun _ _ => rfl) r5 c hc
     have p7 := readsAt_flatMap_of (w := 24) w.children
-      (fun a ha => by simp [BytecodeClaim.cells, (hsh a ha).2, hb]) r7 c hc
+      (fun a ha => by simp [BytecodeClaim.toWords, (hsh a ha).2, hb]) r7 c hc
     have e4 : (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w])[c]'(by simp; omega) =
         w.children[c].statement.claims.daDigest := by
       rw [List.getElem_append_left (by simpa using hc), List.getElem_map]

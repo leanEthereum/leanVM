@@ -99,7 +99,7 @@ noncomputable def batchingAfterChildren (deferredClaimCheck : BytecodeClaim → 
 def childCountCells (childCount : ℕ) : List E := padToRate [Iop.gpow childCount]
 
 /-- A child's cells: its words, padded to a whole rate. -/
-def childCells (child : ChildClaims) : List E := padToRate child.words
+def childCells (child : ChildClaims) : List E := padToRate child.toWords
 
 /-- What the batching absorbs before its first challenge. -/
 def cellsBeforeChallenge (children : List ChildClaims) : List E :=

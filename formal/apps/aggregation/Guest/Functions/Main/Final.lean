@@ -41,9 +41,9 @@ open LeanVM.Guest.Functions.Digest LeanVM.Node
 variable {C : CallRel}
 
 theorem deferOfCells_of {d : BytecodeClaim} (hl : d.bytecodePoint.length = bytecodeVars) :
-    deferOfCells d.cells = d := by
+    deferOfCells d.toWords = d := by
   have hb : bytecodeVars = 23 := rfl
-  unfold deferOfCells BytecodeClaim.cells
+  unfold deferOfCells BytecodeClaim.toWords
   rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega),
     List.getD_eq_getElem?_getD, List.getElem?_append_right (by omega), hl]
   simp
@@ -76,7 +76,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E
     {c : ℕ}
     (hc : c < lg σ 6) :
     (decKid rd σ wV c).freshClaim.bytecodePoint.length = bytecodeVars ∧
-      ReadsAt rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) (BytecodeClaim.cells (decKid rd σ wV c).freshClaim) ∧
+      ReadsAt rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) (BytecodeClaim.toWords (decKid rd σ wV c).freshClaim) ∧
       verifyDeferred bytecode (decIv σ) (statementDigest (decIv σ) (kidStmt rd σ c))
         (decKid rd σ wV c).freshClaim (decKid rd σ wV c).proof = true := by
   have k := hK c hc
@@ -90,8 +90,8 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E
   have hpi : pi = statementDigest (decIv σ) (kidStmt rd σ c) := by
     apply digestCells_inj
     rw [← kid_digest MF hK hW hc, digestCells, ← hp]
-  have hlen : (BytecodeClaim.cells fresh).length = 24 := by
-    simp [BytecodeClaim.cells, hfl, bytecodeVars]
+  have hlen : (BytecodeClaim.toWords fresh).length = 24 := by
+    simp [BytecodeClaim.toWords, hfl, bytecodeVars]
   have hfresh : (decKid rd σ wV c).freshClaim = fresh := by
     show fixedOfCells (readCells rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)) 24) = fresh
     rw [readCells_of_readsAt hfr hlen, fixedOfCells_cells hfl]
@@ -174,7 +174,7 @@ theorem main_sound_C {bytecode : List K}
         MF.kids.1
       have hdef : (decStmt σ rd).deferredClaim = out := by
         show deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24) = out
-        rw [readCells_of_readsAt hor (by simp [BytecodeClaim.cells, hol, bytecodeVars]),
+        rw [readCells_of_readsAt hor (by simp [BytecodeClaim.toWords, hol, bytecodeVars]),
           deferOfCells_of hol]
       have hch : (decWit σ rd wX wS wD wV wA).children = (List.range (lg σ 6)).map (decKid rd σ wV) := by
         show (List.range (nKids σ)).map _ = _
@@ -204,7 +204,7 @@ theorem main_sound_C {bytecode : List K}
         · show LoadHolds rd (σ (.n (val% «main» "child_pi"))) (2 * c + 1)
             (digestHalves (statementDigest (decIv σ) (kidStmt rd σ c))).2
           rw [← hkd.2]; exact k.pi1
-        · show ReadsAt rd _ (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).cells
+        · show ReadsAt rd _ (deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)).toWords
           rw [readCells_of_readsAt k.defreads k.deflen, deferOfCells_cells k.deflen]
           exact k.defreads
       refine ⟨⟨?_, ?_, ?_⟩, hcore⟩

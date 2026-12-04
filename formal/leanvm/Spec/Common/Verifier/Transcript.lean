@@ -27,13 +27,11 @@ namespace Common.Transcript
 
 open Common.Parameters Common
 
-/-- The tag of a scalar the prover sent. -/
 def dsObserve : ℕ := 1
 
-/-- The tag of a proof-of-work nonce. -/
 def dsPowNonce : ℕ := 4
 
-/-- The scalars that wait to be absorbed, four lanes each. -/
+/-- At most this many scalars wait to be absorbed: the rate's `16` lanes, four per scalar. -/
 def rateScalars : ℕ := 4
 
 /-- The duplex sponge: the Keccak state, the scalars waiting to be absorbed (at most
@@ -46,22 +44,16 @@ structure Sponge where
   /-- The challenge a grind's permutation drew, which the next squeeze returns. -/
   ground : Option E := none
 
-/-- The rate lanes of the waiting scalars: each its two limbs, a zero lane, then its tag. -/
 def pendingLanes (pending : List (E × ℕ)) : List UInt64 :=
   pending.flatMap fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]
 
-/-- The input of a permutation: the waiting scalars' lanes, zeros up to lane `16`, then the
-capacity, lanes `16..25` of the state. -/
 def duplexInput (sponge : Sponge) : KeccakState :=
   Vector.ofFn fun i ↦
     if i.val < 16 then (pendingLanes sponge.pending).getD i 0 else Keccak.lane sponge.state i
 
-/-- The challenge squeezed into a state: its first two lanes. -/
 def challengeOf (state : KeccakState) : E :=
   E.ofLimbs (K.ofLane (Keccak.lane state 0)) (K.ofLane (Keccak.lane state 1))
 
-/-- The initial state's input: the IV's four words, the public input's four words, then
-zeros. -/
 def seedInput (iv publicInput : Digest256) : KeccakState :=
   Vector.ofFn fun i ↦
     if h : i.val < 4 then iv[i.val] else if h' : i.val < 8 then publicInput[i.val - 4] else 0
@@ -70,8 +62,6 @@ section Duplex
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- A permutation: the waiting scalars over the rate, the capacity kept, then `π`; the queue
-empties. -/
 def duplex (sponge : Sponge) : m Sponge := do
   let state ← π (duplexInput sponge)
   pure ⟨state, [], sponge.ground⟩
@@ -82,8 +72,6 @@ def absorb (sponge : Sponge) (x : E) (tag : ℕ) : m Sponge := do
   let sponge ← if sponge.pending.length = rateScalars then duplex π sponge else pure sponge
   pure { sponge with pending := sponge.pending ++ [(x, tag)] }
 
-/-- Squeeze a challenge: the ground one if a grind drew it, otherwise a permutation and then the
-new state's first two lanes. -/
 def squeeze (sponge : Sponge) : m (E × Sponge) := do
   match sponge.ground with
   | some c => pure (c, { sponge with ground := none })
@@ -106,7 +94,6 @@ namespace Common.Transcript
 
 open Common.Parameters Common Common.KeccakHash
 
-/-- Byte strings, the hash's inputs. -/
 abbrev Bytes : Type := List UInt8
 
 /-! ## Proofs of work and Merkle openings -/
@@ -118,9 +105,7 @@ def powOk (bits : ℕ) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0
 /-- One Merkle opening: the position it opens, the leaf's words and the siblings from the leaf
 up. -/
 structure Opening where
-  /-- The position of the leaf. -/
   leafIndex : ℕ
-  /-- The leaf's words. -/
   leaf : List K
   /-- The siblings from the leaf up. -/
   path : List Digest256
@@ -138,19 +123,16 @@ def climb : Digest256 → ℕ → List Digest256 → m Digest256
       else keccak256With π (digestBytes s ++ digestBytes node)
     climb parent (q / 2) ss
 
-/-- The digest of a Merkle leaf: Keccak-256 of its words as bytes. -/
 abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (leaf.flatMap K.toBytes)
 
-/-- Check one opening against a root of the given shape at position `position`: its shape,
-then its leaf hashed (`merkleLeafDigestWith`) and climbed to the root (`climb`). -/
 def openOne (root : Digest256) (height width position : ℕ) (opening : Opening) : m Bool :=
   if opening.leaf.length = width ∧ opening.path.length = height then do
     let top ← climb π (← merkleLeafDigestWith π opening.leaf) position opening.path
     pure (decide (top.toList = root.toList))
   else pure false
 
-/-- Open every position in order, consuming one opening each; the leaves, and the openings
-left. -/
+/-- Open every position in order, consuming one opening each (`openOne`); the leaves, and the
+openings left. -/
 def openAll (root : Digest256) (height width : ℕ) :
     List ℕ → List Opening → m (Option (List (List K) × List Opening))
   | [], os => pure (some ([], os))
@@ -164,7 +146,7 @@ def openAll (root : Digest256) (height width : ℕ) :
 /-- Open one phase of a commitment of the given shape at `positions`: reject unless every leaf is
 `width` words and every path `height` siblings, then unless the phase's positions are `positions`,
 in order, then unless each path climbs to `root`, in order (at its position, which is the
-query's). The leaves. -/
+query's); the leaves. -/
 def openPhase (root : Digest256) (height width : ℕ) (positions : List ℕ) (phase : List Opening) :
     m (Option (List (List K))) :=
   if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
