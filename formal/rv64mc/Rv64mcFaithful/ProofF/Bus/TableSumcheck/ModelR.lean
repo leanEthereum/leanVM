@@ -13,7 +13,8 @@
   ## Main results
 
   * `le_maxHeight`, `maxHeight_nil`, `mapM_take_succ`, `rowsK_succ_some`, `rowsK_succ_none`, `rowsFail_of_take`,
-    `not_nsFail_of_rows`, `tableSumcheckRust_run`, `width_lt`, `nConstraints_le`
+    `not_nsFail_of_rows`, `tableSumcheckRust_run`, `nextScalars_length`, `collectCap_ne`, `width_lt`,
+    `nConstraints_le`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.ModelL
@@ -160,6 +161,43 @@ theorem tableSumcheckRust_run {tables : List Model.TableRust} {heights : List Na
       by_cases he : e = c
       · subst he; simp [StateT.run, TM.require]; rfl
       · simp [he, StateT.run, TM.require]
+
+/-! ## `next_scalars` -/
+
+theorem nextScalars_length : ∀ (n : ℕ) {t t' : Model.TState} {xs : List E},
+    (Model.TM.nextScalars n).run t = some (xs, t') → xs.length = n
+  | 0, t, t', xs, h => by
+    simp only [Model.TM.nextScalars, StateT.run, Pure.pure, StateT.pure, Option.some.injEq, Prod.mk.injEq] at h
+    rw [← h.1]; rfl
+  | n + 1, t, t', xs, h => by
+    simp only [Model.TM.nextScalars, StateT.run, bind, StateT.bind] at h
+    cases h1 : Model.TM.nextScalar t with
+    | none => rw [h1] at h; cases h
+    | some r =>
+      rw [h1] at h
+      cases h2 : Model.TM.nextScalars n r.2 with
+      | none => simp only [Option.bind, h2] at h; cases h
+      | some r2 =>
+        simp only [Option.bind, h2, Pure.pure, StateT.pure, Option.some.injEq, Prod.mk.injEq] at h
+        rw [← h.1, List.length_cons, nextScalars_length n (t := r.2) h2]
+
+/-- **A collected `Vec<E>`'s capacity is not the `Err` niche**: a multiple of four. -/
+theorem collectCap_ne (n : Nat) : BitVec.ofNat 64 (collectCap n) ≠ 18446744073709551615#64 := by
+  have h4 : 4 ∣ collectCap n := by
+    unfold collectCap
+    rcases hl : (collectCaps n).getLast? with _ | c
+    · simp
+    · have hm := List.mem_of_getLast? hl
+      unfold collectCaps at hm
+      split at hm
+      · simp at hm
+      · obtain ⟨j, -, rfl⟩ := List.mem_map.1 hm
+        exact ⟨2 ^ j, rfl⟩
+  obtain ⟨q, hq⟩ := h4
+  intro e
+  have := congrArg BitVec.toNat e
+  simp only [BitVec.toNat_ofNat, hq] at this
+  omega
 
 /-! ## The static tables -/
 

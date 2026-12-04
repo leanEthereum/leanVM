@@ -51,8 +51,8 @@ theorem rw_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
       r' .x26 = r .x26 → r' .x27 = r .x27 →
       fp.toNat % 8 = 0 → env.alloc.bottom ≤ fp.toNat → fp.toNat + alignSize (16 * hh) ≤ env.alloc.top →
       Mx env Out live (⟨fp.toNat, alignSize (16 * hh)⟩ :: lv) (τ' + alignSize (16 * hh)) top ret regs m M' →
-      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 576 ≤ y.toNat ∧
-        y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y) →
+      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 168 ≤ y.toNat ∧
+        y.toNat < top.toNat - 144)) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 2244 r' M') :
     At p i Q ret top rest 2202 r M := by
   obtain ⟨⟨g, hA, hτ⟩, -⟩ := id hM
@@ -79,6 +79,9 @@ theorem rw_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     rw [BitVec.toNat_add, e448, show (16 : Word).toNat = 16 from rfl]; omega
   have hsw : ∀ a : Word, (a = top + 18446744073709551448#64 ∨ a = top + 18446744073709551448#64 + 8 ∨
       a = top + 18446744073709551448#64 + 16) → top.toNat - 576 ≤ a.toNat ∧ a.toNat < top.toNat - 104 := by
+    rintro a (rfl | rfl | rfl) <;> omega
+  have hsw' : ∀ a : Word, (a = top + 18446744073709551448#64 ∨ a = top + 18446744073709551448#64 + 8 ∨
+      a = top + 18446744073709551448#64 + 16) → top.toNat - 168 ≤ a.toNat ∧ a.toNat < top.toNat - 144 := by
     rintro a (rfl | rfl | rfl) <;> omega
   have hs0 : 0 < env.alloc.statSize := by
     have := (env.alloc_fields.2.2.1 env.alloc.firstSizeOff (List.mem_cons_self ..)).2; omega
@@ -134,7 +137,7 @@ theorem rw_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         exact hret2_14 y fun h => hy (by
           rcases h with h | h
           · exact .inl h
-          · exact .inr (hsw y h))
+          · exact .inr (hsw' y h))
     all_goals first
       | (rw [Tactic.rf_get_x18, mh])
       | (rw [Tactic.rf_get_x19, mh])

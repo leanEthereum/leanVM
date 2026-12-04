@@ -13,7 +13,7 @@
   ## Main results
 
   * `Mx.mem0`, `Mx.keep`, `Mx.stk`, `Mx.up`, `Mx.blk`, `Mx.nodup`, `Mx.write`, `Mx.store`, `Mx.call`,
-    `Mx.free`, `Mx.alloc`
+    `Mx.free`, `Mx.alloc`, `Mx.mono`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.FromElemForms.Basic
@@ -297,6 +297,17 @@ theorem Mx.alloc {M0 m1 : MachineState} {A w : Word} {g g' : LHeap} {q s al : Na
       · omega
       · omega
     · have := hsw y h; omega
+
+/-- **`Mx` for a wider `Out`.** -/
+theorem Mx.mono {Out' : Word → Prop} (h : Mx env Out live lv τ' top ret regs m M) (hO : ∀ a, Out a → Out' a) :
+    Mx env Out' live lv τ' top ret regs m M := by
+  obtain ⟨hA, hFr, hSv, hs, hW, hc⟩ := h
+  refine ⟨hA, fun y hy => hFr y fun hw => hy ?_, hSv, hs, hW, hc⟩
+  rcases hw with h | h | h | h
+  · exact .inl h
+  · exact .inr (.inl (hO y h))
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr h))
 
 end Mx
 
