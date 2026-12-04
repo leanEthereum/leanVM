@@ -36,7 +36,7 @@ B1 proves on the template (`B1.Opening.QueriesWalk`). The tags are keyed by the 
   (`oqMainT_loop1`).
 
 `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`: `CutsKnown j` from the body's template and
-the decided check. The instances are `WalkOq*.lean`.
+the decided check. The instances are in `WalkOqAll.lean`.
 -/
 
 namespace LeanVM.Guest.End
