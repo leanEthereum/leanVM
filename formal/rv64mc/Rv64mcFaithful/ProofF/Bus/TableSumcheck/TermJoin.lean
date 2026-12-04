@@ -279,6 +279,10 @@ def TmK (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (Q : State rv
     M''.getMem (regs .x10) = M'.getMem (top + 18446744073709551488#64) →
     M''.getMem (regs .x10 + 8#64) = M'.getMem (top + 18446744073709551496#64) →
     M''.getMem (regs .x10 + 16#64) = M'.getMem (top + 18446744073709551504#64) →
+    (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ ers (M'.getMem (top + 18446744073709551064#64)) (ptBlk top M')
+      (ers (M'.getMem (top + 18446744073709551104#64))
+        (wtBlk top M' (BitVec.ofNat 64 (16 * tables.length))) lv'), b.Mem y.toNat) →
+      y ≠ regs .x10 → y ≠ regs .x10 + 8#64 → y ≠ regs .x10 + 16#64 → M''.getMem y = M'.getMem y) →
     At p i Q ret top rest 3042 r' M'')
   ∧ (t'.checked = true → (∀ k, TOk c k) → Model.limbs (tacc c c.X.length).1 ≠ cl → ∀ r' M'',
     r' .x2 = top + 18446744073709551040#64 →

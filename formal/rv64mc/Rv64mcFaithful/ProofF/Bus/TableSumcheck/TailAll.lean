@@ -39,6 +39,11 @@ def tailLv (top : Word) (M : MachineState) (a9 a21 : Word) (lv : List Hole) : Li
     (ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M a21)
       (ers (M.getMem (top + 18446744073709551488#64)) (rwBlk top M a9) lv))
 
+theorem ers_sub {w : Word} {b c : Hole} {lv : List Hole} (h : c ∈ ers w b lv) : c ∈ lv := by
+  unfold ers at h; split at h
+  · exact h
+  · exact List.mem_of_mem_erase h
+
 theorem mem_ers {w : Word} {b c : Hole} {lv : List Hole} (h : c ∈ lv) (hne : c ≠ b) : c ∈ ers w b lv := by
   unfold ers; split
   · exact h

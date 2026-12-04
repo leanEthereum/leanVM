@@ -223,6 +223,31 @@ theorem Mx.safe (h : Mx env Out live lv τ' top ret regs m M) (hl : ∀ b ∈ li
     · omega
     · exact hp ⟨b, hl' b hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
+/-- **A word above `top` or of a block of `lv' ⊆ lv` is no step's write** with `lv'` in use. -/
+theorem Mx.safeL (h : Mx env Out live lv τ' top ret regs m M) {lv' : List Hole} (hl' : ∀ b ∈ lv', b ∈ lv)
+    {sp y A : Word} (hlim : env.stackLimit.toNat ≤ top.toNat) (hsp : sp.toNat ≤ top.toNat)
+    (hA : A.toNat = env.alloc.heap) (hy : top.toNat ≤ y.toNat ∨ ∃ b ∈ lv', b.Mem y.toNat) :
+    y ≠ A ∧ ¬ StepW env lv' sp y := by
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env h.2.2.2.2.1
+  have hlay := env.layout
+  have hs0 : 0 < env.alloc.statSize := by
+    have := (env.alloc_fields.2.2.1 env.alloc.firstSizeOff (List.mem_cons_self ..)).2; omega
+  rcases hy with hy | ⟨b, hb, hm⟩
+  · refine ⟨fun e => by rw [e, hA] at hy; omega, ?_⟩
+    rintro (⟨-, h2⟩ | h | ⟨-, h2⟩ | ⟨-, h2, -⟩)
+    · omega
+    · exact h
+    · omega
+    · omega
+  · have hbb := h.blk (hl' b hb)
+    simp only [Hole.Mem, Hole.stop] at hm
+    refine ⟨fun e => by rw [e, hA] at hm; omega, ?_⟩
+    rintro (⟨h1, h2⟩ | h | ⟨h1, h2⟩ | ⟨h1, h2, hp⟩)
+    · omega
+    · exact h
+    · omega
+    · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
+
 /-- **A free and the store to `used` keep `Mx`**, the freed block out of the blocks in use: the free's call at `sp`
 below the saves. -/
 theorem Mx.free {rest : List Hole} {τ'' : Nat} {sp A v : Word} {m' : MachineState} {g' : LHeap}

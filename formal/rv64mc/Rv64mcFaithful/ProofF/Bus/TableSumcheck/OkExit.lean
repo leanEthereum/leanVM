@@ -44,7 +44,7 @@ theorem pt_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (M.getMem (top + 18446744073709551064#64) = 0#64 → lv' = lv) →
       (M.getMem (top + 18446744073709551064#64) ≠ 0#64 → lv' = lv.erase (ptBlk top M)) →
       Mx env Out live lv' τ' top ret regs m M' →
-      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ lv', b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M') :
     At p i Q ret top rest 2866 r M := by
   obtain ⟨-, -, -, hstc, hWn, -⟩ := id hM
@@ -87,7 +87,8 @@ theorem pt_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       (hM.free hx2 hlim hl' (by omega) hOs hret1_14 e8 hret1_18.get ((free_hi hA.1 hbm hd).trans hτ) hret1_15
         hret1_19) fun y hy => ?_
-    have hs := hM.safe hl hl' (sp := top + 18446744073709551040#64) hlimS hspS e8 hy
+    have hs := hM.safeL (fun b hb => List.mem_of_mem_erase hb) (sp := top + 18446744073709551040#64) hlimS hspS
+      e8 hy
     rw [MachineState.getMem_setMem_ne hs.1, hret1_14 _ hs.2]
 
 /-- The weights' block: its pointer at the frame's `0x38`, `a` bytes. -/
@@ -124,6 +125,8 @@ theorem ok_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       M'.getMem (slot + 8#64) = M.getMem (top + 18446744073709551496#64) →
       M'.getMem (slot + 16#64) = M.getMem (top + 18446744073709551504#64) →
       (∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 104 → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ lv', b.Mem y.toNat) → y ≠ slot → y ≠ slot + 8#64 →
+        y ≠ slot + 16#64 → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 2866 r' M') :
     At p i Q ret top rest 2826 r M := by
   obtain ⟨-, -, -, hstc, hWn, -⟩ := id hM
@@ -198,6 +201,10 @@ theorem ok_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
         MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
         MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+  have rS : ∀ a b c y : Word, y ≠ slot → y ≠ slot + 8#64 → y ≠ slot + 16#64 →
+      (((M.setMem slot a).setMem (slot + 8#64) b).setMem (slot + 16#64) c).getMem y = M.getMem y :=
+    fun a b c y n0 n8 n16 => by
+      rw [MachineState.getMem_setMem_ne n16, MachineState.getMem_setMem_ne n8, MachineState.getMem_setMem_ne n0]
   have t104 : (top + 18446744073709551104#64).toNat = top.toNat - 512 := toNat_neg rfl (by omega)
   have b104 : top.toNat - 576 ≤ (top + 18446744073709551104#64).toNat := by omega
   have b104' : (top + 18446744073709551104#64).toNat < top.toNat := by omega
@@ -227,7 +234,7 @@ theorem ok_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       | exact (hWn.after (by simp only [MachineState.code_setMem])).noCodeAt w16 (by decide)
     all_goals try (rw [rF _ _ _ _ b104 b104'] at hc; exact absurd hn0 hc)
     exact hk _ _ lv rfl (fun _ => rfl) (fun h => absurd hn0 h) (hM3 _ _ _) (r0 ..) (r8 ..) (r16 ..)
-      fun y h1 h2 => rF _ _ _ y h1 (Nat.lt_of_lt_of_le h2 (Nat.sub_le _ _))
+      (fun y h1 h2 => rF _ _ _ y h1 (Nat.lt_of_lt_of_le h2 (Nat.sub_le _ _))) fun y _ => rS _ _ _ y
   · obtain ⟨hbm, hbn⟩ := hb hn0
     obtain ⟨g, hA, hτ⟩ := (hM3 (M.getMem (top + 18446744073709551488#64)) (M.getMem (top + 18446744073709551496#64))
       (M.getMem (top + 18446744073709551504#64))).1
@@ -252,12 +259,16 @@ theorem ok_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       fun y hy => hM.safe hl hl' hlimS hspS e8 hy
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       ((hM3 _ _ _).free hx2 hlim hl' hspF (fun y hy => (hOs y hy).1) hret1_14 e8 hret1_18.get
-        ((free_hi hA.1 hbm hd).trans hτ) hret1_15 hret1_19) ?_ ?_ ?_ fun y h1 h2 => ?_
+        ((free_hi hA.1 hbm hd).trans hτ) hret1_15 hret1_19) ?_ ?_ ?_ (fun y h1 h2 => ?_) fun y hy n0 n8 n16 => ?_
     · rw [MachineState.getMem_setMem_ne (hsf _ q0).1, hret1_14 _ (hsf _ q0).2]; exact r0 ..
     · rw [MachineState.getMem_setMem_ne (hsf _ q8).1, hret1_14 _ (hsf _ q8).2]; exact r8 ..
     · rw [MachineState.getMem_setMem_ne (hsf _ q16).1, hret1_14 _ (hsf _ q16).2]; exact r16 ..
     · rw [MachineState.getMem_setMem_ne (hAy _ h1), hret1_14 _ (hnS _ h1)]
       exact rF _ _ _ y h1 (Nat.lt_of_lt_of_le h2 (Nat.sub_le _ _))
+    · have hs := hM.safeL (fun b hb => List.mem_of_mem_erase hb) (sp := top + 18446744073709551040#64) hlimS hspS
+        e8 hy
+      rw [MachineState.getMem_setMem_ne hs.1, hret1_14 _ hs.2]
+      exact rS _ _ _ y n0 n8 n16
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.pt_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

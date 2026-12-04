@@ -251,11 +251,14 @@ theorem ok_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       M'.getMem sl = M.getMem (top + 18446744073709551488#64) →
       M'.getMem (sl + 8#64) = M.getMem (top + 18446744073709551496#64) →
       M'.getMem (sl + 16#64) = M.getMem (top + 18446744073709551504#64) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ ers (M.getMem (top + 18446744073709551064#64)) (ptBlk top M)
+        (ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M (r .x21)) lv), b.Mem y.toNat) →
+        y ≠ sl → y ≠ sl + 8#64 → y ≠ sl + 16#64 → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M') :
     At p i Q ret top rest 2826 r M := by
   have h576 : 576 ≤ top.toNat := by omega
   refine ok_out hp hL hae hDA10 hDe hroom h16 hM hx2 hl hOs hsl hS.st hS.sw hS.sa hS.w0 hS.w8 hS.w16 hS.o0 hS.o8
-    hS.o16 h2 hwb fun r1 M1 lv1 e2 g0 g1 hM1 s0 s8 s16 hF1 => ?_
+    hS.o16 h2 hwb fun r1 M1 lv1 e2 g0 g1 hM1 s0 s8 s16 hF1 hK1 => ?_
   have hlv1 := ers_of_eq g0 g1
   subst hlv1
   have hF : FrEq top M M1 := fun y h1 h2 _ _ => hF1 y h1 h2
@@ -272,10 +275,23 @@ theorem ok_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     rw [ptBlk_keep h576 hF] at q1
     have hlv2 := ers_of_eq q0 q1
     subst hlv2
-    refine hk r2 M2 f2 hM2 ?_ ?_ ?_
-    · rw [hk2 _ hS.q0, s0]
-    · rw [hk2 _ hS.q8, s8]
-    · rw [hk2 _ hS.q16, s16]
+    have hl2 : ∀ b ∈ live, b ∈ ers (M.getMem (top + 18446744073709551064#64)) (ptBlk top M)
+        (ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M (r .x21)) lv) := fun b hb =>
+      mem_ers' (hl1 b hb) fun h0 e => (hpb h0).2.1 (e ▸ hb)
+    have hq : ∀ y : Word, (top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) →
+        top.toNat ≤ y.toNat ∨ ∃ b ∈ ers (M.getMem (top + 18446744073709551064#64)) (ptBlk top M)
+          (ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M (r .x21)) lv), b.Mem y.toNat := by
+      rintro y (h | ⟨b, hb, hm⟩)
+      · exact .inl h
+      · exact .inr ⟨b, hl2 b hb, hm⟩
+    refine hk r2 M2 f2 hM2 ?_ ?_ ?_ fun y hy n0 n8 n16 => ?_
+    · rw [hk2 _ (hq _ hS.q0), s0]
+    · rw [hk2 _ (hq _ hS.q8), s8]
+    · rw [hk2 _ (hq _ hS.q16), s16]
+    · refine (hk2 y hy).trans (hK1 y ?_ n0 n8 n16)
+      rcases hy with h | ⟨b, hb, hm⟩
+      · exact .inl h
+      · exact .inr ⟨b, ers_sub hb, hm⟩
 
 /-- **`Err(TableSumcheckTerminal)`** (labels 1439 to 1520): `(-1, 14)` stored to the slot, the `n` rows dropped
 (none when `n = 0`), the three frees, to the epilogue. -/
@@ -386,6 +402,9 @@ theorem cmp_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
       M'.getMem sl = M.getMem (top + 18446744073709551488#64) →
       M'.getMem (sl + 8#64) = M.getMem (top + 18446744073709551496#64) →
       M'.getMem (sl + 16#64) = M.getMem (top + 18446744073709551504#64) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ ers (M.getMem (top + 18446744073709551064#64)) (ptBlk top M)
+        (ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M (r .x21)) lv), b.Mem y.toNat) →
+        y ≠ sl → y ≠ sl + 8#64 → y ≠ sl + 16#64 → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M')
     (herr : t ≠ c → ∀ r' M', r' .x2 = top + 18446744073709551040#64 →
       Mx env Out live (tailLv top M R (r .x21) ((dAll M (R + 32#64) n).foldl List.erase lv)) τ' top ret regs m M' →

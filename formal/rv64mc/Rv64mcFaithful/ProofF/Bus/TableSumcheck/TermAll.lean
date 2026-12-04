@@ -104,6 +104,34 @@ theorem Kt.blk (hc : TmH env top Out live c) (hM' : Mx env Out live c.lv0 τ top
     · omega
   · exact h.elim
 
+/-- **A word above `top` is kept** from before the terminal's entry. -/
+theorem Kt.above (hc : TmH env top Out live c) (hM' : Mx env Out live c.lv0 τ top ret regs m M')
+    (hK : Kt env top Out c M') (hM0 : c.M0 = zM L top R z M) {y : Word} (hy : top.toNat ≤ y.toNat) :
+    M'.getMem y = M.getMem y := by
+  have hroom := hc.room
+  have hlay := env.layout
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env hM'.2.2.2.2.1
+  have t040 : (top + 18446744073709551040#64).toNat = top.toNat - 576 := toNat_neg rfl (by omega)
+  have a1 : (top + 18446744073709551400#64).toNat = top.toNat - 216 := toNat_neg rfl (by omega)
+  have a2 : (top + 18446744073709551408#64).toNat = top.toNat - 208 := toNat_neg rfl (by omega)
+  have a3 : (top + 18446744073709551392#64).toNat = top.toNat - 224 := toNat_neg rfl (by omega)
+  have e : (zM L top R z M).getMem y = M.getMem y := by
+    unfold zM
+    rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+      MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+      MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+  refine (hK y ?_).trans ((congrArg (fun M => M.getMem y) hM0).trans e)
+  intro hy'
+  rcases hy' with hy' | h
+  · rcases hy' with hs | ⟨a, b⟩
+    · rcases hs with ⟨a, b⟩ | h | ⟨a, b⟩ | ⟨a, b, -⟩
+      · omega
+      · exact h
+      · omega
+      · omega
+    · omega
+  · exact h.elim
+
 end Kt
 
 /-- **From the terminal's entry** (labels 1167 to 1520): unchecked to `Ok`; checked, the terminal over the zip
@@ -166,6 +194,9 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
       M'.getMem sl = M.getMem (top + 18446744073709551488#64) →
       M'.getMem (sl + 8#64) = M.getMem (top + 18446744073709551496#64) →
       M'.getMem (sl + 16#64) = M.getMem (top + 18446744073709551504#64) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ ers (M.getMem (top + 18446744073709551064#64)) (ptBlk top M)
+        (ers (M.getMem (top + 18446744073709551104#64)) (wtBlk top M (BitVec.ofNat 64 (16 * T))) c.lv0),
+          b.Mem y.toNat) → y ≠ sl → y ≠ sl + 8#64 → y ≠ sl + 16#64 → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M')
     (herr : ck = true → (∀ k, TOk c k) → Model.limbs (tacc c c.X.length).1 ≠ cl → ∀ r' M',
       r' .x2 = top + 18446744073709551040#64 →
@@ -184,11 +215,12 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
   have hWn := hM.2.2.2.2.1
   have cmp : ∀ (M' : MachineState) (r' : Reg → Word) (t : Word × Word), FrEq top M M' →
       (∀ y, (∃ b ∈ c.lv0, b.Mem y.toNat) → ¬ Out y → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ c.lv0, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       Mx env Out live c.lv0 (ttau c c.X.length) top ret regs m M' →
       r' .x2 = top + 18446744073709551040#64 → r' .x16 = t.1 → r' .x15 = t.2 →
       r' .x21 = BitVec.ofNat 64 (16 * T) → t = Model.limbs (tacc c c.X.length).1 → ck = true →
       (∀ k, TOk c k) → At p i Q ret top rest 2816 r' M' := by
-    intro M' r' t hF hK hM' e2 e16 e15 e21 et hct hO
+    intro M' r' t hF hK hK' hM' e2 e16 e15 e21 et hct hO
     have eD : dAll M' (R + 32#64) n = dAll M (R + 32#64) n := dAll_keep fun k hk y hy =>
       hK y (by obtain ⟨rb, h1, -, h3⟩ := hrw k hk y hy; exact ⟨rb, h1, h3⟩) (hro k hk y hy)
     refine cmp_tail hp hL hae hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hDe hroomDe h16 hM' hx2 hl hOs
@@ -198,13 +230,18 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
       (by rw [eD]; exact hDl) (fun k hk y hy => by rw [eD]; exact hrw k hk y hy) hsr e2 e16 e15
       ((hF.at h576 (c := 18446744073709551056#64) (k := 560) rfl).trans m10)
       ((hF.at h576 (c := 18446744073709551048#64) (k := 568) rfl).trans m8) (by rw [eD, e21]; exact hB.keep h576 hF)
-      (fun he r2 M2 f2 hM2 s0 s8 s16 => ?_) (fun he r2 M2 f2 hM2 s0 s8 => ?_)
+      (fun he r2 M2 f2 hM2 s0 s8 s16 hK2 => ?_) (fun he r2 M2 f2 hM2 s0 s8 => ?_)
     · rw [hF.at h576 (c := 18446744073709551064#64) (k := 552) rfl,
-        hF.at h576 (c := 18446744073709551104#64) (k := 512) rfl, ptBlk_keep h576 hF, wtBlk_keep h576 hF, e21] at hM2
+        hF.at h576 (c := 18446744073709551104#64) (k := 512) rfl, ptBlk_keep h576 hF, wtBlk_keep h576 hF,
+        e21] at hM2 hK2
       rw [hF.at h576 (c := 18446744073709551488#64) (k := 128) rfl] at s0
       rw [hF.at h576 (c := 18446744073709551496#64) (k := 120) rfl] at s8
       rw [hF.at h576 (c := 18446744073709551504#64) (k := 112) rfl] at s16
-      exact hok (.inr ⟨hO, et.symm.trans he⟩) r2 M2 f2 hM2 s0 s8 s16
+      refine hok (.inr ⟨hO, et.symm.trans he⟩) r2 M2 f2 hM2 s0 s8 s16 fun y hy n0 n8 n16 => ?_
+      refine (hK2 y hy n0 n8 n16).trans (hK' y ?_)
+      rcases hy with h | ⟨b, hb, hm⟩
+      · exact .inl h
+      · exact .inr ⟨b, ers_sub (ers_sub hb), hm⟩
     · rw [tailLv_keep h576 hF, eD, e21] at hM2
       exact herr hct hO (fun h => he (et.trans h)) r2 M2 f2 hM2 s0 s8
   have a1 : (top + 18446744073709551400#64).toNat = top.toNat - 216 := toNat_neg rfl (by omega)
@@ -219,7 +256,8 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     · exact fun h => ⟨(hB.pb h).1, (hB.pb h).2.1, (hB.pb h).2.2.2.2⟩
     · exact hok (.inl hcf)
   · have h0 : c.X.length = 0 := by omega
-    refine cmp M r' (0#64, 0#64) (fun _ _ _ _ _ => rfl) (fun _ _ _ => rfl) (hM.tau hτ0) e2 e16 e15 e21 ?_ hct
+    refine cmp M r' (0#64, 0#64) (fun _ _ _ _ _ => rfl) (fun _ _ _ => rfl) (fun _ _ => rfl) (hM.tau hτ0) e2 e16 e15
+      e21 ?_ hct
       fun k h => absurd h (by omega)
     rw [h0]
     exact limbs_zero.symm
@@ -232,7 +270,9 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     exact tm_loop hp hL hae hDA7 hDA8 hDA9 hF hH hC hD hDe hE hCl hroomC hroomD hroomDe hroomE hroomCl hc hx2
       hstopC hstopA hstopE hstopD
       (fun r3 M3 f2 f16 f15 f21 hM3 hK3 hO => cmp M3 r3 _ (Kt.frEq hc hM3 hK3 hM0)
-        (fun y hy _ => Kt.blk hc hM3 hK3 hM0 hy) hM3 f2 f16 f15 (f21.trans hA30) rfl hct hO)
+        (fun y hy _ => Kt.blk hc hM3 hK3 hM0 hy)
+        (fun y hy => hy.elim (Kt.above hc hM3 hK3 hM0) (Kt.blk hc hM3 hK3 hM0)) hM3 f2 f16 f15
+        (f21.trans hA30) rfl hct hO)
       (c.X.length - 1) 0 (by omega) (fun _ h => absurd h (by omega)) r' _ hT0
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.term_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
