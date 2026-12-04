@@ -620,7 +620,7 @@ def fn_thms(thms, ns='LeanVM.Guest'):
     out = []
     for t in thms:
         if isinstance(t, str):
-            # a command of its own (`Bridge/ChkLit.lean`'s `alloc_chk%`)
+            # a command of its own (`Bridge/ChkLit.lean`'s `bridge_chk%`)
             out.append(t); continue
         k, name, stmt, prf = t
         if prf.startswith(':= '):

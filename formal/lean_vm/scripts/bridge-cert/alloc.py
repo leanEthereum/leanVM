@@ -1,7 +1,9 @@
 """The allocation hints' check of every compiled function (`LeanVM/Guest/Bridge/AllocChk/*.lean`).
 
 Per module of alignment checks `align.py` writes, each function's `Bridge.allocChk` over its alignment context,
-plumbing, body, code and advice, by `decide +kernel`; per link module of `Guest/Checked`, each function's
+plumbing, body, code and advice, by `decide +kernel`, a window's in modules of their own, and the others' with
+their witness and computed hints' checks (`wit.py`, `pair.py`) in one declaration (`Bridge/ChkLit.lean`'s
+`bridge_chk%`); per link module of `Guest/Checked`, each function's
 `Bridge.AllocJ` (`Bridge.allocJ_of`, reusing the `Checked` and `ProgAl` link equations); and the assembly over every
 function (`AllocChk/All.lean`). The check is mirrored here (`chk`), so that a function failing it fails here, naming
 why. `checks.py` writes them, a hash pack's and a link module's checks in one module with the other checks'
@@ -525,9 +527,7 @@ def gen():
         by_mod.setdefault(ctxs[k][2], []).append((j, k))
     for cm, jks in sorted(by_mod.items()):
         mod = check_module(cm)
-        okp = os.path.join(data.LEAN_VM, *[x.strip('«»') for x in cm.split('.')]) + '.lean'
-        win = cm.endswith('».Ok') and 'theorem alignCtxEq' in open(okp, encoding='utf-8').read()
-        prf = 'rw [alignCtxEq]\n  decide +kernel' if win else 'decide +kernel'
+        win = pair.windowed(cm)
         # the glue naming the functions' advice and their callees' indices
         imps = sorted(set(pair.pack_imports(cm)) | {align.glue_a(x) for j, k in jks for x in [k] + [lk[c][0] for c in frd[j][0]]})
 
@@ -558,13 +558,14 @@ def gen():
                 return [(k, 'allocOk',
                          f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
                          'rw [alignCtxEq]\napply Bridge.allocRest_of_K\ndecide +kernel')]
-            # the four checks in one command (`Bridge/ChkLit.lean`)
-            return ['alloc_chk%% «%s» [%s]\n' % (k, ', '.join('«%s»' % lk[c][0] for c in frd[j][0]))]
+            # the four checks with the witness and computed hints' in one command (`Bridge/ChkLit.lean`)
+            return ['bridge_chk%% «%s» [%s] (%s)%s\n' % (k, ', '.join('«%s»' % lk[c][0] for c in frd[j][0]), ctxs[k][0],
+                                                     ' fast' if pair.by_trie(k, cores, bund) else '')]
         body = data.fn_thms([t for j, k in jks for t in thm1(j, k)])
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
             + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
-            + ('' if win else 'public import LeanVM.Guest.Bridge.CalRows\npublic import LeanVM.Guest.Bridge.ChkLit\n')
+            + ('' if win else 'public import LeanVM.Guest.Bridge.FnChk\npublic import LeanVM.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
             + '\n' + body.rstrip('\n') + '\n')
@@ -599,7 +600,7 @@ def gen():
     for p in glob.glob(os.path.join(data.ROOT, 'Checked', 'Link*.lean')):
         fsq |= set(int(x) for x in re.findall(r'^kernel_rfl fsEq(\d+) ', open(p, encoding='utf-8').read(), re.M))
     for lmod, js in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.AllocLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
+        imps = {'LeanVM.Guest.Bridge.AllocLink', 'LeanVM.Guest.Bridge.FnChkLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
         imps |= {check_module(ctxs[lk[j][0]][2]) for j in js}
         imps |= {shape_mods[lk[j][0]] for j in js if lk[j][0] in shape_mods}
         imps |= {body_mods[lk[j][0]] for j in js if lk[j][0] in body_mods}
@@ -612,11 +613,12 @@ def gen():
             if j not in fsq:
                 body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fe = f'fsEq{j}'
-            body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
-                        f'Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».frOk\n')
-            body.append(f'theorem aok{j} : Bridge.AllocJ {j} := Bridge.allocJ_of Checked.code{j} Checked.core{j} '
-                        f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».allocShapeOk Fn.«{k}».curBodyOk '
-                        f'Fn.«{k}».allocOk\n')
+            sfx = '' if pair.windowed(ctxs[k][2]) else '_fnChk'
+            body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of{sfx} Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
+                        f'Bridge.ProgAl.tab{j} rfl {fe} {pair.link_facts(k, ctxs[k][2], ["frOk"])}\n')
+            body.append(f'theorem aok{j} : Bridge.AllocJ {j} := Bridge.allocJ_of{sfx} Checked.code{j} Checked.core{j} '
+                        f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} '
+                        f'{pair.link_facts(k, ctxs[k][2], ["allocShapeOk", "curBodyOk", "allocOk"])}\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.AllocChk.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the allocation hints' check over their alignment's context.")
