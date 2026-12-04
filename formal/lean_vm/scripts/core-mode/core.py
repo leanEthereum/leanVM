@@ -392,6 +392,15 @@ def res_count(k, po):
 
 
 DK = '(by decide +kernel)'
+# the route's checks the kernel decides on their copies (`CoreMode/FrameFast.lean`'s `kernel_copy`)
+KC_ROOTS = ('codeOkK', 'callsBK', 'callsBLK', 'ownOk', 'retVOk', 'bodyCoreK', 'shapeRestK', 'nzrOkK', 'faRetK',
+            'loopCodeK')
+
+
+def dk(stmt):
+    """`DK` for a statement, its route checks rewritten to their copies first (`kc_eq`)."""
+    rs = [r for r in KC_ROOTS if re.search(r'CoreMode\.%s(?![\w\'])' % r, stmt)]
+    return f'(by rw [{", ".join(f"← CoreMode.{r}.kc_eq" for r in rs)}]; decide +kernel)' if rs else DK
 # a number equal to, or a bound of, the code's length: its chunks' lengths summed by the recursor (`CoreMode/LenFlat.lean`)
 LEN = '(CoreMode.eq_lenFlat (by decide +kernel))'
 LEN_LE = '(CoreMode.le_lenFlat (by decide +kernel))'
@@ -455,6 +464,8 @@ def thm(k, name, stmt, prf=DK):
     instance a field a line (`inst`)."""
     if '\n  { ' in prf:
         prf = inst(prf)
+    if prf == DK:
+        prf = dk(stmt)
     return f'theorem Fn.«{k}».{name} : {stmt} := {prf}\n'
 
 
@@ -479,7 +490,7 @@ def merged(k, parts, name='core_all'):
             if c in first:
                 out += thm(k, nm, f'{st} = true', w % first[c])
             elif c == st or sum(1 for p in parts if p[2] == c) == 1:
-                out += thm(k, nm, f'{st} = true', w % DK)
+                out += thm(k, nm, f'{st} = true', w % dk(c))
                 first[c] = nm if c == st else None
             else:
                 out += thm(k, nm + 'K', f'{c} = true') + thm(k, nm, f'{st} = true', w % (nm + 'K'))
@@ -516,8 +527,8 @@ def code_checks(k):
     shape = 'CoreMode.shapeOk_of core_body core_tgt core_rest'
     if k not in BIG and not long_body(k):
         return '', parts, {'core_shape': shape}
-    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true', f'CoreMode.bodyCore_of_K {DK}') +
-           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true', f'CoreMode.shapeRest_of_K {DK}') +
+    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true', f"CoreMode.bodyCore_of_K {dk('CoreMode.bodyCoreK')}") +
+           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true', f"CoreMode.shapeRest_of_K {dk('CoreMode.shapeRestK')}") +
            thm(k, 'core_code', f'{ck} = true') +
            ''.join(thm(k, nm, f'{st} = true', w % 'core_code') for nm, st, _, w in parts[2:]))
     return out + thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true', shape), [], {}
@@ -669,7 +680,7 @@ def cfun_lc(k, j, frame):
                 thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
                     'cfun.gl = true') +
                 thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true',
-                    f'CoreMode.loopCodeC_of_K {DK}') + LONG[k][3] + loop_long(k, j, frame))
+                    f"CoreMode.loopCodeC_of_K {dk('CoreMode.loopCodeK')}") + LONG[k][3] + loop_long(k, j, frame))
     # the checks the frame interface reads, by field: a `big` helper's in place (each its own evaluation), else in
     # `merged`'s one
     ck = CODE_K.format('false')
@@ -695,7 +706,7 @@ def cfun_lc(k, j, frame):
         parts += [tuple(f[1:]) for f in fields]
     # an in-place check read back through its walk's lemma states what it evaluates (`show`); the code's walk, which
     # two fields read, once (`loop_codeK`)
-    fld = {f[0]: ((DK if len(f) == 3 else f[4] % ('loop_codeK' if f[3] == ck else f'(show {f[3]} = true from {DK})'))
+    fld = {f[0]: ((DK if len(f) == 3 else f[4] % ('loop_codeK' if f[3] == ck else f'(show {f[3]} = true from {dk(f[3])})'))
                   if inplace else f[1]) for f in fields}
     codek = thm(k, 'loop_codeK', f'{ck} = true') if inplace else ''
     m, refs = merged(k, parts, 'loop_all')

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.CoreMode.FrameFast
 
-  The frame walk's and the pairing's checks as the kernel evaluates them in fewer steps (`kernel_copy`), each equal to its original.
+  The frame walk's, the pairing's and the core route's checks as the kernel evaluates them in fewer steps
+  (`kernel_copy`), each equal to its original.
 -/
 
 module
@@ -10,23 +11,32 @@ public import LeanVM.Guest.CoreMode.FrameK
 public import LeanVM.Guest.CoreMode.PairDefs
 public import LeanVM.Guest.CheckFast
 public import LeanVM.Guest.ListK
+public import LeanVM.Guest.CoreMode.CodeK
+public import LeanVM.Guest.CoreMode.CallsK
+public import LeanVM.Guest.CoreMode.NzrNil
+public import LeanVM.Guest.CoreMode.HeapLocFast
 meta import LeanVM.Guest.KernelCopy
 
 /-!
-# The frame walk's and the pairing's checks, for the kernel
+# The frame walk's, the pairing's and the core route's checks, for the kernel
 
-The frame modules decide `FK.frameOkK` and `FK.frameWinK`, and the pairing modules the pairing's pass `pairGoK`, on
-their copies (`kernel_copy`, `LeanVM.Guest.KernelCopy`): the projection functions as projections, the `casesOn`s and
+The frame modules decide `FK.frameOkK` and `FK.frameWinK`, the pairing modules the pairing's pass `pairGoK`, and the
+core route's modules (`core.py`) their functions' checks (`codeOkK`, `callsBK`, `ownOk`, …) on their copies (`kernel_copy`, `LeanVM.Guest.KernelCopy`): the projection functions as projections, the `casesOn`s and
 matchers as their recursors, the result beta-reduced. Each check's copy is equal to it (`frameOkK.kc_eq`, …). One
-`kernel_copy` makes them all, so that the helpers they share are copied once.
+`kernel_copy` makes them all, so that the helpers they share are copied once; those the heap items' copies
+already hold are theirs (`HeapLocFast.lean`).
 -/
 
 namespace LeanVM.Guest.CoreMode.FK
 
 @[expose] public section
 
-kernel_copy frameOkK frameWinK pairGoK within LeanVM.Guest.CoreMode
+kernel_copy frameOkK frameWinK pairGoK codeOkK callsBK callsBLK ownOk retVOk bodyCoreK shapeRestK nzrOkK faRetK loopCodeK
+    within LeanVM.Guest.CoreMode
+  keep instDecidableEqCRun instDecidableEqCCell CIdx.ctorIdx CRes.ctorIdx stmtsAll armsAll subAll allTopK
   replace Check.setF.kc_eq ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq
+    CCell.beq.kc_eq atomDst.kc_eq basesBeq.kc_eq destStack.kc_eq findRead.kc_eq
+    gargsOf.kc_eq hintHeap.kc_eq keyOk.kc_eq keysT.kc_eq powOf.kc_eq vnum.kc_eq
 
 end
 
