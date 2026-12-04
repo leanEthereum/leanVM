@@ -10,7 +10,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.AtT
 public import LeanVM.Guest.B1.Da.PaddingAt
 public import LeanVM.Guest.B1.Da.PureAt
 public import LeanVM.Guest.Budget.Bounded
@@ -20,6 +19,8 @@ public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_padding»
+public import LeanVM.Guest.B1.Main.NodeHonestAt
+public import LeanVM.Guest.B1.Da.AtBase
 
 /-!
 # Bounded helpers
@@ -31,6 +32,33 @@ run's phantom frame). `DvStaticB fs SB SK`: the static bounds `da_verify`'s comp
 which a run charges once (`iterK fs SK g` per iteration and `fs g`). `padding_completeAtB`:
 `da_padding` complete within its frame.
 -/
+
+/-!
+# Helpers for honest shapes
+
+`relAtInT_dmono`: as `relAtIn_dmono`.
+-/
+
+namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.Budget (NodeHonest)
+open LeanVM.Guest.B1 (CompleteAtDT)
+open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+theorem relAtInT_dmono {rd : Reader} {R D D' : ℕ → Prop} {fp n : ℕ} {f : FnId}
+    {args rets : List E} {T : Tree → Prop}
+    (h : RelAtInT coreProgram fs cert rd R D fp n f args rets T) (hD : ∀ i, D' i → D i) :
+    RelAtInT coreProgram fs cert rd R D' fp n f args rets T :=
+  let ⟨t, ⟨hn, hv, hb, hp, ht, hl, hd⟩, hT⟩ := h
+  ⟨t, ⟨hn, hv, hb, hp, ht, hl, fun i hi => hd i (hD i hi)⟩, hT⟩
+
+end
+end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 

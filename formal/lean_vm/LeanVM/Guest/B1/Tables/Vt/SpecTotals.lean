@@ -13,10 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.FormsVal
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie0
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie1
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie2
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie3
-public import LeanVM.Guest.B1.Tables.Vt.FormsTie4
 public import LeanVM.Guest.B1.Tables.Vt.FormsTie5
 
 /-!
@@ -29,6 +26,28 @@ blocks with the guest's selectors, the blocks of table `t` sum to `vtSideVal` of
 terms, by the kernel-checked tie of the flushes and the baked terms (`vtTie00` to
 `vtTie15`, `Vt/FormsTie*.lean`).
 -/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC)
+
+@[expose] public section
+
+theorem vtTie04 : vtTieCheck (refSideC 4 .push) vtBTerms04 = true := by decide +kernel
+
+theorem vtTie14 : vtTieCheck (refSideC 4 .pull) vtBTerms14 = true := by decide +kernel
+
+theorem vtTie02 : vtTieCheck (refSideC 2 .push) vtBTerms02 = true := by decide +kernel
+
+theorem vtTie12 : vtTieCheck (refSideC 2 .pull) vtBTerms12 = true := by decide +kernel
+
+theorem vtTie01 : vtTieCheck (refSideC 1 .push) vtBTerms01 = true := by decide +kernel
+
+theorem vtTie11 : vtTieCheck (refSideC 1 .pull) vtBTerms11 = true := by decide +kernel
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 

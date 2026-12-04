@@ -8,15 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.OffCChk
 public import LeanVM.Guest.B1.Da.OffLoopsComplete
 public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.KidsMap
 public import LeanVM.Guest.B1.Da.AtTB
 public import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_column_offsets»
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Da.OffsetsChk
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Tables.FlatAt
 
 /-!
 # `da_column_offsets`, placed
@@ -28,6 +30,124 @@ find the zeros and the steps. `off_completeAtB`: complete, placed, within its fr
 and `offKB fs SK`, its loops' `2^b` iterations each and their runs' phantom frames, returning
 the offsets (`offOut`).
 -/
+
+namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Digest
+
+@[expose] public section
+
+/-- A statement's atom. -/
+def atomOfS : Stmt → Option Atom
+  | .atom a => some a
+  | _ => none
+
+/-- `da_column_offsets`' atoms. -/
+def offAtoms : List Atom := offP.filterMap atomOfS
+
+/-- Its stores: the seven zeros, then each bit's steps. -/
+def offStores : List Atom :=
+  (List.range 7).map (fun j => .load (.n ((val% «da_column_offsets» "s1.u0.s0#0") + j)) (.n (val% «da_column_offsets» "offsets")) j) ++
+    (List.range 7).flatMap fun b => (List.range 7).map fun j =>
+      .load (.n (offB b + 1 + 3 * j + 2)) (.n (offB b)) j
+
+/-- A load of one of its three shapes: a zero into `offsets[j]`, `zs[j]` for a bit's step, a
+step into `steps[j]`. -/
+def isOffLoad (d p : V) (off : ℕ) : Bool :=
+  decide (off < 7) && ((decide (p = .n (val% «da_column_offsets» "offsets")) && decide (d = .n (2 + off))) ||
+    (decide (p = .n (val% «da_column_offsets» "zs")) && (List.range 7).any fun b => decide (d = .n (offB b + 1 + 3 * off))) ||
+    (List.range 7).any fun b => decide (p = .n (offB b)) && decide (d = .n (offB b + 1 + 3 * off + 2)))
+
+/-- Bit `b`'s loop call. -/
+def offCallS (b : ℕ) : Stmt :=
+  .callIf (.n (offB b + 24)) (offLoopName b) [.n (offB b + 25), .n (offB b + 26), .n (val% «da_column_offsets» "offsets"), .n (offB b)]
+
+/-- A statement of `da_column_offsets`: an atom or a loop's call. -/
+def isOffStmt : Stmt → Bool
+  | .atom _ => true
+  | s => (List.range 7).any fun b => stmtsEqb [s] [offCallS b]
+
+/-- Its `HeapBuf`s. -/
+def offAllocs : List (V × (ℕ ⊕ V)) := (.n (val% «da_column_offsets» "offsets"), .inl 896) :: (List.range 7).map fun b => (.n (offB b), .inl 7)
+
+/-- Its calls. -/
+def offCalls : List (Option V × FnId × List V × List V) := (List.range 7).map fun b =>
+  (some (.n (offB b + 24)), offLoopName b, [.n (offB b + 25), .n (offB b + 26), .n (val% «da_column_offsets» "offsets"), .n (offB b)], [])
+
+/-- **`da_column_offsets`, evaluated.** -/
+def offCOk : Bool :=
+  (chk 1 offP).isSome && atomsEqb (storesOf 1 offP) offStores &&
+  offAtoms.all (fun a => !needsSide a || (atomLoad? a).isSome) &&
+  offAtoms.all (fun a => match a with | .load d p off => isOffLoad d p off | _ => true) &&
+  offP.all isOffStmt && offP.all Core.Stmt.flat && decide (offP.filterMap Stmt.addrS = []) &&
+  decide (offP.filterMap Stmt.allocSz = offAllocs) && decide (offP.filterMap Main.Stmt.callS = offCalls) &&
+  offP.all B1.noLoadIte
+
+theorem off_cok : offCOk = true := by decide +kernel
+
+end
+end LeanVM.Guest.B1.Da
+
+/-!
+# Callees over a list
+
+`kidsDTB_map`: callees `kf i`, `i ∈ l`, each entered and complete within `B i` by a tree of `True`.
+`kidsBoundL_map`: their bound is `Σ B i`. `callsMatch_map`: their frames match calls `cf i` whose
+arguments are theirs and whose results are none.
+-/
+
+namespace LeanVM.Guest.B1.Da
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1 (CompleteAtDTB KidsDTB kidsBoundL Kid CallsMatch OutsOk RegionsOk Returns)
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {ι : Type}
+
+theorem kidsDTB_map {κ : ℕ} (kf : ι → Kid) (B : ι → ℕ) :
+    ∀ l : List ι, (∀ i ∈ l, (kf i).taken = true →
+      CompleteAtDTB fs cert κ (kf i).f (kf i).Lin (kf i).args (kf i).Out (fun _ => True) (B i)) →
+      KidsDTB fs cert κ (l.map kf) (l.map fun _ => fun _ => True) (l.map B)
+  | [], _ => trivial
+  | i :: l, h => ⟨h i List.mem_cons_self, kidsDTB_map kf B l fun j hj => h j (List.mem_cons_of_mem _ hj)⟩
+
+theorem kidsBoundL_map (kf : ι → Kid) (B : ι → ℕ) :
+    ∀ l : List ι, (∀ i ∈ l, (kf i).taken = true) → kidsBoundL fs (l.map kf) (l.map B) = (l.map B).sum
+  | [], _ => rfl
+  | i :: l, h => by
+    simp only [List.map_cons, kidsBoundL, h i List.mem_cons_self, ↓reduceIte, List.headD_cons,
+      List.tail_cons, List.sum_cons]
+    rw [kidsBoundL_map kf B l fun j hj => h j (List.mem_cons_of_mem _ hj)]
+
+theorem callsMatch_map {σ : Val} (cf : ι → Call) (kf : ι → Kid) :
+    ∀ (l : List ι) (outs : List (List E × Layout)), outs.length = l.length →
+      OutsOk (l.map kf) outs →
+      (∀ i ∈ l, (cf i).f = (kf i).f ∧ (cf i).taken = (kf i).taken ∧ (kf i).Out = Returns [] ∧
+        (cf i).rets = [] ∧ ((kf i).taken = true → (cf i).args.map σ = (kf i).args)) →
+      CallsMatch σ (l.map cf) (l.map kf) outs
+  | [], [], _, _, _ => trivial
+  | i :: l, o :: os, hlen, ⟨ho, hos⟩, h => by
+    obtain ⟨h1, h2, h3, h4, h5⟩ := h i List.mem_cons_self
+    refine ⟨h1, h2, fun ht => ⟨h5 ht, ?_⟩, callsMatch_map cf kf l os (by simpa using hlen) hos
+      fun j hj => h j (List.mem_cons_of_mem _ hj)⟩
+    have := ho ht
+    rw [h3] at this
+    rw [h4, this.1]
+    rfl
+  | [], _ :: _, hlen, _, _ => by simp at hlen
+  | _ :: _, [], hlen, _, _ => by simp at hlen
+
+theorem outsOk_length (kf : ι → Kid) : ∀ (l : List ι) (outs : List (List E × Layout)),
+    OutsOk (l.map kf) outs → outs.length = l.length
+  | [], [], _ => rfl
+  | _ :: l, _ :: os, ⟨_, h⟩ => by simp [outsOk_length kf l os h]
+  | [], _ :: _, h => h.elim
+  | _ :: _, [], h => h.elim
+
+end
+end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
