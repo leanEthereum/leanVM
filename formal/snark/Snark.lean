@@ -44,13 +44,10 @@ with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (
   sound with WHIR's extractor, any scheme ready for WHIR's compiler has its extractor agree with
   WHIR's on good runs, and so the SNARK's argument is knowledge sound for any extractor of a cut
   that returns a witness where the scheme's does.
-* `Snark.bcsBatchKnowledgeSound_holds` and `Snark.snarkArgumentBatchKnowledgeSound_holds`
-  (`Snark/Compiler/Bcs/Batch.lean`): both arguments are batch knowledge sound, an adversary
-  outputting many proofs against one permutation and paying for their verification, at the single
-  proof's bound at the calls of the adversary and its verifications; generically, any
-  knowledge-soundness bound for a straight-line extractor is a batch one
-  (`Snark.Argument.batchKnowledgeSound_of_knowledgeSound`), at `Q + k·V·2^30` calls for an
-  adversary of `Q` calls of its own and at most `k` pairs
+* `Snark.Argument.batchKnowledgeSound_of_knowledgeSound` (`Snark/Compiler/Bcs/Batch.lean`): any
+  knowledge-soundness bound of an argument for a straight-line extractor is a batch one, an
+  adversary outputting many proofs against one permutation and paying for their verification, at
+  `Q + k·V·2^30` calls for an adversary of `Q` calls of its own and at most `k` pairs
   (`Snark.Argument.BatchKnowledgeSound.le_of_pairs`).
 
 The two-oracle random-oracle model the proofs pass
@@ -140,14 +137,6 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 #guard_msgs in
 #print axioms Snark.snarkArgumentKnowledgeSound_holds
 
-/-- info: 'Snark.bcsBatchKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Snark.bcsBatchKnowledgeSound_holds
-
-/-- info: 'Snark.snarkArgumentBatchKnowledgeSound_holds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Snark.snarkArgumentBatchKnowledgeSound_holds
-
 /-- info: 'Snark.Argument.batchKnowledgeSound_of_knowledgeSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Snark.Argument.batchKnowledgeSound_of_knowledgeSound
@@ -169,8 +158,6 @@ theorem Snark.theorems_hold : Snark.Statement.Theorems where
   snarkIopKnowledgeSound := Snark.snarkIopKnowledgeSound_holds
   snarkIopAgrees := Snark.snarkIopAgrees_holds
   snarkArgumentKnowledgeSound := Snark.snarkArgumentKnowledgeSound_holds
-  bcsBatchKnowledgeSound := Snark.bcsBatchKnowledgeSound_holds
-  snarkArgumentBatchKnowledgeSound := Snark.snarkArgumentBatchKnowledgeSound_holds
 
 /-- info: 'Snark.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

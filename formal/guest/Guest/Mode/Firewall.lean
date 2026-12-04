@@ -21,7 +21,7 @@ open Lean Elab Command in
     `Common, `Iop, `Zkvm.Statement.LeanVm, `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs,
     `LeanDa.Statement.LeanDa, `Zkvm.Statement.CostMachine, `Cost, `Guest.Statement.Theorems,
     `Guest.Statement.Corollaries,
-    `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Pcs.Statement.Theorems]
+    `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Zkvm.Statement.Corollaries, `Pcs.Statement.Theorems]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
       m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&

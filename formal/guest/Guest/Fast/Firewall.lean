@@ -28,7 +28,7 @@ open Lean Elab Command in
     `Guest.Functions.VerifySub, `Guest.Functions.Main.SoundV, `Guest.Functions.Main.Interface,
     `Zkvm.Cost, `Guest.Cost, `Guest.End, `Guest.EndFinal, `Guest.Statement.Theorems,
     `Guest.Statement.Corollaries,
-    `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Pcs.Statement.Theorems,
+    `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Zkvm.Statement.Corollaries, `Pcs.Statement.Theorems,
     `LeanXmss.Statement.Theorems, `Sphincs.Statement.Theorems, `LeanDa.Statement.Theorems]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
     forbidden.any (·.isPrefixOf m) || ((`Cost).isPrefixOf m && !(`Cost.Statement).isPrefixOf m)

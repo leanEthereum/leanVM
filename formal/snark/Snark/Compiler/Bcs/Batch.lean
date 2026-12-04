@@ -2,9 +2,8 @@
   Snark.Compiler.Bcs.Batch
 
   Batch knowledge soundness (`Snark/Statement/Compiler/BcsBatch.lean`) from knowledge soundness,
-  at the same bound, for any argument and extractor; the BCS transformation's and the SNARK's
-  batch theorems as its instances; the permutation calls of a batch adversary with its
-  verifications.
+  at the same bound, for any argument and extractor; the permutation calls of a batch adversary
+  with its verifications.
 -/
 
 module
@@ -31,9 +30,6 @@ The batch adversary pays for its verifications, so the bound is at their calls t
 `Argument.queryCostAtMost_batchRun` counts `Q + k·V·2^30` for an adversary of `Q` calls of its own
 and at most `k` pairs (`Argument.queryCostAtMost_verifier`), and
 `Argument.BatchKnowledgeSound.le_of_pairs` is the bound at that count.
-
-`bcsBatchKnowledgeSound_holds` and `snarkArgumentBatchKnowledgeSound_holds` are the instances at
-`bcsKnowledgeSound_holds` and `snarkArgumentKnowledgeSound_holds`.
 -/
 
 namespace Snark
@@ -398,20 +394,6 @@ theorem BatchKnowledgeSound.le_of_pairs {W : A.Statement → Type}
   h adversary _ (A.queryCostAtMost_batchRun hσ hres hA hk)
 
 end Argument
-
-/-! ## The instances -/
-
-/-- **The BCS transformation is batch knowledge sound**: `BcsBatchKnowledgeSound`. -/
-theorem bcsBatchKnowledgeSound_holds : BcsBatchKnowledgeSound := by
-  intro X W I σ K ε εmax δ E height n hσ hKS hε hK hres
-  exact (I.argument σ).batchKnowledgeSound_of_knowledgeSound
-    (bcsKnowledgeSound_holds I σ K ε εmax δ E height n hσ hKS hε hK hres)
-
-/-- **The SNARK's argument is batch knowledge sound**: `SnarkArgumentBatchKnowledgeSound`. -/
-theorem snarkArgumentBatchKnowledgeSound_holds : SnarkArgumentBatchKnowledgeSound := by
-  intro S C dec D cut extract ε δ height n hC hε hS hro hσ hres hprog hfq hext
-  exact (S.argument C).batchKnowledgeSound_of_knowledgeSound
-    (snarkArgumentKnowledgeSound_holds S C dec cut extract ε δ height n hC hε hS hro hσ hres hprog hfq hext)
 
 end
 

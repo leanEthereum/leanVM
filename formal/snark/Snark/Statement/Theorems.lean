@@ -5,12 +5,11 @@ public import Snark.Statement.Compiler.Whir
 public import Snark.Statement.Compiler.CompiledIop
 public import Snark.Statement.Compiler.Bcs
 public import Snark.Statement.Compiler.SnarkIop
-public import Snark.Statement.Compiler.BcsBatch
 
 /-!
 # The theorems of `snark`
 
-The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the polynomial commitment scheme (`Compiler/Iop.lean`, `Iop.Statement.Interface.PolyCommitment`), in WHIR's round-by-round terms (`Compiler/Whir.lean`, `Compiler/CompiledIop.lean`); the BCS transformation of an IOP (`Compiler/Bcs.lean`); the SNARK of a polynomial IOP as such an IOP (`Compiler/SnarkIop.lean`); and the batch knowledge soundness of both arguments (`Compiler/BcsBatch.lean`). They are the compiled IOP and the BCS argument of the theorem chain (`formal/README.md`). `snark/Snark.lean` proves `Theorems` (`Snark.theorems_hold`) with Lean's three axioms.
+The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the polynomial commitment scheme (`Compiler/Iop.lean`, `Iop.Statement.Interface.PolyCommitment`), in WHIR's round-by-round terms (`Compiler/Whir.lean`, `Compiler/CompiledIop.lean`); the BCS transformation of an IOP (`Compiler/Bcs.lean`); and the SNARK of a polynomial IOP as such an IOP (`Compiler/SnarkIop.lean`). They are the compiled IOP and the BCS argument of the theorem chain (`formal/README.md`). `snark/Snark.lean` proves `Theorems` (`Snark.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section
@@ -58,14 +57,6 @@ structure Theorems : Prop where
   /-- The SNARK's argument is knowledge sound for an extractor of its cut that returns a witness
   where the scheme's extractor does, at `fsKnowledgeError ε δ n` (`Compiler/SnarkIop.lean`). -/
   snarkArgumentKnowledgeSound : Snark.SnarkArgumentKnowledgeSound
-  /-- The BCS transformation is batch knowledge sound for the paper's extractor, at the single
-  proof's bound at the permutation calls of the adversary and its verifications
-  (`Compiler/BcsBatch.lean`). -/
-  bcsBatchKnowledgeSound : Snark.BcsBatchKnowledgeSound
-  /-- The SNARK's argument is batch knowledge sound for an extractor of its cut that returns a
-  witness where the scheme's extractor does, at the single proof's bound at the permutation calls of
-  the adversary and its verifications (`Compiler/BcsBatch.lean`). -/
-  snarkArgumentBatchKnowledgeSound : Snark.SnarkArgumentBatchKnowledgeSound
 
 end Snark.Statement
 

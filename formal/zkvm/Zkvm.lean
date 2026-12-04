@@ -1,6 +1,8 @@
 module
 
 public import Zkvm.Statement.Theorems
+public import Zkvm.Statement.Corollaries
+public import Zkvm.Corollaries
 public import Zkvm.EndToEnd.KnowledgeSoundness
 public import Zkvm.EndToEnd.Instance
 public import Zkvm.EndToEnd.LeanVM
@@ -24,7 +26,13 @@ public section
 
 `Zkvm.theorems_hold` (at the end) proves `Zkvm.Statement.Theorems` (`Zkvm/Statement/Theorems.lean`)
 for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with no hypothesis (the
-`example` after it pins the statement):
+`example` after it pins the statement), and `Zkvm.corollaries_hold` the corollaries
+(`Zkvm.Statement.Corollaries`, `Zkvm/Statement/Corollaries.lean`) from its fields alone
+(`Zkvm.corollaries_of_theorems`, `Zkvm/Corollaries.lean`): batch knowledge soundness at the same
+bound, for many statements and proofs against one permutation, the bound at the calls of the
+adversary and the verifications together (`LeanVM.batchKnowledgeSoundness_of_knowledgeSoundness`,
+`LeanVM.batchKnowledgeSoundness_pairs`, `Zkvm/EndToEnd/BatchSoundness.lean`): one error term for a
+recursion tree, not one per node. The end theorems:
 
 * `LeanVM.knowledgeSoundness_holds : KnowledgeSoundness transcriptExtractor`
   (`Zkvm/EndToEnd/KnowledgeSoundness.lean`): the verifier, knowledge sound for the straight-line
@@ -33,10 +41,6 @@ for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with 
   `knowledgeSoundnessBound` is at most `2^-4`, respectively below `1/2`
   (`LeanVM.knowledgeSoundnessBound_le`, `LeanVM.knowledgeSoundnessBound_lt_half`,
   `Zkvm/EndToEnd/SecurityLevel.lean`);
-* batch knowledge soundness at the same bound, for many statements and proofs against one
-  permutation, the bound at the calls of the adversary and the verifications together
-  (`LeanVM.batchKnowledgeSoundness_of_knowledgeSoundness`, `LeanVM.batchKnowledgeSoundness_pairs`,
-  `Zkvm/EndToEnd/BatchSoundness.lean`): one error term for a recursion tree, not one per node;
 * `LeanVM.completeness_holds : Completeness` (`Zkvm/EndToEnd/Instance.lean`): every honest prover,
   a script the verifier program accepts against every choice of challenges, compiled by the
   Fiat-Shamir runner, is complete. The executable prover `LeanVM.Prover.prove` is such a prover:
@@ -192,11 +196,6 @@ theorem Zkvm.theorems_hold :
         (LeanVM.knowledgeSoundnessBound_le le_rfl),
       fun adversary h ↦ (LeanVM.CostMachine.knowledgeExtractorProgram_sound adversary _ h).trans_lt
         (LeanVM.knowledgeSoundnessBound_lt_half le_rfl)⟩
-  leanVmBatchKnowledgeSoundness :=
-    ⟨LeanVM.batchKnowledgeSoundness_of_knowledgeSoundness
-        LeanVM.CostMachine.knowledgeExtractorProgram_sound,
-      fun adversary _ _ hA hk ↦ LeanVM.batchKnowledgeSoundness_pairs
-        LeanVM.CostMachine.knowledgeExtractorProgram_sound adversary hA hk⟩
   leanVmCompleteness := LeanVM.completeness_holds
 
 /-- info: 'Zkvm.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -208,5 +207,20 @@ example :
     Zkvm.Statement.Theorems
       (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) :=
   Zkvm.theorems_hold
+
+/-- **The corollaries of leanVM's end theorems**, `Zkvm/Statement/Corollaries.lean`, for the
+compiled extractor: from `Zkvm.theorems_hold`. -/
+theorem Zkvm.corollaries_hold :
+    Zkvm.Statement.Corollaries
+      (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) :=
+  Zkvm.corollaries_of_theorems Zkvm.theorems_hold
+
+/-- info: 'Zkvm.corollaries_of_theorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Zkvm.corollaries_of_theorems
+
+/-- info: 'Zkvm.corollaries_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Zkvm.corollaries_hold
 
 end

@@ -1,6 +1,6 @@
 # formal
 
-What is proved is the projects' `Statement/`, their end statements the fields of each project's `<Root>.Statement.Theorems` (`<Root>/Statement/Theorems.lean`, the projects listed in The repository, below) and `Guest.Statement.Corollaries`, and what is not is [`LIMITATIONS.md`](LIMITATIONS.md), kept in step with them; this file is for contributors and agents, with the quality bar in [`CONTRIBUTING.md`](CONTRIBUTING.md). Each project's root module and its modules' docstrings say how its proof goes.
+What is proved is the projects' `Statement/`, their end statements the fields of each project's `<Root>.Statement.Theorems` (`<Root>/Statement/Theorems.lean`, the projects listed in The repository, below) and the corollaries `Zkvm.Statement.Corollaries` and `Guest.Statement.Corollaries`, and what is not is [`LIMITATIONS.md`](LIMITATIONS.md), kept in step with them; this file is for contributors and agents, with the quality bar in [`CONTRIBUTING.md`](CONTRIBUTING.md). Each project's root module and its modules' docstrings say how its proof goes.
 
 ## The repository
 

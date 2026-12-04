@@ -329,7 +329,6 @@ snark() {
     Snark.compiledIopKnowledgeSound_holds Snark.compiledIopComplete_holds \
     Snark.bcsKnowledgeSound_holds Snark.bcsReturnsValidWitnesses_holds Snark.extractorTransfer_holds Snark.bcsComplete_holds Snark.compiledBcs_complete \
     Snark.snarkIopKnowledgeSound_holds Snark.snarkIopAgrees_holds Snark.snarkArgumentKnowledgeSound_holds \
-    Snark.bcsBatchKnowledgeSound_holds Snark.snarkArgumentBatchKnowledgeSound_holds \
     Snark.Argument.batchKnowledgeSound_of_knowledgeSound Snark.Argument.BatchKnowledgeSound.le_of_pairs
 }
 
@@ -339,7 +338,7 @@ zkvm() {
   no_escapes zkvm
   cache_get zkvm
   build zkvm 'Zkvm'
-  axioms zkvm Zkvm Zkvm.theorems_hold \
+  axioms zkvm Zkvm Zkvm.theorems_hold Zkvm.corollaries_of_theorems Zkvm.corollaries_hold \
     LeanVM.knowledgeSoundness_holds LeanVM.CostMachine.knowledgeExtractorProgram_sound \
     LeanVM.Ram.End.extractorComputedBy_eq LeanVM.Ram.End.extractor_total_le LeanVM.Ram.knowledgeSoundness_of_agree \
     LeanVM.soundnessRpmAS_le_statement LeanVM.knowledgeSoundnessBound_le LeanVM.knowledgeSoundnessBound_lt_half \

@@ -3,14 +3,12 @@
 
   Batch knowledge soundness of a Fiat-Shamir argument in the random-permutation model: an
   adversary outputs a list of statements and proofs against one permutation and pays for their
-  verification; for the BCS transformation and the SNARK of a polynomial IOP, the bound is the
-  single proof's at the total count of permutation calls.
+  verification.
 -/
 
 module
 
-public import Snark.Statement.Compiler.Bcs
-public import Snark.Statement.Compiler.SnarkIop
+public import Snark.Statement.Compiler.Snark
 
 /-!
 # Batch knowledge soundness
@@ -19,10 +17,7 @@ public import Snark.Statement.Compiler.SnarkIop
 
 **The batch experiment** (`Argument.batchKnowledgeExperiment`) runs that computation against one lazily sampled permutation, its queries recorded, and returns per pair the statement, the proof, the verdict and the transcript. **Batch knowledge soundness** (`Argument.BatchKnowledgeSound`): for a straight-line extractor, with the same extractor per pair reading the transcript, a computation of at most `Q` permutation calls (its own and the verifiers' together) outputs some accepted pair whose extraction returns no witness with probability at most `bound Q`.
 
-The bound does not depend on the number `k` of pairs: the verifiers' calls are inside `Q`. An adversary of `Q₀` calls of its own with at most `k` pairs runs at most `Q₀ + k·V·2^30` calls with the verifications (`V = fsVerifierCalls n`; every verifier query a hash of at most `2^30` permutation calls), the count the bound is taken at.
-
-* `BcsBatchKnowledgeSound`: under `BcsKnowledgeSound`'s hypotheses, the BCS transformation is batch knowledge sound for the paper's extractor with the bound `fsKnowledgeError εmax δ n`.
-* `SnarkArgumentBatchKnowledgeSound`: under `SnarkArgumentKnowledgeSound`'s hypotheses, the SNARK's argument is batch knowledge sound for the extractor of its cut with the bound `fsKnowledgeError ε δ n`.
+The bound does not depend on the number `k` of pairs: the verifiers' calls are inside `Q`. Batch knowledge soundness follows from knowledge soundness at the same bound (`Snark.Argument.batchKnowledgeSound_of_knowledgeSound`).
 -/
 
 @[expose] public section
@@ -71,35 +66,6 @@ def BatchKnowledgeSound {W : A.Statement → Type} (Relation : (x : A.Statement)
       bound Q
 
 end Argument
-
-/-- **The BCS transformation is batch knowledge sound** for the paper's extractor, at the single
-proof's bound: see the module docstring. -/
-def BcsBatchKnowledgeSound : Prop :=
-  ∀ {X : Type} {W : X → Type} (I : Iop X W) (σ : Seeding X) (K : I.FinalCut)
-    (ε : X → List Ev → ENNReal) (εmax δ : ENNReal) (E : (x : X) → List Ev → Option (W x))
-    (height n : ℕ),
-    σ.Valid → I.KnowledgeSound ε E → (∀ x l, ε x l ≤ εmax) → K.Sound δ E →
-    (∀ x, Resources (I.verifier x) height n 64) →
-    (I.argument σ).BatchKnowledgeSound I.rel (bcsExtractor I σ K E) (fsKnowledgeError εmax δ n)
-
-/-- **The SNARK's argument is batch knowledge sound** for an extractor of its cut that returns a
-witness where the scheme's extractor does, at the single proof's bound: see the module
-docstring. -/
-def SnarkArgumentBatchKnowledgeSound : Prop :=
-  ∀ (S : SnarkPiop) (C : PolyCommitment) (dec : ListDecoder) {D : Type}
-    (cut : S.Statement → VerifierProgram (D × VerifierProgram Unit))
-    (extract : (x : S.Statement) → D → List (ℕ × ℕ × Word) → Option (S.Witness x))
-    (ε δ : ENNReal) (height n : ℕ),
-    C.WhirReady dec → C.err ≤ ε → S.Sound C ε → (∀ x, ReadsOnly (S.announce x)) →
-    S.seeding.Valid → (∀ x, Resources (S.program C x) height n 64) →
-    (∀ x, S.program C x = (cut x).bind fun r ↦ r.2.bind fun _ ↦ .ret true) →
-    (∀ {x : S.Statement} {l : List Ev} {r : D × VerifierProgram Unit},
-      (cut x).after l = some (.ret r) → FinalQuery δ r.2) →
-    (∀ {x : S.Statement} {l₁ l₂ : List Ev} {r : D × VerifierProgram Unit},
-      (cut x).after l₁ = some (.ret r) → (r.2.bind fun _ ↦ .ret true).after l₂ = some (.ret true) →
-      S.SchemeWitness C x (l₁ ++ l₂) → ∃ w, extract x r.1 (commits l₁) = some w ∧ S.Relation x w) →
-    (S.argument C).BatchKnowledgeSound S.Relation (cutExtractor S.seeding cut extract)
-      (fsKnowledgeError ε δ n)
 
 end Snark
 
