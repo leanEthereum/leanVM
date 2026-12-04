@@ -179,11 +179,6 @@ theorem run_none1 (h : Model.log2StrictRust (X.regs .x13) = none) :
     (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = none := by
   simp only [StateT.run, Model.TM.merkle, h]
 
-theorem run_none4 (hl : Model.log2StrictRust (X.regs .x13) = some X.height)
-    (h : X.t.proof.openings[X.t.openingOffset]? = none) :
-    (Model.TM.merkle X.root (X.regs .x13) X.qs X.w).run X.t = none := by
-  simp only [StateT.run, Model.TM.merkle, hl, h]
-
 theorem run_none5 (hl : Model.log2StrictRust (X.regs .x13) = some X.height)
     (hph : X.t.proof.openings[X.t.openingOffset]? = some X.phase)
     (h : X.paths.all (fun p ↦ p.leaf.length == X.w && p.siblings.length == X.height) = false) :

@@ -168,8 +168,9 @@ theorem getByte_four {M : MachineState} {a a1 a2 a3 w0 w1 w2 w3 : Word} (ha : a.
 theorem digest_four {M : MachineState} {a a1 a2 a3 : Word} {d : List (BitVec 8)} (hd : d.length = 32)
     (ha : a.toNat % 8 = 0) (hw : a.toNat + 32 < 2 ^ 64) (h1 : a1 = a + 8#64) (h2 : a2 = a + 16#64)
     (h3 : a3 = a + 24#64) :
-    DigestAtH ((((M.setMem a ((Model.digestWordsRust d).getD 0 0)).setMem a1 ((Model.digestWordsRust d).getD 1 0)).setMem
-      a2 ((Model.digestWordsRust d).getD 2 0)).setMem a3 ((Model.digestWordsRust d).getD 3 0)) a d := by
+    DigestAtH ((((M.setMem a ((Model.digestWordsRust d).getD 0 0)).setMem a1
+      ((Model.digestWordsRust d).getD 1 0)).setMem a2 ((Model.digestWordsRust d).getD 2 0)).setMem a3
+      ((Model.digestWordsRust d).getD 3 0)) a d := by
   refine ⟨hd, by rw [hd]; exact hw, fun k hk => ?_⟩
   rw [hd] at hk
   rw [getByte_four ha hw h1 h2 h3 hk]

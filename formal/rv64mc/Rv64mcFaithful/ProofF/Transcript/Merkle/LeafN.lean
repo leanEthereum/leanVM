@@ -50,7 +50,8 @@ theorem leaf_buf (O : X.Ok need) (C : Cx X.env X.live X.bs X.top X.regs X.m) {r 
   obtain ⟨⟨b0, hb0, h01, h02⟩, -, -⟩ := hpf k hk
   obtain ⟨-, -, -, -, hp8, -, -, -⟩ := path_at O C F hPh.2.1 hk
   obtain ⟨-, hws, hb⟩ := leaf_vec hT hPh hk
-  have e8 : (X.path k + 8#64).toNat = (X.path k).toNat + 8 := toNat_add_lt (by have := hT.proof.heap b0 hb0; unfold InHeapB at this; omega)
+  have e8 : (X.path k + 8#64).toNat = (X.path k).toNat + 8 :=
+    toNat_add_lt (by have := hT.proof.heap b0 hb0; unfold InHeapB at this; omega)
   have h8 := blk_keep O C F hb0 (y := X.path k + 8#64) (by omega) (by omega)
   refine ⟨h8, ?_, ?_⟩
   · rcases hb with he | ⟨b, hb, hba, hbe⟩
@@ -89,7 +90,8 @@ theorem leaf_bytes {M0 m3 : MachineState} {Qw lp : Word} {ws : List Word} (hws :
     (h8 : lp.toNat % 8 = 0)
     (h3 : ∀ j < 8 * ws.length, m3.getByte (Qw + BitVec.ofNat 64 j) = M0.getByte (lp + BitVec.ofNat 64 j)) :
     (List.range (8 * ws.length)).map (fun j => m3.getByte (Qw + BitVec.ofNat 64 j)) = ws.flatMap Model.toLeBytes := by
-  refine List.ext_getElem (by rw [List.length_map, List.length_range, Proof.Merkle.HashLeafP.length_flat]) fun j h1 h2 => ?_
+  refine List.ext_getElem (by rw [List.length_map, List.length_range, Proof.Merkle.HashLeafP.length_flat])
+    fun j h1 h2 => ?_
   simp only [List.length_map, List.length_range] at h1
   rw [List.getElem_map, List.getElem_range, h3 j h1, Proof.Merkle.HashLeafP.bytes_of_words hws h8 h1]
 

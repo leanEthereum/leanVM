@@ -2,10 +2,10 @@
   Rv64mcFaithful.ProofF.Transcript.Merkle.Keep
 
   **What every part of `merkle` keeps.** The entry's facts as numbers (`Ctx.cx`, `next_scalars`' `Cx` from
-  `TranscSlotPre`; `Ctx.Ok.sp_toNat`, `Ctx.Ok.at_toNat`); the frame's scratch words (`Scr`: the callees' stacks below `sp`,
-  the current path at `0x20`, the node and the Keccak state at `0x30 .. 0x118`), through whose change the frame
-  (`Fr.scr`), the heap (`Hp.scr`), the transcript (`Tr.scr`), the fixed words (`Fx.scr`), the root (`root_scr`) and
-  so the loop's cuts (`Loop.scr`) stay.
+  `TranscSlotPre`; `Ctx.Ok.sp_toNat`, `Ctx.Ok.at_toNat`); the frame's scratch words (`Scr`: the callees' stacks
+  below `sp`, the current path at `0x20`, the node and the Keccak state at `0x30 .. 0x118`), through whose change the
+  frame (`Fr.scr`), the heap (`Hp.scr`), the transcript (`Tr.scr`), the fixed words (`Fx.scr`), the root
+  (`root_scr`) and so the loop's cuts (`Loop.scr`) stay.
 
   ## Main definitions
 
@@ -48,7 +48,8 @@ theorem Ctx.cx (O : X.Ok need) {r : Reg → Word} {M : MachineState} (F : Fr X r
 /-- **The scratch words**: the callees' stacks below `sp`, the current path at `0x20`, the node and the Keccak state
 at `0x30 .. 0x118`. -/
 def Scr (X : Ctx) (y : Word) : Prop :=
-  X.env.stackLimit.toNat ≤ y.toNat ∧ (y.toNat < X.sp.toNat ∨ (X.sp.toNat + 0x20 ≤ y.toNat ∧ y.toNat < X.sp.toNat + 0x28) ∨
+  X.env.stackLimit.toNat ≤ y.toNat ∧ (y.toNat < X.sp.toNat ∨
+    (X.sp.toNat + 0x20 ≤ y.toNat ∧ y.toNat < X.sp.toNat + 0x28) ∨
     (X.sp.toNat + 0x30 ≤ y.toNat ∧ y.toNat < X.sp.toNat + 0x118))
 
 /-- A scratch word is in the stack below the stack top. -/

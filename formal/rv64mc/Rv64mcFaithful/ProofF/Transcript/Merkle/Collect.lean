@@ -17,6 +17,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Transcript.Merkle.Check
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Concat
 
 namespace Rv64mc.ProofF.Transcript.Merkle
 
@@ -327,11 +328,6 @@ theorem slot_apart (O : X.Ok need) {r : Reg → Word} {M M' : MachineState} (F :
     · omega
     · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
-theorem shl4 {n : Nat} (_h : n < 2 ^ 59) : BitVec.ofNat 64 n <<< 4 = BitVec.ofNat 64 (16 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-  omega
-
 /-- The count `a5` is `|qs|` as a number. -/
 theorem x15_toNat {r : Reg → Word} {M : MachineState} (F : Fr X r M) (hn : X.n = X.qs.length) (hnw : X.n < 2 ^ 59) :
     (X.regs .x15).toNat = X.n := by
@@ -544,13 +540,13 @@ theorem coll_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
     · intro R' h2
       exact ret_none O C F T H hrun hn0 h2 8#64
   · exact F.static
-  · rw [r15, shl4 hn59, BitVec.toNat_ofNat]
+  · rw [r15, Shared.shl4_eq _, BitVec.toNat_ofNat]
     simp only [BitVec.toNat_ofNat]
     omega
   · rintro fr st r' m' ⟨h2, hn⟩ hacc
     refine hstop fr st r' m' ⟨h2, fun hr => ?_⟩ hacc
     have hn' : galloc h (R .x15 <<< 4).toNat 8 = none := hn
-    rw [r15, shl4 hn59, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hn'
+    rw [r15, Shared.shl4_eq _, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hn'
     refine galloc_none_not_room hA.1 hhi (by decide) hn' ?_
     have hn0 : 0 < X.n := by
       rcases Nat.eq_zero_or_pos X.n with h0 | h0
@@ -573,7 +569,7 @@ theorem coll_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
       · exact h0
     obtain ⟨g', hD⟩ := hret1_16
     have hsz : (R .x15 <<< 4).toNat = 16 * X.n := by
-      rw [r15, shl4 hn59, BitVec.toNat_ofNat]; omega
+      rw [r15, Shared.shl4_eq _, BitVec.toNat_ofNat]; omega
     have hD' : AllocNew X.env h X.live X.τ (16 * X.n) 8 (r1 .x10).toNat g' m1 := by rw [← hsz]; exact hD
     have hlo := hD'.lo
     have hhi' := hD'.hi
@@ -608,7 +604,7 @@ theorem coll_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
     · rfl
     · exact r15
     · show r1 .x10 + 8#64 + R .x15 <<< 4 = _
-      rw [r15, shl4 hn59]
+      rw [r15, Shared.shl4_eq _]
     · show r1 .x10 + 8#64 = _
       simp
     · show R .x18 + 16#64 = _

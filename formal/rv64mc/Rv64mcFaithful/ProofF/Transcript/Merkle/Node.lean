@@ -166,10 +166,6 @@ theorem leaf_nil_words {i : Nat} (hi : i < 4) :
   rw [show Model.hashLeafRust [] = Model.keccakHashRust [] from rfl, keccakHash_short (by decide), st0_eq,
     digestWords_flat _ hi]
 
-theorem leaf_nil_eq : Model.hashLeafRust [] =
-    (List.range 4).flatMap fun i => Model.toLeBytes ((Model.keccakFRust st0).getD i 0) := by
-  rw [show Model.hashLeafRust [] = Model.keccakHashRust [] from rfl, keccakHash_short (by decide), st0_eq]
-
 /-- **A pair's node words**: lanes `0` to `3` of one permutation of `pst`. -/
 theorem pair_words {l r : List (BitVec 8)} (hl : l.length = 32) (hr : r.length = 32) {i : Nat} (hi : i < 4) :
     (Model.digestWordsRust (Model.hashPairRust l r)).getD i 0 =
