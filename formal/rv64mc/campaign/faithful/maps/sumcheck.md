@@ -78,7 +78,7 @@ Calls, in template order: `allocate_first_fit` (31), `next_scalars` (83), `alloc
 - `Gd0 k` (212): as `Gd k` but the numerator below `2` instead of `a4`.
 - `Smp k` (415): `Loop k`, `HpP`, `sumcheckRoundPoly count c (e k)` gives `(poly, t3)`, `Tr t3`, `Poly`.
 - `Er` (497): `Fr`, `Hp` with `Q` at `0x90` and `n` at `0x88`, `0x0`, `s6`, `s8`, the Model `none` and not `sumcheckFail`, `s7` below `errVariants` (31).
-- `Ret` (513): `RetS` (`Fr`, `SumcheckC`'s heap post, whose `Err` arm has the niche and `ErrWordOk`) and `ErrSlot` (the niche and `ErrWordOk` at `sret + 8`; `errSlot_of_retS` derives it from `RetS`). `sret + 16` is unspecified.
+- `Ret` (513): `RetS` (`Fr`, `SumcheckC`'s heap post, whose `Err` arm has the niche at `sret` and `ErrWordOk` at `sret + 8`); `Ret` is `RetS` by name (`ErrSlot` dropped in review round 2, R2-2: the contract's `Err` arm implies it). `sret + 16` is unspecified.
 
 The inputs read in later rounds are restated at every cut before a read, not left to the entry's `Pre`: the equalities (`Eqs`, since `Pre` does not keep them apart from the slot), the transcript with its proof and stream (`Tr`, `TranscriptAtH` of the round's state), the claim (`0x78`, `0x80` at `Rd`; inside `Msg`, `Smp`'s Model fact after), the point's and the polynomial's elements (`Pt`, `Poly`).
 
