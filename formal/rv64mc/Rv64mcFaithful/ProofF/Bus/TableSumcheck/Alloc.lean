@@ -27,6 +27,34 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
+/-- **The frame from `0x0` to `0x1c0` kept by the allocation**: the callee writes below its stack pointer, the
+vector's header at `0x1c0` and the allocator's `used`. -/
+theorem fr_alloc (hae : env.alloc = AllocEnv.image) {M0 m1 : MachineState} {A v : Word} {lv : List Hole}
+    (hW : WindowsH env top M0)
+    (hlim : env.stackLimit.toNat + 576 ≤ top.toNat) (hA : A.toNat = env.alloc.heap)
+    (hf : ∀ a, ¬ (StepW env lv (top + 18446744073709551040#64) a ∨ a = top + 18446744073709551488#64 ∨
+      a = top + 18446744073709551488#64 + 8 ∨ a = top + 18446744073709551488#64 + 16) →
+      m1.getMem a = M0.getMem a) :
+    ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 128 → (m1.setMem A v).getMem y = M0.getMem y := by
+  intro y h1 h2
+  obtain ⟨f1, -, f3, f4⟩ := allocFacts env hW
+  obtain ⟨-, i2, -⟩ := imgFacts hae
+  have t040 : (top + 18446744073709551040#64).toNat = top.toNat - 576 := toNat_neg rfl (by omega)
+  have t488 : (top + 18446744073709551488#64).toNat = top.toNat - 128 := toNat_neg rfl (by omega)
+  have t8 : (top + 18446744073709551488#64 + 8).toNat = top.toNat - 120 := by bv_omega
+  have t16 : (top + 18446744073709551488#64 + 16).toNat = top.toNat - 112 := by bv_omega
+  rw [MachineState.getMem_setMem_ne fun e => by rw [e] at h1; omega]
+  refine hf y fun h => ?_
+  rcases h with h | h | h | h
+  · rcases h with h | h | h | h
+    · omega
+    · exact h
+    · omega
+    · omega
+  · rw [h] at h2; omega
+  · rw [h] at h2; omega
+  · rw [h] at h2; omega
+
 set_option maxHeartbeats 115000 in -- one executor run over the allocation, its branches and their closing
 set_option linter.unusedVariables false in -- context facts the executor's closers read by scanning
 set_option rv_sym.heap true in
@@ -49,6 +77,7 @@ theorem alloc_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
       r' .x26 = qw → qw.toNat % 8 = 0 → env.alloc.bottom ≤ qw.toNat →
       qw.toNat + alignSize (24 * n) ≤ env.alloc.top →
       Mx env Out live (⟨qw.toNat, alignSize (24 * n)⟩ :: lv) (τ' + alignSize (24 * n)) top ret regs m M' →
+      (∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 128 → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 110 r' M') :
     At p i Q ret top rest 62 r M := by
   obtain ⟨⟨g, hA, hτ⟩, -⟩ := id hM
@@ -98,7 +127,7 @@ theorem alloc_opts (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
     rw [h24n, h24t] at hN
     have hMa := Mx.alloc hM hx2 (by omega) hl hret1_14 hret1_15 hret1_17 eA hN
     refine hk (m1.getMem (top + 18446744073709551488#64)) _ _ hn0 ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
-      ?_
+      ?_ (fr_alloc hae hw (by omega) eA hret1_14)
     · rfl
     · rw [Tactic.rf_get_x8]
     · rw [Tactic.rf_get_x21]

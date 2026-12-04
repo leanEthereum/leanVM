@@ -127,6 +127,8 @@ theorem front_call (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
       r' .x2 = top + 18446744073709551040#64 → r' .x8 = regs .x14 <<< 3 →
       r' .x18 = BitVec.ofNat 64 (maxHeight heights) → r' .x21 = regs .x16 → r' .x22 = regs .x14 → r' .x26 = q →
       Mx env (fun _ => False) live lv τ' top ret regs m M0 →
+      (∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 128 →
+        M0.getMem y = (mem1 m top ret regs).getMem y) →
       (maxHeight heights = 0 → lv = live ∧ τ' = τ ∧ q = 8#64) →
       (0 < maxHeight heights → lv = ⟨q.toNat, alignSize (24 * maxHeight heights)⟩ :: live ∧
         τ' = τ + alignSize (24 * maxHeight heights) ∧ q.toNat % 8 = 0 ∧ env.alloc.bottom ≤ q.toNat ∧
@@ -146,7 +148,7 @@ theorem front_call (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
   have htl := hW.top_le
   obtain ⟨f1, -, f3, -⟩ := allocFacts env hW
   refine front_opts hp hL hae hDA hF hH hW (by omega) h16 hx2 hx1 (Out := fun _ => False) hA hτ hst
-    (fun y hy => hy.elim) hU hK hn hdat hstop fun r' M' lv τ' q e2 e8 e21 e22 e16 e18 e26 hM h0 hpos => ?_
+    (fun y hy => hy.elim) hU hK hn hdat hstop fun r' M' lv τ' q e2 e8 e21 e22 e16 e18 e26 hM hfr0 h0 hpos => ?_
   have hl : ∀ b ∈ live, b ∈ lv := fun b hb => by
     rcases Nat.eq_zero_or_pos (maxHeight heights) with hn0 | hn0
     · rw [(h0 hn0).1]; exact hb
@@ -234,7 +236,7 @@ theorem front_call (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc =
       (by rwa [hlenR] at h))
     fun r'' M'' lv' g' f2 f8 f18 f21 f22 f26 hfr hA' hP hs hc hpost => ?_
   rw [hlenR] at hP
-  exact hk r'' M' M'' lv lv' g' τ' q f2 (f8.trans e8) (f18.trans e18) (f21.trans e21) (f22.trans e22) f26 hM h0
+  exact hk r'' M' M'' lv lv' g' τ' q f2 (f8.trans e8) (f18.trans e18) (f21.trans e21) (f22.trans e22) f26 hM hfr0 h0
     (fun hn0 => let h := hpos hn0; ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩) hfr hA' hP hs hc hpost
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.front_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
