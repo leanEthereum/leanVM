@@ -33,9 +33,10 @@
   * `Smp k` (label 415): the grind passed, `Model.TM.sumcheckRoundPoly` done, the polynomial at `0xa0`;
   * `Er` (label 497): the Model failed (not at a panic), the round's buffers freed, a `VerifierError` discriminant
     in `s7` (below `errVariants`);
-  * `Ret` (label 513, the epilogue): `RetS` (the frame and `SumcheckC`'s heap post in memory, whose `Err` arm has
-    the niche and `ErrWordOk`) and `ErrSlot` (on `Err`, the niche and `ErrWordOk` at `sret + 8`, which `RetS`
-    implies: `errSlot_of_retS`) (both the `Ok` and every `Err` exit meet here, so the epilogue is proved once).
+  * `Ret` (label 513, the epilogue): `RetS`, the frame and `SumcheckC`'s heap post in memory, whose `Err` arm has
+    the niche at `sret` and `ErrWordOk` at `sret + 8` (`sret + 16` is unspecified padding of the fieldless variants
+    the code stores, so no consumer reads it) (both the `Ok` and every `Err` exit meet here, so the epilogue is
+    proved once).
 
   The parts (from, to; the labels; the calls):
 
@@ -71,12 +72,12 @@
   ## Main definitions
 
   * `Out`, `Pre`, `Spec`, `Ctx`, `Ctx.Ok`, `LinkOk`
-  * `Fr`, `Eqs`, `Fx`, `Rg`, `Acc`, `Pt`, `Tr`, `Hp`, `HpP`, `Msg`, `Poly`, `Loop`, `Post`, `ErrSlot`
+  * `Fr`, `Eqs`, `Fx`, `Rg`, `Acc`, `Pt`, `Tr`, `Hp`, `HpP`, `Msg`, `Poly`, `Loop`, `Post`
   * `Rd`, `Gd`, `Gd0`, `Smp`, `Er`, `RetS`, `Ret`
 
   ## Main results
 
-  * `sumcheckC_iff`, `offsets`, `errSlot_of_retS`
+  * `sumcheckC_iff`, `offsets`
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Contracts.Sumcheck
@@ -317,14 +318,6 @@ def Loop (X : Ctx) (k : Nat) (pt : List E) (c : E) (tk : Model.TState) (Q : Word
 def Post (X : Ctx) (M : MachineState) : Prop :=
   HeapPost X.env.alloc X.live [] X.τ X.D (Spec X.env X.t X.bs X.claim X.eqs X.live X.regs X.m M) M
 
-/-- **The slot's error** where the Model fails: the niche at `sret + 0`, a `VerifierError` discriminant at
-`sret + 8` (`ErrWordOk`, not an exact code: the Model names no error). `sret + 16` is unspecified padding (the
-variants the code stores have no field), so no consumer reads it. -/
-def ErrSlot (X : Ctx) (M : MachineState) : Prop :=
-  (Model.TM.sumcheck X.claim X.count X.eqs).run X.t = none →
-    M.getMem (X.regs .x10) = BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
-      ErrWordOk M (X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0)
-
 /-! ## The cuts -/
 
 /-- **Round `k`'s head** (label 72, `k < n`): the first `k` rounds done, the claim `c` at `0x78`, `0x80`, the
@@ -367,16 +360,8 @@ reads. -/
 def RetS (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
   Fr X r M ∧ Post X M
 
-/-- **The epilogue** (label 513): `RetS`, and on `Err` the slot's error. -/
-def Ret (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
-  RetS X r M ∧ ErrSlot X M
-
-/-- `RetS` gives `ErrSlot`: `SumcheckC`'s `Err` arm states the niche and the discriminant. -/
-theorem errSlot_of_retS {X : Ctx} {r : Reg → Word} {M : MachineState} (h : RetS X r M) : ErrSlot X M := by
-  intro hn
-  obtain ⟨-, _, _, -, -, hS⟩ := h
-  have hn' : (Model.TM.sumcheck X.claim (X.regs .x14).toNat X.eqs).run X.t = none := hn
-  rw [Spec, hn'] at hS
-  exact ⟨by simpa using hS.2.1, hS.2.2.1⟩
+/-- **The epilogue** (label 513): `RetS`; `SumcheckC`'s `Err` arm already states the slot's niche and error word. -/
+abbrev Ret (X : Ctx) (r : Reg → Word) (M : MachineState) : Prop :=
+  RetS X r M
 
 end Rv64mc.ProofF.Transcript.Sumcheck
