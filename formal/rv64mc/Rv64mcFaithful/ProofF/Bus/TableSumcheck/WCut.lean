@@ -322,7 +322,7 @@ def WE (env : EnvH) (top : Word) (M1 M0 : MachineState) (c : Cw) (heights : List
 /-- **The loop's exit** (label 1063): the weights after every coordinate. -/
 def WX (env : EnvH) (top : Word) (M1 M0 : MachineState) (c : Cw) (heights : List Nat) (eqp pt : List E) (T : Nat)
     (r : Reg → Word) (M : MachineState) : Prop :=
-  r .x2 = top + 18446744073709551040#64 ∧ WtAt M c.wp (wOut T heights eqp pt pt.length) ∧ FrW env top c.wp T M1 M ∧
-    KeepW top M0 M
+  r .x2 = top + 18446744073709551040#64 ∧ r .x22 = BitVec.ofNat 64 heights.length ∧
+    WtAt M c.wp (wOut T heights eqp pt pt.length) ∧ FrW env top c.wp T M1 M ∧ KeepW top M0 M
 
 end Rv64mc.ProofF.Bus.TableSumcheck

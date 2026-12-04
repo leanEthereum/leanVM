@@ -47,7 +47,9 @@ theorem wt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * T)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (h0 : T = 0 → ∀ r' M', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x22 = r .x22 →
-      M'.getMem (top + 18446744073709551096#64) = 8#64 → Mx env Out live lv τ' top ret regs m M' →
+      M'.getMem (top + 18446744073709551096#64) = 8#64 →
+      M'.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * T) →
+      M'.getMem (top + 18446744073709551040#64) = r .x21 → Mx env Out live lv τ' top ret regs m M' →
       (∀ y, y.toNat ≠ top.toNat - 528 → y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 →
         M'.getMem y = M.getMem y) →
       (n ≠ 0 → At p i Q ret top rest 462 r' M') ∧ (n = 0 → At p i Q ret top rest 2126 r' M'))
@@ -55,6 +57,8 @@ theorem wt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
       r' .x22 = r .x22 → r' .x10 = 1#64 → r' .x11 = wp → r' .x18 = BitVec.ofNat 64 (16 * T) →
       wp.toNat % 8 = 0 → env.alloc.bottom ≤ wp.toNat → wp.toNat + alignSize (16 * T) ≤ env.alloc.top →
       M'.getMem (top + 18446744073709551096#64) = wp →
+      M'.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * T) →
+      M'.getMem (top + 18446744073709551040#64) = r .x21 →
       Mx env Out live (⟨wp.toNat, alignSize (16 * T)⟩ :: lv) (τ' + alignSize (16 * T)) top ret regs m M' →
       (∀ y, ¬ StepW env lv (top + 18446744073709551040#64) y → y.toNat ≠ top.toNat - 168 →
         y.toNat ≠ top.toNat - 160 → y.toNat ≠ top.toNat - 152 → y.toNat ≠ top.toNat - 528 →
@@ -106,22 +110,28 @@ theorem wt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   -- `T = 0`: the empty vector, the point's length tested
   · have hT0 : T = 0 := by rw [m40] at hc_1; bv_omega
     have hn0 : n = 0 := by rw [m48] at hc; bv_omega
-    refine (h0 hT0 _ _ ?_ ?_ ?_ ?_ ?_ fun y n1 n2 n3 => ?_).2 hn0
+    refine (h0 hT0 _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ fun y n1 n2 n3 => ?_).2 hn0
     · rfl
     · rw [Tactic.rf_get_x8]
     · rw [Tactic.rf_get_x22]
     · exact MachineState.getMem_setMem_eq
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq, m40, hsh]
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
     · exact hM2u.stk hx2 hlim (by omega) (by omega)
     rw [MachineState.getMem_setMem_ne fun e => n3 (by subst e; omega),
       MachineState.getMem_setMem_ne fun e => n2 (by subst e; omega),
       MachineState.getMem_setMem_ne fun e => n1 (by subst e; omega)]
   · have hT0 : T = 0 := by rw [m40] at hc_1; bv_omega
     have hn0 : n ≠ 0 := fun e => hc (by rw [m48, e])
-    refine (h0 hT0 _ _ ?_ ?_ ?_ ?_ ?_ fun y n1 n2 n3 => ?_).1 hn0
+    refine (h0 hT0 _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ fun y n1 n2 n3 => ?_).1 hn0
     · rfl
     · rw [Tactic.rf_get_x8]
     · rw [Tactic.rf_get_x22]
     · exact MachineState.getMem_setMem_eq
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq, m40, hsh]
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
     · exact hM2u.stk hx2 hlim (by omega) (by omega)
     rw [MachineState.getMem_setMem_ne fun e => n3 (by subst e; omega),
       MachineState.getMem_setMem_ne fun e => n2 (by subst e; omega),
@@ -137,12 +147,36 @@ theorem wt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     have hMa := Mx.allocS hM2 hx2 (by omega) hl hsw hret1_14 hret1_15 hret1_17 eA hN
     have hMb := hMa.stk hx2 (by omega) (a := top + 18446744073709551096#64)
       (v := m1.getMem (top + 18446744073709551448#64)) (by omega) (by omega)
+    have nS : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 104 →
+        ¬ StepW env lv (top + 18446744073709551040#64) y := fun y y1 y2 h => by
+      rcases h with ⟨-, h⟩ | h | ⟨-, h⟩ | ⟨-, h, -⟩
+      · rw [e040] at h; omega
+      · exact h
+      · omega
+      · omega
+    have nr : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 →
+        ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ y = top + 18446744073709551448#64 ∨
+          y = top + 18446744073709551448#64 + 8 ∨ y = top + 18446744073709551448#64 + 16) := fun y y1 y2 h => by
+      rcases h with h | h | h | h
+      · exact nS y y1 (by omega) h
+      · subst h; omega
+      · subst h; omega
+      · subst h; omega
+    have na : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 →
+        L.d_ALLOCATOR_4.hi + L.d_ALLOCATOR_4.lo ≠ y := fun y y1 y2 e =>
+      nS y y1 (by omega) (by subst e; exact .inr (.inr (.inl ⟨by omega, by omega⟩)))
     refine hk (m1.getMem (top + 18446744073709551448#64)) _ _ hTp rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_
-      MachineState.getMem_setMem_eq ?_ fun y hy n1 n2 n3 n4 n5 n6 => ?_
+      MachineState.getMem_setMem_eq ?_ ?_ ?_ fun y hy n1 n2 n3 n4 n5 n6 => ?_
     · rw [Tactic.rf_get_x18, m40, hsh]
     · rw [hq]; exact hN.al8
     · rw [hq]; exact hN.lo
     · rw [hq]; exact hN.hi
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Ne.symm (na _ (by omega) (by omega))), hret1_14 _ (nr _ (by omega) (by omega)),
+        MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq, m40, hsh]
+    · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+        MachineState.getMem_setMem_ne (Ne.symm (na _ (by omega) (by omega))), hret1_14 _ (nr _ (by omega) (by omega)),
+        MachineState.getMem_setMem_eq]
     · rw [hq]; exact hMb
     · rw [MachineState.getMem_setMem_ne fun e => n6 (by subst e; omega),
         MachineState.getMem_setMem_ne fun e => hy (by subst e; exact .inr (.inr (.inl ⟨by omega, by omega⟩))),

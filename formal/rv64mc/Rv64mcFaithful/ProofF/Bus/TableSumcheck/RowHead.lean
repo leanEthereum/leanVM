@@ -58,7 +58,7 @@ theorem rows4_read {top : Word} (h : 576 ≤ top.toNat) (T rp k w : Word) (m : M
     ∀ m' ∈ [rows4 top T rp k m, (rows4 top T rp k m).setMem (top + 18446744073709551440#64) w],
       m'.getMem (top + 18446744073709551488#64) = T ∧ m'.getMem (top + 18446744073709551496#64) = rp ∧
       m'.getMem (top + 18446744073709551504#64) = 0#64 ∧ m'.getMem (top + 18446744073709551416#64) = k ∧
-      ∀ y : Word, ¬ (top.toNat - 576 ≤ y.toNat ∧ y.toNat < top.toNat - 104) → m'.getMem y = m.getMem y := by
+      ∀ y : Word, ¬ (top.toNat - 200 ≤ y.toNat ∧ y.toNat < top.toNat - 104) → m'.getMem y = m.getMem y := by
   have e488 : (top + 18446744073709551488#64).toNat = top.toNat - 128 := toNat_neg rfl (by omega)
   have e496 : (top + 18446744073709551496#64).toNat = top.toNat - 120 := toNat_neg rfl (by omega)
   have e504 : (top + 18446744073709551504#64).toNat = top.toNat - 112 := toNat_neg rfl (by omega)
@@ -74,7 +74,7 @@ theorem rows4_read {top : Word} (h : 576 ≤ top.toNat) (T rp k w : Word) (m : M
   have c3 : top + 18446744073709551504#64 ≠ top + 18446744073709551416#64 := Tactic.ne_of_toNat (by omega)
   have c4 : top + 18446744073709551504#64 ≠ top + 18446744073709551440#64 := Tactic.ne_of_toNat (by omega)
   have d4 : top + 18446744073709551416#64 ≠ top + 18446744073709551440#64 := Tactic.ne_of_toNat (by omega)
-  have hy : ∀ y : Word, ¬ (top.toNat - 576 ≤ y.toNat ∧ y.toNat < top.toNat - 104) →
+  have hy : ∀ y : Word, ¬ (top.toNat - 200 ≤ y.toNat ∧ y.toNat < top.toNat - 104) →
       (rows4 top T rp k m).getMem y = m.getMem y := fun y hy => by
     unfold rows4
     rw [MachineState.getMem_setMem_ne fun e => hy (by subst e; omega),
@@ -127,7 +127,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       M'.getMem (top + 18446744073709551496#64) = rp → M'.getMem (top + 18446744073709551504#64) = 0#64 →
       M'.getMem (top + 18446744073709551416#64) = BitVec.ofNat 64 (min T h) →
       Mx env Out live (⟨rp.toNat, alignSize (48 * T)⟩ :: lv) (τ' + alignSize (48 * T)) top ret regs m M' →
-      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 576 ≤ y.toNat ∧
+      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 200 ≤ y.toNat ∧
         y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y) →
       (min T h = 0 → At p i Q ret top rest 2334 r' M') ∧
       (0 < min T h → r' .x8 = 0#64 → r' .x23 = 0#64 →
@@ -162,6 +162,9 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     rw [BitVec.toNat_add, e448, show (16 : Word).toNat = 16 from rfl]; omega
   have hsw : ∀ a : Word, (a = top + 18446744073709551448#64 ∨ a = top + 18446744073709551448#64 + 8 ∨
       a = top + 18446744073709551448#64 + 16) → top.toNat - 576 ≤ a.toNat ∧ a.toNat < top.toNat - 104 := by
+    rintro a (rfl | rfl | rfl) <;> omega
+  have hsw' : ∀ a : Word, (a = top + 18446744073709551448#64 ∨ a = top + 18446744073709551448#64 + 8 ∨
+      a = top + 18446744073709551448#64 + 16) → top.toNat - 200 ≤ a.toNat ∧ a.toNat < top.toNat - 104 := by
     rintro a (rfl | rfl | rfl) <;> omega
   have hs0 : 0 < env.alloc.statSize := by
     have := (env.alloc_fields.2.2.1 env.alloc.firstSizeOff (List.mem_cons_self ..)).2; omega
@@ -247,7 +250,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       exact hret1_14 y fun h => hy (by
         rcases h with h | h
         · exact .inl h
-        · exact .inr (hsw y h))
+        · exact .inr (hsw' y h))
     · exact MachineState.getMem_setMem_eq
   -- `h ≤ T`, `h = 0`: to the zip
   · have hk' : min T h = h := Nat.min_eq_right ((ofNat_le hh (by omega)).1 hc_3)
@@ -276,7 +279,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       exact hret1_14 y fun h => hy (by
         rcases h with h | h
         · exact .inl h
-        · exact .inr (hsw y h))
+        · exact .inr (hsw' y h))
   -- `h ≤ T`: `k = h`, to the loop
   · have hk' : min T h = h := Nat.min_eq_right ((ofNat_le hh (by omega)).1 hc_3)
     obtain ⟨r488, r496, r504, r416, rkeep⟩ := rows4_read (top := top) (by omega)
@@ -304,7 +307,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       exact hret1_14 y fun h => hy (by
         rcases h with h | h
         · exact .inl h
-        · exact .inr (hsw y h))
+        · exact .inr (hsw' y h))
     · exact MachineState.getMem_setMem_eq
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.rw_head' depends on axioms: [propext, Classical.choice, Quot.sound] -/

@@ -110,16 +110,21 @@ theorem wt_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (hstop : ∀ fr st r' m', r' .x10 = 2 ∧ ¬ Room env.alloc τ' (alignSize (16 * T)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hz : T = 0 → ∀ r' M', r' .x2 = top + 18446744073709551040#64 → r' .x8 = r .x8 → r' .x22 = r .x22 →
-      M'.getMem (top + 18446744073709551096#64) = 8#64 → Mx env Out live lv τ' top ret regs m M' →
+      M'.getMem (top + 18446744073709551096#64) = 8#64 →
+      M'.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * T) →
+      M'.getMem (top + 18446744073709551040#64) = r .x21 → Mx env Out live lv τ' top ret regs m M' →
       (∀ y, y.toNat ≠ top.toNat - 528 → y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 →
         M'.getMem y = M.getMem y) → At p i Q ret top rest 2126 r' M')
     (hX : ∀ (wp : Word) r' (M1 M' : MachineState), r' .x2 = top + 18446744073709551040#64 →
+      r' .x22 = BitVec.ofNat 64 heights.length →
       wp.toNat % 8 = 0 → env.alloc.bottom ≤ wp.toNat → wp.toNat + alignSize (16 * T) ≤ env.alloc.top →
       Mx env Out live (⟨wp.toNat, alignSize (16 * T)⟩ :: lv) (τ' + alignSize (16 * T)) top ret regs m M1 →
       (∀ y, ¬ StepW env lv (top + 18446744073709551040#64) y → y.toNat ≠ top.toNat - 168 →
         y.toNat ≠ top.toNat - 160 → y.toNat ≠ top.toNat - 152 → y.toNat ≠ top.toNat - 528 →
         y.toNat ≠ top.toNat - 576 → y.toNat ≠ top.toNat - 520 → M1.getMem y = M.getMem y) →
       M1.getMem (top + 18446744073709551096#64) = wp →
+      M1.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * T) →
+      M1.getMem (top + 18446744073709551040#64) = r .x21 →
       WtAt M' wp (wOut T heights eqp pt pt.length) → FrW env top wp T M1 M' →
       (∀ o : Word, (o.toNat < 0x78 ∨ (0x88 ≤ o.toNat ∧ o.toNat < 0xa0)) →
         M'.getMem (top + 18446744073709551040#64 + o) = M1.getMem (top + 18446744073709551040#64 + o)) →
@@ -127,8 +132,9 @@ theorem wt_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     At p i Q ret top rest 366 r M := by
   have hns := hD.nsmall
   refine wt_alloc hp hL hae hDA hF hH hroom h16 hM hx2 hl (by omega) m40 (n := pt.length) (by omega) m48 h2 hstop
-    (fun hT0 r' M' e2 e8 e22 m38 hM' hk' => ⟨fun hn0 => absurd (hD.hpos (by omega)) (by have := hD.hle; omega),
-      fun _ => hz hT0 r' M' e2 e8 e22 m38 hM' hk'⟩) fun wp r1 M1 hT1 e2 e8 e22 e10 e11 e18 qa qb qt m38 hM1 hk1 => ?_
+    (fun hT0 r' M' e2 e8 e22 m38 m30 m00 hM' hk' => ⟨fun hn0 => absurd (hD.hpos (by omega)) (by have := hD.hle; omega),
+      fun _ => hz hT0 r' M' e2 e8 e22 m38 m30 m00 hM' hk'⟩)
+    fun wp r1 M1 hT1 e2 e8 e22 e10 e11 e18 qa qb qt m38 m30 m00 hM1 hk1 => ?_
   have hW1 := hM1.2.2.2.2.1
   have hlay := env.layout
   have hsl := hW1.stackLimit_ge
@@ -171,7 +177,7 @@ theorem wt_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     ((kf _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans m98)
     ((kf _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans m90)
     hM1.2.2.2.1 e2 e10 e11 e18 (e8.trans h8) (e22.trans h22)
-    fun r' M' f2 hwt hfw hko => hX wp r' M1 M' f2 qa qb qt hM1 hk1 m38 hwt hfw hko
+    fun r' M' f2 f22 hwt hfw hko => hX wp r' M1 M' f2 f22 qa qb qt hM1 hk1 m38 m30 m00 hwt hfw hko
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.wt_mid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

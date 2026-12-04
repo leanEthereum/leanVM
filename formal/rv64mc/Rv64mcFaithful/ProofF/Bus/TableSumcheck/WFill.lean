@@ -275,8 +275,8 @@ theorem wbuild (hp : p[i]? = some (tmpl L)) (hW : WindowsH env top M1)
     (h2 : r .x2 = top + 18446744073709551040#64) (h10 : r .x10 = 1#64) (h11 : r .x11 = c.wp)
     (h18 : r .x18 = BitVec.ofNat 64 (16 * T)) (h8 : r .x8 = BitVec.ofNat 64 (8 * heights.length))
     (h22 : r .x22 = BitVec.ofNat 64 heights.length)
-    (hX : ∀ r' M', r' .x2 = top + 18446744073709551040#64 → WtAt M' c.wp (wOut T heights eqp pt pt.length) →
-      FrW env top c.wp T M1 M' →
+    (hX : ∀ r' M', r' .x2 = top + 18446744073709551040#64 → r' .x22 = BitVec.ofNat 64 heights.length →
+      WtAt M' c.wp (wOut T heights eqp pt pt.length) → FrW env top c.wp T M1 M' →
       (∀ o : Word, (o.toNat < 0x78 ∨ (0x88 ≤ o.toNat ∧ o.toNat < 0xa0)) →
         M'.getMem (top + 18446744073709551040#64 + o) = M1.getMem (top + 18446744073709551040#64 + o)) →
       At p i Q ret top rest 2126 r' M') :
@@ -292,11 +292,12 @@ theorem wbuild (hp : p[i]? = some (tmpl L)) (hW : WindowsH env top M1)
       ((hfm _ ⟨72#64, by decide, by decide⟩).trans m48) ((hfm _ ⟨64#64, by decide, by decide⟩).trans m40)
       ((hfm _ ⟨32#64, by decide, by decide⟩).trans m20) ((hfm _ ⟨56#64, by decide, by decide⟩).trans m38)
       ((hfm _ ⟨152#64, by decide, by decide⟩).trans m98) ((hfm _ ⟨144#64, by decide, by decide⟩).trans m90)
-      hwt hbk.frW fun M0 r'' M'' hX' hS => hX r'' M'' hX'.1 hX'.2.1 hX'.2.2.1 fun o ho => ?_
+      hwt hbk.frW fun M0 r'' M'' hX' hS => hX r'' M'' hX'.1 hX'.2.1 hX'.2.2.1 hX'.2.2.2.1 fun o ho => ?_
     rw [hS o ho]
     exact hbk.1 _ (.inl (slot_frame hroom (by omega)))
   · have hz : pt.length = 0 := hn0
-    refine hX r' M' e2 (by rw [hz]; exact hwt) hbk.frW fun o ho => hbk.1 _ (.inl (slot_frame hroom (by omega)))
+    refine hX r' M' e2 (e22.trans h22) (by rw [hz]; exact hwt) hbk.frW fun o ho =>
+      hbk.1 _ (.inl (slot_frame hroom (by omega)))
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.wbuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

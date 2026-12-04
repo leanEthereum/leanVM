@@ -120,7 +120,7 @@ theorem weights (hp : p[i]? = some (tmpl L)) (hW : WindowsH env top M1)
   refine wsetup hp hW hroom h16 hdat hn (by have := hD.nsmall; omega) (hD.hpos hn) hD.hle (by omega) h2 h8 h22 m48
     m40 m20 m38 m98 m90 hwt hfr hD.wrd (fun r' M' hO hC hS => wo_loop hp hW hroom h16 hD hC
       (fun r'' M'' hX' => hX M' r'' M'' hX' fun o ho => ?_) 0 r' M' hO)
-  have hK := hX'.2.2.2 o ⟨by omega, by omega⟩
+  have hK := hX'.2.2.2.2 o ⟨by omega, by omega⟩
   exact hK.trans (hS o ho)
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.weights' depends on axioms: [propext, Classical.choice, Quot.sound] -/

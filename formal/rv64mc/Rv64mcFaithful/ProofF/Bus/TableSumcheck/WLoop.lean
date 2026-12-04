@@ -346,7 +346,7 @@ theorem wo_tail (hp : p[i]? = some (tmpl L)) (hW : WindowsH env top M1)
   all_goals rw [hcur, c1, ptr_succ] at hc
   all_goals rw [c1, c2, hcur, ptr_succ]
   · have hn := hinj hc
-    refine hX _ _ ⟨rfl, ?_, hfr', hK'⟩
+    refine hX _ _ ⟨rfl, rfl, ?_, hfr', hK'⟩
     rw [← hn]
     exact WtAt.setStk hwt (fun j hj => hrw j (by rw [wOut_length] at hj; exact hj)) (by rv_closeTH)
   · refine hnext _ _ ⟨rfl, by simp only [Tactic.rf_get_x13]; bv_omega, rfl, ?_, ?_, ?_, hfr', hK'⟩

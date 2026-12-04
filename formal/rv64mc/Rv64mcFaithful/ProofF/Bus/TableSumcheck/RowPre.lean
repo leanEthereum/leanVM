@@ -53,8 +53,8 @@ structure RwH (env : EnvH) (top : Word) (Out : Word → Prop) (live : List Hole)
   zn : ∀ j (h : j < c.Z.length), c.Z[j].2 ≤ c.n
   ptn : c.pt.length = c.n
   mP : c.M0.getMem (top + 18446744073709551072#64) = c.P
-  bP0 : c.bP ∈ c.lv0
-  bPa : c.bP.addr = c.P.toNat
+  bP0 : 0 < c.n → c.bP ∈ c.lv0
+  bPa : 0 < c.n → c.bP.addr = c.P.toNat
   bPs : 16 * c.n ≤ c.bP.size
   pt0 : ∀ j, j < c.n → EAtH c.M0 (c.P + BitVec.ofNat 64 (16 * j)) (Model.limbs (c.pt.getD j 0))
   ptX : ∀ y : Word, c.P.toNat ≤ y.toNat → y.toNat < c.P.toNat + 16 * c.n → ¬ (Yw env top c c.lv0 0 y ∨ Out y)
@@ -170,11 +170,9 @@ theorem rw_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
   have hlay := env.layout
   have hr := hc.room
   have hrb := hMx.blk (hl0 _ hc.rb0)
-  have hbP := hMx.blk (hl0 _ hc.bP0)
   have hrbs := hc.rbs
   have hzT := hc.zT
   have hbPs := hc.bPs
-  have hbPa := hc.bPa
   have hrba := hc.rba
   have hnk := hc.zn k hk
   obtain ⟨mh0, hHx, wh, ah⟩ := hc.hH k hk
@@ -214,6 +212,9 @@ theorem rw_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     intro fp r' M' hpos e2 e8 e9 e18 e19 e20 e10 e11 e12 e21 e22 e23 e24 e25 e26 e27 fa fb ft hMx' hfr
     set hh := c.Z[k].2 with hhh
     set fH : Hole := ⟨fp.toNat, alignSize (16 * hh)⟩ with hfH
+    have hn0 : 0 < c.n := by omega
+    have hbP := hMx.blk (hl0 _ (hc.bP0 hn0))
+    have hbPa := hc.bPa hn0
     have hal := le_alignSize (16 * hh)
     obtain ⟨⟨g', hA', -⟩, -⟩ := id hMx'
     have hnd := hMx'.nodup
@@ -244,7 +245,7 @@ theorem rw_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     · rw [e11, mP, e12, h16c]; exact hc.ptR k hk
     · rw [e10, e12, h16c]; exact .inr (.inr ⟨by omega, by omega⟩)
     · rw [e10, e11, e12, h16c, mP]
-      have hd := hdj _ (hl0 _ hc.bP0)
+      have hd := hdj _ (hl0 _ (hc.bP0 hn0))
       simp only [hfH, Disj, Hole.stop] at hd
       omega
     rw [e10, e11, e12, h16c, mP] at hby
