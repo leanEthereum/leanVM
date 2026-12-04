@@ -89,6 +89,7 @@ ALLOWED = {
     ("formal/lean_vm/LeanVM/Guest/B1/FnFirewall.lean", "#eval"),
     ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewall.lean", "#eval"),
     ("formal/lean_vm/LeanVM/Guest/B2C/CertFirewallVerifier.lean", "#eval"),
+    ("formal/lean_vm/LeanVM/Guest/DecoderTables/Firewall.lean", "#eval"),
     ("formal/lean_vm/LeanVM/Guest/Bridge/Firewall.lean", "#eval"),
     ("formal/lean_vm/LeanVM/Guest/Fast/Firewall.lean", "#eval"),
     ("formal/lean_vm/LeanVM/Guest/GenericFirewall.lean", "#eval"),
