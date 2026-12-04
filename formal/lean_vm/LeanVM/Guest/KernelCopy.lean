@@ -26,7 +26,8 @@ and the `uᵢ` unfolded, the results beta-reduced; the projection functions as p
 built from fields of one value, some of them kept, as that value's recursor binding all its fields at once;
 and references to copied definitions to their copies. A matcher is kept when unfolding it would make the kernel's
 lazy evaluation of a long walk recurse deeper, each statement's state being demanded by the next. Each copy is
-definitionally its original; the kernel checks each root's equation `rᵢ.kc_eq : @rᵢ.kc = @rᵢ` when it is added.
+definitionally its original, and has its equation `d.kc_eq : @d.kc = @d`, proved from the equations of the copies
+it uses by congruence, so that the kernel checks each against its original locally.
 -/
 
 public meta section
@@ -67,6 +68,9 @@ partial def unfoldSteps (c : Cfg) (e : Expr) : CoreM Expr := do
       if let some (.defnInfo d) := env.find? n then
         return .visit ((d.value.instantiateLevelParams d.levelParams us).beta e.getAppArgs)
     return .continue) (post := fun e => do
+    -- a numeral of `ℕ` as its literal, which the kernel reads without unfolding the instance
+    if e.isAppOfArity ``OfNat.ofNat 3 && e.appArg!.isAppOf ``instOfNatNat then
+      if let .lit (.natVal k) := e.appFn!.appArg! then return .done (mkRawNatLit k)
     let .const n _ := e.getAppFn | return .done e
     if let some info := env.getProjectionFnInfo? n then
       if !info.fromClass && e.getAppNumArgs > info.numParams then
@@ -150,7 +154,9 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
   let ren := fun (e : Expr) ↦ e.replace fun t => match t with
     | .const m us => if seen.contains m then some (.const (copyName m) us) else none
     | _ => none
-  -- the copies only propositionally equal to their originals: their name, the equation's name and the original
+  -- each copy's equation, from those of the copies it uses (a copy's `kc_eq`, a replacement's `h`) by congruence,
+  -- so that the kernel checks it against the original's value locally (a root's `rfl` alone would unfold every copy
+  -- below it): the copy's or replacement's name, the equation's name and the original
   let mut prop : Std.HashMap Name (Name × Name) := {}
   for (o, r, h) in c.repl do
     prop := prop.insert r (h, o)
@@ -159,43 +165,36 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
     let v := ren vals[n]!
     addDecl (.defnDecl { d with name := copyName n, value := v, safety := .safe }) (forceExpose := true)
     let qs := v.getUsedConstants.filter prop.contains
-    if qs.isEmpty then continue
-    -- `v` is `M q₁ … qₖ` for the copies `qᵢ` equal to their originals `oᵢ`; `M o₁ … oₖ` is the original's value
-    let pf ← Meta.MetaM.run' do
-      let decls ← qs.mapM fun q ↦ do
-        let some qi := (← getEnv).find? q | unreachable!
-        return (q, qi.type)
-      Meta.withLocalDeclsDND (decls.map fun (q, t) ↦ (q.eraseMacroScopes, t)) fun xs ↦ do
-        let body := v.replace fun t => match t with
-          | .const m _ => (qs.findIdx? (· == m)).map fun i ↦ xs[i]!
-          | _ => none
-        let M ← Meta.mkLambdaFVars xs body
-        let mut pf ← Meta.mkEqRefl M
-        for q in qs do
-          pf ← Meta.mkCongr pf (.const (prop[q]!).1 [])
-        instantiateMVars pf
     let lvl ← Meta.MetaM.run' (Meta.getLevel d.type)
     let us := d.levelParams.map Level.param
+    -- `v` is `M q₁ … qₖ` for the copies `qᵢ` equal to their originals `oᵢ`; `M o₁ … oₖ` is the original's value
+    let pf ← if qs.isEmpty then
+        pure (mkApp2 (.const ``Eq.refl [lvl]) d.type (.const (copyName n) us))
+      else Meta.MetaM.run' do
+        -- each at the universe levels of its first use (a replacement of a universe-polymorphic definition)
+        let decls ← qs.mapM fun q ↦ do
+          let some qi := (← getEnv).find? q | unreachable!
+          let ls := ((v.find? (·.isConstOf q)).map Expr.constLevels!).getD []
+          return (q, qi.instantiateTypeLevelParams ls, ls)
+        Meta.withLocalDeclsDND (decls.map fun (q, t, _) ↦ (q.eraseMacroScopes, t)) fun xs ↦ do
+          let body := v.replace fun t => match t with
+            | .const m _ => (qs.findIdx? (· == m)).map fun i ↦ xs[i]!
+            | _ => none
+          let M ← Meta.mkLambdaFVars xs body
+          let mut pf ← Meta.mkEqRefl M
+          for (q, _, ls) in decls do
+            pf ← Meta.mkCongr pf (.const (prop[q]!).1 ls)
+          instantiateMVars pf
     let tv : TheoremVal :=
       { name := Name.str n "kc_eq"
         levelParams := d.levelParams
         type := mkApp3 (.const ``Eq [lvl]) d.type (.const (copyName n) us) (.const n us)
         value := pf }
     addDecl (.thmDecl tv)
-    prop := prop.insert (copyName n) (Name.str n "kc_eq", n)
-  for r in roots do
-    if prop.contains (copyName r) then continue
-    let some ci := (← getEnv).find? r | unreachable!
-    let us := ci.levelParams.map Level.param
-    let ty := ci.type
-    let lvl ← Meta.MetaM.run' (Meta.getLevel ty)
-    let stmt := mkApp3 (.const ``Eq [lvl]) ty (.const (copyName r) us) (.const r us)
-    let tv : TheoremVal :=
-      { name := Name.str r "kc_eq"
-        levelParams := ci.levelParams
-        type := stmt
-        value := mkApp2 (.const ``Eq.refl [lvl]) ty (.const (copyName r) us) }
-    addDecl (.thmDecl tv)
+    -- a copy its users abstract: no type former, constructor index (read in the types of the sparse `casesOn`s'
+    -- proofs) or universe-polymorphic definition (a matcher), whose users see through it
+    unless d.type.getForallBody.isSort || n matches .str _ "ctorIdx" || !d.levelParams.isEmpty do
+      prop := prop.insert (copyName n) (Name.str n "kc_eq", n)
 
 syntax (name := kernelCopy) "kernel_copy " ident+ " within " ident+ (" keep " ident+)? (" unfold " ident+)?
   (" matches_kept " ident+)? (" rebuild " ident+)? (" replace " ident+)? : command
@@ -214,7 +213,8 @@ syntax (name := kernelCopy) "kernel_copy " ident+ " within " ident+ (" keep " id
   let hs : Array Syntax := if stx[8].isNone then #[] else stx[8][1].getArgs
   let repl ← hs.mapM fun h ↦ liftCoreM do
     let hn ← realizeGlobalConstNoOverload h
-    let some (.thmInfo t) := (← getEnv).find? hn | throwError "kernel_copy: `{hn}` is not a theorem"
+    -- an imported theorem's value is hidden: its type alone is read
+    let some t := (← getEnv).find? hn | throwError "kernel_copy: unknown `{hn}`"
     let some (_, .const c' _, .const c _) := t.type.eq? | throwError "kernel_copy: `{hn}` is not `@c' = @c`"
     return (c, c', hn)
   let cfg : Cfg :=
