@@ -253,6 +253,19 @@ Dead exits:
 
 **Evidence.** `lake build` of `.ScCall`, `.Children`, `.Pulls` and `.Products`: rc 0, rebuilt by the lead. Each part carries axiom guards.
 
+### Parts B14 to B19 (`117626c1bd`)
+
+**What.**
+- `Vx.prod_loop` (`ProdLoop.lean`): from `Prod j k` (1013) to `Prods` (1778), by induction on `(3 - j) * 2^step - k`.
+- `prod_mul` (`ProdMul.lean`) runs the inlined `E` product, 1013 to 1777, with the executor. Its result is `Model.eMul a b`, and it writes only the spills. B15 to B18 are stretches inside it.
+- `prod_step` and `prod_next` (988 to 1012, the next child) are proved with a local state `PNext j` at 988, since `Cut.lean` has no cut there.
+- `pcore_keep` (`ProdKeep.lean`) keeps `Prod`'s core across the loop's write set `PW`.
+- The exit to 986 (a child with no scalars) is dead.
+
+**Claims.** No callee, allocation, stop or growth: the live set and `layerSpent L plen 7` are unchanged. No environment fact beyond `GkrConsts` and `ProdMasks`.
+
+**Evidence.** `lake build …VerifyBusBalance.ProdLoop`: rc 0, rebuilt by the lead. `prod_mul` and `prod_loop` carry axiom guards.
+
 ## Review round 5 of `verify_bus_balance`'s statements (`review-wb2-vbb.md`)
 
 ### R5-1, R5-2: the layouts and the records iterator's end
