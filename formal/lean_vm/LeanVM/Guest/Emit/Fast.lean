@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Emit.WinC
 public import LeanVM.Guest.Emit.ShareK
 public import LeanVM.Guest.ListK
+public import LeanVM.Guest.CheckFast
 meta import LeanVM.Guest.KernelCopy
 
 /-!
@@ -317,12 +318,13 @@ theorem nextCellsK_eq : @nextCellsK = @B2C.nextCells :=
 
 end
 
-kernel_copy emitOkK2CLS walkPH CplK.hooks ShareK.hooks within LeanVM.Guest.Emit LeanVM.Guest.Check.setF
+kernel_copy emitOkK2CLS walkPH CplK.hooks ShareK.hooks within LeanVM.Guest.Emit
   keep LocT.locOk
   unfold List.isEmpty Option.getD Exec.Trie.seq
   matches_kept sIte sIteH sMatch sMatchH sCall sCallIf sDispatch sRet pop plumb1 matchHead aCons aConsH semCallOk
     semDispOk
   rebuild St Scope CplK.CS
   replace lastOkCK_eq selsLK_eq cellsOfR_eq ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq
+    Check.setF.kc_eq
 
 end LeanVM.Guest.Emit

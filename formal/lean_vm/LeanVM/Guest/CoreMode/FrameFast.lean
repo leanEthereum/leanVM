@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.FrameK
+public import LeanVM.Guest.CheckFast
 meta import LeanVM.Guest.KernelCopy
 
 /-!
@@ -21,7 +22,7 @@ namespace LeanVM.Guest.CoreMode.FK
 
 @[expose] public section
 
-kernel_copy frameOkK frameWinK within LeanVM.Guest.CoreMode LeanVM.Guest.Check.setF
+kernel_copy frameOkK frameWinK within LeanVM.Guest.CoreMode replace Check.setF.kc_eq
 
 end
 
