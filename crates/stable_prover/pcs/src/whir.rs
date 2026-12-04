@@ -330,7 +330,7 @@ mod tests {
     use crate::whir_induce::novel_basis_at;
     use crate::whir_induce::tests::novel_sum_at;
     use primitives::multilinear::fold;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::Subspace;
 
     /// Committing only the lanes that carry data is indistinguishable from committing the whole `2^log_n` witness
@@ -341,16 +341,16 @@ mod tests {
             let lane_vars = log_n - INITIAL_FOLDING_FACTOR;
             let lane_block = 1usize << lane_vars;
             for &n_lanes in lanes {
-                let mut rng = Rng::new(0x5AFE + n_lanes as u64);
+                let mut rng = StdRng::seed_from_u64(0x5AFE + n_lanes as u64);
                 let used = n_lanes * lane_block;
-                let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| F64(rng.next_u64())).collect();
+                let mut witness: Vec<F64> = (0..1usize << log_n).map(|_| rng.random()).collect();
                 witness[used..].fill(F64::ZERO);
                 // The first and the last committed lane, and the whole stack, whose weight reaches past them.
                 let claims: Vec<_> = [(0, lane_vars), (used - lane_block, lane_vars), (0, log_n)]
                     .into_iter()
                     .map(|(offset, vars)| StackClaim {
                         offset,
-                        low_point: rng.ext_vec(vars),
+                        low_point: (0..vars).map(|_| rng.random()).collect(),
                     })
                     .collect();
                 let ring = RingSwitchOpen {
@@ -368,10 +368,10 @@ mod tests {
         }
     }
 
-    fn challenges(rng: &mut Rng) -> FoldChallenges {
+    fn challenges(rng: &mut impl Rng) -> FoldChallenges {
         FoldChallenges {
-            alpha: rng.ext(),
-            beta: rng.ext(),
+            alpha: rng.random(),
+            beta: rng.random(),
         }
     }
 
@@ -379,7 +379,7 @@ mod tests {
     /// is `G + alpha F + beta X F` over every column and the weight's interpolation at `alpha`.
     #[test]
     fn dense_round_matches_the_direct_inner_products() {
-        let mut rng = Rng::new(0xF01D);
+        let mut rng = StdRng::seed_from_u64(0xF01D);
         for (log_stride, mu, high) in [
             (1usize, 0usize, 0usize),
             (1, 3, 2),
@@ -391,8 +391,8 @@ mod tests {
             let (s, low) = (1usize << log_stride, 1usize << mu);
             let n_cols = low + high;
             let mut dense = Dense {
-                f: rng.ext_vec(n_cols * s),
-                w: rng.ext_vec(low * s),
+                f: (0..n_cols * s).map(|_| rng.random()).collect(),
+                w: (0..low * s).map(|_| rng.random()).collect(),
                 stride: s,
             };
             let ch = challenges(&mut rng);
@@ -433,13 +433,13 @@ mod tests {
     /// challenges.
     #[test]
     fn folded_lane_matches_the_folded_codeword_rows() {
-        let mut rng = Rng::new(0xC0DE);
+        let mut rng = StdRng::seed_from_u64(0xC0DE);
         for (k, mu, log_inv_rate) in [(1usize, 4usize, 1usize), (2, 6, 2), (4, 8, 1), (4, 10, 3)] {
-            let f = rng.ext_vec(1 << (mu + k));
+            let f: Vec<F128> = (0..1 << (mu + k)).map(|_| rng.random()).collect();
             let oracle = commit_ext(&f, mu, k, log_inv_rate);
             let mut dense = Dense {
                 f,
-                w: rng.ext_vec(1 << (mu + k)),
+                w: (0..1 << (mu + k)).map(|_| rng.random()).collect(),
                 stride: 1 << k,
             };
             let rounds: Vec<_> = (0..k).map(|_| challenges(&mut rng)).collect();
@@ -448,7 +448,7 @@ mod tests {
             }
             let p = dense.f;
             assert_eq!(p.len(), (1 << mu) + k);
-            for q in (0..20).map(|_| rng.next_u64() as usize % oracle.block_len()) {
+            for q in (0..20).map(|_| rng.random_range(0..oracle.block_len())) {
                 let x = F64(q as u64);
                 // The row's lanes, lane 0 first, two words each, folded pairwise round by round.
                 let lanes = oracle.row(q).as_chunks::<2>().0.iter();

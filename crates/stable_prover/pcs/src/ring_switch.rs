@@ -106,7 +106,7 @@ impl RingWeight {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// Bit `w` of an `E` element in the basis `x^i y^j`, `w = 64 j + i`.
     fn ext_bit(e: F128, w: usize) -> u64 {
@@ -115,8 +115,8 @@ mod tests {
 
     #[test]
     fn rect_transpose_bit_relation() {
-        let mut rng = Rng::new(1);
-        let s_hat_v = std::array::from_fn(|_| rng.ext());
+        let mut rng = StdRng::seed_from_u64(1);
+        let s_hat_v = rng.random();
         let s_hat_u = transpose_s_hat(&s_hat_v);
         for i in 0..64 {
             for w in 0..DEGREE_E {
@@ -134,10 +134,10 @@ mod tests {
     /// view and combining with `x^j`.
     #[test]
     fn column_weights_match_the_row_side_linearized_map() {
-        let mut rng = Rng::new(0xF00D_BEEF_1234_5678);
+        let mut rng = StdRng::seed_from_u64(0xF00D_BEEF_1234_5678);
         for _ in 0..4 {
-            let challenges = std::array::from_fn(|_| rng.ext());
-            let s_hat_v: [F128; 64] = std::array::from_fn(|_| rng.ext());
+            let challenges = rng.random();
+            let s_hat_v: [F128; 64] = rng.random();
             let weights = coordinate_weights(&challenges);
             let lhs: F128 = transpose_s_hat(&s_hat_v)
                 .iter()
@@ -158,11 +158,11 @@ mod tests {
     /// coefficient table a verifier builds.
     #[test]
     fn map_expands_to_its_coefficients() {
-        let mut rng = Rng::new(0x1234_5678_9abc_def0);
+        let mut rng = StdRng::seed_from_u64(0x1234_5678_9abc_def0);
         for _ in 0..4 {
-            let challenges: [F128; MAP_CHALLENGES] = std::array::from_fn(|_| rng.ext());
+            let challenges: [F128; MAP_CHALLENGES] = rng.random();
             let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
-            let value = rng.ext();
+            let value = rng.random();
             let (mut expanded, mut frobenius) = (F128::ZERO, value);
             for k in 0..64 {
                 let mut g_b = g[k % 8];

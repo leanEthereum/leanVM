@@ -85,7 +85,7 @@ pub fn dot(a: &[F128], b: &[F128]) -> F128 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::{E, K};
 
     /// Elements whose products drive every reduction spill: all-ones, top bits only, the modulus tail, identities.
@@ -93,16 +93,13 @@ mod tests {
 
     /// Random pairs, then every pair of elements whose coefficients are corners.
     fn pairs() -> Vec<(F128, F128)> {
-        let mut rng = Rng::new(1);
+        let mut rng = StdRng::seed_from_u64(1);
         let corners: Vec<F128> = CORNERS
             .iter()
             .flat_map(|&c0| CORNERS.iter().map(move |&c1| F128::new(c0, c1)))
             .collect();
         let corner_pairs = corners.iter().flat_map(|&a| corners.iter().map(move |&b| (a, b)));
-        (0..10_000)
-            .map(|_| (rng.ext(), rng.ext()))
-            .chain(corner_pairs)
-            .collect()
+        (0..10_000).map(|_| rng.random()).chain(corner_pairs).collect()
     }
 
     #[test]

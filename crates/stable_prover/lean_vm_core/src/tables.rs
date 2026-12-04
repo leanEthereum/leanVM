@@ -925,7 +925,7 @@ mod tests {
     use super::*;
     use crate::leaf::coord_at;
     use primitives::field::powers;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
     use verifier::layout::{BusBlock, build_layout};
     use verifier::{Bytecode, E};
 
@@ -1001,7 +1001,7 @@ mod tests {
         // a `2/2^64` chance per coordinate.
         // Values are compared rather than terms, since the verifier merges `g*x + x` into one monomial `(g + 1)*x`.
         let blocks = verifier_blocks();
-        let mut rng = Rng::new(0x51ab_1e5e_7ab1_e5e5);
+        let mut rng = StdRng::seed_from_u64(0x51ab_1e5e_7ab1_e5e5);
         for (t, table) in tables().iter().enumerate() {
             let mut flushes = FlushBuilder::new();
             table.flushes(&mut flushes);
@@ -1009,7 +1009,7 @@ mod tests {
             let width = table.n_committed_columns();
             // Fixture state: the padding row, then `ROWS` rows of uniform K values.
             let rows: Vec<Vec<F64>> = std::iter::once(table.padding())
-                .chain((0..ROWS).map(|_| (0..width).map(|_| F64(rng.next_u64())).collect()))
+                .chain((0..ROWS).map(|_| (0..width).map(|_| rng.random()).collect()))
                 .collect();
             for ((side, ours), theirs) in ["push", "pull", "count"]
                 .into_iter()
@@ -1043,7 +1043,7 @@ mod tests {
         // They are evaluated on random E rows, as the table sumcheck evaluates the columns at a point in E.
         let theirs = verifier::layout::tables();
         assert_eq!(theirs.len(), N_TABLES, "the verifier's table count");
-        let mut rng = Rng::new(0x1de7_7171_e5a7_0000);
+        let mut rng = StdRng::seed_from_u64(0x1de7_7171_e5a7_0000);
         for (t, (ours, theirs)) in tables().iter().zip(&theirs).enumerate() {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
             let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0)).collect();
@@ -1053,9 +1053,9 @@ mod tests {
                 theirs.n_constraints(),
                 "table {t}: identity count"
             );
-            let pows = rng.ext_vec(ours.n_constraints());
+            let pows: Vec<F128> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
             for _ in 0..ROWS {
-                let row = rng.ext_vec(ours.n_committed_columns());
+                let row: Vec<F128> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
                 let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();
                 let folded = (theirs.constraints)(&lifted)
                     .into_iter()

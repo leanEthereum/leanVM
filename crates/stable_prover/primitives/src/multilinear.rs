@@ -165,7 +165,7 @@ fn dot(w: &[F128], k: &[F64]) -> F128 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     /// The evaluation by folding one variable at a time, lowest first.
     fn folded(table: &[F64], point: &[F128]) -> F128 {
@@ -192,9 +192,9 @@ mod tests {
     /// The tensor form against the level-by-level one, on both sides of the parallel threshold.
     #[test]
     fn parallel_eq_table_matches_serial() {
-        let mut rng = Rng::new(21);
+        let mut rng = StdRng::seed_from_u64(21);
         for n in [0, 1, 6, EQ_PAR_VARS - 1, EQ_PAR_VARS, EQ_PAR_VARS + 1] {
-            let point = rng.ext_vec(n);
+            let point: Vec<F128> = (0..n).map(|_| rng.random()).collect();
             assert_eq!(eq_table(&point), eq_table_serial(&point), "n = {n}");
         }
     }

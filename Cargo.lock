@@ -1018,6 +1018,7 @@ dependencies = [
  "bench_harness",
  "fiat_shamir_prover",
  "isa",
+ "rand",
  "stable_parallel",
  "stable_pcs",
  "stable_primitives",
@@ -1030,6 +1031,7 @@ name = "stable_lean_vm_core"
 version = "0.1.0"
 dependencies = [
  "isa",
+ "rand",
  "stable_keccak_gkr",
  "stable_parallel",
  "stable_pcs",
@@ -1051,6 +1053,7 @@ dependencies = [
  "bench_harness",
  "fiat_shamir_prover",
  "isa",
+ "rand",
  "stable_parallel",
  "stable_primitives",
  "tracing",
