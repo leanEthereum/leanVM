@@ -186,6 +186,35 @@ impl F128x8 {
         let (even, odd) = self.products(b);
         Sum8(std::array::from_fn(|k| xor(even[k], odd[k])))
     }
+
+    /// The lane-wise products by base field elements.
+    #[inline(always)]
+    pub fn mul_base(self, k: F64x8) -> Self {
+        let mut product = Mixed8::ZERO;
+        product.add(self, k);
+        product.reduce()
+    }
+
+    /// [`mul_sum`](Self::mul_sum) by base field elements: no `y²` term, so two products and no fold.
+    #[inline(always)]
+    pub fn mul_sum_base(self, k: F64x8) -> Sum8 {
+        // SAFETY: the module's cfg enables avx512f and vpclmulqdq.
+        Sum8(self.0.map(|c| unsafe {
+            xor(
+                _mm512_clmulepi64_epi128::<0x00>(c, k.0),
+                _mm512_clmulepi64_epi128::<0x11>(c, k.0),
+            )
+        }))
+    }
+}
+
+/// The embedding of the base field.
+impl From<F64x8> for F128x8 {
+    #[inline(always)]
+    fn from(k: F64x8) -> Self {
+        // SAFETY: the module's cfg enables avx512f.
+        Self([k.0, unsafe { _mm512_setzero_si512() }])
+    }
 }
 
 impl Add for F128x8 {
@@ -260,6 +289,31 @@ impl F64x8 {
         Self(unsafe { load_u64x8(k.as_ptr().cast()) })
     }
 
+    /// Eight consecutive elements, under `f128x8`'s name.
+    #[inline(always)]
+    pub fn from_array(k: &[F64; 8]) -> Self {
+        Self::load(k)
+    }
+
+    /// Eight runs of eight consecutive elements, transposed: `out[j]` lane `p` is `src[8p + j]`.
+    #[inline(always)]
+    pub fn load_runs(src: &[F64; 64]) -> [Self; 8] {
+        let q = src.as_ptr().cast::<u64>();
+        // SAFETY: the 64 elements are 64 readable qwords.
+        transpose8(std::array::from_fn(|p| unsafe { load_u64x8(q.add(8 * p)) })).map(Self)
+    }
+
+    /// Eight runs of four consecutive elements, transposed: `out[j]` lane `i` is `src[4i + j]`.
+    #[inline(always)]
+    pub fn load_transposed(src: &[F64; 32]) -> [Self; 4] {
+        let q = src.as_ptr().cast::<u64>();
+        // SAFETY: the 32 elements are 32 readable qwords.
+        let z: [__m512i; 4] = std::array::from_fn(|k| unsafe { load_u64x8(q.add(8 * k)) });
+        // Elements `0, 2` then `1, 3` of runs `0..4` and `4..8`, then of all eight runs.
+        let [even, odd] = [EVEN, ODD].map(|idx| [select(z[0], idx, z[1]), select(z[2], idx, z[3])]);
+        [(even, EVEN), (odd, EVEN), (even, ODD), (odd, ODD)].map(|(v, idx)| Self(select(v[0], idx, v[1])))
+    }
+
     #[inline(always)]
     pub fn splat(k: F64) -> Self {
         // SAFETY: the module's cfg enables avx512f.
@@ -269,6 +323,14 @@ impl F64x8 {
     pub fn to_array(self) -> [F64; 8] {
         // SAFETY: both are 64 bytes.
         unsafe { std::mem::transmute(self.0) }
+    }
+}
+
+impl Add for F64x8 {
+    type Output = Self;
+    #[inline(always)]
+    fn add(self, rhs: Self) -> Self {
+        Self(xor(self.0, rhs.0))
     }
 }
 
@@ -355,6 +417,29 @@ mod tests {
             F128x8::store_interleaved(even, odd, &mut stored);
             // SAFETY: `store_interleaved` writes all sixteen.
             assert_eq!(unsafe { stored.assume_init_ref() }, both);
+
+            let runs: [F64; 64] = std::array::from_fn(|_| F64(rng.ext().c0));
+            for (j, run) in F64x8::load_runs(&runs).into_iter().enumerate() {
+                assert_eq!(
+                    F128x8::from(run).to_array(),
+                    std::array::from_fn(|p| F128::from(runs[8 * p + j]))
+                );
+            }
+            let k = F64x8::load(runs[..8].try_into().unwrap());
+            assert_eq!(
+                va.mul_base(k).to_array(),
+                std::array::from_fn(|i| a[i].mul_base(runs[i]))
+            );
+            assert_eq!(
+                va.mul_sum_base(k).reduce(),
+                (0..8).map(|i| a[i].mul_base(runs[i])).sum()
+            );
+            for (j, column) in F64x8::load_transposed(runs[..32].try_into().unwrap())
+                .iter()
+                .enumerate()
+            {
+                assert_eq!(column.to_array(), std::array::from_fn(|i| runs[4 * i + j]));
+            }
 
             let c = rng.ext();
             let k: [F64; 8] = std::array::from_fn(|_| F64(rng.ext().c0));

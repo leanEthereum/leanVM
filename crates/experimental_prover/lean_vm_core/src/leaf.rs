@@ -299,19 +299,144 @@ mod lanes {
 }
 
 /// `dst[i] = ∏ src[4i..4i+4]`, an incomplete last four-tuple padded with the identity. Returns `dst`, written.
-fn padded_products<'d>(src: &[F128], dst: &'d mut [MaybeUninit<F128>]) -> &'d mut [F128] {
+fn padded_products<'d, T: gkr::Value>(src: &[T], dst: &'d mut [MaybeUninit<T>]) -> &'d mut [T] {
     let full = src.len() / 4;
     assert!(
         (full..=full + 1).contains(&dst.len()),
         "a product per four-tuple, and one more at most"
     );
-    gkr::products_into(&src[..4 * full], &mut dst[..full]);
+    T::products_into(&src[..4 * full], &mut dst[..full]);
     if full < dst.len() {
-        dst[full].write(src[4 * full..].iter().product());
+        dst[full].write(src[4 * full..].iter().copied().product());
     }
     // SAFETY: the products wrote `dst[..full]`, and the incomplete tuple's (the empty product for an empty one) the
     // one slot after them, if any.
     unsafe { dst.assume_init_mut() }
+}
+
+/// A side's leaves and their four- and sixteen-tuple products, written in place.
+struct Levels<T> {
+    levels: [Vec<MaybeUninit<T>>; 3],
+    /// Where the chunks stream them.
+    dst: [parallel::SendPtr<MaybeUninit<T>>; 3],
+}
+
+impl<T: gkr::Value> Levels<T> {
+    fn new(n: usize) -> Self {
+        let mut levels = [1, 4, 16].map(|tuple| gkr::level(n.div_ceil(tuple)));
+        let dst = levels.each_mut().map(|v| parallel::SendPtr(v.as_mut_ptr()));
+        Self { levels, dst }
+    }
+
+    /// The tuples from leaf `tail` on, the last ones padded with the identity.
+    ///
+    /// # Safety
+    ///
+    /// Every leaf is written.
+    unsafe fn tail_products(&mut self, tail: usize) {
+        let [values, fours, sixteens] = &mut self.levels;
+        // SAFETY: by the caller's contract.
+        let values = unsafe { values.assume_init_ref() };
+        let fours = padded_products(&values[tail..], &mut fours[tail / 4..]);
+        padded_products(fours, &mut sixteens[tail / 16..]);
+    }
+
+    /// # Safety
+    ///
+    /// Every leaf and tuple product is written.
+    unsafe fn finish(self) -> [Vec<T>; 3] {
+        // SAFETY: by the caller's contract.
+        self.levels.map(|v| unsafe { primitives::assume_init_vec(v) })
+    }
+}
+
+/// `leaves` in `T`, into the front of `out`.
+fn convert<'o, T: gkr::Value>(leaves: &[F128], out: &'o mut [MaybeUninit<T>]) -> &'o [T] {
+    let out = &mut out[..leaves.len()];
+    for (slot, &e) in out.iter_mut().zip(leaves) {
+        slot.write(T::from_ext(e));
+    }
+    // SAFETY: the loop wrote every slot.
+    unsafe { out.assume_init_ref() }
+}
+
+/// A side's levels, in `K` where its `β` and weights are, and so its leaves ([`count_weights`]), if
+/// [`gkr::BASE`].
+enum Side {
+    Ext(Levels<F128>),
+    Base(Levels<F64>),
+}
+
+impl Side {
+    fn new(beta: F128, w: &[F128], n: usize) -> Self {
+        if gkr::BASE && beta.as_base().is_some() && w.iter().all(|w| w.as_base().is_some()) {
+            Self::Base(Levels::new(n))
+        } else {
+            Self::Ext(Levels::new(n))
+        }
+    }
+
+    /// Write leaves `at..`.
+    fn write(&mut self, at: usize, leaves: &[F128]) {
+        match self {
+            Self::Ext(l) => _ = convert(leaves, &mut l.levels[0][at..]),
+            Self::Base(l) => _ = convert(leaves, &mut l.levels[0][at..]),
+        }
+    }
+
+    /// # Safety
+    ///
+    /// As [`Levels::tail_products`].
+    unsafe fn tail_products(&mut self, tail: usize) {
+        // SAFETY: by the caller's contract.
+        unsafe {
+            match self {
+                Self::Ext(l) => l.tail_products(tail),
+                Self::Base(l) => l.tail_products(tail),
+            }
+        }
+    }
+
+    /// # Safety
+    ///
+    /// As [`Levels::finish`].
+    unsafe fn finish(self) -> [gkr::Level; 3] {
+        // SAFETY: by the caller's contract.
+        unsafe {
+            match self {
+                Self::Ext(l) => l.finish().map(gkr::Level::Ext),
+                Self::Base(l) => l.finish().map(gkr::Level::Base),
+            }
+        }
+    }
+}
+
+/// Form a chunk's tuple products, every leaf past the first `live` being the identity, and stream the three
+/// levels to `at` in `dst`'s.
+///
+/// # Safety
+///
+/// `dst`'s levels hold the chunk's slots, which no other task writes.
+unsafe fn publish<T: gkr::Value>(
+    stream: &primitives::stream::Stream,
+    leaves: &[T],
+    live: usize,
+    fours: &mut [MaybeUninit<T>],
+    sixteens: &mut [MaybeUninit<T>],
+    dst: &[parallel::SendPtr<MaybeUninit<T>>; 3],
+    at: usize,
+) {
+    let len = leaves.len();
+    let live_fours = T::products_into(&leaves[..live], &mut fours[..live / 4]);
+    T::products_into(live_fours, &mut sixteens[..live / 16]);
+    fours[live / 4..].fill(MaybeUninit::new(T::ONE));
+    sixteens[live / 16..].fill(MaybeUninit::new(T::ONE));
+    // SAFETY: by the caller's contract. The products wrote the stages' live tuples, and the fills the rest.
+    unsafe {
+        stream.copy(dst[0].slice(at, len), leaves);
+        stream.copy(dst[1].slice(at / 4, len / 4), fours.assume_init_ref());
+        stream.copy(dst[2].slice(at / 16, len / 16), sixteens.assume_init_ref());
+    }
 }
 
 /// Build every tree's leaves: block `b` row `z` holds `β − Σ_i w_i c_i(z)` for the
@@ -372,12 +497,9 @@ pub(crate) fn build_leaves(
     }
 
     // The blocks write every leaf of `0..n` (one identity leaf for a side without
-    // blocks, below).
-    let mut values: [Vec<MaybeUninit<F128>>; N_BUS_TREES] = lens.map(gkr::level);
-    // The chunks write the products of the tuples inside blocks of height `CHUNKED`
-    // or more, and the serial pass below the rest.
-    let mut fours: [Vec<MaybeUninit<F128>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(4)));
-    let mut sixteens: [Vec<MaybeUninit<F128>>; N_BUS_TREES] = lens.map(|n| gkr::level(n.div_ceil(16)));
+    // blocks, below). The chunks write the products of the tuples inside blocks of
+    // height `CHUNKED` or more, and the serial pass below the rest.
+    let mut levels: [Side; N_BUS_TREES] = std::array::from_fn(|s| Side::new(sides[s].3, sides[s].2, lens[s]));
 
     let mut shapes: Vec<(usize, usize)> = blocks
         .iter()
@@ -414,13 +536,14 @@ pub(crate) fn build_leaves(
             (0..height).step_by(rows).map(move |z| (g, z..z + rows))
         })
         .collect();
-    let ptrs = [&mut values, &mut fours, &mut sixteens]
-        .map(|level| level.each_mut().map(|v| parallel::SendPtr(v.as_mut_ptr())));
     parallel::for_each(tasks.len(), |task| {
         let (group, ref rows) = tasks[task];
         let mut stage = [MaybeUninit::uninit(); CHUNK];
         let mut stage4 = [MaybeUninit::uninit(); CHUNK / 4];
         let mut stage16 = [MaybeUninit::uninit(); CHUNK / 16];
+        let mut base = [MaybeUninit::uninit(); CHUNK];
+        let mut base4 = [MaybeUninit::uninit(); CHUNK / 4];
+        let mut base16 = [MaybeUninit::uninit(); CHUNK / 16];
         // The GKR reads all three levels long after this pass has evicted them.
         // SAFETY: the region drops at the end of this scope, before anything else accesses what it copies.
         let stream = unsafe { primitives::stream::Stream::new() };
@@ -438,42 +561,40 @@ pub(crate) fn build_leaves(
                 } else {
                     len
                 };
-                let live_fours = gkr::products_into(&leaves[..live], &mut fours[..live / 4]);
-                gkr::products_into(live_fours, &mut sixteens[..live / 16]);
-                fours[live / 4..].fill(MaybeUninit::new(F128::ONE));
-                sixteens[live / 16..].fill(MaybeUninit::new(F128::ONE));
                 let at = blk.offset + z0;
                 // SAFETY: a block's chunks are disjoint ranges of its side's leaves, blocks
                 // are disjoint, and a chunk owns the tuples it starts, `at` being a multiple
-                // of sixteen. The products wrote the stages' live tuples, and the fills the rest.
+                // of sixteen.
                 unsafe {
-                    stream.copy(ptrs[0][blk.side].slice(at, len), leaves);
-                    stream.copy(ptrs[1][blk.side].slice(at / 4, len / 4), fours.assume_init_ref());
-                    stream.copy(ptrs[2][blk.side].slice(at / 16, len / 16), sixteens.assume_init_ref());
+                    match &levels[blk.side] {
+                        Side::Ext(l) => publish(&stream, leaves, live, fours, sixteens, &l.dst, at),
+                        Side::Base(l) => {
+                            let (fours, sixteens) = (&mut base4[..len / 4], &mut base16[..len / 16]);
+                            publish(&stream, convert(leaves, &mut base), live, fours, sixteens, &l.dst, at);
+                        }
+                    }
                 }
             }
         }
     });
 
-    for (side, v) in values.iter_mut().enumerate() {
+    for (side, levels) in levels.iter_mut().enumerate() {
         let mut tail = lens[side];
         for blk in blocks.iter().filter(|b| b.side == side && b.kappa < CHUNKED) {
+            let mut leaves = [MaybeUninit::uninit(); 1 << CHUNKED];
             // SAFETY: a block of the layout is not `onto`.
-            unsafe { blk.fill(0, &mut v[blk.offset..blk.offset + (1 << blk.kappa)], cols) };
+            levels.write(blk.offset, unsafe { blk.fill(0, &mut leaves[..1 << blk.kappa], cols) });
             tail = tail.min(blk.offset);
         }
         if sides[side].0.is_empty() {
-            v[0].write(F128::ONE);
+            levels.write(0, &[F128::ONE]);
         }
         // SAFETY: every leaf of the side is written: the chunks', the smallest blocks' above, or the one identity leaf.
-        let v = unsafe { v.assume_init_ref() };
-        // The tuples among the smallest blocks, the last ones padded with the identity.
-        let fours = padded_products(&v[tail..], &mut fours[side][tail / 4..]);
-        padded_products(fours, &mut sixteens[side][tail / 16..]);
+        unsafe { levels.tail_products(tail) };
     }
-    let mut levels = values.into_iter().zip(fours).zip(sixteens).enumerate();
+    let mut levels = levels.into_iter().enumerate();
     std::array::from_fn(|_| {
-        let (side, ((values, fours), sixteens)) = levels.next().expect("one level triple per tree");
+        let (side, levels) = levels.next().expect("one side per tree");
         // The padding rows of the chunked blocks, by offset.
         let mut ones: Vec<_> = blocks
             .iter()
@@ -483,13 +604,7 @@ pub(crate) fn build_leaves(
         ones.sort_unstable_by_key(|r| r.start);
         // SAFETY: every leaf is written, as above, and every tuple's product: the chunks' inside the chunked
         // blocks, and `padded_products`' from the smallest blocks on.
-        let (values, fours, sixteens) = unsafe {
-            (
-                primitives::assume_init_vec(values),
-                primitives::assume_init_vec(fours),
-                primitives::assume_init_vec(sixteens),
-            )
-        };
+        let [values, fours, sixteens] = unsafe { levels.finish() };
         gkr::Leaves {
             values,
             fours,
@@ -901,17 +1016,19 @@ mod tests {
         let built = build_leaves(sides, &cols, &public);
         for (got, want) in built.iter().zip(&want) {
             let reference = Leaves::new(want.clone());
-            assert_eq!(
-                (&got.values, &got.fours, &got.sixteens),
-                (&reference.values, &reference.fours, &reference.sixteens)
-            );
+            let ext = |l: &Leaves| [&l.values, &l.fours, &l.sixteens].map(|level| level.clone().into_ext());
+            assert_eq!(ext(got), ext(&reference));
             assert!(
                 got.ones
                     .iter()
                     .flat_map(Clone::clone)
-                    .all(|i| got.values[i] == F128::ONE)
+                    .all(|i| got.values.get(i) == F128::ONE)
             );
         }
+        assert!(
+            matches!(built[2].values, gkr::Level::Base(_)) == gkr::BASE,
+            "the count leaves are in K where the vertical kernels run"
+        );
         assert!(built.iter().all(|leaves| !leaves.ones.is_empty()));
         // The GKR wants its first two products equal, so each side is paired with itself.
         let reference = want.map(Leaves::new);

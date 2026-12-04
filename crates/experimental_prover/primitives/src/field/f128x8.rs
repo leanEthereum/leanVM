@@ -426,6 +426,12 @@ mod avx2 {
             })
         }
 
+        /// The lane-wise products by base field elements.
+        #[inline(always)]
+        pub fn mul_base(self, k: F64x8) -> Self {
+            self.mul_base_unreduced(k).reduce_lanes()
+        }
+
         /// Stores the lanes `a0 b0 a1 b1 … a7 b7`.
         #[inline(always)]
         pub fn store_interleaved(a: Self, b: Self, dst: &mut [core::mem::MaybeUninit<F128>; 16]) {
@@ -483,6 +489,25 @@ mod avx2 {
         pub fn from_array(k: &[F64; 8]) -> Self {
             let (halves, _) = k.as_chunks::<4>();
             Self([F64x4::load(&halves[0]), F64x4::load(&halves[1])])
+        }
+
+        /// Eight runs of eight consecutive elements, transposed: `out[j]` lane `p` is `src[8p + j]`.
+        #[inline(always)]
+        pub fn load_runs(src: &[F64; 64]) -> [Self; 8] {
+            // Runs `4h..4h+4`, elements `4b..4b+4` of each, transposed: element `4b + i` of the four in register `i`.
+            let block = |h: usize, b: usize| {
+                let rows: [&[F64; 4]; 4] =
+                    std::array::from_fn(|i| src[8 * (4 * h + i) + 4 * b..][..4].try_into().unwrap());
+                F64x4::load_transposed_rows(rows)
+            };
+            let blocks: [[[F64x4; 4]; 2]; 2] = std::array::from_fn(|h| std::array::from_fn(|b| block(h, b)));
+            std::array::from_fn(|j| Self(std::array::from_fn(|h| blocks[h][j / 4][j % 4])))
+        }
+
+        /// Lanes `0..4` and `4..8`.
+        #[inline(always)]
+        pub fn halves(self) -> [F64x4; 2] {
+            self.0
         }
     }
 
@@ -903,6 +928,17 @@ mod tests {
                 for (j, run) in F128x8::load_runs(&runs).iter().enumerate() {
                     assert_eq!(run.to_array(), core::array::from_fn(|p| runs[8 * p + j]));
                 }
+                let base: [F64; 64] = core::array::from_fn(|_| F64(rng.next_u64()));
+                for (j, run) in F64x8::load_runs(&base).into_iter().enumerate() {
+                    assert_eq!(
+                        F128x8::from(run).to_array(),
+                        core::array::from_fn(|p| F128::from(base[8 * p + j]))
+                    );
+                }
+                assert_eq!(
+                    xa.mul_base(F64x8::from_array(&k0)).to_array(),
+                    core::array::from_fn(|j| x0[j].mul_base(k0[j]))
+                );
             }
 
             let (ka, kb) = (F64x8::from_array(&k0), F64x8::from_array(&k1));
