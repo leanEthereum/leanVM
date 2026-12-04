@@ -7,11 +7,12 @@
 # the call, so the order of visits is checked too. `MUT`: `rs-pre-cap` (`Pre`: the point's capacity zero wanted),
 # `rs-post-target` (the post's reference target), `rs-stop-nofail` (the stop: the panic not allowed), `rs-grind-err`
 # (`GrindAt`'s `Err` arm: a panic wanted), `rs-cut-psi` (`PsiAt`'s reference `psi`), `rs-co-top` (`Co`'s top at
-# `ringSwitchP 0 - 32`, more than `minSize` low). Standard library only.
+# `ringSwitchP 0 - 32`, more than `minSize` low), `rs-errword-low` (the post's `Err` arm: `ErrWordOk`'s bound `2` for
+# `31`), `rs-grind-errword-low` (`GrindAt`'s `Err` arm: the bound on `x10` `2` for `31`). Standard library only.
 import copy
 from contracts.common import Contract, read_ok, apart, stop_exact, BOT, TOP, MUT
 from contracts.field import e_mul
-from contracts.t2 import Panic, grind_ref, read_transcript, sample, sponge_eq, proof_blocks
+from contracts.t2 import Panic, grind_ref, read_transcript, sample, sponge_eq, proof_blocks, ERR_VARIANTS
 from contracts.t2b import heap_pre, input_ok, off_free
 from llff import align_size
 
@@ -191,7 +192,7 @@ class RingSwitchC(Contract):
                 return 'Ok where the Model has %s' % d['kind']
             if any(b in c.cap.live for b, _ in d['bp']):
                 return 'Err: the point block not freed'
-            return None
+            return err_word(e.peek(slot), 'rs-errword-low')
         if tag == M64:
             return 'Err where the Model succeeds'
         m = d['m']
@@ -372,6 +373,11 @@ def chain(*ps):
     return None
 
 
+def err_word(w, mut):
+    """An `Err`'s `VerifierError` discriminant `w` below `errVariants` (`ErrWordOk`; the bound `2` under `mut`)."""
+    return None if w < (2 if mut in MUT else ERR_VARIANTS) else 'Err word %d: not below errVariants' % w
+
+
 def cut_grind(cap):
     f, d, v = ctx(cap, 'grind')
     if d is None:
@@ -388,7 +394,10 @@ def cut_grind(cap):
         return 'mutated: GrindAt wants a panic'
     if d['kind'] == 'panic':
         return 'GrindAt: reached where the reference panics'
-    return None if x10 != M64 else 'GrindAt: Ok where the Model fails'
+    if x10 == M64:
+        return 'GrindAt: Ok where the Model fails'
+    r = err_word(x10, 'rs-grind-errword-low')
+    return 'GrindAt: ' + r if r else None
 
 
 def cut_samp(k):

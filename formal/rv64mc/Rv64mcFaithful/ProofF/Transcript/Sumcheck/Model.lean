@@ -9,12 +9,13 @@
 
   ## Main results
 
-  * `rp_none_of_fail`, `sumcheck_split`, `Acc.succ`, `Acc.full`, `Acc.run_none`, `Msg.rp_some`, `Msg.rp_none`
+  * `sumcheck_split`, `Acc.succ`, `Acc.full`, `Acc.run_none`, `Msg.rp_some`, `Msg.rp_none`
   * `Acc.fail`, `Acc.notFail`, `Msg.fail`, `Msg.notFail`
 -/
 
 import Rv64mcFaithful.ProofF.Transcript.Sumcheck.Keep
 import Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep
+import Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptFail
 
 namespace Rv64mc.ProofF.Transcript.Sumcheck
 
@@ -22,25 +23,6 @@ open Rv64mc.ProofF.Shared
 open LeanVM.Parameters (E)
 
 /-! ## One round -/
-
-/-- `grind_check`'s panic makes it `none`. -/
-theorem grind_none_of_fail {bits : Nat} {t : Model.TState} (h : grindFail bits t) :
-    (Model.TM.grindCheck bits).run t = none := by
-  obtain ⟨hb, hs, hg⟩ := h
-  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.1 hs
-  obtain ⟨e, he⟩ := Option.isSome_iff_exists.1 hg
-  simp [StateT.run, Model.TM.grindCheck, hb, hx, Model.SpongeRust.absorbNonce, Model.SpongeRust.absorb, he]
-
-theorem nextScalar_none_of_fail {t : Model.TState} (h : nextScalarFail t) : Model.TM.nextScalar.run t = none := by
-  cases h1 : Model.TM.nextScalar.run t with
-  | none => rfl
-  | some p => exact absurd h (NextScalars.notFail_step (v := p.1) (t1 := p.2) h1)
-
-theorem nextScalars_none_of_fail {n : Nat} {t : Model.TState} (h : nextScalarsFail n t) :
-    (Model.TM.nextScalars n).run t = none := by
-  cases h1 : (Model.TM.nextScalars n).run t with
-  | none => rfl
-  | some p => exact absurd h (NextScalars.notFail_of_some (vs := p.1) (t' := p.2) h1)
 
 /-- `sumcheck_round_poly` without an equality, step by step. -/
 theorem rp_run_none (count : Nat) (c : E) (t : Model.TState) :
@@ -64,23 +46,6 @@ theorem rp_run_some (count : Nat) (c f : E) (t : Model.TState) :
   simp only [Model.TM.sumcheckRoundPoly, StateT.run_bind, StateT.run_pure, Option.bind_eq_bind, Option.pure_def]
   rcases (Model.TM.nextScalars _).run t with _ | ⟨tl, t2⟩ <;> simp only [Option.bind_none, Option.bind_some]
   rcases (Model.TM.grindCheck _).run t2 with _ | ⟨u, t3⟩ <;> rfl
-
-/-- **A round's panic makes its polynomial `none`.** -/
-theorem rp_none_of_fail {count : Nat} {c : E} {e : Option E} {t : Model.TState} (h : roundPolyFail count e t) :
-    (Model.TM.sumcheckRoundPoly count c e).run t = none := by
-  cases e with
-  | none =>
-    rw [rp_run_none]
-    rcases h with h | ⟨v, t1, hv, h | ⟨vs, t2, hvs, h⟩⟩
-    · rw [nextScalar_none_of_fail h]; rfl
-    · rw [hv]; simp only [Option.bind_some]; rw [nextScalars_none_of_fail h]; rfl
-    · rw [hv]; simp only [Option.bind_some]; rw [hvs]; simp only [Option.bind_some]
-      rw [grind_none_of_fail h]; rfl
-  | some f =>
-    rw [rp_run_some]
-    rcases h with h | ⟨vs, t1, hvs, h⟩
-    · rw [nextScalars_none_of_fail h]; rfl
-    · rw [hvs]; simp only [Option.bind_some]; rw [grind_none_of_fail h]; rfl
 
 /-- One round: the polynomial, the challenge, the claim at it. -/
 theorem round_run (count : Nat) (acc : List E × E) (e : Option E) (t : Model.TState) :
@@ -119,7 +84,7 @@ theorem notFail_of_fold {count : Nat} : ∀ (l : List (Option E)) {acc : List E 
     | some p =>
       rw [h1] at h
       rintro (hf | ⟨a, t1, ha, hf⟩)
-      · rw [round_run, rp_none_of_fail hf] at h1; cases h1
+      · rw [round_run, roundPolyFail_none hf] at h1; cases h1
       · rw [h1] at ha; cases ha
         exact notFail_of_fold l h hf
 
@@ -155,7 +120,7 @@ theorem notFail_mid {count : Nat} : ∀ (l₁ : List (Option E)) (e : Option E) 
     | some p =>
       rw [h1] at h
       rintro (hf | ⟨a, t1, ha, hf⟩)
-      · rw [round_run, rp_none_of_fail hf] at h1; cases h1
+      · rw [round_run, roundPolyFail_none hf] at h1; cases h1
       · rw [h1] at ha; cases ha
         exact notFail_mid l e l₂ h hn hnf hf
 

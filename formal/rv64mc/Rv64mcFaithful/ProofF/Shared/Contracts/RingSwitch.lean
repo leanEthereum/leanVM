@@ -81,8 +81,8 @@ abbrev rwOff : Nat := GenF.Layouts.ResultERingWeight.Ok.f0 + GenF.Layouts.ERingW
 `Ok` (its tag word not the niche) with the target's limbs at `0` and the `RingWeight` at `16` (`RingWeightAtH`): the
 point's `Vec` owning the entry's `bp` and the coefficients' `Vec` (capacity `64`) owning `bc`, new and in use (the
 live set a permutation of `bc` and the entry's); the transcript at `t'` owning the same `bs`, its proof where it was.
-Where it fails without a panic: the niche, the point's blocks freed (the live set the entry's without them), and no
-panic. -/
+Where it fails without a panic: the niche, its payload naming a `VerifierError` variant (`ErrWordOk`), the point's
+blocks freed (the live set the entry's without them), and no panic. -/
 def RingSwitchPost (env : EnvH) (t : Model.TState) (bs : List Hole) (point s : List E) (bp : List Hole)
     (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word)
     (m' : MachineState) (live' : List Hole) : Prop :=
@@ -101,6 +101,7 @@ def RingSwitchPost (env : EnvH) (t : Model.TState) (bs : List Hole) (point s : L
   | none =>
     m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultERingWeight.tagOffset) =
         BitVec.ofNat 64 GenF.Layouts.ResultERingWeight.Err.tag ∧
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultERingWeight.Err.f0) ∧
       live'.Perm (live.diff bp) ∧ (∀ b ∈ bp, b ∉ live') ∧ ¬ grindFail 13 t
 
 /-- What it writes besides its stack, the allocator's static and the heap outside the blocks in use it does not own:
