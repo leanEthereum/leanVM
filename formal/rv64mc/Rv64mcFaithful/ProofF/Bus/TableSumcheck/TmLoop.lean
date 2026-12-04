@@ -1,14 +1,14 @@
 /-
   Rv64mcFaithful.ProofF.Bus.TableSumcheck.TmLoop
 
-  **`table_sumcheck`'s terminal loop** (labels 1235 to 1369 and 1191 to 1234,
-  `campaign/faithful/maps/table_sumcheck.md`, `TM k`): by induction from `TM k`, each table through `tm_pre`, `tm_vals` and `tm_fin`, to label 1408 with the
-  terminal `tacc c z` (`z` the zip's length). The stops are the constraints', the values' allocation's, the forms'
-  evaluation's and the values' `dot`'s.
+  **`table_sumcheck`'s terminal loop** (labels 1235 to 1369 and 1191 to 1234, `campaign/faithful/maps/table_sumcheck.md`,
+  `TM k`): by induction from `TM k`, each table through `tm_pre`, `tm_vals` and `tm_fin`, to label 1408 with the
+  terminal `tacc c z` (`z` the zip's length) and every table's `TOk`. The stops are the constraints', the values'
+  allocation's, the forms' evaluation's and the values' `dot`'s.
 
   ## Main results
 
-  * `tm_loop`
+  * `TOk`, `tm_loop`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TmFin
@@ -27,6 +27,13 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
+
+/-- **Table `k` of the terminal does not panic**: `JUMP`'s column index, the forms' column indices, the values'
+`dot`. -/
+def TOk (c : Tf) (k : Nat) : Prop :=
+  ∀ hk : k < c.X.length, ¬ (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13) ∧
+    (∀ j (hj : j < c.X[k].1.2.length), ¬ FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) ∧
+    ∃ v, Model.dotRust c.fps (vals c k hk) = some v
 
 /-- **The terminal loop**: from `TM k` with `n + 1` tables left, to label 1408 with the terminal `tacc c z`. -/
 theorem tm_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
@@ -55,25 +62,32 @@ theorem tm_loop (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hdone : ∀ r' M', r' .x2 = top + 18446744073709551040#64 →
       r' .x16 = (Model.limbs (tacc c c.X.length).1).1 → r' .x15 = (Model.limbs (tacc c c.X.length).1).2 →
       r' .x21 = c.A30 → Mx env Out live c.lv0 (ttau c c.X.length) top ret regs m M' → Kt env top Out c M' →
-      At p i Q ret top rest 2816 r' M') :
-    ∀ n k, c.X.length = k + n + 1 → ∀ r M, TM env Out live top ret regs m c k r M → At p i Q ret top rest 2470 r M
-  | n, k, hn, r, M, hT => by
+      (∀ k, TOk c k) → At p i Q ret top rest 2816 r' M') :
+    ∀ n k, c.X.length = k + n + 1 → (∀ j < k, TOk c j) → ∀ r M,
+      TM env Out live top ret regs m c k r M → At p i Q ret top rest 2470 r M
+  | n, k, hn, hO, r, M, hT => by
     have hk : k < c.X.length := by omega
     refine tm_pre hp hL hae hDA7 hC hD hDe hroomC hroomD hroomDe hc hx2 hk hT (hstopC k hk r M)
-      fun r1 M1 hA => ?_
+      fun r1 M1 hjp hA => ?_
     refine tm_vals hp hL hae hDA8 hF hH hD hE hroomD hroomE hc hx2 hk hA (hstopA k hk) (hstopE k hk)
-      (hstopD k hk) fun r2 M2 v hv hV => ?_
+      (hstopD k hk) fun r2 M2 v hnf hv hV => ?_
+    have hO1 : ∀ j < k + 1, TOk c j := fun j hj => by
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with h | h
+      · exact hO j h
+      · subst h
+        exact fun _ => ⟨hjp, hnf, v, hv⟩
     refine tm_fin hp hL hae hDA9 hDe hCl hroomDe hroomCl hc hx2 hk hv hV ?_ ?_
     · intro r3 M3 hk1 hT3
       match n, hn with
       | 0, hn => exact absurd hk1 (by omega)
       | n + 1, hn =>
         exact tm_loop hp hL hae hDA7 hDA8 hDA9 hF hH hC hD hDe hE hCl hroomC hroomD hroomDe hroomE hroomCl hc hx2
-          hstopC hstopA hstopE hstopD hdone n (k + 1) (by omega) r3 M3 hT3
+          hstopC hstopA hstopE hstopD hdone n (k + 1) (by omega) hO1 r3 M3 hT3
     · intro r3 M3 hk1
       have h := hdone r3 M3
       rw [← hk1] at h
-      exact h
+      exact fun a1 a2 a3 a4 a5 a6 => h a1 a2 a3 a4 a5 a6 fun j =>
+        if hj : j < k + 1 then hO1 j hj else fun h => absurd h (by omega)
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.tm_loop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

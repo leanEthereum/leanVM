@@ -80,7 +80,8 @@ theorem tm_vals (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hstopD : ∀ fr st r' m', r' .x10 = 2 → Model.dotRust c.fps (vals c k hk) = none →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hnext : ∀ r' M' v, Model.dotRust c.fps (vals c k hk) = some v →
+    (hnext : ∀ r' M' v, (∀ j (hj : j < c.X[k].1.2.length), ¬ FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
+      Model.dotRust c.fps (vals c k hk) = some v →
       TV env Out live top ret regs m c k hk v r' M' → At p i Q ret top rest 2674 r' M') :
     At p i Q ret top rest 2584 r M := by
   obtain ⟨r2, r24, r20, r8, r27, r18, r25, r26, hMx, hK, s0, s1, s2⟩ := hT
@@ -110,7 +111,8 @@ theorem tm_vals (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     refine fp_dot0 hp hL hD hroomD hc.h16 hW hst e2 R.mPP R.mPN R.fps (vals := vals c k hk)
       ⟨by rw [e9, hv0]; rfl, ⟨by simp [hv0], fun j hj => by simp [hv0] at hj⟩, .inl hv0⟩ hstopD ?_
     intro r3 M3 v hv f2 f10 f11 f8 f9 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 hup hfr3 hst3 hcode3
-    refine hnext r3 M3 v hv ⟨f2, by rw [f24, e24, r24], by rw [f27, e27, r27], by rw [f18, e18, r18],
+    refine hnext r3 M3 v (fun j hj => absurd hj (by omega)) hv ⟨f2, by rw [f24, e24, r24], by rw [f27, e27, r27],
+      by rw [f18, e18, r18],
       by rw [f25, e25, r25], by rw [f26, e26, r26], f10, f11, by rw [f9, e9, hc0],
       by rw [f19, e19, hc0]; rfl, fun _ => ?_, fun h => absurd hc0 (by omega), ?_, ?_, ?_, ?_⟩
     · rw [tcost_eq _ r M, hc0, Nat.mul_zero, show allocP 0 = 0 from rfl, Nat.add_zero]
@@ -233,7 +235,7 @@ theorem tm_vals (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
           alignSize (16 * c.X[k].1.2.length) := by
         rw [tcost, Nat.add_assoc]
         simp only [allocP, GenF.Layouts.E.byteSize, show 16 * c.X[k].1.2.length ≠ 0 by omega, ↓reduceIte]
-      refine hnext r6 M6 v hv ⟨y2, by rw [y24, x24, e24, r24], by rw [y27, x27, e27, r27],
+      refine hnext r6 M6 v hnf hv ⟨y2, by rw [y24, x24, e24, r24], by rw [y27, x27, e27, r27],
         by rw [y18, x18, e18, r18], by rw [y25, x25, e25, r25], by rw [y26, x26, e26, r26], y10, y11,
         by rw [y9, x9, e9], by rw [y19, x19, e19], fun h => absurd h (by omega), fun _ => ⟨?_, ?_⟩,
         hK5.trans fun y hy => hfr6 y fun h => hy (by

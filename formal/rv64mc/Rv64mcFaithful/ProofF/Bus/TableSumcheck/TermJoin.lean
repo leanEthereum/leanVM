@@ -270,7 +270,7 @@ def TmK (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (Q : State rv
   ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
     Model.dotRust c.fps (vals c k hk) = none →
     rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-  ∧ (t'.checked = false ∨ Model.limbs (tacc c c.X.length).1 = cl → ∀ r' M'',
+  ∧ (t'.checked = false ∨ (∀ k, TOk c k) ∧ Model.limbs (tacc c c.X.length).1 = cl → ∀ r' M'',
     r' .x2 = top + 18446744073709551040#64 →
     Mx env (TableSumcheckOut regs m) live (ers (M'.getMem (top + 18446744073709551064#64)) (ptBlk top M')
       (ers (M'.getMem (top + 18446744073709551104#64))
@@ -280,7 +280,7 @@ def TmK (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (Q : State rv
     M''.getMem (regs .x10 + 8#64) = M'.getMem (top + 18446744073709551496#64) →
     M''.getMem (regs .x10 + 16#64) = M'.getMem (top + 18446744073709551504#64) →
     At p i Q ret top rest 3042 r' M'')
-  ∧ (t'.checked = true → Model.limbs (tacc c c.X.length).1 ≠ cl → ∀ r' M'',
+  ∧ (t'.checked = true → (∀ k, TOk c k) → Model.limbs (tacc c c.X.length).1 ≠ cl → ∀ r' M'',
     r' .x2 = top + 18446744073709551040#64 →
     Mx env (TableSumcheckOut regs m) live (tailLv top M' rp (BitVec.ofNat 64 (16 * tables.length))
       ((dAll M' (rp + 32#64) rows.length).foldl List.erase lv'))

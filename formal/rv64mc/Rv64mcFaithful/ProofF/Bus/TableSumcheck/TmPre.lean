@@ -117,7 +117,8 @@ theorem tm_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     (hstop : ∀ fr st r' m', r' .x10 = 2 → (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
       (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hnext : ∀ r' M', TA env Out live top ret regs m c k hk r' M' → At p i Q ret top rest 2584 r' M') :
+    (hnext : ∀ r' M', ¬ (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13) →
+      TA env Out live top ret regs m c k hk r' M' → At p i Q ret top rest 2584 r' M') :
     At p i Q ret top rest 2470 r M := by
   obtain ⟨r2, r24, r10, r16, r15, hMx, hK⟩ := hT
   have hW := hMx.2.2.2.2.1
@@ -262,7 +263,7 @@ theorem tm_pre (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     rw [hk4 y (fun e => by rw [e, eA] at h1; omega) (frame_nStep hW hr h1 h2), hup' y h1, hf1 y h1 h2 h3]
   have hw := (RS.w k hk).1
   simp only [EAtH, GenF.Layouts.E.c0, GenF.Layouts.E.c1, BitVec.add_zero] at hw
-  refine hnext r4 M4 ⟨g2, by rw [g24, f24, e24, r24], by rw [g20, f20, e20, s16], by rw [g8, f8, e8, s48],
+  refine hnext r4 M4 hnj ⟨g2, by rw [g24, f24, e24, r24], by rw [g20, f20, e20, s16], by rw [g8, f8, e8, s48],
     by rw [g27, f27]; rfl, by rw [g18, f18]; rfl, by rw [g25, f25, e25, s16]; exact hw.1,
     by rw [g26, f26, e26, s16]; exact hw.2, hMx4, hK3.trans fun y hy => hK4 y fun h => hy (.inl h), ?_, ?_, ?_⟩
   · rw [hf _ (by omega) (by omega) (by omega), hSdef, tmS, MachineState.getMem_setMem_ne (Tactic.ne_of_toNat
