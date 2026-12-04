@@ -8,8 +8,8 @@
 module
 
 import Iop.RoundByRound.Prog
-public import Pcs.Statement.Whir
-public import Pcs.Statement.RingSwitch
+public import Spec.Pcs.Whir
+public import Spec.Pcs.RingSwitch
 
 /-!
 # The scheme's phases, in normal form

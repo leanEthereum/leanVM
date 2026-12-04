@@ -8,7 +8,7 @@
 module
 
 public import Guest.Core
-public import Common.Statement.Field
+public import Spec.Common.Field
 
 /-!
 # The walk's windows

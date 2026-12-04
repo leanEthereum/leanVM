@@ -1,12 +1,12 @@
 module
 
-public import Snark.Statement.Prover.Run
-public import Executable.Statement.Prover.Columns
-public import Pcs.Statement.Prover.Ntt
-public import Executable.Statement.Prover.Bus
-public import Executable.Statement.Prover.Table
-public import Executable.Statement.Prover.Keccak
-public import Executable.Statement.Prover.Whir
+public import Spec.Snark.Prover.Run
+public import Spec.Executable.Prover.Columns
+public import Spec.Pcs.Prover.Ntt
+public import Spec.Executable.Prover.Bus
+public import Spec.Executable.Prover.Table
+public import Spec.Executable.Prover.Keccak
+public import Spec.Executable.Prover.Whir
 
 /-!
 # The honest prover
@@ -14,7 +14,7 @@ public import Executable.Statement.Prover.Whir
 `LeanVM.Prover.prove F prog input t ρ fuel`: leanVM's honest prover over the permutation `F` in any
 monad, Keccak-256 the sponge over `F`. With Keccak-f[1600] in `Id` it is the executable
 (`lake exe leanvm-prove`); on a valid execution it is its script `executableScript` compiled
-(`LeanVM.ProveRunsExecutableScript`, `ExecutableProver.lean`), the honest prover the completeness
+(`LeanVM.ProveRunsExecutableScript`, `Theory/Executable/Prover.lean`), the honest prover the completeness
 statements instantiate.
 
 It computes the witness from the trace (`witness?`: one run of the program) and runs the honest

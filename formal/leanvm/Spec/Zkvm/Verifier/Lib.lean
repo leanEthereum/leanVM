@@ -1,24 +1,24 @@
 module
 
-public import Zkvm.Statement.Verifier.Bus
-public import Pcs.Statement.Whir
-public import Zkvm.Statement.Verifier.Keccak
-public import Pcs.Statement.RingSwitch
+public import Spec.Zkvm.Verifier.Bus
+public import Spec.Pcs.Whir
+public import Spec.Zkvm.Verifier.Keccak
+public import Spec.Pcs.RingSwitch
 
 /-!
 # The leanVM verifier
 
 The leanVM verifier, in reading order:
 
-* `Pcs/Statement/Parameters.lean`: the WHIR parameters, the security target and the grinding rule,
+* `Spec/Pcs/Parameters.lean`: the WHIR parameters, the security target and the grinding rule,
   the stacked claims' cap; a test outside `formal/` reads `queryTable` and these constants from that
   file by path;
-* `Common/Statement/Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
+* `Spec/Common/Verifier/Transcript.lean`: the duplex sponge, the Merkle openings, and a program
   `VerifierProgram` of a small language, which `runProof` reads on a proof over a permutation
   `π : KeccakState → m KeccakState` in any monad `m`;
-* `Iop/Statement/Multilinear.lean`, `Verifier/Layout.lean`, `Iop/Statement/Sumcheck.lean`,
-  `Verifier/Bus.lean`, `Pcs/Statement/Whir.lean`, `Verifier/Keccak.lean`,
-  `Pcs/Statement/RingSwitch.lean`: the arithmetic, the layout, the sumchecks and the bus, the WHIR
+* `Spec/Iop/Multilinear.lean`, `Verifier/Layout.lean`, `Spec/Iop/Sumcheck.lean`,
+  `Verifier/Bus.lean`, `Spec/Pcs/Whir.lean`, `Verifier/Keccak.lean`,
+  `Spec/Pcs/RingSwitch.lean`: the arithmetic, the layout, the sumchecks and the bus, the WHIR
   opening, Keccak by GKR, ring switching;
 * this file: the verifier, `verifyWith π bytecode publicInput proof`, and the deferring verifier
   `verifyDeferred`, which an aggregate runs on a child's proof (`verifyBusBalance` says how they
@@ -222,7 +222,7 @@ end LeanVM.Protocol.Verifier
 The verifier's first step reads the announced sizes and nothing else (`readAnnouncedSizes`): its
 reads only absorb, so no hash or permutation is consulted for a value, and running it with every
 permutation answered by `default` gives the layout the proof announces. The extractor's budget
-(`Zkvm/Statement/CostMachine.lean`) grows with the stack size it announces. -/
+(`Security/Snark.lean`) grows with the stack size it announces. -/
 
 namespace LeanVM.Protocol.Compile
 

@@ -9,7 +9,7 @@
 
 module
 
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Verifier.Program
 public import Snark.Rpm.Game
 import Common.Lemmas
 import Common.RomComm

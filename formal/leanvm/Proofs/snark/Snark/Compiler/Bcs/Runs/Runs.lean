@@ -11,7 +11,7 @@ module
 public import Snark.Extraction.Committed
 public import Snark.Rom.Replay
 public import Snark.Rom.Bridge
-public import Snark.Statement.Compiler.Cost
+public import Theory.Snark.Compiler.Cost
 public import Snark.Rom.Potential
 public import Snark.Extraction.Merkle
 

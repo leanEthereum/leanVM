@@ -4,7 +4,7 @@ public import Zkvm.Extraction.AgreementSet.Fast.Keys
 public import Zkvm.Cost.Tables.Pow
 public import Zkvm.Extraction.AgreementSet.Fast.Keccak
 public import Zkvm.Extraction.Fast.RunVec
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The candidate run, on the dictionary

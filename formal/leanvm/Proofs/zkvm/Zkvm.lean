@@ -1,7 +1,7 @@
 module
 
-public import Zkvm.Statement.Theorems
-public import Zkvm.Statement.Corollaries
+public import Security.LeanVm
+public import Theory.Zkvm.Corollaries
 public import Zkvm.Corollaries
 public import Zkvm.EndToEnd.KnowledgeSoundness
 public import Zkvm.EndToEnd.Instance
@@ -24,10 +24,10 @@ public section
 
 /-! # The end theorems of leanVM
 
-`Zkvm.theorems_hold` (at the end) proves `Zkvm.Statement.Theorems` (`Zkvm/Statement/Theorems.lean`)
+`Zkvm.theorems_hold` (at the end) proves `Zkvm.Statement.Theorems` (`Security/LeanVm.lean`)
 for the compiled extractor `LeanVM.CostMachine.knowledgeExtractorProgram`, with no hypothesis (the
 `example` after it pins the statement), and `Zkvm.corollaries_hold` the corollaries
-(`Zkvm.Statement.Corollaries`, `Zkvm/Statement/Corollaries.lean`) from its fields alone
+(`Zkvm.Statement.Corollaries`, `Theory/Zkvm/Corollaries.lean`) from its fields alone
 (`Zkvm.corollaries_of_theorems`, `Zkvm/Corollaries.lean`): batch knowledge soundness at the same
 bound, for many statements and proofs against one permutation, the bound at the calls of the
 adversary and the verifications together (`LeanVM.batchKnowledgeSoundness_of_knowledgeSoundness`,
@@ -44,12 +44,12 @@ recursion tree, not one per node. The end theorems:
 * `LeanVM.completeness_holds : Completeness` (`Zkvm/EndToEnd/Instance.lean`): every honest prover,
   a script the verifier program accepts against every choice of challenges, compiled by the
   Fiat-Shamir runner, is complete. The executable prover `LeanVM.Prover.prove` is such a prover:
-  `executable`'s end theorems (`executable/Executable/Statement/Theorems.lean`).
+  `executable`'s end theorems (`leanvm/Theory/Executable/Theorems.lean`).
 
-leanVM is `LeanVM.leanVmArgument` (`Zkvm/Statement/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`). Its linear Σ-IOP `leanVmLsi` (`Zkvm/Piop/Compose.lean`) is the generic stacked M3 (`Snark.M3.Generic.stacked`) at leanISA's wire: the M3 core, the Keccak reduction, ring switching beside the claims left, then stacking, sound by the generic `Snark.M3.Generic.stacked_sound` at the leanISA instance (`leanVmLsi_sound`); and the verifier after its announced sizes (`veBody`, `Zkvm/EndToEnd/Sound/Assemble.lean`) is its compilation with stacked WHIR (`veBody_eq_compile`; the scheme `Pcs/Bridge/StackedWhir.lean`, in WHIR's terms `Pcs/Bridge/StackedWhirRbr.lean`). The chain (`Zkvm/EndToEnd/Instance.lean`, the leanVM step of `formal/README.md`'s theorem chain): leanVM's polynomial IOP with stacked WHIR is an IOP (`LeanVM.leanVmIop`); the BCS transformation of it is leanVM's argument; it is knowledge sound for the extractor of leanVM's cut before the final query (`Snark.snarkArgumentKnowledgeSound_holds`) and complete for every script that always wins (`Snark.bcsComplete_holds`), the generic SNARK's theorems (`snark/Snark.lean`, `Snark.theorems_hold`).
+leanVM is `LeanVM.leanVmArgument` (`Security/LeanVm.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`), and its knowledge soundness and completeness are the generic notions at leanVM's relation and bounds. Its seeding is valid (`LeanVM.leanVmSeeding_valid`, `Zkvm/EndToEnd/Argument.lean`). Its linear Σ-IOP `leanVmLsi` (`Zkvm/Piop/Compose.lean`) is the generic stacked M3 (`Snark.M3.Generic.stacked`) at leanISA's wire: the M3 core, the Keccak reduction, ring switching beside the claims left, then stacking, sound by the generic `Snark.M3.Generic.stacked_sound` at the leanISA instance (`leanVmLsi_sound`); and the verifier after its announced sizes (`veBody`, `Zkvm/EndToEnd/Sound/Assemble.lean`) is its compilation with stacked WHIR (`veBody_eq_compile`; the scheme `Pcs/Bridge/StackedWhir.lean`, in WHIR's terms `Pcs/Bridge/StackedWhirRbr.lean`). The chain (`Zkvm/EndToEnd/Instance.lean`, the leanVM step of `formal/README.md`'s theorem chain): leanVM's polynomial IOP with stacked WHIR is an IOP (`LeanVM.leanVmIop`); the BCS transformation of it is leanVM's argument; it is knowledge sound for the extractor of leanVM's cut before the final query (`Snark.snarkArgumentKnowledgeSound_holds`) and complete for every script that always wins (`Snark.bcsComplete_holds`), the generic SNARK's theorems (`leanvm/Proofs/snark/Snark.lean`, `Snark.theorems_hold`).
 
 **The extractor.** `Zkvm.Statement.Theorems` takes the extractor as a program of the cost machine
-(`Zkvm/Statement/CostMachine.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the
+(`Security/Snark.lean`): `LeanVM.CostMachine.knowledgeExtractorProgram`, the
 agreement-set extractor written for the compiler (`Zkvm/Cost/Extractor/`, over the linear-time
 replay of `Zkvm/Extraction/AgreementSet/Fast/`, equal to `transcriptExtractor`) compiled to the
 machine (`Ram.compile`, `Cost/Compile.lean`). Its size is within `leanVmKnowledgeExtractorSizeBound`
@@ -153,12 +153,12 @@ prover: `executable`'s `LeanVM.adaptiveCompleteness_holds`. The bound is at most
 /-! ## The proof on the wire
 
 The end theorems are about structured proofs; the wire encoding is a compression layer
-(`Proof.toBytes`, `Zkvm/Wire/Encoding.lean`, and `Proof.fromBytes`, `Zkvm/Statement/Wire.lean`, transcriptions of leanVM's
+(`Proof.toBytes`, `Zkvm/Wire/Encoding.lean`, and `Proof.fromBytes`, `Spec/Zkvm/Wire.lean`, transcriptions of leanVM's
 `crates/verifier/src/wire.rs`). It is lossless on honest proofs and the only encoding of its
 proof:
 
 * `LeanVM.Wire.roundTrip : RoundTripStatement`: a proof whose phases one Merkle tree each opens,
-  within the decoding's bounds (`WireDecodable`, `Zkvm/Statement/Wire.lean`), decodes from its
+  within the decoding's bounds (`WireDecodable`, `Spec/Zkvm/Wire.lean`), decodes from its
   encoding; the executable prover's proofs are such proofs (`executable`'s end theorems);
 * `LeanVM.Wire.oneEncoding : OneEncodingStatement`: bytes that decode to a proof are its encoding.
 
@@ -177,7 +177,7 @@ The pruning idea and its formalization on leanerVM's main branch are scaraven's
 /-! ## The executor
 
 `LeanVM.Prover.Exec.execute_completeX`: given an invariant keeping the cells the executor touches
-below `2^κ`, the execution the executor returns (`isa/Isa.lean`: `execute_complete`) is valid, runs
+below `2^κ`, the execution the executor returns (`leanvm/Proofs/isa/Isa.lean`: `execute_complete`) is valid, runs
 the reference's instructions, and commits no more cells than the reference
 (`Zkvm/Prover/ExecuteCompleteX.lean`). -/
 
@@ -185,7 +185,7 @@ the reference's instructions, and commits no more cells than the reference
 #guard_msgs in
 #print axioms LeanVM.Prover.Exec.execute_completeX
 
-/-- **The end theorems of leanVM**, `Zkvm/Statement/Theorems.lean`, for the compiled extractor
+/-- **The end theorems of leanVM**, `Security/LeanVm.lean`, for the compiled extractor
 `LeanVM.CostMachine.knowledgeExtractorProgram`. -/
 theorem Zkvm.theorems_hold :
     Zkvm.Statement.Theorems
@@ -208,7 +208,7 @@ example :
       (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram) :=
   Zkvm.theorems_hold
 
-/-- **The corollaries of leanVM's end theorems**, `Zkvm/Statement/Corollaries.lean`, for the
+/-- **The corollaries of leanVM's end theorems**, `Theory/Zkvm/Corollaries.lean`, for the
 compiled extractor: from `Zkvm.theorems_hold`. -/
 theorem Zkvm.corollaries_hold :
     Zkvm.Statement.Corollaries

@@ -5,9 +5,9 @@ import Executable.Prover.Fast.Sponge
 /-!
 # Copies of definitions, compiled with `E`'s word-level arithmetic
 
-A `@[csimp]` lemma acts where code is compiled. The statement's prover (`Pcs/Statement/Prover/`, `Snark/Statement/Prover/`) and
-the verifier's functions it calls (`Pcs/Statement/`'s parameters and verifier programs,
-`Zkvm/Statement/Verifier/`; `Verifier.lean` lists the modules) were compiled with `E`'s
+A `@[csimp]` lemma acts where code is compiled. The statement's prover (`Spec/Pcs/Prover/`, `Spec/Snark/Prover/`) and
+the verifier's functions it calls (`Spec/Pcs/`'s parameters and verifier programs,
+`Spec/Zkvm/Verifier/`; `Verifier.lean` lists the modules) were compiled with `E`'s
 generic product, and their compiled functions call one another, so a lemma here would change
 nothing in them. This module recompiles them. For a definition `f`, `f.fast` is the definition
 whose value is `f`'s with every product `x * y` and power `x ^ n` in `E` replaced by `mulE x y` and
@@ -22,7 +22,7 @@ with `mulE` for `E`'s product, proved equal by induction and marked `@[csimp]` (
 `fast_copy_modules p₁ p₂ …` copies, callee-first, every definition of the modules whose name
 starts with one of the prefixes that multiplies in `E` or calls a definition that has or needs a
 copy, except a definition that already compiles as another (a `@[csimp]` lemma of
-`Common/Statement/Fast/` or `fast_fields`); its callers wait for a recursive one's hand-written copy, so the copies are
+`Spec/Common/Fast/` or `fast_fields`); its callers wait for a recursive one's hand-written copy, so the copies are
 written in rounds. `fast_copy_modules_final` copies them anyway, calling the definition itself;
 `fast_copy_modules_complete` fails instead, if one is left.
 -/
@@ -96,7 +96,7 @@ def copyDecl (c : Name) (force : Bool) : MetaM Bool := do
 already replaced by a `@[csimp]` lemma. -/
 def copyable (env : Environment) (c : Name) : Bool :=
   !c.isInternal && !isMatcherCore env c &&
-    -- One that already compiles as another (`@[csimp]`, `Common/Statement/Fast/`, `fast_fields`) keeps that.
+    -- One that already compiles as another (`@[csimp]`, `Spec/Common/Fast/`, `fast_fields`) keeps that.
     !(Compiler.CSimp.ext.getState env).map.contains c &&
     match env.find? c with
     | some (.defnInfo _) => true

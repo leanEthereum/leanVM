@@ -1,7 +1,7 @@
 module
 
 public import Common.WithHash
-public import Common.HashSig.WithHash
+public import HashSignatures.WithHash
 
 @[expose] public section
 

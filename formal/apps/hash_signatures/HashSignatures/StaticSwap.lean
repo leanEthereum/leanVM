@@ -1,6 +1,6 @@
 module
 
-public import Common.Signature
+public import HashSignatures.Signature
 public import Common.Rerun
 public import Common.Eager
 
@@ -19,7 +19,7 @@ derived it. In the random-oracle game these derivations are cache hits: key gene
 same queries before, so they return the same values. A scheme `S` whose secret key is what the
 derivation gives, and the scheme `K.scheme` whose secret key is the kept part and whose signer
 derives the rest first (`KeptKey`), have the same game in distribution, so the same success
-(`KeptKey.prob_romExperiment_eq`); `KeptKey.romBoundAdv` (`Common.AdvBudget`) passes a bound at the
+(`KeptKey.prob_romExperiment_eq`); `KeptKey.romBoundAdv` (`HashSignatures.AdvBudget`) passes a bound at the
 adversary's own count from one to the other.
 -/
 
@@ -188,7 +188,7 @@ end
 
 end
 
--- Common/StaticSwap.lean
+-- HashSignatures/StaticSwap.lean
 section
 
 @[expose] public section
@@ -200,7 +200,7 @@ Two hash-query schemes `S₁` and `S₂` (`Common.SufCma.SchemeWithHash`) whose 
 evaluated on any answer function `f`, give the same public key and the same signatures
 (`StaticSwap`) have the same success in the random-oracle game (`StaticSwap.success_eq`), so a
 random-oracle bound at the adversary's own count for `S₁` is one for `S₂`
-(`StaticSwap.romBoundAdv`, `Common.AdvBudget`).
+(`StaticSwap.romBoundAdv`, `HashSignatures.AdvBudget`).
 
 The order of the hash calls is free: the success is compared with the honest algorithms' part of
 the random oracle sampled in advance (`Common.Eager`), on which the honest algorithms are

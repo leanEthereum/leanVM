@@ -37,7 +37,7 @@ section
 # The specification of the leanVM verifier
 
 `veSpec` is a specification of `verifyExecutionClaims computedBytecodeValue bytecode publicInput`
-(`Zkvm.Verifier.Claims`, the claim-list form of `Zkvm/Statement/Verifier/Lib.lean`'s
+(`Zkvm.Verifier.Claims`, the claim-list form of `Spec/Zkvm/Verifier/Lib.lean`'s
 `verifyExecution`, equal to it by `verifyExecution_claims`) from no invalid state, rejecting where
 it returns in an invalid state, every group of challenges at most `εmsg = 2^-125` after the grind
 before it.

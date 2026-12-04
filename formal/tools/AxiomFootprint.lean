@@ -3,8 +3,8 @@ import Lean
 /-!
 # Axiom footprint of imported declarations
 
-Run `lake env bash ../tools/axiom-footprint.sh PROJECT "MODULE [MODULE...]" DECLARATION...`
-from a built project. The launcher clears the project search path while Lean loads this checker.
+Run `lake env bash $FORMAL/tools/axiom-footprint.sh PROJECT "MODULE [MODULE...]" DECLARATION...`
+from a built project, `FORMAL` the `formal/` directory. The launcher clears the project search path while Lean loads this checker.
 The checker takes the allowed declarations from the toolchain's `Init`. It then reads the
 project's compiled modules and follows the dependencies of each named declaration.
 

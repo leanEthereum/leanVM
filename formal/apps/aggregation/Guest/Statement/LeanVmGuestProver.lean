@@ -1,8 +1,8 @@
 module
 
 public import Guest.Statement.LeanVmGuestCompleteness
-public import Executable.Statement.Prover.Prove
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Executable.Prover.Prove
+public import Theory.Zkvm.CompletenessChoice
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!

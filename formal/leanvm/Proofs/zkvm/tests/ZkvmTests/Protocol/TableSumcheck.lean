@@ -14,7 +14,7 @@ import CompPoly.Multivariate.MvPolyEquiv.Eval
 import CompPoly.Multivariate.Operations
 import Mathlib.Algebra.MvPolynomial.CommRing
 import Isa.Semantics.KeccakCells
-import Pcs.Statement.Scheme
+import Theory.Pcs.Scheme
 import Zkvm.Facts.Verifier
 
 -- tests/LeanVMTests/Protocol/PublicInput.lean

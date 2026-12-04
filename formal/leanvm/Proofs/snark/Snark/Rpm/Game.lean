@@ -1,6 +1,6 @@
 module
 
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Verifier.Program
 import Common.Prob
 public import Snark.Sponge.WithHash
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
@@ -18,7 +18,7 @@ public import Mathlib.Tactic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import Snark.Rpm.Paths
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Keccak

@@ -1,8 +1,8 @@
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
 public import Zkvm.Wire.Encoding
 public import Zkvm.Wire.Spec
 public import Zkvm.Wire.ReadWrite

@@ -1,7 +1,7 @@
-import Common.Statement.Field
-import Iop.Statement.Verifier.Program
+import Spec.Common.Field
+import Spec.Iop.Verifier.Program
 import Zkvm.Wire.Spec
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 
 /-!
 # The wire encoding on the Rust test's vector
@@ -15,7 +15,7 @@ queries; three sizes; two rows of two words, the common zero word dropped; two s
 decodes, with Keccak-256 over Keccak-f[1600], to the proof, whose encoding is the bytes; and one
 more byte is refused.
 
-Each check is run compiled (`#guard`, the hash compiled by `Common.Statement.Fast.Keccak`). The kernel
+Each check is run compiled (`#guard`, the hash compiled by `Spec.Common.Fast.Keccak`). The kernel
 does not reduce the encoding or the decoding themselves: both sort the positions with core's
 `List.mergeSort`, defined by well-founded recursion.
 

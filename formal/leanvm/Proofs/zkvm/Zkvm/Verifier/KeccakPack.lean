@@ -7,14 +7,14 @@
 module
 
 public import Iop.RoundByRound.Prog
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 public import Snark.Piop.Field
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # A Keccak layer's pack rounds
 
-`verifyKeccakLayer` (`Zkvm/Statement/Verifier/Keccak.lean`) runs its pack and segment rounds as the
+`verifyKeccakLayer` (`Spec/Zkvm/Verifier/Keccak.lean`) runs its pack and segment rounds as the
 generic `sumcheck` in equality mode, as `crates/verifier/src/keccak.rs` does. The proofs read them
 as `keccakPackRounds`, the same rounds returning the value first (`sumcheck_eq_keccakPackRounds`),
 and the layer as `verifyKeccakLayerPacked`, the same program through it

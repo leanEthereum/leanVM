@@ -12,7 +12,7 @@ public import Iop.RoundByRound.Prog
 public import Guest.Functions.Sumcheck.MeaningP
 import Guest.Functions.Common.Run
 public import Snark.Piop.Field
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The GKR walk on the carried sponge

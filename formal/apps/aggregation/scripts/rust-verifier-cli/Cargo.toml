@@ -8,4 +8,4 @@ publish = false
 
 
 [dependencies]
-verifier = { path = "../../../../crates/verifier" }
+verifier = { path = "../../../../../crates/verifier" }

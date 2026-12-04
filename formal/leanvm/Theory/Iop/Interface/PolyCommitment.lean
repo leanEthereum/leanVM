@@ -1,15 +1,15 @@
 /-
-  Iop.Statement.Interface.PolyCommitment
+  Theory.Iop.Interface.PolyCommitment
 
   The interface a polynomial commitment scheme gives a polynomial IOP compiler (`snark`'s
-  `Snark.Statement.Compiler.Iop`): one committed stack, the opening of claims on it, list binding
+  `Theory.Snark.Compiler.Iop`): one committed stack, the opening of claims on it, list binding
   with an extractor, its round-by-round soundness and its completeness.
 -/
 
 module
 
-public import Iop.Statement.Verifier.RoundByRound
-public import Iop.Statement.Stack
+public import Theory.Iop.Verifier.RoundByRound
+public import Theory.Iop.Stack
 
 /-!
 # Polynomial commitment schemes

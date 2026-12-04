@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 /// leanVM, relative to this crate: this repository. `LEANVM_DIR` overrides it.
-const DEFAULT_LEANVM: &str = "../../../..";
+const DEFAULT_LEANVM: &str = "../../../../..";
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();

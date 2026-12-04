@@ -9,7 +9,7 @@
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
 #
-# Run from anywhere; it works in guest. Each step's generator reads only what the steps before it
+# Run from anywhere; it works in apps/aggregation. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
 # Writing, the parts whose inputs are written run at once (`after_<part>`, below).
 # `--check` writes nothing, so every generator reads the tree as it is: the export and the Lean builds
@@ -50,7 +50,7 @@ export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
 built=
 # flock(1) on fd 9, which macOS lacks: the lock is on the shared open file, held until the subshell exits.
 lock9() { python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'; }
-lakebuild() { [ -n "$built" ] || (lock9; python3 -I ../lake-build.py . "$@" ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"; }
+lakebuild() { [ -n "$built" ] || (lock9; python3 -I ../../lake-build.py . "$@" ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"; }
 leanrun() { (lock9; capped lake env lean "$@") 9>"$tmp/lake.lock"; }
 
 # The Lean generators import the data the export wrote, and no file a later step writes: writing, they are built
@@ -159,7 +159,7 @@ part_cert_run() {
 }
 
 # The kernel walk's statement handlers (`Emit/EmitK.lean`'s generated region), copied from the emitter's cases
-# (`Emit/Emit.lean`), which they must equal (`walkL_eq`). It reads only `Emit.lean`.
+# (`Emit/Emit.lean`), which they must equal (`walkL_eq`). It reads only `Guest/Emit/Emit.lean`.
 part_emit_k() {
   step "cert: the kernel walk's statement handlers (scripts/emit/mkk.py)"
   python3 -I scripts/emit/mkk.py ${check[@]+"${check[@]}"}
@@ -352,7 +352,7 @@ after_decoder=(cert tables)
 # `tools/early.py`'s modules of the targets given, then nothing written yet (`--before-export`) or the export only.
 early_build() {
   local mods
-  mods=$(python3 -I ../tools/early.py "$@")
+  mods=$(python3 -I ../../tools/early.py "$@")
   [ -z "$mods" ] || lakebuild $mods
 }
 part_pre() {
@@ -422,7 +422,7 @@ if [ ${#check[@]} -eq 0 ]; then
     echo "error: failed: ${failed[*]}" >&2
     exit 1
   fi
-  step "done: adapt the proofs guest-changes listed, then python3 -I ../lake-build.py . GuestProofs GuestTests (formal/AGENTS.md, Changing the spec)"
+  step "done: adapt the proofs guest-changes listed, then python3 -I ../../lake-build.py . GuestProofs GuestTests (formal/AGENTS.md, Changing the spec)"
   exit 0
 fi
 
@@ -452,12 +452,12 @@ for s in "${selected[@]}"; do
 done
 if [ ${#targets[@]} -gt 0 ]; then
   step "the checks' Lean builds: $(printf '%s\n' "${targets[@]}" | sort -u | tr '\n' ' ')"
-  python3 -I ../lake-build.py . $(printf '%s\n' "${targets[@]}" | sort -u) ${jobs[@]+"${jobs[@]}"}
+  python3 -I ../../lake-build.py . $(printf '%s\n' "${targets[@]}" | sort -u) ${jobs[@]+"${jobs[@]}"}
 fi
 built=1
 [ -z "$lean_done" ] || touch "$lean_done"
 run_parts "${parts[@]}"
-# every generated module but the export's marked (`../isa/Isa/Generated.lean`): no linter runs on it
+# every generated module but the export's marked (`../../leanvm/Proofs/isa/Isa/Generated.lean`): no linter runs on it
 step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
 python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
 if [ ${#failed[@]} -gt 0 ]; then

@@ -1,9 +1,9 @@
 module
 
 public import Guest.Statement.LeanVmGuest
-public import Isa.Statement.Execute
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.CostMachine
+public import Spec.Isa.Execute
+public import Spec.Zkvm.LeanVm
+public import Security.Snark
 public import Guest.Statement.Data.AdviceHints
 
 /-!
@@ -12,7 +12,7 @@ public import Guest.Statement.Data.AdviceHints
 The guest's witness generation on a node from its statement `s` and witness `w`: the witness
 streams (`guestStreams`), the executor's advice (`guestAdvice`) and the executor's run on it
 (`guestExecution`), the execution the honest prover then proves. Nothing about the advice is
-trusted (`Isa/Statement/Execute.lean`).
+trusted (`Spec/Isa/Execute.lean`).
 
 The streams are the pushes of an honest aggregation on its normal form, read off `s` and `w`: the
 children's fresh claims (`c.freshClaim`; `childQueries` replays each child's proof with the

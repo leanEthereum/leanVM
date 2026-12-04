@@ -7,12 +7,12 @@
 module
 
 import Pcs.Parameters.Whir
-public import Pcs.Statement.Parameters
+public import Spec.Pcs.Parameters
 
 /-!
 # The WHIR opening's program
 
-`Pcs/Statement/Whir.lean` transcribes the deployed WHIR verifier
+`Spec/Pcs/Whir.lean` transcribes the deployed WHIR verifier
 with its running claim threaded through every fold round (`WhirState.claim`), the form the proofs
 reason on directly; the threaded copy of the opening this module held for the protocol before
 `f128` is gone. What is left:

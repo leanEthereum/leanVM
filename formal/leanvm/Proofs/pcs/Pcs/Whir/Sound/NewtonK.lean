@@ -8,7 +8,7 @@ module
 
 public import Pcs.Whir.Sound.Newton
 import Common.FieldBits
-public import Common.Statement.Field
+public import Spec.Common.Field
 
 /-!
 # Newton decoding with nodes in `K`

@@ -2,12 +2,12 @@
   Iop.Interface.ExtractorAgrees
 
   A sound polynomial commitment scheme's extractor agrees with any list decoder of its words on
-  the opening's good runs (`Iop.Statement.Interface.ExtractorAgrees`).
+  the opening's good runs (`Theory.Iop.Interface.ExtractorAgrees`).
 -/
 
 module
 
-public import Iop.Statement.Interface.ExtractorAgrees
+public import Theory.Iop.Interface.ExtractorAgrees
 public import Iop.RoundByRound.SpecRules.Bind
 public import Iop.Interface.WhirSound
 

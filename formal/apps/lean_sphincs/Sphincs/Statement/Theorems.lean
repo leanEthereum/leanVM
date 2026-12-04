@@ -6,7 +6,7 @@ public import Sphincs.Statement.LeanSphincs
 # The theorems of `lean_sphincs`
 
 leanSPHINCS's end statement, the field of `Theorems`, defined in `LeanSphincs.lean`.
-`lean_sphincs/Sphincs.lean` proves `Theorems` (`Sphincs.theorems_hold`) with Lean's three axioms.
+`apps/lean_sphincs/Sphincs.lean` proves `Theorems` (`Sphincs.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section

@@ -5,9 +5,9 @@ import Guest.Bridge.AlignDefs
 alone.** Each `Bridge/Align/*` module imports the definitions (`Bridge.Defs`, `Bridge.AlignDefs`, which adds the executor's power table and tries), the powers of `g` and the jump table (`Data.Pows`), the advice by function
 (`Statement.Data.AdviceHints`), its pack's code and certificates (`Bundle`) and its functions' core IR (`Core`). This
 module fails to build if the definitions reach the bridge's proofs, the function level's, the protocol's, the schemes' or
-the honest prover beyond its executor (`Isa.Statement.Execute`, whose `Hint` the bridge reads), as
+the honest prover beyond its executor (`Spec.Isa.Execute`, whose `Hint` the bridge reads), as
 `BytecodeLevel/CertFirewall.lean` does for the other certificates, or if what an importer of the definitions sees
-reaches the guest's data, as `ViewFirewall.lean` does. -/
+reaches the guest's data, as `Guest/ViewFirewall.lean` does. -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
@@ -15,19 +15,18 @@ open Lean Elab Command in
   let forbidden := [`Guest.Bridge.Prefix, `Guest.Bridge.Cells, `Guest.Bridge.Track,
     `Guest.Bridge.RefTrace,
     `Guest.Bridge.RefHonest, `Guest.Bridge.TrackHonest, `Guest.Mode,
-    `Guest.Functions, `Snark.Piop, `Zkvm.Piop, `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Pcs.Statement.Prover, `Iop.Statement.Prover,
-    `Iop.Statement.Verifier.Script, `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
+    `Guest.Functions, `Snark.Piop, `Zkvm.Piop, `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Spec.Pcs.Prover, `Spec.Iop.Prover,
+    `Spec.Iop.Verifier.Script, `Snark.Rom, `Snark.Rpm, `Snark.Sponge, `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
     `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier, `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic,
     `Guest.Bytecode, `Snark.Prover, `Zkvm.Prover, `Isa.Execute, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop,
-    `Zkvm.Statement.LeanVm,
+    `Security.LeanVm, `Spec.Zkvm.LeanVm,
     `Guest.Statement.LeanVmGuest, `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa,
-    `Zkvm.Statement.CostMachine, `Cost, `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
-    `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Zkvm.Statement.Corollaries, `Pcs.Statement.Theorems]
+    `Security.Snark, `Security.CostMachine, `Cost, `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
+    `Theory.Snark.Theorems, `Theory.Zkvm.Corollaries, `Theory.Pcs.Theorems]
   let reached := env.header.moduleNames.filter fun m ↦
-    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
-      m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&
-      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m) && !(f == `Iop && (`Iop.Statement).isPrefixOf m)) ||
-      ((`Snark.Statement.Prover).isPrefixOf m && m != `Isa.Statement.Execute)
+    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (m == `Common.Field ||
+      m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes))) ||
+      ((`Spec.Snark.Prover).isPrefixOf m && m != `Spec.Isa.Execute)
   unless reached.isEmpty do
     throwError m!"the hint bridge's certificates import {reached.toList}: keep the definitions in \
       modules that do not (see `Guest/Bridge/Firewall.lean`)"

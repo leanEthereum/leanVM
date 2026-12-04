@@ -2,7 +2,7 @@ module
 
 public import Zkvm.Extraction.Extractor
 public import Zkvm.Verifier.Phases
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The stack's root, without the verifier's free monad
@@ -174,7 +174,7 @@ theorem runPure_readCommitment (height width : ℕ) (s : VerifierProgramState) :
 
 /-! ## Steps 1 and 2 -/
 
-/-- `readAnnouncedSizes bytecode` (`Zkvm/Statement/Verifier/Lib.lean`), run: the announced sizes, read and
+/-- `readAnnouncedSizes bytecode` (`Spec/Zkvm/Verifier/Lib.lean`), run: the announced sizes, read and
 checked (`sizesOf`), and the layout they give. -/
 @[expose] def readSizesPure (bytecode : List K) (s : VerifierProgramState) :
     Option ((Layout × ℕ) × VerifierProgramState) :=

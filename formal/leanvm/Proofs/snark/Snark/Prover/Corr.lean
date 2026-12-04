@@ -7,7 +7,7 @@
 
 module
 
-public import Snark.Statement.Prover.Run
+public import Spec.Snark.Prover.Run
 public import Iop.RoundByRound.Script
 public import Snark.Gadgets.SumcheckComplete
 public import Snark.Sponge.WithHash

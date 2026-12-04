@@ -9,7 +9,7 @@
 module
 
 public import Zkvm.EndToEnd.Complete.Flushes
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The verifier's tables at values in `E`

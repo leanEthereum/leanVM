@@ -8,13 +8,13 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.OwnSecondLane
 public import XmssSecurity.Proof.Bridge.Seed
-public import Common.Signature
+public import HashSignatures.Signature
 public import LeanXmss.Statement.LeanXmss
 public import LeanXmss.WithHash
-public import Common.AdvBudget
+public import HashSignatures.AdvBudget
 public import LeanXmss.Cost
 public import LeanXmss.WithHashBridge
-public import Common.StaticSwap
+public import HashSignatures.StaticSwap
 
 -- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
 section

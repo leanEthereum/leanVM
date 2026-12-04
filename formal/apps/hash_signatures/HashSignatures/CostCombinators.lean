@@ -1,14 +1,14 @@
 module
 
 public import Common.CostCombinators
-public import Common.Statement.HashSignatures
+public import HashSignatures.Statement.HashSignatures
 
 @[expose] public section
 
 /-!
 # Worst-case permutation calls of the hash-based combinators
 
-Bounds on every path (`QueryCostAtMost`) of the shared combinators of `Common/Statement/HashSignatures.lean`
+Bounds on every path (`QueryCostAtMost`) of the shared combinators of `HashSignatures/Statement/HashSignatures.lean`
 (`sequenceFin`, `walkChain`, `foldPath`, `buildTree`) from bounds on their steps, and the cost of the
 schemes' hash `H` over `π` in permutation calls (`keccakHash_cost`). The schemes' key generation, signer and
 verifier are bounded with them (`LeanXmss.Cost`, `Common.SphincsCost`).

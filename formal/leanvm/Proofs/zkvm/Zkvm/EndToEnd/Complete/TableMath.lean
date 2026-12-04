@@ -15,7 +15,7 @@ public import Iop.Verifier.Tables
 import Iop.ToMathlib.Finset
 public import Zkvm.EndToEnd.Claims
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Zkvm.FiatShamir.RunWithHash
 
 /-!

@@ -1,6 +1,6 @@
 module
 
-public import Zkvm.Statement.Corollaries
+public import Theory.Zkvm.Corollaries
 public import Zkvm.EndToEnd.BatchSoundness
 
 public section

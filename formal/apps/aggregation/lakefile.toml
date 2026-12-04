@@ -12,47 +12,58 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../../leanvm"
+
+# The hash-based signatures' shared base: their algorithms, the SUF-CMA game, and the proofs they share.
+[[require]]
+name = "hash_signatures"
+path = "../hash_signatures"
+
 # The generic SNARK: the polynomial IOP compiler and the Fiat-Shamir transform.
 [[require]]
 name = "snark"
-path = "../snark"
+path = "../../leanvm/Proofs/snark"
 
 # leanVM's proof system: the verifier, the prover, knowledge soundness and completeness.
 [[require]]
 name = "zkvm"
-path = "../zkvm"
+path = "../../leanvm/Proofs/zkvm"
 
 # The executable prover: the guest's prover proves the guest program's run with it.
 [[require]]
 name = "executable"
-path = "../executable"
+path = "../../leanvm/Proofs/executable"
 
-# The machine (`Isa/Statement/LeanIsa.lean`, the executor `Isa/Statement/Execute.lean`).
+# The machine (`Security/Isa.lean`, the executor `Spec/Isa/Execute.lean`).
 [[require]]
 name = "isa"
-path = "../isa"
+path = "../../leanvm/Proofs/isa"
 
 # The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge.
 [[require]]
 name = "common"
-path = "../common"
+path = "../../leanvm/Proofs/common"
 
 # The verifier language, its round-by-round calculus and the interfaces of a polynomial IOP and a
 # polynomial commitment scheme.
 [[require]]
 name = "iop"
-path = "../iop"
+path = "../../leanvm/Proofs/iop"
 
-# The cost machine and its compiler (`Cost/Statement/Machine.lean`, `Cost/Compiler.lean`).
+# The cost machine and its compiler (`Security/CostMachine.lean`, `Cost/Compiler.lean`).
 [[require]]
 name = "cost"
-path = "../cost"
+path = "../../leanvm/Proofs/cost"
 
 [[require]]
 name = "pcs"
-path = "../pcs"
+path = "../../leanvm/Proofs/pcs"
 
-# The signature schemes and LeanDA, whose security formal/lean_xmss, formal/lean_sphincs and formal/lean_da
+# The signature schemes and LeanDA, whose security formal/apps/lean_xmss, formal/apps/lean_sphincs and formal/apps/lean_da
 # prove: the guest's modules import what is left of their Scheme modules, built here with this
 # package's toolchain and dependencies, so they come first: a later requirement's versions take precedence.
 [[require]]
@@ -172,7 +183,7 @@ name = "scheme-vectors"
 root = "SchemeVectors"
 srcDir = "cli"
 
-# The tests' runs too slow for the interpreter, compiled (cli/TestRuns.lean, `LeanVMTests/Runs.lean`):
+# The tests' runs too slow for the interpreter, compiled (cli/TestRuns.lean, `SnarkTests/Runs.lean`):
 # check-all runs it, under `lake env` (it reads the guest's core data from its `.olean`), after
 # `lake test`.
 [[lean_exe]]

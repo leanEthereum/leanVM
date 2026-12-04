@@ -1,7 +1,7 @@
-import Executable.Statement.Prover.Bus
-import Executable.Statement.Prover.Prove
-import Executable.Statement.Prover.Table
-import Executable.Statement.Prover.Columns
+import Spec.Executable.Prover.Bus
+import Spec.Executable.Prover.Prove
+import Spec.Executable.Prover.Table
+import Spec.Executable.Prover.Columns
 import Executable.Prover.Witness
 
 -- tests/LeanVMTests/Prover/Bus.lean

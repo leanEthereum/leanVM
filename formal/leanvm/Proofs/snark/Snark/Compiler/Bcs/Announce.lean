@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.Statement.Compiler.SnarkIop
+public import Theory.Snark.Compiler.SnarkIop
 public import Iop.RoundByRound.Flip
 public import Iop.RoundByRound.SpecRules.Bind
 public import Iop.RoundByRound.SpecRules.Frame

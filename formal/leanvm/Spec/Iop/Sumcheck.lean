@@ -1,8 +1,8 @@
 module
 
-public import Iop.Statement.Multilinear
-public import Common.Statement.Grinding
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Multilinear
+public import Spec.Common.Grinding
+public import Spec.Iop.Verifier.Program
 
 /-!
 # Sumcheck rounds

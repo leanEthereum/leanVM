@@ -9,7 +9,7 @@ module
 
 public import Iop.RoundByRound.Script
 public import Iop.RoundByRound.SpecRules.Leaves
-public import Iop.Statement.Interface.ClaimReduction
+public import Theory.Iop.Interface.ClaimReduction
 
 /-!
 # Running a program and a script to their ends

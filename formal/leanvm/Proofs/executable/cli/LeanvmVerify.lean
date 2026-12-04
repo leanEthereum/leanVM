@@ -2,7 +2,7 @@ import Zkvm.Verifier
 import Zkvm.Wire.Encoding
 import Zkvm.Cli.Common
 import Executable.Prover.Fast.Verifier
-import Executable.Statement.ExecutableVerifier
+import Spec.Executable.Verifier
 import Executable.Wire.Verifier
 
 /-!
@@ -19,10 +19,10 @@ proofs.
   runs `Verifier.verify` (`Zkvm/Facts/Verifier.lean`, the statement's verifier compiled, on the
   program's bytecode words) on it.
 * `lake exe leanvm-verify <bytecode> <public input> <proof wire>`: the statement's verifier on a
-  proof's files (`LeanVM.verifyWire`, `Executable/Statement/ExecutableVerifier.lean`): the
+  proof's files (`LeanVM.verifyWire`, `Spec/Executable/Verifier.lean`): the
   bytecode decoded into the program it encodes (`decodeProgram`), the proof from its one wire
   encoding (`Proof::to_bytes`, `crates/verifier/src/wire.rs`, `proof.wire`) with
-  `Proof.fromBytes` (`Zkvm/Statement/Wire.lean`) over Keccak-f[1600], anything that does not
+  `Proof.fromBytes` (`Spec/Zkvm/Wire.lean`) over Keccak-f[1600], anything that does not
   decode rejected, as the deployed verifier does, then leanVM's verifier on them. It compiles as
   `verifyWireFast` (`@[csimp]`, `LeanVM.verifyWire_eq`, `Executable/Wire/Verifier.lean`), which
   runs `Verifier.verify` on the decoded words.

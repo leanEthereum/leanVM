@@ -8,17 +8,17 @@ module
 
 import Pcs.Whir.Complete.Levels
 import Common.FieldBits
-import Iop.Statement.Multilinear
-import Pcs.Statement.Parameters
-import Pcs.Statement.Prover.Mle
-import Pcs.Statement.Prover.Ntt
-import Iop.Statement.Prover.Script
-import Pcs.Statement.Prover.Whir
-import Iop.Statement.Verifier.Interact
-import Iop.Statement.Verifier.RoundByRound
-import Pcs.Statement.Scheme
-import Iop.Statement.Sumcheck
-import Pcs.Statement.Whir
+import Spec.Iop.Multilinear
+import Spec.Pcs.Parameters
+import Spec.Pcs.Prover.Mle
+import Spec.Pcs.Prover.Ntt
+import Spec.Iop.Prover.Script
+import Spec.Pcs.Prover.Whir
+import Spec.Iop.Verifier.Interact
+import Theory.Iop.Verifier.RoundByRound
+import Theory.Pcs.Scheme
+import Spec.Iop.Sumcheck
+import Spec.Pcs.Whir
 import Pcs.Verifier.Phases
 public import Pcs.Whir.Complete.Opening
 

@@ -22,7 +22,7 @@ state or into the answer of an earlier call, keeping the capacity. On Keccak-f[1
 this is `DuplexVm`: every query `F x` keeps lanes `16..24` of the zero state or of an earlier
 answer (`AdmissibleVm`); lane `16` holds the padding's last byte, lanes `17..24` the capacity.
 
-The Fiat-Shamir sponge (`Common/Statement/Verifier/Transcript.lean`) follows it: its seed is
+The Fiat-Shamir sponge (`Spec/Common/Verifier/Transcript.lean`) follows it: its seed is
 `F (seedInput iv publicInput)`, zero from lane `8` on, and each later call is
 `F (duplexInput sp)`, which overwrites lanes `0..15` and keeps lanes `16..24` of the sponge's
 state, itself the seed or a later answer. Hence the verifier's and the honest prover's
@@ -47,7 +47,7 @@ def AdmissibleVm (hist : List KeccakState) (x : KeccakState) : Prop :=
   (∀ i : Fin 25, 16 ≤ i.val → x[i] = 0) ∨ ∃ y ∈ hist, ∀ i : Fin 25, 16 ≤ i.val → x[i] = y[i]
 
 /-- The duplex discipline of an oracle computation (as `Common.Duplex`,
-`common/Common/Keccak.lean`): along every run, every permutation query is admissible after
+`leanvm/Proofs/common/Common/Keccak.lean`): along every run, every permutation query is admissible after
 the answers of the earlier ones (newest first). -/
 def DuplexVm {α : Type} : OracleComp KeccakCalls α → List KeccakState → Prop
   | .pure _, _ => True

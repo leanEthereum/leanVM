@@ -1,8 +1,8 @@
 module
 
-public import Pcs.Statement.Parameters
-public import Iop.Statement.Multilinear
-public import Iop.Statement.Verifier.Program
+public import Spec.Pcs.Parameters
+public import Spec.Iop.Multilinear
+public import Spec.Iop.Verifier.Program
 
 /-!
 # Ring switching

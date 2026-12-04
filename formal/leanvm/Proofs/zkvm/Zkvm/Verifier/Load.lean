@@ -10,7 +10,7 @@ public import Zkvm.Verifier
 import Snark.Rom.Encoding
 import Snark.Sponge.KeccakHash
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The proof files, round trips

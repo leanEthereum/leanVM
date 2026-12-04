@@ -1,11 +1,11 @@
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 
 /-!
 # The verifier's transcript
 
-The deployed non-interactive verifier's two channels to the proof: the duplex sponge, which absorbs the prover's scalars and squeezes the challenges, and the Merkle openings, each authenticated by its path, which the sponge does not absorb. The verifier language and its run on a proof are `iop`'s (`Iop.Statement.Verifier.Program`).
+The deployed non-interactive verifier's two channels to the proof: the duplex sponge, which absorbs the prover's scalars and squeezes the challenges, and the Merkle openings, each authenticated by its path, which the sponge does not absorb. The verifier language and its run on a proof are `iop`'s (`Spec.Iop.Verifier.Program`).
 -/
 
 @[expose] public section

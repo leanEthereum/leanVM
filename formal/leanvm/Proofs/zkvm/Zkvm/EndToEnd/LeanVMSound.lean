@@ -27,7 +27,7 @@ open LeanVM.Semantics LeanVM.Protocol.Compile Iop Common.KeccakHash Common
 @[expose] public section
 
 /-- **The deployed verifier**: `verifier` with Keccak-256 and Keccak-f[1600] (moved here from
-`Zkvm/Statement/LeanVm.lean`; no end statement names it). -/
+`Security/LeanVm.lean`; no end statement names it). -/
 def verify (prog : LeanIsaProgram) (input : PublicInput) (proof : Proof) : Bool :=
   Id.run (verifierWithHash (m := Id) keccak256 keccakF1600 prog input proof)
 

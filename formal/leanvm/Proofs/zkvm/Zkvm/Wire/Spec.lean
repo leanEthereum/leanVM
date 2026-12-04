@@ -4,27 +4,27 @@
   The proof's wire encoding, the shared interface of its proofs: the decoding with a hash of its
   own (`fromBytesWithHash`), the pruned form of a phase (`prunePhase`), and the statements the wire
   modules prove, about the proofs that survive their encoding (`WireDecodable`,
-  `Zkvm/Statement/Wire.lean`).
+  `Spec/Zkvm/Wire.lean`).
 -/
 
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
-public import Zkvm.Statement.Wire
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
+public import Spec.Zkvm.Wire
 public import Zkvm.Wire.Encoding
 
 /-!
 # The wire encoding: definitions and statements for the proofs
 
-The decoding `Proof.fromBytes π` (`Zkvm.Statement.Wire`) hashes with
+The decoding `Proof.fromBytes π` (`Spec.Zkvm.Wire`) hashes with
 `keccak256With π`; `fromBytesWithHash H` is the same with any hash `H : Bytes → m Digest256`
 (`fromBytes_eq_withHash`), the form the proofs reason in (as `Snark.Sponge.WithHash` is for the
 verifier). The encoding `Proof.toBytes` (`Zkvm.Wire.Encoding`) hashes nothing.
 
 The round trip holds for a proof whose every phase is what one Merkle tree over a hash `h` opens
-(`WireDecodable h`, `Zkvm/Statement/Wire.lean`).
+(`WireDecodable h`, `Spec/Zkvm/Wire.lean`).
 
 The pruning idea and its formalization on leanerVM's main branch are scaraven's
 (https://github.com/scaraven).

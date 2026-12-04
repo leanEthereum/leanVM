@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.SnarkIop
+  Theory.Snark.Compiler.SnarkIop
 
   The SNARK of a polynomial IOP (an announcement, then the compiled IOP) as an interactive oracle
   proof in WHIR's terms: its round-by-round knowledge soundness with WHIR's extractor, the
@@ -9,14 +9,14 @@
 
 module
 
-public import Snark.Statement.Compiler.Whir
-public import Snark.Statement.Compiler.Bcs
-public import Iop.Statement.Interface.ExtractorAgrees
+public import Theory.Snark.Compiler.Whir
+public import Theory.Snark.Compiler.Bcs
+public import Theory.Iop.Interface.ExtractorAgrees
 
 /-!
 # The SNARK of a polynomial IOP in WHIR's terms
 
-A SNARK-ready polynomial IOP (`SnarkPiop`, `Compiler/Snark.lean`) runs an announcement, then the IOP compiled with a scheme `C` (`compile`). With an honest prover it is an IOP (`SnarkPiop.toIop`), whose argument is the SNARK's.
+A SNARK-ready polynomial IOP (`SnarkPiop`, `Security/Snark.lean`) runs an announcement, then the IOP compiled with a scheme `C` (`compile`). With an honest prover it is an IOP (`SnarkPiop.toIop`), whose argument is the SNARK's.
 
 **A challenge-free announcement** (`ReadsOnly`): the announcement reads scalars and checks proofs of work only; it draws no challenge, commits nothing and opens nothing, so it is no round.
 

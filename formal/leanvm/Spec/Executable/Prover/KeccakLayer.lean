@@ -1,6 +1,6 @@
 module
 
-public import Executable.Statement.Prover.KeccakTables
+public import Spec.Executable.Prover.KeccakTables
 
 /-!
 # The Keccak prover: a layer

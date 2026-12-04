@@ -14,7 +14,7 @@ public import Guest.CoreData
 public import Guest.ChildShape
 public import Isa.Semantics.KeccakCells
 public import Zkvm.Facts.Verifier
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Guest.Statement.LeanVmGuest

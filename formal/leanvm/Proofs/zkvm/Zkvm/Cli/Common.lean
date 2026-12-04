@@ -9,7 +9,7 @@ module
 public import Zkvm.Wire.Encoding
 public import Zkvm.Cli.WireRead
 public import Zkvm.Cli.FastBytecode
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # What the drivers share
@@ -126,7 +126,7 @@ def bitsLE (n : ℕ) (bytes : List ℕ) : BitVec n :=
 
 /-! ## Programs
 
-The program decoder is the statement's (`decodeProgram`, `Zkvm/Statement/Encoding.lean`). Its
+The program decoder is the statement's (`decodeProgram`, `Spec/Zkvm/Encoding.lean`). Its
 copies here, each `@[csimp]`, compile where the bus codes and the bytecode are their fast forms
 (`Zkvm.Cli.FastBytecode`), so the drivers decode the guest's bytecode with those. -/
 

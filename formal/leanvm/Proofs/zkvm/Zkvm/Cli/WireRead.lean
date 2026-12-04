@@ -1,14 +1,14 @@
 /-
   Zkvm.Cli.WireRead
 
-  The wire decoding (`Zkvm.Statement.Wire`) compiled in linear time, for the drivers of `cli/`.
+  The wire decoding (`Spec.Zkvm.Wire`) compiled in linear time, for the drivers of `cli/`.
   No proof imports it.
 -/
 
 module
 
 public import Zkvm.Wire.Encoding
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # The wire decoding, read in linear time

@@ -8,7 +8,7 @@ module
 
 public import Iop.Interface.WhirSound
 public import Snark.Compiler.Sound
-public import Snark.Statement.Compiler.Whir
+public import Theory.Snark.Compiler.Whir
 
 /-!
 # The compiler in WHIR's terms

@@ -1,6 +1,6 @@
 module
 
-public import Isa.Statement.Execute
+public import Spec.Isa.Execute
 
 /-!
 # The executor's memory only grows

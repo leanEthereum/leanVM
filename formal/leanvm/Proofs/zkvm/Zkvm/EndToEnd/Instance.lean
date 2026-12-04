@@ -1,7 +1,7 @@
 /-
   Zkvm.EndToEnd.Instance
 
-  leanVM as an instance of the SNARK of a polynomial IOP (`Snark/Statement/Compiler/SnarkIop.lean`):
+  leanVM as an instance of the SNARK of a polynomial IOP (`Theory/Snark/Compiler/SnarkIop.lean`):
   leanVM's polynomial IOP with stacked WHIR, its program the leanVM verifier program, its cut
   before the final query leanVM's cut verifier, its extractor the agreement-set extractor; its
   knowledge soundness and completeness from the BCS transformation's.

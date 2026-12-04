@@ -8,11 +8,11 @@
 module
 
 public import Snark.M3.Instance
-public import Zkvm.Statement.Verifier.Lib
-public import Zkvm.Statement.Encoding
+public import Spec.Zkvm.Verifier.Lib
+public import Spec.Zkvm.Encoding
 import Zkvm.Verifier
 public import Isa.Semantics.KeccakCells
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The verifier tables, symbolically

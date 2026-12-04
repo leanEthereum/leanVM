@@ -7,7 +7,7 @@
 
 module
 
-public import Zkvm.Statement.Encoding
+public import Spec.Zkvm.Encoding
 public import Isa.Parameters.GPow
 
 /-!

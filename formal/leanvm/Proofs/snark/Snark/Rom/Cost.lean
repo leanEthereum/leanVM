@@ -10,7 +10,7 @@ module
 
 public import Snark.Rom.Bridge
 public import Snark.Sponge.WithHash
-public import Snark.Statement.Compiler.Cost
+public import Theory.Snark.Compiler.Cost
 
 /-!
 # The query cost of a verifier program

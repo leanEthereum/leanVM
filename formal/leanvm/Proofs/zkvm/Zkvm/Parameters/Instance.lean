@@ -8,15 +8,15 @@
 module
 
 public import Isa.Parameters.Generator
-public import Zkvm.Statement.Encoding
+public import Spec.Zkvm.Encoding
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
 /-!
 # Opcodes and instance caps
 
-The opcodes and the bytecode cap are defined in `Isa.Statement.LeanIsa`, the opcodes' bus codes in
-`Zkvm.Statement.Encoding`, the memory caps in `Zkvm.Statement.Limits` (`WithinLimits`); the
+The opcodes and the bytecode cap are defined in `Security.Isa`, the opcodes' bus codes in
+`Spec.Zkvm.Encoding`, the memory caps in `Spec.Zkvm.Limits` (`WithinLimits`); the
 table-height cap is here.
 Transcribed at leanVM
 pin `127510d14c98ade4e8a97646c44fa7f1ff5e752d`, the opcodes checked again at `4af2cddd`:

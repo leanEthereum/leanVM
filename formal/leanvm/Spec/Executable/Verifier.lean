@@ -1,14 +1,14 @@
 module
 
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.Wire
+public import Spec.Zkvm.LeanVm
+public import Spec.Zkvm.Wire
 
 /-!
 # The deployed verifier on a proof's bytes
 
-`verifyWire` is what `lake exe leanvm-verify` runs on a proof's three files (`cli/LeanvmVerify.lean`): the bytecode, the public input and the proof's wire encoding. It decodes the bytecode into the program it encodes (`decodeBytecode`: the words, `decodeWords`, then the program they are the table of, `decodeProgram`, `zkvm/Zkvm/Statement/Encoding.lean`, which accepts the tables the Rust verifier accepts, the encodings of a program), the public input into its four lanes (`decodeInput`), and the proof from its wire encoding over Keccak-f[1600] (`Proof.fromBytes`, `zkvm/Zkvm/Statement/Wire.lean`); anything that does not decode is rejected. Then it runs leanVM's verifier, the argument's over Keccak-f[1600] (`leanVmArgument.verifier`, `zkvm/Zkvm/Statement/LeanVm.lean`), on the decoded program, public input and proof.
+`verifyWire` is what `lake exe leanvm-verify` runs on a proof's three files (`cli/LeanvmVerify.lean`): the bytecode, the public input and the proof's wire encoding. It decodes the bytecode into the program it encodes (`decodeBytecode`: the words, `decodeWords`, then the program they are the table of, `decodeProgram`, `leanvm/Spec/Zkvm/Encoding.lean`, which accepts the tables the Rust verifier accepts, the encodings of a program), the public input into its four lanes (`decodeInput`), and the proof from its wire encoding over Keccak-f[1600] (`Proof.fromBytes`, `leanvm/Spec/Zkvm/Wire.lean`); anything that does not decode is rejected. Then it runs leanVM's verifier, the argument's over Keccak-f[1600] (`leanVmArgument.verifier`, `leanvm/Security/LeanVm.lean`), on the decoded program, public input and proof.
 
-`Executable.Statement.Theorems.verifyWire_sound` (`Theorems.lean`) states that its acceptance is that verifier's on what the files decode to. The driver runs it compiled from proved substitutions (`@[csimp]`).
+`Executable.Statement.Theorems.verifyWire_sound` (`Theory/Executable/Theorems.lean`) states that its acceptance is that verifier's on what the files decode to. The driver runs it compiled from proved substitutions (`@[csimp]`).
 -/
 
 @[expose] public section

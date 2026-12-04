@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 public import FastFields.QuadExt
 import Mathlib.Tactic.Ring
 

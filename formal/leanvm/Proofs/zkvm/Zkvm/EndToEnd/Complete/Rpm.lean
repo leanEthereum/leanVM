@@ -1,9 +1,9 @@
 module
 
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Security.Snark
+public import Theory.Zkvm.CompletenessChoice
 public import Zkvm.EndToEnd.Complete.Small
 public import Zkvm.EndToEnd.Complete.Theorem
 public import Zkvm.EndToEnd.Complete.Rom
@@ -25,7 +25,7 @@ import Snark.Compiler.Bcs.Complete
 # Adaptive completeness in the random-permutation model, for the specification's prover
 
 An adversary querying `π` and `π⁻¹` chooses a statement, an execution and a rate
-(`CompletenessChoice`, `zkvm/Zkvm/Statement/LeanVm.lean`); a prover with the two calls that, on
+(`CompletenessChoice`, `leanvm/Security/LeanVm.lean`); a prover with the two calls that, on
 every choice, makes no proof on a choice out of scope or is the specification's honest prover at
 an honest witness (`SpecOnChoices`), then the verifier, run on it (`proveThenVerify`).
 `Rpm.adaptiveCompleteness_of_spec`: the choice is in scope and yet the verifier rejects with
@@ -43,7 +43,7 @@ probability at most `completenessBound Q`, `Q` the adversary's queries.
 
 The errors are within `completenessBound Q` (`completenessErrors_le`). The executable prover is
 such a prover, and its experiment is this one in distribution: `LeanVM.adaptiveCompleteness_holds`
-(`executable/Executable/Prover/Complete/Rpm.lean`).
+(`leanvm/Proofs/executable/Executable/Prover/Complete/Rpm.lean`).
 -/
 
 open OracleComp OracleSpec

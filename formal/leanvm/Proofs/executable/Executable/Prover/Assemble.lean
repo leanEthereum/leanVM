@@ -1,19 +1,19 @@
 module
 
-public import Executable.Statement.Prover.Bus
+public import Spec.Executable.Prover.Bus
 public import Pcs.Prover.Mle
 public import Zkvm.EndToEnd.Complete.Bus
-public import Executable.Statement.Prover.Whir
+public import Spec.Executable.Prover.Whir
 public import Snark.Prover.Corr
 public import Zkvm.EndToEnd.Complete.Ring
 public import Pcs.RingVerifier
-public import Executable.Statement.Prover.Gkr
+public import Spec.Executable.Prover.Gkr
 public import Snark.Prover.Sumcheck
 public import Zkvm.EndToEnd.Complete.Gkr
 import Pcs.ToMathlib.Array
 import Iop.ToMathlib.Finset
-public import Executable.Statement.Prover.Table
-public import Pcs.Statement.Prover.Mle
+public import Spec.Executable.Prover.Table
+public import Spec.Pcs.Prover.Mle
 public import Zkvm.EndToEnd.Complete.Table
 import Iop.ToMathlib.List
 public import Zkvm.Verifier.Claims
@@ -25,7 +25,7 @@ import Zkvm.Facts.Verifier
 public import Pcs.Verifier.WhirTarget
 public import Executable.Prover.Keccak.Reduction
 public import Zkvm.EndToEnd.Complete.KeccakPhase
-public import Executable.Statement.Prover.Prove
+public import Spec.Executable.Prover.Prove
 public import Zkvm.Prover.Refine
 public import Executable.Prover.Witness
 public import Pcs.Prover.Ntt

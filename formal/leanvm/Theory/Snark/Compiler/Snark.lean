@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.SnarkTheory
+  Theory.Snark.Compiler.Snark
 
   The terms of the Fiat-Shamir transform's generic theorems: a valid seeding, a verifier program's
   resources, the errors, the extractor of a program cut, and the SNARK of a polynomial IOP and a
@@ -8,15 +8,15 @@
 
 module
 
-public import Snark.Statement.Compiler.Snark
-public import Snark.Statement.Compiler.Iop
-public import Snark.Statement.Compiler.Transcript
-public import Snark.Statement.Compiler.Cost
+public import Security.Snark
+public import Theory.Snark.Compiler.Iop
+public import Theory.Snark.Compiler.Transcript
+public import Theory.Snark.Compiler.Cost
 
 /-!
 # The Fiat-Shamir transform: the SNARK of a polynomial IOP, the extractor of a cut, the errors
 
-The generic BCS theorems' terms for a Fiat-Shamir argument (`Snark.lean`): its seeding's validity (`Seeding.Valid`), a verifier program's resources, the SNARK of a polynomial IOP, the extractor of a cut and the errors.
+The generic BCS theorems' terms for a Fiat-Shamir argument (`Security/Snark.lean`): its seeding's validity (`Seeding.Valid`), a verifier program's resources, the SNARK of a polynomial IOP, the extractor of a cut and the errors.
 
 **The SNARK of a polynomial IOP.** A polynomial IOP made a SNARK's (`SnarkPiop`) gives, per statement, a program announcing sizes, and at an announcement `a` a linear Σ-IOP from no statement (`LinearSigmaIop Unit`) on a stack of `stackLog x a` variables at rate `rate x a`, a relation `Valid x a` on stacks and a decoder of witnesses from stacks. Its program with a polynomial commitment scheme `C` (`SnarkPiop.program`) is the announcement, then the compiled IOP (`compile`, `Compiler/Iop.lean`), accepting where it returns. It is an IOP (`SnarkPiop.toIop`, `Compiler/SnarkIop.lean`), and its argument is the BCS transformation of that IOP (`Compiler/Bcs.lean`), whose theorems state its knowledge soundness and completeness.
 

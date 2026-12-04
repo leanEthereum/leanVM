@@ -17,7 +17,7 @@ public import Guest.Data.NameStrings
 # `g_power_of_word`, exact
 
 `g_power_of_word` hints the six bits of its word, pins each by booleanity and asserts that they rebuild the word
-(`GPowerP.lean`). So on every path that holds, the bits are the word's (`bits_of_reconstruct`): its one computed hint is
+(`Guest/Functions/Bits/GPowerP.lean`). So on every path that holds, the bits are the word's (`bits_of_reconstruct`): its one computed hint is
 exact (`gpw_pathExact`), and `g_power_of_word` is in `ExactOk`.
 -/
 

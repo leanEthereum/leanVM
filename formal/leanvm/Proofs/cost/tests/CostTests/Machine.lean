@@ -3,7 +3,7 @@ import Cost.Compile
 /-!
 # Tests: the statement's cost machine
 
-The machine is trusted (`Cost/Statement/Machine.lean`), so its prices are pinned on sample values:
+The machine is trusted (`Security/CostMachine.lean`), so its prices are pinned on sample values:
 
 * each operation's result and price, in 64-bit limbs;
 * programs: the input preceded by its length, `load`/`store` priced by the address, a loop,

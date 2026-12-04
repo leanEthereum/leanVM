@@ -9,7 +9,7 @@
 module
 
 public import Zkvm.Piop.LeanIsa
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The leanISA instance with any Keccak region

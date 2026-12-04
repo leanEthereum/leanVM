@@ -20,7 +20,7 @@ public import Common.Transfer
 public import LeanXmss.Scheme
 public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Scheme
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Zkvm.Facts.Verifier
@@ -38,7 +38,7 @@ open Snark
 
 The guest's own theorems involve no oracle: `guest_knowledge` (every valid execution decodes),
 `decode_binds` and `guest_complete` are about executions and the deployed Keccak. Here they are
-composed with the protocol's theorems in the random-permutation model (`Zkvm/Statement/LeanVm.lean`,
+composed with the protocol's theorems in the random-permutation model (`Security/LeanVm.lean`,
 `Zkvm/EndToEnd/LeanVMRpm.lean`):
 
 * `aggregate_knowledge`: in the random-permutation experiment, the verifier accepts a proof of the

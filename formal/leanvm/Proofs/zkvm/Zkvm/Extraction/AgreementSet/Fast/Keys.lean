@@ -1,7 +1,7 @@
 module
 
 public import Cost.Tables.Keys
-public import Common.Statement.Keccak
+public import Spec.Common.Keccak
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 public import Zkvm.Cost.Lang

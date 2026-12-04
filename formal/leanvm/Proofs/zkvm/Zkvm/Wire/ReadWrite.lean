@@ -8,9 +8,9 @@
 
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
 public import Zkvm.Wire.Encoding
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset

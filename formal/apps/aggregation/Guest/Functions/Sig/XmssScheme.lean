@@ -11,7 +11,7 @@ public import Guest.Functions.Sig.Shapes
 public import LeanXmss.WithHash
 public import Guest.WithHashBridge
 public import Guest.WithHash
-import Common.SequenceFin
+import HashSignatures.SequenceFin
 
 /-!
 # leanXMSS over cells

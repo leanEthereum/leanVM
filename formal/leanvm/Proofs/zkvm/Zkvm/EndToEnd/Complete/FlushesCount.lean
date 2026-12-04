@@ -9,7 +9,7 @@ module
 public import Zkvm.EndToEnd.Complete.FlushesC
 public import Zkvm.Piop.LeanIsa
 import Zkvm.Verifier
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The count columns

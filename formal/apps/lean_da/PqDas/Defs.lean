@@ -10,7 +10,7 @@ public import VCVio.EvalDist.Inequalities
 # Benedikt Wagner's framework: the definitions the proofs use
 
 Benedikt Wagner's formalization (https://github.com/b-wagn/fv-pq-da), ported at 4475179c and
-modified (`lean_da/NOTICE`): of his framework for erasure code commitments, the definitions
+modified (`apps/lean_da/NOTICE`): of his framework for erasure code commitments, the definitions
 LeanDA's proofs use: his arguments of knowledge (`Nark`, oracle-free) and their
 straight-line extractors, erasure codes, their codewords and the consistency of opened cells
 (`ErasureCode`, `ErasureCode.code`, `ErasureCode.Consistent`).

@@ -1,6 +1,6 @@
 module
 
-public import Iop.Statement.Prover.Script
+public import Spec.Iop.Prover.Script
 
 /-!
 # Running a prover's script against the verifier's program

@@ -38,7 +38,7 @@ open Snark Snark.Rpm
 /-!
 # leanVM in the random-permutation model
 
-The statements are in `Zkvm/Statement/LeanVm.lean`: Keccak-256 the sponge over one uniformly random
+The statements are in `Security/LeanVm.lean`: Keccak-256 the sponge over one uniformly random
 permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
 `π⁻¹` and flipping coins.
 
@@ -77,7 +77,7 @@ namespace LeanVM
 
 open Common.Rpm
 
-/-! ## The statements of `Zkvm/Statement/LeanVm.lean` -/
+/-! ## The statements of `Security/LeanVm.lean` -/
 
 -- `LeanVM.completeness_holds`, for every honest prover, is proved in `Zkvm/EndToEnd/Instance.lean`
 -- from the BCS transformation's completeness (`Snark.bcsComplete_holds`).

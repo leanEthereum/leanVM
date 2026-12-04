@@ -1,5 +1,5 @@
 //! `guest-export <guest dir> [--check]`: write the guest's Lean data under `<guest dir>`
-//! (paths relative to `guest/`), or with `--check` fail when any file differs from what is
+//! (paths relative to `apps/aggregation/`), or with `--check` fail when any file differs from what is
 //! there. Stale `Bytecode*.lean` and `AdviceHints*.lean` modules are removed on write and reported on check.
 //! Both fail, naming the guest's Fiat-Shamir IV, when it is not the statement's pin (`expectedGuestIv`,
 //! `Guest/Statement/LeanVmGuest.lean`).

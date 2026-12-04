@@ -6,7 +6,7 @@
 
 module
 
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Iop.RoundByRound.Prog

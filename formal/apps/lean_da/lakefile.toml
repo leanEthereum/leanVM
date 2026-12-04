@@ -7,11 +7,17 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../../leanvm"
+
 # The proofs shared by the projects: the random-permutation model's indifferentiability and
 # transfers, the duplex lemma.
 [[require]]
 name = "common"
-path = "../common"
+path = "../../leanvm/Proofs/common"
 
 [[require]]
 name = "CompPoly"

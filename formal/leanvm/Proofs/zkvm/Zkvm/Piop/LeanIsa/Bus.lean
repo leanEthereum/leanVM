@@ -9,7 +9,7 @@ module
 
 import Zkvm.Piop.LeanIsa.Read
 public import Zkvm.Piop.LeanIsa
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The leanISA bus as one bus

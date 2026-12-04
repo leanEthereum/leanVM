@@ -6,7 +6,7 @@ import ZkvmTests.Protocol.EndToEnd.Front.Layout
 
 `lake exe test-runs` evaluates the checks too slow for the interpreter (`SnarkTests/Runs.lean`):
 a toy protocol run, the guest's core data against its expansion (the prover's runs are
-`executable-test-runs`'s, `executable/cli/ExecutableTestRuns.lean`).
+`executable-test-runs`'s, `leanvm/Proofs/executable/cli/ExecutableTestRuns.lean`).
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
 Run it under `lake env` (as `lake exe` does): the core data is read from its `.olean`. The exit

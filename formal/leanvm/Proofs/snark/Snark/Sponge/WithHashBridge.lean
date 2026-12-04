@@ -7,11 +7,11 @@
 
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Script
-public import Iop.Statement.Verifier.Program
-public import Snark.Statement.Prover.Run
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Script
+public import Spec.Iop.Verifier.Program
+public import Spec.Snark.Prover.Run
 public import Snark.Sponge.WithHash
 
 /-!

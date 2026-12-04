@@ -14,7 +14,7 @@ public import Iop.Verifier.Tables
 import Snark.Gadgets.LayoutArith
 import Iop.ToMathlib.Finset
 public import Pcs.Whir.NovelBasis
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # Stacked leaves

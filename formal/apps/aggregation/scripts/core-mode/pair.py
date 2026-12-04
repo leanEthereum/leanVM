@@ -8,7 +8,7 @@ as a read (the oracle `O`) or a store (`S`) by the heap certificate (`heapOk`'s 
 jumps skip the reads at the head first. Every other instruction leaves the position. The certificate is the pair
 `(O, S)` the pass finds; the kernel's check recomputes the pass and compares.
 
-usage (from formal/guest): python3 -I scripts/core-mode/pair.py [--fn NAME] [--emit] [--check]
+usage (from formal/apps/aggregation): python3 -I scripts/core-mode/pair.py [--fn NAME] [--emit] [--check]
 """
 import os, sys, glob, re, collections
 HERE = os.path.dirname(os.path.abspath(__file__))

@@ -6,7 +6,7 @@ public import LeanDa.Statement.LeanDa
 # The theorems of `lean_da`
 
 LeanDA's end statements, one field of `Theorems` each, defined in `LeanDa.lean`.
-`lean_da/LeanDa.lean` proves `Theorems` (`LeanDa.theorems_hold`) with Lean's three axioms.
+`apps/lean_da/LeanDa.lean` proves `Theorems` (`LeanDa.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section

@@ -1,22 +1,22 @@
 /-
-  Snark.Statement.Compiler.Iop
+  Theory.Snark.Compiler.Iop
 
   The polynomial IOP compiler over any polynomial commitment scheme: a polynomial IOP on one
-  committed stack, as a linear Σ-IOP from no statement (`Iop.Statement.Interface.ClaimReduction`),
+  committed stack, as a linear Σ-IOP from no statement (`Theory.Iop.Interface.ClaimReduction`),
   compiled with the scheme's commitment, the root's out-of-domain sample and the scheme's opening;
   the compiled IOP's knowledge soundness and completeness from the scheme's contracts
-  (`Iop.Statement.Interface.PolyCommitment`).
+  (`Theory.Iop.Interface.PolyCommitment`).
 -/
 
 module
 
-public import Iop.Statement.Interface.PolyCommitment
-public import Iop.Statement.Interface.ClaimReduction
+public import Theory.Iop.Interface.PolyCommitment
+public import Theory.Iop.Interface.ClaimReduction
 
 /-!
 # Compiling a polynomial IOP with a polynomial commitment scheme
 
-**The polynomial IOP** is a linear Σ-IOP from no statement on one committed stack (`LinearSigmaIop Unit`, `Iop.Statement.Interface.ClaimReduction`): a scalar-only program returning the stack claims its run reduces to, knowledge sound round by round as a claim reduction from a relation `Valid` on stacks to every claim holding (`ClaimReduction.Sound`, after any history with a commitment) and complete (`ClaimReduction.Complete`). The continuation error `τ` of its soundness is the opening's entry error: the compiled verifier runs the opening right after the reduction, whose batching may draw its first challenge in the reduction's last group, so the reduction's last grind covers the opening's entry error (`PolyCommitment.entryError`).
+**The polynomial IOP** is a linear Σ-IOP from no statement on one committed stack (`LinearSigmaIop Unit`, `Theory.Iop.Interface.ClaimReduction`): a scalar-only program returning the stack claims its run reduces to, knowledge sound round by round as a claim reduction from a relation `Valid` on stacks to every claim holding (`ClaimReduction.Sound`, after any history with a commitment) and complete (`ClaimReduction.Complete`). The continuation error `τ` of its soundness is the opening's entry error: the compiled verifier runs the opening right after the reduction, whose batching may draw its first challenge in the reduction's last group, so the reduction's last grind covers the opening's entry error (`PolyCommitment.entryError`).
 
 **The compiled IOP** (`compile C P μ R`, for a scheme `C` and a reduction `P`): the scheme's
 commitment (`C.commit μ R`), the root's out-of-domain sample (`oodSample C.oodGrind μ`: a grind,

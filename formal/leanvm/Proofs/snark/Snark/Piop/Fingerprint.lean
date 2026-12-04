@@ -10,7 +10,7 @@
 
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 public import Snark.Bridges.ToArkLib.GrandProductPoly
 
 /-!

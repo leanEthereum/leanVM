@@ -1,7 +1,7 @@
 module
 
-public import Iop.Statement.StackClaim
-public import Iop.Statement.Stack
+public import Spec.Iop.StackClaim
+public import Theory.Iop.Stack
 import Iop.ToMathlib.List
 public import Mathlib.Tactic.Ring
 public import Mathlib.Algebra.BigOperators.Fin
@@ -9,7 +9,7 @@ public import Mathlib.Algebra.BigOperators.Fin
 /-!
 # Multiaffine weights
 
-`IsMultiaffine` (`Iop/Statement/Stack.lean`) is closed under sums and scalar multiples
+`IsMultiaffine` (`Theory/Iop/Stack.lean`) is closed under sums and scalar multiples
 (`IsMultiaffine.add`, `IsMultiaffine.const_mul`, `IsMultiaffine.sum`), and restricts to a
 coordinate (`IsMultiaffine.head`) and a suffix (`IsMultiaffine.append`); a product of affine
 factors is multiaffine (`isMultiaffine_prod`), so the equality weight `eqEval z` is

@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Verifier.Interact
+  Spec.Iop.Verifier.Interact
 
   The interactive reading of the verifier language: histories, the program after a history, and the
   interactive run against a prover's script.
@@ -7,12 +7,12 @@
 
 module
 
-public import Iop.Statement.Verifier.Script
+public import Spec.Iop.Verifier.Script
 
 /-!
 # The interactive run of a verifier program
 
-The verifier language (`VerifierProgram`, `Iop.Statement.Verifier.Program`) has a second,
+The verifier language (`VerifierProgram`, `Spec.Iop.Verifier.Program`) has a second,
 interactive reading: a public-coin protocol in which the prover sends field elements and whole
 matrices (`Word`s), and the verifier draws uniform challenges and reads rows of the matrices
 directly. A run is a history (`List Ev`).
@@ -28,7 +28,7 @@ directly. A run is a history (`List Ev`).
   quantify over every `chal`, and `VerifierProgram.AlwaysAccepts p S` says `S` makes `p` accept
   for every `chal`.
 
-The round-by-round soundness contracts on this reading are `RoundByRound.lean`'s.
+The round-by-round soundness contracts on this reading are `Theory/Iop/Verifier/RoundByRound.lean`'s.
 -/
 
 namespace Iop

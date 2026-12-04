@@ -12,7 +12,7 @@ the names cited: `V.«f/name»` a value's number, `S.«f/name»` the position of
 that names it first (by that value's source name or path; `ret`, a body's final `ret`; `NAME+d` the
 statement `d` past `NAME`'s, those between naming no new value). A cited name the core IR no longer
 has fails, naming the proofs that cite it: the function changed, and those proofs follow it.
-`--check` writes nothing and fails when a file differs. Run from `guest`.
+`--check` writes nothing and fails when a file differs. Run from `apps/aggregation`.
 """
 import os, re, subprocess, sys
 

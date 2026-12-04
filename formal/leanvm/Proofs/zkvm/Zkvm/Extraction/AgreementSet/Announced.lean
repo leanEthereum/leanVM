@@ -1,8 +1,8 @@
 module
 
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CompletenessChoice
+public import Security.Snark
+public import Security.LeanVm
+public import Theory.Zkvm.CompletenessChoice
 public import Zkvm.Extraction.AgreementSet.Lite
 public import Zkvm.EndToEnd.Sound.SkelPairs
 import all Zkvm.Extraction.AgreementSet.Lite
@@ -10,17 +10,17 @@ import all Zkvm.EndToEnd.Sound.SkelPairs
 import all Zkvm.EndToEnd.Sound.SkelDecode
 import all Zkvm.EndToEnd.Sound.AgreementExtractor
 import all Zkvm.Extraction.Fast.AfterRoot
-import all Zkvm.Statement.CostMachine
-import all Pcs.Statement.Parameters
-import all Common.Statement.Verifier.Transcript
-import all Iop.Statement.Verifier.Program
-import all Iop.Statement.Multilinear
-import all Zkvm.Statement.Verifier.Layout
-import all Zkvm.Statement.Verifier.Bus
-import all Pcs.Statement.Whir
-import all Zkvm.Statement.Verifier.Keccak
-import all Pcs.Statement.RingSwitch
-import all Zkvm.Statement.Verifier.Lib
+import all Security.Snark
+import all Spec.Pcs.Parameters
+import all Spec.Common.Verifier.Transcript
+import all Spec.Iop.Verifier.Program
+import all Spec.Iop.Multilinear
+import all Spec.Zkvm.Verifier.Layout
+import all Spec.Zkvm.Verifier.Bus
+import all Spec.Pcs.Whir
+import all Spec.Zkvm.Verifier.Keccak
+import all Spec.Pcs.RingSwitch
+import all Spec.Zkvm.Verifier.Lib
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash
 public import Zkvm.EndToEnd.Errors

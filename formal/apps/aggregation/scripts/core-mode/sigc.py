@@ -10,7 +10,7 @@ function's signature, and its callers' certificates, change only when its contra
 one whose frame layout changed, or one named by `--fresh` needs one in its rule file; without one there, the script
 stops and names it.
 
-usage (from formal/guest): python3 -I scripts/core-mode/sigc.py [--check] [--fresh NAME,..]"""
+usage (from formal/apps/aggregation): python3 -I scripts/core-mode/sigc.py [--check] [--fresh NAME,..]"""
 import os, re, sys, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

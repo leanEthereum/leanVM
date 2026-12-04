@@ -1,14 +1,14 @@
 /-
   Snark.Compiler.Bcs.Batch
 
-  Batch knowledge soundness (`Snark/Statement/Compiler/BcsBatch.lean`) from knowledge soundness,
+  Batch knowledge soundness (`Theory/Snark/Compiler/BcsBatch.lean`) from knowledge soundness,
   at the same bound, for any argument and extractor; the permutation calls of a batch adversary
   with its verifications.
 -/
 
 module
 
-public import Snark.Statement.Compiler.BcsBatch
+public import Theory.Snark.Compiler.BcsBatch
 public import Snark.Compiler.Bcs.Sound
 public import Snark.Compiler.Bcs.SnarkIop
 public import Snark.Compiler.Bcs.Rpm

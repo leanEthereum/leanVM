@@ -7,8 +7,8 @@
 
 module
 
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
 
 /-!
 # Interactive strategies

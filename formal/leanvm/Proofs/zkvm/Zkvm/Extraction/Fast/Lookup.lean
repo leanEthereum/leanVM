@@ -1,9 +1,9 @@
 module
 
-import Zkvm.Statement.LeanVmSpec
-import Zkvm.Statement.LeanVm
-import Zkvm.Statement.CostMachine
-import Zkvm.Statement.CompletenessChoice
+import Spec.Zkvm.LeanVm
+import Security.LeanVm
+import Security.Snark
+import Theory.Zkvm.CompletenessChoice
 public import Zkvm.Extraction.Extractor
 public import Zkvm.Extraction.Fast.SortedMap
 

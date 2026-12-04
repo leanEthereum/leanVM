@@ -7,7 +7,7 @@
 
 module
 
-public import Zkvm.Statement.Verifier.Bus
+public import Spec.Zkvm.Verifier.Bus
 public import Snark.Piop.Gkr
 public import Iop.RoundByRound.Prog
 

@@ -12,7 +12,7 @@ public import Pcs.Whir.Sound.Sumcheck
 public import Pcs.Whir.NovelBasis
 import Pcs.Proximity.Johnson
 import Common.FieldBits
-import Pcs.Statement.Scheme
+import Theory.Pcs.Scheme
 public import Pcs.Proximity.JohnsonCount
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 

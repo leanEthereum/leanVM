@@ -1,6 +1,6 @@
 //! `leanvm-rust-wire`: leanVM's proof wire encoding (`crates/verifier/src/wire.rs`,
 //! `Proof::from_bytes` and `Proof::to_bytes`) on byte files, so that `scripts/wire-diff.py` can set
-//! its results beside the Lean transcription's (`lake exe wire-diff`, ../zkvm/cli/WireDiff.lean) on the
+//! its results beside the Lean transcription's (`lake exe wire-diff`, ../../leanvm/Proofs/zkvm/cli/WireDiff.lean) on the
 //! same bytes.
 //!
 //!     leanvm-rust-wire decode <wire> <plain out>

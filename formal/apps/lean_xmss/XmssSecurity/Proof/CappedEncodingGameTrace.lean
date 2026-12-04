@@ -2,7 +2,7 @@ module
 
 public import LeanXmss.Scheme
 public import XmssSecurity.Proof.ConsistentQueryBound
-import Common.SequenceFin
+import HashSignatures.SequenceFin
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.ChainTableTrajectories
 public import VCVio.OracleComp.QueryTracking.SubSpec

@@ -1,8 +1,8 @@
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Verifier.Transcript
-public import Common.Statement.RandomPermutation
+public import Spec.Common.Field
+public import Spec.Common.Verifier.Transcript
+public import Security.Permutation
 public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import Mathlib.Algebra.Algebra.ZMod
 public import Mathlib.LinearAlgebra.Lagrange
@@ -21,7 +21,7 @@ committed soundness, the non-interactive game of his code-binding proof (the adv
 commitment and a vector, and wins if the vector is not a codeword, passes the code check on the
 randomness derived from the commitment, and commits to it); the grind and the bound are LeanDA's.
 Both are moved to the random-permutation model and proved in `lean_da`, on the definitions of his
-that it keeps (`lean_da/PqDas/Defs.lean`, `lean_da/NOTICE`); his theorems and proofs are in his
+that it keeps (`apps/lean_da/PqDas/Defs.lean`, `apps/lean_da/NOTICE`); his theorems and proofs are in his
 repository. His code binding composes them with an argument of knowledge for the relation. It is
 not stated here: the deployed argument is leanVM, whose relation is over the deployed
 Keccak-f[1600], not `relationWith` over the model's permutation, so it cannot be that argument.

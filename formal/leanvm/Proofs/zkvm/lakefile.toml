@@ -4,7 +4,7 @@
 # instance of the generic SNARK (`snark`). The executable prover is `executable`'s.
 name = "zkvm"
 version = "0.1.0"
-defaultTargets = ["ZkvmStatement", "ZkvmProofs"]
+defaultTargets = ["ZkvmProofs"]
 # Tests are `#guard`s and `example`s checked while the test library compiles.
 testDriver = "ZkvmTests"
 
@@ -14,7 +14,13 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# The machine (`Isa/Statement/LeanIsa.lean`, the executor `Isa/Statement/Execute.lean`).
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../.."
+
+# The machine (`Security/Isa.lean`, the executor `Spec/Isa/Execute.lean`).
 [[require]]
 name = "isa"
 path = "../isa"
@@ -30,12 +36,12 @@ path = "../common"
 name = "iop"
 path = "../iop"
 
-# The cost machine and its compiler (`Cost/Statement/Machine.lean`, `Cost/Compiler.lean`).
+# The cost machine and its compiler (`Security/CostMachine.lean`, `Cost/Compiler.lean`).
 [[require]]
 name = "cost"
 path = "../cost"
 
-# The polynomial commitment scheme the verifier opens (`Pcs/Statement/Scheme.lean`) and its proofs.
+# The polynomial commitment scheme the verifier opens (`Theory/Pcs/Scheme.lean`) and its proofs.
 [[require]]
 name = "pcs"
 path = "../pcs"
@@ -82,11 +88,6 @@ rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
-
-# The statement: definitions and end statements only, importing no proof.
-[[lean_lib]]
-name = "ZkvmStatement"
-globs = ["Zkvm.Statement.+"]
 
 [[lean_lib]]
 name = "ZkvmProofs"

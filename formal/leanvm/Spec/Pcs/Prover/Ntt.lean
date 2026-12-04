@@ -1,6 +1,6 @@
 module
 
-public import Iop.Statement.Prover.Script
+public import Spec.Iop.Prover.Script
 
 /-!
 # The additive NTT and the committed words

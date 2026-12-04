@@ -15,7 +15,7 @@ meta import Common.FieldBits
 meta import Snark.Piop.Field
 meta import Zkvm.Piop.FixedColumns
 meta import Iop.Bridges.ToCompPoly.Multilinear
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 -- tests/LeanVMTests/Protocol/BitProductTable.lean
 section

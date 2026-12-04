@@ -4,7 +4,7 @@
   function a dispatch names by its index (`FnId`).
   `Fast/WhirCalls.lean` checks the tables against the template in the kernel.
 
-  Run from guest after `lake build Guest.Fast.WhirTemplate Guest.Functions.Opening.QueriesLoops`:
+  Run from apps/aggregation after `lake build Guest.Fast.WhirTemplate Guest.Functions.Opening.QueriesLoops`:
   `lake env lean --run scripts/whir-tables.lean [--check]`; `--check` writes nothing and fails when
   the file differs (`scripts/regen-guest.sh` runs it).
 -/

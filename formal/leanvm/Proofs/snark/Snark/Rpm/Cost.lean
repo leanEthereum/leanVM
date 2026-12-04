@@ -9,18 +9,18 @@ module
 
 public import Iop.RoundByRound.Prog
 public import Iop.RoundByRound.Strategy
-public import Common.Statement.Field
-public import Iop.Statement.Sumcheck
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
-public import Iop.Statement.Verifier.Script
-public import Iop.Statement.Verifier.Program
+public import Spec.Common.Field
+public import Spec.Iop.Sumcheck
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
+public import Spec.Iop.Verifier.Script
+public import Spec.Iop.Verifier.Program
 public import Snark.Rom.Extract
 public import Snark.Rom.Prover
 public import Snark.Sponge.KeccakHash
-public import Snark.Statement.Prover.Run
+public import Spec.Snark.Prover.Run
 import Common.Transfer
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Prob

@@ -7,17 +7,17 @@
 
 module
 
-public import Pcs.Statement.StackedWhir
+public import Theory.Pcs.StackedWhir
 import Common.Field
 import Pcs.Whir.Complete.Scheme
 import Pcs.Whir.Complete.Encoding
 import Pcs.Prover.Ntt
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # Stacked WHIR as a polynomial commitment scheme
 
-`Pcs.stackedWhir thr listMax ext` (`Pcs/Statement/StackedWhir.lean`) is the interface `Iop.PolyCommitment` filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`.
+`Pcs.stackedWhir thr listMax ext` (`Theory/Pcs/StackedWhir.lean`) is the interface `Iop.PolyCommitment` filled with the stacked opening at the level-0 threshold `thr`, the list bound `listMax` and the opening extractor `ext`.
 
 * `stackedWhir_sound`: pcs's soundness contract (`StackedOpeningSoundWith thr listMax ext`) makes it
   sound. Its pooled relation and extraction are pcs's (`Pooled`, `ExtractsGood`, the root alone of

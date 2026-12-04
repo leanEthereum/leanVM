@@ -1,7 +1,7 @@
 /-
   Pcs.RingVerifier
 
-  The statement's ring switching (`ringSwitch` of `Pcs/Statement/RingSwitch.lean`) on
+  The statement's ring switching (`ringSwitch` of `Spec/Pcs/RingSwitch.lean`) on
   `RingMap`'s definitions: the same map, target, coefficients and weight, and the bad challenges
   of the sixteen it draws counted as one group.
 -/
@@ -9,9 +9,9 @@
 module
 
 public import Pcs.RingMap
-public import Iop.Statement.Multilinear
-public import Pcs.Statement.Parameters
-public import Pcs.Statement.RingSwitch
+public import Spec.Iop.Multilinear
+public import Spec.Pcs.Parameters
+public import Spec.Pcs.RingSwitch
 
 /-!
 # The verifier's ring switching

@@ -3,7 +3,7 @@ import Lean
 /-!
 # Which imports a module needs
 
-`lake env lean --run ../tools/NeededImports.lean <Module> [--consts]`, from a project's directory
+`lake env lean --run $FORMAL/tools/NeededImports.lean <Module> [--consts]`, from a project's directory
 after building `<Module>`: the modules of the repository's projects that `<Module>` imports, those
 its declarations need, and the needed modules that import unneeded ones (the modules to split).
 

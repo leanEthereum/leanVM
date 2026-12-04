@@ -1,8 +1,8 @@
 module
 
-public import Iop.Statement.Verifier.Program
-public import Snark.Statement.Compiler.Transcript
-public import Snark.Statement.Compiler.Snark
+public import Spec.Iop.Verifier.Program
+public import Theory.Snark.Compiler.Transcript
+public import Security.Snark
 public import Snark.Rpm.Game
 import Common.Keccak
 public import Snark.Sponge.WithHash

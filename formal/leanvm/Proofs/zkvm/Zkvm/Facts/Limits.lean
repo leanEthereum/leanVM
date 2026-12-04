@@ -1,7 +1,7 @@
 module
 
-public import Zkvm.Statement.Limits
-public import Zkvm.Statement.CostMachine
+public import Spec.Zkvm.Limits
+public import Security.Snark
 public import Isa.Semantics.Lemmas
 
 /-!

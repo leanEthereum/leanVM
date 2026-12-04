@@ -6,7 +6,7 @@
 
 module
 
-public import Pcs.Statement.Whir
+public import Spec.Pcs.Whir
 public import Pcs.Whir.Subspace
 
 /-!

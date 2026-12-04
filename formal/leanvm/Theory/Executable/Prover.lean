@@ -1,14 +1,14 @@
 module
 
-public import Zkvm.Statement.LeanVm
-public import Executable.Statement.Prover.Prove
+public import Security.LeanVm
+public import Spec.Executable.Prover.Prove
 
 /-!
 # The executable prover is a compiled script
 
-The executable prover `LeanVM.Prover.prove` (`Executable/Statement/Prover/Prove.lean`) is the
+The executable prover `LeanVM.Prover.prove` (`Spec/Executable/Prover/Prove.lean`) is the
 argument's prover (`Snark.Argument.prover`) of its script `LeanVM.Prover.executableScript`
-(`ProveRunsExecutableScript`), so `Completeness` (`LeanVm.lean`) covers it once the script is
+(`ProveRunsExecutableScript`), so `Completeness` (`Security/LeanVm.lean`) covers it once the script is
 honest. Only the theorems bundle (`Theorems.lean`) imports this file: the soundness statements do
 not read the prover.
 -/
@@ -32,7 +32,7 @@ def runProver {m : Type → Type} [Monad m] (P : ProverScript) (π : KeccakState
 
 /-- **The executable prover is a compiled script**: on a valid execution within the verifier's
 size cap, at a rate exponent `1 ≤ ρ ≤ 4`, `LeanVM.Prover.prove` over any permutation in any monad
-is `runProver` of its script `LeanVM.Prover.executableScript` (`Executable/Statement/Prover/Prove.lean`).
+is `runProver` of its script `LeanVM.Prover.executableScript` (`Spec/Executable/Prover/Prove.lean`).
 -/
 def ProveRunsExecutableScript : Prop :=
   ∀ {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (program : LeanIsaProgram)

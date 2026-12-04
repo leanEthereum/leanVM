@@ -2,7 +2,7 @@ module
 
 public import Common.Sponge
 public import Common.RomComm
-public import Common.Statement.RandomPermutation
+public import Security.Permutation
 
 -- Common/Indifferentiability/Defs.lean
 section

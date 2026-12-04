@@ -1,13 +1,13 @@
 module
 
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Verifier.Program
 
 /-!
 # The prover's language
 
 An honest prover written as a program of its own moves, in the order the verifier reads them:
 send a scalar, receive a challenge, pass a proof of work, commit a matrix, receive the opened rows.
-`Snark/Statement/Prover/Run.lean` runs a script against the verifier's program through the Fiat-Shamir sponge; a script
+`Spec/Snark/Prover/Run.lean` runs a script against the verifier's program through the Fiat-Shamir sponge; a script
 sees no hash or permutation answer but the challenges and its own matrices' rows.
 -/
 

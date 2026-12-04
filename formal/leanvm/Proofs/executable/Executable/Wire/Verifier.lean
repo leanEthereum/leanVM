@@ -1,6 +1,6 @@
 module
 
-public import Executable.Statement.ExecutableVerifier
+public import Spec.Executable.Verifier
 public import Zkvm.Facts.Verifier
 public import Zkvm.FiatShamir.WithHashBridge
 
@@ -8,7 +8,7 @@ public import Zkvm.FiatShamir.WithHashBridge
 # The deployed verifier on a proof's files
 
 `verifyWire_sound_holds` proves `Executable.Statement.Theorems.verifyWire_sound`: what
-`LeanVM.verifyWire` (`Executable/Statement/ExecutableVerifier.lean`) accepts decodes, and leanVM's
+`LeanVM.verifyWire` (`Spec/Executable/Verifier.lean`) accepts decodes, and leanVM's
 verifier accepts it, by the definition's cases.
 
 `verifyWire_eq` is the form `leanvm-verify` compiles (`cli/LeanvmVerify.lean`, `@[csimp]`): the

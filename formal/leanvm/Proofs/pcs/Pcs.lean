@@ -1,6 +1,6 @@
 module
 
-public import Pcs.Statement.Theorems
+public import Theory.Pcs.Theorems
 public import Pcs.Whir.Params.Opening
 public import Pcs.Whir.Complete.Scheme
 public import Pcs.Bridge.StackedWhirCut
@@ -13,7 +13,7 @@ public section
 
 /-! # The end theorems of the polynomial commitment scheme
 
-`Pcs.theorems_hold` proves `Pcs.Statement.Theorems` (`Pcs/Statement/Theorems.lean`): the stacked
+`Pcs.theorems_hold` proves `Pcs.Statement.Theorems` (`Theory/Pcs/Theorems.lean`): the stacked
 opening is sound, by the deployed WHIR opening (`Pcs.Whir.Params.stackedOpeningSound_holds`,
 `Pcs/Whir/Params/Opening.lean`), and complete
 (`Pcs.Whir.Complete.stackedOpeningComplete_holds`, `Pcs/Whir/Complete/Scheme.lean`);
@@ -27,7 +27,7 @@ step of the theorem chain (`formal/README.md`). The build fails if its axiom foo
 beyond Lean's three standard axioms. -/
 
 open Pcs.Whir.Params Pcs.Whir.Sound in
-/-- **The end theorems of the polynomial commitment scheme**, `Pcs/Statement/Theorems.lean`. -/
+/-- **The end theorems of the polynomial commitment scheme**, `Theory/Pcs/Theorems.lean`. -/
 theorem Pcs.theorems_hold : Pcs.Statement.Theorems where
   stackedOpeningSound := Pcs.Whir.Params.stackedOpeningSound_holds
   stackedOpeningComplete := Pcs.Whir.Complete.stackedOpeningComplete_holds

@@ -1,7 +1,7 @@
 /-
   Zkvm.Facts.Verifier
 
-  Facts about the verifier's definitions (`Pcs/Statement/Parameters.lean`, `Zkvm/Statement/Verifier/`), proved:
+  Facts about the verifier's definitions (`Spec/Pcs/Parameters.lean`, `Spec/Zkvm/Verifier/`), proved:
   the `q_keccak` spare slots and the `KECCAK` slot layout, and `pack`; and the verifier's
   definitions no end statement reaches, moved here from the statement, names kept: `yE`,
   `packBits`, `pack`, the deployed seed `seed` and the deployed verifier `verify`.
@@ -9,12 +9,12 @@
 
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 public import Zkvm.FiatShamir.RunWithHash
 
 namespace LeanVM.Protocol.Verifier

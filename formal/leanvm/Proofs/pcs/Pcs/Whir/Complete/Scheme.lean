@@ -2,12 +2,12 @@
   Pcs.Whir.Complete.Scheme
 
   Completeness of the stacked polynomial commitment scheme, `Pcs.StackedOpeningComplete`
-  (`Pcs/Statement/Scheme.lean`), from the completeness of the opening (`openingComplete`).
+  (`Theory/Pcs/Scheme.lean`), from the completeness of the opening (`openingComplete`).
 -/
 
 module
 
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Pcs.Whir.Complete.Opening
 import Pcs.Whir.Complete.OpeningProof
 import Pcs.Prover.Ntt

@@ -7,7 +7,7 @@
 
 module
 
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Verifier.Program
 public import Snark.Rpm.Game
 import Common.Keccak
 public import Snark.Sponge.WithHash

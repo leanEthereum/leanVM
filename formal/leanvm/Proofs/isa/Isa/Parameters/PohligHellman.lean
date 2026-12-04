@@ -1,14 +1,14 @@
 /-
   Isa.Parameters.PohligHellman
 
-  The constants of the discrete logarithm in `K^×` (`Fast/DiscreteLog.lean`): for each prime
-  factor `p` of `2^64 - 1`, the element `g^((2^64-1)/p)` of order `p`, and the giant-step
-  strides of the two largest primes, as literals, kernel-checked.
+  The constants of the discrete logarithm in `K^×` (`Zkvm/Extraction/Fast/DiscreteLog.lean`): for
+  each prime factor `p` of `2^64 - 1`, the element `g^((2^64-1)/p)` of order `p`, and the
+  giant-step strides of the two largest primes, as literals, kernel-checked.
 -/
 
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 
 /-!
 # The Pohlig–Hellman constants

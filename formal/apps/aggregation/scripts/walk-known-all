@@ -2,7 +2,7 @@
 """Write `Guest/WalkKnownAll.lean`: `walkKnown_proved`, one conjunct per function of `Checked.oblFns`
 (`Guest/Checked/Static.lean`, by `guest-cert`), each the walk theorem `walk_{j}` its generator writes
 (`WalkOq*`, `WalkLq*`, `WalkOs*`), but `main` and `verify_sub`, excluded by `WalkKnown`. Function `j` is core
-function `j - 1` (the core IR, through `scripts/coredata.py`). Run from `guest` after `guest-cert`
+function `j - 1` (the core IR, through `scripts/coredata.py`). Run from `apps/aggregation` after `guest-cert`
 (`scripts/regen-guest.sh` does):
 
     python3 -I scripts/walk-known-all [--check]

@@ -9,7 +9,7 @@ module
 
 public import Isa.Semantics.Lemmas
 public import Common.KeccakLanes
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
@@ -19,7 +19,7 @@ public import FastFields.FieldWords
 
 `KECCAK` reads thirteen cells holding a Keccak state, two lanes to a cell, in one of two layouts
 (`cellLanes`), and writes the first one, two or thirteen of the thirteen cells of the
-permutation (`Isa.Statement.LeanIsa`). This module names the cells holding given
+permutation (`Security.Isa`). This module names the cells holding given
 lanes in a layout (`laneCells`: a limb holding no lane reads `free`), and proves the three facts
 the arithmetization needs:
 

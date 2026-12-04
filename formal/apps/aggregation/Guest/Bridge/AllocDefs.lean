@@ -13,7 +13,7 @@ public import Guest.Bridge.AlignDefs
 /-!
 # The allocation hints' check
 
-The bump pointer at an instruction of a frame (`EndExecA.lean`) is the instance's cursor past the
+The bump pointer at an instruction of a frame (`Guest/EndExecA.lean`) is the instance's cursor past the
 buffers its function has reserved so far (`nbAt`) and its calls made, plus the block of the next
 callee when its frame is reserved and not yet entered (`pendAt`). Both static parts are read off
 the function's allocation hints by offset (`allocHints`), each by its role (`isFrame`: its

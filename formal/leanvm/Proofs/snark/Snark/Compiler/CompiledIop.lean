@@ -1,14 +1,14 @@
 /-
   Snark.Compiler.CompiledIop
 
-  WHIR's compiler returning an interactive oracle proof (`Snark/Statement/Compiler/CompiledIop.lean`):
+  WHIR's compiler returning an interactive oracle proof (`Theory/Snark/Compiler/CompiledIop.lean`):
   its knowledge soundness from the compiler theorem in WHIR's terms, its completeness from the
   compiled IOP's, and its BCS argument's completeness.
 -/
 
 module
 
-public import Snark.Statement.Compiler.CompiledIop
+public import Theory.Snark.Compiler.CompiledIop
 public import Snark.Compiler.Whir
 public import Snark.Compiler.Complete
 public import Snark.Compiler.Bcs.Complete

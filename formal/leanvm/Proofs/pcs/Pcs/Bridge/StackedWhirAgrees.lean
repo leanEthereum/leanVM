@@ -2,12 +2,12 @@
   Pcs.Bridge.StackedWhirAgrees
 
   Stacked WHIR's opening extractor agrees with its list decoder on the opening's good runs
-  (`Pcs.Statement.StackedWhirAgrees`).
+  (`Theory.Pcs.StackedWhirAgrees`).
 -/
 
 module
 
-public import Pcs.Statement.StackedWhirAgrees
+public import Theory.Pcs.StackedWhirAgrees
 public import Pcs.Bridge.StackedWhirRbr
 public import Iop.Interface.ExtractorAgrees
 

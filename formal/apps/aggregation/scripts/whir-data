@@ -12,7 +12,7 @@ they hold for any program that finds the functions (`FnIsP`, `OsDataP`, `Whir/Da
 (`LIG_N_LOG_SIZES`, `Data/Consts.lean`); the functions' keys, indices and packs are read from the core IR
 (`Guest/Data/Core.lean`, `Guest/Data/NameStrings.lean`, `Guest/Pack`, `scripts/coredata.py`), with the loops a
 helper calls; the kernel checks them. The Lean written names every function by its index (`FnId`, one past
-its position in `coreProgram`), never by its name. Run from `guest`:
+its position in `coreProgram`), never by its name. Run from `apps/aggregation`:
 
     python3 -I scripts/whir-data [--check]
 """

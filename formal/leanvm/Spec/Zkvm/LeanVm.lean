@@ -1,13 +1,13 @@
 module
 
-public import Zkvm.Statement.Verifier.Lib
-public import Zkvm.Statement.Encoding
-public import Zkvm.Statement.CostMachine
+public import Spec.Zkvm.Verifier.Lib
+public import Spec.Zkvm.Encoding
+public import Security.Snark
 
 /-!
 # leanVM as a Fiat-Shamir argument
 
-leanVM is a Fiat-Shamir argument (`leanVmArgument`), an instance of the generic one (`Snark.Argument`, `snark/Snark/Statement/Compiler/Snark.lean`): a statement is a program and a public input (`ProgramAndInput`, `CostMachine.lean`), the sponge is seeded from the version tag, the bytecode and the public input (`leanVmSeeding`), and the verifier program is leanVM's (`leanVmVerifierProgram`). The verifier (`leanVmVerifier π`) is the argument's (`Snark.Argument.verifier`), over a permutation `π` in any monad: in the model `π` is `Common.queryPermutation`, and with Keccak-f[1600] in `Id` it is the deployed one. The bytecode the verifier reads (`bytecodeWords`) and the public input as it reads it (`publicInputDigest`) are `Encoding.lean`'s.
+leanVM is a Fiat-Shamir argument (`leanVmArgument`), an instance of the generic one (`Snark.Argument`, `leanvm/Security/Snark.lean`): a statement is a program and a public input (`ProgramAndInput`, `Security/Snark.lean`), the sponge is seeded from the version tag, the bytecode and the public input (`leanVmSeeding`), and the verifier program is leanVM's (`leanVmVerifierProgram`). The verifier (`leanVmVerifier π`) is the argument's (`Snark.Argument.verifier`), over a permutation `π` in any monad: in the model `π` is `Common.queryPermutation`, and with Keccak-f[1600] in `Id` it is the deployed one. The bytecode the verifier reads (`bytecodeWords`) and the public input as it reads it (`publicInputDigest`) are `Encoding.lean`'s.
 -/
 
 @[expose] public section

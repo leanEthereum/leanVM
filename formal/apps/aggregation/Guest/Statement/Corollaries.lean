@@ -2,20 +2,20 @@ module
 
 public import Guest.Statement.Theorems
 public import Guest.Statement.LeanVmGuestProver
-public import Zkvm.Statement.Theorems
-public import Executable.Statement.Theorems
+public import Security.LeanVm
+public import Theory.Executable.Theorems
 
 /-!
 # Corollaries
 
 End statements that follow from leanVM's end theorems (`Zkvm.Statement.Theorems`,
-`zkvm/Zkvm/Statement/Theorems.lean`), the executable prover's (`Executable.Statement.Theorems`,
-`executable/Executable/Statement/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
+`leanvm/Security/LeanVm.lean`), the executable prover's (`Executable.Statement.Theorems`,
+`leanvm/Theory/Executable/Theorems.lean`) and the guest's (`Guest.Statement.Theorems`,
 `Theorems.lean`), stated in their composed form: what an accepted proof of the leanISA guest
 program establishes (`AggregateSound`), and that the guest's prover makes a proof the verifier
-accepts (`GuestProverComplete`, `LeanVmGuestProver.lean`). `guest/Guest/Corollaries.lean` proves
+accepts (`GuestProverComplete`, `LeanVmGuestProver.lean`). `apps/aggregation/Guest/Corollaries.lean` proves
 `Guest.corollaries_of_theorems`, that the three bundles imply `Guest.Statement.Corollaries` for the
-same extractor and decoder programs, from their fields alone, and `guest/Guest.lean` proves
+same extractor and decoder programs, from their fields alone, and `apps/aggregation/Guest.lean` proves
 `Guest.corollaries_hold`. A reviewer who trusts the three bundles need not read this file.
 -/
 
@@ -40,7 +40,7 @@ def ExplainsStatement (statement : NodeStatement) (decoding : Decoding) : Prop :
 
 open OracleComp OracleSpec in
 /-- **The outer verifier's acceptance, explained.** In the random-permutation experiment of
-leanVM's argument (`Snark.Argument.knowledgeExperiment` of `leanVmArgument`, `LeanVm.lean`), the
+leanVM's argument (`Snark.Argument.knowledgeExperiment` of `leanVmArgument`, `Security/LeanVm.lean`), the
 adversary, querying `π` and `π⁻¹`, outputs a statement and a proof. The event: the verifier
 accepts it as a proof of the guest program on the digest, under the deployed IV, of a statement
 `statement` whose deferred claim holds of the guest program's bytecode

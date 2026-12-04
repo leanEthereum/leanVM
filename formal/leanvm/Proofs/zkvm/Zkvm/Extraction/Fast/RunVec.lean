@@ -2,7 +2,7 @@ module
 
 public import Zkvm.Extraction.Fast.Address
 public import Zkvm.Extraction.Fast.AfterRoot
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The halting search on a memory vector

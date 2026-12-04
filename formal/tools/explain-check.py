@@ -2,9 +2,9 @@
 """Where a generated `decide +kernel` check fails: which function, which walk element (offset, position, item)
 and which test, with its operands' values.
 
-    python3 -I ../tools/explain-check.py MODULE [THEOREM...] [--keep] [--timeout S]
+    python3 -I ../../tools/explain-check.py MODULE [THEOREM...] [--keep] [--timeout S]
 
-Run from the module's project (`formal/lean_vm`), its imports built (a failed `lake build` leaves them so).
+Run from the module's project (`formal/apps/aggregation`), its imports built (a failed `lake build` leaves them so).
 MODULE is a module name (`LeanVM.Guest.CoreMode.GenHL.«P45».Heap0`) or its file. Without THEOREM every
 `decide +kernel` theorem of the module is explained; with them (short names, as `piece0`, or the end of a
 full name, as `«f».HeapLoc.items_ok0`), only those.
@@ -90,7 +90,7 @@ def fields(spec):
     return [(int(o), int(w), n) for n, o, w in (f.split(':') for f in spec.split())]
 
 
-# `HeapLoc.lean`'s item layout and kinds
+# `Guest/CoreMode/HeapLoc.lean`'s item layout and kinds
 HL_ITEM = fields('kind:0:5 p:5:20 c:25:64 r1:89:20 r2:109:20 r3:129:20 r4:149:20 J:169:64 X:233:64 lv:297:4 hv:301:4 '
                  'Y:305:64 Z:369:20 Vl:389:32 Vh:421:32')
 HL_KINDS = {0: 'ev (a write event W[r1] witnesses c)', 1: 'pre (P[r1] = c)', 2: 'runC (c in the run R[r1])',

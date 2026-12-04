@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""What an edit rebuilds, from the import graph of the thirteen projects and the recorded build times.
+"""What an edit rebuilds, from the import graph of the fifteen packages and the recorded build times.
 
   python3 -I tools/deps.py cone MODULE|FILE ...   what changing these modules' interface rebuilds
   python3 -I tools/deps.py slow [N]               the N slowest modules, and what rebuilds them
   python3 -I tools/deps.py path [MODULE]          the longest chain of a full build (of MODULE)
 
-Times are the last builds' (`*/.lake/lake-build.tsv`, written by `lake-build.py`, which records
+Times are the last builds' (each package's `.lake/lake-build.tsv`, written by `lake-build.py`, which records
 every module it builds, the dependencies' included); a module without one counts as 0 s.
 
 Lake's rule (`Lake/Build/Module.lean`, `ModuleImportInfo.addImport`): a `module` file's trace holds,
@@ -26,13 +26,16 @@ from collections import defaultdict
 from functools import lru_cache
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["fast_fields", "common", "cost", "iop", "pcs", "isa", "snark", "zkvm", "lean_xmss", "lean_sphincs", "lean_da", "guest",
-            "executable"]
+# The packages, by their directories: leanVM's (`leanvm`, its trees, and its proof projects, nested in it) and the apps.
+PROJECTS = ["leanvm/Proofs/fast_fields", "leanvm/Proofs/common", "leanvm/Proofs/cost", "leanvm/Proofs/iop",
+            "leanvm/Proofs/pcs", "leanvm/Proofs/isa", "leanvm/Proofs/snark", "leanvm/Proofs/zkvm",
+            "leanvm/Proofs/executable", "leanvm", "apps/hash_signatures", "apps/lean_xmss", "apps/lean_sphincs",
+            "apps/lean_da", "apps/aggregation"]
 IMPORT = re.compile(r"^(public\s+)?(meta\s+)?import\s+(all\s+)?(\S+)")
 
 
 def module_name(project, path):
-    """A module is named from its project's directory (`Statement/X.lean` is `Statement.X`), or its
+    """A module is named from its package's directory (`leanvm/Security/Isa.lean` is `Security.Isa`), or its
     source directory (`tests/` for the tests, `cli/` for the executables)."""
     rel = os.path.relpath(path, os.path.join(ROOT, project))
     rel = rel[:-len(".lean")]
@@ -49,7 +52,9 @@ def read_graph(root=None):
     edges, files, legacy = {}, {}, set()
     for project in PROJECTS:
         for top, dirs, names in os.walk(os.path.join(root, project)):
-            dirs[:] = [d for d in dirs if d not in (".lake", "scripts", "fixtures")]
+            # a nested package (`leanvm/Proofs/`'s) is its own
+            dirs[:] = [d for d in dirs if d not in (".lake", "scripts", "fixtures")
+                       and not os.path.isfile(os.path.join(top, d, "lakefile.toml"))]
             for name in names:
                 if not name.endswith(".lean"):
                     continue

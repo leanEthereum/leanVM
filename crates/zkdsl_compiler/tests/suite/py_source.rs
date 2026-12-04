@@ -12,7 +12,7 @@
 //!
 //! or omits it to run with the empty public input (two zeros).
 //!
-//! `formal/guest/scripts/export-rust.sh` includes this file for [`public_input`] and [`witness`].
+//! `formal/apps/aggregation/scripts/export-rust.sh` includes this file for [`public_input`] and [`witness`].
 
 use std::fs;
 

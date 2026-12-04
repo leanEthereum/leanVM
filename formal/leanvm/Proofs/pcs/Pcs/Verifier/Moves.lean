@@ -14,8 +14,8 @@ import Pcs.Verifier.Phases
 import Iop.ToMathlib.List
 public import Iop.RoundByRound.Prog
 public import Iop.RoundByRound.Returns
-public import Iop.Statement.Interface.ClaimReduction
-public import Pcs.Statement.Scheme
+public import Theory.Iop.Interface.ClaimReduction
+public import Theory.Pcs.Scheme
 
 /-!
 # The prover moves of a verifier program

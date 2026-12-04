@@ -8,7 +8,7 @@ public import Zkvm.Verifier.KeccakPack
 public import Snark.Gadgets.SumcheckComplete
 import Zkvm.Piop.Keccak.Linear
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Zkvm.EndToEnd.Claims
 public import Zkvm.FiatShamir.RunWithHash
 

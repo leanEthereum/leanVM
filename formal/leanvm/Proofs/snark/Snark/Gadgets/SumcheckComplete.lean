@@ -8,7 +8,7 @@
 
 module
 
-public import Iop.Statement.Sumcheck
+public import Spec.Iop.Sumcheck
 public import Iop.RoundByRound.Script
 import Iop.Verifier.Tables
 public import Mathlib.Algebra.Polynomial.Degree.Operations

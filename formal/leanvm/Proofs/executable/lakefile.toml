@@ -3,11 +3,11 @@
 # run. guest requires it (the guest's prover).
 name = "executable"
 version = "0.1.0"
-defaultTargets = ["ExecutableStatement", "ExecutableProofs"]
+defaultTargets = ["ExecutableProofs"]
 # Tests are `#guard`s and `example`s checked while the test library compiles.
 testDriver = "ExecutableTests"
 # guest's packages: this workspace builds beside guest's, from the same packages and their builds.
-packagesDir = "../guest/.lake/packages"
+packagesDir = "../../../apps/aggregation/.lake/packages"
 
 [leanOptions]
 warningAsError = true
@@ -15,15 +15,16 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../.."
+
 # leanVM, and through it every project below it and their packages, at guest's versions.
 [[require]]
 name = "zkvm"
 path = "../zkvm"
-
-# The statement: definitions and end statements only, importing no proof.
-[[lean_lib]]
-name = "ExecutableStatement"
-globs = ["Executable.Statement.+"]
 
 [[lean_lib]]
 name = "ExecutableProofs"
@@ -45,14 +46,14 @@ srcDir = "cli"
 
 # The statement's honest prover (`LeanVM.Prover.prove`), compiled, on a program, its public input
 # and an execution (cli/LeanvmProve.lean): writes the proof in the four-file format; not a
-# default target. guest/scripts/prover-diff.py runs it against the Lean and the Rust verifier.
+# default target. apps/aggregation/scripts/prover-diff.py runs it against the Lean and the Rust verifier.
 [[lean_exe]]
 name = "leanvm-prove"
 root = "LeanvmProve"
 srcDir = "cli"
 
 # The deployed verifier, compiled, on the four proof files of the Rust prover; not a default
-# target. guest/scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
+# target. apps/aggregation/scripts/fuzz-verifier.py runs it against the Rust verifier, and reads the mutation
 # positions of an honest proof from its `--events` mode.
 [[lean_exe]]
 name = "leanvm-verify"

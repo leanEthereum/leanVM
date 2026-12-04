@@ -53,7 +53,7 @@ KINDS = {
 
 def own_files():
     """Each rule file's `OWN` (`fn/<f>.py`, read as a literal, the file not run): its function's own hand files, as globs
-    under `guest/`, its `CoreMode/Fn/<f>/` modules implied. Every rule file has one, every entry matches a file, no
+    under `apps/aggregation/`, its `CoreMode/Fn/<f>/` modules implied. Every rule file has one, every entry matches a file, no
     file is on two lists, and every `CoreMode/Fn/<f>/` has its rule file. The file of each, by function."""
     errs, owner = [], {}
     rules = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(RULES, '*.py')))

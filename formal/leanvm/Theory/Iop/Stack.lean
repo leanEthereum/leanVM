@@ -1,8 +1,8 @@
 module
 
-public import Iop.Statement.Multilinear
-public import Iop.Statement.StackClaim
-public import Iop.Statement.Verifier.Script
+public import Spec.Iop.Multilinear
+public import Spec.Iop.StackClaim
+public import Spec.Iop.Verifier.Script
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
@@ -10,12 +10,12 @@ public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 # A committed stack and claims on it
 
 The prover of a polynomial IOP commits one stack: a column `q : Column μ` of `2^μ` values in `K`,
-the values of a multilinear on the cube. A claim on it (`StackClaim`, `StackClaim.lean`) is a weight function `w`
+the values of a multilinear on the cube. A claim on it (`StackClaim`, `Spec/Iop/StackClaim.lean`) is a weight function `w`
 and a value `t`, holding of the stack when the weight's values on the cube, paired with the stack, give
 the value (`StackClaim.Holds`). A weight is multilinear (`IsMultilinearFn`) when it is the
 multilinear extension of its cube values, multiaffine (`IsMultiaffine`) when it is affine in each
 coordinate. Nothing here is particular to a commitment scheme: the scheme
-(`Pcs/Statement/Scheme.lean`) and the polynomial IOP compiler (`Snark/Statement/Compiler/`) read
+(`Theory/Pcs/Scheme.lean`) and the polynomial IOP compiler (`Theory/Snark/Compiler/`) read
 them.
 -/
 

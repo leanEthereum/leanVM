@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.HashSignatures
+public import HashSignatures.Statement.HashSignatures
 
 /-!
 # leanSPHINCS
@@ -40,7 +40,7 @@ order among those calls: here they run in leaf order and in tree order, with the
 inputs. Every input of a counter search is 68 bytes, one Keccak block, so a search that finishes a
 copy of the absorbed `PK.seed ‖ ADRS ‖ M` per counter makes the permutation calls this one does.
 
-Then the SUF-CMA game of `Common/Statement/SufCma.lean` with that signer, and the end statement
+Then the SUF-CMA game of `HashSignatures/Statement/SufCma.lean` with that signer, and the end statement
 `Sphincs.LeanSphincsStronglyUnforgeable`, proved by `Sphincs.leanSphincsStronglyUnforgeable`
 (`lean_sphincs`).
 -/

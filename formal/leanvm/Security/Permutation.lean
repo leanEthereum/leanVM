@@ -8,14 +8,18 @@ public import VCVio.EvalDist.ProbabilityBounds
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.WriterCost
 public import VCVio.EvalDist.Monad.UniformTable
-public import Common.Statement.Keccak
+public import Spec.Common.Keccak
 
 /-!
 # The random-permutation model
 
-The model (namespace `Common`) over the state of
-Keccak-f[1600] (`KeccakState`, `Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded
-on every path, the model's oracles and a game's run, and a computation's queries recorded.
+The second of `Security`'s four parts (leanISA, the permutation model, the SNARK notion for leanISA,
+the main theorem): the ideal model the SNARK notion (`Security/Snark.lean`) and the main theorem
+(`Security/LeanVm.lean`) are stated in, Keccak-f[1600] replaced by a uniformly random permutation.
+
+The model (namespace `Common`) over the state of Keccak-f[1600] (`KeccakState`,
+`Spec/Common/Keccak.lean`): `π` and `π⁻¹` lazily sampled, a query cost bounded on every path, the
+model's oracles and a game's run, and a computation's queries recorded.
 -/
 
 @[expose] public section

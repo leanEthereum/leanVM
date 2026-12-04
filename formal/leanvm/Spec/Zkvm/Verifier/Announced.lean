@@ -1,14 +1,14 @@
 module
 
-public import Zkvm.Statement.Verifier.Lib
-public import Zkvm.Statement.Encoding
+public import Spec.Zkvm.Verifier.Lib
+public import Spec.Zkvm.Encoding
 
 /-!
 # The stack size a proof announces
 
 The stack log-size a proof of a program announces, read off its first messages by the verifier's
 own parser (`Verifier.announcedLayoutAndRate`, `Lib.lean`): the extractor's budget is a function of
-it (`CostMachine.lean`).
+it (`Security/Snark.lean`).
 -/
 
 namespace LeanVM.CostMachine

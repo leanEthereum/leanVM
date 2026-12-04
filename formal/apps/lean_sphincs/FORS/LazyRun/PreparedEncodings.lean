@@ -139,7 +139,7 @@ section
 # The crate's algorithms against FORS's, on a fixed answer function
 
 On every answer function `f`, the crate's key generation and signer (`Crate.keygen`,
-`Crate.sign`, `RandomOracle.lean`) give the public key and the signatures of FORS's
+`Crate.sign`, `FORS/Scheme/RandomOracle.lean`) give the public key and the signatures of FORS's
 (`Seeded.keygen`, `Seeded.sign`), the signer with the key FORS's key generation gives
 on `f` (`eval_keygen`, `eval_sign`). The crate builds each tree once, level by level, where
 FORS's signer computes the siblings of a path and folds the path again; the crate also rebuilds the
@@ -2672,7 +2672,7 @@ section
 /-!
 # The crate's algorithms make short queries only
 
-Every hash input of the crate's key generation and signer (`RandomOracle.lean`) has at most
+Every hash input of the crate's key generation and signer (`FORS/Scheme/RandomOracle.lean`) has at most
 `Short.bound = 2084` bytes, as FORS's own (`Short.Seeded.Only.keygen`, `Det.Only.seededSign`).
 -/
 

@@ -13,7 +13,7 @@ section
 # The two-oracle model: a hash `H` and a random function `F`
 
 Besides the sponge, a protocol may call the permutation directly: the verifier's Fiat-Shamir
-duplex (`Common/Statement/Verifier/Transcript.lean`) does. Its random-oracle-model proofs use
+duplex (`Spec/Common/Verifier/Transcript.lean`) does. Its random-oracle-model proofs use
 two independent oracles: a random oracle `H : Msg → Dg` for the sponge, and a random function
 `F : S → S` for the direct calls (`hfSpec`). In the random-permutation model both are the
 permutation: `H` the sponge over `π`, `F` the permutation `π` itself.

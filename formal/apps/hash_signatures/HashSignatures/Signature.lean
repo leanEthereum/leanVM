@@ -7,7 +7,7 @@ public import VCVio.OracleComp.QueryTracking.WriterCost
 public import Common.Lanes
 public import Common.Rerun
 public import Common.WithHash
-public import Common.HashSig.HashOracle
+public import HashSignatures.HashOracle
 
 @[expose] public section
 
@@ -34,7 +34,7 @@ with probability at least `A`'s RPM probability minus `Q² / 2^509`, where `Q` b
 calls of the RPM game (`permCallsH`: a hash of `n` bytes costs `⌊n / 136⌋ + 1`, a call of `π` or
 `π⁻¹` one), and its experiment makes at most `q` hash calls whenever the RPM game makes at most `q`
 calls of `H`, `π` and `π⁻¹` in all (`oracleCalls`). Both budgets bound every path of the game,
-whatever the answers (`QueryCostAtMost`). `Common.AdvBudget` builds the end bound on it, at the
+whatever the answers (`QueryCostAtMost`). `HashSignatures.AdvBudget` builds the end bound on it, at the
 adversary's own count (`stronglyUnforgeable_of_romBoundAdv`).
 
 The signing oracle runs inside the adversary's phase: the transfer (`keccak256_transfer`) takes as

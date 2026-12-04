@@ -9,12 +9,12 @@ module
 
 public import Zkvm.Verifier.DeferredShape
 public import Zkvm.Verifier.ClaimHolds
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Security.Snark
+public import Theory.Zkvm.CompletenessChoice
 import Zkvm.FiatShamir.WithHashBridge
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The claim an accepted proof defers

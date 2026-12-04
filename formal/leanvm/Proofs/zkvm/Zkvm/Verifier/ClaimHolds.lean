@@ -6,7 +6,7 @@
 
 module
 
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 
 @[expose] public section
 

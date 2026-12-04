@@ -4,10 +4,10 @@
 
 // The chain program and the suite's header readers, from the tests that define them.
 #[allow(dead_code)]
-#[path = "../../../../../crates/stable_prover/lean_vm_core/tests/verifiers/fixture.rs"]
+#[path = "../../../../../../crates/stable_prover/lean_vm_core/tests/verifiers/fixture.rs"]
 mod fixture;
 #[allow(dead_code, unused_imports)]
-#[path = "../../../../../crates/zkdsl_compiler/tests/suite/py_source.rs"]
+#[path = "../../../../../../crates/zkdsl_compiler/tests/suite/py_source.rs"]
 mod py_source;
 use fixture::chain;
 use isa::Program;

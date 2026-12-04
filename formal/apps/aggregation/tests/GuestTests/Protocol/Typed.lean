@@ -4,7 +4,7 @@ import Mathlib.Data.ZMod.Defs
 import Zkvm.Bridges.ToClean.ComponentPolynomial
 import Zkvm.Piop.Arithmetization.Statement
 import Snark.Sponge.KeccakHash
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import Guest.Statement.LeanVmGuest
 import Guest.AcceptableChild
 import Guest.Facts.MerkleLeaf
@@ -231,7 +231,7 @@ inputs; a 64-byte message as one permutation of its padded block; a hash chain
 (eight `hash_pair(d, d)` steps from the zero digest); and
 the digest encoding's round trip.
 
-`Common.Statement.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
+`Spec.Common.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
 state's permutation are also decided in the kernel, on the definitions themselves.
 -/
 
@@ -566,7 +566,7 @@ section
 
 Statement locks of `Zkvm/EndToEnd/KnowledgeSoundness.lean` and `Zkvm/EndToEnd/LeanVMRpm.lean`:
 knowledge soundness and completeness in the
-random-permutation model (`Zkvm/Statement/LeanVm.lean`), the statements of the specification, and their
+random-permutation model (`Security/LeanVm.lean`), the statements of the specification, and their
 numbers, with the axioms each depends on.
 -/
 

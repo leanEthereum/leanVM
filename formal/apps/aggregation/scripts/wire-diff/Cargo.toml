@@ -2,7 +2,7 @@
 # `Proof::from_bytes`) on byte files, so that `scripts/wire-diff.py` can set its results beside the
 # Lean transcription's (`lake exe wire-diff`, `Proof.fromBytes` and `Proof.toBytes`).
 #
-# leanVM is this repository (`../../../..`), as for the workspace's other crates.
+# leanVM is this repository (`../../../../..`), as for the workspace's other crates.
 [package]
 name = "leanvm-rust-wire"
 version = "0.0.0"
@@ -15,8 +15,8 @@ ignored = ["keccak256"]
 
 
 [dependencies]
-verifier = { path = "../../../../crates/verifier" }
-fiat_shamir_prover = { path = "../../../../crates/fiat_shamir_prover" }
+verifier = { path = "../../../../../crates/verifier" }
+fiat_shamir_prover = { path = "../../../../../crates/fiat_shamir_prover" }
 # keccak256's `std`, which guest-export's `lean_xmss` turns on: without it, the crates over keccak256 that the two share
 # would build twice.
-keccak256 = { path = "../../../../crates/keccak256", features = ["std"] }
+keccak256 = { path = "../../../../../crates/keccak256", features = ["std"] }

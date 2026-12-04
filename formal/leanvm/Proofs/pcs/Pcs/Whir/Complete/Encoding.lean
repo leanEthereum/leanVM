@@ -12,12 +12,12 @@ public import Iop.Verifier.Tables
 import Pcs.Whir.ColumnWeight
 public import Pcs.Whir.NovelBasis
 public import Common.FieldBits
-public import Iop.Statement.Multilinear
-public import Iop.Statement.Prover.Script
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
-public import Pcs.Statement.Scheme
-public import Pcs.Statement.Whir
+public import Spec.Iop.Multilinear
+public import Spec.Iop.Prover.Script
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
+public import Theory.Pcs.Scheme
+public import Spec.Pcs.Whir
 import Pcs.Whir.SubspaceAt
 
 /-!
@@ -32,7 +32,7 @@ domain; there the words hold zeros, as the executable prover's arrays read past 
 that the two words are equal (`Pcs.Prover.Enc.stackWordFast_eq`).
 
 * `stackWord μ R q`: the stack's level-0 word (`verify_execution` step 2, `commitStack`): the
-  lanes are the stack's `64` blocks (`blockOf`, `Pcs.Statement.Scheme`), the
+  lanes are the stack's `64` blocks (`blockOf`, `Theory.Pcs.Scheme`), the
   leaf stores their `K`-valued codeword entries in reverse lane order.
 * `levelWord κ k R g`: a deeper level's word, each `E` entry written as its two limbs, the layout
   the verifier's `extRow` regroups.

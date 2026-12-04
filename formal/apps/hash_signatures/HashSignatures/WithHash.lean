@@ -1,18 +1,18 @@
 module
 
-public import Common.Statement.SufCma
+public import HashSignatures.Statement.SufCma
 public import Common.WithHash
 
 /-!
 # The SUF-CMA game with a hash oracle
 
 The statement's SUF-CMA game and signature schemes are over the permutation `π` alone
-(`Common/Statement/RandomPermutation.lean`): every hash is Keccak-256 over `π`.
+(`Security/Permutation.lean`): every hash is Keccak-256 over `π`.
 The proofs reason with the hash a query of its own (the game's `SufCma.SchemeHashSpec`), which a
 random oracle answers in the random-oracle steps and Keccak-256 over `π` in the
 random-permutation model (`SufCma.schemeHashOverPermutation`, Keccak-256 over `π` its digest read as a little-endian number, `digestBytesEquivBitVec`). This is the game in that form
 (`SufCma.SchemeWithHash`, `forgeryGameWithHash`); each scheme's project writes its algorithms so.
-`Common.AdvBudget` proves the statement's game of a hash-query scheme, the hash Keccak-256 over
+`HashSignatures.AdvBudget` proves the statement's game of a hash-query scheme, the hash Keccak-256 over
 `π`, is its hash-query game.
 -/
 
@@ -99,7 +99,7 @@ variable {Seed PK SK Req Resp F : Type}
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
 queries only) and continues (`rest`), but the secret key keeps `keep seed d` (the seed and part of what it derived, as the
 leanXMSS crate's key keeps the seed and the public parameter), from which the signer derives the
-rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.StaticSwap` shows the
+rest again (`rederive`) and signs as `signWith` of the derived value. (`HashSignatures.StaticSwap` shows the
 two have the same success when `rederive` reruns queries of `derive`.) -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/

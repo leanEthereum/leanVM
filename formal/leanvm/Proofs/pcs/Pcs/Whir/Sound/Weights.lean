@@ -8,9 +8,9 @@ public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Pcs.Whir.ColumnWeight
 public import Common.FieldBits
-public import Iop.Statement.Multilinear
-public import Pcs.Statement.Scheme
-public import Pcs.Statement.Whir
+public import Spec.Iop.Multilinear
+public import Theory.Pcs.Scheme
+public import Spec.Pcs.Whir
 import Pcs.Whir.SubspaceAt
 public import Pcs.Whir.Sound.Sumcheck
 public import Iop.Verifier.Multiaffine
@@ -106,7 +106,7 @@ section
 /-!
 # The verifier's weights
 
-The deployed verifier (`Pcs.Statement.Whir`) evaluates
+The deployed verifier (`Spec.Pcs.Whir`) evaluates
 three kinds of weights at the terminal point and computes one kind of value from opened rows.
 This module proves what the round-by-round analysis needs of each:
 

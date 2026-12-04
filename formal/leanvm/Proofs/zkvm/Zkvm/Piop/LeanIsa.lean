@@ -14,8 +14,8 @@ public import Snark.M3.Bus
 public import Snark.M3.KeccakStaged
 public import Zkvm.Piop.FixedColumns
 public import Iop.Stack
-public import Zkvm.Statement.Verifier.Lib
-public import Pcs.Statement.Scheme
+public import Spec.Zkvm.Verifier.Lib
+public import Theory.Pcs.Scheme
 
 /-!
 # The leanISA instance

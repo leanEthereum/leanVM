@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.FiatShamir.WithHashBridge
-public import Executable.Statement.Prover.Prove
+public import Spec.Executable.Prover.Prove
 public import Snark.Sponge.ExperimentBridge
 public import Snark.Rom.Bridge
 public import Zkvm.Prover.Refine

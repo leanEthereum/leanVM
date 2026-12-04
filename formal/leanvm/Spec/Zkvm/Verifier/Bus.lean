@@ -1,12 +1,12 @@
 module
 
-public import Zkvm.Statement.Verifier.Layout
-public import Iop.Statement.Sumcheck
+public import Spec.Zkvm.Verifier.Layout
+public import Spec.Iop.Sumcheck
 
 /-!
 # The bus and the table sumcheck
 
-The sumcheck rounds the phases run are `Iop/Statement/Sumcheck.lean`'s.
+The sumcheck rounds the phases run are `Spec/Iop/Sumcheck.lean`'s.
 -/
 
 @[expose] public section

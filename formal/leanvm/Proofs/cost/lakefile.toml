@@ -3,7 +3,7 @@
 # knowledge extractor (`zkvm`) and the guest decoder (`guest`) are programs of it.
 name = "cost"
 version = "0.1.0"
-defaultTargets = ["CostStatement", "CostProofs"]
+defaultTargets = ["CostProofs"]
 # Tests are `#guard`s and `example`s checked while the test library compiles.
 testDriver = "CostTests"
 
@@ -12,6 +12,12 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../.."
 
 # The shared base: the fields `K` and `E` and their lemmas.
 [[require]]
@@ -38,11 +44,6 @@ rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
-
-# The statement: the machine, its prices and the encodings, importing no proof.
-[[lean_lib]]
-name = "CostStatement"
-globs = ["Cost.Statement.+"]
 
 [[lean_lib]]
 name = "CostProofs"

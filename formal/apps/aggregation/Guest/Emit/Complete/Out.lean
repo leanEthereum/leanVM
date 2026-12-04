@@ -15,7 +15,7 @@ public import Guest.Emit.EmitKH
 Every step of the emitter appends to its output (`Grows`): the offset `pc` grows by what it
 appends. On one path it also meets at least the violations it met and writes at least the cells
 it wrote (`Adv`); a branch restarts from its branch point's cells (`fork`, `Weak`), a join takes
-the union. `adv_walkL`: a block's walk (`EmitK.lean`) advances its state.
+the union. `adv_walkL`: a block's walk (`Guest/Emit/EmitK.lean`) advances its state.
 -/
 
 namespace LeanVM.Guest.Emit

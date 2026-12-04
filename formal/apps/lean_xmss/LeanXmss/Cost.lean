@@ -1,7 +1,7 @@
 module
 
 public import Common.CostCombinators
-public import Common.HashSig.CostCombinators
+public import HashSignatures.CostCombinators
 public import LeanXmss.Statement.LeanXmss
 
 @[expose] public section

@@ -1,6 +1,6 @@
 module
 
-public import Pcs.Statement.Parameters
+public import Spec.Pcs.Parameters
 public import Mathlib.Basic.ENNReal.Operations
 
 /-!
@@ -8,7 +8,7 @@ public import Mathlib.Basic.ENNReal.Operations
 
 The error every verifier message of the protocol is held to after its grind, the security
 target `securityBits` as a probability: the bound the round-by-round specifications
-(`Iop.Statement.Verifier.RoundByRound`) of the scheme and of its verifiers are stated with.
+(`Theory.Iop.Verifier.RoundByRound`) of the scheme and of its verifiers are stated with.
 -/
 
 open Common.Grinding

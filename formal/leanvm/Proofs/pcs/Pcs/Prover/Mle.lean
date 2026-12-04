@@ -1,13 +1,13 @@
 /-
   Pcs.Prover.Mle
 
-  The array tables of `Pcs/Statement/Prover/Mle.lean` are the verifier's lists: the equality table is
+  The array tables of `Spec/Pcs/Prover/Mle.lean` are the verifier's lists: the equality table is
   `eqKernel`, a fold is `foldPairs`, the evaluation is `multilinearEval`.
 -/
 
 module
 
-public import Pcs.Statement.Prover.Mle
+public import Spec.Pcs.Prover.Mle
 public import Iop.Verifier.Tables
 
 /-!

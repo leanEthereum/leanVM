@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Interface.FinalQuery
+  Theory.Iop.Interface.FinalQuery
 
   A verifier program's final query: what lets a Fiat-Shamir extractor read the adversary's
   transcript alone.
@@ -7,12 +7,12 @@
 
 module
 
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Verifier.Program
 
 /-!
 # The final query
 
-**A final query of error `δ`** (`FinalQuery`): a proof of work of `bits` bits, a challenge `c`, and then a first opening at positions beginning with `pos c` (`OpensFirstAt`). A proof fixes its openings' positions, so a uniform answer to the proof of work's permutation that the adversary never queried passes it with probability at most `δ` (`2^-min(bits, 64)` times the chance that `pos c` is a prefix of given positions). An IOP whose verifier ends in a final query after a cut (`Iop.FinalCut`, `Snark/Statement/Compiler/Bcs.lean`) has an extractor reading the adversary's transcript alone: if the transcript misses a permutation the cut runs through, then the final proof of work's permutation is the verifier's, fresh.
+**A final query of error `δ`** (`FinalQuery`): a proof of work of `bits` bits, a challenge `c`, and then a first opening at positions beginning with `pos c` (`OpensFirstAt`). A proof fixes its openings' positions, so a uniform answer to the proof of work's permutation that the adversary never queried passes it with probability at most `δ` (`2^-min(bits, 64)` times the chance that `pos c` is a prefix of given positions). An IOP whose verifier ends in a final query after a cut (`Iop.FinalCut`, `Theory/Snark/Compiler/Bcs.lean`) has an extractor reading the adversary's transcript alone: if the transcript misses a permutation the cut runs through, then the final proof of work's permutation is the verifier's, fresh.
 -/
 
 @[expose] public section

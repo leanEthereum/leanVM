@@ -21,7 +21,7 @@ import hashlib
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FORMAL = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
+GUEST = os.path.normpath(os.path.join(HERE, '..', '..'))
 SCRIPTS = os.path.normpath(os.path.join(HERE, '..'))
 _STATE = {'log': None, 'busy': False, 'hooked': False}
 # what this process read before a recorded computation, with its digest then: its state may hold any of it
@@ -133,9 +133,8 @@ LATE = re.compile(r'/Pack/[^/]+/Emit\w*\.lean$')
 def _fixed():
     """The inputs every computation has: the scripts and the guest's exported data (`Pack/` but `LATE`, `Data/`, the
     statement's; the core IR's parse, `coreir.py`, is keyed by the digest of what it reads)."""
-    lv = os.path.join(FORMAL, 'guest')
-    pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(lv, 'Guest', 'Pack', '**', '*.lean'),
-            os.path.join(lv, 'Guest', 'Data', '**', '*.lean'), os.path.join(lv, 'Guest', 'Statement', 'Data', '*.lean')]
+    pats = [os.path.join(SCRIPTS, '**', '*.py'), os.path.join(GUEST, 'Guest', 'Pack', '**', '*.lean'),
+            os.path.join(GUEST, 'Guest', 'Data', '**', '*.lean'), os.path.join(GUEST, 'Guest', 'Statement', 'Data', '*.lean')]
     recs = [('f', p) for pat in pats for p in sorted(glob.glob(pat, recursive=True)) if not LATE.search(p)]
     return recs + [('g', pat, True) for pat in pats]
 

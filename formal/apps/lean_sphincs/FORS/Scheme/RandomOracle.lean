@@ -3268,7 +3268,7 @@ up, each a WOTS+C signature followed by its tree's levels (the top layer reusing
 
 FORS's own key generation and signer (`Seeded.keygen`, `Seeded.sign`) compute the same
 public key and the same signatures on every answer function, with at most the crate's hash calls
-(`PreparedEncodings.lean`).
+(`FORS/LazyRun/PreparedEncodings.lean`).
 -/
 
 namespace FORS.Crate

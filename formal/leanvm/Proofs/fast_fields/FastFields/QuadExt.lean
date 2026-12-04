@@ -6,7 +6,7 @@
   together with the instances that use it. Candidate for CompPoly.
 
   Speed only: `@[csimp]` lemmas, each proved, that change how the statement's definitions are
-  compiled and nothing they mean. Not part of what a reviewer of `Statement/` reads.
+  compiled and nothing they mean. Not part of what a reviewer of the statement reads.
 -/
 
 module

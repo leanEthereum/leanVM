@@ -2,14 +2,14 @@
   Isa.Facts.IsaWith
 
   leanISA under any `KECCAK` semantics (`KeccakSem`, `executeWithB`, `runB`, `ValidExecutionB`),
-  moved here from `Isa/Statement/LeanIsa.lean` (no end statement names them), and under the deployed
+  moved here from `Security/Isa.lean` (no end statement names them), and under the deployed
   semantics it is leanISA: `executeWithB_deployed`, `stepB_deployed`, `runB_deployed`,
   `validExecutionB_deployed`.
 -/
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 
@@ -25,7 +25,7 @@ open LeanVM.Parameters Common.Parameters
 The relation `KECCAK` checks of its cells is a parameter of the machine here
 (`KeccakSem`): the deployed one, `keccakDeployed`, is `KeccakCellsRelation`; the reduction-blind one,
 `keccakFree`, only asks what the bus enforces of a `KECCAK` row when the proof does not bind the
-row to the permutation: the limb of the cells written holding no lane is zero. Every definition below is `Isa/Statement/LeanIsa.lean`'s with the
+row to the permutation: the limb of the cells written holding no lane is zero. Every definition below is `Security/Isa.lean`'s with the
 check replaced, and is that one at `keccakDeployed` (`executeWithB_deployed`, `runB_deployed`,
 `validExecutionB_deployed`). -/
 

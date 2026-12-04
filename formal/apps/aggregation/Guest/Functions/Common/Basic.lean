@@ -38,7 +38,7 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 * `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`.
 * `RangeChecked rd x k`: what a range-check atom asks of memory (`rangeCheck_iff` gives its
   meaning on a memory image).
-* `WinTabs rd tabs` (`ExpTables.lean`): the bit-window table `exponent_tables` writes
+* `WinTabs rd tabs` (`Guest/ExpTables.lean`): the bit-window table `exponent_tables` writes
   (`[g^n] = E(n)`, `n < 2^11`), what `grind_check` and `query_window` read;
   `winTabs_of_expWinTab` reads it through `tabs = q·g^236`.
 -/

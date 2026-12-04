@@ -6,10 +6,10 @@
 
 module
 
-public import Iop.Statement.Multilinear
-public import Pcs.Statement.Prover.Mle
-public import Pcs.Statement.Prover.Ntt
-public import Pcs.Statement.Prover.Whir
+public import Spec.Iop.Multilinear
+public import Spec.Pcs.Prover.Mle
+public import Spec.Pcs.Prover.Ntt
+public import Spec.Pcs.Prover.Whir
 public import Pcs.Prover.Ntt
 public import Pcs.Prover.Mle
 public import Pcs.Whir.Complete.Opening
@@ -18,7 +18,7 @@ import Pcs.ToMathlib.Array
 /-!
 # The opening's tables
 
-Each array computation of `Pcs/Statement/Prover/Whir.lean` is the list computation of the
+Each array computation of `Spec/Pcs/Prover/Whir.lean` is the list computation of the
 specification (`Pcs.Whir.Complete`): the round coefficients (`roundC0A_eq`,
 `roundC2A_eq`), the incremental fold (`toList_foldPairsA`; a fold, the multilinear
 extension and the equality table are `Pcs.Prover.Mle`'s), the out-of-domain claim's table

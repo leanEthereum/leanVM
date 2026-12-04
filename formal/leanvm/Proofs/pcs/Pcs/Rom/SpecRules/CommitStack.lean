@@ -8,7 +8,7 @@
 module
 
 public import Iop.RoundByRound.SpecRules.Frame
-public import Pcs.Statement.Whir
+public import Spec.Pcs.Whir
 public import CompPoly.Univariate.Basic
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core

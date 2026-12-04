@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.Whir
+  Theory.Snark.Compiler.Whir
 
   The polynomial IOP compiler in WHIR's terms (Arnon, Chiesa, Fenzi, Yogev, ePrint 2024/1586,
   Construction 7.4 and Theorem 7.5): a polynomial commitment scheme whose opening is
@@ -9,8 +9,8 @@
 
 module
 
-public import Snark.Statement.Compiler.Iop
-public import Iop.Statement.Interface.WhirSound
+public import Theory.Snark.Compiler.Iop
+public import Theory.Iop.Interface.WhirSound
 
 /-!
 # The compiler in WHIR's terms
@@ -19,10 +19,10 @@ public import Iop.Statement.Interface.WhirSound
 (`PolyCommitment.Sound`: the opening's specification ends with the scheme's extractor). WHIR's
 compiler (Construction 7.4, Theorem 7.5) asks less of the scheme and builds its extractor itself.
 This module states that reading, in the round-by-round language of
-`Iop.Statement.Verifier.Knowledge` (`RbrKnowledgeSound`, `RbrSound`: WHIR §3's definitions,
+`Theory.Iop.Verifier.Knowledge` (`RbrKnowledgeSound`, `RbrSound`: WHIR §3's definitions,
 each round's flip probability discounted by its proof of work, consecutive challenges one round).
 
-**A scheme in WHIR's sense** (`PolyCommitment.WhirSound C dec`, `Iop.Statement.Interface.WhirSound`): its opening round-by-round sound for the proximity claim (`ProximityClaim`) with the errors `openingErrors`, its words list decoded by `dec` (`ListDecodes`) into at most `C.listMax μ R` candidates.
+**A scheme in WHIR's sense** (`PolyCommitment.WhirSound C dec`, `Theory.Iop.Interface.WhirSound`): its opening round-by-round sound for the proximity claim (`ProximityClaim`) with the errors `openingErrors`, its words list decoded by `dec` (`ListDecodes`) into at most `C.listMax μ R` candidates.
 
 **WHIR's extractor** (`whirExtractor`), at a prefix past the root's out-of-domain answer: list
 decode the root's word (`dec`), keep the candidates consistent with the out-of-domain claim

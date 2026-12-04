@@ -25,8 +25,8 @@ of those.
 The certificates also import bases this module does not guard, because their imports reach the guest's statement:
 `Emit.Fast`, `Emit.WinC` and `Emit.WinS` (through `Emit.Complete.Instr`) and `CheckStatic`, the packs', and
 `BytecodeLevel.ArmBound` (through `BytecodeLevel.Cells`), `Memory/GuestCnt`'s, import `CheckSound`, whose `Exec` imports `Bytecode`,
-`Logic` and `Guest.Statement.LeanVmGuest`, and through it `Zkvm.Statement.LeanVm`, the prover's and the verifier's statements and
-the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Isa.Statement.Execute` through
+`Logic` and `Guest.Statement.LeanVmGuest`, and through it `Security.LeanVm`, the prover's and the verifier's statements and
+the schemes'; `Emit.Win`, which `Emit.WinC` imports, reaches `Spec.Isa.Execute` through
 `Bridge.ProgAlSlice`. Neither reaches the function level's proofs, the protocol's, the verifier's facts, the schemes' proofs or
 `common`. -/
 
@@ -35,16 +35,15 @@ open Lean Elab Command in
   let forbidden := [`Guest.Functions, `Snark.Piop, `Zkvm.Piop, `Snark.M3, `Zkvm.PcsBridge, `Pcs, `Snark.Rom, `Snark.Rpm, `Snark.Sponge,
     `Zkvm.FiatShamir, `Zkvm.EndToEnd, `Snark.Gadgets,
     `Snark.Extraction, `Zkvm.Extraction, `Zkvm.Verifier, `Snark.Bridges, `Zkvm.Bridges, `Zkvm.Facts.Verifier, `Guest.Logic,
-    `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop, `Zkvm.Statement.LeanVm,
-    `Guest.Statement.LeanVmGuest, `Snark.Statement.Prover, `Pcs.Statement.Prover,
-    `Iop.Statement.Prover, `Iop.Statement.Verifier.Script,
-    `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Zkvm.Statement.CostMachine, `Cost,
+    `Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa, `Common, `Iop, `Security.LeanVm, `Spec.Zkvm.LeanVm,
+    `Guest.Statement.LeanVmGuest, `Spec.Snark.Prover, `Spec.Pcs.Prover,
+    `Spec.Iop.Prover, `Spec.Iop.Verifier.Script,
+    `Sphincs.Statement.LeanSphincs, `LeanDa.Statement.LeanDa, `Security.Snark, `Security.CostMachine, `Cost,
     `Guest.Statement.Theorems, `Guest.Statement.Corollaries,
-    `Snark.Statement.Theorems, `Zkvm.Statement.Theorems, `Zkvm.Statement.Corollaries, `Pcs.Statement.Theorems]
+    `Theory.Snark.Theorems, `Theory.Zkvm.Corollaries, `Theory.Pcs.Theorems]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
-    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && ((`Common.Statement).isPrefixOf m ||
-      m == `Common.Field || m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)) &&
-      !(f == `Pcs && (`Pcs.Statement).isPrefixOf m) && !(f == `Iop && (`Iop.Statement).isPrefixOf m))
+    forbidden.any (fun f ↦ f.isPrefixOf m && !(f == `Common && (m == `Common.Field ||
+      m == `Common.FieldBits || m == `Common.GetElemDecide || m == `Common.KeccakLanes)))
   unless reached.isEmpty do
     throwError m!"the guest's certificates import {reached.toList}: keep the functions they \
       evaluate in modules that do not (see `Guest/BytecodeLevel/CertFirewall.lean`)"

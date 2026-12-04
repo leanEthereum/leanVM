@@ -10,7 +10,7 @@
 module
 
 public import Snark.Piop.Gkr
-public import Iop.Statement.Interface.ClaimReduction
+public import Theory.Iop.Interface.ClaimReduction
 
 /-!
 # The generic wire M3

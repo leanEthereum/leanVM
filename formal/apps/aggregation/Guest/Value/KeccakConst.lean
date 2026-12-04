@@ -13,7 +13,7 @@ import LeanXmss.Scheme
 public import Sphincs.Statement.LeanSphincs
 public import LeanXmss.Statement.LeanXmss
 import LeanDa.Scheme
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 import Zkvm.Facts.Verifier

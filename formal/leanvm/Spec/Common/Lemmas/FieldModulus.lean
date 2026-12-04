@@ -1,9 +1,9 @@
 /-
-  Common.Statement.Lemmas.FieldModulus
+  Spec.Common.Lemmas.FieldModulus
 
-  `y^2 + x·y + 1` is irreducible over `GF(2^64)`: the law `Common/Statement/Field.lean` needs to make
+  `y^2 + x·y + 1` is irreducible over `GF(2^64)`: the law `Spec/Common/Field.lean` needs to make
   `E = K[y]/(y^2 + x·y + 1)` a field. Proved here, on CompPoly's `BF64`, so that a reviewer of
-  `Statement/` reads only its statement (`ePoly_irreducible`, `Field.lean`).
+  `Spec` reads only its statement (`ePoly_irreducible`, `Spec/Common/Field.lean`).
 -/
 
 module

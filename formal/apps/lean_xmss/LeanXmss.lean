@@ -1,7 +1,7 @@
 module
 
 public import LeanXmss.Statement
-public import Common.Signature
+public import HashSignatures.Signature
 public import LeanXmss.Statement.LeanXmss
 public import LeanXmss.WithHash
 public import LeanXmss.Code

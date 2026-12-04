@@ -1,5 +1,5 @@
 /-
-  Pcs.Statement.RingReduction
+  Theory.Pcs.RingReduction
 
   Ring switching as a claim reduction: from 64 bit-slice claims on a column of words to one
   weighted claim on the column, its relations, its honest script, and what it is to be sound and
@@ -8,8 +8,8 @@
 
 module
 
-public import Pcs.Statement.RingSwitch
-public import Iop.Statement.Interface.ClaimReduction
+public import Spec.Pcs.RingSwitch
+public import Theory.Iop.Interface.ClaimReduction
 
 /-!
 # Ring switching as a claim reduction

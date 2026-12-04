@@ -1,7 +1,7 @@
 /-
   Snark.Compiler.Bcs.Complete
 
-  Completeness of the Fiat-Shamir transform (`BcsComplete`, `Snark/Statement/Compiler/Bcs.lean`):
+  Completeness of the Fiat-Shamir transform (`BcsComplete`, `Theory/Snark/Compiler/Bcs.lean`):
   for every IOP whose verifier's first move is neither an acceptance nor a challenge, every script
   that always wins, compiled, is rejected with probability at most
   `fsCompletenessError height n bits fuel`; and its core, for every strategy that always wins.
@@ -15,7 +15,7 @@ public import Snark.Rpm.Transfer
 public import Snark.Sponge.ExperimentBridge
 public import Snark.Sponge.WithHashBridge
 public import Snark.Prover.Refine
-public import Snark.Statement.Compiler.Bcs
+public import Theory.Snark.Compiler.Bcs
 
 /-!
 # Completeness of the transform

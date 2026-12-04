@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write guest/Guest/DecoderTables/GuestTables.lean: the guest decoder's literal tables.
+"""Write apps/aggregation/Guest/DecoderTables/GuestTables.lean: the guest decoder's literal tables.
 
 For each compiled function `j < nFns`: its entry pc (`(fnOf j).entryPc`), its number of arguments
 (`(coreOf j).params.length`), of return words (`(certOf j).nret`), and its certificate's frame

@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.Transcript
+  Theory.Snark.Compiler.Transcript
 
   What a straight-line extractor reads off an adversary's transcript: its permutation queries, the
   Keccak-256 evaluations their forward chains hold, the answers of its first forward queries, the
@@ -9,17 +9,17 @@
 
 module
 
-public import Common.Statement.RandomPermutation
-public import Iop.Statement.Verifier.Program
+public import Security.Permutation
+public import Spec.Iop.Verifier.Program
 
 /-!
 # Reading a transcript
 
 A straight-line extractor reads the statement, the proof and the adversary's transcript, nothing
-else (`Compiler/Snark.lean`). These are the transcript's readings it is built from; every one is
+else (`Security/Snark.lean`). These are the transcript's readings it is built from; every one is
 computable and deterministic.
 
-* `permutationQueries` (`Snark.lean`): the transcript's queries to `π` and `π⁻¹` with their
+* `permutationQueries` (`Security/Snark.lean`): the transcript's queries to `π` and `π⁻¹` with their
   answers, its coins left out.
 * `keccakEvaluationsOfTranscript`, `lookupEvaluation`: the byte strings whose whole padded sponge
   path the transcript holds as a chain of forward queries from the zero state, and their

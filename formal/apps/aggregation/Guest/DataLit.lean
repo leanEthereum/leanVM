@@ -33,7 +33,7 @@ type; a numeral at `ℕ` as the elaborator writes it (`OfNat.ofNat ℕ n (instOf
 `(a, b, …)`. A bracketed part of another form, or a constructor applied to other than its fields (a
 flattened `⟨a, b, c⟩` at a structure of two fields), is parsed and elaborated as usual. Nothing here
 is trusted: the kernel checks each definition's value against its type. It is for the proofs'
-generated data only: the statement's data (`formal/Statement/`) stays plain Lean. Lake compiles
+generated data only: the statement's data (`formal/apps/aggregation/Guest/Statement/`) stays plain Lean. Lake compiles
 this module (`precompileModules` in `lakefile.toml`).
 -/
 

@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.CompiledIop
+  Theory.Snark.Compiler.CompiledIop
 
   WHIR's compiler (Arnon, Chiesa, Fenzi, Yogev, ePrint 2024/1586, Construction 7.4 and
   Theorem 7.5) returning an interactive oracle proof: a linear Σ-IOP per statement, sound as a
@@ -9,14 +9,14 @@
 
 module
 
-public import Snark.Statement.Compiler.Whir
-public import Iop.Statement.Interface.ClaimReduction
-public import Iop.Statement.Interface.Iop
+public import Theory.Snark.Compiler.Whir
+public import Theory.Iop.Interface.ClaimReduction
+public import Theory.Iop.Interface.Iop
 
 /-!
 # The compiler, returning an IOP
 
-**A linear PIOP** (`LinearPiop X W`) gives, per statement `x`, a linear Σ-IOP from no statement (`LinearSigmaIop Unit`, `Iop.Statement.Interface.ClaimReduction`) on a stack of `stackLog x` variables committed at rate `rate x`, the stacks it is sound for (`Valid x`), a decoder of witnesses from stacks and an encoder back, the honest script on a stack, and the relation.
+**A linear PIOP** (`LinearPiop X W`) gives, per statement `x`, a linear Σ-IOP from no statement (`LinearSigmaIop Unit`, `Theory.Iop.Interface.ClaimReduction`) on a stack of `stackLog x` variables committed at rate `rate x`, the stacks it is sound for (`Valid x`), a decoder of witnesses from stacks and an encoder back, the honest script on a stack, and the relation.
 
 **The compiled IOP** (`LinearPiop.compile P C`) has the verifier `compile C (P.lsi x) (stackLog x) (rate x)` (`Compiler/Iop.lean`: the root, its out-of-domain sample, the reduction, the opening), accepting where it returns; its prover is the compiled prover on the witness's stack (`compiledProver`), and its relation the PIOP's.
 

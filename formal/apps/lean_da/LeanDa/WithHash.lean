@@ -16,7 +16,7 @@ duplex, the relation). `LeanDa.WithHashBridge` proves the statement's
 definitions equal to these with the hash Keccak-256 over the permutation.
 
 The framework is Benedikt Wagner's (https://github.com/b-wagn/fv-pq-da, Apache-2.0,
-`lean_da/NOTICE`), moved to the random-permutation model.
+`apps/lean_da/NOTICE`), moved to the random-permutation model.
 -/
 
 @[expose] public section

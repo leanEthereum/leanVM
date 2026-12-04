@@ -8,7 +8,7 @@
 module
 
 public import Zkvm.Piop.LeanIsa.Bus
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The relations, clause by clause

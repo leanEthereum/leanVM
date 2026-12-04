@@ -11,7 +11,7 @@ public import Zkvm.Verifier.Claims
 public import Zkvm.Verifier.Deferred
 import Zkvm.FiatShamir.WithHash
 import Zkvm.FiatShamir.WithHashBridge
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The shapes of the accepted claims

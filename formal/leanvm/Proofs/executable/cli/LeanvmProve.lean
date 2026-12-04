@@ -1,4 +1,4 @@
-import Executable.Statement.Prover.Prove
+import Spec.Executable.Prover.Prove
 import Executable.Prover.Fast.Prover
 import Zkvm.Verifier
 import Zkvm.Wire.Encoding

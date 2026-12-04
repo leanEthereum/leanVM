@@ -1,13 +1,13 @@
 /-
   Common.Field
 
-  Lemmas about the fields `K = GF(2^64)` and `E = GF(2^128)` of `Common.Statement.Field`: the limb
+  Lemmas about the fields `K = GF(2^64)` and `E = GF(2^128)` of `Spec.Common.Field`: the limb
   view of `E` and its arithmetic.
 -/
 
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Common.GetElemDecide
@@ -17,7 +17,7 @@ import Mathlib.Tactic.LinearCombination
 # The fields `K` and `E`
 
 The moduli and the limb order are transcribed from specification §2; `K` is CompPoly's `BF64`
-and `E` CompPoly's extension framework at `Common.Statement.Field`'s parameters `eParams`:
+and `E` CompPoly's extension framework at `Spec.Common.Field`'s parameters `eParams`:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      BF64.basePoly_eq, BF64.basePoly_irreducible
@@ -27,7 +27,7 @@ E = K[y]/(y^2 + x·y + 1),  |E| = 2^128       eParams_poly, ePoly_irreducible (S
 `K` wraps a `BitVec 64` whose bit `i` is the coefficient of `x^i`
 (`crates/primitives/src/field/gf2_64.rs`, `F64`); `E` is a `Vector K 2` whose limb `i` is
 the coefficient of `y^i` (`crates/primitives/src/field/gf2_64x2.rs`, `F128`). The definitions are
-in `Common.Statement.Field`; this module proves lemmas about them (the words of `K` as bits are
+in `Spec.Common.Field`; this module proves lemmas about them (the words of `K` as bits are
 `Common.FieldBits`'s). The limb arithmetic under "Load-bearing lemmas" (`add_limbs`,
 `mul_limbs`) is what the opcode tables and the cost machine's compiled field code read their
 result coordinates with: a sum is bitwise `XOR` limb by limb, a product is the four limb products

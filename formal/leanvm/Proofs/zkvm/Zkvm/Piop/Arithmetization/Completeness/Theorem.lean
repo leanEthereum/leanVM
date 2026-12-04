@@ -8,7 +8,7 @@
 module
 
 public import Zkvm.Piop.Arithmetization.Completeness.Satisfied
-public import Zkvm.Statement.CostMachine
+public import Security.Snark
 
 @[expose] public section
 

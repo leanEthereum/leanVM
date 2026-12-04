@@ -26,7 +26,7 @@ for children the deployed verifier accepts, their fresh claims true by
 `freshClaim_holds_of_leanVmVerifier`). `GuestChoice.toChoice_valid`: on a guest choice in scope,
 `guestExecution` returns a valid execution within the cap, which `guestProve` proves with the
 executable prover, so `LeanVM.completeness_of_choice` gives `GuestProverComplete`
-(`executable/Executable.lean`).
+(`leanvm/Proofs/executable/Executable.lean`).
 -/
 
 namespace LeanVM.Guest.Completeness

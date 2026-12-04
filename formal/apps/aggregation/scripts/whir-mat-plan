@@ -2,7 +2,7 @@
 """Write `Guest/Functions/Whir/MatPlan.lean`: the compiler's choice of source for each shifted
 pointer `open_stacked__L{m}` materializes from an earlier one (`materialize`, Guest/Expand.lean:
 from the nearest earlier materialization whose distance is a constant already set). Read from the
-core IR (`guest-core --show`), run from `guest` after `lake build guest-core`:
+core IR (`guest-core --show`), run from `apps/aggregation` after `lake build guest-core`:
 
     python3 -I scripts/whir-mat-plan [--check]
 
@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import genfiles  # noqa: E402
 
-POLY = (1 << 64) | 0b11011  # x^64 + x^4 + x^3 + x + 1 (Common/Statement/Field.lean)
+POLY = (1 << 64) | 0b11011  # x^64 + x^4 + x^3 + x + 1 (Spec/Common/Field.lean)
 
 
 def gpow(d):

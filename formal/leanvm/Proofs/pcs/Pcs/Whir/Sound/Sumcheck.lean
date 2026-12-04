@@ -8,11 +8,11 @@
 
 module
 
-public import Iop.Statement.Multilinear
+public import Spec.Iop.Multilinear
 import Pcs.Proximity.Counting
 public import Common.FieldBits
 public import Iop.Verifier.Multiaffine
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
@@ -75,7 +75,7 @@ def bitsL {n : ℕ} (p : Fin n → Bool) : List E := List.ofFn fun i ↦ bitE (p
 
 /-! ## Multiaffine weights -/
 
--- `IsMultiaffine` is the statement's (`Iop/Statement/Stack.lean`), its closure lemmas
+-- `IsMultiaffine` is the statement's (`Theory/Iop/Stack.lean`), its closure lemmas
 -- `Iop/Verifier/Multiaffine.lean`'s.
 
 end

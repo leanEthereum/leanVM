@@ -27,7 +27,7 @@ OUT = resgen.OUT
 
 header = genfiles.header('core-mode/down.py')
 
-# each family's range theorem: its name, the check of one function, the theorem of `ResDown.lean` giving it
+# each family's range theorem: its name, the check of one function, the theorem of `Guest/CoreMode/Fam/ResDown.lean` giving it
 FAMS = [('carry', 'carryG', 'downH_carryG (D := downT) (tabOk.all carriedT_ok)'),
         ('carryNz', 'carryNzG', 'downH_carryNz (D := downT) carriedNzT_ok (tabOk.all nzUpT_ok) ownNzT_ok'),
         ('expCarry', 'CoreMode.carryExpB CoreMode.FnReg.expCarry', 'downH_carryExp (D := downT) expCarryT_ok'),

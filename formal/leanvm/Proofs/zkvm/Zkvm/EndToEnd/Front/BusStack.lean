@@ -11,7 +11,7 @@ module
 
 import Zkvm.EndToEnd.Front.LayoutStack
 public import Iop.Bridges.ToCompPoly.AmbientStacking
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 import Snark.Gadgets.LayoutArith
 public import ArkLib.OracleReduction.OracleInterface
 public import VCVio.OracleComp.Constructions.SampleableType

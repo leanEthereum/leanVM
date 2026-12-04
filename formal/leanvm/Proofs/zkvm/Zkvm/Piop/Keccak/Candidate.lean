@@ -13,7 +13,7 @@ import Zkvm.Piop.Keccak.Layer
 public import Zkvm.Piop.Keccak.LayerSum
 import Iop.ToMathlib.Finset
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Zkvm.EndToEnd.Claims
 public import Zkvm.FiatShamir.RunWithHash
 

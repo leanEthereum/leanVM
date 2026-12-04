@@ -1,6 +1,6 @@
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 
 /-!
 # Two runs that step alike

@@ -1,11 +1,11 @@
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 
 /-!
 # A claim on a committed stack
 
-The prover of a polynomial IOP commits one stack, a column of `2^μ` values in `K`. A claim on it (`StackClaim`) is a weight function `w` and a value `t`: the verifier's openings and reductions return such claims. When a claim holds of a stack is `Stack.lean`'s (`StackClaim.Holds`).
+The prover of a polynomial IOP commits one stack, a column of `2^μ` values in `K`. A claim on it (`StackClaim`) is a weight function `w` and a value `t`: the verifier's openings and reductions return such claims. When a claim holds of a stack is `Theory/Iop/Stack.lean`'s (`StackClaim.Holds`).
 -/
 
 @[expose] public section

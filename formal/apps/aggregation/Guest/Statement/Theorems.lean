@@ -6,9 +6,9 @@ public import Guest.Statement.LeanVmGuestCompleteness
 # The theorems of `guest`
 
 The guest program's end statements, one field of `Theorems` each, defined in the file named beside
-it, for the guest decoder program. `guest/Guest.lean` proves `Theorems` for the
+it, for the guest decoder program. `apps/aggregation/Guest.lean` proves `Theorems` for the
 compiled decoder (`Guest.theorems_hold`) with Lean's three axioms. `Corollaries.lean`
-composes them with leanVM's (`zkvm/Zkvm/Statement/Theorems.lean`).
+composes them with leanVM's (`leanvm/Security/LeanVm.lean`).
 -/
 
 @[expose] public section
@@ -16,7 +16,7 @@ composes them with leanVM's (`zkvm/Zkvm/Statement/Theorems.lean`).
 namespace Guest.Statement
 
 /-- **The end theorems of the guest program**, for the guest decoder program, a cost-machine program
-(`cost/Cost/Statement/Machine.lean`), named at every use. -/
+(`leanvm/Security/CostMachine.lean`), named at every use. -/
 structure Theorems (guestWitnessDecoder : Cost.Machine.Program) : Prop where
   /-- Every valid execution of the guest program decodes, by the decoder program, to an IV, a
   statement whose digest is the public input, and a witness holding it (`LeanVmGuest.lean`). -/

@@ -1,7 +1,7 @@
 module
 
 public import FORS.LazyRun.PreparedEncodings
-public import Common.StaticSwap
+public import HashSignatures.StaticSwap
 public import Mathlib.Data.Set.Finite.List
 
 @[expose] public section

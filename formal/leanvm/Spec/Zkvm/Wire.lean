@@ -1,13 +1,13 @@
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
 
 /-!
 # The proofs the wire encoding carries
 
-A proof travels as one byte string, its phases pruned: the queries' positions, the height and the leaf width, the leaf at each distinct position, and the siblings no other path of the phase gives; decoding recomputes the others by hashing. The decoding (`Proof.fromBytes`, the deployed verifier's reading of a proof, `executable/Executable/Statement/ExecutableVerifier.lean`) refuses more than `wireMaxPhases` phases, more than `wireMaxQueries` queries in a phase, a tree higher than `wireMaxHeight` and a leaf wider than `wireMaxLeafWords` words.
+A proof travels as one byte string, its phases pruned: the queries' positions, the height and the leaf width, the leaf at each distinct position, and the siblings no other path of the phase gives; decoding recomputes the others by hashing. The decoding (`Proof.fromBytes`, the deployed verifier's reading of a proof, `leanvm/Spec/Executable/Verifier.lean`) refuses more than `wireMaxPhases` phases, more than `wireMaxQueries` queries in a phase, a tree higher than `wireMaxHeight` and a leaf wider than `wireMaxLeafWords` words.
 
 `WireDecodable h` is a proof that survives its encoding with the hash `h`: at most `wireMaxPhases` phases and fewer than `2 ^ 32` stream elements, and every phase what one Merkle tree over `h` opens (`PhaseDecodable`): at least one query and at most `wireMaxQueries`; every path of one height at most `wireMaxHeight` and every leaf of one width at most `wireMaxLeafWords`; every position below `2 ^ height`; two paths at one position equal; and the paths agree on the tree: where two paths pass through one node they carry the same sibling there and climb to the same digest (`climbTo`), and a path's sibling at a node another path passes through is that path's digest there.
 -/

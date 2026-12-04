@@ -1,7 +1,7 @@
 module
 
 public import Zkvm.Parameters.Instance
-public import Zkvm.Statement.Limits
+public import Spec.Zkvm.Limits
 
 /-!
 # Tests: opcode codes and instance caps

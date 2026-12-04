@@ -1,6 +1,6 @@
 module
 
-public import Common.Statement.HashSignatures
+public import HashSignatures.Statement.HashSignatures
 
 /-!
 # `sequenceFin` by `Fin.cases`

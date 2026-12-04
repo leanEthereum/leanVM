@@ -1,13 +1,13 @@
 module
 
 public import Mathlib.Data.Nat.Notation
-public import Common.Statement.Grinding
+public import Spec.Common.Grinding
 
 /-!
 # The polynomial commitment scheme's constants
 
 The WHIR parameters and the stacked claims' cap, as the verifier and the scheme
-(`Pcs/Statement/Whir.lean`, `Pcs/Statement/Scheme.lean`) read them. A test outside `formal/`
+(`Spec/Pcs/Whir.lean`, `Theory/Pcs/Scheme.lean`) read them. A test outside `formal/`
 reads `queryTable` and these constants from this file by path.
 -/
 
@@ -142,7 +142,7 @@ end Pcs.Parameters.Whir
 
 /-! ## The stacked claims' cap
 
-The security target and the grinding rule are `Common/Statement/Grinding.lean`'s. -/
+The security target and the grinding rule are `Spec/Common/Grinding.lean`'s. -/
 
 namespace Pcs.Verifier
 

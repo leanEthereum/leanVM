@@ -13,7 +13,7 @@ import Zkvm.EndToEnd.Front.LayoutStack
 import Zkvm.Piop.LeanIsa.Read
 import Zkvm.Verifier
 import Zkvm.Facts.Verifier
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import Zkvm.Piop.LeanIsa
@@ -31,7 +31,7 @@ the oracle protocol reads the stack through the leanISA instance's layout (`lean
 vector:
 
 * `bytecodeWords prog`: the bytecode the verifier takes, the instance's public bytecode column
-  (`bytecodeColumn`, `FixedColumns.lean`) as a list: `2 ^ (logSize + 4)` words, instruction bits
+  (`bytecodeColumn`, `Zkvm/Piop/FixedColumns.lean`) as a list: `2 ^ (logSize + 4)` words, instruction bits
   low, slot bits high, sixteen slots per instruction, the entry at slots 3 to 13.
 * `refCol c`: the verifier's global column number of the instance's column `c`, its position in the
   instance's global order (`columns`): the memory columns `0 to 2`, `BYTECODE_FINAL_COUNTERS` `3`, `QKECCAK` `4`, then

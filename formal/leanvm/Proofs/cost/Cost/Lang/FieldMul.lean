@@ -6,7 +6,7 @@ public import FastFields.FieldWords
 /-!
 # The product in `GF(2^64)` on the machine
 
-The cost machine (`Cost.Statement.Machine`) has no field product: a `K` element is the natural
+The cost machine (`Security.CostMachine`) has no field product: a `K` element is the natural
 number of its lane, and its product is compiled code on the machine's natural-number primitives.
 This module gives that code and proves it:
 

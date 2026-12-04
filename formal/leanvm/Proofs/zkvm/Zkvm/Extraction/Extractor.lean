@@ -1,20 +1,20 @@
 module
 
-import Zkvm.Statement.LeanVmSpec
-import Zkvm.Statement.LeanVm
-import Zkvm.Statement.CostMachine
-import Zkvm.Statement.CompletenessChoice
+import Spec.Zkvm.LeanVm
+import Security.LeanVm
+import Security.Snark
+import Theory.Zkvm.CompletenessChoice
 public import CompPoly.Univariate.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Algebra.CharP.Lemmas
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.FieldTheory.Finite.Basic
-public import Common.Statement.RandomPermutation
-public import Zkvm.Statement.AddressIndex
+public import Security.Permutation
+public import Spec.Zkvm.AddressIndex
 public import Pcs.Extraction.NovelInv
-public import Snark.Statement.Compiler.Transcript
-public import Snark.Statement.Compiler.Snark
+public import Theory.Snark.Compiler.Transcript
+public import Security.Snark
 
 /-!
 # The knowledge extractor's pieces
@@ -28,7 +28,7 @@ deterministic.
 1. **The announced sizes and the stack's root** (`afterRoot`): read off the proof as the
    verifier's steps 1 and 2 read them (`crates/verifier/src/lib.rs`), with every hash and
    permutation answered by a constant (`runPure`): what they read does not depend on the sponge.
-2. **A committed word** (`committedLeaves`, `leafAt`, `Snark/Statement/Compiler/Transcript.lean`):
+2. **A committed word** (`committedLeaves`, `leafAt`, `Theory/Snark/Compiler/Transcript.lean`):
    the Merkle tree under a root inverted through the evaluations, top down: a node's children are
    the two digests its unique answered 64-byte preimage holds, a leaf the words of its unique
    answered preimage; an unanswered node gives zero leaves.
@@ -41,13 +41,13 @@ deterministic.
    represents halts within the cap, proved), kept if it halts with the public input at its
    boundary.
 6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`,
-   `Snark/Statement/Compiler/Transcript.lean`): the byte strings whose whole padded sponge path the
+   `Theory/Snark/Compiler/Transcript.lean`): the byte strings whose whole padded sponge path the
    transcript holds as a chain of forward queries.
 
 **Not the statement.** The end statement takes the extractor as a cost-machine program within a
-size bound and a budget (`LeanVM.extractorComputedBy`, `Zkvm/Statement/CostMachine.lean`). The address
+size bound and a budget (`LeanVM.extractorComputedBy`, `Security/Snark.lean`). The address
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
-`Zkvm/Statement/AddressIndex.lean`) are shared with the honest prover's run.
+`Spec/Zkvm/AddressIndex.lean`) are shared with the honest prover's run.
 
 **Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher).

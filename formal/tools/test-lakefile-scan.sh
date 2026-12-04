@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Tests `lakefile-scan.py` on small project directories: each lakefile below but the first sets
-# `debug.skipKernelTC` for Lake, the TOML ones through escapes that a search of the text does not see.
-# Then `layering-scan.py` on three small projects, `c` requiring `b` requiring `a`: each imports what it
-# requires, directly or not, and the probes import what they do not; the instance's names in a generic layer,
-# comments included; the statements' imports; and
-# `escape-scan.py` on files that hide an escape behind a guillemet name or a path's end.
+# `debug.skipKernelTC` for Lake, the TOML ones through escapes that a search of the text does not see, a nested
+# project's too. Then `layering-scan.py` on three small projects, `c` requiring `b` requiring `a`: each imports
+# what it requires, directly or not, and the probes import what they do not; the instance's names in a generic
+# layer, comments included; and on the layout in small (`leanvm`, its nested proof projects, the apps): each
+# rule of the import rule, kept and broken; and `escape-scan.py` on files that hide an escape behind a
+# guillemet name or a path's end.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
@@ -43,6 +44,18 @@ expect_status 1 escaped_inline_table
 toml escaped_argument 'moreLeanArgs = ["-Ddeb\u0075g.skipKernel\u0054C=true"]'
 expect_status 1 escaped_argument
 grep -F "'-Ddebug.skipKernelTC=true'" "$work/escaped_argument.out"
+
+# a nested project's lakefile (`leanvm/Proofs/p`), TOML or Lean
+toml nested ''
+mkdir -p "$work/nested/leanvm/Proofs/q"
+printf 'name = "q"\n\n[leanOptions]\ndebug.skipKernelTC = true\n' > "$work/nested/leanvm/Proofs/q/lakefile.toml"
+expect_status 1 nested
+grep -F "leanvm/Proofs/q/lakefile.toml: key \`leanOptions.debug\`" "$work/nested.out"
+toml nested_lean ''
+mkdir -p "$work/nested_lean/apps/q"
+printf 'import Lake\n' > "$work/nested_lean/apps/q/lakefile.lean"
+expect_status 1 nested_lean
+grep -F "apps/q/lakefile.lean: a project's lakefile is TOML, not Lean" "$work/nested_lean.out"
 
 # `lean`'s own options that trust code or load it, in its and its server's arguments
 toml lean_args_clean 'moreLeanArgs = ["-DmaxHeartbeats=400000"]'
@@ -124,52 +137,160 @@ printf 'module\n\npublic import A.«/-»\nimport C.X\n' > "$work/layering_guille
 expect_status 1 layering_guillemet layering-scan.py
 grep -F "b/B/Y.lean:4: imports C.X, of c, which b does not require" "$work/layering_guillemet.out"
 
-# a generic layer (`iop`) names none of the instance, in its code or its comments; its copyright headers
-# and derived-source attributions may
+# a generic layer (`leanvm/Proofs/iop`) names none of the instance, in its code or its comments; its copyright
+# headers and derived-source attributions may
 layered layering_instance
 project layering_instance iop Iop
-printf '/-\nCopyright (c) LeanVM\n-/\nmodule\n\n/-!\nDerived from x,\n`LeanVM/A.lean`.\n-/\nnamespace Iop\n' \
-  > "$work/layering_instance/iop/Iop/X.lean"
+mkdir -p "$work/layering_instance/leanvm/Proofs"
+mv "$work/layering_instance/iop" "$work/layering_instance/leanvm/Proofs/iop"
+iop="$work/layering_instance/leanvm/Proofs/iop/Iop"
+printf '/-\nCopyright (c) LeanVM\n-/\nmodule\n\n/-!\nDerived from x,\n`LeanVM/A.lean`.\n-/\nnamespace Iop\n' > "$iop/X.lean"
 expect_status 0 layering_instance layering-scan.py
-printf 'module\n\nopen LeanVM.Parameters\n' > "$work/layering_instance/iop/Iop/Y.lean"
-printf 'module\n\n/-! As leanvm does (`crates/verifier/src/x.rs`). -/\n' > "$work/layering_instance/iop/Iop/Z.lean"
+printf 'module\n\nopen LeanVM.Parameters\n' > "$iop/Y.lean"
+printf 'module\n\n/-! As leanvm does (`crates/verifier/src/x.rs`). -/\n' > "$iop/Z.lean"
 expect_status 1 layering_instance layering-scan.py
 grep -F "iop/Iop/Y.lean:3: names the instance (\`LeanVM\`)" "$work/layering_instance.out"
 grep -F "iop/Iop/Z.lean:3: names the instance (\`leanvm\`)" "$work/layering_instance.out"
 grep -F "iop/Iop/Z.lean:3: names the instance (\`crates/verifier\`)" "$work/layering_instance.out"
 
-# a statement imports Mathlib, VCVio, CompPoly, FastFields and statements; `import all` only of the
-# guest's data, from the guest's statement
-statements() {
-  layered "$1"
-  project "$1" guest Guest c
-  mkdir -p "$work/$1/a/A/Statement" "$work/$1/c/C/Statement" "$work/$1/guest/Guest/Statement/Data"
-  printf 'module\n\npublic import Mathlib.Data.Nat.Basic\npublic import VCVio\n' > "$work/$1/a/A/Statement/S.lean"
-  printf 'module\n\npublic import A.Statement.S\n-- import C.X\npublic import CompPoly\n' \
-    > "$work/$1/c/C/Statement/S.lean"
-  printf 'module\n\npublic import C.Statement.S\nimport all Guest.Statement.Data.Bytecode\n' \
-    > "$work/$1/guest/Guest/Statement/T.lean"
+# `package DIR AT NAME LIBS [REQUIRED...]`: a package `NAME` in `$work/DIR/AT`, a library `L` (`L.+`) for each
+# of `LIBS`, requiring the packages at the paths `REQUIRED` (from `AT`).
+package() {
+  local dir=$1 at=$2 name=$3 libs=$4 r l
+  shift 4
+  mkdir -p "$work/$dir/$at"
+  {
+    printf 'name = "%s"\n' "$name"
+    for r in "$@"; do printf '\n[[require]]\nname = "dep"\npath = "%s"\n' "$r"; done
+    for l in $libs; do printf '\n[[lean_lib]]\nname = "%s"\nglobs = ["%s.+"]\n' "$l" "$l"; done
+  } > "$work/$dir/$at/lakefile.toml"
 }
-statements statements_clean
-expect_status 0 statements_clean layering-scan.py
+# `mod DIR FILE [IMPORT...]`: a module `$work/DIR/FILE` publicly importing each `IMPORT` (`all M`: `import all M`).
+mod() {
+  local file="$work/$1/$2" i
+  shift 2
+  mkdir -p "$(dirname "$file")"
+  { printf 'module\n\n'; for i in "$@"; do printf 'public import %s\n' "$i"; done; } > "$file"
+}
+# The layout, in small: the package `leanvm` (its trees `Security`, `Spec`, `Theory`) and, nested in it, the proof
+# projects `common`, `iop` (requiring `common`) and `zkvm` (requiring both), each requiring `leanvm`; the apps
+# `hash_signatures` and `aggregation` (the guest). Each file imports what the import rule allows.
+layout() {
+  rm -rf "${work:?}/$1"
+  package "$1" leanvm leanvm "Security Spec Theory"
+  package "$1" leanvm/Proofs/common common Common ../..
+  package "$1" leanvm/Proofs/iop iop Iop ../.. ../common
+  package "$1" leanvm/Proofs/zkvm zkvm Zkvm ../.. ../common ../iop
+  package "$1" apps/hash_signatures hash_signatures HashSignatures ../../leanvm ../../leanvm/Proofs/common
+  package "$1" apps/aggregation guest Guest ../../leanvm ../../leanvm/Proofs/zkvm ../hash_signatures
+  mod "$1" leanvm/Spec/Common/Field.lean Mathlib.Data.Nat.Basic FastFields.Basic
+  mod "$1" leanvm/Spec/Iop/Sumcheck.lean Spec.Common.Field Security.Permutation
+  mod "$1" leanvm/Spec/Zkvm/Verifier.lean Spec.Iop.Sumcheck Spec.Common.Field Security.Isa VCVio
+  mod "$1" leanvm/Security/Permutation.lean Mathlib.Data.Nat.Basic
+  mod "$1" leanvm/Security/Isa.lean Spec.Common.Field
+  mod "$1" leanvm/Security/Snark.lean Security.Isa Security.Permutation Spec.Zkvm.Verifier
+  mod "$1" leanvm/Security/LeanVm.lean Security.Snark Spec.Zkvm.Verifier
+  mod "$1" leanvm/Theory/Iop/Sound.lean Spec.Iop.Sumcheck Security.Snark
+  mod "$1" leanvm/Theory/Zkvm/Sound.lean Theory.Iop.Sound Spec.Zkvm.Verifier Security.LeanVm
+  mod "$1" leanvm/Proofs/common/Common/A.lean Spec.Common.Field
+  mod "$1" leanvm/Proofs/iop/Iop/A.lean Common.A Theory.Iop.Sound
+  mod "$1" leanvm/Proofs/zkvm/Zkvm/A.lean Iop.A Theory.Zkvm.Sound Security.LeanVm
+  mod "$1" apps/hash_signatures/HashSignatures/Statement/S.lean Security.LeanVm Spec.Zkvm.Verifier \
+    Mathlib.Data.Nat.Basic
+  mod "$1" apps/hash_signatures/HashSignatures/A.lean HashSignatures.Statement.S Common.A
+  mod "$1" apps/aggregation/Guest/Statement/T.lean HashSignatures.Statement.S Theory.Zkvm.Sound CompPoly \
+    "all Guest.Statement.Data.Bytecode"
+  mod "$1" apps/aggregation/Guest/A.lean Guest.Statement.T Zkvm.A HashSignatures.A
+  # a generic layer may cite its own folders and the other generic ones: they name leanVM's folder only
+  printf '/-\nCopyright (c) LeanVM\n-/\nmodule\n\n/-! As `leanvm/Proofs/iop/Iop/A.lean` and `formal/leanvm/Theory/Iop/Sound.lean`. -/\n' \
+    > "$work/$1/leanvm/Proofs/iop/Iop/B.lean"
+}
+layout layout_clean
+expect_status 0 layout_clean layering-scan.py
+expect_status 0 layout_clean layering-scan.py "$work/layout_clean/leanvm"
 
-statements statement_proof
-printf 'module\n\npublic import A.Statement.S\npublic\n  import  C.X\n' > "$work/statement_proof/c/C/Statement/P.lean"
-expect_status 1 statement_proof layering-scan.py
-grep -F "c/C/Statement/P.lean:5: a statement imports C.X" "$work/statement_proof.out"
+# Spec imports neither Theory nor `Security.LeanVm`
+layout spec_theory
+mod spec_theory leanvm/Spec/Iop/X.lean Theory.Iop.Sound
+mod spec_theory leanvm/Spec/Zkvm/X.lean Security.LeanVm
+expect_status 1 spec_theory layering-scan.py
+grep -F "leanvm/Spec/Iop/X.lean:3: Spec.Iop.X imports Theory.Iop.Sound: Spec imports only Spec" "$work/spec_theory.out"
+grep -F "leanvm/Spec/Zkvm/X.lean:3: Spec.Zkvm.X imports Security.LeanVm: Spec imports only Spec" "$work/spec_theory.out"
 
-statements statement_import_all
-printf 'module\n\nimport all A.Statement.S\n' > "$work/statement_import_all/c/C/Statement/P.lean"
-printf 'module\n\nimport all Guest.Statement.Data.Bytecode\n' > "$work/statement_import_all/c/C/Statement/Q.lean"
-expect_status 1 statement_import_all layering-scan.py
-grep -F "c/C/Statement/P.lean:3: a statement imports all of A.Statement.S" "$work/statement_import_all.out"
-grep -F "c/C/Statement/Q.lean:3: a statement imports all of Guest.Statement.Data.Bytecode" \
-  "$work/statement_import_all.out"
+# a foundation file of Security imports neither `Security.LeanVm` nor a Spec module that does
+layout foundation_main
+mod foundation_main leanvm/Security/Isa.lean Spec.Common.Field Security.LeanVm
+mod foundation_main leanvm/Spec/Zkvm/Main.lean Security.LeanVm
+mod foundation_main leanvm/Security/Snark.lean Security.Isa Spec.Zkvm.Main
+expect_status 1 foundation_main layering-scan.py
+grep -F "Security/Isa.lean:4: Security.Isa imports Security.LeanVm: a foundation file of Security does not" \
+  "$work/foundation_main.out"
+grep -F "Security/Snark.lean:4: Security.Snark imports Spec.Zkvm.Main: a foundation file of Security imports no Spec module that imports Security.LeanVm" \
+  "$work/foundation_main.out"
+
+# Security imports no Theory, `Security.LeanVm` included
+layout security_theory
+mod security_theory leanvm/Security/LeanVm.lean Security.Snark Theory.Zkvm.Sound
+expect_status 1 security_theory layering-scan.py
+grep -F "Security/LeanVm.lean:4: Security.LeanVm imports Theory.Zkvm.Sound: Security imports only Spec" \
+  "$work/security_theory.out"
+
+# leanVM's trees import no proof project and no app
+layout trees_proofs
+mod trees_proofs leanvm/Theory/Zkvm/X.lean Zkvm.A
+mod trees_proofs leanvm/Spec/Common/X.lean Guest.A
+expect_status 1 trees_proofs layering-scan.py
+grep -F "Theory/Zkvm/X.lean:3: Theory.Zkvm.X imports Zkvm.A: leanVM's trees import only" "$work/trees_proofs.out"
+grep -F "Spec/Common/X.lean:3: imports Guest.A, of the app apps/aggregation: leanVM imports no app" \
+  "$work/trees_proofs.out"
+
+# within Spec and within Theory, a component imports only those below it in the proof projects' requires
+layout component_order
+mod component_order leanvm/Spec/Iop/X.lean Spec.Zkvm.Verifier
+mod component_order leanvm/Theory/Iop/X.lean Theory.Zkvm.Sound
+expect_status 1 component_order layering-scan.py
+grep -F "Spec/Iop/X.lean:3: Spec.Iop.X imports Spec.Zkvm.Verifier: Spec.Zkvm is not below Spec.Iop" \
+  "$work/component_order.out"
+grep -F "Theory/Iop/X.lean:3: Theory.Iop.X imports Theory.Zkvm.Sound: Theory.Zkvm is not below Theory.Iop" \
+  "$work/component_order.out"
+
+# a proof project imports no app
+layout proofs_app
+mod proofs_app leanvm/Proofs/zkvm/Zkvm/B.lean Zkvm.A HashSignatures.A
+expect_status 1 proofs_app layering-scan.py
+grep -F "Zkvm/B.lean:4: imports HashSignatures.A, of the app apps/hash_signatures: leanVM imports no app" \
+  "$work/proofs_app.out"
+
+# an app's statement imports the externals, leanVM's trees and the apps' statements; `import all` only of the
+# guest's data, from the guest's statement, in leanVM's trees too
+layout app_statement
+mod app_statement apps/hash_signatures/HashSignatures/Statement/P.lean Spec.Common.Field Common.A
+mod app_statement apps/aggregation/Guest/Statement/P.lean HashSignatures.Statement.S Guest.A
+expect_status 1 app_statement layering-scan.py
+grep -F "HashSignatures/Statement/P.lean:4: a statement imports Common.A" "$work/app_statement.out"
+grep -F "Guest/Statement/P.lean:4: a statement imports Guest.A" "$work/app_statement.out"
+layout import_all
+mod import_all apps/hash_signatures/HashSignatures/Statement/Q.lean "all Guest.Statement.Data.Bytecode"
+mod import_all leanvm/Spec/Common/Q.lean "all Spec.Common.Field"
+expect_status 1 import_all layering-scan.py
+grep -F "HashSignatures/Statement/Q.lean:3: a statement imports all of Guest.Statement.Data.Bytecode" \
+  "$work/import_all.out"
+grep -F "Spec/Common/Q.lean:3: a statement imports all of Spec.Common.Field" "$work/import_all.out"
+
+# leanVM's generic folders name none of the instance, their paths to non-generic folders included
+layout generic_layout
+printf 'module\n\n/-! As `leanvm/Spec/Zkvm/Verifier.lean`. -/\n' > "$work/generic_layout/leanvm/Proofs/iop/Iop/C.lean"
+printf 'module\n\n/-! The leanVM verifier. -/\n' > "$work/generic_layout/leanvm/Theory/Iop/C.lean"
+printf 'module\n\n/-! The leanVM verifier. -/\n' > "$work/generic_layout/leanvm/Theory/Zkvm/C.lean"
+expect_status 1 generic_layout layering-scan.py
+grep -F "Proofs/iop/Iop/C.lean:3: names the instance (\`leanvm\`)" "$work/generic_layout.out"
+grep -F "Theory/Iop/C.lean:3: names the instance (\`leanVM\`)" "$work/generic_layout.out"
+! grep -F "Theory/Zkvm/C.lean" "$work/generic_layout.out"
 
 # `escape-scan.py`: `expect_status EXPECTED NAME escape-scan.py` on `$work/NAME`, a git work tree
 escapes() {
   rm -rf "${work:?}/$1"
-  mkdir -p "$work/$1/executable/Executable/Prover/Fast"
+  mkdir -p "$work/$1/leanvm/Proofs/executable/Executable/Prover/Fast"
   git -C "$work/$1" init -q
   printf '%s\n' "$2" > "$work/$1/$3"
 }
@@ -182,7 +303,7 @@ grep -F "X.lean:2: theorem t : True := sorry" "$work/escape_guillemet.out"
 escapes escape_modify_env 'run_cmd Lean.modifyEnv id' X.lean
 expect_status 1 escape_modify_env escape-scan.py
 # the fast copy's `setEnv` is allowed at its path in this tree only, not at any path ending as it does
-escapes escape_copy_elsewhere 'run_cmd Lean.setEnv (← Lean.getEnv)' executable/Executable/Prover/Fast/Copy.lean
+escapes escape_copy_elsewhere 'run_cmd Lean.setEnv (← Lean.getEnv)' leanvm/Proofs/executable/Executable/Prover/Fast/Copy.lean
 expect_status 1 escape_copy_elsewhere escape-scan.py
 
 echo "lakefile-scan, layering-scan, escape-scan: all cases behave"

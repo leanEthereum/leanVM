@@ -7,12 +7,12 @@
 module
 
 public import Snark.Piop.Field
-public import Zkvm.Statement.Encoding
+public import Spec.Zkvm.Encoding
 public import Snark.Bridges.ToCompPoly.BitProductTable
 import Zkvm.Piop.Arithmetization.Bytecode
 public import Iop.Bridges.ToCompPoly.Multilinear
-public import Isa.Statement.LeanIsa
-public import Pcs.Statement.Scheme
+public import Security.Isa
+public import Theory.Pcs.Scheme
 
 /-!
 # Fixed public columns

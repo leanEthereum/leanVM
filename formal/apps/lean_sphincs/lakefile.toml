@@ -12,11 +12,22 @@ weak.linter.unusedSectionVars = false
 # `[Params]` has no free variables, which `linter.concreteInstances` would reject.
 weak.linter.concreteInstances = false
 
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../../leanvm"
+
+# The hash-based signatures' shared base: their algorithms, the SUF-CMA game, and the proofs they share.
+[[require]]
+name = "hash_signatures"
+path = "../hash_signatures"
+
 # The proofs shared by the projects: the random-permutation model's indifferentiability and
 # transfers, the duplex lemma.
 [[require]]
 name = "common"
-path = "../common"
+path = "../../leanvm/Proofs/common"
 
 # Pinned as the statement pins it, ahead of VCVio's inherited one.
 [[require]]

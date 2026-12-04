@@ -8,7 +8,7 @@
 module
 
 public import Iop.RoundByRound.Flip
-public import Iop.Statement.Interface.ClaimReduction
+public import Theory.Iop.Interface.ClaimReduction
 
 /-!
 # Claim reductions: specifications and the first rules

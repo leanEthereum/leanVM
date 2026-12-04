@@ -3,7 +3,7 @@ import Lean
 /-!
 # Declarations nothing uses
 
-`lake env lean --run ../tools/Unused.lean ROOT... [--prefix P]...`, from a project's directory after
+`lake env lean --run $FORMAL/tools/Unused.lean ROOT... [--prefix P]...`, from a project's directory after
 building it: the repository's theorems and definitions, in the modules whose names start with a
 prefix `P` (default: the roots' first components), that no declaration of any module the roots
 import mentions, in its statement, its value or its proof. Give as roots the project's end module
@@ -12,7 +12,7 @@ and its tests, so that what they check counts as used.
 A declaration nothing uses is either a result of the project (an end theorem, which the end module
 mentions, or a lemma kept for a reader) or dead: proved, compiled and maintained for nothing. The
 list is a starting point for deleting, read before deleting: instances, `@[simp]` and `@[csimp]`
-lemmas and attributes act without being named, and are reported apart. The executables (`zkvm/cli/`, `guest/cli/`) cannot be roots
+lemmas and attributes act without being named, and are reported apart. The executables (`leanvm/Proofs/zkvm/cli/`, `apps/aggregation/cli/`) cannot be roots
 together (each declares `main`): what only they use is reported unused, so build them after
 deleting.
 -/

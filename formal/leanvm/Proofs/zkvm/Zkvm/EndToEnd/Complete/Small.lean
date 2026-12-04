@@ -8,12 +8,12 @@
 module
 
 import Zkvm.EndToEnd.Completeness
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Security.Snark
+public import Theory.Zkvm.CompletenessChoice
 import Zkvm.Facts.Verifier
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Zkvm.FiatShamir.WithHash
@@ -28,7 +28,7 @@ import Zkvm.EndToEnd.Sound.Moves
 The completeness theorems of `EndToEnd.Completeness` start from a witness at admissible sizes
 (`Sizes.Admissible`), an arithmetization notion. This file closes the gap to the ISA: a valid
 execution (`ValidExecution`) whose committed size (`Execution.committedSize`, stated in the ISA's
-terms in `Zkvm/Statement/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at
+terms in `Security/LeanVm.lean`) is at most `2^completeMu = 2^30` has a witness representing it at
 admissible sizes (`exists_admissible_witness`), and the honest proof of that witness
 (`honestProofOf`) is accepted (`verify_honestProofOf`), and exists as soon as the proof-of-work
 searches succeed (`honestProofOf_isSome`).
@@ -98,7 +98,7 @@ theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks pr
     Nat.add_zero, ← Nat.add_assoc]
   rfl
 
-/-- The committed size completeness is stated for, `2^30` cells (`Zkvm/Statement/LeanVm.lean`), the
+/-- The committed size completeness is stated for, `2^30` cells (`Security/LeanVm.lean`), the
 `2^maxMu` the verifier admits. -/
 def completeMu : ℕ := 30
 

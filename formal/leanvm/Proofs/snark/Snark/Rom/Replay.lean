@@ -8,8 +8,8 @@
 module
 
 public import Snark.Rom.History
-public import Snark.Statement.Compiler.Transcript
-public import Snark.Statement.Compiler.Snark
+public import Theory.Snark.Compiler.Transcript
+public import Security.Snark
 
 /-!
 # The replay
@@ -18,7 +18,7 @@ The agreement-set extractor reads the challenges of an accepted run off the adve
 permutation queries. It needs no hash: commitments are absorbed as their roots, and openings,
 which the sponge never absorbs, are returned as the proof's leaves unverified.
 
-* `replayU F p s` (`Snark/Statement/Compiler/Transcript.lean`): `xrun` with the permutation
+* `replayU F p s` (`Theory/Snark/Compiler/Transcript.lean`): `xrun` with the permutation
   answered by `F`, without the history, the commitments' words or the openings' authentication.
 * `replayIn F p s`: the permutation inputs the replay makes, in order.
 * `replayU_of_xrun`: where `xrun` returns, the replay returns the same value and state.

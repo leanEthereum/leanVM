@@ -10,7 +10,7 @@ public import Common.Defs
 The two-oracle form of a game (an honest part with the hash `H`, the adversary with `H`, `π` and
 `π⁻¹`, an honest part with `H` and direct calls `F` of the permutation, `rpmGame2`) and its real
 world (`realGame2`: `F` answered by `π`): the form the two-oracle transfer
-(`Common.keccak256_transfer2`) takes, moved here from `Common/Statement/RandomPermutation.lean` since no
+(`Common.keccak256_transfer2`) takes, moved here from `Security/Permutation.lean` since no
 end statement names them (LeanDA's games are stated with `π` queries, `LeanDa/Statement/LeanDa.lean`).
 -/
 

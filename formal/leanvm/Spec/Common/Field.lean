@@ -1,12 +1,12 @@
 module
 
-public import Common.Statement.Keccak
+public import Spec.Common.Keccak
 public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Fields.Extension
 public import FastFields.FieldWords
 public import FastFields.QuadExt
-public import Common.Statement.Fast.Keccak
-public import Common.Statement.Lemmas.FieldModulus
+public import Spec.Common.Fast.Keccak
+public import Spec.Common.Lemmas.FieldModulus
 
 /-!
 # The fields
@@ -26,7 +26,7 @@ limb `i` is the coefficient of `y^i`. Natural-number casts follow characteristic
 a `K` word, a `K` word as bytes, and a digest as two `E` elements.
 
 `E`'s field instance needs its modulus irreducible (`ePoly_irreducible`), proved in
-`Common/Statement/Lemmas/FieldModulus.lean`.
+`Spec/Common/Lemmas/FieldModulus.lean`.
 -/
 
 @[expose] public section

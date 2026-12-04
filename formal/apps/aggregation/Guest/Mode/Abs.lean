@@ -2,7 +2,7 @@ module
 
 public import Guest.ExecCore
 public import Guest.Mode.Bucket
-public import Isa.Statement.Execute
+public import Spec.Isa.Execute
 
 /-!
 # The frame walk's domain

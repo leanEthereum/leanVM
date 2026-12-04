@@ -9,12 +9,12 @@
 
 module
 
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import Iop.RoundByRound.Prog
 public import Iop.RoundByRound.Strategy
-public import Snark.Statement.Prover.Run
+public import Spec.Snark.Prover.Run
 public import Snark.Sponge.KeccakHash
 import Common.FieldBits
 public import Snark.Bridges.ToArkLib.Merkle

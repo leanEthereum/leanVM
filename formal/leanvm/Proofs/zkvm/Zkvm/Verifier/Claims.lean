@@ -10,12 +10,12 @@ module
 public import Iop.RoundByRound.Prog
 public import Zkvm.Verifier.Phases
 public import Snark.Piop.Field
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The claim-list form of `verify_execution`
 
-`Zkvm/Statement/Verifier/Lib.lean` transcribes steps 4 to 7 of `verify_execution` as the Rust
+`Spec/Zkvm/Verifier/Lib.lean` transcribes steps 4 to 7 of `verify_execution` as the Rust
 writes them (`crates/verifier/src/lib.rs`): `tableSumcheck` returns each table's point and
 evaluations, step 6 reads the `KECCAK` row's output lanes off them, and the opening drops the
 claims `ColumnClaim.onStack` finds no placement for, the output lanes'. The proofs reason on the

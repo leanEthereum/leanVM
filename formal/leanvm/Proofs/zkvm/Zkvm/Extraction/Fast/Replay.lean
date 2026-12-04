@@ -5,10 +5,10 @@ import Snark.Rpm.Paths
 import Common.Sponge
 public import Common.Defs
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-import Zkvm.Statement.LeanVmSpec
-import Zkvm.Statement.LeanVm
-import Zkvm.Statement.CostMachine
-import Zkvm.Statement.CompletenessChoice
+import Spec.Zkvm.LeanVm
+import Security.LeanVm
+import Security.Snark
+import Theory.Zkvm.CompletenessChoice
 public import Zkvm.Extraction.Fast.SortedMap
 public import Zkvm.FiatShamir.WithHash
 
@@ -69,7 +69,7 @@ section
 /-!
 # The transcript's replay, indexed and bounded
 
-The statement's replay (`TranscriptReplay.step`, `Zkvm/Statement/LeanVm.lean`) looks up each query's
+The statement's replay (`TranscriptReplay.step`, `Security/LeanVm.lean`) looks up each query's
 edge in the list of edges and the path to extend in the list of paths, and copies a path's bytes
 to extend it: for `N` queries, `N²` state comparisons and up to `N²·136` bytes. `ReplayFast`
 keeps the edges' inputs and outputs and the newest path of each capacity in sorted maps

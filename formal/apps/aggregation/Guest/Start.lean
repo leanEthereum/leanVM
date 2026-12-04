@@ -7,11 +7,11 @@
 
 module
 
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Theory.Zkvm.CompletenessChoice
 public import Zkvm.Facts.Verifier
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Zkvm.EndToEnd.Front.PubPhase

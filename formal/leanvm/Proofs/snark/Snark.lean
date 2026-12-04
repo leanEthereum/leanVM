@@ -1,6 +1,6 @@
 module
 
-public import Snark.Statement.Theorems
+public import Theory.Snark.Theorems
 public import Snark.Compiler.Sound
 public import Snark.Compiler.Complete
 public import Snark.Compiler.Whir
@@ -20,7 +20,7 @@ public section
 
 /-! # The end theorems of the generic SNARK
 
-`Snark.theorems_hold` (at the end) proves `Snark.Statement.Theorems` (`Snark/Statement/Theorems.lean`)
+`Snark.theorems_hold` (at the end) proves `Snark.Statement.Theorems` (`Theory/Snark/Theorems.lean`)
 with no hypothesis, the compiled IOP and the BCS argument of the theorem chain (`formal/README.md`):
 
 * `Snark.compiledComplete_holds` (`Snark/Compiler/Complete.lean`): a polynomial IOP on one stack
@@ -145,7 +145,7 @@ The generic PIOP blocks' theorems are pinned here too: stacking through a layout
 #guard_msgs in
 #print axioms Snark.Argument.BatchKnowledgeSound.le_of_pairs
 
-/-- **The end theorems of the generic SNARK**, `Snark/Statement/Theorems.lean`. -/
+/-- **The end theorems of the generic SNARK**, `Theory/Snark/Theorems.lean`. -/
 theorem Snark.theorems_hold : Snark.Statement.Theorems where
   compiledComplete := Snark.compiledComplete_holds
   whirCompiledKnowledgeSound := Snark.whirCompiledKnowledgeSound_holds

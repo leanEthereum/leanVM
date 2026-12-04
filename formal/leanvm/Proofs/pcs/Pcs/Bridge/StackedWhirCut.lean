@@ -12,7 +12,7 @@ public import Pcs.Bridge.StackedWhir
 public import Pcs.Whir.Sound.CutShape
 public import Pcs.Whir.Sound.CutK
 public import Pcs.Whir.Params.Opening
-public import Iop.Statement.Interface.FinalQuery
+public import Theory.Iop.Interface.FinalQuery
 import Common.Field
 import Iop.RoundByRound.SpecRules.Basic
 
@@ -21,7 +21,7 @@ import Iop.RoundByRound.SpecRules.Basic
 
 The stacked opening is cut at its final polynomial (`Whir.Sound.verifyStackedOpeningK`): the cut returns the opening's trace (`WhirTrace`) and the program left, the final level's rest (`finalTailRest`); `Pcs.stackedCutExtract D` descends the trace through the words committed up to the cut (`descendTrace`) to level 0's stack (`tupleStack`).
 
-These are the facts of the cut a verifier program ending in stacked WHIR's opening uses for its final cut (`Iop.FinalCut`, `Snark/Statement/Compiler/Bcs.lean`):
+These are the facts of the cut a verifier program ending in stacked WHIR's opening uses for its final cut (`Iop.FinalCut`, `Theory/Snark/Compiler/Bcs.lean`):
 
 * The opening is the cut, then the program left (`verifyStackedOpening_eq_K`).
 * The program left is a proof of work of `queryGrindingBits = 17` bits, then a challenge `c`, whose

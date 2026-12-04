@@ -1,4 +1,4 @@
-import Isa.Statement.Execute
+import Spec.Isa.Execute
 import Zkvm.Verifier
 import Zkvm.Cli.Common
 import Executable.Cli.Execute

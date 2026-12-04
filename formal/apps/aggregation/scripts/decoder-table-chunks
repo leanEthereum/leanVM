@@ -126,9 +126,8 @@ they import only the tables (`GuestTables.lean`, `GuestLanes.lean`), the definit
 equality, the guest's signatures and certificates (`Guest/Glob.lean`): none of the compilers, the
 compiled decoder or the guest's proofs. This module, which imports them alone, fails to build if
 their imports reach any other `Cost`, `Zkvm.Cost` or `Guest.Cost` module (the compilers and the
-compiled decoder) but the cost machine's statement (`Cost.Statement`), any `Pcs` module but the
-commitment scheme's statement (`Pcs.Statement`), or the guest's proofs (`Guest.Functions`,
-`Guest.Located`, the protocol's modules). -/
+compiled decoder), any `Pcs` module, or the guest's proofs (`Guest.Functions`, `Guest.Located`, the
+protocol's modules). -/
 
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
@@ -139,10 +138,8 @@ open Lean Elab Command in
     `Iop.Bridges, `Iop.Proximity, `Iop.Stack, `Iop.Verifier, `Iop.RoundByRound.Script,
     `Iop.RoundByRound.Prob, `Iop.RoundByRound.Returns]
   let reached := (← getEnv).header.moduleNames.filter fun m ↦
-    (((`Zkvm.Cost).isPrefixOf m || (`Guest.Cost).isPrefixOf m ||
-        ((`Cost).isPrefixOf m && !(`Cost.Statement).isPrefixOf m)) && m != `Cost.Lang) ||
-      ((`Pcs).isPrefixOf m &&
-        !([`Pcs.Statement, `Pcs.ToMathlib, `Pcs.Prover, `Pcs.Parameters].any (·.isPrefixOf m))) ||
+    (((`Zkvm.Cost).isPrefixOf m || (`Guest.Cost).isPrefixOf m || (`Cost).isPrefixOf m) && m != `Cost.Lang) ||
+      ((`Pcs).isPrefixOf m && !([`Pcs.ToMathlib, `Pcs.Prover, `Pcs.Parameters].any (·.isPrefixOf m))) ||
       forbidden.any (·.isPrefixOf m)
   unless reached.isEmpty do
     throwError m!"the decoder's table checks import {reached.toList}: keep the definitions they \\

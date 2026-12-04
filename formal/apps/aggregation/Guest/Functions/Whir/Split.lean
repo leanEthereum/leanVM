@@ -12,13 +12,13 @@ public import Iop.RoundByRound.Prog
 public import Guest.Functions.Common.Spec
 public import Zkvm.Facts.Verifier
 public import Snark.Piop.Field
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # `verifyWhir`, split at its terminal
 
 `open_stacked` (`guests/lean_ethereum.py`, G below) runs
-`verifyWhir` (`Pcs/Statement/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
+`verifyWhir` (`Spec/Pcs/Whir.lean`; `crates/verifier/src/whir.rs`) up to its
 last `require`, the terminal's check, which `check_opening_terminal` makes.
 
 * `WhirEnd`, `whirLevelsOpen`, `whirOpen`: `whirLevels` and `verifyWhir` without the final

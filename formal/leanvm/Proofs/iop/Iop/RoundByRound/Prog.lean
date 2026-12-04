@@ -1,17 +1,17 @@
 /-
   Iop.RoundByRound.Prog
 
-  The interactive-oracle reading of the verifier language of `Iop.Statement.Verifier.Program`: histories
+  The interactive-oracle reading of the verifier language of `Spec.Iop.Verifier.Program`: histories
   of prover messages, challenges and committed words, and the round-by-round certificate whose
   escape probabilities the random-oracle theorem sums.
 -/
 
 module
 
-public import Iop.Statement.Verifier.Script
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
-import Common.Statement.Fast.Keccak
+public import Spec.Iop.Verifier.Script
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import Mathlib.Data.FinEnum
@@ -24,7 +24,7 @@ public import Common.FieldBits
 # The interactive reading of the verifier language
 
 The language (`VerifierProgram`, its five operations, and the compiled reading `runProof` on a proof
-with a hash function) is defined with the verifier, in `Iop.Statement.Verifier.Program`. This
+with a hash function) is defined with the verifier, in `Spec.Iop.Verifier.Program`. This
 module gives the second reading of the same programs: a public-coin protocol in which the prover
 sends field elements and whole matrices (`Word`s), and the verifier draws uniform challenges and
 reads rows of the matrices directly. A run is a history (`List Ev`).
@@ -114,7 +114,7 @@ noncomputable instance instFintypeKState : Fintype Common.KeccakState :=
 /-! ## The interactive reading -/
 
 -- `Word`, the histories (`Ev`, `commits`, `answer`) and `VerifierProgram.after` are the
--- statement's (`iop/Iop/Statement/Verifier/RoundByRound.lean`).
+-- statement's (`leanvm/Theory/Iop/Verifier/RoundByRound.lean`).
 
 namespace VerifierProgram
 

@@ -1,6 +1,6 @@
-import Executable.Statement.Prover.Keccak
+import Spec.Executable.Prover.Keccak
 import SnarkTests.Runs
-import Executable.Statement.Prover.Whir
+import Spec.Executable.Prover.Whir
 import Pcs.Whir.Complete.Encoding
 import Zkvm.EndToEnd.Claims
 

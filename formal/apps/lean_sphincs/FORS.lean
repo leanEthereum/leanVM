@@ -101,7 +101,7 @@ generation's 264193 hash calls and verification's 879.
 and the top one of height 10, and FORS of 24 trees of height 10, up to 1,182,000,000 signatures.
 
 **The hash** is not a parameter: the random oracle stands for Keccak-256. Its size and verification
-cost are in `Position.lean`.
+cost are in `FORS/GraphView/Position.lean`.
 -/
 
 namespace FORS

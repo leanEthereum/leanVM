@@ -12,7 +12,7 @@ public import Guest.Facts.ClaimBytes
 public import Guest.Batch.Def
 public import LeanXmss.Scheme
 public import LeanDa.Scheme
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Zkvm.Facts.Verifier

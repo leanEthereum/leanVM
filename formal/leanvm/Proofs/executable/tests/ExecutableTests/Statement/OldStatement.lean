@@ -1,10 +1,10 @@
 import ZkvmTests.Statement.OldStatement
-import Executable.Statement.ExecutableProver
+import Theory.Executable.Prover
 
 /-!
 # The executable prover's statement before it was the generic argument's
 
-`ZkvmTests/Statement/OldStatement.lean` holds leanVM's end statements as they read before they were the generic Fiat-Shamir argument's (`Snark.Argument`); here is the executable prover's, verbatim, with an `Old` suffix, proved equivalent to its new form (`Executable/Statement/ExecutableProver.lean`).
+`ZkvmTests/Statement/OldStatement.lean` holds leanVM's end statements as they read before they were the generic Fiat-Shamir argument's (`Snark.Argument`); here is the executable prover's, verbatim, with an `Old` suffix, proved equivalent to its new form (`Theory/Executable/Prover.lean`).
 -/
 
 namespace ZkvmTests.Statement.OldStatement
@@ -13,7 +13,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol Iop Common
 
 /-- **The executable prover is a compiled script**: on a valid execution within the verifier's
 size cap, at a rate exponent `1 ≤ ρ ≤ 4`, `LeanVM.Prover.prove` over any permutation in any monad
-is `runProver` of its script `LeanVM.Prover.executableScript` (`Executable/Statement/Prover/Prove.lean`).
+is `runProver` of its script `LeanVM.Prover.executableScript` (`Spec/Executable/Prover/Prove.lean`).
 -/
 def ProveRunsExecutableScriptOld : Prop :=
   ∀ {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState) (program : LeanIsaProgram)

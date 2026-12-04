@@ -13,15 +13,15 @@ public import Zkvm.Verifier.KeccakPack
 public import Iop.RoundByRound.Prog
 import Iop.ToMathlib.List
 public import Snark.Piop.Field
-public import Snark.Statement.Compiler.Iop
-public import Pcs.Statement.Scheme
+public import Theory.Snark.Compiler.Iop
+public import Theory.Pcs.Scheme
 
 /-!
 # The prover moves of the leanVM verifier
 
 `Moves g c Q G p` (`Pcs.Verifier.Moves`, with its rules and its instances on the sumcheck, ring switching and the stacked WHIR opening) says which prover moves a program allows: every proof of work's bits in `g`, each followed by a challenge, commitments and openings only if `c`, every return satisfying `Q`.
 
-The instances follow `leanVmVerifierProgram` (`Zkvm/Statement/Verifier/Lib.lean`)
+The instances follow `leanVmVerifierProgram` (`Spec/Zkvm/Verifier/Lib.lean`)
 phase by phase. Every grind is followed by a challenge: the sumcheck rounds' grinds by the round's
 challenge, the bus's by the slot weights, a GKR step's by its combiner and its `y`, the table
 phase's by `ξ`, the Keccak reduction's by its segment, `s` and `β`, ring switching's by its map,

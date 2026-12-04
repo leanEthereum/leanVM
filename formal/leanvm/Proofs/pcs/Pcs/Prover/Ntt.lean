@@ -7,7 +7,7 @@
 
 module
 
-public import Pcs.Statement.Prover.Ntt
+public import Spec.Pcs.Prover.Ntt
 public import Pcs.Whir.Complete.Encoding
 import Common.FieldBits
 import Iop.ToMathlib.Finset

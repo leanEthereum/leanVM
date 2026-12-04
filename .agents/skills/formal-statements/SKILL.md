@@ -1,6 +1,6 @@
 ---
 name: formal-statements
-description: Write or change a Lean definition or theorem statement in leanVM's formal/, above all in the trusted statement, the projects' Statement/ folders (formal/<project>/<Root>/Statement/), the specification the Rust follows. Use when asked to state, specify, define, formalize or change what is proved, to add or drop a hypothesis, to change an end theorem in a project's Statement/Theorems.lean, or when a proof seems to need a statement change. Covers sources, hypotheses, vacuity and tautology checks, and the statement-change protocol.
+description: Write or change a Lean definition or theorem statement in leanVM's formal/, above all in the trusted statement (formal/leanvm/Security, formal/leanvm/Spec, formal/leanvm/Theory and each application's formal/apps/<app>/<Root>/Statement/), the specification the Rust follows. Use when asked to state, specify, define, formalize or change what is proved, to add or drop a hypothesis, to change an end theorem (a Theorems structure, in formal/leanvm/Security/LeanVm.lean, formal/leanvm/Theory/<Component>/Theorems.lean or an application's Statement/Theorems.lean), or when a proof seems to need a statement change. Covers sources, hypotheses, vacuity and tautology checks, and the statement-change protocol.
 ---
 
 # Write a statement
@@ -9,11 +9,11 @@ The statement is the deliverable, and the proof is replaceable. A wrong statemen
 
 The rules are `formal/CONTRIBUTING.md`, "Keep the trusted base small", "Change the statement" and "The Lean and the Rust". This skill is the procedure. Proof mechanics are `formal-proofs`'s.
 
-**Done means:** every new or changed declaration cites its source (a `doc/leanvm` label, a paper) by name; each hypothesis has a reason; one witness satisfies all the hypotheses together; the substitution test fails; a change to a project's `Statement/` is stated clearly in the pull request, with the reason.
+**Done means:** every new or changed declaration cites its source (a `doc/leanvm` label, a paper) by name; each hypothesis has a reason; one witness satisfies all the hypotheses together; the substitution test fails; a change to the statement is stated clearly in the pull request, with the reason.
 
 ## 1. The Lean is the specification
 
-`Statement/` is the source of truth. Write it first, from `doc/leanvm`, the papers and your own reasoning, never by translating the Rust. Then make the Rust and the guest comply, in the same pull request (`formal/AGENTS.md`, "Changing the spec"). The differential tests are evidence that they do, not proof.
+The statement is the source of truth: leanVM's `formal/leanvm/Security`, `formal/leanvm/Spec` and `formal/leanvm/Theory`, and each application's `Statement/` (`formal/README.md`, "The trees"). Write it first, from `doc/leanvm`, the papers and your own reasoning, never by translating the Rust. Then make the Rust and the guest comply, in the same pull request (`formal/AGENTS.md`, "Changing the spec"). The differential tests are evidence that they do, not proof.
 
 Keep the Lean easy to compare with the Rust: for the verifier, the ISA, the executor, hash inputs, the wire encoding and protocol parameters, use the same structure, names and order of operations, so a disagreement shows. [`references/lean-and-rust.md`](references/lean-and-rust.md) lists the pitfalls.
 
@@ -36,8 +36,8 @@ Vacuity and tautology both compile. Run the checks of [`references/vacuity.md`](
 4. The substitution test: replace the object by another of the same shape. If the same proof still works, the statement restates rather than specifies.
 5. An error bound is below one at the deployed parameters. A predicate that must reject something has a rejected case in the tests.
 
-## 4. Changing a project's Statement/
+## 4. Changing the statement
 
-If you change `Statement/`, say so clearly in the pull request: the old and the new statement, and why. Give the witness from section 3 and update `formal/LIMITATIONS.md` if a limitation changes. A change only to docstrings or comments needs none of this.
+If you change the statement, say so clearly in the pull request: the old and the new statement, and why. Give the witness from section 3 and update `formal/LIMITATIONS.md` if a limitation changes. A change only to docstrings or comments needs none of this. Keep each file in its tree (`formal/AGENTS.md`, "Statement"): `Security` holds only leanISA, the permutation model, the cost machine, the SNARK notion for leanISA and the main theorem; what an implementer needs goes in `Spec`, a component statement the proofs go through in `Theory`; and follow the import rule there.
 
 Read each docstring of a `Theorems` field you touched as someone who does not read Lean daily: does it say in words what the field means and what it assumes?

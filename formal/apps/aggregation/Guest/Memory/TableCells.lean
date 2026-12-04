@@ -2,7 +2,7 @@
   Guest.Memory.TableCells
 
   The cells of `main`'s frame that `__jump_tables` writes: the guest's own data, apart from the
-  honest memory (`Memory.lean`), which is generic over the program.
+  honest memory (`Guest/Memory.lean`), which is generic over the program.
 -/
 
 module

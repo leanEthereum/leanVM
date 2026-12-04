@@ -1,7 +1,7 @@
 /-
   Snark.Compiler.Bcs.Defs
 
-  The proof side of the Fiat-Shamir transform (`Snark/Statement/Compiler/Snark.lean`): a
+  The proof side of the Fiat-Shamir transform (`Security/Snark.lean`): a
   statement's seeding as a seeding of the random-oracle theorem, the two-oracle experiment of an
   argument, and the contract a cut of an argument's program gives its straight-line extractor.
 -/
@@ -9,8 +9,8 @@
 module
 
 public import Snark.Extraction.Committed
-public import Snark.Statement.Compiler.Snark
-public import Snark.Statement.Compiler.SnarkTheory
+public import Security.Snark
+public import Theory.Snark.Compiler.Snark
 public import Snark.Rom.Bridge
 
 /-!

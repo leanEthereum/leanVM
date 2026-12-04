@@ -727,7 +727,7 @@ def cfun_lc(k, j, frame):
                  f'gtail := {fld["gtail"]}, nzrc := {fld["nzrc"]}, {loop_tail(k, frame)} }}')))
 
 
-# a long loop helper's passes over its body and code in windows (`CoreMode/LoopWin.lean`, `RouteWin.lean`): nested
+# a long loop helper's passes over its body and code in windows (`CoreMode/LoopWin.lean`, `Guest/CoreMode/RouteWin.lean`): nested
 # statements per body window, instructions per code window
 import windows  # noqa: E402
 WIN_STMTS, WIN_CODE = windows.CORE_STMTS, windows.CORE_CODE
@@ -1266,7 +1266,7 @@ def main(check=False):
                          ('ret', f'(Bridge.stmtsOf {fn}.body).all (CoreMode.retCellB {x})', 'its returned values\' cells'),
                          ('sel', f'(CoreMode.selGo {x} {fn}.params {fn}.body [] {fn}.body || CoreMode.loopBC {fn})', 'its `match`es\' selectors'),
                          ('rest', f'CoreMode.honRest {x} {fn}', 'the rest of its frame')]
-                # a pass over the body's statements by the recursor (`StmtWalk.lean`), not over their list
+                # a pass over the body's statements by the recursor (`Guest/CoreMode/StmtWalk.lean`), not over their list
                 walk = 'rw [← CoreMode.stmtsAll_eq]; decide +kernel'
                 # the cells read from a lane vector checked against the certificate's (`CoreMode.lanesEq`), at the data
                 # the glue states (`CoreMode.FnV.of_tie`): once (`hon<i>_L`), or in each check where the pack's checks are

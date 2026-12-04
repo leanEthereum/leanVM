@@ -1,7 +1,7 @@
 /-
   Zkvm.EndToEnd.Complete.Statement
 
-  The statement's completeness error (`Zkvm/Statement/LeanVm.lean`) is the random-oracle theorem's.
+  The statement's completeness error (`Security/LeanVm.lean`) is the random-oracle theorem's.
 -/
 
 module

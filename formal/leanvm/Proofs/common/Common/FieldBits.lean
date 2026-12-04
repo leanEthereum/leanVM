@@ -1,7 +1,7 @@
 /-
   Common.FieldBits
 
-  The words of `K = GF(2^64)` (`Common.Statement.Field`) as bits; the limb view of `E` and its
+  The words of `K = GF(2^64)` (`Spec.Common.Field`) as bits; the limb view of `E` and its
   arithmetic are `Common.Field`'s.
 -/
 

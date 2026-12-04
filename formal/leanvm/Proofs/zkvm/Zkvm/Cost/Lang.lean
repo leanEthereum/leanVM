@@ -1,9 +1,9 @@
 module
 
 public import Cost.Lang
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CompletenessChoice
+public import Security.Snark
+public import Security.LeanVm
+public import Theory.Zkvm.CompletenessChoice
 
 /-!
 # The machine encodings of the extractor's data

@@ -1,12 +1,12 @@
 module
 
-public import Zkvm.Statement.AddressIndex
+public import Spec.Zkvm.AddressIndex
 
 /-!
 # The witness of an execution, executable
 
 The run of a trace through the address indices (`powIndex`, `gLogIn`,
-`Zkvm/Statement/AddressIndex.lean`), recording each state stepped from, its bytecode slot and the
+`Spec/Zkvm/AddressIndex.lean`), recording each state stepped from, its bytecode slot and the
 instruction fetched there (`runSteps`); then the six opcode tables' rows in one pass over the steps,
 each read carrying its cell's count so far, the counters stepping by `g` in place (`rowsOf`).
 -/

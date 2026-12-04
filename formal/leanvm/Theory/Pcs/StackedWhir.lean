@@ -1,5 +1,5 @@
 /-
-  Pcs.Statement.StackedWhir
+  Theory.Pcs.StackedWhir
 
   The stacked WHIR opening as a polynomial commitment scheme of the interface `iop` states
   (`Iop.PolyCommitment`), its list decoder, and what it is to meet the interface.
@@ -7,8 +7,8 @@
 
 module
 
-public import Pcs.Statement.Scheme
-public import Iop.Statement.Interface.WhirSound
+public import Theory.Pcs.Scheme
+public import Theory.Iop.Interface.WhirSound
 
 /-!
 # Stacked WHIR as a polynomial commitment scheme

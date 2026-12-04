@@ -33,7 +33,7 @@ def header(script):
 
 
 def mark(text):
-    """A generated module's text with `generated_module` after its imports (`../isa/Isa/Generated.lean`, whose `mark` the
+    """A generated module's text with `generated_module` after its imports (`../../leanvm/Proofs/isa/Isa/Generated.lean`, whose `mark` the
     Lean generators use): no linter runs on the rest of it."""
     lines = text.split('\n')
     if 'module' not in lines or 'generated_module' in lines:
@@ -186,7 +186,7 @@ def unmarked(root='.'):
 
 
 if __name__ == '__main__':
-    # `python3 -I scripts/genfiles.py --unmarked`, from guest: fail naming each generated module not marked
+    # `python3 -I scripts/genfiles.py --unmarked`, from apps/aggregation: fail naming each generated module not marked
     if sys.argv[1:] != ['--unmarked']:
         sys.exit('usage: python3 -I scripts/genfiles.py --unmarked')
     bad = unmarked()

@@ -1,8 +1,8 @@
 module
 
 public import Common.PiOnly
-public import Common.HashSig.HashOracle
-public import Common.Signature
+public import HashSignatures.HashOracle
+public import HashSignatures.Signature
 
 @[expose] public section
 
@@ -10,7 +10,7 @@ public import Common.Signature
 # The SUF-CMA game: `π` and `π⁻¹`, nothing else
 
 The SUF-CMA game of a hash-query scheme in the model with a Keccak-256 oracle (`SufCma.rpmGameH`,
-`Common.HashSig.HashOracle`) is the statement's game with each hash call expanded into its permutation
+`HashSignatures.HashOracle`) is the statement's game with each hash call expanded into its permutation
 calls (`rpmGame_eq_expand`, by `Common.PiOnly`'s expansion).
 -/
 

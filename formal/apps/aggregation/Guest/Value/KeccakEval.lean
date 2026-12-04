@@ -7,7 +7,7 @@
 
 module
 
-public import Common.Statement.Fast.Keccak
+public import Spec.Common.Fast.Keccak
 public import Mathlib.Data.List.Basic
 public import Snark.Sponge.KeccakAbsorb
 

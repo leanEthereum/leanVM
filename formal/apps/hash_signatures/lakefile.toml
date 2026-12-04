@@ -1,0 +1,52 @@
+# The hash-based signatures' shared base, an application of leanVM's model: their algorithms and the SUF-CMA game
+# (`HashSignatures/Statement/`), and the proofs leanXMSS, leanSPHINCS and the aggregation guest share.
+name = "hash_signatures"
+version = "0.1.0"
+defaultTargets = ["HashSignaturesStatement", "HashSignatures"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../../leanvm"
+
+# The proofs shared with leanVM: Keccak-256 over the permutation on lanes, the model with a Keccak-256 oracle
+# expanded into permutation calls, the generic cost combinators.
+[[require]]
+name = "common"
+path = "../../leanvm/Proofs/common"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.36.0"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio.git"
+rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
+
+# The statement: the schemes' shared algorithms and the SUF-CMA game. Definitions only, importing no proof.
+[[lean_lib]]
+name = "HashSignaturesStatement"
+globs = ["HashSignatures.Statement.+"]
+
+[[lean_lib]]
+name = "HashSignatures"

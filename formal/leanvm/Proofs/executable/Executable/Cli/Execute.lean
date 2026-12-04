@@ -1,13 +1,13 @@
 /-
   Executable.Cli.Execute
 
-  The statement's executor (`Isa.Statement.Execute`) with the program's decoded instructions
+  The statement's executor (`Spec.Isa.Execute`) with the program's decoded instructions
   given, for the drivers that run one program on several cases. No proof imports it.
 -/
 
 module
 
-public import Isa.Statement.Execute
+public import Spec.Isa.Execute
 
 /-!
 # The executor, the program decoded once

@@ -48,7 +48,7 @@ through its proof of work of `2` bits (`RomSpec.lean`); `batch_stream_sound_hold
 children are batched as the stream's (`runBatching_node_eq_bounded`).
 
 The proof is `Rpm.detRun_le_rom` with `batch_rom` (and, for an adversary with coins, first
-`Rpm.rpmRun_le_det`, `Game.lean`): the program follows the duplex discipline (its
+`Rpm.rpmRun_le_det`, `Snark/Rpm/Game.lean`): the program follows the duplex discipline (its
 seed is the permutation of `seedInput`, zero from lane `8` on, then the duplex sponge,
 `duplexVm_batch`), it hashes only its label (`31` bytes) and commits nothing, so each of its
 queries costs at most `2^32` permutation calls (`isWeightBound_batch`).

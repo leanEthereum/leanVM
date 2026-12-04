@@ -1,6 +1,6 @@
 module
 
-public import Executable.Statement.Prover.KeccakLayer
+public import Spec.Executable.Prover.KeccakLayer
 
 /-!
 # The Keccak prover

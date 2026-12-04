@@ -9,12 +9,12 @@ module
 
 public import Pcs.Verifier.Phases
 import Iop.RoundByRound.Prog
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Snark.Piop.Field
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The phases, in normal form

@@ -8,7 +8,7 @@
 module
 
 public import Guest.Value.KeccakLayout
-public import Common.Statement.Verifier.Transcript
+public import Spec.Common.Verifier.Transcript
 public import Guest.Word
 import Guest.Value.KeccakEval
 import Iop.ToMathlib.List

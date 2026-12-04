@@ -18,7 +18,7 @@ joined by shifts in a balanced tree, in time linear-logarithmic in the length, a
 raw literal (`mkRawNatLit`), which the kernel holds as one number. Lake compiles this module to a
 native library (`precompileModules` in `lakefile.toml`) that every module importing it loads: the
 interpreter would pay a call for each step of the loops. Nothing here is trusted: the literal is the
-term the kernel checks. `formal/guest/scripts/packed.py` writes such literals.
+term the kernel checks. `formal/apps/aggregation/scripts/packed.py` writes such literals.
 -/
 
 namespace LeanVM.Guest.Packed.NatLit

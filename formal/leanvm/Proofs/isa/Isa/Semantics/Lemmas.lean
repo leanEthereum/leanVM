@@ -1,13 +1,13 @@
 /-
   Isa.Semantics.Lemmas
 
-  The lemmas about the definitions of `Isa.Statement.LeanIsa`: addressing, fetching, the step, and the
+  The lemmas about the definitions of `Security.Isa`: addressing, fetching, the step, and the
   execution loop.
 -/
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import Common.KeccakLanes
 public import FastFields.QuadExt
 public import FastFields.FieldWords

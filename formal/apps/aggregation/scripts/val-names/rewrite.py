@@ -46,7 +46,7 @@ Nothing is guessed: a literal is rewritten only in the forms above and only when
 unique. Without `--write` it only reports. With `--write` it rewrites, adds the imports
 (`Guest.ValRef`, `Guest.Data.ValNames.«f»`, private), and leaves the flagged literals
 as they are. `--report` appends one row per literal: file, line, class, literal, reason or name. Run
-from `guest`; then `scripts/val-names/gen.py` writes the names' data.
+from `apps/aggregation`; then `scripts/val-names/gen.py` writes the names' data.
 """
 import os, re, subprocess, sys
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))

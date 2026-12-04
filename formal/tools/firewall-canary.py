@@ -5,7 +5,7 @@
 
 The per-function layout (`notes/per-function-cone.md`) rests on Lake's rule that a module sees its
 imports' public closures only, so that a private `import` stops a rebuild. The canary
-(`guest/tests/GuestTests/Firewall/`: `Data`, `Check` publicly importing it, `Link` importing
+(`apps/aggregation/tests/GuestTests/Firewall/`: `Data`, `Check` publicly importing it, `Link` importing
 `Check` privately, `Use` importing `Link`, `Legacy` outside the module system) edits `Data` twice,
 its interface (a declaration added) and a proof only, builds the canary (a few seconds: it imports
 nothing else), and fails unless the modules Lake rebuilds are those `deps.py` names and `Use` is
@@ -22,7 +22,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
 import deps  # noqa: E402
 
-LEAN_VM = os.path.join(deps.ROOT, "guest")
+LEAN_VM = os.path.join(deps.ROOT, "apps", "aggregation")
 PREFIX = "GuestTests.Firewall."
 MODS = [PREFIX + m for m in ("Data", "Check", "Link", "Use", "Legacy")]
 DATA = os.path.join(LEAN_VM, "tests", "GuestTests", "Firewall", "Data.lean")

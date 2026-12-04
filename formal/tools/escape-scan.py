@@ -50,13 +50,13 @@ QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom|private)")
 # The benign uses, by file (its path from `formal/`, exactly) and word.
 ALLOWED = {
     # `copyDecl` sets compiler attributes on a declaration `addDecl` added.
-    ("executable/Executable/Prover/Fast/Copy.lean", "setEnv"),
+    ("leanvm/Proofs/executable/Executable/Prover/Fast/Copy.lean", "setEnv"),
     # The compiler's environment extensions: its measures', rewrites', literals' and compiled functions' entries.
-    ("cost/Cost/Compiler.lean", "modifyEnv"),
+    ("leanvm/Proofs/cost/Cost/Compiler.lean", "modifyEnv"),
     # `addNoncomputable` on a definition `addDecl` added.
-    ("cost/Cost/Compiler/Basic.lean", "modifyEnv"),
+    ("leanvm/Proofs/cost/Cost/Compiler/Basic.lean", "modifyEnv"),
     # The compiled functions' environment extension entry.
-    ("cost/Cost/Compiler/Translate.lean", "modifyEnv"),
+    ("leanvm/Proofs/cost/Cost/Compiler/Translate.lean", "modifyEnv"),
 }
 FORMAL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

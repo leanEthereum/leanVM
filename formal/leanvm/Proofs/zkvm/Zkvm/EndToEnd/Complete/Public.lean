@@ -12,12 +12,12 @@ public import Zkvm.EndToEnd.Complete.Claims
 public import Iop.RoundByRound.Script
 public import Snark.M3.PublicInput
 import Snark.Sponge.KeccakHash
-import Zkvm.Statement.LeanVmSpec
-import Zkvm.Statement.LeanVm
-import Zkvm.Statement.CostMachine
-import Zkvm.Statement.CompletenessChoice
+import Spec.Zkvm.LeanVm
+import Security.LeanVm
+import Security.Snark
+import Theory.Zkvm.CompletenessChoice
 import Zkvm.Facts.Verifier
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Isa.Semantics.Lemmas

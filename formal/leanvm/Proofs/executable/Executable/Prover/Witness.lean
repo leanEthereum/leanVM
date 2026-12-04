@@ -1,13 +1,13 @@
 module
 
-public import Executable.Statement.Prover.Columns
+public import Spec.Executable.Prover.Columns
 public import Zkvm.Piop.Arithmetization.Completeness.Theorem
 public import Zkvm.Extraction.Run
 public import Zkvm.EndToEnd.Front.LayoutStack
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Security.Snark
+public import Theory.Zkvm.CompletenessChoice
 public import Zkvm.Piop.Arithmetization.Completeness.Witness
 public import Zkvm.Piop.LeanIsa.Complete
 public import Zkvm.EndToEnd.Complete.Claims
@@ -1536,7 +1536,7 @@ section
 
 The specification prover runs at `traceWitness prog input t` (`skelWitness` of the run's
 skeletons) and `traceSizes prog input t` (the sizes it carries, `witnessSizes`), with the stack
-`stackOf prog s w`. The executable prover runs `witness?` (`Executable/Statement/Prover/Columns.lean`).
+`stackOf prog s w`. The executable prover runs `witness?` (`Spec/Executable/Prover/Columns.lean`).
 
 * `checkTrace_iff` (`Witness.lean`): `checkTrace` is a valid execution whose committed size is
   at most `2^30`; `isSome_witness?_iff`: `witness?` returns exactly when it holds.

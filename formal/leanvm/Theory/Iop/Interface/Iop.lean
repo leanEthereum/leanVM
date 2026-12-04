@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Interface.Iop
+  Theory.Iop.Interface.Iop
 
   An interactive oracle proof in WHIR's terms (Arnon, Chiesa, Fenzi, Yogev, ePrint 2024/1586, §3):
   a verifier program per statement, an honest prover per witness, a relation; its round-by-round
@@ -8,14 +8,14 @@
 
 module
 
-public import Iop.Statement.Verifier.Knowledge
+public import Theory.Iop.Verifier.Knowledge
 
 /-!
 # Interactive oracle proofs
 
-**An IOP** (`Iop X W`) has statements `x : X` with witnesses `W x`: per statement a verifier program returning its verdict (`verifier x`, the verifier language of `Iop.Statement.Verifier`, its oracles the words the prover commits and opens), per witness an honest prover (`prover x w`, a script of the prover's moves, `Iop.Statement.Verifier.Script`), and the relation `rel`. The verifier accepts where it returns `true`; `accepts x` is the program that returns where the verifier returns `true` and fails elsewhere.
+**An IOP** (`Iop X W`) has statements `x : X` with witnesses `W x`: per statement a verifier program returning its verdict (`verifier x`, the verifier language of `Iop.Statement.Verifier`, its oracles the words the prover commits and opens), per witness an honest prover (`prover x w`, a script of the prover's moves, `Spec.Iop.Verifier.Script`), and the relation `rel`. The verifier accepts where it returns `true`; `accepts x` is the program that returns where the verifier returns `true` and fails elsewhere.
 
-* **Round-by-round knowledge soundness** (`Iop.KnowledgeSound I ε E`): WHIR §3's definition (`RbrKnowledgeSound`, `Iop.Statement.Verifier.Knowledge`) of the accepting program from the empty history, per statement, with per-round errors `ε x` after the discount of the round's proof of work, consecutive challenges one round, and the extractor `E x` on prefixes. Its state function is `0` on the empty history and `1` where the verifier accepts.
+* **Round-by-round knowledge soundness** (`Iop.KnowledgeSound I ε E`): WHIR §3's definition (`RbrKnowledgeSound`, `Theory.Iop.Verifier.Knowledge`) of the accepting program from the empty history, per statement, with per-round errors `ε x` after the discount of the round's proof of work, consecutive challenges one round, and the extractor `E x` on prefixes. Its state function is `0` on the empty history and `1` where the verifier accepts.
 * **Completeness** (`Iop.Complete I`): on every statement and witness in the relation, the honest prover makes the verifier accept for every choice of the challenges (`VerifierProgram.AlwaysAccepts`).
 * **Agreement after extraction** (`Iop.AgreesAfter I E Good εmax`): for another extractor to inherit knowledge soundness from `E`, the runs past the first prefix at which `E` finds a witness (`FirstWitness`) are held round by round to a second invalid-state predicate whose accepting runs are good (`Good`): a specification of the verifier that need not start in an invalid state, every group within `εmax` after its grind, its invalid state holding at every first witness. Before that prefix the state function's rounds are charged, after it this invalid state's, so every group is charged once.
 -/

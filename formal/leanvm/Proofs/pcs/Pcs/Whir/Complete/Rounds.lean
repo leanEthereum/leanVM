@@ -2,10 +2,10 @@ module
 
 import Pcs.Whir.SubspaceAt
 import Pcs.Prover.Ntt
-public import Pcs.Statement.Prover.Mle
-public import Pcs.Statement.Prover.Ntt
-public import Pcs.Statement.Prover.Whir
-public import Pcs.Statement.Whir
+public import Spec.Pcs.Prover.Mle
+public import Spec.Pcs.Prover.Ntt
+public import Spec.Pcs.Prover.Whir
+public import Spec.Pcs.Whir
 public import Pcs.Whir.NovelBasis
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
@@ -409,7 +409,7 @@ section
 /-!
 # An honest fold round
 
-The prover's tables (`Pcs/Statement/Prover/Whir.lean`) hold `2^(m+1)` lanes, coefficient `c` of lane
+The prover's tables (`Spec/Pcs/Prover/Whir.lean`) hold `2^(m+1)` lanes, coefficient `c` of lane
 `l` at `c·2^(m+1) + l`; a round pairs lanes `2l` and `2l + 1` (`F`, `G`), and since the stride
 halves, every read is at an adjacent pair: the half `H[i] = f[2i]` (`getD_halfA`), the folded
 `f'[i] = f[2i+1] + α H[i] + β (XH)[i]` (`getD_foldLanesA`), `(XH)[c·2^m + l]` the rule of

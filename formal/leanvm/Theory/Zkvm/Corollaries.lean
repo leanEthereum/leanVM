@@ -1,12 +1,12 @@
 module
 
-public import Zkvm.Statement.Theorems
-public import Snark.Statement.Compiler.BcsBatch
+public import Security.LeanVm
+public import Theory.Snark.Compiler.BcsBatch
 
 /-!
 # Corollaries of leanVM's end theorems
 
-End statements that follow from leanVM's end theorems (`Zkvm.Statement.Theorems`, `Theorems.lean`) alone: batch knowledge soundness at the same bound (`Snark.Argument.BatchKnowledgeSound`, `snark/Snark/Statement/Compiler/BcsBatch.lean`). `zkvm/Zkvm.lean` proves `Zkvm.corollaries_of_theorems`, that `Theorems` implies `Corollaries` for the same extractor program, and `Zkvm.corollaries_hold`. A reviewer who trusts `Theorems` need not read this file.
+End statements that follow from leanVM's end theorems (`Zkvm.Statement.Theorems`, `Security/LeanVm.lean`) alone: batch knowledge soundness at the same bound (`Snark.Argument.BatchKnowledgeSound`, `leanvm/Theory/Snark/Compiler/BcsBatch.lean`). `leanvm/Proofs/zkvm/Zkvm.lean` proves `Zkvm.corollaries_of_theorems`, that `Theorems` implies `Corollaries` for the same extractor program, and `Zkvm.corollaries_hold`. A reviewer who trusts `Theorems` need not read this file.
 -/
 
 @[expose] public section

@@ -4,7 +4,7 @@
   (`--site-cells`, each site of `Guest/Sites/Inventory.lean`'s cells, off the table of frame cells)
   and `splits: …` (`--site-splits`, each split site's index, width, reads' groups and members, and
   members' tables and offsets).
-  Run from guest after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean`
+  Run from apps/aggregation after `lake build`: `lake env lean scripts/decoder-tables-inputs.lean`
   (`regen-guest.sh` splits the lines and runs both scripts, with `--check` in the gate).
 -/
 import Guest.DecoderTables.GuestTables

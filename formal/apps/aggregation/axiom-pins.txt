@@ -1,5 +1,5 @@
 # The theorems whose axioms check-all.sh checks from guest's build, outside it
-# (tools/axiom-footprint.sh, on the module Guest), every theorem guest/Guest.lean pins with
+# (tools/axiom-footprint.sh, on the module Guest), every theorem apps/aggregation/Guest.lean pins with
 # `#print axioms` among them (check-all.sh fails otherwise). snark's and zkvm's end theorems and the
 # wire encoding's are checked by check-all.sh's snark and zkvm, the executable prover's by its
 # executable.

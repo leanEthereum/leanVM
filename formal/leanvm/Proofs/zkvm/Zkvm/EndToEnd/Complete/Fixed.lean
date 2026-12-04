@@ -1,9 +1,9 @@
 module
 
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Security.Snark
+public import Theory.Zkvm.CompletenessChoice
 import Common.Linear
 
 @[expose] public section
@@ -11,9 +11,9 @@ import Common.Linear
 /-!
 # The completeness bound
 
-`completenessBound` (`zkvm/Zkvm/Statement/LeanVm.lean`) is at most `2^-256` at `Q = 0`
+`completenessBound` (`leanvm/Security/LeanVm.lean`) is at most `2^-256` at `Q = 0`
 (`Rpm.completenessBound_zero_le`), the bound of `LeanVM.AdaptiveCompleteness` on a statement fixed
-in advance (`LeanVM.completeness_fixed`, `executable/Executable/Prover/Complete/Fixed.lean`), and
+in advance (`LeanVM.completeness_fixed`, `leanvm/Proofs/executable/Executable/Prover/Complete/Fixed.lean`), and
 below `1` for `Q ≤ 2^252` (`Rpm.completenessBound_lt_one`).
 -/
 

@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Interface.ExtractorAgrees
+  Theory.Iop.Interface.ExtractorAgrees
 
   A polynomial commitment scheme's extractor agreeing with a list decoder of its words on the
   opening's good runs: the form in which the knowledge-soundness transfer from WHIR's extractor to
@@ -8,7 +8,7 @@
 
 module
 
-public import Iop.Statement.Interface.WhirSound
+public import Theory.Iop.Interface.WhirSound
 
 /-!
 # The scheme's extractor agrees with the list decoder

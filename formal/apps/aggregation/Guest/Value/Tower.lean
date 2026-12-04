@@ -10,8 +10,8 @@ module
 
 public import Common.FieldBits
 import Guest.Value.FieldBits
-public import Zkvm.Statement.Verifier.Lib
-public import Common.Statement.Fast.Keccak
+public import Spec.Zkvm.Verifier.Lib
+public import Spec.Common.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 import CompPoly.Fields.Binary.BF64.Impl

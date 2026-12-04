@@ -1,6 +1,6 @@
 module
 
-public import Executable.Statement.AdaptiveCompleteness
+public import Theory.Executable.AdaptiveCompleteness
 public import Zkvm.EndToEnd.Complete.Rpm
 public import Executable.Prover.Executable
 public import Snark.Sponge.ExperimentBridge
@@ -11,7 +11,7 @@ import Snark.Compiler.Bcs.Complete
 /-!
 # leanVM's adaptive completeness, for the executable prover
 
-`LeanVM.adaptiveCompleteness_holds : AdaptiveCompleteness` (`Statement/AdaptiveCompleteness.lean`):
+`LeanVM.adaptiveCompleteness_holds : AdaptiveCompleteness` (`Theory/Executable/AdaptiveCompleteness.lean`):
 an adversary querying `π` and `π⁻¹` chooses the statement, the execution and the rate, and the
 honest prover `LeanVM.Prover.prove` proves it.
 
@@ -21,7 +21,7 @@ honest prover `LeanVM.Prover.prove` proves it.
   makes no proof (`Prover.proveWithHash_eq_none`).
 * In distribution, the experiment is the adversary's run, then the prover and the verifier with
   the two calls, no proof the empty proof (`adaptiveCompletenessExperiment_evalDistEq`), which
-  `Rpm.adaptiveCompleteness_of_spec` (`zkvm/Zkvm/EndToEnd/Complete/Rpm.lean`) bounds.
+  `Rpm.adaptiveCompleteness_of_spec` (`leanvm/Proofs/zkvm/Zkvm/EndToEnd/Complete/Rpm.lean`) bounds.
 -/
 
 open OracleComp OracleSpec

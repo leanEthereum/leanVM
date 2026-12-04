@@ -16,7 +16,7 @@ public import Zkvm.FiatShamir.WithHash
 public import Zkvm.Verifier.KeccakPack
 import Iop.ToMathlib.List
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The query cost of the leanVM verifier
@@ -59,7 +59,7 @@ right after a proof of work, which permutes nothing, is charged a permutation.
 ## Deployed behaviour
 
 The bound is a statement on the program `leanVmVerifierProgram` as transcribed in
-`Zkvm.Statement.Verifier.Lib`; it covers every proof, accepted or not.
+`Spec.Zkvm.Verifier.Lib`; it covers every proof, accepted or not.
 -/
 
 namespace LeanVM.Protocol.Verifier

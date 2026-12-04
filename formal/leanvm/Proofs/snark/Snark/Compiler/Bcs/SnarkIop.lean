@@ -1,7 +1,7 @@
 /-
   Snark.Compiler.Bcs.SnarkIop
 
-  The SNARK of a polynomial IOP as an IOP in WHIR's terms (`Snark/Statement/Compiler/SnarkIop.lean`):
+  The SNARK of a polynomial IOP as an IOP in WHIR's terms (`Theory/Snark/Compiler/SnarkIop.lean`):
   its round-by-round knowledge soundness past the announcement, the agreement of the scheme's
   extractor with WHIR's on good runs, and the argument's knowledge soundness for an extractor of
   its cut.
@@ -13,7 +13,7 @@ public import Snark.Compiler.Bcs.Announce
 public import Snark.Compiler.Bcs.Sound
 public import Snark.Compiler.Whir
 public import Snark.Compiler.Program
-public import Iop.Statement.Interface.ClaimReduction
+public import Theory.Iop.Interface.ClaimReduction
 
 /-!
 # The SNARK of a polynomial IOP in WHIR's terms

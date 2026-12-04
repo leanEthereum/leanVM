@@ -598,7 +598,7 @@ def run_range(step, add_, cx, rho, ss):
     return acc, rho
 
 
-# The vector checker (`StaticVec.lean`): a bound's numbers are `Vec`s, read as zero past their end.
+# The vector checker (`Guest/Memory/StaticVec.lean`): a bound's numbers are `Vec`s, read as zero past their end.
 def vadd(a, b):
     return [x + y for x, y in zip(a, b)] + a[len(b):] + b[len(a):]
 

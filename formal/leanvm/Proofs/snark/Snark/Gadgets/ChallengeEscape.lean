@@ -15,7 +15,7 @@ public import Snark.Piop.Field
 /-!
 # Escape averages of front phases
 
-The calculus of verifier programs (`Iop.Statement.Verifier.RoundByRound`) states the probability of an
+The calculus of verifier programs (`Theory.Iop.Verifier.RoundByRound`) states the probability of an
 event over one challenge as an average, `|E|⁻¹ · Σ_c [p c]` (`avgE`, `indE`). A front phase's
 soundness at a challenge states it as `Pr{let c ← $ᵗ E}[p c] ≤ ε` for one statement and one
 stack. The front phases' invalid state

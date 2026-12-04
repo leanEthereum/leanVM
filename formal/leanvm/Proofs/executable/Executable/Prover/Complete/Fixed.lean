@@ -1,6 +1,6 @@
 module
 
-public import Executable.Statement.AdaptiveCompleteness
+public import Theory.Executable.AdaptiveCompleteness
 public import Zkvm.EndToEnd.Complete.Fixed
 import Common.QueryCost
 
@@ -11,7 +11,7 @@ import Common.QueryCost
 
 `LeanVM.completeness_fixed`: `AdaptiveCompleteness` at the adversary that outputs the statement,
 the execution and the rate without a query, at `Q = 0`, where `completenessBound` is at most
-`2^-256` (`Rpm.completenessBound_zero_le`, `zkvm/Zkvm/EndToEnd/Complete/Fixed.lean`).
+`2^-256` (`Rpm.completenessBound_zero_le`, `leanvm/Proofs/zkvm/Zkvm/EndToEnd/Complete/Fixed.lean`).
 `LeanVM.completeness_of_choice`: `AdaptiveCompleteness` for an adversary whose output a map turns
 into a choice, its prover the honest one where the output is in scope, as the guest's adversary's
 (`Statement/LeanVmGuestProver.lean`).

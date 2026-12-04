@@ -2,9 +2,9 @@ import Zkvm.Verifier.Cost
 import Zkvm.FiatShamir.WithHash
 import Zkvm.Verifier.DeferredShape
 import Zkvm.Verifier
-import Cost.Statement.Machine
+import Security.CostMachine
 import Isa.Semantics.Lemmas
-import Pcs.Statement.Scheme
+import Theory.Pcs.Scheme
 
 -- tests/LeanVMTests/Protocol/Verifier/Cost.lean
 section

@@ -3,13 +3,13 @@ module
 public import Snark.Rpm.Cost
 import Zkvm.Verifier.Claims
 import Zkvm.EndToEnd.LeanVM
-import Zkvm.Statement.LeanVmSpec
-import Zkvm.Statement.LeanVm
-import Zkvm.Statement.CostMachine
-import Zkvm.Statement.CompletenessChoice
+import Spec.Zkvm.LeanVm
+import Security.LeanVm
+import Security.Snark
+import Theory.Zkvm.CompletenessChoice
 import Common.Transfer
 import Zkvm.Facts.Verifier
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Common.Prob

@@ -1,7 +1,7 @@
 module
 
-public import Cost.Statement.Machine
-public import Common.Statement.Field
+public import Security.CostMachine
+public import Spec.Common.Field
 
 /-!
 # The compiler's language

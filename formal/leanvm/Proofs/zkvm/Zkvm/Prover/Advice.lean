@@ -6,7 +6,7 @@
 
 module
 
-public import Isa.Statement.Execute
+public import Spec.Isa.Execute
 
 /-!
 # The advice's text

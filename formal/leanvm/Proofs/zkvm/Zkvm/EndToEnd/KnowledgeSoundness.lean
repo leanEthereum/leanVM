@@ -2,7 +2,7 @@
   Zkvm.EndToEnd.KnowledgeSoundness
 
   The straight-line knowledge extractor and its knowledge soundness, the end statement
-  `LeanVM.KnowledgeSoundness` of `Zkvm/Statement/LeanVm.lean`.
+  `LeanVM.KnowledgeSoundness` of `Security/LeanVm.lean`.
 -/
 
 module

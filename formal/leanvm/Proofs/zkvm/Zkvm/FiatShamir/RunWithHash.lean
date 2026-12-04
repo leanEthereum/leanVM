@@ -1,7 +1,7 @@
 module
 
 public import Snark.Sponge.RunWithHash
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # leanVM's verifier with the hash

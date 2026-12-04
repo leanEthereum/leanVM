@@ -14,7 +14,7 @@ public import Guest.Check
 A window's cells packed in one number, base `2^16`: those of the values
 `lo, …, lo + len - 1`, and those of the other values its statements name (`CLoc`, `clocW`). An
 atom on them is a `Check.LAtom` (`locC`).
-This module imports none of the guest's data (`ViewFirewall.lean`).
+This module imports none of the guest's data (`Guest/ViewFirewall.lean`).
 -/
 
 namespace LeanVM.Guest.BytecodeLevel

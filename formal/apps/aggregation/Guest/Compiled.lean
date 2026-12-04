@@ -8,7 +8,7 @@
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import Guest.Offset
 
 namespace LeanVM.Guest

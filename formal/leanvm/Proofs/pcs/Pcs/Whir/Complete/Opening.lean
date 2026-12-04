@@ -11,14 +11,14 @@ module
 import Pcs.Verifier.WhirTarget
 public import Iop.RoundByRound.Script
 public import Pcs.Whir.Complete.Encoding
-public import Iop.Statement.Multilinear
-public import Pcs.Statement.Parameters
-public import Pcs.Statement.Prover.Mle
-public import Pcs.Statement.Prover.Ntt
-public import Iop.Statement.Prover.Script
-public import Pcs.Statement.Prover.Whir
-public import Iop.Statement.Sumcheck
-public import Pcs.Statement.Whir
+public import Spec.Iop.Multilinear
+public import Spec.Pcs.Parameters
+public import Spec.Pcs.Prover.Mle
+public import Spec.Pcs.Prover.Ntt
+public import Spec.Iop.Prover.Script
+public import Spec.Pcs.Prover.Whir
+public import Spec.Iop.Sumcheck
+public import Spec.Pcs.Whir
 import Pcs.Parameters.Whir
 
 /-!
@@ -26,7 +26,7 @@ import Pcs.Parameters.Whir
 
 The verifier is `Pcs.Verifier.verifyStackedOpening` / `verifyWhir`, with the commitment
 `commitStack`.
-The honest prover is the statement's (`Pcs.Prover.levelsA`, `Pcs/Statement/Prover/Whir.lean`) run
+The honest prover is the statement's (`Pcs.Prover.levelsA`, `Spec/Pcs/Prover/Whir.lean`) run
 on the stack's table and the batched claims' weight table in the WHIR variable order
 (`stackTable`, `basisTable`): the affine fold rounds on novel-basis coefficient tables, the next
 level's word, the out-of-domain values, the final level's folded lane and the tail sumcheck.

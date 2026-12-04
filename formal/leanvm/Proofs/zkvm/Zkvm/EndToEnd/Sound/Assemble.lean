@@ -28,7 +28,7 @@ public import Zkvm.FiatShamir.WithHash
 /-!
 # The pieces of the leanVM verifier's specification
 
-What the specification of `verifyExecutionClaims ev bytecode publicInput` (`Zkvm.Verifier.Claims`, the claim-list form of `Zkvm/Statement/Verifier/Lib.lean`'s `verifyExecution`, equal to it by `verifyExecution_claims`) is built from; the specification itself (`realSpec`, `veSpec`, `leanVmCert`) is in `Zkvm/EndToEnd/Sound/Theorem.lean`, after leanVM's reduction is composed (`Zkvm/Piop/Compose.lean`).
+What the specification of `verifyExecutionClaims ev bytecode publicInput` (`Zkvm.Verifier.Claims`, the claim-list form of `Spec/Zkvm/Verifier/Lib.lean`'s `verifyExecution`, equal to it by `verifyExecution_claims`) is built from; the specification itself (`realSpec`, `veSpec`, `leanVmCert`) is in `Zkvm/EndToEnd/Sound/Theorem.lean`, after leanVM's reduction is composed (`Zkvm/Piop/Compose.lean`).
 
 * `OpeningIface`: the stacked opening, taken at the boundary as the statement's contract `Pcs.StackedOpeningSoundWith` with its threshold, list bound and extractor, and its specification on the ghost program returning its trace (`OpeningIface.stackedSpec`).
 * `veBody`, `veBodyG`: `verify_execution` after the announced sizes (`verifyExecutionClaims_eq`), the second returning the opening's trace; the front phases `frontProg` (the bus, the table sumcheck, the public input and the Keccak reduction), and their moves.

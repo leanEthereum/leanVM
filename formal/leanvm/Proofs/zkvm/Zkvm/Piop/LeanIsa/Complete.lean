@@ -12,7 +12,7 @@ public import Snark.Bridges.ToArkLib.Refinement
 import Zkvm.Piop.Arithmetization.Completeness.Satisfied
 public import Zkvm.Piop.LeanIsa.Read
 import Zkvm.Piop.LeanIsa.Relation
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The adaptor, completeness

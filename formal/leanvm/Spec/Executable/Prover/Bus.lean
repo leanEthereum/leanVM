@@ -1,7 +1,7 @@
 module
 
-public import Executable.Statement.Prover.Gkr
-public import Executable.Statement.Prover.Columns
+public import Spec.Executable.Prover.Gkr
+public import Spec.Executable.Prover.Columns
 
 /-!
 # The bus phase, executable

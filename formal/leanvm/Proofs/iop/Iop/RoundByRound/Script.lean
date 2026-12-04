@@ -10,9 +10,9 @@ module
 
 public import Iop.RoundByRound.Prog
 public import Iop.RoundByRound.Strategy
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
-public import Iop.Statement.Prover.Script
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
+public import Spec.Iop.Prover.Script
 
 /-!
 # Honest prover scripts
@@ -40,7 +40,7 @@ verifier reads them, carrying whatever state it needs in ordinary bindings.
   that agrees with the replay of `H` after `h` runs `P` from `h` to a result related by `R`, for
   every challenge function, and commits well-shaped words on the way.
 * `interact_of_follows`: if `H` follows `P` from the commitments of `h`, the interactive run
-  `P.interact chal H h` (`iop/Iop/Statement/Verifier/RoundByRound.lean`) returns, for every `chal`, a result
+  `P.interact chal H h` (`leanvm/Theory/Iop/Verifier/RoundByRound.lean`) returns, for every `chal`, a result
   related by `R`.
 * `runFrom_of_interact`, `wins_of_alwaysAccepts`: conversely, a script whose interactive run
   returns has a replay that runs to the same result with well-shaped words; one that always wins
@@ -58,7 +58,7 @@ open Common.Parameters
 
 /-! ## Scripts
 
-The type `Script` and its moves are the statement's (`Iop/Statement/Prover/Script.lean`); the replay
+The type `Script` and its moves are the statement's (`Spec/Iop/Prover/Script.lean`); the replay
 along a history and the simulation are proofs. -/
 
 variable {α β : Type}

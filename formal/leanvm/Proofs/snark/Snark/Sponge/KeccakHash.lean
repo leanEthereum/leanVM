@@ -1,7 +1,7 @@
 /-
   Snark.Sponge.KeccakHash
 
-  Lemmas about the byte encodings and the digest encoding of `Common.Statement.RandomPermutation`.
+  Lemmas about the byte encodings and the digest encoding of `Security.Permutation`.
 -/
 
 module
@@ -9,15 +9,15 @@ module
 public import Common.Field
 public import Common.KeccakLanes
 import Snark.Sponge.KeccakAbsorb
-public import Common.Statement.Field
+public import Spec.Common.Field
 import FastFields.QuadExt
 import FastFields.FieldWords
 
 /-!
 # Lemmas about the digest encoding
 
-The hash and the digest encoding are defined in `Common.Statement.RandomPermutation` and
-`Common.Statement.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
+The hash and the digest encoding are defined in `Security.Permutation` and
+`Spec.Common.Field`, the Merkle node hash `hashPair` here. This module proves the round trips the
 proofs use: a digest and its two field elements
 (`digestOfScalars_digestScalars`, `digestScalars_digestOfScalars`), and the lengths and
 injectivity of the byte encodings.

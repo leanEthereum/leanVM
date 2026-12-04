@@ -4,7 +4,7 @@ public import Pcs.Whir.Sound.Descent
 public import Pcs.Whir.Sound.Newton
 public import Pcs.Whir.Sound.DescentV
 import Pcs.Prover.Ntt
-public import Pcs.Statement.Prover.Ntt
+public import Spec.Pcs.Prover.Ntt
 import Iop.ToMathlib.Finset
 import Pcs.ToMathlib.Array
 

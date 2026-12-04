@@ -11,7 +11,7 @@ import Zkvm.Piop.LeanIsa.Relation
 public import Zkvm.Piop.Arithmetization.Soundness.Bus
 public import Zkvm.Piop.LeanIsa.Bus
 import Zkvm.Piop.LeanIsa.Read
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The adaptor, soundness

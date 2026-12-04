@@ -8,12 +8,12 @@
 module
 
 import Iop.RoundByRound.SpecRules.Basic
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
-public import Pcs.Statement.Security
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
+public import Theory.Pcs.Security
 public import Common.FieldBits
 import Common.Field
-public import Pcs.Statement.Parameters
+public import Spec.Pcs.Parameters
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
@@ -41,7 +41,7 @@ variable {α : Type}
 
 /-! ## The per-message target -/
 
--- `εmsg = 2^-securityBits` is the statement's (`Pcs/Statement/Security.lean`).
+-- `εmsg = 2^-securityBits` is the statement's (`Theory/Pcs/Security.lean`).
 
 /-- A message whose error is `N / |E|` grinds enough bits: `N ≤ 2^(grindingBits N + 3)`. -/
 theorem le_two_pow_grindingBits (N : ℕ) : N ≤ 2 ^ (grindingBits N + (128 - securityBits)) := by

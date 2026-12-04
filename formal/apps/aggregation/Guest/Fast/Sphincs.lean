@@ -198,7 +198,7 @@ def sphincsSigOfN (σ : Val) (Vn : NFrames) : Sphincs.Signature :=
 
 /-! ## The reader is the witness's -/
 
-/-- The template's positions (`SphincsT.lean`, `SphincsSig.lean`): each FORS tree's secret, and
+/-- The template's positions (`Guest/Functions/Sig/SphincsT.lean`, `Guest/Functions/Sig/SphincsSig.lean`): each FORS tree's secret, and
 at each height its hinted pair and the bit `is_child` reads. -/
 theorem sForsPositions : ∀ c < 24, sForsBase c = spForsBase c ∧ ∀ z < 10,
     offAt spForsKids c z = sForsKid c z ∧ sForsBit (10 * c + z) = .n (offAt spForsBits c z) := by

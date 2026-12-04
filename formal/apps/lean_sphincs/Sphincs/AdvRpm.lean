@@ -2,7 +2,7 @@ module
 
 public import Sphincs.Bridge
 public import FORS.ScanSigner.Scan
-public import Common.AdvBudget
+public import HashSignatures.AdvBudget
 public import Sphincs.Cost
 public import Sphincs.Queries
 public import Sphincs.CrateSim

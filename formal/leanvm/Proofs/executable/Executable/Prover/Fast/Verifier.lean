@@ -1,12 +1,12 @@
 import Executable.Prover.Fast.Copy
-import Zkvm.Statement.Verifier.Lib
-import Pcs.Statement.Parameters
+import Spec.Zkvm.Verifier.Lib
+import Spec.Pcs.Parameters
 import Zkvm.Facts.Verifier
 
 /-!
 # The verifier, compiled with `E`'s word-level arithmetic
 
-The verifier's definitions (`Pcs/Statement/Parameters.lean`, `Zkvm/Statement/Verifier/`) that multiply
+The verifier's definitions (`Spec/Pcs/Parameters.lean`, `Spec/Zkvm/Verifier/`) that multiply
 in `E`, or call one that does, copied (`Copy.lean`), callee-first; the prover's copies
 (`Prover.lean`) call them. Two are written by hand first, so that the copies call them:
 `verifyKeccakLayer.fast`, the layer with its kernel `eq` read from an array (the statement reads
@@ -89,8 +89,8 @@ end LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Prover.Fast Common.Parameters
 
-fast_copy_modules_final Pcs.Statement.Parameters Common.Statement.Grinding Iop.Statement.Multilinear
-  Iop.Statement.Sumcheck Pcs.Statement.Whir Pcs.Statement.RingSwitch Zkvm.Statement.Verifier
+fast_copy_modules_final Spec.Pcs.Parameters Spec.Common.Grinding Spec.Iop.Multilinear
+  Spec.Iop.Sumcheck Spec.Pcs.Whir Spec.Pcs.RingSwitch Spec.Zkvm.Verifier
 
 namespace LeanVM.Protocol.Verifier
 

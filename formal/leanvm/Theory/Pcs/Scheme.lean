@@ -1,5 +1,5 @@
 /-
-  Pcs.Statement.Scheme
+  Theory.Pcs.Scheme
 
   The stacked polynomial commitment scheme the verifier opens: the committed stack, its
   claims, the stacks a commitment binds, the opening's completeness, and its round-by-round
@@ -8,10 +8,10 @@
 
 module
 
-public import Iop.Statement.Verifier.RoundByRound
-public import Iop.Statement.Stack
-public import Pcs.Statement.Security
-public import Pcs.Statement.Prover.Whir
+public import Theory.Iop.Verifier.RoundByRound
+public import Theory.Iop.Stack
+public import Theory.Pcs.Security
+public import Spec.Pcs.Prover.Whir
 public import CompPoly.Multilinear.Basic
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Data.Set.Card
@@ -21,7 +21,7 @@ public import Mathlib.Data.Nat.Choose.Basic
 # The stacked polynomial commitment scheme
 
 The prover commits one stack: a column `q : Column μ` of `2^μ` values in `K`, the values of a
-multilinear on the cube. The verifier's programs (`Pcs/Statement/Whir.lean`) give the
+multilinear on the cube. The verifier's programs (`Spec/Pcs/Whir.lean`) give the
 scheme's three phases:
 
 * **commit**, `commitStack μ R`: the stack's root, a level-0 word of `2^(μ − 6 + R)` columns of
@@ -51,7 +51,7 @@ columns. Candidates are `K`-valued stacks by type, with `K`-polynomial high part
 ## Soundness by list decoding
 
 `StackedOpeningSound` is the opening's knowledge soundness, round by round (`Spec`,
-`Iop.Statement.Verifier.RoundByRound`): there are a level-0 agreement threshold `thr μ R`, a list
+`Theory.Iop.Verifier.RoundByRound`): there are a level-0 agreement threshold `thr μ R`, a list
 bound `listMax μ R` and an extractor reading the opening's transcript such that
 
 * at most `listMax μ R` stacks are candidates of any word at the threshold, few enough that the
@@ -72,12 +72,12 @@ local history the specification walks (the contract is stated for each start his
 `StackedOpeningComplete`: for admissible sizes, a stack `q` and at most `maxStackedClaims` claims
 with multilinear weights (`IsMultilinearFn`) that hold of `q`, the honest prover
 (`honestStackedProver`: the statement prover's word `stackWordFast`, then `openingByWeights`,
-`Pcs/Statement/Prover/Whir.lean`) makes `commitStack μ R` followed by
+`Spec/Pcs/Prover/Whir.lean`) makes `commitStack μ R` followed by
 `verifyStackedOpening μ R claims` accept in the interactive run (`VerifierProgram.interact`,
-`Iop.Statement.Verifier.RoundByRound`) for every choice of the challenges; and the honest opening makes
+`Theory.Iop.Verifier.RoundByRound`) for every choice of the challenges; and the honest opening makes
 `verifyStackedOpening μ R claims` accept after any history whose only commitment is the honest root
 (`honestRoot`), which is how the opening follows a polynomial IOP's phases (the compiler of
-`snark`, `Snark/Statement/Compiler/Iop.lean`, of which the scheme is an instance).
+`snark`, `Theory/Snark/Compiler/Iop.lean`, of which the scheme is an instance).
 -/
 
 open Iop

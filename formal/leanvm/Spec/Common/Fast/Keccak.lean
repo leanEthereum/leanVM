@@ -1,23 +1,23 @@
 /-
-  Common.Statement.Fast.Keccak
+  Spec.Common.Fast.Keccak
 
   Keccak-f[1600] and Keccak-256 as the compiled verifier runs them: the rounds with their lanes
   written out as scalars, and a block's lanes read from an array, each proved equal to the
   definition it replaces and swapped in for compilation by `@[csimp]`.
 
   Speed only: `@[csimp]` lemmas, each proved, that change how the statement's definitions are
-  compiled and nothing they mean. Not part of what a reviewer of `Statement/` must read.
+  compiled and nothing they mean. Not part of what a reviewer of `Spec` must read.
 -/
 
 module
 
-public import Common.Statement.Keccak
+public import Spec.Common.Keccak
 public import Mathlib.Tactic.IntervalCases
 
 /-!
 # The compiled Keccak
 
-`Keccak.round` (`Common.Statement.Keccak`) is written as loops: θ's parities and its
+`Keccak.round` (`Spec.Common.Keccak`) is written as loops: θ's parities and its
 mix as vectors built from functions, ρ and π as twenty-five writes into a zero state, χ as a
 vector of index arithmetic. `roundLanes` is the same round with its twenty-five lanes written
 out, the indices and rotations computed once (`round_eq_roundLanes`, lane by lane).
@@ -33,7 +33,7 @@ the definitions above. `keccakF1600` compiles as `keccakFScalar`: the twenty-fou
 Keccak-f[1600] in `Id`, without the monad
 and with the blocks read from arrays (`keccak256_eq_keccak256Blocks`); the lemma equating each
 with its restatement compiles it as the restatement in every module that imports this one
-(`Common.Statement.Field` and `LeanDa.Statement.LeanDa` do, so the statement's own definitions and every module
+(`Spec.Common.Field` and `LeanDa.Statement.LeanDa` do, so the statement's own definitions and every module
 of the repository compile them so). `keccak256With`, over any permutation in any monad, is
 restated with the blocks read from arrays (`keccak256With_eq_keccak256WithArray`): the verifier,
 the prover and the schemes hash with it, over Keccak-f[1600] when run. Nothing here transcribes

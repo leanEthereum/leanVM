@@ -1,12 +1,12 @@
 module
 
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.CostMachine
+public import Spec.Zkvm.LeanVm
+public import Security.Snark
 
 /-!
 # leanVM's adaptive completeness: the choice, the prover then the verifier, the bound
 
-**Adaptive completeness**: an adversary querying `π` and `π⁻¹` chooses the statement, the execution and the rate (`CompletenessChoice`), and the honest prover `LeanVM.Prover.prove` proves it; the choice is in scope (`CompletenessChoice.Valid`) and yet the proof is rejected, or none is made (`proveAndVerify`), with probability at most `completenessBound Q`. The choice, the prover then the verifier and the bound are here, and `zkvm` proves adaptive completeness for any prover it covers (`LeanVM.Rpm.adaptiveCompleteness_of_spec`); the experiment and the statement (`LeanVM.AdaptiveCompleteness`) run the executable prover, so they are `executable`'s (`executable/Executable/Statement/AdaptiveCompleteness.lean`), as is the guest's form (`GuestProverComplete`).
+**Adaptive completeness**: an adversary querying `π` and `π⁻¹` chooses the statement, the execution and the rate (`CompletenessChoice`), and the honest prover `LeanVM.Prover.prove` proves it; the choice is in scope (`CompletenessChoice.Valid`) and yet the proof is rejected, or none is made (`proveAndVerify`), with probability at most `completenessBound Q`. The choice, the prover then the verifier and the bound are here, and `zkvm` proves adaptive completeness for any prover it covers (`LeanVM.Rpm.adaptiveCompleteness_of_spec`); the experiment and the statement (`LeanVM.AdaptiveCompleteness`) run the executable prover, so they are `executable`'s (`leanvm/Theory/Executable/AdaptiveCompleteness.lean`), as is the guest's form (`GuestProverComplete`).
 -/
 
 @[expose] public section

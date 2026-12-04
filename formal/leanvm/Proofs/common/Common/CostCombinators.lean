@@ -1,8 +1,8 @@
 module
 
 public import Common.QueryCost
-public import Common.Statement.RandomPermutation
-public import Common.Statement.Fast.Keccak
+public import Security.Permutation
+public import Spec.Common.Fast.Keccak
 
 @[expose] public section
 

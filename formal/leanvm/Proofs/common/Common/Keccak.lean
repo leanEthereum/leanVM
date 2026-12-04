@@ -28,7 +28,7 @@ honest parties and by the adversary. In the random-permutation model (RPM) `H` i
 
 The duplex discipline: every direct call `F x` absorbs a non-final block (`NF`, a block that no
 padding ends with) into the initial state of the sponge or into the answer of an earlier direct
-call, keeping the capacity. The verifier's duplex (`Common/Statement/Verifier/Transcript.lean`)
+call, keeping the capacity. The verifier's duplex (`Spec/Common/Verifier/Transcript.lean`)
 does: its initial state is the zero state with lanes `0..8` overwritten, and each duplexing
 overwrites lanes `0..16` of the previous answer, so the absorbed block is zero in lane 16, the
 lane of the padding's last byte `0x80`.

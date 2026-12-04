@@ -1,12 +1,12 @@
 module
 
-public import Common.Statement.Grinding
-public import Iop.Statement.Verifier.Script
+public import Spec.Common.Grinding
+public import Spec.Iop.Verifier.Script
 
 /-!
 # A sumcheck prover
 
-The prover's language (`Script`) is `Iop.Statement.Verifier.Script`'s; a sumcheck prover in it,
+The prover's language (`Script`) is `Spec.Iop.Verifier.Script`'s; a sumcheck prover in it,
 with the wire format and the grinds of the deployed transcript.
 -/
 

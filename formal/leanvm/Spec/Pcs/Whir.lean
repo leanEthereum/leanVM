@@ -1,8 +1,8 @@
 module
 
-public import Iop.Statement.Sumcheck
-public import Iop.Statement.StackClaim
-public import Pcs.Statement.Parameters
+public import Spec.Iop.Sumcheck
+public import Spec.Iop.StackClaim
+public import Spec.Pcs.Parameters
 
 /-!
 # The WHIR opening

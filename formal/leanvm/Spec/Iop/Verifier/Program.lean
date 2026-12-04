@@ -1,11 +1,11 @@
 module
 
-public import Common.Statement.Verifier.Transcript
+public import Spec.Common.Verifier.Transcript
 
 /-!
 # The verifier language and its run
 
-The verifier touches the proof through five operations: reading a scalar, sampling a challenge, checking a proof of work, reading a root as two scalars, and opening rows of a commitment. It computes everything else from their results; `VerifierProgram α` is the free monad over them, run (`run`, `runProof`) as the deployed non-interactive verifier: the challenges squeezed out of the duplex sponge, and the rows authenticated by Merkle paths, which come from a separate channel that the sponge does not absorb (`Common.Statement.Verifier.Transcript`).
+The verifier touches the proof through five operations: reading a scalar, sampling a challenge, checking a proof of work, reading a root as two scalars, and opening rows of a commitment. It computes everything else from their results; `VerifierProgram α` is the free monad over them, run (`run`, `runProof`) as the deployed non-interactive verifier: the challenges squeezed out of the duplex sponge, and the rows authenticated by Merkle paths, which come from a separate channel that the sponge does not absorb (`Spec.Common.Verifier.Transcript`).
 
 The proof is `Proof`; its openings are grouped in phases, which its wire encoding (a compression layer formalized in `zkvm`) needs.
 -/

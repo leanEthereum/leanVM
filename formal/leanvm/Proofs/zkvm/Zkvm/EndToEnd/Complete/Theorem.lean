@@ -11,7 +11,7 @@ import Zkvm.Piop.LeanIsa.Complete
 import Zkvm.Piop.Arithmetization.Completeness.Theorem
 import Zkvm.FiatShamir.WithHash
 public import Zkvm.Facts.Verifier
-public import Zkvm.Statement.CostMachine
+public import Security.Snark
 
 -- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
 open Iop Snark
@@ -116,7 +116,7 @@ section
 # Perfect completeness of the leanVM verifier
 
 The verifier is the program `leanVmVerifierProgram` (`Zkvm.Verifier`), the transcription
-(`Zkvm/Statement/Verifier/Lib.lean`) of `verify_execution`, `crates/verifier/src/lib.rs` at
+(`Spec/Zkvm/Verifier/Lib.lean`) of `verify_execution`, `crates/verifier/src/lib.rs` at
 leanVM. Its honest prover (`honestStrategy`) is assembled
 (`Complete.Assemble`) from the phases' honest scripts: the announcement, the commitment and its
 out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth below `64` by

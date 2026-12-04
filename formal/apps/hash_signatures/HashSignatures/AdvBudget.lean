@@ -2,9 +2,9 @@ module
 
 public import Common.WithHash
 public import Common.PiOnly
-public import Common.HashSig.PiOnly
+public import HashSignatures.PiOnly
 public import Common.Linear
-public import Common.StaticSwap
+public import HashSignatures.StaticSwap
 
 -- Common/WithHashBridge.lean
 section
@@ -49,7 +49,7 @@ end
 
 end
 
--- Common/AdvBudget.lean
+-- HashSignatures/AdvBudget.lean
 section
 
 @[expose] public section

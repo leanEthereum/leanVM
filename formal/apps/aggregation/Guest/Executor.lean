@@ -6,7 +6,7 @@
 
 module
 
-public import Isa.Statement.Execute
+public import Spec.Isa.Execute
 public import Guest.Statement.Data.AdviceHints
 public import Guest.Hints
 public import Guest.Facts.Guest

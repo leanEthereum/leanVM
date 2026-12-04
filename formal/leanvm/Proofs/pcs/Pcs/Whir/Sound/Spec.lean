@@ -1,16 +1,16 @@
 module
 
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Common.Field
 public import Common.FieldBits
 public import Iop.RoundByRound.Prog
-public import Iop.Statement.Multilinear
-public import Pcs.Statement.Parameters
-public import Iop.Statement.Prover.Script
-public import Iop.Statement.Verifier.Interact
-public import Iop.Statement.Verifier.RoundByRound
-public import Iop.Statement.Sumcheck
-public import Pcs.Statement.Whir
+public import Spec.Iop.Multilinear
+public import Spec.Pcs.Parameters
+public import Spec.Iop.Prover.Script
+public import Spec.Iop.Verifier.Interact
+public import Theory.Iop.Verifier.RoundByRound
+public import Spec.Iop.Sumcheck
+public import Spec.Pcs.Whir
 public import Pcs.Verifier.Phases
 import Pcs.Proximity.Interleaved
 public import Iop.RoundByRound.Prob
@@ -46,7 +46,7 @@ of leaf `v` (the program's `row.reverse.map ofK`), `laneWord μ R W`.
   than `d` points of `K` is over `K`, so a level-0 list member at a threshold above its degree is
   (`Pcs.Whir.Sound.Spec` reads a candidate off it).
 
-The candidates are `Pcs.Statement.Scheme`: the stack's block `u` (cells
+The candidates are `Theory.Pcs.Scheme`: the stack's block `u` (cells
 `x + 2^(μ−6)·u`) is the message of lane `u`, `f(u, x) = q(x, u)` of Annex B "Optimizations".
 -/
 
@@ -2296,7 +2296,7 @@ section
 The opening's input (`verifyWhir`'s arguments and the stack's root) is the
 level-0 commitment `W₀`, a weight function `w` (the batched `evaluateBasis`, a function of a point
 of the stack's cube, bit `0` first) and a target `t`. Its relation, in the terms of
-`Pcs.Statement.Scheme`: **every candidate `q` of `W₀` at the Johnson threshold
+`Theory.Pcs.Scheme`: **every candidate `q` of `W₀` at the Johnson threshold
 violates the claim**, `¬ StackClaim.Holds μ (w, t) q`, i.e. `Σ_j w(j) q_j ≠ t`.
 
 The verifier's sumcheck runs in the order (lanes, message bits): the first `ℓ₀ = 6` variables are

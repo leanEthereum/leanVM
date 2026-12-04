@@ -8,11 +8,11 @@ public section
 /-! # The executor
 
 `isa` states no end theorem; its executor's theorems, which the proof system's completeness uses
-(`zkvm/Zkvm.lean`: `execute_completeX`), are pinned here. The build fails if their axiom footprint
+(`leanvm/Proofs/zkvm/Zkvm.lean`: `execute_completeX`), are pinned here. The build fails if their axiom footprint
 ever grows beyond Lean's three standard axioms.
 
 `LeanVM.Prover.Exec.execute_sound`: an execution the executor `LeanVM.Prover.Exec.execute`
-(`Isa/Statement/Execute.lean`) returns is a valid execution of the program on the public input,
+(`Spec/Isa/Execute.lean`) returns is a valid execution of the program on the public input,
 whatever the hints and streams (`Isa/Execute/Sound.lean`). -/
 
 /-- info: 'LeanVM.Prover.Exec.execute_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/

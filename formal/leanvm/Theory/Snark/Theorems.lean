@@ -1,16 +1,16 @@
 module
 
-public import Snark.Statement.Compiler.Snark
-public import Snark.Statement.Compiler.SnarkTheory
-public import Snark.Statement.Compiler.Whir
-public import Snark.Statement.Compiler.CompiledIop
-public import Snark.Statement.Compiler.Bcs
-public import Snark.Statement.Compiler.SnarkIop
+public import Security.Snark
+public import Theory.Snark.Compiler.Snark
+public import Theory.Snark.Compiler.Whir
+public import Theory.Snark.Compiler.CompiledIop
+public import Theory.Snark.Compiler.Bcs
+public import Theory.Snark.Compiler.SnarkIop
 
 /-!
 # The theorems of `snark`
 
-The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the polynomial commitment scheme (`Compiler/Iop.lean`, `Iop.Statement.Interface.PolyCommitment`), in WHIR's round-by-round terms (`Compiler/Whir.lean`, `Compiler/CompiledIop.lean`); the BCS transformation of an IOP (`Compiler/Bcs.lean`); and the SNARK of a polynomial IOP as such an IOP (`Compiler/SnarkIop.lean`). They are the compiled IOP and the BCS argument of the theorem chain (`formal/README.md`). `snark/Snark.lean` proves `Theorems` (`Snark.theorems_hold`) with Lean's three axioms.
+The polynomial IOP compiler's end statements, one field of `Theorems` each, generic over the polynomial commitment scheme (`Compiler/Iop.lean`, `Theory.Iop.Interface.PolyCommitment`), in WHIR's round-by-round terms (`Compiler/Whir.lean`, `Compiler/CompiledIop.lean`); the BCS transformation of an IOP (`Compiler/Bcs.lean`); and the SNARK of a polynomial IOP as such an IOP (`Compiler/SnarkIop.lean`). They are the compiled IOP and the BCS argument of the theorem chain (`formal/README.md`). `leanvm/Proofs/snark/Snark.lean` proves `Theorems` (`Snark.theorems_hold`) with Lean's three axioms.
 -/
 
 @[expose] public section

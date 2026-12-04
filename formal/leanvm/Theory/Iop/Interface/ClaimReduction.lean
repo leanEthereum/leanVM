@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Interface.ClaimReduction
+  Theory.Iop.Interface.ClaimReduction
 
   Claim reductions: scalar-only public-coin programs from a statement to the statement it reduces
   to, their round-by-round soundness between relations on an oracle, their completeness, and their
@@ -8,8 +8,8 @@
 
 module
 
-public import Iop.Statement.Stack
-public import Iop.Statement.Verifier.Knowledge
+public import Theory.Iop.Stack
+public import Theory.Iop.Verifier.Knowledge
 
 /-!
 # Claim reductions

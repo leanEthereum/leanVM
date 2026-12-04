@@ -12,7 +12,7 @@ public import Snark.Piop.GkrComplete
 public import Zkvm.Verifier.Gkr
 public import Zkvm.EndToEnd.Claims
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Zkvm.FiatShamir.RunWithHash
 
 /-!

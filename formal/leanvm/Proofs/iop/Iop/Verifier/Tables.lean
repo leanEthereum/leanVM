@@ -8,9 +8,9 @@
 
 module
 
-public import Iop.Statement.Multilinear
-public import Iop.Statement.StackClaim
-public import Iop.Statement.Stack
+public import Spec.Iop.Multilinear
+public import Spec.Iop.StackClaim
+public import Theory.Iop.Stack
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List
 public import Iop.Verifier.EqKernel
@@ -22,7 +22,7 @@ import Common.Field
 The honest WHIR prover holds two value tables on the cube `{0,1}^m` (index `i` is the cube point
 `boolPoint m i`, bit `0` first): the message `g` and the weight `W` of the running claim
 `Σ_x W(x)·g(x)`. Everything the verifier computes about them is a function of
-`Iop/Statement/Multilinear.lean` on lists, and this module proves what those functions compute.
+`Spec/Iop/Multilinear.lean` on lists, and this module proves what those functions compute.
 
 * `foldPairs r t` fixes the first coordinate at `r`; `foldAll t r` fixes the first `|r|`
   coordinates (`getD_foldAll`: entry `x` is `Σ_j eq(j, r)·t[j + 2^|r|·x]`), so `multilinearEval t p`
@@ -34,7 +34,7 @@ The honest WHIR prover holds two value tables on the cube `{0,1}^m` (index `i` i
   (`sumcheckRoundPoly 3 claim none`). `polyEval_roundQuad`: when `claim = Σ W·g`, its value at `c`
   is the sum of the folded product, `Σ (foldPairs c W)·(foldPairs c g)`.
 * `axpy s W T = W + s·T`: every one of these functions is linear in the weight table.
-* `IsMultilinearFn` (`Pcs.Statement.Scheme`) holds for products of affine factors
+* `IsMultilinearFn` (`Theory.Pcs.Scheme`) holds for products of affine factors
   (`affProd`), hence for `eqEval z`, for linear combinations, and for a function of a rotated
   point (`isMultilinearFn_rotate`). Such a function is the multilinear extension of its table
   (`multilinearEval_tableOf`).

@@ -1,17 +1,17 @@
 /-
   Zkvm.EndToEnd.Argument
 
-  leanVM's seeding (`Zkvm/Statement/LeanVm.lean`) is valid, as the generic Fiat-Shamir theorems
+  leanVM's seeding (`Security/LeanVm.lean`) is valid, as the generic Fiat-Shamir theorems
   assume (`Snark.Seeding.Valid`).
 -/
 
 module
 
 public import Snark.Compiler.Bcs.Defs
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.CompletenessChoice
+public import Spec.Zkvm.LeanVm
+public import Security.LeanVm
+public import Security.Snark
+public import Theory.Zkvm.CompletenessChoice
 public import Zkvm.Verifier.Cost
 public import Zkvm.EndToEnd.Front.LayoutInstance
 public import Zkvm.EndToEnd.Complete.Public
@@ -22,7 +22,7 @@ public import Zkvm.Extraction.Defs
 /-!
 # leanVM's seeding is valid
 
-leanVM's argument (`leanVmArgument`, `Zkvm/Statement/LeanVm.lean`) seeds its sponge by hashing the
+leanVM's argument (`leanVmArgument`, `Security/LeanVm.lean`) seeds its sponge by hashing the
 version tag then the bytecode's words to the IV and absorbing the public input's digest beside it
 (`leanVmSeeding`). The two name the statement, the bytecode's words naming the program
 (`bytecodeWords_injective`) and the digest the public input (`publicDigest_injective`), and the

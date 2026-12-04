@@ -17,7 +17,7 @@ public import Pcs.Whir.Sound.Weights
 /-!
 # Stacked WHIR in WHIR's sense
 
-* `stackedDecoder_decodes`: the list decoder `stackedDecoder thr` (`Pcs/Statement/StackedWhir.lean`),
+* `stackedDecoder_decodes`: the list decoder `stackedDecoder thr` (`Theory/Pcs/StackedWhir.lean`),
   the candidates at the threshold (`Candidates μ R (thr μ R)`) listed, list decodes the words
   (finitely many at admissible sizes, pcs's `candidates_finite`).
 * `stackedWhir_whirSound`: where pcs's contract holds (`StackedOpeningSoundWith thr listMax ext`),

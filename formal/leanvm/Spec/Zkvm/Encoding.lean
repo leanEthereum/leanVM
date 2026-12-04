@@ -1,6 +1,6 @@
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 
 /-!
 # How the verifier receives a program and a public input
@@ -8,7 +8,7 @@ public import Isa.Statement.LeanIsa
 The bus code of each opcode, an instruction as sixteen `K` slots (specification §8.1), the program
 as the table of words the verifier reads (`bytecodeWords`), and the public input as its digest
 (`publicInputDigest`); and back, the program and the public input from the bytes of the verifier's
-files (`decodeWords`, `decodeProgram`, `decodeDigest`). The ISA (`Isa.Statement.LeanIsa`) knows
+files (`decodeWords`, `decodeProgram`, `decodeDigest`). The ISA (`Security.Isa`) knows
 none of this: it is how the proof system writes the ISA's objects down.
 -/
 

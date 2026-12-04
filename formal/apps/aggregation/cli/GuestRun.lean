@@ -1,7 +1,7 @@
 import Guest.Statement.LeanVmGuestProver
 import Guest.Bytecode
 import Guest.Cli.GuestCase
-import Executable.Statement.Prover.Prove
+import Spec.Executable.Prover.Prove
 import Guest.Prover.Fast
 import Zkvm.Facts.Verifier
 import Executable.Cli.Execute
@@ -12,7 +12,7 @@ import Executable.Cli.Execute
 `lake exe guest-run [--rust DIR] [--prove | --prove-case NAME...] <case>...` reads cases written by the exporter's test
 `guest_diff` (`scripts/guest-export`, format `leanvm-guest-diff 5`: a real aggregation's IV,
 statement and witness) and, from the statement and the witness alone, runs the statement's
-witness generation and prover (`Guest/Statement/LeanVmGuestAdvice.lean`, `LeanVmGuestProver.lean`) on the guest program, as
+witness generation and prover (`Guest/Statement/LeanVmGuestAdvice.lean`, `Guest/Statement/LeanVmGuestProver.lean`) on the guest program, as
 `guestArray` (equal to `guestProgram`, its instructions read from an array):
 
 * checks that the case's IV is the deployed one (`deployedIv guestProgram`), the IV the end

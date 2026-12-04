@@ -10,7 +10,7 @@ module
 
 public import Guest.Pops
 public import Guest.Memory.Fresh
-public import Isa.Statement.Execute
+public import Spec.Isa.Execute
 
 /-!
 # Exact hints

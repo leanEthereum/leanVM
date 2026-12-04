@@ -27,8 +27,8 @@ public section
 (`Guest/Statement/Theorems.lean`), the guest program's end statements, for the compiled
 decoder program `LeanVM.CostMachine.guestWitnessDecoderProgram`. `Guest.corollaries_of_theorems`
 (`Guest/Corollaries.lean`) proves `Guest.Statement.Corollaries` (`Guest/Statement/Corollaries.lean`)
-from the fields of leanVM's end theorems (`Zkvm.Statement.Theorems`, proved in `zkvm/Zkvm.lean`),
-of the executable prover's (`Executable.Statement.Theorems`, proved in `executable/Executable.lean`)
+from the fields of leanVM's end theorems (`Zkvm.Statement.Theorems`, proved in `leanvm/Proofs/zkvm/Zkvm.lean`),
+of the executable prover's (`Executable.Statement.Theorems`, proved in `leanvm/Proofs/executable/Executable.lean`)
 and of the guest's alone, and `Guest.corollaries_hold` for the compiled extractor and decoder
 programs (`LeanVM.CostMachine.knowledgeExtractorProgram`,
 `LeanVM.CostMachine.guestWitnessDecoderProgram`), from `Zkvm.theorems_hold`,

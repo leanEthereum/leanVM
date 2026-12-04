@@ -7,7 +7,7 @@
 
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!

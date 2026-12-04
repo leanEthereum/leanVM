@@ -6,8 +6,8 @@
 
 module
 
-public import Pcs.Statement.Whir
-public import Snark.Statement.Compiler.Iop
+public import Spec.Pcs.Whir
+public import Theory.Snark.Compiler.Iop
 
 /-!
 # The root's out-of-domain sample

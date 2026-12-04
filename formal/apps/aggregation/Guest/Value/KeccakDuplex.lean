@@ -8,14 +8,14 @@
 module
 
 public import Guest.Value.KeccakLayout
-public import Common.Statement.Verifier.Transcript
+public import Spec.Common.Verifier.Transcript
 import Guest.Value.Tower
 import Guest.Value.KeccakEval
 
 /-!
 # The duplex sponge in cells
 
-The verifier's transcript (`Common/Statement/Verifier/Transcript.lean`, `Sponge`, `duplex`, `absorb`, `squeeze`) is a
+The verifier's transcript (`Spec/Common/Verifier/Transcript.lean`, `Sponge`, `duplex`, `absorb`, `squeeze`) is a
 duplex over Keccak-f[1600] in overwrite mode: up to four waiting scalars, each its two limbs, a
 zero lane and its tag (`pendingLanes`), overwrite the rate lanes `0..16`, zeros after them, and
 lanes `16..25` are kept (`duplexInput`). The guest (`guests/lean_ethereum.py`,

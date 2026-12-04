@@ -1,4 +1,4 @@
-import Zkvm.Statement.Verifier.Lib
+import Spec.Zkvm.Verifier.Lib
 
 /-!
 # The sponge's permutation input, compiled once per permutation

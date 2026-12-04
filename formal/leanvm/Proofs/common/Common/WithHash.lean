@@ -5,7 +5,7 @@ public import Common.Defs
 /-!
 # Keccak-256 in the model
 
-The statement's model is the permutation `π` alone (`Common/Statement/RandomPermutation.lean`): every
+The statement's model is the permutation `π` alone (`Security/Permutation.lean`): every
 hash is Keccak-256 over `π` (`keccak256OverPermutation`).
 -/
 

@@ -8,7 +8,7 @@
 module
 
 public import Guest.Core
-public import Common.Statement.Field
+public import Spec.Common.Field
 public import Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import Guest.Data.Consts

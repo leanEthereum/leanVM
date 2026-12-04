@@ -2,9 +2,19 @@ module
 
 public import Mathlib.Data.Nat.Notation
 public import Mathlib.Logic.Function.Basic
+public import Spec.Common.Field
+public import Security.Isa
+public import Spec.Iop.Verifier.Program
 
 /-!
-# The cost machine
+# The cost machine and its data
+
+The machine the SNARK notion's extractor is a program of (`LeanVM.extractorComputedBy`,
+`Security/Snark.lean`): its prices are what make the extractor efficient. The machine is a
+self-contained language, so it has a file of its own beside `Security`'s four parts (leanISA, the
+permutation model, the SNARK notion for leanISA, the main theorem). Three sections: the machine and
+its prices; the encoding of a value as a list of numbers; leanISA's objects and proofs as the
+machine's data.
 
 **The machine.** A random-access machine: memory cells `m[0], m[1], …` hold natural numbers,
 initially `0`. A program is a list of instructions, run from `pc = 0` until `pc` is past the last
@@ -23,8 +33,8 @@ product of the operands' limb counts if more; for a comparison, the shorter oper
 or `store` its address's limbs; any other step `1`. A program's size is the limbs of the
 numbers it is written with.
 
-Values are encoded as lists of numbers by `Cost/Statement/Encoding.lean`; the knowledge extractor a
-program computes is `Zkvm/Statement/CostMachine.lean`'s, the guest decoder in the guest's statement.
+The knowledge extractor a program computes is `Security/Snark.lean`'s, the guest decoder in the
+aggregation program's statement (`apps/aggregation/Guest/Statement/LeanVmGuest.lean`).
 `LIMITATIONS.md` says what the end statements leave out.
 -/
 
@@ -147,3 +157,92 @@ def outputWithin (program : Program) (sizeBound budget : ℕ) (input : List ℕ)
 end
 
 end Cost.Machine
+
+/-!
+## The encoding: a value as a list of numbers
+
+The machine reads and writes lists of numbers. Four primitive encodings: a number is itself; a
+pair, its two parts in order; a list, its length then its elements; a function on `Fin n`, its
+values in order (its length is in its type). Every other type is encoded as one of these
+(`Encode.via`): a structure as the tuple of its fields, a choice among constructors as the
+constructor's index and its fields. This section: the generic instances and the field words;
+leanISA's objects and proofs are the next section's, the transcript's permutation queries
+`Security/Snark.lean`'s, the guest's types in the aggregation program's statement.
+-/
+
+namespace Cost.Machine
+
+@[expose] public section
+
+/-- A machine encoding of `α`. -/
+class Encode (α : Type) where
+  /-- The numbers of `a`. -/
+  encode : α → List ℕ
+
+export Encode (encode)
+
+/-- The encoding of `α` as that of `f a`. -/
+abbrev Encode.via {α β : Type} [Encode β] (f : α → β) : Encode α := ⟨fun a ↦ encode (f a)⟩
+
+open Common.Parameters
+
+variable {α β : Type} [Encode α] [Encode β]
+
+instance : Encode ℕ := ⟨fun n ↦ [n]⟩
+instance : Encode (α × β) := ⟨fun (a, b) ↦ encode a ++ encode b⟩
+instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
+instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
+
+instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt64 := .via (·.toNat)
+instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
+instance : Encode Bool := .via (·.toNat)
+instance : Encode K := .via (·.lane)
+instance : Encode E := .via (·.limb)
+instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
+instance : Encode (Option α) := .via (·.toList)
+
+end
+
+end Cost.Machine
+
+/-!
+## leanISA's objects and proofs as the cost machine's data
+
+The encodings, as lists of numbers (`Encode`, above), of leanISA's instructions, programs, public
+inputs and executions, and of proofs: the inputs of the extractor (`Security/Snark.lean`) and of
+the guest decoder (`apps/aggregation/Guest/Statement/LeanVmGuest.lean`).
+-/
+
+namespace LeanVM.CostMachine
+
+open Cost.Machine
+
+@[expose] public section
+
+open LeanVM.Parameters LeanVM.Semantics Common.Transcript Iop
+
+instance : Encode DerefMode := .via (·.ctorIdx)
+instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+
+instance : Encode LeanIsaInstruction where
+  encode
+    | .xor a b c => 0 :: encode (a, b, c)
+    | .mulNative a b c => 1 :: encode (a, b, c)
+    | .setConstant o k => 2 :: encode (o, k)
+    | .deref a b c m => 3 :: encode (a, b, c, m)
+    | .jump c d f => 4 :: encode (c, d, f)
+    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
+
+instance : Encode PublicInput := .via (·.lanes)
+/-- A program: its log-size, then its instructions (their number depends on the log-size). -/
+instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
+instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
+instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
+/-- An execution: its memory's log-size `κ`, its `2^κ` words, its steps. -/
+instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
+  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
+
+end
+
+end LeanVM.CostMachine

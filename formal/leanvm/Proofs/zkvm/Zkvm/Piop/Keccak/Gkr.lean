@@ -7,7 +7,7 @@ import Zkvm.Piop.Keccak.Words
 import Iop.ToMathlib.Finset
 import Pcs.Rom.SpecRules.Grind
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Zkvm.EndToEnd.Claims
 public import Zkvm.FiatShamir.RunWithHash
 

@@ -18,7 +18,7 @@ public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.Finit
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
 public import Mathlib.Tactic
-public import Zkvm.Statement.CostMachine
+public import Security.Snark
 
 /-!
 # The step cap

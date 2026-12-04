@@ -1,8 +1,8 @@
 module
 
-public import Iop.Statement.Prover.Script
-public import Pcs.Statement.Prover.Mle
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Iop.Prover.Script
+public import Spec.Pcs.Prover.Mle
+public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # Tables for the Keccak prover

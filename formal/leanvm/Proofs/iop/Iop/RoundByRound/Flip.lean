@@ -1,7 +1,7 @@
 /-
   Iop.RoundByRound.Flip
 
-  WHIR's round-by-round notions (`Iop.Statement.Verifier.Knowledge`) and their extension to
+  WHIR's round-by-round notions (`Theory.Iop.Verifier.Knowledge`) and their extension to
   reductions against the specifications (`Spec`): the flip probability of a round is at most the
   potential, a specification gives round-by-round soundness, and round-by-round soundness gives a
   specification.
@@ -10,7 +10,7 @@
 module
 
 public import Iop.RoundByRound.SpecRules.Frame
-public import Iop.Statement.Verifier.Knowledge
+public import Theory.Iop.Verifier.Knowledge
 
 /-!
 # Flip probabilities and specifications

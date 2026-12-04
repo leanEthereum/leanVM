@@ -2,8 +2,8 @@ module
 
 public import Guest.Statement.Theorems
 public import Guest.Statement.Corollaries
-public import Zkvm.Statement.Theorems
-public import Executable.Statement.Theorems
+public import Security.LeanVm
+public import Theory.Executable.Theorems
 public import Executable.Prover.Complete.Fixed
 public import Guest.Batch.Node
 public import Guest.Prover.EndExec

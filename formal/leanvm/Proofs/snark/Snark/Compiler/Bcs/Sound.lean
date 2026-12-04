@@ -1,7 +1,7 @@
 /-
   Snark.Compiler.Bcs.Sound
 
-  The BCS transformation's theorems (`Snark/Statement/Compiler/Bcs.lean`): the transfer of
+  The BCS transformation's theorems (`Theory/Snark/Compiler/Bcs.lean`): the transfer of
   knowledge soundness to an extractor that agrees with the paper's on good runs, the paper's
   extractor as its instance, and completeness.
 -/

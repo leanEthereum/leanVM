@@ -11,7 +11,7 @@ mirrored here step for step, and its certificate (`HCert`) is inferred:
 * the cells: a value's monomial is the first of its defining atoms in scope (a constant power of `g`, a product,
   a copy or an `assert ==` either way), a value with none being its own base.
 
-usage (from formal/guest): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
+usage (from formal/apps/aggregation): python3 -I scripts/core-mode/heap.py [--fn NAME] [--fails] [--emit DIR]
   [--check] (with --emit: compare with the tree, write nothing)
 """
 import sys, os, collections

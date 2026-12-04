@@ -15,7 +15,7 @@ public import Guest.Check
 call's arguments (`tailArgsL` without the walk of the body `lastOkC` makes needless), and
 `nextCells` the next frame's cells the compiler computes them in. The
 completeness, sharing and frame checks read them; this module imports none of the guest's data
-(`ViewFirewall.lean`).
+(`Guest/ViewFirewall.lean`).
 -/
 
 namespace LeanVM.Guest.BytecodeLevel

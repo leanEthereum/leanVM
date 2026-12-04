@@ -1,8 +1,8 @@
 module
 
-public import Zkvm.Statement.Verifier.Lib
-public import Zkvm.Statement.Limits
-public import Zkvm.Statement.Encoding
+public import Spec.Zkvm.Verifier.Lib
+public import Spec.Zkvm.Limits
+public import Spec.Zkvm.Encoding
 
 /-!
 # The address indices and the public boundary, executable

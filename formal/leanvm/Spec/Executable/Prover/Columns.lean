@@ -1,6 +1,6 @@
 module
 
-public import Executable.Statement.Prover.Witness
+public import Spec.Executable.Prover.Witness
 
 /-!
 # The columns and the stack of an execution, executable

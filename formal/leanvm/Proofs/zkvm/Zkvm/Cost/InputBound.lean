@@ -1,8 +1,8 @@
 module
 
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CompletenessChoice
+public import Security.Snark
+public import Security.LeanVm
+public import Theory.Zkvm.CompletenessChoice
 import Zkvm.Facts.Encode
 import Zkvm.Verifier.Cost
 import Zkvm.Wire.Honest

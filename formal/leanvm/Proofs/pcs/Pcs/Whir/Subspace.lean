@@ -12,8 +12,8 @@ import Common.FieldBits
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.CharP.Two
 public import Mathlib.Algebra.MvPolynomial.Basic
-public import Common.Statement.Field
-public import Pcs.Statement.Scheme
+public import Spec.Common.Field
+public import Theory.Pcs.Scheme
 
 /-!
 # Subspace vanishing polynomials

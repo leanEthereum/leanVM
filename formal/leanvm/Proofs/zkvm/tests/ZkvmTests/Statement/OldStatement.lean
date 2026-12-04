@@ -1,11 +1,11 @@
-import Zkvm.Statement.Theorems
+import Security.LeanVm
 import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # leanVM's end statements before they were the generic argument's
 
-`Zkvm/Statement/LeanVm.lean` states leanVM's knowledge soundness and completeness as the generic Fiat-Shamir argument's (`Snark.Argument`) at `LeanVM.leanVmArgument`. Here are the statements as they read before, verbatim, each name with an `Old` suffix: leanVM's own verifier, experiment, outcome, adversary and extractor shape. Each is proved equivalent to its new form, for every extractor and every prover; an extractor of the old, curried shape is one of the new through `uncurry` (and back through `curry`).
+`Security/LeanVm.lean` states leanVM's knowledge soundness and completeness as the generic Fiat-Shamir argument's (`Snark.Argument`) at `LeanVM.leanVmArgument`. Here are the statements as they read before, verbatim, each name with an `Old` suffix: leanVM's own verifier, experiment, outcome, adversary and extractor shape. Each is proved equivalent to its new form, for every extractor and every prover; an extractor of the old, curried shape is one of the new through `uncurry` (and back through `curry`).
 -/
 
 namespace ZkvmTests.Statement.OldStatement

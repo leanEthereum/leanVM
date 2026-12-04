@@ -3,7 +3,7 @@
 # and the M3 model. `zkvm` instantiates it.
 name = "snark"
 version = "0.1.0"
-defaultTargets = ["SnarkStatement", "SnarkProofs"]
+defaultTargets = ["SnarkProofs"]
 # Tests are `#guard`s and `example`s checked while the test library compiles.
 testDriver = "SnarkTests"
 
@@ -12,6 +12,12 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+
+# leanVM's statement: what one reads to be convinced it is secure (`Security`), what an implementer needs (`Spec`) and
+# the component statements the proofs go through (`Theory`); definitions and end statements only, importing no proof.
+[[require]]
+name = "leanvm"
+path = "../.."
 
 # The shared base: Keccak-256, the random-permutation model, the fields, the duplex sponge.
 [[require]]
@@ -52,11 +58,6 @@ rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
-
-# The statement: definitions and end statements only, importing no proof.
-[[lean_lib]]
-name = "SnarkStatement"
-globs = ["Snark.Statement.+"]
 
 [[lean_lib]]
 name = "SnarkProofs"

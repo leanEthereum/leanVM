@@ -1,15 +1,15 @@
 module
 
-public import Zkvm.Statement.CostMachine
-public import Zkvm.Statement.LeanVm
-public import Zkvm.Statement.CompletenessChoice
+public import Security.Snark
+public import Security.LeanVm
+public import Theory.Zkvm.CompletenessChoice
 import Zkvm.Facts.Encode
 
 /-!
 # The flat encoders of an execution and of a proof
 
-The statement's encodings (`CostMachine.Encode`, `Cost/Statement/Encoding.lean`,
-`Zkvm/Statement/CostMachine.lean`) written as plain loops for `ram_compile`: each type's encoder takes
+The statement's encodings (`CostMachine.Encode`, `Security/CostMachine.lean`,
+`Security/Snark.lean`) written as plain loops for `ram_compile`: each type's encoder takes
 the list that follows its numbers (`tail`) and conses onto it, so every number is consed once; a
 list is its length, then its elements by structural recursion; a function of `Fin n` its values
 from index `i` on, by recursion on `n - i`; no type class.

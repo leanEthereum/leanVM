@@ -1,14 +1,14 @@
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 
 /-!
 # The memory sizes leanVM proves
 
 The ISA runs a program on a memory of any size; the proof system handles between `2^minLogMem` and
 `2^maxLogMem` memory words, the sizes the verifier accepts (`buildLayout`,
-`Zkvm/Statement/Verifier/Layout.lean`). Knowledge soundness promises an execution within them, and
-completeness assumes one (`WithinLimits`, `CostMachine.lean`).
+`Spec/Zkvm/Verifier/Layout.lean`). Knowledge soundness promises an execution within them, and
+completeness assumes one (`WithinLimits`, `Security/Snark.lean`).
 -/
 
 @[expose] public section

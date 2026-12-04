@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.Cost
+  Theory.Snark.Compiler.Cost
 
   The query cost of a verifier program: a budget calculus on the verifier language that bounds the
   number of hash and permutation calls of every compiled run.
@@ -7,7 +7,7 @@
 
 module
 
-public import Iop.Statement.Verifier.Program
+public import Spec.Iop.Verifier.Program
 
 /-!
 # The query cost of a verifier program

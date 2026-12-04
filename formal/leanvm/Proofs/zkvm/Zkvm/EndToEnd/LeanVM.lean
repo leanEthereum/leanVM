@@ -1,7 +1,7 @@
 /-
   Zkvm.EndToEnd.LeanVM
 
-  The completeness error of the leanVM verifier, the random-oracle theorem's, and its numbers: a step of the completeness proof of `Zkvm/Statement/LeanVm.lean`.
+  The completeness error of the leanVM verifier, the random-oracle theorem's, and its numbers: a step of the completeness proof of `Security/LeanVm.lean`.
 -/
 
 module
@@ -19,8 +19,9 @@ public import Mathlib.Tactic
 /-!
 # leanVM, end to end
 
-The statements are in `zkvm/Zkvm/Statement/` (the verifier, the extractor, `LeanVm.lean`), on the
-ISA's (`isa/Isa/Statement/`) and the commitment scheme's (`pcs/Pcs/Statement/`), and import no proof.
+The statements are in leanVM's trees: the ISA, the extractor and the main theorem in `leanvm/Security/`
+(`Security/LeanVm.lean`), the verifier and the commitment scheme's verifier programs in `leanvm/Spec/`,
+the commitment scheme's security in `leanvm/Theory/Pcs/`; they import no proof.
 Completeness is an instance of the generic Fiat-Shamir transform's (`Zkvm/Prover/Complete.lean`), its bound the random-oracle error and the random-permutation transfer's (`Zkvm/EndToEnd/LeanVMRpm.lean`), and knowledge soundness is an instance of the
 generic Fiat-Shamir theorem (`Zkvm/EndToEnd/Instance.lean`), its numbers in
 `Zkvm.EndToEnd.ErrorBounds`.
@@ -30,7 +31,7 @@ generic Fiat-Shamir theorem (`Zkvm/EndToEnd/Instance.lean`), its numbers in
 **Scope and trust.**
 
 * A proof is the Rust verifier's `Proof`: the scalar stream and one full Merkle path per query,
-  with its position, grouped in phases (`Common/Statement/Verifier/Transcript.lean`). Its wire encoding, which
+  with its position, grouped in phases (`Spec/Common/Verifier/Transcript.lean`). Its wire encoding, which
   prunes the paths, is the statement's `Proof.fromBytes` / `Proof.toBytes`, proved to invert each
   other in `Zkvm/Wire/`.
 * That `verifier` is the Rust verifier is test evidence: it accepts the Rust prover's proofs,

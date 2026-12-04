@@ -199,7 +199,7 @@ def fnData(D, n, cuts):
                         'CoreMode.FSt) :=\n  data%% %s\n\n' % (n, i, cn[i // cutW], cutLit(w.cutSt[i])))
         cutT = MG.trie(cn, lambda x: x)
     O, S = '%s.pairO' % MG.fnq(n), '%s.pairS' % MG.fnq(n)
-    # the tries as data literals (`DataLit.lean`), built rather than elaborated node by node
+    # the tries as data literals (`Guest/DataLit.lean`), built rather than elaborated node by node
     dat = lambda t: t if t == '.nil' else '(data%% %s)' % t
     nzT, tidxT = dat(MG.trie(nzr, lambda os: lst(os))), dat(MG.trie(tidx, str))
     armsT = dat(MG.trie({k: names[('frameArm', k)] for k in tarms}, lambda x: x))

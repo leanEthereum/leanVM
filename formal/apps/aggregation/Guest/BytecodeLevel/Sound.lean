@@ -43,7 +43,7 @@ the certificates' cells. The theorems here take them as hypotheses.
 
 Names are unique in `coreProgram` (`coreProgram_find_getElem`), and the jump table the checks
 read is the one `__jump_tables` writes (`JumpTable.jt_of_jumpTables`). The certificates' facts
-are `SoundFacts.lean`'s.
+are `Guest/SoundFacts.lean`'s.
 -/
 
 namespace LeanVM.Guest.End
@@ -178,7 +178,7 @@ window bounds of the windowed Merkle walk (`knownIf`: a query's dispatch selecto
 range checks in `open_stacked` give, read twice through the window pointers for a level-0
 specialization's odd first query) and the tuples at the calls (`sems`: the walk along the loop,
 keyed by the path depth); the function level proves them on the core IR, as `VsKnown` for `verify_sub`, read off the
-certificates' cells (`WalkKnown.lean`'s `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`;
+certificates' cells (`Guest/WalkKnown.lean`'s `loop0_cutsKnown`, `loop1_cutsKnown`, `main_cutsKnown`;
 `walkKnown_proved`). -/
 def WalkKnown : Prop :=
   ∀ j ∈ Checked.oblFns, j ≠ 1 → j ≠ fn_idx% «verify_sub» → CutsKnown j

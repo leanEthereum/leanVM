@@ -15,7 +15,7 @@ A module states a function's body when it reads it (`(fn% «s»).body`, `core% �
 index forms `Data.core{j}.body`, `(coreOf N).body`) or uses a definition that does (`vbgBody := (fn% «s»).body`,
 and the definitions built on it), or proves it by the `vc` tactic (a `vc` call and the function's `fn% «s»`,
 `idx% «s»` or `Fn.«s».core`). Its template or link fails under `--dev` too (`lake-build.py`'s `ties`), but build the
-modules listed under `states its body` first (formal/AGENTS.md, Changing the spec). Run from `guest`.
+modules listed under `states its body` first (formal/AGENTS.md, Changing the spec). Run from `apps/aggregation`.
 """
 import hashlib
 import re

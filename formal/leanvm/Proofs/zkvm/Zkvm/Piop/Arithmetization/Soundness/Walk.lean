@@ -9,7 +9,7 @@
 module
 
 public import Isa.Semantics.Lemmas
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import Isa.Facts.IsaWith
 public import FastFields.QuadExt
 public import FastFields.FieldWords
@@ -38,7 +38,7 @@ used are closed walks, about which nothing is claimed; what follows the first vi
 registers is one of them.
 
 **Under any semantics of `KECCAK`** (`exists_runB_of_perm`): the same, for the steps and runs
-of a semantics `S` (`Isa.Statement.LeanIsa`: `stepB S`, `runB S`), the deployed one or the
+of a semantics `S` (`Security.Isa`: `stepB S`, `runB S`), the deployed one or the
 reduction-blind `keccakFree`.
 
 ## Wrong readings excluded

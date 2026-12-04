@@ -1,10 +1,10 @@
 import Executable.Prover.Fast.Verifier
-import Executable.Statement.Prover.Prove
+import Spec.Executable.Prover.Prove
 
 /-!
 # The statement's prover, compiled with `E`'s word-level arithmetic
 
-The prover's definitions (`Pcs/Statement/Prover/`, `Snark/Statement/Prover/`) that multiply in `E`, or call one that does, copied
+The prover's definitions (`Spec/Pcs/Prover/`, `Spec/Snark/Prover/`) that multiply in `E`, or call one that does, copied
 (`Copy.lean`), callee-first, after the verifier's (`Verifier.lean`; its recursive ones, which the
 prover does not call in its hot loops, are left as they are): the prover's in rounds, each round
 after the hand-written copies of the recursive definitions its callers wait for. A hand-written copy
@@ -20,8 +20,8 @@ open Iop.Prover Pcs.Prover Snark.Prover
 
 open LeanVM.Parameters Pcs.Parameters LeanVM.Prover.Fast Common.Parameters
 
-fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
-  Executable.Statement.Prover
+fast_copy_modules Spec.Pcs.Prover Spec.Iop.Prover Spec.Snark.Prover
+  Spec.Executable.Prover
 
 namespace LeanVM.Prover
 
@@ -130,8 +130,8 @@ end KeccakGkr
 
 end LeanVM.Prover
 
-fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
-  Executable.Statement.Prover
+fast_copy_modules Spec.Pcs.Prover Spec.Iop.Prover Spec.Snark.Prover
+  Spec.Executable.Prover
 
 namespace LeanVM.Prover
 
@@ -168,8 +168,8 @@ def gkrLayersA.fast (A₀ A₁ A₂ : List (Array E)) : ℕ → GkrState → Scr
 
 end LeanVM.Prover
 
-fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
-  Executable.Statement.Prover
+fast_copy_modules Spec.Pcs.Prover Spec.Iop.Prover Spec.Snark.Prover
+  Spec.Executable.Prover
 
 namespace LeanVM.Prover
 
@@ -198,8 +198,8 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
-  Executable.Statement.Prover
+fast_copy_modules Spec.Pcs.Prover Spec.Iop.Prover Spec.Snark.Prover
+  Spec.Executable.Prover
 
 namespace LeanVM.Prover
 
@@ -264,8 +264,8 @@ end Run
 
 end LeanVM.Prover
 
-fast_copy_modules_complete Pcs.Statement.Prover Iop.Statement.Prover Snark.Statement.Prover
-  Executable.Statement.Prover
+fast_copy_modules_complete Spec.Pcs.Prover Spec.Iop.Prover Spec.Snark.Prover
+  Spec.Executable.Prover
 
 /-- The prover's entry point has its copy, so `leanvm-prove` runs on machine words: fails here if
 the prefixes above stop reaching it. -/

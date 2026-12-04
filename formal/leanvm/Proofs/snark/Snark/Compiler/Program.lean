@@ -6,8 +6,8 @@
 
 module
 
-public import Snark.Statement.Compiler.Snark
-public import Snark.Statement.Compiler.SnarkTheory
+public import Security.Snark
+public import Theory.Snark.Compiler.Snark
 public import Snark.Compiler.Sound
 
 /-!

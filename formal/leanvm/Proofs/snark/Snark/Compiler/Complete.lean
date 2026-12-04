@@ -11,7 +11,7 @@ module
 
 public import Iop.Verifier.Tables
 public import Iop.RoundByRound.RunBoth
-public import Snark.Statement.Compiler.Iop
+public import Theory.Snark.Compiler.Iop
 
 /-!
 # Completeness of the compiled IOP

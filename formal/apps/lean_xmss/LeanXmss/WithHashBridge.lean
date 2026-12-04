@@ -1,7 +1,7 @@
 module
 
 public import LeanXmss.WithHash
-public import Common.AdvBudget
+public import HashSignatures.AdvBudget
 
 @[expose] public section
 
@@ -14,7 +14,7 @@ the model's permutation `π`, the statement's algorithms are the hash-query ones
 answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`):
 `LeanXmss.RandomPermutationModel.scheme_eq`: the statement's leanXMSS is `schemeWithHashFromSeed`
 (`schemeWithHash` with the seed as the key) so answered (`SufCma.SchemeWithHash.overPermutation`,
-`Common.AdvBudget`), each algorithm by its simulation lemma (`simulateQ_verifyWithHash`, …).
+`HashSignatures.AdvBudget`), each algorithm by its simulation lemma (`simulateQ_verifyWithHash`, …).
 -/
 
 open OracleComp OracleSpec

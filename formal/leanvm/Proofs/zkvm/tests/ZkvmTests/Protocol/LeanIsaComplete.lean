@@ -1,6 +1,6 @@
 import Zkvm.Piop.LeanIsa.Complete
 import ZkvmTests.Arithmetization.Statement
-import Pcs.Statement.Scheme
+import Theory.Pcs.Scheme
 
 /-!
 # Tests: the adaptor, completeness

@@ -6,7 +6,7 @@ the kernel. The core route's heap checks and route data take this table instead 
 they read no other function's constants and no code pointer. The frame walk's table, with the code
 pointers its `SET`s name, is its own (`fpows`, `frame_gen.py`).
 
-usage (from formal/guest): python3 -I scripts/core-mode/pows.py [--check]
+usage (from formal/apps/aggregation): python3 -I scripts/core-mode/pows.py [--check]
 """
 import sys, os, re, glob
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))

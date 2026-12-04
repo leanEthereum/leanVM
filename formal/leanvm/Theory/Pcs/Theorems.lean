@@ -1,14 +1,14 @@
 module
 
-public import Pcs.Statement.StackedWhir
-public import Pcs.Statement.RingReduction
-public import Pcs.Statement.StackedWhirAgrees
+public import Theory.Pcs.StackedWhir
+public import Theory.Pcs.RingReduction
+public import Theory.Pcs.StackedWhirAgrees
 
 /-!
 # The theorems of `pcs`
 
 The end statements of the polynomial commitment scheme, one field of `Theorems` each, defined in
-`Scheme.lean`, `StackedWhir.lean`, `StackedWhirAgrees.lean` and `RingReduction.lean`. `pcs/Pcs.lean`
+`Scheme.lean`, `StackedWhir.lean`, `StackedWhirAgrees.lean` and `RingReduction.lean`. `leanvm/Proofs/pcs/Pcs.lean`
 proves `Theorems` (`Pcs.theorems_hold`) with Lean's three axioms.
 -/
 

@@ -2,14 +2,14 @@ module
 
 public import Snark.Prover.Sumcheck
 public import Pcs.Prover.Mle
-public import Executable.Statement.Prover.Keccak
+public import Spec.Executable.Prover.Keccak
 public import Zkvm.Piop.Keccak.Complete
 import Iop.ToMathlib.Finset
 import Iop.ToMathlib.List
 import Zkvm.Piop.Keccak.Gkr
 public import Zkvm.EndToEnd.Claims
 public import Isa.Semantics.Lemmas
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 public import Zkvm.FiatShamir.WithHash
 
 -- LeanVM/Prover/Keccak/Tables.lean

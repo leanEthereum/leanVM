@@ -9,7 +9,7 @@
 module
 
 public import Pcs.RingVerifier
-public import Pcs.Statement.RingReduction
+public import Theory.Pcs.RingReduction
 public import Iop.Interface.ClaimReduction.Basic
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Iop.RoundByRound.Script
@@ -34,7 +34,7 @@ It is stated for a set `S` of candidates, a predicate `G` of the claims they mus
 
 ## The claim reduction
 
-On a column `col` of words on `n + 6` variables (`Pcs/Statement/RingReduction.lean`):
+On a column `col` of words on `n + 6` variables (`Theory/Pcs/RingReduction.lean`):
 
 * `sum_eqEval_frob`: the column paired with `eq(point^(2^k), ·)` is `Σ_i x^i ẑ_i(point)^(2^k)`, `ẑ_i` the extension of bit slice `i` (`bitSliceExt`): a word is its bits packed by the powers of `x` (`ofK_eq_sum_bitOf`), and the Frobenius fixes bits and raises the equality weights;
 * `sum_ringWeight_mul`: so the column paired with the program's weight at the drawn map is `Σ_i x^i Φ(ẑ_i(point))`, and the weighted claim holds only at a bad challenge list (`ringClaimBad_col`);

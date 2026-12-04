@@ -6,7 +6,7 @@
 
 module
 
-public import Iop.Statement.Sumcheck
+public import Spec.Iop.Sumcheck
 
 /-!
 # The values a program may return

@@ -3,21 +3,21 @@
 
   The proof's wire encoding, transcribed from leanVM's `crates/verifier/src/wire.rs`: the encoding
   `Proof.toBytes` (`Proof::to_bytes`, `write_phase`), which the decoding `Proof.fromBytes`
-  (`Zkvm/Statement/Wire.lean`) inverts.
+  (`Spec/Zkvm/Wire.lean`) inverts.
 -/
 
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
-public import Zkvm.Statement.Wire
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
+public import Spec.Zkvm.Wire
 
 /-!
 # The proof's wire encoding
 
-The end statements (`Statement/`) are about the structured `Proof`; the wire encoding is a
-compression layer on it. Its decoding, `Proof.fromBytes`, is the statement's (`Zkvm/Statement/Wire.lean`), what the deployed verifier reads (`executable/Executable/Statement/ExecutableVerifier.lean`); its encoding is here, and their properties are proved in the other `LeanVM.Wire` modules: the round trip (`LeanVM.Wire.roundTrip`), the one encoding (`LeanVM.Wire.oneEncoding`), and that the honest prover's proofs are within the round trip's hypotheses (`LeanVM.Wire.proveWithHash_wireDecodable`, `executable/Executable/Wire/HonestProver.lean`). That this transcription is the Rust's is test evidence: the wire differential (`scripts/wire-diff.py`).
+The end statements (`Security/LeanVm.lean`) are about the structured `Proof`; the wire encoding is a
+compression layer on it. Its decoding, `Proof.fromBytes`, is the statement's (`Spec/Zkvm/Wire.lean`), what the deployed verifier reads (`leanvm/Spec/Executable/Verifier.lean`); its encoding is here, and their properties are proved in the other `LeanVM.Wire` modules: the round trip (`LeanVM.Wire.roundTrip`), the one encoding (`LeanVM.Wire.oneEncoding`), and that the honest prover's proofs are within the round trip's hypotheses (`LeanVM.Wire.proveWithHash_wireDecodable`, `leanvm/Proofs/executable/Executable/Wire/HonestProver.lean`). That this transcription is the Rust's is test evidence: the wire differential (`scripts/wire-diff.py`).
 The pruning idea, and its formalization on leanerVM's main branch, are scaraven's
 (https://github.com/scaraven).
 -/
@@ -32,7 +32,7 @@ open Common.Parameters Common LeanVM.Protocol LeanVM.Protocol.Compile Common.Tra
 
 /-! ## The proof's wire encoding (`Proof::to_bytes`, `crates/verifier/src/wire.rs`)
 
-The one encoding of a proof, which `Proof.fromBytes` (`Zkvm/Statement/Wire.lean`) decodes. It hashes
+The one encoding of a proof, which `Proof.fromBytes` (`Spec/Zkvm/Wire.lean`) decodes. It hashes
 nothing: a phase is pruned into the fewest siblings that authenticate all its paths together, a
 sibling left out where another path's node gives it. The Rust asserts that the proof is within the
 decoding's bounds and every count fits in 32 bits; here a count is written modulo `2^32`, and the

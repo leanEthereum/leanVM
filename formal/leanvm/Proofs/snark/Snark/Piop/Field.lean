@@ -9,8 +9,8 @@
 module
 
 public import Common.FieldBits
-public import Iop.Statement.StackClaim
-public import Iop.Statement.Stack
+public import Spec.Iop.StackClaim
+public import Theory.Iop.Stack
 public import Iop.Bridges.ToArkLib.InnerProduct
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
@@ -54,7 +54,7 @@ open Common.Parameters CompPoly OracleComp Iop
 
 @[expose] public section
 
--- `Column`, the committed stack, is the statement's (`Pcs/Statement/Scheme.lean`).
+-- `Column`, the committed stack, is the statement's (`Theory/Pcs/Scheme.lean`).
 
 /-! ## Sampling -/
 

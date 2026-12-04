@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Verifier.Knowledge
+  Theory.Iop.Verifier.Knowledge
 
   Round-by-round knowledge soundness and round-by-round soundness of a verifier program, with a
   state function and a prefix extractor, as WHIR defines them (Arnon, Chiesa, Fenzi, Yogev,
@@ -8,7 +8,7 @@
 
 module
 
-public import Iop.Statement.Verifier.RoundByRound
+public import Theory.Iop.Verifier.RoundByRound
 
 /-!
 # Round-by-round knowledge soundness, in WHIR's terms
@@ -17,7 +17,7 @@ WHIR (§3, "State function", "Round-by-round knowledge soundness") states round-
 soundness of an IOP with a *state function* and a deterministic *extractor* on partial
 transcripts. This module states it for a verifier program `p` run after a history `h₀` (the
 instance and the oracles the program reads are `p` and `h₀`), its runs the local histories `l`
-of `VerifierProgram.Reach p h₀` (`Iop.Statement.Verifier.RoundByRound`):
+of `VerifierProgram.Reach p h₀` (`Theory.Iop.Verifier.RoundByRound`):
 
 * **the state function** (`StateFunction p h₀ Lang`): a predicate `St` on local histories, the
   state `1` where it holds, with WHIR's three properties: on the empty history it is `1` exactly

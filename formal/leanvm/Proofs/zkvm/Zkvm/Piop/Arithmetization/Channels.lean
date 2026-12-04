@@ -9,7 +9,7 @@ module
 
 public import Zkvm.Parameters.CleanField
 public import Isa.Semantics.Lemmas
-public import Zkvm.Statement.Limits
+public import Spec.Zkvm.Limits
 public import Zkvm.Piop.Arithmetization.Bytecode
 public import Clean.Circuit.Basic
 public import Clean.Utils.Tactics.ProvableStructDeriving

@@ -6,13 +6,13 @@
 
 module
 
-public import Iop.Statement.Multilinear
+public import Spec.Iop.Multilinear
 public import Mathlib.Tactic.Ring
 
 /-!
 # The equality kernel
 
-`eqKernel` (`Iop/Statement/Multilinear.lean`) doubles at each coordinate (`eqKernel_snoc`), so
+`eqKernel` (`Spec/Iop/Multilinear.lean`) doubles at each coordinate (`eqKernel_snoc`), so
 it has `2^|point|` entries (`eqKernel_length`).
 -/
 

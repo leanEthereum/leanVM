@@ -10,7 +10,7 @@ module
 
 public import Snark.Compiler.Bcs.Runs.Statements
 public import Snark.Rom.Chain
-public import Iop.Statement.Interface.FinalQuery
+public import Theory.Iop.Interface.FinalQuery
 
 /-!
 # What the extractor of a cut can read

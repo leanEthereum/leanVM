@@ -1,8 +1,8 @@
 module
 
 public import Iop.RoundByRound.Strategy
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
 public import Snark.Rom.Extract
 public import Snark.Rom.Prover
 public import Snark.Sponge.WithHash

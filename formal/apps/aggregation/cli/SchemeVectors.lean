@@ -1,6 +1,6 @@
 import Sphincs.Statement.LeanSphincs
 import LeanXmss.Statement.LeanXmss
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import Zkvm.Cli.Common
 
 /-!
@@ -9,7 +9,7 @@ import Zkvm.Cli.Common
 `lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
 (`Sphincs/Statement/LeanSphincs.lean`, `LeanXmss/Statement/LeanXmss.lean`, over Keccak-f[1600] in `Id`) on their
 EthLib test vectors as the crates vendor them (`lean_sphincs/tests/lean_sphincs/ethlib` and
-`lean_xmss/tests/lean_xmss/ethlib` under this repository's `crates`, `../../crates`; the first
+`lean_xmss/tests/lean_xmss/ethlib` under this repository's `crates`, `../../../crates`; the first
 argument overrides it) and on leanSPHINCS's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`):
 
 * by default, leanSPHINCS's and leanXMSS's verification (`verify`), leanXMSS's signature's leaf
@@ -143,7 +143,7 @@ end SchemeVectors
 open SchemeVectors in
 /-- The driver: every case of every kind, in order. -/
 def main (args : List String) : IO UInt32 := do
-  let crates : System.FilePath := (args.filter (!·.startsWith "--")).headD "../../crates"
+  let crates : System.FilePath := (args.filter (!·.startsWith "--")).headD "../../../crates"
   let vectors (scheme : String) : System.FilePath :=
     crates / s!"lean_{scheme}" / "tests" / s!"lean_{scheme}" / "ethlib"
   let kinds := ["sphincs/verify", "xmss/verify", "xmss/signature_index"] ++

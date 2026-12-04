@@ -9,7 +9,7 @@
 
 module
 
-public import Snark.Statement.Prover.Run
+public import Spec.Snark.Prover.Run
 public import Iop.RoundByRound.Script
 public import Snark.Rom.Complete
 public import Snark.Sponge.WithHash
@@ -17,7 +17,7 @@ public import Snark.Sponge.WithHash
 /-!
 # The runner is the specification's prover
 
-`runFrom H F fuel P S sp cs` (`Snark/Statement/Prover/Run.lean`) carries the script's current node
+`runFrom H F fuel P S sp cs` (`Spec/Snark/Prover/Run.lean`) carries the script's current node
 `S : Option (Script β)`; the specification's honest prover `proveFromM H F (Strategy.ofScript Hs 0)
 fuel P sp h cs` (`Snark/Rom/Prover.lean`) carries the history `h` and replays
 `Hs` along it (`Script.walk`). Both build each commitment's tree once (`buildTreeM`), read the

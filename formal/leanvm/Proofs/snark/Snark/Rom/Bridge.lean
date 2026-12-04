@@ -10,7 +10,7 @@ module
 public import Snark.Rom.History
 public import Snark.Rom.Potential
 public import Snark.Bridges.ToVCVio.Rom.LoggedOracle
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 public import Snark.Sponge.WithHash

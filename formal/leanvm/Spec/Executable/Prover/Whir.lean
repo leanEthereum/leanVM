@@ -1,13 +1,13 @@
 module
 
-public import Pcs.Statement.Prover.Whir
-public import Zkvm.Statement.Verifier.Lib
+public import Spec.Pcs.Prover.Whir
+public import Spec.Zkvm.Verifier.Lib
 
 /-!
 # The stacked opening of leanVM's claims
 
 The honest prover of the stacked opening on leanVM's claims (`verifyStackedOpening`), its WHIR
-levels and ring switching being `Pcs/Statement/Prover/Whir.lean`'s. The claims are descriptions (`ClaimDesc`) whose denotations
+levels and ring switching being `Spec/Pcs/Prover/Whir.lean`'s. The claims are descriptions (`ClaimDesc`) whose denotations
 are the verifier's stack claims; their weights are closures the prover does not evaluate on the
 cube: the starting weight table is built by scatter, a column claim's equality kernel on its block
 of the stack and the ring claim's `Φ` of the equality kernel on `q_keccak`'s block

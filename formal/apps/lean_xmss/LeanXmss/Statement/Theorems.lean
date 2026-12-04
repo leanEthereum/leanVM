@@ -6,7 +6,7 @@ public import LeanXmss.Statement.LeanXmss
 # The theorems of `lean_xmss`
 
 leanXMSS's end statement, the field of `Theorems`, defined in `LeanXmss.lean`.
-`lean_xmss/XmssSecurity.lean` proves `Theorems` (`LeanXmss.theorems_hold`) with Lean's three
+`apps/lean_xmss/XmssSecurity.lean` proves `Theorems` (`LeanXmss.theorems_hold`) with Lean's three
 axioms.
 -/
 

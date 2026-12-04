@@ -20,7 +20,7 @@ public import Snark.Piop.Field
 # The batching's invalid-state specification
 
 For children `cs` of the bytecode's shapes with some nonzero gap (`SomeGap`), `restSpec` is a
-specification (`Iop.Statement.Verifier.RoundByRound`) of `batchingAfterChildren bytecode cs` from the empty history,
+specification (`Theory.Iop.Verifier.RoundByRound`) of `batchingAfterChildren bytecode cs` from the empty history,
 with an invalid state at the start, rejection at the end, and every challenge leaving the invalid
 state with probability at most `batchε M = max(2M - 3, 8) · 2^-130`, for `n < M` children,
 discounted by the proof of work before it:

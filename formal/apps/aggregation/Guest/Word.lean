@@ -7,7 +7,7 @@
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import Isa.Parameters.Generator

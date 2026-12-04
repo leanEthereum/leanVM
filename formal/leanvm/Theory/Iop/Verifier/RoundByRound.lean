@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Verifier.RoundByRound
+  Theory.Iop.Verifier.RoundByRound
 
   The round-by-round vocabulary of the verifier language: interactive histories, local runs of a
   sub-program, and the invalid-state and potential specification of its soundness contracts.
@@ -7,20 +7,20 @@
 
 module
 
-public import Iop.Statement.Verifier.Interact
+public import Spec.Iop.Verifier.Interact
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Basic.ENNReal.Operations
 
 /-!
 # Round-by-round specifications of verifier programs
 
-The verifier language (`VerifierProgram`, `Iop.Statement.Verifier.Program`) has a second,
+The verifier language (`VerifierProgram`, `Spec.Iop.Verifier.Program`) has a second,
 interactive reading: a public-coin protocol in which the prover sends field elements and whole
 matrices (`Word`s), and the verifier draws uniform challenges and reads rows of the matrices
 directly. A run is a history (`List Ev`). This module states that reading and the form of a
 round-by-round soundness contract on it.
 
-* `Ev`, `commits`, `answer`, `VerifierProgram.after` and the interactive run `VerifierProgram.interact`: the interactive reading (`Interact.lean`).
+* `Ev`, `commits`, `answer`, `VerifierProgram.after` and the interactive run `VerifierProgram.interact`: the interactive reading (`Spec/Iop/Verifier/Interact.lean`).
 * `VerifierProgram.Reach p h₀ l`: `l` is a local run of `p` started after the history `h₀`, every opening answered from the words committed so far and every committed word well shaped (`WellShaped`).
 * `VerifierProgram.MayReturnFrom p l`: the round from `l` may return, some events with no prover move among them leading from `l` to a return.
 * `Spec p Pre Post εmax L T`: a specification of the sub-program `p` run after any history `h₀`.
@@ -39,7 +39,7 @@ round-by-round soundness contract on it.
 
 This is round-by-round soundness ([CCHLRR19]) with the challenges between two prover messages
 taken together. The error a protocol holds its messages to is its own (the deployed verifier's,
-`εmsg`, is `Pcs.Statement.Parameters`').
+`εmsg`, is `Spec.Pcs.Parameters`').
 -/
 
 namespace Iop

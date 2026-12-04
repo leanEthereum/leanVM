@@ -7,7 +7,7 @@
 
 module
 
-public import Zkvm.Statement.Verifier.Layout
+public import Spec.Zkvm.Verifier.Layout
 import Iop.ToMathlib.List
 
 /-!

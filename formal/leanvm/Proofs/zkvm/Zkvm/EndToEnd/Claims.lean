@@ -11,7 +11,7 @@ module
 public import Zkvm.Verifier.Claims
 import Zkvm.Verifier
 public import Snark.Piop.Field
-public import Pcs.Statement.Scheme
+public import Theory.Pcs.Scheme
 
 /-!
 # The claims of the verifier program
@@ -40,7 +40,7 @@ open LeanVM.Parameters LeanVM.Protocol.Verifier Iop
 @[expose] public section
 
 -- `boolPoint`, `StackClaim.Holds` and `IsMultilinearFn` are the statement's
--- (`Pcs/Statement/Scheme.lean`).
+-- (`Theory/Pcs/Scheme.lean`).
 
 /-- Every column claim of a list holds of the stack, each placed on the stack by the layout. -/
 def ColumnClaimsHold (layout : Layout) (cs : List ColumnClaim) (q : Column layout.stackLog) :

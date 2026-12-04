@@ -1,5 +1,5 @@
 /-
-  Iop.Statement.Interface.WhirSound
+  Theory.Iop.Interface.WhirSound
 
   A polynomial commitment scheme in WHIR's terms (Arnon, Chiesa, Fenzi, Yogev, ePrint 2024/1586,
   Construction 7.4): its opening round-by-round sound for the proximity claim, its words list
@@ -8,13 +8,13 @@
 
 module
 
-public import Iop.Statement.Interface.PolyCommitment
-public import Iop.Statement.Verifier.Knowledge
+public import Theory.Iop.Interface.PolyCommitment
+public import Theory.Iop.Verifier.Knowledge
 
 /-!
 # A polynomial commitment scheme in WHIR's sense
 
-`PolyCommitment.Sound` is the scheme's *knowledge* contract: the opening's specification ends with the scheme's extractor. WHIR's compiler (Construction 7.4, Theorem 7.5) asks less of the scheme and builds its extractor itself; this module states what it asks, in the round-by-round language of `Iop.Statement.Verifier.Knowledge` (`RbrSound`: WHIR §3's definition, each round's flip probability discounted by its proof of work, consecutive challenges one round).
+`PolyCommitment.Sound` is the scheme's *knowledge* contract: the opening's specification ends with the scheme's extractor. WHIR's compiler (Construction 7.4, Theorem 7.5) asks less of the scheme and builds its extractor itself; this module states what it asks, in the round-by-round language of `Theory.Iop.Verifier.Knowledge` (`RbrSound`: WHIR §3's definition, each round's flip probability discounted by its proof of work, consecutive challenges one round).
 
 **A scheme in WHIR's sense** (`PolyCommitment.WhirSound C dec`): its commitment is one commitment of the root's shape; `dec` is a list decoder of the committed words (`ListDecodes`: `dec μ R W` lists the candidates `C.cands μ R W`, the codewords within the proximity bound, by any means, unbounded and noncomputable allowed), and the list has at most `C.listMax μ R` members (list decodability, WHIR Definition 3.2); the batching entry error grows with the number of claims; the opening draws a challenge before it accepts; and the opening of claims with multiaffine weights, after any history whose only commitment is the root, is **round-by-round sound** (no extractor) for the proximity claim (`ProximityClaim`: some candidate of the root's word satisfies every claim, WHIR's `Δ(f, CRS[…]) ≤ δ`), with errors `openingErrors`: the entry error `C.entryError μ R J` on its first round (the batching challenge, which the compiled verifier draws in the reduction's last round), `C.err` on every other, each after its proof of work's discount.
 -/

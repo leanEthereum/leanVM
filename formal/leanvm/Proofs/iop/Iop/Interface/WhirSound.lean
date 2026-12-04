@@ -8,7 +8,7 @@
 module
 
 public import Iop.RoundByRound.Flip
-public import Iop.Statement.Interface.WhirSound
+public import Theory.Iop.Interface.WhirSound
 
 /-!
 # A sound scheme in WHIR's sense

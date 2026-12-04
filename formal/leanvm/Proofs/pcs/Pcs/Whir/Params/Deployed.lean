@@ -2,10 +2,10 @@ module
 
 public import Pcs.Proximity.AffineCombinerDeployedTable
 import Pcs.Parameters.Whir
-public import Iop.Statement.Multilinear
-public import Pcs.Statement.Parameters
-public import Iop.Statement.Sumcheck
-public import Pcs.Statement.Whir
+public import Spec.Iop.Multilinear
+public import Spec.Pcs.Parameters
+public import Spec.Iop.Sumcheck
+public import Spec.Pcs.Whir
 import Pcs.Whir.Sound.Descent
 import Pcs.Whir.Sound.FoldRoundCwyz
 public import Pcs.Rom.SpecRules.Grind

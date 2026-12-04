@@ -14,10 +14,10 @@ section
 /-!
 # The fields `K = GF(2^64)` and `E = GF(2^128)`
 
-CompPoly's carriers, as `common/Common/Statement/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
+CompPoly's carriers, as `leanvm/Spec/Common/Field.lean` defines them: `K` is `BF64`, a `BitVec 64`
 whose bit `i` is the coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
 (`crates/primitives/src/field/gf2_64.rs`, `F64`), and `E = K[y]/(y^2 + x·y + 1)` (`F128`, limbs
-`c0 + c1·y`), its modulus proved irreducible in `Common/Statement/Field.lean`.
+`c0 + c1·y`), its modulus proved irreducible in `Spec/Common/Field.lean`.
 
 The domain of the Reed-Solomon code is spanned over `GF(2)` by `e_c = x^c`
 (`doc/leanvm/body/d-novel-basis.tex`, the basis of Annex D), so its point of index `b` is the

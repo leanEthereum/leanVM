@@ -7,12 +7,12 @@
 
 module
 
-public import Common.Statement.Field
-public import Common.Statement.Keccak
-public import Iop.Statement.Verifier.Program
+public import Spec.Common.Field
+public import Spec.Common.Keccak
+public import Spec.Iop.Verifier.Program
 public import Snark.Extraction.Committed
-public import Snark.Statement.Compiler.Transcript
-public import Snark.Statement.Compiler.Snark
+public import Theory.Snark.Compiler.Transcript
+public import Security.Snark
 public import Snark.Extraction.Merkle
 import Snark.Sponge.WithHash
 

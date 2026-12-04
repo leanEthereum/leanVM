@@ -1,6 +1,6 @@
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 public import Zkvm.Piop.Keccak.Bits
 public import Isa.Semantics.KeccakLanes
 import Common.Lanes

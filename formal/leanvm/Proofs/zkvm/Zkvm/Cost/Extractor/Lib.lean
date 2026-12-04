@@ -4,7 +4,7 @@ public import Cost.Library
 public import Zkvm.Cost.Extractor.Rewrites
 public import Zkvm.Extraction.AgreementSet.Fast.Extract
 import all Zkvm.Extraction.Fast.AfterRoot
-import all Pcs.Statement.Parameters
+import all Spec.Pcs.Parameters
 public import Zkvm.Cost.Lang
 public import Zkvm.Verifier.Load
 public import Zkvm.FiatShamir.WithHash

@@ -7,7 +7,7 @@ public import Mathlib.Data.Nat.Notation
 
 Every verifier message's round-by-round error, after its grind, is at most `2^-securityBits`;
 `grindingBits` is the grind that brings an error of `numerator / |E|` there. The polynomial
-commitment scheme (`Pcs/Statement/Parameters.lean`) and every verifier built on the language read
+commitment scheme (`Spec/Pcs/Parameters.lean`) and every verifier built on the language read
 them.
 -/
 

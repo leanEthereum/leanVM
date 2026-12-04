@@ -1,5 +1,5 @@
 /-
-  Snark.Statement.Compiler.BcsBatch
+  Theory.Snark.Compiler.BcsBatch
 
   Batch knowledge soundness of a Fiat-Shamir argument in the random-permutation model: an
   adversary outputs a list of statements and proofs against one permutation and pays for their
@@ -8,7 +8,7 @@
 
 module
 
-public import Snark.Statement.Compiler.Snark
+public import Security.Snark
 
 /-!
 # Batch knowledge soundness

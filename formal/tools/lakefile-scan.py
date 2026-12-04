@@ -5,20 +5,20 @@
 
 Fails, listing each hit, on:
 
-* a project's `lakefile.lean` (`FORMAL_DIR/*/lakefile.lean`): Lake reads it before a `lakefile.toml`, and
-  Lean code can spell an option from pieces that no search of its text finds. The projects' lakefiles are
-  TOML.
-* in a project's `lakefile.toml`, read as TOML (escapes decoded, dotted keys split), any `debug` option
+* a project's `lakefile.lean` (any `lakefile.lean` under `FORMAL_DIR` but its own, nested projects such as
+  `leanvm/Proofs/zkvm` included): Lake reads it before a `lakefile.toml`, and Lean code can spell an option
+  from pieces that no search of its text finds. The projects' lakefiles are TOML.
+* in a project's `lakefile.toml` (any under `FORMAL_DIR`), read as TOML (escapes decoded, dotted keys split), any `debug` option
   (`debug.skipKernelTC` and the others): a key `debug`, a key or a string that contains `debug.` or
   `skipKernelTC` (`[leanOptions]`, a library's `leanOptions`, `moreLeanArgs = ["-Ddebug.skipKernelTC=true"]`);
 * in the arguments a lakefile passes to `lean` or its server (`moreLeanArgs`, `weakLeanArgs`, `moreServerArgs`,
   `moreServerOptions`, `leanOptions`, ...), `--trust` or `-t` (a trust level that skips checks) and `--plugin`
   (native code run inside `lean`), with or without a value.
 
-The root `FORMAL_DIR/lakefile.lean`, which builds no Lean but runs `check-all.sh`, is searched as text. The
-CI (`.github/workflows/lean.yml`) and `check-all.sh` both run it.
+The root `FORMAL_DIR/lakefile.lean`, which builds no Lean but runs `check-all.sh`, is searched as text.
+Directories named `.lake` (Lake's fetched packages) are not searched. The CI (`.github/workflows/lean.yml`) and
+`check-all.sh` both run it.
 """
-import glob
 import os
 import re
 import sys
@@ -51,6 +51,16 @@ def walk(value, path: str, hits: list[str], args: bool = False) -> None:
             hits.append(f"`{path}` = {value!r}: a `lean` argument that trusts or loads code")
 
 
+def lakefiles(formal: str, name: str) -> list[str]:
+    """Every file `name` under `formal` but its own, `.lake` skipped."""
+    found = []
+    for dirpath, dirnames, filenames in os.walk(formal):
+        dirnames[:] = [d for d in dirnames if d != ".lake"]
+        if name in filenames and os.path.abspath(dirpath) != os.path.abspath(formal):
+            found.append(os.path.join(dirpath, name))
+    return sorted(found)
+
+
 def scan(formal: str) -> list[str]:
     hits = []
     root = os.path.join(formal, "lakefile.lean")
@@ -59,9 +69,9 @@ def scan(formal: str) -> list[str]:
             for k, line in enumerate(f, 1):
                 if TEXT.search(line):
                     hits.append(f"{root}:{k}: {line.strip()}")
-    for path in sorted(glob.glob(os.path.join(formal, "*", "lakefile.lean"))):
+    for path in lakefiles(formal, "lakefile.lean"):
         hits.append(f"{path}: a project's lakefile is TOML, not Lean")
-    for path in sorted(glob.glob(os.path.join(formal, "*", "lakefile.toml"))):
+    for path in lakefiles(formal, "lakefile.toml"):
         with open(path, "rb") as f:
             try:
                 doc = tomllib.load(f)

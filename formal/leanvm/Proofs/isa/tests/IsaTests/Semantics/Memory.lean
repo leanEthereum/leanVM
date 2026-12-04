@@ -1,7 +1,7 @@
 module
 
 public import Isa.Semantics.Lemmas
-meta import Isa.Statement.LeanIsa
+meta import Security.Isa
 meta import FastFields.QuadExt
 meta import FastFields.FieldWords
 

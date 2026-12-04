@@ -2,7 +2,7 @@ import Guest.Statement.LeanVmGuest
 import LeanXmss.Scheme
 import Sphincs.Statement.LeanSphincs
 import LeanDa.Scheme
-import Common.Statement.Fast.Keccak
+import Spec.Common.Fast.Keccak
 import FastFields.QuadExt
 import FastFields.FieldWords
 import Zkvm.Facts.Verifier
@@ -26,7 +26,7 @@ import Guest.Facts.BytecodeShape
   field change left as they were.
 * `batch` on no children is inhabited; the outer verifier's membership challenge
   (`membershipChallengeOf`) of a root is not zero.
-* The Rust vectors (`NodeVectors.lean`, written by `scripts/guest-export` from the deployed
+* The Rust vectors (`cli/NodeVectors.lean`, written by `scripts/guest-export` from the deployed
   `crates/aggregation/src/` at the guest's shape, `bytecode_vars = 23`): the
   statement's encodings and the batching of two children's true claims on the guest's stacked
   bytecode are the Spec's; a batching hint off

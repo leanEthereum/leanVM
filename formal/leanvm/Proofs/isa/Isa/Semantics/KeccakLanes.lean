@@ -6,13 +6,13 @@
 
 module
 
-public import Isa.Statement.LeanIsa
+public import Security.Isa
 import Isa.Semantics.KeccakCells
 
 /-!
 # The lanes of the cells of a Keccak state
 
-A Keccak state sits in thirteen cells in one of two layouts (`cellLanes`, `Isa/Statement/LeanIsa.lean`):
+A Keccak state sits in thirteen cells in one of two layouts (`cellLanes`, `Security/Isa.lean`):
 lane `l` is limb `laneLimbIdx odd l` of cell `laneCellIdx odd l`.
 
 * `lane_stateOfCells`, `limb_cellsOfState`: where each lane sits;

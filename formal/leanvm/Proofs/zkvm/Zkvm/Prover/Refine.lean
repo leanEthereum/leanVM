@@ -1,7 +1,7 @@
 module
 
 public import Snark.Prover.Refine
-public import Snark.Statement.Prover.Run
+public import Spec.Snark.Prover.Run
 public import Iop.RoundByRound.Script
 public import Snark.Rom.Complete
 public import Zkvm.Verifier.Cost

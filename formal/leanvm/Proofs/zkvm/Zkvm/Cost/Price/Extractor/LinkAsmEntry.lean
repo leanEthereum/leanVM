@@ -10,7 +10,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 /-!
 # Compiled prices: the extractor's entry
 
-The entry `extractorFlatD` (`CompiledEntry.lean`): the input read (`LinkAsmRead.lean`), the
+The entry `extractorFlatD` (`Zkvm/Cost/Extractor/CompiledEntry.lean`): the input read (`LinkAsmRead.lean`), the
 extractor run (`extractFD`: the parts' links, `LinkAsm*.lean`), the execution flattened
 (`flatExecution`, here).
 -/

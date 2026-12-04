@@ -1,13 +1,13 @@
 module
 
-public import Common.Statement.HashSignatures
+public import HashSignatures.Statement.HashSignatures
 
 /-!
 # leanXMSS
 
 The leanXMSS scheme (key generation, signing, verification, hashing with
 Keccak-256 over a permutation `π`), on what it shares with leanSPHINCS
-(`Common/Statement/HashSignatures.lean`, namespace `HashSig`), the SUF-CMA game of `Common/Statement/SufCma.lean`
+(`HashSignatures/Statement/HashSignatures.lean`, namespace `HashSig`), the SUF-CMA game of `HashSignatures/Statement/SufCma.lean`
 instantiated with it, and the end statement
 `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable`, proved by
 `XmssSecurity.leanXmss_rpm_security` (`lean_xmss`).

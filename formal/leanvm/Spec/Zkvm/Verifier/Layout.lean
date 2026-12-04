@@ -1,8 +1,8 @@
 module
 
-public import Iop.Statement.Multilinear
-public import Zkvm.Statement.Limits
-public import Pcs.Statement.Whir
+public import Spec.Iop.Multilinear
+public import Spec.Zkvm.Limits
+public import Spec.Pcs.Whir
 
 /-!
 # The verifier's layout
@@ -374,7 +374,7 @@ def layoutLimb (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : For
 
 /-- The `KECCAK` table's flushes: the state step, the bytecode read, then the thirteen cells
 read (four addressed ones, the tail run, `b8`, the cap run) and the thirteen written, each
-holding its lanes in the layout its flag names (`cellLanes`, `LeanIsa.lean`): a read cell's free
+holding its lanes in the layout its flag names (`cellLanes`, `Zkvm/Piop/LeanIsa.lean`): a read cell's free
 limb is the column `free`, a written one's zero. Output cell `0` is always written, cell `1`
 when `out_two` is `1`, and cells `2…12` when `out_all` is `1` (`memoryIf`). -/
 def flushesKeccak : Flushes :=

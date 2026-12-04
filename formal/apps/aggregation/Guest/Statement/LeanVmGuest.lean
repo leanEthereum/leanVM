@@ -5,10 +5,10 @@ public import LeanXmss.Statement.LeanXmss
 public import Sphincs.Statement.LeanSphincs
 public import LeanDa.Statement.LeanDa
 public import Guest.Statement.Data.Bytecode
-public import Zkvm.Statement.Encoding
-public import Zkvm.Statement.IsaEncode
-public import Zkvm.Statement.Limits
-public import Zkvm.Statement.CostMachine
+public import Spec.Zkvm.Encoding
+public import Security.CostMachine
+public import Spec.Zkvm.Limits
+public import Security.Snark
 
 /-!
 # The leanISA guest program: what a node proves
@@ -27,7 +27,7 @@ relation: the binding of the statement's digest (`StatementDigestBinds`), the ba
 `LeanVmGuestBatching.lean`'s; the completeness side is `LeanVmGuestCompleteness.lean`.
 
 The guest program is `guests/lean_ethereum.py`, cited by its items' names. The signature schemes
-are `LeanXmss.lean`'s and `LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
+are `LeanXmss.lean`'s and `Sphincs/Statement/LeanSphincs.lean`'s with Keccak-256 as their hash; LeanDA is
 `LeanDa.lean`'s.
 -/
 
@@ -365,7 +365,7 @@ end LeanVM.Guest.Batch
 
 /-! ## The guest decoder a program computes
 
-The decoder that names the witness is a program of the cost machine (`Cost/Statement/Machine.lean`),
+The decoder that names the witness is a program of the cost machine (`Security/CostMachine.lean`),
 as the extractor is (`LeanVM.extractorComputedBy`); `GuestKnowledgeSoundness` says what it must
 output. -/
 

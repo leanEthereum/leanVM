@@ -1,10 +1,10 @@
 module
 
-public import Pcs.Statement.Prover.Ntt
-public import Pcs.Statement.Prover.Mle
-public import Iop.Statement.Prover.Script
-public import Pcs.Statement.Whir
-public import Pcs.Statement.RingSwitch
+public import Spec.Pcs.Prover.Ntt
+public import Spec.Pcs.Prover.Mle
+public import Spec.Iop.Prover.Script
+public import Spec.Pcs.Whir
+public import Spec.Pcs.RingSwitch
 
 /-!
 # Ring switching and the WHIR opening, the prover's side
@@ -19,7 +19,7 @@ weight by the same `α`. A level's word is the additive NTT of the folded lane's
 (`levelWordFast`), its query table the queries' tensor products `∏_c (1, Ŵ_c(x_q))` summed
 (`queryTableA`). The prover's messages do not depend on the running claim, which it does not track.
 `openingByWeights` is the opening on stack claims given by their weights (`weightTableA`), the
-scheme's honest opener in its completeness (`Pcs/Statement/Scheme.lean`); the end-to-end prover
+scheme's honest opener in its completeness (`Theory/Pcs/Scheme.lean`); the end-to-end prover
 opens its claims by their descriptions.
 -/
 @[expose] public section

@@ -16,15 +16,15 @@ import Iop.RoundByRound.Prog
 import Iop.RoundByRound.SpecRules.Basic
 import Iop.RoundByRound.SpecRules.Bind
 import Pcs.Rom.SpecRules.CommitStack
-import Iop.Statement.Multilinear
-import Pcs.Statement.Parameters
-import Iop.Statement.Prover.Script
-import Iop.Statement.Verifier.Interact
-import Iop.Statement.Verifier.RoundByRound
-import Pcs.Statement.Security
-import Pcs.Statement.Scheme
-import Iop.Statement.Sumcheck
-import Pcs.Statement.Whir
+import Spec.Iop.Multilinear
+import Spec.Pcs.Parameters
+import Spec.Iop.Prover.Script
+import Spec.Iop.Verifier.Interact
+import Theory.Iop.Verifier.RoundByRound
+import Theory.Pcs.Security
+import Theory.Pcs.Scheme
+import Spec.Iop.Sumcheck
+import Spec.Pcs.Whir
 import Pcs.Verifier.Phases
 import Pcs.Whir.Sound.DescentT
 

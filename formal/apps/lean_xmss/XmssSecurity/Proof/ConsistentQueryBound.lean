@@ -2906,7 +2906,7 @@ section
 /-!
 # The model's signing requests and forgeries
 
-The requests, forgeries and signing transcripts of the model's SUF-CMA game (`Proof/ConsistentQueryBound.lean`) for the scheme in `Scheme.lean`.
+The requests, forgeries and signing transcripts of the model's SUF-CMA game (`Proof/ConsistentQueryBound.lean`) for the scheme in `LeanXmss/Scheme.lean`.
 -/
 
 open OracleComp OracleSpec ENNReal

@@ -1,18 +1,18 @@
 module
 
-public import Zkvm.Statement.LeanVmSpec
-public import Zkvm.Statement.CostMachine
-public import Iop.Statement.Verifier.Interact
+public import Spec.Zkvm.LeanVm
+public import Security.Snark
+public import Spec.Iop.Verifier.Interact
 public import VCVio.EvalDist.ProbabilityNotation
 
 /-!
-# leanVM: knowledge soundness and completeness
+# The main theorem: leanVM is a SNARK for leanISA
 
-leanVM's argument is `leanVmArgument` (`LeanVmSpec.lean`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`, `snark/Snark/Statement/Compiler/Snark.lean`). Its end statements, in the random-permutation model (`Common/Statement/RandomPermutation.lean`), are the generic notions at leanVM's relation and bounds, proved by `LeanVM.knowledgeSoundness_holds` and `completeness_holds`.
+The last of `Security`'s four parts (leanISA, the permutation model, the SNARK notion for leanISA, the main theorem). leanVM's argument is `leanVmArgument` (`Spec/Zkvm/LeanVm.lean`, over the verifier of `Spec/Zkvm/Verifier/`), an instance of the generic Fiat-Shamir argument (`Snark.Argument`, `Security/Snark.lean`). Its end statements, in the random-permutation model (`Security/Permutation.lean`), are the generic notions at leanVM's relation and bounds. Two sections: leanVM's knowledge soundness and completeness, then the main theorem, `Zkvm.Statement.Theorems`, which bundles them with leanVM's security level.
 
-**Knowledge soundness** (`KnowledgeSoundness`) is `Snark.Argument.KnowledgeSound` of `leanVmArgument` for the relation of a valid execution within leanVM's limits (`ValidExecution`, `WithinLimits`) at the bound `knowledgeSoundnessBound`, for a straight-line extractor (`StraightLineExtractor`, `CostMachine.lean`), which reads the statement, the proof and the adversary's transcript, and nothing else. `Zkvm.Statement.Theorems` (`Theorems.lean`) states it for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`, `CostMachine.lean`).
+**Knowledge soundness** (`KnowledgeSoundness`) is `Snark.Argument.KnowledgeSound` of `leanVmArgument` for the relation of a valid execution within leanVM's limits (`ValidExecution`, `WithinLimits`) at the bound `knowledgeSoundnessBound`, for a straight-line extractor (`StraightLineExtractor`, `Security/Snark.lean`), which reads the statement, the proof and the adversary's transcript, and nothing else. The main theorem states it for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`, `Security/Snark.lean`).
 
-**Completeness** (`Completeness`) is stated for every honest prover: a prover is a script of its moves against the verifier's program (`ProverScript`), honest when the interactive run of the argument's program against it accepts for every choice of challenges (`IsHonest`). Compiled by the argument's prover (`Snark.Argument.prover`), which owns the transcript, the Merkle commitments and the nonce search, it is rejected in the generic completeness experiment (`Snark.Argument.completenessExperiment`) with probability at most `2^-256` (`CompletenessFor`). The executable prover `LeanVM.Prover.prove` is such a compiled script (`ProveRunsExecutableScript`, `executable/Executable/Statement/ExecutableProver.lean`), and `Executable.Statement.Theorems` (`executable/Executable/Statement/Theorems.lean`) states its script honest.
+**Completeness** (`Completeness`) is stated for every honest prover: a prover is a script of its moves against the verifier's program (`ProverScript`), honest when the interactive run of the argument's program against it accepts for every choice of challenges (`IsHonest`). Compiled by the argument's prover (`Snark.Argument.prover`), which owns the transcript, the Merkle commitments and the nonce search, it is rejected in the generic completeness experiment (`Snark.Argument.completenessExperiment`) with probability at most `2^-256` (`CompletenessFor`). The executable prover `LeanVM.Prover.prove` is such a compiled script (`ProveRunsExecutableScript`, `leanvm/Theory/Executable/Prover.lean`), and `Executable.Statement.Theorems` (`leanvm/Theory/Executable/Theorems.lean`) states its script honest.
 -/
 
 @[expose] public section
@@ -89,5 +89,50 @@ def Completeness : Prop :=
   ∀ P : ProverScript, IsHonest P → CompletenessFor P
 
 end LeanVM
+
+end
+
+/-!
+## The main theorem
+
+leanVM's end statements, one field of `Theorems` each, from the notions above, for the extractor a cost-machine program computes (`LeanVM.extractorComputedBy`, `Security/Snark.lean`). Its knowledge soundness and completeness are the generic notions (`Snark.Argument.KnowledgeSound`, `Snark.Argument.completenessExperiment`) at leanVM's relation and bounds, proved from the generic theorems (`Snark.Statement.Theorems`, `leanvm/Theory/Snark/Theorems.lean`). Its security level (`leanVmSecurityLevel`) is the knowledge-soundness experiment read at `2^120` and `2^123` permutation calls: an adversary breaks knowledge soundness with probability at most `2^-4`, respectively below `1/2`. Its batch knowledge soundness at the same bound follows from these fields (`Zkvm.Statement.Corollaries`, `leanvm/Theory/Zkvm/Corollaries.lean`). `leanvm/Proofs/zkvm/Zkvm.lean` proves `Theorems` for the compiled extractor (`Zkvm.theorems_hold`) with Lean's three axioms. The executable prover's theorems are `executable`'s (`Executable.Statement.Theorems`, `leanvm/Theory/Executable/Theorems.lean`).
+-/
+
+@[expose] public section
+
+namespace Zkvm.Statement
+
+open OracleComp in
+/-- **The end theorems of leanVM**, for the extractor program, a cost-machine program
+(`LeanVM.extractorComputedBy`), named at every use. -/
+structure Theorems (leanVmKnowledgeExtractor : Cost.Machine.Program) : Prop where
+  /-- leanVM is knowledge sound for the extractor the program computes (`KnowledgeSoundness`). -/
+  leanVmKnowledgeSoundness : LeanVM.KnowledgeSoundness
+      (LeanVM.extractorComputedBy leanVmKnowledgeExtractor)
+  /-- **leanVM's security level**, for the same extractor: in the knowledge-soundness experiment,
+  an adversary of at most `2^120` permutation calls makes the verifier accept while the extractor
+  returns no valid execution within leanVM's limits with probability at most `2^-4`, and one of at
+  most `2^123` calls with probability below `1/2` (`knowledgeSoundnessBound` at those
+  counts). -/
+  leanVmSecurityLevel :
+    (∀ adversary : Snark.Adversary LeanVM.leanVmArgument.Statement,
+      Common.QueryCostAtMost adversary Common.permutationCallCost (2 ^ 120) →
+      Pr{let o ← LeanVM.leanVmArgument.knowledgeExperiment adversary}[
+          o.accepted ∧ ¬ ∃ w, LeanVM.extractorComputedBy leanVmKnowledgeExtractor o.statement
+            o.transcript o.proof = some w ∧
+            LeanVM.Semantics.ValidExecution o.statement.1 o.statement.2 w ∧ LeanVM.WithinLimits w] ≤
+        (2 : ENNReal)⁻¹ ^ 4) ∧
+    (∀ adversary : Snark.Adversary LeanVM.leanVmArgument.Statement,
+      Common.QueryCostAtMost adversary Common.permutationCallCost (2 ^ 123) →
+      Pr{let o ← LeanVM.leanVmArgument.knowledgeExperiment adversary}[
+          o.accepted ∧ ¬ ∃ w, LeanVM.extractorComputedBy leanVmKnowledgeExtractor o.statement
+            o.transcript o.proof = some w ∧
+            LeanVM.Semantics.ValidExecution o.statement.1 o.statement.2 w ∧ LeanVM.WithinLimits w] <
+        (2 : ENNReal)⁻¹)
+  /-- leanVM is complete for every honest prover: Fiat-Shamir compilation keeps perfect
+  interactive completeness (`Completeness`). -/
+  leanVmCompleteness : LeanVM.Completeness
+
+end Zkvm.Statement
 
 end

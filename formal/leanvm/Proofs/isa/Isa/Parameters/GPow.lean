@@ -6,7 +6,7 @@
 
 module
 
-public import Common.Statement.Field
+public import Spec.Common.Field
 
 /-!
 # Powers of `g`, compiled

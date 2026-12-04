@@ -5,13 +5,13 @@
   python3 -I tools/docnames.py --paths        (the comments of every project's `.lean` files, and `formal/*.md`)
 
 A backticked name that looks like a Lean declaration (`foo_bar`, `Foo.barBaz`, `fooBar`) and does not
-appear in any `.lean` file of the thirteen projects is printed with its place: most are declarations
+appear in any `.lean` file of the fifteen packages is printed with its place: most are declarations
 renamed or removed since the prose was written. The prose also cites leanVM's Rust and Python, so
 some hits are not Lean names; read them, do not trust the list blindly.
 
 `--paths` is a check (`check-all.sh` runs it): a backticked repository path is printed with its place, and
 the exit code is `1`, unless it exists. A path is one with a `/` that ends in a file's extension or starts at a
-project, a project's root folder (`Zkvm/`, `GuestTests/`), `scripts/`, `tests/`, `cli/`, `crates/`, `guests/`,
+package (`leanvm/`, `apps/`, `Proofs/`, `zkvm/`), a package's root folder (`Spec/`, `Zkvm/`, `GuestTests/`), `scripts/`, `tests/`, `cli/`, `crates/`, `guests/`,
 `doc/`, `./` or `../`; one with a placeholder (`<j>`, `{m}`, `…`) is not checked. It exists if a file or folder
 git tracks or would add ends with it (`.lean` may be left out; `crates/<crate>/` may be in either prover
 tree; `*`, `{a,b}` and `{0..3}` as in the shell), a path from `./` or `../` from the citing file's folder or
@@ -26,8 +26,14 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECTS = ["fast_fields", "common", "cost", "iop", "pcs", "isa", "snark", "zkvm", "lean_xmss", "lean_sphincs", "lean_da", "guest",
-            "executable"]
+# The packages, by their directories: leanVM's (`leanvm`, its trees, and its proof projects, nested in it) and the apps.
+PROJECTS = ["leanvm/Proofs/fast_fields", "leanvm/Proofs/common", "leanvm/Proofs/cost", "leanvm/Proofs/iop",
+            "leanvm/Proofs/pcs", "leanvm/Proofs/isa", "leanvm/Proofs/snark", "leanvm/Proofs/zkvm",
+            "leanvm/Proofs/executable", "leanvm", "apps/hash_signatures", "apps/lean_xmss", "apps/lean_sphincs",
+            "apps/lean_da", "apps/aggregation"]
+# The first folders of a cited path that start at a package: the trees' (`leanvm/`, `apps/`), `Proofs/`, and a
+# package's own folder (`zkvm/`, `aggregation/`).
+HEADS = {p.split("/")[0] for p in PROJECTS} | {p.rsplit("/", 1)[-1] for p in PROJECTS} | {"Proofs"}
 REPO = os.path.dirname(ROOT)
 CITED = re.compile(r"`([A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_'])`")
 LEANISH = re.compile(r"(_|[a-z][A-Z]|\.[A-Za-z])")
@@ -48,7 +54,8 @@ def lean_words():
     words = set()
     for project in PROJECTS:
         for top, dirs, names in os.walk(os.path.join(ROOT, project)):
-            dirs[:] = [d for d in dirs if d != ".lake"]
+            # a nested package (`leanvm/Proofs/`'s) is its own
+            dirs[:] = [d for d in dirs if d != ".lake" and not os.path.isfile(os.path.join(top, d, "lakefile.toml"))]
             for n in names:
                 if n.endswith(".lean"):
                     with open(os.path.join(top, n), encoding="utf-8") as f:
@@ -135,7 +142,7 @@ def git_files(cwd, *args):
 
 
 def project_dirs():
-    """The projects and their root folders (`Guest`, `GuestTests`), relative to the repository."""
+    """The packages and their root folders (`Security`, `Guest`, `GuestTests`), relative to the repository."""
     found = []
     for project in PROJECTS:
         found.append(f"formal/{project}")
@@ -171,7 +178,7 @@ def cited_paths(roots):
                 continue  # leanVM's sources at a named commit, or another tree's
             for cited in PATH.findall(line):
                 head = cited.split("/")[0]
-                if "://" in cited or head in EXTERNAL or not (EXT.search(cited.rstrip("/")) or head in PROJECTS or head in TOPS or head in roots):
+                if "://" in cited or head in EXTERNAL or not (EXT.search(cited.rstrip("/")) or head in HEADS or head in TOPS or head in roots):
                     continue
                 yield path, n, cited
 
@@ -180,7 +187,7 @@ def check_paths():
     dirs = project_dirs()
     roots = {d.rsplit("/", 1)[1] for d in dirs}
     files = git_files(REPO)
-    # every tracked file and folder, by each of its trailing parts (`Zkvm/Statement/LeanVm.lean`, `Statement/LeanVm.lean`, …)
+    # every tracked file and folder, by each of its trailing parts (`leanvm/Security/LeanVm.lean`, `Security/LeanVm.lean`, …)
     tails = set()
     for f in files:
         parts = f.split("/")

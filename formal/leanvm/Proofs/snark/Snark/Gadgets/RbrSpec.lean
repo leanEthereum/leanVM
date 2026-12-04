@@ -9,8 +9,8 @@
 
 module
 
-public import Common.Statement.Grinding
-public import Iop.Statement.Sumcheck
+public import Spec.Common.Grinding
+public import Spec.Iop.Sumcheck
 public import Snark.Compiler.Ood
 public import Iop.RoundByRound.SpecRules.Leaves
 public import Snark.Gadgets.RbrState
@@ -32,7 +32,7 @@ every candidate set is finite with at most `L₀` elements (`CandsBounded`). Two
   through the public data (`candsOne`, `historyInvalidState_one_iff`), with no commitment in the
   history.
 
-This module specifies, in the calculus of `Iop.Statement.Verifier.RoundByRound`:
+This module specifies, in the calculus of `Theory.Iop.Verifier.RoundByRound`:
 
 * `readNSpec`: reading `n` scalars keeps any property stable under reads;
 * `sumcheckSpecC`: the verifier program's `sumcheck` (`Iop.sumcheck`), round by

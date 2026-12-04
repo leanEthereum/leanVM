@@ -2,7 +2,7 @@
 """The core route's and the hint bridge's generators on a fresh tree: on a private copy of `Guest/` and `tests/`
 (as `scripts/check-in-place`'s), every file they write that is not committed removed, they run in `regen-guest.sh`'s
 order and must write the tree's files again, no more and no fewer. A generator that writes into a directory it does
-not create, or reads a file only an earlier run of its own left, fails here. Run from `guest` after a regeneration
+not create, or reads a file only an earlier run of its own left, fails here. Run from `apps/aggregation` after a regeneration
 (the export, the core IR and the certificates they read are kept):
 
     python3 -I scripts/check-fresh
@@ -40,9 +40,10 @@ def generated(root):
 here = Path.cwd()
 want = generated(here)
 with tempfile.TemporaryDirectory(prefix="check-in-place-") as tmp:
-    root = Path(tmp) / here.parent.name / here.name
+    root = Path(tmp) / here.parent.parent.name / here.parent.name / here.name
     root.mkdir(parents=True)
-    for real, copy, own in ((here.parent.parent, Path(tmp), here.parent.name),
+    for real, copy, own in ((here.parent.parent.parent, Path(tmp), here.parent.parent.name),
+                            (here.parent.parent, root.parent.parent, here.parent.name),
                             (here.parent, root.parent, here.name)):
         for entry in os.listdir(real):
             if entry != own:
