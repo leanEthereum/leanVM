@@ -1022,7 +1022,8 @@ theorem leaf_decomposition {I : M3Instance} (h : Conditions I) (k : Fin 3) (α :
         (src I k b).leafEval α β q ((blocks I k).lowPoint (h.fits k) b ζ)) +
       (1 + ∑ b, (blocks I k).selectorWeight (h.fits k) b ζ) := by
   rw [sideLeaves, Blocks.stack_eval_ambient_one]
-  refine congrArg (· + _) (Finset.sum_congr rfl fun b _ ↦ ?_)
+  refine congrArg (· + (1 + ∑ b, (blocks I k).selectorWeight (h.fits k) b ζ))
+    (Finset.sum_congr rfl fun b _ ↦ ?_)
   exact congrArg _ (Source.evalMle_leaf α β q (src I k b) _)
 
 namespace Bus
@@ -1086,7 +1087,7 @@ private theorem coordValue_eq (h : Conditions I) (q : Column I.μ) (ζ : Vector 
     apply Vector.ext
     intro n hn
     simp only [Vector.getElem_cast, Gkr.lowPoint]
-    erw [Vector.getElem_ofFn, Vector.getElem_ofFn]
+    simp only [Vector.getElem_ofFn]
 
 /-- A boundary block of a side is one of the instance's, of the push or pull side. -/
 private theorem mem_boundary_of_mem {k : Fin 3} {b : BoundaryBlock I.toShape}

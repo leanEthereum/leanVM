@@ -382,7 +382,7 @@ theorem polyEval_foldl_pairs (x : E) : ∀ (L : List (Array E × Array E)) (acc 
     refine ⟨h1, ?_⟩
     rw [h2, polyEval_addCoeffs, List.length_cons,
       Finset.sum_range_succ', add_assoc]
-    congr 1
+    refine congrArg (polyEval acc x + ·) ?_
     rw [add_comm]
     rfl
 
