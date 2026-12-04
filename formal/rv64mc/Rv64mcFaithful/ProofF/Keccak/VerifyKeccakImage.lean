@@ -4,17 +4,16 @@
   **`verify_keccak` of the faithful image meets `VerifyKeccakC`** (`total_image`), for every `need` at least its own
   `GenF.Needs` value, on the image's allocator. Its callees are discharged by their image theorems where they exist:
   K2's `verify_layer` and `open` (with T's `trKeepT` and `trSpongeT`), T's `grind_check`, `Sponge::duplex` and
-  `next_scalars` (from `KeccakFData` and the stack limit's alignment), `memcpy`, `[&[E]]::concat`, F's `clmul`, `dot`
-  and `E::mul` (from `ClassMaskData`), `KeccakShape::segments`, `drop_glue::<keccak::Claim>`, the allocator's
-  `allocate_first_fit`, `deallocate` and `halt`, and the panics. The link's allocator reference is the image's
-  allocator static by evaluation, and the pack `sumcheck`'s four `None`s end below the allocator's static, so below
-  the stack limit.
+  `next_scalars` (from `KeccakFData` and the stack limit's alignment), T's `sumcheck`, `memcpy`, `[&[E]]::concat`,
+  F's `clmul`, `dot`, `E::mul` and `multilinear_eval::<E>` (from `ClassMaskData`), `KeccakShape::segments`,
+  `drop_glue::<keccak::Claim>`, the allocator's `allocate_first_fit`, `deallocate` and `halt`, and the panics. The
+  link's allocator reference is the image's allocator static by evaluation, and the pack `sumcheck`'s four `None`s end
+  below the allocator's static, so below the stack limit.
 
-  It still takes: the contracts with no image theorem yet, each at its callee's `GenF.Needs` value: T's `SumcheckC`,
-  F's `EqKernelC` (`Shared.Contracts.EqKernelC`, which `Pending` re-exports) and F's `MultilinearEvalEC` (K's copy
-  in `VerifyKeccak/Parts.lean`, to be replaced by F's contract); and environment facts: the image's allocator,
-  `ClassMaskData`, `LtData`, `KeccakFData`, `verify_layer`'s static data (`VlData`), the stack limit's alignment and
-  the four `None`s' words.
+  It still takes: F's `EqKernelC` (`Shared.Contracts.EqKernelC`, which `Pending` re-exports), the one callee with no
+  image theorem yet, at its `GenF.Needs` value; and environment facts: the image's allocator, `ClassMaskData`,
+  `LtData`, `KeccakFData`, `verify_layer`'s static data (`VlData`), the stack limit's alignment and the four `None`s'
+  words.
 
   ## Main results
 
@@ -30,6 +29,8 @@ import Rv64mcFaithful.ProofF.Runtime.ConcatSlice.ConcatSliceImage
 import Rv64mcFaithful.ProofF.Multilinear.Dot
 import Rv64mcFaithful.ProofF.Drop.DropGlueClaimImage
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Transcript
+import Rv64mcFaithful.ProofF.Transcript.SumcheckImage
+import Rv64mcFaithful.ProofF.Multilinear.MultilinearEvalEImage
 
 namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 
@@ -47,22 +48,19 @@ def imageNeeds : Needs :=
 
 theorem imageNeeds_le : ∀ k ∈ imageNeeds.all, k ≤ 32064 := by decide
 
-/-- **`verify_keccak` of the faithful image meets `VerifyKeccakC`**, from the contracts with no image theorem yet and
-environment facts. -/
+/-- **`verify_keccak` of the faithful image meets `VerifyKeccakC`**, from `eq_kernel`'s contract and environment
+facts. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hcm : ClassMaskData env)
     (hlt : LinearTranspose.LtData env) (hkf : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0)
     (hVD : VerifyLayer.VlData env)
     (hdat : DataWords env GenF.Verifier.Keccak.VerifyKeccak.link.d_c96_2ea9ab91.addr
       GenF.Verifier.Keccak.VerifyKeccak.d_c96_2ea9ab91_words)
-    (hSC : SumcheckC env (liftProg GenF.fns) GenF.Idx.Verifier.Transcript.Sumcheck
-      GenF.Needs.Verifier.Transcript.Sumcheck)
     (hEK : EqKernelC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.EqKernel
       GenF.Needs.Verifier.Multilinear.EqKernel)
-    (hMl : MultilinearEvalEC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.MultilinearEvalE
-      GenF.Needs.Verifier.Multilinear.MultilinearEvalE)
     {need : Nat} (hn : GenF.Needs.Verifier.Keccak.VerifyKeccak ≤ need) :
     VerifyKeccakC env (liftProg GenF.fns) GenF.Idx.Verifier.Keccak.VerifyKeccak need := by
   simp only [GenF.Needs.Verifier.Keccak.VerifyKeccak] at hn
+  have hSC := Transcript.Sumcheck.total_image hae hkf hsl hcm le_rfl
   have hss := env.stat_le_stack
   rw [hae] at hss; simp only [AllocEnv.image] at hss
   refine total_of (L := GenF.Verifier.Keccak.VerifyKeccak.link) (n := imageNeeds) fun top m hw hal hroom =>
@@ -87,7 +85,7 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hcm : Class
       hSg := Segments.total_image env _
       hMc := Mem.Closure.memcpy_image env le_rfl
       hN := Transcript.NextScalars.total_image hae hkf hsl le_rfl
-      hMl := hMl
+      hMl := Multilinear.MultilinearEvalE.total_image env hae hcm (by decide)
       hCd := Drop.Claim.contract_image env hae le_rfl
       hSI := Runtime.Panics.sliceIndexFail_image env 0
       hPF := Alloc.Halt.panic_fmt_image env 0
