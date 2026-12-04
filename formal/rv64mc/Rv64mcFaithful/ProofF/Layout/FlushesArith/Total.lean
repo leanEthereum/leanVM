@@ -5,13 +5,13 @@
   theorems (`F1.lean`, `F2.lean`, `M1.lean` to `M5.lean`, `A1.lean`, `A2.lean`, `Ret.lean`). The run's fixed facts
   `Fx` come from the entry's `HoldsTH` precondition (`fx_of_pre`), given the template, its link, the image's
   allocator and the two constant arrays the code reads. At the faithful image (`total_image`), the callees'
-  contracts are their image theorems but `bytecode`'s, which is not proved at the image yet and stays a hypothesis.
+  contracts are their image theorems.
 
   ## Main results
 
   * `fx_of_pre`: `Fx` from the entry's precondition
   * `total_of`: `FlushesArithC` over any program holding the template, given the callees
-  * `total_image`: `FlushesArithC` at the faithful image, given `bytecode`'s contract there
+  * `total_image`: `FlushesArithC` at the faithful image
 -/
 
 import Rv64mcFaithful.ProofF.Layout.FlushesArith.F1
@@ -31,6 +31,7 @@ import Rv64mcFaithful.ProofF.Layout.AddScaledImage
 import Rv64mcFaithful.ProofF.Layout.Flushes.StateDerivedImage
 import Rv64mcFaithful.ProofF.Layout.Flushes.MemoryImage
 import Rv64mcFaithful.ProofF.Layout.Flushes.MemoryColsImage
+import Rv64mcFaithful.ProofF.Layout.Flushes.BytecodeImage
 import Rv64mcFaithful.ProofF.Field.EPow
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitImage
 import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
@@ -83,15 +84,14 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
 open MachineChecked.RiscV.Lift GenF.Verifier.Layout.FlushesArith in
 /-- **`flushes_arith` of the faithful image is total** (`FlushesArithC`), on the image's allocator, for every `need` at
 least its generated stack need, given its two constant arrays, the masks of `clmul` and `E::pow` and the concat
-capacity word in the static data, and `bytecode`'s contract at the image (`BytecodeFC`, not proved there yet). -/
+capacity word in the static data. -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (dVA : DataWords env link.d_c16_493630ab.addr GenF.Verifier.Layout.FlushesArith.d_c16_493630ab_words)
     (dVB : DataWords env link.d_c16_1f281a4e.addr GenF.Verifier.Layout.FlushesArith.d_c16_1f281a4e_words)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hd' : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data)
     (hdc : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data) {need : Nat}
-    (hn : GenF.Needs.Verifier.Layout.FlushesArith ≤ need)
-    (hB : ∃ n, BytecodeFC env (liftProg GenF.fns) link.bytecode.idx n ∧ 0x1a0 + n ≤ need) :
+    (hn : GenF.Needs.Verifier.Layout.FlushesArith ≤ need) :
     FlushesArithC env (liftProg GenF.fns) GenF.Idx.Verifier.Layout.FlushesArith need := by
   have h3 : 1536 ≤ need := hn
   have hC : Callees env (liftProg GenF.fns) link need :=
@@ -106,7 +106,8 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
   have hCL : CalleesL env (liftProg GenF.fns) link need :=
     { stateDerived := ⟨_, StateDerived.total_image env hae le_rfl hd hd',
         by unfold GenF.Needs.Verifier.Layout.Flushes.StateDerived; omega⟩
-      bytecode := hB
+      bytecode := ⟨_, Flushes.Bytecode.total_image env hae le_rfl hd hd' hdc,
+        by unfold GenF.Needs.Verifier.Layout.Flushes.Bytecode; omega⟩
       memoryCols := ⟨_, Flushes.MemoryCols.total_image env hae le_rfl hd hd' hdc,
         by unfold GenF.Needs.Verifier.Layout.Flushes.MemoryCols; omega⟩
       memory := ⟨_, Flushes.Memory.total_image env hae le_rfl hd hd' hdc,
