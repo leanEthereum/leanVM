@@ -567,6 +567,9 @@ def sig_check(k, split):
     return out, []
 
 
+# the residual divisors' check: none, else one walk of the code's chunks (`CoreMode.nzrOkK`)
+NZR_K = 'CoreMode.trieNil cfun.frame.nzr || CoreMode.nzrOkK cfun funC.res code.chunks'
+
 # the frame run cells at the returns (`CoreOk.faret`): one walk of the code (`CoreMode.faRetK`)
 FARET = ('core_faret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.faRetK cfun code.chunks',
          'CoreMode.faRetOk_of_K %s')
@@ -583,8 +586,8 @@ def checks(k, j, frame, heap, split=False, pre=()):
     code, codep, shape = code_checks(k)
     nzr = 'CoreMode.nzrOk cfun funC.res code.chunks.flatten'
     parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep,
-             # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
-             ('core_nzrc', nzr, f'CoreMode.trieNil cfun.frame.nzr || {nzr}', 'CoreMode.nzrOk_of_or %s'), FARET]
+             # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_orK`)
+             ('core_nzrc', nzr, NZR_K, 'CoreMode.nzrOk_of_orK %s'), FARET]
     m, refs = merged(k, parts)
     BODY[k] = re.sub(r'\bcore_all\b', f'Fn.«{k}».core_all', refs.get('core_body', f'Fn.«{k}».core_body'))
     return (m + sig + code +
@@ -680,10 +683,9 @@ def cfun_lc(k, j, frame):
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
               ('nofa', 'loop_nofa', 'CoreMode.noFA cfun.fn.body'),
               ('gtail', 'loop_gtail', 'CoreMode.tailG cfun'),
-              # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
-              ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten',
-               '(CoreMode.trieNil cfun.frame.nzr || CoreMode.nzrOk cfun funC.res code.chunks.flatten)',
-               'CoreMode.nzrOk_of_or %s')]
+              # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_orK`)
+              ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten', f'({NZR_K})',
+               'CoreMode.nzrOk_of_orK %s')]
     inplace = k in BIG
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl'),
              # the code by one walk of its chunks (`CoreMode.loopCodeK`)
