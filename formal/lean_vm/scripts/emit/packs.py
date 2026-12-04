@@ -158,8 +158,7 @@ class Packs:
         chain = 'SelfsOk.nil'
         for f, _ in reversed(self.selfs_of(k)):
             i = self.j[D['stable'].get(f, f)]
-            chain = ('(SelfsOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [cert%d]; decide +kernel)\n'
-                     '      %s)' % (i, i, i, chain))
+            chain = '(SelfsOk.link %d rfl core%d cert%d rfl (by decide +kernel)\n      %s)' % (i, i, i, chain)
         return ('theorem cplOk%d : B2C.CplOk %d :=\n' % (j, j) +
                 '  cplOk_of_emitOkK2C (selfs := Fn.«%s».emitSelfs) (by decide) (by decide) emitAt%d.1 emitAt%d.2.2.2.1\n'
                 % (k, j, j) +
@@ -384,23 +383,18 @@ class Packs:
                 ents = 'EntriesOk.nil'
                 for f in reversed(self.callees(k)):
                     i = self.j[D['stable'].get(f, f)]
-                    ents = ('\n      (EntriesOk.cons %d (by decide) (by decide) (by rw [core%d]; try rfl) (by rw [code%d]; try rfl) %s)'
-                            % (i, i, i, ents))
+                    ents = '\n      (EntriesOk.link %d rfl core%d code%d rfl rfl %s)' % (i, i, i, ents)
                 cs = self.cidx.get(k, [])
                 sigs = self.sigs(k)
-                hs = ('(by rw [cert%d]; show List.map glob.sig %s = %s; simp only [List.map_cons, List.map_nil%s])'
-                      % (j, lst(str(i) for i in cs), sigs, ''.join(', sig%d' % i for i in cs)))
+                hs = 'rfl'
+                for i in reversed(cs):
+                    hs = '(sigs_cons sig%d %s)' % (i, hs)
                 body += ('theorem emitAt%d : EmitAt %d Fn.«%s».emitCtx Fn.«%s».emitChoices :=\n' % (j, j, k, k) +
-                         '  emitAt_of (ss := %s)\n' % sigs +
-                         '    (ctxOf_of (by rw [code%d]; try rfl) rfl rfl %s %s (by rw [cert%d]; try rfl)\n'
-                         '      (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl) (cuts_filter (by rw [cert%d]; '
-                         'try rfl))\n'
-                         '      (by rw [cert%d]; try rfl))\n'
-                         % (j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)', j, j, j, j, j) +
-                         '    (by rw [code%d, core%d, cert%d]; exact Fn.«%s».emit_ok)\n    %s\n' % (j, j, j, k, hs) +
-                         '    (by rw [cert%d]; try rfl) (by rw [cert%d]; try rfl)\n' % (j, j) +
-                         '    (by decide +kernel) (by rw [cert%d]; decide +kernel)\n' % j +
-                         '    (by rw [core%d]; exact Fn.«%s».emit_cuts)\n\n' % (j, k) +
+                         '  emitAt_link (ss := %s) core%d code%d cert%d\n' % (sigs, j, j, j) +
+                         '    (ctxOf_link code%d cert%d rfl rfl rfl %s\n      %s rfl rfl rfl rfl rfl)\n'
+                         % (j, j, ents, '(.inr final_halt)' if k == 'main' else '(.inl rfl)') +
+                         '    Fn.«%s».emit_ok\n    %s\n' % (k, hs) +
+                         '    rfl rfl (by decide +kernel) (by decide +kernel) Fn.«%s».emit_cuts\n\n' % k +
                          self.cpl_glue(k) + self.share_glue(k))
             text = (header(mod, 'Compiled functions on the verified emitter: their checks for the program\'s code, core IR '
                             'and certificate.') +
