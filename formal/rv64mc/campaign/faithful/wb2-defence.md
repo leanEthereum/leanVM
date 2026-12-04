@@ -229,6 +229,34 @@ Each allocating part's stop now carries a positive-size premise, proved in the b
   - the raises of `mid_join`, `rows_join`, `rwh_mk`, `sc_tag` and `mem1_read` dropped (each builds at the default);
   - every declaration under 1M.
 
+### `table_sumcheck`'s bound-carrying twin
+
+`capture.py --bound` (wave B2's hook `contracts/bus_b2.TsBound`, set by `capture_b2.py`) follows the bound the parts carry from `table_sumcheck`'s entry. Each direct callee is charged what its Lean contract states (`TS_CHARGES`), never the run's spend:
+
+- the allocator's `alignSize` of the request;
+- `SumcheckC`'s `sumcheckP` and `allocP (16 |eqs|)`;
+- `NextScalarsC`'s `collectP`;
+- `ConstraintsC`'s `constraintsP`;
+- none for `deallocate`, `memcpy`, `dot`, `Form::evaluate` and `clmul`.
+
+The bound is checked where the parts state a stop. At each callee's entry, the charges so far plus its peak must be at most `tableSumcheckP`. At each return, a charge below the callee's observed drift (the top's rise, or the blocks it allocated and still holds) is an error, since its contract's drift would not cover what the call left. At `table_sumcheck`'s return, the charges must be at most `P`.
+
+Two mutations are negative controls:
+
+- `ts-bound-align0` also charges `alignSize 0 = 16` at each allocation the code skips for a zero size, as the parts' stops did before `2bbe759086`.
+- `ts-bound-low` charges each callee a drift 16 less.
+
+The fixtures never skip a zero-size allocation, so `ts-bound-align0` passes on all of them. The new `fuzz_b2.py` mode `ts_bound` runs `table_sumcheck` under `capture.Cap` from constructed states where the code does skip them: one table of opcode 0 with height 0 (so `n = 0`), or no table.
+
+Fixing this also fixed a bug in `capture.py`'s return hook: under `--bound` it had skipped the dealloc shadow check.
+
+Logs:
+
+- `run_capture_b2_bound_9791.log`: the 36 fixtures with one flip each, 72 runs. 22 `table_sumcheck` calls (the rest stop before it), 88 to 107 callee charges each, no bound error, no shadow error.
+- `run_fuzz_b2_ts_bound_9781.log`: 40 constructed states (15 with no table, 25 with one). The twin holds, and `TableSumcheckC`'s Pre and post pass.
+- `run_fuzz_b2_ts_bound_mutation_ts-bound-align0_9782.log`: flagged on 20 of 20.
+- `run_fuzz_b2_ts_bound_mutation_ts-bound-low_9783.log`: flagged on 20 of 20. Under this mutation the mode always builds one table, because with no table no charge is positive.
+
 ## `verify_bus_balance`'s parts (proved over any program holding the template; composed at the end)
 
 ### Parts B1 to B4 (`9f1201670c`, `10ab3f8951`) and B5 to B9 (`9e66431c43`)

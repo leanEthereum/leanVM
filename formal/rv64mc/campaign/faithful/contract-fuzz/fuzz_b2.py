@@ -10,7 +10,9 @@
 #   python3 -I fuzz_b2.py ELF MODE N SEED [MUTATION]
 #
 # MODE: from_elem_form, from_elem_forms, bus_layout, framework, selectors, drop_claims, drop_bus_layout, drop_sides,
-# evaluate, ts_alias (`table_sumcheck` with its heights on the transcript's cursor: the `Pre` twin must refuse it). MUTATION: `stop-loose` accepts no stop, `post-off` perturbs each reference, `frame-tight` drops `Out` from
+# evaluate, ts_alias (`table_sumcheck` with its heights on the transcript's cursor: the `Pre` twin must refuse it),
+# ts_bound (`table_sumcheck`'s bound-carrying twin at `n = 0`; `ts-bound-align0` and `ts-bound-low` must be flagged).
+# MUTATION: `stop-loose` accepts no stop, `post-off` perturbs each reference, `frame-tight` drops `Out` from
 # the write set, `P-low` lowers each peak by 16 (a call with exactly that much room then stops where the Lean
 # contract would forbid it), and a `b2-...` mutation of `contracts/bus_b2.py` switches that reference's mutation on.
 import sys, os, random
@@ -32,7 +34,7 @@ for line in open(os.path.join(HERE, '../../../Rv64mc/GenF/index.tsv')).read().sp
     mod, _, addr = line.split('\t')[:3]
     F[mod] = int(addr, 16)
 ENTRY = {k: v[0].modules[0] for k, v in B.ALL.items()}
-if MUT.startswith('b2-'):
+if MUT.startswith('b2-') or MUT.startswith('ts-bound'):
     from contracts.common import MUT as CMUT
     CMUT.add(MUT)
 stats = {}
@@ -79,13 +81,14 @@ def heap(sizes, full=False):
     return holes, live, order
 
 
-def put(holes, live):
-    E.poke(SELF + 0, 0); E.poke(SELF + 16, BOT); E.poke(SELF + 24, TOP); E.poke(SELF + 32, 0)
+def put(holes, live, em=None):
+    em = em or E
+    em.poke(SELF + 0, 0); em.poke(SELF + 16, BOT); em.poke(SELF + 24, TOP); em.poke(SELF + 32, 0)
     nxt = SELF + 8
     for a, s in holes:
-        E.poke(nxt, a); E.poke(a, s); E.poke(a + 8, 0); nxt = a + 8
-    E.poke(nxt, 0)
-    E.poke(ALLOC, sum(s for _, s in live))
+        em.poke(nxt, a); em.poke(a, s); em.poke(a + 8, 0); nxt = a + 8
+    em.poke(nxt, 0)
+    em.poke(ALLOC, sum(s for _, s in live))
 
 
 def holes_now():
@@ -553,7 +556,77 @@ def t_ts_alias():
     bump('ran %s' % r)
 
 
-T = {'ts_alias': t_ts_alias, 'from_elem_form': t_from_elem_form, 'from_elem_forms': t_from_elem_forms, 'bus_layout': t_bus_layout,
+# ---- table_sumcheck's bound-carrying twin on zero sizes ----
+def t_ts_bound():
+    """`capture.py --bound`'s twin (`bus_b2.TsBound`) where the fixtures never go: allocations the code skips for a
+    zero size. One table of opcode 0 with height 0 (or no table at all), so `n = 0`, under `capture.Cap`, which
+    tracks the frames the twin charges. The twin must hold; with `ts-bound-align0` (each skipped allocation charged
+    `alignSize 0 = 16`, the parts' stops before `2bbe759086`) the return's check must flag the call."""
+    import capture
+    capture.BOUND, capture.BOUND_HOOK = True, B.TsBound()
+    B.WIDTH_SEEN.update(enumerate(B.TABLE_WIDTHS))
+    con = B.TableSumcheckC()
+    cap = capture.Cap(ELF, capture.funcs(), [con], False, [], True)
+    cap.load_input([0])
+    tn = 1 if 'ts-bound-low' in MUT else rng.choice([0, 1, 1, 1])  # no table: no positive charge to lower
+    ns = 13 + rng.randrange(0, 4)
+    sizes = [80, 16, 48, 16 * ns, 16]
+    holes, live, (tp, ep, qp, sp_, hp) = heap(sizes)
+    put(holes, live, cap)
+    cap.holes, cap.live, cap.order = list(holes), {}, {}
+    for q, (b, z) in enumerate(sorted(live)):
+        cap.live[b], cap.order[q] = (z, q), b
+    cap.starts, cap.seq, cap.used = sorted(cap.live), len(live), sum(z for _, z in live)
+    cap.hi = top_of(holes)
+    cap.poke(tp + 72, 0)
+    cap.poke(hp, 0)
+    for j in range(ns):
+        cap.poke(sp_ + 16 * j, rng.getrandbits(64)); cap.poke(sp_ + 16 * j + 8, rng.getrandbits(64))
+    cap.poke(ep, rng.getrandbits(64)); cap.poke(ep + 8, rng.getrandbits(64))
+    cap.poke(qp, ns); cap.poke(qp + 8, sp_); cap.poke(qp + 16, ns)
+    cap.poke(qp + 24, 0); cap.poke(qp + 32, 8); cap.poke(qp + 40, 0)
+    tr = SP + 0x400
+    for k in range(0, 360, 8):
+        cap.poke(tr + k, 0)
+    cap.poke(tr + 328, qp)
+    slot = SP + 0x100
+    stack = (1, rng.getrandbits(64), rng.getrandbits(64), tr)
+    for k, v in enumerate(stack):
+        cap.poke(SP + 8 * k, v)
+    cap.x = [rng.getrandbits(64) for _ in range(32)]
+    cap.x[0], cap.x[2] = 0, SP
+    args = [slot, tp, tn, hp, tn, 8, 0, 8, 0, 8, 0, ep]
+    for k, v in enumerate(args):
+        cap.x[[10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31][k]] = v
+    try:
+        cap.run(F[ENTRY['table_sumcheck']], RET, 20000000)
+        cap.ret(RET)
+        r = 'ret'
+    except emu.Halt:
+        r = 'halt%d' % cap.x[10]
+    except emu.Fault as e:
+        r = 'fault:%s' % e
+    bump('ran %s tables %d' % (r, tn))
+    res = cap.cres.get(con.name, {})
+    if res.get('pre_fail') or res.get('fail'):
+        return fail('ts-bound contract', res.get('first'))
+    if cap.st['bound: table_sumcheck calls'] != 1:
+        return fail('ts-bound', 'the twin did not run')
+    bound = [e for e in cap.errs if e.startswith('bound:')]
+    other = [e for e in cap.errs if not e.startswith('bound:')]
+    if other:
+        return fail('ts-bound shadow', other[:3])
+    if 'ts-bound-align0' in MUT or 'ts-bound-low' in MUT:
+        if r != 'ret' or not bound:
+            return fail('ts-bound', 'the mutation went unflagged', r)
+        return bump('mutation flagged')
+    if bound:
+        return fail('ts-bound', bound[:3])
+    bump('twin holds, %d charges' % cap.st['bound: callee charges'])
+
+
+T = {'ts_bound': t_ts_bound, 'ts_alias': t_ts_alias,
+     'from_elem_form': t_from_elem_form, 'from_elem_forms': t_from_elem_forms, 'bus_layout': t_bus_layout,
      'framework': t_framework, 'selectors': t_selectors, 'evaluate': t_evaluate,
      'drop_claims': lambda: t_drop('drop_claims'), 'drop_bus_layout': lambda: t_drop('drop_bus_layout'),
      'drop_sides': lambda: t_drop('drop_sides')}

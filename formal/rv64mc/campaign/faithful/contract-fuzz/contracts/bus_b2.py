@@ -13,6 +13,9 @@
 # column wider, `b2-cap-off` expects each placement vector one slot more capacity, `b2-terms-cap`
 # expects the last row's terms capacities zero, as the clones', `b2-eval-cap` each row's evaluations one more,
 # `b2-ts-apart` drops `TableSumcheckPre`'s heights-apart-from-the-transcript conjunct.
+# `capture.py --bound` runs `TsBound`, the bound-carrying twin of `table_sumcheck`: `ts-bound-align0` also charges
+# `alignSize 0 = 16` at each allocation the code skips for a zero size (the parts' stops before `2bbe759086`), and
+# `ts-bound-low` charges each callee with a drift 16 less (the drift check must flag it).
 from contracts.common import Contract, MUT, STACKTOP, BOT, TOP, stop_exact, stop_fail, read_ok, in_window
 from contracts.field import e_mul
 from llff import align_size
@@ -840,3 +843,87 @@ ALL = {'from_elem_form': [FromElemFormC()], 'from_elem_forms': [FromElemFormsC()
        'framework': [FrameworkC()], 'selectors': [SelectorsC()], 'drop_claims': [DropVecColumnClaimC()],
        'drop_bus_layout': [DropBusLayoutC()], 'drop_sides': [DropSidesC()], 'evaluate': [EvaluateC()],
        'table_sumcheck': [TableSumcheckC()]}
+
+
+# ---- the bound-carrying twin of `table_sumcheck` (`capture.py --bound`) ----
+def collect_p(n):
+    """`collectP n` (`Shared/Contracts/Transcript.lean`): every buffer of `next_scalars`' growth."""
+    return sum(align_size(16 * cc) for cc in caps(n))
+
+
+def sumcheck_p(count, rounds):
+    """`sumcheckP count rounds` (`Shared/Contracts/Sumcheck.lean`)."""
+    if rounds == 0:
+        return 0
+    return alloc_p(16 * rounds) + collect_p(count - 1) + align_size(32) + alloc_p(16 * count)
+
+
+# Each direct callee's peak and drift as its Lean contract states them, from the entry's registers and memory
+# (`Bus/TableSumcheck.lean`'s `total`): the allocator's `alignSize` of the request, `deallocate`'s none, `SumcheckC`'s
+# `sumcheckP` and `allocP (16 |eqs|)`, `NextScalarsC`'s `collectP`, `ConstraintsC`'s `constraintsP`, and none for
+# `memcpy`, `dot`, `Form::evaluate`, `clmul`.
+TS_CHARGES = {
+    'LinkedListAllocator.Hole.HoleList.AllocateFirstFit': lambda x, pk: (align_size(x[13]), align_size(x[13])),
+    'LinkedListAllocator.Hole.HoleList.Deallocate': lambda x, pk: (0, 0),
+    'Verifier.Transcript.Sumcheck': lambda x, pk: (sumcheck_p(x[14], x[16]), alloc_p(16 * x[16])),
+    'Verifier.Transcript.Transcript.NextScalars': lambda x, pk: (collect_p(x[12]), collect_p(x[12])),
+    'Verifier.Layout.Table.Constraints': lambda x, pk: ((align_size(32),) * 2 if pk(x[11] + 72) == 4 else (0, 0)),
+    'Memcpy': lambda x, pk: (0, 0), 'Verifier.Multilinear.Dot': lambda x, pk: (0, 0),
+    'Verifier.Layout.Form.Evaluate': lambda x, pk: (0, 0), 'Verifier.Field.Clmul': lambda x, pk: (0, 0)}
+
+
+class TsBound:
+    """The bound-carrying twin of `table_sumcheck`: from the entry's top `tau`, each direct callee is charged what
+    its Lean contract charges (`TS_CHARGES`), never the run's spend, and the proof's bound is checked where the parts
+    state a stop: at each callee's entry, the charges so far plus its peak at most `tableSumcheckP`; at the return,
+    the charges at most its drift. A charge below the callee's observed drift (the top's rise, or the blocks it
+    allocated and still holds) is an error: its contract's drift does not cover what the call left."""
+
+    def enter(self, cap, f):
+        m = cap.mods[f.fi]
+        if m == 'Verifier.Bus.TableSumcheck':
+            for c in f.cons or []:
+                if c.con.name == 'TableSumcheckC' and c.pre_fail is None and c.data is not None:
+                    a, ops, hs, _ = c.data
+                    zeros = 0
+                    if 'ts-bound-align0' in MUT:
+                        n = max(hs, default=0)
+                        fl = [cap.peek(a['fp'] + 24 * k + 16) for k in range(a['fn'])]
+                        zeros = 2 * (n == 0) + 2 * (len(ops) == 0) + sum(h == 0 for h in hs) + sum(x == 0 for x in fl)
+                    f.bst = [0, c.con.P(c), zeros]
+                    cap.st['bound: table_sumcheck calls'] += 1
+            return
+        par = cap.stack[-2] if len(cap.stack) >= 2 else None
+        if par is None or par.bst is None:
+            return
+        fn = TS_CHARGES.get(m)
+        if fn is None:
+            cap.err('bound: table_sumcheck calls %s, which has no charge' % m)
+            return
+        pk, dr = fn(f.regs, cap.peek)
+        if 'ts-bound-low' in MUT and dr:
+            dr -= 16
+        if par.bst[0] + pk > par.bst[1]:
+            cap.err('bound: %s\'s peak %d over table_sumcheck\'s P %d after %d charged' % (m, pk, par.bst[1],
+                                                                                        par.bst[0]))
+        f.bch = dr
+        cap.st['bound: callee charges'] += 1
+
+    def ret(self, cap, f):
+        if f.bst is not None:
+            s, P, z = f.bst
+            if s + 16 * z > P:
+                cap.err('bound: table_sumcheck charged %d%s, over its P %d' % (
+                    s + 16 * z, ' (%d skipped allocations at alignSize 0)' % z if z else '', P))
+            return
+        if f.bch is None:
+            return
+        par = cap.stack[-1] if cap.stack else None
+        if par is None or par.bst is None:
+            return
+        keep = sum(z for z, q in cap.live.values() if q >= f.seq0)
+        seen = max(cap.hi - f.tau, keep, 0)
+        if f.bch < seen:
+            cap.err('bound: %s charged %d, below its observed drift %d' % (cap.mods[f.fi], f.bch, seen))
+        par.bst[0] += f.bch
+

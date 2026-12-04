@@ -66,6 +66,8 @@ CONTRACTS.update(t.CONTRACTS)
 CONTRACTS.update(k1.CONTRACTS)
 CONTRACTS.update(k3.CONTRACTS)
 CONTRACTS['whir'] = whir.ALL
+BOUND = False  # `--bound`: the bound-carrying twin, through `BOUND_HOOK` (wave B2's `contracts/bus_b2.TsBound`)
+BOUND_HOOK = None
 CONTRACTS.update(whir2.CONTRACTS)
 DEFAULT_CONTRACTS = ['keccak', 'memcpy', 'memset', 'emul']
 # The negative controls implemented here (the contract modules have their own, `contracts/`):
@@ -139,7 +141,7 @@ CUTS.update(t.CUTS)
 
 class Frame:
     __slots__ = ('fi', 'ra', 'sp', 'regs', 'seq0', 'tau', 'peak', 'nalloc', 'nfree', 'freed', 'heapw', 'stackw',
-                 'other', 'cons', 'aux', 'step0')
+                 'other', 'cons', 'aux', 'step0', 'bst', 'bch')
 
 
 class Call:
@@ -359,6 +361,7 @@ class Cap(emu_fast.FastEmu):
         f.freed = f.heapw = f.stackw = f.other = f.aux = None
         f.step0 = self.steps
         f.cons = None
+        f.bst = f.bch = None
         st.append(f)
         self.wlo, self.whi = STACKLIM, x[2]
         ra = x[1]
@@ -397,6 +400,13 @@ class Cap(emu_fast.FastEmu):
             if 'frame-inject' in MUT and f.cons[0].pre_fail is None:
                 self.store(TOP - 8, 8, self.peek(TOP - 8))
                 self.store(self.alloc + 40, 8, self.peek(self.alloc + 40))
+        self.bound_enter(f)
+
+    def bound_enter(self, f):
+        """The bound-carrying twin (`--bound`), for a function whose own twin (`BOUND_HOOK`) charges its direct callees
+        what their Lean contracts charge: called once a frame's contracts have read its entry."""
+        if BOUND and BOUND_HOOK is not None:
+            BOUND_HOOK.enter(self, f)
 
     def bad_return(self, pc):
         """The caller's code after a call runs while the call is in flight with another `sp`: the callee returned
@@ -480,6 +490,8 @@ class Cap(emu_fast.FastEmu):
             elif f.fi == self.fi_dealloc:
                 if self.mem_holes() != self.holes:
                     self.err('dealloc: memory holes differ from the shadow')
+            if BOUND and BOUND_HOOK is not None:
+                BOUND_HOOK.ret(self, f)
             if f.cons and 'abi-clobber' in MUT:
                 x[9] ^= 1
                 self.finish(f)
@@ -892,6 +904,9 @@ def main():
         elif o == '--model': model = True
         elif o == '--model-dir': model_dir = os.path.abspath(v); i += 1
         elif o == '--no-windows': opts['windows'] = False
+        elif o == '--bound':
+            global BOUND
+            BOUND = True
         else: inputs.append(o)
         i += 1
     MUT.clear()
@@ -926,6 +941,9 @@ def main():
         out('run %s: %d words, %d steps, %.0fs, %s; allocations %d, frees %d%s' % (
             r['label'], r['words'], r['steps'], r['wall'], r['outcome'], r['st']['allocations'], r['st']['frees'],
             '; halt in %s' % ' > '.join(r['halt_stack'][-4:]) if r['halt_stack'] else ''))
+        bk = sorted((k, v) for k, v in r['st'].items() if k.startswith('bound'))
+        if bk:
+            out('  ' + ', '.join('%s %d' % kv for kv in bk))
         for e in r['errs']:
             out('  ERROR ' + e)
         errs += r['st']['shadow/abi errors']
