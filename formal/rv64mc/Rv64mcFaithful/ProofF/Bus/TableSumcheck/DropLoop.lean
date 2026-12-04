@@ -45,10 +45,6 @@ theorem mem_foldl_erase {b : Hole} : ∀ {L lv : List Hole}, b ∈ lv → b ∉ 
       ((List.mem_erase_of_ne fun e => hn (by rw [e]; exact List.mem_cons_self ..)).2 h)
       fun h' => hn (List.mem_cons_of_mem _ h')
 
-theorem foldl_erase_sub {b : Hole} : ∀ {L lv : List Hole}, b ∈ L.foldl List.erase lv → b ∈ lv
-  | [], _, h => h
-  | _ :: _, _, h => List.mem_of_mem_erase (foldl_erase_sub h)
-
 theorem stepW_mono {lv lv' : List Hole} {sp y : Word} (h : ∀ b ∈ lv', b ∈ lv) (hs : StepW env lv sp y) :
     StepW env lv' sp y := by
   rcases hs with h1 | h1 | h1 | ⟨h1, h2, h3⟩

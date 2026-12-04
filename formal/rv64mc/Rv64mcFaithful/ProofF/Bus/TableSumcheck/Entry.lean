@@ -37,7 +37,6 @@ def mem1 (m : MachineState) (top ret : Word) (regs : Reg → Word) : MachineStat
     (top + 18446744073709551176#64) (regs .x11)).setMem (top + 18446744073709551080#64) (regs .x10)).setMem
     (top + 18446744073709551192#64) (regs .x13)
 
-set_option maxHeartbeats 30000 in -- ten reads through twenty-three stores
 /-- **The spilled arguments read back.** -/
 theorem mem1_read (m : MachineState) (top ret : Word) (regs : Reg → Word) :
     (mem1 m top ret regs).getMem (top + 18446744073709551184#64) = regs .x31 ∧

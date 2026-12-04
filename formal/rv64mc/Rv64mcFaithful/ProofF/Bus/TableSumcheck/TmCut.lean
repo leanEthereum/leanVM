@@ -13,7 +13,7 @@
 
   ## Main results
 
-  * `tacc_succ`, `ttau_succ`, `YT.mono`, `Kt.trans`
+  * `tacc_succ`, `ttau_succ`, `Kt.trans`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TmHead
@@ -83,12 +83,6 @@ theorem ttau_succ (c : Tf) {k : Nat} (hk : k < c.X.length) : ttau c (k + 1) = tt
 `sp` (`StepW`), the spills at the frame's `0x180` to `0x190` and the result scratch at `0x198` to `0x1b0`. -/
 def YT (env : EnvH) (top : Word) (lv : List Hole) (y : Word) : Prop :=
   StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 192 ≤ y.toNat ∧ y.toNat < top.toNat - 144)
-
-theorem YT.mono {env : EnvH} {top : Word} {lv lv' : List Hole} {y : Word} (h : YT env top lv' y)
-    (hl : ∀ b ∈ lv, b ∈ lv') : YT env top lv y := by
-  rcases h with h | h
-  · exact .inl (stepW_lv h hl)
-  · exact .inr h
 
 /-- **The entry memory kept** outside the loop's writes (the loop writes nothing of `Out`, so `Out` is not
 excepted: the inputs it reads may share bytes with the output slot, which only the exits write). -/

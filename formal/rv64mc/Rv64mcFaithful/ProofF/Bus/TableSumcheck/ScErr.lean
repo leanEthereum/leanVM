@@ -166,7 +166,8 @@ theorem sc_err (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
       | (change alignSize (BitVec.ofNat 64 n <<< 4 + BitVec.ofNat 64 n <<< 3).toNat = _; rw [h24])
     all_goals try (exfalso; bv_omega)
     have hsf : ∀ y : Word, (top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) →
-        y ≠ L.d_ALLOCATOR_14.hi + L.d_ALLOCATOR_14.lo ∧ ¬ StepW env (lv.erase ⟨q.toNat, alignSize (24 * n)⟩) (top + 18446744073709551040#64) y :=
+        y ≠ L.d_ALLOCATOR_14.hi + L.d_ALLOCATOR_14.lo ∧
+          ¬ StepW env (lv.erase ⟨q.toNat, alignSize (24 * n)⟩) (top + 18446744073709551040#64) y :=
       fun y hy => hM.safe hl hl' hlimS hspS e8 hy
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       (hM3.free hx2 hlim hl' hspF (fun y hy => (hOs y hy).1) hret1_14 e8 hret1_18.get

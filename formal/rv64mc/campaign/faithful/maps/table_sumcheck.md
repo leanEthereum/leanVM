@@ -92,28 +92,40 @@ Every label from 0 to 1535 has a part but the unreachable `grow_one` arm (1162 t
 
 | file | labels | theorems | callees entered as |
 | --- | --- | --- | --- |
+| `Defs` | none | the contract: `TableSumcheckPre`, `TableSumcheckPost`, `TableSumcheckFail`, `tableSumcheckP`, `TableSumcheckC` | none |
+| `Basic`, `Mem` | none | the frame (`Masks`); `Mx`, the memory between the parts, and `Mx.call`, `Mx.free`, `Mx.alloc`, `Mx.mono` | none |
+| `ModelL`, `ModelR` | none | `sumcheck_length`, `constraints_length`, `termsRust_eq`; `maxHeight`'s bounds, `rowsK`, `rowsFail_of_take`, `tableSumcheckRust_run`, `width_lt` | none |
 | `Entry`, `MaxLoop`, `Alloc`, `NoneFill` | 0 to 84 | `entry`, `mx_all`, `alloc_opts`, `nf_all` | `AffSpecT.site`, `HaltH` |
 | `SumcheckCall` | 85 to 92 | `sc_call` (post `ScPost`) | `SumcheckC` (hypothesis) |
+| `Front`, `FrontCall` | 0 to 92 | `mem1_get`, `front_opts`, `tr_keep`, `front_call` (`sc_call` at the spilled memory) | allocator, `SumcheckC` |
 | `ScOk`, `ScErr`, `Epi` | 93 to 137, 1521 to 1535 | `sc_ok`, `sc_err`, `epi` | `DeallocSpecTC.site` |
+| `ScTag`, `ErrPath`, `ErrExit`, `RunHead` | 93 to 137, 1515 to 1535 | `sc_tag`, `sc_err_path`, `out_safe`, `call_mx`, `call_err`, `tsc_none`; `run_head` (`sumcheck`'s `Err` to `TableSumcheckPost`, its `Ok` a continuation) | deallocate |
 | `PtAlloc`, `Rev`, `ChFree` | 138 to 182, 221 to 226 | `pt_alloc`, `rv_loop`, `ch_free`, `pt_zero` | allocator, deallocate |
+| `OkEntry`, `RevFree` | 93 to 182, 221 to 226 | `call_ok` (to the point's reversal), `sc_words`; `rev_free`, `pt_none` | as the parts |
 | `WtAlloc`, `WFill`, `WSetup`, `WLoop`, `WCut`, `Prod` | 183 to 1062 | `wt_alloc`, `wbuild`, `weights`, `wo_loop`, `prod_step` | none (the product inlined) |
+| `DvIn`, `WtMid` | 183 to 1063 | `kept_rds`, `Dv.of_in` (the weights' data from the inputs); `Dv.dw`, `wt_mid` | allocator |
 | `RowHead` | 1063 to 1100, 65 to 68 | `rw_head`, `no_height` | allocator |
 | `RowAlloc` | 1101 to 1121 | `rw_alloc` (to 1122 or 1128) | allocator |
 | `RowCp` | 1122 to 1131 | `rw_cp`, `rw_h0` (to 1132) | `MemcpyGH` (byte post passed on) |
 | `RowNs` | 1132 to 1144 | `rw_ns` (post `NsPost`; to 1145 or 1378) | `NextScalarsC` |
 | `RowPush` | 1145 to 1161 | `rw_push` (to 1101, 1162 or 1167) | none |
+| `RowCut`, `RowPost`, `RowLoop` | 1101 to 1161 | the cut `RW`, `Yw.mono`, `RowsOk.keep`; `pushM_keep`, `rw_post` (`RE` at 1378); `rw_loop` | allocator, `memcpy`, `next_scalars` |
 | `Zip` | 1167 to 1190, 1398 to 1412, 1439 to 1445 | `zip_head`, `ex_cmp`, `ex_err` | none |
 | `TmHead` | 1235 to 1269 | `tm_head` (precondition on the spilled memory `tmS`) | `ConstraintsC` |
 | `FpDot` | 1270 to 1279, 1330 to 1336 | `cs_dot`, `fp_dot`, `fp_dot0` | `DotC` |
 | `TmFree`, `FmAlloc` | 1280 to 1318, 1358 to 1377 | `cv_free`, `fm_alloc`, `tm_free`, `rows_empty` | allocator, deallocate |
 | `EvLoop` | 1319 to 1329 | `ev_step`, `ev_loop` (an invariant `I` of the memory) | `FormEvalC` |
 | `TermMul`, `TermRed` | 1337 to 1357, 1191 to 1234 | `tm_mul`, `tm_red` | `ClmulC` |
+| `TmCut`, `TmPre`, `TmVals`, `TmFin` | 1191 to 1369 | the cut `TM`, `tacc_succ`, `ttau_succ`, `Kt.trans`; `tm_pre` (to `TA k`), `tm_vals` (to `TV k`), `tm_fin`, `limbs_term` | as the parts |
 | `ErrOut`, `Drop`, `DropLoop` | 1378 to 1397, 1446 to 1479 | `err_out`, `drop_loop` | deallocate |
+| `NsTail` | 1378 to 1397, 1446 to 1520 | `ns_tail` (`next_scalars`' `Err` to the epilogue) | deallocate |
 | `OkExit`, `TailFree` | 1413 to 1438, 1480 to 1520 | `ok_out`, `pt_free`, `rw_free`, `wt_free`, `pt_free2` | deallocate |
+| `TailAll`, `Back` | 1408 to 1520 | `tail_free`, `drop_all`; `ok_tail`, `drop_tail`, `err_tail`, `cmp_tail` | deallocate |
 | `OkMid` | 93 to 1063 (sumcheck's `Ok`) | `ok_pos`, `ok_zero`, `ok_mid`: exports the weights' slots `0x30`, `0x00`, `x22 = heights.len`, the transcript kept since `sumcheck`'s return, the entry's spilled arguments, `bP ∉ live` | as the parts |
 | `RowJoin` | 1063 to 1167 | `rwh_mk`: `RwH` (the rows loop's fixed facts) from `Pre`, the widths' data words and `rw_head`'s exit; `RwH`'s point facts hold only for `0 < n` (`RowPre`); `rows_join`: `rw_head`, `RW 0`, `rw_loop`, exits 1370 (`T = 0`), 1167 (`min T h = 0` or after the rows, with `HJ`), 1378 | allocator, `memcpy`, `next_scalars` |
 | `RowsNone` | 1370 to 1377, 1089 to 1091 | `z1090`, `z_tail`, `zero_join`: no table, to 1167 with `zM0` | none |
 | `MidJoin` | 1063 | `mid_join`: `ok_mid`'s `hX` facts carried to `M5` (`k51`, `k51f`) and into `rows_join` | as `rows_join` |
+| `TermAll` | 1167 to 1520 | `term_tail`: the checked test, the zip, the terminal loop, the comparison and both exits | as the parts |
 | `TermPre`, `TermJoin` | 1167 to 1520 | `tmh_mk`: `TmH`/`TRd` for `term_tail` from the rows' exit (`tf0`, the forms' blocks chosen); `drop_facts`, `tslot_mk`, `tailB_mk`; `tm_join`: `term_tail` from the rows' exit, its stops and exits packaged as `TmK` for each choice of the forms' blocks | as `term_tail` |
 | `MidTerm` | 1063 to 1535 | `hj_fr`, `rw_fr`, `rw_zero`, `wt_keep` (the frame's words and the weights carried across `rw_head` and the rows loop); `ns_join`: `RE k` (1378) through `ns_tail` to `ns_post`; `mid_term`: `mid_join` with its exits at 1167 through `tm_join` and at 1378 through `ns_join` | as the parts |
 | `NsPost` | 1520 to the return | `not_rowsFail_at`, `tsc_rows_none`, `tsc_rows_nf` (the Model after row `k`'s `Err`); `ns_mem` (the blocks left in use are the caller's); `ns_post`: `epi` with `TableSumcheckPost`'s `Err` arm | as `epi` |

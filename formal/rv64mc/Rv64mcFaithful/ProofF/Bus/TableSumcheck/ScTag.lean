@@ -20,7 +20,6 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
-set_option maxHeartbeats 40000 in -- one short executor stretch, two arms
 /-- **Labels 93 to 97**, the tag `-1`: to label 124 with `a0 = -1` and the error's words `s1`, `a1` (the frame's
 `0x1a0`, `0x1a8`). -/
 theorem sc_tag (hp : p[i]? = some (tmpl L)) {M : MachineState} (hW : WindowsH env top M)

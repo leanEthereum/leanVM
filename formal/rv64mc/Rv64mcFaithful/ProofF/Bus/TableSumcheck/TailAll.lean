@@ -44,11 +44,6 @@ theorem ers_sub {w : Word} {b c : Hole} {lv : List Hole} (h : c ∈ ers w b lv) 
   · exact h
   · exact List.mem_of_mem_erase h
 
-theorem mem_ers {w : Word} {b c : Hole} {lv : List Hole} (h : c ∈ lv) (hne : c ≠ b) : c ∈ ers w b lv := by
-  unfold ers; split
-  · exact h
-  · exact (List.mem_erase_of_ne hne).2 h
-
 theorem mem_ers' {w : Word} {b c : Hole} {lv : List Hole} (h : c ∈ lv) (hne : w ≠ 0#64 → c ≠ b) :
     c ∈ ers w b lv := by
   unfold ers; split

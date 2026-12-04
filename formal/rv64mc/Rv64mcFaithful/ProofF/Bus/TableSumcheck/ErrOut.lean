@@ -22,7 +22,7 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
-set_option maxHeartbeats 320000 in -- one executor run per case of `s2`, over the stores, the free and two exits
+set_option maxHeartbeats 370000 in -- one executor run per case of `s2`, over the stores, the free and two exits
 set_option linter.unusedVariables false in -- context facts the executor's closers read by scanning
 set_option rv_sym.heap true in
 /-- **Labels 1378 to 1397**, an error in the row loop: `Err` (tag `-1`, `s9`, `s1`) stored to the output slot (the

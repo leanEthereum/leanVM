@@ -201,7 +201,7 @@ Evidence (from `formal/rv64mc`, through `lean-slot.sh`): `lake build Rv64mcFaith
 
 ### `TableSumcheckC` (`a2cba8cf63` to `ccc4b84d52`, five workers)
 
-**What.** `TableSumcheck.total_image` (`Bus/TableSumcheck.lean`), `total`, and `run` over a fixed ghost allocator. They are composed from about 70 part modules under `Bus/TableSumcheck/`, listed in the map's file table (`maps/table_sumcheck.md`):
+**What.** `TableSumcheck.total_image` (`Bus/TableSumcheck.lean`), `total`, and `run` over a fixed ghost allocator. They are composed from the 83 part modules under `Bus/TableSumcheck/`, all listed in the map's file table (`maps/table_sumcheck.md`):
 - `run_head`: the entry through sumcheck's call; its `Err` goes to the `Post`.
 - `ok_term`: sumcheck's `Ok` through the weights, the rows (`rows_join`), the terminal (`term_tail`), the drops and the epilogue.
 - `zero_mid`: the zero-table path.
@@ -223,8 +223,10 @@ Each allocating part's stop now carries a positive-size premise, proved in the b
 - `lake build Rv64mcFaithful.ProofF.Bus.TableSumcheck`: rc 0, rebuilt by the lead.
 - Axiom guards on `run`, `total`, `total_image` and `zero_mid`.
 - Heartbeats, measured with `#count_heartbeats`:
-  - `zero_mid` 75,700, `run` 7,000, `total_image` 2,744, `total` 577;
-  - `ok_zero` 499,974, `ok_pos` 257,438, `err_out` 248,688, `mid_term` 165,288;
+  - `zero_mid` 75,650, `run` 6,982, `total_image` 2,739, `total` 573, `mid_term` 163,896 (re-measured in the review of `face29f4c9`);
+  - after the review's fixes: `ok_pos` 393,892 (raise 600000), `err_out` 247,822 (raise 370000), `fm_alloc` 122,347 (raise 185000);
+  - `ok_zero` (692,567 at `face29f4c9`) split: its frame-words block is now `zero_frame` at 31,732 and `ok_zero` is 107,270, both at the default;
+  - the raises of `mid_join`, `rows_join`, `rwh_mk`, `sc_tag` and `mem1_read` dropped (each builds at the default);
   - every declaration under 1M.
 
 ## `verify_bus_balance`'s parts (proved over any program holding the template; composed at the end)

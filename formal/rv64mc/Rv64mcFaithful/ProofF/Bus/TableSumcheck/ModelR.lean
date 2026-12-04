@@ -13,8 +13,7 @@
   ## Main results
 
   * `le_maxHeight`, `maxHeight_nil`, `mapM_take_succ`, `rowsK_succ_some`, `rowsK_succ_none`, `rowsFail_of_take`,
-    `not_nsFail_of_rows`, `tableSumcheckRust_run`, `nextScalars_length`, `collectCap_ne`, `width_lt`,
-    `nConstraints_le`
+    `tableSumcheckRust_run`, `nextScalars_length`, `collectCap_ne`, `width_lt`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.ModelL
@@ -122,12 +121,6 @@ theorem rowsFail_of_take {pt : List E} {Z : List (Model.TableRust × Nat)} {t₁
   rw [List.drop_eq_getElem_cons hk]
   exact .inl hf
 
-/-- **Outside `rowsFail`, no row's `next_scalars` panics.** -/
-theorem not_nsFail_of_rows {pt : List E} {Z : List (Model.TableRust × Nat)} {t₁ t : TState}
-    {rs : List (List E × List E)} {k : Nat} (hk : k < Z.length) (h : rowsK pt Z t₁ k = some (rs, t))
-    (hf : ¬ rowsFail (Z.map (·.1)) t₁) : ¬ nextScalarsFail Z[k].1.width t :=
-  fun h' => hf (rowsFail_of_take hk h h')
-
 /-! ## The run, split -/
 
 /-- **`tableSumcheckRust`'s run** after the sumcheck and the rows: unchecked, the rows; checked, the rows where the
@@ -208,10 +201,6 @@ theorem width_lt (tb : Model.TableRust) : tb.width < 2 ^ 64 := by
     unfold Model.tableWidthsRust
     rcases k with _ | _ | _ | _ | _ | _ | k <;> simp <;> decide
   exact this _
-
-theorem nConstraints_le (tb : Model.TableRust) : tb.nConstraints ≤ 2 := by
-  unfold Model.TableRust.nConstraints Model.nConstraintsRust
-  rcases tb.opcode with _ | _ | _ | _ | _ | _ | k <;> simp
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.tableSumcheckRust_run' depends on axioms: [propext, Classical.choice,
 Quot.sound] -/

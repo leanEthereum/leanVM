@@ -11,7 +11,7 @@
 
   ## Main results
 
-  * `sumcheck_length`, `constraints_length`, `termsRust_eq`, `foldl_take_succ`
+  * `sumcheck_length`, `constraints_length`, `termsRust_eq`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.Defs
@@ -94,12 +94,6 @@ theorem termsRust_eq {tables : List TableRust} {rows : List (List E × List E)} 
     (fun x hx => by
       by_contra h
       exact hf ⟨x, hx, .inr (.inr h)⟩)]
-  rfl
-
-/-- A fold over a prefix one longer: the step at the next element (the terminal loop's invariant). -/
-theorem foldl_take_succ {α β : Type} (g : β → α → β) (b : β) {l : List α} {k : Nat} (h : k < l.length) :
-    (l.take (k + 1)).foldl g b = g ((l.take k).foldl g b) l[k] := by
-  rw [List.take_succ_eq_append_getElem h, List.foldl_append]
   rfl
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.termsRust_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/

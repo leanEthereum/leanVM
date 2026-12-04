@@ -144,7 +144,8 @@ theorem run (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocE
     (by simp only [GenF.Layouts.OptionE.byteSize] at hob; omega) hT
     (by simp only [GenF.Layouts.Table.byteSize] at hTr; omega) hU hKh hE hKe h32 hAs hAh hAe hle hme e2 e8 e18
     e21 e22 e26 hM hfr0 (fun h => (hpos h).1) hfr hA' hs hcd hrun hpost (fun h => (h0 h).1)
-    (fun h => by simp only [h, ↓reduceIte]) (fun h => by simp only [Nat.pos_iff_ne_zero.1 h, ↓reduceIte]) hq0 hDA5 hDA6 hMC hNS hMr hNr hKt hRt hop hAt hTr
+    (fun h => by simp only [h, ↓reduceIte]) (fun h => by simp only [Nat.pos_iff_ne_zero.1 h, ↓reduceIte]) hq0
+    hDA5 hDA6 hMC hNS hMr hNr hKt hRt hop hAt hTr
     (by rw [hL.d_c48_a47cc263]; exact hTW) hDA7 hDA8 hDA9 hDA10 hDA11 hDA12 hDA13 hDA14 hDA8a hDA8b hC hD hEv hCl
     hCr hDtr hEr hClr hx16 hTf hKf hRf hfm hAf hAb hcps hKc hAc hfps hKp hAp hsum
     (by rw [hL.d_c48_401b839e]; exact hNC) hk hlnd (fun fr st r' m' h2 hR => hstop fr st r' m' ⟨h2, .inl hR⟩)

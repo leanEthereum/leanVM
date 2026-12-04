@@ -126,7 +126,6 @@ theorem ofNat_shl3 {k : Nat} (_h : k < 2 ^ 61) : BitVec.ofNat 64 k <<< 3 = BitVe
   rw [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
   omega
 
-set_option maxHeartbeats 400000 in -- the loop's thirty-four facts, each from the entry's or the frame's
 /-- **The rows loop's fixed facts** from the entry's `Pre` (the heights, the tables' opcodes, the transcript), the
 widths' table in the static data, and the memory `M0` at the loop's entry (`rw_head`'s exit): the rows' buffer
 and the weights' block `wb` new over `lv3`, the frame's words, the point `pt` at `pp`. -/
@@ -396,7 +395,6 @@ def HJ (env : EnvH) (Out : Word → Prop) (live lv : List Hole) (τ : Nat) (top 
     (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 200 ≤ y.toNat ∧
       y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y)
 
-set_option maxHeartbeats 800000 in -- `rwh_mk`'s and `RW 0`'s facts, each from `rw_head`'s exit or the entry
 /-- **Labels 1063 to 1167**: `rw_head`, then for a nonempty zip `RwH` and `RW 0` (`rwh_mk`) and the rows loop
 `rw_loop`, from the memory `M5` with the weights' block `wb` in use over `lv3`. Exits: label 1370 (`T = 0`), label
 1167 for an empty zip or after the last row, label 1378 at the first `next_scalars` `Err`. -/

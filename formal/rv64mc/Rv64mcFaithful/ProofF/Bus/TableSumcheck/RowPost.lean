@@ -16,6 +16,7 @@
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.RowPre
 import Rv64mcFaithful.ProofF.Bus.BusLayout.Basic
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Bytes
 
 namespace Rv64mc.ProofF.Bus.TableSumcheck
 
@@ -82,10 +83,6 @@ def RE (env : EnvH) (Out : Word → Prop) (live : List Hole) (top ret : Word) (r
     (Model.TM.nextScalars x.1.width).run t = none ∧ ¬ nextScalarsFail x.1.width t ∧
     (r .x19).toNat = 16 * x.2 ∧ r .x25 = M.getMem (top + 18446744073709551456#64) ∧
     r .x9 = M.getMem (top + 18446744073709551464#64)
-
-theorem ofNat_add_ofNat' (a : Word) (x y : Nat) :
-    a + BitVec.ofNat 64 x + BitVec.ofNat 64 y = a + BitVec.ofNat 64 (x + y) := by
-  simp only [BitVec.add_assoc, BitVec.ofNat_add]
 
 /-- **Labels 1132 to 1161**: from `RP k` through `next_scalars` to label 1378 with `RE k` on its `Err`; else the row
 `(pt.take h, vs)` pushed, to label 1101 with `RW (k + 1)`, or to label 1167 after the last row. The stop is
@@ -356,11 +353,11 @@ theorem rw_post (hp : p[i]? = some (tmpl L)) (hL : L.WF p) {nN : Nat}
     have hRW : RW env Out live top ret regs m c (k + 1) r'' (pushM M' top d r') lv' t' (rows ++ [(c.pt.take hh, vs)])
         (ebs ++ [pb ++ bufs]) := by
       refine ⟨f2, by rw [f8, x8, ← BitVec.ofNat_add], (by
-          rw [f21, e21, r21, ofNat_add_ofNat']
+          rw [f21, e21, r21, addK_addK]
           exact congrArg (fun z => c.H + BitVec.ofNat 64 z) (by omega)),
         f22.trans (e22.trans r22),
         by rw [f23, e23, r23, ← BitVec.ofNat_add]; exact congrArg (BitVec.ofNat 64) (by omega),
-        by rw [f24, e24, r24, ofNat_add_ofNat']; exact congrArg (fun z => c.Tb + BitVec.ofNat 64 z) (by omega),
+        by rw [f24, e24, r24, addK_addK]; exact congrArg (fun z => c.Tb + BitVec.ofNat 64 z) (by omega),
         f26.trans (e26.trans r26), hτ' ▸ hMp, fun b hb => hPR.1 _ (hl0' b hb) (by simp),
         fun y hy => (hPF y (hPY y fun h => hy (.inl h))).trans (hK0 y hy),
         by rw [p112, x8, ← BitVec.ofNat_add], hP, hen', hRows, by simp [hlen], ?_, ?_, rowsK_succ_some hk hrk hns⟩

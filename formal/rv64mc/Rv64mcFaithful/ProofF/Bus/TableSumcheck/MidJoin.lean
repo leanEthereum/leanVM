@@ -71,7 +71,6 @@ theorem k51f (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat) {lv3 : List Ho
   rw [e, hko _ (by rw [BitVec.toNat_ofNat]; omega), ← e]
   exact hk1 _ (frm_nStep hW hroom (by omega)) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
 
-set_option maxHeartbeats 1000000 in -- `rows_join`'s facts at `M5`, each carried from `M3`, `M1` or sumcheck's return
 /-- **From `ok_mid`'s continuation `hX` to `rows_join`**: the weights' block `wb` in use at `M5`, the frame's
 words and the point carried from `M3` and `M1`, the transcript from `sumcheck`'s return `M'`. -/
 theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)

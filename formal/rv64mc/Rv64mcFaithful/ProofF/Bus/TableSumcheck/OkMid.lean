@@ -7,7 +7,7 @@
 
   ## Main results
 
-  * `ok_pos`, `ok_zero`, `ok_mid`
+  * `ok_pos`, `zero_frame`, `ok_zero`, `ok_mid`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.OkEntry
@@ -45,7 +45,7 @@ theorem spill3_read (h : 576 ≤ top.toNat) (M : MachineState) :
   · rw [MachineState.getMem_setMem_eq]
 
 set_option maxRecDepth 8000 in
-set_option maxHeartbeats 400000 in -- three compositions and the frame's words traced through six stretches
+set_option maxHeartbeats 600000 in -- three compositions and the frame's words traced through six stretches
 /-- **From `run_head`'s continuation, `n > 0`**: `call_ok`, then `rev_free` (the point `ch.reverse` at `pp`), then
 `wt_mid` with `Dv.of_in`; to the rows (label 1063) with the memory `M3` at the weights' entry, its frame's words
 and the point, and `wt_mid`'s facts. -/
@@ -370,7 +370,56 @@ theorem zero_words {lv' lv3 : List Hole} {M M' M1 M1p M3 : MachineState} (hW : W
       hF1 _ (frm_nStep0 hW hroom (by omega)), s2]
 
 set_option maxRecDepth 8000 in
-set_option maxHeartbeats 900000 in -- three compositions and the frame's words traced through five stretches
+/-- **`n = 0`: the frame's words `wt_mid` reads** after `pt_none`, from the entry's spills (`mem1`) and
+`pt_zero`'s words. -/
+theorem zero_frame {lv' lv3 : List Hole} {M M' M1 M1p M3 : MachineState} {regs : Reg → Word} {m : MachineState}
+    {tables : List Model.TableRust} {heights : List Nat} (hW : WindowsH env top M)
+    (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat)
+    (hf2 : ∀ y, ¬ StepW env lv3 (top + 18446744073709551040#64) y → M3.getMem y = M1p.getMem y)
+    (hf1 : ∀ y : Word, y.toNat ≠ top.toNat - 552 → y.toNat ≠ top.toNat - 504 → y.toNat ≠ top.toNat - 544 →
+      M1p.getMem y = M1.getMem y)
+    (hF1 : ∀ y, ¬ StepW env lv' (top + 18446744073709551040#64) y → M1.getMem y = (spill3 top M').getMem y)
+    (kM' : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 →
+      M'.getMem y = (mem1 m top ret regs).getMem y)
+    (z1 : M1p.getMem (top + 18446744073709551112#64) = 0#64) (z2 : M1p.getMem (top + 18446744073709551072#64) = 8#64)
+    (hT : regs .x12 = BitVec.ofNat 64 tables.length) (hTb : tables.length < 2 ^ 58)
+    (hle : heights.length ≤ tables.length) :
+    M3.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 tables.length ∧
+      M3.getMem (top + 18446744073709551192#64) = regs .x13 ∧ M3.getMem (top + 18446744073709551184#64) = regs .x31 ∧
+      M3.getMem (top + 18446744073709551112#64) = 0#64 ∧ M3.getMem (top + 18446744073709551072#64) = 8#64 ∧
+      heights.length < 2 ^ 58 ∧ (∀ y : Word, top.toNat - 536 ≤ y.toNat → y.toNat < top.toNat - 416 →
+        y.toNat ≠ top.toNat - 504 → M3.getMem y = (mem1 m top ret regs).getMem y) := by
+  have t064 : (top + 18446744073709551064#64).toNat = top.toNat - 552 := toNat_neg rfl (by omega)
+  have t056 : (top + 18446744073709551056#64).toNat = top.toNat - 560 := toNat_neg rfl (by omega)
+  have t048 : (top + 18446744073709551048#64).toNat = top.toNat - 568 := toNat_neg rfl (by omega)
+  have t104 : (top + 18446744073709551104#64).toNat = top.toNat - 512 := toNat_neg rfl (by omega)
+  have t112 : (top + 18446744073709551112#64).toNat = top.toNat - 504 := toNat_neg rfl (by omega)
+  have t072 : (top + 18446744073709551072#64).toNat = top.toNat - 544 := toNat_neg rfl (by omega)
+  have t192 : (top + 18446744073709551192#64).toNat = top.toNat - 424 := toNat_neg rfl (by omega)
+  have t184 : (top + 18446744073709551184#64).toNat = top.toNat - 432 := toNat_neg rfl (by omega)
+  obtain ⟨r31, -, -, -, -, -, r12, -, -, r13⟩ := mem1_read m top ret regs
+  have kM3 : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 104 →
+      M3.getMem y = M1p.getMem y := fun y y1 _ => hf2 y (frm_nStep0 hW hroom y1)
+  have kM1 : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 → y.toNat ≠ top.toNat - 552 →
+      y.toNat ≠ top.toNat - 560 → y.toNat ≠ top.toNat - 568 → y.toNat ≠ top.toNat - 544 →
+      y.toNat ≠ top.toNat - 504 → M1p.getMem y = (mem1 m top ret regs).getMem y := by
+    intro y y1 y2 n1 n2 n3 n4 n5
+    rw [hf1 y n1 n5 n4, hF1 y (frm_nStep0 hW hroom y1), ← kM' y y1 y2]
+    unfold spill3
+    rw [MachineState.getMem_setMem_ne fun e => n3 (by subst e; omega),
+      MachineState.getMem_setMem_ne fun e => n2 (by subst e; omega),
+      MachineState.getMem_setMem_ne fun e => n1 (by subst e; omega)]
+  have m40 := (kM3 _ (by omega) (by omega)).trans
+    ((kM1 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans (r12.trans hT))
+  have m98 := (kM3 _ (by omega) (by omega)).trans
+    ((kM1 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans r13)
+  have m90 := (kM3 _ (by omega) (by omega)).trans
+    ((kM1 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans r31)
+  exact ⟨m40, m98, m90, (kM3 _ (by omega) (by omega)).trans z1, (kM3 _ (by omega) (by omega)).trans z2, by omega,
+    fun y y1 y2 y3 => (kM3 y (by omega) (by omega)).trans
+      (kM1 y (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) y3)⟩
+
+set_option maxRecDepth 8000 in
 /-- **From `run_head`'s continuation, `n = 0`**: `call_ok`, then `pt_none` (the empty point, the challenges'
 block freed if any), then `wt_mid` with `Dv.of_in`; to the rows (label 1063) as `ok_pos`, or for no table with
 `wt_mid`'s `T = 0` facts. -/
@@ -520,7 +569,6 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         simp only [Hole.Mem, Hole.stop] at hm; omega
     · omega
     · omega
-  obtain ⟨r31, -, -, -, -, -, r12, -, -, r13⟩ := mem1_read m top ret regs
   refine call_ok hp hL hae hDA1 hDA2 hF hH hDe hroom h16 hx2 hpre hsl0 rfl hn e2 e18 e26 hM
     (fun _ => h0) (fun h => absurd h (by omega)) hfr hA' hs hc hrun hpost hstop
     (fun _ r2 M1 k2 k8 k9 k19 k21 k22 k26 hM1 hF1 hch => ?_) fun _ _ _ _ hn0 => absurd hn0 (by omega)
@@ -552,49 +600,9 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     rw [MachineState.getMem_setMem_ne fun e => by subst e; omega,
       MachineState.getMem_setMem_ne fun e => by subst e; omega,
       MachineState.getMem_setMem_ne fun e => by subst e; omega]
-  -- the frame's words at the weights' entry, with the continuations cleared from `omega`'s context
-  obtain ⟨m40, m98, m90, m48, m20, hhl, hfr3⟩ : M3.getMem (top + 18446744073709551104#64) =
-      BitVec.ofNat 64 tables.length ∧
-      M3.getMem (top + 18446744073709551192#64) = regs .x13 ∧ M3.getMem (top + 18446744073709551184#64) = regs .x31 ∧
-      M3.getMem (top + 18446744073709551112#64) = 0#64 ∧ M3.getMem (top + 18446744073709551072#64) = 8#64 ∧
-      heights.length < 2 ^ 58 ∧ (∀ y : Word, top.toNat - 536 ≤ y.toNat → y.toNat < top.toNat - 416 →
-        y.toNat ≠ top.toNat - 504 → M3.getMem y = (mem1 m top ret regs).getMem y) := by
-    clear hX hZ hstopW
-    have kM3 : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 104 →
-        M3.getMem y = M1p.getMem y := by
-      intro y y1 y2
-      refine hf2 y fun h => ?_
-      rcases h with ⟨-, h⟩ | h | ⟨-, h⟩ | ⟨-, h, -⟩
-      · omega
-      · exact h
-      · omega
-      · omega
-    have kM1 : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 → y.toNat ≠ top.toNat - 552 →
-        y.toNat ≠ top.toNat - 560 → y.toNat ≠ top.toNat - 568 → y.toNat ≠ top.toNat - 544 →
-        y.toNat ≠ top.toNat - 504 → M1p.getMem y = (mem1 m top ret regs).getMem y := by
-      intro y y1 y2 n1 n2 n3 n4 n5
-      have ns : ¬ StepW env lv' (top + 18446744073709551040#64) y := by
-        rintro (⟨-, h⟩ | h | ⟨-, h⟩ | ⟨-, h, -⟩)
-        · omega
-        · exact h
-        · omega
-        · omega
-      rw [hf1 y n1 n5 n4, hF1 y ns, ← kM' y y1 y2]
-      unfold spill3
-      rw [MachineState.getMem_setMem_ne fun e => n3 (by subst e; omega),
-        MachineState.getMem_setMem_ne fun e => n2 (by subst e; omega),
-        MachineState.getMem_setMem_ne fun e => n1 (by subst e; omega)]
-    have m40 := (kM3 _ (by omega) (by omega)).trans
-      ((kM1 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans (r12.trans hT))
-    have m98 := (kM3 _ (by omega) (by omega)).trans
-      ((kM1 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans r13)
-    have m90 := (kM3 _ (by omega) (by omega)).trans
-      ((kM1 _ (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)).trans r31)
-    have m48 := (kM3 _ (by omega) (by omega)).trans z1
-    have m20 := (kM3 _ (by omega) (by omega)).trans z2
-    exact ⟨m40, m98, m90, m48, m20, by omega, fun y y1 y2 y3 => (kM3 y (by omega) (by omega)).trans
-      (kM1 y (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) y3)⟩
   have hroom' : env.stackLimit.toNat + 0x240 ≤ top.toNat := by clear hX hZ hstopW; omega
+  obtain ⟨m40, m98, m90, m48, m20, hhl, hfr3⟩ :=
+    zero_frame (tables := tables) hM3.2.2.2.2.1 hroom' hf2 hf1 hF1 kM' z1 z2 hT hTb hle
   obtain ⟨w18, w10, w08⟩ := zero_words hM3.2.2.2.2.1 hroom' hf2 hf1 hF1 z0
   obtain ⟨-, v1, v2⟩ := sc_words hrun hpost
   rw [v1] at w10

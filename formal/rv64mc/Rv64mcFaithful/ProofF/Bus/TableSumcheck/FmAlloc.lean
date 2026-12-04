@@ -25,7 +25,7 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
-set_option maxHeartbeats 170000 in -- one executor run over the allocation, its branches and their closing
+set_option maxHeartbeats 185000 in -- one executor run over the allocation, its branches and their closing
 set_option linter.unusedVariables false in -- context facts the executor's closers read by scanning
 set_option rv_sym.heap true in
 /-- **Labels 1292 to 1318**: `fa` the table's forms `Vec` (the frame's `0x60` plus `s4 + 8 s8`), `c` its length;
