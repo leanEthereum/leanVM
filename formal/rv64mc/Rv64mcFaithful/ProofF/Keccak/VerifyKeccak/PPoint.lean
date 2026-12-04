@@ -46,7 +46,6 @@ theorem vkS252_eq (ls : Nat) : vkS252 ls = vkS 2 ls + 80 := by
 
 theorem holesA_eq : allocA + 8#64 = holesA := rfl
 
-set_option maxHeartbeats 800000 in
 /-- **Label 180, the lanes' buffer allocated**: the invariant with no sample yet, from the first point's state and
 the allocation's frame and post (the `used` store at `ALLOCATOR`). -/
 theorem mid162 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Vals} {t2 : Model.TState}
@@ -555,7 +554,6 @@ result's header at `0xa0`. -/
 def W161 (X : Ctx) (bS : List Hole) (a : Word) : Prop :=
   W149 X a ∨ StepW X.env (bS ++ X.live) X.sp a ∨ (X.sp.toNat + 160 ≤ a.toNat ∧ a.toNat < X.sp.toNat + 184)
 
-set_option maxHeartbeats 800000 in
 /-- **Label 162, the first point made**, from `concat`'s frame and post. -/
 theorem post149 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Vals} {t2 : Model.TState}
     {r r' : Reg → Word} {M m1 : MachineState} {bS : List Hole} {h' : LHeap} {live' bufs : List Hole}

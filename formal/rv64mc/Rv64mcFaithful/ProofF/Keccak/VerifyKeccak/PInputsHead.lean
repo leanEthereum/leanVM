@@ -59,7 +59,7 @@ theorem mnone_ns {X : Ctx} {V : Vals} {t7 t8 t9 : Model.TState} {low : List E} {
 
 /-- **The slices read**: `RunN` with `low`, the value, the inputs' `open` and the slices, and the rest from there. -/
 theorem inputs_ok {X : Ctx} {V : Vals} {t7 t8 t9 t10 : Model.TState} {low : List E} {v : E}
-    {is : List E × List E × E} {sl : List E} (hd : X.regs .x13 = 12#64) (hRO : RunO X V t7)
+    {is : List E × List E × E} {sl : List E} (hRO : RunO X V t7)
     (hK : Cont X (kInputs X.shape V.cl (V.outs X)) (vkInputsFail X.shape V.cl) t7)
     (hs : (Model.TM.sumcheck V.cl.value 3 (List.replicate 4 none)).run t7 = some ((low, v), t8))
     (ho : (Model.openRust X.shape V.cl 0 X.shape.segments v).run t8 = some (is, t9))
@@ -68,7 +68,7 @@ theorem inputs_ok {X : Ctx} {V : Vals} {t7 t8 t9 t10 : Model.TState} {low : List
       ContF X { V with low := low, v := v, is := is, sl := sl } t10 :=
   ⟨⟨t9, ⟨t8, ⟨t7, hRO, hs⟩, ho⟩, hn⟩,
     hK.1.trans (by rw [kInputs_run, run_bind_eq hs, run_bind_eq ho, run_bind_eq hn]; rfl),
-    ⟨fun h => absurd h (not_vkFail' hd), fun h => h.elim⟩⟩
+    ⟨fun h => not_inputsFail hs ho hn (hK.2.1 h), fun h => h.elim⟩⟩
 
 /-- **A callee's panic in part I** is `verify_keccak`'s. -/
 theorem fail_sc {X : Ctx} {V : Vals} {t7 : Model.TState}
@@ -174,13 +174,6 @@ theorem Tl.keepO {X : Ctx} (G : Geo X) {V : Vals} {bS bL bF bC : List Hole} {r r
     by rw [h20, e20, s 0x128 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)],
     by rw [h9, e9, s 0x130 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)], h23.trans e23,
     by rw [h27, e27, s 0xc0 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)]⟩
-
-/-- `Tl`'s blocks are in use. -/
-theorem tl_mem {bO bC bF bL bS lv : List Hole} :
-    ∀ c ∈ bC ++ bF ++ bL ++ bS, c ∈ bO ++ bC ++ bF ++ bL ++ bS ++ lv := by
-  intro c hc
-  simp only [List.mem_append] at hc ⊢
-  rcases hc with ((h | h) | h) | h <;> simp only [h, true_or, or_true]
 
 /-! ## The four `None`s -/
 

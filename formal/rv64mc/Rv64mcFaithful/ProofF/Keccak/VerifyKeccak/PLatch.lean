@@ -319,7 +319,6 @@ theorem post541_682 {X : Ctx} (G : Geo X) {V : Vals} {ts : Model.TState} {r r' :
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Needs} {need : Nat}
 
-set_option maxHeartbeats 4000000 in
 /-- **Labels 541 to 563**: the staged claim moved to `0x128`; to the head (564) or past the layers (682). -/
 theorem b541 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {s : Nat}
     {ts : Model.TState} {r : Reg → Word} {M : MachineState}

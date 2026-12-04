@@ -83,7 +83,6 @@ theorem es_append {M : MachineState} {p : Word} {xs es : List E} (h : ES M p xs)
     simp only [List.length_map, List.getElem_map, GenF.Layouts.E.byteSize]
     rwa [show xs.length + (k - xs.length) = k by omega] at this
 
-set_option maxHeartbeats 400000 in
 /-- **The invariant carried** by a change in `PW` past the samples stored: the sponge `s`, the samples `es` stored
 after `xs`. -/
 theorem smq_mv {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Vals} {t2 tj : Model.TState}
@@ -225,7 +224,6 @@ def DW (X : Ctx) (a : Word) : Prop :=
   (X.env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < X.sp.toNat) ∨
     (X.tr.toNat ≤ a.toNat ∧ a.toNat < X.tr.toNat + 328)
 
-set_option maxHeartbeats 400000 in
 /-- **A sample by `duplex`**: from the invariant with no ground challenge, `duplex`'s frame and sponge, the
 challenge's two lanes stored at the next entry of the buffer and the ground's tag cleared, the invariant with one
 more sample, still no ground challenge. -/

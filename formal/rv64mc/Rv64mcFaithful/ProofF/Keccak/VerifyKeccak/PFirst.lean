@@ -6,8 +6,9 @@
   where four values wait; `b429`, `absorb`'s push), the first value `committed + kernel[1] * dot` reduced and
   `mu = eq_kernel(&instance[..4])` into `0xd0` (`b444`, to `C488`), composed into `first_proof`.
 
-  `absorb`'s assertion at 1203 is unreachable because `vkFail` is false at `depth = 12`; its bounds check at 1235
-  never fails, fewer than four values waiting after the `duplex`; the stop without room is `eq_kernel`'s at 487.
+  `absorb`'s assertion at 1203 is `nextScalarFail`: where a ground challenge waits, the run goes to `panic_fmt` and
+  `verify_keccak`'s exact stop (`fail_ns3`); its bounds check at 1235 never fails, fewer than four values waiting
+  after the `duplex`; the stop without room is `eq_kernel`'s at 487.
 
   ## Main definitions
 
@@ -18,7 +19,8 @@
 
   * `first_proof`: `FirstGoal`
   * `b407`, `b422`, `b429`, `b444`: labels 407 to 487, cut to cut
-  * `lanes_run`, `lanes_none`, `cont488`: `kLanes` past the dot and `committed`
+  * `lanes_run`, `lanes_none`, `lanes_bodyFail`, `cont488`: `kLanes` past the dot and `committed`
+  * `fail_ns3`: `committed`'s `absorb` panic, `verify_keccak`'s
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.VerifyKeccak.PFirstHead
@@ -28,6 +30,8 @@ namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending Rv64mc.ProofF.Heap Rv64mc.ProofF.Auto
 open Rv64mc.GenF.Verifier.Keccak.VerifyKeccak (Link tmpl)
+open Rv64mc.ProofF.Shared.TranscriptStep renaming base → nsBase, base_lt' → nsBase_lt', run_some → ns_run_some,
+  run_none → ns_run_none, elem → ns_elem, stream_none → ns_stream_none
 open Rv64mc.ProofF.Keccak.VerifyLayer (LimbsIn)
 open Rv64mc.Spec.Field (lo128 hi128)
 
@@ -65,11 +69,26 @@ theorem lanes_none {X : Ctx} (hd : X.regs .x13 = 12#64) {seg lp : List E} {d : E
   rw [lanes_if hd]
   exact bind_none hns
 
-/-- **No `absorb` panic** at `committed`'s `next_scalar`. -/
-theorem not_ns3 {X : Ctx} {V : Vals} {t3 : Model.TState} {d : E} (hd : X.regs .x13 = 12#64)
+/-- **`committed`'s `absorb` panic** is `verify_keccak`'s. -/
+theorem fail_ns3 {X : Ctx} {V : Vals} {t3 : Model.TState} {d : E} (hd : X.regs .x13 = 12#64)
     (hK : Cont X (kLanes X.shape X.inst X.output V.seg V.lp) (kLanesFail X.shape X.inst X.output V.seg V.lp) t3)
-    (hdot : Model.dotRust (V.lanes.take 25) X.output = some d) : ¬ nextScalarFail t3 := fun hf =>
-  not_vkFail' hd (hK.2.2 ⟨d, hdot, by rw [lanes_if hd]; exact .inl hf⟩)
+    (hdot : Model.dotRust (V.lanes.take 25) X.output = some d) (hf : nextScalarFail t3) :
+    vkFail X.shape X.inst X.output X.t :=
+  hK.2.2 ⟨d, hdot, by rw [lanes_if hd]; exact .inl hf⟩
+
+/-- **`kLanes`' panic past the dot and `committed`** is the body's. -/
+theorem lanes_bodyFail {X : Ctx} {V : Vals} {t3 t4 : Model.TState} {d c : E} (hd : X.regs .x13 = 12#64)
+    (hdot : Model.dotRust (V.lanes.take 25) X.output = some d) (hns : Model.TM.nextScalar.run t3 = some (c, t4))
+    (h : kLanesFail X.shape X.inst X.output V.seg V.lp t3) :
+    vkBodyFail X.shape (vkFirst X.shape X.inst V.seg V.lp c d) c t4 := by
+  obtain ⟨d', hd', h⟩ := h
+  have e : some d = some d' := hdot.symm.trans hd'
+  cases e
+  rw [lanes_if hd] at h
+  rcases h with h | ⟨c', t', h1, h⟩
+  · rw [nextScalarFail_none h] at hns; cases hns
+  · rw [hns] at h1; cases h1
+    exact h
 
 /-- **The continuation from the first claim on.** -/
 theorem cont488 {X : Ctx} {V : Vals} {t3 t4 : Model.TState} {d c : E} (hd : X.regs .x13 = 12#64)
@@ -77,7 +96,7 @@ theorem cont488 {X : Ctx} {V : Vals} {t3 t4 : Model.TState} {d c : E} (hd : X.re
     (hdot : Model.dotRust (V.lanes.take 25) X.output = some d) (hns : Model.TM.nextScalar.run t3 = some (c, t4)) :
     Cont X (kBody X.shape X.inst (vkFirst X.shape X.inst V.seg V.lp c d) c)
       (vkBodyFail X.shape (vkFirst X.shape X.inst V.seg V.lp c d) c) t4 :=
-  ⟨hK.1.trans (lanes_run hd hdot hns), fun h => absurd h (not_vkFail' hd),
+  ⟨hK.1.trans (lanes_run hd hdot hns), fun h => lanes_bodyFail hd hdot hns (hK.2.1 h),
     fun h => hK.2.2 ⟨d, hdot, by rw [lanes_if hd]; exact .inr ⟨c, t4, hns, h⟩⟩⟩
 
 /-- **What labels 407 to 443 write**: the stack below `sp` (`duplex`'s), the sponge, the stream's offset. -/
@@ -183,13 +202,13 @@ theorem post407 {X : Ctx} (G : Geo X) {V : Vals} {t3 : Model.TState} {d c : E} {
   exact ⟨bS, bP, bL, bW, KE.keep G hKE hseg (hk.mono hW) hc e2 e8 e18 e19 e21 e25 e22 e23 e24 e27, hR3, hK, hdot,
     hw, hg, by simpa using hTr', e26, e20⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 407 to 421**: `next_scalar`'s bounds test (to the `Err` at 637), the read, the offset's store, the
-ground test (its panic at 1203 unreachable); to label 422. -/
+ground test (its panic at 1203 to the stop); to label 422. -/
 theorem b407 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t3 : Model.TState}
     {d : E} {r : Reg → Word} {M : MachineState}
-    (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hC : P407 X V t3 d r M)
+    (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hst : Stops X p Q)
+    (hC : P407 X V t3 d r M)
     (k : ∀ c r' M', P422 X V t3 d c r' M' → AtO p i Q ret X.top rest 844 r' M')
     (k637 : ∀ r' M', E637 X r' M' → AtO p i Q ret X.top rest 1274 r' M') :
     AtO p i Q ret X.top rest 814 r M := by
@@ -209,7 +228,6 @@ theorem b407 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
   have hsp := G.sp
   have hlo := G.lo
   have htr := tr_ge G
-  have hns := not_ns3 hd12 hK hdot
   obtain ⟨h8', hq8, hqw, hqs, hqa⟩ := trq G hTr
   have hR := And.intro h2 (And.intro h22 (And.intro h23 (And.intro h24 h27)))
   by_cases hb : M.getMem (X.tr + 336#64) < M.getMem (M.getMem (X.tr + 328#64) + 16#64)
@@ -220,12 +238,35 @@ theorem b407 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
       rw [show (8#64 : Word) = BitVec.ofNat 64 8 from rfl, toNat_add_ofNat (by omega), hE]
     have hnle : ¬ M.getMem (M.getMem (X.tr + 328#64) + 16#64) ≤ M.getMem (X.tr + 336#64) := by
       rw [BitVec.le_def]; rw [BitVec.lt_def] at hb; omega
-    have hg : t3.sponge.ground = none := by
-      by_contra hg'
-      exact hns ⟨by simp [hw], Option.isSome_iff_ne_none.2 hg'⟩
     have hs0 := hTr.1.sponge
     simp only [GenF.Layouts.Transcript.sponge, BitVec.add_zero] at hs0
-    have hgw : M.getMem X.tr = 0#64 := ns_ground_word hs0 hg
+    rcases TranscriptStep.ground_word hs0 with ⟨hg, hgw⟩ | ⟨hg, hgw⟩
+    swap
+    · -- a ground challenge waits: `absorb`'s assertion panics (1203), `verify_keccak`'s exact stop
+      have hvk := fail_ns3 hd12 hK hdot ⟨by simp [hw], Option.isSome_iff_ne_none.2 hg⟩
+      have hgw' : M.getMem X.tr ≠ 0#64 := by rw [hgw]; decide
+      have hPF := F.hPF
+      replace hKE : True → KE X V d bS bP bL bW r M := fun _ => hKE
+      replace hTr : True → Tr X t3 M := fun _ => hTr
+      replace hFr : True → Fr X r M := fun _ => hFr
+      replace hH : True → Heap X (bW ++ bL ++ bP ++ bS) (vkS 6 X.ls) M := fun _ => hH
+      replace hEK : True → EK X V bS bP bL bW M := fun _ => hEK
+      replace G : True → Geo X := fun _ => G
+      clear hs0
+      unfold AtO
+      rv_introT hR
+      rv_symTH hp stop [844, 1274] with [hL] using [hPF]
+      all_goals try arm_absurd hnle
+      all_goals try arm_absurd hgw'
+      all_goals try (first
+        | omega
+        | (rw [inWindow_iff, toNat_add_ofNat (by omega)]; omega)
+        | (rw [inWindow_iff, hE]; omega))
+      all_goals first
+        | exact fun fr st r' m' hs hacc => hst fr st r' m' ⟨hs, .inr hvk⟩ hacc
+        | (refine X.env.static_frameW (W := fun a => a = X.tr + 336#64) (hFr trivial).2.2.2.2.1
+            ((FrameW.refl _ _).setMem rfl) fun a ha => ?_
+           subst ha; rw [toNat_add_ofNat (by omega)]; omega)
     replace hKE : True → KE X V d bS bP bL bW r M := fun _ => hKE
     replace hTr : True → Tr X t3 M := fun _ => hTr
     replace hFr : True → Fr X r M := fun _ => hFr
@@ -310,7 +351,6 @@ theorem post422 {X : Ctx} (G : Geo X) {V : Vals} {t3 : Model.TState} {d c : E} {
   exact ⟨bS, bP, bL, bW, KE.keep G hKE hseg (hk.mono hW) hc e2 e8 e18 e19 e21 e25 e22 e23 e24 e27, hR3, hK, hdot,
     hw, hg, by simpa using hTr', e26.trans f26, e20.trans f20, e10, e9⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 422 to 428**: `duplex` where four values wait; to label 429. -/
 theorem b422 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t3 : Model.TState}
@@ -427,7 +467,6 @@ theorem post429 {X : Ctx} (G : Geo X) {V : Vals} {t3 : Model.TState} {d c : E} {
   exact ⟨bS, bP, bL, bW, KE.keep G hKE hseg (hk.mono hW) (by simp only [MachineState.code_setMem]) e2 e8 e18 e19
     e21 e25 e22 e23 e24 e27, hR3, hK, hdot, ns_run_some hw hg, by simpa using hTr', e26.trans f26, e20.trans f20⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 429 to 443**: `absorb`'s push (its bounds panic at 1235 unreachable); to label 444. -/
 theorem b429 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t3 : Model.TState}
@@ -579,7 +618,6 @@ theorem post444 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : 
     exact ⟨e8, e9⟩
 
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 444 to 487**: the first value `committed + kLast * d` reduced, `committed`'s low limb stored at `0x80`,
 `mu = eq_kernel(&instance[..4])` into `0xd0`; to label 488. -/
@@ -712,7 +750,7 @@ theorem b444 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
 theorem first_proof : FirstGoal env p i L n need := by
   intro X Q ret rest V t3 r M he F hE hst hC k488 k637
   exact b336 he F hE hst hC fun _ _ h1 => b341 he F hE h1 fun _ _ _ h2 => b395 he F hE h2 fun _ _ h3 =>
-    b407 he F hE h3 (fun _ _ _ h4 => b422 he F hE h4 fun _ _ h5 => b429 he F hE h5 fun _ _ _ h6 =>
+    b407 he F hE hst h3 (fun _ _ _ h4 => b422 he F hE h4 fun _ _ h5 => b429 he F hE h5 fun _ _ _ h6 =>
       b444 he F hE hst h6 k488) k637
 
 end Rv64mc.ProofF.Keccak.VerifyKeccak

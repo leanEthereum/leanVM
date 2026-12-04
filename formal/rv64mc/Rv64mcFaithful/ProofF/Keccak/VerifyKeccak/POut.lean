@@ -25,6 +25,8 @@ namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending Rv64mc.ProofF.Heap Rv64mc.ProofF.Auto
 open Rv64mc.GenF.Verifier.Keccak.VerifyKeccak (Link tmpl)
+open Rv64mc.ProofF.Shared.TranscriptStep renaming base → nsBase, base_lt' → nsBase_lt', run_some → ns_run_some,
+  run_none → ns_run_none, elem → ns_elem, stream_none → ns_stream_none
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Needs} {need : Nat}
 
@@ -123,7 +125,6 @@ theorem post764 {X : Ctx} (G : Geo X) {V : Vals} {os : List E × List E × E} {t
   rw [e18, e21, e20]
   exact evecW_move hEV fun c hc => nB c (by simp [hc])
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 764 to 772**: `duplex` where four values wait; to label 773. -/
 theorem b764 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals}
@@ -230,11 +231,6 @@ def P786 (X : Ctx) (V : Vals) (os : List E × List E × E) (w : E) (t7 : Model.T
     r .x12 = (Model.limbs w).1 ∧ r .x13 = (Model.limbs w).2 ∧ r .x16 = (Model.limbs (os.2.1.getD 0 0)).1 ∧
     r .x19 = (Model.limbs (os.2.1.getD 0 0)).2 ∧ (r .x15 = 0#64 ↔ ¬ t7.checked)
 
-theorem nsBase_lt' {s : Model.SpongeRust} (h : (nsBase s).Inv) : (nsBase s).nPending < 4 := by
-  by_cases hs : s.nPending = 4 <;> simp only [nsBase, hs, ↓reduceIte] at h ⊢
-  · simp [Model.SpongeRust.duplex]
-  · have := h.2.2; omega
-
 /-- **Label 786 from label 773** by `absorb`'s push into slot `kk`. -/
 theorem post773 {X : Ctx} (G : Geo X) {V : Vals} {os : List E × List E × E} {t6 : Model.TState} {w : E}
     {r r' : Reg → Word} {M M' : MachineState} {kk : Nat} (hP : P773 X V os t6 w r M)
@@ -299,7 +295,6 @@ theorem post773 {X : Ctx} (G : Geo X) {V : Vals} {os : List E × List E × E} {t
   rw [e15, show (352#64 : Word) = BitVec.ofNat 64 352 from rfl, hck]
   cases t6.checked <;> decide
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 773 to 785**: `absorb`'s push; to label 786. -/
 theorem b773 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals}
@@ -456,7 +451,6 @@ theorem nstk {X : Ctx} (G : Geo X) {o : Nat} (ho : o < 0xa50) :
   · omega
   · exact h
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 786 to 795**: on a checked transcript `E::mul` and the two limb compares (to 929); to label 796. -/
 theorem b786 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals}
@@ -767,7 +761,6 @@ def W28 (X : Ctx) (a : Word) : Prop := X.sp.toNat + 0x28 ≤ a.toNat ∧ a.toNat
 /-- The words labels 796 to 811 write: this frame's (`W796`) and `concat`'s step. -/
 def W806 (X : Ctx) (lv : List Hole) (a : Word) : Prop := W796 X a ∨ StepW X.env lv X.sp a
 
-set_option maxHeartbeats 1600000 in
 /-- **Label 812, the outputs' point made**, from `concat`'s frame and post and the copies of labels 807 to 811. -/
 theorem post796 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {t7 : Model.TState} {r r' : Reg → Word}
     {M m1 M' : MachineState} {bS bL bF bC bOs : List Hole} {h' : LHeap} {live' bufs : List Hole}
@@ -863,7 +856,7 @@ theorem post796 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {t7 : Model.
     show MachineState.getMem (MachineState.setMem _ (X.sp + 40#64) _) (X.sp + 40#64) = _
     rw [MachineState.getMem_setMem_eq]; rfl
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 330000 in -- one executor run: the table, `concat` and the header copy
 set_option rv_sym.heap true in
 /-- **Labels 796 to 811**: the table of `instance` and the slot, the outputs' point by `concat` at `0x1c0`, its
 header copied. -/
@@ -984,7 +977,6 @@ theorem Ho.regs {X : Ctx} (G : Geo X) {V : Vals} {bS bL bF bC : List Hole} {r r'
     (h27 : r' .x27 = r .x27) : Ho X V bS bL bF bC r' M :=
   Ho.keep G h ⟨h.1.1, h2, h.1.2.2⟩ (fun _ _ _ _ => rfl) (fun _ _ _ _ _ => rfl) h9 h22 h23 h24 h25 h26 h27
 
-set_option maxHeartbeats 1600000 in
 /-- **Label 823 after the free**: from `P812`'s facts with the slot's block `blk` first, `deallocate`'s frame and
 post at `m1` and the `used` store. -/
 theorem post818 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {t7 : Model.TState}
@@ -1041,7 +1033,7 @@ theorem post818 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {t7 : Model.
   exact (hf2 _ (DG.notW_blk hg (hlv2 c hc) a (by omega) (by omega))).trans (hlv c hc a (by
     simp only [Hole.Mem, Hole.stop]; omega))
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 825000 in -- one executor run: the conditional free and its allocator site
 /-- **Labels 812 to 822**: the slot's buffer freed where its capacity is nonzero, `x20` set to the claim's `mu`
 capacity. -/
 theorem b812 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t7 : Model.TState}
@@ -1107,7 +1099,7 @@ theorem b812 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
 theorem outputs_proof : OutputsGoal env p i L n need := by
   intro X Q ret rest V t5 r M he F hE hst hC k k917 k925 k929
   exact b682 he F hE hst hC fun _ _ h1 =>
-    b734 he F hE h1 (fun _ _ _ _ _ h2 => b764 he F hE h2 fun _ _ h3 => b773 he F hE h3 fun _ _ _ h4 =>
+    b734 he F hE hst h1 (fun _ _ _ _ _ h2 => b764 he F hE h2 fun _ _ h3 => b773 he F hE h3 fun _ _ _ h4 =>
       b786 he F hE h4 (fun _ _ h5 => b796 he F hE hst h5 fun _ _ h6 => b812 he F hE h6 fun _ _ h7 => k _ _ _ _ h7)
         k929) k917 k925
 

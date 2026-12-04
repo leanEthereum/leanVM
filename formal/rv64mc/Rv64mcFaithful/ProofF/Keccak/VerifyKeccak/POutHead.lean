@@ -5,8 +5,8 @@
   committed)` (label 733), its niche test (to 917), and the word read by the inlined `next_scalar` (its bound test to
   925). `POut` goes on from label 764.
 
-  `absorb`'s assertion (the panic at 1210) is unreachable: it would be `nextScalarFail` after the `open`, inside
-  `vkTailFail`, and `verify_keccak` never panics at `depth = 12` (`not_vkFail`).
+  `absorb`'s assertion (the panic at 1210) is `nextScalarFail` after the `open`, inside `vkTailFail`: where a ground
+  challenge waits, the run goes to `panic_fmt` and `verify_keccak`'s exact stop (`fail_word`).
 
   ## Main definitions
 
@@ -15,19 +15,23 @@
 
   ## Main results
 
-  * `kTail_run`, `mnone_open`, `stop_open`, `mnone_word`, `mnone_out`, `out_ok`: the Model's side
+  * `kTail_run`, `mnone_open`, `stop_open`, `fail_word`, `mnone_word`, `mnone_out`, `out_ok`: the Model's side
+  * `not_inputsFail`, `tail_inputsFail`: no panic past calls that succeeded
   * `b682`, `b734`: labels 682 to 763, cut to cut
 -/
 
 import Rv64mcFaithful.ProofF.Keccak.VerifyKeccak.POk
 import Rv64mc.Proof.Transcript.Common
 import Rv64mc.Proof.Transcript.SpongeMem
+import Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep
 
 namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters LeanVM.Protocol.Verifier Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Keccak.Pending Rv64mc.ProofF.Heap Rv64mc.ProofF.Auto
 open Rv64mc.GenF.Verifier.Keccak.VerifyKeccak (Link tmpl)
+open Rv64mc.ProofF.Shared.TranscriptStep renaming base → nsBase, base_lt' → nsBase_lt', run_some → ns_run_some,
+  run_none → ns_run_none, elem → ns_elem, stream_none → ns_stream_none
 
 /-! ## The Model's side -/
 
@@ -68,16 +72,47 @@ theorem stop_open {X : Ctx} (G : Geo X) {V : Vals} {t5 : Model.TState} (hq : Req
     simp only [show 1 < X.shape.segments by rw [segments_eq hd]; decide, ↓reduceIte]
     exact .inl h
 
-/-- **After the outputs' `open`, no `absorb` panic** at the word's `next_scalar`. -/
-theorem not_nsFail {X : Ctx} {V : Vals} {t5 t6 : Model.TState} {os : List E × List E × E}
+/-- **The word's `absorb` panic** after the outputs' `open` is `verify_keccak`'s. -/
+theorem fail_word {X : Ctx} {V : Vals} {t5 t6 : Model.TState} {os : List E × List E × E}
     (hd : X.regs .x13 = 12#64)
     (hK : Cont X (kTail X.shape X.inst (V.first X) V.cl V.c) (vkTailFail X.shape (V.first X) V.cl V.c) t5)
-    (ho : (Model.openRust X.shape (V.first X) 1 (X.shape.segments - 1) V.c).run t5 = some (os, t6)) :
-    ¬ nextScalarFail t6 := fun hf => by
-  refine not_vkFail' hd (hK.2.2 ?_)
+    (ho : (Model.openRust X.shape (V.first X) 1 (X.shape.segments - 1) V.c).run t5 = some (os, t6))
+    (hf : nextScalarFail t6) : vkFail X.shape X.inst X.output X.t := by
+  refine hK.2.2 ?_
   unfold vkTailFail
   simp only [show 1 < X.shape.segments by rw [segments_eq hd]; decide, ↓reduceIte]
   exact .inr ⟨os, t6, ho, .inl hf⟩
+
+/-- **No panic in the inputs** where their three calls succeed. -/
+theorem not_inputsFail {shape : Model.KeccakShape} {claim : KeccakClaim} {t7 t8 t9 t10 : Model.TState}
+    {low : List E} {v : E} {is : List E × List E × E} {sl : List E}
+    (hs : (Model.TM.sumcheck claim.value 3 (List.replicate 4 none)).run t7 = some ((low, v), t8))
+    (ho : (Model.openRust shape claim 0 shape.segments v).run t8 = some (is, t9))
+    (hn : (Model.TM.nextScalars 64).run t9 = some (sl, t10)) : ¬ vkInputsFail shape claim t7 := by
+  rintro (h | ⟨low', v', t8', hs', h | ⟨r, t9', ho', h⟩⟩)
+  · rw [sumcheck_none h] at hs; cases hs
+  · rw [hs] at hs'; cases hs'
+    rw [openFail_none' h] at ho; cases ho
+  · rw [hs] at hs'; cases hs'
+    rw [ho] at ho'; cases ho'
+    rw [nextScalarsFail_none _ _ h] at hn; cases hn
+
+/-- **The tail's panic past the word** is the inputs': the outputs' `open`, the word and the check succeeded. -/
+theorem tail_inputsFail {shape : Model.KeccakShape} {first claim : KeccakClaim} {c w : E}
+    {t5 t6 t7 : Model.TState} {os : List E × List E × E} (hs : 1 < shape.segments)
+    (ho : (Model.openRust shape first 1 (shape.segments - 1) c).run t5 = some (os, t6))
+    (hw : Model.TM.nextScalar.run t6 = some (w, t7))
+    (hc : (Model.TM.whenChecked (Model.TM.require (os.2.1.getD 0 0 * w = os.2.2))).run t7 = some ((), t7))
+    (h : vkTailFail shape first claim c t5) : vkInputsFail shape claim t7 := by
+  simp only [vkTailFail, hs, ↓reduceIte] at h
+  rcases h with h | ⟨r, t₁, h1, h | ⟨w', t₂, h2, t₃, h3, h⟩⟩
+  · rw [openFail_none' h] at ho; cases ho
+  · rw [ho] at h1; cases h1
+    rw [nextScalarFail_none h] at hw; cases hw
+  · rw [ho] at h1; cases h1
+    rw [hw] at h2; cases h2
+    rw [hc] at h3; cases h3
+    exact h
 
 /-- **The word's `next_scalar` ran out**: the whole run fails, without a panic. -/
 theorem mnone_word {X : Ctx} {V : Vals} {t5 t6 : Model.TState} {os : List E × List E × E}
@@ -111,7 +146,8 @@ theorem out_ok {X : Ctx} {V : Vals} {t5 t6 t7 : Model.TState} {os : List E × Li
     (hc : (Model.TM.whenChecked (Model.TM.require (os.2.1.getD 0 0 * w = os.2.2))).run t7 = some ((), t7)) :
     RunO X { V with os := os, w := w } t7 ∧
       Cont X (kInputs X.shape V.cl (({ V with os := os, w := w } : Vals).outs X)) (vkInputsFail X.shape V.cl) t7 := by
-  refine ⟨⟨t5, t6, hRL, ho, hw, hc⟩, hK.1.trans ?_, ⟨fun h => absurd h (not_vkFail' hd), fun h => ?_⟩⟩
+  refine ⟨⟨t5, t6, hRL, ho, hw, hc⟩, hK.1.trans ?_,
+    ⟨fun h => tail_inputsFail (by rw [segments_eq hd]; decide) ho hw hc (hK.2.1 h), fun h => ?_⟩⟩
   · rw [kTail_run (by rw [segments_eq hd]; decide), run_bind_eq ho, run_bind_eq hw, run_bind_eq hc]
     rfl
   · refine hK.2.2 ?_
@@ -342,7 +378,6 @@ theorem sp208 (X : Ctx) (k : Nat) : X.sp + 208#64 + BitVec.ofNat 64 k = X.at_ (2
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Needs} {need : Nat}
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 682 to 733**: the `depth` dispatch, the outputs' `open`; to its return (`P734`). -/
 theorem b682 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t5 : Model.TState}
@@ -501,91 +536,6 @@ theorem b682 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
       (Tactic.rf_get_x2 ..) ((Tactic.rf_get_x9 ..).trans h9.symm) ((Tactic.rf_get_x22 ..).trans h22.symm)
       ((Tactic.rf_get_x23 ..).trans h23.symm) ((Tactic.rf_get_x24 ..).trans h24.symm) (Tactic.rf_get_x25 ..)
       ((Tactic.rf_get_x26 ..).trans h20.symm) ((Tactic.rf_get_x27 ..).trans h27.symm))
-
-/-! ## The inlined `next_scalar`: the Model and the transcript's words -/
-
-/-- **The sponge `absorb` pushes onto**: permuted first where four scalars wait. -/
-def nsBase (s : Model.SpongeRust) : Model.SpongeRust := if s.nPending = 4 then s.duplex else s
-
-theorem nsBase_lt {s : Model.SpongeRust} (h : s.Inv) : (nsBase s).nPending < 4 := by
-  unfold nsBase; have := h.2.2; split <;> simp_all; omega
-
-/-- **`next_scalar` where a scalar is left and no ground challenge waits.** -/
-theorem ns_run_some {t : Model.TState} {v : E} (ht : t.proof.stream[t.streamOffset]? = some v)
-    (hg : t.sponge.ground = none) :
-    Model.TM.nextScalar.run t =
-      some (v, { t with streamOffset := t.streamOffset + 1, sponge := (nsBase t.sponge).push (v, 1#64) }) := by
-  simp only [StateT.run, Model.TM.nextScalar, ht, Model.SpongeRust.observe, Model.SpongeRust.absorb, hg,
-    Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Option.map_some, nsBase, Model.dsObserveR]
-
-/-- **`next_scalar` where the stream is exhausted.** -/
-theorem ns_run_none {t : Model.TState} (ht : t.proof.stream[t.streamOffset]? = none) :
-    Model.TM.nextScalar.run t = none := by
-  simp only [StateT.run, Model.TM.nextScalar, ht]
-
-/-- **The ground challenge's tag word**: zero where none waits. -/
-theorem ns_ground_word {M : MachineState} {a : Word} {r : Model.SpongeRust} (h : Spec.Transcript.SpongeAt M a r)
-    (hr : r.ground = none) : M.getMem a = 0#64 := by
-  have hg := h.ground
-  rw [hr] at hg
-  simp only [Spec.Transcript.OptionEAt, Layouts.Sponge.ground, Layouts.OptionE.tagOffset,
-    Layouts.OptionE.None.tag] at hg
-  simpa using hg
-
-/-- **The stream's scalar at the offset**, where the offset is below the length: its limbs at the element's
-address as the code computes it. -/
-theorem ns_elem {env : EnvH} {M : MachineState} {a : Word} {t : Model.TState} {bs : List Hole}
-    (hT : TranscriptAtH env M a t bs)
-    (hc : M.getMem (a + 336#64) < M.getMem (M.getMem (a + 328#64) + 16#64)) :
-    ∃ v, t.proof.stream[t.streamOffset]? = some v ∧
-      (M.getMem (M.getMem (a + 328#64) + 8#64) + M.getMem (a + 336#64) <<< 4).toNat =
-        (M.getMem (M.getMem (a + 328#64) + 8#64)).toNat + 16 * t.streamOffset ∧
-      (M.getMem (M.getMem (a + 328#64) + 8#64)).toNat % 8 = 0 ∧
-      env.alloc.bottom ≤ (M.getMem (M.getMem (a + 328#64) + 8#64)).toNat ∧
-      (M.getMem (M.getMem (a + 328#64) + 8#64)).toNat + 16 * t.proof.stream.length ≤ env.alloc.top ∧
-      M.getMem (M.getMem (M.getMem (a + 328#64) + 8#64) + M.getMem (a + 336#64) <<< 4) = (Model.limbs v).1 ∧
-      M.getMem (M.getMem (M.getMem (a + 328#64) + 8#64) + M.getMem (a + 336#64) <<< 4 + 8#64) =
-        (Model.limbs v).2 := by
-  obtain ⟨-, -, ⟨bst, bop, hs, -, hbs⟩, hh, -⟩ := hT.proof
-  have hoff := hT.streamOffset
-  simp only [proofAddr, GenF.Layouts.Transcript.proof, GenF.Layouts.Transcript.stream_offset,
-    GenF.Layouts.Proof.stream] at hs hoff hh
-  rw [BitVec.add_zero] at hs
-  obtain ⟨cap, ptr, buf, ebs, -, hptr, hlen, hle, hlt, hw, hbuf, hebl, he, rfl⟩ := hs
-  simp only [GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, List.length_map] at hptr hlen hle hw he
-  rw [hoff, hlen] at hc
-  have hlen64 : t.proof.stream.length < 2 ^ 64 := by omega
-  have hoff' : t.streamOffset < t.proof.stream.length :=
-    (Proof.Transcript.ofNat_lt_iff (by have := hT.stream_le; omega) hlen64).1 hc
-  refine ⟨t.proof.stream[t.streamOffset], by simp [hoff'], ?_⟩
-  rcases hbuf with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbsz⟩
-  · have : GenF.Layouts.E.byteSize = 16 := rfl
-    rw [this] at h0; omega
-  obtain ⟨hb1, hb2, hb3⟩ := hh b (by rw [hbs]; simp)
-  have hsz : 16 * cap ≤ b.size := by rw [hbsz]; exact le_alignSize _
-  have hw' : ptr.toNat + 16 * cap < 2 ^ 64 := hw
-  have hk := (he t.streamOffset (by simpa using hoff') (by rw [hebl]; simpa using hoff')).1
-  simp only [EAtH, GenF.Layouts.E.c0, GenF.Layouts.E.c1, GenF.Layouts.E.byteSize, List.getElem_map] at hk
-  rw [hptr, hoff, Proof.Transcript.shl4]
-  rw [BitVec.add_zero] at hk
-  exact ⟨toNat_add_ofNat (by omega), by omega, by omega, by omega, hk.1, hk.2⟩
-
-/-- **The stream exhausted**, where the offset is at least the length. -/
-theorem ns_stream_none {env : EnvH} {M : MachineState} {a : Word} {t : Model.TState} {bs : List Hole}
-    (hT : TranscriptAtH env M a t bs)
-    (hc : M.getMem (M.getMem (a + 328#64) + 16#64) ≤ M.getMem (a + 336#64)) :
-    t.proof.stream[t.streamOffset]? = none := by
-  obtain ⟨-, -, ⟨bst, bop, hs, -, -⟩, -, -⟩ := hT.proof
-  have hoff := hT.streamOffset
-  simp only [proofAddr, GenF.Layouts.Transcript.proof, GenF.Layouts.Transcript.stream_offset,
-    GenF.Layouts.Proof.stream] at hs hoff
-  rw [BitVec.add_zero] at hs
-  obtain ⟨cap, ptr, buf, ebs, -, -, hlen, hle, hlt, -⟩ := hs
-  simp only [GenF.Layouts.Vec.len, List.length_map] at hlen hle
-  rw [hoff, hlen, BitVec.le_def, BitVec.toNat_ofNat, BitVec.toNat_ofNat] at hc
-  have := hT.stream_le
-  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at hc
-  exact List.getElem?_eq_none (by omega)
 
 /-! ## What part H keeps -/
 
@@ -875,12 +825,13 @@ local macro "arm_absurd " h:term : tactic => `(tactic| first
   | with_reducible exact absurd $h hc | with_reducible exact absurd $h hc_1
   | with_reducible exact absurd $h hc_2 | with_reducible exact absurd $h hc_3)
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 2060000 in -- four executor runs: the niche's `Err`, the word, the panic, the exhausted stream
 set_option rv_sym.heap true in
 /-- **Labels 734 to 763**: the niche test (to 917), the word's bound test (to 925), its read; to label 764. -/
 theorem b734 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t5 : Model.TState}
     {r : Reg → Word} {M : MachineState}
-    (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hP : P734 X V t5 r M)
+    (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (hst : Stops X p Q)
+    (hP : P734 X V t5 r M)
     (k : ∀ os t6 w r' M', P764 X V os t6 w r' M' → AtO p i Q ret X.top rest 1528 r' M')
     (k917 : ∀ r' M', E917 X r' M' → AtO p i Q ret X.top rest 1834 r' M')
     (k925 : ∀ r' M', E925 X r' M' → AtO p i Q ret X.top rest 1850 r' M') :
@@ -922,7 +873,6 @@ theorem b734 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
       Tactic.rf_get_x9 ..⟩
   · obtain ⟨bOs, hH, hTr, h0, hEV, hrow, hval⟩ := hm
     have hnz : ¬ M.getMem (X.sp + 1472#64) = 18446744073709551615#64 := h0
-    have hns := not_nsFail hd12 hK hrun
     obtain ⟨h8, hq8, hqw, hqs, hqa⟩ := trq G hTr
     by_cases hb : M.getMem (X.tr + 336#64) < M.getMem (M.getMem (X.tr + 328#64) + 16#64)
     · obtain ⟨w, hw, hE, hp8, hpb, hpt, hw0, hw1⟩ := ns_elem hTr.1 hb
@@ -932,12 +882,39 @@ theorem b734 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
         rw [show (8#64 : Word) = BitVec.ofNat 64 8 from rfl, toNat_add_ofNat (by omega), hE]
       have hnle : ¬ M.getMem (M.getMem (X.tr + 328#64) + 16#64) ≤ M.getMem (X.tr + 336#64) := by
         rw [BitVec.le_def]; rw [BitVec.lt_def] at hb; omega
-      have hg : t6.sponge.ground = none := by
-        by_contra hg'
-        exact hns ⟨by simp [hw], Option.isSome_iff_ne_none.2 hg'⟩
       have hs0 := hTr.1.sponge
       simp only [GenF.Layouts.Transcript.sponge, BitVec.add_zero] at hs0
-      have hgw : M.getMem X.tr = 0#64 := ns_ground_word hs0 hg
+      rcases TranscriptStep.ground_word hs0 with ⟨hg, hgw⟩ | ⟨hg, hgw⟩
+      swap
+      · -- a ground challenge waits: `absorb`'s assertion panics (1210), `verify_keccak`'s exact stop
+        have hvk := fail_word hd12 hK hrun ⟨by simp [hw], Option.isSome_iff_ne_none.2 hg⟩
+        have hgw' : M.getMem X.tr ≠ 0#64 := by rw [hgw]; decide
+        have hPF := F.hPF
+        replace hHo : True → Ho X V bS bL bF bC r M := fun _ => hHo
+        replace hH : True → Heap X (bOs ++ bC ++ bF ++ bL ++ bS) (vkS 20 X.ls) M := fun _ => hH
+        replace hTr : True → Tr X t6 M := fun _ => hTr
+        replace hEV : True → _ := fun _ => hEV
+        replace hrow : True → _ := fun _ => hrow
+        replace hval : True → _ := fun _ => hval
+        replace G : True → Geo X := fun _ => G
+        clear hLp hcC hs0
+        unfold AtO
+        rv_introT hR
+        rv_symTH hp stop [1528, 1834, 1850] with [hL, hnz] using [hPF]
+        all_goals try arm_absurd hnz
+        all_goals try arm_absurd hnle
+        all_goals try arm_absurd hgw'
+        all_goals try (first
+          | omega
+          | (rw [inWindow_iff, toNat_add_ofNat (by omega)]; omega)
+          | (rw [inWindow_iff, hE]; omega))
+        all_goals first
+          | exact fun fr st r' m' hs hacc => hst fr st r' m' ⟨hs, .inr hvk⟩ hacc
+          | (refine X.env.static_frameW (W := fun a => a = X.sp + 128#64 ∨ a = X.tr + 336#64) hFr.2.2.2.2.1
+              (((FrameW.refl _ _).setMem (.inl rfl)).setMem (.inr rfl)) fun a ha => ?_
+             rcases ha with rfl | rfl
+             · rw [(G trivial).fr (by norm_num)]; omega
+             · rw [toNat_add_ofNat (by omega)]; omega)
       have hne : ∀ o, o < 0xa50 → (M.getMem (M.getMem (X.tr + 328#64) + 8#64) + M.getMem (X.tr + 336#64) <<< 4) ≠
           X.sp + BitVec.ofNat 64 o := fun o ho => ne_toNat (by rw [hE, G.fr ho]; omega)
       have hne8 : ∀ o, o < 0xa50 →

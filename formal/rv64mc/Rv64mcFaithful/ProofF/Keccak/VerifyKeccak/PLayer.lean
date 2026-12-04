@@ -146,7 +146,6 @@ theorem post564 {X : Ctx} (G : Geo X) {V : Vals} {s : Nat} {ts : Model.TState} {
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n : Needs} {need : Nat}
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 564 to 571**: `verify_layer` at step `s`; to its return (`P572`). -/
 theorem b564 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {s : Nat}
@@ -522,7 +521,7 @@ theorem post572 {X : Ctx} (G : Geo X) {V : Vals} {s : Nat} {ts t' : Model.TState
     rw [e8, h8, e26, h26, ← sk 0x130 (by norm_num) (by omega), ← sk 0x128 (by norm_num) (by omega)]
     exact hEB
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 367000 in -- one executor run over both arms of the niche test
 /-- **Labels 572 to 592**: the niche test; the layer's `Err` to label 670, its `Ok` staged (to 593). -/
 theorem b572 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {s : Nat}
     {ts : Model.TState} {r : Reg → Word} {M : MachineState}
@@ -600,7 +599,6 @@ macro "free_setup" : tactic => `(tactic| (
   have h2 : r .x2 = X.sp := hLp.1.2.1
   have h23 : r .x23 = allocA := hLp.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1))
 
-set_option maxHeartbeats 4000000 in
 theorem k593 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {s : Nat}
     {ts : Model.TState} {r : Reg → Word} {M : MachineState}
     (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (h : D593 X V s ts r M)
@@ -658,7 +656,7 @@ theorem k593 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
       ⟨esP, DG.evec hg (fun c hc => by simp [hc]) hf2 (by norm_num) hP⟩,
       ⟨esW, DG.evec hg (fun c hc => by simp [hc]) hf2 (by norm_num) hW⟩⟩
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 468000 in -- one executor run: the conditional free and its allocator site
 theorem k603 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {s : Nat}
     {ts : Model.TState} {r : Reg → Word} {M : MachineState}
     (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (h : D603 X V s ts r M)
@@ -719,7 +717,7 @@ theorem k603 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
       ⟨esW, DG.evec hg (fun c hc => by simp [hc]) hf2 (by norm_num) hW⟩,
       (Tactic.rf_get_x8 ..).trans (by decide : allocA + 8#64 = holesA)⟩
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 465000 in -- one executor run: the conditional free and its allocator site
 theorem k615 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {s : Nat}
     {ts : Model.TState} {r : Reg → Word} {M : MachineState}
     (he : X.env = env) (F : Fx env p i L n X.top X.m) (hE : Entry X need ret) (h : D615 X V s ts r M)

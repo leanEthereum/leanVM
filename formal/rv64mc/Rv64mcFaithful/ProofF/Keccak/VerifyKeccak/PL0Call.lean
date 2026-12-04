@@ -454,7 +454,6 @@ theorem readOk_frame {X : Ctx} (G : Geo X) {o k : Nat} (h8 : o % 8 = 0) (hk8 : k
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
   · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 488 to 509**: the first claim's header stored, `verify_layer` at step 0; to its return (`P510`). -/
 theorem b488 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t4 : Model.TState}
@@ -748,7 +747,7 @@ theorem post510 {X : Ctx} (G : Geo X) {V : Vals} {t4 t' : Model.TState} {c' : Ke
     by rw [h27', h27, sk 0xc0 (by norm_num) (by omega)]⟩, hH', le_refl _, by norm_num, RunL.one hR4 hrun, hT',
     Cont.step564 hK hrun, hcC', h18, by rw [h8, r130], by rw [h26, r128], h19, h21⟩
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 432000 in -- one executor run over both arms of the niche test
 set_option rv_sym.heap true in
 /-- **Labels 510 to 540**: the first layer's `Ok` moved to the loop's head (564), its `Err` to label 627. -/
 theorem b510 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t4 : Model.TState}

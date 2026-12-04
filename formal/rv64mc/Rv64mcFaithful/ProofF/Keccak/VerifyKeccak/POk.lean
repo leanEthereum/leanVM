@@ -390,7 +390,6 @@ theorem sl1096 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {M : MachineS
   · rw [e 2 1504 (by norm_num) (by norm_num)]
     exact slice_w DG hat h2 hb2 hfw hrd.2.2.2.2.1 (by rw [BitVec.add_assoc]; exact hrd.2.2.2.2.2)
 
-set_option maxHeartbeats 1600000 in
 /-- **Label 1128, the `Ok` written**, from `concat`'s frame and post and the stores of labels 1113 to 1127. -/
 theorem post1112 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {t10 : Model.TState} {r r' : Reg → Word}
     {M m1 : MachineState} {bS bL bF bC bO bLow bIs bSl : List Hole} {h' : LHeap} {live' bP : List Hole}
@@ -519,7 +518,7 @@ theorem post1112 {X : Ctx} (G : Geo X) (DG : Drops.Geo X) {V : Vals} {t10 : Mode
   · rw [h9, h19]; exact evecW_eb hIs
   · rw [sl 128 (by norm_num), h18]; exact evecW_eb hLow
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 512000 in -- one executor run: the bounds test, `concat` and the stores
 set_option rv_sym.heap true in
 /-- **Labels 1096 to 1128**: the bounds test, the inputs' point by `concat` into the result's slot, the slices and
 the outputs stored after it. -/

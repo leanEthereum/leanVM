@@ -11,9 +11,10 @@
   the stack limit.
 
   It still takes: the contracts with no image theorem yet, each at its callee's `GenF.Needs` value: T's `SumcheckC`,
-  F's `EqKernelC` (K's verbatim copy in `Pending.lean`) and F's `MultilinearEvalEC` (K's verbatim copy in
-  `VerifyKeccak/Parts.lean`); and environment facts: the image's allocator, `ClassMaskData`, `LtData`, `KeccakFData`,
-  `verify_layer`'s static data (`VlData`), the stack limit's alignment and the four `None`s' words.
+  F's `EqKernelC` (`Shared.Contracts.EqKernelC`, which `Pending` re-exports) and F's `MultilinearEvalEC` (K's copy
+  in `VerifyKeccak/Parts.lean`, to be replaced by F's contract); and environment facts: the image's allocator,
+  `ClassMaskData`, `LtData`, `KeccakFData`, `verify_layer`'s static data (`VlData`), the stack limit's alignment and
+  the four `None`s' words.
 
   ## Main results
 

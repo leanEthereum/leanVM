@@ -430,7 +430,7 @@ def D1138 (X : Ctx) (V : Vals) (t10 : Model.TState) (r : Reg → Word) (M : Mach
     EB (M.getMem (X.at_ 0x80)) (r .x18) bLow ∧ CurB X M bC ∧ FirstB X M bF ∧ LanesB X M bL ∧
     r .x27 = M.getMem (X.at_ 0xc0) ∧ SegB X M bS
 
-set_option maxHeartbeats 1600000 in
+set_option maxHeartbeats 404000 in -- one executor run: the conditional free and its allocator site
 set_option rv_sym.heap true in
 /-- **Label 1138**: the segment's numbers loaded, `low` freed where it has a block, to 1150. -/
 theorem k1138 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals}
@@ -502,7 +502,6 @@ def D1128 (X : Ctx) (V : Vals) (t10 : Model.TState) (r : Reg → Word) (M : Mach
     EB (M.getMem (X.at_ 0x80)) (r .x18) bLow ∧ CurB X M bC ∧ FirstB X M bF ∧ LanesB X M bL ∧
     r .x27 = M.getMem (X.at_ 0xc0) ∧ SegB X M bS
 
-set_option maxHeartbeats 1600000 in
 set_option rv_sym.heap true in
 /-- **Label 1128**: the inputs' slot freed where it has a block, to 1138. -/
 theorem k1128 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals}

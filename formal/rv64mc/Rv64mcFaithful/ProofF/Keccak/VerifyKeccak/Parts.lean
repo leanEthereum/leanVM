@@ -29,8 +29,9 @@
   The `Err` parts L1 to L3 state their entries together: given continuations from their ends, each entry is total.
   L1 and L2 may also reach `E1015` and `E1023` (the map's table lists them for L1 only; L2's ladders join 948 or 957).
 
-  `multilinear_eval::<E>` (label 892) is F's `MultilinearEvalEC`, not on this branch: it is copied below into
-  `Pending`, verbatim from `formal/rv64mc-faithful-wf3` commit `f671125ee2`, its peak `Pending.mleP`.
+  `multilinear_eval::<E>` (label 892) is F's `MultilinearEvalEC`, copied below into `Pending` verbatim from
+  `formal/rv64mc-faithful-wf3` commit `f671125ee2`, before F's `Shared.Contracts.MultilinearEvalEC` reached this
+  branch. The coordinator replaces it by F's contract as a reviewed statement change.
 
   ## Main definitions
 
@@ -89,7 +90,7 @@ def MultilinearEvalEPost (env : EnvH) (mle pt : List E) (_live : List Hole) (_τ
 
 /-- **`multilinear_eval::<E>(mle, point)`** (F's `MultilinearEvalEC`, `f671125ee2`, verbatim but for its peak's name,
 `mleP` for F's `multilinearEvalEP`), total, for every table and point: `ScopedTH`; it writes its stack and the slot,
-and stops only without `Room`. To be replaced by F's at the merge. -/
+and stops only without `Room`. To be replaced by F's contract. -/
 def MultilinearEvalEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
   ∀ mle pt, ScopedTH env p i need (MultilinearEvalEPre env mle pt)
     (MultilinearEvalEPost env mle pt)

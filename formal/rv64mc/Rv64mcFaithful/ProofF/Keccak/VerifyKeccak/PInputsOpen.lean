@@ -782,7 +782,6 @@ theorem in876 {X : Ctx} (G : Geo X) {V : Vals} {t7 t8 t9 t10 : Model.TState} {lo
     (fun c hc => nB c (by
       simp only [List.mem_append] at hc ⊢
       rcases hc with ((h | h) | h) | h <;> simp only [h, true_or, or_true])) e9 e20 e23 e27
-  have hd := Ctx.depth12 hTl.1.1
   have hl := (open_length hrun).2
   have hrow' : ES M' (X.at_ 0x1c0) is.2.1 := by
     refine elist_frame hrow hk fun w h1 h2 => iw_not G (lo' := 0x1c0) (by simp) (by norm_num) ?_ ?_
@@ -792,7 +791,7 @@ theorem in876 {X : Ctx} (G : Geo X) {V : Vals} {t7 t8 t9 t10 : Model.TState} {lo
   simp only [GenF.Layouts.Vec.cap, GenF.Layouts.Vec.ptr, GenF.Layouts.Vec.len, Drops.at_add, Nat.add_zero,
     Nat.reduceAdd] at hSl
   refine ⟨bS, bL, bF, bC, bO, bLow, bIs, bSl, hTl', rfl, iw_heap G (by simp) hH hk,
-    (inputs_ok hd hRO hK hsc hrun hns).1, iw_tr G (by simp) (by norm_num) hTr hk, ?_,
+    (inputs_ok hRO hK hsc hrun hns).1, iw_tr G (by simp) (by norm_num) hTr hk, ?_,
     (sk _ (by norm_num) (by norm_num) (by norm_num) (by norm_num)).trans s40,
     (sk _ (by norm_num) (by norm_num) (by norm_num) (by norm_num)).trans s38, ?_, ?_, hrow', ?_,
     (sk _ (by norm_num) (by norm_num) (by norm_num) (by norm_num)).trans s10⟩
@@ -956,7 +955,7 @@ theorem b876 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
         (hH trivial) (hTr trivial) (hES trivial) (fw881 X M _ _ 0#64).1 (by simp only [MachineState.code_setMem])
         rd.1 rd.2.1 (Tactic.rf_get_x2 ..) (Tactic.rf_get_x8 ..) (Tactic.rf_get_x9 ..) (Tactic.rf_get_x18 ..)
         (Tactic.rf_get_x19 ..) (Tactic.rf_get_x20 ..) (Tactic.rf_get_x21 ..) (Tactic.rf_get_x23 ..)
-        (Tactic.rf_get_x24 ..) (Tactic.rf_get_x27 ..)⟩, hnc, (inputs_ok hd hRO (hK trivial) hsc hrun hns).2⟩
+        (Tactic.rf_get_x24 ..) (Tactic.rf_get_x27 ..)⟩, hnc, (inputs_ok hRO (hK trivial) hsc hrun hns).2⟩
     · have hb := ck884 (G trivial) (M := M) (M.getMem (X.sp + 1488#64)) (M.getMem (X.sp + 1480#64))
       have hck' : t10.checked := by
         revert hc
@@ -970,7 +969,7 @@ theorem b876 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
         s10 (hH trivial) (hTr trivial) (hES trivial) fr (by simp only [MachineState.code_setMem])
         rd.2.2.1 rd.2.2.2.1 (Tactic.rf_get_x2 ..) (Tactic.rf_get_x8 ..) (Tactic.rf_get_x9 ..) (Tactic.rf_get_x18 ..)
         (Tactic.rf_get_x19 ..) (Tactic.rf_get_x20 ..) (Tactic.rf_get_x21 ..) (Tactic.rf_get_x23 ..)
-        (Tactic.rf_get_x24 ..) (Tactic.rf_get_x27 ..)) hck' (inputs_ok hd hRO (hK trivial) hsc hrun hns).2
+        (Tactic.rf_get_x24 ..) (Tactic.rf_get_x27 ..)) hck' (inputs_ok hRO (hK trivial) hsc hrun hns).2
         (Tactic.rf_get_x1 ..) (rd.2.2.2.2.trans h26) (Tactic.rf_get_x10 ..)
         ((Tactic.rf_get_x11 ..).trans (Tactic.rf_get_x9 ..).symm)
         ((Tactic.rf_get_x12 ..).trans (Tactic.rf_get_x25 ..).symm)

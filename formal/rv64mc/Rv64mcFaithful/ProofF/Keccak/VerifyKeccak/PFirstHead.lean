@@ -302,7 +302,6 @@ theorem ek_of {X : Ctx} {V : Vals} {t3 : Model.TState} {r : Reg → Word} {M : M
   exact ⟨bS, bP, bL, bW, hFr, hH, hR3, hTr, hK, ⟨hSh, hSr, hSi, hSB, hES, hEVP, hEVL, hBW, hEW⟩, s80, h22, h23, h24,
     h27, h9⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 336 to 340**: `eq_kernel(&segment)` into the slot `0x5c0`; to label 341. -/
 theorem b336 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t3 : Model.TState}
@@ -481,7 +480,6 @@ theorem post341 {X : Ctx} (G : Geo X) {V : Vals} {t3 : Model.TState} {d : E} {r 
     ⟨h80, h25, h18, h19, h21⟩, h11, by rw [h26, sk 0x5c8 (by norm_num) (by norm_num)], h22, h23, h24,
     by rw [h27, sk 0xc0 (by norm_num) (by norm_num)]⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 341 to 394**: the bounds and the `depth` dispatch, the kernel's element 1, `dot`, three `clmul`s; to
 label 395. -/
@@ -681,7 +679,6 @@ theorem post395 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : 
     ⟨(sk 0x80 (by norm_num)).trans p80, h25.trans p25, h18.trans p18, h19.trans p19, h21.trans p21⟩, h8, h22, h23,
     h24, by rw [h27, sk 0xc0 (by norm_num)]⟩, hR3, lnw_tr G hae hTr hf2 hW, hK, hdot⟩
 
-set_option maxHeartbeats 4000000 in
 set_option rv_sym.heap true in
 /-- **Labels 395 to 406**: the kernel's buffer freed (its capacity nonzero); to label 407. -/
 theorem b395 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame} {V : Vals} {t3 : Model.TState}
