@@ -29,7 +29,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use field::{Base, Consts, F64, F128, as_base, g_pow};
+use field::{Base, F64, F128, as_base, g_pow};
 use isa::pretty_integer;
 use isa::{BitsDest, CompiledProgram, DerefMode, Op, OutCells, RHint};
 

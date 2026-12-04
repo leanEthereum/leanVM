@@ -115,7 +115,7 @@ fn read_phase(input: &mut Reader) -> Option<Vec<MerklePath>> {
     }
     let mut distinct = Vec::with_capacity(positions.len());
     for &leaf_index in &positions {
-        let mut leaf = vec![K(0); leaf_words - row_words];
+        let mut leaf = vec![K::ZERO; leaf_words - row_words];
         leaf.extend(input.words(row_words)?);
         distinct.push(MerklePath {
             leaf_index,
