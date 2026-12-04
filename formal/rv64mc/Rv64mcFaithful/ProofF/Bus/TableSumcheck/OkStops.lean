@@ -8,7 +8,7 @@
 
   ## Main results
 
-  * `bud_le`, `rcost_pre`, `ok_stops`
+  * `bud_le`, `rcost_pre`, `hi_post`, `sc_hi`, `ok_stops`
 -/
 
 import Rv64mcFaithful.ProofF.Bus.TableSumcheck.TmFail
@@ -49,6 +49,39 @@ theorem rcost_pre (Z : List (Model.TableRust × Nat)) {k : Nat} (hk : k < Z.leng
   rw [List.take_succ_eq_append_getElem hk, List.map_append, List.sum_append] at e
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil] at e
   omega
+
+/-- **A callee's top on return** is within its drift, with or without room: past the heap's top, the top is the
+heap's. -/
+theorem hi_post {ae : AllocEnv} {h h' : LHeap} {live own live' : List Hole} {τ D : Nat} (hg : GhostOk ae h live)
+    (hτ : h.list.hi ≤ τ) (hg' : GhostOk ae h' live') (hr : PostRel live own τ D live') (hb : ae.bottom ≤ τ) :
+    h'.list.hi ≤ τ + D := by
+  by_cases hroom : τ + D ≤ ae.top
+  · exact hr.hi_le hg hτ hg' hroom hb
+  · have := hg'.2.2.1.hi_le_top
+    rw [hg'.2.1] at this
+    omega
+
+/-- **`sumcheck`'s top** (`ok_term`'s `hg`): its drift, the point's buffer, is within its peak, on top of
+`vec![None; n]`. -/
+theorem sc_hi {ae : AllocEnv} {g g' : LHeap} {lv lv' : List Hole} {τ τ' n : Nat} (hg : GhostOk ae g lv)
+    (hτ : g.list.hi ≤ τ') (hg' : GhostOk ae g' lv')
+    (hr : PostRel lv [] τ' (allocP (GenF.Layouts.E.byteSize * n)) lv') (hb : ae.bottom ≤ τ')
+    (h0 : n = 0 → τ' = τ) (hpos : 0 < n → τ' = τ + alignSize (24 * n)) :
+    g'.list.hi ≤ τ + allocP (GenF.Layouts.OptionE.byteSize * n) + sumcheckP 4 n := by
+  have := hi_post hg hτ hg' hr hb
+  rcases Nat.eq_zero_or_pos n with h | h
+  · subst h
+    rw [h0 rfl] at this
+    simp only [allocP, sumcheckP, GenF.Layouts.E.byteSize, GenF.Layouts.OptionE.byteSize] at this ⊢
+    simpa using this
+  · rw [hpos h] at this
+    have e : allocP (GenF.Layouts.OptionE.byteSize * n) = alignSize (24 * n) := by
+      simp only [allocP, GenF.Layouts.OptionE.byteSize]; split <;> omega
+    rw [e]
+    have hn : n ≠ 0 := by omega
+    unfold sumcheckP
+    simp only [hn, ↓reduceIte]
+    omega
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {Q : State rvIsa → Prop}
 
