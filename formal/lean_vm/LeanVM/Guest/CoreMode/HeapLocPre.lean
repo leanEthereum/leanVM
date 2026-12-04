@@ -481,6 +481,29 @@ theorem preLoopF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h
     preLoopF T f H n B = preLoop T f H n := by
   subst h; rfl
 
+/-- **`preLoop` with the loop's end given** as `e`, `endOfFn f` (`preLoop_of_E`): its tail by `Res.endOfFn_tail`, where
+`preLoop` evaluates `loopTail` on the body. -/
+def preLoopE (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (e : Option (Option ℕ)) : Bool :=
+  paramsN f.params 0 && H.fas.isEmpty && H.dups.isEmpty && H.arms.isEmpty && H.sig.retM.isEmpty &&
+    H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty && entryOk T n f.params.length H &&
+    match lpOf f H with
+    | some (_, ei) => match endOf ei with
+      | some endc => e == some endc
+      | none => false
+    | none => false
+
+theorem preLoop_of_E {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {e : Option (Option ℕ)} (he : Res.endOfFn f = e)
+    (h : preLoopE T f H n e = true) : preLoop T f H n = true := by
+  subst he
+  unfold preLoopE at h
+  unfold preLoop
+  rcases hl : lpOf f H with _ | ⟨_, ei⟩
+  · simp [hl] at h
+  rcases hc : endOf ei with _ | endc
+  · simp [hl, hc] at h
+  simp only [hl, hc, Bool.and_eq_true, beq_iff_eq] at h ⊢
+  exact ⟨h.1, by rw [Res.loopTailK_eq]; exact Res.endOfFn_tail h.2⟩
+
 end
 
 end LeanVM.Guest.CoreMode.HLoc

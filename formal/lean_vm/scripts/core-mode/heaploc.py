@@ -2190,9 +2190,14 @@ class Cert:
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
         # the body (its chunks joined by `Core.flatR`) by the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
         b0, P0 = 'core.body', 'rfl'
-        if self.loop:
+        if self.loop and fn == 'core':
+            # the loop's end from the loop table (`Res.endOfFn_at`), not from its tail on the body
+            out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true :=\n'
+                   f'  HLoc.preLoop_of_E (Res.endOfFn_at (j := idx% «{self.k}») (by rw [coreProgram_length]; decide)'
+                   f' (by kernel_rfl)) (by decide +kernel)']
+        elif self.loop:
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
-                          f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
+                   f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
         else:
             if self.arm or (self.sel and not self.disp):
                 x = self.sel[1] if self.arm else self.sel[0]
@@ -2613,6 +2618,8 @@ def collect(only=None):
                    f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
         if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
             imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
+        if loop:
+            imports.add('LeanVM.Guest.CoreMode.Fam.LoopIdx')
         split = gs[0][0] is not None
         chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []
