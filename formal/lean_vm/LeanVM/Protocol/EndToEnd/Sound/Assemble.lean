@@ -748,6 +748,7 @@ def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
 @[irreducible] noncomputable def leanVmSpec (bytecode : List K) :
     Spec (leanVmVerifierProgram bytecode pd) (fun _ ↦ False)
       (fun b h ↦ b = false ∨ GoodRun O (prog := prog) (input := input) bytecode pd h) εmsg 0 0 :=
+  Spec.congr (leanVmProgramG_eq bytecode pd) <|
   (Spec.atRoot ((veSpec O F moves_computedBytecodeValue bytecode).bind' fun d ↦
     Spec.ret (Post := fun r h ↦ GoodAt O prog input r.2.1 r.2.2 (commits h)) (T := 0)
       (true, d)) |>.bind' fun r ↦
@@ -758,7 +759,7 @@ def GoodRun (bytecode : List K) (pd : Digest256) (h : List Ev) : Prop :=
         simp only [VerifierProgram.bind_eq] at h2
         rw [h2] at hd
         obtain rfl := (VerifierProgram.ret.inj (Option.some.inj hd))
-        exact hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).congr (leanVmProgramG_eq bytecode pd)
+        exact hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
 
 theorem verifyExecutionClaimsG_ne_ret (bytecode : List K) (pd : Digest256)
     (d : (Verifier.Layout × ℕ) × Whir.Sound.WhirTrace) :

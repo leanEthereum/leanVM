@@ -95,8 +95,8 @@ def countCols : Fin 6 → List ℕ
 
 /-- What the kernel decides of opcode table `t`: its constraints and its messages have degree at
 most two, its messages read within its width, it has no more count columns than push flushes and
-a push flush if it has a constraint, its flushes are the verifier's in canonical form, and its
-count columns are `countCols t`. -/
+a push flush if it has a constraint, its flushes are the verifier's in canonical form, its count
+columns are `countCols t`, and every read count is a column. -/
 def OpcodeOk (t : Fin 6) : Prop :=
   (∀ e ∈ (opcodeComponent t).rowOperations.constraints, e.degreeBound ≤ 2) ∧
   (∀ i ∈ (opcodeComponent t).rowOperations.interactions, ∀ e ∈ i.msg.toList,
@@ -106,7 +106,8 @@ def OpcodeOk (t : Fin 6) : Prop :=
   (0 < (opcodeTable t).constraints.length →
     0 < ((opcodeTable t).flushes.filter fun f ↦ decide (sideOf f.1 = Side.push)).length) ∧
   refNF t .push = clNF t .push ∧ refNF t .pull = clNF t .pull ∧
-  (opcodeTable t).count.map (·.val) = countCols t
+  (opcodeTable t).count.map (·.val) = countCols t ∧
+  CountsAreVariables (opcodeComponent t) counted
 
 instance : DecidablePred OpcodeOk := fun t ↦ by unfold OpcodeOk; infer_instance
 
