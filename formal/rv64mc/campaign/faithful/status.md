@@ -29,12 +29,12 @@ One row per template `main` reaches, and `_start`: 137 rows, every function of `
 | `Verifier.Transcript.Transcript.GrindCheck` | T | 2 | 88 | 0 | none | `GrindCheckC` (`Shared/Contracts/Transcript`) | closed | `Transcript.GrindCheck.grindCheck_image` | env (`KeccakFData`, stack limit 8-aligned; `928 ≤ need`) | `2aa008d5b4` |
 | `Verifier.Transcript.Transcript.NextScalar` | T | 2 | 74 | 0 | none | `NextScalarC` (`Shared/Contracts/Transcript`) | closed | `Transcript.NextScalar.nextScalar_image` | env (`KeccakFData`, stack limit 8-aligned; `928 ≤ need`) | `2aa008d5b4` |
 | `Verifier.Transcript.Transcript.Sample` | T | 2 | 19 | 0 | none | `SampleC` (`Shared/Contracts/Transcript`) | closed | `Transcript.Sample.sample_image` | env (`KeccakFData`, stack limit 8-aligned; `896 ≤ need`) | `f0428e0257` |
-| `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none | `Frobenius8C` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
-| `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc | `BoxNewUninitC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
-| `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc | `CloneEC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
-| `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc | `FromElemEC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Verifier.RingSwitch.Frobenius8` | T | 3 | 123 | 1 | none | `Frobenius8C` (`Shared/Contracts/VecRuntime`) | closed | `RingSwitch.Frobenius8.total_image` | env (`hd`: `0xaaaaaaaaaaaaaaaa` at `0xa00003e0` in `env.data`, as `EPow`; every `need`) | `a7c688815f` |
+| `Alloc.Boxed.BoxNewUninit` | T | 3 | 24 | 0 | alloc | `BoxNewUninitC` (`Shared/Contracts/VecRuntime`) | closed | `Runtime.BoxNewUninit.total_image` | env (`hae`; generated need) | `6d5e544dc3` |
+| `Alloc.Vec.VecE.AsClone.Clone` | T | 3 | 43 | 0 | alloc | `CloneEC` (`Shared/Contracts/VecRuntime`) | closed | `Runtime.CloneE.total_image` | env (`hae`; generated need) | `6c0b3e21c4` |
+| `Alloc.Vec.SpecFromElem.E.AsSpecFromElem.FromElemGlobal` | T | 3 | 67 | 1 | alloc | `FromElemEC` (`Shared/Contracts/VecRuntime`) | closed | `Runtime.FromElemE.total_image` | env (`hae`; generated need) | `a17de1b6e6` |
 | `Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal` | T | 3 | 86 | 3 | alloc | `FromElemOptEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.FromElemOpt.total_image` | env (`isize::MAX / 24` word in `env.data`) | `e82ea37841` |
-| `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume | `RingWeightDropC` (`Shared/Contracts/VecRuntime`) | fuzzed |  |  |  |
+| `Core.Ptr.DropGlueRingWeight` | T | 3 | 34 | 0 | consume | `RingWeightDropC` (`Shared/Contracts/VecRuntime`) | closed | `Runtime.DropGlueRingWeight.total_image` | env (`hae`; generated need) | `5667440196` |
 | `Verifier.Transcript.Transcript.Merkle` | T | 3 | 376 | 9 | alloc | `MerkleC` (`Shared/Contracts/Merkle`) | closed | `Transcript.Merkle.total_image` | env (`hae`, de Bruijn words `hdmul`, `hdtab`, `KeccakFData`, stack limit 8-aligned; generated need) | `cda3d486ec` (parts from `f0a8c19a52`) |
 | `Alloc.Slice.SliceRefSliceE.AsConcatE.Concat` | T | 3 | 97 | 4 | alloc | `ConcatSliceEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatSlice.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |
 | `Alloc.Slice.SliceVecE.AsConcatE.Concat` | T | 3 | 112 | 3 | alloc | `ConcatVecEC` (`Shared/Contracts/Runtime`) | closed | `Runtime.ConcatVec.total_image` | env (`hae`; `320 ≤ need`) | `e5b7895293` |

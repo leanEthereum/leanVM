@@ -310,6 +310,14 @@ From `campaign/faithful/contract-fuzz` (`ELF=../../../out/genF.elf`, `W` the 36 
 
 **Evidence.** `lean-slot.sh --timeout 2400 lake build Rv64mcFaithful.ProofF.Transcript.MerkleImage` (the lead's run): `Build completed successfully (6038 jobs)`, rc 0; no `sorry` in the modules. Pins on `Merkle.total` and `Merkle.total_image`: `[propext, Classical.choice, Quot.sound]`. Raises, measured (`#count_heartbeats in`, `Elab.async false`): `leaf_nil` 441,759 (660000), `leaf_hash` 324,005 (500000), `sib_bytes` 194,313 (300000), `sib_left` 180,285 (280000), `sib_tail` 162,713 (250000), `sib_right` 151,998 (240000); everything else under the default.
 
+## The five VecRuntime contracts at the image (wave T4)
+
+**What.** One worker, smallest first, each in its own directory with `total` and `total_image` and the pins: `BoxNewUninitC` (`Runtime/BoxNewUninit/`, `6d5e544dc3`), `RingWeightDropC` (`Runtime/DropGlueRingWeight/`, `5667440196`; the template equals `DropGlueClaim`'s up to label 29, so it reuses that proof's helpers), `CloneEC` (`Runtime/CloneE/`, `6c0b3e21c4`; at `n = 0` the code allocates `alignSize 0` and copies nothing, which the contract allows), `FromElemEC` (`Runtime/FromElemE/`, `a17de1b6e6`; one executor pass `through [76]` to the last element at label 52, then `tailT`; reuses `FromElemOpt`'s `Kept`, `keptOf`, `slotW`; `capacity_overflow` excluded by `ovf_big` against `Pre`), `Frobenius8C` (`RingSwitch/Frobenius8/`, `a7c688815f`; the inlined `E::square` loop under `Total.loop`, closed by `eSquare_fst`/`eSquare_snd`). Each `total_image` takes only `hae` and the need bound; `Frobenius8`'s takes the data word `0xaaaaaaaaaaaaaaaa` at `0xa00003e0` (as `EPow.total_image`) and holds for every `need`.
+
+**Claims.** No contract found false. Rule 18: error-side facts (`AffErr`, `galloc_none_not_room`) only in the stop branches.
+
+**Evidence.** The lead's build: `lean-slot.sh --timeout 3000 lake build` of the five `*Image` modules: `Build completed successfully (5842 jobs)`, rc 0; no `sorry`. Pins on every `total` and `total_image`: `[propext, Classical.choice, Quot.sound]`. Heartbeats (each commit body, `count_heartbeats`): `FromElemE.run` 287,545, raised to 450000 with a reason comment; `CloneE.run` 183,947, `FromElemE.tailT` 155,424, `BoxNewUninit.run` 120,267, `DropGlueRingWeight` 93,959, `Frobenius8.loop` 7,657, all under the default.
+
 ## Not done / open
 
 - **`next_scalars`**: done, at the image (see "next_scalars at the image" above).
@@ -318,4 +326,3 @@ From `campaign/faithful/contract-fuzz` (`ELF=../../../out/genF.elf`, `W` the 36 
 - **Paused** (user, 2026-12-03): no build was run after the pause; every committed Lean module under `Rv64mcFaithful/` has its `.olean` newer than its source.
 - **`GrindCheckC`'s Err word**: done in round 2 (below).
 - **`Transcript::sumcheck`** (`SumcheckC`, `Shared/Contracts/Sumcheck.lean`, frozen; 542 instructions, `status.md` row `Verifier.Transcript.Sumcheck`): not started, after the merkle cuts. High value: open hypothesis of K's (`Open`, `VerifyLayer`), B's (`vbb`, `table_sumcheck`) and W's (`VSO`) image theorems. Needs a map and frozen cuts first (over 500 instructions), and the shared Err-arm discriminant conjunct (W's, name pending), as `MerkleC` does.
-- **In progress:** the five VecRuntime contracts' proofs (`BoxNewUninitC`, `CloneEC`, `FromElemEC`, `RingWeightDropC`, `Frobenius8C`), one worker, smallest first.
