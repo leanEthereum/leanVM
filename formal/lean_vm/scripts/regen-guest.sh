@@ -331,7 +331,7 @@ done
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
-after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(core_ir)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
@@ -345,7 +345,7 @@ after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
 after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
-after_walk_known=(whir_mat_plan cert_run) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
+after_walk_known=(whir_mat_plan cert) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
 after_decoder=(cert tables)
