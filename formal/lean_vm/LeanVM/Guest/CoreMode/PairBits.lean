@@ -47,6 +47,13 @@ theorem pairOk_of_B {X : AlignCtx} {H : HCert} {O S : Trie Unit} {Ol Sl : List �
   rw [pairOk, PairCtx.seq_eq, PairCtx.ofH, hO, hS, bitsT_offsT hkO, bitsT_offsT hkS]
   exact h
 
+/-- `pairOk_of_B` of a compiled function's code, read from its chunks by the recursors (`Core.flatR`), where
+`CompiledFunction.code` flattens them through `List.append`'s structural recursion at each instruction. -/
+theorem pairOk_of_BC {X : AlignCtx} {H : HCert} {O S : Trie Unit} {Ol Sl : List ℕ} {body : List Stmt}
+    {c : CompiledFunction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hO : O = offsT Ol) (hS : S = offsT Sl)
+    (h : pairOkB X H Ol Sl body (flatR c.chunks) d = true) : pairOk X H O S body c.code d = true :=
+  pairOk_of_B hO hS (by rwa [flatR_eq] at h)
+
 end
 
 end LeanVM.Guest.CoreMode

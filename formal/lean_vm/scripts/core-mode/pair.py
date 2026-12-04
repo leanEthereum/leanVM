@@ -365,7 +365,7 @@ def render_pack(pack, fs):
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
-                   f'advice = true :=\n  CoreMode.pairOk_of_B rfl rfl (by decide +kernel)\n' for f in fs)
+                   f'advice = true :=\n  CoreMode.pairOk_of_BC rfl rfl (by decide +kernel)\n' for f in fs)
     return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
