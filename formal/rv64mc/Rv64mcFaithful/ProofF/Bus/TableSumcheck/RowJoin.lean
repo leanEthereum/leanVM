@@ -465,7 +465,7 @@ theorem rows_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     (h0 : tables.length = 0 → ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x22 = r .x22 →
       r' .x13 = 0#64 → At p i Q ret top rest 2740 r' M5)
     (hz : ∀ (rp : Word) r' M', 0 < tables.length → min tables.length heights.length = 0 →
-      r' .x2 = top + 18446744073709551040#64 → r' .x26 = rp →
+      r' .x2 = top + 18446744073709551040#64 → r' .x26 = rp → r' .x11 = 0#64 →
       HJ env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5 tables.length heights.length rp M' →
       At p i Q ret top rest 2334 r' M')
     (herr : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
@@ -506,7 +506,7 @@ theorem rows_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
   intro rp r' M' hT0 e2 rp8 rpb rpt e26 e21 mT mrp m0 mZ hM' hkeep
   have hJ : HJ env (TrOut regs m) live (wb :: lv3) τ1 top ret regs m M5 tables.length heights.length rp M' :=
     ⟨rp8, rpb, rpt, mT, mrp, m0, mZ, hM', hkeep⟩
-  refine ⟨fun hz0 => hz rp r' M' hT0 hz0 e2 e26 hJ, fun hm0 e8 e23 e24 e22 mTW => ?_⟩
+  refine ⟨fun hz0 e11 => hz rp r' M' hT0 hz0 e2 e26 e11 hJ, fun hm0 e8 e23 e24 e22 mTW => ?_⟩
   -- the transcript and the point at the loop's entry
   have hTn := hT5.nowrap
   have hTp : ∀ x : Word, (trAddr regs m).toNat ≤ x.toNat →

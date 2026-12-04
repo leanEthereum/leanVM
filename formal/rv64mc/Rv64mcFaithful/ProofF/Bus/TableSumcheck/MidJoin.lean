@@ -150,9 +150,10 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
         (collectP (tables.zip heights)[k].1.width) ∨ nextScalarsFail (tables.zip heights)[k].1.width t') →
       rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
     (hz : ∀ (rp : Word) r' M', 0 < tables.length → min tables.length heights.length = 0 →
-      r' .x2 = top + 18446744073709551040#64 → r' .x26 = rp →
+      r' .x2 = top + 18446744073709551040#64 → r' .x26 = rp → r' .x11 = 0#64 →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
         (τ2 + alignSize (16 * tables.length)) top ret regs m M5 tables.length heights.length rp M' →
+      TranscriptAtH env M5 (trAddr regs m) t₁ bs → proofAddr M5 (trAddr regs m) = proofAddr m (trAddr regs m) →
       At p i Q ret top rest 2334 r' M')
     (herr : ∀ (rp : Word) (M0 : MachineState), 0 < min tables.length heights.length →
       HJ env (TrOut regs m) live (⟨wp.toNat, alignSize (16 * tables.length)⟩ :: lv3)
@@ -303,7 +304,8 @@ theorem mid_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
   have hzn : ∀ h ∈ heights, h ≤ ch.reverse.length := fun h hh => hlen ▸ le_maxHeight hh
   exact rows_join hp hL hae hDA5 hDA6 hF hH hMC hNS hroomM hroomN h16 hx2 hOs hOf hpre hT hU hKh hAh hKt hRt hop
     hAt hTr h32 hAs hTW hM5 hl3 m40' m30' mn' mP' m98' m88' (by omega) hzn hpp' hpt hT5 hq5 e2 e22 hstopR hstopA
-    hstopN (fun h _ _ _ _ => absurd h (by omega)) hz herr hdone
+    hstopN (fun h _ _ _ _ => absurd h (by omega))
+    (fun rp r' M' a b c d e f => hz rp r' M' a b c d e f hT5 hq5) herr hdone
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.mid_join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

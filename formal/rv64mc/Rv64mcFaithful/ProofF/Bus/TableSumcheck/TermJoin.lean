@@ -248,12 +248,52 @@ abbrev tfj (L : Link) (regs : Reg → Word) (m M' : MachineState) (tables : List
 
 variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
+/-- **`term_tail`'s stops and exits** at the rows' exit `M'`, for the loop's data `tfj` with the forms' blocks
+`bss`: the constraints' and the values' allocations, a form's and the values' `dot` failures; `Ok` and
+`Err(TableSumcheckTerminal)` at the epilogue. -/
+def TmK (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (Q : State rvIsa → Prop) (ret top : Word)
+    (rest : List Frame) (live : List Hole) (regs : Reg → Word) (m M' : MachineState)
+    (tables : List Model.TableRust) (rows : List (List E × List E)) (busForms : List (List Form))
+    (ws cps fps : List E) (wp rp : Word) (lv' : List Hole) (τ' : Nat) (t' : Model.TState) (cl : Word × Word)
+    (bss : Nat → List (List Hole)) : Prop :=
+  let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
+  (∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
+    (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
+      (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
+    rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc
+    (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
+    rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+    (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
+    rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+  ∧ (∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
+    Model.dotRust c.fps (vals c k hk) = none →
+    rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
+  ∧ (t'.checked = false ∨ Model.limbs (tacc c c.X.length).1 = cl → ∀ r' M'',
+    r' .x2 = top + 18446744073709551040#64 →
+    Mx env (TableSumcheckOut regs m) live (ers (M'.getMem (top + 18446744073709551064#64)) (ptBlk top M')
+      (ers (M'.getMem (top + 18446744073709551104#64))
+        (wtBlk top M' (BitVec.ofNat 64 (16 * tables.length))) lv'))
+      (ttau c c.X.length) top ret regs m M'' →
+    M''.getMem (regs .x10) = M'.getMem (top + 18446744073709551488#64) →
+    M''.getMem (regs .x10 + 8#64) = M'.getMem (top + 18446744073709551496#64) →
+    M''.getMem (regs .x10 + 16#64) = M'.getMem (top + 18446744073709551504#64) →
+    At p i Q ret top rest 3042 r' M'')
+  ∧ (t'.checked = true → Model.limbs (tacc c c.X.length).1 ≠ cl → ∀ r' M'',
+    r' .x2 = top + 18446744073709551040#64 →
+    Mx env (TableSumcheckOut regs m) live (tailLv top M' rp (BitVec.ofNat 64 (16 * tables.length))
+      ((dAll M' (rp + 32#64) rows.length).foldl List.erase lv'))
+      (ttau c c.X.length) top ret regs m M'' →
+    M''.getMem (regs .x10) = 18446744073709551615#64 → M''.getMem (regs .x10 + 8#64) = 14#64 →
+    At p i Q ret top rest 3042 r' M'')
+
 set_option maxHeartbeats 1000000 in -- `tmh_mk`, the drop facts, `TailB` and the slot, then `term_tail`
 /-- **From the rows' exit to the epilogue** (label 1167): `term_tail` for the loop's data `tf0` (`tmh_mk`), the
 drop's facts for the rows at `rp` (`drop_facts`), the tail's blocks (`tailB_mk`) and the slot (`tslot_mk`), from the
 entry's `Pre` facts and at the rows' exit `M'` the frame's words, the weights `ws`, the rows (`RowsOk`) and their
-blocks `ebs` new over the rows' buffer, the weights' and `lv3`. The stops and the exits are `term_tail`'s, for each
-choice of the forms' blocks `bss`. -/
+blocks `ebs` new over the rows' buffer, the weights' and `lv3`. The stops and the exits are `term_tail`'s (`TmK`), for
+each choice of the forms' blocks `bss`. -/
 theorem tm_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = AllocEnv.image)
     (hDA7 : L.d_ALLOCATOR_7.addr = 0xa0002008#64) (hDA8 : L.d_ALLOCATOR_8.addr = 0xa0002008#64)
     (hDA9 : L.d_ALLOCATOR_9.addr = 0xa0002008#64) (hDA10 : L.d_ALLOCATOR_10.addr = 0xa0002008#64)
@@ -342,42 +382,8 @@ theorem tm_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (f120 : M'.getMem (top + 18446744073709551496#64) = rp)
     (f200 : M'.getMem (top + 18446744073709551416#64) = BitVec.ofNat 64 rows.length)
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64) (h11 : r .x11 = BitVec.ofNat 64 rows.length)
-    (hstopC : ∀ bss, let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-      ∀ k (hk : k < c.X.length) r M fr st r' m', r' .x10 = 2 →
-      (¬ Room env.alloc (ttau c k) (constraintsP c.X[k].1.1.1 r M) ∨
-        (c.X[k].1.1.1.opcode = 4 ∧ c.X[k].1.1.2.2.length ≤ 13)) →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopA : ∀ bss, let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-      ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 ∧ 0 < c.X[k].1.2.length ∧ ¬ Room env.alloc
-      (ttau c k + (if c.X[k].1.1.1.opcode = 4 then alignSize 32 else 0)) (alignSize (16 * c.X[k].1.2.length)) →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopE : ∀ bss, let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-      ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
-      (∃ j, ∃ hj : j < c.X[k].1.2.length, FormFail c.X[k].1.2[j] c.X[k].1.1.2.2) →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hstopD : ∀ bss, let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-      ∀ k (hk : k < c.X.length) fr st r' m', r' .x10 = 2 →
-      Model.dotRust c.fps (vals c k hk) = none →
-      rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ → Q ⟨fr :: st, r', m'⟩)
-    (hok : ∀ bss, let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-      t'.checked = false ∨ Model.limbs (tacc c c.X.length).1 = cl → ∀ r' M'',
-      r' .x2 = top + 18446744073709551040#64 →
-      Mx env (TableSumcheckOut regs m) live (ers (M'.getMem (top + 18446744073709551064#64)) (ptBlk top M')
-        (ers (M'.getMem (top + 18446744073709551104#64))
-          (wtBlk top M' (BitVec.ofNat 64 (16 * tables.length))) lv'))
-        (ttau c c.X.length) top ret regs m M'' →
-      M''.getMem (regs .x10) = M'.getMem (top + 18446744073709551488#64) →
-      M''.getMem (regs .x10 + 8#64) = M'.getMem (top + 18446744073709551496#64) →
-      M''.getMem (regs .x10 + 16#64) = M'.getMem (top + 18446744073709551504#64) →
-      At p i Q ret top rest 3042 r' M'')
-    (herr : ∀ bss, let c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss
-      t'.checked = true → Model.limbs (tacc c c.X.length).1 ≠ cl → ∀ r' M'',
-      r' .x2 = top + 18446744073709551040#64 →
-      Mx env (TableSumcheckOut regs m) live (tailLv top M' rp (BitVec.ofNat 64 (16 * tables.length))
-        ((dAll M' (rp + 32#64) rows.length).foldl List.erase lv'))
-        (ttau c c.X.length) top ret regs m M'' →
-      M''.getMem (regs .x10) = 18446744073709551615#64 → M''.getMem (regs .x10 + 8#64) = 14#64 →
-      At p i Q ret top rest 3042 r' M'') :
+    (hK : ∀ bss, TmK env p i L Q ret top rest live regs m M' tables rows busForms ws cps fps wp rp lv' τ' t' cl
+      bss) :
     At p i Q ret top rest 2334 r M' := by
   have hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat := by omega
   have hW := hM'.2.2.2.2.1
@@ -445,14 +451,15 @@ theorem tm_join (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     rw [hM'.up hx2 (by omega) (by omega) fun h => ?_, trAddr, arg, hx2]
     simp only [TrOut, Apart, GenF.Layouts.Transcript.byteSize] at h hAs; omega
   have hF64 : busForms.length < 2 ^ 64 := by simp only [GenF.Layouts.Vec.byteSize] at hTf; omega
+  obtain ⟨hstopC, hstopA, hstopE, hstopD, hok, herr⟩ := hK bss
   refine term_tail (c := tfj L regs m M' tables rows busForms ws cps fps wp rp lv' τ' top bss)
     (Out := TableSumcheckOut regs m) (mR := rows.length) (F := busForms.length) (T := tables.length) (R := rp)
     (ck := t'.checked) (n := rows.length) (cl := cl) (sl := regs .x10) hp hL hae hDA7 hDA8 hDA9 hDA10 hDA11 hDA12
     hDA13 hDA14 hDA8a hDA8b hF hH hC hD hDe hE hCl hroomC hroomD hroomDe hroomE hroomCl hc hx2
     (hM'.mono fun _ h => .inr h) (by omega) hF64 (by omega) h2 h11 m258 (hW.stackObj (by omega) (by omega))
-    hTs.checked wck f528 (f576.trans hx16) f120 ?_ ?_ rfl (hstopC bss) (hstopA bss) (hstopE bss) (hstopD bss) f536
+    hTs.checked wck f528 (f576.trans hx16) f120 ?_ ?_ rfl hstopC hstopA hstopE hstopD f536
     hS (by omega) f200 hov ha8 ha32 hw (by rw [eD]; exact hDd) (by rw [eD]; exact hDl) (by rw [eD]; exact hrw) hsr
-    hro f560 f568 (by rw [eD]; exact hB) (hok bss) (herr bss)
+    hro f560 f568 (by rw [eD]; exact hB) hok herr
   · show (((tables.zip rows).zip busForms).zip ws).length = _
     simp only [List.length_zip, hwl]; omega
   · show zM L top rp (min (min (min tables.length rows.length) busForms.length) ws.length) M' = _

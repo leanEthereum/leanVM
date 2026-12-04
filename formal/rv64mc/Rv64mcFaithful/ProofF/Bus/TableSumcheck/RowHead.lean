@@ -129,7 +129,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       Mx env Out live (⟨rp.toNat, alignSize (48 * T)⟩ :: lv) (τ' + alignSize (48 * T)) top ret regs m M' →
       (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 200 ≤ y.toNat ∧
         y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y) →
-      (min T h = 0 → At p i Q ret top rest 2334 r' M') ∧
+      (min T h = 0 → r' .x11 = 0#64 → At p i Q ret top rest 2334 r' M') ∧
       (0 < min T h → r' .x8 = 0#64 → r' .x23 = 0#64 →
         r' .x24 = M.getMem (top + 18446744073709551176#64) + 72#64 →
         r' .x22 = L.d_ALLOCATOR_6.hi + L.d_ALLOCATOR_6.lo →
@@ -262,7 +262,7 @@ theorem rw_head (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         (m1.getMem (L.d_ALLOCATOR_5.hi + L.d_ALLOCATOR_5.lo) + m1.getMem (top + 18446744073709551464#64))) _
       (List.mem_cons_self ..)
     refine (hk (m1.getMem (top + 18446744073709551448#64)) _ _ hT0 rfl ?_ ?_ ?_ rfl rfl ?_ ?_ ?_ ?_ ?_ ?_).1
-      (by rw [hk']; exact (ofNat_eq0 hh).1 hc)
+      (by rw [hk']; exact (ofNat_eq0 hh).1 hc) hc
     · rw [hq]; exact hN.al8
     · rw [hq]; exact hN.lo
     · rw [hq]; exact hN.hi
