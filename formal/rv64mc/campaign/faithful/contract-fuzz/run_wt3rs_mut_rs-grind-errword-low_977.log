@@ -1,0 +1,75 @@
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 12
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 14
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 20
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 4
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 11
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 3
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 3
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 11
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 3
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 1
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 2
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 13
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 4
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 3
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 2
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 4
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 3
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 2
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 15
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 13
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 20
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 19
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 4
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 5
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 13
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 4
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 8
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 13
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 2
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 2
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 1
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 4
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 3
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 2: not below errVariants err ns 0
+FAIL rand cut rs-grind: GrindAt: Err word 3: not below errVariants err ns 23
+Traceback (most recent call last):
+  File "/home/devops/leanEthereum/leanVM-t7/formal/rv64mc/campaign/faithful/contract-fuzz/wt3_ringswitch.py", line 398, in <module>
+    if MODE == 'rand': case(False)
+                       ^^^^^^^^^^^
+  File "/home/devops/leanEthereum/leanVM-t7/formal/rv64mc/campaign/faithful/contract-fuzz/wt3_ringswitch.py", line 284, in case
+    if not put_transcript(tr, q, kind):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/devops/leanEthereum/leanVM-t7/formal/rv64mc/campaign/faithful/contract-fuzz/wt3_ringswitch.py", line 220, in put_transcript
+    if t2.grind_ref(E, tt, 13) == 'ok': return True
+       ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/devops/leanEthereum/leanVM-t7/formal/rv64mc/campaign/faithful/contract-fuzz/contracts/t2.py", line 249, in grind_ref
+    absorb(s, v, 4)
+  File "/home/devops/leanEthereum/leanVM-t7/formal/rv64mc/campaign/faithful/contract-fuzz/contracts/t2.py", line 62, in absorb
+    s['pending'][s['n']] = (v[0], v[1], tag)
+    ~~~~~~~~~~~~^^^^^^^^
+IndexError: list assignment index out of range
+rc=1

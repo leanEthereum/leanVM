@@ -11,11 +11,12 @@
 # where the `Pre` holds: the stop exactly where the reference panics or without `Room` for `ringSwitchP |s|`
 # (`a0 = 2`), else the return and the post (the slot's tag; the target, the `RingWeight`'s point the entry's header
 # and elements, its coefficients `(64, kb, 64)` and the Model's; the transcript at the Model's state, its proof
-# where it was); the hole list after the call (`Ok`: the entry's less `kb`, which ends by `tau + ringSwitchD`; `Err`:
-# the entry's plus the point's block); every doubleword written in the stack, `Out`, the allocator's static or the
-# heap outside the blocks in use not owned; the ABI's registers; `GrindAt`'s `x10` at label 23. Where the `Pre`
-# fails, the outcome is tabulated (`excluded ...`). MUT=1 switches on `rs-post-target`, `rs-stop-nofail` and
-# `rs-grind-err` (the last checked here at label 23); any other MUT is a comma-separated list of mutation names.
+# where it was; on `Err` the niche and `ErrWordOk` at `slot`, `t3rs.err_word`); the hole list after the call (`Ok`:
+# the entry's less `kb`, which ends by `tau + ringSwitchD`; `Err`: the entry's plus the point's block); every
+# doubleword written in the stack, `Out`, the allocator's static or the heap outside the blocks in use not owned; the
+# ABI's registers; `GrindAt`'s `x10` at label 23. Where the `Pre` fails, the outcome is tabulated (`excluded ...`).
+# MUT=1 switches on `rs-post-target`, `rs-stop-nofail` and `rs-grind-err` (the last checked here at label 23); any
+# other MUT is a comma-separated list of mutation names.
 #
 # Where the `Pre` holds, every cut predicate of `t3rs.CUTS` is checked at its label as `capture.py --cut` does, through
 # a shim (`Shim`: the registers, memory, the blocks in use tracked at each allocator entry and return, the top of the
@@ -363,6 +364,8 @@ def case(room_mode, cuts_mode=False):
         fail('frame', w); return
     if want == 'err':
         if t_ != M64: fail('Ok where the Model fails'); return
+        w = t3rs.err_word(E.peek(slot), 'rs-errword-low')
+        if w: fail(w); return
         if free_set() != merged(free0 + ([(pbuf, pbuf + align_size(16 * cap))] if cap else [])):
             fail('Err: the hole list', 'cap %d pbuf %x kind %s' % (cap, pbuf, kind),
                  [(hex(a), hex(b)) for a, b in free0][:6], [(hex(a), hex(b)) for a, b in free_set()][:6],
