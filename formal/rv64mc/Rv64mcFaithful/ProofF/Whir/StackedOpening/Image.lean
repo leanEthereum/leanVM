@@ -3,9 +3,9 @@
 
   **`verify_stacked_opening` at the faithful image**: its function in `liftProg GenF.fns` is the template at the
   image's link (`tmpl_eq`, `wf`), so `total` applies with every part proved and every callee at the image, at the
-  frame's need `n = 2432 - 0x380`. Four callees of track W are not closed yet; their contracts are hypotheses at
-  their generated needs, and drop as each closes: `read_ood` (`ReadOodC`), `novel_eval` (`NovelEvalC`), closure 1
-  (`Closure1C`) and `GluedWeight::evaluate` (`GluedEvalC`).
+  frame's need `n = 2432 - 0x380`. Three callees of track W are not closed yet, nor is `RingWeight::evaluate`
+  (`RingEvalC`), which closure 1's image takes; their contracts are hypotheses at their generated needs, and drop as
+  each closes: `read_ood` (`ReadOodC`), `novel_eval` (`NovelEvalC`) and `GluedWeight::evaluate` (`GluedEvalC`).
 
   ## Main results
 
@@ -26,6 +26,7 @@ import Rv64mcFaithful.ProofF.Whir.StackedOpening.PA16d
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.PA17f
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.PA19b
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.PDrops
+import Rv64mcFaithful.ProofF.Whir.Closure1.Image
 import Rv64mcFaithful.ProofF.Whir.DeriveConfigImage
 import Rv64mcFaithful.ProofF.Whir.SubspaceRootsImage
 import Rv64mcFaithful.ProofF.Whir.SubspaceAtImage
@@ -57,8 +58,8 @@ open Rv64mc.ProofF.Shared (KeccakFData ReadOodC)
 
 /-- **`verify_stacked_opening` of the faithful image meets `VsoC`**, on the image's allocator, from `keccak_f`'s
 tables, the class mask, the de Bruijn multiplier and both tables, `WHIR_QUERIES` and the `Option` niche word in the
-static data and an 8-aligned stack limit, and from the four callee contracts not closed yet, at every stack need
-from the generated `2432`. -/
+static data and an 8-aligned stack limit, and from the track W contracts not closed yet (three callees' and closure
+1's `RingEvalC`), at every stack need from the generated `2432`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)
     (hsl : env.stackLimit.toNat % 8 = 0) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hmul : (0xa00003d0#64, 0x0218a392cd3d5dbf#64) ∈ env.data)
@@ -67,8 +68,8 @@ theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : Kec
     (hcfg : ∀ q ∈ DeriveConfig.data, q ∈ env.data) (hnich : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data)
     (hOod : ReadOodC env (liftProg GenF.fns) GenF.Idx.Verifier.ReadOod GenF.Needs.Verifier.ReadOod)
     (hNv : NovelEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.Whir.NovelEval GenF.Needs.Verifier.Whir.NovelEval)
-    (hC1 : Closure1C env (liftProg GenF.fns) GenF.Idx.Verifier.VerifyStackedOpening.Closure1
-      GenF.Needs.Verifier.VerifyStackedOpening.Closure1)
+    (hRW : RingEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.RingSwitch.RingWeight.Evaluate
+      GenF.Needs.Verifier.RingSwitch.RingWeight.Evaluate)
     (hGl : GluedEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.Whir.GluedWeight.Evaluate
       GenF.Needs.Verifier.Whir.GluedWeight.Evaluate)
     {need : Nat} (hn : GenF.Needs.Verifier.VerifyStackedOpening ≤ need) :
@@ -98,7 +99,7 @@ theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : Kec
     (Runtime.FromElemOpt.total_image env hae hnich (by decide))
     (Transcript.Sumcheck.total_image hae hdata hsl hd (by decide))
     (Runtime.ConcatSlice.total_image env hae (by decide))
-    (fun a b c live own τ => (hC1 a b c live own τ).mono_need (by decide))
+    (Closure1.total_image hae hd hRW (by decide))
     (fun a b live own τ => (hGl a b live own τ).mono_need (by decide))
     (Field.EMul.total_image env hd (by omega)) (Multilinear.MultilinearEvalE.total_image env hae hd (by omega))
     (Alloc.Halt.capacity_overflow_image env 0) (Runtime.Panics.panicBoundsCheck_image env 0)
