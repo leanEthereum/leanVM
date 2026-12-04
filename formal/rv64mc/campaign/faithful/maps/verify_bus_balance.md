@@ -369,7 +369,7 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 | `Smp k` | 269, 284, 380, 476 (`k = 0, 1, 7, 13`) | interior | 20 | 0, 23, 23, 23; 1, 24, 24, 24 |
 | `Wts` | 534 | interior | 18 | 23, 24 |
 | `Gkr0` | 619 | interior | 22 | 23, 22 |
-| `GInv` | 686 | interior | 29 | 171, 125 |
+| `GInv` | 686 | interior | 30 | 171, 125 |
 | `Sc` | 766 | interior | 33 | 171, 124 |
 | `Ch1` | 851 | interior | 34 | 171, 123 |
 | `Chk` | 937 | interior | 33 | 171, 122 |
@@ -378,7 +378,7 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 | `Ys` | 1843 | interior | 32 | 171, 120 |
 | `MlCall` | 1857, 1903 | auxiliary | 9 | 171 and 342, 120 and 240 |
 | `Vals` | 1946 | interior | 33 | 171, 120 |
-| `GkrOut` | 2071 | interior | 25 | 23, 17 |
+| `GkrOut` | 2071 | interior | 26 | 23, 17 |
 | `ErrOut` | 186 | interior | 10 | 1, 1 |
 | `ErrG` | 2078 | interior | 11 | 0, 7 |
 | `ErrG2` | 2083 | interior | 11 | 0, 16 |

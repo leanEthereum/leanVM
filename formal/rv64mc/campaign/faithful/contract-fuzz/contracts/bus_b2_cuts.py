@@ -630,7 +630,8 @@ def cut_ginv(cap):
         ('layer', x[12] == L), ('values_len', x[11] == 3 and len(lay['values']) == 3),
         ('values', buf_live(cap, x[13], 3, x[10]) and es_at(cap, x[13], lay['values'])),
         ('point_len', x[8] == len(lay['point'])),
-        ('point', buf_live(cap, pp, len(lay['point']), pc) and es_at(cap, pp, lay['point']))] +
+        ('point', buf_live(cap, pp, len(lay['point']), pc) and es_at(cap, pp, lay['point'])),
+        ('point_cap', pc == len(lay['point']) + (1 if cut_mut('ptcap') else 0))] +
         [('perm', perm_ok(cap, s, bl + weights_buf(cap, s) + ebuf(x[13], x[10]) + ebuf(pp, pc))),
          ('allocator', allocator_ok(cap)), ('budget', cap.hi + gkr_p(lay['L'], len(lay['point'])) <= s.tau0 + total),
          ('transcript', tr_at(cap, s, s.ta, lay['t0'])), ('model', True)])
@@ -651,7 +652,7 @@ def cut_gkr_out(cap):
         ('ptrs', (x[20], x[24]) == (w[2], w[4])), ('tr', x[9] == s.ta),
         ('count', (p(s.sp + 0xf0), p(s.sp + 0xe8)) == tuple(s.R.count)),
         ('point_len', x[8] == len(pt)), ('point', buf_live(cap, pp, len(pt), pc) and es_at(cap, pp, pt)),
-        ('values_len', x[11] == 3 and len(tv) == 3),
+        ('point_cap', pc == len(pt) + (1 if cut_mut('ptcap') else 0)), ('values_len', x[11] == 3 and len(tv) == 3),
         ('values', buf_live(cap, x[23], 3, x[18]) and es_at(cap, x[23], tv))] +
         heap_fields(cap, s, bl + weights_buf(cap, s) + ebuf(x[23], x[18]) + ebuf(pp, pc), spent) + [
         ('transcript', tr_at(cap, s, s.ta, s.R.t_gkr)), ('model', True)])
@@ -1889,7 +1890,8 @@ def cut_ok_out(cap):
         ('transcript', tr_at(cap, s, s.ta, s.R.t_out)), ('model', True)])
 
 
-CUT_MUTATIONS = ['cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cut-mlcall', 'cut-mem', 'cut-fin',
+CUT_MUTATIONS = ['cut-ptcap', 'cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cut-mlcall', 'cut-mem',
+                 'cut-fin',
                  'cut-trymap', 'cut-claim', 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw',
                  'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
                  'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',

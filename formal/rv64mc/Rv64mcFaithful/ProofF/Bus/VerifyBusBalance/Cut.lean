@@ -528,10 +528,10 @@ structure GkrConsts : Prop where
   bound : m.getMem (spOf R0 + 0xd8#64) = 0x0555555555555555#64
 
 /-- **`GInv`, label 686**: the loop's head at layer `L > 0` with `vs` (at `x13`, three, capacity `x10`) and
-`pt` (at `sp + 0x120`, capacity `sp + 0xc0`, length `x8`), at `ti`: a head of the Model's loop from `Gkr0`'s. The
-transcript in `x9`; the pull and count pointers at `sp + 0x98`, `sp + 0x90`. Its part's transcript steps use T's
-`TranscriptStep` lemmas (`nextScalar_cursor`, `nextScalar_push`, `TranscriptAtH.sample_take`, `.sample_squeeze`,
-`Model.samples_snoc`; open dependency on T3). -/
+`pt` (at `sp + 0x120`, capacity `sp + 0xc0` equal to its length, also in `x8`), at `ti`: a head of the Model's
+loop from `Gkr0`'s. The transcript in `x9`; the pull and count pointers at `sp + 0x98`, `sp + 0x90`. Its part's
+transcript steps use T's `TranscriptStep` lemmas (`nextScalar_cursor`, `nextScalar_push`,
+`TranscriptAtH.sample_take`, `.sample_squeeze`, `Model.samples_snoc`; open dependency on T3). -/
 structure GInv (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState) (L : Nat) (vs pt : List E)
     (ti : Model.TState) : Prop where
   fr : Fr env live0 R0 m0 regs m
@@ -547,6 +547,7 @@ structure GInv (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState
   point_len : regs .x8 = BitVec.ofNat 64 pt.length
   point : BufLive live (m.getMem (spOf R0 + 0x120#64)) pt.length (m.getMem (spOf R0 + 0xc0#64)).toNat ∧
     EsAt m (m.getMem (spOf R0 + 0x120#64)) pt
+  point_cap : m.getMem (spOf R0 + 0xc0#64) = BitVec.ofNat 64 pt.length
   perm : live.Perm (bL ++ wb ++ eBuf (regs .x13) (regs .x10).toNat ++
     eBuf (m.getMem (spOf R0 + 0x120#64)) (m.getMem (spOf R0 + 0xc0#64)).toNat ++ live0)
   allocator : ∃ τ, HeapPre env.alloc live [] τ m
@@ -556,8 +557,8 @@ structure GInv (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState
     (L, vs, pt, ti) ∈ gkrHeads (busDepth l) [sh, sh, ct] [] tc
 
 /-- **`GkrOut`, label 2071**: the loop done with `vs` (at `x23`, three, capacity `x18`) and `pt` (at
-`sp + 0x120`, capacity `sp + 0xc0`, length `x8`), at `tg`: `Model.gkrLoopRust`'s value. The transcript in `x9`, the
-pull and count pointers in `x20`, `x24`. -/
+`sp + 0x120`, capacity `sp + 0xc0` equal to its length, also in `x8`), at `tg`: `Model.gkrLoopRust`'s value. The
+transcript in `x9`, the pull and count pointers in `x20`, `x24`. -/
 structure GkrOut (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TState) (vs pt : List E)
     (tg : Model.TState) : Prop where
   fr : Fr env live0 R0 m0 regs m
@@ -568,6 +569,7 @@ structure GkrOut (bL wb : List Hole) (w : List E) (b sh ct : E) (tc : Model.TSta
   point_len : regs .x8 = BitVec.ofNat 64 pt.length
   point : BufLive live (m.getMem (spOf R0 + 0x120#64)) pt.length (m.getMem (spOf R0 + 0xc0#64)).toNat ∧
     EsAt m (m.getMem (spOf R0 + 0x120#64)) pt
+  point_cap : m.getMem (spOf R0 + 0xc0#64) = BitVec.ofNat 64 pt.length
   values_len : regs .x11 = 3#64 ∧ vs.length = 3
   values : BufLive live (regs .x23) 3 (regs .x18).toNat ∧ EsAt m (regs .x23) vs
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ eBuf (regs .x23) (regs .x18).toNat ++

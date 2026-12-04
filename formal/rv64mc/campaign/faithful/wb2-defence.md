@@ -156,6 +156,29 @@ What the statement reviews missed (all found while proving, each fixed by a coor
 - The `Err` cuts' payload words. `ErrWordOk` was added to the `Post`, but the cuts at first did not carry the word the parts need to reach it.
 - `ErrCommon.fr`'s `proof` field, unreachable after a transcript callee's `Err` (this section).
 
+### Cut amendment: the GKR point's capacity in `GInv` and `GkrOut`
+
+The capacity class: `Mem` (2121) asks for `sp + 0x2d8 = |pt|`, which the code copies at 2106 from `sp + 0xc0`, the point's capacity word. `GInv` (686) and `GkrOut` (2071) bounded that word only through `BufLive`, so B23 could not give `Mem`. Both now carry `point_cap : m.getMem (spOf R0 + 0xc0#64) = BitVec.ofNat 64 pt.length`, approved by the coordinator. `LSlots` (the layer's interior cuts, Cut.lean:635) carries the same point but is not amended: no part from B10 to B21 reads the word, and no store in 686 to 1986 writes it.
+
+Every hand-over into an amended cut, each from the template's listing (`Lgoto`/`Lcond` targets and fall-throughs):
+
+| into | from | the fact that gives `point_cap` |
+| --- | --- | --- |
+| `GInv` at the first head | B9 (`Vx.ginv_of`, fall-through from 685) | the store of `0` to `sp + 0xc0` at 646, with `pt = []` (the empty `Vec`, pointer 8, no allocation): `ginv_of`'s existing `hc0` |
+| `GInv (L - step)` | B22 (`Lgoto 686` at 2070) | the store at 1987 of the capacity of `point = [y, x].concat()` (1972), which `ConcatVecEC`'s post pins to the result's length (faithful `6c629f80c0`) |
+| `GkrOut` | B22 (`Lcond ... 2071` at 2069, the layers done) | the same store and pin |
+
+No other edge reaches 686 or 2071. The depth-0 path (645 to 2097) skips both and is dead under `VbbPreObligation`'s `0 < busDepth l`, which `ginv_of` already uses. There is no early exit into `GkrOut`.
+
+Among the parts that start at `GInv` (B10 to B21), none produces `GInv` or `GkrOut`. They end at the layer's interior cuts or at `ErrL`, and they read `GInv` through its fields, so the new field breaks none of them. Each layer's `GInv` is built fresh by B22 from the concat.
+
+Evidence:
+
+- Rebuilt every module under `Bus/VerifyBusBalance/` through lean-slot. `lake build` rc 0, 5172 jobs. The only proof change is `ginv_of` passing `hc0`.
+- Twin: `contracts/bus_b2_cuts.py`'s `GInv` and `GkrOut` twins check `point_cap`. The 36 fixtures with one flip each (`run_capture_b2_cuts_9911.log`, 72 runs, 23 calls): `GInv` held 165 times and `GkrOut` 21, with 0 cut failures. The 28 constructed patches (`run_fuzz_b2_cuts_fibonacci.log`) gave 0 failures.
+- Mutation `cut-ptcap` (expect the capacity one more): flagged at every reach (`run_capture_b2_cuts_mutation_cut-ptcap.log`: `GInv` failed 7 times and `GkrOut` once, each on `point_cap`).
+- The bound mode (`--bound`) covers only `table_sumcheck`, so it does not apply to these cuts.
+
 ## Proofs at the image
 
 Every image theorem below carries the axiom pin `propext, Classical.choice, Quot.sound` (`#guard_msgs in #print axioms`), and its module built with rc 0 on the commit named. Heartbeats are measured with `set_option Elab.async false in #count_heartbeats in` on a scratch copy; every executor-run declaration is under 1M.
