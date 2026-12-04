@@ -486,22 +486,32 @@ def body_of(text):
     return outline(core_body(text))
 
 
-def pmap(f, xs):
-    """`scripts/core-mode/pmap.py`'s `pmap`: `[f(x) for x in xs]` in forked worker processes."""
+def _core_mode(name):
+    """`scripts/core-mode/<name>.py`, as the module the core route's scripts import by that name."""
     import importlib.util
     import sys
-    m = sys.modules.get('pmap')
+    m = sys.modules.get(name)
     if m is None:
         spec = importlib.util.spec_from_file_location(
-            'pmap', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode', 'pmap.py'))
+            name, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'core-mode', name + '.py'))
         m = importlib.util.module_from_spec(spec)
+        sys.modules[name] = m
         spec.loader.exec_module(m)
-        sys.modules['pmap'] = m
-    return m.pmap(f, xs)
+    return m
+
+
+def pmap(f, xs):
+    """`scripts/core-mode/pmap.py`'s `pmap`: `[f(x) for x in xs]` in forked worker processes."""
+    return _core_mode('pmap').pmap(f, xs)
 
 
 @functools.cache
 def bundles():
+    """`_bundles`, computed once while its inputs are unchanged (`scripts/core-mode/memo.py`)."""
+    return _core_mode('memo').cached('data.bundles', _bundles)
+
+
+def _bundles():
     """Each compiled function's code, certificate cells, self frame pointer cells and plumbing cells, by stable name,
     each function's in a worker process (`pmap`)."""
     cells_texts = {}
@@ -552,6 +562,11 @@ def _bundle(item):
 
 @functools.cache
 def advice():
+    """`_advice`, computed once while its inputs are unchanged (`scripts/core-mode/memo.py`)."""
+    return _core_mode('memo').cached('data.advice', _advice)
+
+
+def _advice():
     """The advice by function: its index in `Data.adviceFns`, keyed by entry pc, with its hints by pc and the parts
     they are written in (the name and length of each, the name `None` for hints written whole)."""
     t = advice_text()

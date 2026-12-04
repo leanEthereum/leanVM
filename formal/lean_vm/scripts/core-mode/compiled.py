@@ -123,9 +123,10 @@ _CODE = []
 
 
 def code():
-    """`derive(load())`, once."""
+    """`derive(load())`, once, and while its inputs are unchanged (`memo.py`)."""
     if not _CODE:
-        _CODE.append(derive(load()))
+        import memo
+        _CODE.append(memo.cached('compiled.code', lambda: derive(load())))
     return _CODE[0]
 
 
