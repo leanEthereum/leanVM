@@ -1,6 +1,7 @@
 [package]
 name = "proved-sphincs"
-version.workspace = true
+# Internal and never published: its version does not follow the workspace release version.
+version = "0.0.0"
 edition = "2021"
 publish = false
 description = "Internal bridge to the formally verified leanSPHINCS assembly"
