@@ -36,8 +36,9 @@ open LeanVM.Guest.Exec (natSeq PowTree)
 /-- A kind's check of `defItem`, from its fields `T x p r1 c r2 r3 X`. -/
 abbrev DCase := Tabs → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool
 
-/-- **`defItem`'s check of kind `k`**, a base (kind 13, the most frequent after loads) first: each case a closed
-term, so that the dispatch substitutes the kind alone and the case taken then its fields. -/
+/-- **`defItem`'s check of kind `k`**, the kinds tested in the order of their frequency in the guest's items
+(loads, runs, bases first): each case a closed term, so that the dispatch substitutes the kind alone and the
+case taken then its fields. -/
 def defSel (k : ℕ) : DCase :=
   Bool.rec (motive := fun _ => DCase) (
   Bool.rec (motive := fun _ => DCase) (
@@ -63,31 +64,31 @@ def defSel (k : ℕ) : DCase :=
   Bool.rec (motive := fun _ => DCase) (
   Bool.rec (motive := fun _ => DCase)
     (fun T x p r1 c r2 r3 X => Nat.beq k 17 && dSrc T x p r1 c r2 r3 X)
-    (fun T x p r1 c r2 r3 X => !Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X) (Nat.beq k 18))
-    (fun T x p r1 c r2 r3 X => !Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X) (Nat.beq k 27))
-    (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
-    (Nat.beq k 31))
-    dPfr (Nat.beq k 30))
-    dQd (Nat.beq k 29))
+    dJoin (Nat.beq k 16))
     (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 1) (dEqd T x p r1 c r2 r3 X) (dPfd T x p r1 c r2 r3 X))
     (Nat.beq k 28))
-    dQcov (Nat.beq k 26))
-    dPf (Nat.beq k 12))
-    dJoin (Nat.beq k 16))
+    dPfr (Nat.beq k 30))
     dSum (Nat.beq k 25))
     dAdd (Nat.beq k 24))
-    dFac (Nat.beq k 23))
-    dRdef (Nat.beq k 21))
-    dRet (Nat.beq k 20 || Nat.beq k 22))
-    dRun (Nat.beq k 19))
-    dHint (Nat.beq k 15))
     dDiv (Nat.beq k 14))
-    dFact (Nat.beq k 11))
-    dConst (Nat.beq k 10))
+    dRet (Nat.beq k 20 || Nat.beq k 22))
+    dQcov (Nat.beq k 26))
+    dHint (Nat.beq k 15))
     dCopy (Nat.beq k 9))
+    (fun T x p r1 c r2 r3 X => kif (Nat.beq (fld x 301 16) 3) (dApp T x p r1 c r2 r3 X) (dPrep T x p r1 c r2 r3 X))
+    (Nat.beq k 31))
+    dQd (Nat.beq k 29))
+    (fun T x p r1 c r2 r3 X => !Nat.ble 6 (fld x 297 16) || dDead T x p r1 c r2 r3 X) (Nat.beq k 18))
+    (fun T x p r1 c r2 r3 X => !Nat.beq (fld x 297 16) 1 || dEmpty T x p r1 c r2 r3 X) (Nat.beq k 27))
+    dConst (Nat.beq k 10))
+    dPf (Nat.beq k 12))
+    dRdef (Nat.beq k 21))
+    dFact (Nat.beq k 11))
+    dFac (Nat.beq k 23))
     dMul (Nat.beq k 8))
-    dLoad (Nat.beq k 7))
-    dBase (Nat.beq k 13)
+    dBase (Nat.beq k 13))
+    dRun (Nat.beq k 19))
+    dLoad (Nat.beq k 7)
 
 /-- **`defItem`**, its fields `r2`, `r3`, `X` read where a kind reads them. -/
 def defItemK (T : Tabs) (x k p r1 c : ℕ) : Bool :=
@@ -150,9 +151,14 @@ theorem rec_dcase (e t : DCase) (b : Bool) (T : Tabs) (x p r1 c r2 r3 X : ℕ) :
 theorem defItemK_eq : defItemK = defItem := by
   funext T x k p r1 c
   simp only [defItemK, defItem, Exec.natSeq_eq, defSel, rec_dcase]
-  cases h : Nat.beq k 13
-  · rfl
-  · rw [Nat.eq_of_beq_eq_true h]; rfl
+  -- the kinds are distinct, so both chains take the same case: by cases on the kind below `32`, the rest alike
+  match k with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23
+  | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 => rfl
+  | k + 32 =>
+    have ne : ∀ n, k + 32 ≠ n → Nat.beq (k + 32) n = false := fun n hn =>
+      Bool.eq_false_iff.mpr fun h => hn (Nat.eq_of_beq_eq_true h)
+    simp (disch := omega) only [ne, Bool.or_self, Bool.false_and]
 
 theorem itemK_eq : itemK = item := by
   funext T x; simp only [itemK, item, defItemK_eq, witItemK_eq]
@@ -656,8 +662,8 @@ theorem stepK_eq : stepK = step := by
   rfl
 
 /-- A statement other than an atom in `foldK`: `Local.foldS`, then the rest `r` from the triple it returns. -/
-def foldKOther (g : G) (s : Stmt) (r : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS)) (c : Local.Ctx)
-    (p : ℕ) (st : WS) (es : List ℕ) : Option (Local.FoldR WS) :=
+def foldKOther (g : G) (s : Stmt) (r : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS))
+    (c : Local.Ctx) (p : ℕ) (st : WS) (es : List ℕ) : Option (Local.FoldR WS) :=
   Local.bindO (Local.foldS (stepK g) s c p st es) fun t =>
     Prod.rec (motive := fun _ => Option (Local.FoldR WS)) (fun p' t' =>
       Prod.rec (motive := fun _ => Option (Local.FoldR WS)) (fun st' es' => r c p' st' es') t') t
