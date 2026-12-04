@@ -4,8 +4,8 @@ use pcs::whir::ProverData;
 use primitives::field::F128;
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
-use primitives::test_rng::Rng;
 use primitives::transcript::ProverState;
+use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::keccak::{BITS, LANE_BITS, LOCAL_BITS};
 use verifier::{MIN_LOG_INV_RATE, VerifierError, WhirConfig};
 
@@ -52,10 +52,8 @@ fn evaluate(shape: Shape, states: &[Vec<u64>], claim: &Claim) -> F128 {
 
 /// The prover's layers end on a claim the committed inputs satisfy, the first claim's coordinates `zeros` set to zero.
 fn layers_round_trip(n_instances: usize, depth: usize, zeros: &[usize]) {
-    let mut rng = Rng::new(21 + depth as u64);
-    let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances)
-        .map(|_| std::array::from_fn(|_| rng.next_u64()))
-        .collect();
+    let mut rng = StdRng::seed_from_u64(21 + depth as u64);
+    let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances).map(|_| rng.random()).collect();
     let shape = Shape::new(n_instances, depth);
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
     let witness = Witness::generate_over(shape, &inputs, &mut committed);
@@ -207,10 +205,8 @@ fn keccak_check(shape: Shape, at: usize) -> Option<VerifierError> {
 }
 
 fn end_to_end(n_instances: usize, depth: usize) {
-    let mut rng = Rng::new(77);
-    let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances)
-        .map(|_| std::array::from_fn(|_| rng.next_u64()))
-        .collect();
+    let mut rng = StdRng::seed_from_u64(77);
+    let inputs: Vec<[u64; STATE_LANES]> = (0..n_instances).map(|_| rng.random()).collect();
     let shape = Shape::new(n_instances, depth);
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
     Witness::generate_over(shape, &inputs, &mut committed);
@@ -219,7 +215,7 @@ fn end_to_end(n_instances: usize, depth: usize) {
     // whatever sits in them: junk here, and the checks against the commitment below are what
     // say the fold did.
     for word in &mut committed[shape.slots() * shape.n()..] {
-        *word = primitives::field::F64(rng.next_u64());
+        *word = rng.random();
     }
     let proof = prove(shape, &inputs, &committed, F128::ZERO);
     verify(shape, &proof).expect("an honest proof verifies");
@@ -238,15 +234,15 @@ fn end_to_end(n_instances: usize, depth: usize) {
 /// is what lets other columns ride there at all.
 #[test]
 fn spare_slots_must_be_the_committed_ones() {
-    let mut rng = Rng::new(81);
+    let mut rng = StdRng::seed_from_u64(81);
     let (n, depth) = (600, 12);
-    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
     let shape = Shape::new(n, depth);
     let states = shape.slots() * shape.n();
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
     let witness = Witness::generate_over(shape, &inputs, &mut committed[..states]);
     for word in &mut committed[states..] {
-        *word = primitives::field::F64(rng.next_u64());
+        *word = rng.random();
     }
     // One word of the spare slots apart from what the commitment holds.
     let mut folded = committed.clone();
@@ -287,9 +283,9 @@ fn dense(shape: Shape, inputs: &[[u64; STATE_LANES]]) -> Witness {
 /// of them does, whichever variables the boundary between them falls on.
 #[test]
 fn padding_proves_as_the_blocks_it_stands_for() {
-    let mut rng = Rng::new(79);
+    let mut rng = StdRng::seed_from_u64(79);
     for (n, depth) in [(0, 12), (300, 24), (1100, 8), (2600, 12), (4700, 6)] {
-        let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+        let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
         let shape = Shape::new(n, depth);
         let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
         let padded = Witness::generate_over(shape, &inputs, &mut committed);
@@ -310,8 +306,8 @@ fn padding_proves_as_the_blocks_it_stands_for() {
 /// opening.
 #[test]
 fn a_broken_committed_state_is_rejected() {
-    let mut rng = Rng::new(78);
-    let inputs: Vec<[u64; STATE_LANES]> = (0..600).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+    let mut rng = StdRng::seed_from_u64(78);
+    let inputs: Vec<[u64; STATE_LANES]> = (0..600).map(|_| rng.random()).collect();
     let shape = Shape::new(inputs.len(), 6);
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
     Witness::generate_over(shape, &inputs, &mut committed);

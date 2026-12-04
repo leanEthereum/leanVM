@@ -266,16 +266,16 @@ impl BitXorAssign for Mixed4 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn lanes_match_scalar() {
-        let mut rng = Rng::new(23);
+        let mut rng = StdRng::seed_from_u64(23);
         for _ in 0..200 {
-            let (c, d, e) = (rng.ext(), rng.ext(), rng.ext());
-            let mut k: [F64; 4] = std::array::from_fn(|_| F64(rng.ext().c0));
+            let (c, d, e): (F128, F128, F128) = rng.random();
+            let mut k: [F64; 4] = rng.random();
             k[2] = F64(u64::MAX);
-            let l: [F64; 4] = std::array::from_fn(|_| F64(rng.ext().c1));
+            let l: [F64; 4] = rng.random();
             let mut acc = Mixed4::ZERO;
             acc.add(F128x4::splat(c), F64x4::load(&k));
             acc.add(F128x4::splat(d), F64x4::new(k) * F64x4::load(&l));
@@ -287,10 +287,10 @@ mod tests {
 
     #[test]
     fn products_match_scalar() {
-        let mut rng = Rng::new(29);
+        let mut rng = StdRng::seed_from_u64(29);
         for _ in 0..200 {
-            let mut a: [F128; 4] = std::array::from_fn(|_| rng.ext());
-            let b: [F128; 4] = std::array::from_fn(|_| rng.ext());
+            let mut a: [F128; 4] = rng.random();
+            let b: [F128; 4] = rng.random();
             a[1] = F128::new(u64::MAX, u64::MAX);
             a[3] = F128::new(1 << 63, 1 << 63);
             let (va, vb) = (F128x4::load(&a), F128x4::load(&b));
@@ -307,7 +307,7 @@ mod tests {
             assert_eq!((va * vb).to_array(), std::array::from_fn(|i| a[i] * b[i]));
             assert_eq!(va.mul_sum(vb).reduce(), (0..4).map(|i| a[i] * b[i]).sum());
             assert_eq!((va.mul_sum(vb) ^ vb.mul_sum(va)).reduce(), F128::ZERO);
-            let k: [F64; 4] = std::array::from_fn(|_| F64(rng.next_u64()));
+            let k: [F64; 4] = rng.random();
             assert_eq!(F128x4::from(F64x4::new(k)).to_array(), k.map(F128::from));
         }
     }

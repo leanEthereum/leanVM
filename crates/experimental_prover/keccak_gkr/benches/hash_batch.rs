@@ -19,8 +19,8 @@ use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness};
 use primitives::field::F64;
 use primitives::hash::STATE_LANES;
-use primitives::test_rng::Rng;
 use primitives::transcript::ProverState;
+use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 
 #[global_allocator]
@@ -35,8 +35,8 @@ fn main() {
     let log_inv_rate = MIN_LOG_INV_RATE;
     let plan = Plan::from_env();
     let mu = shape.stack_log();
-    let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15 ^ n as u64);
-    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+    let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15 ^ n as u64);
+    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
     let config = verifier::derive_config(mu, log_inv_rate).expect("WHIR configuration");
 
     // Witness, commit, output claim, reduction, opening, whole pass.

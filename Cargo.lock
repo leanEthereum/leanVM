@@ -248,6 +248,7 @@ dependencies = [
  "experimental_primitives",
  "fiat_shamir_prover",
  "isa",
+ "rand",
  "tracing",
  "verifier",
 ]
@@ -345,6 +346,7 @@ dependencies = [
  "experimental_pcs",
  "experimental_primitives",
  "isa",
+ "rand",
  "tracing",
  "verifier",
 ]
@@ -457,6 +459,7 @@ dependencies = [
  "experimental_primitives",
  "fiat_shamir_prover",
  "isa",
+ "rand",
  "tracing",
  "verifier",
 ]
