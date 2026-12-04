@@ -894,7 +894,8 @@ def long_loop(k, j, hp, frame_mod, gl):
             f'(CoreMode.selGo {j} {fn}.params {fn}.body [] {fn}.body || CoreMode.loopBC {fn}) = true :=\n'
             f'  CoreMode.honB_long (j := {j}) (fn := {fn}) (cs := {lst(str(b) for b in rb[1:])}) '
             f'(ss := {lst(str(b) for b in sb[1:])})\n  {chain(rws, FIN)}\n  {chain(sws, FIN)} {DK}\n'
-            f'theorem hon{j}_rest : CoreMode.honRest {j} {fn} = true := by decide +kernel\n')
+            f'theorem hon{j}_rest : CoreMode.honRest {j} {fn} = true :=\n'
+            f'  CoreMode.honRest_of_C (C := Fn.«{k}».cert) Fn.«{k}».tie.2.2.1 {cl} {DK}\n')
     return files, cimps, rimps, thms, hons
 
 

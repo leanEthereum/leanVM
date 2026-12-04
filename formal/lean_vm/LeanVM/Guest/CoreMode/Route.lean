@@ -214,6 +214,20 @@ def honRestAt (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
 /-- `honRestAt` at the certificate's cells. -/
 noncomputable abbrev honRest (j : ℕ) (fn : Fn) : Bool := honRestAt (B2C.cellJ j) (FnV.of j) j fn
 
+/-- `honRestAt` but for its cells' bound, given apart (`honRest_of_C`, `honRest_of_LR`). -/
+def honRestR (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
+  paramsN fn.params 0 && ((List.range fn.params.length).all fun k ↦ Nat.beq (c (V.n k)) (2 + k) && decide (2 + k < D.fs)) &&
+    Nat.blt 0 j
+
+/-- **The rest of a long body's frame check, its cells' bound given** (`locs_all_of_eq`, a long function's packed
+alignment context): no walk of the cells in the check. -/
+theorem honRest_of_C {j : ℕ} {C : Check.Cert} {fn : Fn} (hC : certOf j = C.withPows Data.powTree)
+    (hl : C.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true)
+    (hr : honRestR (B2C.cellJ j) (FnV.of j) j fn = true) : honRest j fn = true := by
+  have hl' : (FnV.of j).locs = C.locs := by rw [FnV.of, hC]; cases C; rfl
+  rw [honRest, honRestAt, hl', hl, Bool.true_and]
+  exact hr
+
 theorem honB_of {j : ℕ} {fn : Fn} (h1 : (bodyCore fn.body || loopBC fn) = true)
     (h2 : (Bridge.stmtsOf fn.body).all (ptrCellB j) = true) (h3 : (Bridge.stmtsOf fn.body).all (retCellB j) = true)
     (h4 : (selGo j fn.params fn.body [] fn.body || loopBC fn) = true) (h5 : honRest j fn = true) : honB j fn = true := by
