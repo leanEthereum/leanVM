@@ -2174,7 +2174,7 @@ class Cert:
         for j, pc in enumerate(self.ps):
             ds = []
             if j <= self.last:
-                ds.append(f'theorem items_ok{j} : HLoc.items tabs items{j} = true := HLoc.items_of_K (by decide +kernel)')
+                ds.append(f'theorem items_ok{j} : HLoc.items tabs items{j} = true := HLoc.items_of_K (by rw [← HLoc.itemsK.kc_eq]; decide +kernel)')
             if pc.i1 is not None:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 I1 = '[]' if j >= self.last else f'[{pc.next}]'
@@ -2182,7 +2182,7 @@ class Cert:
                 ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
                           f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n'
-                          f'  HLoc.pieceOk_take {self.fw()} ({lp} (by decide +kernel))')
+                          f'  HLoc.pieceOk_take {self.fw()} ({lp} (by rw [← HLoc.pieceOkK.kc_eq]; decide +kernel))')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
@@ -2190,7 +2190,7 @@ class Cert:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n'
-                          f'  HLoc.walkOk_{"drop" if self.chunks is None else "app"} {self.fw()} ({lw} (by decide +kernel))')
+                          f'  HLoc.walkOk_{"drop" if self.chunks is None else "app"} {self.fw()} ({lw} (by rw [← HLoc.walkOkK.kc_eq]; decide +kernel))')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 
@@ -2204,7 +2204,7 @@ class Cert:
             # the loop's end from the loop table (`Res.endOfFn_at`), not from its tail on the body
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true :=\n'
                    f'  HLoc.preLoop_of_E (Res.endOfFn_at (j := idx% «{self.k}») (by rw [coreProgram_length]; decide)'
-                   f' (by kernel_rfl)) (by decide +kernel)']
+                   f' (by kernel_rfl)) (by rw [← HLoc.preLoopE.kc_eq]; decide +kernel)']
         elif self.loop:
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
                    f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
@@ -2216,7 +2216,7 @@ class Cert:
                 B, P = f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})'
             else:
                 B, P = b0, P0
-            proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
+            proof = 'rw [← HLoc.preBodyF.kc_eq]; decide +kernel' if self.fused is None else f'exact {self.fused}'
             out = [
                 f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
                 f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; {proof}']
@@ -2675,7 +2675,7 @@ def _collect(only, po):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'LeanVM.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
+        imports = {'LeanVM.Guest.CoreMode.HeapLocFast', genfiles.pack_module('CoreMode.Pows', pack),
                    f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
         if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
             imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
