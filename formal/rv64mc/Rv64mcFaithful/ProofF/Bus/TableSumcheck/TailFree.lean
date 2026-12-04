@@ -45,7 +45,7 @@ theorem rw_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (M.getMem (top + 18446744073709551488#64) = 0#64 → lv' = lv) →
       (M.getMem (top + 18446744073709551488#64) ≠ 0#64 → lv' = lv.erase (rwBlk top M (r .x9))) →
       Mx env Out live lv' τ' top ret regs m M' →
-      (∀ y : Word, top.toNat - 576 ≤ y.toNat → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat - 576 ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 2990 r' M') :
     At p i Q ret top rest 2960 r M := by
   obtain ⟨-, -, -, hstc, hWn, -⟩ := id hM
@@ -85,7 +85,10 @@ theorem rw_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (hM.free hx2 hlim hl' (by omega) hOs hret1_14 e8 hret1_18.get ((free_hi hA.1 hbm hd).trans hτ) hret1_15
         hret1_19) fun y hy => ?_
     · rw [Tactic.rf_get_x21]
-    rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    rcases hy with hy | hy
+    · rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    · have hs := hM.safe hl hl' (sp := top + 18446744073709551040#64) (by omega) (by omega) e8 (.inr hy)
+      rw [MachineState.getMem_setMem_ne hs.1, hret1_14 _ hs.2]
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.rw_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -108,7 +111,7 @@ theorem wt_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (M.getMem (top + 18446744073709551104#64) = 0#64 → lv' = lv) →
       (M.getMem (top + 18446744073709551104#64) ≠ 0#64 → lv' = lv.erase (wtBlk top M (r .x21))) →
       Mx env Out live lv' τ' top ret regs m M' →
-      (∀ y : Word, top.toNat - 576 ≤ y.toNat → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat - 576 ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3016 r' M') :
     At p i Q ret top rest 2990 r M := by
   obtain ⟨-, -, -, hstc, hWn, -⟩ := id hM
@@ -147,7 +150,10 @@ theorem wt_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       (hM.free hx2 hlim hl' (by omega) hOs hret1_14 e8 hret1_18.get ((free_hi hA.1 hbm hd).trans hτ) hret1_15
         hret1_19) fun y hy => ?_
-    rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    rcases hy with hy | hy
+    · rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    · have hs := hM.safe hl hl' (sp := top + 18446744073709551040#64) (by omega) (by omega) e8 (.inr hy)
+      rw [MachineState.getMem_setMem_ne hs.1, hret1_14 _ hs.2]
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.wt_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -170,7 +176,7 @@ theorem pt_free2 (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
       (M.getMem (top + 18446744073709551064#64) = 0#64 → lv' = lv) →
       (M.getMem (top + 18446744073709551064#64) ≠ 0#64 → lv' = lv.erase (ptBlk top M)) →
       Mx env Out live lv' τ' top ret regs m M' →
-      (∀ y : Word, top.toNat - 576 ≤ y.toNat → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat - 576 ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M') :
     At p i Q ret top rest 3016 r M := by
   obtain ⟨-, -, -, hstc, hWn, -⟩ := id hM
@@ -211,7 +217,10 @@ theorem pt_free2 (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       (hM.free hx2 hlim hl' (by omega) hOs hret1_14 e8 hret1_18.get ((free_hi hA.1 hbm hd).trans hτ) hret1_15
         hret1_19) fun y hy => ?_
-    rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    rcases hy with hy | hy
+    · rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    · have hs := hM.safe hl hl' (sp := top + 18446744073709551040#64) (by omega) (by omega) e8 (.inr hy)
+      rw [MachineState.getMem_setMem_ne hs.1, hret1_14 _ hs.2]
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.pt_free2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

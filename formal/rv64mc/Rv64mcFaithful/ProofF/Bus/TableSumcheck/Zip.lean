@@ -163,7 +163,7 @@ theorem ex_cmp (hp : p[i]? = some (tmpl L)) {M : MachineState} (hW : WindowsH en
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64) (h16' : r .x16 = t.1) (h15 : r .x15 = t.2)
     (m10 : M.getMem (top + 18446744073709551056#64) = c.1) (m8 : M.getMem (top + 18446744073709551048#64) = c.2)
     (m178 : M.getMem (top + 18446744073709551416#64) = a178)
-    (hk : ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x13 = a178 →
+    (hk : ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x13 = a178 → r' .x21 = r .x21 →
       (t = c → At p i Q ret top rest 2826 r' M) ∧ (t ≠ c → At p i Q ret top rest 2878 r' M)) :
     At p i Q ret top rest 2816 r M := by
   have hR := And.intro h2 (And.intro h16' h15)
@@ -171,15 +171,18 @@ theorem ex_cmp (hp : p[i]? = some (tmpl L)) {M : MachineState} (hW : WindowsH en
   rv_introT hR
   rv_symTH hp stop [2826, 2878]
   all_goals (try rw [m10] at hc); (try rw [m10] at hc_1); (try rw [m8] at hc)
-  · refine (hk _ ?_ ?_).2 fun e => hc (by rw [e])
+  · refine (hk _ ?_ ?_ ?_).2 fun e => hc (by rw [e])
     · rfl
     · exact m178
-  · refine (hk _ ?_ ?_).2 fun e => hc (by rw [e])
+    · rfl
+  · refine (hk _ ?_ ?_ ?_).2 fun e => hc (by rw [e])
     · rfl
     · exact m178
-  · refine (hk _ ?_ ?_).1 (Prod.ext hc_1 hc)
+    · rfl
+  · refine (hk _ ?_ ?_ ?_).1 (Prod.ext hc_1 hc)
     · rfl
     · exact m178
+    · rfl
 
 set_option maxHeartbeats 32000 in -- two heap stores, the slot apart from the frame
 set_option rv_sym.heap true in
@@ -192,7 +195,7 @@ theorem ex_err (hp : p[i]? = some (tmpl L)) {M : MachineState} (hW : WindowsH en
     (w8 : inWindow (sl + 8#64) 8 = true) (hal : sl.toNat % 8 = 0)
     (hnf : ∀ a : Word, a = sl ∨ a = sl + 8#64 → ¬ (env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < top.toNat))
     (m1c8 : M.getMem (top + 18446744073709551496#64) = R)
-    (hk : ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x9 = R →
+    (hk : ∀ r', r' .x2 = top + 18446744073709551040#64 → r' .x9 = R → r' .x13 = a178 → r' .x21 = r .x21 →
       (a178 = 0#64 → At p i Q ret top rest 2960 r' ((M.setMem sl 18446744073709551615#64).setMem (sl + 8#64) 14#64)) ∧
       (a178 ≠ 0#64 → At p i Q ret top rest 2892 r' ((M.setMem sl 18446744073709551615#64).setMem (sl + 8#64) 14#64))) :
     At p i Q ret top rest 2878 r M := by
@@ -208,12 +211,16 @@ theorem ex_err (hp : p[i]? = some (tmpl L)) {M : MachineState} (hW : WindowsH en
   all_goals (try exact w0); (try exact w8)
   · exact hW.noCodeAt w0 (by decide)
   · exact (hW.after (by simp only [MachineState.code_setMem])).noCodeAt w8 (by decide)
-  · refine (hk _ ?_ ?_).1 hc
+  · refine (hk _ ?_ ?_ ?_ ?_).1 hc
     · rfl
     · rw [Tactic.rf_get_x9]; exact m1c8
-  · refine (hk _ ?_ ?_).2 hc
+    · rfl
+    · rfl
+  · refine (hk _ ?_ ?_ ?_ ?_).2 hc
     · rfl
     · rw [Tactic.rf_get_x9]; exact m1c8
+    · rfl
+    · rfl
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.zip_head' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

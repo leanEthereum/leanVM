@@ -43,7 +43,8 @@ theorem pt_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hk : ∀ r' M' lv', r' .x2 = top + 18446744073709551040#64 →
       (M.getMem (top + 18446744073709551064#64) = 0#64 → lv' = lv) →
       (M.getMem (top + 18446744073709551064#64) ≠ 0#64 → lv' = lv.erase (ptBlk top M)) →
-      Mx env Out live lv' τ' top ret regs m M' → (∀ y : Word, top.toNat ≤ y.toNat → M'.getMem y = M.getMem y) →
+      Mx env Out live lv' τ' top ret regs m M' →
+      (∀ y : Word, top.toNat ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M') :
     At p i Q ret top rest 2866 r M := by
   obtain ⟨-, -, -, hstc, hWn, -⟩ := id hM
@@ -86,7 +87,8 @@ theorem pt_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       (hM.free hx2 hlim hl' (by omega) hOs hret1_14 e8 hret1_18.get ((free_hi hA.1 hbm hd).trans hτ) hret1_15
         hret1_19) fun y hy => ?_
-    rw [MachineState.getMem_setMem_ne (hAy _ hy), hret1_14 _ (hnS _ hy)]
+    have hs := hM.safe hl hl' (sp := top + 18446744073709551040#64) hlimS hspS e8 hy
+    rw [MachineState.getMem_setMem_ne hs.1, hret1_14 _ hs.2]
 
 /-- The weights' block: its pointer at the frame's `0x38`, `a` bytes. -/
 def wtBlk (top : Word) (M : MachineState) (a : Word) : Hole :=
@@ -245,7 +247,8 @@ theorem ok_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     · rw [Tactic.rf_set_x1, Tactic.rf_get_x11, rF _ _ _ _ b096 b096']; rfl
     · rw [Tactic.rf_set_x1, Tactic.rf_get_x13]; rfl
     have hsf : ∀ y : Word, (top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) →
-        y ≠ L.d_ALLOCATOR_10.hi + L.d_ALLOCATOR_10.lo ∧ ¬ StepW env (lv.erase (wtBlk top M (r .x21))) (top + 18446744073709551040#64) y :=
+        y ≠ L.d_ALLOCATOR_10.hi + L.d_ALLOCATOR_10.lo ∧
+          ¬ StepW env (lv.erase (wtBlk top M (r .x21))) (top + 18446744073709551040#64) y :=
       fun y hy => hM.safe hl hl' hlimS hspS e8 hy
     refine hk _ _ _ rfl (fun h => absurd h hn0) (fun _ => rfl)
       ((hM3 _ _ _).free hx2 hlim hl' hspF (fun y hy => (hOs y hy).1) hret1_14 e8 hret1_18.get
@@ -253,7 +256,8 @@ theorem ok_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     · rw [MachineState.getMem_setMem_ne (hsf _ q0).1, hret1_14 _ (hsf _ q0).2]; exact r0 ..
     · rw [MachineState.getMem_setMem_ne (hsf _ q8).1, hret1_14 _ (hsf _ q8).2]; exact r8 ..
     · rw [MachineState.getMem_setMem_ne (hsf _ q16).1, hret1_14 _ (hsf _ q16).2]; exact r16 ..
-    · rw [MachineState.getMem_setMem_ne (hAy _ h1), hret1_14 _ (hnS _ h1)]; exact rF _ _ _ y h1 (Nat.lt_of_lt_of_le h2 (Nat.sub_le _ _))
+    · rw [MachineState.getMem_setMem_ne (hAy _ h1), hret1_14 _ (hnS _ h1)]
+      exact rF _ _ _ y h1 (Nat.lt_of_lt_of_le h2 (Nat.sub_le _ _))
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.pt_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -74,7 +74,7 @@ theorem tail_free (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
       ptBlk top M ≠ rwBlk top M (r .x9) ∧ ptBlk top M ≠ wtBlk top M (r .x21))
     (hk : ∀ r' M', r' .x2 = top + 18446744073709551040#64 →
       Mx env Out live (tailLv top M (r .x9) (r .x21) lv) τ' top ret regs m M' →
-      (∀ y : Word, top.toNat - 576 ≤ y.toNat → M'.getMem y = M.getMem y) →
+      (∀ y : Word, top.toNat - 576 ≤ y.toNat ∨ (∃ b ∈ live, b.Mem y.toNat) → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 3042 r' M') :
     At p i Q ret top rest 2960 r M := by
   refine rw_free hp hL hae hDA12 hDe hroom h16 hM hx2 hl hOs h2 hrb ?_
