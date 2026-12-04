@@ -655,16 +655,70 @@ theorem stepK_eq : stepK = step := by
   cases s <;> simp only [stepK, step, stepStmtK_eq, stepAtomK_eq]
   rfl
 
+/-- A statement other than an atom in `foldK`: `Local.foldS`, then the rest `r` from the triple it returns. -/
+def foldKOther (g : G) (s : Stmt) (r : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS)) (c : Local.Ctx)
+    (p : ℕ) (st : WS) (es : List ℕ) : Option (Local.FoldR WS) :=
+  Local.bindO (Local.foldS (stepK g) s c p st es) fun t =>
+    Prod.rec (motive := fun _ => Option (Local.FoldR WS)) (fun p' t' =>
+      Prod.rec (motive := fun _ => Option (Local.FoldR WS)) (fun st' es' => r c p' st' es') t') t
+
+/-- A statement of a block in `foldK`, then the rest `r`: an atom's step called at once. -/
+def foldKStep (g : G) (s : Stmt) (r : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS)) (c : Local.Ctx)
+    (p : ℕ) (st : WS) (es : List ℕ) : Option (Local.FoldR WS) :=
+  Stmt.rec (motive_1 := fun _ => Option (Local.FoldR WS)) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+    (fun a => Local.bindO (stepAtomK g st p a c) fun st' => Local.seqN (Nat.succ p) fun p' => r c p' st' es)
+    (fun x z n _ _ => foldKOther g (.ite x z n) r c p st es)
+    (fun x arms _ => foldKOther g (.match_ x arms) r c p st es)
+    (fun f args rets => foldKOther g (.call f args rets) r c p st es)
+    (fun cv f args => foldKOther g (.callIf cv f args) r c p st es)
+    (fun x fs args rets => foldKOther g (.dispatch x fs args rets) r c p st es)
+    (fun vs => foldKOther g (.ret vs) r c p st es) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s
+
+/-- **The walk of a block** (`Local.foldL (stepK g)`, `foldK_eq`): an atom's step called at once and the rest handed
+its position and state, where `foldL` dispatches on the statement twice and builds and projects a triple. -/
+def foldK (g : G) (ss : List Stmt) : Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS) :=
+  List.rec (motive := fun _ => Local.Ctx → ℕ → WS → List ℕ → Option (Local.FoldR WS))
+    (fun _ p st es => some (p, st, es)) (fun s _ r => foldKStep g s r) ss
+
+theorem foldKOther_eq (g : G) (s : Stmt) (ss : List Stmt) (c : Local.Ctx) (p : ℕ) (st : WS) (es : List ℕ) :
+    foldKOther g s (Local.foldL (stepK g) ss) c p st es = Local.foldL (stepK g) (s :: ss) c p st es := by
+  rw [Local.foldL_cons]
+  unfold foldKOther Local.consF
+  cases Local.foldS (stepK g) s c p st es with
+  | none => rfl
+  | some t => obtain ⟨p', st', es'⟩ := t; rfl
+
+theorem foldK_eq (g : G) : ∀ (ss : List Stmt) (c : Local.Ctx) (p : ℕ) (st : WS) (es : List ℕ),
+    foldK g ss c p st es = Local.foldL (stepK g) ss c p st es
+  | [], _, _, _, _ => rfl
+  | s :: ss, c, p, st, es => by
+    have ih := foldK_eq g ss
+    have hr : foldK g ss = Local.foldL (stepK g) ss := by funext c p st es; exact ih c p st es
+    show foldKStep g s (foldK g ss) c p st es = _
+    rw [hr]
+    cases s with
+    | atom a =>
+      rw [Local.foldL_cons]
+      show Local.bindO (stepAtomK g st p a c) (fun st' => Local.seqN (Nat.succ p) fun p' =>
+          Local.foldL (stepK g) ss c p' st' es) =
+        Local.bindO (Local.leafF (stepK g) (.atom a) c p st es) fun r => Local.foldL (stepK g) ss c r.1 r.2.1 r.2.2
+      unfold Local.leafF
+      show _ = Local.bindO (Local.bindO (stepAtomK g st p a c) _) _
+      cases stepAtomK g st p a c with
+      | none => rfl
+      | some st' => simp only [Local.bindO_some, Local.seqN_eq]
+    | _ => exact foldKOther_eq g _ ss c p st es
+
 /-- **A piece** (`pieceOk`). -/
 def pieceOkK (g : G) (exit : ℕ) (ss : List Stmt) (p : ℕ) (st : WS) (es : List ℕ) (p' : ℕ) (st' : WS) : Bool :=
-  match Local.foldL (stepK g) ss (root exit) p st es with
+  match foldK g ss (root exit) p st es with
   | some (q, s, e) => Nat.beq q p' && e.isEmpty && frsEq s.fr st'.fr && eqL s.I st'.I &&
       Nat.beq s.nW st'.nW && Nat.beq s.nR st'.nR && Nat.beq s.nF st'.nF && Nat.beq s.nE st'.nE && Nat.beq s.nA st'.nA &&
       Nat.beq s.nPF st'.nPF && Nat.beq s.nQ st'.nQ && Nat.beq s.nEQ st'.nEQ
   | none => false
 
 theorem pieceOkK_eq : pieceOkK = pieceOk := by
-  funext g exit ss p st es p' st'; simp only [pieceOkK, pieceOk, stepK_eq]; rfl
+  funext g exit ss p st es p' st'; simp only [pieceOkK, pieceOk, foldK_eq, stepK_eq]; rfl
 
 theorem pieceOk_of_K {g : G} {exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {es : List ℕ} {p' : ℕ} {st' : WS}
     (h : pieceOkK g exit ss p st es p' st' = true) : pieceOk g exit ss p st es p' st' = true := by
@@ -672,7 +726,7 @@ theorem pieceOk_of_K {g : G} {exit : ℕ} {ss : List Stmt} {p : ℕ} {st : WS} {
 
 /-- **The walk from position `p`** (`walkFrom`). -/
 def walkFromK (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : Option (ℕ × WS) :=
-  match Local.foldL (stepK g) ss (root exit) p st es with
+  match foldK g ss (root exit) p st es with
   | some (p', st', []) => (stepWithK g exit 0 (root exit) noItem Cur.e (fun _ _ => true) (fun _ => []) st').map (p', ·)
   | _ => none
 
@@ -684,7 +738,7 @@ def walkOkK (g : G) (ss : List Stmt) (exit p : ℕ) (st : WS) (es : List ℕ) : 
 
 theorem walkOkK_eq : walkOkK = walkOk := by
   funext g ss exit p st es
-  simp only [walkOkK, walkOk, walkFromK, walkFrom, stepK_eq, stepWithK_eq]; rfl
+  simp only [walkOkK, walkOk, walkFromK, walkFrom, foldK_eq, stepK_eq, stepWithK_eq]; rfl
 
 theorem walkOk_of_K {g : G} {ss : List Stmt} {exit p : ℕ} {st : WS} {es : List ℕ}
     (h : walkOkK g ss exit p st es = true) : walkOk g ss exit p st es = true := by
