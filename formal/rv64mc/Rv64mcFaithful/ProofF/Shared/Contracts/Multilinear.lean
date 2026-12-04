@@ -257,10 +257,13 @@ def MultilinearEvalEPre (env : EnvH) (mle pt : List E) (live : List Hole) (_τ :
       (regs .x13).toNat + GenF.Layouts.E.byteSize * pt.length ≤ (regs .x10).toNat)
 
 /-- **`multilinear_eval::<E>`'s result**, two-sided by `ResultEAtH`: `Ok` with `Model.multilinearEvalRust`'s value
-where it has one, `Err` exactly where it fails; both slices unchanged, for the caller's next call. -/
+where it has one, `Err` exactly where it fails, its payload naming a `VerifierError` variant (`ErrWordOk`; the code
+stores `MultilinearSize`); both slices unchanged, for the caller's next call. -/
 def MultilinearEvalEPost (env : EnvH) (mle pt : List E) (_live : List Hole) (_τ : Nat) (regs : Reg → Word)
     (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) : Prop :=
   ResultEAtH m' (regs .x10) (Model.multilinearEvalRust mle pt) ∧
+    (Model.multilinearEvalRust mle pt = none →
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultE.Err.f0)) ∧
     ESliceH env (regs .x2) (regs .x11) (regs .x12) mle m' ∧ ESliceH env (regs .x2) (regs .x13) (regs .x14) pt m'
 
 /-- **`multilinear_eval::<E>(mle, point)`**, total, for every table and point: `Model.multilinearEvalRust`,

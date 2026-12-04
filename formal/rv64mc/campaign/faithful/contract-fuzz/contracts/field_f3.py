@@ -7,7 +7,8 @@
 # `eqAboveP`, `eqKernelP`/`eqKernelD`, `multilinearEvalEP`. Mutations, one per contract: `f3-so-log` adds one to the
 # reference's `log2`; `f3-pow-P` charges `powers` one element fewer; `f3-eqa-sel` shifts the reference's selector by
 # one more bit; `f3-eqk-P` drops the `Scaler` table from `eq_kernel`'s peak; `f3-mle-ref` swaps the reference's first
-# pass's halves. Each post also checks that the slices (and `eq_above`'s placement) are unchanged, for chaining.
+# pass's halves; `mle-ret-errword` (wave F5) takes `ErrWordOk`'s bound for `0`. Each post also checks that the slices
+# (and `eq_above`'s placement) are unchanged, for chaining; `multilinear_eval`'s `Err` also its word (`ErrWordOk`).
 # `Pre` mutations (review of F3, M1), caught by `f3_states.py`'s unit states: `f3-so-noapart`, `f3-eqk-noapart`,
 # `f3-mle-noapart` drop the slot/slice apartness; `f3-eqa-nov` drops `variables <= len`; `f3-pow-hole` admits a slot in
 # a heap hole. Stop mutation: `f3-stop-P` evaluates the exact stop's `Room` at a quarter of the peak.
@@ -19,6 +20,7 @@ import f1model as fm
 
 M64 = (1 << 64) - 1
 TAB = align_size(16 * 1408)
+ERR_VARIANTS = 31   # `ErrWordOk`'s bound, `errVariants` (`Shared/Repr/Result.lean`)
 
 
 # ---- the argument predicates ----
@@ -376,7 +378,10 @@ class MultilinearEvalEC(AllocF3):
         if (elems(c, c.regs[11], c.regs[12]), elems(c, c.regs[13], c.regs[14])) != c.data:
             return 'table or point changed'
         if v is None:
-            return None if pk(a) == 1 else 'tag %d, want Err' % pk(a)
+            if pk(a) != 1:
+                return 'tag %d, want Err' % pk(a)
+            bound = 0 if 'mle-ret-errword' in MUT else ERR_VARIANTS
+            return None if pk(a + 8) < bound else 'Err word %d names no VerifierError variant' % pk(a + 8)
         return None if (pk(a), pk(a + 8), pk(a + 16)) == (0, v[0], v[1]) else 'Ok value differs'
 
     def site(self, c):

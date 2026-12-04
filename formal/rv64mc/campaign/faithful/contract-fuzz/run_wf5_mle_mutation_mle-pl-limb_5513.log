@@ -1,0 +1,98 @@
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n11 t2048 slot_heap holes
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n11 t2048 slot_heap holes
+FAIL cut mle-pl: Pl 5: s2, s9, s3 or s4 table n11 t2048 slot_heap holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 table n9 t512 one_block holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n9 t512 one_block holes
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n9 t512 one_block holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n8 t256 tab_sp
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n8 t256 tab_sp
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n8 t256 tab_sp
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n11 t2048 touch_before
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n11 t2048 touch_before
+FAIL cut mle-pl: Pl 5: s2, s9, s3 or s4 table n11 t2048 touch_before
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n7 t128 one_block
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n7 t128 one_block
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n7 t128 one_block
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n1 t2 slot_heap holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 table n9 t512 touch_after
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n9 t512 touch_after
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n9 t512 touch_after
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 table n9 t512 one_block holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n9 t512 one_block holes
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n9 t512 one_block holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n1 t2 touch_before
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n7 t128 static
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n7 t128 static
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n7 t128 static
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n3 t8 touch_after holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n3 t8 touch_after holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n3 t8 touch_after holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n8 t256 touch_after holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n8 t256 touch_after holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n8 t256 touch_after holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n1 t2 slot_sp holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n2 t4 tab_sp
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n2 t4 tab_sp
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n3 t8 one_block
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n3 t8 one_block
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n3 t8 one_block
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n3 t8 heap holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n3 t8 heap holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n3 t8 heap holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n7 t128 stack holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n7 t128 stack holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n7 t128 stack holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n5 t32 heap
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n5 t32 heap
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n5 t32 heap
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n10 t1024 pt_sp
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n10 t1024 pt_sp
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n10 t1024 pt_sp
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n8 t256 slot_sp
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n8 t256 slot_sp
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n8 t256 slot_sp
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n5 t32 touch_after
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n5 t32 touch_after
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n5 t32 touch_after
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n2 t4 stack holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n2 t4 stack holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n6 t64 heap holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n6 t64 heap holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n6 t64 heap holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 table n9 t512 touch_after
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n9 t512 touch_after
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n9 t512 touch_after
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n10 t1024 heap holes
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n10 t1024 heap holes
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n10 t1024 heap holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n10 t1024 stack
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n10 t1024 stack
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n10 t1024 stack
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n2 t4 edge holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n2 t4 edge holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n6 t64 touch_before holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n6 t64 touch_before holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n6 t64 touch_before holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n10 t1024 slot_heap
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n10 t1024 slot_heap
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n10 t1024 slot_heap
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n1 t2 edge
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n5 t32 heap holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n5 t32 heap holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 ok n5 t32 heap holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n2 t4 one_block
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 ok n2 t4 one_block
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n10 t1024 one_block holes
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n10 t1024 one_block holes
+FAIL cut mle-pl: Pl 4: s2, s9, s3 or s4 table n10 t1024 one_block holes
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 table n9 t512 static holes
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n9 t512 static holes
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n9 t512 static holes
+FAIL cut mle-pl: Pl 0: s2, s9, s3 or s4 ok n1 t2 slot_heap
+FAIL cut mle-pl: Pl 1: s2, s9, s3 or s4 table n9 t512 heap
+FAIL cut mle-pl: Pl 2: s2, s9, s3 or s4 table n9 t512 heap
+FAIL cut mle-pl: Pl 3: s2, s9, s3 or s4 table n9 t512 heap
+N 80 seed 5513  mut mle-pl-limb [('FAIL', 94), ('err_len: ret Err', 5), ('err_n: ret Err', 2), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 5), ('excluded (slot overlaps the point) overlap_p', 5), ('excluded (slot overlaps the table) overlap_heap', 5), ('excluded (slot overlaps the table) overlap_t', 9), ('noroom: ret n0', 1), ('noroom: stop without Room', 2), ('notab: stop without Room', 5), ('ok: ret n0', 5), ('ok: ret n1', 5), ('ok: ret n2', 4), ('ok: ret n3', 3), ('ok: ret n5', 3), ('ok: ret n6', 2), ('ok: ret n7', 3), ('ok: ret n8', 3), ('table: ret n10', 5), ('table: ret n11', 2), ('table: ret n9', 6)] 112s
+cut visits: mle-fn 42, mle-hd 225, mle-in 4718, mle-lt 220, mle-pl 198, mle-ret 49, mle-tl 8960
+rc=1
+exit=1
