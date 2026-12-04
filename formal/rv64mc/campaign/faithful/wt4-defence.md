@@ -361,6 +361,6 @@ m1: `Sumcheck/Model.lean`'s `grind_none_of_fail`, `nextScalar_none_of_fail`, `ne
 - **`next_scalars`**: done, at the image (see "next_scalars at the image" above).
 - **`ring_switch`: `s` against the result slot**: done, no statement change (see the aliasing audit above).
 - **`ring_switch` parts**: done, at the image (see "ring_switch at the image" above).
-- **Paused** (user, 2026-12-03): no build was run after the pause; every committed Lean module under `Rv64mcFaithful/` has its `.olean` newer than its source.
+- **Correction to a commit body**: `be77b3ac61`'s heartbeat line reads "grindExpr_eq 69703 or less"; 69,703 is `gd0_ok`'s measure, and `grindExpr_eq` was not measured separately (it is bounded by the module building at the default limit).
 - **`GrindCheckC`'s Err word**: done in round 2 (below).
 - **`Transcript::sumcheck`**: done, at the image (see "sumcheck at the image" above).
