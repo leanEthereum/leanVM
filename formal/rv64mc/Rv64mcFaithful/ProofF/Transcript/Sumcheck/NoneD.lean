@@ -134,7 +134,8 @@ theorem nd_hdr {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
     (slot_sw' O C hf (by decide) (.inl (by decide))).trans s70, he, hns, hns2, ?_, ?_, x18, ?_, hTB.2.2.1,
     hTB.2.1⟩ <;>
     try simp only [Tactic.rf]
-  · refine tb_evec (cap := 2) ?_ ?_ ?_ ⟨.inr ⟨by decide, _, rfl, rfl, rfl⟩, by simp, by decide, by omega, fun j hj => ?_⟩
+  · refine tb_evec (cap := 2) ?_ ?_ ?_ ⟨.inr ⟨by decide, _, rfl, rfl, rfl⟩, by simp, by decide, by omega,
+    fun j hj => ?_⟩
     · simp (disch := (apply at_ne O <;> norm_num)) only [MachineState.getMem_setMem_ne,
         MachineState.getMem_setMem_eq]
     · rw [at_b8_8]

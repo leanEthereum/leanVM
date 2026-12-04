@@ -14,7 +14,8 @@
 
   * `eqs_win`, `eqs_keep`, `eqsU`: the equalities' window, kept by any run that misses them, unwritten at the
     entry
-  * `at_lit`, `at_ne`, `at_ne_A`, `rd_slot`, `loc_at`, `Fr.loc`, `Tr.loc`, `Eqs.loc`, `allocAt_loc`: runs writing only `Loc`
+  * `at_lit`, `at_ne`, `at_ne_A`, `rd_slot`, `loc_at`, `Fr.loc`, `Tr.loc`, `Eqs.loc`,
+    `allocAt_loc`: runs writing only `Loc`
   * `wrU_wr`, `loc_wrU`, `Fr.keepU`, `Tr.keepU`, `Eqs.keepU`: runs inside the entry's write set (`WrU`)
   * `wrT_wr`, `Fr.keepT`, `Eqs.keepT`: runs that also write the transcript (`WrT`)
 -/

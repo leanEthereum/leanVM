@@ -225,12 +225,14 @@ theorem nc_body {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
   have hA16 : (R .x23 + BitVec.ofNat 64 (8 + 16 * j) + 16#64).toNat = (R .x23).toNat + 16 * j + 24 := by
     rw [toNat_add_ofNat (by rw [hA8]; omega), hA8]
   have hlo : M.getMem (R .x23 + BitVec.ofNat 64 (8 + 16 * j) + 18446744073709551608#64) = (Model.limbs tail[j]).1 := by
-    have e : R .x23 + BitVec.ofNat 64 (8 + 16 * j) + 18446744073709551608#64 = R .x23 + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 GenF.Layouts.E.c0 := by
+    have e : R .x23 + BitVec.ofNat 64 (8 + 16 * j) + 18446744073709551608#64 = R .x23 + BitVec.ofNat 64 (16 * j) +
+        BitVec.ofNat 64 GenF.Layouts.E.c0 := by
       apply BitVec.eq_of_toNat_eq
       rw [hA]; simp only [GenF.Layouts.E.c0, BitVec.add_zero]; rw [toNat_add_ofNat (by omega)]
     rw [e]; exact (hel j hj).1
   have hhi : M.getMem (R .x23 + BitVec.ofNat 64 (8 + 16 * j)) = (Model.limbs tail[j]).2 := by
-    have e : R .x23 + BitVec.ofNat 64 (8 + 16 * j) = R .x23 + BitVec.ofNat 64 (16 * j) + BitVec.ofNat 64 GenF.Layouts.E.c1 := by
+    have e : R .x23 + BitVec.ofNat 64 (8 + 16 * j) = R .x23 + BitVec.ofNat 64 (16 * j) +
+        BitVec.ofNat 64 GenF.Layouts.E.c1 := by
       apply BitVec.eq_of_toNat_eq
       rw [hA8]; simp only [GenF.Layouts.E.c1]
       rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
@@ -246,7 +248,8 @@ theorem nc_body {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
   all_goals try omega
   · have hj1 : j + 1 < tail.length := by have := hE.not.1 hc; omega
     refine hL _ _ ⟨pt, c, tk, Qp, c0, t1, tail, t2, bt, cap, nb_keep O C (K ()) (FrameW.refl _ _) rfl
-      (by simp only [Tactic.rf]; exact F.2.2.1.symm) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, rfl, hj1, ?_, rfl, ?_,
+      (by simp only [Tactic.rf]; exact F.2.2.1.symm) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, rfl, hj1, ?_,
+        rfl, ?_,
       ?_⟩
     · simp only [Tactic.rf]; apply BitVec.eq_of_toNat_eq; rw [hA16, toNat_add_ofNat (by omega)]; omega
     · simp only [Tactic.rf, hlo, x11, limbs_sum_succ tail hj]
@@ -311,7 +314,8 @@ theorem nc_store {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
     ((((FrameW.refl _ _).setMem ⟨le_refl _, by omega⟩).setMem ⟨by omega, by omega⟩).setMem ⟨by omega, by omega⟩).setMem
       ⟨by omega, by omega⟩
   refine hN _ _ ⟨pt, c, tk, Qp, c0, t1, tail, t2, bt, cap, nb_keep O C (K ()) hf (by
-      simp only [MachineState.code_setMem]) (by simp only [Tactic.rf]; exact F.2.2.1.symm) (by simp only [Tactic.rf]; exact x8.symm)
+      simp only [MachineState.code_setMem]) (by simp only [Tactic.rf]; exact F.2.2.1.symm)
+      (by simp only [Tactic.rf]; exact x8.symm)
       (by simp only [Tactic.rf]; exact x9.symm) rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl, ?_, ?_⟩ <;>
     simp only [EAtH, GenF.Layouts.E.c0, GenF.Layouts.E.c1, BitVec.add_zero, e24, Tactic.rf, gs_eq, gs_ne n1, gs_ne n2,
       gs_ne n3, gs_ne n4, gs_ne n5, gs_ne n6] <;> trivial

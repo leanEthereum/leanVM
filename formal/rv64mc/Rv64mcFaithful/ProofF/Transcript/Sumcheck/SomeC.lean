@@ -85,7 +85,8 @@ theorem sc_enter {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
       have := congrArg BitVec.toNat hc
       rwa [BitVec.toNat_ofNat, Nat.mod_eq_of_lt hlt] at this)
     subst h0
-    refine hS _ _ ⟨pt, c, tk, Qp, f, [], t2, bt, cap, hd, ns_regs O (K ()) (by simp only [Tactic.rf]; exact F.2.2.1.symm)
+    refine hS _ _ ⟨pt, c, tk, Qp, f, [], t2, bt, cap, hd,
+      ns_regs O (K ()) (by simp only [Tactic.rf]; exact F.2.2.1.symm)
       rfl rfl rfl rfl rfl rfl rfl (by simp only [Tactic.rf]; exact x25.symm) rfl rfl, ?_, ?_⟩ <;>
       simp only [Tactic.rf, limbs_sum_nil]
   · have hl0 : tail.length ≠ 0 := fun e => hc (by rw [e])

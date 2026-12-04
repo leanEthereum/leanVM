@@ -272,7 +272,15 @@ theorem alloc_ok {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
     simp only [show 16 * X.n ≠ 0 by omega, ↓reduceIte] at hr
     omega
   -- the buffer: `Rd 0`
-  · simp only [at_lit X (o := 0x88) (k := 18446744073709551416) rfl, at_lit X (o := 0x60) (k := 18446744073709551376) rfl, at_lit X (o := 0x90) (k := 18446744073709551424) rfl, at_lit X (o := 0x98) (k := 18446744073709551432) rfl, at_lit X (o := 0x58) (k := 18446744073709551368) rfl, at_lit X (o := 0x28) (k := 18446744073709551320) rfl, at_lit X (o := 0x20) (k := 18446744073709551312) rfl, at_lit X (o := 0x18) (k := 18446744073709551304) rfl, at_lit X (o := 0x10) (k := 18446744073709551296) rfl, at_lit X (o := 0x8) (k := 18446744073709551288) rfl, at_lit X (o := 0x38) (k := 18446744073709551336) rfl, at_lit X (o := 0x30) (k := 18446744073709551328) rfl, at_lit X (o := 0x68) (k := 18446744073709551384) rfl, at_lit X (o := 0xb8) (k := 18446744073709551464) rfl, at_lit X (o := 0xc0) (k := 18446744073709551472) rfl, at_lit X (o := 0xc8) (k := 18446744073709551480) rfl] at *
+  · simp only [at_lit X (o := 0x88) (k := 18446744073709551416) rfl,
+      at_lit X (o := 0x60) (k := 18446744073709551376) rfl, at_lit X (o := 0x90) (k := 18446744073709551424) rfl,
+      at_lit X (o := 0x98) (k := 18446744073709551432) rfl, at_lit X (o := 0x58) (k := 18446744073709551368) rfl,
+      at_lit X (o := 0x28) (k := 18446744073709551320) rfl, at_lit X (o := 0x20) (k := 18446744073709551312) rfl,
+      at_lit X (o := 0x18) (k := 18446744073709551304) rfl, at_lit X (o := 0x10) (k := 18446744073709551296) rfl,
+      at_lit X (o := 0x8) (k := 18446744073709551288) rfl, at_lit X (o := 0x38) (k := 18446744073709551336) rfl,
+      at_lit X (o := 0x30) (k := 18446744073709551328) rfl, at_lit X (o := 0x68) (k := 18446744073709551384) rfl,
+      at_lit X (o := 0xb8) (k := 18446744073709551464) rfl, at_lit X (o := 0xc0) (k := 18446744073709551472) rfl,
+      at_lit X (o := 0xc8) (k := 18446744073709551480) rfl] at *
     rw [hA8] at *
     obtain ⟨q, g', hN⟩ := AffNew.of_ne hret1_16 (w := X.at_ 0xc0)
       (by rw [O.at_toNat (by omega), O.at_toNat (by omega)]) hc
