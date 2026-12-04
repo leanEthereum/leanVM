@@ -3,9 +3,8 @@
 
   **`verify_stacked_opening` at the faithful image**: its function in `liftProg GenF.fns` is the template at the
   image's link (`tmpl_eq`, `wf`), so `total` applies with every part proved and every callee at the image, at the
-  frame's need `n = 2432 - 0x380`. Three callees of track W are not closed yet, nor is `RingWeight::evaluate`
-  (`RingEvalC`), which closure 1's image takes; their contracts are hypotheses at their generated needs, and drop as
-  each closes: `read_ood` (`ReadOodC`), `novel_eval` (`NovelEvalC`) and `GluedWeight::evaluate` (`GluedEvalC`).
+  frame's need `n = 2432 - 0x380`. One callee of track W is not closed yet: `GluedWeight::evaluate`'s contract
+  (`GluedEvalC`) is a hypothesis at its generated need, and drops when its image lands.
 
   ## Main results
 
@@ -27,6 +26,8 @@ import Rv64mcFaithful.ProofF.Whir.StackedOpening.PA17f
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.PA19b
 import Rv64mcFaithful.ProofF.Whir.StackedOpening.PDrops
 import Rv64mcFaithful.ProofF.Whir.Closure1.Image
+import Rv64mcFaithful.ProofF.Whir.ReadOod.Image
+import Rv64mcFaithful.ProofF.Whir.NovelEval.NovelEvalImage
 import Rv64mcFaithful.ProofF.Whir.DeriveConfigImage
 import Rv64mcFaithful.ProofF.Whir.SubspaceRootsImage
 import Rv64mcFaithful.ProofF.Whir.SubspaceAtImage
@@ -50,26 +51,24 @@ import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
 import Rv64mcFaithful.ProofF.Mem.Closure
 import Rv64mc.GenF.Link.Verifier
 import Rv64mc.GenF.Needs
+import Rv64mcFaithful.ProofF.Shared.Contracts.MaskData
 
 namespace Rv64mc.ProofF.Whir.StackedOpening
 
 open MachineChecked.RiscV.Lift
-open Rv64mc.ProofF.Shared (KeccakFData ReadOodC)
+open Rv64mc.ProofF.Shared (KeccakFData)
 
 /-- **`verify_stacked_opening` of the faithful image meets `VsoC`**, on the image's allocator, from `keccak_f`'s
-tables, the class mask, the de Bruijn multiplier and both tables, `WHIR_QUERIES` and the `Option` niche word in the
-static data and an 8-aligned stack limit, and from the track W contracts not closed yet (three callees' and closure
-1's `RingEvalC`), at every stack need from the generated `2432`. -/
+tables, both class masks, the de Bruijn multiplier and both tables, `WHIR_QUERIES` and the `Option` niche word in
+the static data and an 8-aligned stack limit, and from `GluedEvalC`, at every stack need
+from the generated `2432`. -/
 theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : KeccakFData env)
     (hsl : env.stackLimit.toNat % 8 = 0) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hmul : (0xa00003d0#64, 0x0218a392cd3d5dbf#64) ∈ env.data)
     (htabS : ∀ k (h : k < 9), (0xa0000640#64 + BitVec.ofNat 64 (8 * k), SampleQueries.tabW[k]) ∈ env.data)
     (htabM : ∀ k (h : k < 9), (0xa0000600#64 + BitVec.ofNat 64 (8 * k), Transcript.Merkle.tabW[k]) ∈ env.data)
     (hcfg : ∀ q ∈ DeriveConfig.data, q ∈ env.data) (hnich : (0xa0000388#64, 0x0555555555555555#64) ∈ env.data)
-    (hOod : ReadOodC env (liftProg GenF.fns) GenF.Idx.Verifier.ReadOod GenF.Needs.Verifier.ReadOod)
-    (hNv : NovelEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.Whir.NovelEval GenF.Needs.Verifier.Whir.NovelEval)
-    (hRW : RingEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.RingSwitch.RingWeight.Evaluate
-      GenF.Needs.Verifier.RingSwitch.RingWeight.Evaluate)
+    (hda : Shared.MaskAData env)
     (hGl : GluedEvalC env (liftProg GenF.fns) GenF.Idx.Verifier.Whir.GluedWeight.Evaluate
       GenF.Needs.Verifier.Whir.GluedWeight.Evaluate)
     {need : Nat} (hn : GenF.Needs.Verifier.VerifyStackedOpening ≤ need) :
@@ -90,16 +89,16 @@ theorem total_image {env : EnvH} (hae : env.alloc = AllocEnv.image) (hdata : Kec
     (Field.KInv.total_image env hd (by omega))
     (Transcript.NextScalars.total_image hae hdata hsl (by decide))
     (Transcript.GrindCheck.grindCheck_image hdata hsl (by omega)) (Field.Clmul.total_image env hd (by omega))
-    (fun a b live own τ => (hOod a b live own τ).mono_need (by decide))
+    (ReadOod.total_image hae hdata hsl (by decide))
     (SampleQueries.total_image hae hmul htabS (Transcript.Duplex.duplex_image hdata hsl (by decide)) (by decide))
     (Transcript.Merkle.total_image hae hmul htabM hdata hsl (by decide))
     (SubspaceAt.total_image hae (Field.Clmul.total_image env hd le_rfl) (by omega))
-    (fun a b live own τ => (hNv a b live own τ).mono_need (by decide))
+    (NovelEval.total_image hae hd (by decide))
     (LanesOf.total_image hae (by decide)) (FoldRow.total_image hae hd (by decide))
     (Runtime.FromElemOpt.total_image env hae hnich (by decide))
     (Transcript.Sumcheck.total_image hae hdata hsl hd (by decide))
     (Runtime.ConcatSlice.total_image env hae (by decide))
-    (Closure1.total_image hae hd hRW (by decide))
+    (Closure1.total_image hae hd hda (by decide))
     (fun a b live own τ => (hGl a b live own τ).mono_need (by decide))
     (Field.EMul.total_image env hd (by omega)) (Multilinear.MultilinearEvalE.total_image env hae hd (by omega))
     (Alloc.Halt.capacity_overflow_image env 0) (Runtime.Panics.panicBoundsCheck_image env 0)
