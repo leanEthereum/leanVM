@@ -68,6 +68,6 @@ fn guest_transcript_step_matches_the_native_duplex() {
 
     let program = compile(&parse(&src).expect("parse"));
     execute(&program, &[], [first, second]).expect("the guest's step is the native duplex");
-    let wrong = second + F128::new(1, 0);
+    let wrong = second + F128::ONE;
     assert!(execute(&program, &[], [first, wrong]).is_err());
 }

@@ -1,6 +1,6 @@
 //! Proof transport and Fiat-Shamir.
 
-use crate::field::{E, K, ZERO};
+use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
 use crate::merkle::MerklePath;
 use crate::multilinear::{log2_strict, poly_eval};
@@ -42,7 +42,7 @@ impl Sponge {
                 keccak_f(&mut state);
                 state
             },
-            pending: [(ZERO, 0); RATE_SCALARS],
+            pending: [(E::ZERO, 0); RATE_SCALARS],
             n_pending: 0,
             ground: None,
         }
@@ -224,12 +224,12 @@ impl<'a> Transcript<'a> {
             None => {
                 let constant = self.next_scalar()?;
                 let tail = self.next_scalars(count - 2)?;
-                [vec![constant, claim + E::sum(tail.iter().copied())], tail].concat()
+                [vec![constant, claim + tail.iter().sum()], tail].concat()
             }
             // `(1 + r) q(0) + r q(1) == claim`. The transcript contains c1, c2, c3 ... (r := eq_factor)
             Some(eq_factor) => {
                 let tail = self.next_scalars(count - 1)?;
-                [vec![claim + eq_factor * E::sum(tail.iter().copied())], tail].concat()
+                [vec![claim + eq_factor * tail.iter().sum::<E>()], tail].concat()
             }
         };
         self.grind_check(grinding_bits((count - 1 + usize::from(eq_factor.is_some())) as u128))?;

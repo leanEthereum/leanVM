@@ -86,18 +86,17 @@ impl Bytecode {
         let (low, high) = point.split_at(point.len().min(BLOCK_LOG));
         let (low_weights, high_weights) = (eq_kernel(low), eq_kernel(high));
         let block_value = |block: &Vec<(K, Vec<u16>)>| {
-            E::sum(
-                block
-                    .iter()
-                    .map(|(word, at)| E::sum(at.iter().map(|&i| low_weights[i as usize])) * *word),
-            )
-        };
-        Ok(E::sum(
-            self.blocks
+            block
                 .iter()
-                .zip(&high_weights)
-                .map(|(block, &weight)| weight * block_value(block)),
-        ))
+                .map(|(word, at)| at.iter().map(|&i| low_weights[i as usize]).sum::<E>() * *word)
+                .sum::<E>()
+        };
+        Ok(self
+            .blocks
+            .iter()
+            .zip(&high_weights)
+            .map(|(block, &weight)| weight * block_value(block))
+            .sum())
     }
 }
 
