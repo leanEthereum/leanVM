@@ -380,7 +380,7 @@ pub fn verify(
 }
 
 /// Lift `ColumnClaim`s to located PCS claims: a claim on column `c` lives in
-/// the slot at `placements[c].offset`, with the claim's point as the low point.
+/// the slot at the column's offset, with the claim's point as the low point.
 ///
 /// The columns `q_keccak` carries are virtual: they have no committed placement. A claim
 /// `col(r) = v` on one (at the `n_log`-dim instance point `r`) is re-routed to the equal
