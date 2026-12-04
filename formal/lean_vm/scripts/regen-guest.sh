@@ -43,6 +43,8 @@ trap 'rm -rf "$tmp"' EXIT
 # The core IR's parse, shared by the core-mode generators; their pairings, computed once while what they
 # read is unchanged (`scripts/core-mode/memo.py`).
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
+# The count generators' parse of the core IR, shared (`scripts/count/core.py`).
+export COUNT_CORE_CACHE=$tmp/count-core
 
 # A Lean build: skipped under `--check`, which builds every target first (`prebuild`). One at a time
 # (`$tmp/lake.lock`): the parts run at once, and a Lean run of built modules (`leanrun`) waits for no
