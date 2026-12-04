@@ -38,7 +38,7 @@
 
   ## Main definitions
 
-  * `MerkleEC`, `SumcheckEC`, `DeriveConfigEC`, `SampleQueriesEC` (named hypotheses)
+  * `DeriveConfigEC`, `SampleQueriesEC` (named hypotheses)
   * `Fx`, `AtV`, `Stops`, `Rets`, `Entry`, `A1Goal` to `A19Goal`, `A19MleGoal`, `A21Goal`, `A22Goal`
 -/
 
@@ -64,60 +64,10 @@ open LeanVM.Protocol.Verifier (FoldRound)
 /-! ## The callees' `Err` payloads (named hypotheses)
 
 Where `verify_stacked_opening` forwards a callee's `Err` as its own result, the word it returns is the callee's
-`Err.f0` payload, which must not be `Ok`'s niche. `NextScalarsC` (track T, `wt4`), `ReadOodC` and `GluedEvalC` pin
-it (`ErrWordOk`); `MerkleC`, `SumcheckC` (track T) and `DeriveConfigC`, `SampleQueriesC` (W1) do not yet. Until
+`Err.f0` payload, which must not be `Ok`'s niche. `NextScalarsC`, `MerkleC`, `SumcheckC` (track T, `wt4`),
+`ReadOodC` and `GluedEvalC` pin it (`ErrWordOk`); `DeriveConfigC` and `SampleQueriesC` (W1) do not yet. Until
 their owners add the conjunct, the goals take each as the contract with it (`…EC`, `Fx`'s `e…` fields): the contract
 verbatim, its `none` arm strengthened by `ErrWordOk` at the slot's `Err.f0`. -/
-
-/-- **`merkle`'s contract with its `Err` payload pinned** (`MerkleC` and `ErrWordOk`). -/
-def MerkleEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ (t : Model.TState) (bs : List Hole) (root : List (BitVec 8)) (qs : List Word), ContractXTH env p i need
-    (fun live own _ regs m => own = [] ∧
-      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m ∧
-      DigestAtH m (regs .x12) root ∧
-      InputOk env live (regs .x2) (regs .x11) (regs .x12) GenF.Layouts.Digest.byteSize ∧
-      regs .x15 = BitVec.ofNat 64 qs.length ∧ WordsAt m (regs .x14) qs ∧ (qs = [] ∨ (regs .x14).toNat % 8 = 0) ∧
-      InputOk env live (regs .x2) (regs .x11) (regs .x14) (GenF.Layouts.K.byteSize * qs.length) ∧
-      regs .x13 ≠ 0#64)
-    (fun live _ _ regs m _ m' live' => match (Model.TM.merkle root (regs .x13) qs (regs .x16).toNat).run t with
-      | some (rows, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-          PVecAtH GenF.Layouts.SliceE.byteSize (KSliceAtH bs) m' (regs .x10) rows bufs ∧
-          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
-          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0))
-    (fun regs _ a =>
-      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
-        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
-    (fun regs _ => merkleP (regs .x16).toNat (regs .x15).toNat) (fun regs _ => merkleD (regs .x15).toNat)
-    (fun _ _ _ _ _ => False)
-
-/-- **`sumcheck`'s contract with its `Err` payload pinned** (`SumcheckC` and `ErrWordOk`). -/
-def SumcheckEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ (t : Model.TState) (bs : List Hole) (claim : E) (eqs : List (Option E)), ContractXTH env p i need
-    (fun live own _ regs m => own = [] ∧
-      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecEE.byteSize t m ∧
-      regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧ 2 ≤ (regs .x14).toNat ∧
-      regs .x16 = BitVec.ofNat 64 eqs.length ∧
-      InputOk env live (regs .x2) (regs .x11) (regs .x15) (GenF.Layouts.OptionE.byteSize * eqs.length) ∧
-      (eqs = [] ∨ (regs .x15).toNat % 8 = 0) ∧
-      ∀ k (h : k < eqs.length),
-        OptEAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.OptionE.byteSize * k)) (eqs[k].map Model.limbs))
-    (fun live _ _ regs m _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
-      | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-          EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
-          EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
-          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
-          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧
-          ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t)
-    (fun regs _ a =>
-      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecEE.byteSize) ∨
-        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
-    (fun regs _ => sumcheckP (regs .x14).toNat (regs .x16).toNat)
-    (fun regs _ => allocP (GenF.Layouts.E.byteSize * (regs .x16).toNat))
-    (fun _ _ _ regs _ => sumcheckFail (regs .x14).toNat eqs ([], claim) t)
 
 /-- **`derive_config`'s contract with its `Err` payload pinned** (`DeriveConfigC` and `ErrWordOk`). -/
 def DeriveConfigEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -176,10 +126,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hH : HaltH env p L.halt.idx
-  /-- Named hypotheses (the `Err` payloads), until `MerkleC`, `SumcheckC`, `DeriveConfigC`, `SampleQueriesC` pin
-  them. -/
-  eMk : MerkleEC env p L.merkle.idx n
-  eSc : SumcheckEC env p L.sumcheck.idx n
+  /-- Named hypotheses (the `Err` payloads), until `DeriveConfigC` and `SampleQueriesC` pin them. -/
   eCfg : DeriveConfigEC env p L.deriveConfig.idx n
   eSq : SampleQueriesEC env p L.sampleQueries.idx n
   room : env.stackLimit.toNat + 0x380 + n ≤ top.toNat

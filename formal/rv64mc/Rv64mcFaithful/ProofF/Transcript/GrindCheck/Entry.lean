@@ -119,7 +119,7 @@ theorem entry_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp 
     show match (Model.TM.grindCheck (regs .x11).toNat).run t with
       | some ((), t') => _ | none => _
     rw [run_none hb0 hnone]
-    exact ⟨by decide, fun h => by simp [grindFail, hnone] at h⟩
+    exact ⟨.inl rfl, fun h => by simp [grindFail, hnone] at h⟩
   -- the nonce's loads: in the heap, 8-aligned
   all_goals
     obtain ⟨v, hv, hE, hp8, hpb, hpt, hv0, hv1⟩ := elem hT (by assumption)

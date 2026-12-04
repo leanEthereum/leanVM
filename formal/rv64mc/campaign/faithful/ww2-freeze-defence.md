@@ -9,7 +9,7 @@ This is the defence of W2's freeze. It covers four things. The first is `verify_
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Contract.lean` | `VsoOut` (41), `VsoPre` (51), `vsoRun` (77), `vsoFail` (89, the panic, round 2), `VsoPost` (101), the peak `vsoP` (162) and its terms (112 to 151), `VsoC` (173) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Tails.lean` | the Model's rests the cuts name, from `residualRest` (37) to `roundsRest` (132); `whirLevels_cons` (139, `rfl`); their panics (round 2), `Then` (149) to `levelsFail` (276) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/Cuts.lean` | `Ctx` (49), `Rest` (94), `PRest` (99, round 2), the components (`Fr` 159 to `LvlAt` 312), the cuts `C0At` (320) to `C16At` (877), the exits `Res` (888) to `XAt` (956) |
-| `Rv64mcFaithful/ProofF/Whir/StackedOpening/Parts.lean` | the named hypotheses `MerkleEC` (73) to `SampleQueriesEC` (131, round 2), `Fx` (140), `AtV` (190), `Stops` (197), `Rets` (203), `Entry` (211), `Hyp` (218), `A1Goal` (222) to `A22Goal` (390), `A19MleGoal` (368) |
+| `Rv64mcFaithful/ProofF/Whir/StackedOpening/Parts.lean` | the named hypotheses `DeriveConfigEC` and `SampleQueriesEC` (round 2; `MerkleEC`, `SumcheckEC` removed at the merge of faithful `3a02cf9178`), `Fx` (140), `AtV` (190), `Stops` (197), `Rets` (203), `Entry` (211), `Hyp` (218), `A1Goal` (222) to `A22Goal` (390), `A19MleGoal` (368) |
 | `Rv64mcFaithful/ProofF/Whir/StackedOpening/PA2.lean`, `Lemmas.lean` | `a2_proof : A2Goal` (the first part proved) and the lemmas the other parts will reuse (`lvParts_keep`, `hp_alloc`) |
 | `Rv64mcFaithful/ProofF/Shared/Repr/Result.lean` | `errVariants` (33), `ErrWordOk` (36), `ErrWordOk.ne_ok` (39), round 2 |
 | (`Pending.lean`, removed) | the verbatim copies of F's and T's statements (`KeptH`, `SlotH`, `SlotOut`, `StackWeightAtH`, `PowersC`, `MultilinearEvalEC` and the rest) were deleted when faithful `bed49be498` (F3) landed their owners' `def`s: each copy was checked identical to the landed one, normalising whitespace (`RingWeightOwnsH` differs only in naming T's `RingWeightAtH` as `Pending.RingWeightAtH`, F's copy of it). `Callees.lean`, `Contract.lean`, `Cuts.lean` and `Parts.lean` now name `Shared`'s and `Shared.Contracts`' `def`s directly |
@@ -270,8 +270,9 @@ The Lean statements were right: the goals use `XCAt` and `XSAt` only as A22's en
 
 ## 8. Open questions
 
-- The `Err` payload of `MerkleC`, `SumcheckC` (track T), `DeriveConfigC` and `SampleQueriesC` (W1): until their owners add `ErrWordOk` to the `none` arm, VSO's goals take the strengthened contracts as named hypotheses (`Fx`'s `eMk`, `eSc`, `eCfg`, `eSq`; section 10, B2). The census there lists every contract concerned.
+- The `Err` payload of `DeriveConfigC` and `SampleQueriesC` (W1): until their owner adds `ErrWordOk` to the `none` arm, VSO's goals take the strengthened contracts as named hypotheses (`Fx`'s `eCfg`, `eSq`; section 10, B2). `MerkleC` and `SumcheckC` carry it since faithful `3a02cf9178` (T4), merged here: `Fx`'s `eMk` and `eSc` are gone and the goals use `hMk`, `hSc`. The census there lists every contract concerned.
 - `vsoFail → vsoRun = none` (a panic predicate holds only where the Model fails) is not proved: every callee `Fail` implies its own Model `none`, so it holds by construction, but nothing in the contract needs it. The caller (`walk`) will need `¬ vsoFail` on decodable input (`BoolVerdict`, rule 18), proved from the callees' unreachability lemmas (`not_vkFail`'s pattern for the grinds).
+- After the merge of W2 and B: one shared `Then` for `Tails.lean`'s and `wb2`'s `VerifyBusBalance/Defs.lean`'s (the coordinator's dedup note).
 - Whether the whole-function theorem wants `XS`'s `512 < n` as a cut conjunct (as now) or derived from the branch. The fixtures never reach `XS`.
 - Whether A19's tail (2039 to 2053), proved inside A15 to A18's error runs, should become its own goal with a cut. This would mean adding predicates at the joins.
 
@@ -298,7 +299,7 @@ The review (`review-ww2-statements.md`'s findings, at `54b5289808`) asked for B1
 
 **B1, `D1At` false on the final level.** `D1` (1561) is entered from `D0` (1556 to 1560, `x11`, `x13` loaded from slots `0x0`, `0x128`) and from the final level at 2052, 2053, where `x11` is `folded`'s pointer (`x24`) while slot `0x0` still holds a freed level's halves. `D1At` is now stated over the registers, as the review proposed: `∃ v8 v22, Dr X (vecBlocks (r .x13) (r .x11) (r .x13 <<< 4) ++ (blkS … 0x220 0x228 3 ++ (blkJ … ++ blocks …))) v8 (r .x9) v22 (r .x9) r M ∧ GlOk X M ∧ r .x13 ≠ 0`. `cut_d1` already built the block from `(x11, x13)`; it now checks exactly these conjuncts (it never read the slots, which is why the old statement passed it). A21's `D0` branch reaches the new `D1` with the slots' values in `x11`, `x13`. Rule 17's method (m5) changed with it: see below.
 
-**B2, the forwarded `Err` word.** On eleven paths VSO's result word is a callee's `Err.f0` payload. `Shared/Repr/Result.lean` now has `errVariants` (one past `VerifierError::BytecodeShape`'s index, from `GenF.Layouts`: 31) and `ErrWordOk m a := (m.getMem a).toNat < errVariants`, with `ErrWordOk.ne_ok` (such a word is not `Ok`'s niche `2^64 - 1`). `ReadOodPost`'s and `GluedEvalC`'s `none` arms gain `ErrWordOk` at the slot's `Err.f0`; their twins check it through the `ResultE`/`ResultVecEE` slot as before (the payloads seen are small discriminants). Until `MerkleC`, `SumcheckC` (T) and `DeriveConfigC`, `SampleQueriesC` (W1) carry it, `Parts.lean` defines `MerkleEC`, `SumcheckEC`, `DeriveConfigEC`, `SampleQueriesEC` (each the contract verbatim with `ErrWordOk` added to its `none` arm) and `Fx` takes them as the named fields `eMk`, `eSc`, `eCfg`, `eSq`. When an owner lands the conjunct, its field is discharged by its contract and removed. `NextScalarsC` pins `StreamExhausted` at `Err.f0` on `wt4`, which VSO will get at the next merge; `grind_check`'s word is its own `a0`.
+**B2, the forwarded `Err` word.** On eleven paths VSO's result word is a callee's `Err.f0` payload. `Shared/Repr/Result.lean` now has `errVariants` (one past `VerifierError::BytecodeShape`'s index, from `GenF.Layouts`: 31) and `ErrWordOk m a := (m.getMem a).toNat < errVariants`, with `ErrWordOk.ne_ok` (such a word is not `Ok`'s niche `2^64 - 1`). `ReadOodPost`'s and `GluedEvalC`'s `none` arms gain `ErrWordOk` at the slot's `Err.f0`; their twins check it through the `ResultE`/`ResultVecEE` slot as before (the payloads seen are small discriminants). Until `MerkleC`, `SumcheckC` (T) and `DeriveConfigC`, `SampleQueriesC` (W1) carry it, `Parts.lean` defines `MerkleEC`, `SumcheckEC`, `DeriveConfigEC`, `SampleQueriesEC` (each the contract verbatim with `ErrWordOk` added to its `none` arm) and `Fx` takes them as the named fields `eMk`, `eSc`, `eCfg`, `eSq`. When an owner lands the conjunct, its field is discharged by its contract and removed: `eMk` and `eSc` were removed at the merge of faithful `3a02cf9178`, whose `MerkleC` and `SumcheckC` are the `…EC` copies verbatim. `NextScalarsC` pins `StreamExhausted` at `Err.f0` on `wt4`, which VSO will get at the next merge; `grind_check`'s word is its own `a0`.
 
 The census (the payload stated as the bound `ErrWordOk`, an exact code optional, by the coordinator's policy; every contract in `Shared/Contracts`, plus W's own `Whir/Contracts.lean` and `Whir/Callees.lean`, on this branch and on faithful `0a098b9bdd`, `wt4`, `wb2`, `wk3`, `wl1b`, by `scratchpad/tools/census.py` and a read of each hit):
 
@@ -1951,60 +1952,10 @@ open LeanVM.Protocol.Verifier (FoldRound)
 /-! ## The callees' `Err` payloads (named hypotheses)
 
 Where `verify_stacked_opening` forwards a callee's `Err` as its own result, the word it returns is the callee's
-`Err.f0` payload, which must not be `Ok`'s niche. `NextScalarsC` (track T, `wt4`), `ReadOodC` and `GluedEvalC` pin
-it (`ErrWordOk`); `MerkleC`, `SumcheckC` (track T) and `DeriveConfigC`, `SampleQueriesC` (W1) do not yet. Until
+`Err.f0` payload, which must not be `Ok`'s niche. `NextScalarsC`, `MerkleC`, `SumcheckC` (track T, `wt4`),
+`ReadOodC` and `GluedEvalC` pin it (`ErrWordOk`); `DeriveConfigC` and `SampleQueriesC` (W1) do not yet. Until
 their owners add the conjunct, the goals take each as the contract with it (`…EC`, `Fx`'s `e…` fields): the contract
 verbatim, its `none` arm strengthened by `ErrWordOk` at the slot's `Err.f0`. -/
-
-/-- **`merkle`'s contract with its `Err` payload pinned** (`MerkleC` and `ErrWordOk`). -/
-def MerkleEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ (t : Model.TState) (bs : List Hole) (root : List (BitVec 8)) (qs : List Word), ContractXTH env p i need
-    (fun live own _ regs m => own = [] ∧
-      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecE.byteSize t m ∧
-      DigestAtH m (regs .x12) root ∧
-      InputOk env live (regs .x2) (regs .x11) (regs .x12) GenF.Layouts.Digest.byteSize ∧
-      regs .x15 = BitVec.ofNat 64 qs.length ∧ WordsAt m (regs .x14) qs ∧ (qs = [] ∨ (regs .x14).toNat % 8 = 0) ∧
-      InputOk env live (regs .x2) (regs .x11) (regs .x14) (GenF.Layouts.K.byteSize * qs.length) ∧
-      regs .x13 ≠ 0#64)
-    (fun live _ _ regs m _ m' live' => match (Model.TM.merkle root (regs .x13) qs (regs .x16).toNat).run t with
-      | some (rows, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-          PVecAtH GenF.Layouts.SliceE.byteSize (KSliceAtH bs) m' (regs .x10) rows bufs ∧
-          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.tag ∧
-          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0))
-    (fun regs _ a =>
-      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
-        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
-    (fun regs _ => merkleP (regs .x16).toNat (regs .x15).toNat) (fun regs _ => merkleD (regs .x15).toNat)
-    (fun _ _ _ _ _ => False)
-
-/-- **`sumcheck`'s contract with its `Err` payload pinned** (`SumcheckC` and `ErrWordOk`). -/
-def SumcheckEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ (t : Model.TState) (bs : List Hole) (claim : E) (eqs : List (Option E)), ContractXTH env p i need
-    (fun live own _ regs m => own = [] ∧
-      TranscSlotPre env live bs (regs .x2) (regs .x11) (regs .x10) GenF.Layouts.ResultVecEE.byteSize t m ∧
-      regs .x12 = (Model.limbs claim).1 ∧ regs .x13 = (Model.limbs claim).2 ∧ 2 ≤ (regs .x14).toNat ∧
-      regs .x16 = BitVec.ofNat 64 eqs.length ∧
-      InputOk env live (regs .x2) (regs .x11) (regs .x15) (GenF.Layouts.OptionE.byteSize * eqs.length) ∧
-      (eqs = [] ∨ (regs .x15).toNat % 8 = 0) ∧
-      ∀ k (h : k < eqs.length),
-        OptEAtH m (regs .x15 + BitVec.ofNat 64 (GenF.Layouts.OptionE.byteSize * k)) (eqs[k].map Model.limbs))
-    (fun live _ _ regs m _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
-      | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
-          EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
-          EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
-          TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
-      | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =
-          BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.tag ∧
-          ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0) ∧
-          ¬ sumcheckFail (regs .x14).toNat eqs ([], claim) t)
-    (fun regs _ a =>
-      ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecEE.byteSize) ∨
-        ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize))
-    (fun regs _ => sumcheckP (regs .x14).toNat (regs .x16).toNat)
-    (fun regs _ => allocP (GenF.Layouts.E.byteSize * (regs .x16).toNat))
-    (fun _ _ _ regs _ => sumcheckFail (regs .x14).toNat eqs ([], claim) t)
 
 /-- **`derive_config`'s contract with its `Err` payload pinned** (`DeriveConfigC` and `ErrWordOk`). -/
 def DeriveConfigEC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
@@ -2063,10 +2014,7 @@ structure Fx (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (n : Nat
   hPB : AbortsH env p L.panicBoundsCheck.idx 0
   hSI : AbortsH env p L.sliceIndexFail.idx 0
   hH : HaltH env p L.halt.idx
-  /-- Named hypotheses (the `Err` payloads), until `MerkleC`, `SumcheckC`, `DeriveConfigC`, `SampleQueriesC` pin
-  them. -/
-  eMk : MerkleEC env p L.merkle.idx n
-  eSc : SumcheckEC env p L.sumcheck.idx n
+  /-- Named hypotheses (the `Err` payloads), until `DeriveConfigC` and `SampleQueriesC` pin them. -/
   eCfg : DeriveConfigEC env p L.deriveConfig.idx n
   eSq : SampleQueriesEC env p L.sampleQueries.idx n
   room : env.stackLimit.toNat + 0x380 + n ≤ top.toNat

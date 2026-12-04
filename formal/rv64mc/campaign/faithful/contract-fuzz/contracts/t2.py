@@ -1,7 +1,9 @@
 # Wave T2's sponge and transcript contracts (`ProofF/Shared/Contracts/Transcript.lean`): `DuplexC`, `SampleC`,
 # `NextScalarC`, `GrindCheckC`, against a Python port of `transcript.rs` (`Sponge`, `Transcript`). `MUT` names a
 # deliberate mutation: `duplex-skip-tag` (the reference writes a zero tag), `sample-swap` (limbs swapped),
-# `next-noobserve` (the reference does not absorb), `grind-mask-off1` (the mask one bit short).
+# `next-noobserve` (the reference does not absorb), `grind-mask-off1` (the mask one bit short), `grind-err-code`
+# (`GrindCheckC`'s `Err` word: `GrindingNonce` taken for `4`), `next-errword-low` (`NextScalarC`'s `ErrWordOk` bound
+# `2` for `31`).
 import bcmodel
 from contracts.common import Contract, read_ok, dst_ok, apart, stop_fail, off_free, MUT
 
@@ -10,6 +12,17 @@ SPONGE, TRANSCRIPT, PROOF = 328, 360, 48
 SP_STATE, SP_PENDING, SP_NPENDING, SP_GROUND = 24, 224, 320, 0
 TR_PROOF, TR_STREAM, TR_OPENING, TR_CHECKED = 328, 336, 344, 352
 RESULT_E = 24
+STREAM_EXHAUSTED, GRINDING_NONCE, ERR_VARIANTS = 2, 3, 31
+
+
+def grind_err_ok(w):
+    """`GrindCheckC`'s `none` arm's word: `StreamExhausted` or `GrindingNonce`."""
+    return w in (STREAM_EXHAUSTED, 4 if 'grind-err-code' in MUT else GRINDING_NONCE)
+
+
+def err_word_ok(w):
+    """`ErrWordOk`: the `VerifierError` discriminant names a variant."""
+    return w < (2 if 'next-errword-low' in MUT else ERR_VARIANTS)
 OK_UNIT = M64
 
 
@@ -208,7 +221,9 @@ class NextScalarC(Contract):
         if kind == 'panic':
             return 'returned where absorb panics'
         if kind == 'err':
-            return None if e.peek(res) == 1 and e.peek(res + 8) != OK_UNIT else 'Err slot'
+            if e.peek(res) != 1 or e.peek(res + 8) == OK_UNIT:
+                return 'Err slot'
+            return None if err_word_ok(e.peek(res + 8)) else 'Err word %d: ErrWordOk' % e.peek(res + 8)
         if e.peek(res) != 0 or (e.peek(res + 8), e.peek(res + 16)) != v:
             return 'Ok slot'
         if e.peek(a + TR_STREAM) != t['off'] + 1:
@@ -271,7 +286,7 @@ class GrindCheckC(Contract):
         if kind == 'panic':
             return 'returned where absorb panics'
         if kind == 'err':
-            return None if r[10] != OK_UNIT else 'Ok where the Model fails'
+            return None if grind_err_ok(r[10]) else 'Err word %d, not StreamExhausted or GrindingNonce' % r[10]
         if r[10] != OK_UNIT:
             return 'Err where the Model succeeds'
         if e.peek(a + TR_PROOF) != t['proof'] or e.peek(a + TR_OPENING) != t['opening'] or \
@@ -366,7 +381,11 @@ class NextScalarsC(Contract):
         if kind == 'panic':
             return 'returned where absorb panics'
         if kind == 'err':
-            return None if e.peek(res) == M64 else 'Err slot'
+            if e.peek(res) != M64:
+                return 'Err slot'
+            # `VerifierError::StreamExhausted` (`GenF.Layouts.VerifierError.StreamExhausted.tag`) in the second word
+            want = 3 if 'scalars-err-code' in MUT else 2
+            return None if e.peek(res + 8) == want else 'Err code %d' % e.peek(res + 8)
         cap, ptr, ln = e.peek(res), e.peek(res + 8), e.peek(res + 16)
         if ln != len(vs) or cap < ln:
             return 'Vec header'

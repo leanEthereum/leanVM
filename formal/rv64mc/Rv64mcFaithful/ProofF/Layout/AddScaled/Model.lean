@@ -6,7 +6,7 @@
   * `pre f g w k`: `self`'s terms after the first `k` terms of `other`, the outer loop's invariant (`addScaledRust`'s
     fold cut at `k`); `pre_succ` is one iteration, `pre_all` the result, `pre_length_le` the length bound.
   * `capTo c n`: the capacity `grow_one`'s chain from `c` reaches when a vector of length `n` is full at most once
-    per push; `capTo_succ`, `growsP_succ` are one push, `growsP_mono` the monotonicity the final peak reads.
+    per push; `capTo_succ`, `growsP_succ` are one push (`le_capTo`, `growsP_mono` are in `Shared/Contracts/Layout`).
   * `cmpFrom a b i`: the compiled lexicographic comparison of two `Vec<usize>` from index `i` (the word loop, then the
     lengths), which is `List`'s `<` on the suffixes (`cmpFrom_eq`).
 
@@ -17,7 +17,7 @@
   ## Main results
 
   * `pre_zero`, `pre_succ`, `pre_all`, `addTermRust_length_le`, `pre_length_le`
-  * `le_capTo`, `capTo_succ`, `growsP_succ`, `growsP_mono`
+  * `capTo_succ`, `growsP_succ`
   * `cmpFrom_eq`, `cmpFrom_zero`
 -/
 
@@ -86,11 +86,6 @@ theorem growsP_of_lt {sz c n : ℕ} (h : c < n) :
     growsP sz c n = alignSize (sz * max (2 * c) 4) + growsP sz (max (2 * c) 4) n := by
   rw [growsP]; simp only [show ¬ n ≤ c by omega, ↓reduceIte]
 
-theorem le_capTo (c n : ℕ) : n ≤ capTo c n := by
-  induction c using Rv64mc.ProofF.Shared.Contracts.capTo.induct n with
-  | case1 c h => rw [capTo_of_le h]; exact h
-  | case2 c h ih => rw [capTo_of_lt (by omega)]; exact ih
-
 /-- **One push**: the capacity holds `n + 1` unless the vector was full (`n = capTo c n`), when it grows once. -/
 theorem capTo_succ (c n : ℕ) :
     capTo c (n + 1) = if n = capTo c n then max (2 * capTo c n) 4 else capTo c n := by
@@ -119,11 +114,6 @@ theorem growsP_succ (sz c n : ℕ) : growsP sz c (n + 1) =
     rw [growsP_of_lt (n := n + 1) (by omega), growsP_of_lt (n := n) (by omega), capTo_of_lt (n := n) (by omega),
       ih]
     omega
-
-theorem growsP_mono (sz c : ℕ) {n n' : ℕ} (h : n ≤ n') : growsP sz c n ≤ growsP sz c n' := by
-  induction n', h using Nat.le_induction with
-  | base => exact le_refl _
-  | succ n' _ ih => rw [growsP_succ]; omega
 
 /-! ## The lexicographic comparison -/
 

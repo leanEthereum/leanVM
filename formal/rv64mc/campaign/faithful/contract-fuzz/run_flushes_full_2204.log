@@ -1,0 +1,721 @@
+fuzz_flushes.py mode full seed 2204
+capture.py --contracts flushes --jobs 16 --model --model-dir /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wl2/lean-run --flips 15 --seed 2204 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+mode contracts, contracts flushes, mutations -, cuts -, windows on, seed 2204, 576 runs
+run chain1000-rate3-flip: 24044 words, 2976566 steps, 4s, halt 2; allocations 861, frees 285; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w5941b6: 24044 words, 3440830 steps, 5s, halt 1476394504; allocations 2070, frees 858
+run chain1000-rate3-flip+flip@w6074b8: 24044 words, 3345121 steps, 5s, halt 1476394456; allocations 1862, frees 778
+run chain1000-rate3-flip+flip@w5156b34: 24044 words, 3466320 steps, 4s, halt 2013265760; allocations 2130, frees 883
+run chain1000-rate3-flip+flip@w5472b24: 24044 words, 3262531 steps, 4s, halt 2; allocations 1661, frees 671; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w3410b11: 24044 words, 3441449 steps, 5s, halt 1476394248; allocations 2070, frees 862
+run chain1000-rate3-flip+flip@w2575b54: 24044 words, 3466250 steps, 5s, halt 2; allocations 2130, frees 883; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w3549b60: 24044 words, 3529265 steps, 5s, halt 2; allocations 2273, frees 943; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w5679b6: 24044 words, 3495432 steps, 5s, halt 2; allocations 2207, frees 911; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w5237b21: 24044 words, 3564267 steps, 5s, halt 2; allocations 2363, frees 972; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w5411b29: 24044 words, 3398136 steps, 5s, halt 2; allocations 1941, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w3389b34: 24044 words, 2879376 steps, 4s, halt 2; allocations 490, frees 109; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w2147b11: 24044 words, 3337613 steps, 5s, halt 2; allocations 1836, frees 766; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w2946b21: 24044 words, 3229589 steps, 4s, halt 2; allocations 1576, frees 635; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w3272b31: 24044 words, 3494383 steps, 4s, halt 2; allocations 2204, frees 911; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3-flip+flip@w3127b54: 24044 words, 3564105 steps, 5s, halt 2; allocations 2362, frees 972; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3-trunc: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w3984b59: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w3009b5: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2302b49: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4162b56: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4613b40: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2697b11: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w5973b55: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w3934b34: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2525b4: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w3730b15: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w5565b21: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w4569b27: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2752b9: 24043 words, 2836950 steps, 3s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2720b20: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3-trunc+flip@w2760b0: 24043 words, 2836950 steps, 4s, halt 2; allocations 481, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain1000-rate3: 24044 words, 3398376 steps, 5s, halt 2; allocations 1943, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain1000-rate3+flip@w2465b50: 24044 words, 3577973 steps, 6s, halt 2; allocations 2393, frees 987; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3+flip@w2247b1: 24044 words, 3410609 steps, 6s, halt 2; allocations 1987, frees 823; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3+flip@w5260b11: 24044 words, 3505199 steps, 6s, halt 2; allocations 2229, frees 922; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3+flip@w4812b22: 24044 words, 3505199 steps, 5s, halt 2; allocations 2229, frees 922; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3+flip@w3485b45: 24044 words, 3541852 steps, 6s, halt 1476393624; allocations 2302, frees 959
+run chain1000-rate3+flip@w5816b8: 24044 words, 3401734 steps, 5s, halt 2; allocations 1961, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain1000-rate3+flip@w6129b13: 24044 words, 2885281 steps, 4s, halt 2; allocations 526, frees 109; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain1000-rate3+flip@w3838b45: 24044 words, 2885365 steps, 4s, halt 2; allocations 527, frees 109; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain1000-rate3+flip@w3575b56: 24044 words, 3505199 steps, 5s, halt 2; allocations 2229, frees 922; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3+flip@w4833b58: 24044 words, 3433540 steps, 5s, halt 2; allocations 2049, frees 851; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain1000-rate3+flip@w3064b22: 24044 words, 3424718 steps, 6s, halt 2; allocations 2027, frees 840; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3+flip@w2473b38: 24044 words, 3494793 steps, 6s, halt 2; allocations 2205, frees 911; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3+flip@w2147b49: 24044 words, 3537361 steps, 6s, halt 2; allocations 2297, frees 945; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain1000-rate3+flip@w6124b61: 24044 words, 3401747 steps, 6s, halt 2; allocations 1961, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain1000-rate3+flip@w2176b45: 24044 words, 3401747 steps, 5s, halt 2; allocations 1961, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain300-rate2-flip: 26574 words, 3421900 steps, 6s, halt 2013265800; allocations 2003, frees 812
+run chain300-rate2-flip+flip@w3373b26: 26574 words, 3580573 steps, 6s, halt 2; allocations 2397, frees 970; halt in Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w3077b51: 26574 words, 3463207 steps, 6s, halt 1476394440; allocations 2123, frees 858
+run chain300-rate2-flip+flip@w5099b33: 26574 words, 3213770 steps, 5s, halt 4; allocations 1545, frees 591
+run chain300-rate2-flip+flip@w4340b31: 26574 words, 3424124 steps, 6s, halt 2; allocations 2014, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w5530b42: 26574 words, 3266198 steps, 5s, halt 4; allocations 1669, frees 657
+run chain300-rate2-flip+flip@w4075b54: 26574 words, 3488627 steps, 6s, halt 2; allocations 2183, frees 883; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w4561b57: 26574 words, 3551642 steps, 6s, halt 2; allocations 2326, frees 943; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w2290b50: 26574 words, 3488697 steps, 6s, halt 2013265360; allocations 2183, frees 883
+run chain300-rate2-flip+flip@w4165b41: 26574 words, 3420513 steps, 6s, halt 2; allocations 1994, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w3753b20: 26574 words, 3446178 steps, 5s, halt 2; allocations 2077, frees 840; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w4310b48: 26574 words, 3455930 steps, 6s, halt 2; allocations 2102, frees 851; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w5706b17: 26574 words, 3421900 steps, 6s, halt 2013265688; allocations 2003, frees 812
+run chain300-rate2-flip+flip@w5178b60: 26574 words, 3519526 steps, 6s, halt 2; allocations 2265, frees 913; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain300-rate2-flip+flip@w3340b8: 26574 words, 3674796 steps, 6s, halt 1476393712; allocations 2595, frees 1057
+run chain300-rate2-flip+flip@w2935b34: 26574 words, 3420753 steps, 5s, halt 2; allocations 1996, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain300-rate2-trunc: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5390b36: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3190b53: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5086b42: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2130b48: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w2371b46: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5809b31: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5060b52: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4309b6: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3890b34: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4872b8: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3688b54: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w3965b34: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5305b52: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w4403b32: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2-trunc+flip@w5731b60: 26573 words, 2859471 steps, 4s, halt 2; allocations 534, frees 108; halt in Start > Main > VerifierRv64.Halt
+run chain300-rate2: 26574 words, 3451345 steps, 5s, halt 537112048; allocations 2092, frees 844
+run chain300-rate2+flip@w2362b8: 26574 words, 2901778 steps, 4s, halt 2; allocations 543, frees 109; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain300-rate2+flip@w5873b21: 26574 words, 3602045 steps, 6s, halt 2; allocations 2450, frees 989; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain300-rate2+flip@w2976b38: 26574 words, 3538419 steps, 5s, halt 2; allocations 2307, frees 933; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run chain300-rate2+flip@w2096b27: 26574 words, 2901830 steps, 4s, halt 2; allocations 544, frees 109; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain300-rate2+flip@w4905b8: 26574 words, 3448647 steps, 5s, halt 2; allocations 2085, frees 842; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain300-rate2+flip@w4458b24: 26574 words, 3424261 steps, 5s, halt 2; allocations 2015, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain300-rate2+flip@w2763b30: 26574 words, 3420513 steps, 5s, halt 2; allocations 1994, frees 812; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain300-rate2+flip@w4544b54: 26574 words, 3529442 steps, 6s, halt 2; allocations 2288, frees 922; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain300-rate2+flip@w3294b24: 26574 words, 3573099 steps, 5s, halt 2; allocations 2381, frees 959; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain300-rate2+flip@w4493b53: 26574 words, 3670696 steps, 6s, halt 2; allocations 2587, frees 1049; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain300-rate2+flip@w5001b19: 26574 words, 3488697 steps, 5s, halt 2013265792; allocations 2183, frees 883
+run chain300-rate2+flip@w5067b59: 26574 words, 3672550 steps, 6s, halt 2; allocations 2593, frees 1049; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain300-rate2+flip@w5390b43: 26574 words, 3488697 steps, 5s, halt 2013265808; allocations 2183, frees 883
+run chain300-rate2+flip@w5980b24: 26574 words, 3014229 steps, 4s, halt 4; allocations 961, frees 312
+run chain300-rate2+flip@w4464b29: 26574 words, 3593738 steps, 6s, halt 1476393416; allocations 2428, frees 987
+run chain4-rate1-flip: 38700 words, 3759769 steps, 6s, halt 2; allocations 2740, frees 986; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w2343b13: 38700 words, 3579367 steps, 6s, halt 2; allocations 2315, frees 811; halt in Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w4551b55: 38700 words, 3731833 steps, 6s, halt 2; allocations 2676, frees 958; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w2692b3: 38700 words, 3071191 steps, 4s, halt 2; allocations 1010, frees 182; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w2125b49: 38700 words, 3602755 steps, 6s, halt 2; allocations 2377, frees 841; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w4018b61: 38700 words, 3761513 steps, 6s, halt 2; allocations 2744, frees 988; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w2528b1: 38700 words, 3503317 steps, 5s, halt 1476394408; allocations 2169, frees 760
+run chain4-rate1-flip+flip@w3394b43: 38700 words, 3220249 steps, 4s, halt 2; allocations 1454, frees 402; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w4468b2: 38700 words, 3032473 steps, 4s, halt 2; allocations 845, frees 108; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w5125b0: 38700 words, 3607077 steps, 6s, halt 1476393840; allocations 2386, frees 850
+run chain4-rate1-flip+flip@w4997b1: 38700 words, 3503612 steps, 5s, halt 1476394528; allocations 2171, frees 760
+run chain4-rate1-flip+flip@w2656b50: 38700 words, 3577864 steps, 5s, halt 2; allocations 2309, frees 811; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w2383b60: 38700 words, 3574183 steps, 5s, halt 2; allocations 2290, frees 811; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w4353b54: 38700 words, 3644599 steps, 6s, halt 2013265792; allocations 2477, frees 882
+run chain4-rate1-flip+flip@w5168b62: 38700 words, 3712417 steps, 6s, halt 2; allocations 2629, frees 942; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain4-rate1-flip+flip@w4045b11: 38700 words, 3577864 steps, 5s, halt 2; allocations 2309, frees 811; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain4-rate1-trunc: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2866b20: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3665b26: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w4405b19: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3083b51: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2380b37: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2428b22: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3772b35: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2383b23: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3814b23: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w5188b4: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2176b45: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w2798b43: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w5171b21: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w3635b39: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1-trunc+flip@w5255b37: 38699 words, 2989582 steps, 4s, halt 2; allocations 828, frees 107; halt in Start > Main > VerifierRv64.Halt
+run chain4-rate1: 38700 words, 3632994 steps, 6s, halt 2; allocations 2449, frees 869; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1+flip@w4851b9: 38700 words, 3731833 steps, 6s, halt 2; allocations 2676, frees 958; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain4-rate1+flip@w2955b23: 38700 words, 3496187 steps, 5s, halt 2; allocations 2145, frees 748; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1+flip@w2345b55: 38700 words, 3836323 steps, 6s, halt 1476394296; allocations 2889, frees 1056
+run chain4-rate1+flip@w5293b48: 38700 words, 3536777 steps, 5s, halt 1476394432; allocations 2247, frees 794
+run chain4-rate1+flip@w4908b29: 38700 words, 3574183 steps, 5s, halt 2; allocations 2290, frees 811; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run chain4-rate1+flip@w3000b61: 38700 words, 3644599 steps, 6s, halt 2013265712; allocations 2477, frees 882
+run chain4-rate1+flip@w4014b37: 38700 words, 3684762 steps, 6s, halt 2; allocations 2576, frees 921; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1+flip@w5538b39: 38700 words, 3727604 steps, 6s, halt 2; allocations 2664, frees 958; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run chain4-rate1+flip@w3121b42: 38700 words, 3399319 steps, 5s, halt 2; allocations 1923, frees 634; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run chain4-rate1+flip@w4727b46: 38700 words, 3648216 steps, 6s, halt 2; allocations 2488, frees 882; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run chain4-rate1+flip@w5270b45: 38700 words, 3691722 steps, 5s, halt 2; allocations 2596, frees 923; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain4-rate1+flip@w3856b59: 38700 words, 3054119 steps, 4s, halt 537178656; allocations 968, frees 139
+run chain4-rate1+flip@w2290b38: 38700 words, 3834029 steps, 6s, halt 2; allocations 2887, frees 1048; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain4-rate1+flip@w3056b2: 38700 words, 3321451 steps, 5s, halt 2; allocations 1748, frees 535; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run chain4-rate1+flip@w4789b3: 38700 words, 3601562 steps, 5s, halt 2; allocations 2374, frees 839; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run conditionals-rate2-flip: 24906 words, 3154139 steps, 4s, halt 4; allocations 1473, frees 542
+run conditionals-rate2-flip+flip@w3258b31: 24906 words, 3240894 steps, 5s, halt 4; allocations 1669, frees 647
+run conditionals-rate2-flip+flip@w2896b38: 24906 words, 3421941 steps, 5s, halt 2; allocations 2067, frees 824; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w4682b30: 24906 words, 3506102 steps, 5s, halt 2; allocations 2272, frees 906; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w4004b34: 24906 words, 2924744 steps, 4s, halt 2; allocations 800, frees 219; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w4503b43: 24906 words, 3482097 steps, 5s, halt 2; allocations 2217, frees 880; halt in Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w3243b56: 24906 words, 3424095 steps, 5s, halt 2; allocations 2073, frees 826; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w3148b52: 24906 words, 3079728 steps, 4s, halt 537075904; allocations 1287, frees 437
+run conditionals-rate2-flip+flip@w3317b28: 24906 words, 3395271 steps, 5s, halt 2; allocations 1984, frees 796; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w5192b31: 24906 words, 2990994 steps, 4s, halt 4; allocations 1006, frees 323
+run conditionals-rate2-flip+flip@w3349b39: 24906 words, 3366337 steps, 5s, halt 2; allocations 1955, frees 784; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w4573b45: 24906 words, 2941131 steps, 4s, halt 4; allocations 851, frees 248
+run conditionals-rate2-flip+flip@w4808b14: 24906 words, 3082107 steps, 4s, halt 2; allocations 1293, frees 444; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w2321b2: 24906 words, 3502144 steps, 5s, halt 1476393624; allocations 2262, frees 906
+run conditionals-rate2-flip+flip@w2900b30: 24906 words, 3653441 steps, 6s, halt 2; allocations 2577, frees 1033; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2-flip+flip@w5060b43: 24906 words, 3587745 steps, 5s, halt 1476393664; allocations 2449, frees 982
+run conditionals-rate2-trunc: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w4763b48: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3712b19: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3159b53: 24905 words, 2810826 steps, 3s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3679b40: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2930b32: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w4785b22: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w5302b15: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2537b50: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3659b48: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2184b21: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3729b51: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2639b23: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w2126b26: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3813b33: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2-trunc+flip@w3249b63: 24905 words, 2810826 steps, 4s, halt 2; allocations 524, frees 92; halt in Start > Main > VerifierRv64.Halt
+run conditionals-rate2: 24906 words, 3506102 steps, 5s, halt 2; allocations 2272, frees 906; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2+flip@w3922b60: 24906 words, 3541184 steps, 5s, halt 2; allocations 2344, frees 931; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run conditionals-rate2+flip@w3259b14: 24906 words, 2852987 steps, 4s, halt 2; allocations 533, frees 93; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run conditionals-rate2+flip@w3288b41: 24906 words, 3466080 steps, 5s, halt 2; allocations 2174, frees 867; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.FlushesArith > VerifierRv64.Halt
+run conditionals-rate2+flip@w3233b43: 24906 words, 3482318 steps, 5s, halt 2; allocations 2218, frees 880; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run conditionals-rate2+flip@w4469b7: 24906 words, 3506102 steps, 5s, halt 2; allocations 2272, frees 906; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2+flip@w2904b38: 24906 words, 3088951 steps, 4s, halt 4; allocations 1304, frees 454
+run conditionals-rate2+flip@w2305b59: 24906 words, 3585470 steps, 6s, halt 2; allocations 2448, frees 973; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run conditionals-rate2+flip@w5089b55: 24906 words, 3396439 steps, 5s, halt 2; allocations 1992, frees 796; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run conditionals-rate2+flip@w4709b6: 24906 words, 3497330 steps, 6s, halt 2; allocations 2253, frees 897; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2+flip@w4430b30: 24906 words, 3465869 steps, 5s, halt 2; allocations 2173, frees 867; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run conditionals-rate2+flip@w3449b10: 24906 words, 3395271 steps, 5s, halt 2; allocations 1984, frees 796; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run conditionals-rate2+flip@w2297b6: 24906 words, 3530831 steps, 6s, halt 2; allocations 2316, frees 927; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run conditionals-rate2+flip@w4150b51: 24906 words, 3465939 steps, 5s, halt 2013265552; allocations 2173, frees 867
+run conditionals-rate2+flip@w4721b33: 24906 words, 3070897 steps, 4s, halt 1476394552; allocations 1258, frees 433
+run conditionals-rate2+flip@w2802b43: 24906 words, 3399931 steps, 5s, halt 2; allocations 2008, frees 796; halt in Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4-flip: 16664 words, 2173065 steps, 4s, halt 2; allocations 2072, frees 877; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w3417b0: 16664 words, 2327223 steps, 4s, halt 2; allocations 2390, frees 1013; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w2622b11: 16664 words, 2114052 steps, 3s, halt 1476393840; allocations 1926, frees 826
+run fibonacci-rate4-flip+flip@w4284b50: 16664 words, 2175224 steps, 4s, halt 1476394392; allocations 2075, frees 882
+run fibonacci-rate4-flip+flip@w4069b39: 16664 words, 2096697 steps, 3s, halt 2; allocations 1883, frees 804; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w2799b63: 16664 words, 1748741 steps, 3s, halt 2; allocations 1079, frees 413; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w1678b21: 16664 words, 2143364 steps, 4s, halt 2; allocations 1997, frees 847; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w2374b3: 16664 words, 2069066 steps, 3s, halt 2; allocations 1797, frees 776; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w2386b63: 16664 words, 1744987 steps, 2s, halt 1476394640; allocations 1073, frees 413
+run fibonacci-rate4-flip+flip@w1566b57: 16664 words, 1727393 steps, 3s, halt 1476394560; allocations 1011, frees 391
+run fibonacci-rate4-flip+flip@w4472b44: 16664 words, 1744692 steps, 3s, halt 1476394504; allocations 1071, frees 413
+run fibonacci-rate4-flip+flip@w2376b51: 16664 words, 1795186 steps, 3s, halt 2; allocations 1213, frees 470; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w1922b41: 16664 words, 1991322 steps, 3s, halt 2; allocations 1654, frees 713; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w2553b18: 16664 words, 2222474 steps, 3s, halt 2; allocations 2172, frees 923; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w3136b21: 16664 words, 2254891 steps, 4s, halt 2; allocations 2249, frees 951; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4-flip+flip@w4250b37: 16664 words, 2072999 steps, 3s, halt 2; allocations 1818, frees 776; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run fibonacci-rate4-trunc: 16663 words, 1484526 steps, 1s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3122b31: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3232b13: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w4112b26: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3718b55: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3589b23: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w4653b49: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2300b47: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2669b47: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3122b49: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2286b39: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w1125b58: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2490b21: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3679b17: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w2255b37: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4-trunc+flip@w3043b29: 16663 words, 1484526 steps, 2s, halt 2; allocations 337, frees 72; halt in Start > Main > VerifierRv64.Halt
+run fibonacci-rate4: 16664 words, 2331458 steps, 4s, halt 1476393912; allocations 2398, frees 1021
+run fibonacci-rate4+flip@w3240b7: 16664 words, 2143525 steps, 3s, halt 2; allocations 1998, frees 847; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run fibonacci-rate4+flip@w1624b15: 16664 words, 2139875 steps, 3s, halt 2; allocations 1987, frees 847; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.FlushesArith > VerifierRv64.Halt
+run fibonacci-rate4+flip@w2321b40: 16664 words, 2240309 steps, 3s, halt 2; allocations 2217, frees 936; halt in Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run fibonacci-rate4+flip@w2693b15: 16664 words, 1881501 steps, 3s, halt 4; allocations 1410, frees 588
+run fibonacci-rate4+flip@w2505b50: 16664 words, 2254891 steps, 4s, halt 2; allocations 2249, frees 951; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4+flip@w3137b34: 16664 words, 2139875 steps, 4s, halt 2; allocations 1987, frees 847; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.FlushesArith > VerifierRv64.Halt
+run fibonacci-rate4+flip@w1448b1: 16664 words, 2169151 steps, 3s, halt 2; allocations 2061, frees 875; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4+flip@w2593b6: 16664 words, 2112948 steps, 3s, halt 537037312; allocations 1926, frees 819
+run fibonacci-rate4+flip@w4193b3: 16664 words, 1781481 steps, 3s, halt 4; allocations 1170, frees 460
+run fibonacci-rate4+flip@w4350b42: 16664 words, 2154675 steps, 3s, halt 2; allocations 2027, frees 858; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4+flip@w1752b19: 16664 words, 2184473 steps, 3s, halt 2; allocations 2098, frees 888; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4+flip@w2110b55: 16664 words, 2186857 steps, 4s, halt 2; allocations 2105, frees 888; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run fibonacci-rate4+flip@w4463b21: 16664 words, 2105834 steps, 4s, halt 2; allocations 1905, frees 815; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run fibonacci-rate4+flip@w2552b54: 16664 words, 1951439 steps, 3s, halt 2; allocations 1556, frees 665; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run fibonacci-rate4+flip@w1282b0: 16664 words, 1983855 steps, 3s, halt 1476394264; allocations 1642, frees 708
+run hash-heap-chain-rate3-flip: 19077 words, 2247067 steps, 4s, halt 2; allocations 2285, frees 942; halt in Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w3153b35: 19077 words, 1848848 steps, 2s, halt 4; allocations 1354, frees 528
+run hash-heap-chain-rate3-flip+flip@w4409b28: 19077 words, 2116778 steps, 3s, halt 2; allocations 1973, frees 821; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w1948b42: 19077 words, 2149681 steps, 3s, halt 2; allocations 2055, frees 853; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.FlushesArith > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w2348b38: 19077 words, 2133422 steps, 4s, halt 2; allocations 2012, frees 838; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w3189b59: 19077 words, 2042526 steps, 3s, halt 2; allocations 1817, frees 756; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w2707b34: 19077 words, 2116778 steps, 3s, halt 2; allocations 1973, frees 821; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w1645b10: 19077 words, 2027285 steps, 3s, halt 537044256; allocations 1782, frees 741
+run hash-heap-chain-rate3-flip+flip@w2821b63: 19077 words, 2234133 steps, 4s, halt 2; allocations 2253, frees 929; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w3246b36: 19077 words, 2107956 steps, 3s, halt 2; allocations 1951, frees 810; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w3533b34: 19077 words, 2117193 steps, 3s, halt 2; allocations 1975, frees 821; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w2031b4: 19077 words, 2149552 steps, 3s, halt 2013265824; allocations 2054, frees 853
+run hash-heap-chain-rate3-flip+flip@w1646b33: 19077 words, 2149488 steps, 4s, halt 2; allocations 2054, frees 853; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w3920b19: 19077 words, 2112649 steps, 4s, halt 1476394184; allocations 1963, frees 817
+run hash-heap-chain-rate3-flip+flip@w4510b33: 19077 words, 2261224 steps, 4s, halt 2; allocations 2317, frees 957; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3-flip+flip@w1082b25: 19077 words, 2248268 steps, 4s, halt 2; allocations 2289, frees 942; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w4514b49: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w4604b15: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w1900b20: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3091b57: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w1334b34: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3465b6: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3538b2: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2747b13: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2697b40: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w4634b40: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w3894b9: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2675b21: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w4357b49: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w2715b16: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3-trunc+flip@w1268b28: 19076 words, 1520356 steps, 2s, halt 2; allocations 405, frees 78; halt in Start > Main > VerifierRv64.Halt
+run hash-heap-chain-rate3: 19077 words, 1563390 steps, 2s, halt 2; allocations 422, frees 79; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w3622b4: 19077 words, 2092538 steps, 3s, halt 2; allocations 1906, frees 793; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w3404b11: 19077 words, 2188437 steps, 4s, halt 2; allocations 2153, frees 892; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w3705b42: 19077 words, 2168757 steps, 4s, halt 2; allocations 2110, frees 866; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w4607b26: 19077 words, 1646059 steps, 2s, halt 4; allocations 732, frees 234
+run hash-heap-chain-rate3+flip@w4128b45: 19077 words, 2012552 steps, 3s, halt 1476394448; allocations 1746, frees 731
+run hash-heap-chain-rate3+flip@w4221b22: 19077 words, 2184591 steps, 4s, halt 1476393808; allocations 2143, frees 892
+run hash-heap-chain-rate3+flip@w1333b39: 19077 words, 2149558 steps, 3s, halt 2013265376; allocations 2054, frees 853
+run hash-heap-chain-rate3+flip@w2111b55: 19077 words, 2162962 steps, 4s, halt 2; allocations 2091, frees 864; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w1510b0: 19077 words, 1566325 steps, 2s, halt 2; allocations 449, frees 79; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w1359b26: 19077 words, 2331557 steps, 4s, halt 2; allocations 2458, frees 1019; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w1948b54: 19077 words, 1562614 steps, 2s, halt 2; allocations 414, frees 79; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w3051b10: 19077 words, 2188437 steps, 3s, halt 2; allocations 2153, frees 892; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w4480b16: 19077 words, 2081614 steps, 3s, halt 2; allocations 1867, frees 782; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w3664b10: 19077 words, 2178285 steps, 3s, halt 2; allocations 2130, frees 881; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-heap-chain-rate3+flip@w3256b8: 19077 words, 2153244 steps, 3s, halt 2; allocations 2066, frees 853; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hash-slices-rate1-flip: 37164 words, 1721268 steps, 2s, halt 2; allocations 2328, frees 802; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w3862b61: 37164 words, 1705850 steps, 3s, halt 1476393576; allocations 2287, frees 791
+run hash-slices-rate1-flip+flip@w2600b20: 37164 words, 1177777 steps, 1s, halt 4; allocations 920, frees 132
+run hash-slices-rate1-flip+flip@w2059b14: 37164 words, 1833112 steps, 3s, halt 1476392656; allocations 2581, frees 910
+run hash-slices-rate1-flip+flip@w3792b1: 37164 words, 1684752 steps, 3s, halt 2; allocations 2222, frees 763; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w4104b55: 37164 words, 1870325 steps, 3s, halt 2; allocations 2672, frees 938; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w4032b27: 37164 words, 1876205 steps, 2s, halt 1476393808; allocations 2685, frees 945
+run hash-slices-rate1-flip+flip@w3055b21: 37164 words, 1266202 steps, 2s, halt 4; allocations 1197, frees 269
+run hash-slices-rate1-flip+flip@w3627b60: 37164 words, 1142216 steps, 1s, halt 2; allocations 769, frees 60; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w1426b23: 37164 words, 1748576 steps, 2s, halt 2; allocations 2394, frees 824; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w4109b50: 37164 words, 1598981 steps, 2s, halt 1476394224; allocations 2063, frees 695
+run hash-slices-rate1-flip+flip@w1456b55: 37164 words, 1870325 steps, 2s, halt 2; allocations 2672, frees 938; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w3142b34: 37164 words, 1946892 steps, 3s, halt 1476393464; allocations 2821, frees 1008
+run hash-slices-rate1-flip+flip@w698b19: 37164 words, 1758959 steps, 2s, halt 2; allocations 2421, frees 834; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w1682b56: 37164 words, 1842210 steps, 2s, halt 2; allocations 2607, frees 910; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hash-slices-rate1-flip+flip@w670b39: 37164 words, 1711170 steps, 2s, halt 2; allocations 2303, frees 791; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1-trunc: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2177b7: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3289b6: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3552b60: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3760b17: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w1074b35: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2800b37: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w1323b59: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3664b53: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3299b15: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2642b52: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3887b21: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w2688b6: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3038b41: 37163 words, 1100166 steps, 2s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w4060b58: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1-trunc+flip@w3095b13: 37163 words, 1100166 steps, 1s, halt 2; allocations 760, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hash-slices-rate1: 37164 words, 1313163 steps, 2s, halt 2; allocations 1337, frees 327; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1+flip@w4126b62: 37164 words, 1383098 steps, 2s, halt 2; allocations 1563, frees 423; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1+flip@w4048b22: 37164 words, 1755098 steps, 3s, halt 2; allocations 2409, frees 834; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hash-slices-rate1+flip@w3312b38: 37164 words, 1142229 steps, 1s, halt 2; allocations 769, frees 60; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hash-slices-rate1+flip@w1212b21: 37164 words, 1795331 steps, 3s, halt 2; allocations 2508, frees 873; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-slices-rate1+flip@w2805b55: 37164 words, 1684500 steps, 2s, halt 2; allocations 2220, frees 763; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hash-slices-rate1+flip@w3457b32: 37164 words, 1787021 steps, 3s, halt 2; allocations 2491, frees 864; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1+flip@w1052b23: 37164 words, 1795331 steps, 2s, halt 2; allocations 2508, frees 873; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-slices-rate1+flip@w649b60: 37164 words, 1360421 steps, 1s, halt 1476394608; allocations 1496, frees 400
+run hash-slices-rate1+flip@w3774b35: 37164 words, 1249778 steps, 1s, halt 2; allocations 1148, frees 242; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hash-slices-rate1+flip@w2292b13: 37164 words, 1797259 steps, 2s, halt 2; allocations 2514, frees 873; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1+flip@w2697b18: 37164 words, 1811313 steps, 3s, halt 2; allocations 2540, frees 888; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hash-slices-rate1+flip@w1028b15: 37164 words, 1698504 steps, 2s, halt 2; allocations 2270, frees 774; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1+flip@w1312b9: 37164 words, 1784169 steps, 3s, halt 2; allocations 2483, frees 862; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hash-slices-rate1+flip@w1454b27: 37164 words, 1148573 steps, 1s, halt 2; allocations 806, frees 60; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hash-slices-rate1+flip@w1276b58: 37164 words, 1837908 steps, 3s, halt 2; allocations 2595, frees 910; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip: 23370 words, 1563734 steps, 3s, halt 2013265680; allocations 2119, frees 832
+run heapbuf-dyn-rate2-flip+flip@w3336b33: 23370 words, 1495790 steps, 2s, halt 2; allocations 1932, frees 761; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w825b15: 23370 words, 1677082 steps, 2s, halt 2; allocations 2386, frees 938; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w757b33: 23370 words, 1370222 steps, 2s, halt 2; allocations 1675, frees 639; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w2438b55: 23370 words, 1602626 steps, 2s, halt 2; allocations 2218, frees 871; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w2021b48: 23370 words, 982779 steps, 1s, halt 2; allocations 516, frees 58; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1015b15: 23370 words, 1563869 steps, 2s, halt 2; allocations 2120, frees 832; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.FlushesArith > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1407b13: 23370 words, 994161 steps, 1s, halt 2; allocations 580, frees 87; halt in Verifier.Layout.Flushes.Bytecode > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w3145b58: 23370 words, 1677082 steps, 3s, halt 2; allocations 2386, frees 938; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1579b18: 23370 words, 1097712 steps, 1s, halt 2; allocations 919, frees 267; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1701b18: 23370 words, 1643926 steps, 2s, halt 2; allocations 2305, frees 908; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1808b13: 23370 words, 1602613 steps, 2s, halt 2; allocations 2218, frees 871; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1211b20: 23370 words, 1591797 steps, 2s, halt 2; allocations 2193, frees 860; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w1573b35: 23370 words, 982779 steps, 1s, halt 2; allocations 516, frees 58; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w2234b25: 23370 words, 1547585 steps, 2s, halt 2; allocations 2077, frees 817; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2-flip+flip@w3237b14: 23370 words, 1675400 steps, 2s, halt 2; allocations 2382, frees 936; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2809b54: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2359b30: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2145b46: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1241b28: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w3919b36: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1662b5: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2149b48: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1458b45: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w1230b59: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2649b36: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w3653b53: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w884b14: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w869b3: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2575b34: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2-trunc+flip@w2050b62: 23369 words, 934747 steps, 1s, halt 2; allocations 470, frees 57; halt in Start > Main > VerifierRv64.Halt
+run heapbuf-dyn-rate2: 23370 words, 1602613 steps, 2s, halt 2; allocations 2218, frees 871; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w2386b15: 23370 words, 1178032 steps, 1s, halt 2; allocations 1181, frees 387; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w4078b9: 23370 words, 1001164 steps, 1s, halt 1476392880; allocations 610, frees 118
+run heapbuf-dyn-rate2+flip@w2074b19: 23370 words, 1629512 steps, 3s, halt 2; allocations 2271, frees 892; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w2333b31: 23370 words, 1263024 steps, 2s, halt 4; allocations 1419, frees 507
+run heapbuf-dyn-rate2+flip@w2939b53: 23370 words, 1637140 steps, 2s, halt 2; allocations 2291, frees 897; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w3373b10: 23370 words, 1681069 steps, 2s, halt 1476394360; allocations 2395, frees 943
+run heapbuf-dyn-rate2+flip@w855b17: 23370 words, 1563664 steps, 2s, halt 2; allocations 2119, frees 832; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w1063b54: 23370 words, 1390536 steps, 1s, halt 537083312; allocations 1719, frees 655
+run heapbuf-dyn-rate2+flip@w2799b61: 23370 words, 1547598 steps, 3s, halt 2; allocations 2077, frees 817; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w563b61: 23370 words, 1634087 steps, 3s, halt 2; allocations 2284, frees 894; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w1123b48: 23370 words, 1458727 steps, 2s, halt 1476394448; allocations 1887, frees 744
+run heapbuf-dyn-rate2+flip@w3686b6: 23370 words, 1549755 steps, 2s, halt 2; allocations 2084, frees 817; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w2014b52: 23370 words, 1194124 steps, 1s, halt 2; allocations 1239, frees 409; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w2210b50: 23370 words, 1252258 steps, 1s, halt 2; allocations 1390, frees 485; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run heapbuf-dyn-rate2+flip@w3056b6: 23370 words, 1636632 steps, 2s, halt 2; allocations 2290, frees 896; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hint-rate4-flip: 16152 words, 1102482 steps, 1s, halt 537014352; allocations 1053, frees 393
+run hint-rate4-flip+flip@w2214b10: 16152 words, 1324323 steps, 1s, halt 2; allocations 1596, frees 681; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4-flip+flip@w1914b49: 16152 words, 1483595 steps, 2s, halt 2; allocations 1970, frees 834; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hint-rate4-flip+flip@w1480b28: 16152 words, 975201 steps, 1s, halt 4; allocations 638, frees 209
+run hint-rate4-flip+flip@w3019b41: 16152 words, 1346929 steps, 2s, halt 1476394504; allocations 1664, frees 712
+run hint-rate4-flip+flip@w1204b30: 16152 words, 1487351 steps, 2s, halt 2; allocations 1982, frees 834; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hint-rate4-flip+flip@w2301b22: 16152 words, 964650 steps, 1s, halt 2; allocations 597, frees 186; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4-flip+flip@w3218b36: 16152 words, 1483595 steps, 2s, halt 2; allocations 1970, frees 834; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run hint-rate4-flip+flip@w2304b37: 16152 words, 1415481 steps, 2s, halt 2; allocations 1781, frees 763; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hint-rate4-flip+flip@w778b15: 16152 words, 1522544 steps, 2s, halt 2; allocations 2069, frees 873; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4-flip+flip@w1059b4: 16152 words, 1427427 steps, 2s, halt 2; allocations 1825, frees 774; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hint-rate4-flip+flip@w3416b37: 16152 words, 1487351 steps, 2s, halt 2; allocations 1982, frees 834; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run hint-rate4-flip+flip@w2329b51: 16152 words, 1415481 steps, 2s, halt 2; allocations 1781, frees 763; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run hint-rate4-flip+flip@w4121b15: 16152 words, 1458794 steps, 2s, halt 1476394248; allocations 1910, frees 813
+run hint-rate4-flip+flip@w1590b25: 16152 words, 1441735 steps, 2s, halt 2; allocations 1866, frees 791; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hint-rate4-flip+flip@w3797b54: 16152 words, 1484936 steps, 2s, halt 2; allocations 1975, frees 834; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Col > VerifierRv64.Halt
+run hint-rate4-trunc: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3307b33: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w637b29: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w724b19: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w622b29: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3763b5: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2010b50: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2742b43: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1729b59: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w4009b13: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w1804b49: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3341b47: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w595b19: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w3089b14: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w625b3: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4-trunc+flip@w2156b0: 16151 words, 854553 steps, 1s, halt 2; allocations 321, frees 59; halt in Start > Main > VerifierRv64.Halt
+run hint-rate4: 16152 words, 1085716 steps, 1s, halt 537014304; allocations 991, frees 371
+run hint-rate4+flip@w1245b22: 16152 words, 921095 steps, 1s, halt 1476393728; allocations 461, frees 120
+run hint-rate4+flip@w1521b51: 16152 words, 1666102 steps, 2s, halt 2; allocations 2376, frees 1000; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hint-rate4+flip@w850b4: 16152 words, 1559197 steps, 3s, halt 1476393320; allocations 2142, frees 910
+run hint-rate4+flip@w3219b27: 16152 words, 1443213 steps, 2s, halt 2; allocations 1870, frees 793; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4+flip@w3161b33: 16152 words, 1138534 steps, 1s, halt 4; allocations 1154, frees 447
+run hint-rate4+flip@w1305b44: 16152 words, 1467516 steps, 2s, halt 2; allocations 1928, frees 819; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4+flip@w521b7: 16152 words, 916853 steps, 1s, halt 1; allocations 323, frees 323
+run hint-rate4+flip@w3429b8: 16152 words, 1582053 steps, 2s, halt 2; allocations 2204, frees 923; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hint-rate4+flip@w3444b27: 16152 words, 1559197 steps, 2s, halt 1476393208; allocations 2142, frees 910
+run hint-rate4+flip@w1674b33: 16152 words, 1125317 steps, 1s, halt 2; allocations 1124, frees 423; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run hint-rate4+flip@w3679b62: 16152 words, 1564186 steps, 2s, halt 2013265808; allocations 2157, frees 910
+run hint-rate4+flip@w1945b8: 16152 words, 1597013 steps, 2s, halt 2; allocations 2237, frees 940; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4+flip@w1215b4: 16152 words, 1522544 steps, 2s, halt 2; allocations 2069, frees 873; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run hint-rate4+flip@w658b17: 16152 words, 1447375 steps, 2s, halt 1476394008; allocations 1879, frees 802
+run hint-rate4+flip@w3637b48: 16152 words, 1477287 steps, 2s, halt 2; allocations 1955, frees 824; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run match-arms-rate3-flip: 22149 words, 5938346 steps, 5s, halt 2; allocations 2115, frees 886; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w7167b20: 22149 words, 5894627 steps, 5s, halt 2; allocations 2010, frees 845; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w5850b16: 22149 words, 5538790 steps, 5s, halt 537037504; allocations 1187, frees 445
+run match-arms-rate3-flip+flip@w7290b42: 22149 words, 5342067 steps, 4s, halt 2; allocations 576, frees 141; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w7420b2: 22149 words, 5352222 steps, 4s, halt 4; allocations 605, frees 178
+run match-arms-rate3-flip+flip@w6469b49: 22149 words, 5531136 steps, 5s, halt 1476394672; allocations 1160, frees 441
+run match-arms-rate3-flip+flip@w4121b53: 22149 words, 5678566 steps, 4s, halt 2; allocations 1536, frees 627; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w5135b20: 22149 words, 6017469 steps, 5s, halt 2; allocations 2290, frees 962; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w7018b41: 22149 words, 5890731 steps, 5s, halt 2; allocations 1998, frees 843; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w5886b3: 22149 words, 5587779 steps, 5s, halt 2; allocations 1322, frees 507; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w5091b29: 22149 words, 5900829 steps, 5s, halt 2; allocations 2023, frees 854; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w5702b26: 22149 words, 5864313 steps, 5s, halt 2; allocations 1917, frees 815; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w4257b56: 22149 words, 5778542 steps, 6s, halt 1476394144; allocations 1758, frees 747
+run match-arms-rate3-flip+flip@w6467b45: 22149 words, 6053975 steps, 5s, halt 2; allocations 2378, frees 992; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3-flip+flip@w4927b45: 22149 words, 5440660 steps, 5s, halt 4; allocations 882, frees 315
+run match-arms-rate3-flip+flip@w6956b59: 22149 words, 5374639 steps, 4s, halt 4; allocations 670, frees 211
+run match-arms-rate3-trunc: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4995b18: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4203b34: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5761b2: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4816b34: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7128b55: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7307b20: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w4707b31: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5192b60: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6260b52: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5447b35: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7686b63: 22148 words, 5279612 steps, 5s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w6974b14: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5073b55: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w5320b17: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3-trunc+flip@w7425b61: 22148 words, 5279612 steps, 4s, halt 2; allocations 455, frees 111; halt in Start > Main > VerifierRv64.Halt
+run match-arms-rate3: 22149 words, 5934858 steps, 5s, halt 2; allocations 2105, frees 886; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.FlushesArith > VerifierRv64.Halt
+run match-arms-rate3+flip@w5219b20: 22149 words, 5885411 steps, 5s, halt 1476393384; allocations 1982, frees 843
+run match-arms-rate3+flip@w5937b20: 22149 words, 5890744 steps, 5s, halt 2; allocations 1998, frees 843; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3+flip@w6904b59: 22149 words, 5472986 steps, 5s, halt 2; allocations 983, frees 352; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run match-arms-rate3+flip@w6595b32: 22149 words, 5867838 steps, 5s, halt 2; allocations 1935, frees 815; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run match-arms-rate3+flip@w4983b0: 22149 words, 6021963 steps, 5s, halt 2; allocations 2303, frees 962; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run match-arms-rate3+flip@w4833b18: 22149 words, 5864061 steps, 5s, halt 2; allocations 1915, frees 815; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run match-arms-rate3+flip@w7673b21: 22149 words, 5864313 steps, 5s, halt 2; allocations 1917, frees 815; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run match-arms-rate3+flip@w6774b33: 22149 words, 5879343 steps, 5s, halt 2; allocations 1969, frees 828; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run match-arms-rate3+flip@w4519b55: 22149 words, 5970219 steps, 6s, halt 1476394056; allocations 2193, frees 921
+run match-arms-rate3+flip@w5722b59: 22149 words, 5809862 steps, 5s, halt 1476394432; allocations 1836, frees 781
+run match-arms-rate3+flip@w6594b42: 22149 words, 5864313 steps, 5s, halt 2; allocations 1917, frees 815; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run match-arms-rate3+flip@w6646b36: 22149 words, 5321777 steps, 4s, halt 2; allocations 464, frees 112; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run match-arms-rate3+flip@w4943b62: 22149 words, 5934659 steps, 5s, halt 2; allocations 2104, frees 886; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run match-arms-rate3+flip@w4859b9: 22149 words, 5864061 steps, 5s, halt 2; allocations 1915, frees 815; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run match-arms-rate3+flip@w5178b28: 22149 words, 6017469 steps, 5s, halt 2; allocations 2290, frees 962; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run unroll-rate4-flip: 16664 words, 2316539 steps, 2s, halt 1476393600; allocations 2415, frees 1033
+run unroll-rate4-flip+flip@w2783b8: 16664 words, 2065854 steps, 2s, halt 2; allocations 1834, frees 788; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w1390b14: 16664 words, 1883089 steps, 2s, halt 2; allocations 1435, frees 600; halt in Verifier.Layout.Form.AddScaled > Alloc.RawVec.RawVecTVecUsizeEE.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w2007b60: 16664 words, 2063643 steps, 2s, halt 2013265688; allocations 1823, frees 788
+run unroll-rate4-flip+flip@w3655b27: 16664 words, 2116095 steps, 2s, halt 2; allocations 1967, frees 844; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w3843b1: 16664 words, 2062269 steps, 2s, halt 2; allocations 1814, frees 788; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w1666b8: 16664 words, 1953631 steps, 2s, halt 2; allocations 1592, frees 680; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w4150b20: 16664 words, 2062269 steps, 2s, halt 2; allocations 1814, frees 788; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w2262b25: 16664 words, 2097660 steps, 2s, halt 2; allocations 1922, frees 827; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w1639b32: 16664 words, 1549485 steps, 1s, halt 2; allocations 400, frees 85; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w1055b20: 16664 words, 2243788 steps, 2s, halt 2; allocations 2270, frees 965; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w2822b14: 16664 words, 1986695 steps, 2s, halt 2; allocations 1671, frees 725; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w3722b53: 16664 words, 2169319 steps, 2s, halt 2; allocations 2102, frees 898; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run unroll-rate4-flip+flip@w4320b25: 16664 words, 2152835 steps, 2s, halt 1476393800; allocations 2061, frees 887
+run unroll-rate4-flip+flip@w2033b60: 16664 words, 2063643 steps, 2s, halt 2013265704; allocations 1823, frees 788
+run unroll-rate4-flip+flip@w3306b36: 16664 words, 2098689 steps, 2s, halt 2; allocations 1926, frees 827; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4-trunc: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2945b61: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3713b31: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2968b29: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w1676b27: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4606b32: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2367b43: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3512b59: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w1327b53: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3074b29: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w4251b51: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w1329b41: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3058b61: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w2655b15: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w1072b34: 16663 words, 1501235 steps, 1s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4-trunc+flip@w3950b14: 16663 words, 1501235 steps, 2s, halt 2; allocations 354, frees 84; halt in Start > Main > VerifierRv64.Halt
+run unroll-rate4: 16664 words, 2088838 steps, 2s, halt 2; allocations 1900, frees 816; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4+flip@w1613b42: 16664 words, 1964915 steps, 2s, halt 4; allocations 1617, frees 701
+run unroll-rate4+flip@w2236b37: 16664 words, 2161984 steps, 2s, halt 2; allocations 2087, frees 889; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4+flip@w2962b47: 16664 words, 2066004 steps, 2s, halt 2; allocations 1835, frees 788; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run unroll-rate4+flip@w2816b17: 16664 words, 1549401 steps, 1s, halt 2; allocations 399, frees 85; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run unroll-rate4+flip@w1672b50: 16664 words, 2169319 steps, 2s, halt 2; allocations 2102, frees 898; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run unroll-rate4+flip@w1209b63: 16664 words, 1907941 steps, 2s, halt 4; allocations 1489, frees 633
+run unroll-rate4+flip@w3741b53: 16664 words, 2210632 steps, 2s, halt 2; allocations 2189, frees 935; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run unroll-rate4+flip@w4480b3: 16664 words, 1979132 steps, 2s, halt 1476394136; allocations 1657, frees 720
+run unroll-rate4+flip@w4638b1: 16664 words, 2073913 steps, 2s, halt 2; allocations 1857, frees 799; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4+flip@w1978b32: 16664 words, 2210961 steps, 2s, halt 2013265520; allocations 2190, frees 935
+run unroll-rate4+flip@w4659b47: 16664 words, 2215015 steps, 2s, halt 2; allocations 2202, frees 935; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run unroll-rate4+flip@w2855b7: 16664 words, 2162685 steps, 2s, halt 2; allocations 2089, frees 889; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run unroll-rate4+flip@w4579b13: 16664 words, 2125825 steps, 2s, halt 1476392616; allocations 1988, frees 859
+run unroll-rate4+flip@w4177b2: 16664 words, 1860596 steps, 2s, halt 4; allocations 1375, frees 573
+run unroll-rate4+flip@w2101b26: 16664 words, 2088510 steps, 3s, halt 2; allocations 1899, frees 816; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run wots-walk-rate1-flip: 38700 words, 3250181 steps, 3s, halt 2; allocations 1514, frees 435; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w2089b30: 38700 words, 3826298 steps, 6s, halt 2; allocations 2887, frees 1057; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3461b43: 38700 words, 3692014 steps, 3s, halt 1476394240; allocations 2603, frees 941
+run wots-walk-rate1-flip+flip@w2831b31: 38700 words, 3637921 steps, 3s, halt 2; allocations 2468, frees 881; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3170b41: 38700 words, 3579863 steps, 3s, halt 2; allocations 2315, frees 820; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3254b54: 38700 words, 3109737 steps, 3s, halt 2; allocations 1061, frees 216; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w5229b41: 38700 words, 3683191 steps, 3s, halt 2; allocations 2582, frees 930; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w2697b50: 38700 words, 3177341 steps, 2s, halt 2; allocations 1277, frees 326; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w4349b48: 38700 words, 3579863 steps, 3s, halt 2; allocations 2315, frees 820; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3021b58: 38700 words, 3724738 steps, 3s, halt 2; allocations 2670, frees 967; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3033b37: 38700 words, 3412446 steps, 3s, halt 2; allocations 1948, frees 646; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w5546b29: 38700 words, 3057367 steps, 2s, halt 2; allocations 843, frees 117; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3503b31: 38700 words, 3647985 steps, 3s, halt 2; allocations 2495, frees 891; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w5121b1: 38700 words, 3672772 steps, 3s, halt 2; allocations 2558, frees 919; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w2217b42: 38700 words, 3644229 steps, 4s, halt 2; allocations 2483, frees 891; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1-flip+flip@w3569b35: 38700 words, 3611519 steps, 3s, halt 2; allocations 2402, frees 859; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1-trunc: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4972b3: 38699 words, 3015362 steps, 4s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3786b42: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2795b2: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w5339b45: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w2094b19: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4646b15: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w5174b5: 38699 words, 3015362 steps, 3s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4959b12: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4916b56: 38699 words, 3015362 steps, 3s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4620b0: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4512b28: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w5092b21: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4598b33: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w3596b28: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1-trunc+flip@w4841b1: 38699 words, 3015362 steps, 2s, halt 2; allocations 834, frees 116; halt in Start > Main > VerifierRv64.Halt
+run wots-walk-rate1: 38700 words, 3647817 steps, 3s, halt 2; allocations 2494, frees 891; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run wots-walk-rate1+flip@w3033b9: 38700 words, 3601780 steps, 3s, halt 2; allocations 2377, frees 848; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run wots-walk-rate1+flip@w5625b20: 38700 words, 3554068 steps, 4s, halt 537200344; allocations 2287, frees 813
+run wots-walk-rate1+flip@w3009b23: 38700 words, 3737357 steps, 3s, halt 2; allocations 2701, frees 978; halt in Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend > VerifierRv64.Halt
+run wots-walk-rate1+flip@w2399b3: 38700 words, 3063344 steps, 2s, halt 2; allocations 880, frees 117; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.Bytecode > VerifierRv64.Halt
+run wots-walk-rate1+flip@w2962b17: 38700 words, 3644229 steps, 3s, halt 2; allocations 2483, frees 891; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1+flip@w5316b62: 38700 words, 3603835 steps, 3s, halt 2; allocations 2383, frees 850; halt in Verifier.Layout.Flushes.Memory > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1+flip@w4397b32: 38700 words, 3576115 steps, 3s, halt 2; allocations 2294, frees 820; halt in Verifier.Layout.Tables > Verifier.Layout.FlushesArith > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run wots-walk-rate1+flip@w5457b7: 38700 words, 3233294 steps, 3s, halt 2; allocations 1444, frees 409; halt in Verifier.Layout.Tables > Verifier.Layout.Flushes.Counted > Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat > VerifierRv64.Halt
+run wots-walk-rate1+flip@w4729b55: 38700 words, 3724491 steps, 4s, halt 2; allocations 2669, frees 967; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1+flip@w4779b5: 38700 words, 3319162 steps, 3s, halt 4; allocations 1721, frees 533
+run wots-walk-rate1+flip@w5600b15: 38700 words, 3637921 steps, 3s, halt 2; allocations 2468, frees 881; halt in Verifier.Layout.Flushes.Counted > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1+flip@w4533b25: 38700 words, 3057517 steps, 2s, halt 2; allocations 845, frees 117; halt in Verifier.Layout.BuildLayout > Verifier.Layout.Tables > Verifier.Layout.Flushes.StateDerived > VerifierRv64.Halt
+run wots-walk-rate1+flip@w4590b13: 38700 words, 3554068 steps, 3s, halt 537200344; allocations 2287, frees 813
+run wots-walk-rate1+flip@w3126b12: 38700 words, 3058131 steps, 2s, halt 2; allocations 851, frees 117; halt in Verifier.Layout.Flushes.StateDerived > Alloc.RawVec.RawVecVecForm.GrowOne > Alloc.RawVec.RawVecInner.FinishGrow > VerifierRv64.Halt
+run wots-walk-rate1+flip@w5273b7: 38700 words, 3679332 steps, 3s, halt 1476393920; allocations 2572, frees 930
+BytecodeFC: 799 calls (58 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Bytecode) 80026df4 | full target | flushes caller stack | allocated 2016 peak 1528 P 2208 net 1312 | Pre held: 3
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Bytecode) 80026df4 | full | flushes caller stack | allocated 2016 peak 1528 P 2208 net 1312 | Pre held: 334
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Bytecode) 80026df4 | stopped | Pre held: 34
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80027ef8 | full target | flushes caller stack | allocated 3792 peak 2736 P 3984 net 2496 | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80027ef8 | full | flushes caller stack | allocated 3792 peak 2712 P 3984 net 2496 | Pre held: 356
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80027ef8 | stopped | Pre held: 11
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029358 | full target | flushes caller stack | allocated 2016 peak 1536 P 2208 net 1312 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029358 | full | flushes caller stack | allocated 2016 peak 1536 P 2208 net 1312 | Pre held: 32
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029358 | stopped | Pre held: 13
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Bytecode) 80029d5c | full | flushes caller stack | allocated 2112 peak 1592 P 2304 net 1376 | Pre held: 13
+Closure3C: 16581 calls (6 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | full target | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 13
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | full target | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 8
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | full | slot caller stack env caller stack | allocated 304 peak 160 P 304 net 192 | Pre held: 319
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | full | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 5527
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | full | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 2433
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281dc | stopped | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full target | slot caller stack env caller stack | allocated 232 peak 0 P 232 net 176 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full target | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 7
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full target | slot caller stack env caller stack | allocated 376 peak 160 P 376 net 208 | Pre held: 3
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full target | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 10
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full | slot caller stack env caller stack | allocated 232 peak 0 P 232 net 176 | Pre held: 289
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full | slot caller stack env caller stack | allocated 376 peak 0 P 376 net 208 | Pre held: 3665
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full | slot caller stack env caller stack | allocated 376 peak 160 P 376 net 208 | Pre held: 1877
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | full | slot caller stack env caller stack | allocated 56 peak 0 P 56 net 56 | Pre held: 2423
+    Verifier.Layout.Tables (Verifier.Layout.FlushesKeccak.Closure3) 800281fc | stopped | Pre held: 4
+CountedC: 9936 calls (167 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full target | flushes caller stack | allocated 824 peak 496 P 1016 net 768 | Pre held: 1
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full target | flushes caller stack | allocated 824 peak 768 P 1112 net 768 | Pre held: 1
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full | flushes caller stack | allocated 1432 peak 1376 P 1432 net 1376 | Pre held: 164
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full | flushes caller stack | allocated 1544 peak 1432 P 1544 net 1488 | Pre held: 63
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full | flushes caller stack | allocated 792 peak 368 P 984 net 736 | Pre held: 5
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full | flushes caller stack | allocated 824 peak 424 P 1016 net 768 | Pre held: 16
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full | flushes caller stack | allocated 824 peak 496 P 1016 net 768 | Pre held: 300
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | full | flushes caller stack | allocated 824 peak 768 P 1112 net 768 | Pre held: 256
+    Verifier.Layout.Flushes.Memory (Verifier.Layout.Flushes.Counted) 8000ee2c | stopped | Pre held: 113
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | full target | flushes caller stack | allocated 2552 peak 1648 P 2744 net 2496 | Pre held: 1
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | full | flushes caller stack | allocated 1368 peak 1056 P 1560 net 1312 | Pre held: 337
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | full | flushes caller stack | allocated 1368 peak 1080 P 1560 net 1312 | Pre held: 33
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | full | flushes caller stack | allocated 1432 peak 1088 P 1624 net 1376 | Pre held: 13
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | full | flushes caller stack | allocated 2552 peak 1624 P 2744 net 2496 | Pre held: 204
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | full | flushes caller stack | allocated 2552 peak 1648 P 2744 net 2496 | Pre held: 154
+    Verifier.Layout.Flushes.Bytecode (Verifier.Layout.Flushes.Counted) 8000f62c | stopped | Pre held: 21
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 800284c4 | full | flushes caller stack | allocated 1160 peak 1048 P 2600 net 1104 | Pre held: 316
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 800284c4 | stopped | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full target | flushes caller stack | allocated 1328 peak 976 P 3440 net 1272 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full target | flushes caller stack | allocated 880 peak 608 P 3280 net 824 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full target | flushes caller stack | allocated 880 peak 608 P 3472 net 824 | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1104 peak 856 P 3312 net 1048 | Pre held: 288
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1328 peak 1056 P 3152 net 1272 | Pre held: 304
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1328 peak 1056 P 3344 net 1272 | Pre held: 294
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1328 peak 552 P 2960 net 1272 | Pre held: 309
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1328 peak 976 P 3056 net 1272 | Pre held: 306
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1328 peak 976 P 3248 net 1272 | Pre held: 298
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 1328 peak 976 P 3440 net 1272 | Pre held: 290
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 2864 peak 2528 P 2864 net 2808 | Pre held: 312
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 880 peak 576 P 3184 net 824 | Pre held: 281
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 880 peak 608 P 3280 net 824 | Pre held: 275
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 880 peak 608 P 3376 net 824 | Pre held: 272
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | full | flushes caller stack | allocated 880 peak 608 P 3472 net 824 | Pre held: 267
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028938 | stopped | Pre held: 17
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full target | flushes caller stack | allocated 824 peak 512 P 1880 net 768 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full target | flushes caller stack | allocated 824 peak 768 P 2072 net 768 | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full target | flushes caller stack | allocated 824 peak 768 P 2168 net 768 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 1048 P 1752 net 1216 | Pre held: 346
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 1080 P 1848 net 1216 | Pre held: 344
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 1216 P 1560 net 1216 | Pre held: 351
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 1216 P 1944 net 1216 | Pre held: 339
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 1216 P 2232 net 1216 | Pre held: 334
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 608 P 1464 net 1216 | Pre held: 353
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1272 peak 880 P 2136 net 1216 | Pre held: 336
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 1656 peak 1600 P 1656 net 1600 | Pre held: 349
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 2040 peak 1984 P 2040 net 1984 | Pre held: 337
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 824 peak 512 P 1880 net 768 | Pre held: 333
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 824 peak 768 P 1976 net 768 | Pre held: 331
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 824 peak 768 P 2072 net 768 | Pre held: 327
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | full | flushes caller stack | allocated 824 peak 768 P 2168 net 768 | Pre held: 321
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.Counted) 80028bfc | stopped | Pre held: 14
+FlushesArithC: 272 calls (45 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 80029048 | full target | slot caller stack op 0 mul 0 | allocated 7360 peak 5232 P 8032 net 4672 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 80029048 | full | slot caller stack op 0 mul 0 | allocated 7360 peak 5232 P 8032 net 4672 | Pre held: 163
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 80029048 | stopped | Pre held: 21
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 800290d8 | full target | slot caller stack op 1 mul 1 | allocated 7576 peak 5008 P 8248 net 4784 | Pre held: 4
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 800290d8 | full | slot caller stack op 1 mul 1 | allocated 7576 peak 5008 P 8248 net 4784 | Pre held: 59
+    Verifier.Layout.Tables (Verifier.Layout.FlushesArith) 800290d8 | stopped | Pre held: 24
+MemoryC: 906 calls (102 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full target | flushes caller stack | allocated 920 peak 424 P 1112 net 768 | Pre held: 2
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full target | flushes caller stack | allocated 920 peak 496 P 1112 net 768 | Pre held: 3
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full target | flushes caller stack | allocated 920 peak 768 P 1208 net 768 | Pre held: 2
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full | flushes caller stack | allocated 888 peak 368 P 1080 net 736 | Pre held: 5
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full | flushes caller stack | allocated 920 peak 424 P 1112 net 768 | Pre held: 14
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full | flushes caller stack | allocated 920 peak 496 P 1112 net 768 | Pre held: 297
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | full | flushes caller stack | allocated 920 peak 768 P 1208 net 768 | Pre held: 254
+    Verifier.Layout.Flushes.MemoryCols (Verifier.Layout.Flushes.Memory) 8000e948 | stopped | Pre held: 83
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Memory) 800277f8 | full | flushes caller stack | allocated 1528 peak 1376 P 1528 net 1376 | Pre held: 164
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Memory) 800277f8 | full | flushes caller stack | allocated 1640 peak 1432 P 1640 net 1488 | Pre held: 63
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.Memory) 800277f8 | stopped | Pre held: 19
+MemoryColsC: 621 calls (51 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e2c | full target | flushes caller stack | allocated 1032 peak 496 P 1224 net 768 | Pre held: 5
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e2c | full | flushes caller stack | allocated 1032 peak 496 P 1224 net 768 | Pre held: 292
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e2c | stopped | Pre held: 13
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e64 | full target | flushes caller stack | allocated 1032 peak 768 P 1320 net 768 | Pre held: 4
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e64 | full | flushes caller stack | allocated 1032 peak 768 P 1320 net 768 | Pre held: 250
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.MemoryCols) 80026e64 | stopped | Pre held: 21
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029390 | full target | flushes caller stack | allocated 1032 peak 424 P 1224 net 768 | Pre held: 1
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029390 | full | flushes caller stack | allocated 1032 peak 424 P 1224 net 768 | Pre held: 13
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029390 | stopped | Pre held: 9
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029d94 | full target | flushes caller stack | allocated 984 peak 368 P 1176 net 736 | Pre held: 5
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.MemoryCols) 80029d94 | stopped | Pre held: 8
+StateDerivedC: 885 calls (58 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | full target | flushes caller stack | allocated 528 peak 376 P 528 net 528 | Pre held: 4
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | full target | flushes caller stack | allocated 528 peak 96 P 528 net 528 | Pre held: 10
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | full | flushes caller stack | allocated 528 peak 376 P 528 net 528 | Pre held: 238
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | full | flushes caller stack | allocated 528 peak 96 P 528 net 528 | Pre held: 142
+    Verifier.Layout.FlushesArith (Verifier.Layout.Flushes.StateDerived) 80026c54 | stopped | Pre held: 36
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80027c64 | full | flushes caller stack | allocated 528 peak 512 P 528 net 528 | Pre held: 93
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80027c64 | full | flushes caller stack | allocated 528 peak 528 P 528 net 528 | Pre held: 277
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80027c64 | stopped | Pre held: 13
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 800291b0 | full target | flushes caller stack | allocated 528 peak 192 P 528 net 528 | Pre held: 2
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 800291b0 | full | flushes caller stack | allocated 528 peak 192 P 528 net 528 | Pre held: 48
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 800291b0 | stopped | Pre held: 9
+    Verifier.Layout.Tables (Verifier.Layout.Flushes.StateDerived) 80029c3c | full | flushes caller stack | allocated 528 peak 448 P 528 net 528 | Pre held: 13
+model StateDerivedC batch 0: 827 calls (1 distinct) evaluated by Lean, 0 differ
+model CountedC batch 0: 5000 calls (39 distinct) evaluated by Lean, 0 differ
+model CountedC batch 1: 4769 calls (39 distinct) evaluated by Lean, 0 differ
+model BytecodeFC batch 0: 741 calls (5 distinct) evaluated by Lean, 0 differ
+model Closure3C batch 0: 5000 calls (52 distinct) evaluated by Lean, 0 differ
+model Closure3C batch 1: 5000 calls (52 distinct) evaluated by Lean, 0 differ
+model Closure3C batch 2: 5000 calls (52 distinct) evaluated by Lean, 0 differ
+model Closure3C batch 3: 1575 calls (52 distinct) evaluated by Lean, 0 differ
+model MemoryC batch 0: 804 calls (8 distinct) evaluated by Lean, 0 differ
+model MemoryColsC batch 0: 570 calls (6 distinct) evaluated by Lean, 0 differ
+model FlushesArithC batch 0: 227 calls (2 distinct) evaluated by Lean, 0 differ
+summary: contracts flushes, 576 runs, 30000 calls checked, 0 failures (Pre 0, other 0), 0 shadow/ABI errors, 0 cut failures, Model route 29513 checked 0 failures, 157s (BytecodeFC 799 calls, Pre fails 0, other failures 0; Closure3C 16581 calls, Pre fails 0, other failures 0; CountedC 9936 calls, Pre fails 0, other failures 0; FlushesArithC 272 calls, Pre fails 0, other failures 0; MemoryC 906 calls, Pre fails 0, other failures 0; MemoryColsC 621 calls, Pre fails 0, other failures 0; StateDerivedC 885 calls, Pre fails 0, other failures 0)

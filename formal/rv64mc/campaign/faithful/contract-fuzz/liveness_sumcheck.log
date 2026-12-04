@@ -1,0 +1,21 @@
+# liveness (WFcommon rule 17) of sumcheck's cuts, by track L's liveness.py taken whole from faithful (284e5b94af, no local edit), with --ret dropping a0, a1 (sumcheck returns through its sret slot; the dead list's 513 line is no longer needed: gaps 0 without it too); arities read off the Rust signatures (concat: sret and the two headers, the image's code specialized to two; grow_one: &mut self). Rerun in round 2 (2026-12-03) after the cuts' error-word change.
+$ python3 -I campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Verifier/Transcript/Sumcheck.lean --cuts Rv64mcFaithful/ProofF/Transcript/Sumcheck/Defs.lean --exact-args --arity allocateFirstFit:4 --arity nextScalars:3 --arity clmul:2 --arity concat:2 --arity deallocate:4 --arity grindCheck:2 --arity duplex:1 --arity polyEval:4 --arity growOne:1 --arity panicFmt:2 --arity halt:0 --arity panicBoundsCheck:3 --saved 0xe8:0x150 --sret allocateFirstFit:24,nextScalars:24,concat:24 --ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27 --dead campaign/faithful/contract-fuzz/liveness_sumcheck.dead 72:Rd 333:Gd 212:Gd0 415:Smp 497:Er 513:Ret
+label 72 Rd: regs x2 x18 x19 x20 x21 x22 x24 x25 x26 x27; slots 0x0 0x8 0x10 0x18 0x20 0x28 0x30 0x38 0x58 0x60 0x68 0x78 0x80 0x88 0x90 0xe8 0xf0 0xf8 0x100 0x108 0x110 0x118 0x120 0x128 0x130 0x138 0x140 0x148; not in the cut: none
+label 333 Gd: regs x2 x14 x18 x19 x20 x21 x22 x24 x25 x26 x27; slots 0x0 0x8 0x10 0x18 0x20 0x28 0x30 0x38 0x58 0x60 0x68 0x88 0x90 0xa0 0xa8 0xb0 0xe8 0xf0 0xf8 0x100 0x108 0x110 0x118 0x120 0x128 0x130 0x138 0x140 0x148; not in the cut: none
+label 212 Gd0: regs x2 x18 x19 x20 x21 x22 x24 x25 x26 x27; slots 0x0 0x8 0x10 0x18 0x20 0x28 0x30 0x38 0x58 0x60 0x68 0x88 0x90 0xa0 0xa8 0xb0 0xe8 0xf0 0xf8 0x100 0x108 0x110 0x118 0x120 0x128 0x130 0x138 0x140 0x148; not in the cut: none
+label 415 Smp: regs x2 x18 x19 x20 x21 x22 x24 x26 x27; slots 0x0 0x8 0x10 0x18 0x20 0x28 0x30 0x38 0x58 0x60 0x68 0x88 0x90 0xa0 0xa8 0xb0 0xe8 0xf0 0xf8 0x100 0x108 0x110 0x118 0x120 0x128 0x130 0x138 0x140 0x148; not in the cut: none
+label 497 Er: regs x2 x22 x23 x24 x25; slots 0x0 0x88 0x90 0xe8 0xf0 0xf8 0x100 0x108 0x110 0x118 0x120 0x128 0x130 0x138 0x140 0x148; not in the cut: none
+label 513 Ret: regs x2; slots 0xe8 0xf0 0xf8 0x100 0x108 0x110 0x118 0x120 0x128 0x130 0x138 0x140 0x148; not in the cut: none
+gaps: 0
+rc=0
+
+# the constant-size frees between cuts (189: the Some head's 16 bytes, its pointer at 0x40, allocated and freed inside part 'some'; 313: the None head's 32 bytes, in s4, inside part 'none'; the tool's 'cap at 0x38' for 189 is the allocator's address at 0x38, not a capacity): no pin needed across a cut
+$ python3 -I campaign/faithful/contract-fuzz/liveness.py Rv64mc/GenF/Tmpl/Verifier/Transcript/Sumcheck.lean --cuts Rv64mcFaithful/ProofF/Transcript/Sumcheck/Defs.lean --exact-args --arity allocateFirstFit:4 --arity nextScalars:3 --arity clmul:2 --arity concat:2 --arity deallocate:4 --arity grindCheck:2 --arity duplex:1 --arity polyEval:4 --arity growOne:1 --arity panicFmt:2 --arity halt:0 --arity panicBoundsCheck:3 --saved 0xe8:0x150 --sret allocateFirstFit:24,nextScalars:24,concat:24 --ret x1,x2,x8,x9,x18,x19,x20,x21,x22,x23,x24,x25,x26,x27 --dead campaign/faithful/contract-fuzz/liveness_sumcheck.dead --frees deallocate 72:Rd 333:Gd 212:Gd0 415:Smp 497:Er 513:Ret
+label 72 Rd: constant-size frees 189(0x10, cap at 0x38); unattributed 313(0x20); capacity not pinned: none
+label 333 Gd: constant-size frees none; unattributed none; capacity not pinned: none
+label 212 Gd0: constant-size frees none; unattributed none; capacity not pinned: none
+label 415 Smp: constant-size frees none; unattributed none; capacity not pinned: none
+label 497 Er: constant-size frees none; unattributed none; capacity not pinned: none
+label 513 Ret: constant-size frees none; unattributed none; capacity not pinned: none
+free pins missing: 0
+rc=0

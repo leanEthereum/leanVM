@@ -93,7 +93,7 @@ theorem term_next {env : EnvH} {top : Word} {m0 : MachineState} {R0 : Reg → Wo
   have e2 := hA'.1.2.1
   have hlay := env.layout
   have htl := env.staticLo.isLt
-  have halq := le_alignSize' (40 * f.terms.length)
+  have halq := le_alignSize (40 * f.terms.length)
   simp only [Hole.stop] at hqk
   have hqn : q.toNat + 40 * f.terms.length < 2 ^ 64 := by omega
   have hx9 : (q + BitVec.ofNat 64 (40 * j + 16)).toNat = q.toNat + 40 * j + 16 := toNat_add_ofNat (by omega)

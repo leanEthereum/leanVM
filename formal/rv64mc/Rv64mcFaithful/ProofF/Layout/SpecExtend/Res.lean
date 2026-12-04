@@ -92,7 +92,7 @@ theorem res_ou {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needM
     env.alloc_ok.2.2.1
   have hq := hG.hi
   have hqlo := hG.lo
-  have hal := le_alignSize' (24 * nc)
+  have hal := le_alignSize (24 * nc)
   have hnc64 : nc < 2 ^ 64 := by omega
   have hq64 : q < 2 ^ 64 := by omega
   -- words the reserve keeps: its stack is below `top - 176`, it writes the header's first two words
@@ -198,7 +198,7 @@ theorem res_ou {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needM
     obtain ⟨-, hp8, -, -, hpt⟩ := hcan.block _ hpl
     have hp8' : 8 ∣ ptr := hp8
     have hpt' : ptr + alignSize (24 * cap) ≤ _ := hpt
-    have hla := le_alignSize' (24 * cap)
+    have hla := le_alignSize (24 * cap)
     have hfl : 24 * fs.length ≤ 24 * cap := Nat.mul_le_mul_left 24 hle
     have hMc : ArrH 24 FormAtH Mc (m0.getMem (R0 .x10 + 8#64)) fs ebsL := by
       refine harr.keepF (by rw [hptm]; omega) fun y hy => hkf y (.inl ?_)

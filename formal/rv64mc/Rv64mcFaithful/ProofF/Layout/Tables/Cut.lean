@@ -15,7 +15,8 @@
   `flushes_arith`), `CS1` (1430), `CS2` (1564, `SET` built), `CD0` (1647, 1756, 1864: `store[0]`'s sum), `CD1`
   (1937), `CD2` (2076, 2148, 2200: `DEREF`'s flushes beside `store`), `CD5` (2303, `DEREF` built), `CJ1` (2357),
   `CJ2` (2458), `CJ3` (2538), `CJ4` (2627), `CJ5` (2686, every table built) and the return `CR` (2820). Where these
-  differ from the map's section 6, `maps/tables.md` section 9 says why.
+  differ from the map's section 6, `maps/tables.md` section 9 says why. `TablesPre` is `TablesC`'s
+  (`Shared/Contracts/Layout.lean`).
 
   Every cut takes `D`, the bound on the ends of the blocks built since the entry and on the allocator's top, as an
   argument: the composition instantiates it with what the run has charged (every allocation `alignSize`d, the frees
@@ -25,7 +26,7 @@
 
   * `kOperands`, `kf0`, `kf1`, `kSide`, `kSideFold`, `kfSide`, `kfCell`: `flushesKeccakRust`'s prefixes
   * `kLimbs`, `kCount`, `kFlag`, `kAddr`, `kCounter`: one cell's `values`, count, flag, address and counter
-  * `Fx`, `TablesPre`, `Saved`, `HeapAt`, `Base`, `Alc`, `OptUsizeAtH`, `LaneTabs`, `SideTup`, `SideSlots`
+  * `Fx`, `Saved`, `HeapAt`, `Base`, `Alc`, `OptUsizeAtH`, `LaneTabs`, `SideTup`, `SideSlots`
   * `TermBufH`, `Cell`, `Vals`, `EBufH`
   * `C60`, `C152`, `C203`, `HS`, `HC`, `HD`, `CV`, `CA0`, `CC0`, `CC1`, `CM0`, `CM1`, `CM2`, `HV`, `CX`, `CP`
   * `tab`, `sOps`, `sF0`, `sF1`, `dGated`, `dS0`, `dS1`, `dPos0`, `dStore`, `dOps`, `dF0`, `dF1`, `jNpc`, `jNfp`,
@@ -128,10 +129,6 @@ theorem kfCell_full (s : Nat) : kfCell s keccakCellsRust = kfSide (s + 1) := by
 
 /-- A frame slot: `sp + o`. -/
 abbrev sl (sp : Word) (o : Nat) : Word := sp + BitVec.ofNat 64 o
-
-/-- **`tables`' precondition** (the map's section 0): owning nothing, the result's slot `a0` where `HdrH` says. -/
-def TablesPre (live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) : Prop :=
-  own = [] ∧ HdrH live own (regs .x2) (regs .x10).toNat GenF.Layouts.Vec.byteSize
 
 /-- **The run's fixed facts**: the template and its link, the image's allocator and the constant arrays the code
 reads (`O_M` and the `memory_cols` column slices), the stack (`need` bytes below `top`, `sp = top - 0x600`), the
@@ -312,21 +309,25 @@ def CA0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live :
     r .x26 = BitVec.ofNat 64 (kCount 0 c) ∧ Vals sp M 0 c bv ∧ FormAtH M (sl sp 0xc0) (keccakAddressRust c) ba
 
 /-- **After side 0's `counted`** (label 1036, T8's end): cell `c` folded; `memory`'s prefix left to drop, the
-`constant(GEN)` at `sp + 0x538` (its terms' buffer also in `s6`) and the address at `sp + 0x550`; `s9 = 8`. -/
+`constant(GEN)` at `sp + 0x538` (its terms' buffer also in `s6`, of capacity 1: T9a frees it as 40 bytes) and the
+address at `sp + 0x550`; `s9 = 8`. -/
 def CC0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bv bk ba, Cell env sp R0 m0 live τ D 0 c (c + 1) (bv ++ bk ++ ba) r M g lv ∧ r .x25 = 8#64 ∧
     r .x27 = sl sp 0x520 ∧ Vals sp M 0 c bv ∧ FormAtH M (sl sp 0x538) (constantRust gen) bk ∧
-    r .x22 = M.getMem (sl sp 0x540) ∧ FormAtH M (sl sp 0x550) (keccakAddressRust c) ba
+    M.getMem (sl sp 0x538) = 1#64 ∧ r .x22 = M.getMem (sl sp 0x540) ∧
+    FormAtH M (sl sp 0x550) (keccakAddressRust c) ba
 
 /-- **After side 1's `counted`** (label 574 for cell 0, T10's end; label 859 for the cells past 0, T14's end):
 cell `c` folded; the prefix left to drop, `constant(GEN)` at `sp + 0x538` (its terms' buffer in `s7`) and the
-address at `sp + 0x550` (in `s6`); past cell 0, `s8 = 2` and `s9 = 8`. -/
+address at `sp + 0x550` (in `s6`), both of capacity 1 (T11 frees each terms' buffer as 40 bytes); past cell 0,
+`s8 = 2` and `s9 = 8`. -/
 def CC1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bv bk ba, Cell env sp R0 m0 live τ D 1 c (c + 1) (bv ++ bk ++ ba) r M g lv ∧ r .x27 = sl sp 0x520 ∧
     (c ≠ 0 → r .x24 = 2#64 ∧ r .x25 = 8#64) ∧ Vals sp M 1 c bv ∧ FormAtH M (sl sp 0x538) (constantRust gen) bk ∧
-    r .x23 = M.getMem (sl sp 0x540) ∧ FormAtH M (sl sp 0x550) (kAddr 1 c) ba ∧ r .x22 = M.getMem (sl sp 0x558)
+    M.getMem (sl sp 0x538) = 1#64 ∧ r .x23 = M.getMem (sl sp 0x540) ∧ FormAtH M (sl sp 0x550) (kAddr 1 c) ba ∧
+    M.getMem (sl sp 0x550) = 1#64 ∧ r .x22 = M.getMem (sl sp 0x558)
 
 /-- **Side 1 past cell 0, `col(count, 0)` built** (label 681, T12's end): the address's terms' buffer in `s6`
 (no header yet), `col(count, 0)` at `sp + 0xf0`, the flag in `s4`, the count in `s10`. -/
@@ -337,24 +338,26 @@ def CM0 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live :
     TermBufH M (r .x22) (kAddr 1 c) ba ∧ FormAtH M (sl sp 0xf0) (colRust (kCount 1 c) 0) bc
 
 /-- **After the first `+` of the counter** (label 738, T13's first half): `col(count, 0) + prod(flag, count, 1)`
-at `sp + 0xf0`, the right operand still at `sp + 0x538` (its terms' buffer in `s7`), `min` and `max` of the flag
-and the count in `s5` and `s4`. -/
+at `sp + 0xf0`, the right operand still at `sp + 0x538` (its terms' buffer in `s7`, of capacity 1: T13b frees it as
+40 bytes), `min` and `max` of the flag and the count in `s5` and `s4`. -/
 def CM1 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   0 < c ∧ ∃ bv ba bc br, Cell env sp R0 m0 live τ D 1 c c (bv ++ ba ++ bc ++ br) r M g lv ∧
     r .x20 = BitVec.ofNat 64 (max (kFlag c) (kCount 1 c)) ∧ r .x21 = BitVec.ofNat 64 (min (kFlag c) (kCount 1 c)) ∧
     r .x26 = BitVec.ofNat 64 (kCount 1 c) ∧ Vals sp M 1 c bv ∧ TermBufH M (r .x22) (kAddr 1 c) ba ∧
     FormAtH M (sl sp 0xf0) (addRust (colRust (kCount 1 c) 0) (prodRust (kFlag c) (kCount 1 c) 1)) bc ∧
-    FormAtH M (sl sp 0x538) (prodRust (kFlag c) (kCount 1 c) 1) br ∧ r .x23 = M.getMem (sl sp 0x540)
+    FormAtH M (sl sp 0x538) (prodRust (kFlag c) (kCount 1 c) 1) br ∧ M.getMem (sl sp 0x538) = 1#64 ∧
+    r .x23 = M.getMem (sl sp 0x540)
 
 /-- **After the second `+`** (label 806, T13's end): the counter `kCounter 1 c` at `sp + 0xf0`, the right operand
-`prod(flag, count, 0)` still at `sp + 0x538` (its terms' buffer in `s7`); the loop registers back. -/
+`prod(flag, count, 0)` still at `sp + 0x538` (its terms' buffer in `s7`, of capacity 1: T14 frees it as 40 bytes);
+the loop registers back. -/
 def CM2 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat) (c : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   0 < c ∧ ∃ bv ba bc br, Cell env sp R0 m0 live τ D 1 c c (bv ++ ba ++ bc ++ br) r M g lv ∧ LoopRegs sp r ∧
     r .x26 = BitVec.ofNat 64 (kCount 1 c) ∧ Vals sp M 1 c bv ∧ TermBufH M (r .x22) (kAddr 1 c) ba ∧
     FormAtH M (sl sp 0xf0) (kCounter 1 c) bc ∧ FormAtH M (sl sp 0x538) (prodRust (kFlag c) (kCount 1 c) 0) br ∧
-    r .x23 = M.getMem (sl sp 0x540)
+    M.getMem (sl sp 0x538) = 1#64 ∧ r .x23 = M.getMem (sl sp 0x540)
 
 /-- **The prefix dropped** (label 1093: T9's first half on side 0, T11's end on side 1): only the `values` left
 to drop; the loop registers. -/
@@ -587,13 +590,13 @@ def CJ3 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live :
 `5` in `s4`. -/
 def Ops (r : Reg → Word) : Prop := r .x25 = 1#64 ∧ r .x26 = 2#64 ∧ r .x22 = 4#64 ∧ r .x20 = 5#64
 
-/-- **`JUMP` after `bytecode` and the first `memory_cols`** (label 2627, T31a's end): `jF2` at `sp + 0x120`. -/
+/-- **`JUMP` after `bytecode` and the first `memory_cols`** (label 2627, T30's end): `jF2` at `sp + 0x120`. -/
 def CJ4 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
   ∃ bK bT b3 bF, Base env sp R0 m0 live τ D (bK ++ bT ++ b3 ++ bF) r M g lv ∧ Alc r ∧ Ops r ∧ Kept sp r M bK ∧
     Fin3 sp M bT ∧ TabAt M (sl sp 0x538) (r .x18) (tab 3) b3 ∧ FlushesAtH M (sl sp 0x120) jF2 bF
 
-/-- **Every table built** (label 2686, T31b's end): `JUMP`'s flushes at `sp + 0x460`, its padding at `s0` (the
+/-- **Every table built** (label 2686, T31's end): `JUMP`'s flushes at `sp + 0x460`, its padding at `s0` (the
 allocator's registers are dead); `DEREF`'s `3` in `s8`. -/
 def CJ5 (env : EnvH) (sp : Word) (R0 : Reg → Word) (m0 : MachineState) (live : List Hole) (τ D : Nat)
     (r : Reg → Word) (M : MachineState) (g : LHeap) (lv : List Hole) : Prop :=
