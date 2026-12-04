@@ -31,9 +31,10 @@ theorem r2_run1 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : Li
     (k98 : ∀ v r M, S98 X zs t' v r M → AtV p i Q ret top rest 196 r M)
     (k123 : ∀ r M, S123 X zs t' r M → AtV p i Q ret top rest 246 r M) {r : Reg → Word} {M : MachineState}
     (h : R2At X zs t' r M) : AtV p i Q ret top rest 170 r M := by
-  have N := nums_of hH
-  obtain ⟨hXe, F, -, hS⟩ := hH
+  obtain ⟨hXe, F, hE, hS⟩ := hH
   subst hXe
+  have N := nums_of F hE
+  clear hE
   have hp := F.hp
   have hL := F.hL
   have hPF := F.hPF
@@ -60,7 +61,7 @@ theorem r2_run1 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : Li
   simp only [GenF.Layouts.Transcript.byteSize] at hAn
   have hak : ∀ k, k ≤ 360 → (X.regs .x11 + BitVec.ofNat 64 k).toNat = (X.regs .x11).toNat + k := fun k hk =>
     toNat_add_ofNat (by omega)
-  have stash := R2Stash.mk (And.intro h (And.intro k98 (And.intro k123 (And.intro hS (And.intro N hT)))))
+  have stash := StashR.mk (And.intro h (And.intro k98 (And.intro k123 (And.intro hS (And.intro N hT)))))
   clear h k98 k123 hS N hFr hpa hq
   have hR := And.intro h2 (And.intro h18 h8)
   unfold AtV
@@ -94,9 +95,9 @@ set_option rv_sym.heap true in
 theorem r2_run2 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
     (hH : Hyp env p i L n need X Q ret top) (hk : Rets X p Q ret top rest) {zs : List E} {t' : Model.TState}
     {v : E} {r : Reg → Word} {M : MachineState} (h : S98 X zs t' v r M) : AtV p i Q ret top rest 196 r M := by
-  have N := nums_of hH
   obtain ⟨hXe, F, hE, -⟩ := hH
   subst hXe
+  have N := nums_of F hE
   have hp := F.hp
   have hL := F.hL
   have hW := F.win
@@ -122,7 +123,7 @@ theorem r2_run2 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : Li
     toNat_add_ofNat (by omega)
   have hsk : ∀ k, k ≤ 40 → (X.regs .x10 + BitVec.ofNat 64 k).toNat = (X.regs .x10).toNat + k := fun k hk =>
     toNat_add_ofNat (by omega)
-  have stash := R2Stash.mk (And.intro h (And.intro hk (And.intro hE (And.intro F N))))
+  have stash := StashR.mk (And.intro h (And.intro hk (And.intro hE (And.intro F N))))
   clear h hk hE F N hFr hT hnp
   have hR := And.intro h2 (And.intro h18 h8)
   unfold AtV
@@ -155,9 +156,9 @@ unless empty; the epilogue. -/
 theorem r2_run3 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
     (hH : Hyp env p i L n need X Q ret top) (hk : Rets X p Q ret top rest) {zs : List E} {t' : Model.TState}
     {r : Reg → Word} {M : MachineState} (h : S123 X zs t' r M) : AtV p i Q ret top rest 246 r M := by
-  have N := nums_of hH
   obtain ⟨hXe, F, hE, -⟩ := hH
   subst hXe
+  have N := nums_of F hE
   have hp := F.hp
   have hL := F.hL
   have hae := F.hae
@@ -182,7 +183,7 @@ theorem r2_run3 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : Li
   obtain ⟨hle, hw, hbuf, -⟩ := hB
   rcases hbuf with ⟨hc0, rfl⟩ | ⟨hc0, b, rfl, hba, hbs⟩
   · have hv0 : X.vars = 0 := by simp only [GenF.Layouts.E.byteSize] at hc0; omega
-    have stash := R2Stash.mk (And.intro h (And.intro hk (And.intro hE (And.intro F N))))
+    have stash := StashR.mk (And.intro h (And.intro hk (And.intro hE (And.intro F N))))
     clear h hk hE F N hFr hperm hfr hhi
     have hR := And.intro h2 (And.intro h8 h20)
     unfold AtV
@@ -203,7 +204,7 @@ theorem r2_run3 {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} {rest : Li
       off_keep hA.1 hl hwa N.oS (by rw [hsk 8 (by decide)]; omega) (by rw [hsk 8 (by decide)]; omega)
     have hal := F.al
     have hvx : X.vars = (X.regs .x12).toNat := rfl
-    have stash := R2Stash.mk (And.intro h (And.intro hk (And.intro hE (And.intro F N))))
+    have stash := StashR.mk (And.intro h (And.intro hk (And.intro hE (And.intro F N))))
     clear h hk hE F N hFr hfr hhi
     have hR := And.intro h2 (And.intro h8 h20)
     unfold AtV

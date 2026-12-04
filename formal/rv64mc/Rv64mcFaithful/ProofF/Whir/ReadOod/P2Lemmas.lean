@@ -8,11 +8,13 @@
 
   ## Main definitions
 
-  * `R2Stash`, `Nums`, `Rg`, `S98`, `S123`
+  * `Nums`, `Rg`, `S98`, `S123`
 
   ## Main results
 
-  * `nums_of`, `rg_wr`, `off_block`, `fr_keep`, `hp_keep`, `body_keep`, `s98_of`, `s123_of`, `fail_of`
+  * `nums_of`, `at_toNat`, `rg_wr`, `rg_fr`, `rg_static`, `off_block`
+  * `fr_keep`: the frame kept by a change inside the entry's write set and off the saved registers' slots
+  * `hp_keep`, `body_keep'`, `body_keep`, `s98_of`, `s123_of`, `fail_of`
 -/
 
 import Rv64mcFaithful.ProofF.Whir.ReadOod.Lemmas
@@ -26,13 +28,6 @@ open Rv64mc.ProofF.Shared Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Shared.TranscriptStep (sponge0 ground_word elem stream_none nextScalar_cursor)
 open Rv64mc.ProofF.Shared.Contracts (EListAtH)
 open Rv64mc.GenF.Verifier.ReadOod (Link tmpl)
-
-/-- Facts an executor run does not read, kept out of its closers' context. -/
-@[irreducible] def R2Stash (p : Prop) : Prop := p
-
-theorem R2Stash.mk {p : Prop} (h : p) : R2Stash p := by unfold R2Stash; exact h
-
-theorem R2Stash.out {p : Prop} (h : R2Stash p) : p := by unfold R2Stash at h; exact h
 
 /-! ## The entry's facts as numbers -/
 
@@ -64,10 +59,8 @@ structure Nums (X : Ctx) (top : Word) : Prop where
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n need : Nat}
 
-theorem nums_of {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} (hH : Hyp env p i L n need X Q ret top) :
+theorem nums_of {X : Ctx} {ret top : Word} (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) :
     Nums X top := by
-  obtain ⟨hXe, F, hE, -⟩ := hH
-  subst hXe
   have hW := F.win
   have hroom := F.room
   have hwf := hW.winFacts
@@ -101,6 +94,12 @@ theorem nums_of {X : Ctx} {Q : State rvIsa → Prop} {ret top : Word} (hH : Hyp 
     simp only [GenF.Layouts.Transcript.byteSize, GenF.Layouts.ResultVecEE.byteSize] at h1 h2
     exact ⟨h3.2.2, h1, h2⟩
 
+/-- A frame slot's address as a number. -/
+theorem at_toNat {X : Ctx} {top : Word} (N : Nums X top) {o : Nat} (ho : o < 96) :
+    (X.sp + BitVec.ofNat 64 o).toNat = X.sp.toNat + o := by
+  have := N.sp; have := N.room; have := N.wf; unfold WinFacts at this
+  exact toNat_add_ofNat (by omega)
+
 /-! ## The region the stores write -/
 
 /-- **The transcript's 360 bytes and the slot's 40**, the words the inlined `next_scalar` and the result's stores
@@ -130,6 +129,21 @@ theorem rg_slot {X : Ctx} {top : Word} (N : Nums X top) {k : Nat} (hk : k < 40) 
 theorem rg_num {X : Ctx} {top : Word} (N : Nums X top) {y : Word} (h : Rg X y) :
     (X.env.alloc.bottom ≤ y.toNat ∧ y.toNat < X.env.alloc.top) ∨ top.toNat ≤ y.toNat := by
   have := N.aw; have := N.sw; unfold Rg at h; omega
+
+/-- The region lies in the entry's write set, at or above the stack top. -/
+theorem rg_fr {X : Ctx} {top : Word} (N : Nums X top) (y : Word) (h : Rg X y) :
+    X.Wr y ∧ (y.toNat < X.sp.toNat + 24 ∨ (X.regs .x2).toNat ≤ y.toNat) := by
+  have := N.sp; have := N.room; have := N.wf; unfold WinFacts at this
+  have := rg_num N h
+  exact ⟨rg_wr h, by rw [N.x2]; omega⟩
+
+/-- The static data kept by the region's stores. -/
+theorem rg_static {X : Ctx} {top : Word} (N : Nums X top) {r : Reg → Word} {M M' : MachineState} (h : Fr X r M)
+    (hf : FrameW (Rg X) M M') : X.env.Static M' :=
+  EnvH.static_frameW h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hf fun y hy => by
+    have := N.sp; have := N.room; have := N.wf; unfold WinFacts at this
+    have := rg_num N hy
+    omega
 
 /-- **A block in use but not the caller's** misses every word of a region off the free heap. -/
 theorem off_block {ae : AllocEnv} {env : EnvH} (he : env.alloc = ae) {g : LHeap} {live lv : List Hole}
@@ -166,25 +180,26 @@ theorem off_keep {env : EnvH} {g : LHeap} {live lv : List Hole} (hg : GhostOk en
 
 variable {X : Ctx} {top : Word}
 
-theorem fr_keep (N : Nums X top) {r r' : Reg → Word} {M M' : MachineState} (h : Fr X r M)
-    (hf : FrameW (Rg X) M M') (hc : M'.code = M.code) (e2 : r' .x2 = X.sp) (e24 : r' .x24 = r .x24)
+/-- **`Fr` kept** by a change inside the entry's write set, below the saved registers' slots or at or above the
+stack top, with `sp`, `s8` to `s11`, the static data and the code as stated. -/
+theorem fr_keep (N : Nums X top) {r r' : Reg → Word} {M M' : MachineState} {W : Word → Prop} (h : Fr X r M)
+    (hf : FrameW W M M') (hW : ∀ a, W a → X.Wr a ∧ (a.toNat < X.sp.toNat + 24 ∨ (X.regs .x2).toNat ≤ a.toNat))
+    (hst : X.env.Static M') (hc : M'.code = M.code) (e2 : r' .x2 = X.sp) (e24 : r' .x24 = r .x24)
     (e25 : r' .x25 = r .x25) (e26 : r' .x26 = r .x26) (e27 : r' .x27 = r .x27) : Fr X r' M' := by
-  obtain ⟨-, s1, s8, s9, s18, s19, s20, s21, s22, s23, h24, h25, h26, h27, hFW, hSt, hcode⟩ := h
+  obtain ⟨-, s1, s8, s9, s18, s19, s20, s21, s22, s23, h24, h25, h26, h27, hFW, -, hcode⟩ := h
+  have hx2 := congrArg BitVec.toNat N.x2
   have hsp := N.sp
   have hroom := N.room
-  have hwf := N.wf
-  unfold WinFacts at hwf
-  have hs : ∀ o, o < 96 → M'.getMem (X.at_ o) = M.getMem (X.at_ o) := fun o ho => hf _ fun hr => by
-    have e : (X.at_ o).toNat = X.sp.toNat + o := toNat_add_ofNat (by omega)
-    have := rg_num N hr
+  have hs : ∀ o, 24 ≤ o → o < 96 → M'.getMem (X.at_ o) = M.getMem (X.at_ o) := fun o h1 ho => hf _ fun hw => by
+    have e : (X.at_ o).toNat = X.sp.toNat + o := at_toNat N ho
+    have := (hW _ hw).2
     omega
-  refine ⟨e2, (hs _ (by decide)).trans s1, (hs _ (by decide)).trans s8, (hs _ (by decide)).trans s9,
-    (hs _ (by decide)).trans s18, (hs _ (by decide)).trans s19, (hs _ (by decide)).trans s20,
-    (hs _ (by decide)).trans s21, (hs _ (by decide)).trans s22, (hs _ (by decide)).trans s23, e24.trans h24,
-    e25.trans h25, e26.trans h26, e27.trans h27, fun y hy => (hf y fun hr => hy (rg_wr hr)).trans (hFW y hy),
-    EnvH.static_frameW hSt hf fun y hy => ?_, hc.trans hcode⟩
-  have := rg_num N hy
-  omega
+  exact ⟨e2, (hs _ (by decide) (by decide)).trans s1, (hs _ (by decide) (by decide)).trans s8,
+    (hs _ (by decide) (by decide)).trans s9, (hs _ (by decide) (by decide)).trans s18,
+    (hs _ (by decide) (by decide)).trans s19, (hs _ (by decide) (by decide)).trans s20,
+    (hs _ (by decide) (by decide)).trans s21, (hs _ (by decide) (by decide)).trans s22,
+    (hs _ (by decide) (by decide)).trans s23, e24.trans h24, e25.trans h25, e26.trans h26, e27.trans h27,
+    fun y hy => (hf y fun hw => hy (hW y hw).1).trans (hFW y hy), hst, hc.trans hcode⟩
 
 theorem hp_keep (N : Nums X top) {M M' : MachineState} {bP : List Hole} {δ : Nat} (h : Hp X M bP δ)
     (hf : FrameW (Rg X) M M') : Hp X M' bP δ := by
@@ -196,18 +211,6 @@ theorem hp_keep (N : Nums X top) {M M' : MachineState} {bP : List Hole} {δ : Na
   rcases hy with hy | hy
   · exact off_keep hA.1 hl ⟨by omega, by omega⟩ N.oT hy.1 hy.2
   · exact off_keep hA.1 hl ⟨by omega, by omega⟩ N.oS hy.1 hy.2
-
-/-- A list of `E` limbs read back where nothing in its bytes changed. -/
-theorem elist_keep {M M' : MachineState} {a : Word} {xs : List (Word × Word)} (h : EListAtH M a xs)
-    (hk : ∀ b : Word, a.toNat ≤ b.toNat → b.toNat < a.toNat + 16 * xs.length → M'.getMem b = M.getMem b) :
-    EListAtH M' a xs := by
-  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := by norm_num
-  refine ⟨h.1, fun k hk' => ?_⟩
-  obtain ⟨e0, e1⟩ := h.2 k hk'
-  have h1 := h.1
-  simp only [EAtH, GenF.Layouts.E.byteSize, GenF.Layouts.E.c0, GenF.Layouts.E.c1, h64] at h1 e0 e1 ⊢
-  refine ⟨(hk _ ?_ ?_).trans e0, (hk _ ?_ ?_).trans e1⟩ <;>
-    simp only [BitVec.toNat_add, BitVec.toNat_ofNat, h64] <;> omega
 
 /-- **The buffer's words are kept** by any frame missing its block's bytes. -/
 theorem body_keep' {M M' : MachineState} {cap : Nat} {ptr : Word} {zs : List E} {bP : List Hole}
@@ -279,8 +282,9 @@ theorem s98_of (N : Nums X top) {zs : List E} {t' : Model.TState} {r r' : Reg �
   simp only [GenF.Layouts.Transcript.byteSize] at hn
   have hf : FrameW (Rg X) M (M.setMem (X.regs .x11 + 336#64) (M.getMem (X.regs .x11 + 336#64) + 1#64)) :=
     (FrameW.refl _ M).setMem (rg_tr N (k := 336) (by decide))
-  refine ⟨v, fr_keep N hFr hf MachineState.code_setMem e2 e24 e25 e26 e27, ⟨e8, e9.trans k9, e18⟩, hlen,
-    e21.trans hv0, e22.trans hv1, hv, hg', hnp, bP, ⟨e20.trans b20, ?_⟩, hp_keep N hHp hf, ⟨hT', ?_⟩, hRest⟩
+  refine ⟨v, fr_keep N hFr hf (rg_fr N) (rg_static N hFr hf) MachineState.code_setMem e2 e24 e25 e26 e27,
+    ⟨e8, e9.trans k9, e18⟩, hlen, e21.trans hv0, e22.trans hv1, hv, hg', hnp, bP, ⟨e20.trans b20, ?_⟩,
+    hp_keep N hHp hf, ⟨hT', ?_⟩, hRest⟩
   · rw [e19]; exact body_keep N hB hHp hf
   · unfold proofAddr at hpa ⊢
     simp only [GenF.Layouts.Transcript.proof] at hpa ⊢
@@ -296,8 +300,8 @@ theorem s123_of (N : Nums X top) {zs : List E} {t' : Model.TState} {r r' : Reg �
     (e19 : r' .x19 = r .x19) (e20 : r' .x20 = r .x20) (e24 : r' .x24 = r .x24) (e25 : r' .x25 = r .x25)
     (e26 : r' .x26 = r .x26) (e27 : r' .x27 = r .x27) : S123 X zs t' r' M := by
   obtain ⟨hFr, ⟨-, k9, -⟩, hlen, bP, ⟨b20, hB⟩, hHp, ⟨hT, -⟩, -, hRest, hPR⟩ := h
-  exact ⟨fr_keep N hFr (FrameW.refl _ M) rfl e2 e24 e25 e26 e27, ⟨e8, e9.trans k9, e18⟩, hlen, stream_none hT hc,
-    bP, ⟨e20.trans b20, by rw [e19]; exact hB⟩, hHp, hRest, hPR⟩
+  exact ⟨fr_keep N hFr (FrameW.refl _ M) (rg_fr N) (rg_static N hFr (FrameW.refl _ M)) rfl e2 e24 e25 e26 e27,
+    ⟨e8, e9.trans k9, e18⟩, hlen, stream_none hT hc, bP, ⟨e20.trans b20, by rw [e19]; exact hB⟩, hHp, hRest, hPR⟩
 
 /-- **`absorb`'s assertion at label 97**, a scalar left and a ground challenge waiting: the call panics. -/
 theorem fail_of {zs : List E} {t' : Model.TState} {r : Reg → Word} {M : MachineState} (h : R2At X zs t' r M)

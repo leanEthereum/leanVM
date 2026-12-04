@@ -47,8 +47,7 @@ theorem sm_off {M : MachineState} {t v : Word} {c d : Nat} (hc : c < 2 ^ 64) (hd
 theorem pro_stk (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) : FrameW (StkW X) X.m (proM X) := by
   obtain ⟨hs1, hs2, hs3⟩ := sp_toNat F hE
   have hw : ∀ o, o < 96 → StkW X (X.sp + BitVec.ofNat 64 o) := fun o ho => by
-    have := at_toNat F hE ho
-    unfold Ctx.at_ at this
+    have := at_toNat (nums_of F hE) ho
     unfold StkW
     omega
   unfold proM
@@ -184,34 +183,28 @@ theorem g_err (hH : Hyp env p i L n need X Q ret top) {g : LHeap}
     (hw : w = BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∨
       w = BitVec.ofNat 64 GenF.Layouts.VerifierError.GrindingNonce.tag)
     (hnf : ¬ grindFail readOodBits X.t) (hg : (Model.TM.grindCheck readOodBits).run X.t = none) :
-    Fr X r ((m1.setMem (X.regs .x10) 18446744073709551615#64).setMem (X.regs .x10 + 8#64) w) ∧
+    Fr X r (errMem m1 (X.regs .x10) w) ∧
       HeapPost X.env.alloc X.live [] X.τ (readOodP X.vars) (fun live' => ReadOodPost X.env X.t X.bs X.live X.regs
-        X.m ((m1.setMem (X.regs .x10) 18446744073709551615#64).setMem (X.regs .x10 + 8#64) w) live')
-        ((m1.setMem (X.regs .x10) 18446744073709551615#64).setMem (X.regs .x10 + 8#64) w) := by
-  have N := nums_of hH
+        X.m (errMem m1 (X.regs .x10) w) live') (errMem m1 (X.regs .x10) w) := by
   obtain ⟨hXe, F, hE, -⟩ := hH
   subst hXe
+  have N := nums_of F hE
   obtain ⟨hF1, hH1⟩ := g_tw F hE hAt hhi hf hst hc r2 h24 h25 h26 h27
-  have hs : Rg X (X.regs .x10) := by
-    have := N.sw; have := N.wf; unfold WinFacts at this; unfold Rg; omega
-  have hR : FrameW (Rg X) m1 ((m1.setMem (X.regs .x10) 18446744073709551615#64).setMem (X.regs .x10 + 8#64) w) :=
-    ((FrameW.refl _ _).setMem hs).setMem (rg_slot N (k := 8) (by decide))
+  have hR := errMem_rg N (M := m1) (w := w)
   obtain ⟨g', lv, hA, hperm, -, -⟩ := hp_keep N hH1 hR
   have hperm' : lv.Perm X.live := by simpa using hperm
-  have hs40 : (X.regs .x10).toNat + 40 < 2 ^ 64 := by
-    have := N.sw; have := N.wf; unfold WinFacts at this; omega
-  refine ⟨fr_keep N hF1 hR (by simp only [MachineState.code_setMem]) r2 rfl rfl rfl rfl, g', lv, hA,
+  obtain ⟨w0, w8⟩ := errMem_words N (M := m1) (w := w)
+  refine ⟨fr_keep N hF1 hR (rg_fr N) (rg_static N hF1 hR) (by simp only [errMem, MachineState.code_setMem]) r2 rfl
+    rfl rfl rfl, g', lv, hA,
     ⟨fun b hb _ => hperm'.symm.subset hb, fun b hb hbl => absurd (hperm'.subset hb) hbl⟩, ?_⟩
   unfold ReadOodPost
   rw [show (Model.readOodRust (X.regs .x12).toNat readOodBits).run X.t = none by
     simp [Model.readOodRust, StateT.run_bind, hg]]
   refine ⟨hperm', ?_, ?_, ?_⟩
   · rw [show X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset = X.regs .x10 from BitVec.add_zero _,
-      MachineState.getMem_setMem_ne (Proof.Transcript.ne_add_self (n := 40) hs40 (by decide) (by decide)),
-      MachineState.getMem_setMem_eq]
+      w0]
   · unfold ErrWordOk
-    rw [show X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0 = X.regs .x10 + 8#64 from rfl,
-      MachineState.getMem_setMem_eq]
+    rw [show X.regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0 = X.regs .x10 + 8#64 from rfl, w8]
     exact GrindCheckC.err_lt hw
   · rintro (h | ⟨t₁, h1, -⟩)
     · exact hnf h
@@ -243,7 +236,7 @@ theorem s2 (X : Ctx) Q ret top rest (hH : Hyp env p i L n need X Q ret top) (hk 
   have hsp16 : X.sp.toNat % 16 = 0 := by rw [hx2] at hs1; omega
   have hpc : (proM X).code = X.m.code := by unfold proM; simp only [MachineState.code_setMem]
   have hWs : WindowsH X.env X.sp (proM X) := (F.win.callee (by rw [hx2] at hs1; omega)).after hpc
-  have N := nums_of ⟨rfl, F, hE, hS⟩
+  have N := nums_of F hE
   have ws0 : inWindow (X.regs .x10) 8 = true := by
     have := N.sw; have := N.wf; unfold WinFacts at this; rw [inWindow_iff]; omega
   have ws8 : inWindow (X.regs .x10 + 8#64) 8 = true := by
@@ -360,10 +353,6 @@ theorem nW {g : LHeap} {lv : List Hole} {M : MachineState} (hAt : AllocAt X.env.
     · exact h ⟨b, hb, List.not_mem_nil, by simp only [Hole.Mem, Hole.stop]; omega⟩
   · rcases hw with h | h | h | ⟨h, h', -⟩ <;> omega
 
-theorem sp8 (N : Nums X top) {k : Nat} (hk : k < 96) : (X.sp + BitVec.ofNat 64 k).toNat = X.sp.toNat + k := by
-  have := N.sp; have := N.room; have := N.wf; unfold WinFacts at this
-  exact toNat_add_ofNat (by omega)
-
 /-- **The allocation's writes and the frame**: inside the entry's write set, below the saved registers' slots. -/
 theorem w0_fr (N : Nums X top) {lv : List Hole} (hl : ∀ c ∈ X.live, c ∈ lv) {a : Word} (h : W0 X lv a) :
     X.Wr a ∧ (a.toNat < X.sp.toNat + 24 ∨ (X.regs .x2).toNat ≤ a.toNat) := by
@@ -372,8 +361,8 @@ theorem w0_fr (N : Nums X top) {lv : List Hole} (hl : ∀ c ∈ X.live, c ∈ lv
   have hroom := N.room
   have hst := X.env.stat_le_stack
   have hl' := X.env.layout
-  have e8 := sp8 N (k := 8) (by decide)
-  have e16 := sp8 N (k := 16) (by decide)
+  have e8 := at_toNat N (o := 8) (by decide)
+  have e16 := at_toNat N (o := 16) (by decide)
   rcases h with h | rfl | rfl | rfl
   · refine ⟨stepW_wr N hl h, .inl ?_⟩
     rcases h with h | h | h | ⟨h1, h2, -⟩
@@ -389,25 +378,6 @@ theorem w0_fr (N : Nums X top) {lv : List Hole} (hl : ∀ c ∈ X.live, c ∈ lv
       rw [show X.sp + 16 = X.sp + BitVec.ofNat 64 16 from rfl, e16, hx2]; omega⟩,
       .inl (by rw [show X.sp + 16 = X.sp + BitVec.ofNat 64 16 from rfl, e16]; omega)⟩
 
-/-- **`Fr` kept** by a change inside the entry's write set, below the saved registers' slots or above the frame. -/
-theorem fr_keepS (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {r r' : Reg → Word}
-    {M M' : MachineState} {W : Word → Prop} (hFr : Fr X r M) (hf : FrameW W M M')
-    (hW : ∀ a, W a → X.Wr a ∧ (a.toNat < X.sp.toNat + 24 ∨ (X.regs .x2).toNat ≤ a.toNat))
-    (h2 : r' .x2 = X.sp) (h24 : r' .x24 = r .x24) (h25 : r' .x25 = r .x25) (h26 : r' .x26 = r .x26)
-    (h27 : r' .x27 = r .x27) (hst : X.env.Static M') (hc : M'.code = M.code) : Fr X r' M' := by
-  obtain ⟨hs1, hs2, hs3⟩ := sp_toNat F hE
-  have sl : ∀ o, 24 ≤ o → o < 96 → M'.getMem (X.at_ o) = M.getMem (X.at_ o) := fun o h1 ho => hf.getMem fun hw => by
-    have := (hW _ hw).2
-    rw [at_toNat F hE ho] at this
-    omega
-  obtain ⟨-, f1, f2, f3, f4, f5, f6, f7, f8, f9, g24, g25, g26, g27, hFW, -, hC⟩ := hFr
-  exact ⟨h2, (sl _ (by decide) (by decide)).trans f1, (sl _ (by decide) (by decide)).trans f2,
-    (sl _ (by decide) (by decide)).trans f3, (sl _ (by decide) (by decide)).trans f4,
-    (sl _ (by decide) (by decide)).trans f5, (sl _ (by decide) (by decide)).trans f6,
-    (sl _ (by decide) (by decide)).trans f7, (sl _ (by decide) (by decide)).trans f8,
-    (sl _ (by decide) (by decide)).trans f9, h24.trans g24, h25.trans g25, h26.trans g26, h27.trans g27,
-    hFW.trans hf fun a ha => (hW a ha).1, hst, hc.trans hC⟩
-
 /-- **The transcript kept** by the allocation's writes. -/
 theorem w0_tr (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) (N : Nums X top) {g : LHeap}
     {lv : List Hole} {M M' : MachineState} (hAt : AllocAt X.env.alloc M g lv) (hl : ∀ c ∈ X.live, c ∈ lv)
@@ -419,8 +389,8 @@ theorem w0_tr (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) (N : Nu
   have hwf := N.wf
   unfold WinFacts at hwf
   have hpl := tr_place hE
-  have e8 := sp8 N (k := 8) (by decide)
-  have e16 := sp8 N (k := 16) (by decide)
+  have e8 := at_toNat N (o := 8) (by decide)
+  have e16 := at_toNat N (o := 16) (by decide)
   have h8 : X.sp + 8 = X.sp + BitVec.ofNat 64 8 := rfl
   have h16 : X.sp + 16 = X.sp + BitVec.ofNat 64 16 := rfl
   obtain ⟨hbsl, ⟨-, -, hrQ, -⟩, hOT, hOP, -⟩ := tslot hE
@@ -480,9 +450,9 @@ theorem r1_entry (hH : Hyp env p i L n need X Q ret top) {t₁ : Model.TState} {
     (r27 : r' .x27 = r .x27)
     (r10 : r' .x10 = (m1.setMem A (m1.getMem A + m1.getMem (X.sp + 16#64))).getMem (X.regs .x11)) :
     R1At X 0 [] t₁ r' (m1.setMem A (m1.getMem A + m1.getMem (X.sp + 16#64))) := by
-  have N := nums_of hH
   obtain ⟨hXe, F, hE, -⟩ := hH
   subst hXe
+  have N := nums_of F hE
   obtain ⟨hFr, -, -, hTr, hg⟩ := hC
   have hae := F.hae
   have hs48 : X.env.alloc.statSize = 48 := by rw [hae]; rfl
@@ -491,8 +461,8 @@ theorem r1_entry (hH : Hyp env p i L n need X Q ret top) {t₁ : Model.TState} {
     rcases Nat.eq_zero_or_pos (X.regs .x12).toNat with h | h
     · exact absurd (BitVec.eq_of_toNat_eq (by rw [h]; rfl)) hv
     · exact h
-  obtain ⟨q, g', hN⟩ := Auto.AffNew.of_ne hpost (sp8 N (k := 8) (by decide)) hne
-  have hD := hN.done (X.sp + 16#64) (sp8 N (k := 16) (by decide))
+  obtain ⟨q, g', hN⟩ := Auto.AffNew.of_ne hpost (at_toNat N (o := 8) (by decide)) hne
+  have hD := hN.done (X.sp + 16#64) (at_toNat N (o := 16) (by decide))
   have hq := hN.ptr X.sp rfl
   have es : (X.regs .x12 <<< 4).toNat = 16 * X.vars := shl4 hov
   have h8 : (8#64 : Word).toNat = 8 := rfl
@@ -510,8 +480,8 @@ theorem r1_entry (hH : Hyp env p i L n need X Q ret top) {t₁ : Model.TState} {
   have hwf := N.wf
   unfold WinFacts at hwf
   have hb : (⟨q, alignSize (16 * X.vars)⟩ : Hole) ∉ X.live := fun h => hD.fresh (hl _ h)
-  refine ⟨fr_keepS F hE hFr hfW (fun a ha => w0_fr N hl ha) r2 r24 r25 r26 r27 hst'
-      (by simp only [MachineState.code_setMem, hcd]), ⟨r8, r9, r18⟩, hv0, rfl, by rw [r21, r19]; rfl, ?_, r10,
+  refine ⟨fr_keep N hFr hfW (fun a ha => w0_fr N hl ha) hst' (by simp only [MachineState.code_setMem, hcd]) r2 r24
+      r25 r26 r27, ⟨r8, r9, r18⟩, hv0, rfl, by rw [r21, r19]; rfl, ?_, r10,
     [⟨q, alignSize (16 * X.vars)⟩], ⟨r20, Nat.zero_le _, ?_, ?_, ⟨by simpa using (r' .x19).isLt, by simp⟩⟩,
     ⟨g', _, hD.mem, hperm'.cons _, fun c hc => by rw [List.mem_singleton.1 hc]; exact hb,
       by rw [readOodP_pos hv0]; exact hD.top⟩, w0_tr F hE N hA hl hfW hTr, grindCheck_nPending hg, ?_, ?_⟩
@@ -549,9 +519,9 @@ theorem s3 (X : Ctx) Q ret top rest (hH : Hyp env p i L n need X Q ret top)
     (k1 : ∀ t' r M, R1At X 0 [] t' r M → AtV p i Q ret top rest 144 r M)
     (k2 : ∀ t' r M, R2At X [] t' r M → AtV p i Q ret top rest 170 r M) (t₁ : Model.TState) (r : Reg → Word)
     (M : MachineState) (hC : S32 X t₁ r M) : AtV p i Q ret top rest 64 r M := by
-  have N := nums_of hH
   obtain ⟨hXe, F, hE, hS⟩ := hH
   subst hXe
+  have N := nums_of F hE
   have hp := F.hp
   have hL := F.hL
   have hae := F.hae
@@ -578,9 +548,9 @@ theorem s3 (X : Ctx) Q ret top rest (hH : Hyp env p i L n need X Q ret top)
   have hsl : X.env.stackLimit.toNat ≤ X.sp.toNat := by omega
   have hsl0 : X.env.stackLimit.toNat + 0 ≤ X.sp.toNat := by omega
   have ws0 : inWindow X.sp 8 = true := inWindow_iff.2 (.inr ⟨by omega, by omega⟩)
-  have ws8 : inWindow (X.sp + 8#64) 8 = true := inWindow_iff.2 (.inr (by rw [sp8 N (k := 8) (by decide)]; omega))
+  have ws8 : inWindow (X.sp + 8#64) 8 = true := inWindow_iff.2 (.inr (by rw [at_toNat N (o := 8) (by decide)]; omega))
   have ws16 : inWindow (X.sp + 16#64) 8 = true :=
-    inWindow_iff.2 (.inr (by rw [sp8 N (k := 16) (by decide)]; omega))
+    inWindow_iff.2 (.inr (by rw [at_toNat N (o := 16) (by decide)]; omega))
   obtain ⟨w11, -⟩ := tr_win F hE (c := 0) (by decide)
   have w11' : inWindow (X.regs .x11) 8 = true := by simpa using w11
   have hal11 := tr_al hTr
@@ -607,8 +577,8 @@ theorem s3 (X : Ctx) Q ret top rest (hH : Hyp env p i L n need X Q ret top)
     omega
   · obtain ⟨-, -, -, -, hS, -, -⟩ := stash.out
     intro fr st r' m' h10 hac
-    have hn := Auto.AffErr.of_eq hret1_16 (sp8 (X := X) (top := top) (by
-      obtain ⟨-, -, -, N, -⟩ := stash.out; exact N) (k := 8) (by decide)) hc
+    have hn := Auto.AffErr.of_eq hret1_16 (at_toNat (X := X) (top := top) (by
+      obtain ⟨-, -, -, N, -⟩ := stash.out; exact N) (o := 8) (by decide)) hc
     rw [shl4 (ovf_no hc_1), show (8#64 : Word).toNat = 8 from rfl] at hn
     have hv0 : 0 < X.vars := by
       unfold Ctx.vars

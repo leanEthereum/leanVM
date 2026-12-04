@@ -94,18 +94,22 @@ theorem push_keep (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {k 
   have hob : ∀ x, W x → X.env.alloc.bottom ≤ x.toNat ∧ x.toNat < X.env.alloc.top ∧
       ∀ b0 ∈ X.live, ¬ b0.Mem x.toNat := fun x hx => own_byte hA hp hfr (List.mem_singleton_self _) (hbm x hx).1
   have hTS := tslot hE
+  have hlv : ∀ c ∈ X.live, c ∈ lv := fun c hc => hp.symm.subset (List.mem_append_right _ hc)
+  have hbl : b ∈ lv := hp.symm.subset (List.mem_append_left _ (List.mem_singleton_self _))
+  have hbn := hfr b (List.mem_singleton_self _)
   have hnot : ∀ {a : Word} {sz : Nat}, 0 < sz → OffFree X.env X.live a sz → ∀ x, W x →
       a.toNat / 8 * 8 ≤ x.toNat → x.toNat < a.toNat + sz → False := by
     intro a sz hz hO x hx h1 h2
     obtain ⟨hm, hb1, hb2⟩ := hbm x hx
     rcases Nat.lt_or_ge x.toNat a.toNat with h | h
-    · exact off_own hA hp hfr hO (List.mem_singleton_self _) (x := a.toNat) (Nat.le_refl _) (by omega)
+    · exact off_block rfl hA.1 hlv hbl hbn hO (y := a.toNat) (Nat.le_refl _) (by omega)
         ⟨by omega, by simp only [Hole.stop]; omega⟩
-    · exact off_own hA hp hfr hO (List.mem_singleton_self _) h h2 hm
-  refine ⟨fr_keepT F hE hFr hf (fun x hx => ⟨HeapW.free (hob x hx).1 (hob x hx).2.1 (hob x hx).2.2, .inl (by
-      have := (hob x hx).2.1; omega)⟩) r2 r24 r25 r26 r27
+    · exact off_block rfl hA.1 hlv hbl hbn hO h h2 hm
+  refine ⟨fr_keep (nums_of F hE) hFr hf (fun x hx => ⟨HeapW.free (hob x hx).1 (hob x hx).2.1 (hob x hx).2.2,
+      .inl (by have := (hob x hx).2.1; omega)⟩)
       (EnvH.static_frameW hFr.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hf fun x hx => .inl (by
-        have := (hob x hx).2.1; omega)) (by simp only [hM', MachineState.code_setMem]), ?_, [b], ?_, ?_, ?_⟩
+        have := (hob x hx).2.1; omega)) (by simp only [hM', MachineState.code_setMem]) r2 r24 r25 r26 r27, ?_, [b],
+      ?_, ?_, ?_⟩
   · exact hf.getMem fun hx => hnot (by decide) hTS.2.2.1 _ hx (by omega) (by
       simp only [GenF.Layouts.Transcript.byteSize]; omega)
   · obtain ⟨hb20, hlen, hbnd, hB, hEl⟩ := hBuf
@@ -299,7 +303,7 @@ theorem arm_ground (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {k
   · rw [hw] at hc
     exact absurd rfl hc
   obtain ⟨e, he⟩ := Option.ne_none_iff_exists'.1 hg
-  obtain ⟨h8, h16, hT'⟩ := tr_take hE hTr he
+  obtain ⟨h8, h16, hT'⟩ := tr_take (nums_of F hE) hTr he
   have hpl := tr_place hE
   have hl := X.env.layout
   obtain ⟨hs1, hs2, hs3⟩ := sp_toNat F hE
@@ -326,7 +330,7 @@ theorem dx_pre (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {k : N
   have hl := X.env.layout
   have hal := tr_al hTr
   obtain ⟨hs1, hs2, hs3⟩ := sp_toNat F hE
-  have hT1 := tr_clear hE hTr hg
+  have hT1 := tr_clear (nums_of F hE) hTr hg
   refine ⟨hg, hT1, EnvH.static_setMem hFr.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (by omega),
     TranscriptStep.sponge0 hT1.1, ?_⟩
   unfold DstOk

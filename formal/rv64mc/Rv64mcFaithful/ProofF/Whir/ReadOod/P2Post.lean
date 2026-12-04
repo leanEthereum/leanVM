@@ -156,7 +156,8 @@ theorem ok_post (N : Nums X top) {zs : List E} {t' : Model.TState} {v : E} {r r'
   rw [okMem_eq hcnt hAn, h21, h22, k9, b20]
   have hf := okFin_rg N (M := M) (w9 := X.regs .x12) (w19 := r .x19) (w20 := X.regs .x12)
     (c0 := (Model.limbs v).1) (c1 := (Model.limbs v).2)
-  have hFr' := fr_keep N hFr hf (by simp only [okFin, MachineState.code_setMem]) e2 e24 e25 e26 e27
+  have hFr' := fr_keep N hFr hf (rg_fr N) (rg_static N hFr hf) (by simp only [okFin, MachineState.code_setMem]) e2
+    e24 e25 e26 e27
   have hB' := body_keep N hB hHp hf
   obtain ⟨g, lv, hA, hperm, hfr, hhi⟩ := hp_keep N hHp hf
   -- the transcript: the push, then the slot's stores
@@ -205,18 +206,20 @@ theorem ok_post (N : Nums X top) {zs : List E} {t' : Model.TState} {v : E} {r r'
 
 /-! ## The `Err` -/
 
-/-- **The memory after labels 123 to 126**: the niche, then `StreamExhausted`, in the slot `s`. -/
-abbrev errMem (M : MachineState) (s : Word) : MachineState :=
-  (M.setMem s 18446744073709551615#64).setMem (s + 8#64) 2#64
+/-- **An `Err` stored in the slot `s`**: the niche, then the error's word `w` (`StreamExhausted` after labels 123 to
+126). -/
+abbrev errMem (M : MachineState) (s w : Word) : MachineState :=
+  (M.setMem s 18446744073709551615#64).setMem (s + 8#64) w
 
-theorem errMem_rg (N : Nums X top) {M : MachineState} : FrameW (Rg X) M (errMem M (X.regs .x10)) := by
+theorem errMem_rg (N : Nums X top) {M : MachineState} {w : Word} :
+    FrameW (Rg X) M (errMem M (X.regs .x10) w) := by
   have hs : Rg X (X.regs .x10) := by
     have := N.sw; have := N.wf; unfold WinFacts at this; unfold Rg; omega
   exact ((FrameW.refl _ _).setMem hs).setMem (rg_slot N (k := 8) (by decide))
 
-theorem errMem_words (N : Nums X top) {M : MachineState} :
-    (errMem M (X.regs .x10)).getMem (X.regs .x10) = 18446744073709551615#64 ∧
-      (errMem M (X.regs .x10)).getMem (X.regs .x10 + 8#64) = 2#64 := by
+theorem errMem_words (N : Nums X top) {M : MachineState} {w : Word} :
+    (errMem M (X.regs .x10) w).getMem (X.regs .x10) = 18446744073709551615#64 ∧
+      (errMem M (X.regs .x10) w).getMem (X.regs .x10 + 8#64) = w := by
   have hs : (X.regs .x10).toNat + 40 < 2 ^ 64 := by
     have := N.sw; have := N.wf; unfold WinFacts at this; omega
   refine ⟨?_, MachineState.getMem_setMem_eq⟩
@@ -252,19 +255,20 @@ entry's. -/
 theorem err_post0 (N : Nums X top) {zs : List E} {t' : Model.TState} {r r' : Reg → Word} {M : MachineState}
     (h : S123 X zs t' r M) (hv0 : X.vars = 0) (e2 : r' .x2 = X.sp) (e24 : r' .x24 = r .x24)
     (e25 : r' .x25 = r .x25) (e26 : r' .x26 = r .x26) (e27 : r' .x27 = r .x27) :
-    Fr X r' (errMem M (X.regs .x10)) ∧
+    Fr X r' (errMem M (X.regs .x10) 2#64) ∧
       HeapPost X.env.alloc X.live [] X.τ (readOodP X.vars) (fun live' => ReadOodPost X.env X.t X.bs X.live X.regs
-        X.m (errMem M (X.regs .x10)) live') (errMem M (X.regs .x10)) := by
+        X.m (errMem M (X.regs .x10) 2#64) live') (errMem M (X.regs .x10) 2#64) := by
   obtain ⟨hFr, -, -, hn, bP, ⟨-, hB⟩, hHp, hRest, hPR⟩ := h
-  have hf := errMem_rg N (M := M)
+  have hf := errMem_rg N (M := M) (w := 2#64)
   obtain ⟨g, lv, hA, hperm, -, -⟩ := hp_keep N hHp hf
   have hbP : bP = [] := by
     rcases hB.2.2.1 with ⟨-, h⟩ | ⟨h, -⟩
     · exact h
     · rw [hv0] at h; simp at h
   subst hbP
-  obtain ⟨w0, w8⟩ := errMem_words N (M := M)
-  refine ⟨fr_keep N hFr hf (by simp only [errMem, MachineState.code_setMem]) e2 e24 e25 e26 e27, g, lv, hA,
+  obtain ⟨w0, w8⟩ := errMem_words N (M := M) (w := 2#64)
+  refine ⟨fr_keep N hFr hf (rg_fr N) (rg_static N hFr hf) (by simp only [errMem, MachineState.code_setMem]) e2 e24
+    e25 e26 e27, g, lv, hA,
     ⟨fun b hb _ => hperm.symm.subset hb, fun b hb hbl => absurd (hperm.subset hb) hbl⟩,
     err_spec hRest hPR hn hperm w0 w8⟩
 
@@ -311,9 +315,9 @@ theorem err_postF (N : Nums X top) {zs : List E} {t' : Model.TState} {r r' : Reg
     (hPR : PRest X (restFail 0) t') {b : Hole} {g' : LHeap} {lv : List Hole}
     (hperm : lv.Perm ([b] ++ X.live)) {A : Word}
     (hAd : A.toNat = X.env.alloc.heap) {m1 : MachineState} {w : Word}
-    (hf : ∀ a, ¬ StepW X.env (lv.erase b) X.sp a → m1.getMem a = (errMem M (X.regs .x10)).getMem a)
+    (hf : ∀ a, ¬ StepW X.env (lv.erase b) X.sp a → m1.getMem a = (errMem M (X.regs .x10) 2#64).getMem a)
     (hst : X.env.Static m1) (hA' : Auto.AllocAtS X.env (m1.setMem A w) g' (lv.erase b))
-    (hc : m1.code = (errMem M (X.regs .x10)).code) (e2 : r' .x2 = X.sp) (e24 : r' .x24 = r .x24)
+    (hc : m1.code = (errMem M (X.regs .x10) 2#64).code) (e2 : r' .x2 = X.sp) (e24 : r' .x24 = r .x24)
     (e25 : r' .x25 = r .x25) (e26 : r' .x26 = r .x26) (e27 : r' .x27 = r .x27) :
     Fr X r' (m1.setMem A w) ∧
       HeapPost X.env.alloc X.live [] X.τ (readOodP X.vars) (fun live' => ReadOodPost X.env X.t X.bs X.live X.regs
@@ -324,14 +328,14 @@ theorem err_postF (N : Nums X top) {zs : List E} {t' : Model.TState} {r r' : Reg
   unfold WinFacts at hwf
   have hpe : (lv.erase b).Perm X.live := by simpa using hperm.erase b
   have hl : ∀ c ∈ X.live, c ∈ lv.erase b := fun c hc => hpe.symm.subset hc
-  have hfe := errMem_rg N (M := M)
+  have hfe := errMem_rg N (M := M) (w := 2#64)
   -- off `A`, `m1` is `errMem` outside the step's set
   have hA1 : ∀ y : Word, y.toNat ≠ X.env.alloc.heap → ¬ StepW X.env (lv.erase b) X.sp y →
-      (m1.setMem A w).getMem y = (errMem M (X.regs .x10)).getMem y := fun y h1 h2 => by
+      (m1.setMem A w).getMem y = (errMem M (X.regs .x10) 2#64).getMem y := fun y h1 h2 => by
     rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]; exact hf y h2
   obtain ⟨-, s1, s8, s9, s18, s19, s20, s21, s22, s23, h24, h25, h26, h27, hFW, -, hcode⟩ := hFr
   have hs : ∀ o, o < 96 → (m1.setMem A w).getMem (X.at_ o) = M.getMem (X.at_ o) := fun o ho => by
-    have e : (X.at_ o).toNat = X.sp.toNat + o := toNat_add_ofNat (by omega)
+    have e : (X.at_ o).toNat = X.sp.toNat + o := at_toNat N ho
     rw [hA1 _ (by omega) (by
       rintro (h | h | h | ⟨h1, h2, -⟩)
       · omega
@@ -339,9 +343,9 @@ theorem err_postF (N : Nums X top) {zs : List E} {t' : Model.TState} {r r' : Reg
       · omega
       · omega)]
     exact hfe _ fun hr => by have := rg_num N hr; omega
-  obtain ⟨w0, w8⟩ := errMem_words N (M := M)
+  obtain ⟨w0, w8⟩ := errMem_words N (M := M) (w := 2#64)
   have hw : ∀ k, k < 40 → (m1.setMem A w).getMem (X.regs .x10 + BitVec.ofNat 64 k) =
-      (errMem M (X.regs .x10)).getMem (X.regs .x10 + BitVec.ofNat 64 k) := fun k hk => by
+      (errMem M (X.regs .x10) 2#64).getMem (X.regs .x10 + BitVec.ofNat 64 k) := fun k hk => by
     have hr := rg_slot N (k := k) hk
     have := rg_num N hr
     exact hA1 _ (by omega) (rg_notStep N hl hr)

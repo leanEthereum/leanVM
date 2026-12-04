@@ -3,22 +3,21 @@
 
   **Where `read_ood`'s data lie, and what its writes keep**, for R0 and R1: the frame below the entry's `sp`, the
   transcript on the caller's stack or in the heap (`tr_place`), the samples' buffer in a block the function owns, in
-  no block in use at entry (`own_byte`, `off_own`). From them: the frame `Fr` kept by a write set inside the entry's
-  and outside the frame (`fr_keepT`), the buffer's elements kept or one more appended (`elist_keepT`, `elist_snoc`).
+  no block in use at entry (`own_byte`, `off_block`). From them: one more of the buffer's elements appended
+  (`elist_snoc`), and what a write in the callee's stack and the transcript keeps (`tw_keep`).
 
   ## Main definitions
 
-  * `StashR`, `TW`
+  * `TW`
 
   ## Main results
 
-  * `tslot`, `sp_toNat`, `at_toNat`, `tr_place`, `tr_win`, `tr_al`, `own_byte`, `off_own`
-  * `fr_keepT`, `elist_keepT`, `elist_snoc`
-  * `tr_bs`, `proofAddr_set`, `tr_take`, `tr_clear`, `tr_duplex`: the inlined sample's transcript steps
+  * `tslot`, `sp_toNat`, `tr_place`, `tr_win`, `tr_al`, `own_byte`, `elist_snoc`
+  * `proofAddr_set`, `tr_take`, `tr_clear`, `tr_duplex`: the inlined sample's transcript steps
   * `tw_keep`: what a write in the callee's stack and the transcript keeps
 -/
 
-import Rv64mcFaithful.ProofF.Whir.ReadOod.Lemmas
+import Rv64mcFaithful.ProofF.Whir.ReadOod.P2Lemmas
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Block
 
 namespace Rv64mc.ProofF.Whir.ReadOod
@@ -30,13 +29,6 @@ open Rv64mc.GenF.Verifier.ReadOod (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n need : Nat} {X : Ctx}
   {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
-
-/-- Facts a run does not read, kept out of the executor's closers. -/
-@[irreducible] def StashR (q : Prop) : Prop := q
-
-theorem StashR.mk {q : Prop} (h : q) : StashR q := by unfold StashR; exact h
-
-theorem StashR.out {q : Prop} (h : StashR q) : q := by unfold StashR at h; exact h
 
 /-! ## Where things lie -/
 
@@ -55,12 +47,6 @@ theorem sp_toNat (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) :
   rw [hx2]
   refine ⟨?_, by omega, htl⟩
   unfold Ctx.sp; rw [hx2]; exact toNat_neg (k := 96) rfl (by omega)
-
-theorem at_toNat (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {o : Nat} (ho : o < 96) :
-    (X.at_ o).toNat = X.sp.toNat + o := by
-  obtain ⟨h1, h2, h3⟩ := sp_toNat F hE
-  unfold Ctx.at_
-  rw [toNat_add_ofNat (by omega)]
 
 /-- **The transcript's 360 bytes** lie on the caller's stack, at or above the entry's `sp`, or in the heap. -/
 theorem tr_place (hE : Entry X need ret top) :
@@ -102,58 +88,7 @@ theorem own_byte {M : MachineState} {g : LHeap} {lv own : List Hole} (hA : Alloc
     (x := x) (by simp only [Hole.Mem, Hole.stop]; omega) hm0
   exact hfr b hb (he ▸ hb0)
 
-/-- **A region off the free heap** (`OffFree`) meets no block the function owns. -/
-theorem off_own {M : MachineState} {g : LHeap} {lv own : List Hole} (hA : AllocAt X.env.alloc M g lv)
-    (hp : lv.Perm (own ++ X.live)) (hfr : ∀ b ∈ own, b ∉ X.live) {a : Word} {k : Nat}
-    (hO : OffFree X.env X.live a k) {b : Hole} (hb : b ∈ own) {x : Nat} (h1 : a.toNat ≤ x) (h2 : x < a.toNat + k)
-    (hm : b.Mem x) : False := by
-  obtain ⟨c1, c2, c3⟩ := own_byte hA hp hfr hb hm
-  have hl := X.env.layout
-  have hok := X.env.alloc_ok
-  unfold AllocEnv.Ok at hok
-  rcases hO with h | ⟨h, -⟩ | ⟨b', hb', h5, h6⟩
-  · omega
-  · omega
-  · exact c3 b' hb' ⟨by omega, by simp only [Hole.stop]; omega⟩
-
-/-! ## The frame kept -/
-
-/-- **`Fr` kept** by a change inside the entry's write set and outside the frame (`[sp, sp + 0x60)`), with `sp`,
-`s8` to `s11`, the static data and the code as stated. -/
-theorem fr_keepT (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {r r' : Reg → Word}
-    {M M' : MachineState} {W : Word → Prop} (hFr : Fr X r M) (hf : FrameW W M M')
-    (hW : ∀ a, W a → X.Wr a ∧ (a.toNat < X.sp.toNat ∨ (X.regs .x2).toNat ≤ a.toNat))
-    (h2 : r' .x2 = X.sp) (h24 : r' .x24 = r .x24) (h25 : r' .x25 = r .x25) (h26 : r' .x26 = r .x26)
-    (h27 : r' .x27 = r .x27) (hst : X.env.Static M') (hc : M'.code = M.code) : Fr X r' M' := by
-  obtain ⟨hs1, hs2, hs3⟩ := sp_toNat F hE
-  have sl : ∀ o, o < 96 → M'.getMem (X.at_ o) = M.getMem (X.at_ o) := fun o ho => hf.getMem fun hw => by
-    have := (hW _ hw).2
-    rw [at_toNat F hE ho] at this
-    omega
-  obtain ⟨-, f1, f2, f3, f4, f5, f6, f7, f8, f9, g24, g25, g26, g27, hFW, -, hC⟩ := hFr
-  exact ⟨h2, (sl _ (by decide)).trans f1, (sl _ (by decide)).trans f2, (sl _ (by decide)).trans f3,
-    (sl _ (by decide)).trans f4, (sl _ (by decide)).trans f5, (sl _ (by decide)).trans f6,
-    (sl _ (by decide)).trans f7, (sl _ (by decide)).trans f8, (sl _ (by decide)).trans f9, h24.trans g24,
-    h25.trans g25, h26.trans g26, h27.trans g27, hFW.trans hf fun a ha => (hW a ha).1, hst, hc.trans hC⟩
-
 /-! ## The buffer's elements -/
-
-/-- **Elements kept** by a memory that keeps their words. -/
-theorem elist_keepT {M M' : MachineState} {a : Word} {es : List (Word × Word)} (h : EListAtH M a es)
-    (hk : ∀ x : Word, a.toNat ≤ x.toNat → x.toNat < a.toNat + 16 * es.length → M'.getMem x = M.getMem x) :
-    EListAtH M' a es := by
-  obtain ⟨hb, he⟩ := h
-  simp only [GenF.Layouts.E.byteSize] at hb
-  refine ⟨hb, fun j hj => ?_⟩
-  obtain ⟨h0, h1⟩ := he j hj
-  have e0 : (a + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * j) + BitVec.ofNat 64 GenF.Layouts.E.c0).toNat =
-      a.toNat + 16 * j := by
-    simp only [GenF.Layouts.E.c0, GenF.Layouts.E.byteSize, BitVec.add_zero]; exact toNat_add_ofNat (by omega)
-  have e1 : (a + BitVec.ofNat 64 (GenF.Layouts.E.byteSize * j) + BitVec.ofNat 64 GenF.Layouts.E.c1).toNat =
-      a.toNat + 16 * j + 8 := by
-    simp only [GenF.Layouts.E.c1, GenF.Layouts.E.byteSize]
-    rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
-  exact ⟨(hk _ (by omega) (by omega)).trans h0, (hk _ (by omega) (by omega)).trans h1⟩
 
 /-- **One more element stored** after `es`: its two limbs at `a + 16 |es|` and `+ 8`. -/
 theorem elist_snoc {M : MachineState} {a : Word} {es : List (Word × Word)}
@@ -194,20 +129,6 @@ theorem elist_snoc {M : MachineState} {a : Word} {es : List (Word × Word)}
 
 /-! ## The transcript's steps (as `StackedOpening/PA1.lean`'s, at the transcript in `a1`) -/
 
-open Rv64mc.Spec.Transcript (SpongeAt Apart) in
-/-- The proof's blocks lie apart from the transcript. -/
-theorem tr_bs (hE : Entry X need ret top) {M : MachineState} {t : Model.TState} (hT : Tr X M t) :
-    ∀ b ∈ X.bs, b.addr + b.size ≤ (X.regs .x11).toNat ∨
-      (X.regs .x11).toNat + GenF.Layouts.Transcript.byteSize ≤ b.addr := fun b hb => by
-  have h1 := (tslot hE).2.1.2.2.2 b hb
-  have := hT.1.proof.heap b hb
-  unfold InHeapB at this
-  unfold Apart at h1
-  have hl := X.env.layout
-  have := X.env.stackLimit.isLt
-  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h1
-  omega
-
 /-- `proofAddr` kept by a store at the transcript's first word. -/
 theorem proofAddr_set {M : MachineState} {t : Model.TState} (hT : Tr X M t) (v : Word) :
     proofAddr (M.setMem (X.regs .x11) v) (X.regs .x11) = proofAddr M (X.regs .x11) := by
@@ -222,18 +143,18 @@ theorem proofAddr_set {M : MachineState} {t : Model.TState} (hT : Tr X M t) (v :
 
 /-- **The waiting challenge taken**: its limbs at `0x8`, `0x10`, the transcript at the Model's next state after the
 tag's store. -/
-theorem tr_take (hE : Entry X need ret top) {M : MachineState} {t : Model.TState} {e : E} (hT : Tr X M t)
+theorem tr_take (N : Nums X top) {M : MachineState} {t : Model.TState} {e : E} (hT : Tr X M t)
     (hg : t.sponge.ground = some e) :
     M.getMem (X.regs .x11 + 8#64) = (Model.limbs t.sponge.sample.1).1 ∧
     M.getMem (X.regs .x11 + 16#64) = (Model.limbs t.sponge.sample.1).2 ∧
     Tr X (M.setMem (X.regs .x11) 0#64) { t with sponge := t.sponge.sample.2 } := by
-  obtain ⟨-, h8, h16, hT'⟩ := hT.1.sample_take (tr_bs hE hT) hg
+  obtain ⟨-, h8, h16, hT'⟩ := hT.1.sample_take (fun b hb => (N.bsa b hb).2.1) hg
   exact ⟨h8, h16, hT', (proofAddr_set hT _).trans hT.2⟩
 
 /-- **The tag cleared where no challenge waits** keeps `Tr`. -/
-theorem tr_clear (hE : Entry X need ret top) {M : MachineState} {t : Model.TState} (hT : Tr X M t)
+theorem tr_clear (N : Nums X top) {M : MachineState} {t : Model.TState} (hT : Tr X M t)
     (hg : t.sponge.ground = none) : Tr X (M.setMem (X.regs .x11) 0#64) t :=
-  ⟨hT.1.take_none (tr_bs hE hT) hg, (proofAddr_set hT _).trans hT.2⟩
+  ⟨hT.1.take_none (fun b hb => (N.bsa b hb).2.1) hg, (proofAddr_set hT _).trans hT.2⟩
 
 open Rv64mc.Spec.Transcript (SpongeAt) in
 /-- **`duplex` from the frame on the caller's transcript** where no challenge waits: the challenge in lanes `0`, `1`
@@ -262,7 +183,8 @@ theorem tr_duplex (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {M 
     simp only [StackW, GenF.Layouts.Sponge.byteSize] at h
     rw [e328] at h
     omega
-  have hT1 := hT.1.of_duplex (tr_bs hE hT) hs hf (by simp only [GenF.Layouts.Transcript.byteSize]; omega) (by
+  have hT1 := hT.1.of_duplex (fun b hb => ((nums_of F hE).bsa b hb).2.1) hs hf
+    (by simp only [GenF.Layouts.Transcript.byteSize]; omega) (by
     rcases hR with h | ⟨-, h | h⟩
     · simp at h
     · exact .inl (by simp only [GenF.Layouts.Proof.byteSize]; omega)
@@ -270,7 +192,7 @@ theorem tr_duplex (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {M 
   obtain ⟨h24, h32, hT2⟩ := hT1.sample_squeeze hg
   exact ⟨h24, h32, hT2, hpa.trans hT.2⟩
 
-/-- **`duplex`'s write set at the frame's `sp`** (its stack and the transcript) as `fr_keepT` and the allocator
+/-- **`duplex`'s write set at the frame's `sp`** (its stack and the transcript) as `fr_keep` and the allocator
 need it. -/
 def TW (X : Ctx) (a : Word) : Prop :=
   (X.env.stackLimit.toNat ≤ a.toNat ∧ a.toNat < X.sp.toNat) ∨
@@ -294,9 +216,10 @@ theorem tw_keep (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {r r'
   have hOT := (tslot hE).2.2.1
   obtain ⟨g, lv, hA, hp, hfr, hhi⟩ := hHp
   have hlv : ∀ b ∈ X.live, b ∈ lv := fun b hb => hp.symm.subset (List.mem_append_right _ hb)
-  refine ⟨fr_keepT F hE hFr hf (fun a ha => ?_) h2 h24 h25 h26 h27 hst hc, ⟨g, lv, ?_, hp, hfr, hhi⟩, ?_⟩
+  refine ⟨fr_keep (nums_of F hE) hFr hf (fun a ha => ?_) hst hc h2 h24 h25 h26 h27, ⟨g, lv, ?_, hp, hfr, hhi⟩,
+    fun hB => body_keep' hB fun b hb y hm => hf.getMem fun hw => ?_⟩
   · rcases ha with ⟨h1, h1'⟩ | ⟨h1, h1'⟩
-    · exact ⟨HeapW.stack h1 (by omega), .inl h1'⟩
+    · exact ⟨HeapW.stack h1 (by omega), .inl (by omega)⟩
     · simp only [GenF.Layouts.Transcript.byteSize] at h1'
       exact ⟨HeapW.out (.inr ⟨h1, by simp only [GenF.Layouts.Transcript.byteSize]; omega⟩), by omega⟩
   · refine Auto.allocAt_frame hA hf fun a ha => ?_
@@ -311,19 +234,9 @@ theorem tw_keep (F : Fx X.env p i L n top X.m) (hE : Entry X need ret top) {r r'
         have e2 := hA.1.2.1
         simp only [Hole.stop] at hm
         exact Auto.keepA_live hA.1 (by omega) (hlv b hb) (by simp only [Hole.Mem, Hole.stop]; omega)
-  · intro cap ptr zs hB
-    obtain ⟨hlen, hbd, hBf, hEl⟩ := hB
-    refine ⟨hlen, hbd, hBf, elist_keepT hEl fun x h1 h2 => hf.getMem fun hw => ?_⟩
-    simp only [List.length_map] at h2
-    simp only [GenF.Layouts.E.byteSize] at hBf
-    rcases hBf with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
-    · have : zs.length = 0 := by omega
-      omega
-    have hsz := le_alignSize (16 * cap)
-    have hbm : b.Mem x.toNat := ⟨by omega, by simp only [Hole.stop]; omega⟩
-    obtain ⟨c1, c2, c3⟩ := own_byte hA hp hfr (List.mem_singleton_self _) hbm
+  · obtain ⟨c1, c2, c3⟩ := own_byte hA hp hfr hb hm
     rcases hw with ⟨h3, -⟩ | ⟨h3, h4⟩
     · omega
-    · exact off_own hA hp hfr hOT (List.mem_singleton_self _) h3 h4 hbm
+    · exact off_block rfl hA.1 hlv (hp.symm.subset (List.mem_append_left _ hb)) (hfr b hb) hOT h3 h4 hm
 
 end Rv64mc.ProofF.Whir.ReadOod

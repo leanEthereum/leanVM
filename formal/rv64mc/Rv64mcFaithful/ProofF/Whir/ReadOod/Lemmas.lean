@@ -2,11 +2,16 @@
   Rv64mcFaithful.ProofF.Whir.ReadOod.Lemmas
 
   **What `read_ood`'s parts share**: the epilogue (labels 21 to 31), shared by every return, from the frame `Fr`
-  and the contract's heap post on the final memory to `Rets`.
+  and the contract's heap post on the final memory to `Rets`; the stash wrapper and the buffer's elements kept.
+
+  ## Main definitions
+
+  * `StashR`
 
   ## Main results
 
   * `epi`: the epilogue, from label 21 to the return
+  * `elist_keep`: a list of `E` limbs kept by a memory that keeps its words
 -/
 
 import Rv64mcFaithful.ProofF.Whir.ReadOod.Parts
@@ -20,10 +25,30 @@ namespace Rv64mc.ProofF.Whir.ReadOod
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Heap
+open Rv64mc.ProofF.Shared.Contracts (EListAtH)
 open Rv64mc.GenF.Verifier.ReadOod (Link tmpl)
 
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n need : Nat} {X : Ctx}
   {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame}
+
+/-- Facts a run does not read, kept out of the executor's closers. -/
+@[irreducible] def StashR (q : Prop) : Prop := q
+
+theorem StashR.mk {q : Prop} (h : q) : StashR q := by unfold StashR; exact h
+
+theorem StashR.out {q : Prop} (h : StashR q) : q := by unfold StashR at h; exact h
+
+/-- A list of `E` limbs read back where nothing in its bytes changed. -/
+theorem elist_keep {M M' : MachineState} {a : Word} {xs : List (Word × Word)} (h : EListAtH M a xs)
+    (hk : ∀ b : Word, a.toNat ≤ b.toNat → b.toNat < a.toNat + 16 * xs.length → M'.getMem b = M.getMem b) :
+    EListAtH M' a xs := by
+  have h64 : (2 : Nat) ^ 64 = 18446744073709551616 := by norm_num
+  refine ⟨h.1, fun k hk' => ?_⟩
+  obtain ⟨e0, e1⟩ := h.2 k hk'
+  have h1 := h.1
+  simp only [EAtH, GenF.Layouts.E.byteSize, GenF.Layouts.E.c0, GenF.Layouts.E.c1, h64] at h1 e0 e1 ⊢
+  refine ⟨(hk _ ?_ ?_).trans e0, (hk _ ?_ ?_).trans e1⟩ <;>
+    simp only [BitVec.toNat_add, BitVec.toNat_ofNat, h64] <;> omega
 
 /-- **The epilogue** (labels 21 to 31): from the frame, the saved registers reloaded, the return with `ReadOodC`'s
 post on the final memory. -/
