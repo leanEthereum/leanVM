@@ -95,11 +95,24 @@ def armM (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)
     (prodIn encIn prodOut encOut : V) (k b : Nat) : List Stmt × Nat :=
   let ws := walksT W slots first k (if k = 0 then W.size + 1 else W.size) n 0 b
   if fold then
-    (ws.1 ++ [copyS prodOut (W.power (digitSum k n)),
+    (appR ws.1 [copyS prodOut (W.power (digitSum k n)),
       .atom (.const encOut (lit (W.enc first n (k % 4 ^ n))))], ws.2)
-  else if k % 4 ^ n = 0 then (ws.1 ++ [mulS prodOut prodIn (W.power (digitSum k n)), copyS encOut encIn], ws.2)
-  else (ws.1 ++ [mulS prodOut prodIn (W.power (digitSum k n)), cst ws.2 (lit (W.enc first n (k % 4 ^ n))),
+  else if k % 4 ^ n = 0 then (appR ws.1 [mulS prodOut prodIn (W.power (digitSum k n)), copyS encOut encIn], ws.2)
+  else (appR ws.1 [mulS prodOut prodIn (W.power (digitSum k n)), cst ws.2 (lit (W.enc first n (k % 4 ^ n))),
     addS encOut encIn (.n ws.2)], ws.2 + 1)
+
+/-- `armM` joined by `++`. -/
+theorem armM_def (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)
+    (prodIn encIn prodOut encOut : V) (k b : Nat) :
+    armM W slots first n fold prodIn encIn prodOut encOut k b =
+      let ws := walksT W slots first k (if k = 0 then W.size + 1 else W.size) n 0 b
+      if fold then
+        (ws.1 ++ [copyS prodOut (W.power (digitSum k n)),
+          .atom (.const encOut (lit (W.enc first n (k % 4 ^ n))))], ws.2)
+      else if k % 4 ^ n = 0 then (ws.1 ++ [mulS prodOut prodIn (W.power (digitSum k n)), copyS encOut encIn], ws.2)
+      else (ws.1 ++ [mulS prodOut prodIn (W.power (digitSum k n)), cst ws.2 (lit (W.enc first n (k % 4 ^ n))),
+        addS encOut encIn (.n ws.2)], ws.2 + 1) := by
+  simp only [armM, appR_eq]
 
 /-- Arms `k ..< k + m` from base `b`; arm `0` allocates the outputs after its walks. -/
 def armsM (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)

@@ -33,7 +33,7 @@ variable {W W' : WotsT} {I : Nat}
 
 theorem walkT_weq (h : WEq W W' I) {i : Nat} (hi : i < I) (slot : Nat → Nat) (stride d b : Nat) :
     walkT W i slot stride d b = walkT W' i slot stride d b := by
-  unfold walkT
+  rw [walkT_def, walkT_def]
   split
   · rfl
   · congr 1
@@ -46,7 +46,7 @@ theorem walksT_weq (h : WEq W W' I) (slots : Nat → Nat → Nat) (first k strid
       walksT W slots first k stride m r b = walksT W' slots first k stride m r b
   | 0, _, _, _ => rfl
   | m + 1, r, b, hm => by
-      simp only [walksT]
+      simp only [walksT_succ]
       rw [walkT_weq h (i := first + r) (by omega), walksT_weq h slots first k stride m (r + 1) _ (by omega)]
 
 theorem slotsT_weq (h : WEq W W' I) : slotsT W = slotsT W' := by

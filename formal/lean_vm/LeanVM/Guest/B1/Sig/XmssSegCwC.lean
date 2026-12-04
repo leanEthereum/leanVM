@@ -38,7 +38,7 @@ theorem armM_eq (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold 
     (prodIn encIn prodOut encOut : V) {k : Nat} (b : Nat) (hk : k < 4 ^ n) :
     armM W slots first n fold prodIn encIn prodOut encOut k b =
       armT W slots first n fold prodIn encIn prodOut encOut k b := by
-  simp only [armM, armT, Nat.mod_eq_of_lt hk]
+  simp only [armM_def, armT, Nat.mod_eq_of_lt hk]
 
 theorem armsM_eq (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)
     (prodIn encIn prodOut encOut : V) : ∀ (m k b : Nat), k + m ≤ 4 ^ n →
@@ -118,7 +118,7 @@ theorem armM_snd_ge (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (f
   have hw : ∀ st, b ≤ (walksT W slots first k st n 0 b).2 := fun st => by
     rw [walksT_snd, walkBase_eq]; omega
   have h := hw (if k = 0 then W.size + 1 else W.size)
-  unfold armM
+  rw [armM_def]
   cases fold <;> by_cases hk : k % 4 ^ n = 0 <;> simp only [hk, ↓reduceIte, Bool.false_eq_true] <;> omega
 
 theorem armsM_snd_ge (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)

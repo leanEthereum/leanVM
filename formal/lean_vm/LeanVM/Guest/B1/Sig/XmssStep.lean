@@ -40,6 +40,8 @@ theorem mem_runV {o n : Nat} {x : V} : x ∈ runV o n ↔ InR o n x := by
   · rintro ⟨j, hj, rfl⟩; exact ⟨j, hj, rfl⟩
   · rintro ⟨j, hj, rfl⟩; exact ⟨j, hj, rfl⟩
 
+theorem runV_one (o : Nat) : runV o 1 = [.n o] := rfl
+
 theorem k64_ins (pad : Nat) (m0 m1 m2 m3 : V) (c : Nat) (x : V) :
     x ∈ [m0, m1, m2, m3, .n pad, .n (pad + 1), .n (pad + 2), .n (pad + 3), .n c, .n (pad + 1),
       .n (pad + 2), .n (pad + 3), .n (pad + 4)] ↔ x ∈ [m0, m1, m2, m3] ∨ x = .n c ∨ InR pad 5 x := by
@@ -62,15 +64,15 @@ theorem k64_ins (pad : Nat) (m0 m1 m2 m3 : V) (c : Nat) (x : V) :
 theorem k64_ssa {pad : Nat} {m0 m1 m2 m3 : V} {c o : Nat} (hco : c + 1 ≤ o ∨ o + 1 ≤ c)
     (hm : ∀ v ∈ [m0, m1, m2, m3], ¬ InR o 1 v) (hpo : pad + 5 ≤ o ∨ o + 1 ≤ pad) :
     SSA (k64 pad m0 m1 m2 m3 c o) := by
-  refine ⟨trivial, fun v hv h => by simp [aReads] at h, fun v hv h => ?_, ⟨rfl, by simp [runV],
+  refine ⟨trivial, fun v hv h => by simp [aReads] at h, fun v hv h => ?_, ⟨rfl, by simp,
     runV_nodup o 1⟩, fun v hv h => ?_, fun v hv => by simp [outsList] at hv, trivial⟩
   · simp only [outsList, aOuts, List.append_nil, kecS] at hv
-    rw [mem_runV] at hv
+    rw [← runV_one, mem_runV] at hv
     obtain ⟨j, hj, rfl⟩ := hv
     simp only [Atom.vals, List.mem_singleton, V.mk.injEq, true_and] at h
     omega
   · simp only [aOuts] at hv
-    rw [mem_runV] at hv
+    rw [← runV_one, mem_runV] at hv
     simp only [aReads] at h
     rcases (k64_ins pad m0 m1 m2 m3 c v).mp h with h | rfl | ⟨k, hk, rfl⟩
     · exact hm v h hv
@@ -83,7 +85,7 @@ theorem k64_ssa {pad : Nat} {m0 m1 m2 m3 : V} {c o : Nat} (hco : c + 1 ≤ o ∨
 
 theorem k64_outs (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) :
     outsList (k64 pad m0 m1 m2 m3 c o) = .n c :: runV o 1 := by
-  simp [k64, cst, kecS, outsList, aOuts]
+  simp [k64, cst, kecS, outsList, aOuts, runV_one]
 
 theorem k64_vals (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) {x : V}
     (hx : x ∈ Stmt.valsList (k64 pad m0 m1 m2 m3 c o)) :
@@ -96,7 +98,7 @@ theorem k64_vals (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) {x : V}
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
     · exact Or.inr (Or.inr (Or.inl h))
-  · exact Or.inr (Or.inr (Or.inr (mem_runV.mp hx)))
+  · exact Or.inr (Or.inr (Or.inr (mem_runV.mp (by rw [runV_one, hx]; exact List.mem_singleton_self _))))
 
 end
 end LeanVM.Guest.B1.Sig

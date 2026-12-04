@@ -55,9 +55,18 @@ structure WotsT where
 /-- Chain `i`'s walk from digit `d` (`walk`). -/
 def walkT (W : WotsT) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) : List Stmt :=
   if d = 3 then [hintW "chain_starts" [.n (slot 2)]]
-  else hintW "chain_starts" [.n b] :: (List.range (3 - d)).flatMap fun j =>
+  else hintW "chain_starts" [.n b] :: flatR (B2C.mapR (fun j =>
     W.step i (d + j) (if j = 0 then .n b else .n (slot (d + j - 1))) (b + 1 + j * stride)
-      (slot (d + j))
+      (slot (d + j))) (List.range (3 - d)))
+
+/-- `walkT` with its steps joined by `List.flatMap`. -/
+theorem walkT_def (W : WotsT) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
+    walkT W i slot stride d b =
+      if d = 3 then [hintW "chain_starts" [.n (slot 2)]]
+      else hintW "chain_starts" [.n b] :: (List.range (3 - d)).flatMap fun j =>
+        W.step i (d + j) (if j = 0 then .n b else .n (slot (d + j - 1))) (b + 1 + j * stride)
+          (slot (d + j)) := by
+  rw [walkT, flatR_mapR]
 
 /-- The fresh values of a walk. -/
 def walkSize (stride d : Nat) : Nat := if d = 3 then 0 else 1 + (3 - d) * stride
@@ -69,7 +78,15 @@ def walksT (W : WotsT) (slots : Nat → Nat → Nat) (first k stride : Nat) :
   | m + 1, r, b =>
       let d := k / 4 ^ r % 4
       let rest := walksT W slots first k stride m (r + 1) (b + walkSize stride d)
-      (walkT W (first + r) (slots r) stride d b ++ rest.1, rest.2)
+      (appR (walkT W (first + r) (slots r) stride d b) rest.1, rest.2)
+
+/-- `walksT` at `m + 1` chains, joined by `++`. -/
+theorem walksT_succ (W : WotsT) (slots : Nat → Nat → Nat) (first k stride m r b : Nat) :
+    walksT W slots first k stride (m + 1) r b =
+      (walkT W (first + r) (slots r) stride (k / 4 ^ r % 4) b ++
+          (walksT W slots first k stride m (r + 1) (b + walkSize stride (k / 4 ^ r % 4))).1,
+        (walksT W slots first k stride m (r + 1) (b + walkSize stride (k / 4 ^ r % 4))).2) := by
+  rw [walksT, appR_eq]
 
 /-- Arm `k` of a group from base `b`: the walks, then the product and the encoding folded in. -/
 def armT (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)

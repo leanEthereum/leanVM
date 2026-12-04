@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.Decide
+public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.KernelLit
 
 /-!
@@ -37,6 +38,17 @@ namespace LeanVM.Guest.B1.Sig
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
 @[expose] public section
+
+/-! ## Joins by the recursor
+
+The kernel evaluates a template once per check, and `++`, `List.flatMap` and `List.map` reduce
+through their `brecOn` encodings, several steps per element where the recursor takes one: a
+template's hot joins are `appR`, `flatR` and `B2C.mapR`. Such a template states its `++` form
+(`walkT_def`, `walksT_succ`, `armM_def`), which the proofs read, and compiled code runs the
+structural functions (`@[csimp]`). -/
+
+theorem flatR_mapR {α β : Type} (f : α → List β) (l : List α) : flatR (B2C.mapR f l) = l.flatMap f := by
+  rw [flatR_eq, B2C.mapR_eq, List.flatMap_def]
 
 /-! ## Statement shapes -/
 
@@ -221,7 +233,7 @@ def kMsg (pad : Nat) (cells : List KC) (len : Nat) (tailRun : Bool) (out : Optio
 `c`, the output at `o`. -/
 def k64 (pad : Nat) (m0 m1 m2 m3 : V) (c o : Nat) : List Stmt :=
   [cst c (word (2 ^ 63) 0), kecS [m0, m1, m2, m3, .n pad, .n (pad + 1), .n (pad + 2), .n (pad + 3), .n c,
-    .n (pad + 1), .n (pad + 2), .n (pad + 3), .n (pad + 4)] (runV o 1) false false]
+    .n (pad + 1), .n (pad + 2), .n (pad + 3), .n (pad + 4)] [.n o] false false]
 
 /-- `k64` is `kMsg` of its four cells, checked by the kernel alone: the elaborator's unifier
 unfolds the message far more slowly. -/

@@ -65,7 +65,7 @@ theorem fwd_hint_keep : ∀ (ss : List Stmt) (σ : Val), SSA ss → ∀ {s : Str
 
 theorem walkStart_mem (W : WotsT) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
     hintW "chain_starts" [walkStartV slot d b] ∈ walkT W i slot stride d b := by
-  unfold walkT walkStartV
+  rw [walkT_def]; unfold walkStartV
   split <;> simp
 
 /-- **An arm hints each chain's start.** -/

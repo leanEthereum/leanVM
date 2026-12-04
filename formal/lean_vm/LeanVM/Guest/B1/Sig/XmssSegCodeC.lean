@@ -48,7 +48,7 @@ theorem armM_c (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool) (prod
   have h := sW_weq layer b
   have hp := sW_power layer b (j := digitSum k n) (by have := lx_digitSum_le k n; omega)
   have he : (sW layer b).enc = (sWc layer b).enc := rfl
-  simp only [armM, h.size, hp, he]
+  simp only [armM_def, h.size, hp, he]
   rw [walksT_weq h slots first k _ n 0 _ (by omega)]
 
 theorem armsM_c (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool) (prodIn encIn prodOut encOut : V)
@@ -141,7 +141,7 @@ theorem armM_snd_pos (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat)
     (prodIn encIn prodOut encOut : V) {k : Nat} (hk : k ≠ 0) (a : Nat) :
     (armM W slots first n false prodIn encIn prodOut encOut k a).2 =
       if k % 4 ^ n = 0 then walkBase W.size k 0 n a else walkBase W.size k 0 n a + 1 := by
-  unfold armM
+  rw [armM_def]
   by_cases h : k % 4 ^ n = 0 <;> simp [h, hk, walksT_snd]
 
 theorem armM_snd_gt (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat)
@@ -166,7 +166,7 @@ theorem armM_vals_sub (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) 
     (prodIn encIn prodOut encOut : V) {k : Nat} (hk : k ≠ 0) (a : Nat) {x : V}
     (hx : x ∈ Stmt.valsList (armM W slots first n fold prodIn encIn prodOut encOut k a).1) :
     x ∈ Stmt.valsList (armT W slots first n fold prodIn encIn prodOut encOut k a).1 := by
-  unfold armM at hx
+  rw [armM_def] at hx
   unfold armT
   cases fold <;> simp only [hk, ↓reduceIte, Bool.false_eq_true] at hx ⊢
   · split at hx <;>
