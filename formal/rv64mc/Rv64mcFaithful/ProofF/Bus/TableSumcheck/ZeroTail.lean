@@ -31,7 +31,6 @@ variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State r
 
 theorem ers_zero (b : Hole) (lv : List Hole) : ers 0#64 b lv = lv := by simp [ers]
 
-set_option maxHeartbeats 400000 in -- the zero path's frame words, transcript and both exits in one proof
 /-- **No table, from label 1063** (`ok_term`'s `hZ`): with `M5` the memory at label 1063 (the frame's words read at
 `M3` or the entry's spills), the transcript after `sumcheck` at its return `M'`, to the return with
 `TableSumcheckPost`: `Ok` with no row when unchecked or the claim is `0`, else `Err(TableSumcheckTerminal)`. -/
