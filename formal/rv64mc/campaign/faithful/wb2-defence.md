@@ -199,6 +199,34 @@ Invariants: from the end of the entry, `Fr` (memory outside `[stackLimit, top - 
 
 Evidence (from `formal/rv64mc`, through `lean-slot.sh`): `lake build Rv64mcFaithful.ProofF.Bytecode.Evaluate` rc 0, no warning in `ProofF/Bytecode`; the axiom guards of `total` and `total_image` pass with `[propext, Classical.choice, Quot.sound]`; no `sorry`, `admit`, `native_decide`, `bv_decide`, `implemented_by` or `axiom` in the Evaluate files. Heartbeats measured with `#count_heartbeats` and `Elab.async false` (with async on, the count misses most of the proof): `Prod` 283180 (limit 425000) and `Outer` 277612 (420000); `Weight` 112232 and `Member` 86259 run at the default.
 
+### `TableSumcheckC` (`a2cba8cf63` to `ccc4b84d52`, five workers)
+
+**What.** `TableSumcheck.total_image` (`Bus/TableSumcheck.lean`), `total`, and `run` over a fixed ghost allocator. They are composed from about 70 part modules under `Bus/TableSumcheck/`, listed in the map's file table (`maps/table_sumcheck.md`):
+- `run_head`: the entry through sumcheck's call; its `Err` goes to the `Post`.
+- `ok_term`: sumcheck's `Ok` through the weights, the rows (`rows_join`), the terminal (`term_tail`), the drops and the epilogue.
+- `zero_mid`: the zero-table path.
+- The no-table path from 1370 (`zero_join`).
+
+**Claims.**
+- Every callee is discharged by its image theorem: `SumcheckC` by `Transcript.Sumcheck.total_image`, `NextScalarsC`, `DotC`, `ConstraintsC`, `FormEvalC`, `ClmulC`, the allocator, `deallocate`, `memcpy`, `halt`.
+- The remaining hypotheses are environment facts: `hae`, `KeccakFData`, `hsl`, the clmul class mask, the `vec![None; n]` bound at `0xa0000388`, and the `TABLE_WIDTHS` and `N_CONSTRAINTS` data words.
+- No frozen statement changed after `9935807e63`.
+
+**Budget.** Every stop site is checked against `tableSumcheckP` from what the cut states, not from runs. Worker 3 found six part stops asking for room `P` does not charge, because `alignSize 0 = 16`:
+- an allocation the code skips at size 0;
+- `P = 0` with no table;
+- `ttau` ending exactly at `τ + P`.
+
+Each allocating part's stop now carries a positive-size premise, proved in the branch that allocates (`2bbe759086`), so every stop's top is a prefix of `P`'s sum. The terminal's stops carry `ck = true` (`b00544d8e0`), since `termsFail` counts only a checked transcript. Both are premises inside the parts' own continuations: no contract changed.
+
+**Evidence.**
+- `lake build Rv64mcFaithful.ProofF.Bus.TableSumcheck`: rc 0, rebuilt by the lead.
+- Axiom guards on `run`, `total`, `total_image` and `zero_mid`.
+- Heartbeats, measured with `#count_heartbeats`:
+  - `zero_mid` 75,700, `run` 7,000, `total_image` 2,744, `total` 577;
+  - `ok_zero` 499,974, `ok_pos` 257,438, `err_out` 248,688, `mid_term` 165,288;
+  - every declaration under 1M.
+
 ## `verify_bus_balance`'s parts (proved over any program holding the template; composed at the end)
 
 ### Parts B1 to B4 (`9f1201670c`, `10ab3f8951`) and B5 to B9 (`9e66431c43`)
