@@ -55,14 +55,19 @@ def inlined (env : Environment) (c : Cfg) (n : Name) : Bool :=
        | .str _ s => s.startsWith "_sparseCasesOn"
        | _ => false)) && !c.matchKept.contains n.getPrefix)
 
-/-- `e` with the definitions `inlined` gives unfolded and the projection functions as projections. -/
+/-- `e` with the definitions `inlined` gives unfolded, its beta-redexes reduced and the projection functions as
+projections. A definition is unfolded at its whole application, before its arguments (`pre`), so that its value is
+applied to them: a redex left in the copy is reduced again at each evaluation, its body instantiated. -/
 partial def unfoldSteps (c : Cfg) (e : Expr) : CoreM Expr := do
   let env ← getEnv
-  Core.transform e (post := fun e => do
-    let .const n us := e.getAppFn | return .done e
+  Core.transform e (pre := fun e => do
+    if e.isHeadBetaTarget then return .visit e.headBeta
+    let .const n us := e.getAppFn | return .continue
     if inlined env c n then
       if let some (.defnInfo d) := env.find? n then
         return .visit ((d.value.instantiateLevelParams d.levelParams us).beta e.getAppArgs)
+    return .continue) (post := fun e => do
+    let .const n _ := e.getAppFn | return .done e
     if let some info := env.getProjectionFnInfo? n then
       if !info.fromClass && e.getAppNumArgs > info.numParams then
         if let some (.ctorInfo c) := env.find? info.ctorName then
