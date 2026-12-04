@@ -130,7 +130,6 @@ section Ns
 
 variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
-set_option maxHeartbeats 1000000 in -- the drop's facts, `TailB`, the slot, `ns_tail`, then `ns_post` and `ns_mem`
 /-- **`next_scalars`' `Err` at row `k` to the return** (labels 1378 to 1535): `ns_tail` at `RE k`'s memory `M`,
 for the loop's data `c` entered with the rows' buffer `⟨rp, alignSize (48 T)⟩` and the weights' block over `lv3`;
 the frame's words read at `M5` and carried by `hj_fr` and `rw_fr`, the drop's facts for the `k` rows written, the
@@ -299,7 +298,6 @@ section Mid
 
 variable {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret : Word} {rest : List Frame}
 
-set_option maxHeartbeats 1000000 in -- the frame's words at `M5`, then `tm_join` at each of `mid_join`'s two exits
 /-- **From `ok_mid`'s continuation to the epilogue**: `mid_join`, its exits to label 1167 with no row or after the
 rows loop each run through `tm_join`, and its exit at label 1378 through `ns_join` to the return (`hkp`), with the
 frame's words read at `M5` from `M3`, `M1` and the entry, carried to the exit by `hj_fr` and `rw_fr`, and the weights

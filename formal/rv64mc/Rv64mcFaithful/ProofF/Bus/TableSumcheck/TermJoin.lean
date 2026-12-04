@@ -288,7 +288,6 @@ def TmK (env : EnvH) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (Q : State rv
     M''.getMem (regs .x10) = 18446744073709551615#64 → M''.getMem (regs .x10 + 8#64) = 14#64 →
     At p i Q ret top rest 3042 r' M'')
 
-set_option maxHeartbeats 1000000 in -- `tmh_mk`, the drop facts, `TailB` and the slot, then `term_tail`
 /-- **From the rows' exit to the epilogue** (label 1167): `term_tail` for the loop's data `tf0` (`tmh_mk`), the
 drop's facts for the rows at `rp` (`drop_facts`), the tail's blocks (`tailB_mk`) and the slot (`tslot_mk`), from the
 entry's `Pre` facts and at the rows' exit `M'` the frame's words, the weights `ws`, the rows (`RowsOk`) and their

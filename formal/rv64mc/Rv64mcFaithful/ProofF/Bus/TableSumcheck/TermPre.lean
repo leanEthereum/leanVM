@@ -419,7 +419,6 @@ theorem nW_blk (hW : WindowsH env top M) {b : Hole} (hb : b ∈ live)
   · omega
   · exact hp ⟨b, hb, List.not_mem_nil, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
-set_option maxHeartbeats 400000 in -- the header's words and each form's, at the entry and kept
 /-- **Table `k`'s bus forms**: the header at `x15 + 24 k`, its buffer's forms and their blocks `bs`, read at any
 memory agreeing with the entry's outside `table_sumcheck`'s writes. -/
 theorem trd_fm {busForms : List (List Form)} (hW : WindowsH env top M)
@@ -549,7 +548,6 @@ theorem tacc_le (c : Tf) {tables : List Model.TableRust} (hX : c.X.map (fun x =>
   exact hp.sublist.sum_le_sum (fun _ _ => Nat.zero_le _)
 
 
-set_option maxHeartbeats 1000000 in -- `TmH`'s seventeen reads, each from a field lemma
 /-- **The terminal loop's fixed facts from the entry and the rows' exit**: the entry's `Pre` facts on the tables,
 the bus forms and the powers, `N_CONSTRAINTS` in the static data, and at the rows' exit `M'` the frame's words, the
 weights `ws` in their block `wb` and the rows in theirs (`RowsOk`), with `Mx` and the blocks in use `lv0`. -/

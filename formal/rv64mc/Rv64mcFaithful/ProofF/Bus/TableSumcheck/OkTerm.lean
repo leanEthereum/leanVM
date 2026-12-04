@@ -30,7 +30,6 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
-set_option maxHeartbeats 1000000 in -- `ok_mid` with its continuation `hX` discharged by `mid_term`
 /-- **From `sumcheck`'s `Ok` to the epilogue** (label 93): `ok_mid`, its continuation at label 1063 with a table run
 through `mid_term` with the weights `wOut` and the claim's limbs; the zero-table continuation `hZ`, the stops and the
 exits past the rows (`hKz`, `hKd`) stay as hypotheses; `next_scalars`' `Err` returns through `hkp`. -/
