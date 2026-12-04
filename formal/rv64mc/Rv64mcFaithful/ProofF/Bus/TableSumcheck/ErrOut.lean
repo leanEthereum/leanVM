@@ -38,8 +38,9 @@ theorem err_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (hM : Mx env Out live lv τ' top ret regs m M) (hx2 : regs .x2 = top) (hl : ∀ b ∈ live, b ∈ lv)
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
-      ¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top))
-    {slot : Word} (hsl : M.getMem (top + 18446744073709551080#64) = slot) (hst : top.toNat ≤ slot.toNat)
+      (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
+    {slot : Word} (hsl : M.getMem (top + 18446744073709551080#64) = slot)
+    (hst : top.toNat ≤ slot.toNat ∨ ∃ b ∈ live, b.addr ≤ slot.toNat ∧ slot.toNat + 24 ≤ b.addr + b.size)
     (hsw : slot.toNat + 24 ≤ 2 ^ 64) (hsa : slot.toNat % 8 = 0) (w0 : inWindow slot 8 = true)
     (w8 : inWindow (slot + 8#64) 8 = true) (w16 : inWindow (slot + 16#64) 8 = true)
     (hO0 : Out slot) (hO8 : Out (slot + 8#64)) (hO16 : Out (slot + 16#64))
@@ -63,15 +64,54 @@ theorem err_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   have hlay := env.layout
   have hsl' := hWn.stackLimit_ge
   have hlim : env.stackLimit.toNat + 104 ≤ top.toNat := by omega
+  have hspF : (top + 18446744073709551040#64).toNat ≤ top.toNat - 104 := by
+    have : (top + 18446744073709551040#64).toNat = top.toNat - 576 := toNat_neg rfl (by omega)
+    omega
   have s8 : (slot + 8#64).toNat = slot.toNat + 8 := by bv_omega
   have s16 : (slot + 16#64).toNat = slot.toNat + 16 := by bv_omega
   have t040 : (top + 18446744073709551040#64).toNat = top.toNat - 576 := toNat_neg rfl (by omega)
+  have hlimS : env.stackLimit.toNat ≤ top.toNat := by omega
+  have hspS : (top + 18446744073709551040#64).toNat ≤ top.toNat := by rw [t040]; omega
   have n08 : slot ≠ slot + 8#64 := Tactic.ne_of_toNat (by omega)
   have n016 : slot ≠ slot + 16#64 := Tactic.ne_of_toNat (by omega)
   have n816 : slot + 8#64 ≠ slot + 16#64 := Tactic.ne_of_toNat (by omega)
+  have hso : ∀ o, o < 24 → top.toNat ≤ slot.toNat + o ∨ ∃ b ∈ live, b.Mem (slot.toNat + o) := by
+    intro o ho
+    rcases hst with h | ⟨b, hb, h1, h2⟩
+    · exact .inl (by omega)
+    · exact .inr ⟨b, hb, by simp only [Hole.Mem, Hole.stop]; omega⟩
+  have hsoN : ∀ o, o < 24 → ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat →
+      y.toNat ≠ slot.toNat + o := by
+    intro o ho y h1 h2
+    rcases hso o ho with h | ⟨b, hb, hm⟩
+    · omega
+    · have := hM.blk (hl b hb)
+      simp only [Hole.Mem, Hole.stop] at hm
+      omega
+  have q0 := hso 0 (by omega)
+  have q8 : top.toNat ≤ (slot + 8#64).toNat ∨ ∃ b ∈ live, b.Mem (slot + 8#64).toNat := s8 ▸ hso 8 (by omega)
+  have q16 : top.toNat ≤ (slot + 16#64).toNat ∨ ∃ b ∈ live, b.Mem (slot + 16#64).toNat :=
+    s16 ▸ hso 16 (by omega)
+  simp only [Nat.add_zero] at q0
+  have hsS : ∀ o, o < 24 → slot.toNat + o < env.staticLo.toNat ∨ env.staticHi.toNat ≤ slot.toNat + o := by
+    intro o ho
+    rcases hso o ho with h | ⟨b, hb, hm⟩
+    · have := env.alloc_ok.2.2.2.2
+      have := env.layout
+      omega
+    · have := hM.blk (hl b hb)
+      simp only [Hole.Mem, Hole.stop] at hm
+      have := env.layout
+      have := env.alloc_ok.2.2.2.2
+      omega
+  have sS0 : slot.toNat < env.staticLo.toNat ∨ env.staticHi.toNat ≤ slot.toNat := hsS 0 (by omega)
+  have sS8 : (slot + 8#64).toNat < env.staticLo.toNat ∨ env.staticHi.toNat ≤ (slot + 8#64).toNat :=
+    s8 ▸ hsS 8 (by omega)
+  have sS16 : (slot + 16#64).toNat < env.staticLo.toNat ∨ env.staticHi.toNat ≤ (slot + 16#64).toNat :=
+    s16 ▸ hsS 16 (by omega)
   have hM3 : ∀ a b c : Word, Mx env Out live lv τ' top ret regs m
       (((M.setMem slot a).setMem (slot + 8#64) b).setMem (slot + 16#64) c) := fun a b c =>
-    ((hM.out hx2 hlim hl hOs hO0 hst).out hx2 hlim hl hOs hO8 (by omega)).out hx2 hlim hl hOs hO16 (by omega)
+    ((hM.out hx2 hlim hl hOs hO0 q0).out hx2 hlim hl hOs hO8 q8).out hx2 hlim hl hOs hO16 q16
   have r0 : ∀ M' : MachineState, ∀ a b c : Word,
       (((M'.setMem slot a).setMem (slot + 8#64) b).setMem (slot + 16#64) c).getMem slot = a := fun _ _ _ _ => by
     rw [MachineState.getMem_setMem_ne n016, MachineState.getMem_setMem_ne n08, MachineState.getMem_setMem_eq]
@@ -81,14 +121,24 @@ theorem err_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   have r16 : ∀ M' : MachineState, ∀ a b c : Word,
       (((M'.setMem slot a).setMem (slot + 8#64) b).setMem (slot + 16#64) c).getMem (slot + 16#64) = c :=
     fun _ _ _ _ => MachineState.getMem_setMem_eq ..
-  have rF : ∀ a b c : Word, ∀ y : Word, y.toNat < top.toNat →
+  have rF : ∀ a b c : Word, ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat →
       (((M.setMem slot a).setMem (slot + 8#64) b).setMem (slot + 16#64) c).getMem y = M.getMem y :=
-    fun a b c y hy => by
+    fun a b c y hy hy' => by
+      have e0 := hsoN 0 (by omega) y hy hy'
+      have e8 := hsoN 8 (by omega) y hy hy'
+      have e16 := hsoN 16 (by omega) y hy hy'
       rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
         MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
         MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega))]
+  have qq : ∀ P : Word → Prop, (∀ y : Word, (top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) → P y) →
+      P slot ∧ P (slot + 8#64) ∧ P (slot + 16#64) := fun _ f => ⟨f _ q0, f _ q8, f _ q16⟩
+  clear q0 q8 q16 hst
   have t496 : (top + 18446744073709551496#64).toNat = top.toNat - 120 := toNat_neg rfl (by omega)
   have t088 : (top + 18446744073709551088#64).toNat = top.toNat - 528 := toNat_neg rfl (by omega)
+  have b496 : top.toNat - 576 ≤ (top + 18446744073709551496#64).toNat := by omega
+  have b496' : (top + 18446744073709551496#64).toNat < top.toNat := by omega
+  have b088 : top.toNat - 576 ≤ (top + 18446744073709551088#64).toNat := by omega
+  have b088' : (top + 18446744073709551088#64).toNat < top.toNat := by omega
   subst hsl
   have hR := h2
   unfold At
@@ -104,13 +154,13 @@ theorem err_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       | exact (hWn.after (by simp only [MachineState.code_setMem])).noCodeAt w16 (by decide)
     all_goals try (exfalso; exact hc hn0)
     · refine hk _ _ _ lv (fun h => absurd h hc) (fun _ => rfl) rfl rfl rfl ?_ ?_ (fun _ => rfl)
-        (fun h => absurd hn0 h) (hM3 _ _ _) (r0 ..) (r8 ..) (r16 ..) fun y _ h2 => rF _ _ _ y (by omega)
-      · rw [Tactic.rf_get_x9]
-      · rw [Tactic.rf_get_x21]
+        (fun h => absurd hn0 h) (hM3 _ _ _) (r0 ..) (r8 ..) (r16 ..) fun y h1 h2 => rF _ _ _ y h1 (by omega)
+      · rw [Tactic.rf_get_x9]; exact rF _ _ _ _ b496 b496'
+      · rw [Tactic.rf_get_x21]; exact rF _ _ _ _ b088 b088'
     · refine hk _ _ _ lv (fun _ => rfl) (fun h => absurd hc h) rfl rfl rfl ?_ ?_ (fun _ => rfl)
-        (fun h => absurd hn0 h) (hM3 _ _ _) (r0 ..) (r8 ..) (r16 ..) fun y _ h2 => rF _ _ _ y (by omega)
-      · rw [Tactic.rf_get_x9]
-      · rw [Tactic.rf_get_x21]
+        (fun h => absurd hn0 h) (hM3 _ _ _) (r0 ..) (r8 ..) (r16 ..) fun y h1 h2 => rF _ _ _ y h1 (by omega)
+      · rw [Tactic.rf_get_x9]; exact rF _ _ _ _ b496 b496'
+      · rw [Tactic.rf_get_x21]; exact rF _ _ _ _ b088 b088'
   · obtain ⟨hbm, hbn⟩ := hb hn0
     obtain ⟨g, hA, hτ⟩ := (hM3 18446744073709551615#64 (r .x25) (r .x9)).1
     have hA' := AllocAtS.intro hA
@@ -134,36 +184,39 @@ theorem err_out (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         rintro (⟨h1, h2⟩ | h | ⟨h1, h2⟩ | ⟨h1, h2, -⟩) <;> first | exact h | omega
       have hAy : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y ≠ r .x22 :=
         fun y hy e => by rw [e, h22] at hy; omega
-      have hMf := (hM3 _ _ _).free hx2 hlim hl' (by omega) (fun y hy => (hOs y hy).1) hret1_14 h22 hret1_18.get
+      have hMf := (hM3 _ _ _).free hx2 hlim hl' hspF (fun y hy => (hOs y hy).1) hret1_14 h22 hret1_18.get
         ((free_hi hA.1 hbm hd).trans hτ) hret1_15 hret1_19
       have hkp : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat →
-          m1.getMem y = M.getMem y := fun y h1 h2 => by rw [hret1_14 _ (hnS _ h1)]; exact rF _ _ _ y h2
+          m1.getMem y = M.getMem y := fun y h1 h2 => by rw [hret1_14 _ (hnS _ h1)]; exact rF _ _ _ y h1 h2
       have hkq : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat →
           (m1.setMem (r .x22) (m1.getMem (r .x22) - r1 .x11)).getMem y = M.getMem y := fun y h1 h2 => by
         rw [MachineState.getMem_setMem_ne (hAy _ h1)]; exact hkp y h1 h2
-      have hks : ∀ y : Word, top.toNat ≤ y.toNat →
+      have hsf : ∀ y : Word, (top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) →
+          y ≠ r .x22 ∧ ¬ StepW env (lv.erase ⟨(r .x20).toNat, alignSize (r .x19).toNat⟩) (top + 18446744073709551040#64) y :=
+        fun y hy => hM.safe hl hl' hlimS hspS h22 hy
+      have hks : ∀ y : Word, (top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) →
           (m1.setMem (r .x22) (m1.getMem (r .x22) - r1 .x11)).getMem y =
             (((M.setMem (M.getMem (top + 18446744073709551080#64)) 18446744073709551615#64).setMem
               (M.getMem (top + 18446744073709551080#64) + 8#64) (r .x25)).setMem
                 (M.getMem (top + 18446744073709551080#64) + 16#64) (r .x9)).getMem y := fun y h1 => by
-        rw [MachineState.getMem_setMem_ne (hAy _ (by omega)), hret1_14 _ (hnS _ (by omega))]
+        rw [MachineState.getMem_setMem_ne (hsf _ h1).1, hret1_14 _ (hsf _ h1).2]
       first
         | (refine hk _ _ _ _ (fun h => absurd h hc) (fun _ => rfl) rfl rfl rfl ?_ ?_ (fun h => absurd h hn0)
             (fun _ => rfl) hMf ?_ ?_ ?_ fun y h1 h2 => hkq y h1 (by omega)
            all_goals first
              | (rw [Tactic.rf_get_x9]; exact hkp _ (by omega) (by omega))
              | (rw [Tactic.rf_get_x21]; exact hkp _ (by omega) (by omega))
-             | (rw [hks _ hst]; exact r0 ..)
-             | (rw [hks _ (by omega)]; exact r8 ..)
-             | (rw [hks _ (by omega)]; exact r16 ..))
+             | (rw [(qq _ hks).1]; exact r0 ..)
+             | (rw [(qq _ hks).2.1]; exact r8 ..)
+             | (rw [(qq _ hks).2.2]; exact r16 ..))
         | (refine hk _ _ _ _ (fun _ => rfl) (fun h => absurd hc h) rfl rfl rfl ?_ ?_ (fun h => absurd h hn0)
             (fun _ => rfl) hMf ?_ ?_ ?_ fun y h1 h2 => hkq y h1 (by omega)
            all_goals first
              | (rw [Tactic.rf_get_x9]; exact hkp _ (by omega) (by omega))
              | (rw [Tactic.rf_get_x21]; exact hkp _ (by omega) (by omega))
-             | (rw [hks _ hst]; exact r0 ..)
-             | (rw [hks _ (by omega)]; exact r8 ..)
-             | (rw [hks _ (by omega)]; exact r16 ..))
+             | (rw [(qq _ hks).1]; exact r0 ..)
+             | (rw [(qq _ hks).2.1]; exact r8 ..)
+             | (rw [(qq _ hks).2.2]; exact r16 ..))
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.err_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

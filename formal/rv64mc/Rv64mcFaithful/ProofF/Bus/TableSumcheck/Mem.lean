@@ -98,12 +98,12 @@ theorem Mx.nodup (h : Mx env Out live lv τ' top ret regs m M) : lv.Nodup := by
   exact canon_nodup hA.1.2.2.1
 
 /-- **`Mx` survives** a run writing only the stack below the saves, `Out` (apart from the saves and the heap's
-allocator) and the blocks in use since the entry. -/
+allocator, and in the heap only inside the entry's blocks in use) and the blocks in use since the entry. -/
 theorem Mx.write {W : Word → Prop} (h : Mx env Out live lv τ' top ret regs m M) (hx2 : regs .x2 = top)
     (hlim : env.stackLimit.toNat + 104 ≤ top.toNat) (hl : ∀ b ∈ live, b ∈ lv)
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
-      ¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top))
+      (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
     (hW : ∀ y, W y → (env.stackLimit.toNat ≤ y.toNat ∧ y.toNat < top.toNat - 104) ∨ Out y ∨
       ∃ b ∈ lv, b ∉ live ∧ b.Mem y.toNat)
     (hf : FrameW W M M') (hs : env.Static M') (hc : M'.code = M.code) : Mx env Out live lv τ' top ret regs m M' := by
@@ -119,7 +119,11 @@ theorem Mx.write {W : Word → Prop} (h : Mx env Out live lv τ' top ret regs m 
   · rcases hW a ha with h | h | ⟨b, hb, -, hm⟩
     · exact ⟨by omega, fun g0 hg0 hm => by have := hole_free hA.1 hg0 hm; omega⟩
     · obtain ⟨-, o2, o3⟩ := hOs a h
-      exact ⟨o2, fun g0 hg0 hm => by have := hole_free hA.1 hg0 hm; exact o3 ⟨this.1, this.2.1⟩⟩
+      refine ⟨o2, fun g0 hg0 hm => ?_⟩
+      have := hole_free hA.1 hg0 hm
+      rcases o3 with o3 | ⟨b, hb, hbm⟩
+      · exact o3 ⟨this.1, this.2.1⟩
+      · exact this.2.2 b (hl b hb) hbm
     · have := hbl b hb
       have hm2 := hm
       simp only [Hole.Mem, Hole.stop] at hm2 this
@@ -149,7 +153,7 @@ theorem Mx.store (h : Mx env Out live lv τ' top ret regs m M) (hx2 : regs .x2 =
     (hlim : env.stackLimit.toNat + 104 ≤ top.toNat) (hl : ∀ b ∈ live, b ∈ lv)
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
-      ¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top))
+      (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
     {b : Hole} (hb : b ∈ lv) (hbn : b ∉ live) {a v : Word} (hm : b.Mem a.toNat) :
     Mx env Out live lv τ' top ret regs m (M.setMem a v) := by
   have hbb := h.blk hb
@@ -192,6 +196,32 @@ theorem Mx.call {live lv0 lv' : List Hole} {τ'' : Nat} {sp : Word} {Out' : Word
       · exact hOs y h' ⟨h1, h2⟩
     · omega
     · omega
+
+/-- **A word of the slot or the transcript is safe from a callee's heap writes**: on the caller's stack, or inside an
+entry block still in use; not the allocator's static word `A`. -/
+theorem Mx.safe (h : Mx env Out live lv τ' top ret regs m M) (hl : ∀ b ∈ live, b ∈ lv) {lv' : List Hole}
+    (hl' : ∀ b ∈ live, b ∈ lv') {sp y A : Word} (hlim : env.stackLimit.toNat ≤ top.toNat) (hsp : sp.toNat ≤ top.toNat)
+    (hA : A.toNat = env.alloc.heap)
+    (hy : top.toNat ≤ y.toNat ∨ ∃ b ∈ live, b.Mem y.toNat) : y ≠ A ∧ ¬ StepW env lv' sp y := by
+  obtain ⟨f1, f2, f3, f4⟩ := allocFacts env h.2.2.2.2.1
+  have hlay := env.layout
+  have hs0 : 0 < env.alloc.statSize := by
+    have := (env.alloc_fields.2.2.1 env.alloc.firstSizeOff (List.mem_cons_self ..)).2; omega
+  rcases hy with hy | ⟨b, hb, hm⟩
+  · refine ⟨fun e => by rw [e, hA] at hy; omega, ?_⟩
+    rintro (⟨-, h2⟩ | h | ⟨-, h2⟩ | ⟨-, h2, -⟩)
+    · omega
+    · exact h
+    · omega
+    · omega
+  · have hbb := h.blk (hl b hb)
+    simp only [Hole.Mem, Hole.stop] at hm
+    refine ⟨fun e => by rw [e, hA] at hm; omega, ?_⟩
+    rintro (⟨h1, h2⟩ | h | ⟨h1, h2⟩ | ⟨h1, h2, hp⟩)
+    · omega
+    · exact h
+    · omega
+    · exact hp ⟨b, hl' b hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
 /-- **A free and the store to `used` keep `Mx`**, the freed block out of the blocks in use: the free's call at `sp`
 below the saves. -/

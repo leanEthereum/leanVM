@@ -47,7 +47,7 @@ theorem rw_push (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hroom : env.stackLim
     (hM : Mx env Out live lv τ' top ret regs m M) (hx2 : regs .x2 = top) (hl : ∀ b ∈ live, b ∈ lv)
     (hOs : ∀ y, Out y → ¬ (top.toNat - 104 ≤ y.toNat ∧ y.toNat < top.toNat) ∧
       ¬ (env.alloc.heap ≤ y.toNat ∧ y.toNat < env.alloc.heap + env.alloc.statSize) ∧
-      ¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top))
+      (¬ (env.alloc.bottom ≤ y.toNat ∧ y.toNat < env.alloc.top) ∨ ∃ b ∈ live, b.Mem y.toNat))
     {r : Reg → Word} (h2 : r .x2 = top + 18446744073709551040#64)
     {rb : Hole} (hrb : rb ∈ lv) (hrbn : rb ∉ live) (hdl : rb.addr ≤ (r .x26 + r .x23).toNat)
     (hdh : (r .x26 + r .x23).toNat + 48 ≤ rb.addr + rb.size) (hda : (r .x26 + r .x23).toNat % 8 = 0)
