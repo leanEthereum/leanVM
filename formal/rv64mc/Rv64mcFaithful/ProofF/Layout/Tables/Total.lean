@@ -5,8 +5,7 @@
   theorems (`T1.lean` to `T32.lean`, `Step.lean`, `Ret.lean`) at `tablesCharges` and the budget `tablesBudget`
   (`Tables/Budget.lean`). The run's fixed facts `Fx` come from the entry's `HoldsTH` precondition (`fx_of_pre`), given
   the template, its link, the image's allocator and the constant arrays the code reads. At the faithful image
-  (`total_image`), the frozen callees' contracts and L2's and L3's (`CalleesL`) are their image theorems but
-  `flushes_keccak`'s closure 3, which stays a hypothesis until its image theorem lands.
+  (`total_image`), the frozen callees' contracts and L2's and L3's (`CalleesL`) are their image theorems.
 
   ## Main results
 
@@ -65,6 +64,7 @@ import Rv64mcFaithful.ProofF.Alloc.Halt
 import Rv64mc.GenF.Link.Verifier.Layout
 import Rv64mcFaithful.ProofF.Layout.FlushesArith.Total
 import Rv64mcFaithful.ProofF.Layout.Flushes.BytecodeImage
+import Rv64mcFaithful.ProofF.Layout.Flushes.Closure3Image
 
 namespace Rv64mc.ProofF.Layout.Tables
 
@@ -123,13 +123,12 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
 open MachineChecked.RiscV.Lift GenF.Verifier.Layout.Tables in
 /-- **`tables` of the faithful image is total** (`TablesC`), on the image's allocator, for every `need` at least its
 generated stack need, given its constant arrays, `keccak_f`'s tables and the masks of `clmul` and `E::pow` in the
-static data, an 8-aligned stack limit (`keccak_f`'s), and closure 3's contract at the image's link. -/
+static data and an 8-aligned stack limit (`keccak_f`'s). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : TablesData env)
     (hK : KeccakFData env) (hsl : env.stackLimit.toNat % 8 = 0)
     (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hd' : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data) {need : Nat}
-    (hn : GenF.Needs.Verifier.Layout.Tables ≤ need)
-    (hC3 : ∃ n, Closure3C env (liftProg GenF.fns) link.closure3.idx n ∧ 0x600 + n ≤ need) :
+    (hn : GenF.Needs.Verifier.Layout.Tables ≤ need) :
     TablesC env (liftProg GenF.fns) GenF.Idx.Verifier.Layout.Tables need := by
   obtain ⟨dOM, dK, d7, dV3, d5, d6, d7', dVA, dVB, hdc⟩ := hdata
   have h3 : 3072 ≤ need := hn
@@ -155,7 +154,8 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : Tab
         by unfold GenF.Needs.Verifier.Layout.Flushes.Memory; omega⟩
       memoryCols := ⟨_, Flushes.MemoryCols.total_image env hae le_rfl hd hd' hdc,
         by unfold GenF.Needs.Verifier.Layout.Flushes.MemoryCols; omega⟩
-      closure3 := hC3
+      closure3 := ⟨_, Closure3.total_image env hae le_rfl hd hd',
+        by unfold GenF.Needs.Verifier.Layout.FlushesKeccak.Closure3; omega⟩
       flushesArith := ⟨_, FlushesArith.total_image env hae dVA dVB hd hd' hdc le_rfl,
         by unfold GenF.Needs.Verifier.Layout.FlushesArith; omega⟩ }
   exact total_of tmpl_eq wf hae (wf_d_ALLOCATOR.trans rfl) (by rw [wf_d_c32_b0e6f25f]; exact dOM)
