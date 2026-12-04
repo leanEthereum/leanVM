@@ -117,9 +117,9 @@ Forty-two parts, each at most 150 instructions and 8 calls, cut at loop heads, a
 | B8 | 534 to 618 | 85 | 2 (0) | `Wts`: `weights` at `0x2c0`, `beta` | 619, 2078 (stream end), halt and bounds stubs |
 | B9 | 619 to 685 | 67 | 1 (1) | `Gkr0`: `shared`, `count` | 686 (loop head), 2097 (depth 0) |
 | B10 | 686 to 765 | 80 | 4 (1) | `GInv L` (section 4) | 766, 2355 (`sumcheck` `Err`) |
-| B11 | 766 to 850 | 85 | 3 (0) | `Sc`: `x`, the claim, `equalities` | 851, 933, 937 |
-| B12 | 851 to 936 | 86 | 3 (2) | `Ch1` (the first child pulled) | 937, 2482, 2603 (`Err`) |
-| B13 | 937 to 1012 | 76 | 1 (1) | `Chk`: `children` complete | 1013 (product loop), 1809 (replay), 2095 |
+| B11 | 766 to 850 | 85 | 3 (0) | `Sc`: `x`, the claim, `equalities` | 851, 2603 (`next_scalars`' `Err`, the first child); 933 and 937 unreachable from B11 (`b11`) |
+| B12 | 851 to 936 | 86 | 3 (2) | `Ch1` (the first child pulled) | 937, 2482 (`Err`); 2603 dead from B12 (`b12`) |
+| B13 | 937 to 1012 | 76 | 1 (1) | `Chk`: `children` complete | 1013 (product loop), 1809 (replay: `Chk` with `checked = false`, no named cut); 2095 dead (`b13`) |
 | B14 | 1013 to 1140 | 128 | 0 | `Prod j k` (accumulator limbs, child `j`, value `k`) | 1141 |
 | B15 | 1141 to 1268 | 128 | 0 | the straight-line product's intermediate words at 1141 (the three carry-less products' partial words) | 1269 |
 | B16 | 1269 to 1396 | 128 | 0 | as B15 at 1269 | 1397 |

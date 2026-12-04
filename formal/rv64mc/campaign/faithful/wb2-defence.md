@@ -226,6 +226,33 @@ Evidence (from `formal/rv64mc`, through `lean-slot.sh`): `lake build Rv64mcFaith
 - Every part theorem carries an axiom guard `[propext, Classical.choice, Quot.sound]`.
 - The local cuts for loads after stores, which the executor does not resolve, are `C555`, `C580` (`Wts.lean`) and `Gv` (`Gkr0.lean`). Each fixes the memory with its facts proved first.
 
+### Parts B10 to B13 (`9433247f1a`, `9f271dff60`, `af7a2c449a`, `42b6c783da`)
+
+**What.**
+- B10 `b10` (`ScCall.lean`): `GInv` to `Sc` (766), or `ErrL` at 2355.
+- B11 `b11` (`Children.lean`): `Sc` to `Ch1` (851), or `ErrL` at 2603.
+- B12 `b12` (`Pulls.lean`): `Ch1` to `Chk` (937), or `ErrL` at 2482.
+- B13 `b13` (`Products.lean`): `Chk` to `Prod 0 0` (1013), or the replay at 1809 under `Chk` with `checked = false` (no named cut, by the coordinator's choice).
+
+Each part takes its callees' contracts as hypotheses at their needs: `DuplexC`, `PolyEvalC`, `RustAllocSpecT`, `SumcheckC`, `NextScalarsC`.
+
+Dead exits:
+- B12: 883, 907, 923, 936, 926 from 865, and 2603.
+- B13: 2095 (`x24 = -1`), 1788, and 986 (every child has `2^step > 0` scalars).
+
+**Claims.**
+- The `ErrL` exits are plain `FrE`.
+- `b13` takes the env fact `(L.d_c8_d07a1b83.addr, 0x8888888888888888#64) ∈ env.data`, which the image theorem supplies, as for B9's.
+- `b10` takes one named premise, the point's capacity `m'.getMem (sp + 0x3c0) = |pt|`. The frozen cut `Sc` pins the capacity, while `SumcheckC`'s `Ok` post gives `EVecAtH` (capacity at least the length). By the coordinator's decision (a), T's `SumcheckC` gains the capacity pin. The premise is discharged in one line after that merge; until then it is the one conditional continuation in the parts.
+
+**Budget**, derived from `layerParts` and `gkrP`:
+- B10: the allocation at 722 and sumcheck's stop and growth, within `vbbP`.
+- B11: `layerSpent 2 + collectP ≤ gkrP`.
+- B12: at 854, `layerSpent 3 + 96 ≤ gkrP`; each pull, `layerSpent (3 + j) + collectP ≤ gkrP`.
+- B13: at 974, `layerSpent 6 + alignSize 48 = layerSpent 7 ≤ gkrP`.
+
+**Evidence.** `lake build` of `.ScCall`, `.Children`, `.Pulls` and `.Products`: rc 0, rebuilt by the lead. Each part carries axiom guards.
+
 ## Review round 5 of `verify_bus_balance`'s statements (`review-wb2-vbb.md`)
 
 ### R5-1, R5-2: the layouts and the records iterator's end
