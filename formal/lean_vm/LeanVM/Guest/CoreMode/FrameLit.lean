@@ -9,7 +9,6 @@ module
 
 public meta import Lean.Elab.Command
 public meta import Lean.Elab.Term
-public import LeanVM.Guest.CoreMode.FrameFast
 
 /-!
 # A routed function's frame walk in one line
