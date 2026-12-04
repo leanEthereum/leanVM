@@ -4,9 +4,11 @@ use super::cells::count;
 use super::error::AggregateError;
 use super::hints::SubHints;
 use fiat_shamir_prover::merkle::{hash_pair, hash_to_scalars, hash_words};
-use lean_vm_core::cpu::{block_kappa_sources, col_kappa_sources, from_scalar, layout_of};
+use lean_vm_core::cpu::{from_scalar, layout_of};
 use lean_vm_core::leaf::{self, Block};
 use primitives::field::F128;
+use verifier::Placement;
+use verifier::layout::{block_kappa_sources, col_kappa_sources};
 
 /// The stacked WHIR opening of a `2^mu` stack at a rate: the verifier's config, then each level's message columns
 /// after its folds and its Merkle tree's depth. The hint builder needs it for the real opening and the placeholder map
@@ -89,7 +91,6 @@ pub(super) fn gen_verify(
     if !fits {
         return Err(AggregateError::InvalidChild);
     }
-    let column_offsets: Vec<usize> = layout.placements.iter().map(|p| p.offset).collect();
     let mu = layout.shape.mu;
     let mut stream: Vec<F128> = proof.stream.iter().copied().map(from_scalar).collect();
     stream.resize(STREAM_CAP, F128::ZERO);
@@ -103,7 +104,7 @@ pub(super) fn gen_verify(
         ("zc_tau_max", vec![count(rounds)]),
         // Every table's log height, which the guest certifies against its row count.
         ("table_logs", taus.iter().map(|&t| count(t)).collect()),
-        ("col_group_order", col_group_order(kbc, &column_offsets)),
+        ("col_group_order", col_group_order(kbc, &layout.placements)),
         ("block_group_order", block_group_order(kbc, &sides)),
     ];
     let (config, _, depth) = whir_levels(mu, summary.log_inv_rate).ok_or(AggregateError::InvalidChild)?;
@@ -111,16 +112,16 @@ pub(super) fn gen_verify(
     Ok(hints)
 }
 
-/// The committed columns in their stacking order (`column_offsets`, from `placements_of`: descending kappa, then
+/// The committed columns in their stacking order (their `placements`, from `placements_of`: descending kappa, then
 /// index), each run of a column group ([`col_groups`]) named once. The guest certifies the order before it reads
 /// claims by it.
-fn col_group_order(kbc: usize, column_offsets: &[usize]) -> Vec<F128> {
+fn col_group_order(kbc: usize, placements: &[Option<Placement>]) -> Vec<F128> {
     let sources = col_kappa_sources(kbc);
     // Compact index to global column.
     let committed: Vec<usize> = (0..sources.len()).filter(|&c| sources[c].is_some()).collect();
     let groups = col_groups(&sources.iter().flatten().copied().collect::<Vec<_>>());
     let mut stacked: Vec<usize> = (0..committed.len()).collect();
-    stacked.sort_by_key(|&compact| column_offsets[committed[compact]]);
+    stacked.sort_by_key(|&compact| placements[committed[compact]].map(|p| p.index));
     let order = group_runs(
         stacked
             .into_iter()

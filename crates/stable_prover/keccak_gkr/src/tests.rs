@@ -121,7 +121,7 @@ fn end_to_end(n_instances: usize, depth: usize) {
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
     let states = shape.slots() * shape.n();
     commit_states(shape, &inputs, &mut committed[..states]);
-    // Other columns ride the slots the states leave free (`lean_vm_core::cpu::keccak_value`). The reduction weighs
+    // Other columns ride the slots the states leave free (`verifier::layout::keccak_value`). The reduction weighs
     // nothing there, but its openings are claims on the whole committed block, so they have to fold whatever sits in
     // them: junk here, and the checks against the commitment below are what say the fold did.
     for word in &mut committed[states..] {

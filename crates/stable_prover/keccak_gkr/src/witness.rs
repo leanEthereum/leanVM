@@ -185,7 +185,7 @@ pub(crate) fn run_block(depth: usize, inputs: &[[u64; STATE_LANES]], keep: bool)
 /// Run every instance of `inputs`, padding the batch with all-zero inputs, and write the committed states into
 /// `states`, the first `slots * n` words of the committed block: lane `l` of the state after `depth * m` rounds, for
 /// `m` below the segment count, is slot `25 * m + l`, one word per instance. The slots past them are the caller's: in
-/// the VM other columns ride them (`lean_vm_core::cpu::keccak_value`). The blocks after the last input are run once,
+/// the VM other columns ride them (`verifier::layout::keccak_value`). The blocks after the last input are run once,
 /// as the padding block.
 pub fn commit_states(shape: Shape, inputs: &[[u64; STATE_LANES]], states: &mut [F64]) {
     let n = shape.n();

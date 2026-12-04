@@ -1,11 +1,10 @@
 //! The guest's claim pool and its coordinate terms.
 
 use super::cells::count;
-use lean_vm_core::cpu::{block_kappa_sources, keccak_value};
 use lean_vm_core::leaf::{Block, Coord};
 use primitives::field::F128;
 use std::collections::{BTreeMap, HashMap};
-use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
+use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, block_kappa_sources, keccak_value};
 use verifier::layout::{MEMORY_0, MEMORY_1};
 
 /// One entry of the guest's claim pool.

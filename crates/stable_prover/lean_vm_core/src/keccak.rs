@@ -20,7 +20,7 @@ pub const MIN_SHAPE: Shape = shape(0);
 /// `log2` of `q_keccak`'s slots a step: one per lane of each committed state, rounded up to a power of two.
 pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 /// Slots a step's committed states occupy: the ones from here to `2^SLOT_LOG` carry the KECCAK table's own columns
-/// (`cpu::keccak_value`).
+/// (`verifier::layout::keccak_value`).
 pub const SLOTS: usize = MIN_SHAPE.slots();
 /// The fewest steps the reduction is sized for, one of its blocks.
 pub const MIN_STEPS: usize = MIN_SHAPE.n();

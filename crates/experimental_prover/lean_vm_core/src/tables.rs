@@ -310,20 +310,14 @@ pub trait Table: Sync {
     fn padding(&self) -> Vec<F64> {
         vec![F64::ZERO; self.n_committed_columns()]
     }
-    /// How many identities [`constraint`](Table::constraint) folds.
-    /// Sizes this table's slice of the batch's disjoint `xi`-range (§constraints).
-    /// Defaults to none, which is every table but `JUMP`: a relation whose value
-    /// rides the bus as a coordinate needs no identity to tie it (§sec:m3).
-    fn n_constraints(&self) -> usize {
-        0
-    }
     /// The table's identities as one degree-2 form over its columns, in local order
     /// (e.g. `jump::V_COND`), identity `i` weighted by `pows[i]`, this table's slice of
     /// the batch's `xi`-powers. The form vanishes on every valid row (§sec:air). The
-    /// slice is exactly [`n_constraints`](Table::n_constraints) long: an identity
+    /// slice is exactly as long as the verifier's table has constraints: an identity
     /// indexed past its end panics rather than reaching into the next table's range.
-    /// The default is the constraint-free case; a table that declares constraints and
-    /// forgets to state them trips the assert instead of dropping them.
+    /// The default is the constraint-free case, every table but `JUMP`: a relation whose
+    /// value rides the bus as a coordinate needs no identity to tie it (§sec:m3). A table
+    /// with constraints that forgets to state them trips the assert instead of dropping them.
     fn constraint(&self, pows: &[F128]) -> BusForm {
         assert!(pows.is_empty(), "a table with constraints must state them");
         BusForm::new(self.n_committed_columns())
@@ -718,9 +712,6 @@ impl Table for JumpTable {
         use jump::*;
         &[RC, RD, RF, RBC]
     }
-    fn n_constraints(&self) -> usize {
-        2 // the two indicator identities; the selections ride the state push
-    }
     /// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
     ///
     /// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
@@ -835,7 +826,7 @@ impl Table for JumpTable {
 /// form `a + flag·(a + b)` of its lane in either layout, of degree two. The one limb of a read
 /// cell that holds no lane is the column `FREE`; written, it is zero. The fifty lanes are
 /// value columns, listed in `n_committed_columns` (they need a local index for the flushes), but
-/// `cpu` treats them as VIRTUAL ([`crate::cpu::keccak_value`]): the input lanes are `q_keccak`'s
+/// `cpu` treats them as VIRTUAL ([`verifier::layout::keccak_value`]): the input lanes are `q_keccak`'s
 /// slots, which hold those words, so their claims route there and the fill leaves them alone,
 /// and the output lanes' claims are the Keccak reduction's claim on the output.
 struct KeccakTable;
@@ -970,6 +961,18 @@ pub(crate) const MIN_COMMITTED_COLUMNS: usize = {
         i += 1;
     }
     min
+};
+
+// Each table's columns are the verifier's, in number, and the KECCAK value lanes and read counts where the verifier's
+// spare slots expect them.
+const _: () = {
+    use verifier::layout::{
+        KECCAK_CNT, KECCAK_IN, KECCAK_OUT, OP_DEREF, OP_JUMP, OP_KECCAK, OP_MUL, OP_SET, OP_XOR, TABLE_WIDTHS,
+    };
+    assert!(arith::N == TABLE_WIDTHS[OP_XOR] && arith::N == TABLE_WIDTHS[OP_MUL]);
+    assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
+    assert!(keccakt::N == TABLE_WIDTHS[OP_KECCAK]);
+    assert!(keccakt::V_IN == KECCAK_IN && keccakt::V_OUT == KECCAK_OUT && keccakt::R0 == KECCAK_CNT);
 };
 
 #[cfg(test)]

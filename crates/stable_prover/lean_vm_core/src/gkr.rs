@@ -19,23 +19,10 @@ use crate::eq::SplitEq;
 use primitives::field::{Acc8, F128, F128x8};
 use primitives::multilinear::interp;
 use primitives::transcript::ProverState;
-use verifier::N_BUS_TREES;
+use verifier::{GKR_ROUND_GRIND, N_BUS_TREES, gkr_y_grind};
 
 /// Runs of rows known to be the identity, sorted and disjoint.
 pub(crate) type Ones = Vec<Range<usize>>;
-
-/// The grind of a sumcheck round: its polynomial is `eq` times a product of four lines, degree five. In the last
-/// layer the challenge is also a coordinate of `ζ`, which the table sumcheck's zerocheck reads, one more: six, as
-/// many bits.
-pub const ROUND_GRIND: u32 = verifier::grinding_bits(4 + 1);
-const _: () = assert!(verifier::grinding_bits(4 + 1 + 1) == ROUND_GRIND);
-
-/// The grind before a layer's `(u_0, u_1)`, or the binary layer's `u_0`, its `step` coordinates: the children's
-/// multilinear has degree `step` in them. The last layer's are `ζ`'s first coordinates, which the zerocheck also
-/// reads, `step` more (every table sumcheck spans at least two variables, the KECCAK table's floor).
-pub fn y_grind(step: usize, last: bool) -> u32 {
-    verifier::grinding_bits((step << usize::from(last)) as u128)
-}
 
 /// Prove the bus's grand products as one batched radix-four GKR: push, pull, then count. Push and pull have one
 /// product by construction, so one root is sent for both, then the count's. `ones` are each tree's runs of leaves
@@ -85,7 +72,7 @@ pub(crate) fn prove_products(
         for top in &tops {
             ps.add_scalars(top);
         }
-        ps.grind(y_grind(1, mu == 1));
+        ps.grind(gkr_y_grind(1, mu == 1));
         let u = ps.sample();
         values = tops.each_ref().map(|top| interp(top[0], top[1], u));
         point = vec![u];
@@ -99,7 +86,7 @@ pub(crate) fn prove_products(
             children.resize(4, F128::ONE);
             ps.add_scalars(children);
         }
-        ps.grind(y_grind(2, levels[0].is_empty()));
+        ps.grind(gkr_y_grind(2, levels[0].is_empty()));
         let (u0, u1) = (ps.sample(), ps.sample());
         values = children
             .each_ref()
@@ -215,7 +202,7 @@ impl Layer {
             // `c1 = (q(0) + q(1)) + c2 + c3 + c4`: the claim fixes `c0`, so only `c1..c4` travel.
             coeffs[0] = coeffs.iter().copied().sum();
             ps.add_scalars(&coeffs);
-            ps.grind(ROUND_GRIND);
+            ps.grind(GKR_ROUND_GRIND);
             let r = ps.sample();
             chi.push(r);
             let next = (j + 1 < rounds).then(|| SplitEq::new(&point[j + 2..]));

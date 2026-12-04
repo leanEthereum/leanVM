@@ -35,9 +35,9 @@ size `leanIsaμ prog s ≤ maxMu` (`MAX_STACKED_LOG`; its floor holds by constru
 announcement and used by the commitment, not by the instance.
 
 **The tables.** Nine, in the order of the Rust's global columns
-(`crates/lean_vm_core/src/cpu/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS`
+(`crates/verifier/src/layout.rs`): the memory columns `MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS`
 at height `2^logMem`; the bytecode finalize count `BYTECODE_FINAL_COUNTERS` at `2^prog.logSize`; the Keccak
-reduction's column `QKECCAK` at `2^(τ_KECCAK + 6)` (`layout.rs`, `SLOT_LOG = 6`); then the six
+reduction's column `QKECCAK` at `2^(τ_KECCAK + 6)` (`col_kappa_sources`, six slot bits); then the six
 opcode tables at their log-heights, each `Component.toM3` of its Clean component with leanISA's
 separators, directions and counted channels (`channelSep`, `channelDir`, the memory and bytecode
 pulls). The first three are column groups: no constraint, flush or count, so the table sumcheck
@@ -51,10 +51,10 @@ the program's entries (`bytecodeTable`, with the program's thirteen entry column
 parties, `Coord.known`; `Program::stacked_bytecode`, `crates/isa/src/program.rs`). The index column is the
 verifier's (`idxColumn`), as the Rust's `Coord::Index` is.
 
-**The stack** (`crates/lean_vm_core/src/witness.rs`). Every committed column has a
+**The stack** (`crates/verifier/src/layout.rs`). Every committed column has a
 log-size, its table's; the `KECCAK` table's columns `0 … 64` but `14` have none (`IsVirtual`: the
-fifty value lanes and the fourteen columns riding `QKECCAK`'s spare slots; `Placement::VIRTUAL`,
-`witness.rs`; `layout.rs`), so `94` of the `158` columns are committed. The committed
+fifty value lanes and the fourteen columns riding `QKECCAK`'s spare slots; a `None` source in
+`col_kappa_sources`, so no placement), so `94` of the `158` columns are committed. The committed
 columns, in global order, are sorted by log-size, largest first, ties in global order
 (`stack_offsets`), and laid end to end at aligned offsets (`Blocks.layout`); the stack has
 `μ = max(⌈log₂ total⌉, 16)` variables (`placements_of`). Input lane `l` of the `KECCAK` table is
@@ -268,24 +268,22 @@ def inCol (l : Fin 25) : Col := ⟨opIdx 5, ⟨15 + l, by rw [width_keccak]; ome
 def outCol (l : Fin 25) : Col := ⟨opIdx 5, ⟨40 + l, by rw [width_keccak]; omega⟩⟩
 
 /-- The column is a `KECCAK` value lane, input or output: not committed in a block of its own
-(`KECCAK_IN … KECCAK_CNT`, `crates/verifier/src/layout.rs`; `KeccakLane::Input`/`Output`,
-`crates/lean_vm_core/src/cpu/layout.rs`). -/
+(`KECCAK_IN … KECCAK_CNT` and `KeccakLane::Slot`/`Output`, `crates/verifier/src/layout.rs`). -/
 def IsLane (c : Col) : Prop := c.1 = opIdx 5 ∧ 15 ≤ c.2.val ∧ c.2.val < 65
 
 instance (c : Col) : Decidable (IsLane c) := inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The column is one of the `KECCAK` table's first fourteen committed columns (its columns
 `0 … 13`: `pc`, `fp`, the operands, the layout flags and the output flags `out_two`, `out_all`),
-which ride the spare slots `50 … 63` of `QKECCAK` (`qkeccak_slot`,
-`crates/verifier/src/layout.rs`;
-`KeccakLane::Slot`, `crates/lean_vm_core/src/cpu/layout.rs`). -/
+which ride the spare slots `50 … 63` of `QKECCAK` (`qkeccak_slot` and `KeccakLane::Slot`,
+`crates/verifier/src/layout.rs`). -/
 def IsSpare (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 14
 
 instance (c : Col) : Decidable (IsSpare c) := inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The column has no block of its own: a `KECCAK` value lane or a column riding a spare slot of
 `QKECCAK`, the `KECCAK` table's columns `0 … 64` but `14` (`free`, committed in a block of its
-own) (the Rust's virtual columns, `keccak_value`, `crates/lean_vm_core/src/cpu/layout.rs`). -/
+own) (the Rust's virtual columns, `keccak_value`, `crates/verifier/src/layout.rs`). -/
 def IsVirtual (c : Col) : Prop := c.1 = opIdx 5 ∧ c.2.val < 65 ∧ c.2.val ≠ 14
 
 instance (c : Col) : Decidable (IsVirtual c) := inferInstanceAs (Decidable (_ ∧ _))

@@ -280,13 +280,10 @@ pub(crate) trait Table: Sync {
     fn padding(&self) -> Vec<F64> {
         vec![F64::ZERO; self.n_committed_columns()]
     }
-    /// How many identities [`constraint`](Table::constraint) folds, the length of this table's range of `xi`-powers
-    /// (§sec:air). None but for `JUMP`: a value that rides the bus as a coordinate needs no identity (§sec:m3).
-    fn n_constraints(&self) -> usize {
-        0
-    }
     /// The table's identities as one degree-2 form over its local columns, identity `i` weighted by `pows[i]`, this
-    /// table's [`n_constraints`](Table::n_constraints) `xi`-powers. It vanishes on every valid row (§sec:air).
+    /// table's range of `xi`-powers, as long as the verifier's table has constraints.
+    /// It vanishes on every valid row (§sec:air).
+    /// It is empty but for `JUMP`: a value that rides the bus as a coordinate needs no identity (§sec:m3).
     fn constraint(&self, pows: &[F128]) -> Form {
         assert!(pows.is_empty(), "a table with constraints must state them");
         Form::new(self.n_committed_columns())
@@ -669,9 +666,6 @@ impl Table for JumpTable {
     fn count_columns(&self) -> Range<usize> {
         jump::RC..jump::RBC + 1
     }
-    fn n_constraints(&self) -> usize {
-        2 // the two indicator identities; the selections ride the state push
-    }
     /// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
     ///
     /// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
@@ -771,7 +765,7 @@ impl Table for JumpTable {
 /// form `a + flag·(a + b)` of its lane in either layout, of degree two. The one limb of a read
 /// cell that holds no lane is the column `FREE`; written, it is zero. The fifty lanes are
 /// value columns, listed in `n_committed_columns` (they need a local index for the flushes), but
-/// `cpu` treats them as virtual ([`crate::cpu::keccak_value`]): the input lanes are `q_keccak`'s
+/// `cpu` treats them as virtual ([`verifier::layout::keccak_value`]): the input lanes are `q_keccak`'s
 /// slots, which hold those words, so their claims route there and the fill leaves them alone,
 /// and the output lanes' claims are the Keccak reduction's claim on the output.
 struct KeccakTable;
@@ -1048,12 +1042,7 @@ mod tests {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
             let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0)).collect();
             assert_eq!(padding, theirs.padding, "table {t}: padding row");
-            assert_eq!(
-                ours.n_constraints(),
-                theirs.n_constraints(),
-                "table {t}: identity count"
-            );
-            let pows = rng.ext_vec(ours.n_constraints());
+            let pows = rng.ext_vec(theirs.n_constraints());
             for _ in 0..ROWS {
                 let row = rng.ext_vec(ours.n_committed_columns());
                 let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();

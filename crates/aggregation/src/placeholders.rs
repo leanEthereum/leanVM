@@ -13,21 +13,19 @@ use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS, grinding_bits};
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
-use lean_vm_core::constraints::xi_offsets;
-use lean_vm_core::cpu::{
-    KeccakLane, QKECCAK, block_kappa_sources, col_kappa_sources, keccak_value, layout_of, n_xi_powers, to_scalar,
-    xi_form_base,
-};
-use lean_vm_core::gkr::{ROUND_GRIND, y_grind};
+use lean_vm_core::cpu::{layout_of, to_scalar};
 use lean_vm_core::keccak::{MIN_SHAPE as KECCAK_MIN_SHAPE, SLOT_LOG};
 use lean_vm_core::leaf::{self, Block, Coord};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F128, g_pow};
 use std::collections::BTreeMap;
-use verifier::bus_grinding_bits;
 use verifier::layout::BUS_BITS;
-use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables};
+use verifier::layout::{
+    GLOBAL_COLUMN_BASES, KeccakLane, N_TABLES, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS, block_kappa_sources,
+    col_kappa_sources, keccak_value, tables,
+};
 use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
+use verifier::{GKR_ROUND_GRIND, bus_grinding_bits, gkr_y_grind, n_xi_powers, xi_form_base, xi_offsets};
 
 /// A value as the guest's literal for it: an integer in decimal, a field element as the integer its limbs spell, a
 /// list as `[a, b, ...]`.
@@ -245,8 +243,8 @@ fn constants(ph: &mut Placeholders) {
         ("NO_TABLE", &N_TABLES),
         ("FLOORS", &TABLE_LOG_FLOORS),
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
-        ("ETA_FORM_BASE", &xi_form_base()),
-        ("N_ETA_POWS", &n_xi_powers()),
+        ("ETA_FORM_BASE", &xi_form_base(&tables())),
+        ("N_ETA_POWS", &n_xi_powers(&tables())),
         ("N_TABLE_COLS", &TABLE_WIDTHS),
         ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
         ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
@@ -256,13 +254,13 @@ fn constants(ph: &mut Placeholders) {
         ("BUS_GRIND_BITS", &(0..64).map(bus_grinding_bits).collect::<Vec<_>>()),
         ("ROUND2_GRIND_BITS", &grinding_bits(2)),
         ("ROUND3_GRIND_BITS", &grinding_bits(3)),
-        ("ROUND5_GRIND_BITS", &ROUND_GRIND),
+        ("ROUND5_GRIND_BITS", &GKR_ROUND_GRIND),
         ("GKR_COMBINER_GRIND_BITS", &grinding_bits(N_BUS_TREES as u128 - 1)),
         // y: a binary layer's (only ever the root-most, never the last), a radix-four one's, the last layer's doubled.
-        ("GKR_Y1_GRIND_BITS", &y_grind(1, false)),
-        ("GKR_Y_GRIND_BITS", &y_grind(2, false)),
-        ("GKR_Y_LAST_GRIND_BITS", &y_grind(2, true)),
-        ("XI_GRIND_BITS", &grinding_bits(n_xi_powers() as u128 - 1)),
+        ("GKR_Y1_GRIND_BITS", &gkr_y_grind(1, false)),
+        ("GKR_Y_GRIND_BITS", &gkr_y_grind(2, false)),
+        ("GKR_Y_LAST_GRIND_BITS", &gkr_y_grind(2, true)),
+        ("XI_GRIND_BITS", &grinding_bits(n_xi_powers(&tables()) as u128 - 1)),
         // The Keccak segment then the lane, 25 lanes in five coordinates.
         ("KECCAK_SEG_GRIND_BITS", &grinding_bits((shape.seg_log() + 5) as u128)),
         ("KECCAK_S_GRIND_BITS", &grinding_bits(PRODUCT_BITS as u128 - 1)),
