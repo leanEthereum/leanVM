@@ -265,7 +265,7 @@ macro "w1_rd" : tactic => `(tactic| (
   simp (disch := first | (refine add_ne_add ?_; decide) | (refine hAn _ ?_; decide)) only
     [MachineState.getMem_setMem_ne, MachineState.getMem_setMem_eq]))
 
-set_option maxHeartbeats 1200000 in
+set_option maxHeartbeats 1000000 in
 -- one executor run: 80 instructions and `allocate_first_fit` on two paths, then 31 frame words read through
 -- the stores
 set_option rv_sym.heap true in
@@ -577,7 +577,7 @@ macro "w2_rd" : tactic => `(tactic| (
   simp only [Ent.sl]
   simp (disch := w2_disch) only [MachineState.getMem_setMem_ne, MachineState.getMem_setMem_eq]))
 
-set_option maxHeartbeats 1150000 in
+set_option maxHeartbeats 1000000 in
 -- one executor run: 93 instructions, 41 stores, then 75 words read through the stores
 set_option rv_sym.heap true in
 /-- **Labels 764 to 856**: the first weight stored, the powers copied, the masks built. -/

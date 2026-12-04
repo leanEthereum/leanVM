@@ -12,10 +12,14 @@
     buffer's block, then each pair's two buffers' blocks (`VecAtH`'s order).
   * A returned `Vec`'s slot (`sret`, 24 bytes) on the caller's stack, 8-aligned (`VecSlotOk`), as `from_iter` and
     `linear_transpose` ask it.
+  * `keccak::KeccakOpenings` (88 bytes, `GenF.Layouts.KeccakOpenings`), against the Model's `KeccakOpenings`: the
+    inputs' point and slices, two `Vec<E>`s at `+ 0` and `+ 24`; the committed outputs at `+ 48`, an
+    `Option<(Vec<E>, E)>`: the point's `Vec<E>` and the word at `+ 72`, or `None`, the niche `usize::MAX` in the
+    `Vec`'s capacity word. It owns the inputs' point's blocks, then the slices', then the outputs' point's (wave K3).
 
   ## Main definitions
 
-  * `KeccakClaimAtH`, `EPairAtH`, `EVecPairsAtH`, `VecSlotOk`
+  * `KeccakClaimAtH`, `EPairAtH`, `EVecPairsAtH`, `VecSlotOk`, `KeccakOpeningsAtH`
 
   ## Main results
 
@@ -71,5 +75,23 @@ top), 8-aligned. -/
 def VecSlotOk (regs : Reg → Word) : Prop :=
   (regs .x2).toNat ≤ (regs .x10).toNat ∧ (regs .x10).toNat + GenF.Layouts.Vec.byteSize ≤ 0xc0000000 ∧
     (regs .x10).toNat % 8 = 0
+
+/-- **`keccak::KeccakOpenings` at `a` holding `o`, owning exactly `bs`**: the inputs' point and slices (`Vec<E>`s
+at `+ 0` and `+ 24`, owning `bp` and `bsl`), and the committed outputs at `+ 48`: where `some (pt, w)`, the point's
+`Vec<E>` owning `bo` and the word at `+ 72`; where `none`, the niche `usize::MAX` in the capacity word and `bo = []`;
+`bs = bp ++ bsl ++ bo`. -/
+def KeccakOpeningsAtH (M : MachineState) (a : Word) (o : Model.KeccakOpenings) (bs : List Hole) : Prop :=
+  ∃ bp bsl bo : List Hole,
+    EVecAtH M (a + BitVec.ofNat 64 GenF.Layouts.KeccakOpenings.inputs) (o.inputs.1.map Model.limbs) bp ∧
+    EVecAtH M (a + BitVec.ofNat 64 (GenF.Layouts.KeccakOpenings.inputs + GenF.Layouts.Vec.byteSize))
+      (o.inputs.2.map Model.limbs) bsl ∧
+    (match o.outputs with
+      | some (pt, w) =>
+        EVecAtH M (a + BitVec.ofNat 64 GenF.Layouts.KeccakOpenings.outputs) (pt.map Model.limbs) bo ∧
+          EAtH M (a + BitVec.ofNat 64 (GenF.Layouts.KeccakOpenings.outputs + GenF.Layouts.Vec.byteSize))
+            (Model.limbs w)
+      | none => M.getMem (a + BitVec.ofNat 64 GenF.Layouts.KeccakOpenings.outputs) = BitVec.ofNat 64 (2 ^ 64 - 1) ∧
+          bo = []) ∧
+    bs = bp ++ bsl ++ bo
 
 end Rv64mc.ProofF.Shared
