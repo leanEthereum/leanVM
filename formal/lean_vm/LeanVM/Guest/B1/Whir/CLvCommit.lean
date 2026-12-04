@@ -334,7 +334,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       unfold osCommit
       dsimp only
       simp only [calls_append, osHeap_calls, osCurS_calls, gcInlineT_calls, osMatS_calls, osPad_calls,
-        List.nil_append, List.append_nil]
+        List.nil_append]
       rfl
     have e2' : ∀ j < 8, σ' (.n (r + j)) = (omRets cap msg (some n1) cur (2 + lv.folds + 1)).getD j 0 := e2
     rw [cvOf_of_calls hcalls]

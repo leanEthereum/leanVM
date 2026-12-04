@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Core
+public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Common.HashPair
 public import LeanVM.Guest.Ref.Attr
 
@@ -133,9 +134,14 @@ arguments, satisfies every command and takes the returned terms to the return wo
 def Func.Sem (rd : Reader) (r : Func X) (args rets : List E) : Prop :=
   ∃ ρ : X → E, r.params.map ρ = args ∧ Cmd.SatList rd ρ r.body ∧ r.rets.map (Tm.eval ρ) = rets
 
-/-- `for i in unroll(lo, hi)`: the commands of each iteration, in order. -/
+/-- `for i in unroll(lo, hi)`: the commands of each iteration, in order, joined by the recursor
+(`flatR`, `B2C.mapR`), which the kernel walks faster than `List.flatMap`; `unroll_def` is that form. -/
 def unroll (lo hi : Nat) (body : Nat → List (Cmd X)) : List (Cmd X) :=
-  (List.range' lo (hi - lo)).flatMap body
+  flatR (B2C.mapR body (List.range' lo (hi - lo)))
+
+theorem unroll_def (lo hi : Nat) (body : Nat → List (Cmd X)) :
+    unroll lo hi body = (List.range' lo (hi - lo)).flatMap body := by
+  rw [unroll, flatR_eq, B2C.mapR_eq, List.flatMap_def]
 
 /-! ## Blocks -/
 
@@ -155,7 +161,7 @@ variable {rd : Reader} {ρ : X → E}
   have h : ∀ l : List Nat, Cmd.SatList rd ρ (l.flatMap body) ↔
       ∀ i ∈ l, Cmd.SatList rd ρ (body i) := fun l ↦ by
     induction l <;> simp [Cmd.SatList, Cmd.satList_append, *]
-  rw [unroll, h]
+  rw [unroll_def, h]
   exact ⟨fun H i h1 h2 ↦ H i (List.mem_range'_1.mpr ⟨h1, by omega⟩),
     fun H i hm ↦ by have := List.mem_range'_1.mp hm; exact H i this.1 (by omega)⟩
 

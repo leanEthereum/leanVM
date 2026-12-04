@@ -143,19 +143,32 @@ fn shape(s: &Shape) -> String {
     }
 }
 
-fn func(f: &Func) -> String {
-    func_at(f, 2)
-}
-
-fn func_at(f: &Func, indent: usize) -> String {
-    let pad = " ".repeat(indent + 2);
-    let params = list(f.params.iter().map(|p| {
+fn params(f: &Func) -> String {
+    list(f.params.iter().map(|p| {
         let kind = match p.kind {
             ParamKind::Const => ".const".into(),
             ParamKind::Runtime(s) => format!("(.runtime {})", shape(&s)),
         };
         format!("⟨{}, {kind}⟩", string(&p.name))
-    }));
+    }))
+}
+
+/// A source function as a `data%` literal (`Source.lean`), its fields in `Func`'s order: `data%` reads no
+/// structure instance.
+fn func(f: &Func) -> String {
+    format!(
+        "data% ⟨{}, {}, {},\n    {},\n    {}⟩",
+        string(&f.name),
+        params(f),
+        list(f.return_shapes.iter().map(shape)),
+        block(&f.body, 6),
+        f.inline
+    )
+}
+
+fn func_at(f: &Func, indent: usize) -> String {
+    let pad = " ".repeat(indent + 2);
+    let params = params(f);
     format!(
         "{{ name := {}, params := {params}, returnShapes := {},\n{pad}inline := {},\n{pad}body := {} }}",
         string(&f.name),
@@ -178,7 +191,7 @@ fn render_consts(ast: &Ast, consts: &[(String, String)], kbc: usize) -> String {
          `arr_NAME`. Apart from the source (`Data/Source.lean`), so that what reads only constants does not\nsee the functions' \
          bodies.\n-/\n\nnamespace LeanVM.Guest.Data\n\n@[expose] public section\n\n{PROOF_OPTIONS}/-- The log size of the \
          bytecode the placeholders are computed for. -/\ndef bytecodeLog : Nat := {kbc}\n",
-        generated("")
+        generated("meta import LeanVM.Guest.DataLit")
     )
     .unwrap();
     for (name, value) in consts {
@@ -188,7 +201,7 @@ fn render_consts(ast: &Ast, consts: &[(String, String)], kbc: usize) -> String {
         let items = list(values.iter().map(|v| format!("({}, {})", v.c0, v.c1)));
         writeln!(
             out,
-            "/-- The constant array `{name}`. -/\ndef arr_{name} : List (Nat × Nat) :=\n  {items}\n"
+            "/-- The constant array `{name}`. -/\ndef arr_{name} : List (Nat × Nat) :=\n  data% {items}\n"
         )
         .unwrap();
     }
@@ -206,9 +219,9 @@ fn render(ast: &Ast) -> String {
          /-!\n# The aggregation guest's source\n\n`guests/lean_ethereum.py` as \
          `zkdsl_compiler::parse_with_replacements` returns it with\nthe deployed placeholders \
          (`placeholder_map`, at the bytecode's log size `bytecodeLog`): one definition\nper \
-         function, then the program over them and the constant arrays (`Data/Consts.lean`, with the global\nconstants).\n-/\n\nnamespace LeanVM.Guest.Data\n\n\
+         function (`⟨name, params, returnShapes, body, inline⟩`), then the program over them and the constant arrays (`Data/Consts.lean`, with the global\nconstants).\n-/\n\nnamespace LeanVM.Guest.Data\n\n\
          open LeanVM.Guest.Source\n\n@[expose] public section\n\n{PROOF_OPTIONS}",
-        generated("public import LeanVM.Guest.Source\npublic import LeanVM.Guest.Data.Consts")
+        generated("public import LeanVM.Guest.Source\npublic import LeanVM.Guest.Data.Consts\nmeta import LeanVM.Guest.DataLit")
     )
     .unwrap();
     for f in &ast.funcs {

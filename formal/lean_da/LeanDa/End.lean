@@ -270,6 +270,8 @@ theorem isWeightBound_memPost (crs : Unit) (out : CbOut r (Fin (r * 128) → Cel
     (fun L ↦ isWeightBound_map _ (isWeightBound_query rCalls (.inr (.inr _)))) _).bind fun z ↦
       isWeightBound_memPostR r out z
 
+-- `DuplexP` is read through its equations: unfolding it would run the computation.
+attribute [local irreducible] DuplexP in
 theorem duplex_memPost (crs : Unit) (out : CbOut r (Fin (r * 128) → Cell)) :
     Duplex KState.zero keccakNF (memPost r crs out) [] :=
   duplex_of_duplexP (Q := fun _ _ ↦ True) <|

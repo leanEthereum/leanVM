@@ -19,7 +19,7 @@ public import LeanVM.Guest.Data.NameStrings
 
 Its callers name only this interface: `VbgWords fs`, its callees' words facts at the frame sizes `fs` (the
 radix-four layers' trees, `KL`; its loop's per iteration, `K8`); `vbgMax fs W`, its bound over the depths below
-`32`. `VbgWordsC` proves its completeness within it.
+`32`. `VerifySub/H/KidsB.lean` proves its completeness within it.
 -/
 
 namespace LeanVM.Guest.B1.Tables

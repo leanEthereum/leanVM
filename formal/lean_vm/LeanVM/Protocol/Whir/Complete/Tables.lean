@@ -347,7 +347,7 @@ theorem foldPairs_axpy (s c : E) : ∀ (W T : List E), W.length = T.length →
     simp only [axpy] at ih ⊢
     simp only [List.zipWith_cons_cons, foldPairs]
     rw [ih]
-    congr 1; ring
+    exact List.cons_eq_cons.2 ⟨by ring, rfl⟩
   | _ :: _, [], h => by simp at h
   | [], _ :: _, h => by simp at h
   | _ :: _ :: _, [_], h => by simp at h

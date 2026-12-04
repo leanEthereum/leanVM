@@ -9,11 +9,20 @@
 
 module
 
-public import LeanVM.Guest.EndSound
 public import LeanVM.Guest.Located.ReplayFast
-public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Guest.Located.ReplayUnfolds
 public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Guest.Sound
+public import LeanVM.Guest.B1.Bits.Tables
+public import LeanVM.Guest.B1.VerifySub.Sound
+public import LeanVM.Guest.B1.VerifySub.KnownAll
+public import LeanVM.Guest.VsTabs
+public import LeanVM.Guest.WalkKnownAll
+public import LeanVM.Guest.EndLoc
+public import LeanVM.Guest.Located.Interface
+public import LeanVM.Guest.B1.Main.SoundV
+public import LeanVM.Guest.Binding
+public import LeanVM.Protocol.LeanVMSound
 
 /-!
 # The guest's soundness
@@ -56,8 +65,223 @@ choice (`decoderFlatD_encode`). That it runs no verifier, only the machine
 They rest on B2 (`b2SoundL`: the kernel-checked certificates, `VsDimsKnown`, `VsKnown` and
 the walks' obligations) and B1 (`B1.Main.main_sound_V_of_sub` with
 `VerifySub.verify_sub_sound_w`), with the walks' obligations proved (`endPending_proved`,
-`EndSound.lean`).
+below).
 -/
+
+/-!
+## B2, proved, and the end theorems from B1's statements
+
+* `expTablesSound`: `exponent_tables`' returns are the exponent tables (B1-a's
+  `exponent_tables_holds`).
+* `vsDimsKnown_proved`: `verify_sub`'s `dims_g[g^0]` below `g^34`, an arm `verify_tables`
+  dispatches on (B1-d's `VerifySub.vsDimsKnown0_holds`).
+* `vsKnown_proved`: `verify_sub`'s `kappa_base` entries below `vsKbBound`, the arms
+  `check_opening_terminal` dispatches on (B1-d's `VerifySub.vsKnown_holds`), and the window table
+  it hands `open_stacked` (`vsTabsKnown_proved`, `VsTabs.lean`).
+* `EndPending`, `endPending_proved`: the walks' cut obligations (`WalkKnown`; `walkKnown_proved`,
+  `WalkKnownAll.lean`: whir's `QueriesWalk` and ostack's `oqMainWins_of_queryWinsOk` through the
+  certificates' cells, and the GKR layers' parities); `verify_sub`'s statement is
+  `VerifySub.verify_sub_sound_w`.
+* `b2SoundL_of`, `b2SoundL`: checker K's B2 (`b2_step`, `b2_mainL`), `b2SoundL` from
+  `EndPending`.
+-/
+
+/-!
+## The guest's witness, named
+
+The decoder `decodeWith W` reads, off a memory `L`:
+
+* the IV and the statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's
+  cells `σ = Check.valG L 1 (certOf 1)`: `B1.Main.decIv σ`, `B1.Main.decStmt σ L.read`);
+* the witness `W σ L.read (Located.frameV L)`: `main`'s witness as a function of its valuation, the
+  memory and the frame map of the memory, which gives each call the valuation of its frame, the
+  first frame of the memory at which the callee's code holds on the call's words
+  (`Located.frameOf`). With B1-f's `decWitV σ rd V piOf` for `W`, each signature, matrix, child
+  proof and the batching's hints is read off the frames of the functions that checked them.
+
+`SoundHyps W` gathers what the theorems rest on: B2 (`B2SoundL`, proved from the certificates
+and B1's statements about the core IR, above) and `main`'s soundness with the
+witness `W` over any
+call relation that unfolds along a frame map (`Located.MainSoundV`).
+
+* `guest_knowledge_of`: every valid execution of the guest on a public input decodes to a
+  statement of that input's digest under the decoded IV, and a witness holding it (`NodeRelation`).
+  B2 gives `main`'s body at its frame with every call located (`mainBodyL_of`); the located
+  relation unfolds along the memory's frame map (`Located.unfoldsV_RL`), so B1 applies to it.
+* `decode_binds_of`: a consumer whose own statement `s₀` (its deferred claim of the bytecode's
+  shape) has, under the
+  IV `iv`, the public input's digest learns that the decoded IV and statement are `iv` and
+  `s₀`, or holds an explicit Keccak-256 collision (`collisionCandidates`).
+* `aggregate_knowledge_of`, `aggregate_sound_outer_of : MemoryAggregateSound (decodeWith W)`:
+  composed with knowledge soundness in the random-permutation model, in `LeanVM/Guest/EndRpm.lean`.
+
+**With B1's witnesses** (`decodeV piOf`): `W σ rd V = B1.Main.decWitV σ rd V piOf`, `main`'s
+witness with each callee's read off the frame map (B1-f), the child proof by `piOf` (B1-d). Then
+`main`'s soundness is B1-f's `main_sound_V_of_sub`, from `verify_sub`'s statement with its proof
+named (`B1.Main.SubSoundW bytecode piOf`), and the theorems rest on `B2SoundL` and
+`SubSoundW bytecode piOf` alone (`soundHyps_of_sub`, `guest_knowledge_V`, `decode_binds_V`; and
+`aggregate_sound_outer_V` in `EndRpm.lean`).
+-/
+
+namespace LeanVM.Node
+
+open LeanVM.Parameters LeanVM.Semantics
+
+@[expose] public section
+
+/-- **A decoder of memories**: from a memory, an IV, a statement and a witness. The statement's
+decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Statement/LeanVmGuest.lean`); this is
+the proofs' form, which `Ram/End/Decoder.lean` relates to it. -/
+abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → Decoding
+
+/-- **Knowledge soundness of the guest program, for a decoder of memories**: from the memory of
+every valid execution of the guest program on a public input, `decode` reads an IV, the node statement the
+input commits to under that IV, and a witness proving it (`ExplainsPublicInput`). -/
+def MemoryGuestKnowledge (decode : MemoryDecoder) : Prop :=
+  ∀ input (t : Execution Guest.guestProgram), ValidExecution Guest.guestProgram input t →
+    ExplainsPublicInput input (decode t.memory)
+
+end
+
+end LeanVM.Node
+
+namespace LeanVM.Guest.End
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Check LeanVM.Node
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1 LeanVM.Guest.B1.Digest
+open LeanVM.Guest.Binding
+open scoped ENNReal
+
+@[expose] public section
+
+/-- **The guest's decoder, for `main`'s witness function `W`**: the IV and the statement
+`main`'s frame holds, and the witness `W` reads off `main`'s valuation, the memory and the
+memory's frame map. -/
+noncomputable def decodeWith (W : Val → Reader → FrameMap → NodeWitness) : MemoryDecoder :=
+  fun {_} L ↦
+  let σ := valG L 1 (certOf 1)
+  ⟨B1.Main.decIv σ, B1.Main.decStmt σ L.read, W σ L.read (Located.frameV L)⟩
+
+/-- **What the guest's soundness rests on**, for `main`'s witness function `W`: B2, and `main`'s
+soundness over any call relation that unfolds along a
+frame map. -/
+structure SoundHyps (W : Val → Reader → FrameMap → NodeWitness) : Prop where
+  /-- B2 (`b2_step`, `b2_mainL`; `b2SoundL_of`). -/
+  b2 : B2SoundL
+  /-- `main`'s soundness with the witness `W` (B1-f, B1-d, B1-b). -/
+  main : Located.MainSoundV bytecode W
+
+variable {W : Val → Reader → FrameMap → NodeWitness}
+
+/-- **Soundness of the deployed guest, its witness named**: every valid execution of the guest on
+a public input decodes, from its memory, to a statement of the input's digest under the decoded
+IV and a witness holding it. -/
+theorem guest_knowledge_of (h : SoundHyps W) : MemoryGuestKnowledge (decodeWith W) := by
+  intro input t hv
+  obtain ⟨hb, h0, h1⟩ := mainBodyL_of h.b2 hv
+  have hm : MemOk t.memory.read :=
+    ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
+  exact h.main bytecode_length t.memory.read hm _ _ (Located.unfoldsV_RL t.memory)
+    (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
+
+/-- **What a consumer learns**: a valid execution of the guest on the digest of its statement
+`s₀` under the IV `iv` (`s₀`'s deferred claim of the bytecode's shape: `bytecode`'s `23`
+coordinates, which the outer verifier's check that it holds implies) decodes to
+`iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
+candidates. -/
+theorem decode_binds_of (h : SoundHyps W) {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
+    (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
+    ((decodeWith W t.memory).iv = iv ∧ (decodeWith W t.memory).statement = s₀) ∨
+      ∃ p ∈ collisionCandidates (decodeWith W t.memory).iv
+        (decodeWith W t.memory).statement iv s₀, Collides p.1 p.2 := by
+  obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
+  exact decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
+
+/-- **Soundness, the existential form**: a valid execution of the guest on `input` gives an IV
+and a statement of the input's digest of the guest's shape that a witness holds (`NodeRelation`). -/
+theorem guest_sound_of (h : SoundHyps W) (input : PublicInput) (t : Execution guestProgram)
+    (hv : ValidExecution guestProgram input t) :
+    ∃ iv s, statementDigest iv s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
+      ∃ w, NodeRelation bytecode iv s w := by
+  obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
+  exact ⟨_, _, hd, hrel.hasBytecodeShape, _, hrel⟩
+
+/-! ## With B1's witnesses -/
+
+/-- **The guest's decoder, for the child proof `piOf`**: the IV and the statement off `main`'s
+frame, the witness `B1.Main.decWitV` off `main`'s valuation, the memory and the memory's frame
+map. -/
+noncomputable def decodeV (piOf : Reader → Val → FrameMap → Protocol.Compile.Proof) :
+    MemoryDecoder :=
+  decodeWith fun σ rd V ↦ B1.Main.decWitV σ rd V piOf
+
+/-- **What the theorems rest on, with B1's witnesses**: B2, and `verify_sub`'s statement with its
+proof named by `piOf`. -/
+theorem soundHyps_of_sub {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
+    (hv : B1.Main.SubSoundW bytecode piOf) :
+    SoundHyps fun σ rd V ↦ B1.Main.decWitV σ rd V piOf :=
+  ⟨hb2, B1.Main.main_sound_V_of_sub hv⟩
+
+/-- **Soundness of the deployed guest, its witness named**, from B2 and `verify_sub`'s statement. -/
+theorem guest_knowledge_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
+    (hv : B1.Main.SubSoundW bytecode piOf) : MemoryGuestKnowledge (decodeV piOf) :=
+  guest_knowledge_of (soundHyps_of_sub hb2 hv)
+
+/-- **What a consumer learns**, from B2 and `verify_sub`'s statement. -/
+theorem decode_binds_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
+    (hv : B1.Main.SubSoundW bytecode piOf) {input : PublicInput} {t : Execution guestProgram}
+    (hvt : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
+    (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
+    ((decodeV piOf t.memory).iv = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
+      ∃ p ∈ collisionCandidates (decodeV piOf t.memory).iv
+        (decodeV piOf t.memory).statement iv s₀, Collides p.1 p.2 :=
+  decode_binds_of (soundHyps_of_sub hb2 hv) hvt hs₀ hpub
+
+end
+end LeanVM.Guest.End
+
+namespace LeanVM.Guest.End
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+
+@[expose] public section
+
+/-- **`exponent_tables`' relation is the exponent tables** (B1-a's `exponent_tables_holds`). -/
+theorem expTablesSound : ExpTablesSound := fun rd q h ↦
+  (exponent_tables_holds rd [] [q]).mp h
+
+/-- **`verify_sub`'s `kappa_base`** below `vsKbBound` (B1-d's `VerifySub.vsKnown_holds`;
+`coreOf (fn_idx% «verify_sub»)` is `fn% «verify_sub»`), and its window table at `tabs`. -/
+theorem vsKnown_proved : VsKnown :=
+  ⟨fun L h16 h32 σ hexp h ↦ VerifySub.vsKnown_holds L h16 h32 σ hexp h, vsTabsKnown_proved⟩
+
+/-- **`verify_sub`'s `dims_g[g^0]`** below `g^34`, an arm `verify_tables` dispatches on (B1-d's
+`VerifySub.vsDimsKnown0_holds`). -/
+theorem vsDimsKnown_proved : VsDimsKnown := fun L h16 h32 σ h ↦
+  VerifySub.vsDimsKnown0_holds L h16 h32 σ h
+
+/-- **The walks' cut obligations**, what B2 takes beyond `verify_sub`'s. -/
+structure EndPending : Prop where
+  /-- The walks' cut obligations. -/
+  walk : WalkKnown
+
+/-- **The walks' cut obligations hold** (`walkKnown_proved`). -/
+theorem endPending_proved : EndPending := ⟨walkKnown_proved⟩
+
+/-- **B2, proved**, given `verify_sub`'s `dims_g` and `kappa_base` bounds and the walks'
+obligations. -/
+theorem b2SoundL_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown) : B2SoundL :=
+  ⟨b2_step fun _ h2 hj ↦ cutsKnown_of hvd hvs hwalk h2 hj, b2_mainL expTablesSound⟩
+
+/-- **B2, proved**, given `verify_sub`'s obligations. -/
+theorem b2SoundL (h : EndPending) : B2SoundL := b2SoundL_of vsDimsKnown_proved vsKnown_proved h.walk
+
+variable {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
+
+end
+end LeanVM.Guest.End
 
 namespace LeanVM.Guest.End
 

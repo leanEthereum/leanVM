@@ -362,7 +362,7 @@ theorem osResidual_complete {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls l
       have ch : hp.1.filterMap callVs = [] := osMatP_calls _ _ _ _ _
       have cf : fp.1.filterMap callVs = [] := osMatP_calls _ _ _ _ _
       simp only [List.filterMap_cons, List.filterMap_append, cb, ch, cf, List.filterMap_nil, callVs, osLd, osMul,
-        osAdd, List.nil_append, List.append_nil, List.cons_append]
+        osAdd, List.nil_append, List.cons_append]
     · show [([V.n k, V.n bp.2.1, V.n hp.2.1, V.n j, V.n (rt.getD 2 0), V.n (rt.getD 3 0)] ++
         osRun (j + 1) 2).map σ', [σ' (.n (j + 3)), σ' (.n (j + 4))],
         ([V.n k, V.n fp.2.1, V.n tch, V.n l, V.n (j + 4), V.n (rt.getD 2 0), V.n (rt.getD 3 0)] ++

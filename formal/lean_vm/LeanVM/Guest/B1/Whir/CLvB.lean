@@ -331,7 +331,7 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
       [.dispatch (.n osRate) ((c.lvAt lvl).map (osQueriesName c lvl))
         ([li.2.1, li.2.2.1, cf.2.1, hp.2.1, st.lp, st.lw].map V.n) (osRun g 4)] ⧺
       [osLd g osRoots (2 * lvl), osLd (g + 1) osRoots (2 * lvl + 1)] := by
-    rw [List.append_assoc (li.1 ++ cf.1 ++ hp.1)]; rfl
+    simp only [List.append_assoc]; rfl
   have eq1 : (osQCallOf c lvl lv st).1 = [li.2.1, li.2.2.1, cf.2.1, hp.2.1, st.lp, st.lw].map V.n := rfl
   have eq2 : (osQCallOf c lvl lv st).2 = osRun g 4 := rfl
   rw [ek, el, eq1, eq2, eb, elp]

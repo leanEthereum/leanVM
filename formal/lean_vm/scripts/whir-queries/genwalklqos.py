@@ -1,7 +1,7 @@
-"""Write `Guest/WalkLq{0..3}.lean`, `WalkLqOk{0..3}.lean` (`level_queries`' specializations) and
-`Guest/WalkOs{0..3}.lean`, `WalkOsOk{0..3}.lean` (`open_stacked`'s arms) from the core IR: each function's
-cut obligations `walk_{j}` and the kernel check they rest on, function `j` being core function `j - 1`,
-in core order over four modules a family."""
+"""Write `Guest/WalkLqAll.lean`, `WalkLqOk{0..3}.lean` (`level_queries`' specializations) and
+`Guest/WalkOsAll.lean`, `WalkOsOk{0..3}.lean` (`open_stacked`'s arms) from the core IR: each function's
+cut obligations `walk_{j}`, one module a family, and the kernel checks they rest on, function `j` being core
+function `j - 1`, in core order over four modules a family."""
 import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
@@ -67,6 +67,7 @@ def os_witness(i):
     return out
 
 
+lq = []
 for k, part in enumerate(family('level_queries__L')):
     write('WalkLqOk%d' % k,
           "The certificates of `level_queries`' specializations hand on, at their call of\n"
@@ -74,14 +75,16 @@ for k, part in enumerate(family('level_queries__L')):
           'public import LeanVM.Guest.WalkKnownDefs',
           ['/-- `%s`. -/\ntheorem lqOk_%d : lqOk (certOf %d) %d %d %d %d %d = true := by decide +kernel\n'
            % ((n, i + 1, i + 1) + lq_args(n)) for i, n in part])
-    write('WalkLq%d' % k,
-          "The cut obligations (`CutsKnown`) of `level_queries`' specializations (`lq_cutsKnown`,\n"
-          "  `WalkLqOk%d.lean`'s checks)." % k,
-          'public import LeanVM.Guest.WalkLq\npublic import LeanVM.Guest.WalkLqOk%d' % k,
-          ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d :=\n'
+    lq += ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d :=\n'
            '  lq_cutsKnown (by decide) (by decide) (by decide) (by decide) (by decide) lqOk_%d\n'
-           % (n, i + 1, i + 1, i + 1) for i, n in part])
+           % (n, i + 1, i + 1, i + 1) for i, n in part]
+write('WalkLqAll',
+      "The cut obligations (`CutsKnown`) of `level_queries`' specializations (`lq_cutsKnown`,\n"
+      "  `WalkLqOk{0..3}.lean`'s checks).",
+      '\n'.join(['public import LeanVM.Guest.WalkLq'] + ['public import LeanVM.Guest.WalkLqOk%d' % k for k in range(4)]),
+      lq)
 
+os_ = []
 for k, part in enumerate(family('open_stacked__L')):
     names = ', '.join('`%s`' % n for _, n in part)
     write('WalkOsOk%d' % k,
@@ -92,8 +95,9 @@ for k, part in enumerate(family('open_stacked__L')):
           ['set_option maxRecDepth 100000 in\n/-- `%s`. -/\ntheorem osOk_%d : osOk %d [%s] = true := by decide +kernel\n'
            % (n, i + 1, i + 1, ', '.join('(%d, %d, %d, [%s])' % (a, b, c, ', '.join(map(str, d)))
                                          for a, b, c, d in os_witness(i))) for i, n in part])
-    write('WalkOs%d' % k,
-          "The cut obligations (`CutsKnown`) of %s\n  (`os_cutsKnown`, `WalkOsOk%d.lean`'s checks)." % (names, k),
-          'public import LeanVM.Guest.WalkOs\npublic import LeanVM.Guest.WalkOsOk%d' % k,
-          ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := os_cutsKnown osOk_%d\n' % (n, i + 1, i + 1, i + 1)
-           for i, n in part])
+    os_ += ['/-- `%s`. -/\ntheorem walk_%d : CutsKnown %d := os_cutsKnown osOk_%d\n' % (n, i + 1, i + 1, i + 1)
+            for i, n in part]
+write('WalkOsAll',
+      "The cut obligations (`CutsKnown`) of `open_stacked`'s arms\n  (`os_cutsKnown`, `WalkOsOk{0..3}.lean`'s checks).",
+      '\n'.join(['public import LeanVM.Guest.WalkOs'] + ['public import LeanVM.Guest.WalkOsOk%d' % k for k in range(4)]),
+      os_)

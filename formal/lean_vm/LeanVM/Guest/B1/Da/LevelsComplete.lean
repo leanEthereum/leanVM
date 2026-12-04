@@ -12,9 +12,10 @@ public import LeanVM.Guest.B1.Da.LevelsCChk1
 public import LeanVM.Guest.B1.Da.LevelsSound
 public import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.ListsComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_levels__L»
+public import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.B1.Digest.Steps
 
 /-!
 # `da_levels`, completely
@@ -28,6 +29,36 @@ import LeanVM.Guest.Data.ValNames.«da_levels__L»
   (`guard_complete`), its returns the root's cells;
 * `da_levels_complete : da_levels_complete_Spec`.
 -/
+
+/-!
+# A list digest's loads
+
+* `good_load_of_any`: a load among an evaluated block's atoms holds where the block's checks do.
+-/
+
+namespace LeanVM.Guest.B1.Digest
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd
+
+@[expose] public section
+
+variable {rd : Reader}
+
+theorem good_load_of_any {S : List Atom} {w : ℕ → E} {σ : Val} {atoms : List Atom} {x p : V}
+    {o : ℕ} (hS : S = []) (hg : ∀ a ∈ atoms, Good rd S w σ a) (h : atoms.any (isLoadAt x p o) = true) :
+    σ x = rdAt rd (σ p) o := by
+  obtain ⟨a, ha, hp⟩ := List.any_eq_true.mp h
+  cases a <;> simp only [isLoadAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq,
+    beq_iff_eq] at hp
+  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hp
+  rcases (hg _ ha : Good rd S w σ (.load _ _ _)) with h | h
+  · rw [hS] at h; exact absurd h (by simp)
+  · exact h
+
+end
+end LeanVM.Guest.B1.Digest
 
 namespace LeanVM.Guest.B1.Da
 

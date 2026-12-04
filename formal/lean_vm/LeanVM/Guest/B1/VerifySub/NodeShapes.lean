@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Common.PopsSeg
 public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.B1.Place.NoWitBits
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.ValRef
@@ -18,6 +17,7 @@ import LeanVM.Guest.Data.ValNames.«certify_placement»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Place.ArmMuteDef
 
 /-!
 # The bodies' shapes
@@ -30,6 +30,48 @@ are read), each subtree's function checked once. `stmtAt l a s`: statement `a` o
 * `certify_placement` (`cpShape_ok`): the group order's hint at `135`;
 * `verify_tables` (`vtShape_ok`): the block group order's hint at `17`, `zc_tau_max`'s at `2286`.
 -/
+
+/-!
+# Blocks with no witness hint, by a bit set
+
+`noWitBlock j l` checks each callee `g` of the block `l` by `noWitJ` over `g`'s subtree, again at every call
+site and at every depth a shared function is reached. `nwBits L` is the pass of `nwLocR` over the post-order of
+the roots `L` (`Arm.postOrder`, `Arm.goodStep`): every function under `L` is checked once, and each collected
+one passes `noWitJ` (`nwBits_sound`, by `Arm.goodFold`). `noWitBlockG j G l` reads the callees in the bit set
+`G`; `noWitBlockG_mute`: with `G = nwBits L`, the block is mute in `noWitS`, as `noWitBlock_mute` gives.
+-/
+
+namespace LeanVM.Guest.B1.Arm
+
+open LeanVM.Guest.Core LeanVM.Guest.Memory
+
+@[expose] public section
+
+/-- The functions under the roots `L` with no witness hint in their subtrees, a bit set. -/
+noncomputable def nwBits (L : List ℕ) : ℕ := (postOrder L).foldl (goodStep nwLocR) 0
+
+theorem nwBits_sound {L : List ℕ} {k : ℕ} (h : (nwBits L).testBit k = true) : ∃ d, noWitJ d k = true :=
+  ⟨_, goodFold (J := noWitJ) (fun _ ↦ rfl) (fun d j ↦ by rw [noWitJ_succ, nwLocR_eq]) _ (d := 0)
+    (by simp) k h⟩
+
+/-- `noWitBlock j l`, the callees read in the bit set `G`. -/
+noncomputable def noWitBlockG (j G : ℕ) (l : List Stmt) : Bool :=
+  noWitLR l && calleeOkLR (fun g ↦ match calleeIdx j g with | some k => G.testBit k | none => false) l
+
+/-- **A block passing `noWitBlockG` on `nwBits L` is mute.** -/
+theorem noWitBlockG_mute {j : ℕ} {L : List ℕ} {l : List Stmt} (h : noWitBlockG j (nwBits L) l = true) :
+    Stmt.muteList noWitS l = true := by
+  simp only [noWitBlockG, noWitLR_eq, calleeOkLR_eq, Bool.and_eq_true, List.all_eq_true] at h
+  refine Stmt.muteList_of_noWit l h.1 fun g hg ↦ ?_
+  have hk := h.2 g hg
+  split at hk
+  · rename_i k hk'
+    obtain ⟨d, hd⟩ := nwBits_sound hk
+    exact noWitS_iff.mpr ⟨d, k, calleeIdx_spec hk', hd⟩
+  · cases hk
+
+end
+end LeanVM.Guest.B1.Arm
 
 namespace LeanVM.Guest.B1.VerifySub
 

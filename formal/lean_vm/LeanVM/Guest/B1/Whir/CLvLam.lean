@@ -158,7 +158,7 @@ theorem osLam_complete {st : OsSt} (σ : Val) (hsf : st.Sf) (hok : ∀ C rd, HM 
   · have hcalls : (osLam st).1.filterMap callVs = [[.n j, .n (j + 14)]] := by
       unfold osLam
       dsimp only
-      simp only [calls_append, osPad_calls, List.append_nil]
+      simp only [calls_append, osPad_calls]
       rw [calls_of_isAtom (st.fs.zipIdx.map fun (f, i) ↦ osCp (k + i) f) (by simp [osCp, Stmt.isAtom])]
       rfl
     rw [cvOf_of_calls hcalls]

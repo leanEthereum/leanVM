@@ -193,7 +193,7 @@ def render():
                 rest = '(%s.drop %d)' % (rest, n)
             t.append('/-- Every family\'s check, the walk\'s windows covering the body, the other checks. -/\n'
                      'theorem down_%d_w%d : RangeOk (fun j fn ↦ %s.isEmpty && downRest downT fn %s) %d 1 := by\n'
-                     '  unfold RangeOk; decide +kernel\n\n' % (a, len(ns), rest, hints, a))
+                     '  unfold RangeOk; simp only [← downRestK_eq]; decide +kernel\n\n' % (a, len(ns), rest, hints, a))
             join = 'down_%d_w%d' % (a, len(ns))
             for i in reversed(range(len(ns))):
                 join = '(RangeOk.and down_%d_w%d %s)' % (a, i, join)

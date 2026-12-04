@@ -99,7 +99,7 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
   obtain ⟨h0, h1, h2, h3, h4⟩ := hcap
   unfold osRoundCore at hok
   simp only [allOk_append] at hok
-  obtain ⟨⟨⟨hrd, hka⟩, hg⟩, hkc⟩ := hok
+  obtain ⟨hrd, hka, hg, hkc⟩ := hok
   simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
     List.cons_append, List.flatten_cons, List.flatten_nil, List.append_nil, allOk_cons, allOk_nil,
     and_true, stmtOk_atom, holds_load, holds_copy, holds_const, osLd, osCp, osCst] at hrd

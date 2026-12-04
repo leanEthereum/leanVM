@@ -127,7 +127,7 @@ theorem osCommit_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
       CommitOut rd σ lvl lv st (osCommit c lvl lv st).2 x0 x1 high n1 y0 nn := by
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   unfold osCommit at hok ⊢
-  simp only [allOk_append, and_assoc] at hok
+  simp only [allOk_append] at hok
   obtain ⟨-, hcu, hmsg, hgi, hld, ho0, hspf', hcp, hn, hpd, hlast⟩ := hok
   set s0 : OsSt := { st with k := st.k + 2 } with hs0
   set r := (osCurS s0).2.2.k with hr

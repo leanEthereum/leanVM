@@ -382,7 +382,7 @@ theorem polyEval_foldl_pairs (x : E) : ∀ (L : List (Array E × Array E)) (acc 
     refine ⟨h1, ?_⟩
     rw [h2, polyEval_addCoeffs, List.length_cons,
       Finset.sum_range_succ', add_assoc]
-    congr 1
+    refine congrArg (polyEval acc x + ·) ?_
     rw [add_comm]
     rfl
 
@@ -400,8 +400,7 @@ theorem polyEval_openRound {sc : E} {m n : ℕ} {F G : ℕ → List E → E}
   rw [openRound, polyEval_scaleCoeffs, hsc,
     (polyEval_foldl_pairs x st.pairs (List.replicate 3 0) (by simp)).2, polyEval_replicate_zero,
     zero_add, hm]
-  congr 1
-  refine Finset.sum_congr rfl fun z hzm ↦ ?_
+  refine congrArg (sc * ·) (Finset.sum_congr rfl fun z hzm ↦ ?_)
   obtain ⟨h1, h2⟩ := hz z (Finset.mem_range.1 hzm)
   have hsz : (st.pairs.getD z (#[], #[])).1.size / 2 = 2 ^ (n - (pre.length + 1)) := by
     rw [h1.2.1, show n - pre.length = n - (pre.length + 1) + 1 by omega, pow_succ]; omega

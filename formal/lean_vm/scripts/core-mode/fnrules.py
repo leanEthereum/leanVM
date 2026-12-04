@@ -151,7 +151,7 @@ def param(f, p):
     runtime scalar."""
     if not _PARAMS:
         t = open(SOURCE, encoding='utf-8').read()
-        for name, ps in re.findall(r'def fn_(\w+) : Func :=\s*\{ name := "[^"]*", params := \[(.*?)\], returnShapes', t, re.S):
+        for name, ps in re.findall(r'def fn_(\w+) : Func :=\s*data% ⟨"[^"]*", \[(.*?)\], \[', t, re.S):
             _PARAMS[name] = re.findall(r'⟨"([^"]+)", \(([^)]*)\)⟩', ps)
     ps = _PARAMS[f]
     for i, (n, kind) in enumerate(ps):
@@ -177,7 +177,7 @@ def guest_const(name):
 def guest_arr(name):
     """The guest's constant array `name` of numbers (`Data.arr_NAME`)."""
     t = open(CONSTS, encoding='utf-8').read()
-    body = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*\[(.*?)\]' % name, t, re.S).group(1)
+    body = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*data%% \[(.*?)\]' % name, t, re.S).group(1)
     return [int(a) for a, _ in re.findall(r'\((\d+), (\d+)\)', body)]
 
 

@@ -392,6 +392,15 @@ def res_count(k, po):
 
 
 DK = '(by decide +kernel)'
+# the route's checks the kernel decides on their copies (`CoreMode/FrameFast.lean`'s `kernel_copy`)
+KC_ROOTS = ('codeOkK', 'callsBK', 'callsBLK', 'ownOk', 'retVOk', 'bodyCoreK', 'shapeRestK', 'nzrOkK', 'faRetK',
+            'loopCodeK')
+
+
+def dk(stmt):
+    """`DK` for a statement, its route checks rewritten to their copies first (`kc_eq`)."""
+    rs = [r for r in KC_ROOTS if re.search(r'CoreMode\.%s(?![\w\'])' % r, stmt)]
+    return f'(by rw [{", ".join(f"← CoreMode.{r}.kc_eq" for r in rs)}]; decide +kernel)' if rs else DK
 # a number equal to, or a bound of, the code's length: its chunks' lengths summed by the recursor (`CoreMode/LenFlat.lean`)
 LEN = '(CoreMode.eq_lenFlat (by decide +kernel))'
 LEN_LE = '(CoreMode.le_lenFlat (by decide +kernel))'
@@ -455,6 +464,8 @@ def thm(k, name, stmt, prf=DK):
     instance a field a line (`inst`)."""
     if '\n  { ' in prf:
         prf = inst(prf)
+    if prf == DK:
+        prf = dk(stmt)
     return f'theorem Fn.«{k}».{name} : {stmt} := {prf}\n'
 
 
@@ -479,7 +490,7 @@ def merged(k, parts, name='core_all'):
             if c in first:
                 out += thm(k, nm, f'{st} = true', w % first[c])
             elif c == st or sum(1 for p in parts if p[2] == c) == 1:
-                out += thm(k, nm, f'{st} = true', w % DK)
+                out += thm(k, nm, f'{st} = true', w % dk(c))
                 first[c] = nm if c == st else None
             else:
                 out += thm(k, nm + 'K', f'{c} = true') + thm(k, nm, f'{st} = true', w % (nm + 'K'))
@@ -507,15 +518,18 @@ def code_checks(k):
     `core_body`); `shapeOk` from the body's, the code's and the rest's (`shapeOk_of`). The text, the parts and
     `core_shape`'s proof by name (`inline`)."""
     ck = CODE_K.format('true')
-    parts = [('core_body', 'CoreMode.bodyCore cfun.fn.body'), ('core_rest', 'CoreMode.shapeRest cfun'),
+    # the body's shape and the rest by the recursors (`bodyCoreK`, `shapeRestK`)
+    parts = [('core_body', 'CoreMode.bodyCore cfun.fn.body', 'CoreMode.bodyCoreK cfun.fn.body', 'CoreMode.bodyCore_of_K %s'),
+             ('core_rest', 'CoreMode.shapeRest cfun', 'CoreMode.shapeRestK cfun', 'CoreMode.shapeRest_of_K %s'),
              ('core_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
              ('core_calls', 'code.chunks.flatten.all (CoreMode.jumpCallOk cfun)', ck, CODE_SPEC + '.2.1 rfl'),
              ('core_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2')]
     shape = 'CoreMode.shapeOk_of core_body core_tgt core_rest'
     if k not in BIG and not long_body(k):
         return '', parts, {'core_shape': shape}
-    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true') +
-           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true') + thm(k, 'core_code', f'{ck} = true') +
+    out = (thm(k, 'core_body', 'CoreMode.bodyCore cfun.fn.body = true', f"CoreMode.bodyCore_of_K {dk('CoreMode.bodyCoreK')}") +
+           thm(k, 'core_rest', 'CoreMode.shapeRest cfun = true', f"CoreMode.shapeRest_of_K {dk('CoreMode.shapeRestK')}") +
+           thm(k, 'core_code', f'{ck} = true') +
            ''.join(thm(k, nm, f'{st} = true', w % 'core_code') for nm, st, _, w in parts[2:]))
     return out + thm(k, 'core_shape', 'CoreMode.shapeOk cfun code.chunks.flatten = true', shape), [], {}
 
@@ -564,12 +578,15 @@ def sig_check(k, split):
     return out, []
 
 
+# the residual divisors' check: none, else one walk of the code's chunks (`CoreMode.nzrOkK`)
+NZR_K = 'CoreMode.trieNil cfun.frame.nzr || CoreMode.nzrOkK cfun funC.res code.chunks'
+
 # the frame run cells at the returns (`CoreOk.faret`): one walk of the code (`CoreMode.faRetK`)
 FARET = ('core_faret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.faRetK cfun code.chunks',
          'CoreMode.faRetOk_of_K %s')
 
 
-# set by `checks`: each function's proof of `bodyCore` (`core_body`), by name in its namespace
+# set by `checks`: each function's proof of `bodyCore` (`core_body`), qualified
 BODY = {}
 
 
@@ -580,10 +597,10 @@ def checks(k, j, frame, heap, split=False, pre=()):
     code, codep, shape = code_checks(k)
     nzr = 'CoreMode.nzrOk cfun funC.res code.chunks.flatten'
     parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep,
-             # its residual divisors' absence first (`nzrOk_of_or`), else their walk over the code
-             ('core_nzrc', nzr, f'CoreMode.trieNil cfun.frame.nzr || {nzr}', 'CoreMode.nzrOk_of_or %s'), FARET]
+             # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_orK`)
+             ('core_nzrc', nzr, NZR_K, 'CoreMode.nzrOk_of_orK %s'), FARET]
     m, refs = merged(k, parts)
-    BODY[k] = refs.get('core_body', 'core_body')
+    BODY[k] = re.sub(r'\bcore_all\b', f'Fn.«{k}».core_all', refs.get('core_body', f'Fn.«{k}».core_body'))
     return (m + sig + code +
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
@@ -662,7 +679,8 @@ def cfun_lc(k, j, frame):
         return ('', thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) +
                 thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
                     'cfun.gl = true') +
-                thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true') + LONG[k][3] + loop_long(k, j, frame))
+                thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true',
+                    f"CoreMode.loopCodeC_of_K {dk('CoreMode.loopCodeK')}") + LONG[k][3] + loop_long(k, j, frame))
     # the checks the frame interface reads, by field: a `big` helper's in place (each its own evaluation), else in
     # `merged`'s one
     ck = CODE_K.format('false')
@@ -670,20 +688,25 @@ def cfun_lc(k, j, frame):
               ('tgt', 'loop_tgt', 'CoreMode.tgtOk cfun code.chunks.flatten', ck, CODE_SPEC + '.1'),
               ('jtd', 'loop_jtd', 'CoreMode.jtdOk cfun envC code.chunks.flatten', ck, CODE_SPEC + '.2.2'),
               ('calls', 'loop_calls', 'CoreMode.callsBL cfun', 'CoreMode.callsBLK cfun', 'CoreMode.callsBL_of_K %s'),
-              ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk'),
+              ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk', 'CoreMode.allTopK cfun.fn.body',
+               'CoreMode.allTop_of_K %s'),
               ('rdFree', 'loop_rd', '(CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body || CoreMode.noPtrL cfun)'),
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
               ('nofa', 'loop_nofa', 'CoreMode.noFA cfun.fn.body'),
               ('gtail', 'loop_gtail', 'CoreMode.tailG cfun'),
-              ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten')]
+              # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_orK`)
+              ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten', f'({NZR_K})',
+               'CoreMode.nzrOk_of_orK %s')]
     inplace = k in BIG
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl'),
-             ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
+             # the code by one walk of its chunks (`CoreMode.loopCodeK`)
+             ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten', 'CoreMode.loopCodeK cfun code.chunks',
+              'CoreMode.loopCodeC_of_K %s'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
     if not inplace:
         parts += [tuple(f[1:]) for f in fields]
     # an in-place check read back through its walk's lemma states what it evaluates (`show`); the code's walk, which
     # two fields read, once (`loop_codeK`)
-    fld = {f[0]: ((DK if len(f) == 3 else f[4] % ('loop_codeK' if f[3] == ck else f'(show {f[3]} = true from {DK})'))
+    fld = {f[0]: ((DK if len(f) == 3 else f[4] % ('loop_codeK' if f[3] == ck else f'(show {f[3]} = true from {dk(f[3])})'))
                   if inplace else f[1]) for f in fields}
     codek = thm(k, 'loop_codeK', f'{ck} = true') if inplace else ''
     m, refs = merged(k, parts, 'loop_all')
@@ -894,7 +917,8 @@ def long_loop(k, j, hp, frame_mod, gl):
             f'(CoreMode.selGo {j} {fn}.params {fn}.body [] {fn}.body || CoreMode.loopBC {fn}) = true :=\n'
             f'  CoreMode.honB_long (j := {j}) (fn := {fn}) (cs := {lst(str(b) for b in rb[1:])}) '
             f'(ss := {lst(str(b) for b in sb[1:])})\n  {chain(rws, FIN)}\n  {chain(sws, FIN)} {DK}\n'
-            f'theorem hon{j}_rest : CoreMode.honRest {j} {fn} = true := by decide +kernel\n')
+            f'theorem hon{j}_rest : CoreMode.honRest {j} {fn} = true :=\n'
+            f'  CoreMode.honRest_of_C (C := Fn.«{k}».cert) Fn.«{k}».tie.2.2.1 {cl} {DK}\n')
     return files, cimps, rimps, thms, hons
 
 
@@ -1112,7 +1136,7 @@ def main(check=False):
                 imps.add(genfiles.pack_module('CoreMode.GenOk', po[k][0]))
             if R[k].get('kind') == 'lc':
                 imps.add(genfiles.pack_module('CoreMode.GenDataLC', po[k][0]))
-                imps.add('LeanVM.Guest.CoreMode.CoreLoopC')
+                imps |= {'LeanVM.Guest.CoreMode.CoreLoopC', 'LeanVM.Guest.CoreMode.NzrNil'}
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
                 if k not in heaploc.HEAPC:
                     pimps |= {HL[k][0], 'LeanVM.Guest.CoreMode.HeapLocLoop'}
@@ -1223,8 +1247,6 @@ def main(check=False):
                          ('ret', f'(Bridge.stmtsOf {fn}.body).all (CoreMode.retCellB {x})', 'its returned values\' cells'),
                          ('sel', f'(CoreMode.selGo {x} {fn}.params {fn}.body [] {fn}.body || CoreMode.loopBC {fn})', 'its `match`es\' selectors'),
                          ('rest', f'CoreMode.honRest {x} {fn}', 'the rest of its frame')]
-                # a pass over the body's statements by the recursor (`StmtWalk.lean`), not over their list
-                walk = 'rw [← CoreMode.stmtsAll_eq]; decide +kernel'
                 # the cells read from a lane vector checked against the certificate's (`CoreMode.lanesEq`), at the data
                 # the glue states (`CoreMode.FnV.of_tie`): once (`hon<i>_L`), or in each check where the pack's checks are
                 # cut into windows built side by side (`route_leaf`)
@@ -1236,11 +1258,15 @@ def main(check=False):
                                 f'theorem hon{i}_L : Packed.lanesEq Bridge.cellBits Fn.«{k}».cert.locs hon{i}_cells = true := '
                                 'by decide +kernel\n')
                     lanes = f'(L := hon{i}_cells)\n    (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) hon{i}_L'
-                prf = {'ptr': f'CoreMode.all_ptrCellB_of_P {lanes} (by {walk})',
+                # the pointers' and returned values' cells in one walk (`CoreMode.all_cellB_of_PR`)
+                hons.append(f'theorem hon{i}_pr : (Bridge.stmtsOf {fn}.body).all (CoreMode.ptrCellB {x}) = true ∧ '
+                            f'(Bridge.stmtsOf {fn}.body).all (CoreMode.retCellB {x}) = true :=\n'
+                            f'  CoreMode.all_cellB_of_PR {lanes} (by decide +kernel)\n')
+                prf = {'ptr': f'hon{i}_pr.1',
                        # its body's statements, checked with its route's (`core_body`) where both are in this module
                        **({'body': f'Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».core_body)'}
                           if R[k].get('kind') != 'lc' and os.path.join(GEN, p, 'Defs.lean') not in files else {}),
-                       'ret': f'CoreMode.all_retCellB_of_P {lanes} (by {walk})',
+                       'ret': f'hon{i}_pr.2',
                        # the atoms remembered cut to those using a selector (`CoreMode.keepIn`)
                        'sel': f'by rw [CoreMode.selGo_of_keepL (j := {x}) (ps := {fn}.params) (B := {fn}.body) '
                               f'{sel_bits(heap.CORE[k][1])}\n    {lanes} (by rw [CoreMode.selGoK_eq_F]; decide +kernel), Bool.true_or]',
@@ -1256,7 +1282,7 @@ def main(check=False):
             if k not in LONG and nstmts(heap.CORE[k][1]) <= HON_SPLIT:
                 # its body's shape from its route's check where that is in this module (`core_body`), its selectors'
                 # atoms kept by the selectors (`honLS`)
-                hbody = (f'(Bool.or_eq_true_iff.mpr (Or.inl Fn.«{k}».{BODY[k]}))'
+                hbody = (f'(Bool.or_eq_true_iff.mpr (Or.inl ({BODY[k]})))'
                          if k in BODY and os.path.join(GEN, p, 'Defs.lean') not in files else '(by decide +kernel)')
                 gl = (f'CoreMode.honB_of_honLS (j := {x}) (fn := Fn.«{k}».cfun.fn) (L := {cell_lanes(k)}) '
                       f'(S := {sel_bits(heap.CORE[k][1])}) (CoreMode.FnV.of_tie Fn.«{k}».tie Fn.«{k}».fsEq) {hbody} '

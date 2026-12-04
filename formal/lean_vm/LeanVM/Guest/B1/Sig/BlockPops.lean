@@ -173,7 +173,7 @@ abbrev startPop (x : E) : Pop := ("chain_starts", [x])
 
 theorem walkT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
     FallPops rd σ (walkT W i slot stride d b) [startPop (σ (walkStartV slot d b))] := by
-  unfold walkT walkStartV
+  rw [walkT_def]; unfold walkStartV
   split
   · simpa [hintW, Atom.pops, Hint.pops, Dest.words] using FallPops.atom (rd := rd) (σ := σ)
       (.hint (.witness "chain_starts" (.stack [.n (slot 2)])))
@@ -186,7 +186,7 @@ theorem walksT_pops {W : WotsT} (hW : StepQuiet W) (σ : Val) (slots : Nat → N
       startPop (σ (walkStartV (slots (r + j)) (k / 4 ^ (r + j) % 4) (walkBase stride k r j b))))
   | 0, _, _ => FallPops.nil
   | m + 1, r, b => by
-      simp only [walksT]
+      simp only [walksT_succ]
       rw [List.range_succ_eq_map, List.map_cons, List.map_map, ← List.singleton_append]
       refine (walkT_pops hW σ _ _ stride _ b).append ?_
       convert walksT_pops hW σ slots first k stride m (r + 1) (b + walkSize stride (k / 4 ^ r % 4)) using 2

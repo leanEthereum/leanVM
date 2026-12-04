@@ -1,7 +1,7 @@
 """The witness hints' data check of every compiled function (`LeanVM/Guest/Bridge/WitChk/*.lean`).
 
-Per module of alignment checks `align.py` writes, each function's `Bridge.witChk` over its alignment context
-(`alignCtx`; one whose cells its windows pack ahead, with those, `alignCtxP`), by `decide +kernel`; per link module
+Per window's module of alignment checks `align.py` writes, its function's `Bridge.witChk` over its alignment
+context, by `decide +kernel`, the other functions' in `alloc.py`'s modules; per link module
 of `Guest/Checked`, each function's `Bridge.WitJ` (`Bridge.witJ_of`, reusing the `Checked` and `ProgAl` link
 equations); and the assembly over every function (`WitChk/All.lean`). `checks.py` writes them, a hash pack's and a link
 module's checks in one module with the other checks' (`Bridge/Chk/`).
@@ -33,11 +33,11 @@ def gen():
     for j, (k, _, _) in sorted(lk.items()):
         by_mod.setdefault(ctxs[k][2], []).append(k)
     for cm, ks in sorted(by_mod.items()):
+        if not pair.windowed(cm):
+            continue
         mod = check_module(cm)
-        okp = os.path.join(data.LEAN_VM, *[x.strip('«»') for x in cm.split('.')]) + '.lean'
-        win = cm.endswith('».Ok') and 'theorem alignCtxEq' in open(okp, encoding='utf-8').read()
         # the atoms' check by the recursor (`Bridge.witChk_eq_K`)
-        prf = 'rw [alignCtxEq, Bridge.witChk_eq_K]\n  decide +kernel' if win else 'rw [Bridge.witChk_eq_K]\n  decide +kernel'
+        prf = 'rw [alignCtxEq, Bridge.witChk_eq_K]\n  decide +kernel'
         body = data.fn_thms((k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', prf) for k in ks)
         files[os.path.join(OUT, mod.split('WitChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' witness hints pass the data check.")
@@ -51,7 +51,7 @@ def gen():
     for p in glob.glob(os.path.join(data.ROOT, 'Checked', 'Link*.lean')):
         fss |= set(int(x) for x in re.findall(r'^kernel_rfl fsEq(\d+) ', open(p, encoding='utf-8').read(), re.M))
     for lmod, js in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.WitDefs', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
+        imps = {'LeanVM.Guest.Bridge.WitDefs', 'LeanVM.Guest.Bridge.FnChkLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
         imps |= {check_module(ctxs[lk[j][0]][2]) for j in js}
         body = []
         for j in js:
@@ -61,8 +61,9 @@ def gen():
             if j not in fss:
                 body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs\n')
                 fe = f'fsEq{j}'
-            body.append(f'theorem wok{j} : Bridge.WitJ {j} := Bridge.witJ_of Checked.code{j} Checked.core{j} '
-                        f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».witOk\n')
+            sfx = '' if pair.windowed(ctxs[k][2]) else '_fnChk'
+            body.append(f'theorem wok{j} : Bridge.WitJ {j} := Bridge.witJ_of{sfx} Checked.code{j} Checked.core{j} '
+                        f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} {pair.link_facts(k, ctxs[k][2], ["witOk"])}\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.WitChk.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the witness hints' data check over their alignment's context.")

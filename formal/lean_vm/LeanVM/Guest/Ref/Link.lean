@@ -96,24 +96,56 @@ variable {X : Type} [DecidableEq X]
 /-! ## Comparing terms -/
 
 /-- Terms compared structurally, words limb by limb. -/
-def Tm.eqb : Tm X → Tm X → Bool
+def Tm.eqbS : Tm X → Tm X → Bool
   | .v x, .v y => decide (x = y)
   | .const a, .const b => eEqb a b
-  | .add a b, .add a' b' => a.eqb a' && b.eqb b'
-  | .mul a b, .mul a' b' => a.eqb a' && b.eqb b'
+  | .add a b, .add a' b' => a.eqbS a' && b.eqbS b'
+  | .mul a b, .mul a' b' => a.eqbS a' && b.eqbS b'
   | _, _ => false
 
-theorem Tm.eqb_sound : ∀ {a b : Tm X}, a.eqb b = true → a = b
-  | .v _, .v _, h => by simpa [Tm.eqb] using h
+/-- `Tm.eqbS` by the recursors, the kernel's form: the first term by `Tm.rec`, the second cased by it. -/
+noncomputable def Tm.eqb (a : Tm X) : Tm X → Bool :=
+  Tm.rec (motive := fun _ => Tm X → Bool)
+    (fun x b => Tm.rec (motive := fun _ => Bool) (fun y => decide (x = y)) (fun _ => false)
+      (fun _ _ _ _ => false) (fun _ _ _ _ => false) b)
+    (fun w b => Tm.rec (motive := fun _ => Bool) (fun _ => false) (fun w' => eEqb w w')
+      (fun _ _ _ _ => false) (fun _ _ _ _ => false) b)
+    (fun _ _ ia ib b => Tm.rec (motive := fun _ => Bool) (fun _ => false) (fun _ => false)
+      (fun b1 b2 _ _ => ia b1 && ib b2) (fun _ _ _ _ => false) b)
+    (fun _ _ ia ib b => Tm.rec (motive := fun _ => Bool) (fun _ => false) (fun _ => false)
+      (fun _ _ _ _ => false) (fun b1 b2 _ _ => ia b1 && ib b2) b)
+    a
+
+/-- Compiled code compares by `Tm.eqbS`. -/
+@[csimp] theorem Tm.eqb_eq_eqbS : @Tm.eqb = @Tm.eqbS := by
+  funext X _ a b
+  induction a generalizing b with
+  | v x => cases b <;> rfl
+  | const w => cases b <;> rfl
+  | add a1 a2 ih1 ih2 =>
+    cases b with
+    | add b1 b2 => exact congrArg₂ (· && ·) (ih1 b1) (ih2 b2)
+    | _ => rfl
+  | mul a1 a2 ih1 ih2 =>
+    cases b with
+    | mul b1 b2 => exact congrArg₂ (· && ·) (ih1 b1) (ih2 b2)
+    | _ => rfl
+
+theorem Tm.eqbS_sound : ∀ {a b : Tm X}, a.eqbS b = true → a = b
+  | .v _, .v _, h => by simpa [Tm.eqbS] using h
   | .const a, .const b, h => by
-    rw [eEqb_sound (a := a) (b := b) (by simpa [Tm.eqb] using h)]
+    rw [eEqb_sound (a := a) (b := b) (by simpa [Tm.eqbS] using h)]
   | .add _ _, .add _ _, h | .mul _ _, .mul _ _, h => by
-    simp only [Tm.eqb, Bool.and_eq_true] at h
-    rw [Tm.eqb_sound h.1, Tm.eqb_sound h.2]
+    simp only [Tm.eqbS, Bool.and_eq_true] at h
+    rw [Tm.eqbS_sound h.1, Tm.eqbS_sound h.2]
   | .v _, .const _, h | .v _, .add .., h | .v _, .mul .., h | .const _, .v _, h
   | .const _, .add .., h | .const _, .mul .., h | .add .., .v _, h | .add .., .const _, h
   | .add .., .mul .., h | .mul .., .v _, h | .mul .., .const _, h | .mul .., .add .., h => by
-    simp [Tm.eqb] at h
+    simp [Tm.eqbS] at h
+
+theorem Tm.eqb_sound {a b : Tm X} (h : a.eqb b = true) : a = b := by
+  rw [Tm.eqb_eq_eqbS] at h
+  exact Tm.eqbS_sound h
 
 /-- Term lists compared term by term. -/
 def Tm.eqbs : List (Tm X) → List (Tm X) → Bool
@@ -269,17 +301,52 @@ theorem Map.assign_def (m : Map X) (K : Nat) (d : V) (t : Tm X) (rs : List (Cmd 
   simp only [Map.assign, brec_and]
 
 /-- Answer a command reading the values `ds` whose terms are `ts`: read each, compare its term. -/
-def Map.answer (m : Map X) (K : Nat) :
+def Map.answerS (m : Map X) (K : Nat) :
     List V → List (Tm X) → List (Cmd X) → Option (Nat × List (Cmd X))
   | [], [], rs => some (K, rs)
   | d :: ds, t :: ts, rs =>
-      (m.use K d).bind fun K => Bool.rec none (m.answer K ds ts rs) ((m.h d).eqb t)
+      (m.use K d).bind fun K => Bool.rec none (m.answerS K ds ts rs) ((m.h d).eqb t)
   | _, _, _ => none
+
+/-- `Map.answerS` by the recursors, the kernel's form: the values by `List.rec`, the terms cased by
+it, each read by `Option.rec`. -/
+noncomputable def Map.answer (m : Map X) (K : Nat) (ds : List V) (ts : List (Tm X))
+    (rs : List (Cmd X)) : Option (Nat × List (Cmd X)) :=
+  List.rec (motive := fun _ => Nat → List (Tm X) → Option (Nat × List (Cmd X)))
+    (fun K ts => List.rec (motive := fun _ => Option (Nat × List (Cmd X))) (some (K, rs))
+      (fun _ _ _ => none) ts)
+    (fun d _ ih K ts => List.rec (motive := fun _ => Option (Nat × List (Cmd X))) none
+      (fun t ts' _ => Option.rec (motive := fun _ => Option (Nat × List (Cmd X))) none
+        (fun K => Bool.rec none (ih K ts') ((m.h d).eqb t)) (m.use K d)) ts)
+    ds K ts
+
+/-- Compiled code answers by `Map.answerS`. -/
+@[csimp] theorem Map.answer_eq_answerS : @Map.answer = @Map.answerS := by
+  funext X _ m K ds ts rs
+  induction ds generalizing K ts with
+  | nil => cases ts <;> rfl
+  | cons d ds ih =>
+    cases ts with
+    | nil => rfl
+    | cons t ts =>
+      show Option.rec (motive := fun _ => Option (Nat × List (Cmd X))) none
+          (fun K => Bool.rec none (m.answer K ds ts rs) ((m.h d).eqb t)) (m.use K d) = _
+      simp only [Map.answerS, ih]
+      cases m.use K d <;> rfl
+
+theorem Map.answer_nil (m : Map X) (K : Nat) (rs : List (Cmd X)) : m.answer K [] [] rs = some (K, rs) :=
+  rfl
 
 theorem Map.answer_cons (m : Map X) (K : Nat) (d : V) (ds : List V) (t : Tm X) (ts : List (Tm X))
     (rs : List (Cmd X)) : m.answer K (d :: ds) (t :: ts) rs =
       (m.use K d).bind fun K => if (m.h d).eqb t then m.answer K ds ts rs else none := by
-  simp only [Map.answer, brec_if]
+  show Option.rec (motive := fun _ => Option (Nat × List (Cmd X))) none
+      (fun K => Bool.rec none (m.answer K ds ts rs) ((m.h d).eqb t)) (m.use K d) = _
+  cases m.use K d <;> simp only [Option.bind, brec_if]
+
+theorem Map.answer_mismatch (m : Map X) (K : Nat) (rs : List (Cmd X)) :
+    (∀ d ds, m.answer K (d :: ds) [] rs = none) ∧ ∀ t ts, m.answer K [] (t :: ts) rs = none :=
+  ⟨fun _ _ => rfl, fun _ _ => rfl⟩
 
 /-- An atom against the commands left: the known values after it and the commands after it. -/
 def Map.atom (m : Map X) (K : Nat) : Atom → List (Cmd X) → Option (Nat × List (Cmd X))
@@ -308,11 +375,11 @@ def Map.keccakK (m : Map X) (K : Nat) (ins outs : List V) (i o : Bool) :
     List (Cmd X) → Option (Nat × List (Cmd X))
   | .hash2 l0 l1 r0 r1 t0 t1 :: rs => match outs, i, o with
     | [o0, o1], false, false =>
-        m.answer K (ins ++ [o0, o1]) ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]) rs
+        m.answer K (appR ins [o0, o1]) (appR [l0, l1, r0, r1] (appR pad64 [t0, t1])) rs
     | _, _, _ => none
   | .keccak tins touts i' o' :: rs =>
-      if ins.length == tins.length && i == i' && o == o' then
-        m.answer K (ins ++ outs) (tins ++ touts) rs
+      if Nat.beq ins.length tins.length && i == i' && o == o' then
+        m.answer K (appR ins outs) (appR tins touts) rs
       else none
   | _ => none
 
@@ -344,7 +411,11 @@ theorem Map.atomK_eq (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) :
   cases a with
   | keccak ins outs i o =>
     rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _, rs⟩ <;>
-      rcases outs with _ | ⟨o0, _ | ⟨o1, _ | _⟩⟩ <;> cases i <;> cases o <;> rfl
+      rcases outs with _ | ⟨o0, _ | ⟨o1, _ | _⟩⟩ <;> cases i <;> cases o <;>
+      first
+      | rfl
+      | (simp only [Map.atomK, Map.keccakK, Map.atom, appR_eq, List.append_assoc]; rfl)
+      | simp only [Map.atomK, Map.keccakK, Map.atom, appR_eq, List.append_assoc]
   | _ => rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _, rs⟩ <;> rfl
 
 /-- A branch on `c` against the commands left, given the check of each of its blocks: they answer
@@ -751,7 +822,7 @@ private theorem Map.answer_fwd {σ : Val} {c : Cmd X} {rs : List (Cmd X)} :
       (ds.map σ = ts.map (Tm.eval (m.rho σ)) → c.Sat rd (m.rho σ)) →
       m.Known σ K' ∧ (Cmd.SatList rd (m.rho σ) rs' → Cmd.SatList rd (m.rho σ) (c :: rs))
   | _, _, [], [], _, h, hK, hc => by
-    simp only [Map.answer, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Map.answer_nil, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
     exact ⟨hK, fun hr => Cmd.satList_cons.mpr ⟨hc rfl, hr⟩⟩
   | _, _, d :: ds, t :: ts, _, h, hK, hc => by
@@ -760,7 +831,8 @@ private theorem Map.answer_fwd {σ : Val} {c : Cmd X} {rs : List (Cmd X)} :
     obtain ⟨hK1, e⟩ := Map.use_fwd h1 hK
     exact Map.answer_fwd h2 hK1 fun es =>
       hc (by rw [List.map_cons, List.map_cons, e, Tm.eqb_sound he, es])
-  | _, _, [], _ :: _, _, h, _, _ | _, _, _ :: _, [], _, h, _, _ => by simp [Map.answer] at h
+  | _, _, [], _ :: _, _, h, _, _ | _, _, _ :: _, [], _, h, _, _ => by
+    simp [(Map.answer_mismatch _ _ _).1, (Map.answer_mismatch _ _ _).2] at h
 
 /-- An answered command `c` that holds of the names' words gives `P` when the values read are their
 terms. -/
@@ -769,7 +841,7 @@ private theorem Map.answer_bwd {ρ : X → E} {c : Cmd X} {rs : List (Cmd X)} {P
       m.answer K ds ts rs = some (K', rs') → Cmd.SatList rd ρ (c :: rs) →
       (ds.map (m.sig ρ) = ts.map (Tm.eval ρ) → c.Sat rd ρ → P) → P ∧ Cmd.SatList rd ρ rs'
   | _, _, [], [], _, h, hs, hc => by
-    simp only [Map.answer, Option.some.injEq, Prod.mk.injEq] at h
+    simp only [Map.answer_nil, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨-, rfl⟩ := h
     exact ⟨hc rfl (Cmd.satList_cons.mp hs).1, (Cmd.satList_cons.mp hs).2⟩
   | _, _, d :: ds, t :: ts, _, h, hs, hc => by
@@ -777,7 +849,8 @@ private theorem Map.answer_bwd {ρ : X → E} {c : Cmd X} {rs : List (Cmd X)} {P
     obtain ⟨K1, -, he, h2⟩ := h
     exact Map.answer_bwd h2 hs fun es =>
       hc (by rw [List.map_cons, List.map_cons, es, ← Tm.eqb_sound he]; rfl)
-  | _, _, [], _ :: _, _, h, _, _ | _, _, _ :: _, [], _, h, _, _ => by simp [Map.answer] at h
+  | _, _, [], _ :: _, _, h, _, _ | _, _, _ :: _, [], _, h, _, _ => by
+    simp [(Map.answer_mismatch _ _ _).1, (Map.answer_mismatch _ _ _).2] at h
 
 omit [DecidableEq X] in
 /-- The words of a `KECCAK` of four cells and the 64-byte padding into two, split. -/

@@ -48,7 +48,7 @@ structure ArmOKM (W : WotsT) (f : Nat → Nat → E → E) (σ : Val) (slots : N
 theorem armM_atoms {W : WotsT} (hW : StepAtoms W) (slots : Nat → Nat → Nat) (first n : Nat)
     (fold : Bool) (prodIn encIn prodOut encOut : V) (k b : Nat) :
     atomsOnly (armM W slots first n fold prodIn encIn prodOut encOut k b).1 = true := by
-  simp only [armM]
+  simp only [armM_def]
   split_ifs <;> simp [atomsOnly_append, walksT_atoms hW, atomsOnly, cst, copyS, mulS, addS]
 
 /-- **An arm of a group of `main_loop2`'s codeword**: its walks reach their tips from their starts,
@@ -59,7 +59,7 @@ theorem armM_sound {W : WotsT} {f : Nat → Nat → E → E} (hs : StepSound rd 
     ArmOKM W f σ slots first n fold prodIn encIn prodOut encOut k (armStart W slots fold k b) := by
   have hws : AtomsHold rd σ (walksT W slots first k (if k = 0 then W.size + 1 else W.size) n 0 b).1 := by
     refine h.sub fun x hx => ?_
-    unfold armM
+    rw [armM_def]
     cases fold <;> by_cases hk : k % 4 ^ n = 0 <;> simp [hk] at hx ⊢ <;> simp [hx]
   have hin : ∀ x, (x ∈ (armM W slots first n fold prodIn encIn prodOut encOut k b).1) →
       AtomsHold rd σ [x] := fun x hx => h.sub fun y hy => by
@@ -70,31 +70,31 @@ theorem armM_sound {W : WotsT} {f : Nat → Nat → E → E} (hs : StepSound rd 
     simpa [armStart] using this
   · cases fold
     · have hp := hin (mulS prodOut prodIn (W.power (digitSum k n))) (by
-        unfold armM; by_cases hk : k % 4 ^ n = 0 <;> simp [hk])
+        rw [armM_def]; by_cases hk : k % 4 ^ n = 0 <;> simp [hk])
       have := hp.atom (List.mem_singleton_self _)
       simpa [mulS, Atom.Holds] using this
-    · have hp := hin (copyS prodOut (W.power (digitSum k n))) (by unfold armM; simp)
+    · have hp := hin (copyS prodOut (W.power (digitSum k n))) (by rw [armM_def]; simp)
       have := hp.atom (List.mem_singleton_self _)
       simpa [copyS, Atom.Holds] using this
   · cases fold
     · by_cases hk : k % 4 ^ n = 0
-      · have he := hin (copyS encOut encIn) (by unfold armM; simp [hk])
+      · have he := hin (copyS encOut encIn) (by rw [armM_def]; simp [hk])
         have e := he.atom (List.mem_singleton_self _)
         simp only [Atom.Holds] at e
         have hl : lit (W.enc first n (k % 4 ^ n)) = 0 := by simp [hk, W.enc_zero, lit, word_zero]
         rw [e, hl, add_zero]
         rfl
       · have he1 := hin (cst (walksT W slots first k (if k = 0 then W.size + 1 else W.size) n 0 b).2
-            (lit (W.enc first n (k % 4 ^ n)))) (by unfold armM; simp [hk])
+            (lit (W.enc first n (k % 4 ^ n)))) (by rw [armM_def]; simp [hk])
         have he2 := hin (addS encOut encIn
             (.n (walksT W slots first k (if k = 0 then W.size + 1 else W.size) n 0 b).2)) (by
-          unfold armM; simp [hk])
+          rw [armM_def]; simp [hk])
         have e1 := he1.atom (List.mem_singleton_self _)
         have e2 := he2.atom (List.mem_singleton_self _)
         simp only [Atom.Holds] at e1 e2
         rw [e2, e1]
         rfl
-    · have he := hin (.atom (.const encOut (lit (W.enc first n (k % 4 ^ n))))) (by unfold armM; simp)
+    · have he := hin (.atom (.const encOut (lit (W.enc first n (k % 4 ^ n))))) (by rw [armM_def]; simp)
       have e := he.atom (List.mem_singleton_self _)
       simp only [Atom.Holds] at e
       rw [e]

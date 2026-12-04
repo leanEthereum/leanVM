@@ -240,13 +240,7 @@ theorem codeK_eq {Cf : CFun} {E : Mode.Env} {ml : List (ℕ × ℕ)} {dl : List 
     change codeC Cf E ml dl J jc ch (codeK Cf E ml dl J jc C) i p = _
     rw [List.flatten_cons, codeC_eq (codeK_eq C) ch i p]
 
-/-! ## The body's `match`es and `dispatch`es, one dispatch per statement -/
-
-/-- `matchLens`'s step, by the recursor on the statement. -/
-noncomputable def matchLenS (s : Stmt) (acc : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
-  Stmt.rec (motive_1 := fun _ ↦ List (ℕ × ℕ)) (motive_2 := fun _ ↦ Unit) (motive_3 := fun _ ↦ Unit) (fun _ ↦ acc)
-    (fun _ _ _ _ _ ↦ acc) (fun x arms _ ↦ (x.idx, arms.length) :: acc) (fun _ _ _ ↦ acc) (fun _ _ _ ↦ acc)
-    (fun _ _ _ _ ↦ acc) (fun _ ↦ acc) () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+/-! ## The body's `dispatch`es, one dispatch per statement (its `match`es': `matchLenS`, `LoopWin.lean`) -/
 
 /-- `dspLens`'s step, by the recursor on the statement. -/
 noncomputable def dspLenS (s : Stmt) (acc : List (V × ℕ × List ℕ × List ℕ)) : List (V × ℕ × List ℕ × List ℕ) :=
@@ -255,17 +249,94 @@ noncomputable def dspLenS (s : Stmt) (acc : List (V × ℕ × List ℕ × List �
     (fun _ _ _ ↦ acc) (fun x fs args rets ↦ (x, fs.length, args.map (·.idx), rets.map (·.idx)) :: acc) (fun _ ↦ acc)
     () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
 
-theorem matchLens_eqK (body : List Stmt) : stmtsFold matchLenS body [] = matchLens body := by
-  unfold matchLens stmtsFM
-  congr 1
-  funext s acc
-  cases s <;> rfl
-
 theorem dspLens_eqK (body : List Stmt) : stmtsFold dspLenS body [] = dspLens body := by
   unfold dspLens stmtsFM
   congr 1
   funext s acc
   cases s <;> rfl
+
+/-! ## A loop helper's code, one walk of its chunks -/
+
+/-- `callJ` of an instruction the walk has passed, one dispatch on it. -/
+noncomputable def callJK (Cf : CFun) (ins : OffsetInstruction) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun a b c ↦ callJ Cf (.jump a b c)) (fun _ _ _ _ _ _ _ _ _ _ _ ↦ true)
+
+theorem callJK_eq (Cf : CFun) (ins : OffsetInstruction) : callJK Cf ins = callJ Cf ins := by
+  cases ins <;> rfl
+
+/-- The last two instructions the walk passed are the tail call's `JUMP` and the return's (`tailJ2`). -/
+noncomputable def finJ (Cf : CFun) : Option OffsetInstruction → Option OffsetInstruction → Bool
+  | some (.jump oc od of), some (.jump oc' od' of') => tailJ2 Cf oc od of oc' od' of'
+  | _, _ => false
+
+/-- **`loopCodeC`'s walk over `l`, then `k`**: the instructions two behind (`a`, then `b`) checked by `callJK`, the
+last two left to `k`. -/
+noncomputable def walkJ (Cf : CFun) (l : List OffsetInstruction)
+    (k : Option OffsetInstruction → Option OffsetInstruction → Bool) :
+    Option OffsetInstruction → Option OffsetInstruction → Bool :=
+  List.rec (motive := fun _ ↦ Option OffsetInstruction → Option OffsetInstruction → Bool) k
+    (fun x _ r a b ↦ FK.andK (Option.rec (motive := fun _ ↦ Bool) true (callJK Cf) a) (r b (some x))) l
+
+/-- **`loopCodeC` for the kernel** (`loopCodeC_of_K`): one walk of the chunks, no reversal of the code. -/
+noncomputable def loopCodeK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
+  List.rec (motive := fun _ ↦ Option OffsetInstruction → Option OffsetInstruction → Bool) (finJ Cf)
+    (fun ch _ ih ↦ walkJ Cf ch ih) C none none
+
+theorem walkJ_append (Cf : CFun) (k : Option OffsetInstruction → Option OffsetInstruction → Bool) :
+    ∀ l m : List OffsetInstruction, walkJ Cf (l ++ m) k = walkJ Cf l (walkJ Cf m k)
+  | [], _ => rfl
+  | x :: l, m => by
+    funext a b
+    show FK.andK _ (walkJ Cf (l ++ m) k b (some x)) = FK.andK _ (walkJ Cf l (walkJ Cf m k) b (some x))
+    rw [walkJ_append Cf k l m]
+
+theorem walkJ_spec (Cf : CFun) : ∀ (l : List OffsetInstruction) (a b : Option OffsetInstruction),
+    (a.isSome → b.isSome) → walkJ Cf l (finJ Cf) a b = true →
+      ∃ pre oc od of oc' od' of', a.toList ++ b.toList ++ l = pre ++ [.jump oc od of, .jump oc' od' of'] ∧
+        (∀ ins ∈ pre, callJ Cf ins = true) ∧ tailJ2 Cf oc od of oc' od' of' = true
+  | [], a, b, _, h => by
+    change finJ Cf a b = true at h
+    match a, b, h with
+    | some (.jump oc od of), some (.jump oc' od' of'), h =>
+      exact ⟨[], oc, od, of, oc', od', of', rfl, fun _ h ↦ absurd h List.not_mem_nil, h⟩
+  | x :: l, a, b, hab, h => by
+    change FK.andK (Option.rec (motive := fun _ ↦ Bool) true (callJK Cf) a) (walkJ Cf l (finJ Cf) b (some x)) = true
+      at h
+    have ha : Option.rec (motive := fun _ ↦ Bool) true (callJK Cf) a = true := by
+      revert h; cases Option.rec (motive := fun _ ↦ Bool) true (callJK Cf) a <;> simp [FK.andK]
+    have hr : walkJ Cf l (finJ Cf) b (some x) = true := by
+      rw [ha] at h; exact h
+    obtain ⟨pre, oc, od, of, oc', od', of', he, hp, ht⟩ := walkJ_spec Cf l b (some x) (fun _ ↦ rfl) hr
+    refine ⟨a.toList ++ pre, oc, od, of, oc', od', of', ?_, fun ins hi ↦ ?_, ht⟩
+    · cases a with
+      | none => cases b <;> simpa using he
+      | some y =>
+        obtain ⟨z, rfl⟩ := Option.isSome_iff_exists.mp (hab rfl)
+        simpa using he
+    · rcases List.mem_append.mp hi with hi | hi
+      · cases a with
+        | none => cases hi
+        | some y =>
+          obtain rfl := List.mem_singleton.mp (by simpa using hi)
+          rw [← callJK_eq]; exact ha
+      · exact hp ins hi
+
+theorem walkJ_chunks (Cf : CFun) : ∀ C : List (List OffsetInstruction),
+    List.rec (motive := fun _ ↦ Option OffsetInstruction → Option OffsetInstruction → Bool) (finJ Cf)
+      (fun ch _ ih ↦ walkJ Cf ch ih) C = walkJ Cf C.flatten (finJ Cf)
+  | [] => rfl
+  | ch :: C => by
+    show walkJ Cf ch (List.rec _ _ C) = _
+    rw [walkJ_chunks Cf C, List.flatten_cons, walkJ_append]
+
+theorem loopCodeC_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (h : loopCodeK Cf C = true) :
+    loopCodeC Cf C.flatten = true := by
+  rw [loopCodeK, walkJ_chunks] at h
+  obtain ⟨pre, oc, od, of, oc', od', of', he, hp, ht⟩ := walkJ_spec Cf C.flatten none none (fun h ↦ h) h
+  simp only [Option.toList_none, List.nil_append] at he
+  rw [he]
+  exact loopCodeC_of_parts hp ht
 
 /-! ## The checks -/
 

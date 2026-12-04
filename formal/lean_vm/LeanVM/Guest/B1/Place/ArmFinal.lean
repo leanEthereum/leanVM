@@ -10,12 +10,21 @@ module
 public import LeanVM.Guest.B1.Place.ArmLift
 public import LeanVM.Guest.B1.Place.LpProof
 public import LeanVM.Guest.B1.Place.LqProof
-public import LeanVM.Guest.B1.Place.LqBoundP
 public import LeanVM.Guest.B1.Whir.Sound
-public import LeanVM.Guest.B1.Place.LpE
-public import LeanVM.Guest.B1.Place.ArmNamedE
 public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Place.LsTable
+public import LeanVM.Guest.B1.Place.ArmXT
+public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Place.OsSpec
+public import LeanVM.Guest.B1.Place.OsMean
+public import LeanVM.Guest.B1.Place.SqAt
+public import LeanVM.Guest.Budget.LiftB
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Place.LpBound
+public import LeanVM.Guest.B1.Place.LpAtE
+public import LeanVM.Guest.B1.Place.LqProofP
 
 /-!
 # `open_stacked`, placed, every arm
@@ -27,6 +36,290 @@ the named callees (`kindD_holds`, or `kindDB` and `kindDBE` within `OsLeafBounds
 (`level_positions_completeAtE`, `level_queries_completeAtOP`, `level_residual`'s statement, or `HelperBounds`;
 `level_residual_slow`'s statement).
 -/
+
+/-!
+# `level_queries` with its pops, within a words bound
+
+`lqAtOP_of_EP`: `LqAtEP` gives `LqAtOP` at every words bound of its trees, frames below `2^32` (`lq_bound` on `LqAtEP.toE`). `level_queries_completeAtBP`: every entry of `lqTable`; `level_queries_completeAtOP`: at no bound.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Verifier hiding Layout
+
+@[expose] public section
+
+/-- **`LqAtEP` gives `LqAtOP` within every words bound of its trees**, frames below `2^32`. -/
+theorem lqAtOP_of_EP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
+    {q base folds leaf d cd mu nhs hbits fin : ℕ}
+    (hE : LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbits fin)
+    (hfs : ∀ f, fs f < 2 ^ 32) (hS : LqSmall q base folds leaf d cd mu nhs hbits fin) {B : ℕ}
+    (hT : TotalLe coreProgram fs name (fun _ ↦ B)) :
+    LqAtOP fs cert κ name q base folds leaf d cd mu nhs hbits fin (some B) := by
+  intro Lin lam lamInv ecoefs ehs epos eqp rounds hsv eb qs rows sibs capW flW r0 r1 hrl hhs hst
+    hcaps hreg hmem
+  have hb := lq_bound hE.toE hfs hS hrl hhs hst hcaps hT
+  exact (hE Lin lam lamInv ecoefs ehs epos eqp rounds hsv eb qs rows sibs capW flW r0 r1 hrl hhs
+    hst hcaps hreg hmem).toOP fun B' h ↦ by cases h; exact hb
+
+/-- **`level_queries` with its pops within every words bound of its trees**, frames below `2^32`. -/
+theorem level_queries_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
+    (hfs : ∀ f, fs f < 2 ^ 32) :
+    ∀ e ∈ lqTable, ∀ B, TotalLe coreProgram fs e.1 (fun _ ↦ B) →
+      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
+        e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 (some B) :=
+  fun e he _ hT ↦ lqAtOP_of_EP (level_queries_completeAtEP fs cert κ e he) hfs (lqTable_small e he) hT
+
+/-- **`level_queries` with its pops at no words bound.** -/
+theorem level_queries_completeAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) :
+    ∀ e ∈ lqTable,
+      LqAtOP fs cert κ e.1 e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1
+        e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2 none :=
+  fun e he Lin lam lamInv ecoefs ehs epos eqp rounds hsv eb qs rows sibs capW flW r0 r1 hrl hhs hst hcaps hreg
+    hmem ↦ (level_queries_completeAtEP fs cert κ e he Lin lam lamInv ecoefs ehs epos eqp rounds hsv eb qs rows sibs
+      capW flW r0 r1 hrl hhs hst hcaps hreg hmem).toOP fun _ h ↦ by cases h
+
+end
+end LeanVM.Guest.B1
+
+/-!
+# `level_positions`, placed and exact
+
+`level_positions_completeAtE` (no bound) and
+`level_positions_completeAtBE` (every words bound of its trees, frames below `2^32`): every entry of `lpTable` is
+`LpAtOE`, by `lp_placedE`.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.B1.Whir
+open LeanVM.Protocol.Verifier hiding Layout
+
+@[expose] public section
+
+/-- **`level_positions` is complete placed and exact at every specialization.** -/
+theorem level_positions_completeAtE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
+    (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 7 ≤ κ) :
+    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 none := by
+  intro e he S hS hSB
+  obtain ⟨hlp, hl⟩ := lpTable_ok e he
+  obtain ⟨hpw, hmem⟩ := lpTable_facts e he
+  have hSo : S < ordG := by rw [show ordG = 2 ^ 64 - 1 from rfl]; omega
+  have hdec := qwDecodeAtDE_holds hfit hcons hκ _ hmem
+  intro w0 cap ep ew tabs Lin hcl hreg hregt hmemL fp
+  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec hcl fp
+    (fun k hk ↦ hreg fp k hk) (hregt fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
+  exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B hB ↦ absurd hB (by simp), hR⟩
+
+/-- **`level_positions` placed and exact within every words bound of its trees**, frames below `2^32`. -/
+theorem level_positions_completeAtBE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ)
+    (hfit : Lift.RunsFit fs cert) (hcons : RunsConsec cert) (hκ : 7 ≤ κ)
+    (hfs : ∀ f, fs f < 2 ^ 32) :
+    ∀ e ∈ lpTable, ∀ S, 1 ≤ S → S ≤ 64 → ∀ B,
+      TotalLeOn coreProgram fs e.1 (fun a ↦ a.getD 9 0 = ofK (addressOfIndex S)) (fun _ ↦ B) →
+      LpAtOE fs cert κ e.1 e.2.1 S e.2.2.1 e.2.2.2 (some B) := by
+  intro e he S hS hSB B hT
+  obtain ⟨hlp, hl⟩ := lpTable_ok e he
+  obtain ⟨hpw, hmem⟩ := lpTable_facts e he
+  have hSo : S < ordG := by rw [show ordG = 2 ^ 64 - 1 from rfl]; omega
+  have hdec := qwDecodeAtDE_holds hfit hcons hκ _ hmem
+  have hb := lp_bound κ hlp hl hS hSo hSB hpw hdec hfs hT
+  intro w0 cap ep ew tabs Lin hcl hreg hregt hmemL fp
+  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec hcl fp
+    (fun k hk ↦ hreg fp k hk) (hregt fp) (fun rd hlow hm ↦ hmemL fp rd hlow hm)
+  exact ⟨lpN fs e.1 e.2.1 S e.2.2.1 e.2.2.2, Lown, hW, hD, fun B' hB' ↦ by cases hB'; exact hb, hR⟩
+
+end
+end LeanVM.Guest.B1
+
+/-!
+# The named callees within their bounds
+
+**`kindDB`**: a named callee whose valid trees total at most `B` words (`TotalLe`) is complete
+placed on its meaning and regions within `B`, by `completeRelRegDB_of_iff`.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Protocol.Verifier (gen)
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.B1.Whir (AllOk StmtOk)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
+
+/-! ## The named callees within their bounds -/
+
+/-- **A named callee is complete placed on its meaning and regions, within its bound.** -/
+theorem kindDB {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B))
+    {K : OsKind} (hK : osKindOf f = some K) :
+    CompleteRelRegDB fs cert κ f K.Pre (RegPtrs K.spec) (fun _ ↦ B) := by
+  have he := osKindEntry_ok hK
+  cases K with
+  | tail =>
+    simp only [osKindEntryOk, beq_iff_eq] at he
+    subst he
+    exact completeRelRegDB_of_iff (leafSpecOk_of tail_leafSpec) opening_tail_round_holds κ hb
+  | msg n nonce =>
+    simp only [osKindEntryOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at he
+    obtain ⟨hm, rfl⟩ := he
+    exact completeRelRegDB_of_iff (leafSpecOk_allP msg_leafSpec _ hm) (opening_message_holds _ hm)
+      κ hb
+  | spf n =>
+    simp only [osKindEntryOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at he
+    obtain ⟨hm, rfl⟩ := he
+    exact completeRelRegDB_of_iff (leafSpecOk_allP spf_leafSpec _ hm)
+      (squeeze_point_from_holds _ hm) κ hb
+  | cap d =>
+    simp only [osKindEntryOk, decide_eq_true_eq] at he
+    exact completeRelRegDB_of_iff (leafSpecOk_all merkleCap_leafSpec _ he)
+      (verify_merkle_cap_holds _ he) κ hb
+  | ffm n =>
+    simp only [osKindEntryOk, decide_eq_true_eq] at he
+    exact completeRelRegDB_of_iff (leafSpecOk_all foldFinal_leafSpec _ he)
+      (fold_final_msg_holds _ he) κ hb
+  | iz =>
+    simp only [osKindEntryOk, beq_iff_eq] at he
+    subst he
+    exact completeRelRegDB_of_iff iz_leafSpec (fun rd a r ↦ is_zero_iff rd a r) κ hb
+
+end
+end LeanVM.Guest.B1
+
+/-!
+# `is_zero`, exact
+
+`is_zero`'s body hints the low limb of its word `w` and checks both it and `(w + lo)·y⁻¹` in `K`
+(`split_iff`), so on a valid path the hint is `w`'s low limb: what the executor writes.
+`isZero_every_exact`: every valid tree of `is_zero` is exact at every node.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.Lift (anyAtom walk_leafOk calls_nil_of_leafOk)
+
+@[expose] public section
+
+theorem find_is_zero : coreProgram.find? fn_idx% «is_zero» = some Fn.«is_zero».core :=
+  coreProgram_find?_at (j := idx% «is_zero») rfl
+
+/-- `is_zero`'s limbs hint. -/
+def izHint : Atom := .hint (.limbs (.n 0) [.n 1])
+
+theorem iz_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a = izHint)) pinsInverse
+    Fn.«is_zero».core.body = true := by
+  decide +kernel
+
+theorem iz_leaf : Lift.Stmt.leafOkList anyAtom Fn.«is_zero».core.body = true := by decide +kernel
+
+/-- **A valid path of `is_zero` is exact**: its limbs hint is its word's low limb. -/
+theorem iz_events_exact {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
+    (hw : walk σ Fn.«is_zero».core.body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ) :
+    ∀ e ∈ es, e.Exact rd σ := by
+  refine exact_of_pinned_except iz_pinned hw hes fun a _ ha ↦ ?_
+  obtain rfl : a = izHint := of_decide_eq_true ha
+  have e : ∃ es', es = .atom izHint :: .atom (.add (.n 2) (.n 0) (.n 1)) ::
+      .atom (.const (.n 3) (word 2 1)) :: .atom (.mul (.n 4) (.n 2) (.n 3)) ::
+      .atom (.assertInK (.n 1) (.n 4)) :: es' := by
+    rw [show Fn.«is_zero».core.body = .atom izHint :: .atom (.add (.n 2) (.n 0) (.n 1)) ::
+        .atom (.const (.n 3) (word 2 1)) :: .atom (.mul (.n 4) (.n 2) (.n 3)) ::
+        .atom (.assertInK (.n 1) (.n 4)) :: (Fn.«is_zero».core.body.drop 5) from rfl,
+      walk, walk, walk, walk, walk] at hw
+    simp only [walk1, Out.seq] at hw
+    generalize walk σ (Fn.«is_zero».core.body.drop 5) = o at hw
+    cases o with
+    | fall _ => simp [Out.pre] at hw
+    | stuck => simp [Out.pre] at hw
+    | ret es' _ =>
+      simp only [Out.pre, Out.ret.injEq, List.cons_append, List.nil_append] at hw
+      exact ⟨es', hw.1.symm⟩
+  obtain ⟨es', rfl⟩ := e
+  have h2 : σ (.n 2) = σ (.n 0) + σ (.n 1) := hes (.atom (.add (.n 2) (.n 0) (.n 1))) (by simp)
+  have h3 : σ (.n 3) = word 2 1 := hes (.atom (.const (.n 3) (word 2 1))) (by simp)
+  have h4 : σ (.n 4) = σ (.n 2) * σ (.n 3) := hes (.atom (.mul (.n 4) (.n 2) (.n 3))) (by simp)
+  have h5 : IsInK (σ (.n 1)) ∧ IsInK (σ (.n 4)) := hes (.atom (.assertInK (.n 1) (.n 4))) (by simp)
+  rw [h4, h2, h3, word_y_inv] at h5
+  have hlo := (split_iff (σ (.n 0)) (σ (.n 1))).mp h5
+  show [σ (.n 1)] =
+    (List.range 1).map fun j ↦ ofK (if j = 0 then (σ (.n 0)).limb 0 else (σ (.n 0)).limb 1)
+  simp [hlo]
+
+/-- **Every valid tree of `is_zero` is exact at every node.** -/
+theorem isZero_every_exact {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = fn_idx% «is_zero»)
+    (hv : t.Valid coreProgram rd args rets) : t.Every (ExactAt coreProgram rd) := by
+  cases t with
+  | phantom => exact hv.elim
+  | node g σ bufs kids =>
+    simp only [Tree.name] at hn
+    subst hn
+    obtain ⟨fn, hf, -, es, vs, hw, -, hes, hkv⟩ := hv
+    rw [find_is_zero, Option.some.injEq] at hf
+    subst hf
+    rw [Tree.every_node]
+    refine ⟨exactAt_of_walk find_is_zero hw (iz_events_exact hw hes), ?_⟩
+    have hL : (Out.ret es vs).All (Lift.EvLeafOk anyAtom) := hw ▸ walk_leafOk (σ := σ) _ iz_leaf
+    rw [calls_nil_of_leafOk hL] at hkv
+    match kids, hkv with
+    | [], _ => trivial
+
+end
+end LeanVM.Guest.B1
+
+/-!
+# The named callees, exact
+
+`kindDBE`: `kindDB` by trees satisfying `armXT`: `is_zero`'s (`isZero_every_exact`) exact at every node, the
+others' for free (`armExactS_kind`).
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+
+@[expose] public section
+
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
+
+/-- **`CompleteAtDTBR.mono` knowing the tree's name and validity.** -/
+theorem CompleteAtDTBR.monoNV {f : FnId} {Lin : Layout} {args : List E} {Out : List E → Layout → Prop}
+    {T T' : Reader → Tree → Prop} {B : ℕ} (h : CompleteAtDTBR fs cert κ f Lin args Out T B)
+    (hT : ∀ rd t rets, t.name = f → t.Valid coreProgram rd args rets → T rd t → T' rd t) :
+    CompleteAtDTBR fs cert κ f Lin args Out T' B := fun fp =>
+  let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
+  ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm =>
+    let ⟨t, ht, hT'⟩ := hr rd hl hm
+    ⟨t, ht, hT rd t rets ht.1 ht.2.1 hT'⟩⟩
+
+/-- **A named callee is complete placed on its meaning and regions, within its bound, by a tree satisfying
+`armXT`.** -/
+theorem kindDBE {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B))
+    {K : OsKind} (hK : osKindOf f = some K) (args rets : List E) (Lin : Layout)
+    (hreg : RegPtrs K.spec args (RegionL Lin)) (hpre : ∀ rd, LowDef κ rd → MemL rd Lin → K.Pre rd args rets) :
+    CompleteAtDTBR fs cert κ f Lin args (Returns rets) Arm.armXT B := by
+  cases hx : K.exactS
+  · exact (kindDB (cert := cert) hb hK args rets Lin hreg hpre).toR.monoN le_rfl
+      fun _ _ hn _ ↦ Arm.armXT_of_not (by rw [hn]; exact Arm.armExactS_kind hK hx)
+  · have he := osKindEntry_ok hK
+    cases K with
+    | iz =>
+      simp only [osKindEntryOk, beq_iff_eq] at he
+      subst he
+      exact (kindDB (cert := cert) hb hK args rets Lin hreg hpre).toR.monoNV
+        fun _ _ _ hn hv _ _ ↦ isZero_every_exact hn hv
+    | _ => simp [OsKind.exactS] at hx
+
+end
+end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1.Arm
 

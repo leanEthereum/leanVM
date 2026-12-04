@@ -53,26 +53,17 @@ def main():
 
 module
 
-public import LeanVM.Guest.WalkOq0
-public import LeanVM.Guest.WalkOq1
-public import LeanVM.Guest.WalkOq2
-public import LeanVM.Guest.WalkOq3
-public import LeanVM.Guest.WalkLq0
-public import LeanVM.Guest.WalkLq1
-public import LeanVM.Guest.WalkLq2
-public import LeanVM.Guest.WalkLq3
-public import LeanVM.Guest.WalkOs0
-public import LeanVM.Guest.WalkOs1
-public import LeanVM.Guest.WalkOs2
-public import LeanVM.Guest.WalkOs3
+public import LeanVM.Guest.WalkOqAll
+public import LeanVM.Guest.WalkLqAll
+public import LeanVM.Guest.WalkOsAll
 
 /-!
 # `WalkKnown`, proved
 
 `walkKnown_proved : WalkKnown`: the cut obligations (`CutsKnown`) of every function of
 `Checked.oblFns` but `main` (`{main_j}`) and `verify_sub` (`{vs_j}`): `opening_queries`' specializations and
-loops (`WalkOq0.lean` to `WalkOq3.lean`), `open_stacked`'s arms (`WalkOs0.lean` to `WalkOs3.lean`),
-`level_queries`' specializations (`WalkLq0.lean` to `WalkLq3.lean`), from
+loops (`WalkOqAll.lean`), `open_stacked`'s arms (`WalkOsAll.lean`),
+`level_queries`' specializations (`WalkLqAll.lean`), from
 their windows' tags.
 -/
 

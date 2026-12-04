@@ -6,7 +6,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Interface
 public import LeanVM.Guest.B1.Gkr.Root
 public import LeanVM.Guest.B1.Gkr.Gls
 public import LeanVM.Guest.B1.Gkr.Loop8
@@ -19,6 +18,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Tables.Basic
+public import LeanVM.Guest.B1.Gkr.InterfaceP
 
 /-!
 # The walk by layers
@@ -27,6 +27,19 @@ import LeanVM.Guest.B1.Tables.Basic
 slot the root-most layer writes, of `L = 2 - sh`, its point in row `1` at `pts`, `n ≤ m` of them run
 `gkrPairs n` to the slot of `L = 2n + 2 - sh`, its point in row `n + 1`.
 -/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- `verify_bus_gkr_SpecP` at the guest's `coreProgram`. -/
+abbrev verify_bus_gkr_Spec (rd : Reader) : Prop := verify_bus_gkr_SpecP coreProgram rd
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 

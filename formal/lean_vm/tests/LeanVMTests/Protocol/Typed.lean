@@ -283,7 +283,8 @@ inputs; a 64-byte message as one permutation of its padded block; a hash chain
 the digest encoding's round trip.
 
 `Statement.Fast.Keccak` compiles the hash here (`@[csimp]`); the `"abc"` vector and the zero
-state's permutation are also decided in the kernel, on the definitions themselves.
+state's permutation are also decided in the kernel, in their scalar forms (`keccakF_eq_keccakFScalar`,
+`keccak256_eq_keccak256Blocks`).
 -/
 
 namespace LeanVMTests.Protocol.KeccakHash
@@ -304,7 +305,12 @@ def abcDigest : Digest256 :=
 
 #guard keccak256 [0x61, 0x62, 0x63] = abcDigest
 
-example : keccak256 [0x61, 0x62, 0x63] = abcDigest := by decide +kernel
+example : keccak256 [0x61, 0x62, 0x63] = abcDigest := by
+  rw [LeanVM.Fast.Keccak.keccak256_eq_keccak256Blocks]
+  simp only [LeanVM.Fast.Keccak.keccak256Blocks, List.length_cons, List.length_nil, Nat.reduceAdd,
+    show 3 / rate = 0 from rfl, LeanVM.Fast.Keccak.absorbBlocks, LeanVM.Fast.Keccak.absorbBlockArray,
+    LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
+  decide +kernel
 
 /- The digest's bytes are Ethereum's `4e03657a…6c45`. -/
 #guard digestBytes abcDigest = [0x4e, 0x03, 0x65, 0x7a, 0xea, 0x45, 0xa9, 0x4f, 0xc7, 0xd4, 0x7b,
@@ -343,7 +349,9 @@ def keccakFZero : KeccakState :=
 
 #guard keccakF1600 (Vector.replicate 25 0) = keccakFZero
 
-example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by decide +kernel
+example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
+  decide +kernel
 
 #guard keccakF1600 (Vector.ofFn fun i ↦ i.val.toUInt64) =
   #v[0x8374b05252ed8115, 0x1df7a676b6569400, 0xf765194b8a51797d, 0x20477b43d1760545,

@@ -81,7 +81,7 @@ theorem osResidual_sound {c : OsCfg} {rts : List (List ℕ)} {tch ich bd ls la l
   unfold osResidual at hok ⊢
   simp only at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨⟨⟨⟨hqb, hhp⟩, hmid⟩, hfp⟩, hrest⟩ := hok
+  obtain ⟨hqb, hhp, hmid, hfp, hrest⟩ := hok
   rw [allOk_cons] at hqb
   obtain ⟨hqp, hbp⟩ := hqb
   simp only [stmtOk_atom, holds_mul, osMul] at hqp

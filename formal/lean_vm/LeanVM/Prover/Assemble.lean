@@ -2343,6 +2343,7 @@ theorem colAgree_qk (cols : Array (Array K))
   have h := keccakCol_getD prog s (fromI prog s q) hn'
   rw [toI_fromI, qkOf_fromI] at h
   rw [← h, ← refCol_keccakCol, hcols keccakCol]
+  unfold Vector.getD
   rfl
 
 /-- **The executable Keccak phase makes the moves of `hKeccakPhase`**, on claims whose output

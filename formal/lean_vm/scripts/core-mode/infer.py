@@ -1649,18 +1649,24 @@ class Pass:
             u = []
             b = self.find_run(t, c, rs, u)
             return b is not None and b[3] and b[4] and not u
+        def count(t, Q):
+            # the runs whose cells can be over the bases `Q` (`idx_in`'s first test), once per arm
+            rs = [x for x in t.runs if self.bases_in(Q, x[0])] if ARMRUN[0] else []
+            n = 0
+            while n < 2 ** 12 and has(t, (Q, n), rs):
+                n += 1
+            return n
         for Q, offs in by.items():
-            ns = []
-            for j, t in enumerate(outs):
-                # the runs whose cells can be over the bases `Q` (`idx_in`'s first test), once per arm
-                rs = [x for x in t.runs if self.bases_in(Q, x[0])] if ARMRUN[0] else []
-                n = 0
-                while n < 2 ** 12 and has(t, (Q, n), rs):
-                    n += 1
-                ns.append(n)
-            K = (ns[-1] - ns[0]) // (len(outs) - 1)
+            # the first and the last arm's blocks give `K`; the others' only matter when `K >= 1`, which the first
+            # block's size may rule out (the last is at most `2 ** 12`)
+            first = count(outs[0], Q)
+            if first + len(outs) - 1 > 2 ** 12:
+                continue
+            last = count(outs[-1], Q)
+            K = (last - first) // (len(outs) - 1)
             if K < 1:
                 continue
+            ns = [first] + [count(t, Q) for t in outs[1:-1]] + [last]
             d = min(n - K * j for j, n in enumerate(ns))
             if d < 0 or K * (len(outs) - 1) + d < 2:
                 continue

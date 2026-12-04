@@ -97,7 +97,7 @@ theorem osHead_complete (c : OsCfg) (σ : Val) (P : ℕ → E) {ri : ℕ}
   have e0 : σ' (.n osRate) = gen ^ ri := by rw [ha _ (by simp [osRate]), hsel]
   have lt' : LoadHolds rd (P 9 * gen ^ ri) 0 (gw (c.posTotal.getD ri 0)) := by
     rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact lt ri hri
-  simp only [osHead, osHeap, osPad, osCst, osLd, osMul, List.cons_append, List.nil_append, List.append_assoc,
+  simp only [osHead, osHeap, osPad, osCst, osLd, osMul, List.cons_append, List.nil_append,
     allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, holds_load, holds_mul,
     holds_hint, true_and, allOk_flatten, List.mem_map, List.mem_range, forall_exists_index, and_imp,
     forall_apply_eq_imp_iff₂, e0, ha 7 (by omega), ha 8 (by omega)]

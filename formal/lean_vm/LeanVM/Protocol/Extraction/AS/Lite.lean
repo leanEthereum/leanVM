@@ -227,8 +227,7 @@ theorem wordsGo_eq (μ R : ℕ) (I : SortedMap (List UInt64 × ℕ) Hits) :
   | [], _ => rfl
   | x :: xs, i => by
     rw [wordsGo, List.mapIdx_cons, wordsGo_eq μ R I xs (i + 1), Nat.zero_add]
-    congr 1
-    refine List.mapIdx_eq_mapIdx_iff.mpr fun j _ ↦ ?_
+    refine congrArg (_ :: ·) (List.mapIdx_eq_mapIdx_iff.mpr fun j _ ↦ ?_)
     rw [Nat.add_right_comm, Nat.add_assoc]
 
 /-- **One index for every root**: at the roots' longest lookup, the words are the per-root ones. -/

@@ -2588,17 +2588,15 @@ def gtabText : String := Id.run do
     x := y
   return "[" ++ ",\n  ".intercalate rows.toList ++ "]"
 
-/-- `g^(s·d)` for `d < 1024`, in rows of 32 (`Pow.tabN`). -/
-def gtabRowsText (s : K) : String := Id.run do
-  let mut rows : Array String := #[]
+/-- `g^(s·d)` for `d < 1024` at bits `64 d` of one hexadecimal numeral (`Pow.tabN`). -/
+def gtabPackedText (s : K) : String := Id.run do
+  let mut words : Array String := #[]
   let mut y : K := 1
-  for _ in List.range 32 do
-    let mut row : Array String := #[]
-    for _ in List.range 32 do
-      row := row.push (toString y.toBitVec.toNat)
-      y := y * s
-    rows := rows.push ("[" ++ ", ".intercalate row.toList ++ "]")
-  return "[" ++ ",\n  ".intercalate rows.toList ++ "]"
+  for _ in List.range 1024 do
+    let h := String.ofList (Nat.toDigits 16 y.toBitVec.toNat)
+    words := words.push ("".pushn '0' (16 - h.length) ++ h)
+    y := y * s
+  return "0x" ++ String.join words.reverse.toList
 
 /-- The frame sizes, by compiled function index. -/
 def framesFile (fsz : List ℕ) (jtSlots : ℕ) : String :=
@@ -2621,11 +2619,11 @@ def gtabFile : String :=
   s!"/-- `g^(d·16^w)` at row `w`, column `d`, as bits. -/
 def gtab : List (List ℕ) := {gtabText}
 
-/-- `g^d` for `d < 1024`, at row `d / 32`, column `d % 32`, as bits. -/
-def gtabLo : List (List ℕ) := {gtabRowsText g}
+/-- `g^d` for `d < 1024`, its bits at bits `64 d`. -/
+def gtabLo : ℕ := {gtabPackedText g}
 
-/-- `g^(1024·d)` for `d < 1024`, at row `d / 32`, column `d % 32`, as bits. -/
-def gtabHi : List (List ℕ) := {gtabRowsText (g ^ 1024)}
+/-- `g^(1024·d)` for `d < 1024`, its bits at bits `64 d`. -/
+def gtabHi : ℕ := {gtabPackedText (g ^ 1024)}
 " ++ tail
 
 /-- The tables: the powers of `g` the guest names and the jump table. -/

@@ -318,7 +318,7 @@ def texts(P, k, header, guest, sig_imports, site):
             ('theorem emit_w%d : Emit.WinEqCS emitCtx (%s) emitChoices.fs core.params.length emitQ emitSQ\n'
              '    (Emit.seg core.body %d %d) %s emitK%d emitN%d %d emitS%d emitSitesC%d\n    (List.flatten %s)\n'
              '    emitL%d emitK%d emitN%d %d emitS%d emitW%d emitT%d := by\n  unfold Emit.WinEqCS\n'
-             '  rw [← Emit.walkPH.kc_eq, ← Emit.CplK.hooks.kc_eq, ← Emit.ShareK.hooks.kc_eq]\n  kernel_rfl\n\n'
+             '  rw [← Emit.walkPH.kc_eq, ← Emit.Hooks.prod.kc_eq, ← Emit.CplK.hooks.kc_eq, ← Emit.ShareK.hooks.kc_eq]\n  kernel_rfl\n\n'
              % (i, cl, ws[i][0], ws[i + 1][0], st(i), i, i, ks[i][1], i, i, rest(i), i + 1, i + 1, i + 1,
                 ks[i + 1][1], i + 1, i, i)) +
             '/-- `%s`: window %d\'s output is the code, its table obligations hold. -/\n' % (k, i) +
@@ -339,13 +339,13 @@ def texts(P, k, header, guest, sig_imports, site):
         a, cut(i), i, 'emitSitesC%d' % i if i < len(ws) - 1 else '[]', 'emitW%d' % i if i < len(ws) - 1 else '[]',
         'emitT%d' % i if i < len(ws) - 1 else '[]')) for i, (a, c, *_) in enumerate(ws) if i > 0]
     loc_ok = ('/-- `%s`: the values\' cells\' trie holds its choices\' cells. -/\n' % k +
-              'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  decide +kernel\n\n')
+              'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  rw [← Emit.LocT.locOk.kc_eq]\n  decide +kernel\n\n')
     wl = lst('((%s, emitK%d, emitN%d, %d), emitS%d)' % (e, i, i, ks[i][1], i) for i, e in ents)
     win = (loc_ok +
            "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
            'theorem emitQ_eq : emitQ =\n'
            '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
-           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq, ← Emit.nextCellsK_eq]\n  kernel_rfl\n\n' % P.j[k] +
+           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq, Emit.nextCells_of_locOk emitLocT_ok]\n  kernel_rfl\n\n' % P.j[k] +
            '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
            'windows. -/\n' % k +
            'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
