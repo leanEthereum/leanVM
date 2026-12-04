@@ -111,7 +111,7 @@ buffer finds no room. -/
 theorem leaf_hash {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     (O : X.Ok need) (hA8 : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
     (eA : (0xa0002008#64 : Word).toNat = X.env.alloc.heap) (hF : AffSpecT X.env p L.allocateFirstFit.idx)
-    (hcp : MemcpyGH X.env p L.memcpy.idx 0) (hkh : KeccakH X.env p L.keccakHash.idx 1152)
+    (hcp : MemcpyGH X.env p L.memcpy.idx 16) (hkh : KeccakH X.env p L.keccakHash.idx 1152)
     (hH : HaltH X.env p L.halt.idx)
     {Q : State rvIsa → Prop} {rest : List Frame} {k : Nat} (hstop : Stop X p Q)
     (hE : ∀ R M, PathAt X k R M → (X.P k).leaf = [] →
@@ -328,7 +328,7 @@ finds no room. -/
 theorem leaf_cons {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
     (O : X.Ok need) (hA8 : L.d_ALLOCATOR.hi + L.d_ALLOCATOR.lo = 0xa0002008#64)
     (eA : (0xa0002008#64 : Word).toNat = X.env.alloc.heap) (hF : AffSpecT X.env p L.allocateFirstFit.idx)
-    (hcp : MemcpyGH X.env p L.memcpy.idx 0) (hkh : KeccakH X.env p L.keccakHash.idx 1152)
+    (hcp : MemcpyGH X.env p L.memcpy.idx 16) (hkh : KeccakH X.env p L.keccakHash.idx 1152)
     (hdl : DeallocSpecTC X.env p L.deallocate.idx 80) (hH : HaltH X.env p L.halt.idx)
     {Q : State rvIsa → Prop} {rest : List Frame} {k : Nat} (hstop : Stop X p Q)
     (hE : ∀ R M, PathAt X k R M → (X.P k).leaf = [] →
