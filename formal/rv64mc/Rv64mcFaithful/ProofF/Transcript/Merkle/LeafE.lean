@@ -136,9 +136,12 @@ theorem leaf_nil {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
         hret3_14 fun a ha => hsW a (by
           simp only [StackW, Shared.stateW, Lprog.updReg_apply, Tactic.rf, reduceCtorEq, ↓reduceIte] at ha ⊢
           rw [e50] at ha; omega)).setMem
-        (v := m3.getMem (X.top + 18446744073709551312#64)) (hs (18446744073709551280#64) (by decide) (by decide))).setMem
-        (v := m3.getMem (X.top + 18446744073709551320#64)) (hs (18446744073709551288#64) (by decide) (by decide))).setMem
-        (v := m3.getMem (X.top + 18446744073709551328#64)) (hs (18446744073709551296#64) (by decide) (by decide))).setMem
+        (v := m3.getMem (X.top + 18446744073709551312#64))
+        (hs (18446744073709551280#64) (by decide) (by decide))).setMem
+        (v := m3.getMem (X.top + 18446744073709551320#64))
+        (hs (18446744073709551288#64) (by decide) (by decide))).setMem
+        (v := m3.getMem (X.top + 18446744073709551328#64))
+        (hs (18446744073709551296#64) (by decide) (by decide))).setMem
         (v := m3.getMem (X.top + 18446744073709551336#64)) (hs (18446744073709551304#64) (by decide) (by decide))
     have n0 := kf_word hret3_16 (rfl : st0.length = 25) (i := 0) (by decide)
     have n1 := kf_word hret3_16 (rfl : st0.length = 25) (i := 1) (by decide)
