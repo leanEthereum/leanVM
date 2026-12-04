@@ -31,6 +31,7 @@
 -/
 
 import Rv64mcFaithful.ProofF.Whir.Repr
+import Rv64mcFaithful.ProofF.Shared.Repr.Result
 import Rv64mc.CoreH.Contract
 import Rv64mc.Spec.Transcript.Repr
 import Rv64mc.Spec.Whir.FoldRow
@@ -122,7 +123,8 @@ def SubspaceRootsC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :
 def ConfigPre (_live own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState) : Prop :=
   own = [] ∧ SlotH (regs .x2) (regs .x10) GenF.Layouts.ResultWhirConfig.byteSize
 
-/-- Its result: `Ok` with a fresh `WhirConfig`, or `Err`'s tag and the live set unchanged. -/
+/-- Its result: `Ok` with a fresh `WhirConfig`, or `Err`'s tag, a `VerifierError` word (`ErrWordOk`) and the live set
+unchanged. -/
 def ConfigPost (env : EnvH) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState)
     (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   match Model.deriveConfigRust (regs .x11).toNat (regs .x12).toNat with
@@ -130,7 +132,8 @@ def ConfigPost (env : EnvH) (live _own : List Hole) (_τ : Nat) (regs : Reg → 
       WhirConfigAtH env m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.Ok.f0) c bufs ∧
       FreshH live live' bufs
   | none => m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.tagOffset) =
-      BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.Err.tag ∧ live' = live
+      BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.Err.tag ∧
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultWhirConfig.Err.f0) ∧ live' = live
 
 /-- Its allocations: `folds` and `log_inv_rates`, each `vec![_]` of capacity 1 grown at most twice (to 4, then 8;
 a ladder has at most 7 levels), every buffer charged: `2 (16 + 32 + 64)`, rounded up. -/
@@ -158,14 +161,16 @@ def QueriesPre (env : EnvH) (t : Model.TState) (live own : List Hole) (_τ : Nat
     Rv64mc.Spec.Transcript.Apart (regs .x10) GenF.Layouts.ResultVecU64.byteSize (spongeAddr regs)
       GenF.Layouts.Sponge.byteSize
 
-/-- Its result: `Ok` with fresh positions and the next state's sponge, or `Err`'s tag and the live set unchanged. -/
+/-- Its result: `Ok` with fresh positions and the next state's sponge, or `Err`'s tag, a `VerifierError` word
+(`ErrWordOk`) and the live set unchanged. -/
 def QueriesPost (t : Model.TState) (live _own : List Hole) (_τ : Nat) (regs : Reg → Word) (_m : MachineState)
     (_r' : Reg → Word) (m' : MachineState) (live' : List Hole) : Prop :=
   match (Model.sampleQueriesRust (regs .x12) (regs .x13).toNat).run t with
   | some (qs, t') => (∃ bufs, U64VecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecU64.Ok.f0) qs bufs ∧
       FreshH live live' bufs) ∧ Rv64mc.Spec.Transcript.SpongeAt m' (spongeAddr regs) t'.sponge
   | none => m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecU64.tagOffset) =
-      BitVec.ofNat 64 GenF.Layouts.ResultVecU64.Err.tag ∧ live' = live
+      BitVec.ofNat 64 GenF.Layouts.ResultVecU64.Err.tag ∧
+      ErrWordOk m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecU64.Err.f0) ∧ live' = live
 
 /-- What it writes besides its stack and the heap: the slot and the sponge. -/
 def QueriesOut (regs : Reg → Word) (m : MachineState) (a : Word) : Prop :=

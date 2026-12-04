@@ -1,0 +1,48 @@
+fuzz_vso.py 100 3105 --kinds xs --mutate w2-xs-tag --jobs 12 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words
+  FAIL hint-rate4 seed 310509315 [n 634] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509321 [n 670] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509320 [n 694] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509317 [n 572] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509319 [n 517] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509325 [n 582; n 619] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509316 [n 659; n 646] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509326 [n 595; n 552] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509323 [n 617] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509322 [n 559] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509324 [n 602] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509318 [n 552] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509327 [n 617] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509329 [n 591; n 590] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509328 [n 612; n 556] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509332 [n 572] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509331 [n 562] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509334 [n 515] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509337 [n 603; n 583] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509333 [n 635; n 626] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509336 [n 541] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509335 [n 516] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509338 [n 694] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509330 [n 665; n 605] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509339 [n 542; n 668] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509341 [n 692] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509344 [n 672; n 552] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509343 [n 550; n 670] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509345 [n 670; n 665] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509349 [n 685] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509347 [n 579] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509340 [n 531; n 629] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509346 [n 583] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509348 [n 587] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509342 [n 594] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL match-arms-rate3 seed 310509350 [n 562] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509351 [n 620; n 620] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL chain4-rate1 seed 310509352 [n 527] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL heapbuf-dyn-rate2 seed 310509353 [n 640; n 636] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+  FAIL hint-rate4 seed 310509355 [n 697] ret Err 29: cut w2-xs: ['w2-xs: XSAt: x9 = 29']
+cases by kind, end, Model outcome, Pre:
+     66  xs | ret Err 29 | Model err | Pre held
+     34  xs+xs | ret Err 29 | Model err | Pre held
+Pre refused (binds nothing), by perturbation: 
+visits (Pre held): XS entry (n > 512) 100, w2-c0 100, w2-x 100, w2-xs 100
+labels without a cut (visits): 
+summary: 100 cases, 100 failures, mutations w2-xs-tag

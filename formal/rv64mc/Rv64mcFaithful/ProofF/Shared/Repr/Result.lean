@@ -4,13 +4,19 @@
   **`Result<E, VerifierError>` in the faithful image's memory** (`GenF.Layouts.ResultE`: tagged, 24 bytes), for a
   Model function returning `Option E`: `some v` is the `Ok` tag with `v`'s limbs, `none` the `Err` tag.
 
-  The `Err` arm pins the tag only, not the `VerifierError` payload at `Err.f0`: a Model in `Option` does not say
-  which error the Rust returns. A caller that branches on the error's variant needs a richer predicate over a Model
-  that names it.
+  The policy for an `Err`'s payload (the `VerifierError` at `Err.f0`): a Model in `Option` does not say which error
+  the Rust returns, so `ResultEAtH`'s `none` arm pins the tag only, and a contract's `Err` arm states the payload's
+  bound, a variant's discriminant (`ErrWordOk`). That is what a caller forwarding it as its own
+  `Result<(), VerifierError>` (niche-encoded, `Ok` the word `2^64 - 1`) needs: the forwarded word is an `Err`
+  (`ErrWordOk.ne_ok`). An exact code implies the bound and is optional; no end theorem needs one.
 
   ## Main definitions
 
-  * `ResultEAtH`
+  * `ResultEAtH`, `errVariants`, `ErrWordOk`
+
+  ## Main results
+
+  * `ErrWordOk.ne_ok`
 -/
 
 import Rv64mc.Model.Field

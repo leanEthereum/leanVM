@@ -15,7 +15,7 @@
 
   ## Main results
 
-  * `eslice_drop`, `kept_blk`, `evec_kept`
+  * `kept_blk`, `evec_kept`
   * `sumC`, `sumD`, `sumE`, `sum_proof`
 -/
 
@@ -23,6 +23,7 @@ import Rv64mcFaithful.ProofF.Keccak.Open.PSum
 import Rv64mcFaithful.ProofF.Keccak.Open.ModelA
 import Rv64mcFaithful.ProofF.Keccak.VerifyLayer.PAA
 import Rv64mc.Proof.Keccak.LinearTranspose
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Transcript
 
 namespace Rv64mc.ProofF.Keccak.Open
 
@@ -34,32 +35,6 @@ open Rv64mc.GenF.Verifier.Keccak.Open (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nS nE nC need : Nat}
 
 /-! ## Slices and kept regions -/
-
-/-- **A slice's tail** from element `k`. -/
-theorem eslice_drop {env : EnvH} {sp ptr len : Word} {xs : List E} {m : MachineState}
-    (h : ESliceH env sp ptr len xs m) {k : Nat} (hk : k ≤ xs.length) :
-    ESliceH env sp (ptr + BitVec.ofNat 64 (16 * k)) (BitVec.ofNat 64 (xs.length - k)) (xs.drop k) m := by
-  obtain ⟨-, ⟨hb, hel⟩, hw⟩ := h
-  simp only [List.length_map, GenF.Layouts.E.byteSize] at hb
-  have e : (ptr + BitVec.ofNat 64 (16 * k)).toNat = ptr.toNat + 16 * k := Rv64mc.toNat_add_ofNat (by omega)
-  refine ⟨by rw [List.length_drop], ⟨?_, fun j hj => ?_⟩, ?_⟩
-  · rw [e, List.length_map, List.length_drop]; simp only [GenF.Layouts.E.byteSize]; omega
-  · simp only [List.length_map, List.length_drop] at hj
-    have := hel (k + j) (by simp only [List.length_map]; omega)
-    simp only [List.getElem_map, List.getElem_drop, GenF.Layouts.E.byteSize] at this ⊢
-    rw [BitVec.add_assoc, ofNat_add_ofNat, show 16 * k + 16 * j = 16 * (k + j) by ring]
-    exact this
-  · by_cases hd : xs.drop k = []
-    · exact .inl hd
-    · right
-      have hlen : k < xs.length := by
-        by_contra hc; exact hd (List.drop_eq_nil_of_le (by omega))
-      rcases hw with h0 | ⟨hal, hwin, hst⟩
-      · subst h0; simp at hlen
-      simp only [GenF.Layouts.E.byteSize, List.length_drop] at hwin hst ⊢
-      rw [inWindow_iff] at hwin ⊢
-      rw [e]
-      refine ⟨by omega, by omega, by omega⟩
 
 /-- **A region inside a block in use is kept** by every callee that protects the block. -/
 theorem kept_blk {env : EnvH} {lv : List Hole} {sp a : Word} {n : Nat} {b : Hole} (hb : b ∈ lv)
@@ -399,7 +374,7 @@ theorem s101_pre {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {r :
   have hk := evec_kept hpv (lv := bS ++ X.live) (sp := X.sp) hbp
     (fun b hb => let h := block_heap hH (hbp b hb); ⟨h.1, h.2.1⟩) (fun b hb => block_low hH (hbp b hb)) hpb
   rw [e32] at hk
-  refine ⟨hFr3, hat3, eslice_drop hsl hpb, hk.1, hk.2, evec_len_lt hpv fun b hb => ?_⟩
+  refine ⟨hFr3, hat3, Contracts.ESliceH.sub hsl hpb, hk.1, hk.2, evec_len_lt hpv fun b hb => ?_⟩
   have := (block_heap hH (hbp b hb)).2.1
   rw [i12] at this
   omega

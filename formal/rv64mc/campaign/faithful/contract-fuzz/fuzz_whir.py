@@ -20,14 +20,15 @@ sys.path.insert(0, HERE)
 import emu, llff, capture, bcmodel
 from llff import align_size
 from contracts.common import BOT, TOP, ALLOC, STACKLIM, STACKTOP, INPUT, MUT, in_window
-from contracts import whir
+from contracts import whir, whir2
 
 SELF = ALLOC + 8
 SP = 0xbff00000
 RET = 0x80000000            # the return sentinel: `_start`, never reached again
 M64 = (1 << 64) - 1
 FNS = {'lanes': 'LanesOfC', 'at': 'SubspaceAtC', 'roots': 'SubspaceRootsC', 'config': 'DeriveConfigC',
-       'queries': 'SampleQueriesC', 'foldrow': 'FoldRowC', 'duplex': 'DuplexC'}
+       'queries': 'SampleQueriesC', 'foldrow': 'FoldRowC', 'duplex': 'DuplexC', 'glued': 'GluedEvalC',
+       'novel': 'NovelEvalC'}
 
 
 class FCap(capture.Cap):
@@ -272,7 +273,52 @@ def case_duplex(g, cap):
     return [a], tau
 
 
-CASES = {'lanes': case_lanes, 'at': case_at, 'roots': case_roots, 'config': case_config, 'queries': case_queries,
+def case_glued(g, cap):
+    """`GluedWeight::evaluate` on an `Ood` weight: the point and `x` of equal or of different lengths (`eq_eval`'s
+    assertion), the slot and the weight on the caller's stack, the point's buffer and `x` in blocks in use."""
+    rng = g.rng
+    m = rng.choice([0, 1, 2, 3, 5, 8, rng.randrange(0, 20)])
+    p = m if rng.random() < 0.5 else rng.choice([0, 1, 2, 4, 9, rng.randrange(0, 20)])
+    holes, live, addrs, tau = g.heap([max(16 * p, 16), max(16 * m, 16)])
+    cap.setup(holes, live)
+    sret = SP + 8 * rng.randrange(0, 4)
+    w = SP + 64
+    cap.poke(w, M64)
+    put_vec(cap, w + 8, p, addrs[0], p)
+    fill(cap, addrs[0], [g.word() for _ in range(2 * p)])
+    fill(cap, addrs[1], [g.word() for _ in range(2 * m)])
+    return [sret, w, addrs[1], m], tau
+
+
+def case_novel(g, cap):
+    """`novel_eval(coefficients, what)` with the free heap fragmented into small holes, so `novel_basis`'s vector
+    starts in a hole and moves as it grows."""
+    rng = g.rng
+    nc = rng.choice([1, 2, 3, 4, 5, 8, 16, 17, 33, rng.randrange(1, 70)])
+    nw = rng.choice([1, 2, 3, 4, 5, 6, 7, 8, rng.randrange(1, 12)])
+    holes, live, addrs, tau = g.heap([16 * nc, 8 * nw])
+    for _ in range(rng.randrange(0, 12)):
+        r = llff.allocate(holes, rng.choice([16, 24, 32, 48]), 8)
+        if r is None:
+            break
+        holes = r[2]
+        live.append((r[0], r[1]))
+        if rng.random() < 0.6:
+            r2 = llff.allocate(holes, 16, 8)
+            if r2 is None:
+                break
+            holes = r2[2]
+            live.append((r2[0], r2[1]))
+            holes = llff.deallocate(holes, BOT, TOP, r[0], r[1])
+            live.remove((r[0], r[1]))
+    tau = bcmodel.hi(holes, TOP)
+    cap.setup(holes, live)
+    fill(cap, addrs[0], [g.word() for _ in range(2 * nc)])
+    fill(cap, addrs[1], [rng.getrandbits(64) for _ in range(nw)])
+    return [addrs[0], nc, addrs[1], nw], tau
+
+
+CASES = {'glued': case_glued, 'novel': case_novel, 'lanes': case_lanes, 'at': case_at, 'roots': case_roots, 'config': case_config, 'queries': case_queries,
          'foldrow': case_foldrow, 'duplex': case_duplex}
 
 
@@ -285,7 +331,7 @@ def main():
         if a[i] == '--mutate': MUT.add(a[i + 1]); i += 2
         elif a[i] == '--elf': elf = a[i + 1]; i += 2
         else: raise SystemExit('unknown option ' + a[i])
-    con = next(c for c in whir.ALL if c.name == FNS[fn])
+    con = next(c for c in list(whir.ALL) + list(whir2.CONTRACTS['whir2']) if c.name == FNS[fn])
     cap = FCap(elf, con)
     entry = next(addr for mod, addr, _ in capture.funcs() if mod == con.modules[0])
     rng = random.Random(seed)

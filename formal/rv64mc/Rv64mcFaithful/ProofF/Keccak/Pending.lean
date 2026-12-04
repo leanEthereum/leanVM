@@ -23,7 +23,7 @@
 
   ## Main definitions
 
-  * `ApartB`, `OptionsAtH`, `TrOut`, `nsP`, `nsD`, `scP`, `scD`, `ekP`, `ekD`
+  * `ApartB`, `OptionsAtH`, `TrOut`, `nsP`, `nsD`, `scP`, `scD`, `ekP`, `ekD`, `mleP`
 -/
 
 import Rv64mc.CoreH.Contract
@@ -76,5 +76,9 @@ abbrev ekP (n : Nat) : Nat := eqKernelP n
 
 /-- `eq_kernel`'s drift (F's `eqKernelD`). -/
 abbrev ekD (n : Nat) : Nat := eqKernelD n
+
+/-- **`multilinear_eval::<E>`'s peak** for a table of `t` entries and a point of `n` coordinates: F's
+`multilinearEvalEP` (wave K3's `vkP` charges it). -/
+abbrev mleP (t n : Nat) : Nat := Rv64mc.ProofF.Shared.Contracts.multilinearEvalEP t n
 
 end Rv64mc.ProofF.Keccak.Pending
