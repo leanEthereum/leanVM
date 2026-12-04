@@ -105,8 +105,9 @@ theorem pt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
       M'.getMem (top + 18446744073709551072#64) = pp →
       M'.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 n →
       Mx env Out live (⟨pp.toNat, alignSize (16 * n)⟩ :: lv) (τ' + alignSize (16 * n)) top ret regs m M' →
-      (∀ y, ¬ (StepW env lv (top + 18446744073709551040#64) y ∨ (top.toNat - 576 ≤ y.toNat ∧
-        y.toNat < top.toNat - 104)) → M'.getMem y = M.getMem y) →
+      (∀ y, ¬ StepW env lv (top + 18446744073709551040#64) y → y.toNat ≠ top.toNat - 168 →
+        y.toNat ≠ top.toNat - 160 → y.toNat ≠ top.toNat - 152 → y.toNat ≠ top.toNat - 544 →
+        y.toNat ≠ top.toNat - 504 → M'.getMem y = M.getMem y) →
       At p i Q ret top rest 328 r' M') :
     At p i Q ret top rest 276 r M := by
   obtain ⟨⟨g, hA, hτ⟩, -⟩ := id hM
@@ -160,7 +161,7 @@ theorem pt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
       (by omega) (by omega)
     have n72 : top + 18446744073709551112#64 ≠ top + 18446744073709551072#64 := Tactic.ne_of_toNat (by omega)
     refine hk (m1.getMem (top + 18446744073709551448#64)) _ _ hn0 rfl rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ ?_
-      ?_ ?_ ?_ fun y hy => ?_
+      ?_ ?_ ?_ fun y hy n1 n2 n3 n4 n5 => ?_
     · rw [Tactic.rf_get_x10, hsh]; bv_omega
     · rw [Tactic.rf_get_x11]; bv_omega
     · rw [Tactic.rf_get_x18, hsh]; bv_omega
@@ -170,14 +171,15 @@ theorem pt_alloc (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = A
     · rw [MachineState.getMem_setMem_ne n72.symm, MachineState.getMem_setMem_eq]
     · rw [MachineState.getMem_setMem_eq, hsh]; bv_omega
     · rw [hq]; exact hMb
-    · rw [MachineState.getMem_setMem_ne fun e => hy (.inr (by subst e; omega)),
-        MachineState.getMem_setMem_ne fun e => hy (.inr (by subst e; omega)),
-        MachineState.getMem_setMem_ne fun e =>
-          hy (.inl (by subst e; exact .inr (.inr (.inl ⟨by omega, by omega⟩))))]
-      exact hret1_14 y fun h => hy (by
-        rcases h with h | h
-        · exact .inl h
-        · exact .inr (hsw y h))
+    · rw [MachineState.getMem_setMem_ne fun e => n5 (by subst e; omega),
+        MachineState.getMem_setMem_ne fun e => n4 (by subst e; omega),
+        MachineState.getMem_setMem_ne fun e => hy (by subst e; exact .inr (.inr (.inl ⟨by omega, by omega⟩)))]
+      exact hret1_14 y fun h => by
+        rcases h with h | h | h | h
+        · exact hy h
+        · exact n1 (by subst h; omega)
+        · exact n2 (by subst h; omega)
+        · exact n3 (by subst h; omega)
   -- `Err`: no room
   · have := galloc_none_not_room hA.1 hτ ⟨1, rfl⟩
       (AffErr.of_eq hret1_16 (w := top + 18446744073709551456#64) e456 hc)

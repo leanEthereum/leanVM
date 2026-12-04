@@ -132,7 +132,8 @@ theorem pt_zero (hp : p[i]? = some (tmpl L)) (hroom : env.stackLimit.toNat + 0x2
       r' .x23 = r .x23 → r' .x24 = r .x24 → r' .x25 = r .x25 → r' .x26 = r .x26 → r' .x27 = r .x27 →
       M'.getMem (top + 18446744073709551064#64) = 0#64 → M'.getMem (top + 18446744073709551112#64) = 0#64 →
       M'.getMem (top + 18446744073709551072#64) = 8#64 → Mx env Out live lv τ' top ret regs m M' →
-      (∀ y, ¬ (top.toNat - 576 ≤ y.toNat ∧ y.toNat < top.toNat - 104) → M'.getMem y = M.getMem y) →
+      (∀ y, y.toNat ≠ top.toNat - 552 → y.toNat ≠ top.toNat - 504 → y.toNat ≠ top.toNat - 544 →
+        M'.getMem y = M.getMem y) →
       (cap = 0 → At p i Q ret top rest 366 r' M') ∧ (cap ≠ 0 → At p i Q ret top rest 344 r' M')) :
     At p i Q ret top rest 442 r M := by
   have hw := hM.2.2.2.2.1
@@ -169,10 +170,10 @@ theorem pt_zero (hp : p[i]? = some (tmpl L)) (hroom : env.stackLimit.toNat + 0x2
       | rw [Tactic.rf_get_x27]
     · rw [MachineState.getMem_setMem_ne n2, MachineState.getMem_setMem_ne n1, MachineState.getMem_setMem_eq]
     · rw [MachineState.getMem_setMem_ne n3, MachineState.getMem_setMem_eq]
-    · intro y hy
-      rw [MachineState.getMem_setMem_ne fun e => hy (by subst e; omega),
-        MachineState.getMem_setMem_ne fun e => hy (by subst e; omega),
-        MachineState.getMem_setMem_ne fun e => hy (by subst e; omega)]
+    · intro y q1 q2 q3
+      rw [MachineState.getMem_setMem_ne fun e => q3 (by subst e; omega),
+        MachineState.getMem_setMem_ne fun e => q2 (by subst e; omega),
+        MachineState.getMem_setMem_ne fun e => q1 (by subst e; omega)]
   · refine (hk _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ MachineState.getMem_setMem_eq hM3 ?_).1 (by bv_omega)
     all_goals try first
       | rw [Tactic.rf_get_x2]
@@ -189,10 +190,10 @@ theorem pt_zero (hp : p[i]? = some (tmpl L)) (hroom : env.stackLimit.toNat + 0x2
       | rw [Tactic.rf_get_x27]
     · rw [MachineState.getMem_setMem_ne n2, MachineState.getMem_setMem_ne n1, MachineState.getMem_setMem_eq]
     · rw [MachineState.getMem_setMem_ne n3, MachineState.getMem_setMem_eq]
-    · intro y hy
-      rw [MachineState.getMem_setMem_ne fun e => hy (by subst e; omega),
-        MachineState.getMem_setMem_ne fun e => hy (by subst e; omega),
-        MachineState.getMem_setMem_ne fun e => hy (by subst e; omega)]
+    · intro y q1 q2 q3
+      rw [MachineState.getMem_setMem_ne fun e => q3 (by subst e; omega),
+        MachineState.getMem_setMem_ne fun e => q2 (by subst e; omega),
+        MachineState.getMem_setMem_ne fun e => q1 (by subst e; omega)]
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.ch_free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
