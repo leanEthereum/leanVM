@@ -34,12 +34,18 @@
   * `vw_heapW`, `heapW_vw`, `StepW.vw`, `Vx.static`, `Vx.lim`, `Vx.sp_eq`, `Vx.sp_toNat`, `Saved.read`, `Saved.keep`
   * `frameW_stk`, `frameW_res`, `frameW_ta`, `frameW_step`, `frameW_both`, `frameW_same`: stores that keep a frame
   * `Vx.fr_step`, `Vx.fr_keep`, `Vx.tr_keep`: `Fr` and the transcript across a step and frame writes
+  * `HeapAt.call`, `stop_room`, `heapW_split`: an allocating callee's call
   * `allocAt_store`, `allocAt_frameW`, `HeapAt.store`, `HeapAt.free`, `notStep_block`, `notStep_frame`,
     `notStep_region`, `notStep_off`, `off_own`
   * `pvec_buf`, `busLayout_bufs`, `busLayout_keep`, `LayoutsAt.keep`: the layouts' buffers and their keeping
   * `Vx.res_off`, `Vx.res_win`, `Vx.ta_win`, `Vx.ta_off`, `Vx.res_proof`, `Vx.slot_lt`, `Vx.bs_apart`: where the
     slot and the transcript lie
   * `Vx.call_frame`, `Vx.fr_call`, `Vx.heap_call`, `Vx.layouts_call`: a transcript method's call (`Vx.TrW`)
+  * `Vx.kept_vw`, `Vx.lay_end`, `Vx.lay_toNat`, `Vx.lay_word`, `Vx.lay_win`: the layout read through the frame
+  * `Vx.OwnW`, `Vx.own_word`, `Vx.own_vw`, `Vx.fr_entry`, `Vx.heap_entry`, `Vx.tr_entry`: the cut's facts from the
+    entry, after the prologue
+  * `Vx.blk_word`, `Vx.blocks_pre`: a layout's blocks read through the frame, as `bus_layout` asks
+  * `Vx.frame_toNat`, `Vx.fr_store`, `Vx.heap_store`, `Vx.layouts_store`, `Vx.tr_store`: a store into the frame
 -/
 
 import Rv64mcFaithful.ProofF.Bus.VerifyBusBalance.Cut
@@ -52,6 +58,8 @@ import Rv64mcFaithful.ProofF.Shared.Lemmas.Block
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Transcript
 import Rv64mc.GenF.Tmpl.Verifier.Bus.VerifyBusBalance
 import Rv64mc.TacticH.SymTH
+import Rv64mcFaithful.ProofF.Bus.BusLayout.Defs
+import Rv64mcFaithful.ProofF.Shared.Lemmas.MultilinearArgs
 
 namespace Rv64mc.ProofF.Bus.VerifyBusBalance
 
@@ -477,6 +485,45 @@ theorem off_own {live0 lv own : List Hole} {M : MachineState} {g : Rv64mc.Heap.L
     have hnd := (hp.nodup_iff.1 (canon_nodup hc))
     exact (List.disjoint_of_nodup_append hnd) hb hb0
 
+/-- **`HeapAt` after an allocating call** entered at top `τ` within the cut's budget, which returned with the
+blocks `new` added (its `PostRel` of drift `D`): the cut owns them too, `D` more spent. -/
+theorem HeapAt.call {live own live' new : List Hole} {spent D τ : Nat} {g' : Rv64mc.Heap.Llff.LHeap}
+    {M M' : MachineState} (h : HeapAt env live0 τ0 live M own spent) (hpre : HeapPre env.alloc live [] τ M)
+    (hτ : τ ≤ τ0 + spent) (hA' : AllocAt env.alloc M' g' live') (hr : PostRel live [] τ D live')
+    (hl : live' = new ++ live) : HeapAt env live0 τ0 live' M' (own ++ new) (spent + D) := by
+  obtain ⟨g, hA, -, hhi⟩ := hpre
+  have hg : g'.list.hi ≤ τ + D := by
+    have hb0 := GhostOk.bottom_le_hi hA.1 env.alloc_ok.2.1
+    have e1 := hA.1.1
+    have e2 := hA'.1.1
+    have e3 := hA'.1.2.1
+    by_cases ht : τ + D ≤ env.alloc.top
+    · refine hA'.1.2.2.1.hi_le (by omega) (by omega) fun b hb => ?_
+      by_cases hbl : b ∈ live
+      · have := hA.1.2.2.1.stop_le_hi hbl; omega
+      · exact hr.2 b hb hbl
+    · have := hA'.1.2.2.1.hi_le_top; omega
+  have hp : live'.Perm (own ++ new ++ live0) := by
+    rw [hl, List.append_assoc]
+    exact (h.perm.append_left new).trans (by
+      rw [← List.append_assoc, ← List.append_assoc]; exact List.perm_append_comm.append_right _)
+  exact ⟨hp, ⟨τ + D, g', hA', by simp, hg⟩, ⟨τ + D, ⟨g', hA', by simp, hg⟩, by omega⟩⟩
+
+/-- **A callee's stop without room** above a top within the cut's budget is the function's, its peak `P` within the
+budget's rest. -/
+theorem stop_room {τ spent P B : Nat} (h : ¬ Room env.alloc τ P) (hτ : τ ≤ τ0 + spent) (hB : spent + P ≤ B) :
+    ¬ Room env.alloc τ0 B := by
+  unfold Room at h ⊢; omega
+
+/-- **A call's write set** is a step's or its `Out`. -/
+theorem heapW_split {lv : List Hole} {Out : (Reg → Word) → MachineState → Word → Prop} {regs : Reg → Word}
+    {M : MachineState} {a : Word} (h : HeapW env lv [] Out regs M a) : StepW env lv (regs .x2) a ∨ Out regs M a := by
+  rcases h with h | h | h | h
+  · exact .inl (.inl h)
+  · exact .inr h
+  · exact .inl (.inr (.inr (.inl h)))
+  · exact .inl (.inr (.inr (.inr h)))
+
 /-- **`HeapAt` after a free** of the block `b` among the cut's own `b :: own`. -/
 theorem HeapAt.free {live live' own : List Hole} {spent : Nat} {m m' : MachineState} {b : Hole}
     (h : HeapAt env live0 τ0 live m (b :: own) spent) (hl : live' = live.erase b)
@@ -747,6 +794,253 @@ theorem layouts_call {sp' : Word} {live : List Hole} {spent : Nat} {M M' : Machi
     rcases hw with ⟨h3, -⟩ | ⟨h3, h4⟩
     · omega
     · exact off_own hh.perm hA V.pre.2.1.2.2.1 h3 h4 b hb ⟨h1, h2⟩
+
+/-- The frame's word at `c`. -/
+theorem frame_toNat {c : Nat} (hc : c < 0x5d0) : (spOf R0 + BitVec.ofNat 64 c).toNat = (spOf R0).toNat + c := by
+  have hs := V.sp_toNat
+  have hwt := V.win.top_le
+  exact toNat_add_ofNat (by omega)
+
+/-- **`Fr` across a store into the frame below the saves.** -/
+theorem fr_store {c : Nat} (hc : c + 8 ≤ 0x568) (v : Word) {regs regs' : Reg → Word} {M : MachineState}
+    (h : Fr env live0 R0 m0 regs M) (hx2 : regs' .x2 = spOf R0) :
+    Fr env live0 R0 m0 regs' (M.setMem (spOf R0 + BitVec.ofNat 64 c) v) := by
+  have e := V.frame_toNat (c := c) (by omega)
+  refine V.fr_keep (lv := live0) (sp' := spOf R0) h ((FrameW.refl (· = spOf R0 + BitVec.ofNat 64 c) M).setMem rfl)
+    (fun x hx => .inr (.inl ?_)) (fun _ hb => hb) (Nat.le_refl _) hx2
+  subst hx
+  omega
+
+/-- **`HeapAt` across a store into the frame.** -/
+theorem heap_store {c : Nat} (hc : c < 0x5d0) (v : Word) {live own : List Hole} {spent : Nat} {M : MachineState}
+    (h : HeapAt env live0 τ0 live M own spent) :
+    HeapAt env live0 τ0 live (M.setMem (spOf R0 + BitVec.ofNat 64 c) v) own spent := by
+  have e := V.frame_toNat (c := c) hc
+  have hs := V.sp_toNat
+  have hlim := V.lim
+  exact h.store (notStep_frame (sp := spOf R0) (sp' := spOf R0) (by omega) (Nat.le_refl _) (by omega))
+
+/-- **The layouts across a store into the frame** off their headers, their blocks among the cut's. -/
+theorem layouts_store {c : Nat} (hc : c + 8 ≤ 0x218 ∨ (0x2c0 ≤ c ∧ c < 0x5d0)) (v : Word) {live own bL : List Hole}
+    {spent : Nat} {M : MachineState} (hh : HeapAt env live0 τ0 live M own spent) (hb : ∀ b ∈ bL, b ∈ own)
+    (h : LayoutsAt l (spOf R0) M bL) : LayoutsAt l (spOf R0) (M.setMem (spOf R0 + BitVec.ofNat 64 c) v) bL := by
+  have e := V.frame_toNat (c := c) (by omega)
+  have hs := V.sp_toNat
+  have hlim := V.lim
+  have hlay := env.layout
+  have hao := env.alloc_ok.2.2.1
+  have hst := env.stat_le_stack
+  obtain ⟨τ, ⟨g, hA, -, -⟩, -⟩ := hh.budget
+  refine LayoutsAt.keep h (by omega) fun x hx => MachineState.getMem_setMem_ne fun hx' => ?_
+  subst hx'
+  rcases hx with ⟨h1, h2⟩ | ⟨b, hb', h1, h2⟩
+  · omega
+  · obtain ⟨c1, c2, -⟩ := allocAt_block hA (hh.perm.symm.subset (List.mem_append_left _ (hb b hb')))
+    omega
+
+/-- **The transcript across a store into the frame below the saves.** -/
+theorem tr_store {c : Nat} (hc : c + 8 ≤ 0x568) (v : Word) {live own : List Hole} {spent : Nat} {M : MachineState}
+    {t' : Model.TState} (hh : HeapAt env live0 τ0 live M own spent) (htr : TranscriptAtH env M (R0 .x12) t' bs)
+    (hpa : proofAddr M (R0 .x12) = proofAddr m0 (R0 .x12)) :
+    TranscriptAtH env (M.setMem (spOf R0 + BitVec.ofNat 64 c) v) (R0 .x12) t' bs := by
+  have e := V.frame_toNat (c := c) (by omega)
+  obtain ⟨τ, ⟨g, hA, -, -⟩, -⟩ := hh.budget
+  refine V.tr_keep (sp' := spOf R0) htr hpa hA ((FrameW.refl (· = spOf R0 + BitVec.ofNat 64 c) M).setMem rfl)
+    (fun x hx => .inr ?_) (fun b hb => hh.perm.symm.subset (List.mem_append_right _ hb)) (Nat.le_refl _)
+  subst hx
+  omega
+
+omit V in
+/-- **A region the entry reads is outside `VW`**: kept by the function (`KeptH` at the entry) and apart from the slot
+and the transcript. -/
+theorem kept_vw {a x : Word} {n : Nat} (hk : KeptH env live0 [] (R0 .x2) a n)
+    (h1 : Apart a n (R0 .x10) GenF.Layouts.ResultBusResult.byteSize)
+    (h2 : Apart a n (R0 .x12) GenF.Layouts.Transcript.byteSize) (hx1 : a.toNat ≤ x.toNat)
+    (hx2 : x.toNat < a.toNat + n) :
+    ¬ VW env (R0 .x2) (R0 .x10) (R0 .x12) live0 x := by
+  intro hv
+  refine hk x hx1 hx2 ?_
+  unfold Apart at h1 h2
+  rcases hv with h | h | h | h | h
+  · exact .inl h
+  · exact .inr (.inr (.inl h))
+  · exact .inr (.inr (.inr ⟨h.1, h.2.1, fun ⟨b, hb, _, hm⟩ => h.2.2 b hb hm⟩))
+  · omega
+  · omega
+
+/-- The layout's bytes lie below `2^64`, in a window. -/
+theorem lay_end : (R0 .x11).toNat + GenF.Layouts.Layout.byteSize ≤ 0xc0000000 := by
+  obtain ⟨-, -, -, ⟨-, h | ⟨b, hb, h1, h2⟩⟩, -⟩ := V.pre
+  · exact h.2
+  · obtain ⟨g, hA, -⟩ := V.heap
+    obtain ⟨-, c2, -⟩ := allocAt_block hA hb
+    have := V.win.heapEnd_le
+    omega
+
+/-- The layout's word at `c`. -/
+theorem lay_toNat {c : Nat} (hc : c ≤ GenF.Layouts.Layout.byteSize) :
+    (R0 .x11 + BitVec.ofNat 64 c).toNat = (R0 .x11).toNat + c := by
+  have := V.lay_end
+  exact toNat_add_ofNat (by omega)
+
+/-- **The layout's word at `c` is the entry's** in a memory that keeps `Fr`'s frame. -/
+theorem lay_word {M : MachineState} (h : FrameW (VW env (R0 .x2) (R0 .x10) (R0 .x12) live0) m0 M) {c : Nat}
+    (hc : c + 8 ≤ GenF.Layouts.Layout.byteSize) :
+    M.getMem (R0 .x11 + BitVec.ofNat 64 c) = m0.getMem (R0 .x11 + BitVec.ofNat 64 c) := by
+  obtain ⟨-, -, -, -, hk, -, -, -, -, -, -, -, -, -, -, ha1, ha2, -⟩ := V.pre
+  have e := V.lay_toNat (c := c) (by omega)
+  exact h _ (kept_vw hk ha1 ha2 (by omega) (by simp only [GenF.Layouts.Layout.byteSize] at hc ⊢; omega))
+
+/-- **The layout's word at `c`** is in a window and aligned. -/
+theorem lay_win {c : Nat} (hc : c + 8 ≤ GenF.Layouts.Layout.byteSize) (h8 : c % 8 = 0) :
+    inWindow (R0 .x11 + BitVec.ofNat 64 c) 8 = true ∧ (R0 .x11 + BitVec.ofNat 64 c).toNat % 8 = 0 := by
+  obtain ⟨-, -, -, ⟨hal, h | ⟨b, hb, h1, h2⟩⟩, -⟩ := V.pre
+  all_goals have e := V.lay_toNat (c := c) (by omega)
+  all_goals simp only [GenF.Layouts.Layout.byteSize] at hc ⊢
+  · have hst := env.stat_le_stack
+    have hge := V.win.alloc_ge
+    have hlim := V.lim
+    rw [V.x2] at h
+    simp only [GenF.Layouts.Layout.byteSize] at h
+    exact ⟨inWindow_iff.2 (.inr ⟨by omega, by omega⟩), by omega⟩
+  · obtain ⟨g, hA, -⟩ := V.heap
+    obtain ⟨c1, c2, -⟩ := allocAt_block hA hb
+    have := V.win.heapEnd_le
+    have := V.win.heap_ge
+    simp only [GenF.Layouts.Layout.byteSize] at h1 h2
+    exact ⟨inWindow_iff.2 (.inl ⟨by omega, by omega⟩), by omega⟩
+
+/-- **The function's own frame**, `[sp, top)`: what the prologue writes. -/
+abbrev OwnW (R0 : Reg → Word) (top : Word) : Word → Prop :=
+  fun a => (spOf R0).toNat ≤ a.toNat ∧ a.toNat < top.toNat
+
+/-- **A word of the function's own frame**, `top` less at most `0x5d0`. -/
+theorem own_word {c : Word} (hc : 2 ^ 64 - 0x5d0 ≤ c.toNat) : OwnW R0 top (top + c) := by
+  have hsp := V.sp_toNat
+  have hlim := V.lim
+  have e := toNat_neg (t := top) (c := c) (k := 2 ^ 64 - c.toNat) (by have := c.isLt; omega) (by omega)
+  exact ⟨by rw [e]; omega, by rw [e]; omega⟩
+
+/-- **The function's own frame is inside `VW`.** -/
+theorem own_vw {M : MachineState} (hf : FrameW (OwnW R0 top) m0 M) :
+    FrameW (VW env (R0 .x2) (R0 .x10) (R0 .x12) live0) m0 M := by
+  have hsp := V.sp_toNat
+  have hlim := V.lim
+  exact fun a ha => hf a fun ⟨h1, h2⟩ => ha (.inl ⟨by omega, by rw [V.x2]; omega⟩)
+
+/-- **`Fr` from the entry**, after writes into the function's own frame that leave the saves. -/
+theorem fr_entry {regs : Reg → Word} {M : MachineState} (hf : FrameW (OwnW R0 top) m0 M) (hs : Saved (spOf R0) R0 M)
+    (hx2 : regs .x2 = spOf R0) : Fr env live0 R0 m0 regs M := by
+  have hsp := V.sp_toNat
+  have hlim := V.lim
+  refine ⟨hx2, V.own_vw hf, hs, ?_⟩
+  have hn := (V.pre.2.1.2.1.1).nowrap
+  simp only [GenF.Layouts.Transcript.byteSize] at hn
+  have e : (R0 .x12 + BitVec.ofNat 64 GenF.Layouts.Transcript.proof).toNat =
+      (R0 .x12).toNat + GenF.Layouts.Transcript.proof :=
+    toNat_add_ofNat (by simp only [GenF.Layouts.Transcript.proof]; omega)
+  have hp : GenF.Layouts.Transcript.proof < GenF.Layouts.Transcript.byteSize := by decide
+  unfold proofAddr
+  refine hf _ fun ⟨h1, h2⟩ => ?_
+  have := V.ta_off (x := R0 .x12 + BitVec.ofNat 64 GenF.Layouts.Transcript.proof) (by omega) (by omega)
+  omega
+
+/-- **`HeapAt` from the entry**, nothing owned, after writes into the function's own frame. -/
+theorem heap_entry {M : MachineState} (hf : FrameW (OwnW R0 top) m0 M) : HeapAt env live0 τ0 live0 M [] 0 := by
+  have hsp := V.sp_toNat
+  have hlim := V.lim
+  obtain ⟨g, hA, ho, hhi⟩ := V.heap
+  have hA' : AllocAt env.alloc M g live0 :=
+    allocAt_frameW (sp := spOf R0) hA hf fun x ⟨h1, _⟩ => notStep_frame (by omega) (Nat.le_refl _) h1
+  exact ⟨List.Perm.refl _, ⟨τ0, g, hA', ho, hhi⟩, ⟨τ0, ⟨g, hA', ho, hhi⟩, by omega⟩⟩
+
+/-- **The transcript from the entry**, after writes into the function's own frame. -/
+theorem tr_entry {M : MachineState} (hf : FrameW (OwnW R0 top) m0 M) : TranscriptAtH env M (R0 .x12) t bs := by
+  have hs := V.sp_toNat
+  have hlim := V.lim
+  have hlay := env.layout
+  have hao := env.alloc_ok.2.2.1
+  have hst := env.stat_le_stack
+  have htr := V.pre.2.1.2.1.1
+  obtain ⟨g, hA, -, -⟩ := V.heap
+  refine htr.keep hf (fun x h1 h2 ⟨h3, h4⟩ => ?_) (fun x h1 h2 ⟨h3, h4⟩ => ?_) (fun b hb x h1 h2 ⟨h3, h4⟩ => ?_)
+  · have := V.ta_off h1 h2; omega
+  · have hal := htr.proof.aligned
+    have hr := V.pre.2.1.2.1.2.2.1
+    simp only [GenF.Layouts.Proof.byteSize] at h2 hr
+    rw [V.x2] at hr; unfold ReadOk at hr; omega
+  · obtain ⟨c1, c2, -⟩ := allocAt_block hA (V.pre.2.1.1 b hb)
+    omega
+
+/-- **A word of a layout's block is the entry's** in a memory that keeps `Fr`'s frame. -/
+theorem blk_word {M : MachineState} (h : FrameW (VW env (R0 .x2) (R0 .x10) (R0 .x12) live0) m0 M) {b : Hole}
+    (hb : b ∈ bl) {x : Word} (h1 : b.addr ≤ x.toNat) (h2 : x.toNat < b.addr + b.size) : M.getMem x = m0.getMem x := by
+  obtain ⟨-, -, -, -, -, hbl, -, -, -, -, -, -, -, -, -, -, -, -, -, hap⟩ := V.pre
+  obtain ⟨g, hA, -⟩ := V.heap
+  obtain ⟨c1, c2, -⟩ := allocAt_block hA (hbl b hb).1
+  have hlay := env.layout
+  have hao := env.alloc_ok.2.2.1
+  have hst := env.stat_le_stack
+  have := V.win.heapEnd_le
+  obtain ⟨ha1, ha2⟩ := hap b (List.mem_append_left _ hb)
+  have e : (BitVec.ofNat 64 b.addr).toNat = b.addr := by rw [BitVec.toNat_ofNat]; omega
+  unfold Apart at ha1 ha2
+  rw [e] at ha1 ha2
+  refine h x fun hv => ?_
+  rcases hv with ⟨h3, -⟩ | ⟨h3, h4⟩ | ⟨-, -, h3⟩ | ⟨h3, h4⟩ | ⟨h3, h4⟩
+  · omega
+  · omega
+  · exact h3 b (hbl b hb).1 ⟨h1, h2⟩
+  · omega
+  · omega
+
+/-- **A layout's `Vec<BusBlock>` as `bus_layout` reads it**: its blocks' sizes from the pointer word
+(`BlocksLogRowsAt`) in a memory that keeps `Fr`'s frame, kept by and readable to a call from any `sp'`, the byte
+count's bound, and the length word. -/
+theorem blocks_pre {a : Word} {xs : List BusBlock} {bp live : List Hole} {M : MachineState} {sp' : Word}
+    (hv : VecAtH GenF.Layouts.BusBlock.byteSize BusBlockAtH m0 a xs bp) (hbp : ∀ b ∈ bp, b ∈ bl)
+    (hM : FrameW (VW env (R0 .x2) (R0 .x10) (R0 .x12) live0) m0 M) (hl : ∀ b ∈ live0, b ∈ live) :
+    BusLayout.BlocksLogRowsAt M (m0.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr)) xs ∧
+      KeptH env live [] sp' (m0.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr))
+        (GenF.Layouts.BusBlock.byteSize * xs.length) ∧
+      (xs = [] ∨ ReadOk env sp' (m0.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.ptr))
+        (GenF.Layouts.BusBlock.byteSize * xs.length)) ∧
+      GenF.Layouts.Placement.byteSize * (3 + xs.length) ≤ 2 ^ 63 - 1 ∧
+      m0.getMem (a + BitVec.ofNat 64 GenF.Layouts.Vec.len) = BitVec.ofNat 64 xs.length := by
+  obtain ⟨cap, ptr, buf, ebs, -, hptr, hlen, hle, -, hend, hbuf, hebs, hel, rfl⟩ := hv
+  obtain ⟨-, -, -, -, -, hbl, -⟩ := V.pre
+  obtain ⟨g, hA, -⟩ := V.heap
+  have hlay := env.layout
+  have hw1 := V.win.heapEnd_le
+  have hw2 := V.win.heap_ge
+  rw [hptr]
+  simp only [GenF.Layouts.BusBlock.byteSize, GenF.Layouts.Placement.byteSize] at hend hel hbuf ⊢
+  rcases Nat.eq_zero_or_pos xs.length with h0 | hpos
+  · have hx : xs = [] := List.length_eq_zero_iff.1 h0
+    subst hx
+    exact ⟨⟨by simp; omega, .inl rfl, fun k hk => absurd hk (by simp)⟩, KeptH.zero, .inl rfl, by simp, hlen⟩
+  rcases hbuf with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
+  · omega
+  have hb : b ∈ bl := hbp b (by simp)
+  obtain ⟨c1, c2, -⟩ := allocAt_block hA (hbl b hb).1
+  have hb8 := (hbl b hb).2
+  have hsz : 48 * cap ≤ b.size := hbs ▸ le_alignSize _
+  have h48 : GenF.Layouts.BusBlock.byteSize = 48 := rfl
+  refine ⟨⟨by rw [h48]; omega, .inr (by omega), fun k hk => ?_⟩, KeptH.of_block (hl b (hbl b hb).1) (by simp)
+    (by omega) (by simp only [Hole.stop]; omega) c1 c2, .inr (.inr ⟨by
+      rw [inWindow_iff, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; left; constructor <;> omega,
+      .inl (by have := env.stat_le_stack; omega)⟩), by omega, hlen⟩
+  have hk' : k < ebs.length := by omega
+  obtain ⟨hlr, -, -, hw, -⟩ := hel k hk hk'
+  have e : ptr + BitVec.ofNat 64 (48 * k + GenF.Layouts.BusBlock.log_rows) =
+      ptr + BitVec.ofNat 64 (48 * k) + BitVec.ofNat 64 GenF.Layouts.BusBlock.log_rows := by
+    rw [BitVec.ofNat_add, BitVec.add_assoc]
+  have hk48 : 48 * k + 48 ≤ 48 * cap := by omega
+  refine ⟨hlr, ?_⟩
+  rw [e, ← hw]
+  simp only [GenF.Layouts.BusBlock.log_rows]
+  refine V.blk_word hM hb ?_ ?_ <;> rw [toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega),
+    toNat_add_ofNat (by omega)] <;> omega
 
 end Vx
 
