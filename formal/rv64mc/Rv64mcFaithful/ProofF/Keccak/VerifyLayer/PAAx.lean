@@ -320,6 +320,8 @@ theorem aa1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : N
       | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ (bP ++ bM ++ bE ++ bPt ++ V.live)) ∧
           (∀ b ∈ bufs, b ∉ bP ++ bM ++ bE ++ bPt ++ V.live) ∧
           EVecAtH m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          m1.getMem (V.sl 0x2b0 + BitVec.ofNat 64 (GenF.Layouts.VecEE.f0 + GenF.Layouts.Vec.cap)) =
+            BitVec.ofNat 64 point.length ∧
           EAtH m1 (V.sl 0x2b0 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
           TranscriptAtH V.env m1 V.tr t' V.bs ∧ proofAddr m1 V.tr = proofAddr M V.tr
       | none => live'.Perm (bP ++ bM ++ bE ++ bPt ++ V.live) ∧
@@ -341,7 +343,7 @@ theorem aa1_post {V : Ent} {L : GenF.Verifier.Keccak.VerifyLayer.Link} {need : N
   refine ⟨product, t1, pcap, pptr, bP, s, t2, mptr, bM, eptr, bE, point, v1, t3, bPt, hP', h20, hSc1, hEP', h25, h22,
     ?_⟩
   split at hm
-  · obtain ⟨bufs, hp, hfrs, hev, hea, hT, hq⟩ := hm
+  · obtain ⟨bufs, hp, hfrs, hev, -, hea, hT, hq⟩ := hm
     rw [e] at hp hfrs
     refine ⟨bufs, hbase hA' hr hp hfrs hS hc h2, ⟨hT, hq.trans hTr.2⟩, ?_, ?_⟩
     · simpa only [GenF.Layouts.VecEE.f0, BitVec.add_zero] using hev

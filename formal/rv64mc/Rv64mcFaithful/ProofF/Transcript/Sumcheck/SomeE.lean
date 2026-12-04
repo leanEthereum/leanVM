@@ -117,7 +117,7 @@ theorem sd_hdr {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some 
   have hbl : (⟨(R .x8).toNat, alignSize 16⟩ : Hole) ∉ X.live := fun h =>
     hfr _ (List.mem_cons_self ..) (List.mem_cons_of_mem _ h)
   have hkb : ∀ y : Word, (R .x8).toNat ≤ y.toNat → y.toNat < (R .x8).toNat + 16 → _ := fun y h1 h2 =>
-    blk_sw' O C hf hg hl hbm hbl (y := y) h1 (by simp only [a16]; omega)
+    blk_sw' O C hf hg hl hbm hbl (y := y) h1 (by simp only [alignSize_16]; omega)
   have hkA : ∀ y : Word, (X.sp.toNat + 0xb8 ≤ y.toNat ∧ y.toNat < X.sp.toNat + 0xe8) → Auto.KeepA X.env g y :=
     fun y hy => Auto.keepA_out hg (by omega)
   refine hN _ _ ⟨pt, c, tk, Qp, f, tail, t2, bt, cap,
@@ -245,7 +245,7 @@ theorem sd_call {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
     rw [show GenF.Layouts.E.byteSize * (1 + tail.length) = 16 * X.count by
       simp only [GenF.Layouts.E.byteSize]; omega]
     exact (room_round1 F (by omega) hr).2
-  · obtain ⟨h', live', hA', -, bufs, hperm, hbn, hEV⟩ := hret1_16
+  · obtain ⟨h', live', hA', -, ⟨bufs, hperm, hbn, hEV⟩, -⟩ := hret1_16
     obtain ⟨hLw, T⟩ := K ()
     have hA1 := allocAt_perm hA' hperm
     have hl : ∀ b ∈ X.live, b ∈ (⟨(R .x8).toNat, alignSize 16⟩ :: bt) ++ X.pb Qp :: X.live := fun b hb =>

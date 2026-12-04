@@ -14,6 +14,8 @@
   * `copy_pairs`, `copy_elems`: `memcpy`'s copy of limb pairs, or of a slice of `E`s, as its elements
   * `claimStores_keep`, `claimStores_frame`, `claimAt_claimStores`; `vecHdr_keep`, `vecAt_vecHdr`
   * `readAtH_keep`: a `ReadAtH` range as numbers, outside a scoped contract's write set
+  * `alignSize_16`, `alignSize_32`, `alignSize_mul16`: block sizes
+  * `hi_le_of_stops`, `heapW_of_mem`: the heap's top under the blocks' ends; a byte of a new block in a write set
 -/
 
 import Rv64mcFaithful.ProofF.Shared.Lemmas.Move
@@ -207,5 +209,40 @@ theorem readAtH_keep {env : EnvH} {live : List Hole} {g : LHeap} (hg : GhostOk e
 /-- Two words of numbers below `2^64` are equal exactly when the numbers are. -/
 theorem ofNat_eq {a n : Nat} (ha : a < 2 ^ 64) (hn : n < 2 ^ 64) : BitVec.ofNat 64 a = BitVec.ofNat 64 n ↔ a = n :=
   ⟨fun h => by have := congrArg BitVec.toNat h; simp only [BitVec.toNat_ofNat] at this; omega, fun h => h ▸ rfl⟩
+
+/-- `alignSize 16`. -/
+theorem alignSize_16 : alignSize 16 = 16 := by decide
+
+/-- `alignSize 32`. -/
+theorem alignSize_32 : alignSize 32 = 32 := by decide
+
+/-- `alignSize` of a positive multiple of `16`. -/
+theorem alignSize_mul16 {d : Nat} (h : 0 < d) : alignSize (16 * d) = 16 * d := by
+  unfold alignSize alignUp minSize
+  rw [Nat.max_eq_left (by omega)]
+  omega
+
+/-- The heap's top at most `t` where every block in use ends by `t`. -/
+theorem hi_le_of_stops {ae : AllocEnv} {g : LHeap} {lv : List Hole} (hg : GhostOk ae g lv) {b0 : Hole} (hb0 : b0 ∈ lv)
+    {t : Nat} (h : ∀ b ∈ lv, b.stop ≤ t) : g.list.hi ≤ t := by
+  have hk := hg.2.2.1.block b0 hb0
+  have h0 := h b0 hb0
+  simp only [Hole.stop] at hk h0
+  by_cases ht : t ≤ g.list.top
+  · exact hg.2.2.1.hi_le (by omega) ht h
+  · have := hg.2.2.1.hi_le_top; omega
+
+/-- **A byte of a block in use not among the entry's is free at the entry**, so neither stack nor transcript. -/
+theorem heapW_of_mem {env : EnvH} {live lv : List Hole} {g : LHeap} (hg : GhostOk env.alloc g lv)
+    {b : Hole} (hb : b ∈ lv) (hbl : b ∉ live) (hl : ∀ c ∈ live, c ∈ lv)
+    {Out : (Reg → Word) → MachineState → Word → Prop} {regs : Reg → Word} {m : MachineState} {y : Word}
+    (h1 : b.addr ≤ y.toNat) (h2 : y.toNat < b.addr + b.size) : HeapW env live [] Out regs m y := by
+  have hk := hg.2.2.1.block b hb
+  rw [hg.1, hg.2.1] at hk
+  simp only [Hole.stop] at hk
+  exact HeapW.free (by omega) (by omega) fun c hc hm => hbl (by
+    have := hg.2.2.1.eq_of_mem (List.mem_append_right _ (hl c hc)) (List.mem_append_right _ hb) hm
+      (by simp only [Hole.Mem, Hole.stop]; omega)
+    exact this ▸ hc)
 
 end Rv64mc.ProofF.Shared

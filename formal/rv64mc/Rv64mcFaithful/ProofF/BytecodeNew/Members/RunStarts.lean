@@ -19,6 +19,7 @@
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.Defs
 import Rv64mcFaithful.ProofF.BytecodeNew.Members.RunOrder
 import Rv64mcFaithful.ProofF.Auto.Site
+import Rv64mcFaithful.ProofF.Shared.Repr.Vec
 
 namespace Rv64mc.ProofF.BytecodeNew.Members
 
@@ -41,9 +42,6 @@ def StOut (env : EnvH) (sp : Word) (lv : List Hole) (n : Nat) (R0 : Reg → Word
     S.toNat + alignSize (8 * (n + 2)) ≤ env.alloc.top ∧ S.toNat % 8 = 0 ∧ StartsAt (n + 1) M S (fun _ => 0) ∧
     FrameW (fun a => (sp.toNat + 0xb0 ≤ a.toNat ∧ a.toNat < sp.toNat + 0xc8) ∨ StepW env lv sp a) M0 M ∧
     env.Static M ∧ M.code = M0.code
-
-theorem le_alignSize (x : Nat) : x ≤ alignSize x := by
-  unfold alignSize; exact (le_max_left _ _).trans (le_alignUp _ 8 (by omega))
 
 theorem size_eq {n : Nat} (_hn : n ≤ 16384) :
     (BitVec.ofNat 64 n + 2#64) <<< 3 = BitVec.ofNat 64 (8 * (n + 2)) := by
@@ -96,7 +94,7 @@ theorem starts_run {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {n
   have e200 : (sp + 200#64).toNat = sp.toNat + 200 := toNat_add_ofNat (by omega)
   have s8 : (sp + 176#64 + 8).toNat = sp.toNat + 184 := by rw [BitVec.toNat_add, e176]; simp; omega
   have s16 : (sp + 176#64 + 16).toNat = sp.toNat + 192 := by rw [BitVec.toNat_add, e176]; simp; omega
-  have hla := le_alignSize (8 * (n + 2))
+  have hla := Shared.le_alignSize (8 * (n + 2))
   rv_introT r2
   rv_symTH hp stop [1252, 1282] with [hL] using [ha, hs, hhalt]
   · exact fun fr st r' m' h2 =>

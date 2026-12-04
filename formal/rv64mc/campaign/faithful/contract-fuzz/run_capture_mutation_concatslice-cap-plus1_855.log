@@ -1,0 +1,27 @@
+capture.py --mode contracts --contracts concatslice --mutate concatslice-cap-plus1 --jobs 3 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words
+mode contracts, contracts concatslice, mutations concatslice-cap-plus1, cuts -, windows on, seed 0, 3 runs
+run chain4-rate1: 38700 words, 184831937 steps, 206s, halt 0; allocations 11221, frees 11221
+run fibonacci-rate4: 16664 words, 114356401 steps, 128s, halt 0; allocations 8638, frees 8638
+run hash-slices-rate1: 37164 words, 182192166 steps, 201s, halt 0; allocations 11108, frees 11108
+ConcatSliceEC: 423 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 423
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.VerifyStackedOpening (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 800073c0 | count 2 | Pre held: 3
+    Verifier.VerifyStackedOpening (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 80007404 | count 2 | Pre held: 3
+    Verifier.Multilinear.Placement.StackPoint (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 800111ec | count 2 | Pre held: 405
+    Verifier.Bus.VerifyBusBalance (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 8001b7dc | count 2 | Pre held: 3
+    Verifier.Keccak.VerifyKeccak (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 8002267c | count 2 | Pre held: 3
+    Verifier.Keccak.VerifyKeccak (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 80023090 | count 2 | Pre held: 3
+    Verifier.Keccak.VerifyKeccak (Alloc.Slice.SliceRefSliceE.AsConcatE.Concat) 80023558 | count 3 | Pre held: 3
+  [chain4-rate1] post at Verifier.Bus.VerifyBusBalance ra 8001b7dc: header: cap 11 len 11, want len 11; args bffff5b0 bffff620 2 bffff928; stack Start > Main > Verifier.Walk > Verifier.Bus.VerifyBusBalance
+  [chain4-rate1] post at Verifier.Keccak.VerifyKeccak ra 8002267c: header: cap 6 len 6, want len 6; args bfffee80 bffff3a0 2 bffffa08; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [chain4-rate1] post at Verifier.Keccak.VerifyKeccak ra 80023090: header: cap 15 len 15, want len 15; args bfffefa0 bffff3a0 2 ed2b1234ee7df0f8; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [chain4-rate1] post at Verifier.Keccak.VerifyKeccak ra 80023558: header: cap 15 len 15, want len 15; args bffffc48 bffff3a0 3 186a4acff159cf8; stack Start > Main > Verifier.Walk > Verifier.Keccak.VerifyKeccak
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 8; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 8; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 8; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 7; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 5; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 5; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 5; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+  [chain4-rate1] post at Verifier.Multilinear.Placement.StackPoint ra 800111ec: header: cap 16 len 16, want len 16; args bffff798 bffff720 2 5; stack Start > Main > Verifier.Walk > Alloc.Vec.VecTStackWeightEE.ExtendDesugaredFilterMapH564fde45 > Verifier.Multilinear.Placement.StackPoint
+summary: contracts concatslice, 3 runs, 423 calls checked, 423 failures (Pre 0, other 423), 0 shadow/ABI errors, 0 cut failures, Model route 0 checked 0 failures, 206s (ConcatSliceEC 423 calls, Pre fails 0, other failures 423)

@@ -124,7 +124,7 @@ theorem lane_close (G : Geo X) (hTK : TrKeepT) (hI : LaneAt X slot v' t' seg lan
       fun j hj => (laneR_out G hF (by omega) (by omega)).trans (hpS j hj), ?_, w170.trans r12, w178.trans r11,
       ?_, hP, ?_, ?_, ?_⟩
   · rw [k70, show X.at_ 0x168 = X.sp + 360#64 from rfl, w168, r15, r6, add_ofNat_ofNat]
-  · rw [k70, show X.at_ 0x188 = X.sp + 392#64 from rfl, w188, r6, r14, shl4_eq (by omega)]
+  · rw [k70, show X.at_ 0x188 = X.sp + 392#64 from rfl, w188, r6, r14, Shared.shl4_eq _]
     apply BitVec.eq_of_toNat_eq
     simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
     omega

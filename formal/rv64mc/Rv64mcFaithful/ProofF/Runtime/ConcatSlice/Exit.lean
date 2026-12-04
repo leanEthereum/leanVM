@@ -3,7 +3,7 @@
 
   **`[&[E]]::concat`'s exit** (labels 79 to 94, pc 158 to the return): from the copy loop's state after every slice
   (`Stg … ss.length`), the vector's header copied from the frame's slots to the result's slot `a0`, the registers
-  restored, the return; `ConcatSliceEC`'s postcondition (`FreshEVec` of the buffer's block).
+  restored, the return; `ConcatSliceEC`'s postcondition (`FreshEVec` of the buffer's block, its capacity).
 
   ## Main definitions
 
@@ -38,7 +38,9 @@ abbrev cD (regs : Reg → Word) (m : MachineState) : Nat :=
 abbrev Cont (env : EnvH) (p : Lprog (Op Reg) Reg) (live : List Hole) (τ : Nat) (ss : List (List E))
     (Q : State rvIsa → Prop) (ret top : Word) (rest : List Frame) (R0 : Reg → Word) (m0 : MachineState) : Prop :=
   ∀ r' m', HoldsTH.post env (fun regs m _ m' => HeapPost env.alloc live [] τ (cD regs m)
-      (fun live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs)) m') (HeapW env live [] Out) ret top
+      (fun live' => FreshEVec live regs m' live' (ss.flatten.map Model.limbs) ∧
+        m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 ss.flatten.length) m')
+      (HeapW env live [] Out) ret top
       R0 m0 r' m' →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩
 
@@ -63,13 +65,15 @@ theorem Fx.sret_where (F : Fx env p i L needC top m0 R0 live τ ss) :
   Runtime.sret_where F.pre.2.2.2.2.2.2.1 F.hsp
 
 /-- **The exit's memory and heap**: the header copied to the result's slot; the contract's frame, the static data,
-the saved registers, and `HeapPost` with `FreshEVec`. -/
+the saved registers, and `HeapPost` with `FreshEVec` and the capacity. -/
 theorem exit_post (F : Fx env p i L needC top m0 R0 live τ ss) {q : Word} {M : MachineState} {g : LHeap}
     {lv : List Hole} (hS : Stg env top ret R0 m0 live τ ss ss.length q M g lv) :
     FrameW (HeapW env live [] Out R0 m0) m0 (memX M (R0 .x10) top) ∧ env.Static (memX M (R0 .x10) top) ∧
     Saved top ret R0 (memX M (R0 .x10) top) ∧
     HeapPost env.alloc live [] τ (cD R0 m0)
-      (fun live' => FreshEVec live R0 (memX M (R0 .x10) top) live' (ss.flatten.map Model.limbs))
+      (fun live' => FreshEVec live R0 (memX M (R0 .x10) top) live' (ss.flatten.map Model.limbs) ∧
+        (memX M (R0 .x10) top).getMem (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) =
+          BitVec.ofNat 64 ss.flatten.length)
       (memX M (R0 .x10) top) := by
   obtain ⟨⟨hcap, hptr, ⟨B, hB, hperm, hBl⟩, hqlt, -, -, hels, hA, -, hfr, hsv, hst, -⟩, hlen⟩ := hS
   rw [List.take_of_length_le (le_refl _)] at hels

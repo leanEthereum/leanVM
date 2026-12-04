@@ -57,19 +57,6 @@ theorem keepA_wT (O : X.Ok need) (C : Cx X.env X.live X.bs X.top X.regs X.m) {g 
     exact Auto.keepA_out hg (by omega)
   · exact keepA_of_unw hg hl (C.uT y h.1 h.2)
 
-/-- **A byte of a block in use not among the entry's is free at the entry**, so neither stack nor transcript. -/
-theorem heapW_of_mem {env : EnvH} {live lv : List Hole} {g : LHeap} (hg : GhostOk env.alloc g lv)
-    {b : Hole} (hb : b ∈ lv) (hbl : b ∉ live) (hl : ∀ c ∈ live, c ∈ lv)
-    {Out : (Reg → Word) → MachineState → Word → Prop} {regs : Reg → Word} {m : MachineState} {y : Word}
-    (h1 : b.addr ≤ y.toNat) (h2 : y.toNat < b.addr + b.size) : HeapW env live [] Out regs m y := by
-  have hk := hg.2.2.1.block b hb
-  rw [hg.1, hg.2.1] at hk
-  simp only [Hole.stop] at hk
-  exact HeapW.free (by omega) (by omega) fun c hc hm => hbl (by
-    have := hg.2.2.1.eq_of_mem (List.mem_append_right _ (hl c hc)) (List.mem_append_right _ hb) hm
-      (by simp only [Hole.Mem, Hole.stop]; omega)
-    exact this ▸ hc)
-
 theorem blk_wT (O : X.Ok need) (C : Cx X.env X.live X.bs X.top X.regs X.m) {g : LHeap} {lv : List Hole}
     (hg : GhostOk X.env.alloc g lv) (hl : ∀ b ∈ X.live, b ∈ lv) {b : Hole} (hb : b ∈ lv) (hbl : b ∉ X.live)
     {y : Word} (h1 : b.addr ≤ y.toNat) (h2 : y.toNat < b.addr + b.size) : ¬ WT X y := by

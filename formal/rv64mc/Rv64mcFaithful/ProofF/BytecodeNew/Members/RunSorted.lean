@@ -76,7 +76,7 @@ theorem srt_some {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {nee
   have hOb := hA.1.2.2.1.block _ hO
   rw [hA.1.1, hA.1.2.1] at hOb
   simp only [Hole.stop] at hOb
-  have hla := le_alignSize (8 * d)
+  have hla := Shared.le_alignSize (8 * d)
   have hO8 : O.toNat % 8 = 0 := Nat.mod_eq_zero_of_dvd hOb.2.1
   have e88 : (sp + 88#64).toNat = sp.toNat + 88 := toNat_add_ofNat (by omega)
   have hss := env.stat_le_stack

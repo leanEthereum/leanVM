@@ -257,7 +257,7 @@ theorem loops_proof (hTK : TrKeepT) : LoopsGoal env p i L nS nE nC need := by
     all_goals try simp (disch := decide) only [Rv64mc.ProofF.BytecodeNew.Front.getMem_setMem_off,
       MachineState.getMem_setMem_eq]
     · rw [hlw', hm]
-    · rw [hlw', hm, shl4_eq (by omega)]
+    · rw [hlw', hm, Shared.shl4_eq _]
     · rw [BitVec.sub_self, hm, Nat.sub_self]
     all_goals exact getMem_data hdat' (by rv_staticTH)
   · exact hdw

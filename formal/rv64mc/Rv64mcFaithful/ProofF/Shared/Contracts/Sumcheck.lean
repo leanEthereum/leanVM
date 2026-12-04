@@ -59,7 +59,8 @@ def sumcheckP (count rounds : Nat) : Nat :=
 /-- **`sumcheck`** (`Model.TM.sumcheck`; legacy `Spec/Transcript/Sumcheck.lean`, `SumcheckS.lean`'s equalities in the
 static data), owning nothing: for every transcript `t` owning `bs`, claim `claim` and equalities `eqs`, where
 `Model.TM.sumcheck claim count eqs` gives `((point, c), t')`, `Ok` with a `Vec<E>` of `point` whose buffer (none for
-no round) is new and in use, the final claim `c`, and the transcript `t'`; where it is `none` without a panic, an
+no round) is new and in use and whose capacity is its length, the final claim `c`, and the transcript `t'`; where
+it is `none` without a panic, an
 `Err` whose payload names a `VerifierError` variant (`ErrWordOk`) and the live set as it was. It stops only without `Room` for `sumcheckP` or at `absorb`'s panic
 (`sumcheckFail`). Drift the point's buffer. It writes its stack, the slot, the transcript and the heap outside the
 blocks in use.
@@ -89,6 +90,8 @@ def SumcheckC (env : EnvH) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
     (fun live _ _ regs m _ m' live' => match (Model.TM.sumcheck claim (regs .x14).toNat eqs).run t with
       | some ((point, c), t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
           EVecAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0) (point.map Model.limbs) bufs ∧
+          m'.getMem (regs .x10 + BitVec.ofNat 64 (GenF.Layouts.VecEE.f0 + GenF.Layouts.Vec.cap)) =
+            BitVec.ofNat 64 point.length ∧
           EAtH m' (regs .x10 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1) (Model.limbs c) ∧
           TranscriptAtH env m' (regs .x11) t' bs ∧ proofAddr m' (regs .x11) = proofAddr m (regs .x11)
       | none => live'.Perm live ∧ m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.tagOffset) =

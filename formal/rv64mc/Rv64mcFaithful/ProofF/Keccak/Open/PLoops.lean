@@ -105,7 +105,7 @@ theorem latch_proof : LatchGoal env p i L nS nE nC need := by
     nlinarith
   have e13 : M.getMem (X.sp + 368#64) + M.getMem (X.sp + 144#64) =
       BitVec.ofNat 64 (25 * (X.first + seg) + (lane + 1)) := by
-    rw [e170, e90, ofNat_add_ofNat, Nat.add_comm]
+    rw [e170, e90, BitVec.ofNat_add_ofNat, Nat.add_comm]
   have hpanic : lane + 1 < X.nl → M.getMem (X.sp + 160#64) ≤ M.getMem (X.sp + 368#64) + M.getMem (X.sp + 144#64) →
       False := fun h hc => by
     have := hidx h
@@ -125,7 +125,7 @@ theorem latch_proof : LatchGoal env p i L nS nE nC need := by
     refine kLane _ _ ⟨Loop.congr hLoop hR_1.symm rfl rfl rfl rfl, hseg, hn, h88, h90, hpcs, e13,
       ?_, ?_, ?_, ?_, ?_, hrow⟩
     · show M.getMem (X.sp + 368#64) + 1#64 = _
-      rw [e170, show (1#64 : Word) = BitVec.ofNat 64 1 from rfl, ofNat_add_ofNat]
+      rw [e170, show (1#64 : Word) = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_add_ofNat]
     · show M.getMem (X.at_ 0x168) = _
       rw [h168, hc64 hn, show 1024 * lane + 16 * 64 = 1024 * (lane + 1) by omega]
     · show (64#64 : Word) = _
@@ -144,13 +144,13 @@ theorem latch_proof : LatchGoal env p i L nS nE nC need := by
     refine kLane _ _ ⟨Loop.congr hLoop hR_1.symm rfl rfl rfl rfl, hseg, hn, h88, h90, hpcs, e13,
       ?_, ?_, ?_, ?_, ?_, hrow⟩
     · show M.getMem (X.sp + 368#64) + 1#64 = _
-      rw [e170, show (1#64 : Word) = BitVec.ofNat 64 1 from rfl, ofNat_add_ofNat]
+      rw [e170, show (1#64 : Word) = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_add_ofNat]
     · show M.getMem (X.at_ 0x168) = _
       rw [h168, hc64 hn, show 1024 * lane + 16 * 64 = 1024 * (lane + 1) by omega]
     · show M.getMem (X.sp + 376#64) = _
       rw [hnext hn, hm, e178]
     · show M.getMem (X.sp + 360#64) + M.getMem (X.sp + 376#64) <<< 4 = M.getMem (X.sp + 360#64) + _
-      rw [hnext hn, hm, e178, shl4_eq (by omega)]
+      rw [hnext hn, hm, e178, Shared.shl4_eq _]
     · show M.getMem (X.sp + 376#64) - M.getMem (X.sp + 376#64) = _
       rw [hleft hn, hm, BitVec.sub_self, Nat.sub_self]
   · exact absurd hc (fun h => hpanic (hLane hc_1) h)

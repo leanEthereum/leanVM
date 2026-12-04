@@ -263,8 +263,6 @@ theorem sa_call {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some
 
 /-! ## The head's allocation -/
 
-theorem a16 : alignSize 16 = 16 := by decide
-
 /-- **The peak covers the head and the concatenation** from the top after `next_scalars (count - 1)`. -/
 theorem room_round1 {r : Reg → Word} {M : MachineState} (F : Fr X r M) (hn : X.n ≠ 0)
     (h : Room X.env.alloc X.τ (sumcheckP X.count X.n)) :
@@ -272,7 +270,7 @@ theorem room_round1 {r : Reg → Word} {M : MachineState} (F : Fr X r M) (hn : X
       Room X.env.alloc (X.τ + X.D + collectP X.cs1 + 16) (allocP (16 * X.count)) := by
   rw [cs1_eq F]
   unfold Room sumcheckP Ctx.D at *
-  simp only [hn, ↓reduceIte, GenF.Layouts.E.byteSize, Nat.reduceMul, a16, a32] at h ⊢
+  simp only [hn, ↓reduceIte, GenF.Layouts.E.byteSize, Nat.reduceMul, alignSize_16, alignSize_32] at h ⊢
   omega
 
 /-- **`Ls` through a heap callee writing `SW` from `0xb8` to `0xd0` and the head's spill at `0x40`.** -/

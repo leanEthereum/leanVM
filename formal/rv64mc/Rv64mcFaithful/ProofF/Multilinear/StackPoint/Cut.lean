@@ -137,10 +137,6 @@ theorem stackPointP_ge (n d : Nat) : allocP (16 * d) ≤ stackPointP n d := by
 theorem allocP_pos {d : Nat} (h : 0 < d) : allocP (16 * d) = alignSize (16 * d) := by
   unfold allocP; split_ifs <;> omega
 
-/-- **The selector's block is `16 d` bytes**, a multiple of `8` at least `minSize`. -/
-theorem align16 {d : Nat} (h : 0 < d) : alignSize (16 * d) = 16 * d :=
-  alignSize_eq (Dvd.intro (2 * d) (by omega)) (by unfold minSize; omega)
-
 /-- **No `Room` for `2^59` selector coordinates or more**, at a heap ending below `2^31`. -/
 theorem not_room {ae : AllocEnv} {τ n d : Nat} (ht : ae.top ≤ 0x78000000) (h : 2 ^ 59 ≤ d) :
     ¬ Room ae τ (stackPointP n d) := by

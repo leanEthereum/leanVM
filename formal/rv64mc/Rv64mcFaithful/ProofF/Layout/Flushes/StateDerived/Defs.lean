@@ -187,29 +187,14 @@ theorem blk_heap (hO : Ok V L needC needG f npc nfp ebs nbs fbs) {M : MachineSta
 
 /-- **A word of the stack at or above the entry `sp` is not in `StepW` of the entry.** -/
 theorem Ok.not_stepW_above (hO : Ok V L needC needG f npc nfp ebs nbs fbs) {lv : List Hole} {a : Word}
-    (h : V.top.toNat ≤ a.toNat) : ¬ StepW V.env lv V.top a := by
-  have hi := hO.img
-  have hf := hO.fr
-  have := V.env.stat_le_stack
-  rintro (h' | h' | h' | h')
-  · omega
-  · exact h'
-  · omega
-  · omega
+    (h : V.top.toNat ≤ a.toNat) : ¬ StepW V.env lv V.top a :=
+  Shared.Concat.not_stepW_above (by have := hO.fr.2.1; omega) h
 
 /-- **A word of a block in `lv` is not in `StepW` of `lv`.** -/
-theorem Ok.not_stepW_live (hO : Ok V L needC needG f npc nfp ebs nbs fbs) {M : MachineState} {g : LHeap}
+theorem Ok.not_stepW_live (_hO : Ok V L needC needG f npc nfp ebs nbs fbs) {M : MachineState} {g : LHeap}
     {lv : List Hole} (hA : AllocAt V.env.alloc M g lv) {a : Word} {b : Hole} (hb : b ∈ lv) (hm : b.Mem a.toNat) :
-    ¬ StepW V.env lv V.top a := by
-  have hi := hO.img
-  have hf := hO.fr
-  have := blk_heap hO hA hb
-  simp only [Hole.Mem, Hole.stop] at hm
-  rintro (h' | h' | h' | ⟨-, -, hp⟩)
-  · omega
-  · exact h'
-  · omega
-  · exact hp ⟨b, hb, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
+    ¬ StepW V.env lv V.top a :=
+  Shared.Concat.not_stepW_live hA hb hm
 
 end Ok
 

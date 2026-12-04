@@ -57,13 +57,13 @@ theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i needC need : Nat} {L : Li
   rv_introT hR
   rv_symTH hp stop [56, 80, 296] with [hL, hD] using [ha]
   all_goals try rw [hD]
-  all_goals simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), shl4 (e - s),
+  all_goals simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), Shared.shl4_eq (e - s),
     ovf_zero (show e - s ≤ 1600 by omega)] at hc
-  all_goals try simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), shl4 (e - s),
+  all_goals try simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), Shared.shl4_eq (e - s),
     ovf_zero (show e - s ≤ 1600 by omega)] at hc_1
-  all_goals try simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), shl4 (e - s),
+  all_goals try simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), Shared.shl4_eq (e - s),
     ovf_zero (show e - s ≤ 1600 by omega)] at hc_2
-  all_goals try simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), shl4 (e - s),
+  all_goals try simp only [hs, he, cnt_eq (s := s) (e := e) hs64 (by omega), Shared.shl4_eq (e - s),
     ovf_zero (show e - s ≤ 1600 by omega)] at ⊢
   -- the empty range's path into the non-empty one
   · exfalso

@@ -1,0 +1,117 @@
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 32752 bytes table n11 t2048 slot_heap holes
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 32752 bytes table n11 t2048 slot_heap holes
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 32752 bytes table n11 t2048 slot_heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes table n9 t512 one_block holes
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 8176 bytes table n9 t512 one_block holes
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 8176 bytes table n9 t512 one_block holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 4080 bytes ok n8 t256 tab_sp
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 4080 bytes ok n8 t256 tab_sp
+FAIL cut mle-in: In 0 0: Ob: no single new block of 4080 bytes ok n8 t256 tab_sp
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 32752 bytes table n11 t2048 touch_before
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 32752 bytes table n11 t2048 touch_before
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 32752 bytes table n11 t2048 touch_before
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 2032 bytes ok n7 t128 one_block
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 2032 bytes ok n7 t128 one_block
+FAIL cut mle-in: In 0 0: Ob: no single new block of 2032 bytes ok n7 t128 one_block
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16 bytes ok n1 t2 slot_heap holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 16 bytes ok n1 t2 slot_heap holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 16 bytes ok n1 t2 slot_heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes notab n9 t512 touch_after holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes table n9 t512 touch_after
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 8176 bytes table n9 t512 touch_after
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 8176 bytes table n9 t512 touch_after
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes table n9 t512 one_block holes
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 8176 bytes table n9 t512 one_block holes
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 8176 bytes table n9 t512 one_block holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16 bytes ok n1 t2 touch_before
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 16 bytes ok n1 t2 touch_before
+FAIL cut mle-in: In 0 0: Ob: no single new block of 16 bytes ok n1 t2 touch_before
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 2032 bytes ok n7 t128 static
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 2032 bytes ok n7 t128 static
+FAIL cut mle-in: In 0 0: Ob: no single new block of 2032 bytes ok n7 t128 static
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 112 bytes ok n3 t8 touch_after holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 112 bytes ok n3 t8 touch_after holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 112 bytes ok n3 t8 touch_after holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes notab n9 t512 touch_before holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 4080 bytes ok n8 t256 touch_after holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 4080 bytes ok n8 t256 touch_after holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 4080 bytes ok n8 t256 touch_after holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16 bytes ok n1 t2 slot_sp holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 16 bytes ok n1 t2 slot_sp holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 16 bytes ok n1 t2 slot_sp holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 48 bytes ok n2 t4 tab_sp
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 48 bytes ok n2 t4 tab_sp
+FAIL cut mle-in: In 0 0: Ob: no single new block of 48 bytes ok n2 t4 tab_sp
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 112 bytes ok n3 t8 one_block
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 112 bytes ok n3 t8 one_block
+FAIL cut mle-in: In 0 0: Ob: no single new block of 112 bytes ok n3 t8 one_block
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 112 bytes ok n3 t8 heap holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 112 bytes ok n3 t8 heap holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 112 bytes ok n3 t8 heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 2032 bytes ok n7 t128 stack holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 2032 bytes ok n7 t128 stack holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 2032 bytes ok n7 t128 stack holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 496 bytes ok n5 t32 heap
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 496 bytes ok n5 t32 heap
+FAIL cut mle-in: In 0 0: Ob: no single new block of 496 bytes ok n5 t32 heap
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes table n10 t1024 pt_sp
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 16368 bytes table n10 t1024 pt_sp
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 16368 bytes table n10 t1024 pt_sp
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 4080 bytes ok n8 t256 slot_sp
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 4080 bytes ok n8 t256 slot_sp
+FAIL cut mle-in: In 0 0: Ob: no single new block of 4080 bytes ok n8 t256 slot_sp
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 496 bytes ok n5 t32 touch_after
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 496 bytes ok n5 t32 touch_after
+FAIL cut mle-in: In 0 0: Ob: no single new block of 496 bytes ok n5 t32 touch_after
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 48 bytes ok n2 t4 stack holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 48 bytes ok n2 t4 stack holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 48 bytes ok n2 t4 stack holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 1008 bytes ok n6 t64 heap holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 1008 bytes ok n6 t64 heap holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 1008 bytes ok n6 t64 heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes table n9 t512 touch_after
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 8176 bytes table n9 t512 touch_after
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 8176 bytes table n9 t512 touch_after
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes table n10 t1024 heap holes
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 16368 bytes table n10 t1024 heap holes
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 16368 bytes table n10 t1024 heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes notab n10 t1024 slot_heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes table n10 t1024 stack
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 16368 bytes table n10 t1024 stack
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 16368 bytes table n10 t1024 stack
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 48 bytes ok n2 t4 edge holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 48 bytes ok n2 t4 edge holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 48 bytes ok n2 t4 edge holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 1008 bytes ok n6 t64 touch_before holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 1008 bytes ok n6 t64 touch_before holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 1008 bytes ok n6 t64 touch_before holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes table n10 t1024 slot_heap
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 16368 bytes table n10 t1024 slot_heap
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 16368 bytes table n10 t1024 slot_heap
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16 bytes ok n1 t2 edge
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 16 bytes ok n1 t2 edge
+FAIL cut mle-in: In 0 0: Ob: no single new block of 16 bytes ok n1 t2 edge
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 496 bytes ok n5 t32 heap holes
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 496 bytes ok n5 t32 heap holes
+FAIL cut mle-in: In 0 0: Ob: no single new block of 496 bytes ok n5 t32 heap holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes notab n10 t1024 stack holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes notab n10 t1024 one_block
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 48 bytes ok n2 t4 one_block
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 48 bytes ok n2 t4 one_block
+FAIL cut mle-in: In 0 0: Ob: no single new block of 48 bytes ok n2 t4 one_block
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16368 bytes table n10 t1024 one_block holes
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 16368 bytes table n10 t1024 one_block holes
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 16368 bytes table n10 t1024 one_block holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes table n9 t512 static holes
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 8176 bytes table n9 t512 static holes
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 8176 bytes table n9 t512 static holes
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 16 bytes ok n1 t2 slot_heap
+FAIL cut mle-pl: Pl 0: Ob: no single new block of 16 bytes ok n1 t2 slot_heap
+FAIL cut mle-in: In 0 0: Ob: no single new block of 16 bytes ok n1 t2 slot_heap
+FAIL cut mle-hd: Hd 0: Ob: no single new block of 8176 bytes table n9 t512 heap
+FAIL cut mle-tl: Tl 0 0: Ob: no single new block of 8176 bytes table n9 t512 heap
+FAIL cut mle-tl: Tl 0 1: Ob: no single new block of 8176 bytes table n9 t512 heap
+N 80 seed 5513  mut mle-ob-size [('FAIL', 113), ('err_len: ret Err', 5), ('err_n: ret Err', 2), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 5), ('excluded (slot overlaps the point) overlap_p', 5), ('excluded (slot overlaps the table) overlap_heap', 5), ('excluded (slot overlaps the table) overlap_t', 9), ('noroom: ret n0', 1), ('noroom: stop without Room', 2), ('notab: stop without Room', 5), ('ok: ret n0', 5), ('ok: ret n1', 5), ('ok: ret n2', 4), ('ok: ret n3', 3), ('ok: ret n5', 3), ('ok: ret n6', 2), ('ok: ret n7', 3), ('ok: ret n8', 3), ('table: ret n10', 5), ('table: ret n11', 2), ('table: ret n9', 6)] 101s
+cut visits: mle-fn 42, mle-hd 225, mle-in 4718, mle-lt 220, mle-pl 198, mle-ret 49, mle-tl 8960
+rc=1
+exit=1

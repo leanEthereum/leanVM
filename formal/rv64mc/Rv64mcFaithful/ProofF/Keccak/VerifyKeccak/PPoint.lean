@@ -148,7 +148,7 @@ theorem mid162 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : V
     refine elist_frame hES hk1 fun x h1 h2 => ?_
     rcases hB20 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     simp only [List.length_map, hseg] at h2
     exact nB c (by simp) x (by omega) (by omega)
   have hmem := hN.mem
@@ -483,7 +483,7 @@ theorem sl149 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : Va
       · exact .inr (.inr ⟨b, List.mem_append_right _ hb, by omega, by omega⟩)
   · rcases hB with ⟨h0, -⟩ | ⟨-, b, rfl, hba, hbs⟩
     · omega
-    rw [align16] at hbs
+    rw [alignSize_16] at hbs
     have hbh := block_heap hat (b := b) (by simp)
     have e0 : (st149 X M r20 1#64).getMem (X.sp + 1472#64 + BitVec.ofNat 64 (sliceB * 1)) = r20 := by
       rw [show X.sp + 1472#64 + BitVec.ofNat 64 (sliceB * 1) = X.sp + 1488#64 by
@@ -688,7 +688,7 @@ theorem post149 {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {V : 
     refine elist_frame hES hk0 fun x h1 h2 => ?_
     rcases hB20 with ⟨h0, -⟩ | ⟨-, c, rfl, hca, hcs⟩
     · omega
-    rw [align16] at hcs
+    rw [alignSize_16] at hcs
     have hseg : V.seg.length = 1 := seg_length (Ctx.depth12 hFr.1) hR2
     simp only [List.length_map, hseg] at h2
     exact nB c (by simp) x (by omega) (by omega)
@@ -785,7 +785,7 @@ theorem b149 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
     refine hst fr st r' m' ⟨hs.1, .inl (noRoom161 (G trivial) hq fun hr => hs.2 ?_)⟩ hacc
     convert hr using 3
     exact sum149 (G trivial) (hIn trivial) hq (hrd0 trivial).2.1 (hrd0 trivial).2.2.2.1
-  · obtain ⟨h', live', hA', hr, bufs, hperm, hfr, hEV⟩ := hret1_16
+  · obtain ⟨h', live', hA', hr, ⟨bufs, hperm, hfr, hEV⟩, -⟩ := hret1_16
     have t160 : (X.sp + 160#64).toNat = X.sp.toNat + 160 := (G trivial).fr (o := 160) (by norm_num)
     refine k _ _ (post149 (G trivial) hae (hFr trivial) (hH0 trivial) hR2 (hTr trivial) hK hSh s80 hq h20
       (hES trivial) (fun a ha => hret1_14 a fun hw => ha ?_) (by rw [hret1_17]; simp only [MachineState.code_setMem])

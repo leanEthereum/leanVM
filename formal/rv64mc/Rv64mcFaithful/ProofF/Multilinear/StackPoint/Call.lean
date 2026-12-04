@@ -227,7 +227,7 @@ theorem callC (F : Fx env p i L needE top m0) {regs : Reg → Word} {τ : Nat} {
     simp only [GenF.Layouts.E.byteSize] at hroom
     omega
   · -- the state after the call
-    intro r' m' g' live' hA' hrel ⟨bufs, hperm, hfresh, hvec⟩ habi hfr' hst' hcode'
+    intro r' m' g' live' hA' hrel ⟨⟨bufs, hperm, hfresh, hvec⟩, _⟩ habi hfr' hst' hcode'
     have u2 : updReg R .x1 (L.base + 284#64) .x2 = R .x2 := rfl
     have u8 : updReg R .x1 (L.base + 284#64) .x8 = R .x8 := rfl
     have u9 : updReg R .x1 (L.base + 284#64) .x9 = R .x9 := rfl

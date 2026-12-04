@@ -13,6 +13,7 @@
 
 import Rv64mcFaithful.ProofF.Keccak.NextWeights.State
 import Rv64mcFaithful.ProofF.Alloc.AllocateFirstFitDefs
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 
 namespace Rv64mc.ProofF.Keccak.NextWeights
 
@@ -104,12 +105,6 @@ theorem affw_out {env : EnvH} {m Mc : MachineState} {g : LHeap}
     rcases hh with hh | ⟨b, hb, hbm⟩
     · simp only [Hole.Mem, Hole.stop] at hgm hk; omega
     · exact (hA.1.2.2.1.hole_live hg0 hb).not_mem hgm hbm
-
-/-- `alignSize` of a positive multiple of `16`. -/
-theorem alignSize_16 {n : Nat} (hn : 0 < n) : alignSize (16 * n) = 16 * n := by
-  unfold alignSize alignUp minSize
-  rw [Nat.max_eq_left (by omega)]
-  omega
 
 /-- **The write set through the allocation**: the prologue's stores and `allocate_first_fit`'s writes (its
 result's words on the stack, `first.next`, holes) are all in the contract's write set. -/

@@ -28,24 +28,8 @@ variable {V : Ent} {L : Link} {nC nP nS nD : Nat} {A : Args}
 theorem hdrH_word (hO : Ok V L nC nP nS nD A) {w : Word} {n : Nat} (h : HdrH V.live V.own V.top w.toNat n)
     {k : Nat} (hk : k + 8 ≤ n) : (w + BitVec.ofNat 64 k).toNat = w.toNat + k ∧
       ¬(V.env.stackLimit.toNat ≤ (w + BitVec.ofNat 64 k).toNat ∧ (w + BitVec.ofNat 64 k).toNat < V.top.toNat) ∧
-      inWindow (w + BitVec.ofNat 64 k) 8 = true := by
-  have hw := hO.win
-  have hf := hO.fr
-  have hn : w.toNat + n ≤ 0xc0000000 := by
-    rcases h.2 with ⟨-, h3⟩ | ⟨c, hc, -, -, h3⟩
-    · exact h3
-    · have := hO.live_heap hc; simp only [Hole.stop] at h3 this; omega
-  have e : (w + BitVec.ofNat 64 k).toNat = w.toNat + k := toNat_add_ofNat (by omega)
-  refine ⟨e, ?_, ?_⟩
-  · rw [e]
-    rcases h.2 with ⟨h1, -⟩ | ⟨c, hc, -, h1, h3⟩
-    · omega
-    · have := hO.live_heap hc; simp only [Hole.stop] at h3 this; omega
-  · rcases h.2 with ⟨h1, h3⟩ | ⟨c, hc, -, h1, h3⟩
-    · exact hw.stackObj (by rw [e]; omega) (by rw [e]; omega)
-    · have := hO.live_heap hc
-      simp only [Hole.stop] at h3
-      exact hw.heapObj (by rw [e]; omega) (by rw [e, hO.hae]; simp only [AllocEnv.image]; omega)
+      inWindow (w + BitVec.ofNat 64 k) 8 = true :=
+  StateDerived.hdrH_word_of hO.win hO.hae (fun _ hc => hO.live_heap hc) (by have := hO.fr.2.1; omega) hO.fr.2.2.2 h hk
 
 /-- `hdrH_word` at offset `0`. -/
 theorem hdrH_word0 (hO : Ok V L nC nP nS nD A) {w : Word} {n : Nat} (h : HdrH V.live V.own V.top w.toNat n)

@@ -15,6 +15,7 @@
 import Rv64mcFaithful.ProofF.Keccak.VerifyKeccak.PFrame
 import Rv64mcFaithful.ProofF.Keccak.VerifyKeccak.PCont
 import Rv64mc.Proof.Transcript.Sample
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Store
 
 namespace Rv64mc.ProofF.Keccak.VerifyKeccak
 
@@ -134,23 +135,21 @@ theorem tr_gen {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {M M' 
     · exact hs2 (by omega) (by omega) b (hbl b hb) ⟨by omega, by simp only [Hole.stop]; omega⟩
     · omega
 
-theorem align16 : alignSize 16 = 16 := by decide
-
 theorem vkS149_eq (ls : Nat) : vkS149 ls = 16 := by
-  simp [vkS149, vkS, charges, allocP, align16]
+  simp [vkS149, vkS, charges, allocP, alignSize_16]
 
 /-- **The heap at 149** from the segment buffer's allocation. -/
 theorem heap_of_new {X : Ctx} (G : Geo X) {r : Reg → Word} {M : MachineState} {g g' : LHeap} {q : Nat}
     (hN : AllocNew X.env g X.live X.τ 16 8 q g' M) (hFr : Fr X r M) : Heap X [⟨q, 16⟩] (vkS149 X.ls) M := by
   have hst := hN.mem.1.2.2.1.stop_le_hi (List.mem_cons_self ..)
   have htop := hN.top
-  rw [align16] at hst htop
+  rw [alignSize_16] at hst htop
   rw [vkS149_eq]
-  refine ⟨⟨g', by simpa [align16] using hN.mem, htop⟩, List.nodup_singleton _, fun b hb => ?_,
+  refine ⟨⟨g', by simpa [alignSize_16] using hN.mem, htop⟩, List.nodup_singleton _, fun b hb => ?_,
     live_keep G hFr.2.2.2.1⟩
   rw [List.mem_singleton] at hb
   subst hb
-  exact ⟨by simpa [align16] using hN.fresh, by simp only [Hole.stop] at hst ⊢; omega, hN.al8⟩
+  exact ⟨by simpa [alignSize_16] using hN.fresh, by simp only [Hole.stop] at hst ⊢; omega, hN.al8⟩
 
 /-- **Label 149** from the challenge's two stores into the new buffer. -/
 theorem c149_mk {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {t1 t2 : Model.TState} {e : E}
@@ -166,14 +165,14 @@ theorem c149_mk {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {t1 t
       ((m.setMem w v0).setMem (w + 8#64) v1) := by
   have hlo := hN.lo
   have hhi := hN.hi
-  rw [align16] at hhi
+  rw [alignSize_16] at hhi
   have hl := X.env.layout
   have hsp := G.sp
   have hglo := G.lo
   have htr := tr_ge G
   have e8 : (w + 8#64).toNat = q + 8 := by rw [BitVec.toNat_add, hw]; simp; omega
   have hW : ∀ a, (a = w ∨ a = w + 8#64) → (⟨q, alignSize 16⟩ : Hole).Mem a.toNat := by
-    rintro a (rfl | rfl) <;> simp only [Hole.Mem, Hole.stop, align16] <;> omega
+    rintro a (rfl | rfl) <;> simp only [Hole.Mem, Hole.stop, alignSize_16] <;> omega
   have hk : FrameW (fun a => a = w ∨ a = w + 8#64) m ((m.setMem w v0).setMem (w + 8#64) v1) :=
     ((FrameW.refl _ m).setMem (.inl rfl)).setMem (.inr rfl)
   have hFr' : Fr X r' ((m.setMem w v0).setMem (w + 8#64) v1) :=
@@ -192,7 +191,7 @@ theorem c149_mk {X : Ctx} (G : Geo X) (hae : X.env.alloc = AllocEnv.image) {t1 t
   refine ⟨[⟨q, 16⟩], hFr', heap_of_new G hN' hFr', ⟨t1, hR1, hs⟩, tr_gen G hae hT hk
     (fun a h => .inl ((hN.stepW (hW a h)))) hsp', Cont.step149 hK hs, ⟨(hsl _ (by norm_num)).trans hSh.1,
     (hsl _ (by norm_num)).trans hSh.2⟩, (hsl _ (by norm_num)).trans s80, instH_of G hFr'.2.2.2.1,
-    outH_of G hFr'.2.2.2.1, h18, h19, by rw [h20]; exact .inr ⟨by decide, _, rfl, hw.symm, align16.symm⟩, ?_, h21,
+    outH_of G hFr'.2.2.2.1, h18, h19, by rw [h20]; exact .inr ⟨by decide, _, rfl, hw.symm, alignSize_16.symm⟩, ?_, h21,
     h22, h23, h24, h25, h26⟩
   rw [h20]
   refine ⟨by simp only [List.map, List.length, GenF.Layouts.E.byteSize]; omega, fun k hk => ?_⟩
@@ -502,7 +501,7 @@ theorem segA {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
     unfold Room at hr
     rw [e] at hr
     unfold Room
-    rw [show (16#64 : Word).toNat = 16 from rfl, align16]
+    rw [show (16#64 : Word).toNat = 16 from rfl, alignSize_16]
     exact le_trans (by omega) hr
 
 end Rv64mc.ProofF.Keccak.VerifyKeccak

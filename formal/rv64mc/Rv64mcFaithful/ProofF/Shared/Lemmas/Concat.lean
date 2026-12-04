@@ -11,7 +11,7 @@
 
   ## Main results
 
-  * `flatten_take_succ`, `shl4_eq`: a prefix of a list of lists grown by one, `n << 4` as a word
+  * `flatten_take_succ`: a prefix of a list of lists grown by one
   * `Concat.live_bound`: a block in use inside the heap, ending below the allocator's top bound
   * `Concat.not_stepW_above`, `Concat.not_stepW_live`, `Concat.not_stepW_in`: words `StepW` does not write
   * `Concat.saved_keep`, `Concat.memP_ok`: the saved registers kept, the prologue's frame
@@ -20,6 +20,7 @@
 import Rv64mcFaithful.ProofF.Heap.Step
 import Rv64mcFaithful.ProofF.Shared.Contracts.Mem
 import Rv64mc.Tactic.Heap
+import Rv64mcFaithful.ProofF.Shared.Lemmas.Word
 
 namespace Rv64mc.ProofF.Shared
 
@@ -28,12 +29,6 @@ open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF
 theorem flatten_take_succ {α : Type} {ss : List (List α)} {k : Nat} (hk : k < ss.length) :
     (ss.take (k + 1)).flatten = (ss.take k).flatten ++ ss[k] := by
   rw [List.take_add_one, List.getElem?_eq_getElem hk, Option.toList_some, List.flatten_append, List.flatten_singleton]
-
-/-- **`n << 4` is `16 n`** as a word. -/
-theorem shl4_eq (n : Nat) : BitVec.ofNat 64 n <<< 4 = BitVec.ofNat 64 (16 * n) := by
-  apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_shiftLeft, BitVec.toNat_ofNat, Nat.shiftLeft_eq]
-  omega
 
 namespace Concat
 

@@ -28,6 +28,7 @@
   * `TranscriptStep.run_some`, `run_none`, `run_grounded`, `sample_run`, `base_four`, `base_ne`, `base_lt'`: the
     Model's steps
   * `layout_offsets`: the literal offsets the statements use are `GenF.Layouts`'
+  * `slotPre_shrink`: `TranscSlotPre` of a 40-byte slot gives it of the slot's first 24 bytes
   * `TranscriptAtH.ground_cases`, `lane`, `slot`, `count`, `streamLen`: the fields, read
   * `TranscriptAtH.of_inside`: a memory changed only inside the transcript
   * `TranscriptAtH.setCursor`, `push`, `clearGround`, `of_duplex`: one store, `absorb`'s four, the tag cleared,
@@ -516,6 +517,25 @@ theorem TranscriptAtH.sample_squeeze (hg : t.sponge.ground = none)
   rw [Proof.Transcript.Sample.sample_none hg]
   have hc := Proof.Transcript.Sample.challenge_at (sponge0 h)
   exact ⟨hc.1, hc.2, h⟩
+
+open Rv64mc.Heap Rv64mc.Heap.Llff in
+/-- **`TranscSlotPre` of a 40-byte slot gives it of the slot's first 24 bytes.** -/
+theorem slotPre_shrink {env : EnvH} {live bs : List Hole} {sp a slot : Word} {t : Model.TState}
+    {m : MachineState} (h : TranscSlotPre env live bs sp a slot 40 t m) :
+    TranscSlotPre env live bs sp a slot 24 t m := by
+  obtain ⟨hbl, hTP, hoT, hoQ, hdS, hs8, hoS, hapA, hapQ, hapB⟩ := h
+  refine ⟨hbl, hTP, hoT, hoQ, ?_, hs8, ?_, ?_, ?_, fun b hb => ?_⟩
+  · rcases hdS with h | h | h
+    · omega
+    · exact .inr (.inl ⟨h.1, by omega⟩)
+    · exact .inr (.inr ⟨h.1, by omega⟩)
+  · rcases hoS with h | h | ⟨b, hb, h⟩
+    · omega
+    · exact .inr (.inl ⟨by omega, by omega⟩)
+    · exact .inr (.inr ⟨b, hb, h.1, by omega⟩)
+  · unfold Rv64mc.Spec.Transcript.Apart at *; omega
+  · unfold Rv64mc.Spec.Transcript.Apart at *; omega
+  · have := hapB b hb; unfold Rv64mc.Spec.Transcript.Apart at *; omega
 
 end Rv64mc.ProofF.Shared
 

@@ -29,7 +29,9 @@ open Rv64mc.GenF.Alloc.Slice.SliceVecE.AsConcatE.Concat (Link tmpl)
 abbrev Cont (env : EnvH) (p : Lprog (Op Reg) Reg) (live : List Hole) (τ : Nat) (xs ys : List (Word × Word))
     (Q : State rvIsa → Prop) (ret top : Word) (rest : List Frame) (R0 : Reg → Word) (m0 : MachineState) : Prop :=
   ∀ r' m', HoldsTH.post env (fun regs m _ m' => HeapPost env.alloc live [] τ (allocP (concatBytes regs m))
-      (fun live' => FreshEVec live regs m' live' (xs ++ ys)) m') (HeapW env live [] VecOut) ret top
+      (fun live' => FreshEVec live regs m' live' (xs ++ ys) ∧
+        m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (xs ++ ys).length) m')
+      (HeapW env live [] VecOut) ret top
       R0 m0 r' m' →
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, r', m'⟩
 

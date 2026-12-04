@@ -1,0 +1,4 @@
+N 2400 seed 5512   [('err_len: ret Err', 255), ('err_n: ret Err', 114), ('excluded (slot neither in the caller stack nor in a block in use (-)) slot_hole', 156), ('excluded (slot overlaps the point) overlap_p', 127), ('excluded (slot overlaps the point) overlap_t', 6), ('excluded (slot overlaps the table) overlap_heap', 131), ('excluded (slot overlaps the table) overlap_t', 151), ('noroom: ret n0', 13), ('noroom: ret n1', 2), ('noroom: ret n3', 3), ('noroom: ret n4', 1), ('noroom: ret n8', 2), ('noroom: stop without Room', 89), ('notab: stop without Room', 116), ('ok: ret n0', 167), ('ok: ret n1', 172), ('ok: ret n2', 99), ('ok: ret n3', 77), ('ok: ret n4', 86), ('ok: ret n5', 84), ('ok: ret n6', 91), ('ok: ret n7', 76), ('ok: ret n8', 92), ('table: ret n10', 65), ('table: ret n11', 70), ('table: ret n9', 155)] 1065s
+cut visits: mle-fn 1255, mle-hd 6141, mle-in 118245, mle-lt 6025, mle-pl 5530, mle-ret 1624, mle-tl 215040
+rc=0
+exit=0

@@ -108,7 +108,7 @@ theorem sb_alloc {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = som
       have hfr' := hD.fresh
       have e16 : (16#64 : Word).toNat = 16 := rfl
       have e8 : (8#64 : Word).toNat = 8 := rfl
-      simp only [e16, e8, a16] at hlo hhi' h8' htop hfr' hD
+      simp only [e16, e8, alignSize_16] at hlo hhi' h8' htop hfr' hD
       have hAm := hD.mem
       have hstA : StepW X.env (bt ++ X.pb Qp :: X.live) X.sp allocA :=
         StepW.static (by rw [hAd]) (by rw [hAd]; omega)

@@ -941,7 +941,7 @@ theorem b796 {X : Ctx} {Q : State rvIsa → Prop} {ret : Word} {rest : List Fram
     refine hst fr st r' m' ⟨hs.1, .inl (noRoom806 (G trivial) hq fun hr => hs.2 ?_)⟩ hacc
     convert hr using 3
     exact sum796 (G trivial) ((hrd0 trivial).2.1.trans s88) ((hrd0 trivial).2.2.2.trans h20) hls
-  obtain ⟨h', live', hA', hr, bufs, hperm, hfr, hEV'⟩ := hret1_16
+  obtain ⟨h', live', hA', hr, ⟨bufs, hperm, hfr, hEV'⟩, -⟩ := hret1_16
   simp only [List.flatten_cons, List.flatten_nil, List.append_nil] at hEV'
   apply k
   refine post796 (G trivial) DG (hHo trivial) hRO hK (hH0 trivial) (hTr trivial) (hEV trivial) s40 s38
