@@ -305,7 +305,7 @@ Costs count permutations of Keccak-f: an input of $r$ bytes costs $\lfloor r/136
 \]
 permutations.
 
-A one-time leaf takes $v$ calls of $\PRF$, $(2^w-1)v=192$ chain steps and $\mathsf T_v$: 264 permutations. Key generation takes $264\cdot2^{10}+(2^{10}-1)+2=271\,361$, the last two deriving $\pkseed$ and $\skprf$. Signing takes, in expectation,
+A one-time leaf takes $v$ calls of $\PRF$, $(2^w-1)v=192$ chain steps and $\mathsf T_v$: 264 permutations. Key generation takes $264\cdot2^{10}+(2^{10}-1)+2=271\,361$, the last two deriving $\pkseed$ and $\skprf$. Signing from a seed takes, in expectation,
 \[
   \underbrace{5}_{\pkseed,\,\skprf,\,\PRFmsg,\,\Hmsg}
   +\underbrace{271\,359}_{\text{top tree}}
@@ -315,6 +315,8 @@ A one-time leaf takes $v$ calls of $\PRF$, $(2^w-1)v=192$ chain steps and $\math
   \approx5.25\cdot10^5,
 \]
 where a one-time signature takes $v$ calls of $\PRF$, $T$ chain steps and $1/p\approx14\,670.4$ expected one-permutation encoding attempts, with $p$ of Section~\ref{sec:completeness}.
+
+A signer may retain the top tree from key generation and reuse it for each signature, saving its $271\,359$ permutations per signature.
 
 \section{Security}
 \label{sec:security}

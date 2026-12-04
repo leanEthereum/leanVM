@@ -17,11 +17,11 @@
 //! `hash` module).
 //!
 //! The secret key is `SK.seed`, 32 bytes and the only secret: two hashes of it under
-//! the scheme's tag give `PK.seed` and a 32-byte `SK.prf` (at the start of [`key_gen`] and [`sign`]). Key
-//! generation builds the top tree, and signing builds it again for `PK.root`, then
-//! the FORS instance and the two trees below it.
+//! the scheme's tag give `PK.seed` and a 32-byte `SK.prf`. Key generation builds the top tree for
+//! `PK.root`. A prepared signing key retains that tree and builds the FORS instance and the two lower
+//! trees for each signature.
 //!
-//! The default `std` feature provides [`key_gen`] and [`sign`]. Verification works without std.
+//! The default `std` feature provides key generation and signing. Verification works without std.
 
 #![cfg_attr(not(any(feature = "std", test)), no_std)]
 #![cfg_attr(not(feature = "std"), allow(dead_code))]
@@ -35,12 +35,13 @@ mod wots;
 use fors::*;
 use hash::*;
 use internals::*;
-use scheme::*;
+#[cfg(feature = "std")]
+use scheme::ExpandedKey;
 use wots::*;
 
 pub use scheme::{LeanSphincsPublicKey, LeanSphincsSignature, verify};
 #[cfg(feature = "std")]
-pub use scheme::{key_gen, sign};
+pub use scheme::{LeanSphincsSigningKey, key_gen, sign};
 
 use keccak256::permutations;
 

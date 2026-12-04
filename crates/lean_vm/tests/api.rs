@@ -31,11 +31,11 @@ fn public_api_end_to_end() {
     // 2. Three leanSPHINCS signatures, each on its own message
     let mut lean_sphincs_input = Vec::new();
     for signer in 0..3u8 {
-        let secret_key = [signer; lean_sphincs::SECRET_KEY_LEN];
-        let pub_key = lean_sphincs::key_gen(&secret_key);
+        let seed = [signer; lean_sphincs::SECRET_KEY_LEN];
+        let key = lean_sphincs::LeanSphincsSigningKey::from_seed(&seed);
         let message = [signer; lean_sphincs::MESSAGE_LEN];
-        let signature = lean_sphincs::sign(&secret_key, &message);
-        lean_sphincs_input.push((pub_key, message, signature));
+        let signature = key.sign(&message);
+        lean_sphincs_input.push((key.public_key(), message, signature));
     }
 
     // 3. Two leaves, then a root over both. Both leaves hold claims on the second message; the root's claims are the union.
@@ -119,6 +119,20 @@ fn public_api_end_to_end() {
     let dropped = aggregate(&[narrowed], vec![], vec![], None, OutputClaims::Only(&without_blobs), 2).unwrap();
     assert!(dropped.1.verify(&dropped.0));
     assert_eq!(dropped.0, without_blobs);
+}
+
+#[test]
+fn prepared_lean_sphincs_key() {
+    let seed = [7; lean_sphincs::SECRET_KEY_LEN];
+    let key = lean_sphincs::LeanSphincsSigningKey::from_seed(&seed);
+    assert_eq!(key.to_bytes(), seed);
+    let public_key = key.public_key();
+    assert_eq!(public_key, lean_sphincs::key_gen(&seed));
+    for message in [MSG_0, MSG_1] {
+        let signature = key.sign(&message);
+        assert_eq!(signature.to_bytes(), lean_sphincs::sign(&seed, &message).to_bytes());
+        assert!(lean_sphincs::verify(&public_key, &message, &signature));
+    }
 }
 
 #[test]

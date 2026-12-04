@@ -146,12 +146,9 @@ fn lean_sphincs_message(index: usize) -> lean_sphincs::Message {
 
 fn lean_sphincs_signer(index: usize) -> LeanSphincsSigner {
     let secret_key: lean_sphincs::SecretKey = StdRng::seed_from_u64(0x5F1A_C500 ^ index as u64).random();
+    let key = lean_sphincs::LeanSphincsSigningKey::from_seed(&secret_key);
     let message = lean_sphincs_message(index);
-    (
-        lean_sphincs::key_gen(&secret_key),
-        message,
-        lean_sphincs::sign(&secret_key, &message),
-    )
+    (key.public_key(), message, key.sign(&message))
 }
 
 /// The first `n` cached leanSPHINCS signers, generated if not cached.

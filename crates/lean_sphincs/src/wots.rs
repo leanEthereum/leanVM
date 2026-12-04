@@ -44,10 +44,16 @@ impl OtsKey {
     }
 }
 
-/// The starts of the `v` chains of a one-time key, one `PRF` each.
-fn wots_secrets(sk: &ExpandedKey, key: &OtsKey) -> [Digest; V] {
-    let adrs = key.adrs(WOTS_PRF);
-    core::array::from_fn(|i| prf(&sk.pk_seed, &sk.sk_seed, &adrs.with_chain(i as u32)))
+/// The starts of the chains of consecutive one-time keys.
+#[cfg(feature = "std")]
+fn wots_secrets(sk: &ExpandedKey, key: &OtsKey, out: &mut [Digest]) {
+    let base = key.tree_adrs().with_type(WOTS_PRF);
+    let seed: [Digest; 2] = *sk.sk_seed.as_chunks::<N>().0.as_array().unwrap();
+    let inputs = (0..out.len()).map(|k| {
+        let adrs = base.with_key_pair(key.leaf + (k / V) as u32).with_chain((k % V) as u32);
+        (adrs, seed)
+    });
+    th_short_many(&sk.pk_seed, base, inputs, out);
 }
 
 /// `chain`: `steps` steps of chain `i` from position `start`; a step's hash
@@ -84,20 +90,74 @@ fn encode(encoder: &keccak256::Hasher, c: u32) -> Option<[u8; V]> {
 /// most significant first; a codeword if they sum to `T`.
 fn codeword(digest: &Digest) -> Option<[u8; V]> {
     let d = u128::from_be_bytes(*digest);
-    let x: [u8; V] = core::array::from_fn(|i| ((d >> (W * (V - 1 - i))) & (CHAIN_LEN as u128 - 1)) as u8);
-    (x.iter().map(|&chunk| chunk as usize).sum::<usize>() == TARGET_SUM).then_some(x)
+    is_codeword(d).then(|| core::array::from_fn(|i| ((d >> (W * (V - 1 - i))) & (CHAIN_LEN as u128 - 1)) as u8))
 }
 
-/// `Wots.sign`: the LEAST admissible counter, and the chain value each chunk
-/// opens. Deterministic in its inputs, which is what keeps one key to one
-/// codeword per message: a resumed or randomized search would leak two
-/// incomparable codewords.
+/// Each two-bit digit contributes its low bit and twice its high bit.
+/// Count those bits across the digest before extracting the digits.
+fn is_codeword(d: u128) -> bool {
+    const _: () = assert!(W == 2);
+    const LOW: u128 = u128::MAX / 3;
+    (d & LOW).count_ones() + 2 * (d & !LOW).count_ones() == TARGET_SUM as u32
+}
+
+#[cfg(feature = "std")]
+fn least_counter(pk_seed: &PkSeed, key: &OtsKey, message: &Digest) -> Option<(u32, [u8; V])> {
+    const COUNTER_OFFSET: usize = PREFIX_LEN + N;
+    const BATCH: usize = 64;
+    const _: () = assert!(COUNTER_OFFSET.is_multiple_of(8) && COUNTER_OFFSET + COUNTER_LEN < keccak256::RATE);
+    let mut image = [0; COUNTER_OFFSET + COUNTER_LEN];
+    image[..N].copy_from_slice(pk_seed);
+    image[N..PREFIX_LEN].copy_from_slice(key.adrs(WOTS_ENC).as_bytes());
+    image[PREFIX_LEN..COUNTER_OFFSET].copy_from_slice(message);
+    let template = keccak256::final_state(&image);
+    let (mut counters, mut digests) = ([0; BATCH], [0; BATCH]);
+    for first in (0..MAX_ENCODING_ATTEMPTS).step_by(BATCH) {
+        let n = (MAX_ENCODING_ATTEMPTS - first).min(BATCH as u64) as usize;
+        for (c, word) in (first..).zip(&mut counters[..n]) {
+            // The encoding stores the counter big-endian inside a little-endian Keccak lane.
+            *word = u128::from((c as u32).swap_bytes());
+        }
+        keccak256::digest_halves_from(&template, COUNTER_OFFSET / 8, &counters[..n], &mut digests[..n]);
+        if let Some((offset, digits)) = digests[..n]
+            .iter()
+            .enumerate()
+            .find_map(|(i, d)| codeword(&d.to_le_bytes()).map(|digits| (i, digits)))
+        {
+            return Some(((first + offset as u64) as u32, digits));
+        }
+    }
+    None
+}
+
+/// `Wots.sign` in the leanSPHINCS specification, `sec:ots`.
+/// The least valid counter gives the same chain positions each time a key signs a message.
+/// A different valid counter can reveal lower positions on some of the same chains.
+#[cfg(feature = "std")]
 pub(crate) fn wots_sign(sk: &ExpandedKey, key: &OtsKey, message: &Digest) -> Option<(u32, [Digest; V])> {
-    let pk_seed = &sk.pk_seed;
-    let encoder = encoder(pk_seed, key, message);
-    let (c, x) = (0..MAX_ENCODING_ATTEMPTS).find_map(|c| encode(&encoder, c as u32).map(|x| (c as u32, x)))?;
-    let secrets = wots_secrets(sk, key);
-    let signature = core::array::from_fn(|i| chain(pk_seed, key, i, 0, x[i] as usize, secrets[i]));
+    let (c, x) = least_counter(&sk.pk_seed, key, message)?;
+    let mut signature = [[0; N]; V];
+    wots_secrets(sk, key, &mut signature);
+    let mut indices = [0; V];
+    let mut out = [[0; N]; V];
+    for step in 0..CHAIN_LEN - 1 {
+        // Collect the chains that still need this step. The signature keeps chain order.
+        let adrs = key.adrs(WOTS_HASH).with_hash(step as u32);
+        let mut n = 0;
+        for (i, &digit) in x.iter().enumerate() {
+            if usize::from(digit) > step {
+                indices[n] = i;
+                n += 1;
+            }
+        }
+        let inputs = indices[..n]
+            .iter()
+            .map(|&i| (adrs.with_chain(i as u32), [signature[i]]));
+        th_short_many(&sk.pk_seed, adrs, inputs, &mut out[..n]);
+        for (&i, &value) in indices[..n].iter().zip(&out) {
+            signature[i] = value;
+        }
+    }
     Some((c, signature))
 }
 
@@ -118,10 +178,42 @@ pub fn wots_leaf(
     Some((x, wots_leaf_hash(pk_seed, key, &ends)))
 }
 
-/// `wots_pkGen`: the leaf of a one-time key, from the secret key, what building a
-/// tree spends its hashes on.
-pub(crate) fn wots_public_leaf(sk: &ExpandedKey, key: &OtsKey) -> Digest {
-    let secrets = wots_secrets(sk, key);
-    let ends = core::array::from_fn(|i| chain(&sk.pk_seed, key, i, 0, CHAIN_LEN - 1, secrets[i]));
-    wots_leaf_hash(&sk.pk_seed, key, &ends)
+/// A tree's WOTS public leaves. Advance all chains together to fill batches before hashing the endpoints of each key.
+#[cfg(feature = "std")]
+pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, n: usize) -> Vec<Digest> {
+    let mut values = vec![[0; N]; n * V];
+    wots_secrets(sk, key, &mut values);
+    let mut next = vec![[0; N]; values.len()];
+    for step in 0..CHAIN_LEN - 1 {
+        let base = key.tree_adrs().with_type(WOTS_HASH).with_hash(step as u32);
+        let inputs = values.iter().enumerate().map(|(k, &value)| {
+            let adrs = base.with_key_pair(key.leaf + (k / V) as u32).with_chain((k % V) as u32);
+            (adrs, [value])
+        });
+        th_short_many(&sk.pk_seed, base, inputs, &mut next);
+        core::mem::swap(&mut values, &mut next);
+    }
+    drop(next);
+
+    const IMAGE_LEN: usize = PREFIX_LEN + V * N;
+    const BATCH: usize = 64;
+    let mut images = vec![[0; IMAGE_LEN]; BATCH];
+    let mut digests = [[0; keccak256::OUT_LEN]; BATCH];
+    let mut leaves = vec![[0; N]; n];
+    let end_groups = values.as_chunks::<V>().0.chunks(BATCH);
+    let base = key.tree_adrs().with_type(WOTS_PK);
+    for (group, (ends, leaves)) in end_groups.zip(leaves.chunks_mut(BATCH)).enumerate() {
+        for (i, (image, ends)) in images.iter_mut().zip(ends).enumerate() {
+            let adrs = base.with_key_pair(key.leaf + (group * BATCH + i) as u32);
+            image[..N].copy_from_slice(&sk.pk_seed);
+            image[N..PREFIX_LEN].copy_from_slice(adrs.as_bytes());
+            image[PREFIX_LEN..].copy_from_slice(ends.as_flattened());
+        }
+        let n = leaves.len();
+        keccak256::hash_many(images[..n].as_flattened(), IMAGE_LEN, digests[..n].as_flattened_mut());
+        for (leaf, &digest) in leaves.iter_mut().zip(&digests) {
+            *leaf = keccak256::truncate(digest);
+        }
+    }
+    leaves
 }

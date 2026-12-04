@@ -13,19 +13,18 @@
 //!     verify       515 Keccak permutations
 //! ```
 //!
-//! The message digest picks the FORS instance and its leaves, so no state is kept between
-//! signatures.
+//! The message digest picks the FORS instance and its leaves, so signing needs no mutable state.
 //!
 //! - The secret key is one 32-byte seed, all of the key.
-//! - Key generation builds the top tree to get the public key.
-//! - Signing builds the FORS instance and the three trees on the way up.
+//! - Key generation retains the top tree it builds to get the public key.
+//! - Signing builds the FORS instance and the two lower trees.
 
 use std::fmt;
 
 use lean_sphincs::{
-    key_gen, sign as sphincs_sign, verify as sphincs_verify, LeanSphincsPublicKey,
-    LeanSphincsSignature, SecretKey as UpstreamSecretKey, PUB_KEY_SIZE,
-    SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN, SIG_SIZE,
+    verify as sphincs_verify, LeanSphincsPublicKey, LeanSphincsSignature, LeanSphincsSigningKey,
+    SecretKey as UpstreamSecretKey, PUB_KEY_SIZE, SECRET_KEY_LEN as UPSTREAM_SECRET_KEY_LEN,
+    SIG_SIZE,
 };
 
 use crate::{Encoding, Error, Message, PUBLIC_KEY_LEN};
@@ -105,10 +104,7 @@ impl PublicKey {
 ///
 /// Its memory is not zeroized on drop.
 pub struct SecretKey {
-    /// The seed, all of the key.
-    seed: Seed,
-    /// The public key, kept because rebuilding it builds the whole top tree.
-    public_key: LeanSphincsPublicKey,
+    key: LeanSphincsSigningKey,
 }
 
 impl SecretKey {
@@ -127,8 +123,9 @@ impl SecretKey {
     /// The seed is the whole secret.
     #[must_use]
     pub fn from_seed(seed: Seed) -> Self {
-        let public_key = key_gen(&seed);
-        Self { seed, public_key }
+        Self {
+            key: LeanSphincsSigningKey::from_seed(&seed),
+        }
     }
 
     /// Decodes a key from its 32-byte seed.
@@ -150,13 +147,13 @@ impl SecretKey {
     /// The bytes are secret key material.
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SECRET_KEY_LEN] {
-        self.seed
+        self.key.to_bytes()
     }
 
     /// Returns the key's public key.
     #[must_use]
     pub fn public_key(&self) -> PublicKey {
-        PublicKey(self.public_key)
+        PublicKey(self.key.public_key())
     }
 
     /// Signs a message.
@@ -169,7 +166,7 @@ impl SecretKey {
     /// probability below `2^-378193`.
     #[must_use]
     pub fn sign(&self, message: &Message) -> Signature {
-        Signature(sphincs_sign(&self.seed, message))
+        Signature(self.key.sign(message))
     }
 }
 
