@@ -43,7 +43,7 @@ def maskN (k h : ℕ) : ℕ → ℕ
   | 0 => 0
   | c + 1 => 2 ^ k * maskN k h c + (2 ^ h - 1)
 
-/-! The ladders' masks, literals the kernel reads at no cost (`maskN` each, `testBit_mask`). -/
+/-! The ladders' masks, literals the kernel reads at no cost (each a `maskN`). -/
 
 /-- `maskN 8 1 128`. -/
 def mask8x1x128 : ℕ := 0x101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101
@@ -110,26 +110,26 @@ def clmulN (a b : ℕ) : ℕ := packN (Nat.mul (spreadN (Nat.mod a w64)) (spread
 /-- The product of `K.ofBits a` and `K.ofBits b`, on words in `ℕ`. -/
 def mulN (a b : ℕ) : ℕ := reduceN (Nat.shiftRight (clmulN a b) 64) (Nat.mod (clmulN a b) w64)
 
-/-! ## The masks and the ladders -/
+/-! ## The masks and the ladders
 
-theorem testBit_maskN {k h : ℕ} (hk : h ≤ k) : ∀ c j, (maskN k h c).testBit j = decide (j % k < h ∧ j < c * k)
-  | 0, j => by simp [maskN]
-  | c + 1, j => by
+Bit `r` of block `q` of `k`-bit blocks is bit `k q + r`, `r < k`: the masks and each rung of the ladders
+are stated so, by blocks, whatever their size. -/
+
+theorem testBit_maskN {k h : ℕ} (hk : h ≤ k) :
+    ∀ c q r, r < k → (maskN k h c).testBit (k * q + r) = decide (r < h ∧ q < c)
+  | 0, q, r, _ => by simp [maskN]
+  | c + 1, q, r, hr => by
     have hlt : 2 ^ h - 1 < 2 ^ k :=
       lt_of_lt_of_le (Nat.sub_lt (Nat.two_pow_pos h) Nat.one_pos) (Nat.pow_le_pow_right (by omega) hk)
-    rw [maskN, Nat.testBit_two_pow_mul_add _ hlt, Nat.succ_mul]
-    split_ifs with hj
-    · rw [Nat.testBit_two_pow_sub_one, Nat.mod_eq_of_lt hj]
-      simp only [decide_eq_decide]
-      omega
-    · rw [testBit_maskN hk c, Nat.mod_eq_sub_mod (by omega : j ≥ k)]
-      simp only [decide_eq_decide]
-      omega
-
-/-- A mask given as a literal, by its `maskN`. -/
-theorem testBit_mask (m k h c : ℕ) (e : m = maskN k h c) (hk : h ≤ k) :
-    ∀ j, m.testBit j = decide (j % k < h ∧ j < c * k) :=
-  e ▸ testBit_maskN hk c
+    rw [maskN, Nat.testBit_two_pow_mul_add _ hlt]
+    rcases q with _ | q
+    · simp only [Nat.mul_zero, Nat.zero_add, ite_eq_left hr]
+      simp
+    · rw [Nat.mul_succ]
+      split_ifs with hq
+      · omega
+      · rw [show k * q + k + r - k = k * q + r by omega, testBit_maskN hk c q r hr]
+        simp
 
 theorem testBit_spreadStep (s m x j : ℕ) :
     (spreadStep s m x).testBit j = (m.testBit j && (x.testBit j || (decide (s ≤ j) && x.testBit (j - s)))) := by
@@ -141,110 +141,111 @@ theorem testBit_packStep (s m x j : ℕ) :
   show ((x ||| x >>> s) &&& m).testBit j = _
   rw [Nat.testBit_and, Nat.testBit_or, Nat.testBit_shiftRight, Bool.and_comm, Nat.add_comm s]
 
-/-- `y` holds bit `i` of `x` in blocks of `c` bits every `8 c`, below bit `512`. -/
-def SpreadInv (x y c : ℕ) : Prop :=
-  ∀ j, y.testBit j = (decide (j % (8 * c) < c ∧ j < 512) && x.testBit (j / (8 * c) * c + j % (8 * c)))
+/-- `y` holds bit `i` of `x` in blocks of `c` bits every `8 c`, the first `n`. -/
+def SpreadInv (x y c n : ℕ) : Prop :=
+  ∀ q r, r < 8 * c → y.testBit (8 * c * q + r) = (decide (r < c ∧ q < n) && x.testBit (c * q + r))
 
-/-- A step of the spreading ladder, from blocks of `c` to blocks of `h`, given where each bit comes from. -/
-theorem SpreadInv.step {x y c h s m : ℕ} (hy : SpreadInv x y c)
-    (hm : ∀ j, m.testBit j = decide (j % (8 * h) < h ∧ j < 512))
-    (ha : ∀ j, j % (8 * h) < h → j < 512 →
-      (j % (8 * c) < c ∧ j / (8 * c) * c + j % (8 * c) = j / (8 * h) * h + j % (8 * h) ∧
-          (s ≤ j → ¬ (j - s) % (8 * c) < c)) ∨
-        (¬ j % (8 * c) < c ∧ s ≤ j ∧ (j - s) % (8 * c) < c ∧ j - s < 512 ∧
-          (j - s) / (8 * c) * c + (j - s) % (8 * c) = j / (8 * h) * h + j % (8 * h))) :
-    SpreadInv x (spreadStep s m y) h := by
-  intro j
-  rw [testBit_spreadStep, hm, hy j, hy (j - s)]
-  by_cases hj : j % (8 * h) < h ∧ j < 512
-  · rcases ha j hj.1 hj.2 with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3, h4, h5⟩
-    · rw [h2]
-      by_cases hs : s ≤ j
-      · simp [hj, h1, hs, h3 hs]
-      · simp [hj, h1, hs]
-    · rw [h5]
-      simp [hj, h1, h2, h3, h4]
-  · simp [hj]
+/-- A rung of the spreading ladder: each block of `2 h` bits halved, its high half moved up by `7 h`. -/
+theorem SpreadInv.step {x y h n s m : ℕ} (hy : SpreadInv x y (2 * h) n) (hh : 0 < h) (hs : s = 7 * h)
+    (e : m = maskN (8 * h) h (2 * n)) : SpreadInv x (spreadStep s m y) h (2 * n) := by
+  subst hs
+  intro q r hr
+  rw [testBit_spreadStep, e, testBit_maskN (by omega) _ _ _ hr]
+  by_cases hrh : r < h
+  swap
+  · simp [hrh]
+  obtain ⟨p, rfl | rfl⟩ := Nat.even_or_odd' q
+  · have e1 : 8 * h * (2 * p) + r = 8 * (2 * h) * p + r := by ring
+    have hs : (decide (7 * h ≤ 8 * (2 * h) * p + r) && y.testBit (8 * (2 * h) * p + r - 7 * h)) = false := by
+      rcases p with _ | p
+      · simp only [Nat.mul_zero, Nat.zero_add, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+        omega
+      · have e2 : 8 * (2 * h) * (p + 1) = 8 * (2 * h) * p + 16 * h := by ring
+        rw [e2, show 8 * (2 * h) * p + 16 * h + r - 7 * h = 8 * (2 * h) * p + (9 * h + r) by omega,
+          hy p _ (by omega)]
+        simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not]
+        omega
+    rw [e1, hy p r (by omega), hs, Bool.or_false, show 2 * h * p + r = h * (2 * p) + r by ring]
+    by_cases hp : p < n <;> simp [hrh, hp, show r < 2 * h by omega, show (2 * p < 2 * n ↔ p < n) by omega]
+  · have e1 : 8 * h * (2 * p + 1) + r = 8 * (2 * h) * p + (8 * h + r) := by ring
+    rw [e1, hy p _ (by omega), show 8 * (2 * h) * p + (8 * h + r) - 7 * h = 8 * (2 * h) * p + (h + r) by omega,
+      hy p _ (by omega), show 2 * h * p + (h + r) = h * (2 * p + 1) + r by ring]
+    by_cases hp : p < n <;> simp [hrh, hp, show ¬ 8 * h + r < 2 * h by omega, show h + r < 2 * h by omega,
+      show 7 * h ≤ 8 * (2 * h) * p + (8 * h + r) by omega, show (2 * p + 1 < 2 * n ↔ p < n) by omega]
 
-/-- `y` holds bit `8 i` of `q` in blocks of `c` bits every `8 c`, below bit `1024`. -/
-def PackInv (q y c : ℕ) : Prop :=
-  ∀ j, y.testBit j = (decide (j % (8 * c) < c ∧ j < 1024) && q.testBit (8 * (j / (8 * c) * c + j % (8 * c))))
+/-- `y` holds bit `8 i` of `z` in blocks of `c` bits every `8 c`, the first `n`. -/
+def PackInv (z y c n : ℕ) : Prop :=
+  ∀ q r, r < 8 * c → y.testBit (8 * c * q + r) = (decide (r < c ∧ q < n) && z.testBit (8 * (c * q + r)))
 
-/-- A step of the packing ladder, from blocks of `c` to blocks of `d`, given where each bit comes from. -/
-theorem PackInv.step {q y c d s m : ℕ} (hy : PackInv q y c)
-    (hm : ∀ j, m.testBit j = decide (j % (8 * d) < d ∧ j < 1024))
-    (ha : ∀ j, j % (8 * d) < d → j < 1024 →
-      (j % (8 * c) < c ∧ j / (8 * c) * c + j % (8 * c) = j / (8 * d) * d + j % (8 * d) ∧
-          ¬ (j + s) % (8 * c) < c) ∨
-        (¬ j % (8 * c) < c ∧ (j + s) % (8 * c) < c ∧ j + s < 1024 ∧
-          (j + s) / (8 * c) * c + (j + s) % (8 * c) = j / (8 * d) * d + j % (8 * d))) :
-    PackInv q (packStep s m y) d := by
-  intro j
-  rw [testBit_packStep, hm, hy j, hy (j + s)]
-  by_cases hj : j % (8 * d) < d ∧ j < 1024
-  · rcases ha j hj.1 hj.2 with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3, h4⟩
-    · rw [h2]
-      simp [hj, h1, h3]
-    · rw [h4]
-      simp [hj, h1, h2, h3]
-  · simp [hj]
+/-- A rung of the packing ladder: each two blocks of `c` bits joined, the high one moved down by `7 c`. -/
+theorem PackInv.step {z y c n s m : ℕ} (hy : PackInv z y c (2 * n)) (hc : 0 < c) (hs : s = 7 * c)
+    (e : m = maskN (8 * (2 * c)) (2 * c) n) : PackInv z (packStep s m y) (2 * c) n := by
+  subst hs
+  intro q r hr
+  rw [testBit_packStep, e, testBit_maskN (by omega) _ _ _ hr]
+  by_cases hrc : r < 2 * c
+  swap
+  · simp [hrc]
+  have e1 : 8 * (2 * c) * q + r = 8 * c * (2 * q) + r := by ring
+  by_cases hlo : r < c
+  · rw [e1, hy _ r (by omega), show 8 * c * (2 * q) + r + 7 * c = 8 * c * (2 * q) + (7 * c + r) by omega,
+      hy _ _ (by omega), show c * (2 * q) + r = 2 * c * q + r by ring]
+    by_cases hq : q < n <;> simp [hlo, hq, hrc, show ¬ 7 * c + r < c by omega, show (2 * q < 2 * n ↔ q < n) by omega]
+  · rw [e1, hy _ r (by omega), show 8 * c * (2 * q) + r + 7 * c = 8 * c * (2 * q + 1) + (r - c) by
+      rw [show 8 * c * (2 * q + 1) = 8 * c * (2 * q) + 8 * c by ring]; omega, hy _ _ (by omega),
+      show c * (2 * q + 1) + (r - c) = 2 * c * q + r by
+        rw [show c * (2 * q + 1) = 2 * c * q + c by ring]; omega]
+    by_cases hq : q < n <;> simp [hlo, hq, hrc, show r - c < c by omega, show (2 * q + 1 < 2 * n ↔ q < n) by omega]
 
 theorem spreadN_bits {x : ℕ} (hx : x < 2 ^ 64) :
     ∀ j, (spreadN x).testBit j = (decide (j % 8 = 0 ∧ j < 512) && x.testBit (j / 8)) := by
-  have h0 : SpreadInv x x 64 := by
-    intro j
-    by_cases hj : j < 64
-    · simp [hj, show j % 512 < 64 ∧ j < 512 by omega, Nat.mod_eq_of_lt (show j < 512 by omega),
-        Nat.div_eq_of_lt (show j < 512 by omega)]
+  have h0 : SpreadInv x x 64 1 := by
+    intro q r hr
+    rcases q with _ | q
+    · by_cases h64 : r < 64
+      · simp [h64]
+      · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by omega) (by omega)))]
+        simp [h64]
     · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le hx (Nat.pow_le_pow_right (by omega) (by omega)))]
-      simp only [Bool.false_eq, Bool.and_eq_false_iff, decide_eq_false_iff_not]
-      omega
-  have s1 := h0.step (h := 32) (s := 224)
-    (testBit_mask mask256x32x2 256 32 2 (by decide +kernel) (by omega)) (by omega)
-  have s2 := s1.step (h := 16) (s := 112)
-    (testBit_mask mask128x16x4 128 16 4 (by decide +kernel) (by omega)) (by omega)
-  have s3 := s2.step (h := 8) (s := 56)
-    (testBit_mask mask64x8x8 64 8 8 (by decide +kernel) (by omega)) (by omega)
-  have s4 := s3.step (h := 4) (s := 28)
-    (testBit_mask mask32x4x16 32 4 16 (by decide +kernel) (by omega)) (by omega)
-  have s5 := s4.step (h := 2) (s := 14)
-    (testBit_mask mask16x2x32 16 2 32 (by decide +kernel) (by omega)) (by omega)
-  have s6 := s5.step (h := 1) (s := 7)
-    (testBit_mask mask8x1x64 8 1 64 (by decide +kernel) (by omega)) (by omega)
+      simp
+  have s1 := h0.step (h := 32) (s := 224) (m := mask256x32x2) (by omega) rfl (by decide +kernel)
+  have s2 := s1.step (h := 16) (s := 112) (m := mask128x16x4) (by omega) rfl (by decide +kernel)
+  have s3 := s2.step (h := 8) (s := 56) (m := mask64x8x8) (by omega) rfl (by decide +kernel)
+  have s4 := s3.step (h := 4) (s := 28) (m := mask32x4x16) (by omega) rfl (by decide +kernel)
+  have s5 := s4.step (h := 2) (s := 14) (m := mask16x2x32) (by omega) rfl (by decide +kernel)
+  have s := s5.step (h := 1) (s := 7) (m := mask8x1x64) (by omega) rfl (by decide +kernel)
   intro j
-  rw [spreadN, s6 j]
-  by_cases hj : j % 8 = 0
-  · simp [hj]
-  · simp [hj]
+  have hj := s (j / 8) (j % 8) (Nat.mod_lt _ (by omega))
+  rw [show 8 * 1 * (j / 8) + j % 8 = j by omega] at hj
+  rw [spreadN, hj]
+  by_cases h8 : j % 8 = 0
+  · simp [h8, show (j < 512 ↔ j / 8 < 64) by omega]
+  · simp [h8]
 
-theorem packN_bits (q : ℕ) : ∀ j, (packN q).testBit j = (decide (j < 128) && q.testBit (8 * j)) := by
-  have h0 : PackInv q (Nat.land q mask8x1x128) 1 := by
-    intro j
-    show (q &&& mask8x1x128).testBit j = _
-    rw [Nat.testBit_and, testBit_mask mask8x1x128 8 1 128 (by decide +kernel) (by omega), Bool.and_comm]
-    by_cases hj : j % 8 = 0
-    · rw [show 8 * (j / (8 * 1) * 1 + j % (8 * 1)) = j by omega]
-    · simp [show ¬ j % 8 < 1 by omega]
-  have s1 := h0.step (d := 2) (s := 7)
-    (testBit_mask mask16x2x64 16 2 64 (by decide +kernel) (by omega)) (by omega)
-  have s2 := s1.step (d := 4) (s := 14)
-    (testBit_mask mask32x4x32 32 4 32 (by decide +kernel) (by omega)) (by omega)
-  have s3 := s2.step (d := 8) (s := 28)
-    (testBit_mask mask64x8x16 64 8 16 (by decide +kernel) (by omega)) (by omega)
-  have s4 := s3.step (d := 16) (s := 56)
-    (testBit_mask mask128x16x8 128 16 8 (by decide +kernel) (by omega)) (by omega)
-  have s5 := s4.step (d := 32) (s := 112)
-    (testBit_mask mask256x32x4 256 32 4 (by decide +kernel) (by omega)) (by omega)
-  have s6 := s5.step (d := 64) (s := 224)
-    (testBit_mask mask512x64x2 512 64 2 (by decide +kernel) (by omega)) (by omega)
-  have s7 := s6.step (d := 128) (s := 448)
-    (testBit_mask mask1024x128x1 1024 128 1 (by decide +kernel) (by omega)) (by omega)
+theorem packN_bits (z : ℕ) : ∀ j, (packN z).testBit j = (decide (j < 128) && z.testBit (8 * j)) := by
+  have h0 : PackInv z (Nat.land z mask8x1x128) 1 128 := by
+    intro q r hr
+    show (z &&& mask8x1x128).testBit _ = _
+    rw [Nat.testBit_and, show mask8x1x128 = maskN 8 1 128 by decide +kernel, testBit_maskN (by omega) _ _ _ hr,
+      Bool.and_comm]
+    by_cases h0 : r < 1
+    · obtain rfl : r = 0 := by omega
+      simp
+    · simp [h0]
+  have s1 := h0.step (c := 1) (n := 64) (s := 7) (m := mask16x2x64) (by omega) rfl (by decide +kernel)
+  have s2 := s1.step (c := 2) (n := 32) (s := 14) (m := mask32x4x32) (by omega) rfl (by decide +kernel)
+  have s3 := s2.step (c := 4) (n := 16) (s := 28) (m := mask64x8x16) (by omega) rfl (by decide +kernel)
+  have s4 := s3.step (c := 8) (n := 8) (s := 56) (m := mask128x16x8) (by omega) rfl (by decide +kernel)
+  have s5 := s4.step (c := 16) (n := 4) (s := 112) (m := mask256x32x4) (by omega) rfl (by decide +kernel)
+  have s6 := s5.step (c := 32) (n := 2) (s := 224) (m := mask512x64x2) (by omega) rfl (by decide +kernel)
+  have s := s6.step (c := 64) (n := 1) (s := 448) (m := mask1024x128x1) (by omega) rfl (by decide +kernel)
   intro j
-  rw [packN, s7 j]
-  by_cases hj : j < 128
-  · simp [hj, Nat.mod_eq_of_lt (show j < 1024 by omega), Nat.div_eq_of_lt (show j < 1024 by omega),
-      show j < 1024 by omega]
-  · simp only [hj, decide_false, Bool.false_and, Bool.and_eq_false_iff, decide_eq_false_iff_not]
+  have hj := s (j / 1024) (j % 1024) (Nat.mod_lt _ (by omega))
+  rw [show 8 * (2 * 64) * (j / 1024) + j % 1024 = j by omega] at hj
+  rw [packN, hj]
+  by_cases h : j < 128
+  · simp [h, Nat.div_eq_of_lt (show j < 1024 by omega), Nat.mod_eq_of_lt (show j < 1024 by omega)]
+  · simp only [h, decide_false, Bool.false_and, Bool.and_eq_false_iff, decide_eq_false_iff_not]
     omega
 
 /-! ## Integers as polynomials evaluated at `256` -/
