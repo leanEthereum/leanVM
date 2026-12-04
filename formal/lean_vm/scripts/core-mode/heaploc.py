@@ -2507,13 +2507,24 @@ def sel_certs(k, sel, H0, rk):
     return out
 
 
+_RESULTS = []
+
+
+def results():
+    """The bodies with calls' and the loop helpers' results, `(R, loop)`, loaded once (before the workers fork)."""
+    if not _RESULTS:
+        import callc
+        import loopcc
+        _RESULTS.extend(((callc.results()[0], False), (loopcc.results()[0], True)))
+    return _RESULTS
+
+
 def functions(only=None):
     """`(k, arms, H, sigOf, params, body, loop, sel)` of each certificate the check reads: a body with calls, each arm
     of a split or (`sel`, `HLoc.okSel`) of a dispatch's selector, a loop helper (`arms` the arm's index, else `None`;
     `H` the reason the encoding does not cover the function, if one)."""
     import callc
-    import loopcc
-    for R, loop in ((callc.results()[0], False), (loopcc.results()[0], True)):
+    for R, loop in results():
         for k in sorted(R):
             if only and k not in only or k in HEAPC:
                 continue
@@ -2591,11 +2602,51 @@ def walk(H, sigOf, params, body):
     return g2
 
 
+class Text:
+    """A `Function`'s text, written in a worker process (`collect`): what `files_of` and `big` read of it."""
+
+    def __init__(self, f):
+        self.k, self.units, self.po, self.imports = f.k, f.units, f.po, f.imports
+        # in the order they are read (`pre` sets what `chain` reads)
+        self._data, self._checks, self._pre, self._chain = f.data(), f.checks(), f.pre(), f.chain()
+
+    def data(self):
+        return self._data
+
+    def checks(self):
+        return self._checks
+
+    def pre(self):
+        return self._pre
+
+    def chain(self):
+        return self._chain
+
+
 def collect(only=None):
-    """The functions every certificate of which the encoding covers, as `Function`s; the others' reasons."""
+    """The functions every certificate of which the encoding covers, as `Text`s; the others' reasons. Each function on
+    its own, in worker processes (`pmap.py`), the longest bodies first."""
+    from pmap import pmap
+    ks = {k for R, _ in results() for k in R if (not only or k in only) and k not in HEAPC}
+    ks = sorted(ks, key=lambda k: -len(I.CORE[k][1]))
+    fns, why = [], {}
     import heap
-    import callc
     po = heap.pack_of()
+
+    def one(k):
+        FALLBACKS.clear()
+        fs, w = _collect({k}, po)
+        return [Text(f) for f in fs], w, list(FALLBACKS)
+    for fs, w, fb in pmap(one, ks):
+        fns += fs
+        why.update(w)
+        FALLBACKS.extend(fb)
+    return sorted(fns, key=lambda f: f.k), why
+
+
+def _collect(only, po):
+    """`collect`'s functions as `Function`s, in this process; `po`: `heap.pack_of()`."""
+    import callc
     gens = collections.defaultdict(list)
     why = {}
     sels = {}
