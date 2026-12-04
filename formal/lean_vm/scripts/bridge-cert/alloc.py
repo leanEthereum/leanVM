@@ -565,7 +565,7 @@ def gen():
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
             + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
-            + ('' if win else 'public import LeanVM.Guest.Bridge.FnChk\npublic import LeanVM.Guest.Bridge.ChkLit\n')
+            + ('' if win else 'public import LeanVM.Guest.Bridge.FnChkFast\npublic import LeanVM.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
             + '\n' + body.rstrip('\n') + '\n')

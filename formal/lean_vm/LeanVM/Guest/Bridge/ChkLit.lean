@@ -34,7 +34,7 @@ macro "bridge_chk% " k:ident "[" cs:ident,* "]" ex:term:max fast:("fast")? : com
   let b ← if fast.isSome then `(true) else `(false)
   `(theorem $(fnDot k `bridge) :
         Bridge.FnChk alignCtx fs core plumb code.code $(fnDot k `advice) [$idx,*] $ex cert.locs :=
-      Bridge.fnChk_of_K (fast := $b) (c := $(fnDot k `idx)) rfl (by decide +kernel))
+      Bridge.fnChk_of_K (fast := $b) (c := $(fnDot k `idx)) rfl (by rw [← Bridge.fnChkK.kc_eq]; decide +kernel))
 
 end LeanVM.Guest.ChkLit
 
