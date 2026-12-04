@@ -18,6 +18,12 @@
 use core::iter::{Product, Sum};
 use core::ops::{Add, AddAssign, BitXor, BitXorAssign, Mul, MulAssign};
 
+#[cfg(any(test, feature = "test-util"))]
+use rand::{
+    Rng,
+    distr::{Distribution, StandardUniform},
+};
+
 use super::gf2_64::{F64, mul_wide, reduce};
 
 /// An element `c0 + c1*y`; bit `i` of each coefficient is its coefficient of `x^i`.
@@ -203,6 +209,14 @@ impl Product for F128 {
     }
 }
 
+/// A uniform element, its low coefficient drawn first.
+#[cfg(any(test, feature = "test-util"))]
+impl Distribution<F128> for StandardUniform {
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> F128 {
+        F128::new(rng.random(), rng.random())
+    }
+}
+
 /// An F128 value whose coefficients are not yet reduced modulo the base polynomial.
 ///
 /// Coefficient `k` is the 128-bit carry-less polynomial multiplying `y^k`, for `k < 2`.
@@ -240,16 +254,16 @@ impl BitXorAssign for F128Unreduced {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn unreduced_accumulation_matches_reduced_sum() {
-        let mut rng = Rng::new(5);
+        let mut rng = StdRng::seed_from_u64(5);
         for _ in 0..100 {
             let (mut acc, mut want) = (F128Unreduced::ZERO, F128::ZERO);
             // Sixteen full products and sixteen mixed products, summed both ways.
             for _ in 0..16 {
-                let (a, b, k) = (rng.ext(), rng.ext(), F64(rng.next_u64()));
+                let (a, b, k): (F128, F128, F64) = rng.random();
                 acc ^= a.mul_unreduced(b) ^ a.mul_base_unreduced(k);
                 want += a * b + a.mul_base(k);
             }

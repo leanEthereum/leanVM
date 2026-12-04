@@ -251,12 +251,12 @@ impl Witness {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use primitives::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn transpose_swaps_rows_and_columns() {
-        let mut rng = Rng::new(8);
-        let a: [u64; 64] = std::array::from_fn(|_| rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(8);
+        let a: [u64; 64] = rng.random();
         let mut t = a;
         transpose64(&mut t);
         for r in 0..64 {
@@ -268,8 +268,8 @@ mod tests {
 
     #[test]
     fn committed_states_follow_the_permutation() {
-        let mut rng = Rng::new(9);
-        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+        let mut rng = StdRng::seed_from_u64(9);
+        let inputs: Vec<[u64; STATE_LANES]> = (0..1100).map(|_| rng.random()).collect();
         let shape = Shape::new(inputs.len(), 8);
         let n = shape.n();
         let mut committed = vec![F64(0); shape.slots() * n];

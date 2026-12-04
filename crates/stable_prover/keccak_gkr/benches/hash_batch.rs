@@ -15,8 +15,8 @@ use keccak_gkr::{OutputClaim, Shape, Witness, commit_states};
 use primitives::field::{F64, F128Unreduced};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
-use primitives::test_rng::Rng;
 use primitives::transcript::ProverState;
+use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 
 #[global_allocator]
@@ -30,8 +30,8 @@ fn main() {
     let shape = Shape::new(n, env_usize("KECCAK_DEPTH", 12));
     let log_inv_rate = MIN_LOG_INV_RATE;
     let plan = Plan::from_env();
-    let mut rng = Rng::new(0x9E37_79B9_7F4A_7C15 ^ n as u64);
-    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| std::array::from_fn(|_| rng.next_u64())).collect();
+    let mut rng = StdRng::seed_from_u64(0x9E37_79B9_7F4A_7C15 ^ n as u64);
+    let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
 
     let (proof, prove) = plan.warm_then_measure(|final_pass| {
         let _quiet = (!final_pass).then(bench_harness::suppress_tracing);

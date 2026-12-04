@@ -6,6 +6,12 @@
 use core::iter::{Product, Sum};
 use core::ops::{Add, AddAssign, Mul, MulAssign};
 
+#[cfg(any(test, feature = "test-util"))]
+use rand::{
+    Rng,
+    distr::{Distribution, StandardUniform},
+};
+
 pub use super::lanes::mul_wide;
 
 /// Reduction constant of the base field: `x^64 = x^4 + x^3 + x + 1 = 0x1B`.
@@ -103,6 +109,14 @@ impl Product for F64 {
     }
 }
 
+/// A uniform element.
+#[cfg(any(test, feature = "test-util"))]
+impl Distribution<F64> for StandardUniform {
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> F64 {
+        F64(rng.random())
+    }
+}
+
 /// Reduce a 128-bit carry-less product modulo `x^64 + x^4 + x^3 + x + 1`.
 ///
 /// Write the product as `lo + hi * x^64` and substitute `x^64 = x^4 + x^3 + x + 1`:
@@ -127,12 +141,12 @@ pub(crate) const fn reduce(p: u128) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_rng::Rng;
+    use rand::{Rng, SeedableRng, rngs::StdRng};
 
     #[test]
     fn pow_matches_repeated_products() {
-        let mut rng = Rng::new(3);
-        let a = F64(rng.next_u64());
+        let mut rng = StdRng::seed_from_u64(3);
+        let a: F64 = rng.random();
         // Small exponents against a running product: 0 gives one, 1 gives `a`.
         let mut want = F64::ONE;
         for e in 0..70u128 {
