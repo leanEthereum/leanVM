@@ -66,7 +66,8 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
       (∀ y, ¬ StepW env lv' (top + 18446744073709551040#64) y → M1.getMem y = (spill3 top M').getMem y) →
       (∃ cap : Nat, r'' .x19 = BitVec.ofNat 64 cap ∧ cap < 2 ^ 60 ∧
         (0 < cap → (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ : Hole) ∈ lv' ∧
-          (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ : Hole) ∉ live)) →
+          (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ : Hole) ∉ live) ∧
+        (cap = 0 → lv'.Perm lv) ∧ (0 < cap → lv'.Perm (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ :: lv))) →
       At p i Q ret top rest 442 r'' M1)
     (hk : ∀ (pp : Word) r'' (M1 M'' : MachineState), 0 < maxHeight heights → r'' .x2 = top + 18446744073709551040#64 →
       r'' .x8 = r' .x8 → r'' .x9 = M'.getMem (top + 18446744073709551456#64) →
@@ -90,6 +91,7 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ : Hole) ∈
           lv'.erase ⟨q.toNat, alignSize (24 * maxHeight heights)⟩ ∧
         (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ : Hole) ∉ live ∧
+        lv'.Perm (⟨(r'' .x9).toNat, alignSize (16 * cap)⟩ :: lv) ∧
         ∀ j (h : j < ch.length), M''.getMem (r'' .x9 + BitVec.ofNat 64 (16 * j)) = (Model.limbs ch[j]).1 ∧
           M''.getMem (r'' .x9 + BitVec.ofNat 64 (16 * j) + 8#64) = (Model.limbs ch[j]).2) →
       At p i Q ret top rest 328 r'' M'') :
@@ -124,6 +126,14 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     rw [hbs, List.flatten_eq_nil_iff.2 fun l hl => ?_, List.append_nil]
     obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 hl
     exact (hel k (by simp only [List.length_map]; omega) hk).2
+  have hbe0 : cap = 0 → bufs = [] := fun hc => by
+    rw [hbufs]
+    exact (hbuf.resolve_right fun h => by simp only [GenF.Layouts.E.byteSize] at h; omega).2
+  have hbe1 : 0 < cap → bufs = [⟨ptr.toNat, alignSize (16 * cap)⟩] := fun hc => by
+    obtain ⟨-, b, hb, ha, hs⟩ := hbuf.resolve_left (by simp only [GenF.Layouts.E.byteSize]; omega)
+    rw [hbufs, hb]
+    simp only [GenF.Layouts.E.byteSize] at hs
+    cases b; simp only at ha hs; simp [ha, hs]
   have hblk : 0 < cap → (⟨ptr.toNat, alignSize (16 * cap)⟩ : Hole) ∈ bufs := fun hc => by
     obtain ⟨-, b, hb, ha, hs⟩ := hbuf.resolve_left (by simp only [GenF.Layouts.E.byteSize]; omega)
     rw [hbufs, hb]
@@ -152,9 +162,12 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
   · rw [g0 hn0] at hM1 hF1
     have e9 : r2 .x9 = ptr := by rw [k9, f9, hptr]
     refine hz hn0 r2 M1 k2 (k8.trans f8) (k9.trans f9) (k19.trans (f19.trans hcap.symm)) (k21.trans f21)
-      (k22.trans f22) (k26.trans f26) hM1 hF1 ⟨cap, k19.trans f19, by omega, fun hc => ?_⟩
-    rw [e9]
-    exact ⟨hperm.mem_iff.2 (List.mem_append_left _ (hblk hc)), fun h => hbn _ (hblk hc) (hl _ h)⟩
+      (k22.trans f22) (k26.trans f26) hM1 hF1 ⟨cap, k19.trans f19, by omega, fun hc => ?_, fun hc => ?_,
+        fun hc => ?_⟩
+    · rw [e9]
+      exact ⟨hperm.mem_iff.2 (List.mem_append_left _ (hblk hc)), fun h => hbn _ (hblk hc) (hl _ h)⟩
+    · rw [hbe0 hc] at hperm; exact hperm
+    · rw [hbe1 hc] at hperm; rw [e9]; exact hperm
   · rw [gp hn0] at hM1 hF1 hF2 hM2
     have e9 : r2 .x9 = ptr := by rw [k9, f9, hptr]
     have hc : 0 < cap := by omega
@@ -187,9 +200,10 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         MachineState.getMem_setMem_ne fun e => by subst e; omega]
     refine hk pp r2 M1 M2 hn0 k2 (k8.trans f8) (k9.trans f9) (k19.trans (f19.trans hcap.symm)) (k21.trans f21)
       (k22.trans f22) (k26.trans f26) (by rw [k10, f9]) k11 k18 qa qb qt m072 m112 hM2 hF1 hF2
-      ⟨cap, k19.trans f19, hlc, by omega, ?_, ?_, fun j hj => ?_⟩
+      ⟨cap, k19.trans f19, hlc, by omega, ?_, ?_, ?_, fun j hj => ?_⟩
     · rw [e9]; exact hbm
     · rw [e9]; exact fun h => hbn _ (hblk hc) (hl _ h)
+    · rw [hbe1 hc] at hperm; rw [e9]; exact hperm
     · rw [e9]
       have hv := (hel j (by simp only [List.length_map]; omega) (by omega)).1
       simp only [EAtH, GenF.Layouts.E.byteSize, GenF.Layouts.E.c0, GenF.Layouts.E.c1, List.getElem_map,
@@ -201,5 +215,36 @@ theorem call_ok (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.call_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms call_ok
+
+/-- **`sumcheck`'s `Ok` words** in its result at the frame's `0x198`: the challenges' length and the claim's limbs. -/
+theorem sc_words {t : Model.TState} {bs : List Hole} {target : E} {eqs : List (Option E)} {trp : Word}
+    {lv lv' : List Hole} {M0 M' : MachineState} {ch : List E} {c : E} {t₁ : Model.TState}
+    (hrun : (Model.TM.sumcheck target 4 eqs).run t = some ((ch, c), t₁))
+    (hpost : ScPost env t bs target eqs (top + 18446744073709551448#64) trp lv lv' M0 M') :
+    M'.getMem (top + 18446744073709551464#64) = BitVec.ofNat 64 ch.length ∧
+      M'.getMem (top + 18446744073709551472#64) = (Model.limbs c).1 ∧
+      M'.getMem (top + 18446744073709551480#64) = (Model.limbs c).2 := by
+  unfold ScPost at hpost
+  rw [hrun] at hpost
+  obtain ⟨_, -, -, hvec, ⟨hc0, hc1⟩, -⟩ := hpost
+  obtain ⟨_, _, _, _, -, -, hlen, -⟩ := hvec
+  have elen : top + 18446744073709551448#64 + BitVec.ofNat 64 GenF.Layouts.VecEE.f0 +
+      BitVec.ofNat 64 GenF.Layouts.Vec.len = top + 18446744073709551464#64 := by
+    simp only [GenF.Layouts.VecEE.f0, GenF.Layouts.Vec.len]; bv_omega
+  have e0 : top + 18446744073709551448#64 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1 +
+      BitVec.ofNat 64 GenF.Layouts.E.c0 = top + 18446744073709551472#64 := by
+    simp only [GenF.Layouts.VecEE.f1, GenF.Layouts.E.c0]; bv_omega
+  have e1 : top + 18446744073709551448#64 + BitVec.ofNat 64 GenF.Layouts.VecEE.f1 +
+      BitVec.ofNat 64 GenF.Layouts.E.c1 = top + 18446744073709551480#64 := by
+    simp only [GenF.Layouts.VecEE.f1, GenF.Layouts.E.c1]; bv_omega
+  rw [elen, List.length_map] at hlen
+  rw [e0] at hc0
+  rw [e1] at hc1
+  exact ⟨hlen, hc0, hc1⟩
+
+/-- **The blocks in use, by count**: a list holding the duplicate-free `l'` and no longer is a permutation of it. -/
+theorem perm_of_sub {l l' : List Hole} (hn' : l'.Nodup) (hs : ∀ b ∈ l', b ∈ l)
+    (hlen : l.length ≤ l'.length) : l.Perm l' :=
+  ((List.subperm_of_subset hn' hs).perm_of_length_le hlen).symm
 
 end Rv64mc.ProofF.Bus.TableSumcheck

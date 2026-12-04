@@ -72,12 +72,12 @@ theorem Kt.frEq (hc : TmH env top Out live c) (hM' : Mx env Out live c.lv0 τ to
       · omega
       · omega
     · omega
-  · exact hc.hOf y hO ⟨by omega, by omega⟩
+  · exact hO.elim
 
-/-- **A word of a block in use since the terminal's entry, outside `Out`, is kept.** -/
+/-- **A word of a block in use since the terminal's entry is kept.** -/
 theorem Kt.blk (hc : TmH env top Out live c) (hM' : Mx env Out live c.lv0 τ top ret regs m M')
-    (hK : Kt env top Out c M') (hM0 : c.M0 = zM L top R z M) {y : Word} (hy : ∃ b ∈ c.lv0, b.Mem y.toNat)
-    (hO : ¬ Out y) : M'.getMem y = M.getMem y := by
+    (hK : Kt env top Out c M') (hM0 : c.M0 = zM L top R z M) {y : Word} (hy : ∃ b ∈ c.lv0, b.Mem y.toNat) :
+    M'.getMem y = M.getMem y := by
   obtain ⟨b, hb, hm⟩ := hy
   have hbb := hM'.blk hb
   have hroom := hc.room
@@ -102,7 +102,7 @@ theorem Kt.blk (hc : TmH env top Out live c) (hM' : Mx env Out live c.lv0 τ top
       · omega
       · exact hp ⟨_, hb, List.not_mem_nil, by simp only [Hole.Mem, Hole.stop]; omega⟩
     · omega
-  · exact hO h
+  · exact h.elim
 
 end Kt
 
@@ -229,7 +229,7 @@ theorem term_tail (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = 
     exact tm_loop hp hL hae hDA7 hDA8 hDA9 hF hH hC hD hDe hE hCl hroomC hroomD hroomDe hroomE hroomCl hc hx2
       hstopC hstopA hstopE hstopD
       (fun r3 M3 f2 f16 f15 f21 hM3 hK3 => cmp M3 r3 _ (Kt.frEq hc hM3 hK3 hM0)
-        (fun y hy hO => Kt.blk hc hM3 hK3 hM0 hy hO) hM3 f2 f16 f15 (f21.trans hA30) rfl hct)
+        (fun y hy _ => Kt.blk hc hM3 hK3 hM0 hy) hM3 f2 f16 f15 (f21.trans hA30) rfl hct)
       (c.X.length - 1) 0 (by omega) r' _ hT0
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.term_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/

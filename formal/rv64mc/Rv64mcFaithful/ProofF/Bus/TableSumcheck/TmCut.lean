@@ -5,7 +5,7 @@
   invariants", `TM k`): the loop's fixed data `Tf` (the zip `X` of tables, rows, bus forms and weights, the frame's
   pointers), the terminal's fold `tacc` and the top `ttau`, the loop's own writes `YT` (its stack, the heap outside
   the blocks in use, the allocator's static, the spills and the result scratch), the reads `TRd` that hold at every
-  memory agreeing with the loop's entry outside `YT` and `Out`, and the cut `TM` at label 1235.
+  memory agreeing with the loop's entry outside `YT`, and the cut `TM` at label 1235.
 
   ## Main definitions
 
@@ -90,13 +90,14 @@ theorem YT.mono {env : EnvH} {top : Word} {lv lv' : List Hole} {y : Word} (h : Y
   · exact .inl (stepW_lv h hl)
   · exact .inr h
 
-/-- **The entry memory kept** outside the loop's writes and `Out`. -/
-def Kt (env : EnvH) (top : Word) (Out : Word → Prop) (c : Tf) (M : MachineState) : Prop :=
-  ∀ y, ¬ (YT env top c.lv0 y ∨ Out y) → M.getMem y = c.M0.getMem y
+/-- **The entry memory kept** outside the loop's writes (the loop writes nothing of `Out`, so `Out` is not
+excepted: the inputs it reads may share bytes with the output slot, which only the exits write). -/
+def Kt (env : EnvH) (top : Word) (_Out : Word → Prop) (c : Tf) (M : MachineState) : Prop :=
+  ∀ y, ¬ (YT env top c.lv0 y ∨ False) → M.getMem y = c.M0.getMem y
 
-/-- `Kt` after a run writing inside the loop's writes and `Out`. -/
+/-- `Kt` after a run writing inside the loop's writes. -/
 theorem Kt.trans {env : EnvH} {top : Word} {Out : Word → Prop} {c : Tf} {M M' : MachineState}
-    (h : Kt env top Out c M) (h' : ∀ y, ¬ (YT env top c.lv0 y ∨ Out y) → M'.getMem y = M.getMem y) :
+    (h : Kt env top Out c M) (h' : ∀ y, ¬ (YT env top c.lv0 y ∨ False) → M'.getMem y = M.getMem y) :
     Kt env top Out c M' := fun y hy => (h' y hy).trans (h y hy)
 
 /-- **The loop's reads at `M`**: the frame's pointers and the zip's length, the form powers' slice, and per table
@@ -160,7 +161,7 @@ structure TRd (env : EnvH) (top : Word) (c : Tf) (M : MachineState) : Prop where
 
 /-- **The terminal loop's fixed facts**: the frame's alignment and room, the caller's blocks in use, `Out` off the
 saves, the allocator's static and the free heap, and off the stack; the zip short; the reads at every memory kept
-outside the loop's writes and `Out`. -/
+outside the loop's writes. -/
 structure TmH (env : EnvH) (top : Word) (Out : Word → Prop) (live : List Hole) (c : Tf) : Prop where
   h16 : top.toNat % 16 = 0
   room : env.stackLimit.toNat + 0x240 ≤ top.toNat

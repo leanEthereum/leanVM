@@ -28,6 +28,22 @@ open Rv64mc.GenF.Verifier.Bus.TableSumcheck (Link tmpl)
 variable {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {Q : State rvIsa → Prop} {ret top : Word}
   {rest : List Frame}
 
+/-- **`spill3`'s three words**: the challenges' length and the claim's limbs, at the frame's `0x18`, `0x10`,
+`0x08`. -/
+theorem spill3_read (h : 576 ≤ top.toNat) (M : MachineState) :
+    (spill3 top M).getMem (top + 18446744073709551064#64) = M.getMem (top + 18446744073709551464#64) ∧
+      (spill3 top M).getMem (top + 18446744073709551056#64) = M.getMem (top + 18446744073709551472#64) ∧
+      (spill3 top M).getMem (top + 18446744073709551048#64) = M.getMem (top + 18446744073709551480#64) := by
+  have t064 : (top + 18446744073709551064#64).toNat = top.toNat - 552 := toNat_neg rfl (by omega)
+  have t056 : (top + 18446744073709551056#64).toNat = top.toNat - 560 := toNat_neg rfl (by omega)
+  have t048 : (top + 18446744073709551048#64).toNat = top.toNat - 568 := toNat_neg rfl (by omega)
+  unfold spill3
+  refine ⟨?_, ?_, ?_⟩
+  · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)),
+      MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+  · rw [MachineState.getMem_setMem_ne (Tactic.ne_of_toNat (by omega)), MachineState.getMem_setMem_eq]
+  · rw [MachineState.getMem_setMem_eq]
+
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 400000 in -- three compositions and the frame's words traced through six stretches
 /-- **From `run_head`'s continuation, `n > 0`**: `call_ok`, then `rev_free` (the point `ch.reverse` at `pp`), then
@@ -94,6 +110,11 @@ theorem ok_pos (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
         (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ : Hole) ∉ live) →
       (∀ j (h : j < ch.reverse.length), M3.getMem (pp + BitVec.ofNat 64 (16 * j)) = (Model.limbs ch.reverse[j]).1 ∧
         M3.getMem (pp + BitVec.ofNat 64 (16 * j) + 8#64) = (Model.limbs ch.reverse[j]).2) →
+      (0 < maxHeight heights → lv3.Perm (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ :: live)) →
+      (maxHeight heights = 0 → lv3.Perm live) →
+      M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) →
+      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 →
+      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 →
       M3.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 tables.length →
       M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
       M3.getMem (top + 18446744073709551072#64) = pp → M3.getMem (top + 18446744073709551192#64) = regs .x13 →
@@ -160,7 +181,7 @@ theorem ok_pos (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
   refine call_ok hp hL hae hDA1 hDA2 hF hH hDe hroom h16 hx2 hpre hsl0 rfl hn e2 e18 e26 hM
     (fun h => absurd h (by omega)) hpos hfr hA' hs hc hrun hpost hstop (fun h => absurd h (by omega))
     fun pp r2 M1 M2 _ k2 k8 k9 k19 k21 k22 k26 k10 k11 k18 qa qb qt m072 m112 hM2 hF1 hF2 hch => ?_
-  obtain ⟨cap, c19, hlc, hcl, hbm, hbn, hsv⟩ := hch
+  obtain ⟨cap, c19, hlc, hcl, hbm, hbn, hpc, hsv⟩ := hch
   -- the frame's words at the reversal's entry
   have kM2 : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 → y.toNat ≠ top.toNat - 552 →
       y.toNat ≠ top.toNat - 560 → y.toNat ≠ top.toNat - 568 → y.toNat ≠ top.toNat - 544 →
@@ -209,6 +230,42 @@ theorem ok_pos (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     rw [hlv3]; exact (List.mem_erase_of_ne fun e => hbn (by rw [← e]; exact hb)).2 (hl2 b hb)
   obtain ⟨p1, p2, p3⟩ := hM3.blk hpp3
   simp only at p1 p2 p3
+  -- the blocks in use: the point's and the entry's
+  have hP3 : lv3.Perm (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ :: live) := by
+    clear hX hstopW
+    have hq' : (⟨q.toNat, alignSize (24 * maxHeight heights)⟩ : Hole) ∈ lv' :=
+      hpc.mem_iff.2 (List.mem_cons_of_mem _ (by rw [hpos hn0]; exact List.mem_cons_self ..))
+    have hlq := hpc.length_eq
+    rw [hpos hn0] at hlq
+    simp only [List.length_cons] at hlq
+    have hnl : live.Nodup := by have := hM.nodup; rw [hpos hn0] at this; exact (List.nodup_cons.1 this).2
+    refine perm_of_sub (List.nodup_cons.2 ⟨fun h => hpn (hl1 _ h), hnl⟩)
+      (fun b hb => (List.mem_cons.1 hb).elim (fun e => e ▸ hpp3) (hl3 b)) ?_
+    rw [hlv3, List.length_erase_of_mem (List.mem_cons_of_mem _ hbm), List.length_cons,
+      List.length_erase_of_mem hq']
+    simp only [List.length_cons]; omega
+  -- the challenges' length and the claim, spilled at the frame's `0x18`, `0x10`, `0x08`
+  obtain ⟨w18, w10, w08⟩ : M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) ∧
+      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 ∧
+      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 := by
+    clear hX hstopW
+    have kS : ∀ y : Word, top.toNat - 576 ≤ y.toNat → y.toNat < top.toNat - 168 → y.toNat ≠ top.toNat - 544 →
+        y.toNat ≠ top.toNat - 504 → M3.getMem y = (spill3 top M').getMem y := by
+      intro y y1 y2 n4 n5
+      have ns : ¬ StepW env (lv'.erase ⟨q.toNat, alignSize (24 * maxHeight heights)⟩)
+          (top + 18446744073709551040#64) y := by
+        rintro (⟨-, h⟩ | h | ⟨-, h⟩ | ⟨-, h, -⟩)
+        · omega
+        · exact h
+        · omega
+        · omega
+      rw [kM3 y y1 (by omega), hF2 y ns (by omega) (by omega) (by omega) n4 n5, hF1 y ns]
+    obtain ⟨s0, s1, s2⟩ := spill3_read (top := top) (by omega) M'
+    obtain ⟨v0, v1, v2⟩ := sc_words hrun hpost
+    rw [hchl] at v0
+    exact ⟨(kS _ (by omega) (by omega) (by omega) (by omega)).trans (s0.trans v0),
+      (kS _ (by omega) (by omega) (by omega) (by omega)).trans (s1.trans v1),
+      (kS _ (by omega) (by omega) (by omega) (by omega)).trans (s2.trans v2)⟩
   have hle16 := le_alignSize (16 * maxHeight heights)
   -- the entry's blocks in use and the caller's stack, kept since `sumcheck`'s return
   have hkT : ∀ y, ¬ StepW env live (top + 18446744073709551040#64) y →
@@ -269,13 +326,48 @@ theorem ok_pos (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
     intro y y1 y2 y3
     exact (kM3 y (by omega) (by omega)).trans
       (kM2 y (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) y3)
-  exact hX pp wp r4 M3 M1w M5 lv3 hT1 f2 f22 hkT hfr3 hM3 hl3 (fun _ => ⟨hpp3, fun h => hpn (hl1 _ h)⟩) hpt m40
+  exact hX pp wp r4 M3 M1w M5 lv3 hT1 f2 f22 hkT hfr3 hM3 hl3 (fun _ => ⟨hpp3, fun h => hpn (hl1 _ h)⟩) hpt
+    (fun _ => hP3) (fun h => absurd h (by omega)) w18 w10 w08 m40
     (by rw [m48, List.length_reverse, hchl]) m20
     m98 m90 qa' qb' qt' hM1w hk1 m38 m30 (m00.trans (l21.trans (k21.trans e21))) hwt hfw hko
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.ok_pos' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms ok_pos
+
+/-- **A frame word at or above `sp`** is outside a step's writes. -/
+theorem frm_nStep0 {lv : List Hole} {M : MachineState} (hW : WindowsH env top M)
+    (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat) {y : Word} (h1 : top.toNat - 576 ≤ y.toNat) :
+    ¬ StepW env lv (top + 18446744073709551040#64) y := by
+  obtain ⟨f1, f2, f3, f4⟩ := Rv64mc.ProofF.Auto.allocFacts env hW
+  have hlay := env.layout
+  have t040 : (top + 18446744073709551040#64).toNat = top.toNat - 576 := toNat_neg rfl (by omega)
+  rintro (⟨-, h⟩ | h | ⟨-, h⟩ | ⟨-, h, -⟩)
+  · omega
+  · exact h
+  · omega
+  · omega
+
+/-- **`n = 0`: the frame's `0x18`, `0x10`, `0x08`** after `pt_none`, through its frees from `spill3`. -/
+theorem zero_words {lv' lv3 : List Hole} {M M' M1 M1p M3 : MachineState} (hW : WindowsH env top M)
+    (hroom : env.stackLimit.toNat + 0x240 ≤ top.toNat)
+    (hf2 : ∀ y, ¬ StepW env lv3 (top + 18446744073709551040#64) y → M3.getMem y = M1p.getMem y)
+    (hf1 : ∀ y : Word, y.toNat ≠ top.toNat - 552 → y.toNat ≠ top.toNat - 504 → y.toNat ≠ top.toNat - 544 →
+      M1p.getMem y = M1.getMem y)
+    (hF1 : ∀ y, ¬ StepW env lv' (top + 18446744073709551040#64) y → M1.getMem y = (spill3 top M').getMem y)
+    (z0 : M1p.getMem (top + 18446744073709551064#64) = 0#64) :
+    M3.getMem (top + 18446744073709551064#64) = 0#64 ∧
+      M3.getMem (top + 18446744073709551056#64) = M'.getMem (top + 18446744073709551472#64) ∧
+      M3.getMem (top + 18446744073709551048#64) = M'.getMem (top + 18446744073709551480#64) := by
+  have t064 : (top + 18446744073709551064#64).toNat = top.toNat - 552 := toNat_neg rfl (by omega)
+  have t056 : (top + 18446744073709551056#64).toNat = top.toNat - 560 := toNat_neg rfl (by omega)
+  have t048 : (top + 18446744073709551048#64).toNat = top.toNat - 568 := toNat_neg rfl (by omega)
+  obtain ⟨-, s1, s2⟩ := spill3_read (top := top) (by omega) M'
+  refine ⟨(hf2 _ (frm_nStep0 hW hroom (by omega))).trans z0, ?_, ?_⟩
+  · rw [hf2 _ (frm_nStep0 hW hroom (by omega)), hf1 _ (by omega) (by omega) (by omega),
+      hF1 _ (frm_nStep0 hW hroom (by omega)), s1]
+  · rw [hf2 _ (frm_nStep0 hW hroom (by omega)), hf1 _ (by omega) (by omega) (by omega),
+      hF1 _ (frm_nStep0 hW hroom (by omega)), s2]
 
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 900000 in -- three compositions and the frame's words traced through five stretches
@@ -339,7 +431,11 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         M3.getMem y = M'.getMem y) →
       (∀ y : Word, top.toNat - 536 ≤ y.toNat → y.toNat < top.toNat - 416 → y.toNat ≠ top.toNat - 504 →
         M3.getMem y = (mem1 m top ret regs).getMem y) →
-      (∀ b ∈ live, b ∈ lv3) → M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
+      (∀ b ∈ live, b ∈ lv3) →
+      lv3.Perm live → M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) →
+      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 →
+      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 →
+      M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
       M3.getMem (top + 18446744073709551192#64) = regs .x13 → M3.getMem (top + 18446744073709551184#64) = regs .x31 →
       M5.getMem (top + 18446744073709551096#64) = 8#64 →
       M5.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * tables.length) →
@@ -360,6 +456,11 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
         (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ : Hole) ∉ live) →
       (∀ j (h : j < ch.reverse.length), M3.getMem (pp + BitVec.ofNat 64 (16 * j)) = (Model.limbs ch.reverse[j]).1 ∧
         M3.getMem (pp + BitVec.ofNat 64 (16 * j) + 8#64) = (Model.limbs ch.reverse[j]).2) →
+      (0 < maxHeight heights → lv3.Perm (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ :: live)) →
+      (maxHeight heights = 0 → lv3.Perm live) →
+      M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) →
+      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 →
+      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 →
       M3.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 tables.length →
       M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
       M3.getMem (top + 18446744073709551072#64) = pp → M3.getMem (top + 18446744073709551192#64) = regs .x13 →
@@ -425,9 +526,17 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     (fun _ r2 M1 k2 k8 k9 k19 k21 k22 k26 hM1 hF1 hch => ?_) fun _ _ _ _ hn0 => absurd hn0 (by omega)
   have hch0 : ch = [] := List.eq_nil_of_length_eq_zero (by omega)
   subst hch0
-  obtain ⟨cap, c19, hcl, hbC⟩ := hch
+  obtain ⟨cap, c19, hcl, hbC, hpc0, hpc1⟩ := hch
   refine pt_none hp hL hae hDA3 hDe hroom h16 hM1 hx2 hl' (fun y hy => (hOs y hy).1) hcl hbC k2 c19 rfl
     fun r3 M1p M3 lv3 l2 l8 l9 l19 l20 l21 l22 l26 hlv0 hlvp hM3 z0 z1 z2 hf1 hf2 => ?_
+  -- the blocks in use, the entry's (the implications cleared: `omega` would split on them)
+  have hP0 : lv3.Perm live := by
+    rcases Nat.eq_zero_or_pos cap with hc | hc
+    · rw [hlv0 hc, ← h0]; exact hpc0 hc
+    · have := (hpc1 hc).erase ⟨(r2 .x9).toNat, alignSize (16 * cap)⟩
+      rw [List.erase_cons_head, h0] at this
+      rw [hlvp hc]; exact this
+  clear hpc0 hpc1
   have hl3 : ∀ b ∈ live, b ∈ lv3 := fun b hb => by
     rcases Nat.eq_zero_or_pos cap with hc | hc
     · rw [hlv0 hc]; exact hl' b hb
@@ -485,20 +594,25 @@ theorem ok_zero (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = Al
     have m20 := (kM3 _ (by omega) (by omega)).trans z2
     exact ⟨m40, m98, m90, m48, m20, by omega, fun y y1 y2 y3 => (kM3 y (by omega) (by omega)).trans
       (kM1 y (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) y3)⟩
+  have hroom' : env.stackLimit.toNat + 0x240 ≤ top.toNat := by clear hX hZ hstopW; omega
+  obtain ⟨w18, w10, w08⟩ := zero_words hM3.2.2.2.2.1 hroom' hf2 hf1 hF1 z0
+  obtain ⟨-, v1, v2⟩ := sc_words hrun hpost
+  rw [v1] at w10
+  rw [v2] at w08
+  rw [show (0#64 : Word) = BitVec.ofNat 64 (maxHeight heights) by rw [hz0]] at w18
   have hDv := Dv.of_in hM3 hx2 hl3 h16 hlim (fun y hy => hy) (T := tables.length) (pt := []) (pp := 8#64) hU hKh
     hE hKe h32 hAs hAh hAe hle hme (by simp [hz0]) (fun j h => absurd h (by simp))
   have hl14 : regs .x14 = BitVec.ofNat 64 heights.length := hU.1
   have r8 : r3 .x8 = BitVec.ofNat 64 (8 * heights.length) := by
     clear hX hZ hstopW; rw [l8, k8, e8, hl14]; bv_omega
   have r22 : r3 .x22 = BitVec.ofNat 64 heights.length := by rw [l22, k22, e22, hl14]
-  have hroom' : env.stackLimit.toNat + 0x240 ≤ top.toNat := by clear hX hZ hstopW; omega
   refine wt_mid hp hL hae hDA4 hF hH hroom' h16 hdat hM3 hx2 hl3 hDv hTb m40 m48 m20 m98 m90 l2 r8 r22
     hstopW (fun hT0 r4 M5 f2 f8 f22 m38 m30 m00 hM5 hk5 =>
-      hZ hT0 r4 M3 M5 lv3 f2 (f8.trans r8) (f22.trans r22) hM3 hkT hfr3 hl3 m48 m98 m90 m38 m30
+      hZ hT0 r4 M3 M5 lv3 f2 (f8.trans r8) (f22.trans r22) hM3 hkT hfr3 hl3 hP0 w18 w10 w08 m48 m98 m90 m38 m30
         (m00.trans (l21.trans (k21.trans e21))) hM5 hk5)
     fun wp r4 M1w M5 hT1 f2 f22 qa' qb' qt' hM1w hk1 m38 m30 m00 hwt hfw hko => ?_
   exact hX 8#64 wp r4 M3 M1w M5 lv3 hT1 f2 f22 hkT hfr3 hM3 hl3 (fun h => absurd hz0 (Nat.pos_iff_ne_zero.1 h))
-    (fun j h => absurd h (by simp))
+    (fun j h => absurd h (by simp)) (fun h => absurd hz0 (Nat.pos_iff_ne_zero.1 h)) (fun _ => hP0) w18 w10 w08
     m40 m48 m20 m98 m90 qa' qb' qt' hM1w hk1 m38 m30 (m00.trans (l21.trans (k21.trans e21))) hwt hfw hko
 
 /-- info: 'Rv64mc.ProofF.Bus.TableSumcheck.ok_zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
@@ -566,7 +680,11 @@ theorem ok_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
         M3.getMem y = M'.getMem y) →
       (∀ y : Word, top.toNat - 536 ≤ y.toNat → y.toNat < top.toNat - 416 → y.toNat ≠ top.toNat - 504 →
         M3.getMem y = (mem1 m top ret regs).getMem y) →
-      (∀ b ∈ live, b ∈ lv3) → M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
+      (∀ b ∈ live, b ∈ lv3) →
+      lv3.Perm live → M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) →
+      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 →
+      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 →
+      M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
       M3.getMem (top + 18446744073709551192#64) = regs .x13 → M3.getMem (top + 18446744073709551184#64) = regs .x31 →
       M5.getMem (top + 18446744073709551096#64) = 8#64 →
       M5.getMem (top + 18446744073709551088#64) = BitVec.ofNat 64 (16 * tables.length) →
@@ -586,6 +704,11 @@ theorem ok_mid (hp : p[i]? = some (tmpl L)) (hL : L.WF p) (hae : env.alloc = All
         (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ : Hole) ∉ live) →
       (∀ j (h : j < ch.reverse.length), M3.getMem (pp + BitVec.ofNat 64 (16 * j)) = (Model.limbs ch.reverse[j]).1 ∧
         M3.getMem (pp + BitVec.ofNat 64 (16 * j) + 8#64) = (Model.limbs ch.reverse[j]).2) →
+      (0 < maxHeight heights → lv3.Perm (⟨pp.toNat, alignSize (16 * maxHeight heights)⟩ :: live)) →
+      (maxHeight heights = 0 → lv3.Perm live) →
+      M3.getMem (top + 18446744073709551064#64) = BitVec.ofNat 64 (maxHeight heights) →
+      M3.getMem (top + 18446744073709551056#64) = (Model.limbs c).1 →
+      M3.getMem (top + 18446744073709551048#64) = (Model.limbs c).2 →
       M3.getMem (top + 18446744073709551104#64) = BitVec.ofNat 64 tables.length →
       M3.getMem (top + 18446744073709551112#64) = BitVec.ofNat 64 ch.reverse.length →
       M3.getMem (top + 18446744073709551072#64) = pp → M3.getMem (top + 18446744073709551192#64) = regs .x13 →
