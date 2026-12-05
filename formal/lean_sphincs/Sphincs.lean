@@ -1,6 +1,7 @@
 module
 
 public import Sphincs.Security
+public import Sphincs.Codec
 
 /-! # The end theorem of leanSPHINCS
 

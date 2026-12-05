@@ -81,6 +81,26 @@ structure Signature where
   authenticationPath : Fin logLifetime → Digest
 deriving DecidableEq
 
+/-- A signature's bytes, `4 + 16 (1 + v + h) = 1556`. -/
+def signatureByteCount : Nat := 4 + 16 * (1 + chainCount + logLifetime)
+
+/-- The signature's bytes, `LE_32(idx) || rho || y_0 || ... || y_{v-1} || pi_0 || ... || pi_{h-1}`
+(`doc/lean_xmss`, §sec:scheme). -/
+def Signature.toBytes (signature : Signature) : List UInt8 :=
+  littleEndianBytes 4 (BitVec.ofNat 32 signature.leafIndex.val) ++
+    littleEndianBytes 16 signature.randomizer ++
+    digestsPayload signature.chainValues ++ digestsPayload signature.authenticationPath
+
+/-- The signature of `signatureByteCount` bytes, laid out as `Signature.toBytes` lays it out.
+Any other length gives `none`. -/
+def Signature.ofBytes (bytes : List UInt8) : Option Signature :=
+  if bytes.length = signatureByteCount then
+    let leafIndex := ofLittleEndianBytes 4 (bytes.take 4)
+    some ⟨⟨leafIndex.toNat, leafIndex.isLt⟩, ofLittleEndianBytes 16 ((bytes.drop 4).take 16),
+      digestsOfPayload chainCount ((bytes.drop 20).take (16 * chainCount)),
+      digestsOfPayload logLifetime (bytes.drop (20 + 16 * chainCount))⟩
+  else none
+
 /-- A hash call's address `A`, field by field; `addressBytes` lays it out in 16 bytes. -/
 structure TweakFields where
   /-- The hash call's type. -/

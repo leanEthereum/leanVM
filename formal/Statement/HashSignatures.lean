@@ -6,11 +6,16 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-The sizes and types both schemes use; their tweakable hash's input and truncation (`hasherInput`,
-`truncateHash`), each scheme laying out its own address; and, over a permutation `π` in any monad
-(namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths
-every chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle
-trees (`buildTree`).
+What both schemes use:
+
+* the sizes and types;
+* the byte encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPayload`,
+  `digestsOfPayload`, leanXMSS's `PublicKey.toBytes` and `PublicKey.ofBytes`);
+* the tweakable hash's input and truncation (`hasherInput`, `truncateHash`), each scheme laying out
+  its own address;
+* over a permutation `π` in any monad (namespace `HashSig.OverPermutation`): the hash `H`
+  (`keccakHash`), the hash chains and Merkle paths of both schemes (`walkChain`, `foldPath`), and
+  leanXMSS's Merkle trees (`buildTree`).
 -/
 
 @[expose] public section
@@ -58,12 +63,30 @@ def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List 
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
+/-- `LE^{-1}`: the bit vector of `byteCount` bytes whose little-endian bytes are `bytes`.
+Bytes past `byteCount` are dropped by the truncation to `8 * byteCount` bits.
+Fewer bytes read as if padded with zero bytes at the end. -/
+def ofLittleEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
+  BitVec.ofNat (8 * byteCount) (bytes.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0)
+
+/-- The public key's 32 bytes: the root, then the parameter. -/
 def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
   littleEndianBytes 16 publicKey.root ++ littleEndianBytes 16 publicKey.parameter
+
+/-- The public key of 32 bytes, the root then the parameter; `none` for any other length. -/
+def PublicKey.ofBytes (bytes : List UInt8) : Option PublicKey :=
+  if bytes.length = 32 then
+    some ⟨ofLittleEndianBytes 16 (bytes.take 16), ofLittleEndianBytes 16 (bytes.drop 16)⟩
+  else none
 
 /-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
   (List.ofFn digests).flatMap (littleEndianBytes 16)
+
+/-- The `n` digests that `digestsPayload` lays out: digest `i` is bytes `16 i` to `16 i + 15`.
+Bytes missing at the end read as zero bytes. -/
+def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
+  fun i ↦ ofLittleEndianBytes 16 ((bytes.drop (16 * i.val)).take 16)
 
 /-- The first `n` base-`2^w` digits of a digest, little endian: digit `i` is bits `w i` to
 `w i + w - 1`, how far a WOTS+C signature opens chain `i`. -/
