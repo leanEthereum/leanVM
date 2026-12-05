@@ -31,8 +31,8 @@ pub const TWEAK_CHAIN: u8 = 1;
 pub const TWEAK_LEAF: u8 = 2;
 pub const TWEAK_NODE: u8 = 3;
 pub(crate) const TWEAK_PARAMETER: u8 = 5;
-/// A pruned key's fillers: the specification's key, over every leaf, has none.
-pub(crate) const TWEAK_FILLER: u8 = 6;
+/// A pruned key's surrogate nodes: the specification's key, over every leaf, has none.
+pub(crate) const TWEAK_SURROGATE: u8 = 6;
 pub(crate) const TWEAK_RANDOMIZER: u8 = 7;
 pub const TWEAK_MSG: u8 = 12;
 

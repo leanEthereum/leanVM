@@ -10,7 +10,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- leanXMSS's theorem is about the specification's key, one tree over all `2^32` one-time keys. A pruned key (a range of leaf indices, the subtrees outside it replaced by filler nodes) is not the statement's scheme.
+- leanXMSS's theorem is about the specification's key, one tree over all `2^32` one-time keys. A pruned key (a range of leaf indices, the subtrees outside it replaced by random surrogate nodes) is not the statement's scheme.
 - Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - The guest's statements assume no Keccak-256 collision is found.

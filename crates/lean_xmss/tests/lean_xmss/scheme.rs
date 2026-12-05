@@ -89,7 +89,7 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
     assert!(!verify(&other_pk, &message, &signature));
 }
 
-/// A pruned key's fillers are the specification's: the public keys that an independent Python implementation of
+/// A pruned key's surrogate nodes are the specification's: the public keys that an independent Python implementation of
 /// `doc/lean_xmss`, "Pruned keys" included, gives for the seed `[k; 32]` over each range.
 #[test]
 fn pruned_public_keys_match_the_specification() {

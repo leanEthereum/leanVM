@@ -1,6 +1,6 @@
 //! The Merkle tree over the `2^32` one-time keys. A pruned key has a range of its leaves:
 //! node `j` of a level is real when a leaf of the range is under it, the hash of its two
-//! children, and otherwise a filler, a hash of the seed in place of its subtree.
+//! children, and otherwise a random surrogate node, a hash of the seed in place of its subtree.
 
 #[cfg(feature = "std")]
 use core::ops::RangeInclusive;
@@ -25,9 +25,9 @@ pub(crate) fn above(leaf: LeafIndex, level: usize) -> u32 {
     (u64::from(leaf) >> level) as u32
 }
 
-/// Node `j` of `level`: of `nodes`, the level's real nodes, the first above leaf `first`, or a filler.
+/// Node `j` of `level`: of `nodes`, the level's real nodes, the first above leaf `first`, or a surrogate.
 #[cfg(feature = "std")]
-fn node_or_filler(
+fn node_or_surrogate(
     pp: &PublicParam,
     seed: &SchemeSeed,
     nodes: &[Digest],
@@ -37,7 +37,7 @@ fn node_or_filler(
 ) -> Digest {
     let real = j.checked_sub(above(first, level)).and_then(|k| nodes.get(k as usize));
     real.copied()
-        .unwrap_or_else(|| th(pp, &tweak(TWEAK_FILLER, level as u32, j), seed.as_bytes()))
+        .unwrap_or_else(|| th(pp, &tweak(TWEAK_SURROGATE, level as u32, j), seed.as_bytes()))
 }
 
 /// The real nodes of levels `from..=to` above `leaves`, over `base`, those of level `from`.
@@ -54,7 +54,7 @@ fn levels(
     let mut levels = vec![base];
     for level in from + 1..=to {
         let below = levels.last().unwrap();
-        let child = |c| node_or_filler(pp, seed, below, first, level - 1, c);
+        let child = |c| node_or_surrogate(pp, seed, below, first, level - 1, c);
         // As `node` computes them, one batch per level.
         let nodes = (above(first, level)..=above(last, level))
             .map(|j| (node_tweak(level, j), [child(2 * j), child(2 * j + 1)]));
@@ -132,7 +132,7 @@ impl Tree {
                 None => (&lower[level], *under.start()),
                 Some(k) => (&self.upper[k], *self.leaves.start()),
             };
-            node_or_filler(pp, seed, nodes, first, level, above(leaf, level) ^ 1)
+            node_or_surrogate(pp, seed, nodes, first, level, above(leaf, level) ^ 1)
         })
     }
 }
@@ -150,7 +150,7 @@ mod tests {
         j: u32,
     ) -> Digest {
         if !(above(*leaves.start(), level)..=above(*leaves.end(), level)).contains(&j) {
-            node_or_filler(pp, seed, &[], 0, level, j)
+            node_or_surrogate(pp, seed, &[], 0, level, j)
         } else if level == 0 {
             crate::wots::tests::one_key_leaf(pp, seed, j)
         } else {
