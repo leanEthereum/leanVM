@@ -20,7 +20,7 @@ public import LeanVM.Guest.Data.NameStrings
 helper's per iteration (`0` otherwise). `kvOkB op j f` (`kvOkK op j f`) checks that core function
 `j` is `f` and its certificate a constant (a loop's per iteration, ending at its argument `1`);
 then `kvSB_weightLe` (`kvSK_loop`) bounds `f`'s weight. `ωArm_idx`: a frame's weight by its core
-index.
+index; `ωArmFast`: the weights through the lookup by index.
 -/
 
 namespace LeanVM.Guest.Count
@@ -154,6 +154,23 @@ theorem ωArm_idx {C : Opcode → ℕ} {op : Opcode} {j : ℕ} {f : FnId}
     unfold B2C.ωArm B2C.pathMax
     rw [hi]
     simp [hx]
+
+/-- The xmss arm's frame weights, by the frame's core index (`main_loop2` aside). -/
+noncomputable def ωArmFast (op : Opcode) (f : FnId) : ℕ :=
+  match wNameIdx f with
+  | some j => if f = fn_idx% main_loop2 then B2C.ωArm B2C.xmssArmC op f
+      else (B2C.plumbOf (j + 1)).pmax.getD (B2C.opIdx op) 0
+  | none => B2C.ωArm B2C.xmssArmC op f
+
+theorem ωArmFast_eq : ωArmFast = B2C.ωArm B2C.xmssArmC := by
+  funext op f
+  unfold ωArmFast
+  rcases h : wNameIdx f with _ | j
+  · rfl
+  · dsimp only
+    split_ifs with hx
+    · rfl
+    · rw [ωArm_idx (wNameIdx_spec h) hx]
 
 end
 end LeanVM.Guest.Count

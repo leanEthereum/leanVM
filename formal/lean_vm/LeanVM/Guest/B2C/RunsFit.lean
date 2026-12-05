@@ -13,7 +13,6 @@ public import LeanVM.Guest.B2C.CplAll
 public import LeanVM.Guest.B2C.CplPath
 public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD2
 
 /-!
 # The deployed frame runs

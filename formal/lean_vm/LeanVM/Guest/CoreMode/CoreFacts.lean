@@ -154,18 +154,18 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
   preR : Cf.H.sig.preR.all (fun q ↦ ((jt :: G.preR).any fun r ↦ (monoS G np false r.q && rngIs r q) ||
     (monoS G np false (rngM r) && rngXIs r q) || ((rngM r).bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) &&
       rngLIs Cf.gl (gpOf np Cf.H.sig.gw) r q)) || runCov G np q ||
-    G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) = true
+    (G.pre.any fun m ↦ m.bs.all (baseS Cf.gl (gpOf np Cf.H.sig.gw) np ·.1) && ptLIs Cf.gl (gpOf np Cf.H.sig.gw) m q) ||
+    Cf.xpre.contains q) = true
   post : G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
     | some c => cellIn c Cf.posts
     | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
     hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m) = true
-  postR : (G.postR.all fun r ↦ (monoR G np nr r.q && ((Cf.H.sig.postR.any fun q ↦ rngIs r q) ||
+  postR : (G.postR.all fun r ↦ (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
     match monoC r.q, runPts ⟨[], 0⟩ r with
     | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
     | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
     (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
-      Cf.H.sig.postR.any (rngXIs r ·)) || postRB G Cf np r || postRNIn Cf.X Cf.fn.body G np Cf.H r) = true
-  ghosts : Nat.ble Cf.H.sig.ghosts (Cf.gl.length + Cf.H.sig.gw.length) = true
+      (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRB G Cf np r || postRNIn Cf.X Cf.fn.body G np Cf.H r) = true
   gw : (Cf.H.sig.gw.all fun x ↦ Nat.blt x.2 Cf.H.sig.ghosts && match x.1.bases with
     | [(p, 1)] => Nat.blt p np
     | _ => false) = true
@@ -173,8 +173,8 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
 theorem SigOkP.of_ok {G : Mode.Sig} {Cf : CFun} {np nr : ℕ} {jt : Mode.Rng} (h : sigOk G Cf np nr jt = true) :
     SigOkP G Cf np nr jt := by
   simp only [sigOk, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩, h15⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, h12⟩, h13⟩, h14⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩
 
 /-! ## The shape -/
 

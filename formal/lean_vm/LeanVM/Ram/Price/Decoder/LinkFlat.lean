@@ -6,7 +6,7 @@ public import LeanVM.Ram.Price.Decoder.LinkLanes
 # The decoder compiled: its output flattened
 
 The decoding written as a list of numbers (`Ram/Lang/Flat/Encode.lean`), each writer onto a `tail`:
-every number written costs at most `600`. A writer (`flatE`, a claim, a proof, the statement, the
+every number written costs at most `600`. A writer (`flatE`, a claim, the statement, the
 witness, …) leaves `500` of its share: `price + 500 + 600·|tail| ≤ 600·|out|`; a walk over a list
 leaves `150` an element, for its length's walk in its caller (`133` an element, `length_c0_le`):
 `price + 150·|l| + 600·|tail| ≤ 600·|out| + 54`; a walk over a function's values from `i` on
@@ -70,32 +70,6 @@ theorem flatEs_c0_le : ∀ (l : List E) (tail : List ℕ),
     have h3 := flatE_c0_le x (flatEs l tail)
     rw [flatEs.c0.price_eq]
     simp only [flatEs, flatE, List.length_cons, Nat.lt_add_one, ↓reduceIte] at h3 ⊢
-    constructor <;> dl_omega
-
-theorem flatKs_c0_le : ∀ (l : List K) (tail : List ℕ),
-    flatKs.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatKs l tail).length + 54 ∧ l.length + tail.length ≤ (flatKs l tail).length
-  | [], tail => by
-    rw [flatKs.c0.price_eq]; simp only [flatKs, List.length_nil]
-    constructor <;> dl_omega
-  | x :: l, tail => by
-    obtain ⟨h1, h2⟩ := flatKs_c0_le l tail
-    rw [flatKs.c0.price_eq]
-    simp only [flatKs, List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    constructor <;> dl_omega
-
-theorem flatDigests_c0_le : ∀ (l : List Digest256) (tail : List ℕ),
-    flatDigests.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatDigests l tail).length + 54 ∧
-      l.length + tail.length ≤ (flatDigests l tail).length
-  | [], tail => by
-    rw [flatDigests.c0.price_eq]; simp only [flatDigests, List.length_nil]
-    constructor <;> dl_omega
-  | x :: l, tail => by
-    obtain ⟨h1, h2⟩ := flatDigests_c0_le l tail
-    have h3 := flatDigest_c0_le x (flatDigests l tail)
-    rw [flatDigests.c0.price_eq]
-    simp only [flatDigests, flatDigest, List.length_cons, Nat.lt_add_one, ↓reduceIte] at h3 ⊢
     constructor <;> dl_omega
 
 theorem flatXmssClaims_c0_le : ∀ (l : List LeanXmssClaim) (tail : List ℕ),
@@ -178,76 +152,19 @@ theorem flatBitsFrom_c0_le {w n : ℕ} (f : Fin n → BitVec w) (pf : Fin n → 
       List.length_cons]
     dl_ops; dl_omega
 
-/-! ## Openings and proofs -/
+/-! ## Proofs -/
 
-theorem flatOpening_c0_le (o : Opening) (tail : List ℕ)
-    (hw : (flatOpening o tail).length < 2 ^ 64) :
-    flatOpening.c0.price o tail + 500 + 600 * tail.length ≤ 600 * (flatOpening o tail).length := by
-  simp only [flatOpening, List.length_cons] at hw
-  obtain ⟨h1, h2⟩ := flatDigests_c0_le o.path tail
-  obtain ⟨h3, h4⟩ := flatKs_c0_le o.leaf (o.path.length :: flatDigests o.path tail)
-  simp only [List.length_cons] at h3 h4
-  have h5 := length_c0_le o.leaf (by omega)
-  have h6 := length_c0_le o.path (by omega)
-  rw [flatOpening.c0.price_eq]
-  simp only [flatOpening, List.length_cons]
-  dl_omega
-
-theorem flatOpenings_c0_le : ∀ (l : List Opening) (tail : List ℕ),
-    (flatOpenings l tail).length < 2 ^ 64 →
-    flatOpenings.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatOpenings l tail).length + 54 ∧
-      l.length + tail.length ≤ (flatOpenings l tail).length
-  | [], tail, _ => by
-    rw [flatOpenings.c0.price_eq]; simp only [flatOpenings, List.length_nil]
+theorem flatBytes_c0_le : ∀ (l : List UInt8) (tail : List ℕ),
+    flatBytes.c0.price l tail + 150 * l.length + 600 * tail.length ≤
+        600 * (flatBytes l tail).length + 54 ∧ l.length + tail.length ≤ (flatBytes l tail).length
+  | [], tail => by
+    rw [flatBytes.c0.price_eq]; simp only [flatBytes, List.length_nil]
     constructor <;> dl_omega
-  | x :: l, tail, hw => by
-    have hx := flatOpening_c0_le x (flatOpenings l tail) (by simpa only [flatOpenings] using hw)
-    have hl : (flatOpenings l tail).length < 2 ^ 64 := by
-      simp only [flatOpenings, flatOpening, List.length_cons] at hw ⊢
-      have := (flatKs_c0_le x.leaf (x.path.length :: flatDigests x.path
-        (flatOpenings l tail))).2
-      have := (flatDigests_c0_le x.path (flatOpenings l tail)).2
-      simp only [List.length_cons] at *
-      omega
-    obtain ⟨h1, h2⟩ := flatOpenings_c0_le l tail hl
-    have h3 := (flatKs_c0_le x.leaf (x.path.length :: flatDigests x.path
-      (flatOpenings l tail))).2
-    have h4 := (flatDigests_c0_le x.path (flatOpenings l tail)).2
-    rw [flatOpenings.c0.price_eq]
-    simp only [flatOpenings, flatOpening, List.length_cons, Nat.lt_add_one, ↓reduceIte] at hx h3 ⊢
+  | x :: l, tail => by
+    obtain ⟨h1, h2⟩ := flatBytes_c0_le l tail
+    rw [flatBytes.c0.price_eq]
+    simp only [flatBytes, List.length_cons, Nat.lt_add_one, ↓reduceIte]
     constructor <;> dl_omega
-
-theorem flatPhases_c0_le : ∀ (l : List (List Opening)) (tail : List ℕ),
-    (flatPhases l tail).length < 2 ^ 64 →
-    flatPhases.c0.price l tail + 150 * l.length + 600 * tail.length ≤
-        600 * (flatPhases l tail).length + 54 ∧
-      l.length + tail.length ≤ (flatPhases l tail).length
-  | [], tail, _ => by
-    rw [flatPhases.c0.price_eq]; simp only [flatPhases, List.length_nil]
-    constructor <;> dl_omega
-  | x :: l, tail, hw => by
-    simp only [flatPhases, List.length_cons] at hw
-    obtain ⟨h3, h4⟩ := flatOpenings_c0_le x (flatPhases l tail) (by omega)
-    obtain ⟨h1, h2⟩ := flatPhases_c0_le l tail (by omega)
-    have h5 := length_c0_le x (by omega)
-    rw [flatPhases.c0.price_eq]
-    simp only [flatPhases, List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    constructor <;> dl_omega
-
-theorem flatProof_c0_le (π : Proof) (tail : List ℕ) (hw : (flatProof π tail).length < 2 ^ 64) :
-    flatProof.c0.price π tail + 500 + 600 * tail.length ≤ 600 * (flatProof π tail).length := by
-  simp only [flatProof, List.length_cons] at hw
-  obtain ⟨h1, h2⟩ := flatPhases_c0_le π.openings tail (by
-    have := (flatEs_c0_le π.stream (π.openings.length :: flatPhases π.openings tail)).2
-    simp only [List.length_cons] at this; omega)
-  obtain ⟨h3, h4⟩ := flatEs_c0_le π.stream (π.openings.length :: flatPhases π.openings tail)
-  simp only [List.length_cons] at h3 h4
-  have h5 := length_c0_le π.stream (by omega)
-  have h6 := length_c0_le π.openings (by omega)
-  rw [flatProof.c0.price_eq]
-  simp only [flatProof, List.length_cons]
-  dl_omega
 
 /-! ## The statement -/
 
@@ -303,11 +220,15 @@ theorem flatChildren_c0_le : ∀ (l : List Child) (tail : List ℕ),
     obtain ⟨h1, h2⟩ := flatEs_c0_le x.freshClaim.bytecodePoint
       (flatE x.freshClaim.bytecodeValue (flatProof x.proof (flatChildren l tail)))
     have hE := flatE_c0_le x.freshClaim.bytecodeValue (flatProof x.proof (flatChildren l tail))
-    have hP := flatProof_c0_le x.proof (flatChildren l tail) (by omega)
+    obtain ⟨hP, hP'⟩ := flatBytes_c0_le x.proof (flatChildren l tail)
+    have hpf : (flatProof x.proof (flatChildren l tail)).length =
+        (flatBytes x.proof (flatChildren l tail)).length + 1 := rfl
     obtain ⟨h3, h4⟩ := flatChildren_c0_le l tail (by omega)
     have l1 := length_c0_le x.freshClaim.bytecodePoint (by omega)
+    have lP := length_c0_le x.proof (by omega)
     rw [flatChildren.c0.price_eq]
     simp only [flatChildren, flatChild, List.length_cons, Nat.lt_add_one, ↓reduceIte]
+    simp only [flatProof, List.length_cons] at *
     constructor <;> dl_omega
 
 /-! ## The signatures -/

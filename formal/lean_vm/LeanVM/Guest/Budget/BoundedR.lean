@@ -36,6 +36,17 @@ theorem CompleteAtDTBR.lowMono {k' : ℕ} {T : Reader → Tree → Prop} (h : Co
   let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => hr rd (hl.mono hk) hm⟩
 
+/-- A bounded completeness reading fewer words holds reading more. -/
+theorem CompleteAtDTBR.linMono {Lin' : Layout} {T : Reader → Tree → Prop}
+    (h : CompleteAtDTBR fs cert k f Lin args Out T B) (hm : ∀ rd, MemL rd Lin' → MemL rd Lin)
+    (hr : ∀ i, RegionL Lin i → RegionL Lin' i) : CompleteAtDTBR fs cert k f Lin' args Out T B := by
+  intro fp
+  obtain ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hR⟩ := h fp
+  refine ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hM => ?_⟩
+  obtain ⟨t, ⟨hn', hv, hb, hp, ht, hlo, hdd⟩, hT⟩ := hR rd hl (by
+    rw [Main.memL_append] at hM ⊢; exact ⟨hM.1, hm rd hM.2⟩)
+  exact ⟨t, ⟨hn', hv, hb, hp, ht, loadsIn_mono t _ hr hlo, hdd⟩, hT⟩
+
 /-- **A tree predicate whose valid trees pop `ps rd`** on the memories the callee serves, the pops added to it. -/
 theorem CompleteAtDTBR.withPops {T : Reader → Tree → Prop} (h : CompleteAtDTBR fs cert k f Lin args Out T B)
     (hp : ∀ rd, LowDef k rd → MemL rd Lin → ∀ t rets, t.Valid coreProgram rd args rets → T rd t →

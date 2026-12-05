@@ -63,6 +63,11 @@ theorem walk_straight (σ : Val) (vs : List V) : ∀ pre : List Stmt, pre.all St
     rw [List.cons_append, walk, walk_straight σ vs pre h.2, walk1_straight σ s h.1, Out.seq,
       Out.pre, List.flatMap_cons]
 
+/-- An atom of a block is an event of it. -/
+theorem atom_mem_slEvs {σ : Val} {ss : List Stmt} {a : Atom} (h : Stmt.atom a ∈ ss) :
+    Ev.atom a ∈ ss.flatMap (slEvs σ) :=
+  List.mem_flatMap.mpr ⟨_, h, by rw [slEvs]; exact List.mem_singleton_self _⟩
+
 /-- A `HeapBuf` hint: its pointer, and its size or the value whose exponent it is. -/
 def Stmt.allocSz : Stmt → Option (V × (ℕ ⊕ V))
   | .atom (.hint (.alloc d n)) => some (d, .inl n)

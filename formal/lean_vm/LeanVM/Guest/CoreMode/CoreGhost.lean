@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.HeapCSound
 public import LeanVM.Guest.Memory.Retemp
+public import LeanVM.Guest.CoreMode.StmtWalk
+public import LeanVM.Guest.ListK
 
 /-!
 # Ghost words on the core route
@@ -24,7 +26,7 @@ cells) are to be shown at the new valuation.
 namespace LeanVM.Guest.CoreMode
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (stmtsOf Zip zok_stmts)
+open LeanVM.Guest.Bridge (stmtsOf stmtsSub stmtsArms Zip zok_stmts mem_stmtsOf sub_stmtsOf)
 
 public section
 
@@ -62,11 +64,20 @@ end
 
 variable {κ : ℕ}
 
-/-- **The function names no ghost value**: fewer than `GB` parameters, every value and temporary of its
-body, and every value of each of its statements, below `GB`. -/
-def ngB (fn : Fn) : Bool :=
-  Nat.blt fn.params.length GB && (Stmt.usesList fn.body ++ Stmt.tmpsList fn.body).all (fun v ↦ Nat.blt v.idx GB) &&
-    (stmtsOf fn.body).all fun s ↦ (Stmt.uses s).all fun v ↦ Nat.blt v.idx GB
+/-- The values and temporaries a statement names itself, those of the statements nested in it apart. -/
+def ownVars : Stmt → List V
+  | .atom a => atomUses a ++ atomTmps a
+  | .ite c _ _ => [c]
+  | .match_ x _ => [x]
+  | .call _ args rets => args ++ rets
+  | .callIf c _ args => c :: args
+  | .dispatch x _ args rets => x :: (args ++ rets)
+  | .ret vs => vs
+
+/-- **The function names no ghost value**: fewer than `GB` parameters, and every value and temporary each statement
+of its body names, below `GB`: one walk of the statements by the recursor (`ngB_spec`). -/
+noncomputable def ngB (fn : Fn) : Bool :=
+  Nat.blt fn.params.length GB && stmtsAll (fun s ↦ ListK.allK (ownVars s) fun v ↦ Nat.blt v.idx GB) fn.body
 
 theorem calls_uses {es : List Ev} {i : ℕ} {c : Call} (h : (calls es)[i]? = some c) :
     ∃ e ∈ es, ∀ v ∈ c.args ++ c.rets, v ∈ e.uses := by
@@ -94,11 +105,87 @@ theorem usesList_mem {v : V} : ∀ {l : List Stmt}, v ∈ Stmt.usesList l → �
     · obtain ⟨t, ht, h⟩ := usesList_mem h
       exact ⟨t, List.mem_cons_of_mem _ ht, h⟩
 
+mutual
+/-- A value or temporary a statement names, its nested ones' included, is one some statement within it names itself. -/
+theorem ownVars_of {v : V} : ∀ {s : Stmt}, v ∈ Stmt.uses s ∨ v ∈ Stmt.tmps s → ∃ t ∈ stmtsOf [s], v ∈ ownVars t
+  | .atom a, h => ⟨_, mem_stmtsOf List.mem_cons_self, by
+      simpa [ownVars, Stmt.uses, Stmt.tmps] using h⟩
+  | .ite c z n, h => by
+    have hz : ∀ {t}, t ∈ stmtsOf z → t ∈ stmtsOf [.ite c z n] := fun ht ↦ by simp [stmtsOf, stmtsSub, ht]
+    have hn : ∀ {t}, t ∈ stmtsOf n → t ∈ stmtsOf [.ite c z n] := fun ht ↦ by simp [stmtsOf, stmtsSub, ht]
+    simp only [Stmt.uses, Stmt.tmps, List.mem_cons, List.mem_append] at h
+    rcases h with (rfl | h | h) | h | h
+    · exact ⟨_, mem_stmtsOf List.mem_cons_self, by simp [ownVars]⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := z) (Or.inl h); exact ⟨t, hz ht, hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := n) (Or.inl h); exact ⟨t, hn ht, hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := z) (Or.inr h); exact ⟨t, hz ht, hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := n) (Or.inr h); exact ⟨t, hn ht, hv⟩
+  | .match_ x arms, h => by
+    have ha : ∀ {t}, t ∈ stmtsArms arms → t ∈ stmtsOf [.match_ x arms] := fun ht ↦ by simp [stmtsOf, stmtsSub, ht]
+    simp only [Stmt.uses, Stmt.tmps, List.mem_cons] at h
+    rcases h with (rfl | h) | h
+    · exact ⟨_, mem_stmtsOf List.mem_cons_self, by simp [ownVars]⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofArms (as := arms) (Or.inl h); exact ⟨t, ha ht, hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofArms (as := arms) (Or.inr h); exact ⟨t, ha ht, hv⟩
+  | .call f args rets, h => ⟨_, mem_stmtsOf List.mem_cons_self, by simpa [ownVars, Stmt.uses, Stmt.tmps] using h⟩
+  | .callIf c f args, h => ⟨_, mem_stmtsOf List.mem_cons_self, by simpa [ownVars, Stmt.uses, Stmt.tmps] using h⟩
+  | .dispatch x t args rets, h => ⟨_, mem_stmtsOf List.mem_cons_self, by
+      simpa [ownVars, Stmt.uses, Stmt.tmps] using h⟩
+  | .ret vs, h => ⟨_, mem_stmtsOf List.mem_cons_self, by simpa [ownVars, Stmt.uses, Stmt.tmps] using h⟩
+
+/-- `ownVars_of` for a block. -/
+theorem ownVars_ofList {v : V} : ∀ {l : List Stmt}, v ∈ Stmt.usesList l ∨ v ∈ Stmt.tmpsList l →
+    ∃ t ∈ stmtsOf l, v ∈ ownVars t
+  | [], h => by simp [Stmt.usesList, Stmt.tmpsList] at h
+  | s :: l, h => by
+    simp only [Stmt.usesList, Stmt.tmpsList, List.mem_append] at h
+    rcases h with (h | h) | (h | h)
+    · obtain ⟨t, ht, hv⟩ := ownVars_of (s := s) (Or.inl h)
+      exact ⟨t, by simp only [stmtsOf, List.mem_cons, List.mem_append, List.append_nil] at ht ⊢; tauto, hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := l) (Or.inl h)
+      exact ⟨t, by simp [stmtsOf, ht], hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_of (s := s) (Or.inr h)
+      exact ⟨t, by simp only [stmtsOf, List.mem_cons, List.mem_append, List.append_nil] at ht ⊢; tauto, hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := l) (Or.inr h)
+      exact ⟨t, by simp [stmtsOf, ht], hv⟩
+
+/-- `ownVars_of` for arms. -/
+theorem ownVars_ofArms {v : V} : ∀ {as : List (List Stmt)}, v ∈ Stmt.usesArms as ∨ v ∈ Stmt.tmpsArms as →
+    ∃ t ∈ stmtsArms as, v ∈ ownVars t
+  | [], h => by simp [Stmt.usesArms, Stmt.tmpsArms] at h
+  | a :: as, h => by
+    simp only [Stmt.usesArms, Stmt.tmpsArms, List.mem_append] at h
+    rcases h with (h | h) | (h | h)
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := a) (Or.inl h)
+      exact ⟨t, by simp [stmtsArms, ht], hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofArms (as := as) (Or.inl h)
+      exact ⟨t, by simp [stmtsArms, ht], hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofList (l := a) (Or.inr h)
+      exact ⟨t, by simp [stmtsArms, ht], hv⟩
+    · obtain ⟨t, ht, hv⟩ := ownVars_ofArms (as := as) (Or.inr h)
+      exact ⟨t, by simp [stmtsArms, ht], hv⟩
+end
+
+/-- **What `ngB` says**: fewer than `GB` parameters, every value and temporary of the body, and every value of each
+of its statements, below `GB`. -/
+theorem ngB_spec {fn : Fn} (h : ngB fn = true) :
+    (fn.params.length < GB ∧ ∀ v ∈ Stmt.usesList fn.body ++ Stmt.tmpsList fn.body, v.idx < GB) ∧
+      ∀ s ∈ stmtsOf fn.body, ∀ v ∈ Stmt.uses s, v.idx < GB := by
+  simp only [ngB, ListK.allK_eq, Bool.and_eq_true, Nat.blt_eq, stmtsAll_eq, List.all_eq_true] at h
+  obtain ⟨hp, hs⟩ := h
+  refine ⟨⟨hp, fun v hv ↦ ?_⟩, fun s hs' v hv ↦ ?_⟩
+  · obtain ⟨t, ht, hvt⟩ := ownVars_ofList (List.mem_append.mp hv)
+    exact hs t ht v hvt
+  · obtain ⟨t, ht, hvt⟩ := ownVars_of (s := s) (Or.inl hv)
+    simp only [stmtsOf, List.mem_cons, List.append_nil] at ht
+    rcases ht with rfl | ht
+    · exact hs t hs' v hvt
+    · exact hs t (sub_stmtsOf hs' ht) v hvt
+
 /-- **An honest valuation with ghost words**: its path, cells and jumps the same. -/
 theorem honB_setG {img : MemoryImage κ} {Cf : CFun} {fp : ℕ} {σ : Val} {gw : List E} (h : HonB img Cf fp σ)
     (hng : ngB Cf.fn = true) : HonB img Cf fp (setG σ gw) := by
-  simp only [ngB, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at hng
-  obtain ⟨⟨hnp, hu⟩, hs⟩ := hng
+  obtain ⟨⟨hnp, hu⟩, hs⟩ := ngB_spec hng
   have hU : ∀ v ∈ Stmt.usesList Cf.fn.body, setG σ gw v = σ v := fun v hv ↦
     setG_eq (hu v (List.mem_append_left _ hv))
   have hT : ∀ v ∈ Stmt.tmpsList Cf.fn.body, setG σ gw v = σ v := fun v hv ↦

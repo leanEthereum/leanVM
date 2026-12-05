@@ -37,6 +37,12 @@ def LowDef (k : ℕ) (rd : Reader) : Prop := ∀ i < 2 ^ k, (rd (addressOfIndex 
 theorem LowDef.mono {k k' : ℕ} {rd : Reader} (h : LowDef k rd) (hk : k' ≤ k) : LowDef k' rd :=
   fun i hi => h i (lt_of_lt_of_le hi (Nat.pow_le_pow_right (by decide) hk))
 
+open LeanVM.Protocol.Verifier (gen) in
+/-- A pointer `g^b` moved by `g^k`. -/
+theorem ofK_addr_mul_gen_pow (b k : ℕ) :
+    ofK (addressOfIndex b) * gen ^ k = ofK (addressOfIndex (b + k)) := by
+  rw [gen_pow_eq_ofK, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, pow_add]
+
 /-! ## Range checks on a memory defined below `2^k` -/
 
 /-- A range check's auxiliary words for `x = g^e` against `g^(K-1)`: the complement `g^(K-1-e)`

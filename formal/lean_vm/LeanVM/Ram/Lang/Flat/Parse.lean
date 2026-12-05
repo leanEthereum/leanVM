@@ -209,6 +209,15 @@ instance : Parse UInt64 where
   parse_encode := ofAt fun x _ _ h ↦ by
     simp [parseUInt64, nat_at (n := x.toNat) h, CostMachine.encode]
 
+/-- A byte: its number, modulo `2^8`. -/
+def parseUInt8 (a : Array ℕ) (i : ℕ) : Option (UInt8 × ℕ) :=
+  bindP (nat a i) fun n j ↦ some (UInt8.ofNat n, j)
+
+instance : Parse UInt8 where
+  parse := parseUInt8
+  parse_encode := ofAt fun x _ _ h ↦ by
+    simp [parseUInt8, nat_at (n := x.toNat) h, CostMachine.encode]
+
 /-- A `Fin n`: its number, below `n`. -/
 def parseFin (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Fin n × ℕ) :=
   bindP (nat a i) fun k j ↦ if h : k < n then some (⟨k, h⟩, j) else none
@@ -328,7 +337,7 @@ instance {n : ℕ} : Parse (Fin n → α) where
 
 end
 
-/-! ## `E` and the proof -/
+/-! ## `E` -/
 
 @[expose] public section
 
@@ -353,23 +362,6 @@ end
 instance : Parse E where
   parse := parseE
   parse_encode := parseE_encode
-
-/-- A Merkle opening: the leaf's index, the leaf, the path. -/
-def parseOpening : Array ℕ → ℕ → Option (Opening × ℕ) :=
-  via (fun o : Opening ↦ ((o.leafIndex, o.leaf), o.path)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
-
-instance : Parse Opening where
-  parse := parseOpening
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_opening, CostMachine.encode_prod, List.append_assoc]
-
-/-- A proof: the stream, the openings. -/
-def parseProof : Array ℕ → ℕ → Option (Proof × ℕ) :=
-  via (fun π : Proof ↦ (π.stream, π.openings)) fun y ↦ ⟨y.1, y.2⟩
-
-instance : Parse Proof where
-  parse := parseProof
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
 end
 
@@ -520,7 +512,8 @@ instance : Parse NodeWitness where
 
 /-- A decoding: the IV, the statement, the witness. -/
 def parseDecoding : Array ℕ → ℕ → Option (Decoding × ℕ) :=
-  via (fun d : Decoding ↦ ((d.iv, d.statement), d.witness)) fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
+  via (fun d : Decoding ↦ ((d.iv, d.statement), d.witness)) fun y ↦
+    ⟨y.1.1, y.1.2, y.2⟩
 
 instance : Parse Decoding where
   parse := parseDecoding

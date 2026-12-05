@@ -67,8 +67,8 @@ end LeanVM.Guest.B1.VerifySub
 out-of-domain sample, the bus's challenges, `gkrPhase`, `tablesSeg`, `keccakPhaseClaims`, the ring
 switch and the stacked opening run one after the other on the stream words
 `xs₀, [x₀, x₁], xs_O, xs_B, xs_G, xs_T, xs_K, xs_R, xs_W` and the openings `os`, the stack's root
-committed being `digestFromHalves (x₀, x₁)`, then `verifyDeferred` accepts the proof of those words
-and openings.
+committed being `digestFromHalves (x₀, x₁)`, then the deferring verifier's typed run on those words
+and openings accepts, with no word left.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -103,26 +103,28 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
     (h6 : RunsTo (keccakPhaseClaims L bc.2) s5 xsK kc s6)
     {xsR : List E} {rs : E × (List E → E)} {s7 : Fs}
     (h7 : RunsTo (ringSwitch kc.2.1 kc.2.2) s6 xsR rs s7)
-    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ)}
+    {xsW : List E} {os : List (List Opening)} {s8 : Fs} {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
     (h8 : RunsWith (verifyStackedOpening L.stackLog lir (stackClaims L kc.1 rs.1 rs.2 ood)) s7 xsW os
-      [(digestFromHalves (x0, x1), stackShape L.stackLog lir)] () s8 roots') :
-    verifyDeferred bytecode iv pi c
-      ⟨xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW, os⟩ = true := by
+      [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)] () s8 roots') :
+    ∃ st', runId (deferringVerifierProgram c bytecode pi)
+      ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩,
+        xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW, os, []⟩ =
+        some (true, st') ∧ st'.stream = [] := by
   have hrun0 : RunsWith (deferredFlat c bytecode pi) s0
       (xs0 ++ ([x0, x1] ++ (xsO ++ ([] ++ (xsB ++ (xsG ++ (xsT ++ (xsK ++ (xsR ++
         (xsW ++ []))))))))))
       ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ (os ++ []))))))))))
       [] true s8 roots' := by
-    have hc : RunsWith (commitStack L.stackLog lir) s1 [x0, x1] [] []
+    have hc : RunsWith (commitStack L.stackLog lir L.stackLanes) s1 [x0, x1] [] []
         () ((s1.absorb x0 dsObserve).absorb x1 dsObserve)
-        [(digestFromHalves (x0, x1), stackShape L.stackLog lir)] := by
-      rw [commitStack_eq hcfg]
-      exact runsWith_commitP s1 x0 x1 _ _ []
+        [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)] := by
+      rw [commitStack_eq _ hcfg]
+      exact runsWith_commitP s1 x0 x1 _ _ _ []
     refine RunsWith.bind' (RunsTo.withRoots h1 []) ?_
     refine RunsWith.bind' hc ?_
     refine RunsWith.bind' (RunsTo.withRoots h2 _) ?_
     refine RunsWith.bind' (a := ()) (s1 := s2) (xs := []) (os1 := [])
-      (r1 := [(digestFromHalves (x0, x1), stackShape L.stackLog lir)]) ?_ ?_
+      (r1 := [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)]) ?_ ?_
     · rw [require_true hd]
       exact RunsTo.withRoots (runsTo_ret () s2) _
     refine RunsWith.bind' (RunsTo.withRoots h3 _) ?_
@@ -138,12 +140,7 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
   obtain ⟨sp, -, hsp⟩ := hrun ⟨keccakF1600 (seedInput iv pi), [], none⟩ hs0 [] []
   simp only [List.append_nil] at hsp
   rw [← deferred_eq] at hsp
-  rw [verifyDeferred_eq_withHash]
-  simp only [verifyDeferredWithHash, Compile.runProofWithHash]
-  simp only [runId] at hsp
-  exact congrArg (fun o : Option (Bool × VerifierProgramState) ↦ match o with
-    | some (true, s) => (s.stream.isEmpty && s.openings.isEmpty : Bool)
-    | _ => false) hsp
+  exact ⟨_, hsp, rfl⟩
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -151,18 +148,23 @@ end LeanVM.Guest.B1.VerifySub
 /-!
 # `verify_sub` is sound
 
+`VerifySubRun`: what a call establishes of what it read (`vsPiOf`): the deferring verifier's typed
+run on it accepts with no scalar left, and each phase of openings agrees (`PhaseAgrees`).
+`verify_sub_run_of` proves it, and `VerifySubRun.out` gives `Main.VerifySubOut` at the bytes.
+
 `verify_sub_sound_of`: given `open_stacked`'s soundness with its witness
 (`Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW`, S1a's), for a bytecode of `2^23` words,
 on a memory image of at most `2^32` words, under any call relation below `coreProgram.Rel` that
 unfolds at the frame map `V`, a run of `verify_sub`'s body under `VerifySubPre` returns nothing,
-and the deferring verifier accepts the child proof `vsPiOf L.read σ V` for the statement at its
-arguments (`Main.SubSoundW bytecode vsPiOf`, unfolded).
+and the deferring verifier accepts the child proof `vsBytesOf bytecode L.read σ V` for the statement
+at its arguments (`Main.SubSoundW`, unfolded).
 
 The front (`vs_front`) gives the phases up to `tablesSeg`; here `verify_keccak`'s meaning and the
 output lanes give `keccakPhaseClaims`' run, the ring map's grind and challenges `ringSwitch`'s,
 `λ` and the target, the dispatch `open_stacked`'s, and the terminal its check, which together are
-`verifyStackedOpening`'s run (`deferred_accepts`). The decoded proof's words are the stream's up to
-the cursor handed to `open_stacked`, then `open_stacked`'s.
+`verifyStackedOpening`'s run (`deferred_accepts`). The decoded scalars are the stream's up to
+the cursor handed to `open_stacked`, then `open_stacked`'s, whose openings agree, and
+`DecodeR.verifyDeferred_decoderBytes` gives their bytes' acceptance.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -180,7 +182,7 @@ theorem runsTo_require_true {c : Prop} [Decidable c] (h : c) (s : Fs) :
 `whirOpen` on the batched target and the terminal's check. -/
 theorem runsWith_stacked {m lir : ℕ} {claims : List StackClaim} (hlen : claims.length ≤ 512)
     {s s1 s2 : Fs} {lam : E} (hs : s.squeeze = (lam, s1)) {xs : List E}
-    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ)} {w : Whir.WhirEnd}
+    {os : List (List Opening)} {roots roots' : List (Digest256 × ℕ × ℕ × ℕ)} {w : Whir.WhirEnd}
     (hW : Whir.RunsWith (Whir.whirOpen m lir (dot (powers lam claims.length) (claims.map (·.2))))
       s1 xs os roots w s2 roots')
     (hacc : w.Accepts fun x ↦ dot (powers lam claims.length) (claims.map fun c ↦ c.1 x)) :
@@ -249,17 +251,41 @@ theorem filter_lanes_length {claims : List ColumnClaim}
   rw [h]
   decide +kernel
 
-/-- **`verify_sub` is sound**, given `open_stacked`'s soundness with its witness, its child proof
-read off its valuation, the memory and the frame map. -/
-theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
+/-- **What a `verify_sub` call establishes of what it read**: its first four cells hold a public
+input and an IV, its sixth argument the child proof's claim on the bytecode, and the deferring
+verifier's typed run on the scalars and openings `r` accepts, with no scalar left, each phase of
+openings agreeing. -/
+def VerifySubRun (bytecode : List K) (rd : Reader) (args : List E) (r : Read) : Prop :=
+  ∃ pi0 pi1 s0 s1 gsq out, args = [pi0, pi1, s0, s1, gsq, out] ∧
+    ∃ (iv pi : Digest256) (fresh : BytecodeClaim) (st' : TypedState), (s0, s1) = digestHalves iv ∧
+      (pi0, pi1) = digestHalves pi ∧ fresh.bytecodePoint.length = bytecodeVars ∧
+      ReadsAt rd out (BytecodeClaim.toWords fresh) ∧
+      runTyped (m := Id) keccak256 keccakF1600 (deferringVerifierProgram fresh bytecode pi)
+        ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩, r.scalars, r.openings, []⟩ = some (true, st') ∧
+      st'.stream = [] ∧ ∀ phase ∈ r.openings, PhaseAgrees keccak256 phase
+
+/-- **The bytes of what was read are accepted.** -/
+theorem VerifySubRun.out {bytecode : List K} {rd : Reader} {args : List E} {r : Read}
+    (h : VerifySubRun bytecode rd args r) :
+    Main.VerifySubOut bytecode rd args (DecodeR.decoderBytes bytecode r.scalars r.openings) := by
+  obtain ⟨pi0, pi1, s0, s1, gsq, out, hargs, iv, pi, fresh, st', hiv, hpi, hfl, hfr, hrun, -,
+    hag⟩ := h
+  exact ⟨pi0, pi1, s0, s1, gsq, out, hargs, iv, pi, fresh, hiv, hpi, hfl, hfr,
+    DecodeR.verifyDeferred_decoderBytes hrun hag⟩
+
+/-- **`verify_sub`'s run accepts what it read**, given `open_stacked`'s soundness with its
+witness. -/
+theorem verify_sub_run_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
     (bytecode : List K) (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (L : MemoryImage κ)
     (hκ : κ ≤ 32) (C : CallRel) (V : FrameMap) (hU : UnfoldsV L.read C V)
     (hLe : CallRel.Le C (coreProgram.Rel L.read)) (σ : Val) (rets : List E)
     (hb : Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))
     (hpre : VerifySubPre L.read ((fn% «verify_sub»).params.map σ)) :
-    rets = [] ∧ Main.VerifySubOut bytecode L.read ((fn% «verify_sub»).params.map σ) (vsPiOf L.read
-        σ V) := by
-  obtain ⟨hexp, hwin⟩ : ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) ∧ ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) := by
+    rets = [] ∧ VerifySubRun bytecode L.read ((fn% «verify_sub»).params.map σ)
+      (vsPiOf L.read σ V) := by
+  obtain ⟨hexp, hwin, hsplit⟩ : ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) ∧
+      ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) ∧
+      ExpSplitTab L.read (σ (.n (val% «verify_sub» "g_squares"))) := by
     simpa [VerifySubPre, vs_params] using hpre
   have hκw := winTab_kappa hκ L hwin
   have hbl' : bytecode.length = 2 ^ 23 := hbl
@@ -333,10 +359,16 @@ theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stac
   -- the opening
   have hroot : (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))) = digestHalves (digestFromHalves (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")))) :=
     (digestScalars_digestOfScalars _).symm
-  obtain ⟨w, s'', roots', hxsW, hW, hwL, pt, pt1, hretW, hptR, hpt1R⟩ :=
-    vs_dispatch hos hκ hκw L hU hLe F.hst20 F.hst30 F.hl1 F.hl4
-      (by rw [F.h66, Whir.rateSel, gen_pow_eq_ofK]) hroot
-      (by rw [h1930]; exact winTabs_of hwin) hopen
+  have hplaced : Tables.stackTotal (columnKappas F.logMem 19 (Tables.tableHeightsOf F.rowsN)) ≤
+      2 ^ (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog := by
+    rw [stackLog_eq hbl']
+    exact le_pow_of_log2Ceil (le_max_right _ _)
+  obtain ⟨w, s'', roots', hxsW, hW, hwL, hagW, pt, pt1, hretW, hptR, hpt1R⟩ :=
+    vs_dispatch hos hκ hκw L hU hLe F.hst20 F.hst30 F.hl1 F.hl4 hplaced
+      (by rw [F.h66, Whir.rateSel, gen_pow_eq_ofK]) hroot F.htot
+      (by rw [h1930]; exact winTabs_of hwin)
+      (by rw [h1930]; exact splitTabs_of_expSplitTab hsplit) hexp hopen
+  rw [← stackLanes_eq hbl'] at hW
   simp only [vsOsRets, List.cons.injEq, and_true] at hretW
   obtain ⟨e1931, e1932, e1933, e1934, e1935⟩ := hretW
   -- the terminal
@@ -374,7 +406,8 @@ theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stac
       ⟨[σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36"))], []⟩
       (vsOsW L.read V ((Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).1
       (vsOsW L.read V ((Tables.layoutOf bytecode F.logMem F.rowsN).stackLog - Whir.minOpenLog) F.lir (vsOsArgs σ) (vsOsRets σ)).2
-      [(digestFromHalves (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))), Whir.stackShape (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog F.lir)] w s''
+      [(digestFromHalves (σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))), Whir.stackRow (Tables.layoutOf bytecode F.logMem F.rowsN).stackLog F.lir
+        (Tables.layoutOf bytecode F.logMem F.rowsN).stackLanes)] w s''
       roots' := by
     have hvals : (stackClaims (Tables.layoutOf bytecode F.logMem F.rowsN) kc1 rs.1 rs.2 ood).map
         (·.2) = σ (.n (val% «verify_sub» "target_in")) :: ((F.claims.filter (fun c ↦ c.column ∉ keccakOutputColumns)).map
@@ -488,8 +521,10 @@ theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stac
       rw [List.length_append, htake, F.hslL, loadHolds_mul_gen_pow]
       exact hd3
   -- the statement
+  obtain ⟨st', hacc', hst'⟩ := hacc'
   refine ⟨hrets, σ (.n (val% «verify_sub» "pi_0")), σ (.n (val% «verify_sub» "pi_1")), σ (.n (val% «verify_sub» "iv_0")), σ (.n (val% «verify_sub» "iv_1")), σ (.n (val% «verify_sub» "g_squares")), σ (.n (val% «verify_sub» "defer_out")), rfl, F.iv, F.pi,
-    ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩, F.hiv, F.hpi, ?_, hcells, ?_⟩
+    ⟨F.bus.bytecodePoint, σ (.n (val% «verify_sub» "bc_value"))⟩, st', F.hiv, F.hpi, ?_, hcells, ?_,
+    hst', ?_⟩
   · show (F.bus.bytecodePoint).length = 23
     rw [F.hbp, List.length_append, htake, F.hslL]; rfl
   · have hπ : vsPiOf L.read σ V = ⟨vsWords σ ++ [σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10"))] ++ [σ (.n (val% «verify_sub» "s38.i0:fs_grind_squeeze.s0.e.s0.e.s0#0")), F.v] ++
@@ -503,6 +538,23 @@ theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stac
         List.nil_append]
     rw [hπ]
     exact hacc'
+  · have hrate : rateOf (σ (.n (val% «verify_sub» "rate_sel"))) = F.lir := by
+      rw [show σ (.n (val% «verify_sub» "rate_sel")) = Whir.rateSel F.lir by rw [F.h66, Whir.rateSel, gen_pow_eq_ofK],
+        rateOf_eq F.hl1 F.hl4]
+    simpa only [vsPiOf, piOfW, hidx, hrate] using hagW
+
+/-- **`verify_sub` is sound**, given `open_stacked`'s soundness with its witness, its child proof
+the bytes of what it read off its valuation, the memory and the frame map. -/
+theorem verify_sub_sound_of (hos : Whir.open_stacked_sound_w_Spec Whir.open_stacked_osW)
+    (bytecode : List K) (hbl : bytecode.length = 2 ^ bytecodeVars) {κ : ℕ} (L : MemoryImage κ)
+    (hκ : κ ≤ 32) (C : CallRel) (V : FrameMap) (hU : UnfoldsV L.read C V)
+    (hLe : CallRel.Le C (coreProgram.Rel L.read)) (σ : Val) (rets : List E)
+    (hb : Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets))
+    (hpre : VerifySubPre L.read ((fn% «verify_sub»).params.map σ)) :
+    rets = [] ∧ Main.VerifySubOut bytecode L.read ((fn% «verify_sub»).params.map σ)
+      (vsBytesOf bytecode L.read σ V) :=
+  let ⟨h1, h2⟩ := verify_sub_run_of hos bytecode hbl L hκ C V hU hLe σ rets hb hpre
+  ⟨h1, h2.out⟩
 
 end
 end LeanVM.Guest.B1.VerifySub

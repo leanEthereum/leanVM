@@ -154,6 +154,7 @@ theorem winHint_exact_of_winEx {σ : Val} {pre : List Stmt} {body : List Stmt} {
   unfold isWinHint at hwin
   split at hwin
   · rfl
+  · rfl
   · exact absurd hwin Bool.false_ne_true
 
 end

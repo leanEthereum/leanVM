@@ -17,7 +17,9 @@ import LeanVM.Guest.StmtsAppend
 
 Both loops advance a two-cell state over the positions by a step `F` (`ResIterF`, `RestIterF`); their buffer holds
 the state after `resBatch·i` positions at pair `i` for the batches' loop and after `resBatch·nb + t` at pair `t` for
-the rest's (`resAt`, `ResPair`).
+the rest's (`resAt`, `ResPair`). What a loop reads of a query is a `QRead`: its position (`posRead`), or its
+position and, in its fold cell, a word `fo` of the position (`foRead`: `level_residual`'s, an honest query's fold
+being a function of its position).
 
 * `res1_iter`, `res1_complete`: a batches' loop (`resLoop1Body st`), entered at `1` with the bound `g^(q/resBatch)`,
   its steps complete (`Res1Steps`): from values holding the frame's, values of theirs hold them and leave the next
@@ -76,30 +78,43 @@ theorem resPair_mul {rd : Reader} {X : E} {i t : ℕ} {s : E × E} :
 /-- **A batches' loop's steps `st` at iteration `j`, completely**: from values `σ0` below their first holding the
 loop's arguments `args`, the batch's positions at `σ0 (7 + batchLen)` and the state after `resBatch·j` positions at
 `7 + batchLen + 3`, `+ 4`, values of theirs hold them and leave the state after `resBatch·(j + 1)`. -/
-def Res1Steps (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
-    (args : List E) (j : ℕ) : Prop :=
+def Res1StepsG (R : QRead E) (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E → E → E × E) (a0 : E × E)
+    (Pos : ℕ → E) (args : List E) (j : ℕ) : Prop :=
   ∀ σ0 : ℕ → E, (∀ i < 7, σ0 i = args.getD i 0) →
-    (∀ i < resBatch, LoadHolds rd (σ0 (7 + batchLen)) i (Pos (resBatch * j + i))) →
+    (∀ i < resBatch, R.holds (σ0 (7 + batchLen)) i (Pos (resBatch * j + i))) →
     (σ0 (7 + batchLen + 3), σ0 (7 + batchLen + 4)) = resAt F a0 Pos (resBatch * j) →
     ∃ sv : ℕ → E, ∀ σ : Val, (∀ i < 7 + batchLen + 5, σ (.n i) = σ0 i) →
       (∀ i, 7 + batchLen + 5 ≤ i → i < st.2.2.2 → σ (.n i) = sv i) →
       AllOk (coreProgram.Rel rd) rd σ st.1 ∧
         (σ (.n st.2.1), σ (.n st.2.2.1)) = resAt F a0 Pos (resBatch * (j + 1))
 
+/-- `Res1StepsG` over the queries' positions. -/
+abbrev Res1Steps (rd : Reader) (st : List Stmt × ℕ × ℕ × ℕ) (F : E × E → E → E × E) (a0 : E × E) (Pos : ℕ → E)
+    (args : List E) (j : ℕ) : Prop :=
+  Res1StepsG (posRead rd) rd st F a0 Pos args j
+
+/-- A query's position and, in its fold cell, the word `fo` of the position. -/
+def foRead (rd : Reader) (fo : E → E) : QRead E where
+  holds p i v := LoadHolds rd p i v ∧ LoadHolds rd p (qFold + i) (fo v)
+  shift p j i v := by
+    rw [loadHolds_mul_gen_pow, loadHolds_mul_gen_pow, show j + (qFold + i) = qFold + (j + i) by omega]
+  unique h h' := loadHolds_unique h.1 h'.1
+
 /-- **One iteration of a batches' loop, honestly**, at `x = g^j`: the frame evaluated in order, the steps by
-`Res1Steps`, the next state stored. -/
-theorem res1_iter {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
+`Res1StepsG`, the next state stored. -/
+theorem res1_iter {R : QRead E} {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E × E} {a0 : E × E}
+    {rd : Reader}
     {P CH a b c N : E} {Pos : ℕ → E} {q j : ℕ} (hj : j < q / resBatch) (hw : 7 + batchLen + 5 ≤ st.2.2.2)
-    (hpos : ∀ k < q, LoadHolds rd P k (Pos k))
+    (hpos : ∀ k < q, R.holds P k (Pos k))
     (hrc : ∀ i ≤ q / resBatch, ResPair rd CH i (resAt F a0 Pos (resBatch * i)))
-    (hst : Res1Steps rd st F a0 Pos [gen ^ j, N, P, CH, a, b, c] j) :
+    (hst : Res1StepsG R rd st F a0 Pos [gen ^ j, N, P, CH, a, b, c] j) :
     ∃ σ : Val, (osParams 7).map σ = [gen ^ j, N, P, CH, a, b, c] ∧
       AllOk (coreProgram.Rel rd) rd σ (res1A st ++ osLoopTailA st.2.2.2) ∧
       σ (.n (st.2.2.2 + 2)) = gen ^ j * gen + N ∧
       (.n (st.2.2.2 + 4) :: (List.range (7 - 1)).map fun i ↦ V.n (i + 1)).map σ =
         gen ^ j * gen :: [N, P, CH, a, b, c] := by
   unfold res1A
-  unfold Res1Steps at hst
+  unfold Res1StepsG at hst
   obtain ⟨hB, hBl⟩ := osBatchPow_ssaP 7 (by omega)
   generalize hy : 7 + batchLen = y at hB hBl hw hst ⊢
   generalize hr : st.2.2.2 = r at hw hst ⊢
@@ -137,8 +152,8 @@ theorem res1_iter {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E 
     have := Nat.div_mul_le_self q resBatch
     have : (j + 1) * resBatch ≤ q / resBatch * resBatch := Nat.mul_le_mul_right _ hj
     rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm j] at this; omega
-  have hpq : ∀ i < resBatch, LoadHolds rd (σ0 (.n y)) i (Pos (resBatch * j + i)) := fun i hi ↦ by
-    rw [hX, loadHolds_mul_gen_pow]; exact hpos _ (by omega)
+  have hpq : ∀ i < resBatch, R.holds (σ0 (.n y)) i (Pos (resBatch * j + i)) := fun i hi ↦ by
+    rw [hX, R.shift]; exact hpos _ (by omega)
   have hc0 : ResPair rd (σ0 (.n (y + 2))) 0 (resAt F a0 Pos (resBatch * j)) := by
     rw [hC, resPair_mul, Nat.add_zero]; exact hrc j hj.le
   have hc1 : ResPair rd (σ0 (.n (y + 2))) 1 (resAt F a0 Pos (resBatch * (j + 1))) := by
@@ -190,13 +205,13 @@ theorem res1_iter {st : List Stmt × ℕ × ℕ × ℕ} {F : E × E → E → E 
 
 /-- **A batches' loop holds at its honest arguments**: entered at `1` with the bound `g^(q/resBatch)`, on memory
 holding the positions and the states at the buffer's pairs, its steps complete at every iteration. -/
-theorem res1_complete {name : FnId} {st : List Stmt × ℕ × ℕ × ℕ}
+theorem res1_completeG {R : QRead E} {name : FnId} {st : List Stmt × ℕ × ℕ × ℕ}
     (hfn : FnIs name (osParams 7) (resLoop1Body st name))
     (hflat : (res1A st ++ osLoopTailA st.2.2.2).all Stmt.flat = true) (hw : 7 + batchLen + 5 ≤ st.2.2.2)
     {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
-    {P CH a b c : E} {Pos : ℕ → E} {q : ℕ} (hn0 : 0 < q / resBatch) (hpos : ∀ k < q, LoadHolds rd P k (Pos k))
+    {P CH a b c : E} {Pos : ℕ → E} {q : ℕ} (hn0 : 0 < q / resBatch) (hpos : ∀ k < q, R.holds P k (Pos k))
     (hrc : ∀ i ≤ q / resBatch, ResPair rd CH i (resAt F a0 Pos (resBatch * i)))
-    (hst : ∀ j < q / resBatch, Res1Steps rd st F a0 Pos [gen ^ j, gen ^ (q / resBatch), P, CH, a, b, c] j) :
+    (hst : ∀ j < q / resBatch, Res1StepsG R rd st F a0 Pos [gen ^ j, gen ^ (q / resBatch), P, CH, a, b, c] j) :
     1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd name [1, gen ^ (q / resBatch), P, CH, a, b, c] [] := by
   obtain ⟨fn, hf, hps, hb⟩ := hfn
   rw [resLoop1Body_split] at hb
@@ -204,6 +219,17 @@ theorem res1_complete {name : FnId} {st : List Stmt × ℕ × ℕ × ℕ}
     fun j hj ↦ by
       obtain ⟨σ, e1, e2, e3, e4⟩ := res1_iter hj hw hpos hrc (hst j hj)
       exact ⟨σ, by rw [hps]; exact e1, e2, e3, e4⟩).2
+
+/-- `res1_completeG` over the queries' positions. -/
+theorem res1_complete {name : FnId} {st : List Stmt × ℕ × ℕ × ℕ}
+    (hfn : FnIs name (osParams 7) (resLoop1Body st name))
+    (hflat : (res1A st ++ osLoopTailA st.2.2.2).all Stmt.flat = true) (hw : 7 + batchLen + 5 ≤ st.2.2.2)
+    {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
+    {P CH a b c : E} {Pos : ℕ → E} {q : ℕ} (hn0 : 0 < q / resBatch) (hpos : ∀ k < q, LoadHolds rd P k (Pos k))
+    (hrc : ∀ i ≤ q / resBatch, ResPair rd CH i (resAt F a0 Pos (resBatch * i)))
+    (hst : ∀ j < q / resBatch, Res1Steps rd st F a0 Pos [gen ^ j, gen ^ (q / resBatch), P, CH, a, b, c] j) :
+    1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd name [1, gen ^ (q / resBatch), P, CH, a, b, c] [] :=
+  res1_completeG (R := posRead rd) hfn hflat hw hn0 hpos hrc hst
 
 /-! ## The rest's loop -/
 
@@ -217,12 +243,21 @@ def Res2Blk (rd : Reader) (blk : List Stmt) (e : ℕ) (F : E × E → E → E ×
     ∃ sv : ℕ → E, ∀ σ : Val, (∀ i < 11, σ (.n i) = σ0 i) → (∀ i, 11 ≤ i → i < e → σ (.n i) = sv i) →
       AllOk (coreProgram.Rel rd) rd σ blk
 
+/-- `Res2Blk` reading the query at value `9` through `R`. -/
+def Res2BlkG (R : QRead E) (rd : Reader) (blk : List Stmt) (e : ℕ) (F : E × E → E → E × E) (a0 : E × E)
+    (Pos : ℕ → E) (args : List E) (n : ℕ) : Prop :=
+  ∀ σ0 : ℕ → E, (∀ i < 7, σ0 i = args.getD i 0) → σ0 10 = Pos n → R.holds (σ0 9) 0 (Pos n) →
+    ResPair rd (σ0 8) 0 (resAt F a0 Pos n) → ResPair rd (σ0 8) 1 (resAt F a0 Pos (n + 1)) →
+    ∃ sv : ℕ → E, ∀ σ : Val, (∀ i < 11, σ (.n i) = σ0 i) → (∀ i, 11 ≤ i → i < e → σ (.n i) = sv i) →
+      AllOk (coreProgram.Rel rd) rd σ blk
+
 /-- **One iteration of a rest's loop, honestly**, at `x = g^j`. -/
-theorem res2_iter {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 : E × E} {rd : Reader}
+theorem res2_iter {R : QRead E} {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 : E × E}
+    {rd : Reader} (hRp : ∀ {p : E} {i : ℕ} {v : E}, R.holds p i v → LoadHolds rd p i v)
     {RS T a b c N : E} {Pos : ℕ → E} {nb r j : ℕ} (hj : j < r) (he : 11 ≤ e)
-    (hpos : ∀ k < r, LoadHolds rd T k (Pos (resBatch * nb + k)))
+    (hpos : ∀ k < r, R.holds T k (Pos (resBatch * nb + k)))
     (hrs : ∀ t ≤ r, ResPair rd RS t (resAt F a0 Pos (resBatch * nb + t)))
-    (hblk : Res2Blk rd blk e F a0 Pos [gen ^ j, N, RS, T, a, b, c] (resBatch * nb + j)) :
+    (hblk : Res2BlkG R rd blk e F a0 Pos [gen ^ j, N, RS, T, a, b, c] (resBatch * nb + j)) :
     ∃ σ : Val, (osParams 7).map σ = [gen ^ j, N, RS, T, a, b, c] ∧
       AllOk (coreProgram.Rel rd) rd σ (res2A blk ++ osLoopTailA e) ∧
       σ (.n (e + 2)) = gen ^ j * gen + N ∧
@@ -250,8 +285,9 @@ theorem res2_iter {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 
   have h8 : σ0 (.n 8) = RS * gen ^ (2 * j) := by
     rw [m8, m7, show σ0 (.n 2) = RS from k0 2 (by omega), e0]; ring
   have h9 : σ0 (.n 9) = T * gen ^ j := by rw [m9, show σ0 (.n 3) = T from k0 3 (by omega), e0]
-  have hp9 : LoadHolds rd (σ0 (.n 9)) 0 (Pos (resBatch * nb + j)) := by
-    rw [h9, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpos j hj
+  have hR9 : R.holds (σ0 (.n 9)) 0 (Pos (resBatch * nb + j)) := by
+    rw [h9, R.shift, Nat.add_zero]; exact hpos j hj
+  have hp9 : LoadHolds rd (σ0 (.n 9)) 0 (Pos (resBatch * nb + j)) := hRp hR9
   have hside : ∀ σ : Val, σ (.n 9) = σ0 (.n 9) →
       SidesOk M (fun _ ↦ 0) (coreProgram.Rel rd) rd σ 7 ([osMul 7 2 0, osMul 8 7 0, osMul 9 3 0] ++ [osLd 10 9 0]) :=
     fun σ hσ ↦ hA.sidesOk fun p o hpo ↦ by
@@ -267,7 +303,7 @@ theorem res2_iter {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 
     rw [h8, resPair_mul, Nat.add_zero]; exact hrs j hj.le
   have hr1 : ResPair rd (σ0 (.n 8)) 1 (resAt F a0 Pos (resBatch * nb + j + 1)) := by
     rw [h8, resPair_mul]; exact hrs (j + 1) hj
-  obtain ⟨sv, hsv⟩ := hblk (fun i ↦ σ0 (.n i)) k0 h10 hr0 hr1
+  obtain ⟨sv, hsv⟩ := hblk (fun i ↦ σ0 (.n i)) k0 h10 hR9 hr0 hr1
   set σ1 : ℕ → E := fun i ↦ if i < 11 then σ0 (.n i) else sv i with hσ1d
   set σ : Val := fun v ↦ evalV M (fun _ ↦ 0) e σ1 (osLoopTailA e) v.idx with hσd
   have hσ1 : ∀ i < e, σ (.n i) = σ1 i := fun i hi ↦ hT.toSsa.keep σ1 i hi
@@ -295,6 +331,22 @@ theorem res2_iter {blk : List Stmt} {e : ℕ} {F : E × E → E → E × E} {a0 
 
 /-- **A rest's loop holds at its honest arguments**: entered at `1` with the bound `g^r`, on memory holding the
 rest's positions at `tail` and the states at the buffer's pairs, its block complete at every iteration. -/
+theorem res2_completeG {R : QRead E} {name : FnId} {blk : List Stmt} {e : ℕ}
+    (hfn : FnIs name (osParams 7) (resLoop2Body blk e name))
+    (hflat : (res2A blk ++ osLoopTailA e).all Stmt.flat = true) (he : 11 ≤ e) {F : E × E → E → E × E}
+    {a0 : E × E} {rd : Reader} (hRp : ∀ {p : E} {i : ℕ} {v : E}, R.holds p i v → LoadHolds rd p i v)
+    {RS T a b c : E} {Pos : ℕ → E} {nb r : ℕ} (hr0 : 0 < r)
+    (hpos : ∀ k < r, R.holds T k (Pos (resBatch * nb + k)))
+    (hrs : ∀ t ≤ r, ResPair rd RS t (resAt F a0 Pos (resBatch * nb + t)))
+    (hblk : ∀ j < r, Res2BlkG R rd blk e F a0 Pos [gen ^ j, gen ^ r, RS, T, a, b, c] (resBatch * nb + j)) :
+    1 + gen ^ r ≠ 0 → coreProgram.Rel rd name [1, gen ^ r, RS, T, a, b, c] [] := by
+  obtain ⟨fn, hf, hps, hb⟩ := hfn
+  rw [resLoop2Body_split] at hb
+  exact (loop_complete (rd := rd) hf hflat hb (N := gen ^ r) (rest := [RS, T, a, b, c]) hr0 rfl fun j hj ↦ by
+    obtain ⟨σ, e1, e2, e3, e4⟩ := res2_iter hRp hj he hpos hrs (hblk j hj)
+    exact ⟨σ, by rw [hps]; exact e1, e2, e3, e4⟩).2
+
+/-- `res2_completeG` over the queries' positions. -/
 theorem res2_complete {name : FnId} {blk : List Stmt} {e : ℕ}
     (hfn : FnIs name (osParams 7) (resLoop2Body blk e name))
     (hflat : (res2A blk ++ osLoopTailA e).all Stmt.flat = true) (he : 11 ≤ e) {F : E × E → E → E × E}
@@ -302,29 +354,29 @@ theorem res2_complete {name : FnId} {blk : List Stmt} {e : ℕ}
     (hpos : ∀ k < r, LoadHolds rd T k (Pos (resBatch * nb + k)))
     (hrs : ∀ t ≤ r, ResPair rd RS t (resAt F a0 Pos (resBatch * nb + t)))
     (hblk : ∀ j < r, Res2Blk rd blk e F a0 Pos [gen ^ j, gen ^ r, RS, T, a, b, c] (resBatch * nb + j)) :
-    1 + gen ^ r ≠ 0 → coreProgram.Rel rd name [1, gen ^ r, RS, T, a, b, c] [] := by
-  obtain ⟨fn, hf, hps, hb⟩ := hfn
-  rw [resLoop2Body_split] at hb
-  exact (loop_complete (rd := rd) hf hflat hb (N := gen ^ r) (rest := [RS, T, a, b, c]) hr0 rfl fun j hj ↦ by
-    obtain ⟨σ, e1, e2, e3, e4⟩ := res2_iter hj he hpos hrs (hblk j hj)
-    exact ⟨σ, by rw [hps]; exact e1, e2, e3, e4⟩).2
+    1 + gen ^ r ≠ 0 → coreProgram.Rel rd name [1, gen ^ r, RS, T, a, b, c] [] :=
+  res2_completeG (R := posRead rd) hfn hflat he (fun h ↦ h) hr0 hpos hrs
+    fun j hj σ0 h0 h10 _ hp0 hp1 ↦ hblk j hj σ0 h0 h10 hp0 hp1
 
 /-! ## `level_residual`'s loops -/
 
-/-- `level_residual`'s state step at the basis row `D`, the high part `hsv` and `μ`. -/
-abbrev lrF (cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (mu : E) : E × E → E → E × E :=
-  resStep (lrP cols D) (lrH cols nhs hbits hsv) mu
+/-- `level_residual`'s state step at the basis row `D`, the high part `hsv`, the folds `fo` of the positions
+and `μ`. -/
+abbrev lrF (cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (fo : E → E) (mu : E) : E × E → E → E × E :=
+  fun a p ↦ resStep (lrP cols D) (lrH cols nhs hbits hsv) mu a (p, fo p)
 
 /-- **`level_residual`'s batches' loop holds at its honest arguments**: entered at `1` with the bound
 `g^(q/resBatch)`. -/
 theorem lrLoop1_complete {name : FnId} {q cols nhs hbits : ℕ}
     (hfn : FnIs name (osParams 7) (lrLoop1Body cols nhs hbits name)) {hsv : List E}
     (hst : ResStatic (lrRow q cols nhs hbits) hsv) (hn0 : 0 < q / resBatch)
-    {rd : Reader} {P CH BD HS mu : E} {D Pos : ℕ → E}
+    {rd : Reader} {P CH BD HS mu : E} {D Pos : ℕ → E} {fo : E → E}
     (hpos : ∀ k < q, LoadHolds rd P k (Pos k))
+    (hfold : ∀ k < q, LoadHolds rd P (qFold + k) (fo (Pos k)))
     (hD : ∀ t < cols, LoadHolds rd BD t (D t))
     (hhs : ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0))
-    (hrc : ∀ i ≤ q / resBatch, ResPair rd CH i (resAt (lrF cols nhs hbits D hsv mu) (0, 0) Pos (resBatch * i))) :
+    (hrc : ∀ i ≤ q / resBatch,
+      ResPair rd CH i (resAt (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos (resBatch * i))) :
     1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd name [1, gen ^ (q / resBatch), P, CH, BD, HS, mu] [] := by
   have hc1 : 1 ≤ cols := hst.cols
   have hn1 : 1 ≤ nhs := hst.nhs
@@ -334,8 +386,8 @@ theorem lrLoop1_complete {name : FnId} {q cols nhs hbits : ℕ}
   obtain ⟨t1, -, -, t4⟩ := osResSteps_ssa (7 + batchLen) 4 0 5 0 (lrVo cols) cols nhs hbits 6 (by omega)
     (by omega) (List.range resBatch) (7 + batchLen + 3) (7 + batchLen + 4) (7 + batchLen + 5) (by omega)
     (by omega) (by omega) (by omega) (by omega) (by omega)
-  refine res1_complete (st := lr1St cols nhs hbits) hfn (lr1A_flat cols nhs hbits) t1.le hn0 hpos hrc
-    fun j _ σ0 h0 hp hs ↦ ?_
+  refine res1_completeG (R := foRead rd fo) (st := lr1St cols nhs hbits) hfn (lr1A_flat cols nhs hbits) t1.le
+    hn0 (fun k hk ↦ ⟨hpos k hk, hfold k hk⟩) hrc fun j _ σ0 h0 hp hs ↦ ?_
   refine ⟨evalV (rdMem rd) (fun _ ↦ 0) (7 + batchLen + 5) σ0 (lr1St cols nhs hbits).1, fun σ hb ha ↦ ?_⟩
   have hσ : ∀ i < (lr1St cols nhs hbits).2.2.2, σ (.n i) =
       evalV (rdMem rd) (fun _ ↦ 0) (7 + batchLen + 5) σ0 (lr1St cols nhs hbits).1 i := fun i hi ↦ by
@@ -347,43 +399,30 @@ theorem lrLoop1_complete {name : FnId} {q cols nhs hbits : ℕ}
   have e6 : σ (.n 6) = mu := (hb 6 (by omega)).trans (h0 6 (by omega))
   have ey : σ (.n (7 + batchLen)) = σ0 (7 + batchLen) := hb _ (by omega)
   have hok := ssa_allOk (C := coreProgram.Rel rd) t1.toSsa σ0 σ hσ (t1.sidesOk fun p o hpo ↦ by
-    rcases t4 p o hpo with ⟨rfl, ho⟩ | ⟨rfl, s', hs', rfl⟩ | ⟨rfl, c', hc', rfl⟩
-    · rw [List.mem_range] at ho; rw [ey]; exact (rdMem_of (hp o ho)).2
+    rcases t4 p o hpo with ⟨rfl, ho | ⟨j', hj', rfl⟩⟩ | ⟨rfl, s', hs', rfl⟩ | ⟨rfl, c', hc', rfl⟩
+    · rw [List.mem_range] at ho; rw [ey]; exact (rdMem_of (hp o ho).1).2
+    · rw [List.mem_range] at hj'; rw [ey]; exact (rdMem_of (hp j' hj').2).2
     · rw [e4, Nat.zero_add]; exact (rdMem_of (hD s' hs')).2
     · rw [e5, Nat.zero_add]; exact (rdMem_of (hhs c' hc')).2)
   refine ⟨hok, ?_⟩
-  obtain ⟨ps, hF, hres⟩ := osResSteps_val (σ := σ) hc1 hn1 hb3 hbn (by rw [e4]; simpa using hD) hst.len
+  obtain ⟨qs, hF, hres⟩ := osResSteps_val (σ := σ) hc1 hn1 hb3 hbn (by rw [e4]; simpa using hD) hst.len
     (by rw [e5]; simpa using hhs) _ _ _ _ hok
-  obtain ⟨hpl, hpF⟩ := forall₂_range_to _ _ hF
-  have eps : ps = (List.range resBatch).map fun i ↦ Pos (resBatch * j + i) := by
-    refine List.ext_getElem (by simp [hpl]) fun i h1 h2 ↦ ?_
-    simp only [List.getElem_map, List.getElem_range]
-    have := hpF i (by omega)
-    rw [List.getD_eq_getElem _ _ h1, ey] at this
-    exact loadHolds_unique this (hp i (by simpa using h2))
-  rw [show resBatch * (j + 1) = resBatch * j + resBatch by ring, resAt_add, ← eps, ← hs]
+  have eqs : qs = (List.range resBatch).map fun i ↦
+      (Pos (resBatch * j + i), fo (Pos (resBatch * j + i))) :=
+    (foldRead rd).eq_map hF fun i hi ↦ by rw [ey]; exact hp i hi
+  rw [show resBatch * (j + 1) = resBatch * j + resBatch by ring, resAt_add, ← hs]
   unfold lr1St
-  rw [hres, e6, hb _ (by omega), hb _ (by omega)]
+  rw [hres, eqs, e6, hb _ (by omega), hb _ (by omega), resFold, List.foldl_map, List.foldl_map]
   rfl
 
-/-- The rest's loop's block. -/
-def lr2Blk (cols nhs hbits : ℕ) : List Stmt :=
-  (lr2Q cols nhs hbits).1 ⧺
-    [osLd (lr2Q cols nhs hbits).2.2.2 8 0,
-      osAdd ((lr2Q cols nhs hbits).2.2.2 + 1) (lr2Q cols nhs hbits).2.2.2 (lr2Q cols nhs hbits).2.1,
-      osMul ((lr2Q cols nhs hbits).2.2.2 + 2) ((lr2Q cols nhs hbits).2.2.2 + 1) 6,
-      osLd ((lr2Q cols nhs hbits).2.2.2 + 2) 8 2, osLd ((lr2Q cols nhs hbits).2.2.2 + 3) 8 1,
-      osAdd ((lr2Q cols nhs hbits).2.2.2 + 4) ((lr2Q cols nhs hbits).2.2.2 + 3) (lr2Q cols nhs hbits).2.2.1,
-      osMul ((lr2Q cols nhs hbits).2.2.2 + 5) ((lr2Q cols nhs hbits).2.2.2 + 4) 6,
-      osLd ((lr2Q cols nhs hbits).2.2.2 + 5) 8 3]
-
-/-- **`level_residual`'s rest's block, completely**: the position's inline `residual_query`, the state advanced. -/
+/-- **`level_residual`'s rest's block, completely**: the query's inline `residual_query`, its fold read, the
+state advanced. -/
 theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRow q cols nhs hbits) hsv)
-    {rd : Reader} {BD HS mu : E} {D Pos : ℕ → E} (args : List E) (n : ℕ)
+    {rd : Reader} {BD HS mu : E} {D Pos : ℕ → E} {fo : E → E} (args : List E) (n : ℕ)
     (h4 : args.getD 4 0 = BD) (h5 : args.getD 5 0 = HS) (h6 : args.getD 6 0 = mu)
     (hD : ∀ t < cols, LoadHolds rd BD t (D t)) (hhs : ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0)) :
-    Res2Blk rd (lr2Blk cols nhs hbits) ((lr2Q cols nhs hbits).2.2.2 + 6) (lrF cols nhs hbits D hsv mu) (0, 0) Pos
-      args n := by
+    Res2BlkG (foRead rd fo) rd (lr2Blk cols nhs hbits) ((lr2Q cols nhs hbits).2.2.2 + 8)
+      (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos args n := by
   have hc1 : 1 ≤ cols := hst.cols
   have hn1 : 1 ≤ nhs := hst.nhs
   have hb3 : hbits ≤ 3 := hst.b3
@@ -395,26 +434,26 @@ theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRo
       (hH' : ∀ c < nhs, LoadHolds rd (σ (.n 5)) (0 + c) (hsv.getD c 0)) ↦
     osResQuery_val (C := C) (σ := σ) (pos := 10) (bd := 4) (ro := 0) (hp := 5) (ho := 0)
       (vo := lrVo cols) (k := 11) hc1 hn1 hb3 hbn hD' hst.len hH'
-  unfold Res2Blk lr2Blk
-  simp only [lr2Q] at q1 q2 q3 q4 hqv ⊢
+  unfold Res2BlkG
+  simp only [lr2Blk, lr2Q] at q1 q2 q3 q4 hqv ⊢
   generalize hqd : osResQuery 10 4 0 5 0 (lrVo cols) cols nhs hbits 11 = qq at q1 q2 q3 q4 hqv ⊢
   generalize he : qq.2.2.2 = e at q1 q2 q3 ⊢
-  intro σ0 h0 h10 hp0 hp1
+  intro σ0 h0 h10 hq9 hp0 hp1
   have hq1 := q1.le
   have hR1 : SsaP e [osLd e 8 0, osAdd (e + 1) e qq.2.1, osMul (e + 2) (e + 1) 6] (e + 3) :=
     .load le_rfl (by omega) (.add (by omega) (by omega) (by omega) (.mul (by omega) (by omega)
       (by omega) .nil))
   have hW1 : Ssa (e + 3) [osLd (e + 2) 8 2] (e + 3) := .cons (.store (by omega) (by omega)) .nil
-  have hR2 : SsaP (e + 3) [osLd (e + 3) 8 1, osAdd (e + 4) (e + 3) qq.2.2.1, osMul (e + 5) (e + 4) 6]
-      (e + 6) :=
-    .load le_rfl (by omega) (.add (by omega) (by omega) (by omega) (.mul (by omega) (by omega)
-      (by omega) .nil))
-  have hW2 : Ssa (e + 6) [osLd (e + 5) 8 3] (e + 6) := .cons (.store (by omega) (by omega)) .nil
+  have hR2 : SsaP (e + 3) [osLd (e + 3) 8 1, osAdd (e + 4) (e + 3) qq.2.2.1, osLd (e + 5) 9 qFold,
+      osAdd (e + 6) (e + 4) (e + 5), osMul (e + 7) (e + 6) 6] (e + 8) :=
+    .load le_rfl (by omega) (.add (by omega) (by omega) (by omega) (.load (by omega) (by omega)
+      (.add (by omega) (by omega) (by omega) (.mul (by omega) (by omega) (by omega) .nil))))
+  have hW2 : Ssa (e + 8) [osLd (e + 7) 8 3] (e + 8) := .cons (.store (by omega) (by omega)) .nil
   set R1 : List Stmt := [osLd e 8 0, osAdd (e + 1) e qq.2.1, osMul (e + 2) (e + 1) 6] with hR1d
   set W1 : List Stmt := [osLd (e + 2) 8 2] with hW1d
-  set R2 : List Stmt := [osLd (e + 3) 8 1, osAdd (e + 4) (e + 3) qq.2.2.1, osMul (e + 5) (e + 4) 6]
-    with hR2d
-  set W2 : List Stmt := [osLd (e + 5) 8 3] with hW2d
+  set R2 : List Stmt := [osLd (e + 3) 8 1, osAdd (e + 4) (e + 3) qq.2.2.1, osLd (e + 5) 9 qFold,
+    osAdd (e + 6) (e + 4) (e + 5), osMul (e + 7) (e + 6) 6] with hR2d
+  set W2 : List Stmt := [osLd (e + 7) 8 3] with hW2d
   set P' : List Stmt := qq.1 ++ R1 with hPd
   have hP : SsaP 11 P' (e + 3) := q1.append hR1
   have hPW := hP.toSsa.append hW1
@@ -423,21 +462,23 @@ theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRo
   set M := rdMem rd with hM
   set L : List Stmt := ((P' ++ W1) ++ R2) ++ W2 with hLd
   refine ⟨evalV M (fun _ ↦ 0) 11 σ0 L, fun σ hb ha ↦ ?_⟩
-  have hσ : ∀ i < e + 6, σ (.n i) = evalV M (fun _ ↦ 0) 11 σ0 L i := fun i hi ↦ by
+  have hσ : ∀ i < e + 8, σ (.n i) = evalV M (fun _ ↦ 0) 11 σ0 L i := fun i hi ↦ by
     by_cases h : i < 11
     · rw [hb i h, hPWRW.keep σ0 i h]
     · exact ha i (by omega) hi
   have hσP : ∀ i < e + 3, σ (.n i) = evalV M (fun _ ↦ 0) 11 σ0 P' i := fun i hi ↦ by
     rw [hσ i (by omega), hPWR.evalV_lt hW2 _ (by omega), hPW.evalV_lt hR2.toSsa _ (by omega),
       hP.toSsa.evalV_lt hW1 _ hi]
-  have hσR : ∀ i < e + 6, σ (.n i) = evalV M (fun _ ↦ 0) (e + 3)
+  have hσR : ∀ i < e + 8, σ (.n i) = evalV M (fun _ ↦ 0) (e + 3)
       (evalV M (fun _ ↦ 0) 11 σ0 (P' ++ W1)) R2 i := fun i hi ↦ by
     rw [hσ i hi, hPWR.evalV_lt hW2 _ hi, hPW.evalV_append]
   have e4 : σ (.n 4) = BD := (hb 4 (by omega)).trans ((h0 4 (by omega)).trans h4)
   have e5 : σ (.n 5) = HS := (hb 5 (by omega)).trans ((h0 5 (by omega)).trans h5)
   have e6 : σ (.n 6) = mu := (hb 6 (by omega)).trans ((h0 6 (by omega)).trans h6)
   have e8 : σ (.n 8) = σ0 8 := hb 8 (by omega)
+  have e9 : σ (.n 9) = σ0 9 := hb 9 (by omega)
   have e10 : σ (.n 10) = Pos n := (hb 10 (by omega)).trans h10
+  have hf9 : LoadHolds rd (σ0 9) qFold (fo (Pos n)) := hq9.2
   -- the pure part
   have okP : AllOk (coreProgram.Rel rd) rd σ P' := by
     refine ssa_allOk (M := M) (Pt := fun _ ↦ 0) hP.toSsa σ0 σ hσP (hP.sidesOk fun p o hpo ↦ ?_)
@@ -453,9 +494,9 @@ theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRo
     holds_mul, osLd, osAdd, osMul] at okP'
   obtain ⟨hq, le0, a1, u1⟩ := okP'
   obtain ⟨p1, p2⟩ := hqv σ (coreProgram.Rel rd) (by rw [e4]; simpa using hD) (by rw [e5]; simpa using hhs) hq
-  have ve : σ (.n e) = (resAt (lrF cols nhs hbits D hsv mu) (0, 0) Pos n).1 := by
+  have ve : σ (.n e) = (resAt (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos n).1 := by
     rw [e8] at le0; exact loadHolds_unique le0 hp0.1
-  have ve2 : σ (.n (e + 2)) = (resAt (lrF cols nhs hbits D hsv mu) (0, 0) Pos (n + 1)).1 := by
+  have ve2 : σ (.n (e + 2)) = (resAt (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos (n + 1)).1 := by
     rw [resAt_succ, u1, a1, ve, e6, p1, e10]; rfl
   have okW1 : AllOk (coreProgram.Rel rd) rd σ W1 := by
     simp only [hW1d, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd]
@@ -465,19 +506,21 @@ theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRo
     refine ssa_allOk (M := M) (Pt := fun _ ↦ 0) hR2.toSsa (evalV M (fun _ ↦ 0) 11 σ0 (P' ++ W1)) σ
       (fun i hi ↦ hσR i hi) (hR2.sidesOk fun p o hpo ↦ ?_)
     simp only [hR2d, loadsOf, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hpo
-    obtain ⟨rfl, rfl⟩ := hpo
-    rw [e8]; exact (rdMem_of hp0.2).2
+    rcases hpo with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rw [e8]; exact (rdMem_of hp0.2).2
+    · rw [e9]; exact (rdMem_of hf9).2
   have okR2' := okR2
   simp only [hR2d, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_add, holds_mul,
     osLd, osAdd, osMul] at okR2'
-  obtain ⟨le3, a2, u2⟩ := okR2'
-  have ve3 : σ (.n (e + 3)) = (resAt (lrF cols nhs hbits D hsv mu) (0, 0) Pos n).2 := by
+  obtain ⟨le3, a2, lf5, a3, u2⟩ := okR2'
+  have ve3 : σ (.n (e + 3)) = (resAt (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos n).2 := by
     rw [e8] at le3; exact loadHolds_unique le3 hp0.2
-  have ve5 : σ (.n (e + 5)) = (resAt (lrF cols nhs hbits D hsv mu) (0, 0) Pos (n + 1)).2 := by
-    rw [resAt_succ, u2, a2, ve3, e6, p2, e10]; rfl
+  have vf : σ (.n (e + 5)) = fo (Pos n) := by rw [e9] at lf5; exact loadHolds_unique lf5 hf9
+  have ve7 : σ (.n (e + 7)) = (resAt (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos (n + 1)).2 := by
+    rw [resAt_succ, u2, a3, a2, ve3, vf, e6, p2, e10]; rfl
   have okW2 : AllOk (coreProgram.Rel rd) rd σ W2 := by
     simp only [hW2d, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd]
-    rw [ve5, e8]; exact hp1.2
+    rw [ve7, e8]; exact hp1.2
   have h := allOk_append.mpr ⟨allOk_append.mpr ⟨allOk_append.mpr ⟨okP, okW1⟩, okR2⟩, okW2⟩
   simp only [hPd, hR1d, hW1d, hR2d, hW2d, List.append_assoc, List.cons_append, List.nil_append] at h
   exact h
@@ -486,20 +529,20 @@ theorem lr2Blk_ok {q cols nhs hbits : ℕ} {hsv : List E} (hst : ResStatic (lrRo
 theorem lrLoop2_complete {name : FnId} {q cols nhs hbits : ℕ}
     (hfn : FnIs name (osParams 7) (lrLoop2Body cols nhs hbits name)) {hsv : List E}
     (hst : ResStatic (lrRow q cols nhs hbits) hsv) {nb r : ℕ} (hr0 : 0 < r)
-    {rd : Reader} {RS T BD HS mu : E} {D Pos : ℕ → E}
+    {rd : Reader} {RS T BD HS mu : E} {D Pos : ℕ → E} {fo : E → E}
     (hpos : ∀ k < r, LoadHolds rd T k (Pos (resBatch * nb + k)))
+    (hfold : ∀ k < r, LoadHolds rd T (qFold + k) (fo (Pos (resBatch * nb + k))))
     (hD : ∀ t < cols, LoadHolds rd BD t (D t))
     (hhs : ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0))
-    (hrs : ∀ t ≤ r, ResPair rd RS t (resAt (lrF cols nhs hbits D hsv mu) (0, 0) Pos (resBatch * nb + t))) :
+    (hrs : ∀ t ≤ r,
+      ResPair rd RS t (resAt (lrF cols nhs hbits D hsv fo mu) (0, 0) Pos (resBatch * nb + t))) :
     1 + gen ^ r ≠ 0 → coreProgram.Rel rd name [1, gen ^ r, RS, T, BD, HS, mu] [] := by
   have hq1 := (osResQuery_ssa 10 4 0 5 0 (lrVo cols) cols nhs hbits 11 hst.nhs hst.cols (by omega) (by omega)
     (by omega)).1.le
-  have hflat : (res2A (lr2Blk cols nhs hbits) ++ osLoopTailA ((lr2Q cols nhs hbits).2.2.2 + 6)).all
-      Stmt.flat = true := by
-    have h := lr2A_flat cols nhs hbits
-    rw [lr2A_eq] at h
-    exact h
-  exact res2_complete (blk := lr2Blk cols nhs hbits) hfn hflat (by simp only [lrVo] at hq1; omega) hr0 hpos hrs
+  rw [show lrLoop2Body cols nhs hbits name =
+    resLoop2Body (lr2Blk cols nhs hbits) ((lr2Q cols nhs hbits).2.2.2 + 8) name from rfl] at hfn
+  exact res2_completeG (R := foRead rd fo) (blk := lr2Blk cols nhs hbits) hfn (lr2A_flat cols nhs hbits)
+    (by simp only [lr2Q, lrVo] at hq1 ⊢; omega) (fun h ↦ h.1) hr0 (fun k hk ↦ ⟨hpos k hk, hfold k hk⟩) hrs
     fun j _ ↦ lr2Blk_ok hst _ _ rfl rfl rfl hD hhs
 
 end

@@ -96,7 +96,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E
         (decKid rd σ wV c).freshClaim (decKid rd σ wV c).proof = true := by
   have k := hK c hc
   obtain ⟨pi0, pi1, s0, s1, gsq, out, hargs, iv, pi, fresh, hs, hp, hfl, hfr, hvd⟩ :=
-    cw.sub _ _ _ _ _ _ k.sub ⟨MF.exp, MF.win⟩
+    cw.sub _ _ _ _ _ _ k.sub ⟨MF.exp, MF.win, MF.split⟩
   simp only [List.cons.injEq, and_true] at hargs
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hargs
   have hiv : decIv σ = iv := by
@@ -114,14 +114,30 @@ theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E
       σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c)] := by
     unfold subArgs
     rw [cellAt_eq_memAt, memAt_of_load k.pi0, memAt_of_load k.pi1]
+  rw [← hargs] at hvd
   refine ⟨by rw [hfresh]; exact hfl, by rw [hfresh]; exact hfr, ?_⟩
   rw [hfresh, ← hpi, hiv]
-  show verifyDeferred bytecode iv pi fresh (wV (subArgs rd σ c)) = true
-  rw [hargs]
   exact hvd
 
+/-- **Every child's `verify_sub` call**, the exponent tables its precondition asks holding. -/
+theorem kids_called (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
+    (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ sig, Loop2Out C rd args sig)
+    (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) {c : ℕ}
+    (hc : c < nKids σ) :
+    C fn_idx% «verify_sub» (subArgs rd σ c) [] ∧ ExpTables rd (σ (.n (val% «main» "g_squares"))) ∧
+      ExpWinTab rd (σ (.n (val% «main» "g_squares"))) ∧
+      ExpSplitTab rd (σ (.n (val% «main» "g_squares"))) := by
+  have MF := main_facts hCu hle hm exponent_tables_holds hX (σ := σ) hb
+  rw [nKids_eq] at hc
+  obtain ⟨k, hk⟩ := kid_rec hm MF c hc
+  refine ⟨?_, MF.exp, MF.win, MF.split⟩
+  unfold subArgs
+  rw [cellAt_eq_memAt, memAt_of_load hk.pi0, memAt_of_load hk.pi1]
+  exact hk.sub
+
 /-- **`main`, soundly, its witness decoded, under a call relation `C`** that unfolds and lies
-below `coreProgram.Rel`, given the callees' contracts on `C`'s calls. -/
+below `coreProgram.Rel`, given the callees' contracts on `C`'s calls: the witness holds the
+statement. -/
 theorem main_sound_C {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     {wX : List E → LeanXmss.Signature} {wS : E → Sphincs.Signature}
@@ -270,8 +286,31 @@ def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
       ∀ (σ : Val) (rets : List E),
         Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets) →
         VerifySub.VerifySubPre L.read ((fn% «verify_sub»).params.map σ) →
-          rets = [] ∧ VerifySubOut bytecode L.read ((fn% «verify_sub»).params.map σ) (piOf L.read σ
-              V)
+          rets = [] ∧ VerifySubOut bytecode L.read ((fn% «verify_sub»).params.map σ)
+            (piOf L.read σ V)
+
+/-- Child `c`'s `verify_sub` valuation, off the frame map. -/
+noncomputable def kidFrame (rd : Reader) (σ : Val) (V : FrameMap) (c : ℕ) : Val :=
+  V fn_idx% «verify_sub» (subArgs rd σ c) []
+
+/-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
+body under its precondition has holds at each child's frame of a run of `main`'s body. -/
+theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop} {sigOf : Val → LeanXmss.Signature}
+    (hx : Sig.verify_lean_xmss_sound_Spec sigOf)
+    (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (C : CallRel) (V : FrameMap),
+      UnfoldsV L.read C V → CallRel.Le C (coreProgram.Rel L.read) → ∀ (σ : Val) (rets : List E),
+        Stmt.HoldsList C L.read σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets) →
+        VerifySub.VerifySubPre L.read ((fn% «verify_sub»).params.map σ) → Q L.read σ V)
+    (rd : Reader) (hm : MemOk rd) (C : CallRel) (V : FrameMap) (hV : UnfoldsV rd C V)
+    (hle : CallRel.Le C (coreProgram.Rel rd)) (σ : Val)
+    (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = [])) {c : ℕ}
+    (hc : c < nKids σ) : Q rd (kidFrame rd σ V c) V := by
+  obtain ⟨hcall, hexp, hwin, hsplit⟩ := kids_called hm (unfolds_of_V hV) hle (fun args h ↦ by
+    obtain ⟨hp, hbx⟩ := body_ofV hV find_loop2 h
+    exact ⟨_, loop2Out_of_body hx hp hbx⟩) hb hc
+  obtain ⟨κ, -, hκ, L, rfl⟩ := id hm
+  obtain ⟨hp, hbv⟩ := body_ofV hV find_verify_sub hcall
+  exact hq L hκ C V hV hle _ _ hbv (by unfold kidFrame; rw [hp]; exact ⟨hexp, hwin, hsplit⟩)
 
 /-- **`main` is sound, its witness decoded from the frame map**, the leanXMSS reader `sigOf`,
 given the segment's statement and `verify_sub`'s with its proof named. -/

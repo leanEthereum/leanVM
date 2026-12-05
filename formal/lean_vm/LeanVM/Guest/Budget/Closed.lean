@@ -20,8 +20,8 @@ open LeanVM.Guest.B1.VerifySub (vsBoundAt vkBound)
 @[expose] public section
 
 /-- **The aggregation guest is complete within the deployed budget**: for
-every iv, statement and witness with `NodeRelation`, within the deployed limits, the caps
-agreeing, and the node's committed size at the budget
+every iv, statement and witness with `NodeRelation`, within the deployed limits, the
+children's openings agreeing, and the node's committed size at the budget
 at most `2^30`, there is a valid execution of the guest on the statement's digest within the
 verifier's size cap; each child's `verify_sub` charged `vsBoundAt Count.vsWordsOs vkBound` words
 at its announced stack log and rate, and `vsCnt op` instructions of each opcode `op` there

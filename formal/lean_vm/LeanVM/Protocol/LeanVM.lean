@@ -39,10 +39,8 @@ most `2^30`, the most the verifier admits, the honest prover
 
 * Keccak-256 and Keccak-f[1600] are independent random oracles here, the step of the proof before
   the random-permutation model of the statements.
-* A proof is the Rust verifier's `Proof`: the scalar stream and one full Merkle path per query,
-  with its position, grouped in phases (`Statement/Verifier/Transcript.lean`). Its wire encoding, which
-  prunes the paths, is the statement's `Proof.fromBytes` / `Proof.toBytes`, proved to invert each
-  other in `LeanVM/Wire/`.
+* A proof is bytes, read front to back as `Statement/Verifier/Transcript.lean` gives, its Merkle
+  openings pruned.
 * That `verifier` is the Rust verifier is test evidence: it accepts the Rust prover's proofs,
   and on mutated proofs it gives the Rust verifier's verdict every time
   (`scripts/fuzz-verifier.py`).
@@ -74,7 +72,7 @@ noncomputable def honestProver (prog : LeanIsaProgram) (input : PublicInput) (t 
   Complete.honestProverRom prog input t ρ fuel
 
 /-- The statement's completeness error is the random-oracle theorem's,
-`(13710 + 54825 · (2^27 + 2·fuel + 2)) · (1 - 2^-25)^fuel`. -/
+`(13710 + 54826 · (2^27 + 2·fuel + 2)) · (1 - 2^-25)^fuel`. -/
 theorem completenessError_eq (fuel : ℕ) :
     completenessError fuel = Complete.completenessError fuel :=
   Complete.completenessError_eq fuel

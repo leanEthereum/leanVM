@@ -141,6 +141,21 @@ theorem mem_at_ofList {α : Type} {k : ℕ} {a : α} : ∀ {l : List (ℕ × α)
       rw [natSeq_eq] at ih
       split_ifs <;> simp [ih]
 
+theorem NTab.insK_eq {α : Type} (k : ℕ) (a : α) : ∀ t : NTab α, NTab.insK k a t = NTab.ins k a t
+  | .leaf => rfl
+  | .node k' v l r => by
+    show @Bool.rec (fun _ ↦ NTab α)
+      (@Bool.rec (fun _ ↦ NTab α) (.node k' v l (NTab.insK k a r)) (.node k' v (NTab.insK k a l) r) (Nat.blt k k'))
+      (.node k' (a :: v) l r) (Nat.beq k k') = _
+    rw [NTab.insK_eq k a l, NTab.insK_eq k a r, NTab.ins.eq_2]
+    cases Nat.beq k k' <;> cases Nat.blt k k' <;> rfl
+
+theorem NTab.ofNamedK_eq {α β : Type} (φ : β → α) : ∀ L : List (FnId × β), NTab.ofNamedK φ L = NTab.ofNamed φ L
+  | [] => rfl
+  | c :: L => by
+    show NTab.insK c.1 (φ c.2) (NTab.ofNamedK φ L) = NTab.ins c.1 (φ c.2) (NTab.ofNamed φ L)
+    rw [NTab.ofNamedK_eq φ L, NTab.insK_eq]
+
 /-- **A keyed list's own table holds each entry.** -/
 theorem ofNamed_all {α β : Type} [BEq α] [LawfulBEq α] (φ : β → α) (L : List (FnId × β)) :
     tabIn L (NTab.ofNamed φ L) φ = true := by

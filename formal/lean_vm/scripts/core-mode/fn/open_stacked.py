@@ -9,6 +9,38 @@ def count_arms(g):
     assert sorted(out) == sorted(ns), ns
     return out
 
+
+# counted by its tree's shape (`vscount`): its frame, each call's callee's bound, the largest of each dispatch's
+# arms', `level_queries`' within a ratio of its words (its rule file's `RATIO_WORDS`)
+COUNT_SHAPE = {k: 'V' for k in __import__('fnrules').shapes('open_stacked')}
+
+
+def count_walk(C, k, n):
+    """An arm's instructions at the opcode index `k`, from the `V` counts (`Count.osCntL`): its frame's weight and,
+    for each call statement, the largest of its callees' bounds: `level_queries`' within its ratio of its words, another
+    callee's certificate at the exponents the arm passes it, the largest over them (`vsos.asgs`, `Count.osAsgs`). None
+    for another function."""
+    import re
+    import vscount, vsos
+    m = re.fullmatch(r'open_stacked__L(\d+)', n)
+    if m is None or n not in {vscount.L(a) for a in COUNT_SHAPE}:
+        return None
+    arm = int(m.group(1))
+
+    def kid(f):
+        if f in vscount.ratio_words():
+            return C.weight(k, f)
+        vals = [vsos.stat_at(C.certs[k][f], a) for a in vsos.asgs(arm, f)]
+        assert vals and None not in vals, (n, f, C.certs[k][f])
+        return max(vals)
+    t = C.om[k][n]
+    for st in C.g.fns[C.g.by[n]]['body']:
+        if st[0] in ('call', 'callIf', 'dispatch'):
+            t += max(kid(f) for f in ([st[1]] if st[0] == 'call' else [st[2]] if st[0] == 'callIf' else st[2]))
+        else:
+            assert st[0] in ('atom', 'ret', 'match'), (n, st[0])
+    return t
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

@@ -149,7 +149,7 @@ theorem vs_gen_pow_ne_one {n : ℕ} (h0 : 0 < n) (h : n < 2 ^ 64 - 1) : gen ^ n 
 theorem bytecodeAt_claimed (bytecode : List K) (pt : List E) (v : E) :
     Tables.BytecodeAt (claimedBytecodeValue ⟨pt, v⟩) bytecode pt v := by
   intro s
-  simp [claimedBytecodeValue, Tables.tbRun, VerifierProgram.require, Compile.runWithHash]
+  simp [claimedBytecodeValue, Tables.tbRun, VerifierProgram.require, runTyped]
   rfl
 
 end
@@ -224,6 +224,8 @@ structure VsFront (bytecode : List K) (C : CallRel) (rd : Reader) (σ : Val) : T
   hst30 : (Tables.layoutOf bytecode logMem rowsN).stackLog ≤ 30
   h276 : σ (.n (val% «verify_sub» "gmv")) = gen ^ (Tables.layoutOf bytecode logMem rowsN).stackLog
   h278 : σ (.n (val% «verify_sub» "size_sel")) = gen ^ ((Tables.layoutOf bytecode logMem rowsN).stackLog - 20)
+  htot : σ (.n (val% «verify_sub» "g_total")) =
+    gen ^ Tables.stackTotal (columnKappas logMem 19 (Tables.tableHeightsOf rowsN))
   -- the out-of-domain sample
   z : List E
   v : E
@@ -349,7 +351,7 @@ theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
   obtain ⟨hk255, w268, w271, hb⟩ := vsRootsT_holds hb
   -- the placement
   obtain ⟨hplace, hb⟩ := (holdsList_noRet _ vsPlaceT_noRet _ _).1 hb
-  obtain ⟨⟨hs, -, hds, -, hhs29, -, off, -, h275, hPC, h276, hM30⟩, -⟩ :=
+  obtain ⟨⟨hs, -, hds, -, hhs29, -, off, h274, h275, hPC, h276, hM30⟩, -⟩ :=
     vsPlaceT_known hκ hκ6 L hC (Tables.certify_placement_holds hκ L) hexp (hm30.trans (by norm_num)) hdsL hkb hplace
   obtain ⟨hM22, h278⟩ := vsPlaceT_size hκ hκ6 L hM30 h276 hplace
   -- the out-of-domain sample
@@ -460,6 +462,7 @@ theorem vs_front {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
       hst30 := by rw [hstk]; exact hM30,
       h276 := by rw [hstk]; exact h276,
       h278 := by rw [hstk]; exact h278,
+      htot := h274,
       z := z,
       v := v,
       nn := nn,

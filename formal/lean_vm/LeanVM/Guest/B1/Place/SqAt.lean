@@ -28,8 +28,8 @@ iterations' decoders in order, decoder `t` at `sqDecAt`; from iteration `t` on i
 body at them with every call unconstrained), what `Whir/CSqLoop` proves; `SqAtE.lean` places the loop entered
 at `g^e` with the bound `g^n`, `e < n`, from `decode_query_windows`' placed completeness
 (`QwDecodeAtDE`), on every memory holding the capacity chain at `sqz`, the window table at `tabs`
-and, at `qpos` and `qbp`, what each decoder stores: the positions and the pointers into its
-`wins` run (`qwPtrAt`).
+and, in the records at `queries`, what each decoder stores: the positions and, `qWins` past
+them, the pointers into its `wins` run (`qwPtrAt`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -47,22 +47,19 @@ open LeanVM.Guest.B1.Whir
 def sqDecName (lv : OsLv) : FnId :=
   dqwName lv.depth lv.capDepth
 
-/-- The positions' pointer of an iteration. -/
-def sqP1 (lv : OsLv) : List Stmt × ℕ × ℕ := osMat 3 lv.posOff (33 + osPowLen (128 / lv.depth))
-
-/-- The window pointers' pointer of an iteration. -/
-def sqP2 (lv : OsLv) : List Stmt × ℕ × ℕ := osMat 4 lv.posOff ((sqP1 lv).2.2 + 1)
-
-/-- The decoder call's arguments. -/
-def sqDecArgs (lv : OsLv) : List V := [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqP1 lv).2.2, .n (sqP2 lv).2.2, .n (valf% «level_positions» «_loop0» "tabs")]
+/-- The decoder call's arguments: the squeezed word, the iteration's records, the window table. -/
+def sqDecArgs (lv : OsLv) : List V :=
+  [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqLoopE lv),
+    .n (valf% «level_positions» «_loop0» "tabs")]
 
 /-- The tail call's arguments. -/
 def sqTailArgs (lv : OsLv) : List V :=
-  .n (sqLoopE lv + 4) :: (List.range (6 - 1)).map fun i ↦ .n (i + 1)
+  .n (sqLoopE lv + 1 + 4) :: (List.range (5 - 1)).map fun i ↦ .n (i + 1)
 
 /-- The squeeze loop's body before its final `ret []`. -/
 def sqLoopPre (lv : OsLv) (name : FnId) : List Stmt :=
-  (sqLoopA lv ++ osLoopTailA (sqLoopE lv)) ⧺ [.callIf (.n (sqLoopE lv + 2)) name (sqTailArgs lv)]
+  (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ⧺
+    [.callIf (.n (sqLoopE lv + 1 + 2)) name (sqTailArgs lv)]
 
 theorem sqLoopBody_pre (lv : OsLv) (name : FnId) :
     sqLoopBody lv name = sqLoopPre lv name ⧺ [.ret []] := by
@@ -78,9 +75,6 @@ theorem os_powSteps_straight (x : ℕ) : ∀ ds acc k,
     intro acc k
     cases d <;> simp [osPowSteps, ih, Main.Stmt.straight]
 
-theorem os_mat_straight (b o k : ℕ) : (osMat b o k).1.all Main.Stmt.straight = true := by
-  unfold osMat; split_ifs <;> rfl
-
 theorem sqLoopPre_flat (lv : OsLv) (name : FnId) : (sqLoopPre lv name).all Stmt.flat = true := by
   rw [sqLoopPre, List.all_append, sqLoopA_flat lv]
   rfl
@@ -88,7 +82,7 @@ theorem sqLoopPre_flat (lv : OsLv) (name : FnId) : (sqLoopPre lv name).all Stmt.
 theorem sqLoopPre_straight (lv : OsLv) (name : FnId) :
     (sqLoopPre lv name).all Main.Stmt.straight = true := by
   rw [sqLoopPre, List.all_append]
-  simp [sqLoopA, osKeccak, osLoopTailA, os_powSteps_straight, os_mat_straight, Main.Stmt.straight]
+  simp [sqLoopA, osKeccak, osLoopTailA, os_powSteps_straight, Main.Stmt.straight]
 
 theorem osPowSteps_mem_mul (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ), ∀ s ∈ (osPowSteps x ds acc k).1,
     ∃ d a b, s = osMul d a b
@@ -105,34 +99,15 @@ theorem osPowSteps_mem_mul (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ), ∀ s
     · exact ⟨_, _, _, rfl⟩
     · exact osPowSteps_mem_mul x ds _ _ s hs
 
-theorem osMat_mem (b o k : ℕ) : ∀ s ∈ (osMat b o k).1,
-    (∃ d c, s = osCst d c) ∨ ∃ d a b, s = osMul d a b := by
-  intro s hs
-  unfold osMat at hs
-  split_ifs at hs
-  · simp at hs
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl
-    · exact Or.inl ⟨_, _, rfl⟩
-    · exact Or.inr ⟨_, _, _, rfl⟩
-
 theorem fm_pow_nil {α : Type} (F : Stmt → Option α) (hm : ∀ d a b, F (osMul d a b) = none)
     (x : ℕ) (ds : List Bool) (acc k : ℕ) : (osPowSteps x ds acc k).1.filterMap F = [] :=
   List.filterMap_eq_nil_iff.mpr fun s hs => by
     obtain ⟨d, a, b, rfl⟩ := osPowSteps_mem_mul x ds acc k s hs; exact hm d a b
 
-theorem fm_mat_nil {α : Type} (F : Stmt → Option α) (hm : ∀ d a b, F (osMul d a b) = none)
-    (hc : ∀ d c, F (osCst d c) = none) (b o k : ℕ) : (osMat b o k).1.filterMap F = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs => by
-    rcases osMat_mem b o k s hs with ⟨d, c, rfl⟩ | ⟨d, a, b, rfl⟩
-    · exact hc d c
-    · exact hm d a b
-
 theorem sqLoopPre_allocs (lv : OsLv) (name : FnId) :
     (sqLoopPre lv name).filterMap Main.Stmt.allocSz = [] := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Main.Stmt.allocSz (fun _ _ _ => rfl),
-    fm_mat_nil Main.Stmt.allocSz (fun _ _ _ => rfl) (fun _ _ => rfl),
     List.append_nil]
   rfl
 
@@ -140,19 +115,18 @@ theorem sqLoopPre_addrs (lv : OsLv) (name : FnId) :
     (sqLoopPre lv name).filterMap Main.Stmt.addrS = [] := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Main.Stmt.addrS (fun _ _ _ => rfl),
-    fm_mat_nil Main.Stmt.addrS (fun _ _ _ => rfl) (fun _ _ => rfl),
     List.append_nil]
   rfl
 
 /-- The calls of the squeeze loop's body: the decoder, then the tail. -/
 def sqCallsS (lv : OsLv) (name : FnId) : List (Option V × FnId × List V × List V) :=
-  [(none, sqDecName lv, sqDecArgs lv, []), (some (.n (sqLoopE lv + 2)), name, sqTailArgs lv, [])]
+  [(none, sqDecName lv, sqDecArgs lv, []),
+    (some (.n (sqLoopE lv + 1 + 2)), name, sqTailArgs lv, [])]
 
 theorem sqLoopPre_calls (lv : OsLv) (name : FnId) :
     (sqLoopPre lv name).filterMap Main.Stmt.callS = sqCallsS lv name := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Main.Stmt.callS (fun _ _ _ => rfl),
-    fm_mat_nil Main.Stmt.callS (fun _ _ _ => rfl) (fun _ _ => rfl),
     List.append_nil]
   rfl
 
@@ -161,7 +135,6 @@ theorem sqLoopPre_loadsEq (lv : OsLv) (name : FnId) :
       (List.range 10).map fun i => ((.n (valf% «level_positions» «_loop0» "row") : V), i) := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Stmt.loadS (fun _ _ _ => rfl),
-    fm_mat_nil Stmt.loadS (fun _ _ _ => rfl) (fun _ _ => rfl),
     List.append_nil]
   rfl
 
@@ -176,20 +149,18 @@ theorem sqLoopPre_loads (lv : OsLv) (name : FnId) :
 
 /-- **One iteration's honest values** at `x = X`, on a memory holding its row's capacity `cap`
 and the next row its squeeze's: the loop's body before its tail call holds with every call
-unconstrained, the row at `sqz·X^5`, the decoder at the squeeze's word and the positions' and
-window pointers' slots `g^po·X^(128/d)` on, the guard `X·g + N`, the tail at `X·g`. -/
+unconstrained, the row at `sqz·X^5`, the decoder at the squeeze's word and the records
+`queries·X^(128/d)`, the guard `X·g + N`, the tail at `X·g`. -/
 def SqIterC (lv : OsLv) : Prop :=
-  ∀ (rd : Reader) (X N sqz qpos qbp tabs : E) (cap : List E), cap.length = 5 →
+  ∀ (rd : Reader) (X N sqz queries tabs : E) (cap : List E), cap.length = 5 →
     (∀ i < 5, LoadHolds rd (sqz * X ^ 5) i (cap.getD i 0)) →
     (∀ i < 5, LoadHolds rd (sqz * X ^ 5) (5 + i) ((⟨cap, []⟩ : Fs).squeeze.2.cap.getD i 0)) →
-    ∃ σ : Val, (osParams 6).map σ = [X, N, sqz, qpos, qbp, tabs] ∧
-      AllOk (fun _ _ _ ↦ True) rd σ (sqLoopA lv ++ osLoopTailA (sqLoopE lv)) ∧
+    ∃ σ : Val, (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧
+      AllOk (fun _ _ _ ↦ True) rd σ (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ∧
       σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ^ 5 ∧
-      (sqDecArgs lv).map σ = [(⟨cap, []⟩ : Fs).squeeze.1,
-        qpos * gen ^ lv.posOff * X ^ (128 / lv.depth), qbp * gen ^ lv.posOff * X ^ (128 / lv.depth),
-        tabs] ∧
-      σ (.n (sqLoopE lv + 2)) = X * gen + N ∧
-      (sqTailArgs lv).map σ = [X * gen, N, sqz, qpos, qbp, tabs]
+      (sqDecArgs lv).map σ = [(⟨cap, []⟩ : Fs).squeeze.1, queries * X ^ (128 / lv.depth), tabs] ∧
+      σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
+      (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs]
 
 /-! ## The loop -/
 

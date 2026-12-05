@@ -70,7 +70,7 @@ def busChallenges (depth : ℕ) : VerifierProgram (List E × E) :=
 /-- **The deferring verifier's program, regrouped.** -/
 def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : VerifierProgram Bool :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
-  (commitStack ls.1.stackLog ls.2).bind fun _ ↦
+  (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
   (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
   (busChallenges (busDepth ls.1)).bind fun wb ↦

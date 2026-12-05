@@ -29,7 +29,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- **Every inline `grind_check` holding at `σ` passes its proof of work.** -/
 def GcOk (C : CallRel) (rd : Reader) (σ : Val) : Prop :=
@@ -85,10 +85,10 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
     {b p cb co claim i : ℕ} {cap : List ℕ} {f0 f1 f2 f3 f4 : E}
     (hcap : cap.map (fun j ↦ σ (.n j)) = [f0, f1, f2, f3, f4])
     (hp : σ (.n (p + 1)) = 0 ∧ σ (.n (p + 2)) = 0 ∧ σ (.n (p + 3)) = 0 ∧ σ (.n (p + 4)) = 0)
-    (hok : AllOk C rd σ (osRoundCore b p cb co claim i cap)) :
+    (hok : AllOk C rd σ (osRoundCore c b p cb co claim i cap)) :
     MeaningOpeningRound rd
       [f0, f1, f2, f3, f4, σ (.n cb) * gen ^ co, σ (.n claim), σ (.n osTabs),
-        σ (.n osFch) * gen ^ i, σ (.n osCoefs) * gen ^ (2 * i)]
+        σ (.n (osFch c)) * gen ^ i, σ (.n (osCoefs c)) * gen ^ (2 * i)]
       ((List.range 5).map (fun j ↦ σ (.n (osRoundC b + 8 + j))) ++
         [σ (.n cb) * gen ^ co * gen ^ 5, σ (.n (osRoundD b + 9))]) := by
   obtain ⟨p1, p2, p3, p4⟩ := hp

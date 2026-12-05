@@ -66,7 +66,7 @@ theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
         (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
       1100 * (CostMachine.encode prog).length +
         1000 * ((permutationQueries T).flatMap CostMachine.encode).length +
-        1800 * (CostMachine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
+        600 * (CostMachine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
   have hr := readExtractorInput_price_le prog input T π hA
   rw [extractorFlatDC.price_eq, LeanVM.Ram.Lang.Flat.readExtractorInput_encode]
   dsimp only

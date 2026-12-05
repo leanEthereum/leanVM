@@ -14,7 +14,8 @@ from index `i` on, by recursion on `n - i`; no type class.
 
 * `flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
   limbs, the steps;
-* `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the witness.
+* `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the
+  witness.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
@@ -124,25 +125,6 @@ theorem flatEs_eq (l : List E) (tail : List ℕ) :
     l.length :: flatEs l tail = encode l ++ tail :=
   listLoop_eq flatEs flatE flatE_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-- Words of `K`, then `tail`. -/
-def flatKs : List K → List ℕ → List ℕ
-  | [], tail => tail
-  | x :: xs, tail => x.lane.toNat :: flatKs xs tail
-
-theorem flatKs_eq (l : List K) (tail : List ℕ) :
-    l.length :: flatKs l tail = encode l ++ tail :=
-  listLoop_eq flatKs (fun x t ↦ x.lane.toNat :: t) (fun _ _ ↦ rfl)
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- Keccak digests, then `tail`. -/
-def flatDigests : List Digest256 → List ℕ → List ℕ
-  | [], tail => tail
-  | d :: ds, tail => flatDigest d (flatDigests ds tail)
-
-theorem flatDigests_eq (l : List Digest256) (tail : List ℕ) :
-    l.length :: flatDigests l tail = encode l ++ tail :=
-  listLoop_eq flatDigests flatDigest flatDigest_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
 /-- Pairs of words, then `tail`. -/
 def flatEPairs : List (E × E) → List ℕ → List ℕ
   | [], tail => tail
@@ -224,43 +206,22 @@ theorem flatStatement_eq (s : NodeStatement) (tail : List ℕ) :
 
 /-! ## Proofs -/
 
-/-- A Merkle opening: its leaf's position, its leaf, its path. -/
-def flatOpening (o : Opening) (tail : List ℕ) : List ℕ :=
-  o.leafIndex :: o.leaf.length :: flatKs o.leaf (o.path.length :: flatDigests o.path tail)
-
-theorem flatOpening_eq (o : Opening) (tail : List ℕ) :
-    flatOpening o tail = encode o ++ tail := by
-  rw [flatOpening, flatDigests_eq, flatKs_eq]
-  show _ = (([o.leafIndex] ++ encode o.leaf) ++ encode o.path) ++ tail
-  simp only [List.append_assoc, List.cons_append, List.nil_append]
-
-/-- Openings, then `tail`. -/
-def flatOpenings : List Opening → List ℕ → List ℕ
+/-- Bytes, then `tail`. -/
+def flatBytes : List UInt8 → List ℕ → List ℕ
   | [], tail => tail
-  | o :: os, tail => flatOpening o (flatOpenings os tail)
+  | b :: bs, tail => b.toNat :: flatBytes bs tail
 
-theorem flatOpenings_eq (l : List Opening) (tail : List ℕ) :
-    l.length :: flatOpenings l tail = encode l ++ tail :=
-  listLoop_eq flatOpenings flatOpening flatOpening_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- Phases of openings, then `tail`. -/
-def flatPhases : List (List Opening) → List ℕ → List ℕ
-  | [], tail => tail
-  | p :: ps, tail => p.length :: flatOpenings p (flatPhases ps tail)
-
-theorem flatPhases_eq (l : List (List Opening)) (tail : List ℕ) :
-    l.length :: flatPhases l tail = encode l ++ tail :=
-  listLoop_eq flatPhases (fun p t ↦ p.length :: flatOpenings p t) flatOpenings_eq
+theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
+    l.length :: flatBytes l tail = encode l ++ tail :=
+  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-- A proof: its stream, its openings. -/
+/-- A proof: its length, its bytes. -/
 def flatProof (π : Proof) (tail : List ℕ) : List ℕ :=
-  π.stream.length :: flatEs π.stream (π.openings.length :: flatPhases π.openings tail)
+  π.length :: flatBytes π tail
 
-theorem flatProof_eq (π : Proof) (tail : List ℕ) : flatProof π tail = encode π ++ tail := by
-  rw [flatProof, flatPhases_eq, flatEs_eq]
-  show _ = (encode π.stream ++ encode π.openings) ++ tail
-  rw [List.append_assoc]
+theorem flatProof_eq (π : Proof) (tail : List ℕ) : flatProof π tail = encode π ++ tail :=
+  flatBytes_eq π tail
 
 /-- A child: its statement, its proof's claim, its proof. -/
 def flatChild (c : Child) (tail : List ℕ) : List ℕ :=
@@ -419,9 +380,8 @@ def flatDecoding (d : Decoding) : List ℕ :=
   flatDigest d.iv (flatStatement d.statement (flatWitness d.witness []))
 
 theorem flatDecoding_eq (d : Decoding) : flatDecoding d = encode d := by
-  rw [flatDecoding, flatWitness_eq, flatStatement_eq, flatDigest_eq, List.append_nil]
-  show _ = encode d.iv ++ encode d.statement ++ encode d.witness
-  simp only [List.append_assoc]
+  rw [flatDecoding, flatWitness_eq, flatStatement_eq, flatDigest_eq, List.append_nil,
+    encode_decoding]
 
 end
 

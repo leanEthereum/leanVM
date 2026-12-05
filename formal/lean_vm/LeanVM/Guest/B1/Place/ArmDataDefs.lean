@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmCalls
+public import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.RateCfg
@@ -20,7 +21,7 @@ import LeanVM.Guest.StmtsAppend
 `BodyOk c`: every call statement of the body names a callee of `osKindOf`, every dispatch is on
 the rate's selector over four names, and the body takes no frame address. `LvFacts c l`: level
 `l`'s helpers are entries of their tables (`level_positions` with its loop `lpLoopA c l`), its
-positions' slice sits at its offset (`posOff`) and holds its queries, its `opening_queries` shape matches its row, and its words fit
+queries' cells sit at its offset (`posOff`) and hold its queries, its `opening_queries` shape matches its row, and its words fit
 their buffers. `armBody_ok`, `armLv_ok`: both at every arm `m < 11` and rate `ri < 4`, by the
 kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate), in modules of their
 own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmKids`).
@@ -64,19 +65,19 @@ theorem bodyOkS_call {s : Stmt} (h : bodyOkS s = true) {x : Option V × FnId × 
     exact h
   | _ => simp [Main.Stmt.callS] at hx
 
-/-- A call into a specialization of `level_residual` or `level_residual_slow` (the finish's, named by `lrTable`
-and `lrsTable`). -/
+/-- A call the lift places apart: into a specialization of `level_residual` or `level_residual_slow` (the
+finish's, named by `lrTable` and `lrsTable`), or of `assert_small_g_power` (the head's). -/
 def isLrCall : Stmt → Bool
-  | .call f _ _ => lrTable.any (·.1 == f) || lrsTable.any (·.1 == f)
+  | .call f _ _ => lrTable.any (·.1 == f) || lrsTable.any (·.1 == f) || f == fn_idx% «assert_small_g_power»
   | _ => false
 
-/-- The body before the finish: the head, the levels, the closing rounds. -/
+/-- The body between the head and the finish: the levels, the closing rounds. -/
 def osBodyPre (c : OsCfg) : List Stmt :=
-  (osHead c).1 ⧺ (osLevels c 0 c.levels (osHead c).2).1 ⧺ osTlA c
+  (osLevels c 0 c.levels (osHead c).2).1 ⧺ osTlA c
 
 /-- **The body's decided facts**: every statement placed (a call into `level_residual` or `level_residual_slow`
-aside, which only the finish makes), the body before the finish placed, `fold_final_msg` named, no frame
-address, the final level a level. -/
+aside, which only the finish makes, and the head's of `assert_small_g_power`), the levels and the closing rounds
+placed, `fold_final_msg` named, no frame address, the final level a level. -/
 def BodyOk (c : OsCfg) : Prop :=
   (osBodyA c).all (fun s ↦ bodyOkS s || isLrCall s) = true ∧ (osBodyPre c).all bodyOkS = true ∧
     (osKindOf (foldFinalMsgName c.yrLog)).isSome = true ∧
@@ -111,11 +112,8 @@ def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (128 / (osLvA c l).depth) ∧
   0 < 128 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
   (oqSA c l).pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  ((oqSA c l).final = 1 ↔ l = c.yrLevel) ∧
   2 * (osLvA c l).foldsOff + 2 * (oqSA c l).folds ≤ 2 * c.nFolds ∧
-  (l = c.yrLevel → (oqSA c l).nHs ≤ c.yrLen + (osLvA c l).folds) ∧
-  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride ∧
-  oqQA c l = (osLvA c l).queries
+  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride
 
 /-- `LvFacts` by numbers, at the `opening_queries` shape `S`: `LvFacts c l` is it at the shape of
 level `l`'s name (`lvFacts_iff`: the tables' names are their numbers, `Whir/TableKeys`), which
@@ -132,15 +130,12 @@ def LvFactsS (S : OqShape) (c : OsCfg) (l : ℕ) : Prop :=
   (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (128 / lv.depth)).sum ∧
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (128 / (osLvA c l).depth) ∧
   0 < 128 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
-  S.oq.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  (S.oq.final = 1 ↔ l = c.yrLevel) ∧
-  2 * (osLvA c l).foldsOff + 2 * S.oq.folds ≤ 2 * c.nFolds ∧
-  (l = c.yrLevel → S.oq.nHs ≤ c.yrLen + (osLvA c l).folds) ∧
-  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride ∧
-  oqCount (lqOdd (osLvA c l).queries (lvBase l)) S.oq.base (oqNA c l) = (osLvA c l).queries
+  S.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
+  2 * (osLvA c l).foldsOff + 2 * S.folds ≤ 2 * c.nFolds ∧
+  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride
 
 theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
-    LvFacts c l ↔ LvFactsS (oqShapeOf (osOqName c l (osLvA c l))) c l := by
+    LvFacts c l ↔ LvFactsS (oqShapeOf (osOqName l (osLvA c l))) c l := by
   unfold LvFacts LvFactsS
   rw [lp_mem, lq_mem, lr_mem]
   exact Iff.rfl
@@ -151,13 +146,13 @@ instance (S : OqShape) (c : OsCfg) (l : ℕ) : Decidable (LvFactsS S c l) := by
   unfold LvFactsS; infer_instance
 
 instance (c : OsCfg) (l : ℕ) : Decidable (LvFacts c l) :=
-  decidable_of_iff (LvFactsS (oqShapeK (osOqKey c l (osLvA c l))) c l) <| by
+  decidable_of_iff (LvFactsS (oqShapeK (osOqKey l (osLvA c l))) c l) <| by
     rw [lvFacts_iff, oqShapeOf_osOqName]
 
 theorem osBodyPre_wl (c : OsCfg) (L : List OsLv) :
     osBodyPre (c.withLevels L) = osBodyPre (c.withLevels (L.map OsLv.rf)) := by
   simp only [osBodyPre, osTlA, osHead, osTail, osLevels_wl, List.length_map, getD_rf, OsLv.rf_folds,
-    List.map_map]
+    List.map_map, osPadV, osB_wl]
   simp only [Function.comp_def, OsLv.rf_rf]
 
 theorem osBodyPre_rate (m ri : ℕ) : osBodyPre (osCfgR m ri) = osBodyPre (osCfg m) := by

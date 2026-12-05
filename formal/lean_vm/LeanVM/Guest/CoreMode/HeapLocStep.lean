@@ -557,7 +557,7 @@ cell (kind 30, `hv = 1`), a cell of a run extended by the point after it (kind 3
 the points before it (kind 31, their witnesses next), or a cell of a run witnessed next (kind 3, `hv = 2`). -/
 theorem witAt_cases {g : G} {fs : List Fr} {x cw : ℕ} {nx e : Ex} (h : witAt g fs x cw nx = some e) :
     (witOne g fs x cw = true ∧ e = nx) ∨
-      (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathG g fs) x = some l ∧ e = cellsEx l nx) ∨
+      (x % 32 = 18 ∧ fld x 25 18446744073709551616 = cw ∧ ∃ l, permJ g (pathY g fs x) x = some l ∧ e = cellsEx l nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 ≠ 1 ∧
         e = .mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx) ∨
       (x % 32 = 30 ∧ fld x 25 18446744073709551616 = cw ∧ fld x 301 16 = 1 ∧ e = nx) ∨

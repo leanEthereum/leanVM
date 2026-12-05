@@ -123,8 +123,9 @@ prover `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR openi
 (`Whir.Complete.Opening`, its completeness `Whir.Complete.openingComplete`).
 
 * `runI_leanVmProgram`: from a stack satisfying `M3Honest` of the leanISA instance (`M3Holds`,
-  and every padding row holds its table's public padding row) at admissible sizes, for a valid
-  rate, the honest strategy wins every interactive run with well-shaped words.
+  and every padding row holds its table's public padding row) and zero past its blocks
+  (`ZeroPastBlocks`), at admissible sizes, for a valid rate, the honest strategy wins every
+  interactive run, the run shaped (`shapedI`).
 * `leanVm_complete`: from a witness `w` satisfying leanISA's constraint system (`SatisfiedBy`) at
   admissible sizes, through the adaptor's completeness (`m3Honest_stackOf`).
 * `exists_prove_verifyWith`: for every hash function `H` and permutation `F` the compiled honest
@@ -174,25 +175,25 @@ noncomputable def leanVmProver (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   honestStrategy prog s ρ q (leanVmPhases prog s q)
 
 /-- **Interactive perfect completeness from the relation.** For sizes admissible for the program,
-a valid rate and a stack satisfying `M3Honest` of the leanISA instance on the input, the honest
-strategy makes the verifier program accept against every challenge function, committing
-well-shaped words. -/
+a valid rate and a stack satisfying `M3Honest` of the leanISA instance on the input and zero past
+its blocks, the honest strategy makes the verifier program accept against every challenge
+function, its run shaped. -/
 theorem runI_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Honest (inst prog s) input q) (chal : List Ev → E) :
+    (hq : M3Honest (inst prog s) input q) (hz : ZeroPastBlocks prog s q) (chal : List Ev → E) :
     runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (leanVmProver
         prog s ρ q)
         chal = some true ∧
       shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (leanVmProver
           prog s ρ q)
         chal :=
-  runI_leanVmProgram_of hs hρ hq.1 _ (leanVmPhases_honest hs hq) chal
+  runI_leanVmProgram_of hs hρ hq.1 hz _ (leanVmPhases_honest hs hq) chal
 
 /-- **Perfect completeness of the leanVM verifier, interactively.** A witness satisfying
 leanISA's constraint system on the input, at admissible sizes, gives, for every valid rate, a
 strategy that makes the verifier program on the program's bytecode and the input's digest
-accept against every challenge function, with well-shaped words. -/
+accept against every challenge function, its run shaped. -/
 theorem leanVm_complete {prog : LeanIsaProgram} {input : PublicInput}
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {s : Sizes} {ρ : ℕ}
     (h : SatisfiedBy prog input w) (hsz : Sizes.ofWitness w = some s) (hs : s.Admissible prog)
@@ -201,7 +202,7 @@ theorem leanVm_complete {prog : LeanIsaProgram} {input : PublicInput}
       runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal =
           some true ∧
         shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S chal :=
-  ⟨_, runI_leanVmProgram hs hρ (m3Honest_stackOf h hsz)⟩
+  ⟨_, runI_leanVmProgram hs hρ (m3Honest_stackOf h hsz) (zeroPastBlocks_stackOf w)⟩
 
 /-- **Perfect completeness of the compiled leanVM verifier.** A witness satisfying leanISA's
 constraint system at admissible sizes and a valid rate give, for every hash function `H` and

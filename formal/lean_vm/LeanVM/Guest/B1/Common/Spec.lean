@@ -230,8 +230,11 @@ def squeezePointFromS : SpecTab := spec% «squeeze_point_from»
 /-- `decode_query_windows__L{d}_L{cd}`. -/
 def decodeQueryWindowsS : SpecTab := spec% «decode_query_windows»
 
-/-- `opening_queries__L…`. -/
+/-- `opening_queries__L{base}_L{folds}_L{leaf}_L{pd}`. -/
 def openingQueriesS : SpecTab := spec% «opening_queries»
+
+/-- `final_folds__L{mu}_L{nhs}_L{hbits}`. -/
+def finalFoldsS : SpecTab := spec% «final_folds»
 
 /-- `level_positions__L{depth}_L{capDepth}`. -/
 def levelPositionsS : SpecTab := spec% «level_positions»
@@ -291,9 +294,15 @@ namespace Whir
 /-- `decode_query_windows__L{d}_L{cd}`. -/
 def dqwName (d cd : ℕ) : FnId := specId decodeQueryWindowsS [d, cd]
 
-/-- `opening_queries`' specialization. -/
-def oqName (base folds leaf pd mu nhs hbits fin : ℕ) : FnId :=
-  specId openingQueriesS [base, folds, leaf, pd, mu, mu * (mu + 1) / 2, nhs, hbits, fin]
+/-- `opening_queries`' specialization: a level's base (`1` at level 0), folds, leaf cells and path
+depth below the cap. -/
+def oqName (base folds leaf pd : ℕ) : FnId := specId openingQueriesS [base, folds, leaf, pd]
+
+/-- `level_repeats`. -/
+def levelRepeatsName : FnId := fn_idx% «level_repeats»
+
+/-- `final_folds`' specialization: the final level's message log, lane length and index bits. -/
+def finalFoldsName (mu nhs hbits : ℕ) : FnId := specId finalFoldsS [mu, nhs, hbits]
 
 end
 end Whir

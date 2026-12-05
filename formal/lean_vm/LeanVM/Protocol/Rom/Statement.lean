@@ -118,7 +118,7 @@ def CompletenessRom : Prop :=
     ValidExecution prog input t →
     t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 → fuel ≤ 2 ^ 64 →
     Pr{let z ← experiment
-        ((fun proof ↦ ((prog, input), proof.getD ⟨[], []⟩)) <$> prover prog input t ρ fuel)}[
+        ((fun proof ↦ ((prog, input), proof.getD [])) <$> prover prog input t ρ fuel)}[
       z.rejected] ≤ completenessError fuel
 
 end

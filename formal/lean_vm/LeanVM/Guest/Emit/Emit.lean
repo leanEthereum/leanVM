@@ -52,7 +52,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   be entered by the very next statement.
   Every `match` (and `dispatch`) first tests its selector's bound (`selOk`: the precondition's, a
   dominating range check the site's `sel` names, a known bound on the memory it was loaded from,
-  `selMem`, or one the scope gives, `bndOf`; a `match` a chain enters, `selBase` alone).
+  `selMem`, or one the scope gives, `bndOf`; a `match` a chain enters, `selChain`: the first three,
+  the memory's bound known at the last instruction before it).
   Every call, conditional call, loop tail and dispatch arm tests its callee's precondition on its
   arguments (`semCallOk`): its bounds, filed or the function's own (`preCallOk`), and its tagged
   tuples, known at its offset, from the certificate's and the passed cuts' tuples (`semsAt`), a pair
@@ -364,9 +365,15 @@ def boundLe : Option ℕ → ℕ → Bool
 
 /-- **The selector-bound test** of a `match` or a dispatch on cell `xc` into `n` arms at offset
 `pc` (`Emit/SelOk.lean`): `selBase`, or a known bound on the memory it was loaded from
-(`selMem`), or a bound the scope gives (`bndOf`). A `match` a chain enters tests `selBase` alone. -/
+(`selMem`), or a bound the scope gives (`bndOf`). A `match` a chain enters tests `selChain`. -/
 noncomputable def selOk (X : Ctx) (sc : Scope) (pc xc n : ℕ) (w : List ℕ) : Bool :=
   selBase X sc xc n w || selMem X sc pc xc n || boundLe (bndOf X sc pc bndFuel xc) n
+
+/-- **The selector-bound test of a `match` a chain enters** at offset `pc`: `selBase`, or a known
+bound on the memory the selector was loaded from (`selMem`) at the last instruction before the
+`match`, which emits none above its arms. -/
+noncomputable def selChain (X : Ctx) (sc : Scope) (pc xc n : ℕ) (w : List ℕ) : Bool :=
+  selBase X sc xc n w || selMem X sc (Nat.pred pc) xc n
 
 /-- The tagged tuples the callee `f` assumes of its frame (`Sig.sem`), from the context. -/
 def semOf (X : Ctx) (f : FnId) : List (ℕ × List ℕ) := ((X.csem.find? fun p ↦ p.1 == f).map (·.2)).getD []
@@ -827,7 +834,7 @@ noncomputable def emitS (X : Ctx) (loc : Trie ℕ) (fs np : ℕ) : Core.Stmt →
               (match st1.chain with
                 | [jn, fp, one, tJ, xc, nf] =>
                     some (jn, fp, one, tJ,
-                      need (selBase X st1.sc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
+                      need (selChain X st1.sc st1.pc xc arms.length s.sel) 46 (need s.pre.isEmpty 47
                         (need (Nat.beq (cellOf loc x) xc && Nat.beq s.tbl nf) 43 { st1 with chain := [] })))
                 | _ => none)
             else

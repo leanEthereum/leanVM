@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Whir.CCalls
 
 * `omRets cap ms nonce cur n`: what `opening_message` returns on the capacity `cap`, the words
   `ms`, the nonce and the cursor (its meaning's formula).
-* `OsStep σ σ' st st'`: a block's state moved on: its invariants, its next free value, the
+* `OsStep c σ σ' st st'`: a block's state moved on: its invariants, its next free value, the
   agreement below the old one.
 * `osFinalMsg_complete`: the final level's message at its values and its call's.
 * `osCommit_complete`: a non-final level's message, out-of-domain points and values and query
@@ -30,7 +30,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- `opening_message`'s returns. -/
 def omRets (cap ms : List E) (nonce : Option E) (cur : E) (n : ℕ) : List E :=
@@ -42,8 +42,8 @@ theorem omRets_length (cap ms : List E) (nonce : Option E) (cur : E) (n : ℕ) :
   simp [omRets, capOf]
 
 /-- **A block's state moved on.** -/
-structure OsStep (σ σ' : Val) (st st' : OsSt) : Prop where
-  ok : st'.Ok σ'
+structure OsStep (c : OsCfg) (σ σ' : Val) (st st' : OsSt) : Prop where
+  ok : st'.Ok c σ'
   le : st.k ≤ st'.k
   agree : AgreeBelow st.k σ σ'
 
@@ -55,20 +55,20 @@ theorem osCurS_blkA {st : OsSt} (σ : Val) (hb : st.cb < st.k) (hco : st.co < u1
 
 /-- **The final level's message, honestly**: `opening_message` with a nonce, its
 returns `omRets` on the carried capacity, the lane `ms` and the nonce `nn`. -/
-theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ)
+theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ)
     (ms : List E) (nn : E)
     (hC : ∀ C rd, HM M H C rd → C (omName (c.yrLen + lv.folds, 1))
-      (st.fsv σ ++ [st.cur σ, σ (.n osFmsg)])
+      (st.fsv σ ++ [st.cur σ, σ (.n (osFmsg c))])
       (omRets (st.fsv σ) ms (some nn) (st.cur σ) (c.yrLen + lv.folds + 1))) :
     BlkA M H σ st.k (osFinalMsg c lv st).2.k (osFinalMsg c lv st).1 (fun σ' ↦
-      OsStep σ σ' st (osFinalMsg c lv st).2 ∧
+      OsStep c σ σ' st (osFinalMsg c lv st).2 ∧
       (osFinalMsg c lv st).2.F σ' = ⟨capOf (omState (st.fsv σ) ms (some nn)), []⟩ ∧
       σ' (.n (osFinalMsg c lv st).2.word0) = cellsOfState (omState (st.fsv σ) ms (some nn)) false 0 ∧
       σ' (.n (osFinalMsg c lv st).2.pow0) = cellsOfState (omState (st.fsv σ) ms (some nn)) false 1 ∧
       (osFinalMsg c lv st).2.cur σ' = st.cur σ * gen ^ (c.yrLen + lv.folds + 1) ∧
       (osFinalMsg c lv st).2.claim = st.claim ∧ (osFinalMsg c lv st).2.pad = st.pad ∧
-      cvOf (osFinalMsg c lv st).1 σ' = [st.fsv σ ++ [st.cur σ, σ (.n osFmsg)] ++
+      cvOf (osFinalMsg c lv st).1 σ' = [st.fsv σ ++ [st.cur σ, σ (.n (osFmsg c))] ++
         omRets (st.fsv σ) ms (some nn) (st.cur σ) (c.yrLen + lv.folds + 1)]) := by
   set cu := osCurS st with hcu
   set r := cu.2.2.k with hr
@@ -78,21 +78,21 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
   have hA := osCurS_blkA (M := M) (H := H) σ hsf.below.cb hsf.co
   have hall := BlkA.seq k1 (show r ≤ r + 8 by omega) hA (B := [.call
       (omName (c.yrLen + lv.folds, 1))
-      ((st.fs ++ [cu.2.1, osFmsg]).map V.n) (osRun r 8)])
+      ((st.fs ++ [cu.2.1, (osFmsg c)]).map V.n) (osRun r 8)])
     (OutB := fun σ' ↦ ∀ j < 8, σ' (.n (r + j)) = rets.getD j 0) fun σ1 ha1 ho1 ↦ by
     refine call_blk rets (omRets_length _ _ _ _ _) (fun i hi ↦ ?_) fun C rd hH ↦ ?_
     · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hi
       rcases hi with hi | rfl | rfl
       · have := hsf.below.fs i hi; omega
       · exact pcu
-      · have := hsf.k; show 12 < r; omega
+      · have := hsf.k; show osB c + 12 < r; omega
     · have e := ho1 C rd hH
-      have hargs : (st.fs ++ [cu.2.1, osFmsg]).map (fun i ↦ σ1 (.n i)) =
-          st.fsv σ ++ [st.cur σ, σ (.n osFmsg)] := by
+      have hargs : (st.fs ++ [cu.2.1, (osFmsg c)]).map (fun i ↦ σ1 (.n i)) =
+          st.fsv σ ++ [st.cur σ, σ (.n (osFmsg c))] := by
         simp only [List.map_append, List.map_cons, List.map_nil, OsSt.fsv]
         congr 1
         · exact List.map_congr_left fun f hf ↦ ha1 f (hsf.below.fs f hf)
-        · rw [e, ha1 osFmsg (by have := hsf.k; show 12 < st.k; omega)]; rfl
+        · rw [e, ha1 (osFmsg c) (by have := hsf.k; show osB c + 12 < st.k; omega)]; rfl
       rw [hargs]
       exact hC C rd hH
   refine BlkA.congr (BlkA.monoH hall.agree fun C rd hH σ' ha ⟨⟨ecu, hret⟩, hag⟩ ↦ ?_) rfl
@@ -124,8 +124,8 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
   · show cvOf (cu.1 ++ _) σ' = _
     rw [cvOf_append, cvOf_of_calls (osCurS_calls st), cvOf_call, List.map_append, osRun_vals (omRets_length _ _ _ _ _) e0]
     simp only [List.map_nil, List.nil_append, List.map_append, List.map_cons, List.map_map]
-    rw [ecu, ha osFmsg (by have := hsf.k; show 12 < st.k; omega)]
-    exact congrArg (fun x ↦ [x ++ [OsSt.cur σ st, σ (.n osFmsg)] ++ rets]) (List.map_congr_left fun f hf ↦ ha f (hsf.below.fs f hf))
+    rw [ecu, ha (osFmsg c) (by have := hsf.k; show osB c + 12 < st.k; omega)]
+    exact congrArg (fun x ↦ [x ++ [OsSt.cur σ st, σ (.n (osFmsg c))] ++ rets]) (List.map_congr_left fun f hf ↦ ha f (hsf.below.fs f hf))
 
 /-- The zero run's values. -/
 def padVals : List E := [word 1 0, word 0 0, word 0 0, word 0 0, word 0 0]

@@ -341,7 +341,7 @@ theorem chainB (hfs : ∀ f, 1 ≤ fs f) : ∀ (n : ℕ) {f : FnId} {σ : Val} {
     obtain ⟨p0, prest, c, i', es1, hps, -, hes, hi, hc⟩ := Res.loop_path hs hw hh
     subst hes
     rw [Res.loop_calls] at hk
-    have hname : fn.id = f := fn_name_of_find hf
+    have hname : fn.id = f := Program.id_of_find? hf
     have htk : fs f + Tree.totalKids fs kids + bufs.sum = (Memory.Tree.node f σ bufs kids).total fs :=
       (total_node f σ bufs kids).symm
     have h1 := hfs f

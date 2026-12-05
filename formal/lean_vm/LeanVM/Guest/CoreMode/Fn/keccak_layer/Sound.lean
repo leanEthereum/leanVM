@@ -39,7 +39,7 @@ theorem layCur_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
     · exact ⟨1, by decide, h1, (Option.some.inj hv).symm⟩
   obtain ⟨first, hfi, hname, rfl⟩ := hn
-  have hf' : f = B1.VerifySub.layerName first := by rw [← find_name' hf, hname]
+  have hf' : f = B1.VerifySub.layerName first := by rw [← Program.id_of_find? hf, hname]
   subst hf'
   obtain ⟨fL, hfL, hbL, -⟩ := LeanVM.Guest.B1.VerifySub.layer_fn hfi
   obtain rfl : fn = fL := Option.some.inj (hf.symm.trans hfL)

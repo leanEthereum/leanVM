@@ -22,7 +22,7 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- What the point's entry `i` is: the challenge its source names, `0` without one. -/
 def PtSrcOk (rd : Reader) (σ : Val) (src : Option (ℕ × ℕ)) (v : E) : Prop :=

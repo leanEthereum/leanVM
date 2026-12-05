@@ -561,28 +561,6 @@ theorem pcFinal_price_le (prog : LeanIsaProgram) :
   bound_ops
   kit_omega [run_atoms]
 
-private theorem foldr_add_eq (l : List ℕ) : List.foldr (fun x1 x2 ↦ x1 + x2) 0 l = l.sum := by
-  induction l with
-  | nil => rfl
-  | cons x l ih => rw [List.foldr_cons, ih, List.sum_cons]
-
-/-- A sum of numbers whose total is below `2^64`. -/
-theorem sumNat_price_le : ∀ l : List ℕ, l.sum < 2 ^ 64 →
-    List.sum.c1.price l ≤ loop l.length 47 + 102
-  | [], _ => by
-    rw [List.sum.c1.price_eq, List.foldr.c0.price_eq]
-    simp only [List.length_nil, loop]
-    kit_omega [run_atoms]
-  | x :: l, h => by
-    have ih := sumNat_price_le l (by simp at h; omega)
-    have := op_le_word (o := .add) (a := x) (b := l.sum) (by simp at h; omega)
-      (by simp at h; omega)
-    rw [List.sum.c1.price_eq] at ih ⊢
-    rw [List.foldr.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ, foldr_add_eq]
-    rw [List.sum.c1.lam0.price_eq]
-    kit_omega [run_atoms]
-
 theorem sum_map_pow_le : ∀ l : List ℕ, (∀ x ∈ l, x ≤ 30) →
     (l.map fun x ↦ 2 ^ x).sum ≤ l.length * 2 ^ 30
   | [], _ => by simp

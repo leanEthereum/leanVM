@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainLoop3E
 public import LeanVM.Guest.Exact.MainLoop2
 public import LeanVM.Guest.B1.Main.L5E
 public import LeanVM.Guest.B1.Main.VsDeployedE
+public import LeanVM.Guest.B2C.RunsInj
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -128,7 +129,7 @@ theorem mainExactHypL5_of_kids
 /-- **The children's loop, every node exact**, given `verify_keccak`'s trees exact: `verify_sub`'s other callees by
 `vs_kids_exact_of_vk`. -/
 theorem mainExactHypL5_of_vk (hvk : B1.VerifySub.VkCompleteAtBKE B2C.fs B2C.cert 16 vkBound) : MainExactHypL5 :=
-  mainExactHypL5_of_kids (B1.VerifySub.vs_kids_exact_of_vk hvk)
+  mainExactHypL5_of_kids (B1.VerifySub.vs_kids_exact_of_vk B2C.runsInj hvk)
 
 end
 end LeanVM.Guest.Budget

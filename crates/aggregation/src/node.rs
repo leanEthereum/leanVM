@@ -8,7 +8,7 @@ use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode
 use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
-use super::hints::FORGE;
+use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
@@ -203,7 +203,8 @@ pub fn aggregate<P: Prover>(
     let fresh_sums = bytecode_sums::<P>(&fresh_points);
     let kbc = unified_guest().prog.len().trailing_zeros() as usize;
     // Each child's witness is its own, one child per worker: nothing inside dispatches.
-    let verified = P::map_collect(children.len(), |i| gen_verify(kbc, &children[i].1.proof, &summaries[i]));
+    let verified = P::map_collect(children.len(), |i| gen_verify(kbc, &summaries[i]));
+    drop(summaries);
     for (i, ((claims, _), verified)) in children.iter().zip(verified).enumerate() {
         hints.push(
             "child_meta",
@@ -287,6 +288,8 @@ pub fn aggregate<P: Prover>(
     let public_input = statement_digest(&claims, &defer).map(|x| to_scalar(&x));
     let (proof, stats) = P::prove(unified_guest(), &hints.witness(), public_input, log_inv_rate).map_err(|error| {
         tracing::debug!(%error, "proving failed");
+        #[cfg(test)]
+        REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
         AggregateError::ProvingFailed
     })?;
     let proof = AggregateProof {

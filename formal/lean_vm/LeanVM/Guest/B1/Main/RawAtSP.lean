@@ -74,7 +74,7 @@ def l4Pops {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx
   ("sp_raw_index", [gen ^ D.slot j]) :: Sig.spSegPops (D.pk j) (D.msg j) (D.sig j)
 
 theorem main_loop3_loop : coreProgram.loop fn_idx% «main_loop3» = true := by
-  rw [Program.loop_of_find? l4_find, Fn.loop, l4_body, Da.fn_name_of_find l4_find]
+  rw [Program.loop_of_find? l4_find, Fn.loop, l4_body, Program.id_of_find? l4_find]
   rfl
 
 /-- `main_loop3`'s statements before its call of `verify_sig_lean_sphincs`. -/

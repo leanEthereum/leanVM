@@ -89,6 +89,20 @@ def long_body(k):
     return nstmts(heap.CORE[k][1]) > SPLIT
 
 
+def loop_windows(k):
+    """A long loop helper's passes go in windows (`CoreMode/LoopWin.lean`) where its body before the tail call holds
+    atoms, calls, branches and `match`es only (`CoreMode.isBW`) and takes no frame run's address (`CoreMode.winP`);
+    another one's are checked whole."""
+    def sub(body):
+        for s in body:
+            yield s
+            for b in ((s[2], s[3]) if s[0] == 'ite' else s[2] if s[0] == 'match' else ()):
+                yield from sub(b)
+    ss = list(sub(heap.CORE[k][1][:-2]))
+    return (all(s[0] in ('a', 'call', 'ite', 'match') for s in ss) and
+            not any(s[0] == 'a' and s[1][0] == 'frameAddr' for s in ss))
+
+
 # each pack's `DataC` text, read once
 _DATAC = {}
 
@@ -394,7 +408,7 @@ def res_count(k, po):
 DK = '(by decide +kernel)'
 # the route's checks the kernel decides on their copies (`CoreMode/FrameFast.lean`'s `kernel_copy`)
 KC_ROOTS = ('codeOkK', 'callsBK', 'callsBLK', 'ownOk', 'retVOk', 'bodyCoreK', 'shapeRestK', 'nzrOkK', 'faRetK',
-            'loopCodeK')
+            'faTailK', 'loopCodeK')
 
 
 def dk(stmt):
@@ -578,8 +592,11 @@ def sig_check(k, split):
     return out, []
 
 
-# the residual divisors' check: none, else one walk of the code's chunks (`CoreMode.nzrOkK`)
-NZR_K = 'CoreMode.trieNil cfun.frame.nzr || CoreMode.nzrOkK cfun funC.res code.chunks'
+# the residual divisors' check: none, else one walk of the code up to the last divisor (`CoreMode.nzrOkK`,
+# `CoreMode.takeChunks`)
+NZR_N = '(CoreMode.keyEnd cfun.frame.nzr id)'
+NZR_K = (f'CoreMode.trieNil cfun.frame.nzr || (CoreMode.keysAll cfun.frame.nzr (fun i ↦ Nat.blt i {NZR_N}) && '
+         f'CoreMode.nzrOkK cfun funC.res (CoreMode.takeChunks code.chunks {NZR_N}))')
 
 # the frame run cells at the returns (`CoreOk.faret`): one walk of the code (`CoreMode.faRetK`)
 FARET = ('core_faret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.faRetK cfun code.chunks',
@@ -597,8 +614,8 @@ def checks(k, j, frame, heap, split=False, pre=()):
     code, codep, shape = code_checks(k)
     nzr = 'CoreMode.nzrOk cfun funC.res code.chunks.flatten'
     parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep,
-             # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_orK`)
-             ('core_nzrc', nzr, NZR_K, 'CoreMode.nzrOk_of_orK %s'), FARET]
+             # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
+             ('core_nzrc', nzr, NZR_K, f'CoreMode.nzrOk_of_preK {NZR_N} %s'), FARET]
     m, refs = merged(k, parts)
     BODY[k] = re.sub(r'\bcore_all\b', f'Fn.«{k}».core_all', refs.get('core_body', f'Fn.«{k}».core_body'))
     return (m + sig + code +
@@ -614,8 +631,16 @@ def dsp_arg(k):
     return 'dsp' if any(s[0] == 'dispatch' for s in heap.CORE[k][1]) else '[]'
 
 
+def sem_fields(k):
+    """`CFun.sm`, `xpost`, `xpre`: the semantic contracts' table and `k`'s exemptions (`sem.py`)."""
+    import sem
+    params, body = callc.CORE[k]
+    return sem.lean(k, len(params), len(next((s[1] for s in body if s[0] == 'ret'), [])))
+
+
 def cfun_def(k, j, rest):
-    return f'noncomputable def Fn.«{k}».cfun : CoreMode.CFun := ⟨frameFun, alignCtx, hcert, core, Fn.«{k}».advice, Fn.«{k}».pows, {rest}⟩\n'
+    return (f'noncomputable def Fn.«{k}».cfun : CoreMode.CFun := ⟨frameFun, alignCtx, hcert, core, Fn.«{k}».advice, '
+            f'Fn.«{k}».pows, {rest}, {sem_fields(k)}⟩\n')
 
 
 def cfun_c(k, j, frame):
@@ -678,7 +703,7 @@ def cfun_lc(k, j, frame):
         # its core data apart (`Gen/<pack>/Cfun.lean`), its passes in windows
         return ('', thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) +
                 thm(k, 'loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) '
-                    'cfun.gl = true') +
+                    'cfun.gl cfun.xpre = true') +
                 thm(k, 'loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten = true',
                     f"CoreMode.loopCodeC_of_K {dk('CoreMode.loopCodeK')}") + LONG[k][3] + loop_long(k, j, frame))
     # the checks the frame interface reads, by field: a `big` helper's in place (each its own evaluation), else in
@@ -690,15 +715,17 @@ def cfun_lc(k, j, frame):
               ('calls', 'loop_calls', 'CoreMode.callsBL cfun', 'CoreMode.callsBLK cfun', 'CoreMode.callsBL_of_K %s'),
               ('top', 'loop_top', 'cfun.fn.body.all CoreMode.topOk', 'CoreMode.allTopK cfun.fn.body',
                'CoreMode.allTop_of_K %s'),
-              ('rdFree', 'loop_rd', '(CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body || CoreMode.noPtrL cfun)'),
+              ('rdFree', 'loop_rd', '(cfun.H.sig.postPR.isEmpty || CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body)'),
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
-              ('nofa', 'loop_nofa', 'CoreMode.noFA cfun.fn.body'),
               ('gtail', 'loop_gtail', 'CoreMode.tailG cfun'),
-              # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_orK`)
+              # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
               ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten', f'({NZR_K})',
-               'CoreMode.nzrOk_of_orK %s')]
+               f'CoreMode.nzrOk_of_preK {NZR_N} %s'),
+              # its frame runs' cells at its tail call, where it has a semantic contract: one walk (`faTailK`)
+              ('fat', 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten', 'CoreMode.faTailK cfun code.chunks',
+               f'CoreMode.faTailOk_of_K {LEN} %s')]
     inplace = k in BIG
-    parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl'),
+    parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl cfun.xpre'),
              # the code by one walk of its chunks (`CoreMode.loopCodeK`)
              ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten', 'CoreMode.loopCodeK cfun code.chunks',
               'CoreMode.loopCodeC_of_K %s'), ('loop_shape', 'CoreMode.loopShapeOkC cfun')]
@@ -710,12 +737,12 @@ def cfun_lc(k, j, frame):
                   if inplace else f[1]) for f in fields}
     codek = thm(k, 'loop_codeK', f'{ck} = true') if inplace else ''
     m, refs = merged(k, parts, 'loop_all')
-    return (cfun_def(k, j, f'[], csigs, [], false, [], {callc.gl_lean(k)}'),
+    return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, false, [], {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) + m + codek +
             (thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                  f'CoreMode.fnSpecC_of_loopC\n  {{ heap := heap_okC, body := {fld["body"]}, tgt := {fld["tgt"]}, '
                  f'jtd := {fld["jtd"]}, calls := {fld["calls"]}, top := {fld["top"]}, rdFree := {fld["rdFree"]}, '
-                 f'cptr := {fld["cptr"]}, ders := rfl, gw := rfl, nofa := {fld["nofa"]}, code := loop_code, fsigs := rfl, '
+                 f'cptr := {fld["cptr"]}, ders := rfl, gw := rfl, fas := rfl, fat := {fld["fat"]}, code := loop_code, fsigs := rfl, '
                  f'gtail := {fld["gtail"]}, nzrc := {fld["nzrc"]}, {loop_tail(k, frame)} }}', refs))))
 
 
@@ -827,7 +854,7 @@ def long_loop(k, j, hp, frame_mod, gl):
                          genfiles.pack_module('CoreMode.Pows', hp),
                          'Statement.Data.AdviceHints'})) +
                      ns(f'noncomputable def Fn.«{k}».cfun : CoreMode.CFun := ⟨frameFun, {ctx}, hcert, core, '
-                        f'Fn.«{k}».advice, Fn.«{k}».pows, [], csigs, [], false, [], {gl}⟩\n\n'
+                        f'Fn.«{k}».advice, Fn.«{k}».pows, [], csigs, {dsp_arg(k)}, false, [], {gl}, {sem_fields(k)}⟩\n\n'
                         f'/-- Its `match`es\' selectors and lengths. -/\ndef Fn.«{k}».mlL : List (ℕ × ℕ) :=\n  {mlt}\n'))
     imp = f'public import {base}.Cfun\n'
     cimps, rimps = [f'{base}.Cfun'], [f'{base}.Cfun']
@@ -942,11 +969,13 @@ def loop_long(k, j, frame):
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',
                f'Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem)')
     f = '(CoreMode.loopFields_of_wins loop_wins)'
+    out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true',
+               f"CoreMode.faTailOk_of_K {LEN} {dk('CoreMode.faTailK')}")
     return out + thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
                      'CoreMode.fnSpecC_of_loopC\n  { heap := heap_okC, '
                      f'body := {f}.1, calls := {f}.2.1, top := {f}.2.2.1, rdFree := {f}.2.2.2.1, cptr := {f}.2.2.2.2.1, '
-                     f'nofa := {f}.2.2.2.2.2.1, tgt := {f}.2.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2.2, '
-                     'ders := rfl, gw := rfl, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
+                     f'tgt := {f}.2.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2.2, '
+                     'ders := rfl, gw := rfl, fas := rfl, fat := loop_fat, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
                      f'pair := {"pair_okP" if align_ctx(k)[1] == "alignCtxP" else "pair_ok"}, '
                      f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, fsig := rfl, '
                      'fentry := rfl, flen := loop_flen, xentry := loop_xentry, xlen := loop_xlen, dhints := rfl, '
@@ -1111,7 +1140,7 @@ def main(check=False):
     LONG = {}
     HL.update(hl_index())
     for k in sorted(R):
-        if R[k].get('kind') == 'lc' and long_body(k):
+        if R[k].get('kind') == 'lc' and long_body(k) and loop_windows(k):
             fr = frames[k].replace('.FrameL', '.FrameD')
             fl, cimps, rimps_, thms, hons_ = long_loop(k, R[k]['j'], po[k][0], fr, callc.gl_lean(k))
             for nm, text in fl.items():

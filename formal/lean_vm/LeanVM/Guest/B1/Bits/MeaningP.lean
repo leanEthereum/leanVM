@@ -22,7 +22,7 @@ only; `Meaning.lean` states `…_Spec` at `coreProgram`.
 
 | function | meaning |
 | --- | --- |
-| `exponent_tables` | `ExpTables`: squares, nibble shares, rank keys, groups' sides; `ExpWinTab`: the bit windows |
+| `exponent_tables` | `ExpTables`: squares, nibble shares, rank keys, groups' sides; `ExpWinTab`: the bit windows; `ExpSplitTab`: the split tables |
 | `g_power_of_word` | 748-761 | `v = E(n)`, `n < 64`, returns `g^n` |
 | `assert_small_g_power` | 764-779 | `x = g^e`, `e < 2^36` |
 | `log2_ceil_in_the_exponent` | 782-797 | the hinted `L` within its two bounds; `max floor (log2Ceil N)` on `g^N` |
@@ -42,10 +42,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## `exponent_tables` (lean_ethereum.py) -/
 
-/-- **`exponent_tables()`**: it returns a pointer holding the exponent table (`ExpTables`) and its
-bit windows (`ExpWinTab`, read as `WinTabs` at `q·g^236`, `winTabs_of_expWinTab`). -/
+/-- **`exponent_tables()`**: it returns a pointer holding the exponent table (`ExpTables`), its
+bit windows (`ExpWinTab`, read as `WinTabs` at `q·g^236`, `winTabs_of_expWinTab`) and its split
+tables (`ExpSplitTab`, read as `SplitTabs` there, `splitTabs_of_expSplitTab`). -/
 def MeaningExponentTables (rd : Reader) : List E → List E → Prop
-  | [], [q] => ExpTables rd q ∧ ExpWinTab rd q
+  | [], [q] => ExpTables rd q ∧ ExpWinTab rd q ∧ ExpSplitTab rd q
   | _, _ => False
 
 /-- `P`'s relation at `exponent_tables` is its meaning. -/

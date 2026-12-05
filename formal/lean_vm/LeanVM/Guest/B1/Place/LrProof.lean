@@ -212,9 +212,6 @@ theorem lr_notLoop {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some f
 
 /-! ## The body, placed -/
 
-theorem lr_addr_mul (b e : ℕ) : ofK (addressOfIndex b) * gen ^ e = ofK (addressOfIndex (b + e)) :=
-  ofK_addr_mul_gen_pow b e
-
 /-- The state's second cell at `12`: `0` for `level_residual`, `λ²` for the slow sum (`true`). -/
 def resZst : Bool → Stmt
   | true => osMul 12 3 3
@@ -466,7 +463,7 @@ theorem res_relAtIn {name loop1 loop2 : FnId} {sm : Bool} {q : ℕ}
         .n 2, .n 3] : List V).map σ =
         [1, gen ^ r, ofK (addressOfIndex (b + 2 * B)), P * gen ^ (resBatch * B), X1, X2, X3] := by
       simp only [List.map_cons, List.map_nil]
-      rw [t3, a5, a17, t0, a1, a2, a3, hg0, hCH, ← pow_add, lr_addr_mul, ← two_mul, ← pow_mul,
+      rw [t3, a5, a17, t0, a1, a2, a3, hg0, hCH, ← pow_add, ofK_addr_mul_gen_pow, ← two_mul, ← pow_mul,
         Nat.mul_comm B resBatch]
     have hreg : ∀ Rk : ℕ → Prop, (∀ i, Rk i → R i ∨ (b ≤ i ∧ i < b + W.length)) →
         ∀ i, Rk i → R i ∨ ownData cert fp (fp + fs name) name [W.length] es i := by
@@ -626,22 +623,27 @@ theorem pos_of_guard {n : ℕ} (hg : 1 + gen ^ n ≠ 0) : 0 < n := by
   · exact h0
 
 /-- **A residual at `fp`, its buffer's words honest**: by its frame, its buffer and its loops' trees of `m` words,
-on every memory holding the buffer and the caller's words (the positions, and the words `f1`, `f2` the loops read),
-its loops complete on every memory holding their words and the buffer's states. -/
-theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
+on every memory holding the buffer and the caller's words (the positions, the words `f1`, `f2` the loops read, and
+`nx` more words `xv` from offset `xo` of the positions' pointer, the queries' folds for `level_residual`), its loops
+complete on every memory holding their words and the buffer's states. -/
+theorem res_keyX {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
     (hlr : FnIs name (osParams 6) (resBody sm loop1 loop2)) (hS1 : coreProgram.PureIn S1) (h1 : loop1 ∈ S1)
     (hS2 : coreProgram.PureIn S2) (h2 : loop2 ∈ S2) {F : E × E → E → E × E} {q n1 n2 : ℕ}
     (hq : q < ordG) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {Lin : Layout}
-    {P X1 X2 X3 : E} {Pos f1 f2 : ℕ → E}
+    {P X1 X2 X3 : E} {Pos f1 f2 : ℕ → E} {nx xo : ℕ} {xv : ℕ → E}
     (hreg : RegPtrs [(0, q), (1, n1), (2, n2)] [P, X1, X2, X3, gen ^ (q / resBatch), gen ^ (q % resBatch)]
       (RegionL Lin))
+    (hregX : ∀ t < nx, ∃ i, P.limb 0 * addressOfIndex (xo + t) = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ i < q, LoadHolds rd P i (Pos i)) ∧
       (∀ s < n1, LoadHolds rd X1 s (f1 s)) ∧ ∀ c < n2, LoadHolds rd X2 c (f2 c))
-    (hl1 : ∀ rd CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+    (hmemX : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ i < nx, LoadHolds rd P (xo + i) (xv i))
+    (hl1 : ∀ rd CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ i < nx, LoadHolds rd P (xo + i) (xv i)) →
+      (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
       (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
       (∀ i ≤ q / resBatch, ResPair rd CH i (resAt F (0, resZ sm X3) Pos (resBatch * i))) →
       1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd loop1 [1, gen ^ (q / resBatch), P, CH, X1, X2, X3] [])
-    (hl2 : ∀ rd RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+    (hl2 : ∀ rd RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ i < nx, LoadHolds rd P (xo + i) (xv i)) →
+      (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
       (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
       (∀ t ≤ q % resBatch, ResPair rd RS t (resAt F (0, resZ sm X3) Pos (resBatch * (q / resBatch) + t))) →
       1 + gen ^ (q % resBatch) ≠ 0 →
@@ -677,6 +679,7 @@ theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
   -- the loops' words, on the restricted memory
   have hres : ∀ rd, LowDef κ rd → MemL rd Lk →
       (∀ i < q, LoadHolds (Main.restrict rd (RegionL Lk)) P i (Pos i)) ∧
+      (∀ i < nx, LoadHolds (Main.restrict rd (RegionL Lk)) P (xo + i) (xv i)) ∧
       (∀ s < n1, LoadHolds (Main.restrict rd (RegionL Lk)) X1 s (f1 s)) ∧
       (∀ c < n2, LoadHolds (Main.restrict rd (RegionL Lk)) X2 c (f2 c)) ∧
       MemL (Main.restrict rd (RegionL Lk)) Lb := by
@@ -685,9 +688,12 @@ theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
     obtain ⟨hLb', hLin'⟩ := Main.memL_append.mp hL
     obtain ⟨hP, hD, hH⟩ := hmem rd hl hLin'
     refine ⟨fun i hi ↦ Main.loadHolds_restrict (hP i hi) ?_,
+      fun i hi ↦ Main.loadHolds_restrict (hmemX rd hl hLin' i hi) ?_,
       fun s hs ↦ Main.loadHolds_restrict (hD s hs) ?_,
       fun c hc ↦ Main.loadHolds_restrict (hH c hc) ?_, Main.memL_restrict hLb' hLbK⟩
     · obtain ⟨j, hj, hR⟩ := hreg (0, q) (by simp) i hi
+      exact ⟨j, hj, hLinK j hR⟩
+    · obtain ⟨j, hj, hR⟩ := hregX i hi
       exact ⟨j, hj, hLinK j hR⟩
     · obtain ⟨j, hj, hR⟩ := hreg (1, n1) (by simp) s hs
       exact ⟨j, hj, hLinK j hR⟩
@@ -696,17 +702,17 @@ theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
   obtain ⟨m1, hm1⟩ := lr_guarded_uniform hS1 h1 fs cert (κ := κ) (Lk := Lk) (G := 1 + gen ^ (q / resBatch) ≠ 0)
     (args := [1, gen ^ (q / resBatch), P, ofK (addressOfIndex b), X1, X2, X3])
     (fun hg rd hl hL ↦ by
-      obtain ⟨hP, hD, hH, hB⟩ := hres rd hl hL
-      refine hl1 _ _ hP hD hH (fun i hi ↦ ?_) hg
+      obtain ⟨hP, hX, hD, hH, hB⟩ := hres rd hl hL
+      refine hl1 _ _ hP hX hD hH (fun i hi ↦ ?_) hg
       rw [← resN_batch hi]
       exact resW_reads (hCHm _ hB) (by omega))
   obtain ⟨m2, hm2⟩ := lr_guarded_uniform hS2 h2 fs cert (κ := κ) (Lk := Lk) (G := 1 + gen ^ (q % resBatch) ≠ 0)
     (args := [1, gen ^ (q % resBatch), ofK (addressOfIndex (b + 2 * (q / resBatch))),
       P * gen ^ (resBatch * (q / resBatch)), X1, X2, X3])
     (fun hg rd hl hL ↦ by
-      obtain ⟨hP, hD, hH, hB⟩ := hres rd hl hL
-      refine hl2 _ _ hP hD hH (fun t ht ↦ ?_) hg
-      rw [← lr_addr_mul b (2 * (q / resBatch)), resPair_mul, ← resN_rest]
+      obtain ⟨hP, hX, hD, hH, hB⟩ := hres rd hl hL
+      refine hl2 _ _ hP hX hD hH (fun t ht ↦ ?_) hg
+      rw [← ofK_addr_mul_gen_pow b (2 * (q / resBatch)), resPair_mul, ← resN_rest]
       exact resW_reads (hCHm _ hB) (by omega))
   obtain ⟨hz0, hz1⟩ := resW_zero F (0, resZ sm X3) Pos q
   obtain ⟨r0, r1⟩ := resW_pair (F := F) (a0 := (0, resZ sm X3)) (Pos := Pos) (q := q)
@@ -720,25 +726,60 @@ theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
   rw [hsum]
   exact h
 
-/-- **`level_residual` at `fp`, its buffer's words honest** (`res_key`, its loops by `lrLoop1_complete`,
-`lrLoop2_complete`). -/
+/-- `res_keyX` with no words but the positions and `f1`, `f2`. -/
+theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
+    (hlr : FnIs name (osParams 6) (resBody sm loop1 loop2)) (hS1 : coreProgram.PureIn S1) (h1 : loop1 ∈ S1)
+    (hS2 : coreProgram.PureIn S2) (h2 : loop2 ∈ S2) {F : E × E → E → E × E} {q n1 n2 : ℕ}
+    (hq : q < ordG) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {Lin : Layout}
+    {P X1 X2 X3 : E} {Pos f1 f2 : ℕ → E}
+    (hreg : RegPtrs [(0, q), (1, n1), (2, n2)] [P, X1, X2, X3, gen ^ (q / resBatch), gen ^ (q % resBatch)]
+      (RegionL Lin))
+    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ i < q, LoadHolds rd P i (Pos i)) ∧
+      (∀ s < n1, LoadHolds rd X1 s (f1 s)) ∧ ∀ c < n2, LoadHolds rd X2 c (f2 c))
+    (hl1 : ∀ rd CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+      (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
+      (∀ i ≤ q / resBatch, ResPair rd CH i (resAt F (0, resZ sm X3) Pos (resBatch * i))) →
+      1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd loop1 [1, gen ^ (q / resBatch), P, CH, X1, X2, X3] [])
+    (hl2 : ∀ rd RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+      (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
+      (∀ t ≤ q % resBatch, ResPair rd RS t (resAt F (0, resZ sm X3) Pos (resBatch * (q / resBatch) + t))) →
+      1 + gen ^ (q % resBatch) ≠ 0 →
+      coreProgram.Rel rd loop2 [1, gen ^ (q % resBatch), RS, P * gen ^ (resBatch * (q / resBatch)), X1, X2, X3] [])
+    (fp : ℕ) :
+    ∃ m, ∀ rd, LowDef κ rd → MemL rd (resLb fs name F (0, resZ sm X3) Pos q fp ++ Lin) →
+      RelAtIn coreProgram fs cert rd (RegionL Lin) (fun _ ↦ False) fp (fs name + (resSizes q).sum + m) name
+        [P, X1, X2, X3, gen ^ (q / resBatch), gen ^ (q % resBatch)] (resOut sm (resAt F (0, resZ sm X3) Pos q)) :=
+  res_keyX (nx := 0) (xo := 0) (xv := fun _ ↦ 0) hlr hS1 h1 hS2 h2 hq fs cert κ hreg
+    (fun _ h ↦ absurd h (Nat.not_lt_zero _)) hmem (fun _ _ _ _ h ↦ absurd h (Nat.not_lt_zero _))
+    (fun rd CH hP _ ↦ hl1 rd CH hP) (fun rd RS hP _ ↦ hl2 rd RS hP) fp
+
+/-- The chains' ends are the loops' state after the `q` queries. -/
+theorem lrRet_eq (q cols nhs hbits : ℕ) (D : ℕ → E) (hsv : List E) (p : ℕ → E) (fo : E → E) (M : E) :
+    lrRet q cols nhs hbits D hsv p fo M = resAt (lrF cols nhs hbits D hsv fo M) (0, 0) p q := by
+  unfold lrRet resAt resFold
+  rw [List.foldl_map, List.foldl_map]
+
+/-- **`level_residual` at `fp`, its buffer's words honest** (`res_keyX` with the queries' folds, its loops by
+`lrLoop1_complete`, `lrLoop2_complete`). -/
 theorem lr_key {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}
     (hlr : FnIs name (osParams 6) (lrBody loop1 loop2))
     (hl1 : FnIs loop1 (osParams 7) (lrLoop1Body cols nhs hbits loop1))
     (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
     (hF : LrFacts cols nhs hbits loop1 loop2) (hqb : resBatch ≤ q) (hq : q < ordG)
     (fs : FnId → ℕ) (cert : FnId → V → ℕ)
-    (κ : ℕ) {Lin : Layout} {P BD HS M : E} {D p : ℕ → E} {hsv : List E} (hlen : hsv.length = nhs)
+    (κ : ℕ) {Lin : Layout} {P BD HS M : E} {D p : ℕ → E} {fo : E → E} {hsv : List E}
+    (hlen : hsv.length = nhs)
     (hreg : RegPtrs [(0, q), (1, cols), (2, nhs)]
       [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)] (RegionL Lin))
+    (hfreg : FoldReg P q (RegionL Lin))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
-      (∀ i < q, LoadHolds rd P i (p i)) ∧ (∀ s < cols, LoadHolds rd BD s (D s)) ∧
-        ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0)) (fp : ℕ) :
-    ∃ m, ∀ rd, LowDef κ rd → MemL rd (resLb fs name (lrF cols nhs hbits D hsv M) (0, 0) p q fp ++ Lin) →
+      (∀ i < q, LoadHolds rd P i (p i)) ∧ (∀ i < q, LoadHolds rd P (qFold + i) (fo (p i))) ∧
+        (∀ s < cols, LoadHolds rd BD s (D s)) ∧ ∀ c < nhs, LoadHolds rd HS c (hsv.getD c 0)) (fp : ℕ) :
+    ∃ m, ∀ rd, LowDef κ rd → MemL rd (resLb fs name (lrF cols nhs hbits D hsv fo M) (0, 0) p q fp ++ Lin) →
       RelAtIn coreProgram fs cert rd (RegionL Lin) (fun _ ↦ False) fp
         (fs name + (resSizes q).sum + m) name
         [P, BD, HS, M, gen ^ (q / resBatch), gen ^ (q % resBatch)]
-        [(lrRet q cols nhs hbits D hsv p M).1, (lrRet q cols nhs hbits D hsv p M).2] := by
+        [(lrRet q cols nhs hbits D hsv p fo M).1, (lrRet q cols nhs hbits D hsv p fo M).2] := by
   obtain ⟨hc1, hn1, hb3, hbn, hp1, hp2, -⟩ := hF
   have hO : ordG = 2 ^ 64 - 1 := rfl
   have hqd : resBatch * (q / resBatch) + q % resBatch = q := Nat.div_add_mod q resBatch
@@ -746,11 +787,20 @@ theorem lr_key {name loop1 loop2 : FnId} {q cols nhs hbits : ℕ}
   have hst : ResStatic (lrRow q cols nhs hbits) hsv := ⟨hc1, hn1, hb3, hbn, hlen,
     by show q / resBatch < u128Bound; simp only [u128Bound]; omega,
     by show 2 * (q / resBatch + 1) < 2 ^ 64 - 1; omega⟩
-  exact res_key (sm := false) (lrBody_res loop1 loop2 ▸ hlr) (lr_pureIn hl1 hp1) (List.mem_singleton_self _)
-    (lr_pureIn hl2 hp2) (List.mem_singleton_self _) (F := lrF cols nhs hbits D hsv M) hq fs cert κ hreg hmem
-    (fun _ _ hP hD hH hrc ↦ lrLoop1_complete hl1 hst (Nat.div_pos hqb (by norm_num [resBatch])) hP hD hH hrc)
-    (fun _ _ hP hD hH hrs hg ↦ lrLoop2_complete hl2 hst (pos_of_guard hg)
-      (fun k hk ↦ by rw [loadHolds_mul_gen_pow]; exact hP _ (by omega)) hD hH hrs hg) fp
+  rw [lrRet_eq]
+  exact res_keyX (sm := false) (xo := qFold) (xv := fun i ↦ fo (p i)) (lrBody_res loop1 loop2 ▸ hlr)
+    (lr_pureIn hl1 hp1) (List.mem_singleton_self _) (lr_pureIn hl2 hp2) (List.mem_singleton_self _)
+    (F := lrF cols nhs hbits D hsv fo M) hq fs cert κ hreg hfreg
+    (fun rd hl hL ↦ ⟨(hmem rd hl hL).1, (hmem rd hl hL).2.2.1, (hmem rd hl hL).2.2.2⟩)
+    (fun rd hl hL ↦ (hmem rd hl hL).2.1)
+    (fun _ _ hP hX hD hH hrc ↦
+      lrLoop1_complete hl1 hst (Nat.div_pos hqb (by norm_num [resBatch])) hP hX hD hH hrc)
+    (fun _ _ hP hX hD hH hrs hg ↦ lrLoop2_complete hl2 hst (pos_of_guard hg)
+      (fun k hk ↦ by rw [loadHolds_mul_gen_pow]; exact hP _ (by omega))
+      (fun k hk ↦ by
+        rw [loadHolds_mul_gen_pow, show resBatch * (q / resBatch) + (qFold + k) =
+          qFold + (resBatch * (q / resBatch) + k) by omega]
+        exact hX _ (by omega)) hD hH hrs hg) fp
 
 /-- **`level_residual` at an entry is `LrAtD`.** -/
 theorem lrAtD_of {name loop1 loop2 : FnId} {cols nhs hbits : ℕ}
@@ -759,9 +809,9 @@ theorem lrAtD_of {name loop1 loop2 : FnId} {cols nhs hbits : ℕ}
     (hl2 : FnIs loop2 (osParams 7) (lrLoop2Body cols nhs hbits loop2))
     (hF : LrFacts cols nhs hbits loop1 loop2) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     (κ : ℕ) : LrAtD fs cert κ name cols nhs hbits := by
-  intro q hqb hq Lin P BD HS M D p hsv hlen hreg hmem fp
-  obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hlen hreg hmem fp
-  refine ⟨fs name + (resSizes q).sum + m, resLb fs name (lrF cols nhs hbits D hsv M) (0, 0) p q fp, _, [],
+  intro q hqb hq Lin P BD HS M D p fo hsv hlen hreg hfreg hmem fp
+  obtain ⟨m, hm⟩ := lr_key hlr hl1 hl2 hF hqb hq fs cert κ hlen hreg hfreg hmem fp
+  refine ⟨fs name + (resSizes q).sum + m, resLb fs name (lrF cols nhs hbits D hsv fo M) (0, 0) p q fp, _, [],
     ⟨rfl, rfl⟩, ?_, by simp [resLb, DisjL],
     fun rd hl hL ↦ relAtIn_dmono (hm rd hl (by simpa using hL)) (fun i hi ↦ ?_)⟩
   · intro e he

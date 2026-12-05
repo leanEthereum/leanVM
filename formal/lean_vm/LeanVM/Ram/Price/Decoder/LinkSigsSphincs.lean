@@ -232,10 +232,10 @@ theorem wotsRetsR_le (ws : Array E) {l : ℕ} (hl : l < 3) : wotsRetsR.c0.price 
 /-- Layer `l < 3`'s `sp_wots` frame and its chains: the frame's lookup on a key of `5` words. -/
 theorem wotsLayer_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) (ws : Array E) (l : ℕ) :
-    frRC.price d 20 (wotsArgsR ws l) (wotsRetsR ws l) +
-      wotsChainsR.c0.price T d L (frR d 20 (wotsArgsR ws l) (wotsRetsR ws l)) ≤ 341000 := by
-  have := fr_le (h L) 20 (wotsArgsR ws l) (wotsRetsR ws l) (w := 5) rfl (by omega)
-  have := wotsChainsR_le h hT L (frR d 20 (wotsArgsR ws l) (wotsRetsR ws l))
+    frRC.price d (fn_idx% sp_wots) (wotsArgsR ws l) (wotsRetsR ws l) +
+      wotsChainsR.c0.price T d L (frR d (fn_idx% sp_wots) (wotsArgsR ws l) (wotsRetsR ws l)) ≤ 341000 := by
+  have := fr_le (h L) (fn_idx% sp_wots) (wotsArgsR ws l) (wotsRetsR ws l) (w := 5) rfl (by omega)
+  have := wotsChainsR_le h hT L (frR d (fn_idx% sp_wots) (wotsArgsR ws l) (wotsRetsR ws l))
   omega
 
 /-- **lean5000000INCS's signature off its frames**: `851` cells of `verify_sig_lean_sphincs`' frame,

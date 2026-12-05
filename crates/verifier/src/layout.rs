@@ -5,6 +5,7 @@ use crate::field::E;
 use crate::hash::{STATE_LANES, keccak_f};
 use crate::keccak::KeccakShape;
 use crate::multilinear::{Placement, log2_ceil, log2_strict, stack_offsets};
+use crate::whir::INITIAL_FOLDING_FACTOR;
 use crate::{VerifierError, require};
 use std::collections::BTreeMap;
 use std::ops::Add;
@@ -103,6 +104,8 @@ pub struct Layout<'a> {
     /// Where each column sits, `None` for a column nothing commits: the `KECCAK` output lanes.
     pub placements: Vec<Option<Placement>>,
     pub stack_log: usize,
+    /// The level-0 lanes the commitment encodes ([`committed_lanes`]).
+    pub stack_lanes: usize,
     pub table_log_heights: Vec<usize>,
     pub keccak: KeccakShape,
 }
@@ -574,15 +577,25 @@ fn stacked_blocks(columns: usize) -> Vec<usize> {
         .collect()
 }
 
-/// The stack of columns of these log sizes: each stacked column's offset, and its log size, floored at the PCS minimum.
-fn stack(kappas: &[usize]) -> (BTreeMap<usize, u64>, usize) {
+/// The stack of columns of these log sizes: each stacked column's offset, its log size, floored at the PCS minimum,
+/// and the lanes its commitment encodes.
+fn stack(kappas: &[usize]) -> (BTreeMap<usize, u64>, usize, usize) {
     let blocks = stacked_blocks(kappas.len());
     let block_kappas: Vec<usize> = blocks.iter().map(|&column| kappas[column]).collect();
     let (block_offsets, total_log) = stack_offsets(&block_kappas);
+    let stack_log = MIN_STACKED_LOG.max(total_log);
+    let placed = block_kappas.iter().map(|&kappa| 1 << kappa).sum();
     (
         blocks.into_iter().zip(block_offsets).collect(),
-        MIN_STACKED_LOG.max(total_log),
+        stack_log,
+        committed_lanes(placed, stack_log),
     )
+}
+
+/// The level-0 lanes a commitment to the first `placed` words of a `2^stack_log`-word stack encodes: lane `l` holds
+/// words `l 2^(stack_log - INITIAL_FOLDING_FACTOR)` on, and the lanes past the placed words are zero.
+pub fn committed_lanes(placed: u64, stack_log: usize) -> usize {
+    placed.div_ceil(1 << (stack_log - INITIAL_FOLDING_FACTOR)) as usize
 }
 
 /// The stack of the smallest execution of a bytecode of `2^log_bytecode` instructions: the least memory, every table at
@@ -618,7 +631,7 @@ pub fn build_layout<'a>(
 
     let keccak = keccak_shape(&table_log_heights);
     let kappas = column_kappas(&tables, log_memory, log_bytecode, &table_log_heights);
-    let (offsets, stack_log) = stack(&kappas);
+    let (offsets, stack_log, stack_lanes) = stack(&kappas);
     let placement = |(column, &kappa): (usize, &usize)| {
         let index = match qkeccak_slot(column) {
             Some(slot) => offsets[&QKECCAK] + ((slot as u64) << kappa),
@@ -640,6 +653,7 @@ pub fn build_layout<'a>(
         count,
         placements,
         stack_log,
+        stack_lanes,
         table_log_heights,
         keccak,
     })

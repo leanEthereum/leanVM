@@ -320,6 +320,10 @@ part_decoder() {
     --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
 }
 
+# A generated module git neither tracks nor ignores is no generator's, and the `LeanVM.*` glob would build it: removed
+# first, reported under `--check` (`scripts/genfiles.py --orphans`).
+[ ${#check[@]} -gt 0 ] || python3 -I scripts/genfiles.py --orphans
+
 selected=() started=
 for s in "${steps[@]}"; do
   [ "$s" = "$from" ] && started=1
@@ -462,6 +466,7 @@ run_parts "${parts[@]}"
 # every generated module but the export's marked (`LeanVM/Generated.lean`): no linter runs on it
 step "marks: every generated module says generated_module (scripts/genfiles.py --unmarked)"
 python3 -I scripts/genfiles.py --unmarked || failed+=(marks)
+python3 -I scripts/genfiles.py --orphans --check || failed+=(orphans)
 if [ ${#failed[@]} -gt 0 ]; then
   echo "error: stale or failed: ${failed[*]}" >&2
   exit 1

@@ -27,11 +27,11 @@ theorem daVerifyGap_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInst
   | .lt a (.num m), h => by
     simp only [CoreMode.daVerifyGap, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨hm, hn⟩, ⟨rfl, hmr⟩ | ⟨rfl, hmr⟩⟩ := h
-    · have hf' : f = fn_idx% «da_verify» := by rw [← find_name' hf, hn]
+    · have hf' : f = fn_idx% «da_verify» := by rw [← Program.id_of_find? hf, hn]
       subst hf'
       obtain ⟨n, -, hn32, e1, -⟩ := daV_inst hr hI ht
       exact ltF_of_pow (e := n) hm (by omega) (by rw [e1, Value.gen_pow_eq_ofK])
-    · have hf' : f = fn_idx% «da_verify» := by rw [← find_name' hf, hn]
+    · have hf' : f = fn_idx% «da_verify» := by rw [← Program.id_of_find? hf, hn]
       subst hf'
       obtain ⟨n, hn1, -, -, e2⟩ := daV_inst hr hI ht
       exact ltF_of_pow (e := guest_const% DA_MAX_ROWS - n) hm (by omega) (by rw [e2, Value.gen_pow_eq_ofK])

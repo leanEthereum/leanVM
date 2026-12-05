@@ -25,7 +25,7 @@ ram_compile bytecodeWordsFC := bytecodeWordsF
 
 ram_compile seedDC := seedD
 
-ram_compile skelReplayDC measure fun _ sk _ ↦ sk.length := skelReplayD
+ram_compile skelReplayDC measure fun _ sk _ _ ↦ sk.length := skelReplayD
 
 end
 

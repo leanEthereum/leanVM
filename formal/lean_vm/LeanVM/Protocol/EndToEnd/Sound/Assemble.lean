@@ -112,9 +112,9 @@ structure OpeningIface : Type where
   shape_word : ∀ {μ R cs}, ShapeOK₀ μ R cs → firstWordC cs = some (word₀ cs)
   /-- The stack's root, as `commitStack` reads it, has level 0's shape: what the knowledge
   statement needs for the root's doom to hold on a run. -/
-  shape_commitStack : ∀ {μ R : ℕ}, Whir.Admissible μ R → ∀ {e : Ev},
+  shape_commitStack : ∀ {μ R lanes : ℕ}, Whir.Admissible μ R → ∀ {e : Ev},
     (∀ ht w W, e = Ev.commit ht w W → WellShaped w W) →
-    (commitStack μ R).after [e] = some (.ret ()) → ShapeOK₀ μ R (commits [e])
+    (commitStack μ R lanes).after [e] = some (.ret ()) → ShapeOK₀ μ R (commits [e])
   candidates_finite : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
     (Candidates μ R (thr₀ μ R) W).Finite
   card_candidates_le : ∀ {μ R : ℕ} (W : Word), Whir.Admissible μ R →
@@ -234,7 +234,7 @@ structure FrontIface (ev : List K → List E → E → VerifierProgram Unit) (pr
 /-- `verify_execution` after the announced sizes `(layout, ρ)`. -/
 def veBody (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram Unit := do
-  commitStack layout.stackLog ρ
+  commitStack layout.stackLog ρ layout.stackLanes
   let ood ← readOod layout.stackLog
   let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
@@ -244,7 +244,7 @@ def veBody (ev : List K → List E → E → VerifierProgram Unit) (publicInput 
 /-- `veBody`, returning the opening's trace. -/
 def veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram Whir.Sound.WhirTrace := do
-  commitStack layout.stackLog ρ
+  commitStack layout.stackLog ρ layout.stackLanes
   let ood ← readOod layout.stackLog
   let (claims, keccakPoint, keccakSlices) ← frontProg ev layout publicInput
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
@@ -590,7 +590,7 @@ noncomputable def realSpec (hev : ∀ w p v, Moves G64 False (fun _ ↦ True) (f
     Spec (veBodyG ev pd (verifierLayout prog s) ρ) (fun _ ↦ False) (goodTr O prog input s ρ) εmsg
       0 0 :=
   (commitSpec (fun _ h ↦ RootDoom O prog s ρ (commits h)) (μs prog s) ρ
-      (zero_le (a := εmsg))).bind' fun _ ↦
+      (verifierLayout prog s).stackLanes (zero_le (a := εmsg))).bind' fun _ ↦
     (commitOodSpec (A := O.thr₀) (μs_ne_zero hadm)
         (fun W ↦ ⟨O.candidates_finite W hadm, O.card_candidates_le W hadm⟩)
         (RootDoom O prog s ρ)

@@ -133,11 +133,11 @@ theorem hs_length : S.hs.length = 6 := heights_length6 S.rowsN S.hrowsL
 
 /-- The stream buffer's first words: the sizes, the root's two, the out-of-domain nonce. -/
 theorem stream_words (hbl : bytecode.length = 2 ^ 23) :
-    (vsStreamW c.proof.stream).take 8 = sizeWords S.logMem S.rowsN S.rate ∧
-      (vsStreamW c.proof.stream).getD 0 0 = eOfNat S.logMem ∧
-      (vsStreamW c.proof.stream).getD 7 0 = eOfNat S.rate ∧
-      (vsStreamW c.proof.stream).getD 8 0 = S.x0 ∧ (vsStreamW c.proof.stream).getD 9 0 = S.x1 ∧
-      (vsStreamW c.proof.stream).getD 10 0 = S.oodN := by
+    (vsStreamW (Coverage.childStream bytecode iv c)).take 8 = sizeWords S.logMem S.rowsN S.rate ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 0 0 = eOfNat S.logMem ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 7 0 = eOfNat S.rate ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 8 0 = S.x0 ∧ (vsStreamW (Coverage.childStream bytecode iv c)).getD 9 0 = S.x1 ∧
+      (vsStreamW (Coverage.childStream bytecode iv c)).getD 10 0 = S.oodN := by
   obtain ⟨a, b, c', d, e, f, hr⟩ : ∃ a b c d e f, S.rowsN = [a, b, c, d, e, f] := by
     have := S.hrowsL
     match h : S.rowsN, this with
@@ -147,7 +147,7 @@ theorem stream_words (hbl : bytecode.length = 2 ^ 23) :
 
 /-- The stream buffer's words at offsets `1 .. 6`: the row counts. -/
 theorem stream_rows (hbl : bytecode.length = 2 ^ 23) {i : ℕ} (hi : i < 6) :
-    (vsStreamW c.proof.stream).getD (i + 1) 0 = (S.rowsN.map eOfNat).getD i 0 := by
+    (vsStreamW (Coverage.childStream bytecode iv c)).getD (i + 1) 0 = (S.rowsN.map eOfNat).getD i 0 := by
   rw [S.stream_eq hbl]
   simp only [sizeWords, List.append_assoc, List.cons_append, List.getD_cons_succ]
   rw [List.getD_append _ _ _ _ (by simp [S.hrowsL]; omega)]
@@ -158,6 +158,27 @@ theorem μs_eq (hbl : bytecode.length = 2 ^ 23) :
   show S.layout.stackLog = _
   rw [S.hlayout, stackLog_eq hbl]
   rfl
+
+/-- The placed words fill more than half the stack, and no more than it. -/
+theorem placed_bounds (hbl : bytecode.length = 2 ^ 23) :
+    2 ^ (S.μs - 1) < Tables.stackTotal S.kappas ∧ Tables.stackTotal S.kappas ≤ 2 ^ S.μs := by
+  have hμ := S.μs_eq hbl
+  have h20 : 20 ≤ S.μs := S.hmu20
+  have hlog : log2Ceil (Tables.stackTotal S.kappas) = S.μs := by
+    rcases le_total 16 (log2Ceil (Tables.stackTotal S.kappas)) with h | h
+    · rw [hμ, max_eq_right h]
+    · rw [max_eq_left h] at hμ; omega
+  refine ⟨?_, log2Ceil_le_iff.mp hlog.le⟩
+  by_contra hn
+  have := log2Ceil_le_iff.mpr (not_lt.mp hn)
+  omega
+
+/-- The stack's committed lanes: those its placed words fill. -/
+theorem stackLanes_placed (hbl : bytecode.length = 2 ^ 23) :
+    S.layout.stackLanes = committedLanes (Tables.stackTotal S.kappas) S.μs := by
+  show _ = committedLanes _ S.layout.stackLog
+  rw [S.hlayout]
+  exact stackLanes_eq hbl _ _
 
 /-- `kappa_base`'s words as powers of `g`. -/
 theorem kb_pow (hbl : bytecode.length = 2 ^ 23) {s : ℕ} (hs : s < 8) :
@@ -194,10 +215,10 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
       (vsRetVars.getD j []).getD k 0 = a → w a = (outs.getD j ([], [])).1.getD k 0 :=
     fun hj hk ha ↦ vsW_r hj hk ha
   -- the stream
-  have hS : ReadsAt rd (w 25) (vsStreamW c.proof.stream) := by
+  have hS : ReadsAt rd (w 25) (vsStreamW (Coverage.childStream bytecode iv c)) := by
     rw [wa (i := 1) (a := 25) (by norm_num) rfl]; exact own 1 (by norm_num)
-  have hSl := vs_streamW_length c.proof.stream
-  have hSl' : 8192 ≤ (vsStreamW c.proof.stream).length := hSl
+  have hSl := vs_streamW_length (Coverage.childStream bytecode iv c)
+  have hSl' : 8192 ≤ (vsStreamW (Coverage.childStream bytecode iv c)).length := hSl
   -- the sizes
   have h64 : w 64 = gen ^ S.rate := by
     rw [wr (j := 0) (k := 0) (a := 64) (by norm_num) (by decide) rfl, O.o0]; rfl
@@ -279,7 +300,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
     simp only [capOf, List.cons_append, List.nil_append, List.getD_cons_succ, List.getD_cons_zero]
     have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
       [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT ++ S.xsK) (X := [S.ringN])
-      (R := S.xsW ++ streamPad c.proof.stream) (by rw [S.stream_eq hbl, streamPad]; simp)
+      (R := S.xsW ++ streamPad (Coverage.childStream bytecode iv c)) (by rw [S.stream_eq hbl, streamPad]; simp)
     have hr := subOf_memL hB h 0 (by simp)
     simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at hr
     rw [show vb bs 1 + (8 + 2 + 2 + 1 + S.xsG.length + S.xsT.length + S.xsK.length) =
@@ -309,16 +330,16 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
   obtain ⟨-, -, -, -, hzl, -⟩ := S.gkr_inv hbl
   -- the inlined grinds' words
   have hl : (vsArgs iv c sqE outE).length = 6 := rfl
-  have hws : ∀ k < 11, LoadHolds rd (w 25) k ((vsStreamW c.proof.stream).getD k 0) :=
+  have hws : ∀ k < 11, LoadHolds rd (w 25) k ((vsStreamW (Coverage.childStream bytecode iv c)).getD k 0) :=
     fun k hk ↦ vs_rdg hS (by omega)
   obtain ⟨st8, -, -, st8', st9, st10⟩ := S.stream_words hbl
-  have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := vsStreamW c.proof.stream) (by omega)
+  have hroot := vs_rootFs (rd := rd) (w := w) hl (ws := vsStreamW (Coverage.childStream bytecode iv c)) (by omega)
     (fun k hk ↦ hws k (by omega))
   rw [vs_seedCap (rd := rd) (w := w) hl (iv := iv) (pi := statementDigest iv c.statement)
     rfl rfl rfl rfl, st8, st8', st9, show (⟨capOf (keccakF1600 (seedInput iv (statementDigest iv
     c.statement))), []⟩ : Fs) = seedFs iv (statementDigest iv c.statement) from rfl,
     ← S.sR_eq] at hroot
-  have hOod : vsOodSt rd w (vsArgs iv c sqE outE) ((vsStreamW c.proof.stream).getD 10 0) =
+  have hOod : vsOodSt rd w (vsArgs iv c sqE outE) ((vsStreamW (Coverage.childStream bytecode iv c)).getD 10 0) =
       S.oodSt := by
     rw [vsOodSt, ← hroot, st10]; rfl
   have hMap : vsMapSt (vsKCap w) S.ringN = S.ringSt := by rw [hK, S.ringSt_eq hbl]; rfl
@@ -327,7 +348,7 @@ theorem vs_sig {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Digest
     κ := κ
     hκ := hκ
     hlow := hlow
-    ws := vsStreamW c.proof.stream
+    ws := vsStreamW (Coverage.childStream bytecode iv c)
     hwl := by omega
     hws := fun k hk ↦ vs_rdg hS (by omega)
     hrows := fun i hi ↦ by

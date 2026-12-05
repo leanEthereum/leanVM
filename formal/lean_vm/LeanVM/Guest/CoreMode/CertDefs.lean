@@ -59,11 +59,11 @@ theorem staticB_spec {K : Cert} (h : staticB K = true) :
   simpa only [staticB, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, and_assoc] using h
 
 /-- **A function on the core route meets its frame interface**: its core data among `T` at its entry, its
-interface, and the heap contracts' table agreeing with it. -/
-theorem fnSpec_core {tab : List CoreMode.HcEnt} {T : List CoreMode.CFun} {K : Cert} {Cf : CoreMode.CFun}
-    (hT : Cf ∈ T) (he : Cf.frame.entry = K.F.entry) (hs : FnSpecC K Cf)
-    (hb : CoreMode.ctB tab K Cf = true := by decide +kernel) : FnSpec tab T K :=
-  ⟨Cf, hT, he, hs, hb⟩
+interface, the heap contracts' table agreeing with it, and its ties to the program's core data. -/
+theorem fnSpec_core {tab : List CoreMode.HcEnt} {E0 : Env} {T : List CoreMode.CFun} {K : Cert} {Cf : CoreMode.CFun}
+    (hT : Cf ∈ T) (he : Cf.frame.entry = K.F.entry) (hs : FnSpecC K Cf) (hb : CoreMode.ctB tab K Cf = true)
+    (hl : CoreMode.CtLink E0 T K Cf) : FnSpec tab E0 T K :=
+  ⟨Cf, hT, he, hs, hb, hl⟩
 
 /-- A callee's signature at entry `p.1` is `p.2`, a certificate's among `Ks`, not `main`'s. -/
 def SigIn (Ks : List Cert) (p : ℕ × Sig) : Prop :=

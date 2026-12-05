@@ -131,9 +131,9 @@ theorem commitShapeOf_spec {logN logInvRate : ℕ} {shape : ℕ × ℕ}
   · cases h
 
 /-- **`commitStack`, normal form**: the root's shape (`commitShapeOf`), then the root. -/
-theorem commitStack_eq (logN logInvRate : ℕ) :
-    commitStack logN logInvRate = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
-      VerifierProgram.readCommitment shape.1 shape.2 := by
+theorem commitStack_eq (logN logInvRate lanes : ℕ) :
+    commitStack logN logInvRate lanes = liftOption (commitShapeOf logN logInvRate) >>= fun shape ↦
+      VerifierProgram.readCommitment shape.1 shape.2 lanes := by
   unfold commitStack commitShapeOf
   simp only [VerifierProgram.bind_eq]
   cases Whir.ladder logN logInvRate with

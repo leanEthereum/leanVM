@@ -1,6 +1,7 @@
 """`Count/RatioVData.lean`, `Count/RatioVChk*.lean` and `Count/RatioV.lean` (`gen.py ratiov`): the
 counts of `verify_sub`'s callees with no static bound within ratios of their words
-(`Count/RatioBase.kr_weight`), per opcode.
+(`Count/RatioBase.kr_weight`), per opcode; a subtree of several roots (a function's specializations) has its
+closure and ratio checks and no weight theorem of one root.
 
 For each function `f`, `kr<N>J` lists the core indices of the functions its paths reach, `kr<N>C`
 their calls by index, and `kr<N>A op` the largest `pathMax g op / fs g` over them in thousandths,
@@ -84,8 +85,10 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
         if f.startswith(fam + 'Chk') or f in (fam + 'Data.lean', fam + '.lean'): os.remove(os.path.join(D, f))
     fsN = lambda j: g.main_frame if j == 1 else max(2, g.fsz[j])
     data, chks, fin = [], [], []
-    for N, r in roots:
-        J = sorted(g.by[n] for n in g.closure([r]))
+    for N, rs in roots:
+        # one root, or the roots of one subtree (a function's specializations): its name their common prefix
+        r = rs[0] if len(rs) == 1 else '%s (%d specializations)' % (os.path.commonprefix(rs).rstrip('_L'), len(rs))
+        J = sorted(g.by[n] for n in g.closure(rs))
         assert g.xj not in J, '%s reaches %s, whose arms are counted apart' % (r, g.fns[g.xj]['name'])
         A = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(6)]
         def cost(j):
@@ -163,12 +166,13 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
             return acc
         fin.append('theorem kr%s_closed : (kr%sJ).all (krClosedAt kr%sJ kr%sC) = true :=\n  %s\n' % (N, N, N, N, comb('closed')))
         fin.append('theorem kr%s_ratio : (kr%sJ).all (krRatioAt kr%sA) = true :=\n  %s\n' % (N, N, N, comb('ratio')))
-        fin.append(WEIGHT % (r, N, g.fid(r), N, N, N, g.xj, g.by[r]))
+        if len(rs) == 1:
+            fin.append(WEIGHT % (r, N, g.fid(r), N, N, N, g.xj, g.by[r]))
         print('ratio %s: %d functions, %d chunks, A = %s' % (r, len(J), len(chunks), A))
     genfiles.write(os.path.join(D, fam + 'Data.lean'), 
         HDR % (fam + 'Data', 'The subtrees of the ratio bounds: their functions by index, their calls, their ratios.',
                'public import LeanVM.Guest.Count.%s\n' % ('RatioSplit' if two else 'RatioBase'), '') + '\n'.join(data) + '\nend\nend LeanVM.Guest.Count\n')
-    names = ', '.join('`%s`' % r for _, r in roots)
+    names = ', '.join('`%s`' % (rs[0] if len(rs) == 1 else os.path.commonprefix(rs).rstrip('_L')) for _, rs in roots)
     genfiles.write(os.path.join(D, fam + '.lean'), 
         HDR % (fam, 'The instruction counts of %s\n  within ratios of their words, per opcode.' % names,
                ''.join('public import LeanVM.Guest.Count.%s\n' % n for n in chks), DOC)

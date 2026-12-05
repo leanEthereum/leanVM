@@ -93,8 +93,10 @@ def layoutOf (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) : Layo
   let logBytecode := Nat.log2 bytecode.length - busBits
   let tableLogHeights := tableHeightsOf tableRows
   let (push, pull, count) := busBlocks tableLogHeights tableRows
-  let (placements, stackLog) := placementsOf (columnKappas logMemory logBytecode tableLogHeights)
-  ⟨logMemory, logBytecode, bytecode, push, pull, count, placements, stackLog, tableLogHeights⟩
+  let (placements, stackLog, stackLanes) :=
+    placementsOf (columnKappas logMemory logBytecode tableLogHeights)
+  ⟨logMemory, logBytecode, bytecode, push, pull, count, placements, stackLog, stackLanes,
+    tableLogHeights⟩
 
 /-! ## The programs -/
 

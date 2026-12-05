@@ -187,7 +187,7 @@ theorem verify_honestProofOf (H : Bytes → Digest256) (F : KeccakState → Kecc
   split_ifs at h with hc
   obtain ⟨hρ, hw, hs, hadm, -⟩ := hc.choose_spec.choose_spec
   have hq := m3Honest_stackOf hw hs
-  have hrun := runI_leanVmProgram hadm hρ hq
+  have hrun := runI_leanVmProgram hadm hρ hq (zeroPastBlocks_stackOf _)
   -- Unifying through the strategy unfolds it under Lean 4.35: name it first.
   generalize leanVmProver prog _ ρ (stackOf prog _ hc.choose) = S at h hrun
   exact runProof_prove H F _ _ _ fuel (Sound.grindThenSample_leanVmProgram _ _)

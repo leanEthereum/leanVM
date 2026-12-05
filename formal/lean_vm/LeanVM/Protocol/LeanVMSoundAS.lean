@@ -64,7 +64,7 @@ theorem knowledgeSoundnessRomAS (D : NearDecoder) {A : Adversary} {Q : ℕ}
     Pr{let z ← experiment A}[Breaks (extractorAS D) z] ≤ soundnessErrorAS Q := by
   -- Doom or failure, read off the final log.
   have h1 := romSound_logG Sound.anyProgram (Sound.anyCert Whir.Params.openingIface)
-    Sound.leanVmSeeds (fun x ↦ Sound.rootOk_stmtHistory x) εmsg
+    Sound.leanVmSeeds (fun x ↦ Sound.rootOk_stmtHistory x) Sound.rowsFit_anyProgram εmsg
     (Sound.anyCert_bound Whir.Params.openingIface) A Q hA leanVmQueryBound
     Sound.isTotalQueryBound_leanVmFam
     (fun z ℓ ↦ Fail Sound.leanVmSeeds ℓ ∨

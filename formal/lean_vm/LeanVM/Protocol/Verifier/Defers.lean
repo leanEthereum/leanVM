@@ -59,7 +59,7 @@ structure Pre where
 /-- The verifier up to its evaluation of the bytecode: the bytecode sumcheck's point and value. -/
 def prefixProg (bytecode : List K) : VerifierProgram Pre := do
   let (layout, rate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog rate
+  commitStack layout.stackLog rate layout.stackLanes
   let ood ← readOod layout.stackLog
   let pushLayout := busLayout [0, layout.logMemory, layout.logBytecode] layout.push
   VerifierProgram.require (pushLayout.depth < 64)
@@ -218,7 +218,7 @@ theorem runProof_claimed_of_computed {sd : KeccakState} {π : Proof}
   revert h
   match hr : Compile.runWithHash H F ((verifyExecution computedBytecodeValue bytecode
       publicInput).bind fun _ ↦ VerifierProgram.ret true)
-        ⟨⟨sd, [], none⟩, π.stream, π.openings, []⟩ with
+        ⟨⟨sd, [], none⟩, π, [], {}⟩ with
   | some (true, s) =>
     intro h
     obtain ⟨c, hc, e⟩ := run_claimed_of_computed H F bytecode publicInput _ hr
@@ -233,12 +233,12 @@ theorem claim_of_runProof_claimed {c : BytecodeClaim} {sd : KeccakState} {π : P
     (h : Id.run (runProofWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
         publicInput).bind fun _ ↦ VerifierProgram.ret true) sd π) = true) :
     ∃ y s1, Compile.runWithHash H F (prefixProg bytecode)
-        ⟨⟨sd, [], none⟩, π.stream, π.openings, []⟩ = some (y, s1) ∧
+        ⟨⟨sd, [], none⟩, π, [], {}⟩ = some (y, s1) ∧
       c = ⟨y.bytecodePoint, y.value⟩ := by
   unfold runProofWithHash at h
   generalize hr : Compile.runWithHash H F ((verifyExecution (claimedBytecodeValue c) bytecode
       publicInput).bind fun _ ↦ VerifierProgram.ret true)
-        ⟨⟨sd, [], none⟩, π.stream, π.openings, []⟩ = o at h
+        ⟨⟨sd, [], none⟩, π, [], {}⟩ = o at h
   rcases o with _ | ⟨_ | _, _⟩
   · cases h
   · cases h

@@ -61,10 +61,6 @@ LeanVM/Guest/B1/VerifySub/C/ValsB.lean@vs_maps verify_sub
 # Opening: the loop's parameters and guard, the main function's frame (every specialization names them alike)
 LeanVM/Guest/B1/Opening/QueriesMain.lean@oqLoopParams opening_queries__L_loop0
 LeanVM/Guest/B1/Opening/QueriesMain.lean@oqGuard_hc opening_queries__L_loop0
-LeanVM/Guest/B1/Opening/QueriesMain.lean@oqLoop1_hc opening_queries__L_loop0
-LeanVM/Guest/B1/Opening/QueriesMain.lean@oqLoop0_hc opening_queries__L_loop0
-LeanVM/Guest/B1/Opening/QueriesMain.lean@loop_params opening_queries__L_loop0
-LeanVM/Guest/B1/Opening/QueriesWalk.lean@oqGuard_next opening_queries__L_loop0
 LeanVM/Guest/B1/Opening/Witness.lean@oqIterOf opening_queries__L_loop0
 LeanVM/Guest/B1/Opening/Witness.lean@oqLoopArgs opening_queries__L
 LeanVM/Guest/B1/Opening/Witness.lean@oqsOf opening_queries__L
@@ -518,17 +514,12 @@ LeanVM/Guest/B1/Gkr/GlCLoop.lean@glcPar6 gkr_layer__L_loop0
 LeanVM/Guest/B1/Gkr/GlCIn.lean@glLoopPostA gkr_layer__L_loop0
 LeanVM/Guest/B1/Gkr/GlCIn.lean@glLoopNext gkr_layer__L_loop0
 LeanVM/Guest/B1/Gkr/GlCIn.lean@glLA gkr_layer__L
-LeanVM/Guest/B1/Opening/QueriesWalk.lean@oqLoop1Pre opening_queries__L_loop0
-LeanVM/Guest/B1/Opening/QueriesWalk.lean@oqLoop1Pre_length opening_queries__L_loop0
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLRest gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glChk gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@gl_totalLeOn gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLast_totalLeOn gkr_last_layers__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glsl_total gkr_layers__L_loop0
 LeanVM/Guest/B1/Opening/QueriesComplete3.lean@oqWin_complete walk_path__L
-LeanVM/Guest/B1/Opening/QueriesComplete3.lean@oqPath_complete walk_path__L
-LeanVM/Guest/B1/Opening/QueriesComplete3.lean@oqCap_complete walk_path__L
-LeanVM/Guest/B1/Opening/QueriesComplete3.lean@walk_block walk_path__L
 LeanVM/Guest/B1/KeccakGkr/PackLoop.lean@pkZs keccak_layer__L_loop0
 LeanVM/Guest/B1/Gkr/VbgC.lean@vbR7 verify_bus_gkr
 LeanVM/Guest/Exact/SphincsPinned.lean@sBitsAtoms verify_sig_lean_sphincs
@@ -574,7 +565,6 @@ LeanVM/Guest/CoreMode/Fn/keccak_layer/ResStP.lean@layIdx_facts keccak_layer__L
 LeanVM/Guest/CoreMode/Fn/verify_tables/ResVtL.lean@l10_next verify_tables_loop0
 LeanVM/Guest/CoreMode/Fn/check_opening_terminal/ResE.lean check_opening_terminal
 LeanVM/Guest/CoreMode/Fam/TermDefs.lean column_selector__L
-LeanVM/Guest/WalkKnown.lean@loop_cutsKnown opening_queries__L_loop0
 LeanVM/Guest/WalkOs.lean@os_tup open_stacked__L
 LeanVM/Guest/WalkOs.lean@os_cutsKnown open_stacked__L
 LeanVM/Guest/B1/Da/LoopsComplete.lean@blobLPre da_verify_loop0

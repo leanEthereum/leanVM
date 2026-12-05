@@ -58,7 +58,7 @@ theorem vtPQ_step (hr : r.Ok) :
   have hmem : (fn_idx% «verify_tables», fn_idx% «verify_sub») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hvs : fI = fn_idx% «verify_sub» := by
@@ -85,7 +85,7 @@ theorem vtPQ_step (hr : r.Ok) :
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hQ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab) (by decide) rfl
     (.n 4) (by rw [VerifySub.vs_params]; rfl)
-  obtain ⟨hexp, hwin⟩ := hQ
+  obtain ⟨hexp, hwin, -⟩ := hQ
   obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)
     (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate hexp hwin hb
   refine ⟨F.pi, F.logMem, F.weights, F.r.2.1, F.r.2.2, ?_⟩

@@ -24,7 +24,7 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- The running sum's value: `0` before the first weight. -/
 def accVal (σ : Val) : Option ℕ → E
@@ -33,10 +33,10 @@ def accVal (σ : Val) : Option ℕ → E
 
 /-- **The factors of a weight**: the scalar times `Π (1 + z_t + p_t)`. -/
 theorem osOodFacs_val : ∀ (cs : List (ℕ × ℕ × ℕ)) (sc k : ℕ) (z p : ℕ → E),
-    (∀ t < cs.length, LoadHolds rd (σ (.n osOodz)) (cs.getD t (0, 0, 0)).1 (z t) ∧
+    (∀ t < cs.length, LoadHolds rd (σ (.n (osOodz c))) (cs.getD t (0, 0, 0)).1 (z t) ∧
       LoadHolds rd (σ (.n (cs.getD t (0, 0, 0)).2.1)) (cs.getD t (0, 0, 0)).2.2 (p t)) →
-    AllOk C rd σ (osOodFacs sc cs k).1 →
-    σ (.n (osOodFacs sc cs k).2.1) = σ (.n sc) * ∏ t ∈ Finset.range cs.length, (1 + z t + p t)
+    AllOk C rd σ (osOodFacs c sc cs k).1 →
+    σ (.n (osOodFacs c sc cs k).2.1) = σ (.n sc) * ∏ t ∈ Finset.range cs.length, (1 + z t + p t)
   | [], sc, k, _, _, _, _ => by simp [osOodFacs]
   | (zo, src) :: rest, sc, k, z, p, hin, hok => by
     simp only [osOodFacs] at hok ⊢
@@ -57,20 +57,20 @@ theorem osOodFacs_val : ∀ (cs : List (ℕ × ℕ × ℕ)) (sc k : ℕ) (z p : 
 def oodCoords (c : OsCfg) (tch prevCols ol : ℕ) (lv : OsLv) : List (ℕ × ℕ × ℕ) :=
   (List.range (prevCols - c.yrLog + c.yrLog)).map fun t ↦
     (ol * ligColsCap + t,
-      if t < prevCols - c.yrLog then (osFch, lv.foldsOff + t) else (tch, t - (prevCols - c.yrLog)))
+      if t < prevCols - c.yrLog then ((osFch c), lv.foldsOff + t) else (tch, t - (prevCols - c.yrLog)))
 
 theorem osOodWeight_eq (c : OsCfg) (tch prevCols ol : ℕ) (lv : OsLv) (k : ℕ) :
     osOodWeight c tch prevCols ol lv k =
-      (osLd k osOodSc ol :: (osOodFacs k (oodCoords c tch prevCols ol lv) (k + 1)).1,
-        (osOodFacs k (oodCoords c tch prevCols ol lv) (k + 1)).2) := rfl
+      (osLd k (osOodSc c) ol :: (osOodFacs c k (oodCoords c tch prevCols ol lv) (k + 1)).1,
+        (osOodFacs c k (oodCoords c tch prevCols ol lv) (k + 1)).2) := rfl
 
 /-- **A weight**: its scalar `λ`, its point `z` and the terminal coordinates `p`. -/
 theorem osOodWeight_val {c : OsCfg} {tch prevCols ol : ℕ} {lv : OsLv} {k : ℕ} {lam : E}
-    {z p : ℕ → E} (hl : LoadHolds rd (σ (.n osOodSc)) ol lam)
+    {z p : ℕ → E} (hl : LoadHolds rd (σ (.n (osOodSc c))) ol lam)
     (hz : ∀ t < prevCols - c.yrLog + c.yrLog,
-      LoadHolds rd (σ (.n osOodz)) (ol * ligColsCap + t) (z t))
+      LoadHolds rd (σ (.n (osOodz c))) (ol * ligColsCap + t) (z t))
     (hp : ∀ t < prevCols - c.yrLog + c.yrLog,
-      LoadHolds rd (σ (.n (if t < prevCols - c.yrLog then osFch else tch)))
+      LoadHolds rd (σ (.n (if t < prevCols - c.yrLog then (osFch c) else tch)))
         (if t < prevCols - c.yrLog then lv.foldsOff + t else t - (prevCols - c.yrLog)) (p t))
     (hok : AllOk C rd σ (osOodWeight c tch prevCols ol lv k).1) :
     σ (.n (osOodWeight c tch prevCols ol lv k).2.1) =
@@ -85,7 +85,7 @@ theorem osOodWeight_val {c : OsCfg} {tch prevCols ol : ℕ} {lv : OsLv} {k : ℕ
     rw [hlen] at ht
     have hg : (oodCoords c tch prevCols ol lv).getD t (0, 0, 0) =
         (ol * ligColsCap + t,
-          if t < prevCols - c.yrLog then (osFch, lv.foldsOff + t) else (tch, t - (prevCols - c.yrLog))) := by
+          if t < prevCols - c.yrLog then ((osFch c), lv.foldsOff + t) else (tch, t - (prevCols - c.yrLog))) := by
       simp [oodCoords, List.getD_eq_getElem?_getD, ht]
     rw [hg]
     refine ⟨hz t ht, ?_⟩

@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import LeanVM.Prover.WhirTables
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Protocol.Verifier.Queries
 
 namespace LeanVM.Protocol.Whir.Complete
 
@@ -135,14 +136,14 @@ theorem follows_foldRoundsA {μ lf : ℕ} {B : List E → E} {κ P : ℕ} {rowOf
 
 /-- The query sampler only samples, each position below `2^depth`. -/
 private theorem samplesOnly_sampleQueriesAux (depth : ℕ) : ∀ (fuel rem : ℕ),
-    Follows.SamplesOnly (fun b : List ℕ ↦ ∀ q ∈ b, q < 2 ^ depth)
+    Follows.SamplesOnly (fun b : E × List ℕ ↦ ∀ q ∈ b.2, q < 2 ^ depth)
       (sampleQueriesAux depth fuel rem)
   | 0, rem => by simp [sampleQueriesAux, Follows.SamplesOnly]
   | fuel + 1, rem => by
     by_cases h0 : rem = 0
     · simp [sampleQueriesAux, h0, Follows.SamplesOnly]
-    · simp only [sampleQueriesAux, h0, ite_false, VerifierProgram.bind_eq,
-        VerifierProgram.pure_eq, VerifierProgram.sampleChallenge, VerifierProgram.bind]
+    · simp only [sampleQueriesAux_succ depth fuel h0, VerifierProgram.sampleChallenge,
+        VerifierProgram.bind]
       intro c
       refine Follows.samplesOnly_bind (fun b hb q hq ↦ ?_) _
         (samplesOnly_sampleQueriesAux depth fuel _)
@@ -151,9 +152,10 @@ private theorem samplesOnly_sampleQueriesAux (depth : ℕ) : ∀ (fuel rem : ℕ
         exact Nat.mod_lt _ (Nat.two_pow_pos _)
       · exact hb q hq
 
-/-- **The query positions**: the script receives the verifier's, each below `2^depth`. -/
+/-- **The query positions**: the script receives the verifier's challenges, each position below
+`2^depth`. -/
 theorem follows_sampleQueries (depth count : ℕ) (cs : Commits) :
-    Follows (fun cs' (a b : List ℕ) ↦ cs' = cs ∧ a = b ∧ ∀ q ∈ b, q < 2 ^ depth)
+    Follows (fun cs' (a b : E × List ℕ) ↦ cs' = cs ∧ a = b ∧ ∀ q ∈ b.2, q < 2 ^ depth)
       (Script.follow (sampleQueries depth count)) (sampleQueries depth count) cs :=
   Follows.follow_follows cs _ (samplesOnly_sampleQueriesAux depth count count)
 
@@ -599,9 +601,16 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       obtain ⟨rfl, rfl⟩ := h
       refine Follows.bind (fun cs₃ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs₂)
       subst h
-      refine Follows.bind (fun cs₄ _ queries h ↦ ?_) _ _ _ (follows_sampleQueries _ _ cs₃)
+      refine Follows.bind (fun cs₄ r r' h ↦ ?_) _ _ _ (follows_sampleQueries _ _ _)
       obtain ⟨rfl, rfl, hq⟩ := h
-      refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP (hans _ hq))
+      obtain ⟨first, queries⟩ := r
+      dsimp only at hq ⊢
+      -- The script sends the first challenge back.
+      refine Follows.bind (fun cs₄' _ echo h ↦ ?_) _ _ _ (Follows.sendE_readE first _)
+      obtain ⟨rfl, rfl⟩ := h
+      rw [require_bind_of rfl]
+      refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP (hans _ hq)
+        fun c hc ↦ by rw [hcsi] at hc; obtain rfl := Option.some.inj hc; exact hq)
       obtain ⟨rfl, -, rfl⟩ := h
       rw [require_bind_of]
       · unfold tailA
@@ -653,7 +662,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate
         (p.extract 0 (2 ^ κ))
       refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
-        (Follows.commitS_commitP (hwf ▸ wellShaped_levelWord _ _ _ _) cs₁)
+        (Follows.commitS_commitP (rowShaped_self.mpr (hwf ▸ wellShaped_levelWord _ _ _ _)) cs₁)
       subst h
       have hhl : (p.extract (2 ^ κ) p.size).toList.length = level.fold := by simp [hp'']
       have hsend := Follows.sendList_readN (cs₁ ++ [(κ - next.fold + next.logInvRate,
@@ -673,8 +682,10 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       obtain ⟨rfl, rfl⟩ := h
       refine Follows.bind (fun cs₇ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ _)
       subst h
-      refine Follows.bind (fun cs₈ queries queries' h ↦ ?_) _ _ _ (follows_sampleQueries _ _ _)
+      refine Follows.bind (fun cs₈ r r' h ↦ ?_) _ _ _ (follows_sampleQueries _ _ _)
       obtain ⟨rfl, rfl, hq⟩ := h
+      obtain ⟨_, queries⟩ := r
+      dsimp only at hq ⊢
       refine Follows.bind (fun cs₁₀ lam lam' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
       obtain ⟨rfl, rfl⟩ := h
       have hans' : answerOf (cs₁ ++ [(κ - next.fold + next.logInvRate,
@@ -683,7 +694,11 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
         rw [answerOf, List.getElem?_append_left (by omega), hcsi, Option.map_some]
         exact congrArg some (List.map_congr_left fun q hq' ↦ by
           simp only; rw [Nat.mod_eq_of_lt (hq q hq')])
-      refine Follows.bind (fun cs₁₁ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP hans')
+      refine Follows.bind (fun cs₁₁ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP hans'
+        fun c hc ↦ by
+          rw [List.getElem?_append_left (by omega), hcsi] at hc
+          obtain rfl := Option.some.inj hc
+          exact hq)
       obtain ⟨rfl, -, rfl⟩ := h
       refine follows_levelsA μ lf B (next :: rest') (index + 1) κ (p.extract 0 (2 ^ κ)) _ _ _
         (levelWordFast (κ - next.fold) next.fold next.logInvRate (p.extract 0 (2 ^ κ)))

@@ -43,8 +43,6 @@ fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N
     ps.add_scalar(F128::new(log_inv_rate as u64, 0));
 }
 
-pub use verifier::Proof;
-
 /// Why [`prove`] produced no proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProveError {
@@ -182,8 +180,7 @@ fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::Outp
 }
 
 /// Prove the program on the given public input and witness ([`execute`]): run it (witness generation),
-/// then emit everything the verifier needs through the returned [`Proof`]
-/// (scalar stream + PCS commitment / opening hints). Returns the proof and the
+/// then write the proof's bytes, everything the verifier reads. Returns the proof and the
 /// run [`Stats`], or why no proof was made ([`ProveError`]). `log_inv_rate`
 /// selects the PCS rate and is announced in the Fiat-Shamir transcript before
 /// the commitment.
@@ -193,7 +190,7 @@ pub fn prove(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
     log_inv_rate: usize,
-) -> Result<(Proof, Stats), ProveError> {
+) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
@@ -384,7 +381,7 @@ pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
 pub fn verify(
     program: &Program,
     public_input: &[F128; 2],
-    proof: &Proof,
+    proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }

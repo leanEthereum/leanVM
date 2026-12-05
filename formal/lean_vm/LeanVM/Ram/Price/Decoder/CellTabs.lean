@@ -62,13 +62,16 @@ structure TabsSmall (T : CellTabs) : Prop where
   osWord9 : Small T.osWord9
   osCallWords : Small T.osCallWords
   lqWords : Small T.lqWords
-  oqFnHeads : Small T.oqFnHeads
-  oqFnRows : Small T.oqFnRows
+  oqFnOdd : Small T.oqFnOdd
   oqFnSibs : Small T.oqFnSibs
   oqFnArgs : Small T.oqFnArgs
+  oqLoopL0 : Small T.oqLoopL0
   oqLoopHeads : Small T.oqLoopHeads
   oqLoopRows : Small T.oqLoopRows
   oqLoopSibs : Small T.oqLoopSibs
+  l0Row : Small T.l0Row
+  l0Rows : Small T.l0Rows
+  oqFnFirst : Small T.oqFnFirst
 
 theorem cellTabs_small : TabsSmall cellTabs where
   main := small_of_all (l := Guest.Sites.mainRowCells) (by decide +kernel)
@@ -94,13 +97,16 @@ theorem cellTabs_small : TabsSmall cellTabs where
   osWord9 := small_of_all (l := Guest.Sites.osWord9Cells) (by decide +kernel)
   osCallWords := small_of_all (l := Guest.Sites.osCallWordsCells) (by decide +kernel)
   lqWords := small_of_all (l := Guest.Sites.lqWordsCells) (by decide +kernel)
-  oqFnHeads := small_of_all (l := Guest.Sites.oqFnHeadsCells) (by decide +kernel)
-  oqFnRows := small_of_all (l := Guest.Sites.oqFnRowsCells) (by decide +kernel)
+  oqFnOdd := small_of_all (l := Guest.Sites.oqFnOddCells) (by decide +kernel)
   oqFnSibs := small_of_all (l := Guest.Sites.oqFnSibsCells) (by decide +kernel)
   oqFnArgs := small_of_all (l := Guest.Sites.oqFnArgsCells) (by decide +kernel)
+  oqLoopL0 := small_of_all (l := Guest.Sites.oqLoopL0Cells) (by decide +kernel)
   oqLoopHeads := small_of_all (l := Guest.Sites.oqLoopHeadsCells) (by decide +kernel)
   oqLoopRows := small_of_all (l := Guest.Sites.oqLoopRowsCells) (by decide +kernel)
   oqLoopSibs := small_of_all (l := Guest.Sites.oqLoopSibsCells) (by decide +kernel)
+  l0Row := small_of_all (l := Guest.Sites.l0RowCellsCells) (by decide +kernel)
+  l0Rows := small_of_all (l := Guest.Sites.l0RowsCellsCells) (by decide +kernel)
+  oqFnFirst := small_of_all (l := Guest.Sites.oqFnFirstCells) (by decide +kernel)
 
 end
 

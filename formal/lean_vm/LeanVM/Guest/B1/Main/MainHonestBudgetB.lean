@@ -116,7 +116,7 @@ theorem hLmain_winTabs {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)
   have hq : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
     List.mem_append_right _ (by simp [etL])
   rw [word_winTab]
-  exact winTabs_of_expWinTab (expTables_of_reads (Da.reads_of_memL hM hq)).2
+  exact winTabs_of_expWinTab (expTables_of_reads (Da.reads_of_memL hM hq)).2.1
 
 /-- **`main`'s words hold the bit windows' words at `tabs`**, in the exponent table's entry. -/
 theorem hLmain_tabsIn : ∀ e < 2 ^ 11, ∃ i,

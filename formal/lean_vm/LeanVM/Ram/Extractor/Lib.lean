@@ -21,7 +21,7 @@ open LeanVM.Extraction.Fast LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 @[expose] public section
 
 ram_enc LeanVM.Protocol.Compile.Sponge
-ram_enc LeanVM.Protocol.Compile.VerifierProgramState
+ram_enc LeanVM.Extraction.AS.Direct.ReplayState
 ram_enc LeanVM.Protocol.Verifier.Placement
 ram_enc LeanVM.Protocol.Verifier.Form
 ram_enc LeanVM.Protocol.Verifier.BusBlock
@@ -47,6 +47,8 @@ ram_rewrite LeanVM.Ram.Extractor.decideIsInK
 ram_rewrite LeanVM.Ram.Extractor.decideKeccakCells
 ram_rewrite LeanVM.Ram.Extractor.keccakOutputFlagsCases
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
+ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
+ram_rewrite LeanVM.Ram.Extractor.dropBytes_eq_walk
 ram_rewrite LeanVM.Ram.Extractor.tablesLength
 ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
 ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit
@@ -81,6 +83,15 @@ theorem vecZero {α : Type} [Zero α] {n : ℕ} :
   exact (Vector.getElem_zero i hi).trans (by simp)
 
 ram_rewrite vecZero
+
+/-- A lane of bytes in one pass over them (`leWordGo`), not a walk to each byte. -/
+theorem littleEndianLane_eq_walk (bytes : List UInt8) (i : ℕ) :
+    KeccakHash.littleEndianLane bytes i =
+      LeanVM.Extraction.AS.Direct.leWordGo 8 (bytes.drop (8 * i)) 0 0 := by
+  rw [LeanVM.Extraction.AS.Direct.leWordGo_eq, KeccakHash.littleEndianLane]
+  simp only [Nat.zero_add, List.getD_eq_getElem?_getD, List.getElem?_drop]
+
+ram_rewrite littleEndianLane_eq_walk
 
 /-- The version tag's bytes, `"leanvm-v1"`. -/
 theorem versionTag_eq : versionTag = [108, 101, 97, 110, 118, 109, 45, 118, 49] := by

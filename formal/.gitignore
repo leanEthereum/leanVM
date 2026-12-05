@@ -36,8 +36,8 @@ __pycache__/
 /lean_vm/LeanVM/Guest/WalkOsAll.lean
 /lean_vm/LeanVM/Guest/WalkOsOk[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Bits/QueryWindowsData.lean
+/lean_vm/LeanVM/Guest/B1/Opening/Level0Body[0-9]*.lean
 /lean_vm/LeanVM/Guest/B1/Opening/QueriesBody[0-9]*.lean
-/lean_vm/LeanVM/Guest/B1/Opening/QueriesPlacedE.lean
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/Air.lean
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/CountTotal.lean
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/FormsDiff.lean
@@ -71,12 +71,13 @@ __pycache__/
 /lean_vm/LeanVM/Guest/Count/Deployed*.lean
 /lean_vm/LeanVM/Guest/Count/Fast.lean
 /lean_vm/LeanVM/Guest/Count/MvCount*.lean
+/lean_vm/LeanVM/Guest/Count/OsCnt[0-9]*.lean
+/lean_vm/LeanVM/Guest/Count/OsCntAll.lean
 /lean_vm/LeanVM/Guest/Count/RatioV.lean
 /lean_vm/LeanVM/Guest/Count/RatioVChk*.lean
 /lean_vm/LeanVM/Guest/Count/RatioVData.lean
 /lean_vm/LeanVM/Guest/Count/Static.lean
 /lean_vm/LeanVM/Guest/Count/VsCount*.lean
-/lean_vm/LeanVM/Guest/Count/VsOs[0-9]*.lean
 /lean_vm/LeanVM/Guest/Count/VsOsAll.lean
 /lean_vm/LeanVM/Guest/Count/VsOsTab.lean
 /lean_vm/LeanVM/Guest/Count/Words.lean

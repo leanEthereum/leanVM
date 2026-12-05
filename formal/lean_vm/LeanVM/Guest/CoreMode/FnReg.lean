@@ -7,6 +7,8 @@
 
 module
 
+public import LeanVM.Guest.CoreMode.Core
+
 /-!
 # Each function's own facts and families
 

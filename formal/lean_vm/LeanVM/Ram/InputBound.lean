@@ -3,7 +3,8 @@ module
 public import Statement.CostMachine
 import LeanVM.Facts.Encode
 import LeanVM.Protocol.Verifier.Cost
-import LeanVM.Wire.Honest
+import LeanVM.Protocol.OpenWithHash
+import VCVio.EvalDist.List
 
 /-!
 # An accepted proof's extractor input is short
@@ -15,12 +16,14 @@ the verifier accepts, the input is at most `inputBound N` numbers, `N` the permu
 * the program: its log-size, then `2^logSize ≤ 2^30` instructions of at most `12` numbers;
 * the public input: `4`; the queries: their count, then `51` numbers each (a direction and two
   states of `25` lanes);
-* the proof: the verifier reads at most `leanVmCost = 54825` scalars along every run
-  (`costLE_leanVmProgram`), opens at most `wireMaxPhases = 8` phases of `1` to `256` positions, of
-  commitments at most `32` high and `64` wide (`Wire.wired_leanVmProgram`), and accepts only with
-  the stream and the openings consumed and every opening of its commitment's shape (`runProof`,
-  `openPhase`): at most `1 + 2 · 54825` numbers for the stream and `1 + 8 · (1 + 256 · 195)` for
-  the openings (`proof_shape_of_accepts`).
+* the proof: its length, then its bytes. Every run of the verifier costs at most `leanVmCost`
+  quarters of a query, fewer than `2^16`, its commitments at most `costHeight = 28` high with
+  rows of at most `64` words (`costLE_leanVmProgram`). A scalar is `16` bytes at a cost of at
+  least `1`, and an opened position reads at most its row and a digest a level
+  (`openWith_length`, over `Protocol/OpenWithHash.lean`'s byte lemmas), `512 + 32 · 28` bytes at a
+  cost of `4 · 29`: a run reads at most `16` bytes a quarter (`run_consumes`). The verifier accepts
+  only with every byte read (`runProof`): at most `16 · leanVmCost ≤ 2^20` bytes
+  (`proof_length_of_accepts`).
 
 The bound holds for the verifier over any permutation in any monad whose support is exact
 (`extractorInput_length_le`), so in the experiment (`extractorInput_length_le_of_mem_support`).
@@ -29,181 +32,251 @@ The bound holds for the verifier over any permutation in any monad whose support
 namespace LeanVM.Ram
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.CostMachine (Encode encode)
 
-/-! ## The run consumes a bounded proof -/
+/-! ## What an opening reads -/
 
-/-- The shapes (height, width) of the roots read so far. -/
-def rootShapes (roots : List (Digest256 × ℕ × ℕ)) : List (ℕ × ℕ) :=
-  roots.map fun r ↦ (r.2.1, r.2.2)
+theorem takeScalar_length {bytes rest : Bytes} {x : E} (h : takeScalar bytes = some (x, rest)) :
+    bytes.length = 16 + rest.length := by
+  obtain ⟨pre, hl, rfl⟩ := takeScalar_eq_some h
+  rw [List.length_append, hl]
 
-theorem rootShapes_append (roots : List (Digest256 × ℕ × ℕ)) (r : Digest256 × ℕ × ℕ) :
-    rootShapes (roots ++ [r]) = rootShapes roots ++ [(r.2.1, r.2.2)] := by
-  simp [rootShapes]
-
-/-- A phase within the wire bounds: at most `256` openings, each leaf at most `64` words and each
-path at most `32` siblings. -/
-def PhaseSmall (phase : List Opening) : Prop :=
-  phase.length ≤ 256 ∧ ∀ o ∈ phase, o.leaf.length ≤ 64 ∧ o.path.length ≤ 32
+/-- A level reads at most a digest a node. -/
+theorem pairUp_length : ∀ (nodes : List (ℕ × Digest256)) {bytes rest : Bytes}
+    {pairs : List (ℕ × Digest256 × Digest256)}, pairUp nodes bytes = some (pairs, rest) →
+      bytes.length ≤ 32 * nodes.length + rest.length
+  | [], _, _, _, h => by
+    rw [pairUp] at h
+    cases h
+    omega
+  | [(i, node)], _, _, _, h => by
+    rw [pairUp] at h
+    obtain ⟨⟨_, _⟩, hd, he⟩ := Option.map_eq_some_iff.mp h
+    cases he
+    obtain ⟨pre, hl, rfl⟩ := takeDigest_eq_some hd
+    simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+  | (i, node) :: (j, next) :: tl, bytes, rest, pairs, h => by
+    rw [pairUp] at h
+    split_ifs at h with hc
+    · obtain ⟨⟨_, _⟩, hp, he⟩ := Option.map_eq_some_iff.mp h
+      cases he
+      have := pairUp_length tl hp
+      simp only [List.length_cons]
+      omega
+    · obtain ⟨⟨_, b0⟩, hd, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨⟨_, b1⟩, hp, h⟩ := Option.bind_eq_some_iff.mp h
+      cases h
+      obtain ⟨pre, hl, rfl⟩ := takeDigest_eq_some hd
+      have := pairUp_length ((j, next) :: tl) hp
+      simp only [List.length_append, List.length_cons] at this ⊢
+      omega
+termination_by nodes => nodes.length
 
 section Run
 
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-theorem openPhase_shape {root : Digest256} {height width : ℕ} {ps : List ℕ} {phase : List Opening}
-    {rows : List (List K)} (h : some rows ∈ support (openPhase π root height width ps phase)) :
-    (∀ o ∈ phase, o.leaf.length = width ∧ o.path.length = height) ∧
-      phase.map Opening.leafIndex = ps := by
-  unfold openPhase at h
-  split_ifs at h with hc
-  · exact hc
-  · rw [mem_support_pure_iff] at h
-    cases h
+/-- `climbLevels` reads at most a digest a node a level. -/
+theorem climbLevels_length : ∀ (h : ℕ) (nodes : List (ℕ × Digest256)) {bytes rest : Bytes}
+    {levels : List (List (ℕ × Digest256 × Digest256))} {top : List (ℕ × Digest256)},
+    some (levels, top, rest) ∈ support (climbLevels π h nodes bytes) →
+      bytes.length ≤ 32 * (h * nodes.length) + rest.length
+  | 0, nodes, bytes, rest, levels, top, hs => by
+    rw [climbLevels, mem_support_pure_iff] at hs
+    cases hs
+    omega
+  | h + 1, nodes, bytes, rest, levels, top, hs => by
+    rw [climbLevels] at hs
+    split at hs
+    · rw [mem_support_pure_iff] at hs
+      cases hs
+    · next pairs b1 hp =>
+      rw [mem_support_bind_iff] at hs
+      obtain ⟨up, hup, hs⟩ := hs
+      rw [mem_support_bind_iff] at hs
+      obtain ⟨r, hr, hs⟩ := hs
+      split at hs
+      · rw [mem_support_pure_iff] at hs
+        cases hs
+      · rw [mem_support_pure_iff] at hs
+        cases hs
+        have hl := List.length_of_mem_support_mapM _ _ _ hup
+        have h1 := (pairUp_suffix nodes bytes hp).1
+        have h2 := pairUp_length nodes hp
+        have h3 := climbLevels_length h up hr
+        have h4 := Nat.mul_le_mul_left h (hl ▸ h1 : up.length ≤ nodes.length)
+        have h5 : (h + 1) * nodes.length = h * nodes.length + nodes.length := Nat.succ_mul _ _
+        omega
 
-/-- **What a run consumes**: a run of a program of cost `n` whose openings are within the wire
-bounds, `w` of them left, reads at most `n` scalars and at most `w` phases, each within the wire
-bounds. -/
-theorem run_consumes {α : Type} {height : ℕ} :
-    ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n w : ℕ) {Q : α → Prop}
-      {R : α → List (ℕ × ℕ) → ℕ → Prop} {a : α} {s' : VerifierProgramState},
-      VerifierProgram.Costs height p n Q → Wire.Wired p (rootShapes s.roots) w R →
-      some (a, s') ∈ support (Compile.run π p s) →
-      s.stream.length ≤ n + s'.stream.length ∧
-        ∃ os, s.openings = os ++ s'.openings ∧ os.length ≤ w ∧
-          ∀ ph ∈ os, PhaseSmall ph := by
+/-- **An opening reads at most a row and a path a position.** -/
+theorem openWith_length {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+    {bytes rest : Bytes} {os : List Opening}
+    (hs : some (os, rest) ∈ support (openWith π root height width row ps bytes)) :
+    bytes.length ≤ ps.length * (8 * row + 32 * height) + rest.length := by
+  unfold openWith at hs
+  dsimp only at hs
+  split at hs
+  · rw [mem_support_pure_iff] at hs
+    cases hs
+  · next leaves b1 hl =>
+    rw [mem_support_bind_iff] at hs
+    obtain ⟨nodes, hn, hs⟩ := hs
+    rw [mem_support_bind_iff] at hs
+    obtain ⟨r, hr, hs⟩ := hs
+    split at hs
+    · rw [mem_support_pure_iff] at hs
+      cases hs
+    · split_ifs at hs
+      · rw [mem_support_pure_iff] at hs
+        cases hs
+        have hl' : readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b1) := hl
+        obtain ⟨_, rfl, hmap, -, pre, hpre, rfl⟩ := readLeaves_eq_some _ hl'
+        have h1 : leaves.length = (distinctPositions ps).length := by
+          rw [← hmap, List.length_map]
+        have h3 := List.length_of_mem_support_mapM _ _ _ hn
+        have h4 := climbLevels_length π height nodes hr
+        have h5 := length_distinctPositions_le ps
+        rw [h3, h1] at h4
+        have h6 := Nat.mul_le_mul_left (8 * row) h5
+        have h7 := Nat.mul_le_mul_left height h5
+        rw [List.length_append, hpre, Nat.mul_add, Nat.mul_comm ps.length (8 * row),
+          Nat.mul_comm ps.length (32 * height), Nat.mul_assoc 32]
+        omega
+      · rw [mem_support_pure_iff] at hs
+        cases hs
+
+/-! ## What a run reads -/
+
+/-- The roots read are at most `height` high, their rows at most `64` words. -/
+def RootsSmall (height : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
+  ∀ e ∈ roots, e.2.1 ≤ height ∧ e.2.2.2 ≤ 64
+
+/-- **What a run reads**: a run of a program of cost `n`, its commitments at most `height ≥ 14`
+high with rows of at most `64` words, reads at most `16 n` bytes: a scalar is `16` bytes at a
+cost of at least `1`, and a position's row and path are at most `512 + 32 height` bytes at a cost
+of `4 (1 + height)`. -/
+theorem run_consumes {α : Type} {height : ℕ} (hh : 14 ≤ height) :
+    ∀ (p : VerifierProgram α) (s : VerifierProgramState) (n : ℕ) {Q : α → Prop} {a : α}
+      {s' : VerifierProgramState}, VerifierProgram.Costs height p n Q →
+      RootsSmall height s.roots →
+      some (a, s') ∈ support (Compile.run π p s) → s.proof.length ≤ 16 * n + s'.proof.length := by
   intro p
   induction p with
   | ret b =>
-    intro s n w Q R a s' _ _ h
+    intro s n Q a s' _ _ h
     rw [Compile.run, mem_support_pure_iff] at h
-    simp only [Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl⟩ := h
-    exact ⟨by omega, [], by simp, by simp, by simp⟩
+    cases h
+    omega
   | fail =>
-    intro s n w Q R a s' _ _ h
+    intro s n Q a s' _ _ h
     rw [Compile.run, mem_support_pure_iff] at h
     cases h
   | read k ih =>
-    intro s n w Q R a s' hc hw h
+    intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
-    · next x xs hst _ =>
+    · next x rest hx _ =>
       rw [mem_support_bind_iff] at h
       obtain ⟨_, -, h⟩ := h
-      obtain ⟨h1, os, h2, h3, h4⟩ := ih x _ (n - 1) w (hc.2 x) (by exact hw x) h
-      refine ⟨?_, os, h2, h3, h4⟩
-      rw [hst]
+      have : rest.length ≤ 16 * (n - 1) + s'.proof.length := ih x _ (n - 1) (hc.2 x) (by exact hr) h
+      have := takeScalar_length hx
       have := hc.1
-      simp only [List.length_cons] at h1 ⊢
       omega
     · rw [mem_support_pure_iff] at h
       cases h
   | sample k ih =>
-    intro s n w Q R a s' hc hw h
+    intro s n Q a s' hc hr h
     rw [Compile.run, mem_support_bind_iff] at h
-    obtain ⟨⟨c, _⟩, -, h⟩ := h
-    dsimp only at h
-    obtain ⟨h1, h2⟩ := ih c _ (n - 4) w (hc.2 c) (by exact hw c) h
-    have h1' : s.stream.length ≤ n - 4 + s'.stream.length := h1
-    exact ⟨by have := hc.1; omega, h2⟩
+    obtain ⟨⟨c, sponge⟩, -, h⟩ := h
+    have : s.proof.length ≤ 16 * (n - 4) + s'.proof.length :=
+      ih c { s with sponge := sponge } (n - 4) (hc.2 c) (by exact hr) h
+    have := hc.1
+    omega
   | grind bits k ih =>
-    intro s n w Q R a s' hc hw h
+    intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
-    · next x xs hst _ =>
+    · next x rest hx _ =>
       rw [mem_support_bind_iff] at h
       obtain ⟨⟨_, _⟩, -, h⟩ := h
       dsimp only at h
       split_ifs at h
-      · obtain ⟨h1, h2⟩ := ih _ (n - 5) w hc.2 (by exact hw) h
-        refine ⟨?_, h2⟩
-        rw [hst]
+      · have : rest.length ≤ 16 * (n - 5) + s'.proof.length := ih _ (n - 5) hc.2 (by exact hr) h
+        have := takeScalar_length hx
         have := hc.1
-        simp only [List.length_cons] at h1 ⊢
         omega
       · rw [mem_support_pure_iff] at h
         cases h
     · rw [mem_support_pure_iff] at h
       cases h
-  | commit ht wd k ih =>
-    intro s n w Q R a s' hc hw h
+  | commit ht wd row k ih =>
+    intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
-    · next x0 x1 xs hst _ =>
-      rw [mem_support_bind_iff] at h
-      obtain ⟨_, -, h⟩ := h
-      rw [mem_support_bind_iff] at h
-      obtain ⟨_, -, h⟩ := h
-      have hw' : Wire.Wired k (rootShapes s.roots ++ [(ht, wd)]) w R := hw
-      obtain ⟨h1, h2⟩ := ih _ (n - 2) w hc.2.2 (by rw [rootShapes_append]; exact hw') h
-      refine ⟨?_, h2⟩
-      rw [hst]
-      have := hc.2.1
-      simp only [List.length_cons] at h1 ⊢
-      omega
+    · next x0 rest0 hx0 _ =>
+      split at h
+      · next x1 rest1 hx1 =>
+        rw [mem_support_bind_iff] at h
+        obtain ⟨_, -, h⟩ := h
+        rw [mem_support_bind_iff] at h
+        obtain ⟨_, -, h⟩ := h
+        have hr' : RootsSmall height (s.roots ++ [(digestFromHalves (x0, x1), ht, wd, row)]) := by
+          intro e he
+          rcases List.mem_append.mp he with he | he
+          · exact hr e he
+          · rw [List.mem_singleton] at he
+            subst he
+            exact ⟨hc.1, hc.2.1⟩
+        have : rest1.length ≤ 16 * (n - 2) + s'.proof.length :=
+          ih _ (n - 2) hc.2.2.2 (by exact hr') h
+        have := takeScalar_length hx0
+        have := takeScalar_length hx1
+        have := hc.2.2.1
+        omega
+      · rw [mem_support_pure_iff] at h
+        cases h
     · rw [mem_support_pure_iff] at h
       cases h
   | query i ps k ih =>
-    intro s n w Q R a s' hc hw h
+    intro s n Q a s' hc hr h
     rw [Compile.run] at h
     split at h
-    · next root ht wd phase rest hri hso =>
+    · next root ht wd row hri =>
       rw [mem_support_bind_iff] at h
-      obtain ⟨r, hr, h⟩ := h
-      cases r with
-      | none =>
-        rw [mem_support_pure_iff] at h
+      obtain ⟨r, ho, h⟩ := h
+      split at h
+      · next os rest =>
+        obtain ⟨hht, hrow⟩ := hr _ (List.mem_of_getElem? hri)
+        have h1 := openWith_length π ho
+        have h2 : rest.length ≤
+            16 * (n - VerifierProgram.openCost height ps.length) + s'.proof.length :=
+          ih _ _ (n - VerifierProgram.openCost height ps.length) (hc.2 _) (by exact hr) h
+        have h3 := hc.1
+        have h4 := Nat.mul_le_mul_left ps.length
+          (show 8 * row + 32 * ht ≤ 64 * (1 + height) by simp only at hht hrow; omega)
+        rw [show ps.length * (64 * (1 + height)) = 16 * VerifierProgram.openCost height ps.length
+          by unfold VerifierProgram.openCost; ring] at h4
+        omega
+      · rw [mem_support_pure_iff] at h
         cases h
-      | some rows =>
-        obtain ⟨hshape, hpos⟩ := openPhase_shape π hr
-        obtain ⟨hw0, hq, hk⟩ := hw
-        have hsh : (rootShapes s.roots).getD i (0, 0) = (ht, wd) := by
-          simp [rootShapes, List.getD_eq_getElem?_getD, hri]
-        rw [hsh] at hq
-        obtain ⟨-, hql, hht, hwd, -⟩ := hq
-        dsimp only at h
-        obtain ⟨h1, os, h2, h3, h4⟩ := ih rows _ (n - VerifierProgram.openCost height ps.length)
-          (w - 1) (hc.2 rows) (by exact hk rows) h
-        have h1' : s.stream.length ≤ n - VerifierProgram.openCost height ps.length +
-          s'.stream.length := h1
-        have h2' : rest = os ++ s'.openings := h2
-        refine ⟨by omega, phase :: os, ?_, ?_, ?_⟩
-        · rw [hso, h2']
-          rfl
-        · simp only [List.length_cons]
-          omega
-        · intro ph hph
-          rcases List.mem_cons.mp hph with rfl | hph
-          · have hlen : ph.length = ps.length := by
-              rw [← hpos, List.length_map]
-            refine ⟨?_, fun o ho ↦ ?_⟩
-            · have : wireMaxQueries = 256 := rfl
-              omega
-            · obtain ⟨hl, hp⟩ := hshape o ho
-              have : wireMaxLeafWords = 64 := rfl
-              have : wireMaxHeight = 32 := rfl
-              omega
-          · exact h4 ph hph
     · rw [mem_support_pure_iff] at h
       cases h
 
-/-- An accepting `runProof` ends with the stream and the openings consumed. -/
+/-- An accepting `runProof` ends with every byte read. -/
 theorem consumed_of_runProofBool {P : VerifierProgram Bool} {seed : KeccakState} {proof : Proof}
     (h : true ∈ support (runProofBool π P seed proof)) :
-    ∃ s', some (true, s') ∈
-        support (Compile.run π P ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩) ∧
-      s'.stream = [] ∧ s'.openings = [] := by
+    ∃ s', some (true, s') ∈ support (Compile.run π P ⟨⟨seed, [], none⟩, proof, [], {}⟩) ∧
+      s'.proof = [] := by
   unfold runProofBool at h
   rw [mem_support_bind_iff] at h
   obtain ⟨r, hr, h⟩ := h
   split at h
   · next st =>
     rw [mem_support_pure_iff] at h
-    have h' := h.symm
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at h'
-    exact ⟨st, hr, h'.1, h'.2⟩
+    exact ⟨st, hr, List.isEmpty_iff.mp h.symm⟩
   · rw [mem_support_pure_iff] at h
     cases h
 
@@ -215,11 +288,11 @@ end Run
 
 /-- **The extractor input's length bound** at `N` permutation queries: the program's
 `1 + 12 · 2^30`, the public input's `4`, the queries' `1 + 51 · N`, the proof's
-`(1 + 2 · 54825) + (1 + 8 · (1 + 256 · 195)) = 509020`. -/
-def inputBound (N : ℕ) : ℕ := 51 * N + 12 * 2 ^ 30 + 509026
+`1 + 2^20`. -/
+def inputBound (N : ℕ) : ℕ := 51 * N + 12 * 2 ^ 30 + 1048583
 
 /-- The extractor input's length bound at a program of at most `2^ℓ` instructions. -/
-def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 12 * 2 ^ ℓ + 509026
+def inputBoundAt (ℓ N : ℕ) : ℕ := 51 * N + 12 * 2 ^ ℓ + 1048583
 
 theorem inputBoundAt_le {ℓ N : ℕ} (h : ℓ ≤ 30) : inputBoundAt ℓ N ≤ inputBound N := by
   have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) h
@@ -235,29 +308,20 @@ section Accepts
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-/-- **An accepted proof's shape**: at most `54825` scalars, at most `8` phases, each of at most
-`256` openings with leaves of at most `64` words and paths of at most `32` siblings. -/
-theorem proof_shape_of_accepts {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
+/-- **An accepted proof is at most `16 · leanVmCost ≤ 2^20` bytes.** -/
+theorem proof_length_of_accepts {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    proof.stream.length ≤ 54825 ∧ proof.openings.length ≤ 8 ∧
-      ∀ phase ∈ proof.openings, phase.length ≤ 256 ∧
-        ∀ o ∈ phase, o.leaf.length ≤ 64 ∧ o.path.length ≤ 32 := by
+    proof.length ≤ 2 ^ 20 := by
   unfold leanVmVerifier verifyWith at h
   simp only [runProof_eq_runProofBool] at h
   rw [mem_support_bind_iff] at h
   obtain ⟨seed, -, h⟩ := h
-  obtain ⟨s', hr, hs, ho⟩ := consumed_of_runProofBool π h
+  obtain ⟨s', hr, hs⟩ := consumed_of_runProofBool π h
   have hc := costLE_leanVmProgram (bytecodeWords program) (publicInputDigest input)
-  have hw := Wire.wired_leanVmProgram (bytecodeWords program) (publicInputDigest input)
-  obtain ⟨h1, os, h2, h3, h4⟩ := run_consumes π _ _ _ _ hc (by exact hw) hr
-  rw [hs] at h1
-  rw [ho, List.append_nil] at h2
-  have hcost : leanVmCost = 54825 := by decide
-  have hph : wireMaxPhases = 8 := rfl
-  simp only [List.length_nil, Nat.add_zero] at h1
-  simp only at h2
-  rw [h2]
-  exact ⟨by omega, by omega, h4⟩
+  have hb := run_consumes π (show 14 ≤ costHeight by decide) _ _ _ hc
+    (fun _ he ↦ absurd he List.not_mem_nil) hr
+  rw [hs] at hb
+  exact hb.trans (show 16 * leanVmCost ≤ 2 ^ 20 by decide)
 
 end Accepts
 
@@ -304,15 +368,6 @@ theorem encode_queries_length (qs : List (Common.PermutationQuery KeccakState ×
   encode_list_length_le qs 51 fun q _ ↦ by
     rcases q with ⟨q | q, y⟩ <;> simp [encode]
 
-theorem encode_opening_length_le (o : Opening) (hl : o.leaf.length ≤ 64)
-    (hp : o.path.length ≤ 32) : (encode o).length ≤ 195 := by
-  show (encode o.leafIndex ++ encode o.leaf ++ encode o.path).length ≤ _
-  have h1 := encode_list_length_le o.leaf 1 fun x _ ↦ by simp [encode]
-  have h2 := encode_list_length_le o.path 4 fun x _ ↦ by simp [encode]
-  simp only [List.length_append]
-  have : (encode o.leafIndex).length = 1 := rfl
-  omega
-
 @[expose] public section
 
 section Accepts
@@ -320,22 +375,12 @@ section Accepts
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-/-- **An accepted proof is at most `509020` numbers.** -/
+/-- **An accepted proof is at most `2^20 + 1` numbers.** -/
 theorem encode_proof_length_le {program : LeanIsaProgram} {input : PublicInput} {proof : Proof}
     (h : true ∈ support (leanVmVerifier π program input proof)) :
-    (encode proof).length ≤ 509020 := by
-  obtain ⟨hs, hn, hph⟩ := proof_shape_of_accepts π h
-  show (encode proof.stream ++ encode proof.openings).length ≤ _
-  have h1 := encode_list_length_le proof.stream 2 fun x _ ↦ by simp [encode]
-  have h2 := encode_list_length_le proof.openings (1 + 256 * 195) fun phase hp ↦ by
-    obtain ⟨hl, ho⟩ := hph phase hp
-    have := encode_list_length_le phase 195 fun o hmem ↦
-      encode_opening_length_le o (ho o hmem).1 (ho o hmem).2
-    have := Nat.mul_le_mul_right 195 hl
-    omega
-  rw [List.length_append]
-  have := Nat.mul_le_mul_right (1 + 256 * 195) hn
-  have := Nat.mul_le_mul_right 2 hs
+    (encode proof).length ≤ 1048577 := by
+  have hl := proof_length_of_accepts π h
+  rw [CostMachine.length_encode_proof]
   omega
 
 /-- Where the verifier accepts, the extractor's input is at most `inputBoundAt ℓ N` numbers, `ℓ`

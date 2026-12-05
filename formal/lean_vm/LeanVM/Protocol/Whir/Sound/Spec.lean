@@ -18,6 +18,7 @@ public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis
 import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.Verifier.Queries
 
 -- LeanVM/Protocol/Whir/Sound/Candidates.lean
 section
@@ -227,14 +228,14 @@ section
 # Uniformity of the query positions
 
 `sample_queries(transcript, 2^depth, t)` (`crates/verifier/src/whir.rs`,
-`LeanVM.Protocol.Verifier.sampleQueries`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
+`LeanVM.Protocol.Verifier.samplePositions`) draws samples `c ∈ E` and reads `int(c)` (`eToNat`,
 the two limbs as one 128-bit integer); the chunks
 `(int(c) >> (k·depth)) mod 2^depth`, `k < min(128/depth, remaining)`, are the positions.
 
 * `eNatEquiv`: `eToNat` is a bijection `E ≃ [0, 2^128)` (two independent 64-bit limbs).
 * `card_chunks`: of the `2^128` samples, exactly `2^(128 − n·depth)·a^n` have their first `n`
   chunks in a set `S` with `a` elements in `[0, 2^depth)`, for `n·depth ≤ 128`.
-* `retExp_sampleQueries_le`: the probability that all `t` positions land in `S` is at most
+* `retExp_samplePositions_le`: the probability that all `t` positions land in `S` is at most
   `(a / 2^depth)^t`, for `1 ≤ depth ≤ 128`.
 -/
 
@@ -380,32 +381,32 @@ theorem avg_chunks (depth n : ℕ) (hn : n * depth ≤ 128) (S : ℕ → Prop) [
     _ = _ := by rw [hx, one_mul, ENNReal.inv_pow]
 
 /-- **The query positions are i.i.d. uniform.** With `1 ≤ depth ≤ 128` and `rem ≤ fuel`, the
-probability that all positions of `sampleQueriesAux depth fuel rem` land in `S` is at most
+probability that all positions of `samplePositionsAux depth fuel rem` land in `S` is at most
 `(a / 2^depth)^rem`. -/
-theorem retExp_sampleQueriesAux_le (depth : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
+theorem retExp_samplePositionsAux_le (depth : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
     (S : ℕ → Prop) [DecidablePred S] :
     ∀ (fuel rem : ℕ), rem ≤ fuel → ∀ h₀ l,
-      retExp (fun qs _ ↦ allIn S qs) h₀ l (sampleQueriesAux depth fuel rem) ≤
+      retExp (fun qs _ ↦ allIn S qs) h₀ l (samplePositionsAux depth fuel rem) ≤
         ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ rem
   | 0, rem, hrem, h₀, l => by
     obtain rfl : rem = 0 := by omega
-    simp [sampleQueriesAux, retExp, allIn]
+    simp [samplePositionsAux, retExp, allIn]
   | fuel + 1, rem, hrem, h₀, l => by
     set ρ := ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal)
     by_cases h0 : rem = 0
     · subst h0
-      simp [sampleQueriesAux, retExp, allIn]
+      simp [samplePositionsAux, retExp, allIn]
     set n := min (128 / depth) rem with hn
     have hn1 : 1 ≤ n := le_min ((Nat.one_le_div_iff (by omega)).mpr h128) (by omega)
     have hnd : n * depth ≤ 128 :=
       (Nat.mul_le_mul_right _ (min_le_left _ _)).trans (Nat.div_mul_le_self 128 depth)
     have hnr : n ≤ rem := min_le_right _ _
-    simp only [sampleQueriesAux, h0, ite_false, bind_eq, pure_eq]
+    simp only [samplePositionsAux, h0, ite_false, bind_eq, pure_eq]
     rw [show sampleChallenge = (sample ret : VerifierProgram E) from rfl, VerifierProgram.bind]
     simp only [retExp, ret_bind]
     have hin : ∀ c : E,
         retExp (fun qs _ ↦ allIn S qs) h₀ (l ++ [Ev.sample c])
-          ((sampleQueriesAux depth fuel (rem - n)).bind fun rest ↦
+          ((samplePositionsAux depth fuel (rem - n)).bind fun rest ↦
             ret ((List.range n).map (fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) ++ rest)) ≤
         allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) *
           ρ ^ (rem - n) := by
@@ -418,7 +419,7 @@ theorem retExp_sampleQueriesAux_le (depth : ℕ) (h1 : 1 ≤ depth) (h128 : dept
         funext a h; simp [retExp, allIn_append]
       rw [this, retExp_const_mul]
       gcongr
-      exact retExp_sampleQueriesAux_le depth h1 h128 S fuel (rem - n) (by omega) _ _
+      exact retExp_samplePositionsAux_le depth h1 h128 S fuel (rem - n) (by omega) _ _
     calc (Fintype.card E : ENNReal)⁻¹ * ∑ c : E, _
         ≤ (Fintype.card E : ENNReal)⁻¹ * ∑ c : E,
           allIn S ((List.range n).map fun k ↦ (eToNat c >>> (k * depth)) % 2 ^ depth) *
@@ -429,11 +430,11 @@ theorem retExp_sampleQueriesAux_le (depth : ℕ) (h1 : 1 ≤ depth) (h128 : dept
 
 /-- **`sample_queries` positions are i.i.d. uniform**: all `t` positions land in `S` with
 probability at most `(a / 2^depth)^t`. -/
-theorem retExp_sampleQueries_le (depth t : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
+theorem retExp_samplePositions_le (depth t : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
     (S : ℕ → Prop) [DecidablePred S] (h₀ l : List Ev) :
-    retExp (fun qs _ ↦ allIn S qs) h₀ l (sampleQueries depth t) ≤
+    retExp (fun qs _ ↦ allIn S qs) h₀ l (samplePositions depth t) ≤
       ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ t :=
-  retExp_sampleQueriesAux_le depth h1 h128 S t t le_rfl h₀ l
+  retExp_samplePositionsAux_le depth h1 h128 S t t le_rfl h₀ l
 
 end
 end LeanVM.Protocol.Whir.Sound
@@ -450,7 +451,7 @@ The calculus bounds a move-free fragment jointly (`Spec.ofNoMove`). This module 
 
 * `NoMoves`: a program whose every node is a sample, an opening, a return or a rejection, closed
   under `bind`; `NoMoves.not_isMove` discharges the hypothesis of `Spec.ofNoMove`.
-* `retExp_sampleQueriesAux_restrict_len`: the positions `sample_queries` returns are below
+* `retExp_samplePositionsAux_restrict_len`: the positions `sample_queries` returns are below
   `2^depth` (chunks are reduced modulo `2^depth`) and as many as requested, so an expectation
   over them only sees such position lists.
 * `queryFrag depth t i`: the query group `sample_queries`, `λ`, opening of commitment `i`, as one
@@ -511,36 +512,38 @@ theorem NoMoves.bind {p : VerifierProgram α} {f : α → VerifierProgram β} (h
 
 theorem noMoves_sampleE : NoMoves sampleChallenge := NoMoves.sample fun c ↦ NoMoves.ret c
 
-theorem noMoves_queryP (i : ℕ) (ps : List ℕ) : NoMoves (queryOpenings i ps) :=
-  NoMoves.query fun rows ↦ NoMoves.ret rows
-
 theorem noMoves_sampleN : ∀ n, NoMoves (sampleChallenges n)
   | 0 => NoMoves.ret []
   | n + 1 => noMoves_sampleE.bind fun _ ↦ (noMoves_sampleN n).bind fun _ ↦ NoMoves.ret _
 
 theorem noMoves_sampleQueriesAux (depth : ℕ) : ∀ fuel rem, NoMoves (sampleQueriesAux depth fuel rem)
-  | 0, rem => NoMoves.ret []
+  | 0, rem => NoMoves.ret _
   | fuel + 1, rem => by
     unfold sampleQueriesAux
     split
-    · exact NoMoves.ret []
+    · exact NoMoves.ret _
     · exact noMoves_sampleE.bind fun _ ↦
-        (noMoves_sampleQueriesAux depth fuel _).bind fun _ ↦ NoMoves.ret _
+        (noMoves_sampleQueriesAux depth fuel _).bind fun ⟨_, _⟩ ↦ NoMoves.ret _
+
+theorem noMoves_samplePositionsAux (depth fuel rem : ℕ) :
+    NoMoves (samplePositionsAux depth fuel rem) := by
+  rw [samplePositionsAux_eq]
+  exact (noMoves_sampleQueriesAux depth fuel rem).bind fun _ ↦ NoMoves.ret _
 
 /-! ## The positions are in range -/
 
 /-- An expectation over `sample_queries` only sees position lists of the requested length below
 `2^depth`. -/
-theorem retExp_sampleQueriesAux_restrict_len (depth : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
+theorem retExp_samplePositionsAux_restrict_len (depth : ℕ) (h1 : 1 ≤ depth) (h128 : depth ≤ 128)
     (g : List ℕ → List Ev → ENNReal) :
-    ∀ fuel rem, rem ≤ fuel → ∀ h₀ l, retExp g h₀ l (sampleQueriesAux depth fuel rem) =
+    ∀ fuel rem, rem ≤ fuel → ∀ h₀ l, retExp g h₀ l (samplePositionsAux depth fuel rem) =
       retExp (fun qs h ↦ if (∀ q ∈ qs, q < 2 ^ depth) ∧ qs.length = rem then g qs h else 0) h₀ l
-        (sampleQueriesAux depth fuel rem)
+        (samplePositionsAux depth fuel rem)
   | 0, rem, hrem, h₀, l => by
     obtain rfl : rem = 0 := by omega
-    simp [sampleQueriesAux, retExp]
+    simp [samplePositionsAux, retExp]
   | fuel + 1, rem, hrem, h₀, l => by
-    unfold sampleQueriesAux
+    unfold samplePositionsAux
     split
     · rename_i h0
       subst h0
@@ -555,8 +558,8 @@ theorem retExp_sampleQueriesAux_restrict_len (depth : ℕ) (h1 : 1 ≤ depth) (h
       congr 1
       refine Finset.sum_congr rfl fun c _ ↦ ?_
       rw [retExp_bind, retExp_bind]
-      rw [retExp_sampleQueriesAux_restrict_len depth h1 h128 _ fuel _ (by omega) h₀ _]
-      conv_rhs => rw [retExp_sampleQueriesAux_restrict_len depth h1 h128 _ fuel _ (by omega) h₀ _]
+      rw [retExp_samplePositionsAux_restrict_len depth h1 h128 _ fuel _ (by omega) h₀ _]
+      conv_rhs => rw [retExp_samplePositionsAux_restrict_len depth h1 h128 _ fuel _ (by omega) h₀ _]
       congr 1
       funext rest h
       simp only [retExp]
@@ -579,7 +582,7 @@ theorem retExp_sampleQueriesAux_restrict_len (depth : ℕ) (h1 : 1 ≤ depth) (h
 
 /-- The query group: positions, `λ`, the opening of commitment `i`. -/
 def queryFrag (depth t i : ℕ) : VerifierProgram (List ℕ × E × List (List K)) :=
-  sampleQueries depth t >>= fun qs ↦ sampleChallenge >>= fun lam ↦ queryOpenings i qs >>= fun words ↦
+  samplePositions depth t >>= fun qs ↦ sampleChallenge >>= fun lam ↦ queryOpenings i qs >>= fun words ↦
     VerifierProgram.ret (qs, lam, words)
 
 end
@@ -945,10 +948,10 @@ noncomputable def grindInv (I : CInv) {b : ℕ} (hb : b ≠ 0) (hT : (2 : ENNRea
   Spec.grindPos hb (fun h₀ hI ↦ by simpa using hI) hT
 
 /-- A commitment appends its word. -/
-noncomputable def commitInv (I I' : CInv) (ht wd : ℕ)
+noncomputable def commitInv (I I' : CInv) (ht wd row : ℕ)
     (hI : ∀ cs W, I cs → WellShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
-    Spec (readCommitment ht wd) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
-  Spec.commitP ht wd (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
+    Spec (readCommitment ht wd row) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
+  Spec.commitP ht wd row (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
 
 end
 end LeanVM.Protocol.Whir.Sound
@@ -1408,15 +1411,15 @@ theorem escRet_queries_le (Q : List ℕ → List (ℕ × ℕ × Word) → Prop) 
     (h1 : 1 ≤ depth) (h128 : depth ≤ 128) (h₀ : List Ev) (S : ℕ → Prop) [DecidablePred S]
     (hS : ∀ qs : List ℕ, (∀ q ∈ qs, q < 2 ^ depth) → qs.length = t → ¬ Q qs (commits h₀) →
       ∀ q ∈ qs, S q) :
-    escRet (fun qs h ↦ Q qs (commits h)) h₀ [] (sampleQueries depth t) ≤
+    escRet (fun qs h ↦ Q qs (commits h)) h₀ [] (samplePositions depth t) ≤
       ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ t := by
   unfold escRet
   have hc := retExp_commits (fun a cs ↦ if Q a cs then (0 : ENNReal) else 1)
-    (sampleQueries depth t) h₀ []
-  rw [hc, List.append_nil, sampleQueries,
-    retExp_sampleQueriesAux_restrict_len depth h1 h128 _ t t le_rfl]
+    (samplePositions depth t) h₀ []
+  rw [hc, List.append_nil, samplePositions,
+    retExp_samplePositionsAux_restrict_len depth h1 h128 _ t t le_rfl]
   refine le_trans (retExp_mono (g' := fun qs _ ↦ allIn S qs) (fun qs _ ↦ ?_) _ _ _)
-    (retExp_sampleQueries_le depth t h1 h128 S h₀ [])
+    (retExp_samplePositions_le depth t h1 h128 S h₀ [])
   split_ifs with hr hQ <;> simp only [allIn, zero_le]
   · split_ifs with hall
     · exact le_rfl
@@ -1457,13 +1460,14 @@ high part and the next level's state. -/
 def midTailC {α : Type} (logN : ℕ) (index : ℕ) (level next : Whir.Level)
     (k : List E → WhirState → VerifierProgram α) (s : WhirState) (rounds : List FoldRound) :
     VerifierProgram α :=
-  readCommitment (logN - s.alphas.length - next.fold + next.logInvRate) (2 * 2 ^ next.fold) >>=
+  readCommitment (logN - s.alphas.length - next.fold + next.logInvRate) (2 * 2 ^ next.fold)
+      (2 * 2 ^ next.fold) >>=
     fun _ ↦ readScalars level.fold >>= fun high ↦
   grindProofOfWork Whir.oodGrindingBits >>= fun _ ↦
   sampleChallenges (logN - s.alphas.length) >>= fun z ↦
   readScalar >>= fun y ↦
   grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
-  sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
+  samplePositions (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
   sampleChallenge >>= fun lam ↦
   queryOpenings index qs >>= fun words ↦
   k high (glueLevel s lam (logN - s.alphas.length) z y qs (powers lam qs.length)
@@ -1478,7 +1482,8 @@ def midTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level next
 theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
     (level next : Whir.Level) (rest : List Whir.Level) (s : WhirState) :
     whirLevels logN laneFolds eb index (level :: next :: rest) s =
-      foldRounds level.fold s >>= fun r ↦ midTail logN laneFolds eb index level next rest r.1 r.2 :=
+      foldRounds level.fold s >>= fun r ↦ midTail logN laneFolds eb index level next rest r.1 r.2 := by
+  simp only [midTail, midTailC, bind_eq, ← sampleQueries_bind_snd]
   rfl
 
 /-! ## The doom and the hypotheses -/
@@ -1609,7 +1614,7 @@ theorem escRet_mid_queries_le (hκ : P.κ = P'.ℓ + P'.κ) (hA : 1 ≤ P.A) (h�
     (z : List E) (y : E) (t : ℕ) (h₀ : List Ev)
     (hI : MidI2 μ ℓ₀ w i P P' pre B s rounds high z (commits h₀)) :
     escRet (fun qs h ↦ MidI3 μ ℓ₀ w i P P' pre B hκ s rounds high z y qs (commits h) ∧
-      qs.length = t) h₀ [] (sampleQueries (P.κ + P.R) t) ≤ eQuery P t := by
+      qs.length = t) h₀ [] (samplePositions (P.κ + P.R) t) ≤ eQuery P t := by
   obtain ⟨⟨hR, hS, hS', hlen, hr⟩, hhigh, hz, hsep⟩ := hI
   set C : Fin P.n → E := fun v ↦ foldsA P.dom rounds (laneO i (commits h₀) P.n) 0 v
   have hviol : TViol P.κ P.dom (fun _ : Fin 0 → Bool ↦ C) (runW w ℓ₀ s) s.claim (P.thr P.ℓ)
@@ -1708,7 +1713,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
   (commitInv (T := 0)
       (fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧ (ShapeOK i P cs ∧ cs.length = i + 1)) ∧
         rounds.length = P.ℓ)
-      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ (fun cs W hI hW ↦ by
+      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ _ (fun cs W hI hW ↦ by
         obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hI.1.1 hB
           hI.1.2.1 hI.1.2.2 hmu.1 W hW
         exact ⟨h1, h2, h3, h4, hI.2⟩) zero_le).bind' fun _ ↦
@@ -1731,7 +1736,7 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
   (Spec.ofNoMove (Pre := fun h ↦ MidI2 μ ℓ₀ w i P P' pre B s rounds high z (commits h))
     (Post := fun qs h ↦ MidI3 μ ℓ₀ w i P P' pre B M.hκ s rounds high z y qs (commits h) ∧
       qs.length = level.queries) (T := eLam P' level.queries + 0)
-    (noMoves_sampleQueriesAux _ _ _).noMove M.eQ1 fun h₀ hp ↦ by
+    (noMoves_samplePositionsAux _ _ _).noMove M.eQ1 fun h₀ hp ↦ by
       rw [hmu.1, hlev.2]
       exact escRet_mid_queries_le M.hκ M.hA M.hℓ M.hℓκ s rounds high z y _ h₀ hp).bind' fun qs ↦
   (Spec.sampleE (Pre := fun h ↦ MidI3 μ ℓ₀ w i P P' pre B M.hκ s rounds high z y qs (commits h) ∧
@@ -1913,9 +1918,10 @@ section
 # The final level
 
 `whirLevels` on `[level]` (`crates/verifier/src/whir.rs`): the level's fold rounds, then
-`finalTail`: the folded lane's `2^μ + ℓ` coefficients, a `17`-bit grind, the positions, their
-rows and the check that each row folds to the lane's value at its point (one group, `eQuery`),
-the tail sumcheck on the lane's low part (`tailSpec`), and the terminal check, which fails.
+`finalTail`: the folded lane's `2^μ + ℓ` coefficients, a `17`-bit grind, the positions (one group,
+`eQuery`), the echo of their first challenge, their rows and the check that each row folds to the
+lane's value at its point, the tail sumcheck on the lane's low part (`tailSpec`), and the terminal
+check, which fails.
 
 The query group's doom is `TailInv` with no tail challenge: if the lane `P` agrees with the folded
 word on at least `A` columns it violates the running claim, and so does its low part; otherwise a
@@ -1929,57 +1935,65 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-! ## The query group -/
+/-! ## The final level's positions -/
+
+/-- What the positions `qs` leave of a predicate `Post` of the commitments: `Post`, unless the
+rows commitment `i` holds at `qs` fail the check. -/
+def checkThen (Post : List (ℕ × ℕ × Word) → Prop) (i : ℕ)
+    (check : List ℕ → List (List K) → Prop) (qs : List ℕ) : List (ℕ × ℕ × Word) → Prop :=
+  fun cs ↦ ∀ rows, (cs[i]?.map fun c ↦ qs.map fun p ↦ c.2.2 (p % 2 ^ c.1)) = some rows →
+    check qs rows → Post cs
 
 open Classical in
-/-- **A group of positions, openings and a check**: if every position list (in range, `t` of
-them) whose rows pass the check while the commitments break `Post` lies in `S`, the group
-escapes `Post` with probability at most `(|S| / 2^depth)^t`. -/
-theorem escRet_queryCheck_le (Post : List (ℕ × ℕ × Word) → Prop) (i depth t : ℕ)
+/-- **The final positions' escape**: if every position list (in range, `t` of them) whose rows
+pass the check while the commitments break `Post` lies in `S`, the positions leave the check
+passing and `Post` broken with probability at most `(|S| / 2^depth)^t`. -/
+theorem escRet_firstQueries_le (Post : List (ℕ × ℕ × Word) → Prop) (i depth t : ℕ)
     (h1 : 1 ≤ depth) (h128 : depth ≤ 128) (h₀ : List Ev) {wd : ℕ} {W : Word}
     (hc : (commits h₀)[i]? = some (depth, wd, W))
-    (check : List ℕ → List (List K) → Prop) [∀ qs words, Decidable (check qs words)]
+    (check : List ℕ → List (List K) → Prop)
     (S : ℕ → Prop) [DecidablePred S]
     (hS : ∀ qs : List ℕ, (∀ q ∈ qs, q < 2 ^ depth) → qs.length = t → check qs (qs.map W) →
       ¬ Post (commits h₀) → ∀ q ∈ qs, S q) :
-    escRet (fun _ h ↦ Post (commits h)) h₀ []
-      (sampleQueries depth t >>= fun qs ↦ queryOpenings i qs >>= fun words ↦
-        VerifierProgram.require (check qs words)) ≤
+    escRet (fun r h ↦ checkThen Post i check r.2 (commits h)) h₀ [] (sampleQueries depth t) ≤
       ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ t := by
-  unfold escRet
-  rw [bind_eq, retExp_bind]
-  let G : List ℕ → List (ℕ × ℕ × Word) → ENNReal := fun qs cs ↦
-    match cs[i]?.map fun c ↦ qs.map fun p ↦ c.2.2 (p % 2 ^ c.1) with
-    | some rows => if check qs rows then (if Post cs then 0 else 1) else 0
-    | none => 0
-  have hin : ∀ qs h, retExp (fun _ h ↦ if Post (commits h) then (0 : ENNReal) else 1) h []
-      (queryOpenings i qs >>= fun words ↦ VerifierProgram.require (check qs words)) =
-      G qs (commits h) := by
-    intro qs h
-    rw [bind_eq, retExp_bind, retExp_queryP, List.append_nil]
-    simp only [answer, G]
-    split
-    · rename_i rows hr
-      rw [hr]
-      simp only [VerifierProgram.require]
-      split_ifs <;> simp_all [retExp, commits_append_query]
-    · rename_i hr
-      rw [hr]
-  simp only [hin]
-  rw [retExp_commits G, List.append_nil, sampleQueries,
-    retExp_sampleQueriesAux_restrict_len depth h1 h128 _ t t le_rfl]
-  refine le_trans (retExp_mono (g' := fun qs _ ↦ allIn S qs) (fun qs _ ↦ ?_) _ _ _)
-    (retExp_sampleQueries_le depth t h1 h128 S h₀ [])
-  split_ifs with hr
-  · simp only [G, hc, Option.map_some]
-    have hmap : (qs.map fun p ↦ W (p % 2 ^ depth)) = qs.map W :=
-      List.map_congr_left fun q hq ↦ by rw [Nat.mod_eq_of_lt (hr.1 q hq)]
-    rw [hmap]
-    split_ifs with hch hP <;> simp only [allIn, zero_le]
-    split_ifs with hall
-    · exact le_rfl
-    · exact absurd (hS qs hr.1 hr.2 hch hP) hall
-  · exact zero_le
+  have h := escRet_queries_le (checkThen Post i check) depth t h1 h128 h₀ S
+    fun qs hqs hlen hn ↦ by
+      have hmap : (qs.map fun p ↦ W (p % 2 ^ depth)) = qs.map W :=
+        List.map_congr_left fun q hq ↦ by rw [Nat.mod_eq_of_lt (hqs q hq)]
+      simp only [checkThen, hc, Option.map_some, Option.some.injEq, forall_eq', hmap,
+        Classical.not_imp] at hn
+      exact hS qs hqs hlen hn.1 hn.2
+  rw [samplePositions_eq] at h
+  unfold escRet at h ⊢
+  rw [retExp_bind] at h
+  simpa only [retExp, List.append_nil] using h
+
+open Classical in
+/-- **The final level's query group**: the positions, the echo of their first challenge, the
+openings and the check. The positions escape `Post` within `e`; the echo, the openings and the
+check keep what the positions leave. -/
+noncomputable def finalQueriesSpec {εmax e : ENNReal} {Pre : List Ev → Prop}
+    (Post : List (ℕ × ℕ × Word) → Prop) (i depth t : ℕ)
+    (check : List ℕ → List (List K) → Prop) [∀ qs words, Decidable (check qs words)]
+    (he : e < 1)
+    (h : ∀ h₀, Pre h₀ → escRet (fun r h ↦ checkThen Post i check r.2 (commits h)) h₀ []
+      (sampleQueries depth t) ≤ e) :
+    Spec (sampleFinalQueries depth t >>= fun qs ↦ queryOpenings i qs >>= fun words ↦
+        VerifierProgram.require (check qs words))
+      Pre (fun _ h ↦ Post (commits h)) εmax (e + 0) 0 :=
+  ((Spec.ofNoMove (Pre := Pre) (Post := fun r h ↦ checkThen Post i check r.2 (commits h)) (T := 0)
+      (noMoves_sampleQueriesAux depth t t).noMove he h).bind' fun r ↦
+    (readInv (checkThen Post i check r.2) (T := 0) zero_le).bind' fun echo ↦
+    (Spec.require (c := echo = r.1) (Post := fun _ h ↦ checkThen Post i check r.2 (commits h))
+      fun _ hp _ ↦ hp).bind' fun _ ↦
+    (Spec.queryP (T := 0) (Pre := fun h ↦ checkThen Post i check r.2 (commits h))
+      (Post := fun rows h ↦ check r.2 rows → Post (commits h)) i r.2
+      fun h₀ rows hp ha ↦ by
+        rw [commits_append_query]
+        exact hp rows ha).bind' fun rows ↦
+    Spec.require (c := check r.2 rows) (Post := fun _ h ↦ Post (commits h))
+      fun _ hp hc ↦ hp hc).congr (sampleFinalQueries_bind depth t _).symm
 
 /-! ## The program -/
 
@@ -1988,7 +2002,7 @@ def finalTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : 
     (s : WhirState) (rounds : List FoldRound) : VerifierProgram Unit :=
   readScalars (2 ^ (logN - s.alphas.length) + level.fold) >>= fun folded ↦
   grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
-  (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
+  (sampleFinalQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
       foldRow (lanesOf index row) (K.ofBits qq) rounds =
@@ -2004,7 +2018,7 @@ def finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level :
     (s : WhirState) (rounds : List FoldRound) : VerifierProgram (List E) :=
   readScalars (2 ^ (logN - s.alphas.length) + level.fold) >>= fun folded ↦
   grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
-  (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
+  (sampleFinalQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
       foldRow (lanesOf index row) (K.ofBits qq) rounds =
@@ -2029,7 +2043,7 @@ theorem whirLevels_final (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ
     (level : Whir.Level) (s : WhirState) :
     whirLevels logN laneFolds eb index [level] s =
       foldRounds level.fold s >>= fun r ↦ finalTail logN laneFolds eb index level r.1 r.2 := by
-  simp only [whirLevels, finalTail, bind_eq, VerifierProgram.bind_assoc]
+  simp only [whirLevels, finalTail, bind_eq, VerifierProgram.bind_assoc, sampleFinalQueries_bind]
   rfl
 
 /-! ## The terminal weight -/
@@ -2207,15 +2221,11 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
   (grindInv (fun cs ↦ folded.length = 2 ^ (μ - s.alphas.length) + level.fold ∧ I cs)
     (b := Whir.queryGrindingBits) (by decide) (T := eQuery P level.queries + 0)
     (by simpa using F.eQ)).bind' fun _ ↦
-  (Spec.ofNoMove (Pre := fun h ↦ folded.length = 2 ^ (μ - s.alphas.length) + level.fold ∧
+  (finalQueriesSpec (Pre := fun h ↦ folded.length = 2 ^ (μ - s.alphas.length) + level.fold ∧
       I (commits h))
-    (Post := fun _ h ↦ TailInv (runW w ℓ₀ s) (res folded) [] (μ - s.alphas.length) s.claim ∨
-      X folded h)
-    (T := 0)
-    ((noMoves_sampleQueriesAux _ _ _).bind fun _ ↦ (noMoves_queryP _ _).bind fun _ ↦ by
-      unfold VerifierProgram.require; split
-      · exact NoMoves.ret _
-      · exact NoMoves.fail).noMove F.eQ1 fun h₀ hp ↦ by
+    (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] (μ - s.alphas.length) s.claim ∨
+      FinGood i P B rounds folded cs)
+    i (μ - s.alphas.length + level.logInvRate) level.queries _ F.eQ1 fun h₀ hp ↦ by
       obtain ⟨hfl, ⟨hR, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
       have hκ := hmu.1
       have hres : (res folded).length = 2 ^ (([] : List E).length + (μ - s.alphas.length)) := by
@@ -2238,7 +2248,7 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
       have hdepth : 1 ≤ P.κ + P.R := by have := P.hR; omega
       have hW' : (commits h₀)[i]? = some (P.κ + P.R, wdOf i P.ℓ, W) := hW
       rw [hκ, hlev.2]
-      refine (escRet_queryCheck_le (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] P.κ s.claim ∨
+      refine (escRet_firstQueries_le (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] P.κ s.claim ∨
           FinGood i P B rounds folded cs)
         i (P.κ + P.R) level.queries hdepth (by have := P.h64; omega) h₀ hW' _
         (fun j ↦ ∃ h : j < P.n, (⟨j, h⟩ : Fin P.n) ∈ S) fun qs hqs _ hch hT q hq ↦ ?_).trans ?_

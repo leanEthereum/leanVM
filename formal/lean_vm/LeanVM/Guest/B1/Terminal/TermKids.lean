@@ -314,10 +314,6 @@ theorem piW_getD {rm : E} {ps : List E} {m k : ℕ} (hk : k ≤ m) :
   rw [List.getD_eq_getElem _ _ (by simp [piW]; omega)]
   simp [piW]
 
-theorem ofK_gpow_mul_gen (b c : ℕ) : ofK (addressOfIndex b) * gen ^ c = ofK (addressOfIndex (b +
-    c)) := by
-  rw [gen_pow_eq_ofK, ← ofK_mul, addressOfIndex, addressOfIndex, addressOfIndex, pow_add]
-
 theorem regionL_cons {L : Main.Layout} (q : ℕ × List E) {i : ℕ} (h : RegionL L i) :
     RegionL (q :: L) i := by
   obtain ⟨q', hq, h⟩ := h

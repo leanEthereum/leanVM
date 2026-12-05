@@ -1,6 +1,8 @@
 """Rewrite the deployed specializations' lists the WHIR queries' proofs read, from the guest data:
-`openingQueriesLoops` (`B1/Opening/QueriesLoops.lean`) and `queryWindowsShapes` (`B1/Bits/QueryWindowsT.lean`),
-each in the core IR's order, each marked generated.
+`openingQueriesLoops` (each specialization, its loop, `opening_first`'s at level 0 and `1` deeper, its shape),
+`level0RowFns` and `level0RowsFns` (`B1/Opening/QueriesLoops.lean`) and `queryWindowsShapes`
+(`B1/Bits/QueryWindowsT.lean`), each in the core IR's order (a level-0 row's by its count of zero lanes), each marked
+generated.
 
     python3 -I scripts/whir-queries/lists.py LEAN_VM
 """
@@ -23,8 +25,14 @@ def replace_list(path, name, items):
 
 specs = gen.oq_specs()
 replace_list(os.path.join(B1, 'Opening', 'QueriesLoops.lean'), 'openingQueriesLoops',
-             ['(fn_idx%% «%s»,\n      fn_idx%% «%s»,\n      %s)' % (gen.stable[d['name']], gen.stable[d['loop']], gen.shape(d))
+             ['(fn_idx%% «%s»,\n      fn_idx%% «%s»,\n      %s,\n      %s)' % (
+                 gen.stable[d['name']], gen.stable[d['loop']],
+                 'fn_idx% «' + gen.stable[d['first']] + '»' if d['first'] else '1', gen.shape(d))
               for d in specs])
+for fam in ('row', 'rows'):
+    zs = gen.l0_specs(fam)
+    replace_list(os.path.join(B1, 'Opening', 'QueriesLoops.lean'), 'level0%sFns' % fam.capitalize(),
+                 ['fn_idx% «' + gen.stable[n] + '»' for n in zs])
 qws = sorted((tuple(map(int, n[len('decode_query_windows__L'):].split('_L'))), n)
              for n, i in gen.fns.items() if n.startswith('decode_query_windows__L'))
 replace_list(os.path.join(B1, 'Bits', 'QueryWindowsT.lean'), 'queryWindowsShapes',  # sorted as genqwdata's

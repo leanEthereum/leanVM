@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmSponge
+public import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 
 /-!
 # Compiled prices within the models: the sponge, the seed, the skeleton's replay
@@ -16,8 +17,11 @@ within the models of `AsmSponge.lean`, on a dictionary whose forward table holds
 * **`bytecodeWordsF_price_le`**, **`seedD_price_le`**: within `bytecodeWordsM_le`'s and
   `seedM_le`'s bounds; `absorbBlockD`, `absorbWithD` and `keccak256D` within their models;
 * the duplex `48700` (`duplexM = 64729`), hence **`skelReplayD_price_le`**: within the model's
-  operation `skelOpM 64` an operation, with at most `64` roots;
-* **`skelReplayD_roots`**: a replay appends its skeleton's commitments' shapes (`commitShapes`).
+  `skelOpM` an operation, `commitOpM 64` a commitment and `queryOpM` an opening besides, a step a
+  challenge kept and `dropByteM` a byte of the proof left (the openings' bytes,
+  `LinkAsmBytes.lean`), on small operations (`OpSmall`) with at most `64` roots;
+* **`skelReplayD_roots`**, `skelReplayD_spOK`: a replay appends its skeleton's commitments' shapes
+  (`commitShapes`) and keeps the sponge reachable.
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -326,15 +330,15 @@ theorem spOK_of_absorbNonceD {d : Dict} {sp : Sponge} {n : E} {c : UInt64 × Spo
 
 /-! ## The skeleton's replay -/
 
-theorem skelLam0_price_le (x : E) (r : List EvP × VerifierProgramState) :
+theorem skelLam0_price_le (x : E) (r : List EvP × ReplayState) :
     skelReplayDC.lam0.price x r + capture 1 ≤ 214 := by
   rw [skelReplayDC.lam0.price_eq]; kit_omega [sponge_atoms]
 
-theorem skelLam1_price_le (c : E × Sponge) (r : List EvP × VerifierProgramState) :
+theorem skelLam1_price_le (c : E × Sponge) (r : List EvP × ReplayState) :
     skelReplayDC.lam1.price c r + capture 1 ≤ 232 := by
   rw [skelReplayDC.lam1.price_eq]; kit_omega [sponge_atoms]
 
-theorem skelLam2_price_le (r : List EvP × VerifierProgramState) :
+theorem skelLam2_price_le (r : List EvP × ReplayState) :
     skelReplayDC.lam2.price r + capture 0 ≤ 172 := by
   rw [skelReplayDC.lam2.price_eq]; kit_omega [sponge_atoms]
 
@@ -342,186 +346,257 @@ theorem digestFromHalves_price_le (h : E × E) :
     KeccakHash.digestFromHalves.c0.price h ≤ 451 := by
   rw [KeccakHash.digestFromHalves.c0.price_eq]; kit_omega [sponge_atoms]
 
-/-- **The skeleton's replay**: within the model's operation (`skelOpM 64`), its sponge reachable,
-at most `64` roots in all. -/
-theorem skelReplayD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op)
-    (s : VerifierProgramState), SpOK s.sponge →
-      s.roots.length + (commitShapes sk).length ≤ 64 →
-      skelReplayDC.price d sk s ≤ sk.length * skelOpM 64 + 116
-  | [], s, _, _ => by rw [skelReplayDC.price_eq]; dsimp only; kit_omega [sponge_atoms]
-  | op :: sk, ⟨sp, stream, openings, roots⟩, hs, hr => by
+/-- The roots a replay's price reads: at most `64` high, rows of at most `64` words. -/
+def RootsSmall (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
+  ∀ x ∈ roots, x.2.1 ≤ 64 ∧ x.2.2.2 ≤ 64
+
+/-- **The skeleton's replay**: within the model's operation (`skelOpM`), a commitment
+(`commitOpM 64`) and an opening (`queryOpM`) besides, a step a challenge kept and `dropByteM` a
+byte of the proof left; its sponge reachable, its operations small, at most `64` roots in all. -/
+theorem skelReplayD_price_le {d : Dict} (hd : FwdOK d) : ∀ (sk : List Op) (cs : List E)
+    (s : ReplayState), SpOK s.sponge →
+      s.roots.length + (commitShapes sk).length ≤ 64 → RootsSmall s.roots →
+      (∀ op ∈ sk, OpSmall op) →
+      skelReplayDC.price d sk cs s ≤ sk.length * skelOpM + (commitShapes sk).length * commitOpM 64 +
+        (queryShapes sk).length * queryOpM + cs.length * step + s.proof.length * dropByteM + 116
+  | [], cs, s, _, _, _, _ => by rw [skelReplayDC.price_eq]; dsimp only; kit_omega [sponge_atoms]
+  | op :: sk, cs, ⟨sp, proof, roots⟩, hs, hr, hro, hsk => by
     have ih := skelReplayD_price_le hd sk
-    have hO (f : List EvP × VerifierProgramState → List EvP × VerifierProgramState)
-        (pf : List EvP × VerifierProgramState → ℕ) (c : ℕ) (h : ∀ r, pf r ≤ c) o :=
+    have hsk' : ∀ op ∈ sk, OpSmall op := fun o ho ↦ hsk o (List.mem_cons_of_mem _ ho)
+    have hop := hsk op List.mem_cons_self
+    have hO (f : List EvP × ReplayState → List EvP × ReplayState)
+        (pf : List EvP × ReplayState → ℕ) (c : ℕ) (h : ∀ r, pf r ≤ c) o :=
       optionMap_le f pf o h
-    have hm : skelOpM 64 = 170082 := sponge_eq.2.2.2.2.2.2
+    have hm : skelOpM = 154969 := sponge_eq.2.2.2.2.2.2.1
+    have hc : commitOpM 64 = 207142 := sponge_eq.2.2.2.2.2.2.2
+    have hq : queryOpM = 70000000 := rfl
+    have hb : dropByteM = 210 := rfl
+    have hst : step = 439 := rfl
     rw [skelReplayDC.price_eq]
-    rw [hm] at ih ⊢
+    rw [hm, hc, hq, hb, hst] at ih ⊢
     cases op with
     | read =>
-      dsimp only at hs hr ⊢
-      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-      rcases stream with _ | ⟨x, xs⟩
+      dsimp only at hs hr hro ⊢
+      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, commitShapes, queryShapes_read]
+      have hT := takeScalar_le proof
+      rcases ht : takeScalar proof with _ | ⟨x, rest⟩
       · dsimp only; kit_omega [sponge_atoms]
+      have hrest : rest.length ≤ proof.length := by
+        obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht
+        simp
       rcases hg : sp.ground with _ | g
       · have hA := absorbD_price_le hd hs x dsObserve
         dsimp only
         rcases hv : absorbD d sp x dsObserve with _ | v
         · dsimp only; kit_omega [sponge_atoms]
-        · have := ih ⟨v, xs, openings, roots⟩ (spOK_of_absorbD hs (by decide) hv)
-            (by simpa [commitShapes] using hr)
+        · have := ih cs ⟨v, rest, roots⟩ (spOK_of_absorbD hs (by decide) hv)
+            (by simpa [commitShapes] using hr) hro hsk'
           have := hO (fun r ↦ ((some x, none) :: r.1, r.2))
             (fun r ↦ skelReplayDC.lam0.price x r + capture 1) _ (skelLam0_price_le x)
-            (skelReplayD d sk ⟨v, xs, openings, roots⟩)
-          dsimp only
+            (skelReplayD d sk cs ⟨v, rest, roots⟩)
+          dsimp only at *
           kit_omega [sponge_atoms]
       · dsimp only; kit_omega [sponge_atoms]
     | sample =>
-      dsimp only at hs hr ⊢
-      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
+      dsimp only at hs hr hro ⊢
+      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, commitShapes, queryShapes_sample]
       have hS := squeezeD_price_le hd hs
       rcases hv : squeezeD d sp with _ | c
       · dsimp only; kit_omega [sponge_atoms]
-      · have := ih ⟨c.2, stream, openings, roots⟩ (spOK_of_squeezeD hs hv)
-          (by simpa [commitShapes] using hr)
+      · have := ih (c.1 :: cs) ⟨c.2, proof, roots⟩ (spOK_of_squeezeD hs hv)
+          (by simpa [commitShapes] using hr) hro hsk'
         have := hO (fun r ↦ ((none, some c.1) :: r.1, r.2))
           (fun r ↦ skelReplayDC.lam1.price c r + capture 1) _ (skelLam1_price_le c)
-          (skelReplayD d sk ⟨c.2, stream, openings, roots⟩)
-        dsimp only
+          (skelReplayD d sk (c.1 :: cs) ⟨c.2, proof, roots⟩)
+        dsimp only at *
+        simp only [List.length_cons] at *
         kit_omega [sponge_atoms]
     | grind b =>
-      dsimp only at hs hr ⊢
-      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-      rcases stream with _ | ⟨x, xs⟩
+      dsimp only at hs hr hro ⊢
+      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, commitShapes, queryShapes_grind]
+      have hT := takeScalar_le proof
+      rcases ht : takeScalar proof with _ | ⟨x, rest⟩
       · dsimp only; kit_omega [sponge_atoms]
+      have hrest : rest.length ≤ proof.length := by
+        obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht
+        simp
       rcases hg : sp.ground with _ | g
       · have hA := absorbNonceD_price_le hd hs x
         dsimp only
         rcases hv : absorbNonceD d sp x with _ | c
         · dsimp only; kit_omega [sponge_atoms]
-        · have := ih ⟨c.2, xs, openings, roots⟩ (spOK_of_absorbNonceD hv)
-            (by simpa [commitShapes] using hr)
+        · have := ih [] ⟨c.2, rest, roots⟩ (spOK_of_absorbNonceD hv)
+            (by simpa [commitShapes] using hr) hro hsk'
           have := hO (fun r ↦ ((none, none) :: r.1, r.2))
             (fun r ↦ skelReplayDC.lam2.price r + capture 0) _ skelLam2_price_le
-            (skelReplayD d sk ⟨c.2, xs, openings, roots⟩)
-          dsimp only
+            (skelReplayD d sk [] ⟨c.2, rest, roots⟩)
+          dsimp only at *
+          simp only [List.length_nil] at *
           kit_omega [sponge_atoms]
       · dsimp only; kit_omega [sponge_atoms]
-    | commit h w =>
-      dsimp only at hs hr ⊢
-      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-      simp only [commitShapes, List.length_cons] at hr
-      rcases stream with _ | ⟨x, _ | ⟨y, ys⟩⟩
-      · dsimp only; kit_omega [sponge_atoms]
-      · dsimp only; kit_omega [sponge_atoms]
+    | commit h w row =>
+      dsimp only at hs hr hro ⊢
+      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, queryShapes_commit]
+      simp only [commitShapes, List.length_cons] at hr ⊢
+      have hT := takeScalar_le proof
+      rcases ht : takeScalar proof with _ | ⟨x, rest0⟩
+      · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+      have hrest0 : rest0.length ≤ proof.length := by
+        obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht
+        simp
       rcases hg : sp.ground with _ | g
-      · have hA := absorbD_price_le hd hs x dsObserve
+      · have hT' := takeScalar_le rest0
+        dsimp only
+        rcases ht' : takeScalar rest0 with _ | ⟨y, rest⟩
+        · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+        have hrest : rest.length ≤ rest0.length := by
+          obtain ⟨pre, -, rfl⟩ := takeScalar_eq_some ht'
+          simp
+        have hA := absorbD_price_le hd hs x dsObserve
         dsimp only
         rcases hv : absorbD d sp x dsObserve with _ | v
-        · dsimp only; kit_omega [sponge_atoms]
+        · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
         have hv' := spOK_of_absorbD hs (by decide) hv
         have hB := absorbD_price_le hd hv' y dsObserve
         dsimp only
         rcases hw : absorbD d v y dsObserve with _ | u
-        · dsimp only; kit_omega [sponge_atoms]
-        have hl : (roots ++ [(KeccakHash.digestFromHalves (x, y), h, w)]).length +
+        · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+        have hl : (roots ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]).length +
             (commitShapes sk).length ≤ 64 := by
           rw [List.length_append, List.length_singleton]
           omega
-        have hR := ih ⟨u, ys, openings, roots ++ [(KeccakHash.digestFromHalves (x, y), h, w)]⟩
-          (spOK_of_absorbD hv' (by decide) hw) hl
+        have hro' : RootsSmall (roots ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]) := by
+          intro z hz
+          rcases List.mem_append.mp hz with hz | hz
+          · exact hro z hz
+          · rw [List.mem_singleton] at hz
+            subst hz
+            exact hop
+        have hR := ih [] ⟨u, rest, roots ++ [(KeccakHash.digestFromHalves (x, y), h, w, row)]⟩
+          (spOK_of_absorbD hv' (by decide) hw) hl hro' hsk'
         have := hO (fun r ↦ ((none, none) :: r.1, r.2))
           (fun r ↦ skelReplayDC.lam2.price r + capture 0) _ skelLam2_price_le
-          (skelReplayD d sk ⟨u, ys, openings, roots ++
-            [(KeccakHash.digestFromHalves (x, y), h, w)]⟩)
+          (skelReplayD d sk [] ⟨u, rest, roots ++
+            [(KeccakHash.digestFromHalves (x, y), h, w, row)]⟩)
         have := digestFromHalves_price_le (x, y)
-        have := (append_le [(KeccakHash.digestFromHalves (x, y), h, w)] roots).trans
+        have := (append_le [(KeccakHash.digestFromHalves (x, y), h, w, row)] roots).trans
           (loop_mono (show roots.length ≤ 64 by omega) le_rfl)
+        dsimp only at *
+        simp only [List.length_nil] at *
+        kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+      · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+    | query i depth count =>
+      dsimp only at hs hr hro ⊢
+      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, commitShapes, queryShapes_query]
+      obtain ⟨hi, hdep, hcnt⟩ := hop
+      have hG := (getInternal_le roots i (by omega)).trans
+        (Nat.add_le_add_right (loop_mono (n' := 64) hi le_rfl) _)
+      rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
+      · dsimp only; kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+      obtain ⟨hht, hrow⟩ : height ≤ 64 ∧ row ≤ 64 := hro _ (List.mem_of_getElem? hri)
+      have hrev := reverseAux_le cs []
+      have hpos := positionsOf_price_le hdep count count cs.reverse (by omega) (by omega)
+      have hpl := (length_positionsOf_le depth count count cs.reverse).trans hcnt
+      have hpm : ∀ p ∈ positionsOf depth count count cs.reverse, p < 2 ^ 64 := fun p hp ↦
+        lt_of_lt_of_le (positionsOf_lt depth _ _ _ p hp) (Nat.pow_le_pow_right (by norm_num) hdep)
+      have hol := openingLength_price_le hht hrow hpl hpm
+      have hn : openingLength height row (positionsOf depth count count cs.reverse) < 2 ^ 64 := by
+        have h1 := openingLength_le height row (positionsOf depth count count cs.reverse)
+        have h2 := Nat.mul_le_mul hpl (show 8 * row + 32 * height ≤ 2560 by omega)
+        omega
+      have hdrop := dropBytesWalk_le
+        (openingLength height row (positionsOf depth count count cs.reverse)) proof hn
+      dsimp only
+      rcases hsk : skipOpeningBytes height row (positionsOf depth count count cs.reverse) proof
+        with _ | rest
+      · have := Nat.min_le_right
+          (openingLength height row (positionsOf depth count count cs.reverse)) proof.length
         dsimp only
-        kit_omega [sponge_atoms]
-      · dsimp only; kit_omega [sponge_atoms]
-    | query =>
-      dsimp only at hs hr ⊢
-      simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-      rcases openings with _ | ⟨o, os⟩
-      · dsimp only; kit_omega [sponge_atoms]
-      · have := ih ⟨sp, stream, os, roots⟩ hs (by simpa [commitShapes] using hr)
+        simp only [loop_eq] at *
+        kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
+      · have hrest : proof.length =
+            openingLength height row (positionsOf depth count count cs.reverse) + rest.length := by
+          obtain ⟨pre, hpre, rfl⟩ := dropBytes_eq_some hsk
+          rw [List.length_append, hpre]
+        have := ih [] ⟨sp, rest, roots⟩ hs (by simpa [commitShapes] using hr) hro hsk'
         have := hO (fun r ↦ ((none, none) :: r.1, r.2))
           (fun r ↦ skelReplayDC.lam2.price r + capture 0) _ skelLam2_price_le
-          (skelReplayD d sk ⟨sp, stream, os, roots⟩)
-        dsimp only
-        kit_omega [sponge_atoms]
+          (skelReplayD d sk [] ⟨sp, rest, roots⟩)
+        have := Nat.min_le_left
+          (openingLength height row (positionsOf depth count count cs.reverse)) proof.length
+        dsimp only at *
+        simp only [loop_eq, List.length_nil] at *
+        kit_omega [sponge_atoms, show fields 3 = 36 from rfl]
 
-/-- **The replay's roots**: it appends its skeleton's commitments' shapes, and keeps the sponge
-reachable. -/
-theorem skelReplayD_roots {d : Dict} : ∀ (sk : List Op) (s : VerifierProgramState)
-    (r : List EvP × VerifierProgramState), skelReplayD d sk s = some r →
-      r.2.roots.map Prod.snd = s.roots.map Prod.snd ++ commitShapes sk ∧
-        (SpOK s.sponge → SpOK r.2.sponge)
-  | [], s, r, h => by
+/-- **A replay keeps the sponge reachable.** -/
+theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : ReplayState)
+    (r : List EvP × ReplayState), skelReplayD d sk cs s = some r → SpOK s.sponge →
+      SpOK r.2.sponge
+  | [], _, s, r, h, h0 => by
     simp only [skelReplayD, Option.some.injEq] at h
     subst h
-    exact ⟨by simp [commitShapes], id⟩
-  | op :: sk, ⟨sp, stream, openings, roots⟩, r, h => by
+    exact h0
+  | op :: sk, cs, ⟨sp, proof, roots⟩, r, h, h0 => by
     cases op with
     | read =>
-      rcases stream with _ | ⟨x, xs⟩
-      · simp [skelReplayD] at h
+      rcases ht : takeScalar proof with _ | ⟨x, rest⟩
+      · simp [skelReplayD, ht] at h
       rcases hg : sp.ground with _ | g
       · rcases hv : absorbD d sp x dsObserve with _ | v
-        · simp [skelReplayD, hg, hv] at h
-        · simp only [skelReplayD, hg, hv, Option.map_eq_some_iff] at h
+        · simp [skelReplayD, ht, hg, hv] at h
+        · simp only [skelReplayD, ht, hg, hv, Option.map_eq_some_iff] at h
           obtain ⟨r', h', rfl⟩ := h
-          obtain ⟨e, hs⟩ := skelReplayD_roots sk _ r' h'
-          exact ⟨by simpa [commitShapes] using e,
-            fun h0 ↦ hs (spOK_of_absorbD h0 (by decide) hv)⟩
-      · simp [skelReplayD, hg] at h
+          exact skelReplayD_spOK sk _ _ r' h' (spOK_of_absorbD h0 (by decide) hv)
+      · simp [skelReplayD, ht, hg] at h
     | sample =>
       simp only [skelReplayD] at h
       rcases hv : squeezeD d sp with _ | c
       · simp [hv] at h
       · simp only [hv, Option.map_eq_some_iff] at h
         obtain ⟨r', h', rfl⟩ := h
-        obtain ⟨e, hs⟩ := skelReplayD_roots sk _ r' h'
-        exact ⟨by simpa [commitShapes] using e, fun h0 ↦ hs (spOK_of_squeezeD h0 hv)⟩
+        exact skelReplayD_spOK sk _ _ r' h' (spOK_of_squeezeD h0 hv)
     | grind b =>
-      rcases stream with _ | ⟨x, xs⟩
-      · simp [skelReplayD] at h
+      rcases ht : takeScalar proof with _ | ⟨x, rest⟩
+      · simp [skelReplayD, ht] at h
       rcases hg : sp.ground with _ | g
       · rcases hv : absorbNonceD d sp x with _ | c
-        · simp [skelReplayD, hg, hv] at h
-        · simp only [skelReplayD, hg, hv, Option.map_eq_some_iff] at h
+        · simp [skelReplayD, ht, hg, hv] at h
+        · simp only [skelReplayD, ht, hg, hv, Option.map_eq_some_iff] at h
           obtain ⟨r', h', rfl⟩ := h
-          obtain ⟨e, hs⟩ := skelReplayD_roots sk _ r' h'
-          exact ⟨by simpa [commitShapes] using e, fun _ ↦ hs (spOK_of_absorbNonceD hv)⟩
-      · simp [skelReplayD, hg] at h
-    | commit ht w =>
-      rcases stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-      · simp [skelReplayD] at h
-      · simp [skelReplayD] at h
+          exact skelReplayD_spOK sk _ _ r' h' (spOK_of_absorbNonceD hv)
+      · simp [skelReplayD, ht, hg] at h
+    | commit ht w row =>
+      rcases ht0 : takeScalar proof with _ | ⟨x0, rest0⟩
+      · simp [skelReplayD, ht0] at h
       rcases hg : sp.ground with _ | g
-      · rcases hv : absorbD d sp x0 dsObserve with _ | v
-        · simp [skelReplayD, hg, hv] at h
+      · rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
+        · simp [skelReplayD, ht0, hg, ht1] at h
+        rcases hv : absorbD d sp x0 dsObserve with _ | v
+        · simp [skelReplayD, ht0, hg, ht1, hv] at h
         rcases hu : absorbD d v x1 dsObserve with _ | u
-        · simp [skelReplayD, hg, hv, hu] at h
-        simp only [skelReplayD, hg, hv, hu, Option.map_eq_some_iff] at h
+        · simp [skelReplayD, ht0, hg, ht1, hv, hu] at h
+        simp only [skelReplayD, ht0, hg, ht1, hv, hu, Option.map_eq_some_iff] at h
         obtain ⟨r', h', rfl⟩ := h
-        obtain ⟨e, hs⟩ := skelReplayD_roots sk _ r' h'
-        refine ⟨by simpa [commitShapes] using e, fun h0 ↦ hs ?_⟩
-        exact spOK_of_absorbD (spOK_of_absorbD h0 (by decide) hv) (by decide) hu
-      · simp [skelReplayD, hg] at h
-    | query =>
-      rcases openings with _ | ⟨o, os⟩
-      · simp [skelReplayD] at h
-      simp only [skelReplayD, Option.map_eq_some_iff] at h
+        exact skelReplayD_spOK sk _ _ r' h'
+          (spOK_of_absorbD (spOK_of_absorbD h0 (by decide) hv) (by decide) hu)
+      · simp [skelReplayD, ht0, hg] at h
+    | query i depth count =>
+      rcases hri : roots[i]? with _ | ⟨root, height, width, row⟩
+      · simp [skelReplayD, hri] at h
+      rcases hsk : skipOpeningBytes height row (positionsOf depth count count cs.reverse) proof
+        with _ | rest
+      · simp [skelReplayD, hri, hsk] at h
+      simp only [skelReplayD, hri, hsk, Option.map_eq_some_iff] at h
       obtain ⟨r', h', rfl⟩ := h
-      obtain ⟨e, hs⟩ := skelReplayD_roots sk _ r' h'
-      exact ⟨by simpa [commitShapes] using e, hs⟩
+      exact skelReplayD_spOK sk _ _ r' h' h0
 
-theorem startState_roots (π : Proof) (seed : KeccakState) : (startState π seed).roots = [] := rfl
-
-theorem spOK_startState (π : Proof) (seed : KeccakState) : SpOK (startState π seed).sponge :=
-  ⟨by simp [startState], by simp [startState]⟩
+/-- **The replay's roots**: it appends its skeleton's commitments' heights and widths. -/
+theorem skelReplayD_roots {d : Dict} {sk : List Op} {cs : List E} {s : ReplayState}
+    {r : List EvP × ReplayState} (h : skelReplayD d sk cs s = some r) :
+    r.2.roots.map rootShape = s.roots.map rootShape ++ commitShapes sk := by
+  have e := congrArg (List.map fun t : ℕ × ℕ × ℕ ↦ (t.1, t.2.1)) (skelReplayD_spec sk cs s h).2.1
+  rw [List.map_append, ← commitShapes_eq_skelShapes, List.map_map, List.map_map] at e
+  exact e
 
 theorem commitShapes_skSizes : commitShapes skSizes = [] := by
   unfold skSizes
@@ -530,8 +605,15 @@ theorem commitShapes_skSizes : commitShapes skSizes = [] := by
   | zero => rfl
   | succ n ih =>
     rw [List.replicate_succ, commitShapes, ih]
-    intro _ _ h
+    intro _ _ _ h
     cases h
+
+theorem queryShapes_skSizes : queryShapes skSizes = [] := by
+  unfold skSizes
+  generalize 2 + tables.length = n
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [List.replicate_succ, queryShapes_read, ih]
 
 theorem skSizes_length : skSizes.length = 2 + tables.length := List.length_replicate
 
@@ -549,11 +631,6 @@ theorem publicInputDigest_price_le (input : PublicInput) :
   have := finOfNat_price_le (a := 2) (by decide)
   have := finOfNat_price_le (a := 3) (by decide)
   rw [LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]; price_omega
-
-/-- **`startState`**. -/
-theorem startState_price_le (π : Proof) (seed : KeccakState) :
-    LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price π seed ≤ 171 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Protocol.EndToEnd.Sound.startState.c0.price_eq]; price_omega
 
 /-! ## The bytecode's words -/
 
@@ -630,31 +707,6 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     price_omega
 
 /-! ## Keccak-256 -/
-
-/-- `leWordGo n bs k acc`, the positions up to `k + n ≤ 8`. -/
-theorem leWordGo_price_le : ∀ (n : ℕ) (bs : List UInt8) (k : ℕ) (acc : UInt64), k + n ≤ 8 →
-    leWordGo.c0.price n bs k acc ≤ n * 386 + 76
-  | 0, bs, k, acc, _ => by
-    have := op_eq0_le_word (a := 0) (by norm_num)
-    rw [leWordGo.c0.price_eq]
-    simp only [Nat.rec_zero]
-    price_omega
-  | n + 1, [], k, acc, h => by
-    have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by norm_num)
-    rw [leWordGo.c0.price_eq]
-    price_omega
-  | n + 1, b :: bs, k, acc, h => by
-    have ih := leWordGo_price_le n bs (k + 1) (acc ||| b.toUInt64 <<< (8 * k).toUInt64) (by omega)
-    have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by norm_num)
-    have := op_le_word (o := .add) (a := k) (b := 1) (by omega) (by norm_num)
-    have := op_le_word (o := .multiply) (a := 8) (b := k) (by norm_num) (by omega)
-    have := op_le_word (o := .bitwiseAnd) (a := 8 * k) (b := 18446744073709551615) (by omega)
-      (by norm_num)
-    rw [leWordGo.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    price_omega
 
 theorem blockLanes_length : ∀ (n : ℕ) (bs : List UInt8), (blockLanes n bs).length = n
   | 0, _ => rfl
@@ -882,23 +934,41 @@ theorem seedD_price_le {d : Dict} (hd : FwdOK d) (prog : LeanIsaProgram) (pd : D
 
 /-! ## The extractor's two replays -/
 
-/-- **The sizes' replay**, from the start state. -/
+/-- **The sizes' replay**, from the start state: reads only. -/
 theorem skelReplayD_sizes_price_le {d : Dict} (hd : FwdOK d) (π : Proof) (seed : KeccakState) :
-    skelReplayDC.price d skSizes (startState π seed) ≤ skSizes.length * skelOpM 64 + 116 :=
-  skelReplayD_price_le hd _ _ (spOK_startState π seed) (by
-    rw [startState_roots, commitShapes_skSizes]; decide)
+    skelReplayDC.price d skSizes [] ⟨⟨seed, [], none⟩, π, []⟩ ≤
+      skSizes.length * skelOpM + π.length * dropByteM + 116 := by
+  have h := skelReplayD_price_le hd skSizes [] ⟨⟨seed, [], none⟩, π, []⟩ ⟨by simp, by simp⟩
+    (by simp [commitShapes_skSizes]) (fun _ h ↦ absurd h List.not_mem_nil) fun op hop ↦ by
+      rw [skSizes, List.mem_replicate] at hop
+      rw [hop.2]
+      trivial
+  rw [commitShapes_skSizes, queryShapes_skSizes] at h
+  simpa using h
 
-/-- **The body's replay**, from where the sizes' replay left: at most `64` commitments. -/
+/-- **The body's replay**, from where the sizes' replay left: small operations, at most `64`
+commitments. -/
 theorem skelReplayD_body_price_le {d : Dict} (hd : FwdOK d) {π : Proof} {seed : KeccakState}
-    {r₁ : List EvP × VerifierProgramState}
-    (h₁ : skelReplayD d skSizes (startState π seed) = some r₁)
-    (sk : List Op) (hc : (commitShapes sk).length ≤ 64) :
-    skelReplayDC.price d sk r₁.2 ≤ sk.length * skelOpM 64 + 116 := by
-  obtain ⟨e, hs⟩ := skelReplayD_roots _ _ _ h₁
-  rw [startState_roots, commitShapes_skSizes] at e
-  have : r₁.2.roots.length = 0 := by
-    rw [← List.length_map (f := Prod.snd), e]; rfl
-  exact skelReplayD_price_le hd _ _ (hs (spOK_startState π seed)) (by omega)
+    {r₁ : List EvP × ReplayState}
+    (h₁ : skelReplayD d skSizes [] ⟨⟨seed, [], none⟩, π, []⟩ = some r₁)
+    (sk : List Op) (hc : (commitShapes sk).length ≤ 64) (hsk : ∀ op ∈ sk, OpSmall op) :
+    skelReplayDC.price d sk [] r₁.2 ≤ sk.length * skelOpM +
+      (commitShapes sk).length * commitOpM 64 + (queryShapes sk).length * queryOpM +
+      π.length * dropByteM + 116 := by
+  have e := skelReplayD_roots h₁
+  rw [commitShapes_skSizes] at e
+  have hroots : r₁.2.roots = [] := by simpa using e
+  have hp : r₁.2.proof.length ≤ π.length := by
+    obtain ⟨pre, hpre⟩ := (skelReplayD_spec _ _ _ h₁).2.2
+    have := congrArg List.length hpre
+    simp only [List.length_append] at this
+    omega
+  have h := skelReplayD_price_le hd sk [] r₁.2
+    (skelReplayD_spOK _ _ _ _ h₁ ⟨by simp, by simp⟩) (by rw [hroots]; simpa using hc)
+    (by rw [hroots]; intro x hx; cases hx) hsk
+  have := Nat.mul_le_mul_right dropByteM hp
+  rw [List.length_nil, Nat.zero_mul, Nat.add_zero] at h
+  omega
 
 end
 

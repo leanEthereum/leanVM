@@ -10,15 +10,17 @@ lanes by the affine combiner `G + (α + β·X)·F`, the claim carried by four sc
 weight folded by the same `α`, so the `α`s are the weight's point. A non-final level then commits
 the folded lane's low part, sends its high part, and glues its out-of-domain claim and its queries,
 each opened row folded as the lanes were and corrected by the high part. The final level sends the
-whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
+whole folded lane, repeats its queries' first challenge, checks the queries against the lane, and
+closes with a sumcheck over the low part.
 
 **Commitments.** A root is read as two scalars and opened a level later. The language's
-`commit height width` fixes the matrix shape when the root is read, so the shape is computed from
-the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
+`commit height width row` fixes the matrix shape when the root is read, so the shape is computed
+from the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
-  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables;
+  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables, the proof
+  carrying each leaf's last `lanes` words, the committed lanes, the others zero;
 * the root read at level `i` (commitment `i + 1`) is opened at level `i + 1`:
   `2^(μ_i − ℓ_(i+1) + ν_(i+1))` leaves of `2 · 2^ℓ_(i+1)` words, `μ_i` the variables left after
   level `i`'s folds.
@@ -45,21 +47,24 @@ open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
 /-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
-bits, low bits first, from the 128-bit integer of its two limbs. -/
-def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (List ℕ)
-  | 0, _ => return []
+bits, low bits first, from the 128-bit integer of its two limbs. The first sample, `0` without
+one, and the positions. -/
+def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (E × List ℕ)
+  | 0, _ => return (0, [])
   | fuel + 1, remaining =>
-    if remaining = 0 then return []
+    if remaining = 0 then return (0, [])
     else do
-      let bits := eToNat (← VerifierProgram.sampleChallenge)
+      let sample ← VerifierProgram.sampleChallenge
       let n := min (128 / depth) remaining
-      let chunk := (List.range n).map fun c ↦ (bits >>> (c * depth)) % 2 ^ depth
-      let rest ← sampleQueriesAux depth fuel (remaining - n)
-      return chunk ++ rest
+      let chunk := (List.range n).map fun c ↦ (eToNat sample >>> (c * depth)) % 2 ^ depth
+      let (_, rest) ← sampleQueriesAux depth fuel (remaining - n)
+      return (sample, chunk ++ rest)
 
-/-- `count` query positions in a block of `2^depth` rows. `count` rounds of fuel suffice: each
-yields `min(128 / depth, remaining) ≥ 1` positions, as `depth ≤ 64`. -/
-def sampleQueries (depth count : ℕ) : VerifierProgram (List ℕ) := sampleQueriesAux depth count count
+/-- `count ≥ 1` query positions in a block of `2^depth` rows, with the first challenge they are
+read from. `count` rounds of fuel suffice: each yields `min(128 / depth, remaining) ≥ 1`
+positions, as `depth ≤ 64`. -/
+def sampleQueries (depth count : ℕ) : VerifierProgram (E × List ℕ) :=
+  sampleQueriesAux depth count count
 
 /-- A deeper level's leaf words regrouped into the `E` values they encode, two per lane. A
 trailing odd word, which the leaf width rules out, is dropped. -/
@@ -200,7 +205,10 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       -- The final level.
       let folded ← VerifierProgram.readScalars (2 ^ mu + level.fold)
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-      let queries ← sampleQueries depth level.queries
+      let (first, queries) ← sampleQueries depth level.queries
+      -- The proof repeats the queries' first challenge, the answer to the grind (`sec:e2e-proof`).
+      let echo ← VerifierProgram.readScalar
+      VerifierProgram.require (echo = first)
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
         foldRow (lanesOf row) (K.ofBits query) rounds =
@@ -213,14 +221,14 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       VerifierProgram.require (weight * multilinearEval (folded.take (2 ^ mu)) tail = claim)
     | next :: _ => do
       -- A non-final level.
-      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)
       let high ← VerifierProgram.readScalars level.fold
       -- Its out-of-domain point, read as `readOod` reads the stack's.
       VerifierProgram.grindProofOfWork Whir.oodGrindingBits
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-      let queries ← sampleQueries depth level.queries
+      let (_, queries) ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
@@ -242,13 +250,13 @@ def verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → 
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
-opens it at. -/
-def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
+opens it at, of which the proof carries `lanes` words a leaf. -/
+def commitStack (logN logInvRate lanes : ℕ) : VerifierProgram Unit := do
   let config ← liftOption (Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
-    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold)
+    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold) lanes
 
 /-- The stack commitment's out-of-domain sample, read right after its root, outside the PCS: a
 grind, a point `z` of the stack's variables, then the stack's multilinear at `z`; its claim

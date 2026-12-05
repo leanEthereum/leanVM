@@ -43,11 +43,10 @@ grouped by stream as `Hints::push` does, `aggregation/hints.rs`): the node's str
 Where the Rust reads a child's proof (`verifier::replay_unchecked`), this replays the Spec's
 deferring verifier (`verifyDeferredWith` over Keccak-f[1600], from
 `keccakF (seedInput iv publicInput)`): the layout is `readAnnouncedSizes`'s
-(`Verifier.announcedLayoutAndRate`), and the query positions are those of the compiled run itself,
-recorded by `recordQueries`, which rewrites a program to return its queries and changes nothing
-else. The bytecode enters only through its length, as in `verifyDeferred`. A signature's hints are
-its scheme's own definitions, over Keccak-f[1600] (as `LeanXmss.verifyWithKeccak` and
-`Sphincs.verifyWithKeccak` take them).
+(`Verifier.announcedLayoutAndRate`), and the scalars and the openings are what the run reads of the
+proof's bytes (`Coverage.childRead`). The bytecode enters only through its length, as in
+`verifyDeferred`. A signature's hints are its scheme's own definitions, over Keccak-f[1600] (as
+`LeanXmss.verifyWithKeccak` and `Sphincs.verifyWithKeccak` take them).
 
 Choices the witness does not fix, made as the Rust makes them:
 
@@ -268,28 +267,6 @@ def daHints (c : DaClaim) (w : Da.MatrixWitness) : List (String × Entry) :=
 
 /-! ## A child (`gen_verify`) -/
 
-/-- The program returning, beside its value, every query it makes: the commitment opened and the
-positions, in order. -/
-def recordQueries {α : Type} : VerifierProgram α → VerifierProgram (α × List (ℕ × List ℕ))
-  | .ret a => .ret (a, [])
-  | .fail => .fail
-  | .read k => .read fun x ↦ recordQueries (k x)
-  | .sample k => .sample fun x ↦ recordQueries (k x)
-  | .grind b k => .grind b (recordQueries k)
-  | .commit h w k => .commit h w (recordQueries k)
-  | .query i ps k => .query i ps fun rows ↦
-      (recordQueries (k rows)).bind fun r ↦ .ret (r.1, (i, ps) :: r.2)
-
-/-- The queries the deferring verifier makes on a child's proof (`verifyDeferredWith`), each with
-the height of the commitment it opens. -/
-def childQueries (bytecode : List K) (iv : Digest256) (c : Child) : List (ℕ × List ℕ) :=
-  match Id.run (Compile.run (m := Id) keccakF1600
-      (recordQueries (deferringVerifierProgram c.freshClaim bytecode (statementDigest iv
-          c.statement)))
-      (childVerifierStart iv c)) with
-  | some ((_, queries), st) => queries.map fun (i, ps) ↦ ((st.roots[i]?.map (·.2.1)).getD 0, ps)
-  | none => []
-
 /-- An opening's climb from tree index `index` (the root `1`, a leaf of a depth-`d` tree at
 `2^d` plus its position): per level, the node's index, the node and its sibling; and the root. -/
 def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256 × Digest256) × Digest256
@@ -298,9 +275,6 @@ def climbSteps : ℕ → Digest256 → List Digest256 → List (ℕ × Digest256
     let parent := if index % 2 = 0 then hashPair node s else hashPair s node
     let (steps, root) := climbSteps (index / 2) parent ss
     ((index, node, s) :: steps, root)
-
-/-- The sibling of a step's node. -/
-def stepSibling (step : ℕ × Digest256 × Digest256) : Entry := digestCells step.2.2
 
 /-- A leaf's lanes as the guest's cells: level `0`'s a `K` lane each, a deeper level's an `E` word
 of two lanes each (`aggregation/child.rs`). -/
@@ -318,34 +292,75 @@ def capDepthOf (count depth : ℕ) : ℕ :=
   let near := min (max (log2Ceil count - (queryWindowBits - 1)) 2) depth
   depth - (depth - near) / queryWindowBits * queryWindowBits
 
-/-- One level's Merkle hints, from whether it is level `0`, its commitment's height, its query
-count and its phase of openings: per opening its leaf's cells and the siblings below the cap,
-climbing from its leaf index (`merkle_leaf_rows`, `merkle_children`), then the level's cap
-nodes and their parents' activity flags (`merkle_caps`, `merkle_cap_active`;
-`aggregation/child.rs`). -/
-def levelHints (first : Bool) (depth count : ℕ) (phase : List Opening) : List (String × Entry) :=
-  let capDepth := capDepthOf count depth
-  let pathDepth := depth - capDepth
-  let climbs := phase.map fun o ↦
-    (o, climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path)
-  let pushes := climbs.flatMap fun (o, steps, _) ↦
-    [("merkle_leaf_rows", leafCells first o.leaf),
-      ("merkle_children", (steps.take pathDepth).flatMap stepSibling)]
-  let capSteps := climbs.flatMap fun (_, steps, _) ↦ steps.drop pathDepth
+/-- A level's distinct positions, ascending: each one's opening, the first query sampling it,
+which opens it, and the others, which repeat it. -/
+def openedPositions (openings : List Opening) : List (Opening × ℕ × List ℕ) :=
+  ((openings.map (·.leafIndex)).eraseDups.mergeSort (· ≤ ·)).filterMap fun position ↦
+    match openings.zipIdx.filter (·.1.leafIndex = position) with
+    | (o, query) :: others => some (o, query, others.map (·.2))
+    | [] => none
+
+/-- How a path ties to the one before it in position order (`walk_link`): `0` with none before,
+`2 + t` where the two part at level `t` below the cap, the highest bit their positions differ in,
+and `1` where they part in the cap. -/
+def pathTie (pathDepth : ℕ) (before : Option ℕ) (position : ℕ) : ℕ :=
+  match before with
+  | none => 0
+  | some before =>
+    let parting := Nat.log2 (position ^^^ before)
+    if parting < pathDepth then 2 + parting else 1
+
+/-- One opened position's pushes, the position before it `before`: the query that opens it and its
+path's tie (`merkle_slots`), its leaf's cells past the `zeros` (`merkle_leaf_rows`), its path's
+siblings below the cap (`merkle_children`), and each query that repeats it, with the one that
+opened it (`merkle_repeats`). -/
+def positionPushes (first : Bool) (zeros pathDepth : ℕ) (before : Option ℕ)
+    (p : Opening × ℕ × List ℕ) : List (String × Entry) :=
+  [("merkle_slots", [count p.2.1, count (pathTie pathDepth before p.1.leafIndex)]),
+      ("merkle_leaf_rows", leafCells first (p.1.leaf.drop zeros))] ++
+    (p.1.path.take pathDepth).map ("merkle_children", digestCells ·) ++
+    p.2.2.map fun other ↦ ("merkle_repeats", [count other, count p.2.1])
+
+/-- A level's cap pushes, from its depth, its cap's and its opened positions' openings: the cap's
+nodes (`merkle_caps`) and, of those below the root, `1` for each a path climbs through
+(`merkle_cap_active`). -/
+def capPushes (depth capDepth : ℕ) (opened : List Opening) : List (String × Entry) :=
+  let climbs := opened.map fun o ↦
+    climbSteps (2 ^ depth + o.leafIndex) (merkleLeafDigest o.leaf) o.path
+  let capSteps := climbs.flatMap fun c ↦ c.1.drop (depth - capDepth)
   let nodes := capSteps.foldl (fun (a : Array Digest256) step ↦
       (a.set! step.1 step.2.1).set! (step.1 ^^^ 1) step.2.2)
     (Array.replicate (2 * 2 ^ capDepth) (Vector.replicate 4 0))
-  let nodes := climbs.foldl (fun (a : Array Digest256) (_, _, root) ↦ a.set! 1 root) nodes
-  let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! (step.1 / 2) 1)
-    (Array.replicate (2 ^ capDepth) 0)
-  pushes ++ [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
+  let nodes := climbs.foldl (fun (a : Array Digest256) c ↦ a.set! 1 c.2) nodes
+  let active := capSteps.foldl (fun (a : Array E) step ↦ a.set! step.1 1)
+    (Array.replicate (2 * 2 ^ capDepth) 0)
+  [("merkle_caps", nodes.toList.flatMap digestCells), ("merkle_cap_active", active.toList)]
 
-/-- Every level's Merkle hints, each level with its phase of the proof's openings (the levels
-zipped with `proof.merkle`), the first `first`. -/
-def merkleHints (first : Bool) : List (ℕ × List ℕ) → List (List Opening) → List (String × Entry)
-  | (depth, positions) :: rest, phase :: phases =>
-    levelHints first depth positions.length phase ++ merkleHints false rest phases
-  | _, _ => []
+/-- One level's Merkle hints, from whether it is level `0`, the zero words its leaves lead with,
+its commitment's height, its query count and its queries' openings, as the guest walks them
+(`level_queries`; `aggregation/child.rs`): the distinct positions' count (`merkle_distinct`; at
+level `0`, walked two at a time, the pairs and whether one is left), each distinct position's
+pushes, ascending (`positionPushes`), then the cap's (`capPushes`). -/
+def levelHintsAt (first : Bool) (zeros depth count : ℕ) (phase : List Opening) :
+    List (String × Entry) :=
+  let capDepth := capDepthOf count depth
+  let opened := openedPositions phase
+  ("merkle_distinct",
+      if first then [Hints.count (opened.length / 2), Hints.count (opened.length % 2)]
+      else [Hints.count opened.length]) ::
+    ((none :: opened.map (some ·.1.leafIndex)).zip opened).flatMap (fun p ↦
+      positionPushes first zeros (depth - capDepth) p.1 p.2) ++
+    capPushes depth capDepth (opened.map (·.1))
+
+/-- One level's Merkle hints (`levelHintsAt`), the height its first opening's path length and the
+query count its openings'. -/
+def levelHints (first : Bool) (zeros : ℕ) (openings : List Opening) : List (String × Entry) :=
+  levelHintsAt first zeros ((openings.head?.map (·.path.length)).getD 0) openings.length openings
+
+/-- Every level's Merkle hints, the first `first`, whose leaves lead with `zeros` zero words. -/
+def merkleHints (first : Bool) (zeros : ℕ) : List (List Opening) → List (String × Entry)
+  | openings :: rest => levelHints first zeros openings ++ merkleHints false 0 rest
+  | [] => []
 
 /-- A side's blocks in the order the stacked leaf cube lays them out, by offset. -/
 def blockOrder (sizes : List ℕ) : List ℕ :=
@@ -404,19 +419,21 @@ def colGroupOrder (layout : Layout) : Entry :=
   (runHeads (((List.range columns.length).mergeSort fun i j ↦ offset i ≤ offset j).map
     (groups.getD · 0))).map count
 
-/-- A child's hints (`gen_verify`, `aggregation/child.rs`): its proof stream, padded; the Merkle
-caps; the tables' log heights; the two layout orders; and every query's leaf and path. -/
+/-- A child's hints (`gen_verify`, `aggregation/child.rs`): the scalars its proof sends, padded;
+the tables' log heights; the two layout orders; and every level's Merkle hints (`merkleHints`),
+level `0`'s leaves past their zero lanes. Nothing for a proof the deferring verifier rejects. -/
 def childHints (bytecode : List K) (iv : Digest256) (c : Child) : List (String × Entry) :=
-  match announcedLayoutAndRate bytecode c.proof.stream with
-  | none => []
-  | some (layout, _) =>
-    let queries := merkleHints true (childQueries bytecode iv c) c.proof.openings
+  match announcedLayoutAndRate bytecode c.proof, childRead bytecode iv c with
+  | some (layout, _), some read =>
+    let zeros := 2 ^ Whir.initialFold - layout.stackLanes
+    let queries := merkleHints true zeros read.openings
     let rounds := layout.tableLogHeights.foldl max 0
-    [("stream", c.proof.stream ++ List.replicate (childStreamCap - c.proof.stream.length) 0),
+    [("stream", read.scalars ++ List.replicate (childStreamCap - read.scalars.length) 0),
       ("zc_tau_max", [count rounds]),
       ("table_logs", layout.tableLogHeights.map count),
       ("col_group_order", colGroupOrder layout), ("block_group_order", blockGroupOrder layout)] ++
       queries
+  | _, _ => []
 
 /-! ## The node (`aggregate`) -/
 

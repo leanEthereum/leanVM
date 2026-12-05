@@ -2660,8 +2660,8 @@ theorem follows_of_bind_ret {α β γ : Type} {R : Commits → α → γ → Pro
     exact ⟨h.1, ih _ _ h.2⟩
   | query k ih =>
     intro P cs h; cases P <;> simp only [Follows, VerifierProgram.bind] at h ⊢
-    obtain ⟨rows, h1, h2⟩ := h
-    exact ⟨rows, h1, ih _ _ _ h2⟩
+    obtain ⟨rows, h1, hr, h2⟩ := h
+    exact ⟨rows, h1, hr, ih _ _ _ h2⟩
 
 /-- A simulation's results satisfy what every result of the program does. -/
 theorem follows_and_allRet {α β : Type} {R : Commits → α → β → Prop} {Q : β → Prop} :
@@ -2686,8 +2686,8 @@ theorem follows_and_allRet {α β : Type} {R : Commits → α → β → Prop} {
     cases hq with | commit hk => exact ⟨h.1, ih _ _ h.2 hk⟩
   | query k ih =>
     intro P cs h hq; cases P <;> simp only [Follows] at h ⊢
-    obtain ⟨rows, h1, h2⟩ := h
-    cases hq with | query hk => exact ⟨rows, h1, ih _ _ _ h2 (hk rows)⟩
+    obtain ⟨rows, h1, hr, h2⟩ := h
+    cases hq with | query hk => exact ⟨rows, h1, hr, ih _ _ _ h2 (hk rows)⟩
 
 /-- The public-input phase's executable script receives the challenge `hPub` receives. -/
 theorem corr_sampleE_hPub (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
