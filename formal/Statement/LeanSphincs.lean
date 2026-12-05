@@ -136,6 +136,12 @@ def bigEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UIn
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * (byteCount - 1 - index.val)) 8)
 
+/-- The bit vector of `byteCount` bytes whose bytes, most significant first, are `bytes`.
+Of more bytes it keeps the last `byteCount`.
+Fewer bytes read as if padded with zero bytes in front. -/
+def ofBigEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
+  ofLittleEndianBytes byteCount bytes.reverse
+
 /-! #### Keys and signatures -/
 
 /-- The public key, `PK.seed` then `PK.root`. -/
@@ -148,6 +154,12 @@ deriving DecidableEq
 
 def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
   littleEndianBytes 16 publicKey.publicSeed ++ littleEndianBytes 16 publicKey.root
+
+/-- The public key of 32 bytes, `PK.seed` then `PK.root`; `none` for any other length. -/
+def PublicKey.ofBytes (bytes : List UInt8) : Option PublicKey :=
+  if bytes.length = 32 then
+    some ⟨ofLittleEndianBytes 16 (bytes.take 16), ofLittleEndianBytes 16 (bytes.drop 16)⟩
+  else none
 
 /-- One FORS tree's opening: the selected leaf's secret, and its path from the leaf up to the
 root's other child. -/
@@ -176,6 +188,67 @@ structure Signature where
   forsOpening : ForsTreeIndex → ForsTreeOpening
   layers : (layer : Layer) → LayerSignature layer
 deriving DecidableEq
+
+/-! #### Serialization (`doc/lean_sphincs`, §sec:costs) -/
+
+/-- A FORS tree's opening: its secret, then its path from the leaf up, `16 (1 + a)` bytes. -/
+def ForsTreeOpening.toBytes (opening : ForsTreeOpening) : List UInt8 :=
+  littleEndianBytes 16 opening.secret ++ digestsPayload opening.path
+
+/-- A FORS tree's opening's bytes, `16 (1 + a) = 176`. -/
+def forsTreeOpeningByteCount : Nat := 16 * (1 + forsTreeHeight)
+
+/-- The opening of `forsTreeOpeningByteCount` bytes, laid out as `ForsTreeOpening.toBytes` lays
+it out. -/
+def ForsTreeOpening.ofBytes (bytes : List UInt8) : ForsTreeOpening :=
+  ⟨ofLittleEndianBytes 16 (bytes.take 16), digestsOfPayload forsTreeHeight (bytes.drop 16)⟩
+
+/-- Layer `l`'s signature: `BE_32(c_l)`, its chain values in chain order, then its path from the
+leaf up, `4 + 16 (v + h_l)` bytes. -/
+def LayerSignature.toBytes {layer : Layer} (signature : LayerSignature layer) : List UInt8 :=
+  bigEndianBytes 4 signature.counter ++ digestsPayload signature.chainValues ++
+    digestsPayload signature.authenticationPath
+
+/-- Layer `l`'s signature's bytes, `4 + 16 (v + h_l)`. -/
+def layerSignatureByteCount (layer : Layer) : Nat := 4 + 16 * (chainCount + layerHeight layer)
+
+/-- Layer `l`'s signature of `layerSignatureByteCount l` bytes, laid out as
+`LayerSignature.toBytes` lays it out. -/
+def LayerSignature.ofBytes (layer : Layer) (bytes : List UInt8) : LayerSignature layer :=
+  ⟨ofBigEndianBytes 4 (bytes.take 4),
+    digestsOfPayload chainCount ((bytes.drop 4).take (16 * chainCount)),
+    digestsOfPayload (layerHeight layer) (bytes.drop (4 + 16 * chainCount))⟩
+
+/-- Where layer `l`'s signature starts among the layers' bytes: after the layers below it. -/
+def layerSignatureOffset (layer : Layer) : Nat :=
+  ((List.ofFn layerSignatureByteCount).take layer.val).sum
+
+/-- The FORS opening's bytes, `k 16 (1 + a) = 4224`. -/
+def forsOpeningByteCount : Nat := forsTreeCount * forsTreeOpeningByteCount
+
+/-- A signature's bytes, `16 + 4224 + 3084 + 416 = 7740`. -/
+def signatureByteCount : Nat :=
+  16 + forsOpeningByteCount + (List.ofFn layerSignatureByteCount).sum
+
+/-- The signature's bytes: `R`, the FORS opening tree by tree, then the layers from the bottom
+up. -/
+def Signature.toBytes (signature : Signature) : List UInt8 :=
+  littleEndianBytes 16 signature.randomizer ++
+    (List.ofFn fun tree ↦ (signature.forsOpening tree).toBytes).flatten ++
+    (List.ofFn fun layer ↦ (signature.layers layer).toBytes).flatten
+
+/-- The signature of `signatureByteCount` bytes, laid out as `Signature.toBytes` lays it out.
+Any other length gives `none`. -/
+def Signature.ofBytes (bytes : List UInt8) : Option Signature :=
+  if bytes.length = signatureByteCount then
+    let fors := (bytes.drop 16).take forsOpeningByteCount
+    let layers := bytes.drop (16 + forsOpeningByteCount)
+    some ⟨ofLittleEndianBytes 16 (bytes.take 16),
+      fun tree ↦ ForsTreeOpening.ofBytes
+        ((fors.drop (forsTreeOpeningByteCount * tree.val)).take forsTreeOpeningByteCount),
+      fun layer ↦ LayerSignature.ofBytes layer
+        ((layers.drop (layerSignatureOffset layer)).take (layerSignatureByteCount layer))⟩
+  else none
 
 /-! #### Addresses -/
 
