@@ -103,7 +103,7 @@ so one source template compiles at many sizes. An unfilled placeholder (no repla
 
 ### Constant arrays
 
-A global constant may be a **list literal**, `NAME = [a, b, c]`, of compile-time values (integers or field values, each a `<const-expr>`). Unlike a scalar constant it is **not** textually substituted; it is carried to lowering and consumed at compile time:
+A global constant may be a **list literal**, `NAME = [a, b, c]`, of compile-time values (integers or field values, each a `<const-expr>`). As in Python, it may end with one trailing comma, but an empty element (`[a, , c]`) is a compile error. Unlike a scalar constant it is **not** textually substituted; it is carried to lowering and consumed at compile time:
 
 ```python
 QUERIES = [290, 177, 145]          # or QUERIES = QUERIES_PLACEHOLDER, filled "[290, 177, 145]"
