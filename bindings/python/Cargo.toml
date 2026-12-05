@@ -10,7 +10,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # maturin enables pyo3/extension-module (pyproject.toml), so plain cargo builds link normally.
-pyo3 = { version = "0.28.3" }
+pyo3 = { version = "0.29.3" }
 lean-pq = { workspace = true }
 
 [target.'cfg(unix)'.dependencies]
