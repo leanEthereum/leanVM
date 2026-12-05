@@ -8,6 +8,7 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 use verifier::MIN_LOG_INV_RATE;
 use verifier::VerifierError;
 use verifier::keccak::{LANE_BITS, LOCAL_BITS, PRODUCT_BITS};
+use verifier::layout::KECCAK_OUTPUT_LANES;
 
 use crate::witness::{BLOCK, Shape, Witness, commit_states, run_block};
 use crate::{Openings, OutputClaim};
@@ -40,12 +41,13 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
         state
     };
     let padding = permute([0; STATE_LANES]);
-    let mut lanes = [F128::ZERO; STATE_LANES];
+    let mut lanes = [F128::ZERO; KECCAK_OUTPUT_LANES];
     for (i, eq) in eq_table(&instance).into_iter().enumerate() {
         let output = inputs.get(i).map_or(padding, |&x| permute(x));
         for (lane, word) in lanes.iter_mut().zip(output) {
             *lane += eq.mul_base(F64(word));
         }
+        lanes[STATE_LANES] += eq.mul_base(F64(output[2] & 0xffff_ffff));
     }
     OutputClaim { instance, lanes }
 }
@@ -53,8 +55,8 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
 /// Discharge the reduction's openings and the OOD sample's claim, after them, against the commitment to `stack`, the
 /// whole committed block: its claims sit at offset 0.
 fn open_commitment(ps: &mut ProverState, committed: Committed, stack: Vec<F64>, openings: Openings) {
-    let (ring, outputs) = openings.into_pcs_claims(0);
-    pcs::open(ps, committed, stack, outputs.as_slice(), &ring);
+    let ring = openings.into_pcs_claims(0);
+    pcs::open(ps, committed, stack, &[], &ring);
 }
 
 fn verify(shape: Shape, proof: &Proof) -> Result<(), VerifierError> {
@@ -93,11 +95,11 @@ fn keccak_check(shape: Shape, at: usize) -> Option<VerifierError> {
         + 3
         + nonce(2);
     let ood = usize::from(verifier::OOD_GRINDING_BITS > 0);
-    let first = 2 + ood + 1 + nonce(shape.n_log()) + STATE_LANES + nonce(shape.seg_log() + LANE_BITS);
+    let first = 2 + ood + 1 + nonce(shape.n_log()) + KECCAK_OUTPUT_LANES + nonce(shape.seg_log() + LANE_BITS);
     let layers = first + committed;
     let outputs = layers + shape.depth() * layer;
     let word = outputs + committed * round2 * shape.slot_log();
-    let inputs = word + committed;
+    let inputs = word + committed * 64;
     let slices = inputs + round2 * (4 + shape.slot_log());
     let in_layer = at.wrapping_sub(layers) % layer;
     Some(match at {

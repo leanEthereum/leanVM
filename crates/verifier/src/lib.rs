@@ -45,7 +45,7 @@ pub use whir::{Subspace, WhirConfig, derive_config, subspace_roots};
 
 use bus::{ColumnClaim, N_TREES, table_sumcheck, verify_bus_balance};
 use field::powers;
-use hash::{ROUNDS, STATE_LANES};
+use hash::ROUNDS;
 use keccak::{KeccakShape, verify_keccak};
 use layout::{GLOBAL_COLUMN_BASES, KECCAK_OUT, MEMORY_0, MEMORY_1, N_TABLES, OP_KECCAK, QKECCAK, build_layout};
 use multilinear::{dot, eq_eval, multilinear_eval};
@@ -241,14 +241,16 @@ pub fn verify_keccak_batch(
     // The instance pins the committed middle states, a multilinear identity of degree `log_steps` in it.
     transcript.grind_check(grinding_bits(log_steps as u128))?;
     let instance = transcript.samples(log_steps);
-    let output = transcript.next_scalars(STATE_LANES)?;
+    let output = transcript.next_scalars(layout::KECCAK_OUTPUT_LANES)?;
     let openings = verify_keccak(&mut transcript, shape, &instance, &output)?;
-    let (point, slices) = openings.inputs;
-    let (target, weight) = ring_switch(point, &slices, &mut transcript)?;
-    let mut claims: Vec<StackClaim> = vec![(Box::new(weight), target)];
-    if let Some((point, word)) = openings.outputs {
-        claims.push((Box::new(move |x| eq_eval(&point, x)), word));
+    let mut ring_claims = vec![openings.inputs];
+    if let Some(outputs) = openings.outputs {
+        ring_claims.push(outputs);
     }
+    let mut claims: Vec<StackClaim> = ring_switch(ring_claims, &mut transcript)?
+        .into_iter()
+        .map(|(target, weight)| (weight, target))
+        .collect();
     claims.push(ood);
     verify_stacked_opening(&mut transcript, root, stack_log, log_inv_rate, &claims)?;
     transcript.finish()?;
@@ -339,28 +341,28 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &Proof, checked: bo
         &mut transcript,
         layout.keccak,
         point,
-        &values[KECCAK_OUT..KECCAK_OUT + STATE_LANES],
+        &values[KECCAK_OUT..KECCAK_OUT + layout::KECCAK_OUTPUT_LANES],
     )?;
     let keccak_scalars = keccak_start..transcript.stream_offset();
-    if let Some((point, value)) = openings.outputs {
-        claims.push(ColumnClaim {
-            column: QKECCAK,
-            point,
-            value,
-        });
-    }
 
     // 7] Ring-switching
-    let (point, slices) = openings.inputs;
-    let (ringswitch_target, ringswitch_weight) = ring_switch(point, &slices, &mut transcript)?;
-    // That claim is supported on q_keccak's region of the stack, so its weight carries the
-    // placement's selector, and it leads the batch, taking the first power.
+    let mut ring_claims = vec![openings.inputs];
+    if let Some(outputs) = openings.outputs {
+        ring_claims.push(outputs);
+    }
+    // Every ring-switched claim is supported on q_keccak's region of the stack, so its weight carries the placement's
+    // selector, and they lead the batch, taking the first powers.
     let qkeccak = layout.placements[QKECCAK].expect("q_keccak is committed");
-    let ringswitch: StackClaim = (
-        Box::new(move |x| qkeccak.eq_above(x) * ringswitch_weight(&x[..qkeccak.variables])),
-        ringswitch_target,
-    );
-    let mut stack_claims = vec![ringswitch];
+    let mut stack_claims: Vec<StackClaim> = ring_switch(ring_claims, &mut transcript)?
+        .into_iter()
+        .map(|(target, weight)| {
+            let claim: StackClaim = (
+                Box::new(move |x| qkeccak.eq_above(x) * weight(&x[..qkeccak.variables])),
+                target,
+            );
+            claim
+        })
+        .collect();
     stack_claims.extend(claims.iter().filter_map(|claim| claim.on_stack(&layout)));
     stack_claims.push(ood);
     verify_stacked_opening(

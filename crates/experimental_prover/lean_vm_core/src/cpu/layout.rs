@@ -94,7 +94,7 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
     let lane = local.checked_sub(tables::keccakt::V_IN)?;
     match lane {
         0..STATE_LANES => Some(KeccakLane::Slot(lane)),
-        _ if lane < 2 * STATE_LANES => Some(KeccakLane::Output(lane - STATE_LANES)),
+        _ if lane < STATE_LANES + verifier::layout::KECCAK_OUTPUT_LANES => Some(KeccakLane::Output(lane - STATE_LANES)),
         _ => None,
     }
 }

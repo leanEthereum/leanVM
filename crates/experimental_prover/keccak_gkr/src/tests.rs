@@ -131,9 +131,8 @@ fn open_commitment(
     openings: Openings,
     ood: StackClaim,
 ) {
-    let (ring, outputs) = openings.into_pcs_claims(0);
-    let points: Vec<_> = outputs.into_iter().chain([ood]).collect();
-    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &points, &ring);
+    let ring = openings.into_pcs_claims(0);
+    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &[ood], &ring);
 }
 
 fn verify(shape: Shape, proof: &Proof) -> Result<(), VerifierError> {
@@ -159,11 +158,8 @@ fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[primitives::f
         stack.resize(1 << shape.stack_log(), primitives::field::F64(0));
         assert_eq!(openings.outputs.is_some(), shape.segments() > 1);
         if let Some(outputs) = &openings.outputs {
-            assert_eq!(
-                outputs.value,
-                primitives::multilinear::mle_eval(&stack, &outputs.point),
-                "outputs"
-            );
+            let slices = pcs::ring_switch::fold_1b_rows(&stack, &eq_table(&outputs.point));
+            assert!(outputs.slices == slices, "outputs");
         }
         let slices = pcs::ring_switch::fold_1b_rows(&stack, &eq_table(&openings.inputs.point));
         assert!(openings.inputs.slices == slices, "inputs");
@@ -185,11 +181,12 @@ fn keccak_check(shape: Shape, at: usize) -> Option<VerifierError> {
     let layer =
         PRODUCT_BITS + nonce(PRODUCT_BITS - 1) + round3 * shape.y_vars() + (round3 + 1) * LOCAL_BITS + 3 + nonce(2);
     let ood = usize::from(verifier::OOD_GRINDING_BITS > 0);
-    let first = 2 + ood + 1 + nonce(shape.n_log()) + STATE_LANES + nonce(shape.seg_log() + LANE_BITS);
+    let first =
+        2 + ood + 1 + nonce(shape.n_log()) + verifier::layout::KECCAK_OUTPUT_LANES + nonce(shape.seg_log() + LANE_BITS);
     let layers = first + committed;
     let outputs = layers + shape.depth() * layer;
     let word = outputs + committed * round2 * shape.slot_log();
-    let inputs = word + committed;
+    let inputs = word + committed * 64;
     let slices = inputs + round2 * (4 + shape.slot_log());
     let in_layer = at.wrapping_sub(layers) % layer;
     Some(match at {

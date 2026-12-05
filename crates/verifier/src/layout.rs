@@ -177,10 +177,11 @@ impl Flushes {
         self.counted(&[constant(SEP_MEM), address], col(count, 1), count, values);
     }
 
-    /// `memory` when the column `flag` is 1. The push's counter is `count·(1 + flag·(g + 1))`: `g·count` at 1, and
-    /// the pull's `count` at 0, so the pair cancels and touches no cell.
-    fn memory_if(&mut self, flag: usize, address: Form, count: usize, values: &[Form; 2]) {
-        let counter = col(count, 0) + prod(flag, count, 1) + prod(flag, count, 0);
+    /// `memory` when `a + b` (in characteristic 2) is 1, for boolean columns `a, b` that are never both 1. The
+    /// push's counter is `count·(1 + (a + b)·(g + 1))`: `g·count` at 1, and the pull's `count` at 0, so the pair
+    /// cancels and touches no cell.
+    fn memory_if_xor(&mut self, a: usize, b: usize, address: Form, count: usize, values: &[Form; 2]) {
+        let counter = col(count, 0) + prod(a, count, 1) + prod(a, count, 0) + prod(b, count, 1) + prod(b, count, 0);
         self.counted(&[constant(SEP_MEM), address], counter, count, values);
     }
 
@@ -354,8 +355,14 @@ fn layout_limb(even: Option<usize>, odd: Option<usize>, flag: usize, missing: Op
     )
 }
 
+fn keccak_constraints(columns: &[E]) -> Vec<E> {
+    let [out_odd, out_two, out_all, out_160] =
+        cols(KECCAK_HEAD, ["odd_out", "out_two", "out_all", "out_160"]).map(|index| columns[index]);
+    vec![out_160 + out_all * (out_two + E::ONE), out_160 * out_odd]
+}
+
 fn flushes_keccak() -> Flushes {
-    let [pc, fp, free] = cols(KECCAK_HEAD, ["pc", "fp", "free"]);
+    let [pc, fp, free, out_160] = cols(KECCAK_HEAD, ["pc", "fp", "free", "out_160"]);
     let o_m = cols(KECCAK_HEAD, ["o_m0", "o_m1", "o_m2", "o_m3"]);
     let [o_tail, o_b8, o_cap, o_out] = cols(KECCAK_HEAD, ["o_tail", "o_b8", "o_cap", "o_out"]);
     let [in_odd, out_odd, out_two, out_all] = cols(KECCAK_HEAD, ["odd_in", "odd_out", "out_two", "out_all"]);
@@ -367,7 +374,8 @@ fn flushes_keccak() -> Flushes {
     flushes.bytecode(pc, KECCAK_CNT_BC, OP_KECCAK, operands.map(|i| col(i, 0)).collect());
     // The thirteen cells read (four addressed ones, the tail run, b8, the cap run), then the thirteen written, each
     // holding its lanes in the layout its flag names: a read cell's free lane is the column `free`, a written one's zero.
-    // Output cell 0 is always written, cell 1 when `out_two` is 1, and cells 2..13 when `out_all` is 1.
+    // Output cell 0 is always written, cell 1 when `out_two + out_160` is 1 (truncated to `(out_2_lo32, 0)` when
+    // `out_160` is 1, where `out_odd` is constrained to 0), and cells 2..13 when `out_all + out_160` is 1.
     let address = |cell: usize| match cell {
         0..4 => prod(fp, o_m[cell], 0),
         4..8 => prod(fp, o_tail, cell as u64 - 4),
@@ -379,15 +387,18 @@ fn flushes_keccak() -> Flushes {
         let lane = |lane: Option<usize>| lane.map(|lane| lanes + lane);
         for cell in 0..KECCAK_CELLS {
             let limb = |e: Option<usize>, o: Option<usize>| layout_limb(lane(e), lane(o), flag, missing);
-            let values = [limb(even[cell].0, odd[cell].0), limb(even[cell].1, odd[cell].1)];
+            let mut values = [limb(even[cell].0, odd[cell].0), limb(even[cell].1, odd[cell].1)];
+            if side == 1 && cell == 1 {
+                values[0] =
+                    values[0].clone() + prod(out_160, KECCAK_OUT + 2, 0) + prod(out_160, KECCAK_OUT + STATE_LANES, 0);
+                values[1] = values[1].clone() + prod(out_160, KECCAK_OUT + 3, 0);
+            }
             let count = KECCAK_CNT + KECCAK_CELLS * side + cell;
             match (side, cell) {
                 (0, _) => flushes.memory(address(cell), count, &values),
                 (_, 0) => flushes.memory(prod(fp, o_out, 0), count, &values),
-                _ => {
-                    let flag = if cell == 1 { out_two } else { out_all };
-                    flushes.memory_if(flag, prod(fp, o_out, cell as u64), count, &values);
-                }
+                (_, 1) => flushes.memory_if_xor(out_two, out_160, prod(fp, o_out, 1), count, &values),
+                _ => flushes.memory_if_xor(out_all, out_160, prod(fp, o_out, cell as u64), count, &values),
             }
         }
     }
@@ -409,15 +420,18 @@ const SET_COLUMNS: &[&str] = &["pc", "fp", "o", "k_0", "k_1", "cnt", "cnt_bc"];
 const DEREF_COLUMNS: &[&str] = &["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"];
 #[rustfmt::skip]
 const JUMP_COLUMNS: &[&str] = &["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f", "cnt_bc", "w", "b"];
-// KECCAK's columns: these, then the input lanes `in_l`, the output lanes `out_l`, a read count `cnt_c` for each cell
-// read then each written, and `cnt_bc`. The fifty value lanes are not committed in the table: an input lane is one of
-// q_keccak's slots, and the output lanes' claims are the Keccak reduction's claim on the output.
+// KECCAK's columns: these, then the input lanes `in_l`, the output lanes `out_l` plus `out_2_lo32` (low 32 bits of
+// output lane 2, for 160-bit digests), a read count `cnt_c` for each cell read then each written, and `cnt_bc`. The
+// value lanes are not committed in the table: an input lane is one of q_keccak's slots, and the output lanes' claims
+// are the Keccak reduction's claim on the output.
 #[rustfmt::skip]
-const KECCAK_HEAD: &[&str] = &["pc", "fp", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out", "odd_in", "odd_out", "out_two", "out_all", "free"];
+const KECCAK_HEAD: &[&str] = &["pc", "fp", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out", "odd_in", "odd_out", "out_two", "out_all", "free", "out_160"];
 const KECCAK_CELLS: usize = 13; // a sponge state, read then written
+/// The virtual output lanes of KECCAK: the 25 full lanes, plus the low 32 bits of lane 2.
+pub const KECCAK_OUTPUT_LANES: usize = STATE_LANES + 1;
 pub const KECCAK_IN: usize = KECCAK_HEAD.len();
 pub const KECCAK_OUT: usize = KECCAK_IN + STATE_LANES;
-pub const KECCAK_CNT: usize = KECCAK_OUT + STATE_LANES;
+pub const KECCAK_CNT: usize = KECCAK_OUT + KECCAK_OUTPUT_LANES;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + 2 * KECCAK_CELLS;
 
 /// The local KECCAK column riding spare slot `k` (`cpu::keccak_value` in the prover): its
@@ -461,6 +475,7 @@ fn keccak_columns() -> Vec<String> {
     let head = KECCAK_HEAD.iter().map(|name| name.to_string());
     head.chain(lanes("in"))
         .chain(lanes("out"))
+        .chain(["out_2_lo32".to_string()])
         .chain(counts)
         .chain(["cnt_bc".to_string()])
         .collect()
@@ -475,13 +490,14 @@ pub fn tables() -> Vec<Table> {
         constraints,
     };
     let named = |columns: &[&str]| columns.iter().map(|name| name.to_string()).collect();
-    let mut keccak = table(OP_KECCAK, keccak_columns(), flushes_keccak(), |_| vec![]);
+    let mut keccak = table(OP_KECCAK, keccak_columns(), flushes_keccak(), keccak_constraints);
     // A padding row is zero, but for KECCAK's output lanes: a padding row permutes zeros.
     let mut output = [0; STATE_LANES];
     keccak_f(&mut output);
     for (padding, lane) in keccak.padding[KECCAK_OUT..].iter_mut().zip(output) {
         *padding = E::new(lane, 0);
     }
+    keccak.padding[KECCAK_OUT + STATE_LANES] = E::new(output[2] & 0xffff_ffff, 0);
     vec![
         table(OP_XOR, named(ARITH_COLUMNS), flushes_arith(OP_XOR, false), |_| vec![]),
         table(OP_MUL, named(ARITH_COLUMNS), flushes_arith(OP_MUL, true), |_| vec![]),
@@ -568,7 +584,7 @@ fn column_kappas(tables: &[Table], log_memory: usize, log_bytecode: usize, table
 /// output lane is not committed at all, nothing ever opening it.
 fn stacked_blocks(columns: usize) -> Vec<usize> {
     let base = GLOBAL_COLUMN_BASES[OP_KECCAK];
-    let outputs = base + KECCAK_OUT..base + KECCAK_OUT + STATE_LANES;
+    let outputs = base + KECCAK_OUT..base + KECCAK_OUT + KECCAK_OUTPUT_LANES;
     (0..columns)
         .filter(|column| qkeccak_slot(*column).is_none() && !outputs.contains(column))
         .collect()

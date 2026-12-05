@@ -7,9 +7,17 @@ use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F128;
 
-/// Claims the guest hashes a loop frame: 68 cells, four whole block pairs.
+/// Cells per declared claim: leanXMSS holds a 40-byte pubkey and 32-byte message in 5 cells
+/// (`[root[0..16], pp[0..16], root[16..20] | pp[16..20] << 32, msg[0..16], msg[16..32]]`),
+/// leanSPHINCS holds a 32-byte pubkey and 32-byte message in 4 cells.
+pub(super) const LX_CLAIM_CELLS: usize = 5;
+pub(super) const SP_CLAIM_CELLS: usize = 4;
+
+/// Claims the guest hashes a loop frame: 17 claims is a whole number of block pairs for both
+/// 5-cell leanXMSS claims (`17 * 80 = 5 * 272`) and 4-cell leanSPHINCS claims (`17 * 64 = 4 * 272`).
 pub(super) const CLAIM_GROUP: usize = 17;
-const _: () = assert!((CLAIM_GROUP * 64).is_multiple_of(2 * keccak256::RATE));
+const _: () = assert!((CLAIM_GROUP * LX_CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
+const _: () = assert!((CLAIM_GROUP * SP_CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
 /// Groups of [`CLAIM_GROUP`] the guest's main list loop hashes a frame.
 pub(super) const BIG_GROUPS: usize = 8;
 const CLAIM_BIG: usize = CLAIM_GROUP * BIG_GROUPS;
@@ -29,30 +37,34 @@ pub(super) fn list_split(n: usize) -> Vec<F128> {
     ]
 }
 
-/// One scheme's declared claims, hashed plainly: 64 bytes a claim, its pubkey then
-/// the message it signed, and an empty list hashes the empty string. The guest
-/// computes this same digest [`CLAIM_GROUP`] claims at a time (`claim_list_digest`).
-pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; 4]>) -> [F128; 2] {
+/// One scheme's declared claims, hashed plainly as its cells, and an empty list hashes
+/// the empty string. The guest computes this same digest [`CLAIM_GROUP`] claims at a time
+/// (`claim_list_digest`).
+pub(super) fn claim_list_digest<const C: usize>(claims: impl IntoIterator<Item = [F128; C]>) -> [F128; 2] {
     cell_hash(claims.into_iter().flatten())
 }
 
-/// A claim as the four cells the guest hashes and its verifier reads: the pubkey's
-/// two halves (`to_bytes`), then the message that pubkey signed.
-fn claim_cells(pk: &[u8; 32], message: &[u8; 32]) -> [F128; 4] {
+pub(super) fn lean_xmss_claim_cells((pk, message): &LeanXmssClaim) -> [F128; LX_CLAIM_CELLS] {
+    let pk = pk.to_bytes();
+    let root_hi = u64::from(u32::from_le_bytes(pk[16..20].try_into().unwrap()));
+    let pp_hi = u64::from(u32::from_le_bytes(pk[36..40].try_into().unwrap()));
+    [
+        pack_16_bytes(&pk[0..16]),
+        pack_16_bytes(&pk[20..36]),
+        F128::new(root_hi | (pp_hi << 32), 0),
+        pack_16_bytes(&message[..16]),
+        pack_16_bytes(&message[16..]),
+    ]
+}
+
+pub(super) fn lean_sphincs_claim_cells((pk, message): &LeanSphincsClaim) -> [F128; SP_CLAIM_CELLS] {
+    let pk = pk.to_bytes();
     [
         pack_16_bytes(&pk[..16]),
         pack_16_bytes(&pk[16..]),
         pack_16_bytes(&message[..16]),
         pack_16_bytes(&message[16..]),
     ]
-}
-
-pub(super) fn lean_xmss_claim_cells((pk, message): &LeanXmssClaim) -> [F128; 4] {
-    claim_cells(&pk.to_bytes(), message)
-}
-
-pub(super) fn lean_sphincs_claim_cells((pk, message): &LeanSphincsClaim) -> [F128; 4] {
-    claim_cells(&pk.to_bytes(), message)
 }
 
 /// The statement's fixed header, ahead of the deferred cells: the IV, the two

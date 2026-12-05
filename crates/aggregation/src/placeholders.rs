@@ -8,7 +8,7 @@ use super::child::{
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
 use super::hints::{DIGIT_GROUP, LX_DIGIT_GROUP, LX_WINDOW};
-use super::statement::{BIG_GROUPS, CLAIM_GROUP, STATEMENT_HEADER};
+use super::statement::{BIG_GROUPS, CLAIM_GROUP, LX_CLAIM_CELLS, SP_CLAIM_CELLS, STATEMENT_HEADER};
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use fiat_shamir_prover::{FiatShamirState, RATE_SCALARS, grinding_bits};
@@ -306,6 +306,8 @@ fn constants(ph: &mut Placeholders) {
         ("LX_HEIGHT", &lean_xmss::LOG_LIFETIME),
         ("LX_WINDOW", &LX_WINDOW),
         ("LX_DIGIT_GROUP", &LX_DIGIT_GROUP),
+        ("LX_CLAIM_CELLS", &LX_CLAIM_CELLS),
+        ("SP_CLAIM_CELLS", &SP_CLAIM_CELLS),
         ("CLAIM_GROUP", &CLAIM_GROUP),
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
@@ -474,10 +476,8 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output lanes' claims");
-    assert!(
-        (0..claims.len()).all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT)
-            == (out_pool..out_pool + keccak256::STATE_LANES).contains(&j))
-    );
+    assert!((0..claims.len()).all(|j| (claims[j].buffer == POINT_BUF_KECCAK_OUT)
+        == (out_pool..out_pool + verifier::layout::KECCAK_OUTPUT_LANES).contains(&j)));
     ph.set("KECCAK_OUT_POOL", out_pool);
     // The stacked opening batches the ring-switched claim, the pool's on-stack claims and the
     // Keccak reduction's claim on its output word and level 0's OOD claim; the batching is accounted for up to a cap.
@@ -869,8 +869,8 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: its hash types as its address lane holds them. Its addresses are
-    // derived per signature from the leaf index the signature carries.
+    // leanXMSS: its hash types as the 16-byte address cell holds them (`pad32(P) | A`). Its
+    // addresses are derived per signature from the leaf index the signature carries.
     let address = |tw| pack_16_bytes(&lx::address(&tw));
     for (name, tag) in [
         ("TW_CHAIN", lx::TWEAK_CHAIN),
@@ -880,6 +880,8 @@ fn signature_placeholders(ph: &mut Placeholders) {
     ] {
         ph.set(name, address(lx::tweak(tag, 0, 0)));
     }
+    ph.set("LX_HI_MUL", address(lx::tweak(0, 1, 0)));
+    ph.set("LX_STEP_MUL", address(lx::tweak(0, 0, 0).step(1)));
 
     // The leanSPHINCS instance: each address type as A1, the address's second cell,
     // holds it, and the cell bit each address field's low bytes start at.
