@@ -24,7 +24,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-theorem walksT_snd (W : WotsT) (slots : Nat → Nat → Nat) (first k stride : Nat) :
+theorem walksT_snd (W : WotsT) (slots : Nat → Nat → Nat) (first k : Nat) (stride : Nat → Nat) :
     ∀ (m r b : Nat), (walksT W slots first k stride m r b).2 = walkBase stride k r m b
   | 0, _, _ => rfl
   | m + 1, r, _ => walksT_snd W slots first k stride m (r + 1) _
@@ -32,8 +32,8 @@ theorem walksT_snd (W : WotsT) (slots : Nat → Nat → Nat) (first k stride : N
 theorem armT_snd (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fold : Bool)
     (prodIn encIn prodOut encOut : V) (k b : Nat) :
     (armT W slots first n fold prodIn encIn prodOut encOut k b).2 =
-      if k = 0 then walkBase (W.size + 1) k 0 n b
-      else walkBase W.size k 0 n b + (if fold then 0 else 1) := by
+      if k = 0 then walkBase (armStride W first k) k 0 n b
+      else walkBase (armStride W first k) k 0 n b + (if fold then 0 else 1) := by
   unfold armT
   cases fold <;> by_cases hk : k = 0 <;> simp [hk, walksT_snd]
 
@@ -64,26 +64,46 @@ theorem armsT_snd (W : WotsT) (slots : Nat → Nat → Nat) (first n : Nat) (fol
 /-- The group's start, as a number. -/
 theorem groupStart_eq (fold : Bool) (b : Nat) : groupStart fold b = b + 6 := rfl
 
-theorem chainStride_eq (W : WotsT) : chainStride W = 1 + 3 * (W.size + 1) := rfl
+theorem chainStride_eq (W : WotsT) (i : Nat) : chainStride W i = 1 + 3 * (W.size i + 1) := rfl
 
-theorem slot_bounds (W : WotsT) (fold : Bool) (b t s : Nat) (hs : s < 3) :
-    groupStart fold b + chainStride W * t + 1 ≤ slotsT W fold b t s ∧
-      slotsT W fold b t s + 1 ≤ groupStart fold b + chainStride W * (t + 1) := by
+theorem chainOff_succ (W : WotsT) (first r : Nat) :
+    chainOff W first (r + 1) = chainOff W first r + chainStride W (first + r) := rfl
+
+theorem chainOff_mono (W : WotsT) (first : Nat) {t t' : Nat} (h : t ≤ t') :
+    chainOff W first t ≤ chainOff W first t' := by
+  induction t' with
+  | zero => have : t = 0 := by omega
+            subst this; exact le_rfl
+  | succ t' ih =>
+      rcases Nat.lt_or_ge t (t' + 1) with h1 | h1
+      · rw [chainOff_succ]; have := ih (by omega); omega
+      · have : t = t' + 1 := by omega
+        subst this; exact le_rfl
+
+theorem armStride_zero (W : WotsT) (first t : Nat) : armStride W first 0 t = W.size (first + t) + 1 := rfl
+
+theorem size_le_armStride (W : WotsT) (first k t : Nat) : W.size (first + t) ≤ armStride W first k t := by
+  unfold armStride; split <;> omega
+
+theorem slot_bounds (W : WotsT) (first : Nat) (fold : Bool) (b t s : Nat) (hs : s < 3) :
+    groupStart fold b + chainOff W first t + 1 ≤ slotsT W first fold b t s ∧
+      slotsT W first fold b t s + 1 ≤ groupStart fold b + chainOff W first (t + 1) := by
   unfold slotsT
-  rw [mul_add, mul_one, chainStride_eq]
+  rw [chainOff_succ, chainStride_eq]
   interval_cases s <;> omega
 
-theorem slot_mono (W : WotsT) (fold : Bool) (b t : Nat) {s s' : Nat} (h : s < s') (hs : s' < 3) :
-    slotsT W fold b t s + 1 ≤ slotsT W fold b t s' := by
+theorem slot_mono (W : WotsT) (first : Nat) (fold : Bool) (b t : Nat) {s s' : Nat} (h : s < s') (hs : s' < 3) :
+    slotsT W first fold b t s + 1 ≤ slotsT W first fold b t s' := by
   unfold slotsT
   have : s < 3 := by omega
   interval_cases s <;> interval_cases s' <;> omega
 
-theorem chain_le (W : WotsT) (fold : Bool) (b : Nat) {t t' : Nat} (h : t < t') :
-    groupStart fold b + chainStride W * (t + 1) ≤ groupStart fold b + chainStride W * t' :=
-  Nat.add_le_add_left (Nat.mul_le_mul_left _ h) _
+theorem chain_le (W : WotsT) (first : Nat) (fold : Bool) (b : Nat) {t t' : Nat} (h : t < t') :
+    groupStart fold b + chainOff W first (t + 1) ≤ groupStart fold b + chainOff W first t' :=
+  Nat.add_le_add_left (chainOff_mono W first h) _
 
-theorem walkSum_le (stride k r : Nat) {t t' : Nat} (h : t ≤ t') : walkSum stride k r t ≤ walkSum stride k r t' := by
+theorem walkSum_le (stride : Nat → Nat) (k r : Nat) {t t' : Nat} (h : t ≤ t') :
+    walkSum stride k r t ≤ walkSum stride k r t' := by
   induction t' with
   | zero => have : t = 0 := by omega
             subst this; exact le_rfl
@@ -93,111 +113,113 @@ theorem walkSum_le (stride k r : Nat) {t t' : Nat} (h : t ≤ t') : walkSum stri
       · have : t = t' + 1 := by omega
         subst this; exact le_rfl
 
-theorem walkBase_zero (S t b : Nat) : walkBase S 0 0 t b = b + t * (1 + 3 * S) := by
-  rw [walkBase_eq, walkSum_zero_digits]
-
-theorem walkSize_zero (S t : Nat) : walkSize S (dig 0 t) = 1 + 3 * S := by
-  simp [walkSize, dig]
+/-- Arm `0`'s walk of chain `first + t` starts past the chains before it. -/
+theorem walkBase_arm0 (W : WotsT) (first t b : Nat) :
+    walkBase (armStride W first 0) 0 0 t b = b + chainOff W first t := by
+  have h := chainOff_add_walkSum W first 0 t
+  simp only [chainOff, Nat.zero_add] at h
+  rw [walkBase_eq, h]
 
 /-- **Arm `0`'s walks are laid out.** -/
-theorem arm0_lay (W : WotsT) {B : Nat} (fold : Bool) {b n : Nat} (hB : B ≤ b + 6) :
-    (∀ t < n, WalkLay W B (slotsT W fold b t) (W.size + 1) (dig 0 t)
-      (walkBase (W.size + 1) 0 0 t (b + 6))) ∧
+theorem arm0_lay (W : WotsT) {B : Nat} (first : Nat) (fold : Bool) {b n : Nat} (hB : B ≤ b + 6) :
+    (∀ t < n, WalkLay W B (first + t) (slotsT W first fold b t) (armStride W first 0 t) (dig 0 t)
+      (walkBase (armStride W first 0) 0 0 t (b + 6))) ∧
     (∀ t < n, ∀ t' < n, t ≠ t' → ∀ x,
-      WalkR (slotsT W fold b t) (W.size + 1) (dig 0 t)
-        (walkBase (W.size + 1) 0 0 t (b + 6)) x →
-      ¬ WalkR (slotsT W fold b t') (W.size + 1) (dig 0 t')
-        (walkBase (W.size + 1) 0 0 t' (b + 6)) x) ∧
-    (∀ x, WalksR (slotsT W fold b) (W.size + 1) 0 n (b + 6) x →
-      ∃ j, x = .n j ∧ groupStart fold b ≤ j ∧ j < groupStart fold b + chainStride W * n) := by
+      WalkR (slotsT W first fold b t) (armStride W first 0 t) (dig 0 t)
+        (walkBase (armStride W first 0) 0 0 t (b + 6)) x →
+      ¬ WalkR (slotsT W first fold b t') (armStride W first 0 t') (dig 0 t')
+        (walkBase (armStride W first 0) 0 0 t' (b + 6)) x) ∧
+    (∀ x, WalksR (slotsT W first fold b) (armStride W first 0) 0 n (b + 6) x →
+      ∃ j, x = .n j ∧ groupStart fold b ≤ j ∧ j < groupStart fold b + chainOff W first n) := by
   have hgs : (b + 6) = groupStart fold b := rfl
-  have hwb : ∀ t, walkBase (W.size + 1) 0 0 t (b + 6) =
-      groupStart fold b + chainStride W * t := by
-    intro t; rw [walkBase_zero, hgs, chainStride_eq, mul_comm]
+  have hwb : ∀ t, walkBase (armStride W first 0) 0 0 t (b + 6) =
+      groupStart fold b + chainOff W first t := by
+    intro t; rw [walkBase_arm0, hgs]
   -- region of chain t
-  have hreg : ∀ t x, WalkR (slotsT W fold b t) (W.size + 1) (dig 0 t)
-      (walkBase (W.size + 1) 0 0 t (b + 6)) x →
-      ∃ j, x = .n j ∧ groupStart fold b + chainStride W * t ≤ j ∧
-        j < groupStart fold b + chainStride W * (t + 1) := by
+  have hreg : ∀ t x, WalkR (slotsT W first fold b t) (armStride W first 0 t) (dig 0 t)
+      (walkBase (armStride W first 0) 0 0 t (b + 6)) x →
+      ∃ j, x = .n j ∧ groupStart fold b + chainOff W first t ≤ j ∧
+        j < groupStart fold b + chainOff W first (t + 1) := by
     rintro t x (⟨u, hu, rfl⟩ | ⟨s, hs, u, hu, rfl⟩)
-    · rw [walkSize_zero, ← chainStride_eq] at hu
-      rw [hwb, mul_add, mul_one]
+    · rw [walkSize_arm0] at hu
+      rw [hwb, chainOff_succ]
       exact ⟨_, rfl, by omega, by omega⟩
-    · have := slot_bounds W fold b t s hs
+    · have := slot_bounds W first fold b t s hs
       exact ⟨_, rfl, by omega, by omega⟩
   refine ⟨fun t ht => ⟨?_, ?_, ?_, ?_, ?_, ?_⟩, fun t ht t' ht' hne x hx hx' => ?_, fun x hx => ?_⟩
   · rw [hwb, groupStart_eq]; omega
-  · intro s hs; have := slot_bounds W fold b t s hs; rw [groupStart_eq] at this; omega
-  · intro s s' h hs'; exact slot_mono W fold b t h hs'
-  · omega
+  · intro s hs; have := slot_bounds W first fold b t s hs; rw [groupStart_eq] at this; omega
+  · intro s s' h hs'; exact slot_mono W first fold b t h hs'
+  · exact size_le_armStride W first 0 t
   · intro s hs j hj
     have hj' : j < 3 := by simp [dig] at hj; omega
-    rw [hwb]
+    rw [hwb, armStride_zero]
     unfold slotsT
-    rw [chainStride_eq]
     interval_cases s <;> interval_cases j <;> omega
   · intro s hs
     rw [hwb]
-    have := slot_bounds W fold b t s hs
+    have := slot_bounds W first fold b t s hs
     omega
   · obtain ⟨j, rfl, h1, h2⟩ := hreg t x hx
     obtain ⟨j', e, h1', h2'⟩ := hreg t' _ hx'
     simp only [V.mk.injEq, true_and] at e
     subst e
     rcases Nat.lt_or_gt_of_ne hne with h | h
-    · have := chain_le W fold b h; omega
-    · have := chain_le W fold b h; omega
+    · have := chain_le W first fold b h; omega
+    · have := chain_le W first fold b h; omega
   · obtain ⟨t, ht, hx⟩ := hx
     obtain ⟨j, rfl, h1, h2⟩ := hreg t x hx
-    have : groupStart fold b + chainStride W * (t + 1) ≤ groupStart fold b + chainStride W * n :=
-      Nat.add_le_add_left (Nat.mul_le_mul_left _ ht) _
+    have : groupStart fold b + chainOff W first (t + 1) ≤ groupStart fold b + chainOff W first n :=
+      Nat.add_le_add_left (chainOff_mono W first ht) _
     exact ⟨j, rfl, by omega, by omega⟩
 
-theorem walkBase_succ (S k t b : Nat) :
-    walkBase S k 0 (t + 1) b = walkBase S k 0 t b + walkSize S (dig k t) := by
+theorem walkBase_succ (S : Nat → Nat) (k t b : Nat) :
+    walkBase S k 0 (t + 1) b = walkBase S k 0 t b + walkSize (S t) (dig k t) := by
   rw [walkBase_eq, walkBase_eq, walkSum_succ]
   simp only [Nat.zero_add]
   omega
 
-theorem walkBase_le (S k b : Nat) {t t' : Nat} (h : t ≤ t') : walkBase S k 0 t b ≤ walkBase S k 0 t' b := by
+theorem walkBase_le (S : Nat → Nat) (k b : Nat) {t t' : Nat} (h : t ≤ t') :
+    walkBase S k 0 t b ≤ walkBase S k 0 t' b := by
   rw [walkBase_eq, walkBase_eq]
   have := walkSum_le S k 0 h
   omega
 
 /-- **A later arm's walks are laid out**, above the product and the encoding. -/
-theorem armPos_lay (W : WotsT) {B : Nat} (fold : Bool) {b n k a : Nat} (hB : B ≤ b + 6)
-    (ha : groupStart fold b + chainStride W * n + 2 ≤ a) :
-    (∀ t < n, WalkLay W B (slotsT W fold b t) W.size (dig k t)
-      (walkBase W.size k 0 t a)) ∧
+theorem armPos_lay (W : WotsT) {B : Nat} (first : Nat) (fold : Bool) {b n k a : Nat} (hB : B ≤ b + 6)
+    (ha : groupStart fold b + chainOff W first n + 2 ≤ a) :
+    (∀ t < n, WalkLay W B (first + t) (slotsT W first fold b t) (armStride W first k t) (dig k t)
+      (walkBase (armStride W first k) k 0 t a)) ∧
     (∀ t < n, ∀ t' < n, t ≠ t' → ∀ x,
-      WalkR (slotsT W fold b t) W.size (dig k t) (walkBase W.size k 0 t a) x →
-      ¬ WalkR (slotsT W fold b t') W.size (dig k t') (walkBase W.size k 0 t' a) x) ∧
-    (∀ x, WalksR (slotsT W fold b) W.size k n a x →
-      ∃ j, x = .n j ∧ ((groupStart fold b ≤ j ∧ j < groupStart fold b + chainStride W * n) ∨
-        (a ≤ j ∧ j < walkBase W.size k 0 n a))) := by
+      WalkR (slotsT W first fold b t) (armStride W first k t) (dig k t) (walkBase (armStride W first k) k 0 t a) x →
+      ¬ WalkR (slotsT W first fold b t') (armStride W first k t') (dig k t') (walkBase (armStride W first k) k 0 t' a) x) ∧
+    (∀ x, WalksR (slotsT W first fold b) (armStride W first k) k n a x →
+      ∃ j, x = .n j ∧ ((groupStart fold b ≤ j ∧ j < groupStart fold b + chainOff W first n) ∨
+        (a ≤ j ∧ j < walkBase (armStride W first k) k 0 n a))) := by
   set b0 := a
-  have hslot : ∀ t < n, ∀ s < 3, slotsT W fold b t s + 1 ≤ groupStart fold b + chainStride W * n := by
+  have hslot : ∀ t < n, ∀ s < 3, slotsT W first fold b t s + 1 ≤ groupStart fold b + chainOff W first n := by
     intro t ht s hs
-    have h1 := slot_bounds W fold b t s hs
-    have h2 : groupStart fold b + chainStride W * (t + 1) ≤ groupStart fold b + chainStride W * n :=
-      Nat.add_le_add_left (Nat.mul_le_mul_left _ ht) _
+    have h1 := slot_bounds W first fold b t s hs
+    have h2 : groupStart fold b + chainOff W first (t + 1) ≤ groupStart fold b + chainOff W first n :=
+      Nat.add_le_add_left (chainOff_mono W first ht) _
     omega
-  have hb0B : b0 ≤ walkBase W.size k 0 0 b0 := le_rfl
-  have hreg : ∀ t < n, ∀ x, WalkR (slotsT W fold b t) W.size (dig k t) (walkBase W.size k 0 t b0) x →
-      ∃ j, x = .n j ∧ ((groupStart fold b + chainStride W * t ≤ j ∧
-        j < groupStart fold b + chainStride W * (t + 1)) ∨
-        (walkBase W.size k 0 t b0 ≤ j ∧ j < walkBase W.size k 0 (t + 1) b0)) := by
+  have hb0B : b0 ≤ walkBase (armStride W first k) k 0 0 b0 := le_rfl
+  have hreg : ∀ t < n, ∀ x, WalkR (slotsT W first fold b t) (armStride W first k t) (dig k t) (walkBase (armStride W first k) k 0 t b0) x →
+      ∃ j, x = .n j ∧ ((groupStart fold b + chainOff W first t ≤ j ∧
+        j < groupStart fold b + chainOff W first (t + 1)) ∨
+        (walkBase (armStride W first k) k 0 t b0 ≤ j ∧ j < walkBase (armStride W first k) k 0 (t + 1) b0)) := by
     rintro t ht x (⟨u, hu, rfl⟩ | ⟨s, hs, u, hu, rfl⟩)
     · rw [walkBase_succ]
       exact ⟨_, rfl, Or.inr ⟨by omega, by omega⟩⟩
-    · have := slot_bounds W fold b t s hs
+    · have := slot_bounds W first fold b t s hs
       exact ⟨_, rfl, Or.inl ⟨by omega, by omega⟩⟩
-  have hwbge : ∀ t, b0 ≤ walkBase W.size k 0 t b0 := fun t => by
-    have := walkBase_le W.size k b0 (Nat.zero_le t); simpa [walkBase] using this
-  refine ⟨fun t ht => ⟨?_, ?_, ?_, le_rfl, ?_, ?_⟩, fun t ht t' ht' hne x hx hx' => ?_, fun x hx => ?_⟩
+  have hwbge : ∀ t, b0 ≤ walkBase (armStride W first k) k 0 t b0 := fun t => by
+    have := walkBase_le (armStride W first k) k b0 (Nat.zero_le t); simpa [walkBase] using this
+  refine ⟨fun t ht => ⟨?_, ?_, ?_, size_le_armStride W first k t, ?_, ?_⟩,
+    fun t ht t' ht' hne x hx hx' => ?_, fun x hx => ?_⟩
   · have := hwbge t; rw [groupStart_eq] at ha; omega
-  · intro s hs; have := slot_bounds W fold b t s hs; rw [groupStart_eq] at this; omega
-  · intro s s' h hs'; exact slot_mono W fold b t h hs'
+  · intro s hs; have := slot_bounds W first fold b t s hs; rw [groupStart_eq] at this; omega
+  · intro s s' h hs'; exact slot_mono W first fold b t h hs'
   · intro s hs j hj
     left
     have := hslot t ht s hs
@@ -212,30 +234,30 @@ theorem armPos_lay (W : WotsT) {B : Nat} (fold : Bool) {b n k a : Nat} (hB : B �
     obtain ⟨j', e, h1'⟩ := hreg t' ht' _ hx'
     simp only [V.mk.injEq, true_and] at e
     subst e
-    have d1 : groupStart fold b + chainStride W * (t + 1) ≤ groupStart fold b + chainStride W * n :=
-      Nat.add_le_add_left (Nat.mul_le_mul_left _ ht) _
-    have d2 : groupStart fold b + chainStride W * (t' + 1) ≤ groupStart fold b + chainStride W * n :=
-      Nat.add_le_add_left (Nat.mul_le_mul_left _ ht') _
+    have d1 : groupStart fold b + chainOff W first (t + 1) ≤ groupStart fold b + chainOff W first n :=
+      Nat.add_le_add_left (chainOff_mono W first ht) _
+    have d2 : groupStart fold b + chainOff W first (t' + 1) ≤ groupStart fold b + chainOff W first n :=
+      Nat.add_le_add_left (chainOff_mono W first ht') _
     have d3 := hwbge t
     have d4 := hwbge t'
     rcases Nat.lt_or_gt_of_ne hne with h | h
-    · have c1 := chain_le W fold b h
-      have c2 := walkBase_le W.size k b0 (show t + 1 ≤ t' by omega)
+    · have c1 := chain_le W first fold b h
+      have c2 := walkBase_le (armStride W first k) k b0 (show t + 1 ≤ t' by omega)
       have c3 := hwbge t
-      have c4 : groupStart fold b + chainStride W * (t' + 1) ≤ groupStart fold b + chainStride W * n :=
-        Nat.add_le_add_left (Nat.mul_le_mul_left _ ht') _
+      have c4 : groupStart fold b + chainOff W first (t' + 1) ≤ groupStart fold b + chainOff W first n :=
+        Nat.add_le_add_left (chainOff_mono W first ht') _
       rcases h1 with h1 | h1 <;> rcases h1' with h1' | h1' <;> omega
-    · have c1 := chain_le W fold b h
-      have c2 := walkBase_le W.size k b0 (show t' + 1 ≤ t by omega)
+    · have c1 := chain_le W first fold b h
+      have c2 := walkBase_le (armStride W first k) k b0 (show t' + 1 ≤ t by omega)
       have c3 := hwbge t'
-      have c4 : groupStart fold b + chainStride W * (t + 1) ≤ groupStart fold b + chainStride W * n :=
-        Nat.add_le_add_left (Nat.mul_le_mul_left _ ht) _
+      have c4 : groupStart fold b + chainOff W first (t + 1) ≤ groupStart fold b + chainOff W first n :=
+        Nat.add_le_add_left (chainOff_mono W first ht) _
       rcases h1 with h1 | h1 <;> rcases h1' with h1' | h1' <;> omega
   · obtain ⟨t, ht, hx⟩ := hx
     obtain ⟨j, rfl, h1⟩ := hreg t ht x hx
-    have c4 : groupStart fold b + chainStride W * (t + 1) ≤ groupStart fold b + chainStride W * n :=
-      Nat.add_le_add_left (Nat.mul_le_mul_left _ ht) _
-    have c2 := walkBase_le W.size k b0 (show t + 1 ≤ n by omega)
+    have c4 : groupStart fold b + chainOff W first (t + 1) ≤ groupStart fold b + chainOff W first n :=
+      Nat.add_le_add_left (chainOff_mono W first ht) _
+    have c2 := walkBase_le (armStride W first k) k b0 (show t + 1 ≤ n by omega)
     have c3 := hwbge t
     rcases h1 with h1 | h1
     · exact ⟨j, rfl, Or.inl ⟨by omega, by omega⟩⟩
@@ -243,28 +265,27 @@ theorem armPos_lay (W : WotsT) {B : Nat} (fold : Bool) {b n k a : Nat} (hB : B �
 
 /-- The base of arm `k` of a group from base `b`. -/
 def armB (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b k : Nat) : Nat :=
-  armBase W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b) (encT W fold n b) 0 k (b + 6)
+  armBase W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b) (encT W first fold n b) 0 k (b + 6)
 
 theorem armB_zero (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b : Nat) :
     armB W first n fold prodIn encIn b 0 = b + 6 := rfl
 
 theorem armB_succ (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b k : Nat) :
     armB W first n fold prodIn encIn b (k + 1) =
-      armNext W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b) (encT W fold n b) k
+      armNext W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b) (encT W first fold n b) k
         (armB W first n fold prodIn encIn b k) := by
   unfold armB
   rw [armBase_succ, Nat.zero_add]
 
 theorem armB_one (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b : Nat) :
-    armB W first n fold prodIn encIn b 1 = groupStart fold b + chainStride W * n + 2 := by
+    armB W first n fold prodIn encIn b 1 = groupStart fold b + chainOff W first n + 2 := by
   rw [armB_succ, armB_zero, armNext, armT_snd]
-  simp only [↓reduceIte, walkBase_zero, chainStride_eq, groupStart]
-  ring
+  simp only [↓reduceIte, walkBase_arm0, groupStart_eq]
 
 theorem armB_next_pos (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b k : Nat)
     (hk : k ≠ 0) :
     armB W first n fold prodIn encIn b (k + 1) =
-      walkBase W.size k 0 n (armB W first n fold prodIn encIn b k) + (if fold then 0 else 1) := by
+      walkBase (armStride W first k) k 0 n (armB W first n fold prodIn encIn b k) + (if fold then 0 else 1) := by
   rw [armB_succ, armNext, armT_snd]
   simp only [hk, ↓reduceIte]
 
@@ -275,7 +296,8 @@ theorem armB_le_succ (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V
       omega
   | k + 1 => by
       rw [armB_next_pos W first n fold prodIn encIn b (k + 1) (by omega)]
-      have := walkBase_le W.size (k + 1) (armB W first n fold prodIn encIn b (k + 1)) (Nat.zero_le n)
+      have := walkBase_le (armStride W first (k + 1)) (k + 1) (armB W first n fold prodIn encIn b (k + 1))
+        (Nat.zero_le n)
       simp only [walkBase] at this
       omega
 
@@ -291,7 +313,7 @@ theorem armB_mono (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (
         subst this; exact le_rfl
 
 theorem armB_pos (W : WotsT) (first n : Nat) (fold : Bool) (prodIn encIn : V) (b : Nat) {k : Nat}
-    (hk : k ≠ 0) : groupStart fold b + chainStride W * n + 2 ≤ armB W first n fold prodIn encIn b k := by
+    (hk : k ≠ 0) : groupStart fold b + chainOff W first n + 2 ≤ armB W first n fold prodIn encIn b k := by
   rw [← armB_one W first n fold prodIn encIn b]
   exact armB_mono W first n fold prodIn encIn b (by omega)
 

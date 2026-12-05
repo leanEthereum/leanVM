@@ -14,23 +14,43 @@ public final class XmssSecretKey implements AutoCloseable {
         handle = new NativeHandle(pointer, Native::destroyXmss);
     }
 
-    /** Generates a key from fresh randomness. */
+    /**
+     * Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 233 * 2^32 Keccak
+     * permutations: keep its cache ({@link #cacheToBytes()}) to load it with {@link #fromCacheBytes}.
+     */
     public static XmssSecretKey generate() {
         return new XmssSecretKey(Native.xmssGenerate());
     }
 
-    /** Derives a key from a 32-byte seed; the seed is the key's entire secret material. */
+    /**
+     * Derives a key from a 32-byte seed; the seed is the key's entire secret material. As slow as
+     * {@link #generate()}.
+     */
     public static XmssSecretKey fromSeed(byte[] seed) {
         return new XmssSecretKey(Native.xmssFromBytes(Native.requireLength(seed, Native.SEED_LENGTH, "seed")));
     }
 
-    /** Restores a key from {@link #toBytes()}. */
+    /**
+     * Derives a key over the leaf indices {@code first} to {@code last} only, both included, for
+     * testnets and custom setups: its public key is not the specification's, so keep the range with
+     * the seed. Throws {@link LeanPqException} if the range is empty, and
+     * {@link IllegalArgumentException} if an endpoint does not fit an unsigned 32-bit integer.
+     */
+    public static XmssSecretKey fromSeedPruned(byte[] seed, long first, long last) {
+        return new XmssSecretKey(Native.xmssFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), first, last));
+    }
+
+    /**
+     * Builds the specification's key from its 32-byte seed, which is all {@link #toBytes()} holds: a
+     * pruned key is restored by {@link #fromSeedPruned} with its range, or from its cache. As slow as
+     * {@link #generate()}.
+     */
     public static XmssSecretKey fromBytes(byte[] bytes) {
         return new XmssSecretKey(Native.xmssFromBytes(Objects.requireNonNull(bytes, "bytes")));
     }
 
     /**
-     * Loads a key from its 32-byte seed, its 32-byte public key and the bytes of
+     * Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of
      * {@link #cacheToBytes()}, building no tree. The cache is checked against the public key.
      */
     public static XmssSecretKey fromCacheBytes(byte[] seed, byte[] publicKey, byte[] cache) {
@@ -46,7 +66,10 @@ public final class XmssSecretKey implements AutoCloseable {
         }
     }
 
-    /** Returns the trees the key holds, without any secret. */
+    /**
+     * Returns the key's cache, without any secret: its range, then the lowest level of its tree it
+     * stores (64 MiB for the specification's key).
+     */
     public byte[] cacheToBytes() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.xmssCacheToBytes(borrowed.pointer());
@@ -60,24 +83,24 @@ public final class XmssSecretKey implements AutoCloseable {
         }
     }
 
-    /** Precomputes the signing state for {@code leafIndex} so a later {@link #sign} is fast. */
-    public void prepare(long leafIndex) {
+    /** Returns the first leaf index the key signs at: 0 unless pruned. */
+    public long firstLeafIndex() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
-            Native.xmssPrepare(borrowed.pointer(), leafIndex);
+            return Native.xmssLeafIndices(borrowed.pointer())[0];
         }
     }
 
-    /** Sets how many recently used bottom trees the key caches, 8 by default. */
-    public void setBottomTreeCacheSize(int size) {
-        if (size < 0) {
-            throw new IllegalArgumentException("size must not be negative");
-        }
+    /** Returns the last leaf index the key signs at: 2^32 - 1 unless pruned. */
+    public long lastLeafIndex() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
-            Native.xmssSetBottomTreeCacheSize(borrowed.pointer(), size);
+            return Native.xmssLeafIndices(borrowed.pointer())[1];
         }
     }
 
-    /** Signs a 32-byte message at an unsigned 32-bit leaf index, returning a 2404-byte signature. */
+    /**
+     * Signs a 32-byte message at an unsigned 32-bit leaf index, returning a 1556-byte signature.
+     * Throws {@link LeanPqException} if the leaf index is outside the key's range.
+     */
     public byte[] sign(byte[] message, long leafIndex) {
         Native.requireLength(message, Native.MESSAGE_LENGTH, "message");
         try (NativeHandle.Borrow borrowed = handle.borrow()) {

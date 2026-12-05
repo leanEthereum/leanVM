@@ -16,7 +16,7 @@ pub const message_len = 32;
 pub const public_key_len = 32;
 pub const seed_len = 32;
 pub const xmss_secret_key_len = 32;
-pub const xmss_signature_len = 2404;
+pub const xmss_signature_len = 1556;
 pub const sphincs_secret_key_len = 32;
 pub const sphincs_signature_len = 7740;
 pub const vrf_root_len = 32;
@@ -66,7 +66,7 @@ pub const Claim = extern struct {
 };
 
 comptime {
-    std.debug.assert(@sizeOf(XmssSignedMessage) == 2468);
+    std.debug.assert(@sizeOf(XmssSignedMessage) == 1620);
     std.debug.assert(@sizeOf(SphincsSignedMessage) == 7804);
     std.debug.assert(@sizeOf(Claim) == 64);
 }
@@ -94,29 +94,46 @@ pub fn lastError(allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error
     return takeBuffer(allocator, output);
 }
 
+/// The leaf indices a leanXMSS key signs at, both ends included.
+pub const XmssLeafIndices = struct { first: u32, last: u32 };
+
 pub const XmssSecretKey = struct {
     handle: *c.lpq_xmss_secret_key,
 
-    /// A fresh key from the operating system's randomness.
+    /// A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
+    /// `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+    /// `fromCacheBytes`.
     pub fn generate() Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;
         try checkStatus(c.lpq_xmss_secret_key_generate(&output));
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 
-    /// The seed is the key's entire secret material: never derive another key from it.
+    /// The seed is the key's entire secret material: never derive another key from it. As slow as
+    /// `generate`.
     pub fn fromSeed(seed: Seed) Error!XmssSecretKey {
         return fromBytes(&seed);
     }
 
+    /// A key over the leaf indices `first` to `last` only, both included, for testnets and custom
+    /// setups: its public key is not the specification's, so keep the range with the seed.
+    /// `error.NativeFailure` if `first > last`.
+    pub fn fromSeedPruned(seed: Seed, first: u32, last: u32) Error!XmssSecretKey {
+        var output: ?*c.lpq_xmss_secret_key = null;
+        try checkStatus(c.lpq_xmss_secret_key_from_seed_pruned(&seed, seed.len, first, last, &output));
+        return .{ .handle = output orelse return error.InvalidNativeEncoding };
+    }
+
+    /// The specification's key from its 32-byte seed, which is all `toBytes` returns. As slow as
+    /// `generate`. A pruned key is restored by `fromSeedPruned` with its range, or from its cache.
     pub fn fromBytes(data: []const u8) Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;
         try checkStatus(c.lpq_xmss_secret_key_from_bytes(bytesPtr(data), data.len, &output));
         return .{ .handle = output orelse return error.InvalidNativeEncoding };
     }
 
-    /// Loads a key from its seed, its public key and the bytes of `cacheToBytes`, building no
-    /// tree. The cache is checked against the public key.
+    /// Loads a key, pruned or not, from its seed, its public key and the bytes of `cacheToBytes`,
+    /// building no tree. The cache is checked against the public key.
     pub fn fromCacheBytes(seed: Seed, public_key: PublicKey, cache: []const u8) Error!XmssSecretKey {
         var output: ?*c.lpq_xmss_secret_key = null;
         try checkStatus(c.lpq_xmss_secret_key_from_cache_bytes(&seed, seed.len, &public_key, public_key.len, bytesPtr(cache), cache.len, &output));
@@ -135,7 +152,8 @@ pub const XmssSecretKey = struct {
         return takeFixed(xmss_secret_key_len, output);
     }
 
-    /// The trees the key holds, without any secret. The caller owns the returned slice.
+    /// The key's cache, without any secret: its range, then the lowest level of its tree it stores
+    /// (64 MiB for the specification's key). The caller owns the returned slice.
     pub fn cacheToBytes(self: *const XmssSecretKey, allocator: std.mem.Allocator) (Error || std.mem.Allocator.Error)![]u8 {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_cache_to_bytes(self.handle, &output));
@@ -148,17 +166,15 @@ pub const XmssSecretKey = struct {
         return takeFixed(public_key_len, output);
     }
 
-    /// Builds the bottom tree `leaf_index` falls in ahead of signing there.
-    pub fn prepare(self: *const XmssSecretKey, leaf_index: u32) Error!void {
-        try checkStatus(c.lpq_xmss_secret_key_prepare(self.handle, leaf_index));
+    /// Every leaf index unless pruned.
+    pub fn leafIndices(self: *const XmssSecretKey) Error!XmssLeafIndices {
+        var range: XmssLeafIndices = undefined;
+        try checkStatus(c.lpq_xmss_secret_key_leaf_indices(self.handle, &range.first, &range.last));
+        return range;
     }
 
-    /// Sets how many recently used bottom trees the key caches, 8 by default.
-    pub fn setBottomTreeCacheSize(self: *const XmssSecretKey, size: usize) Error!void {
-        try checkStatus(c.lpq_xmss_secret_key_set_bottom_tree_cache_size(self.handle, size));
-    }
-
-    /// Never sign two different messages at the same `leaf_index`.
+    /// Never sign two different messages at the same `leaf_index`. `error.NativeFailure` outside
+    /// the key's range.
     pub fn sign(self: *const XmssSecretKey, message: Message, leaf_index: u32) Error!XmssSignature {
         var output: c.lpq_buffer = .{ .data = null, .len = 0 };
         try checkStatus(c.lpq_xmss_secret_key_sign(self.handle, &message, message.len, leaf_index, &output));

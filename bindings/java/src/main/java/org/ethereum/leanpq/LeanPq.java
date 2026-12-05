@@ -30,7 +30,7 @@ public final class LeanPq {
         return Native.protocolVersion();
     }
 
-    /** Returns whether the 2404-byte leanXMSS signature is valid for the public key and message. */
+    /** Returns whether the 1556-byte leanXMSS signature is valid for the public key and message. */
     public static boolean xmssVerify(byte[] publicKey, byte[] message, byte[] signature) {
         return Native.xmssVerify(
             Native.requireLength(publicKey, Native.PUBLIC_KEY_LENGTH, "publicKey"),

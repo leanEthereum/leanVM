@@ -282,35 +282,17 @@ theorem flatChildren_eq (l : List Child) (tail : List ℕ) :
 
 /-! ## Signatures -/
 
-/-- A leanXMSS layer's signature: its randomizer, its chains' values, its path. -/
-def flatXmssLayer (s : LeanXmss.LayerSignature) (tail : List ℕ) : List ℕ :=
-  s.randomizer.toNat :: flatBitsFrom s.chainValues 0 (flatBitsFrom s.authenticationPath 0 tail)
-
-theorem flatXmssLayer_eq (s : LeanXmss.LayerSignature) (tail : List ℕ) :
-    flatXmssLayer s tail = encode s ++ tail := by
-  rw [flatXmssLayer, flatBits_eq, flatBits_eq]
-  show _ = (encode s.randomizer ++ encode s.chainValues ++ encode s.authenticationPath) ++ tail
-  simp only [List.append_assoc]
-  rfl
-
-/-- A leanXMSS signature's layers `i, …`, then `tail`. -/
-def flatXmssLayersFrom (σ : LeanXmss.Signature) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < LeanXmss.layerCount then flatXmssLayer (σ.layers ⟨i, h⟩)
-    (flatXmssLayersFrom σ (i + 1) tail) else tail
-termination_by LeanXmss.layerCount - i
-
-/-- A leanXMSS signature: its leaf index, its layers. -/
+/-- A leanXMSS signature: its leaf index, its randomizer, its chains' values, its path. -/
 def flatXmssSignature (σ : LeanXmss.Signature) (tail : List ℕ) : List ℕ :=
-  σ.leafIndex.val :: flatXmssLayersFrom σ 0 tail
+  σ.leafIndex.val :: σ.randomizer.toNat ::
+    flatBitsFrom σ.chainValues 0 (flatBitsFrom σ.authenticationPath 0 tail)
 
 theorem flatXmssSignature_eq (σ : LeanXmss.Signature) (tail : List ℕ) :
     flatXmssSignature σ tail = encode σ ++ tail := by
-  rw [flatXmssSignature, finLoop_eq (fun i ↦ encode (σ.layers i)) tail
-    (flatXmssLayersFrom σ · tail)
-    (fun i ↦ by rw [flatXmssLayersFrom]; simp only [flatXmssLayer_eq])
-    0, List.drop_zero]
-  show _ = (encode σ.leafIndex ++ encode σ.layers) ++ tail
-  rw [encode_fin]
+  rw [flatXmssSignature, flatBits_eq, flatBits_eq]
+  show _ = (encode σ.leafIndex ++ (encode σ.randomizer ++ (encode σ.chainValues ++
+    encode σ.authenticationPath))) ++ tail
+  simp only [List.append_assoc]
   rfl
 
 /-- A FORS tree's opening: its secret, its path. -/

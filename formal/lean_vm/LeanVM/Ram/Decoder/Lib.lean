@@ -152,7 +152,6 @@ ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Ram.Lang.Flat.flatBitsFrom := fun _ n _ i _ ↦ n - i
-ram_measure LeanVM.Ram.Lang.Flat.flatXmssLayersFrom := fun _ i _ ↦ LeanXmss.layerCount - i
 ram_measure LeanVM.Ram.Lang.Flat.flatForsFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
 ram_measure LeanVM.Ram.Lang.Flat.flatSphincsLayersFrom := fun _ i _ ↦ Sphincs.layerCount - i
 

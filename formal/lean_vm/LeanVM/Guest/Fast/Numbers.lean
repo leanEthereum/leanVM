@@ -19,9 +19,9 @@ open LeanVM.Guest.B1.Sig
 /-! ## A codeword -/
 
 /-- The base of walk `r + j` of arm `k` from walk `r` at `b` (`walkBase`). -/
-def walkBaseN (stride k : ℕ) : ℕ → ℕ → ℕ → ℕ
+def walkBaseN (stride : ℕ → ℕ) (k : ℕ) : ℕ → ℕ → ℕ → ℕ
   | _, 0, b => b
-  | r, j + 1, b => walkBaseN stride k (r + 1) j (b + walkSize stride (k / 4 ^ r % 4))
+  | r, j + 1, b => walkBaseN stride k (r + 1) j (b + walkSize (stride r) (k / 4 ^ r % 4))
 
 /-! ## Tables -/
 

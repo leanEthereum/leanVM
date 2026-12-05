@@ -3,6 +3,8 @@ module
 public import LeanVM.Ram.Price.Decoder.LinkSigsKids
 public import LeanVM.Ram.Price.Decoder.LinkSigsSphincs
 public import LeanVM.Ram.Price.Decoder.LinkSigsDa
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # Compiled prices: `main`'s witness
@@ -27,10 +29,10 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 /-! ## The raw signatures -/
 
 /-- **The raw leanXMSS signatures of the marks `j, j + 1, …`**, `n` of them: each its slot by
-search, its claim, its signature off `main_loop2`'s frame (a key of `56` words). -/
+search, its claim, its signature off `main_loop2`'s frame (a key of `5` words). -/
 theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {tx : Array ℕ × Array ℕ}
-    (hx : Region tx) {la : List E} (hla : la.length = 55) (lx : K) :
+    (hx : Region tx) {la : List E} (hla : la.length = 4) (lx : K) :
     ∀ (n : ℕ) (x : E) (j : ℕ), j + n < 2 ^ 64 →
       rawXmssR.c0.price T d L tx la lx n x j ≤ n * 2800000 + 76
   | 0, x, j, _ => by
@@ -46,7 +48,7 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     have := cellPow_le (c := 4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j) (k := 42) (by omega)
       (by omega)
     have := xmssAt_le h L (lx * addressOfIndex (4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j))
-    have := fr_le (h L) 41 (x :: la) [] (w := 56) (by simp [hla]) (by omega)
+    have := fr_le (h L) 41 (x :: la) [] (w := 5) (by simp [hla]) (by omega)
     have := xmssSig_le h hT L (frR d 41 (x :: la) [])
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
@@ -98,10 +100,10 @@ theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := gLogR_le (h L) (mw T d L 7)
   have := gLogR_lt d dl₀ (mw T d L 7)
-  have := fr_le (h L) 30 [mw T d L 61] [mw T d L 380, mw T d L 381, mw T d L 382] (w := 4) rfl
+  have := fr_le (h L) 30 [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")] (w := 4) rfl
     (by omega)
-  have := dvWit_le h hT L (frR d 30 [mw T d L 61] [mw T d L 380, mw T d L 381, mw T d L 382])
-  have := digestOfCells_le (mw T d L 380) (mw T d L 381)
+  have := dvWit_le h hT L (frR d 30 [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
+  have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
   have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L 7)) (b := 1) (by omega)
     (by omega) (by decide)
   rw [daOptRC.price_eq]
@@ -194,27 +196,15 @@ theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
 /-! ## The witness -/
 
 @[simp] theorem length_l2ArgsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
-    (l2ArgsR T d L).length = 55 := by
+    (l2ArgsR T d L).length = 4 := by
   simp [l2ArgsR, mwList, length_fwList]
 
-/-- `main_loop2`'s arguments after its counter: `55` of `main`'s words. -/
+/-- `main_loop2`'s arguments after its counter: four of `main`'s words. -/
 theorem l2Args_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) : l2ArgsR.c0.price T d L ≤ 754800 := by
-  have hm : ∀ f : ℕ → ℕ, List.map.c0.price f (fun j ↦ l2ArgsR.c0.lam0.price j + capture 0)
-      (List.range 51) ≤ 51 * (0 + Ext.step) + (case + body) := fun f ↦ by
-    simpa using Sharp.map_le f (fun j ↦ l2ArgsR.c0.lam0.price j + capture 0) (c := 0)
-      (List.range 51) fun j hj ↦ by
-        have := List.mem_range.1 hj
-        rw [l2ArgsR.c0.lam0.price_eq]
-        bound_ops
-        link_norm
-        omega
-  have := mwList_le (h L) hT.main ([2, 22, 59, 47] ++ (List.range 51).map fun j ↦ 318 + j)
-    fun k hk ↦ by simp at hk; omega
+    (L : MemoryImage κ) : l2ArgsR.c0.price T d L ≤ 20000 := by
+  have := mwList_le (h L) hT.main [2, 22, 59, 47] (by simp)
   rw [l2ArgsR.c0.price_eq]
-  bound_by [hm, Sharp.rangeLoop_le, Closed.append_le]
-  simp only [List.length_append, List.length_map, List.length_range, List.length_cons,
-    List.length_nil] at *
+  simp only [List.length_cons, List.length_nil] at *
   link_norm
   omega
 
@@ -262,10 +252,10 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (by omega) (gLogR d dl₀ (mw T d L 5)) 0 (by omega)
   have := daOpt_le h hT L
   have := l2Args_le h hT L
-  have := mwList_le (h L) hT.main [6, 393, 394, 395, 416, 444] (by simp)
-  have := fr_le (h L) 38 (mwList T d L [6, 393, 394, 395, 416, 444]) [] (w := 6)
+  have := mwList_le (h L) hT.main [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")] (by simp)
+  have := fr_le (h L) 38 (mwList T d L [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")]) [] (w := 6)
     (by simp [mwList, length_fwList]) (by omega)
-  have := aggHints_le h hT L (frR d 38 (mwList T d L [6, 393, 394, 395, 416, 444]) [])
+  have := aggHints_le h hT L (frR d 38 (mwList T d L [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")]) [])
   rw [decWitRC.price_eq]
   bound_by [hmw, hgl]
   simp only [decWitR, length_kidsR, length_rawXmssR, length_rawSphincsR, List.length_cons,

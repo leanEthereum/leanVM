@@ -91,10 +91,10 @@ import LeanVM.Guest.B1.Sig.WotsGroup
 import LeanVM.Guest.B1.Sig.WotsGroupComplete
 import LeanVM.Guest.B1.Sig.WotsSound
 import LeanVM.Guest.B1.Sig.WotsT
+import LeanVM.Guest.B1.Sig.XmssAddr
 import LeanVM.Guest.B1.Sig.XmssBound
 import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.B1.Sig.XmssGroups
-import LeanVM.Guest.B1.Sig.XmssLayer
 import LeanVM.Guest.B1.Sig.XmssScheme
 import LeanVM.Guest.B1.Sig.XmssSegArms
 import LeanVM.Guest.B1.Sig.XmssSegCodeC
@@ -104,7 +104,7 @@ import LeanVM.Guest.B1.Sig.XmssSegCwC
 import LeanVM.Guest.B1.Sig.XmssSegData
 import LeanVM.Guest.B1.Sig.XmssSegDigestC
 import LeanVM.Guest.B1.Sig.XmssSegEnds
-import LeanVM.Guest.B1.Sig.XmssSegLayerC
+import LeanVM.Guest.B1.Sig.XmssSegLeafC
 import LeanVM.Guest.B1.Sig.XmssSegPath
 import LeanVM.Guest.B1.Sig.XmssSegPathC
 import LeanVM.Guest.B1.Sig.XmssSegSound

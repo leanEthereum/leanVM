@@ -23,11 +23,13 @@ export declare class VrfKey {
 export declare class XmssSecretKey {
   /** SECRET KEY MATERIAL: the seed. */
   toBytes(): Buffer
-  /** The trees the key holds, without any secret. */
+  /** The key's cache, without any secret: its range, then the lowest level of its tree it stores. */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
-  prepare(leafIndex: number): Promise<void>
-  setBottomTreeCacheSize(size: number): void
+  /** The first leaf index the key signs at: 0 unless pruned. */
+  get firstLeafIndex(): number
+  /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
+  get lastLeafIndex(): number
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
@@ -79,5 +81,7 @@ export declare function xmssSecretKeyFromBytes(data: Buffer): Promise<XmssSecret
 export declare function xmssSecretKeyFromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>
 
 export declare function xmssSecretKeyFromSeed(seed: Buffer): Promise<XmssSecretKey>
+
+export declare function xmssSecretKeyFromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
 
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void

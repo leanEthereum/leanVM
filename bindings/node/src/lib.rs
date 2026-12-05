@@ -4,12 +4,12 @@
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 use std::thread;
 
 use lean_pq::{sphincs, vrf, xmss, Message};
-use napi::bindgen_prelude::{AsyncTask, Buffer, Error, Object, Result, Status, Task};
-use napi::Env;
+use napi::bindgen_prelude::{AsyncTask, Buffer, Either, Error, Object, Result, Status, Task};
+use napi::{Env, JsDeferred};
 use napi_derive::napi;
 
 /// libuv calls `Task::compute` through a C callback, which Rust cannot unwind across.
@@ -27,16 +27,33 @@ fn native_work<T>(work: impl FnOnce() -> Result<T>) -> Result<T> {
     })?
 }
 
-/// Runs `task` on a thread of its own and returns its promise.
+/// Runs `task` on a thread of its own and returns its promise, which rejects if the thread does
+/// not start.
 ///
 /// Proving holds a thread for seconds, and building a VRF key over a range for up to minutes, while
 /// `AsyncTask`'s threads are libuv's pool, which Node's file, DNS and crypto work share.
 fn on_own_thread<T: Task + 'static>(env: &Env, mut task: T) -> Result<Object<'_>> {
     let (deferred, promise) = env.create_deferred()?;
-    thread::spawn(move || match native_work(|| task.compute()) {
-        Ok(output) => deferred.resolve(move |env| task.resolve(env, output)),
-        Err(error) => deferred.reject(error),
+    // A spawn that fails drops its closure: the thread receives the deferred once it runs, so
+    // that the deferred is still here to reject.
+    let (sender, receiver) = mpsc::channel::<JsDeferred<_, _>>();
+    let spawned = thread::Builder::new().spawn(move || {
+        let Ok(deferred) = receiver.recv() else {
+            return;
+        };
+        match native_work(|| task.compute()) {
+            Ok(output) => deferred.resolve(move |env| task.resolve(env, output)),
+            Err(error) => deferred.reject(error),
+        }
     });
+    match spawned {
+        // The thread keeps the receiver until it holds the deferred.
+        Ok(_) => _ = sender.send(deferred),
+        Err(error) => deferred.reject(Error::new(
+            Status::GenericFailure,
+            format!("lean-pq cannot start a thread: {error}"),
+        )),
+    }
     Ok(promise)
 }
 
@@ -141,7 +158,7 @@ impl XmssSecretKey {
         self.inner.to_bytes().to_vec().into()
     }
 
-    /// The trees the key holds, without any secret.
+    /// The key's cache, without any secret: its range, then the lowest level of its tree it stores.
     #[napi]
     pub fn cache_to_bytes(&self) -> Buffer {
         self.inner.cache_to_bytes().into()
@@ -152,19 +169,16 @@ impl XmssSecretKey {
         self.inner.public_key().to_bytes().to_vec().into()
     }
 
-    #[napi(ts_return_type = "Promise<void>")]
-    pub fn prepare(&self, leaf_index: f64) -> AsyncTask<XmssPrepareTask> {
-        AsyncTask::new(XmssPrepareTask {
-            key: self.inner.clone(),
-            leaf_index,
-        })
+    /// The first leaf index the key signs at: 0 unless pruned.
+    #[napi(getter)]
+    pub fn first_leaf_index(&self) -> u32 {
+        *self.inner.leaf_indices().start()
     }
 
-    #[napi]
-    pub fn set_bottom_tree_cache_size(&self, size: f64) -> Result<()> {
-        self.inner
-            .set_bottom_tree_cache_size(uint32(size, "size")? as usize);
-        Ok(())
+    /// The last leaf index the key signs at: `2^32 - 1` unless pruned.
+    #[napi(getter)]
+    pub fn last_leaf_index(&self) -> u32 {
+        *self.inner.leaf_indices().end()
     }
 
     #[napi(ts_return_type = "Promise<Buffer>")]
@@ -269,6 +283,11 @@ impl Aggregate {
 pub enum XmssKeySource {
     Random,
     Seed(Vec<u8>),
+    Pruned {
+        seed: Vec<u8>,
+        first: f64,
+        last: f64,
+    },
     Bytes(Vec<u8>),
     Cache {
         seed: Vec<u8>,
@@ -281,6 +300,9 @@ pub struct XmssKeyTask {
     source: XmssKeySource,
 }
 
+/// A promise of a leanXMSS key: libuv's, or `on_own_thread`'s.
+type XmssKeyPromise<'env> = Either<AsyncTask<XmssKeyTask>, Object<'env>>;
+
 impl Task for XmssKeyTask {
     type Output = xmss::SecretKey;
     type JsValue = XmssSecretKey;
@@ -289,6 +311,10 @@ impl Task for XmssKeyTask {
         native_work(|| match &self.source {
             XmssKeySource::Random => Ok(xmss::SecretKey::generate()),
             XmssKeySource::Seed(seed) => Ok(xmss::SecretKey::from_seed(bytes32(seed, "seed")?)),
+            XmssKeySource::Pruned { seed, first, last } => {
+                let leaf_indices = uint32(*first, "first")?..=uint32(*last, "last")?;
+                xmss::SecretKey::pruned(bytes32(seed, "seed")?, leaf_indices).map_err(api_error)
+            }
             XmssKeySource::Bytes(bytes) => xmss::SecretKey::from_bytes(bytes).map_err(api_error),
             XmssKeySource::Cache {
                 seed,
@@ -309,27 +335,6 @@ impl Task for XmssKeyTask {
     }
 }
 
-pub struct XmssPrepareTask {
-    key: Arc<xmss::SecretKey>,
-    leaf_index: f64,
-}
-
-impl Task for XmssPrepareTask {
-    type Output = ();
-    type JsValue = ();
-
-    fn compute(&mut self) -> Result<Self::Output> {
-        native_work(|| {
-            self.key.prepare(uint32(self.leaf_index, "leaf index")?);
-            Ok(())
-        })
-    }
-
-    fn resolve(&mut self, _: Env, output: Self::Output) -> Result<Self::JsValue> {
-        Ok(output)
-    }
-}
-
 pub struct XmssSignTask {
     key: Arc<xmss::SecretKey>,
     message: Vec<u8>,
@@ -344,7 +349,7 @@ impl Task for XmssSignTask {
         native_work(|| {
             let message = to_message(&self.message)?;
             let leaf_index = uint32(self.leaf_index, "leaf index")?;
-            let signature = self.key.sign(&message, leaf_index);
+            let signature = self.key.sign(&message, leaf_index).map_err(api_error)?;
             Ok(signature.to_bytes().to_vec())
         })
     }
@@ -586,39 +591,63 @@ pub fn setup(env: &Env, threads: Option<f64>) -> Result<Object<'_>> {
 }
 
 #[napi(ts_return_type = "Promise<XmssSecretKey>")]
-pub fn generate_xmss_secret_key() -> AsyncTask<XmssKeyTask> {
-    AsyncTask::new(XmssKeyTask {
-        source: XmssKeySource::Random,
-    })
+pub fn generate_xmss_secret_key(env: &Env) -> Result<XmssKeyPromise<'_>> {
+    xmss_key(env, XmssKeySource::Random)
 }
 
 #[napi(ts_return_type = "Promise<XmssSecretKey>")]
-pub fn xmss_secret_key_from_seed(seed: Buffer) -> AsyncTask<XmssKeyTask> {
-    AsyncTask::new(XmssKeyTask {
-        source: XmssKeySource::Seed(seed.to_vec()),
-    })
+pub fn xmss_secret_key_from_seed(env: &Env, seed: Buffer) -> Result<XmssKeyPromise<'_>> {
+    xmss_key(env, XmssKeySource::Seed(seed.to_vec()))
 }
 
 #[napi(ts_return_type = "Promise<XmssSecretKey>")]
-pub fn xmss_secret_key_from_bytes(data: Buffer) -> AsyncTask<XmssKeyTask> {
-    AsyncTask::new(XmssKeyTask {
-        source: XmssKeySource::Bytes(data.to_vec()),
-    })
+pub fn xmss_secret_key_from_seed_pruned(
+    env: &Env,
+    seed: Buffer,
+    first: f64,
+    last: f64,
+) -> Result<XmssKeyPromise<'_>> {
+    let seed = seed.to_vec();
+    xmss_key(env, XmssKeySource::Pruned { seed, first, last })
+}
+
+#[napi(ts_return_type = "Promise<XmssSecretKey>")]
+pub fn xmss_secret_key_from_bytes(env: &Env, data: Buffer) -> Result<XmssKeyPromise<'_>> {
+    xmss_key(env, XmssKeySource::Bytes(data.to_vec()))
 }
 
 #[napi(ts_return_type = "Promise<XmssSecretKey>")]
 pub fn xmss_secret_key_from_cache_bytes(
+    env: &Env,
     seed: Buffer,
     public_key: Buffer,
     cache: Buffer,
-) -> AsyncTask<XmssKeyTask> {
-    AsyncTask::new(XmssKeyTask {
-        source: XmssKeySource::Cache {
-            seed: seed.to_vec(),
-            public_key: public_key.to_vec(),
-            cache: cache.to_vec(),
-        },
-    })
+) -> Result<XmssKeyPromise<'_>> {
+    let source = XmssKeySource::Cache {
+        seed: seed.to_vec(),
+        public_key: public_key.to_vec(),
+        cache: cache.to_vec(),
+    };
+    xmss_key(env, source)
+}
+
+/// A key from `source`: on a thread of its own to build a tree from its seed, which hashes every
+/// one-time key of the range, and on libuv's pool otherwise, as for a cache or a seed of the wrong
+/// length.
+fn xmss_key(env: &Env, source: XmssKeySource) -> Result<XmssKeyPromise<'_>> {
+    let builds_tree = match &source {
+        XmssKeySource::Random => true,
+        XmssKeySource::Seed(seed)
+        | XmssKeySource::Bytes(seed)
+        | XmssKeySource::Pruned { seed, .. } => seed.len() == xmss::SEED_LEN,
+        XmssKeySource::Cache { .. } => false,
+    };
+    let task = XmssKeyTask { source };
+    if builds_tree {
+        on_own_thread(env, task).map(Either::B)
+    } else {
+        Ok(Either::A(AsyncTask::new(task)))
+    }
 }
 
 #[napi]

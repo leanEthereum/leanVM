@@ -299,8 +299,8 @@ end Kids
 
 /-- `main_loop2`'s arguments after its counter (`l2Args`). -/
 def l2ArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : List E :=
-  mwList T d L ([val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
-    val% «main» "lx_table"] ++ (List.range 51).map fun j ↦ (val% «main» "lx_tags[0]") + j)
+  mwList T d L [val% «main» "meta[2]", val% «main» "lx_slots_g", val% «main» "cover",
+    val% «main» "lx_table"]
 
 /-- The raw leanXMSS signatures of the marks `j, j + 1, …`, `n` of them, `x = g^j`: each the
 claim of the slot holding its mark (`tx`), with the signature of `main_loop2`'s iteration. -/

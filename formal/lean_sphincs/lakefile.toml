@@ -54,8 +54,11 @@ name = "FORS"
 # `FORS.lean` imports every module; `FORS/Axioms.lean` checks their axioms.
 roots = ["FORS", "FORS.Axioms"]
 
-# The crates' known answers (EthLib vectors, leanSPHINCS's KAT) against the statement's key
-# generation, signer and verifier, compiled (cli/SignatureKat.lean); not a default target.
+# The crates' known answers on the statement's schemes, compiled (cli/SignatureKat.lean):
+# leanSPHINCS's EthLib `key_gen`, `sign` and `verify` cases and its known answer on its key
+# generation, signer and verifier, and leanXMSS's known answer on its verifier, public parameter and
+# one-time signer. Not a default target, and no gate runs it: the gate's `scheme-vectors`
+# (`lean_vm`) checks both schemes' verifiers and leanXMSS's signer's side.
 [[lean_exe]]
 name = "signature-kat"
 root = "SignatureKat"

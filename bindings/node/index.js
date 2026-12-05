@@ -721,4 +721,5 @@ module.exports.vrfVerify = nativeBinding.vrfVerify
 module.exports.xmssSecretKeyFromBytes = nativeBinding.xmssSecretKeyFromBytes
 module.exports.xmssSecretKeyFromCacheBytes = nativeBinding.xmssSecretKeyFromCacheBytes
 module.exports.xmssSecretKeyFromSeed = nativeBinding.xmssSecretKeyFromSeed
+module.exports.xmssSecretKeyFromSeedPruned = nativeBinding.xmssSecretKeyFromSeedPruned
 module.exports.xmssVerify = nativeBinding.xmssVerify

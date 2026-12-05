@@ -15,10 +15,10 @@ public import LeanVM.Ram.Side
 **`decoderPrice_le`**: on a valid execution of the guest of `S` steps and a memory of `2^κ` words,
 an input of `n` numbers and an output of `o`, the decoder's function `0` costs at most
 
-  `1100·n + 600·o + 201000·S + (698 + readersWord)·2^κ + decConst`:
+  `1100·n + 600·o + 217700·S + (698 + readersWord)·2^κ + decConst`:
 
 the input read (`1100` a number), the baby-step tables (`2^33`, once), the powers table, the lane
-table (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`201000` a step, every
+table (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every
 bound off the lane table), the sites' cells, the readers (`readers_le`, `58` fallback logarithms
 of `dlB` each), the decoding flattened (`600` a number, `flatDecodingC_le`).
 -/
@@ -39,7 +39,7 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
     LeanVM.Ram.End.decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       1100 * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
         600 * (CostMachine.encode (End.decode t.memory)).length +
-        201000 * t.stepCount + (698 + readersWord) * 2 ^ t.logMemorySize + decConst := by
+        217700 * t.stepCount + (698 + readersWord) * 2 ^ t.logMemorySize + decConst := by
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hS := hv.stepCount_lt
   have hℓ : guestProgram.logSize = 19 := guest_logSize

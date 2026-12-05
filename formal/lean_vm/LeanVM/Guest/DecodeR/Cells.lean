@@ -6,6 +6,7 @@ import LeanVM.ToMathlib.List
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The sites' cells, as the readers read them
@@ -170,29 +171,29 @@ theorem aggWords_at :
 /-! ## leanXMSS's sites -/
 
 open LeanVM.Guest.Fast LeanVM.Guest.Exec in
-/-- Chain `q % 58`'s start in layer `q / 58` at arm `k`, off the two levels. -/
-theorem xmssStarts_at {q k : ℕ} (hq : q < 116) (hk : k < 256) :
-    siteAt cellTabs.xmssStartsCls (8 * (15 * (q / 58) + q % 58 / 4) +
-        siteAt cellTabs.xmssStartsIds (256 * (4 * lxTabIdx (q % 58 / 4) + q % 58 % 4) + k)) =
-      cellOf (fn_idx% main_loop2) (lxGroupBase (lxDigitBase (q / 58) + 70) (q % 58 / 4) +
-        offAt (lxTabOf (q % 58 / 4)) (q % 58 % 4) k) := by
+/-- Chain `q`'s start at arm `k`, off the two levels. -/
+theorem xmssStarts_at {q k : ℕ} (hq : q < 64) (hk : k < 256) :
+    siteAt cellTabs.xmssStartsCls (9 * (q / 4) +
+        siteAt cellTabs.xmssStartsIds (256 * (4 * lxTabIdx (q / 4) + q % 4) + k)) =
+      cellOf (fn_idx% main_loop2) (lxGroupBase (lxDigitBase + 75) (q / 4) +
+        offAt (lxTabOf (q / 4)) (q % 4) k) := by
   rw [show cellTabs.xmssStartsCls = xmssStartsCls.toArray from rfl,
     show cellTabs.xmssStartsIds = xmssStartsIds.toArray from rfl, siteAt_toArray, siteAt_toArray]
-  exact (xmssStart_cell (by omega) (by omega) hk).symm
+  exact (xmssStart_cell hq hk).symm
 
 open LeanVM.Guest.Fast in
 theorem xmssWins_list : siteList cellTabs.xmssWins 4 =
-    (List.range 4).map fun w ↦ cellOf (fn_idx% main_loop2) (71 + w) :=
+    (List.range 4).map fun w ↦ cellOf (fn_idx% main_loop2) ((val% «main_loop2» "windows[0]") + w) :=
   siteList_line (xmssWins_ok conts)
 
 open LeanVM.Guest.Fast in
-theorem xmssRhos_list : siteList cellTabs.xmssRhos 2 =
-    (List.range 2).map fun l ↦ cellOf (fn_idx% main_loop2) (lxRhoCell l) :=
+theorem xmssRhos_list : siteList cellTabs.xmssRhos 1 =
+    (List.range 1).map fun _ ↦ cellOf (fn_idx% main_loop2) lxRhoCell :=
   siteList_line (xmssRhos_ok conts)
 
 open LeanVM.Guest.Fast in
-theorem xmssDigits_list : siteList cellTabs.xmssDigits 30 =
-    (List.range 30).map fun k ↦ cellOf (fn_idx% main_loop2) (lxDigitBase (k / 15) + k % 15) :=
+theorem xmssDigits_list : siteList cellTabs.xmssDigits 16 =
+    (List.range 16).map fun k ↦ cellOf (fn_idx% main_loop2) (lxDigitBase + k) :=
   siteList_line (xmssDigits_ok conts)
 
 open LeanVM.Guest.Fast in

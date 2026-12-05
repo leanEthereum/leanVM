@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.XmssWinPops
 
-  The pops of the leanXMSS path in `main_loop2` (`lx_levels`, `lean_ethereum.py:3804-3828`): a layer's two windows pop the sixteen `"lx_path"` entries of the siblings their arms hint, in level order.
+  The pops of the leanXMSS path in `main_loop2` (`lx_levels`, `lean_ethereum.py`): the path's
+  windows pop the `"lx_path"` entries of the siblings their arms hint, in level order.
 -/
 
 module
@@ -13,7 +14,7 @@ public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
 # The path's pops
 
 * `lxLevelT_pops`, `lxLevelsT_pops`, `lxArmT_pops`, `lxWindowT_pops`: each level of the arm a window's selector takes pops its sibling, from any valuation;
-* `lxWindows_pops`: a layer's two windows pop `lxPathPops sibs` when their siblings are `sibs`.
+* `lxWindowsT_pops`: windows back to back pop each window's siblings when their arms hint them.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -88,29 +89,33 @@ theorem lxWindowT_pops {σ : Val} {w k : Nat} (hk : k < 256) (hx : σ (sWin w) =
   rw [lxArmsT_getElem]
   simpa using lxArmT_pops (rd := rd) σ w k cur _ (lxArmB w 0 k (b + 5))
 
-/-- **A layer's two windows pop their siblings**: `sibs` when the arms their selectors take hint them. -/
-theorem lxWindows_pops {σ : Val} {L layer : Nat} (hlay : layer < 2) (cur : V) (b0 : Nat)
-    (hwin : ∀ w < 4, σ (sWin w) = ofK (addressOfIndex (lxWin L w))) {sibs : Nat → E}
-    (h0 : ∀ r < 8, lxSibOf σ (2 * layer) (lxWin L (2 * layer)) b0 r = sibs r)
-    (h1 : ∀ r < 8, lxSibOf σ (2 * layer + 1) (lxWin L (2 * layer + 1)) (lxWindowT (2 * layer) cur b0).2.1 r =
-      sibs (8 + r)) :
-    FallPops rd σ ((lxWindowT (2 * layer) cur b0).1 ++
-      (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1).1)
-      (lxPathPops 16 sibs) := by
-  have p0 := lxWindowT_pops (rd := rd) (lxWin_lt L (2 * layer)) (hwin _ (by omega)) cur b0
-  have p1 := lxWindowT_pops (rd := rd) (lxWin_lt L (2 * layer + 1)) (hwin _ (by omega))
-    (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1
-  have e : lxPathPops 16 sibs = lxPathPops 8 sibs ++ lxPathPops 8 fun r => sibs (8 + r) := by
-    simp only [lxPathPops, show 16 = 8 + 8 from rfl, List.range_add, List.map_append, List.map_map]
-    rfl
-  have q0 : lxPathPops 8 (lxSibF σ (2 * layer) (lxArmB (2 * layer) 0 (lxWin L (2 * layer)) (b0 + 5))) =
-      lxPathPops 8 sibs := List.map_congr_left fun r hr => by
-    rw [show lxSibF σ _ _ r = sibs r from h0 r (List.mem_range.mp hr)]
-  have q1 : lxPathPops 8 (lxSibF σ (2 * layer + 1) (lxArmB (2 * layer + 1) 0 (lxWin L (2 * layer + 1))
-      ((lxWindowT (2 * layer) cur b0).2.1 + 5))) = lxPathPops 8 fun r => sibs (8 + r) :=
-    List.map_congr_left fun r hr => by rw [show lxSibF σ _ _ r = sibs (8 + r) from h1 r (List.mem_range.mp hr)]
-  rw [e, ← q0, ← q1]
-  exact p0.append p1
+/-- **Windows `w ..< w + m` pop their siblings**: `sibs (w + j)` of window `w + j` when the arm its
+selector takes hints them. -/
+theorem lxWindowsT_pops {σ : Val} {L : Nat}
+    (hwin : ∀ w < 4, σ (sWin w) = ofK (addressOfIndex (lxWin L w))) (sibs : Nat → Nat → E) :
+    ∀ (m w : Nat) (cur : V) (b : Nat), w + m ≤ 4 →
+      (∀ j < m, ∀ r < 8, lxSibOf σ (w + j) (lxWin L (w + j)) (lxWinIn j w cur b).1 r = sibs (w + j) r) →
+      FallPops rd σ (lxWindowsT m w cur b).1 ((List.range m).flatMap fun j => lxPathPops 8 (sibs (w + j)))
+  | 0, _, _, _, _, _ => FallPops.nil
+  | m + 1, w, cur, b, hwm, h => by
+      have e : (List.range (m + 1)).flatMap (fun j => lxPathPops 8 (sibs (w + j))) =
+          lxPathPops 8 (sibs w) ++ (List.range m).flatMap fun j => lxPathPops 8 (sibs (w + 1 + j)) := by
+        rw [List.range_succ_eq_map (n := m), List.flatMap_cons, List.flatMap_map]
+        simp only [Nat.add_zero]
+        refine congrArg (_ ++ ·) (List.flatMap_congr fun j _ => ?_)
+        simp only [Nat.succ_eq_add_one, show w + (j + 1) = w + 1 + j by omega]
+      have p := lxWindowT_pops (rd := rd) (lxWin_lt L w) (hwin w (by omega)) cur b
+      have q : lxPathPops 8 (lxSibF σ w (lxArmB w 0 (lxWin L w) (b + 5))) = lxPathPops 8 (sibs w) :=
+        List.map_congr_left fun r hr => by
+          rw [show lxSibF σ w (lxArmB w 0 (lxWin L w) (b + 5)) r = sibs w r from
+            h 0 (by omega) r (List.mem_range.mp hr)]
+      have ih := lxWindowsT_pops hwin sibs m (w + 1) (.n (lxWindowT w cur b).2.2) (lxWindowT w cur b).2.1
+        (by omega) (fun j hj r hr => by
+          have := h (j + 1) (by omega) r hr
+          rwa [show w + (j + 1) = w + 1 + j by omega] at this)
+      simp only [lxWindowsT]
+      rw [e, ← q]
+      exact p.append ih
 
 end
 end LeanVM.Guest.B1.Sig

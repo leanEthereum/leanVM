@@ -54,7 +54,7 @@ theorem rawX_completeAtB (hc : Sig.verify_lean_xmss_complete_Spec) {nrx X cv tb 
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
     ∀ i < nrx, CompleteAtDTB fs cert 23 fn_idx% «main_loop2» Lin
-      ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb] ++ lxTagWords) (Returns []) (fun _ => True)
+      ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb]) (Returns []) (fun _ => True)
       (nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2») := fun i hi =>
   completeAtDTB_of_relIn raw3_pure (by simp)
     (fun rd t rets' hn hv hb => by
@@ -123,7 +123,7 @@ def MainGoalL2B : Prop :=
 def MainGoalL3B : Prop :=
   (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
-      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a117, (hm fs fp iv s w).a77] ++ lxTagWords) (Returns []) (fun _ => True)
+      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) (fun _ => True)
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
 
 def MainGoalL4B : Prop :=

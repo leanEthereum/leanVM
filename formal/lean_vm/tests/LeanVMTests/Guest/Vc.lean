@@ -245,12 +245,12 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
 
 /-- `main`'s `KECCAK`, both layouts even: the digest of the DA claim it checks directly
 (`keccak([root_0, root_1], [z_0, z_1], own_da[0:2])`), written in place, two cells,
-`KECCAK fp[384..+2] even = keccak_f(fp[379], fp[380], fp[381], fp[387], tail = fp[386..+4],
-b8 = fp[391], cap = fp[387..+4]) even`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 726)) =
-    some (OffsetInstruction.keccak 379 380 381 387 386 391 387 384 false
+`KECCAK fp[333..+2] even = keccak_f(fp[328], fp[329], fp[330], fp[336], tail = fp[335..+4],
+b8 = fp[340], cap = fp[336..+4]) even`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 624)) =
+    some (OffsetInstruction.keccak 328 329 330 336 335 340 336 333 false
         false .two).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 726) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 624) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
@@ -614,8 +614,8 @@ section
 
 A leaf holding one leanXMSS claim by a signature: the streams it pops and the number of entries
 of each, the node's own entries in full, and the signature's entries as `lean_xmss_hints` lays
-them out (its leaf index shifted by each multiple of 8 and those windows, then per layer the 16
-siblings on its path, the randomizer, its 15 digit groups in one push and 58 chain values). The signature is not a valid one: the generator computes what an honest
+them out (its leaf index shifted by each multiple of 8 and those windows, then the 32 siblings on
+its path, the randomizer, its 16 digit groups in one push and 64 chain values). The signature is not a valid one: the generator computes what an honest
 run pops, whatever it is given. And the coverage planner on claims held twice: by a raw signature
 and two children, and by both children. `lake exe guest-diff` checks the generator against Rust
 aggregations.
@@ -631,8 +631,8 @@ def key : HashSig.PublicKey := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x56
 def message : HashSig.Message := BitVec.ofNat 256 0x9abc
 
 def signature : LeanXmss.Signature :=
-  ⟨⟨0x10002, by decide⟩, fun l ↦ ⟨BitVec.ofNat 128 (l.val + 7), fun i ↦ BitVec.ofNat 128 i.val,
-    fun i ↦ BitVec.ofNat 128 (100 + i.val)⟩⟩
+  ⟨⟨0x10002, by decide⟩, BitVec.ofNat 128 7, fun i ↦ BitVec.ofNat 128 i.val,
+    fun l ↦ BitVec.ofNat 128 (100 + l.val)⟩
 
 def iv : Digest256 := keccak256 [1, 2, 3]
 
@@ -645,8 +645,8 @@ def streams : Streams := honestStreams [] iv leaf witness
 /- The streams, in the order of their first push, and their entry counts. -/
 #guard streams.map (fun s ↦ (s.1, s.2.length)) ==
   [("meta", 1), ("fiat_shamir_iv", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
-    ("lx_index", 1), ("lx_windows", 1), ("lx_path", 32), ("randomizer", 2), ("lx_digits", 2),
-    ("chain_starts", 116), ("leaf_defer", 1), ("da_pick", 1)]
+    ("lx_index", 1), ("lx_windows", 1), ("lx_path", 32), ("randomizer", 1), ("lx_digits", 1),
+    ("chain_starts", 64), ("leaf_defer", 1), ("da_pick", 1)]
 
 def get (n : String) : List Entry := (streams.lookup n).getD []
 
@@ -664,17 +664,16 @@ exponent. -/
 #guard get "lx_index" == [[word 0x10002 0, word 0x100 0, word 1 0, word 0 0]]
 #guard get "lx_windows" == [[count 2, count 0, count 1, count 0]]
 
-/- The randomizers and the chain values, bottom layer first. -/
-#guard get "randomizer" == [[cell128 (BitVec.ofNat 128 7)], [cell128 (BitVec.ofNat 128 8)]]
-#guard get "chain_starts" == (List.range 116).map fun i ↦ [cell128 (BitVec.ofNat 128 (i % 58))]
+/- The randomizer and the chain values. -/
+#guard get "randomizer" == [[cell128 (BitVec.ofNat 128 7)]]
+#guard get "chain_starts" == (List.range 64).map fun i ↦ [cell128 (BitVec.ofNat 128 i)]
 
-/- The sibling of every node on the path, bottom first: at level `l` of the bottom tree, `100 + l`
-(the guest orders each pair by the index's bit, which its window's dispatch arm fixes). -/
-#guard ((get "lx_path").take 16).zipIdx.all fun (e, l) ↦
-  e == [cell128 (BitVec.ofNat 128 (100 + l))]
+/- The sibling of every node on the path, bottom first: at level `l`, `100 + l` (the guest orders
+each pair by the index's bit, which its window's dispatch arm fixes). -/
+#guard (get "lx_path").zipIdx.all fun (e, l) ↦ e == [cell128 (BitVec.ofNat 128 (100 + l))]
 
-/- Each layer's digits in one push, 15 groups of 4 (58 digits): an entry of 15 cells. -/
-#guard (get "lx_digits").map List.length == [15, 15]
+/- The digits in one push, 16 groups of 4 (64 digits): an entry of 16 cells. -/
+#guard (get "lx_digits").map List.length == [16]
 
 /- A digit group's index: its digits little endian in base 4, in the exponent; leanXMSS's groups of
 4, leanSPHINCS's of 3, one push each. -/

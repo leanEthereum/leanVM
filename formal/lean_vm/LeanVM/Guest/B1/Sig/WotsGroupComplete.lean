@@ -29,32 +29,32 @@ theorem groupArm_complete {W : WotsT} {B : Nat} (hW : StepShape W B)
     (hk : k < 4 ^ n) (hB : B ≤ b + 6) (hpi : NBv B prodIn) (hei : NBv B encIn)
     (hpw : NBv B (W.power (digitSum k n))) (σ : Val) :
     Completes C rd (b + 6) (armB W first n fold prodIn encIn b (4 ^ n))
-      (armT W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b) (encT W fold n b) k
+      (armT W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b) (encT W first fold n b) k
         (armB W first n fold prodIn encIn b k)).1 σ
-      (fun σ' => σ' = fwd (armT W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b)
-          (encT W fold n b) k (armB W first n fold prodIn encIn b k)).1 σ ∧
-        SSA (armT W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b) (encT W fold n b) k
+      (fun σ' => σ' = fwd (armT W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b)
+          (encT W first fold n b) k (armB W first n fold prodIn encIn b k)).1 σ ∧
+        SSA (armT W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b) (encT W first fold n b) k
           (armB W first n fold prodIn encIn b k)).1) := by
   have hend : armB W first n fold prodIn encIn b (k + 1) ≤ armB W first n fold prodIn encIn b (4 ^ n) :=
     armB_mono W first n fold prodIn encIn b (by omega)
   have hgs : groupStart fold b = b + 6 := groupStart_eq fold b
-  have hpoB : B ≤ groupStart fold b + chainStride W * n := by omega
+  have hpoB : B ≤ groupStart fold b + chainOff W first n := by omega
   by_cases hk0 : k = 0
   · subst hk0
     simp only [Nat.zero_add] at hend
     have h1 := armB_one W first n fold prodIn encIn b
     rw [armB_zero]
-    obtain ⟨l1, l2, l3⟩ := arm0_lay W fold (n := n) hB
-    have hR : ∀ x, WalksR (slotsT W fold b) (W.size + 1) 0 n (b + 6) x →
-        x ≠ .n (groupStart fold b + chainStride W * n) ∧
-        x ≠ .n (groupStart fold b + chainStride W * n + 1) ∧
-        (0 ≠ 0 → x ≠ .n (walksT W (slotsT W fold b) first 0 W.size n 0 (b + 6)).2) := by
+    obtain ⟨l1, l2, l3⟩ := arm0_lay W first fold (n := n) hB
+    have hR : ∀ x, WalksR (slotsT W first fold b) (armStride W first 0) 0 n (b + 6) x →
+        x ≠ .n (groupStart fold b + chainOff W first n) ∧
+        x ≠ .n (groupStart fold b + chainOff W first n + 1) ∧
+        (0 ≠ 0 → x ≠ .n (walksT W (slotsT W first fold b) first 0 (armStride W first 0) n 0 (b + 6)).2) := by
       intro x hx
       obtain ⟨j, rfl, h1, h2⟩ := l3 x hx
       refine ⟨fun e => ?_, fun e => ?_, fun h => absurd rfl h⟩ <;>
         simp only [V.mk.injEq, true_and] at e <;> omega
     have hssa := armT_ssa (first := first) (fold := fold) (prodIn := prodIn) (encIn := encIn) hW l1 l2
-      hpi hei hpw (show groupStart fold b + chainStride W * n ≠ groupStart fold b + chainStride W * n + 1 by omega)
+      hpi hei hpw (show groupStart fold b + chainOff W first n ≠ groupStart fold b + chainOff W first n + 1 by omega)
       hpoB (by omega) hR (fun h => absurd rfl h)
     obtain ⟨σ', he, hp, hh⟩ := fwd_completes (C := C) (rd := rd) (lo := b + 6)
       (hi := armB W first n fold prodIn encIn b (4 ^ n)) hssa.1 (fun x hx => by
@@ -70,32 +70,31 @@ theorem groupArm_complete {W : WotsT} {B : Nat} (hW : StepShape W B)
     have h1 : armB W first n fold prodIn encIn b 1 ≤ armB W first n fold prodIn encIn b (4 ^ n) :=
       armB_mono W first n fold prodIn encIn b (Nat.one_le_two_pow.trans (Nat.pow_le_pow_left (by norm_num) n))
     have h1' := armB_one W first n fold prodIn encIn b
-    obtain ⟨l1, l2, l3⟩ := armPos_lay W fold (n := n) (k := k) (a := armB W first n fold prodIn encIn b k) hB ha
-    have hws2 := walksT_snd W (slotsT W fold b) first k W.size n 0 (armB W first n fold prodIn encIn b k)
-    have hwb := walkBase_le W.size k (armB W first n fold prodIn encIn b k) (Nat.zero_le n)
+    obtain ⟨l1, l2, l3⟩ := armPos_lay W first fold (n := n) (k := k) (a := armB W first n fold prodIn encIn b k) hB ha
+    have hws2 := walksT_snd W (slotsT W first fold b) first k (armStride W first k) n 0 (armB W first n fold prodIn encIn b k)
+    have hwb := walkBase_le (armStride W first k) k (armB W first n fold prodIn encIn b k) (Nat.zero_le n)
     simp only [walkBase] at hwb
-    have hwk : walkBase W.size k 0 n (armB W first n fold prodIn encIn b k) ≤
+    have hwk : walkBase (armStride W first k) k 0 n (armB W first n fold prodIn encIn b k) ≤
         armB W first n fold prodIn encIn b (k + 1) := by
       rw [hnext]; split <;> omega
-    have hR : ∀ x, WalksR (slotsT W fold b) W.size k n (armB W first n fold prodIn encIn b k) x →
-        x ≠ .n (groupStart fold b + chainStride W * n) ∧
-        x ≠ .n (groupStart fold b + chainStride W * n + 1) ∧
-        (k ≠ 0 → x ≠ .n (walksT W (slotsT W fold b) first k W.size n 0 (armB W first n fold prodIn encIn b k)).2) := by
+    have hR : ∀ x, WalksR (slotsT W first fold b) (armStride W first k) k n (armB W first n fold prodIn encIn b k) x →
+        x ≠ .n (groupStart fold b + chainOff W first n) ∧
+        x ≠ .n (groupStart fold b + chainOff W first n + 1) ∧
+        (k ≠ 0 → x ≠ .n (walksT W (slotsT W first fold b) first k (armStride W first k) n 0 (armB W first n fold prodIn encIn b k)).2) := by
       intro x hx
       obtain ⟨j, rfl, h⟩ := l3 x hx
       refine ⟨fun e => ?_, fun e => ?_, fun _ e => ?_⟩ <;>
         simp only [V.mk.injEq, true_and] at e <;> rcases h with h | h
       all_goals omega
     have hssa := armT_ssa (first := first) (fold := fold) (prodIn := prodIn) (encIn := encIn)
-      (po := groupStart fold b + chainStride W * n) (eo := groupStart fold b + chainStride W * n + 1)
-      (k := k) (b := armB W first n fold prodIn encIn b k) hW (by simpa [hk0] using l1)
-      (by simpa [hk0] using l2) hpi hei hpw (by omega) hpoB (by omega) (by simpa [hk0] using hR)
+      (po := groupStart fold b + chainOff W first n) (eo := groupStart fold b + chainOff W first n + 1)
+      (k := k) (b := armB W first n fold prodIn encIn b k) hW l1 l2 hpi hei hpw (by omega) hpoB (by omega) hR
       (fun _ => ⟨by rw [hws2]; rintro ⟨j, hj, e⟩; simp only [V.mk.injEq, true_and] at e; omega,
         by rw [hws2]; omega, by rw [hws2]; omega⟩)
     obtain ⟨σ', he, hp, hh⟩ := fwd_completes (C := C) (rd := rd) (lo := b + 6)
       (hi := armB W first n fold prodIn encIn b (4 ^ n)) hssa.1 (fun x hx => by
         rcases hssa.2 x hx with h | rfl | rfl | ⟨hf, -, rfl⟩
-        · obtain ⟨j, rfl, h⟩ := l3 x (by simpa [hk0] using h)
+        · obtain ⟨j, rfl, h⟩ := l3 x h
           rcases h with h | h
           · exact ⟨j, by omega, by omega, rfl⟩
           · exact ⟨j, by omega, by omega, rfl⟩
@@ -125,7 +124,7 @@ theorem groupD_numBelow {W : WotsT} {B : Nat} (hW : StepShape W B) {first n : Na
     armB_mono W first n fold prodIn encIn b (Nat.one_le_two_pow.trans (Nat.pow_le_pow_left (by norm_num) n))
   rw [hend]
   have harm : ∀ k < 4 ^ n, NumBelow (armB W first n fold prodIn encIn b (4 ^ n))
-      (Stmt.valsList (armT W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b) (encT W fold n b) k
+      (Stmt.valsList (armT W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b) (encT W first fold n b) k
         (armB W first n fold prodIn encIn b k)).1) := by
     intro k hk
     have hk1 : armB W first n fold prodIn encIn b (k + 1) ≤ armB W first n fold prodIn encIn b (4 ^ n) :=
@@ -137,33 +136,28 @@ theorem groupD_numBelow {W : WotsT} {B : Nat} (hW : StepShape W B) {first n : Na
       rintro x ⟨j, hj, rfl⟩; exact ⟨j, by omega, rfl⟩
     by_cases hk0 : k = 0
     · subst hk0
-      obtain ⟨l1, l2, l3⟩ := arm0_lay W fold (n := n) (le_refl (b + 6))
+      obtain ⟨l1, l2, l3⟩ := arm0_lay W first fold (n := n) (le_refl (b + 6))
       rw [armB_zero]
-      have hws : (b + 6) + walkSum W.size 0 0 n ≤ groupStart fold b + chainStride W * n := by
-        rw [walkSum_zero_digits, chainStride_eq, groupStart_eq]
-        have : n * (1 + 3 * W.size) ≤ (1 + 3 * (W.size + 1)) * n := by
-          rw [mul_comm]; exact Nat.mul_le_mul_right _ (by omega)
-        omega
-      refine armT_vals hW' (by simpa using l1) (by simpa using l2) hP1 (fun x hx => ?_) ⟨?_, ?_,
+      refine armT_vals hW' l1 l2 hP1 (fun x hx => ?_) ⟨?_, ?_,
         hP1 _ hpi, hP1 _ hei, hP1 _ (hpw _ hk), fun _ => ?_⟩
-      · obtain ⟨j, rfl, h1', h2'⟩ := l3 x (by simpa using hx)
+      · obtain ⟨j, rfl, h1', h2'⟩ := l3 x hx
         exact ⟨j, by omega, rfl⟩
       · exact ⟨_, by omega, rfl⟩
       · exact ⟨_, by omega, rfl⟩
-      · rw [walksT_snd, walkBase_eq]
+      · rw [walksT_snd, walkBase_arm0]
         exact ⟨_, by omega, rfl⟩
     · have ha := armB_pos W first n fold prodIn encIn b hk0
       have hnext := armB_next_pos W first n fold prodIn encIn b k hk0
-      obtain ⟨l1, l2, l3⟩ := armPos_lay W fold (n := n) (k := k) (a := armB W first n fold prodIn encIn b k)
+      obtain ⟨l1, l2, l3⟩ := armPos_lay W first fold (n := n) (k := k) (a := armB W first n fold prodIn encIn b k)
         (le_refl (b + 6)) ha
-      have hwb := walkBase_le W.size k (armB W first n fold prodIn encIn b k) (Nat.zero_le n)
+      have hwb := walkBase_le (armStride W first k) k (armB W first n fold prodIn encIn b k) (Nat.zero_le n)
       simp only [walkBase] at hwb
-      have hwk : walkBase W.size k 0 n (armB W first n fold prodIn encIn b k) ≤
+      have hwk : walkBase (armStride W first k) k 0 n (armB W first n fold prodIn encIn b k) ≤
           armB W first n fold prodIn encIn b (k + 1) := by
         rw [hnext]; split <;> omega
-      refine armT_vals hW' (by simpa [hk0] using l1) (by simpa [hk0] using l2) hP1 (fun x hx => ?_)
+      refine armT_vals hW' l1 l2 hP1 (fun x hx => ?_)
         ⟨?_, ?_, hP1 _ hpi, hP1 _ hei, hP1 _ (hpw _ hk), fun hf => ?_⟩
-      · obtain ⟨j, rfl, h⟩ := l3 x (by simpa [hk0] using hx)
+      · obtain ⟨j, rfl, h⟩ := l3 x hx
         rcases h with h | h
         · exact ⟨j, by rw [groupStart_eq] at h1 h; omega, rfl⟩
         · exact ⟨j, by omega, rfl⟩

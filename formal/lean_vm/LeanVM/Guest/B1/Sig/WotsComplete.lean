@@ -37,10 +37,10 @@ theorem SSA.append' {xs ys : List Stmt} (h1 : SSA xs) (h2 : SSA ys) {P Q : V →
 
 /-- A scheme's step is in single-assignment form from fresh bases above `B`. -/
 def StepShape (W : WotsT) (B : Nat) : Prop :=
-  ∀ i s v c o, B ≤ c → B ≤ o → (c + W.size ≤ o ∨ o + 1 ≤ c) → ¬ InR c W.size v → ¬ InR o 1 v →
+  ∀ i s v c o, B ≤ c → B ≤ o → (c + W.size i ≤ o ∨ o + 1 ≤ c) → ¬ InR c (W.size i) v → ¬ InR o 1 v →
     SSA (W.step i s v c o) ∧
-      (∀ x ∈ outsList (W.step i s v c o), InR c W.size x ∨ InR o 1 x) ∧
-      (∀ x ∈ Stmt.valsList (W.step i s v c o), x = v ∨ NBv B x ∨ InR c W.size x ∨ InR o 1 x)
+      (∀ x ∈ outsList (W.step i s v c o), InR c (W.size i) x ∨ InR o 1 x) ∧
+      (∀ x ∈ Stmt.valsList (W.step i s v c o), x = v ∨ NBv B x ∨ InR c (W.size i) x ∨ InR o 1 x)
 
 theorem hint_ssa (s : String) (vs : List V) : SSA [hintW s vs] :=
   ⟨trivial, fun _ _ h => by simp [aReads] at h, fun _ h => by simp [outsList] at h, trivial⟩
@@ -56,24 +56,24 @@ def walkSteps (W : WotsT) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) (m :
   (List.range m).flatMap fun j =>
     W.step i (d + j) (if j = 0 then .n b else .n (slot (d + j - 1))) (b + 1 + j * stride) (slot (d + j))
 
-/-- A walk's layout: its constants and slots above `B`, the slots increasing and apart from its
-start and constants. -/
-structure WalkLay (W : WotsT) (B : Nat) (slot : Nat → Nat) (stride d b : Nat) : Prop where
+/-- The layout of chain `i`'s walk: its constants and slots above `B`, the slots increasing and apart
+from its start and constants. -/
+structure WalkLay (W : WotsT) (B i : Nat) (slot : Nat → Nat) (stride d b : Nat) : Prop where
   base : B ≤ b
   slotB : ∀ s < 3, B ≤ slot s
   inc : ∀ s t, s < t → t < 3 → slot s + 1 ≤ slot t
-  strideOK : W.size ≤ stride
-  apart : ∀ s < 3, ∀ j < 3 - d, slot s + 1 ≤ b + 1 + j * stride ∨ b + 1 + j * stride + W.size ≤ slot s
+  strideOK : W.size i ≤ stride
+  apart : ∀ s < 3, ∀ j < 3 - d, slot s + 1 ≤ b + 1 + j * stride ∨ b + 1 + j * stride + W.size i ≤ slot s
   start : ∀ s < 3, slot s + 1 ≤ b ∨ b < slot s
 
 theorem walkSteps_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot : Nat → Nat}
-    {stride d b : Nat} (hd : d < 3) (hl : WalkLay W B slot stride d b) :
+    {stride d b : Nat} (hd : d < 3) (hl : WalkLay W B i slot stride d b) :
     ∀ m, m ≤ 3 - d →
       SSA (walkSteps W i slot stride d b m) ∧
       (∀ x ∈ outsList (walkSteps W i slot stride d b m),
-        (∃ j < m, InR (b + 1 + j * stride) W.size x) ∨ ∃ s, d ≤ s ∧ s < d + m ∧ InR (slot s) 1 x) ∧
+        (∃ j < m, InR (b + 1 + j * stride) (W.size i) x) ∨ ∃ s, d ≤ s ∧ s < d + m ∧ InR (slot s) 1 x) ∧
       (∀ x ∈ Stmt.valsList (walkSteps W i slot stride d b m), NBv B x ∨ x = .n b ∨
-        (∃ j < m, InR (b + 1 + j * stride) W.size x) ∨ ∃ s, s < 3 ∧ s < d + m ∧ InR (slot s) 1 x)
+        (∃ j < m, InR (b + 1 + j * stride) (W.size i) x) ∨ ∃ s, s < 3 ∧ s < d + m ∧ InR (slot s) 1 x)
   | 0, _ => ⟨by simp [walkSteps, SSA], by simp [walkSteps, outsList], by simp [walkSteps]⟩
   | m + 1, hm => by
       obtain ⟨i1, i2, i3⟩ := walkSteps_ssa hW hd hl m (by omega)
@@ -82,9 +82,9 @@ theorem walkSteps_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot
             (slot (d + m)) := by
         simp only [walkSteps, List.range_succ, List.flatMap_append, List.flatMap_cons,
           List.flatMap_nil, List.append_nil]
-      have hcs : b + 1 + m * stride + W.size ≤ slot (d + m) ∨ slot (d + m) + 1 ≤ b + 1 + m * stride := by
+      have hcs : b + 1 + m * stride + W.size i ≤ slot (d + m) ∨ slot (d + m) + 1 ≤ b + 1 + m * stride := by
         rcases hl.apart (d + m) (by omega) m (by omega) with h | h <;> omega
-      have hv1 : ¬ InR (b + 1 + m * stride) W.size (if m = 0 then .n b else .n (slot (d + m - 1))) := by
+      have hv1 : ¬ InR (b + 1 + m * stride) (W.size i) (if m = 0 then .n b else .n (slot (d + m - 1))) := by
         rintro ⟨j, hj, e⟩
         split at e
         · simp only [V.mk.injEq, true_and] at e; omega
@@ -112,7 +112,7 @@ theorem walkSteps_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot
           · rcases hl.start (d + m) (by omega) with h | h <;> omega
         · obtain ⟨j', hj', rfl⟩ := hx'
           rcases hx with ⟨j'', hj'', e⟩ | ⟨j'', hj'', e⟩ <;> simp only [V.mk.injEq, true_and] at e
-          · have : j * stride + W.size ≤ m * stride := by
+          · have : j * stride + W.size i ≤ m * stride := by
               have := Nat.mul_le_mul_right stride (show j + 1 ≤ m by omega)
               have := hl.strideOK
               rw [Nat.add_mul, one_mul] at *
@@ -160,7 +160,7 @@ def WalkR (slot : Nat → Nat) (stride d b : Nat) (x : V) : Prop :=
 /-- **A walk is in single-assignment form**, defining and naming values of its region (and values
 below `B`). -/
 theorem walkT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot : Nat → Nat}
-    {stride d b : Nat} (hd : d ≤ 3) (hl : WalkLay W B slot stride d b) :
+    {stride d b : Nat} (hd : d ≤ 3) (hl : WalkLay W B i slot stride d b) :
     SSA (walkT W i slot stride d b) ∧
       (∀ x ∈ outsList (walkT W i slot stride d b), WalkR slot stride d b x) ∧
       (∀ x ∈ Stmt.valsList (walkT W i slot stride d b), NBv B x ∨ WalkR slot stride d b x) := by
@@ -179,7 +179,7 @@ theorem walkT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot : N
   · rw [walkT_eq_steps W i slot stride d b h3]
     obtain ⟨i1, i2, i3⟩ := walkSteps_ssa (i := i) hW (show d < 3 by omega) hl (3 - d) le_rfl
     have hws : walkSize stride d = 1 + (3 - d) * stride := by simp [walkSize, h3]
-    have hconst : ∀ j < 3 - d, ∀ x, InR (b + 1 + j * stride) W.size x → InR b (walkSize stride d) x := by
+    have hconst : ∀ j < 3 - d, ∀ x, InR (b + 1 + j * stride) (W.size i) x → InR b (walkSize stride d) x := by
       rintro j hj x ⟨t, ht, rfl⟩
       refine ⟨1 + j * stride + t, ?_, by simp; omega⟩
       rw [hws]
@@ -188,7 +188,7 @@ theorem walkT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot : N
       rw [Nat.add_mul, one_mul] at *
       omega
     refine ⟨SSA.append' (hint_ssa _ _) i1 (P := fun x => x = .n b) (Q := fun x =>
-        (∃ j < 3 - d, InR (b + 1 + j * stride) W.size x) ∨ ∃ s, d ≤ s ∧ s < d + (3 - d) ∧ InR (slot s) 1 x)
+        (∃ j < 3 - d, InR (b + 1 + j * stride) (W.size i) x) ∨ ∃ s, d ≤ s ∧ s < d + (3 - d) ∧ InR (slot s) 1 x)
         (fun x hx => by rw [valsList_hint] at hx; simpa using hx) i2 ?_, fun x hx => ?_, fun x hx => ?_⟩
     · rintro x (⟨j, hj, t, ht, rfl⟩ | ⟨s, h1, h2, t, ht, rfl⟩) e <;> simp only [V.mk.injEq, true_and] at e
       · omega
@@ -220,25 +220,25 @@ theorem dig_le (k r : Nat) : dig k r ≤ 3 := Nat.le_of_lt_succ (Nat.mod_lt _ (b
 /-- **The walks of an arm are in single-assignment form**, each walk's region apart from the
 others'. -/
 theorem walksT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) (slots : Nat → Nat → Nat)
-    (first k stride : Nat) :
+    (first k : Nat) (stride : Nat → Nat) :
     ∀ (m r b : Nat),
-      (∀ t < m, WalkLay W B (slots (r + t)) stride (dig k (r + t)) (walkBase stride k r t b)) →
+      (∀ t < m, WalkLay W B (first + (r + t)) (slots (r + t)) (stride (r + t)) (dig k (r + t)) (walkBase stride k r t b)) →
       (∀ t < m, ∀ t' < m, t ≠ t' → ∀ x,
-        WalkR (slots (r + t)) stride (dig k (r + t)) (walkBase stride k r t b) x →
-        ¬ WalkR (slots (r + t')) stride (dig k (r + t')) (walkBase stride k r t' b) x) →
+        WalkR (slots (r + t)) (stride (r + t)) (dig k (r + t)) (walkBase stride k r t b) x →
+        ¬ WalkR (slots (r + t')) (stride (r + t')) (dig k (r + t')) (walkBase stride k r t' b) x) →
       SSA (walksT W slots first k stride m r b).1 ∧
         (∀ x ∈ outsList (walksT W slots first k stride m r b).1, ∃ t < m,
-          WalkR (slots (r + t)) stride (dig k (r + t)) (walkBase stride k r t b) x) ∧
+          WalkR (slots (r + t)) (stride (r + t)) (dig k (r + t)) (walkBase stride k r t b) x) ∧
         (∀ x ∈ Stmt.valsList (walksT W slots first k stride m r b).1, NBv B x ∨ ∃ t < m,
-          WalkR (slots (r + t)) stride (dig k (r + t)) (walkBase stride k r t b) x)
+          WalkR (slots (r + t)) (stride (r + t)) (dig k (r + t)) (walkBase stride k r t b) x)
   | 0, _, _, _, _ => ⟨trivial, by simp [walksT, outsList], by simp [walksT]⟩
   | m + 1, r, b, hl, hd => by
       have hl0 := hl 0 (by omega)
       simp only [Nat.add_zero, walkBase] at hl0
       obtain ⟨a1, a2, a3⟩ := walkT_ssa (i := first + r) hW (dig_le k r) hl0
-      have hbase : ∀ t, walkBase stride k (r + 1) t (b + walkSize stride (dig k r)) =
+      have hbase : ∀ t, walkBase stride k (r + 1) t (b + walkSize (stride r) (dig k r)) =
           walkBase stride k r (t + 1) b := fun t => rfl
-      obtain ⟨r1, r2, r3⟩ := walksT_ssa hW slots first k stride m (r + 1) (b + walkSize stride (dig k r))
+      obtain ⟨r1, r2, r3⟩ := walksT_ssa hW slots first k stride m (r + 1) (b + walkSize (stride r) (dig k r))
         (fun t ht => by
           rw [hbase, show r + 1 + t = r + (t + 1) by omega]
           exact hl (t + 1) (by omega))
@@ -246,16 +246,16 @@ theorem walksT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) (slots : Nat → N
           rw [hbase, show r + 1 + t = r + (t + 1) by omega] at hx
           rw [hbase, show r + 1 + t' = r + (t' + 1) by omega]
           exact hd (t + 1) (by omega) (t' + 1) (by omega) (by omega) x hx)
-      have hB : ∀ t < m + 1, ∀ x, WalkR (slots (r + t)) stride (dig k (r + t)) (walkBase stride k r t b) x →
+      have hB : ∀ t < m + 1, ∀ x, WalkR (slots (r + t)) (stride (r + t)) (dig k (r + t)) (walkBase stride k r t b) x →
           ¬ NBv B x := by
         intro t ht x hx ⟨j, hj, e⟩
         have hlt := hl t ht
         rcases hx with ⟨u, hu, rfl⟩ | ⟨s, hs, u, hu, rfl⟩ <;> simp only [V.mk.injEq, true_and] at e
         · have := hlt.base; omega
         · have := hlt.slotB s hs; omega
-      refine ⟨SSA.append' a1 r1 (P := fun x => NBv B x ∨ WalkR (slots r) stride (dig k r) b x)
-          (Q := fun x => ∃ t < m, WalkR (slots (r + 1 + t)) stride (dig k (r + 1 + t))
-            (walkBase stride k (r + 1) t (b + walkSize stride (dig k r))) x) a3 r2 ?_, ?_, ?_⟩
+      refine ⟨SSA.append' a1 r1 (P := fun x => NBv B x ∨ WalkR (slots r) (stride r) (dig k r) b x)
+          (Q := fun x => ∃ t < m, WalkR (slots (r + 1 + t)) (stride (r + 1 + t)) (dig k (r + 1 + t))
+            (walkBase stride k (r + 1) t (b + walkSize (stride r) (dig k r))) x) a3 r2 ?_, ?_, ?_⟩
       · rintro x ⟨t, ht, hx⟩ (hb | hw)
         · rw [hbase, show r + 1 + t = r + (t + 1) by omega] at hx
           exact hB (t + 1) (by omega) x hx hb

@@ -8,6 +8,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import LeanVM.Guest.Data.ValNames.«verify_sub»
 import LeanVM.Guest.Data.ValNames.«da_verify»
 import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The decoder's frame reads
@@ -19,7 +20,7 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
 (`Site.Ok`).
 
 * `main`: its whole row (its cells are few, its readers many);
-* `main_loop2` (leanXMSS): the windows' and digits' words, the randomizers, each chain's start
+* `main_loop2` (leanXMSS): the windows' and digits' words, the randomizer, each chain's start
   at each arm of its group's dispatch (`lxChainCell`; its cells by class, `xmssStartsSplit`),
   each level's sibling (the same cell at every arm of its window);
 * `verify_sig_lean_sphincs` and `sp_wots` (leanSPHINCS): the randomizer, `PK.seed`, each layer's
@@ -65,57 +66,51 @@ def mainRow : Site := .whole (fn_idx% «main»)
 
 /-! ## leanXMSS (`Fast/Xmss.lean`) -/
 
-/-- The windows' words, `71 + w`. -/
-def xmssWins : Site := line 4 (fn_idx% main_loop2) fun w ↦ 71 + w
+/-- The windows' words, `windows[w]`. -/
+def xmssWins : Site := line 4 (fn_idx% main_loop2) fun w ↦ (val% «main_loop2» "windows[0]") + w
 
-/-- Each layer's randomizer. -/
-def xmssRhos : Site := line 2 (fn_idx% main_loop2) lxRhoCell
+/-- The randomizer. -/
+def xmssRhos : Site := line 1 (fn_idx% main_loop2) fun _ ↦ lxRhoCell
 
-/-- Layer `d / 15`'s digit word `d % 15`. -/
-def xmssDigits : Site := line 30 (fn_idx% main_loop2) fun d ↦ lxDigitBase (d / 15) + d % 15
+/-- Digit word `d`. -/
+def xmssDigits : Site := line 16 (fn_idx% main_loop2) fun d ↦ lxDigitBase + d
 
-/-- Group `p`'s table: `0` the first group's, `1` the next thirteen's, `2` the last's. -/
-def lxTabIdx (p : ℕ) : ℕ := Bool.rec (Bool.rec 2 1 (Nat.blt p 14)) 0 (Nat.beq p 0)
+/-- Group `p`'s table: `0` the first group's, `1` the others'. -/
+def lxTabIdx (p : ℕ) : ℕ := Bool.rec 1 0 (Nat.beq p 0)
 
-/-- The chain starts' tables: the first group's, the next thirteen's, the last's. -/
-def lxTabs : List (List (List ℕ)) := [lxFold, lxRest, lxTail]
+/-- The chain starts' tables: the first group's, the others'. -/
+def lxTabs : List (List (List ℕ)) := [lxFold, lxRest]
 
-theorem lxTabs_get {p : ℕ} (hp : p < 15) : getN lxTabs (lxTabIdx p) [] = lxTabOf p := by
+theorem lxTabs_get {p : ℕ} (hp : p < 16) : getN lxTabs (lxTabIdx p) [] = lxTabOf p := by
   interval_cases p <;> rfl
 
-/-- **The chain starts by class** (`Split`): row `58 layer + i` is chain `i`'s starts in layer
-`layer`, at each arm of its group's dispatch (`lxChainCell`); its group `15 layer + i / 4` takes
-`8` cells at most, alike in the groups of a table; its member, row `i % 4` of its group's table,
-is member `4 t + i % 4` of table `t`. -/
+/-- **The chain starts by class** (`Split`): row `i` is chain `i`'s starts, at each arm of its
+group's dispatch (`lxChainCell`); its group `i / 4` takes `9` cells at most, alike in the groups of
+a table; its member, row `i % 4` of its group's table, is member `4 t + i % 4` of table `t`. -/
 def xmssStartsSplit : Split where
-  rows := 2 * 58
+  rows := 64
   K := 256
-  width := 8
-  grp q := Nat.add (Nat.mul 15 (Nat.div q 58)) (Nat.div (Nat.mod q 58) 4)
-  mem q := Nat.add (Nat.mul 4 (lxTabIdx (Nat.div (Nat.mod q 58) 4))) (Nat.mod (Nat.mod q 58) 4)
-  groups := 30
+  width := 9
+  grp q := Nat.div q 4
+  mem q := Nat.add (Nat.mul 4 (lxTabIdx (Nat.div q 4))) (Nat.mod q 4)
+  groups := 16
   gfn _ := fn_idx% main_loop2
-  gbase g := lxGroupBase (lxDigitBase (g / 15) + 70) (g % 15)
-  gtab g := lxTabIdx (Nat.mod g 15)
-  members := 10
+  gbase g := lxGroupBase (lxDigitBase + 75) g
+  gtab g := lxTabIdx g
+  members := 8
   mtab m := Nat.div m 4
   moffs m := getN (getN lxTabs (Nat.div m 4) []) (Nat.mod m 4) []
 
-theorem xmssStartRow_val (layer i k : ℕ) (hi : i < 58) :
-    (xmssStartsSplit.row (58 * layer + i)).val k =
-      lxGroupBase (lxDigitBase layer + 70) (i / 4) + offAt (lxTabOf (i / 4)) (i % 4) k := by
-  show lxGroupBase (lxDigitBase ((15 * ((58 * layer + i) / 58) + (58 * layer + i) % 58 / 4) / 15)
-      + 70) ((15 * ((58 * layer + i) / 58) + (58 * layer + i) % 58 / 4) % 15) +
-    (getN (getN lxTabs ((4 * lxTabIdx ((58 * layer + i) % 58 / 4) + (58 * layer + i) % 58 % 4) / 4)
-      []) ((4 * lxTabIdx ((58 * layer + i) % 58 / 4) + (58 * layer + i) % 58 % 4) % 4) []).getD k 0
-      = _
-  rw [show (58 * layer + i) / 58 = layer by omega, show (58 * layer + i) % 58 = i by omega,
-    show (15 * layer + i / 4) / 15 = layer by omega,
-    show (15 * layer + i / 4) % 15 = i / 4 by omega,
-    show (4 * lxTabIdx (i / 4) + i % 4) / 4 = lxTabIdx (i / 4) by omega,
+theorem xmssStartRow_val (i k : ℕ) (hi : i < 64) :
+    (xmssStartsSplit.row i).val k =
+      lxGroupBase (lxDigitBase + 75) (i / 4) + offAt (lxTabOf (i / 4)) (i % 4) k := by
+  show lxGroupBase (lxDigitBase + 75) (i / 4) +
+    (getN (getN lxTabs ((4 * lxTabIdx (i / 4) + i % 4) / 4) [])
+      ((4 * lxTabIdx (i / 4) + i % 4) % 4) []).getD k 0 = _
+  rw [show (4 * lxTabIdx (i / 4) + i % 4) / 4 = lxTabIdx (i / 4) by omega,
     show (4 * lxTabIdx (i / 4) + i % 4) % 4 = i % 4 by omega, lxTabs_get (by omega), getN_eq, offAt]
 
-/-- Row `58 layer + i`, `i < 58`, read `k < 256`: chain `i`'s start in `layer` at arm `k`. -/
+/-- Row `i`, `i < 64`, read `k < 256`: chain `i`'s start at arm `k`. -/
 def xmssStarts : Site := xmssStartsSplit.site
 
 /-- Window `w`'s arms' offsets from arm `0`'s base: arm `0` takes `47` values (`32` in the top

@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.Lift.XmssLeaf
 
-  The leanXMSS check inline in `main_loop2` (its statements `9` to `321`) is a leaf block whose only
-  loads are the claim's four words at the pointer `.n 65`, by the kernel over the core data.
+  The leanXMSS check inline in `main_loop2` (its statements `9` to `195`) is a leaf block whose only
+  loads are the claim's four words at the pointer `s3#2`, by the kernel over the core data.
 -/
 
 module
@@ -16,8 +16,8 @@ import LeanVM.Guest.Data.ValNames.«main_loop2»
 /-!
 # The check's loads, on the data
 
-`segLoad`: a load from `.n 65` at an offset below `4`, and no other load. `loop2Seg_leafOk`: the
-statements `9` to `321` of `main_loop2`'s body (`fn% «main_loop2»`) are atoms, branches and arms,
+`segLoad`: a load from the claim's pointer `s3#2` at an offset below `4`, and no other load. `loop2Seg_leafOk`: the
+statements `9` to `195` of `main_loop2`'s body (`fn% «main_loop2»`) are atoms, branches and arms,
 placing nothing, their loads `segLoad`'s. A module of its own: it imports only the data and the
 check (`Sig.XmssSegData` names these statements `xSeg`; `Lift.Sig` concludes on the template).
 -/
@@ -28,7 +28,7 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- A load of the claim's pointer `.n 65` at an offset below 4; no other load. -/
+/-- A load of the claim's pointer (`s3#2`) at an offset below 4; no other load. -/
 def segLoad : Atom → Bool
   | .load _ p off => decide (p = .n (val% «main_loop2» "s3#2")) && decide (off < 4)
   | _ => true
@@ -60,8 +60,8 @@ theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.dr
   rw [← leafOkListT_eq segAtomK_eq]
   decide +kernel
 
-/-- `main_loop2`'s body has `329` statements. -/
-theorem main_loop2_length : (fn% «main_loop2»).body.length = 329 := by
+/-- `main_loop2`'s body has `203` statements. -/
+theorem main_loop2_length : (fn% «main_loop2»).body.length = 203 := by
   decide +kernel
 
 end

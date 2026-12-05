@@ -17,7 +17,6 @@ use std::time::Instant;
 
 use isa::{Prover, pretty_f64, pretty_integer};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
-use lean_xmss::internals::*;
 use lean_xmss::*;
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
@@ -29,108 +28,80 @@ pub type LeanXmssSigner = (LeanXmssPublicKey, Message, LeanXmssSignature);
 pub type LeanSphincsSigner = (LeanSphincsPublicKey, lean_sphincs::Message, LeanSphincsSignature);
 
 /// Bumped by a change to the signers that leaves the cached ones valid.
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
-/// The keys the cached leanXMSS signers share, a full key being slow to generate: signer `i` is key `i % NUM_KEYS`
-/// in round `i / NUM_KEYS`, each round signing a message of its own, so no two signers make the same claim.
-const NUM_KEYS: usize = 32;
-
-/// Message ids are below this, so that a key signs each message id and round at a leaf index of its own.
+/// Message ids are below this, and a key has as many leaf indices: one for each message id.
 const MESSAGE_IDS: u32 = 16;
 
-/// The bottom tree the cached leanXMSS signers sign in: far from the first, so that the top layer's index and path
-/// are not all zeros.
-const BOTTOM_TREE: LeafIndex = 3_000_000_000 >> LAYER_HEIGHT;
+/// The first leaf index of every cached leanXMSS key, each pruned to `MESSAGE_IDS` leaf indices from there: far from
+/// zero and eight below a multiple of `2^8`, so that the signers' indices differ in their low byte, its high bit set
+/// in half of them, and in the byte above.
+const FIRST_LEAF: LeafIndex = 0xB2D0_5EF8;
 
-/// The message [`get_signers`] signs in round 0.
+/// The leaf index at which signer `k` signs the message of `message_id`: one of its key's for each message id, and
+/// not that of the next `MESSAGE_IDS - 1` signers.
+fn leaf_index_of(k: usize, message_id: u32) -> LeafIndex {
+    FIRST_LEAF + (k as u32 + message_id) % MESSAGE_IDS
+}
+
+/// The message [`get_signers`] signs.
 pub fn message() -> Message {
     std::array::from_fn(|i| (i * 5 + 1) as u8)
 }
 
-/// The message of cache `message_id` in round 0: distinct per id, and exactly [`message`] at 0.
-#[cfg(test)]
+/// The message of cache `message_id`: distinct per id, and exactly [`message`] at 0.
 pub(crate) fn message_for(message_id: u32) -> Message {
-    signer_message(0, message_id)
-}
-
-/// The message leanXMSS signer `index` of cache `message_id` signs: distinct per id and round.
-fn signer_message(index: usize, message_id: u32) -> Message {
-    let round = (index / NUM_KEYS) as u32;
     let mut msg = message();
-    for (byte, delta) in msg
-        .iter_mut()
-        .zip([message_id.to_le_bytes(), round.to_le_bytes()].as_flattened())
-    {
+    for (byte, delta) in msg.iter_mut().zip(message_id.to_le_bytes()) {
         *byte ^= delta;
     }
     msg
 }
 
-/// The leaf index leanXMSS signer `index` of cache `message_id` signs at: its key's own for each message, in
-/// [`BOTTOM_TREE`] for the first `2^16 / MESSAGE_IDS` rounds.
-fn leaf_index_of(index: usize, message_id: u32) -> LeafIndex {
-    (BOTTOM_TREE << LAYER_HEIGHT) + (index / NUM_KEYS) as LeafIndex * MESSAGE_IDS + message_id
-}
-
-fn key_seed(k: usize) -> SecretKey {
+/// Signer `k`'s key, pruned: the specification's is too slow to generate.
+fn signer_key(k: usize) -> LeanXmssExpandedSecretKey {
     let mut seed = [10; SECRET_KEY_LEN];
     seed[..8].copy_from_slice(&(k as u64).to_le_bytes());
-    seed
+    LeanXmssExpandedSecretKey::pruned(&seed, FIRST_LEAF..=FIRST_LEAF + MESSAGE_IDS - 1)
+        .expect("a range of leaf indices")
 }
 
-/// The first `n` cached signers of [`message`] and the rounds after it, generated if not cached.
+/// The first `n` cached signers of [`message`], generated if not cached.
 pub fn get_signers<P: Prover>(n: usize) -> Vec<LeanXmssSigner> {
     get_signers_for::<P>(n, 0)
 }
 
-/// The first `n` cached signers of cache `message_id`, signer `i` at `leaf_index_of(i, message_id)`: one cache file
-/// per message id, the keys shared across them.
+/// The first `n` cached signers of cache `message_id`, each with a key of its own, which signs the cache's message at
+/// leaf index [`leaf_index_of`]: one cache file per message id, the keys the same across them.
 pub(crate) fn get_signers_for<P: Prover>(n: usize, message_id: u32) -> Vec<LeanXmssSigner> {
     static POOLS: Mutex<BTreeMap<u32, Vec<LeanXmssSigner>>> = Mutex::new(BTreeMap::new());
     assert!(
         message_id < MESSAGE_IDS,
         "message id {message_id} is not below {MESSAGE_IDS}"
     );
+    let message = message_for(message_id);
     cached(
         POOLS.lock().unwrap().entry(message_id).or_default(),
         n,
-        // Key 0's public parameter, so that a new key derivation starts a new file.
-        || {
-            cache_path(
-                "lean_xmss",
-                (
-                    NUM_KEYS,
-                    BOTTOM_TREE,
-                    public_param(&scheme_seed(&key_seed(0))),
-                    message_id,
-                ),
-            )
-        },
+        // Key 0's public key, so that a new key derivation starts a new file.
+        || cache_path("lean_xmss", (signer_key(0).public_key(), message_id)),
         PUB_KEY_SIZE + SIG_SIZE,
         |earlier, record| {
-            let index = earlier.len();
             let (pk, sig) = record.split_at(PUB_KEY_SIZE);
             let pk = LeanXmssPublicKey::from_bytes(pk.try_into().unwrap());
             let sig = LeanXmssSignature::from_bytes(sig.try_into().unwrap());
-            let message = signer_message(index, message_id);
-            let valid = (index < NUM_KEYS || pk == earlier[index % NUM_KEYS].0)
-                && sig.leaf_index() == leaf_index_of(index, message_id)
-                && verify(&pk, &message, &sig);
+            let valid = sig.leaf_index() == leaf_index_of(earlier.len(), message_id) && verify(&pk, &message, &sig);
             valid.then_some((pk, message, sig))
         },
         |(pk, _, sig)| [&pk.to_bytes()[..], &sig.to_bytes()].concat(),
         |range| {
-            // The keys first, one task each: a worker claims a run of signers, whose keys it would otherwise generate
-            // one after another. `keys[j]` is the key of signer `range.start + j`.
-            let keys = progress::<P, _>("leanXMSS keys", 0..NUM_KEYS.min(range.len()), |j| {
-                let (sk, pk) = key_gen(&key_seed((range.start + j) % NUM_KEYS));
-                sk.prepare(BOTTOM_TREE << LAYER_HEIGHT);
-                (sk, pk)
-            });
-            progress::<P, _>("leanXMSS signatures", range.clone(), |index| {
-                let (sk, pk) = &keys[(index - range.start) % NUM_KEYS];
-                let message = signer_message(index, message_id);
-                (*pk, message, sign(sk, &message, leaf_index_of(index, message_id)))
+            progress::<P, _>("leanXMSS signatures", range, |index| {
+                let sk = signer_key(index);
+                (
+                    sk.public_key(),
+                    message,
+                    sign(&sk, &message, leaf_index_of(index, message_id)),
+                )
             })
         },
     )

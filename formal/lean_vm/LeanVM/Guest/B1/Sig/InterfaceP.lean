@@ -21,19 +21,19 @@ public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
 public import LeanVM.Guest.B1.Sig.XmssSegT
 public import LeanVM.Guest.B1.Sig.Frame
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The signature verifiers' interface
 
-`verify_lean_xmss(signer, tags)` (`lean_ethereum.py`, inline in `main`'s raw-leanXMSS loop
+`verify_lean_xmss(signer)` (`lean_ethereum.py`, inline in `main`'s raw-leanXMSS loop
 `main_loop2`, `Fn.«main_loop2».core`, as its statements `xSeg`) and
 `verify_sig_lean_sphincs(signer, byte_bits)` (`lean_ethereum.py`,
 `Fn.«verify_sig_lean_sphincs».core`) check one signature of the claim at `signer`: four cells, the key
 (leanXMSS: its root and parameter; leanSPHINCS: `PK.seed` and `PK.root`), then the message's two
 halves, the low first. `verify_lean_xmss` calls nothing (every helper is `@inline`
-and every `match` arm runs in the frame), so its statements hold under any call relation; its chain
-indices other than `0` and the powers of two are `main_loop2`'s parameters `.n 5` to `.n 55`, which
-`main` sets (`LxTagsHold`);
+and every `match` arm runs in the frame), so its statements hold under any call relation;
 `verify_sig_lean_sphincs` calls `sp_wots` (`Fn.«sp_wots».core`) once per layer, so its soundness is
 stated under a call relation that unfolds at a frame map (`UnfoldsV`), the signature read off its
 valuation and the frames of its calls.
@@ -51,7 +51,7 @@ words at `p` are a claim that `sig` verifies under Keccak-256 (`LeanXmss.verifyW
 
 * `verify_lean_xmss_sound_Spec sigOf`: whenever the check holds of a valuation `σ` before `rest`,
   `rest` holds, and with the carried chain indices held `sigOf σ`, the signature read off the
-  valuation, verifies the claim at the pointer `σ (.n 65)`. The decoder of the end theorem reads
+  valuation, verifies the claim at the pointer `σ sSigner`. The decoder of the end theorem reads
   the signature this way, through the frame of the loop's iteration.
 * `verify_sig_lean_sphincs_sound_SpecP P sigOf`: the same for leanSPHINCS in any program `P`
   under a call relation that unfolds at a frame map
@@ -125,13 +125,11 @@ def MemOK (rd : Reader) (n : ℕ) : Prop := ∀ i < n, (rd (addressOfIndex i)).i
 
 /-- **`verify_lean_xmss` is sound, inline in `main_loop2`, for the signature `sigOf` reads off the
 loop's valuation**: whenever the check `xSeg` holds of `σ` before `rest` (under any call relation:
-it calls nothing), `rest` holds, and when the carried chain indices (`.n 5` to `.n 55`) hold their
-indices, `sigOf σ` verifies the claim at the pointer `σ (.n 65)`. -/
+it calls nothing), `rest` holds, and `sigOf σ` verifies the claim at the pointer `σ sSigner`. -/
 def verify_lean_xmss_sound_Spec (sigOf : Val → LeanXmss.Signature) : Prop :=
   ∀ (C : CallRel) (rd : Reader) (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
     Stmt.HoldsList C rd σ (xSeg ++ rest) next kret →
-      Stmt.HoldsList C rd σ rest next kret ∧
-        (LxTagsHold (fun j => σ (sTagParam j)) → XmssOut rd (σ sSigner) (sigOf σ))
+      Stmt.HoldsList C rd σ rest next kret ∧ XmssOut rd (σ sSigner) (sigOf σ)
 
 /-- **`verify_sig_lean_sphincs` is sound, for the signature `sigOf` reads off its valuation and the
 frame map**, in any program `P`: under a call relation `C` that unfolds at the frame map `V` in `P`,
@@ -147,17 +145,16 @@ def verify_sig_lean_sphincs_sound_SpecP (P : Program) (sigOf : Val → FrameMap 
         rets = [] ∧ (ByteBits L.read (σ (.n 1)) → SphincsOut L.read (σ (.n 0)) (sigOf σ V))
 
 /-- **`verify_lean_xmss` is complete, inline in `main_loop2`**: for a claim held at the pointer
-`σ (.n 65)` in its cells and a signature that verifies it, the carried chain indices
-holding their indices, on a memory of at least `256` words (the windows and the digit words are
-range-checked below `g^255`), the check `xSeg` holds of a valuation
-changing `σ` only on its own values `66 ..< (xEnd + 1)`, under any call relation. -/
+`σ sSigner` in its cells and a signature that verifies it, on a memory of at least `256` words
+(the windows and the digit words are range-checked below `g^255`), the check `xSeg` holds of a
+valuation changing `σ` only on its own values, from `pp` to `xEnd`, under any call relation. -/
 def verify_lean_xmss_complete_Spec : Prop :=
   ∀ (C : CallRel) (rd : Reader) (σ : Val) (pk : HashSig.PublicKey) (m : HashSig.Message)
-    (sig : LeanXmss.Signature), MemOK rd 256 → LxTagsHold (fun j => σ (sTagParam j)) →
+    (sig : LeanXmss.Signature), MemOK rd 256 →
     ClaimAt rd (σ sSigner) (cellOf128 pk.root) (cellOf128 pk.parameter)
       (cellOf128 (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128)) →
     LeanXmss.verifyWithKeccak pk m sig = true →
-      Completes C rd 66 (xEnd + 1) xSeg σ (fun _ => True)
+      Completes C rd (val% «main_loop2» "pp") (xEnd + 1) xSeg σ (fun _ => True)
 
 end
 end LeanVM.Guest.B1.Sig
