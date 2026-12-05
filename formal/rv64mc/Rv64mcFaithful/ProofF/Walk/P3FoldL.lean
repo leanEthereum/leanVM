@@ -192,4 +192,18 @@ theorem fold_c3 (hO : Ok V L need) {v : Cut.V} {k : Bk} {lv : List Hole} {r regs
       (fun y ⟨b, hb, hm⟩ => hB y ⟨b, by simp [Cut.Bk.toB, hb], hm⟩)
     rw [addK_addK, hO.sl_toNat (o := 1264 + o) (by omega)] at h; omega
 
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.mv_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.mv_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.mv_wk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.mv_wk
+
+/-- info: 'Rv64mc.ProofF.Walk.fold_pre' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.fold_pre
+
+/-- info: 'Rv64mc.ProofF.Walk.fold_c3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.fold_c3
+
 end Rv64mc.ProofF.Walk

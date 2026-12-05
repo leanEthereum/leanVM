@@ -12,6 +12,7 @@
   ## Main results
 
   * `seg5D`
+  * `xiPowers_length5`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P5A
@@ -92,8 +93,8 @@ theorem seg5D (hO : Ok V L need)
   all_goals try (first | exact hfs.2.2 | exact hts.2.2)
   all_goals try (simp only [Tactic.rf_set_x1, Tactic.rf_get_x10, Tactic.rf_get_x12]
                  first | exact hfs.2.1.2 | exact hts.2.1.2)
+  -- Budget note: `dot`'s stop is the Model's failure at the run's values, `walkFail`'s disjunct past `xi`.
   all_goals try (intro fr st r' m' hs hacc
-    -- Budget note: `dot`'s stop is the Model's failure at the run's values, `walkFail`'s disjunct past `xi`.
                  exact hO.hstop fr st r' m' ⟨hs.1, .inr (Cut.walkFail_of_dot hrun hg hsm hs.2)⟩ hacc)
   obtain ⟨tv, hdot, h10, h11⟩ := hret2_16
   have nW : ∀ a : Word, V.sp.toNat ≤ a.toNat → ¬ StackW V.env V.sp (fun _ => False) a := fun a h1 h => by

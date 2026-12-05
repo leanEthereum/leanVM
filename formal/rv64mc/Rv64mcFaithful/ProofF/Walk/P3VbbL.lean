@@ -7,10 +7,12 @@
   ## Main definitions
 
   * `S285`, `W277`
+  * `vBus`
 
   ## Main results
 
   * `vbb_keep`, `vbb_err`, `vbb_ok`
+  * `w277_out`, `w277_kw`, `busResult_ne_err`, `vbb_none`, `vbb_some`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P3Ood
@@ -26,7 +28,6 @@ open Rv64mc.ProofF.Walk.Cut (E477 Bk)
 open Rv64mc.ProofF.Layout.Tables (getMem_sl_ne)
 
 variable {V : Ent} {L : Link} {need : Nat}
-
 
 /-- **Label 285**: past `verify_bus_balance` (`RunB` at `v`), its `BusResult` in the slot at `sp + 0x418` (its
 first three words in `s2`, `s1`, `s0`), the OOD sample, `table_rows`' pointer at `sp + 0x88` and `ALLOC + 8` at
@@ -340,5 +341,31 @@ theorem vbb_ok (hO : Ok V L need) {v : Cut.V} {k : Bk} {lv lv' bufs : List Hole}
     refine Multilinear.ExtendClaims.layout_move hl3 (fun o ho _ => W3 _ ?_) hB.left.left.left.right
     beta_reduce
     rw [hO.sl_eq, addK_addK, hO.sl_toNat (o := 1264 + o) (by omega)]; omega
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.w277_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.w277_out
+
+/-- info: 'Rv64mc.ProofF.Walk.w277_kw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.w277_kw
+
+/-- info: 'Rv64mc.ProofF.Walk.vbb_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.vbb_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.busResult_ne_err' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.busResult_ne_err
+
+/-- info: 'Rv64mc.ProofF.Walk.vbb_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.vbb_none
+
+/-- info: 'Rv64mc.ProofF.Walk.vbb_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.vbb_some
+
+/-- info: 'Rv64mc.ProofF.Walk.vbb_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.vbb_err
+
+/-- info: 'Rv64mc.ProofF.Walk.vbb_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.vbb_ok
 
 end Rv64mc.ProofF.Walk

@@ -8,6 +8,7 @@
   ## Main definitions
 
   * `S725`, `S811`
+  * `Sp8`
 
   ## Main results
 
@@ -52,7 +53,6 @@ structure S811 (V : Ent) (v : Cut.V) (k : Cut.Bk) (lv : List Hole) (r : Reg → 
   slotReg : r .x23 = V.R0 .x10
   heap : Cut.HeapAt V.env V.bc V.pi V.pf V.live V.τ lv M (k.toM ++ k.bC) 8
     (Cut.ocTables v.bus v.evs v.evs.length 0)
-
 
 /-- The sponge's words, `sample`'s writes. -/
 abbrev Sp8 (V : Ent) (a : Word) : Prop :=

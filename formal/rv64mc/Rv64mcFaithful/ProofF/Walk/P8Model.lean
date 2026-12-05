@@ -16,6 +16,7 @@
   * `run_ofOption8`, `mle_eq8`, `pubClaim_eq8`, `pcs_eq8`, `pcs_take8`, `pcs_length8`
   * `pub_eq8`, `RunC.pub8`, `RunC.runP8`, `RunC.walkFail_pub8`, `RunC.not_tp8`, `RunC.errFin_m08`
   * `pushesB_mono8`, `RunA.vc_le8`, `RunC.ocPub_le8`
+  * `RunC.errFin_pub8`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P6Model

@@ -8,10 +8,12 @@
   ## Main definitions
 
   * `S273`
+  * `W260`, `vOod`
 
   ## Main results
 
   * `segOod`
+  * `w260_out`, `ood_keep`, `ood_none`, `ood_some`, `ood_vec`, `ood_err`, `ood_ok`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P3Ns
@@ -406,5 +408,31 @@ theorem segOod (hO : Ok V L need) (hK : ∀ v k lv r M, S273 V v k lv r M → At
     (Tactic.rf_get_x23 ..) (Tactic.rf_get_x25 ..) (Tactic.rf_get_x20 ..) (Tactic.rf_get_x26 ..)
     (Tactic.rf_get_x27 ..) (Tactic.rf_get_x24 ..) (Tactic.rf_get_x21 ..) (Tactic.rf_get_x19 ..)
     (Tactic.rf_get_x22 ..))
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.w260_out' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.w260_out
+
+/-- info: 'Rv64mc.ProofF.Walk.ood_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ood_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.ood_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ood_none
+
+/-- info: 'Rv64mc.ProofF.Walk.ood_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ood_some
+
+/-- info: 'Rv64mc.ProofF.Walk.ood_vec' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ood_vec
+
+/-- info: 'Rv64mc.ProofF.Walk.ood_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ood_err
+
+/-- info: 'Rv64mc.ProofF.Walk.ood_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ood_ok
+
+/-- info: 'Rv64mc.ProofF.Walk.segOod' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.segOod
 
 end Rv64mc.ProofF.Walk

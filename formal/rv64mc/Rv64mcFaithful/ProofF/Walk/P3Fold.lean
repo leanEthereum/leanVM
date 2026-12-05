@@ -82,4 +82,9 @@ theorem segFold (hO : Ok V L need) (hK : ∀ v, K3 V v)
       (Tactic.rf_get_x2 ..) (Tactic.rf_get_x23 ..) (Tactic.rf_get_x25 ..) (Tactic.rf_get_x26 ..)
       (Tactic.rf_get_x27 ..) (Tactic.rf_get_x21 ..) (Tactic.rf_get_x10 ..))
 
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.segFold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.segFold
+
 end Rv64mc.ProofF.Walk

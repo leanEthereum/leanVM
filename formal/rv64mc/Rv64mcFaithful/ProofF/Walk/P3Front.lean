@@ -12,6 +12,7 @@
   ## Main results
 
   * `wk_layout`, `segLay`
+  * `front_post`, `front_stack`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P3Model
@@ -200,5 +201,19 @@ theorem segLay (hO : Ok V L need) (hK : ∀ v k lv r M, S232 V v k lv r M → At
         ⟨(Tactic.rf_get_x25 ..).trans h25, (Tactic.rf_get_x20 ..).trans h20⟩,
         by rw [Tactic.rf_get_x26, Tactic.rf_get_x27]; exact hann, by rw [Tactic.rf_get_x24]; exact hr3, hw3, ht3,
         hl3, hh3⟩
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.wk_layout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.wk_layout
+
+/-- info: 'Rv64mc.ProofF.Walk.front_post' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.front_post
+
+/-- info: 'Rv64mc.ProofF.Walk.front_stack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.front_stack
+
+/-- info: 'Rv64mc.ProofF.Walk.segLay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.segLay
 
 end Rv64mc.ProofF.Walk

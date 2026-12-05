@@ -147,4 +147,9 @@ theorem segVbb (hO : Ok V L need) (hK : ∀ v k lv r M, S285 V v k lv r M → At
     (Tactic.rf_get_x23 ..) (Tactic.rf_get_x25 ..) (Tactic.rf_get_x26 ..) (Tactic.rf_get_x27 ..)
     (Tactic.rf_get_x21 ..) (Tactic.rf_get_x18 ..) (Tactic.rf_get_x9 ..) (Tactic.rf_get_x8 ..))
 
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.segVbb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.segVbb
+
 end Rv64mc.ProofF.Walk

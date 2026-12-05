@@ -19,6 +19,7 @@
   * `Cut.ClaimBuf.of_vec8`, `Cut.ClaimBuf.to_vec8`, `Cut.ClaimBuf.keep8`, `Cut.ClaimBuf.push8`
   * `heapAt_disj8`, `heapAt_mem8`, `heapAt_blk8`, `heapAt_oc8`, `heapAt_own8`
   * `ws8_mw`, `ws8_stk`, `ws8_set`, `plc8`, `claims_keep8`
+  * `O8.out`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P8Model
@@ -294,7 +295,6 @@ theorem heapAt_oc8 {M : MachineState} {lv own : List Hole} {j oc oc' : Nat}
     (hw : oc' ≤ walkOwnP V.bc V.pi V.pf) : Cut.HeapAt V.env V.bc V.pi V.pf V.live V.τ lv M own j oc' := by
   obtain ⟨hp, hf, hn, ⟨τ, hH, hbu⟩, -⟩ := h
   exact ⟨hp, hf, hn, ⟨τ, hH, by omega⟩, hw⟩
-
 
 /-- **The heap at a cut after an own allocation** of the new blocks `bufs` (a callee's post's allocator and
 `PostRel` for `D` bytes), charged to the cut's own buffers. -/

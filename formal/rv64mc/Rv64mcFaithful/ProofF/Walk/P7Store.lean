@@ -12,6 +12,7 @@
   ## Main results
 
   * `C7.store7`: the state after the stores, `seg662`
+  * `gcb_eq7`, `gcb_le7`, `capIn_ge7`, `rowIn7`, `Fix7.bC7`, `ofNat_succ7`, `ocTables_eq7`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P7Tail
@@ -34,6 +35,7 @@ variable {V : Ent} {L : Link} {need : Nat}
 /-- `globalColumnBasesRust`'s values. -/
 theorem gcb_eq7 : Model.globalColumnBasesRust = [5, 18, 31, 38, 52, 66] := by decide +kernel
 
+/-- `globalColumnBasesRust`'s values are at most `66`. -/
 theorem gcb_le7 (t : Nat) : Model.globalColumnBasesRust.getD t 0 ≤ 66 := by
   rw [gcb_eq7]; rcases t with _ | _ | _ | _ | _ | _ | t <;> simp
 
@@ -59,6 +61,7 @@ theorem Fix7.bC7 {v : Cut.V} {k : Cut.Bk} {r : Reg → Word} {M : MachineState} 
   let ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩, b, c, d, e, f⟩ := h
   ⟨⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩, b, c, d, e, f⟩
 
+/-- A word's successor as the successor of its value. -/
 theorem ofNat_succ7 (x : Nat) : BitVec.ofNat 64 x + 1#64 = BitVec.ofNat 64 (x + 1) := (BitVec.ofNat_add x 1).symm
 
 /-- **Value `j`'s claim stored** at slot `lenT + j` of the claims' buffer (labels 662 to 667). -/

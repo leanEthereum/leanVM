@@ -9,10 +9,12 @@
   ## Main definitions
 
   * `S257`
+  * `cmOf`, `W236`, `vN2`, `N2Post`
 
   ## Main results
 
   * `halves_data`, `digest_words`, `commit_run`, `segN2`
+  * `tr_cm`, `n2_keep`, `ne_of_toNat_lt`, `n2_buf`, `n2_ok`, `n2_err`, `n2_none`, `n2_some`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P3Front
@@ -466,5 +468,43 @@ theorem segN2 (hO : Ok V L need) (hK : ∀ v k lv r M, S257 V v k lv r M → At 
     htr' (hpa.trans hq') hH hcap4 hbuf hhi hal l0 l1 l2 l3 (Tactic.rf_get_x2 ..) (Tactic.rf_get_x23 ..)
     (Tactic.rf_get_x25 ..) (Tactic.rf_get_x20 ..) (Tactic.rf_get_x26 ..) (Tactic.rf_get_x27 ..) (Tactic.rf_get_x24 ..)
     (Tactic.rf_get_x21 ..) (Tactic.rf_get_x8 ..) (Tactic.rf_get_x12 ..))
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.halves_data' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.halves_data
+
+/-- info: 'Rv64mc.ProofF.Walk.digest_words' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.digest_words
+
+/-- info: 'Rv64mc.ProofF.Walk.commit_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.commit_run
+
+/-- info: 'Rv64mc.ProofF.Walk.tr_cm' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.tr_cm
+
+/-- info: 'Rv64mc.ProofF.Walk.n2_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.n2_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.ne_of_toNat_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.ne_of_toNat_lt
+
+/-- info: 'Rv64mc.ProofF.Walk.n2_buf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.n2_buf
+
+/-- info: 'Rv64mc.ProofF.Walk.n2_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.n2_ok
+
+/-- info: 'Rv64mc.ProofF.Walk.n2_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.n2_err
+
+/-- info: 'Rv64mc.ProofF.Walk.n2_none' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.n2_none
+
+/-- info: 'Rv64mc.ProofF.Walk.n2_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.n2_some
+
+/-- info: 'Rv64mc.ProofF.Walk.segN2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.segN2
 
 end Rv64mc.ProofF.Walk

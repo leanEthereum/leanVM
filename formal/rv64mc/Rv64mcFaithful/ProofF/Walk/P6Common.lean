@@ -12,6 +12,7 @@
   ## Main results
 
   * `gm_sl6`, `Ok.w6_toNat`, `Ok.keep6`, `Ok.keep6s`, `Ok.wk6`, `rowAt_move6`, `rows_move6`, `heapAt_perm6`
+  * `Ok.w6_frame`, `Ok.w6_stk`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P6Model
@@ -47,6 +48,7 @@ theorem gm_sl6 {sp : Word} (hsp : sp.toNat + 0x620 ≤ 2 ^ 64) {M : MachineState
     rw [toNat_add_ofNat (by omega), toNat_add_ofNat (by omega)] at this
     omega
 
+/-- `W6`'s words as offsets in `S6` from `sp`. -/
 theorem Ok.w6_toNat (hO : Ok V L need) {a : Word} (h : W6 V a) : ∃ o ∈ S6, a.toNat = V.sp.toNat + o := by
   obtain ⟨o, ho, rfl⟩ := h
   refine ⟨o, ho, hO.sl_toNat ?_⟩

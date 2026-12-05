@@ -10,6 +10,7 @@
   * `Ok.frame_stk`, `Ok.saved_stk`, `heapAt_stk`, `bk_stk`, `Ok.fr_stk`
   * `Ok.tr_keep`, `Ok.words_keep`, `Ok.out_keep2`, `Ok.out_keep3`, `heapAt_lt_top`, `heapAt_call`, `heapAt_err`
   * `heapAt_sub`, `Ok.mw_frame`, `Ok.mw_blk`, `Ok.fr_call`
+  * `heapAt_bnd`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P3Keep
@@ -233,5 +234,58 @@ theorem Ok.fr_call (hO : Ok V L need) {regs regs' : Reg → Word} {M M' : Machin
     by have := (hout a ha).2; omega⟩) fun b hb => ⟨hsub b hb, by simp⟩
   exact ⟨h.pre, h2.trans hO.sp_eq.symm, hf, hst, hcd.trans h.code,
     hO.saved_call hc (le_refl _) (fun a ha => (hout a ha).2) h.saved, hO.bytecode_of hf⟩
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.frame_stk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.frame_stk
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.saved_stk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.saved_stk
+
+/-- info: 'Rv64mc.ProofF.Walk.heapAt_stk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.heapAt_stk
+
+/-- info: 'Rv64mc.ProofF.Walk.bk_stk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.bk_stk
+
+/-- info: 'Rv64mc.ProofF.Walk.heapAt_bnd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.heapAt_bnd
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.fr_stk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.fr_stk
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.tr_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.tr_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.words_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.words_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.out_keep2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.out_keep2
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.out_keep3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.out_keep3
+
+/-- info: 'Rv64mc.ProofF.Walk.heapAt_lt_top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.heapAt_lt_top
+
+/-- info: 'Rv64mc.ProofF.Walk.heapAt_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.heapAt_call
+
+/-- info: 'Rv64mc.ProofF.Walk.heapAt_err' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.heapAt_err
+
+/-- info: 'Rv64mc.ProofF.Walk.heapAt_sub' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.heapAt_sub
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.mw_frame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.mw_frame
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.mw_blk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.mw_blk
+
+/-- info: 'Rv64mc.ProofF.Walk.Ok.fr_call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Ok.fr_call
 
 end Rv64mc.ProofF.Walk

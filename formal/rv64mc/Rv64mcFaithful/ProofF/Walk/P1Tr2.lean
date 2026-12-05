@@ -176,3 +176,11 @@ theorem seg2 (hO : Ok V L need) (k : ∀ r M, S146 V r M → At V 292 r M) (r : 
   · rw [getMem_setByte_ne (ne600 (by decide) (by decide)), MachineState.getMem_setMem_eq]
   · rw [getByte_setByte_eq, h8, hpre.2.1]; rfl
   · simp only [setByte_def, MachineState.code_setMem, hret3_18, hret2_18, hret1_18, hcd]
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.tr_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.tr_new
+
+/-- info: 'Rv64mc.ProofF.Walk.seg2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.seg2

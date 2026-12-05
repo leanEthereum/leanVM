@@ -10,10 +10,15 @@
   ## Main definitions
 
   * `O7`, `Fix7`
+  * `oc7`, `S674`
 
   ## Main results
 
   * `Cut.rowAt_move7`, `Cut.rows_move7`, `Cut.Md.keep7`, `Ok.fix7_keep`
+  * `Cut.zip_take_succ7`, `Cut.tableClaims_succ7`, `Cut.rowClaims_succ7`, `Cut.rowClaims_length7`,
+    `Cut.tableClaims_length7`, `Cut.claims_length7`, `Cut.tableClaimsCap_append7`, `Cut.capT_succ7`,
+    `Cut.ClaimBuf.of_vec7`, `Cut.ClaimBuf.to_vec7`, `Cut.ClaimBuf.keep7`, `Cut.ClaimBuf.push7`, `O7.out`,
+    `heapAt_disj7`, `heapAt_mem7`, `heapAt_blk7`, `heapAt_oc7`, `ocTables_oc7`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P3Common
@@ -145,6 +150,7 @@ theorem rowClaims_succ7 (v : V) {t j : Nat} (hj : j < nv v t) :
   rw [List.take_add_one, List.map_append, List.getElem?_eq_getElem (by simpa using hj)]
   simp [List.getElem_zipIdx, List.getElem?_eq_getElem hj]
 
+/-- Table `t`'s first `j` claims number `j`, for `j` up to its values' count. -/
 theorem rowClaims_length7 (v : V) {t j : Nat} (hj : j ≤ nv v t) : (rowClaims v t j).length = j := by
   unfold nv at hj; unfold rowClaims
   generalize v.evs.getD t ([], []) = x at hj ⊢
@@ -454,3 +460,27 @@ end Rv64mc.ProofF.Walk
 
 /-- info: 'Rv64mc.ProofF.Walk.ocTables_oc7' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in #print axioms Rv64mc.ProofF.Walk.ocTables_oc7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.zip_take_succ7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.zip_take_succ7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.tableClaims_succ7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.tableClaims_succ7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.rowClaims_succ7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.rowClaims_succ7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.rowClaims_length7' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.rowClaims_length7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.tableClaims_length7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.tableClaims_length7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.claims_length7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.claims_length7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.tableClaimsCap_append7' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.tableClaimsCap_append7
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.capT_succ7' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.capT_succ7

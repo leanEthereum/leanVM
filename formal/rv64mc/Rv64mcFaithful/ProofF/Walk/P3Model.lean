@@ -10,6 +10,7 @@
   * `RunA.ann_eq`, `nConstraints_built`, `bitsOf_built`
   * `readOodFail_none`, `not_readOodFail_of_some`, `not_nextScalarsFail_of_some`
   * `errFin_built`, `errFin_stack`, `errFin_commit`, `errFin_ood`, `errFin_vbb`
+  * `not_vbbFail_of_some`, `none_of_ann`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.Cut
@@ -186,3 +187,36 @@ end Rv64mc.ProofF.Walk.Cut
 
 /-- info: 'Rv64mc.ProofF.Walk.Cut.errFin_vbb' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.errFin_vbb
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.RunA.ann_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.RunA.ann_eq
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.nConstraints_built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.nConstraints_built
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.not_nextScalarsFail_of_some' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.not_nextScalarsFail_of_some
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.readOodFail_none' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.readOodFail_none
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.not_readOodFail_of_some' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.not_readOodFail_of_some
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.not_vbbFail_of_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.not_vbbFail_of_some
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.none_of_ann' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.none_of_ann
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.errFin_built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.errFin_built
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.errFin_stack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.errFin_stack
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.errFin_commit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.errFin_commit
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.errFin_ood' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.errFin_ood

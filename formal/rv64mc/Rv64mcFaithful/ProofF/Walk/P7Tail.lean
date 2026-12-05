@@ -11,6 +11,7 @@
   ## Main results
 
   * `seg632`
+  * `T632.next`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.P7Common

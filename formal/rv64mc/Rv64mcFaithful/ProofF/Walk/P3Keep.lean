@@ -10,6 +10,7 @@
   ## Main results
 
   * `busResult_move`, `elist_keep`, `RowsBuf.keep`, `OodAt.keep`, `Hd.keep`
+  * `buf_in`, `sl_toNat'`
 -/
 
 import Rv64mcFaithful.ProofF.Walk.Cut
@@ -128,5 +129,28 @@ theorem Hd.keep {regs regs' : Reg → Word} {v : V} {k : Bk}
   · obtain ⟨w3, w2, w1, w0⟩ := hwd
     exact ⟨(kw 0xc8 (by omega)).trans w3, (kw 0xd0 (by omega)).trans w2, (kw 0xd8 (by omega)).trans w1,
       (kw 0xe0 (by omega)).trans w0⟩
+
+/-! ## Axioms -/
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.busResult_move' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.busResult_move
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.buf_in' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.buf_in
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.elist_keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.elist_keep
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.RowsBuf.keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.RowsBuf.keep
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.sl_toNat'' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.sl_toNat'
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.OodAt.keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.OodAt.keep
+
+/-- info: 'Rv64mc.ProofF.Walk.Cut.Hd.keep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.ProofF.Walk.Cut.Hd.keep
 
 end Rv64mc.ProofF.Walk.Cut
