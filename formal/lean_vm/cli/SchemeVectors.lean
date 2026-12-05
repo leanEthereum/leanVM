@@ -45,8 +45,8 @@ def hexBytes (s : String) : List Nat :=
     | _ => []
   go ((s.drop 2).toString.toList)
 
-/-- The 16 bytes at offset `o`. -/
-def digestAt (bytes : List Nat) (o : Nat) : Digest := bitsLE 128 ((bytes.drop o).take 16)
+/-- Bytes as the statement's decoders read them. -/
+def byteList (bytes : List Nat) : List UInt8 := bytes.map UInt8.ofNat
 
 /-- A field of a case's YAML: `key: value`, the quotes dropped. -/
 def field (text : String) (key : String) : Option String :=
@@ -55,33 +55,6 @@ def field (text : String) (key : String) : Option String :=
     if t.startsWith (key ++ ": ") then
       some (((t.drop (key.length + 2)).toString.replace "'" "").replace "\"" "")
     else none
-
-/-- A leanXMSS public key: the root, then the parameter. -/
-def publicKeyOf (bytes : List Nat) : PublicKey := ⟨digestAt bytes 0, digestAt bytes 16⟩
-
-/-- A leanSPHINCS public key: `PK.seed`, then `PK.root` (`from_bytes`,
-`lean_sphincs/scheme.rs`). -/
-def sphincsPublicKeyOf (bytes : List Nat) : Sphincs.PublicKey :=
-  ⟨digestAt bytes 0, digestAt bytes 16⟩
-
-/-- A leanSPHINCS signature (`from_bytes`, `lean_sphincs/scheme.rs`): the randomizer, 24
-FORS openings of a secret and 10 path nodes, then the bottom, middle and top layers, each a 4-byte
-big-endian counter, 64 chain values and its tree's siblings. -/
-def sphincsSignatureOf (bytes : List Nat) : Sphincs.Signature :=
-  let layerStart (layer : Sphincs.Layer) : Nat := 16 + 24 * 176 + 1156 * layer.val
-  ⟨digestAt bytes 0,
-    fun tree => ⟨digestAt bytes (16 + 176 * tree.val),
-      fun level => digestAt bytes (16 + 176 * tree.val + 16 + 16 * level.val)⟩,
-    fun layer => ⟨bitsLE 32 ((bytes.drop (layerStart layer)).take 4).reverse,
-      fun chain => digestAt bytes (layerStart layer + 4 + 16 * chain.val),
-      fun level => digestAt bytes (layerStart layer + 4 + 1024 + 16 * level.val)⟩⟩
-
-/-- A leanXMSS signature (`from_bytes`, `lean_xmss/scheme.rs`): the 4-byte leaf index, the
-randomizer, 64 chain values and 32 siblings. -/
-def xmssSignatureOf (bytes : List Nat) : LeanXmss.Signature :=
-  ⟨(bitsLE 32 (bytes.take 4)).toFin, digestAt bytes 4,
-    fun chain => digestAt bytes (20 + 16 * chain.val),
-    fun level => digestAt bytes (20 + 1024 + 16 * level.val)⟩
 
 /-- A case's verdict. -/
 inductive Verdict where
@@ -94,8 +67,11 @@ def runCase (kind : String) (text : String) : Verdict := Id.run do
   let bytes (key : String) : List Nat := hexBytes ((field text key).getD "")
   match kind with
   | "sphincs/verify" =>
-    let ok := Sphincs.verifyWithKeccak (sphincsPublicKeyOf (bytes "public_key"))
-      (bitsLE 256 (bytes "message")) (sphincsSignatureOf (bytes "signature"))
+    let ok := match Sphincs.PublicKey.ofBytes (byteList (bytes "public_key")),
+        Sphincs.Signature.ofBytes (byteList (bytes "signature")) with
+      | some publicKey, some signature =>
+        Sphincs.verifyWithKeccak publicKey (bitsLE 256 (bytes "message")) signature
+      | _, _ => false
     return if ok == (output == "true") then .pass else .fail
   | _ => return .fail
 
@@ -113,14 +89,15 @@ def knownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
   let publicKeyBytes := hexBytes ("0x" ++ lines.getD 0 "")
   let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
-  let publicKey := sphincsPublicKeyOf publicKeyBytes
-  let signature := sphincsSignatureOf signatureBytes
-  let flipped := sphincsSignatureOf
-    (signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1])
+  let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  [("verify", verdict (signatureBytes.length == 7740 &&
-      Sphincs.verifyWithKeccak publicKey message signature)),
-    ("verify, a byte flipped", verdict !(Sphincs.verifyWithKeccak publicKey message flipped))]
+  match Sphincs.PublicKey.ofBytes (byteList publicKeyBytes),
+      Sphincs.Signature.ofBytes (byteList signatureBytes),
+      Sphincs.Signature.ofBytes (byteList flippedBytes) with
+  | some publicKey, some signature, some flipped =>
+    [("verify", verdict (Sphincs.verifyWithKeccak publicKey message signature)),
+      ("verify, a byte flipped", verdict !(Sphincs.verifyWithKeccak publicKey message flipped))]
+  | _, _, _ => [("decode", .fail)]
 
 /-- The known answers' key seed `S_0[i] = 37 i + 11`, from the file's line count, as
 `knownAnswerMessage`. -/
@@ -163,20 +140,23 @@ the path its lower levels'. -/
 def xmssKnownAnswerCases (lines : List String) : List (String × Verdict) :=
   let message := knownAnswerMessage lines.length
   let signatureBytes := hexBytes ("0x" ++ lines.getD 1 "")
-  let publicKey := publicKeyOf (hexBytes ("0x" ++ lines.getD 0 ""))
-  let signature := xmssSignatureOf signatureBytes
-  let flipped := xmssSignatureOf (signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1])
+  let flippedBytes := signatureBytes.dropLast ++ [(signatureBytes.getLastD 0) ^^^ 1]
   let verdict (ok : Bool) : Verdict := if ok then .pass else .fail
-  let (parameter, signed, nodes) :=
-    xmssSignerSide (knownAnswerSeed lines.length) signature.leafIndex message
-  [("verify", verdict (signatureBytes.length == 1556 && signature.leafIndex.val == 0xA5C37E19 &&
-      LeanXmss.verifyWithKeccak publicKey message signature)),
-    ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),
-    ("public parameter", verdict (parameter == publicKey.parameter)),
-    ("one-time signature",
-      verdict (signed == some (signature.randomizer, List.ofFn signature.chainValues))),
-    (s!"tree, levels 0 to {xmssTreeLevels - 1}",
-      verdict (nodes == (List.ofFn signature.authenticationPath).take xmssTreeLevels))]
+  match PublicKey.ofBytes (byteList (hexBytes ("0x" ++ lines.getD 0 ""))),
+      LeanXmss.Signature.ofBytes (byteList signatureBytes),
+      LeanXmss.Signature.ofBytes (byteList flippedBytes) with
+  | some publicKey, some signature, some flipped =>
+    let (parameter, signed, nodes) :=
+      xmssSignerSide (knownAnswerSeed lines.length) signature.leafIndex message
+    [("verify", verdict (signature.leafIndex.val == 0xA5C37E19 &&
+        LeanXmss.verifyWithKeccak publicKey message signature)),
+      ("verify, a byte flipped", verdict !(LeanXmss.verifyWithKeccak publicKey message flipped)),
+      ("public parameter", verdict (parameter == publicKey.parameter)),
+      ("one-time signature",
+        verdict (signed == some (signature.randomizer, List.ofFn signature.chainValues))),
+      (s!"tree, levels 0 to {xmssTreeLevels - 1}",
+        verdict (nodes == (List.ofFn signature.authenticationPath).take xmssTreeLevels))]
+  | _, _, _ => [("decode", .fail)]
 
 /-- One of leanXMSS's rejected signatures, a line `name hex(public key) hex(message)
 hex(signature)`: its name, and whether the line is well formed and the verifier rejects it. -/
@@ -186,10 +166,11 @@ def xmssRejectCase (line : String) : String × Verdict :=
     let publicKeyBytes := hexBytes ("0x" ++ publicKey)
     let messageBytes := hexBytes ("0x" ++ message)
     let signatureBytes := hexBytes ("0x" ++ signature)
-    let rejected := publicKeyBytes.length == 32 && messageBytes.length == 32 &&
-      signatureBytes.length == 1556 &&
-      !(LeanXmss.verifyWithKeccak (publicKeyOf publicKeyBytes) (bitsLE 256 messageBytes)
-        (xmssSignatureOf signatureBytes))
+    let rejected := match PublicKey.ofBytes (byteList publicKeyBytes),
+        LeanXmss.Signature.ofBytes (byteList signatureBytes) with
+      | some publicKey, some signature => messageBytes.length == 32 &&
+        !(LeanXmss.verifyWithKeccak publicKey (bitsLE 256 messageBytes) signature)
+      | _, _ => false
     (name, if rejected then .pass else .fail)
   | _ => ((line.take 32).toString, .fail)
 
