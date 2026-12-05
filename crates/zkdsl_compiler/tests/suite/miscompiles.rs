@@ -190,6 +190,14 @@ fn nested_return_in_main_is_rejected() {
     let _ = compile(&parse(src).expect("parse"));
 }
 
+/// Nothing wrote a parameter of `main`, which has no caller, so the prover chose `x` and the assertion held.
+#[test]
+#[should_panic(expected = "`main` takes no parameters")]
+fn parameter_of_main_is_rejected() {
+    let src = "def main(x):\n    assert x == 5\n    return\n";
+    let _ = compile(&parse(src).expect("parse"));
+}
+
 /// `main`'s `return` evaluated nothing, so `return check(x)` dropped the call and the assertion in it, which Python
 /// makes.
 #[test]

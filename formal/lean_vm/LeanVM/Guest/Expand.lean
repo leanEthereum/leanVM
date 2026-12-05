@@ -2058,7 +2058,7 @@ def expandProgramBinds (p : Program) : Except String (Array (String × Array (St
 /-- Every function the compiler lowers, in its order, by name: `main` first. -/
 def expandProgramN (p : Program) : Except String (List NFn) := do
   let some main := p.funcs.find? (·.name == "main") | throw "program needs a `main`"
-  if main.hasConstParams then throw "main cannot take Const parameters"
+  if !main.params.isEmpty then throw "`main` takes no parameters: it has no caller, so nothing writes them"
   if main.inline then throw "main cannot be `@inline`"
   let queue := #[main] ++ (p.funcs.filter (·.name != "main")).toArray
   return (← expandQueue p 1000000 0 queue #[]).toList
