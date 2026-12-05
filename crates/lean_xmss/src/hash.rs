@@ -1,11 +1,11 @@
-//! The tweakable hash `Th(P, A, M) = Truncate_n(H(P | A | M))`, `H` the leanVM hash
+//! The tweakable hash `Th(P, A, M) = Truncate_n(H(pad32(P) | A | M))`, `H` the leanVM hash
 //! ([`keccak256::hash`], Keccak-256), its address and the address types.
 //!
-//! The public parameter and the address are 16 bytes each, as every value hashed
-//! after them is, so a prover whose cells are 16 bytes never has to cut a value in
-//! two: a chain step and a Merkle node are one permutation. A chain step's address
-//! leaves out the chain index, which follows the value instead (`wots::chain`), so a
-//! key's chains share their step addresses.
+//! Every 20-byte value (`P`, digests, randomizer) is zero-padded to 32 bytes (two 16-byte VM
+//! cells), and the address `A` is 16 bytes (one cell), so `pad32(P) | A` is 48 bytes and every
+//! element in a hash input lies on a cell boundary. A chain step's address leaves out the chain
+//! index, which follows the padded value as a 16-byte little-endian integer (`wots::chain`), so
+//! a key's chains share their step addresses.
 //!
 //! An address's `lo` is the leaf index, or a node's index `leaf_index >> level`, its
 //! level then in `hi`.
@@ -16,14 +16,23 @@ use keccak256::Hasher;
 
 use crate::*;
 
-/// `n`: hash value and Merkle node length, in bytes.
-pub const N: usize = 16;
+/// `n`: hash value and Merkle node length, in bytes (160 bits).
+pub const N: usize = 20;
 pub type Digest = [u8; N];
+/// Byte width of a 20-byte value zero-padded to two 16-byte VM cells inside `Th`.
+pub const PADDED_LEN: usize = 32;
 
-pub const PUBLIC_PARAM_LEN: usize = 16;
+pub const PUBLIC_PARAM_LEN: usize = 20;
 pub type PublicParam = [u8; PUBLIC_PARAM_LEN];
 
-pub(crate) const ADDRESS_LEN: usize = 16;
+pub const ADDRESS_LEN: usize = 16;
+
+/// Zero-pad a 20-byte value to 32 bytes (two VM cells) for cell-aligned `Th` inputs.
+pub fn pad32(value: &[u8; N]) -> [u8; PADDED_LEN] {
+    let mut out = [0u8; PADDED_LEN];
+    out[..N].copy_from_slice(value);
+    out
+}
 
 // Hash types (the low five bits of the address's byte 7).
 pub(crate) const TWEAK_PRF: u8 = 0;
@@ -62,7 +71,7 @@ impl Tweak {
     }
 }
 
-/// The 16 bytes that follow `P` in a hash input: `[lo:4 | hi:3 | t + 32 step:1 | zero:8]`,
+/// The 16 bytes that follow `pad32(P)` in a hash input: `[lo:4 | hi:3 | t + 32 step:1 | zero:8]`,
 /// the fields little endian.
 pub fn address(tw: &Tweak) -> [u8; ADDRESS_LEN] {
     let mut out = [0u8; ADDRESS_LEN];
@@ -75,12 +84,12 @@ pub fn address(tw: &Tweak) -> [u8; ADDRESS_LEN] {
 /// Permutations the leanVM hash spends on a hash input whose payload is
 /// `payload` bytes: one per 136-byte block, the last holding the padding.
 pub const fn blocks(payload: usize) -> usize {
-    keccak256::permutations(PUBLIC_PARAM_LEN + ADDRESS_LEN + payload)
+    keccak256::permutations(PADDED_LEN + ADDRESS_LEN + payload)
 }
 
-/// A hasher that has absorbed `P | A`.
+/// A hasher that has absorbed `pad32(P) | A`.
 pub fn hasher(pp: &PublicParam, tw: &Tweak) -> Hasher {
-    keccak256::prefixed_hasher(pp, &address(tw))
+    keccak256::prefixed_hasher(&pad32(pp), &address(tw))
 }
 
 /// `Th` over a byte payload.
@@ -88,42 +97,53 @@ pub fn th(pp: &PublicParam, tw: &Tweak, payload: &[u8]) -> Digest {
     keccak256::truncate(hasher(pp, tw).update(payload).finalize())
 }
 
-/// `Th` over a concatenation of digests: a Merkle node or a leaf.
+/// `Th` over a concatenation of cell-padded digests: a Merkle node or a leaf.
 pub(crate) fn th_digests(pp: &PublicParam, tw: &Tweak, values: &[Digest]) -> Digest {
-    th(pp, tw, values.as_flattened())
+    let mut h = hasher(pp, tw);
+    for value in values {
+        h.update(&pad32(value));
+    }
+    keccak256::truncate(h.finalize())
 }
 
-/// [`th_digests`] of many inputs at once, through the batched hash: the untruncated outputs, in order.
+/// `Th` over many equal-sized byte payloads at once, through the batched hash.
 #[cfg(feature = "std")]
-pub(crate) fn th_many<const K: usize>(
+pub(crate) fn th_bytes_many<const P: usize>(
     pp: &PublicParam,
-    inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
-) -> Vec<keccak256::Hash> {
-    let len = PUBLIC_PARAM_LEN + ADDRESS_LEN + K * N;
+    inputs: impl ExactSizeIterator<Item = (Tweak, [u8; P])>,
+) -> Vec<Digest> {
+    let pp32 = pad32(pp);
+    let len = PADDED_LEN + ADDRESS_LEN + P;
     let mut data = Vec::with_capacity(inputs.len() * len);
     for (tw, payload) in inputs {
-        data.extend_from_slice(pp);
+        data.extend_from_slice(&pp32);
         data.extend_from_slice(&address(&tw));
-        data.extend_from_slice(payload.as_flattened());
+        data.extend_from_slice(&payload);
     }
     let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / len];
     keccak256::hash_many(&data, len, out.as_flattened_mut());
-    out
+    out.iter().map(|h| keccak256::truncate(*h)).collect()
 }
 
-/// [`th_many`], truncated.
+/// `Th` over many equal-sized cell-padded digest arrays at once, through the batched hash.
 #[cfg(feature = "std")]
 pub(crate) fn th_digests_many<const K: usize>(
     pp: &PublicParam,
     inputs: impl ExactSizeIterator<Item = (Tweak, [Digest; K])>,
 ) -> Vec<Digest> {
-    th_many(pp, inputs).iter().map(|h| keccak256::truncate(*h)).collect()
-}
-
-/// Two secrets for one hash: the two halves of the untruncated hash of the seed.
-pub(crate) fn th_pair(pp: &PublicParam, tw: &Tweak, seed: &SchemeSeed) -> [Digest; 2] {
-    let output = hasher(pp, tw).update(seed.as_bytes()).finalize();
-    [output[..N].try_into().unwrap(), output[N..].try_into().unwrap()]
+    let pp32 = pad32(pp);
+    let len = PADDED_LEN + ADDRESS_LEN + K * PADDED_LEN;
+    let mut data = Vec::with_capacity(inputs.len() * len);
+    for (tw, payload) in inputs {
+        data.extend_from_slice(&pp32);
+        data.extend_from_slice(&address(&tw));
+        for digest in &payload {
+            data.extend_from_slice(&pad32(digest));
+        }
+    }
+    let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / len];
+    keccak256::hash_many(&data, len, out.as_flattened_mut());
+    out.iter().map(|h| keccak256::truncate(*h)).collect()
 }
 
 /// The seed the scheme derives every secret from, [`scheme_seed`] of a key's seed:

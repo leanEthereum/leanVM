@@ -67,23 +67,31 @@ fn ring_weight(r: &[E], r_prime: &[E], coefficients: &[E]) -> E {
     total
 }
 
-/// The 64 claims s\[i\] = z(i, point) become the one dense claim `sum_u W(u) qkeccak(u) = target`.
+/// Each 64-slice claim `s[i] = z(i, point)` becomes one dense claim `sum_u W(u) qkeccak(u) = target`, all sharing one
+/// linear map `Phi`.
 ///
-/// Draw Phi once they are fixed, then take the target `T = sum_i x^i Phi(s_i)` against the
-/// MLE-friendly weight `W(u) = Phi(eq(point, u))`. Returns the target and W as a closure.
+/// Draw Phi once they are fixed, then per claim take the target `T = sum_i x^i Phi(s_i)` against the MLE-friendly
+/// weight `W(u) = Phi(eq(point, u))`. Returns each target and W as a closure.
 ///
 /// One grind covers the map's challenges and the stacked opening's batching challenge, drawn next.
+#[allow(clippy::type_complexity)]
 pub fn ring_switch(
-    point: Vec<E>,
-    s: &[E],
+    claims: Vec<(Vec<E>, Vec<E>)>,
     transcript: &mut Transcript,
-) -> Result<(E, impl Fn(&[E]) -> E + use<>), VerifierError> {
+) -> Result<Vec<(E, Box<dyn Fn(&[E]) -> E>)>, VerifierError> {
     transcript.grind_check(BATCH_GRINDING_BITS)?;
     let challenges = transcript.samples(2 * RING_MAP_WIDTH);
     let (f, g) = challenges.split_at(RING_MAP_WIDTH);
     let coefficients = ring_coefficients(f, g);
-    let target = ring_target(s, f, g);
-    Ok((target, move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients)))
+    Ok(claims
+        .into_iter()
+        .map(|(point, s)| {
+            let target = ring_target(&s, f, g);
+            let coeffs = coefficients.clone();
+            let weight: Box<dyn Fn(&[E]) -> E> = Box::new(move |r_prime: &[E]| ring_weight(&point, r_prime, &coeffs));
+            (target, weight)
+        })
+        .collect())
 }
 
 #[cfg(test)]

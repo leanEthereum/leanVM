@@ -133,10 +133,15 @@ impl FlushBuilder {
         self.memory_pushing(GCol(count, 1), addr, count, vals);
     }
 
-    /// [`Self::memory_coords`] when the column `flag` is 1. The push's counter is `count·(1 + flag·(g + 1))`:
-    /// `g·count` at 1, and the pull's `count` at 0, so the pair cancels and touches no cell.
-    pub(crate) fn memory_coords_if(&mut self, flag: usize, addr: Coord, count: usize, vals: [Coord; 2]) {
-        let counter = Coord::Sum(vec![Col(count), Prod(flag, count, 1), Prod(flag, count, 0)]);
+    /// [`Self::memory_coords`] when `a + b` (in characteristic 2) is 1, for boolean columns `a, b` never both 1.
+    pub(crate) fn memory_coords_if_xor(&mut self, a: usize, b: usize, addr: Coord, count: usize, vals: [Coord; 2]) {
+        let counter = Coord::Sum(vec![
+            Col(count),
+            Prod(a, count, 1),
+            Prod(a, count, 0),
+            Prod(b, count, 1),
+            Prod(b, count, 0),
+        ]);
         self.memory_pushing(counter, addr, count, vals);
     }
 
@@ -843,20 +848,37 @@ struct KeccakTable;
 pub(crate) mod keccakt {
     use crate::keccak::ROW_CELLS;
     use primitives::hash::STATE_LANES;
+    use verifier::layout::KECCAK_OUTPUT_LANES;
 
     pub const PC: usize = 0;
     pub const FP: usize = 1;
     pub const O_M0: usize = 2; // the g-powers of the eight offset operands, as `KeccakOp` orders them
     pub const IN_ODD: usize = O_M0 + 8; // the layout read …
     pub const OUT_ODD: usize = IN_ODD + 1; // … and the layout written
-    pub const OUT_TWO: usize = OUT_ODD + 1; // whether output cell 1 is written …
-    pub const OUT_ALL: usize = OUT_TWO + 1; // … and cells 2..13
+    pub const OUT_TWO: usize = OUT_ODD + 1; // output mode flag 0 …
+    pub const OUT_ALL: usize = OUT_TWO + 1; // … and output mode flag 1
     pub const FREE: usize = OUT_ALL + 1; // the read limb that holds no lane
-    pub const V_IN: usize = FREE + 1; // the 25 input lanes, in lane order …
-    pub const V_OUT: usize = V_IN + STATE_LANES; // … and the 25 output lanes
-    pub const R0: usize = V_OUT + STATE_LANES; // one read count per cell, in flush order
+    pub const OUT_160: usize = FREE + 1; // 1 iff (out_two, out_all) = (0, 1) (160-bit digest)
+    pub const V_IN: usize = OUT_160 + 1; // the 25 input lanes, in lane order …
+    pub const V_OUT: usize = V_IN + STATE_LANES; // … the 25 output lanes and low 32 bits of lane 2
+    pub const V_OUT_2_LO32: usize = V_OUT + STATE_LANES;
+    pub const R0: usize = V_OUT + KECCAK_OUTPUT_LANES; // one read count per cell, in flush order
     pub const RBC: usize = R0 + ROW_CELLS;
     pub const N: usize = RBC + 1;
+}
+
+fn add_coord(base: Coord, extra: &[Coord]) -> Coord {
+    match base {
+        Coord::Sum(mut terms) => {
+            terms.extend_from_slice(extra);
+            Coord::Sum(terms)
+        }
+        other => {
+            let mut terms = vec![other];
+            terms.extend_from_slice(extra);
+            Coord::Sum(terms)
+        }
+    }
 }
 
 /// A cell limb holding lane `even` in the even layout and `odd` in the odd one, as `flag`
@@ -892,6 +914,18 @@ impl Table for KeccakTable {
         };
         &COUNTS
     }
+    fn n_constraints(&self) -> usize {
+        2
+    }
+    /// `out_160 = out_all * (1 + out_two)` and `out_160 * out_odd = 0`.
+    fn constraint(&self, pows: &[F128]) -> BusForm {
+        use keccakt::*;
+        let mut form = BusForm::new(N);
+        form.coeffs[OUT_160] = pows[0];
+        form.coeffs[OUT_ALL] = pows[0];
+        form.prods = vec![(OUT_TWO, OUT_ALL, pows[0]), (OUT_ODD, OUT_160, pows[1])];
+        form
+    }
     /// Zeros, but for the output lanes: a padding row, like the Keccak reduction's padding
     /// steps, permutes zeros, in the even layout.
     fn padding(&self) -> Vec<F64> {
@@ -901,6 +935,7 @@ impl Table for KeccakTable {
         for (lane, w) in out.into_iter().enumerate() {
             row[keccakt::V_OUT + lane] = F64(w);
         }
+        row[keccakt::V_OUT_2_LO32] = F64(out[2] & 0xffff_ffff);
         row
     }
     fn flushes(&self, f: &mut FlushBuilder) {
@@ -910,8 +945,8 @@ impl Table for KeccakTable {
         f.state_step(PC, FP);
         let operands: Vec<Coord> = (O_M0..=OUT_ALL).map(Col).collect();
         f.bytecode(PC, RBC, OP_KECCAK, &operands);
-        // Thirteen cells read, then up to thirteen written: output cell 0 always, cell 1 as `OUT_TWO` says, the
-        // rest as `OUT_ALL` says. A consecutive cell is a free ×g on the product's g-power.
+        // Thirteen cells read, then up to thirteen written: output cell 0 always, cell 1 when `out_two + out_160` is 1
+        // (truncated to `(out_2_lo32, 0)` when `out_160` is 1), and cells 2..13 when `out_all + out_160` is 1.
         let (even, odd) = (keccak_cell_lanes(false), keccak_cell_lanes(true));
         for (c, &(operand, step)) in KECCAK_CELLS.iter().enumerate() {
             let (s, values, flag, free) = if c < STATE_CELLS {
@@ -919,19 +954,24 @@ impl Table for KeccakTable {
             } else {
                 (c - STATE_CELLS, V_OUT, OUT_ODD, None)
             };
-            let lo = layout_limb(even[s].0, odd[s].0, values, flag, free);
-            let hi = layout_limb(even[s].1, odd[s].1, values, flag, free);
+            let mut lo = layout_limb(even[s].0, odd[s].0, values, flag, free);
+            let mut hi = layout_limb(even[s].1, odd[s].1, values, flag, free);
+            if c == STATE_CELLS + 1 {
+                lo = add_coord(lo, &[Prod(OUT_160, V_OUT + 2, 0), Prod(OUT_160, V_OUT_2_LO32, 0)]);
+                hi = add_coord(hi, &[Prod(OUT_160, V_OUT + 3, 0)]);
+            }
             let (addr, vals) = (Prod(FP, O_M0 + operand, step), [lo, hi]);
             match c.checked_sub(STATE_CELLS) {
                 None | Some(0) => f.memory_coords(addr, R0 + c, vals),
-                Some(1) => f.memory_coords_if(OUT_TWO, addr, R0 + c, vals),
-                Some(_) => f.memory_coords_if(OUT_ALL, addr, R0 + c, vals),
+                Some(1) => f.memory_coords_if_xor(OUT_TWO, OUT_160, addr, R0 + c, vals),
+                Some(_) => f.memory_coords_if_xor(OUT_ALL, OUT_160, addr, R0 + c, vals),
             }
         }
     }
     /// Every column but the input lanes, which are `q_keccak`'s and have no window here. The output lanes are the
     /// input permuted again, since a row writes only the output cells its bytecode requests.
     fn fill(&self, ctx: &FillCtx, out: &mut [ColumnOut]) {
+        use crate::cpu::OutCells;
         use crate::keccak::state_of_cells;
         use keccakt::*;
         let rows = &ctx.trace.keccak;
@@ -939,6 +979,7 @@ impl Table for KeccakTable {
         ctx.cols(out, rows, |r| {
             let k = KeccakOp::of(&ctx.prog[r.pc as usize]);
             let (two, all) = k.out_cells.flags();
+            let out_160 = matches!(k.out_cells, OutCells::Digest160);
             let (cell, high) = FREE_LIMB[usize::from(k.in_odd)];
             let free = ctx.mem.word(k.cell(r.fp, cell) as usize);
             let mut lanes = state_of_cells(k.in_odd, |c| ctx.mem.word(k.cell(r.fp, c) as usize));
@@ -949,7 +990,9 @@ impl Table for KeccakTable {
             v[O_M0..IN_ODD].copy_from_slice(&k.offsets.map(|o| ctx.g_at(o)));
             [v[IN_ODD], v[OUT_ODD], v[OUT_TWO], v[OUT_ALL]] = [k.in_odd, k.out_odd, two, all].map(flag);
             v[FREE] = F64(if high { free.c1 } else { free.c0 });
-            v[V_OUT..R0].copy_from_slice(&lanes.map(F64));
+            v[OUT_160] = flag(out_160);
+            v[V_OUT..V_OUT_2_LO32].copy_from_slice(&lanes.map(F64));
+            v[V_OUT_2_LO32] = F64(lanes[2] & 0xffff_ffff);
             v[R0..RBC].copy_from_slice(&r.r.map(|c| ctx.g_at(c)));
             v[RBC] = ctx.g_at(r.bytecode_read);
             v

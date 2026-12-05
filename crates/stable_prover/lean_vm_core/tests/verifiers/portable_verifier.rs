@@ -62,7 +62,7 @@ fn tampers_fail_their_check() {
     const SLICES: usize = 64;
     let keccak = fixture.summary.keccak_scalars.clone();
     let input_opening = round * (PACK_BITS + SLOT_BITS) + SLICES;
-    let output_opening = round * SLOT_BITS + 1;
+    let output_opening = round * SLOT_BITS + SLICES;
     let last_layer = keccak.end - input_opening - output_opening - nonce(2);
     // The WHIR opening ends the stream. Its final level, after its `k` rounds of four scalars and a nonce: the
     // `2^mu + k` coefficients of the folded lane, the query nonce, then the tail rounds. The level before ends on its

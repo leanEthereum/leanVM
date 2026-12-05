@@ -7,11 +7,11 @@
 //! The first claim weighs the bits of a word as the word itself does, so its 64 evaluations
 //! are only ever needed as the one they add up to: the committed polynomial at that point.
 
-use pcs::{RingSwitchOpen, StackClaim};
+use pcs::RingSwitchOpen;
 use primitives::bit_fold::BitFold;
 use primitives::field::{F64, F128, dot};
 use primitives::hash::STATE_LANES;
-use primitives::multilinear::{eq_table, mle_eval, product_sumcheck};
+use primitives::multilinear::{eq_table, product_sumcheck};
 use primitives::transcript::ProverState;
 use verifier::keccak::BITS;
 
@@ -28,15 +28,14 @@ pub struct Openings {
 }
 
 impl Openings {
-    /// The openings as claims on the committed states, placed at `offset` of the stack: the
-    /// inputs' ring-switched, the outputs' a point claim to add to the batch.
-    pub fn into_pcs_claims(self, offset: usize) -> (RingSwitchOpen, Option<StackClaim>) {
-        let ring = RingSwitchOpen {
-            offset,
-            points: vec![self.inputs],
-        };
-        let outputs = self.outputs.map(|low_point| StackClaim { offset, low_point });
-        (ring, outputs)
+    /// The openings as ring-switched claims on the committed states, placed at `offset` of the stack: inputs first,
+    /// then committed segment outputs if any.
+    pub fn into_pcs_claims(self, offset: usize) -> RingSwitchOpen {
+        let mut points = vec![self.inputs];
+        if let Some(outputs) = self.outputs {
+            points.push(outputs);
+        }
+        RingSwitchOpen { offset, points }
     }
 }
 
@@ -89,39 +88,47 @@ fn slices(shape: Shape, committed: &[F64], point: &[F128]) -> Vec<F128> {
     slots.concat()
 }
 
-/// The weight a word-level claim puts on each slot of the committed segment outputs, every
-/// segment's but the last: what [`slot_weights`] gives its bit 0.
-fn word_weights(shape: Shape, claim: &Claim) -> Vec<F128> {
-    slot_weights(shape, claim, 1, shape.segments() - 1)
-        .into_iter()
-        .step_by(64)
-        .collect()
-}
-
-/// Every slot of the committed block as a word, at an instance point, and the part of the
-/// word-level `claim` on the committed segment outputs among them. An opening is of the whole
-/// block, so the slots the claim puts no weight on are evaluated too: the spare ones past
-/// [`Shape::slots`] carry other columns (`lean_vm_core::cpu::keccak_value`), and the fold that follows must see them.
-pub fn output_words(shape: Shape, committed: &[F64], instance: &[F128], claim: &Claim) -> (Vec<F128>, F128) {
+/// Every slot of the committed block as 64 bit slices at an instance point, and the part of the first claim on the
+/// committed segment outputs among them. An opening is of the whole block, so the slots the claim puts no weight on
+/// are evaluated too: the spare ones past [`Shape::slots`] carry other columns (`lean_vm_core::cpu::keccak_value`),
+/// and the fold that follows must see them.
+pub fn output_slices(shape: Shape, committed: &[F64], instance: &[F128], claim: &Claim) -> (Vec<F128>, F128) {
     let n = shape.n();
-    let words = parallel::map_collect(1 << shape.slot_log(), |slot| {
-        mle_eval(&committed[slot * n..][..n], instance)
+    let eq = eq_table(instance);
+    let chunks = eq.len().div_ceil(64);
+    let folds: Vec<BitFold> = parallel::map_collect(chunks, |chunk| {
+        let weights: [F128; 64] = std::array::from_fn(|t| eq.get(64 * chunk + t).copied().unwrap_or(F128::ZERO));
+        BitFold::new(&weights)
     });
-    let value = dot(&words, &word_weights(shape, claim));
-    (words, value)
+    let slots: Vec<[F128; 64]> = parallel::map_collect(1 << shape.slot_log(), |slot| {
+        let words = &committed[slot * n..][..n];
+        let mut out = [F128::ZERO; 64];
+        for chunk in 0..chunks {
+            let mut rows: [u64; 64] = std::array::from_fn(|t| words.get(64 * chunk + t).map_or(0, |w| w.0));
+            transpose64(&mut rows);
+            for (out, row) in out.iter_mut().zip(rows) {
+                *out += folds[chunk].fold_row(&row.to_le_bytes());
+            }
+        }
+        out
+    });
+    let slices = slots.into_flattened();
+    let value = dot(&slices, &slot_weights(shape, claim, 1, shape.segments() - 1));
+    (slices, value)
 }
 
-/// Open the part of the first claim on the committed segment outputs, whose instance weights are `eq(instance, .)`
-/// and whose position weights are those of a word, from `words`, every slot at `instance`. Returns the opening's point.
+/// Open the part of the first claim on the committed segment outputs, whose instance weights are `eq(instance, .)`,
+/// from `slices`, every slot's 64 bit slices at `instance`. Returns the opening's point.
 pub fn open_outputs(
     ps: &mut ProverState,
     shape: Shape,
     instance: &[F128],
     claim: &Claim,
-    words: Vec<F128>,
+    slices: Vec<F128>,
 ) -> Vec<F128> {
-    let (word, _, slot) = product_sumcheck(ps, words, word_weights(shape, claim), 1, F128::ONE);
-    ps.add_scalar(word[0]);
+    let weights = slot_weights(shape, claim, 1, shape.segments() - 1);
+    let (slices, _, slot) = product_sumcheck(ps, slices, weights, 64, F128::ONE);
+    ps.add_scalars(&slices);
     [instance, &slot].concat()
 }
 

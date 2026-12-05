@@ -105,6 +105,7 @@ use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
 use protocol::{Claim, dot, first_claim};
 use verifier::keccak::LANE_BITS;
+use verifier::layout::KECCAK_OUTPUT_LANES;
 
 mod basis;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
@@ -133,17 +134,18 @@ pub mod witness;
 #[cfg(test)]
 mod tests;
 
-pub use open::{Opening, Openings, WordOpening};
+pub use open::{Opening, Openings};
 pub use witness::{Shape, Witness};
 
 /// A claim on the permutation's output, from outside the reduction: `lanes[l]` is lane `l` of
-/// the output state, as words over the instances, evaluated at `instance` (an instance index's
-/// low four variables first). Both must be bound to the transcript before [`Witness::prove`]
-/// runs, the point being a challenge drawn after the commitment.
+/// the output state (`0..25`), and `lanes[25]` is the low 32 bits of lane 2, as words over the
+/// instances, evaluated at `instance` (an instance index's low four variables first). Both must
+/// be bound to the transcript before [`Witness::prove`] runs, the point being a challenge drawn
+/// after the commitment.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutputClaim {
     pub instance: Vec<F128>,
-    pub lanes: [F128; STATE_LANES],
+    pub lanes: [F128; KECCAK_OUTPUT_LANES],
 }
 
 impl OutputClaim {
@@ -159,12 +161,13 @@ impl OutputClaim {
         let eq = eq_table(&instance);
         let lanes = parallel::fold_reduce(
             shape.n(),
-            || [F128Unreduced::ZERO; STATE_LANES],
+            || [F128Unreduced::ZERO; KECCAK_OUTPUT_LANES],
             |acc, i| {
                 let output = inputs.get(i).map_or(padding, |&x| permute(x));
                 for (acc, word) in acc.iter_mut().zip(output) {
                     *acc ^= eq[i].mul_base_unreduced(F64(word));
                 }
+                acc[STATE_LANES] ^= eq[i].mul_base_unreduced(F64(output[2] & 0xffff_ffff));
             },
             |mut a, b| {
                 for (a, b) in a.iter_mut().zip(b) {
@@ -187,7 +190,7 @@ fn first(shape: Shape, output: &OutputClaim, segment: Vec<F128>, r_lane: &[F128]
     let point = [&output.instance[4..], &segment[..]].concat();
     let mut claim = first_claim(shape, &output.instance[..4], point, r_lane);
     let last = eq_table(&segment)[shape.segments() - 1];
-    claim.value = last * dot(&eq_table(r_lane)[..STATE_LANES], &output.lanes);
+    claim.value = last * dot(&eq_table(r_lane)[..KECCAK_OUTPUT_LANES], &output.lanes);
     claim
 }
 

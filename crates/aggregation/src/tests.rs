@@ -1,4 +1,4 @@
-use super::cells::{count, pack_16_bytes};
+use super::cells::{count, pack_4_bytes, pack_16_bytes};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
@@ -142,14 +142,13 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (3, "d64fd6545844bf1e006dac9b3d09593712efa960823444e1323cf9b99ab4df77"),
+        (4, "ac64315ec48af8d5bc5231d6bd5f4e65d366886f60a806da4379b129ae1eae15"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
 
-/// The guest builds a leanXMSS address as its type's cell plus `lo`,
-/// `hi · 2^32` and `step · 2^61` in the low lane, which must be the native
-/// address's bytes.
+/// The guest builds the 16-byte leanXMSS address cell as `TW_* + lo + hi · 2^32 + step · 2^61`,
+/// which must match the native address.
 #[test]
 fn guest_addresses_are_the_native_ones() {
     let cell = |tw| pack_16_bytes(&lean_xmss::internals::address(&tw));
@@ -161,7 +160,7 @@ fn guest_addresses_are_the_native_ones() {
     ] {
         for (hi, lo, step) in [(0u32, 0u32, 0usize), (5, 0x1234_5678, 2), (32, u32::MAX, 0)] {
             let tw = lean_xmss::internals::tweak(tag, hi, lo).step(step);
-            let fields = F128::new(u64::from(lo) | u64::from(hi) << 32 | (step as u64) << 61, 0);
+            let fields = F128::new(u64::from(lo) | (u64::from(hi) << 32) | ((step as u64) << 61), 0);
             assert_eq!(cell(lean_xmss::internals::tweak(tag, 0, 0)) + fields, cell(tw));
         }
     }
@@ -206,16 +205,20 @@ fn forged_lean_sphincs_hints_are_rejected() {
     }
 }
 
-/// A leanXMSS signature's leaf index and codeword are bound in-circuit: a node whose
-/// hints change the index, dispatch a path window other than the index's, or
-/// dispatch a digit group other than the digest's fails the guest's run.
+/// A leanXMSS signature's leaf index, codeword and 160-bit padding bytes are bound in-circuit:
+/// a node whose hints change the index, dispatch a path window other than the index's,
+/// dispatch a digit group other than the digest's, or smuggle non-zero bits past bit 32 of
+/// a hinted 20-byte value's high cell fails the guest's run.
 #[test]
 fn forged_lean_xmss_hints_are_rejected() {
     let signers = get_signers::<StableProver>(1);
-    let forgeries: [Forgery; 3] = [
+    let forgeries: [Forgery; 6] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_index", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_windows", 0)[0] *= count(1)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_digits", 0)[0] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("randomizer", 0)[1] += F128::new(1 << 32, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("chain_starts", 0)[1] += F128::new(1 << 32, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("lx_path", 0)[1] += F128::new(0, 1)),
     ];
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], signers.clone(), vec![], &[]);
@@ -232,19 +235,21 @@ struct CraftedKey {
 }
 
 impl CraftedKey {
-    const PP: lean_xmss::internals::PublicParam = [0x51; 16];
+    const PP: lean_xmss::internals::PublicParam = [0x51; lean_xmss::internals::PUBLIC_PARAM_LEN];
 
     fn new(e: u32, folded: u32) -> Self {
         use lean_xmss::internals::*;
         let starts: [Digest; V] = std::array::from_fn(|i| [i as u8 + 1; N]);
         let ends: [Digest; V] = std::array::from_fn(|i| chain(&Self::PP, e, i, 0, CHAIN_LEN - 1, starts[i]));
-        let leaf = th(&Self::PP, &tweak(TWEAK_LEAF, 0, e), ends.as_flattened());
+        let padded_ends = ends.map(|d| pad32(&d));
+        let leaf = th(&Self::PP, &tweak(TWEAK_LEAF, 0, e), padded_ends.as_flattened());
         let path: [Digest; lean_xmss::LOG_LIFETIME] = std::array::from_fn(|level| [level as u8 + 0x80; N]);
         let node = |level: usize, j: usize, children: &[Digest; 2]| {
+            let padded = children.map(|d| pad32(&d));
             th(
                 &Self::PP,
                 &tweak(TWEAK_NODE, level as u32, j as u32),
-                children.as_flattened(),
+                padded.as_flattened(),
             )
         };
         let root = keccak256::path_fold(leaf, folded as usize, &path, |_| {}, node);
@@ -254,9 +259,19 @@ impl CraftedKey {
 
     /// The first randomizer, counting up from zero, under which the digits of the key's digest of [`message`] sum
     /// to `sum`, and those digits.
-    fn randomizer(&self, sum: usize) -> ([u8; 16], [u8; lean_xmss::internals::V]) {
+    fn randomizer(
+        &self,
+        sum: usize,
+    ) -> (
+        [u8; lean_xmss::internals::RANDOMIZER_LEN],
+        [u8; lean_xmss::internals::V],
+    ) {
         use lean_xmss::internals::*;
-        let trials = (0u128..).map(|c| c.to_le_bytes());
+        let trials = (0u64..).map(|c| {
+            let mut r = [0u8; RANDOMIZER_LEN];
+            r[..8].copy_from_slice(&c.to_le_bytes());
+            r
+        });
         let mut trials = trials.map(|r| (r, digits(&message_digest(&Self::PP, self.e, &r, &message()))));
         trials
             .find(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sum)
@@ -264,7 +279,11 @@ impl CraftedKey {
     }
 
     /// The signature at the key's leaf index with `randomizer`, each chain opened at its digit of `x`.
-    fn signature(&self, randomizer: &[u8; 16], x: &[u8; lean_xmss::internals::V]) -> LeanXmssSignature {
+    fn signature(
+        &self,
+        randomizer: &[u8; lean_xmss::internals::RANDOMIZER_LEN],
+        x: &[u8; lean_xmss::internals::V],
+    ) -> LeanXmssSignature {
         use lean_xmss::internals::*;
         let values: [Digest; V] =
             std::array::from_fn(|i| chain(&Self::PP, self.e, i, 0, x[i] as usize, self.starts[i]));
@@ -283,10 +302,10 @@ fn forge_opening(opening: &LeanXmssSignature, x: [u8; lean_xmss::internals::V]) 
     use lean_xmss::internals::{sig_chain_values, sig_randomizer};
     let (randomizer, values) = (*sig_randomizer(opening), *sig_chain_values(opening));
     Box::new(move |hints: &mut Hints| {
-        hints.entry_mut("randomizer", 0)[0] = pack_16_bytes(&randomizer);
+        *hints.entry_mut("randomizer", 0) = vec![pack_16_bytes(&randomizer[..16]), pack_4_bytes(&randomizer[16..])];
         *hints.entry_mut("lx_digits", 0) = digit_hints(&x, LX_DIGIT_GROUP).flatten().collect();
         for (i, value) in values.iter().enumerate() {
-            hints.entry_mut("chain_starts", i)[0] = pack_16_bytes(value);
+            *hints.entry_mut("chain_starts", i) = vec![pack_16_bytes(&value[..16]), pack_4_bytes(&value[16..])];
         }
     })
 }
@@ -935,7 +954,7 @@ fn a_child_walk_cannot_step_back() {
     table = HeapBuf(GEN ** 8)
     hint_witness(table[0:8], "claims")
     cover = HeapBuf(GEN ** 2)
-    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c)
+    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c, SP_CLAIM_CELLS)
     public = GEN ** 0
     assert public[1] == d0
     assert public[GEN] == d1

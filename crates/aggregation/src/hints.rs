@@ -1,6 +1,6 @@
 //! Hint streams and the raw signatures' witnesses.
 
-use super::cells::{count, exponent_bytes, pack_16_bytes};
+use super::cells::{count, exponent_bytes, pack_4_bytes, pack_16_bytes};
 use super::error::AggregateError;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
@@ -15,7 +15,7 @@ pub(super) const DIGIT_GROUP: usize = 3;
 /// The guest's `LX_DIGIT_GROUP`.
 pub(super) const LX_DIGIT_GROUP: usize = 4;
 /// The guest's `LX_WINDOW`: index bits a path dispatch covers.
-pub(super) const LX_WINDOW: usize = 8;
+pub(super) const LX_WINDOW: usize = 4;
 const _: () = assert!(
     lean_sphincs::internals::W * lean_sphincs::internals::V == 128 && lean_sphincs::internals::V % DIGIT_GROUP == 1
 );
@@ -132,12 +132,22 @@ pub(super) fn lean_xmss_hints(
     let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
     let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
     for sibling in sig_path(sig) {
-        hints.push(("lx_path", vec![pack_16_bytes(sibling)]));
+        hints.push((
+            "lx_path",
+            vec![pack_16_bytes(&sibling[0..16]), pack_4_bytes(&sibling[16..20])],
+        ));
     }
-    hints.push(("randomizer", vec![pack_16_bytes(sig_randomizer(sig))]));
+    let rho = sig_randomizer(sig);
+    hints.push((
+        "randomizer",
+        vec![pack_16_bytes(&rho[0..16]), pack_4_bytes(&rho[16..20])],
+    ));
     hints.push(("lx_digits", digit_hints(&codeword, LX_DIGIT_GROUP).flatten().collect()));
     for value in sig_chain_values(sig) {
-        hints.push(("chain_starts", vec![pack_16_bytes(value)]));
+        hints.push((
+            "chain_starts",
+            vec![pack_16_bytes(&value[0..16]), pack_4_bytes(&value[16..20])],
+        ));
     }
     Ok(hints)
 }

@@ -30,7 +30,7 @@ pub fn keccak_value(col: usize) -> Option<KeccakLane> {
         return Some(KeccakLane::Slot(slot));
     }
     let lane = col.checked_sub(GLOBAL_COLUMN_BASES[verifier::layout::OP_KECCAK] + tables::keccakt::V_OUT)?;
-    (lane < primitives::hash::STATE_LANES).then_some(KeccakLane::Output(lane))
+    (lane < verifier::layout::KECCAK_OUTPUT_LANES).then_some(KeccakLane::Output(lane))
 }
 // `q_keccak`'s slots as the verifier counts them: the committed states', then a spare one per riding column.
 const _: () = {

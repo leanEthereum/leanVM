@@ -51,8 +51,8 @@ fn main() {
         // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
         ps.add_scalars(&output.lanes);
         let openings = witness.prove(&mut ps, &committed, &output);
-        let (ring, outputs) = openings.into_pcs_claims(0);
-        pcs::open(&mut ps, commitment, committed, outputs.as_slice(), &ring);
+        let ring = openings.into_pcs_claims(0);
+        pcs::open(&mut ps, commitment, committed, &[], &ring);
         ps.into_proof()
     });
 
@@ -106,12 +106,13 @@ fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
     let eq = eq_table(&instance);
     let lanes = parallel::fold_reduce(
         shape.n(),
-        || [F128Unreduced::ZERO; STATE_LANES],
+        || [F128Unreduced::ZERO; verifier::layout::KECCAK_OUTPUT_LANES],
         |acc, i| {
             let output = inputs.get(i).map_or(padding, |&x| permute(x));
             for (acc, word) in acc.iter_mut().zip(output) {
                 *acc ^= eq[i].mul_base_unreduced(F64(word));
             }
+            acc[STATE_LANES] ^= eq[i].mul_base_unreduced(F64(output[2] & 0xffff_ffff));
         },
         |mut a, b| {
             for (a, b) in a.iter_mut().zip(b) {

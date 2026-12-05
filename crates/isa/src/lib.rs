@@ -119,12 +119,14 @@ pub enum Op {
 }
 
 /// How many of a `KECCAK`'s thirteen output cells it writes, from `out` on: the first, the first two (a
-/// 256-bit digest), or all thirteen (a state a later block reads). Two bytecode flags carry the choice, so the
-/// program fixes it, never the prover.
+/// 256-bit digest), the first two truncated to 160 bits (`(lane 0, lane 1)` and `(lane 2 & 0xffff_ffff, 0)`),
+/// or all thirteen (a state a later block reads). Two bytecode flags carry the choice, so the program fixes it,
+/// never the prover.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OutCells {
     One,
     Two,
+    Digest160,
     All,
 }
 
@@ -133,14 +135,20 @@ impl OutCells {
     pub const fn cells(self) -> usize {
         match self {
             Self::One => 1,
-            Self::Two => 2,
+            Self::Two | Self::Digest160 => 2,
             Self::All => STATE_CELLS,
         }
     }
 
-    /// The bytecode flags: whether output cell 1 is written, and whether cells `2..13` are.
+    /// The bytecode flags `(out_two, out_all)`: `(0, 0)` for `One`, `(1, 0)` for `Two`, `(0, 1)` for `Digest160`,
+    /// `(1, 1)` for `All`.
     pub const fn flags(self) -> (bool, bool) {
-        (!matches!(self, Self::One), matches!(self, Self::All))
+        match self {
+            Self::One => (false, false),
+            Self::Two => (true, false),
+            Self::Digest160 => (false, true),
+            Self::All => (true, true),
+        }
     }
 }
 

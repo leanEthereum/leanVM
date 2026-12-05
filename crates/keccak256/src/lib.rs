@@ -94,7 +94,8 @@ mod lanes;
 pub mod positions;
 
 pub use lanes::{
-    digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit, keccak_f_many, lanes,
+    digest_160_from, digest_halves_from, first_nonce, hash_many, hash_many_from_state, hash_many_from_state_uninit,
+    keccak_f_many, lanes,
 };
 
 #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
@@ -356,6 +357,26 @@ mod tests {
             for (value, got) in values.iter().zip(got) {
                 input[at..at + 16].copy_from_slice(&value.to_le_bytes());
                 assert_eq!(got.to_le_bytes()[..], hash(&input)[..16], "len {len}");
+            }
+        }
+    }
+
+    /// A 20-byte value XORed into a final state's zeroed bytes gives the first 20 bytes of the digest, batched and in
+    /// the remainder.
+    #[test]
+    fn digest_160_from_a_final_state_match_hashing() {
+        for (len, at) in [(84, 64), (68, 48), (164, 144)] {
+            let mut input = pattern(len);
+            input[at..at + 20].fill(0);
+            let template = final_state(&input);
+            let values: Vec<[u8; 20]> = (1..2 * MAX_WIDTH + 2)
+                .map(|i| core::array::from_fn(|j| ((i * 53 + j * 17) & 0xff) as u8))
+                .collect();
+            let mut got = vec![[0u8; 20]; values.len()];
+            digest_160_from(&template, at % RATE / 8, &values, &mut got);
+            for (value, got) in values.iter().zip(got) {
+                input[at..at + 20].copy_from_slice(value);
+                assert_eq!(got[..], hash(&input)[..20], "len {len}");
             }
         }
     }

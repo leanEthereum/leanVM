@@ -109,7 +109,11 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
             && match (0..=OP_KECCAK).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
                 Some(OP_KECCAK) => {
-                    slot(12) <= 1 && slot(13) <= 1 && matches!((slot(14), slot(15)), (0, 0) | (1, 0) | (1, 1))
+                    slot(12) <= 1
+                        && slot(13) <= 1
+                        && slot(14) <= 1
+                        && slot(15) <= 1
+                        && !(slot(14) == 0 && slot(15) == 1 && slot(13) != 0)
                 }
                 Some(_) => zero_from(7),
                 None => false,
