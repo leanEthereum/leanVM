@@ -54,7 +54,7 @@ noncomputable def ctab : List E :=
 
 /-- **The own buffers' honest words**, in allocation order. -/
 noncomputable def ownW : List (List E) :=
-  [S.H.poolW, vsStreamW c.proof.stream, S.rowsN.map eOfNat, vsDimsW S.logMem S.hs,
+  [S.H.poolW, vsStreamW (Coverage.childStream bytecode iv c), S.rowsN.map eOfNat, vsDimsW S.logMem S.hs,
     vsKbW S.logMem S.hs, S.rG.2.1, S.oodZ, [S.oodV], S.wb.1, S.H.chiW, S.H.slots,
     zvW S.kOut.point S.kc.2.1, S.kc.2.2, S.rchs, S.ctab]
 
@@ -175,7 +175,7 @@ theorem subOf_memL {rd : Reader} {L : Main.Layout} (hL : Main.MemL rd L) {q : �
   have hr := hL q' hq'
   intro k hk
   have := hr (off + k) (by omega)
-  rw [h1, ← ofK_gpow_mul_gen, loadHolds_mul_gen_pow]
+  rw [h1, ← ofK_addr_mul_gen_pow, loadHolds_mul_gen_pow]
   have e : q.2[k] = q'.2[off + k] := by
     have : q.2[k] = ((q'.2.drop off).take q.2.length)[k]'(by rw [← h3]; exact hk) := by
       congr 1
@@ -216,7 +216,8 @@ theorem expTabAll_win : (expTabAllWords.drop 236).take (2 ^ winTabBits) =
   simp only [List.getElem_take, List.getElem_drop, List.getElem_map, List.getElem_range]
   have hk : k < 2048 := by simpa [winTabBits] using h2
   rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD, ite_eq_left_of_eq_true _ _ (eq_true (by omega)),
-    expTabWord, ite_eq_right_of_eq_false _ _ (eq_false (by omega)), Nat.add_sub_cancel_left]
+    expTabWord, ite_eq_right_of_eq_false _ _ (eq_false (by omega)),
+    ite_eq_left_of_eq_true _ _ (eq_true (by omega)), Nat.add_sub_cancel_left]
 
 theorem expTabAll_W : expTabAllWords.take (236 + 2 ^ winTabBits) = Tables.expTableWordsW := by
   have hl : expTableWords.length = 236 := by simp [expTableWords, length_etWordsN]
@@ -224,13 +225,13 @@ theorem expTabAll_W : expTabAllWords.take (236 + 2 ^ winTabBits) = Tables.expTab
   intro k h1 h2
   simp only [List.getElem_take]
   have hk2 : k < 2284 := by simp [length_expTabAllWords, winTabBits] at h1; omega
-  rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD, ite_eq_left_of_eq_true _ _ (eq_true hk2),
-    expTabWord]
+  rw [← List.getD_eq_getElem _ 0, expTabAllWords_getD,
+    ite_eq_left_of_eq_true _ _ (eq_true (show k < 3052 by omega)), expTabWord]
   by_cases hk : k < 236
   · rw [ite_eq_left_of_eq_true _ _ (eq_true hk)]
     simp only [Tables.expTableWordsW]
     rw [List.getElem_append_left (by omega), List.getD_eq_getElem _ _ (by omega)]
-  · rw [ite_eq_right_of_eq_false _ _ (eq_false hk)]
+  · rw [ite_eq_right_of_eq_false _ _ (eq_false hk), ite_eq_left_of_eq_true _ _ (eq_true hk2)]
     simp only [Tables.expTableWordsW]
     rw [List.getElem_append_right (by omega)]
     simp [hl]
@@ -239,7 +240,7 @@ theorem expTabAll_W : expTabAllWords.take (236 + 2 ^ winTabBits) = Tables.expTab
 theorem subOf_exp {Lin : Main.Layout} {sqE : ℕ} (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) (off : ℕ)
     (ys : List E) (hl : off + ys.length ≤ 2284)
     (hy : ys = (expTabAllWords.drop off).take ys.length) : SubOf Lin (sqE + off, ys) :=
-  subOf_slice (hexp _ List.mem_cons_self) off ys (by rw [length_expTabAllWords]; exact hl) hy
+  subOf_slice (hexp _ List.mem_cons_self) off ys (by rw [length_expTabAllWords]; omega) hy
 
 theorem subOf_expTableWords {Lin : Main.Layout} {sqE : ℕ}
     (hexp : ∀ q ∈ vsExpLin sqE, q ∈ Lin) : SubOf Lin (sqE, expTableWords) := by
@@ -270,10 +271,10 @@ namespace ChildSegs
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- **The stream buffer's words**: the segments, then the padding. -/
-theorem stream_eq (hbl : bytecode.length = 2 ^ 23) : vsStreamW c.proof.stream =
+theorem stream_eq (hbl : bytecode.length = 2 ^ 23) : vsStreamW (Coverage.childStream bytecode iv c) =
     sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++ [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++
       S.xsT ++ S.xsK ++ [S.ringN] ++ S.xsW ++
-      List.replicate (Coverage.childStreamCap - c.proof.stream.length) 0 := by
+      List.replicate (Coverage.childStreamCap - (Coverage.childStream bytecode iv c).length) 0 := by
   rw [vsStreamW, S.hstream, S.ood_inv.1, (S.bus_inv hbl).1, S.ring_inv.1]
 
 theorem sizeWords_length : (sizeWords S.logMem S.rowsN S.rate).length = 8 := by
@@ -283,17 +284,17 @@ theorem sizeWords_length : (sizeWords S.logMem S.rowsN S.rate).length = 8 := by
 variable (b : ℕ)
 
 /-- A segment of the stream, at its offset in the stream buffer. -/
-theorem sub_stream {P X R : List E} (h : vsStreamW c.proof.stream = P ++ X ++ R) :
+theorem sub_stream {P X R : List E} (h : vsStreamW (Coverage.childStream bytecode iv c) = P ++ X ++ R) :
     SubOf (bufL b (vsSizes) S.ownW) (vb (bases b (vsSizes)) 1 + P.length, X) := by
   have hm := vs_own_mem S b (i := 1) (by norm_num)
-  rw [show S.ownW.getD 1 [] = vsStreamW c.proof.stream from rfl, h] at hm
+  rw [show S.ownW.getD 1 [] = vsStreamW (Coverage.childStream bytecode iv c) from rfl, h] at hm
   exact subOf_mid hm
 
 /-- The out-of-domain value and the bus grind's nonce, at `stream + 11`. -/
 theorem sub_omWords (hbl : bytecode.length = 2 ^ 23) :
     SubOf (bufL b (vsSizes) S.ownW) (vb (bases b (vsSizes)) 1 + 11, [S.oodV, S.busN]) := by
   have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++ [S.oodN])
-    (X := [S.oodV, S.busN]) (R := S.xsG ++ S.xsT ++ S.xsK ++ [S.ringN] ++ S.xsW ++ streamPad c.proof.stream)
+    (X := [S.oodV, S.busN]) (R := S.xsG ++ S.xsT ++ S.xsK ++ [S.ringN] ++ S.xsW ++ streamPad (Coverage.childStream bytecode iv c))
     (by rw [S.stream_eq hbl, streamPad]; simp)
   rwa [List.length_append, List.length_append, S.sizeWords_length] at h
 
@@ -301,7 +302,7 @@ theorem sub_omWords (hbl : bytecode.length = 2 ^ 23) :
 theorem sub_xsG (hbl : bytecode.length = 2 ^ 23) :
     SubOf (bufL b (vsSizes) S.ownW) (cG (bases b (vsSizes)), S.xsG) := by
   have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
-    [S.oodN, S.oodV] ++ [S.busN]) (X := S.xsG) (R := S.xsT ++ S.xsK ++ [S.ringN] ++ S.xsW ++ streamPad c.proof.stream)
+    [S.oodN, S.oodV] ++ [S.busN]) (X := S.xsG) (R := S.xsT ++ S.xsK ++ [S.ringN] ++ S.xsW ++ streamPad (Coverage.childStream bytecode iv c))
     (by rw [S.stream_eq hbl, streamPad]; simp)
   simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at h
   exact h
@@ -310,7 +311,7 @@ theorem sub_xsG (hbl : bytecode.length = 2 ^ 23) :
 theorem sub_xsT (hbl : bytecode.length = 2 ^ 23) :
     SubOf (bufL b (vsSizes) S.ownW) (S.cT (bases b (vsSizes)), S.xsT) := by
   have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
-    [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG) (X := S.xsT) (R := S.xsK ++ [S.ringN] ++ S.xsW ++ streamPad c.proof.stream)
+    [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG) (X := S.xsT) (R := S.xsK ++ [S.ringN] ++ S.xsW ++ streamPad (Coverage.childStream bytecode iv c))
     (by rw [S.stream_eq hbl, streamPad]; simp)
   simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at h
   rwa [show vb (bases b (vsSizes)) 1 + (8 + 2 + 2 + 1 + S.xsG.length) =
@@ -320,7 +321,7 @@ theorem sub_xsT (hbl : bytecode.length = 2 ^ 23) :
 theorem sub_xsK (hbl : bytecode.length = 2 ^ 23) :
     SubOf (bufL b (vsSizes) S.ownW) (S.cK (bases b (vsSizes)), S.xsK) := by
   have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
-    [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT) (X := S.xsK) (R := [S.ringN] ++ S.xsW ++ streamPad c.proof.stream)
+    [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT) (X := S.xsK) (R := [S.ringN] ++ S.xsW ++ streamPad (Coverage.childStream bytecode iv c))
     (by rw [S.stream_eq hbl, streamPad]; simp)
   simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at h
   rwa [show vb (bases b (vsSizes)) 1 + (8 + 2 + 2 + 1 + S.xsG.length + S.xsT.length) =
@@ -330,7 +331,7 @@ theorem sub_xsK (hbl : bytecode.length = 2 ^ 23) :
 theorem sub_xsW (hbl : bytecode.length = 2 ^ 23) :
     SubOf (bufL b (vsSizes) S.ownW) (S.cW (bases b (vsSizes)), S.xsW) := by
   have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
-    [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT ++ S.xsK ++ [S.ringN]) (X := S.xsW) (R := streamPad c.proof.stream)
+    [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT ++ S.xsK ++ [S.ringN]) (X := S.xsW) (R := streamPad (Coverage.childStream bytecode iv c))
     (by rw [S.stream_eq hbl, streamPad])
   simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at h
   rwa [show vb (bases b (vsSizes)) 1 + (8 + 2 + 2 + 1 + S.xsG.length + S.xsT.length +

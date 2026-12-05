@@ -102,12 +102,14 @@ noncomputable def vsPsR (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Pr
     List.replicate 2 (fun _ _ ↦ True) ++ [Pos] ++
     [fun _ t ↦ ∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t]
 
-theorem vsPsR_imp (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) (rd : Reader) :
-    List.Forall₂ (fun P P' => ∀ t, P t → P' t) ((vsPsR W Pcp Pvt Pos).map (· rd)) (vsPs W) := by
+/-- The predicates of the memory give `vsPs`', `open_stacked`'s when `Pos` gives its callees within their bounds. -/
+theorem vsPsR_imp (W : VsWordsOs fs) (Pcp Pvt Pos : Reader → Tree → Prop) (rd : Reader) {μ : ℕ}
+    (hPos : ∀ t, Pos rd t → OsWithin fs W.Bnd (μ - Whir.minOpenLog) t) :
+    List.Forall₂ (fun P P' => ∀ t, P t → P' t) ((vsPsR W Pcp Pvt Pos).map (· rd)) (vsPs W μ) := by
   simp only [vsPsR, vsPs, List.replicate_succ, List.replicate_zero, List.cons_append, List.nil_append,
     List.map_cons, List.map_nil, List.forall₂_cons, List.Forall₂.nil, and_true]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    first | exact fun _ _ => trivial | exact fun _ h => h.1 | exact fun _ h => h
+    first | exact fun _ _ => trivial | exact hPos | exact fun _ h => h.1 | exact fun _ h => h
 
 /-- The certification's, the tables' and the opening's entries, by id. -/
 def VsKidQ (Pcp Pvt Pos : Reader → Tree → Prop) (rd : Reader) (t : Tree) : Prop :=

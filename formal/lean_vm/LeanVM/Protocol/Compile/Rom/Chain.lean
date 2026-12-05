@@ -131,7 +131,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i x xs hst hg
+    · rename_i x rest hst hg
       obtain ⟨sp, hsp, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hs hsp
       obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf (k x) _ h hout₁
@@ -150,7 +150,7 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i n xs hst hg
+    · rename_i n rest hst hg
       obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
       split_ifs at h with hp
       have hr' := hr
@@ -170,26 +170,28 @@ theorem replay_chain (hf : ¬ Fail σ ℓ) {α : Type} :
       subst hy
       exact ⟨j₂, hj₂, le_rfl, hfirst₂⟩
     · simp at h
-  | .commit height width k, s, _, _, i, h, hs => by
+  | .commit height width row k, s, _, _, i, h, hs => by
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i x0 x1 xs hst hg
-      obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨i₀, hi₀, hout₀, hc₀⟩ := absorb_chain hf hs hsp0
-      obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hout₀ hsp1
-      obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf k _ h hout₁
-      rw [hsp0]
-      simp only [hsp1]
-      exact ⟨i', by omega, hout', hc₀.append (hc₁.append hc' hi₁ hi') hi₀ (by omega)⟩
+    · split at h
+      · obtain ⟨sp0, hsp0, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨sp1, hsp1, h⟩ := Option.bind_eq_some_iff.mp h
+        obtain ⟨i₀, hi₀, hout₀, hc₀⟩ := absorb_chain hf hs hsp0
+        obtain ⟨i₁, hi₁, hout₁, hc₁⟩ := absorb_chain hf hout₀ hsp1
+        obtain ⟨i', hi', hout', hc'⟩ := replay_chain hf k _ h hout₁
+        rw [hsp0]
+        simp only [hsp1]
+        exact ⟨i', by omega, hout', hc₀.append (hc₁.append hc' hi₁ hi') hi₀ (by omega)⟩
+      · simp at h
     · simp at h
   | .query idx _ k, s, _, _, i, h, hs => by
     simp only [replayU] at h
     simp only [replayIn]
     split at h
-    · rename_i r phase rest hr ho
-      exact replay_chain hf _ _ h hs
+    · split at h
+      · exact replay_chain hf _ _ h hs
+      · simp at h
     · simp at h
 
 end

@@ -106,8 +106,8 @@ apart. `NONE = 2^20 - 1` is no row. Values packed in `c`: `pk2 a b = a + b * 2^2
   `0` (`hv` 0, 1) or `1` (`hv = 2`); `J` below its upper bound plus one: `F[r2] = (J, hi + 1)` (`hv = 0`), or the
   same bases, a lower offset, `hi`'s exponent by `F[r2]`, `J`'s by `F[r4]` unless `J = hi` (`hasExp`). A witness of
   the cell `c`: those of `Q` (and `Q + S`, `hv = 2`) next. `hv = 3`: a run extended by the point after it (below).
-* 18 `perm`: nothing. A witness of the cell `c`: residual `r2`, on the path, is `subP` of `c` among cells (`permJ`),
-  a witness of each next. `lv` 1 to 5: a run's witness, derived, split, merged or rebased (sub-kinds below).
+* 18 `perm`: nothing. A witness of the cell `c`: residual `r2`, on the path under the item's guard `Y` (`pathY`), is
+  `subP` of `c` among cells (`permJ`), a witness of each next. `lv` 1 to 5: a run's witness, derived, split, merged or rebased (sub-kinds below).
 * 27 `pts`: nothing. In place of a `cov`: the run `(c, r3, J, X)`, constant bounds, then a witness of each of its
   cells in order (`ptsEx`, `ptsNext`); in place of a `qcov`: the pointer run `(c, r3, J, X)`, constant bounds, then
   each cell's pointer fact (kind 12, `Z` offsets, `ptsPEx`, `ptsPNext`). `lv = 1`: an empty run (below).
@@ -2235,7 +2235,7 @@ run extended by the points before it (kind 31), their witnesses next, or a cell 
 def witAt (g : G) (fs : List Fr) (x cw : ℕ) (nx : Ex) : Option Ex :=
   kif (witOne g fs x cw) (some nx)
     (kif (Nat.beq (fld x 25 18446744073709551616) cw)
-      (kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathG g fs) x).map fun l => cellsEx l nx)
+      (kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathY g fs x) x).map fun l => cellsEx l nx)
         (kif (Nat.beq (Nat.mod x 32) 30)
           (kif (Nat.beq (fld x 301 16) 1) (some nx)
             (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx)))

@@ -89,19 +89,19 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
     cases hhc : Cf.hc
     case true =>
       -- a heap contract: its preconditions at the parameters' words
-      rw [preAt_ownH hCt hhc] at hH0
-      obtain ⟨hw, hpreH⟩ := hH0
+      obtain ⟨⟨hw, hpreH⟩, hSem0⟩ := (preAt_ownH hCt hhc).mp hH0
       refine coreAt_of (by rw [CFun.xc, hhc]; intro o ho; cases ho) ⟨atF_mono (s := s) (Mem.le_refl _) rfl
         (atF_entry henv ⟨fun o ho ↦ hw o (hok.fsig ▸ ho), fun o hso ↦ by rw [hok.fsig, hself] at hso; cases hso⟩),
         fun o ho ↦ hw o (hok.fsig ▸ ho), fun σ hσ ↦ ?_⟩
       obtain ⟨es, vs, -, hwk, -⟩ := hσ.path
       refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, hok.spec.zero, by simpa using hwk, hwk,
-        by simpa using hσ.holds _ _ hwk, by simp, fun y hy ↦ ?_⟩
+        by simpa using hσ.holds _ _ hwk, by simp, fun y hy ↦ ?_,
+        semPre_own rfl hσ.sem (wsAt_eq (by simp) (hws0 hσ)) hSem0⟩
       simp only [WrittenC, ownG_zero (hghost hhc), List.append_nil] at hy
       rcases hy with hy | ⟨e, he, -⟩
       · exact hpreH y (by rw [wsAt_eq (by simp [hnp]) (hws0 hσ)]; exact hy)
       · cases he
-    rw [preAt_own hCt hhc] at hH0
+    obtain ⟨hH0, hSem0⟩ := (preAt_own hCt hhc).mp hH0
     have hsig := SigOkP.of_ok (hsigM hhc)
     have hpreP := hsig.preP
     have hprePR := hsig.prePR
@@ -128,7 +128,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
     obtain ⟨es, vs, -, hwk, -⟩ := hσ.path
     refine ⟨Cf.fn.body, [], es, vs, img.read, rfl, hok.spec.zero, by simpa using hwk, hwk,
       by simpa using hσ.holds _ _ hwk, by simp,
-      fun y hy ↦ ?_⟩
+      fun y hy ↦ ?_, semPre_own rfl hσ.sem (wsAt_eq (by simp) (hws0 hσ)) hSem0⟩
     have hSE : ∀ {m : Mode.Mono}, monoS K.F.sig np false m = true →
         SlotEq s (Cf.fn.params.map σ ++ ownG Cf.H.sig σ) m.bs :=
       fun hm ↦ slotEq_of hκ hs.agree hs.fp (hws0' hσ) hm
@@ -151,7 +151,12 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
       · obtain ⟨r, hr, hrc⟩ := List.any_eq_true.mp h
         rw [Bool.and_eq_true] at hrc
         exact ptIn_slot hrc.2 (hSE hrc.1) (hH0.r r (List.mem_cons_of_mem _ hr))
-    · rcases Bool.or_eq_true_iff.mp (hpreR r hr) with hany | hpt
+    · rcases Bool.or_eq_true_iff.mp (hpreR r hr) with hpreR' | hxp
+      swap
+      · -- a run its semantic contract gives (`xpre`)
+        exact semPre_own rfl hσ.sem (wsAt_eq (by simp) (hws0 hσ)) hSem0 y
+          (hσ.sem.xpre r (List.contains_iff_mem.mp hxp) y hx)
+      rcases Bool.or_eq_true_iff.mp hpreR' with hany | hpt
       swap
       · -- a one-point run at a precondition, over own parameter words
         obtain ⟨m, hm, hmq⟩ := List.any_eq_true.mp hpt
@@ -252,11 +257,13 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
       intro hOi s1 e1 hm
       have main : ∀ a o c, K.code[i] = .deref a o c .cell → HeapRd s1 (.deref a o c .cell) := by
         intro a o c hci
-        obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ0 hσ0
+        obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW, hSm⟩ := hheap σ0 hσ0
         by_cases hj : jtd Cf.X a o c = true
         · have hsm := hok.small i hi
           rw [hci] at hsm
-          exact core_jtd hκ hok.spec hok.jtd (.inr hok.calls) (by rw [List.getElem?_eq_getElem hi, hci]) hj hsm.1 henvK hm hσ0
+          exact core_jtd hκ hok.spec hok.jtd
+            (fun _ _ _ _ _ hc _ _ _ hs he ↦
+              (jumpCallOk_dsp (List.all_eq_true.mp hok.calls _ (List.mem_of_getElem? hc)) hs he).2.2.1) (by rw [List.getElem?_eq_getElem hi, hci]) hj hsm.1 henvK hm hσ0
             hpos hb hwp
         have hsm := hok.small i hi
         rw [hci] at hsm
@@ -287,7 +294,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         (by rw [hpc', hpc]; omega) (coreAt_of (by rw [hfp']; exact hxw) ⟨atF_mono (s := s') (Mem.le_refl _) rfl hat',
           fun o ho ↦ by rw [hfp']; exact written_mono hle (hentw o ho), fun σ hσ ↦ ?_⟩))
       rw [hfp'] at hσ
-      obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ hσ
+      obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW, hSm⟩ := hheap σ hσ
       by_cases hj : ∃ oc od of, K.code[i]? = some (.jump oc od of)
       · -- a jump not taken
         obtain ⟨oc, od, of, hci⟩ := hj
@@ -296,13 +303,15 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         obtain ⟨pos', hpos', evs, es', rfl, hwp', hevs, hWr⟩ := core_jfall hκ hok.spec hci (hsm oc od of hci).1 e1'
           hs hm (hc0 oc od of hci) hσ hpos hb hwp (hrwOf σ pre _ vs rd hb hh0 (hσ.res hxw) (hrd ▸ hσ.gw.ok) hM0) hW
         exact ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
-          by rw [List.append_assoc]; exact hh0, evM_app hM0 hevs, fun y hy ↦ (hWr y hy).mono hle'⟩
+          by rw [List.append_assoc]; exact hh0, evM_app hM0 (evM_of_quiet hevs), fun y hy ↦ (hWr y hy).mono hle',
+          fun y hy ↦ (hSm y (semW_quiet hevs hy)).mono hle⟩
       have hnj : ∀ oc od of, K.code[i]? ≠ some (.jump oc od of) := fun oc od of h ↦ hj ⟨oc, od, of, h⟩
       obtain ⟨pos', hpos', as, hpairs, hfallP⟩ := pair_fallC (sigOf := Cf.sigOf) (rd := rd)
         (ws0 := Cf.fn.params.map σ) hok.spec hpos hnj
       obtain ⟨evs, es', rfl, hwp', hevs, hWr⟩ := hfallP hwp (hrwOf σ pre _ vs rd hb hh0 (hσ.res hxw) (hrd ▸ hσ.gw.ok) hM0)
       refine ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
-        by rw [List.append_assoc]; exact hh0, evM_app hM0 hevs, fun y hy ↦ ?_⟩
+        by rw [List.append_assoc]; exact hh0, evM_app hM0 (evM_of_quiet hevs), fun y hy ↦ ?_,
+        fun y hy ↦ (hSm y (semW_quiet hevs hy)).mono hle⟩
       exact fall_wrk hκ hi (hok.small i hi) hσ hb hW hpairs (hhd i) hs hm hle' hfp' hf' e1 hstw (hWr y hy)
     · -- a jump taken
       intro s1 s' e1 hm hmo e' hf' hle' hjo hjt hcn
@@ -341,7 +350,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           refine ⟨rfl, ?_⟩
           have := rd_get hκ hm.fine sod (by rw [hm.fp]; exact hσ0.jc.pcw od _ hif.2) h0
           exact gpow_inj (by omega) (by omega) (pow_of_ofK this)
-        obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ0 hσ0
+        obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW, hSm⟩ := hheap σ0 hσ0
         rcases core_jtaken hκ hok.spec hlenX hci hcj hsf hdn soc sod e1' hs hm hv hv0 h0 hpcs' hσ0 hpos hb hwp
           (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0) hW with ⟨hif, -⟩ | ⟨-, o, pos0, hpco, hio, hpos0, -⟩
         · -- `main`'s halt, in its frame `0`
@@ -361,7 +370,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             (coreAt_of (by rw [hfp', hm.fp]; exact hxw) ⟨atF_mono (s := s') (Mem.le_refl _) rfl hat',
               fun o ho ↦ by rw [hfp', hm.fp]; exact written_mono hle (hentw o ho), fun σ hσ ↦ ?_⟩))
           rw [hfp', hm.fp] at hσ
-          obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ hσ
+          obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW, hSm⟩ := hheap σ hσ
           rcases core_jtaken hκ hok.spec hlenX hci hcj hsf hdn soc sod e1' hs hm hv hv0 h0 hpcs' hσ hpos hb
             hwp (hrwOf σ pre es vs rd hb hh0 (hσ.res hxw) (hrd ▸ hσ.gw.ok) hM0) hW with ⟨hif, -⟩ |
               ⟨-, o', pos', hpco', -, hpos', evs, es', rfl, hwp', hevs, hWr⟩
@@ -372,7 +381,8 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           have ho' : o' = t := by omega
           subst ho'
           exact ⟨pos', pre ++ evs, es', vs, rd, hrd, hpos', by rw [List.append_assoc]; exact hb, hwp',
-            by rw [List.append_assoc]; exact hh0, evM_app hM0 hevs, fun y hy ↦ (hWr y hy).mono hle'⟩
+            by rw [List.append_assoc]; exact hh0, evM_app hM0 (evM_of_quiet hevs), fun y hy ↦ (hWr y hy).mono hle',
+            fun y hy ↦ (hSm y (semW_quiet hevs hy)).mono hle⟩
         | ret _ _ hr =>
           obtain ⟨c, hc⟩ := hr
           rw [hci, Option.some.injEq, OffsetInstruction.jump.injEq] at hc
@@ -403,11 +413,11 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         | call G t hnr => exact absurd hrj hnr
         | ret hregs hretw _ =>
           refine k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (.ret oc hci (by omega) h0 h1 ?_)
-          obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ0 hσ0
+          obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW, hSm⟩ := hheap σ0 hσ0
           obtain ⟨as, hpairs, hevR, hpr⟩ := pair_retC hok.spec hpos hci hz hfw hpc0 hself1 hwp
             (hrwOf σ0 pre es vs rd hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) hM0)
           obtain ⟨-, -, hposts, hpostRs, hretM, hpostM, hptrs, hqs, hretV, hretE, hpostN⟩ :=
-            heapK_sound hok.heap hok.pows hbody hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) (evM_app hM0 hevR)
+            heapK_sound hok.heap hok.pows hbody hb hh0 (hσ0.res hxw) (hrd ▸ hσ0.gw.ok) (evM_app hM0 (evM_of_quiet hevR))
           rw [hhd i] at hpairs
           have W1 : ∀ x, WrittenC Cf.sigOf Cf.H rd σ0 (Cf.fn.params.map σ0) (pre ++ es) x → WrK s1.mem x := by
             intro x hx
@@ -418,6 +428,10 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           have W1' : ∀ x, WrF Cf rd σ0 (pre ++ es) x → WrK s1.mem x := fun x hx ↦
             hx.elim (W1 x) fun ⟨hn, hf⟩ ↦ faw_wrk hok hi hci hAtF hm.le hm.fine hσ0.toHonB hb hn hf
           have hvl : vs.length = retN Cf.fn.body := retIs_len hrN hb
+          -- what the semantic contracts give, written
+          have WS : ∀ x, WrittenS Cf.sigOf Cf.H σ0 (Cf.fn.params.map σ0) (pre ++ es) x ∨
+              SemW Cf rd σ0 (pre ++ es) x → WrK s1.mem x := fun x hx ↦
+            hx.elim (fun h ↦ W1 x h.writtenC) fun h ↦ (hSm x (semW_quiet hevR h)).mono hm.le
           have hxw1 : Cf.hc = false → ExpW img (expCells K.F.sig) s1.fp := fun hc ↦ by
             rw [hm.fp, ← hok.fsig, ← CFun.xc_of hc]; exact hxw
           have hws : ∀ b < np + retN Cf.fn.body, Rd img s1.fp (2 + b) =
@@ -450,10 +464,19 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               SlotGet (Mode.stOf s1.mem s1.fp) (Cf.fn.params.map σ0 ++ vs.map σ0) m.bs :=
             fun hm' ↦ slotGet_ret (s := Mode.stOf s1.mem s1.fp) hκ hm.fine.agree hm.fine.fp hws hw1
               (fun o ho ↦ hretw o (hok.fsig ▸ ho)) hm'
+          -- the own semantic contract's return set
+          have hSemP : SemPost img (Cf.sm Cf.fn.id) s1.mem s1.fp := fun S hS y hy ↦ by
+            rw [(hσ0.sem.own S hS).1, (hσ0.sem.own S hS).2 _ _ hb, hvl, wsAt_eq (by simp [hvl, hnp]) hws] at hy
+            have := hσ0.sem.ret (pre ++ es) vs S hb hS y hy
+            rw [← hrd] at this
+            rcases this with h | h | ⟨hn, hf⟩
+            · exact WS y (.inl h)
+            · exact WS y (.inr h)
+            · exact faw_wrk hok hi hci hAtF hm.le hm.fine hσ0.toHonB hb hn hf
           cases hhc : Cf.hc
           case true =>
             -- a heap contract: its guarantees and returned words at its slots' words
-            rw [postAt_ownH hCt hhc]
+            refine (postAt_ownH hCt hhc).mpr ⟨?_, hSemP⟩
             have hwsA : wsAt img s1.fp (Cf.fn.params.length + retN Cf.fn.body) =
                 Cf.fn.params.map σ0 ++ vs.map σ0 := wsAt_eq (by simp [hvl]) hws
             have hwsP : wsAt img s1.fp Cf.fn.params.length = Cf.fn.params.map σ0 :=
@@ -468,7 +491,15 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 · rw [← hrd] at hp; exact W1' _ (hqs _ hp)
             · rw [hwsP, hwsA, List.drop_left' (by simp)]
               exact ⟨hretM, hrd ▸ hretV, hretE⟩
-          rw [postAt_own hCt hhc]
+          refine (postAt_own hCt hhc).mpr ⟨?_, hSemP⟩
+          -- the heap signature's runs, and the semantic contract's (`xpost`)
+          have hpostRs' : ∀ q ∈ Cf.H.sig.postR ++ Cf.xpost, ∀ x,
+              q.Set (slotW (Cf.fn.params.map σ0 ++ vs.map σ0)) x → WrK s1.mem x := fun q hq x hx ↦ by
+            rcases List.mem_append.mp hq with hq | hq
+            · exact W1' x (hpostRs q hq x hx)
+            · have := hσ0.sem.xpost (pre ++ es) vs hb q hq x hx
+              rw [← hrd] at this
+              exact WS x this
           have hsig := SigOkP.of_ok (hsigM hhc)
           have hpostL := List.isEmpty_iff.mp hsig.postL
           have hpostP := hsig.postP
@@ -566,7 +597,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 · rename_i q' hq'
                   obtain rfl := of_decide_eq_true hrq
                   obtain ⟨hl, hh⟩ := rngX_rep_exp hws (hxw1 hhc) (fun k hk ↦ by rw [hm.fp]; exact hσ0.par k hk) (hσ0.res hxw) hq' hlo hhi
-                  exact slot_rwX hq' (hSG hmR) hl hh fun x hx ↦ W1' x (hpostRs q' hq x hx)
+                  exact slot_rwX hq' (hSG hmR) hl hh fun x hx ↦ hpostRs' q' hq x hx
                 · cases hrq
               rcases Bool.or_eq_true_iff.mp h with h | h
               swap
@@ -587,7 +618,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 split at hrq
                 · rename_i q' hq'
                   obtain rfl := of_decide_eq_true hrq
-                  exact slot_rw hq' (hSG hmR) fun x hx ↦ W1' x (hpostRs q' hq x hx)
+                  exact slot_rw hq' (hSG hmR) fun x hx ↦ hpostRs' q' hq x hx
                 · cases hrq
               · split at h
                 · rename_i c l hmc hl
@@ -686,7 +717,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           · rw [hpostL] at hr; cases hr
           · rw [hpostLP] at hq; cases hq
       · -- a call
-        obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW⟩ := hheap σ0 hσ0
+        obtain ⟨pos, pre, es, vs, rd, hrd, hpos, hb, hwp, hh0, hM0, hW, hSm⟩ := hheap σ0 hσ0
         have hcall := List.all_eq_true.mp hok.calls _ (List.getElem_mem hi)
         rw [hcode] at hcall
         -- the call's pairing (a `call`, a `callIf` entered, or a `dispatch`), its callee the same for
@@ -702,7 +733,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
                 es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧ walk σ pos' = .ret es' vs ∧
                 (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-                (∀ e ∈ evs, EvM Cf.sigOf rd σ e) ∧ ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
+                (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) (pre ++ evs) x →
                   WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre x ∨
                   ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧
             s'.pc = t ∧ ¬ (Cf.frame.entry ≤ t ∧ t < Cf.frame.entry + Cf.frame.len) ∧ t < 2 ^ 30 ∧
@@ -728,7 +759,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               rw [hloc] at hcond
               have hσc : σ c ≠ 0 := fun h0 ↦ hv0 (by rw [rd_get hκ hm.fine soc (by rw [hm.fp]; exact hcond) hv, h0])
               refine ⟨evs ++ [Ev.inK c], cs, es', by simp [hσc], hwp2, hcs, fun a ha ↦ by simp [hasin a ha],
-                evM_app hevM (evM_inK_cons evM_nil), fun x hx ↦ ?_⟩
+                quiet_app hevM (quiet_inK_cons quiet_nil), fun x hx ↦ ?_⟩
               rcases hW' x (writtenC_noAtom (e := Ev.inK c) (pre := pre ++ evs) (fun a h ↦ by cases h)
                   (fun f a r h ↦ by cases h) (by simpa [List.append_assoc] using hx)) with h | ⟨a, ha, hfa, hma, hwa⟩
               · exact Or.inl h
@@ -824,6 +855,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
         obtain ⟨evs, cs, es', heq, hwp', hcs, hasin, hevM, hW', hreq, kfp, hfpE, hwsE, hk0, hk1⟩ :=
           hsplit hσ0 hrd hb hwp hh0 hM0
         have hcallE : Ev.call f args rets ∈ pre ++ es := by rw [heq]; simp
+        have hne : f ≠ Cf.fn.id := callChkM_ne (callsB_chk (callsB_of' hok.heap) (body_callS hbody hb hcallE))
         obtain ⟨hpwR, hpwPR⟩ := callsB_spec (callsB_of hok.heap hbody hb hcallE) (body_callS hbody hb hcallE)
         have htop : Cf.fn.body.all topOk = true := (Bool.and_eq_true_iff.mp hbody).2
         have hexp : ∀ j, idxPowC Cf args j = true →
@@ -875,7 +907,20 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           rw [hok.xentry, ht'r, show K.F.entry + t' - K.F.entry = t' by omega] at hoo
           subst hoo
           have hsigK : K.E.sigs.get s'.pc = some G := by rw [← hok.fsigs, hpe]; exact hG
-          have hCtt : Ct s'.pc = hcAt img Cf G f := ct_callee hCt hsigK (by rw [hpe]; exact hentf)
+          have hCtt : Ct s'.pc = semCt img K.E G (Cf.sm f) (hcAt img Cf G f) :=
+            ct_callee hCt hsigK (by rw [hpe]; exact hentf)
+          -- the callee's semantic contract's entry set, written before the call
+          have hSemCall : SemPre img (Cf.sm f) s'.mem s'.fp := fun S hS y hy ↦ by
+            obtain ⟨hnp', -, hpre⟩ := hσ0.sem.call t f hentf hne (pre ++ evs) args rets (cs.map Ev.atom ++ es') vs S
+              (by rw [List.append_assoc, ← heq]; exact hb) hS
+            have hwsA : wsAt img s'.fp args.length = args.map σ0 := by
+              rw [wsAt_take hwsE (by omega) (by simp), List.map_append, List.take_left' (by simp)]
+            rw [hnp', hwsA] at hy
+            have := hpre y hy
+            rw [← hrd] at this
+            rcases this with h | h
+            · exact (hWs1 y h.writtenC).mono hle'
+            · exact ((hSm y (semW_quiet hevM h)).mono hm.le).mono hle'
           cases hl : Cf.hcs.lookup f
           case some p =>
             -- a callee whose contract is its heap signature's: no translation
@@ -883,7 +928,8 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               simp only [callOkC, hl, Bool.and_eq_true, decide_eq_true_eq] at hfit
               exact hfit.1.1
             subst hp
-            have hCs : Ct s'.pc = some (heapCtr img (Cf.sigOf f) G args.length rets.length) := by
+            have hCs : Ct s'.pc = semCt img K.E G (Cf.sm f)
+                (some (heapCtr img (Cf.sigOf f) G args.length rets.length)) := by
               rw [hCtt]; simp [hcAt, hl]
             refine k s1 s' (he1 s1 e1) hm hmo e' hf' hle' (.call fun hTE ↦ ⟨G, o, hsigK, by omega, ?_, ?_,
               hentry.w, ?_, ?_⟩)
@@ -892,9 +938,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
             · obtain ⟨u, hu⟩ := Mem.get_of_written (hentry.w 1 hG1)
               rw [hu, rd_get hκ hf' (by norm_num) hk1 hu, hm.fp]
             · -- its preconditions at its arguments' words, written before the call
-              unfold Mode.PreAt
-              rw [hCs]
-              refine ⟨hentry.w, fun y hy ↦ ?_⟩
+              refine (preAt_semH hCs).mpr ⟨⟨hentry.w, fun y hy ↦ ?_⟩, hSemCall⟩
               obtain ⟨hgl, ⟨hrpre, hrpreR⟩, hrptr⟩ := callReq_pre (ders_of hok.heap hbody hb hcallE) hreq
               have hga : gargsW Cf.H σ0 f args = [] := by
                 rw [← List.length_eq_zero_iff]
@@ -912,9 +956,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               · rw [← hrd] at hp; exact hW1 _ (hrptr _ hp)
             · -- resumed once the callee guarantees its contract
               intro m hm0 hwf hu hfpE hfpC hP hT
-              unfold Mode.PostAt at hP
-              rw [hCs] at hP
-              obtain ⟨hRet, hPost, hRM, hRV, hRE⟩ := hP
+              obtain ⟨⟨hRet, hPost, hRM, hRV, hRE⟩, hSemR⟩ := (postAt_semH (En := K.E) hCs).mp hP
               refine ⟨by rw [Mode.stOf, hm.fp]; exact hxw, fun m' hm' ham' ↦ ?_⟩
               have hle0 : s.mem ≤ m' := Mem.le_trans hm.le (Mem.le_trans hle' (Mem.le_trans hm0 hm'))
               refine ⟨?_, fun o' ho' ↦ ?_, fun σ hσ ↦ ?_⟩
@@ -926,7 +968,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 rw [hm.fp]; exact written_mono hle0 (hentw o' ho')
               · change HonF img Cf s1.fp σ at hσ
                 rw [hm.fp] at hσ
-                obtain ⟨pos2, pre2, es2, vs2, rd2, hrd2, hpos2, hb2, hwp2, hh2, hM2, hW2⟩ := hheap σ hσ
+                obtain ⟨pos2, pre2, es2, vs2, rd2, hrd2, hpos2, hb2, hwp2, hh2, hM2, hW2, hSm2⟩ := hheap σ hσ
                 rw [hpos, Option.some.injEq] at hpos2
                 subst hpos2
                 obtain ⟨evs2, cs2, es2', rfl, hwp2', hcs2, hasin2, hevM2, hW2', -, kfp2, hfpE2, hwsE2, -, -⟩ :=
@@ -943,10 +985,19 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                   exact ⟨hRM, by simpa using hRV, by simpa using hRE⟩
                 refine ⟨pos', pre2 ++ evs2 ++ Ev.call f args rets :: cs2.map Ev.atom, es2', vs2, rd2, hrd2, hat',
                   by simpa using hb2, hwp2', by simpa using hh2,
-                  evM_app (evM_app hM2 hevM2) fun e he ↦ ?_, fun y hy ↦ ?_⟩
+                  evM_app (evM_app hM2 (evM_of_quiet hevM2)) fun e he ↦ ?_, fun y hy ↦ ?_, fun y hy ↦ ?_⟩
                 · rcases List.mem_cons.mp he with rfl | he
                   · exact hEv
                   · exact evM_atoms _ e he
+                swap
+                · -- the semantic contracts: what they gave before the call, and the callee's return set
+                  rcases semW_resume hevM2 hy with h | ⟨S, hS, hy'⟩
+                  · exact (hSm2 y h).mono hle0
+                  · obtain ⟨hnp', hnr', -⟩ := hσ.sem.call t f hentf hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
+                            (by rw [List.append_assoc]; exact hb2) hS
+                    refine (hSemR S hS y ?_).mono hm'
+                    rw [hnp', hnr', wsAt_eq (by simp) hwsE2, ← hrd2]
+                    exact hy'
                 refine resume_wrk hκ hs hm hle0 (Mem.le_trans hle' (Mem.le_trans hm0 hm')) e1 hpairs hσ hb2
                   hW2 hW2' hcs2 (fun hwe ↦ ?_) hy
                 -- the callee's guarantees, its contract's
@@ -955,7 +1006,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 rw [wsAt_eq (by simp) hwsE2]
                 exact hwe
           -- a callee of a mode contract, through `fitB`
-          have hCn : Ct s'.pc = none := by rw [hCtt]; simp [hcAt, hl]
+          have hCn : Ct s'.pc = semCt img K.E G (Cf.sm f) none := by rw [hCtt]; simp [hcAt, hl]
           simp only [callOkC, hl, Bool.and_eq_true] at hfit
           obtain ⟨hfit, hpa⟩ := hfit
           have hf := FitB.of_ok hfit
@@ -975,7 +1026,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
           · obtain ⟨u, hu⟩ := Mem.get_of_written (hentry.w 1 hG1)
             rw [hu, rd_get hκ hf' (by norm_num) hk1 hu, hm.fp]
           · -- the callee's entry facts
-            rw [Mode.preAt_none hCn]
+            refine (preAt_semN hCn).mpr ⟨?_, hSemCall⟩
             refine holds_entryAbs ?_ fun o ho ↦ ?_
             swap
             · -- its self cell (a loop's)
@@ -994,8 +1045,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               (hjtR s' (Mem.le_trans hm.le hle')) (fun p hp ↦ hTE G hsigK hentry.w p hp)
           · -- resumed once the callee guarantees its signature
             intro m hm0 hwf hu hfpE hfpC hP hT
-            rw [Mode.postAt_none hCn] at hP
-            obtain ⟨hR, hL, hLP⟩ := hP
+            obtain ⟨⟨hR, hL, hLP⟩, hSemR⟩ := (postAt_semN (En := K.E) hCn).mp hP
             refine ⟨by rw [Mode.stOf, hm.fp]; exact hxw, fun m' hm' ham' ↦ ?_⟩
             have hle0 : s.mem ≤ m' := Mem.le_trans hm.le (Mem.le_trans hle' (Mem.le_trans hm0 hm'))
             refine ⟨?_, fun o' ho' ↦ ?_, fun σ hσ ↦ ?_⟩
@@ -1007,7 +1057,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
               rw [hm.fp]; exact written_mono hle0 (hentw o' ho')
             · change HonF img Cf s1.fp σ at hσ
               rw [hm.fp] at hσ
-              obtain ⟨pos2, pre2, es2, vs2, rd2, hrd2, hpos2, hb2, hwp2, hh2, hM2, hW2⟩ := hheap σ hσ
+              obtain ⟨pos2, pre2, es2, vs2, rd2, hrd2, hpos2, hb2, hwp2, hh2, hM2, hW2, hSm2⟩ := hheap σ hσ
               rw [hpos, Option.some.injEq] at hpos2
               subst hpos2
               obtain ⟨evs2, cs2, es2', rfl, hwp2', hcs2, hasin2, hevM2, hW2', -, kfp2, hfpE2, hwsE2, -, -⟩ :=
@@ -1018,10 +1068,19 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                   hf'.fp hwsE2
               refine ⟨pos', pre2 ++ evs2 ++ Ev.call f args rets :: cs2.map Ev.atom, es2', vs2, rd2, hrd2, hat',
                 by simpa using hb2, hwp2', by simpa using hh2,
-                evM_app (evM_app hM2 hevM2) fun e he ↦ ?_, fun y hy ↦ ?_⟩
+                evM_app (evM_app hM2 (evM_of_quiet hevM2)) fun e he ↦ ?_, fun y hy ↦ ?_, fun y hy ↦ ?_⟩
               · rcases List.mem_cons.mp he with rfl | he
                 · exact hEv
                 · exact evM_atoms _ e he
+              swap
+              · -- the semantic contracts: what they gave before the call, and the callee's return set
+                rcases semW_resume hevM2 hy with h | ⟨S, hS, hy'⟩
+                · exact (hSm2 y h).mono hle0
+                · obtain ⟨hnp', hnr', -⟩ := hσ.sem.call t f hentf hne (pre2 ++ evs2) args rets (cs2.map Ev.atom ++ es2') vs2 S
+                          (by rw [List.append_assoc]; exact hb2) hS
+                  refine (hSemR S hS y ?_).mono hm'
+                  rw [hnp', hnr', wsAt_eq (by simp) hwsE2, ← hrd2]
+                  exact hy'
               refine resume_wrk hκ hs hm hle0 (Mem.le_trans hle' (Mem.le_trans hm0 hm')) e1 hpairs hσ hb2
                 hW2 hW2' hcs2 (fun hwe ↦ ?_) hy
               -- the callee's guarantees

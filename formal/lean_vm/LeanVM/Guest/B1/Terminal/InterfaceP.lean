@@ -105,7 +105,7 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
       let τ := layout.tableLogHeights.getD opKeccak 0
       TermCtx rd layout bus claims [zeta, chi, rm, gmu, gzcn] ∧
       Tables.PCtx rd kappas off ∧ Tables.KappasBelow kappas ∧
-      layout.placements = (placementsOf kappas).1 ∧ layout.stackLog = (placementsOf kappas).2 ∧
+      layout.placements = (placementsOf kappas).1 ∧ layout.stackLog = (placementsOf kappas).2.1 ∧
       layout.stackLog ≤ 30 ∧ 1 ≤ layout.logMemory ∧ layout.logMemory ≤ 32 ∧
       bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = 6 ∧
       (∀ h ∈ layout.tableLogHeights, h < 33) ∧

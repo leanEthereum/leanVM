@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.DecodeR.Whir
+public import LeanVM.Guest.DecodeR.BytesFast
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
 
@@ -11,12 +12,15 @@ import LeanVM.Guest.Data.ValNames.«main»
 `decodeSites` is `decodeR` (`DecodeR/Decode.lean`) with `End.decode`'s readers replaced by readers
 that take the dictionary as an argument and read every frame word at the sites' cells
 (`DecodeR/Cells.lean`), never through the frame map's closure nor the table of every function's
-cells: the IV and the statement (`decIvR`, `decStmtR`), the witness (`decWitR`: the
-children with their proofs (`decKidR`, `vsPiR`), the raw leanXMSS and leanSPHINCS signatures, the
-direct DA check, the batching's hints).
+cells: the IV and the statement (`decIvR`, `decStmtR`), the witness (`decWitR`: the children, the
+raw leanXMSS and leanSPHINCS signatures, the direct DA check, the batching's hints).
 
-* `decWitR_eq`: off a dictionary whose logarithm is a logarithm, `decWitR` is `decWitN` at the
-  frame map `framesR` (what `decodeR` reads);
+A child's walk is computed once (`kidOutR`: what its `verify_sub` frame read, `vsPiR`, then the
+walk of the verifier's skeleton a pass a level, `decoderBytesF`): its bytes are the child's proof
+(`decKidR`).
+
+* `decWitR_eq`: off a dictionary whose logarithm is a logarithm, `decWitR` of the children's walks
+  is `decWitN` at the frame map `framesR` (what `decodeR` reads);
 * `decodeSites_eq_decodeR`: on a lane table of `2^8` to `2^63` powers, `decodeSites = decodeR`;
 * **`decodeSites_eq`**: on a valid execution of the guest, `decodeSites` is `End.decode`.
 -/
@@ -25,13 +29,13 @@ namespace LeanVM.Guest.DecodeR
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Fast LeanVM.Guest.Sites
 open LeanVM.Ram LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Protocol LeanVM.Protocol.Verifier
-open LeanVM.Guest.Located LeanVM.Node
+open LeanVM.Guest.Located LeanVM.Node LeanVM.Protocol.Compile
 
 @[expose] public section
 
 variable {κ : ℕ}
 
-/-! ## The witness -/
+/-! ## The children -/
 
 /-- The words of child `c`'s `verify_sub` call (`subArgs`). -/
 def subArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : ℕ) : List E :=
@@ -40,27 +44,44 @@ def subArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (c : ℕ) : List E :
     mw T d L (val% «main» "fiat_shamir_iv[0]"), mw T d L (val% «main» "fiat_shamir_iv[1]"),
     mw T d L (val% «main» "g_squares"), mw T d L (val% «main» "child_fresh") * gen ^ (24 * c)]
 
-/-- **Child `c`** (`decKid`): its statement, its proof's claim, its proof off its `verify_sub`
-frame. -/
-def decKidR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tx ts : Array ℕ × Array ℕ) (c : ℕ) : Child :=
+/-- The walk of what a `verify_sub` frame read, a pass a level (`decoderBytes`). -/
+def readOut (bytecode : List K) (r : Read) : Bytes := decoderBytesF bytecode r.scalars r.openings
+
+/-- **Child `c`'s walk**: of what its `verify_sub` frame read (`vsPiR`). -/
+def kidOutR (T : CellTabs) (W : WhirTabs) (bytecode : List K) (d : Dict) (L : MemoryImage κ)
+    (dl₀ : K → Option ℕ) (c : ℕ) : Bytes :=
+  readOut bytecode (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) []))
+
+/-- The walks of children `c, c + 1, …`, `n` of them. -/
+def kidOutsR (T : CellTabs) (W : WhirTabs) (bytecode : List K) (d : Dict) (L : MemoryImage κ)
+    (dl₀ : K → Option ℕ) : ℕ → ℕ → List Bytes
+  | 0, _ => []
+  | n + 1, c => kidOutR T W bytecode d L dl₀ c :: kidOutsR T W bytecode d L dl₀ n (c + 1)
+
+/-- **Child `c`** (`decKid`): its statement, its proof's claim, its proof the bytes of its walk
+`o`. -/
+def decKidR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tx ts : Array ℕ × Array ℕ) (o : Bytes) (c : ℕ) : Child :=
   ⟨kidStmtR T d L dl₀ tx ts c,
     fixedOfCells (wordsFromR d L
       ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) 24),
-    vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])⟩
+    o⟩
 
-/-- Children `c, c + 1, …`, `n` of them. -/
-def kidsR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
-    (tx ts : Array ℕ × Array ℕ) : ℕ → ℕ → List Child
-  | 0, _ => []
-  | n + 1, c => decKidR T W d L dl₀ tx ts c :: kidsR T W d L dl₀ tx ts n (c + 1)
+/-- The children of the walks `os`, the first one child `c`. -/
+def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (tx ts : Array ℕ × Array ℕ) : List Bytes → ℕ → List Child
+  | [], _ => []
+  | o :: os, c => decKidR T d L dl₀ tx ts o c :: kidsR T d L dl₀ tx ts os (c + 1)
 
-/-- **`main`'s witness** (`decWitN`), the dictionary an argument. -/
-def decWitR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
-    NodeWitness :=
+/-! ## The witness -/
+
+/-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
+`outs`. -/
+def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
+    (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
   let nx := gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))
-  ⟨kidsR T W d L dl₀ rg.1 rg.2 (gLogR d dl₀ (mw T d L (val% «main» "meta[6]"))) 0,
+  ⟨kidsR T d L dl₀ rg.1 rg.2 outs 0,
     rawXmssR T d L rg.1 (l2ArgsR T d L) ((mw T d L (val% «main» "lx_table")).limb 0) nx
       1 0,
     rawSphincsR T d L rg.2 (mw T d L (val% «main» "lean_sphincs_table"))
@@ -70,32 +91,54 @@ def decWitR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀
       (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
         val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s61.e.s0#1"]) [])⟩
 
+theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
+    subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by
+  simp only [subArgsR, subArgs, mw_eq, cellAt_eq]
+
+/-- **A child's walk off the sites is `decoderBytes`** of what `vsPiOfN` reads at the frame map
+`framesR`. -/
+theorem kidOutR_eq {d : Dict} (hls : Lanes256 d) (dl₀ : K → Option ℕ) (L : MemoryImage κ)
+    (bytecode : List K) (c : ℕ) :
+    kidOutR cellTabs whirTabs bytecode d L dl₀ c =
+      decoderBytes bytecode
+        (vsPiOfN (rdR d L) (framesR d L (fn_idx% verify_sub)
+          (subArgs (rdR d L) (End.mainValWith (rdR d L)) c) []) (framesR d L)
+          (cursorLenWith (dlR d dl₀))).scalars
+        (vsPiOfN (rdR d L) (framesR d L (fn_idx% verify_sub)
+          (subArgs (rdR d L) (End.mainValWith (rdR d L)) c) []) (framesR d L)
+          (cursorLenWith (dlR d dl₀))).openings := by
+  rw [kidOutR, readOut, subArgsR_eq, vsPiR_eq d hls, decoderBytesF_eq]
+
 section Witness
 
 variable {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec (dlR d dl₀)) (hls : Lanes256 d)
   (L : MemoryImage κ)
 include hdl hls
 
-theorem decKidR_eq (c : ℕ) :
-    decKidR cellTabs whirTabs d L dl₀ (regionsR cellTabs d L dl₀).1
-        (regionsR cellTabs d L dl₀).2 c =
+theorem decKidR_eq (bytecode : List K) (c : ℕ) :
+    decKidR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2
+        (kidOutR cellTabs whirTabs bytecode d L dl₀ c) c =
       decKid (rdR d L) (End.mainValWith (rdR d L))
-        (fun args ↦ vsPiOfN (rdR d L) (framesR d L (fn_idx% verify_sub) args []) (framesR d L)
-          (cursorLenWith (dlR d dl₀))) c := by
-  have hs : subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by
-    simp only [subArgsR, subArgs, mw_eq, cellAt_eq]
-  rw [decKidR, decKid, kidStmtR_eq hdl L, hs, vsPiR_eq d hls, readCells_eq, limb0_mul_gen_pow,
-    mw_eq]
+        (fun args ↦ kidBytesN bytecode (rdR d L) (framesR d L (fn_idx% verify_sub) args [])
+          (framesR d L) (cursorLenWith (dlR d dl₀))) c := by
+  have hp : kidOutR cellTabs whirTabs bytecode d L dl₀ c =
+      kidBytesN bytecode (rdR d L) (framesR d L (fn_idx% verify_sub)
+        (subArgs (rdR d L) (End.mainValWith (rdR d L)) c) []) (framesR d L)
+        (cursorLenWith (dlR d dl₀)) := by
+    rw [kidOutR_eq hls]
+    rfl
+  rw [decKidR, decKid, kidStmtR_eq hdl L, hp, readCells_eq, limb0_mul_gen_pow, mw_eq]
 
-theorem kidsR_eq : ∀ n c,
-    kidsR cellTabs whirTabs d L dl₀ (regionsR cellTabs d L dl₀).1
-        (regionsR cellTabs d L dl₀).2 n c =
+theorem kidsR_eq (bytecode : List K) : ∀ n c,
+    kidsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2
+        (kidOutsR cellTabs whirTabs bytecode d L dl₀ n c) c =
       (List.range' c n).map (decKid (rdR d L) (End.mainValWith (rdR d L))
-        (fun args ↦ vsPiOfN (rdR d L) (framesR d L (fn_idx% verify_sub) args []) (framesR d L)
-          (cursorLenWith (dlR d dl₀))))
+        (fun args ↦ kidBytesN bytecode (rdR d L) (framesR d L (fn_idx% verify_sub) args [])
+          (framesR d L) (cursorLenWith (dlR d dl₀))))
   | 0, _ => rfl
   | n + 1, c => by
-    rw [kidsR, kidsR_eq n (c + 1), List.range'_succ, List.map_cons, decKidR_eq hdl hls]
+    rw [kidOutsR, kidsR, kidsR_eq bytecode n (c + 1), List.range'_succ, List.map_cons,
+      decKidR_eq hdl hls]
 
 theorem rawXmssR_eq : ∀ n k,
     rawXmssR cellTabs d L (regionsR cellTabs d L dl₀).1 (l2ArgsR cellTabs d L)
@@ -126,9 +169,11 @@ theorem rawSphincsR_eq : ∀ n j,
     rfl
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
-theorem decWitR_eq :
-    decWitR cellTabs whirTabs d L dl₀ =
-      decWitN (End.mainValWith (rdR d L)) (rdR d L) (framesR d L) (cursorLenWith (dlR d dl₀)) := by
+theorem decWitR_eq (bytecode : List K) :
+    decWitR cellTabs d L dl₀ (kidOutsR cellTabs whirTabs bytecode d L dl₀
+        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[6]"))) 0) =
+      decWitN bytecode (End.mainValWith (rdR d L)) (rdR d L) (framesR d L)
+        (cursorLenWith (dlR d dl₀)) := by
   unfold decWitR decWitN decWit
   dsimp only
   rw [NodeWitness.mk.injEq]
@@ -153,11 +198,13 @@ end Witness
 /-! ## The decoder -/
 
 /-- **The fast decoder, its readers off the sites** (`decodeR`): the tables, the replay filing
-the entries, then the readers, the dictionary an argument of each. -/
+the entries, the children's walks, then the readers, the dictionary an argument of each. -/
 noncomputable def decodeSites (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram)
     (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
   let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
-  ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs whirTabs d L dl₀⟩
+  let outs := kidOutsR cellTabs whirTabs (bytecodeWords prog) d L dl₀
+    (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[6]"))) 0
+  ⟨decIvR cellTabs d L, decStmtR cellTabs d L dl₀, decWitR cellTabs d L dl₀ outs⟩
 
 /-- **On a lane table of `2^8` to `2^63` powers, `decodeSites` is `decodeR`.** -/
 theorem decodeSites_eq_decodeR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)

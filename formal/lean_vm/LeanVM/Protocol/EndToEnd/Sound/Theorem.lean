@@ -455,7 +455,8 @@ theorem readOod_bind_ne_ret {β : Type} (μ : ℕ) (f : StackClaim → VerifierP
 root's postcondition. -/
 theorem realSpec_D {s : Sizes} {ρ : ℕ} (hs : s.Admissible prog)
     (hadm : Whir.Admissible (μs prog s) ρ) {h₀ : List Ev} {e : Ev}
-    (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
+    (hce : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
+      some (.ret ()))
     (hpost : RootDoom O prog s ρ (commits (h₀ ++ [e]))) :
     (realSpec O (frontIface prog input) moves_computedBytecodeValue hs hadm).D h₀ [e] := by
   refine (Spec.bindD_some (VerifierProgram.retSplit_self hce)).2
@@ -470,7 +471,8 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
     (hl₁ : (readAnnouncedSizes (bytecodeWords prog)).after l₁ =
       some (.ret (verifierLayout prog s, ρ)))
     (hg : Good prog (verifierLayout prog s, ρ) s) {e : Ev}
-    (hce : (commitStack (μs prog s) ρ).after [e] = some (.ret ()))
+    (hce : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
+      some (.ret ()))
     (hpost : RootDoom O prog s ρ (commits (l₁ ++ [e]))) :
     (leanVmSpec O (frontIface prog input) (bytecodeWords prog)).D [] (l₁ ++ [e]) := by
   -- After the root, the ghost body is at its OOD sample, which does not return at once.
@@ -666,7 +668,8 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
   obtain ⟨level, rest, W', -, rfl⟩ := commitStack_after_ret hce
   set e := Ev.commit (levelHeight (verifierLayout prog s).stackLog level)
     (2 ^ level.fold) W' with he
-  have hce' : (commitStack (μs prog s) ρ).after [e] = some (.ret ()) := by cases v; exact hce
+  have hce' : (commitStack (μs prog s) ρ (verifierLayout prog s).stackLanes).after [e] =
+      some (.ret ()) := by cases v; exact hce
   have hpre : l₁ ++ [e] <+: hist := by
     rw [hm]
     exact ⟨r₂ ++ m', by simp⟩

@@ -166,6 +166,11 @@ theorem kToNat_lt (a : K) : kToNat a < 2 ^ 64 := a.toBitVec.isLt
 
 theorem eOfNat_eq_ofLimbs (n : ℕ) : eOfNat n = E.ofLimbs (K.ofBits n) 0 := ofK_eq_ofLimbs _
 
+theorem eOfNat_limb_one (n : ℕ) : (eOfNat n).limb 1 = 0 := by simp [eOfNat]
+
+theorem kToNat_eOfNat {n : ℕ} (h : n < 2 ^ 64) : kToNat ((eOfNat n).limb 0) = n := by
+  simp only [eOfNat, limb_ofK, Fin.isValue, Fin.val_zero, ↓reduceIte, kToNat_ofBits, Nat.mod_eq_of_lt h]
+
 theorem eOfNat_zero : eOfNat 0 = 0 := by rw [eOfNat, K.ofBits_zero, ofK_zero]
 
 theorem eOfNat_one : eOfNat 1 = 1 := by rw [eOfNat, K.ofBits_one, ofK_one]

@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Lang.Encoding
 public import LeanVM.Protocol.Extraction.Fast.Transcript
 public import LeanVM.Protocol.Extraction.Fast.Address
+public import LeanVM.Protocol.Extraction.Skip
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 import all LeanVM.Protocol.Extraction.Fast.Lookup
 import all LeanVM.Protocol.Extraction.Fast.Replay
@@ -12,7 +13,8 @@ import all LeanVM.Protocol.Extraction.Fast.Replay
 
 The encodings of the fast extractor's types, and the equal forms the compiler compiles some of its
 library's functions through (decisions of equalities, constants the layout derives from the tables'
-descriptors as literals), registered in `Ram/Extractor/Lib.lean`.
+descriptors as literals, the proof's bytes taken and dropped in one walk of what is taken, not of
+the whole proof for its length), registered in `Ram/Extractor/Lib.lean`.
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -99,6 +101,41 @@ theorem opcodeCodeLit (o : Opcode) : Opcode.busCode o = K.ofLane (match o with
     | .xor => 1 | .mulNative => 2 | .setConstant => 4 | .deref => 8 | .jump => 16
     | .keccak => 32) := by
   cases o <;> decide +kernel
+
+/-! ## The proof's bytes -/
+
+open LeanVM.Protocol.Compile
+
+/-- The first `n` bytes and the rest, in one walk of `n` bytes. -/
+def takeBytesWalk : ℕ → Bytes → Option (Bytes × Bytes)
+  | 0, bytes => some ([], bytes)
+  | _ + 1, [] => none
+  | n + 1, b :: bytes =>
+    match takeBytesWalk n bytes with
+    | some r => some (b :: r.1, r.2)
+    | none => none
+
+theorem takeBytes_eq_walk : ∀ (n : ℕ) (bytes : Bytes), takeBytes n bytes = takeBytesWalk n bytes
+  | 0, bytes => by simp [takeBytes, takeBytesWalk]
+  | n + 1, [] => by simp [takeBytes, takeBytesWalk]
+  | n + 1, b :: bytes => by
+    rw [takeBytesWalk, ← takeBytes_eq_walk n bytes]
+    unfold takeBytes
+    by_cases h : n ≤ bytes.length <;> simp [h]
+
+/-- The bytes after the first `n`, in one walk of `n` bytes. -/
+def dropBytesWalk : ℕ → Bytes → Option Bytes
+  | 0, bytes => some bytes
+  | _ + 1, [] => none
+  | n + 1, _ :: bytes => dropBytesWalk n bytes
+
+theorem dropBytes_eq_walk : ∀ (n : ℕ) (bytes : Bytes), dropBytes n bytes = dropBytesWalk n bytes
+  | 0, bytes => by simp [dropBytes, dropBytesWalk]
+  | n + 1, [] => by simp [dropBytes, dropBytesWalk]
+  | n + 1, b :: bytes => by
+    rw [dropBytesWalk, ← dropBytes_eq_walk n bytes]
+    unfold dropBytes
+    by_cases h : n ≤ bytes.length <;> simp [h]
 
 end
 

@@ -92,7 +92,7 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   -- 1] memory log-size, table row counts, and the WHIR rate
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   -- 2] the stack's commitment, and its out-of-domain sample
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
   -- 3] the bus
   let bus ← verifyBusBalance bytecodeValue layout
@@ -202,8 +202,8 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Protocol.Compile
 
-def announcedLayoutAndRate (bytecode : List K) (stream : List E) : Option (Layout × ℕ) :=
-  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, stream, [], []⟩).map (·.1)
+def announcedLayoutAndRate (bytecode : List K) (proof : Proof) : Option (Layout × ℕ) :=
+  (runPure (readAnnouncedSizes bytecode) ⟨⟨default, [], none⟩, proof, [], {}⟩).map (·.1)
 
 end LeanVM.Protocol.Verifier
 

@@ -300,11 +300,11 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- **The exponent tables hold the window table.** -/
 theorem winTabs_vsExp {rd : Reader} {sqE : ℕ} (h : Main.MemL rd (vsExpLin sqE)) :
     WinTabs rd (ptr sqE * gen ^ winTabAt) := by
-  have hr : ∀ o < 2284, LoadHolds rd (ptr sqE) o (expTabWord o) := by
+  have hr : ∀ o < 3052, LoadHolds rd (ptr sqE) o (expTabWord o) := by
     intro o ho
     have := h _ List.mem_cons_self o (by rw [length_expTabAllWords]; exact ho)
     simpa [expTabAllWords] using this
-  have hw := ((expTabAll_iff rd _).2 hr).2
+  have hw := ((expTabAll_iff rd _).2 hr).2.1
   exact fun n hn ↦ (loadHolds_mul_gen_pow rd _ _ _ _).2 (hw n hn)
 
 theorem vs_gpw_pure : coreProgram.PureIn [fn_idx% «g_power_of_word»] :=
@@ -345,7 +345,7 @@ theorem om_kidB (κ : ℕ) {B : ℕ} (hT : TotalLe coreProgram fs fn_idx% «open
     (opening_message_holds (1, 1) (by simp [omDeployed])) (fun _ _ _ h ↦ h.2.2.2)
     (om_pin 1 1 [v, nn]) κ hT _ _ _ fun rd _ hL ↦ ?_
   have hc : ReadsAt rd (ptr b * gen ^ 11) [v, nn] := by
-    rw [ofK_gpow_mul_gen]; exact hL (_, _) List.mem_cons_self
+    rw [ofK_addr_mul_gen_pow]; exact hL (_, _) List.mem_cons_self
   have ho : ReadsAt rd (ptr o) [v] := hL (_, _) (List.mem_cons_of_mem _ List.mem_cons_self)
   have hc1 : ReadsAt rd (ptr b * gen ^ 11) [v] := fun k hk ↦ by
     obtain rfl : k = 0 := by simpa using hk

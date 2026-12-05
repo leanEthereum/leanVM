@@ -14,7 +14,7 @@ decode:
 
 * **`wordsGoD_total_le`**: the compiled words cost at most `2^21·2^μ` on the roots the body's
   replay appends; their widths are at most `64` (`commitShapes_width_le`), so their longest
-  lookup is at most `512` (`capOf_body_le`) and costs at most `20534` (`capOf_total_le`);
+  lookup is at most `512` (`capOf_body_le`) and costs at most `22838` (`capOf_total_le`);
 * the words the extractor reads are shaped (**`wordsGoD_shaped`**) and so is the body's trace
   (**`decBodyL_shaped`**), as the descent's bound (`LinkParts.desc`) needs;
 * every level of the ladder folds fewer than `32` rounds (**`ladder_fold_lt`**).
@@ -29,7 +29,7 @@ open LeanVM.Protocol.EndToEnd.Sound
 @[expose] public section
 
 /-- The body's commitments' shapes at `(μ, ρ)`. -/
-def bodyShapes (μ ρ : ℕ) : List (ℕ × ℕ) := commitShapes (skCommitStack μ ρ ++ skWhir μ ρ)
+def bodyShapes (μ ρ : ℕ) : List (ℕ × ℕ) := commitShapes (skCommitStack μ ρ 0 ++ skWhir μ ρ)
 
 /-- What the extractor's bounds read of the shape `(μ, ρ)`, its body's shapes computed once. -/
 def shapeOK (μ ρ : ℕ) : Bool :=
@@ -68,7 +68,7 @@ their model. -/
 theorem wordsGoD_total_le {d : LeanVM.Ram.Dict}
     (hpre : ∀ dg len, preimageInDC.price d dg len ≤ preimageInM len) {bc : List K}
     {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ} (hd : AS.decSizesL bc h = some (lay, ρ))
-    {roots : List (Digest256 × ℕ × ℕ)} (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
+    {roots : List (Digest256 × ℕ × ℕ × ℕ)} (hr : roots.map rootShape = commitShapes (AS.skBodyL lay ρ)) :
     wordsGoDC.price d lay.stackLog ρ 0 roots ≤ 2 ^ 21 * 2 ^ lay.stackLog := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd
   obtain ⟨-, hok, hc, -⟩ := shapeOK_of_admissible hμ hρ
@@ -83,24 +83,34 @@ theorem commitShapes_width_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLit
   rw [commitShapes_skBodyL]
   exact (shapesOK_spec 0 _ hok).2
 
+/-- **Every height the body commits is below `64`.** -/
+theorem commitShapes_height_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
+    (hd : AS.decSizesL bc h = some (lay, ρ)) : ∀ s ∈ commitShapes (AS.skBodyL lay ρ), s.1 < 64 := by
+  obtain ⟨hμ, hρ⟩ := admissible_bounds hd
+  obtain ⟨-, hok, -⟩ := shapeOK_of_admissible hμ hρ
+  rw [commitShapes_skBodyL]
+  exact shapesOK_height 0 _ hok
+
 /-- **The body's roots' longest lookup is at most `512`.** -/
 theorem capOf_body_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
-    (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) : AS.capOf roots ≤ 512 := by
+    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ × ℕ)}
+    (hr : roots.map rootShape = commitShapes (AS.skBodyL lay ρ)) : AS.capOf roots ≤ 512 := by
   have hw := commitShapes_width_le hd
   rw [← hr] at hw
-  exact (capOf_le (w := 64) roots fun x hx ↦ hw x.2 (List.mem_map_of_mem hx)).trans (by decide)
+  exact (capOf_le (w := 64) roots fun x hx ↦ hw (rootShape x) (List.mem_map_of_mem hx)).trans (by decide)
 
 /-- **The body's roots' longest lookup** (`capOf`): its price. -/
 theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
-    (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) :
-    AS.capOf.c0.price roots ≤ 20534 := by
+    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ × ℕ)}
+    (hr : roots.map rootShape = commitShapes (AS.skBodyL lay ρ)) :
+    AS.capOf.c0.price roots ≤ 22838 := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd
   obtain ⟨-, hok, -⟩ := shapeOK_of_admissible hμ hρ
   rw [commitShapes_skBodyL, ← bodyShapes, ← hr] at *
   obtain ⟨hl, hw⟩ := shapesOK_spec 0 _ hok
-  have := capOf_price_le roots fun x hx ↦ by have := hw x.2 (List.mem_map_of_mem hx); omega
+  have := capOf_price_le roots fun x hx ↦ by
+    have : x.2.2.1 ≤ 64 := hw (rootShape x) (List.mem_map_of_mem hx)
+    omega
   simp only [List.length_map] at hl
   rcases hl with hl | hl
   · simp only [List.map_eq_nil_iff] at hl; subst hl; simp at this; omega
@@ -108,8 +118,8 @@ theorem capOf_total_le {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ 
 
 /-- **The words the extractor reads are shaped**: on the roots the body's replay appends. -/
 theorem wordsGoD_shaped {bc : List K} {h : List EvP} {lay : Fast.LayoutLite} {ρ : ℕ}
-    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ)}
-    (hr : roots.map Prod.snd = commitShapes (AS.skBodyL lay ρ)) (d : LeanVM.Ram.Dict) :
+    (hd : AS.decSizesL bc h = some (lay, ρ)) {roots : List (Digest256 × ℕ × ℕ × ℕ)}
+    (hr : roots.map rootShape = commitShapes (AS.skBodyL lay ρ)) (d : LeanVM.Ram.Dict) :
     WordsShaped lay.stackLog ρ (wordsGoD d lay.stackLog ρ 0 roots) := by
   obtain ⟨hμ, hρ⟩ := admissible_bounds hd
   have hok := (shapeOK_of_admissible hμ hρ).1

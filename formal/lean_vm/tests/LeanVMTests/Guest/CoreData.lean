@@ -15,11 +15,7 @@ open Lean LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core
 
 /-! ## Access
 
-By index, by id and against the compiled functions, at the first, a middle and the last
-function, at the two largest (`__loop2_main`, the raw leanXMSS loop with `verify_lean_xmss` inlined, and
-`sp_wots`) and at `verify_sig_lean_sphincs`, the first function past `sp_wots`; each named by its stable
-name (`idx%`, `fn_idx%`, `name%`), so another function's change moves none. The id `fn_idx% s` indexes
-the compiled function of name `name% s`. -/
+By index, by id and against the compiled functions, at `main`, at three specialized functions, at the two largest (`__loop2_main`, the raw leanXMSS loop with `verify_lean_xmss` inlined, and `sp_wots`) and at `verify_sig_lean_sphincs`, the first function past `sp_wots`; each named by its stable name (`idx%`, `fn_idx%`, `name%`), so another function's change moves none. The id `fn_idx% s` indexes the compiled function of name `name% s`. -/
 
 set_option maxRecDepth 100000
 

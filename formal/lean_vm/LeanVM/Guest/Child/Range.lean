@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.WhirTarget
+public import LeanVM.Protocol.Verifier.Queries
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.Deferred
@@ -33,7 +34,7 @@ program it refines, so the deferring program's are among the verifier's.
 namespace LeanVM.Guest.Child
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.VerifySub
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Guest.B1 LeanVM.Guest.B1.VerifySub
 
 @[expose] public section
 
@@ -43,7 +44,7 @@ variable {α β : Type}
 
 /-- **A refining program's query steps are the refined one's.** -/
 theorem queriesOf_le {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
-    ∀ {st : VerifierProgramState} {b}, b ∈ Limits.queryStepsOf p st → b ∈ Limits.queryStepsOf q
+    ∀ {st : B1.TypedState} {b}, b ∈ Limits.queryStepsOf p st → b ∈ Limits.queryStepsOf q
         st := by
   induction hpq with
   | fail q => intro st b h; simp [Limits.queryStepsOf] at h
@@ -76,7 +77,7 @@ theorem queriesOf_le {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
         · simp only [hc, ↓reduceIte]
           exact fun h ↦ ih h
         · simp [hc]
-  | commit height width _ ih =>
+  | commit height width rr _ ih =>
     intro st b h
     obtain ⟨⟨S, pend, g⟩, stream, os, roots⟩ := st
     match stream, g, h with
@@ -90,12 +91,12 @@ theorem queriesOf_le {p q : VerifierProgram α} (hpq : VerifierProgram.Le p q) :
     cases hr : roots[i]? with
     | none => simp [Limits.queryStepsOf, hr] at h
     | some x =>
-      obtain ⟨root, height, width⟩ := x
+      obtain ⟨root, height, width, row⟩ := x
       cases os with
       | nil => simp [Limits.queryStepsOf, hr] at h
       | cons phase rest =>
         simp only [Limits.queryStepsOf, hr] at h ⊢
-        cases ho : Id.run (openPhase (m := Id) keccakF1600 root height width ps phase) with
+        cases ho : Id.run (B1.openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
         | none => simp [ho] at h
         | some rows =>
           simp only [ho] at h ⊢
@@ -114,7 +115,7 @@ def InRange : VerifierProgram α → List ℕ → (α → List ℕ → Prop) →
   | .read k, hs, Q => ∀ x, InRange (k x) hs Q
   | .sample k, hs, Q => ∀ c, InRange (k c) hs Q
   | .grind _ k, hs, Q => InRange k hs Q
-  | .commit ht _ k, hs, Q => InRange k (hs ++ [ht]) Q
+  | .commit ht _ _ k, hs, Q => InRange k (hs ++ [ht]) Q
   | .query i ps k, hs, Q => (∀ q ∈ ps, q < 2 ^ hs.getD i 0) ∧ ∀ rows, InRange (k rows) hs Q
 
 namespace InRange
@@ -127,7 +128,7 @@ theorem mono {p : VerifierProgram α} {hs : List ℕ} {Q R : α → List ℕ →
   | read k ih => exact fun x ↦ ih x (h x)
   | sample k ih => exact fun x ↦ ih x (h x)
   | grind b k ih => exact ih h
-  | commit ht w k ih => exact ih h
+  | commit ht w rr k ih => exact ih h
   | query i ps k ih => exact ⟨h.1, fun r ↦ ih r (h.2 r)⟩
 
 theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {hs : List ℕ} {Q : α → List ℕ
@@ -140,7 +141,7 @@ theorem bind {p : VerifierProgram α} {f : α → VerifierProgram β} {hs : List
   | read k ih => exact fun x ↦ ih x (hp x)
   | sample k ih => exact fun x ↦ ih x (hp x)
   | grind b k ih => exact ih hp
-  | commit ht w k ih => exact ih hp
+  | commit ht w rr k ih => exact ih hp
   | query i ps k ih => exact ⟨hp.1, fun r ↦ ih r (hp.2 r)⟩
 
 /-- A program without commitments or queries keeps the heights. -/
@@ -159,7 +160,7 @@ theorem of_noCommitA : ∀ {p : VerifierProgram α} {hs : List ℕ}, NoCommitA p
   | grind b k ih =>
     intro hs h
     exact (ih h).mono fun a hs' hr ↦ ⟨hr.1, .grind b hr.2⟩
-  | commit _ _ _ _ => intro hs h; exact h.elim
+  | commit _ _ _ _ _ => intro hs h; exact h.elim
   | query _ _ _ _ => intro hs h; exact h.elim
 
 theorem of_noCommit {p : VerifierProgram α} {hs : List ℕ} (h : NoCommit p) :
@@ -224,21 +225,33 @@ theorem noCommit_sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
     split
     · exact noCommit_ret _
     · exact NoCommit.bind noCommit_sampleE fun _ ↦ NoCommit.bind
-        (noCommit_sampleQueriesAux depth fuel _) fun _ ↦ noCommit_ret _
+        (noCommit_sampleQueriesAux depth fuel _) fun ⟨_, _⟩ ↦ noCommit_ret _
 
-theorem sampleQueriesAux_returns (depth : ℕ) : ∀ (fuel remaining : ℕ) {qs : List ℕ},
-    VerifierProgram.Returns (sampleQueriesAux depth fuel remaining) qs → ∀ q ∈ qs, q < 2 ^ depth
-  | 0, _, qs, h => by
+theorem noCommit_samplePositionsAux (depth fuel remaining : ℕ) :
+    NoCommit (samplePositionsAux depth fuel remaining) := by
+  rw [samplePositionsAux_eq]
+  exact NoCommit.bind (noCommit_sampleQueriesAux depth fuel remaining) fun _ ↦ noCommit_ret _
+
+theorem noCommit_sampleFinalQueries (depth count : ℕ) :
+    NoCommit (sampleFinalQueries depth count) :=
+  NoCommit.bind (noCommit_sampleQueriesAux _ _ _) fun _ ↦
+    NoCommit.bind noCommit_readE fun _ ↦ NoCommit.bind (noCommit_require _) fun _ ↦ noCommit_ret _
+
+/-- The positions are below `2^depth`. -/
+theorem sampleQueriesAux_returns (depth : ℕ) : ∀ (fuel remaining : ℕ) {r : E × List ℕ},
+    VerifierProgram.Returns (sampleQueriesAux depth fuel remaining) r → ∀ q ∈ r.2, q < 2 ^ depth
+  | 0, _, r, h => by
     have := VerifierProgram.returns_ret h
     subst this
     simp
-  | fuel + 1, remaining, qs, h => by
-    unfold sampleQueriesAux at h
-    split at h
-    · have := VerifierProgram.returns_ret h
+  | fuel + 1, remaining, r, h => by
+    by_cases h0 : remaining = 0
+    · simp only [sampleQueriesAux, h0, ↓reduceIte] at h
+      have := VerifierProgram.returns_ret h
       subst this
       simp
-    · obtain ⟨c, -, h⟩ := VerifierProgram.returns_bind h
+    · rw [sampleQueriesAux_succ depth fuel h0] at h
+      obtain ⟨c, -, h⟩ := VerifierProgram.returns_bind h
       obtain ⟨rest, hrest, h⟩ := VerifierProgram.returns_bind h
       have := VerifierProgram.returns_ret h
       subst this
@@ -273,7 +286,10 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
       refine InRange.nc_bind (noCommit_readN _) fun _ _ ↦ ?_
       refine InRange.nc_bind (noCommit_grind _) fun _ _ ↦ ?_
       refine InRange.nc_bind (p := sampleQueries _ level.queries)
-        (noCommit_sampleQueriesAux _ _ _) fun queries hq ↦ ?_
+        (noCommit_sampleQueriesAux _ _ _) fun r hq ↦ ?_
+      obtain ⟨first, queries⟩ := r
+      refine InRange.nc_bind noCommit_readE fun _ _ ↦ ?_
+      refine InRange.nc_bind (noCommit_require _) fun _ _ ↦ ?_
       refine ⟨fun q hqq ↦ ?_, fun words ↦ ?_⟩
       · rw [← hdepth]
         exact sampleQueriesAux_returns _ _ _ hq q hqq
@@ -285,7 +301,7 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
       dsimp only
       simp only [levelHeight]
       have hc : InRange (VerifierProgram.readCommitment (logN - s'.alphas.length - next.fold +
-          next.logInvRate) (2 * 2 ^ next.fold)) hs
+          next.logInvRate) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)) hs
           (fun _ hs' ↦ hs' = hs ++ [logN - s'.alphas.length - next.fold + next.logInvRate]) :=
         rfl
       refine InRange.bind (Q := fun (_ : Unit) hs' ↦
@@ -301,7 +317,8 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
       refine InRange.nc_bind noCommit_readE fun _ _ ↦ ?_
       refine InRange.nc_bind (noCommit_grind _) fun _ _ ↦ ?_
       refine InRange.nc_bind (p := sampleQueries _ level.queries)
-        (noCommit_sampleQueriesAux _ _ _) fun queries hq ↦ ?_
+        (noCommit_sampleQueriesAux _ _ _) fun r hq ↦ ?_
+      obtain ⟨_, queries⟩ := r
       refine InRange.nc_bind (p := VerifierProgram.sampleChallenge) noCommit_sampleE fun lam _ ↦ ?_
       refine ⟨fun q hqq ↦ ?_, fun words ↦ ?_⟩
       · rw [hgi, ← hdepth]
@@ -333,8 +350,8 @@ theorem noCommit_verifyBusBalance_computed (layout : Layout) :
     NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest_computed _ _ _ _ _
 
 /-- The stack's commitment: the height of the ladder's first level. -/
-theorem inRange_commitStack (μ r : ℕ) (hs : List ℕ) :
-    InRange (commitStack μ r) hs fun _ hs' ↦ ∃ level rest,
+theorem inRange_commitStack (μ r lanes : ℕ) (hs : List ℕ) :
+    InRange (commitStack μ r lanes) hs fun _ hs' ↦ ∃ level rest,
       Whir.ladder μ r = some (level :: rest) ∧ hs' = hs ++ [μ - level.fold + level.logInvRate] := by
   rw [commitStack_eq]
   refine InRange.nc_bind (noCommit_liftOption _) fun shape hc ↦ ?_
@@ -378,7 +395,7 @@ theorem inRange_verifyExecutionClaims {ev : List K → List E → E → Verifier
   refine InRange.nc_bind (noCommit_readSizes _) fun ls _ ↦ ?_
   obtain ⟨layout, rate⟩ := ls
   dsimp only
-  refine InRange.bind (inRange_commitStack _ _ []) fun _ hs' hc ↦ ?_
+  refine InRange.bind (inRange_commitStack _ _ _ []) fun _ hs' hc ↦ ?_
   obtain ⟨level, rest, hcfg, rfl⟩ := hc
   rw [List.nil_append]
   refine InRange.nc_bind (noCommit_readOod _) fun ood _ ↦ ?_

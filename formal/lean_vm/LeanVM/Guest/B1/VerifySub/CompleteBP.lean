@@ -186,9 +186,12 @@ def vsPcp (lm : ℕ) (hs : List ℕ) (rd : Reader) (t : Tree) : Prop :=
 def vsPvt (lm : ℕ) (rows : List ℕ) (n : ℕ) (rd : Reader) (t : Tree) : Prop :=
   t.pops coreProgram rd = [("block_group_order", Tables.vtGOrdW lm (Tables.vtHt rows)), ("zc_tau_max", [gen ^ n])]
 
-/-- `open_stacked`'s entries: the child's Merkle hints, stream by stream. -/
-def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (rd : Reader) (t : Tree) : Prop :=
-  SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings)
+/-- `open_stacked`'s entries: the child's Merkle hints, stream by stream, its stack of `lanes`
+committed lanes. -/
+def vsPos (bytecode : List K) (iv : Digest256) (c : Child) (lanes : ℕ) (rd : Reader) (t : Tree) :
+    Prop :=
+  SameStreams (t.pops coreProgram rd) (Hints.merkleHints true (2 ^ Whir.initialFold - lanes)
+    (Coverage.childOpenings bytecode iv c))
 
 theorem cpσ_136 {lm : ℕ} {hs : List ℕ} {ekb esq e10 e11 e136 e137 e293 : ℕ} {rd : Reader} :
     Tables.cpσ lm hs ekb esq e10 e11 e136 e137 e293 rd (.n (val% «certify_placement» "group_order")) = ofK (addressOfIndex e136) := by

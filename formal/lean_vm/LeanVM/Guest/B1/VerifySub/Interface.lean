@@ -39,8 +39,8 @@ ring switch (`ring_switch_target`, `c_table`), the batching challenge, the place
 the value).
 
 * `bytecodeVars`: the deferred claim's point has `23` coordinates;
-* `VerifySubPre`: `g_squares` holds the exponent table and its window section (`ExpTables`,
-  `ExpWinTab`).
+* `VerifySubPre`: `g_squares` holds the exponent table, its window section and its split tables
+  (`ExpTables`, `ExpWinTab`, `ExpSplitTab`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -54,9 +54,10 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 abbrev bytecodeVars : ℕ := 23
 
 /-- What `verify_sub`'s callers establish: the exponent table at `g_squares` with its window
-section (`exponent_tables`, B1-a's `ExpTables` and `ExpWinTab`). -/
+section and its split tables (`exponent_tables`, B1-a's `ExpTables`, `ExpWinTab` and
+`ExpSplitTab`). -/
 def VerifySubPre (rd : Reader) : List E → Prop
-  | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq
+  | [_, _, _, _, sq, _] => ExpTables rd sq ∧ ExpWinTab rd sq ∧ ExpSplitTab rd sq
   | _ => False
 
 end

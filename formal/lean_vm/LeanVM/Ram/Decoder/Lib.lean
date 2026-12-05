@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Guest.DecodeR.DecodeSites
+public import LeanVM.Ram.Decoder.Walk
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Ram.Rules.Flat
@@ -34,6 +35,7 @@ ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
 ram_enc LeanVM.Guest.B1.OqShape
 ram_enc LeanVM.Guest.DecodeR.CellTabs
+ram_enc LeanVM.Protocol.Compile.Read
 
 /-! ## The tables, literals of the program
 
@@ -57,8 +59,8 @@ ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCell
   xmssRhosCells xmssDigitsCells xmssStartsIds xmssStartsCls xmssSibsCells sphincsWordsCells
   forsSecretsCells forsBitsCells forsKidsCells forsKids1Cells pathBitsCells pathKidsCells
   pathKids1Cells wotsSelsCells wotsStartsCells daWordsCells aggWordsCells verifySubWordsCells
-  osWord9Cells osCallWordsCells lqWordsCells oqFnHeadsCells oqFnRowsCells oqFnSibsCells
-  oqFnArgsCells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells
+  osWord9Cells osCallWordsCells lqWordsCells oqFnOddCells oqFnSibsCells oqFnArgsCells
+  oqLoopL0Cells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells l0RowCellsCells l0RowsCellsCells
 
 /-! ## The powers of `g`, off two tables
 
@@ -124,20 +126,12 @@ ram_rewrite osMaxCalls_eq
 
 /-- The shapes of `openingQueriesLoops`, without their names (strings have no encoding). -/
 def oqShapeTab : Array B1.OqShape :=
-  #[⟨1, 6, 32, 12, 0, 0, 0, 0, 0, []⟩, ⟨0, 4, 16, 12, 0, 0, 0, 0, 0, []⟩,
-    ⟨0, 4, 16, 6, 0, 0, 0, 0, 0, []⟩, ⟨0, 4, 16, 6, 2, 3, 8, 3, 1, [1, 6]⟩,
-    ⟨0, 4, 16, 12, 2, 3, 8, 3, 1, [1, 6]⟩, ⟨0, 4, 16, 6, 3, 6, 12, 4, 1, [1, 6, 360]⟩,
-    ⟨0, 4, 16, 12, 3, 6, 12, 4, 1, [1, 6, 360]⟩, ⟨1, 6, 32, 18, 0, 0, 0, 0, 0, []⟩,
-    ⟨0, 4, 16, 12, 4, 10, 20, 5, 1, [1, 6, 360, 18245760]⟩, ⟨0, 4, 16, 18, 0, 0, 0, 0, 0, []⟩,
-    ⟨0, 4, 16, 12, 5, 15, 36, 6, 1, [1, 6, 360, 18245760, 78274681211224091]⟩,
-    ⟨0, 4, 16, 18, 4, 10, 20, 5, 1, [1, 6, 360, 18245760]⟩,
-    ⟨0, 4, 16, 18, 5, 15, 36, 6, 1, [1, 6, 360, 18245760, 78274681211224091]⟩,
-    ⟨1, 6, 32, 24, 0, 0, 0, 0, 0, []⟩, ⟨0, 4, 16, 18, 2, 3, 8, 3, 1, [1, 6]⟩,
-    ⟨0, 4, 16, 24, 0, 0, 0, 0, 0, []⟩, ⟨0, 4, 16, 18, 3, 6, 12, 4, 1, [1, 6, 360]⟩]
+  #[⟨1, 6, 32, 12⟩, ⟨0, 4, 16, 12⟩, ⟨0, 4, 16, 6⟩, ⟨1, 6, 32, 18⟩, ⟨0, 4, 16, 18⟩,
+    ⟨1, 6, 32, 24⟩, ⟨0, 4, 16, 24⟩]
 
 /-- A query shape, from the table. -/
 theorem oqShapeAt_eq (i : ℕ) : B1.Whir.oqShapeAt i = oqShapeTab.getD i B1.Whir.oqShapeZero := by
-  have h : B1.openingQueriesLoops.map (·.2.2) = oqShapeTab.toList := rfl
+  have h : B1.openingQueriesLoops.map (·.2.2.2) = oqShapeTab.toList := rfl
   rw [B1.Whir.oqShapeAt, ← List.getElem?_map, h, Array.getD_eq_getD_getElem?,
     Array.getElem?_toList]
 

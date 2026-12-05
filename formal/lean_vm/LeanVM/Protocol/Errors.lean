@@ -37,9 +37,9 @@ def verifierQueries : ℕ := 13708
 
 /-- The oracle queries of the honest prover and the verifier together, at most, at a fuel of `fuel`
 nonces per proof of work: the seed's hash and permutation, then per quarter of the program's cost
-(`leanVmCost = 54825`) one tree of at most `2^29` hashes or one search of `fuel` nonces at two
+(`leanVmCost = 54826`) one tree of at most `2^29` hashes or one search of `fuel` nonces at two
 queries each (`proverFactor`), and the verifier's `13708`. -/
-def completenessQueries (fuel : ℕ) : ℕ := 13710 + 54825 * (2 ^ 29 + 2 * fuel + 2)
+def completenessQueries (fuel : ℕ) : ℕ := 13710 + 54826 * (2 ^ 29 + 2 * fuel + 2)
 
 /-- **The completeness error** at a fuel of `fuel` nonces per proof of work, with two independent
 random functions: each of the `Q` queries of the honest prover and the verifier may complete a

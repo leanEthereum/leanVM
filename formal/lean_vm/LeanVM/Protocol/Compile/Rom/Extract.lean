@@ -704,12 +704,12 @@ section
 /-!
 # Word extraction from the random oracle
 
-The compiled verifier authenticates a row by climbing a Merkle path to a root
-(`LeanVM.Protocol.Compile.run`, `openOneWithHash`). The random-oracle theorem replaces each
-commitment of the interactive reading by the word the oracle's answers determine under the root
-(`extract`): at position `p`, an opening that climbs to the root at `p` through answered
-queries, if there is one, gives the row; otherwise the row is zero. Extracted words are well
-shaped (`wellShaped_extract`).
+The compiled verifier authenticates rows by a pruned opening, each row of which climbs a Merkle
+path to the root (`LeanVM.Protocol.Compile.openWithHash_some`, `openOneWithHash`). The
+random-oracle theorem replaces each commitment of the interactive reading by the word the oracle's
+answers determine under the root (`extract`): at position `p`, an opening that climbs to the root
+at `p` through answered queries, if there is one, gives the row; otherwise the row is zero.
+Extracted words are well shaped (`wellShaped_extract`).
 
 The hash is a partial function `H : Bytes → Option Digest256` (the answers recorded so far); the
 climb runs in `Option`, a missing answer failing it.

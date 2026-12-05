@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.WhirTarget
+public import LeanVM.Protocol.Verifier.Queries
 
 /-!
 # Runs ending with no ground challenge
@@ -148,7 +149,7 @@ theorem endsClear_queryOpenings (i : ℕ) (ps : List ℕ) :
     rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inl hR)] at h
     exact absurd h (by rintro ⟨⟩)
   | some v =>
-    obtain ⟨root, height, width⟩ := v
+    obtain ⟨root, height, width, row⟩ := v
     cases os with
     | nil =>
       rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inr rfl)] at h
@@ -301,42 +302,34 @@ theorem ladder_lastQ {μ r : ℕ} {levels : List Whir.Level} (h : Whir.ladder μ
     omega
   exact key μ hb.1 r hb.2 hadm levels h
 
-theorem endsAny_sampleQueriesAux (depth : ℕ) : ∀ fuel rem, 0 < fuel → 0 < rem →
-    EndsAny (sampleQueriesAux depth fuel rem)
-  | 0, _, h, _ => absurd h (by omega)
-  | fuel + 1, rem, _, hr => by
-    unfold sampleQueriesAux
-    simp only [hr.ne', ↓reduceIte]
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    exact endsAny_sampleE.bind fun _ ↦ (endsClear_sampleQueriesAux depth _ _).bind fun _ ↦
-      endsClear_ret _
 where
-  endsClear_sampleQueriesAux (depth : ℕ) : ∀ fuel rem, EndsClear (sampleQueriesAux depth fuel rem)
+  endsClear_samplePositionsAux (depth : ℕ) : ∀ fuel rem, EndsClear (samplePositionsAux depth fuel rem)
     | 0, _ => endsClear_ret _
     | fuel + 1, rem => by
-      unfold sampleQueriesAux
+      unfold samplePositionsAux
       split
       · exact endsClear_ret _
       · simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-        exact (endsAny_sampleE.bind fun _ ↦ (endsClear_sampleQueriesAux depth _ _).bind fun _ ↦
+        exact (endsAny_sampleE.bind fun _ ↦ (endsClear_samplePositionsAux depth _ _).bind fun _ ↦
           endsClear_ret _).clear
 
-theorem endsAny_sampleQueries {depth n : ℕ} (hn : 0 < n) : EndsAny (sampleQueries depth n) :=
-  endsAny_sampleQueriesAux depth n n hn hn
+/-- The final level's queries read their echo: they end with nothing waiting. -/
+theorem endsAny_sampleFinalQueries (depth n : ℕ) : EndsAny (sampleFinalQueries depth n) :=
+  endsAny_bind_right fun _ ↦ endsAny_readE.bind fun _ ↦
+    (endsClear_require _).bind fun _ ↦ endsClear_ret _
 
 theorem endsAny_whirLevelsOpen (logN laneFolds : ℕ) : ∀ (index : ℕ) (levels : List Whir.Level)
     (s : WhirState), (∀ l ∈ levels.getLast?, 1 ≤ l.queries) →
       EndsAny (Whir.whirLevelsOpen logN laneFolds index levels s)
   | _, [], _, _ => endsAny_fail
   | index, [level], s, hq => by
-    have hq1 : 1 ≤ level.queries := hq level rfl
     rw [Whir.whirLevelsOpen]
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     refine endsAny_bind_right fun p ↦ ?_
     obtain ⟨s', rounds⟩ := p
     dsimp only
     refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
-    refine (endsAny_sampleQueries (by omega)).bind fun _ ↦ ?_
+    refine (endsAny_sampleFinalQueries _ _).bind fun _ ↦ ?_
     ends
   | index, level :: next :: rest, s, hq => by
     have ih := fun s ↦ endsAny_whirLevelsOpen logN laneFolds (index + 1) (next :: rest) s

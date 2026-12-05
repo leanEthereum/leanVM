@@ -30,8 +30,9 @@ reference image at the frame, true at any time. Each instruction reads written c
 three cells, a `DEREF`'s pointer. A `DEREF` of mode `cell` stores when its frame side is written,
 loads when its heap side is known written (`hq`) or its offset is in the oracle `O` (the offsets
 whose heap cell the core heap certificate proves written), and links otherwise, learning nothing;
-through a cell known to hold `fp·g^e` (a next frame's pointer) its heap side is the frame's own cell
-`e + o`, which holds `[c]` and is written once `c` is (`nextF`).
+through a cell known to hold `fp·g^e` (a next frame's pointer, the frame's own address) its heap side is the frame's
+own cell `e + o`, which holds `[c]`: it is written once `c` is, and `c` once it is (`nextF`); such a `DEREF` at a
+store's offset may load from a written own cell (`ownW`).
 Hints read and write as the mode walk's `stepHints` says of its written cells, stepped from the
 written cells among those they may read (`readT`), stack runs at once (`wsRuns`). A taken jump is
 one of `Exec`'s kinds: a forward jump; a table jump through a cell to the offsets `tgt` lists
@@ -189,7 +190,8 @@ structure FFun where
   O : Trie Unit
   /-- The oracle's offsets the walk reads, a list (`Ob`, `OracleOk`). -/
   Ol : List ℕ
-  /-- The stores: offsets whose `DEREF` must find its frame side written. -/
+  /-- The stores: offsets whose `DEREF` must find its frame side written, or its heap side a written cell of the
+  frame itself (`ownW`). -/
   S : Trie Unit
   /-- The cuts' stride: they sit at multiples of it (`cutAt`). -/
   cutW : ℕ
@@ -281,13 +283,22 @@ noncomputable def cellF (O : ℕ) (i : ℕ) (A : FSt) (a o c : ℕ) : FSt :=
   else if Bits.has O i then ((A.addNz a).addW c).addQ a o
   else A.addNz a
 
+/-- A `DEREF` through frame cell `a` at offset `o` reads a written cell of the frame itself: `a` is known to hold
+`fp·g^e` and the own cell `e + o` is written. -/
+noncomputable def ownW (A : FSt) (a o : ℕ) : Bool :=
+  match A.st.env.get a with
+  | some (.fpg e) => decide (e + o < pcLim) && A.hasW (e + o)
+  | _ => false
+
 /-- After a `DEREF` of mode `cell` (`B`, from `A`) through frame cell `a` known to hold `fp·g^e`
-at offset `o`: the frame's own cell `e + o` holds `[c]`, and is written once `c` is. -/
+at offset `o`: the frame's own cell `e + o` holds `[c]`; it is written once `c` is, and `c` is written once it
+is (a load). -/
 noncomputable def nextF (A B : FSt) (a o c : ℕ) : FSt :=
   match A.st.env.get a with
   | some (.fpg e) =>
     if e + o < pcLim then
       if B.hasW c then { B.addW (e + o) with cp := B.cp.set c envDepth (e + o) }
+      else if A.hasW (e + o) then { B.addW c with cp := B.cp.set c envDepth (e + o) }
       else { B with cp := B.cp.set c envDepth (e + o) }
     else B
   | _ => B
@@ -310,7 +321,7 @@ noncomputable def stepF (O : ℕ) (S : Trie Unit) (i : ℕ) (A : FSt) : OffsetIn
     else none
   | .set o k0 k1 => some (if Mode.immNz k0 k1 then (A.addW o).addNz o else A.addW o)
   | .deref a o c mode =>
-    if A.hasW a && (!has S i || A.hasW c) then some (derefF O i A a o c mode) else none
+    if A.hasW a && (!has S i || A.hasW c || ownW A a o) then some (derefF O i A a o c mode) else none
   | .keccak m0 m1 m2 m3 tail b8 cap out _ _ outCells =>
     if Bits.sub (keccakMask m0 m1 m2 m3 tail b8 cap) A.w then
       some { A with w := Bits.addRun A.w out outCells.cellCount }

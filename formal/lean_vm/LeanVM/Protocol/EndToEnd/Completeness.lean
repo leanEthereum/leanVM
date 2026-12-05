@@ -30,7 +30,7 @@ the Rust verifier `crates/verifier` at leanVM `40f877dc`. The statements here ar
 
 * `leanVm_complete`: from a witness satisfying leanISA's constraint system at
   admissible sizes, for a valid rate, an honest strategy makes the verifier program accept
-  against every challenge function, committing well-shaped words.
+  against every challenge function, its run shaped.
 * `exists_prove_verifyWith`: for every hash function and permutation, the compiled honest prover
   produces a proof the compiled verifier accepts, as soon as its proof-of-work searches find nonces
   below the fuel; `exists_prove_verify` is the deployed instance.

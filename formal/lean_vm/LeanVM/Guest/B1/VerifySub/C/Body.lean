@@ -241,7 +241,7 @@ theorem vs_rc_holds {κ : ℕ} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ
     rw [ite_pos' hk] at hg
     rw [hg.2.2, hkv, hx, ← pow_sub₀ _ gen_ne_zero hac]
   refine holds_of_good hg ?_
-  simp only [Side]
+  simp only [Fwd.Side]
   rw [ite_pos' hk, hx, hy]
   exact ⟨gen_pow_isInK a, vs_gen_defined hlow (by omega), gen_pow_isInK _,
     vs_gen_defined hlow (by omega), pow_ne_zero _ gen_ne_zero⟩
@@ -250,7 +250,7 @@ theorem vs_quot_holds {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
     (hd : ¬ (x.idx < d.idx ∧ y.idx < d.idx)) (hy : σ y ≠ 0) (hg : Good rd S w σ (.mul d x y)) :
     (Atom.mul d x y).Holds rd σ := by
   refine holds_of_good hg ?_
-  simp only [Side]
+  simp only [Fwd.Side]
   rw [ite_neg' hd]
   exact hy
 

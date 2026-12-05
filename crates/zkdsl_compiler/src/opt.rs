@@ -256,9 +256,12 @@ impl Refs {
     }
 }
 
-/// Every function but the ones whose frame layout an `addr()` fixes, then the jump tables' `KVal::At` targets
-/// moved with the instructions dropped.
+/// Every function but the ones whose frame layout an `addr()` fixes, which only store their loop tail's copies, then
+/// the jump tables' `KVal::At` targets moved with the instructions dropped.
 pub(crate) fn optimize(lowered: &mut [Lowered], tables: &mut JumpTables) {
+    for l in lowered.iter_mut().filter(|l| l.fixed) {
+        store_next_frame_copies(l, &vec![false; l.code.len()]);
+    }
     let mut at_targets: HashMap<String, Vec<u32>> = HashMap::new();
     for k in &tables.slots {
         if let KVal::At(n, i) = k {

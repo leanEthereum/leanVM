@@ -444,10 +444,12 @@ mod tests {
             balance(&mut leaves);
             let mut ps = ProverState::from_label(b"radix-four-gkr-test");
             let (point, values) = prove_products(leaves.clone(), Default::default(), &mut ps);
-            let stream = ps.into_proof().stream;
+            let proof = ps.into_proof();
             assert_eq!(
-                stream[..2],
-                [product(&leaves[0]), product(&leaves[2])].map(|x| to_scalar(&x))
+                proof[..32],
+                [product(&leaves[0]), product(&leaves[2])]
+                    .map(|x| to_scalar(&x).to_bytes())
+                    .concat()
             );
             for lane in 0..3 {
                 assert_eq!(values[lane], mle_eval_e(&leaves[lane], &point));
@@ -478,12 +480,14 @@ mod tests {
             }
             let proof = sparse_ps.into_proof();
             assert_eq!(
-                proof.stream[..2],
-                [product(&dense[0]), product(&dense[2])].map(|x| to_scalar(&x))
+                proof[..32],
+                [product(&dense[0]), product(&dense[2])]
+                    .map(|x| to_scalar(&x).to_bytes())
+                    .concat()
             );
             let mut dense_ps = ProverState::from_label(b"sparse-radix-four-gkr-test");
             assert_eq!(prove_products(dense, Default::default(), &mut dense_ps), proved);
-            assert_eq!(dense_ps.into_proof().stream, proof.stream);
+            assert_eq!(dense_ps.into_proof(), proof);
         }
     }
 
@@ -504,7 +508,7 @@ mod tests {
             balance(&mut leaves);
             let prove = |ones: [Ones; 3]| {
                 let mut ps = ProverState::from_label(b"known-identity-runs");
-                (prove_products(leaves.clone(), ones, &mut ps), ps.into_proof().stream)
+                (prove_products(leaves.clone(), ones, &mut ps), ps.into_proof())
             };
             assert!(
                 prove(Default::default()) == prove([0, 1, 2].map(|_| runs.to_vec())),

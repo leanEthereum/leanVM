@@ -35,8 +35,6 @@ fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N
     ps.add_scalar(F128::new(log_inv_rate as u64, 0));
 }
 
-pub use verifier::Proof;
-
 /// Why [`prove`] produced no proof.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProveError {
@@ -136,7 +134,7 @@ pub fn prove(
     witness: &[(String, Vec<Vec<F128>>)],
     public_input: [F128; 2],
     log_inv_rate: usize,
-) -> Result<(Proof, Stats), ProveError> {
+) -> Result<(Vec<u8>, Stats), ProveError> {
     if !(pcs::MIN_LOG_INV_RATE..=pcs::MAX_LOG_INV_RATE).contains(&log_inv_rate) {
         return Err(ProveError::InvalidRate { log_inv_rate });
     }
@@ -268,7 +266,7 @@ pub fn public_input_bytes(public_input: &[F128; 2]) -> [u8; 32] {
 pub fn verify(
     program: &Program,
     public_input: &[F128; 2],
-    proof: &Proof,
+    proof: &[u8],
 ) -> Result<verifier::Summary, verifier::VerifierError> {
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }

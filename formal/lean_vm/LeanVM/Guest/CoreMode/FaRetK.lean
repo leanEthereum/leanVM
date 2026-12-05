@@ -2,7 +2,8 @@
   LeanVM.Guest.CoreMode.FaRetK
 
   `faRetOk` for the kernel (`faRetK`): one walk of the code by the frame walk's step, checking at each return that the
-  walk's state there has the cells the body's frame runs need written.
+  walk's state there has the cells the body's frame runs need written. Likewise the residual divisors (`nzrOkK`) and
+  the frame runs' cells at a loop's tail call (`faTailK`).
 -/
 
 module
@@ -385,8 +386,8 @@ theorem faRetOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (h : faRetK
 /-! ## The residual divisors, one walk
 
 `nzrOk` asks, at each offset with residual divisors (`FFun.nzr`), the frame walk's state there (`retSt`), which it
-computes from the code's start at each such offset. `nzrRunC` walks the code once, checking each offset's divisors
-against the walk's state as it passes (`nzrOk_of_K`). -/
+computes from the code's start at each such offset. `nzrOkK` walks the code once, checking each offset's divisors
+against the walk's state as it passes (`nzrQ`, `nzrOk_of_K`). -/
 
 /-- The residual divisors `os` of offset `i` written in state `A` and nonzero residuals of `res` there. -/
 noncomputable def nzrAt (res : Exec.Trie (List Mode.Res)) (i : ℕ) (os : List ℕ) (A : FSt) : Bool :=
@@ -493,6 +494,50 @@ theorem nzrOk_of_K {Cf : CFun} {res : Exec.Trie (List Mode.Res)} {C : List (List
       cases hok
     · rw [hA] at hok
       exact hok
+
+/-! ## The frame runs' cells at a loop's tail call, one walk -/
+
+/-- At offset `t`, the walk's state has the cells `N` (bits) written; nothing asked elsewhere. -/
+noncomputable def tailQ (Fn : FFun) (t N : ℕ) (i : ℕ) (cur : Option FSt) (pend : FPend) : Bool :=
+  Bool.rec (motive := fun _ ↦ Bool) true
+    (Option.casesOn (motive := fun _ ↦ Bool) (retStAt Fn i cur pend) false fun A ↦ Bits.sub N A.w) (Nat.beq i t)
+
+/-- **`faTailOk` for the kernel** (`faTailOk_of_K`): for a semantic contract over frame runs (`faTail`), the frame walk
+over the code's chunks `C`, its state at the tail call's `JUMP` (offset `len - 2`) with the frame runs' cells
+written. -/
+noncomputable def faTailK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
+  !faTail Cf || FK.andK (Nat.ble 2 Cf.frame.len) (FK.andK (FK.pcsIncrK Cf.frame.hints)
+    (FK.natF (FK.ofNatsR (runCells Cf.X Cf.fn.body)) fun N ↦ FK.natF (Nat.sub Cf.frame.len 2) fun t ↦
+      (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (tailQ Cf.frame t N) C 0
+        Cf.frame.hints (some (entryF Cf.frame)) []).isSome))
+
+theorem faTailOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (hlen : Cf.frame.len = C.flatten.length)
+    (h : faTailK Cf C = true) : faTailOk Cf C.flatten = true := by
+  unfold faTailOk
+  unfold faTailK at h
+  cases hf : faTail Cf
+  · rfl
+  simp only [hf, Bool.not_true, Bool.false_or, FK.andK_eq, FK.natF_eq, Bool.and_eq_true, Nat.ble_eq,
+    Option.isSome_iff_exists] at h
+  obtain ⟨h2, hd, r, hr⟩ := h
+  have hd := FK.pcsIncr_of_K hd
+  rw [hlen] at h2 hr
+  rw [qRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _), FK.ofNatsR_eq] at hr
+  obtain ⟨S, hS', hok⟩ := qRunF_spec Cf.frame _ C.flatten 0 _ _ _ r hr (C.flatten.length - 2) (by omega)
+  have hpre : preF Cf.frame C.flatten (C.flatten.length - 2) = some S := by
+    rw [preF, ← frameRun_eq hd _ 0 Cf.frame.hints _ _ ⟨hd, fun _ hx ↦ hx, fun _ hx _ ↦ hx⟩]
+    exact hS'
+  rw [Nat.zero_add] at hok
+  have ht : Nat.beq (C.flatten.length - 2) (Nat.sub C.flatten.length 2) = true := Nat.beq_refl _
+  unfold tailQ at hok
+  rw [ht] at hok
+  simp only [Bool.not_true, Bool.false_or]
+  rw [retSt_eq, hpre, Option.bind_some]
+  rcases hA : retStAt Cf.frame (C.flatten.length - 2) S.1 S.2 with _ | A
+  · rw [hA] at hok
+    cases hok
+  · rw [hA] at hok
+    exact List.all_eq_true.mpr fun o ho ↦ Bits.has_of_sub hok (FK.has_ofNats_of_mem ho)
 
 end
 

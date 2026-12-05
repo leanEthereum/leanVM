@@ -94,7 +94,7 @@ open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Fwd
-open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ fn_name_of_find)
+open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul exists_of_length_succ)
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtL completeAtL_tail Returns Kid OutsOk CallsMatch
   RegionsOk outRegion DisjL Within disj_append disj_nil kidsFromIn_of_kidsD regionsOk_of within_append
   LowDef)
@@ -170,7 +170,7 @@ theorem find_l5 : coreProgram.find? fn_idx% «main_loop4» = some (coreProgram.g
   l5_idx
 
 theorem l5_loop : coreProgram.loop fn_idx% «main_loop4» = true := by
-  rw [Program.loop_of_find? find_l5, Fn.loop, l5_body, fn_name_of_find find_l5]
+  rw [Program.loop_of_find? find_l5, Fn.loop, l5_body, Program.id_of_find? find_l5]
   simp [l5Tail]
 
 end

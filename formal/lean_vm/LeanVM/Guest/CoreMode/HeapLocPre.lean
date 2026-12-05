@@ -488,6 +488,14 @@ theorem preLoopF_eq {T : Tabs} {f : Fn} {H : HCert} {n : ℕ} {B : List Stmt} (h
     preLoopF T f H n B = preLoop T f H n := by
   subst h; rfl
 
+/-- **A loop helper with dispatches**: `okLoop` of the function with its top-level dispatches as matches
+(`dispF`). -/
+def okLoopD (T : Tabs) (pows : Exec.PowTree) (sigOf : FnId → HSig) (f : Fn) (H : HCert) (n : ℕ) (ends I : List ℕ) :
+    Bool :=
+  okLoop T pows sigOf (dispF f) H n ends I
+
+theorem dispF_body (f : Fn) : (dispF f).body = dispL f.body := rfl
+
 /-- **`preLoop` with the loop's end given** as `e`, `endOfFn f` (`preLoop_of_E`): its tail by `Res.endOfFn_tail`, where
 `preLoop` evaluates `loopTail` on the body. -/
 def preLoopE (T : Tabs) (f : Fn) (H : HCert) (n : ℕ) (e : Option (Option ℕ)) : Bool :=

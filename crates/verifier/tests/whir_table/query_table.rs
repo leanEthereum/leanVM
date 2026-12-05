@@ -3,10 +3,7 @@
 
 use crate::search::{self, WhirLevelConfig};
 use crate::{read_formal, shapes};
-use verifier::{
-    MAX_HEIGHT, MAX_LEAF_WORDS, MAX_LOG_INV_RATE, MAX_PHASES, MAX_QUERIES, MAX_STACKED_LOG, MIN_LOG_INV_RATE,
-    MIN_STACKED_LOG,
-};
+use verifier::{MAX_LOG_INV_RATE, MAX_STACKED_LOG, MIN_LOG_INV_RATE, MIN_STACKED_LOG};
 
 const LEAN_VERIFIER: &str = "Statement/LeanVmVerifier.lean";
 
@@ -64,21 +61,6 @@ fn whir_query_table_matches_the_search() {
             (column(|lv| lv.k), column(|lv| lv.log_inv_rate)),
             "rate {rate}, log_n {log_n}: crates/verifier's ladder differs from the search's"
         );
-        // Its proofs fit the wire format: Merkle phases, their queries, leaf widths and tree heights.
-        assert!(
-            levels.len() <= MAX_PHASES,
-            "rate {rate}, log_n {log_n}: {} phases",
-            levels.len()
-        );
-        for (level, lv) in levels.iter().enumerate() {
-            let height = lv.log_msg_cols + lv.log_inv_rate;
-            // Level 0 commits base-field lanes, deeper levels two words a lane (`verify_whir`).
-            let leaf_words = (1 << lv.k) * if level == 0 { 1 } else { 2 };
-            assert!(
-                lv.queries <= MAX_QUERIES && height <= MAX_HEIGHT && leaf_words <= MAX_LEAF_WORDS,
-                "rate {rate}, log_n {log_n}, level {level}: past the wire format's bounds"
-            );
-        }
     }
 }
 

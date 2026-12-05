@@ -16,9 +16,10 @@
 //! 2. below the last level, commits the folded lane's low part as the next level's message and sends its high part,
 //!    sends the message's value at an OOD point, draws the queries and `lambda`, opens its own oracle at the queries,
 //!    and adds the OOD and query claims' weights to the weight, the queries' by `induce_basis`;
-//! 3. at the last level, sends the folded lane, opens its oracle at the queries, and closes with the tail sumcheck.
+//! 3. at the last level, sends the folded lane, repeats the queries' first challenge, opens its oracle at the queries,
+//!    and closes with the tail sumcheck.
 
-use fiat_shamir::merkle::{Hash, MerklePath};
+use fiat_shamir::merkle::Hash;
 use primitives::field::{Acc8, F64, F128, F128x8, dot, powers};
 use primitives::hash::OUT_LEN;
 use primitives::multilinear::{eq_table, product_sumcheck};
@@ -68,10 +69,9 @@ fn dot_par(a: &[F128], b: &[F128]) -> F128 {
 /// A committed oracle: its codeword, kept whole, a row per domain point, and the Merkle tree over the rows.
 pub(crate) struct ProverData {
     codeword: Vec<F64>,
+    /// The row's width. A level-0 leaf is `2^ell_0` `K` words, the last lane first: the committed lanes' row behind
+    /// the others' zeros. A deeper level's row is its leaf: `E` lanes, lane 0 first, two words each.
     row_words: usize,
-    /// The leaf's width. At level 0, `2^ell_0` `K` words, the last lane first, of which the row holds the committed
-    /// lanes and the rest are zero. A deeper level's row is its leaf: `E` lanes, lane 0 first, two words each.
-    leaf_words: usize,
     tree: MerkleTree,
 }
 
@@ -88,9 +88,9 @@ impl ProverData {
         self.tree.root()
     }
 
-    /// The Merkle paths of the rows at `queries`.
-    fn open(&self, queries: &[usize]) -> Vec<MerklePath> {
-        self.tree.open(queries, self.leaf_words, |q| self.row(q))
+    /// The Merkle opening of the rows at `queries`.
+    fn open(&self, queries: &[usize]) -> Vec<u8> {
+        self.tree.open(queries, |q| self.row(q))
     }
 }
 
@@ -125,7 +125,6 @@ pub(crate) fn commit(message: &[F64], log_n: usize, log_inv_rate: usize) -> Prov
     ProverData {
         codeword,
         row_words: n_lanes,
-        leaf_words: 1 << INITIAL_FOLDING_FACTOR,
         tree,
     }
 }
@@ -151,7 +150,6 @@ fn commit_ext(message: &[F128], log_msg_cols: usize, log_lanes: usize, log_inv_r
     ProverData {
         codeword,
         row_words,
-        leaf_words: row_words,
         tree,
     }
 }
@@ -244,19 +242,24 @@ impl FoldRounds for Dense {
     }
 }
 
-/// `count` query positions in `0..block_len` in transcript order, duplicates kept: each challenge `c_0 + c_1 y`, as
-/// the integer `c_0 + 2^64 c_1`, gives `floor(128 / log_2(block_len))` of them, its runs of `log_2(block_len)` bits
-/// from the low end, as `verifier`'s `whir.rs` reads them.
-fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
+/// The first challenge, then `count` query positions in `0..block_len` in transcript order, duplicates kept, for
+/// `count >= 1`: each challenge `c_0 + c_1 y`, as the integer `c_0 + 2^64 c_1`, gives `floor(128 / log_2(block_len))`
+/// of them, its runs of `log_2(block_len)` bits from the low end, as `verifier`'s `whir.rs` reads them.
+fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> (F128, Vec<usize>) {
     let d = block_len.trailing_zeros() as usize;
+    let mut first = F128::ZERO;
     let mut out = Vec::with_capacity(count);
     while out.len() < count {
-        let word = u128::from(ps.sample());
+        let sample = ps.sample();
+        if out.is_empty() {
+            first = sample;
+        }
+        let word = u128::from(sample);
         for j in 0..(128 / d).min(count - out.len()) {
             out.push((word >> (j * d)) as usize & (block_len - 1));
         }
     }
-    out
+    (first, out)
 }
 
 /// Prove the weighted claim `<W, f>` on the stack `f` committed in `committed`, `level0` holding its lanes and the
@@ -284,8 +287,10 @@ pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRo
             let _span = tracing::info_span!("Final level").entered();
             ps.add_scalars(&p);
             ps.grind(QUERY_GRINDING_BITS);
-            let queries = sample_queries(ps, block_len, config.queries[level]);
-            ps.hint_merkle(oracle.open(&queries));
+            let (first, queries) = sample_queries(ps, block_len, config.queries[level]);
+            // The echo: the queries' first challenge, the answer to the grind.
+            ps.add_scalar(first);
+            ps.add_merkle_opening(&oracle.open(&queries));
             p.truncate(1 << mu);
             tracing::info_span!("Tail").in_scope(|| product_sumcheck(ps, p, w, 1, F128::ONE));
             return;
@@ -306,9 +311,9 @@ pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRo
 
         // (query) The queries and lambda, one message; then the oracle's rows there.
         ps.grind(QUERY_GRINDING_BITS);
-        let queries = sample_queries(ps, block_len, config.queries[level]);
+        let (_, queries) = sample_queries(ps, block_len, config.queries[level]);
         let lambda = ps.sample();
-        ps.hint_merkle(oracle.open(&queries));
+        ps.add_merkle_opening(&oracle.open(&queries));
         oracle = next;
 
         // (next level) `W += lambda eq(z, .) + sum_q lambda^(q+2) W_(x_q)`.
@@ -334,7 +339,7 @@ mod tests {
     use verifier::Subspace;
 
     /// Committing only the lanes that carry data is indistinguishable from committing the whole `2^log_n` witness
-    /// with an explicit zero tail: same proof, root included.
+    /// with an explicit zero tail: the same transcript, root included. Only the level-0 rows differ, by those lanes.
     #[test]
     fn truncated_lanes_match_an_explicit_zero_tail() {
         for (log_n, lanes) in [(16usize, &[1usize, 5, 64][..]), (18, &[5, 64][..])] {
@@ -361,7 +366,7 @@ mod tests {
                     let mut ps = ProverState::from_label(b"whir-test");
                     let committed = commit(&mut ps, msg, log_n, MIN_LOG_INV_RATE);
                     open(&mut ps, committed, msg.to_vec(), &claims, &ring);
-                    ps.into_proof()
+                    ps.sample()
                 };
                 assert_eq!(prove(&witness[..used]), prove(&witness), "n_lanes = {n_lanes}");
             }

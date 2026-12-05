@@ -2,7 +2,7 @@
   LeanVM.Guest.Count.VsOsLeaf
 
   The check of an arm's callee (`leafOkB`) gives its words bound on the arguments the arm passes it
-  (`leafOkB_sound`).
+  (`leafOkB_sound`); a certificate at an assignment (`statAtB_eval`).
 -/
 
 module
@@ -23,12 +23,11 @@ theorem alook_mem : ∀ {k e : ℕ} {l : List (ℕ × ℕ)}, alook k l = some e 
       · cases h; rw [← hq]; exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (alook_mem h)
 
-/-- **A certificate's bound at an assignment** bounds the words of a tree on arguments `g^e` there. -/
-theorem statAtB_sound {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
-    (hcf : wcertOf f = .stat pre b ks) {asg : List (ℕ × ℕ)} {B : ℕ} (h : statAtB pre b asg B = true)
-    {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
-    (hb : t.BufsOk coreProgram) (ha : ∀ q ∈ asg, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
-    t.total B2C.fs ≤ B := by
+/-- **A certificate at an assignment**: on arguments `g^e` there its preconditions hold and its bound is at most
+`B`. -/
+theorem statAtB_eval {pre : List (ℕ × ℕ)} {b : Aff} {asg : List (ℕ × ℕ)} {B : ℕ} (h : statAtB pre b asg B = true)
+    {args : List E} (ha : ∀ q ∈ asg, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
+    ArgsPre pre args ∧ b.eval args ≤ B := by
   simp only [statAtB, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨⟨hord, hpre⟩, hcs⟩, hle⟩ := h
   have hexp : ∀ k e, alook k asg = some e → argExp args k = e := fun k e he => by
@@ -48,7 +47,15 @@ theorem statAtB_sound {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List 
       obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp (hcs q hq)
       simp only [hexp _ _ he, he, Option.getD_some]
   have hev : b.eval args = affAt asg b := by rw [Aff.eval, affAt, hmap]
-  exact (fs_total_le_of_stat hcf hn hv hb hP).trans (hev ▸ hle)
+  exact ⟨hP, hev ▸ hle⟩
+
+/-- **A certificate's bound at an assignment** bounds the words of a tree on arguments `g^e` there. -/
+theorem statAtB_sound {f : FnId} {pre : List (ℕ × ℕ)} {b : Aff} {ks : List (V × ℕ)}
+    (hcf : wcertOf f = .stat pre b ks) {asg : List (ℕ × ℕ)} {B : ℕ} (h : statAtB pre b asg B = true)
+    {rd : Reader} {t : Tree} {args rets : List E} (hn : t.name = f) (hv : t.Valid coreProgram rd args rets)
+    (hb : t.BufsOk coreProgram) (ha : ∀ q ∈ asg, args.getD q.1 0 = ofK (addressOfIndex q.2)) :
+    t.total B2C.fs ≤ B :=
+  (fs_total_le_of_stat hcf hn hv hb (statAtB_eval h ha).1).trans (statAtB_eval h ha).2
 
 /-- **What an arm passes a callee is one of its assignments.** -/
 theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f args) :
@@ -57,7 +64,7 @@ theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f a
   unfold osAsgs
   split_ifs at h ⊢
   · obtain ⟨r, hr, l, hl, hf, h9⟩ := h
-    refine ⟨[(9, (osLvR m r l).squeezes)], List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
+    refine ⟨[(8, (osLvR m r l).squeezes)], List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
       List.mem_filterMap.mpr ⟨l, List.mem_range.mpr hl, ite_eq_left hf⟩⟩, ?_⟩
     simpa using h9
   any_goals
@@ -71,11 +78,12 @@ theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f a
     · exact hb
   · exact ⟨[], List.mem_singleton_self _, by simp⟩
 
-/-- **An arm's checked callee within `wSBos`** on the arguments the arm passes it. -/
-theorem leafOkB_sound {m : ℕ} {f : FnId} (h : leafOkB m f = true) :
+/-- **An arm's checked callee, no `level_queries` specialization, within `wSBos`** on the arguments the arm
+passes it. -/
+theorem leafOkB_sound {m : ℕ} {f : FnId} (h : leafOkB m f = true) (hq : lqSpecB f = false) :
     TotalLeOn coreProgram B2C.fs f (B1.osArgsOk m f) (fun _ => wSBos f) := by
   intro rd t args rets hn hpre hv hb
-  simp only [leafOkB, Bool.and_eq_true] at h
+  simp only [leafOkB, hq, Bool.false_or, Bool.and_eq_true] at h
   obtain ⟨hnm, hk⟩ := h
   have hc := wcertOf_of_idx (wNameB_spec hnm)
   obtain ⟨a, ha, hargs⟩ := osAsgs_sound hpre

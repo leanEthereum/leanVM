@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.RunId
+public import LeanVM.Guest.B1.Common.Bytes
+public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.WithHash
@@ -19,7 +22,8 @@ public import LeanVM.Protocol.Verifier.KeccakPack
 /-!
 # Phases without commitments
 
-`NoCommit p`: on every path, `p` has no `commit` and no `query` step. It is closed under `bind`
+`NoCommit p`: on every path, `p` has no `commit` and no `query` step (`NoCommitA`,
+`Common/Bytes.lean`). It is closed under `bind`
 (`NoCommit.bind`), and a carried run of such a program keeps the roots and the openings and runs
 on any (`NoCommitA.runT_any`), so a deployed run of it is a run between grounds on the words it
 reads (`runsG_of_runId`). Every phase of the deferring verifier before its stacked opening but the
@@ -35,33 +39,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- No `commit` and no `query` on any path (the recursion). -/
-def NoCommitA {α : Type} : VerifierProgram α → Prop
-  | .ret _ => True
-  | .fail => True
-  | .read k => ∀ x, NoCommitA (k x)
-  | .sample k => ∀ c, NoCommitA (k c)
-  | .grind _ k => NoCommitA k
-  | .commit _ _ _ => False
-  | .query _ _ _ => False
-
 /-- **No `commit` and no `query` on any path.** Irreducible: unfolding it on a large program would
 evaluate the program. -/
 @[irreducible] def NoCommit {α : Type} (p : VerifierProgram α) : Prop := NoCommitA p
 
 theorem noCommit_iff {α : Type} (p : VerifierProgram α) : NoCommit p ↔ NoCommitA p := by
   unfold NoCommit; rfl
-
-theorem NoCommitA.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    (hp : NoCommitA p) (hf : ∀ a, NoCommitA (f a)) : NoCommitA (p.bind f) := by
-  induction p with
-  | ret a => exact hf a
-  | fail => trivial
-  | read k ih => exact fun x ↦ ih x (hp x)
-  | sample k ih => exact fun c ↦ ih c (hp c)
-  | grind b k ih => exact ih hp
-  | commit _ _ _ _ => exact hp.elim
-  | query _ _ _ _ => exact hp.elim
 
 theorem NoCommit.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
     (hp : NoCommit p) (hf : ∀ a, NoCommit (f a)) : NoCommit (p.bind f) :=
@@ -115,14 +98,14 @@ theorem NoCommitA.runT_any {α : Type} (p : VerifierProgram α) : NoCommitA p �
         obtain ⟨h1, h2, h3⟩ := ih hp _ a st' h
         exact ⟨h1, h2, fun O2 R2 ↦ h3 O2 R2⟩
       · simp at h
-  | commit _ _ _ _ => intro hp; exact hp.elim
+  | commit _ _ _ _ _ => intro hp; exact hp.elim
   | query _ _ _ _ => intro hp; exact hp.elim
 
 /-- **A deployed run without commitments is a run between grounds** on the words it reads, from
 the carried state of the sponge it starts from to the carried state of the one it ends with. -/
 theorem runsG_of_runId {α : Type} {p : VerifierProgram α} (hp : NoCommit p) {s : Fs}
     {g : Option E} {sp : Sponge} (hs : Tables.TCar s g sp) {T : List E}
-    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ)} {a : α} {t : VerifierProgramState}
+    {O : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : α} {t : TypedState}
     (h : runId p ⟨sp, T, O, R⟩ = some (a, t)) :
     ∃ xs, T = xs ++ t.stream ∧ t.openings = O ∧ t.roots = R ∧
       Tables.RunsG p s g xs a (Tables.fsOfT t.sponge) t.sponge.ground := by
@@ -436,7 +419,7 @@ open LeanVM.Protocol.Verifier.Claims
 def flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
     VerifierProgram (Layout × ℕ × List StackClaim) :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
-  (commitStack ls.1.stackLog ls.2).bind fun _ ↦
+  (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
   (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
   (busChallenges (busDepth ls.1)).bind fun wb ↦
@@ -475,35 +458,64 @@ theorem verifyStackedOpening_split (μ r : ℕ) (cl : List StackClaim) :
 
 /-! ## From the child's acceptance -/
 
-/-- The deferring verifier's start on a child's proof. -/
-def deferStart (iv pi : Digest256) (π : Proof) : VerifierProgramState :=
-  ⟨⟨keccakF1600 (seedInput iv pi), [], none⟩, π.stream, π.openings, []⟩
+/-- **A child the deferring verifier accepts**: its run on the proof's bytes, to their end; what it
+read is the child's (`Coverage.childRead`); and the typed run on that, to the stream's and the
+openings' end, at the same sponge and roots. -/
+theorem child_accepts {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (h : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof =
+      true) :
+    ∃ (s : VerifierProgramState) (t : TypedState),
+      Compile.runWithHash (m := Id) keccak256 keccakF1600
+          (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+          (Coverage.childBytesStart iv c) = some (true, s) ∧
+        s.proof = [] ∧ Coverage.childRead bytecode iv c = some s.read ∧
+        runId (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+          (Coverage.childVerifierStart bytecode iv c) = some (true, t) ∧
+        t.stream = [] ∧ t.openings = [] ∧ t.sponge = s.sponge ∧ t.roots = s.roots := by
+  have h' : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600
+      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (keccakF1600 (seedInput iv (Node.statementDigest iv c.statement))) c.proof) = true := by
+    rw [verifyDeferred_eq_withHash] at h
+    exact h
+  change (match Compile.runWithHash (m := Id) keccak256 keccakF1600
+      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childBytesStart iv c) with
+    | some (true, s) => s.proof.isEmpty
+    | _ => false) = true at h'
+  rcases hr : Compile.runWithHash (m := Id) keccak256 keccakF1600
+      (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
+      (Coverage.childBytesStart iv c) with _ | ⟨b, s⟩
+  · rw [hr] at h'
+    exact absurd h' Bool.false_ne_true
+  rw [hr] at h'
+  cases b
+  · exact absurd h' Bool.false_ne_true
+  have hp : s.proof = [] := List.isEmpty_iff.mp h'
+  have hread : Coverage.childRead bytecode iv c = some s.read := by
+    unfold Coverage.childRead
+    rw [run_eq_withHash, keccak256With_keccakF1600]
+    simp only [Id.run]
+    rw [hr]
+    simp only [h', ↓reduceIte]
+  obtain ⟨xs, os, h1, h2, hrun⟩ := runTyped_of_run keccak256 keccakF1600 _ _ _ hr
+  obtain rfl : s.read.scalars = xs := h1
+  obtain rfl : s.read.openings = os := h2
+  have ht := hrun [] []
+  simp only [List.append_nil] at ht
+  exact ⟨s, _, rfl, hp, hread, by rw [Coverage.childVerifierStart_of_read hread]; exact ht, rfl,
+    rfl, rfl, rfl⟩
 
-theorem runProof_accepts {P : VerifierProgram Bool} {seed : KeccakState} {π : Proof}
-    (h : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600 P seed π) = true) :
-    ∃ t : VerifierProgramState, runId P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ =
-      some (true, t) ∧ t.stream = [] ∧ t.openings = [] := by
-  unfold runProofWithHash at h
-  revert h
-  match hr : Compile.runWithHash (m := Id) keccak256 keccakF1600 P
-      ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
-  | some (true, s) =>
-    intro h
-    change (s.stream.isEmpty && s.openings.isEmpty) = true at h
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at h
-    exact ⟨s, hr, h.1, h.2⟩
-  | some (false, _) =>
-    intro h
-    change false = true at h
-    exact absurd h Bool.false_ne_true
-  | none =>
-    intro h
-    change false = true at h
-    exact absurd h Bool.false_ne_true
+/-- The deferring verifier reads a child's proof it accepts. -/
+theorem childRead_isSome {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (h : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof =
+      true) : (Coverage.childRead bytecode iv c).isSome := by
+  obtain ⟨s, -, -, -, hread, -⟩ := child_accepts h
+  rw [hread]
+  rfl
 
 /-- A run of `p`, then `ret`, is a run of `p`. -/
 theorem runId_bind_ret {α β : Type} {p : VerifierProgram α} {b : β}
-    {st : VerifierProgramState} {r : β × VerifierProgramState}
+    {st : TypedState} {r : β × TypedState}
     (h : runId (p.bind fun _ ↦ VerifierProgram.ret b) st = some r) :
     ∃ a, runId p st = some (a, r.2) := by
   obtain ⟨a, st', h1, h2⟩ := runId_bind_some h
@@ -512,32 +524,30 @@ theorem runId_bind_ret {α β : Type} {p : VerifierProgram α} {b : β}
   subst h2
   exact ⟨a, h1⟩
 
-/-- **A proof the deferring verifier accepts**: a run of the prefix, then of its stacked opening,
-to the stream's and the openings' end. -/
-theorem accept_deferred {bytecode : List K} {iv pi : Digest256} {c : BytecodeClaim} {π : Proof}
-    (h : verifyDeferred bytecode iv pi c π = true) :
-    ∃ q stq t, runId (flatPre c bytecode pi) (deferStart iv pi π) = some (q, stq) ∧
+/-- **A child the deferring verifier accepts**: a typed run of the prefix on what was read of its
+proof, then of its stacked opening, to the stream's and the openings' end. -/
+theorem accept_deferred {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (h : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof =
+      true) :
+    ∃ q stq t, runId (flatPre c.freshClaim bytecode (Node.statementDigest iv c.statement))
+        (Coverage.childVerifierStart bytecode iv c) = some (q, stq) ∧
       runId (verifyStackedOpening q.1.stackLog q.2.1 q.2.2) stq = some ((), t) ∧
       t.stream = [] ∧ t.openings = [] := by
-  have h' : Id.run (runProofWithHash (m := Id) keccak256 keccakF1600
-      (deferringVerifierProgram c bytecode pi) (keccakF1600 (seedInput iv pi)) π) = true := by
-    rw [verifyDeferred_eq_withHash] at h
-    exact h
-  obtain ⟨t, hrun, ht1, ht2⟩ := runProof_accepts h'
+  obtain ⟨-, t, -, -, -, hrun, ht1, ht2, -, -⟩ := child_accepts h
   rw [deferred_pre] at hrun
   obtain ⟨q, stq, h1, h2⟩ := runId_bind_some hrun
   obtain ⟨u, h3⟩ := runId_bind_ret h2
   exact ⟨q, stq, t, h1, h3, ht1, ht2⟩
 
 /-- A sample's run. -/
-theorem runId_sample_bind {α : Type} (g : E → VerifierProgram α) (st : VerifierProgramState) :
+theorem runId_sample_bind {α : Type} (g : E → VerifierProgram α) (st : TypedState) :
     runId (VerifierProgram.sampleChallenge.bind g) st =
       runId (g (Id.run (squeeze keccakF1600 st.sponge)).1)
         { st with sponge := (Id.run (squeeze keccakF1600 st.sponge)).2 } := rfl
 
 /-- A requirement's run. -/
 theorem runId_require_bind {α : Type} {c : Prop} [Decidable c] {k : Unit → VerifierProgram α}
-    {st : VerifierProgramState} {r : α × VerifierProgramState}
+    {st : TypedState} {r : α × TypedState}
     (h : runId ((VerifierProgram.require c).bind k) st = some r) : c ∧ runId (k ()) st = some r := by
   unfold VerifierProgram.require at h
   split at h
@@ -546,7 +556,7 @@ theorem runId_require_bind {α : Type} {c : Prop} [Decidable c] {k : Unit → Ve
 
 /-- **The stacked opening**: the claims' check, the batching challenge, then `whirOpen` to an end
 passing the terminal's check. -/
-theorem opening_run {μ r : ℕ} {cl : List StackClaim} {st t : VerifierProgramState} {u : Unit}
+theorem opening_run {μ r : ℕ} {cl : List StackClaim} {st t : TypedState} {u : Unit}
     (h : runId (verifyStackedOpening μ r cl) st = some (u, t)) :
     cl.length ≤ maxStackedClaims ∧ ∃ w,
       runId (Whir.whirOpen μ r (batchTarget cl (Id.run (squeeze keccakF1600 st.sponge)).1))

@@ -13,11 +13,11 @@ use primitives::field::F128;
 pub struct AggregateProof {
     /// The point of the deferred bytecode claim, `bytecode_vars()` long; its value is computed from it.
     pub(super) bytecode_point: Vec<F128>,
-    pub(super) proof: verifier::Proof,
+    pub(super) proof: Vec<u8>,
 }
 
 // Wire format: the deferred point (a u64 count, then each element as two u64 limbs, all little-endian),
-// then the VM proof. The encoding is canonical: the VM proof's decoder rejects trailing bytes.
+// then the VM proof, the rest of the bytes.
 
 pub(super) fn encode(point: &[F128], proof: &[u8]) -> Vec<u8> {
     let mut out = (point.len() as u64).to_le_bytes().to_vec();
@@ -44,17 +44,20 @@ pub(super) fn is_sorted(claims: &AggregateClaims) -> bool {
 
 impl AggregateProof {
     pub fn to_bytes(&self) -> Vec<u8> {
-        encode(&self.bytecode_point, &self.proof.to_bytes())
+        encode(&self.bytecode_point, &self.proof)
     }
 
-    /// Decode a proof, `None` if the bytes are not one. This does not verify: call [`Self::verify`].
+    /// Split the bytes into the deferred point and the proof, `None` if the point does not fit. This does not verify:
+    /// call [`Self::verify`].
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let (bytecode_point, proof) = decode(bytes)?;
         if bytecode_point.len() != bytecode_vars() {
             return None;
         }
-        let proof = verifier::Proof::from_bytes(proof)?;
-        Some(Self { bytecode_point, proof })
+        Some(Self {
+            bytecode_point,
+            proof: proof.to_vec(),
+        })
     }
 
     /// Whether this proves `claims`: the lists are sorted, the deferred claim holds, and the stark

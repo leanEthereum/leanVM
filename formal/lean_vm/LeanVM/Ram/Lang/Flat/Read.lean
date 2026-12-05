@@ -102,25 +102,6 @@ def readState (a : Array ℕ) (i : ℕ) : Option (KeccakState × ℕ) :=
     if h : v.size = 25 then some (⟨v, h⟩, j) else none
   | none => none
 
-/-- A Keccak digest: `4` lanes. -/
-def readDigest (a : Array ℕ) (i : ℕ) : Option (Digest256 × ℕ) :=
-  match readU64s a 4 i with
-  | some (r, j) =>
-    let v := r.toArray
-    if h : v.size = 4 then some (⟨v, h⟩, j) else none
-  | none => none
-
-/-- `n` digests. -/
-def readDigests (a : Array ℕ) : ℕ → ℕ → Option (List Digest256 × ℕ)
-  | 0, i => some ([], i)
-  | n + 1, i =>
-    match readDigest a i with
-    | some (x, j) =>
-      match readDigests a n j with
-      | some (r, k) => some (x :: r, k)
-      | none => none
-    | none => none
-
 /-- A memory of `2^κ` words. -/
 def readMemory (κ : ℕ) (a : Array ℕ) (i : ℕ) : Option (MemoryImage κ × ℕ) :=
   match readEs a (2 ^ κ) i with
@@ -271,62 +252,21 @@ def readQueries (a : Array ℕ) :
       | none => none
     | none => none
 
-/-- A Merkle opening: the leaf's index, the leaf, the path. -/
-def readOpening (a : Array ℕ) (i : ℕ) : Option (Opening × ℕ) :=
-  match a[i]? with
-  | some idx =>
-    match a[i + 1]? with
-    | some m =>
-      match readKs a m (i + 2) with
-      | some (leaf, j) =>
-        match a[j]? with
-        | some p =>
-          match readDigests a p (j + 1) with
-          | some (path, k) => some (⟨idx, leaf, path⟩, k)
-          | none => none
-        | none => none
-      | none => none
-    | none => none
-  | none => none
-
-/-- `n` openings. -/
-def readOpenings (a : Array ℕ) : ℕ → ℕ → Option (List Opening × ℕ)
-  | 0, i => some ([], i)
-  | n + 1, i =>
-    match readOpening a i with
-    | some (x, j) =>
-      match readOpenings a n j with
-      | some (r, k) => some (x :: r, k)
-      | none => none
-    | none => none
-
-/-- `n` phases of openings, each its length, then its openings. -/
-def readPhases (a : Array ℕ) : ℕ → ℕ → Option (List (List Opening) × ℕ)
+/-- `n` bytes, each its number modulo `2^8`. -/
+def readBytes (a : Array ℕ) : ℕ → ℕ → Option (List UInt8 × ℕ)
   | 0, i => some ([], i)
   | n + 1, i =>
     match a[i]? with
-    | some m =>
-      match readOpenings a m (i + 1) with
-      | some (x, j) =>
-        match readPhases a n j with
-        | some (r, k) => some (x :: r, k)
-        | none => none
+    | some x =>
+      match readBytes a n (i + 1) with
+      | some (r, k) => some (UInt8.ofNat x :: r, k)
       | none => none
     | none => none
 
-/-- A proof: the stream, the openings. -/
+/-- A proof: its length, then its bytes. -/
 def readProof (a : Array ℕ) (i : ℕ) : Option (Proof × ℕ) :=
   match a[i]? with
-  | some n =>
-    match readEs a n (i + 1) with
-    | some (s, j) =>
-      match a[j]? with
-      | some m =>
-        match readPhases a m (j + 1) with
-        | some (o, k) => some (⟨s, o⟩, k)
-        | none => none
-      | none => none
-    | none => none
+  | some n => readBytes a n (i + 1)
   | none => none
 
 /-- **The extractor's input**: the program, the public input, the permutation queries, the
@@ -389,6 +329,7 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 
 /-! The encodings' lengths of fixed size. -/
 
+@[simp] theorem len_u8 (x : UInt8) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_u64 (x : UInt64) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k (x : K) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_bool (x : Bool) : (CostMachine.encode x).length = 1 := rfl
@@ -401,10 +342,6 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
   rw [CostMachine.encode_vector]
   simp [List.length_flatMap]
-@[simp] theorem len_digest (x : Digest256) : (CostMachine.encode x).length = 4 := by
-  rw [CostMachine.encode_vector]
-  simp [List.length_flatMap]
-
 /-- A read's cursor is its start plus the encoding's length. -/
 macro "cursor_eq" : tactic => `(tactic| (
   simp only [Option.some.injEq, Prod.mk.injEq, true_and]
@@ -500,20 +437,6 @@ theorem readState_at {s : KeccakState} {i : ℕ} (h : At A i (CostMachine.encode
   rw [Vector.length_toList] at hr
   simp only [readState, hr, List.size_toArray, Vector.length_toList, dite_true]
   rfl
-
-theorem readDigest_at {s : Digest256} {i : ℕ} (h : At A i (CostMachine.encode s)) :
-    readDigest A i = some (s, i + (CostMachine.encode s).length) := by
-  rw [CostMachine.encode_vector] at h ⊢
-  have hr := readU64s_at h
-  rw [Vector.length_toList] at hr
-  simp only [readDigest, hr, List.size_toArray, Vector.length_toList, dite_true]
-  rfl
-
-theorem readDigests_at {l : List Digest256} {i : ℕ} (h : At A i (l.flatMap CostMachine.encode)) :
-    readDigests A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
-  many_at _ _ (fun _ ↦ rfl)
-    (fun n _ _ j hx ↦ by rw [readDigests, hx]; dsimp only; cases readDigests A n j <;> rfl)
-    (fun _ _ h ↦ readDigest_at h) l i h
 
 theorem readDeref_at {i : ℕ} {x : DerefMode} (h : At A i (CostMachine.encode x)) :
     readDeref A i = some (x, i + (CostMachine.encode x).length) := by
@@ -650,70 +573,31 @@ theorem readQueries_at {l : List (PermutationQuery KeccakState × KeccakState)} 
     (fun n _ _ j hx ↦ by rw [readQueries, hx]; dsimp only; cases readQueries A n j <;> rfl)
     (fun _ _ h ↦ readQuery_at h) l i h
 
-theorem readOpening_at {i : ℕ} {o : Opening} (h : At A i (CostMachine.encode o)) :
-    readOpening A i = some (o, i + (CostMachine.encode o).length) := by
-  obtain ⟨idx, leaf, path⟩ := o
-  change At A i (idx :: (leaf.length :: leaf.flatMap CostMachine.encode ++
-    (path.length :: path.flatMap CostMachine.encode))) at h
-  rw [At.cons, At.append, At.cons, At.cons] at h
-  obtain ⟨h0, ⟨h1, h2⟩, h3, h4⟩ := h
-  have h1' : A[i + 1]? = some leaf.length := h1
-  have h2' : At A (i + 2) (leaf.flatMap CostMachine.encode) := by simpa [Nat.add_assoc] using h2
-  simp only [readOpening, h0, h1', readKs_at h2']
-  simp only [List.length_cons] at h3 h4
-  rw [show i + 2 + (leaf.flatMap CostMachine.encode).length =
-    i + 1 + ((leaf.flatMap CostMachine.encode).length + 1) by omega, h3]
-  dsimp only
-  rw [readDigests_at h4]
-  cursor_eq
-
-theorem readOpenings_at {l : List Opening} {i : ℕ} (h : At A i (l.flatMap CostMachine.encode)) :
-    readOpenings A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
-  many_at _ _ (fun _ ↦ rfl)
-    (fun n _ _ j hx ↦ by rw [readOpenings, hx]; dsimp only; cases readOpenings A n j <;> rfl)
-    (fun _ _ h ↦ readOpening_at h) l i h
-
-/-- A list of openings, its length first. -/
-def readOpeningList (a : Array ℕ) (i : ℕ) : Option (List Opening × ℕ) :=
-  match a[i]? with
-  | some m => readOpenings a m (i + 1)
-  | none => none
-
-theorem readOpeningList_at {i : ℕ} {l : List Opening} (h : At A i (CostMachine.encode l)) :
-    readOpeningList A i = some (l, i + (CostMachine.encode l).length) := by
-  change At A i (l.length :: l.flatMap CostMachine.encode) at h
-  rw [At.cons] at h
-  simp only [readOpeningList, h.1, readOpenings_at h.2]
-  change _ = some (_, i + (l.length :: l.flatMap CostMachine.encode).length)
-  simp only [List.length_cons]
-  congr 2
-  omega
-
-theorem readPhases_at {l : List (List Opening)} {i : ℕ} (h : At A i (l.flatMap CostMachine.encode)) :
-    readPhases A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
-  many_at (readOpeningList A) _ (fun _ ↦ rfl)
+theorem readBytes_at {l : List UInt8} {i : ℕ} (h : At A i (l.flatMap CostMachine.encode)) :
+    readBytes A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
+  many_at (fun i ↦ (A[i]?).map fun x ↦ (UInt8.ofNat x, i + 1)) _ (fun _ ↦ rfl)
     (fun n i _ j hx ↦ by
-      rw [readPhases]
-      simp only [readOpeningList] at hx
-      split at hx
-      · next m hm => simp only [hx]; cases readPhases A n j <;> rfl
-      · simp at hx)
-    (fun _ _ h ↦ readOpeningList_at h) l i h
+      rw [readBytes]
+      cases hA : A[i]? with
+      | none => simp [hA] at hx
+      | some x =>
+        simp only [hA, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hx
+        obtain ⟨rfl, rfl⟩ := hx
+        cases readBytes A n (i + 1) <;> rfl)
+    (fun x i h ↦ by
+      change At A i [x.toNat] at h
+      simp only [get_at h, Option.map_some, UInt8.ofNat_toNat]
+      rfl) l i h
 
 theorem readProof_at {i : ℕ} {π : Proof} (h : At A i (CostMachine.encode π)) :
     readProof A i = some (π, i + (CostMachine.encode π).length) := by
-  obtain ⟨st, op⟩ := π
-  change At A i ((st.length :: st.flatMap CostMachine.encode) ++
-    (op.length :: op.flatMap CostMachine.encode)) at h
-  rw [At.append, At.cons, At.cons] at h
-  obtain ⟨⟨h0, h1⟩, h2, h3⟩ := h
-  simp only [readProof, h0, readEs_at h1]
-  simp only [List.length_cons] at h2 h3
-  rw [show i + 1 + (st.flatMap CostMachine.encode).length =
-    i + ((st.flatMap CostMachine.encode).length + 1) by omega, h2]
-  dsimp only
-  rw [readPhases_at h3]
-  cursor_eq
+  change At A i (π.length :: π.flatMap CostMachine.encode) at h
+  rw [At.cons] at h
+  simp only [readProof, h.1, readBytes_at h.2]
+  change _ = some (_, i + (π.length :: π.flatMap CostMachine.encode).length)
+  simp only [List.length_cons]
+  congr 2
+  omega
 
 /-- **The extractor's input reads back.** -/
 theorem readExtractorInput_encode (prog : LeanIsaProgram) (input : PublicInput)

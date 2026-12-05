@@ -254,22 +254,18 @@ theorem subArgs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   link_norm
   omega
 
-/-- **Child `c < 2^34`**: its statement, its fixed claim, its proof off its `verify_sub` frame
-(`vsPiR`, at most `Vs`). -/
+/-- **Child `c < 2^34`**: its statement, its fixed claim, its proof the bytes of its walk. -/
 theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) {W : LeanVM.Guest.Fast.WhirTabs} {Vs : ℕ} {tx ts : Array ℕ × Array ℕ}
-    (hx : Region tx) (hs : Region ts) {c : ℕ} (hc : c < 2 ^ 34)
-    (hvs : vsPiRC.price T W d L dl₀ pdl₀ (frR d 19 (subArgsR T d L c) []) ≤ Vs) :
-    decKidRC.price T W d L dl₀ pdl₀ tx ts c ≤
+    (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) (o : List UInt8)
+    {c : ℕ} (hc : c < 2 ^ 34) :
+    decKidRC.price T d L dl₀ pdl₀ tx ts o c ≤
       (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * 54300 +
-        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 54300 + 902500 + 2 * Dl + Vs := by
+        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 54300 + 902500 + 2 * Dl := by
   have := kidStmt_le h hT L hx hs (pdl₀ := pdl₀) hc
-  have := subArgs_le h hT L hc
   have := mw_le (h L) hT.main (k := (val% «main» "child_fresh")) (by omega)
   have := cellPow_le (c := 24 * c) (k := 39) (by omega) (by omega)
   have := wordsFromR_le (h L) 24 ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) (by omega)
   have := fixedOfCells_le (wordsFromR d L ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) 24)
-  have := fr_le (h L) 19 (subArgsR T d L c) [] (w := 6) rfl (by omega)
   rw [decKidRC.price_eq]
   bound_ops
   link_norm
@@ -279,29 +275,27 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
 def kidClaims (ks : List Node.Child) : ℕ :=
   (ks.map fun k ↦ k.statement.claims.xmss.length + k.statement.claims.sphincs.length).sum
 
-/-- **Children `c, c + 1, …`, `n` of them**: `54300` a claim, and each child's own. -/
+/-- **The children of the walks `outs`, the first one child `c`**: `54300` a claim, and each
+child's own. -/
 theorem kids_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) {W : LeanVM.Guest.Fast.WhirTabs} {Vs : ℕ} {tx ts : Array ℕ × Array ℕ}
-    (hx : Region tx) (hs : Region ts) : ∀ n c, c + n ≤ 2 ^ 34 →
-      (∀ c', c ≤ c' → c' < c + n →
-        vsPiRC.price T W d L dl₀ pdl₀ (frR d 19 (subArgsR T d L c') []) ≤ Vs) →
-      kidsR.c0.price T W d L dl₀ pdl₀ tx ts n c ≤
-        kidClaims (kidsR T W d L dl₀ tx ts n c) * 54300 + n * (903000 + 2 * Dl + Vs) + 76
-  | 0, c, _, _ => by
+    (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) :
+    ∀ (outs : List (List UInt8)) (c : ℕ), c + outs.length ≤ 2 ^ 34 →
+      kidsR.c0.price T d L dl₀ pdl₀ tx ts outs c ≤
+        kidClaims (kidsR T d L dl₀ tx ts outs c) * 54300 + outs.length * (903000 + 2 * Dl) + 76
+  | [], c, _ => by
     rw [kidsR.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
+    simp only [List.length_nil]
     link_norm
     omega
-  | n + 1, c, hc, hvs => by
-    have ih := kids_le h hT L hx hs n (c + 1) (by omega) fun c' h1 h2 ↦ hvs c' (by omega)
-      (by omega)
-    have := decKid_le h hT L hx hs (c := c) (by omega) (hvs c (by omega) (by omega))
+  | o :: outs, c, hc => by
+    simp only [List.length_cons] at hc
+    have ih := kids_le h hT L hx hs outs (c + 1) (by omega)
+    have := decKid_le h hT L hx hs o (c := c) (pdl₀ := pdl₀) (by omega)
     rw [kidsR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
     simp only [kidsR, kidClaims, List.map_cons, List.sum_cons, decKidR] at *
     rw [Nat.succ_mul]
-    generalize n * (875768 + 2 * Dl + Vs) = Y at *
+    generalize outs.length * (903000 + 2 * Dl) = Y at *
     bound_ops
     link_norm
     omega

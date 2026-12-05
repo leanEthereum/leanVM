@@ -30,7 +30,7 @@ abbrev FnIs (name : FnId) (ps : List V) (body : List Stmt) : Prop := FnIsP coreP
 
 /-- **Size `m`'s core IR is its template.** -/
 def OsData (m : Nat) : Prop :=
-  FnIs (openStackedName m) (osParams 11) (osBody (osCfg m))
+  FnIs (openStackedName m) (osParams 13) (osBody (osCfg m))
 
 end
 end LeanVM.Guest.B1.Whir

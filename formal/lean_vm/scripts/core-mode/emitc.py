@@ -998,7 +998,7 @@ class Solver:
                     res = ('subR', q, Rr)
                     self.stats['prefix'] += 1
                     return [('run', r, [self.use(('prefix', q, Rr, g), ('under', g, res) if g else res)])]
-            if R[1] != S or R[2] != ((), 0) or R[0][1] > base[1] or (base[1] - R[0][1]) % S or R == Q:
+            if R[1] != S or not S or R[2] != ((), 0) or R[0][1] > base[1] or (base[1] - R[0][1]) % S or R == Q:
                 continue
             if any(C.expOf(base[0], b) < e for b, e in R[0][0]):
                 continue

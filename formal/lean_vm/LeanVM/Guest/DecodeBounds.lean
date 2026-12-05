@@ -4,6 +4,8 @@ public import LeanVM.Guest.Fast.Decode
 public import LeanVM.Guest.Fast.Main
 public import LeanVM.Guest.DecodeR.CoverFacts
 public import LeanVM.Guest.DecodeR.Counts
+public import LeanVM.Guest.DecodeR.ChildBytes
+public import LeanVM.Guest.DecodeR.Whir
 public import LeanVM.Guest.Child.Reads
 public import LeanVM.Ram.Lang.Flat.Encode
 public import LeanVM.Ram.InputBound
@@ -19,7 +21,9 @@ import LeanVM.ToMathlib.List
 
 * `decoderExplains_decode`: `decode`'s decodings explain the public input (`guest_knowledge`);
 * **`encode_decode_length_le`**: on a valid execution, the encoding of `decode`'s decoding has at
-  most `outBound κ = 2189305 + 697 · 2^κ` numbers;
+  most `outBound κ = 11726489 + 697 · 2^κ` numbers;
+* `kid_scalars_le`: on a valid execution, each child's `verify_sub` frame read at most `8192`
+  scalars;
 * `decoderInput_length_le`: the decoder's input, the program and the execution, at most
   `6291459 + 2 · 2^κ` numbers.
 
@@ -31,10 +35,13 @@ witness `decWitN`, so its length is a sum of:
 * the IV, `4`; the statement, `57 + 3·(x + s)` at most, its `x` leanXMSS and `s` leanSPHINCS
   claims (`3` numbers each) at most `2^κ` each, its deferred claim `24` cells at most;
 * the children, at most `16`, each a statement whose claims lie in the two regions of the coverage
-  table (`kidSlots`, at most `2^κ` slots together), a claim, and a proof: its stream the cursor's
-  words (at most `8192`: the child's proof is accepted, `stream_le_of_verifyDeferred`) and
-  `open_stacked`'s, and its openings `open_stacked`'s tables' (`whirTabs`), at most `54791`
-  numbers besides the cursor (`proofTableLength_le`, by evaluation over the `44` sizes and rates);
+  table (`kidSlots`, at most `2^κ` slots together), a claim, and a proof, a number a byte: the
+  deferring verifier's typed run accepts what the child's frame read
+  (`guest_children_typed`), so the bytes are at most `16` a scalar of at most `8192`
+  (`DecodeR.length_childBytes_le`) and the openings' (`DecodeR.phasesBytes`), at most `536176`
+  whatever the frames hold (`proofBytesTab_le`, by evaluation over the `44` sizes and rates: one
+  opening a sampled query, a level-0 leaf of at most `127` words, a deeper one of `2 I`, a path of
+  the level's depth);
 * the raw signatures, at most `2^κ` of each scheme, `101` numbers a leanXMSS one and `489` a
   leanSPHINCS one with their claims;
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `97`.
@@ -45,10 +52,11 @@ namespace LeanVM.Guest.End
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMachine
 open LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Main LeanVM.Guest.Fast LeanVM.Ram.Lang.Flat
+open LeanVM.Guest.DecodeR (phaseBytes phasesBytes)
 
 /-- **The bound on the decoder's output's length**, on a memory of `2^κ` words:
-`2189305 + 697 · 2^κ`. -/
-@[expose] public def outBound (κ : ℕ) : ℕ := 2189305 + 697 * 2 ^ κ
+`11726489 + 697 · 2^κ`. -/
+@[expose] public def outBound (κ : ℕ) : ℕ := 11726489 + 697 * 2 ^ κ
 
 /-! ## Lengths of encodings -/
 
@@ -145,156 +153,225 @@ theorem length_encode_sphincsRaw (p : LeanSphincsClaim × Sphincs.Signature) :
 
 /-! ## A child's proof -/
 
-/-- A level's row's words: `2^folds` at level `0`, both limbs of each deeper. -/
-def rowLength (s : Oq) : ℕ := if s.base = 1 then s.I else 2 * s.I
-
-/-- The openings a level's dispatch `c` reads: the odd first query, then two per iteration at
-level `0`, one deeper. -/
-def callQueries (c : OsCall) : ℕ :=
-  (if c.odd = 1 then 1 else 0) + c.N * (if c.shape.oq.base = 1 then 2 else 1)
-
-/-- One of its openings' encoding's length: the position, the row, the path below and in the
-cap. -/
-def openingLength (c : OsCall) : ℕ := 3 + rowLength c.shape.oq + 4 * (c.shape.oq.pd + c.cd)
-
-/-- A level's openings' encoding's length. -/
-def callLength (c : OsCall) : ℕ := 1 + callQueries c * openingLength c
-
-/-- **A child proof's encoding's length besides the cursor's words**, at the index `j` of its
-size and rate: the stream's words `open_stacked` reads and the levels' openings. -/
-def proofTableLength (j : ℕ) : ℕ :=
-  2 + 2 * osWordsTab.getD j 0 + ((osCallsTab.getD j []).map callLength).sum
-
-theorem length_wordsFrom (rd : Reader) : ∀ (a : K) (n : ℕ), (wordsFrom rd a n).length = n
-  | _, 0 => rfl
-  | a, n + 1 => by rw [wordsFrom, List.length_cons, length_wordsFrom rd _ n]
-
-/-- A query's row and its path below the cap. -/
-def QueryShaped (s : Oq) (w : QW) : Prop := w.2.1.length = rowLength s ∧ w.2.2.length = s.pd
-
-theorem oqQueryA_shaped (s : Oq) (lanes : List ℕ) (cd : ℕ) (rd : Reader) (bp : E) (b : ℕ)
-    (emit : Bool) (σ : Val) : QueryShaped s (oqQueryA s lanes cd rd bp b emit σ) := by
-  refine ⟨?_, ?_⟩
-  · show (oqRow s b σ).length = _
-    unfold oqRow rowLength
-    split
-    · simp
-    · simp [List.length_flatMap, List.map_const', Nat.mul_comm]
-  · show (oqSibsOf s.pd (oqCh s b emit) σ).length = _
-    simp [oqSibsOf]
-
-theorem oqIterA_spec (s : Oq) (lanes : List ℕ) (cd : ℕ) (rd : Reader) (σ : Val) :
-    (oqIterA s lanes cd rd σ).length = (if s.base = 1 then 2 else 1) ∧
-      ∀ w ∈ oqIterA s lanes cd rd σ, QueryShaped s w := by
-  unfold oqIterA
-  split
-  · refine ⟨rfl, fun w hw ↦ ?_⟩
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-    rcases hw with rfl | rfl <;> exact oqQueryA_shaped _ _ _ _ _ _ _ _
-  · refine ⟨rfl, fun w hw ↦ ?_⟩
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-    subst hw
-    exact oqQueryA_shaped _ _ _ _ _ _ _ _
-
-theorem oqItersFrom_spec (s : Oq) (lanes : List ℕ) (cd loop : ℕ) (rd : Reader) (Vn : NFrames)
-    (la : List E) : ∀ (n : ℕ) (x : E),
-    (oqItersFrom s lanes cd loop rd Vn la n x).length = n * (if s.base = 1 then 2 else 1) ∧
-      ∀ w ∈ oqItersFrom s lanes cd loop rd Vn la n x, QueryShaped s w
-  | 0, _ => ⟨by simp [oqItersFrom], by simp [oqItersFrom]⟩
-  | n + 1, x => by
-    obtain ⟨h1, h2⟩ := oqIterA_spec s lanes cd rd (Vn loop (x :: la) [])
-    obtain ⟨h3, h4⟩ := oqItersFrom_spec s lanes cd loop rd Vn la n (x * gen)
-    rw [oqItersFrom, List.length_append, h1, h3]
-    refine ⟨by rw [Nat.succ_mul]; omega, fun w hw ↦ ?_⟩
-    rcases List.mem_append.1 hw with hw | hw
-    · exact h2 w hw
-    · exact h4 w hw
-
-theorem oqsOfA_spec (s : Oq) (lanes : List ℕ) (cd odd loop N : ℕ) (rd : Reader) (σ : Val)
-    (Vn : NFrames) :
-    (oqsOfA s lanes cd odd loop N rd σ Vn).length =
-        (if odd = 1 then 1 else 0) + N * (if s.base = 1 then 2 else 1) ∧
-      ∀ w ∈ oqsOfA s lanes cd odd loop N rd σ Vn, QueryShaped s w := by
-  obtain ⟨h1, h2⟩ := oqItersFrom_spec s lanes cd loop rd Vn (oqLoopArgs s σ) N 1
-  unfold oqsOfA
-  rw [List.length_append, h1]
-  refine ⟨by split <;> rfl, fun w hw ↦ ?_⟩
-  rcases List.mem_append.1 hw with hw | hw
-  · split at hw
-    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
-      subst hw
-      exact oqQueryA_shaped _ _ _ _ _ _ _ _
-    · simp at hw
-  · exact h2 w hw
-
-theorem length_encode_opening (o : Opening) :
-    (encode o).length = 3 + o.leaf.length + 4 * o.path.length := by
-  show ([o.leafIndex] ++ encode o.leaf ++ encode o.path).length = _
-  rw [List.length_append, List.length_append, length_encode_list_eq o.leaf 1 (fun _ _ ↦ rfl),
-    length_encode_list_eq o.path 4 (fun d _ ↦ length_encode_digest d)]
-  simp only [List.length_singleton]
+/-- A level-0 row of fewer than `128` zero lanes has at most `127` words. -/
+theorem length_l0Row_le {z : ℕ} (hz : z < 128) (b : ℕ) (σ : Val) : (l0Row z b σ).length ≤ 127 := by
+  simp only [l0Row, l0N, List.length_append, List.length_replicate, List.length_map,
+    List.length_range]
   omega
 
-theorem length_encode_levelOsA (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames)
-    (c : OsCall) : (encode (levelOsA lanes rd σ Vn c)).length = callLength c := by
-  unfold levelOsA levelOsF levelOsQ levelOsAt
-  generalize oqCallArgs _ _ c.N c.odd = a
-  generalize Vn c.lq _ _ = fr
-  obtain ⟨h1, h2⟩ := oqsOfA_spec c.shape.oq lanes c.cd c.odd c.loop c.N rd
-    (Vn c.fn a [fr (.n 18)]) Vn
-  rw [length_encode_list_eq _ (openingLength c), List.length_map, h1]
-  · rfl
-  · intro o ho
-    obtain ⟨w, hw, rfl⟩ := List.mem_map.1 ho
-    obtain ⟨hr, hp⟩ := h2 w hw
-    rw [length_encode_opening]
-    simp only [Whir.toOpening, List.length_append, Whir.capSibsOf, List.length_map,
-      List.length_range, hr, hp]
-    unfold openingLength
+/-- An opened position's row: at most `127` words at level 0, `2 I` deeper. -/
+def rowMax (s : Oq) : ℕ := if s.base = 1 then 127 else 2 * s.I
+
+/-- An opened position's leaf and path: a row of at most `rowMax` words, a path of at most the
+level's depth below the cap. -/
+def QueryShaped (s : Oq) (w : QW) : Prop := w.2.1.length ≤ rowMax s ∧ w.2.2.length ≤ s.pd
+
+theorem oqIterA_spec (s : Oq) (lanes : List ℕ) (rd : Reader) (Vn : NFrames) (σ : Val) :
+    ∀ w ∈ oqIterA s lanes rd Vn σ, QueryShaped s w := by
+  intro w hw
+  by_cases hb : s.base = 1
+  · have hr : rowMax s = 127 := by simp [rowMax, hb]
+    have hz := DecodeR.logGTWith_lt lanes (σ (.n oqZeros)) (b := 128) (by omega)
+    simp only [oqIterA, hb, ↓reduceIte, oqIter1Z, oqIter1At] at hw
+    generalize logGTWith lanes (σ (.n oqZeros)) 128 = z at hz hw
+    generalize Vn (level0RowsFns.getD z 1) _ _ = fr at hw
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+    rcases hw with rfl | rfl
+    · exact ⟨by rw [hr]; exact length_l0Row_le hz 3 fr, by simp [oqQuery1W, oqSibsOf]⟩
+    · exact ⟨by rw [hr]; exact length_l0Row_le hz (l0B1 z) fr, by simp [oqQuery1W, oqSibsOf]⟩
+  · have hr : rowMax s = 2 * s.I := by simp [rowMax, hb]
+    have hrow : (oqRow s oqB0 σ).length = 2 * s.I := by
+      unfold oqRow
+      simp [List.length_flatMap, Nat.mul_comm]
+    simp only [oqIterA, hb, ↓reduceIte, List.mem_cons, List.not_mem_nil, or_false] at hw
+    subst hw
+    exact ⟨by rw [hr]; exact hrow.le, by simp [oqQueryW, oqSibsOf]⟩
+
+theorem oqItersFrom_spec (s : Oq) (lanes : List ℕ) (loop : ℕ) (rd : Reader)
+    (Vn : NFrames) (la : List E) : ∀ (n : ℕ) (x : E),
+    ∀ w ∈ oqItersFrom s lanes loop rd Vn la n x, QueryShaped s w
+  | 0, _ => by simp [oqItersFrom]
+  | n + 1, x => by
+    intro w hw
+    rw [oqItersFrom] at hw
+    rcases List.mem_append.1 hw with hw | hw
+    · exact oqIterA_spec s lanes rd Vn _ w hw
+    · exact oqItersFrom_spec s lanes loop rd Vn la n (x * gen) w hw
+
+/-- `opening_queries`' opened positions are shaped, a position opened alone at level 0 only. -/
+theorem oqsOfA_spec (s : Oq) (lanes : List ℕ) (odd first loop N : ℕ) (ho : odd = 1 → s.base = 1)
+    (rd : Reader) (σ : Val) (Vn : NFrames) :
+    ∀ w ∈ oqsOfA s lanes odd first loop N rd σ Vn, QueryShaped s w := by
+  intro w hw
+  unfold oqsOfA at hw
+  rcases List.mem_append.1 hw with hw | hw
+  · split at hw
+    · next h1 =>
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hw
+      subst hw
+      have hr : rowMax s = 127 := by simp [rowMax, ho h1]
+      unfold Fast.oqFirstA Fast.oqFirstZ
+      have hz := DecodeR.logGTWith_lt lanes ((Vn first (oqFirstArgs σ) []) (.n oqFZeros))
+        (b := 128) (by omega)
+      generalize logGTWith lanes _ 128 = z at hz
+      generalize Vn (level0RowFns.getD z 1) _ _ = fr
+      exact ⟨by rw [hr]; exact length_l0Row_le hz 2 fr, by simp [oqQuery1W, oqSibsOf]⟩
+    · simp at hw
+  · exact oqItersFrom_spec s lanes loop rd Vn _ N 1 w hw
+
+/-- A level's openings' bytes, by its dispatch: each query's row and its path into the root. -/
+def callBytes (c : OsCall) : ℕ :=
+  c.queries * (8 * rowMax c.shape.oq + 32 * (c.shape.oq.pd + c.cd))
+
+theorem sum_map_le_length_mul {α : Type} (f : α → ℕ) (B : ℕ) : ∀ l : List α,
+    (∀ a ∈ l, f a ≤ B) → (l.map f).sum ≤ l.length * B
+  | [], _ => by simp
+  | a :: l, h => by
+    have ha := h a List.mem_cons_self
+    have ih := sum_map_le_length_mul f B l fun b hb ↦ h b (List.mem_cons_of_mem _ hb)
+    rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
     omega
 
-/-- **A child proof's length**: twice the cursor's words and the tables' part
-(`proofTableLength`). -/
-theorem length_encode_vsPiOfN (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
-    ∃ j, (encode (vsPiOfN rd σ Vn cl)).length =
-      2 * cl (σ (.n (val% «verify_sub» "stream")))
-        (σ (.n (val% «verify_sub» "sumcheck_target~2"))) +
-        proofTableLength j := by
+/-- **A level's openings from its opened positions**: one a sampled query, at most `callBytes`
+bytes, each leaf of at most `128` words, each position below `2^64`. -/
+theorem levelOsOf_spec (rd : Reader) (c : OsCall) (cap qs : E) (ws : List QW)
+    (hI : c.shape.oq.I ≤ 64) (hws : ∀ w ∈ ws, QueryShaped c.shape.oq w) :
+    phaseBytes (levelOsOf rd c cap qs ws) ≤ callBytes c ∧
+      (levelOsOf rd c cap qs ws).length = c.queries ∧
+      ∀ o ∈ levelOsOf rd c cap qs ws, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
+  have hrow : rowMax c.shape.oq ≤ 128 := by unfold rowMax; split <;> omega
+  have hat : ∀ p, QueryShaped c.shape.oq (Whir.osOpenedAt ws p) ∧ (Whir.osOpenedAt ws p).1 = p :=
+    fun p ↦ by
+      unfold Whir.osOpenedAt
+      generalize hf : List.find? _ ws = r
+      rcases r with _ | w
+      · exact ⟨⟨Nat.zero_le _, Nat.zero_le _⟩, rfl⟩
+      · exact ⟨hws w (List.mem_of_find?_eq_some hf), by simpa using List.find?_some hf⟩
+  have hop : ∀ o ∈ levelOsOf rd c cap qs ws,
+      8 * o.leaf.length + 32 * o.path.length ≤
+        8 * rowMax c.shape.oq + 32 * (c.shape.oq.pd + c.cd) ∧
+      o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := fun o ho ↦ by
+    obtain ⟨j, -, rfl⟩ := List.mem_map.1 ho
+    obtain ⟨⟨h1, h2⟩, h3⟩ := hat (Whir.osQPos rd qs j)
+    have hp : (Whir.toOpening rd cap c.cd c.depth
+        (Whir.osOpenedAt ws (Whir.osQPos rd qs j))).path.length =
+        (Whir.osOpenedAt ws (Whir.osQPos rd qs j)).2.2.length + c.cd := by
+      simp [Whir.toOpening, Whir.capSibsOf]
+    refine ⟨?_, le_trans h1 hrow, ?_⟩
+    · rw [hp]
+      show 8 * (Whir.osOpenedAt ws (Whir.osQPos rd qs j)).2.1.length + _ ≤ _
+      omega
+    · show (Whir.osOpenedAt ws (Whir.osQPos rd qs j)).1 < 2 ^ 64
+      rw [h3]
+      exact Value.kToNat_lt _
+  refine ⟨?_, by simp [levelOsOf], fun o ho ↦ (hop o ho).2⟩
+  have := sum_map_le_length_mul (fun o : Opening ↦ 8 * o.leaf.length + 32 * o.path.length) _ _
+    fun o ho ↦ (hop o ho).1
+  unfold phaseBytes callBytes
+  simpa [levelOsOf] using this
+
+/-- **A level's openings**: its queries', at most `callBytes` bytes, each leaf of at most `128`
+words, each position below `2^64`. -/
+theorem levelOsA_spec (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) (c : OsCall)
+    (hI : c.shape.oq.I ≤ 64) (hb : c.base = c.shape.oq.base) (hb1 : c.base ≤ 1) :
+    phaseBytes (levelOsA lanes rd σ Vn c) ≤ callBytes c ∧
+      (levelOsA lanes rd σ Vn c).length = c.queries ∧
+      ∀ o ∈ levelOsA lanes rd σ Vn c, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
+  have hodd : ∀ fr : Val, lqOddA lanes c fr = 1 → c.shape.oq.base = 1 := fun fr h ↦ by
+    have := Nat.min_le_right (logGTWith lanes (fr (.n (Whir.lqOddG c.base))) 128) c.base
+    unfold lqOddA at h
+    omega
+  unfold levelOsA levelOsF levelOsQ levelOsAt
+  exact levelOsOf_spec rd c _ _ _ hI
+    (oqsOfA_spec c.shape.oq lanes _ c.first c.loop _ (hodd _) rd _ Vn)
+
+/-- The openings' bytes of the size and rate of index `j`. -/
+def proofBytesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map callBytes).sum
+
+/-- The openings' bytes, at most `536176` (`44` sizes and rates). -/
+theorem proofBytesTab_le (j : ℕ) : proofBytesTab j ≤ 536176 := by
+  by_cases hj : j < 44
+  · have key : ∀ j < 44, proofBytesTab j ≤ 536176 := by decide +kernel
+    exact key j hj
+  · have h2 : osCallsTab.length ≤ j := by
+      have : osCallsTab.length = 44 := by decide +kernel
+      omega
+    simp only [proofBytesTab, List.getD_eq_default _ _ h2]
+    simp
+
+/-- A dispatch of entry `j` is one of the table's. -/
+theorem osCall_ok {j : ℕ} {c : OsCall} (hc : c ∈ osCallsTab.getD j []) : DecodeR.CallOk c := by
+  have hj : j < osCallsTab.length := by
+    by_contra hj
+    rw [List.getD_eq_default _ _ (by omega)] at hc
+    simp at hc
+  exact DecodeR.callOk (List.mem_flatten.mpr
+    ⟨_, by rw [List.getD_eq_getElem _ _ hj]; exact List.getElem_mem hj, hc⟩)
+
+/-- A level's openings of a dispatch of the table (`levelOsA_spec`). -/
+theorem levelOsA_tab (lanes : List ℕ) (rd : Reader) (σ : Val) (Vn : NFrames) {j : ℕ} {c : OsCall}
+    (hc : c ∈ osCallsTab.getD j []) :
+    phaseBytes (levelOsA lanes rd σ Vn c) ≤ callBytes c ∧
+      (levelOsA lanes rd σ Vn c).length = c.queries ∧
+      ∀ o ∈ levelOsA lanes rd σ Vn c, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 :=
+  levelOsA_spec lanes rd σ Vn c (osCall_ok hc).rows (osCall_ok hc).base (osCall_ok hc).baseLe
+
+/-- **What a `verify_sub` frame read of the openings**, whatever the frames hold: at most
+`536176` bytes, each leaf of at most `128` words. -/
+public theorem vsPiOfN_openings (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
+    phasesBytes (vsPiOfN rd σ Vn cl).openings ≤ 536176 ∧
+      ∀ phase ∈ (vsPiOfN rd σ Vn cl).openings, ∀ o ∈ phase, o.leaf.length ≤ 128 := by
   rw [← vsPiOfA_tabs]
   unfold vsPiOfA vsPiOfS vsPiOfM
   generalize logGTWith _ _ 4 * 11 + _ = j
-  refine ⟨j, ?_⟩
   unfold vsPiOfAt
   generalize Vn (openStackedIdx _) _ _ = fr
-  show (encode (_ : List E) ++ encode (_ : List (List Opening))).length = _
-  rw [List.length_append, length_encode_Es, List.length_append, length_wordsFrom,
-    length_wordsFrom, length_encode_list, List.map_map]
-  have : ((fun a ↦ (encode a).length) ∘ levelOsA whirTabs.lanes rd fr Vn) = callLength :=
-    funext fun c ↦ length_encode_levelOsA _ _ _ _ c
-  rw [this]
-  simp only [proofTableLength, whirTabs, List.getD_toArray]
-  omega
+  have hcalls : whirTabs.calls.getD j [] = osCallsTab.getD j [] := List.getD_toArray _ _ _
+  dsimp only
+  rw [hcalls]
+  refine ⟨le_trans ?_ (proofBytesTab_le j), fun phase hp o ho ↦ ?_⟩
+  · unfold phasesBytes proofBytesTab
+    rw [List.map_map]
+    refine List.sum_le_sum fun c hc ↦ ?_
+    exact (levelOsA_tab _ rd fr Vn hc).1
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hp
+    exact ((levelOsA_tab _ rd fr Vn hc).2.2 o ho).1
 
-/-- The tables' part of a child proof's length, at most `54791` (`44` sizes and rates). -/
-theorem proofTableLength_le (j : ℕ) : proofTableLength j ≤ 54791 := by
+/-! ### The openings' count and positions -/
+
+/-- The openings of the size and rate of index `j`: its levels' queries. -/
+def queriesTab (j : ℕ) : ℕ := ((osCallsTab.getD j []).map (·.queries)).sum
+
+/-- The openings of a size and rate, at most `362` (`44` sizes and rates). -/
+theorem queriesTab_le (j : ℕ) : queriesTab j ≤ 362 := by
   by_cases hj : j < 44
-  · have key : ∀ j < 44, proofTableLength j ≤ 54791 := by decide +kernel
+  · have key : ∀ j < 44, queriesTab j ≤ 362 := by decide +kernel
     exact key j hj
-  · have h1 : osWordsTab.length ≤ j := by
-      have : osWordsTab.length = 44 := by decide +kernel
-      omega
-    have h2 : osCallsTab.length ≤ j := by
+  · have h2 : osCallsTab.length ≤ j := by
       have : osCallsTab.length = 44 := by decide +kernel
       omega
-    simp only [proofTableLength, List.getD_eq_default _ _ h1, List.getD_eq_default _ _ h2]
+    simp only [queriesTab, List.getD_eq_default _ _ h2]
     simp
 
-/-- A child proof's stream begins with its cursor's words. -/
-theorem cursor_le_stream (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
-    cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~2"))) ≤
-      (vsPiOfN rd σ Vn cl).stream.length := by
-  simp only [vsPiOfN, List.length_append, VerifySub.wordsAt, List.length_map, List.length_range]
-  omega
+/-- **What a `verify_sub` frame read of the openings, counted**, whatever the frames hold: at
+most `362` openings, each at a position below `2^64`. -/
+public theorem vsPiOfN_openings_count (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) :
+    (((vsPiOfN rd σ Vn cl).openings.map List.length).sum ≤ 362) ∧
+      ∀ phase ∈ (vsPiOfN rd σ Vn cl).openings, ∀ o ∈ phase, o.leafIndex < 2 ^ 64 := by
+  rw [← vsPiOfA_tabs]
+  unfold vsPiOfA vsPiOfS vsPiOfM
+  generalize logGTWith _ _ 4 * 11 + _ = j
+  unfold vsPiOfAt
+  generalize Vn (openStackedIdx _) _ _ = fr
+  have hcalls : whirTabs.calls.getD j [] = osCallsTab.getD j [] := List.getD_toArray _ _ _
+  dsimp only
+  rw [hcalls]
+  refine ⟨le_trans (le_of_eq ?_) (queriesTab_le j), fun phase hp o ho ↦ ?_⟩
+  · unfold queriesTab
+    rw [List.map_map]
+    exact congrArg List.sum (List.map_congr_left fun c hc ↦ (levelOsA_tab _ rd fr Vn hc).2.1)
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hp
+    exact ((levelOsA_tab _ rd fr Vn hc).2.2 o ho).2
 
 /-! ## The counts -/
 
@@ -378,53 +455,46 @@ theorem length_kidStmt_le (rd : Reader) (σ : Val) (c : ℕ) {M : ℕ} (hc : Val
   simp only [kidStmt, length_encode_statement, List.length_map]
   omega
 
-/-- A child of the decoding: its statement, its proof's claim, its proof. -/
-theorem length_decKid_le (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) {M c : ℕ}
-    (hc : ValidCounts σ M)
-    (hcl : cl (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "stream")))
-      (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "sumcheck_target~2")))
-      ≤ 8192) :
-    (encode (decKid rd σ (fun args ↦ vsPiOfN rd (Vn (fn_idx% verify_sub) args []) Vn cl) c)).length
-      ≤ 71283 + 3 * M := by
+/-- A child of the decoding: its statement, its proof's claim, its proof of at most `P` bytes. -/
+theorem length_decKid_le (rd : Reader) (σ : Val) (wV : List E → Proof) {M c P : ℕ}
+    (hc : ValidCounts σ M) (hp : (wV (subArgs rd σ c)).length ≤ P) :
+    (encode (decKid rd σ wV c)).length ≤ 109 + P + 3 * M := by
   have hs := length_kidStmt_le rd σ c hc
   have hf := fixed_point_le rd (σ (.n (val% «main» "child_fresh")) * gen ^ (24 * c))
-  obtain ⟨j, hj⟩ := length_encode_vsPiOfN rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl
-  have hpt := proofTableLength_le j
   rw [decKid, encode_child, List.length_append, List.length_append, length_encode_bytecodeClaim]
   dsimp only
-  rw [hj]
+  rw [length_encode_list_eq (wV (subArgs rd σ c)) 1 (fun _ _ ↦ rfl)]
   omega
 
 /-! ### The witness's fields -/
 
 section Witness
 
-variable (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ)
+variable (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ)
 
-theorem length_children_le {M : ℕ} (hc : ValidCounts σ M)
-    (hcl : ∀ c < nKids σ,
-      cl (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "stream")))
-        (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "sumcheck_target~2")))
-        ≤ 8192) :
-    (encode (decWitN σ rd Vn cl).children).length ≤ 1 + 16 * (71283 + 3 * M) := by
-  have h := length_encode_list_le (decWitN σ rd Vn cl).children (71283 + 3 * M) fun k hk ↦ by
-    obtain ⟨c, hc', rfl⟩ := List.mem_map.1 hk
-    exact length_decKid_le rd σ Vn cl hc (hcl c (List.mem_range.1 hc'))
-  have hn : (decWitN σ rd Vn cl).children.length ≤ 16 := by
+theorem length_children_le {M P : ℕ} (hc : ValidCounts σ M)
+    (hp : ∀ c < nKids σ,
+      (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P) :
+    (encode (decWitN bytecode σ rd Vn cl).children).length ≤ 1 + 16 * (109 + P + 3 * M) := by
+  have h := length_encode_list_le (decWitN bytecode σ rd Vn cl).children (109 + P + 3 * M)
+    fun k hk ↦ by
+      obtain ⟨c, hc', rfl⟩ := List.mem_map.1 hk
+      exact length_decKid_le rd σ _ hc (hp c (List.mem_range.1 hc'))
+  have hn : (decWitN bytecode σ rd Vn cl).children.length ≤ 16 := by
     show ((List.range (nKids σ)).map _).length ≤ 16
     rw [List.length_map, List.length_range]
     exact hc.kids
-  have := Nat.mul_le_mul_right (71283 + 3 * M) hn
+  have := Nat.mul_le_mul_right (109 + P + 3 * M) hn
   omega
 
 theorem length_xmssRaws :
-    (encode (decWitN σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 101 := by
+    (encode (decWitN bytecode σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 101 := by
   rw [length_encode_list_eq _ 101 fun p _ ↦ length_encode_xmssRaw p]
   show 1 + ((List.range (nRawX σ)).map _).length * 101 = _
   rw [List.length_map, List.length_range]
 
 theorem length_sphincsRaws :
-    (encode (decWitN σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 489 := by
+    (encode (decWitN bytecode σ rd Vn cl).sphincsSignatures).length = 1 + nRawS σ * 489 := by
   rw [length_encode_list_eq _ 489 fun p _ ↦ length_encode_sphincsRaw p]
   show 1 + ((List.range (nRawS σ)).map _).length * 489 = _
   rw [List.length_map, List.length_range]
@@ -449,7 +519,8 @@ theorem length_dvWitN_le (σ' : Val) : (encode (dvWitN σ' Vn)).length ≤ 10486
   rw [encode_matrixWitness, length_encode_list_eq _ 32769 hrow]
   omega
 
-theorem length_daMatrix_le : (encode (decWitN σ rd Vn cl).daMatrix).length ≤ 1048616 := by
+theorem length_daMatrix_le :
+    (encode (decWitN bytecode σ rd Vn cl).daMatrix).length ≤ 1048616 := by
   show (encode (if nDirect σ = 1 then some (dvClaim σ, dvWitN _ Vn) else none)).length ≤ _
   split
   · have := length_dvWitN_le Vn (Vn (fn_idx% da_verify) [σ (.n (val% «main» "byte_bits"))]
@@ -460,7 +531,8 @@ theorem length_daMatrix_le : (encode (decWitN σ rd Vn cl).daMatrix).length ≤ 
   · show 1 ≤ _
     omega
 
-theorem length_hints : (encode (decWitN σ rd Vn cl).batchingHints).length = 97 := by
+theorem length_hints :
+    (encode (decWitN bytecode σ rd Vn cl).batchingHints).length = 97 := by
   show (encode (aggHints rd _)).length = 97
   unfold aggHints
   show (encode (_ : E) ++ encode (aggRounds rd _) ++ encode (_ : E)).length = 97
@@ -470,25 +542,19 @@ theorem length_hints : (encode (decWitN σ rd Vn cl).batchingHints).length = 97 
 
 end Witness
 
-/-- **The decoding's length**, its counts bounded by `M` (`ValidCounts`), the decoding explaining
-the input (so each child's cursor at most `8192`). -/
-theorem length_decoding_le {input : PublicInput} (rd : Reader) (σ : Val) (Vn : NFrames)
-    (cl : E → E → ℕ) {M : ℕ} (hc : ValidCounts σ M)
-    (hk : ExplainsPublicInput input ⟨decIv σ, decStmt σ rd, decWitN σ rd Vn cl⟩) :
-    (encode (⟨decIv σ, decStmt σ rd, decWitN σ rd Vn cl⟩ : Decoding)).length ≤
-      2189305 + 697 * M := by
-  have hcl : ∀ c < nKids σ,
-      cl (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "stream")))
-        (Vn (fn_idx% verify_sub) (subArgs rd σ c) [] (.n (val% «verify_sub» "sumcheck_target~2")))
-        ≤ 8192 := fun c hc' ↦
-    (cursor_le_stream rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).trans
-      (Child.stream_le_of_verifyDeferred
-        (hk.2.2.2.1 _ (List.mem_map.2 ⟨c, List.mem_range.2 hc', rfl⟩)))
-  have h1 := length_children_le rd σ Vn cl hc hcl
-  have h2 := length_xmssRaws rd σ Vn cl
-  have h3 := length_sphincsRaws rd σ Vn cl
-  have h4 := length_daMatrix_le rd σ Vn cl
-  have h5 := length_hints rd σ Vn cl
+/-- **The decoding's length**, its counts bounded by `M` (`ValidCounts`), each child's proof of
+at most `P` bytes. -/
+theorem length_decoding_le (bytecode : List K) (rd : Reader) (σ : Val) (Vn : NFrames)
+    (cl : E → E → ℕ) {M P : ℕ} (hc : ValidCounts σ M)
+    (hp : ∀ c < nKids σ,
+      (kidBytesN bytecode rd (Vn (fn_idx% verify_sub) (subArgs rd σ c) []) Vn cl).length ≤ P) :
+    (encode (⟨decIv σ, decStmt σ rd, decWitN bytecode σ rd Vn cl⟩ : Decoding)).length ≤
+      1048777 + 16 * (109 + P) + 697 * M := by
+  have h1 := length_children_le bytecode rd σ Vn cl hc hp
+  have h2 := length_xmssRaws bytecode rd σ Vn cl
+  have h3 := length_sphincsRaws bytecode rd σ Vn cl
+  have h4 := length_daMatrix_le bytecode rd σ Vn cl
+  have h5 := length_hints bytecode rd σ Vn cl
   have hst := length_decStmt_le σ rd hc
   have hx := hc.rawX
   have hs := hc.rawS
@@ -505,10 +571,42 @@ theorem valid_counts {input : PublicInput} {t : Execution guestProgram}
     ValidCounts (mainValWith t.memory.read) (2 ^ t.logMemorySize) :=
   validCounts_of hv.1.2.1 (DecodeR.mainFacts_valid hv)
 
+/-- **Each child's read is accepted**, in the form the bounds take: on a valid execution, at
+`decode`'s readers (`decode_eq`), the proof of child `c` is at most `16 * 8192 + 536176` bytes,
+and its frame read at most `8192` scalars. -/
+theorem kid_bounds {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) {c : ℕ}
+    (hc : c < nKids (Check.valG t.memory 1 (certOf 1))) :
+    (VerifySub.vsBytesOf bytecode t.memory.read (kidFrame t.memory.read
+      (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+      (Located.replayFrameV t.memory)).length ≤ 16 * 8192 + 536176 ∧
+    (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
+      (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+      (Located.replayFrameV t.memory)).scalars.length ≤ 8192 := by
+  obtain ⟨claim, pi, iv, st', hrun, hst⟩ := guest_children_typed hv hc
+  have h1 := DecodeR.length_childBytes_le hrun
+  have h2 := DecodeR.typed_scalars_le hrun
+  have h3 := (vsPiOfN_openings t.memory.read (kidFrame t.memory.read
+    (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+    (fun k ↦ Located.replayFrameV t.memory (canonIndex k)) VerifySub.cursorLen).1
+  rw [vsPiOfN_eq] at h3
+  rw [hst, List.length_nil] at h2
+  have hcap : LeanVM.Guest.Coverage.childStreamCap = 8192 := rfl
+  exact ⟨by unfold VerifySub.vsBytesOf; omega, by omega⟩
+
+/-- **On a valid execution, each child's `verify_sub` frame read at most `8192` scalars.** -/
+public theorem kid_scalars_le {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) {c : ℕ}
+    (hc : c < nKids (Check.valG t.memory 1 (certOf 1))) :
+    (VerifySub.vsPiOf t.memory.read (kidFrame t.memory.read
+      (Check.valG t.memory 1 (certOf 1)) (Located.replayFrameV t.memory) c)
+      (Located.replayFrameV t.memory)).scalars.length ≤ 8192 :=
+  (kid_bounds hv hc).2
+
 /-- **The decoder's output is short**: on a valid execution of the guest, the decoding's encoding
-has at most `outBound κ = 2189305 + 697 · 2^κ` numbers. Each child's cursor is at most `8192`
-words: the decoding explains the input (`guest_knowledge`), so the deferring verifier accepts the
-child's proof, whose stream has at most `childStreamCap = 8192` scalars and begins with them. -/
+has at most `outBound κ = 11726489 + 697 · 2^κ` numbers. Each child's proof is at most
+`16 * 8192 + 536176` bytes: the deferring verifier's typed run accepts what the child's frame read
+(`guest_children_typed`). -/
 public theorem encode_decode_length_le {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
     (encode (decode t.memory)).length ≤ outBound t.logMemorySize := by
@@ -516,12 +614,39 @@ public theorem encode_decode_length_le {input : PublicInput} {t : Execution gues
     have := hv.1.2.1
     unfold maxLogMem at this
     omega
-  have hk : ExplainsPublicInput input (decode t.memory) := guest_knowledge input t hv
   have hc := valid_counts hv
-  rw [decode_eq_numbered discreteLog_discreteLogSpec] at hk ⊢
-  dsimp only at hk ⊢
-  rw [Located.readTable_powTable hκ] at hk ⊢
-  exact length_decoding_le _ _ _ _ hc hk
+  -- the numbered decoding's children are the replayed frame map's
+  have hV := decode_eq hκ t.memory
+  have hN := decode_eq_numbered discreteLog_discreteLogSpec t.memory
+  dsimp only at hN
+  rw [Located.readTable_powTable hκ] at hN
+  generalize frameVFastN _ _ _ = Vn at hN
+  generalize cursorLenWith _ = cl at hN
+  have hw := congrArg Decoding.witness (hN.symm.trans hV)
+  dsimp only at hw
+  have hkids := congrArg NodeWitness.children hw
+  have hlen := congrArg List.length hkids
+  simp only [decWitN, decWitV, decWit, List.length_map, List.length_range] at hlen
+  have hp : ∀ c < nKids (mainValWith t.memory.read),
+      (kidBytesN bytecode t.memory.read (Vn (fn_idx% verify_sub)
+        (subArgs t.memory.read (mainValWith t.memory.read) c) []) Vn cl).length ≤
+          16 * 8192 + 536176 := by
+    intro c hc'
+    have h1 := congrArg (fun l : List Child ↦ l[c]?) hkids
+    change ((List.range _).map _)[c]? = ((List.range _).map _)[c]? at h1
+    rw [List.getElem?_map, List.getElem?_map, List.getElem?_range hc',
+      List.getElem?_range (hlen ▸ hc')] at h1
+    have hcV : c < nKids (Check.valG t.memory 1 (certOf 1)) := by
+      rw [← hlen]
+      exact hc'
+    have hb := (kid_bounds hv hcV).1
+    unfold kidFrame at hb
+    have h2 := congrArg (fun k : Child ↦ k.proof.length) (Option.some.inj h1)
+    dsimp only [decKid] at h2
+    rw [h2]
+    exact hb
+  rw [hN]
+  exact (length_decoding_le _ _ _ _ _ hc hp).trans (by unfold outBound; omega)
 
 /-! ## The decoder's specification -/
 

@@ -15,6 +15,7 @@ import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Verifier.KeccakPack
 import LeanVM.ToMathlib.List
+import LeanVM.Facts.Layout
 
 /-!
 # The query cost of the leanVM verifier
@@ -23,7 +24,8 @@ import LeanVM.ToMathlib.List
 of `LeanVM.Protocol.Compile.Cost`, phase by phase, in quarters of a query: a scalar read costs `1`
 (the sponge permutes once per four absorptions), a challenge `4` (one permutation), a proof of
 work `5` (charged even where it grinds nothing), a commitment `2`, and an opening of `k` positions
-`4 · k · (1 + height)` (one hash per leaf and per level). A run's shape depends on the sizes the
+`4 · k · (1 + height)` (at most one hash per position for the leaves, and per position and
+level). A run's shape depends on the sizes the
 proof announces, but a run that is not rejected has sizes inside the window the program checks:
 memory and table log-heights at most `30`, a bytecode of at most `2^30` tuples, a stack of
 `16 ≤ μ ≤ 30` variables, a rate exponent `1 ≤ R ≤ 4`, and the WHIR ladder
@@ -117,12 +119,13 @@ def foldRoundCost : ℕ := 4 + 5 + 2 * 4
 level its fold rounds; on a non-final level the commitment, its high part, the out-of-domain
 point and its value, the proofs of work, the query positions and the batching challenge, and the
 openings at `height`; on the final level the folded lane, the proof of work, the query
-positions and the openings, and the tail sumcheck. -/
+positions, at least one challenge, and their first challenge's echo, the openings, and the tail
+sumcheck. -/
 def whirCost (height : ℕ) : ℕ → List Whir.Level → ℕ
   | _, [] => 0
   | μ, [level] =>
     foldRoundCost * level.fold + (2 ^ (μ - level.fold) + level.fold) + 5 +
-      4 * queryRounds (μ - level.fold + level.logInvRate) level.queries +
+      (4 * max 1 (queryRounds (μ - level.fold + level.logInvRate) level.queries) + 1) +
       VerifierProgram.openCost height level.queries + (μ - level.fold) * roundCost 3
   | μ, level :: next :: rest =>
     foldRoundCost * level.fold + 2 + level.fold + 5 + 4 * (μ - level.fold) + 1 + 5 +
@@ -131,13 +134,13 @@ def whirCost (height : ℕ) : ℕ → List Whir.Level → ℕ
       whirCost height (μ - level.fold) (next :: rest)
 
 /-- Every commitment the WHIR levels read from a message of `μ` variables has height at most
-`height`. -/
+`height` and rows of at most `64` words. -/
 def whirHeightsLE (height : ℕ) : ℕ → List Whir.Level → Bool
   | _, [] => true
   | _, [_] => true
   | μ, level :: next :: rest =>
     decide (μ - level.fold - next.fold + next.logInvRate ≤ height) &&
-      whirHeightsLE height (μ - level.fold) (next :: rest)
+      decide (2 * 2 ^ next.fold ≤ 64) && whirHeightsLE height (μ - level.fold) (next :: rest)
 
 /-- The stack's commitment, read at the first level's shape, has height at most `height`. -/
 def stackHeightLE (height μ : ℕ) : List Whir.Level → Bool
@@ -155,7 +158,7 @@ def queryDepthsLE : ℕ → List Whir.Level → Bool
 def costHeight : ℕ := 28
 
 /-- The bound on the WHIR levels' cost over every admissible ladder (`ladder_cost`). -/
-def whirBound : ℕ := 43140
+def whirBound : ℕ := 43141
 
 /-- The cost of one layer of the Keccak reduction at a point of `L` coordinates: the product
 polynomial, its proof of work and point, the pack rounds, the bit-position sumcheck, the three
@@ -391,11 +394,14 @@ structure LayoutBounds (layout : Layout) : Prop where
   /-- The push side's blocks are the tables' push flushes, at some row count per table. -/
   push_eq : ∃ tableRows : List ℕ, tableRows.length = 6 ∧
     layout.push = (busBlocks layout.tableLogHeights tableRows).1
+  /-- The proof carries at most `64` words of a leaf of the stack. -/
+  stackLanes_le : layout.stackLanes ≤ 64
 
 /-- A layout `buildLayout` returns is within its bounds. -/
 theorem layoutBounds_of_buildLayout {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ}
     {layout : Layout} (h : buildLayout bytecode logMemory tableRows = some layout) :
     LayoutBounds layout := by
+  have hlanes : layout.stackLanes ≤ 64 := buildLayout_stackLanes_le h
   unfold buildLayout minLogMem maxLogMem at h
   split at h
   · simp at h
@@ -408,7 +414,7 @@ theorem layoutBounds_of_buildLayout {bytecode : List K} {logMemory : ℕ} {table
     simp only [hbb, hpl, Option.some.injEq] at h
     subst h
     have hlen6 : tableRows.length = 6 := by simpa [tables] using hlen
-    refine ⟨hm, hb, ?_, ?_, ⟨tableRows, hlen6, by simp [hbb]⟩⟩
+    refine ⟨hm, hb, ?_, ?_, ⟨tableRows, hlen6, by simp [hbb]⟩, hlanes⟩
     · simp [hts, hlen6, tableLogFloors]
     · simp only [List.all_eq_true, decide_eq_true_eq] at hall
       intro x hx
@@ -758,47 +764,48 @@ theorem costs_foldRounds : ∀ (n : ℕ) (s : WhirState),
       · rw [Nat.mul_succ]; omega
     · rw [Nat.mul_succ]; omega
 
+/-- One challenge of the query sampling loop: the positions it leaves take one round less. -/
+theorem queryRounds_step {depth remaining : ℕ} (hd1 : 1 ≤ depth) (hd : depth ≤ 64)
+    (hr : remaining ≠ 0) :
+    queryRounds depth (remaining - min (128 / depth) remaining) + 1 ≤
+      queryRounds depth remaining := by
+  have hper : 2 ≤ 128 / depth := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
+  simp only [queryRounds, show 128 / depth ≠ 0 by omega, ↓reduceIte]
+  generalize 128 / depth = d at hper ⊢
+  rcases le_total d remaining with h | h
+  · rw [min_eq_left h, show remaining - d + d - 1 = remaining - 1 by omega,
+      show remaining + d - 1 = (remaining - 1) + d * 1 by omega,
+      Nat.add_mul_div_left _ _ (by omega)]
+  · rw [min_eq_right h, Nat.sub_self, Nat.zero_add, Nat.div_eq_of_lt (by omega)]
+    exact (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
+
 /-- The query sampling loop: one challenge per `128 / depth` positions, and at most `remaining`
 positions. -/
 theorem costs_sampleQueriesAux (depth : ℕ) (hd1 : 1 ≤ depth) (hd : depth ≤ 64) :
     ∀ (fuel remaining : ℕ),
     VerifierProgram.Costs height (sampleQueriesAux depth fuel remaining) (4 * queryRounds depth
         remaining)
-      fun qs ↦ qs.length ≤ remaining
+      fun r ↦ r.2.length ≤ remaining
   | 0, _ => Nat.zero_le _
   | fuel + 1, remaining => by
-    have hper : 2 ≤ 128 / depth := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
-    have hq : queryRounds depth remaining = (remaining + 128 / depth - 1) / (128 / depth) := by
-      simp [queryRounds, show 128 / depth ≠ 0 by omega]
     refine VerifierProgram.Costs.ite (fun _ ↦ Nat.zero_le _) fun hr ↦ VerifierProgram.Costs.seq
         VerifierProgram.Costs.sampleE
-      (fun c _ ↦ VerifierProgram.Costs.seq (costs_sampleQueriesAux depth hd1 hd fuel _) (fun qs hqs
+      (fun c _ ↦ VerifierProgram.Costs.seq (costs_sampleQueriesAux depth hd1 hd fuel _) (fun r hqs
           ↦ ?_) ?_)
       ?_
-    · show (List.map _ (List.range (min (128 / depth) remaining)) ++ qs).length ≤ remaining
+    · obtain ⟨_, qs⟩ := r
+      show (List.map _ (List.range (min (128 / depth) remaining)) ++ qs).length ≤ remaining
+      simp only at hqs
       simp only [List.length_append, List.length_map, List.length_range]
       omega
-    · have hq' : queryRounds depth (remaining - min (128 / depth) remaining) =
-          (remaining - min (128 / depth) remaining + 128 / depth - 1) / (128 / depth) := by
-        simp [queryRounds, show 128 / depth ≠ 0 by omega]
-      rw [hq', hq]
-      generalize 128 / depth = d at hper ⊢
-      have key : (remaining - min d remaining + d - 1) / d + 1 ≤ (remaining + d - 1) / d := by
-        rcases le_total d remaining with h | h
-        · rw [min_eq_left h, show remaining - d + d - 1 = remaining - 1 by omega]
-          rw [show remaining + d - 1 = (remaining - 1) + d * 1 by omega,
-            Nat.add_mul_div_left _ _ (by omega)]
-        · rw [min_eq_right h, Nat.sub_self, Nat.zero_add, Nat.div_eq_of_lt (by omega)]
-          exact (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
+    · have := queryRounds_step hd1 hd hr
       omega
-    · rw [hq]
-      have h1 : 1 ≤ (remaining + 128 / depth - 1) / (128 / depth) :=
-        (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
+    · have := queryRounds_step hd1 hd hr
       omega
 
 theorem costs_sampleQueries (depth count : ℕ) (hd : 1 ≤ depth ∧ depth ≤ 64) :
     VerifierProgram.Costs height (sampleQueries depth count) (4 * queryRounds depth count)
-      fun qs ↦ qs.length ≤ count :=
+      fun r ↦ r.2.length ≤ count :=
   costs_sampleQueriesAux depth hd.1 hd.2 count count
 
 /-- Gluing a level's claims keeps the `α`s. -/
@@ -828,15 +835,22 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     obtain ⟨s', rounds⟩ := r
     simp only at hr
     have hm : logN - s'.alphas.length = μ - level.fold := by rw [hr]; omega
+    have hmax := le_max_right 1 (queryRounds (μ - level.fold + level.logInvRate) level.queries)
     refine VerifierProgram.Costs.seq (VerifierProgram.Costs.readN _) (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
           VerifierProgram.Costs.seq
-        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun queries hq ↦ ?_)
+        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun r hq ↦ ?_)
           ?_) ?_) ?_
-    · have hqm := openCost_mono (height := height) hq
-      refine VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
+    · obtain ⟨first, queries⟩ := r
+      simp only at hq
+      have hqm := openCost_mono (height := height) hq
+      -- The echo of the first challenge, then the openings.
+      refine VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun echo _ ↦
         VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
-          VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
+        VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
+        VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
+          VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_)
+          (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (VerifierProgram.Costs.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
       all_goals simp only [hm, hP, hr3, List.length_replicate]
@@ -852,16 +866,18 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     simp only at hr
     have hm : logN - s'.alphas.length = μ - level.fold := by rw [hr]; omega
     refine VerifierProgram.Costs.seq (VerifierProgram.Costs.commitP _
-        (by rw [hm]; exact hH.1)) (fun _ _ ↦
+        (by rw [hm]; exact hH.1.1) hH.1.2) (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.readN _) (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun _ _ ↦
       VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
       VerifierProgram.Costs.seq
-        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun queries hq ↦ ?_)
+        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun r hq ↦ ?_)
           ?_) ?_) ?_) ?_) ?_) ?_) ?_
-    · have hqm := openCost_mono (height := height) hq
+    · obtain ⟨_, queries⟩ := r
+      simp only at hq
+      have hqm := openCost_mono (height := height) hq
       refine VerifierProgram.Costs.seq VerifierProgram.Costs.sampleE (fun lam _ ↦
         VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
           (costs_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
@@ -884,17 +900,18 @@ theorem costs_verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : L
       (hW config hc).2.1).mono (by have := (hW config hc).2.2; omega) fun _ h ↦ h)
     (Nat.zero_le _)
 
-/-- **The stack's commitment**, at a height the ladder bounds. -/
-theorem costs_commitStack (logN logInvRate : ℕ)
+/-- **The stack's commitment**, at a height the ladder bounds, the proof carrying at most `64`
+words a leaf. -/
+theorem costs_commitStack (logN logInvRate : ℕ) {lanes : ℕ}
     (hH : ∀ levels, Whir.ladder logN logInvRate = some levels →
-      stackHeightLE height logN levels = true) :
-    VerifierProgram.Costs height (commitStack logN logInvRate) 2 fun _ ↦ True := by
+      stackHeightLE height logN levels = true) (hlanes : lanes ≤ 64) :
+    VerifierProgram.Costs height (commitStack logN logInvRate lanes) 2 fun _ ↦ True := by
   rw [commitStack_eq]
   refine VerifierProgram.Costs.seq (costs_liftOption _ 0) (fun shape hs ↦ ?_) (Nat.zero_le _)
   obtain ⟨level, rest, hl, rfl⟩ := commitShapeOf_spec hs
   have h := hH _ hl
   simp only [stackHeightLE, decide_eq_true_eq] at h
-  exact VerifierProgram.Costs.commitP _ h
+  exact VerifierProgram.Costs.commitP _ h hlanes
 
 /-- **The stacked opening**: the batching challenge and WHIR. -/
 theorem costs_verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List StackClaim)
@@ -913,7 +930,7 @@ end Whir
 /-! ## Every admissible ladder -/
 
 /-- Over every ladder `Parameters.Whir.ladder` returns, the commitments have height at most
-`costHeight`, the query positions at most `64` bits, and the WHIR levels cost at most
+`costHeight` and rows of at most `64` words, the query positions at most `64` bits, and the WHIR levels cost at most
 `whirBound`; decided over the 60 admissible pairs. -/
 theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
     (h : Whir.ladder μ logInvRate = some levels) :
@@ -945,8 +962,8 @@ theorem costs_verifyExecution (ev : List K → List E → E → VerifierProgram 
   refine VerifierProgram.Costs.seq (costs_readSizes bytecode) (fun p hp ↦ ?_) (by omega)
   obtain ⟨layout, logInverseRate⟩ := p
   obtain ⟨hl, -, -, -, hmax⟩ := hp
-  refine VerifierProgram.Costs.seq (costs_commitStack _ _ fun levels h ↦ (ladder_cost _ _ levels
-      h).2.1) (fun _ _ ↦ VerifierProgram.Costs.seq (costs_readOod _ hmax) (fun ood _ ↦
+  refine VerifierProgram.Costs.seq (costs_commitStack _ _ (fun levels h ↦ (ladder_cost _ _ levels
+      h).2.1) hl.stackLanes_le) (fun _ _ ↦ VerifierProgram.Costs.seq (costs_readOod _ hmax) (fun ood _ ↦
     VerifierProgram.Costs.seq (costs_verifyBusBalance_le ev hev hl) (fun bus hbus ↦
         VerifierProgram.Costs.seq
       (costs_tablePhase hl bus hbus) (fun claims hcl ↦ VerifierProgram.Costs.seq

@@ -55,11 +55,16 @@ HEAPC = {
     'verify_bus_gkr': 'kind 18 `lv = 1` with `Q` inside `R` by coverage bounds (as kind 6), not only by a `subR`',
 }
 
+import fnrules  # noqa: E402
+# (`opening_first`'s specializations)
+HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): its stored run's windows"
+              for k in fnrules.shapes('opening_first')})
+
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
 
 # the functions whose top-level dispatches the walk reads as matches of their calls (`HLoc.okDisp`, `disp_low`)
-DISPL = {'verify_tables'}
+DISPL = {'verify_tables'} | {k + '_loop0' for k, s in fnrules.shapes('opening_queries').items() if s[0] == 1}
 
 # a piece's and a module's size, in positions plus items
 UNIT = 1500
@@ -461,7 +466,7 @@ class Gen:
             rs = X.resAt(w[1])
             if rs is None or rs[0] != 'subP' or rs[1] != c or len(rs[2]) != len(w[2]):
                 raise Unsup('perm')
-            out.append(dict(kind=K.PERM, r2=w[1], c=cc))
+            out.append(dict(kind=K.PERM, r2=w[1], c=cc, Y=self.guard))
             for c2, n in zip(rs[2], w[2]):
                 self._wit(st, c2, ('ev', n), q, ctx, out)
         elif k == 'pf':
@@ -2206,8 +2211,9 @@ class Cert:
                    f'  HLoc.preLoop_of_E (Res.endOfFn_at (j := idx% «{self.k}») (by rw [coreProgram_length]; decide)'
                    f' (by kernel_rfl)) (by rw [← HLoc.preLoopE.kc_eq]; decide +kernel)']
         elif self.loop:
+            B, P = (f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})') if self.disp else (b0, P0)
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
-                   f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
+                   f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {B}) {P}]; decide +kernel']
         else:
             if self.arm or (self.sel and not self.disp):
                 x = self.sel[1] if self.arm else self.sel[0]
@@ -2268,6 +2274,8 @@ class Cert:
         start = ['HLoc.walkOk_drop0']
         if self.chunks is not None:
             start = [f'{self.sh}chunks']
+            if self.loop and self.disp:
+                start = ['HLoc.dispF_body'] + start
             if not self.loop:
                 start = ['dups', 'HLoc.bodyC_selF' if self.sel else 'HLoc.bodyC_dispF' if self.disp else
                          'HLoc.bodyC_nil'] + start
@@ -2364,7 +2372,7 @@ class Function:
                      f'  exact {chain}']
         else:
             c = self.certs[0]
-            nm = 'okLoop' if c.loop else 'okDisp' if self.disp else 'okBody'
+            nm = ('okLoopD' if self.disp else 'okLoop') if c.loop else 'okDisp' if self.disp else 'okBody'
             final = [f'/-- `{self.k}`\'s heap check. -/\ntheorem heap_okL : HLoc.{nm} HeapLoc.tabs pows HeapLoc.sigOf '
                      f'core hcert {c.g.n} HeapLoc.ends HeapLoc.items = true :=\n  HeapLoc.ok']
         return out + [namespace(self.ns, final)]

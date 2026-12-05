@@ -101,7 +101,7 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 /// public-input claims and the Keccak reduction's point claim, as block-sparse
 /// slot evaluations) AND the reduction's ring-switched claim (`ring`) in ONE stacked WHIR.
 /// The points become the opener's `point_claims`; the opening's Merkle data
-/// rides the transcript's phase list, not the scalar stream. The commitment root
+/// is in the proof but not observed. The commitment root
 /// was already bound by [`commit`], and the point *values* either rode the
 /// stream or derive from the statement and prior challenges, so nothing extra
 /// is bound here.

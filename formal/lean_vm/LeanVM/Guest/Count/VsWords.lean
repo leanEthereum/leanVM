@@ -26,10 +26,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 @[expose] public section
 
-theorem ratio_le {w A t B : ℕ} (h : 1000 * w ≤ A * t) (ht : t ≤ B) : w ≤ A * B / 1000 :=
-  (Nat.le_div_iff_mul_le (by norm_num)).mpr (by
-    have := Nat.mul_le_mul_left A ht; rw [Nat.mul_comm w]; omega)
-
 /-- `verify_sub`'s statically bounded callees (`vsStaticS`), each found by `wIdx` and checked. -/
 theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := by decide +kernel
 

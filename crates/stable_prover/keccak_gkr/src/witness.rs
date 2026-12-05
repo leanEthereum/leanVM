@@ -74,6 +74,13 @@ impl Shape {
     pub const fn stack_log(&self) -> usize {
         self.n_log + self.slot_log()
     }
+    /// The words a batch proved alone commits: its states, rounded up to a whole lane of the stack, as
+    /// `verifier::verify_keccak_batch` reads them.
+    pub fn committed_len(&self) -> usize {
+        let states = (self.slots() * self.n()) as u64;
+        verifier::layout::committed_lanes(states, self.stack_log())
+            << (self.stack_log() - verifier::INITIAL_FOLDING_FACTOR)
+    }
     /// The round whose output segment `segment` claims after `step` layers.
     pub fn round(&self, segment: usize, step: usize) -> usize {
         self.depth * (segment + 1) - step

@@ -48,22 +48,28 @@ def childMid (stream : List E) (layout : Layout) : List (String × Hints.Entry) 
     ("block_group_order", Hints.blockGroupOrder layout)]
 
 theorem childHints_some {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
-    (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) :
-    Hints.childHints bytecode iv c = childMid c.proof.stream layout ++
-      Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings := by
-  simp only [Hints.childHints, hann, childMid, vsStreamW, List.cons_append, List.nil_append]
+    (hann : announcedLayoutAndRate bytecode c.proof = some (layout, r))
+    (hread : (Coverage.childRead bytecode iv c).isSome) :
+    Hints.childHints bytecode iv c = childMid (Coverage.childStream bytecode iv c) layout ++
+      Hints.merkleHints true (2 ^ Whir.initialFold - layout.stackLanes)
+        (Coverage.childOpenings bytecode iv c) := by
+  obtain ⟨read, hr⟩ := Option.isSome_iff_exists.mp hread
+  simp only [Hints.childHints, hann, hr, Coverage.childStream, Coverage.childOpenings,
+    Option.getD_some, childMid, vsStreamW, List.cons_append, List.nil_append]
 
 /-- **A child's pops are its hints**, stream by stream: the stream and the heights, the column group
 order, the block group order and the round count, then `open_stacked`'s, given those are the Merkle entries. -/
 theorem childPops_sameStreams {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
-    (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) {os : List Pop}
-    (hos : SameStreams os (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings)) :
-    SameStreams ([("stream", vsStreamW c.proof.stream), ("table_logs", layout.tableLogHeights.map Hints.count)] ++
+    (hann : announcedLayoutAndRate bytecode c.proof = some (layout, r))
+    (hread : (Coverage.childRead bytecode iv c).isSome) {os : List Pop}
+    (hos : SameStreams os (Hints.merkleHints true (2 ^ Whir.initialFold - layout.stackLanes)
+            (Coverage.childOpenings bytecode iv c))) :
+    SameStreams ([("stream", vsStreamW (Coverage.childStream bytecode iv c)), ("table_logs", layout.tableLogHeights.map Hints.count)] ++
       [("col_group_order", Hints.colGroupOrder layout)] ++
       [("block_group_order", Hints.blockGroupOrder layout),
         ("zc_tau_max", [Hints.count (layout.tableLogHeights.foldl max 0)])] ++ os)
       (Hints.childHints bytecode iv c) := by
-  rw [childHints_some hann, childMid]
+  rw [childHints_some hann hread, childMid]
   refine SameStreams.append ?_ hos
   have e : ∀ (a b c d e : Pop), [a, b] ++ [c] ++ [d, e] = [a] ++ ([b, c, d] ++ [e]) := fun _ _ _ _ _ => rfl
   rw [e, show ∀ (a b c d e : Pop), [a, b, c, d, e] = [a] ++ ([b] ++ [c, d, e]) from fun _ _ _ _ _ => rfl]
@@ -111,12 +117,13 @@ theorem cpPop_honest {b : ℕ} {ws : List E} (h : σ (.n (val% «certify_placeme
 stream, given its `certify_placement` callee pops the column group order, its `verify_tables` callee the block group
 order and the round count, and its `open_stacked` callee the Merkle entries. -/
 theorem vs_child_pops {bytecode : List K} {iv : Digest256} {c : Child} {layout : Layout} {r : ℕ}
-    (hann : announcedLayoutAndRate bytecode c.proof.stream = some (layout, r)) {bufs : List ℕ} {kids : List Memory.Tree}
+    (hann : announcedLayoutAndRate bytecode c.proof = some (layout, r))
+    (hread : (Coverage.childRead bytecode iv c).isSome) {bufs : List ℕ} {kids : List Memory.Tree}
     {args rets : List E} (hv : (Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).Valid coreProgram rd args rets)
     {b1 b3 lm : ℕ} (h1 : σ (.n (val% «verify_sub» "stream")) = ofK (addressOfIndex b1)) (h3 : σ (.n (val% «verify_sub» "dims_g")) = ofK (addressOfIndex b3))
-    (hm1 : ReadsAt rd (ofK (addressOfIndex b1)) (vsStreamW c.proof.stream))
+    (hm1 : ReadsAt rd (ofK (addressOfIndex b1)) (vsStreamW (Coverage.childStream bytecode iv c)))
     (hm3 : ReadsAt rd (ofK (addressOfIndex b3)) (vsDimsW lm layout.tableLogHeights))
-    (hst : c.proof.stream.length ≤ Coverage.childStreamCap) (hl : layout.tableLogHeights.length = 6) :
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap) (hl : layout.tableLogHeights.length = 6) :
     ∃ (tcp tvt tos : Memory.Tree) (i : ℕ), ∃ hi : i < vsOpen.length, σ (.n (val% «verify_sub» "size_sel")) = ofK (addressOfIndex i) ∧
       tcp.name = fn_idx% «certify_placement» ∧ tcp.Valid coreProgram rd [σ (.n (val% «verify_sub» "kappa_base")), σ (.n (val% «verify_sub» "g_squares"))] [σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "col_offsets"))] ∧
       tvt.name = fn_idx% «verify_tables» ∧
@@ -124,19 +131,20 @@ theorem vs_child_pops {bytecode : List K} {iv : Digest256} {c : Child} {layout :
         (([597, 598, 599, 600, 601, 602, 0, 1, 254, 253, 71, 26, 4, 386, 582, 6, 604, 603, 607, 605, 25].map V.n).map σ)
         (((List.range 10).map fun k => V.n ((val% «verify_sub» "fs0@4") + k)).map σ) ∧
       tos.name = vsOpen[i] ∧
-      tos.Valid coreProgram rd (([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 1989, 1991].map V.n).map σ)
+      tos.Valid coreProgram rd (([66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271, 274, 1989, 1991, 4].map V.n).map σ)
         (((List.range 5).map fun k => V.n ((val% «verify_sub» "sumcheck_target") + k)).map σ) ∧ tcp ∈ kids ∧ tvt ∈ kids ∧ tos ∈ kids ∧
       (tcp.pops coreProgram rd = [("col_group_order", Hints.colGroupOrder layout)] →
         tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder layout),
           ("zc_tau_max", [Hints.count (layout.tableLogHeights.foldl max 0)])] →
         SameStreams (tos.pops coreProgram rd)
-          (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings) →
+          (Hints.merkleHints true (2 ^ Whir.initialFold - layout.stackLanes)
+            (Coverage.childOpenings bytecode iv c)) →
         SameStreams ((Memory.Tree.node fn_idx% «verify_sub» σ bufs kids).pops coreProgram rd)
           (Hints.childHints bytecode iv c)) := by
   obtain ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, e⟩ := vs_pops hv
   refine ⟨tcp, tvt, tos, i, hi, hx, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, fun ecp evt eos => ?_⟩
   rw [e, vsPops_honest h1 h3 hm1 hm3 hst hl, ecp, evt, List.append_assoc]
-  exact childPops_sameStreams hann eos
+  exact childPops_sameStreams hann hread eos
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -170,7 +178,7 @@ the own buffers, a valid `verify_sub` node of `vsσ` pops `childHints`, stream b
 `certify_placement`, `verify_tables` and `open_stacked` callees pop theirs. -/
 theorem vs_hon_child_pops {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
     {rd : Reader} {args : List E} (hl : args.length = 6) (b : ℕ) (outs : List (List E × Main.Layout))
-    (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hst : c.proof.stream.length ≤ Coverage.childStreamCap)
+    (hB : Main.MemL rd (bufL b (vsSizes) S.ownW)) (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap)
     {bufs : List ℕ} {kids : List Memory.Tree} {args' rets : List E}
     (hv : (Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs kids).Valid
       coreProgram rd args' rets) :
@@ -180,7 +188,8 @@ theorem vs_hon_child_pops {bytecode : List K} {iv : Digest256} {c : Child} (S : 
         tvt.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
           ("zc_tau_max", [Hints.count (S.layout.tableLogHeights.foldl max 0)])] →
         SameStreams (tos.pops coreProgram rd)
-          (Hints.merkleHints true (Hints.childQueries bytecode iv c) c.proof.openings) →
+          (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes)
+            (Coverage.childOpenings bytecode iv c)) →
         SameStreams ((Memory.Tree.node fn_idx% «verify_sub» (vsσ rd (vsW S.gw (bases b (vsSizes)) outs) args) bufs
           kids).pops coreProgram rd) (Hints.childHints bytecode iv c)) := by
   have hbl : (bases b (vsSizes)).length = 15 := by rw [bases_length]; rfl
@@ -191,7 +200,7 @@ theorem vs_hon_child_pops {bytecode : List K} {iv : Digest256} {c : Child} (S : 
   have hl6 : S.layout.tableLogHeights.length = 6 := by
     rw [hh, ChildSegs.hs]
     simp [Tables.tableHeightsOf, S.hrowsL, tableLogFloors]
-  obtain ⟨tcp, tvt, tos, i, hi, -, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, h⟩ := vs_child_pops S.hann hv p1 p3
+  obtain ⟨tcp, tvt, tos, i, hi, -, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, h⟩ := vs_child_pops S.hann S.hread hv p1 p3
     hm1 (by rw [hh]; exact hm3) hst hl6
   refine ⟨tcp, tvt, tos, ncp, nvt, by rw [nos]; exact List.getElem_mem hi, fun t ht => ?_, h⟩
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht

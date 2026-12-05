@@ -64,7 +64,8 @@ def finishAS (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option
   if hμ : laneBits ≤ r.1.2.1.1.stackLog then
     if hn : 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤ (codesOf r.1.2.1.1.stackLog r.1.2.1.2 0).n then
       (descendTraceV W (codesOf r.1.2.1.1.stackLog r.1.2.1.2)
-        (r.2.roots.map fun x ↦ (x.2.1, x.2.2, Extraction.committedWordC H keys x.1 x.2.1 x.2.2))
+        (r.2.roots.map fun x ↦
+          (x.2.1, x.2.2.1, Extraction.committedWordC H keys x.1 x.2.1 x.2.2.1))
         r.1.2.2 0).bind fun T ↦
       if hm : T.1 = laneBits then
         Extraction.candidateExecution prog input r.1.2.1.1 (stackV hμ hn (hm ▸ T.2)).values

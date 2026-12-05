@@ -27,9 +27,11 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
   words, the FORS trees' and the paths' bits and pairs (`sibN`), the codeword's selectors and
   chain starts at each arm (`cwCell`);
 * `da_verify` and its callees, `aggregate_claims`, `verify_sub`: their words;
-* WHIR (`vsPiOfN`): `open_stacked`'s word `9` and its dispatches' arguments and returns
-  (`osCallsTab`), `level_queries`' words, and per `opening_queries` shape its words, rows and
-  siblings and its loop's (`oqsOfN`, `oqIterOf`), padded to the longest row and path.
+* WHIR (`vsPiOfN`): `open_stacked`'s cursor word and its dispatches' arguments and returns
+  (`osCallsTab`), `level_queries`' words, and per `opening_queries` shape its words, its first
+  position's function's words and siblings and its loop's words, rows and siblings (`oqsOfN`,
+  `oqFirstW`, `oqIterOf`), padded to the longest row and path; a level-0 row's words in the frame
+  of its row's call (`level0_row`, `level0_rows`), per count of zero lanes.
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
 the part of a key the row depends on (`natSeq`); `xmssStartRow_val`, `xmssSibRow_val`,
@@ -227,7 +229,8 @@ def vsWords : List ℕ :=
     val% «verify_sub» "rate_sel", val% «verify_sub» "nxt[8]@36", val% «verify_sub» "nxt[9]@36",
     val% «verify_sub» "nxt[10]@36", val% «verify_sub» "nxt[11]@36", val% «verify_sub» "nxt[12]@36",
     val% «verify_sub» "target@136", val% «verify_sub» "x@9", val% «verify_sub» "x@10",
-    val% «verify_sub» "sumcheck_target~2", val% «verify_sub» "sumcheck_target~4",
+    val% «verify_sub» "g_total", val% «verify_sub» "sumcheck_target~2",
+    val% «verify_sub» "sumcheck_target~4", val% «verify_sub» "g_squares",
     val% «verify_sub» "sumcheck_target", val% «verify_sub» "point", val% «verify_sub» "point1",
     val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail"]
 
@@ -237,7 +240,7 @@ def verifySubWords : Site := line vsWords.length (fn_idx% verify_sub) (getN vsWo
 /-! ## WHIR (`Fast/Whir.lean`) -/
 
 /-- No call. -/
-def osNone : OsCall := ⟨0, 0, 0, 0, 0, 0, 0, 0, [], []⟩
+def osNone : OsCall := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, [], []⟩
 
 /-- The most dispatches of a size and rate. -/
 def osMaxCalls : ℕ := (osCallsTab.map List.length).foldl max 0
@@ -259,22 +262,27 @@ theorem osWord_eq (c : OsCall) (h : c.args.length = 6 ∨ c = osNone) (t : ℕ) 
     · rw [List.getD_append_right _ _ _ _ (by omega), h]
   · simp [osNone]
 
-/-- `open_stacked__L{m}`'s word `9`. -/
-def osWord9 : Site := pts ligNSizes fun m ↦ (openStackedIdx m, 9)
+/-- `open_stacked__L{m}`'s cursor word (`osCur`). -/
+def osWord9 : Site := pts ligNSizes fun m ↦ (openStackedIdx m, osCur)
 
-/-- Row `j · osMaxCalls + ci`, read `t < 10`: entry `j`'s dispatch `ci`'s word `t` (`osWord`), in
+/-- Row `j · osMaxCalls + ci`, read `t < 9`: entry `j`'s dispatch `ci`'s word `t` (`osWord`), in
 `open_stacked__L{j % ligNSizes}`'s frame. -/
 def osCallWords : Site :=
-  .rows (osCallsTab.length * osMaxCalls) 10 fun q ↦ natSeq q fun q ↦
+  .rows (osCallsTab.length * osMaxCalls) 9 fun q ↦ natSeq q fun q ↦
     ⟨openStackedIdx (q / osMaxCalls % ligNSizes), 0,
       appN (osCallAt (q / osMaxCalls) (q % osMaxCalls)).args
         (osCallAt (q / osMaxCalls) (q % osMaxCalls)).rets⟩
 
-/-- Row `j · osMaxCalls + ci`, read `t < 4`: the dispatch's `level_queries` words `13`, `15`,
-`18`, `7` (`levelOsN`). -/
+/-- The `level_queries` words a dispatch of base `base` reads (`levelOsN`): the cap's leaves and
+their flags, the hinted `g^iters` and `odd_g`, `g^(n - 1)`, the cap. -/
+def lqVals (base : ℕ) : List ℕ :=
+  [lqCapL base, lqFlagsL base, lqItersG, lqOddG base, lqLast base, lqCap]
+
+/-- Row `j · osMaxCalls + ci`, read `t < 6`: the dispatch's `level_queries` word `t` (`lqVals`). -/
 def lqWords : Site :=
-  .rows (osCallsTab.length * osMaxCalls) 4 fun q ↦ natSeq q fun q ↦
-    ⟨(osCallAt (q / osMaxCalls) (q % osMaxCalls)).lq, 0, [13, 15, 18, 7]⟩
+  .rows (osCallsTab.length * osMaxCalls) 6 fun q ↦ natSeq q fun q ↦
+    ⟨(osCallAt (q / osMaxCalls) (q % osMaxCalls)).lq, 0,
+      lqVals (osCallAt (q / osMaxCalls) (q % osMaxCalls)).base⟩
 
 /-- The number of `opening_queries` shapes. -/
 def nShapes : ℕ := openingQueriesLoops.length
@@ -292,51 +300,90 @@ def oqSibMax : ℕ := 48
 
 /-- The loop's arguments' values (`oqLoopArgs`). -/
 def oqArgs (s : Oq) : List ℕ :=
-  [oqMN, if s.base = 1 then oqMK s - 2 else oqMPos, if s.base = 1 then oqMK s - 1 else oqMQp,
-    oqMCap, oqMFlags, oqMCoefs, oqMHs, 11, oqMLamInv]
+  [oqMN, oqMLoopLinks s, oqMQueries, oqMNLast, oqMZeros, oqMCoefs, oqMTabs, oqMCap, oqMFlags]
 
 /-- The loop's arguments' value `t` (`oqLoopArgs`). -/
 def oqArgVal (s : Oq) (t : ℕ) : ℕ := (oqArgs s).getD t 0
 
-/-- A loop iteration's query `q`: its window pointer's value, its row's first, whether it is
-the first (`oqIterOf`). -/
-def oqQ (s : Oq) (q : ℕ) : ℕ × ℕ × Bool :=
-  if s.base = 1 then (if q = 0 then (14, 15, true) else (oqE1 s + 1, oqE1 s + 2, false))
-  else (13, 14, true)
+/-- The first position's function's arguments' values in `opening_queries`' frame
+(`oqFirstArgs`). -/
+def oqFirstVals : List ℕ :=
+  [oqMCap, oqMFlags, oqMCoefs, oqMQueries, 14, oqMTabs, oqMNLast, oqMZeros]
 
-/-- Shape `sh`'s `opening_queries` frame: the odd query's window pointer `16`. -/
-def oqFnHeads : Site := pts nShapes fun sh ↦ ((oqRep sh).fn, 16)
+/-- The first position's words in its function's frame (`oqFirstW`): its zero lanes, its row's
+call's arguments (the challenges, its record) and returns. -/
+def oqOddVals : List ℕ := [oqFZeros, oqFCoefs, 13, 15, 16]
 
-/-- Row `sh`, read `j < oqRowMax`: the odd query's row value `17 + j`. -/
-def oqFnRows : Site := .rows nShapes oqRowMax fun sh ↦ ⟨(oqRep sh).fn, 17, List.range oqRowMax⟩
+/-- A level-0 iteration's words in the loop's frame (`oqIterOf`): its zero lanes, its rows'
+call's arguments (the challenges, the two records) and returns. -/
+def oqL0Vals : List ℕ := [oqZeros, oqCoefs, 17, 24, 26, 27, 28, 29]
 
-/-- Row `sh`, read `j < oqSibMax`: the odd query's path value `j` (`oqSibsOf`). -/
-def oqFnSibs : Site :=
-  .rows nShapes oqSibMax fun sh ↦ ⟨(oqRep sh).fn, oqCh (oqS sh) 17 true, List.range oqSibMax⟩
+/-- A loop iteration's position `q`: its record's value and its run's address' (`oqIterOf`). -/
+def oqQ (s : Oq) (q : ℕ) : ℕ × ℕ :=
+  if s.base = 1 then (if q = 0 then (17, oqAa) else (24, oqAb s)) else (16, oqA0 s)
+
+/-- A path's value `j` after its run's address: level `j / 2`'s sibling's cell `j % 2`
+(`oqSib`). -/
+def oqSibVal (j : ℕ) : ℕ := 1 + 4 * (j / 2) + j % 2
+
+/-- A path's values after its run's address (`oqSibVal`). -/
+def oqSibVals : List ℕ := (List.range oqSibMax).map oqSibVal
+
+/-- Row `sh`, read `t < 5`: the first position's word `t` in its function's frame
+(`oqOddVals`). -/
+def oqFnOdd : Site := .rows nShapes 5 fun sh ↦ ⟨(oqRep sh).first, 0, oqOddVals⟩
+
+/-- Row `sh`, read `j < oqSibMax`: the first position's path value `j` (`oqSibsOf`). -/
+def oqFnSibs : Site := .rows nShapes oqSibMax fun sh ↦ ⟨(oqRep sh).first, oqAf, oqSibVals⟩
 
 /-- Row `sh`, read `t < 9`: the loop's argument `t` (`oqLoopArgs`). -/
 def oqFnArgs : Site := .rows nShapes 9 fun sh ↦ ⟨(oqRep sh).fn, 0, oqArgs (oqS sh)⟩
 
-/-- Key `2 sh + q`: the loop iteration's query `q`'s window pointer. -/
+/-- Row `sh`, read `t < 8`: the first position's function's argument `t` in `opening_queries`'
+frame (`oqFirstVals`). -/
+def oqFnFirst : Site := .rows nShapes 8 fun sh ↦ ⟨(oqRep sh).fn, 0, oqFirstVals⟩
+
+/-- Row `sh`, read `t < 8`: a level-0 iteration's word `t` in the loop's frame (`oqL0Vals`). -/
+def oqLoopL0 : Site := .rows nShapes 8 fun sh ↦ ⟨(oqRep sh).loop, 0, oqL0Vals⟩
+
+/-- Key `2 sh + q`: the loop iteration's position `q`'s record. -/
 def oqLoopHeads : Site := pts (nShapes * 2) fun d ↦
   natSeq (d / 2) fun sh ↦ ((oqRep sh).loop, (oqQ (oqS sh) (d % 2)).1)
 
-/-- Row `2 sh + q`, read `j < oqRowMax`: query `q`'s row value `j`. -/
-def oqLoopRows : Site := .rows (nShapes * 2) oqRowMax fun d ↦
-  natSeq (d / 2) fun sh ↦ ⟨(oqRep sh).loop, (oqQ (oqS sh) (d % 2)).2.1, List.range oqRowMax⟩
+/-- Row `sh`, read `j < oqRowMax`: a deeper level's position's row value `oqB0 + j`. -/
+def oqLoopRows : Site :=
+  .rows nShapes oqRowMax fun sh ↦ ⟨(oqRep sh).loop, oqB0, List.range oqRowMax⟩
 
-/-- Row `2 sh + q`, read `j < oqSibMax`: query `q`'s path value `j`. -/
+/-- Row `2 sh + q`, read `j < oqSibMax`: position `q`'s path value `j`. -/
 def oqLoopSibs : Site := .rows (nShapes * 2) oqSibMax fun d ↦
-  natSeq (d / 2) fun sh ↦ ⟨(oqRep sh).loop,
-    oqCh (oqS sh) (oqQ (oqS sh) (d % 2)).2.1 (oqQ (oqS sh) (d % 2)).2.2, List.range oqSibMax⟩
+  natSeq (d / 2) fun sh ↦ ⟨(oqRep sh).loop, (oqQ (oqS sh) (d % 2)).2, oqSibVals⟩
 
-/-- **The dispatches fit the sites**: six arguments and four returns each, a shape's
+/-- Row `z < 64`, read `j < 64`: the first position's row value `2 + j`, in the frame of
+`level0_row`'s arm `z` (`l0Row z 2`, its `64 - z` words). -/
+def l0RowCells : Site := .rows 64 64 fun z ↦ ⟨level0RowFns.getD z 1, 2, List.range 64⟩
+
+/-- A level-0 iteration's row `q`'s first value in `level0_rows`' frame, at `z` zero lanes. -/
+def l0Base (z q : ℕ) : ℕ := if q = 0 then 3 else l0B1 z
+
+/-- Row `2 z + q`, `z < 64`, read `j < 64`: a level-0 iteration's row `q`'s value `j`, in the
+frame of `level0_rows`' arm `z` (`l0Row z 3`, `l0Row z (l0B1 z)`). -/
+def l0RowsCells : Site := .rows (64 * 2) 64 fun d ↦
+  natSeq d fun d ↦ ⟨level0RowsFns.getD (d / 2) 1, l0Base (d / 2) (d % 2), List.range 64⟩
+
+/-- **The dispatches fit the sites**: six arguments and three returns each, a shape's
 specialization and loop its representative's, every row and path within the padding. -/
 theorem osCalls_fit :
-    (osCallsTab.flatten.all fun c ↦ c.args.length == 6 && c.rets.length == 4 &&
+    (osCallsTab.flatten.all fun c ↦ c.args.length == 6 && c.rets.length == 3 &&
       decide (c.sh < nShapes) && c.fn == (oqRep c.sh).fn && c.loop == (oqRep c.sh).loop) &&
     ((List.range nShapes).all fun sh ↦
       decide ((oqS sh).I ≤ oqRowMax) && decide (2 * (oqS sh).pd ≤ oqSibMax)) = true := by
+  decide +kernel
+
+/-- **A dispatch's base is its shape's**, at most `1`, and its first position's function is its
+shape's representative's. -/
+theorem osCalls_first :
+    (osCallsTab.flatten.all fun c ↦ c.base == (oqS c.sh).base && decide (c.base ≤ 1) &&
+      c.first == (oqRep c.sh).first) = true := by
   decide +kernel
 
 /-! ## The inventory -/
@@ -352,7 +399,8 @@ def all : List Site := [
   wotsSels, wotsStarts,
   daWords, aggWords, verifySubWords,
   osWord9, osCallWords, lqWords,
-  oqFnHeads, oqFnRows, oqFnSibs, oqFnArgs, oqLoopHeads, oqLoopRows, oqLoopSibs]
+  oqFnOdd, oqFnSibs, oqFnArgs, oqLoopL0, oqLoopHeads, oqLoopRows, oqLoopSibs,
+  l0RowCells, l0RowsCells, oqFnFirst]
 
 end
 

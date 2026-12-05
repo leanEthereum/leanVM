@@ -217,6 +217,12 @@ noncomputable def cellMem {β : Type} (A : FSt) (a o d : ℕ) (k : Trie Sym → 
     fun v ↦ k (Option.casesOn (motive := fun _ ↦ Trie Sym) (getF A.st.env d) (setF v envDepth A.st.env d)
       fun _ ↦ A.st.env) A.st.mem
 
+/-- `ownW`. -/
+noncomputable def ownWK (A : FSt) (a o : ℕ) : Bool :=
+  Option.casesOn (motive := fun _ ↦ Bool) (getF A.st.env a) false fun s ↦
+    Sym.casesOn (motive := fun _ ↦ Bool) s false (fun _ ↦ false) fun e ↦
+      Nat.blt (Nat.add e o) pcLim &&! bhas A.w (Nat.add e o)
+
 /-- A `DEREF` of mode `cell` after `cellF` (its fields `w nz hq`): `addS` when `d = a`, `nextF`. -/
 noncomputable def cellNext (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
     (w nz : ℕ) (hq : Trie Unit) : FRes :=
@@ -229,7 +235,8 @@ noncomputable def cellNext (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : F
       (fun _ ↦ derefGo Fn run i c pend A a o d .cell env mem w nz hq hs A.cp)
       fun e ↦ bif! Nat.blt (Nat.add e o) pcLim then
           derefGo Fn run i c pend A a o d .cell env mem
-            (bif! bhas w d then badd w (Nat.add e o) else w) nz hq hs (setF d envDepth A.cp (Nat.add e o))
+            (bif! bhas w d then badd w (Nat.add e o) else bif! bhas A.w (Nat.add e o) then badd w d else w) nz hq hs
+            (setF d envDepth A.cp (Nat.add e o))
         else derefGo Fn run i c pend A a o d .cell env mem w nz hq hs A.cp
 
 /-- `DEREF` of mode `cell` (`cellF`). -/
@@ -240,10 +247,10 @@ noncomputable def iDerefCell (Fn : FFun) (ob : ℕ) (run : FRun) (i : ℕ) (c : 
   else bif! bhas ob i then cellNext Fn run i c pend A a o d (badd A.w d) (badd A.nz a) (addQK A.hq a o)
   else cellNext Fn run i c pend A a o d A.w (badd A.nz a) A.hq
 
-/-- `DEREF`. -/
+/-- `DEREF`: a store's offset reads the pointer's word (`ownWK`) only when its frame side is unwritten. -/
 noncomputable def iDeref (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt)
     (a o d : ℕ) (mode : DerefMode) : FRes :=
-  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d) then
+  bif! bhas A.w a &&! (!bhas sb i ||! bhas A.w d ||! ownWK A a o) then
     DerefMode.casesOn (motive := fun _ ↦ FRes) mode
       (iDerefCell Fn ob run i c pend A a o d)
       (derefGo Fn run i c pend A a o d .pc A.st.env

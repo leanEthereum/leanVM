@@ -60,6 +60,8 @@ pub(super) type Forgery = Box<dyn FnOnce(&mut Hints)>;
 thread_local! {
     /// The forgery the next node this thread aggregates gets.
     pub(super) static FORGE: std::cell::RefCell<Option<Forgery>> = const { std::cell::RefCell::new(None) };
+    /// Why the prover refused the last node this thread aggregated.
+    pub(super) static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
 /// The `hint_witness` streams of a run: each a name and its entries, in the order the guest pops them.
@@ -80,11 +82,17 @@ impl Hints {
         }
     }
 
+    /// Stream `name`'s entries, for a test to forge.
+    #[cfg(test)]
+    pub(super) fn stream_mut(&mut self, name: &str) -> &mut Vec<Vec<F128>> {
+        let (_, entries) = self.0.iter_mut().find(|(n, _)| n == name).expect("a hinted stream");
+        entries
+    }
+
     /// Entry `i` of stream `name`, for a test to forge.
     #[cfg(test)]
     pub(super) fn entry_mut(&mut self, name: &str, i: usize) -> &mut Vec<F128> {
-        let (_, entries) = self.0.iter_mut().find(|(n, _)| n == name).expect("a hinted stream");
-        &mut entries[i]
+        &mut self.stream_mut(name)[i]
     }
 
     /// The streams as [`isa::Prover::prove`] takes them.

@@ -1,7 +1,6 @@
 import Statement.Prover.Prove
 import LeanVM.Prover.Fast.Prover
 import LeanVM.Protocol.Verifier
-import LeanVM.Wire.Encoding
 import LeanVM.Cli.Common
 
 /-!
@@ -18,16 +17,9 @@ import LeanVM.Cli.Common
 
 runs `LeanVM.Prover.prove` with Keccak-256 and Keccak-f[1600] (the deployed hashes, `Id`),
 compiled as its copy with `E`'s arithmetic on machine words (`LeanVM.Prover.Fast.Prover`), at
-`fuel` nonces per proof of work (default `2^64`, every `u64` nonce the Rust's search tries), and writes the proof in the case directory in
-the forms of the Rust prover's fixtures, which `leanvm-verify` and the Rust verifier read:
-
-* `lean_stream.bin`: the scalars, two little-endian `u64` limbs each;
-* `lean_merkle_phases.bin`: the structured unpruned openings, the Rust `Vec<Vec<MerklePath>>`, all
-  little-endian: the `u32` phase count; per phase its `u32` path count; per path its `u64` position,
-  its `u32` leaf length and that many `u64` words, its `u32` sibling count and that many 32-byte
-  digests;
-* `lean_proof.wire`: the proof's one wire encoding, `Proof.toBytes` (`Proof::to_bytes`,
-  `crates/verifier/src/wire.rs`).
+`fuel` nonces per proof of work (default `2^64`, every `u64` nonce the Rust's search tries), and
+writes the proof, its bytes, in the case directory as `lean_proof.bin`, which `leanvm-verify` and
+the Rust verifier read.
 
 It prints the time taken; if the prover makes no proof (`none`), it says so and exits with `1`.
 -/
@@ -62,13 +54,9 @@ def main (args : List String) : IO UInt32 := do
         IO.eprintln s!"{dir}: no proof (the trace is no valid execution within the cap, the rate \
           is invalid, or a proof of work found no nonce below {fuel})"
         return 1
-    IO.FS.writeBinFile (dir ++ "/lean_stream.bin") ⟨(proof.stream.flatMap E.toBytes).toArray⟩
-    IO.FS.writeBinFile (dir ++ "/lean_merkle_phases.bin")
-      ⟨(LeanVM.Cli.phasesBytes proof.openings).toArray⟩
-    IO.FS.writeBinFile (dir ++ "/lean_proof.wire") ⟨proof.toBytes.toArray⟩
+    IO.FS.writeBinFile (dir ++ "/lean_proof.bin") ⟨proof.toArray⟩
     let stop ← IO.monoMsNow
-    IO.println s!"{dir}: {proof.stream.length} scalars, {proof.openings.length} phases, \
-      {proof.openings.flatten.length} openings, {(stop - start).toFloat / 1000} s"
+    IO.println s!"{dir}: {proof.length} bytes, {(stop - start).toFloat / 1000} s"
     return 0
   | _ =>
     IO.eprintln "usage: leanvm-prove <case dir> [fuel]"

@@ -41,7 +41,7 @@ run. -/
 def finishF (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (ht : Array (Array K))
     (dc : Array K) (kc : KConsts) (d : Dict) (lay : LayoutLite) (ρ : ℕ) (tr : WhirTrace)
-    (roots : List (Digest256 × ℕ × ℕ)) : Dict × Option (Execution prog) :=
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Dict × Option (Execution prog) :=
   if laneBits ≤ lay.stackLog ∧ 2 ^ (lay.stackLog - laneBits) ≤
       2 ^ ((lvC lay.stackLog ρ 0).1 + (lvC lay.stackLog ρ 0).2.1) then
     let d := transcriptIndexD qs (capOf roots) d
@@ -65,13 +65,13 @@ def extractFD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
   match seedD d bc (publicInputDigest input) with
   | none => (d, none)
   | some seed =>
-    match skelReplayD d skSizes (startState π seed) with
+    match skelReplayD d skSizes [] ⟨⟨seed, [], none⟩, π, []⟩ with
     | none => (d, none)
     | some r₁ =>
       match decSizesL bc r₁.1 with
       | none => (d, none)
       | some a =>
-        match skelReplayD d (skBodyL a.1 a.2) r₁.2 with
+        match skelReplayD d (skBodyL a.1 a.2) [] r₁.2 with
         | none => (d, none)
         | some r₂ =>
           match decBodyL a.1 a.2 r₂.1 with
@@ -89,7 +89,7 @@ theorem admissible_of_decSizesL {bc : List K} {h : List EvP} {a : LayoutLite × 
     (ha : decSizesL bc h = some a) : Whir.Admissible a.1.stackLog a.2 := by
   unfold decSizesL at ha
   obtain ⟨ann, -, ha⟩ := Option.bind_eq_some_iff.mp ha
-  unfold sizesOfL at ha
+  unfold sizesOfL sizesOfN at ha
   dsimp only at ha
   split_ifs at ha with h1 h2
   obtain ⟨lay, -, ha⟩ := Option.bind_eq_some_iff.mp ha
@@ -131,24 +131,26 @@ theorem extractF_eq (prog : LeanIsaProgram) (input : PublicInput)
     fwdD_fwdIndexD qs fun _ ↦ rfl
   have hfr : ∀ t < 256, t ≠ tagFwd → Fresh (fwdIndexD qs Dict.empty) t := fun t ht hn ↦
     (keeps_fwdIndexD qs Dict.empty).fresh ht (by simpa using hn) fun _ ↦ rfl
+  have hs : ∀ seed, (⟨⟨seed, [], none⟩, π, []⟩ : ReplayState) = .of (startState π seed) :=
+    fun _ ↦ rfl
   unfold extractF extractFD extractL
-  simp only [← hF, ← seedD_eq, ← skelReplayD_eq, bytecodeWordsF_eq]
+  simp only [← hF, ← seedD_eq, bytecodeWordsF_eq]
   cases seedD (fwdIndexD qs Dict.empty) (bytecodeWords prog) (publicInputDigest input) with
   | none => rfl
   | some seed =>
-    simp only [Option.bind_some]
-    cases skelReplayD (fwdIndexD qs Dict.empty) skSizes (startState π seed) with
+    simp only [Option.bind_some, hs seed, skelReplayD_eq]
+    cases skelReplayP (fwdD (fwdIndexD qs Dict.empty)) skSizes [] (startState π seed) with
     | none => rfl
     | some r₁ =>
-      simp only [Option.bind_some]
+      simp only [Option.map_some, Option.bind_some]
       cases ha : decSizesL (bytecodeWords prog) r₁.1 with
       | none => rfl
       | some a =>
-        simp only [Option.bind_some]
-        cases skelReplayD (fwdIndexD qs Dict.empty) (skBodyL a.1 a.2) r₁.2 with
+        simp only [Option.bind_some, skelReplayD_eq]
+        cases skelReplayP (fwdD (fwdIndexD qs Dict.empty)) (skBodyL a.1 a.2) [] r₁.2 with
         | none => rfl
         | some r₂ =>
-          simp only [Option.bind_some]
+          simp only [Option.map_some, Option.bind_some]
           cases decBodyL a.1 a.2 r₂.1 with
           | none => rfl
           | some tr =>

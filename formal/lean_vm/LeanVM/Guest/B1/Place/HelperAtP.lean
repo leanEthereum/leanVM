@@ -33,8 +33,7 @@ end LeanVM.Guest.B1
 /-!
 # Exact trees with their pops
 
-* `CompleteAtEP … n ps`: `CompleteAtE … n` by a tree popping `ps rd` on the memory `rd` (`toE`);
-* `completeAtEP_of_node`: every call instance pops `ps`;
+* `CompleteAtEP … n ps`: `CompleteAtE … n` by a tree popping `ps rd` on the memory `rd`;
 * `CompleteAtOP … Bd ps`: `CompleteAtO … Bd` by a tree popping `ps rd` (`toO`, from `CompleteAtEP` within the bound);
 * `kidsFromInP_of_kidsEP`: callees each `CompleteAtEP` at `ns k` words, placed in sequence (`KidsFromInP`), their total `kidsN`.
 -/
@@ -56,11 +55,6 @@ def CompleteAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : 
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {k : ℕ} {f : FnId} {Lin : Layout} {args : List E}
   {Out : List E → Layout → Prop} {n : ℕ} {ps : Reader → List Pop}
-
-theorem CompleteAtEP.toE (h : CompleteAtEP fs cert k f Lin args Out n ps) :
-    CompleteAtE fs cert k f Lin args Out n := fun fp =>
-  let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨Lown, rets, Lout, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtIn⟩
 
 /-- `CompleteAtEP` from a tree whose size is shown equal to `B`. -/
 theorem CompleteAtEP.of_eq {B : ℕ}
@@ -89,13 +83,6 @@ theorem CompleteAtEP.toOP {Bd : Option ℕ} (h : CompleteAtEP fs cert k f Lin ar
     (hn : ∀ B ∈ Bd, n ≤ B) : CompleteAtOP fs cert k f Lin args Out Bd ps := fun fp =>
   let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
   ⟨n, Lown, rets, Lout, ho, hw, hd, hn, hr⟩
-
-/-- **A function every call instance of which pops `ps`.** -/
-theorem completeAtEP_of_node (h : CompleteAtE fs cert k f Lin args Out n)
-    (hn : ∀ rd τ bufs kids, (Memory.Tree.node f τ bufs kids).pops coreProgram rd = ps rd) :
-    CompleteAtEP fs cert k f Lin args Out n ps := fun fp =>
-  let ⟨Lown, rets, Lout, ho, hw, hd, hr⟩ := h fp
-  ⟨Lown, rets, Lout, ho, hw, hd, fun rd hl hm => relAtInP_of_node (hr rd hl hm) (hn rd)⟩
 
 /-- The entered callees are `CompleteAtEP` at `ns k` words and their entries, a skipped one's are `[]`. -/
 def KidsEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (ns : Kid → ℕ) :

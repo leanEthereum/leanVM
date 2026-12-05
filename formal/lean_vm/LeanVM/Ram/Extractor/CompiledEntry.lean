@@ -30,11 +30,9 @@ ram_compile extractFDC := extractFD
 ram_measure readKs := fun _ n _ ↦ n
 ram_measure readU64s := fun _ n _ ↦ n
 ram_measure readEs := fun _ n _ ↦ n
-ram_measure readDigests := fun _ n _ ↦ n
 ram_measure readInstrs := fun _ n _ ↦ n
 ram_measure readQueries := fun _ n _ ↦ n
-ram_measure readOpenings := fun _ n _ ↦ n
-ram_measure readPhases := fun _ n _ ↦ n
+ram_measure readBytes := fun _ n _ ↦ n
 
 ram_compile readExtractorInputC := readExtractorInput
 

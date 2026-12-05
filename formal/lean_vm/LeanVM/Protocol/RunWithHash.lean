@@ -15,16 +15,18 @@ public import Statement.Verifier.Lib
 # The verifier with a hash of its own
 
 The compiled verifier with a hash `H : Bytes → m Digest256` beside the permutation `F`, where the
-statement hashes with `keccak256With F` (`runWithHash`, `openPhaseWithHash`, `verifyWithHash`,
-`verifyDeferredWithHash`, `seedWithHash`), equal to the statement's at `H = keccak256With F`
-(`LeanVM.Protocol.WithHashBridge`). Its forms of its own, which the proofs read:
+statement hashes with `keccak256With F` (`runWithHash`, `openWithHash`, `climbLevelsWithHash`,
+`verifyWithHash`, `verifyDeferredWithHash`, `seedWithHash`), equal to the statement's at
+`H = keccak256With F` (`LeanVM.Protocol.WithHashBridge`). Its forms of its own, which the proofs
+read:
 
 * a program's acceptance as its result: the verifiers' programs returning `true`
   (`leanVmVerifierProgram`, `deferringVerifierProgram`), run by `runProofWithHash` and
   `runProofBool`, which is the statement's `runProof` of the program before the `true`
   (`runProof_eq_runProofBool`);
-* a phase's climb check one opening at a time (`openOneWithHash`, `openAllWithHash`), which is
-  `openPhaseWithHash` on a phase of the shape at the positions (`openPhaseWithHash_eq_openAll`).
+* the check of one rebuilt opening (`openOneWithHash`: its shape, and its path's climb from its
+  leaf's digest to the root, `climbWithHash`), which every opening of `openWithHash` passes
+  (`LeanVM.Protocol.OpenWithHash`).
 -/
 
 @[expose] public section
@@ -56,7 +58,7 @@ section Run
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
-whether `node` is the left child (`MerklePath::root`, `crates/verifier/src/merkle.rs`). -/
+whether `node` is the left child (the statement's `climb`). -/
 def climbWithHash : Digest256 → ℕ → List Digest256 → m Digest256
   | node, _, [] => pure node
   | node, q, s :: ss => do
@@ -64,8 +66,8 @@ def climbWithHash : Digest256 → ℕ → List Digest256 → m Digest256
       else H (digestBytes s ++ digestBytes node)
     climbWithHash parent (q / 2) ss
 
-/-- Check one opening against a root of the given shape at position `q`
-(`crates/verifier/src/transcript.rs`). -/
+/-- Check one opening against a root of the given shape at position `q`: its leaf's width, its
+path's length, and its path's climb from its leaf's digest. -/
 def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m Bool :=
   if o.leaf.length = width ∧ o.path.length = height then do
     let leafDigest ← H (o.leaf.flatMap K.toBytes)
@@ -73,128 +75,94 @@ def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m 
     pure (decide (top.toList = root.toList))
   else pure false
 
-/-- Open every position in order, consuming one opening each; the leaves, and the openings
-left. -/
-def openAllWithHash (root : Digest256) (height width : ℕ) :
-    List ℕ → List Opening → m (Option (List (List K) × List Opening))
-  | [], os => pure (some ([], os))
-  | _ :: _, [] => pure none
-  | q :: qs, o :: os => do
-    if ← openOneWithHash H root height width q o then
-      let rest ← openAllWithHash root height width qs os
-      pure (rest.map fun r ↦ (o.leaf :: r.1, r.2))
-    else pure none
+/-- Climb `height` levels from `nodes`, ascending, reading each sibling no node gives: every level's
+pairs, leaves first, and the nodes they reach (the statement's `climbLevels`). -/
+def climbLevelsWithHash : ℕ → List (ℕ × Digest256) → Bytes →
+    m (Option (List (List (ℕ × Digest256 × Digest256)) × List (ℕ × Digest256) × Bytes))
+  | 0, nodes, bytes => pure (some ([], nodes, bytes))
+  | height + 1, nodes, bytes => match pairUp nodes bytes with
+    | none => pure none
+    | some (pairs, bytes) => do
+      let up ← pairs.mapM fun (i, l, r) ↦ do
+        pure (i, ← H (digestBytes l ++ digestBytes r))
+      match ← climbLevelsWithHash height up bytes with
+      | none => pure none
+      | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
-/-- The root an opening's path climbs to from its leaf's digest, at its position. -/
-def climbRootWithHash (o : Opening) : m Digest256 := do
-  climbWithHash H (← H (o.leaf.flatMap K.toBytes)) o.leafIndex o.path
-
-/-- Open one phase of a commitment of the given shape at `positions` (`Transcript::merkle`,
-`crates/verifier/src/transcript.rs`): reject unless every leaf is `width` words and every
-path `height` siblings, then unless the phase's positions are `positions`, in order, then unless
-every path climbs to `root`, the first that does not ending the check. The leaves. -/
-def openPhaseWithHash (root : Digest256) (height width : ℕ) (positions : List ℕ)
-    (phase : List Opening) : m (Option (List (List K))) :=
-  if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
-      phase.map Opening.leafIndex = positions then do
-    if ← phase.allM fun o ↦ return (← climbRootWithHash H o).toList = root.toList then
-      pure (some (phase.map Opening.leaf))
-    else pure none
-  else pure none
+/-- Open a commitment at `positions` from the proof's bytes (the statement's `openWith`): the
+leaves at the distinct positions, ascending, then the siblings a level at a time; reject unless
+every node reached at the top is `root`. Each query's opening, in order, and the bytes left. -/
+def openWithHash (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
+    m (Option (List Opening × Bytes)) := do
+  let distinct := positions.eraseDups.mergeSort (· ≤ ·)
+  let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
+    fun (acc, bytes) q ↦
+    (takeWords row bytes).map fun (words, bytes) ↦
+      (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
+  match leaves? with
+  | none => pure none
+  | some (leaves, bytes) => do
+    let nodes ← leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))
+    match ← climbLevelsWithHash H height nodes bytes with
+    | none => pure none
+    | some (levels, top, bytes) =>
+      if top.all (·.2 = root) then
+        pure (some (positions.map (fun q ↦
+          ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [],
+            levels.zipIdx.map fun (pairs, level) ↦ siblingIn pairs (q / 2 ^ level)⟩), bytes))
+      else pure none
 
 /-- The compiled reading of a program: run it on the state, every challenge squeezed out of the
 sponge and every opening authenticated; `none` on rejection. As the statement's `run`: what absorbs
-rejects while a grind's challenge waits, and a proof of work absorbs its nonce and permutes
-(`absorbNonce`). -/
+rejects while a grind's challenge waits, a proof of work absorbs its nonce and permutes
+(`absorbNonce`), and every scalar read and every opening is recorded. -/
 def runWithHash {α : Type} : VerifierProgram α → VerifierProgramState → m (Option (α ×
     VerifierProgramState))
   | .ret a, s => pure (some (a, s))
   | .fail, _ => pure none
-  | .read k, s => match s.stream, s.sponge.ground with
-    | x :: xs, none => do
-      let sp ← absorb F s.sponge x dsObserve
-      runWithHash (k x) { s with sponge := sp, stream := xs }
+  | .read k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x, rest), none => do
+      let sponge ← absorb F s.sponge x dsObserve
+      let read := { s.read with scalars := s.read.scalars ++ [x] }
+      runWithHash (k x) { s with sponge := sponge, proof := rest, read := read }
     | _, _ => pure none
   | .sample k, s => do
-    let (c, sp) ← squeeze F s.sponge
-    runWithHash (k c) { s with sponge := sp }
-  | .grind bits k, s => match s.stream, s.sponge.ground with
-    | n :: xs, none => do
-      let (pow, sp) ← absorbNonce F s.sponge n
-      if powOk bits pow then runWithHash k { s with sponge := sp, stream := xs } else pure none
+    let (c, sponge) ← squeeze F s.sponge
+    runWithHash (k c) { s with sponge := sponge }
+  | .grind bits k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (n, rest), none => do
+      let (pow, sponge) ← absorbNonce F s.sponge n
+      let read := { s.read with scalars := s.read.scalars ++ [n] }
+      if powOk bits pow then runWithHash k { s with sponge := sponge, proof := rest, read := read }
+      else pure none
     | _, _ => pure none
-  | .commit height width k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => do
-      let sp ← absorb F s.sponge x0 dsObserve
-      let sp ← absorb F sp x1 dsObserve
-      let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width)]
-      runWithHash k { s with sponge := sp, stream := xs, roots := roots }
-    | _, _ => pure none
-  | .query i ps k, s => match s.roots[i]?, s.openings with
-    | some (root, height, width), phase :: rest => do
-      match ← openPhaseWithHash H root height width ps phase with
-      | some rows => runWithHash (k rows) { s with openings := rest }
+  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
+    | some (x0, rest), none => match takeScalar rest with
+      | some (x1, rest) => do
+        let sponge ← absorb F s.sponge x0 dsObserve
+        let sponge ← absorb F sponge x1 dsObserve
+        let root := digestFromHalves (x0, x1)
+        let read := { s.read with scalars := s.read.scalars ++ [x0, x1] }
+        let roots := s.roots ++ [(root, height, width, row)]
+        runWithHash k { s with sponge := sponge, proof := rest, roots := roots, read := read }
       | none => pure none
     | _, _ => pure none
+  | .query i ps k, s => match s.roots[i]? with
+    | some (root, height, width, row) => do
+      match ← openWithHash H root height width row ps s.proof with
+      | some (openings, rest) =>
+        let read := { s.read with openings := s.read.openings ++ [openings] }
+        runWithHash (k (openings.map (·.leaf))) { s with proof := rest, read := read }
+      | none => pure none
+    | none => pure none
 
-/-- Run a program on a proof from a seed state, and accept when it returns `true` with the
-stream and the openings fully consumed (`finish`, `transcript.rs`). The statement's `runProof` runs
-a program returning nothing, which is this run of the program returning `true` after it
-(`runProof_eq_runProofBool`, `runProofBool_eq_withHash`). -/
+/-- Run a program on a proof from a seed state, and accept when it returns `true` with every byte
+read. The statement's `runProof` runs a program returning nothing, which is this run of the
+program returning `true` after it (`runProof_eq_runProofBool`, `runProofBool_eq_withHash`). -/
 def runProofWithHash (P : VerifierProgram Bool) (seed : KeccakState) (π : Proof) : m Bool := do
-  match ← runWithHash H F P ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ with
-  | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
+  match ← runWithHash H F P ⟨⟨seed, [], none⟩, π, [], {}⟩ with
+  | some (true, s) => pure s.proof.isEmpty
   | _ => pure false
-
-/-- The climb check of an opening of the shape is `openOneWithHash` at its own position. -/
-private theorem openOneWithHash_eq_climbRoot [LawfulMonad m] {root : Digest256} {height width : ℕ}
-    {o : Opening} (hs : o.leaf.length = width ∧ o.path.length = height) :
-    openOneWithHash H root height width o.leafIndex o =
-      (do let r ← climbRootWithHash H o; return decide (r.toList = root.toList)) := by
-  simp only [openOneWithHash, hs, and_self, ↓reduceIte, climbRootWithHash, bind_assoc]
-
-/-- A check of each opening that is `openOneWithHash`'s, then the leaves, is `openAllWithHash`
-at the openings' positions. -/
-private theorem allM_openAll [LawfulMonad m] {root : Digest256} {height width : ℕ}
-    (p : Opening → m Bool) :
-    ∀ phase : List Opening,
-      (∀ o ∈ phase, openOneWithHash H root height width o.leafIndex o = p o) →
-      (phase.allM p >>= fun b ↦
-          if b = true then pure (some (phase.map Opening.leaf)) else pure none) =
-        Option.map Prod.fst <$>
-          openAllWithHash H root height width (phase.map Opening.leafIndex) phase
-  | [], _ => by simp [openAllWithHash]
-  | o :: os, hp => by
-    have ih := allM_openAll p os fun o' h' ↦ hp o' (List.mem_cons_of_mem _ h')
-    simp only [List.allM_cons, List.map_cons, openAllWithHash, hp o List.mem_cons_self,
-      bind_assoc, map_bind]
-    refine bind_congr fun b ↦ ?_
-    cases b
-    · simp
-    · have hK : (fun b : Bool ↦ if b = true then pure (some (o.leaf :: os.map Opening.leaf))
-            else (pure none : m (Option (List (List K))))) =
-          fun b ↦ Option.map (o.leaf :: ·) <$>
-            (if b = true then pure (some (os.map Opening.leaf)) else pure none) := by
-        funext b; cases b <;> simp
-      simp only [↓reduceIte, map_bind, map_pure]
-      rw [hK, ← map_bind, ih, ← comp_map, ← bind_pure_comp]
-      refine bind_congr fun r ↦ ?_
-      cases r <;> rfl
-
-/-- **The phase's check one opening at a time**: `openPhaseWithHash` is `openAllWithHash` on a
-phase of the shape at the positions, its leaves kept. -/
-theorem openPhaseWithHash_eq_openAll [LawfulMonad m] (root : Digest256) (height width : ℕ)
-    (ps : List ℕ) (phase : List Opening) :
-    openPhaseWithHash H root height width ps phase =
-      if (∀ opening ∈ phase, opening.leaf.length = width ∧ opening.path.length = height) ∧
-          phase.map Opening.leafIndex = ps then
-        Option.map Prod.fst <$> openAllWithHash H root height width ps phase
-      else pure none := by
-  unfold openPhaseWithHash
-  split_ifs with hc
-  · obtain ⟨hshape, rfl⟩ := hc
-    exact allM_openAll H _ phase fun o ho ↦ openOneWithHash_eq_climbRoot H (hshape o ho)
-  · rfl
 
 end Run
 
@@ -202,12 +170,12 @@ section RunBool
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- A run of a program returning a verdict on a proof: accept when it returns `true` with the
-stream and the openings fully consumed (the statement's `runProof`, for a `Bool` program). -/
+/-- A run of a program returning a verdict on a proof: accept when it returns `true` with every
+byte read (the statement's `runProof`, for a `Bool` program). -/
 def runProofBool (program : VerifierProgram Bool) (seed : KeccakState) (proof : Proof) :
     m Bool := do
-  match ← run π program ⟨⟨seed, [], none⟩, proof.stream, proof.openings, []⟩ with
-  | some (true, s) => pure (s.stream.isEmpty && s.openings.isEmpty)
+  match ← run π program ⟨⟨seed, [], none⟩, proof, [], {}⟩ with
+  | some (true, s) => pure s.proof.isEmpty
   | _ => pure false
 
 /-- A program followed by a result: its run is the program's, the result mapped. -/
@@ -222,7 +190,10 @@ theorem run_bind_ret [LawfulMonad m] {α β : Type} (P : VerifierProgram α) (f 
     intro s; simp only [VerifierProgram.bind, run]; split
     · simp only [map_bind]; congr 1; funext r; split <;> simp [ih]
     · simp
-  | commit height width k ih => intro s; simp only [VerifierProgram.bind, run]; split <;> simp [ih]
+  | commit height width row k ih =>
+    intro s; simp only [VerifierProgram.bind, run]; split
+    · split <;> simp [ih]
+    · simp
   | query i ps k ih =>
     intro s; simp only [VerifierProgram.bind, run]; split
     · simp only [map_bind]; congr 1; funext r; split <;> simp [ih]
@@ -266,10 +237,12 @@ theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → Ver
       · exact ih _
       · rfl
     · rfl
-  | commit h w k ih =>
+  | commit h w r k ih =>
     simp only [VerifierProgram.bind, runWithHash]
     split
-    · exact ih _
+    · split
+      · exact ih _
+      · rfl
     · rfl
   | query i ps k ih =>
     simp only [VerifierProgram.bind, runWithHash]
@@ -280,32 +253,107 @@ theorem runWithHash_bind {α β : Type} (p : VerifierProgram α) (f : α → Ver
       · rfl
     · rfl
 
-/-- **A `query` runs** exactly when its commitment is read, a phase of openings is left, the phase
-is opened, and the continuation runs on the rest. -/
+/-- **A `read` runs** exactly when a scalar is read off the bytes, no grind's challenge waits, and
+the continuation runs on the scalar, absorbed and recorded. -/
+theorem runWithHash_read_eq_some_iff {α : Type} (k : E → VerifierProgram α)
+    (s : VerifierProgramState) (r : α × VerifierProgramState) :
+    runWithHash (m := Id) H F (.read k) s = some r ↔
+      ∃ x rest, takeScalar s.proof = some (x, rest) ∧ s.sponge.ground = none ∧
+        runWithHash (m := Id) H F (k x)
+          { s with sponge := absorb (m := Id) F s.sponge x dsObserve, proof := rest,
+                   read := { s.read with scalars := s.read.scalars ++ [x] } } = some r := by
+  simp only [runWithHash]
+  rcases ht : takeScalar s.proof with _ | ⟨x, rest⟩ <;> rcases hg : s.sponge.ground with _ | g
+  · simp [pure]
+  · simp [pure]
+  · constructor
+    · exact fun h ↦ ⟨x, rest, rfl, rfl, h⟩
+    · rintro ⟨x', rest', h1, -, h⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
+      exact h
+  · simp [pure]
+
+/-- **A `grind` runs** exactly when a nonce is read off the bytes, no grind's challenge waits, the
+proof of work passes, and the continuation runs, the nonce absorbed and recorded. -/
+theorem runWithHash_grind_eq_some_iff {α : Type} (bits : ℕ) (k : VerifierProgram α)
+    (s : VerifierProgramState) (r : α × VerifierProgramState) :
+    runWithHash (m := Id) H F (.grind bits k) s = some r ↔
+      ∃ n rest, takeScalar s.proof = some (n, rest) ∧ s.sponge.ground = none ∧
+        powOk bits (absorbNonce (m := Id) F s.sponge n).1 = true ∧
+        runWithHash (m := Id) H F k
+          { s with sponge := (absorbNonce (m := Id) F s.sponge n).2, proof := rest,
+                   read := { s.read with scalars := s.read.scalars ++ [n] } } = some r := by
+  simp only [runWithHash]
+  rcases ht : takeScalar s.proof with _ | ⟨n, rest⟩ <;> rcases hg : s.sponge.ground with _ | g
+  · simp [pure]
+  · simp [pure]
+  · constructor
+    · intro h
+      change (if _ then _ else _) = _ at h
+      split at h
+      · next hp => exact ⟨n, rest, rfl, rfl, hp, h⟩
+      · simp [pure] at h
+    · rintro ⟨n', rest', h1, -, hp, h⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
+      change (if _ then _ else _) = _
+      simp only [hp, ↓reduceIte]
+      exact h
+  · simp [pure]
+
+/-- **A `commit` runs** exactly when the root's two halves are read off the bytes, no grind's
+challenge waits, and the continuation runs, the halves absorbed and recorded and the root kept
+with its shape. -/
+theorem runWithHash_commit_eq_some_iff {α : Type} (height width row : ℕ) (k : VerifierProgram α)
+    (s : VerifierProgramState) (r : α × VerifierProgramState) :
+    runWithHash (m := Id) H F (.commit height width row k) s = some r ↔
+      ∃ x0 x1 rest0 rest, takeScalar s.proof = some (x0, rest0) ∧
+        takeScalar rest0 = some (x1, rest) ∧ s.sponge.ground = none ∧
+        runWithHash (m := Id) H F k
+          { s with sponge := absorb (m := Id) F (absorb (m := Id) F s.sponge x0 dsObserve) x1
+                     dsObserve,
+                   proof := rest,
+                   roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)],
+                   read := { s.read with scalars := s.read.scalars ++ [x0, x1] } } = some r := by
+  simp only [runWithHash]
+  rcases ht : takeScalar s.proof with _ | ⟨x0, rest0⟩ <;> rcases hg : s.sponge.ground with _ | g
+  · simp [pure]
+  · simp [pure]
+  · rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
+    · simp [pure, ht1]
+    · constructor
+      · intro h
+        simp only [ht1] at h
+        exact ⟨x0, x1, rest0, rest, rfl, ht1, rfl, h⟩
+      · rintro ⟨x0', x1', rest0', rest', h1, h2, -, h⟩
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h1)
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (ht1.symm.trans h2))
+        simp only [ht1]
+        exact h
+  · simp [pure]
+
+/-- **A `query` runs** exactly when its commitment is read, the opening is read off the bytes, and
+the continuation runs on the leaves, the opening recorded. -/
 theorem runWithHash_query_eq_some_iff {α : Type} (i : ℕ) (ps : List ℕ)
     (k : List (List K) → VerifierProgram α) (s : VerifierProgramState)
     (r : α × VerifierProgramState) :
     runWithHash (m := Id) H F (.query i ps k) s = some r ↔
-      ∃ root height width phase rest rows, s.roots[i]? = some (root, height, width) ∧
-        s.openings = phase :: rest ∧
-        openPhaseWithHash (m := Id) H root height width ps phase = some rows ∧
-        runWithHash (m := Id) H F (k rows) { s with openings := rest } = some r := by
+      ∃ root height width row openings rest, s.roots[i]? = some (root, height, width, row) ∧
+        openWithHash (m := Id) H root height width row ps s.proof = some (openings, rest) ∧
+        runWithHash (m := Id) H F (k (openings.map (·.leaf)))
+          { s with proof := rest,
+                   read := { s.read with openings := s.read.openings ++ [openings] } } = some r := by
   simp only [runWithHash]
-  rcases hr : s.roots[i]? with _ | ⟨root, height, width⟩ <;>
-    rcases ho : s.openings with _ | ⟨phase, rest⟩
-  · simp [pure]
-  · simp [pure]
+  rcases hr : s.roots[i]? with _ | ⟨root, height, width, row⟩
   · simp [pure]
   · constructor
     · intro h
       simp only [bind] at h
       split at h
-      · next rows hp => exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hp, h⟩
+      · next openings rest hp => exact ⟨root, height, width, row, openings, rest, rfl, hp, h⟩
       · simp [pure] at h
-    · rintro ⟨root', height', width', phase', rest', rows, h1, h2, hp, h⟩
-      simp only [Option.some.injEq, Prod.mk.injEq, List.cons.injEq] at h1 h2
-      obtain ⟨rfl, rfl, rfl⟩ := h1
-      obtain ⟨rfl, rfl⟩ := h2
+    · rintro ⟨root', height', width', row', openings, rest, h1, hp, h⟩
+      simp only [Option.some.injEq, Prod.mk.injEq] at h1
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := h1
       simp only [bind]
       rw [hp]
       exact h

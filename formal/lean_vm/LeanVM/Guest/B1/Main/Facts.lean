@@ -79,6 +79,7 @@ structure MainFacts (C : CallRel) (rd : Reader) (σ : Val) : Prop where
   addr : ∀ v ∈ [0, 1, 2, 3, 4, 5, 24], ∃ t, LoadHolds rd (σ (.n v)) 0 t
   exp : ExpTables rd (σ (.n (val% «main» "g_squares")))
   win : ExpWinTab rd (σ (.n (val% «main» "g_squares")))
+  split : ExpSplitTab rd (σ (.n (val% «main» "g_squares")))
   xlist : ClaimListOut rd (σ (.n (val% «main» "lx_table"))) (lg σ 0) [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))]
   slist : ClaimListOut rd (σ (.n (val% «main» "lean_sphincs_table"))) (lg σ 3) [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))]
   bytes : Sig.ByteBits rd (σ (.n (val% «main» "byte_bits")))
@@ -216,7 +217,7 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
   have hguard3 := guard_soundC pl3 hpre
   have hguard4 := guard_soundC pl4 hpre
   have h67 : σ (.n (val% «main» "sp_cover")) = σ (.n (val% «main» "cover")) * σ (.n (val% «main» "lx_slots_g")) := isMul_sound pm67 atP
-  refine ⟨fun v hv => ?_, ⟨l6, by omega⟩, ⟨l7, by omega⟩, h40, h41, ⟨h42', by omega⟩, ?_, ?_, ?_, ?_,
+  refine ⟨fun v hv => ?_, ⟨l6, by omega⟩, ⟨l7, by omega⟩, h40, h41, ⟨h42', by omega⟩, ?_, ?_, ?_, ?_, ?_,
     ?_, ?_, h67, ?_, ?_, h336, ?_, ?_, ?_, ?_, ?_, ⟨lp, by omega, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hv
     rcases hv with rfl | rfl | rfl | rfl | rfl | rfl <;> exact hcl _ (by omega)
@@ -230,7 +231,9 @@ theorem main_facts {rd : Reader} {C : CallRel} (hC : Unfolds rd C)
     have := hle _ _ _ (call_of_flat hpre pexp)
     exact ((hexp rd _ _).mp this).1
   · have := hle _ _ _ (call_of_flat hpre pexp)
-    exact ((hexp rd _ _).mp this).2
+    exact ((hexp rd _ _).mp this).2.1
+  · have := hle _ _ _ (call_of_flat hpre pexp)
+    exact ((hexp rd _ _).mp this).2.2
   · obtain ⟨n, hn, hng, hout⟩ :=
       claim_list_digest_sound rd hm _ _ (hle _ _ _ (call_of_flat hpre pxl))
     rw [c0] at hng

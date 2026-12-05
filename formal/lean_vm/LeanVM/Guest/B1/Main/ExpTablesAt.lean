@@ -17,8 +17,9 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `exponent_tables`, placed
 
-`exponent_tables` allocates one `HeapBuf(236 + 2^11)` from `b = fp + fs fn_idx% «exponent_tables»` and
-writes the table and its bit windows there (`expTabAllWords`). `et_at`: on a memory holding them,
+`exponent_tables` allocates one `HeapBuf` of `expTabN` words from
+`b = fp + fs fn_idx% «exponent_tables»` and writes the table, its bit windows and its split tables
+there (`expTabAllWords`). `et_at`: on a memory holding them,
 it holds at `fp` by its frame and its buffer, returning `g^b` and claiming the buffer.
 -/
 
@@ -34,7 +35,7 @@ open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 def etAs : List Atom :=
   [.hint (.alloc (.n (val% «exponent_tables» "g_squares")) lit% B1.expTabN)] ++ (List.range lit% B1.expTabN).flatMap (fun t =>
     [.const (.n (t + (val% «exponent_tables» "s2.u0.s0#0"))) (word (etWord t) 0), .load (.n (t + (val% «exponent_tables» "s2.u0.s0#0"))) (.n (val% «exponent_tables» "g_squares")) (etOff t)]) ++
-  [.copy (.n (val% «exponent_tables» "s8#0")) (.n (val% «exponent_tables» "g_squares"))]
+  [.copy (.n (val% «exponent_tables» "s9#0")) (.n (val% «exponent_tables» "g_squares"))]
 
 theorem etBlks_eq : ∀ l : List ℕ, (l.map etBlk).flatten = (l.flatMap fun t =>
     [Atom.const (.n (t + 1)) (word (etWord t) 0), .load (.n (t + 1)) (.n (val% «exponent_tables» "g_squares")) (etOff t)]).map Stmt.atom
@@ -43,7 +44,7 @@ theorem etBlks_eq : ∀ l : List ℕ, (l.map etBlk).flatten = (l.flatMap fun t =
     simp only [List.map_cons, List.flatten_cons, List.flatMap_cons, etBlks_eq l, etBlk,
       List.cons_append, List.nil_append]
 
-theorem et_split : Fn.body fn% «exponent_tables» = etAs.map Stmt.atom ⧺ [.ret [.n (val% «exponent_tables» "s8#0")]] := by
+theorem et_split : Fn.body fn% «exponent_tables» = etAs.map Stmt.atom ⧺ [.ret [.n (val% «exponent_tables» "s9#0")]] := by
   rw [exponent_tables_body, etBody, etBlks_eq, etAs]
   simp only [List.map_append, List.map_cons, List.map_nil, List.append_assoc, List.cons_append,
     List.nil_append]
@@ -64,7 +65,7 @@ private theorem et_lists :
 abbrev etB (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «exponent_tables»
 
 theorem expTables_of_reads {rd : Reader} {b : ℕ} (h : ReadsAt rd (gen ^ b) expTabAllWords) :
-    ExpTables rd (gen ^ b) ∧ ExpWinTab rd (gen ^ b) :=
+    ExpTables rd (gen ^ b) ∧ ExpWinTab rd (gen ^ b) ∧ ExpSplitTab rd (gen ^ b) :=
   (expTabAll_iff rd _).2 fun o ho => by
     have := h o (by rw [length_expTabAllWords]; exact ho)
     have e : expTabAllWords[o]'(by rw [length_expTabAllWords]; exact ho) = expTabWord o := by
@@ -73,7 +74,8 @@ theorem expTables_of_reads {rd : Reader} {b : ℕ} (h : ReadsAt rd (gen ^ b) exp
 
 /-- **`exponent_tables` at `fp`**, on a memory holding its table. -/
 theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp : ℕ} {R : ℕ → Prop}
-    (hm : ExpTables rd (gen ^ etB fs fp) ∧ ExpWinTab rd (gen ^ etB fs fp)) :
+    (hm : ExpTables rd (gen ^ etB fs fp) ∧ ExpWinTab rd (gen ^ etB fs fp) ∧
+      ExpSplitTab rd (gen ^ etB fs fp)) :
     RelAtIn coreProgram fs cert rd R (fun i => etB fs fp ≤ i ∧ i < etB fs fp + lit% B1.expTabN) fp
       (fs fn_idx% «exponent_tables» + lit% B1.expTabN) fn_idx% «exponent_tables» [] [gen ^ etB fs fp] := by
   have hrel := (exponent_tables_holds rd [] [gen ^ etB fs fp]).mpr hm
@@ -82,8 +84,8 @@ theorem et_at (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {fp 
   obtain ⟨hat, hr⟩ := hh
   have h0 : σ (.n (val% «exponent_tables» "g_squares")) = gen ^ etB fs fp := by
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hr
-    rw [← (hat (.copy (.n (val% «exponent_tables» "s8#0")) (.n (val% «exponent_tables» "g_squares"))) (by simp [etAs]) : σ (.n (val% «exponent_tables» "s8#0")) = σ (.n (val% «exponent_tables» "g_squares"))), hr]
-  have hw := Main.walk_straight σ [.n (val% «exponent_tables» "s8#0")] (etAs.map Stmt.atom) et_straight
+    rw [← (hat (.copy (.n (val% «exponent_tables» "s9#0")) (.n (val% «exponent_tables» "g_squares"))) (by simp [etAs]) : σ (.n (val% «exponent_tables» "s9#0")) = σ (.n (val% «exponent_tables» "g_squares"))), hr]
+  have hw := Main.walk_straight σ [.n (val% «exponent_tables» "s9#0")] (etAs.map Stmt.atom) et_straight
   rw [← et_split] at hw
   obtain ⟨hpd, hpa, hpad, hpc⟩ := Main.straight_parts σ _ et_straight
   have hsz : (etAs.map Stmt.atom).filterMap Main.Stmt.allocSz = [(.n (val% «exponent_tables» "g_squares"), .inl lit% B1.expTabN)] :=

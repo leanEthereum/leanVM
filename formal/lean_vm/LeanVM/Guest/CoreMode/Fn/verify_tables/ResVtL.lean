@@ -147,14 +147,14 @@ theorem vtLQ_step (hr : r.Ok) :
       LoadHolds r.img.read (σ (.n 2) * σ (.n 0) ^ 7) 5 (refMem r.img (a + 22) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 8192 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
-    obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt find_l10 hll hel hpl h4 h6
+    obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt find_l10 hll hel hpl h4 (h6.trans (by norm_num))
     obtain rfl : j = j' := Value.gen_pow_inj (by omega) (by omega) (h3.symm.trans h0')
     exact ⟨a, j, n, q, h1, h2, h3, h4, hj', h6, h7, h8⟩
   -- the caller: `verify_tables`, or the loop's tail
   have hmem : (fn_idx% «verify_tables_loop0», fn_idx% «verify_tables») ∈ Res.termCallers := by decide
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI))
     hw c hc) _ hmem
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := Program.id_of_find? hfI
   rw [hcf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   rcases hcal with hL | ⟨hS, hl⟩

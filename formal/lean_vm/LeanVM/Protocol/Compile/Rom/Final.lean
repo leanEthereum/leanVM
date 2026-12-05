@@ -81,7 +81,7 @@ theorem kinds_mem_of_take (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) 
 /-- A decoding in the middle of a commitment was set by an entry whose input ends with the
 root's first half. -/
 def HalfOk (s : KeccakState) (inf : Info) : Prop :=
-  ∀ ht w k x₀, inf.2 = .half ht w k x₀ → slotE s 3 = x₀ ∧ slotTag s 3 = 1
+  ∀ ht w r k x₀, inf.2 = .half ht w r k x₀ → slotE s 3 = x₀ ∧ slotTag s 3 = 1
 
 /-- The capacity `c` is the capacity of the output of the permutation entry `m` of `ℓ`, and every
 prefix of `ℓ` past that entry decodes it as `inf`. -/
@@ -123,12 +123,12 @@ theorem slot_of_parsePending {t : KeccakState} {i : ℕ} (hi : i < (parsePending
 /-- A consumption that ends in the middle of a commitment ended with the root's first half, of
 tag `1`, unless nothing was consumed. -/
 theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
-    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {ht w : ℕ} {k :
+    ∀ (ps : List (E × ℕ)) (h : List Ev) (pos : Pos) {h' : List Ev} {ht w r : ℕ} {k :
         VerifierProgram Bool}
-      {x₀ : E}, consume W h pos ps = .done h' (.half ht w k x₀) →
+      {x₀ : E}, consume W h pos ps = .done h' (.half ht w r k x₀) →
         ps = [] ∨ ps.getLast? = some (x₀, 1)
-  | [], _, _, _, _, _, _, _, _ => Or.inl rfl
-  | (x, tag) :: rest, h, .node p, h', ht, w, k, x₀, hc => by
+  | [], _, _, _, _, _, _, _, _, _ => Or.inl rfl
+  | (x, tag) :: rest, h, .node p, h', ht, w, r, k, x₀, hc => by
     right
     simp only [consume] at hc
     split at hc
@@ -144,7 +144,7 @@ theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
       · rename_i htag
         rcases rest with _ | ⟨y, rest'⟩
         · simp only [consume, Cons.done.injEq, Pos.half.injEq] at hc
-          obtain ⟨-, -, -, -, rfl⟩ := hc
+          obtain ⟨-, -, -, -, -, rfl⟩ := hc
           simp [htag]
         · rcases consume_done_half (y :: rest') _ _ hc with h0 | hl
           · simp at h0
@@ -152,7 +152,7 @@ theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
       · cases hc
     · split at hc <;> cases hc
     · cases hc
-  | (x, tag) :: rest, h, .half ht' w' k' x₀', h', ht, w, k, x₀, hc => by
+  | (x, tag) :: rest, h, .half ht' w' r' k' x₀', h', ht, w, r, k, x₀, hc => by
     right
     simp only [consume] at hc
     split at hc
@@ -168,7 +168,7 @@ theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
 root's first half. -/
 theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
     (h : (stepF σ P ℓ δ t).2 u = some inf) : HalfOk t inf := by
-  intro ht w k x₀ hinf
+  intro ht w r k x₀ hinf
   obtain ⟨hh, hpos⟩ := inf
   simp only at hinf
   subst hinf
@@ -179,7 +179,7 @@ theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
   · split at h
     · rename_i h0 pos0 _
       generalize hc : consume (extract (lookH ℓ)) h0 pos0 (parsePending t) = c at h
-      rcases c with ⟨h1, ⟨p1⟩ | ⟨ht1, w1, k1, x1⟩⟩ | ⟨h1, b, k1, n⟩ | _
+      rcases c with ⟨h1, ⟨p1⟩ | ⟨ht1, w1, r1, k1, x1⟩⟩ | ⟨h1, b, k1, n⟩ | _
       · simp only [decodeAt] at h
         split at h
         · simp at h
@@ -191,7 +191,7 @@ theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
         split at h
         · rename_i hlen
           simp only [Option.some.injEq, Prod.mk.injEq, Pos.half.injEq] at h
-          obtain ⟨-, -, -, -, rfl⟩ := h
+          obtain ⟨-, -, -, -, -, rfl⟩ := h
           rcases consume_done_half _ _ _ hc with h0 | hl
           · rw [h0] at hlen; simp at hlen
           · have h3 : 3 < (parsePending t).length := by omega
@@ -215,7 +215,7 @@ theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
 /-- The scalar before the waiting ones, at a position in the middle of a commitment. -/
 def prePos : Pos → List (E × ℕ)
   | .node _ => []
-  | .half _ _ _ x₀ => [(x₀, 1)]
+  | .half _ _ _ _ x₀ => [(x₀, 1)]
 
 /-- The roots adjacent scalars of tag `1` encode. -/
 def rootsList (l : List (E × ℕ)) : List Digest256 :=
@@ -259,7 +259,7 @@ theorem consume_congr {W W' : Digest256 → ℕ → ℕ → Word} :
       · rfl
     · rfl
     · rfl
-  | (x, tag) :: rest, h, .half ht w k x₀, hW => by
+  | (x, tag) :: rest, h, .half ht w _ k x₀, hW => by
     simp only [consume]
     split
     · rename_i htag
@@ -297,7 +297,7 @@ scalars, and, in the middle of a commitment, the first half in the last slot of 
 produced the state. -/
 theorem rootOf_of_mem_rootsList {ℓ' : Log} {c : Fin 9 → UInt64} {ps : List (E × ℕ)}
     (hv : ValidPending ps) {pos : Pos}
-    (hpre : ∀ ht w k x₀, pos = .half ht w k x₀ → ∃ s', predIn ℓ' (duplexOf c ps) = some s' ∧
+    (hpre : ∀ ht w r k x₀, pos = .half ht w r k x₀ → ∃ s', predIn ℓ' (duplexOf c ps) = some s' ∧
       slotE s' 3 = x₀ ∧ slotTag s' 3 = 1)
     {r : Digest256} (hr : r ∈ rootsList (prePos pos ++ ps)) : RootOf ℓ' (duplexOf c ps) r := by
   have htag : ∀ i (hi : i < ps.length), ps[i].2 = 1 → slotTag (duplexOf c ps) i = 1 := by
@@ -313,14 +313,14 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log} {c : Fin 9 → UInt64} {ps : List (
     simp only [pairRoot, htag i (by omega) h1, htag (i + 1) hi h2, and_self, ↓reduceIte,
       hslot i (by omega), hslot (i + 1) hi]
     exact congrArg some h3
-  rcases pos with p | ⟨ht, w, k, x₀⟩
+  rcases pos with p | ⟨ht, w, r', k, x₀⟩
   · obtain ⟨i, hi, h1, h2, h3⟩ := mem_rootsList (by simpa [prePos] using hr)
     exact hpair i hi h1 h2 h3
   · obtain ⟨i, hi, h1, h2, h3⟩ := mem_rootsList hr
     simp only [prePos, List.singleton_append, List.length_cons] at hi h1 h2 h3
     cases i with
     | zero =>
-      obtain ⟨s', hs', hx, ht3⟩ := hpre ht w k x₀ rfl
+      obtain ⟨s', hs', hx, ht3⟩ := hpre ht w r' k x₀ rfl
       simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h1 h2 h3
       right
       have hp0 : 0 < ps.length := by omega
@@ -390,9 +390,9 @@ theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h�
       extract (lookH (ℓ.take j)) r ht w = extract (lookH ℓ) r ht w := by
     intro r hr ht w
     refine extract_take_eq hf (fun i hi x hei ↦ lt_of_rootOf hf hi hj hei hej ?_) ht w
-    refine rootOf_of_mem_rootsList hv (fun ht' w' k' x₀ hpos ↦ ?_) hr
+    refine rootOf_of_mem_rootsList hv (fun ht' w' r' k' x₀ hpos ↦ ?_) hr
     refine ⟨s, predIn_take hf hm hmj hem (by rw [capOf_duplexOf, hcu]), ?_⟩
-    exact hhalf ht' w' k' x₀ (by rw [hpos])
+    exact hhalf ht' w' r' k' x₀ (by rw [hpos])
   have hstep : stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) (duplexOf c ps) =
       decodeAt (consume (extract (lookH ℓ)) h₀ pos₀ ps) ps := by
     unfold stepF
@@ -491,7 +491,7 @@ theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState
       [((stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) ((σ.seed x).fin ds)).1, s₀)]
     rw [hstep]
     exact List.mem_append_right _ (List.mem_singleton_self _)
-  · refine known_of_set hf hj hej (fun _ _ _ _ h ↦ by cases h) ?_
+  · refine known_of_set hf hj hej (fun _ _ _ _ _ h ↦ by cases h) ?_
     rw [hdec]
     show setInfo _ (capOf s₀) ((stepF σ P _ _ ((σ.seed x).fin ds)).2 s₀) (capOf s₀) = _
     rw [hstep, setInfo_self]
@@ -529,7 +529,7 @@ consumed, lead to `h` and `p` (`SpInv`), and the group starting at `h` is carrie
 
 The run's squeezes and openings until the next prover move or the verdict are the ones `gv`
 follows (`follow`): the squeezes are lookups in `ℓ`, and the openings return the extracted rows
-because the answers are injective (`answer_of_openPhase`). So the record's term is at least
+because the answers are injective (`answer_of_openWithHash`). So the record's term is at least
 `[D h] · esc D` at the group's end, which is `1` if `D h` holds there and not at the end
 (`group`).
 
@@ -637,7 +637,7 @@ def Move : VerifierProgram Bool → Prop
   | .ret true => True
   | .read _ => True
   | .grind _ _ => True
-  | .commit _ _ _ => True
+  | .commit _ _ _ _ => True
   | _ => False
 
 theorem esc_move {D : List Ev → Prop} {h : List Ev} {p : VerifierProgram Bool} (hm : Move p)
@@ -646,7 +646,7 @@ theorem esc_move {D : List Ev → Prop} {h : List Ev} {p : VerifierProgram Bool}
   | ret a => cases a <;> simp_all [Move, esc]
   | read _ => simp [esc, hD]
   | grind _ _ => simp [esc, hD]
-  | commit _ _ _ => simp [esc, hD]
+  | commit _ _ _ _ => simp [esc, hD]
   | sample _ => exact absurd hm id
   | query _ _ _ => exact absurd hm id
   | fail => exact absurd hm id
@@ -733,7 +733,7 @@ theorem consume_append_done {W : Digest256 → ℕ → ℕ → Word} :
       · cases hc
     · split at hc <;> cases hc
     · cases hc
-  | (x, tag) :: rest, h, .half ht w k x₀, h', pos', qs, hc => by
+  | (x, tag) :: rest, h, .half ht w r k x₀, h', pos', qs, hc => by
     simp only [List.cons_append, consume] at hc ⊢
     by_cases htag : tag = 1
     · simp only [htag, ↓reduceIte] at hc ⊢
@@ -745,7 +745,7 @@ theorem consume_append_done {W : Digest256 → ℕ → ℕ → Word} :
 def Absorbs : VerifierProgram Bool → Prop
   | .read _ => True
   | .grind _ _ => True
-  | .commit _ _ _ => True
+  | .commit _ _ _ _ => True
   | _ => False
 
 /-! ## The sponge's invariant -/
@@ -787,7 +787,7 @@ theorem absorb_step {ℓ : Log} (hf : ¬ Fail σ ℓ) {sp : Sponge} {h₀ h₁ :
     rw [duplexInput_eq] at hl
     obtain ⟨-, hkn⟩ := duplex_read hf hk hv hl
     rw [hc] at hkn
-    rcases pos₁ with p₁ | ⟨ht, w, k, x₀⟩
+    rcases pos₁ with p₁ | ⟨ht, w, r, k, x₀⟩
     · obtain ⟨h', q, hs, habq⟩ := habs p₁ rfl
       have hq : ∀ i ps k, q ≠ .query i ps k := by rintro i ps k rfl; exact habq
       have hcons : consume (extract (lookH ℓ)) h' (.node q) [(x, tag)] =
@@ -797,14 +797,14 @@ theorem absorb_step {ℓ : Log} (hf : ¬ Fail σ ℓ) {sp : Sponge} {h₀ h₁ :
       | read k =>
         refine ⟨h', .node (.read k), hkn _ ?_, hcons⟩
         simp [decodeAt, hs, forced, h4]
-      | commit ht w k =>
-        refine ⟨h', .node (.commit ht w k), hkn _ ?_, hcons⟩
+      | commit ht w r k =>
+        refine ⟨h', .node (.commit ht w r k), hkn _ ?_, hcons⟩
         simp [decodeAt, hs, forced, h4]
       | grind b k =>
         refine ⟨h', .node (.grind b k), hkn _ ?_, hcons⟩
         simp [decodeAt, hs, forced, h4]
       | _ => exact absurd habq id
-    · exact ⟨h₁, .half ht w k x₀, hkn _ (by simp [decodeAt, h4]), rfl⟩
+    · exact ⟨h₁, .half ht w r k x₀, hkn _ (by simp [decodeAt, h4]), rfl⟩
   · rename_i h4
     subst ha
     refine ⟨⟨by have := hv.1; simp; omega, ?_⟩, by simp, rfl, h₀, pos₀, hk, ?_⟩
@@ -832,27 +832,27 @@ squeezes and openings up to the next prover move or the verdict are those `gv` f
 theorem follow (hf : ¬ Fail σ ℓ) :
     ∀ (p : VerifierProgram Bool) (s : VerifierProgramState) (h : List Ev) {s_f :
         VerifierProgramState} {hist : List Ev},
-      RootsInv (lookH ℓ) s h → P.Reachable h → P.after h = some p →
+      RootsInv (lookH ℓ) s.roots h → P.Reachable h → P.after h = some p →
       s.sponge.pending = [] → SpInv σ P ℓ s.sponge h p →
       xrun (lookH ℓ) (lookF ℓ) p s h = some (true, s_f, hist) →
       ∃ (p_e : VerifierProgram Bool) (s_e : VerifierProgramState) (h_e : List Ev),
         gv C.D ℓ s.sponge.state h p = esc C.D h_e p_e ∧
         xrun (lookH ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
-        RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
+        RootsInv (lookH ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
         SpInv σ P ℓ s_e.sponge h_e p_e ∧ Move p_e ∧ h <+: h_e ∧ NoBnd h h_e ∧
-        s_e.stream = s.stream
+        s_e.proof.length ≤ s.proof.length
   | .ret true, s, h, _, _, hR, hr, ha, _, hsp, hx =>
-    ⟨.ret true, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h, rfl⟩
+    ⟨.ret true, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h, le_rfl⟩
   | .ret false, s, h, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .fail, s, h, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .read k, s, h, _, _, hR, hr, ha, _, hsp, hx =>
-    ⟨.read k, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h, rfl⟩
+    ⟨.read k, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h, le_rfl⟩
   | .grind b k, s, h, _, _, hR, hr, ha, _, hsp, hx =>
     ⟨.grind b k, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h,
-      rfl⟩
-  | .commit ht w k, s, h, _, _, hR, hr, ha, _, hsp, hx =>
-    ⟨.commit ht w k, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h,
-      rfl⟩
+      le_rfl⟩
+  | .commit ht w r k, s, h, _, _, hR, hr, ha, _, hsp, hx =>
+    ⟨.commit ht w r k, s, h, rfl, hx, hR, hr, ha, hsp, trivial, List.prefix_refl _, noBnd_refl h,
+      le_rfl⟩
   | .sample k, s, h, s_f, hist, hR, hr, ha, hpe, hsp, hx => by
     simp only [xrun, Option.bind_eq_some_iff] at hx
     obtain ⟨r, hr0, hx⟩ := hx
@@ -872,7 +872,7 @@ theorem follow (hf : ¬ Fail σ ℓ) :
     have ha' := after_sample_step ha (challengeOf u)
     obtain ⟨p_e, s_e, h_e, hg, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
       follow hf (k (challengeOf u)) { s with sponge := ⟨u, [], none⟩ } _
-        (rootsInv_append_sample hR _ _) hr' ha' rfl
+        (rootsInv_append_sample hR _) hr' ha' rfl
         ⟨⟨by simp, by simp⟩, rfl, _, _, _, _, hk', rfl, .refl _ _⟩ hx
     refine ⟨p_e, s_e, h_e, ?_, hx', hR', hre, hae, hse, hm,
       (List.prefix_append _ _).trans hp, ?_, hst⟩
@@ -883,17 +883,20 @@ theorem follow (hf : ¬ Fail σ ℓ) :
   | .query i ps k, s, h, s_f, hist, hR, hr, ha, hpe, hsp, hx => by
     simp only [xrun] at hx
     split at hx
-    · next root ht w phase rest hroot hphase =>
+    · next root ht w row hroot =>
       split at hx
-      · next rows ho =>
-        have hans := answer_of_openPhase (answersInj_lookH hf) hR hroot ho
+      · next openings rest ho =>
+        have hans := answer_of_openWithHash (answersInj_lookH hf) hR hroot ho
         have hr' := VerifierProgram.Reachable.query hr ha hans
-        have ha' := after_query_step ha rows
+        have ha' := after_query_step ha (openings.map (·.leaf))
         obtain ⟨p_e, s_e, h_e, hg, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
-          follow hf (k rows) { s with openings := rest } _ (rootsInv_append_query hR rows rest)
+          follow hf (k (openings.map (·.leaf)))
+            { s with proof := rest,
+                     read := { s.read with openings := s.read.openings ++ [openings] } } _
+            (rootsInv_append_query hR _)
             hr' ha' hpe (hsp.snoc hans) hx
         refine ⟨p_e, s_e, h_e, ?_, hx', hR', hre, hae, hse, hm,
-          (List.prefix_append _ _).trans hp, ?_, hst⟩
+          (List.prefix_append _ _).trans hp, ?_, hst.trans (length_le_of_openWithHash ho)⟩
         · simp only [gv, hans]
           exact hg
         · exact noBnd_trans (noBnd_append_single (not_boundary_append_query h _)) hnb hp
@@ -912,13 +915,13 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
       s.sponge.ground = none → s.sponge.pending ≠ [] →
       consume (extract (lookH ℓ)) h₀ pos₀ s.sponge.pending = .done h (.node p) →
       QSteps h p h' p' →
-      RootsInv (lookH ℓ) s h' → P.Reachable h' → P.after h' = some p' →
+      RootsInv (lookH ℓ) s.roots h' → P.Reachable h' → P.after h' = some p' →
       xrun (lookH ℓ) (lookF ℓ) p' s h' = some (true, s_f, hist) →
       ∃ (p_e : VerifierProgram Bool) (s_e : VerifierProgramState) (h_e : List Ev),
         xrun (lookH ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
-        RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
+        RootsInv (lookH ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
         (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h' <+: h_e ∧
-        NoBnd h' h_e ∧ s_e.stream = s.stream ∧
+        NoBnd h' h_e ∧ s_e.proof.length ≤ s.proof.length ∧
         ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
           esc C.D h p = esc C.D h_e p_e)
   | .sample k, s, h', s_f, hist, hk, hv, hg0, hne, hc, hq, hR, hr, ha, hx => by
@@ -939,7 +942,7 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
     have ha' := after_sample_step ha (challengeOf u)
     obtain ⟨p_e, s_e, h_e, hg, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
       follow C hf (k (challengeOf u)) { s with sponge := ⟨u, [], none⟩ } _
-        (rootsInv_append_sample hR _ _) hr' ha' rfl
+        (rootsInv_append_sample hR _) hr' ha' rfl
         ⟨⟨by simp, by simp⟩, rfl, _, _, _, _, hk', rfl, .refl _ _⟩ hx
     refine ⟨p_e, s_e, h_e, hx', hR', hre, hae, fun _ ↦ hse, hm, (List.prefix_append _ _).trans hp,
       noBnd_trans (noBnd_append_single (not_boundary_append_sample h' _)) hnb hp, hst,
@@ -949,33 +952,37 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
   | .query i ps k, s, h', s_f, hist, hk, hv, hg0, hne, hc, hq, hR, hr, ha, hx => by
     simp only [xrun] at hx
     split at hx
-    · next root ht w phase rest hroot hphase =>
+    · next root ht w row hroot =>
       split at hx
-      · next rows ho =>
-        have hans := answer_of_openPhase (answersInj_lookH hf) hR hroot ho
+      · next openings rest ho =>
+        have hans := answer_of_openWithHash (answersInj_lookH hf) hR hroot ho
         have hr' := VerifierProgram.Reachable.query hr ha hans
-        have ha' := after_query_step ha rows
+        have ha' := after_query_step ha (openings.map (·.leaf))
         obtain ⟨p_e, s_e, h_e, hx', hR', hre, hae, hse, hm, hp, hnb, hst, hres⟩ :=
-          walk hf (k rows) { s with openings := rest } _ hk hv hg0 hne hc (hq.snoc hans)
-            (rootsInv_append_query hR rows rest) hr' ha' hx
+          walk hf (k (openings.map (·.leaf)))
+            { s with proof := rest,
+                     read := { s.read with openings := s.read.openings ++ [openings] } } _
+            hk hv hg0 hne hc (hq.snoc hans)
+            (rootsInv_append_query hR _) hr' ha' hx
         exact ⟨p_e, s_e, h_e, hx', hR', hre, hae, hse, hm, (List.prefix_append _ _).trans hp,
-          noBnd_trans (noBnd_append_single (not_boundary_append_query h' _)) hnb hp, hst, hres⟩
+          noBnd_trans (noBnd_append_single (not_boundary_append_query h' _)) hnb hp,
+          hst.trans (length_le_of_openWithHash ho), hres⟩
       · simp at hx
     · simp at hx
   | .ret true, s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.ret true, s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, le_rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
   | .ret false, s, h', _, _, _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .fail, s, h', _, _, _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .read k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.read k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, le_rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
   | .grind b k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
     ⟨.grind b k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
-  | .commit ht w k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
-    ⟨.commit ht w k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
-      List.prefix_refl _, noBnd_refl _, rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+      List.prefix_refl _, noBnd_refl _, le_rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
+  | .commit ht w r k', s, h', _, _, hk, hv, hg0, _, hc, hq, hR, hr, ha, hx =>
+    ⟨.commit ht w r k', s, h', hx, hR, hr, ha, fun _ ↦ ⟨hv, hg0, _, _, _, _, hk, hc, hq⟩, trivial,
+      List.prefix_refl _, noBnd_refl _, le_rfl, Or.inr (esc_eq_of_qsteps C.D hq)⟩
 
 /-- **Following a group whose first challenge a grind drew.** From the state a grind's
 permutation left, its challenge waiting, the run's openings lead to the squeeze that returns that
@@ -986,14 +993,14 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
         VerifierProgramState} {hist : List Ev},
       s.sponge.pending = [] → s.sponge.ground = some (challengeOf s.sponge.state) →
       GroundKnown σ P ℓ s.sponge.state h p → QSteps h p h' p' →
-      RootsInv (lookH ℓ) s h' → P.Reachable h' → P.after h' = some p' →
+      RootsInv (lookH ℓ) s.roots h' → P.Reachable h' → P.after h' = some p' →
       xrun (lookH ℓ) (lookF ℓ) p' s h' = some (true, s_f, hist) →
       ∃ (p_e : VerifierProgram Bool) (s_e : VerifierProgramState) (h_e : List Ev),
         gv1 C.D ℓ s.sponge.state h p = esc C.D h_e p_e ∧
         xrun (lookH ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
-        RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
+        RootsInv (lookH ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
         (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h' <+: h_e ∧
-        NoBnd h' h_e ∧ s_e.stream = s.stream
+        NoBnd h' h_e ∧ s_e.proof.length ≤ s.proof.length
   | .sample k, s, h', s_f, hist, hpe, hg, hgk, hq, hR, hr, ha, hx => by
     simp only [xrun, squeeze_ground _ hg, Option.bind_some] at hx
     have hsq : settle h p = some (h', .sample k) := by
@@ -1004,7 +1011,7 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
     obtain ⟨p_e, s_e, h_e, hgv, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
       follow C hf (k (challengeOf s.sponge.state))
         { s with sponge := { s.sponge with ground := none } } _
-        (rootsInv_append_sample hR _ _) hr' ha' hpe
+        (rootsInv_append_sample hR _) hr' ha' hpe
         ⟨⟨by simp [hpe], by simp [hpe]⟩, rfl, _, _, _, _, hk', by simp [hpe, consume],
           .refl _ _⟩ hx
     refine ⟨p_e, s_e, h_e, ?_, hx', hR', hre, hae, fun _ ↦ hse, hm,
@@ -1015,23 +1022,27 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
   | .query i ps k, s, h', s_f, hist, hpe, hg, hgk, hq, hR, hr, ha, hx => by
     simp only [xrun] at hx
     split at hx
-    · next root ht w phase rest hroot hphase =>
+    · next root ht w row hroot =>
       split at hx
-      · next rows ho =>
-        have hans := answer_of_openPhase (answersInj_lookH hf) hR hroot ho
+      · next openings rest ho =>
+        have hans := answer_of_openWithHash (answersInj_lookH hf) hR hroot ho
         have hr' := VerifierProgram.Reachable.query hr ha hans
-        have ha' := after_query_step ha rows
+        have ha' := after_query_step ha (openings.map (·.leaf))
         obtain ⟨p_e, s_e, h_e, hgv, hx', hR', hre, hae, hse, hm, hp, hnb, hst⟩ :=
-          followGround hf (k rows) { s with openings := rest } _ hpe hg hgk (hq.snoc hans)
-            (rootsInv_append_query hR rows rest) hr' ha' hx
+          followGround hf (k (openings.map (·.leaf)))
+            { s with proof := rest,
+                     read := { s.read with openings := s.read.openings ++ [openings] } } _
+            hpe hg hgk (hq.snoc hans)
+            (rootsInv_append_query hR _) hr' ha' hx
         exact ⟨p_e, s_e, h_e, hgv, hx', hR', hre, hae, hse, hm,
           (List.prefix_append _ _).trans hp,
-          noBnd_trans (noBnd_append_single (not_boundary_append_query h' _)) hnb hp, hst⟩
+          noBnd_trans (noBnd_append_single (not_boundary_append_query h' _)) hnb hp,
+          hst.trans (length_le_of_openWithHash ho)⟩
       · simp at hx
     · simp at hx
   | .ret true, s, h', _, _, _, _, _, hq, hR, hr, ha, hx =>
     ⟨.ret true, s, h', by rw [gv1_eq_of_qsteps' C.D ℓ _ hq]; rfl, hx, hR, hr, ha,
-      fun hne ↦ absurd rfl hne, trivial, List.prefix_refl _, noBnd_refl _, rfl⟩
+      fun hne ↦ absurd rfl hne, trivial, List.prefix_refl _, noBnd_refl _, le_rfl⟩
   | .ret false, s, h', _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .fail, s, h', _, _, _, _, _, _, _, _, _, hx => by simp [xrun] at hx
   | .read k', s, h', _, _, _, hg, _, _, _, _, _, hx => by
@@ -1040,7 +1051,7 @@ theorem followGround (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bo
   | .grind b k', s, h', _, _, _, hg, _, _, _, _, _, hx => by
     simp only [xrun, hg] at hx
     split at hx <;> simp_all
-  | .commit ht w k', s, h', _, _, _, hg, _, _, _, _, _, hx => by
+  | .commit ht w r k', s, h', _, _, _, hg, _, _, _, _, _, hx => by
     simp only [xrun, hg] at hx
     split at hx <;> simp_all
 
@@ -1072,14 +1083,14 @@ the verdict; either a record bounds `[D h]` times the escape probability there, 
 no squeeze and its escape probability is the one at its start. -/
 theorem group (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} {s : VerifierProgramState} {h : List Ev}
     {s_f : VerifierProgramState}
-    {hist : List Ev} (hR : RootsInv (lookH ℓ) s h) (hr : P.Reachable h)
+    {hist : List Ev} (hR : RootsInv (lookH ℓ) s.roots h) (hr : P.Reachable h)
     (ha : P.after h = some p) (hB : BInv (σ := σ) C ℓ s h p)
     (hx : xrun (lookH ℓ) (lookF ℓ) p s h = some (true, s_f, hist)) :
     ∃ (p_e : VerifierProgram Bool) (s_e : VerifierProgramState) (h_e : List Ev),
       xrun (lookH ℓ) (lookF ℓ) p_e s_e h_e = some (true, s_f, hist) ∧
-      RootsInv (lookH ℓ) s_e h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
+      RootsInv (lookH ℓ) s_e.roots h_e ∧ P.Reachable h_e ∧ P.after h_e = some p_e ∧
       (p_e ≠ .ret true → SpInv σ P ℓ s_e.sponge h_e p_e) ∧ Move p_e ∧ h <+: h_e ∧
-      NoBnd h h_e ∧ s_e.stream = s.stream ∧
+      NoBnd h h_e ∧ s_e.proof.length ≤ s.proof.length ∧
       ((∃ κ ∈ (decode σ P ℓ).kinds, ind (C.D h) * esc C.D h_e p_e ≤ term C.D ℓ κ) ∨
         (esc C.D h p = esc C.D h_e p_e ∧ grindBits h = 0)) := by
   rcases hB with ⟨hg0, hv, ⟨h₀, pos₀, hk, hc⟩, hcar⟩ | ⟨hpe, hg, hgk, κ, hκ, hterm⟩
@@ -1108,13 +1119,13 @@ variable {G : List Ev → Prop} (C : CertG P G) {ℓ : Log}
 /-- **A prover move.** From the run at a prover move, with the sponge's invariant, the run
 reaches the next boundary, where the run's invariant holds and the group is carried; doom is
 kept. -/
-theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp : ∀ a, p ≠ .ret a) {s :
-    VerifierProgramState}
-    {h : List Ev} {s_f : VerifierProgramState} {hist : List Ev} (hR : RootsInv (lookH ℓ) s h)
+theorem move (hf : ¬ Fail σ ℓ) (hfit : RowsFit P) {p : VerifierProgram Bool} (hm : Move p)
+    (hp : ∀ a, p ≠ .ret a) {s : VerifierProgramState}
+    {h : List Ev} {s_f : VerifierProgramState} {hist : List Ev} (hR : RootsInv (lookH ℓ) s.roots h)
     (hr : P.Reachable h) (ha : P.after h = some p) (hsp : SpInv σ P ℓ s.sponge h p)
     (hx : xrun (lookH ℓ) (lookF ℓ) p s h = some (true, s_f, hist)) :
     ∃ (s' : VerifierProgramState) (h' : List Ev) (p' : VerifierProgram Bool),
-      s'.stream.length < s.stream.length ∧ RootsInv (lookH ℓ) s' h' ∧ P.Reachable h' ∧
+      s'.proof.length < s.proof.length ∧ RootsInv (lookH ℓ) s'.roots h' ∧ P.Reachable h' ∧
       Boundary h' ∧ P.after h' = some p' ∧ BInv (σ := σ) C ℓ s' h' p' ∧
       xrun (lookH ℓ) (lookF ℓ) p' s' h' = some (true, s_f, hist) ∧
       (C.D h → C.D h') ∧ h <+: h' ∧ h'.length = h.length + 1 := by
@@ -1127,7 +1138,7 @@ theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp 
   | query _ _ _ => exact absurd hm id
   | fail => exact absurd hm id
   | read k =>
-    rcases hs : s.stream with _ | ⟨x, xs⟩
+    rcases hs : takeScalar s.proof with _ | ⟨x, rest⟩
     · simp [xrun, hs] at hx
     · simp only [xrun, hs, hg0, Option.bind_eq_some_iff] at hx
       obtain ⟨sp', hab, hx⟩ := hx
@@ -1135,14 +1146,16 @@ theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp 
         (fun p₁' he ↦ by cases he; exact ⟨h, _, hset, trivial⟩) (Or.inl rfl) hab
       have hr' := VerifierProgram.Reachable.read x hr ha
       have ha' := after_read_step ha x
-      refine ⟨_, h ++ [Ev.read x], k x, by simp, rootsInv_append_read hR x sp' xs, hr',
+      refine ⟨{ s with sponge := sp', proof := rest,
+                       read := { s.read with scalars := s.read.scalars ++ [x] } },
+        h ++ [Ev.read x], k x, length_lt_of_takeScalar hs, rootsInv_append_read hR x, hr',
         boundary_append_read h x, ha', Or.inl ⟨hg'.trans hg0, hv', ⟨h₀', pos₀', hk', ?_⟩,
         Or.inr ⟨hne', grindBits_append_read h x⟩⟩, hx, fun hD ↦ C.read x hr ha hD,
         List.prefix_append _ _, by simp⟩
       rw [hc']
       simp [consume, hset]
   | grind b k =>
-    rcases hs : s.stream with _ | ⟨n, xs⟩
+    rcases hs : takeScalar s.proof with _ | ⟨n, rest⟩
     · simp [xrun, hs] at hx
     · simp only [xrun, hs, hg0, Option.bind_eq_some_iff] at hx
       obtain ⟨r, hr0, hx⟩ := hx
@@ -1163,21 +1176,24 @@ theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp 
           exact hkn _ (by rw [hs'])
         have hr' := VerifierProgram.Reachable.grind hr ha
         have ha' := after_grind_step ha
-        refine ⟨_, h ++ [Ev.grind b], k, by simp, rootsInv_append_grind hR b _ xs, hr',
+        refine ⟨{ s with sponge := ⟨u, [], some (challengeOf u)⟩, proof := rest,
+                         read := { s.read with scalars := s.read.scalars ++ [n] } },
+          h ++ [Ev.grind b], k, length_lt_of_takeScalar hs, rootsInv_append_grind hR b, hr',
           boundary_append_grind h b, ha', Or.inr ⟨rfl, rfl, hgk, _, hkind, ?_⟩, hx,
           fun hD ↦ C.grind hr ha hD, List.prefix_append _ _, by simp⟩
         simp only [term, powF, stGv, ind_of hpow, one_mul, le_refl]
       · simp at hx
-  | commit ht w k =>
-    rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
+  | commit ht w row k =>
+    rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩
     · simp [xrun, hs] at hx
-    · simp [xrun, hs] at hx
-    · simp only [xrun, hs, hg0, Option.bind_eq_some_iff] at hx
+    rcases hs1 : takeScalar rest0 with _ | ⟨x1, rest⟩
+    · simp [xrun, hs, hg0, hs1] at hx
+    · simp only [xrun, hs, hg0, hs1, Option.bind_eq_some_iff] at hx
       obtain ⟨sp0, h0, sp1, h1, hx⟩ := hx
       obtain ⟨hv0, -, hg0', h₀', pos₀', hk0, hc0⟩ := absorb_step hf hk hv hc
         (fun p₁' he ↦ by cases he; exact ⟨h, _, hset, trivial⟩) (Or.inl rfl) h0
       have hc0' : consume (extract (lookH ℓ)) h₀' pos₀' sp0.pending =
-          .done h (.half ht w k x0) := by
+          .done h (.half ht w row k x0) := by
         rw [hc0]
         simp [consume, hset]
       obtain ⟨hv1, hne1, hg1, h₀'', pos₀'', hk1, hc1⟩ := absorb_step hf hk0 hv0 hc0'
@@ -1186,7 +1202,10 @@ theorem move (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} (hm : Move p) (hp 
       have hr' := VerifierProgram.Reachable.commit (extract (lookH ℓ) root ht w) hr ha
         (wellShaped_extract _ _ _ _)
       have ha' := after_commit_step ha (extract (lookH ℓ) root ht w)
-      refine ⟨_, _, k, by simp, rootsInv_append_commit hR root ht w sp1 xs, hr',
+      refine ⟨{ s with sponge := sp1, proof := rest, roots := s.roots ++ [(root, ht, w, row)],
+                       read := { s.read with scalars := s.read.scalars ++ [x0, x1] } },
+        _, k, (length_lt_of_takeScalar hs1).trans (length_lt_of_takeScalar hs),
+        rootsInv_append_commit hR root ht (hfit h ht w row k ha), hr',
         boundary_append_commit _ _ _ _, ha',
         Or.inl ⟨hg1.trans (hg0'.trans hg0), hv1, ⟨h₀'', pos₀'', hk1, ?_⟩,
           Or.inr ⟨hne1, grindBits_append_commit _ _ _ _⟩⟩, hx,
@@ -1214,12 +1233,12 @@ theorem term_le_termSum {κ : Shape × KeccakState} (hκ : κ ∈ (decode σ P �
 /-- **The run from a boundary.** From a boundary of an accepting run whose group is carried, if a
 boundary at least as long on the extracted history is doomed, the records' terms sum to at least
 one. -/
-theorem from_boundary (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {s_f :
-    VerifierProgramState}
+theorem from_boundary (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
+    (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {s_f : VerifierProgramState}
     {hist : List Ev} (hG : ¬ G hist) :
     ∀ (n : ℕ) (s : VerifierProgramState) (h : List Ev) (p : VerifierProgram Bool),
-        s.stream.length < n →
-      RootsInv (lookH ℓ) s h → P.Reachable h → P.after h = some p → Boundary h →
+        s.proof.length < n →
+      RootsInv (lookH ℓ) s.roots h → P.Reachable h → P.after h = some p → Boundary h →
       BInv (σ := σ) C ℓ s h p → xrun (lookH ℓ) (lookF ℓ) p s h = some (true, s_f, hist) →
       (∃ h₀, h₀ <+: hist ∧ h.length ≤ h₀.length ∧ Boundary h₀ ∧ C.D h₀) →
       1 ≤ termSum C.D σ P ℓ
@@ -1273,8 +1292,8 @@ theorem from_boundary (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C
       · exact hm
       · exact hret rfl
     obtain ⟨s', h', p', hlt, hR'', hr'', hb'', ha'', hB'', hx'', hDD, -, hlen'⟩ :=
-      move C hf hm hpm hR' hre hae (hse hret) hx'
-    refine from_boundary hf hε1 hG n s' h' p' (by rw [hst] at hlt; omega) hR'' hr'' ha'' hb''
+      move C hf hfit hm hpm hR' hre hae (hse hret) hx'
+    refine from_boundary hf hfit hε1 hG n s' h' p' (by omega) hR'' hr'' ha'' hb''
       hB'' hx'' ?_
     rcases hcase with hD | hD
     · exact ⟨h', xrun_prefix _ _ _ _ _ hx'', le_rfl, hb'', hDD hD⟩
@@ -1286,7 +1305,8 @@ of the program, accepts `π` with every query answered by a log without failure,
 boundary prefix of the extracted history past the root is doomed, while the extracted history
 fails `G`, the potential of the log is at least one. The certificate's escape bounds are below one
 at histories without proof of work. -/
-theorem final_ineq (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X}
+theorem final_ineq (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
+    (hε1 : ∀ h, grindBits h = 0 → C.ε h < 1) {x : X}
     {π : Proof} (hroot : RootOk P (σ.root x))
     (hv : verify (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) π = some true)
     (hG : ¬ G (extractedFrom (lookH ℓ) (lookF ℓ) (σ.seed x) (nodeAt P (σ.root x)) (σ.root x) π))
@@ -1296,9 +1316,9 @@ theorem final_ineq (hf : ¬ Fail σ ℓ) (hε1 : ∀ h, grindBits h = 0 → C.ε
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from (σ.root x) hv
   obtain ⟨hkind, hknown⟩ := seed_known (P := P) hf hseed hroot
   have hS : 1 ≤ termSum C.D σ P ℓ := by
-    refine from_boundary C hf hε1 hG (π.stream.length + 1)
-      ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩ (σ.root x) (nodeAt P (σ.root x))
-      (Nat.lt_succ_self _) ?_ hroot.1 (after_nodeAt hroot) hroot.2.1
+    refine from_boundary C hf hfit hε1 hG (π.length + 1)
+      ⟨⟨seed, [], none⟩, π, [], {}⟩ (σ.root x) (nodeAt P (σ.root x))
+      (Nat.lt_succ_self _) ⟨?_, by simp⟩ hroot.1 (after_nodeAt hroot) hroot.2.1
       (Or.inl ⟨rfl, ⟨by simp, by simp⟩, ⟨_, _, hknown, rfl⟩, Or.inl ⟨rfl, _, hkind, ?_⟩⟩) hx hbad
     · show commits (σ.root x) = []
       exact hroot.2.2.2.1

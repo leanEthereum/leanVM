@@ -20,8 +20,8 @@ public import LeanVM.Guest.Memory.Size
 `freshRd L`: `layRd L` (a run's word at its addresses) with `0` elsewhere, so defined below every
 `2^κ` (`lowDef_freshRd`); it holds `L` when its runs are disjoint and below the order of `g`
 (`memL_freshRd`). `fresh_exists`: such a memory exists; `fresh_pair`: one holding a layout below
-`b` and one within `[b, b + n)`. `relAtIn_le`: a words bound of a function's trees bounds a placed
-tree's words.
+`b` and one within `[b, b + n)`. `relAtIn_leOn`: a words bound of a function's trees on the arguments `Pre` holds of bounds a
+placed tree's words.
 -/
 
 namespace LeanVM.Guest.B1
@@ -52,14 +52,6 @@ theorem fresh_exists (κ : ℕ) {L : Layout} (hd : DisjL L)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **A words bound of a function's trees bounds a placed tree's words.** -/
-theorem relAtIn_le {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
-    (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) {B : ℕ}
-    (hT : TotalLe coreProgram fs f (fun _ ↦ B)) : n ≤ B := by
-  obtain ⟨t, hn, hv, hb, -, ht, -⟩ := h
-  rw [← ht]
-  exact hT rd t args rets hn hv hb
-
 theorem relAtIn_leOn {rd : Reader} {R D : ℕ → Prop} {fp n : ℕ} {f : FnId} {args rets : List E}
     (h : RelAtIn coreProgram fs cert rd R D fp n f args rets) {Pre : List E → Prop} {B : ℕ}
     (hT : TotalLeOn coreProgram fs f Pre (fun _ ↦ B)) (hp : Pre args) : n ≤ B := by
@@ -86,10 +78,10 @@ end LeanVM.Guest.B1
 /-!
 # `level_positions` within a words bound
 
-A placed tree on some memory is a valid tree, so a words bound of the function's trees (`TotalLe`)
-bounds its words (`relAtIn_le`). `lp_bound`: with every frame below `2^32`, `level_positions`
-placed after a fresh window table, positions and window pointers holds on a fresh memory
-(`fresh_exists`), so `lpN ≤ B`.
+A placed tree on some memory is a valid tree, so a words bound of the function's trees (`TotalLeOn`)
+bounds its words (`relAtIn_leOn`). `lp_bound`: with every frame below `2^32`, `level_positions`
+placed after a fresh window table and fresh records (positions, and window pointers `qWins` past
+them, the positions at most `qWins`) holds on a fresh memory (`fresh_exists`), so `lpN ≤ B`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -117,24 +109,25 @@ theorem lpN_lt {name loop : FnId} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (h
 
 /-- **A words bound of `level_positions`' trees bounds `lpN`**, frames below `2^32`. -/
 theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
-    (hlp : FnIs name (osParams 10) (lpBody d cd loop))
-    (hl : FnIs loop (osParams 6) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
+    (hlp : FnIs name (osParams 9) (lpBody d cd loop))
+    (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
+    (hSQ : S * (128 / d) ≤ qWins)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
     (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
-    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 9 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
+    (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 8 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
     lpN fs name loop S d cd ≤ B := by
   set Q := 128 / d with hQ
   set M := S * Q with hM
   have hQle : Q ≤ 128 := Nat.div_le_self _ _
   have hMle : M ≤ 64 * 128 := Nat.mul_le_mul hSB hQle
   set cap : List E := [0, 0, 0, 0, 0] with hcap
-  set fp0 := 2048 + 2 * M with hfp0
+  set fp0 := 2048 + qWins + M with hfp0
   set tabW : List E := (List.range 2048).map eOfNat with htabW
   set posW : List E := (List.range M).map fun k ↦ eOfNat (qwPosOf d (sqSample 0 cap (k / Q)) (k % Q))
     with hposW
   set ptrW : List E := (List.range M).map fun k ↦
     qwPtrAt cert (dqwName d cd) (lpDecPos fs name loop S d cd fp0 (k / Q)) d cd (k % Q) with hptrW
-  set Lin0 : Layout := [(0, tabW), (2048, posW), (2048 + M, ptrW)] with hLin0
+  set Lin0 : Layout := [(0, tabW), (2048, posW), (2048 + qWins, ptrW)] with hLin0
   have hLW : Within Lin0 0 fp0 := by
     intro q hq
     simp only [hLin0, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -164,16 +157,18 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     · rw [Nat.add_comm, Nat.add_mul_div_right _ _ hQ0, Nat.div_eq_of_lt hi, Nat.zero_add]
     · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi]
   obtain ⟨Lown, hW, hD, hR⟩ := lp_placed fs cert κ hlp hl hS hSo hSB hpw hdec
-    (w0 := 0) (cap := cap) (ep := 2048) (ew := 2048 + M) (tabs := ofK (addressOfIndex 0))
+    (w0 := 0) (cap := cap) (eq := 2048) (tabs := ofK (addressOfIndex 0))
     (Lin := Lin0) rfl fp0
     (fun k hk ↦ ⟨⟨(2048, posW), by simp [hLin0], Nat.le_add_right _ _, by rw [hlP]; exact Nat.add_lt_add_left hk _⟩,
-      ⟨(2048 + M, ptrW), by simp [hLin0], Nat.le_add_right _ _, by rw [hlR]; exact Nat.add_lt_add_left hk _⟩⟩)
+      ⟨(2048 + qWins, ptrW), by simp [hLin0], by omega, by
+        rw [hlR, Nat.add_assoc]
+        exact Nat.add_lt_add_left (Nat.add_lt_add_left hk _) _⟩⟩)
     (fun t ht ↦ ⟨t, by rw [Main.addr_ofK, Nat.zero_add],
       ⟨(0, tabW), by simp [hLin0], by omega, by rw [hlT]; omega⟩⟩)
     (fun rd _ hm ↦ by
       have hT0 := hm (0, tabW) (by simp [hLin0])
       have hP0 := hm (2048, posW) (by simp [hLin0])
-      have hW0 := hm (2048 + M, ptrW) (by simp [hLin0])
+      have hW0 := hm (2048 + qWins, ptrW) (by simp [hLin0])
       refine ⟨fun n hn ↦ ?_, fun j hj i hi ↦ ⟨?_, ?_⟩⟩
       · have h := hT0 n (by simp [htabW]; norm_num [winTabBits] at hn; omega)
         simpa [htabW] using h
@@ -184,8 +179,11 @@ theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
       · have h := hW0 (j * Q + i) (by simp [hptrW]; exact hmemQ j hj i hi)
         simp only [hptrW, List.getElem_map, List.getElem_range, (hdm j hj i hi).1,
           (hdm j hj i hi).2] at h
-        exact h)
+        exact (loadHolds_ofK_iff (by
+          show 2048 + qWins + (j * Q + i) = 2048 + (qWins + (j * Q + i))
+          omega)).mp h)
   have hlt := lpN_lt (name := name) (loop := loop) (d := d) (cd := cd) hfs hSB
+  have hqW : qWins < 2 ^ 20 := by decide
   obtain ⟨rd, hlow, hm⟩ := fresh_pair κ hD hW hLD hLW (by omega)
   exact relAtIn_leOn (hR rd hlow hm) hT (by simp [cap, gen_pow_eq_ofK])
 

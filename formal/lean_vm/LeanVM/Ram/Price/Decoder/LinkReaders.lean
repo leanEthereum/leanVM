@@ -4,7 +4,9 @@ public import LeanVM.Ram.Price.Decoder.LinkSigsWit
 public import LeanVM.Ram.Price.Decoder.LinkWhirProof
 public import LeanVM.Ram.Price.Decoder.LinkWhirCover
 public import LeanVM.Ram.Price.Decoder.LinkReplay
+public import LeanVM.Ram.Price.Decoder.LinkWalk
 public import LeanVM.Guest.DecodeR.Counts
+public import LeanVM.Guest.DecodeR.KidRead
 public import LeanVM.Guest.Child.Reads
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main»
@@ -12,10 +14,11 @@ import LeanVM.Guest.Data.ValNames.«main»
 /-!
 # The decoder's readers within their bounds
 
-The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC`, the witness
-`decWitRC`), on the dictionary the replay of a valid execution of the guest leaves
-(`replayDict`), the fallback logarithm priced at most `Dl`. **`readers_le`**: together at most
-`readersConst + 58·Dl + readersWord·2^κ`, `2^κ` the memory's words:
+The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC`, the children's
+walks `kidOutsKC`, the witness `decWitRC`), on the dictionary the replay of a valid execution of
+the guest leaves (`replayDict`), the fallback logarithm priced at most `Dl`.
+**`readers_le`**: together at most `readersConst + 58·Dl + readersWord·2^κ`, `2^κ` the memory's
+words:
 
 * the replay keeps the tables (`ReplayOK.replay`), so a word costs `1074`, a logarithm `306` and
   the fallback's price (`readOK_replayDict`);
@@ -25,9 +28,9 @@ The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC
   `kidClaims_kidsR_le`);
 * every mark's logarithm is the lane table's (`marksR_words_lane`), so the regions cost no
   fallback a slot;
-* each child's cursor is at most its proof's stream (`cursorLenR_le_stream`), at most `8192`
-  words: the decoding explains the input (`guest_knowledge`), so the deferring verifier accepts
-  each child's proof (`stream_le_of_verifyDeferred`).
+* each child's frame read at most `8192` scalars and `362` openings, their leaves of at most
+  `128` words (`KidFit`, `kidRead_valid`), so its read and its walk cost at most `kidOutM`
+  (`kidOutsK_price_le`: the skeleton from the bytecode's length, `926000` an opening).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -129,43 +132,45 @@ theorem lowerBound_mono {tm : Array ℕ} (ht : Fast.Ascends tm) {a b : ℕ} (h :
 theorem regionR_ascends (ms : Array ℕ) (lo len : ℕ) : Fast.Ascends (regionR ms lo len).1 :=
   Fast.monotone_toArray (Fast.coverKeys_fst_sorted _)
 
-/-- **The children's claims together**: on running counts `wc` that rise, children `c, …` claim
-the regions' slots whose marks lie between the count before the first and after the last, each
-slot once. -/
-theorem kidClaims_kidsR_le {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d : Dict)
+/-- **The children's claims together**: on running counts `wc` that rise, the children of the
+walks `outs`, the first one child `c`, claim the regions' slots whose marks lie between the count
+before the first and after the last, each slot once. -/
+theorem kidClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (tx ts : Array ℕ × Array ℕ)
     (hx : Fast.Ascends tx.1) (hs : Fast.Ascends ts.1) (wc : ℕ → ℕ)
     (hwc : ∀ j, gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j) :
-    ∀ n c, (∀ j, c ≤ j → j < c + n → wc j ≤ wc (j + 1)) →
-      kidClaims (kidsR T W d L dl₀ tx ts n c) + Fast.lowerBound tx.1 (wc c) 0 tx.1.size +
+    ∀ (outs : List (List UInt8)) (c : ℕ), (∀ j, c ≤ j → j < c + outs.length → wc j ≤ wc (j + 1)) →
+      kidClaims (kidsR T d L dl₀ tx ts outs c) + Fast.lowerBound tx.1 (wc c) 0 tx.1.size +
           Fast.lowerBound ts.1 (wc c) 0 ts.1.size ≤
-        Fast.lowerBound tx.1 (wc (c + n)) 0 tx.1.size +
-          Fast.lowerBound ts.1 (wc (c + n)) 0 ts.1.size
-  | 0, c, _ => by simp [kidsR, kidClaims]
-  | n + 1, c, hm => by
-    have ih := kidClaims_kidsR_le T W d L dl₀ tx ts hx hs wc hwc n (c + 1)
+        Fast.lowerBound tx.1 (wc (c + outs.length)) 0 tx.1.size +
+          Fast.lowerBound ts.1 (wc (c + outs.length)) 0 ts.1.size
+  | [], c, _ => by simp [kidsR, kidClaims]
+  | o :: outs, c, hm => by
+    simp only [List.length_cons] at hm
+    have ih := kidClaims_kidsR_le T d L dl₀ tx ts hx hs wc hwc outs (c + 1)
       fun j h1 h2 ↦ hm j (by omega) (by omega)
     have h0 := hm c le_rfl (by omega)
     have m1 := lowerBound_mono hx h0
     have m2 := lowerBound_mono hs h0
     have m3 := lowerBound_mono hs (Nat.le_add_right (wc c) (Fast.countIn tx.1 (wc c) (wc (c + 1))))
     simp only [kidsR, kidClaims, List.map_cons, List.sum_cons, decKidR, kidStmtR,
-      length_xmssSlotsR, length_sphincsSlotsR, length_kidSlotsIn, hwc] at ih ⊢
-    rw [show c + (n + 1) = c + 1 + n by omega]
+      length_xmssSlotsR, length_sphincsSlotsR, length_kidSlotsIn, hwc, List.length_cons] at ih ⊢
+    rw [show c + (outs.length + 1) = c + 1 + outs.length by omega]
     unfold Fast.countIn at *
     omega
 
 /-- The children's claims together, the running counts rising: at most the regions' slots. -/
-theorem kidClaims_le_size {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d : Dict)
+theorem kidClaims_le_size {κ : ℕ} (T : CellTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (tx ts : Array ℕ × Array ℕ)
     (hx : Fast.Ascends tx.1) (hs : Fast.Ascends ts.1) (wc : ℕ → ℕ)
     (hwc : ∀ j, gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex j)) = wc j)
-    (n c : ℕ) (hm : ∀ j, c ≤ j → j < c + n → wc j ≤ wc (j + 1)) :
-    kidClaims (kidsR T W d L dl₀ tx ts n c) ≤ tx.1.size + ts.1.size := by
-  have h := kidClaims_kidsR_le T W d L dl₀ tx ts hx hs wc hwc n c hm
-  have h1 := lowerBound_le_hi tx.1 (wc (c + n)) tx.1.size 0 tx.1.size (Nat.sub_zero _)
+    (outs : List (List UInt8)) (c : ℕ)
+    (hm : ∀ j, c ≤ j → j < c + outs.length → wc j ≤ wc (j + 1)) :
+    kidClaims (kidsR T d L dl₀ tx ts outs c) ≤ tx.1.size + ts.1.size := by
+  have h := kidClaims_kidsR_le T d L dl₀ tx ts hx hs wc hwc outs c hm
+  have h1 := lowerBound_le_hi tx.1 (wc (c + outs.length)) tx.1.size 0 tx.1.size (Nat.sub_zero _)
     (Nat.zero_le _)
-  have h2 := lowerBound_le_hi ts.1 (wc (c + n)) ts.1.size 0 ts.1.size (Nat.sub_zero _)
+  have h2 := lowerBound_le_hi ts.1 (wc (c + outs.length)) ts.1.size 0 ts.1.size (Nat.sub_zero _)
     (Nat.zero_le _)
   omega
 
@@ -175,47 +180,73 @@ theorem size_regionR (ms : Array ℕ) (lo len : ℕ) : (regionR ms lo len).1.siz
     List.length_range] at this ⊢
   exact this
 
-theorem mem_kidsR {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d : Dict) (L : MemoryImage κ)
-    (dl₀ : K → Option ℕ) (tx ts : Array ℕ × Array ℕ) :
-    ∀ n c₀ c, c₀ ≤ c → c < c₀ + n → decKidR T W d L dl₀ tx ts c ∈ kidsR T W d L dl₀ tx ts n c₀
-  | 0, _, _, _, h => by omega
-  | n + 1, c₀, c, h1, h2 => by
-    rw [kidsR]
-    rcases Nat.eq_or_lt_of_le h1 with rfl | h
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (mem_kidsR T W d L dl₀ tx ts n (c₀ + 1) c (by omega) (by omega))
+/-! ## A child's read and walk -/
 
-/-! ## A child's proof -/
-
-/-- **A child's cursor is at most its proof's stream.** -/
-theorem cursorLenR_le_stream {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d : Dict)
+/-- **A child's cursor is at most the scalars its frame read.** -/
+theorem cursorLenR_le_scalars {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) (fo : Option K) :
-    cursorLenR d dl₀ ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 2 0)
-        ((fwList d L fo (siteList T.verifySubWords 20)).toArray.getD 3 0) ≤
-      (vsPiR T W d L dl₀ fo).stream.length := by
+    cursorLenR d dl₀ ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 2 0)
+        ((fwList d L fo (siteList T.verifySubWords 22)).toArray.getD 3 0) ≤
+      (vsPiR T W d L dl₀ fo).scalars.length := by
   simp only [vsPiR, List.length_append, length_wordsFromR]
   omega
 
-/-- **On a valid execution, each child's proof has at most `8192` words**: the decoding
-explains the input, so the deferring verifier accepts it. -/
-theorem stream_le_replayDict (hv : ValidExecution guestProgram input t) {c : ℕ}
-    (hc : c < gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) :
-    (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
-      (frR (replayDict t) 19 (subArgsR cellTabs (replayDict t) t.memory c) [])).stream.length ≤
-        8192 := by
-  have hD : decodeSites Dict.empty dlFallback guestProgram t.memory t.stepCount =
-      End.decode t.memory :=
-    decodeSites_eq (fresh_empty tagLanes) (fresh_empty tagEntries)
-      Fast.discreteLog_discreteLogSpec hv
-  have hk : Node.ChildrenProven (bytecodeWords guestProgram) (End.decode t.memory).iv
-      (End.decode t.memory).witness := (End.guest_knowledge input t hv).2.2.2.1
-  rw [← hD] at hk
-  have hmem : decKidR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
-      (regionsR cellTabs (replayDict t) t.memory dlFallback).1
-      (regionsR cellTabs (replayDict t) t.memory dlFallback).2 c ∈
-        (decodeSites Dict.empty dlFallback guestProgram t.memory t.stepCount).witness.children :=
-    mem_kidsR _ _ _ _ _ _ _ _ 0 c (by omega) (by unfold replayDict at hc; omega)
-  exact Child.stream_le_of_verifyDeferred (hk _ hmem)
+/-- What the bounds need of what a child's frame read: at most `8192` scalars and `362` openings,
+their leaves of at most `128` words, their positions below `2^64`. -/
+structure KidFit (r : Protocol.Compile.Read) : Prop where
+  scalars : r.scalars.length ≤ 8192
+  count : openCount r.openings ≤ 362
+  openings : OpeningsFit r.openings
+
+/-- A child's bound, but the fallback logarithm: its `verify_sub` call's words and frame, its
+read, its skeleton, its walk over `362` openings. -/
+abbrev kidOutM : ℕ := 1930000000
+
+theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) (d : Dict)
+    (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
+    ∀ k c, (kidOutsK T W n d L dl₀ k c).length = k
+  | 0, _ => rfl
+  | k + 1, c => congrArg (· + 1) (length_kidOutsK T W n d L dl₀ k (c + 1))
+
+variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {Dl : ℕ} in
+/-- **The walks of children `c, c + 1, …`, `k` of them**: each child's read and walk. -/
+theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
+    {W : Fast.WhirTabs} (hW : WhirOK W 416486896 36741) (L : MemoryImage κ) {n : ℕ}
+    (hn : n < 2 ^ 64) : ∀ (k c : ℕ), c + k ≤ 2 ^ 34 →
+      (∀ c', c ≤ c' → c' < c + k →
+        KidFit (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c') []))) →
+      kidOutsKC.price T W n d L dl₀ pdl₀ k c ≤ k * (kidOutM + Dl) + 100
+  | 0, c, _, _ => by
+    rw [kidOutsKC.price_eq]
+    simp only [Nat.rec_zero]
+    bound_ops
+    link_norm
+    omega
+  | k + 1, c, hc, hk => by
+    have ih := kidOutsK_price_le h hT hW L hn k (c + 1) (by omega)
+      fun c' h1 h2 ↦ hk c' (by omega) (by omega)
+    have hf := hk c le_rfl (by omega)
+    have e1 := subArgs_le h hT L (c := c) (by omega)
+    have e2 := fr_le (h L) (fn_idx% verify_sub) (subArgsR T d L c) [] (w := 6) rfl (by omega)
+    have e3 := vsPiR_le (h L) hT hW (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])
+    have e4 := (cursorLenR_le_scalars T W d L dl₀
+      (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).trans hf.scalars
+    have e5 := readOutK_price_le hn
+      (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])) hf.openings
+      (hf.count.trans (by omega))
+    have e6 := Nat.mul_le_mul_right 926000 hf.count
+    have e7 := Nat.mul_le_mul hf.count hf.count
+    have e8 := Nat.mul_le_mul_right (1074 + 1100) e4
+    rw [kidOutsKC.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    rw [Nat.succ_mul]
+    unfold kidOutM at ih ⊢
+    generalize k * (1930000000 + Dl) = Y at *
+    generalize openCount (vsPiR T W d L dl₀
+      (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).openings = N at *
+    bound_ops
+    link_norm
+    omega
 
 /-! ## The readers -/
 
@@ -223,14 +254,29 @@ theorem stream_le_replayDict (hv : ValidExecution guestProgram input t) {c : ℕ
 abbrev readersWord : ℕ := 3380000
 
 /-- The readers' constant price. -/
-abbrev readersConst : ℕ := 7970000000
+abbrev readersConst : ℕ := 32600000000
 
-/-- **The readers' prices on a valid execution**, the fallback logarithm priced at most `Dl`. -/
+/-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
+it. -/
+theorem kidFit_replayDict (hv : ValidExecution guestProgram input t) {c : ℕ}
+    (hc : c < gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) :
+    KidFit (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
+      (frR (replayDict t) (fn_idx% verify_sub) (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
+  obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_empty tagLanes) (fresh_empty tagEntries)
+    Fast.discreteLog_discreteLogSpec hv hc
+  exact ⟨h1, h2, h3⟩
+
+/-- **The readers' prices on a valid execution**, the fallback logarithm priced at most `Dl`, the
+children's walks from a bytecode's length `n`. -/
 theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → ℕ) {Dl : ℕ}
-    (hdl : ∀ x, pdl₀ x ≤ Dl) :
+    (hdl : ∀ x, pdl₀ x ≤ Dl) {n : ℕ} (hn : n < 2 ^ 64) :
     decIvRC.price cellTabs (replayDict t) t.memory +
         decStmtRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀ +
-        decWitRC.price cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback pdl₀ ≤
+        kidOutsKC.price cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback pdl₀
+          (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0 +
+        decWitRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀
+          (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
+            (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) ≤
       readersConst + 58 * Dl + readersWord * 2 ^ t.logMemorySize := by
   have hκ := logMemorySize_le hv
   have hR := readOK_replayDict hv hdl
@@ -256,33 +302,30 @@ theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → �
           omega)
       (Nat.pow_le_pow_right (by omega) (le_max_left _ _)) Fast.discreteLog_discreteLogSpec x hx
     exact dlRC_le_hit (replayOK_replayDict hv).lanes dlFallback hk
-  -- each child's proof
-  have hvs : ∀ c, c < gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6) →
-      vsPiRC.price cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback pdl₀
-        (frR (replayDict t) 19 (subArgsR cellTabs (replayDict t) t.memory c) []) ≤
-          8192 * (1074 + 1100) + 1074 * (46000 + 280) + (306 + Dl) + 329190695 + 600000 :=
-    fun c hc ↦ by
-      have h1 := vsPiR_le (hR t.memory) hT hW
-        (frR (replayDict t) 19 (subArgsR cellTabs (replayDict t) t.memory c) [])
-      have h3 := (cursorLenR_le_stream cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
-        (frR (replayDict t) 19 (subArgsR cellTabs (replayDict t) t.memory c) [])).trans
-          (stream_le_replayDict hv hc)
-      exact h1.trans (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-        (Nat.add_le_add_right (Nat.mul_le_mul_right _ h3) _) _) _) _)
-  have e3 := decWit_le hR hT (W := Fast.whirTabs) t.memory hvs hrg
+  -- the children's walks
+  have hlen := length_kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
+    (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0
+  have ek := kidOutsK_price_le hR hT hW t.memory hn
+    (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0 (by omega)
+    fun c' _ hc' ↦ kidFit_replayDict hv (by omega)
+  have e3 := decWit_le hR hT t.memory
+    (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
+      (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0)
+    (by rw [hlen]; omega) hrg
   -- the witness's sizes
-  have hk : kidClaims (kidsR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
+  have hk : kidClaims (kidsR cellTabs (replayDict t) t.memory dlFallback
       (regionsR cellTabs (replayDict t) t.memory dlFallback).1
       (regionsR cellTabs (replayDict t) t.memory dlFallback).2
-      (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) ≤
+      (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
+        (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) 0) ≤
         (regionsR cellTabs (replayDict t) t.memory dlFallback).1.1.size +
           (regionsR cellTabs (replayDict t) t.memory dlFallback).2.1.size := by
-    exact kidClaims_le_size cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
+    exact kidClaims_le_size cellTabs (replayDict t) t.memory dlFallback
       (regionsR cellTabs (replayDict t) t.memory dlFallback).1
       (regionsR cellTabs (replayDict t) t.memory dlFallback).2
-      (regionR_ascends _ _ _) (regionR_ascends _ _ _) _ (fun j ↦ rfl)
-      (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0
+      (regionR_ascends _ _ _) (regionR_ascends _ _ _) _ (fun j ↦ rfl) _ 0
       fun j _ hj ↦ by
+        rw [hlen] at hj
         rw [gLogR_cell_replayDict hv, gLogR_cell_replayDict hv]
         exact written_mono hv (by rw [← gLogR_replayDict hv 6]; omega)
   have hz1 : (regionsR cellTabs (replayDict t) t.memory dlFallback).1.1.size =
@@ -292,11 +335,12 @@ theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → �
       gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 23) := by
     simp only [regionsR, size_regionR]
   rw [hz1, hz2] at hk
-  simp only [decWitR, length_kidsR, length_rawXmssR, length_rawSphincsR] at e3
-  generalize kidClaims (kidsR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
+  simp only [decWitR, length_rawXmssR, length_rawSphincsR, hlen] at e3
+  generalize kidClaims (kidsR cellTabs (replayDict t) t.memory dlFallback
     (regionsR cellTabs (replayDict t) t.memory dlFallback).1
     (regionsR cellTabs (replayDict t) t.memory dlFallback).2
-    (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) = kc at *
+    (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
+      (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) 0) = kc at *
   generalize 2 ^ t.logMemorySize = M at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 22) = nx at *
   generalize gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 23) = ns at *
@@ -314,11 +358,11 @@ theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → �
   have p1 := Nat.mul_le_mul_left (nx + ns)
     (show 1074 + 306 + 1800 * B + 8100 ≤ 63480 by omega)
   have p2 := Nat.mul_le_mul hs6 (show nx + ns ≤ M by omega)
-  have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl +
-    (8192 * (1074 + 1100) + 1074 * (46000 + 280) + (306 + Dl) + 329190695 + 600000)) hs6
+  have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
+  have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
   have p4 := Nat.mul_le_mul_left (4 * 1074 + 14600) (show n03 ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
-  unfold readersConst readersWord
+  unfold readersConst readersWord kidOutM at *
   omega
 
 end

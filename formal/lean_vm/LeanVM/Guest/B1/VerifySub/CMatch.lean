@@ -76,7 +76,7 @@ theorem zvW_length (hbl : bytecode.length = 2 ^ 23) :
 
 /-- **The own buffers fit their sizes.** -/
 theorem ownW_fits (hbl : bytecode.length = 2 ^ 23)
-    (hst : c.proof.stream.length ≤ Coverage.childStreamCap) :
+    (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap) :
     List.Forall₂ (fun c s ↦ c.length ≤ s) S.ownW (vsSizes) := by
   obtain ⟨hok, -, -, -⟩ := S.H_run hbl
   obtain ⟨-, h22, -, -, -, -, -, hsl⟩ := S.keccak_facts hbl
@@ -425,7 +425,7 @@ def vsCallSkL : List (Option V × (FnId ⊕ (V × List FnId)) × List V × List 
       vsNs [625, 626, 627, 628, 629, 630, 631]),
     (none, .inl fn_idx% «ring_switch_target», vsNs [620, 918], vsNs [1432]),
     (none, .inr (.n (val% «verify_sub» "size_sel"), vsOpenNames), vsNs [66, 1441, 1442, 1443, 1444, 1445, 1987, 268, 271,
-      1989, 1991], vsNs [1992, 1993, 1994, 1995, 1996]),
+      274, 1989, 1991, 4], vsNs [1992, 1993, 1994, 1995, 1996]),
     (none, .inl fn_idx% «check_opening_terminal», vsNs [4, 254, 604, 616, 253, 614, 72, 618, 83, 1433, 275,
       619, 919, 1993, 1994, 1995, 1996, 1992, 355, 276], [])]
 
@@ -571,10 +571,10 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
   have hd := S.d_bounds hbl
   have hhs := S.hs_lt33 hbl
   -- the stream
-  set ws := vsStreamW c.proof.stream with hwsd
+  set ws := vsStreamW (Coverage.childStream bytecode iv c) with hwsd
   have hS : ReadsAt rd (w 25) ws := by
     rw [wa (i := 1) (a := 25) (by norm_num) rfl]; exact own 1 (by norm_num)
-  have hSl := vs_streamW_length c.proof.stream
+  have hSl := vs_streamW_length (Coverage.childStream bytecode iv c)
   have hSl' : 8192 ≤ ws.length := hSl
   have hws : ∀ k < 11, LoadHolds rd (w 25) k (ws.getD k 0) := fun k hk ↦ vs_rdg hS (by omega)
   obtain ⟨st8, st0, st7, st8', st9, st10⟩ := S.stream_words hbl
@@ -629,7 +629,7 @@ theorem vs_honVals {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv : Di
     rw [h595]
     have h := S.sub_stream b (P := sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++
       [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++ S.xsT ++ S.xsK) (X := [S.ringN])
-      (R := S.xsW ++ streamPad c.proof.stream) (by rw [S.stream_eq hbl, streamPad]; simp)
+      (R := S.xsW ++ streamPad (Coverage.childStream bytecode iv c)) (by rw [S.stream_eq hbl, streamPad]; simp)
     have hr := subOf_memL hB h 0 (by simp)
     simp only [List.length_append, S.sizeWords_length, List.length_cons, List.length_nil] at hr
     rwa [show vb bs 1 + (8 + 2 + 2 + 1 + S.xsG.length + S.xsT.length + S.xsK.length) =
@@ -911,6 +911,7 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     rw [pa (i := 12) (a := 620) (by norm_num) rfl, pa (i := 13) (a := 918) (by norm_num) rfl]; rfl
   · -- `open_stacked`
     obtain ⟨b14, b14', hr14, -⟩ := O.o12
+    obtain ⟨e10, e11, e136, e137, e293, hr3, -⟩ := O.o3
     refine ⟨?_, rfl, fun _ ↦ ⟨?_, vs_rets' hl _ bs outs (j := 12) (by norm_num) rfl
       (by rw [hr14]; simp)⟩⟩
     · show vsOpenNames.getD (logG (σ (.n (val% «verify_sub» "size_sel")))) 0 = Whir.openName S.μs
@@ -919,11 +920,14 @@ theorem vs_callsMatch {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
         show S.layout.stackLog - 20 < _; omega), vsOpenNames_getD (by show S.layout.stackLog - 20 < 11; omega)]
       rfl
     · show [σ (.n (val% «verify_sub» "rate_sel")), σ (.n (val% «verify_sub» "nxt[8]@36")), σ (.n (val% «verify_sub» "nxt[9]@36")), σ (.n (val% «verify_sub» "nxt[10]@36")), σ (.n (val% «verify_sub» "nxt[11]@36")), σ (.n (val% «verify_sub» "nxt[12]@36")),
-        σ (.n (val% «verify_sub» "target@136")), σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4"))] =
+        σ (.n (val% «verify_sub» "target@136")), σ (.n (val% «verify_sub» "x@9")), σ (.n (val% «verify_sub» "x@10")), σ (.n (val% «verify_sub» "g_total")), σ (.n (val% «verify_sub» "sumcheck_target~2")), σ (.n (val% «verify_sub» "sumcheck_target~4")),
+        σ (.n (val% «verify_sub» "g_squares"))] =
         Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
-          (digestHalves S.root).2, ptr (S.cW bs), ptr sqE * gen ^ winTabAt]
-      rw [V.e66, ← V.s7cap, V.target, V.e268, V.e271, V.e1928, V.tabs 1991 (by simp), ← S.hroot,
-        digestScalars_digestOfScalars]
+          (digestHalves S.root).2, gen ^ Tables.stackTotal S.kappas, ptr (S.cW bs),
+          ptr sqE * gen ^ winTabAt, ptr sqE]
+      rw [V.e66, ← V.s7cap, V.target, V.e268, V.e271,
+        pr (j := 3) (k := 0) (a := 274) (by norm_num) (by decide) rfl, hr3, V.e1928,
+        V.tabs 1991 (by simp), p4, ← S.hroot, digestScalars_digestOfScalars]
       rfl
   · -- `check_opening_terminal`
     obtain ⟨e10, e11, e136, e137, e293, hr3, hL3⟩ := O.o3

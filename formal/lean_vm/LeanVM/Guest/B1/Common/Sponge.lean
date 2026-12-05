@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.KeccakDuplex
-public import LeanVM.Protocol.RunWithHash
+public import LeanVM.Guest.B1.Common.Typed
 import LeanVM.Protocol.WithHash
 
 /-!
@@ -134,17 +134,18 @@ end Fs
 
 /-! ## Runs of the Spec's programs -/
 
-/-- The deployed reading of a Spec program: `Compile.run` at Keccak-256 and Keccak-f. -/
-abbrev runId {α : Type} (p : VerifierProgram α) (st : VerifierProgramState) : Option (α ×
-    VerifierProgramState) :=
-  Compile.runWithHash (m := Id) keccak256 keccakF1600 p st
+/-- The deployed reading of a Spec program on what was read of a proof: the typed run at
+Keccak-256 and Keccak-f. -/
+abbrev runId {α : Type} (p : VerifierProgram α) (st : TypedState) : Option (α ×
+    TypedState) :=
+  runTyped (m := Id) keccak256 keccakF1600 p st
 
 /-- From any Spec sponge the guest carries as `s`, the program `p` reads exactly the stream words
 `xs` and returns `a`, leaving a sponge the guest carries as `s'`, on any rest of the stream, any
 openings and any roots. -/
 def RunsTo {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (s' : Fs) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` ending right after a grind's permutation, at the capacity `cap` and the ground
@@ -152,7 +153,7 @@ challenge `c`. -/
 def RunsToG {α : Type} (p : VerifierProgram α) (s : Fs) (xs : List E) (a : α) (cap : List E)
     (c : E) : Prop :=
   ∀ sp : Sponge, s.Carries sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, Fs.CarriesGround cap c sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)), ∃ sp' : Sponge, Fs.CarriesGround cap c sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 /-- `RunsTo` starting right after a grind's permutation, at the capacity `cap` and the ground
@@ -160,7 +161,7 @@ challenge `c`. -/
 def RunsFromG {α : Type} (p : VerifierProgram α) (cap : List E) (c : E) (xs : List E) (a : α)
     (s' : Fs) : Prop :=
   ∀ sp : Sponge, Fs.CarriesGround cap c sp → ∀ (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)), ∃ sp' : Sponge, s'.Carries sp' ∧
       runId p ⟨sp, xs ++ rest, os, roots⟩ = some (a, ⟨sp', rest, os, roots⟩)
 
 end

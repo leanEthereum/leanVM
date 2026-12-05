@@ -28,7 +28,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- The OOD point's capacity after its squeezes (`squeeze_point_from`'s returns). -/
 def spfRets (cap msg : List E) (n1 : E) (n : ℕ) : List E :=
@@ -69,8 +69,8 @@ def commitCV (cap msg : List E) (n1 cur pS oz : E) (folds logCols : ℕ) : List 
       spfRets cap msg n1 logCols]
 
 /-- **A non-final level's message, honestly**. -/
-theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ) (x0 x1 : E) (high : List E) (n1 y0 nq pS : E)
+theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (x0 x1 : E) (high : List E) (n1 y0 nq pS : E)
     (hoff : (lvl + 1) * ligColsCap < u128Bound)
     (hom : ∀ C rd, HM M H C rd → C (omName (2 + lv.folds, 1))
       (st.fsv σ ++ [st.cur σ, pS])
@@ -80,15 +80,15 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       2 ^ levelOodGrind = 0)
     (htab : ∀ C rd, H C rd → LowAgree rd rd0) (htW : ∀ C rd, HM M H C rd → WinTabs rd (σ (.n osTabs)))
     (hsent : ∀ C rd, HM M H C rd → LoadHolds rd pS 0 x0 ∧ LoadHolds rd pS 1 x1 ∧
-      LoadHolds rd (σ (.n osRoots)) (2 * lvl + 2) x0 ∧ LoadHolds rd (σ (.n osRoots)) (2 * lvl + 3) x1)
+      LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 2) x0 ∧ LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 3) x1)
     (hspf : ∀ C rd, HM M H C rd → C (spfName lv.logCols)
       (capOf (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) ++
         [cellsOfState (omState (st.fsv σ) (x0 :: x1 :: high) (some n1)) false 0,
-          σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)])
+          σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)])
       (spfRets (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols))
     (hys : ∀ C rd, HM M H C rd → ReadsAt rd (st.cur σ * gen ^ (2 + lv.folds + 1)) [y0, nq]) :
     BlkA M H σ st.k (osCommit c lvl lv st).2.k (osCommit c lvl lv st).1 (fun σ' ↦
-      OsStep σ σ' st (osCommit c lvl lv st).2 ∧
+      OsStep c σ σ' st (osCommit c lvl lv st).2 ∧
       (osCommit c lvl lv st).2.F σ' =
         ⟨capOf (commitS (st.fsv σ) (x0 :: x1 :: high) n1 lv.logCols y0 nq), []⟩ ∧
       σ' (.n (osCommit c lvl lv st).2.word0) =
@@ -101,7 +101,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       (osCommit c lvl lv st).2.cur σ' = st.cur σ * gen ^ (2 + lv.folds) * gen ^ 3 ∧
       (osCommit c lvl lv st).2.claim = st.claim ∧
       cvOf (osCommit c lvl lv st).1 σ' = commitCV (st.fsv σ) (x0 :: x1 :: high) n1 (st.cur σ) pS
-        (σ (.n osOodz) * gen ^ ((lvl + 1) * ligColsCap)) lv.folds lv.logCols) := by
+        (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)) lv.folds lv.logCols) := by
   set k := st.k with hk
   set msg := x0 :: x1 :: high with hmsg
   set cap := st.fsv σ with hcap
@@ -114,7 +114,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
   have hg' : g = r + 8 + (gcLen levelOodGrind - 2) := by omega
   set s1 : OsSt := { cu.2.2 with k := g + 2 } with hs1
   set row0 := (lvl + 1) * ligColsCap with hrow0
-  set o0 := osMatS c.plan osOodz row0 s1 with ho0
+  set o0 := osMatS c.plan (osOodz c) row0 s1 with ho0
   set q := o0.2.2.k with hq
   set b := q + 10 with hbd
   set p := (osPad o0.2.2.pad (b + 6)).2.1 with hp
@@ -122,16 +122,16 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
   set S1 := omState cap msg (some n1) with hS1
   set spf := spfRets cap msg n1 lv.logCols with hspf'
   set S := commitS cap msg n1 lv.logCols y0 nq with hS
-  have k36 : 43 ≤ k := hsf.k
+  have k36 : osB c + 44 ≤ k := hsf.k
   have kr : k + 2 ≤ r := osCurS_k s0
-  have kq : g + 2 ≤ q := osMatS_k c.plan osOodz row0 s1
+  have kq : g + 2 ≤ q := osMatS_k c.plan (osOodz c) row0 s1
   have bj : b + 6 ≤ j := osPad_next _ _
   have hpad0 : o0.2.2.pad = st.pad := rfl
   have hpj : p + 4 < j := by
     rcases osPad_ptr o0.2.2.pad (b + 6) (fun q' hq' ↦ by
       rw [hpad0] at hq'; have := hsf.padB q' hq'; omega) with h | h <;> omega
   have pcu : cu.2.1 < r := osMat_ptr_lt _ _ _ (show st.cb < k + 2 by have := hsf.below.cb; omega)
-  have po0 : o0.2.1 < q := osMatS_ptr_lt _ _ _ _ (show 26 < g + 2 by omega)
+  have po0 : o0.2.1 < q := osMatS_ptr_lt _ _ _ _ (show osB c + 26 < g + 2 by omega)
   have hmb1 : MatsBelow s1.k s1.mats := show MatsBelow (g + 2) st.mats from fun m hm ↦ by
     obtain ⟨a, b, d⟩ := hsf.below.mats m hm; exact ⟨by omega, by omega, by omega⟩
   -- the heap and the cursor
@@ -176,8 +176,8 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       exact htW C rd hH
   rw [← hg'] at b2g
   have b3 := BlkA.seq (M := M) (H := H) (show k ≤ g by omega) (show g ≤ g + 2 by omega) b2g
-    (B := [osLd g (k + 1) 0, osLd g osRoots (2 * lvl + 2), osLd (g + 1) (k + 1) 1,
-      osLd (g + 1) osRoots (2 * lvl + 3)])
+    (B := [osLd g (k + 1) 0, osLd g (osRoots c) (2 * lvl + 2), osLd (g + 1) (k + 1) 1,
+      osLd (g + 1) (osRoots c) (2 * lvl + 3)])
     (OutB := fun σ' ↦ σ' (.n g) = x0 ∧ σ' (.n (g + 1)) = x1) fun σ1 ha1 ho1 ↦ by
       refine BlkA.ofHM (lstF g [x0, x1]) fun C rd hH σ' ha hr' ↦ ?_
       have v0 := lstF_at hr' (by simp) 0 (by simp)
@@ -186,19 +186,19 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
       obtain ⟨⟨⟨⟨-, e1⟩, -⟩, -⟩, -⟩ := ho1 C rd hH
       obtain ⟨l0, l1, l2, l3⟩ := hsent C rd hH
       have ep : σ' (.n (k + 1)) = pS := by rw [ha _ (by omega), e1]
-      have er : σ' (.n osRoots) = σ (.n osRoots) := by
-        rw [ha _ (show 14 < g by omega), ha1 _ (by show 14 < k; omega)]
+      have er : σ' (.n (osRoots c)) = σ (.n (osRoots c)) := by
+        rw [ha _ (show osB c + 14 < g by omega), ha1 _ (by show osB c + 14 < k; omega)]
       refine ⟨?_, v0, v1⟩
       simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd, ep, er, v0, v1]
       exact ⟨l0, l2, l1, l3⟩
   -- the OOD point
   have b4 := BlkA.seq (M := M) (H := H) (show k ≤ g + 2 by omega) kq b3 (B := o0.1)
-    (OutB := fun σ' ↦ σ' (.n o0.2.1) = σ (.n osOodz) * gen ^ row0 ∧ MatsOk σ' o0.2.2.mats ∧
+    (OutB := fun σ' ↦ σ' (.n o0.2.1) = σ (.n (osOodz c)) * gen ^ row0 ∧ MatsOk σ' o0.2.2.mats ∧
       MatsBelow o0.2.2.k o0.2.2.mats) fun σ1 ha1 _ ↦ by
-      have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := osOodz) (off := row0) (s := s1) σ1
-        (show 26 < g + 2 by omega) hmb1 (fun C rd hH ↦
+      have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := (osOodz c)) (off := row0) (s := s1) σ1
+        (show osB c + 26 < g + 2 by omega) hmb1 (fun C rd hH ↦
           matsOk_agree (hok C rd hH).mats hsf.below.mats fun i hi ↦ ha1 i hi) hoff
-      rw [ha1 osOodz (by show 26 < k; omega)] at h
+      rw [ha1 (osOodz c) (by show osB c + 26 < k; omega)] at h
       exact h
   have b5 := BlkA.seq (M := M) (H := H) (show k ≤ q by omega) (show q ≤ q + 5 by omega) b4
     (B := [.call (spfName lv.logCols)
@@ -211,7 +211,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
         have e : ∀ j < 8, σ1 (.n (r + j)) =
             (omRets cap msg (some n1) cur (2 + lv.folds + 1)).getD j 0 := e2
         have hargs : [r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map (fun i ↦ σ1 (.n i)) =
-            capOf S1 ++ [cellsOfState S1 false 0, σ (.n osOodz) * gen ^ row0] := by
+            capOf S1 ++ [cellsOfState S1 false 0, σ (.n (osOodz c)) * gen ^ row0] := by
           simp only [List.map_cons, List.map_nil]
           rw [e 2 (by omega), e 3 (by omega), e 4 (by omega), e 5 (by omega), e 6 (by omega),
             show r = r + 0 from rfl, e 0 (by omega), eo]

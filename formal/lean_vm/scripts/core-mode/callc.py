@@ -63,6 +63,8 @@ def _em():
     emitc.WORD_RUN = True
     I.ARMRUN[0] = True
     I.DUPCALL[0] = True
+    import fnrules
+    I.FA_STORES.update(fnrules.table('FA_STORES') or ())
     return emitc
 
 
@@ -477,6 +479,15 @@ def own_sig(G, np, nr, gl=None):
     h.ghosts = [('link', d) for d, (b, _) in sorted((gl or {}).items()) if b >= np] + \
         [('gw', key) for key, _ in sorted(gwk.items(), key=lambda p: p[1])]
     h.prePR = [prun(p, np) for p in G['preP']]
+    # its semantic precondition's runs over its ghosts, the body values `vg` (`CFun.xpre`, `sem.py`), last
+    if CORE_BODY.get('k') is not None:
+        import sem
+        vg, xs = sem.xpre(CORE_BODY['k'])
+        if xs:
+            if h.ghosts:
+                raise No('exempt runs and links')
+            h.ghosts = [('vg', v) for v in vg]
+            h.preR += [x for x in xs if x not in h.preR]
     ret_ok = lambda o: (o - 2 < np and o in G['entry']) or (np <= o - 2 < np + nr and o in G['ret'])
     # guarantees over the body's values (`CoreMode.postNIn`, `postRNIn`): products of parameters' words and of words a
     # top-level `load` reads past a parameter's (`baseOfP`), over the slots of `nv` (`CCell.mapN`)
@@ -636,7 +647,10 @@ def own_sig(G, np, nr, gl=None):
             if run not in h.postRN:
                 h.postRN.append(run)
             return []
-    h.postR = [x for r in G['postR'] if not hp_cover(r) for x in own_run_n(r)]
+    # (but the runs its semantic contract gives, `CFun.xpost`)
+    import sem
+    xp = sem.xpost_mode(k_own) if k_own is not None else []
+    h.postR = [x for r in G['postR'] if not hp_cover(r) and r not in xp for x in own_run_n(r)]
     h.postPR = [(own_run(p[0]), tuple(p[1])) for p in G['postP']]
     # a pointer run's cells among the runs guaranteed (`sigOk`'s `postP` case asks both)
     h.postR += [p[0] for p in h.postPR if p[0] not in h.postR]
@@ -872,7 +886,7 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
                 H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k))
             if pas.fails or Sv.miss:
                 raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
-                         str((list(pas.fails) + [('miss',) + m for m in Sv.miss])[0])[:60])
+                         str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
         certs.append(H)
     if sel:
         return dict(certs=certs, cs=hs)

@@ -442,11 +442,12 @@ class Emitter:
 
     def sel_ok(self, sc, xc, n, w, st, mem=True):
         """`selOk`: a precondition bound `(xc, m)`, `m <= n`, a dominating range check, a known memory bound, or a
-        bound the scope gives (`bndOf`). Under `soft` (`conform.py`) a selector the test does not cover is counted
-        as uncovered instead of failing."""
+        bound the scope gives (`bndOf`); without `mem`, `selChain`, the test of a `match` a chain enters: no `bndOf`,
+        the memory bound known at the last instruction before it. Under `soft` (`conform.py`) a selector the test
+        does not cover is counted as uncovered instead of failing."""
         b = self.bnd_of(sc, st.pc, BND_FUEL, xc) if mem else None
         ok = (any(p == xc and m <= n for p, m in self.X.pre) or self.sel_range(sc, xc, n, w) or
-              (mem and self.sel_mem(sc, st.pc, xc, n)) or (b is not None and b <= n))
+              self.sel_mem(sc, st.pc if mem else max(st.pc - 1, 0), xc, n) or (b is not None and b <= n))
         if not ok and self.soft:
             st.local += 1
             return True

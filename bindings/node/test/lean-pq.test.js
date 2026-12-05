@@ -146,7 +146,7 @@ test('aggregates both schemes recursively', async () => {
   await assert.rejects(lpq.Aggregate.fromBytes(tampered, { xmss: xmssClaims, sphincs: sphincsClaims }), /malformed aggregate|does not prove/)
   await assert.rejects(
     lpq.Aggregate.fromBytes(proof.subarray(0, proof.length - 1), { xmss: xmssClaims, sphincs: sphincsClaims }),
-    /malformed aggregate/,
+    /malformed aggregate|does not prove/,
   )
   await assert.rejects(lpq.aggregate(), /aggregation failed/)
 

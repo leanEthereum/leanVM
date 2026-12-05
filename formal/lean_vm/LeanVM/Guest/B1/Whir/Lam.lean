@@ -25,7 +25,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- What a non-final level's batching challenge leaves: `λ` and the sponge `Fs.squeeze` of the
 carried one, `λ·μ = 1` where `λ ≠ 0`. -/

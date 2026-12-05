@@ -3,7 +3,7 @@
 # leanVM's). Not a member of leanVM's workspace; leanVM's crates still inherit that one's settings.
 [workspace]
 resolver = "3"
-members = ["export-rust", "guest-export", "rust-verifier-cli", "wire-diff"]
+members = ["export-rust", "guest-export", "rust-verifier-cli"]
 
 # No LTO, which would compile each binary's whole dependency graph again at its link: the runs do not need it.
 [profile.release]

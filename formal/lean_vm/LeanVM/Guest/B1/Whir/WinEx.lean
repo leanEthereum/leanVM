@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Whir.WinEx
 
-  A block's window hints exact at a valuation, on every memory: what the inlined grind checks' blocks carry to the body's
-  honest valuation.
+  A block's window and digit hints exact at a valuation, on every memory: what the inlined grind checks' blocks and the
+  lane count's carry to the body's honest valuation.
 -/
 
 module
@@ -24,9 +24,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- No `windowsExp` hint. -/
+/-- No `windowsExp` or `digitsExp` hint. -/
 def _root_.LeanVM.Guest.Core.Atom.noWin : Atom → Bool
   | .hint (.windowsExp ..) => false
+  | .hint (.digitsExp ..) => false
   | _ => true
 
 /-- A window hint is exact at `σ` on every memory. -/

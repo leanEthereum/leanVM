@@ -54,6 +54,34 @@ theorem CompleteAtDTBR.andEvery {T : Reader → Tree → Prop} {B : ℕ}
 
 /-! ## Leaves -/
 
+/-- **A leaf's tree on a memory** holding its buffers and the caller's words: of its frame and buffers, its path
+popping `ps rd`, its valuation satisfying `Q rd f`. -/
+theorem relAtInT_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false)
+    (k : ℕ) (Lin : Layout) (args rets : List E) (sizes : List ℕ) (ps : Reader → List Pop)
+    (own : ℕ → List (List E)) (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
+    (hσ : ∀ fp rd, LowDef k rd → MemL rd (bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
+      ∃ (σ : Val) (es : List Ev) (vs : List V), fn.params.map σ = args ∧
+        walk σ fn.body = .ret es vs ∧ vs.map σ = rets ∧ (∀ e ∈ es, e.Holds rd σ) ∧
+        calls es = [] ∧ addrs es = [] ∧ allocs σ es = sizes ∧
+        (allocDsts es).map σ = (bases (fp + fs f) sizes).map (fun b => ofK (addressOfIndex b)) ∧
+        (∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
+          (RegionL (bufL (fp + fs f) sizes (own fp)) i ∨ RegionL Lin i)) ∧
+        splice rd σ es [] = ps rd ∧ Q rd f σ)
+    (fp : ℕ) (rd : Reader) (hlow : LowDef k rd)
+    (hL1 : MemL rd (bufL (fp + fs f) sizes (own fp))) (hL2 : MemL rd Lin) :
+    RelAtInT coreProgram fs cert rd (RegionL Lin) (RegionL []) fp (fs f + sizes.sum) f args rets
+      (fun t => t.pops coreProgram rd = ps rd ∧ t.Every (Q rd)) := by
+  obtain ⟨σ, es, vs, hp, hw, hr, hes, hc, ha, hal, hbuf, hload, hps, hq⟩ := hσ fp rd hlow hL1 hL2
+  have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (Q := Q rd) (R := RegionL Lin)
+    (D := RegionL []) (Dk := fun _ => False) (N := 0) (fp := fp) (pss := []) coreProgram_wf hf (Or.inl hl) hp hw
+    hr hes (by rw [hal]; exact hbuf) (by rw [ha]; simp)
+    (by rw [hc]; exact ⟨rfl, fun _ h => h⟩) (fun A hA => ?_)
+    (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq) hps hq
+  · rw [hal] at h; simpa using h
+  · obtain ⟨i, hi, h | h⟩ := hload A hA
+    · exact ⟨i, hi, Or.inl (Or.inl (by rw [hal]; exact bufL_region _ _ _ (hown fp) i h))⟩
+    · exact ⟨i, hi, Or.inr (Or.inl h)⟩
+
 /-- **A leaf with its pops and `Every (Q rd)`**: a leaf within its budget, its path popping `ps rd` and its valuation
 satisfying `Q rd f`. -/
 theorem completeAt_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : coreProgram.loop f = false)
@@ -75,16 +103,7 @@ theorem completeAt_leafBE {fn : Fn} (hf : coreProgram.find? f = some fn) (hl : c
     by simpa using bufL_disj _ _ _ (hown fp), fun rd hlow hL => ?_⟩
   simp only [List.nil_append] at hL
   obtain ⟨hL1, hL2⟩ := Main.memL_append.mp hL
-  obtain ⟨σ, es, vs, hp, hw, hr, hes, hc, ha, hal, hbuf, hload, hps, hq⟩ := hσ fp rd hlow hL1 hL2
-  have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (Q := Q rd) (R := RegionL Lin)
-    (D := RegionL []) (Dk := fun _ => False) (N := 0) (fp := fp) (pss := []) coreProgram_wf hf (Or.inl hl) hp hw
-    hr hes (by rw [hal]; exact hbuf) (by rw [ha]; simp)
-    (by rw [hc]; exact ⟨rfl, fun _ h => h⟩) (fun A hA => ?_)
-    (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq) hps hq
-  · rw [hal] at h; simpa using h
-  · obtain ⟨i, hi, h | h⟩ := hload A hA
-    · exact ⟨i, hi, Or.inl (Or.inl (by rw [hal]; exact bufL_region _ _ _ (hown fp) i h))⟩
-    · exact ⟨i, hi, Or.inr (Or.inl h)⟩
+  exact relAtInT_leafBE hf hl k Lin args rets sizes ps own hown hσ fp rd hlow hL1 hL2
 
 end
 end LeanVM.Guest.B1

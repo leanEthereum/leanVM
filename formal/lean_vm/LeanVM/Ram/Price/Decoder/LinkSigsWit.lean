@@ -48,8 +48,8 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     have := cellPow_le (c := 4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j) (k := 42) (by omega)
       (by omega)
     have := xmssAt_le h L (lx * addressOfIndex (4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j))
-    have := fr_le (h L) 41 (x :: la) [] (w := 5) (by simp [hla]) (by omega)
-    have := xmssSig_le h hT L (frR d 41 (x :: la) [])
+    have := fr_le (h L) (fn_idx% main_loop2) (x :: la) [] (w := 5) (by simp [hla]) (by omega)
+    have := xmssSig_le h hT L (frR d (fn_idx% main_loop2) (x :: la) [])
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
     bound_ops
@@ -78,11 +78,11 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
       (by omega) (by omega)
     have := sphincsAt_le h L
       (ls.limb 0 * addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j)))
-    have := fr_le (h L) 21
+    have := fr_le (h L) (fn_idx% verify_sig_lean_sphincs)
       [ls * ofK (addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb] []
       (w := 2) rfl (by omega)
     have := sphincsSig_le h hT L
-      (frR d 21 [ls * ofK (addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb]
+      (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK (addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb]
         [])
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
@@ -100,9 +100,9 @@ theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := gLogR_le (h L) (mw T d L 7)
   have := gLogR_lt d dl₀ (mw T d L 7)
-  have := fr_le (h L) 30 [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")] (w := 4) rfl
+  have := fr_le (h L) (fn_idx% da_verify) [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")] (w := 4) rfl
     (by omega)
-  have := dvWit_le h hT L (frR d 30 [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
+  have := dvWit_le h hT L (frR d (fn_idx% da_verify) [mw T d L 61] [mw T d L (val% «main» "root_0"), mw T d L (val% «main» "root_1"), mw T d L (val% «main» "z")])
   have := digestOfCells_le (mw T d L (val% «main» "root_0")) (mw T d L (val% «main» "root_1"))
   have := Ext.op_le_word (o := .equal) (a := gLogR d dl₀ (mw T d L 7)) (b := 1) (by omega)
     (by omega) (by decide)
@@ -208,11 +208,11 @@ theorem l2Args_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   link_norm
   omega
 
-@[simp] theorem length_kidsR (T : CellTabs) (W : LeanVM.Guest.Fast.WhirTabs) {κ : ℕ}
-    (L : MemoryImage κ) (tx ts : Array ℕ × Array ℕ) :
-    ∀ n c, (kidsR T W d L dl₀ tx ts n c).length = n
-  | 0, _ => rfl
-  | n + 1, c => congrArg (· + 1) (length_kidsR T W L tx ts n (c + 1))
+@[simp] theorem length_kidsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ)
+    (tx ts : Array ℕ × Array ℕ) :
+    ∀ (outs : List (List UInt8)) (c : ℕ), (kidsR T d L dl₀ tx ts outs c).length = outs.length
+  | [], _ => rfl
+  | _ :: outs, c => congrArg (· + 1) (length_kidsR T L tx ts outs (c + 1))
 
 @[simp] theorem length_rawXmssR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ)
     (tx : Array ℕ × Array ℕ) (la : List E) (lx : K) :
@@ -226,26 +226,22 @@ theorem l2Args_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   | 0, _ => rfl
   | n + 1, _ => congrArg (· + 1) (length_rawSphincsR T L ts ls bb m n _)
 
-/-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`) and the children's
-proofs (`vsPiR`, at most `Vs`): linear in its children, their claims and its raw signatures. -/
+/-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`), its children of
+the walks `outs`: linear in its children, their claims and its raw signatures. -/
 theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    {W : LeanVM.Guest.Fast.WhirTabs} (L : MemoryImage κ)
-    {Vs Rg : ℕ} (hvs : ∀ c, c < gLogR d dl₀ (mw T d L 6) →
-      vsPiRC.price T W d L dl₀ pdl₀ (frR d 19 (subArgsR T d L c) []) ≤ Vs)
+    (L : MemoryImage κ) {Rg : ℕ} (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg) :
-    decWitRC.price T W d L dl₀ pdl₀ ≤
-      Rg + kidClaims (decWitR T W d L dl₀).children * 54300 +
-        (decWitR T W d L dl₀).children.length * (903000 + 2 * Dl + Vs) +
-        (decWitR T W d L dl₀).xmssSignatures.length * 2800000 +
-        (decWitR T W d L dl₀).sphincsSignatures.length * 3234000 + 1592100000 + 5 * Dl := by
+    decWitRC.price T d L dl₀ pdl₀ outs ≤
+      Rg + kidClaims (decWitR T d L dl₀ outs).children * 54300 +
+        outs.length * (903000 + 2 * Dl) +
+        (decWitR T d L dl₀ outs).xmssSignatures.length * 2800000 +
+        (decWitR T d L dl₀ outs).sphincsSignatures.length * 3234000 + 1592100000 + 5 * Dl := by
   obtain ⟨hrx, hrs⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
-  have h6 := gLogR_lt d dl₀ (mw T d L 6)
   have h2 := gLogR_lt d dl₀ (mw T d L 2)
   have h5 := gLogR_lt d dl₀ (mw T d L 5)
-  have := kids_le h hT L hrx hrs (gLogR d dl₀ (mw T d L 6)) 0 (by omega)
-    fun c _ hc ↦ hvs c (by omega)
+  have := kids_le h hT L hrx hrs (pdl₀ := pdl₀) outs 0 (by omega)
   have := rawXmss_le h hT L hrx (length_l2ArgsR (d := d) T L) ((mw T d L 47).limb 0)
     (gLogR d dl₀ (mw T d L 2)) 1 0 (by omega)
   have := rawSphincs_le h hT L hrs (mw T d L 48) (mw T d L 61) (m := gLogR d dl₀ (mw T d L 2))
@@ -253,17 +249,17 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   have := daOpt_le h hT L
   have := l2Args_le h hT L
   have := mwList_le (h L) hT.main [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")] (by simp)
-  have := fr_le (h L) 38 (mwList T d L [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")]) [] (w := 6)
-    (by simp [mwList, length_fwList]) (by omega)
-  have := aggHints_le h hT L (frR d 38 (mwList T d L [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")]) [])
+  have := fr_le (h L) (fn_idx% aggregate_claims) (mwList T d L [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")]) []
+    (w := 6) (by simp [mwList, length_fwList]) (by omega)
+  have := aggHints_le h hT L
+    (frR d (fn_idx% aggregate_claims) (mwList T d L [6, (val% «main» "child_pi"), (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s61.e.s0#1")]) [])
   rw [decWitRC.price_eq]
   bound_by [hmw, hgl]
-  simp only [decWitR, length_kidsR, length_rawXmssR, length_rawSphincsR, List.length_cons,
+  simp only [decWitR, length_rawXmssR, length_rawSphincsR, List.length_cons,
     List.length_nil] at *
-  generalize n6 : (gLogR d dl₀ (mw T d L 6)) * (903000 + 2 * Dl + Vs) = Y at *
+  generalize outs.length * (903000 + 2 * Dl) = Y at *
   link_norm
   omega
-
 
 end
 

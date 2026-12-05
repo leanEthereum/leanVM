@@ -31,7 +31,7 @@ theorem cpPerm_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts cor
     simp only [CoreMode.cpPerm, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, hcb⟩, hco⟩, rfl⟩ := h
     subst hcb
-    have hf' : f = fn_idx% «certify_placement» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «certify_placement» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain ⟨args0, rets0, hv⟩ := inst_valid' hr hI ht
     obtain ⟨fn0, hfn, hps, hbody⟩ := B1.Tables.cpFound

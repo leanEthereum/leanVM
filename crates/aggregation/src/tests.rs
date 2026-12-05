@@ -1,20 +1,21 @@
 use super::cells::{count, pack_16_bytes};
+use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
-use super::hints::{FORGE, Forgery, Hints, LX_DIGIT_GROUP, LX_WINDOW, digit_hints};
+use super::hints::{FORGE, Forgery, Hints, LX_DIGIT_GROUP, LX_WINDOW, REFUSAL, digit_hints};
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
-use super::statement::{CLAIM_GROUP, claim_list_digest, list_split};
+use super::statement::{CLAIM_GROUP, claim_list_digest, list_split, statement_digest};
 use super::*;
-use fiat_shamir_prover::merkle::hash_to_scalars;
+use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
 use isa::Program;
 use isa::Prover;
 use keccak256::{hash, hash_pair};
 use lean_da::{BLOB_SYMBOLS, CELL_SYMBOLS, CELLS_PER_ROW, Codeword, DA_MAX_ROWS, Hash};
 use lean_sphincs::LeanSphincsSignature;
 use lean_vm_core::StableProver;
-use lean_vm_core::cpu::{execute, from_scalar, to_scalar};
+use lean_vm_core::cpu::{execute, from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 use rand::SeedableRng;
@@ -74,7 +75,36 @@ fn da_rows(n_rows: usize, seed: u64) -> Vec<lean_da::Blob> {
     symbols.as_chunks().0.to_vec()
 }
 
-/// Aggregating this fails in the guest's run once `forgery` edits the node's hints.
+/// This aggregated once `forgery` edits the node's hints.
+fn aggregate_forged(
+    forgery: Forgery,
+    children: &[Node],
+    raw: Vec<LeanXmssSigner>,
+    sphincs: Vec<LeanSphincsSigner>,
+    blobs: &[lean_da::Blob],
+) -> Result<Node, AggregateError> {
+    FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+    aggregate(children, raw, sphincs, matrix(blobs).as_ref(), OutputClaims::All)
+}
+
+/// Why the guest's run refused the node `result` failed to make: an `assert`, a write-once store, an address or a jump
+/// failed, not only a read of a cell nothing wrote, whose value a prover would choose.
+fn refusal(result: Result<Node, AggregateError>, what: &str) -> String {
+    assert!(
+        result.err() == Some(AggregateError::ProvingFailed),
+        "{what}: the guest refuses"
+    );
+    let refusal = REFUSAL
+        .with(|refusal| refusal.borrow_mut().take())
+        .expect("the prover's refusal");
+    assert!(
+        !refusal.contains("before anything wrote them"),
+        "{what}: a check refuses: {refusal}"
+    );
+    refusal
+}
+
+/// Aggregating this fails in the guest's run once `forgery` edits the node's hints, at a check ([`refusal`]).
 fn assert_forgery_rejected(
     forgery: Forgery,
     children: &[Node],
@@ -82,12 +112,31 @@ fn assert_forgery_rejected(
     sphincs: Vec<LeanSphincsSigner>,
     blobs: &[lean_da::Blob],
 ) {
-    FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
-    let result = aggregate(children, raw, sphincs, matrix(blobs).as_ref(), OutputClaims::All);
-    assert!(
-        result.err() == Some(AggregateError::ProvingFailed),
-        "a forged hint is rejected"
+    refusal(
+        aggregate_forged(forgery, children, raw, sphincs, blobs),
+        "a forged hint",
     );
+}
+
+/// What a child's proof opens, a level at a time: each query's position, and the depth of the paths the guest walks.
+fn opened_levels((claims, proof): &Node) -> Vec<(Vec<u64>, usize)> {
+    let defer = DeferredBytecodeClaim::recompute(proof.bytecode_point.clone());
+    let public_input = public_input_bytes(&statement_digest(claims, &defer));
+    let summary = verifier::replay_unchecked(unified_guest().bytecode(), &public_input, &proof.proof).unwrap();
+    let level = |paths: &Vec<verifier::MerklePath>| {
+        let depth = paths[0].siblings.len();
+        let positions = paths.iter().map(|path| path.leaf_index).collect();
+        (positions, depth - merkle_cap_depth(paths.len(), depth))
+    };
+    summary.read.openings.iter().map(level).collect()
+}
+
+/// The positions a level opens: the distinct ones, in increasing order.
+fn distinct(positions: &[u64]) -> Vec<u64> {
+    let mut distinct = positions.to_vec();
+    distinct.sort_unstable();
+    distinct.dedup();
+    distinct
 }
 
 /// The guest's helpers under a `main` of their own, compiled at the bytecode size `2^kbc`.
@@ -142,7 +191,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (3, "d64fd6545844bf1e006dac9b3d09593712efa960823444e1323cf9b99ab4df77"),
+        (4, "178bb89e48b55cc7a3c585f2eb5bb350e22a71fec626b56a9ea4d07086ddbbda"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -359,10 +408,7 @@ fn forged_lean_xmss_signatures_are_rejected() {
             None,
             OutputClaims::All,
         );
-        assert!(
-            node.err() == Some(AggregateError::ProvingFailed),
-            "{what}: in the guest"
-        );
+        refusal(node, &what);
     }
 }
 
@@ -418,16 +464,127 @@ fn forged_da_hints_are_rejected() {
     }
 }
 
-/// The child's opening rides in as hints: a forged opened row or cap node fails the guest's Merkle check.
+/// The child's opening rides in as hints: a forged opened row or cap node fails the guest's Merkle check, and so does
+/// a position opened twice, a path tied to the one before it somewhere else, a first path tied to any, and a cap whose
+/// nodes the paths reach are not flagged, which would leave them unhashed.
 #[test]
 fn forged_opening_hints_are_rejected() {
     let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
-    let forgeries: [Forgery; 2] = [
+    let forgeries: [Forgery; 5] = [
         Box::new(|hints: &mut Hints| hints.entry_mut("merkle_leaf_rows", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("merkle_caps", 0)[4] += F128::ONE),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_slots", 1)[0] = hints.entry_mut("merkle_slots", 0)[0]),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_slots", 1)[1] *= count(1)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_cap_active", 0).fill(F128::ZERO)),
     ];
     for forgery in forgeries {
         assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
+    }
+    // No path is before the first: it is tied at no cap leaf and at no level.
+    for tie in [1, 2, 1 + QUERY_WINDOW_BITS] {
+        let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("merkle_slots", 0)[1] = count(tie));
+        assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
+    }
+}
+
+/// Every sampled query is opened, or repeats an opened query at its position: with the last level's last position
+/// left out, its query repeats no other opened query, and not itself.
+#[test]
+fn a_sampled_query_cannot_go_unopened() {
+    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let levels = opened_levels(&child);
+    let level = levels.len() - 1;
+    let (positions, path_depth) = &levels[level];
+    let opened = distinct(positions);
+    let [.., before, last] = opened[..] else {
+        panic!("a level of one position");
+    };
+    // The siblings the path left out hints: those below where it parts from the path before it.
+    let hinted = ((last ^ before).ilog2() as usize).min(*path_depth);
+    let left = opened.len() - 1;
+    for itself in [false, true] {
+        let forgery = Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("merkle_distinct", level)[0] = count(left);
+            let slots = hints.stream_mut("merkle_slots");
+            let query = slots.pop().unwrap()[0];
+            let first = slots[slots.len() - left][0];
+            hints.stream_mut("merkle_leaf_rows").pop();
+            let siblings = hints.stream_mut("merkle_children");
+            siblings.truncate(siblings.len() - hinted);
+            hints.push("merkle_repeats", vec![query, if itself { query } else { first }]);
+        });
+        assert_forgery_rejected(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
+    }
+}
+
+/// A level's count of distinct positions is bounded where it is read, before anything loops on it or sizes a buffer
+/// by it: a count past `LIG_POS_CAP` fails there.
+#[test]
+fn a_distinct_count_past_its_cap_is_refused_at_once() {
+    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let bound = "assert log(counts[0]) < LIG_POS_CAP";
+    let line = GUEST_SOURCE
+        .lines()
+        .position(|line| line.trim() == bound)
+        .expect("the count's bound")
+        + 1;
+    let forgery = Box::new(|hints: &mut Hints| hints.entry_mut("merkle_distinct", 0)[0] = count(1 << 40));
+    let child = std::slice::from_ref(&child);
+    let refused = refusal(
+        aggregate_forged(forgery, child, vec![], vec![], &[]),
+        "a count past its cap",
+    );
+    assert!(
+        refused.contains(&format!("(line {line})")),
+        "refused at the count's bound: {refused}"
+    );
+}
+
+/// Two queries at one position open it once, either of them, and the other repeats that one: not another opened
+/// query, and the one that opened it repeats nothing.
+#[test]
+fn a_repeated_position_opens_once() {
+    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
+    let repeats = |(positions, _): &(Vec<u64>, usize)| distinct(positions).len() < positions.len();
+    // The first child sampling a position twice, with its opening.
+    let (child, levels) = (0..SMALL_LEAF_SIZE)
+        .flat_map(|lo| (lo + 1..=SMALL_LEAF_SIZE).map(move |hi| lo..hi))
+        .map(|range| prove(&[], &signers[range], &[]))
+        .map(|child| (opened_levels(&child), child))
+        .find_map(|(levels, child)| levels.iter().any(repeats).then_some((child, levels)))
+        .expect("a child sampling a position twice");
+    // The first level doing so, whose first repeat is the hints' first: of the first position it samples twice.
+    let level = levels.iter().position(repeats).unwrap();
+    let positions = &levels[level].0;
+    let twice = |at: &u64| positions.iter().filter(|&position| position == at).count() > 1;
+    let rank = distinct(positions).iter().position(twice).unwrap();
+    // The levels before it open as many positions as they sample, so this is where the level's opened queries start.
+    let start: usize = levels[..level].iter().map(|(positions, _)| positions.len()).sum();
+    let (opener, other) = (start + rank, start + usize::from(rank == 0));
+    let run = |forgery: Forgery| aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]);
+    // The repeat opens the position and the query that opened it repeats: the same opening.
+    let node = run(Box::new(move |hints: &mut Hints| {
+        let [repeat, opened] = hints.entry_mut("merkle_repeats", 0)[..] else {
+            panic!("a repeat names two queries");
+        };
+        assert_eq!(
+            hints.entry_mut("merkle_slots", opener)[0],
+            opened,
+            "the query that opened it"
+        );
+        hints.entry_mut("merkle_slots", opener)[0] = repeat;
+        *hints.entry_mut("merkle_repeats", 0) = vec![opened, repeat];
+    }))
+    .expect("either query opens the position");
+    assert!(node.1.verify(&node.0), "verifies");
+    let forgeries: [Forgery; 2] = [
+        Box::new(move |hints: &mut Hints| {
+            hints.entry_mut("merkle_repeats", 0)[1] = hints.entry_mut("merkle_slots", other)[0]
+        }),
+        Box::new(|hints: &mut Hints| hints.entry_mut("merkle_repeats", 0)[0] = hints.entry_mut("merkle_repeats", 0)[1]),
+    ];
+    for forgery in forgeries {
+        refusal(run(forgery), "a forged repeat");
     }
 }
 
@@ -505,8 +662,19 @@ fn aggregate_two_to_one() {
     unsorted.0.lean_xmss.reverse();
     assert_eq!(node_of(unsorted), Some(AggregateError::InvalidChild));
     let mut cut = left.clone();
-    cut.1.proof.stream.truncate(cut.1.proof.stream.len() / 2);
+    cut.1.proof.truncate(cut.1.proof.len() / 2);
     assert_eq!(node_of(cut), Some(AggregateError::InvalidChild));
+    let mut long = left.clone();
+    long.1.proof.push(0);
+    assert_eq!(node_of(long), Some(AggregateError::InvalidChild));
+    // A flipped byte of the closing sumcheck, then of the final Merkle opening: the replay walks it, the guest refuses.
+    for back in [1, 2 * 16 * verifier::RESIDUAL_MAX_LOG + 1] {
+        let mut forged = left.clone();
+        let at = forged.1.proof.len() - back;
+        forged.1.proof[at] ^= 1;
+        assert!(!forged.1.verify(&forged.0));
+        assert_eq!(node_of(forged), Some(AggregateError::ProvingFailed));
+    }
     let node = prove(&[left, right], &[], &[]);
     assert_eq!(node.0.lean_xmss.len(), SMALL_LEAF_SIZE + big);
 }
@@ -541,8 +709,8 @@ fn aggregate_with_a_da_payload() {
         ..expected.clone()
     };
     assert!(!received.verify(&unsorted));
-    let trailing = AggregateProof::from_bytes(&[&bytes[..], &[0]].concat());
-    assert!(trailing.is_none());
+    let trailing = AggregateProof::from_bytes(&[&bytes[..], &[0]].concat()).unwrap();
+    assert!(!trailing.verify(&expected));
 }
 
 /// A node publishes a root it holds, and with blobs only their matrix's.
@@ -683,9 +851,10 @@ fn level_residual_slow_is_the_factored_sum() {
     seed = hint_witness("seed")
     cs = HeapBuf(GEN ** 5)
     hint_witness(cs[0:5], "cs")
-    positions = HeapBuf(GEN ** 64)
+    positions = HeapBuf(GEN ** (Q_FOLD + 64))
     for xq in mul_range(1, batches_g ** RES_BATCH * rest_g):
         positions[xq] = seed * xq + xq
+        positions[GEN ** Q_FOLD * xq] = 0
     row_d = HeapBuf(GEN ** 5)
     scale = lam * lam * lam_n
     for t in unroll(0, 5):
@@ -721,6 +890,306 @@ fn level_residual_slow_is_the_factored_sum() {
         hints.push("cs", (0..5).map(|_| random()).collect());
         let execution = execute(&guest, &hints.0, [F128::ZERO, F128::ZERO]).unwrap();
         assert!(execution.unconstrained_reads.is_empty());
+    }
+}
+
+/// `level0_row` and `level0_rows`, at every count of zero lanes, give the native verifier's leaf digest and fold of
+/// the leaf, its zeros then the row (`verifier::whir`'s `fold_row` of the leaf reversed), and refuse a row word outside `K`.
+#[test]
+fn level0_rows_are_the_native_leaves() {
+    const FOLDS: usize = verifier::INITIAL_FOLDING_FACTOR;
+    let guest = guest_snippet(
+        &format!(
+            r#"    zeros = hint_witness("zeros")
+    coefs = HeapBuf(GEN ** {coefs})
+    hint_witness(coefs[0:{coefs}], "coefs")
+    want = StackBuf(6)
+    hint_witness(want[0:6], "want")
+    queries = HeapBuf(GEN ** (Q_FOLD + 3))
+    hint_witness(queries[0:3], "points")
+    h0, h1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_row(coefs, queries, {FOLDS}, z))
+    assert h0 == want[0]
+    assert h1 == want[1]
+    assert queries[GEN ** Q_FOLD] == want[2]
+    first = queries * GEN
+    second = queries * GEN ** 2
+    a0, a1, b0, b1 = match(log(zeros), range(0, ZERO_LANES_CAP), lambda z: level0_rows(coefs, first, second, {FOLDS}, z))
+    assert a0 == want[0]
+    assert a1 == want[1]
+    assert first[GEN ** Q_FOLD] == want[2]
+    assert b0 == want[3]
+    assert b1 == want[4]
+    assert second[GEN ** Q_FOLD] == want[5]
+    return
+"#,
+            coefs = 2 * FOLDS
+        ),
+        20,
+    );
+    let mut rng = StdRng::seed_from_u64(6);
+    for z in 0..(1 << FOLDS) / 2 {
+        // Each round's alpha, then its beta.
+        let coefs: Vec<F128> = (0..2 * FOLDS)
+            .map(|_| {
+                let (c0, c1) = rand::Rng::random(&mut rng);
+                F128::new(c0, c1)
+            })
+            .collect();
+        let fold = |leaf: &[u64], x: F128| {
+            let mut lanes: Vec<F128> = leaf.iter().rev().map(|&word| F128::new(word, 0)).collect();
+            for round in coefs.chunks(2) {
+                let affine = round[0] + round[1] * x;
+                lanes = lanes.chunks(2).map(|pair| pair[1] + affine * pair[0]).collect();
+            }
+            lanes[0]
+        };
+        let digest = |leaf: &[u64]| hash_to_scalars::<F128>(&hash_words(leaf.iter().copied()));
+        let mut leaf = || -> Vec<u64> {
+            let words = (z..1 << FOLDS).map(|_| rand::Rng::random(&mut rng));
+            std::iter::repeat_n(0, z).chain(words).collect()
+        };
+        let (leaf0, leaf1) = (leaf(), leaf());
+        let [x0, x1] = [(); 2].map(|()| F128::new(rand::Rng::random(&mut rng), 0));
+        let row = |leaf: &[u64]| -> Vec<F128> { leaf[z..].iter().map(|&word| F128::new(word, 0)).collect() };
+        let run = |forge: &dyn Fn(&mut Hints)| {
+            let mut hints = Hints::default();
+            hints.push("zeros", vec![count(z)]);
+            hints.push("points", vec![x0, x0, x1]);
+            hints.push("coefs", coefs.clone());
+            let (d0, d1) = (digest(&leaf0), digest(&leaf1));
+            hints.push(
+                "want",
+                vec![d0[0], d0[1], fold(&leaf0, x0), d1[0], d1[1], fold(&leaf1, x1)],
+            );
+            // `level0_row`'s row, then `level0_rows`' two.
+            for leaf in [&leaf0, &leaf0, &leaf1] {
+                hints.push("merkle_leaf_rows", row(leaf));
+            }
+            forge(&mut hints);
+            execute(&guest, &hints.0, [F128::ZERO, F128::ZERO])
+        };
+        assert!(run(&|_| ()).is_ok(), "{z} zero lanes");
+        // The first hinted word of the single row, the last of the pair's second.
+        for (entry, word) in [(0, 0), (2, (1 << FOLDS) - z - 1)] {
+            let Err(err) = run(&|hints| hints.entry_mut("merkle_leaf_rows", entry)[word] += F128::new(0, 1)) else {
+                panic!("a row word outside K passed, {z} zero lanes");
+            };
+            assert!(err.to_string().contains("K-valued"), "rejected elsewhere: {err}");
+        }
+    }
+}
+
+/// `walk_link` takes two paths in increasing order, tied where they part, and nothing else, at every walked depth.
+/// Each path is walked into a cap of its own, so only the tie compares them: no honest proof shows it, since its
+/// paths meet in one cap.
+#[test]
+fn walk_link_ties_consecutive_paths() {
+    // A position: its path bits, then its cap leaf.
+    type Position = (usize, usize);
+    // A path: its position, its leaf's digest, its siblings from the leaf up.
+    type Path = (Position, Hash, Vec<Hash>);
+    const BITS: usize = QUERY_WINDOW_BITS;
+    const CAP: usize = 1;
+    const LEVELS: usize = 2;
+    let mut rng = StdRng::seed_from_u64(7);
+    for depth in (1..=4).map(|windows| windows * BITS) {
+        let windows = depth / BITS + 1;
+        let guest = guest_snippet(
+            &format!(
+                r#"    tabs = exponent_tables() * GEN ** WIN_TAB_AT
+    wins = HeapBuf(GEN ** {both})
+    hint_witness(wins[0:{both}], "wins")
+    ties = StackBuf(2)
+    hint_witness(ties, "ties")
+    caps = HeapBuf(GEN ** 64)
+    hint_witness(caps[0:64], "caps")
+    flags = HeapBuf(GEN ** 32)
+    none = StackBuf(1)
+    none[0] = 0
+    walk_a = walk_run({depth})
+    hint_witness(walk_a[0:2], "leaves")
+    run_a = addr(walk_a)
+    walk_path(walk_a, run_a, wins, none[0], ties[0], tabs, caps, flags, {depth})
+    walk_b = walk_run({depth})
+    hint_witness(walk_b[0:2], "leaves")
+    run_b = addr(walk_b)
+    walk_path(walk_b, run_b, wins * GEN ** {windows}, run_a, ties[1], tabs, caps * GEN ** 32, flags * GEN ** 16, {depth})
+    return
+"#,
+                both = 2 * windows
+            ),
+            20,
+        );
+        // The node of a path at a level.
+        let node = |(position, leaf, siblings): &Path, level: usize| {
+            let below = siblings[..level].iter().enumerate();
+            below.fold(*leaf, |node, (at, sibling)| match position.0 >> at & 1 {
+                0 => hash_pair(&node, sibling),
+                _ => hash_pair(sibling, &node),
+            })
+        };
+        // A path at `position` in a tree of its own.
+        let path = |rng: &mut StdRng, position: Position| -> Path {
+            let siblings = (0..depth).map(|_| rand::Rng::random(rng)).collect();
+            (position, rand::Rng::random(rng), siblings)
+        };
+        // Walks `a`, then `b` tied at `tie`, each into a cap of its own, with `tops` at the leaves they reach.
+        let run_into = |a: &Path, b: &Path, tie: usize, tops: [Hash; 2]| {
+            let wins = |(path, leaf): Position| {
+                let mask = (1 << BITS) - 1;
+                (0..depth / BITS).map(move |i| path >> (BITS * i) & mask).chain([leaf])
+            };
+            let mut hints = Hints::default();
+            hints.push("wins", wins(a.0).chain(wins(b.0)).map(count).collect());
+            hints.push("ties", vec![count(0), count(tie)]);
+            let mut caps = vec![F128::ZERO; 64];
+            for (half, (path, top)) in [a, b].into_iter().zip(&tops).enumerate() {
+                let at = 32 * half + 2 * path.0.1;
+                caps[at..at + 2].copy_from_slice(&hash_to_scalars::<F128>(top));
+            }
+            hints.push("caps", caps);
+            for (_, leaf, siblings) in [a, b] {
+                hints.push("leaves", hash_to_scalars::<F128>(leaf).to_vec());
+                for sibling in siblings {
+                    hints.push("merkle_children", hash_to_scalars::<F128>(sibling).to_vec());
+                }
+            }
+            execute(&guest, &hints.0, [F128::ZERO, F128::ZERO])
+        };
+        // Each cap leaf is its path's top node.
+        let run = |a: &Path, b: &Path, tie: usize| run_into(a, b, tie, [node(a, depth), node(b, depth)]);
+        let accepts = |a: &Path, b: &Path, tie: usize| {
+            let execution = run(a, b, tie).expect("a tie where the paths part");
+            assert!(execution.unconstrained_reads.is_empty());
+        };
+        for parting in 0..depth {
+            // Two paths of one tree, parting at `parting`: each one's node there is the other's sibling.
+            let low = |rng: &mut StdRng| rand::Rng::random_range(rng, 0..1usize << parting);
+            let high = rand::Rng::random_range(&mut rng, 0..1usize << (depth - 1 - parting)) << (parting + 1);
+            let (below, above) = (low(&mut rng), low(&mut rng));
+            let mut a = path(&mut rng, (high | below, 5));
+            let mut b = path(&mut rng, (high | 1 << parting | above, 5));
+            a.2[parting] = node(&b, parting);
+            b.2[parting] = node(&a, parting);
+            b.2[parting + 1..].clone_from_slice(&a.2[parting + 1..]);
+            accepts(&a, &b, LEVELS + parting);
+            // Any other tie, the first position's among them, and the other order.
+            for tie in (0..LEVELS + depth).filter(|&tie| tie != LEVELS + parting) {
+                assert!(run(&a, &b, tie).is_err(), "parting at {parting}, tied at {tie}");
+            }
+            assert!(run(&b, &a, LEVELS + parting).is_err(), "out of order at {parting}");
+            // Above where they part the two positions are one: the next bit, the next window, the cap leaf.
+            for bit in [parting + 1, BITS * (parting / BITS + 1)] {
+                let mut far = b.clone();
+                far.0.0 ^= 1 << bit;
+                let refused = bit >= depth || run(&a, &far, LEVELS + parting).is_err();
+                assert!(refused, "bit {bit} apart, parting at {parting}");
+            }
+            let mut far = b.clone();
+            far.0.1 += 1;
+            let refused = run(&a, &far, LEVELS + parting).is_err();
+            assert!(refused, "a cap leaf apart, parting at {parting}");
+            // The second path's siblings are tied to the first: where they part to its node, which hashes its siblings
+            // below, as its sibling there is to the second's node, and above to its siblings.
+            for level in 0..depth {
+                let mut forged = a.clone();
+                forged.2[level][0] ^= 1;
+                let refused = run(&forged, &b, LEVELS + parting).is_err();
+                assert!(refused, "a sibling forged at {level}, parting at {parting}");
+            }
+        }
+        // Two cap leaves, in order; then out of order, one position twice, and a tie below the cap across two cap
+        // leaves.
+        let mut at = |position| path(&mut rng, position);
+        let (left, right) = (at((5, 4)), at((3, 5)));
+        accepts(&left, &right, CAP);
+        assert!(run(&right, &left, CAP).is_err(), "two cap leaves out of order");
+        // A path that reaches a cap leaf first hashes to it, in both of its cells.
+        for (path, byte) in [(0, 0), (0, 31), (1, 0), (1, 31)] {
+            let mut tops = [node(&left, depth), node(&right, depth)];
+            tops[path][byte] ^= 1;
+            assert!(
+                run_into(&left, &right, CAP, tops).is_err(),
+                "another cap leaf for path {path}"
+            );
+        }
+        for tie in 0..LEVELS + depth {
+            assert!(run(&left, &left, tie).is_err(), "a position twice, tied at {tie}");
+        }
+        assert!(run(&at((4, 4)), &at((5, 5)), LEVELS).is_err(), "two cap leaves' paths");
+    }
+}
+
+/// `open_query` and `level_repeats` take the level's queries and no others, and give a query the fold of the query that
+/// opened its position: with two of four queries opened, the two repeats must be the other two, each of an opened query
+/// at its own position. The buffer has room for every level's queries, as the guest's does, so a query past the level's
+/// is a cell of the next level's, which nothing wrote yet. The folds are stored last, so a query left out takes any.
+#[test]
+fn level_repeats_take_opened_queries() {
+    let guest = guest_snippet(
+        r#"    queries = HeapBuf(GEN ** (Q_FOLD + LIG_POS_CAP))
+    hint_witness(queries[0:4], "positions")
+    last = StackBuf(1)
+    hint_witness(last, "last")
+    for opened in unroll(0, 2):
+        query, tie = open_query(queries, last[0])
+        query[GEN ** Q_FOLD] = 7 + opened
+    level_repeats(queries, GEN ** 2, GEN ** 3)
+    want = StackBuf(2)
+    hint_witness(want, "want")
+    queries[GEN ** (Q_FOLD + 2)] = want[0]
+    queries[GEN ** (Q_FOLD + 3)] = want[1]
+    return
+"#,
+        20,
+    );
+    // The positions, the opened queries, each repeat with the query it names, and the openers the repeats' folds are.
+    let run = |positions: [u64; 4], opened: [usize; 2], repeats: [(usize, usize); 2], want: [usize; 2]| {
+        let mut hints = Hints::default();
+        hints.push("positions", positions.map(|x| F128::new(x, 0)).to_vec());
+        hints.push("last", vec![count(3)]);
+        for query in opened {
+            hints.push("merkle_slots", vec![count(query), count(0)]);
+        }
+        for (repeat, opened) in repeats {
+            hints.push("merkle_repeats", vec![count(repeat), count(opened)]);
+        }
+        hints.push("want", want.map(|opener| F128::new(7 ^ opener as u64, 0)).to_vec());
+        execute(&guest, &hints.0, [F128::ZERO, F128::ZERO])
+    };
+    for (positions, repeats, want) in [
+        ([5, 6, 5, 6], [(2, 0), (3, 1)], [0, 1]),
+        ([5, 6, 6, 5], [(3, 0), (2, 1)], [1, 0]),
+        ([5, 6, 6, 6], [(2, 1), (3, 1)], [1, 1]),
+    ] {
+        let execution = run(positions, [0, 1], repeats, want).expect("repeats of opened queries");
+        assert!(execution.unconstrained_reads.is_empty());
+    }
+    let refused = [
+        ("another position", [5, 6, 5, 6], [0, 1], [(2, 1), (3, 1)]),
+        ("itself", [5, 6, 5, 6], [0, 1], [(2, 2), (3, 1)]),
+        ("a repeat", [5, 6, 6, 6], [0, 1], [(2, 1), (3, 2)]),
+        ("an opened query", [5, 5, 5, 5], [0, 1], [(1, 0), (2, 0)]),
+        ("one query twice", [5, 6, 5, 6], [0, 1], [(2, 0), (2, 0)]),
+        ("past the queries", [5, 6, 5, 6], [0, 1], [(2, 0), (4, 1)]),
+        ("a query past them", [5, 6, 5, 6], [0, 1], [(2, 0), (3, 5)]),
+        ("an opening past them", [5, 6, 5, 5], [0, 4], [(2, 0), (3, 0)]),
+    ];
+    for (what, positions, opened, repeats) in refused {
+        let all = (0..2).all(|a| (0..2).all(|b| run(positions, opened, repeats, [a, b]).is_err()));
+        assert!(all, "{what}");
+    }
+}
+
+/// A node takes a child proved at any rate: the guest dispatches each opening level on the child's rate.
+#[test]
+fn a_child_at_every_rate_aggregates() {
+    StableProver::init();
+    let signers = get_signers::<StableProver>(SMALL_LEAF_SIZE);
+    for rate in verifier::MIN_LOG_INV_RATE..=verifier::MAX_LOG_INV_RATE {
+        let leaf = super::aggregate::<StableProver>(&[], signers.clone(), vec![], None, OutputClaims::All, rate);
+        let (claims, proof, _) = leaf.expect("a leaf");
+        prove(&[(claims, proof)], &[], &[]);
     }
 }
 

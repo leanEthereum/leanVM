@@ -1,15 +1,16 @@
 /-
   LeanVM.Guest.B1.Opening.Witness
 
-  `opening_queries`' witness read off its frames: each query's position, row and siblings below
-  the cap, as functions of the valuations (the witness convention, `B1/Main/Frames.lean`).
+  `opening_queries`' witness read off its frames: each opened position, its row and its siblings
+  below the cap, as functions of the valuations (the witness convention, `B1/Main/Frames.lean`).
 -/
 
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesRow
+public import LeanVM.Guest.B1.Opening.Level0
+public import LeanVM.Guest.B1.Opening.Nodes
 public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 
@@ -19,23 +20,28 @@ public import LeanVM.Guest.B1.Opening.QueriesLoops
 The witness convention: a witness is a function of the function's own valuation and the frame map
 `V`, reading words only (no hash, no verifier function, no choice).
 
-**A query's witness** (`QW`, `Interface.lean`): its position, its row and its siblings below the
-cap.
+**An opened position's witness** (`QW`, `Interface.lean`): its position, its row and its siblings
+below the cap.
 
-* `winPosOf rd bp D cd`: the position whose windows `g^v` the run at `bp` holds (`memRead`, the
-  memory's word, `0` where it has none; `gLog7`, the exponent of a small power of `g`), bit `l`
-  read from the window holding it (`qwAt`);
-* `oqSibsOf pd ch σ`: the siblings below the cap, read off the hinted cells `ch ..` of a frame;
-* `oqQueryW s cd rd bp b emit σ`: the query hinted at `b`, its window pointer `bp` (`oqRow` its
-  row), its siblings off its inline path's hinted cells;
-* `oqIterOf s cd rd σ`: a loop iteration's queries (two at level 0, one deeper), from its frame;
-* `oqsOf s cd odd loop N rd σ V`: the function's queries, from its frame `σ` (the odd first query
-  at level 0) and the frames `V loop (g^j :: oqLoopArgs s σ) []` of its `N` iterations.
+* `recPos rd query`: the position a record holds, the bit pattern of its first cell;
+* `oqSibsOf pd A σ`: the siblings below the cap, read off the hinted cells of the walk whose
+  run's address is at `A` in a frame;
+* `oqQueryW s rd σ`: a deeper iteration's position, its record at cell `16`, its row hinted from
+  `oqB0`, its siblings off its walk's cells; `oqQuery1W`: a level-0 position, its row `l0Row` off
+  the frame of its row's call (`level0_row`, `level0_rows`, the arm `gLog7 zeros`);
+* `oqIterOf s rows rd V σ`: a loop iteration's positions (two at level 0, one deeper), from its
+  frame;
+* `oqFirstW s row rd V σ`: `opening_first`'s position, from its frame;
+* `oqsOf s odd row rows first loop N rd σ V`: the function's opened positions in opening order,
+  from its frame `σ`: the odd first position's off `first`'s frame, then the frames
+  `V loop (g^j :: oqLoopArgs s σ) []` of its `N` iterations;
+* `toOpening rd cap cd depth w`: a position's opening, the cap's siblings read off the cap's
+  cells.
 
-Under a call relation `C ≤ Rel` that unfolds at `V`
-(`UnfoldsV`), a valuation `σ` holding the body of a deployed specialization, its positions and
-window pointers naming positions (`QueryPosOk`), gives `MeaningOpeningQueriesW` at
-`oqsOf … σ V`.
+Under a call relation `C ≤ Rel` that unfolds at `V` (`UnfoldsVP`), a valuation `σ` holding the body
+of a deployed specialization, its records naming positions (`QueryRecsOk`) and its split tables in
+memory, gives `MeaningOpeningQueries` at `oqsOf … σ V`, for the iterations and the odd count its
+hinted arguments name.
 -/
 
 namespace LeanVM.Guest.B1
@@ -45,78 +51,114 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-! ## Reading words -/
+/-! ## An opened position's witness -/
 
-/-- The memory's word at `p·g^off` (`0` where it has none). -/
-def memRead (rd : Reader) (p : E) (off : ℕ) : E := (rd (p.limb 0 * Parameters.addressOfIndex
-    off)).getD 0
+/-- A deeper iteration's position, from its frame `σ`: the position its record (cell `16`) holds,
+its row hinted from `oqB0`, its siblings off its walk's hinted cells. -/
+def oqQueryW (s : Oq) (rd : Reader) (σ : Val) : QW :=
+  (recPos rd (σ (.n 16)), oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ)
 
-/-- The `n` words of the run at `p`. -/
-def readN (rd : Reader) (p : E) (n : ℕ) : List E := (List.range n).map (memRead rd p)
+/-- A level-0 position: the position its record `query` holds, its row `row` (its callee's), its
+siblings off the cells of its walk, the run's address at `A`, in its frame `σ`. -/
+def oqQuery1W (s : Oq) (rd : Reader) (query : E) (row : List K) (A : ℕ) (σ : Val) : QW :=
+  (recPos rd query, row, oqSibsOf s.pd A σ)
 
-/-- The digest of two cells. -/
-def digestOfCells (a b : E) : Digest256 := digestFromHalves (a, b)
+/-- The frame of a level-0 iteration's rows: the call of `rows`' arm `log zeros` on the challenges
+and the pair's records. -/
+def oqRowsFrame (rows : List FnId) (V : FrameMap) (σ : Val) : Val :=
+  V (rows.getD (gLog7 (σ (.n oqZeros))) 1) [σ (.n oqCoefs), σ (.n 17), σ (.n 24)]
+    [σ (.n 26), σ (.n 27), σ (.n 28), σ (.n 29)]
 
-/-- The exponent `n < 128` of `x = g^n` (`0` for any other word). -/
-def gLog7 (x : E) : ℕ := ((List.range 128).find? fun n ↦ decide (gen ^ n = x)).getD 0
-
-/-- The window of a position of depth `d`, cap depth `cd`, holding its bit `l` (`qwWin`). -/
-def qwAt (d cd l : ℕ) : ℕ :=
-  if l < d - cd then l / 6 else if l = d - cd then qwNp d cd else qwNp d cd + 1
-
-/-- The position whose windows `g^v` the run at `bp` holds: bit `l` from the window holding it. -/
-def winPosOf (rd : Reader) (bp : E) (d cd : ℕ) : ℕ :=
-  bitsVal (fun l ↦ (gLog7 (memRead rd bp (qwAt d cd l))).testBit (l - (qwWin d cd (qwAt d cd l)).1)) d
-
-/-! ## A query's witness -/
-
-/-- The siblings below the cap, read off the hinted cells `ch ..` (`walk_path`, inline): level `l`'s
-at `ch + 2l`, `ch + 2l + 1`. -/
-def oqSibsOf (pd ch : ℕ) (σ : Val) : List Digest256 :=
-  (List.range pd).map fun l ↦ digestOfCells (σ (.n (ch + 2 * l))) (σ (.n (ch + 2 * l + 1)))
-
-/-- The query hinted at `b` (window pointer `bp`) of a level of cap depth `cd`, from its frame `σ`:
-its position off its windows, its row, its siblings off its path's hinted cells. -/
-def oqQueryW (s : Oq) (cd : ℕ) (rd : Reader) (bp : E) (b : ℕ) (emit : Bool) (σ : Val) : QW :=
-  (winPosOf rd bp (s.pd + cd) cd, oqRow s b σ, oqSibsOf s.pd (oqCh s b emit) σ)
-
-/-- A loop iteration's queries, from its frame: two at level 0 (`base = 1`), one deeper. -/
-def oqIterOf (s : Oq) (cd : ℕ) (rd : Reader) (σ : Val) : List QW :=
+/-- A loop iteration's positions, from its frame: two at level 0 (`base = 1`), their rows in their
+call's frame, one deeper. -/
+def oqIterOf (s : Oq) (rows : List FnId) (rd : Reader) (V : FrameMap) (σ : Val) : List QW :=
   if s.base = 1 then
-    [oqQueryW s cd rd (σ (.n 14)) 15 true σ, oqQueryW s cd rd (σ (.n (oqE1 s + 1))) (oqE1 s + 2) false σ]
-  else [oqQueryW s cd rd (σ (.n 13)) 14 true σ]
+    [oqQuery1W s rd (σ (.n 17)) (l0Row (gLog7 (σ (.n oqZeros))) 3 (oqRowsFrame rows V σ)) oqAa σ,
+      oqQuery1W s rd (σ (.n 24))
+        (l0Row (gLog7 (σ (.n oqZeros))) (l0B1 (gLog7 (σ (.n oqZeros)))) (oqRowsFrame rows V σ))
+        (oqAb s) σ]
+  else [oqQueryW s rd σ]
+
+/-- `opening_first`'s position, from its frame `σ`: its row in the frame of the call of `row`'s
+arm `log zeros` on the challenges and its record. -/
+def oqFirstW (s : Oq) (row : List FnId) (rd : Reader) (V : FrameMap) (σ : Val) : QW :=
+  oqQuery1W s rd (σ (.n 13))
+    (l0Row (gLog7 (σ (.n oqFZeros))) 2
+      (V (row.getD (gLog7 (σ (.n oqFZeros))) 1) [σ (.n oqFCoefs), σ (.n 13)]
+        [σ (.n 15), σ (.n 16)])) oqAf σ
+
+/-- `opening_first`'s arguments in the function's frame (`oqMainA`'s call). -/
+def oqFirstArgs (σ : Val) : List E :=
+  [σ (.n oqMCap), σ (.n oqMFlags), σ (.n oqMCoefs), σ (.n oqMQueries), σ (.n 14), σ (.n oqMTabs),
+    σ (.n oqMNLast), σ (.n oqMZeros)]
 
 /-- The loop's arguments after its counter (`oqMainT`'s call). -/
 def oqLoopArgs (s : Oq) (σ : Val) : List E :=
-  [σ (.n oqMN), σ (.n (if s.base = 1 then oqMK s - 2 else oqMPos)),
-    σ (.n (if s.base = 1 then oqMK s - 1 else oqMQp)), σ (.n oqMCap), σ (.n oqMFlags), σ (.n oqMCoefs),
-    σ (.n oqMHs), σ (.n 11), σ (.n oqMLamInv)]
+  [σ (.n oqMN), σ (.n (oqMLoopLinks s)), σ (.n oqMQueries), σ (.n oqMNLast), σ (.n oqMZeros),
+    σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap), σ (.n oqMFlags)]
 
-/-- **The queries of `opening_queries`** of a level of cap depth `cd`, from its frame `σ` (the odd
-first query at level 0 when `odd = 1`) and its `N` iterations' frames. -/
-def oqsOf (s : Oq) (cd odd : ℕ) (loop : FnId) (N : ℕ) (rd : Reader) (σ : Val) (V : FrameMap) :
-    List QW :=
-  (if odd = 1 then [oqQueryW s cd rd (σ (.n 16)) 17 true σ] else []) ++
-    (List.range N).flatMap fun j ↦ oqIterOf s cd rd (V loop (gen ^ j :: oqLoopArgs s σ) [])
+/-- **The opened positions of `opening_queries`**, in opening order, from its frame `σ`: the odd
+first position's off `first`'s frame (level 0, `odd = 1`), then its `N` iterations', the level-0
+rows in the frames of the calls of `row` and `rows`. -/
+def oqsOf (s : Oq) (odd : ℕ) (row rows : List FnId) (first loop : FnId) (N : ℕ) (rd : Reader)
+    (σ : Val) (V : FrameMap) : List QW :=
+  (if odd = 1 then [oqFirstW s row rd V (V first (oqFirstArgs σ) [])] else []) ++
+    (List.range N).flatMap fun j ↦
+      oqIterOf s rows rd V (V loop (gen ^ j :: oqLoopArgs s σ) [])
 
-/-- **`opening_queries` is sound with its queries named**, in the program `P`, at the specialization
-`name` (loop helper `loop`, shape `sh`) at a cap depth `1 ≤ cd ≤ 8`: under a call relation
-`C ≤ Rel` unfolding at `V`, a valuation `σ` holding its body on `args` returning `rets`, `N`
-iterations (`args[7] = g^N`), the odd first query `args[8] = g^odd`, `odd ≤ base`, and the positions
-and window pointers naming positions of depth `pd + cd`, its meaning holds with the queries
-`oqsOf sh.oq cd odd loop N rd σ V`. -/
-def opening_queries_sound_w_SpecP (P : Program) (name loop : FnId) (sh : OqShape) : Prop :=
-  ∀ (cd : ℕ), 1 ≤ cd → cd ≤ 8 → ∀ (rd : Reader) (C : CallRel) (V : FrameMap),
-    UnfoldsVP P rd C V → CallRel.Le C (P.Rel rd) →
-    ∀ (fm : Fn) (σ : Val) (args rets : List E) (N odd : ℕ), P.find? name = some fm →
-      fm.params.map σ = args → Stmt.HoldsList C rd σ fm.body False (fun rs ↦ rs = rets) →
-      args.getD 7 0 = gen ^ N → N < ordG → args.getD 8 0 = gen ^ odd → odd ≤ sh.base →
-      QueryPosOk rd (args.getD 5 0) (args.getD 6 0) (oqCount odd sh.base N) (sh.pd + cd) cd →
-      MeaningOpeningQueriesW sh cd rd (oqsOf sh.oq cd odd loop N rd σ V) args rets
+/-- **`opening_queries` is sound with its opened positions named**, in the program `P`, at the
+specialization `name` (loop helper `loop`, first position's function `first`, shape `sh`, the
+level-0 rows' functions `row` and `rows`) at a cap depth `2 ≤ cd ≤ 8` and a level of `n ≥ 1`
+queries: on a memory image of at most `2^32` words, under a call relation `C ≤ Rel` unfolding at
+`V`, a valuation `σ` holding its body on `args` returning `rets`, with `n_last = g^(n - 1)`, the
+records naming positions of depth `pd + cd` and the split tables at `tabs`, its meaning holds for
+some iterations `N` and odd count `odd`, with the positions
+`oqsOf sh.oq odd row rows first loop N rd σ V`. -/
+def opening_queries_sound_SpecP (P : Program) (row rows : List FnId) (name loop first : FnId)
+    (sh : OqShape) : Prop :=
+  ∀ (cd n : ℕ), 2 ≤ cd → cd ≤ 8 → 1 ≤ n → n < 2 ^ 32 → ∀ {κ : ℕ}, κ ≤ 32 →
+    ∀ (L : MemoryImage κ) (C : CallRel) (V : FrameMap),
+    UnfoldsVP P L.read C V → CallRel.Le C (P.Rel L.read) →
+    ∀ (fm : Fn) (σ : Val) (args rets : List E), P.find? name = some fm →
+      fm.params.map σ = args → Stmt.HoldsList C L.read σ fm.body False (fun rs ↦ rs = rets) →
+      args.getD 7 0 = gen ^ (n - 1) → QueryRecsOk L.read (args.getD 3 0) n (sh.pd + cd) cd →
+      SplitTabs L.read (args.getD 4 0) →
+      ∃ N odd, MeaningOpeningQueries sh cd n N odd L.read
+        (oqsOf sh.oq odd row rows first loop N L.read σ V) args rets
 
-/-- Every deployed specialization of `opening_queries` is sound with its queries named. -/
-def opening_queries_all_sound_w_SpecP (P : Program) : Prop :=
-  ∀ p ∈ openingQueriesLoops, opening_queries_sound_w_SpecP P p.1 p.2.1 p.2.2
+/-- Every deployed specialization of `opening_queries` is sound with its opened positions
+named. -/
+def opening_queries_all_sound_SpecP (P : Program) : Prop :=
+  ∀ p ∈ openingQueriesLoops,
+    opening_queries_sound_SpecP P level0RowFns level0RowsFns p.1 p.2.1 p.2.2.1 p.2.2.2
 
 end
 end LeanVM.Guest.B1
+
+namespace LeanVM.Guest.B1.Whir
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-! ## The openings -/
+
+/-- The sibling of the cap's node `2^(D - j) + p / 2^j` (the ancestor `j` levels up of the cap's
+leaf `p`). -/
+def capSib (D p j : ℕ) : ℕ :=
+  if p / 2 ^ j % 2 = 0 then 2 ^ (D - j) + p / 2 ^ j + 1 else 2 ^ (D - j) + p / 2 ^ j - 1
+
+/-- **The cap's siblings** of its leaf `p` (of `2^D`), from the cap's cells at `cap` (node `v`'s
+cells `2v`, `2v + 1`). -/
+def capSibsOf (rd : Reader) (cap : E) (D p : ℕ) : List Digest256 :=
+  (List.range D).map fun j ↦
+    digestOfCells (memRead rd cap (2 * capSib D p j)) (memRead rd cap (2 * capSib D p j + 1))
+
+/-- An opened position's opening: its position, its row, its siblings below the cap, then the
+cap's. -/
+def toOpening (rd : Reader) (cap : E) (cd depth : ℕ) (w : QW) : Opening :=
+  ⟨w.1, w.2.1, w.2.2 ++ capSibsOf rd cap cd (w.1 / 2 ^ (depth - cd))⟩
+
+end
+end LeanVM.Guest.B1.Whir

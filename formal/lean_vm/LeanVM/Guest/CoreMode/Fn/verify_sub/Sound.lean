@@ -37,7 +37,7 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
         σ (V.n v) = Protocol.Verifier.gen ^ E v) ∧
       (∀ x y c, (x, y, c) ∈ CoreMode.vsLes → E x ≤ E y + c) ∧
       ∃ gK, (∀ x ∈ CoreMode.vsCurs, ∃ gX ≤ gK, σ (V.n x) = σ (.n (val% «verify_sub» "stream")) * Protocol.Verifier.gen ^ gX) ∧
-        gK + 207 ≤ 8192 := by
+        gK + 208 ≤ 8192 := by
   obtain ⟨hs, lm, sl, d, n, gG, gT, gK, hsL, hs31, hτ9, hτ24, hrd, hsl20, hsl30, e278, e276, hd20, hd34, e253,
     hτn, hnd, e579, e567, e578, e595, hGT, hTK, hroom⟩ := vs_valsI hr hI ht
   -- the dims' words, read at `dims_g`'s cells by the top-level loads
@@ -126,7 +126,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   | .lt a b, h => by
     simp only [CoreMode.vsExp, Bool.and_eq_true, beq_iff_eq] at h
     obtain ⟨hn, h⟩ := h
-    have hf' : f = fn_idx% «verify_sub» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_sub» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
@@ -177,7 +177,7 @@ theorem vsExp_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   | .sub c q, h => by
     simp only [CoreMode.vsExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, rfl⟩, hcx⟩, hco⟩ := h
-    have hf' : f = fn_idx% «verify_sub» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_sub» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_sub» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vs)
     obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht

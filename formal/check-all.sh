@@ -245,8 +245,8 @@ lean_da() {
 }
 
 # Every lean_vm executable, in one build; those the checks run without the build's other outputs (`exes`).
-EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run test-runs)
-RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify wire-diff leanvm-prove leanvm-execute guest-run)
+EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run test-runs)
+RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
 
 # The projects' targets (`fast_fields`' through the statement's) and lean_vm's executables in one build from
 # lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
@@ -321,8 +321,7 @@ lean_vm_runs() {
 }
 # A private import stops a rebuild, as `tools/deps.py` assumes (`notes/per-function-cone.md`).
 
-# Against this repository's Rust: the Lean and Rust verifiers, and the Lean and Rust wire encodings, agree on the
-# fixtures and their mutations.
+# Against this repository's Rust: the Lean and Rust verifiers agree on the fixtures and their mutations.
 leanvm() {
   vectors
   regen
@@ -343,9 +342,6 @@ vectors() {
   bg "leanvm: EthLib's vectors, the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
-  # Every fixture's wire proof (`proof.wire`, `Proof::to_bytes`) and the Rust test's vector, and their
-  # mutations: the same verdicts and decoded proofs, and the round trip through `Proof.toBytes`.
-  bg "leanvm: the proof's wire encoding, Lean against Rust (wire-diff)" wire_diff
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff
 }
 guest_diff() {
@@ -366,12 +362,6 @@ fuzz_verifier() {
   await fixtures
   await exes
   (cd lean_vm && python3 -I scripts/fuzz-verifier.py tests/fixtures/verifier --jobs "$par")
-}
-wire_diff() {
-  cargo build --release --manifest-path lean_vm/scripts/wire-diff/Cargo.toml
-  await fixtures
-  await exes
-  (cd lean_vm && python3 -I scripts/wire-diff.py tests/fixtures/verifier --jobs "$par")
 }
 prover_diff() {
   local pd

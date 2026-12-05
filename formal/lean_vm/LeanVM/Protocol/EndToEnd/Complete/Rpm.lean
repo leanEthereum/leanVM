@@ -54,7 +54,7 @@ private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {
         (publicInputDigest input)) π) = some false) :
     1 ≤ powPot 27 fuel ℓ := by
   obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
-  have hrun := runI_leanVmProgram hadm' hρ (m3Honest_stackOf hw' hs')
+  have hrun := runI_leanVmProgram hadm' hρ (m3Honest_stackOf hw' hs') (zeroPastBlocks_stackOf w)
   generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun hA
   exact Rom.one_le_powPot_of_look hfuel hfuel0 (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
@@ -77,7 +77,7 @@ open LeanVM.Protocol.Compile.Rom (missK)
 /-- The honest prover then the verifier on a choice, with the two calls; no proof is the empty
 proof. -/
 def proveThenVerify (c : CompletenessChoice) : OracleComp KeccakCalls Bool :=
-  (·.getD ⟨[], []⟩) <$> proverWithHash c.program c.input c.execution c.ρ (2 ^ 35) >>=
+  (·.getD []) <$> proverWithHash c.program c.input c.execution c.ρ (2 ^ 35) >>=
     verifierWithHash callKeccak256 callKeccakF1600 c.program c.input
 
 /-- On a valid choice within the cap, the honest prover is the specification's at the execution's
@@ -97,7 +97,7 @@ private theorem proveThenVerify_valid {c : CompletenessChoice}
 /-- On every choice, the honest prover then the verifier: the verifier on the empty proof, or the
 specification's honest prover at a child's witness then the verifier. -/
 private theorem proveThenVerify_cases (c : CompletenessChoice) :
-    proveThenVerify c = verifierWithHash callKeccak256 callKeccakF1600 c.program c.input ⟨[], []⟩ ∨
+    proveThenVerify c = verifierWithHash callKeccak256 callKeccakF1600 c.program c.input [] ∨
       ∃ w s, Guest.Child.ChildFor c.program c.input c.execution c.ρ w s ∧ proveThenVerify c =
         Rom.honestComp (leanVmSeed (bytecodeWords c.program) (publicInputDigest c.input))
           (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))

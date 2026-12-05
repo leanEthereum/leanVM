@@ -63,7 +63,7 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Col
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)}, s.Admissible prog → validRate ρ →
-    M3Holds (inst prog s) input q → ∀ (P : Phases), P.Honest prog s q →
+    M3Holds (inst prog s) input q → ZeroPastBlocks prog s q → ∀ (P : Phases), P.Honest prog s q →
     ∀ (chal : List Ev → E),
       runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
           (honestStrategy prog s ρ q P) chal = some true ∧
@@ -436,11 +436,11 @@ example : ¬ Moves G64 True (fun _ ↦ True) (fun _ ↦ False) (VerifierProgram.
   fun h ↦ h.2.1
 
 /-- A commitment is not allowed where commitments are excluded. -/
-example : ¬ MovesOK (fun _ ↦ False) False (VerifierProgram.readCommitment 1 1) := fun h ↦ h.1
+example : ¬ MovesOK (fun _ ↦ False) False (VerifierProgram.readCommitment 1 1 1) := fun h ↦ h.1
 
 /-- The stack's root is a commitment: `commitStack` is not commitment-free on an admissible
 stack. -/
-example : ¬ MovesOK (fun _ ↦ False) False (commitStack 28 1) := by
+example : ¬ MovesOK (fun _ ↦ False) False (commitStack 28 1 64) := by
   intro h
   obtain ⟨level, rest, hd⟩ : ∃ level rest, Whir.ladder 28 1 = some (level :: rest) := by
     cases hd : Whir.ladder 28 1 with

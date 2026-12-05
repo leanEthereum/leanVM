@@ -18,6 +18,8 @@ namespace LeanVM.Guest.B1.Whir
 
 theorem bodySizes_all : ∀ m < 11, ∀ ri < 4, BodySizes (osCfgR m ri) := by decide +kernel
 
+theorem endWord_all : ∀ m < 11, ∀ ri < 4, EndWord (osCfgR m ri) := by decide +kernel
+
 end
 end LeanVM.Guest.B1.Whir
 

@@ -917,7 +917,7 @@ mod tests {
             let planned = prove_products(pick(&built), ps0);
             let reference = prove_products(pick(&reference), ps1);
             assert_eq!((planned.point, planned.values), (reference.point, reference.values));
-            let [a, b] = proofs.map(|ps| ps.into_proof().stream);
+            let [a, b] = proofs.map(|ps| ps.into_proof());
             assert_eq!(a, b);
         }
     }

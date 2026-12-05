@@ -67,7 +67,7 @@ theorem seed_chain (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {seed :
 
 /-- The state the verifier starts from on the proof `π`, at the seed. -/
 def startState (π : Proof) (seed : KeccakState) : VerifierProgramState :=
-  ⟨⟨seed, [], none⟩, π.stream, π.openings, []⟩
+  ⟨⟨seed, [], none⟩, π, [], {}⟩
 
 /-- **The first `k` entries answer the extractor's queries**: the seed, and every permutation
 input of the cut verifier's replay. -/
@@ -77,25 +77,22 @@ def Avail (bc : List K) (pd : Digest256) (π : Proof) (ℓ : Log) (k : ℕ) (see
       lookF (ℓ.take k) x = lookF ℓ x
 
 /-- **The final proof of work after the log `ℓ'`**: on `ℓ'`'s answers, the seed, the cut
-verifier's replay and the nonce's absorption return; the permutation input that follows, the final
-level's query depth, the positions its first sample names and the phase they open. -/
-def grindData (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) :
-    Option (KeccakState × ℕ × ℕ × List Opening) :=
+verifier's replay and the nonce's absorption return; the permutation input that follows, and the
+echo of its challenge the proof holds after the nonce. -/
+def grindData (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) : Option (KeccakState × E) :=
   ((leanVmSeed bc pd).run (lookH ℓ') (lookF ℓ')).bind fun seed ↦
   (replayU (lookF ℓ') (leanVmProgramCut bc pd) (startState π seed)).bind fun r ↦
-  (Whir.ladder r.1.2.1.1.stackLog r.1.2.1.2).bind fun config ↦
-  match r.2.openings, r.2.stream, r.2.sponge.ground with
-  | phase :: _, n :: _, none =>
-    (absorb (m := Option) (lookF ℓ') r.2.sponge n dsPowNonce).map fun sp1 ↦
-      (duplexInput sp1, finalDepth r.1.2.1.1.stackLog 0 config,
-        min (128 / finalDepth r.1.2.1.1.stackLog 0 config) (finalCount config), phase)
-  | _, _, _ => none
+  match takeScalar r.2.proof, r.2.sponge.ground with
+  | some (n, rest), none =>
+    (takeScalar rest).bind fun e ↦
+      (absorb (m := Option) (lookF ℓ') r.2.sponge n dsPowNonce).map fun sp1 ↦
+        (duplexInput sp1, e.1)
+  | _, _ => none
 
 /-- **The answer `u` at the input `t` hits the final proof of work after the log `ℓ'`**: `t` is
 the final proof of work's permutation input after `ℓ'`, and `u` hits it. -/
 def FinalHit (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log) (t u : KeccakState) : Prop :=
-  ∃ d n phase, grindData bc pd π ℓ' = some (t, d, n, phase) ∧
-    GrindHit Whir.queryGrindingBits d n phase u
+  ∃ echo, grindData bc pd π ℓ' = some (t, echo) ∧ GrindHit Whir.queryGrindingBits echo u
 
 /-- **Available, or a fresh hit**: without failure, on an accepted proof, the first `k` entries
 answer the extractor's queries, or a permutation entry `j ≥ k` answers a hit of the final proof
@@ -110,11 +107,11 @@ theorem avail_or_hit (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {π :
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify hv
   obtain ⟨d, hxg⟩ := xrun_leanVmProgramG hx
   obtain ⟨s₁, h₁, -, hrep, -, hend⟩ :=
-    replayU_cut (F' := lookF ℓ) hxg (by rfl) fun _ _ ↦ rfl
+    replayU_cut (F' := lookF ℓ) hxg ⟨rfl, fun _ h ↦ by simp at h⟩ fun _ _ ↦ rfl
   refine ⟨seed, hseed, ?_⟩
   obtain ⟨i₀, hout₀, hseedk⟩ := seed_chain hf hseed
   obtain ⟨i', hi', hout', hchain⟩ := replay_chain hf _ (startState π seed) hrep hout₀
-  obtain ⟨config, hconfig, n, xs, sp1, sp2, phase, rest, hst, hg, hsp1, hsp2, hop, hhit⟩ := hend
+  obtain ⟨n, rest, sp1, sp2, echo, rest', hst, hg, hsp1, hsp2, hecho, hhit⟩ := hend
   obtain ⟨i₁, hi₁, hout₁, habs⟩ := absorb_chain hf hout' hsp1
   obtain ⟨j, hj, hfirst, hout⟩ := duplex_chain hf hout₁ hsp2
   by_cases hav : Avail bc pd π ℓ k seed
@@ -133,7 +130,7 @@ theorem avail_or_hit (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {π :
     have := hseedk j hne
     omega
   have hrepj : replayU (lookF (ℓ.take j)) (leanVmProgramCut bc pd) (startState π seed) =
-      some ((true, d), s₁) := by
+      some ((true, d), { s₁ with read := (startState π seed).read }) := by
     rw [replayU_congr _ _ fun x hx ↦ ?_]
     · exact hrep
     · obtain ⟨jx, h1, h2, hfx⟩ := hchain x hx
@@ -150,9 +147,8 @@ theorem avail_or_hit (hf : ¬ Fail σs ℓ) {bc : List K} {pd : Digest256} {π :
     simp only [Sum.inr.injEq, Prod.mk.injEq] at this
     exact this.2
   rw [hv'] at hej
-  refine ⟨j, hkj, hjl, duplexInput sp1, sp2.state, hej, _, _, phase, ?_, hhit⟩
-  simp only [grindData, hseedj, Option.bind_some, hrepj, hconfig, hop, hst, hg, habsj,
-    Option.map_some]
+  refine ⟨j, hkj, hjl, duplexInput sp1, sp2.state, hej, echo, ?_, hhit⟩
+  simp only [grindData, hseedj, Option.bind_some, hrepj, hst, hg, hecho, habsj, Option.map_some]
 
 /-- The seed on a log's answers is the seed on any longer log's. -/
 theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : KeccakState}
@@ -164,21 +160,20 @@ theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : Kecc
 
 /-- **The final proof of work's data persists on a longer log.** -/
 theorem grindData_append {bc : List K} {pd : Digest256} {π : Proof} {ℓ' : Log}
-    {D : KeccakState × ℕ × ℕ × List Opening} (h : grindData bc pd π ℓ' = some D) (ℓ'' : Log) :
+    {D : KeccakState × E} (h : grindData bc pd π ℓ' = some D) (ℓ'' : Log) :
     grindData bc pd π (ℓ' ++ ℓ'') = some D := by
   unfold grindData at h ⊢
   obtain ⟨seed, hseed, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨r, hr, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨config, hconfig, h⟩ := Option.bind_eq_some_iff.mp h
   have hF : ∀ x v, lookF ℓ' x = some v → lookF (ℓ' ++ ℓ'') x = some v :=
     fun x v hx ↦ lookF_append_of_some hx ℓ''
-  rw [seed_run_append hseed ℓ'', Option.bind_some, replayU_mono hr hF, Option.bind_some, hconfig,
-    Option.bind_some]
+  rw [seed_run_append hseed ℓ'', Option.bind_some, replayU_mono hr hF, Option.bind_some]
   revert h
   split
   · intro h
+    obtain ⟨e, he, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp h
-    rw [absorb_mono hsp1 hF, Option.map_some]
+    rw [he, Option.bind_some, absorb_mono hsp1 hF, Option.map_some]
   · intro h
     simp at h
 
@@ -195,9 +190,8 @@ section
 
 Where the extractor cannot read an accepted proof's challenges off the adversary's queries, a
 fresh permutation answer of the verifier hit the final proof of work (`avail_or_hit`). It passes
-`17` bits of proof of work and its challenge names the final phase's first positions; at every
-admissible shape those are at least `110` bits (`finalBits_all`), so a uniform answer hits with
-probability at most `2^-127` (`sum_finalHit_div_le`).
+`17` bits of proof of work and its challenge is the scalar the proof repeats after the nonce, so
+a uniform answer hits with probability at most `2^-145`, hence `2^-127` (`sum_finalHit_div_le`).
 
 The final proof of work's input is a function of the log (`grindData`) that persists as the log
 grows (`grindData_append`), so a fresh query can hit it only once: the potential `Φ`, the hit
@@ -219,74 +213,7 @@ open scoped ENNReal
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## The positions' bits -/
-
-theorem firstPositions_succ (d n : ℕ) (c : E) :
-    firstPositions d (n + 1) c = firstPositions d n c ++ [(eToNat c >>> (n * d)) % 2 ^ d] := by
-  simp [firstPositions, List.range_succ]
-
-/-- The first `n` positions at `depth` bits fix the challenge's low `n · depth` bits. -/
-theorem mod_of_firstPositions {d : ℕ} : ∀ {n : ℕ} {c c' : E},
-    firstPositions d n c = firstPositions d n c' → eToNat c % 2 ^ (n * d) = eToNat c' % 2 ^ (n * d)
-  | 0, _, _, _ => by simp [Nat.mod_one]
-  | n + 1, c, c', h => by
-    rw [firstPositions_succ, firstPositions_succ] at h
-    obtain ⟨h1, h2⟩ := List.append_inj' h rfl
-    have ih := mod_of_firstPositions h1
-    simp only [List.cons.injEq, and_true, Nat.shiftRight_eq_div_pow] at h2
-    rw [Nat.succ_mul, pow_add, Nat.mod_mul, Nat.mod_mul, ih, h2]
-
-theorem eToNat_lt (c : E) : eToNat c < 2 ^ 128 := by
-  have h0 : kToNat (c.limb 0) < 2 ^ 64 := UInt64.toNat_lt (K.lane (c.limb 0))
-  have h1 : kToNat (c.limb 1) < 2 ^ 64 := UInt64.toNat_lt (K.lane (c.limb 1))
-  unfold eToNat
-  generalize kToNat (c.limb 0) = a at h0
-  generalize kToNat (c.limb 1) = b at h1
-  have : (2 : ℕ) ^ 128 = 2 ^ 64 * 2 ^ 64 := by norm_num
-  rw [this]
-  nlinarith
-
-theorem eToNat_injective : Function.Injective eToNat := by
-  intro c c' h
-  have hl : ∀ x : E, ∀ i : Fin 2, kToNat (x.limb i) < 2 ^ 64 := fun x i ↦
-    UInt64.toNat_lt (K.lane (x.limb i))
-  unfold eToNat at h
-  have h0 : kToNat (c.limb 0) = kToNat (c'.limb 0) := by
-    have := congrArg (· % 2 ^ 64) h
-    simp only [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (hl _ _)] at this
-    exact this
-  have h1 : kToNat (c.limb 1) = kToNat (c'.limb 1) := by
-    have := congrArg (· / 2 ^ 64) h
-    simp only [Nat.add_mul_div_left _ _ (Nat.two_pow_pos 64), Nat.div_eq_of_lt (hl _ _),
-      zero_add] at this
-    exact this
-  have hk : ∀ a b : K, kToNat a = kToNat b → a = b := fun a b hab ↦ by
-    have hlane : K.lane a = K.lane b := UInt64.toNat_inj.mp hab
-    have ha : a = K.ofLane (K.lane a) := rfl
-    have hb : b = K.ofLane (K.lane b) := rfl
-    rw [ha, hb, hlane]
-  rw [← ofLimbs_limb c, ← ofLimbs_limb c', hk _ _ h0, hk _ _ h1]
-
-/-- **At most `2^(128 − n·d)` challenges name given first positions.** -/
-theorem card_firstPositions_le (d n : ℕ) (hnd : n * d ≤ 128) (T : List ℕ) :
-    (Finset.univ.filter fun c : E ↦ firstPositions d n c = T).card ≤ 2 ^ (128 - n * d) := by
-  classical
-  have hmap : ∀ c ∈ Finset.univ.filter (fun c : E ↦ firstPositions d n c = T),
-      eToNat c / 2 ^ (n * d) ∈ Finset.range (2 ^ (128 - n * d)) := by
-    intro c _
-    rw [Finset.mem_range, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add,
-      Nat.sub_add_cancel hnd]
-    exact eToNat_lt c
-  have hinj : Set.InjOn (fun c ↦ eToNat c / 2 ^ (n * d))
-      (Finset.univ.filter (fun c : E ↦ firstPositions d n c = T) : Set E) := by
-    intro c hc c' hc' h
-    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at hc hc'
-    have hm := mod_of_firstPositions (hc.trans hc'.symm)
-    apply eToNat_injective
-    rw [← Nat.div_add_mod (eToNat c) (2 ^ (n * d)), ← Nat.div_add_mod (eToNat c') (2 ^ (n * d))]
-    simp only at h
-    rw [h, hm]
-  exact (Finset.card_le_card_of_injOn _ hmap hinj).trans (Finset.card_range _).le
+/-! ## The echo's bits -/
 
 theorem sum_ind_eq_card {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePred p] :
     ∑ u, ind (p u) = ((Finset.univ.filter p).card : ℝ≥0∞) := by
@@ -294,99 +221,48 @@ theorem sum_ind_eq_card {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePre
   refine Finset.sum_congr rfl fun u _ ↦ ?_
   by_cases h : p u <;> simp [ind, h]
 
-/-- **A uniform challenge names given first positions with probability at most `2^-(n·d)`.** -/
-theorem sum_firstPositions_div_le (d n : ℕ) (hnd : n * d ≤ 128) (T : List ℕ) :
-    (∑ c : E, ind (firstPositions d n c = T)) / Fintype.card E ≤ 2⁻¹ ^ (n * d) := by
+/-- A uniform challenge is a given scalar with probability `2^-128`. -/
+theorem sum_ind_eq_div_le (echo : E) :
+    (∑ c : E, ind (c = echo)) / Fintype.card E ≤ 2⁻¹ ^ 128 := by
   classical
-  rw [sum_ind_eq_card, LeanVM.Protocol.card_E]
-  have hc := card_firstPositions_le d n hnd T
-  calc ((Finset.univ.filter fun c : E ↦ firstPositions d n c = T).card : ℝ≥0∞) /
-        ((2 ^ 128 : ℕ) : ℝ≥0∞)
-      ≤ ((2 ^ (128 - n * d) : ℕ) : ℝ≥0∞) / ((2 ^ 128 : ℕ) : ℝ≥0∞) := by
-        gcongr
-    _ = 2⁻¹ ^ (n * d) := by
-        have h128 : (2 : ℝ≥0∞) ^ 128 = 2 ^ (128 - n * d) * 2 ^ (n * d) := by
-          rw [← pow_add, Nat.sub_add_cancel hnd]
-        rw [Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat, h128, ENNReal.div_eq_inv_mul,
-          ENNReal.mul_inv (by simp) (by simp), mul_comm (2 ^ (128 - n * d))⁻¹, mul_assoc,
-          ENNReal.inv_mul_cancel (by simp) (by simp), mul_one, ENNReal.inv_pow]
+  rw [sum_ind_eq_card, LeanVM.Protocol.card_E, Finset.filter_eq', ite_eq_left (Finset.mem_univ _),
+    Finset.card_singleton, Nat.cast_one, Nat.cast_pow, Nat.cast_ofNat, one_div, ENNReal.inv_pow]
 
 theorem ind_and (p q : Prop) : ind (p ∧ q) = ind p * ind q := by
   by_cases hp : p <;> by_cases hq : q <;> simp [ind, hp, hq]
 
-/-- **A uniform answer hits a proof of work** of `bits` bits and `n` positions at `d` bits with
-probability at most `2^-min(bits, 64) · 2^-(n·d)`. -/
-theorem sum_grindHit_div_le (bits d n : ℕ) (hnd : n * d ≤ 128) (phase : List Opening) :
-    (∑ u : KeccakState, ind (GrindHit bits d n phase u)) / Fintype.card KeccakState ≤
-      2⁻¹ ^ min bits 64 * 2⁻¹ ^ (n * d) := by
-  have h := sum_powOk_mul_challengeOf_div_le bits
-    fun c ↦ ind (firstPositions d n c = (phase.map Opening.leafIndex).take n)
+/-- **A uniform answer hits a proof of work** of `bits` bits whose challenge the proof repeats
+with probability at most `2^-min(bits, 64) · 2^-128`. -/
+theorem sum_grindHit_div_le (bits : ℕ) (echo : E) :
+    (∑ u : KeccakState, ind (GrindHit bits echo u)) / Fintype.card KeccakState ≤
+      2⁻¹ ^ min bits 64 * 2⁻¹ ^ 128 := by
+  have h := sum_powOk_mul_challengeOf_div_le bits fun c ↦ ind (c = echo)
   simp only [GrindHit, ind_and]
-  exact h.trans (by gcongr; exact sum_firstPositions_div_le d n hnd _)
-
-/-! ## The deployed shapes -/
-
-/-- The final level's position bits of a shape's ladder are at least `110`. -/
-def finalBitsOK (μ R : ℕ) : Bool :=
-  match Whir.ladder μ R with
-  | some config =>
-    decide (110 ≤ min (128 / finalDepth μ 0 config) (finalCount config) * finalDepth μ 0 config)
-  | none => true
-
-/-- **Every shape passes.** -/
-theorem finalBits_all : ∀ μ < 31, ∀ R < 5, finalBitsOK μ R = true := by
-  decide +kernel
-
-theorem admissible_of_ladder {μ R : ℕ} {config : List Whir.Level}
-    (h : Whir.ladder μ R = some config) : Whir.Admissible μ R := by
-  by_contra hn
-  simp [Whir.ladder, hn] at h
-
-/-- **The final proof of work's data has `110` to `128` position bits.** -/
-theorem grindData_bits {bc : List K} {pd : Digest256} {π : Proof} {ℓ' : Log} {t : KeccakState}
-    {d n : ℕ} {phase : List Opening} (h : grindData bc pd π ℓ' = some (t, d, n, phase)) :
-    110 ≤ n * d ∧ n * d ≤ 128 := by
-  unfold grindData at h
-  obtain ⟨seed, -, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨r, -, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨config, hconfig, h⟩ := Option.bind_eq_some_iff.mp h
-  split at h
-  · obtain ⟨sp1, -, he⟩ := Option.map_eq_some_iff.mp h
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨-, rfl, rfl, -⟩ := he
-    have hadm := admissible_of_ladder hconfig
-    have hok := finalBits_all r.1.2.1.1.stackLog
-      (by have := hadm.2.1; unfold Whir.maxLogStack at this; omega) r.1.2.1.2
-      (by have := hadm.2.2.2; omega)
-    simp only [finalBitsOK, hconfig, decide_eq_true_eq] at hok
-    refine ⟨hok, ?_⟩
-    exact (Nat.mul_le_mul_right _ (min_le_left _ _)).trans (Nat.div_mul_le_self _ _)
-  · simp at h
+  exact h.trans (by gcongr; exact sum_ind_eq_div_le echo)
 
 /-- **A uniform answer hits the final proof of work after a log with probability at most
 `2^-127`.** -/
 theorem sum_finalHit_div_le (bc : List K) (pd : Digest256) (π : Proof) (ℓ' : Log)
     (t : KeccakState) :
     (∑ u : KeccakState, ind (FinalHit bc pd π ℓ' t u)) / Fintype.card KeccakState ≤ 2⁻¹ ^ 127 := by
-  rcases hD : grindData bc pd π ℓ' with _ | ⟨t', d, n, phase⟩
+  rcases hD : grindData bc pd π ℓ' with _ | ⟨t', echo⟩
   · refine (avg_le_of_le fun u ↦ ?_).trans zero_le
     refine (ind_of_not ?_).le
-    rintro ⟨d, n, phase, h, -⟩
+    rintro ⟨echo, h, -⟩
     rw [hD] at h
     cases h
-  · obtain ⟨h110, h128⟩ := grindData_bits hD
-    have hle : ∀ u, ind (FinalHit bc pd π ℓ' t u) ≤
-        ind (GrindHit Whir.queryGrindingBits d n phase u) := fun u ↦ ind_mono fun ⟨d', n', p', h, hg⟩ ↦ by
+  · have hle : ∀ u, ind (FinalHit bc pd π ℓ' t u) ≤
+        ind (GrindHit Whir.queryGrindingBits echo u) := fun u ↦ ind_mono fun ⟨e', h, hg⟩ ↦ by
       rw [hD] at h
       simp only [Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨-, rfl, rfl, rfl⟩ := h
+      obtain ⟨-, rfl⟩ := h
       exact hg
     calc (∑ u, ind (FinalHit bc pd π ℓ' t u)) / Fintype.card KeccakState
-        ≤ (∑ u, ind (GrindHit Whir.queryGrindingBits d n phase u)) / Fintype.card KeccakState := by
+        ≤ (∑ u, ind (GrindHit Whir.queryGrindingBits echo u)) / Fintype.card KeccakState := by
           gcongr with u
           exact hle u
-      _ ≤ 2⁻¹ ^ min Whir.queryGrindingBits 64 * 2⁻¹ ^ (n * d) := sum_grindHit_div_le _ _ _ h128 _
-      _ = 2⁻¹ ^ (17 + n * d) := by
+      _ ≤ 2⁻¹ ^ min Whir.queryGrindingBits 64 * 2⁻¹ ^ 128 := sum_grindHit_div_le _ _
+      _ = 2⁻¹ ^ (17 + 128) := by
           rw [show min Whir.queryGrindingBits 64 = 17 by decide, pow_add]
       _ ≤ 2⁻¹ ^ 127 := pow_le_pow_of_le_one zero_le (ENNReal.inv_le_one.2 one_le_two) (by omega)
 
@@ -494,7 +370,7 @@ theorem prEvent_logged2_hit_le {α : Type} (A : OracleComp KeccakCalls α)
           · exact h
           · simp only [Sum.inr.injEq, Prod.mk.injEq] at he
             obtain ⟨rfl, rfl⟩ := he
-            obtain ⟨d, n, phase, hD, -⟩ := hh
+            obtain ⟨echo, hD, -⟩ := hh
             exact absurd ⟨_, hD, rfl⟩ hg
         · gcongr
           exact ind_mono pending_of_append
@@ -539,11 +415,11 @@ theorem commits_length_le_of_costs {α : Type} {height : ℕ} :
       simp only [commits]
       omega
     · simp at ha
-  | .commit ht w k, n, _, e :: es, _, hc, ha => by
+  | .commit ht w r k, n, _, e :: es, _, hc, ha => by
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at ha
     split at ha
-    · have := commits_length_le_of_costs hc.2.2 ha
-      have h2 := hc.2.1
+    · have := commits_length_le_of_costs hc.2.2.2 ha
+      have h2 := hc.2.2.1
       simp only [commits, List.length_cons]
       omega
     · simp at ha
@@ -731,7 +607,8 @@ noncomputable def extractAS (D : NearDecoder) (prog : LeanIsaProgram) (input : P
   if hμ : laneBits ≤ r.1.2.1.1.stackLog then
     if 2 ^ (r.1.2.1.1.stackLog - laneBits) ≤ (codesOf r.1.2.1.1.stackLog r.1.2.1.2 0).n then
       (descendTrace D (codesOf r.1.2.1.1.stackLog r.1.2.1.2)
-        (r.2.roots.map fun x ↦ (x.2.1, x.2.2, Extraction.committedWordC H keys x.1 x.2.1 x.2.2))
+        (r.2.roots.map fun x ↦
+          (x.2.1, x.2.2.1, Extraction.committedWordC H keys x.1 x.2.1 x.2.2.1))
         r.1.2.2 0).bind fun T ↦
       if hm : T.1 = laneBits then
         Extraction.candidateExecution prog input r.1.2.1.1 (tupleStack hμ (hm ▸ T.2)).values
@@ -783,9 +660,11 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
   obtain ⟨hseedk, hink⟩ := hav seed hseed
   rw [← hℓ₀] at hseedk hink
   obtain ⟨d, hxg⟩ := xrun_leanVmProgramG hx
-  obtain ⟨s₁, h₁, -, hrep, hcomm, -⟩ := replayU_cut (F' := lookF ℓ₀) hxg (by rfl) hink
+  obtain ⟨s₁, h₁, -, hrep, hroot, -⟩ :=
+    replayU_cut (F' := lookF ℓ₀) hxg ⟨rfl, fun _ h ↦ by simp at h⟩ hink
+  have hcomm := hroot.commits_eq
   have hrep' : replayU (lookF ℓ₀) (leanVmProgramCut (bytecodeWords prog) (publicInputDigest input))
-      (startState π seed) = some ((true, d), s₁) := hrep
+      (startState π seed) = some ((true, d), { s₁ with read := {} }) := hrep
   -- The good run's data.
   obtain ⟨l, hl, hafter, -⟩ := xrun_after _ _ _ _ _ hxg
   rw [List.nil_append] at hl
@@ -808,19 +687,20 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
   have hcs : commits (extractedHistory (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π) =
-      s₁.roots.map fun x ↦ (x.2.1, x.2.2, Extraction.committedWordC (lookH ℓ₀) keys x.1 x.2.1 x.2.2) := by
+      s₁.roots.map fun x ↦
+        (x.2.1, x.2.2.1, Extraction.committedWordC (lookH ℓ₀) keys x.1 x.2.1 x.2.2.1) := by
     rw [hcomm]
     refine List.map_congr_left fun x hx ↦ ?_
     have hr : ∀ y, Sum.inl (y, x.1) ∉ ℓ.drop ℓ₀.length := fun y hy ↦
       hroots ⟨x.1, by rw [hRR]; exact List.mem_map_of_mem hx, y, hy⟩
     rw [Extraction.MerkleProofs.committedWordC_eq hinj hkeys, hℓ₀,
-      committedWord_eq hf hr x.2.1 x.2.2]
+      committedWord_eq hf hr x.2.1 x.2.2.1]
   rw [hcs] at hT
   -- The descent.
   have hwadm' : Whir.Admissible (μs prog s0) d.1.2 := by rw [μs, ← hlay]; exact hwadm
   have hT' : traceGood (codesOf (μs prog s0) d.1.2) 0 (lvl0Pred (μs prog s0) (badOf prog input s0))
       d.2 (s₁.roots.map fun x ↦
-        (x.2.1, x.2.2, Extraction.committedWordC (lookH ℓ₀) keys x.1 x.2.1 x.2.2)) := hT
+        (x.2.1, x.2.2.1, Extraction.committedWordC (lookH ℓ₀) keys x.1 x.2.1 x.2.2.1)) := hT
   obtain ⟨m, T, hdesc, hm, hμ, hnb⟩ := descend_good hwadm' D _ d.2 _ hT'
   have hM : M3Holds (leanIsaInstance prog s0) input (toI prog s0 (tupleStack hμ (hm ▸ T))) :=
     not_not.mp hnb

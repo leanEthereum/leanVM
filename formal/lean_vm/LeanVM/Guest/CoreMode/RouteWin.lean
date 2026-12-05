@@ -156,7 +156,7 @@ theorem honB_long {j : ℕ} {fn : Fn} {cs ss : List ℕ} (hc : BWins (cellsB j) 
 
 /-- **`faOkB` of a function with no `frameAddr`.** -/
 theorem faOkB_of_noFA {j : ℕ} {Cf : CFun} (h : noFA Cf.fn.body = true) : faOkB j Cf = true := by
-  simp [faOkB, faNeedK, h]
+  simp [faOkB, faNeedK, faTail, h]
 
 end
 

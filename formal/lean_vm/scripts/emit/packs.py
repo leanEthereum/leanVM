@@ -34,7 +34,9 @@ import genfiles  # noqa: E402
 
 LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 GUEST = os.path.join(LEAN_VM, 'LeanVM', 'Guest')
-MAX_FN = 6000
+# A longer function is checked by windows, which take no function whose cuts hand on obligations
+# (`Emit.emitOkK2CLS_of_winsRCS`): the longest such, the level-0 `opening_queries` loop of the deepest path, is below.
+MAX_FN = 6500
 # From this many instructions, a function's `emit_ok` lifts the heartbeat limit (`set_option maxHeartbeats 0 in`):
 # the elaborator's check of its statement against the proof term passes 200000 heartbeats on the largest
 # `open_stacked` instances (4600 instructions and more), though the kernel does the checking.

@@ -5,7 +5,7 @@ public import LeanVM.Ram.End.ExtractorSize
 import LeanVM.Ram.Price.Extractor.LinkAsmTotal
 import LeanVM.Ram.Price.Extractor.LinkPartsInst
 import LeanVM.Facts.LayoutBound
-import LeanVM.Protocol.Extraction.AS.Announced
+import all LeanVM.Protocol.Extraction.AS.Announced
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 
 /-!
@@ -21,7 +21,7 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
 
 * the announced stack is at most `2^30`: `readAnnouncedSizes` admits no more
   (`announcedStackLog_le`), on any proof;
-* where the verifier accepts, it read the announced sizes off the stream's head, so the proof
+* where the verifier accepts, it read the announced sizes off the proof's first scalars, so the proof
   announces a layout `buildLayout` gives, of a stack of at least `2^16` (`built_of_accepts`), whose
   bytecode, of `2^logSize` rows, is below the stack (`logBytecode_lt_stackLog`);
 * where the extraction succeeds, its execution's memory is below the announced stack
@@ -38,9 +38,9 @@ open Common OracleComp
 
 /-! ## The announced stack -/
 
-/-- A stack a stream announces is at most `2^30`. -/
-theorem stackLog_le_of_announced {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ}
-    (h : announcedLayoutAndRate bc stream = some x) : x.1.stackLog ≤ 30 := by
+/-- A stack a proof announces is at most `2^30`. -/
+theorem stackLog_le_of_announced {bc : List K} {proof : Proof} {x : Verifier.Layout × ℕ}
+    (h : announcedLayoutAndRate bc proof = some x) : x.1.stackLog ≤ 30 := by
   unfold announcedLayoutAndRate at h
   rw [runPure_readSizes] at h
   unfold readSizesPure at h
@@ -54,21 +54,22 @@ theorem stackLog_le_of_announced {bc : List K} {stream : List E} {x : Verifier.L
 public theorem announcedStackLog_le (prog : LeanIsaProgram) (π : Proof) :
     CostMachine.announcedStackLog prog π ≤ 30 := by
   unfold CostMachine.announcedStackLog
-  cases h : announcedLayoutAndRate (bytecodeWords prog) π.stream with
+  cases h : announcedLayoutAndRate (bytecodeWords prog) π with
   | none => exact Nat.zero_le _
   | some x => exact stackLog_le_of_announced h
 
-/-- The stream announces the layout its first sizes give. -/
-theorem announced_eq {bc : List K} {stream : List E} {x : Verifier.Layout × ℕ}
-    (hn : 2 + tables.length ≤ stream.length)
-    (hx : sizesOf bc (stream.take (2 + tables.length)) = some x) :
-    announcedLayoutAndRate bc stream = some x := by
-  obtain ⟨r, hr, e⟩ := Option.map_eq_some_iff.1
-    (Extraction.AS.readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, stream, [], []⟩ rfl hn)
+/-- A proof announces the layout its first scalars give. -/
+theorem announced_eq {bc : List K} {proof : Proof} {xs : List E} {x : Verifier.Layout × ℕ}
+    (hs : Extraction.AS.takeScalars (2 + tables.length) proof = some xs)
+    (hx : sizesOf bc xs = some x) : announcedLayoutAndRate bc proof = some x := by
+  have h := Extraction.AS.readPure_of_ground (2 + tables.length)
+    ⟨⟨default, [], none⟩, proof, [], {}⟩ rfl
+  rw [hs] at h
+  obtain ⟨r, hr, e⟩ := Option.map_eq_some_iff.1 h
   unfold announcedLayoutAndRate
   rw [runPure_readSizes]
   unfold readSizesPure
-  rw [hr, Option.bind_some, show r.1 = stream.take (2 + tables.length) from e, hx]
+  rw [hr, Option.bind_some, show r.1 = xs from e, hx]
   rfl
 
 section Run
@@ -76,13 +77,13 @@ section Run
 variable {m : Type → Type} [Monad m] [LawfulMonad m] [MonadAttach m] [ExactMonadAttach m]
   (π : KeccakState → m KeccakState)
 
-/-- A run of `n` reads then `f` reads the stream's first `n` scalars. -/
+/-- A run of `n` reads then `f` reads the proof's first `n` scalars. -/
 theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramState)
     (f : List E → VerifierProgram β) {b : β} {s' : VerifierProgramState},
     some (b, s') ∈ support (Compile.run π ((VerifierProgram.readScalars n).bind f) s) →
-    n ≤ s.stream.length ∧
-      ∃ s₁, some (b, s') ∈ support (Compile.run π (f (s.stream.take n)) s₁)
-  | 0, s, _, _, _, h => ⟨Nat.zero_le _, s, h⟩
+    ∃ xs, Extraction.AS.takeScalars n s.proof = some xs ∧
+      ∃ s₁, some (b, s') ∈ support (Compile.run π (f xs) s₁)
+  | 0, s, _, _, _, h => ⟨[], rfl, s, h⟩
   | n + 1, s, f, _, _, h => by
     have e : (VerifierProgram.readScalars (n + 1)).bind f = .read fun x ↦
         (VerifierProgram.readScalars n).bind fun xs ↦ f (x :: xs) := by
@@ -91,30 +92,31 @@ theorem run_readScalars_bind {β : Type} : ∀ (n : ℕ) (s : VerifierProgramSta
       rfl
     rw [e, Compile.run] at h
     split at h
-    · next x xs hst _ =>
+    · next x rest hst _ =>
       rw [mem_support_bind_iff] at h
       obtain ⟨_, -, h⟩ := h
-      obtain ⟨hn, s₁, h⟩ := run_readScalars_bind n _ _ h
-      rw [hst]
-      exact ⟨by simp only [List.length_cons] at hn ⊢; omega, s₁, h⟩
+      obtain ⟨xs, hxs, s₁, h⟩ := run_readScalars_bind n _ _ h
+      refine ⟨x :: xs, ?_, s₁, h⟩
+      rw [Extraction.AS.takeScalars, hst, Option.bind_some]
+      exact congrArg (Option.map (x :: ·)) hxs
     · rw [mem_support_pure_iff] at h
       cases h
 
-/-- A run past `readAnnouncedSizes` read sizes `sizesOf` admits off the stream's head. -/
+/-- A run past `readAnnouncedSizes` read sizes `sizesOf` admits off the proof's first scalars. -/
 theorem sizes_of_run {bc : List K} {β : Type} {k : Verifier.Layout × ℕ → VerifierProgram β}
     {s : VerifierProgramState} {b : β} {s' : VerifierProgramState}
     (h : some (b, s') ∈ support (Compile.run π ((readAnnouncedSizes bc).bind k) s)) :
-    2 + tables.length ≤ s.stream.length ∧
-      ∃ x, sizesOf bc (s.stream.take (2 + tables.length)) = some x := by
+    ∃ xs x, Extraction.AS.takeScalars (2 + tables.length) s.proof = some xs ∧
+      sizesOf bc xs = some x := by
   rw [readAnnouncedSizes_eq, VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at h
-  obtain ⟨hn, s₁, h⟩ := run_readScalars_bind π _ _ _ h
-  refine ⟨hn, ?_⟩
-  cases hx : sizesOf bc (s.stream.take (2 + tables.length)) with
-  | some x => exact ⟨x, rfl⟩
+  obtain ⟨xs, hxs, s₁, h⟩ := run_readScalars_bind π _ _ _ h
+  refine ⟨xs, ?_⟩
+  cases hx : sizesOf bc xs with
+  | some x => exact ⟨x, hxs, rfl⟩
   | none =>
     simp only [hx] at h
-    rw [show (liftOption (none : Option (Verifier.Layout × ℕ))).bind k = .fail from rfl,
-      Compile.run, mem_support_pure_iff] at h
+    rw [show (Verifier.liftOption (none : Option (Verifier.Layout × ℕ))).bind k =
+        VerifierProgram.fail from rfl, Compile.run, mem_support_pure_iff] at h
     cases h
 
 end Run
@@ -140,11 +142,11 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
   split at h
   · unfold verifyExecution at hr
     simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at hr
-    obtain ⟨hn, x, hx⟩ := sizes_of_run queryPermutation hr
+    obtain ⟨xs, x, hxs, hx⟩ := sizes_of_run queryPermutation hr
     refine ⟨layoutLite x.1, _, _, lite_of_built (sizesOf_spec hx).layout, ?_,
       (sizesOf_spec hx).stack_ge⟩
     unfold CostMachine.announcedStackLog
-    rw [announced_eq hn hx]
+    rw [announced_eq hxs hx]
     rfl
   · rw [mem_support_pure_iff] at h
     cases h
@@ -153,7 +155,7 @@ theorem built_of_accepts {prog : LeanIsaProgram} {input : PublicInput} {π : Pro
 theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ} {L : LayoutLite}
     (h : buildLayoutLite (bytecodeWords prog) lm rows = some L) :
     L.logBytecode = prog.logSize := by
-  unfold buildLayoutLite at h
+  unfold buildLayoutLite layoutOfLength at h
   rw [EndToEnd.Front.log2Strict_length_bytecodeWords] at h
   dsimp only at h
   split_ifs at h

@@ -88,7 +88,7 @@ theorem osMatS_below {P : List (ℕ × ℕ × ℕ)} {base off : ℕ} {s : OsSt} 
 /-- **Stores**: loads of fixed values, holding where memory holds them. -/
 theorem stores_blk {σ : Val} {k : ℕ} {ss : List Stmt}
     (h : ∀ C rd, HM M H C rd → ∀ σ', AgreeBelow k σ σ' → AllOk C rd σ' ss)
-    (hw : ss.all Stmt.noWin = true := by rfl) :
+    (hw : ss.all Stmt.noWin = true := by kernel_rfl) :
     BlkA M H σ k k ss (fun _ ↦ True) :=
   BlkA.ofHM (fun _ ↦ 0) (fun C rd hH σ' ha _ ↦ ⟨h C rd hH σ' ha, trivial⟩) hw
 

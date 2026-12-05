@@ -161,6 +161,7 @@ instance : Encode (List α) := ⟨fun l ↦ l.length :: l.flatMap encode⟩
 instance {n : ℕ} : Encode (Fin n → α) := ⟨fun f ↦ (List.ofFn f).flatMap encode⟩
 
 instance {n : ℕ} : Encode (Fin n) := .via (·.val)
+instance : Encode UInt8 := .via (·.toNat)
 instance : Encode UInt64 := .via (·.toNat)
 instance {w : ℕ} : Encode (BitVec w) := .via (·.toNat)
 instance : Encode Bool := .via (·.toNat)
@@ -185,8 +186,6 @@ instance : Encode LeanIsaInstruction where
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
-instance : Encode Opening := .via fun o ↦ (o.leafIndex, o.leaf, o.path)
-instance : Encode Proof := .via fun π ↦ (π.stream, π.openings)
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
   ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
@@ -210,7 +209,7 @@ def leanVmKnowledgeExtractorBudget (stackLog permutationQueryCount : ℕ) : ℕ 
   2 ^ 35 + stackLog * 2 ^ (stackLog + 21) + 2 ^ 18 * permutationQueryCount
 
 def announcedStackLog (program : Semantics.LeanIsaProgram) (proof : Protocol.Compile.Proof) : ℕ :=
-  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof.stream).map
+  ((Protocol.Verifier.announcedLayoutAndRate (bytecodeWords program) proof).map
     (·.1.stackLog)).getD 0
 
 end

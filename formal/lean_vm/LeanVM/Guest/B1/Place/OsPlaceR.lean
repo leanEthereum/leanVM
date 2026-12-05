@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.Memory.SelArm
-public import LeanVM.Guest.B1.Opening.WalkMatch
+public import LeanVM.Guest.Memory.Straight
 import LeanVM.Guest.StmtsAppend
 
 /-!
@@ -231,7 +231,7 @@ theorem selL_allocSz {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk x r n) = 
     (selL x r ss).filterMap Main.Stmt.allocSz = ss.filterMap Main.Stmt.allocSz :=
   selL_filterMap (fun a ha ↦ by
       cases a with
-      | hint hk => cases hk <;> simp_all [Main.Stmt.allocSz, Atom.quiet]
+      | hint hk => cases hk <;> simp_all [Main.Stmt.allocSz, Atom.quiet, Atom.plain]
       | _ => rfl)
     (fun _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl) ss h
 
@@ -239,7 +239,7 @@ theorem selL_addrS {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk x r n) = tr
     (selL x r ss).filterMap Main.Stmt.addrS = ss.filterMap Main.Stmt.addrS :=
   selL_filterMap (fun a ha ↦ by
       cases a with
-      | frameAddr p run => simp [Atom.quiet] at ha
+      | frameAddr p run => simp [Atom.quiet, Atom.plain] at ha
       | _ => rfl)
     (fun _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl) ss h
 

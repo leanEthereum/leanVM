@@ -185,10 +185,6 @@ theorem limb0_gen_pow_mul (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = ad
 
 /-! ## Shared by the completeness proofs -/
 
-theorem fn_name_of_find {f : FnId} {fn : Fn} (h : coreProgram.find? f = some fn) : fn.id = f := by
-  have := List.find?_some h
-  simpa using this
-
 theorem good_mul {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d x y : ℕ} (hx : x < d)
     (hy : y < d) (h : Fwd.Good rd S w σ (.mul (.n d) (.n x) (.n y))) :
     σ (.n d) = σ (.n x) * σ (.n y) := by
