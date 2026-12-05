@@ -117,13 +117,6 @@ theorem tail_pre {cap : List E} {p cl t : E} {pr : E × E} (hc : cap.length = 5)
   obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
   exact ⟨pr.1, pr.2, hr, rfl⟩
 
-/-- `opening_echo_round`. -/
-theorem echo_pre {cap : List E} {p cl t first : E} {pr : E × E} (hc : cap.length = 5)
-    (hr : ReadsAt rd p [first, pr.1, pr.2]) :
-    MeaningOpeningEchoRound rd (cap ++ [p, cl, t, first]) (echoRets cap p cl first pr) := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨pr.1, pr.2, hr, rfl⟩
-
 /-- `fold_final_msg`. -/
 theorem ffm_pre {n : ℕ} {m ps : List E} {pm pp : E} (hm : m.length = 2 ^ n) (hp : ps.length = n)
     (hrm : ReadsAt rd pm m) (hrp : ReadsAt rd pp ps) :

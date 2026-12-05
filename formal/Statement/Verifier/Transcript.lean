@@ -12,8 +12,9 @@ computes everything else from their results; `VerifierProgram α` is the free mo
 duplex sponge below, and the rows authenticated by pruned Merkle openings, which the sponge does
 not absorb.
 
-The proof is bytes, read front to back, none left over (`doc/leanvm`, `sec:e2e-proof`). The pruning
-idea is scaraven's (https://github.com/scaraven).
+The proof is bytes read at both ends, none left over (`doc/leanvm`, `sec:e2e-proof`): what the
+sponge absorbs from the front, the openings from the back. The pruning idea is scaraven's
+(https://github.com/scaraven).
 -/
 
 @[expose] public section
@@ -199,7 +200,7 @@ structure Read where
 with its tree's height, leaf width and row width, and what was read. -/
 structure VerifierProgramState where
   sponge : Sponge
-  /-- The bytes not yet read. -/
+  /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
   roots : List (Digest256 × ℕ × ℕ × ℕ)
   read : Read := {}
@@ -220,12 +221,6 @@ def takeScalar (bytes : Bytes) : Option (E × Bytes) := do
   let (c1, bytes) ← takeWord bytes
   pure (E.ofLimbs c0 c1, bytes)
 
-/-- A digest: 32 bytes, four little-endian words. -/
-def takeDigest (bytes : Bytes) : Option (Digest256 × Bytes) :=
-  (takeBytes 32 bytes).map fun (d, rest) ↦
-    (#v[littleEndianLane d 0, littleEndianLane d 1, littleEndianLane d 2, littleEndianLane d 3],
-      rest)
-
 /-- `n` words. -/
 def takeWords : ℕ → Bytes → Option (List K × Bytes)
   | 0, bytes => some ([], bytes)
@@ -234,21 +229,38 @@ def takeWords : ℕ → Bytes → Option (List K × Bytes)
     let (ws, bytes) ← takeWords n bytes
     pure (w :: ws, bytes)
 
+/-- The last `n` bytes and the bytes before them, if there are `n`. -/
+def takeBytesBack (n : ℕ) (bytes : Bytes) : Option (Bytes × Bytes) :=
+  if n ≤ bytes.length then some (bytes.drop (bytes.length - n), bytes.take (bytes.length - n))
+  else none
+
+/-- A row of `n` words from the back: the last `8n` bytes, its words little-endian in order. -/
+def takeRowBack (n : ℕ) (bytes : Bytes) : Option (List K × Bytes) := do
+  let (row, rest) ← takeBytesBack (8 * n) bytes
+  let (words, _) ← takeWords n row
+  pure (words, rest)
+
+/-- A digest from the back: the last 32 bytes, four little-endian words. -/
+def takeDigestBack (bytes : Bytes) : Option (Digest256 × Bytes) :=
+  (takeBytesBack 32 bytes).map fun (d, rest) ↦
+    (#v[littleEndianLane d 0, littleEndianLane d 1, littleEndianLane d 2, littleEndianLane d 3],
+      rest)
+
 /-- Node `i` beside its sibling: the parent's index, the left node and the right one. -/
 def beside (i : ℕ) (node sibling : Digest256) : ℕ × Digest256 × Digest256 :=
   if i % 2 = 0 then (i / 2, node, sibling) else (i / 2, sibling, node)
 
 /-- One level of an opening's nodes, ascending, each beside its sibling: the next node where it is
-the sibling, else a digest read. -/
+the sibling, else a digest read from the back. -/
 def pairUp : List (ℕ × Digest256) → Bytes → Option (List (ℕ × Digest256 × Digest256) × Bytes)
   | [], bytes => some ([], bytes)
   | [(i, node)], bytes =>
-    (takeDigest bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
+    (takeDigestBack bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
   | (i, node) :: (j, next) :: rest, bytes =>
     if i % 2 = 0 ∧ j = i + 1 then
       (pairUp rest bytes).map fun (pairs, bytes) ↦ ((i / 2, node, next) :: pairs, bytes)
     else do
-      let (sibling, bytes) ← takeDigest bytes
+      let (sibling, bytes) ← takeDigestBack bytes
       let (pairs, bytes) ← pairUp ((j, next) :: rest) bytes
       pure (beside i node sibling :: pairs, bytes)
 termination_by nodes => nodes.length
@@ -268,8 +280,8 @@ def climb : Digest256 → ℕ → List Digest256 → m Digest256
       else keccak256With π (digestBytes s ++ digestBytes node)
     climb parent (q / 2) ss
 
-/-- Climb `height` levels from `nodes`, ascending, reading each sibling no node gives: every level's
-pairs, leaves first, and the nodes they reach. -/
+/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node gives:
+every level's pairs, leaves first, and the nodes they reach. -/
 def climbLevels : ℕ → List (ℕ × Digest256) → Bytes →
     m (Option (List (List (ℕ × Digest256 × Digest256)) × List (ℕ × Digest256) × Bytes))
   | 0, nodes, bytes => pure (some ([], nodes, bytes))
@@ -288,17 +300,17 @@ def siblingIn (pairs : List (ℕ × Digest256 × Digest256)) (q : ℕ) : Digest2
   | some (_, l, r) => if q % 2 = 0 then r else l
   | none => default
 
-/-- **Open a commitment** at `positions` from the proof's bytes: the leaves at the distinct
-positions, ascending, each `width - row` zeros then `row` words read; then, a level at a time from
-the leaves up, each node beside its sibling, read where no other node gives it; reject unless every
-node reached at the top is `root`, or if the bytes run out. Each query's opening, in order, and the
-bytes left. -/
+/-- **Open a commitment** at `positions` from the back of the proof's bytes, a token at a time:
+the leaves at the distinct positions, ascending, each `width - row` zeros then a row of `row` words
+read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where
+no other node gives it; reject unless every node reached at the top is `root`, or if the bytes run
+out. Each query's opening, in order, and the bytes left before those read. -/
 def openWith (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeWords row bytes).map fun (words, bytes) ↦
+    (takeRowBack row bytes).map fun (words, bytes) ↦
       (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
   match leaves? with
   | none => pure none
@@ -360,7 +372,8 @@ def run {α : Type} : VerifierProgram α → VerifierProgramState → m (Option 
       | none => pure none
     | none => pure none
 
-/-- Run a program on a proof from a seed state, and accept when it returns with every byte read. -/
+/-- Run a program on a proof from a seed state, and accept when it returns with every byte read:
+the front and back reads meet. -/
 def runProof (program : VerifierProgram Unit) (seed : KeccakState) (proof : Proof) : m Bool := do
   match ← run π program ⟨⟨seed, [], none⟩, proof, [], {}⟩ with
   | some (_, s) => pure s.proof.isEmpty

@@ -13,8 +13,8 @@ import all LeanVM.Protocol.Extraction.Fast.Replay
 
 The encodings of the fast extractor's types, and the equal forms the compiler compiles some of its
 library's functions through (decisions of equalities, constants the layout derives from the tables'
-descriptors as literals, the proof's bytes taken and dropped in one walk of what is taken, not of
-the whole proof for its length), registered in `Ram/Extractor/Lib.lean`.
+descriptors as literals, the proof's bytes taken in one walk of what is taken, not of the whole
+proof for its length), registered in `Ram/Extractor/Lib.lean`.
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -121,20 +121,6 @@ theorem takeBytes_eq_walk : ∀ (n : ℕ) (bytes : Bytes), takeBytes n bytes = t
   | n + 1, b :: bytes => by
     rw [takeBytesWalk, ← takeBytes_eq_walk n bytes]
     unfold takeBytes
-    by_cases h : n ≤ bytes.length <;> simp [h]
-
-/-- The bytes after the first `n`, in one walk of `n` bytes. -/
-def dropBytesWalk : ℕ → Bytes → Option Bytes
-  | 0, bytes => some bytes
-  | _ + 1, [] => none
-  | n + 1, _ :: bytes => dropBytesWalk n bytes
-
-theorem dropBytes_eq_walk : ∀ (n : ℕ) (bytes : Bytes), dropBytes n bytes = dropBytesWalk n bytes
-  | 0, bytes => by simp [dropBytes, dropBytesWalk]
-  | n + 1, [] => by simp [dropBytes, dropBytesWalk]
-  | n + 1, b :: bytes => by
-    rw [dropBytesWalk, ← dropBytes_eq_walk n bytes]
-    unfold dropBytes
     by_cases h : n ≤ bytes.length <;> simp [h]
 
 end

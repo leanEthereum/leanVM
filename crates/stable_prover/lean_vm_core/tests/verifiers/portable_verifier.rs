@@ -42,8 +42,8 @@ fn verifies_at_every_rate() {
 /// A tampered scalar fails the check that reads it: a high limb on an announced size, an OOD sample value at the first
 /// grind after it, the bus's bytecode share and the evaluation its sumcheck ends on at that sumcheck's terminal check,
 /// each check of the Keccak reduction tripped by the scalar it reads last, and in the WHIR opening a fold-table scalar,
-/// a high-part scalar and a grinding nonce, each caught by the grind that follows it, the final level's echo by its
-/// own check, and the last tail scalar by the terminal check.
+/// a high-part scalar and a grinding nonce, each caught by the grind that follows it, and the last tail scalar by the
+/// terminal check.
 #[test]
 fn tampers_fail_their_check() {
     let fixture = fixture();
@@ -65,8 +65,8 @@ fn tampers_fail_their_check() {
     let output_opening = round * SLOT_BITS + 1;
     let last_layer = keccak.end - input_opening - output_opening - nonce(2);
     // The WHIR opening ends the stream. Its final level, after its `k` rounds of four scalars and a nonce: the
-    // `2^mu + k` coefficients of the folded lane, the query nonce, the echo, then the tail rounds. The level before ends
-    // on its high part, the OOD nonce, the OOD value and the query nonce.
+    // `2^mu + k` coefficients of the folded lane, the query nonce, then the tail rounds. The level before ends on its
+    // high part, the OOD nonce, the OOD value and the query nonce.
     let summary = &fixture.summary;
     let stack_log = verifier::layout::build_layout(
         fixture.program.bytecode(),
@@ -84,7 +84,7 @@ fn tampers_fail_their_check() {
     let end = stream.len();
     let tail = round * mu;
     let final_coefficients = (1 << mu) + k;
-    let final_level = 5 * k + final_coefficients + 2 + tail;
+    let final_level = 5 * k + final_coefficients + 1 + tail;
     // After the announced sizes (the memory, six tables and the rate), the root and the OOD sample's nonce: its value,
     // which the transcript binds, so the first grind after it, the bus's, already fails.
     let ood_value = 1 + 6 + 1 + 2 + 1;
@@ -102,10 +102,9 @@ fn tampers_fail_their_check() {
         (ood_value, VerifierError::GrindingNonce),
         (bytecode_share, VerifierError::BytecodeShare),
         (bytecode_value, VerifierError::BytecodeShare),
-        (end - tail - final_coefficients - 4, VerifierError::GrindingNonce),
+        (end - tail - final_coefficients - 3, VerifierError::GrindingNonce),
         (end - final_level - 4, VerifierError::GrindingNonce),
-        (end - tail - 2, VerifierError::GrindingNonce),
-        (end - tail - 1, VerifierError::WhirQueryEcho),
+        (end - tail - 1, VerifierError::GrindingNonce),
         (end - nonce(2) - 1, VerifierError::WhirTerminal),
         (
             keccak.start + nonce(SEGMENT_AND_LANE_BITS) + PRODUCT_COEFFICIENTS,
@@ -115,22 +114,9 @@ fn tampers_fail_their_check() {
         (keccak.end - input_opening - 1, VerifierError::KeccakOutputOpening),
         (keccak.end - 1, VerifierError::KeccakInputOpening),
     ];
-    // Scalar `position` starts between byte `16 position` and that plus the openings' bytes: its image, once there.
-    let merkle = fixture.proof.len() - 16 * stream.len();
-    let offset = |position: usize| {
-        let image = stream[position].to_bytes();
-        let window = &fixture.proof[16 * position..16 * position + merkle + 16];
-        let mut found = window
-            .windows(16)
-            .enumerate()
-            .filter(|(_, bytes)| *bytes == image)
-            .map(|(at, _)| at);
-        let at = found.next().expect("a scalar read is in the proof");
-        assert!(found.next().is_none(), "scalar {position}'s image is not unique");
-        16 * position + at
-    };
+    // The scalars come first, 16 bytes each, the openings after them.
     for (position, error) in cases {
-        let at = offset(position) + 8;
+        let at = 16 * position + 8;
         // A tamper that a few-bit grind after it lets through moves every later challenge and fails elsewhere: each
         // case takes the first tamper that reaches its check: one of the high limb's low bits.
         let found = (1..=64u64).any(|delta| {

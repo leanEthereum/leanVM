@@ -12,10 +12,10 @@ import LeanVM.Protocol.KeccakHash
 /-!
 # The pruned bytes of a phase, a level at a time
 
-`prunedOfOpenings` looks every node's label up among the openings. `prunedOfOpeningsF` computes the
-bytes a level at a time: the nodes of a level in ascending positions, each with its first opening's
-place and path (`repAt`); a level's pass (`levelF`) writes the siblings no node gives and pairs the
-nodes into their parents. No hash is computed. **`prunedOfOpeningsF_eq`**: it is
+`prunedOfOpenings` looks every node's label up among the openings. `prunedOfOpeningsF` computes its
+tokens a level at a time: the nodes of a level in ascending positions, each with its first
+opening's place and path (`repAt`); a level's pass (`levelF`) writes the siblings no node gives and
+pairs the nodes into their parents. No hash is computed. **`prunedOfOpeningsF_eq`**: it is
 `prunedOfOpenings`.
 -/
 
@@ -137,7 +137,7 @@ theorem level_single (lookup : ℕ → Digest256) {i j : ℕ} {tl : List ℕ}
     (hasc : (i :: j :: tl).Pairwise (· < ·)) (hc : ¬(i % 2 = 0 ∧ j = i + 1)) :
     sibling i ∉ i :: j :: tl ∧
       levelSiblings lookup (i :: j :: tl) =
-        digestBytes (lookup (sibling i)) ++ levelSiblings lookup (j :: tl) ∧
+        digestBytes (lookup (sibling i)) :: levelSiblings lookup (j :: tl) ∧
       parentsOf (i :: j :: tl) = i / 2 :: parentsOf (j :: tl) := by
   have hasc' := hasc
   simp only [List.pairwise_cons, List.mem_cons, forall_eq_or_imp] at hasc'
@@ -160,7 +160,7 @@ theorem level_single (lookup : ℕ → Digest256) {i j : ℕ} {tl : List ℕ}
       split at hk <;> omega
   refine ⟨hsi, ?_, ?_⟩
   · unfold levelSiblings
-    rw [List.filter_cons_of_pos (by simpa using hsi), List.flatMap_cons]
+    rw [List.filter_cons_of_pos (by simpa using hsi), List.map_cons]
     congr 2
     refine List.filter_congr fun k hk ↦ ?_
     have hne : sibling k ≠ i := by
@@ -214,22 +214,22 @@ theorem eq_of_pairwise_lt : ∀ {l₁ l₂ : List ℕ}, l₁.Pairwise (· < ·) 
 /-- A node's first opening among a phase's: its place, and its path from the node's level up. -/
 abbrev Rep : Type := ℕ × List Digest256
 
-/-- **A level's pass**: the siblings no node gives, and the parents, each with the earlier of its
-children's first openings. The nodes come in ascending positions. -/
-def levelF : List (ℕ × Rep) → Bytes × List (ℕ × Rep)
+/-- **A level's pass**: the siblings no node gives, a token each, and the parents, each with the
+earlier of its children's first openings. The nodes come in ascending positions. -/
+def levelF : List (ℕ × Rep) → List Bytes × List (ℕ × Rep)
   | [] => ([], [])
-  | [(i, r)] => (digestBytes (r.2.headD default), [(i / 2, r.1, r.2.tail)])
+  | [(i, r)] => ([digestBytes (r.2.headD default)], [(i / 2, r.1, r.2.tail)])
   | (i, r) :: (j, s) :: tl =>
     if i % 2 = 0 ∧ j = i + 1 then
       ((levelF tl).1,
         (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) :: (levelF tl).2)
     else
-      (digestBytes (r.2.headD default) ++ (levelF ((j, s) :: tl)).1,
+      (digestBytes (r.2.headD default) :: (levelF ((j, s) :: tl)).1,
         (i / 2, r.1, r.2.tail) :: (levelF ((j, s) :: tl)).2)
 termination_by l => l.length
 
 /-- The siblings of `h` levels, a pass a level. -/
-def siblingsF : ℕ → List (ℕ × Rep) → Bytes
+def siblingsF : ℕ → List (ℕ × Rep) → List Bytes
   | 0, _ => []
   | h + 1, reps => (levelF reps).1 ++ siblingsF h (levelF reps).2
 
@@ -240,11 +240,12 @@ def rep0 (ops : List Opening) (q : ℕ) : Rep :=
   | none => (0, [])
 
 /-- **The pruned bytes of a phase of openings, a pass a level**: the rows at the distinct
-positions, then the siblings. -/
+positions, then the siblings, the last token first. -/
 def prunedOfOpeningsF (height row : ℕ) (ops : List Opening) : Bytes :=
-  ((distinctPositions (ops.map (·.leafIndex))).flatMap fun q ↦
+  (((distinctPositions (ops.map (·.leafIndex))).map fun q ↦
       ((leafOf ops q).drop ((leafOf ops q).length - row)).flatMap K.toBytes) ++
     siblingsF height ((distinctPositions (ops.map (·.leafIndex))).map fun q ↦ (q, rep0 ops q))
+    ).reverse.flatten
 
 /-- A level's pass over nodes labelled by `r` gives the level's siblings and the parents labelled
 by `r'`, where a lone node's path starts with its sibling. -/
@@ -263,7 +264,7 @@ theorem levelF_spec (lookup : ℕ → Digest256) (r r' : ℕ → Rep) : ∀ (is 
   | [i], _, h1, _ => by
     have hs : sibling i ∉ [i] := by simp [sib_ne]
     obtain ⟨e1, e2⟩ := h1 i List.mem_cons_self hs
-    have hl : levelSiblings lookup [i] = digestBytes (lookup (sibling i)) := by
+    have hl : levelSiblings lookup [i] = [digestBytes (lookup (sibling i))] := by
       simp [levelSiblings, sib_ne]
     rw [List.map_singleton, levelF, hl, e1, ← e2]
     rfl
@@ -428,11 +429,8 @@ theorem prunedOfOpeningsF_eq (H : Bytes → Digest256) (root : Digest256) (heigh
     exact List.map_congr_left fun o _ ↦ by rw [pow_zero, Nat.div_one]
   have hr : (fun q ↦ (q, rep0 ops q)) = fun q ↦ (q, repAt ops 0 q) :=
     funext fun q ↦ by rw [rep0_eq]
-  unfold prunedOfOpeningsF prunedOfOpenings prunedBytes
-  rw [hr]
-  congr 1
-  rw [hn]
-  exact siblingsF_eq H root height ops height 0 (by omega)
+  unfold prunedOfOpeningsF prunedOfOpenings prunedBytes prunedTokens leafRows
+  rw [hr, hn, siblingsF_eq H root height ops height 0 (by omega)]
 
 end LeanVM.Protocol.Compile
 

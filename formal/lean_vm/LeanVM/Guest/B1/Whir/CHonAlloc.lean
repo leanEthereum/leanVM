@@ -136,15 +136,6 @@ def BodyStatic (c : OsCfg) : Prop :=
   sz.getD (16 + y) 0 = n ∧ sz.getD (17 + y) 0 = n ∧ sz.getD (18 + y) 0 = 2 * n ∧
   (∀ j < sz.length, sz.getD j 0 < 2 ^ 64 - 1)
 
-/-- The final queries' first word, the echo round's last argument: below the next free value
-after the levels, and `level_positions`' first argument at the final level. -/
-def EndWord (c : OsCfg) : Prop :=
-  (osLvsEnd c).word0 < (osLvsEnd c).k ∧
-    (osLpCallOf c c.yrLevel).1.head? = some (.n (osLvsEnd c).word0)
-
-instance (c : OsCfg) : Decidable (EndWord c) := by
-  unfold EndWord; infer_instance
-
 /-- `BodyStatic`'s allocation statements: at every configuration, by the templates
 (`bodyAllocs_all`). -/
 def BodyAllocs (c : OsCfg) : Prop :=

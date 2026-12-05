@@ -166,20 +166,13 @@ theorem br_pl : (hdOf μ r lanes Ls).Lf.fw.pairs.length = (osCfgR (μ - minOpenL
   show μ - (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas.length = _
   rw [hR.fin_s1]; omega
 
-theorem br_tsuf : (hdOf μ r lanes Ls).w0F :: tailWords (hdOf μ r lanes Ls).Lf.fw.pairs <:+ xs := by
+theorem br_tsuf : tailWords (hdOf μ r lanes Ls).Lf.fw.pairs <:+ xs := by
   have hy := hR.yr
   obtain ⟨rw, W, hd, -, -, hxs, -⟩ := hR.last
   have hfw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw = W := by unfold LvAt.fw; rw [hd]
-  have hLrw : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).rw = rw := by
-    simp only [LvAt.rw, hd]
-  have hqS : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qS μ =
-      W.qS (rsF (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).level
-        (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).cap rw) := by
-    simp only [LvAt.qS, hd, LvAt.F, hLrw]
   obtain ⟨p, hp⟩ := lvsAt_suffix hR.run (osCfgR (μ - minOpenLog) (r - 1)).yrLevel (by rw [hR.len]; omega)
-  show challengeOf ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qS μ) ::
-    tailWords (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs <:+ xs
-  rw [hfw, hqS]
+  show tailWords (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs <:+ xs
+  rw [hfw]
   refine ⟨p ++ rw ++ W.fold ++ [W.nn], ?_⟩
   rw [hp, hxs]
   simp [FinW.words]

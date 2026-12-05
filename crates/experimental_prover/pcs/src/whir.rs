@@ -666,26 +666,21 @@ pub(crate) struct InitialBasis {
     pub(crate) terms: Terms,
 }
 
-/// The first squeezed element, then `count` query positions in transcript order, duplicates kept, for `count >= 1`.
-/// `block_len = 2^d`; each squeezed element yields `⌊128/d⌋` positions as its disjoint d-bit chunks, low bits first,
-/// as `verifier`'s `whir.rs` reads them. The opening carries a repeated position once.
-fn sample_queries_ordered(ch: &mut ProverState, block_len: usize, count: usize) -> (F128, Vec<usize>) {
+/// `count` query positions in transcript order, duplicates kept, for `count >= 1`. `block_len = 2^d`; each squeezed
+/// element yields `⌊128/d⌋` positions as its disjoint d-bit chunks, low bits first, as `verifier`'s `whir.rs` reads
+/// them. The opening carries a repeated position once.
+fn sample_queries_ordered(ch: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
     let d = block_len.trailing_zeros() as usize;
     let per = 128 / d;
-    let mut first = F128::ZERO;
     let mut out = Vec::with_capacity(count);
     while out.len() < count {
-        let sample = ch.sample();
-        if out.is_empty() {
-            first = sample;
-        }
-        let [c0, c1] = sample.to_limbs();
+        let [c0, c1] = ch.sample().to_limbs();
         let word = c0 as u128 | (c1 as u128) << 64;
         for j in 0..per.min(count - out.len()) {
             out.push((word >> (j * d)) as usize & (block_len - 1));
         }
     }
-    (first, out)
+    out
 }
 
 /// The row at position `q` out of `rows`, `row_words` each, back to back, which hold the sorted `group` positions.
@@ -742,11 +737,10 @@ fn tail_sumcheck(ps: &mut ProverState, mut f: Vec<F128>, mut w: Vec<F128>, mut c
 /// Every level folds its lanes with [`FoldChallenges`], commits the low part of the folded lane (the next level's
 /// message) and sends its high part, binds the next level with one OOD point, then opens its own oracle at its
 /// queries, whose folded values (corrected by the high part) and column weights are glued into the running claim.
-/// The final level sends its folded lane whole, repeats its queries' first challenge and closes with a sumcheck over its
-/// low part.
+/// The final level sends its folded lane whole and closes with a sumcheck over its low part.
 ///
-/// Scalars enter the shared transcript as they are transmitted, and each level's Merkle opening follows its queries
-/// in the proof. The caller has already bound the initial commitment and target.
+/// Scalars enter the shared transcript as they are transmitted. The caller has already bound the initial commitment
+/// and target.
 pub(crate) fn recursive_prover_with_prepared_basis(
     config: &WhirConfig,
     log_n: usize,
@@ -828,12 +822,10 @@ pub(crate) fn recursive_prover_with_prepared_basis(
             let _span = tracing::info_span!("Final level").entered();
             ps.add_scalars(&p);
             ps.grind(QUERY_GRINDING_BITS);
-            let (first, queries) = sample_queries_ordered(ps, block_len, config.queries[level]);
-            // The echo: the queries' first challenge, the answer to the grind.
-            ps.add_scalar(first);
+            let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
             let wtns = wtns_prev.as_ref().expect("the final level is not level 0");
             let (rows, opening) = wtns.open(&queries);
-            ps.add_merkle_opening(&opening);
+            ps.add_merkle_opening(opening);
             if cfg!(test) {
                 for (row, &q) in rows.chunks_exact(wtns.num_interleaved).zip(&queries) {
                     let x = F64(q as u64);
@@ -875,7 +867,7 @@ pub(crate) fn recursive_prover_with_prepared_basis(
         ps.add_scalar(y);
 
         ps.grind(QUERY_GRINDING_BITS);
-        let (_, queries) = sample_queries_ordered(ps, block_len, config.queries[level]);
+        let queries = sample_queries_ordered(ps, block_len, config.queries[level]);
         let lambda = ps.sample();
         let weights = powers(lambda, queries.len());
 
@@ -896,14 +888,14 @@ pub(crate) fn recursive_prover_with_prepared_basis(
                     let zeros = std::iter::repeat_n(F128::ZERO, num_interleaved_0 - n_lanes);
                     rows.extend(image(q).iter().rev().map(|&k| F128::from(k)).chain(zeros));
                 }
-                ps.add_merkle_opening(&l0_tree.open(&queries, row_words, num_interleaved_0, &group_rows, image));
+                ps.add_merkle_opening(l0_tree.open(&queries, row_words, num_interleaved_0, &group_rows, image));
                 // Nothing reads the L0 codeword, its stack or its tree again.
                 drop((prover_data, std::mem::take(&mut stack)));
                 rows
             }
             None => {
                 let (rows, opening) = wtns_prev.as_ref().expect("a committed level").open(&queries);
-                ps.add_merkle_opening(&opening);
+                ps.add_merkle_opening(opening);
                 rows
             }
         };

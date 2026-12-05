@@ -21,7 +21,6 @@ public import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.B1.Fs.MessageComplete
 public import LeanVM.Guest.B1.Fs.SqueezePoint
 public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Fs.EchoRound
 public import LeanVM.Guest.B1.Whir.LanePin
 public import LeanVM.Guest.B1.Eq.FoldFinal
 
@@ -70,7 +69,6 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
     fun n h1 hn a r hc ↦ lrp_sound hκ L lrp_fn.1 lrp_fn.2 h1
       (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
     fun e he h1 hb a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 h1 hb (hle _ _ _ hc),
-    fun a r hc ↦ (opening_echo_round_holds L.read a r).mp (hle _ _ _ hc),
     fun a r hc ↦ (opening_tail_round_holds L.read a r).mp (hle _ _ _ hc),
     fun p hp a r hc ↦ (fold_final_msg_holds p hp L.read a r).mp (hle _ _ _ hc),
     fun a r hc ↦ (is_zero_iff L.read a r).mp (hle _ _ _ hc),

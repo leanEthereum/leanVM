@@ -12,7 +12,8 @@ What the skeleton's replay pays to pass over the proof's bytes (`ram_compile`,
 
 * a scalar, **`takeScalar_le`**: two words of eight bytes, each taken in one walk
   (`takeBytesWalk_le`) and folded in one pass (`leWordGo_price_le`);
-* an opening's bytes dropped, **`dropBytesWalk_le`**: `210` a byte walked;
+* an opening's bytes dropped from the back, **`dropBytesBack_le`**: `backByteM` a byte before
+  them;
 * an opening's positions, **`positionsOf_price_le`**: a round a challenge, a step a position of at
   most `64` bits;
 * an opening's length, **`openingLength_price_le`**: at most `256` positions made distinct
@@ -77,26 +78,19 @@ theorem takeBytesWalk_le : ∀ (n : ℕ) (bytes : Bytes), n < 2 ^ 64 →
     simp only [Nat.lt_add_one, ↓reduceIte]
     rcases takeBytesWalk n bs with _ | v <;> price_omega
 
-/-- The bytes after the first `n` in one walk: `210` a byte walked. -/
-theorem dropBytesWalk_le : ∀ (n : ℕ) (bytes : Bytes), n < 2 ^ 64 →
-    dropBytesWalk.c0.price n bytes ≤ min n bytes.length * 210 + 150
-  | 0, bytes, _ => by
-    have := op_eq0_le_word (a := 0) (by norm_num)
-    rw [dropBytesWalk.c0.price_eq]
-    simp only [Nat.rec_zero]
-    price_omega
-  | n + 1, [], h => by
-    have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by norm_num)
-    rw [dropBytesWalk.c0.price_eq]
-    price_omega
-  | n + 1, b :: bs, h => by
-    have ih := dropBytesWalk_le n bs (by omega)
-    have := op_eq0_le_word (a := n + 1) (by omega)
-    have := op_le_word (o := .truncatedSubtract) (a := n + 1) (b := 1) (by omega) (by norm_num)
-    rw [dropBytesWalk.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte, List.length_cons, Nat.add_min_add_right]
-    price_omega
+/-- A byte of the bytes before an opening, walked twice for their length and once taken. -/
+def backByteM : ℕ := 1400
+
+/-- **The bytes before the last `n`**: their length twice, the bytes before the last `n` taken. -/
+theorem dropBytesBack_le (n : ℕ) (bytes : Bytes) (hn : n < 2 ^ 64) (hb : bytes.length < 2 ^ 64) :
+    dropBytesBack.c0.price n bytes ≤ bytes.length * backByteM + 1500 := by
+  have h1 := length_le bytes hb
+  have h2 := take_le (bytes.length - n) bytes (by omega)
+  have := op_le_word (o := .lessThan) hb hn
+  have := op_le_word (o := .truncatedSubtract) hb hn
+  rw [dropBytesBack.c0.price_eq]
+  simp only [loop_eq, backByteM] at *
+  split <;> price_omega
 
 /-- A word of eight bytes: walked, then folded. -/
 theorem takeWord_le (bytes : Bytes) : takeWord.c0.price bytes ≤ 8100 := by

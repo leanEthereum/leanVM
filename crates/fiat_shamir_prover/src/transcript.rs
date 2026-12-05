@@ -6,10 +6,13 @@ use crate::merkle::{Hash, hash_to_scalars};
 use crate::{FiatShamirState, Scalar, Search, grinding_bits};
 
 /// Writes the proof's bytes, a scalar as the verifier's field element's two words and a Merkle opening as
-/// [`crate::merkle::open`] gives it. A long grind searches on `S`.
+/// [`crate::merkle::open`] gives it. The verifier reads the scalars from the front and the openings from the back, so
+/// the openings follow the scalars, the last one first. A long grind searches on `S`.
 pub struct ProverState<F, S> {
     fs: FiatShamirState<F>,
     proof: Vec<u8>,
+    /// The openings so far, in protocol order.
+    openings: Vec<Vec<u8>>,
     search: PhantomData<S>,
 }
 
@@ -28,11 +31,13 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
         Self {
             fs,
             proof: Vec::new(),
+            openings: Vec::new(),
             search: PhantomData,
         }
     }
 
-    pub fn into_proof(self) -> Vec<u8> {
+    pub fn into_proof(mut self) -> Vec<u8> {
+        self.proof.extend(self.openings.iter().rev().flatten());
         self.proof
     }
 
@@ -49,8 +54,8 @@ impl<F: Scalar, S: Search> ProverState<F, S> {
     }
 
     /// Send a Merkle opening ([`crate::merkle::open`]). Not absorbed: its binding is the tree itself.
-    pub fn add_merkle_opening(&mut self, opening: &[u8]) {
-        self.proof.extend(opening);
+    pub fn add_merkle_opening(&mut self, opening: Vec<u8>) {
+        self.openings.push(opening);
     }
 
     /// Transmit a scalar into the proof AND bind it into the state (the two are

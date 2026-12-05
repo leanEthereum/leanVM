@@ -258,8 +258,7 @@ def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
     | [] => do
       Script.sendList p.toList
       Script.grindBits Whir.queryGrindingBits
-      let (first, _) ← Script.follow (sampleQueries depth level.queries)
-      Script.sendE first
+      let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       tailA mu w (p.extract 0 (2 ^ mu))
     | next :: _ => do
@@ -271,7 +270,7 @@ def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
       let e := eqTable z
       Script.sendE (dotA low e)
       Script.grindBits Whir.queryGrindingBits
-      let (_, queries) ← Script.follow (sampleQueries depth level.queries)
+      let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
       levelsA mu rest low (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])

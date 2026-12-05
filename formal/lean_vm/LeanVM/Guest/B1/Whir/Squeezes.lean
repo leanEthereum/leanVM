@@ -1,22 +1,21 @@
 /-
   LeanVM.Guest.B1.Whir.Squeezes
 
-  The query positions of a level: the Spec's `samplePositions` from the query grind's challenge, and
+  The query positions of a level: the Spec's `sampleQueries` from the query grind's challenge, and
   the template's squeezes and decodes (`osPositions`, `level_positions`), soundly.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.Commit
-public import LeanVM.Protocol.Verifier.Queries
 
 /-!
 # The query positions
 
 * `sqPositions d w count`: query `k` is the position `k % P` of sample `k / P`, `P = 128 / d`
   (`qwPosOf`), the samples `w`;
-* `samplePositionsAux_run`: from a sponge with nothing waiting, `samplePositionsAux` squeezes
-  `⌈rem / P⌉` samples, the positions theirs; `samplePositions_runG`: from a grind's ground challenge
+* `sampleQueriesAux_run`: from a sponge with nothing waiting, `sampleQueriesAux` squeezes
+  `⌈rem / P⌉` samples, the positions theirs; `sampleQueries_runG`: from a grind's ground challenge
   `c` and capacity `cap`, the first sample is `c`, the rest squeezed from `cap`.
 -/
 
@@ -57,11 +56,11 @@ theorem sqCount_step {P rem : ℕ} (hP : 1 ≤ P) (h0 : rem ≠ 0) :
   · rw [min_eq_left (by omega), show rem + P - 1 = rem - P + P - 1 + P by omega,
       Nat.add_div_right _ (by omega)]
 
-/-- **`samplePositionsAux` from a sponge with nothing waiting**: `⌈rem / P⌉` squeezes, the positions
+/-- **`sampleQueriesAux` from a sponge with nothing waiting**: `⌈rem / P⌉` squeezes, the positions
 theirs. -/
-theorem samplePositionsAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
+theorem sampleQueriesAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
     ∀ (fuel rem : ℕ) (F : Fs), rem ≤ 128 / d * fuel →
-      RunsTo (samplePositionsAux d fuel rem) F []
+      RunsTo (sampleQueriesAux d fuel rem) F []
         (sqPositions d (fun j ↦ (F.squeezeN j).2.squeeze.1) rem)
         (F.squeezeN (sqCount (128 / d) rem)).2
   | 0, rem, F, h => by
@@ -72,21 +71,21 @@ theorem samplePositionsAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
     by_cases h0 : rem = 0
     · subst h0
       rw [sqCount_zero _ hP]
-      simp only [samplePositionsAux, ↓reduceIte]
+      simp only [sampleQueriesAux, ↓reduceIte]
       exact runsTo_ret _ _
     · set P := 128 / d with hPd
       have hrest : rem - min P rem ≤ P * fuel := by
         rcases Nat.le_total rem P with hr | hr
         · rw [min_eq_right hr]; omega
         · rw [min_eq_left hr]; rw [Nat.mul_succ] at h; omega
-      have ih := samplePositionsAux_run d hP fuel (rem - min P rem) F.squeeze.2 hrest
+      have ih := sampleQueriesAux_run d hP fuel (rem - min P rem) F.squeeze.2 hrest
       have hrun := (runsTo_sampleE F).bind (f := fun x ↦ do
-          let rest ← samplePositionsAux d fuel (rem - min P rem)
+          let rest ← sampleQueriesAux d fuel (rem - min P rem)
           return (List.range (min P rem)).map (fun c ↦ (eToNat x >>> (c * d)) % 2 ^ d) ++ rest)
         (ih.bind (f := fun rest ↦ (pure ((List.range (min P rem)).map
           (fun c ↦ (eToNat F.squeeze.1 >>> (c * d)) % 2 ^ d) ++ rest) : VerifierProgram (List ℕ)))
           (runsTo_ret _ _))
-      simp only [samplePositionsAux, h0, ↓reduceIte]
+      simp only [sampleQueriesAux, h0, ↓reduceIte]
       refine RunsTo.of_eq hrun rfl rfl ?_ ?_
       · apply List.ext_getElem (by simp [sqPositions])
         intro k h1 h2
@@ -109,39 +108,11 @@ theorem samplePositionsAux_run (d : ℕ) (hP : 1 ≤ 128 / d) :
       · rw [sqCount_step hP h0]
         rfl
 
-/-- The first sample's positions, then the squeezes' from `cap`, are the positions of the samples
-`c`, then the squeezes. -/
-theorem sqPositions_chunk (d : ℕ) (hP : 1 ≤ 128 / d) (fuel : ℕ) (cap : List E) (c : E) :
-    (List.range (min (128 / d) (fuel + 1))).map (fun i ↦ (eToNat c >>> (i * d)) % 2 ^ d) ++
-        sqPositions d (fun j ↦ ((⟨cap, []⟩ : Fs).squeezeN j).2.squeeze.1)
-          (fuel + 1 - min (128 / d) (fuel + 1)) =
-      sqPositions d (fun j ↦ if j = 0 then c else
-        (((⟨cap, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1)) (fuel + 1) := by
-  set P := 128 / d with hPd
-  apply List.ext_getElem (by simp [sqPositions])
-  intro k h1 h2
-  simp only [sqPositions, List.getElem_map, List.getElem_range]
-  by_cases hk : k < min P (fuel + 1)
-  · rw [List.getElem_append_left (by simpa using hk)]
-    simp only [List.getElem_map, List.getElem_range]
-    have hkP : k < P := lt_of_lt_of_le hk (min_le_left _ _)
-    rw [Nat.div_eq_of_lt hkP, Nat.mod_eq_of_lt hkP]
-    rfl
-  · rw [List.getElem_append_right (by simp only [List.length_map, List.length_range]; omega)]
-    simp only [List.length_map, List.length_range, List.getElem_map, List.getElem_range]
-    have hmin : min P (fuel + 1) = P := by
-      simp only [sqPositions, List.length_map, List.length_range] at h2
-      exact min_eq_left (by omega)
-    rw [hmin] at hk ⊢
-    obtain ⟨j, rfl⟩ : ∃ j, k = j + P := ⟨k - P, by omega⟩
-    rw [Nat.add_sub_cancel, Nat.add_div_right _ (by omega), Nat.add_mod_right]
-    simp [hPd]
-
-/-- **`samplePositions` from a grind's ground challenge** `c` at the capacity `cap`: the first
+/-- **`sampleQueries` from a grind's ground challenge** `c` at the capacity `cap`: the first
 sample is `c`, the next squeezed from `cap`; `⌈count / P⌉` samples. -/
-theorem samplePositions_runG (d count : ℕ) (hP : 1 ≤ 128 / d) (hc : 0 < count) (cap : List E)
+theorem sampleQueries_runG (d count : ℕ) (hP : 1 ≤ 128 / d) (hc : 0 < count) (cap : List E)
     (c : E) :
-    RunsFromG (samplePositions d count) cap c []
+    RunsFromG (sampleQueries d count) cap c []
       (sqPositions d (fun j ↦ if j = 0 then c else
         (((⟨cap, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1)) count)
       ((⟨cap, []⟩ : Fs).squeezeN (sqCount (128 / d) count - 1)).2 := by
@@ -153,64 +124,34 @@ theorem samplePositions_runG (d count : ℕ) (hP : 1 ≤ 128 / d) (hc : 0 < coun
     · rw [min_eq_left hr]
       have : P * fuel ≥ 1 * fuel := Nat.mul_le_mul_right _ hP
       omega
-  have ih := samplePositionsAux_run d hP fuel (fuel + 1 - min P (fuel + 1)) ⟨cap, []⟩ hrest
+  have ih := sampleQueriesAux_run d hP fuel (fuel + 1 - min P (fuel + 1)) ⟨cap, []⟩ hrest
   have hrun := (runsFromG_sample cap c).bind (f := fun x ↦ do
-      let rest ← samplePositionsAux d fuel (fuel + 1 - min P (fuel + 1))
+      let rest ← sampleQueriesAux d fuel (fuel + 1 - min P (fuel + 1))
       return (List.range (min P (fuel + 1))).map (fun i ↦ (eToNat x >>> (i * d)) % 2 ^ d) ++ rest)
     (ih.bind (f := fun rest ↦ (pure ((List.range (min P (fuel + 1))).map
       (fun i ↦ (eToNat c >>> (i * d)) % 2 ^ d) ++ rest) : VerifierProgram (List ℕ)))
       (runsTo_ret _ _))
-  simp only [samplePositions, samplePositionsAux, Nat.add_one_ne_zero, ↓reduceIte]
+  simp only [sampleQueries, sampleQueriesAux, Nat.add_one_ne_zero, ↓reduceIte]
   refine RunsFromG.of_eq hrun rfl ?_ ?_
-  · exact sqPositions_chunk d hP fuel cap c
+  · apply List.ext_getElem (by simp [sqPositions])
+    intro k h1 h2
+    simp only [sqPositions, List.getElem_map, List.getElem_range]
+    by_cases hk : k < min P (fuel + 1)
+    · rw [List.getElem_append_left (by simpa using hk)]
+      simp only [List.getElem_map, List.getElem_range]
+      have hkP : k < P := lt_of_lt_of_le hk (min_le_left _ _)
+      rw [Nat.div_eq_of_lt hkP, Nat.mod_eq_of_lt hkP]
+      rfl
+    · rw [List.getElem_append_right (by simp only [List.length_map, List.length_range]; omega)]
+      simp only [List.length_map, List.length_range, List.getElem_map, List.getElem_range]
+      have hmin : min P (fuel + 1) = P := by
+        simp only [sqPositions, List.length_map, List.length_range] at h2
+        exact min_eq_left (by omega)
+      rw [hmin] at hk ⊢
+      obtain ⟨j, rfl⟩ : ∃ j, k = j + P := ⟨k - P, by omega⟩
+      rw [Nat.add_sub_cancel, Nat.add_div_right _ (by omega), Nat.add_mod_right]
+      simp [hPd]
   · rw [sqCount_step hP (Nat.add_one_ne_zero fuel), Nat.add_sub_cancel]
-
-/-- **`sampleFinalQueries` from a grind's ground challenge** `c`: `samplePositions`' positions and
-squeezes, then the echo, the stream's word `c`, left waiting on the sponge. -/
-theorem sampleFinalQueries_runG (d count : ℕ) (hP : 1 ≤ 128 / d) (hc : 0 < count) (cap : List E)
-    (c : E) :
-    RunsFromG (sampleFinalQueries d count) cap c [c]
-      (sqPositions d (fun j ↦ if j = 0 then c else
-        (((⟨cap, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1)) count)
-      (((⟨cap, []⟩ : Fs).squeezeN (sqCount (128 / d) count - 1)).2.absorb c dsObserve) := by
-  obtain ⟨fuel, rfl⟩ : ∃ fuel, count = fuel + 1 := ⟨count - 1, by omega⟩
-  set P := 128 / d with hPd
-  have hrest : fuel + 1 - min P (fuel + 1) ≤ P * fuel := by
-    rcases Nat.le_total (fuel + 1) P with hr | hr
-    · rw [min_eq_right hr]; omega
-    · rw [min_eq_left hr]
-      have : P * fuel ≥ 1 * fuel := Nat.mul_le_mul_right _ hP
-      omega
-  have ih := samplePositionsAux_run d hP fuel (fuel + 1 - min P (fuel + 1)) ⟨cap, []⟩ hrest
-  set F3 := ((⟨cap, []⟩ : Fs).squeezeN (sqCount P (fuel + 1 - min P (fuel + 1)))).2 with hF3
-  have hreq : RunsTo (VerifierProgram.require (c = c)) (F3.absorb c dsObserve) [] ()
-      (F3.absorb c dsObserve) := by
-    simpa [VerifierProgram.require, VerifierProgram.pure_eq] using runsTo_ret () (F3.absorb c dsObserve)
-  have hrun := (runsFromG_sample cap c).bind (f := fun x ↦ do
-      let rest ← samplePositionsAux d fuel (fuel + 1 - min P (fuel + 1))
-      let echo ← VerifierProgram.readScalar
-      VerifierProgram.require (echo = x)
-      return (List.range (min P (fuel + 1))).map (fun i ↦ (eToNat x >>> (i * d)) % 2 ^ d) ++ rest)
-    (ih.bind (f := fun rest ↦ do
-        let echo ← VerifierProgram.readScalar
-        VerifierProgram.require (echo = c)
-        return (List.range (min P (fuel + 1))).map (fun i ↦ (eToNat c >>> (i * d)) % 2 ^ d) ++ rest)
-      ((runsTo_readE F3 c).bind (f := fun echo ↦ do
-          VerifierProgram.require (echo = c)
-          return (List.range (min P (fuel + 1))).map (fun i ↦ (eToNat c >>> (i * d)) % 2 ^ d) ++
-            sqPositions d (fun j ↦ ((⟨cap, []⟩ : Fs).squeezeN j).2.squeeze.1)
-              (fuel + 1 - min P (fuel + 1)))
-        (hreq.bind (f := fun _ ↦ (pure ((List.range (min P (fuel + 1))).map
-            (fun i ↦ (eToNat c >>> (i * d)) % 2 ^ d) ++
-            sqPositions d (fun j ↦ ((⟨cap, []⟩ : Fs).squeezeN j).2.squeeze.1)
-              (fuel + 1 - min P (fuel + 1))) : VerifierProgram (List ℕ)))
-          (runsTo_ret _ _))))
-  have hpos := samplePositions_runG d (fuel + 1) hP hc cap c
-  rw [sampleFinalQueries_of_pos d (Nat.add_one_ne_zero fuel)]
-  simp only [Nat.add_sub_cancel]
-  refine RunsFromG.of_eq hrun rfl ?_ ?_
-  · exact sqPositions_chunk d hP fuel cap c
-  · rw [hF3, sqCount_step hP (Nat.add_one_ne_zero fuel), Nat.add_sub_cancel]
 
 /-! ## The template's squeezes -/
 

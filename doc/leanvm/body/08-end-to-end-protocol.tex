@@ -79,13 +79,11 @@ The transcript is a duplex sponge~\cite{BDPV11} in overwrite mode, after Plonky3
 
 \subsection{The proof}\label{sec:e2e-proof}
 
-The proof is a byte string, read front to back. One that ends early or has bytes left over is rejected. It carries no length fields: every length follows from the protocol and from what was read.
+The proof is a byte string, read by two cursors. The front cursor reads every absorbed item from the start, in transcript order: the scalars, the grinding nonces and the roots. The back cursor reads the Merkle openings from the end. The proof is accepted only if the two cursors meet exactly: a read that would cross the other cursor means the proof ends early, and bytes left between them are bytes left over; both are rejected. It carries no length fields: every length follows from the protocol and from what was read. So every absorbed item sits at an offset fixed by the announced sizes.
 
 A scalar of $\E$ is $16$ bytes, its two limbs little-endian. A grinding nonce is a scalar, and a Merkle root is two, its halves.
 
-\paragraph{Merkle openings.} The queries' paths in one tree are pruned: the opening is the leaves at the distinct positions, in increasing order, each its words of $\K$, $8$ bytes little-endian; then, level by level from the leaves, every sibling of a node on the paths that is not on the paths itself, left to right, $32$ bytes each. A leaf of the stack's commitment is sent without its $2^{\ell_0} - \nrows$ leading zeros (\S\ref{sec:pcs-opt}). The opening's bytes are not absorbed; the tree's root, sent at its commitment, is.
-
-\paragraph{Final queries.} At the opening's last level (Annex~\ref{annex:pcs}), the prover repeats the queries' first challenge, as one scalar, before their opening, and the verifier checks it. A pruned opening lists no positions, so this is what absorbs the last challenge into the transcript, as the soundness proof requires.
+\paragraph{Merkle openings.} The queries' paths in one tree are pruned: the opening is the leaves at the distinct positions, in increasing order, each its words of $\K$, $8$ bytes little-endian; then, level by level from the leaves, every sibling of a node on the paths that is not on the paths itself, left to right, $32$ bytes each. The back cursor reads the openings in protocol order, one token at a time: a leaf or a sibling, taken as the last bytes left, its bytes in the order above. So the prover writes the tokens after the absorbed items in reverse: the last one read first, the first one read at the end. A leaf of the stack's commitment is sent in the order of \S\ref{sec:pcs-opt}, without its $2^{\ell_0} - \nrows$ leading zeros. A leaf of the oracle $\orc^{(i)}$ of a level $i\ge1$ (Annex~\ref{annex:pcs}) is sent lane $0$ first, each lane's value of $\E$ as its two limbs, the coefficient on $1$ first. The opening's bytes are not absorbed; the tree's root, sent at its commitment, is.
 
 \subsection{The unrolled protocol}\label{sec:e2e-unrolled}
 

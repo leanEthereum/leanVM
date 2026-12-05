@@ -320,10 +320,6 @@ theorem semW_resume {Cf : CFun} {rd : Reader} {σ : Val} {pre evs : List Ev} {f 
       obtain ⟨rfl, rfl, rfl⟩ := he
       exact .inr ⟨S, hS, hy⟩
 
-theorem SemW.mono {Cf : CFun} {rd : Reader} {σ : Val} {pre evs : List Ev} {y : K} (h : SemW Cf rd σ pre y) :
-    SemW Cf rd σ (pre ++ evs) y :=
-  h.imp id fun ⟨g, args, rets, S, he, hS, hy⟩ ↦ ⟨g, args, rets, S, List.mem_append_left _ he, hS, hy⟩
-
 /-- **An honest valuation's path, cells and jumps** of `Cf.fn` in frame `fp` of the reference image (`HonF` but its
 residuals and linked cells: what does not depend on its ghost words). -/
 structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop where

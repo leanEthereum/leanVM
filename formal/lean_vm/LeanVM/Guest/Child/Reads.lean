@@ -234,14 +234,14 @@ def foldRoundReads : ℕ := 4 + 1 + 0
 def whirReads : ℕ → List Whir.Level → ℕ
   | _, [] => 0
   | μ, [level] =>
-    foldRoundReads * level.fold + (2 ^ (μ - level.fold) + level.fold) + 1 + 1 +
+    foldRoundReads * level.fold + (2 ^ (μ - level.fold) + level.fold) + 1 +
       (μ - level.fold) * roundReads 3
   | μ, level :: next :: rest =>
     foldRoundReads * level.fold + 2 + level.fold + 1 + 1 + 1 +
       whirReads (μ - level.fold) (next :: rest)
 
 /-- The bound on the WHIR levels' reads over every admissible ladder (`ladder_reads`). -/
-def whirReadsBound : ℕ := 250
+def whirReadsBound : ℕ := 249
 
 /-- One layer of the Keccak reduction at a point of `L` coordinates. -/
 def keccakLayerReads (L : ℕ) : ℕ :=
@@ -661,7 +661,7 @@ theorem reads_sampleQueriesAux (depth : ℕ) :
   | 0, _ => trivial
   | fuel + 1, remaining => by
     refine Reads.ite (fun _ ↦ trivial) fun _ ↦ Reads.seq Reads.sampleE
-      (fun c _ ↦ Reads.seq (reads_sampleQueriesAux depth fuel _) (fun ⟨_, _⟩ _ ↦ trivial) le_rfl)
+      (fun c _ ↦ Reads.seq (reads_sampleQueriesAux depth fuel _) (fun qs _ ↦ trivial) le_rfl)
       le_rfl
 
 /-- **The WHIR levels** from a message of `μ` variables read `whirReads μ levels`. -/
@@ -681,16 +681,11 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     have hm : logN - s'.alphas.length = μ - level.fold := by rw [hr]; omega
     refine Reads.seq (Reads.readN _) (fun _ _ ↦
       Reads.seq (Reads.grindP _) (fun _ _ ↦ Reads.seq
-        (reads_sampleQueriesAux _ level.queries level.queries) (fun r _ ↦ ?_)
+        (reads_sampleQueriesAux _ level.queries level.queries) (fun queries _ ↦ ?_)
           ?_) ?_) ?_
-    · obtain ⟨first, queries⟩ := r
-      -- The first challenge's repeat is read.
-      refine Reads.seq Reads.readE (fun echo _ ↦
+    · refine Reads.seq (Reads.queryP index queries) (fun words _ ↦
         Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-        Reads.seq (Reads.queryP index queries) (fun words _ ↦
-        Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-          Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_)
-          (Nat.zero_le _)) ?_
+          Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (Reads.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
       all_goals simp only [hm, hP, hr3, List.length_replicate]
@@ -709,10 +704,9 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       Reads.seq (Reads.sampleN _) (fun _ _ ↦
       Reads.seq Reads.readE (fun _ _ ↦
       Reads.seq (Reads.grindP _) (fun _ _ ↦
-      Reads.seq (reads_sampleQueriesAux _ level.queries level.queries) (fun r _ ↦ ?_)
+      Reads.seq (reads_sampleQueriesAux _ level.queries level.queries) (fun queries _ ↦ ?_)
           ?_) ?_) ?_) ?_) ?_) ?_) ?_
-    · obtain ⟨_, queries⟩ := r
-      refine Reads.seq Reads.sampleE (fun lam _ ↦
+    · refine Reads.seq Reads.sampleE (fun lam _ ↦
         Reads.seq (Reads.queryP index queries) (fun words _ ↦
           (reads_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
             (μ - level.fold) (by rw [glueLevel_alphas]; exact hm)).mono ?_

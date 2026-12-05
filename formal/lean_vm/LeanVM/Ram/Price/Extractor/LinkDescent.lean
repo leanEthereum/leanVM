@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkErasure
 public import LeanVM.Ram.Price.Extractor.Descent
+public import LeanVM.Ram.Extractor.CompiledLift
 import LeanVM.ToMathlib.Array
 
 /-!

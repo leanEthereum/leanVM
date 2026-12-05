@@ -75,8 +75,9 @@ def openOneWithHash (root : Digest256) (height width q : ℕ) (o : Opening) : m 
     pure (decide (top.toList = root.toList))
   else pure false
 
-/-- Climb `height` levels from `nodes`, ascending, reading each sibling no node gives: every level's
-pairs, leaves first, and the nodes they reach (the statement's `climbLevels`). -/
+/-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node
+gives: every level's pairs, leaves first, and the nodes they reach (the statement's
+`climbLevels`). -/
 def climbLevelsWithHash : ℕ → List (ℕ × Digest256) → Bytes →
     m (Option (List (List (ℕ × Digest256 × Digest256)) × List (ℕ × Digest256) × Bytes))
   | 0, nodes, bytes => pure (some ([], nodes, bytes))
@@ -89,15 +90,16 @@ def climbLevelsWithHash : ℕ → List (ℕ × Digest256) → Bytes →
       | none => pure none
       | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
-/-- Open a commitment at `positions` from the proof's bytes (the statement's `openWith`): the
-leaves at the distinct positions, ascending, then the siblings a level at a time; reject unless
-every node reached at the top is `root`. Each query's opening, in order, and the bytes left. -/
+/-- Open a commitment at `positions` from the back of the proof's bytes (the statement's
+`openWith`): the leaves at the distinct positions, ascending, then the siblings a level at a time;
+reject unless every node reached at the top is `root`. Each query's opening, in order, and the
+bytes left before those read. -/
 def openWithHash (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
   let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
     fun (acc, bytes) q ↦
-    (takeWords row bytes).map fun (words, bytes) ↦
+    (takeRowBack row bytes).map fun (words, bytes) ↦
       (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
   match leaves? with
   | none => pure none

@@ -220,7 +220,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (4, "178bb89e48b55cc7a3c585f2eb5bb350e22a71fec626b56a9ea4d07086ddbbda"),
+        (4, "bc9850ae0acf80652a049b2ca3bad5ad3ffb7960e4c6756b9ad506f6b95cd246"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -517,10 +517,32 @@ fn forged_opening_hints_are_rejected() {
 }
 
 /// An unflagged cap node unflags its children, so the root hashes every cap leaf a path reaches: with each node
-/// between the root and the leaves unflagged, and the leaves the paths reach still flagged, every level is refused.
+/// between the root and the leaves unflagged, and the leaves the paths reach still flagged, every level is refused. A
+/// node with one reached child, its left or its right, is refused where it unflags that child, which nothing else checks.
 #[test]
 fn an_unflagged_cap_node_unflags_its_children() {
     let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let unflag = ["flags[GEN ** (2 * node)] = 0", "flags[GEN ** (2 * node + 1)] = 0"];
+    for (side, check) in unflag.into_iter().enumerate() {
+        let forgery = Box::new(move |hints: &mut Hints| {
+            let (flags, node) = hints
+                .stream_mut("merkle_cap_active")
+                .iter_mut()
+                .find_map(|flags| {
+                    let one =
+                        |node: &usize| flags[2 * node + side] != F128::ZERO && flags[2 * node + 1 - side] == F128::ZERO;
+                    let node = (2..flags.len() / 2).find(one)?;
+                    Some((flags, node))
+                })
+                .expect("a cap node with one reached child");
+            flags[node] = F128::ZERO;
+        });
+        let refused = refusal(
+            aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+            "a cap node with one reached child unflagged",
+        );
+        assert_refused_at(&refused, "verify_merkle_cap", check);
+    }
     for level in 0..opened_levels(&child).len() {
         let forgery = Box::new(move |hints: &mut Hints| {
             let flags = hints.entry_mut("merkle_cap_active", level);
@@ -532,7 +554,6 @@ fn an_unflagged_cap_node_unflags_its_children() {
             "internal cap nodes unflagged",
         );
         // The reached leaf is a left or a right child.
-        let unflag = ["flags[GEN ** (2 * node)] = 0", "flags[GEN ** (2 * node + 1)] = 0"];
         let at_cap = unflag
             .iter()
             .any(|check| refused_at(&refused, "verify_merkle_cap", check));
@@ -603,26 +624,6 @@ fn a_tie_past_the_walk_is_refused_at_once() {
     );
     // The bound is inlined, and the compiled function holding it varies with the guest: the line names it.
     assert_refused_at(&refused, "", &format!("assert log(tie) < {ties}"));
-}
-
-/// The proof repeats the final queries' first challenge, and the guest checks the echo where it reads it.
-#[test]
-fn the_echo_must_repeat_the_first_challenge() {
-    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
-    let summary = replay(&child);
-    // The echo comes right before the closing sumcheck, which ends the proof: two scalars a round over the final lane's
-    // low part, with no grind.
-    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
-    let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
-    let mu = layout_of(kbc, summary.log_memory, rows).shape.mu;
-    let (_, columns, _) = whir_levels(mu, summary.log_inv_rate).unwrap();
-    let echo = summary.read.scalars.len() - 1 - 2 * columns.last().unwrap();
-    let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("stream", 0)[echo] += F128::ONE);
-    let refused = refusal(
-        aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
-        "a forged echo",
-    );
-    assert_refused_at(&refused, "opening_echo_round", "assert echo == first");
 }
 
 /// Two queries at one position open it once, either of them, and the other repeats that one: not another opened
@@ -752,14 +753,37 @@ fn aggregate_two_to_one() {
     let mut long = left.clone();
     long.1.proof.push(0);
     assert_eq!(node_of(long), Some(AggregateError::InvalidChild));
-    // A flipped byte of the closing sumcheck, then of the final Merkle opening: the replay walks it, the guest refuses.
-    for back in [1, 2 * 16 * verifier::RESIDUAL_MAX_LOG + 1] {
+    // A flipped byte of the closing sumcheck, the last scalar, then of the final Merkle opening, which the openings
+    // after the scalars put first: the replay walks it, the guest refuses.
+    let summary = replay(&left);
+    let scalars = 16 * summary.read.scalars.len();
+    for at in [scalars - 1, scalars] {
         let mut forged = left.clone();
-        let at = forged.1.proof.len() - back;
         forged.1.proof[at] ^= 1;
         assert!(!forged.1.verify(&forged.0));
         assert_eq!(node_of(forged), Some(AggregateError::ProvingFailed));
     }
+    // A flipped byte of level 0's first sibling, read right below its rows at the proof's end: the paths climb to
+    // another root, refused where it meets the commitment.
+    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
+    let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
+    let lanes = layout_of(kbc, summary.log_memory, rows).shape.n_lanes;
+    let positions: Vec<u64> = summary.read.openings[0].iter().map(|path| path.leaf_index).collect();
+    let mut forged = left.clone();
+    let at = forged.1.proof.len() - 8 * lanes * distinct(&positions).len() - 1;
+    forged.1.proof[at] ^= 1;
+    let leaves = |node: &Node| {
+        replay(node).read.openings[0]
+            .iter()
+            .map(|path| path.leaf.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(leaves(&forged), leaves(&left), "a sibling, not a row");
+    let refused = refusal(
+        aggregate(&[forged, right.clone()], vec![], vec![], None, OutputClaims::All),
+        "a forged level-0 sibling",
+    );
+    assert_refused_at(&refused, "open_stacked", "level_roots[GEN ** (2 * lvl)] = root_0");
     let node = prove(&[left, right], &[], &[]);
     assert_eq!(node.0.lean_xmss.len(), SMALL_LEAF_SIZE + big);
 }
@@ -921,6 +945,77 @@ fn grind_check_reads_the_low_bits() {
     for lane in [1, 0b100, 0xFEDC_BA98_7654_321A] {
         assert!(check(lane).is_err(), "{lane:#x} has a low bit set");
     }
+}
+
+/// `fs_grind_squeeze` checks the nonce it absorbs, with four scalars waiting, which permute first, and with fewer: a
+/// nonce whose proof of work has a low bit set is refused at the grind check.
+#[test]
+fn a_grind_squeeze_checks_its_nonce() {
+    let mut rng = StdRng::seed_from_u64(10);
+    for k in [1, 4] {
+        let guest = guest_snippet(
+            &format!(
+                r#"    tabs = exponent_tables() * GEN ** WIN_TAB_AT
+    cap = StackBuf(5)
+    hint_witness(cap, "cap")
+    stream = HeapBuf(GEN ** {n})
+    hint_witness(stream[0:{n}], "stream")
+    sp = fs_cap(cap[0], cap[1], cap[2], cap[3], cap[4])
+    cursor = stream
+    rate = StackBuf(8)
+    for j in unroll(0, {k}):
+        x, cursor = fs_next(rate, j, cursor)
+    nxt, challenge, cursor = fs_grind_squeeze(sp, rate, {k}, cursor, tabs, 16)
+    return
+"#,
+                n = k + 1
+            ),
+            20,
+        );
+        let mut hints = Hints::default();
+        for (name, len) in [("cap", 5), ("stream", k + 1)] {
+            let words = (0..len).map(|_| F128::new(rand::Rng::random(&mut rng), rand::Rng::random(&mut rng)));
+            hints.push(name, words.collect());
+        }
+        let refused = execute(&guest, &hints.0, [F128::ZERO, F128::ZERO])
+            .err()
+            .expect("a nonce that does not grind");
+        assert_refused_at(&refused.to_string(), "", "assert_in_k(high, lane)");
+    }
+}
+
+/// A forged grinding nonce is refused at the grind that reads it, each at a grind of its own: the final level's last
+/// fold round's, with four scalars waiting, and its query nonce, and the level before's OOD and query nonces.
+#[test]
+fn a_forged_nonce_is_refused_at_its_grind() {
+    let child = prove(&[], &get_signers::<StableProver>(SMALL_LEAF_SIZE), &[]);
+    let summary = replay(&child);
+    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
+    let rows = std::array::from_fn(|t| summary.table_rows[t] as usize);
+    let mu = layout_of(kbc, summary.log_memory, rows).shape.mu;
+    let (config, columns, _) = whir_levels(mu, summary.log_inv_rate).unwrap();
+    let (folds, yr) = (*config.folds.last().unwrap(), *columns.last().unwrap());
+    // Back from the stream's end: the closing sumcheck, two scalars a round with no grind, the final query nonce, the
+    // final lane, the final level's fold rounds, four scalars and a nonce each, then the level before's query nonce,
+    // its OOD value and its OOD nonce.
+    let final_query = summary.read.scalars.len() - 1 - 2 * yr;
+    let last_round = final_query - ((1 << yr) + folds) - 1;
+    let query = last_round - 5 * folds;
+    let nonces = [last_round, final_query, query - 2, query];
+    let pcs: std::collections::BTreeSet<String> = nonces
+        .into_iter()
+        .map(|at| {
+            let forgery = Box::new(move |hints: &mut Hints| hints.entry_mut("stream", 0)[at] += F128::ONE);
+            let refused = refusal(
+                aggregate_forged(forgery, std::slice::from_ref(&child), vec![], vec![], &[]),
+                "a forged nonce",
+            );
+            assert_refused_at(&refused, "open_stacked", "assert_in_k(high, lane)");
+            let (_, pc) = refused.split_once(" at pc ").unwrap();
+            pc.split_once(' ').unwrap().0.to_string()
+        })
+        .collect();
+    assert_eq!(pcs.len(), nonces.len(), "each refused at its own grind");
 }
 
 /// No honest proof has a zero challenge, so `level_residual_slow`, the sum for a level with one, never runs on a real
@@ -1189,6 +1284,12 @@ fn walk_link_ties_consecutive_paths() {
         let (left, right) = (at((5, 4)), at((3, 5)));
         accepts(&left, &right, CAP);
         assert!(run(&right, &left, CAP).is_err(), "two cap leaves out of order");
+        // A tie past the walk's levels is refused at its bound, before the dispatch on it.
+        let refused = run(&left, &right, LEVELS + depth)
+            .err()
+            .expect("a tie past the walk")
+            .to_string();
+        assert_refused_at(&refused, "", &format!("assert log(tie) < {}", LEVELS + depth));
         // A path that reaches a cap leaf first hashes to it, in both of its cells.
         for (path, byte) in [(0, 0), (0, 31), (1, 0), (1, 31)] {
             let mut tops = [node(&left, depth), node(&right, depth)];
@@ -1257,7 +1358,7 @@ fn level_repeats_take_opened_queries() {
         ("an opened query", [5, 5, 5, 5], [0, 1], [(1, 0), (2, 0)]),
         ("one query twice", [5, 6, 5, 6], [0, 1], [(2, 0), (2, 0)]),
         ("past the queries", [5, 6, 5, 6], [0, 1], [(2, 0), (4, 1)]),
-        ("a query past them", [5, 6, 5, 6], [0, 1], [(2, 0), (3, 5)]),
+        ("a query past them", [5, 6, 5, 6], [0, 1], [(2, 0), (3, 4)]),
         ("an opening past them", [5, 6, 5, 5], [0, 4], [(2, 0), (3, 0)]),
     ];
     for (what, positions, opened, repeats) in refused {
@@ -1266,41 +1367,160 @@ fn level_repeats_take_opened_queries() {
     }
 }
 
-/// `final_folds` checks each final query's fold against the final lane at the query's point. A lane of two coefficients
-/// at `mu = 0` is `h0 + h1 x`: the folds it gives pass, and a fold off by one is refused.
+/// The final level's queries are checks: `level_queries` walks each into the level's Merkle tree and checks its row's
+/// fold against the final lane at its position (`final_folds`). At a real final level's shape, rows that fold onto the
+/// lane pass, and a lane off by one in any coefficient is refused there.
 #[test]
 fn a_final_query_off_the_lane_is_refused() {
+    let kbc = unified_guest().prog.len().trailing_zeros() as usize;
+    let mu = verifier::min_execution_stacked_log(kbc);
+    let (config, columns, depths) = whir_levels(mu, verifier::MIN_LOG_INV_RATE).unwrap();
+    let last = config.folds.len() - 1;
+    let (folds, depth, n, yr) = (config.folds[last], depths[last], config.queries[last], columns[last]);
+    let (cap, per_word, n_hs) = (merkle_cap_depth(n, depth), 128 / depth, (1 << yr) + folds);
+    let path_depth = depth - cap;
     let guest = guest_snippet(
-        r#"    queries = HeapBuf(GEN ** (Q_FOLD + LIG_POS_CAP))
-    hint_witness(queries[0:2], "points")
-    folds = StackBuf(2)
-    hint_witness(folds, "folds")
-    queries[GEN ** Q_FOLD] = folds[0]
-    queries[GEN ** (Q_FOLD + 1)] = folds[1]
-    lane = HeapBuf(GEN ** 2)
-    hint_witness(lane[0:2], "lane")
-    final_folds(queries, lane, GEN ** 2, 0, 2, 1)
+        &format!(
+            r#"    tabs = exponent_tables() * GEN ** WIN_TAB_AT
+    queries = HeapBuf(GEN ** (Q_FOLD + LIG_POS_CAP))
+    words = HeapBuf(GEN ** {words})
+    hint_witness(words[0:{words}], "words")
+    for k in unroll(0, {words}):
+        decode_query_windows(words[GEN ** k], queries * GEN ** (k * {per_word}), tabs, {depth}, {cap})
+    coefs = HeapBuf(GEN ** {coefs})
+    hint_witness(coefs[0:{coefs}], "coefs")
+    lane = HeapBuf(GEN ** {n_hs})
+    hint_witness(lane[0:{n_hs}], "lane")
+    hs = HeapBuf(GEN ** {n_hs})
+    for c in unroll(0, {n_hs}):
+        sc = 1
+        for i in unroll(0, {hs_bits}):
+            if const((c // 2 ** i) % 2 == 1):
+                sc = sc * VANISH_INVS_BY_COLS[{vanish} + i]
+        hs[GEN ** c] = lane[GEN ** c] * sc
+    root_0, root_1, lam_pow = level_queries(0, coefs, hs, queries, 1, tabs, {n}, 0, {folds}, {cells}, {depth}, {cap}, {yr}, {n_hs}, {hs_bits}, 1)
     return
 "#,
-        20,
+            words = n.div_ceil(per_word),
+            coefs = 2 * folds,
+            hs_bits = yr + 1,
+            vanish = yr * (yr + 1) / 2,
+            cells = 1 << folds,
+        ),
+        kbc,
     );
-    let mut rng = StdRng::seed_from_u64(8);
+    let mut rng = StdRng::seed_from_u64(9);
     let mut scalar = || F128::new(rand::Rng::random(&mut rng), rand::Rng::random(&mut rng));
-    let lane = [scalar(), scalar()];
-    let points = [F128::new(5, 0), F128::new(1 << 40 | 3, 0)];
-    let run = |forged: Option<usize>| {
+    let coefs: Vec<F128> = (0..2 * folds).map(|_| scalar()).collect();
+    let lane: Vec<F128> = (0..n_hs).map(|_| scalar()).collect();
+    let mut rows: Vec<Vec<F128>> = (0..1 << depth)
+        .map(|_| (0..1 << folds).map(|_| scalar()).collect())
+        .collect();
+    let fold = |row: &[F128], x: u64| {
+        let mut lanes = row.to_vec();
+        for round in coefs.chunks(2) {
+            let affine = round[0] + round[1] * F128::new(x, 0);
+            lanes = lanes.chunks(2).map(|pair| pair[1] + affine * pair[0]).collect();
+        }
+        lanes[0]
+    };
+    // The lane at x, sum_c p_c prod_(i in c) What_i(x), as `verifier::whir` evaluates it.
+    let lane_at = |lane: &[F128], x: u64| {
+        let what = verifier::Subspace::new(yr).at(verifier::K(x));
+        let term = |(c, &p): (usize, &F128)| {
+            let bits = (0..what.len()).filter(|i| c >> i & 1 == 1);
+            bits.fold(p, |term, i| term * F128::new(what[i].0, 0))
+        };
+        lane.iter()
+            .enumerate()
+            .map(term)
+            .fold(F128::ZERO, |sum, term| sum + term)
+    };
+    // Distinct positions, each row set to fold onto the lane by its last word, whose weight in the fold is 1.
+    let mut positions: Vec<u64> = Vec::new();
+    while positions.len() < n {
+        let x = rand::Rng::random_range(&mut rng, 0..1u64 << depth);
+        if !positions.contains(&x) {
+            positions.push(x);
+        }
+    }
+    for &x in &positions {
+        let row = &mut rows[x as usize];
+        let last = row.len() - 1;
+        row[last] = F128::ZERO;
+        row[last] = fold(row, x) + lane_at(&lane, x);
+    }
+    let mut tree = vec![
+        rows.iter()
+            .map(|row| hash_words(row.iter().flat_map(|w| [w.c0, w.c1])))
+            .collect::<Vec<_>>(),
+    ];
+    while tree.last().unwrap().len() > 1 {
+        let level = tree
+            .last()
+            .unwrap()
+            .chunks(2)
+            .map(|pair| hash_pair(&pair[0], &pair[1]))
+            .collect();
+        tree.push(level);
+    }
+    // The opening's hints, as `merkle_hints` gives them: the cap's nodes, node k at height depth - log2(k), flagged
+    // where a path climbs; then the positions in increasing order, each tied to the one before where they part.
+    let run = |lane: &[F128]| {
         let mut hints = Hints::default();
-        hints.push("points", points.to_vec());
-        let off = |q: usize| if forged == Some(q) { F128::ONE } else { F128::ZERO };
-        let fold = |q: usize| lane[0] + lane[1] * points[q] + off(q);
-        hints.push("folds", vec![fold(0), fold(1)]);
+        let word = |chunk: &[u64]| {
+            let word = chunk
+                .iter()
+                .enumerate()
+                .fold(0u128, |word, (j, &x)| word | u128::from(x) << (j * depth));
+            F128::new(word as u64, (word >> 64) as u64)
+        };
+        hints.push("words", positions.chunks(per_word).map(word).collect());
+        hints.push("coefs", coefs.clone());
         hints.push("lane", lane.to_vec());
+        let node = |k: usize| match k {
+            0 => [F128::ZERO; 2],
+            _ => hash_to_scalars(&tree[depth - k.ilog2() as usize][k - (1 << k.ilog2())]),
+        };
+        hints.push("merkle_caps", (0..2 << cap).flat_map(node).collect());
+        let mut active = vec![F128::ZERO; 2 << cap];
+        for &x in &positions {
+            let mut k = (1 << cap) + (x >> path_depth) as usize;
+            while k > 1 {
+                active[k] = F128::ONE;
+                k /= 2;
+            }
+        }
+        hints.push("merkle_cap_active", active);
+        hints.push("merkle_distinct", vec![count(n)]);
+        let mut by_position: Vec<usize> = (0..n).collect();
+        by_position.sort_by_key(|&q| positions[q]);
+        for (i, &q) in by_position.iter().enumerate() {
+            let x = positions[q];
+            let tie = match i {
+                0 => 0,
+                _ => match (x ^ positions[by_position[i - 1]]).ilog2() as usize {
+                    parting if parting < path_depth => 2 + parting,
+                    _ => 1,
+                },
+            };
+            hints.push("merkle_slots", vec![count(q), count(tie)]);
+            hints.push("merkle_leaf_rows", rows[x as usize].clone());
+            for (height, level) in tree[..path_depth].iter().enumerate() {
+                hints.push(
+                    "merkle_children",
+                    hash_to_scalars(&level[(x >> height) as usize ^ 1]).to_vec(),
+                );
+            }
+        }
         execute(&guest, &hints.0, [F128::ZERO, F128::ZERO])
     };
-    assert!(run(None).expect("the lane's folds").unconstrained_reads.is_empty());
+    assert!(run(&lane).expect("rows on the lane").unconstrained_reads.is_empty());
     let check = "assert query[GEN ** Q_FOLD] == novel_eval(hs, ws, n_hs, hs_bits)";
-    for query in 0..2 {
-        let refused = run(Some(query)).err().expect("a fold off the lane").to_string();
+    for c in 0..n_hs {
+        let mut off = lane.clone();
+        off[c] += F128::ONE;
+        let refused = run(&off).err().expect("a lane off the rows").to_string();
         assert_refused_at(&refused, "final_folds", check);
     }
 }

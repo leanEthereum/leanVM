@@ -119,13 +119,12 @@ def foldRoundCost : ℕ := 4 + 5 + 2 * 4
 level its fold rounds; on a non-final level the commitment, its high part, the out-of-domain
 point and its value, the proofs of work, the query positions and the batching challenge, and the
 openings at `height`; on the final level the folded lane, the proof of work, the query
-positions, at least one challenge, and their first challenge's echo, the openings, and the tail
-sumcheck. -/
+positions, the openings, and the tail sumcheck. -/
 def whirCost (height : ℕ) : ℕ → List Whir.Level → ℕ
   | _, [] => 0
   | μ, [level] =>
     foldRoundCost * level.fold + (2 ^ (μ - level.fold) + level.fold) + 5 +
-      (4 * max 1 (queryRounds (μ - level.fold + level.logInvRate) level.queries) + 1) +
+      4 * queryRounds (μ - level.fold + level.logInvRate) level.queries +
       VerifierProgram.openCost height level.queries + (μ - level.fold) * roundCost 3
   | μ, level :: next :: rest =>
     foldRoundCost * level.fold + 2 + level.fold + 5 + 4 * (μ - level.fold) + 1 + 5 +
@@ -158,7 +157,7 @@ def queryDepthsLE : ℕ → List Whir.Level → Bool
 def costHeight : ℕ := 28
 
 /-- The bound on the WHIR levels' cost over every admissible ladder (`ladder_cost`). -/
-def whirBound : ℕ := 43141
+def whirBound : ℕ := 43140
 
 /-- The cost of one layer of the Keccak reduction at a point of `L` coordinates: the product
 polynomial, its proof of work and point, the pack rounds, the bit-position sumcheck, the three
@@ -785,17 +784,15 @@ theorem costs_sampleQueriesAux (depth : ℕ) (hd1 : 1 ≤ depth) (hd : depth ≤
     ∀ (fuel remaining : ℕ),
     VerifierProgram.Costs height (sampleQueriesAux depth fuel remaining) (4 * queryRounds depth
         remaining)
-      fun r ↦ r.2.length ≤ remaining
+      fun qs ↦ qs.length ≤ remaining
   | 0, _ => Nat.zero_le _
   | fuel + 1, remaining => by
     refine VerifierProgram.Costs.ite (fun _ ↦ Nat.zero_le _) fun hr ↦ VerifierProgram.Costs.seq
         VerifierProgram.Costs.sampleE
-      (fun c _ ↦ VerifierProgram.Costs.seq (costs_sampleQueriesAux depth hd1 hd fuel _) (fun r hqs
+      (fun c _ ↦ VerifierProgram.Costs.seq (costs_sampleQueriesAux depth hd1 hd fuel _) (fun qs hqs
           ↦ ?_) ?_)
       ?_
-    · obtain ⟨_, qs⟩ := r
-      show (List.map _ (List.range (min (128 / depth) remaining)) ++ qs).length ≤ remaining
-      simp only at hqs
+    · show (List.map _ (List.range (min (128 / depth) remaining)) ++ qs).length ≤ remaining
       simp only [List.length_append, List.length_map, List.length_range]
       omega
     · have := queryRounds_step hd1 hd hr
@@ -805,7 +802,7 @@ theorem costs_sampleQueriesAux (depth : ℕ) (hd1 : 1 ≤ depth) (hd : depth ≤
 
 theorem costs_sampleQueries (depth count : ℕ) (hd : 1 ≤ depth ∧ depth ≤ 64) :
     VerifierProgram.Costs height (sampleQueries depth count) (4 * queryRounds depth count)
-      fun r ↦ r.2.length ≤ count :=
+      fun qs ↦ qs.length ≤ count :=
   costs_sampleQueriesAux depth hd.1 hd.2 count count
 
 /-- Gluing a level's claims keeps the `α`s. -/
@@ -835,22 +832,15 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     obtain ⟨s', rounds⟩ := r
     simp only at hr
     have hm : logN - s'.alphas.length = μ - level.fold := by rw [hr]; omega
-    have hmax := le_max_right 1 (queryRounds (μ - level.fold + level.logInvRate) level.queries)
     refine VerifierProgram.Costs.seq (VerifierProgram.Costs.readN _) (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
           VerifierProgram.Costs.seq
-        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun r hq ↦ ?_)
+        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun queries hq ↦ ?_)
           ?_) ?_) ?_
-    · obtain ⟨first, queries⟩ := r
-      simp only at hq
-      have hqm := openCost_mono (height := height) hq
-      -- The echo of the first challenge, then the openings.
-      refine VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun echo _ ↦
+    · have hqm := openCost_mono (height := height) hq
+      refine VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
         VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
-        VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
-        VerifierProgram.Costs.seq (VerifierProgram.Costs.require (n := 0) _) (fun _ _ ↦
-          VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_)
-          (Nat.zero_le _)) ?_
+          VerifierProgram.Costs.seq (costs_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (VerifierProgram.Costs.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
       all_goals simp only [hm, hP, hr3, List.length_replicate]
@@ -873,11 +863,9 @@ theorem costs_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦
       VerifierProgram.Costs.seq (VerifierProgram.Costs.grindP _) (fun _ _ ↦
       VerifierProgram.Costs.seq
-        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun r hq ↦ ?_)
+        (costs_sampleQueries _ level.queries (by rw [hm]; exact hD.1)) (fun queries hq ↦ ?_)
           ?_) ?_) ?_) ?_) ?_) ?_) ?_
-    · obtain ⟨_, queries⟩ := r
-      simp only at hq
-      have hqm := openCost_mono (height := height) hq
+    · have hqm := openCost_mono (height := height) hq
       refine VerifierProgram.Costs.seq VerifierProgram.Costs.sampleE (fun lam _ ↦
         VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP index queries) (fun words _ ↦
           (costs_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _

@@ -553,15 +553,14 @@ end
 section
 
 /-!
-# The descent across levels over arrays
+# The step up a level over arrays
 
 The step up a level (`upAt`) evaluates, on the level's domain, the message whose block `u` is
 the next level's lane `u`'s low part, plus `Ŵ_κ` times the high part. Over arrays (`upAtA`): the
 low parts by the inverse transform (`novelInvE`), the message (`msgA`) evaluated by the additive
 NTT limb by limb (`Prover.ntt`, `Prover.Enc.ntt_getD`), `Ŵ_κ(x)` and the novel basis at `x` from
 the table of `Ŵ_c` on the basis (`Prover.hatAt`). The final polynomial is evaluated from the same
-table (`polyOfAtH`). So the descent across levels over arrays (`descendTraceA`) is the descent over
-values with one-error decoding (`descendTraceA_eq`).
+table (`polyOfAtH`). Each is its form over values (`upAtA_eq`, `polyOfAtH_eq`).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound
@@ -683,50 +682,6 @@ theorem upAtA_eq' {κ κ' m R : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (hκ : κ
       toAV (2 ^ (κ + R)) 0 fun _ x ↦ upAt κ' m hn' hκ V' high (K.ofBits x) := by
   subst hκ
   exact upAtA_eq hn' h64 hR V' high
-
-/-! ## Across levels -/
-
-/-- **The descent across levels, over arrays.** -/
-def descendTraceA (codes : ℕ → LevelCode) (OAs : List AV) :
-    WhirTrace → ℕ → Option (ℕ × AV)
-  | .final rounds folded, i => descendRoundsA (codes i).dom (codes i).deg (codes i).thr
-      (OAs.getD i #[]) rounds 0
-      (Array.ofFn fun x : Fin (codes i).n ↦ #[polyOfAtH folded x])
-  | .mid rounds high rest, i => (descendTraceA codes OAs rest (i + 1)).bind fun T' ↦
-      if T'.1 = (codes (i + 1)).ℓ ∧ (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ then
-        descendRoundsA (codes i).dom (codes i).deg (codes i).thr (OAs.getD i #[])
-          rounds 0 (upAtA (codes i).κ (codes (i + 1)).κ (codes (i + 1)).ℓ (codes i).R T'.2 high)
-      else none
-
-/-- **The descent across levels over arrays is the descent over values**, with one-error
-decoding. -/
-theorem descendTraceA_eq (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × Word)) {OAs : List AV}
-    (hO : ∀ i j (v : Fin (codes i).n), laneO i cs (codes i).n j v =
-      ((OAs.getD i #[]).getD v #[]).getD j 0) :
-    ∀ (tr : WhirTrace) (i : ℕ), descendTraceA codes OAs tr i =
-      (descendTraceV newtonValsDecoder codes cs tr i).map toAVS
-  | .final rounds folded, i => by
-    have hV : (Array.ofFn fun x : Fin (codes i).n ↦ #[polyOfAtH folded x]) =
-        toAV (codes i).n 0 fun _ x ↦ polyOfAt folded (K.ofBits x) := by
-      rw [toAV_zero]
-      simp only [polyOfAtH_eq]
-    rw [descendTraceA, descendTraceV, hV,
-      descendRoundsA_eq _ _ _ (hO i)]
-  | .mid rounds high rest, i => by
-    rw [descendTraceA, descendTraceV, descendTraceA_eq codes cs hO rest (i + 1)]
-    rcases descendTraceV newtonValsDecoder codes cs rest (i + 1) with _ | ⟨k, V'⟩
-    · rfl
-    · simp only [Option.map_some, Option.bind_some, toAVS]
-      by_cases h1 : k = (codes (i + 1)).ℓ
-      · subst h1
-        by_cases h2 : (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ
-        · rw [ite_eq_left ⟨rfl, h2⟩, dite_eq_left ⟨rfl, h2⟩,
-            upAtA_eq' (two_pow_le_n (codes (i + 1))) h2 (codes i).h64 (codes i).hR V' high]
-          exact descendRoundsA_eq _ _ _ (hO i) rounds 0 _
-        · rw [ite_eq_right fun h ↦ h2 h.2, dite_eq_right fun h ↦ h2 h.2]
-          rfl
-      · rw [ite_eq_right fun h ↦ h1 h.1, dite_eq_right fun h ↦ h1 h.1]
-        rfl
 
 end
 end LeanVM.Protocol.Whir.Sound

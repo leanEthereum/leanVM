@@ -180,10 +180,6 @@ theorem kindDB {B : ℕ} {f : FnId} (hb : TotalLe coreProgram fs f (fun _ ↦ B)
     simp only [osKindEntryOk, beq_iff_eq] at he
     subst he
     exact completeRelRegDB_of_iff (leafSpecOk_of tail_leafSpec) opening_tail_round_holds κ hb
-  | echo =>
-    simp only [osKindEntryOk, beq_iff_eq] at he
-    subst he
-    exact completeRelRegDB_of_iff (leafSpecOk_of echo_leafSpec) opening_echo_round_holds κ hb
   | msg n nonce =>
     simp only [osKindEntryOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at he
     obtain ⟨hm, rfl⟩ := he

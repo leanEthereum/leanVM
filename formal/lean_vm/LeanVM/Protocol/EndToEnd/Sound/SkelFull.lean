@@ -12,13 +12,12 @@ public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 # The whole verifier's skeleton
 
 The cut verifier's skeleton (`SkelDecode.lean`) stops at the final polynomial. The whole
-verifier's goes on: the final level's proof of work, its positions' samples and the echo of their
-first, its opening and the last sumcheck (`skFinalTail`), so `skBodyFull layout ρ` is every
+verifier's goes on: the final level's proof of work, its positions' samples, its opening and the
+last sumcheck (`skFinalTail`), so `skBodyFull layout ρ` is every
 transcript operation of the verifier after the announced sizes, computed from the layout and the
 rate.
 
-* `SkelAt.finalQueries`: the final opening is at the positions its samples give, the echo read
-  between them and the opening keeping the context;
+* `SkelAt.finalQueries`: the final opening is at the positions its samples give;
 * `skel_veBodyG`: the body's skeleton, whatever checks the bytecode's value;
 * **`fits_verifyExecution_ret`**, `fits_deferringVerifierProgram`:
   along a history on which the verifier returns, the history gives the announced sizes
@@ -37,26 +36,23 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 def sqFinalSamples (depth count : ℕ) : ℕ := sqSamples depth count count
 
 /-- **The final opening after its positions**: the final positions' loop from the empty context,
-its echo read, then the opening of commitment `i` at the positions. -/
+then the opening of commitment `i` at the positions. -/
 theorem SkelAt.finalQueries {β : Type} (i depth count : ℕ)
     {f : List ℕ → List (List K) → VerifierProgram β} {sk : List Op}
     (hf : ∀ qs rows, SkelAt [] (f qs rows) sk) :
-    SkelAt [] ((sampleFinalQueries depth count).bind fun qs ↦
+    SkelAt [] ((sampleQueries depth count).bind fun qs ↦
         (VerifierProgram.queryOpenings i qs).bind fun rows ↦ f qs rows)
-      (List.replicate (sqFinalSamples depth count) .sample ++
-        (.read :: .query i depth count :: sk)) := by
-  rw [sampleFinalQueries_bind]
-  exact SkelAt.sampleQueriesAux_bind depth count count [] _ fun drawn first _ ↦
-    SkelAt.readScalar_bind fun echo ↦ SkelAt.require_bind _ (SkelAt.query
-      (by rw [List.append_nil, List.reverse_reverse]) fun rows ↦ hf _ rows)
+      (List.replicate (sqFinalSamples depth count) .sample ++ (.query i depth count :: sk)) :=
+  SkelAt.sampleQueriesAux_bind depth count count [] _ fun _ _ ↦
+    SkelAt.query (by rw [List.append_nil, List.reverse_reverse]) fun rows ↦ hf _ rows
 
 /-- The skeleton of the final level after its folds, `A` the folds made: the final polynomial, the
-proof of work, the positions' samples and the echo of their first, the opening of commitment
-`index` at those positions, and the last sumcheck. -/
+proof of work, the positions' samples, the opening of commitment `index` at those positions, and
+the last sumcheck. -/
 def skFinalTail (logN index A : ℕ) (level : Whir.Level) : List Op :=
   List.replicate (2 ^ (logN - A) + level.fold) .read ++ skGrind Whir.queryGrindingBits ++
     List.replicate (sqFinalSamples (logN - A + level.logInvRate) level.queries) .sample ++
-    [.read, .query index (logN - A + level.logInvRate) level.queries] ++
+    [.query index (logN - A + level.logInvRate) level.queries] ++
     skSum 3 (List.replicate (logN - A) false)
 
 theorem skel_finalTailG (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)

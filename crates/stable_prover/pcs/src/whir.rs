@@ -16,8 +16,7 @@
 //! 2. below the last level, commits the folded lane's low part as the next level's message and sends its high part,
 //!    sends the message's value at an OOD point, draws the queries and `lambda`, opens its own oracle at the queries,
 //!    and adds the OOD and query claims' weights to the weight, the queries' by `induce_basis`;
-//! 3. at the last level, sends the folded lane, repeats the queries' first challenge, opens its oracle at the queries,
-//!    and closes with the tail sumcheck.
+//! 3. at the last level, sends the folded lane, opens its oracle at the queries, and closes with the tail sumcheck.
 
 use fiat_shamir::merkle::Hash;
 use primitives::field::{Acc8, F64, F128, F128x8, dot, powers};
@@ -242,24 +241,19 @@ impl FoldRounds for Dense {
     }
 }
 
-/// The first challenge, then `count` query positions in `0..block_len` in transcript order, duplicates kept, for
-/// `count >= 1`: each challenge `c_0 + c_1 y`, as the integer `c_0 + 2^64 c_1`, gives `floor(128 / log_2(block_len))`
-/// of them, its runs of `log_2(block_len)` bits from the low end, as `verifier`'s `whir.rs` reads them.
-fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> (F128, Vec<usize>) {
+/// `count` query positions in `0..block_len` in transcript order, duplicates kept: each challenge `c_0 + c_1 y`, as
+/// the integer `c_0 + 2^64 c_1`, gives `floor(128 / log_2(block_len))` of them, its runs of `log_2(block_len)` bits
+/// from the low end, as `verifier`'s `whir.rs` reads them.
+fn sample_queries(ps: &mut ProverState, block_len: usize, count: usize) -> Vec<usize> {
     let d = block_len.trailing_zeros() as usize;
-    let mut first = F128::ZERO;
     let mut out = Vec::with_capacity(count);
     while out.len() < count {
-        let sample = ps.sample();
-        if out.is_empty() {
-            first = sample;
-        }
-        let word = u128::from(sample);
+        let word = u128::from(ps.sample());
         for j in 0..(128 / d).min(count - out.len()) {
             out.push((word >> (j * d)) as usize & (block_len - 1));
         }
     }
-    (first, out)
+    out
 }
 
 /// Prove the weighted claim `<W, f>` on the stack `f` committed in `committed`, `level0` holding its lanes and the
@@ -287,10 +281,8 @@ pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRo
             let _span = tracing::info_span!("Final level").entered();
             ps.add_scalars(&p);
             ps.grind(QUERY_GRINDING_BITS);
-            let (first, queries) = sample_queries(ps, block_len, config.queries[level]);
-            // The echo: the queries' first challenge, the answer to the grind.
-            ps.add_scalar(first);
-            ps.add_merkle_opening(&oracle.open(&queries));
+            let queries = sample_queries(ps, block_len, config.queries[level]);
+            ps.add_merkle_opening(oracle.open(&queries));
             p.truncate(1 << mu);
             tracing::info_span!("Tail").in_scope(|| product_sumcheck(ps, p, w, 1, F128::ONE));
             return;
@@ -311,9 +303,9 @@ pub(crate) fn open(ps: &mut ProverState, config: &WhirConfig, mut level0: LaneRo
 
         // (query) The queries and lambda, one message; then the oracle's rows there.
         ps.grind(QUERY_GRINDING_BITS);
-        let (_, queries) = sample_queries(ps, block_len, config.queries[level]);
+        let queries = sample_queries(ps, block_len, config.queries[level]);
         let lambda = ps.sample();
-        ps.add_merkle_opening(&oracle.open(&queries));
+        ps.add_merkle_opening(oracle.open(&queries));
         oracle = next;
 
         // (next level) `W += lambda eq(z, .) + sum_q lambda^(q+2) W_(x_q)`.

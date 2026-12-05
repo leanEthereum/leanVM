@@ -153,7 +153,6 @@ import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Sumcheck.Run
 import LeanVM.Guest.B1.Fs.TailRoundP
-import LeanVM.Guest.B1.Fs.EchoRoundP
 import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Whir.Bases
 import LeanVM.Guest.B1.Whir.CAtoms
@@ -362,7 +361,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
     (`LeanVM.Guest.B1.Sumcheck.Run, []),
     (`LeanVM.Guest.B1.Fs.TailRoundP, [`opening_tail_round]),
-    (`LeanVM.Guest.B1.Fs.EchoRoundP, [`opening_echo_round]),
     (`LeanVM.Guest.B1.Fs.Templates, []),
     (`LeanVM.Guest.B1.Whir.Bases, []),
     (`LeanVM.Guest.B1.Whir.CAtoms, []),

@@ -44,7 +44,8 @@ The prover is transcribed from leanVM:
   its root's bytes are its two halves' (`digestHalves`, `digestBytes_eq_halves`);
 * an opening is the tree's pruned opening at the positions (`openingBytes`, `prunedBytes`): the
   rows the proof carries of the leaves at the distinct positions, then the siblings no path gives
-  (`open`, `crates/fiat_shamir_prover/src/merkle.rs`).
+  (`open`, `crates/fiat_shamir_prover/src/merkle.rs`), its tokens last first after the rest of the
+  proof, the verifier reading openings from the back.
 
 An interactive prover is a `Strategy`: the scalar it sends and the word it commits, each a
 function of the history so far. `runI` is the interactive run against challenges given as a
@@ -68,8 +69,9 @@ probability one over random oracles, conditioned on the proof-of-work searches s
 function of `H` and `F`.
 
 The proof is a simulation: from a history `h` and sponge `sp`, if the prover's output from
-there is the bytes `bs`, then `run` from the state with sponge `sp`, bytes `bs ++ rest` and the
-roots of the trees committed in `h` returns `true` with exactly `rest` left, wherever the honest
+there is the bytes `bs`, then `bs` is a front `f` and a back `b`, and `run` from the state with
+sponge `sp`, bytes `f ++ mid ++ b` and the roots of the trees committed in `h` returns `true` with
+exactly `mid` left, wherever the honest
 transcript passes every check of the program (`traceOk`: its proofs of work find their nonces,
 nothing waits where the program absorbs, every committed word fits its commitment, every opening
 is of a committed word at positions that are leaves, and the program returns `true`):
@@ -244,7 +246,7 @@ def proveFrom (S : Strategy) (fuel : ℕ) {α : Type} :
     | some (ht, _, word) =>
       (proveFrom S fuel (k (ps.map fun q ↦ word (q % 2 ^ ht))) sp
         (h ++ [Ev.query (ps.map fun q ↦ word (q % 2 ^ ht))]) rs).map
-        (openingBytes H ht (rs.getD i 0) word ps ++ ·)
+        (· ++ openingBytes H ht (rs.getD i 0) word ps)
 
 /-- The honest prover: the proof of the program from the seed state and the empty history, or
 `none` if a proof-of-work search finds no nonce below `fuel`. -/
@@ -389,7 +391,7 @@ theorem openWithHash_openingBytes {height width row : ℕ} {word : Word}
     (hw : RowShaped width row word) (ps : List ℕ) (hps : ∀ q ∈ ps, q < 2 ^ height)
     (rest : Bytes) :
     openWithHash (m := Id) H (treeRoot H height word) height width row ps
-        (openingBytes H height row word ps ++ rest) =
+        (rest ++ openingBytes H height row word ps) =
       some (ps.map (openingAt H height word), rest) := by
   have hlt (k : ℕ) (hk : k ≤ height) {q : ℕ} (hq : q ∈ ps) : q / 2 ^ k < 2 ^ (height - k) := by
     refine Nat.div_lt_of_lt_mul ?_
@@ -485,60 +487,65 @@ private theorem forall₂_getElem? {α β : Type} {R : α → β → Prop} : ∀
   | _, _, .cons _ ht, i + 1, _, ha => forall₂_getElem? ht (by simpa using ha)
 
 /-- **The simulation, along the transcript.** If the honest prover's run along `p` from `h` at
-the sponge `sp` outputs the bytes `bs` and its transcript passes every check of `p`, the compiled
-verifier of `p` from sponge `sp` with the roots of `h`'s trees accepts on any bytes that start
-with `bs`, leaving exactly what follows them. -/
+the sponge `sp` outputs the bytes `bs` and its transcript passes every check of `p`, then `bs` is
+a front `f` and a back `b`, and the compiled verifier of `p` from sponge `sp` with the roots of
+`h`'s trees accepts on `f`, then any bytes `mid`, then `b`, leaving exactly `mid`. -/
 theorem run_proveFrom_trace (S : Strategy) (fuel : ℕ) (p : VerifierProgram Bool) :
-    ∀ (h : List Ev) (sp : Sponge) (rs : List ℕ) (bs rest : Bytes) (rd : Read),
+    ∀ (h : List Ev) (sp : Sponge) (rs : List ℕ) (bs : Bytes),
       traceOk H F S fuel p sp h → RowsShaped h rs →
       proveFrom H F S fuel p sp h rs = some bs →
-      ∃ s', runWithHash (m := Id) H F p ⟨sp, bs ++ rest, rootsOf H (commits h) rs, rd⟩ =
-          some (true, s') ∧ s'.proof = rest := by
+      ∃ f b, bs = f ++ b ∧ ∀ (mid : Bytes) (rd : Read), ∃ s',
+        runWithHash (m := Id) H F p ⟨sp, f ++ mid ++ b, rootsOf H (commits h) rs, rd⟩ =
+          some (true, s') ∧ s'.proof = mid := by
   induction p with
   | fail =>
-    intro h sp rs bs rest rd ht
+    intro h sp rs bs ht
     exact absurd ht id
   | ret b =>
-    intro h sp rs bs rest rd ht _ hp
+    intro h sp rs bs ht _ hp
     simp only [traceOk] at ht
     simp only [proveFrom, Option.some.injEq] at hp
     subst ht hp
-    exact ⟨_, rfl, rfl⟩
+    exact ⟨[], [], rfl, fun mid rd ↦ ⟨_, by simp; rfl, rfl⟩⟩
   | read k ih =>
-    intro h sp rs bs rest rd ht hws hp
+    intro h sp rs bs ht hws hp
     obtain ⟨hg0, ht⟩ := ht
     simp only [proveFrom] at hp
     obtain ⟨t, htt, rfl⟩ := Option.map_eq_some_iff.mp hp
     have hc : commits (h ++ [Ev.read (S.msg h)]) = commits h := by simp [commits_append, commits]
-    obtain ⟨s', hrun, hs⟩ := ih _ _ _ rs t rest
-      { rd with scalars := rd.scalars ++ [S.msg h] } ht (by rwa [RowsShaped, hc]) htt
+    obtain ⟨f, b, rfl, hk⟩ := ih _ _ _ rs t ht (by rwa [RowsShaped, hc]) htt
+    refine ⟨(S.msg h).toBytes ++ f, b, by simp, fun mid rd ↦ ?_⟩
+    obtain ⟨s', hrun, hs⟩ := hk mid { rd with scalars := rd.scalars ++ [S.msg h] }
     rw [hc] at hrun
-    exact ⟨s', (runWithHash_read_eq_some_iff H F k _ _).mpr ⟨S.msg h, t ++ rest,
-      by rw [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg0, hrun⟩, hs⟩
+    exact ⟨s', (runWithHash_read_eq_some_iff H F k _ _).mpr ⟨S.msg h, f ++ mid ++ b,
+      by simp only [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg0, hrun⟩, hs⟩
   | sample k ih =>
-    intro h sp rs bs rest rd ht hws hp
+    intro h sp rs bs ht hws hp
     simp only [proveFrom] at hp
     have hc : commits (h ++ [Ev.sample (squeezeI F sp).1]) = commits h := by
       simp [commits_append, commits]
-    obtain ⟨s', hrun, hs⟩ := ih _ _ _ rs bs rest rd ht (by rwa [RowsShaped, hc]) hp
+    obtain ⟨f, b, rfl, hk⟩ := ih _ _ _ rs bs ht (by rwa [RowsShaped, hc]) hp
+    refine ⟨f, b, rfl, fun mid rd ↦ ?_⟩
+    obtain ⟨s', hrun, hs⟩ := hk mid rd
     rw [hc] at hrun
     refine ⟨s', ?_, hs⟩
     rw [← hrun]
     rfl
   | grind b k ih =>
-    intro h sp rs bs rest rd ht hws hp
+    intro h sp rs bs ht hws hp
     obtain ⟨hg0, n, hn, ht⟩ := ht
     simp only [proveFrom, hn] at hp
     obtain ⟨t, htt, rfl⟩ := Option.map_eq_some_iff.mp hp
     have hc : commits (h ++ [Ev.grind b]) = commits h := by simp [commits_append, commits]
-    obtain ⟨s', hrun, hs⟩ := ih _ _ rs t rest
-      { rd with scalars := rd.scalars ++ [n] } ht (by rwa [RowsShaped, hc]) htt
+    obtain ⟨f, bk, rfl, hk⟩ := ih _ _ rs t ht (by rwa [RowsShaped, hc]) htt
+    refine ⟨n.toBytes ++ f, bk, by simp, fun mid rd ↦ ?_⟩
+    obtain ⟨s', hrun, hs⟩ := hk mid { rd with scalars := rd.scalars ++ [n] }
     rw [hc] at hrun
-    exact ⟨s', (runWithHash_grind_eq_some_iff H F b k _ _).mpr ⟨n, t ++ rest,
-      by rw [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg0,
+    exact ⟨s', (runWithHash_grind_eq_some_iff H F b k _ _).mpr ⟨n, f ++ mid ++ bk,
+      by simp only [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg0,
       powOk_of_findNonce F hn, hrun⟩, hs⟩
   | commit ht w r k ih =>
-    intro h sp rs bs rest rd htr hws hp
+    intro h sp rs bs htr hws hp
     obtain ⟨hg0, hw, htr⟩ := htr
     simp only [proveFrom] at hp
     obtain ⟨t, htt, rfl⟩ := Option.map_eq_some_iff.mp hp
@@ -547,9 +554,11 @@ theorem run_proveFrom_trace (S : Strategy) (fuel : ℕ) (p : VerifierProgram Boo
     have hws' : RowsShaped (h ++ [Ev.commit ht w (S.word h)]) (rs ++ [r]) := by
       rw [RowsShaped, hc]
       exact List.rel_append hws (.cons hw .nil)
-    obtain ⟨s', hrun, hs⟩ := ih _ _ (rs ++ [r]) t rest
+    obtain ⟨f, b, rfl, hk⟩ := ih _ _ (rs ++ [r]) t htr hws' htt
+    refine ⟨digestBytes (treeRoot H ht (S.word h)) ++ f, b, by simp, fun mid rd ↦ ?_⟩
+    obtain ⟨s', hrun, hs⟩ := hk mid
       { rd with scalars := rd.scalars ++ [(digestHalves (treeRoot H ht (S.word h))).1,
-          (digestHalves (treeRoot H ht (S.word h))).2] } htr hws' htt
+          (digestHalves (treeRoot H ht (S.word h))).2] }
     have hroots : rootsOf H (commits h ++ [(ht, w, S.word h)]) (rs ++ [r]) =
         rootsOf H (commits h) rs ++ [(treeRoot H ht (S.word h), ht, w, r)] := by
       rw [rootsOf, List.zipWith_append hws.length_eq]
@@ -557,14 +566,15 @@ theorem run_proveFrom_trace (S : Strategy) (fuel : ℕ) (p : VerifierProgram Boo
     rw [hc, hroots] at hrun
     refine ⟨s', (runWithHash_commit_eq_some_iff H F ht w r k _ _).mpr
       ⟨(digestHalves (treeRoot H ht (S.word h))).1, (digestHalves (treeRoot H ht (S.word h))).2,
-        (digestHalves (treeRoot H ht (S.word h))).2.toBytes ++ (t ++ rest), t ++ rest, ?_,
+        (digestHalves (treeRoot H ht (S.word h))).2.toBytes ++ (f ++ mid ++ b), f ++ mid ++ b, ?_,
         takeScalar_toBytes_append _ _, hg0, ?_⟩, hs⟩
-    · rw [digestBytes_eq_halves, List.append_assoc, List.append_assoc]
+    · rw [digestBytes_eq_halves]
+      simp only [List.append_assoc]
       exact takeScalar_toBytes_append _ _
     · rw [digestOfScalars_digestScalars]
       exact hrun
   | query i ps k ih =>
-    intro h sp rs bs rest rd htr hws hp
+    intro h sp rs bs htr hws hp
     obtain ⟨rows, hans, hrange, htr⟩ := htr
     simp only [proveFrom] at hp
     split at hp
@@ -579,20 +589,21 @@ theorem run_proveFrom_trace (S : Strategy) (fuel : ℕ) (p : VerifierProgram Boo
       obtain ⟨r, hr, hw⟩ := forall₂_getElem? hws hc
       have hcq : commits (h ++ [Ev.query (ps.map fun q ↦ word (q % 2 ^ ht))]) = commits h := by
         simp [commits_append, commits]
-      obtain ⟨s', hrun, hs⟩ := ih _ _ _ rs t rest
-        { rd with openings := rd.openings ++ [ps.map (openingAt H ht word)] } htr
-        (by rwa [RowsShaped, hcq]) htt
+      obtain ⟨f, b, rfl, hk⟩ := ih _ _ _ rs t htr (by rwa [RowsShaped, hcq]) htt
+      refine ⟨f, b ++ openingBytes H ht (rs.getD i 0) word ps, by simp, fun mid rd ↦ ?_⟩
+      obtain ⟨s', hrun, hs⟩ := hk mid
+        { rd with openings := rd.openings ++ [ps.map (openingAt H ht word)] }
       rw [hcq] at hrun
       have hroot : (rootsOf H (commits h) rs)[i]? = some (treeRoot H ht word, ht, w, r) := by
         simp [rootsOf, List.getElem?_zipWith, hc, hr]
-      have hopen := openWithHash_openingBytes H hw ps (hrange _ hc) (t ++ rest)
+      have hopen := openWithHash_openingBytes H hw ps (hrange _ hc) (f ++ mid ++ b)
       have hleaves : (ps.map (openingAt H ht word)).map (·.leaf) =
           ps.map fun q ↦ word (q % 2 ^ ht) := by
         rw [List.map_map]
         rfl
       refine ⟨s', (runWithHash_query_eq_some_iff H F i ps k _ _).mpr
-        ⟨_, ht, w, r, ps.map (openingAt H ht word), t ++ rest, hroot, ?_, ?_⟩, hs⟩
-      · rw [List.getD_eq_getElem?_getD, hr, Option.getD_some, List.append_assoc]
+        ⟨_, ht, w, r, ps.map (openingAt H ht word), f ++ mid ++ b, hroot, ?_, ?_⟩, hs⟩
+      · rw [List.getD_eq_getElem?_getD, hr, Option.getD_some, ← List.append_assoc]
         exact hopen
       · rw [hleaves]
         exact hrun
@@ -665,17 +676,18 @@ theorem traceOk_of_acceptsFrom (S : Strategy) (fuel : ℕ) :
 
 /-- **The simulation.** If the strategy wins from `h`, the words committed in `h` fit their
 commitments, and the honest prover's output from `h` at sponge `sp` is `bs`, then the compiled
-verifier, from sponge `sp` with the roots of `h`'s trees, accepts on any bytes that start with
-`bs`, leaving exactly what follows them: `run_proveFrom_trace`, the transcript passing the
-program's checks (`traceOk_of_acceptsFrom`). -/
+verifier, from sponge `sp` with the roots of `h`'s trees, accepts on `bs`, reading every byte:
+`run_proveFrom_trace`, the transcript passing the program's checks (`traceOk_of_acceptsFrom`). -/
 theorem run_proveFrom (S : Strategy) (fuel : ℕ) (p : VerifierProgram Bool) (h : List Ev)
-    (sp : Sponge) (rs : List ℕ) (bs rest : Bytes) (rd : Read) (hacc : S.AcceptsFrom p h)
+    (sp : Sponge) (rs : List ℕ) (bs : Bytes) (rd : Read) (hacc : S.AcceptsFrom p h)
     (hws : RowsShaped h rs) (hP : GrindThenSample p)
     (hg : sp.ground = none ∨ ∃ k, p = .sample k) (hp : proveFrom H F S fuel p sp h rs = some bs) :
-    ∃ s', runWithHash (m := Id) H F p ⟨sp, bs ++ rest, rootsOf H (commits h) rs, rd⟩ =
-        some (true, s') ∧ s'.proof = rest :=
-  run_proveFrom_trace H F S fuel p h sp rs bs rest rd
+    ∃ s', runWithHash (m := Id) H F p ⟨sp, bs, rootsOf H (commits h) rs, rd⟩ =
+        some (true, s') ∧ s'.proof = [] := by
+  obtain ⟨f, b, rfl, hk⟩ := run_proveFrom_trace H F S fuel p h sp rs bs
     (traceOk_of_acceptsFrom H F S fuel p h sp rs bs hacc hP hg hp) hws hp
+  have := hk [] rd
+  rwa [List.append_nil] at this
 
 end Simulation
 
@@ -694,8 +706,7 @@ theorem runProof_prove (H : Bytes → Digest256) (F : KeccakState → KeccakStat
   have hacc : S.AcceptsFrom P [] :=
     Strategy.acceptsFrom_of_runFrom P [] hc hs
   obtain ⟨s', hrun, hs1⟩ :=
-    run_proveFrom H F S fuel P [] ⟨seed, [], none⟩ [] π [] {} hacc .nil hP (Or.inl rfl) hπ
-  rw [List.append_nil] at hrun
+    run_proveFrom H F S fuel P [] ⟨seed, [], none⟩ [] π {} hacc .nil hP (Or.inl rfl) hπ
   simp only [runProofWithHash, bind]
   show (match runWithHash (m := Id) H F P ⟨⟨seed, [], none⟩, π, rootsOf H (commits []) [], {}⟩ with
     | some (true, s) => _ | _ => _) = true

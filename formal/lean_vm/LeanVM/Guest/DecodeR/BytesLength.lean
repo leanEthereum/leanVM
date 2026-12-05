@@ -13,8 +13,8 @@ public import LeanVM.Protocol.OpenLength
 # The length of a child's proof
 
 * `phasesBytes`: `8` bytes a leaf's word and `32` a sibling, over the phases' openings.
-* **`length_skelBytes_le`**: the walk's bytes along a typed run that returns are at most `16` a
-  scalar the run read and `phasesBytes` of the phases it opened.
+* **`length_skelBytes_le`**: the walk's bytes, front and back, along a typed run that returns are
+  at most `16` a scalar the run read and `phasesBytes` of the phases it opened.
 * **`length_decoderBytes_le`**: the same of `decoderBytes`.
 -/
 
@@ -64,7 +64,8 @@ of the phases it opened. -/
 theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : TypedState)
     (sk : List Op) (cs : List E) (a : α) (st' : TypedState),
     runTyped (m := Id) H F p st = some (a, st') → Fits cs p (typedHist F p st) sk →
-    (skelBytes H sk st.roots st.stream st.openings).length + 16 * st'.stream.length +
+    (skelBytes H sk st.roots st.stream st.openings).1.length +
+        (skelBytes H sk st.roots st.stream st.openings).2.length + 16 * st'.stream.length +
         phasesBytes st'.openings ≤ 16 * st.stream.length + phasesBytes st.openings := by
   induction p with
   | ret b0 =>
@@ -90,10 +91,13 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
         cases op <;> simp only [opFits] at hop
         simp only [VerifierProgram.after, Option.some.injEq] at hp'
         subst hp'
-        have ih' : (skelBytes H sk st.roots xs st.openings).length + 16 * st'.stream.length +
+        have ih' : (skelBytes H sk st.roots xs st.openings).1.length +
+            (skelBytes H sk st.roots xs st.openings).2.length + 16 * st'.stream.length +
             phasesBytes st'.openings ≤ 16 * xs.length + phasesBytes st.openings :=
           ih x _ sk _ a st' h hf
-        rw [skelBytes, List.length_append, length_toBytes, List.length_cons]
+        rw [skelBytes]
+        dsimp only
+        rw [List.length_append, length_toBytes, List.length_cons]
         omega
     · cases h
   | sample k ih =>
@@ -126,10 +130,13 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
           cases op <;> simp only [opFits] at hop
           simp only [VerifierProgram.after, ↓reduceIte, Option.some.injEq] at hp'
           subst hp'
-          have ih' : (skelBytes H sk st.roots xs st.openings).length +
+          have ih' : (skelBytes H sk st.roots xs st.openings).1.length +
+              (skelBytes H sk st.roots xs st.openings).2.length +
               16 * st'.stream.length + phasesBytes st'.openings ≤
               16 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
-          rw [skelBytes, List.length_append, length_toBytes, List.length_cons]
+          rw [skelBytes]
+          dsimp only
+          rw [List.length_append, length_toBytes, List.length_cons]
           omega
       · cases h
     · cases h
@@ -149,9 +156,13 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
       simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
       subst hp'
       have ih' : (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
-          st.openings).length + 16 * st'.stream.length + phasesBytes st'.openings ≤
+          st.openings).1.length +
+          (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
+            st.openings).2.length + 16 * st'.stream.length + phasesBytes st'.openings ≤
           16 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
-      rw [skelBytes, List.length_append, List.length_append, length_toBytes, length_toBytes,
+      rw [skelBytes]
+      dsimp only
+      rw [List.length_append, List.length_append, length_toBytes, length_toBytes,
         List.length_cons, List.length_cons]
       omega
   | query i ps k ih =>
@@ -176,7 +187,8 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
       obtain ⟨rfl, -⟩ := hopf
       simp only [VerifierProgram.after, Option.some.injEq] at hp'
       subst hp'
-      have ih' : (skelBytes H sk st.roots st.stream restO).length + 16 * st'.stream.length +
+      have ih' : (skelBytes H sk st.roots st.stream restO).1.length +
+          (skelBytes H sk st.roots st.stream restO).2.length + 16 * st'.stream.length +
           phasesBytes st'.openings ≤ 16 * st.stream.length + phasesBytes restO :=
         ih _ _ sk _ a st' hrun hf
       have h1 := length_prunedOfOpenings_le H root height row phase
@@ -207,7 +219,7 @@ theorem length_decoderBytes_le {bytecode : List K} {iv publicInput : Digest256}
   have hsk : decoderSkel bytecode xs = skSizes ++ skBodyFull a.1 a.2 := by
     rw [decoderSkel, hdec]
   unfold decoderBytes
-  rw [hsk]
+  rw [hsk, List.length_append]
   have := length_skelBytes_le keccak256 keccakF1600 _ _ _ _ _ _ h hfits
   dsimp only at this ⊢
   omega

@@ -92,7 +92,7 @@ theorem midTailC_eq_pre {α : Type} (logN index : ℕ) (level next : Whir.Level)
 def finalTailRest (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
     (s : WhirState) (rounds : List FoldRound) (folded : List E) : VerifierProgram Unit :=
   grindProofOfWork Whir.queryGrindingBits >>= fun _ ↦
-  (sampleFinalQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
+  (sampleQueries (logN - s.alphas.length + level.logInvRate) level.queries >>= fun qs ↦
     queryOpenings index qs >>= fun words ↦
     VerifierProgram.require ((List.zip qs words).all fun (qq, row) ↦
       foldRow (lanesOf index row) (K.ofBits qq) rounds =

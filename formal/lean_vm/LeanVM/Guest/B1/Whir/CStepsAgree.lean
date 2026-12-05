@@ -481,19 +481,17 @@ theorem lvsAgree_of_run (logN lane : ℕ) :
       obtain ⟨qs', st2, hq1, h⟩ := rT_bind_some h
       have hq := allQ_bind hq1 hq
       simp only at hs1 hs2
-      have hw : W.fold ++ ([W.nn] ++ challengeOf (W.qS (rsF level cap rw)) :: tailWords W.pairs) =
-          fold ++ nn :: xs2 := by
+      have hw : W.fold ++ ([W.nn] ++ tailWords W.pairs) = fold ++ nn :: xs2 := by
         rw [← List.append_assoc]; exact hs1.trans (by rw [hs2])
       obtain ⟨e1, e2⟩ := List.append_inj hw (by rw [hfl, hfin.flen])
       simp only [List.singleton_append, List.cons.injEq] at e2
-      obtain ⟨e2, e3⟩ := e2
-      subst e1 e2 e3
+      obtain ⟨e2, -⟩ := e2
+      subst e1 e2
       have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw)))
           (challengeOf (W.qS (rsF level cap rw))) sp :=
         ⟨⟨W.qS (rsF level cap rw), [], some (challengeOf (W.qS (rsF level cap rw)))⟩, rfl, rfl, rfl⟩
-      have hfq := runT_of_runsFromG (sampleFinalQueries_runG d level.queries hl.hP hl.2.2
-        (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq
-        (tailWords W.pairs) os R
+      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
+        (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq xs2 os R
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
@@ -556,7 +554,7 @@ theorem lvsAgree_of_run (logN lane : ℕ) :
       have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw) mu))
           (challengeOf (W.qS (rsF level cap rw) mu)) sp :=
         ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
-      have hfq := runT_of_runsFromG (samplePositions_runG d level.queries hl.hP hl.2.2
+      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
         xs' os (R ++ [(digestFromHalves (W.x0, W.x1),
           (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])

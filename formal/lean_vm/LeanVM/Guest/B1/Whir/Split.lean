@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Compile.Prog
-public import LeanVM.Protocol.Verifier.Queries
 public import LeanVM.Guest.B1.Common.Spec
 
 /-!
@@ -67,7 +66,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
     | [] => do
       let folded ← VerifierProgram.readScalars (2 ^ mu + level.fold)
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-      let queries ← sampleFinalQueries depth level.queries
+      let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
         foldRow (lanesOf row) (K.ofBits query) rounds =
@@ -85,7 +84,7 @@ def whirLevelsOpen (logN laneFolds : ℕ) : ℕ → List Whir.Level → WhirStat
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-      let queries ← samplePositions depth level.queries
+      let queries ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries
@@ -127,13 +126,13 @@ theorem whirLevels_split (logN laneFolds : ℕ) (eb : List E → E) :
   | index, [level], s => by
     rw [whirLevels, whirLevelsOpen]
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
-      VerifierProgram.ret_bind, WhirEnd.Accepts, sampleFinalQueries_bind]
+      VerifierProgram.ret_bind, WhirEnd.Accepts]
     repeat refine prog_bind_congr fun _ ↦ ?_
     rw [foldl_add_shift _ (eb _), add_comm (eb _)]
     congr 1
   | index, level :: next :: rest, s => by
     rw [whirLevels, whirLevelsOpen]
-    simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc, ← sampleQueries_bind_snd,
+    simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc,
       whirLevels_split logN laneFolds eb (index + 1) (next :: rest)]
 
 /-- **`verifyWhir` is `whirOpen`, then the terminal's check.** -/

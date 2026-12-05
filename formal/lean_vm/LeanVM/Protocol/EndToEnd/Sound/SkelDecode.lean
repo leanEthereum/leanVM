@@ -704,21 +704,6 @@ theorem positionsOf_append (depth : ℕ) : ∀ (fuel remaining : ℕ) (cs extra 
       · simp only [List.cons_append, positionsOf, hr, ↓reduceIte]
         rw [positionsOf_append depth fuel _ cs extra (by simpa [Nat.add_comm] using h)]
 
-/-- A read, then a continuation from the same context. -/
-theorem SkelAt.readScalar_bind {β : Type} {cs : List E} {f : E → VerifierProgram β} {sk : List Op}
-    (hf : ∀ x, SkelAt cs (f x) sk) :
-    SkelAt cs (VerifierProgram.readScalar.bind f) (.read :: sk) :=
-  SkelAt.read hf
-
-/-- A check, then a continuation from the same context. -/
-theorem SkelAt.require_bind {β : Type} {cs : List E} (c : Prop) [Decidable c]
-    {f : Unit → VerifierProgram β} {sk : List Op} (hf : SkelAt cs (f ()) sk) :
-    SkelAt cs ((VerifierProgram.require c).bind f) sk := by
-  unfold VerifierProgram.require
-  split
-  · exact hf
-  · exact SkelAt.fail cs sk
-
 /-- A proof of work of at least a bit, then a continuation from the empty context. -/
 theorem SkelAt.grindProofOfWork_bind {β : Type} {cs : List E} {bits : ℕ} (hbits : bits ≠ 0)
     {f : Unit → VerifierProgram β} {sk : List Op} (hf : SkelAt [] (f ()) sk) :
@@ -728,49 +713,39 @@ theorem SkelAt.grindProofOfWork_bind {β : Type} {cs : List E} {bits : ℕ} (hbi
   exact SkelAt.grind hf
 
 /-- **The positions' loop, then a continuation**: the continuation's skeleton, from the context of
-the challenges the loop draws and at the positions they give, whatever its first challenge. -/
+the challenges the loop draws and at the positions they give. -/
 theorem SkelAt.sampleQueriesAux_bind {β : Type} (depth : ℕ) {sk : List Op} :
-    ∀ (fuel remaining : ℕ) (cs : List E) (f : E × List ℕ → VerifierProgram β),
-      (∀ (drawn : List E) (first : E), drawn.length = sqSamples depth fuel remaining →
-        SkelAt (drawn.reverse ++ cs) (f (first, positionsOf depth fuel remaining drawn)) sk) →
+    ∀ (fuel remaining : ℕ) (cs : List E) (f : List ℕ → VerifierProgram β),
+      (∀ drawn : List E, drawn.length = sqSamples depth fuel remaining →
+        SkelAt (drawn.reverse ++ cs) (f (positionsOf depth fuel remaining drawn)) sk) →
       SkelAt cs ((sampleQueriesAux depth fuel remaining).bind f)
         (List.replicate (sqSamples depth fuel remaining) .sample ++ sk)
-  | 0, remaining, cs, f, hf => hf [] 0 rfl
+  | 0, remaining, cs, f, hf => hf [] rfl
   | fuel + 1, remaining, cs, f, hf => by
     unfold sqSamples
     split_ifs with hr
-    · have h0 := hf [] 0 (by simp [sqSamples, hr])
+    · have h0 := hf [] (by simp [sqSamples, hr])
       simpa [sampleQueriesAux, positionsOf, hr] using h0
-    · rw [sampleQueriesAux_succ depth fuel hr]
-      simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+    · simp only [sampleQueriesAux, hr, ↓reduceIte, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+        VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
       refine (SkelAt.sample (sk := List.replicate (sqSamples depth fuel
         (remaining - min (128 / depth) remaining)) .sample ++ sk) fun c ↦
-        SkelAt.sampleQueriesAux_bind depth fuel _ (c :: cs) _ fun drawn _ hd ↦ ?_).mono
+        SkelAt.sampleQueriesAux_bind depth fuel _ (c :: cs) _ fun drawn hd ↦ ?_).mono
         (by rw [Nat.add_comm 1, List.replicate_succ]; rfl)
-      have h1 := hf (c :: drawn) c (by simp [sqSamples, hr, hd, Nat.add_comm])
+      have h1 := hf (c :: drawn) (by simp [sqSamples, hr, hd, Nat.add_comm])
       simpa [positionsOf, hr] using h1
-
-/-- `SkelAt.sampleQueriesAux_bind`, of the positions alone. -/
-theorem SkelAt.samplePositionsAux_bind {β : Type} (depth : ℕ) {sk : List Op}
-    (fuel remaining : ℕ) (cs : List E) (f : List ℕ → VerifierProgram β)
-    (hf : ∀ drawn : List E, drawn.length = sqSamples depth fuel remaining →
-      SkelAt (drawn.reverse ++ cs) (f (positionsOf depth fuel remaining drawn)) sk) :
-    SkelAt cs ((samplePositionsAux depth fuel remaining).bind f)
-      (List.replicate (sqSamples depth fuel remaining) .sample ++ sk) := by
-  rw [← sampleQueriesAux_bind_snd]
-  exact SkelAt.sampleQueriesAux_bind depth fuel remaining cs _ fun drawn _ hd ↦ hf drawn hd
 
 /-- **An opening after its positions**: the positions' loop from the empty context, one more
 challenge, then the opening of commitment `i` at the positions. -/
 theorem SkelAt.queries {β : Type} (i depth count : ℕ)
     {f : List ℕ → E → List (List K) → VerifierProgram β} {sk : List Op}
     (hf : ∀ qs lam rows, SkelAt [] (f qs lam rows) sk) :
-    SkelAt [] ((samplePositions depth count).bind fun qs ↦
+    SkelAt [] ((sampleQueries depth count).bind fun qs ↦
         VerifierProgram.sampleChallenge.bind fun lam ↦
           (VerifierProgram.queryOpenings i qs).bind fun rows ↦ f qs lam rows)
       (List.replicate (sqSamples depth count count) .sample ++
         (.sample :: .query i depth count :: sk)) :=
-  SkelAt.samplePositionsAux_bind depth count count [] _ fun drawn hd ↦
+  SkelAt.sampleQueriesAux_bind depth count count [] _ fun drawn hd ↦
     SkelAt.sample fun lam ↦ SkelAt.query
       (by rw [List.reverse_cons, List.append_nil, List.reverse_reverse,
         positionsOf_append _ _ _ _ _ hd])

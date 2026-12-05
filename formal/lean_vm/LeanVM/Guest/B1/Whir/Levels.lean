@@ -60,14 +60,14 @@ theorem osLevels_cons_snd (c : OsCfg) (lvl : ℕ) (lv : OsLv) (rest : List OsLv)
 /-- **The levels from `lvl` and the closing rounds, soundly.** -/
 theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
-    {c : OsCfg} {logN : ℕ} (hy : 1 ≤ c.yrLog) (lane : ℕ) :
+    {c : OsCfg} {logN : ℕ} (lane : ℕ) :
     ∀ (lvl : ℕ) (lv : OsLv) (lvs : List OsLv) (cfg : List Whir.Level) (st : OsSt) (ws : WhirState)
       (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ),
       LevelsOk rd C σ c logN lvl (lv :: lvs) cfg → LvIn rd σ c lvl lv st ws recs R root row →
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
       ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ × ℕ)),
-        xs.length = lvsWords c lvl (lv :: lvs) + 1 + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
+        xs.length = lvsWords c lvl (lv :: lvs) + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
         RunsWith (whirLevelsOpen logN lane lvl cfg ws) (st.F σ) xs
           (osLevelsW rd V σ c lvl (lv :: lvs) st) R
           ⟨((ws.alphas ++ gs) ++ T).drop lane ++ ((ws.alphas ++ gs) ++ T).take lane,
@@ -92,7 +92,7 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     obtain ⟨hF, hcal⟩ := hok
     simp only [osLevels, List.append_nil] at hA hT
     have ⟨xs, gs, fold, T, hxl, hrd, hgl, hfl, hTl, hrun, hfm, hTr, lg, hmT, hag, e, hre, hrt⟩ :=
-      osLevelLast_sound hU hwt hst hF hcal hin hy hA hT lane
+      osLevelLast_sound hU hwt hst hF hcal hin hA hT lane
     refine ⟨xs, [], gs, fold, T, R, by simp [hxl, lvsWords], hrd, ?_, ?_, rfl,
       fun i hi ↦ absurd hi (by simp), hin.recF, by simp [hgl, lvsFolds], ?_, hfm, hfl, hTr, hTl,
       by simpa [osLevels] using hmT, [e], by simpa [osLevels] using hre, rfl, fun i hi ↦ ?_⟩
@@ -123,7 +123,7 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       hrt1⟩ := osLevelMid_sound hU hwt hst hF hcal hin hA.1
     have ⟨xs2, recs', gs2, fold, T, R', hxl2, hrd2, hrun2, hag2, hrl, hrecs, _, hgl2, hfch, hfm,
       hfl, hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
-      osLevels_sound hU hwt hst hy lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2 ws1
+      osLevels_sound hU hwt hst lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2 ws1
         (recs ++ [r]) _ root' _ hrest hin1 hA.2 hT
     have eG : ws1.alphas ++ gs2 = ws.alphas ++ (gs1 ++ gs2) := by rw [hgs1, List.append_assoc]
     rw [eG] at hrun2 hfch

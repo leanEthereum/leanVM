@@ -938,35 +938,6 @@ theorem mapMLoop_le {α β : Type} (f : α → Option β) (pf : α → ℕ) {c :
         by omega] at ih ⊢
       kit_omega
 
-/-- `List.modifyHead f l`. -/
-theorem modifyHead_le {α : Type} (f : α → α) (pf : α → ℕ) {c : ℕ} (l : List α)
-    (h : ∀ x, pf x ≤ c) : List.modifyHead.c0.price f pf l ≤ c + 2 * step := by
-  rw [List.modifyHead.c0.price_eq]
-  cases l with
-  | nil => simp only []; kit_omega
-  | cons x l => have := h x; simp only []; kit_omega
-
-/-- `List.modifyTailIdx`'s walk to index `n`, then `f` on the tail. -/
-theorem modifyTailIdxGo_le {α : Type} (f : List α → List α) (pf : List α → ℕ) {c : ℕ}
-    (h : ∀ x, pf x ≤ c) : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
-      List.modifyTailIdx.go.c0.price f pf n l ≤ loop n 0 + c + step
-  | 0, l, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
-    have := h l
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    simp only [Nat.rec_zero, loop]
-    kit_omega
-  | n + 1, l, hn => by
-    have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    cases l with
-    | nil => simp only [loop_succ]; simp only [loop]; kit_omega
-    | cons x l =>
-      have ih := modifyTailIdxGo_le f pf h n l (by omega)
-      simp only [Nat.lt_add_one, ↓reduceIte, loop_succ]
-      kit_omega
-
 /-- `Nat.log2`'s recursion on numbers below `2^k`, `k ≤ 64`. -/
 theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
     LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105

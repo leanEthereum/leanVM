@@ -11,7 +11,6 @@ public import LeanVM.Guest.Lift.RegD
 public import LeanVM.Guest.B1.Fs.MessageComplete
 public import LeanVM.Guest.B1.Fs.SqueezePoint
 public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Fs.EchoRound
 public import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.B1.Eq.FoldFinal
 public import LeanVM.Guest.B1.Whir.IsZero
@@ -23,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 The form `CompleteRelRegD` and its lift `completeRelRegD_of_iff` are in `Lift/RegD.lean`.
 
 **The leaves** (`OsCalleesRegD`, `osCalleesRegD_holds`): `opening_message__L{n}_L{nonce}`,
-`squeeze_point_from__L{n}`, `opening_tail_round`, `opening_echo_round`,
+`squeeze_point_from__L{n}`, `opening_tail_round`,
 `verify_merkle_cap__L{D}`, `fold_final_msg__L{n}`, `is_zero`, with their meanings (B1's `*_holds`) and the
 loads a kernel check of each body bounds (`*Spec`). The grinds and the fold rounds are inline in
 `open_stacked`'s body. `decode_query_windows`, which writes its own frame run, has its own form
@@ -52,9 +51,6 @@ def spfSpec (n : ℕ) : List (ℕ × ℕ) := [(6, n)]
 /-- `opening_tail_round`'s: the two words at the cursor (argument 5). -/
 def tailSpec : List (ℕ × ℕ) := [(5, 2)]
 
-/-- `opening_echo_round`'s: the echo and the two words at the cursor (argument 5). -/
-def echoSpec : List (ℕ × ℕ) := [(5, 3)]
-
 /-- `verify_merkle_cap__L{D}`'s: the cap's `2^(D+2)` cells (0), the `2^(D+1)` flags (1), the
 cap leaves' among them. -/
 def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ (D + 1))]
@@ -69,7 +65,6 @@ structure OsCalleesRegD (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
   spf : ∀ n ∈ spfDeployed, CompleteRelRegD fs cert k (spfName n) (MeaningSqueezePointFrom n)
     (RegPtrs (spfSpec n))
   tail : CompleteRelRegD fs cert k fn_idx% «opening_tail_round» MeaningOpeningTailRound (RegPtrs tailSpec)
-  echo : CompleteRelRegD fs cert k fn_idx% «opening_echo_round» MeaningOpeningEchoRound (RegPtrs echoSpec)
   merkleCap : ∀ p ∈ merkleCapNames, CompleteRelRegD fs cert k p.1 (MeaningVerifyMerkleCap p.2)
     (RegPtrs (merkleCapSpec p.2))
   foldFinal : ∀ p ∈ foldFinalMsgNames, CompleteRelRegD fs cert k p.1 (MeaningFoldFinalMsg p.2)
@@ -88,8 +83,6 @@ theorem spf_leafSpec : (spfDeployed.all fun n => leafSpecB (spfName n) (spfSpec 
 
 set_option maxRecDepth 100000 in
 theorem tail_leafSpec : leafSpecB fn_idx% «opening_tail_round» tailSpec = true := by decide +kernel
-
-theorem echo_leafSpec : leafSpecB fn_idx% «opening_echo_round» echoSpec = true := by decide +kernel
 
 set_option maxRecDepth 100000 in
 theorem merkleCap_leafSpec :
@@ -118,7 +111,6 @@ theorem osCalleesRegD_holds (k : ℕ) : OsCalleesRegD fs cert k where
   spf n hn := completeRelRegD_of_iff (leafSpecOk_allP spf_leafSpec n hn)
     (squeeze_point_from_holds n hn) k
   tail := completeRelRegD_of_iff (leafSpecOk_of tail_leafSpec) opening_tail_round_holds k
-  echo := completeRelRegD_of_iff (leafSpecOk_of echo_leafSpec) opening_echo_round_holds k
   merkleCap p hp := completeRelRegD_of_iff (leafSpecOk_all merkleCap_leafSpec p hp)
     (verify_merkle_cap_holds p hp) k
   foldFinal p hp := completeRelRegD_of_iff (leafSpecOk_all foldFinal_leafSpec p hp)

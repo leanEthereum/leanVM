@@ -121,9 +121,8 @@ def capAt (l : ℕ) : List E := if l ≤ h.c.yrLevel then (h.L l).cap else (h.Lf
 /-- The guest's claim before level `l`, after the final level's folds after the levels. -/
 def claimAt (l : ℕ) : E := if l ≤ h.c.yrLevel then h.gclAt l else h.cl1F
 
-/-- The words from level `l` on, the echo and the closing rounds' after the levels. -/
-def xsAt (l : ℕ) : List E :=
-  if l ≤ h.c.yrLevel then (h.L l).xs else h.w0F :: tailWords h.Lf.fw.pairs
+/-- The words from level `l` on, the closing rounds' after the levels. -/
+def xsAt (l : ℕ) : List E := if l ≤ h.c.yrLevel then (h.L l).xs else tailWords h.Lf.fw.pairs
 
 
 end OsHD

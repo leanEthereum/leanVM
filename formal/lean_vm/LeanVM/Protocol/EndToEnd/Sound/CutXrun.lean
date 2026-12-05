@@ -169,12 +169,7 @@ theorem noCommitQ_sampleQueriesAux (depth : ℕ) :
     split
     · trivial
     · exact NoCommitQ.bind (fun _ ↦ trivial) fun _ ↦
-        NoCommitQ.bind (noCommitQ_sampleQueriesAux depth fuel _) fun ⟨_, _⟩ ↦ trivial
-
-theorem noCommitQ_sampleFinalQueries (depth count : ℕ) :
-    NoCommitQ (sampleFinalQueries depth count) :=
-  NoCommitQ.bind (noCommitQ_sampleQueriesAux _ _ _) fun _ ↦
-    NoCommitQ.bind (fun _ ↦ trivial) fun _ ↦ NoCommitQ.bind (noCommitQ_require _) fun _ ↦ trivial
+        NoCommitQ.bind (noCommitQ_sampleQueriesAux depth fuel _) fun _ ↦ trivial
 
 /-- **The rest of the final level commits nothing.** -/
 theorem noCommitQ_finRest (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level : Whir.Level)
@@ -187,7 +182,7 @@ theorem noCommitQ_finRest (logN laneFolds : ℕ) (eb : List E → E) (index : �
   | final _ folded =>
     simp only [finRest, finalTailRest, VerifierProgram.bind_eq]
     exact NoCommitQ.bind (noCommitQ_grindProofOfWork _) fun _ ↦ NoCommitQ.bind
-      (NoCommitQ.bind (noCommitQ_sampleFinalQueries _ _) fun _ ↦
+      (NoCommitQ.bind (noCommitQ_sampleQueriesAux _ _ _) fun _ ↦
         NoCommitQ.bind (fun _ ↦ trivial) fun _ ↦ noCommitQ_require _) fun _ ↦
       NoCommitQ.bind (noCommitQ_sumcheck _ _ _) fun _ ↦ noCommitQ_require _
 
@@ -222,44 +217,21 @@ theorem returns_of_after {α : Type} {a : α} : ∀ {p : VerifierProgram α} {l 
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
     exact .query _ _ _ (returns_of_after h)
 
-/-! ## The final proof of work -/
-
-/-- **A hit of a proof of work of `bits` bits whose challenge the proof repeats as `echo`**: the
-answer `u` passes it, and its challenge is `echo`. -/
-def GrindHit (bits : ℕ) (echo : E) (u : KeccakState) : Prop :=
-  powOk bits (Keccak.lane u 2) = true ∧ challengeOf u = echo
-
-/-- **The final query's proof of work hits from the state `s`** on the answers `F`: the next two
-scalars are its nonce and the echo of its challenge, and the permutation that absorbs the nonce
-answers a hit. -/
-def FinalOK (F : KeccakState → Option KeccakState) (s : VerifierProgramState) : Prop :=
-  ∃ n rest sp1 sp2 echo rest', takeScalar s.proof = some (n, rest) ∧ s.sponge.ground = none ∧
-    absorb (m := Option) F s.sponge n dsPowNonce = some sp1 ∧
-    duplex (m := Option) F sp1 = some sp2 ∧ takeScalar rest = some (echo, rest') ∧
-    GrindHit Whir.queryGrindingBits echo sp2.state
-
 /-! ## The cut on runs -/
 
-/-- **`q` cuts `p` on runs, ending in `Q`**: wherever `p`'s extracted run returns a value, `q`'s
-does, with a history that `p`'s extends by no commitment, at a state where `Q` holds. -/
-def XCut {α : Type} (Q : α → VerifierProgramState → Prop) (p q : VerifierProgram α) : Prop :=
+/-- **`q` cuts `p` on runs**: wherever `p`'s extracted run returns a value, `q`'s does, with a
+history that `p`'s extends by no commitment. -/
+def XCut {α : Type} (p q : VerifierProgram α) : Prop :=
   ∀ s h a s' hist, xrun H F p s h = some (a, s', hist) → ∃ s₁ h₁,
-    xrun H F q s h = some (a, s₁, h₁) ∧ (∃ l, hist = h₁ ++ l ∧ commits l = []) ∧ Q a s₁
+    xrun H F q s h = some (a, s₁, h₁) ∧ ∃ l, hist = h₁ ++ l ∧ commits l = []
 
 variable {H F}
-
-theorem XCut.mono {α : Type} {Q Q' : α → VerifierProgramState → Prop} {p q : VerifierProgram α}
-    (hpq : XCut H F Q p q) (hQ : ∀ a s, Q a s → Q' a s) : XCut H F Q' p q := by
-  intro s h a s' hist hx
-  obtain ⟨s₁, h₁, hq, hl, hQa⟩ := hpq s h a s' hist hx
-  exact ⟨s₁, h₁, hq, hl, hQ _ _ hQa⟩
 
 /-- Binding the same program before cut continuations cuts, the continuations at the values it
 may return. -/
 theorem XCut.bind {α β : Type} (p : VerifierProgram α) {f g : α → VerifierProgram β}
-    {Q : β → VerifierProgramState → Prop}
-    (hfg : ∀ a, VerifierProgram.Returns p a → XCut H F Q (f a) (g a)) :
-    XCut H F Q (p.bind f) (p.bind g) := by
+    (hfg : ∀ a, VerifierProgram.Returns p a → XCut H F (f a) (g a)) :
+    XCut H F (p.bind f) (p.bind g) := by
   intro s h b s' hist hx
   rw [xrun_bind] at hx ⊢
   obtain ⟨r, hr, hf⟩ := Option.bind_eq_some_iff.mp hx
@@ -267,139 +239,20 @@ theorem XCut.bind {α β : Type} (p : VerifierProgram α) {f g : α → Verifier
   obtain ⟨s₁, h₁, hg, hl⟩ := hfg r.1 (returns_of_after ha) _ _ _ _ _ hf
   exact ⟨s₁, h₁, by rw [hr, Option.bind_some, hg], hl⟩
 
-theorem XCut.mapRet {α β : Type} {p q : VerifierProgram α} {Q : α → VerifierProgramState → Prop}
-    {Q' : β → VerifierProgramState → Prop} (hpq : XCut H F Q p q) (w : α → β)
-    (hQ : ∀ a s, Q a s → Q' (w a) s) :
-    XCut H F Q' (p.bind fun a ↦ VerifierProgram.ret (w a)) (q.bind fun a ↦ VerifierProgram.ret (w a)) := by
+theorem XCut.mapRet {α β : Type} {p q : VerifierProgram α} (hpq : XCut H F p q) (w : α → β) :
+    XCut H F (p.bind fun a ↦ VerifierProgram.ret (w a)) (q.bind fun a ↦ VerifierProgram.ret (w a)) := by
   intro s h b s' hist hx
   rw [xrun_bind] at hx ⊢
   obtain ⟨r, hr, hf⟩ := Option.bind_eq_some_iff.mp hx
   simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hf
   obtain ⟨rfl, -, rfl⟩ := hf
-  obtain ⟨s₁, h₁, hq, hl, hQa⟩ := hpq _ _ _ _ _ hr
-  exact ⟨s₁, h₁, by rw [hq, Option.bind_some]; rfl, hl, hQ _ _ hQa⟩
+  obtain ⟨s₁, h₁, hq, hl⟩ := hpq _ _ _ _ _ hr
+  exact ⟨s₁, h₁, by rw [hq, Option.bind_some]; rfl, hl⟩
 
-/-- The query positions' run reads no byte. -/
-theorem xrun_samplePositionsAux {depth : ℕ} : ∀ (fuel remaining : ℕ) {st : VerifierProgramState}
-    {h : List Ev} {qs : List ℕ} {st' : VerifierProgramState} {h' : List Ev},
-    xrun H F (samplePositionsAux depth fuel remaining) st h = some (qs, st', h') →
-    st'.proof = st.proof
-  | 0, remaining, st, h, qs, st', h', hx => by
-    simp only [samplePositionsAux, VerifierProgram.pure_eq, xrun, Option.some.injEq,
-      Prod.mk.injEq] at hx
-    obtain ⟨-, rfl, -⟩ := hx
-    rfl
-  | fuel + 1, remaining, st, h, qs, st', h', hx => by
-    unfold samplePositionsAux at hx
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq] at hx
-    split at hx
-    · simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hx
-      obtain ⟨-, rfl, -⟩ := hx
-      rfl
-    · rw [xrun_bind] at hx
-      obtain ⟨r, hr, hx⟩ := Option.bind_eq_some_iff.mp hx
-      rw [xrun_bind] at hx
-      obtain ⟨r', hr', hx⟩ := Option.bind_eq_some_iff.mp hx
-      simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hx
-      obtain ⟨-, rfl, -⟩ := hx
-      simp only [VerifierProgram.sampleChallenge, xrun] at hr
-      obtain ⟨c', -, hr⟩ := Option.bind_eq_some_iff.mp hr
-      simp only [Option.some.injEq] at hr
-      subst hr
-      have hp := xrun_samplePositionsAux fuel _ hr'
-      exact hp
-
-/-- A proof of work's run: the nonce read, absorbed and permuted, the answer passing, its
-challenge kept for the next sample. -/
-theorem xrun_grind {bits : ℕ} (hbits : bits ≠ 0) {st : VerifierProgramState} {h : List Ev}
-    {a : Unit} {st' : VerifierProgramState} {h' : List Ev}
-    (hx : xrun H F (VerifierProgram.grindProofOfWork bits) st h = some (a, st', h')) :
-    ∃ n rest sp1 sp2, takeScalar st.proof = some (n, rest) ∧ st.sponge.ground = none ∧
-      absorb (m := Option) F st.sponge n dsPowNonce = some sp1 ∧
-      duplex (m := Option) F sp1 = some sp2 ∧ powOk bits (Keccak.lane sp2.state 2) = true ∧
-      st'.sponge.ground = some (challengeOf sp2.state) ∧ st'.proof = rest := by
-  simp only [VerifierProgram.grindProofOfWork, hbits, ↓reduceIte, xrun] at hx
-  split at hx
-  · rename_i n rest hst hg
-    obtain ⟨r, hr, hx⟩ := Option.bind_eq_some_iff.mp hx
-    split_ifs at hx with hp
-    simp only [absorbNonce, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at hr
-    obtain ⟨sp1, hsp1, sp2, hsp2, rfl⟩ := hr
-    simp only [Option.some.injEq, Prod.mk.injEq] at hx
-    obtain ⟨-, rfl, -⟩ := hx
-    exact ⟨n, rest, sp1, sp2, hst, hg, hsp1, hsp2, hp, rfl, rfl⟩
-  · simp at hx
-
-/-- A sample's run after a proof of work returns its challenge and reads nothing. -/
-theorem xrun_sampleChallenge_ground {st : VerifierProgramState} {h : List Ev} {c x : E}
-    {st' : VerifierProgramState} {h' : List Ev} (hg : st.sponge.ground = some c)
-    (hx : xrun H F VerifierProgram.sampleChallenge st h = some (x, st', h')) :
-    x = c ∧ st'.proof = st.proof := by
-  simp only [VerifierProgram.sampleChallenge, xrun] at hx
-  obtain ⟨r, hr, hx⟩ := Option.bind_eq_some_iff.mp hx
-  simp only [squeeze, hg, pure, Option.some.injEq] at hr
-  subst hr
-  simp only [Option.some.injEq, Prod.mk.injEq] at hx
-  obtain ⟨rfl, rfl, -⟩ := hx
-  exact ⟨rfl, rfl⟩
-
-/-- A read's run returns the next scalar of the bytes. -/
-theorem xrun_readScalar {st : VerifierProgramState} {h : List Ev} {x : E}
-    {st' : VerifierProgramState} {h' : List Ev}
-    (hx : xrun H F VerifierProgram.readScalar st h = some (x, st', h')) :
-    ∃ rest, takeScalar st.proof = some (x, rest) := by
-  simp only [VerifierProgram.readScalar, xrun] at hx
-  split at hx
-  · rename_i y rest hs _
-    obtain ⟨sp, -, hx⟩ := Option.bind_eq_some_iff.mp hx
-    simp only [Option.some.injEq, Prod.mk.injEq] at hx
-    exact ⟨rest, by rw [hs, hx.1]⟩
-  · simp at hx
-
-/-- A check's run returns only where the check holds. -/
-theorem xrun_require {c : Prop} [Decidable c] {st : VerifierProgramState} {h : List Ev} {a : Unit}
-    {st' : VerifierProgramState} {h' : List Ev}
-    (hx : xrun H F (VerifierProgram.require c) st h = some (a, st', h')) : c := by
-  unfold VerifierProgram.require at hx
-  split at hx
-  · assumption
-  · simp [xrun] at hx
-
-/-- **The final level's rest hits**: where it returns from a state, the final query's proof of
-work hits there. -/
-theorem finalOK_of_xrun {logN laneFolds : ℕ} {eb : List E → E} {index : ℕ} {level : Whir.Level}
-    {s : WhirState} {rounds : List FoldRound} {folded : List E} {st : VerifierProgramState}
-    {h : List Ev} {a : Unit} {st' : VerifierProgramState} {hist : List Ev}
-    (hq : level.queries ≠ 0)
-    (hx : xrun H F (finalTailRest logN laneFolds eb index level s rounds folded) st h =
-      some (a, st', hist)) :
-    FinalOK F st := by
-  unfold finalTailRest at hx
-  rw [sampleFinalQueries_of_pos _ hq] at hx
-  simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc] at hx
-  rw [xrun_bind] at hx
-  obtain ⟨⟨_, st1, _⟩, hgr, hx⟩ := Option.bind_eq_some_iff.mp hx
-  rw [xrun_bind] at hx
-  obtain ⟨⟨first, st2, _⟩, hfirst, hx⟩ := Option.bind_eq_some_iff.mp hx
-  rw [xrun_bind] at hx
-  obtain ⟨⟨_, st3, _⟩, hrest, hx⟩ := Option.bind_eq_some_iff.mp hx
-  rw [xrun_bind] at hx
-  obtain ⟨⟨echo, st4, _⟩, hecho, hx⟩ := Option.bind_eq_some_iff.mp hx
-  rw [xrun_bind] at hx
-  obtain ⟨⟨_, _, _⟩, hreq, -⟩ := Option.bind_eq_some_iff.mp hx
-  obtain ⟨n, rest, sp1, sp2, hst, hg, hsp1, hsp2, hp, hg1, hrest1⟩ :=
-    xrun_grind (by decide) hgr
-  obtain ⟨rfl, hp2⟩ := xrun_sampleChallenge_ground hg1 hfirst
-  have hp3 := xrun_samplePositionsAux _ _ hrest
-  obtain ⟨rest', hrest'⟩ := xrun_readScalar hecho
-  rw [hp3, hp2, hrest1] at hrest'
-  exact ⟨n, rest, sp1, sp2, echo, rest', hst, hg, hsp1, hsp2, hrest', hp, (xrun_require hreq).symm⟩
-
-/-- The full final step's run returns where the cut's does, with the same trace, and the final
-query's proof of work hits after it. -/
+/-- The full final step's run returns where the cut's does, with the same trace. -/
 theorem xcut_fin (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) {level : Whir.Level}
-    (hq : level.queries ≠ 0) (s : WhirState) (rounds : List FoldRound) :
-    XCut H F (fun _ st ↦ FinalOK F st)
+    (s : WhirState) (rounds : List FoldRound) :
+    XCut H F
       (finFull logN laneFolds eb index level s rounds) (finCut logN index level s rounds) := by
   intro st h a s' hist hx
   rw [finFull_eq, xrun_bind] at hx
@@ -410,50 +263,41 @@ theorem xcut_fin (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) {level
     obtain ⟨u, m₁, m₂, -, -, hret⟩ := after_bind_ret this
     exact (after_ret_eq hret).2
   subst hr1
-  refine ⟨r.2.1, r.2.2, hr, ⟨l, hl, (noCommitQ_finRest logN laneFolds eb index level s rounds
-    r.1).commits_nil hafter⟩, ?_⟩
-  obtain ⟨tr, st1, h1⟩ := r
-  rw [xrun_bind] at hf
-  obtain ⟨r', hr', -⟩ := Option.bind_eq_some_iff.mp hf
-  cases tr with
-  | mid => simp [finRest, xrun] at hr'
-  | final _ folded => exact finalOK_of_xrun hq hr'
+  exact ⟨r.2.1, r.2.2, hr, l, hl, (noCommitQ_finRest logN laneFolds eb index level s rounds
+    r.1).commits_nil hafter⟩
 
-/-- **The cut levels' run** returns where the full levels' does, the final query's proof of work
-hitting after it, where every level queries. -/
+/-- **The cut levels' run** returns where the full levels' does. -/
 theorem xcut_whirLevelsGF (logN laneFolds : ℕ) (eb : List E → E) :
-    ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState), (∀ l ∈ levels, l.queries ≠ 0) →
-      XCut H F (fun _ st ↦ FinalOK F st)
+    ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState),
+      XCut H F
         (whirLevelsGF logN (finFull logN laneFolds eb) index levels s)
         (whirLevelsGF logN (finCut logN) index levels s)
-  | _, [], _, _ => fun _ _ _ _ _ hx ↦ by simp [whirLevelsGF, xrun] at hx
-  | index, [level], s, hq => by
+  | _, [], _ => fun _ _ _ _ _ hx ↦ by simp [whirLevelsGF, xrun] at hx
+  | index, [level], s => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
-    exact XCut.bind _ fun r _ ↦ xcut_fin logN laneFolds eb index (hq level List.mem_cons_self)
-      r.1 r.2
-  | index, level :: next :: rest, s, hq => by
+    exact XCut.bind _ fun r _ ↦ xcut_fin logN laneFolds eb index r.1 r.2
+  | index, level :: next :: rest, s => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
     refine XCut.bind _ fun r _ ↦ ?_
     rw [midTailC_eq_pre, midTailC_eq_pre]
     exact XCut.bind _ fun p _ ↦
-      (xcut_whirLevelsGF logN laneFolds eb (index + 1) (next :: rest) p.2
-        fun l hl ↦ hq l (List.mem_cons_of_mem _ hl)).mapRet
-        (fun tr ↦ WhirTrace.mid r.2 p.1 tr) (Q' := fun _ st ↦ FinalOK F st) fun _ _ h ↦ h
+      (xcut_whirLevelsGF logN laneFolds eb (index + 1) (next :: rest) p.2).mapRet
+        (fun tr ↦ WhirTrace.mid r.2 p.1 tr)
 
 theorem xcut_verifyStackedOpeningG (stackLog logInvRate : ℕ) (claims : List StackClaim) :
-    XCut H F (fun _ st ↦ FinalOK F st)
+    XCut H F
       (verifyStackedOpeningG stackLog logInvRate claims)
       (verifyStackedOpeningCut stackLog logInvRate claims) := by
   refine XCut.bind _ fun _ _ ↦ XCut.bind _ fun c _ ↦ ?_
   unfold verifyWhirG verifyWhirCut
   simp only [VerifierProgram.bind_eq]
-  refine XCut.bind _ fun config hc ↦ ?_
+  refine XCut.bind _ fun config _ ↦ ?_
   rw [whirLevelsG_eq]
-  exact xcut_whirLevelsGF _ _ _ _ _ _ (ladder_queries_pos (returns_liftOption hc))
+  exact xcut_whirLevelsGF _ _ _ _ _ _
 
 theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) :
-    XCut H F (fun _ st ↦ FinalOK F st) (veBodyG ev publicInput layout ρ)
+    XCut H F (veBodyG ev publicInput layout ρ)
       (veBodyCut ev publicInput layout ρ) := by
   unfold veBodyG veBodyCut
   simp only [VerifierProgram.bind_eq]
@@ -463,14 +307,11 @@ theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (pu
   obtain ⟨t, w⟩ := y
   exact xcut_verifyStackedOpeningG _ _ _
 
-/-- **The cut verifier's run** returns where the ghost verifier's does, the final query's proof
-of work hitting after it. -/
+/-- **The cut verifier's run** returns where the ghost verifier's does. -/
 theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest256) :
-    XCut H F (fun _ st ↦ FinalOK F st) (leanVmProgramG bytecode pd)
-      (leanVmProgramCut bytecode pd) :=
+    XCut H F (leanVmProgramG bytecode pd) (leanVmProgramCut bytecode pd) :=
   (XCut.bind _ fun (a : Verifier.Layout × ℕ) _ ↦ (xcut_veBodyG _ pd a.1 a.2).mapRet
-    (fun tr ↦ (a, tr)) (Q' := fun _ st ↦ FinalOK F st)
-    fun _ _ h ↦ h).mapRet (fun d ↦ (true, d)) fun _ _ h ↦ h
+    (fun tr ↦ (a, tr))).mapRet (fun d ↦ (true, d))
 
 /-! ## The rows of the cut verifier's commitments -/
 
@@ -485,7 +326,7 @@ theorem rows_midTailC {α : Type} {Q : α → Prop} (logN index : ℕ) (level ne
         Rows.bind (Moves.rows (Moves.sampleN _)) fun _ _ ↦
           Rows.bind (Moves.rows Moves.readE) fun _ _ ↦
             Rows.bind (Rows.grindP _) fun _ _ ↦
-              Rows.bind (Moves.rows (moves_samplePositionsAux _ _ _)) fun _ _ ↦
+              Rows.bind (Moves.rows (moves_sampleQueriesAux _ _ _)) fun _ _ ↦
                 Rows.bind (Moves.rows Moves.sampleE) fun _ _ ↦
                   Rows.bind (Moves.rows (Moves.queryP _ _)) fun _ _ ↦ hk _ _
 
@@ -554,8 +395,7 @@ theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest256} {s : VerifierPr
 /-- **The replay of the cut returns the ghost verifier's value**: where the ghost verifier's
 extracted run returns, the cut's returns the same value, and so does the replay of the cut on
 permutation answers agreeing with `F` on its inputs, at the cut run's state; that state's roots
-hold the commitments of the ghost's whole history, and the final query's proof of work hits from
-it. -/
+hold the commitments of the ghost's whole history. -/
 theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K} {pd : Digest256}
     {s : VerifierProgramState} {h : List Ev} {a : Bool × ((Verifier.Layout × ℕ) × WhirTrace)}
     {s' : VerifierProgramState} {hist : List Ev}
@@ -564,10 +404,10 @@ theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K
     (hF : ∀ x ∈ replayIn F (leanVmProgramCut bytecode pd) s, F' x = F x) :
     ∃ s₁ h₁, xrun H F (leanVmProgramCut bytecode pd) s h = some (a, s₁, h₁) ∧
       replayU F' (leanVmProgramCut bytecode pd) s = some (a, { s₁ with read := s.read }) ∧
-      RootsInv H s₁.roots hist ∧ FinalOK F s₁ := by
-  obtain ⟨s₁, h₁, hc, ⟨l, rfl, hl⟩, hend⟩ := xcut_leanVmProgramG bytecode pd s h a s' hist hx
+      RootsInv H s₁.roots hist := by
+  obtain ⟨s₁, h₁, hc, l, rfl, hl⟩ := xcut_leanVmProgramG bytecode pd s h a s' hist hx
   have hR₁ := xrun_rootsInv H F _ _ _ (rowsFit_leanVmProgramCut bytecode pd) hR hc
-  refine ⟨s₁, h₁, hc, ?_, ⟨?_, hR₁.fit⟩, hend⟩
+  refine ⟨s₁, h₁, hc, ?_, ?_, hR₁.fit⟩
   · rw [replayU_congr _ _ hF]
     exact replayU_of_xrun H F _ _ _ hc
   · rw [commits_append, hl, List.append_nil]

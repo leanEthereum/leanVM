@@ -102,8 +102,8 @@ theorem qs_finalExtraFrom (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir
   | _, _, [], q, hq => by simp [finalExtraFrom] at hq
   | index, A, [l], q, hq => by
     simp only [finalExtraFrom, finalExtra, qs_append, qs_skGrind, qs_rep_sample, qs_skSum,
-      queryShapes_read, queryShapes_query, queryShapes_nil, List.nil_append, List.append_nil,
-      List.mem_cons, List.not_mem_nil, or_false] at hq
+      queryShapes_query, queryShapes_nil, List.nil_append, List.append_nil, List.mem_cons,
+      List.not_mem_nil, or_false] at hq
     subst hq
     simp
   | index, A, l :: n :: rest, q, hq => by

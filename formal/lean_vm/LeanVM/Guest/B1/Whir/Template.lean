@@ -656,14 +656,11 @@ def osLevels (c : OsCfg) : ℕ → List OsLv → OsSt → List Stmt × OsSt
 
 /-! ## The closing rounds and the rest -/
 
-/-- One closing round, its challenge stored at `tch·g^j`: round `0` is `opening_echo_round` on the
-final queries' first word, the others `opening_tail_round`. -/
+/-- One closing round (`opening_tail_round`), its challenge stored at `tch·g^j`. -/
 def osTailRound (tch j : ℕ) (s : OsSt) : List Stmt × OsSt :=
   let cu := osCurS s
   let r := cu.2.2.k
-  (cu.1 ⧺ [(if j = 0 then
-        .call fn_idx% «opening_echo_round» ((s.fs ++ [cu.2.1, s.claim, osTabs, s.word0]).map V.n) (osRun r 8)
-      else .call fn_idx% «opening_tail_round» ((s.fs ++ [cu.2.1, s.claim, osTabs]).map V.n) (osRun r 8)),
+  (cu.1 ⧺ [.call fn_idx% «opening_tail_round» ((s.fs ++ [cu.2.1, s.claim, osTabs]).map V.n) (osRun r 8),
       osLd (r + 7) tch j],
    { cu.2.2 with k := r + 8, fs := [r, r + 1, r + 2, r + 3, r + 4], cb := r + 5, co := 0,
                  claim := r + 6 })

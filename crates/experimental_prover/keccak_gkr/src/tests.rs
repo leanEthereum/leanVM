@@ -228,7 +228,7 @@ fn end_to_end(n_instances: usize, depth: usize) {
     }
     let proof = prove(shape, &inputs, &committed, F128::ZERO);
     verify(shape, &proof).expect("an honest proof verifies");
-    // The reduction's scalars come first, 16 bytes each, then the opening, its Merkle data among its scalars.
+    // The reduction's scalars come first, 16 bytes each, then the opening's, then its Merkle data.
     let (reduction, keccak_check) = keccak_checks(shape);
     let scalars = (2..reduction).step_by(reduction / 31 + 1).map(|at| 16 * at);
     let rest = (16 * reduction..proof.len()).step_by(proof.len() / 31 + 1);
@@ -248,10 +248,12 @@ fn end_to_end(n_instances: usize, depth: usize) {
 #[test]
 fn spare_slots_must_be_the_committed_ones() {
     let mut rng = StdRng::seed_from_u64(81);
-    let (n, depth) = (600, 12);
+    // At depth 8 the states end inside their last lane, whose rest is committed spare slots.
+    let (n, depth) = (600, 8);
     let inputs: Vec<[u64; STATE_LANES]> = (0..n).map(|_| rng.random()).collect();
     let shape = Shape::new(n, depth);
     let states = shape.slots() * shape.n();
+    assert!(states < shape.committed_len(), "a spare slot is committed");
     let mut committed = vec![primitives::field::F64(0); 1 << shape.stack_log()];
     let witness = Witness::generate_over(shape, &inputs, &mut committed[..states]);
     for word in &mut committed[states..shape.committed_len()] {
@@ -274,11 +276,15 @@ fn spare_slots_must_be_the_committed_ones() {
 
 #[test]
 fn proof_verifies_against_the_commitment() {
+    // The states end inside their last lane at depths 8, 4, 2 and 1, so the junk rides the rest of that lane.
     end_to_end(600, 8);
+    end_to_end(600, 4);
+    end_to_end(1100, 2);
+    end_to_end(600, 1);
+    // One segment, so no committed output.
     end_to_end(2048, 24);
     // The VM's depth, over enough blocks that the input opening folds more than one run.
     end_to_end(8192, 12);
-    end_to_end(8192, 6);
 }
 
 /// The witness of every block run, the padding ones included.

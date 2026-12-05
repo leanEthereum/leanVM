@@ -1,7 +1,7 @@
 /-
   LeanVM.Protocol.EndToEnd.Sound.SkelPairs
 
-  The skeleton's replay and the decoders on events reduced to the values they carry.
+  The decoders on events reduced to the values they carry.
 -/
 
 module
@@ -9,13 +9,12 @@ module
 public import LeanVM.Protocol.EndToEnd.Sound.SkelDecode
 
 /-!
-# Replay and decoding on pairs
+# Decoding on pairs
 
 The decoders read an event only through the scalar a read carries and the challenge a sample
-carries (`Ev.readVal`, `Ev.sampleVal`). `skelReplayP` records each event as that pair
-(`Ev.pair`), with no committed word and no opened row (an opening's bytes are passed over,
-`skipOpeningBytes`), and the decoders on pairs (`decSizesP`, `decBodyP`) are the
-decoders on the events (`skelReplayP_eq`, `decSizes_eq`, `decBody_eq`).
+carries (`Ev.readVal`, `Ev.sampleVal`), so they read it as that pair (`Ev.pair`), with no
+committed word and no opened row: the decoders on pairs (`decSizesP`, `decBodyP`) are the decoders
+on the events (`decSizes_eq`, `decBody_eq`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -30,107 +29,6 @@ abbrev EvP : Type := Option E × Option E
 
 /-- The values an event carries. -/
 def Ev.pair (e : Ev) : EvP := (Ev.readVal e, Ev.sampleVal e)
-
-section Replay
-
-variable (F : KeccakState → Option KeccakState)
-
-/-- **The replay of a skeleton, on pairs**, from the context `cs`. -/
-def skelReplayP : List Op → List E → VerifierProgramState →
-    Option (List EvP × VerifierProgramState)
-  | [], _, s => some ([], s)
-  | .read :: sk, cs, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x, rest), none => (absorb (m := Option) F s.sponge x dsObserve).bind fun sp ↦
-      (skelReplayP sk cs { s with sponge := sp, proof := rest }).map fun r ↦
-        ((some x, none) :: r.1, r.2)
-    | _, _ => none
-  | .sample :: sk, cs, s => (squeeze (m := Option) F s.sponge).bind fun c ↦
-      (skelReplayP sk (c.1 :: cs) { s with sponge := c.2 }).map fun r ↦
-        ((none, some c.1) :: r.1, r.2)
-  | .grind _ :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).bind fun c ↦
-      (skelReplayP sk [] { s with sponge := c.2, proof := rest }).map fun r ↦
-        ((none, none) :: r.1, r.2)
-    | _, _ => none
-  | .commit height width row :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-        let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width, row)]
-        (skelReplayP sk [] { s with sponge := sp1, proof := rest, roots := roots }).map fun r ↦
-          ((none, none) :: r.1, r.2)
-      | none => none
-    | _, _ => none
-  | .query i depth count :: sk, cs, s => match s.roots[i]? with
-    | some (_, height, _, row) =>
-      match skipOpeningBytes height row (positionsOf depth count count cs.reverse) s.proof with
-      | some rest => (skelReplayP sk [] { s with proof := rest }).map fun r ↦
-        ((none, none) :: r.1, r.2)
-      | none => none
-    | none => none
-
-/-- **The replay on pairs is the replay**, its events reduced to their values. -/
-theorem skelReplayP_eq : ∀ (sk : List Op) (cs : List E) (s : VerifierProgramState),
-    skelReplayP F sk cs s = (skelReplay F sk cs s).map fun r ↦ (r.1.map Ev.pair, r.2)
-  | [], _, s => rfl
-  | op :: sk, cs, s => by
-    cases op with
-    | read =>
-      simp only [skelReplayP, skelReplay]
-      rcases takeScalar s.proof with _ | ⟨x, rest⟩ <;> rcases s.sponge.ground with _ | g
-      · rfl
-      · rfl
-      · dsimp only
-        rcases absorb (m := Option) F s.sponge x dsObserve with _ | sp
-        · rfl
-        · simp only [Option.bind_some, skelReplayP_eq sk]
-          rcases skelReplay F sk _ _ with _ | r <;> rfl
-      · rfl
-    | sample =>
-      simp only [skelReplayP, skelReplay]
-      rcases squeeze (m := Option) F s.sponge with _ | c
-      · rfl
-      · simp only [Option.bind_some, skelReplayP_eq sk]
-        rcases skelReplay F sk _ _ with _ | r <;> rfl
-    | grind b =>
-      simp only [skelReplayP, skelReplay]
-      rcases takeScalar s.proof with _ | ⟨x, rest⟩ <;> rcases s.sponge.ground with _ | g
-      · rfl
-      · rfl
-      · dsimp only
-        rcases absorbNonce (m := Option) F s.sponge x with _ | c
-        · rfl
-        · simp only [Option.bind_some, skelReplayP_eq sk]
-          rcases skelReplay F sk _ _ with _ | r <;> rfl
-      · rfl
-    | commit ht w row =>
-      simp only [skelReplayP, skelReplay]
-      rcases takeScalar s.proof with _ | ⟨x0, rest0⟩ <;> rcases s.sponge.ground with _ | g
-      · rfl
-      · rfl
-      · dsimp only
-        rcases takeScalar rest0 with _ | ⟨x1, rest⟩
-        · rfl
-        · rcases absorb (m := Option) F s.sponge x0 dsObserve with _ | sp0
-          · rfl
-          · simp only [Option.bind_some]
-            rcases absorb (m := Option) F sp0 x1 dsObserve with _ | sp1
-            · rfl
-            · simp only [Option.bind_some, skelReplayP_eq sk]
-              rcases skelReplay F sk _ _ with _ | r <;> rfl
-      · rfl
-    | query i depth count =>
-      simp only [skelReplayP, skelReplay]
-      rcases s.roots[i]? with _ | ⟨root, height, width, row⟩
-      · rfl
-      · dsimp only
-        rw [skipOpeningBytes_eq height width row]
-        rcases skipOpening height width row _ s.proof with _ | ⟨rows, rest⟩
-        · rfl
-        · simp only [Option.map_some, skelReplayP_eq sk]
-          rcases skelReplay F sk _ _ with _ | r <;> rfl
-
-end Replay
 
 /-! ## The decoders on pairs -/
 

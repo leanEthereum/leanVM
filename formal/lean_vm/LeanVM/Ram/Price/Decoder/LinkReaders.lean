@@ -234,6 +234,18 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
     have e5 := readOutK_price_le hn
       (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])) hf.openings
       (hf.count.trans (by omega))
+    have e9 : Auto.LeanVM.Ram.Decoder.readOutK.c0.price n
+        (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])) ≤
+        decoderSkelNC.price n
+            (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).scalars +
+          skelBytesKC.price (decoderSkelN n
+              (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).scalars) []
+            (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).scalars
+            (vsPiR T W d L dl₀ (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).openings [] +
+          1000 := by
+      rw [Auto.LeanVM.Ram.Decoder.readOutK.c0.price_eq]
+      link_norm
+      omega
     have e6 := Nat.mul_le_mul_right 926000 hf.count
     have e7 := Nat.mul_le_mul hf.count hf.count
     have e8 := Nat.mul_le_mul_right (1074 + 1100) e4

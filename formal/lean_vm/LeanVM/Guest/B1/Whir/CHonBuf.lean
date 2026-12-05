@@ -107,10 +107,8 @@ def gclAt (i : ℕ) : E := (h.L i).gcl (lvsRecs h.logN h.Ls i)
 /-- The guest's claim after the final level's folds. -/
 def cl1F : E := (roundsTr (h.lv h.c.yrLevel).folds h.Lf.cap (h.gclAt h.c.yrLevel) h.Lf.rw).2
 
-/-- The final queries' first word, which the stream repeats before the closing rounds. -/
-def w0F : E := challengeOf (h.Lf.qS h.logN)
 /-- The closing rounds, the guest's: challenges, final claim, capacity. -/
-def tr : List E × E × List E := tailRunE h.w0F h.Lf.fw.pairs (h.Lf.F3 h.logN).cap h.cl1F
+def tr : List E × E × List E := tailRun h.Lf.fw.pairs (h.Lf.F3 h.logN).cap h.cl1F
 
 /-- The tail challenges. -/
 def T : List E := h.tr.1

@@ -33,18 +33,12 @@ theorem length_flatMap_le {α β : Type} (f : α → List β) (c : ℕ) : ∀ l 
     rw [List.flatMap_cons, List.length_append, List.length_cons, Nat.mul_succ]
     omega
 
-theorem length_flatMap_toBytes : ∀ ws : List K, (ws.flatMap K.toBytes).length = 8 * ws.length
-  | [] => rfl
-  | w :: ws => by
-    rw [List.flatMap_cons, List.length_append, length_flatMap_toBytes ws,
-      show (K.toBytes w).length = 8 from wordBytes_length _, List.length_cons]
-    omega
-
 /-! ## The pruned bytes -/
 
 theorem length_levelSiblings_le (lookup : ℕ → Digest256) (is : List ℕ) :
-    (levelSiblings lookup is).length ≤ 32 * is.length := by
+    (levelSiblings lookup is).flatten.length ≤ 32 * is.length := by
   unfold levelSiblings
+  rw [← List.flatMap_def]
   have h := length_flatMap_le (fun i ↦ digestBytes (lookup (sibling i))) 32
     (is.filter fun i ↦ sibling i ∉ is) fun i _ ↦ (digestBytes_length _).le
   have hf := List.length_filter_le (fun i ↦ decide (sibling i ∉ is)) is
@@ -55,14 +49,14 @@ theorem length_parentsOf_le (is : List ℕ) : (parentsOf is).length ≤ is.lengt
   rwa [distinctPositions, List.length_mergeSort, List.length_map] at h
 
 theorem length_prunedSiblings_le (node : ℕ → ℕ → Digest256) : ∀ (h l : ℕ) (is : List ℕ),
-    (prunedSiblings node l h is).length ≤ 32 * (h * is.length)
+    (prunedSiblings node l h is).flatten.length ≤ 32 * (h * is.length)
   | 0, _, _ => by simp [prunedSiblings]
   | h + 1, l, is => by
     have h1 := length_levelSiblings_le (node l) is
     have h2 := length_prunedSiblings_le node h (l + 1) (parentsOf is)
     have h3 := Nat.mul_le_mul_left h (length_parentsOf_le is)
     have h4 : (h + 1) * is.length = h * is.length + is.length := Nat.succ_mul _ _
-    rw [prunedSiblings, List.length_append]
+    rw [prunedSiblings, List.flatten_append, List.length_append]
     omega
 
 /-- **A pruned opening's length**: at most `8 * row + 32 * height` bytes a position. -/
@@ -77,8 +71,9 @@ theorem length_prunedBytes_le (node : ℕ → ℕ → Digest256) (leafAt : ℕ �
       rw [length_flatMap_toBytes, List.length_drop]
       omega
   have h2 := length_prunedSiblings_le node height 0 (distinctPositions positions)
-  unfold prunedBytes
-  rw [List.length_append]
+  have hrev (l : List Bytes) : l.reverse.flatten.length = l.flatten.length := by simp
+  unfold prunedBytes prunedTokens leafRows
+  rw [hrev, List.flatten_append, List.length_append, ← List.flatMap_def]
   calc _ ≤ 8 * row * (distinctPositions positions).length +
         32 * (height * (distinctPositions positions).length) := Nat.add_le_add h1 h2
     _ = (distinctPositions positions).length * (8 * row + 32 * height) := by ring

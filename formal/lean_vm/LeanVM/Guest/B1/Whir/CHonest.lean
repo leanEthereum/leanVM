@@ -71,8 +71,7 @@ theorem bodyFacts (gt cur tabs sq : E) :
     fun l hl ↦ hR.step hl, fun l hl ↦ hR.ix (by have h : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel := hl; omega), fun l hl ↦ hR.mid hl, hR.last, hR.fin, hR.alphas, fun l hl ↦ (hR.recs l hl).1,
     fun l hl ↦ lvsAt_suffix hR.run l (by rw [hR.len]; exact hl), hR.br_cap5, fun l hl ↦ hR.br_rootN hl,
     hR.br_G, hR.br_rl, fun l hl ↦ (hR.recRun_run l hl).z0, hR.br_lane⟩,
-    hR.br_tsuf, hR.br_pl, hR.cand.2.2.2.2.2.2.1, (endWord_all _ hm _ hr4).1, (endWord_all _ hm _ hr4).2,
-    br_f3, hR.finStatic_run, hR.recRun_run, hR.hylen, hR.hfold, hR.hffm,
+    hR.br_tsuf, hR.br_pl, br_f3, hR.finStatic_run, hR.recRun_run, hR.hylen, hR.hfold, hR.hffm,
     hR.fld_resEq, hR.fld_slowEq, ?_, ?_, ?_, ?_, fun l _ ↦ ?_, ?_⟩
   · rw [OsHD.capAt_of _ (Nat.zero_le _)]
     show _ = (Ls.getD 0 default).cap
@@ -190,7 +189,7 @@ theorem end_eq :
   rw [clane] at hF
   have E := finEqs hF hfold hdep hqueries hsq 0 0 0 (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))
   obtain ⟨e1, e2, e3, e4, -⟩ := finEnd_w hF hfold hdep hqueries hsq hrecF hglued 0 0 0
-  have htr : tailRunE (challengeOf (Lf.qS μ)) Lf.fw.pairs ((Lf.finWD 0 0 0).cap3 lv Lf.cap (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)))
+  have htr : tailRun Lf.fw.pairs ((Lf.finWD 0 0 0).cap3 lv Lf.cap (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel)))
       ((Lf.finWD 0 0 0).cl1 lv Lf.cap (Lf.gcl (lvsRecs μ Ls (osCfgR (μ - minOpenLog) (r - 1)).yrLevel))) =
       (hdOf μ r lanes Ls).tr := by
     rw [E.cap3]; rfl

@@ -42,9 +42,7 @@ theorem squeezeN_mk (cap : List E) (n : ℕ) :
   subst h
   rfl
 
-/-- **The final level after its folds runs** (`levelLast`): the lane, the query nonce, the final
-queries' echo (the query grind's challenge, which the stream repeats) and the closing rounds'
-words. -/
+/-- **The final level after its folds runs** (`levelLast`). -/
 theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
     (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256}
     {height width row : ℕ} (hi : R[index]? = some (root, height, width, row))
@@ -66,32 +64,26 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
     (hreq : ∀ k (hk : k < qs.length) (ho : k < os.length),
       foldRow (specLanes index os[k].leaf) (K.ofBits qs[k]) rounds =
         novelEval fold (subspaceAt (logN - s.alphas.length) (K.ofBits qs[k])))
-    (pairs : List (E × E)) (hpl : pairs.length = logN - s.alphas.length) (hpn : pairs ≠ [])
-    (T : List E × E × List E)
-    (hT : T = tailRunE (challengeOf ((F.absorbAll fold dsObserve).nonceState nn)) pairs F3.cap
-      s.claim) :
-    RunsWith (levelLast logN laneFolds index level s rounds) F
-      (fold ++ [nn] ++ challengeOf ((F.absorbAll fold dsObserve).nonceState nn) :: tailWords pairs)
-      [os] R
-      ⟨(s.alphas ++ T.1).drop laneFolds ++ (s.alphas ++ T.1).take laneFolds,
+    (pairs : List (E × E)) (hpl : pairs.length = logN - s.alphas.length) :
+    RunsWith (levelLast logN laneFolds index level s rounds) F (fold ++ [nn] ++ tailWords pairs) [os] R
+      ⟨(s.alphas ++ (tailRun pairs F3.cap s.claim).1).drop laneFolds ++
+          (s.alphas ++ (tailRun pairs F3.cap s.claim).1).take laneFolds,
         s.glued.foldl (fun weight glued ↦ weight + glued.scalar *
-          glued.weightAt ((s.alphas ++ T.1).drop glued.foldStart)) 0,
-        multilinearEval (fold.take (2 ^ (logN - s.alphas.length))) T.1, T.2.1⟩
-      ⟨T.2.2, []⟩ R := by
-  subst hT
+          glued.weightAt ((s.alphas ++ (tailRun pairs F3.cap s.claim).1).drop glued.foldStart)) 0,
+        multilinearEval (fold.take (2 ^ (logN - s.alphas.length))) (tailRun pairs F3.cap s.claim).1,
+        (tailRun pairs F3.cap s.claim).2.1⟩
+      ⟨(tailRun pairs F3.cap s.claim).2.2, []⟩ R := by
   set mu := logN - s.alphas.length with hmu
   have h1 := RunsTo.toW (runsTo_readN F fold) R
   rw [hfl] at h1
   have h2 := RunsToG.toW (runsToG_grind hb1 _ nn hok1) R
   set S := (F.absorbAll fold dsObserve).nonceState nn with hS
   have h3 : RunsW (Fs.CarriesGround (capOf S) (challengeOf S))
-      (sampleFinalQueries (mu + level.logInvRate) level.queries) [challengeOf S] [] R qs
-      (F3.absorb (challengeOf S) dsObserve).Carries R := by
+      (sampleQueries (mu + level.logInvRate) level.queries) [] [] R qs F3.Carries R := by
     rw [hqs, hF3]
-    exact RunsFromG.toW (sampleFinalQueries_runG (mu + level.logInvRate) level.queries hP hQ
+    exact RunsFromG.toW (sampleQueries_runG (mu + level.logInvRate) level.queries hP hQ
       (capOf S) (challengeOf S)) R
-  have h4 := RunsWith.toW (runsWith_queryP (F3.absorb (challengeOf S) dsObserve) R hi hrow qs os
-    hl hz hopen hidx)
+  have h4 := RunsWith.toW (runsWith_queryP F3 R hi hrow qs os hl hz hopen hidx)
   have hreq' : ((List.zip qs (os.map (·.leaf))).all fun (p : ℕ × List K) ↦
       decide (foldRow ((fun row ↦ if index = 0 then row.reverse.map ofK else extRow row) p.2)
         (K.ofBits p.1) rounds = novelEval fold (subspaceAt mu (K.ofBits p.1)))) = true := by
@@ -101,17 +93,16 @@ theorem levelLast_run (logN laneFolds index : ℕ) (level : Whir.Level) (s : Whi
     simp only [List.length_zip, List.length_map, hl, min_self] at hk
     simp only [List.getElem_zip, List.getElem_map, decide_eq_true_eq]
     exact hreq k hk (by omega)
-  have h5 := RunsWith.toW (runsWith_require hreq' (F3.absorb (challengeOf S) dsObserve) R)
+  have h5 := RunsWith.toW (runsWith_require hreq' F3 R)
   have hF3' : F3 = ⟨F3.cap, []⟩ := by rw [hF3]; exact squeezeN_mk _ _
-  obtain ⟨⟨c0, c2⟩, rest, rfl⟩ := List.exists_cons_of_ne_nil hpn
-  set T := tailRunE (challengeOf S) ((c0, c2) :: rest) F3.cap s.claim with hTd
-  have h6 := RunsTo.toW (sumcheck_tail_runE (challengeOf S) c0 c2 rest F3.cap s.claim) R
-  rw [← hF3', hpl, ← hTd] at h6
-  have h7 := RunsWith.toW (runsWith_ret (⟨(s.alphas ++ T.1).drop laneFolds ++
-          (s.alphas ++ T.1).take laneFolds,
+  have h6 := RunsTo.toW (sumcheck_tail_run pairs F3.cap s.claim) R
+  rw [← hF3', hpl] at h6
+  have h7 := RunsWith.toW (runsWith_ret (⟨(s.alphas ++ (tailRun pairs F3.cap s.claim).1).drop laneFolds ++
+          (s.alphas ++ (tailRun pairs F3.cap s.claim).1).take laneFolds,
         s.glued.foldl (fun weight glued ↦ weight + glued.scalar *
-          glued.weightAt ((s.alphas ++ T.1).drop glued.foldStart)) 0,
-        multilinearEval (fold.take (2 ^ mu)) T.1, T.2.1⟩ : WhirEnd) (⟨T.2.2, []⟩ : Fs) R)
+          glued.weightAt ((s.alphas ++ (tailRun pairs F3.cap s.claim).1).drop glued.foldStart)) 0,
+        multilinearEval (fold.take (2 ^ mu)) (tailRun pairs F3.cap s.claim).1,
+        (tailRun pairs F3.cap s.claim).2.1⟩ : WhirEnd) (⟨(tailRun pairs F3.cap s.claim).2.2, []⟩ : Fs) R)
   unfold levelLast
   refine RunsW.toWith (RunsW.of_eq (h1.bind (h2.bind (h3.bind (h4.bind (h5.bind (h6.bind h7))))))
     ?_ ?_ rfl rfl rfl)

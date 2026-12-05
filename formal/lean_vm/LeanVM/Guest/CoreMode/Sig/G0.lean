@@ -1209,11 +1209,6 @@ noncomputable def Fn.«level_residual_sum__L8_L5_L91».csig : Mode.Sig :=
     [((.fr 2), 1)]⟩, (.num 0), (.ex (.fr 6) 0), 8, 6⟩, ⟨⟨0, 0, [((.fr 2), 1)]⟩, (.num 0), (.ex (.fr
     6) 0), 8, 7⟩, ⟨⟨0, 0, [((.fr 2), 1), ((.fr 6), 8)]⟩, (.num 0), (.ex (.fr 7) 0), 1, 0⟩], [],
     [8], [], [], [], [], [], [], [], [], []⟩
-noncomputable def Fn.«opening_echo_round».csig : Mode.Sig :=
-  ⟨Fn.«opening_echo_round».entry, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], none, [⟨0, 0, [((.fr 7),
-    1)]⟩, ⟨0, 1, [((.fr 7), 1)]⟩, ⟨0, 2, [((.fr 7), 1)]⟩], [], [], [11, 12, 13, 14, 15, 16, 17,
-    18], [⟨0, 0, [((.fr 7), 1)]⟩, ⟨0, 1, [((.fr 7), 1)]⟩, ⟨0, 2, [((.fr 7), 1)]⟩], [], [], [], [],
-    [], [(16, ⟨0, 3, [((.fr 7), 1)]⟩)], [], []⟩
 noncomputable def Fn.«opening_queries__L0_L4_L16_L6».csig : Mode.Sig :=
   ⟨Fn.«opening_queries__L0_L4_L16_L6».entry, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], none, [⟨0, 0,
     [((.fr 4), 1)]⟩, ⟨0, 1, [((.fr 4), 1)]⟩, ⟨0, 2, [((.fr 4), 1)]⟩, ⟨0, 3, [((.fr 4), 1)]⟩, ⟨0, 4,

@@ -109,9 +109,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- The closing rounds' challenges do not depend on the claim. -/
-theorem tailRunE_fst (first : E) (p : List (E × E)) (cap : List E) (a b : E) :
-    (tailRunE first p cap a).1 = (tailRunE first p cap b).1 := by
-  have := (tailRunE_add first p cap a (a + b)).2.1
+theorem tailRun_fst (p : List (E × E)) (cap : List E) (a b : E) :
+    (tailRun p cap a).1 = (tailRun p cap b).1 := by
+  have := (tailRun_add p cap a (a + b)).2.1
   rw [show a + (a + b) = b by rw [← add_assoc, CharTwo.add_self_eq_zero, zero_add]] at this
   exact this.symm
 
@@ -147,22 +147,16 @@ theorem finPt :
         (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).level.queries := by
     unfold LvAt.F3; rw [hd]
   have hG : (hdOf μ r lanes Ls).G = (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.alphas := rfl
-  have hqS : (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qS μ =
-      W.qS (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F := by
-    unfold LvAt.qS; rw [hd]
-  have hT : (hdOf μ r lanes Ls).T = (tailRunE
-      (challengeOf (W.qS (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F)) W.pairs
-      ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F3 μ).cap
+  have hT : (hdOf μ r lanes Ls).T = (tailRun W.pairs ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).F3 μ).cap
       (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).s1.claim).1 := by
-    show (tailRunE (challengeOf ((Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).qS μ))
-      (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs _ _).1 = _
-    rw [hfw, hqS]; exact tailRunE_fst _ _ _ _ _
+    show (tailRun (Ls.getD (osCfgR (μ - minOpenLog) (r - 1)).yrLevel default).fw.pairs _ _).1 = _
+    rw [hfw]; exact tailRun_fst _ _ _ _
   have hpl := hfin.plen2
   rw [← hrw] at hpl
   have hGl : (hdOf μ r lanes Ls).G.length = (osCfgR (μ - minOpenLog) (r - 1)).nFolds := by
     rw [hG, hB.g1, hB.fold.symm.trans hB.fold, ← HonStatic.foT hS]
   refine ⟨hGl, ?_, ?_, hmu, hla, h40⟩
-  · rw [hT, tailRunE_length, hpl]
+  · rw [hT, tailRun_length, hpl]
     have := hB.mu
     simp only [LvAt.mu] at this
     rw [this]

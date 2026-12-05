@@ -55,7 +55,7 @@ theorem zipIdx_words (c : OsCfg) : ∀ (lvs : List OsLv) (k : ℕ),
   | lv :: rest, k => by
     rw [List.zipIdx_cons, List.map_cons, List.sum_cons, zipIdx_words c rest (k + 1), lvsWords]
 
-theorem osWordsLen_eq (c : OsCfg) : osWordsLen c = lvsWords c 0 c.levels + 1 + 2 * c.yrLog := by
+theorem osWordsLen_eq (c : OsCfg) : osWordsLen c = lvsWords c 0 c.levels + 2 * c.yrLog := by
   rw [osWordsLen, ← zipIdx_words c c.levels 0]
 
 theorem osReadN_of_readsAt {p : E} {xs : List E} (h : ReadsAt rd p xs) :
@@ -179,7 +179,7 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V)
   rw [hlv] at hL hT hLOk
   obtain ⟨xs, recs', gs, fold, T, R', hxl, hrd, hrun, hag, hrl, hrecs, -, hgl, hfch, hfm, hfl, hTr,
     hTl, hmT, es, hes, hesl, hesr⟩ :=
-    osLevels_sound hU hwt' hst' hFS.ylog lv0.folds 0 lv0 rest cfg _ _ [] _ root _ hLOk hin hL hT
+    osLevels_sound hU hwt' hst' lv0.folds 0 lv0 rest cfg _ _ [] _ root _ hLOk hin hL hT
   simp only [List.nil_append] at hrun hfch hfch
   -- the finish
   have hy : c.yrLevel = rest.length := by rw [hFS.yr, hlv]; simp
@@ -269,7 +269,6 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
     MeaningLevelRepeats n rd a r
   ff : ∀ e ∈ ffTable, 1 ≤ e.2.2.1 → e.2.2.2.1 ≤ e.2.1 + 1 → ∀ a r, C e.1 a r →
     MeaningFinalFolds e.2.1 e.2.2.1 e.2.2.2.1 rd a r
-  echo : ∀ a r, C fn_idx% «opening_echo_round» a r → MeaningOpeningEchoRound rd a r
   tail : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r
   ffm : ∀ p ∈ foldFinalMsgNames, ∀ a r, C p.1 a r → MeaningFoldFinalMsg p.2 rd a r
   iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
@@ -349,7 +348,7 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
           (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
         lqOk_fn hlq, qCalls_of hcal hcap h6 hq128.1,
         fun a r hc ↦ hcal.ff _ ((ff_mem _ _ _ _).mpr hff) hnhs1
-          (by show c.yrLog + 1 ≤ lv.logCols + 1; omega) a r hc, hcal.echo, hcal.tail⟩
+          (by show c.yrLog + 1 ≤ lv.logCols + 1; omega) a r hc, hcal.tail⟩
       exact hcal.msg _ hom a r hc
   | lvl, lv :: lv' :: lvs, level :: next :: cfg, hd, hb => by
     simp only [levelsB, Bool.and_eq_true, decide_eq_true_eq] at hb

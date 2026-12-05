@@ -22,8 +22,8 @@ import all Statement.Verifier.Lib
 /-!
 # The announced stack size
 
-* `replay_reads`, **`announced_of_decSizesL`**: the stack size the replay's announced sizes decode
-  to is the one the statement's budget reads (`announcedStackLog`).
+* **`announced_of_reads`**: the stack size the sizes decoded off the proof's first scalars give is
+  the one the statement's budget reads (`announcedStackLog`).
 -/
 
 namespace LeanVM.Extraction.AS
@@ -57,34 +57,12 @@ theorem readPure_of_ground : ∀ (n : ℕ) (s : VerifierProgramState), s.sponge.
       simp only [Option.bind_some, ← ih, Option.map_map]
       rfl
 
-/-- **A replay of reads reads the bytes' first scalars.** -/
-theorem replay_reads (F : KeccakState → Option KeccakState) :
-    ∀ (n : ℕ) (cs : List E) (s : VerifierProgramState) (r : List EvP × VerifierProgramState),
-      skelReplayP F (List.replicate n .read) cs s = some r →
-        takeScalars n s.proof = r.1.mapM (fun p : EvP ↦ p.1)
-  | 0, cs, s, r, h => by
-    simp only [List.replicate, skelReplayP, Option.some.injEq] at h
-    subst h
-    rfl
-  | n + 1, cs, s, r, h => by
-    simp only [List.replicate, skelReplayP] at h
-    split at h
-    · rename_i x rest hst _
-      obtain ⟨sp, -, h⟩ := Option.bind_eq_some_iff.mp h
-      obtain ⟨r', h', rfl⟩ := Option.map_eq_some_iff.mp h
-      have ih := replay_reads F n cs _ r' h'
-      simp only at ih
-      rw [takeScalars, hst, Option.bind_some, ih, List.mapM_cons]
-      rcases List.mapM (fun p : EvP ↦ p.1) r'.1 with _ | xs <;> rfl
-    · simp at h
-
-/-- **The stack size the decoded announced sizes give is the one the budget reads.** -/
-theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : LeanIsaProgram)
-    (π : Proof) (seed : KeccakState) {r₁ : List EvP × VerifierProgramState} {lay : LayoutLite} {ρ : ℕ}
-    (hr : skelReplayP F skSizes [] (startState π seed) = some r₁)
-    (hd : decSizesL (bytecodeWords prog) r₁.1 = some (lay, ρ)) :
+/-- **The stack size sizes decoded off the proof's first scalars give is the one the budget
+reads.** -/
+theorem announced_of_reads (prog : LeanIsaProgram) (π : Proof) {h : List EvP} {lay : LayoutLite}
+    {ρ : ℕ} (hm : takeScalars (2 + tables.length) π = h.mapM (fun p : EvP ↦ p.1))
+    (hd : decSizesL (bytecodeWords prog) h = some (lay, ρ)) :
     CostMachine.announcedStackLog prog π = lay.stackLog := by
-  have hm := replay_reads F _ _ _ r₁ hr
   unfold decSizesL at hd
   obtain ⟨ann, hann, hd⟩ := Option.bind_eq_some_iff.mp hd
   rw [sizesOfL_eq] at hd
@@ -95,8 +73,7 @@ theorem announced_of_decSizesL (F : KeccakState → Option KeccakState) (prog : 
   rw [runPure_readSizes]
   unfold readSizesPure
   have hrp := readPure_of_ground (2 + tables.length) ⟨⟨default, [], none⟩, π, [], {}⟩ rfl
-  rw [show (⟨⟨default, [], none⟩, π, [], {}⟩ : VerifierProgramState).proof =
-    (startState π seed).proof from rfl, hm] at hrp
+  rw [show (⟨⟨default, [], none⟩, π, [], {}⟩ : VerifierProgramState).proof = π from rfl, hm] at hrp
   rcases h : readPure (2 + tables.length) ⟨⟨default, [], none⟩, π, [], {}⟩ with _ | rp
   · rw [h] at hrp; simp at hrp
   · rw [h] at hrp

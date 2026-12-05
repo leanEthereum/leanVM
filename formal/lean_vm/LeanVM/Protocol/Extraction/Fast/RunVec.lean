@@ -26,7 +26,7 @@ registers with `Registers.final prog` at every step. Here the same search for a 
   closure over the stacks), both equal to `candidateExecutionFast`
   (`candidateRunner_eq`).
 
-The extractor's finish (`finishL`, `Extraction/AS/Lite.lean`) runs `candidateRunner`, so the
+The extractor's finish (`finishLL`, `Extraction/AS/FinishL.lean`) runs `candidateRunner`, so the
 tables `powTable layout.logMemory`, `powTable prog.logSize` are built once, not once per stack.
 -/
 

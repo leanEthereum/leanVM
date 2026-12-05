@@ -52,7 +52,7 @@ def levelNext (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
   let oodPoint ← VerifierProgram.sampleChallenges mu
   let oodValue ← VerifierProgram.readScalar
   VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-  let queries ← samplePositions depth level.queries
+  let queries ← sampleQueries depth level.queries
   let lam ← VerifierProgram.sampleChallenge
   let words ← VerifierProgram.queryOpenings index queries
   return glueLevel s lam mu oodPoint oodValue queries (powers lam queries.length)
@@ -67,7 +67,7 @@ def levelLast (logN laneFolds index : ℕ) (level : Whir.Level) (s : WhirState)
     if index = 0 then row.reverse.map ofK else extRow row
   let folded ← VerifierProgram.readScalars (2 ^ mu + level.fold)
   VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-  let queries ← sampleFinalQueries depth level.queries
+  let queries ← sampleQueries depth level.queries
   let words ← VerifierProgram.queryOpenings index queries
   VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
     foldRow (lanesOf row) (K.ofBits query) rounds =

@@ -16,9 +16,10 @@ public import LeanVM.Protocol.RunWithHash
 siblings it reads (`pairUp`), hashes each pair once and compares the top with the root. The proofs
 read it through what it returns:
 
-* the bytes: `takeBytes_eq_some`, `takeScalar_eq_some`, `takeDigest_eq_some`, `takeWords_eq_some`,
-  `pairUp_suffix`, and the opening's (`openWithHash_some`, `openWithHash_id`): what is left is a
-  suffix;
+* the bytes: the front reads (`takeBytes_eq_some`, `takeScalar_eq_some`, `takeWords_eq_some`)
+  leave a suffix; the back reads (`takeBytesBack_eq_some`, `takeRowBack_eq_some`,
+  `takeDigestBack_eq_some`), `pairUp_prefix` and the opening's (`openWithHash_some`,
+  `openWithHash_id`) a prefix;
 * one level: `pairUp_paired`, the pairs of nodes in ascending positions (`Paired`);
 * **the opening** in `Option`, a missing answer stopping it (`openWithHash_some`), and in `Id`
   (`openWithHash_id`): one opening per position, in order, a function of the position, its leaf
@@ -68,15 +69,6 @@ theorem takeScalar_eq_some {bytes rest : Bytes} {x : E} (h : takeScalar bytes = 
   obtain ⟨p1, hl1, rfl⟩ := takeWord_eq_some h1
   exact ⟨p0 ++ p1, by simp [hl0, hl1], by simp⟩
 
-theorem takeDigest_eq_some {bytes rest : Bytes} {d : Digest256}
-    (h : takeDigest bytes = some (d, rest)) : ∃ pre : Bytes, pre.length = 32 ∧ bytes = pre ++ rest := by
-  unfold takeDigest at h
-  rcases hb : takeBytes 32 bytes with _ | ⟨pre, rest'⟩
-  · simp [hb] at h
-  · simp only [hb, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
-    obtain ⟨-, rfl⟩ := h
-    exact ⟨pre, takeBytes_eq_some hb⟩
-
 theorem takeWords_eq_some : ∀ (n : ℕ) {bytes rest : Bytes} {ws : List K},
     takeWords n bytes = some (ws, rest) →
       ws.length = n ∧ ∃ pre : Bytes, pre.length = 8 * n ∧ bytes = pre ++ rest
@@ -93,6 +85,42 @@ theorem takeWords_eq_some : ∀ (n : ℕ) {bytes rest : Bytes} {ws : List K},
     obtain ⟨hlen, p1, hl1, rfl⟩ := takeWords_eq_some n h1
     exact ⟨by simp [hlen], p0 ++ p1, by simp [hl0, hl1]; omega, by simp⟩
 
+theorem takeBytesBack_eq_some {n : ℕ} {bytes pre rest : Bytes}
+    (h : takeBytesBack n bytes = some (pre, rest)) : pre.length = n ∧ bytes = rest ++ pre := by
+  unfold takeBytesBack at h
+  split at h
+  · next hn =>
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨by simp; omega, (List.take_append_drop _ bytes).symm⟩
+  · cases h
+
+theorem takeRowBack_eq_some {n : ℕ} {bytes rest : Bytes} {ws : List K}
+    (h : takeRowBack n bytes = some (ws, rest)) :
+    ws.length = n ∧ ∃ pre : Bytes, pre.length = 8 * n ∧ bytes = rest ++ pre ∧
+      takeWords n pre = some (ws, []) := by
+  simp only [takeRowBack, bind, Option.bind_eq_some_iff, pure, Option.some.injEq] at h
+  obtain ⟨⟨pre, rest'⟩, hb, ⟨ws', r⟩, hw, h⟩ := h
+  simp only [Prod.mk.injEq] at h
+  obtain ⟨rfl, rfl⟩ := h
+  obtain ⟨hl, rfl⟩ := takeBytesBack_eq_some hb
+  obtain ⟨hlen, p, hp, rfl⟩ := takeWords_eq_some n hw
+  obtain rfl : r = [] := by
+    rw [List.length_append, hp] at hl
+    exact List.eq_nil_of_length_eq_zero (by omega)
+  rw [List.append_nil] at hl hw
+  exact ⟨hlen, p, hp, by simp, hw⟩
+
+theorem takeDigestBack_eq_some {bytes rest : Bytes} {d : Digest256}
+    (h : takeDigestBack bytes = some (d, rest)) :
+    ∃ pre : Bytes, pre.length = 32 ∧ bytes = rest ++ pre := by
+  unfold takeDigestBack at h
+  rcases hb : takeBytesBack 32 bytes with _ | ⟨pre, rest'⟩
+  · simp [hb] at h
+  · simp only [hb, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, rfl⟩ := h
+    exact ⟨pre, takeBytesBack_eq_some hb⟩
+
 /-! ## The leaves -/
 
 /-- The distinct positions of an opening, ascending. -/
@@ -103,7 +131,7 @@ def distinctPositions (positions : List ℕ) : List ℕ := positions.eraseDups.m
 def readLeaves (width row : ℕ) (qs : List ℕ) (acc : List (ℕ × List K)) (bytes : Bytes) :
     Option (List (ℕ × List K) × Bytes) :=
   qs.foldlM (m := Option) (init := (acc, bytes)) fun (acc, bytes) q ↦
-    (takeWords row bytes).map fun (words, bytes) ↦
+    (takeRowBack row bytes).map fun (words, bytes) ↦
       (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)
 
 /-- The leaves read are one per position, in order, each the zeros then a row of `row` words. -/
@@ -112,19 +140,19 @@ theorem readLeaves_eq_some {width row : ℕ} : ∀ (qs : List ℕ) {acc leaves :
       ∃ new : List (ℕ × List K), leaves = acc ++ new ∧ new.map (·.1) = qs ∧
         (∀ p ∈ new, ∃ words : List K, words.length = row ∧
           p.2 = List.replicate (width - row) 0 ++ words) ∧
-        ∃ pre : Bytes, pre.length = 8 * row * qs.length ∧ bytes = pre ++ rest
+        ∃ pre : Bytes, pre.length = 8 * row * qs.length ∧ bytes = rest ++ pre
   | [], acc, leaves, bytes, rest, h => by
     simp only [readLeaves, List.foldlM_nil, pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨[], by simp, rfl, by simp, [], rfl, rfl⟩
+    exact ⟨[], by simp, rfl, by simp, [], rfl, (List.append_nil _).symm⟩
   | q :: qs, acc, leaves, bytes, rest, h => by
     simp only [readLeaves, List.foldlM_cons, bind, Option.bind_eq_some_iff, Option.map_eq_some_iff]
       at h
     obtain ⟨_, ⟨⟨words, b0⟩, hw, rfl⟩, h⟩ := h
-    obtain ⟨hlen, p0, hl0, rfl⟩ := takeWords_eq_some row hw
+    obtain ⟨hlen, p0, hl0, rfl, -⟩ := takeRowBack_eq_some hw
     obtain ⟨new, rfl, hmap, hshape, p1, hl1, rfl⟩ := readLeaves_eq_some qs h
     refine ⟨(q, List.replicate (width - row) 0 ++ words) :: new, by simp, by simp [hmap], ?_,
-      p0 ++ p1, by simp [hl0, hl1]; ring, by simp⟩
+      p1 ++ p0, by simp [hl0, hl1]; ring, by simp⟩
     intro p hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact ⟨words, hlen, rfl⟩
@@ -178,23 +206,23 @@ theorem find?_of_pairwise {α : Type} : ∀ {l : List (ℕ × α)} {x : ℕ × �
       rw [List.find?_cons_of_neg (by simpa using hlt.ne)]
       exact find?_of_pairwise hp.2 hx
 
-/-- What is left after a level's siblings is a suffix, and the level has at most a pair per node. -/
-theorem pairUp_suffix : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
+/-- What is left after a level's siblings is a prefix, and the level has at most a pair per node. -/
+theorem pairUp_prefix : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
     {pairs : List (ℕ × Digest256 × Digest256)} {rest : Bytes},
     pairUp nodes bytes = some (pairs, rest) →
-      pairs.length ≤ nodes.length ∧ ∃ pre : Bytes, bytes = pre ++ rest
+      pairs.length ≤ nodes.length ∧ ∃ post : Bytes, bytes = rest ++ post
   | [], bytes, pairs, rest, h => by
     rw [pairUp] at h
     simp only [Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    exact ⟨le_rfl, [], rfl⟩
+    exact ⟨le_rfl, [], (List.append_nil _).symm⟩
   | [(i, node)], bytes, pairs, rest, h => by
     rw [pairUp] at h
     simp only [Option.map_eq_some_iff] at h
     obtain ⟨⟨s, b0⟩, hs, h⟩ := h
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl⟩ := h
-    obtain ⟨pre, -, rfl⟩ := takeDigest_eq_some hs
+    obtain ⟨pre, -, rfl⟩ := takeDigestBack_eq_some hs
     exact ⟨le_rfl, pre, rfl⟩
   | (i, node) :: (j, next) :: tl, bytes, pairs, rest, h => by
     rw [pairUp] at h
@@ -203,15 +231,15 @@ theorem pairUp_suffix : ∀ (nodes : List (ℕ × Digest256)) (bytes : Bytes)
       obtain ⟨⟨ps, b0⟩, hps, h⟩ := h
       simp only [Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      obtain ⟨hl, pre, rfl⟩ := pairUp_suffix tl bytes hps
+      obtain ⟨hl, pre, rfl⟩ := pairUp_prefix tl bytes hps
       exact ⟨by simp only [List.length_cons]; omega, pre, rfl⟩
     · simp only [bind, Option.bind_eq_some_iff, pure] at h
       obtain ⟨⟨s, b0⟩, hs, ⟨ps, b1⟩, hps, h⟩ := h
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
-      obtain ⟨p0, -, rfl⟩ := takeDigest_eq_some hs
-      obtain ⟨hl, p1, rfl⟩ := pairUp_suffix ((j, next) :: tl) b0 hps
-      exact ⟨by simp only [List.length_cons] at hl ⊢; omega, p0 ++ p1, by simp⟩
+      obtain ⟨p0, -, rfl⟩ := takeDigestBack_eq_some hs
+      obtain ⟨hl, p1, rfl⟩ := pairUp_prefix ((j, next) :: tl) b0 hps
+      exact ⟨by simp only [List.length_cons] at hl ⊢; omega, p1 ++ p0, by simp⟩
 termination_by nodes => nodes.length
 
 /-- A level's pairs over its nodes: in ascending positions, each over a node, and each node the
@@ -413,18 +441,19 @@ private theorem leafNodes_eq_some {leaves : List (ℕ × List K)} {nodes : List 
       exact ⟨d', hd', List.mem_cons_of_mem _ hm'⟩
 
 /-- **Every node of a level in ascending positions climbs to a top node**, its path its siblings
-among the levels' pairs; the levels are `height`, and what is left is a suffix. -/
+among the levels' pairs; the levels are `height`, and what is left is a prefix. -/
 theorem climbLevelsWithHash_some : ∀ (height : ℕ) {nodes : List (ℕ × Digest256)} {bytes : Bytes}
     {levels : List (List (ℕ × Digest256 × Digest256))} {top : List (ℕ × Digest256)} {rest : Bytes},
     (nodes.map (·.1)).Pairwise (· < ·) →
     climbLevelsWithHash H height nodes bytes = some (some (levels, top, rest)) →
-      levels.length = height ∧ (∃ pre : Bytes, bytes = pre ++ rest) ∧
+      levels.length = height ∧ (∃ post : Bytes, bytes = rest ++ post) ∧
         ∀ i d, (i, d) ∈ nodes → ∃ t, (i / 2 ^ height, t) ∈ top ∧
           climbWithHash H d i (siblingsOf levels i) = some t
   | 0, nodes, bytes, levels, top, rest, _, h => by
     simp only [climbLevelsWithHash, pure, Option.some.injEq, Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl⟩ := h
-    exact ⟨rfl, ⟨[], rfl⟩, fun i d hm ↦ ⟨d, by simpa using hm, rfl⟩⟩
+    exact ⟨rfl, ⟨[], (List.append_nil _).symm⟩,
+      fun i d hm ↦ ⟨d, by simpa using hm, rfl⟩⟩
   | height + 1, nodes, bytes, levels, top, rest, hasc, h => by
     rw [climbLevelsWithHash] at h
     rcases hpu : pairUp nodes bytes with _ | ⟨pairs, b0⟩
@@ -439,8 +468,8 @@ theorem climbLevelsWithHash_some : ∀ (height : ℕ) {nodes : List (ℕ × Dige
         obtain ⟨hidx, hpar⟩ := parents_eq_some H hup
         obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ :=
           climbLevelsWithHash_some height (hidx ▸ hp.ascending) hr
-        obtain ⟨-, p0, rfl⟩ := pairUp_suffix nodes bytes hpu
-        refine ⟨by simp [hlen], ⟨p0 ++ p1, by simp⟩, fun i d hm ↦ ?_⟩
+        obtain ⟨-, p0, rfl⟩ := pairUp_prefix nodes bytes hpu
+        refine ⟨by simp [hlen], ⟨p1 ++ p0, by simp⟩, fun i d hm ↦ ?_⟩
         obtain ⟨l, r, hlr, hd⟩ := hp.holds i d hm
         obtain ⟨parent, hparent, hmp⟩ := hpar _ l r hlr
         obtain ⟨t, ht, hc⟩ := hclimb _ parent hmp
@@ -469,13 +498,13 @@ theorem openWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest256
 /-- **An opening read off the bytes, every hash answered.** One opening per position, in order, a
 function of the position; each leaf `width - row` zeros then `row` words; each opening passes
 `openOneWithHash` at its position against the root, at the leaves' width; and what is left is a
-suffix of the bytes. -/
+prefix of the bytes. -/
 theorem openWithHash_some {root : Digest256} {height width row : ℕ} {ps : List ℕ} {bytes : Bytes}
     {ops : List Opening} {rest : Bytes}
     (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
     (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List Digest256),
         ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
-      (∃ pre : Bytes, bytes = pre ++ rest) ∧
+      (∃ post : Bytes, bytes = rest ++ post) ∧
       ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
           o.leaf = List.replicate (width - row) 0 ++ words) ∧
         openOneWithHash H root height (width - row + row) o.leafIndex o = some true := by
@@ -498,7 +527,7 @@ theorem openWithHash_some {root : Digest256} {height width row : ℕ} {ps : List
       obtain ⟨hidx, hleaf⟩ := leafNodes_eq_some H hnodes
       have hasc : (leaves.map (·.1)).Pairwise (· < ·) := hpos ▸ distinctPositions_pairwise ps
       obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ := climbLevelsWithHash_some H height (hidx ▸ hasc) hr
-      refine ⟨⟨_, _, rfl⟩, ⟨p0 ++ p1, by simp⟩, fun o ho ↦ ?_⟩
+      refine ⟨⟨_, _, rfl⟩, ⟨p1 ++ p0, by simp⟩, fun o ho ↦ ?_⟩
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
       obtain ⟨⟨q', leaf⟩, hmem, rfl⟩ : ∃ p ∈ leaves, p.1 = q :=
         List.mem_map.mp (hpos ▸ mem_distinctPositions.mpr hq)
@@ -585,7 +614,7 @@ theorem openWithHash_id (H : Bytes → Id Digest256) {root : Digest256} {height 
     (h : openWithHash (m := Id) H root height width row ps bytes = some (ops, rest)) :
     (∃ (leafAt : ℕ → List K) (pathAt : ℕ → List Digest256),
         ops = ps.map fun q ↦ ⟨q, leafAt q, pathAt q⟩) ∧
-      (∃ pre : Bytes, bytes = pre ++ rest) ∧
+      (∃ post : Bytes, bytes = rest ++ post) ∧
       ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
           o.leaf = List.replicate (width - row) 0 ++ words) ∧
         openOneWithHash (m := Id) H root height (width - row + row) o.leafIndex o = true := by
@@ -706,7 +735,7 @@ private theorem climbLevelsWithHash_induction
     rw [climbLevelsWithHash]
     rcases hpu : pairUp nodes bytes with _ | ⟨pairs, b0⟩
     · exact hmono _ _ _ (Nat.zero_le _) (hpure _)
-    · have hlen := (pairUp_suffix nodes bytes hpu).1
+    · have hlen := (pairUp_prefix nodes bytes hpu).1
       simp only
       rw [show (pairs.mapM fun (x : ℕ × Digest256 × Digest256) ↦ match x with
             | (i, l, r) => do pure (i, ← H (digestBytes l ++ digestBytes r))) =

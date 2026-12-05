@@ -288,21 +288,19 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       obtain ⟨fold, xs1, hfl, hs1, h, hq⟩ := rqe_readScalars (2 ^ mu + level.fold) _ _ rfl h2 hq
       obtain ⟨nn, xs2, hs2, -, h, hq⟩ := rqe_grindPoW (by decide) h hq
       obtain ⟨qs', st2, hq1, h, hq⟩ := rqe_bind_nc
-        ((noCommit_iff _).2 ((noCommit_iff _).1 (Child.noCommit_sampleFinalQueries _ _))) h hq
+        ((noCommit_iff _).2 ((noCommit_iff _).1 (Child.noCommit_sampleQueriesAux _ _ _))) h hq
       simp only at hs1 hs2
-      have hw : W.fold ++ ([W.nn] ++ challengeOf (W.qS (rsF level cap rw)) :: tailWords W.pairs) =
-          fold ++ nn :: xs2 := by
+      have hw : W.fold ++ ([W.nn] ++ tailWords W.pairs) = fold ++ nn :: xs2 := by
         rw [← List.append_assoc]; exact hs1.trans (by rw [hs2])
       obtain ⟨e1, e2⟩ := List.append_inj hw (by rw [hfl, hfin.flen])
       simp only [List.singleton_append, List.cons.injEq] at e2
-      obtain ⟨e2, e3⟩ := e2
-      subst e1 e2 e3
+      obtain ⟨e2, -⟩ := e2
+      subst e1 e2
       have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw)))
           (challengeOf (W.qS (rsF level cap rw))) sp :=
         ⟨⟨W.qS (rsF level cap rw), [], some (challengeOf (W.qS (rsF level cap rw)))⟩, rfl, rfl, rfl⟩
-      have hfq := runT_of_runsFromG (sampleFinalQueries_runG d level.queries hl.hP hl.2.2
-        (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq
-        (tailWords W.pairs) os R
+      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
+        (capOf (W.qS (rsF level cap rw))) (challengeOf (W.qS (rsF level cap rw)))) hcq xs2 os R
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
@@ -347,7 +345,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       obtain ⟨y0, xs4, hs4, -, h, hq⟩ := rqe_readE h hq
       obtain ⟨nn, xs5, hs5, -, h, hq⟩ := rqe_grindPoW (by decide) h hq
       obtain ⟨qs', st2, hq1, h, hq⟩ := rqe_bind_nc
-        ((noCommit_iff _).2 ((noCommit_iff _).1 (Child.noCommit_samplePositionsAux _ _ _))) h hq
+        ((noCommit_iff _).2 ((noCommit_iff _).1 (Child.noCommit_sampleQueriesAux _ _ _))) h hq
       simp only at hs1 hs2 hs3 hs4 hs5
       have hw := hs1
       rw [hs2, hs3, hs4, hs5] at hw
@@ -372,7 +370,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       have hcq : ∃ sp, Fs.CarriesGround (capOf (W.qS (rsF level cap rw) mu))
           (challengeOf (W.qS (rsF level cap rw) mu)) sp :=
         ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
-      have hfq := runT_of_runsFromG (samplePositions_runG d level.queries hl.hP hl.2.2
+      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
         xs' os (R ++ [(digestFromHalves (W.x0, W.x1),
           (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])

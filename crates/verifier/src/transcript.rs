@@ -2,8 +2,10 @@
 
 //! Proof transport and Fiat-Shamir.
 //!
-//! A proof is bytes read front to back, none left over: 16 bytes a scalar, 8 a word. A Merkle opening is the rows at
-//! the distinct positions, ascending, then each sibling no path gives, 32 bytes, bottom level first, left to right.
+//! A proof is bytes read by two cursors until they meet: 16 bytes a scalar, 8 a word. The front cursor reads every
+//! absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at a time: a
+//! row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at the distinct
+//! positions, ascending, then each sibling no path gives, bottom level first, left to right.
 
 use crate::field::{E, K};
 use crate::hash::{Digest, STATE_LANES, keccak_f};
@@ -109,7 +111,7 @@ pub struct Read {
 }
 
 pub struct Transcript<'a> {
-    /// The bytes not yet read.
+    /// The bytes between the cursors.
     proof: &'a [u8],
     sponge: Sponge,
     read: Read,
@@ -153,6 +155,14 @@ impl<'a> Transcript<'a> {
 
     fn word(&mut self) -> Result<K, VerifierError> {
         Ok(K(u64::from_le_bytes(self.bytes()?)))
+    }
+
+    /// The last `n` bytes left, for the back cursor.
+    fn back(&mut self, n: usize) -> Result<&'a [u8], VerifierError> {
+        let at = self.proof.len().checked_sub(n).ok_or(VerifierError::ProofExhausted)?;
+        let (rest, token) = self.proof.split_at(at);
+        self.proof = rest;
+        Ok(token)
     }
 
     fn next(&mut self) -> Result<E, VerifierError> {
@@ -204,9 +214,8 @@ impl<'a> Transcript<'a> {
         let mut leaves = Vec::with_capacity(positions.len());
         for position in positions {
             let mut leaf = vec![K::ZERO; leaf_words - row_words];
-            for _ in 0..row_words {
-                leaf.push(self.word()?);
-            }
+            let (row, _) = self.back(8 * row_words)?.as_chunks();
+            leaf.extend(row.iter().map(|&word| K(u64::from_le_bytes(word))));
             leaves.push((position, leaf));
         }
         // Level by level, ascending, every node the paths climb through beside its sibling, read where no path gives it.
@@ -218,7 +227,7 @@ impl<'a> Transcript<'a> {
             while let Some((index, node)) = rest.next() {
                 let sibling = match rest.next_if(|&(next, _)| next == index ^ 1) {
                     Some((_, sibling)) => sibling,
-                    None => Digest(self.bytes()?),
+                    None => Digest(self.back(32)?.try_into().unwrap()),
                 };
                 let pair = [(index, node), (index ^ 1, sibling)];
                 level.extend(if index % 2 == 0 { pair } else { [pair[1], pair[0]] });
@@ -276,7 +285,7 @@ impl<'a> Transcript<'a> {
         Ok(poly)
     }
 
-    /// Nothing of the proof is left unread: what the walk read.
+    /// The cursors meet, nothing of the proof left unread: what the walk read.
     pub fn finish(self) -> Result<Read, VerifierError> {
         require(self.proof.is_empty(), VerifierError::ProofNotConsumed)?;
         Ok(self.read)
@@ -322,17 +331,18 @@ mod tests {
             for mask in 1u64..1 << n {
                 let set: Vec<u64> = (0..n).filter(|q| mask >> q & 1 == 1).collect();
                 let queries: Vec<u64> = set.iter().rev().chain(&set[..1]).copied().collect();
-                let mut proof: Vec<u8> = set
+                // The tokens in the order they are read, then the proof that carries them last first.
+                let mut tokens: Vec<Vec<u8>> = set
                     .iter()
-                    .flat_map(|&q| leaf(q)[1..].to_vec())
-                    .flat_map(K::to_bytes)
+                    .map(|&q| leaf(q)[1..].iter().flat_map(|word| word.to_bytes()).collect())
                     .collect();
                 let mut known: BTreeSet<u64> = set.iter().copied().collect();
                 for level in &levels[..height] {
                     let missing: BTreeSet<u64> = known.iter().map(|i| i ^ 1).filter(|i| !known.contains(i)).collect();
-                    proof.extend(missing.iter().flat_map(|&i| level[i as usize].0));
+                    tokens.extend(missing.iter().map(|&i| level[i as usize].0.to_vec()));
                     known = known.iter().map(|i| i >> 1).collect();
                 }
+                let proof: Vec<u8> = tokens.into_iter().rev().flatten().collect();
                 let open = |proof: &[u8], checked: bool| {
                     let mut transcript = Transcript::new(proof, Digest([0; 32]), Digest([0; 32]), checked);
                     let rows = transcript.merkle(levels[height][0], n, &queries, row_words, leaf_words)?;
@@ -353,7 +363,7 @@ mod tests {
                 }
                 assert_eq!(open(&proof[1..], true).err(), Some(VerifierError::ProofExhausted));
                 assert_eq!(
-                    open(&[&proof[..], &[0]].concat(), true).err(),
+                    open(&[&[0], &proof[..]].concat(), true).err(),
                     Some(VerifierError::ProofNotConsumed)
                 );
             }
@@ -367,8 +377,8 @@ mod tests {
         let leaves: Vec<Digest> = (0..2).map(|q| hash_leaf(&leaf(q, u64::from(q == 1)))).collect();
         let root = hash_pair(&leaves[0].0, &leaves[1].0);
         let open = |q: u64| {
-            let mut proof: Vec<u8> = leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()).collect();
-            proof.extend(leaves[(q ^ 1) as usize].0);
+            let mut proof = leaves[(q ^ 1) as usize].0.to_vec();
+            proof.extend(leaf(q, 0)[1..].iter().flat_map(|word| word.to_bytes()));
             let mut transcript = Transcript::new(&proof, Digest([0; 32]), Digest([0; 32]), true);
             transcript.merkle(root, 2, &[q], 2, 3).map(drop)
         };

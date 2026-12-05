@@ -71,8 +71,6 @@ pub enum VerifierError {
     WhirShape,
     QueryCountLadder,
     InducedBasisDimensions,
-    /// The final level's echo is not its queries' first challenge.
-    WhirQueryEcho,
     WhirFinalQuery,
     WhirTerminal,
     WhirNoTerminalLevel,
@@ -105,7 +103,6 @@ impl std::fmt::Display for VerifierError {
             Self::WhirShape => "invalid WHIR shape",
             Self::QueryCountLadder => "tabulated query count does not match the ladder",
             Self::InducedBasisDimensions => "bad induced-basis dimensions",
-            Self::WhirQueryEcho => "WHIR final level does not repeat its queries' first challenge",
             Self::WhirFinalQuery => "WHIR final query does not match the final polynomial",
             Self::WhirTerminal => "WHIR terminal check failed",
             Self::WhirNoTerminalLevel => "WHIR verification ended without a terminal level",
@@ -199,13 +196,13 @@ pub fn verify_execution(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u
 
 /// NOT a verification: the [`Summary`] of `proof`, read out without checking it. An invalid proof is accepted.
 ///
-/// For a prover that reads its guest's witness out of a proof the guest then verifies in full. It walks the same transcript as [`verify_execution`] and leaves out every check: the sumcheck, GKR, constraint, Keccak and WHIR terminal identities, the bus count's nonzero check, the proof of work, the bytecode evaluation, the Merkle roots and the final queries' echo. It still fails on a proof it cannot walk: announced sizes out of range, or a proof that ends early or has bytes left over.
+/// For a prover that reads its guest's witness out of a proof the guest then verifies in full. It walks the same transcript as [`verify_execution`] and leaves out every check: the sumcheck, GKR, constraint, Keccak and WHIR terminal identities, the bus count's nonzero check, the proof of work, the bytecode evaluation and the Merkle roots. It still fails on a proof it cannot walk: announced sizes out of range, or a proof that ends early or has bytes left over.
 pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8]) -> Result<Summary, VerifierError> {
     walk(bytecode, public_input, proof, false)
 }
 
 /// Exposed for the Keccak reduction's benchmark and tests: a batch of `2^log_steps` permutations proved alone, a state
-/// committed every `depth` rounds, the committed states the stack's first words and zero past them.
+/// committed every `depth` rounds, the committed states the stack's first words and zero past their last lane.
 ///
 /// The proof is the commitment root and its OOD sample, the output lanes claimed at a challenge point, the reduction, then the ring
 /// switch and its opening, as in an execution proof. Its public input is the shape, the words `log_steps`, `depth`,

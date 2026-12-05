@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Verifier.Queries
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.Deferred
@@ -156,33 +155,22 @@ theorem noCommit_sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
     split
     · exact noCommit_ret _
     · exact NoCommit.bind noCommit_sampleE fun _ ↦ NoCommit.bind
-        (noCommit_sampleQueriesAux depth fuel _) fun ⟨_, _⟩ ↦ noCommit_ret _
-
-theorem noCommit_samplePositionsAux (depth fuel remaining : ℕ) :
-    NoCommit (samplePositionsAux depth fuel remaining) := by
-  rw [samplePositionsAux_eq]
-  exact NoCommit.bind (noCommit_sampleQueriesAux depth fuel remaining) fun _ ↦ noCommit_ret _
-
-theorem noCommit_sampleFinalQueries (depth count : ℕ) :
-    NoCommit (sampleFinalQueries depth count) :=
-  NoCommit.bind (noCommit_sampleQueriesAux _ _ _) fun _ ↦
-    NoCommit.bind noCommit_readE fun _ ↦ NoCommit.bind (noCommit_require _) fun _ ↦ noCommit_ret _
+        (noCommit_sampleQueriesAux depth fuel _) fun _ ↦ noCommit_ret _
 
 /-- The positions are below `2^depth`. -/
-theorem sampleQueriesAux_returns (depth : ℕ) : ∀ (fuel remaining : ℕ) {r : E × List ℕ},
-    VerifierProgram.Returns (sampleQueriesAux depth fuel remaining) r → ∀ q ∈ r.2, q < 2 ^ depth
-  | 0, _, r, h => by
+theorem sampleQueriesAux_returns (depth : ℕ) : ∀ (fuel remaining : ℕ) {qs : List ℕ},
+    VerifierProgram.Returns (sampleQueriesAux depth fuel remaining) qs → ∀ q ∈ qs, q < 2 ^ depth
+  | 0, _, qs, h => by
     have := VerifierProgram.returns_ret h
     subst this
     simp
-  | fuel + 1, remaining, r, h => by
-    by_cases h0 : remaining = 0
-    · simp only [sampleQueriesAux, h0, ↓reduceIte] at h
-      have := VerifierProgram.returns_ret h
+  | fuel + 1, remaining, qs, h => by
+    unfold sampleQueriesAux at h
+    split at h
+    · have := VerifierProgram.returns_ret h
       subst this
       simp
-    · rw [sampleQueriesAux_succ depth fuel h0] at h
-      obtain ⟨c, -, h⟩ := VerifierProgram.returns_bind h
+    · obtain ⟨c, -, h⟩ := VerifierProgram.returns_bind h
       obtain ⟨rest, hrest, h⟩ := VerifierProgram.returns_bind h
       have := VerifierProgram.returns_ret h
       subst this
@@ -217,10 +205,7 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
       refine InRange.nc_bind (noCommit_readN _) fun _ _ ↦ ?_
       refine InRange.nc_bind (noCommit_grind _) fun _ _ ↦ ?_
       refine InRange.nc_bind (p := sampleQueries _ level.queries)
-        (noCommit_sampleQueriesAux _ _ _) fun r hq ↦ ?_
-      obtain ⟨first, queries⟩ := r
-      refine InRange.nc_bind noCommit_readE fun _ _ ↦ ?_
-      refine InRange.nc_bind (noCommit_require _) fun _ _ ↦ ?_
+        (noCommit_sampleQueriesAux _ _ _) fun queries hq ↦ ?_
       refine ⟨fun q hqq ↦ ?_, fun words ↦ ?_⟩
       · rw [← hdepth]
         exact sampleQueriesAux_returns _ _ _ hq q hqq
@@ -248,8 +233,7 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
       refine InRange.nc_bind noCommit_readE fun _ _ ↦ ?_
       refine InRange.nc_bind (noCommit_grind _) fun _ _ ↦ ?_
       refine InRange.nc_bind (p := sampleQueries _ level.queries)
-        (noCommit_sampleQueriesAux _ _ _) fun r hq ↦ ?_
-      obtain ⟨_, queries⟩ := r
+        (noCommit_sampleQueriesAux _ _ _) fun queries hq ↦ ?_
       refine InRange.nc_bind (p := VerifierProgram.sampleChallenge) noCommit_sampleE fun lam _ ↦ ?_
       refine ⟨fun q hqq ↦ ?_, fun words ↦ ?_⟩
       · rw [hgi, ← hdepth]

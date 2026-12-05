@@ -178,22 +178,21 @@ def smallestNonce (π : Proof) : Bool :=
 
 /-! ## Mutations rejected
 
-The proof's bytes: the scalar at `0`, the root at `16`, the nonce at `48`, the opened row at `64`
-and its sibling at `80`. -/
+The proof's bytes: the scalar at `0`, the root at `16`, the nonce at `48`, then the opening, read
+from the back: the sibling at `64` and the opened row at `96`. -/
 
 /-- Change the byte at `i`. -/
 def flip (i : ℕ) (π : Proof) : Proof := π.modify i (· + 1)
 
 /- A tampered leaf word. -/
-#guard !accepts 3 (proof?.map (flip 64))
+#guard !accepts 3 (proof?.map (flip 96))
 
 /- A tampered sibling. -/
-#guard !accepts 3 (proof?.map (flip 80))
+#guard !accepts 3 (proof?.map (flip 64))
 
 /- The other row in place of the opened one, with the opened row's sibling. -/
-#guard !accepts 3 (proof?.map fun π ↦ π.take 64 ++
-  (if (π.drop 64).take 16 = (word0 0).flatMap K.toBytes then word0 1 else word0 0).flatMap
-    K.toBytes ++ π.drop 80)
+#guard !accepts 3 (proof?.map fun π ↦ π.take 96 ++
+  (if π.drop 96 = (word0 0).flatMap K.toBytes then word0 1 else word0 0).flatMap K.toBytes)
 
 /-- A strategy that commits another matrix: interactively it loses, since the row it opens is not
 `word0`'s. -/
@@ -219,9 +218,10 @@ def badStrat : Strategy where
 
 /-! ## A pruned opening at several positions
 
-A tree of height three opened at `[3, 0, 3, 1, 6]`. The bytes: the leaves `0`, `1`, `3`, `6` at `0`, `16`, `32`,
-`48`; at level `0`, where nodes `0` and `1` pair up, the siblings of `3` and `6` at `64` and `96`; at level `1`,
-where nodes `0` and `1` pair up, the sibling of `3` at `128`; nothing at level `2`, where `0` and `1` pair up. -/
+A tree of height three opened at `[3, 0, 3, 1, 6]`. Read from the back: the leaves `0`, `1`, `3`, `6` at `144`,
+`128`, `112`, `96`; at level `0`, where nodes `0` and `1` pair up, the siblings of `3` and `6` at `64` and `32`; at
+level `1`, where nodes `0` and `1` pair up, the sibling of `3` at `0`; nothing at level `2`, where `0` and `1` pair
+up. -/
 
 /-- Eight rows of two words. -/
 def word8 : Word := fun p ↦ [w p, w (p + 8)]
@@ -250,7 +250,7 @@ def bytes8 : Bytes := tree8.openingBytes 2 ps8
 #guard !opens8 (flip 64 bytes8)
 
 /- A tampered leaf of the repeated position `3`. -/
-#guard !opens8 (flip 32 bytes8)
+#guard !opens8 (flip 112 bytes8)
 
 /-! ## A commitment whose proofs carry one word of a leaf -/
 

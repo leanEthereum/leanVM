@@ -214,7 +214,7 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
     rw [← eS2]; exact hp1
   have hq2 := runTc_runT _ _ _ hq1
   rw [show xs5 = [] ++ xs5 from rfl] at hq2
-  have hfq := runT_of_runsFromG (samplePositions_runG d level.queries hP hQ (capOf (W0.qS F mu))
+  have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (capOf (W0.qS F mu))
     (challengeOf (W0.qS F mu))) ⟨⟨W0.qS F mu, [], some (challengeOf (W0.qS F mu))⟩, rfl, rfl, rfl⟩
     xs5 os (R ++ [(digestFromHalves (x0, x1),
       (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])

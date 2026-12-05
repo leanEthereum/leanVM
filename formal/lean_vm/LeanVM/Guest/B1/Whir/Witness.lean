@@ -20,8 +20,8 @@ and the frame map `V`, reading words only.
 * `osWordsLen c`: the stream words candidate `c` reads at its cursor: each level's rounds (seven
   words a round: two nonces and five scalars, `opening_round`), a non-final level's message
   (the next root and the high part, `2 + folds`), its two out-of-domain values, its query nonce and
-  its batching nonce, the final level's lane (`yrLen + folds`) and query nonce, the final queries'
-  echo and the closing rounds' two words each (no grind: `grindingBits 2 = 0`);
+  its batching nonce, the final level's lane (`yrLen + folds`) and query nonce, and the closing
+  rounds' two words each (no grind: `grindingBits 2 = 0`);
 * `osQCallOf c lvl lv s`: the arguments (`lam, coefs, hs, queries, zeros, tabs`) and returns of
   level `lvl`'s `level_queries` dispatch from the state `s` before it (`osPreQ`); its
   `opening_queries` call is in the callee's frame (`osOqArgs`);

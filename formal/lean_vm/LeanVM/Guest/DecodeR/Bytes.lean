@@ -17,16 +17,18 @@ public import Statement.LeanVmGuest
 # From a typed run to the proof's bytes
 
 The guest reads a child's proof as scalars and, per opening, one `Opening` per query; the verifier
-reads bytes. `skelBytes` writes the bytes along the verifier's skeleton (`Op`): a read, a nonce and
-a commitment's two halves are the next scalars' bytes, an opening the next phase's pruned bytes
-(`prunedOfOpenings`).
+reads bytes, the absorbed ones from the front and the openings from the back. `skelBytes` writes
+the bytes along the verifier's skeleton (`Op`), as a front and a back: a read, a nonce and a
+commitment's two halves are the next scalars' bytes, at the front; an opening is the next phase's
+pruned bytes (`prunedOfOpenings`), at the back, before those of the openings read earlier.
 
 * `typedHist`: the history of a typed run; the program returns along it (`after_typedHist`).
 * **`run_skelBytes`**: where a typed run returns, its phases of openings agree (`PhaseAgrees`) and
-  the program performs the skeleton along its history (`Fits`), the walk's bytes run to the same
-  value.
+  the program performs the skeleton along its history (`Fits`), the program runs to the same value
+  on the walk's front, any bytes, then its back, and leaves those bytes (`Decoded`).
 * `decoderBytes`: the walk of the deferring verifier's skeleton, its sizes the scalars' first ones
-  (`decoderSkel`); **`verifyDeferred_decoderBytes`**: `verifyDeferred` accepts its bytes.
+  (`decoderSkel`), its front then its back; **`verifyDeferred_decoderBytes`**: `verifyDeferred`
+  accepts its bytes.
 -/
 
 @[expose] public section
@@ -40,20 +42,25 @@ open LeanVM.Guest.B1
 /-! ## The walk -/
 
 /-- **The proof's bytes along a skeleton**, from the roots read so far, the scalars and the phases
-of openings left. -/
+of openings left: the front, read from its start, and the back, read from its end. -/
 def skelBytes (H : Bytes → Digest256) :
-    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes
-  | [], _, _, _ => []
-  | .read :: sk, roots, x :: xs, os => x.toBytes ++ skelBytes H sk roots xs os
+    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
+  | [], _, _, _ => ([], [])
+  | .read :: sk, roots, x :: xs, os =>
+    (x.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
   | .sample :: sk, roots, xs, os => skelBytes H sk roots xs os
-  | .grind _ :: sk, roots, n :: xs, os => n.toBytes ++ skelBytes H sk roots xs os
+  | .grind _ :: sk, roots, n :: xs, os =>
+    (n.toBytes ++ (skelBytes H sk roots xs os).1, (skelBytes H sk roots xs os).2)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
-    x0.toBytes ++ x1.toBytes ++
-      skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os
+    (x0.toBytes ++ x1.toBytes ++
+        (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
+      (skelBytes H sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (root, h, _, r) => prunedOfOpenings H root h r phase ++ skelBytes H sk roots xs os
-    | none => []
-  | _, _, _, _ => []
+    | some (root, h, _, r) =>
+      ((skelBytes H sk roots xs os).1,
+        (skelBytes H sk roots xs os).2 ++ prunedOfOpenings H root h r phase)
+    | none => ([], [])
+  | _, _, _, _ => ([], [])
 
 /-! ## A typed run's history -/
 
@@ -161,16 +168,17 @@ theorem after_typedHist {α : Type} (p : VerifierProgram α) : ∀ (st : TypedSt
     simp only [typedHist, hop, VerifierProgram.after]
     exact ih _ _ a st' hrun
 
-/-- What the walk's bytes are to a program: on them the program runs to `a`, whatever follows
-them. -/
+/-- What the walk's front and back are to a program: on the front, any bytes `mid`, then the back,
+the program runs to `a` and leaves `mid`. -/
 def Decoded {α : Type} (p : VerifierProgram α) (sp : Sponge)
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (a : α) (b : Bytes) : Prop :=
-  ∀ (rest : Bytes) (rd : Read), ∃ s',
-    runWithHash (m := Id) H F p ⟨sp, b ++ rest, roots, rd⟩ = some (a, s') ∧ s'.proof = rest
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) (a : α) (b : Bytes × Bytes) : Prop :=
+  ∀ (mid : Bytes) (rd : Read), ∃ s',
+    runWithHash (m := Id) H F p ⟨sp, b.1 ++ (mid ++ b.2), roots, rd⟩ = some (a, s') ∧
+      s'.proof = mid
 
 /-- **A typed run's bytes.** Where a typed run returns `a`, its phases of openings agree and the
 program performs the skeleton `sk` along its history, the walk of `sk` over the run's scalars and
-openings gives bytes on which the program runs to `a`. -/
+openings gives a front and a back around which the program runs to `a`. -/
 theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedState) (sk : List Op)
     (cs : List E) (a : α) (st' : TypedState), runTyped (m := Id) H F p st = some (a, st') →
     (∀ phase ∈ st.openings, PhaseAgrees H phase) →
@@ -183,7 +191,7 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
     rw [typedHist, Fits] at hf
     subst hf
     rw [skelBytes]
-    exact fun rest rd ↦ ⟨_, rfl, rfl⟩
+    exact fun mid rd ↦ ⟨_, by simp only [List.nil_append, List.append_nil]; rfl, rfl⟩
   | fail => intro st sk cs a st' h; cases h
   | read k ih =>
     intro st sk cs a st' h hag hf
@@ -203,10 +211,10 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
         have ih' : Decoded H F (k x) (absorb (m := Id) F st.sponge x dsObserve) st.roots a
             (skelBytes H sk st.roots xs st.openings) := ih x _ sk _ a st' h hag hf
         rw [skelBytes]
-        intro rest rd
-        obtain ⟨s', hrun, hs'⟩ := ih' rest { rd with scalars := rd.scalars ++ [x] }
-        exact ⟨s', (runWithHash_read_eq_some_iff H F k _ _).mpr ⟨x,
-          skelBytes H sk st.roots xs st.openings ++ rest,
+        generalize skelBytes H sk st.roots xs st.openings = b at ih'
+        intro mid rd
+        obtain ⟨s', hrun, hs'⟩ := ih' mid { rd with scalars := rd.scalars ++ [x] }
+        exact ⟨s', (runWithHash_read_eq_some_iff H F k _ _).mpr ⟨x, b.1 ++ (mid ++ b.2),
           by rw [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg, hrun⟩, hs'⟩
     · cases h
   | sample k ih =>
@@ -223,8 +231,8 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
           (squeeze (m := Id) F st.sponge).2 st.roots a
           (skelBytes H sk st.roots st.stream st.openings) := ih _ _ sk _ a st' h hag hf
       rw [skelBytes]
-      intro rest rd
-      obtain ⟨s', hrun, hs'⟩ := ih' rest rd
+      intro mid rd
+      obtain ⟨s', hrun, hs'⟩ := ih' mid rd
       exact ⟨s', hrun, hs'⟩
   | grind bits k ih =>
     intro st sk cs a st' h hag hf
@@ -247,10 +255,10 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
           have ih' : Decoded H F k (absorbNonce (m := Id) F st.sponge n).2 st.roots a
               (skelBytes H sk st.roots xs st.openings) := ih _ sk _ a st' h hag hf
           rw [skelBytes]
-          intro rest rd
-          obtain ⟨s', hrun, hs'⟩ := ih' rest { rd with scalars := rd.scalars ++ [n] }
-          exact ⟨s', (runWithHash_grind_eq_some_iff H F bits k _ _).mpr ⟨n,
-            skelBytes H sk st.roots xs st.openings ++ rest,
+          generalize skelBytes H sk st.roots xs st.openings = b at ih'
+          intro mid rd
+          obtain ⟨s', hrun, hs'⟩ := ih' mid { rd with scalars := rd.scalars ++ [n] }
+          exact ⟨s', (runWithHash_grind_eq_some_iff H F bits k _ _).mpr ⟨n, b.1 ++ (mid ++ b.2),
             by rw [List.append_assoc]; exact takeScalar_toBytes_append _ _, hg, hpow, hrun⟩,
             hs'⟩
       · cases h
@@ -278,10 +286,10 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
       rw [skelBytes]
       generalize skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
         st.openings = b at ih' ⊢
-      intro rest rd
-      obtain ⟨s', hrun, hs'⟩ := ih' rest { rd with scalars := rd.scalars ++ [x0, x1] }
+      intro mid rd
+      obtain ⟨s', hrun, hs'⟩ := ih' mid { rd with scalars := rd.scalars ++ [x0, x1] }
       exact ⟨s', (runWithHash_commit_eq_some_iff H F ht w r k _ _).mpr ⟨x0, x1,
-        x1.toBytes ++ (b ++ rest), b ++ rest,
+        x1.toBytes ++ (b.1 ++ (mid ++ b.2)), b.1 ++ (mid ++ b.2),
         by rw [List.append_assoc, List.append_assoc]; exact takeScalar_toBytes_append _ _,
         takeScalar_toBytes_append _ _, hg, hrun⟩, hs'⟩
   | query i ps k ih =>
@@ -305,8 +313,9 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
       obtain ⟨hshape, hidx, hall⟩ := openPhase_some H hphase
       rw [hop, skelBytes, hroot]
       dsimp only
-      intro rest rd
-      obtain ⟨s', hrun', hs'⟩ := ih' rest { rd with openings := rd.openings ++ [phase] }
+      generalize skelBytes H sk st.roots st.stream restO = b at ih'
+      intro mid rd
+      obtain ⟨s', hrun', hs'⟩ := ih' mid { rd with openings := rd.openings ++ [phase] }
       have hok : ∀ o ∈ phase, openOneWithHash (m := Id) H root height (width - row + row)
           o.leafIndex o = true := by
         intro o ho
@@ -314,13 +323,12 @@ theorem run_skelBytes {α : Type} (p : VerifierProgram α) : ∀ (st : TypedStat
         have hjp : j < ps.length := by rw [← hidx, List.length_map]; exact hj
         have := openAll_openOne H ps phase _ _ hall j hjp hj
         rwa [show ps[j] = phase[j].leafIndex by simp [← hidx]] at this
-      have hopen := openWithHash_prunedOfOpenings H
-        (skelBytes H sk st.roots st.stream restO ++ rest) hok
+      have hopen := openWithHash_prunedOfOpenings H (b.1 ++ (mid ++ b.2)) hok
         (fun o ho ↦ leafShaped_iff.mp (hshape o ho).1) (hag phase List.mem_cons_self)
       rw [hidx] at hopen
       exact ⟨s', (runWithHash_query_eq_some_iff H F i ps k _ _).mpr ⟨root, height, width, row,
-        phase, skelBytes H sk st.roots st.stream restO ++ rest, hroot,
-        by rw [List.append_assoc]; exact hopen, hrun'⟩, hs'⟩
+        phase, b.1 ++ (mid ++ b.2), hroot,
+        by simp only [List.append_assoc] at hopen ⊢; exact hopen, hrun'⟩, hs'⟩
 
 /-- The first events of a history whose skeleton starts with `n` reads are the first scalars. -/
 theorem typedHist_take_reads {α : Type} : ∀ (n : ℕ) (p : VerifierProgram α) (st : TypedState)
@@ -360,9 +368,10 @@ def decoderSkel (bytecode : List K) (xs : List E) : List Op :=
   | none => []
 
 /-- **A child's proof from its scalars and openings**: the walk of the deferring verifier's
-skeleton. -/
+skeleton, its front then its back. -/
 def decoderBytes (bytecode : List K) (xs : List E) (os : List (List Opening)) : Bytes :=
-  skelBytes keccak256 (decoderSkel bytecode xs) [] xs os
+  (skelBytes keccak256 (decoderSkel bytecode xs) [] xs os).1 ++
+    (skelBytes keccak256 (decoderSkel bytecode xs) [] xs os).2
 
 /-- **The decoder's proof is accepted**: where the deferring verifier's typed run on a child's
 scalars and openings accepts and the phases of openings agree, `verifyDeferred` accepts
@@ -385,12 +394,13 @@ theorem verifyDeferred_decoderBytes {bytecode : List K} {iv publicInput : Digest
   unfold decoderBytes
   rw [hsk]
   obtain ⟨s', hrun, hs'⟩ := hd [] {}
-  rw [List.append_nil] at hrun
+  rw [List.nil_append] at hrun
   rw [verifyDeferred_eq_withHash]
   show (match runWithHash (m := Id) keccak256 keccakF1600
       (deferringVerifierProgram claim bytecode publicInput)
       ⟨⟨keccakF1600 (seedInput iv publicInput), [], none⟩,
-        skelBytes keccak256 (skSizes ++ skBodyFull a.1 a.2) [] xs os, [], {}⟩ with
+        (skelBytes keccak256 (skSizes ++ skBodyFull a.1 a.2) [] xs os).1 ++
+          (skelBytes keccak256 (skSizes ++ skBodyFull a.1 a.2) [] xs os).2, [], {}⟩ with
     | some (true, s) => s.proof.isEmpty
     | _ => false) = true
   rw [hrun]

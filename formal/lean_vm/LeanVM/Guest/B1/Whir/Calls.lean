@@ -20,10 +20,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Gu
 def lvWords (c : OsCfg) (lvl : ℕ) (lv : OsLv) : ℕ :=
   5 * lv.folds + if lvl = c.yrLevel then c.yrLen + lv.folds + 1 else lv.folds + 5
 
-/-- The stream words candidate `c` reads: its levels', the final queries' echo and the closing
-rounds'. -/
+/-- The stream words candidate `c` reads. -/
 def osWordsLen (c : OsCfg) : ℕ :=
-  (c.levels.zipIdx.map fun (lv, l) ↦ lvWords c l lv).sum + 1 + 2 * c.yrLog
+  (c.levels.zipIdx.map fun (lv, l) ↦ lvWords c l lv).sum + 2 * c.yrLog
 
 /-- The state before a level's queries. -/
 def osPreQ (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=

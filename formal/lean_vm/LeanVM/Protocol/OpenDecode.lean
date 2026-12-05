@@ -23,8 +23,8 @@ node have the same two children under it.
 * `PairAgrees`, **`PhaseAgrees`**: the agreement, of two openings and of a phase;
   `pairAgrees_of_tie` gives it of two openings tied at the level where they part, and
   `phaseAgrees_of_chain` of a phase from the neighbours of its openings sorted by position;
-* **`openWithHash_prunedOfOpenings`**: on a phase that agrees, `openWithHash` reads the bytes and
-  returns the phase's openings.
+* **`openWithHash_prunedOfOpenings`**: on a phase that agrees, `openWithHash` reads the bytes from
+  the back and returns the phase's openings.
 -/
 @[expose] public section
 
@@ -297,7 +297,7 @@ private theorem leafOf_eq {o : Opening} (ho : o ∈ ops) : leafOf ops o.leafInde
 end Agree
 
 /-- **The pruned bytes of a phase of openings that agree are read back**: `openWithHash` accepts
-them at the openings' positions and returns the openings, with the bytes after them. Each opening
+them at the openings' positions and returns the openings, with the bytes before them. Each opening
 passes the check of one opening at its position, and its leaf is `width - row` zeros then `row`
 words. -/
 theorem openWithHash_prunedOfOpenings {root : Digest256} {height width row : ℕ}
@@ -308,7 +308,7 @@ theorem openWithHash_prunedOfOpenings {root : Digest256} {height width row : ℕ
       o.leaf = List.replicate (width - row) 0 ++ words)
     (hag : PhaseAgrees H ops) :
     openWithHash (m := Id) H root height width row (ops.map (·.leafIndex))
-        (prunedOfOpenings H root height row ops ++ rest) = some (ops, rest) := by
+        (rest ++ prunedOfOpenings H root height row ops) = some (ops, rest) := by
   have hag' : ∀ o ∈ ops, ∀ o' ∈ ops, PairAgrees H height o o' := fun o ho o' ho' ↦ by
     have h := hag o ho o' ho'
     rwa [(ownAt_of_openOne H (hok o ho)).2.1] at h

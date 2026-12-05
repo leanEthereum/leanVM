@@ -208,12 +208,6 @@ theorem l2Args_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
   link_norm
   omega
 
-@[simp] theorem length_kidsR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ)
-    (tx ts : Array ℕ × Array ℕ) :
-    ∀ (outs : List (List UInt8)) (c : ℕ), (kidsR T d L dl₀ tx ts outs c).length = outs.length
-  | [], _ => rfl
-  | _ :: outs, c => congrArg (· + 1) (length_kidsR T L tx ts outs (c + 1))
-
 @[simp] theorem length_rawXmssR (T : CellTabs) {κ : ℕ} (L : MemoryImage κ)
     (tx : Array ℕ × Array ℕ) (la : List E) (lx : K) :
     ∀ n x j, (rawXmssR T d L tx la lx n x j).length = n

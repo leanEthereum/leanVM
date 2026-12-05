@@ -491,6 +491,27 @@ theorem chain_mem : ∀ (lvs : List Lv) (cfg : List Whir.Level) (κp : ℕ),
       exact ⟨F.hlv, F.hkA⟩
     · exact chain_mem (lv' :: rest) (c' :: crest) lv.1 hrest x hx
 
+/-- Every level of a passing chain folds at most `2^κ` variables. -/
+theorem chain_mem_fold : ∀ (lvs : List Lv) (cfg : List Whir.Level) (κp : ℕ),
+    chainChecks κp lvs cfg = true → ∀ lv ∈ lvs, lv.2.2.1 ≤ 2 ^ lv.1
+  | [], _, _, h => by simp [chainChecks] at h
+  | [_], [], _, h => by simp [chainChecks] at h
+  | [_], _ :: _ :: _, _, h => by simp [chainChecks] at h
+  | _ :: _ :: _, [], _, h => by simp [chainChecks] at h
+  | _ :: _ :: _, [_], _, h => by simp [chainChecks] at h
+  | [lv], [c], κp, h => fun x hx ↦ by
+    have F := levelFacts_of (κprev := κp) (lv := lv) (cfg := c) h
+    rw [List.mem_singleton] at hx
+    subst hx
+    exact F.hk2
+  | lv :: lv' :: rest, c :: c' :: crest, κp, h => fun x hx ↦ by
+    have h' := h
+    simp only [chainChecks, Bool.and_eq_true, decide_eq_true_eq] at h'
+    obtain ⟨⟨⟨⟨h1, -⟩, -⟩, -⟩, hrest⟩ := h'
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact (levelFacts_of h1).hk2
+    · exact chain_mem_fold (lv' :: rest) (c' :: crest) lv.1 hrest x hx
+
 /-! ## The shapes -/
 
 /-- What `shapeOK` checks. -/
@@ -564,6 +585,21 @@ theorem level0Facts {μ R : ℕ} (hok : shapeOK μ R = true) :
     exact F.hgap
   · rw [listMax₀, hl, hthr0, ← hκ, ← hR]
     simp only [jlStart, degOf, hk, List.headD_cons]
+
+/-- **Every code of an admissible shape folds at most `2^κ` variables.** -/
+theorem codesOf_fold_le {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) :
+    (codesOf μ R i).ℓ ≤ 2 ^ (codesOf μ R i).κ := by
+  obtain ⟨cfg, lv, rest, -, hl, hch, -⟩ := shapeOK_facts (shapeOK_of_admissible h)
+  unfold codesOf
+  rcases lt_or_ge i (levelsOf μ R).length with hi | hi
+  · rw [List.getD_eq_getElem _ _ hi]
+    have := chain_mem_fold _ cfg μ (hl ▸ hch) _ (List.getElem_mem hi)
+    unfold mkCode
+    split_ifs
+    · exact this
+    · simp
+  · rw [List.getD_eq_default _ _ hi]
+    simp [mkCode, junkLv]
 
 /-! ## Level 0's list -/
 

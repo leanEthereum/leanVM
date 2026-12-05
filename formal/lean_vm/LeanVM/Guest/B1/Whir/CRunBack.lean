@@ -68,7 +68,7 @@ def LvsRun (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E 
   | _, [], _, _, _, _, _, _ => False
   | index, [level], s, cap, R, xs, os, w =>
     ∃ (rw : List E) (W : FinW), rw.length = 5 * level.fold ∧ RoundsOk level.fold cap rw ∧
-      xs = rw ++ W.words (rsF level cap rw) ∧ os = [W.phase] ∧
+      xs = rw ++ W.words ∧ os = [W.phase] ∧
       FinOk logN index level (rsSt level s cap rw) (rsRounds level s cap rw) (rsF level cap rw) R W ∧
       w = W.wend logN lane level (rsSt level s cap rw) (rsF level cap rw)
   | index, level :: next :: rest, s, cap, R, xs, os, w =>
@@ -95,27 +95,24 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
       (F' : Fs), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) → R.length = index + 1 →
       (∀ (i : ℕ) (root : Digest256) (height width row : ℕ),
         R[i]? = some (root, height, width, row) → row ≤ width) →
-      s.alphas.length + (levels.map (·.fold)).sum < logN →
       (∀ l ∈ levels, LvOk logN l) → oodVarsPos (logN - s.alphas.length) levels = true →
       runTc (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ =
         some (w, ⟨F', none, [], [], R'⟩) →
       LvsRun logN lane index levels s cap R xs os w
-  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [whirLevelsOpen, runTc] at h
-  | [level], index, s, cap, xs, os, R, w, R', F', hc, hRl, hRow, hfin, hok, _, h => by
+  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [whirLevelsOpen, runTc] at h
+  | [level], index, s, cap, xs, os, R, w, R', F', hc, hRl, hRow, hok, _, h => by
     rw [whirLevelsOpen_last] at h
     obtain ⟨p, st1, h1, h2⟩ := runTc_bind_some h
     obtain ⟨rw, xs1, hrl, hxs, hrok, ea, est⟩ := foldRounds_inv level.fold hc h1
     subst ea est
     have hl := hok level (by simp)
-    have hal := roundsSpec_alphas_length level.fold s cap rw
-    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero] at hfin
     obtain ⟨W, xs', orest, hxs1, hos, hfo, ea, est⟩ := levelLast_inv
       (by obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
-          exact ⟨sp, tcar_none.mp hsp⟩) (hRow index) (by rw [hal]; omega) hl.hP hl.2.2 h2
+          exact ⟨sp, tcar_none.mp hsp⟩) (hRow index) hl.hP hl.2.2 h2
     simp only [TSt.mk.injEq] at est
     obtain ⟨-, -, rfl, rfl, -⟩ := est
     exact ⟨rw, W, hrl, hrok, by rw [hxs, hxs1, List.append_nil], hos, hfo, ea⟩
-  | level :: next :: rest, index, s, cap, xs, os, R, w, R', F', hc, hRl, hRow, hfin, hok, hv, h => by
+  | level :: next :: rest, index, s, cap, xs, os, R, w, R', F', hc, hRl, hRow, hok, hv, h => by
     rw [whirLevelsOpen_next] at h
     obtain ⟨p, st1, h1, h2⟩ := runTc_bind_some h
     obtain ⟨rw, xs1, hrl, hxs, hrok, ea, est⟩ := foldRounds_inv level.fold hc h1
@@ -128,7 +125,6 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
       (by obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
           exact ⟨sp, tcar_none.mp hsp⟩) (by omega) (hRow index) (by rw [hal]; omega) hl.hP hl.2.2 h3
     subst ea est
-    simp only [List.map_cons, List.sum_cons] at hfin
     have ih := whirLevelsOpen_inv logN lane (next :: rest) (index + 1) _ _ xs' orest _ w R' F'
       (carries_capOf _) (by simp [NextW.roots, hRl])
       (fun i root height width row hi ↦ by
@@ -141,7 +137,6 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
           simp only [List.mem_singleton, Prod.mk.injEq] at hmem
           obtain ⟨-, -, rfl, rfl⟩ := hmem
           exact le_rfl)
-      (by rw [NextW.glued, glued_alphas, hal]; simp only [List.map_cons, List.sum_cons]; omega)
       (fun l hl' ↦ hok l (by simp_all))
       (by rw [NextW.glued, glued_alphas, hal, show logN - (s.alphas.length + level.fold) =
         logN - s.alphas.length - level.fold by omega]; exact hv.2) h4
@@ -185,10 +180,9 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
   replace e : runTc _ _ = _ := (runTc_eq_runT _ _).trans e
   unfold whirOpen at e
   obtain ⟨cfg, hcfg, e⟩ := runTc_liftOption e
-  simp only [ladderFinOk, hcfg, Bool.and_eq_true, decide_eq_true_eq] at hfin
+  simp only [ladderFinOk, hcfg, decide_eq_true_eq] at hfin
   refine ⟨cfg, hcfg, whirLevelsOpen_inv μ _ cfg 0 _ _ xs os _ w roots' s' (carries_capOf S) rfl
-    (fun i root' height width row hi ↦ ?_) (by simpa using hfin.2)
-    (hlad cfg hcfg) (by simpa using ladder_oodVarsPos hcfg) e⟩
+    (fun i root' height width row hi ↦ ?_) (hlad cfg hcfg) (by simpa using ladder_oodVarsPos hcfg) e⟩
   obtain ⟨rfl, hi⟩ : i = 0 ∧ (root, stackRow μ r lanes) = (root', height, width, row) := by
     rcases i with _ | i
     · exact ⟨rfl, by simpa using hi⟩
@@ -200,7 +194,7 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
   simp only [stackRow, stackShape, hcfg] at hi
   obtain ⟨-, -, rfl, rfl⟩ := hi
   simp only [List.head?_cons, Option.map_some, Option.some.injEq] at hfin
-  rw [hfin.1]
+  rw [hfin]
   exact hlanes
 
 /-- **An accepting run, level by level**, at every candidate. -/
@@ -268,7 +262,7 @@ def LvsRunD (logN lane : ℕ) : ℕ → List Whir.Level → WhirState → List E
     List E → List (List Opening) → WhirEnd → List LvD → Prop
   | index, [level], s, cap, R, xs, os, w, [LvD.fin rw W] =>
     rw.length = 5 * level.fold ∧ RoundsOk level.fold cap rw ∧
-      xs = rw ++ W.words (rsF level cap rw) ∧ os = [W.phase] ∧
+      xs = rw ++ W.words ∧ os = [W.phase] ∧
       FinOk logN index level (rsSt level s cap rw) (rsRounds level s cap rw) (rsF level cap rw) R W ∧
       w = W.wend logN lane level (rsSt level s cap rw) (rsF level cap rw)
   | index, level :: next :: rest, s, cap, R, xs, os, w, LvD.next rw W :: ds =>

@@ -17,9 +17,7 @@ public import LeanVM.Guest.B1.Sumcheck.Run
 challenge `r` squeezed, the claim `c0 + r (claim + (1 + r) c2)` (`opening_tail_round`'s);
 the challenges, the final claim and the capacity left. `sumcheck_tail_run`: `sumcheck claim 3`
 over `n` plain rounds runs it. `tailRun_add`: the claim enters linearly, with the factor the
-product of the challenges. `tailRunE first pairs cap claim`: the same after the final queries' echo
-`first`, which the first round absorbs with its own words (`opening_echo_round`'s);
-`sumcheck_tail_runE`, `tailRunE_add`.
+product of the challenges.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -74,52 +72,6 @@ theorem tailRun_add : ∀ (pairs : List (E × E)) (cap : List E) (claim D : E),
       ((⟨cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap
       (c0 + r * (claim + (1 + r) * c2)) (r * D)
     simp only [tailRun, List.prod_cons]
-    rw [e, h1, h2, h3]
-    refine ⟨by ring, rfl, rfl⟩
-
-/-! ## After the final queries' echo -/
-
-/-- The closing rounds after the final queries' echo `first`: the first round absorbs it with its
-two words, the others are `tailRun`'s. -/
-def tailRunE (first : E) : List (E × E) → List E → E → List E × E × List E
-  | [], cap, claim => ([], claim, cap)
-  | (c0, c2) :: rest, cap, claim =>
-    let s := (⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve
-    let t := tailRun rest s.squeeze.2.cap (c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2))
-    (s.squeeze.1 :: t.1, t.2.1, t.2.2)
-
-/-- **`sumcheck claim 3` over plain rounds, the echo waiting, runs the closing rounds.** -/
-theorem sumcheck_tail_runE (first c0 c2 : E) (rest : List (E × E)) (cap : List E) (claim : E) :
-    RunsTo (sumcheck claim 3 (List.replicate ((c0, c2) :: rest).length none))
-      ((⟨cap, []⟩ : Fs).absorb first dsObserve) (tailWords ((c0, c2) :: rest))
-      ((tailRunE first ((c0, c2) :: rest) cap claim).1, (tailRunE first ((c0, c2) :: rest) cap claim).2.1)
-      ⟨(tailRunE first ((c0, c2) :: rest) cap claim).2.2, []⟩ := by
-  have ih := sumcheck_tail_run rest
-    ((⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve).squeeze.2.cap
-    (c0 + ((⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve).squeeze.1 *
-      (claim + (1 + ((⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve).squeeze.1) * c2))
-  have h := runsTo_sumcheck_cons
-    (runsTo_roundPolyNone ((⟨cap, []⟩ : Fs).absorb first dsObserve) claim c0 [c2] 3 rfl (by decide))
-    (s1 := (((⟨cap, []⟩ : Fs).absorb first dsObserve).absorb c0 dsObserve).absorbAll [c2] dsObserve)
-    (by
-      rw [← tail_eval]
-      exact ih)
-  exact h
-
-/-- **The claim enters the closing rounds after the echo linearly**, as `tailRun_add`. -/
-theorem tailRunE_add (first : E) : ∀ (pairs : List (E × E)) (cap : List E) (claim D : E),
-    (tailRunE first pairs cap (claim + D)).2.1 = (tailRunE first pairs cap claim).2.1 +
-      (tailRunE first pairs cap claim).1.prod * D ∧
-      (tailRunE first pairs cap (claim + D)).1 = (tailRunE first pairs cap claim).1 ∧
-      (tailRunE first pairs cap (claim + D)).2.2 = (tailRunE first pairs cap claim).2.2
-  | [], _, _, _ => by simp [tailRunE]
-  | (c0, c2) :: rest, cap, claim, D => by
-    set r := ((⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve).squeeze.1
-    have e : c0 + r * (claim + D + (1 + r) * c2) = c0 + r * (claim + (1 + r) * c2) + r * D := by ring
-    obtain ⟨h1, h2, h3⟩ := tailRun_add rest
-      ((⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve).squeeze.2.cap
-      (c0 + r * (claim + (1 + r) * c2)) (r * D)
-    simp only [tailRunE, List.prod_cons]
     rw [e, h1, h2, h3]
     refine ⟨by ring, rfl, rfl⟩
 

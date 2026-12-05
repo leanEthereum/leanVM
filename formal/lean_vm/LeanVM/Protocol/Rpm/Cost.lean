@@ -46,7 +46,7 @@ queries at most `N · 2^30` (`isWeightBound_of_isTotalQueryBound`):
 
 * `isWeightBound_verifier`: the verifier, `13708` queries, at most `verifierPermCalls`;
 * `isWeightBound_romHonest`: the honest prover then the verifier, `completenessQueries fuel =
-  13710 + 54826 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
+  13710 + 54825 · (2^29 + 2·fuel + 2)` queries, at most `completenessPermCalls fuel`.
 -/
 
 namespace LeanVM.Rpm
@@ -232,11 +232,7 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
       (G := fun _ ↦ False) (Moves.readN _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
         (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun ⟨_, _⟩ ↦
-      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
-        Moves.readE) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
-        (Moves.require _)) fun _ ↦
+      WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True)
         (G := fun _ ↦ False) (Moves.queryP _ _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
@@ -260,7 +256,7 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
         Moves.readE) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
         (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun ⟨_, queries⟩ ↦
+      WidthsLE.seq (WidthsLE.of_moves (moves_sampleQueriesAux _ _ _)) fun queries ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         Moves.sampleE) fun lam ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True)
@@ -698,11 +694,11 @@ theorem shaped_of {prog : LeanIsaProgram} {input : PublicInput} {t : Execution p
 
 end Prover
 
-/-- **A prover of at most `2 + 54826 · (2^29 + 2·fuel + 2)` short queries and the verifier make
+/-- **A prover of at most `2 + 54825 · (2^29 + 2·fuel + 2)` short queries and the verifier make
 at most `completenessPermCalls fuel` permutation calls.** -/
 theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : LeanIsaProgram)
     (input : PublicInput) {fuel : ℕ}
-    (hX : IsTotalQueryBound X (2 + 54826 * (2 ^ 29 + 2 * fuel + 2)))
+    (hX : IsTotalQueryBound X (2 + 54825 * (2 ^ 29 + 2 * fuel + 2)))
     (hXq : AllQueriesSatisfy X Short) :
     Common.QueryCostAtMost (X >>= fun proof ↦ verifierWithHash callKeccak256 callKeccakF1600 prog input proof) hashBlocks
       (completenessPermCalls fuel) := by
@@ -720,16 +716,16 @@ theorem isWeightBound_proverVerifier {X : OracleComp KeccakCalls Proof} (prog : 
       allQ_verifier prog input proof).mono fun _ h ↦ hashBlocks_le_of_short h)
 
 /-- The specification's honest prover of any strategy makes at most
-`2 + 54826 · (2^29 + 2·fuel + 2)` queries. -/
+`2 + 54825 · (2^29 + 2·fuel + 2)` queries. -/
 theorem isTotalQueryBound_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
     IsTotalQueryBound (Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S fuel)
-      (2 + 54826 * (2 ^ 29 + 2 * fuel + 2)) := by
+      (2 + 54825 * (2 ^ 29 + 2 * fuel + 2)) := by
   have h := Rom.isTotalQueryBound_honestComp
     (costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)) S fuel
     (σ := leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-  have hc : leanVmCost = 54826 := by decide
+  have hc : leanVmCost = 54825 := by decide
   rw [hc] at h
   exact h
 

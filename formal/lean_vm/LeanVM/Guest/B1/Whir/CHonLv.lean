@@ -105,7 +105,7 @@ def LvAt.NextStep (logN index : ℕ) (L L' : LvAt) : Prop :=
 /-- **The final level's end.** -/
 def LvAt.FinStep (logN lane index : ℕ) (L : LvAt) (w : WhirEnd) : Prop :=
   ∃ (rw : List E) (W : FinW), L.d = .fin rw W ∧ rw.length = 5 * L.level.fold ∧
-    RoundsOk L.level.fold L.cap rw ∧ L.xs = rw ++ W.words (rsF L.level L.cap rw) ∧ L.os = [W.phase] ∧
+    RoundsOk L.level.fold L.cap rw ∧ L.xs = rw ++ W.words ∧ L.os = [W.phase] ∧
     FinOk logN index L.level (rsSt L.level L.s L.cap rw) (rsRounds L.level L.s L.cap rw)
       (rsF L.level L.cap rw) L.R W ∧
     w = W.wend logN lane L.level (rsSt L.level L.s L.cap rw) (rsF L.level L.cap rw)

@@ -20,7 +20,7 @@ word's bits in windows, each `g^n` range checked below `2^w` and read back throu
 asserts that the positions' windows and the 7-bit windows above them rebuild the word. On a memory
 of at most `2^32` words, with `tabs[g^n] = n` (`WinTabs`, the table `open_stacked` takes), its
 meaning (`MeaningDecodeQueryWindows`): position `j` is the word's `d` bits from `j·d` (one chunk
-of `samplePositionsAux`), stored in query `j`'s record at `queries[j]`, and its windows (`qwWin`:
+of `sampleQueriesAux`), stored in query `j`'s record at `queries[j]`, and its windows (`qwWin`:
 the path six bits at a time from the bottom, then the cap leaf's index) are `g^`(their bits) in
 the frame run `p` from `j·qwN`, the pointer `p·g^(j·qwN)` stored at `queries[qWins + j]`.
 

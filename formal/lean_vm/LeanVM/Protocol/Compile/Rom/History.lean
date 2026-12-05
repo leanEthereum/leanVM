@@ -230,7 +230,7 @@ theorem length_le_of_openWithHash {H : Bytes → Option Digest256} {root : Diges
     {ht w row : ℕ} {ps : List ℕ} {bytes : Bytes} {openings : List Opening} {rest : Bytes}
     (h : openWithHash (m := Option) H root ht w row ps bytes = some (some (openings, rest))) :
     rest.length ≤ bytes.length := by
-  obtain ⟨-, ⟨pre, rfl⟩, -⟩ := openWithHash_some H h
+  obtain ⟨-, ⟨post, rfl⟩, -⟩ := openWithHash_some H h
   simp
 
 /-- A scalar read leaves fewer bytes. -/

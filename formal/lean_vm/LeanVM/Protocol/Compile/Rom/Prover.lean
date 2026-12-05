@@ -88,7 +88,7 @@ def proveFromM (S : Strategy) (fuel : ℕ) {α : Type} :
     | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← proveFromM S fuel (k rows) sp (h ++ [Ev.query rows]) cs
-      pure (r.map (tree.openingBytes row ps ++ ·))
+      pure (r.map (· ++ tree.openingBytes row ps))
 
 /-- **The honest prover**, with the hash and the permutation in any monad (`prove`). -/
 def proveM (P : VerifierProgram Bool) (S : Strategy) (seed : KeccakState) (fuel : ℕ) : m (Option
@@ -273,7 +273,7 @@ theorem proveFromM_id (S : Strategy) (fuel : ℕ) {α : Type} :
     · subst hi
       show (proveFromM (m := Id) H F S fuel (k (ps.map fun q ↦ word (q % 2 ^ ht))) sp
           (h ++ [Ev.query (ps.map fun q ↦ word (q % 2 ^ ht))]) cs).map
-          ((buildTreeWithHash (m := Id) H ht word).openingBytes row ps ++ ·) = _
+          (· ++ (buildTreeWithHash (m := Id) H ht word).openingBytes row ps) = _
       rw [openingBytes_buildTreeM_id, proveFromM_id S fuel _ _ _ cs
         (by rw [treesOf_append_nil H h (Ev.query _) rfl]; exact hcs)]
       rfl

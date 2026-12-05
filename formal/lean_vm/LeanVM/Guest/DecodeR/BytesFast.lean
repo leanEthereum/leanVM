@@ -26,18 +26,22 @@ open LeanVM.Guest.B1
 
 /-- **The proof's bytes along a skeleton, a pass a level** (`skelBytes`). -/
 def skelBytesF :
-    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes
-  | [], _, _, _ => []
-  | .read :: sk, roots, x :: xs, os => x.toBytes ++ skelBytesF sk roots xs os
+    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes × Bytes
+  | [], _, _, _ => ([], [])
+  | .read :: sk, roots, x :: xs, os =>
+    (x.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
   | .sample :: sk, roots, xs, os => skelBytesF sk roots xs os
-  | .grind _ :: sk, roots, n :: xs, os => n.toBytes ++ skelBytesF sk roots xs os
+  | .grind _ :: sk, roots, n :: xs, os =>
+    (n.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
-    x0.toBytes ++ x1.toBytes ++
-      skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os
+    (x0.toBytes ++ x1.toBytes ++
+        (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
+      (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (_, h, _, r) => prunedOfOpeningsF h r phase ++ skelBytesF sk roots xs os
-    | none => []
-  | _, _, _, _ => []
+    | some (_, h, _, r) =>
+      ((skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2 ++ prunedOfOpeningsF h r phase)
+    | none => ([], [])
+  | _, _, _, _ => ([], [])
 
 /-- **The walk a pass a level is the walk.** -/
 theorem skelBytesF_eq (H : Bytes → Digest256) : ∀ (sk : List Op)
@@ -74,11 +78,12 @@ theorem skelBytesF_eq (H : Bytes → Digest256) : ∀ (sk : List Op)
 
 /-- `decoderBytes`, a pass a level. -/
 def decoderBytesF (bytecode : List K) (xs : List E) (os : List (List Opening)) : Bytes :=
-  skelBytesF (decoderSkel bytecode xs) [] xs os
+  (skelBytesF (decoderSkel bytecode xs) [] xs os).1 ++
+    (skelBytesF (decoderSkel bytecode xs) [] xs os).2
 
 theorem decoderBytesF_eq (bytecode : List K) (xs : List E) (os : List (List Opening)) :
-    decoderBytesF bytecode xs os = decoderBytes bytecode xs os :=
-  skelBytesF_eq keccak256 _ _ _ _
+    decoderBytesF bytecode xs os = decoderBytes bytecode xs os := by
+  rw [decoderBytesF, decoderBytes, skelBytesF_eq keccak256]
 
 end LeanVM.Guest.DecodeR
 

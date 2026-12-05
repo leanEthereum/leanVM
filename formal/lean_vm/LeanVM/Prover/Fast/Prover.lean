@@ -70,8 +70,7 @@ def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Un
     | [] => do
       Script.sendList p.toList
       Script.grindBits Whir.queryGrindingBits
-      let (first, _) ← Script.follow (sampleQueries depth level.queries)
-      Script.sendE first
+      let _ ← Script.follow (sampleQueries depth level.queries)
       let _ ← Script.queryS
       tailA mu w (p.extract 0 (2 ^ mu))
     | next :: _ => do
@@ -83,7 +82,7 @@ def levelsA.fast : ℕ → List Whir.Level → Array E → Array E → Script Un
       let e := eqTable z
       Script.sendE (dotA low e)
       Script.grindBits Whir.queryGrindingBits
-      let (_, queries) ← Script.follow (sampleQueries depth level.queries)
+      let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
       levelsA.fast mu rest low
@@ -222,7 +221,7 @@ def runFrom.fast (fuel : ℕ) {α β : Type} :
     | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← runFrom.fast fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map (tree.openingBytes row ps ++ ·))
+      pure (r.map (· ++ tree.openingBytes row ps))
 
 @[csimp] theorem runFrom.fast_eq : @runFrom = @runFrom.fast := by
   funext m _ F fuel α β P S sp cs

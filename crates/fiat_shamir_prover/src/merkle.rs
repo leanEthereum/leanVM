@@ -18,7 +18,8 @@ pub fn hash_words(words: impl IntoIterator<Item = u64>) -> Hash {
 
 pub use keccak256::hash_pair;
 
-/// The opening of `positions` in a tree of `num_leaves` leaves, as `verifier`'s transcript reads it. `node(level, i)` is
+/// The opening of `positions` in a tree of `num_leaves` leaves, as it sits at the proof's end: `verifier`'s transcript
+/// reads it from the back, a row or a sibling at a time, so the last token it reads comes first. `node(level, i)` is
 /// node `i` of `level`, leaves at level 0.
 pub fn open<R: IntoIterator<Item = u64>>(
     num_leaves: usize,
@@ -31,17 +32,21 @@ pub fn open<R: IntoIterator<Item = u64>>(
     let mut nodes = positions.to_vec();
     nodes.sort_unstable();
     nodes.dedup();
-    let mut opening: Vec<u8> = nodes.iter().flat_map(|&q| row(q)).flat_map(u64::to_le_bytes).collect();
+    // The tokens in the order they are read.
+    let mut tokens: Vec<Vec<u8>> = nodes
+        .iter()
+        .map(|&q| row(q).into_iter().flat_map(u64::to_le_bytes).collect())
+        .collect();
     for level in 0..height {
         for &i in &nodes {
             if nodes.binary_search(&(i ^ 1)).is_err() {
-                opening.extend(node(level, i ^ 1));
+                tokens.push(node(level, i ^ 1).to_vec());
             }
         }
         nodes.dedup_by_key(|i| *i >> 1);
         nodes.iter_mut().for_each(|i| *i >>= 1);
     }
-    opening
+    tokens.into_iter().rev().flatten().collect()
 }
 
 #[cfg(test)]
@@ -50,7 +55,8 @@ mod tests {
     use std::collections::BTreeSet;
 
     /// Every query set of a tree of up to 16 leaves, out of order and with a duplicate, opens to the rows of its
-    /// distinct positions, then level by level the siblings of the known nodes that are not known themselves.
+    /// distinct positions, then level by level the siblings of the known nodes that are not known themselves, last
+    /// first.
     #[test]
     fn open_gives_the_rows_then_the_unknown_siblings() {
         let node = |level: usize, i: usize| [(16 * level + i) as u8; 32];
@@ -61,13 +67,17 @@ mod tests {
                 let mut known: BTreeSet<usize> = (0..num_leaves).filter(|q| set >> q & 1 == 1).collect();
                 let mut positions: Vec<usize> = known.iter().rev().copied().collect();
                 positions.push(positions[0]);
-                let mut want: Vec<u8> = known.iter().flat_map(|&q| row(q)).flat_map(u64::to_le_bytes).collect();
+                let mut want: Vec<Vec<u8>> = known
+                    .iter()
+                    .map(|&q| row(q).into_iter().flat_map(u64::to_le_bytes).collect())
+                    .collect();
                 for level in 0..height {
                     for &i in known.iter().filter(|&&i| !known.contains(&(i ^ 1))) {
-                        want.extend(node(level, i ^ 1));
+                        want.push(node(level, i ^ 1).to_vec());
                     }
                     known = known.iter().map(|i| i >> 1).collect();
                 }
+                let want: Vec<u8> = want.into_iter().rev().flatten().collect();
                 assert_eq!(
                     open(num_leaves, &positions, node, row),
                     want,

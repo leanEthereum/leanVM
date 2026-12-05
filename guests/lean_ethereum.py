@@ -1169,8 +1169,10 @@ def verify_merkle_cap(cap, flags, depth: Const):
     # digest, landing on (and so asserting) the hinted value. An active (flagged)
     # node is hashed; an inactive one pins its children's flags to zero, so every
     # active node's parent is active too, up to the root, which is always hashed.
-    # The queries flag the cap leaves they reach. The run is sized per depth, at the
-    # cap depths a configuration reaches.
+    # The queries flag the cap leaves they reach. The flags no path reaches are
+    # unconstrained, harmlessly: cells 0 and 1, and the flag of an unreached cap leaf
+    # under a hashed parent. Nothing reads them, so an extra flag adds no obligation
+    # and lifts none. The run is sized per depth, at the cap depths a configuration reaches.
     if depth != 0:
         n_leaves = 2 ** depth
         if const(depth == 4):
@@ -1213,8 +1215,8 @@ def verify_merkle_cap(cap, flags, depth: Const):
 # at alpha, so the alphas are the weight's point (verifier::whir::verify_whir). A
 # non-final level then commits the folded lane's low part, sends its high part, and glues
 # its OOD claim and its queries, each opened row folded as the lanes were and corrected by
-# the high part. The final level sends the whole folded lane, repeats its queries' first
-# challenge, checks the queries against the lane, and closes with a sumcheck over the low part.
+# the high part. The final level sends the whole folded lane, checks its queries against
+# the lane, and closes with a sumcheck over the low part.
 
 
 @inline
@@ -1290,19 +1292,6 @@ def opening_tail_round(fs0, fs1, fs2, fs3, fs4, cursor, claim, tabs):
     c0, cursor = fs_next(rate, 0, cursor)
     c2, cursor = fs_next(rate, 1, cursor)
     sp, r, cursor = fs_grind_squeeze(sp, rate, 2, cursor, tabs, ROUND2_GRIND_BITS)
-    return sp[8], sp[9], sp[10], sp[11], sp[12], cursor, c0 + r * (claim + (1 + r) * c2), r
-
-
-def opening_echo_round(fs0, fs1, fs2, fs3, fs4, cursor, claim, tabs, first):
-    # The closing sumcheck's first round, after the final queries' echo: the proof repeats
-    # their first challenge, `first`, a scalar absorbed with the round's own.
-    sp = fs_cap(fs0, fs1, fs2, fs3, fs4)
-    rate = StackBuf(8)
-    echo, cursor = fs_next(rate, 0, cursor)
-    assert echo == first
-    c0, cursor = fs_next(rate, 1, cursor)
-    c2, cursor = fs_next(rate, 2, cursor)
-    sp, r, cursor = fs_grind_squeeze(sp, rate, 3, cursor, tabs, ROUND2_GRIND_BITS)
     return sp[8], sp[9], sp[10], sp[11], sp[12], cursor, c0 + r * (claim + (1 + r) * c2), r
 
 
@@ -1868,9 +1857,12 @@ def open_stacked(m_idx: Const, rate_sel, fs0, fs1, fs2, fs3, fs4, target, commit
     last = LIG_YR_LEVEL[m_idx]  # the final level, n_levels - 1
     # Level 0 commits the lanes holding the g_total = g^placed placed words, n =
     # ceil(placed / L) of the 2^lane_folds, each L = 2^lane_log words, and its leaves
-    # lead with the others' zeros (verifier::layout::committed_lanes). n is advice, pinned
-    # by 0 <= placed + L - 1 - n L and 0 <= n L - placed, each a small g-power.
-    # 2^(m - 1) < placed <= 2^m puts the zero lanes, 2^lane_folds - n, under ZERO_LANES_CAP.
+    # lead with the others' zeros (verifier::layout::committed_lanes). n is advice, lanes[0]
+    # = g^n, pinned by 0 <= placed + L - 1 - n L and 0 <= n L - placed, each a small g-power.
+    # Those two pin only spread = lanes[0]^L, to g^(placed + a) for some 0 <= a < L: g has
+    # odd order, so each such power has an L-th root. The range check on the zero lanes,
+    # 2^lane_folds - n, is what makes that root g^n, so n L = placed + a. 2^(m - 1) < placed
+    # <= 2^m puts the honest zero lanes under ZERO_LANES_CAP.
     lane_folds = LIG_FOLDS[m_idx * LIG_MAX_LEVELS]
     lane_log = LIG_MIN_LOG_SIZE + m_idx - lane_folds
     lane_len = 2 ** lane_log
@@ -2014,14 +2006,9 @@ def open_stacked(m_idx: Const, rate_sel, fs0, fs1, fs2, fs3, fs4, target, commit
             level_lam_invs[GEN ** lvl] = lam_inv
 
     # ---- the closing sumcheck over the final lane's low part ----
-    # Its first round (yr_log >= 1 at every size) reads the final queries' echo before its own
-    # scalars: the stream repeats word0, their first challenge.
     tail_challenges = HeapBuf(GEN ** YR_LOG_CAP)
     for j in unroll(0, yr_log):
-        if const(j == 0):
-            fs0, fs1, fs2, fs3, fs4, cursor, claim, tail_c = opening_echo_round(fs0, fs1, fs2, fs3, fs4, cursor, claim, tabs, word0)
-        else:
-            fs0, fs1, fs2, fs3, fs4, cursor, claim, tail_c = opening_tail_round(fs0, fs1, fs2, fs3, fs4, cursor, claim, tabs)
+        fs0, fs1, fs2, fs3, fs4, cursor, claim, tail_c = opening_tail_round(fs0, fs1, fs2, fs3, fs4, cursor, claim, tabs)
         tail_challenges[GEN ** j] = tail_c
     for j in unroll(yr_log, YR_LOG_CAP):
         tail_challenges[GEN ** j] = 0

@@ -701,11 +701,6 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     );
     // The guest's paired level-0 queries skip the final level's check.
     assert!(cands.iter().all(|c| c.levels() > 1), "level 0 is the final level");
-    // The guest reads the final queries' echo in the closing sumcheck's first round.
-    assert!(
-        cands.iter().all(|c| c.yr_log_len() >= 1),
-        "no closing sumcheck round to read the echo"
-    );
     // A high part's index bits; the guest's HIGH_BITS_CAP is 3.
     assert!(cands.iter().all(|c| c.folds.iter().all(|&k| k <= 8)));
     let per_candidate: [(&str, Scalar); 6] = [

@@ -26,7 +26,7 @@ verifier (`LeanVM.Protocol.Verifier.verifyWhir`, transcribing `verify_whir`):
   `retExp_const_mul`, `retExp_le_one`, and `retExp_commits` (a function of the commitments of the
   history is constant along a group: samples and openings commit nothing);
 * `retExp_sampleN`: `sampleN n` draws a uniform vector of `E^n`;
-* `retExp_samplePositions_le`: the positions of `samplePositions depth t` all land in a set `S` with
+* `retExp_sampleQueries_le`: the positions of `sampleQueries depth t` all land in a set `S` with
   probability at most `(|S ∩ [0, 2^depth)| / 2^depth)^t`. Each sample is a uniform `E`, read as a
   uniform 128-bit integer (`eToNat`, a bijection `E ≃ [0, 2^128)`), whose `⌊128/depth⌋` chunks of
   `depth` bits are independent and uniform (`card_chunks`).

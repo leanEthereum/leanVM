@@ -322,11 +322,6 @@ theorem tailRun_length : ∀ (pairs : List (E × E)) (cap : List E) (cl : E),
   | [], _, _ => rfl
   | (_, _) :: rest, _, _ => by simp only [tailRun, List.length_cons, tailRun_length rest]
 
-theorem tailRunE_length (first : E) : ∀ (pairs : List (E × E)) (cap : List E) (cl : E),
-    (tailRunE first pairs cap cl).1.length = pairs.length
-  | [], _, _ => rfl
-  | (_, _) :: rest, _, _ => by simp only [tailRunE, List.length_cons, tailRun_length rest]
-
 /-- **The final level's end**: with `tr` the guest's closing rounds from its capacity and claim
 after the folds, the terminal's target, inner sum, residual and point. -/
 theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.FinStep logN lane index L w)
@@ -334,20 +329,20 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
     (hq : L.level.queries = lv.queries) (hsq : lv.squeezes = sqCount (128 / lv.depth) lv.queries)
     {recs : List OsRec} (hrecF : ∀ r ∈ recs, r.F ≤ L.s.alphas.length)
     (hglued : L.s.glued = recs.flatMap recGlued) (r0 r1 pH : E) :
-    w.target = (tailRunE (challengeOf (L.qS logN)) L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
+    w.target = (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
         ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).2.1 +
-      (tailRunE (challengeOf (L.qS logN)) L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
         ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1.prod * recsDeficit recs L.s1.alphas ∧
     w.inner = (recs.flatMap recGlued).foldl (fun x g ↦ x + g.scalar * g.weightAt ((L.s1.alphas ++
-      (tailRunE (challengeOf (L.qS logN)) L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
         ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1).drop g.foldStart)) 0 ∧
     w.residual = multilinearEval (L.fw.fold.take (2 ^ L.mu logN))
-      (tailRunE (challengeOf (L.qS logN)) L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
         ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1 ∧
     w.point = rotPt L.s1.alphas
-      (tailRunE (challengeOf (L.qS logN)) L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
+      (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
         ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1 lane ∧
-    (tailRunE (challengeOf (L.qS logN)) L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
+    (tailRun L.fw.pairs ((L.finWD r0 r1 pH).cap3 lv L.cap (L.gcl recs))
         ((L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs))).1.length = L.mu logN := by
   have hE := finEqs hF hfold hdep hq hsq r0 r1 pH (L.gcl recs)
   obtain ⟨rw, W, hd, -, -, -, -, hok, hw⟩ := hF
@@ -355,18 +350,15 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
   have hfw : L.fw = W := by simp [LvAt.fw, hd]
   rw [← hrw] at hw
   have hF3 : L.F3 logN = W.F3 L.F (L.dp logN) L.level.queries := by simp [LvAt.F3, hd]
-  have hqS : L.qS logN = W.qS L.F := by simp [LvAt.qS, hd]
   obtain ⟨gs, hgs, -⟩ := roundsSpec_alphas L.level.fold L.s L.cap L.rw
   have hs1g : L.s1.alphas = L.s.alphas ++ gs := hgs
   have hcl1 : (L.finWD r0 r1 pH).cl1 lv L.cap (L.gcl recs) =
       L.s1.claim + recsDeficit recs L.s1.alphas := by
     simp only [FinWD.cl1, LvAt.finWD, LvAt.gcl, ← hfold]
     rw [roundsTr_claim, hs1g, List.drop_left, recsDeficit_append_alphas _ _ _ hrecF]
-  rw [hE.cap3, hcl1, hfw, hqS]
-  obtain ⟨t1, t2, -⟩ := tailRunE_add (challengeOf (W.qS L.F)) W.pairs (L.F3 logN).cap L.s1.claim
-    (recsDeficit recs L.s1.alphas)
-  have hT : W.tail L.F (L.dp logN) L.level.queries L.s1.claim =
-      tailRunE (challengeOf (W.qS L.F)) W.pairs (L.F3 logN).cap L.s1.claim := by
+  rw [hE.cap3, hcl1, hfw]
+  obtain ⟨t1, t2, -⟩ := tailRun_add W.pairs (L.F3 logN).cap L.s1.claim (recsDeficit recs L.s1.alphas)
+  have hT : W.tail L.F (L.dp logN) L.level.queries L.s1.claim = tailRun W.pairs (L.F3 logN).cap L.s1.claim := by
     rw [hF3]; rfl
   have hgl : L.s1.glued = recs.flatMap recGlued := by
     rw [← hglued]; exact roundsSpec_glued _ _ _ _
@@ -375,10 +367,9 @@ theorem finEnd_w {logN lane index : ℕ} {L : LvAt} {w : WhirEnd} (hF : LvAt.Fin
   subst hw
   simp only [FinW.wend]
   rw [hT, t1, t2, hgl]
-  refine ⟨?_, rfl, rfl, rfl, by rw [tailRunE_length, hpl]⟩
+  refine ⟨?_, rfl, rfl, rfl, by rw [tailRun_length, hpl]⟩
   have h2 : ∀ x : E, x + x = 0 := fun x ↦ CharTwo.add_self_eq_zero x
-  linear_combination -h2 ((tailRunE (challengeOf (W.qS L.F)) W.pairs (L.F3 logN).cap L.s1.claim).1.prod *
-    recsDeficit recs L.s1.alphas)
+  linear_combination -h2 ((tailRun W.pairs (L.F3 logN).cap L.s1.claim).1.prod * recsDeficit recs L.s1.alphas)
 
 /-- **The closing rounds' calls**, from each round's call at the state `tailRun` reaches before
 it and the challenges' loads. -/
@@ -417,33 +408,6 @@ theorem tailC_of {C : CallRel} {rd : Reader} {pT tabs : E} : ∀ (pairs : List (
       simp only [tailRun_cons, List.getD_cons_succ] at this
       rw [show j0 + 1 + j = j0 + (j + 1) by ring]
       exact this
-
-/-- **The closing rounds' calls after the echo**: the echo round's call, each later round's at the
-state `tailRun` reaches before it, and the challenges' loads. -/
-theorem tailCE_of {C : CallRel} {rd : Reader} {pT tabs first : E} (c0 c2 : E) (rest : List (E × E))
-    (cap : List E) (cl cur : E)
-    (h0 : C fn_idx% «opening_echo_round» (cap ++ [cur, cl, tabs, first])
-      (echoRets cap cur cl first (c0, c2)))
-    (hc : ∀ j < rest.length, C fn_idx% «opening_tail_round»
-      ((tailRun (rest.take j) ((echoRets cap cur cl first (c0, c2)).take 5)
-          ((echoRets cap cur cl first (c0, c2)).getD 6 0)).2.2 ++
-        [cur * gen ^ 3 * gen ^ (2 * j),
-          (tailRun (rest.take j) ((echoRets cap cur cl first (c0, c2)).take 5)
-            ((echoRets cap cur cl first (c0, c2)).getD 6 0)).2.1, tabs])
-      (tailRets (tailRun (rest.take j) ((echoRets cap cur cl first (c0, c2)).take 5)
-          ((echoRets cap cur cl first (c0, c2)).getD 6 0)).2.2 (cur * gen ^ 3 * gen ^ (2 * j))
-        (tailRun (rest.take j) ((echoRets cap cur cl first (c0, c2)).take 5)
-          ((echoRets cap cur cl first (c0, c2)).getD 6 0)).2.1 (rest.getD j (0, 0))))
-    (hl : ∀ j < rest.length + 1,
-      LoadHolds rd pT j ((tailRunE first ((c0, c2) :: rest) cap cl).1.getD j 0)) :
-    TailCE C rd pT tabs first ((c0, c2) :: rest) cap cl cur := by
-  have e7 : (echoRets cap cur cl first (c0, c2)).getD 7 0 =
-      ((⟨cap, []⟩ : Fs).absorbAll [first, c0, c2] dsObserve).squeeze.1 := by
-    simp [echoRets, Fs.squeeze, capOf]
-  refine ⟨h0, by rw [e7]; exact hl 0 (by omega), tailC_of rest 1 _ _ _ hc fun j hj ↦ ?_⟩
-  have := hl (j + 1) (by omega)
-  rw [echoRets_take, echoRets_claim, Nat.add_comm 1 j]
-  exact this
 
 end
 end LeanVM.Guest.B1.Whir

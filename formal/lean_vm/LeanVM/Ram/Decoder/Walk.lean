@@ -13,8 +13,9 @@ runs an equal form:
 
 * a word's, a digest's and `K` words' bytes written out before a tail (`wordBytesOnto`,
   `digestBytesOnto`, `ksBytesOnto`): no list of lists flattened;
-* a phase's pruned bytes with each position's leaf and each level's pass computed once
-  (`prunedK`), and the walk on them (`skelBytesK`, `skelBytesK_eq`); the compiler shares no
+* the back of the proof as an accumulator: a phase's pruned bytes put before it a token at a time,
+  each position's leaf and each level's pass computed once (`prunedK`), and the walk on them
+  (`skelBytesK`, `skelBytesK_eq`), the front before the accumulated back; the compiler shares no
   subterm, so a term written twice is computed twice. No hash is computed;
 * the skeleton from the bytecode's length, not the bytecode (`decoderSkelN`, `decoderSkel_eq`):
   the extractor's `sizesOfN` reads only the length, measured once for every child; the body is its
@@ -78,107 +79,121 @@ theorem ksBytesOnto_eq : ∀ (l : List K) (tl : Bytes),
 theorem flatMap_kToBytes (l : List K) : l.flatMap K.toBytes = ksBytesOnto l [] := by
   rw [ksBytesOnto_eq, List.append_nil]
 
-/-! ## A phase's pruned bytes, each part computed once -/
+/-! ## A phase's pruned bytes before the back, each part computed once -/
 
-/-- `levelF`, the rest of the level computed once. -/
-def levelFL : List (ℕ × Rep) → Bytes × List (ℕ × Rep)
-  | [] => ([], [])
-  | [(i, r)] => (digestBytesOnto (r.2.headD default) [], [(i / 2, r.1, r.2.tail)])
-  | (i, r) :: (j, s) :: tl =>
+/-- `levelF`, its siblings put before `acc` in turn, the rest of the level computed once. -/
+def levelFL : List (ℕ × Rep) → Bytes → Bytes × List (ℕ × Rep)
+  | [], acc => (acc, [])
+  | [(i, r)], acc => (digestBytesOnto (r.2.headD default) acc, [(i / 2, r.1, r.2.tail)])
+  | (i, r) :: (j, s) :: tl, acc =>
     if i % 2 = 0 ∧ j = i + 1 then
-      let rest := levelFL tl
+      let rest := levelFL tl acc
       (rest.1, (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) :: rest.2)
     else
-      let rest := levelFL ((j, s) :: tl)
-      (digestBytesOnto (r.2.headD default) rest.1, (i / 2, r.1, r.2.tail) :: rest.2)
+      let rest := levelFL ((j, s) :: tl) (digestBytesOnto (r.2.headD default) acc)
+      (rest.1, (i / 2, r.1, r.2.tail) :: rest.2)
 termination_by l => l.length
 
-theorem levelFL_eq (l : List (ℕ × Rep)) : levelFL l = levelF l := by
-  fun_induction levelF l with
-  | case1 => rw [levelFL]
-  | case2 i r => rw [levelFL, digestBytes_lit]
-  | case3 i r j s tl h ih => rw [levelFL, ite_eq_left h, ih]
-  | case4 i r j s tl h ih =>
-    rw [levelFL, ite_eq_right h, ih]
-    simp only [digestBytesOnto_eq]
+theorem levelFL_eq : ∀ (l : List (ℕ × Rep)) (acc : Bytes),
+    levelFL l acc = ((levelF l).1.reverse.flatten ++ acc, (levelF l).2)
+  | [], acc => by rw [levelFL, levelF]; rfl
+  | [(i, r)], acc => by
+    rw [levelFL, levelF, digestBytesOnto_eq]
+    simp
+  | (i, r) :: (j, s) :: tl, acc => by
+    by_cases h : i % 2 = 0 ∧ j = i + 1
+    · rw [levelFL, levelF, ite_eq_left h, ite_eq_left h, levelFL_eq tl acc]
+    · rw [levelFL, levelF, ite_eq_right h, ite_eq_right h, levelFL_eq ((j, s) :: tl),
+        digestBytesOnto_eq]
+      simp
+termination_by l => l.length
 
-/-- `siblingsF`, a level's pass computed once. -/
-def siblingsFL : ℕ → List (ℕ × Rep) → Bytes
-  | 0, _ => []
-  | h + 1, reps =>
-    let lv := levelFL reps
-    lv.1 ++ siblingsFL h lv.2
+/-- `siblingsF` before `acc`, a level's pass computed once. -/
+def siblingsFL : ℕ → List (ℕ × Rep) → Bytes → Bytes
+  | 0, _, acc => acc
+  | h + 1, reps, acc =>
+    let lv := levelFL reps acc
+    siblingsFL h lv.2 lv.1
 
-theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep)), siblingsFL h reps = siblingsF h reps
-  | 0, _ => rfl
-  | h + 1, reps => by rw [siblingsFL, siblingsF, levelFL_eq, siblingsFL_eq h]
+theorem siblingsFL_eq : ∀ (h : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes),
+    siblingsFL h reps acc = (siblingsF h reps).reverse.flatten ++ acc
+  | 0, _, _ => rfl
+  | h + 1, reps, acc => by
+    rw [siblingsFL, siblingsF, levelFL_eq, siblingsFL_eq h]
+    simp
 
-/-- The rows at the positions `qs` before `tl`: each position's leaf found once. -/
+/-- The rows at the positions `qs`, each put before `acc` in turn: each position's leaf found
+once. -/
 def rowsOnto (ops : List Opening) (row : ℕ) : List ℕ → Bytes → Bytes
-  | [], tl => tl
-  | q :: qs, tl =>
+  | [], acc => acc
+  | q :: qs, acc =>
     let leaf := leafOf ops q
-    ksBytesOnto (leaf.drop (leaf.length - row)) (rowsOnto ops row qs tl)
+    rowsOnto ops row qs (ksBytesOnto (leaf.drop (leaf.length - row)) acc)
 
-theorem rowsOnto_eq (ops : List Opening) (row : ℕ) : ∀ (qs : List ℕ) (tl : Bytes),
-    rowsOnto ops row qs tl =
-      (qs.flatMap fun q ↦
-        ((leafOf ops q).drop ((leafOf ops q).length - row)).flatMap K.toBytes) ++ tl
+theorem rowsOnto_eq (ops : List Opening) (row : ℕ) : ∀ (qs : List ℕ) (acc : Bytes),
+    rowsOnto ops row qs acc =
+      (qs.map fun q ↦
+        ((leafOf ops q).drop ((leafOf ops q).length - row)).flatMap K.toBytes).reverse.flatten ++
+        acc
   | [], _ => rfl
-  | q :: qs, tl => by
-    rw [rowsOnto, ksBytesOnto_eq, rowsOnto_eq ops row qs tl, List.flatMap_cons,
-      List.append_assoc]
+  | q :: qs, acc => by
+    rw [rowsOnto, rowsOnto_eq ops row qs, ksBytesOnto_eq]
+    simp
 
-/-- **`prunedOfOpeningsF`, each part computed once**: the distinct positions, each leaf, each
-level's pass. -/
-def prunedK (height row : ℕ) (ops : List Opening) : Bytes :=
+/-- **`prunedOfOpeningsF` before `acc`, each part computed once**: the distinct positions, each
+leaf, each level's pass. -/
+def prunedK (height row : ℕ) (ops : List Opening) (acc : Bytes) : Bytes :=
   let qs := distinctPositions (ops.map (·.leafIndex))
-  rowsOnto ops row qs (siblingsFL height (qs.map fun q ↦ (q, rep0 ops q)))
+  siblingsFL height (qs.map fun q ↦ (q, rep0 ops q)) (rowsOnto ops row qs acc)
 
-theorem prunedK_eq (height row : ℕ) (ops : List Opening) :
-    prunedK height row ops = prunedOfOpeningsF height row ops := by
-  rw [prunedK, prunedOfOpeningsF, rowsOnto_eq, siblingsFL_eq]
+theorem prunedK_eq (height row : ℕ) (ops : List Opening) (acc : Bytes) :
+    prunedK height row ops acc = prunedOfOpeningsF height row ops ++ acc := by
+  rw [prunedK, prunedOfOpeningsF, siblingsFL_eq, rowsOnto_eq]
+  simp
 
 /-! ## The walk -/
 
-/-- `skelBytesF`, a phase's bytes by `prunedK`. -/
+/-- `skelBytesF`, its front before its back and `acc`, the back accumulated: a phase's bytes by
+`prunedK`. -/
 def skelBytesK :
-    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes
-  | [], _, _, _ => []
-  | .read :: sk, roots, x :: xs, os => x.toBytes ++ skelBytesK sk roots xs os
-  | .sample :: sk, roots, xs, os => skelBytesK sk roots xs os
-  | .grind _ :: sk, roots, n :: xs, os => n.toBytes ++ skelBytesK sk roots xs os
-  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
+    List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes → Bytes
+  | [], _, _, _, acc => acc
+  | .read :: sk, roots, x :: xs, os, acc => x.toBytes ++ skelBytesK sk roots xs os acc
+  | .sample :: sk, roots, xs, os, acc => skelBytesK sk roots xs os acc
+  | .grind _ :: sk, roots, n :: xs, os, acc => n.toBytes ++ skelBytesK sk roots xs os acc
+  | .commit h w r :: sk, roots, x0 :: x1 :: xs, os, acc =>
     x0.toBytes ++ x1.toBytes ++
-      skelBytesK sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os
-  | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with
-    | some (_, h, _, r) => prunedK h r phase ++ skelBytesK sk roots xs os
-    | none => []
-  | _, _, _, _ => []
+      skelBytesK sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os acc
+  | .query i _ _ :: sk, roots, xs, phase :: os, acc => match roots[i]? with
+    | some (_, h, _, r) => skelBytesK sk roots xs os (prunedK h r phase acc)
+    | none => acc
+  | _, _, _, _, acc => acc
 
 theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E)
-    (os : List (List Opening)),
-    skelBytesK sk roots xs os = skelBytesF sk roots xs os := by
+    (os : List (List Opening)) (acc : Bytes),
+    skelBytesK sk roots xs os acc =
+      (skelBytesF sk roots xs os).1 ++ ((skelBytesF sk roots xs os).2 ++ acc) := by
   intro sk
   induction sk with
-  | nil => intro roots xs os; rw [skelBytesK, skelBytesF]
+  | nil => intro roots xs os acc; rw [skelBytesK, skelBytesF]; rfl
   | cons op sk ih =>
-    intro roots xs os
+    intro roots xs os acc
     cases op with
     | read =>
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesK, skelBytesF]
-      · rw [skelBytesK, skelBytesF, ih]
+      · rw [skelBytesK, skelBytesF, ih, List.append_assoc]
     | sample => rw [skelBytesK, skelBytesF, ih]
     | grind bits =>
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesK, skelBytesF]
-      · rw [skelBytesK, skelBytesF, ih]
+      · rw [skelBytesK, skelBytesF, ih, List.append_assoc]
     | commit ht w r =>
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesK, skelBytesF]
       · simp [skelBytesK, skelBytesF]
       · rw [skelBytesK, skelBytesF, ih]
+        simp only [List.append_assoc]
     | query i depth count =>
       rcases os with _ | ⟨phase, os⟩
       · simp [skelBytesK, skelBytesF]
@@ -186,16 +201,16 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest256 × ℕ × �
         rcases roots[i]? with _ | ⟨root, ht, w, r⟩
         · rfl
         · dsimp only
-          rw [ih, prunedK_eq]
+          rw [ih, prunedK_eq, List.append_assoc]
 
 /-! ## The skeleton, from the bytecode's length -/
 
 /-- The final level's operations after its folded polynomial: the proof of work, the positions'
-samples and the echo of their first, the opening, the last sumcheck. -/
+samples, the opening, the last sumcheck. -/
 def finalExtra (logN index A : ℕ) (level : Whir.Level) : List Op :=
   skGrind Whir.queryGrindingBits ++
     List.replicate (sqFinalSamples (logN - A + level.logInvRate) level.queries) .sample ++
-    [.read, .query index (logN - A + level.logInvRate) level.queries] ++
+    [.query index (logN - A + level.logInvRate) level.queries] ++
     skSum 3 (List.replicate (logN - A) false)
 
 /-- `finalExtra` of the last of the levels from `index`, `A` the folds made before them. -/
@@ -270,11 +285,11 @@ theorem decoderSkel_eq (bytecode : List K) (xs : List E) :
 
 /-- `readOut`, from the bytecode's length. -/
 def readOutK (length : ℕ) (r : Read) : Bytes :=
-  skelBytesK (decoderSkelN length r.scalars) [] r.scalars r.openings
+  skelBytesK (decoderSkelN length r.scalars) [] r.scalars r.openings []
 
 theorem readOutK_eq (bytecode : List K) (r : Read) :
     readOutK bytecode.length r = readOut bytecode r := by
-  rw [readOutK, readOut, decoderBytesF, skelBytesK_eq, decoderSkel_eq]
+  rw [readOutK, readOut, decoderBytesF, skelBytesK_eq, decoderSkel_eq, List.append_nil]
 
 variable {κ : ℕ}
 

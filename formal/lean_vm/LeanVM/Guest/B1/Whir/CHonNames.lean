@@ -38,7 +38,6 @@ def HonNames (c : OsCfg) : Prop :=
     osKindOf (osResidualName (lv l)) = none ∧ osKindOf (osSlowName c (lv l)) = none) ∧
   (∀ l < c.levels.length,
     osKindOf (osPositionsName (lv l)) = none ∧ osKindOf (osQueriesName c l (lv l)) = none) ∧
-  osKindOf fn_idx% «opening_echo_round» = some .echo ∧
   osKindOf fn_idx% «assert_small_g_power» = none
 
 instance (c : OsCfg) : Decidable (HonNames c) := by

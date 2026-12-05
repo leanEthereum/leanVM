@@ -44,19 +44,15 @@ def OpeningsFit (os : List (List Opening)) : Prop :=
 def RootsFit (roots : List (Digest256 × ℕ × ℕ × ℕ)) : Prop :=
   ∀ x ∈ roots, x.2.1 ≤ 28 ∧ x.2.2.2 ≤ 64
 
-/-- **A phase's pruned bytes and their writing**, against a root of height at most `28` and row
-at most `64`. -/
+/-- **A phase's pruned bytes put before the back**, against a root of height at most `28` and
+row at most `64`. -/
 theorem phasePruned_price_le {h r : ℕ} (hh : h ≤ 28) (hr : r ≤ 64) (phase : List Opening)
     (hn : phase.length ≤ 512)
-    (hp : ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64) (tl : Bytes) :
-    prunedKC.price h r phase + List.append.c0.price (prunedK h r phase) tl ≤
+    (hp : ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64) (acc : Bytes) :
+    prunedKC.price h r phase acc ≤
       phase.length * 926000 + phase.length * phase.length * 1300 + 20200 := by
   have e1 := prunedK_price_le h r (by omega) (by omega) phase hn (fun o ho ↦ (hp o ho).2)
-    fun o ho ↦ (hp o ho).1
-  have e2 := length_prunedK_le h r phase (by omega) (fun o ho ↦ (hp o ho).2)
-    fun o ho ↦ (hp o ho).1
-  have e3 := append_c0_le (prunedK h r phase) tl
-  have h1 := Nat.mul_le_mul_left phase.length (show 1024 + 32 * h ≤ 1920 by omega)
+    (fun o ho ↦ (hp o ho).1) acc
   have h2 := Nat.mul_le_mul_left phase.length
     (show phase.length * 1300 + 327500 + h * 10400 ≤ phase.length * 1300 + 618700 by omega)
   have h3 : phase.length * (phase.length * 1300 + 618700) =
@@ -67,18 +63,18 @@ theorem phasePruned_price_le {h r : ℕ} (hh : h ≤ 28) (hr : r ≤ 64) (phase 
 
 /-- **The walk of a skeleton over the scalars and the openings.** -/
 theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ × ℕ × ℕ))
-    (xs : List E) (os : List (List Opening)), (∀ op ∈ sk, OpFit op) →
+    (xs : List E) (os : List (List Opening)) (acc : Bytes), (∀ op ∈ sk, OpFit op) →
     roots.length + (commitShapes sk).length ≤ 64 → RootsFit roots → OpeningsFit os →
     openCount os ≤ 512 →
-      skelBytesKC.price sk roots xs os ≤ sk.length * 7000 + (commitShapes sk).length * 20000 +
+      skelBytesKC.price sk roots xs os acc ≤ sk.length * 7000 + (commitShapes sk).length * 20000 +
         (queryShapes sk).length * 60000 + openCount os * 926000 +
         openCount os * openCount os * 1300 + 100
-  | [], roots, xs, os, _, _, _, _, _ => by
+  | [], roots, xs, os, acc, _, _, _, _, _ => by
     rw [skelBytesKC.price_eq]
     simp only [List.length_nil]
     link_norm
     omega
-  | op :: sk, roots, xs, os, hop, hc, hr, hos, hN => by
+  | op :: sk, roots, xs, os, acc, hop, hc, hr, hos, hN => by
     have hop' : ∀ o ∈ sk, OpFit o := fun o ho ↦ hop o (List.mem_cons_of_mem _ ho)
     have hfit := hop op List.mem_cons_self
     rw [skelBytesKC.price_eq]
@@ -90,16 +86,16 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
       · simp only []
         link_norm
         omega
-      · have ih := skelBytesK_price_le sk roots xs os hop' hc hr hos hN
+      · have ih := skelBytesK_price_le sk roots xs os acc hop' hc hr hos hN
         have e1 := eToBytes_price x
-        have e2 := append_c0_le x.toBytes (skelBytesK sk roots xs os)
+        have e2 := append_c0_le x.toBytes (skelBytesK sk roots xs os acc)
         rw [length_toBytes] at e2
         simp only []
         link_norm
         omega
     | sample =>
       simp only [cs_sample, queryShapes_sample] at hc ⊢
-      have ih := skelBytesK_price_le sk roots xs os hop' hc hr hos hN
+      have ih := skelBytesK_price_le sk roots xs os acc hop' hc hr hos hN
       link_norm
       omega
     | grind bits =>
@@ -108,9 +104,9 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
       · simp only []
         link_norm
         omega
-      · have ih := skelBytesK_price_le sk roots xs os hop' hc hr hos hN
+      · have ih := skelBytesK_price_le sk roots xs os acc hop' hc hr hos hN
         have e1 := eToBytes_price x
-        have e2 := append_c0_le x.toBytes (skelBytesK sk roots xs os)
+        have e2 := append_c0_le x.toBytes (skelBytesK sk roots xs os acc)
         rw [length_toBytes] at e2
         simp only []
         link_norm
@@ -125,7 +121,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
         link_norm
         omega
       · have ih := skelBytesK_price_le sk
-          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os hop'
+          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc hop'
           (by simp only [List.length_append, List.length_cons, List.length_nil]; omega)
           (fun x hx ↦ by
             rcases List.mem_append.1 hx with hx | hx
@@ -139,7 +135,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
         have e4 := digestFromHalves_le (x0, x1)
         have e5 := append_c0_le roots [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]
         have e6 := append_c0_le (x0.toBytes ++ x1.toBytes) (skelBytesK sk
-          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os)
+          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc)
         rw [List.length_append, length_toBytes, length_toBytes] at e6
         rw [length_toBytes] at e3
         simp only []
@@ -158,7 +154,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
           simp [openCount]
         simp only [hNe] at hN ⊢
         clear hNe
-        have ih := skelBytesK_price_le sk roots xs os hop' hc hr hos' (by omega)
+        have hih := fun acc' ↦ skelBytesK_price_le sk roots xs os acc' hop' hc hr hos' (by omega)
         have e0 := getInternal_le roots i (by omega)
         have e0' := loop_mono (c := 0) (c' := 0) (show i ≤ 64 by omega) le_rfl
         have hsq : phase.length * phase.length + openCount os * openCount os ≤
@@ -169,7 +165,9 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
           link_norm
           omega
         · obtain ⟨hh, hrr⟩ := hr _ (List.mem_of_getElem? hroot)
-          have e2 := phasePruned_price_le hh hrr phase (by omega) hph (skelBytesK sk roots xs os)
+          have e2 := phasePruned_price_le hh hrr phase (by omega) hph acc
+          have ih := hih (prunedK h r phase acc)
+          clear hih
           simp only []
           simp only [loop] at *
           link_norm
@@ -181,12 +179,12 @@ child's frame read, at most `512` openings. -/
 theorem readOutK_price_le {n : ℕ} (hn : n < 2 ^ 64) (r : Read) (hos : OpeningsFit r.openings)
     (hN : openCount r.openings ≤ 512) :
     decoderSkelNC.price n r.scalars +
-        skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings ≤
+        skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings [] ≤
       940800000 + openCount r.openings * 926000 +
         openCount r.openings * openCount r.openings * 1300 := by
   have hf := decoderSkelN_fit n r.scalars
   have e1 := decoderSkelN_price_le hn r.scalars
-  have e2 := skelBytesK_price_le (decoderSkelN n r.scalars) [] r.scalars r.openings hf.ops
+  have e2 := skelBytesK_price_le (decoderSkelN n r.scalars) [] r.scalars r.openings [] hf.ops
     (by simpa using hf.commits) (fun x hx ↦ absurd hx List.not_mem_nil) hos hN
   have h1 := Nat.mul_le_mul_right 7000 hf.len
   have h2 := Nat.mul_le_mul_right 20000 hf.commits

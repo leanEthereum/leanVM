@@ -10,8 +10,7 @@ lanes by the affine combiner `G + (α + β·X)·F`, the claim carried by four sc
 weight folded by the same `α`, so the `α`s are the weight's point. A non-final level then commits
 the folded lane's low part, sends its high part, and glues its out-of-domain claim and its queries,
 each opened row folded as the lanes were and corrected by the high part. The final level sends the
-whole folded lane, repeats its queries' first challenge, checks the queries against the lane, and
-closes with a sumcheck over the low part.
+whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
 
 **Commitments.** A root is read as two scalars and opened a level later. The language's
 `commit height width row` fixes the matrix shape when the root is read, so the shape is computed
@@ -47,24 +46,21 @@ open LeanVM.Semantics
 open LeanVM.Protocol.Compile
 
 /-- The loop of `sampleQueries`: each sample yields up to `128 / depth` positions of `depth`
-bits, low bits first, from the 128-bit integer of its two limbs. The first sample, `0` without
-one, and the positions. -/
-def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (E × List ℕ)
-  | 0, _ => return (0, [])
+bits, low bits first, from the 128-bit integer of its two limbs. -/
+def sampleQueriesAux (depth : ℕ) : ℕ → ℕ → VerifierProgram (List ℕ)
+  | 0, _ => return []
   | fuel + 1, remaining =>
-    if remaining = 0 then return (0, [])
+    if remaining = 0 then return []
     else do
-      let sample ← VerifierProgram.sampleChallenge
+      let bits := eToNat (← VerifierProgram.sampleChallenge)
       let n := min (128 / depth) remaining
-      let chunk := (List.range n).map fun c ↦ (eToNat sample >>> (c * depth)) % 2 ^ depth
-      let (_, rest) ← sampleQueriesAux depth fuel (remaining - n)
-      return (sample, chunk ++ rest)
+      let chunk := (List.range n).map fun c ↦ (bits >>> (c * depth)) % 2 ^ depth
+      let rest ← sampleQueriesAux depth fuel (remaining - n)
+      return chunk ++ rest
 
-/-- `count ≥ 1` query positions in a block of `2^depth` rows, with the first challenge they are
-read from. `count` rounds of fuel suffice: each yields `min(128 / depth, remaining) ≥ 1`
-positions, as `depth ≤ 64`. -/
-def sampleQueries (depth count : ℕ) : VerifierProgram (E × List ℕ) :=
-  sampleQueriesAux depth count count
+/-- `count` query positions in a block of `2^depth` rows. `count` rounds of fuel suffice: each
+yields `min(128 / depth, remaining) ≥ 1` positions, as `depth ≤ 64`. -/
+def sampleQueries (depth count : ℕ) : VerifierProgram (List ℕ) := sampleQueriesAux depth count count
 
 /-- A deeper level's leaf words regrouped into the `E` values they encode, two per lane. A
 trailing odd word, which the leaf width rules out, is dropped. -/
@@ -205,10 +201,7 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       -- The final level.
       let folded ← VerifierProgram.readScalars (2 ^ mu + level.fold)
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-      let (first, queries) ← sampleQueries depth level.queries
-      -- The proof repeats the queries' first challenge, the answer to the grind (`sec:e2e-proof`).
-      let echo ← VerifierProgram.readScalar
-      VerifierProgram.require (echo = first)
+      let queries ← sampleQueries depth level.queries
       let words ← VerifierProgram.queryOpenings index queries
       VerifierProgram.require ((List.zip queries words).all fun (query, row) ↦
         foldRow (lanesOf row) (K.ofBits query) rounds =
@@ -228,7 +221,7 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       let oodPoint ← VerifierProgram.sampleChallenges mu
       let oodValue ← VerifierProgram.readScalar
       VerifierProgram.grindProofOfWork Whir.queryGrindingBits
-      let (_, queries) ← sampleQueries depth level.queries
+      let queries ← sampleQueries depth level.queries
       let lam ← VerifierProgram.sampleChallenge
       let queryWeights := powers lam queries.length
       let words ← VerifierProgram.queryOpenings index queries

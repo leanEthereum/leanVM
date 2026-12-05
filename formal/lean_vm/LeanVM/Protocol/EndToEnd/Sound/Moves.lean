@@ -14,7 +14,6 @@ import LeanVM.Protocol.Verifier.Phases
 import LeanVM.Facts.Layout
 public import LeanVM.Protocol.Verifier.KeccakPack
 public import LeanVM.Protocol.Compile.Spec
-public import LeanVM.Protocol.Verifier.Queries
 import LeanVM.ToMathlib.List
 
 /-!
@@ -636,11 +635,11 @@ theorem moves_sampleQueriesAux_le (depth : ℕ) : ∀ (fuel remaining : ℕ),
   | 0, _ => Moves.pure trivial
   | fuel + 1, _ =>
     Moves.ite (fun _ ↦ Moves.pure trivial) fun _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
-      Moves.seq' (moves_sampleQueriesAux_le depth fuel _) fun ⟨_, _⟩ _ ↦ Moves.pure trivial
+      Moves.seq' (moves_sampleQueriesAux_le depth fuel _) fun _ _ ↦ Moves.pure trivial
 
 /-- The query positions of a level that queries start with a challenge. -/
 theorem startsSample_sampleQueries {R : β → Prop} {depth count : ℕ} (hc : count ≠ 0)
-    (k : E × List ℕ → VerifierProgram β) : (sampleQueries depth count >>= k).StartsSample R := by
+    (k : List ℕ → VerifierProgram β) : (sampleQueries depth count >>= k).StartsSample R := by
   obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero hc
   unfold sampleQueries sampleQueriesAux
   simp only [Nat.add_one_ne_zero, ↓reduceIte]
@@ -661,8 +660,7 @@ theorem moves_whirLevels_le (hB : grindCap ≤ B) (logN laneFolds : ℕ) (evalua
     | nil =>
       exact Moves.seq' (Moves.readN _) fun _ _ ↦
         Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB (by decide))
-          (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux_le _ _ _)) fun ⟨_, _⟩ _ ↦
-            Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
+          (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux_le _ _ _)) fun _ _ ↦
             Moves.seq' (Moves.queryP _ _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
               Moves.seq' (Moves.liftTrue (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num))
                 _ _)) fun r _ ↦ by
@@ -678,7 +676,7 @@ theorem moves_whirLevels_le (hB : grindCap ≤ B) (logN laneFolds : ℕ) (evalua
             (fun _ _ ↦ Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
               Moves.seq (Moves.grindP fun _ ↦ le_of_le_grindCap hB (by decide))
                 (fun _ _ ↦ Moves.seq' (Moves.liftTrue (moves_sampleQueriesAux_le _ _ _))
-                  fun ⟨_, _⟩ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
+                  fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
                     Moves.seq' (Moves.queryP _ _) fun _ _ ↦
                       moves_whirLevels_le hB logN laneFolds evaluateBasis (index + 1)
                         (next :: rest')
@@ -842,11 +840,6 @@ theorem moves_sampleQueriesAux (depth fuel remaining : ℕ) :
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (sampleQueriesAux depth fuel remaining) :=
   moves_sampleQueriesAux_le depth fuel remaining
 
-theorem moves_samplePositionsAux (depth fuel remaining : ℕ) :
-    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (samplePositionsAux depth fuel remaining) := by
-  rw [samplePositionsAux_eq]
-  exact Moves.seq' (moves_sampleQueriesAux depth fuel remaining) fun _ _ ↦ Moves.pure trivial
-
 /-- **`verify_execution`**, for a check of the fixed polynomial's value that makes no prover
 move. -/
 theorem moves_verifyExecution {bytecodeValue : List K → List E → E → VerifierProgram Unit}
@@ -998,8 +991,7 @@ theorem rows_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     | nil =>
       exact Rows.bind (Moves.readN _).rows fun _ _ ↦
         Rows.bind (Rows.grindP _) fun _ _ ↦
-          Rows.bind (moves_sampleQueriesAux _ _ _).rows fun ⟨_, _⟩ _ ↦
-            Rows.bind Moves.readE.rows fun _ _ ↦ Rows.bind (Moves.require _).rows fun _ _ ↦
+          Rows.bind (moves_sampleQueriesAux _ _ _).rows fun _ _ ↦
             Rows.bind (Moves.queryP _ _).rows fun _ _ ↦
               Rows.bind (Moves.require _).rows fun _ _ ↦
                 Rows.bind (moves_sumcheck (by norm_num) _ _).rows fun r _ ↦ by
@@ -1013,7 +1005,7 @@ theorem rows_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
             Rows.bind (Moves.sampleN _).rows fun _ _ ↦
               Rows.bind Moves.readE.rows fun _ _ ↦
                 Rows.bind (Rows.grindP _) fun _ _ ↦
-                  Rows.bind (moves_sampleQueriesAux _ _ _).rows fun ⟨_, _⟩ _ ↦
+                  Rows.bind (moves_sampleQueriesAux _ _ _).rows fun _ _ ↦
                     Rows.bind Moves.sampleE.rows fun _ _ ↦
                       Rows.bind (Moves.queryP _ _).rows fun _ _ ↦
                         rows_whirLevels logN laneFolds evaluateBasis (index + 1)

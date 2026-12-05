@@ -54,7 +54,7 @@ theorem pairUp_length : ∀ (nodes : List (ℕ × Digest256)) {bytes rest : Byte
     rw [pairUp] at h
     obtain ⟨⟨_, _⟩, hd, he⟩ := Option.map_eq_some_iff.mp h
     cases he
-    obtain ⟨pre, hl, rfl⟩ := takeDigest_eq_some hd
+    obtain ⟨pre, hl, rfl⟩ := takeDigestBack_eq_some hd
     simp only [List.length_append, List.length_cons, List.length_nil]
     omega
   | (i, node) :: (j, next) :: tl, bytes, rest, pairs, h => by
@@ -68,7 +68,7 @@ theorem pairUp_length : ∀ (nodes : List (ℕ × Digest256)) {bytes rest : Byte
     · obtain ⟨⟨_, b0⟩, hd, h⟩ := Option.bind_eq_some_iff.mp h
       obtain ⟨⟨_, b1⟩, hp, h⟩ := Option.bind_eq_some_iff.mp h
       cases h
-      obtain ⟨pre, hl, rfl⟩ := takeDigest_eq_some hd
+      obtain ⟨pre, hl, rfl⟩ := takeDigestBack_eq_some hd
       have := pairUp_length ((j, next) :: tl) hp
       simp only [List.length_append, List.length_cons] at this ⊢
       omega
@@ -104,7 +104,7 @@ theorem climbLevels_length : ∀ (h : ℕ) (nodes : List (ℕ × Digest256)) {by
       · rw [mem_support_pure_iff] at hs
         cases hs
         have hl := List.length_of_mem_support_mapM _ _ _ hup
-        have h1 := (pairUp_suffix nodes bytes hp).1
+        have h1 := (pairUp_prefix nodes bytes hp).1
         have h2 := pairUp_length nodes hp
         have h3 := climbLevels_length h up hr
         have h4 := Nat.mul_le_mul_left h (hl ▸ h1 : up.length ≤ nodes.length)

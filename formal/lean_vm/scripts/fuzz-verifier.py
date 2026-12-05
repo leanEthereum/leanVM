@@ -94,14 +94,16 @@ def missing_siblings(positions: list, level: int) -> int:
 def layout(exe: Path, directory: Path) -> dict:
     """Where the Lean verifier's run of the honest proof (`leanvm-verify --events`) reads what the
     fuzz mutates, as byte offsets in the proof: the runs of scalars `(offset, count)`, the roots,
-    the nonces `(offset, bits)`, and each opening's start, row width in words, row count, first
-    sibling, sibling count and end."""
+    the nonces `(offset, bits)`, and each opening's row width in words, row count, sibling count
+    and bytes. The scalars, nonces and roots are read from the front, the openings from the back, a
+    row or a sibling at a time: an opening's `end` is the end of its first row, `rows_at` the start
+    of its last row and the end of its first sibling, and `start` the start of its last sibling."""
     run = subprocess.run([str(exe), "--events", *(str(directory / name) for name in FILES)],
                          capture_output=True, text=True)
     if run.returncode != 0:
         sys.exit(f"{directory}: leanvm-verify --events failed: {run.stderr.strip()}")
     traced = json.loads(run.stdout)
-    at = 0
+    at, back = 0, traced["length"]
     out = {"runs": [], "roots": [], "nonces": [], "openings": [], "length": traced["length"]}
     for kind, *fields in traced["events"]:
         if kind == "scalars":
@@ -117,12 +119,12 @@ def layout(exe: Path, directory: Path) -> dict:
             height, _, row, positions = fields
             distinct = sorted(set(positions))
             digests = sum(missing_siblings(distinct, level) for level in range(height))
-            siblings = at + 8 * row * len(distinct)
-            out["openings"].append({"start": at, "row": row, "rows": len(distinct), "siblings": siblings,
-                                    "digests": digests, "end": siblings + 32 * digests})
-            at = siblings + 32 * digests
-    if at != traced["length"]:
-        sys.exit(f"{directory}: the events read {at} bytes of the proof's {traced['length']}")
+            rows_at = back - 8 * row * len(distinct)
+            out["openings"].append({"start": rows_at - 32 * digests, "row": row, "rows": len(distinct),
+                                    "rows_at": rows_at, "digests": digests, "end": back})
+            back = rows_at - 32 * digests
+    if at != back:
+        sys.exit(f"{directory}: the events' cursors end at bytes {at} and {back} of the proof's {traced['length']}")
     return out
 
 
@@ -147,32 +149,36 @@ def opening_cases(openings: list, data: dict, rng: random.Random) -> list:
     cases = []
     for index in sorted({0, len(openings) - 1}):
         o = openings[index]
-        start, siblings, end, word = o["start"], o["siblings"], o["end"], 8 * o["row"]
+        start, rows_at, end, word = o["start"], o["rows_at"], o["end"], 8 * o["row"]
+        # Read from the back, the first row ends the opening and the first sibling ends at `rows_at`.
+        first_row, first_sibling = end - word, rows_at - 32
         cases += [
-            ("opening", f"opening {index} first row, word 0", [flip(P, start)]),
-            ("opening", f"opening {index} last row, last word, top bit", [flip(P, siblings - 1, 7)]),
+            ("opening", f"opening {index} first row, word 0", [flip(P, first_row)]),
+            ("opening", f"opening {index} last row, last word, top bit", [flip(P, rows_at + word - 1, 7)]),
             ("opening", f"opening {index} random byte", [flip(P, rng.randrange(start, end), rng.randrange(8))]),
-            ("shape", f"opening {index} first row word dropped", [("splice", P, start, 8, b"")]),
-            ("shape", f"opening {index} zero word inserted before the rows", [("splice", P, start, 0, bytes(8))]),
-            ("shape", f"opening {index} zero sibling inserted before the siblings", [("splice", P, siblings, 0, bytes(32))]),
-            ("shape", f"opening {index} zero sibling inserted after the siblings", [("splice", P, end, 0, bytes(32))]),
+            ("shape", f"opening {index} first row word dropped", [("splice", P, first_row, 8, b"")]),
+            ("shape", f"opening {index} zero word inserted before the rows", [("splice", P, end, 0, bytes(8))]),
+            ("shape", f"opening {index} zero sibling inserted before the siblings", [("splice", P, rows_at, 0, bytes(32))]),
+            ("shape", f"opening {index} zero sibling inserted after the siblings", [("splice", P, start, 0, bytes(32))]),
         ]
         if o["digests"] >= 1:
             cases += [
-                ("opening", f"opening {index} first sibling", [flip(P, siblings)]),
-                ("opening", f"opening {index} last sibling, top bit", [flip(P, end - 1, 7)]),
-                ("shape", f"opening {index} last sibling dropped", [("splice", P, end - 32, 32, b"")]),
+                ("opening", f"opening {index} first sibling", [flip(P, first_sibling)]),
+                ("opening", f"opening {index} last sibling, top bit", [flip(P, start + 31, 7)]),
+                ("shape", f"opening {index} last sibling dropped", [("splice", P, start, 32, b"")]),
             ]
-        if o["rows"] >= 2 and proof[start:start + word] != proof[start + word:start + 2 * word]:
+        second_row = first_row - word
+        if o["rows"] >= 2 and proof[second_row:first_row] != proof[first_row:end]:
             cases.append(("shape", f"opening {index} first two rows swapped",
-                          [("set", P, start, proof[start + word:start + 2 * word] + proof[start:start + word])]))
-        if o["digests"] >= 2 and proof[siblings:siblings + 32] != proof[siblings + 32:siblings + 64]:
+                          [("set", P, second_row, proof[first_row:end] + proof[second_row:first_row])]))
+        second_sibling = first_sibling - 32
+        if o["digests"] >= 2 and proof[second_sibling:first_sibling] != proof[first_sibling:rows_at]:
             cases.append(("shape", f"opening {index} first two siblings swapped",
-                          [("set", P, siblings, proof[siblings + 32:siblings + 64] + proof[siblings:siblings + 32])]))
+                          [("set", P, second_sibling, proof[first_sibling:rows_at] + proof[second_sibling:first_sibling])]))
     last = openings[-1]
     cases += [
         ("shape", "last opening dropped", [("splice", P, last["start"], last["end"] - last["start"], b"")]),
-        ("shape", "last opening repeated", [("splice", P, last["end"], 0, proof[last["start"]:last["end"]])]),
+        ("shape", "last opening repeated", [("splice", P, last["start"], 0, proof[last["start"]:last["end"]])]),
     ]
     return cases
 
@@ -203,8 +209,8 @@ def structured_cases(events: dict, sizes: dict, data: dict, rng: random.Random) 
     length = [
         (P, "truncate", 1, "last byte dropped"),
         (P, "truncate", 8, "last word dropped"),
-        (P, "truncate", 16, "last scalar dropped"),
-        (P, "truncate", 32, "last digest dropped"),
+        (P, "truncate", 16, "last 16 bytes dropped"),
+        (P, "truncate", 32, "last 32 bytes dropped"),
         (P, "truncate", sizes[P], "empty proof"),
         (P, "append", bytes(1), "zero byte appended"),
         (P, "append", bytes(8), "zero word appended"),
@@ -272,9 +278,9 @@ def random_case(events: dict, sizes: dict, data: dict, rng: random.Random):
     index = rng.randrange(len(events["openings"]))
     o = events["openings"][index]
     if kind == "word" or o["digests"] == 0:
-        at = o["start"] + 8 * rng.randrange(o["row"] * o["rows"])
+        at = o["rows_at"] + 8 * rng.randrange(o["row"] * o["rows"])
         return ("random-word", f"opening {index} row word at byte {at} replaced", [("set", P, at, rng.randbytes(8))])
-    at = o["siblings"] + 32 * rng.randrange(o["digests"])
+    at = o["start"] + 32 * rng.randrange(o["digests"])
     return ("random-sibling", f"opening {index} sibling at byte {at} replaced", [("set", P, at, rng.randbytes(32))])
 
 

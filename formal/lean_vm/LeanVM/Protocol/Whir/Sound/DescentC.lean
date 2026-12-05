@@ -16,8 +16,7 @@ public import LeanVM.Protocol.Whir.Params.Deployed
 The descent over arrays with no embedding and no structure carrying proofs: a domain point is
 `ofK (K.ofBits x)` (`ptE`), one-error decoding has its nodes in `K` (`newtonDecC`), a level's shape
 is four numbers (`lvC`), the rounds are walked from the last by structural recursion on their
-reversal (`descRevC`). Each is the array descent's (`newtonDecC_eq`, `descRevC_eq`,
-`descendTraceC_eq`).
+reversal (`descRevC`). Each is the array descent's (`newtonDecC_eq`, `descRevC_eq`).
 -/
 
 namespace LeanVM.Protocol.Whir.Sound
@@ -180,33 +179,6 @@ theorem descRevC_eq {κ R : ℕ} (h : κ + R ≤ 64) (d A ℓ : ℕ) (OA : AV) :
         (agreeA (domain κ R h) m r VA (foldsAA (domain κ R h) rs OA)) with _ | TA
       · rfl
       · exact ih (m + 1) TA
-    · rfl
-
-/-- **The descent across levels, compiled form.** -/
-def descendTraceC (μ R : ℕ) (OAs : List AV) : WhirTrace → ℕ → Option (ℕ × AV)
-  | .final rounds folded, i =>
-    let s := lvC μ R i
-    descRevC (2 ^ (s.1 + s.2.1)) (2 ^ s.1 - 1 + s.2.2.1) s.2.2.2 s.2.2.1 (OAs.getD i #[])
-      rounds.reverse 0 (Array.ofFn fun x : Fin (2 ^ (s.1 + s.2.1)) ↦ #[polyOfAtH folded x])
-  | .mid rounds high rest, i => (descendTraceC μ R OAs rest (i + 1)).bind fun T' ↦
-    let s := lvC μ R i
-    let s' := lvC μ R (i + 1)
-    if T'.1 = s'.2.2.1 ∧ s.1 = s'.2.2.1 + s'.1 then
-      descRevC (2 ^ (s.1 + s.2.1)) (2 ^ s.1 - 1 + s.2.2.1) s.2.2.2 s.2.2.1 (OAs.getD i #[])
-        rounds.reverse 0 (upAtA s.1 s'.1 s'.2.2.1 s.2.1 T'.2 high)
-    else none
-
-theorem descendTraceC_eq (μ R : ℕ) (OAs : List AV) : ∀ (tr : WhirTrace) (i : ℕ),
-    descendTraceC μ R OAs tr i = descendTraceA (codesOf μ R) OAs tr i
-  | .final rounds folded, i => by
-    rw [descendTraceC, descendTraceA, lvC_eq]
-    exact descRevC_eq (codesOf μ R i).h64 _ _ _ _ rounds 0 _
-  | .mid rounds high rest, i => by
-    rw [descendTraceC, descendTraceA, descendTraceC_eq μ R OAs rest (i + 1), lvC_eq, lvC_eq]
-    refine congrArg _ (funext fun T' ↦ ?_)
-    dsimp only
-    split_ifs
-    · exact descRevC_eq (codesOf μ R i).h64 _ _ _ _ rounds 0 _
     · rfl
 
 end

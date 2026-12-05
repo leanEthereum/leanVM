@@ -8,8 +8,9 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 # The decoder compiled: a phase's pruned bytes
 
 A phase of openings within its bounds, their leaves of at most `128` words and their positions
-below `2^64`: the pruned bytes (**`prunedK_price_le`**), the distinct positions, each's row and
-first opening found by a scan of the openings, a pass a level over the nodes. No hash is computed.
+below `2^64`: the pruned bytes put before the back (**`prunedK_price_le`**), the distinct
+positions, each's row and first opening found by a scan of the openings, a pass a level over the
+nodes. No hash is computed.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -44,16 +45,6 @@ theorem ksBytesOnto_price_le : ∀ (l : List K) (tl : Bytes),
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, wordBytesOnto_price]
     rw [Nat.succ_mul]
     link_norm
-    omega
-
-theorem length_wordBytesOnto (w : UInt64) (tl : Bytes) :
-    (wordBytesOnto w tl).length = tl.length + 8 := rfl
-
-theorem length_ksBytesOnto : ∀ (l : List K) (tl : Bytes),
-    (ksBytesOnto l tl).length = 8 * l.length + tl.length
-  | [], tl => by simp [ksBytesOnto]
-  | a :: l, tl => by
-    rw [ksBytesOnto, length_wordBytesOnto, length_ksBytesOnto l tl, List.length_cons]
     omega
 
 theorem length_digestBytesOnto (d : Digest256) (tl : Bytes) :
@@ -142,22 +133,24 @@ theorem rep0_price_le (ops : List Opening) (hn : ops.length < 2 ^ 63)
 /-- What a level's pass reads of its nodes: positions and places below `2^64`. -/
 def RepsOK (reps : List (ℕ × Rep)) : Prop := ∀ r ∈ reps, r.1 < 2 ^ 64 ∧ r.2.1 < 2 ^ 64
 
-/-- **A level's pass**: `5200` a node; its parents no more than its nodes, its bytes at most
-`32` a node. -/
-theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)), reps.length ≤ n → RepsOK reps →
-    levelFLC.price reps ≤ reps.length * 5200 + 100 ∧ (levelFL reps).2.length ≤ reps.length ∧
-      (levelFL reps).1.length ≤ 32 * reps.length ∧ RepsOK (levelFL reps).2
-  | _, [], _, _ => by
+/-- **A level's pass**: `5200` a node; its parents no more than its nodes, the bytes it puts
+before `acc` at most `32` a node. -/
+theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes), reps.length ≤ n →
+    RepsOK reps →
+    levelFLC.price reps acc ≤ reps.length * 5200 + 100 ∧
+      (levelFL reps acc).2.length ≤ reps.length ∧
+      (levelFL reps acc).1.length ≤ 32 * reps.length + acc.length ∧ RepsOK (levelFL reps acc).2
+  | _, [], acc, _, _ => by
     refine ⟨?_, by simp [levelFL], by simp [levelFL], by simp [levelFL, RepsOK]⟩
     rw [levelFLC.price_eq]
     link_norm
     omega
-  | _, [(i, r)], _, hr => by
+  | _, [(i, r)], acc, _, hr => by
     have hi := (hr _ List.mem_cons_self)
     have hi1 : i < 2 ^ 64 := hi.1
     have hi2 : r.1 < 2 ^ 64 := hi.2
     have hdb := digestBytesOnto_price_le
-    refine ⟨?_, by simp [levelFL], by simp [levelFL, length_digestBytesOnto], ?_⟩
+    refine ⟨?_, by simp [levelFL], by simp [levelFL, length_digestBytesOnto]; omega, ?_⟩
     · rw [levelFLC.price_eq]
       simp only [List.length_cons, List.length_nil]
       dl_ops
@@ -166,7 +159,7 @@ theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)), reps.length
       simp only [levelFL, List.mem_cons, List.not_mem_nil, or_false] at hx
       subst hx
       exact ⟨by simp only []; omega, hi2⟩
-  | n + 1, (i, r) :: (j, s) :: tl, hn, hr => by
+  | n + 1, (i, r) :: (j, s) :: tl, acc, hn, hr => by
     have hi := hr _ List.mem_cons_self
     have hj := hr _ (List.mem_cons_of_mem _ List.mem_cons_self)
     have hi1 : i < 2 ^ 64 := hi.1
@@ -176,10 +169,11 @@ theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)), reps.length
     have hdb := digestBytesOnto_price_le
     simp only [List.length_cons] at hn
     by_cases hc : i % 2 = 0 ∧ j = i + 1
-    · obtain ⟨ih1, ih2, ih3, ih4⟩ := levelFL_price_le n tl (by omega)
+    · obtain ⟨ih1, ih2, ih3, ih4⟩ := levelFL_price_le n tl acc (by omega)
         fun x hx ↦ hr x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx))
-      have hv : levelFL ((i, r) :: (j, s) :: tl) = ((levelFL tl).1,
-          (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) :: (levelFL tl).2) := by
+      have hv : levelFL ((i, r) :: (j, s) :: tl) acc = ((levelFL tl acc).1,
+          (i / 2, if r.1 ≤ s.1 then (r.1, r.2.tail) else (s.1, s.2.tail)) ::
+            (levelFL tl acc).2) := by
         rw [levelFL, ite_eq_left hc]
       refine ⟨?_, by rw [hv]; simp only [List.length_cons]; omega,
         by rw [hv]; simp only [List.length_cons]; omega, ?_⟩
@@ -197,17 +191,21 @@ theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)), reps.length
           · exact hj2
         · exact ih4 x hx
     · obtain ⟨ih1, ih2, ih3, ih4⟩ := levelFL_price_le n ((j, s) :: tl)
+        (digestBytesOnto (r.2.headD default) acc)
         (by simp only [List.length_cons]; omega) fun x hx ↦ hr x (List.mem_cons_of_mem _ hx)
-      have hv : levelFL ((i, r) :: (j, s) :: tl) =
-          (digestBytesOnto (r.2.headD default) (levelFL ((j, s) :: tl)).1,
-            (i / 2, r.1, r.2.tail) :: (levelFL ((j, s) :: tl)).2) := by
+      have hv : levelFL ((i, r) :: (j, s) :: tl) acc =
+          ((levelFL ((j, s) :: tl) (digestBytesOnto (r.2.headD default) acc)).1,
+            (i / 2, r.1, r.2.tail) ::
+              (levelFL ((j, s) :: tl) (digestBytesOnto (r.2.headD default) acc)).2) := by
         rw [levelFL, ite_eq_right hc]
+      rw [length_digestBytesOnto] at ih3
       simp only [List.length_cons] at ih1 ih2 ih3
       refine ⟨?_, by rw [hv]; simp only [List.length_cons]; omega,
-        by rw [hv, length_digestBytesOnto]; simp only [List.length_cons]; omega, ?_⟩
+        by rw [hv]; simp only [List.length_cons]; omega, ?_⟩
       · rw [levelFLC.price_eq]
         simp only [List.length_cons, hc, ↓reduceIte, Nat.lt_add_one]
         dl_ops
+        generalize levelFLC.price ((j, s) :: tl) (digestBytesOnto (r.2.headD default) acc) = P at ih1 ⊢
         split <;> cases r.2 <;>
           (simp only []; bound_by [hdb]; simp only [LeanVM.Ram.Glue.wide] at *; link_norm; omega)
       · rw [hv]
@@ -216,17 +214,16 @@ theorem levelFL_price_le : ∀ (n : ℕ) (reps : List (ℕ × Rep)), reps.length
         · exact ⟨by simp only []; omega, hi2⟩
         · exact ih4 x hx
 
-/-- **The siblings of `h` levels**: a pass and an append a level. -/
-theorem siblingsFL_price_le : ∀ (h : ℕ) (reps : List (ℕ × Rep)), h < 2 ^ 64 → RepsOK reps →
-    siblingsFLC.price h reps ≤ h * (reps.length * 10400 + 500) + 100
-  | 0, reps, _, _ => by
+/-- **The siblings of `h` levels**: a pass a level. -/
+theorem siblingsFL_price_le : ∀ (h : ℕ) (reps : List (ℕ × Rep)) (acc : Bytes), h < 2 ^ 64 →
+    RepsOK reps → siblingsFLC.price h reps acc ≤ h * (reps.length * 10400 + 500) + 100
+  | 0, reps, acc, _, _ => by
     rw [siblingsFLC.price_eq]
     simp only [Nat.rec_zero]
     dl_ops; dl_omega
-  | h + 1, reps, hh, hr => by
-    obtain ⟨e1, e2, e3, e4⟩ := levelFL_price_le reps.length reps le_rfl hr
-    have ih := siblingsFL_price_le h (levelFL reps).2 (by omega) e4
-    have e5 := append_c0_le (levelFL reps).1 (siblingsFL h (levelFL reps).2)
+  | h + 1, reps, acc, hh, hr => by
+    obtain ⟨e1, e2, e3, e4⟩ := levelFL_price_le reps.length reps acc le_rfl hr
+    have ih := siblingsFL_price_le h (levelFL reps acc).2 (levelFL reps acc).1 (by omega) e4
     have := Nat.mul_le_mul_left h (Nat.mul_le_mul_right 10400 e2)
     rw [siblingsFLC.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte]
@@ -235,7 +232,8 @@ theorem siblingsFL_price_le : ∀ (h : ℕ) (reps : List (ℕ × Rep)), h < 2 ^ 
     simp only [Nat.mul_add, Nat.add_mul] at *
     omega
 
-/-- **The rows at the positions `qs`**: each's leaf found and its words' bytes written. -/
+/-- **The rows at the positions `qs`**: each's leaf found and its words' bytes put before the
+back. -/
 theorem rowsOnto_price_le (ops : List Opening) (hops : ∀ o ∈ ops, o.leafIndex < 2 ^ 64)
     (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) {row : ℕ} (hrow : row < 2 ^ 64) :
     ∀ (qs : List ℕ) (tl : Bytes),
@@ -246,14 +244,14 @@ theorem rowsOnto_price_le (ops : List Opening) (hops : ∀ o ∈ ops, o.leafInde
     link_norm
     omega
   | q :: qs, tl, hq => by
-    have ih := rowsOnto_price_le ops hops hl hrow qs tl fun x hx ↦
+    have ih := rowsOnto_price_le ops hops hl hrow qs
+      (ksBytesOnto ((leafOf ops q).drop ((leafOf ops q).length - row)) tl) fun x hx ↦
       hq x (List.mem_cons_of_mem _ hx)
     have e1 := leafOf_price_le ops hops (hq q List.mem_cons_self)
     have e2 := length_leafOf_le ops hl q
     have e3 := length_le (leafOf ops q) (by omega)
     have e4 := drop_le ((leafOf ops q).length - row) (leafOf ops q) (by omega)
-    have e5 := ksBytesOnto_price_le ((leafOf ops q).drop ((leafOf ops q).length - row))
-      (rowsOnto ops row qs tl)
+    have e5 := ksBytesOnto_price_le ((leafOf ops q).drop ((leafOf ops q).length - row)) tl
     have e6 : ((leafOf ops q).drop ((leafOf ops q).length - row)).length ≤ 128 := by
       rw [List.length_drop]; omega
     rw [rowsOntoC.price_eq]
@@ -309,8 +307,8 @@ quadratic in the openings for the scans, linear for the rows and for each level'
 theorem prunedK_price_le (height row : ℕ) (hh : height < 2 ^ 64) (hrow : row < 2 ^ 64)
     (ops : List Opening)
     (hn : ops.length ≤ 512) (hops : ∀ o ∈ ops, o.leafIndex < 2 ^ 64)
-    (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) :
-    prunedKC.price height row ops ≤
+    (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) (acc : Bytes) :
+    prunedKC.price height row ops acc ≤
       ops.length * (ops.length * 1300 + 327500 + height * 10400) + height * 500 + 6000 := by
   have hps : ∀ p ∈ ops.map (·.leafIndex), p < 2 ^ 64 := fun p hp ↦ by
     obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hp
@@ -331,9 +329,9 @@ theorem prunedK_price_le (height row : ℕ) (hh : height < 2 ^ 64) (hrow : row <
       link_norm
       omega
   have hreps := repsOK_rep0 ops (by omega) hops
-  have e4 := siblingsFL_price_le height _ hh hreps
-  have e5 := rowsOnto_price_le ops hops hl hrow (distinctPositions (ops.map (·.leafIndex)))
-    (siblingsFL height ((distinctPositions (ops.map (·.leafIndex))).map fun q ↦ (q, rep0 ops q)))
+  have e4 := siblingsFL_price_le height _
+    (rowsOnto ops row (distinctPositions (ops.map (·.leafIndex))) acc) hh hreps
+  have e5 := rowsOnto_price_le ops hops hl hrow (distinctPositions (ops.map (·.leafIndex))) acc
     hqs
   rw [prunedKC.price_eq]
   simp only [List.length_map, loop] at *
@@ -342,53 +340,6 @@ theorem prunedK_price_le (height row : ℕ) (hh : height < 2 ^ 64) (hrow : row <
   have hhm : height * m ≤ height * ops.length := Nat.mul_le_mul_left _ hql
   link_norm
   ring_nf at *
-  omega
-
-/-! ## The pruned bytes' length -/
-
-theorem length_siblingsFL_le : ∀ (h : ℕ) (reps : List (ℕ × Rep)), RepsOK reps →
-    (siblingsFL h reps).length ≤ h * (32 * reps.length)
-  | 0, _, _ => by simp [siblingsFL]
-  | h + 1, reps, hr => by
-    obtain ⟨-, e2, e3, e4⟩ := levelFL_price_le reps.length reps le_rfl hr
-    have ih := length_siblingsFL_le h (levelFL reps).2 e4
-    have := Nat.mul_le_mul_left h (Nat.mul_le_mul_left 32 e2)
-    rw [siblingsFL]
-    simp only [List.length_append]
-    rw [Nat.succ_mul]
-    omega
-
-theorem length_rowsOnto_le (ops : List Opening) (hl : ∀ o ∈ ops, o.leaf.length ≤ 128)
-    (row : ℕ) : ∀ (qs : List ℕ) (tl : Bytes),
-    (rowsOnto ops row qs tl).length ≤ 1024 * qs.length + tl.length
-  | [], tl => by simp [rowsOnto]
-  | q :: qs, tl => by
-    have ih := length_rowsOnto_le ops hl row qs tl
-    have := length_leafOf_le ops hl q
-    have : ((leafOf ops q).drop ((leafOf ops q).length - row)).length ≤ 128 := by
-      rw [List.length_drop]; omega
-    rw [rowsOnto, length_ksBytesOnto]
-    simp only [List.length_cons]
-    omega
-
-/-- **A phase's pruned bytes' length**: a row and `height` siblings a position. -/
-theorem length_prunedK_le (height row : ℕ) (ops : List Opening) (hn : ops.length < 2 ^ 63)
-    (hops : ∀ o ∈ ops, o.leafIndex < 2 ^ 64) (hl : ∀ o ∈ ops, o.leaf.length ≤ 128) :
-    (prunedK height row ops).length ≤ ops.length * (1024 + 32 * height) := by
-  have hql : (distinctPositions (ops.map (·.leafIndex))).length ≤ ops.length := by
-    have := length_distinctPositions_le (ops.map (·.leafIndex))
-    simpa using this
-  have hreps := repsOK_rep0 ops hn hops
-  have e1 := length_siblingsFL_le height _ hreps
-  have e2 := length_rowsOnto_le ops hl row (distinctPositions (ops.map (·.leafIndex)))
-    (siblingsFL height ((distinctPositions (ops.map (·.leafIndex))).map fun q ↦ (q, rep0 ops q)))
-  rw [List.length_map] at e1
-  rw [prunedK]
-  generalize (distinctPositions (ops.map (·.leafIndex))).length = m at *
-  have h1 := Nat.mul_le_mul_left height (Nat.mul_le_mul_left 32 hql)
-  have h2 := Nat.mul_le_mul_left 1024 hql
-  have h3 : ops.length * (1024 + 32 * height) = 1024 * ops.length + height * (32 * ops.length) := by
-    ring
   omega
 
 end

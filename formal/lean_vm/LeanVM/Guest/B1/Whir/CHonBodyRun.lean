@@ -80,12 +80,10 @@ theorem finC_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {lane : ℕ} {
   -- the level's words
   have hrwl : rw.length = 5 * ((h.c.levels.getD h.c.yrLevel default)).folds := by rw [hrl7, hfold]
   have hfl : W'.fold.length = h.c.yrLen + ((h.c.levels.getD h.c.yrLevel default)).folds := by rw [← hLfw]; exact hlane
-  have hxs' : h.Lf.xs = rw ++ (W'.fold ++ ([W'.nn] ++
-      challengeOf (W'.qS (rsF h.Lf.level h.Lf.cap rw)) :: tailWords W'.pairs)) := by
+  have hxs' : h.Lf.xs = rw ++ (W'.fold ++ ([W'.nn] ++ tailWords W'.pairs)) := by
     rw [hxsL]; simp [FinW.words]
   have hlen : h.Lf.xs.length = 5 * ((h.c.levels.getD h.c.yrLevel default)).folds +
-      (h.c.yrLen + ((h.c.levels.getD h.c.yrLevel default)).folds) + 1 +
-      (1 + (tailWords W'.pairs).length) := by
+      (h.c.yrLen + ((h.c.levels.getD h.c.yrLevel default)).folds) + 1 + (tailWords W'.pairs).length := by
     rw [hxs']; simp [hrwl, hfl]; omega
   have e0 : ((h.Lf.xs.drop 0).take rw.length) = rw := by
     rw [hxs', List.drop_zero, List.take_left' rfl]
@@ -194,60 +192,29 @@ theorem tailRun_cap_length : ∀ (pairs : List (E × E)) (cap : List E) (cl : E)
     rw [tailRun_cons]
     exact tailRun_cap_length rest _ _ (by simp [Fs.squeeze, capOf])
 
-/-- **The closing rounds' calls and challenges**, the first after the echo, as `body_of` takes
-them. -/
+/-- **The closing rounds' calls and challenges**, as `body_of` takes them. -/
 theorem tailC_from {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} (hS : HonStatic h.c) (hNm : HonNames h.c)
-    (hsuf : h.w0F :: tailWords h.Lf.fw.pairs <:+ xs) (hpl : h.Lf.fw.pairs.length = h.c.yrLog)
-    (hy : 1 ≤ h.c.yrLog) (hcap5 : (h.Lf.F3 h.logN).cap.length = 5) :
+    (hsuf : tailWords h.Lf.fw.pairs <:+ xs) (hpl : h.Lf.fw.pairs.length = h.c.yrLog)
+    (hcap5 : (h.Lf.F3 h.logN).cap.length = 5) :
     ∀ C rd, OsHA C rd h.c b h.own cur tabs xs →
-      TailCE C rd (osPtrA h.c b (12 + h.c.yrLevel)) tabs h.w0F h.Lf.fw.pairs
+      TailC C rd (osPtrA h.c b (12 + h.c.yrLevel)) tabs 0 h.Lf.fw.pairs
         (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
         (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) := by
   intro C rd hH
   have hyr := hS.yr
   have hn : ¬ h.c.levels.length ≤ h.c.yrLevel := by omega
-  have hxa : h.xsAt h.c.levels.length = h.w0F :: tailWords h.Lf.fw.pairs := by
-    simp only [OsHD.xsAt, hn, ↓reduceIte]
+  have hxa : h.xsAt h.c.levels.length = tailWords h.Lf.fw.pairs := by simp only [OsHD.xsAt, hn, ↓reduceIte]
   have hca : h.capAt h.c.levels.length = (h.Lf.F3 h.logN).cap := by simp only [OsHD.capAt, hn, ↓reduceIte]
   have hcl : h.claimAt h.c.levels.length = h.cl1F := by simp only [OsHD.claimAt, hn, ↓reduceIte]
   rw [hxa, hca, hcl]
-  have hTl : h.T.length = h.c.yrLog := by rw [OsHD.T, OsHD.tr, tailRunE_length, hpl]
+  have hTl : h.T.length = h.c.yrLog := by rw [OsHD.T, OsHD.tr, tailRun_length, hpl]
   have hrT := h.tail_reads hS hH.2.2.1 (by rw [hTl]; exact hS.ylog)
-  obtain ⟨⟨c0, c2⟩, rest, hpr⟩ : ∃ p rest, h.Lf.fw.pairs = p :: rest :=
-    List.exists_cons_of_ne_nil fun h0 ↦ by
-      rw [h0] at hpl; simp at hpl; omega
-  rw [hpr] at hsuf hpl ⊢
-  set ys := h.w0F :: tailWords ((c0, c2) :: rest) with hys
-  have hysl : ys.length = 3 + 2 * rest.length := by
-    simp [hys, tailWords_length]; omega
-  have hc5e : ((echoRets (h.Lf.F3 h.logN).cap (cur * gen ^ (xs.length - ys.length)) h.cl1F h.w0F
-      (c0, c2)).take 5).length = 5 := by
-    rw [echoRets_take]; simp [Fs.squeeze, capOf]
-  refine tailCE_of c0 c2 rest _ _ _ ?_ (fun j hj ↦ ?_) (fun j hj ↦ ?_)
-  · refine osH_named hH hNm.2.2.2.2.2.1 (echo_pre hcap5 ?_) ?_
-    · have := segR hH.1 hsuf (k := 0) (m := 3) (by rw [hysl]; omega)
-      rw [Nat.add_zero] at this
-      exact this
-    · intro q hq
-      simp only [OsKind.spec, echoSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
-      subst hq
-      obtain ⟨f0, f1, f2, f3, f4, he⟩ := five_of hcap5
-      dsimp only
-      rw [he]
-      have := segF (c := h.c) (b := b) (own := h.own) (cur := cur) (tabs := tabs) hsuf (k := 0) (m := 3)
-        (by rw [hysl]; omega)
-      rw [Nat.add_zero] at this
-      exact this
-  · have hc5 := tailRun_cap_length (rest.take j) _
-      ((echoRets (h.Lf.F3 h.logN).cap (cur * gen ^ (xs.length - ys.length)) h.cl1F h.w0F (c0, c2)).getD 6 0)
-      hc5e
+  refine tailC_of _ 0 _ _ _ (fun j hj ↦ ?_) (fun j hj ↦ ?_)
+  · have hc5 := tailRun_cap_length (h.Lf.fw.pairs.take j) _ h.cl1F hcap5
     refine osH_named hH hNm.1 (tail_pre hc5 ?_) ?_
-    · have := segR hH.1 hsuf (k := 3 + 2 * j) (m := 2) (by rw [hysl]; omega)
-      have e : (ys.drop (3 + 2 * j)).take 2 = [(rest.getD j (0, 0)).1, (rest.getD j (0, 0)).2] := by
-        rw [show ys = [h.w0F, c0, c2] ++ tailWords rest from rfl, List.drop_append,
-          List.drop_eq_nil_of_le (by simp), List.nil_append]
-        simpa using tailWords_seg rest j hj
-      rw [e, ← Nat.add_assoc, ← mul_gen_pow_add, ← mul_gen_pow_add] at this
+    · have := segR hH.1 hsuf (k := 2 * j) (m := 2) (by rw [tailWords_length]; omega)
+      rw [tailWords_seg _ _ hj] at this
+      rw [mul_gen_pow_add]
       exact this
     · intro q hq
       simp only [OsKind.spec, tailSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -255,11 +222,12 @@ theorem tailC_from {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} (hS : HonSt
       obtain ⟨f0, f1, f2, f3, f4, he⟩ := five_of hc5
       dsimp only
       rw [he]
-      show FixedAt _ _ _ _ _ _ (cur * gen ^ (xs.length - ys.length) * gen ^ 3 * gen ^ (2 * j)) 2
-      rw [mul_gen_pow_add, mul_gen_pow_add]
-      exact segF hsuf (by rw [hysl]; omega)
-  · have := hrT j (by rw [hTl, ← hpl]; simpa using hj)
-    rw [← List.getD_eq_getElem _ 0, OsHD.T, OsHD.tr, hpr] at this
+      show FixedAt _ _ _ _ _ _ (cur * gen ^ (xs.length - (tailWords h.Lf.fw.pairs).length) * gen ^ (2 * j)) 2
+      rw [mul_gen_pow_add]
+      exact segF hsuf (by rw [tailWords_length]; omega)
+  · have := hrT j (by rw [hTl, ← hpl]; exact hj)
+    rw [Nat.zero_add]
+    rw [← List.getD_eq_getElem _ 0] at this
     exact this
 
 /-- **`tail_challenges`' unused entries are zero.** -/
@@ -267,7 +235,7 @@ theorem tail_zero {h : OsHD} {b : ℕ} {rd : Reader} (hS : HonStatic h.c) (hm : 
     (hpl : h.Lf.fw.pairs.length = h.c.yrLog) :
     ∀ i < yrLogCap - h.c.yrLog, LoadHolds rd (osPtrA h.c b (12 + h.c.yrLevel)) (h.c.yrLog + i) 0 := by
   intro i hi
-  have hTl : h.T.length = h.c.yrLog := by rw [OsHD.T, OsHD.tr, tailRunE_length, hpl]
+  have hTl : h.T.length = h.c.yrLog := by rw [OsHD.T, OsHD.tr, tailRun_length, hpl]
   have hsz := hS.fin (k := 0) (by omega)
   have a := h.load hm (hS.finLt (k := 0) (by omega)) (by unfold osIxQposA; omega) (e := h.c.yrLog + i)
     (by rw [Nat.add_zero] at hsz ⊢; rw [hsz]; simp; omega)
@@ -340,7 +308,7 @@ theorem lvFin_gen {h : OsHD} {xs : List E} {b : ℕ} {tabs cur : E} {lane : ℕ}
   have hcl0 : h.claimAt h.c.yrLevel = h.gclAt h.c.yrLevel := by
     unfold OsHD.claimAt; simp only [i0, ↓reduceIte]
   have hx0 : h.xsAt h.c.yrLevel = L.xs := by unfold OsHD.xsAt; simp only [i0, ↓reduceIte]; rfl
-  have hx1 : h.xsAt (h.c.yrLevel + 1) = h.w0F :: tailWords L.fw.pairs := by
+  have hx1 : h.xsAt (h.c.yrLevel + 1) = tailWords L.fw.pairs := by
     unfold OsHD.xsAt; simp only [i1, ↓reduceIte]; rfl
   have hrwl : ((h.Ls.getD h.c.yrLevel default).finWD (digestHalves (h.root h.c.yrLevel)).1
       (digestHalves (h.root h.c.yrLevel)).2 (osPtrA h.c b (11 + h.c.yrLevel))).rw.length =
@@ -366,7 +334,7 @@ theorem lvFin_gen {h : OsHD} {xs : List E} {b : ℕ} {tabs cur : E} {lane : ℕ}
     have e1 := congrArg List.length hxs
     have e2 := congrArg List.length hp
     rw [hfw]
-    simp only [List.length_append, FinW.words, List.length_cons, List.length_nil] at e1 e2 ⊢
+    simp only [List.length_append, FinW.words, List.length_singleton] at e1 e2
     rw [hrl, hfold, e0] at e1
     omega
   · rw [hcap0, E.S2]
@@ -536,11 +504,8 @@ open LeanVM.Protocol.Verifier
 /-- **What the body's completeness takes of the honest data.** -/
 structure BodyFacts (h : OsHD) (args xs : List E) (lane : ℕ) (w : WhirEnd) : Prop where
   lv : LvFacts h xs lane w
-  tsuf : h.w0F :: tailWords h.Lf.fw.pairs <:+ xs
+  tsuf : tailWords h.Lf.fw.pairs <:+ xs
   pl : h.Lf.fw.pairs.length = h.c.yrLog
-  yl : 1 ≤ h.c.yrLog
-  w0 : (osLvsEnd h.c).word0 < (osLvsEnd h.c).k
-  w0e : (osLpCallOf h.c h.c.yrLevel).1.head? = some (.n (osLvsEnd h.c).word0)
   f3 : (h.Lf.F3 h.logN).cap.length = 5
   finS : FinStatic h.c h.G h.T h.recs
   rrun : ∀ i < h.c.yrLevel, RecRun h i
@@ -590,12 +555,12 @@ theorem rootA (hHS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) :
     show (2 * l + 1) / 2 = l by omega, ↓reduceIte, one_ne_zero]
 
 /-- **The body's calls' values** at the honest data: the lane count's two bounds' (the small
-exponents `e`, `e'`), the levels' (`cvLv`), the closing rounds' (`tailCVE`) and the finish's
+exponents `e`, `e'`), the levels' (`cvLv`), the closing rounds' (`tailCV`) and the finish's
 (`finCV`), the levels' at the arguments' rate selector. -/
 noncomputable def cvBody (b : ℕ) (tabs cur : E) (xs args : List E) (e e' : ℕ) : List (List E) :=
   [[gen ^ e, args.getD 12 0], [gen ^ e', args.getD 12 0]] ++
     (List.range h.c.levels.length).flatMap (fun i ↦ h.cvLv b tabs cur xs i (Val.ofArgs args (.n osRate))) ++
-    tailCVE tabs h.w0F h.Lf.fw.pairs (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
+    tailCV tabs h.Lf.fw.pairs (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
       (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++
     finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0) (osPtrA h.c b (12 + h.c.yrLevel)) (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2) (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T)
       (osPtrA h.c b (15 + h.c.yrLevel))
@@ -623,7 +588,7 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
     (CVL := h.cvLv b tabs cur xs) (CVF := finCV h.c h.G h.T h.recs h.li (osPtrA h.c b 0)
       (osPtrA h.c b (12 + h.c.yrLevel)) (osPtrA h.c b 10) (osPtrA h.c b 6) (osPtrA h.c b 2)
       (multilinearEval (h.Lf.fw.fold.take h.c.yrLen) h.T) (osPtrA h.c b (15 + h.c.yrLevel))) F.lv.bs
-    hsel hri hpt F.a0 F.a6 hg ha9 ha10 hLn hzn rd0 hl0 (fun _ _ h ↦ h.2) F.w0 F.w0e F.x0 F.rate
+    hsel hri hpt F.a0 F.a6 hg ha9 ha10 hLn hzn rd0 hl0 (fun _ _ h ↦ h.2) F.x0 F.rate
     (fun C rd hH ↦ by
       replace hH := osHA_of_hm (fun _ _ h ↦ h.1) hH
       obtain ⟨r0, r1⟩ := h.mid_roots F.lv.hs hH.2.2.1 (l := 0) (by omega)
@@ -631,10 +596,10 @@ theorem body_gen {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} {cur t
       have e2 : args.getD 8 0 = (digestHalves (h.root 0)).2 := congrArg Prod.snd F.r0
       rw [e1, e2]
       exact ⟨r0, r1, fun r hr ↦ h.posTot_load F.lv.hs hH.2.2.1 hr,
-        osH_special hH F.lv.nm.2.2.2.2.2.2 _ _, osH_special hH F.lv.nm.2.2.2.2.2.2 _ _⟩)
+        osH_special hH F.lv.nm.2.2.2.2.2 _ _, osH_special hH F.lv.nm.2.2.2.2.2 _ _⟩)
     (fun st σ hq ↦ F.lv.levels rd0 hl0 st σ hq) (fun l _ ↦ h.D_eq l)
-    (fun l hl ↦ h.rootA F.lv.hs hl) F.pl F.yl
-    (fun C rd hH ↦ tailC_from F.lv.hs F.lv.nm F.tsuf F.pl F.yl F.f3 C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH))
+    (fun l hl ↦ h.rootA F.lv.hs hl) F.pl
+    (fun C rd hH ↦ tailC_from F.lv.hs F.lv.nm F.tsuf F.pl F.f3 C rd (osHA_of_hm (fun _ _ h ↦ h.1) hH))
     (fun C rd hH ↦ tail_zero F.lv.hs (osHA_of_hm (fun _ _ h ↦ h.1) hH).2.2.1 F.pl)
     (fun σ hsf hok hrv hp hqp ht htc hcl ↦ (fin_of F.lv.hs F.lv.nm F.finS F.lv.len F.rrun F.ylen F.fold
       F.ffm (b := b) (cur := cur) (tabs := tabs) (xs := xs) (D := h.D) (fun l hl ↦ ⟨rfl, F.res l hl⟩) F.slow σ hsf hok

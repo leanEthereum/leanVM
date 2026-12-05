@@ -25,7 +25,7 @@ encoding (`extractorProgram_spec`, by `extractorFlatD_encode`) at `extractorPric
   announces a layout `buildLayout` gives, of a stack of at least `2^16` (`built_of_accepts`), whose
   bytecode, of `2^logSize` rows, is below the stack (`logBytecode_lt_stackLog`);
 * where the extraction succeeds, its execution's memory is below the announced stack
-  (`extractFD_logMemory_lt`, through `extractF_eq`).
+  (`extractFDL_logMemory_lt`, through `extractFL_eq`).
 -/
 
 namespace LeanVM.Ram.End
@@ -166,9 +166,9 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π := by
-  change extractL prog input (permutationQueries T) π = some t at ht
-  rw [← Direct.extractF_eq] at ht
-  exact (Ram.Price.Ext.extractFD_logMemory_lt ht).1
+  change extractML prog input (permutationQueries T) π = some t at ht
+  rw [← Direct.extractFL_eq] at ht
+  exact (Ram.Price.Ext.extractFDL_logMemory_lt ht).1
 
 /-- **The stack's facts.** -/
 public theorem stackFacts : StackFacts where
@@ -199,7 +199,8 @@ theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T :
       (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
         extractorOutput (transcriptExtractor prog input T π) := by
     rw [extractorFlatD_encode]
-    cases transcriptExtractor prog input T π <;> rfl
+    change _ = extractorOutput (extractML prog input (permutationQueries T) π)
+    cases extractML prog input (permutationQueries T) π <;> rfl
   rw [← e]
   exact extractorProgram_runs _
 

@@ -95,14 +95,12 @@ def OutT (h : OsHD) (b : ℕ) (tabs cur : E) (xs : List E) (σ' : Val) : Prop :=
   t.Ok c σ' ∧ s.k ≤ t.k ∧ (∀ i < 9, σ' (.n (osB c + 12 + 2 * i)) = osPtrA c b i) ∧
     σ' (.n (osQpos c)) = osPtrA c b osIxQposA ∧ σ' (.n osTabs) = tabs ∧
     σ' (.n s.k) = gw yrLogCap ∧ σ' (.n (osTail c s).2.2) = osPtrA c b (12 + c.yrLevel) ∧
-    t.F σ' = ⟨(tailRunE h.w0F h.Lf.fw.pairs (h.capAt c.levels.length)
-      (h.claimAt c.levels.length)).2.2, []⟩ ∧
-    σ' (.n t.claim) = (tailRunE h.w0F h.Lf.fw.pairs (h.capAt c.levels.length)
-      (h.claimAt c.levels.length)).2.1 ∧
-    t.cur σ' = cur * gen ^ (xs.length - (h.xsAt c.levels.length).length + (1 + 2 * c.yrLog)) ∧
+    t.F σ' = ⟨(tailRun h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)).2.2, []⟩ ∧
+    σ' (.n t.claim) = (tailRun h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)).2.1 ∧
+    t.cur σ' = cur * gen ^ (xs.length - (h.xsAt c.levels.length).length + 2 * c.yrLog) ∧
     (∀ l < c.levels.length, RtVals σ' t.rts t.k l (c.levels.getD l default)) ∧
-    cvOf (osTail c s).1 σ' = tailCVE tabs h.w0F h.Lf.fw.pairs (h.capAt c.levels.length)
-      (h.claimAt c.levels.length) (cur * gen ^ (xs.length - (h.xsAt c.levels.length).length))
+    cvOf (osTail c s).1 σ' = tailCV tabs h.Lf.fw.pairs (h.capAt c.levels.length) (h.claimAt c.levels.length)
+      (cur * gen ^ (xs.length - (h.xsAt c.levels.length).length))
 
 /-- **The body, composed.** -/
 theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E}
@@ -114,8 +112,6 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     (ha9 : args.getD 10 0 = cur) (ha10 : args.getD 11 0 = tabs)
     (hLn : LanesH h.c placed nl e e') (hzn : h.z = lanes0 - nl)
     (rd0 : Reader) (hl0 : LowDef 11 rd0) (hag0 : ∀ C rd, H C rd → LowAgree rd rd0)
-    (hw0 : (osLvsEnd h.c).word0 < (osLvsEnd h.c).k)
-    (hw0e : (osLpCallOf h.c h.c.yrLevel).1.head? = some (.n (osLvsEnd h.c).word0))
     (hx0 : (h.xsAt 0).length = xs.length)
     (hrate : ∀ l < h.c.levels.length, LvRate (Val.ofArgs args) h.c l (h.c.levels.getD l default))
     (hroot : ∀ C rd, HM M H C rd → LoadHolds rd (osPtrA h.c b 1) 0 (args.getD 7 0) ∧
@@ -132,8 +128,8 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     (hD : ∀ l < h.c.levels.length, (D l).w0 = h.word l 0 ∧ (D l).capL = h.capL l ∧
       (l ≠ h.c.yrLevel → (D l).lam = h.lamAt l))
     (hrootA : ∀ l < h.c.levels.length, osRootA own l = digestHalves (h.root l))
-    (hpl : h.Lf.fw.pairs.length = h.c.yrLog) (hy : 1 ≤ h.c.yrLog)
-    (hT : ∀ C rd, HM M H C rd → TailCE C rd (osPtrA h.c b (12 + h.c.yrLevel)) tabs h.w0F h.Lf.fw.pairs
+    (hpl : h.Lf.fw.pairs.length = h.c.yrLog)
+    (hT : ∀ C rd, HM M H C rd → TailC C rd (osPtrA h.c b (12 + h.c.yrLevel)) tabs 0 h.Lf.fw.pairs
       (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
       (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)))
     (hz : ∀ C rd, HM M H C rd → ∀ i < yrLogCap - h.c.yrLog,
@@ -142,7 +138,7 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       (∀ l < h.c.levels.length, RtVals σ (osFinSt h.c).rts (osFinSt h.c).k l (h.c.levels.getD l default)) →
       (∀ i < 9, σ (.n (osB h.c + 12 + 2 * i)) = osPtrA h.c b i) → σ (.n (osQpos h.c)) = osPtrA h.c b osIxQposA →
       σ (.n osTabs) = tabs → σ (.n (osFinTch h.c)) = osPtrA h.c b (12 + h.c.yrLevel) →
-      σ (.n (osFinSt h.c).claim) = (tailRunE h.w0F h.Lf.fw.pairs (h.capAt h.c.levels.length)
+      σ (.n (osFinSt h.c).claim) = (tailRun h.Lf.fw.pairs (h.capAt h.c.levels.length)
         (h.claimAt h.c.levels.length)).2.1 →
       BlkA M H σ (osFinSt h.c).k (finEnd h.c (osFinSt h.c) (osFinTch h.c)) (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1
         (fun σ' ↦ (osFinSt h.c).k ≤ finEnd h.c (osFinSt h.c) (osFinTch h.c) ∧
@@ -168,7 +164,7 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       OsOutA h.c b tabs tgt inn res own D h.z e e' σ' ∧
       cvOf (osBodyA h.c) σ' = [[gen ^ e, args.getD 12 0], [gen ^ e', args.getD 12 0]] ++
         (List.range h.c.levels.length).flatMap (fun i ↦ CVL i (Val.ofArgs args (.n osRate))) ++
-        tailCVE tabs h.w0F h.Lf.fw.pairs (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
+        tailCV tabs h.Lf.fw.pairs (h.capAt h.c.levels.length) (h.claimAt h.c.levels.length)
           (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) ++ CVF) := by
   set c := h.c with hc
   set n := c.levels.length with hn
@@ -226,22 +222,13 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       have hfs := hq.fs
       have hcl := hq.claim
       have hcu := hq.cur
-      -- the final queries' first word, which the echo round repeats
-      have hw : σ2 (.n (osLvsEnd c).word0) = h.w0F := by
-        have hpa := ((ho C0 rd0 hH0).2.2.2 c.yrLevel (by omega)).1.2.1
-        have := congrArg List.head? hpa
-        rw [List.head?_map, hw0e] at this
-        simpa [OsHD.word, LvAt.word, sqSample, OsHD.w0F] using this
       have h0 := osTail_complete (M := M) (H := H) (c := c) (st := (osLevels c 0 c.levels (osHead c).2).2) σ2
-        hq.ok.sf (fun _ _ _ ↦ hq.ok) hw0 (osPtrA c b (12 + c.yrLevel)) h.Lf.fw.pairs hpl hy (fun C rd hH ↦ by
-          rw [hfs, hcl, hcu, hq.tabs]
-          exact (congrArg (fun x ↦ TailCE C rd _ tabs x _ _ _ _) hw).mpr (hT C rd hH)) hz
+        hq.ok.sf (fun _ _ _ ↦ hq.ok) (osPtrA c b (12 + c.yrLevel)) h.Lf.fw.pairs hpl (fun C rd hH ↦ by
+          rw [hfs, hcl, hcu, hq.tabs]; exact hT C rd hH) hz
       refine h0.monoH fun C rd hH σ' _ ⟨hstep, e0, e1, e2, eF, ecl, ecur, _, ecv⟩ ↦ ?_
       rw [hfs, hcl] at eF ecl
       rw [hcu] at ecur
       rw [hfs, hcl, hcu, hq.tabs] at ecv
-      have hw' : σ2 (.n (osLevels c 0 c.levels (osHead c).2).2.word0) = h.w0F := hw
-      rw [hw'] at eF ecl ecv
       have k43 : osB c + 44 ≤ (osLevels c 0 c.levels (osHead c).2).2.k := hq.ok.sf.k
       refine ⟨hstep.ok, hstep.le, fun i hi ↦ ?_, ?_, ?_, e1, ?_, eF, ecl, ?_, fun l hl ↦ ?_, ecv⟩
       · rw [hstep.agree _ (by show osB c + 12 + 2 * i < _; omega)]; exact hq.ptr i hi

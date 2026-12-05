@@ -17,7 +17,7 @@ public import LeanVM.Guest.B1.Whir.Squeezes
 `levelNext_run`: from a sponge with nothing waiting, the next root's two cells `x0, x1` and the
 high part read and absorbed (the commitment appended), the OOD nonce read and its grind passing,
 the OOD point drawn from its challenge (`oodPt`), its value and the query nonce read, the query
-grind passing, the positions sampled from its challenge (`samplePositions_runG`), `λ` the next
+grind passing, the positions sampled from its challenge (`sampleQueries_runG`), `λ` the next
 squeeze, and one phase of openings at the positions passing `openOneWithHash`: `levelNext` returns
 the glued state.
 -/
@@ -166,9 +166,9 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
   have hSe : (G.absorb y0 dsObserve).nonceState nn = S := rfl
   rw [hSe] at h6
   have h7 : RunsW (Fs.CarriesGround (capOf S) (challengeOf S))
-      (samplePositions (mu + level.logInvRate) level.queries) [] [] R' qs F3.Carries R' := by
+      (sampleQueries (mu + level.logInvRate) level.queries) [] [] R' qs F3.Carries R' := by
     rw [hqs, hF3]
-    exact RunsFromG.toW (samplePositions_runG (mu + level.logInvRate) level.queries hP hQ
+    exact RunsFromG.toW (sampleQueries_runG (mu + level.logInvRate) level.queries hP hQ
       (capOf S) (challengeOf S)) R'
   have h8 := RunsTo.toW (runsTo_sampleE F3) R'
   have h9 := RunsWith.toW (runsWith_queryP F3.squeeze.2 R' hi' hrow qs os hl hz hopen hidx)

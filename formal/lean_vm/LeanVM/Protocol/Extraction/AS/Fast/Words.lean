@@ -11,10 +11,8 @@ public import LeanVM.Protocol.Extraction.AS.Lite
 
 * `leavesGo`: a root's leaves, left to right, onto an accumulator (no array is appended), equal
   to `subtreeLeavesWith` at `preimageInD d` (`leavesGo_eq`);
-* `wordsGoD`: every root's word;
-* **`wordsGoD_transcriptIndexD`**: on the index `transcriptIndexD` builds at the roots' longest
-  lookup (`capOf`), from a dictionary whose tables `indexTags` are empty, the words are
-  `wordsGo`'s on `transcriptIndex`.
+* `wordsGoD`: every root's word, `wordsGo`'s wherever the dictionary's leaves are the index's
+  (`wordsGoD_eq`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -78,16 +76,6 @@ theorem wordsGoD_eq {d : Dict} {I : SortedMap (List UInt64 × ℕ) Hits}
   | _, [] => rfl
   | i, x :: xs => by
     rw [wordsGoD, wordsGo, wordsGoD_eq hI μ R (i + 1) xs, wordArrD, wordArrOf, hI]
-
-/-- **The words on the dictionary's index are `wordsGo`'s on `transcriptIndex`.** -/
-theorem wordsGoD_transcriptIndexD (qs : List (PermutationQuery KeccakState × KeccakState))
-    {d : Dict} (hf : ∀ t ∈ indexTags, Fresh d t) (μ R : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
-    wordsGoD (transcriptIndexD qs (capOf roots) d) μ R 0 roots =
-      wordsGo μ R (transcriptIndex qs (capOf roots)) 0 roots :=
-  wordsGoD_eq (fun x ↦ by
-    rw [leavesD_eq, leavesAt, leavesIn]
-    exact subtreeLeavesWith_congr (fun _ ↦ preimageInD_transcriptIndexD qs _ hf _ _)
-      (fun _ ↦ preimageInD_transcriptIndexD qs _ hf _ _) _ _) μ R 0 roots
 
 end
 

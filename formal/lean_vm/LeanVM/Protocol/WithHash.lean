@@ -104,7 +104,7 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
     | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← runFromWithHash fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map (tree.openingBytes row ps ++ ·))
+      pure (r.map (· ++ tree.openingBytes row ps))
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `fuel`. -/

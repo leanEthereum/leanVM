@@ -2,7 +2,10 @@ module
 
 public import LeanVM.Ram.Library
 public import LeanVM.Ram.Extractor.Rewrites
-public import LeanVM.Protocol.Extraction.AS.Fast.Extract
+public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
+public import LeanVM.Protocol.Extraction.AS.Fast.Words
+public import LeanVM.Protocol.Extraction.AS.Fast.Runner
+public import LeanVM.Protocol.Whir.Fast.Erasure
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Statement.LeanVmVerifier
 
@@ -48,7 +51,6 @@ ram_rewrite LeanVM.Ram.Extractor.decideKeccakCells
 ram_rewrite LeanVM.Ram.Extractor.keccakOutputFlagsCases
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
 ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
-ram_rewrite LeanVM.Ram.Extractor.dropBytes_eq_walk
 ram_rewrite LeanVM.Ram.Extractor.tablesLength
 ram_rewrite LeanVM.Ram.Extractor.tableWidthsLit
 ram_rewrite LeanVM.Ram.Extractor.globalColumnBasesLit

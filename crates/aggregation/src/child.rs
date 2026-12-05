@@ -158,7 +158,9 @@ fn block_group_order(kbc: usize, sides: &[Vec<Block>; 3]) -> Vec<F128> {
 /// The stacked WHIR opening's Merkle witness, per level, as the guest walks it (`opening_queries`): the distinct query
 /// positions in increasing order, each with the first query sampling it, its path's tie to the one before, its row
 /// (at level 0 past its `zeros`) and its siblings below the cap. Then each other query with the one that
-/// opened its position, the cap's nodes (zero where no query reaches) and which of them the queries reach.
+/// opened its position, the cap's nodes (zero where no query reaches) and which of them the queries reach. The guest
+/// leaves unconstrained what no path needs, harmlessly: node 0 and the children of a node it does not hash, and the
+/// flags of cells 0 and 1 and of an unreached cap leaf under a hashed parent, which nothing reads.
 fn merkle_hints(queries: &[usize], depth: &[usize], zeros: usize, openings: &[Vec<verifier::MerklePath>]) -> SubHints {
     let mut hints = Vec::new();
     let levels = queries.iter().zip(depth);
