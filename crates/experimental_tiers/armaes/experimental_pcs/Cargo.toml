@@ -28,3 +28,6 @@ primitives = { package = "experimental_primitives_armaes", path = "../experiment
 fiat_shamir = { package = "fiat_shamir_prover_armaes", path = "../fiat_shamir_prover" }
 tracing = "0.1.26"
 verifier = { path = "../../../verifier" }
+
+[features]
+metal = []

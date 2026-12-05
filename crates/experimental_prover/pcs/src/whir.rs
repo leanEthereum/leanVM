@@ -138,19 +138,21 @@ fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: 
     let n_positions = 1usize << k_code;
     let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
 
-    // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << INITIAL_FOLDING_FACTOR);
+    let keep = if !primitives::REBUILD_OVER_STORE {
+        Keep::Whole
+    } else if n_positions * row_words * size_of::<F64>() > max_keep {
+        Keep::Nothing
+    } else {
+        Keep::BeforeDeep
+    };
+    let leaf_words = 1usize << INITIAL_FOLDING_FACTOR;
+    // Leaves are hashed as the encode finishes each block of rows, on the GPU when it is on. A codeword kept whole is
+    // finished in place, so a GPU tree reads its rows there.
+    let tree = merkle::TreeBuilder::new(n_positions, row_words, leaf_words, keep == Keep::Whole);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
             let on_rows = |row, rows: &[F64]| tree.absorb(row, rows);
-            let keep = if !primitives::REBUILD_OVER_STORE {
-                Keep::Whole
-            } else if n_positions * row_words * size_of::<F64>() > max_keep {
-                Keep::Nothing
-            } else {
-                Keep::BeforeDeep
-            };
             ntt.encode_lane_major(message, n_lanes, row_words, log_inv_rate, keep, &on_rows)
         });
     let merkle_tree = tracing::info_span!("Merkle").in_scope(|| tree.finish());

@@ -28,3 +28,6 @@ primitives = { package = "experimental_primitives_x86v3gfni", path = "../experim
 fiat_shamir = { package = "fiat_shamir_prover_x86v3gfni", path = "../fiat_shamir_prover" }
 tracing = "0.1.26"
 verifier = { path = "../../../verifier" }
+
+[features]
+metal = []

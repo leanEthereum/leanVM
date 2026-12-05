@@ -54,8 +54,7 @@ impl MerkleBuilder {
     ///
     /// A tree of `CUT_FROM` leaves or more is cut, so its blocks must hold whole leaf groups.
     pub fn new(num_leaves: usize, row_words: usize, leaf_words: usize) -> Self {
-        let cut = if num_leaves >= CUT_FROM { CUT } else { 0 };
-        Self::with_bytes(num_leaves, 8 * row_words, 8 * leaf_words, cut)
+        Self::with_bytes(num_leaves, 8 * row_words, 8 * leaf_words, cut_of(num_leaves))
     }
 
     fn with_bytes(num_leaves: usize, row_bytes: usize, leaf_bytes: usize, cut: usize) -> Self {
@@ -240,7 +239,7 @@ impl Nodes {
 }
 
 /// Which blocks arrived, and how many nodes of each unit above them are finished.
-struct Progress {
+pub(crate) struct Progress {
     /// One flag per block, sized by the first block to arrive.
     blocks: OnceLock<Box<[AtomicBool]>>,
     /// Per level, one counter per unit.
@@ -249,7 +248,7 @@ struct Progress {
 }
 
 impl Progress {
-    fn new(num_leaves: usize) -> Self {
+    pub(crate) fn new(num_leaves: usize) -> Self {
         let counters = |width: usize| (0..width.div_ceil(UNIT)).map(|_| AtomicUsize::new(0)).collect();
         Self {
             blocks: OnceLock::new(),
@@ -263,7 +262,7 @@ impl Progress {
     /// # Panics
     ///
     /// Panics unless the block is aligned, sized like every other, and new.
-    fn claim(&self, first: usize, n: usize) {
+    pub(crate) fn claim(&self, first: usize, n: usize) {
         assert!(
             n.is_power_of_two() && first.is_multiple_of(n),
             "an aligned power-of-two block"
@@ -287,11 +286,80 @@ impl Progress {
         self.units[level][u].fetch_add(n, Ordering::AcqRel) + n == unit
     }
 
-    fn all_claimed(&self) -> bool {
+    pub(crate) fn all_claimed(&self) -> bool {
         self.blocks
             .get()
             .is_some_and(|b| b.iter().all(|f| f.load(Ordering::Acquire)))
     }
+}
+
+/// A [`MerkleBuilder`], or with the `metal` feature and `LEANVM_GPU=1` its GPU twin (`gpu_merkle`), which builds the
+/// same tree.
+pub(crate) enum TreeBuilder {
+    Cpu(MerkleBuilder),
+    #[cfg(all(target_os = "macos", feature = "metal"))]
+    Gpu(crate::gpu_merkle::GpuTree),
+}
+
+impl TreeBuilder {
+    /// [`MerkleBuilder::new`], on the GPU when it is on and `in_place`: every row handed over is then the kept
+    /// codeword's own, which stays as it is until [`Self::finish`], so the GPU reads it there.
+    #[cfg_attr(not(all(target_os = "macos", feature = "metal")), allow(unused_variables))]
+    pub fn new(num_leaves: usize, row_words: usize, leaf_words: usize, in_place: bool) -> Self {
+        #[cfg(all(target_os = "macos", feature = "metal"))]
+        if in_place
+            && crate::gpu_merkle::enabled()
+            && let Some(tree) = Self::gpu(num_leaves, row_words, leaf_words)
+        {
+            return tree;
+        }
+        Self::Cpu(MerkleBuilder::new(num_leaves, row_words, leaf_words))
+    }
+
+    /// [`Self::new`] on the GPU, whatever `LEANVM_GPU` says, with [`MerkleBuilder`]'s leaf images and cut. `None`
+    /// without a Metal device.
+    #[cfg(all(target_os = "macos", feature = "metal"))]
+    fn gpu(num_leaves: usize, row_words: usize, leaf_words: usize) -> Option<Self> {
+        let (state, image_bytes) = leaf_image(8 * row_words, 8 * leaf_words);
+        let tree = crate::gpu_merkle::GpuTree::new(num_leaves, row_words, image_bytes / 8, &state, cut_of(num_leaves))?;
+        Some(Self::Gpu(tree))
+    }
+
+    pub fn absorb(&self, first_leaf: usize, rows: &[F64]) {
+        match self {
+            Self::Cpu(b) => b.absorb(first_leaf, rows),
+            #[cfg(all(target_os = "macos", feature = "metal"))]
+            Self::Gpu(t) => t.absorb(first_leaf, rows),
+        }
+    }
+
+    pub fn finish(self) -> CutTree {
+        match self {
+            Self::Cpu(b) => b.finish(),
+            #[cfg(all(target_os = "macos", feature = "metal"))]
+            Self::Gpu(t) => {
+                let (cut, num_leaves) = (t.cut(), t.num_leaves());
+                CutTree {
+                    nodes: t.finish(),
+                    cut,
+                    num_leaves,
+                }
+            }
+        }
+    }
+}
+
+/// The levels a tree of `num_leaves` leaves does not store: see [`CutTree`].
+fn cut_of(num_leaves: usize) -> usize {
+    if num_leaves >= CUT_FROM { CUT } else { 0 }
+}
+
+/// The sponge state once a leaf's whole blocks of leading zeros are absorbed, and the bytes of the image hashed from
+/// it: the leaf's other zeros, then its row.
+fn leaf_image(row_bytes: usize, leaf_bytes: usize) -> ([u64; STATE_LANES], usize) {
+    assert!(0 < row_bytes && row_bytes <= leaf_bytes, "a leaf holds its row");
+    let zero_blocks = (leaf_bytes - row_bytes) / RATE;
+    (zero_prefix_state(zero_blocks), leaf_bytes - zero_blocks * RATE)
 }
 
 /// Leaves a block hashes and climbs to the cut at a time, in a stack scratch that stays in L1.
@@ -402,10 +470,7 @@ enum LeafHasher {
 
 impl LeafHasher {
     fn new(row_bytes: usize, leaf_bytes: usize) -> Self {
-        assert!(0 < row_bytes && row_bytes <= leaf_bytes, "a leaf holds its row");
-        let zero_blocks = (leaf_bytes - row_bytes) / RATE;
-        let state = zero_prefix_state(zero_blocks);
-        let image = leaf_bytes - zero_blocks * RATE;
+        let (state, image) = leaf_image(row_bytes, leaf_bytes);
         if image == row_bytes {
             Self::Direct { row_bytes, state }
         } else {
@@ -679,5 +744,62 @@ mod tests {
         let builder = MerkleBuilder::new(16, 8, 8);
         builder.absorb(8, &data[..64]);
         builder.absorb(8, &data[..64]);
+    }
+}
+
+#[cfg(all(test, target_os = "macos", feature = "metal"))]
+mod gpu_tests {
+    use super::*;
+
+    /// The GPU tree equals [`MerkleBuilder`]'s, its blocks handed over out of order from several threads: for the
+    /// commits' leaf shapes, cut and uncut, rows read in place (blocks of a page or more) or copied (smaller blocks),
+    /// and more blocks than a command queue holds in flight (128). Without a Metal device there is nothing to test.
+    #[test]
+    fn gpu_tree_matches_cpu() {
+        for (log_n, row_words, leaf_words, log_block) in [
+            (14, 56, 64, 10),
+            (14, 56, 64, 7),
+            (16, 56, 64, 12),
+            (13, 32, 32, 9),
+            (12, 8, 64, 6),
+            (10, 32, 32, 4),
+        ] {
+            let n = 1usize << log_n;
+            let mut x = 0x9e37_79b9_7f4a_7c15u64;
+            let data: Vec<F64> = (0..n * row_words)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    F64(x)
+                })
+                .collect();
+            let cpu = MerkleBuilder::new(n, row_words, leaf_words);
+            cpu.absorb_all(cast_slice(&data));
+            let cpu = cpu.finish();
+            let Some(gpu) = TreeBuilder::gpu(n, row_words, leaf_words) else {
+                return;
+            };
+            let block = 1usize << log_block;
+            let blocks: Vec<usize> = (0..n / block).rev().collect();
+            std::thread::scope(|s| {
+                for chunk in blocks.chunks(blocks.len().div_ceil(4)) {
+                    let (gpu, data) = (&gpu, &data);
+                    s.spawn(move || {
+                        for &b in chunk {
+                            gpu.absorb(b * block, &data[b * block * row_words..][..block * row_words]);
+                        }
+                    });
+                }
+            });
+            let gpu = gpu.finish();
+            assert_eq!(gpu.cut, cpu.cut);
+            assert_eq!(gpu.nodes.len(), cpu.nodes.len(), "log_n={log_n}");
+            let first_diff = gpu.nodes.iter().zip(&cpu.nodes).position(|(a, b)| a != b);
+            assert_eq!(
+                first_diff, None,
+                "log_n={log_n} row_words={row_words} leaf_words={leaf_words}"
+            );
+        }
     }
 }

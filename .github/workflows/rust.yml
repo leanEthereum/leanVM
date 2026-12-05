@@ -196,11 +196,12 @@ jobs:
             target: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
             rustflags: -C target-cpu=neoverse-n2 -C target-feature=+aes,+sha3
-          # The Apple silicon arms.
+          # The Apple silicon arms, and the Metal Merkle tree (`experimental_pcs`'s `metal` feature).
           - name: apple-m1
             target: aarch64-apple-darwin
             runner: macos-latest
             rustflags: -C target-cpu=apple-m1
+            features: --features experimental_pcs/metal
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
@@ -213,7 +214,7 @@ jobs:
         with:
           key: ${{ matrix.name }}
       - name: Clippy
-        run: cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings
+        run: cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} ${{ matrix.features }} -- -D warnings
 
   doc:
     name: Rustdoc

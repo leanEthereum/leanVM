@@ -182,6 +182,7 @@ Procedures for agents, in `.agents/skills/`:
 | --- | ------ |
 | `BENCH_TRACING`, `BENCH_REPEAT`, `BENCH_COOLDOWN` | `--tracing`, `--repeat`, `--cooldown` for the benches |
 | `LEANVM_TIER` | the experimental prover's CPU tier (`experimental_dispatch::Tier`), which the CPU must run |
+| `LEANVM_GPU` | `1`: the experimental prover hashes the witness commitment's Merkle tree on the Apple GPU, when built with `experimental_pcs`'s `metal` feature (`cargo build --release -p leanvm-bench -p experimental_pcs --features experimental_pcs/metal`) |
 | `KECCAK_N_LOG`, `KECCAK_DEPTH` | keccak_gkr batch size, rounds between committed states |
 | `PCS_LOG_N`, `PCS_LOG_INV_RATE`, `PCS_POINT_CLAIMS`, `PCS_RING_CLAIMS` | PCS throughput bench: size, rate, claims |
 | `WHIR_NUM_VARS`, `WHIR_LOG_INV_RATE` | `print_whir_query_counts`'s shape |

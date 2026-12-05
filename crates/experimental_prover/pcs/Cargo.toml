@@ -14,6 +14,29 @@ fiat_shamir = { package = "fiat_shamir_prover", path = "../../fiat_shamir_prover
 tracing.workspace = true
 verifier.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3", optional = true, default-features = false, features = ["std", "NSError", "NSString"] }
+objc2-metal = { version = "0.3", optional = true, default-features = false, features = [
+    "std",
+    "block2",
+    "MTLAllocation",
+    "MTLBuffer",
+    "MTLCommandBuffer",
+    "MTLCommandEncoder",
+    "MTLCommandQueue",
+    "MTLComputeCommandEncoder",
+    "MTLComputePipeline",
+    "MTLDevice",
+    "MTLLibrary",
+    "MTLResource",
+    "MTLTypes",
+] }
+
+[features]
+# Hash the witness commitment's Merkle tree on the Apple GPU when `LEANVM_GPU=1` (macOS only).
+metal = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-metal"]
+
 [dev-dependencies]
 primitives = { package = "experimental_primitives", path = "../primitives", features = ["test-util"] }
 rand.workspace = true
