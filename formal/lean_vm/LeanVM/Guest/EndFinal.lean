@@ -200,16 +200,6 @@ theorem decode_binds_of (h : SoundHyps W) {input : PublicInput} {t : Execution g
   obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
   exact decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
 
-/-- **Soundness, the existential form**: a valid execution of the guest on `input` gives an IV
-and a statement of the input's digest of the guest's shape that a witness holds
-(`NodeRelation`). -/
-theorem guest_sound_of (h : SoundHyps W) (input : PublicInput) (t : Execution guestProgram)
-    (hv : ValidExecution guestProgram input t) :
-    ∃ iv s, statementDigest iv s = publicInputDigest input ∧ s.deferredClaim.HasBytecodeShape bytecode ∧
-      ∃ w, NodeRelation bytecode iv s w := by
-  obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
-  exact ⟨_, _, hd, hrel.hasBytecodeShape, _, hrel⟩
-
 /-! ## With B1's witnesses -/
 
 variable {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}

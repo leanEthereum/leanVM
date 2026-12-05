@@ -112,7 +112,7 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   generalize Guest.DecodeR.logGTR d
     ((fwList d L ff (siteRun T.oqFnOdd (sh * 5) 5)).toArray.getD 0 0) 128 = z at *
   simp only [Guest.Sites.oqSibMax] at *
-  bound_by [hq, hsr, hrow, hfr, hlg, hgd]
+  bound_with [hq, hsr, hrow, hfr, hlg, hgd]
   bound_ops
   unfold oddM
   simp only [length_fwList, length_siteRun] at *

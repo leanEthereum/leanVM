@@ -31,7 +31,7 @@
 //!   bit_i(packed[y])`, the MLE of the i-th bit-slice at the suffix point, is
 //!   supplied by the caller on both sides, which is where it was transmitted
 //!   and checked (the Keccak reduction sends them and checks them against its
-//!   last claim). This module therefore reads nothing off the stream and only has
+//!   last claim). This module therefore reads nothing from the proof and only has
 //!   to bind the slices to the commitment.
 //!
 //! ## Protocol (prover)

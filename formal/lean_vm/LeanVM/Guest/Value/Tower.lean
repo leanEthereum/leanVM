@@ -115,11 +115,6 @@ theorem pack64x2_eq {a b : E} (ha : IsInK a) (hb : IsInK b) :
   rw [ofK_eq_ofLimbs, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y, add_limbs, ofLimbs_inj]
   simp
 
-/-- `a + y·b` for `a`, `b` in `K`: the cell of the two limbs. -/
-theorem ofK_add_y_mul_ofK (a b : K) : ofK a + y * ofK b = E.ofLimbs a b := by
-  rw [pack64x2_eq (ofK_isInK a) (ofK_isInK b)]
-  simp
-
 /-! ## Splitting a word (`split_limbs`) -/
 
 /-- The derived limb `(x + c)·y⁻¹`, in limbs. -/

@@ -85,7 +85,7 @@ A scalar of $\E$ is $16$ bytes, its two limbs little-endian. A grinding nonce is
 
 \paragraph{Merkle openings.} The queries' paths in one tree are pruned: the opening is the leaves at the distinct positions, in increasing order, each its words of $\K$, $8$ bytes little-endian; then, level by level from the leaves, every sibling of a node on the paths that is not on the paths itself, left to right, $32$ bytes each. A leaf of the stack's commitment is sent without its $2^{\ell_0} - \nrows$ leading zeros (\S\ref{sec:pcs-opt}). The opening's bytes are not absorbed; the tree's root, sent at its commitment, is.
 
-\paragraph{Final queries.} At the opening's last level (Annex~\ref{annex:pcs}), the prover repeats the queries' first challenge, as one scalar, before their opening, and the verifier checks it.
+\paragraph{Final queries.} At the opening's last level (Annex~\ref{annex:pcs}), the prover repeats the queries' first challenge, as one scalar, before their opening, and the verifier checks it. A pruned opening lists no positions, so this is what absorbs the last challenge into the transcript, as the soundness proof requires.
 
 \subsection{The unrolled protocol}\label{sec:e2e-unrolled}
 

@@ -80,12 +80,10 @@ theorem lvTs_osLvKOf (TA TS : Reader → Tree → Prop) (TB : ℕ → Reader →
     simp only [osLvKOf, lvTs, lvK, List.map_map, List.map_append, List.map_cons, List.map_nil, Function.comp_def]
     rw [lvTs_osLvKOf TA TS TB rd σ σ' c (l + 1) rest]
 
-theorem filterMap_callSF_length (σ σ' : Val) : ∀ l : List Stmt,
-    (l.filterMap (Stmt.callSF σ')).length = (l.filterMap (Stmt.callSF σ)).length
-  | [] => rfl
-  | s :: l => by
-    have ih := filterMap_callSF_length σ σ' l
-    cases s <;> simp [List.filterMap_cons, Stmt.callSF, Main.Stmt.callS, ih]
+theorem filterMap_callSF_length (σ σ' : Val) (l : List Stmt) :
+    (l.filterMap (Stmt.callSF σ')).length = (l.filterMap (Stmt.callSF σ)).length := by
+  have h : ∀ s : Stmt, (Stmt.callSF σ' s).isSome = (Stmt.callSF σ s).isSome := fun s ↦ by cases s <;> rfl
+  simp only [List.length_filterMap_eq_countP, h]
 
 /-- **A dispatch on the rate's selector `g^ri`** enters the rate's row's callee. -/
 theorem selName_rate {σ : Val} {m ri : ℕ} (hri : ri < 4)
@@ -252,15 +250,15 @@ def NamesOk (m : ℕ) : Prop :=
   ∀ f ∈ osPosNames m ++ osResNames m ++ osSlowNames m,
     f ∉ osKindTable.map (·.1) ∧ f ∉ lqTable.map (·.1)
 
-/-- `f` is not among `l`, by raw comparisons. -/
-def notInB (l : List FnId) (f : FnId) : Bool := !l.any (Nat.beq f)
+/-- `f` is not among `l`, by raw comparisons and the list's recursor (`B2C.anyR`). -/
+noncomputable def notInB (l : List FnId) (f : FnId) : Bool := !B2C.anyR (Nat.beq f) l
 
 theorem notIn_of {l : List FnId} {f : FnId} (h : notInB l f = true) : f ∉ l := fun hf ↦ by
-  simp only [notInB, Bool.not_eq_true', List.any_eq_false] at h
+  simp only [notInB, B2C.anyR_eq, Bool.not_eq_true', List.any_eq_false] at h
   exact h f hf (Nat.beq_refl f)
 
 /-- `NamesOk` by raw comparisons, for the kernel (`namesOk_of`). -/
-def namesOkB (m : ℕ) : Bool :=
+noncomputable def namesOkB (m : ℕ) : Bool :=
   (osResNames m).all (notInB (osPosNames m)) &&
     (osSlowNames m).all (fun f ↦ notInB (osPosNames m) f && notInB (osResNames m) f) &&
     (osPosNames m ++ osResNames m ++ osSlowNames m).all fun f ↦
@@ -271,15 +269,28 @@ theorem namesOk_of {m : ℕ} (h : namesOkB m = true) : NamesOk m := by
   exact ⟨fun f hf ↦ notIn_of (h.1.1 f hf), fun f hf ↦ ⟨notIn_of (h.1.2 f hf).1, notIn_of (h.1.2 f hf).2⟩,
     fun f hf ↦ ⟨notIn_of (h.2 f hf).1, notIn_of (h.2 f hf).2⟩⟩
 
-theorem namesOk_all : ∀ m < osArms, NamesOk m := fun m hm ↦ namesOk_of (by
-  have h : (List.range osArms).all namesOkB = true := by decide +kernel
-  exact List.all_eq_true.mp h m (List.mem_range.mpr hm))
+/-- `assert_small_g_power` is none of arm `m`'s `level_positions`, `level_residual` and `level_residual_slow`
+specializations, by raw comparisons. -/
+private noncomputable def asgFreeB (m : ℕ) : Bool :=
+  notInB (osPosNames m) fn_idx% «assert_small_g_power» && notInB (osResNames m) fn_idx% «assert_small_g_power» &&
+    notInB (osSlowNames m) fn_idx% «assert_small_g_power»
+
+/-- Both checks of every arm, decided together: they read the same names. -/
+private theorem arms_namesB : (List.range osArms).all (fun m ↦ namesOkB m && asgFreeB m) = true := by
+  decide +kernel
+
+private theorem arm_namesB {m : ℕ} (hm : m < osArms) : namesOkB m = true ∧ asgFreeB m = true :=
+  Bool.and_eq_true_iff.mp (List.all_eq_true.mp arms_namesB m (List.mem_range.mpr hm))
+
+theorem namesOk_all : ∀ m < osArms, NamesOk m := fun _ hm ↦ namesOk_of (arm_namesB hm).1
 
 /-- **`assert_small_g_power` is no `level_positions`, `level_residual` or `level_residual_slow` specialization**, by
 the kernel over each arm's names. -/
 theorem asg_free : ∀ m < osArms, fn_idx% «assert_small_g_power» ∉ osPosNames m ∧
-    fn_idx% «assert_small_g_power» ∉ osResNames m ∧ fn_idx% «assert_small_g_power» ∉ osSlowNames m := by
-  decide +kernel
+    fn_idx% «assert_small_g_power» ∉ osResNames m ∧ fn_idx% «assert_small_g_power» ∉ osSlowNames m := fun _ hm ↦ by
+  have h := (arm_namesB hm).2
+  simp only [asgFreeB, Bool.and_eq_true] at h
+  exact ⟨notIn_of h.1.1, notIn_of h.1.2, notIn_of h.2⟩
 
 /-- A named callee or a `level_queries` specialization is no `level_positions`, `level_residual` or
 `level_residual_slow` one. -/

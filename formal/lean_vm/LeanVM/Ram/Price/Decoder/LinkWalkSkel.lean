@@ -156,11 +156,6 @@ theorem skBodyFullL_price_le {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
   link_norm
   omega
 
-/-- The commitments' heights, at every stack and rate: at most `28`. -/
-theorem heights_check : ((List.range 15).all fun m ↦ (List.range 4).all fun r ↦
-    (bodyShapes (m + 16) (r + 1)).all fun s ↦ decide (s.1 ≤ 28)) = true := by
-  decide +kernel
-
 /-- What the walk reads of an operation: a commitment's height at most `28` and its row at most
 `64`; an opening's commitment at most the `64`th. -/
 def OpFit : Op → Prop
@@ -184,16 +179,7 @@ theorem opFit_skBodyL {lay : LayoutLite} {ρ : ℕ} (h : LayOK lay ρ) :
     rw [commitShapes_skBodyL] at hs
     obtain ⟨-, hok, -⟩ := shapeOK_of_admissible ⟨h.adm.1, h.adm.2.1⟩ ⟨h.adm.2.2.1, h.adm.2.2.2⟩
     have hw := (shapesOK_spec 0 _ hok).2 _ hs
-    have hc := heights_check
-    simp only [List.all_eq_true, List.mem_range, decide_eq_true_eq] at hc
-    have hh := hc (lay.stackLog - 16) (by have := h.adm.1; have := h.adm.2.1
-                                          unfold Whir.minLogStack Whir.maxLogStack at *; omega)
-      (ρ - 1) (by have := h.adm.2.2; omega) _ (by
-        have e1 : lay.stackLog - 16 + 16 = lay.stackLog := by
-          have := h.adm.1; unfold Whir.minLogStack at this; omega
-        have e2 : ρ - 1 + 1 = ρ := by have := h.adm.2.2.1; omega
-        rw [e1, e2]
-        exact hs)
+    have hh := bodyShapes_height_le ⟨h.adm.1, h.adm.2.1⟩ ⟨h.adm.2.2.1, h.adm.2.2.2⟩ _ hs
     refine ⟨hh, ?_⟩
     rcases commit_row_skBodyL hop with rfl | rfl
     · exact h.lanes

@@ -187,7 +187,8 @@ impl<'a> Transcript<'a> {
     }
 
     /// The leaves at `queries` in a tree of `block_length` leaves, authenticated against `root`: each leaf is
-    /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths.
+    /// `leaf_words - row_words` zeros, then the row the proof carries. A replay hashes too, to record the paths. Every
+    /// query is below `block_length`, as sampling makes it: a larger one would open the leaf at its residue.
     pub fn merkle(
         &mut self,
         root: Digest,

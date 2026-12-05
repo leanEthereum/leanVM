@@ -24,7 +24,7 @@ pub use isa::{DerefMode, Op, OutCells, Stats};
 pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Srow, Trace, Xrow};
 
-/// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) on the stream, from which the
+/// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) in the proof, from which the
 /// verifier rebuilds the layout ([`layout::table_logs`]). The statement, the program and the public input, is not
 /// announced: it seeds the transcript.
 fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {

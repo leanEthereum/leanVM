@@ -47,22 +47,36 @@ theorem completeAtEP_of_noWit {fs : FnId → ℕ} {cert : FnId → V → ℕ} {�
     obtain ⟨t, ht, -⟩ := (hr rd hl hm).relAtInT
     exact ⟨t, ht, pops_nil_of_noWitness hg ht.2.1 ht.1 rd⟩⟩
 
+/-- Function `j`, named `g`, has neither a witness hint nor a callee, by the recursors (`noWitLR`, `calleeOkLR`). -/
+private noncomputable def leafNoWitB (j : ℕ) (g : FnId) : Bool :=
+  match coreProgram[j]? with
+  | none => false
+  | some fn => Nat.beq fn.id g && noWitLR fn.body && calleeOkLR (fun _ ↦ false) fn.body && (Data.calleesJ j).isEmpty
+
+private theorem noWitG_of_leafB {j : ℕ} {g : FnId} (h : leafNoWitB j g = true) : NoWitG g := by
+  unfold leafNoWitB at h
+  rcases hj : coreProgram[j]? with _ | fn
+  · rw [hj] at h; cases h
+  rw [hj] at h
+  simp only [Bool.and_eq_true, Nat.beq_eq, noWitLR_eq, calleeOkLR_eq, List.all_eq_true, List.isEmpty_iff] at h
+  obtain ⟨⟨⟨rfl, hw⟩, hc⟩, hk⟩ := h
+  refine ⟨1, j, by rw [hj]; rfl, ?_⟩
+  rw [noWitJ, hj]
+  simp only [hw, hk, Bool.true_and, List.all_nil, Bool.and_true, List.all_eq_true]
+  exact fun g' hg' ↦ absurd (hc g' hg') Bool.false_ne_true
+
 /-- **`verify_merkle_cap` has no witness hint**, at every deployed depth. -/
 theorem mc_noWit : ∀ p ∈ merkleCapNames, NoWitG p.1 := by
-  have h : ∀ j : ℕ, ∀ g : FnId, ((coreProgram[j]?).map Fn.id == some g && noWitJ 1 j) = true → NoWitG g :=
-    fun j g hj ↦ by
-      simp only [Bool.and_eq_true, beq_iff_eq] at hj
-      exact ⟨1, j, hj.1, hj.2⟩
   intro p hp
   simp only [merkleCapNames, List.mem_cons, List.not_mem_nil, or_false] at hp
   rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact h (idx% «verify_merkle_cap__L2») _ (by decide +kernel)
-  · exact h (idx% «verify_merkle_cap__L3») _ (by decide +kernel)
-  · exact h (idx% «verify_merkle_cap__L4») _ (by decide +kernel)
-  · exact h (idx% «verify_merkle_cap__L5») _ (by decide +kernel)
-  · exact h (idx% «verify_merkle_cap__L6») _ (by decide +kernel)
-  · exact h (idx% «verify_merkle_cap__L7») _ (by decide +kernel)
-  · exact h (idx% «verify_merkle_cap__L8») _ (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L2») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L3») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L4») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L5») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L6») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L7») (by decide +kernel)
+  · exact noWitG_of_leafB (j := idx% «verify_merkle_cap__L8») (by decide +kernel)
 
 theorem mc_noWit_of_kind {cd : ℕ} (hK : osKindOf (merkleCapName cd) = some (.cap cd)) :
     NoWitG (merkleCapName cd) := by
