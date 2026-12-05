@@ -21,7 +21,8 @@ pub(crate) type RowSink<'a> = dyn Fn(usize, &[F64]) + Sync + 'a;
 /// What [`AdditiveNttF64::encode_lane_major`](super::AdditiveNttF64::encode_lane_major) is asked to keep of its codeword.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Keep {
-    /// All of it: the deep pass is written back.
+    /// All of it: the deep pass is written back. Every block `on_rows` gets is then rows of the returned codeword,
+    /// which nothing writes again, so a GPU tree reads them in place (`merkle::TreeBuilder`).
     Whole,
     /// The buffer as the gathered passes leave it.
     /// [`AdditiveNttF64::rows`] runs the deep pass again on a row read.
