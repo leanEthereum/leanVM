@@ -105,7 +105,7 @@ theorem stopped_some_mem {α : Type} (x : OracleComp SrcSpec α) :
       intro known cache r hr
       rw [HiddenOutside.stopped_pure, support_pure, Set.mem_singleton_iff, Option.some.injEq] at hr
       subst hr
-      exact Set.mem_singleton _
+      exact (mem_support_pure_iff _ _).mpr rfl
   | query_bind input next ih =>
       intro known cache r hr
       rw [HiddenDebt.stopped_query_bind] at hr
@@ -130,7 +130,7 @@ theorem Sim.stopped {α β : Type} {G : α → Prop} {R : α → β → Prop} {x
       intro known cache a' cacheF ha hg
       rw [HiddenOutside.stopped_pure, support_pure, Set.mem_singleton_iff, Option.some.injEq, Prod.mk.injEq] at ha
       obtain ⟨rfl, rfl⟩ := ha
-      exact ⟨b, h hg, by rw [HiddenOutside.stopped_pure]; exact Set.mem_singleton _⟩
+      exact ⟨b, h hg, by rw [HiddenOutside.stopped_pure]; exact (mem_support_pure_iff _ _).mpr rfl⟩
   | query input left right _ ih =>
       intro known cache a cacheF ha hg
       rw [HiddenDebt.stopped_query_bind] at ha ⊢

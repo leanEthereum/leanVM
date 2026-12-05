@@ -778,14 +778,16 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_o
   simp only [List.nil_append] at hresult
   cases hdecode : TargetSum.decodeDigest encoded.1 with
   | none =>
-      simp only [hdecode, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [hdecode, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       exact ⟨hcovered.setCache encoded.2,
         by simp [GlobalCausalTraceRevealsCovered]⟩
   | some encoding =>
       rw [hdecode, simulateQ_bind, WriterT.run_bind',
         simulate_eagerTrace_revealGlobalSignature] at hresult
-      simp only [pure_bind, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [pure_bind, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       let initialSignature := Concrete.CacheReplay.signWithEncoding
         keyView.cache keyView.secretKey request.leafIndex randomness encoding

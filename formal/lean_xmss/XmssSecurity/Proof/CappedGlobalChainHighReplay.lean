@@ -3057,13 +3057,15 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends
         request.message randomness) state.cache encoded hencoded
   cases hdecode : TargetSum.decodeDigest encoded.1 with
   | none =>
-      simp only [hdecode, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [hdecode, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       exact ⟨hcacheLe, rfl⟩
   | some encoding =>
       rw [hdecode, simulateQ_bind, WriterT.run_bind',
         simulate_eagerTrace_revealGlobalSignature] at hresult
-      simp only [pure_bind, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [pure_bind, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       simp only [Prod.map, id_eq]
       constructor
@@ -3557,13 +3559,15 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays
   simp only [List.nil_append] at hresult
   cases hdecode : TargetSum.decodeDigest encoded.1 with
   | none =>
-      simp only [hdecode, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [hdecode, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       exact ReplaysCausalReveals.nil state.revealed
   | some encoding =>
       rw [hdecode, simulateQ_bind, WriterT.run_bind',
         simulate_eagerTrace_revealGlobalSignature] at hresult
-      simp only [pure_bind, simulateQ_pure, WriterT.run_pure] at hresult
+      simp only [pure_bind, simulateQ_pure, WriterT.run_pure, map_pure,
+        mem_support_pure_iff] at hresult
       subst result
       simpa using globalSignatureFullRevealResult_replays table request encoding
         (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
