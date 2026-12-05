@@ -544,7 +544,7 @@ theorem globalFirstLaneSigningAttempt_support_decompose
       simp only [hdecode] at htail
       rw [simulateQ_bind, WriterT.run_bind', mem_support_bind_iff] at htail
       obtain ⟨revealedHead, hrevealed, hpure⟩ := htail
-      simp only at hpure
+      simp only [simulateQ_pure, WriterT.run_pure, map_pure, mem_support_pure_iff] at hpure
       subst tailResult
       have hrevealedResult := globalFirstLaneSignatureReveal_result_eq table
         request encoding
