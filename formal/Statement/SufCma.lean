@@ -1,6 +1,7 @@
 module
 
 public import Statement.RandomPermutation
+public import Statement.HashSignatures
 
 /-!
 # The SUF-CMA game
@@ -10,6 +11,7 @@ scheme over `π`, the forgery game, and `securityBits` bits of security (`Strong
 adversary's own calls of `π` and `π⁻¹` bound its winning probability; the honest parties' hashing
 is not charged to it. The game has one key and 32-byte messages.
 leanXMSS and leanSPHINCS are stated with it.
+Both sample the key's seed with `HashSig.sampleMasterSeed`.
 -/
 
 @[expose] public section
@@ -92,5 +94,14 @@ def StronglyUnforgeable
 end SufCma
 
 end Common
+
+namespace HashSig
+
+/-- The key's seed `S_0`, uniform over its 256 bits: the seed both schemes' games sample. -/
+noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
+  letI := SampleableType.ofFintype MasterSeed
+  $ᵗ MasterSeed
+
+end HashSig
 
 end

@@ -1,12 +1,13 @@
 module
 
 public import Common.Codec
-public import Statement.LeanXmss
+public import Statement.LeanXmssScheme
 
 /-!
 # leanXMSS's byte codecs
 
-The decoders of `Statement/LeanXmss.lean` and `Statement/HashSignatures.lean` invert the encoders:
+The decoders of `Statement/LeanXmssScheme.lean` and `Statement/HashSignatures.lean` invert the
+encoders:
 
 * decoding an encoded public key or signature gives it back;
 * a decoder that succeeds was given the encoding of what it returns;

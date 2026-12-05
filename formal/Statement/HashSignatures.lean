@@ -1,7 +1,8 @@
 module
 
-public import Statement.SufCma
 public import Statement.Fast.Keccak
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+public import Mathlib.Data.Fintype.Basic
 
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
@@ -19,8 +20,6 @@ What both schemes use:
 -/
 
 @[expose] public section
-
-open OracleComp OracleSpec ENNReal
 
 namespace HashSig
 
@@ -100,10 +99,6 @@ def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word 
 (leanXMSS's public parameter `P`), the address each scheme's own. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
   littleEndianBytes 16 hashPrefix ++ address ++ payload
-
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
-  $ᵗ MasterSeed
 
 namespace OverPermutation
 

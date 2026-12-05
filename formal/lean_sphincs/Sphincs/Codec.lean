@@ -1,12 +1,12 @@
 module
 
 public import Common.Codec
-public import Statement.LeanSphincs
+public import Statement.LeanSphincsScheme
 
 /-!
 # leanSPHINCS's byte codecs
 
-The decoders of `Statement/LeanSphincs.lean` invert the encoders:
+The decoders of `Statement/LeanSphincsScheme.lean` invert the encoders:
 
 * decoding an encoded public key or signature gives it back;
 * a decoder that succeeds was given the encoding of what it returns;

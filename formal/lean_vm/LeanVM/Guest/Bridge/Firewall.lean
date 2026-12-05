@@ -17,7 +17,8 @@ open Lean Elab Command in
     `LeanVM.Guest.Bridge.RefHonest, `LeanVM.Guest.Bridge.TrackHonest, `LeanVM.Guest.Mode,
     `LeanVM.Guest.B1, `LeanVM.Protocol, `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic,
     `LeanVM.Guest.Bytecode, `LeanVM.Prover, `LeanXmss, `Sphincs, `LeanDa, `Common, `Statement.LeanVm,
-    `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs, `Statement.LeanDa,
+    `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs,
+    `Statement.LeanXmssScheme, `Statement.LeanSphincsScheme, `Statement.LeanDa,
     `Statement.CostMachine, `Statement.Theorems, `Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (·.isPrefixOf m) ||
