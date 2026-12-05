@@ -54,16 +54,43 @@ def filesForModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
   let schemes ← inputs.mapM fun (scheme, text) => ingestScheme arch env names scheme text
   emit arch env schemes
 
+/-- The file at `rel` in the package of the module being elaborated: the package directory is the
+nearest directory above the module's source file that holds a Lake configuration, so that the read
+does not depend on the working directory. -/
+def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
+  let file : System.FilePath := (← read).fileName
+  let parts := file.components
+  for k in (List.range parts.length).reverse do
+    if k == 0 && file.isAbsolute then break
+    let dir : System.FilePath := if k == 0 then "." else System.mkFilePath (parts.take k)
+    if (← (dir / "lakefile.toml").pathExists) || (← (dir / "lakefile.lean").pathExists) then
+      return dir / rel
+  throwError "no Lake package above {file}"
+
 /-- The assembly is a Lake-tracked input of every reader module. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (target ns path : String) : CommandElabM Unit := do
   let arch := { base with ns, labels := true }
-  let assembly ← IO.FS.readFile s!"rustc/asm/signatures-{target}.s"
+  let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/signatures-{target}.s")
   let inputs := #[("xmss", assembly), ("sphincs", assembly)]
   let files ← filesForModule arch (← getEnv) {} inputs path
   let some (_, source) := files.find? (fun file => file.1 == path)
     | throwError "assembly no longer produces module {path}; run rustc/ingest/wrappers.sh"
   elaborateSource path source
+
+/-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
+def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
+    (base : Arch I C) (stem target ns dir fnSym short : String) : CommandElabM Unit := do
+  let arch := { base with ns, labels := true }
+  let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.s")
+  let fns ← IO.ofExcept (functions (assembly.splitOn "\n").toArray)
+  let some rawFn := fns.find? (fun f => f.name == fnSym)
+    | throwError "{stem}-{target}.s: missing function {fnSym}"
+  let names : Std.HashMap String String := ({} : Std.HashMap String String).insert fnSym short
+  let fn ← ingestFunction arch (← getEnv) names rawFn
+  let (files, _) := fnModules arch dir fn
+  for (p, src) in files do
+    elaborateSource p src
 
 end
 

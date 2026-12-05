@@ -8,6 +8,8 @@
 #   At the sdist's root, it applies to the build that pip runs there.
 # - crates/experimental_tiers' manifests, whose [lib] sections maturin drops: their sources lie
 #   outside them.
+# - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s}: bindings/proved_sphincs/build.rs
+#   assembles and verifies the proved Linux leanSPHINCS assembly from these files.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -31,5 +33,12 @@ cp "$repo_dir/bindings/.cargo/config.toml" "$work/$name/.cargo/"
 for file in $(cd "$repo_dir" && find crates/experimental_tiers -name Cargo.toml); do
     cp "$repo_dir/$file" "$work/$name/$file"
 done
+mkdir -p "$work/$name/formal/lean_sig_asm/rustc/asm"
+cp "$repo_dir/formal/lean_sig_asm/rustc/SHA256SUMS" "$work/$name/formal/lean_sig_asm/rustc/"
+cp "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-x86_64.s" \
+   "$repo_dir/formal/lean_sig_asm/rustc/asm/signatures-aarch64.s" \
+   "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-x86_64.s" \
+   "$repo_dir/formal/lean_sig_asm/rustc/asm/wrapper-aarch64.s" \
+   "$work/$name/formal/lean_sig_asm/rustc/asm/"
 tar -czf "$sdist" -C "$work" "$name"
 echo "completed $sdist"

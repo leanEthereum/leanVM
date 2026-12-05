@@ -10,10 +10,10 @@ The elaboration commands in `RustcIngest.Arm` and `RustcIngest.X64` parse commit
 and elaborate these generated declarations while the native proofs build. The architecture adapters
 are separate because Kraken's AArch64 and x86-64 declare the same root names.
 
-For each scheme, the core functions are those reachable from its entry (`<scheme>_verify`, or
-`leanvm_verify` for `vm`) by calls, jumps and references to other functions, without entering the two
-panic entries of `core` (`isPanic`). Each has a Lean name: the signature verifiers' functions by
-`shortName`, the others by `rustc/ingest/vm-names.txt` (a line `<symbol> <Name>` each). A
+For each scheme, the core functions are those reachable from its entry (`<scheme>_verify`) by
+calls, jumps and references to other functions, without entering the two panic entries of `core`
+(`isPanic`). Each has a Lean name: the one the caller's table of names gives it, else its
+`shortName`. A
 function of rustc's assembly starts at `name:` followed by `.Lfunc_begin<n>:` and ends at
 `.Lfunc_end<n>:`. Its text keeps instructions and labels, and the directives inside it the
 architecture keeps (`Arch.bodyDirective`: x86-64's loop alignment); its local labels are renamed after
@@ -125,6 +125,16 @@ def functions (ls : Array String) : Except String (Array AsmFn) := do
         let mut j := i + 2
         while j < ls.size && trimStr ls[j]! != endLabel do j := j + 1
         if j == ls.size then throw s!"{name}: no {endLabel}"
+        fns := fns.push { name, index := n.toNat!, lines := ls.extract i j }
+        i := j
+      else i := i + 1
+    | some name, none =>
+      if trimStr ls[i+1]! == ".cfi_startproc" then
+        let mut j := i + 2
+        while j < ls.size && !(trimStr ls[j]!).startsWith ".Lfunc_end" do j := j + 1
+        if j == ls.size then throw s!"{name}: no .Lfunc_end"
+        let endLabel := (labelOf? ls[j]!).getD ""
+        let n := (endLabel.drop ".Lfunc_end".length).toString
         fns := fns.push { name, index := n.toNat!, lines := ls.extract i j }
         i := j
       else i := i + 1
@@ -346,9 +356,8 @@ def shortName (sym : String) : Option String :=
   else if sym.endsWith "14LayerSignature4read" then some "LayerRead"
   else none
 
-/-- A scheme's entry: `leanvm_verify` for `vm`, else `<scheme>_verify`. -/
-def entryOf (scheme : String) : String :=
-  if scheme == "vm" then "leanvm_verify" else s!"{scheme}_verify"
+/-- A scheme's entry: `<scheme>_verify`. -/
+def entryOf (scheme : String) : String := s!"{scheme}_verify"
 
 /-- `Xmss` for `xmss`. -/
 def capitalize (s : String) : String :=
@@ -839,21 +848,9 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
   let mods := schemes.toList.flatMap fun s =>
     [s!"{arch.ns}.Code.{capitalize s.name}.Offsets"] ++
       (if arch.labels then [s!"{arch.ns}.Code.{capitalize s.name}.Labels"] else [])
-  let what := if schemes.all (·.name == "vm") then "the leanVM verifier" else "the signature verifiers"
-  let doc := s!"# rustc's code for {what}, ingested\n\nThe programs, their blocks' indices and their labels' indices, derived during elaboration."
+  let doc := s!"# rustc's code for the signature verifiers, ingested\n\nThe programs, their blocks' indices and their labels' indices, derived during elaboration."
   files := files.push (modPath s!"{arch.ns}.Code", header doc mods)
   return files
-
-/-- The table of Lean names: a line `<symbol> <Name>` each. -/
-def readNames (path : String) : IO (Std.HashMap String String) := do
-  let mut m := {}
-  for line in (← IO.FS.readFile path).splitOn "\n" do
-    match (trimStr line).splitOn " " with
-    | [""] => pure ()
-    | [sym, name] => m := m.insert sym name
-    | _ => throw <| IO.userError s!"{path}: bad line {line}"
-  return m
-
 
 end
 

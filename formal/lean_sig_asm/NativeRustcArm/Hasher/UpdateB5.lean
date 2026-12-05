@@ -66,7 +66,6 @@ theorem holds_turn {m0 : MachineData} {c : Nat} {Hc : List UInt8} (hle : c ≤ n
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **Counting the copied bytes**: to `.LUpdate_1` after the turn, or to the absorption. -/
 theorem b5_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : UpdatePre m0) {c : Nat}
     {Hc : List UInt8} (hcp : Copied m0 m1 c Hc m) :

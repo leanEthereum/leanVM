@@ -55,7 +55,6 @@ theorem inRange_zero {a p : BitVec 64} : ¬InRange a 0 p := Nat.not_lt_zero _
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **Copying into the buffer.** -/
 theorem copy_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)

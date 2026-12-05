@@ -66,7 +66,6 @@ theorem toBitVec_eq_ofNat (x : BitVec 64) : x = BitVec.ofNat 64 x.toNat := by
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **`Hasher::update` meets its contract.** -/
 theorem update_spec (hp : Placed code k)
     (hmemcpy : Spec (Labels.label NativeRustcX64.Common.Memcpy.entryLabel) MemcpyPre MemcpyPost)

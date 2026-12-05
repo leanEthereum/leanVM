@@ -53,7 +53,6 @@ theorem frm_sub {m0 : MachineData} (g : Geo m0) :
 
 variable [Host] {k : Nat}
 
-set_option linter.unusedSimpArgs false in
 /-- **Absorbing a full buffer.** -/
 theorem absorb_spec (hp : Placed code k)
     (hkf : Spec (Labels.label NativeRustcX64.Common.KeccakF.entryLabel) KeccakFPre KeccakFPost)

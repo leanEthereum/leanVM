@@ -50,7 +50,6 @@ theorem load_ret {env : Env} {m0 m : MachineData} {i : Nat} (hstk : StackOk m0 k
 
 variable [Host]
 
-set_option linter.unusedSimpArgs false in
 /-- **The epilogue.** -/
 theorem epilogue_step {k : Nat} (hp : Placed Common.KeccakF.code k) {m0 : MachineData}
     (hpre : KeccakFPre m0) {m : MachineData} (hA : At m0 24 m) :
