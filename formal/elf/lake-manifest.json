@@ -1,0 +1,15 @@
+{"version": "1.3.0",
+ "packagesDir": ".lake/packages",
+ "packages":
+ [{"url": "https://github.com/kevaundray/kraken",
+   "type": "git",
+   "subDir": null,
+   "scope": "",
+   "rev": "6930e39c710ac5e5307612e985f97520858023ab",
+   "name": "Kraken",
+   "manifestFile": "lake-manifest.json",
+   "inputRev": "6930e39c710ac5e5307612e985f97520858023ab",
+   "inherited": false,
+   "configFile": "lakefile.toml"}],
+ "name": "elf",
+ "lakeDir": ".lake"}

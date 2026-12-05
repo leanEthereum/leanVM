@@ -5,7 +5,7 @@
 
 Fails, listing each hit as `file:line: text`, on any of these outside comments:
 
-* `sorry`, `sorryAx`, `admit`, `admitGoal`, `native_decide`, `decide +native` (`+native`), `unsafe`,
+* `sorry`, `sorryAx`, `admit`, `admitGoal`, `native_decide`, `bv_decide`, `decide +native` (`+native`), `unsafe`,
   `implemented_by`, `@[extern]` and `#exit`;
 * the keyword `axiom` anywhere, so an `axiom` declaration whatever comes before it (`private axiom`,
   `meta axiom`, `@[simp] axiom`, `open Nat in axiom`, ...);
@@ -31,9 +31,9 @@ import re
 import subprocess
 import sys
 
-WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
+WORDS = ("sorry|sorryAx|admit|admitGoal|native_decide|bv_decide|unsafe|implemented_by|skipKernelTC|addDeclCore|"
          "addDeclWithoutChecking|doCheck|ofReduceBool|trustCompiler|addConstAsync|commitConst|"
-         "Environment\\.add|setEnv|axiomDecl")
+         "Environment\\.add|setEnv|axiomDecl|run_cmd|addDecl|addAndCompile|modifyEnv|setBool|setOption|withOptions")
 PATTERN = re.compile(
     r"\b(?:" + WORDS + r")\b"
     r"|#exit\b"
@@ -46,9 +46,28 @@ PATTERN = re.compile(
 # any of them needs no scan.
 QUICK = re.compile(r"(?:" + WORDS + r"|#exit|\+native|extern|axiom|private)")
 
-# The benign uses, by file (its path's end) and word: `copyDecl` sets compiler attributes on a
-# declaration `addDecl` added.
-ALLOWED = {("LeanVM/Prover/Fast/Copy.lean", "setEnv")}
+# The benign uses, by file (its path's end) and word: meta tactics/elaborators that add checked
+# declarations or tweak non-kernel options. Any other file touching the Lean environment at meta
+# level fails the scan.
+ALLOWED = {
+    ("Elf/Arm/Sym/Tactic.lean", "addDecl"),
+    ("Elf/X64/Sym/Tactic.lean", "addDecl"),
+    ("FORS/Axioms.lean", "run_cmd"),
+    ("LeanVM/Guest/KernelCopy.lean", "addDecl"),
+    ("LeanVM/Guest/KernelLit.lean", "addDecl"),
+    ("LeanVM/Guest/KernelRfl.lean", "withOptions"),
+    ("LeanVM/Guest/OffsetOf.lean", "addDecl"),
+    ("LeanVM/Guest/VcTactic.lean", "withOptions"),
+    ("LeanVM/Prover/Fast/Copy.lean", "addDecl"),
+    ("LeanVM/Prover/Fast/Copy.lean", "setEnv"),
+    ("LeanVM/Ram/Compiler.lean", "addDecl"),
+    ("LeanVM/Ram/Compiler.lean", "modifyEnv"),
+    ("LeanVM/Ram/Compiler/Basic.lean", "addDecl"),
+    ("LeanVM/Ram/Compiler/Basic.lean", "modifyEnv"),
+    ("LeanVM/Ram/Compiler/Price.lean", "addDecl"),
+    ("LeanVM/Ram/Compiler/Translate.lean", "addDecl"),
+    ("LeanVM/Ram/Compiler/Translate.lean", "modifyEnv"),
+}
 
 RAW = re.compile(r'r(#*)"')
 
@@ -73,6 +92,11 @@ def strip_comments(text: str) -> str:
             else:
                 out.append("\n" if c == "\n" else " ")
                 i += 1
+        elif text.startswith("//", i):
+            # Lean parses `//` (subtype token) as a single symbol, so `{x // -1 < x}` / `{x //-1 < x}`
+            # does NOT open a `/-` block comment.
+            out.append("//")
+            i += 2
         elif text.startswith("/-", i):
             depth = 1
             out.append("  ")
@@ -81,6 +105,11 @@ def strip_comments(text: str) -> str:
             j = text.find("\n", i)
             j = n if j < 0 else j
             out.append(" " * (j - i))
+            i = j
+        elif c == "«":
+            j = text.find("»", i + 1)
+            j = n if j < 0 else j + 1
+            out.append(text[i:j])
             i = j
         elif c == "r" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] in "_'!?.")) \
                 and RAW.match(text, i):
