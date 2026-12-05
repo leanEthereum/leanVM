@@ -5,6 +5,8 @@ Axiom guards. The `#print axioms` below pin the main theorem; the last command c
 declaration of every `FORS` module (`FORS.lean` imports all of them) and fails if one depends on an
 axiom other than `propext`, `Classical.choice` and `Quot.sound`, such as the one an unfinished proof
 or a compiled decision procedure adds.
+This file stays outside the module system: a `module` would not load the private declarations
+of the modules it imports, and the last command would skip them.
 -/
 
 /-- info: 'FORS.h26_layered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
