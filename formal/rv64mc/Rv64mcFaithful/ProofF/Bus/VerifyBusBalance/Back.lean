@@ -85,7 +85,6 @@ namespace Vx
 variable (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
 include V
 
-set_option maxHeartbeats 1000000 in
 /-- **`LyK` across a free** of its block `pb` (`deallocate`'s step over the live set without it, the `used` store
 merged), the other blocks' bytes and the frame kept. -/
 theorem lyk_free {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt : List E} {vp : Word} {vc : Nat}
@@ -172,7 +171,6 @@ theorem lyk_free {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt :
     · omega
     · exact hp' ⟨c, hbl, by simp, by simp only [Hole.Mem, Hole.stop]; omega⟩
 
-set_option maxHeartbeats 1000000 in
 /-- **`LyK` across writes to a callee's stack and the sponge**, the transcript at `tt'`; its own blocks' bytes and the
 frame kept. -/
 theorem lyk_w0 {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt : List E} {vp : Word} {vc : Nat}
@@ -317,7 +315,6 @@ variable (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
 include V
 
 omit V in
-set_option maxHeartbeats 1000000 in
 /-- **`ErrL` at 2461** from `LyK` with the products' block (`x18`, three: `x9`) first, the children's count in
 `x22`, a layer that fails. -/
 theorem errl_y {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -327,7 +324,8 @@ theorem errl_y {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState
       (⟨(regs .x18).toNat, alignSize 48⟩ :: cho) (layerSpent Ly pt.length 7) tt)
     (e40 : M.getMem (spOf R0 + 0x40#64) = eqp) (ee0 : M.getMem (spOf R0 + 0xe0#64) = xp)
     (hcho : chOwn M (spOf R0) = cho) (hH : Head l t w b sh ct tc Ly vs pt ti)
-    (hn : (Model.gkrStepRust Ly vs pt).run ti = none) (r9 : regs .x9 = 3#64) (r22 : regs .x22 = 3#64) :
+    (hn : (Model.gkrStepRust Ly vs pt).run ti = none) (r9 : regs .x9 = 3#64) (r22 : regs .x22 = 3#64)
+    (h70 : 3 ≤ (M.getMem (spOf R0 + 0x70#64)).toNat) :
     ErrL env l t live0 R0 m0 τ0 live regs M bc 2461 bL wb w := by
   have hLy := heads_layer hH
   have hn64 : pt.length < 2 ^ 64 := by have := gkr0_depth hH.1; omega
@@ -335,7 +333,8 @@ theorem errl_y {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState
   refine ⟨⟨hK.lk.fr.toFrE, vbb_errL hH hn, hK.lk.alloc, hK.lk.lc.layouts⟩, hK.lk.res, hK.lk.lc.alloc8,
     fun h => by rcases h with h | h <;> exact absurd h (by decide), fun h => absurd h (by decide),
     ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, hK.lk.lc.weights,
-    ⟨hH'.perm.trans ?_, hH'.allocator, hH'.budget⟩⟩
+    ⟨hH'.perm.trans ?_, hH'.allocator, hH'.budget⟩,
+    ⟨fun h => absurd h (by decide), fun _ => by rw [show (regs .x22).toNat = 3 by rw [r22]; rfl]; exact h70⟩⟩
   have e9 : (regs .x9).toNat = 3 := by rw [r9]; rfl
   have e22 : (regs .x22).toNat = 3 := by rw [r22]; rfl
   have eb : eBuf (regs .x18) 3 = [⟨(regs .x18).toNat, alignSize 48⟩] := by simp [vBuf]
@@ -371,7 +370,6 @@ theorem childrenAt_live {M : MachineState} {n : Nat} {ch : List (List E)} {live'
   rw [← a8]
   exact he
 
-set_option maxHeartbeats 1000000 in
 /-- **`Y0` after the products' check** (labels 1778 to 1808): `poly_eval`'s stack `hf1`, the products' free `hf2`
 and `used` lowered (at `A`). -/
 theorem y0_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -424,7 +422,6 @@ theorem nsw {c : Nat} (hc : c < 0x5d0) (V : Vx env p i L need Q ret top rest l b
   · rw [V.frame_toNat hc] at h2; omega
   · exact h2
 
-set_option maxHeartbeats 1000000 in
 /-- **`ErrL` at 2461 from `Prods`**, across `poly_eval`'s stack, the products missing the claim. -/
 theorem errl_m {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
     {ti : Model.TState} {c : E} {xs : List E} {cl : E} {ch : List (List E)} {t3 : Model.TState}
@@ -454,12 +451,12 @@ theorem errl_m {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState
     refine step_none_ys ?_
     rw [ys_eq h.model.2.1, ite_eq_left_of_eq_true _ _ (eq_true hc')]
   exact Vx.errl_y hK1 (kf1 0x40 (by decide)) (kf1 0xe0 (by decide)) hcho h.model.1 hn r9
-    (r22.trans h.children.1)
+    (r22.trans h.children.1) (by rw [kf1 0x70 (by decide)]; exact h.children.2.1)
 
 end Vx
 
 set_option maxRecDepth 4000 in
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 220000 in -- one executor run: the `poly_eval` call, the free and `used` lowered
 /-- **Labels 1778 to 1808**: the frame's words reloaded, `poly_eval` of the products (a mismatch with the claim to
 `ErrL` at 2461), the products' buffer freed and `used` lowered, to `Y0`. -/
 theorem y0_prods (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nP nD : Nat}
@@ -610,7 +607,6 @@ theorem spent_eight (Ly n : Nat) :
   · omega
   · rfl
 
-set_option maxHeartbeats 1000000 in
 /-- **`YL 0`** after `y`'s byte size is spilled (`M1`) and its buffer `y` allocated. -/
 theorem yl0_mk (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
     {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -673,7 +669,6 @@ theorem yl0_mk (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 
     exact MachineState.getMem_setMem_eq
 
 set_option maxRecDepth 4000 in
-set_option maxHeartbeats 1000000 in
 /-- **Labels 1809 to 1822**: `y`'s byte size spilled, its buffer allocated (`__rust_alloc`'s stop without room), the
 cursor and the count set, the tag word read, to `YL 0`. -/
 theorem y0_yl (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nA : Nat}
@@ -766,7 +761,6 @@ theorem bk_keep {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt : 
     (kf 0x70 (by decide)) (kf 0xc8 (by decide)) fun e he => kc e (h.cho ▸ he)
   exact ⟨hK, (kf 0x40 (by decide)).trans h.e40, (kf 0xe0 (by decide)).trans h.ee0, hcho.trans h.cho, hch⟩
 
-set_option maxHeartbeats 1000000 in
 /-- **`YL (j + 1)`** from `YL j`: the transcript moved to the next sample's (a write `W` of the stack below the frame
 or of the sponge, `M1`), the sample's limbs stored at `yp + 16 j`, the cursor and the count moved on. -/
 theorem yl_next (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
@@ -823,7 +817,6 @@ theorem yl_next (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0
     omega, BitVec.ofNat_add]
 
 set_option maxRecDepth 4000 in
-set_option maxHeartbeats 1000000 in
 /-- **Labels 1823 to 1827**: the sample's limbs (`x11`, `x12`) stored at the cursor, the cursor and the count moved
 on; back to 1828 or, the last, to `Ys` at 1843. -/
 theorem yl_tail (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
@@ -923,7 +916,6 @@ theorem yl_tail (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0
       (by simp only [MachineState.code_setMem]; exact hcd)
 
 set_option maxRecDepth 4000 in
-set_option maxHeartbeats 1000000 in
 /-- **Labels 1828 to 1842, then 1823 to 1827**: one of `y`'s samples (the cached challenge, or `duplex` and the
 squeeze), stored; back to 1828 or, the last, to `Ys` at 1843. -/
 theorem yl_step (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nD : Nat}

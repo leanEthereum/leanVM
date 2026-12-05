@@ -139,10 +139,10 @@ Forty-two parts, each at most 150 instructions and 8 calls, cut at loop heads, a
 | B30 | 2561 to 2667 | 107 | 6 (6) | `ErrCh'` | 2078, 3504 |
 | B31 | 2668 to 2796 | 129 | 5 (0) | `Chkd`: the bytecode checks passed or skipped | 2797 (`SInv 0`) |
 | B32 | 2797 to 2869 | 73 | 4 (0) | `SInv s` (the side loop's head) | 2870, 3320 |
-| B33 | 2870 to 3015 | 146 | 3 (1) | `BInv j` (the block loop's head, 2930; first entry 2885) | 3016, 3313, stubs |
-| B34 | 3016 to 3155 | 140 | 5 (0) | `AsForm` (3015, a boundary: the block loop's state) with `add_scaled`'s post | 3156, stubs |
-| B35 | 3156 to 3254 | 99 | 6 (0) | `Pw`: `padding_weight`'s value | 3255 |
-| B36 | 3255 to 3312 | 58 | 5 (2) | `EvCall` (3254, a boundary: `Pw`'s frame state) with `evaluate`'s post | 2886 (`BInv (j+1)` through 2929) |
+| B33 | 2870 to 3013 | 146 | 3 (1) | `BInv j` (the block loop's head, 2930; first entry 2885) | 3016, 3313, stubs |
+| B34 | 3014 to 3155 | 140 | 5 (0) | `AsForm` (3014, a boundary before the call's `set x1`: the block loop's state) with `add_scaled`'s post | 3156, stubs |
+| B35 | 3156 to 3252 | 99 | 6 (0) | `Pw`: `padding_weight`'s value | 3253 |
+| B36 | 3253 to 3312 | 58 | 5 (2) | `EvCall` (3253, a boundary before the call's `set x1`: `Pw`'s frame state) with `evaluate`'s post | 2886 (`BInv (j+1)` through 2929) |
 | B37 | 3313 to 3394 | 82 | 4 (3) | `BOut`: the side's blocks done | 2794 (`SInv (s+1)`), 3395 |
 | B38 | 3395 to 3447 | 53 | 3 (1) | `SOut`: three sides done | 3448 |
 | B39 | 3448 to 3491 | 44 | 6 (3) | `OkOut`: `res` written | 254 (epilogue, in B4) |
@@ -361,6 +361,8 @@ Round R3: a layer's cuts charge what the layer has used so far, `LHeap`'s `spent
 
 **Kept apart for `BoolVerdict`** (WFcommon rule 18): every cut's allocator invariant is its own field (`HeapAt.allocator`, `GInv.allocator`, `LHeap.allocator`, `BInv`, `AsForm`, `Pw`, `EvCall`'s `allocator`: `∃ τ, HeapPre env.alloc live [] τ m`), apart from the top's bound (`HeapAt.budget` and each `budget` field), so the `Ok` side and memory safety can be stated without the budget. The `Ok` cuts' `model` fields are `Ok` runs; `ErrCommon.model` (every `Err` cut) is `run t = none ∧ ¬ VerifyBusBalanceFail l bc t`, its `¬ Fail` a conjunct of its own. The cuts from `Mem` to `OkOut` state the layouts (`layouts : LayoutsAt l (spOf R0) m bL`, review R5-1), and `SOut` the records' iterator's end (`iter_end`, `sp + 0x3c8 = 3`, R5-2). `spentTo_four` (`spentTo l bc 4 = gkrTop l`) and `spentTo_twenty` (`spentTo l bc 20 ≤ vbbP l bc`) sit beside `vbbPSplit`.
 
+**`OkOut`'s claims capacity and `¬ Fail`** (cut amendment, `wb2-defence.md`): `OkOut` carries `claims_cap` (the result's claims capacity, `4`, from `Rest.claims` at `SOut` and the result's copy) and `no_fail : ¬ VerifyBusBalanceFail l bc t`. `FailSplit.lean`'s `vbbFail_split` splits `Fail`, after `chkdRun` and both fingerprints, into `EarlyFail` (the point's slices, `memory`'s length, `Bytecode::evaluate`) and `SideFailAt` per side, `sideFail` into `SideHeadFail`, `BlockFail` per block and `tree_values[side]`. The cuts carry the negations of the pieces checked so far, each its own field after `model`: `Fin` `pt_mem`, `pt_bc`; `Cl`, `Bs`, `Bp` also `mem_len`; `Chkd` also `eval`; `SInv` and `SOut` `early` and `sides_ok` (the sides before, `List.range k`); `BInv` and `BOut` also `blocks_ok` (the side's blocks before, `take j` or `take n`); `AsForm` also `blk_owner`, `blk_side`, `blk_coords` (block `b`'s checks at 2937, 2944, 2996); `Pw` and `EvCall` also `blk_table`, `blk_rows` (3018, 3021).
+
 The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHeap`, `ErrCommon`, and after the GKR `PostHd`, `Kept`, `FinAt`, `ShareAt`, `SideHd`, `LoopAt`, `Rest` and `FormsAt` flattened, which is also the twin's check count: one Python check per Lean field, by the same name and in the same order.
 
 | cut | label(s) | kind | fields = Python checks | reached: fixtures (seed 9901), constructed |
@@ -384,17 +386,17 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 | `ErrG2` | 2083 | interior | 11 | 0, 16 |
 | `ErrL` | 2355, 2461, 2482, 2603 | interior | 13 | 0, 1 at 2355, 2 at 2461, 1 at 2482, 4 at 2603 |
 | `Mem` | 2121 | interior | 23 | 23, 17 |
-| `Fin` | 2208 | interior | 23 | 23, 14 |
-| `Cl` | 2293 | interior | 25 | 23, 14 |
-| `Bs` | 2403 | interior | 32 | 23, 11 |
-| `Bp` | 2415 | interior | 33 | 23, 11 |
-| `Chkd` | 2668 | interior | 29 | 23, 8 |
-| `SInv k` | 2797 | interior | 25 | 69, 19 |
-| `BInv j` | 2930 | interior | 38 | 3381, 701 |
-| `Pw` | 3156 | interior | 42 | 3381, 697 |
-| `BOut` | 3313 | interior | 35 | 69, 14 |
-| `SOut` | 3395 | interior | 23 | 23, 3 |
-| `OkOut` | 3448 | interior | 11 | 23, 3 |
+| `Fin` | 2208 | interior | 25 | 23, 14 |
+| `Cl` | 2293 | interior | 28 | 23, 14 |
+| `Bs` | 2403 | interior | 35 | 23, 11 |
+| `Bp` | 2415 | interior | 36 | 23, 11 |
+| `Chkd` | 2668 | interior | 33 | 23, 8 |
+| `SInv k` | 2797 | interior | 27 | 69, 19 |
+| `BInv j` | 2930 | interior | 41 | 3381, 701 |
+| `Pw` | 3156 | interior | 50 | 3381, 697 |
+| `BOut` | 3313 | interior | 38 | 69, 14 |
+| `SOut` | 3395 | interior | 25 | 23, 3 |
+| `OkOut` | 3448 | interior | 13 | 23, 3 |
 | `TryMapCall` | 2228 | auxiliary | 11 | 23, 14 |
 | `ClaimCall` | 2241, 2273 | auxiliary | 10 | 23 and 23, 14 and 14 |
 | `ScCall` | 2328 | auxiliary | 15 | 23, 13 |
@@ -404,8 +406,8 @@ The field count is the structure's fields with `Fr`, `GkrSlots`, `LSlots`, `LHea
 | `SelCall` | 2829, 2840 | auxiliary | 9 | 69 and 69, 19 and 19 |
 | `ShCall` | 2851 | auxiliary | 9 | 69, 19 |
 | `AsCoord` | 3003 | auxiliary | 8 | 13639, 3151 |
-| `AsForm` | 3015 | boundary | 44 | 3381, 697 |
-| `EvCall` | 3254 | boundary | 42 | 3381, 697 |
+| `AsForm` | 3014 | boundary | 50 | 3381, 697 |
+| `EvCall` | 3253 | boundary | 50 | 3381, 697 |
 
 `Smp 0` (269) needs the bus grind to leave no ground challenge, which no fixture's does; the constructed `small` reaches it. The layer cuts keep `GInv`'s budget raised by the layer's charges so far (`τ + gkrP L |pt| ≤ τ0 + gkrTop l + layerSpent L |pt| k`). The entries of B15 to B19, inside the product at 1013, have no cut and are open (section 5).
 

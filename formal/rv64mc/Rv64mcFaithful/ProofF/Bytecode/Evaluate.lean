@@ -2,7 +2,7 @@
   Rv64mcFaithful.ProofF.Bytecode.Evaluate
 
   **`Bytecode::evaluate` meets `EvaluateC`** (wave B3), over any program holding its template, on the image's
-  allocator; and at the faithful image (`total_image`, `eq_kernel`'s contract a hypothesis).
+  allocator; and at the faithful image (`total_image`, `eq_kernel` at the image too).
 
   The run, cut at the labels of `campaign/faithful/maps/bytecode_evaluate.md`: the entry (`Entry`: the size check,
   `Err` with nothing allocated; both `eq_kernel` calls; the frame's constants), the loops (`Loop.outer_loop`) to the
@@ -17,6 +17,7 @@ import Rv64mcFaithful.ProofF.Bytecode.Evaluate.Entry
 import Rv64mcFaithful.ProofF.Bytecode.Evaluate.Loop
 import Rv64mcFaithful.ProofF.Alloc.DeallocateImage
 import Rv64mcFaithful.ProofF.Field.Clmul
+import Rv64mcFaithful.ProofF.Multilinear.EqKernelImage
 import Rv64mcFaithful.ProofF.Runtime.Panics
 import Rv64mc.GenF.Link.Verifier.Bytecode
 import Rv64mc.GenF.Needs
@@ -64,15 +65,16 @@ theorem total (hae : env.alloc = AllocEnv.image) (hp : p[i]? = some (tmpl L)) (h
 
 open MachineChecked.RiscV.Lift in
 /-- **`Bytecode::evaluate` of the faithful image meets `EvaluateC`**, for every `need` at least its generated need,
-given `eq_kernel`'s contract at its need and the mask `clmul` reads among the static data. -/
+given the mask `clmul` and `eq_kernel` read among the static data (`eq_kernel` at the image,
+`Multilinear.EqKernel.total_image`). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
-    (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
-    (hEK : EqKernelC env (liftProg GenF.fns) GenF.Idx.Verifier.Multilinear.EqKernel 752) {need : Nat}
+    (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
     (hn : GenF.Needs.Verifier.Bytecode.Bytecode.Evaluate ≤ need) :
     EvaluateC env (liftProg GenF.fns) GenF.Idx.Verifier.Bytecode.Bytecode.Evaluate need := by
   unfold GenF.Needs.Verifier.Bytecode.Bytecode.Evaluate at hn
   exact total hae GenF.Verifier.Bytecode.Bytecode.Evaluate.tmpl_eq GenF.Verifier.Bytecode.Bytecode.Evaluate.wf rfl hd
-    hEK (Runtime.Panics.panicBoundsCheck_image env 0) (Field.Clmul.total_image env hd le_rfl)
+    (Multilinear.EqKernel.total_image env hae hd le_rfl) (Runtime.Panics.panicBoundsCheck_image env 0)
+    (Field.Clmul.total_image env hd le_rfl)
     (Alloc.Deallocate.total_image env le_rfl) (by omega) (by omega) (by omega) (by omega)
 
 end Rv64mc.ProofF.Bytecode.Evaluate

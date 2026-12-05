@@ -198,7 +198,6 @@ namespace Vx
 variable (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
 include V
 
-set_option maxHeartbeats 1000000 in
 /-- **`Sc` from the call's `Ok`**, the point's capacity (`hcap`) the rounds'. -/
 theorem sc_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
     {ti : Model.TState} {vp : Word} {vc : Nat} {eqp : Word} {M1 m1 : MachineState} {g g' : Rv64mc.Heap.Llff.LHeap}
@@ -393,7 +392,6 @@ theorem sc_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState}
         kc 0xc0 (by decide) (by decide)]
     rw [el]; exact hpm
 
-set_option maxHeartbeats 1000000 in
 /-- **`ErrL` at 2355 from the call's `Err`.** -/
 theorem err_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
     {ti : Model.TState} {vp : Word} {vc : Nat} {eqp : Word} {M1 m1 : MachineState} {g g' : Rv64mc.Heap.Llff.LHeap}
@@ -479,7 +477,8 @@ theorem err_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState
     omega
   refine ⟨⟨frE2, vbb_errL h1.model (step_none_sc hn), r26.trans hlk.alloc, lc2.layouts⟩, r25.trans hlk.res,
     lc2.alloc8, fun h => absurd h (by decide), fun h => absurd h (by decide), ⟨fun _ => ?_, fun h => absurd h
-      (by decide)⟩, lc2.weights, ⟨hH.perm.trans ?_, hH.allocator, hH.budget⟩⟩
+      (by decide)⟩, lc2.weights, ⟨hH.perm.trans ?_, hH.allocator, hH.budget⟩,
+      ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩⟩
   · have a8 : spOf R0 + 0x3c0#64 + BitVec.ofNat 64 GenF.Layouts.ResultVecEE.Err.f0 = spOf R0 + 0x3c8#64 := by
       rw [BitVec.add_assoc]; rfl
     rw [a8] at hword
@@ -493,7 +492,7 @@ theorem err_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState
 
 end Vx
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 1100000 in -- one executor run: the sumcheck call with its `Ok` and `Err` exits
 /-- **Labels 745 to 765**: the layer's parity stored, `sumcheck(sp + 0x3c0, tr, claim, 2^step + 1, eqs)`; to `Sc`
 (conditional on the point's capacity, see `a3`'s note) or `ErrL` at 2355. -/
 theorem a3 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nS : Nat}

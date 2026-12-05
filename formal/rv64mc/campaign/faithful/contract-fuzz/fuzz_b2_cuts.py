@@ -3,11 +3,15 @@
 # the stop inside it) with the contract and every cut, and stops at the caller's return address. It reaches the
 # exact stop's `Fail` side (the Model's panics and the Rust-only index panics of the map's finding 3) and the `Err`
 # exits no fixture reaches, and reports per patch the Model's outcome, the exits and panic sites reached, and every
-# contract and cut failure. Usage: `fuzz_b2_cuts.py [--mutate M] [--jobs N] [--only P,..] WORDS`.
+# contract and cut failure. Usage: `fuzz_b2_cuts.py [--mutate M] [--jobs N] [--only P,..] WORDS`. Besides the
+# twins' mutations, `--mutate skip-sw` makes the code skip a check: at label 2996 (`side_weights[slot]`'s bound,
+# `x19` the weights left) it sets `x19 = 1` where it is `0`, so the `count-coords` patch runs past the panic at 3556
+# into `AsForm`, whose twin must flag `blk_coords` (the no-fail mutation of the `OkOut` amendment).
 import os, sys, struct, collections, multiprocessing
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import capture, emu
 from contracts import bus_b2, bus_b2_cuts as BC, vbb_read as RD, vbb_model as VM
+from contracts.common import MUT
 
 capture.CONTRACTS.update(bus_b2.ALL)
 capture.CONTRACTS.update(BC.ALL)
@@ -20,7 +24,10 @@ REASONS = collections.defaultdict(set)
 
 def _keep_reasons(n, fn):
     def cut(cap):
-        r = fn(cap)
+        try:
+            r = fn(cap)
+        except Exception as ex:     # a twin that cannot evaluate past a Rust-only panic (`skip-sw`): a failure
+            r = '%s: twin raised %s: %s' % (n, type(ex).__name__, ex)
         if r is not None:
             REASONS[n].add(str(r)[:200])
         return r
@@ -179,11 +186,23 @@ def p_bytecode_len(cap):
     put(cap, a + 24, cap.peek(a + 24) + 1)
 
 
+
+def p_no_blocks(k):
+    def f(cap):
+        """Side `k`'s blocks made none (its `Vec`'s length `0`), the transcript unchecked so that the changed bus
+        layout's checks pass: `n = 0`, B32's skip edge from 2869 to 3320 (no selectors' `LoopAt`)."""
+        la = cap.x[11]
+        put(cap, la + (24, 48, 72)[k] + 16, 0)
+        p_unchecked(cap)
+    return f
+
+
 PATCHES = {'none': lambda cap: None, 'ground': p_ground, 'ground-empty': lambda c: p_ground(c, True),
            'ground-small': p_small, 'small': lambda c: p_small(c, False), 'owner-push': p_owner(0),
            'owner-pull': p_owner(1), 'owner-count': p_owner(2),
            'count-coords': p_count_coords, 'monomial': p_monomial, 'unchecked': p_unchecked,
-           'one-row': p_one_row, 'flip-bv': p_flip_bv, 'bytecode-word': p_bytecode_word, 'bytecode-len': p_bytecode_len}
+           'one-row': p_one_row, 'flip-bv': p_flip_bv, 'bytecode-word': p_bytecode_word, 'bytecode-len': p_bytecode_len,
+           'no-blocks-push': p_no_blocks(0), 'no-blocks-pull': p_no_blocks(1), 'no-blocks-count': p_no_blocks(2)}
 # `-l1`: the same truncations in the second layer, where the point, `x` and the equalities are nonempty
 for _w in ('shared', 'count', 'gkr-sumcheck', 'gkr-children', 'gkr-children-2', 'gkr-children-l1',
            'gkr-children-2-l1', 'memory', 'memory_final',
@@ -217,8 +236,16 @@ def probe(L):
     return f
 
 
+def skip_sw(cap):
+    """`skip-sw`: the bound check at 2996 not taken where it would be."""
+    if 'skip-sw' in MUT and cap.x[19] == 0:
+        cap.x[19] = 1
+    return None
+
+
 install_patch()
 capture.CUTS['walk-ret'] = (WALK_RET[0], WALK_RET[1], halt)
+capture.CUTS['skip-sw'] = (BC.MOD, BC.lab(2996), skip_sw)
 for _L in PROBES:
     capture.CUTS['p%d' % _L] = (BC.MOD, BC.lab(_L), probe(_L))
 
@@ -228,14 +255,15 @@ def run(args):
     PATCH[0], DONE[0] = name, False
     PROBE_HITS.clear()
     REASONS.clear()
+    BC.SKIP_HITS[0] = 0
     opts = dict(mode='contracts', contracts=['vbb'], mutate=mut, limit=3_000_000_000,
-                cuts=sorted(BC.CUTS) + ['walk-ret'] + ['p%d' % L for L in PROBES],
+                cuts=sorted(BC.CUTS) + ['walk-ret', 'skip-sw'] + ['p%d' % L for L in PROBES],
                 elf=os.path.join(capture.ROOT, 'out/genF.elf'), windows=True)
     r = capture.run_one((name, words, opts))
     calls = [s for s in BC.CALLS.values()]
     fail = [s.R.fail for s in calls if s.ok_read]
     return dict(name=name, outcome=r['outcome'], steps=r['steps'], wall=r['wall'], fail=fail,
-                probes=dict(PROBE_HITS), cres=r['cres'], cutres=r['cutres'], cutfail=r['cutfail'], errs=r['errs'][:5],
+                probes=dict(PROBE_HITS), skip=BC.SKIP_HITS[0], cres=r['cres'], cutres=r['cutres'], cutfail=r['cutfail'], errs=r['errs'][:5],
                 reasons={n: sorted(v) for n, v in REASONS.items()})
 
 
@@ -261,8 +289,11 @@ def main():
     reach = collections.Counter()
     for r in res:
         cf = {k: v for k, v in r['cres'].items()}
-        print('patch %s: %s, %d steps, %.0fs; Model %s' % (r['name'], r['outcome'], r['steps'], r['wall'],
-                                                          r['fail'] or '-'))
+        # the Model's failure per call: `None` printed as `Ok (no fail)`
+        mf = [f if f is not None else 'Ok (no fail)' for f in r['fail']]
+        print('patch %s: %s, %d steps, %.0fs; Model %s' % (r['name'], r['outcome'], r['steps'], r['wall'], mf or '-'))
+        if r['skip']:
+            print('  skip edge 2869 to 3320 checked (vbb-skip): %d' % r['skip'])
         print('  exits and panics reached: %s' % (', '.join('%d %s x%d' % (L, PROBES[L], k)
                                                              for L, k in sorted(r['probes'].items())) or '-'))
         for name, t in sorted(cf.items()):

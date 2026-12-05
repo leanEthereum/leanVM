@@ -26,7 +26,7 @@
   (2293), `Bs` (2403), `Bp` (2415), `Chkd` (2668), the side loop's head `SInv` (2797), the block loop's head `BInv`
   (2930), `Pw` (3156), `BOut` (3313), `SOut` (3395), `OkOut` (3448), and the call-site cuts `TryMapCall` (2228),
   `ClaimCall` (2241, 2273), `ScCall` (2328), `EvalCall` (2452), `FwCall` (2698, 2716), `FormsCall` (2747), `SelCall`
-  (2829, 2840), `ShCall` (2851), `AsCoord` (3003), and the boundaries `AsForm` (3015) and `EvCall` (3254), which end
+  (2829, 2840), `ShCall` (2851), `AsCoord` (3003), and the boundaries `AsForm` (3014) and `EvCall` (3253), which end
   their parts and so carry the block loop's state. The inlined transcript steps of the parts between
   them use T's `Shared/Lemmas/TranscriptStep.lean` (`7bdf1dd6e7`, not yet on this branch; an open dependency on T3):
   the projections `TranscriptAtH.ground_cases`, `.lane`, `.slot`, `.count`, `.streamLen`; `nextScalar_cursor`,
@@ -65,14 +65,14 @@ namespace Rv64mc.ProofF.Bus.VerifyBusBalance
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Shared Rv64mc.ProofF.Bus.Pending
 open LeanVM.Parameters LeanVM.Protocol.Verifier
 open Rv64mc.ProofF.Bus.BusLayout (busLayoutP)
-open Rv64mc.ProofF.Bytecode.Evaluate (evaluateP EvaluatePre)
+open Rv64mc.ProofF.Bytecode.Evaluate (evaluateP EvaluatePre EvaluateFail)
 open Rv64mc.ProofF.Bus.FromElemForms (fromElemFormsP FromElemFormsPre)
 open Rv64mc.ProofF.Bus.TryMap (TryMapPre)
 open Rv64mc.ProofF.Bus.Claim (ClaimPre)
 open Rv64mc.ProofF.Bus.Framework (FrameworkPre)
 open Rv64mc.ProofF.Bus.Selectors (SelectorsPre)
 open Rv64mc.ProofF.Bus.Shifted (ShiftedPre)
-open Rv64mc.ProofF.Layout.FormEval (FormEvalPre)
+open Rv64mc.ProofF.Layout.FormEval (FormEvalPre FormFail)
 
 /-! ## The Model's stages -/
 
@@ -924,7 +924,9 @@ free's `a0`); at 2603 and 2482 the first child's buffer also in `x14` (2609 free
 `next_scalars` error word in `x19`, `StreamExhausted` (`NextScalarsC`'s `Err` post, review R3-3: the tests at 829
 and 921 of that word against `2^64 - 1` take the `Err` exit; 2603 also joins the `GkrLayer` exit, so its error word
 at `sp + 0x148` is either); the discriminant a `VerifierError` variant where it is a word here (`x16` at 2355, the
-sumcheck's; `sp + 0x148` at 2603); the layouts, the weights and the layer's blocks (`layerErrRest`) left. -/
+sumcheck's; `sp + 0x148` at 2603); the layouts, the weights and the layer's blocks (`layerErrRest`) left; at 2482
+and 2461 the count of child records the free loops at 2492 and 2573 read (`x18 + 1`, `x22`) at most the children's
+capacity (`x11`, `sp + 0x70`). -/
 structure ErrL (bc : Model.BytecodeRust) (lbl : Nat) (bL wb : List Hole) (w : List E) : Prop where
   common : ErrCommon env l t live0 R0 m0 regs m bc bL
   res : regs .x25 = R0 .x10
@@ -935,6 +937,8 @@ structure ErrL (bc : Model.BytecodeRust) (lbl : Nat) (bL wb : List Hole) (w : Li
     (lbl = 2603 → (m.getMem (spOf R0 + 0x148#64)).toNat < errVariants)
   weights : WeightsAt R0 m w wb
   heap : HeapAt env live0 τ0 live m (bL ++ wb ++ layerErrRest lbl regs m (spOf R0)) (vbbP l bc)
+  kids : (lbl = 2482 → (regs .x18).toNat + 1 ≤ (regs .x11).toNat) ∧
+    (lbl = 2461 → (regs .x22).toNat ≤ (m.getMem (spOf R0 + 0x70#64)).toNat)
 
 /-- **`MlCall`, labels 1857 and 1903**: the GKR layer's `multilinear_eval(child, y)` calls (the first child, then the
 loop over the other two), the child's evaluations `mle` at `(x11, x12)` and `y` at `(x13, x14)`, `2 ^ |y|` of them
@@ -958,7 +962,11 @@ From label 2121 to 2747 every state cut keeps `PostHd` (the transcript's, the sl
 allocator's static, the two logs, `beta`; `res` and `la` in `x25`, `x27` before label 2338, at `sp + 0x10` and in
 `x21` after it) and `Kept` (the weights, the point at `sp + 0x2d8`, the tree values at `sp + 0x140`). Each heap is
 `HeapAt` of the blocks the cut names, in the order the parts allocate them, against `spentTo`'s prefix of the parts
-done. -/
+done. From `Fin` on, each cut ends with the negations of the panics checked so far (`VerifyBusBalanceFail`'s
+disjuncts, some also failing in the Model, such as `EvaluateFail`), the pieces of
+`FailSplit.lean`'s split of `VerifyBusBalanceFail` as its definitions unfold: the early checks (`pt_mem`, `pt_bc`,
+`mem_len`, `eval`, then one `early`), the sides before (`sides_ok`), the side's blocks before (`blocks_ok`) and the
+current block's checks (`blk_*`); `OkOut` ends with `claims_cap` and `no_fail`. -/
 
 /-- **What the post-GKR parts keep in the frame**, `res` and `la` at `hres`, `hla`. -/
 structure PostHd (b : E) (hres hla : Word) : Prop where
@@ -1056,6 +1064,8 @@ structure Fin (bc : Model.BytecodeRust) (bL wb bp bm : List Hole) (M : Mid) (tf 
     (spentTo l bc 5)
   transcript : TranscriptAtH env m (R0 .x12) tf bs
   model : (finRun l).run t = some (M, tf)
+  pt_mem : ¬ M.pt.length < l.logMemory
+  pt_bc : ¬ M.pt.length < l.logBytecode
 
 /-- The tree values' capacity from label 2293 on. -/
 abbrev vcapOf (R0 : Reg → Word) (m : MachineState) : Nat := (m.getMem (spOf R0 + 0xc0#64)).toNat
@@ -1082,6 +1092,9 @@ structure Cl (bc : Model.BytecodeRust) (bL wb bp bm bk : List Hole) (M : Mid) (t
   heap : HeapAt env live0 τ0 live m (clOwn bL wb bp bm bk R0 m) (spentTo l bc 10)
   transcript : TranscriptAtH env m (R0 .x12) tf bs
   model : (finRun l).run t = some (M, tf)
+  pt_mem : ¬ M.pt.length < l.logMemory
+  pt_bc : ¬ M.pt.length < l.logBytecode
+  mem_len : ¬ M.mem.length < 2
 
 /-- **`Bs`, label 2403**: after the bytecode sumcheck (its point at `sp + 0xb8`, its claim in `x19`, `x18`) and
 `bytecode_value` (`x27`, `x25`), at `tb`; `res` at `sp + 0x10`, `la` in `x21`; the point's pointer, `4` in `x9`, the
@@ -1108,6 +1121,9 @@ structure Bs (bc : Model.BytecodeRust) (bL wb bp bm bk : List Hole) (V : Bcv) (t
     eBuf (m.getMem (spOf R0 + 0xb8#64)) (m.getMem (spOf R0 + 0xb0#64)).toNat) (spentTo l bc 11)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : (bvRun l).run t = some (V, tb)
+  pt_mem : ¬ V.mid.pt.length < l.logMemory
+  pt_bc : ¬ V.mid.pt.length < l.logBytecode
+  mem_len : ¬ V.mid.mem.length < 2
 
 /-- The blocks of `Bs` and `bytecode_point`'s (`bb`). -/
 def bpOwn (bL wb bp bm bk bb : List Hole) (R0 : Reg → Word) (m : MachineState) : List Hole :=
@@ -1137,6 +1153,9 @@ structure Bp (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (V : Bcv)
   heap : HeapAt env live0 τ0 live m (bpOwn bL wb bp bm bk bb R0 m) (spentTo l bc 12)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : (bvRun l).run t = some (V, tb)
+  pt_mem : ¬ V.mid.pt.length < l.logMemory
+  pt_bc : ¬ V.mid.pt.length < l.logBytecode
+  mem_len : ¬ V.mid.mem.length < 2
 
 /-- **`Chkd`, label 2668**: the bytecode checks passed, or skipped unchecked, at `tb`; `x24 = x23`, the blocks,
 the tree values' length. -/
@@ -1158,6 +1177,10 @@ structure Chkd (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (V : Bc
   heap : HeapAt env live0 τ0 live m (bpOwn bL wb bp bm bk bb R0 m) (spentTo l bc 14)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : (chkdRun l bc).run t = some (V, tb)
+  pt_mem : ¬ V.mid.pt.length < l.logMemory
+  pt_bc : ¬ V.mid.pt.length < l.logBytecode
+  mem_len : ¬ V.mid.mem.length < 2
+  eval : ¬ (tb.checked = true ∧ EvaluateFail bc (V.bpoint l))
 
 /-! ### The sides -/
 
@@ -1172,7 +1195,9 @@ structure SideHd (l : Model.LayoutRust) : Prop where
   alloc_slots : m.getMem (spOf R0 + 0x68#64) = allocW env ∧ m.getMem (spOf R0 + 0x150#64) = allocW env + 8#64
 
 /-- Side `k`'s record at `sp + 0x3d0 + 80 k`: its fingerprints' `Vec` (capacity its length, owning `bf`), its blocks'
-pointer and length, its layout's address, its weights, its `beta`. -/
+pointer and length, its layout's address, its weights, its `beta`; where the weights lie (`wloc`): sides `0` and `1`
+the weights' buffer `Rest` owns (`sp + 0x2c8`, copied into the records at 2758 and 2770), side `2` static data
+(`[1]`, in a window and 8-aligned, so that 2997 and 2998 may load it), so that callee frames and stores keep them. -/
 def RecordAt (w : List E) (b : E) (fp0 fp1 : List E) (k : Nat) (bf : List Hole) : Prop :=
   let r := spOf R0 + BitVec.ofNat 64 (0x3d0 + 80 * k)
   let (blocks, _, fp, sw, sb) := sideArgs l w b fp0 fp1 k
@@ -1181,13 +1206,16 @@ def RecordAt (w : List E) (b : E) (fp0 fp1 : List E) (k : Nat) (bf : List Hole) 
     m.getMem (r + 32#64) = BitVec.ofNat 64 blocks.length ∧
     m.getMem (r + 40#64) = spOf R0 + BitVec.ofNat 64 (0x218 + 56 * k) ∧
     m.getMem (r + 56#64) = BitVec.ofNat 64 sw.length ∧ EsAt m (m.getMem (r + 48#64)) sw ∧
-    (m.getMem (r + 64#64), m.getMem (r + 72#64)) = Model.limbs sb
+    (m.getMem (r + 64#64), m.getMem (r + 72#64)) = Model.limbs sb ∧
+    (k < 2 → m.getMem (r + 48#64) = m.getMem (spOf R0 + 0x2c8#64)) ∧
+    (k = 2 → inWindow (m.getMem (r + 48#64)) 16 = true ∧ (m.getMem (r + 48#64)).toNat % 8 = 0 ∧
+      ∀ M, env.Static M → EsAt M (m.getMem (r + 48#64)) sw)
 
 /-- **The sides' records from `k0` on** (the iterator's end, three, at `sp + 0x3c8`), the record of side `k` owning
 `bfs[k - k0]`. -/
 def RecordsAt (w : List E) (b : E) (fp0 fp1 : List E) (k0 : Nat) (bfs : List (List Hole)) : Prop :=
   m.getMem (spOf R0 + 0x3c8#64) = 3#64 ∧ bfs.length = 3 - k0 ∧
-    ∀ i (hi : i < bfs.length), RecordAt l R0 m0 m w b fp0 fp1 (k0 + i) bfs[i]
+    ∀ i (hi : i < bfs.length), RecordAt env l R0 m0 m w b fp0 fp1 (k0 + i) bfs[i]
 
 /-- The terms' capacities of the `Vec<Vec<Form>>` at `a`: row `i`'s form `j` has capacity `caps[i][j]`. -/
 def FormCapsAt (M : MachineState) (a : Word) (caps : List (List Nat)) : Prop :=
@@ -1235,7 +1263,7 @@ structure SInv (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
   fr : Fr env live0 R0 m0 regs m
   sd : SideHd env R0 m0 regs m l
   side : regs .x24 = BitVec.ofNat 64 k
-  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 k bfs
+  records : RecordsAt env l R0 m0 m V.mid.w V.mid.b fp0 fp1 k bfs
   layouts : LayoutsAt l (spOf R0) m bL
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m fs (fcAt l k).2 bfm
@@ -1243,18 +1271,33 @@ structure SInv (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
   heap : HeapAt env live0 τ0 live m (sideOwn bL wb bp bm bk bb bfs bfm bt R0 m) (spentTo l bc (17 + k))
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : SidesModel l bc t V tb fp0 fp1 k fs ts ∧ k < 3
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range k, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
 
 /-- **What the block loop keeps of side `k`** (`S`'s selectors and known part, the side's `beta` and weights `sw`,
-`n` blocks): the selectors at `sp + 0xf8` and `sp + 0x178` (lengths at `sp + 0xe8`, `sp + 0xc8`), `known`, `beta`
+`n` blocks): the selectors at `sp + 0xf8` and `sp + 0x178` (lengths at `sp + 0xe8`, `sp + 0xc8`, no more than the
+capacities at `sp + 0x4d8`, `sp + 0x4f0` that 3321 and 3324 hand `E::sum`), `known`, `beta`
 at `sp + 0x4c8`, the weights from `sp + 0x118` (length `sp + 0x120`, one past it at `sp + 0x110`), the loop's words,
-record `k`'s buffer's pointer and capacity at `sp + 0xd8`, `sp + 0xe0` (3375 to 3382 free it). -/
+record `k`'s buffer's pointer and capacity at `sp + 0xd8`, `sp + 0xe0` (3375 to 3382 free it); where the weights lie
+(`sw_loc`, as `RecordAt`'s `wloc`). -/
 structure LoopAt (l : Model.LayoutRust) (k n : Nat) (S : SideVals) (sw : List E) (sb : E) : Prop where
   fsel : m.getMem (spOf R0 + 0xe8#64) = BitVec.ofNat 64 S.fsel.length ∧
     (S.fsel = [] ∨ EsAt m (m.getMem (spOf R0 + 0xf8#64)) S.fsel)
   tsel : m.getMem (spOf R0 + 0xc8#64) = BitVec.ofNat 64 S.tsel.length ∧
     (S.tsel = [] ∨ EsAt m (m.getMem (spOf R0 + 0x178#64)) S.tsel)
+  fsel_cap : S.fsel.length ≤ (m.getMem (spOf R0 + 0x4d8#64)).toNat
+  tsel_cap : S.tsel.length ≤ (m.getMem (spOf R0 + 0x4f0#64)).toNat
   known : (m.getMem (spOf R0 + 0x108#64), m.getMem (spOf R0 + 0x100#64)) = Model.limbs S.known
   sbeta : (m.getMem (spOf R0 + 0x4c8#64), m.getMem (spOf R0 + 0x4d0#64)) = Model.limbs sb
+  sw_loc : (k < 2 → m.getMem (spOf R0 + 0x118#64) - 8#64 = m.getMem (spOf R0 + 0x2c8#64)) ∧
+    (k = 2 → inWindow (m.getMem (spOf R0 + 0x118#64) - 8#64) 16 = true ∧
+      (m.getMem (spOf R0 + 0x118#64) - 8#64).toNat % 8 = 0 ∧
+      ∀ M, env.Static M → EsAt M (m.getMem (spOf R0 + 0x118#64) - 8#64) sw)
   sw : m.getMem (spOf R0 + 0x120#64) = BitVec.ofNat 64 sw.length ∧ EsAt m (m.getMem (spOf R0 + 0x118#64) - 8#64) sw
   words : m.getMem (spOf R0 + 0x148#64) = BitVec.ofNat 64 k ∧ m.getMem (spOf R0 + 0x138#64) = BitVec.ofNat 64 n ∧
     m.getMem (spOf R0 + 0x158#64) = m.getMem (spOf R0 + 0x3b0#64) ∧
@@ -1301,9 +1344,10 @@ structure BInv (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
   n : regs .x22 = BitVec.ofNat 64 (min S.tsel.length (sideBlocks l k).length) ∧
     j < min S.tsel.length (sideBlocks l k).length
   part : (regs .x13, regs .x25) = Model.limbs pr
-  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+  loop : LoopAt env R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
-  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  records : RecordsAt env l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
   layouts : LayoutsAt l (spOf R0) m bL
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m fj (capsTo l k j) bfm
@@ -1315,6 +1359,17 @@ structure BInv (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
       alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range k, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
+  blocks_ok : ∀ b' ∈ (sideBlocks l k).take j, ¬ (fs.length ≤ b'.owner ∨ (fs.getD b'.owner []).length ≤ k ∨
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b'.coordinates.length ∨ l.tables.length ≤ b'.owner ∨
+    V.mid.pt.length < b'.logRows ∨ FormFail (Model.blockFormRust b' (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) (l.tables.getD b'.owner default).padding)
 
 /-- **`BOut`, label 3313**: side `k`'s block loop done, `n` blocks (`x23`), its partial total `pr` in `x13`, `x25`;
 the forms `fn`; the side's budget less the totals' growth, which 3391 spends after this cut (on side 0). -/
@@ -1326,9 +1381,10 @@ structure BOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
   side : regs .x24 = BitVec.ofNat 64 k
   n : regs .x23 = BitVec.ofNat 64 (min S.tsel.length (sideBlocks l k).length)
   part : (regs .x13, regs .x25) = Model.limbs pr
-  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+  loop : LoopAt env R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
-  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  records : RecordsAt env l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
   layouts : LayoutsAt l (spOf R0) m bL
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m fn (fcAt l (k + 1)).2 bfm
@@ -1337,6 +1393,18 @@ structure BOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : 
     (spentTo l bc (18 + k) - alignSize (4 * GenF.Layouts.E.byteSize))
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : BlocksModel l bc t V tb fp0 fp1 k fs ts S (min S.tsel.length (sideBlocks l k).length) fn pr
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range k, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
+  blocks_ok : ∀ b' ∈ (sideBlocks l k).take (min S.tsel.length (sideBlocks l k).length),
+    ¬ (fs.length ≤ b'.owner ∨ (fs.getD b'.owner []).length ≤ k ∨
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b'.coordinates.length ∨ l.tables.length ≤ b'.owner ∨
+    V.mid.pt.length < b'.logRows ∨ FormFail (Model.blockFormRust b' (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) (l.tables.getD b'.owner default).padding)
 
 /-- **`SOut`, label 3395**: the three sides done (`x24 = 3`), the forms `fs` and the totals `ts` (four); the records'
 iterator's end, `3` at `sp + 0x3c8`, which the drop at 3400 reads. -/
@@ -1353,6 +1421,13 @@ structure SOut (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfm bt
   heap : HeapAt env live0 τ0 live m (sideOwn bL wb bp bm bk bb [] bfm bt R0 m) (spentTo l bc 20)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : SidesModel l bc t V tb fp0 fp1 3 fs ts
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range 3, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
 
 /-- **`OkOut`, label 3448**: the `BusResult` `r` copied to the slot (owning `brs`, in use, distinct), the sumcheck
 point freed; `memory` (owning `bm`), the tree values and the weights still in use, at `tr`. -/
@@ -1369,6 +1444,9 @@ structure OkOut (bc : Model.BytecodeRust) (bL wb bm brs : List Hole) (V : Bcv) (
     (spentTo l bc 20)
   transcript : TranscriptAtH env m (R0 .x12) tr bs
   model : (chkdRun l bc).run t = some (V, tb) ∧ (Model.verifyBusBalanceRust l bc).run t = some (r, tr)
+  claims_cap :
+    m.getMem (R0 .x10 + BitVec.ofNat 64 GenF.Layouts.BusResult.claims + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = 4#64
+  no_fail : ¬ VerifyBusBalanceFail l bc t
 
 /-! ### The call sites after the GKR
 
@@ -1508,12 +1586,12 @@ def asFormP (k : Nat) (fc : List (List Form) × List (List Nat)) (b : BusBlock) 
   addScaledP ((fc.1.getD b.owner []).getD k {}) (blockBuildP b).2.1 ((fc.2.getD b.owner []).getD k 0) +
     blocksP k (blockStep k fc b) rest
 
-/-- **`AsForm`, label 3015**: `forms[owner][side].add_scaled(&block_form, selector)` in side `k`'s block `j` (`b`), a
-boundary (the next part starts after the call): the target (the forms' row of `b`'s owner, form `k`, at its capacity
-in `capsTo`) and the block's form at `sp + 0x520` (owning `bfb`, capacity `partialCap b |coords|`), with the block
-loop's state: `j` at `x23`, the block at `x8`, the partial total `pr` at `sp + 0x198` and `x25`, the selector at
-`sp + 0x1a8`, `sp + 0x1a0`; the forms `fj` before the block. The top within the block's `add_scaled` and the rest
-(`asFormP`). -/
+/-- **`AsForm`, label 3014**: `forms[owner][side].add_scaled(&block_form, selector)` in side `k`'s block `j` (`b`), a
+boundary before the call's `set x1` (the next part sets the return address and calls at 3015): the target (the forms'
+row of `b`'s owner, form `k`, at its capacity in `capsTo`) and the block's form at `sp + 0x520` (owning `bfb`, capacity
+`partialCap b |coords|`), with the block loop's state: `j` at `x23`, the block at `x8`, the partial total `pr` at
+`sp + 0x198` and `x25`, the selector at `sp + 0x1a8`, `sp + 0x1a0`; the forms `fj` before the block. The top within
+the block's `add_scaled` and the rest (`asFormP`). -/
 structure AsForm (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole))
     (bfm bt bfb : List Hole) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form))
     (ts : List E) (S : SideVals) (j : Nat) (b : BusBlock) (fj : List (List Form)) (pr : E) : Prop where
@@ -1532,9 +1610,10 @@ structure AsForm (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs 
   sel : (m.getMem (spOf R0 + 0x1a8#64), m.getMem (spOf R0 + 0x1a0#64)) = Model.limbs (S.tsel.getD j 0)
   form : FormAtH m (spOf R0 + 0x520#64) (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) bfb
-  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+  loop : LoopAt env R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
-  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  records : RecordsAt env l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
   layouts : LayoutsAt l (spOf R0) m bL
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m fj (capsTo l k j) bfm
@@ -1546,6 +1625,20 @@ structure AsForm (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs 
       alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range k, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
+  blocks_ok : ∀ b' ∈ (sideBlocks l k).take j, ¬ (fs.length ≤ b'.owner ∨ (fs.getD b'.owner []).length ≤ k ∨
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b'.coordinates.length ∨ l.tables.length ≤ b'.owner ∨
+    V.mid.pt.length < b'.logRows ∨ FormFail (Model.blockFormRust b' (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) (l.tables.getD b'.owner default).padding)
+  blk_owner : ¬ fs.length ≤ b.owner
+  blk_side : ¬ (fs.getD b.owner []).length ≤ k
+  blk_coords : ¬ (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b.coordinates.length
 
 /-- **`Pw`, label 3156** (the loop's exit and its skip at `log_rows = 0` meet), inside side `k`'s block `j` (`b`):
 the block loop's state (`BInv`'s, the forms past block `j`'s `add_scaled`) without its registers, which the block
@@ -1569,9 +1662,10 @@ structure Pw (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : Li
   form : FormAtH m (spOf R0 + 0x520#64) (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
       (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) bfb ∧
     m.getMem (spOf R0 + 0x520#64) = BitVec.ofNat 64 (partialCap b b.coordinates.length)
-  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+  loop : LoopAt env R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
-  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  records : RecordsAt env l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
   layouts : LayoutsAt l (spOf R0) m bL
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m (blocksTo l V.mid.pt k (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
@@ -1584,11 +1678,27 @@ structure Pw (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : Li
       alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range k, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
+  blocks_ok : ∀ b' ∈ (sideBlocks l k).take j, ¬ (fs.length ≤ b'.owner ∨ (fs.getD b'.owner []).length ≤ k ∨
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b'.coordinates.length ∨ l.tables.length ≤ b'.owner ∨
+    V.mid.pt.length < b'.logRows ∨ FormFail (Model.blockFormRust b' (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) (l.tables.getD b'.owner default).padding)
+  blk_owner : ¬ fs.length ≤ b.owner
+  blk_side : ¬ (fs.getD b.owner []).length ≤ k
+  blk_coords : ¬ (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b.coordinates.length
+  blk_table : ¬ l.tables.length ≤ b.owner
+  blk_rows : ¬ V.mid.pt.length < b.logRows
 
-/-- **`EvCall`, label 3254**: `block_form.evaluate(&tables[owner].padding)` in side `k`'s block `j` (`b`), a
-boundary (the next part starts after the call): the form at `sp + 0x520`, the table at `x19` (its padding at `x11`,
-`x12`), the selector times `padding_weight` in `x9`, `x20`, with `Pw`'s frame state (the forms past the block's
-`add_scaled`). -/
+/-- **`EvCall`, label 3253**: `block_form.evaluate(&tables[owner].padding)` in side `k`'s block `j` (`b`), a
+boundary before the call's `set x1` (the next part sets the return address and calls at 3254): the form at
+`sp + 0x520`, the table at `x19` (its padding at `x11`, `x12`), the selector times `padding_weight` in `x9`, `x20`,
+with `Pw`'s frame state (the forms past the block's `add_scaled`). -/
 structure EvCall (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs : List (List Hole))
     (bfm bt bfb : List Hole) (V : Bcv) (tb : Model.TState) (fp0 fp1 : List E) (k : Nat) (fs : List (List Form))
     (ts : List E) (S : SideVals) (j : Nat) (b : BusBlock) (fj : List (List Form)) (pr : E) : Prop where
@@ -1608,9 +1718,10 @@ structure EvCall (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs 
   part : (m.getMem (spOf R0 + 0x198#64), m.getMem (spOf R0 + 0x188#64)) = Model.limbs pr
   form : FormAtH m (spOf R0 + 0x520#64) (Model.blockFormRust b (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) bfb
-  loop : LoopAt R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+  loop : LoopAt env R0 m0 m l k (min S.tsel.length (sideBlocks l k).length) S
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
     (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2
-  records : RecordsAt l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
+  records : RecordsAt env l R0 m0 m V.mid.w V.mid.b fp0 fp1 (k + 1) bfs
   layouts : LayoutsAt l (spOf R0) m bL
   rest : Rest l R0 live m wb bp bm bk bb V
   forms : FormsAt l R0 live m (blocksTo l V.mid.pt k (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
@@ -1623,5 +1734,21 @@ structure EvCall (bc : Model.BytecodeRust) (bL wb bp bm bk bb : List Hole) (bfs 
       alignSize (4 * GenF.Layouts.E.byteSize) ≤ τ0 + spentTo l bc (18 + k)
   transcript : TranscriptAtH env m (R0 .x12) tb bs
   model : BlocksModel l bc t V tb fp0 fp1 k fs ts S j fj pr
+  early : ¬ (V.mid.pt.length < l.logMemory ∨ V.mid.pt.length < l.logBytecode ∨ V.mid.mem.length < 2 ∨
+    (tb.checked = true ∧ EvaluateFail bc (V.bpoint l)))
+  sides_ok : ∀ s ∈ List.range k, ¬ ∃ f ts',
+    sidesTo l V.mid.pt V.mid.tv V.mid.w V.mid.b fp0 fp1 s = some (f, ts') ∧
+      sideFail l.tables V.mid.pt V.mid.tv f s (sideArgs l V.mid.w V.mid.b fp0 fp1 s).1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.1 (sideArgs l V.mid.w V.mid.b fp0 fp1 s).2.2.2.2
+  blocks_ok : ∀ b' ∈ (sideBlocks l k).take j, ¬ (fs.length ≤ b'.owner ∨ (fs.getD b'.owner []).length ≤ k ∨
+    (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b'.coordinates.length ∨ l.tables.length ≤ b'.owner ∨
+    V.mid.pt.length < b'.logRows ∨ FormFail (Model.blockFormRust b' (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1
+      (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.2) (l.tables.getD b'.owner default).padding)
+  blk_owner : ¬ fs.length ≤ b.owner
+  blk_side : ¬ (fs.getD b.owner []).length ≤ k
+  blk_coords : ¬ (sideArgs l V.mid.w V.mid.b fp0 fp1 k).2.2.2.1.length < b.coordinates.length
+  blk_table : ¬ l.tables.length ≤ b.owner
+  blk_rows : ¬ V.mid.pt.length < b.logRows
 
 end Rv64mc.ProofF.Bus.VerifyBusBalance

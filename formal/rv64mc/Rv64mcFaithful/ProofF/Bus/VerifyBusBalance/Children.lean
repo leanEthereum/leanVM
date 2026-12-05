@@ -242,7 +242,6 @@ theorem ents_keep {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt 
   have e : (eqp + BitVec.ofNat 64 (24 * k)).toNat = eqp.toNat + 24 * k := toNat_add_ofNat (by omega)
   exact optE_keep (by omega) (h.ents k hkl) fun y h3 h4 => hk _ hm y (by dsimp only; omega) (by dsimp only; omega)
 
-set_option maxHeartbeats 1000000 in
 /-- **`LyK` across a call** writing `ScOut`'s words (a step's, the slot, the transcript), returning with the blocks
 `new` (its `PostRel` of drift `D`) and the transcript at `tt'`, the proof's reference kept. -/
 theorem lyk_call {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt : List E} {vp : Word} {vc : Nat}
@@ -314,7 +313,6 @@ theorem frE_store {c : Nat} (hc : c + 8 ≤ 0x568) (v : Word) {regs' : Reg → W
   exact ⟨hx2, h.frame.trans hf fun a ha => .inl (by subst ha; rw [e, V.x2]; omega),
     Saved.keep' h.saved (by omega) fun a h3 h4 => hf a fun hw => by subst hw; omega⟩
 
-set_option maxHeartbeats 1000000 in
 /-- **`Ch1` from `LyK` after `next_scalars`' `Ok`** (labels 776 to 850): the child's pointer at `sp + 0x148`, the
 combiner's high limb at `sp + 0x30`, the count `1` at `sp + 0xc8`, the push length at `sp + 0x38`. -/
 theorem ch1_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -446,7 +444,6 @@ theorem ch1_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState
     rw [el, e3]
     exact hK4.lk.heap
 
-set_option maxHeartbeats 1000000 in
 /-- **`ErrL` at 2603 from `next_scalars`' `Err`** (labels 776 to 830): its error word at `sp + 0x148`, `x`'s
 pointer in `x14`. -/
 theorem errn_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -523,7 +520,7 @@ theorem errn_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
     refine ⟨⟨frE2, vbb_errL hH (step_none_ch (j := 0) hsc rfl (by decide) hn'), r26.trans h.lk.alloc,
       lc2.layouts⟩, r25.trans h.lk.res, lc2.alloc8, fun _ => r14.trans (kf 0xe0 (by decide) (by decide)
       (by decide)).symm, fun h => absurd h (by decide), ⟨fun h => absurd h (by decide), fun _ => ?_⟩, lc2.weights,
-      ⟨hH'.perm.trans ?_, hH'.allocator, hH'.budget⟩⟩
+      ⟨hH'.perm.trans ?_, hH'.allocator, hH'.budget⟩, ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩⟩
     · rw [m148, hword, BitVec.toNat_ofNat]; decide
     · simp only [layerErrRest, (by decide : ¬ (2603 : Nat) = 2355), ↓reduceIte, lcOwn, List.append_nil,
         List.append_assoc,
@@ -542,7 +539,7 @@ theorem errn_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
 
 end Vx
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 680000 in -- one executor run: the spills and the first child's `next_scalars` call
 /-- **Part B11** (labels 766 to 850): from `Sc`, the equalities' and `x`'s pointers and the claim spilled, the first
 child's `next_scalars(sp + 0x3c0, tr, 2^step)`: to `Ch1` at 851, or to `ErrL` at 2603 on its `Err`. -/
 theorem b11 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nN : Nat}

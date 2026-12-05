@@ -1,0 +1,85 @@
+fuzz_b2_cuts.py fibonacci-rate4.words: 4 patches, mutations cut-wloc
+patch none: halt 304432, 11654062 steps, 84s; Model ['Ok (no fail)']
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-as-form: FAILED 102
+  cut vbb-binv: FAILED 102
+  cut vbb-bout: FAILED 2
+  cut vbb-ev-call: FAILED 102
+  cut vbb-pw: FAILED 102
+  cut vbb-sinv: FAILED 2
+  cut vbb-as-form FAILED: AsForm: sw_loc
+  cut vbb-as-form FAILED: AsForm: sw_loc,records
+  cut vbb-binv FAILED: BInv: sw_loc
+  cut vbb-binv FAILED: BInv: sw_loc,records
+  cut vbb-bout FAILED: BOut: sw_loc
+  cut vbb-bout FAILED: BOut: sw_loc,records
+  cut vbb-ev-call FAILED: EvCall: sw_loc
+  cut vbb-ev-call FAILED: EvCall: sw_loc,records
+  cut vbb-pw FAILED: Pw: sw_loc
+  cut vbb-pw FAILED: Pw: sw_loc,records
+  cut vbb-sinv FAILED: SInv: records
+patch unchecked: halt 304432, 11115510 steps, 46s; Model ['Ok (no fail)']
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-as-form: FAILED 102
+  cut vbb-binv: FAILED 102
+  cut vbb-bout: FAILED 2
+  cut vbb-ev-call: FAILED 102
+  cut vbb-pw: FAILED 102
+  cut vbb-sinv: FAILED 2
+  cut vbb-as-form FAILED: AsForm: sw_loc
+  cut vbb-as-form FAILED: AsForm: sw_loc,records
+  cut vbb-binv FAILED: BInv: sw_loc
+  cut vbb-binv FAILED: BInv: sw_loc,records
+  cut vbb-bout FAILED: BOut: sw_loc
+  cut vbb-bout FAILED: BOut: sw_loc,records
+  cut vbb-ev-call FAILED: EvCall: sw_loc
+  cut vbb-ev-call FAILED: EvCall: sw_loc,records
+  cut vbb-pw FAILED: Pw: sw_loc
+  cut vbb-pw FAILED: Pw: sw_loc,records
+  cut vbb-sinv FAILED: SInv: records
+patch one-row: halt 304432, 11651687 steps, 84s; Model ['Ok (no fail)']
+  exits and panics reached: 3153 Pw skip (log_rows = 0) x1
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-as-form: FAILED 102
+  cut vbb-binv: FAILED 102
+  cut vbb-bout: FAILED 2
+  cut vbb-ev-call: FAILED 102
+  cut vbb-pw: FAILED 102
+  cut vbb-sinv: FAILED 2
+  cut vbb-as-form FAILED: AsForm: sw_loc
+  cut vbb-as-form FAILED: AsForm: sw_loc,records
+  cut vbb-binv FAILED: BInv: sw_loc
+  cut vbb-binv FAILED: BInv: sw_loc,records
+  cut vbb-bout FAILED: BOut: sw_loc
+  cut vbb-bout FAILED: BOut: sw_loc,records
+  cut vbb-ev-call FAILED: EvCall: sw_loc
+  cut vbb-ev-call FAILED: EvCall: sw_loc,records
+  cut vbb-pw FAILED: Pw: sw_loc
+  cut vbb-pw FAILED: Pw: sw_loc,records
+  cut vbb-sinv FAILED: SInv: records
+patch no-blocks-count: halt 300992, 10009448 steps, 35s; Model ['Ok (no fail)']
+  skip edge 2869 to 3320 checked (vbb-skip): 1
+  exits and panics reached: -
+  contract VerifyBusBalanceC: calls 1, conv 0, fail 0, inflight 0, pre_fail 0, vacuous False
+  cut vbb-as-form: FAILED 102
+  cut vbb-binv: FAILED 102
+  cut vbb-bout: FAILED 2
+  cut vbb-ev-call: FAILED 102
+  cut vbb-pw: FAILED 102
+  cut vbb-sinv: FAILED 2
+  cut vbb-as-form FAILED: AsForm: sw_loc
+  cut vbb-as-form FAILED: AsForm: sw_loc,records
+  cut vbb-binv FAILED: BInv: sw_loc
+  cut vbb-binv FAILED: BInv: sw_loc,records
+  cut vbb-bout FAILED: BOut: sw_loc
+  cut vbb-bout FAILED: BOut: sw_loc,records
+  cut vbb-ev-call FAILED: EvCall: sw_loc
+  cut vbb-ev-call FAILED: EvCall: sw_loc,records
+  cut vbb-pw FAILED: Pw: sw_loc
+  cut vbb-pw FAILED: Pw: sw_loc,records
+  cut vbb-sinv FAILED: SInv: records
+cuts held: p3153 1, skip-sw 2327, vbb-as-coord 2327, vbb-as-form 135, vbb-binv 135, vbb-bout 3, vbb-bp 4, vbb-bs 4, vbb-ch1 28, vbb-chk 28, vbb-chkd 4, vbb-cl 4, vbb-claim-call-a 4, vbb-claim-call-b 4, vbb-ev-call 135, vbb-eval-call 2, vbb-fin 4, vbb-forms-call 4, vbb-fw-call-a 4, vbb-fw-call-b 4, vbb-ginv 28, vbb-gkr-out 4, vbb-gkr0 4, vbb-grd 4, vbb-mem 4, vbb-ml-call-a 28, vbb-ml-call-b 56, vbb-ok-out 4, vbb-prod 168, vbb-prods 14, vbb-pw 135, vbb-sc 28, vbb-sc-call 4, vbb-sel-call-a 12, vbb-sel-call-b 12, vbb-sh-call 12, vbb-sinv 4, vbb-skip 12, vbb-smp-1 4, vbb-smp-b 4, vbb-smp-c 4, vbb-sout 4, vbb-trymap-call 4, vbb-vals 28, vbb-wts 4, vbb-ys 28
+summary: 4 patches, 1648 failures
+rc 1

@@ -1,0 +1,41 @@
+capture.py --contracts vbb --cut vbb-fin --cut vbb-cl --cut vbb-bs --cut vbb-bp --cut vbb-chkd --cut vbb-sinv --cut vbb-binv --cut vbb-as-form --cut vbb-pw --cut vbb-ev-call --cut vbb-bout --cut vbb-sout --cut vbb-ok-out --mutate cut-nofail --jobs 1 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words
+mode contracts, contracts vbb, mutations cut-nofail, cuts vbb-fin,vbb-cl,vbb-bs,vbb-bp,vbb-chkd,vbb-sinv,vbb-binv,vbb-as-form,vbb-pw,vbb-ev-call,vbb-bout,vbb-sout,vbb-ok-out, windows on, seed 0, 1 runs
+run fibonacci-rate4: 16664 words, 114356401 steps, 140s, halt 0; allocations 8638, frees 8638
+  cut vbb-as-form: FAILED 147
+  cut vbb-binv: FAILED 147
+  cut vbb-bout: FAILED 3
+  cut vbb-bp: FAILED 1
+  cut vbb-bs: FAILED 1
+  cut vbb-chkd: FAILED 1
+  cut vbb-cl: FAILED 1
+  cut vbb-ev-call: FAILED 147
+  cut vbb-fin: held 1
+  cut vbb-ok-out: FAILED 1
+  cut vbb-pw: FAILED 147
+  cut vbb-sinv: FAILED 3
+  cut vbb-sout: FAILED 1
+  cut vbb-cl FAILED: Cl: mem_len
+  cut vbb-bs FAILED: Bs: mem_len
+  cut vbb-bp FAILED: Bp: mem_len
+  cut vbb-chkd FAILED: Chkd: mem_len
+  cut vbb-sinv FAILED: SInv: early
+  cut vbb-binv FAILED: BInv: early
+  cut vbb-as-form FAILED: AsForm: early
+  cut vbb-pw FAILED: Pw: early
+  cut vbb-ev-call FAILED: EvCall: early
+  cut vbb-binv FAILED: BInv: early
+  cut vbb-as-form FAILED: AsForm: early
+  cut vbb-pw FAILED: Pw: early
+  cut vbb-ev-call FAILED: EvCall: early
+  cut vbb-binv FAILED: BInv: early
+  cut vbb-as-form FAILED: AsForm: early
+  cut vbb-pw FAILED: Pw: early
+  cut vbb-ev-call FAILED: EvCall: early
+  cut vbb-binv FAILED: BInv: early
+  cut vbb-as-form FAILED: AsForm: early
+  cut vbb-pw FAILED: Pw: early
+VerifyBusBalanceC: 1 calls (0 in flight at the stop), Pre fails at 0, convention fails at 0, post/frame/heap/stop failures 0
+  call sites (caller (hooked function), return address, where the pointers are, Pre held): calls
+    Verifier.Walk (Verifier.Bus.VerifyBusBalance) 80007c3c | depth 14, P 285768, ok | Pre held: 1
+summary: contracts vbb, 1 runs, 1 calls checked, 600 failures (Pre 0, other 0), 0 shadow/ABI errors, 600 cut failures, Model route 0 checked 0 failures, 140s (VerifyBusBalanceC 1 calls, Pre fails 0, other failures 0)
+rc 1

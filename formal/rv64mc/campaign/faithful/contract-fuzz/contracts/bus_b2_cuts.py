@@ -12,7 +12,7 @@
 import collections
 from llff import align_size
 from contracts.common import Contract, MUT, STACKLIM, STACKTOP, BOT, TOP, ALLOC, ALLOC_SIZE, stop_exact, in_window, \
-    dst_ok, read_ok, apart
+    dst_ok, read_ok, apart, STATIC
 from contracts import vbb_model as VM, vbb_read as RD
 from contracts.bus_b2 import caps, eq_kernel_p, alloc_p
 
@@ -1034,7 +1034,7 @@ def cut_err_l(L):
         """`ErrL` (labels 2355, 2461, 2482, 2603): a GKR layer's `Err` (the sumcheck's, `GkrLayer`, a child's
         `next_scalars`, the first child's); `ALLOC + 8` at `sp + 0x150`, the first child's buffer in `x14` at 2603
         and 2482, the error word `StreamExhausted` in `x19` at 2482; the layouts, the weights and the layer's blocks
-        left."""
+        left; at 2482 and 2461 the children within their capacity (`kids`)."""
         s, r = err_gate(cap, 'ErrL')
         if r:
             return r
@@ -1046,9 +1046,16 @@ def cut_err_l(L):
         code = STREAM_EXHAUSTED + cut_mut('stream')
         stream = L != 2482 or cap.x[19] == code
         word = (L != 2355 or err_word(cap.x[16])) and (L != 2603 or err_word(cap.peek(s.sp + 0x148)))
+        # `kids`: the children the free loop at 2492 (2573) reads, within the children's capacity; `cut-kids` takes
+        # that count to be the capacity plus one
+        kcap = {2482: cap.x[11], 2461: cap.peek(s.sp + 0x70)}.get(L)
+        kn = {2482: cap.x[18] + 1, 2461: cap.x[22]}.get(L)
+        if kcap is not None and cut_mut('kids'):
+            kn = kcap + 1
+        kids = kcap is None or kn <= kcap
         return check('ErrL', s, f + [('res', cap.x[25] == s.res), ('alloc8', cap.peek(s.sp + 0x150) == ALLOC + 8),
                                      ('x14', x14), ('stream', stream), ('word', word)] + weights_fields(cap, s) +
-                     heap_fields(cap, s, bl + weights_buf(cap, s) + rest, s.P))
+                     heap_fields(cap, s, bl + weights_buf(cap, s) + rest, s.P) + [('kids', kids)])
     return cut
 
 
@@ -1237,6 +1244,82 @@ def late_fields(cap, s):
             ('values_len', p(sp + 0xf0) == 3)]
 
 
+# -- `¬ VerifyBusBalanceFail`'s pieces (`FailSplit.lean`), as the cuts from `Fin` on carry them --
+def eval_fail(s):
+    """`tb.checked = true ∧ EvaluateFail bc (V.bpoint l)`: the transcript's `checked` after `bytecode_value`, and
+    `Bytecode::evaluate`'s panic at `bytecode_point` (`evaluate_ref`'s `'panic'`)."""
+    return bool(s.R.t_bv[-1]) and B2.evaluate_ref(s.bc[0], s.bc[1], s.R.bpoint)[0] == 'panic'
+
+
+def early_fields(s, n):
+    """The early checks' negations, each its field: `Fin` the point's two slices, `Cl` to `Bp` also `memory`'s
+    length, `Chkd` also `Bytecode::evaluate`'s panic."""
+    R, lo = s.R, s.lo
+    f = [('pt_mem', not len(R.point) < lo['log_memory']), ('pt_bc', not len(R.point) < lo['log_bytecode'])]
+    if n >= 3:
+        # `cut-nofail`: the twin takes `memory` to be shorter than two (each `mem_len`, `early`, `no_fail`)
+        f.append(('mem_len', not len(R.memory) < (2 + len(R.memory) if cut_mut('nofail') else 2)))
+    if n >= 4:
+        f.append(('eval', not eval_fail(s)))
+    return f
+
+
+def early_fail(s):
+    """`EarlyFail` at the Model's values."""
+    return not all(ok for _, ok in early_fields(s, 4))
+
+
+def block_fail(s, k, forms, b):
+    """`BlockFail tables point forms k sw beta b`: `forms[owner]`, `forms[owner][side]`, `side_weights[slot]`,
+    `tables[owner]`, `point[..log_rows]`, `Form::evaluate`'s column, `forms` the side's at its start."""
+    return not all(ok for _, ok in blk_fields(s, k, forms, b, 6))
+
+
+def blk_fields(s, k, forms, b, n):
+    """Block `b`'s checks taken so far, each its field: the first `n` of `BlockFail`'s disjuncts, negated."""
+    lo = s.lo
+    _, _, _, sw, beta = side_args(s, k)
+    o = b['owner']
+    row = forms[o] if o < len(forms) else []
+    pad = lo['tables'][o] if o < len(lo['tables']) else []
+    bf = VM.block_form(b['coords'], sw, beta)
+    f = [('blk_owner', not len(forms) <= o), ('blk_side', not len(row) <= k),
+         # `cut-sidesok`: the twin takes every block to have more coordinates than side weights (each `blk_coords`,
+         # `blocks_ok` after a block, `sides_ok` after a side, `no_fail`)
+         ('blk_coords', not len(sw) < len(b['coords']) + (len(sw) + 1 if cut_mut('sidesok') else 0)),
+         ('blk_table', not len(lo['tables']) <= o),
+         ('blk_rows', not len(s.R.point) < b['log_rows']),
+         ('blk_eval', not any(i >= len(pad) for m, _ in bf for i in m))]
+    return f[:n]
+
+
+def side_fail(s, k):
+    """`SideFailAt` at side `k`: its head's (`known`'s `dot`; `eq_eval`'s lengths always agree), a block's among the
+    first `|tables placements|`, or `tree_values[side]`."""
+    S = s.R.sides[k]
+    blocks, sl = side_args(s, k)[:2]
+    return (S.known is None or any(block_fail(s, k, S.forms0, b) for b in blocks[:len(sl['tables'])]) or
+            len(s.R.tv) <= k)
+
+
+def side_nf(s, k, forms, j, b=None, n=0):
+    """The side and block cuts' fields: `early`, `sides_ok` (the sides before `k`), `blocks_ok` (side `k`'s first
+    `j` blocks from its forms `forms`), and block `b`'s first `n` checks."""
+    blocks = side_args(s, k)[0]
+    f = [('early', not early_fail(s)), ('sides_ok', not any(side_fail(s, i) for i in range(k)))]
+    if j is not None:
+        f.append(('blocks_ok', not any(block_fail(s, k, forms, bb) for bb in blocks[:j])))
+    return f + (blk_fields(s, k, forms, b, n) if n else [])
+
+
+def ok_fail_fields(cap, s):
+    """`OkOut`'s `claims_cap` (the result's claims capacity, `4`; `cut-claimscap` expects `3`) and `no_fail` (by
+    `vbbFail_split`: no early panic and no side's)."""
+    want = 3 if cut_mut('claimscap') else 4
+    return [('claims_cap', cap.peek(s.res + 0) == want),
+            ('no_fail', not (early_fail(s) or any(side_fail(s, i) for i in range(3))))]
+
+
 def cut_mem(cap):
     """`Mem` (label 2121): the GKR done and `count != 0` checked; the values at `x23` (capacity `x18`)."""
     s = ctx(cap)
@@ -1271,7 +1354,7 @@ def cut_fin(cap):
         ('values_len', cap.peek(s.sp + 0xf0) == 3), ('point_ptr', cap.peek(s.sp + 0x120) == cap.peek(s.sp + 0x2e0))] +
         layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'fin', (cap.peek(s.sp + 0x140), x[18])), spent_to(s, 5)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)] + early_fields(s, 2))
 
 
 def cut_trymap_call(cap):
@@ -1324,7 +1407,7 @@ def cut_cl(cap):
         ('values_len', p(sp + 0xf0) == 3)] +
                  layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'cl', vals_c(cap, s)), spent_to(s, 10)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bf)), ('model', True)] + early_fields(s, 3))
 
 
 def opt_none_at(cap, a, n):
@@ -1371,7 +1454,7 @@ def cut_bs(cap):
         ('point_ptr', x[8] == p(s.sp + 0x2e0)), ('slot_len', x[9] == 4), ('tr', x[20] == s.ta)] + late_fields(cap, s) +
         layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'bs', vals_c(cap, s)), spent_to(s, 11)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + early_fields(s, 3))
 
 
 def cut_bp(cap):
@@ -1391,7 +1474,7 @@ def cut_bp(cap):
         ('slot_len', x[9] == 4), ('tr', x[20] == s.ta), ('mf_lo', x[24] == x[23])] + late_fields(cap, s) +
         layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 12)) + [
-        ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)] + early_fields(s, 3))
 
 
 def cut_eval_call(cap):
@@ -1428,7 +1511,7 @@ def cut_chkd(cap):
                  late_fields(cap, s) +
                  layouts_fields(cap, s)[0] +
         heap_fields(cap, s, post_own(cap, s, 'bp', vals_c(cap, s)), spent_to(s, 14)) + [
-        ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, R.t_bv)), ('model', True)] + early_fields(s, 4))
 
 
 def cut_fw_call(side):
@@ -1556,7 +1639,22 @@ def records_fields(cap, s, k0):
         ok = ok and p(r + 40) == sp + 0x218 + 56 * k
         ok = ok and p(r + 56) == len(sw) and es_at(cap, p(r + 48), sw)
         ok = ok and (p(r + 64), p(r + 72)) == tuple(beta)
+        wl = wloc_ok(cap, s, k, p(r + 48))
+        ok = ok and wl
     return [('records', ok)] + layouts_fields(cap, s)[0]
+
+
+def wloc_ok(cap, s, k, a):
+    """`wloc` / `sw_loc`: sides `0`, `1`'s weights at the buffer `Rest` owns (`sp + 0x2c8`; `cut-wloc` takes it 16
+    bytes on), side `2`'s in static data below the allocator's static (`cut-wloc2` asks the heap instead), its 16
+    bytes in a window and 8-aligned (`cut-wloc3` asks them outside every window, `cut-wloc4` misaligned)."""
+    if k < 2:
+        return a == cap.peek(s.sp + 0x2c8) + (16 if cut_mut('wloc') else 0)
+    win = in_window(a, 16) != cut_mut('wloc3')
+    al = (a % 8 == 0) != cut_mut('wloc4')
+    if cut_mut('wloc2'):
+        return BOT <= a < TOP and win and al
+    return STATIC <= a < ALLOC and win and al
 
 
 def cut_sinv(cap):
@@ -1573,7 +1671,44 @@ def cut_sinv(cap):
         ('side', cap.x[24] == k + (1 if cut_mut('sinv') else 0))] + records_fields(cap, s, k) +
         rest_fields(cap, s) + forms_fields(cap, s, forms, fc[1]) + totals_fields(cap, s, k) +
         heap_fields(cap, s, side_own(cap, s, k), spent_to(s, 17 + k)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, k, None, None))
+
+
+def cut_skip(cap):
+    """Label 3320 on B32's skip edge from 2869 (`n = min(|tsel|, |blocks|) = 0`, no `LoopAt`): what B37's path to
+    `E::sum` at 3339 and on to `SInv (k + 1)` reads there, `BOut`'s fields but the total and the slots the block loop
+    writes after 2869: the frame, `Sd`, `side`, `n = 0` in `x22`; the selectors as 3319 to 3336 read them (`fsel`'s
+    length at `sp + 0xe8`, its elements at `sp + 0xf8`; `tsel`'s length in `x11`, its elements at `sp + 0x178`), each
+    within its capacity (`sp + 0x4d8`, `sp + 0x4f0`, `SelectorsPost`); `known` (3351), `16 k` at `sp + 0x170` (3343),
+    record `k`'s buffer at `sp + 0xd8`, `sp + 0xe0`; the records from `k + 1`, `Rest`, the forms, the totals, the heap
+    (`loop_own`: the selectors' and shifted buffers, freed after the sum), the transcript, `early`, `sides_ok`.
+    Checked where the Model's `n` is `0`, which only the skip edge reaches (`SKIP_HITS` counts those); `cut-skip`
+    expects `n = 1`, `cut-skipcap` one more than each selector's length within its capacity."""
+    s = ctx(cap)
+    k = getattr(s, 'cur_side', None)
+    if k is None or k >= len(s.R.sides):
+        return 'Skip reached past the Model\'s sides'
+    S, p, sp, x = s.R.sides[k], cap.peek, s.sp, cap.x
+    n = min(len(S.tsel), len(side_args(s, k)[0]))
+    if n > 0:       # 3319's fall-through after the block loop (`BOut`), not the skip edge
+        return None
+    SKIP_HITS[0] += 1
+    m = 1 if cut_mut('skipcap') else 0
+    sel = [('n', x[22] == (1 if cut_mut('skip') else 0)),
+           ('fsel', p(sp + 0xe8) == len(S.fsel) and (not S.fsel or es_at(cap, p(sp + 0xf8), S.fsel))),
+           ('tsel', x[11] == len(S.tsel) and (not S.tsel or es_at(cap, p(sp + 0x178), S.tsel))),
+           ('fsel_cap', len(S.fsel) + m <= p(sp + 0x4d8)), ('tsel_cap', len(S.tsel) + m <= p(sp + 0x4f0)),
+           ('known', (p(sp + 0x108), p(sp + 0x100)) == tuple(S.known)), ('k16', p(sp + 0x170) == 16 * k),
+           ('fp', p(sp + 0xd8) == p(sp + 0x3d0 + 80 * k + 8) and p(sp + 0xe0) == p(sp + 0x3d0 + 80 * k))]
+    fc = fc_side(s, k)
+    return check('Skip', s, fr_fields(cap, s) + side_fields(cap, s) + [('side', x[24] == k)] + sel +
+                 records_fields(cap, s, k + 1) + rest_fields(cap, s) + forms_fields(cap, s, S.forms0, fc[1]) +
+                 totals_fields(cap, s, k) +
+                 heap_fields(cap, s, loop_own(cap, s, k), spent_to(s, 18 + k) - align_size(64)) +
+                 [('transcript', tr_at(cap, s, s.ta, s.R.t_bv))] + side_nf(s, k, None, None))
+
+
+SKIP_HITS = [0]
 
 
 def cut_sel_call(tables):
@@ -1616,14 +1751,17 @@ def cut_sh_call(cap):
 
 
 def loop_fields(cap, s, k, S):
-    """`Lp`: what the block loop keeps of side `k`: the selectors (`sp + 0xf8`, `sp + 0x178`), `known`, `beta`, the
-    weights, the side's words."""
+    """`Lp`: what the block loop keeps of side `k`: the selectors (`sp + 0xf8`, `sp + 0x178`) within their capacities
+    (`sp + 0x4d8`, `sp + 0x4f0`; `cut-selcap` asks one more), `known`, `beta`, the weights, the side's words."""
     p, sp = cap.peek, s.sp
     blocks, _, _, sw, beta = side_args(s, k)
     return [('fsel', p(sp + 0xe8) == len(S.fsel) and (not S.fsel or es_at(cap, p(sp + 0xf8), S.fsel))),
             ('tsel', p(sp + 0xc8) == len(S.tsel) and (not S.tsel or es_at(cap, p(sp + 0x178), S.tsel))),
+            ('fsel_cap', len(S.fsel) + cut_mut('selcap') <= p(sp + 0x4d8)),
+            ('tsel_cap', len(S.tsel) + cut_mut('selcap') <= p(sp + 0x4f0)),
             ('known', (p(sp + 0x108), p(sp + 0x100)) == tuple(S.known)),
             ('sbeta', (p(sp + 0x4c8), p(sp + 0x4d0)) == tuple(beta)),
+            ('sw_loc', wloc_ok(cap, s, k, p(sp + 0x118) - 8)),
             ('sw', p(sp + 0x120) == len(sw) and es_at(cap, p(sp + 0x118) - 8, sw)),
             ('words', p(sp + 0x148) == k and p(sp + 0x138) == min(len(S.tsel), len(blocks)) and
              p(sp + 0x158) == p(sp + 0x3b0) and p(sp + 0x160) == len(s.lo['tables']) and
@@ -1655,7 +1793,7 @@ def cut_binv(cap):
         ('part', (x[13], x[25]) == tuple(B.pr0))] + loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) +
         rest_fields(cap, s) + forms_fields(cap, s, B.forms0, fc[1]) + totals_fields(cap, s, k) + [
         ('perm', perm_ok(cap, s, loop_own(cap, s, k))), ('allocator', allocator_ok(cap)), ('budget', budget),
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, k, S.forms0, j))
 
 
 def partial_form(b, sw, beta, k):
@@ -1711,9 +1849,27 @@ def cut_as_coord(cap):
         ('weight', (x[12], x[13]) == mstep('as', w)), ('pre', add_scaled_pre(cap, fbs))])
 
 
+# The two calls' return bases (`L.s108.hi`, `L.s119.hi`, `GenF/Link/Verifier/Bus.lean`).
+S108_HI, S119_HI = 0x8000b138, 0x8000c4f4
+
+
+
+def cut_x1_as(cap):
+    """The positive control of `cut-x1`: at 3015, after the `set x1`, `x1` holds `L.s108.hi`."""
+    return None if cap.x[1] == S108_HI else 'x1 at 3015: %#x' % cap.x[1]
+
+
+def cut_x1_ev(cap):
+    """The positive control of `cut-x1`: at 3254, after the `set x1`, `x1` holds `L.s119.hi`."""
+    return None if cap.x[1] == S119_HI else 'x1 at 3254: %#x' % cap.x[1]
+
+
 def cut_as_form(cap):
-    """`AsForm` (label 3015): `forms[owner][side].add_scaled(&block_form, selector)`; the block's form at
-    `sp + 0x520`, the target's capacity the chain's."""
+    """`AsForm` (label 3014, before the call's `set x1`): `forms[owner][side].add_scaled(&block_form, selector)`; the
+    block's form at `sp + 0x520`, the target's capacity the chain's. `cut-x1` asks `x1` to hold the call's return base
+    already (`L.s108.hi`), which it does only after 3014."""
+    if cut_mut('x1') and cap.x[1] != S108_HI:
+        return 'AsForm: x1'
     s = ctx(cap)
     kj = getattr(s, 'cur_block', None)
     if kj is None:
@@ -1723,6 +1879,7 @@ def cut_as_form(cap):
     B = S.blocks[j]
     blocks, _, _, sw, beta = side_args(s, k)
     b = blocks[j]
+    bform = VM.block_form(b['coords'], sw, beta)  # `blockFormRust`, `getD` past the weights
     o = b['owner']
     x, p = cap.x, cap.peek
     fc = fc_side(s, k)
@@ -1736,16 +1893,16 @@ def cut_as_form(cap):
     budget = cap.hi + as_form_p(k, fc, b, blocks[j + 1:]) + align_size(64) <= s.tau0 + spent_to(s, 18 + k)
     return check('AsForm', s, fr_fields(cap, s) + [
         ('self', x[10] == row + 24 * k and norm_form(f) == norm_form(B.forms0[o][k]) and p(x[10]) == fc[1][o][k]),
-        ('other', x[11] == s.sp + 0x520 and norm_form(g) == norm_form(B.bf) and
+        ('other', x[11] == s.sp + 0x520 and norm_form(g) == norm_form(bform) and
          p(x[11]) == partial_cap(b, len(b['coords']))),
         ('weight', (x[12], x[13]) == tuple(B.sel)), ('pre', add_scaled_pre(cap, fbs))] + side_fields(cap, s) + [
         ('block', j < len(blocks)), ('bptr', x[8] == (p(s.sp + 0x168) + 48 * j) & M64),
         ('blk', x[23] == j and j < n), ('part', (p(s.sp + 0x198), x[25]) == mstep('asf', B.pr0)),
-        ('sel', (p(s.sp + 0x1a8), p(s.sp + 0x1a0)) == tuple(B.sel)), ('form', norm_form(fb) == norm_form(B.bf))] +
+        ('sel', (p(s.sp + 0x1a8), p(s.sp + 0x1a0)) == tuple(B.sel)), ('form', norm_form(fb) == norm_form(bform))] +
         loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
         forms_fields(cap, s, B.forms0, fc[1]) + totals_fields(cap, s, k) + [
         ('perm', perm_ok(cap, s, loop_own(cap, s, k) + bfb)), ('allocator', allocator_ok(cap)), ('budget', budget),
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, k, S.forms0, j, b, 3))
 
 
 def pad_low(pt, n):
@@ -1789,11 +1946,14 @@ def cut_pw(cap):
         loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
         forms_fields(cap, s, fj, fc[1]) + totals_fields(cap, s, k) + [
         ('perm', perm_ok(cap, s, loop_own(cap, s, k) + fbs)), ('allocator', allocator_ok(cap)), ('budget', budget),
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, k, S.forms0, j, b, 5))
 
 
 def cut_ev_call(cap):
-    """`EvCall` (label 3254): `block_form.evaluate(&tables[owner].padding)`, the form at `sp + 0x520`."""
+    """`EvCall` (label 3253, before the call's `set x1`): `block_form.evaluate(&tables[owner].padding)`, the form at
+    `sp + 0x520`. `cut-x1` asks `x1` to hold `L.s119.hi` already."""
+    if cut_mut('x1') and cap.x[1] != S119_HI:
+        return 'EvCall: x1'
     s = ctx(cap)
     kj = getattr(s, 'cur_block', None)
     if kj is None:
@@ -1827,7 +1987,7 @@ def cut_ev_call(cap):
         loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
         forms_fields(cap, s, fj, fc[1]) + totals_fields(cap, s, k) + [
         ('perm', perm_ok(cap, s, loop_own(cap, s, k) + bfb)), ('allocator', allocator_ok(cap)), ('budget', budget),
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, k, S.forms0, j, b, 5))
 
 
 def cut_bout(cap):
@@ -1848,7 +2008,7 @@ def cut_bout(cap):
         loop_fields(cap, s, k, S) + records_fields(cap, s, k + 1) + rest_fields(cap, s) +
         forms_fields(cap, s, S.forms1, fc[1]) +
         totals_fields(cap, s, k) + heap_fields(cap, s, loop_own(cap, s, k), spent_to(s, 18 + k) - align_size(64)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, k, S.forms0, n))
 
 
 def cut_sout(cap):
@@ -1864,7 +2024,7 @@ def cut_sout(cap):
         ('totals', evec_at(cap, s.sp + 0x390, tot) and cap.peek(s.sp + 0x390) == 4)] + layouts_fields(cap, s)[0] + [
         ('iter_end', cap.peek(s.sp + 0x3c8) == 3 + (1 if cut_mut('iter') else 0))] +
         heap_fields(cap, s, side_own(cap, s, 3), spent_to(s, 20)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_bv)), ('model', True)] + side_nf(s, 3, None, None))
 
 
 def cut_ok_out(cap):
@@ -1887,16 +2047,17 @@ def cut_ok_out(cap):
         ('result', got == want and all(b in lv for b in bs) and len(set(bs)) == len(bs)),
         ('rest', evec_at(cap, s.sp + 0x2f0, s.R.memory) and buf_live(cap, p(s.sp + 0x140), 3, p(s.sp + 0xc0)) and
          weights_fields(cap, s)[0][1])] + layouts_fields(cap, s)[0] + heap_fields(cap, s, own, spent_to(s, 20)) + [
-        ('transcript', tr_at(cap, s, s.ta, s.R.t_out)), ('model', True)])
+        ('transcript', tr_at(cap, s, s.ta, s.R.t_out)), ('model', True)] + ok_fail_fields(cap, s))
 
 
-CUT_MUTATIONS = ['cut-ptcap', 'cut-grd', 'cut-wts', 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cut-mlcall', 'cut-mem',
-                 'cut-fin',
-                 'cut-trymap', 'cut-claim', 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw',
-                 'cut-forms', 'cut-sinv', 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout',
-                 'cut-sout', 'cut-ok', 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk',
-                 'cut-prod', 'cut-prods', 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw',
-                 'cut-iter', 'cut-layouts', 'cut-errword', 'cut-errfr']
+CUT_MUTATIONS = ['cut-ptcap', 'cut-claimscap', 'cut-selcap', 'cut-kids', 'cut-skip', 'cut-skipcap', 'cut-wloc',
+                 'cut-wloc2', 'cut-wloc3', 'cut-wloc4', 'cut-x1', 'cut-nofail', 'cut-sidesok', 'cut-grd', 'cut-wts',
+                 'cut-gkr0', 'cut-ginv', 'cut-gkrout', 'cut-mlcall', 'cut-mem', 'cut-fin', 'cut-trymap', 'cut-claim',
+                 'cut-cl', 'cut-sc', 'cut-bs', 'cut-bp', 'cut-eval', 'cut-chkd', 'cut-fw', 'cut-forms', 'cut-sinv',
+                 'cut-sel', 'cut-sh', 'cut-binv', 'cut-as', 'cut-pw', 'cut-ev', 'cut-bout', 'cut-sout', 'cut-ok',
+                 'cut-saved', 'cut-err', 'cut-errl', 'cut-smp', 'cut-lsc', 'cut-ch', 'cut-chk', 'cut-prod', 'cut-prods',
+                 'cut-ys', 'cut-vals', 'cut-cursor', 'cut-stream', 'cut-asf', 'cut-evw', 'cut-iter', 'cut-layouts',
+                 'cut-errword', 'cut-errfr']
 CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-smp-a': (MOD, lab(269), cut_smp(269)), 'vbb-smp-b': (MOD, lab(380), cut_smp(380)),
         'vbb-smp-c': (MOD, lab(476), cut_smp(476)), 'vbb-smp-1': (MOD, lab(284), cut_smp(284)),
@@ -1918,11 +2079,13 @@ CUTS = {'vbb-grd': (MOD, lab(71), cut_grd), 'vbb-wts': (MOD, lab(534), cut_wts),
         'vbb-bp': (MOD, lab(2415), cut_bp), 'vbb-eval-call': (MOD, lab(2452), cut_eval_call),
         'vbb-chkd': (MOD, lab(2668), cut_chkd), 'vbb-fw-call-a': (MOD, lab(2698), cut_fw_call(0)),
         'vbb-fw-call-b': (MOD, lab(2716), cut_fw_call(1)), 'vbb-forms-call': (MOD, lab(2747), cut_forms_call),
-        'vbb-sinv': (MOD, lab(2797), cut_sinv), 'vbb-sel-call-a': (MOD, lab(2829), cut_sel_call(False)),
+        'vbb-sinv': (MOD, lab(2797), cut_sinv), 'vbb-skip': (MOD, lab(3320), cut_skip),
+        'vbb-sel-call-a': (MOD, lab(2829), cut_sel_call(False)),
         'vbb-sel-call-b': (MOD, lab(2840), cut_sel_call(True)), 'vbb-sh-call': (MOD, lab(2851), cut_sh_call),
         'vbb-binv': (MOD, lab(2930), cut_binv), 'vbb-as-coord': (MOD, lab(3003), cut_as_coord),
-        'vbb-as-form': (MOD, lab(3015), cut_as_form), 'vbb-pw': (MOD, lab(3156), cut_pw),
-        'vbb-ev-call': (MOD, lab(3254), cut_ev_call), 'vbb-bout': (MOD, lab(3313), cut_bout),
+        'vbb-x1-as': (MOD, lab(3015), cut_x1_as), 'vbb-x1-ev': (MOD, lab(3254), cut_x1_ev),
+        'vbb-as-form': (MOD, lab(3014), cut_as_form), 'vbb-pw': (MOD, lab(3156), cut_pw),
+        'vbb-ev-call': (MOD, lab(3253), cut_ev_call), 'vbb-bout': (MOD, lab(3313), cut_bout),
         'vbb-sout': (MOD, lab(3395), cut_sout), 'vbb-ok-out': (MOD, lab(3448), cut_ok_out)}
 
 

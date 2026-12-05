@@ -152,7 +152,6 @@ namespace Vx
 variable (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0)
 include V
 
-set_option maxHeartbeats 1000000 in
 /-- **`LyK` across an allocation** by a callee's step (`AllocNew` of the block `⟨q, alignSize s⟩`): `LyK` owns the
 new block last, `alignSize s` more spent. -/
 theorem lyk_alloc {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt : List E} {vp : Word} {vc : Nat}
@@ -197,7 +196,6 @@ theorem lyk_alloc {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt 
       fun e he y h3 h4 => notStep_block hA (hex e (List.mem_append_left _ (List.mem_append_right _ he))) h3 h4⟩,
     V.tr_keep h.transcript h.lk.fr.proof hA hf (fun x hx => .inl hx) hl hsp⟩
 
-set_option maxHeartbeats 1000000 in
 /-- **`LyK` across writes into its block `pb`** (the first of its other blocks), the other blocks' bytes and the
 frame kept. -/
 theorem lyk_inb {bL wb : List Hole} {w : List E} {b ct : E} {Ly : Nat} {vs pt : List E} {vp : Word} {vc : Nat}
@@ -276,7 +274,6 @@ theorem lyk_ch1 {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
     h.slots.eqs.1, h.slots.eqs.2.1, h.x.1, h.slots.comb_lo, h.slots.eqs.2.2.1, h.slots.eqs.2.2.2.2,
     ⟨sc_len hsc, h.x.2.1, h.x.2.2⟩, h.transcript⟩
 
-set_option maxHeartbeats 1000000 in
 /-- **`ChL` with one child from `Ch1`** after the children's `Vec` is allocated at `P` (labels 855 to 869). -/
 theorem chl1_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
     {ti : Model.TState} {c : E} {xs : List E} {cl : E} {ch0 : List E} {t1 : Model.TState}
@@ -422,7 +419,6 @@ theorem chl1_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
       show MachineState.getMem _ (P + 16#64) = _
       rw [MachineState.getMem_setMem_eq, h.held.2.1]
 
-set_option maxHeartbeats 1000000 in
 /-- **`ErrL` at 2482 from a later child's `Err`** (labels 877 to 922): the children's pointer at `sp + 0x148`, the
 error word in `x19`, `x`'s pointer in `x14`. -/
 theorem errp_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -538,7 +534,11 @@ theorem errp_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
     r25.trans (h.hrk.2.2.1.symm.trans hK1.lk.res), lc2.alloc8,
     fun _ => r14.trans (kf 0xe0 (by decide) (by decide)).symm, fun _ => r19.trans hword,
     ⟨fun h => absurd h (by decide), fun h => absurd h (by decide)⟩, lc2.weights,
-    ⟨hH'.perm.trans ?_, hH'.allocator, hH'.budget⟩⟩
+    ⟨hH'.perm.trans ?_, hH'.allocator, hH'.budget⟩, ⟨fun _ => ?_, fun h => absurd h (by decide)⟩⟩
+  rotate_left
+  · have := h.len
+    rw [r18, h.held.2.2.1, r11, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+    omega
   have hn64 : pt.length < 2 ^ 64 := by have := gkr0_depth h.model.1.1; omega
   have e11 : (regs' .x11).toNat = 4 := by rw [r11]; rfl
   simp only [layerErrRest, (by decide : ¬ (2482 : Nat) = 2355), (by decide : ¬ (2482 : Nat) = 2603), ↓reduceIte,
@@ -558,7 +558,6 @@ theorem errp_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
   simp only [List.count_append, List.count_cons, List.count_nil]
   omega
 
-set_option maxHeartbeats 1000000 in
 /-- **A pull's `Ok`, pushed** (labels 877 to 900): from `ChL` and `next_scalars`' `Some` arm, `ChP` with the new
 child last, its buffer at `sp + 0x3c8`. -/
 theorem push_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -768,7 +767,6 @@ theorem push_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TStat
       · rw [kH y (by omega), kx3 _ (List.mem_append_right _ hmb) y (by dsimp only; omega)
           (by dsimp only; rw [h64]; omega)]
 
-set_option maxHeartbeats 1000000 in
 /-- **`Chk` from `ChP` with three children** (labels 926 to 936): the children's pointer at `sp + 0x148`, their
 capacity `4` at `sp + 0x70`. -/
 theorem chk_mk {bL wb : List Hole} {w : List E} {b sh ct : E} {tc : Model.TState} {Ly : Nat} {vs pt : List E}
@@ -881,7 +879,6 @@ theorem hs3_fr {d : Nat} (hd : d < 0x5d0) {M : MachineState} {a1 a2 a3 v1 v2 v3 
 
 end Vx
 
-set_option maxHeartbeats 1000000 in
 /-- **Labels 851 to 869**: the children's `Vec` allocated (`__rust_alloc`'s stop without room), the first child
 pushed, to `ChL` with one child. -/
 theorem c1 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nA : Nat}
@@ -961,7 +958,7 @@ theorem c1 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m
     simp only [MachineState.code_setMem]; rw [hret1_17]; exact hcd
 
 set_option maxRecDepth 8192 in
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 1000000 in -- one executor run: a pull's `next_scalars` call, the push and its three exits
 /-- **Labels 870 to 936, one pull**: from `ChL` with `j` children, `next_scalars`' next child pushed: to `ChL` with
 `j + 1` (fewer than three), to `Chk` with three, or to `ErrL` at 2482 on its `Err`. -/
 theorem c2 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m0) {nN : Nat}
@@ -1119,11 +1116,15 @@ theorem c2 (V : Vx env p i L need Q ret top rest l bc t bs bl bbs live0 τ0 R0 m
          rw [BitVec.add_assoc]; rfl] at hword)
     | (obtain ⟨bufs, hlp, hfr, hev, hcapw, htr, hpr⟩ := hpost
        simp only [GenF.Layouts.Vec.cap, BitVec.add_zero, cc4] at hcapw)
+  -- reducible `assumption`: a failed default one unfolds the memory against every hypothesis
   all_goals try first
-    | exact absurd (hword.symm.trans ‹m1.getMem (spOf R0 + 0x3c8#64) = -1#64›) (by decide)
-    | exact absurd htag ‹¬m1.getMem (spOf R0 + 0x3c0#64) = -1#64›
-    | exact absurd (hcapw.symm.trans ‹m1.getMem (spOf R0 + 0x3c0#64) = -1#64›) (by decide)
-    | exact absurd (hcapw.symm.trans ‹m1.getMem (spOf R0 + 0x3c0#64) = 18446744073709551614#64›) (by decide)
+    | exact absurd (hword.symm.trans (show m1.getMem (spOf R0 + 0x3c8#64) = -1#64 by with_reducible assumption))
+        (by decide)
+    | exact absurd htag (show ¬m1.getMem (spOf R0 + 0x3c0#64) = -1#64 by with_reducible assumption)
+    | exact absurd (hcapw.symm.trans (show m1.getMem (spOf R0 + 0x3c0#64) = -1#64 by with_reducible assumption))
+        (by decide)
+    | exact absurd (hcapw.symm.trans
+        (show m1.getMem (spOf R0 + 0x3c0#64) = 18446744073709551614#64 by with_reducible assumption)) (by decide)
   -- 2482
   · refine hx lv' _ _ (V.errp_mk h hA hτg hτ hf hA' hPR hlp hword hns ((Tactic.rf_get_x2 ..).trans V.sp_eq.symm)
       (Tactic.rf_get_x11 ..) (Tactic.rf_get_x14 ..) (Tactic.rf_get_x18 ..) (Tactic.rf_get_x19 ..)
