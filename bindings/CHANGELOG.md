@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.20.0...bindings-v0.21.0) (2026-12-05)
+
+
+### Features
+
+* **protocol:** leanXMSS is one tree of height 32 ([#1019](https://github.com/leanEthereum/leanVM/issues/1019)) ([2af6d8f](https://github.com/leanEthereum/leanVM/commit/2af6d8f490ec198bed25d87948c89bd896b87832))
+
 ## [0.20.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.19.2...bindings-v0.20.0) (2026-12-04)
 
 
