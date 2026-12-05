@@ -255,7 +255,8 @@ def envDefs(D, n, nzr):
 
 
 def imports(pack, packs, gens, glue, pows=True):
-    out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameLit',
+    out = ['public import LeanVM.Guest.CoreMode.FrameKEq', 'public import LeanVM.Guest.CoreMode.FrameFast',
+           'public import LeanVM.Guest.CoreMode.FrameLit',
            'public import LeanVM.Guest.DataLit',
            *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Checked.PowTree']),
            'public import LeanVM.Guest.CoreMode.Env',
@@ -412,8 +413,8 @@ def main(argv):
                     header(wm, 'Windows of `%s`\'s frame walk.' % n) +
                     'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
                     ''.join(ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
-                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl '
-                               '(by decide +kernel)\n' % (
+                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl\n'
+                               '    (by rw [← CoreMode.FK.frameWinK.kc_eq]; decide +kernel)\n' % (
                                    n, bounds[m], bounds[m + 1], m, chunk_cut(clens, bounds[m]), chunk_cut(clens, bounds[m + 1]),
                                    bounds[m], bounds[m + 1])) for m in range(w, min(nw, w + WPM))))
             pairs = list(zip(bounds[:-1], bounds[1:]))

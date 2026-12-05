@@ -206,7 +206,7 @@ theorem osBasisLv_sound {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : �
   set r := osBasisRow bd cs k af.2.2 (af.2.2 + 2) (af.2.2 + 3) with hr
   simp only [allOk_cons, allOk_append, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_load,
     holds_const, holds_add, osLd, osCst, osAdd, List.map_cons, List.map_nil] at hok
-  obtain ⟨⟨⟨⟨lb, haok⟩, hz, c1, a2⟩, hrow⟩, ls0, la0⟩ := hok
+  obtain ⟨⟨lb, haok⟩, ⟨hz, c1, a2⟩, hrow, ls0, la0⟩ := hok
   have eb := loadHolds_unique lb hin.1
   -- the product
   have hX : ∀ t < (cs.map (·.2.1)).length,

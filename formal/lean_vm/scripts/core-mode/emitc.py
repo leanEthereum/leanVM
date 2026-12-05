@@ -251,10 +251,13 @@ class Solver:
         return c[key]
 
     def on0(self, pool, st):
+        # the pool's entries on the site's path, once per path (the pools are fixed)
+        key = (id(pool), tuple(self.X.path))
+        onp = self.__dict__.setdefault('_onp', {})
+        if key not in onp:
+            onp[key] = [e for e in pool if C.unU(self.X.path, e[2]) is not None]
         out = []
-        for i, r, wr in pool:
-            if C.unU(self.X.path, wr) is None:
-                continue
+        for i, r, wr in onp[key]:
             r2 = nres(st.env, r)
             if r2 != r:
                 g = wr[1] if wr[0] == 'under' else ()

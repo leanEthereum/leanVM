@@ -8,13 +8,25 @@ module
 
 public import LeanVM.Guest.B1.Place.LqProof
 public import LeanVM.Guest.B1.Place.LqAtOP
-public import LeanVM.Guest.B1.Merkle.CapPops
-public import LeanVM.Guest.B1.Merkle.CapBody
 public import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
 public import LeanVM.Guest.B1.Place.LqBound
 public import LeanVM.Guest.B1.Opening.CapPlacedE
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.WalkPops
+public import LeanVM.Guest.B1.Whir.HelperT
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«verify_merkle_cap__L»
+public import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.CoreFind
+public import LeanVM.Guest.Pack.P4.Core
+public import LeanVM.Guest.Pack.P6.Core
+public import LeanVM.Guest.Pack.P11.Core
+public import LeanVM.Guest.Pack.P23.Core
+public import LeanVM.Guest.Pack.P42.Core
+public import LeanVM.Guest.Pack.P56.Core
+public import LeanVM.Guest.Pack.P61.Core
+import LeanVM.Guest.KernelLit
 
 /-!
 # `level_queries`, placed with its pops
@@ -25,6 +37,156 @@ import LeanVM.Guest.StmtsAppend
   tree of exactly `lqN` words (`toE`);
 * `lq_placedEP`, `level_queries_completeAtEP`: every entry of `lqTable`.
 -/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.Value.Keccak
+
+@[expose] public section
+
+/-- The `0x80` padding constant of a 64-byte message's last byte (`0x80 << 56`). -/
+abbrev w63 : E := word 9223372036854775808 0
+
+/-- The first value of the padding run. -/
+def mcP (L : ℕ) : ℕ := 4 * L
+
+/-- Node `k`'s `KECCAK` inputs: its children's cells, the padding run, the constant `c`. -/
+def mcIns (L k c : ℕ) : List V :=
+  [.n (4 * k), .n (4 * k + 1), .n (4 * k + 2), .n (4 * k + 3), .n (mcP L), .n (mcP L + 1),
+    .n (mcP L + 2), .n (mcP L + 3), .n c, .n (mcP L + 1), .n (mcP L + 2), .n (mcP L + 3),
+    .n (mcP L + 4)]
+
+/-- Node `k`'s `KECCAK` outputs: its two cells. -/
+def mcOuts (k : ℕ) : List V := [.n (2 * k), .n (2 * k + 1)]
+
+/-- Node `k`'s constant's offset from its first value: after the two pins, or right after the
+flag. -/
+def mcOc (L k : ℕ) : ℕ := if 2 * k < L then 3 else 1
+
+/-- Node `k`'s first value (`2 ≤ k ≤ L`; at `k = L`, the return's). -/
+def mcBase (L k : ℕ) : ℕ :=
+  if 2 * k < L then 4 * L + 6 + 4 * (k - 2)
+  else 4 * L + 6 + 4 * (L / 2 - 2) + 2 * (k - L / 2)
+
+/-- Node `k`'s atoms from the value `b`. -/
+def mcNode (L k b : ℕ) : List Stmt :=
+  [.atom (.load (.n b) (.n (valf% «verify_merkle_cap» "flags")) k),
+    .ite (.n b)
+      (if 2 * k < L then
+        [.atom (.const (.n (b + 1)) (word 0 0)), .atom (.load (.n (b + 1)) (.n (valf% «verify_merkle_cap» "flags")) (2 * k)),
+          .atom (.const (.n (b + 2)) (word 0 0)), .atom (.load (.n (b + 2)) (.n (valf% «verify_merkle_cap» "flags")) (2 * k + 1))]
+      else [])
+      [.atom (.const (.n (b + mcOc L k)) w63),
+        keccakA (mcIns L k (b + mcOc L k)) (mcOuts k)]]
+
+/-- The expansion of `verify_merkle_cap` at `L` leaves. -/
+def mcBody (L : ℕ) : List Stmt :=
+  ((List.range (4 * L - 2)).map fun i ↦ [.atom (.load (.n (i + 2)) (.n (valf% «verify_merkle_cap» "cap")) (i + 2))]).flatten ⧺
+  [.atom (.const (.n (mcP L)) (word 1 0)), .atom (.const (.n (mcP L + 1)) (word 0 0)),
+    .atom (.const (.n (mcP L + 2)) (word 0 0)), .atom (.const (.n (mcP L + 3)) (word 0 0)),
+    .atom (.const (.n (mcP L + 4)) (word 0 0)), .atom (.const (.n (mcP L + 5)) w63),
+    keccakA (mcIns L 1 (mcP L + 5)) (mcOuts 1)] ⧺
+  ((List.range (L - 2)).map fun j ↦ mcNode L (j + 2) (mcBase L (j + 2))).flatten ⧺
+  [.atom (.copy (.n (mcBase L L)) (.n (valf% «verify_merkle_cap» "runs[0]"))), .atom (.copy (.n (mcBase L L + 1)) (.n (valf% «verify_merkle_cap» "runs[1]"))),
+    .ret [.n (mcBase L L), .n (mcBase L L + 1)]]
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L2_body : (Fn.«verify_merkle_cap__L2».core).body = mcBody (2 ^ 2)
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L3_body : (Fn.«verify_merkle_cap__L3».core).body = mcBody (2 ^ 3)
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L4_body : (Fn.«verify_merkle_cap__L4».core).body = mcBody (2 ^ 4)
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L5_body : (Fn.«verify_merkle_cap__L5».core).body = mcBody (2 ^ 5)
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L6_body : (Fn.«verify_merkle_cap__L6».core).body = mcBody (2 ^ 6)
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L7_body : (Fn.«verify_merkle_cap__L7».core).body = mcBody (2 ^ 7)
+
+open LeanVM.Guest.KernelLit in
+kernel_rfl verify_merkle_cap_L8_body : (Fn.«verify_merkle_cap__L8».core).body = mcBody (2 ^ 8)
+
+end
+end LeanVM.Guest.B1
+
+/-!
+# A level's cap pops
+
+* `mc_node_pops`: a call instance of `verify_merkle_cap` pops nothing, whatever its valuation;
+* `capPops`: the cap's `4·2^cd` cells and the flags' `2^cd`, read through their pointers.
+-/
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Guest.B1.Whir
+
+@[expose] public section
+
+variable {rd : Reader} {σ : Val}
+
+/-- A branch both of whose sides are atoms without witness hints pops nothing. -/
+theorem fallPops_ite_noWit {c : V} {z n : List Stmt} (hz : noWit z = true) (hn : noWit n = true) :
+    FallPops rd σ [.ite c z n] [] :=
+  FallPops.ite (by split; exacts [fallPops_noWit σ hz, fallPops_noWit σ hn])
+
+theorem mcNode_fallPops (L k b : ℕ) : FallPops rd σ (mcNode L k b) [] := by
+  unfold mcNode
+  refine fallPops_eq ((FallPops.atom _).append (fallPops_ite_noWit (by split <;> rfl) rfl)) rfl
+
+theorem fallPops_flatten_map_nil {α : Type} {f : α → List Stmt} :
+    ∀ {l : List α}, (∀ a ∈ l, FallPops rd σ (f a) []) → FallPops rd σ (l.map f).flatten []
+  | [], _ => FallPops.nil
+  | a :: l, h => by
+    rw [List.map_cons, List.flatten_cons]
+    exact fallPops_eq ((h a (by simp)).append (fallPops_flatten_map_nil fun b hb => h b (by simp [hb]))) rfl
+
+/-- **`verify_merkle_cap` pops nothing.** -/
+theorem mc_node_pops {P : Core.Program} {name : FnId} {fn : Fn} (hf : P.find? name = some fn) {L : ℕ}
+    (hb : fn.body = mcBody L) (τ : Val) (bufs : List ℕ) (kids : List Tree) :
+    (Memory.Tree.node name τ bufs kids).pops P rd = [] := by
+  have hx : FallPops rd τ (((List.range (4 * L - 2)).map fun i ↦ [.atom (.load (.n (i + 2)) (.n (valf% «verify_merkle_cap» "cap")) (i + 2))]).flatten ⧺
+      [.atom (.const (.n (mcP L)) (word 1 0)), .atom (.const (.n (mcP L + 1)) (word 0 0)),
+        .atom (.const (.n (mcP L + 2)) (word 0 0)), .atom (.const (.n (mcP L + 3)) (word 0 0)),
+        .atom (.const (.n (mcP L + 4)) (word 0 0)), .atom (.const (.n (mcP L + 5)) w63),
+        keccakA (mcIns L 1 (mcP L + 5)) (mcOuts 1)] ⧺
+      ((List.range (L - 2)).map fun j ↦ mcNode L (j + 2) (mcBase L (j + 2))).flatten ⧺
+      [.atom (.copy (.n (mcBase L L)) (.n (valf% «verify_merkle_cap» "runs[0]"))), .atom (.copy (.n (mcBase L L + 1)) (.n (valf% «verify_merkle_cap» "runs[1]")))]) [] :=
+    fallPops_eq ((((fallPops_noWit τ (noWit_flatten_map fun _ _ => rfl)).append (fallPops_noWit τ rfl)).append
+      (fallPops_flatten_map_nil fun _ _ => mcNode_fallPops _ _ _)).append (fallPops_noWit τ rfl)) rfl
+  obtain ⟨es, hw, hc, hp⟩ := retPops_of_fallPops (vs := [.n (mcBase L L), .n (mcBase L L + 1)]) hx
+  rw [Tree.pops_node hf (by rw [hb, mcBody]; simpa [List.append_assoc] using hw)]
+  have := splice_append_of_calls_nil (rd := rd) (σ := τ) (es := es) [] (Tree.popsKids P rd kids) hc
+  rw [List.append_nil] at this
+  rw [this, hp]
+  simp [splice]
+
+/-! ## `level_queries` -/
+
+theorem osPowSteps_noWit (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ), noWit (osPowSteps x ds acc k).1 = true
+  | [], _, _ => rfl
+  | d :: ds, acc, k => by
+    unfold osPowSteps
+    split
+    · show noWit ([osMul k acc acc, osMul (k + 1) k x] ++ _) = true
+      rw [noWit_append, osPowSteps_noWit x ds]; rfl
+    · show noWit ([osMul k acc acc] ++ _) = true
+      rw [noWit_append, osPowSteps_noWit x ds]; rfl
+
+/-- **The cap's and the flags' entries**: `4·2^cd` cells at the cap's pointer `.n 7`, `2^cd` at the flags' `.n 9`. -/
+def capPops (rd : Reader) (σ : Val) (cd : ℕ) : List Pop :=
+  [("merkle_caps", Dest.words rd σ (.heap (.n 7) 0 (4 * 2 ^ cd))),
+    ("merkle_cap_active", Dest.words rd σ (.heap (.n 9) 0 (2 ^ cd)))]
+
+end
+end LeanVM.Guest.B1
 
 namespace LeanVM.Guest.B1
 

@@ -252,7 +252,7 @@ theorem sp_wots_complete_cells_pops {pp a0 a1 : E} {d : Nat → Nat} (hd : ∀ i
   · exact (hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_self ..⟩)).trans
       (hg q hq)
   · have h3 : t < 3 := by unfold spN at ht; split at ht <;> omega
-    rw [hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_of_mem _
+    rw [← offAtR_eq, hpos _ (List.mem_flatMap.mpr ⟨q, List.mem_range.mpr hq, List.mem_cons_of_mem _
       (List.mem_flatMap.mpr ⟨_, List.mem_range.mpr (spK_lt d q), List.mem_map.mpr ⟨t,
         List.mem_range.mpr ht, rfl⟩⟩)⟩), ← hst _ (by unfold spN at ht; split at ht <;> omega),
       show (3 * q + t) / 3 = q by omega]

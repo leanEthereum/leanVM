@@ -96,7 +96,7 @@ theorem osLevelMid_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       let q := osQueries c lvl lv h.2
       let g := osGlue lvl q.2
       (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ la.1 ++ h.1 ++ q.1 ++ g.1, g.2) := by
-    simp only [osLevel, hnf, ↓reduceIte]
+    simp only [osLevel, hnf, ↓reduceIte, List.append_assoc]
   rw [hpre]
   rw [hlev] at hok ⊢
   simp only at hok ⊢

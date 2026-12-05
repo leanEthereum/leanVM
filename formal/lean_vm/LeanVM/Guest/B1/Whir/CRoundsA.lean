@@ -498,8 +498,8 @@ theorem osRound_completeA (rd0 : Reader) (hl0 : LowDef 11 rd0) {cp last : Bool} 
           osMul (D + 6) C (D + 5), osAdd (D + 7) (D + 4) (D + 6), osMul (D + 8) (b + 33) (D + 7),
           osAdd (D + 9) (D + 1) (D + 8)] ++
         (if last then [] else (List.range 5).map (fun j ↦ osCp (D + 10 + j) (C + 8 + j))) := by
-    show (if cp then _ else []) ++ osRoundCore b (st.pad.getD osPadV) st.cb st.co st.claim i cap ++
-      (if last then [] else _) = _
+    show (if cp then _ else []) ++ (osRoundCore b (st.pad.getD osPadV) st.cb st.co st.claim i cap ++
+      (if last then [] else _)) = _
     rw [hpd]
     unfold osRoundCore
     simp only [List.append_assoc, List.cons_append, List.nil_append]

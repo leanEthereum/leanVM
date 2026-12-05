@@ -115,10 +115,10 @@ theorem spPieceLast_of (hq : spQ 22 = (sfx spQs 22).headD [])
 
 /-- The values the signature's decoder reads and the names they own: group `p`'s digit word, and
 in each arm `k` each chain's start. -/
-def spPositions : List (ℕ × SpName) :=
+noncomputable def spPositions : List (ℕ × SpName) :=
   (List.range 22).flatMap fun p => (spSel.getD p 0, .group p) ::
     (List.range (4 ^ spN p)).flatMap fun k => (List.range (spN p)).map fun r =>
-      (spSel.getD p 0 + offAt (spTabOf p) r k, spStartN (3 * p + r) k)
+      (spSel.getD p 0 + offAtR (spTabOf p) r k, spStartN (3 * p + r) k)
 
 end
 end LeanVM.Guest.B1.Sig

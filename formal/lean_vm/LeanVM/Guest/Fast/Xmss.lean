@@ -115,7 +115,7 @@ theorem walksT_snd (W : WotsT) (slots : ℕ → ℕ → ℕ) (first k : ℕ) (st
     ∀ m r b, (walksT W slots first k stride m r b).2 = walkBase stride k r m b
   | 0, _, _ => rfl
   | m + 1, r, b => by
-      simp only [walksT, walkBase]
+      simp only [walksT_succ, walkBase]
       exact walksT_snd W slots first k stride m (r + 1) _
 
 theorem walkBase_add (stride : ℕ → ℕ) (k : ℕ) :

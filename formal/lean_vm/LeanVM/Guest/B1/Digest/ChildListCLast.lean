@@ -8,14 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ChildListCChk1
-public import LeanVM.Guest.B1.Digest.ChildListCW0
-public import LeanVM.Guest.B1.Digest.ChildListCW1
-public import LeanVM.Guest.B1.Digest.ChildListCW2
-public import LeanVM.Guest.B1.Digest.ChildListCW3
 public import LeanVM.Guest.B1.Digest.ChildListCRec
 public import LeanVM.Guest.B1.Digest.PlacedLib
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.ChildListCChk
 
 /-!
 # A frame of child claims, completely
@@ -29,6 +26,47 @@ at `chain · x^13` from offset `13`: the body's evaluated valuation (`Fwd.ev`, t
 mark or a record's cells. Soundness's `anyOk` gives the chain's check, completeness's `anycOk` parts
 the rest (`blockW_holds`).
 -/
+
+namespace LeanVM.Guest.B1.Digest
+
+open LeanVM.Guest.Core
+
+@[expose] public section
+
+theorem anycWin_12 : anycWin 12 = true := by decide +kernel
+
+theorem anycWin_13 : anycWin 13 = true := by decide +kernel
+
+theorem anycWin_14 : anycWin 14 = true := by decide +kernel
+
+theorem anycWin_15 : anycWin 15 = true := by decide +kernel
+
+theorem anycWin_8 : anycWin 8 = true := by decide +kernel
+
+theorem anycWin_9 : anycWin 9 = true := by decide +kernel
+
+theorem anycWin_10 : anycWin 10 = true := by decide +kernel
+
+theorem anycWin_11 : anycWin 11 = true := by decide +kernel
+
+theorem anycWin_4 : anycWin 4 = true := by decide +kernel
+
+theorem anycWin_5 : anycWin 5 = true := by decide +kernel
+
+theorem anycWin_6 : anycWin 6 = true := by decide +kernel
+
+theorem anycWin_7 : anycWin 7 = true := by decide +kernel
+
+theorem anycWin_0 : anycWin 0 = true := by decide +kernel
+
+theorem anycWin_1 : anycWin 1 = true := by decide +kernel
+
+theorem anycWin_2 : anycWin 2 = true := by decide +kernel
+
+theorem anycWin_3 : anycWin 3 = true := by decide +kernel
+
+end
+end LeanVM.Guest.B1.Digest
 
 namespace LeanVM.Guest.B1.Digest
 

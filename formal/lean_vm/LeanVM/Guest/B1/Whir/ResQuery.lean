@@ -111,7 +111,6 @@ theorem osResChain_sound {bd ro vo ncols : ℕ} {x : E} {D : ℕ → E}
         (by rw [Nat.add_sub_cancel]; exact hc)
         (by rw [hpe, min_eq_right (by omega), min_eq_right (by omega)]) hl hw hR
     · simp only [eq_false hlast, ↓reduceIte] at hok ⊢
-      rw [List.append_assoc] at hok
       obtain ⟨hc, hR⟩ := hstep _ hok
       rw [allOk_append] at hR
       obtain ⟨hB, hR⟩ := hR
@@ -296,7 +295,7 @@ theorem osResQuery_val {pos bd ro hp ho vo ncols nhs hbits k : ℕ} (hn : 1 ≤ 
           novelSum hsv (residualChain (osVals vo ncols) (σ (.n pos))) nhs hbits := by
   simp only [osResQuery] at hok ⊢
   simp only [allOk_append, allOk_cons, allOk_nil, and_true] at hok
-  obtain ⟨⟨⟨⟨c0, l1, a2⟩, hc⟩, hne⟩, hm⟩ := hok
+  obtain ⟨⟨c0, l1, a2⟩, hc, hne, hm⟩ := hok
   simp only [StmtOk, Atom.Holds] at c0 l1 a2 hm
   have hd0 : σ (.n (k + 1)) = D 0 := loadHolds_unique l1 (by simpa using hD 0 hn)
   obtain ⟨hch, hpr, hwl, hws⟩ := osResChain_sound (C := C) (x := σ (.n pos)) (vo := vo) hD ncols 1 pos

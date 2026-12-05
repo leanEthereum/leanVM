@@ -10,7 +10,7 @@ VT_LEAN = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'B1', 'Tables', 'Vt'
 def load_arrays():
     t = open(SRC).read()
     A = {}
-    for m in re.finditer(r'def arr_(\w+) : List \(Nat × Nat\) :=\n\s*(\[.*?\])\n', t, re.S):
+    for m in re.finditer(r'def arr_(\w+) : List \(Nat × Nat\) :=\n\s*data% (\[.*?\])\n', t, re.S):
         xs = ast.literal_eval(m.group(2))
         assert all(x[1] == 0 for x in xs) or m.group(1) not in USED, m.group(1)
         A[m.group(1)] = [x[0] for x in xs]

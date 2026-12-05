@@ -151,7 +151,7 @@ theorem walkSteps_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot
 
 theorem walkT_eq_steps (W : WotsT) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) (hd : d ≠ 3) :
     walkT W i slot stride d b = [hintW "chain_starts" [.n b]] ++ walkSteps W i slot stride d b (3 - d) := by
-  simp [walkT, hd, walkSteps]
+  simp [walkT_def, hd, walkSteps]
 
 /-- A walk's region: its fresh values and its slots. -/
 def WalkR (slot : Nat → Nat) (stride d b : Nat) (x : V) : Prop :=
@@ -166,7 +166,7 @@ theorem walkT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) {i : Nat} {slot : N
       (∀ x ∈ Stmt.valsList (walkT W i slot stride d b), NBv B x ∨ WalkR slot stride d b x) := by
   by_cases h3 : d = 3
   · subst h3
-    simp only [walkT, ↓reduceIte]
+    simp only [walkT_def, ↓reduceIte]
     refine ⟨hint_ssa _ _, fun x hx => ?_, fun x hx => ?_⟩
     · rw [outsList_hint] at hx
       simp only [List.mem_singleton] at hx
@@ -253,6 +253,8 @@ theorem walksT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) (slots : Nat → N
         rcases hx with ⟨u, hu, rfl⟩ | ⟨s, hs, u, hu, rfl⟩ <;> simp only [V.mk.injEq, true_and] at e
         · have := hlt.base; omega
         · have := hlt.slotB s hs; omega
+      rw [walksT_succ]
+      dsimp only
       refine ⟨SSA.append' a1 r1 (P := fun x => NBv B x ∨ WalkR (slots r) (stride r) (dig k r) b x)
           (Q := fun x => ∃ t < m, WalkR (slots (r + 1 + t)) (stride (r + 1 + t)) (dig k (r + 1 + t))
             (walkBase stride k (r + 1) t (b + walkSize (stride r) (dig k r))) x) a3 r2 ?_, ?_, ?_⟩
@@ -263,7 +265,6 @@ theorem walksT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) (slots : Nat → N
           refine hd (t + 1) (by omega) 0 (by omega) (by omega) x hx ?_
           simpa [walkBase] using hw
       · intro x hx
-        simp only [walksT] at hx
         rw [outsList_append] at hx
         rcases List.mem_append.mp hx with hx | hx
         · exact ⟨0, by omega, by simpa [walkBase] using a2 x hx⟩
@@ -271,7 +272,6 @@ theorem walksT_ssa {W : WotsT} {B : Nat} (hW : StepShape W B) (slots : Nat → N
           rw [hbase, show r + 1 + t = r + (t + 1) by omega] at h
           exact ⟨t + 1, by omega, h⟩
       · intro x hx
-        simp only [walksT] at hx
         rw [valsList_append] at hx
         rcases List.mem_append.mp hx with hx | hx
         · rcases a3 x hx with h | h

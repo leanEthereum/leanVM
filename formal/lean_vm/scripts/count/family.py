@@ -161,9 +161,11 @@ def cut_walk(pre, j, cut, RB, MB, ss, walk, tag, sel=''):
     # a range to the walk's end is its `drop` alone, which the kernel does not walk twice (`runB_dropAll`)
     def rng(a, n): return '(%s.drop %d)' % (walk, a) if a + n == len(ss) else '((%s.drop %d).take %d)' % (walk, a, n)
     thms = [('\nset_option maxRecDepth 100000 in\ntheorem %sCut_%d%s_%d :\n    runS %s %s %s %s =\n'
-             '      some (%s, %s) := by\n  rw [%s← %sK_eq, ← Res.%sK_eq]\n  decide +kernel\n'
+             '      some (%s, %s) := by\n  rw [%s← %sK_eq, ← Res.%sK_eq]\n'
+             '  rw [← runS.kc_eq, ← Res.%sK.kc_eq, ← %sK.kc_eq]\n  decide +kernel\n'
              % (pre, j, tag, a, cut.add, step, rng(a, n), lean_env(r0), cut.acc(acc),
-                'none' if r1 is None else 'some %s' % lean_env(r1), sel, cut.add, cut.step.split()[0]), w)
+                'none' if r1 is None else 'some %s' % lean_env(r1), sel, cut.add, cut.step.split()[0],
+                cut.step.split()[0], cut.add), w)
             for a, n, r0, acc, r1, w in rs]
     steps = []
     nxt = len(ss)
@@ -210,13 +212,13 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     for nm, m in zip(names, mods):
         t = header('%s.%s' % (mod, nm), 'Ranges of the walk of function %d\'s check (`StaticCut`).' % j,
                    'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n'
-                   'public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n' % mod)
+                   'public import LeanVM.Guest.Memory.CountFast\n' % mod)
         t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n' + ''.join(m)
         t += '\nend\nend LeanVM.Guest.Memory\n'
         write(os.path.join(D, nm + '.lean'), t)
     t = header('%s.Fn%d' % (mod, j), 'Function %d passes `%s`, by ranges of its walk.' % (j, chk),
                'public import %s.Data\npublic import LeanVM.Guest.Memory.StaticCut\n' % mod +
-               ''.join('public import %s.%s\n' % (mod, nm) for nm in names) + 'public import LeanVM.Guest.CoreMode.Fam.LoopIdx\n')
+               ''.join('public import %s.%s\n' % (mod, nm) for nm in names) + 'public import LeanVM.Guest.Memory.CountFast\n')
     t += '\nnamespace LeanVM.Guest.Memory\n\nopen LeanVM.Guest\n\npublic section\n' + ''.join(mods[-1])
     t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d 1 := by\n%s\n%s\n'
           % (pre, j, chk, j, '\n'.join(steps), proof))
@@ -224,8 +226,12 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     write(os.path.join(D, 'Fn%d.lean' % j), t)
 
 
+# a range's check by another (`rng`), decided on the kernel copy of that check (`Memory/CountFast.lean`)
+KC = {'Res.chkV_range': 'Res.chkVT', 'Res.chkS_range': 'Res.chkST'}
+
+
 def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None, CB=None,
-                  imp='LeanVM.Guest.CoreMode.Fam.LoopIdx'):
+                  imp='LeanVM.Guest.Memory.CountFast'):
     """`Memory/<fam>/`: `Data.lean` (the text `data`), the checks `<pre>Range_<a> : RangeOk chk a n`
     in `PartNN.lean` (by `rng` from another check, or `None`) importing `imp`, ranges packed by `cost` (per function)
     into modules of cost at most `MB`, and `<pre>_all` in `All.lean`; with `cut`, a function costlier than `CB` (a
@@ -247,7 +253,8 @@ def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None,
         for a, n, _ in m:
             t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d %d :=%s\n'
                   % (pre, a, chk, a, n, ' by\n  unfold RangeOk; decide +kernel' if rng is None else
-                     '\n  %s (by unfold RangeOk; decide +kernel)' % rng))
+                     '\n  %s (by unfold RangeOk; rw [← walkOk.kc_eq, ← %s.kc_eq]; decide +kernel)' % (rng, KC[rng])
+                     if rng in KC else '\n  %s (by unfold RangeOk; decide +kernel)' % rng))
         t += '\nend\nend LeanVM.Guest.Memory\n'
         write(os.path.join(D, 'Part%02d.lean' % k), t)
     rs = sorted([(a, n) for m in mods for a, n, _ in m] + [(j, 1) for j in big])

@@ -134,7 +134,7 @@ theorem osQueries_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (hr : Lv
   unfold osQueries at hok ⊢
   unfold osQCallOf
   simp only [allOk_append] at hok
-  obtain ⟨⟨⟨hli, hcf⟩, hhp⟩, hrest⟩ := hok
+  obtain ⟨hli, hcf, hhp, hrest⟩ := hok
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, osLd] at hrest
   obtain ⟨hd, l0, l1⟩ := hrest
   have hC := dispatch_rate hr (osQueriesName c lvl) hd

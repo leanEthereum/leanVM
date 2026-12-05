@@ -310,7 +310,7 @@ theorem multilinearEval_eq_slotValues {words : List K} {low slot : List E}
   rw [← hslot, hv, evalMle_split, evalMle_eq_sum]
   refine Finset.sum_congr rfl fun j _ ↦ ?_
   rw [mul_comm]
-  congr 1
+  refine congrArg₂ (· * ·) ?_ (by rw [hslot])
   simp only [slotValues, Fin.getElem_fin, Vector.getElem_ofFn]
   rw [boolPoint_eq_toList_boolVec, hv, evalMle_append_boolVec]
 

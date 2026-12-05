@@ -58,6 +58,59 @@ def retCellAt (c : V → ℕ) (D : FnV) : Stmt → Bool
   | .ret vs => vs.all (valCell c D)
   | _ => true
 
+/-- `(l.lookup i).isNone`, by the recursor. -/
+noncomputable def lookupNoneK (l : List (ℕ × ℕ)) (i : ℕ) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ Bool.rec r false (Nat.beq i p.1)) l
+
+theorem lookupNoneK_eq (i : ℕ) : ∀ l : List (ℕ × ℕ), lookupNoneK l i = (l.lookup i).isNone
+  | [] => rfl
+  | (a, b) :: l => by
+    show Bool.rec (motive := fun _ ↦ Bool) (lookupNoneK l i) false (Nat.beq i a) = _
+    cases h : Nat.beq i a
+    · have hne : (i == a) = false := by rw [beq_eq_false_iff_ne]; exact fun e ↦ by rw [e, Nat.beq_refl] at h; cases h
+      simp only [List.lookup, hne, lookupNoneK_eq i l]
+    · obtain rfl := Nat.eq_of_beq_eq_true h
+      simp [List.lookup]
+
+/-- `valCell` by the raw tests, the cell evaluated once (`valCellK_eq`). -/
+noncomputable def valCellK (c : V → ℕ) (D : FnV) (v : V) : Bool :=
+  lookupNoneK D.ex v.idx && Nat.blt v.idx (Nat.pow 2 30) && Exec.natSeq (c v) fun x ↦ Nat.ble 2 x && Nat.blt x D.fs
+
+theorem valCellK_eq (c : V → ℕ) (D : FnV) : valCellK c D = valCell c D := by
+  have h1 : ∀ a b, Nat.blt a b = decide (a < b) := fun a b ↦ by rw [Bool.eq_iff_iff, Nat.blt_eq, decide_eq_true_iff]
+  have h2 : ∀ a b, Nat.ble a b = decide (a ≤ b) := fun a b ↦ by rw [Bool.eq_iff_iff, Nat.ble_eq, decide_eq_true_iff]
+  funext v
+  simp only [valCellK, valCell, lookupNoneK_eq, Exec.natSeq_eq, Nat.pow_eq, h1, h2, Bool.and_assoc]
+
+/-- **`ptrCellAt` and `retCellAt` in one dispatch by the recursors** (`cellPRK_eq`). -/
+noncomputable def cellPRK (c : V → ℕ) (D : FnV) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
+    (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
+    (fun vs ↦ vs.all (valCellK c D))
+
+theorem cellPRK_eq (c : V → ℕ) (D : FnV) : cellPRK c D = fun s ↦ ptrCellAt c D s && retCellAt c D s := by
+  funext s
+  cases s with
+  | atom a =>
+    cases a with
+    | hint h => simp only [cellPRK, ptrCellAt, retCellAt, ptrOf, valCellK_eq]; cases hintHeap h <;> simp
+    | _ => simp [cellPRK, ptrCellAt, retCellAt, ptrOf, valCellK_eq]
+  | ret vs => simp [cellPRK, ptrCellAt, retCellAt, valCellK_eq]
+  | _ => rfl
+
+/-- A walk of two predicates is the two walks. -/
+theorem stmtsAll_and (p q : Stmt → Bool) (l : List Stmt) :
+    stmtsAll (fun s ↦ p s && q s) l = (stmtsAll p l && stmtsAll q l) := by
+  simp only [stmtsAll_eq]
+  generalize Bridge.stmtsOf l = L
+  induction L with
+  | nil => rfl
+  | cons s ss ih => simp only [List.all_cons, ih]; cases p s <;> cases q s <;> simp
+
 /-- A value at its certificate cell within the frame, not a hint-only value. -/
 noncomputable abbrev cellB (j : ℕ) : V → Bool := valCell (B2C.cellJ j) (FnV.of j)
 
@@ -138,46 +191,78 @@ def selGoK (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List A
   | seen, .dispatch x .. :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
       selGoK ok ps B up seen ss
 
-/-- **`selBrK` for the kernel**: the nested statements walked by the recursor (`stmtsAll`, `armsAll`), not listed by
-`Bridge.stmtsOf` (`selBrK_eq_F`). -/
-noncomputable def selBrF (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
-    List Atom → List Stmt → Bool
-  | _, [] => true
-  | seen, .atom a :: ss => selBrF ok B up (up a seen) ss
-  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
-      armsAll notMatch arms && onceAfter B ss && selBrF ok B up seen ss
-  | seen, .ite _ z n :: ss => stmtsAll notMatch z && stmtsAll notMatch n && selBrF ok B up seen ss
-  | seen, .ret _ :: ss => selBrF ok B up seen ss
-  | seen, .call .. :: ss => selBrF ok B up seen ss
-  | seen, .callIf .. :: ss => selBrF ok B up seen ss
-  | seen, .dispatch .. :: ss => selBrF ok B up seen ss
+/-- Not a `match`, by the recursor. -/
+noncomputable def notMatchK (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ false) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
 
-/-- **`selGoK` for the kernel** (`selGoK_eq_F`). -/
-noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
-    List Atom → List Stmt → Bool
-  | _, [] => true
-  | seen, .atom a :: ss => selGoF ok ps B up (up a seen) ss
-  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
-      armsAll notMatch arms && selGoF ok ps B up seen ss
-  | seen, .ite _ z n :: ss => selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss
-  | _, .ret _ :: ss => stmtsAll notMatch ss && stmtsAll notDsp ss
-  | seen, .call .. :: ss => selGoF ok ps B up seen ss
-  | seen, .callIf .. :: ss => selGoF ok ps B up seen ss
-  | seen, .dispatch x .. :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
-      selGoF ok ps B up seen ss
+/-- Not a `dispatch`, by the recursor. -/
+noncomputable def notDspK (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ false) (fun _ ↦ true)
+
+theorem notMatchK_eq : notMatchK = notMatch := funext fun s ↦ by cases s <;> rfl
+
+theorem notDspK_eq : notDspK = notDsp := funext fun s ↦ by cases s <;> rfl
+
+/-- **`selBrK` for the kernel** (`selBrK_eq_F`): the statements walked by the recursors, one dispatch each, the nested
+ones by `stmtsAll` and `armsAll`, not listed by `Bridge.stmtsOf`. -/
+noncomputable def selBrF (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) (seen : List Atom)
+    (l : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ List Atom → Bool) (fun _ ↦ true) (fun s ss r seen ↦
+    Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ r (up a seen))
+      (fun _ z n ↦ stmtsAll notMatchK z && stmtsAll notMatchK n && r seen)
+      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms &&
+        onceAfter B ss && r seen)
+      (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen) (fun _ _ _ _ ↦ r seen) (fun _ ↦ r seen)) l seen
+
+/-- **`selGoK` for the kernel** (`selGoK_eq_F`), as `selBrF`. -/
+noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom)
+    (seen : List Atom) (l : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ List Atom → Bool) (fun _ ↦ true) (fun s ss r seen ↦
+    Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ r (up a seen))
+      (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && r seen)
+      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms && r seen)
+      (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen)
+      (fun x _ _ _ ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) && r seen)
+      (fun _ ↦ stmtsAll notMatchK ss && stmtsAll notDspK ss)) l seen
+
+theorem selBrF_cons (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) (seen : List Atom) (s : Stmt)
+    (ss : List Stmt) : selBrF ok B up seen (s :: ss) = Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
+      (fun a ↦ selBrF ok B up (up a seen) ss)
+      (fun _ z n ↦ stmtsAll notMatchK z && stmtsAll notMatchK n && selBrF ok B up seen ss)
+      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms &&
+        onceAfter B ss && selBrF ok B up seen ss)
+      (fun _ _ _ ↦ selBrF ok B up seen ss) (fun _ _ _ ↦ selBrF ok B up seen ss)
+      (fun _ _ _ _ ↦ selBrF ok B up seen ss) (fun _ ↦ selBrF ok B up seen ss) := rfl
+
+theorem selGoF_cons (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom)
+    (seen : List Atom) (s : Stmt) (ss : List Stmt) : selGoF ok ps B up seen (s :: ss) =
+      Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ selGoF ok ps B up (up a seen) ss)
+      (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss)
+      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms &&
+        selGoF ok ps B up seen ss)
+      (fun _ _ _ ↦ selGoF ok ps B up seen ss) (fun _ _ _ ↦ selGoF ok ps B up seen ss)
+      (fun x _ _ _ ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+        selGoF ok ps B up seen ss)
+      (fun _ ↦ stmtsAll notMatchK ss && stmtsAll notDspK ss) := rfl
 
 theorem selBrK_eq_F (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List Atom) :
     ∀ (seen : List Atom) (l : List Stmt), selBrK ok B up seen l = selBrF ok B up seen l
   | _, [] => rfl
   | seen, s :: ss => by
-    cases s <;> simp only [selBrK, selBrF, armsAll_eq, stmtsAll_eq, noMatch, selBrK_eq_F ok B up _ ss]
+    have ih := fun seen' ↦ selBrK_eq_F ok B up seen' ss
+    rw [selBrF_cons]
+    cases s <;> simp only [selBrK, armsAll_eq, stmtsAll_eq, noMatch, notMatchK_eq, ih]
 
 theorem selGoK_eq_F (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
     ∀ (seen : List Atom) (l : List Stmt), selGoK ok ps B up seen l = selGoF ok ps B up seen l
   | _, [] => rfl
   | seen, s :: ss => by
-    cases s <;> simp only [selGoK, selGoF, armsAll_eq, stmtsAll_eq, noMatch, noDsp, selBrK_eq_F,
-      selGoK_eq_F ok ps B up _ ss]
+    have ih := fun seen' ↦ selGoK_eq_F ok ps B up seen' ss
+    rw [selGoF_cons]
+    cases s <;> simp only [selGoK, armsAll_eq, stmtsAll_eq, noMatch, noDsp, notMatchK_eq, notDspK_eq, selBrK_eq_F,
+      ih]
 
 /-- `selBrK` remembering every top-level atom. -/
 noncomputable abbrev selBr (j : ℕ) (B : List Stmt) : List Atom → List Stmt → Bool := selBrK (cellB j) B List.cons
@@ -213,6 +298,20 @@ def honRestAt (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
 
 /-- `honRestAt` at the certificate's cells. -/
 noncomputable abbrev honRest (j : ℕ) (fn : Fn) : Bool := honRestAt (B2C.cellJ j) (FnV.of j) j fn
+
+/-- `honRestAt` but for its cells' bound, given apart (`honRest_of_C`, `honRest_of_LR`). -/
+def honRestR (c : V → ℕ) (D : FnV) (j : ℕ) (fn : Fn) : Bool :=
+  paramsN fn.params 0 && ((List.range fn.params.length).all fun k ↦ Nat.beq (c (V.n k)) (2 + k) && decide (2 + k < D.fs)) &&
+    Nat.blt 0 j
+
+/-- **The rest of a long body's frame check, its cells' bound given** (`locs_all_of_eq`, a long function's packed
+alignment context): no walk of the cells in the check. -/
+theorem honRest_of_C {j : ℕ} {C : Check.Cert} {fn : Fn} (hC : certOf j = C.withPows Data.powTree)
+    (hl : C.locs.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true)
+    (hr : honRestR (B2C.cellJ j) (FnV.of j) j fn = true) : honRest j fn = true := by
+  have hl' : (FnV.of j).locs = C.locs := by rw [FnV.of, hC]; cases C; rfl
+  rw [honRest, honRestAt, hl', hl, Bool.true_and]
+  exact hr
 
 theorem honB_of {j : ℕ} {fn : Fn} (h1 : (bodyCore fn.body || loopBC fn) = true)
     (h2 : (Bridge.stmtsOf fn.body).all (ptrCellB j) = true) (h3 : (Bridge.stmtsOf fn.body).all (retCellB j) = true)

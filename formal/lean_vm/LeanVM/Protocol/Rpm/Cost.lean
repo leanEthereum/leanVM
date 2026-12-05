@@ -118,8 +118,8 @@ theorem pair_length (a b : Digest256) : (digestBytes a ++ digestBytes b).length 
 
 theorem bytecodeWords_length (prog : LeanIsaProgram) :
     (bytecodeWords prog).length = 16 * 2 ^ prog.logSize := by
-  simp [bytecodeWords, List.length_flatMap]
-  omega
+  simp only [bytecodeWords, List.length_flatMap, List.length_map, List.length_finRange,
+    List.map_const', List.sum_replicate, smul_eq_mul]
 
 theorem bytecode_length (prog : LeanIsaProgram) :
     ((bytecodeWords prog).flatMap K.toBytes).length ≤ 2 ^ 37 := by

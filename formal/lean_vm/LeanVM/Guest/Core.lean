@@ -213,22 +213,32 @@ A long generated body (`lake exe guest-core`) is its chunks joined by `flatR`: t
 per element, where `c₀ ++ c₁ ++ …`, nested to the left, costs a step of `List.append`'s `brecOn` per element and per
 chunk after it. -/
 
-/-- `a ++ b` by the recursor. -/
-noncomputable def appR {α : Type} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+universe u
 
-theorem appR_eq {α : Type} (a b : List α) : appR a b = a ++ b := by
+/-- `a ++ b` by the recursor. -/
+noncomputable def appR {α : Type u} (a b : List α) : List α := List.rec (motive := fun _ => List α) b (fun x _ r => x :: r) a
+
+theorem appR_eq {α : Type u} (a b : List α) : appR a b = a ++ b := by
   induction a with
   | nil => rfl
   | cons x a ih => exact congrArg (x :: ·) ih
 
+/-- Compiled code joins by `List.append`. -/
+@[csimp] theorem appR_eq_append : @appR.{u} = @List.append.{u} := by
+  funext α a b; exact appR_eq a b
+
 /-- The chunks `cs` joined, by the recursor. -/
-noncomputable def flatR {α : Type} (cs : List (List α)) : List α :=
+noncomputable def flatR {α : Type u} (cs : List (List α)) : List α :=
   List.rec (motive := fun _ => List α) [] (fun c _ r => appR c r) cs
 
-theorem flatR_eq {α : Type} (cs : List (List α)) : flatR cs = cs.flatten := by
+theorem flatR_eq {α : Type u} (cs : List (List α)) : flatR cs = cs.flatten := by
   induction cs with
   | nil => rfl
   | cons c cs ih => show appR c (flatR cs) = _; rw [appR_eq, ih, List.flatten_cons]
+
+/-- Compiled code joins by `List.flatten`. -/
+@[csimp] theorem flatR_eq_flatten : @flatR.{u} = @List.flatten.{u} := by
+  funext α cs; exact flatR_eq cs
 
 /-- The step of `dropR` at the list `x :: xs`, `r` the drop of `xs`: the list at `0`, else `r` at the count less one.
 The count is cased by `Nat.rec`, which hands the successor case the literal below it, so it stays a literal (a

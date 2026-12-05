@@ -170,16 +170,18 @@ noncomputable def callJ (Cf : CFun) : OffsetInstruction → Bool
         callIfJ Cf b && jumpCallOkL Cf (.jump a b c))
   | _ => true
 
+/-- The last two `JUMP`s of a loop helper's code: the tail call's (`oc`, `od`, `of`) and the return's. -/
+noncomputable def tailJ2 (Cf : CFun) (oc od of oc' od' of' : ℕ) : Bool :=
+  Nat.beq od' 0 && Nat.beq of' 1 && !Cf.X.zeroAt oc' && Cf.X.nzAt oc' && !Cf.X.zeroAt oc && !Cf.X.nzAt oc &&
+    !Cf.X.selfAt of && Cf.X.nextAt of && !Nat.beq od 0 && decide (Cf.X.pcAt od = some Cf.X.entry) &&
+    Cf.X.entOk Cf.X.entry Cf.fn.id
+
 /-- **A loop helper's code with calls**: its last two instructions the tail call's `JUMP` (its
 condition no constant, through a next-frame cell, to the function's entry) and the return (its
 condition a nonzero constant); every other `JUMP` a call's (`callJ`). -/
 noncomputable def loopCodeC (Cf : CFun) (code : List OffsetInstruction) : Bool :=
   match code.reverse with
-  | .jump oc' od' of' :: .jump oc od of :: pre =>
-    Nat.beq od' 0 && Nat.beq of' 1 && !Cf.X.zeroAt oc' && Cf.X.nzAt oc' && !Cf.X.zeroAt oc && !Cf.X.nzAt oc &&
-      !Cf.X.selfAt of && Cf.X.nextAt of && !Nat.beq od 0 && decide (Cf.X.pcAt od = some Cf.X.entry) &&
-      Cf.X.entOk Cf.X.entry Cf.fn.id &&
-      pre.all (callJ Cf)
+  | .jump oc' od' of' :: .jump oc od of :: pre => tailJ2 Cf oc od of oc' od' of' && pre.all (callJ Cf)
   | _ => false
 
 /-- **The shape around a loop helper**: not `main`, frame cell `1` not its frame pointer, cell `0` no pc, the frame
@@ -469,13 +471,22 @@ theorem loopCodeC_spec {Cf : CFun} {code : List OffsetInstruction} (h : loopCode
   unfold loopCodeC at h
   split at h
   · rename_i oc' od' of' oc od of pre hrev
-    simp only [Bool.and_eq_true, Nat.beq_eq, Bool.not_eq_true', List.all_eq_true, decide_eq_true_eq] at h
+    simp only [tailJ2, Bool.and_eq_true, Nat.beq_eq, Bool.not_eq_true', List.all_eq_true, decide_eq_true_eq] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨rfl, rfl⟩, h1⟩, h2⟩, h3⟩, h3'⟩, h4⟩, h5⟩, h7⟩, hpt⟩, hen⟩, h8⟩ := h
     refine ⟨pre.reverse, oc, od, of, oc', ?_, fun ins hi ↦ h8 ins (List.mem_reverse.mp hi), h1, h2, h3, h3', h4, h5,
       fun h0 ↦ by simp [h0] at h7, hpt, hen⟩
     rw [← List.reverse_reverse code, hrev]
     simp
   · cases h
+
+/-- `loopCodeC` from its parts: the code before the last two `JUMP`s calls' (`callJ`), those two the tail's. -/
+theorem loopCodeC_of_parts {Cf : CFun} {pre : List OffsetInstruction} {oc od of oc' od' of' : ℕ}
+    (hpre : ∀ ins ∈ pre, callJ Cf ins = true) (ht : tailJ2 Cf oc od of oc' od' of' = true) :
+    loopCodeC Cf (pre ++ [.jump oc od of, .jump oc' od' of']) = true := by
+  unfold loopCodeC
+  simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append,
+    ht, Bool.true_and, List.all_eq_true, List.mem_reverse]
+  exact hpre
 
 /-- **A `JUMP` of a loop helper's code with calls** is a call's, before the last two, its tail call's,
 second to last, or its return, last. -/

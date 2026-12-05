@@ -664,10 +664,8 @@ theorem upAtA_eq {κ' m R : ℕ} {n' : ℕ} (hn' : 2 ^ κ' ≤ n') (h64 : m + κ
       toAV (2 ^ (m + κ' + R)) 0 fun _ x ↦ upAt κ' m hn' rfl V' high (K.ofBits x) := by
   rw [toAV_zero]
   dsimp only [upAtA]
-  congr 1
-  funext x
-  congr 1
-  refine congrArg (fun z : E ↦ [z]) ?_
+  refine congrArg Array.ofFn (funext fun x ↦ ?_)
+  refine congrArg (fun z : E ↦ #[z]) ?_
   rw [upAt, Enc.hatAt_eq (by omega), polyOfAtH_eq]
   refine congrArg (fun z : E ↦ z + ofK (normVanishingAt (m + κ') (K.ofBits x)) *
     polyOfAt high (K.ofBits x)) ?_

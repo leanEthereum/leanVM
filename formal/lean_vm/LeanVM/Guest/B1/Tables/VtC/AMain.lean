@@ -15,12 +15,13 @@ public import LeanVM.Guest.B1.Tables.VtC.SLoads
 public import LeanVM.Guest.B1.Tables.VtC.ZTail
 public import LeanVM.Guest.B1.Tables.VtC.ZInBuf
 public import LeanVM.Guest.B1.Tables.VtC.FComplete
-public import LeanVM.Guest.B1.Tables.VtC.FInBuf
-public import LeanVM.Guest.B1.Tables.VtC.ABc
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.B1.Tables.VtC.BMain
+public import LeanVM.Guest.B1.Tables.VtC.AHon
+public import LeanVM.Guest.B1.Tables.VtC.BBc
+public import LeanVM.Guest.B1.Tables.VtC.InBuf
 
 /-!
 # Assembly
@@ -35,6 +36,164 @@ its loads read inside the layout, and it returns the honest words. The bus sides
 takes its honest rounds from the specification's run (`vt_bc_honest`, `vt_spec`).
 `vt_rel_complete_vtW`: the same with the explicit oracle `vtW`.
 -/
+
+/-!
+# The window's loads, inside buffers
+
+`BufWin σ bufs p len`: the pointer `σ p` starts a run of `len` words inside one of the buffers
+`bufs`. `vtF_loadsInBuf`: given such runs for `fp_w` (16 words read), the cursor (the 153
+evaluations) and the challenges' products and equality prefix (`n + 1` each), every load of the
+statements lands in a buffer.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol.Verifier (gen)
+
+@[expose] public section
+
+/-- The pointer `σ p` starts a run of `len` words inside one of the buffers. -/
+def BufWin (σ : Val) (bufs : List (E × ℕ)) (p : V) (len : ℕ) : Prop :=
+  ∃ q ∈ bufs, ∃ j : ℕ, σ p = q.1 * gen ^ j ∧ j + len ≤ q.2
+
+theorem BufWin.inBuf {σ : Val} {bufs : List (E × ℕ)} {p : V} {len : ℕ}
+    (h : BufWin σ bufs p len) {off : ℕ} (ho : off < len) : InBuf σ bufs p off := by
+  obtain ⟨q, hq, j, e, hj⟩ := h
+  exact ⟨q, hq, j, e, by omega⟩
+
+/-- A run at `σ p'·g^m`, `m + 1` inside a run at `σ p'`. -/
+theorem BufWin.shift {σ : Val} {bufs : List (E × ℕ)} {p p' : V} {len m : ℕ}
+    (h : BufWin σ bufs p' len) (hm : m < len) (e : σ p = σ p' * gen ^ m) : InBuf σ bufs p 0 := by
+  obtain ⟨q, hq, j, e', hj⟩ := h
+  exact ⟨q, hq, j + m, by rw [e, e', mul_assoc, ← pow_add], by omega⟩
+
+section
+variable {rd : Reader} {w : ℕ → E} {args : List E}
+
+/-- **The window's loads land in buffers.** -/
+theorem vtF_loadsInBuf (hl : args.length = 21) {bufs : List (E × ℕ)}
+    (h13 : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "fp_w")) 16)
+    (hcur : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "cursor@5")) 153)
+    {τs : ℕ → ℕ} (hkbt : ∀ t < 6, vtσ rd w args (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τs t)
+    {n : ℕ} (hgn : vtσ rd w args (.n (val% «verify_tables» "g_zc_n")) = gen ^ n) (hτn : ∀ t < 6, τs t ≤ n)
+    (hcp : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "zc_cprod")) (n + 1))
+    (hpe : BufWin (vtσ rd w args) bufs (.n (val% «verify_tables» "zc_peq")) (n + 1)) :
+    LoadsInBuf (vtσ rd w args) bufs ((vtPre.drop (pos% «verify_tables» "x@9")).take (pos% «verify_tables» "nxt[0]@42" - pos% «verify_tables» "x@9")) := by
+  intro d p off hs
+  rw [stmtsEqb_sound vtF_split] at hs
+  rcases List.mem_append.mp hs with hs | hs
+  swap
+  · simp at hs
+  cases hr : rdFpw (.atom (.load d p off))
+  · have hf : Stmt.atom (.load d p off) ∈ vtFTags.flatMap vtFTagT := by
+      rw [← stmtsEqb_sound vtF_cover]
+      exact List.mem_filter.mpr ⟨hs, by simp [hr, autoB, Fwd.pureB, hintB]⟩
+    obtain ⟨q, hq, hsq⟩ := List.mem_flatMap.mp hf
+    rcases vtFTags_spec q hq with ⟨h0, hk⟩ | ⟨h1, hj⟩ | ⟨h3, ht⟩
+    · obtain ⟨a, k⟩ := q
+      simp only at h0 hk
+      subst h0
+      simp only [vtFTagT, vtEvRest, List.mem_cons, List.not_mem_nil, or_false,
+        Stmt.atom.injEq, Atom.load.injEq] at hsq
+      obtain ⟨-, rfl, rfl⟩ := hsq
+      exact hcur.inBuf hk
+    · obtain ⟨a, j⟩ := q
+      simp only at h1
+      subst h1
+      simp [vtFTagT, vtPermT, keccakA] at hsq
+    · obtain ⟨a, t⟩ := q
+      simp only at h3 ht
+      subst h3
+      obtain ⟨e1, e3⟩ := vtF_airVals (w := w) hl hkbt hgn hτn ht
+      have hfilt := stmtsEqb_sound (vtAirT_rest t ht)
+      simp only [vtFTagT] at hsq
+      rw [hfilt] at hsq
+      simp only [vtAirRest, List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq,
+        Atom.load.injEq, reduceCtorEq, false_or] at hsq
+      rcases hsq with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩
+      · exact hcp.shift (by omega) e1
+      · exact hpe.shift (by have := hτn t ht; omega) e3
+  · match p, hr with
+    | .n 13, _ =>
+      have hm : Stmt.atom (.load d (.n (val% «verify_tables» "fp_w")) off) ∈ vtEvL :=
+        vtEvL_mem (vtF_mem hs) (fun _ _ _ h ↦ by cases h)
+      have := List.all_eq_true.mp vtF_loadsBelow _ hm
+      simp only at this
+      have := List.all_eq_true.mp this (13, 16) (by simp)
+      exact h13.inBuf (by simpa using this)
+
+end
+
+end
+end LeanVM.Guest.B1.Tables
+
+/-!
+# The slot sumcheck, two ways
+
+`vt_bc_sumcheck`: the guest's rounds (`bcRound` on the share's sponge) are a run of the
+specification's `sumcheck _ 3`. `vt_bc_honest`: from a carried sponge, by determinism against
+`bc_run`, the specification's slot point, final claim and closing sponge are the guest's.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- **The guest's slot rounds are the specification's sumcheck.** -/
+theorem vt_bc_sumcheck (F0 : Fs) (w : List E) (hwl : w.length = 10) :
+    RunsTo (sumcheck (w.getD 0 0) 3 (List.replicate busBits none))
+      (F0.absorb (w.getD 0 0) dsObserve)
+      ([w.getD 1 0, w.getD 2 0] ++ ([w.getD 3 0, w.getD 4 0] ++ ([w.getD 5 0, w.getD 6 0] ++
+        ([w.getD 7 0, w.getD 8 0] ++ []))))
+      (vtBcPoint F0 w, (vtBcR3 F0 w).2.1) ⟨(vtBcR3 F0 w).1, []⟩ := by
+  have sq : ∀ s : Fs, s.squeeze.2 = ⟨s.squeeze.2.cap, []⟩ := fun s ↦ rfl
+  have hR4 := runsTo_sumcheck_nil (⟨(vtBcR3 F0 w).1, []⟩ : Fs) (vtBcR3 F0 w).2.1 3
+  have hR3 := vt_tail_cons (vtBcR2 F0 w).1 (w.getD 7 0) (w.getD 8 0) (vtBcR2 F0 w).2.1
+    (rest := []) (ys := []) (pt := []) (fin := (vtBcR3 F0 w).2.1)
+    (s2 := ⟨(vtBcR3 F0 w).1, []⟩) (by rw [sq]; exact hR4)
+  have hR2 := vt_tail_cons (vtBcR1 F0 w).1 (w.getD 5 0) (w.getD 6 0) (vtBcR1 F0 w).2.1
+    (by rw [sq]; exact hR3)
+  have hR1 := vt_tail_cons (vtBcF F0 w).squeeze.2.cap (w.getD 3 0) (w.getD 4 0) (vtBcCl1 F0 w)
+    (by rw [sq]; exact hR2)
+  have hF : ((F0.absorb (w.getD 0 0) dsObserve).absorb (w.getD 1 0) dsObserve).absorbAll
+      [w.getD 2 0] dsObserve = vtBcF F0 w := by
+    rw [vtBcF, vt_list10 w hwl]
+    simp [Fs.absorbAll]
+  have hR0 := runsTo_sumcheck_cons
+    (runsTo_roundPolyNone (F0.absorb (w.getD 0 0) dsObserve) (w.getD 0 0) (w.getD 1 0)
+      [w.getD 2 0] 3 rfl (by decide))
+    (by rw [hF, sq, ← tail_eval]; exact hR1)
+  rw [hF] at hR0
+  refine RunsTo.of_eq hR0 rfl rfl ?_ rfl
+  simp only [vtBcPoint, vtBcR0, vtBcR1, vtBcR2, vtBcR3, bcRound]
+
+theorem bcWs_eq {w : List E} (hwl : w.length = 10) :
+    bcWs w = [w.getD 1 0, w.getD 2 0] ++ ([w.getD 3 0, w.getD 4 0] ++ ([w.getD 5 0, w.getD 6 0] ++
+      ([w.getD 7 0, w.getD 8 0] ++ []))) := by
+  match w, hwl with
+  | [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9], _ => rfl
+
+/-- **The specification's slot sumcheck is the guest's**: its point, final claim and closing
+sponge. -/
+theorem vt_bc_honest {s : Fs} (hc : ∃ sp, s.Carries sp) {w : List E} (hwl : w.length = 10) :
+    bcSlots s w = vtBcPoint s w ∧ bcClaim s w = (vtBcR3 s w).2.1 ∧
+      bcEnd s w = (⟨(vtBcR3 s w).1, []⟩ : Fs).absorb (w.getD 9 0) dsObserve := by
+  have c1 := RunsTo.carries (runsTo_readE s (w.getD 0 0)) hc
+  have h1 := bc_run (bcS0 s w) (w.getD 0 0) (bcWs_length hwl)
+  have h2 := vt_bc_sumcheck s w hwl
+  rw [← bcWs_eq hwl] at h2
+  obtain ⟨e1, e2, -⟩ := runsTo_det h1 h2 c1 (r1 := []) (r2 := []) rfl
+  simp only [Prod.mk.injEq] at e1
+  refine ⟨e1.1, e1.2, ?_⟩
+  unfold bcEnd
+  rw [e2]
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 

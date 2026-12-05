@@ -56,7 +56,7 @@ theorem mem_walkT_step (W : WotsT) {i : Nat} {slot : Nat → Nat} {stride d b j 
     (hx : x ∈ W.step i (d + j) (if j = 0 then .n b else .n (slot (d + j - 1))) (b + 1 + j * stride)
       (slot (d + j))) :
     x ∈ walkT W i slot stride d b := by
-  simp only [walkT, hd, ↓reduceIte, List.mem_cons, List.mem_flatMap, List.mem_range]
+  simp only [walkT_def, hd, ↓reduceIte, List.mem_cons, List.mem_flatMap, List.mem_range]
   exact Or.inr ⟨j, hj, hx⟩
 
 /-- **A walk reaches its tip**: the slot of step `2` holds chain `i` from the start, `3 - d` steps
@@ -96,10 +96,10 @@ theorem mem_walksT (W : WotsT) (slots : Nat → Nat → Nat) (first k : Nat) (st
       (k / 4 ^ (r + j) % 4) (walkBase stride k r j b), x ∈ (walksT W slots first k stride m r b).1
   | 0, _, _, j, hj => absurd hj (by omega)
   | m + 1, r, b, 0, _ => fun x hx => by
-      simp only [walksT, List.mem_append]
+      simp only [walksT_succ, List.mem_append]
       exact Or.inl (by simpa [walkBase] using hx)
   | m + 1, r, b, j + 1, hj => fun x hx => by
-      simp only [walksT, List.mem_append]
+      simp only [walksT_succ, List.mem_append]
       refine Or.inr (mem_walksT W slots first k stride m (r + 1) _ j (by omega) x ?_)
       simpa [walkBase, show r + 1 + j = r + (j + 1) by omega] using hx
 
@@ -196,7 +196,7 @@ theorem atomsOnly_flatMap {α : Type} (f : α → List Stmt) (hf : ∀ a, atomsO
 
 theorem walkT_atoms {W : WotsT} (hW : StepAtoms W) (i : Nat) (slot : Nat → Nat) (stride d b : Nat) :
     atomsOnly (walkT W i slot stride d b) = true := by
-  unfold walkT
+  rw [walkT_def]
   split
   · rfl
   · simp only [hintW, atomsOnly_cons_atom]
@@ -207,7 +207,7 @@ theorem walksT_atoms {W : WotsT} (hW : StepAtoms W) (slots : Nat → Nat → Nat
     ∀ m r b, atomsOnly (walksT W slots first k stride m r b).1 = true
   | 0, _, _ => rfl
   | m + 1, r, b => by
-      simp only [walksT, atomsOnly_append, walkT_atoms hW, walksT_atoms hW slots first k stride m,
+      simp only [walksT_succ, atomsOnly_append, walkT_atoms hW, walksT_atoms hW slots first k stride m,
         Bool.and_self]
 
 theorem armT_atoms {W : WotsT} (hW : StepAtoms W) (slots : Nat → Nat → Nat) (first n : Nat)

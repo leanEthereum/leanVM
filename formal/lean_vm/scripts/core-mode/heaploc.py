@@ -2143,6 +2143,14 @@ class Cert:
             return f'(HLoc.dispL ({t}))'
         return f'(Memory.selL {self.sel[0]} {self.sel[2]} ({t}))' if self.sel else f'({t})'
 
+    def fw(self):
+        """The wrapper `F` of the walk's statements (`F`), as a function."""
+        if self.chunks is None:
+            return 'id'
+        if self.disp:
+            return 'HLoc.dispL'
+        return f'(Memory.selL {self.sel[0]} {self.sel[2]})' if self.sel else 'id'
+
     def slice(self, pc):
         """A piece's statements: from its chunk, the next ones up to the next piece's (the last, the rest), or from
         the body."""
@@ -2166,21 +2174,23 @@ class Cert:
         for j, pc in enumerate(self.ps):
             ds = []
             if j <= self.last:
-                ds.append(f'theorem items_ok{j} : HLoc.items tabs items{j} = true := HLoc.items_of_K (by decide +kernel)')
+                ds.append(f'theorem items_ok{j} : HLoc.items tabs items{j} = true := HLoc.items_of_K (by rw [← HLoc.itemsK.kc_eq]; decide +kernel)')
             if pc.i1 is not None:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 I1 = '[]' if j >= self.last else f'[{pc.next}]'
                 c1 = self.ps[j + 1]
                 ds.append(f'theorem piece{j} : HLoc.pieceOk {wk} {g.n} {self.slice(pc)} {pc.p} '
                           f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} {pc.p1} '
-                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n  {lp} (by decide +kernel)')
+                          f'{self.cut(I1, c1.cnt, c1.frames)} = true :=\n'
+                          f'  HLoc.pieceOk_take {self.fw()} ({lp} (by rw [← HLoc.pieceOkK.kc_eq]; decide +kernel))')
                 if j < self.last:
                     ds.append(f'theorem next{j} : (HLoc.glue {nats(f"items{i}" for i in range(j + 1, self.last + 1))})'
                               f'.head? = some {pc.next} := by decide +kernel')
             else:
                 I0 = f'items{j}' if j <= self.last else '[]'
                 ds.append(f'theorem piece{j} : HLoc.walkOk {wk} {self.slice(pc)} {g.n} {pc.p} '
-                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n  {lw} (by decide +kernel)')
+                          f'{self.cut(I0, pc.cnt, pc.frames)} ends{j} = true :=\n'
+                          f'  HLoc.walkOk_{"drop" if self.chunks is None else "app"} {self.fw()} ({lw} (by rw [← HLoc.walkOkK.kc_eq]; decide +kernel))')
             out.append(((pc.p1 if pc.p1 is not None else g.n) - pc.p + len(pc.items), ds))
         return out
 
@@ -2190,9 +2200,14 @@ class Cert:
         fn = f'(selF {self.sel[1]} {self.sel[2]} {self.fn})' if self.arm else self.fn
         # the body (its chunks joined by `Core.flatR`) by the recursors (`HLoc.preBodyF`, `HLoc.preLoopF`)
         b0, P0 = 'core.body', 'rfl'
-        if self.loop:
+        if self.loop and fn == 'core':
+            # the loop's end from the loop table (`Res.endOfFn_at`), not from its tail on the body
+            out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true :=\n'
+                   f'  HLoc.preLoop_of_E (Res.endOfFn_at (j := idx% «{self.k}») (by rw [coreProgram_length]; decide)'
+                   f' (by kernel_rfl)) (by rw [← HLoc.preLoopE.kc_eq]; decide +kernel)']
+        elif self.loop:
             out = [f'theorem pre : HLoc.preLoop tabs {fn} {self.cert} {g.n} = true := by\n'
-                          f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
+                   f'  rw [← HLoc.preLoopF_eq (f := {fn}) (B := {b0}) {P0}]; decide +kernel']
         else:
             if self.arm or (self.sel and not self.disp):
                 x = self.sel[1] if self.arm else self.sel[0]
@@ -2201,7 +2216,7 @@ class Cert:
                 B, P = f'(HLoc.dispL {b0})', f'(congrArg HLoc.dispL {P0})'
             else:
                 B, P = b0, P0
-            proof = 'decide +kernel' if self.fused is None else f'exact {self.fused}'
+            proof = 'rw [← HLoc.preBodyF.kc_eq]; decide +kernel' if self.fused is None else f'exact {self.fused}'
             out = [
                 f'theorem pre : HLoc.preBody tabs {fn} {self.cert} {g.n} = true := by\n'
                 f'  rw [← HLoc.preBodyF_eq (f := {fn}) (B := {B}) {P}]; {proof}']
@@ -2492,13 +2507,24 @@ def sel_certs(k, sel, H0, rk):
     return out
 
 
+_RESULTS = []
+
+
+def results():
+    """The bodies with calls' and the loop helpers' results, `(R, loop)`, loaded once (before the workers fork)."""
+    if not _RESULTS:
+        import callc
+        import loopcc
+        _RESULTS.extend(((callc.results()[0], False), (loopcc.results()[0], True)))
+    return _RESULTS
+
+
 def functions(only=None):
     """`(k, arms, H, sigOf, params, body, loop, sel)` of each certificate the check reads: a body with calls, each arm
     of a split or (`sel`, `HLoc.okSel`) of a dispatch's selector, a loop helper (`arms` the arm's index, else `None`;
     `H` the reason the encoding does not cover the function, if one)."""
     import callc
-    import loopcc
-    for R, loop in ((callc.results()[0], False), (loopcc.results()[0], True)):
+    for R, loop in results():
         for k in sorted(R):
             if only and k not in only or k in HEAPC:
                 continue
@@ -2576,11 +2602,51 @@ def walk(H, sigOf, params, body):
     return g2
 
 
+class Text:
+    """A `Function`'s text, written in a worker process (`collect`): what `files_of` and `big` read of it."""
+
+    def __init__(self, f):
+        self.k, self.units, self.po, self.imports = f.k, f.units, f.po, f.imports
+        # in the order they are read (`pre` sets what `chain` reads)
+        self._data, self._checks, self._pre, self._chain = f.data(), f.checks(), f.pre(), f.chain()
+
+    def data(self):
+        return self._data
+
+    def checks(self):
+        return self._checks
+
+    def pre(self):
+        return self._pre
+
+    def chain(self):
+        return self._chain
+
+
 def collect(only=None):
-    """The functions every certificate of which the encoding covers, as `Function`s; the others' reasons."""
+    """The functions every certificate of which the encoding covers, as `Text`s; the others' reasons. Each function on
+    its own, in worker processes (`pmap.py`), the longest bodies first."""
+    from pmap import pmap
+    ks = {k for R, _ in results() for k in R if (not only or k in only) and k not in HEAPC}
+    ks = sorted(ks, key=lambda k: -len(I.CORE[k][1]))
+    fns, why = [], {}
     import heap
-    import callc
     po = heap.pack_of()
+
+    def one(k):
+        FALLBACKS.clear()
+        fs, w = _collect({k}, po)
+        return [Text(f) for f in fs], w, list(FALLBACKS)
+    for fs, w, fb in pmap(one, ks):
+        fns += fs
+        why.update(w)
+        FALLBACKS.extend(fb)
+    return sorted(fns, key=lambda f: f.k), why
+
+
+def _collect(only, po):
+    """`collect`'s functions as `Function`s, in this process; `po`: `heap.pack_of()`."""
+    import callc
     gens = collections.defaultdict(list)
     why = {}
     sels = {}
@@ -2609,10 +2675,12 @@ def collect(only=None):
             continue
         pack, mod = po[k]
         loop = gs[0][3]
-        imports = {'LeanVM.Guest.CoreMode.HeapLocPre', genfiles.pack_module('CoreMode.Pows', pack),
+        imports = {'LeanVM.Guest.CoreMode.HeapLocFast', genfiles.pack_module('CoreMode.Pows', pack),
                    f'LeanVM.Guest.Pack.«{pack}».{mod}', genfiles.pack_module('CoreMode.GenDataLC' if loop else 'CoreMode.GenDataC', pack)}
         if loop and os.path.exists(genfiles.pack_path(os.path.join(os.path.dirname(GEN), 'GenDataC'), pack)):
             imports.add(genfiles.pack_module('CoreMode.GenDataC', pack))
+        if loop:
+            imports.add('LeanVM.Guest.CoreMode.Fam.LoopIdx')
         split = gs[0][0] is not None
         chunks = chunks_of(os.path.join(LEAN_VM, 'LeanVM', 'Guest', 'Pack', pack, mod + '.lean'), k, len(I.CORE[k][1]))
         certs = []

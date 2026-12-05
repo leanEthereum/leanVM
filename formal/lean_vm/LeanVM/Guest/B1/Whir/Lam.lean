@@ -47,7 +47,7 @@ theorem osLam_sound {st : OsSt} (hfs : st.fs.length = 5)
   obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five st hfs
   unfold osLam at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨⟨hcp, hpd⟩, hrest⟩ := hok
+  obtain ⟨hcp, hpd, hrest⟩ := hok
   rw [hf] at hcp
   simp only [List.zipIdx_cons, List.zipIdx_nil, List.map_cons, List.map_nil, allOk_cons, allOk_nil,
     and_true, stmtOk_atom, holds_copy, osCp, Nat.zero_add] at hcp

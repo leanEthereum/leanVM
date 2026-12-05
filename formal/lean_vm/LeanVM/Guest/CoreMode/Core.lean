@@ -1482,6 +1482,67 @@ theorem shapeOk_of {Cf : CFun} {code : List OffsetInstruction} (hb : bodyCore Cf
   simp only [shapeOk, Bool.and_eq_true]
   exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hb, h1⟩, h2⟩, h3⟩, h4⟩, ht⟩, h5⟩, h6⟩, h8⟩, h9⟩, h10⟩
 
+/-! ### The shape's checks by the recursors -/
+
+/-- `!retS s && !isDsp s` by the recursor. -/
+noncomputable def noRDK (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ false) (fun _ ↦ false)
+
+/-- `topOk` by the recursors: one dispatch, the nested statements walked by `stmtsAll` and `armsAll`. -/
+noncomputable def topOkK (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ z n ↦ stmtsAll noRDK z && stmtsAll noRDK n)
+    (fun _ arms ↦ armsAll noRDK arms) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
+
+/-- `body.all topOk` by the recursors (`allTopK_eq`). -/
+noncomputable def allTopK (body : List Stmt) : Bool :=
+  List.rec (motive := fun _ ↦ Bool) true (fun s _ r ↦ topOkK s && r) body
+
+theorem allTopK_eq (body : List Stmt) : allTopK body = body.all topOk := by
+  have hn : noRDK = fun x ↦ !retS x && !isDsp x := funext fun x ↦ by cases x <;> rfl
+  have ht : ∀ s, topOkK s = topOk s := fun s ↦ by
+    cases s with
+    | ite c z n => simp only [topOkK, topOk, subAll_eq, hn, stmtsAll_eq, Bridge.stmtsSub, List.all_append]
+    | match_ x arms => simp only [topOkK, topOk, subAll_eq, hn, armsAll_eq, Bridge.stmtsSub]
+    | _ => rfl
+  induction body with
+  | nil => rfl
+  | cons s ss ih => rw [List.all_cons, ← ih, ← ht]; rfl
+
+theorem allTop_of_K {body : List Stmt} (h : allTopK body = true) : body.all topOk = true := allTopK_eq body ▸ h
+
+/-- `bodyCore` by the recursors (`bodyCore_of_K`): its statements' kinds hold of any statement. -/
+noncomputable def bodyCoreK (body : List Stmt) : Bool := allTopK body
+
+theorem bodyCore_of_K {body : List Stmt} (h : bodyCoreK body = true) : bodyCore body = true := by
+  rw [bodyCoreK, allTopK_eq] at h
+  have hc : stmtsAll ctrlOk body = true := by
+    rw [stmtsAll_eq, List.all_eq_true]; intro s _; cases s <;> rfl
+  rw [bodyCore, hc, h]; rfl
+
+/-- `retIs` by the recursor. -/
+noncomputable def retIsK (n : ℕ) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun vs ↦ Nat.beq vs.length n)
+
+/-- `shapeRest` with its walk of the returns by the recursor (`shapeRest_of_K`). -/
+noncomputable def shapeRestK (Cf : CFun) : Bool :=
+  mainOk Cf && !Cf.X.selfAt 1 && (Cf.X.pcAt 0).isNone && stmtsAll (retIsK (retN Cf.fn.body)) Cf.fn.body &&
+    sigsOut Cf.frame.sigs Cf.frame.entry Cf.frame.len &&
+    Cf.frame.F.fpOne == Cf.X.main && Cf.frame.sig.entry.all (fun o ↦ decide (o + 1 < 2 ^ Exec.envDepth)) &&
+    decide (Cf.frame.entry + Cf.frame.len ≤ 2 ^ 30) && Mode.pcsIncr Cf.frame.hints
+
+theorem shapeRest_of_K {Cf : CFun} (h : shapeRestK Cf = true) : shapeRest Cf = true := by
+  have hr : retIsK (retN Cf.fn.body) = retIs (retN Cf.fn.body) := funext fun s ↦ by
+    cases s with
+    | ret vs =>
+      show Nat.beq vs.length _ = (vs.length == _)
+      cases hb : Nat.beq vs.length (retN Cf.fn.body)
+      · exact (beq_eq_false_iff_ne.mpr fun e ↦ by rw [e, Nat.beq_refl] at hb; cases hb).symm
+      · exact (beq_iff_eq.mpr (Nat.eq_of_beq_eq_true hb)).symm
+    | _ => rfl
+  rwa [shapeRestK, hr] at h
+
 /-- **The frame walk's residual divisors** (`FFun.nzr`): at each offset, each a frame cell the walk's state there
 has written and the mode certificate's residuals there (`res`) say nonzero. -/
 noncomputable def nzrOk (Cf : CFun) (res : Exec.Trie (List Mode.Res)) (code : List OffsetInstruction) : Bool :=

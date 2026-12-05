@@ -139,7 +139,7 @@ theorem osTail_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → Mea
       (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.length = c.yrLog := by
   unfold osTail at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨⟨-, hR⟩, -⟩ := hok
+  obtain ⟨-, hR, -⟩ := hok
   obtain ⟨pairs, hpl, hrd, hF, hcl, hst, hTl, -, -, -⟩ :=
     osTailRounds_sound hT (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
   have eF : OsSt.F σ { s with k := s.k + 2 } = OsSt.F σ s := rfl
@@ -249,7 +249,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       let h := osHsFinal c lv sq.2
       let q := osQueries c lvl lv h.2
       (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ h.1 ++ q.1, q.2) := by
-    simp only [osLevel, hfin, ↓reduceIte, List.append_nil]
+    simp only [osLevel, hfin, ↓reduceIte, List.append_nil, List.nil_append, List.append_assoc]
   rw [hpre]
   rw [hlev] at hok hokT ⊢
   simp only at hok hokT ⊢

@@ -546,7 +546,7 @@ theorem osLevelMid_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   have eL : osLevel c lvl lv st = ((osRates c lvl st).1 ++ (osRounds true lv.foldsOff lv.folds s0).1 ++
       (osCommit c lvl lv s1).1 ++ (osQGrind s2).1 ++ (osPositions c lvl s3).1 ++ (osLam s4).1 ++
       (osHsMid lvl lv s5).1 ++ (osQueries c lvl lv s6).1 ++ (osGlue lvl s7).1, (osGlue lvl s7).2) := by
-    simp only [osLevel, hfin, ↓reduceIte]
+    simp only [osLevel, hfin, ↓reduceIte, List.append_assoc]
     rfl
   have eQ : osPreQ c lvl lv st = s6 := by simp only [osPreQ, hfin, ↓reduceIte]; rfl
   have eP : osPosStL c lvl lv st = s3 := by simp only [osPosStL, hfin, ↓reduceIte]; rfl
@@ -852,7 +852,7 @@ theorem osLevelFin_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ 
   have eL : osLevel c lvl lv st = ((osRates c lvl st).1 ++ (osRounds true lv.foldsOff lv.folds s0).1 ++
       (osFinalMsg c lv s1).1 ++ (osQGrind s2).1 ++ (osPositions c lvl s3).1 ++
       (osHsFinal c lv s4).1 ++ (osQueries c lvl lv s6).1, (osQueries c lvl lv s6).2) := by
-    simp only [osLevel, hfin, ↓reduceIte, List.append_nil]
+    simp only [osLevel, hfin, ↓reduceIte, List.append_nil, List.nil_append, List.append_assoc]
     rfl
   have eQ : osPreQ c lvl lv st = s6 := by simp only [osPreQ, hfin, ↓reduceIte]; rfl
   have eP : osPosStL c lvl lv st = s3 := by simp only [osPosStL, hfin, ↓reduceIte]; rfl

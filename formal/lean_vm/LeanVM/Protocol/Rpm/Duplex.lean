@@ -72,6 +72,9 @@ section Rules
 
 variable {α β : Type}
 
+theorem duplexP_pure {a : α} {h : List KeccakState} {Q : α → List KeccakState → Prop} (hq : Q a h) :
+    DuplexP (pure a : OracleComp KeccakCalls α) h Q := hq
+
 theorem admissibleVm_mono {h h' : List KeccakState} (hs : h ⊆ h') {x : KeccakState}
     (hx : AdmissibleVm h x) : AdmissibleVm h' x := by
   rcases hx with hx | ⟨y, hy, hx⟩
@@ -451,6 +454,8 @@ theorem duplexP_proveFromM (S : Strategy) (fuel : ℕ) {α : Type} (P : Verifier
     · trivial
     · exact (ih _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
 
+-- `DuplexP` is read through its equations: unfolding it would run the computation.
+attribute [local irreducible] DuplexP in
 /-- **The specification's honest prover of any strategy follows the duplex discipline.** -/
 theorem duplexVm_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S : Strategy)
     (fuel : ℕ) :
@@ -459,7 +464,7 @@ theorem duplexVm_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S 
   rw [duplexVm_iff_duplexP]
   simp only [Rom.honestComp, seedRun_leanVmSeed, proveM, bind_assoc]
   exact (duplexP_seedWith _ _ []).bind fun seed h' hs ↦
-    (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ trivial
+    (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ duplexP_pure trivial
 
 end LeanVM.Rpm
 

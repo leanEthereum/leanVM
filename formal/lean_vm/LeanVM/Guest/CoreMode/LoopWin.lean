@@ -93,6 +93,18 @@ branches and `match`es (`isBW`) meeting `winP`, its top-level ones `topOk`, its 
 noncomputable def winL (Cf : CFun) (l : List Stmt) (ml : List (ℕ × ℕ)) : Bool :=
   stmtsAll (fun s ↦ isBW s && winP Cf s) l && l.all topOk && decide (matchLens l = ml)
 
+/-- `matchLens`'s step, by the recursor on the statement. -/
+noncomputable def matchLenS (s : Stmt) (acc : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
+  Stmt.rec (motive_1 := fun _ ↦ List (ℕ × ℕ)) (motive_2 := fun _ ↦ Unit) (motive_3 := fun _ ↦ Unit) (fun _ ↦ acc)
+    (fun _ _ _ _ _ ↦ acc) (fun x arms _ ↦ (x.idx, arms.length) :: acc) (fun _ _ _ ↦ acc) (fun _ _ _ ↦ acc)
+    (fun _ _ _ _ ↦ acc) (fun _ ↦ acc) () (fun _ _ _ _ ↦ ()) () (fun _ _ _ _ ↦ ()) s
+
+theorem matchLens_eqK (body : List Stmt) : stmtsFold matchLenS body [] = matchLens body := by
+  unfold matchLens stmtsFM
+  congr 1
+  funext s acc
+  cases s <;> rfl
+
 theorem matchLens_append (x y : List Stmt) : matchLens (x ++ y) = matchLens x ++ matchLens y := by
   simp [matchLens, stmtsFM_eq, stmtsOf_append, List.filterMap_append]
 

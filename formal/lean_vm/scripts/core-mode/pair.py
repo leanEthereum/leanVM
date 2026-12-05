@@ -365,12 +365,14 @@ def render_pack(pack, fs):
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
-                   f'advice = true :=\n  CoreMode.pairOk_of_B rfl rfl (by decide +kernel)\n' for f in fs)
+                   f'advice = true :=\n  CoreMode.pairOk_of_BC rfl rfl\n'
+                   '    (by unfold CoreMode.pairOkB CoreMode.pairRunK; rw [← CoreMode.pairGoK.kc_eq]; decide +kernel)\n'
+                   for f in fs)
     return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
-        imports(['LeanVM.Guest.CoreMode.PairBits', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
+        imports(['LeanVM.Guest.CoreMode.PairBits', 'LeanVM.Guest.CoreMode.FrameFast', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
                 + [ctx_mod(f) for f in fs]),
         'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
@@ -498,13 +500,14 @@ end
             'pairL : CoreMode.PairCtx := ⟨alignL, litReads, litO, litS⟩',
             f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS = pairL :=\n'
             '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq')
-    rw = '  rw [CoreMode.winOkHS, pairL_eq]\n' if lit else ''
+    rw = '  rw [CoreMode.winOkHS, %s← CoreMode.pairGoK.kc_eq]\n' % ('pairL_eq, ' if lit else '')
     nw = len(ks) - 1
     for w in range(0, nw, WPM):
         files[os.path.join(GEN, pack, k, f'W{w // WPM}.lean')] = (
             HEADER(mod=f'{base}.W{w // WPM}', what=f"`{k}`'s pairing pass from offset {ks[w][0]} to "
                                                    f"{ks[min(nw, w + WPM)][0]}.")
-            + imports([f'{base}.Lit' if lit else f'{base}.Ctx']) + 'set_option Elab.async false\n\n' + ''.join(
+            + imports([f'{base}.Lit' if lit else f'{base}.Ctx', 'LeanVM.Guest.CoreMode.FrameFast'])
+            + 'set_option Elab.async false\n\n' + ''.join(
                 ns(k, f'''public section
 
 /-- `{k}`: the pairing from offset {ks[n][0]} to {ks[n + 1][0]}. -/

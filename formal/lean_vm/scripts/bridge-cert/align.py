@@ -47,6 +47,11 @@ def body_of(text):
 
 @functools.cache
 def functions():
+    """`_functions`, computed once while its inputs are unchanged (`scripts/core-mode/memo.py`)."""
+    return data._core_mode('memo').cached('align.functions', _functions)
+
+
+def _functions():
     """Each compiled function's name, entry, code with operands and plumbing, by stable name."""
     out = {}
     for key, (_, blk) in data.bundle_blocks().items():

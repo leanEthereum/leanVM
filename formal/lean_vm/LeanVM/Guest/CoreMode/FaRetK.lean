@@ -382,6 +382,118 @@ theorem faRetOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (h : faRetK
       exact faRetAt_of_sub hok
   · rfl
 
+/-! ## The residual divisors, one walk
+
+`nzrOk` asks, at each offset with residual divisors (`FFun.nzr`), the frame walk's state there (`retSt`), which it
+computes from the code's start at each such offset. `nzrRunC` walks the code once, checking each offset's divisors
+against the walk's state as it passes (`nzrOk_of_K`). -/
+
+/-- The residual divisors `os` of offset `i` written in state `A` and nonzero residuals of `res` there. -/
+noncomputable def nzrAt (res : Exec.Trie (List Mode.Res)) (i : ℕ) (os : List ℕ) (A : FSt) : Bool :=
+  os.all fun o ↦ A.hasW o && ((res.get i).getD []).contains (.nz o)
+
+/-- Offset `i`'s divisors at the walk's state there, from the live path and pending groups before it. -/
+noncomputable def nzrQ (Fn : FFun) (res : Exec.Trie (List Mode.Res)) (i : ℕ) (cur : Option FSt) (pend : FPend) :
+    Bool :=
+  Option.casesOn (motive := fun _ ↦ Bool) (Check.getF Fn.nzr i) true fun os ↦
+    Option.casesOn (motive := fun _ ↦ Bool) (retStAt Fn i cur pend) false (nzrAt res i os)
+
+/-- One offset of the walk: its divisors' check `Q`, then the frame walk's step. -/
+noncomputable def qPassF (Fn : FFun) (Q : ℕ → Option FSt → FPend → Bool) (ins : OffsetInstruction) (run : FK.FRun) :
+    FK.FRun :=
+  fun i c cur pend ↦ bif !Q i cur pend then none else passF Fn ins run i c cur pend
+
+/-- **The frame walk checking `Q` at each offset**, over `code`. -/
+noncomputable def qRunF (Fn : FFun) (Q : ℕ → Option FSt → FPend → Bool) (code : List OffsetInstruction) : FK.FRun :=
+  List.rec (motive := fun _ ↦ FK.FRun) FK.endK (fun ins _ run ↦ qPassF Fn Q ins run) code
+
+theorem qRunF_spec (Fn : FFun) (Q : ℕ → Option FSt → FPend → Bool) : ∀ (code : List OffsetInstruction) (i : ℕ)
+    (c : FK.HC) (cur : Option FSt) (pend : FPend) (r : Option FSt × FPend), qRunF Fn Q code i c cur pend = some r →
+    ∀ j < code.length, ∃ S, frameRun Fn (code.take j) i c cur pend = some S ∧ Q (i + j) S.1 S.2 = true
+  | [], _, _, _, _, _, _, j, hj => absurd hj (Nat.not_lt_zero j)
+  | ins :: code, i, c, cur, pend, r, h, j, hj => by
+    change (bif !Q i cur pend then none else passF Fn ins (qRunF Fn Q code) i c cur pend) = some r at h
+    have hq : Q i cur pend = true := by
+      cases hb : Q i cur pend
+      · rw [hb] at h
+        cases h
+      · rfl
+    rw [hq, Bool.not_true, Bool.cond_false, passF_bind] at h
+    cases j with
+    | zero => exact ⟨(cur, pend), rfl, by rwa [Nat.add_zero]⟩
+    | succ j =>
+      obtain ⟨p, hp, hr⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨S, hS, hok⟩ := qRunF_spec Fn Q code (i + 1) _ p.1 p.2 r hr j (by simpa using hj)
+      refine ⟨S, ?_, by rwa [show i + (j + 1) = i + 1 + j by omega]⟩
+      change passF Fn ins (frameRun Fn (code.take j)) i c cur pend = some S
+      rw [passF_bind, hp, Option.bind_some]
+      exact hS
+
+/-- `qPassF` for the kernel: the frame walk's step `FK.passK`, the stores and oracle as bits `sb`, `ob`. -/
+noncomputable def qPassK (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (ins : OffsetInstruction)
+    (run : FK.FRun) : FK.FRun :=
+  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb ob ins run i c cur pend) (Q i cur pend)
+
+/-- **`qRunF` over the code's chunks, for the kernel.** -/
+noncomputable def qRunC (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (C : List (List OffsetInstruction)) :
+    FK.FRun :=
+  List.rec (motive := fun _ ↦ FK.FRun) FK.endK
+    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ qPassK Fn sb ob Q ins run) ch) C
+
+theorem qRecK_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) (run : FK.FRun) : ∀ ch : List OffsetInstruction,
+    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qPassK Fn sb ob Q ins r) ch =
+      List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qPassF Fn Q ins r) ch
+  | [] => rfl
+  | ins :: ch => by
+    show qPassK Fn sb ob Q ins _ = qPassF Fn Q ins _
+    rw [qRecK_eq Fn sb ob Q hS hO run ch]
+    funext i c cur pend
+    simp only [qPassK, qPassF, FK.passK_eq Fn sb ob ins _ i c cur pend hS hO]
+    cases Q i cur pend <;> rfl
+
+theorem qRunC_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) :
+    ∀ C : List (List OffsetInstruction), qRunC Fn sb ob Q C = qRunF Fn Q C.flatten
+  | [] => rfl
+  | ch :: C => by
+    show List.rec (motive := fun _ ↦ FK.FRun) (qRunC Fn sb ob Q C) (fun ins _ run ↦ qPassK Fn sb ob Q ins run) ch =
+      List.rec (motive := fun _ ↦ FK.FRun) FK.endK (fun ins _ run ↦ qPassF Fn Q ins run) (ch ++ C.flatten)
+    rw [retRec_append, qRecK_eq Fn sb ob Q hS hO, qRunC_eq Fn sb ob Q hS hO C]
+    rfl
+
+/-- **`nzrOk` for the kernel** (`nzrOk_of_K`): the frame walk over the code's chunks `C`, each offset's residual
+divisors checked against its state as the walk passes it. -/
+noncomputable def nzrOkK (Cf : CFun) (res : Exec.Trie (List Mode.Res)) (C : List (List OffsetInstruction)) : Bool :=
+  FK.andK (FK.pcsIncrK Cf.frame.hints)
+    (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (nzrQ Cf.frame res) C 0
+      Cf.frame.hints (some (entryF Cf.frame)) []).isSome
+
+theorem nzrOk_of_K {Cf : CFun} {res : Exec.Trie (List Mode.Res)} {C : List (List OffsetInstruction)}
+    (h : nzrOkK Cf res C = true) : nzrOk Cf res C.flatten = true := by
+  unfold nzrOkK at h
+  simp only [FK.andK_eq, Bool.and_eq_true, Option.isSome_iff_exists] at h
+  obtain ⟨hd, r, hr⟩ := h
+  have hd := FK.pcsIncr_of_K hd
+  rw [qRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _)] at hr
+  unfold nzrOk
+  refine List.all_eq_true.mpr fun i hi ↦ ?_
+  obtain ⟨S, hS', hok⟩ := qRunF_spec Cf.frame _ C.flatten 0 _ _ _ r hr i (List.mem_range.mp hi)
+  have hpre : preF Cf.frame C.flatten i = some S := by
+    rw [preF, ← frameRun_eq hd _ 0 Cf.frame.hints _ _ ⟨hd, fun _ hx ↦ hx, fun _ hx _ ↦ hx⟩]
+    exact hS'
+  rw [Nat.zero_add] at hok
+  unfold nzrQ at hok
+  rcases hn : Check.getF Cf.frame.nzr i with _ | os
+  · rfl
+  · rw [hn] at hok
+    rw [retSt_eq, hpre, Option.bind_some]
+    rcases hA : retStAt Cf.frame i S.1 S.2 with _ | A
+    · rw [hA] at hok
+      cases hok
+    · rw [hA] at hok
+      exact hok
+
 end
 
 end LeanVM.Guest.CoreMode

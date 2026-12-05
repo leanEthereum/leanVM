@@ -9,14 +9,15 @@
 module
 
 public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.BatchConsts
 import LeanVM.Protocol.Compile.RunPure
 import LeanVM.Guest.Coverage
-import LeanVM.Guest.GuestConst
--- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Consts
+public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.Batch.Def
 public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Facts.MerkleLeaf
+
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # A child the guest program accepts
@@ -33,6 +34,48 @@ the children of a node `NodeRelation` admits are acceptable, or a child's proof 
 collision (`Child.acceptableChildren_or_collide`). A child carrying the honest prover's proof
 (`HonestChild`) is acceptable too (`GuestChildComplete`, `HonestChildren.lean`).
 -/
+
+/-!
+## The batching's constants
+
+`Statement/LeanVmGuestBatching.lean` writes `maxRecursions` as a literal and derives the batching's
+grinds from it and from `grindingBits`. Each is pinned here to the guest's constant, which
+`guest-export` writes from leanVM's sources, so a change to `MAX_RECURSIONS`, to `grinding_bits` or
+to the round's degree fails the build here: `MAX_RECURSIONS`, `BATCH_LAM_GRIND_BITS`,
+`ROUND2_GRIND_BITS`, and the words the guest reads of `bc_sumcheck_msgs`, `BC_LAM_WORDS` before the
+rounds and `BC_ROUND_WORDS` a round, which the statement's pushes match. The proofs read the current
+values through `lambdaGrindNonceCells_eq`, `grindRound_eq`.
+-/
+
+@[expose] public section
+
+namespace LeanVM.Guest.Batch
+
+open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Node
+
+theorem lambdaGrindNonceCells_eq (h : BatchingHints) : lambdaGrindNonceCells h = [h.lambdaGrindNonce] :=
+  rfl
+
+theorem sumcheckRoundCells_eq : sumcheckRoundCells = fun g ↦ [g.1, g.2] := rfl
+
+/-- A round's proof of work, of zero bits, is no step. -/
+theorem grindRound_eq : VerifierProgram.grindProofOfWork (grindingBits 2) = VerifierProgram.ret () := by
+  simp [VerifierProgram.grindProofOfWork, show grindingBits 2 = 0 by decide]
+
+/-- A round of the batching sumcheck, its proof of work of zero bits dropped. -/
+theorem sumcheckRoundsProgram_succ (claim : E) (k : ℕ) :
+    sumcheckRoundsProgram claim (k + 1) = (do
+      let g1 ← VerifierProgram.readScalar
+      let gInfinity ← VerifierProgram.readScalar
+      let challenge ← VerifierProgram.sampleChallenge
+      let rest ← sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInfinity) challenge) k
+      return (challenge :: rest.1, rest.2)) := by
+  simp only [sumcheckRoundsProgram, grindRound_eq]
+  rfl
+
+end LeanVM.Guest.Batch
+
+end
 
 @[expose] public section
 

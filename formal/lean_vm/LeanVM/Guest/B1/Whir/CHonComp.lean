@@ -235,11 +235,13 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
     omega) (fun σ3 _ ho ↦ BlkA.of_ne (M := M) (H := H) fun ⟨C0, rd0, hH0⟩ ↦ by
       obtain ⟨hok3, -, hp, hqp, ht, -, htc, -, hcl, -, hrv, -⟩ := (ho C0 rd0 hH0).2
       exact hfin σ3 (ho C0 rd0 hH0).1.2.2.1.ok.sf hok3 hrv hp hqp ht htc hcl) (fun σ' ho ↦ by exact ho.1)
+  have eB : (osHead c).1 ++ (osLevels c 0 c.levels (osHead c).2).1 ++ (osTail c (osLvsEnd c)).1 ++
+      (osFinishA c (osFinSt c) (osFinTch c)).1 = osBodyA c := by
+    simp only [osBodyA, osLvsEnd, osFinSt, osFinTch, List.append_assoc]
+  rw [eB] at b3
   refine ⟨_, BlkA.mono b3 fun σ' ⟨⟨⟨⟨_, hv, hag0⟩, _, _, hR⟩, hOT⟩, _, hFA, hFR, hFC, hCF⟩ ↦ ⟨?_, ?_⟩⟩
   have hal : AllocsAt σ' (osBodyA c) = bufsAt c b 0 (osSizesL c).length := by
-    show AllocsAt σ' ((osHead c).1 ++ (osLevels c 0 c.levels (osHead c).2).1 ++
-      (osTail c (osLvsEnd c)).1 ++ (osFinishA c (osFinSt c) (osFinTch c)).1) = _
-    rw [allocsAt_append, allocsAt_append, allocsAt_append, hFA, head_allocs hS' hpt hv,
+    rw [← eB, allocsAt_append, allocsAt_append, allocsAt_append, hFA, head_allocs hS' hpt hv,
       osLevels_split c 0 c.levels (osHead c).2, allocsAt_flatten, List.map_map]
     have hlv' : ((List.range c.levels.length).map ((AllocsAt σ') ∘ fun i ↦
         (osLevel c (0 + i) (c.levels.getD i default) (osStFrom c 0 c.levels (osHead c).2 i)).1)) =
@@ -291,9 +293,7 @@ theorem body_of {h : OsHD} {b : ℕ} {args : List E} {cur tabs : E} {xs : List E
       rw [← e0]
       simp only [Function.comp_apply, Nat.zero_add]
       exact this
-    show cvOf ((osHead c).1 ++ (osLevels c 0 c.levels (osHead c).2).1 ++ (osTail c (osLvsEnd c)).1 ++
-      (osFinishA c (osFinSt c) (osFinTch c)).1) σ' = _
-    rw [cvOf_append, cvOf_append, cvOf_append, cvOf_of_calls (osHead_calls c), List.map_nil, List.nil_append, hL,
+    rw [← eB, cvOf_append, cvOf_append, cvOf_append, cvOf_of_calls (osHead_calls c), List.map_nil, List.nil_append, hL,
       hTcv, hCF]
 
 end

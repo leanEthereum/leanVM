@@ -99,16 +99,15 @@ theorem gpowW_eq {e : ℕ} (h : e < 2 ^ 20) : gpowW e = addressOfIndex e := by
 `gpowM e` is `g^e` for `e < 2^20` by one product, of `g^(e % 1024)` and `g^(1024·(e / 1024))` from
 the tables `Data.gtabLo` and `Data.gtabHi`, each checked once as a chain of products (`tabs_ok`). -/
 
-/-- Entry `d` of a table in rows of 32, read by the recursors. -/
-def tabN (t : List (List ℕ)) (d : ℕ) : ℕ := elemR (elemR t (d / 32) []) (d % 32) 0
+/-- Entry `d` of a table of words packed into one number, read by one shift. -/
+def tabN (t d : ℕ) : ℕ := Nat.mod (Nat.shiftRight t (Nat.mul 64 d)) w64
 
-/-- Entries `1` to `n` of a table are each the one before times `s` (`s` first: `mulN` loops over its first
-factor's bits). -/
-def chainN (t : List (List ℕ)) (s : ℕ) : ℕ → Bool
+/-- Entries `1` to `n` of a table are each the one before times `s`. -/
+def chainN (t s : ℕ) : ℕ → Bool
   | 0 => true
   | n + 1 => Nat.beq (tabN t (n + 1)) (mulN s (tabN t n)) && chainN t s n
 
-theorem chainN_pow {t : List (List ℕ)} {s : ℕ} : ∀ {n : ℕ}, chainN t s n = true → ∀ d ≤ n,
+theorem chainN_pow {t s : ℕ} : ∀ {n : ℕ}, chainN t s n = true → ∀ d ≤ n,
     K.ofBits (tabN t d) = K.ofBits (tabN t 0) * K.ofBits s ^ d
   | 0, _, d, hd => by rw [Nat.le_zero.mp hd, pow_zero, mul_one]
   | n + 1, h, d, hd => by
@@ -149,8 +148,7 @@ theorem gHiN_eq {d : ℕ} (hd : d < 1024) : K.ofBits (tabN Data.gtabHi d) = addr
   congr 1
   omega
 
-/-- `g^e` for `e < 2^20`, one product, the high entry first: `mulN` loops over its first factor's bits, and the
-high entry of `e < 1024` is `1`. -/
+/-- `g^e` for `e < 2^20`, one product. -/
 def gpowM (e : ℕ) : ℕ := mulN (tabN Data.gtabHi (e / 1024)) (tabN Data.gtabLo (e % 1024))
 
 /-- **`gpowM` is `g^e`.** -/

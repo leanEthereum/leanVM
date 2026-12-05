@@ -14,7 +14,7 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_bus_gkr`'s words
 
-The definitions of `vbgBound` (`VbgB`'s `verify_bus_gkr_completeAtTB` proves it), apart from the
+The definitions of `vbgBound` (`VerifySub/H/KidsB`'s `verify_bus_gkr_completeAtTB` proves it), apart from the
 completeness chain so that the budget can cite them: `vbgSizes` (the buffers) and `vbgBound`.
 -/
 

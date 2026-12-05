@@ -10,8 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Gkr.VbgOdd
 public import LeanVM.Guest.B1.Gkr.VbgCK
-public import LeanVM.Guest.B1.Gkr.Loop8Complete
-public import LeanVM.Guest.B1.Gkr.GlCIter
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Word
@@ -20,6 +18,12 @@ import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Gkr.GlCLayer
+public import LeanVM.Guest.B1.Gkr.GlCLayers
+public import LeanVM.Guest.B1.Gkr.Loop8
+public import LeanVM.Guest.B1.Common.Loops
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
 
 /-!
 # `verify_bus_gkr`'s body, completely
@@ -36,6 +40,129 @@ The single atoms the proof reads are `vbgAts` (`Holds`), each with its position 
 against the body by one kernel check; a step names its atom by its position, `g n rfl`, the atom
 found by `atOf`.
 -/
+
+/-!
+# `verify_bus_gkr_loop0`, completely
+
+`l8_complete`: when the memory holds the same `m ≥ 1` words at `row` and at `zeta`,
+`verify_bus_gkr_loop0` holds from `1` below `g^m` (`loop_iff`, each iteration's atoms on the evident
+valuation).
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Guest.B1
+
+@[expose] public section
+
+/-- `verify_bus_gkr_loop0`'s atoms. -/
+def l8A : List Stmt := l8Body.take 9
+
+theorem l8Body_eq : l8Body = l8A ⧺ [.callIf (.n (val% «verify_bus_gkr_loop0» "s2#2")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"),
+    .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")], .ret []] :=
+  rfl
+
+theorem l8A_atoms : AllAtoms l8A := by
+  intro s hs
+  simp only [l8A, l8Body, List.take, List.mem_cons, List.not_mem_nil, or_false] at hs
+  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
+
+/-- **`verify_bus_gkr_loop0`, completely.** -/
+theorem l8_complete {rd : Reader} {zeta row : E} {m : ℕ} (hm : 0 < m) (hmb : m < 2 ^ 62)
+    {pt : List E} (hl : pt.length = m) (hr : ReadsAt rd row pt) (hz : ReadsAt rd zeta pt) :
+    coreProgram.Rel rd fn_idx% «verify_bus_gkr_loop0» [1, gen ^ m, zeta, row] [] := by
+  obtain ⟨fn, hf, hp, hb⟩ := l8Found
+  rw [l8Body_eq] at hb
+  have hstep : ∀ d x, coreProgram.relN rd (d + 1) fn_idx% «verify_bus_gkr_loop0» (x :: [gen ^ m,
+      zeta, row]) [] ↔
+      AtomsBody rd fn.params l8A (x :: [gen ^ m, zeta, row]) ∧ IsInK (x * gen + gen ^ m) ∧
+        (x * gen + gen ^ m ≠ 0 →
+          coreProgram.relN rd d fn_idx% «verify_bus_gkr_loop0» (x * gen :: [gen ^ m, zeta,
+              row]) []) := by
+    intro d x
+    refine loop_step_atoms hf hb l8A_atoms (fun σ hpar hall => ?_) d
+    rw [hp] at hpar
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hpar
+    obtain ⟨h0, h1, h2, h3⟩ := hpar
+    have g := fun a ha => hall a ha
+    simp only [l8A, l8Body, List.take, List.mem_cons, List.not_mem_nil, or_false,
+      Stmt.atom.injEq, forall_eq_or_imp, forall_eq, Atom.Holds] at g
+    obtain ⟨-, -, -, -, c7, m8, a9, c10, m11⟩ := g
+    rw [word_gen] at c7 c10
+    refine ⟨by rw [a9, m8, c7, h0, h1], ?_⟩
+    simp only [List.map_cons, List.map_nil, m11, c10, h0, h1, h2, h3]
+  rw [← pow_zero gen]
+  refine (loop_iff hstep 0).mpr ⟨m, hm, rfl, first_hit_of_lt (by unfold ordG; omega) rfl,
+    fun j _ hj => ?_⟩
+  -- the iteration at `g^j`
+  have hjl : j < pt.length := by omega
+  refine ⟨B1.Val.ofArgs [gen ^ j, gen ^ m, zeta, row, row * gen ^ j, pt[j], zeta * gen ^ j,
+    gen, gen ^ j * gen, gen ^ j * gen + gen ^ m, gen, gen ^ j * gen], ?_, ?_⟩
+  · rw [hp]; rfl
+  · intro a ha
+    simp only [l8A, l8Body, List.take, List.mem_cons, List.not_mem_nil, or_false,
+      Stmt.atom.injEq] at ha
+    have lr : LoadHolds rd (row * gen ^ j) 0 pt[j] := by
+      rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact hr j hjl
+    have lz : LoadHolds rd (zeta * gen ^ j) 0 pt[j] := by
+      rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact hz j hjl
+    rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · rfl
+    · exact lr
+    · rfl
+    · exact lz
+    · exact word_gen.symm
+    · rfl
+    · rfl
+    · exact word_gen.symm
+    · rfl
+
+end
+end LeanVM.Guest.B1.Tables
+
+/-!
+# A radix-four layer's words
+
+`GlIter rd layers pts rounds o j`: the slot of `L = 2j + 2 - o`, its point in row `j + 1`, one
+step of two levels, its words at the cursor, its round records `rounds·pos·g^(7y)` for
+`y ≤ j / 4` (record `y` after `2 (j % 4) + 8y` rounds), at an odd depth the row's zero cell, and
+the slot of `L + 2` at the position `pos·g^(7(j/4 + 1))`. `glc_lay`: they give layer `j`'s relation.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- **Layer `j`'s words.** -/
+def GlIter (rd : Reader) (layers pts rounds : E) (o j : ℕ) : Prop :=
+  ∃ (s : Fs) (cur : E) (st : GkrState) (pos : E) (D : GkStepD),
+    GkSlot rd layers (2 * j + 2 - o) s cur st (pts * gen ^ (40 * (j + 1))) pos ∧
+    D.Ok s st 2 ∧ ReadsAt rd cur D.xs ∧
+    (∀ y ≤ j / 4, RecAt rd (rounds * pos * gen ^ (7 * y)) cur D.cs st.point
+      (polyEval st.values s.squeeze.1) s.squeeze.2 (2 * (j % 4) + 8 * y)) ∧
+    (o = 1 → LoadHolds rd (pts * gen ^ (40 * (j + 1))) (2 * j + 43) 0) ∧
+    GkSlot rd layers (2 * j + 2 - o + 2) (D.s' s st 2) (cur * gen ^ D.xs.length) (D.st' s st 2)
+      (pts * gen ^ (40 * (j + 2))) (pos * gen ^ (7 * (j / 4 + 1)))
+
+/-- **Layer `j`'s relation from its words.** -/
+theorem glc_lay {rd : Reader} {o j : ℕ} (ho : o < 2) (hj : j < 2 ^ 28)
+    {layers pts rounds gmu tabs stream : E} (h : GlIter rd layers pts rounds o j) :
+    GlLay rd o layers rounds pts (gen ^ (2 - o)) gmu tabs stream j := by
+  obtain ⟨s, cur, st, pos, D, h1, h2, h3, h4, h5, h6⟩ := h
+  have hj4 : 4 * (j / 4) + j % 4 = j := Nat.div_add_mod j 4
+  unfold GlLay
+  have := glc_layer (rd := rd) (p := j % 4) (o := o) (m := j / 4) (Nat.mod_lt _ (by norm_num)) ho
+    (by omega) (layers := layers) (rounds := rounds) (pts := pts) (gmu := gmu) (tabs := tabs)
+    (stream := stream) (D := D) (by rw [hj4]; exact h1) h2 h3 h4 (by rw [hj4]; exact h5)
+    (by rw [hj4]; exact h6)
+  rwa [hj4] at this
+
+end
+end LeanVM.Guest.B1.Tables
 
 namespace LeanVM.Guest.B1.Tables
 

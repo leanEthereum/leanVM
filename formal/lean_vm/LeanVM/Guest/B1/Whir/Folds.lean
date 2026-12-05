@@ -103,11 +103,11 @@ theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
   set cap := if cp then (List.range 5).map (st.k + ·) else st.fs with hcapd
   have hstm : (osRound cp last i st).1 =
       (if cp then (List.range 5).map (fun i ↦ osCp (st.k + i) (st.fs.getD i 0)) else []) ++
-        osRoundCore b (st.pad.getD osPadV) st.cb st.co st.claim i cap ++
+        (osRoundCore b (st.pad.getD osPadV) st.cb st.co st.claim i cap ++
         (if last then [] else
-          (List.range 5).map (fun i ↦ osCp (osRoundD b + 10 + i) (osRoundC b + 8 + i))) := rfl
+          (List.range 5).map (fun i ↦ osCp (osRoundD b + 10 + i) (osRoundC b + 8 + i)))) := rfl
   rw [hstm, allOk_append, allOk_append] at hok
-  obtain ⟨⟨hcp, hcore⟩, hend⟩ := hok
+  obtain ⟨hcp, hcore, hend⟩ := hok
   have hcap : cap.map (fun j ↦ σ (.n j)) = [σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)] := by
     rw [hcapd]
     cases cp

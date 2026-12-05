@@ -1,14 +1,14 @@
 """The computed hints' data check of every compiled function (`LeanVM/Guest/Bridge/PairChk/*.lean`).
 
-Per module of alignment checks `align.py` writes (`Bridge/Align/*.lean`, `Bridge/AlignCtx/*/Ctx.lean`), each
-function's `Bridge.pairChk` over its pack data and its hint-only cells, by `decide +kernel` (of its trie form
-`Bridge.pairChkF` when the function looks up many cells, `by_trie`);
+Per window's module of alignment checks `align.py` writes (`Bridge/AlignCtx/*/Ok.lean`), its function's
+`Bridge.pairChk` over its pack data and its hint-only cells, by `decide +kernel` (of its trie form `Bridge.pairChkF`
+when the function looks up many cells, `by_trie`), the other functions' in `alloc.py`'s modules;
 per link module of `Guest/Checked`, each function's check over `Bridge.ctxOf` with its advice's entry
 (`Bridge.pairJ_of`, reusing the `Checked` and `ProgAl` link equations); and the assembly over every function
 (`PairChk/All.lean`). `checks.py` writes them, a hash pack's and a link module's checks in one module with the other
 checks' (`Bridge/Chk/`).
 """
-import os, re, sys, glob
+import functools, os, re, sys, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
@@ -20,12 +20,31 @@ OUT = os.path.join(BR, 'PairChk')
 HEAD = genfiles.header('bridge-cert/pair.py')
 
 
+@functools.lru_cache(maxsize=None)
+def windowed(ctx_mod):
+    """Whether the context module `ctx_mod` is a window's (it states `alignCtxEq`): its function's checks are modules
+    of their own, by family."""
+    if not ctx_mod.endswith('».Ok'):
+        return False
+    okp = os.path.join(data.LEAN_VM, *[x.strip('«»') for x in ctx_mod.split('.')]) + '.lean'
+    return 'theorem alignCtxEq' in open(okp, encoding='utf-8').read()
+
+
 def check_module(ctx_mod):
-    """The module of checks for the functions whose context `ctx_mod` holds."""
+    """The module of checks for the functions whose context `ctx_mod` holds: a window's in this family's directory,
+    the others' in the allocation hints' module, which states each function's checks of the three families in one
+    command (`alloc.py`, `Bridge/ChkLit.lean`'s `bridge_chk%`)."""
+    fam = 'PairChk' if windowed(ctx_mod) else 'AllocChk'
     if '.Align.«' in ctx_mod:
-        return 'LeanVM.Guest.Bridge.PairChk.«' + ctx_mod.split('.Align.«')[1]
+        return f'LeanVM.Guest.Bridge.{fam}.«' + ctx_mod.split('.Align.«')[1]
     k = ctx_mod.split('.AlignCtx.«')[1].split('»')[0]
-    return f'LeanVM.Guest.Bridge.PairChk.«W_{k}»'
+    return f'LeanVM.Guest.Bridge.{fam}.«W_{k}»'
+
+
+def link_facts(k, ctx_mod, facts):
+    """Function `k`'s facts a link lemma reads: a window's theorems `facts`, the others' checks together, which the
+    lemma's `_fnChk` form reads (`Bridge/FnChkLink.lean`)."""
+    return ' '.join(f'Fn.«{k}».{x}' for x in facts) if windowed(ctx_mod) else f'Fn.«{k}».bridge'
 
 
 def pack_imports(ctx_mod):
@@ -99,6 +118,8 @@ def gen():
     for j, (k, _, _) in sorted(lk.items()):
         by_mod.setdefault(ctxs[k][2], []).append(k)
     for cm, ks in sorted(by_mod.items()):
+        if not windowed(cm):
+            continue
         mod = check_module(cm)
         # a function of many cell lookups runs the check over its cells packed in a trie (`Bridge.pairChk_of_fast`);
         # both read the atoms by the recursor (`Bridge.pairAtomK`)
@@ -117,7 +138,7 @@ def gen():
     for p in glob.glob(os.path.join(data.ROOT, 'Checked', 'Link*.lean')):
         fss |= set(int(x) for x in re.findall(r'^kernel_rfl fsEq(\d+) ', open(p, encoding='utf-8').read(), re.M))
     for lmod, js in sorted(groups.items()):
-        imps = {'LeanVM.Guest.Bridge.PairLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
+        imps = {'LeanVM.Guest.Bridge.PairLink', 'LeanVM.Guest.Bridge.FnChkLink', f'LeanVM.Guest.Checked.{lmod}', f'LeanVM.Guest.Bridge.ProgAl.Tab{lmod[len("Link"):]}'}  # the tables' entries, not the alignment checks
         imps |= {check_module(ctxs[lk[j][0]][2]) for j in js}
         body = []
         for j in js:
@@ -127,7 +148,7 @@ def gen():
                 body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fe = f'fsEq{j}'
             body.append(f'''kernel_rfl len{j} : Data.adviceFn{j}.2.1 = Fn.«{k}».code.instructionCount
-theorem pok{j} : Bridge.PairJ {j} := Bridge.pairJ_of Checked.code{j} Checked.core{j} Checked.cert{j} Bridge.ProgAl.tab{j} {fe} Fn.«{k}».pairOk (by decide) len{j}
+theorem pok{j} : Bridge.PairJ {j} := {'Bridge.pairJ_of' + ('' if windowed(ctxs[k][2]) else '_fnChk')} Checked.code{j} Checked.core{j} Checked.cert{j} Bridge.ProgAl.tab{j} {fe} {link_facts(k, ctxs[k][2], ['pairOk'])} (by decide) len{j}
 ''')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.PairChk.{lmod}',

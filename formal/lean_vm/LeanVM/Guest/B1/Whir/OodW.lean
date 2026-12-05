@@ -115,7 +115,7 @@ theorem osOodWeights_val {c : OsCfg} {tch : ℕ} :
   | [], _, _, acc, _, _, _, _, _ => by simp [osOodWeights]
   | lv :: rest, pc, ol, acc, k, W, hW, hpc, hok => by
     simp only [osOodWeights, allOk_append] at hok ⊢
-    obtain ⟨⟨h0, ha0⟩, hr⟩ := hok
+    obtain ⟨h0, ha0, hr⟩ := hok
     have e0 := hW 0 (by simp) _ (by simpa using h0)
     simp only [Nat.add_zero, List.getD_cons_zero] at e0
     have ih := fun (acc' : Option ℕ) (k' : ℕ) ↦

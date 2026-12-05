@@ -6,6 +6,7 @@ meta import CompPoly.Fields.Binary.BF64
 public import LeanVM.Parameters.Generator
 meta import LeanVM.Parameters.Generator
 public import LeanVM.Parameters.Isa
+public import LeanVM.Parameters.PowN
 
 -- tests/LeanVMTests/Parameters/Field.lean
 section
@@ -160,13 +161,21 @@ public section
 #guard addressOfIndex 64 = K.ofBits 0x1b
 
 /-- `gpow k` is bit `k` for `k < 64`, checked in the kernel. -/
-example : ∀ k < 64, addressOfIndex k = BF64.ofBitVec (1#64 <<< k) := by decide +kernel
+example : ∀ k < 64, addressOfIndex k = BF64.ofBitVec (1#64 <<< k) := by
+  have h : ∀ k < 64, K.ofBits (powLoopN 64 1 2 k) = BF64.ofBitVec (1#64 <<< k) := by decide +kernel
+  intro k hk
+  show g ^ k = _
+  rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 k (by omega)]
+  exact h k hk
 
 /-! ## Nearby false statements -/
 
 /-- `g^3` fails the `3`-check: its order divides `(2^64 - 1)/3`, so addresses `(g^3)^i` and
 `(g^3)^(i + (2^64 - 1)/3)` would collide. The check is load-bearing. -/
-example : (g ^ 3) ^ ((2 ^ 64 - 1) / 3) = 1 := by decide +kernel
+example : (g ^ 3) ^ ((2 ^ 64 - 1) / 3) = 1 := by
+  rw [show g = K.ofBits 2 from rfl, K.pow_eq_ofBits_powLoopN 2 3 (by norm_num),
+    K.pow_eq_ofBits_powLoopN _ _ (by norm_num)]
+  decide +kernel
 
 /-- `gpow` wraps at the order: `g^(2^64 - 1) = g^0`. -/
 example : addressOfIndex (2 ^ 64 - 1) = addressOfIndex 0 := by

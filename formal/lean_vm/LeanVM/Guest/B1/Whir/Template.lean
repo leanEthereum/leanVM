@@ -221,7 +221,7 @@ def osResChain (bd ro vo ncols : ℕ) : ℕ → ℕ → ℕ → ℕ → List ℕ
       (up ++ r.1, r.2)
     else
       let r := osResChain bd ro vo ncols f (t + 1) (k + 2) (k + 5) ws' (k + 6)
-      (up ++ [osLd (k + 3) bd (ro + t), osAdd (k + 4) (k + 3) (k + 2), osMul (k + 5) pe (k + 4)] ++ r.1,
+      (up ++ ([osLd (k + 3) bd (ro + t), osAdd (k + 4) (k + 3) (k + 2), osMul (k + 5) pe (k + 4)] ++ r.1),
         r.2)
 
 /-- `residual_query(pos, row_d, hs, …)` inline from `k`: `ws[0]` the position's
@@ -231,8 +231,8 @@ value. -/
 def osResQuery (pos bd ro hp ho vo ncols nhs hbits k : ℕ) : List Stmt × ℕ × ℕ × ℕ :=
   let c := osResChain bd ro vo ncols ncols 1 pos (k + 2) [k] (k + 3)
   let ne := osNovelEval hp ho nhs hbits c.2.2.2.1 c.2.2.2.2
-  ([osCp k pos, osLd (k + 1) bd ro, osAdd (k + 2) (k + 1) pos] ++ c.1 ++ ne.1 ++
-      [osMul ne.2.2 c.2.1 ne.2.1],
+  ([osCp k pos, osLd (k + 1) bd ro, osAdd (k + 2) (k + 1) pos] ++ (c.1 ++ (ne.1 ++
+      [osMul ne.2.2 c.2.1 ne.2.1])),
     c.2.2.1, ne.2.2, ne.2.2 + 1)
 
 /-- One query of a residual chain, its position loaded from `pp·g^j`:
@@ -338,15 +338,15 @@ def osHead (c : OsCfg) : List Stmt × OsSt :=
   let n := c.levels.length
   let lastFolds := (c.levels.getD c.yrLevel default).folds
   let t := 30 + ligNRates
-  (osHeap (c.yrLen + lastFolds) 11 ++ osHeap (2 * n) 13 ++ [osLd 7 osRoots 0, osLd 8 osRoots 1] ++
-    osHeap c.nFolds 15 ++ osHeap (2 * c.nFolds) 17 ++ osHeap n 19 ++ osHeap n 21 ++
-    osHeap (n * hsStride) 23 ++ osHeap (n * ligColsCap) 25 ++ osHeap n 27 ⧺
-    [.atom (.hint (.alloc (.n osPosTab) ligNRates))] ⧺
-    ((List.range ligNRates).map fun r ↦
+  (osHeap (c.yrLen + lastFolds) 11 ++ (osHeap (2 * n) 13 ++ ([osLd 7 osRoots 0, osLd 8 osRoots 1] ++
+    (osHeap c.nFolds 15 ++ (osHeap (2 * c.nFolds) 17 ++ (osHeap n 19 ++ (osHeap n 21 ++
+    (osHeap (n * hsStride) 23 ++ (osHeap (n * ligColsCap) 25 ++ (osHeap n 27 ⧺
+    ([.atom (.hint (.alloc (.n osPosTab) ligNRates))] ⧺
+    (((List.range ligNRates).map fun r ↦
       [osCst (30 + r) (gw (c.posTotal.getD r 0)), osLd (30 + r) osPosTab r]).flatten ++
-    [osMul t osPosTab osRate, osLd (t + 1) t 0, .atom (.hint (.allocDyn (.n osQpos) (.n (t + 1)))),
+    ([osMul t osPosTab osRate, osLd (t + 1) t 0, .atom (.hint (.allocDyn (.n osQpos) (.n (t + 1)))),
       .atom (.hint (.allocDyn (.n osQbp) (.n (t + 1))))] ++
-    (osPad none osPadV).1,
+    (osPad none osPadV).1)))))))))))),
    { k := osPadV + 5, fs := [1, 2, 3, 4, 5], cb := 9, co := 0, claim := 6, pad := some osPadV, mats := [] })
 
 /-- `FOLD_GRIND_BITS`. -/
@@ -365,15 +365,15 @@ def osRoundCore (b p cb co claim i : ℕ) (cap : List ℕ) : List Stmt :=
   ((List.range 4).map fun t ↦
       [osLd (b + 5 + 3 * t) cb (co + t), osCp (b + 6 + 3 * t) (b + 5 + 3 * t),
         osCst (b + 7 + 3 * t) (word 0 1)]).flatten ⧺
-    [osKeccak ([b + 6, b + 7, b + 9, b + 10, b + 12, b + 13, b + 15, b + 16] ++ cap) A,
+    ([osKeccak ([b + 6, b + 7, b + 9, b + 10, b + 12, b + 13, b + 15, b + 16] ++ cap) A,
       osLd (b + 30) cb (co + 4), osCp (b + 31) (b + 30), osCst (b + 32) (word 0 4),
       osKeccak [b + 31, b + 32, p + 1, p + 1, p + 1, p + 2, p + 3, p + 4, A + 8, A + 9, A + 10, A + 11, A + 12] B] ⧺
-    gcInlineT foldGrind (b + 46) (.n (B + 1)) (.n osTabs) ⧺
+    (gcInlineT foldGrind (b + 46) (.n (B + 1)) (.n osTabs) ⧺
     [osKeccak [p + 1, p + 1, p + 1, p + 1, p + 1, p + 2, p + 3, p + 4, B + 8, B + 9, B + 10, B + 11, B + 12] C,
       osLd B osFch i, osLd B osCoefs (2 * i), osLd C osCoefs (2 * i + 1),
       osMul D C (b + 11), osAdd (D + 1) (b + 5) D, osAdd (D + 2) (b + 5) claim, osMul (D + 3) B (b + 8),
       osAdd (D + 4) (D + 2) (D + 3), osAdd (D + 5) (b + 11) (b + 14), osMul (D + 6) C (D + 5),
-      osAdd (D + 7) (D + 4) (D + 6), osMul (D + 8) B (D + 7), osAdd (D + 9) (D + 1) (D + 8)]
+      osAdd (D + 7) (D + 4) (D + 6), osMul (D + 8) B (D + 7), osAdd (D + 9) (D + 1) (D + 8)]))
 
 /-- The round's `β`, its first squeezed cell; its capacity after `β` at `+ 8 .. + 12`. -/
 abbrev osRoundC (b : ℕ) : ℕ := b + 46 + gcLen foldGrind - 2
@@ -391,8 +391,8 @@ def osRound (cp last : Bool) (i : ℕ) (s : OsSt) : List Stmt × OsSt :=
   let C := osRoundC b
   let D := osRoundD b
   ((if cp then (List.range 5).map (fun i ↦ osCp (k + i) (s.fs.getD i 0)) else []) ++
-    osRoundCore b (s.pad.getD osPadV) s.cb s.co s.claim i cap ++
-    (if last then [] else (List.range 5).map (fun i ↦ osCp (D + 10 + i) (C + 8 + i))),
+    (osRoundCore b (s.pad.getD osPadV) s.cb s.co s.claim i cap ++
+    (if last then [] else (List.range 5).map (fun i ↦ osCp (D + 10 + i) (C + 8 + i)))),
    if last then { s with k := D + 10, fs := (List.range 5).map (C + 8 + ·), co := s.co + 5, claim := D + 9 }
    else { s with k := D + 15, fs := (List.range 5).map (D + 10 + ·), co := s.co + 5, claim := D + 9 })
 
@@ -435,20 +435,20 @@ def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt 
   let pd := osPad o0.2.2.pad (b + 6)
   let p := pd.2.1
   let j := pd.2.2
-  (osHeap (2 + lv.folds) k ++ cu.1 ⧺
-    [.call (omName (2 + lv.folds, 1)) ((s.fs ++ [cu.2.1, sent]).map V.n)
+  (osHeap (2 + lv.folds) k ++ (cu.1 ⧺
+    ([.call (omName (2 + lv.folds, 1)) ((s.fs ++ [cu.2.1, sent]).map V.n)
       (osRun r 8),
 ] ⧺
-    gcInlineT levelOodGrind (r + 8) (.n (r + 1)) (.n osTabs) ++
-    [osLd g sent 0, osLd g osRoots (2 * lvl + 2), osLd (g + 1) sent 1, osLd (g + 1) osRoots (2 * lvl + 3)] ++
-    o0.1 ⧺
-    [.call (spfName lv.logCols)
+    (gcInlineT levelOodGrind (r + 8) (.n (r + 1)) (.n osTabs) ++
+    ([osLd g sent 0, osLd g osRoots (2 * lvl + 2), osLd (g + 1) sent 1, osLd (g + 1) osRoots (2 * lvl + 3)] ++
+    (o0.1 ⧺
+    ([.call (spfName lv.logCols)
       ([r + 2, r + 3, r + 4, r + 5, r + 6, r, o0.2.1].map V.n) (osRun q 5)] ⧺
-    ((List.range 5).map fun i ↦ osCp (q + 5 + i) (q + i)) ++
-    [osLd b cb 0, osCp (b + 1) b, osCst (b + 2) (word 0 1),
-      osLd (b + 3) cb 1, osCp (b + 4) (b + 3), osCst (b + 5) (word 0 4)] ++ pd.1 ++
+    (((List.range 5).map fun i ↦ osCp (q + 5 + i) (q + i)) ++
+    ([osLd b cb 0, osCp (b + 1) b, osCst (b + 2) (word 0 1),
+      osLd (b + 3) cb 1, osCp (b + 4) (b + 3), osCst (b + 5) (word 0 4)] ++ (pd.1 ++
     [osKeccak [b + 1, b + 2, b + 4, b + 5, p + 1, p + 2, p + 3, p + 4, q + 5, q + 6, q + 7, q + 8,
-      q + 9] j],
+      q + 9] j]))))))))),
    { o0.2.2 with k := j + 13, fs := [j + 8, j + 9, j + 10, j + 11, j + 12], cb := cb, co := 2,
                  pad := some p, word0 := j, pow0 := j + 1, sent := sent, ys := [b] })
 
@@ -499,10 +499,10 @@ def osLam (s : OsSt) : List Stmt × OsSt :=
   let pd := osPad s.pad (k + 5)
   let p := pd.2.1
   let j := pd.2.2
-  ((s.fs.zipIdx.map fun (f, i) ↦ osCp (k + i) f) ++ pd.1 ++
+  ((s.fs.zipIdx.map fun (f, i) ↦ osCp (k + i) f) ++ (pd.1 ++
     [osKeccak ([p + 1, p + 1, p + 1, p + 1, p + 1, p + 2, p + 3, p + 4] ++ [k, k + 1, k + 2, k + 3, k + 4]) j,
       osCst (j + 13) (word 1 0), .call fn_idx% «is_zero» [.n j] [.n (j + 14)], osAdd (j + 15) j (j + 14),
-      osMul (j + 13) (j + 16) (j + 15)],
+      osMul (j + 13) (j + 16) (j + 15)]),
    { s with k := j + 17, fs := [j + 8, j + 9, j + 10, j + 11, j + 12], pad := some p,
             lam := j, lamInv := j + 16 })
 
@@ -556,10 +556,10 @@ def osQueries (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt
   let hp : List Stmt × ℕ × OsSt :=
     if fin then ([], s.hs, cf.2.2) else osMatS c.plan osHs (lvl * hsStride) cf.2.2
   let r := hp.2.2.k
-  (li.1 ++ cf.1 ++ hp.1 ⧺
+  (li.1 ++ (cf.1 ++ (hp.1 ⧺
     [.dispatch (.n osRate) ((c.lvAt lvl).map (osQueriesName c lvl))
         ([li.2.1, li.2.2.1, cf.2.1, hp.2.1, s.lp, s.lw].map V.n) (osRun r 4),
-      osLd r osRoots (2 * lvl), osLd (r + 1) osRoots (2 * lvl + 1)],
+      osLd r osRoots (2 * lvl), osLd (r + 1) osRoots (2 * lvl + 1)])),
    { hp.2.2 with k := r + 4, batched := r + 2, lamPow := r + 3 })
 
 /-- A non-final level's claims glued: the out-of-domain claim with `λ` (stored in
@@ -586,7 +586,7 @@ def osLevel (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :
   let h := if fin then osHsFinal c lv la.2 else osHsMid lvl lv la.2
   let q := osQueries c lvl lv h.2
   let g := if fin then (([] : List Stmt), q.2) else osGlue lvl q.2
-  (rt.1 ++ f.1 ++ m.1 ++ gr.1 ++ sq.1 ++ la.1 ++ h.1 ++ q.1 ++ g.1, g.2)
+  (rt.1 ++ (f.1 ++ (m.1 ++ (gr.1 ++ (sq.1 ++ (la.1 ++ (h.1 ++ (q.1 ++ g.1))))))), g.2)
 
 /-- The levels `lvl ..`. -/
 def osLevels (c : OsCfg) : ℕ → List OsLv → OsSt → List Stmt × OsSt
@@ -621,9 +621,9 @@ def osTail (c : OsCfg) (s : OsSt) : List Stmt × OsSt × ℕ :=
   let tch := s.k + 1
   let f := osTailRounds tch 0 c.yrLog { s with k := s.k + 2 }
   let j := f.2.k
-  (osHeap yrLogCap s.k ++ f.1 ++
+  (osHeap yrLogCap s.k ++ (f.1 ++
     ((List.range (yrLogCap - c.yrLog)).map fun i ↦
-      [osCst (j + i) (word 0 0), osLd (j + i) tch (c.yrLog + i)]).flatten,
+      [osCst (j + i) (word 0 0), osLd (j + i) tch (c.yrLog + i)]).flatten),
    { f.2 with k := j + (yrLogCap - c.yrLog) }, tch)
 
 /-- The source of entry `i` of the rotated point: the fold challenges past the lane
@@ -702,8 +702,8 @@ def osBasisLv (c : OsCfg) (tch bd ls la lvl : ℕ) (lv : OsLv) (k : ℕ) : List 
   let z := af.2.2
   let r := osBasisRow bd cs k z (z + 2) (z + 3)
   (osLd k osBetas lvl :: af.1 ⧺
-      [.call fn_idx% «is_zero» [.n a] [.n z], osCst (z + 1) (word 1 0), osAdd (z + 2) (z + 1) z] ⧺
-      r.1 ++ [osLd r.2.1 ls lvl, osLd a la lvl],
+      ([.call fn_idx% «is_zero» [.n a] [.n z], osCst (z + 1) (word 1 0), osAdd (z + 2) (z + 1) z] ⧺
+      (r.1 ++ [osLd r.2.1 ls lvl, osLd a la lvl])),
     r.2.2)
 
 /-- The non-final levels' basis rows, scales and products, from `k`. -/
@@ -750,19 +750,19 @@ def osResidual (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la lvl : ℕ) 
   let l := fp.2.2
   let s := l + 1
   let a := s + 1
-  (osMul k osQpos (rt.getD 0 0) :: bp.1 ++ hp.1 ++
-    [osLd j osMus lvl,
+  (osMul k osQpos (rt.getD 0 0) :: bp.1 ++ (hp.1 ++
+    ([osLd j osMus lvl,
       .call (osResidualName lv) [.n k, .n bp.2.1, .n hp.2.1, .n j, .n (rt.getD 2 0), .n (rt.getD 3 0)]
         (osRun (j + 1) 2),
       osLd (j + 3) la lvl, .call fn_idx% «is_zero» [.n (j + 3)] [.n (j + 4)]] ++
-    fp.1 ++
+    (fp.1 ++
     [osLd l osOodSc (lvl + 1),
       .call (osSlowName c lv) [.n k, .n fp.2.1, .n tch, .n l, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)]
         (osRun s 1),
       osLd a ich (2 * lvl), osLd (a + 1) ls lvl, osMul (a + 2) (a + 1) (j + 1), osAdd (a + 3) a (a + 2),
       osAdd (a + 4) (a + 3) s, osLd (a + 4) ich (2 * lvl + 2), osLd (a + 5) ich (2 * lvl + 1),
       osLd (a + 6) osBetas lvl, osLd (a + 7) la lvl, osMul (a + 8) (a + 6) (a + 7),
-      osMul (a + 9) (a + 8) (j + 2), osAdd (a + 10) (a + 5) (a + 9), osLd (a + 10) ich (2 * lvl + 3)],
+      osMul (a + 9) (a + 8) (j + 2), osAdd (a + 10) (a + 5) (a + 9), osLd (a + 10) ich (2 * lvl + 3)]))),
    m5, a + 11)
 
 /-- The non-final levels' residual chains, from `k`. -/
@@ -808,7 +808,7 @@ def osOodWeights (c : OsCfg) (tch : ℕ) :
     let w0 := osOodWeight c tch prevCols ol lv k
     let a0 := osAcc acc w0.2.1 w0.2.2
     let t := osOodWeights c tch lv.logCols (ol + 1) rest a0.2.1 a0.2.2
-    (w0.1 ++ a0.1 ++ t.1, t.2)
+    (w0.1 ++ (a0.1 ++ t.1), t.2)
 
 /-- The body after the closing rounds, from their state `st` and `tail_challenges`
 at `tch`: the final lane's low part at the tail challenges, the point, the basis rows, the
@@ -829,19 +829,19 @@ def osFinish (c : OsCfg) (st : OsSt) (tch : ℕ) : List Stmt :=
   let k := od.2.2
   [.call (foldFinalMsgName c.yrLog) [.n osFmsg, .n tch] [.n yat],
     .atom (.hint (.alloc (.n pt) pointCap)), .atom (.hint (.alloc (.n (pt + 1)) pointCap))] ⧺
-    pts.1 ⧺ osHeap (n * ligColsCap) pts.2 ⧺ osHeap n (pts.2 + 2) ⧺ osHeap n (pts.2 + 4) ⧺ bs.1 ⧺
-    osHeap (2 * n) bs.2 ⧺ [osCst (bs.2 + 2) (word 0 0), osLd (bs.2 + 2) ich 0, osLd st.claim ich 1] ⧺
-    rs.1 ⧺ od.1 ⧺
+    (pts.1 ⧺ (osHeap (n * ligColsCap) pts.2 ⧺ (osHeap n (pts.2 + 2) ⧺ (osHeap n (pts.2 + 4) ⧺ (bs.1 ⧺
+    (osHeap (2 * n) bs.2 ⧺ ([osCst (bs.2 + 2) (word 0 0), osLd (bs.2 + 2) ich 0, osLd st.claim ich 1] ⧺
+    (rs.1 ⧺ (od.1 ⧺
     [osLd k ich (2 * c.yrLevel + 1), osCp (k + 1) pt, osCp (k + 2) (pt + 1), osLd (k + 3) ich (2 * c.yrLevel),
       osAdd (k + 4) (k + 3) (od.2.1.getD 0), osCp (k + 5) yat,
-      .ret [.n k, .n (k + 1), .n (k + 2), .n (k + 4), .n (k + 5)]]
+      .ret [.n k, .n (k + 1), .n (k + 2), .n (k + 4), .n (k + 5)]])))))))))
 
 /-- **The body of `open_stacked` at a configuration.** -/
 def osBody (c : OsCfg) : List Stmt :=
   let h := osHead c
   let lv := osLevels c 0 c.levels h.2
   let tl := osTail c lv.2
-  h.1 ⧺ lv.1 ⧺ tl.1 ⧺ osFinish c tl.2.1 tl.2.2
+  h.1 ⧺ (lv.1 ⧺ (tl.1 ⧺ osFinish c tl.2.1 tl.2.2))
 
 /-! ## The loop helpers' templates at a level's row
 
@@ -859,14 +859,14 @@ def sqLoopBody (lv : OsLv) (name : FnId) : List Stmt :=
   let p2 := osMat 4 lv.posOff (p1.2.2 + 1)
   let e := p2.2.2 + 1
   [osMul 6 0 0, osMul 7 6 6, osMul 8 7 0, osMul 9 2 8] ⧺
-    ((List.range 5).map fun i ↦ osLd (10 + i) 9 i) ⧺
-    [osCst 15 (word 1 0), osCst 16 (word 0 0), osCst 17 (word 0 0), osCst 18 (word 0 0),
+    (((List.range 5).map fun i ↦ osLd (10 + i) 9 i) ⧺
+    ([osCst 15 (word 1 0), osCst 16 (word 0 0), osCst 17 (word 0 0), osCst 18 (word 0 0),
       osCst 19 (word 0 0), osKeccak [16, 16, 16, 16, 16, 17, 18, 19, 10, 11, 12, 13, 14] 20] ⧺
-    ((List.range 5).map fun i ↦ osLd (28 + i) 9 (5 + i)) ⧺
-    pw.1 ⧺ p1.1 ⧺ [osMul p1.2.2 p1.2.1 pw.2] ⧺ p2.1 ⧺ [osMul p2.2.2 p2.2.1 pw.2] ⧺
-    [.call (dqwName lv.depth lv.capDepth)
+    (((List.range 5).map fun i ↦ osLd (28 + i) 9 (5 + i)) ⧺
+    (pw.1 ⧺ (p1.1 ⧺ ([osMul p1.2.2 p1.2.1 pw.2] ⧺ (p2.1 ⧺ ([osMul p2.2.2 p2.2.1 pw.2] ⧺
+    ([.call (dqwName lv.depth lv.capDepth)
       [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n p1.2.2, .n p2.2.2, .n (valf% «level_positions» «_loop0» "tabs")] []] ⧺
-    osLoopTail name 6 e
+    osLoopTail name 6 e)))))))))
 
 end
 end LeanVM.Guest.B1.Whir
