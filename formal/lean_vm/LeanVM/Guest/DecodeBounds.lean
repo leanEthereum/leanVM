@@ -35,7 +35,7 @@ witness `decWitN`, so its length is a sum of:
   words (at most `8192`: the child's proof is accepted, `stream_le_of_verifyDeferred`) and
   `open_stacked`'s, and its openings `open_stacked`'s tables' (`whirTabs`), at most `54791`
   numbers besides the cursor (`proofTableLength_le`, by evaluation over the `44` sizes and rates);
-* the raw signatures, at most `2^κ` of each scheme, `154` numbers a leanXMSS one and `489` a
+* the raw signatures, at most `2^κ` of each scheme, `101` numbers a leanXMSS one and `489` a
   leanSPHINCS one with their claims;
 * the DA matrix, at most `DA_MAX_ROWS = 32` rows of `2^14` words; the hints, `97`.
 -/
@@ -101,15 +101,11 @@ theorem length_encode_statement (s : NodeStatement) :
 
 /-! ### Signatures -/
 
-theorem length_encode_xmssLayer (s : LeanXmss.LayerSignature) : (encode s).length = 75 := by
-  show (encode s.randomizer ++ encode s.chainValues ++ encode s.authenticationPath).length = 75
-  rw [List.length_append, List.length_append, length_encode_fin _ 1 (fun _ ↦ rfl),
+theorem length_encode_xmssSignature (σ : LeanXmss.Signature) : (encode σ).length = 98 := by
+  show (encode σ.leafIndex ++ (encode σ.randomizer ++ (encode σ.chainValues ++
+    encode σ.authenticationPath))).length = 98
+  rw [List.length_append, List.length_append, List.length_append, length_encode_fin _ 1 (fun _ ↦ rfl),
     length_encode_fin _ 1 (fun _ ↦ rfl)]
-  rfl
-
-theorem length_encode_xmssSignature (σ : LeanXmss.Signature) : (encode σ).length = 151 := by
-  show (encode σ.leafIndex ++ encode σ.layers).length = 151
-  rw [List.length_append, length_encode_fin _ 75 (fun _ ↦ length_encode_xmssLayer _)]
   rfl
 
 theorem length_encode_fors (o : Sphincs.ForsTreeOpening) : (encode o).length = 11 := by
@@ -136,8 +132,8 @@ theorem length_encode_sphincsSignature (σ : Sphincs.Signature) : (encode σ).le
   rfl
 
 theorem length_encode_xmssRaw (p : LeanXmssClaim × LeanXmss.Signature) :
-    (encode p).length = 154 := by
-  show (encode p.1 ++ encode p.2).length = 154
+    (encode p).length = 101 := by
+  show (encode p.1 ++ encode p.2).length = 101
   rw [List.length_append, length_encode_xmssSignature]
   rfl
 
@@ -422,9 +418,9 @@ theorem length_children_le {M : ℕ} (hc : ValidCounts σ M)
   omega
 
 theorem length_xmssRaws :
-    (encode (decWitN σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 154 := by
-  rw [length_encode_list_eq _ 154 fun p _ ↦ length_encode_xmssRaw p]
-  show 1 + ((List.range (nRawX σ)).map _).length * 154 = _
+    (encode (decWitN σ rd Vn cl).xmssSignatures).length = 1 + nRawX σ * 101 := by
+  rw [length_encode_list_eq _ 101 fun p _ ↦ length_encode_xmssRaw p]
+  show 1 + ((List.range (nRawX σ)).map _).length * 101 = _
   rw [List.length_map, List.length_range]
 
 theorem length_sphincsRaws :

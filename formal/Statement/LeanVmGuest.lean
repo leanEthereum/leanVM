@@ -333,9 +333,8 @@ open LeanVM.Node
 
 instance : Encode HashSig.PublicKey := .via fun k ↦ (k.root, k.parameter)
 instance : Encode Sphincs.PublicKey := .via fun k ↦ (k.publicSeed, k.root)
-instance : Encode LeanXmss.LayerSignature :=
-  .via fun σ ↦ (σ.randomizer, σ.chainValues, σ.authenticationPath)
-instance : Encode LeanXmss.Signature := .via fun σ ↦ (σ.leafIndex, σ.layers)
+instance : Encode LeanXmss.Signature :=
+  .via fun σ ↦ (σ.leafIndex, σ.randomizer, σ.chainValues, σ.authenticationPath)
 instance : Encode Sphincs.ForsTreeOpening := .via fun o ↦ (o.secret, o.path)
 instance (layer : Sphincs.Layer) : Encode (Sphincs.LayerSignature layer) :=
   .via fun σ ↦ (σ.counter, σ.chainValues, σ.authenticationPath)

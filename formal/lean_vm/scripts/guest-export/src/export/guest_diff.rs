@@ -98,21 +98,19 @@ impl Out {
         self.deferred(defer);
     }
 
-    /// The leaf index, then each layer, bottom first, its randomizer, chain values and path: read off the
-    /// signature's bytes (`to_bytes`, in that order), the crate keeping its fields private.
+    /// The leaf index, the randomizer, the chain values and the path: read off the signature's bytes
+    /// (`to_bytes`, in that order), the crate keeping its fields private.
     fn xmss_signature(&mut self, sig: &LeanXmssSignature) {
-        use lean_xmss::LeafIndex;
-        use lean_xmss::internals::{LAYER_HEIGHT, N, RANDOMIZER_LEN, V};
+        use lean_xmss::internals::{N, RANDOMIZER_LEN, V};
+        use lean_xmss::{LOG_LIFETIME, LeafIndex};
         const LEAF_INDEX_SIZE: usize = size_of::<LeafIndex>();
         let bytes = sig.to_bytes();
         let mut at = Cursor(&bytes[..]);
         self.n(sig.leaf_index() as usize);
         at.take(LEAF_INDEX_SIZE);
-        for _ in 0..2 {
-            self.bytes(at.take(RANDOMIZER_LEN));
-            self.digests(at.take(V * N).as_chunks::<N>().0);
-            self.digests(at.take(LAYER_HEIGHT * N).as_chunks::<N>().0);
-        }
+        self.bytes(at.take(RANDOMIZER_LEN));
+        self.digests(at.take(V * N).as_chunks::<N>().0);
+        self.digests(at.take(LOG_LIFETIME * N).as_chunks::<N>().0);
         assert!(at.0.is_empty(), "a leanXMSS signature is read whole");
     }
 

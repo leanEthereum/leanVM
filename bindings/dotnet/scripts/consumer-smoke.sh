@@ -74,7 +74,7 @@ Check(Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH") is null, "LEAN_P
 
 byte[] message = Filled(0x42);
 byte[] other = Filled(0x43);
-using (XmssSecretKey xmss = XmssSecretKey.FromSeed(Filled(1)))
+using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Filled(1), 0, 15))
 using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(2)))
 {
     byte[] xmssSignature = xmss.Sign(message, 0);

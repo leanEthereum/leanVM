@@ -166,64 +166,54 @@ abbrev tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
   thWithHash parameter (hashDomainFields domain) payload
 
 /-- Chain `i` of a one-time key; the step leaving position `s` carries step `s`. -/
-def chainWalkWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (chainIdx : ChainIndex) : Nat → Nat → Digest → m Digest :=
+def chainWalkWithHash (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex) :
+    Nat → Nat → Digest → m Digest :=
   walkChain fun step value ↦
-    tweakableHashWithHash parameter (.chain lay key step) (chainPayload chainIdx value)
+    tweakableHashWithHash parameter (.chain key step) (chainPayload chainIdx value)
 
 /-- The verifier's half of a chain: walk the remaining `3 - x_i` steps. -/
-def recoverChainWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (chainIdx : ChainIndex) (digit : WinternitzDigit) (value : Digest) : m Digest :=
-  chainWalkWithHash parameter lay key chainIdx digit.val (chainLength - 1 - digit.val) value
+def recoverChainWithHash (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex)
+    (digit : WinternitzDigit) (value : Digest) : m Digest :=
+  chainWalkWithHash parameter key chainIdx digit.val (chainLength - 1 - digit.val) value
 
 /-- The one-time leaf: the hash of the `v` chain ends (`wots_leaf_hash`). -/
-def leafHashWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
+def leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
     (endpoints : ChainIndex → Digest) : m Digest :=
-  tweakableHashWithHash parameter (.leaf lay key) (digestsPayload endpoints)
+  tweakableHashWithHash parameter (.leaf key) (digestsPayload endpoints)
 
-/-- `D = Th(P, A_msg(l, e), M || rho)` (`message_digest`). -/
-def messageDigestWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (message : HashInput) (randomness : Randomizer) : m Digest :=
-  tweakableHashWithHash parameter (.message lay key) (message ++ littleEndianBytes 16 randomness)
+/-- `D = Th(P, A_msg(e), M || rho)` (`message_digest`). -/
+def messageDigestWithHash (parameter : PublicParameter) (key : LeafIndex) (message : Message)
+    (randomness : Randomizer) : m Digest :=
+  tweakableHashWithHash parameter (.message key)
+    (littleEndianBytes 32 message ++ littleEndianBytes 16 randomness)
 
 /-- `Ots.leaf` (`wots_leaf`): the leaf a claimed one-time signature recovers, or nothing if its
 digest is not a codeword. -/
-def otsLeafWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (message : HashInput)
+def otsLeafWithHash (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomness : Randomizer) (values : ChainIndex → Digest) : m (Option Digest) := do
-  let digest ← messageDigestWithHash parameter lay key message randomness
+  let digest ← messageDigestWithHash parameter key message randomness
   let some encoding := Codeword.decode digest | return none
   let endpoints ← sequenceFin fun chainIdx =>
-    recoverChainWithHash parameter lay key chainIdx (encoding chainIdx) (values chainIdx)
-  let value ← leafHashWithHash parameter lay key endpoints
+    recoverChainWithHash parameter key chainIdx (encoding chainIdx) (values chainIdx)
+  let value ← leafHashWithHash parameter key endpoints
   return some value
 
-/-- `Tree.fold`: fold a key's leaf and path into its tree's root. -/
-def treeFoldWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (path : Fin layerHeight → Digest) : Nat → Digest → m Digest :=
-  foldPath (fun level nodeIdx ↦ tweakableHashWithHash parameter (.node lay (level + 1) nodeIdx))
+/-- `Tree.fold`: fold a key's leaf and path into the root. -/
+def treeFoldWithHash (parameter : PublicParameter) (key : LeafIndex)
+    (path : Fin logLifetime → Digest) : Nat → Digest → m Digest :=
+  foldPath (fun level nodeIdx ↦ tweakableHashWithHash parameter (.node (level + 1) nodeIdx))
     key.val
-    fun level ↦ if h : level < layerHeight then path ⟨level, h⟩ else 0
+    fun level ↦ if h : level < logLifetime then path ⟨level, h⟩ else 0
 
-/-- The root a layer's signature by key `e` reaches from `message`, or nothing (`layer_root`). -/
-def layerRootWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (message : HashInput)
-    (part : LayerSignature) : m (Option Digest) := do
-  let some leaf ← otsLeafWithHash parameter lay key message part.randomizer part.chainValues |
-    return none
-  let root ← treeFoldWithHash parameter lay key part.authenticationPath layerHeight leaf
-  return some root
-
-/-- `Ver(pk, m, sigma)`: recover the bottom root from the message, then the top root from the bottom
-root, and compare it with the public key. -/
+/-- `Ver(pk, m, sigma)`: recover the leaf of the signature's key from the message, fold it and the
+path into a root, and compare it with the public key. -/
 def verifyWithHash (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool :=
   do
   let index := signature.leafIndex
-  let some bottomRoot ← layerRootWithHash publicKey.parameter bottomLayer (keyIndexOnLayer index
-      bottomLayer)
-      (littleEndianBytes 32 message) (signature.layers bottomLayer) | return false
-  let some root ← layerRootWithHash publicKey.parameter topLayer (keyIndexOnLayer index topLayer)
-      (littleEndianBytes 16 bottomRoot) (signature.layers topLayer) | return false
+  let some leaf ← otsLeafWithHash publicKey.parameter index message signature.randomizer
+      signature.chainValues | return false
+  let root ← treeFoldWithHash publicKey.parameter index signature.authenticationPath logLifetime
+    leaf
   return decide (root = publicKey.root)
 
 end Verification
@@ -235,103 +225,90 @@ open Verification HashSig.OverPermutation
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
 
-/-- `wots_secrets`: the starts of the `v` chains of a one-time key, from 29 seed derivations.
+/-- `wots_secrets`: the starts of the `v` chains of a one-time key, from 32 seed derivations.
 Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
-def otsSecretsWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) :
+def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed) :
     m (ChainIndex → Digest) := do
   let outputs ← sequenceFin fun pair : ChainPairIndex =>
-    thPairWithHash parameter (keygenDomainFields (.oneTimeChainPair lay key pair))
+    thPairWithHash parameter (keygenDomainFields (.oneTimeChainPair key pair))
         (littleEndianBytes 32 seed)
   return fun chainIdx => hashHalfForChain chainIdx.val (outputs (chainPair chainIdx))
 
 /-- The chain ends of a one-time key. -/
-def oneTimePublicKeyWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) : m (ChainIndex → Digest) := do
-  let secrets ← otsSecretsWithHash parameter lay key seed
+def oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed) :
+    m (ChainIndex → Digest) := do
+  let secrets ← otsSecretsWithHash parameter key seed
   sequenceFin fun chainIdx =>
-    chainWalkWithHash parameter lay key chainIdx 0 (chainLength - 1) (secrets chainIdx)
+    chainWalkWithHash parameter key chainIdx 0 (chainLength - 1) (secrets chainIdx)
 
 /-- The randomizer trials `R0 + c, R0 + c + 1, ...`, stopping at the first codeword. -/
-def otsSignFromWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed)
-    (message : HashInput) (base : Randomizer) :
+def otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed)
+    (message : Message) (base : Randomizer) :
     Nat → Nat → m (Option (Randomizer × (ChainIndex → Digest)))
   | 0, _ => pure none
   | attempts + 1, trial => do
       let randomness := base + BitVec.ofNat digestBits trial
-      let digest ← messageDigestWithHash parameter lay key message randomness
+      let digest ← messageDigestWithHash parameter key message randomness
       match Codeword.decode digest with
       | some encoding => do
-          let secrets ← otsSecretsWithHash parameter lay key seed
+          let secrets ← otsSecretsWithHash parameter key seed
           let values ← sequenceFin fun chainIdx =>
-            chainWalkWithHash parameter lay key chainIdx 0 (encoding chainIdx).val
-              (secrets chainIdx)
+            chainWalkWithHash parameter key chainIdx 0 (encoding chainIdx).val (secrets chainIdx)
           return some (randomness, values)
-      | none => otsSignFromWithHash parameter lay key seed message base attempts (trial + 1)
+      | none => otsSignFromWithHash parameter key seed message base attempts (trial + 1)
 
 /-- `wots_sign`: derive `R0`, take the least admissible trial, then open the chains. -/
-def otsSignWithHash (parameter : PublicParameter) (lay : Layer) (key : KeyIndex) (seed : MasterSeed)
-    (message : HashInput) : m (Option (Randomizer × (ChainIndex → Digest))) := do
+def otsSignWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed)
+    (message : Message) : m (Option (Randomizer × (ChainIndex → Digest))) := do
   -- `R0`, the randomizer base (`TWEAK_RANDOMIZER = 7`)
-  let base ← thWithHash parameter (tweakFields 7 0 (layerHi lay 0) key) (littleEndianBytes 32 seed
-      ++ message)
-  otsSignFromWithHash parameter lay key seed message base randomizerAttemptLimit 0
+  let base ← thWithHash parameter (tweakFields 7 0 0 key)
+    (littleEndianBytes 32 seed ++ littleEndianBytes 32 message)
+  otsSignFromWithHash parameter key seed message base randomizerAttemptLimit 0
 
-/-- Node `nodeIdx` at tree level `level` of layer `l`, from the one-time keys below it. On the
-bottom layer node indices are global: node `j` at level `level` is in bottom tree
-`j / 2^(16 - level)`. -/
-def treeNodeWithHash (parameter : PublicParameter) (lay : Layer) (seed : MasterSeed) :
+/-- `S || LE_32(0) || LE_32(2^32 - 1)`: what the public parameter hashes (`public_param`), the
+scheme seed, then the first and the last leaf index of the key. -/
+def parameterPayload (seed : MasterSeed) : HashInput :=
+  littleEndianBytes 32 seed ++ littleEndianBytes 4 (BitVec.ofNat 32 0) ++
+    littleEndianBytes 4 (BitVec.ofNat 32 (lifetime - 1))
+
+/-- Node `nodeIdx` at tree level `level`, from the one-time keys below it: node `j` of level
+`level` is above the leaf indices `idx` with `idx / 2^level = j`. -/
+def treeNodeWithHash (parameter : PublicParameter) (seed : MasterSeed) :
     Nat → Nat → m Digest :=
   buildTree (fun nodeIdx ↦ do
-      let key : KeyIndex := ⟨nodeIdx % lifetime, Nat.mod_lt _ (by decide)⟩
-      leafHashWithHash parameter lay key (← oneTimePublicKeyWithHash parameter lay key seed))
-    fun level nodeIdx ↦ tweakableHashWithHash parameter (.node lay (level + 1) nodeIdx)
+      let key : LeafIndex := ⟨nodeIdx % lifetime, Nat.mod_lt _ (by decide)⟩
+      leafHashWithHash parameter key (← oneTimePublicKeyWithHash parameter key seed))
+    fun level nodeIdx ↦ tweakableHashWithHash parameter (.node (level + 1) nodeIdx)
 
 /-- The authentication path of key `e`: at level `level`, the sibling of `e / 2^level`. -/
-def treePathWithHash (parameter : PublicParameter) (lay : Layer) (seed : MasterSeed)
-    (key : KeyIndex) :
-    m (Fin layerHeight → Digest) :=
+def treePathWithHash (parameter : PublicParameter) (seed : MasterSeed) (key : LeafIndex) :
+    m (Fin logLifetime → Digest) :=
   sequenceFin fun level =>
-    treeNodeWithHash parameter lay seed level.val (Nat.xor (key.val / 2 ^ level.val) 1)
+    treeNodeWithHash parameter seed level.val (Nat.xor (key.val / 2 ^ level.val) 1)
 
 /-- `Gen` (`key_gen`): hash the key's seed `S_0` into `S`, derive the public parameter and build the
-top tree. -/
+tree. -/
 def keygenFromSeedWithHash (keySeed : MasterSeed) :
     OracleComp HashSpec (PublicKey × SchemeSeedKey) :=
   do
   let seed ← taggedSeedWithHash seedTag keySeed
-  let parameter ← thWithHash 0 (keygenDomainFields .parameter) (littleEndianBytes 32 seed)
-  let root ← treeNodeWithHash parameter topLayer seed layerHeight 0
+  let parameter ← thWithHash 0 (keygenDomainFields .parameter) (parameterPayload seed)
+  let root ← treeNodeWithHash parameter seed logLifetime 0
   return (⟨root, parameter⟩, ⟨seed, parameter⟩)
 
-/-- One layer's signature by key `e` of `message`: the one-time signature and the path. -/
-def signLayerWithHash (secretKey : SchemeSeedKey) (lay : Layer) (key : KeyIndex) (message : HashInput) :
-    m (Option LayerSignature) := do
-  let some (randomness, values) ← otsSignWithHash secretKey.parameter lay key secretKey.schemeSeed
-      message
-    | return none
-  let path ← treePathWithHash secretKey.parameter lay secretKey.schemeSeed key
-  return some ⟨randomness, values, path⟩
-
-/-- `Sign` at leaf index `idx`: the bottom key `idx` signs `m`, and the top key `idx / 2^16` signs
-the root of bottom tree `idx / 2^16`. -/
+/-- `Sign` at leaf index `idx`: key `idx` signs `m`, and the signature carries the key's path. -/
 def signWithHash (secretKey : SchemeSeedKey) (index : LeafIndex) (message : Message) :
     m (Option Signature) := do
-  let bottomKey := keyIndexOnLayer index bottomLayer
-  let topKey := keyIndexOnLayer index topLayer
-  let some bottom ← signLayerWithHash secretKey bottomLayer bottomKey
-    (littleEndianBytes 32 message) | return none
-  let bottomRoot ← treeNodeWithHash secretKey.parameter bottomLayer secretKey.schemeSeed layerHeight
-    topKey.val
-  let some top ← signLayerWithHash secretKey topLayer topKey (littleEndianBytes 16
-      bottomRoot) | return none
-  return some ⟨index, fun lay => if lay = bottomLayer then bottom else top⟩
+  let some (randomness, values) ← otsSignWithHash secretKey.parameter index secretKey.schemeSeed
+      message
+    | return none
+  let path ← treePathWithHash secretKey.parameter secretKey.schemeSeed index
+  return some ⟨index, randomness, values, path⟩
 
 /-- `S` and `P` from the key's seed `S_0`, as key generation derives them. -/
 def deriveSchemeSeedKey (keySeed : MasterSeed) : OracleComp HashSpec SchemeSeedKey := do
   let seed ← taggedSeedWithHash seedTag keySeed
-  let parameter ← thWithHash 0 (keygenDomainFields .parameter) (littleEndianBytes 32 seed)
+  let parameter ← thWithHash 0 (keygenDomainFields .parameter) (parameterPayload seed)
   return ⟨seed, parameter⟩
 
 /-- `S` again from the secret key's seed `S_0`, beside its public parameter, as the crate's signer
@@ -367,13 +344,13 @@ noncomputable def schemeWithHash :
 attribute [local irreducible] KeyGenerationAndSigning.treeNodeWithHash
   KeyGenerationAndSigning.signWithHash
 
-/-- The rest of leanXMSS's key generation once `S` and `P` are derived: the top tree's root. Its
+/-- The rest of leanXMSS's key generation once `S` and `P` are derived: the tree's root. Its
 spec is `KeptKey`'s, `SufCma.SchemeHashSpec`: with the equal `HashSpec`, the kernel would unfold
 the computation's `support` before the specs when it checks `keptKey`. -/
 def keygenRest (key : SchemeSeedKey) :
     OracleComp SufCma.SchemeHashSpec (PublicKey × SchemeSeedKey) := do
-  let root ← KeyGenerationAndSigning.treeNodeWithHash key.parameter topLayer key.schemeSeed
-    layerHeight 0
+  let root ← KeyGenerationAndSigning.treeNodeWithHash key.parameter key.schemeSeed
+    logLifetime 0
   return (⟨root, key.parameter⟩, key)
 
 theorem keygen_eq_derive (seed : MasterSeed) :

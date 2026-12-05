@@ -236,37 +236,27 @@ structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
 /-! ## The iterations -/
 
 /-- **A raw leanXMSS signature** at the counter `x` of `main_loop2` on `x :: ps`: a slot `s` below
-the region's bound holding the mark `x`, and, when the tags `ps[4 ..]` hold the chain indices,
-the signature `sig` verifies the claim at slot `s`. -/
-def RawXStepC (rd : Reader) (lxs cover lxt : E) (ps : List E) (x : E) (sig : LeanXmss.Signature) :
-    Prop :=
-  ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧
-    (Sig.LxTagsHold (fun j => ps.getD (4 + j) 0) → Sig.XmssOut rd (lxt * gen ^ (4 * s)) sig)
+the region's bound holding the mark `x`, and the signature `sig` verifies the claim at slot `s`. -/
+def RawXStepC (rd : Reader) (lxs cover lxt : E) (x : E) (sig : LeanXmss.Signature) : Prop :=
+  ∃ s, BelowLog lxs s ∧ LoadHolds rd cover s x ∧ Sig.XmssOut rd (lxt * gen ^ (4 * s)) sig
 
-theorem l2Fn_params : l2Fn.params = (List.range 56).map V.n := by
+theorem l2Fn_params : l2Fn.params = (List.range 5).map V.n := by
   have hs := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hs
   obtain ⟨⟨⟨⟨⟨hsh, hlen⟩, -⟩, -⟩, -⟩, -⟩ := hs
   simp only [loopShapeF, Bool.and_eq_true, decide_eq_true_eq] at hsh
   rw [hsh.1.2, hlen]
 
-theorem l2_param_getD (σ : Val) {k : ℕ} (hk : k < 55) :
-    (((List.range 56).map V.n).tail.map σ).getD k 0 = σ (.n (k + 1)) := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_tail, List.getElem?_map,
-    List.getElem?_range (by omega)]
-  rfl
-
 /-- **A run of `main_loop2` read as its meaning gives the raw leanXMSS signature's facts.** -/
 theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : List E}
     {sig : LeanXmss.Signature} (hout : Loop2Out C rd (x :: ps) sig) :
-    ∀ N lxs cover lxt tags, ps = N :: lxs :: cover :: lxt :: tags →
-      RawXStepC rd lxs cover lxt ps x sig := by
+    ∀ N lxs cover lxt, ps = [N, lxs, cover, lxt] → RawXStepC rd lxs cover lxt x sig := by
   have hok := l3_ok
   simp only [l3Ok, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hshape, -⟩, hrc⟩, hm11⟩, hl⟩, hm14⟩ := hok
   obtain ⟨σ, hp, hb, hout⟩ := hout
   obtain ⟨hx, hps, hall, -⟩ := loop_of_body (fn := l2Fn) hshape hp hb
-  intro N lxs cover lxt tags hN
+  intro N lxs cover lxt hN
   have hat := atoms_of_flat hall
   have hps' := hps
   rw [l2Fn_params, hN] at hps'
@@ -274,21 +264,14 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps : Li
     List.cons.injEq] at hps'
   obtain ⟨-, hlxs, hcover, hlxt, -⟩ := hps'
   obtain ⟨s, hs, hbl⟩ := rcBound_sound hm hrc hat
-  refine ⟨s, by rwa [← hlxs], ?_, fun ht => ?_⟩
+  refine ⟨s, by rwa [← hlxs], ?_, ?_⟩
   · have := load_sound hl hat
     rw [isMul_sound hm11 hat, hs, hcover, hx] at this
     simpa using (loadHolds_mul_gen_pow rd _ s 0 _).mp this
   · have h65 : σ (.n (val% «main_loop2» "s3#2")) = lxt * gen ^ (4 * s) := by
       rw [monoIs_sound hm14 hat, hs, hlxt, ← pow_mul, mul_comm s 4]
     rw [← h65]
-    refine hout fun i hi hc => ?_
-    obtain ⟨h1, h2⟩ := Sig.lxTagSlot_spec i hi hc
-    have e := ht i hi hc
-    rw [← hps, l2Fn_params] at e
-    show σ (.n (5 + (Sig.lxTagSlot i - 1))) = _
-    rw [← e]
-    show _ = (((List.range 56).map V.n).tail.map σ).getD (4 + (Sig.lxTagSlot i - 1)) 0
-    rw [l2_param_getD σ (by omega), show 4 + (Sig.lxTagSlot i - 1) + 1 = 5 + (Sig.lxTagSlot i - 1) by omega]
+    exact hout
 
 /-- `main_loop2`'s iteration at `x`: its run and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem l3_stepC {rd : Reader} {C : CallRel}

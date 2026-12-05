@@ -410,9 +410,9 @@ MONO_REC = KECCAK_STATE + 2
 # --------------------------------------------------------- WOTS+C (host-supplied)
 # Both schemes' one-time keys: chains of CHAIN_LENGTH positions, whose digits are
 # dispatched a group at a time (leanSPHINCS DIGIT_GROUP and the last chain alone,
-# leanXMSS LX_DIGIT_GROUP and the rest), and the leanXMSS address, a cell whose low
-# lane is lo:32 | hi:24 | type:5 | step:3; TW_* hold the type. Every 16-byte native
-# value is one cell.
+# leanXMSS LX_DIGIT_GROUP), and the leanXMSS address, a cell whose low lane is
+# lo:32 | hi:24 | type:5 | step:3; TW_* hold the type. Every 16-byte native value is
+# one cell.
 W = W_PLACEHOLDER
 CHAIN_LENGTH = 2 ** W
 CHAIN_STEPS = CHAIN_LENGTH - 1
@@ -422,10 +422,9 @@ DIGIT_GROUPS = CHAIN_LENGTH ** DIGIT_GROUP
 DIGIT_SUMS = DIGIT_SUMS_PLACEHOLDER
 
 # ----------------------------------------------------- leanXMSS (host-supplied)
-# Two layers of trees of height LX_HEIGHT over keys of LX_V chains. A layer's digest
-# is a codeword when its first LX_V digits sum to LX_TARGET_SUM and the rest are
-# zero. An address is a cell whose low lane is lo:32 | hi:24 | type:5 | step:3, TW_*
-# holding the type; LX_TOP is the top layer's flag where an address holds it.
+# One tree of height LX_HEIGHT over keys of LX_V chains, one per digit of the digest,
+# which is a codeword when they sum to LX_TARGET_SUM. An address is a cell whose low
+# lane is lo:32 | hi:24 | type:5 | step:3, TW_* holding the type.
 TW_CHAIN = TW_CHAIN_PLACEHOLDER
 TW_LEAF = TW_LEAF_PLACEHOLDER
 TW_NODE = TW_NODE_PLACEHOLDER
@@ -435,24 +434,14 @@ STEP_MUL = 2 ** 61
 LX_V = LX_V_PLACEHOLDER
 LX_TARGET_SUM = LX_TARGET_SUM_PLACEHOLDER
 LX_HEIGHT = LX_HEIGHT_PLACEHOLDER
-LX_TOP = LX_TOP_PLACEHOLDER
-# The path is dispatched LX_WINDOW index bits at a time (`lx_window`), LX_LAYER_WINDOWS a layer.
+# The path is dispatched LX_WINDOW index bits at a time (`lx_window`).
 LX_WINDOW = LX_WINDOW_PLACEHOLDER
-LX_LAYER_WINDOWS = LX_HEIGHT // LX_WINDOW
-LX_WINDOWS = 2 * LX_LAYER_WINDOWS
+LX_WINDOWS = LX_HEIGHT // LX_WINDOW
 LX_WINDOW_ARMS = 2 ** LX_WINDOW
-# A layer's codeword digits are dispatched LX_DIGIT_GROUP at a time, then the LX_DIGIT_TAIL left.
+# The codeword's digits are dispatched LX_DIGIT_GROUP at a time.
 LX_DIGIT_GROUP = LX_DIGIT_GROUP_PLACEHOLDER
 LX_DIGIT_GROUPS = CHAIN_LENGTH ** LX_DIGIT_GROUP
-LX_DIGIT_TAIL = LX_V % LX_DIGIT_GROUP
-LX_TAIL_GROUPS = CHAIN_LENGTH ** LX_DIGIT_TAIL
-LX_DIGIT_DISPATCHES = LX_V // LX_DIGIT_GROUP + 1
-LX_GROUP_SIZES = LX_GROUP_SIZES_PLACEHOLDER
-# Where a chain index lives (`walk`): the zero cell for 0, powers[LX_TAG_LOG[i]] for a power
-# of two (slot 0), else LX_TAG_SLOT[i] - 1 of the LX_N_TAGS carried tags.
-LX_TAG_SLOT = LX_TAG_SLOT_PLACEHOLDER
-LX_TAG_LOG = LX_TAG_LOG_PLACEHOLDER
-LX_N_TAGS = LX_N_TAGS_PLACEHOLDER
+LX_DIGIT_DISPATCHES = LX_V // LX_DIGIT_GROUP
 
 # -------------------------------------------------- leanSPHINCS (host-supplied)
 # The scheme's own letters, prefixed SP_: under each bottom leaf a FORS instance of
@@ -3894,20 +3883,12 @@ def chain_tip(walks, i: Const):
 
 
 @inline
-def walk(at, pp, walks, tags, powers, i: Const, k: Const, lx: Const):
+def walk(at, pp, walks, i: Const, k: Const, lx: Const):
     # Walk chain i from position k to its end, the step leaving position s landing in
     # chain i's slot s of `walks`, so the tip is chain_tip(walks, i) whatever k is. A
     # leanSPHINCS step's address is at[0] and at[1] with i and s added, the value last;
     # a leanXMSS one carries only s, at[s] computed once per key, i riding after the
-    # value, read off a cell set outside the dispatch (the zero cell, `powers` or
-    # `tags`), so an arm names it rather than setting it again.
-    if const(lx == 1):
-        if const(i == 0):
-            tag = 0
-        elif const(LX_TAG_SLOT[i] == 0):
-            tag = powers[LX_TAG_LOG[i]]
-        else:
-            tag = tags[LX_TAG_SLOT[i] - 1]
+    # value.
     if const(k == CHAIN_STEPS):
         hint_witness(walks[(i + 1) * CHAIN_STEPS - 1:(i + 1) * CHAIN_STEPS], "chain_starts")
     else:
@@ -3915,7 +3896,7 @@ def walk(at, pp, walks, tags, powers, i: Const, k: Const, lx: Const):
         for s in unroll(k, CHAIN_STEPS):
             o = CHAIN_STEPS * i + s
             if const(lx == 1):
-                keccak([pp, at[s]], [value, tag], walks[o:o + 1])
+                keccak([pp, at[s]], [value, const(i)], walks[o:o + 1])
             else:
                 keccak([pp, at[0]], [at[1] + const(i * SP_WORD2_MUL + s * SP_WORD3_MUL_0), value], walks[o:o + 1])
             value = walks[o]
@@ -3923,20 +3904,20 @@ def walk(at, pp, walks, tags, powers, i: Const, k: Const, lx: Const):
 
 
 @inline
-def walk_group(at, pp, walks, tags, first: Const, n: Const, k: Const, lx: Const, powers, product, encoded):
-    # The n chains from `first` on, at the digits of k (its low n), one dispatch for
+def walk_group(at, pp, walks, first: Const, n: Const, k: Const, lx: Const, powers, product, encoded):
+    # The n chains from `first` on, at the digits of k, one dispatch for
     # all of them. Folds the digits' sum into `product`, in the exponent (`powers[s]` is
     # GEN ** s), and the digits into `encoded`, where the encoding digest holds them:
     # leanXMSS's low first, leanSPHINCS's most significant first in each byte (base_2b).
     for r in unroll(0, n):
-        walk(at, pp, walks, tags, powers, first + r, (k // CHAIN_LENGTH ** r) % CHAIN_LENGTH, lx)
+        walk(at, pp, walks, first + r, (k // CHAIN_LENGTH ** r) % CHAIN_LENGTH, lx)
     if const(lx == 1):
-        digits = const(k % CHAIN_LENGTH ** n * CHAIN_LENGTH ** first)
+        digits = const(k * CHAIN_LENGTH ** first)
     else:
         digits = 0
         for r in unroll(0, n):
             digits = digits + const(((k // CHAIN_LENGTH ** r) % CHAIN_LENGTH) * 2 ** (8 * ((first + r) // SP_DIGITS_PER_BYTE) + W * (SP_DIGITS_PER_BYTE - 1 - (first + r) % SP_DIGITS_PER_BYTE)))
-    return product * powers[DIGIT_SUMS[k % CHAIN_LENGTH ** n]], encoded + digits
+    return product * powers[DIGIT_SUMS[k]], encoded + digits
 
 
 @inline
@@ -3968,7 +3949,7 @@ def lx_levels(cur, pp, powers, his, out, w: Const, k: Const):
     # address holds `leaf_index >> (level + 1)`: his[w + 1] shifted up by what is left of
     # the window, k's higher bits added. Nothing is above the top window.
     for r in unroll(0, LX_WINDOW):
-        tag = const(TW_NODE + ((LX_WINDOW * w + r) % LX_HEIGHT + 1) * HI_MUL + (LX_WINDOW * w + r) // LX_HEIGHT * LX_TOP + k // 2 ** (r + 1))
+        tag = const(TW_NODE + (LX_WINDOW * w + r + 1) * HI_MUL + k // 2 ** (r + 1))
         if const(w + 1 == LX_WINDOWS):
             at = tag
         elif const(r + 1 == LX_WINDOW):
@@ -4005,10 +3986,9 @@ def lx_top_window(cur, pp, powers, his, out, w: Const, k: Const):
 
 
 @inline
-def verify_lean_xmss(signer, tags):
+def verify_lean_xmss(signer):
     # `signer` is one 4-cell entry of the leanXMSS coverage table: the pubkey's
-    # merkle root and public parameter, then the message that pubkey signed. The
-    # bottom layer signs the message, the top layer the bottom root.
+    # merkle root and public parameter, then the message that pubkey signed.
     pp = signer[GEN]
 
     # The leaf index rides the signature, so every address is derived here from it. It
@@ -4016,7 +3996,7 @@ def verify_lean_xmss(signer, tags):
     # of LX_WINDOW bits is hinted again in the exponent, range checked and dispatched on
     # by the path (`lx_window`). Each arm pins his[w] to his[w + 1] and its own bits, and
     # the top one has nothing above it, so his[0] is the index the windows spell. Any
-    # index is one some signature may carry; the digests and the root this signature
+    # index is one some signature may carry; the digest and the root this signature
     # must reach bind it.
     his = StackBuf(LX_WINDOWS)
     hint_witness(his, "lx_index")
@@ -4025,58 +4005,45 @@ def verify_lean_xmss(signer, tags):
     powers = StackBuf(LX_DIGIT_GROUP * CHAIN_STEPS + 1)
     for s in unroll(0, LX_DIGIT_GROUP * CHAIN_STEPS + 1):
         powers[s] = GEN ** s
-    for layer in unroll(0, 2):
-        if const(layer == 0):
-            idx = his[0]
-        else:
-            idx = his[LX_LAYER_WINDOWS] + LX_TOP
-        # D = Th(P, A, M | R), one block: 80 bytes at the bottom, and 64 at the top,
-        # where M is the bottom root.
-        rho = hint_witness("randomizer")
-        digest = StackBuf(1)
-        if const(layer == 0):
-            keccak([pp, idx + TW_MSG], [signer[GEN ** 2], signer[GEN ** 3]], digest, tail=[rho, 0, 0, 0], len=80)
-        else:
-            keccak([pp, idx + TW_MSG], [root, rho], digest)
+    idx = his[0]
+    # D = Th(P, A, M | R), one block of 80 bytes.
+    rho = hint_witness("randomizer")
+    digest = StackBuf(1)
+    keccak([pp, idx + TW_MSG], [signer[GEN ** 2], signer[GEN ** 3]], digest, tail=[rho, 0, 0, 0], len=80)
 
-        # The codeword: LX_DIGIT_GROUP digits at a time, hinted in the exponent, range
-        # checked and dispatched once, the arm walking every chain's remaining steps
-        # and folding its digits in: their sums into a product that must be the
-        # target sum, and the digits, each where the digest holds it, into D, which
-        # also checks the digits past LX_V are zero.
-        steps = StackBuf(CHAIN_STEPS)
-        for st in unroll(0, CHAIN_STEPS):
-            steps[st] = idx + const(TW_CHAIN + st * STEP_MUL)
-        walks = StackBuf(LX_V * CHAIN_STEPS)
-        digit_product = 1
-        encoded = 0
-        groups = StackBuf(LX_DIGIT_DISPATCHES)
-        hint_witness(groups, "lx_digits")
-        for p in unroll(0, LX_DIGIT_DISPATCHES - 1):
-            assert log(groups[p]) < LX_DIGIT_GROUPS
-        assert log(groups[LX_DIGIT_DISPATCHES - 1]) < LX_TAIL_GROUPS
-        # Back to back, each arm entering the next dispatch. The last group's table is as
-        # wide as the others, its range check what keeps it to LX_DIGIT_TAIL digits.
-        for p in unroll(0, LX_DIGIT_DISPATCHES):
-            digit_product, encoded = match(log(groups[p]), range(0, LX_DIGIT_GROUPS), lambda k: walk_group(steps, pp, walks, tags, LX_DIGIT_GROUP * p, LX_GROUP_SIZES[p], k, 1, powers, digit_product, encoded))
-        digest[0] = encoded  # the digits, stored where D already is
-        assert digit_product == GEN ** LX_TARGET_SUM
+    # The codeword: LX_DIGIT_GROUP digits at a time, hinted in the exponent, range
+    # checked and dispatched once, the arm walking every chain's remaining steps
+    # and folding its digits in: their sums into a product that must be the
+    # target sum, and the digits, each where the digest holds it, into D.
+    steps = StackBuf(CHAIN_STEPS)
+    for st in unroll(0, CHAIN_STEPS):
+        steps[st] = idx + const(TW_CHAIN + st * STEP_MUL)
+    walks = StackBuf(LX_V * CHAIN_STEPS)
+    digit_product = 1
+    encoded = 0
+    groups = StackBuf(LX_DIGIT_DISPATCHES)
+    hint_witness(groups, "lx_digits")
+    for p in unroll(0, LX_DIGIT_DISPATCHES):
+        assert log(groups[p]) < LX_DIGIT_GROUPS
+    # Back to back, each arm entering the next dispatch.
+    for p in unroll(0, LX_DIGIT_DISPATCHES):
+        digit_product, encoded = match(log(groups[p]), range(0, LX_DIGIT_GROUPS), lambda k: walk_group(steps, pp, walks, LX_DIGIT_GROUP * p, LX_DIGIT_GROUP, k, 1, powers, digit_product, encoded))
+    digest[0] = encoded  # the digits, stored where D already is
+    assert digit_product == GEN ** LX_TARGET_SUM
 
-        # The one-time leaf, then the path to the layer's root, a window at a time.
-        leaf = StackBuf(1)
-        wots_leaf(pp, idx + TW_LEAF, walks, LX_V, leaf)
-        cur = leaf[0]
-        for v in unroll(0, LX_LAYER_WINDOWS):
-            w = layer * LX_LAYER_WINDOWS + v
-            out = StackBuf(1)
-            assert log(windows[w]) < LX_WINDOW_ARMS
-            if const(w + 1 == LX_WINDOWS):
-                his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_top_window(cur, pp, powers, his, out, w, k))
-            else:
-                his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window(cur, pp, powers, his, out, w, k))
-            cur = out[0]
-        root = cur
-    assert root == signer[1]
+    # The one-time leaf, then the path to the root, a window at a time.
+    leaf = StackBuf(1)
+    wots_leaf(pp, idx + TW_LEAF, walks, LX_V, leaf)
+    cur = leaf[0]
+    for w in unroll(0, LX_WINDOWS):
+        out = StackBuf(1)
+        assert log(windows[w]) < LX_WINDOW_ARMS
+        if const(w + 1 == LX_WINDOWS):
+            his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_top_window(cur, pp, powers, his, out, w, k))
+        else:
+            his[w] = match(log(windows[w]), range(0, LX_WINDOW_ARMS), lambda k: lx_window(cur, pp, powers, his, out, w, k))
+        cur = out[0]
+    assert cur == signer[1]
     return
 
 
@@ -4244,16 +4211,14 @@ def sp_wots(pp, a0, a1, encoding):
         powers[s] = GEN ** s
     digit_product = 1
     encoded = 0
-    # A leanSPHINCS chain index rides its step's address, so the chain-index table a
-    # leanXMSS walk reads is unused here and `powers` stands in for it.
     for p in unroll(0, SP_V // DIGIT_GROUP):
         group = hint_witness("digits")
         assert log(group) < DIGIT_GROUPS
-        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, powers, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
+        digit_product, encoded = match(log(group), range(0, DIGIT_GROUPS), lambda k: walk_group(at, pp, walks, DIGIT_GROUP * p, DIGIT_GROUP, k, 0, powers, digit_product, encoded))
     # The chain the groups leave over.
     group = hint_witness("digits")
     assert log(group) < CHAIN_LENGTH
-    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(at, pp, walks, powers, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
+    digit_product, encoded = match(log(group), range(0, CHAIN_LENGTH), lambda k: walk_group(at, pp, walks, SP_V - 1, 1, k, 0, powers, digit_product, encoded))
     assert encoded == encoding
     assert digit_product == GEN ** SP_TARGET_SUM
     leaf = StackBuf(1)
@@ -4953,12 +4918,6 @@ def main():
     byte_bits = HeapBuf(SP_BYTE_VALUES)
     for v in unroll(0, SP_BYTE_VALUES):
         byte_bits[GEN ** v] = v
-    # The chain indices a leanXMSS chain step hashes after its value, those no other
-    # cell holds (`walk`), set once here and carried through the signature loop.
-    lx_tags = StackBuf(LX_N_TAGS)
-    for i in unroll(1, LX_V):
-        if const(LX_TAG_SLOT[i] != 0):
-            lx_tags[LX_TAG_SLOT[i] - 1] = i
     for xi in mul_range(1, n_raw_x_g):
         idx = hint_witness("raw_index")
         # The runtime bound is small by `assert_gpow(n_total_g)` above (its log below
@@ -4967,7 +4926,7 @@ def main():
         # leanXMSS region, so a raw leanXMSS signature covers no leanSPHINCS claim.
         assert log(idx) < log(lx_slots_g)
         cover[idx] = xi
-        verify_lean_xmss(lx_table * (idx ** 4), lx_tags)
+        verify_lean_xmss(lx_table * (idx ** 4))
     for xj in mul_range(1, n_raw_s_g):
         off_hint = hint_witness("sp_raw_index")
         assert log(off_hint) < log(lean_sphincs_slots_g)

@@ -133,9 +133,11 @@ name = "node-vectors"
 root = "NodeVectors"
 srcDir = "cli"
 
-# EthLib's test vectors of the signature schemes on the statement's leanSPHINCS and leanXMSS,
-# compiled (cli/SchemeVectors.lean): key generation, signing and verification against the crate's;
-# CI runs it after `lake test`.
+# The crates' test vectors on the statement's leanSPHINCS and leanXMSS, compiled
+# (cli/SchemeVectors.lean): leanSPHINCS's EthLib `verify` cases, each scheme's known answer on its
+# verifier, leanXMSS's on its signer's side too (the public parameter, the one-time signature, the
+# tree's lower levels), and leanXMSS's rejected signatures; the gate's `vectors` runs it
+# (`check-all.sh`).
 [[lean_exe]]
 name = "scheme-vectors"
 root = "SchemeVectors"

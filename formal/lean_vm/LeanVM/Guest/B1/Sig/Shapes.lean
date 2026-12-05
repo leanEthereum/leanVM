@@ -78,7 +78,6 @@ def booleans (base n : Nat) : List Stmt :=
 def tw (tag : Nat) : Nat := tag * 2 ^ 56
 def hiMul : Nat := 2 ^ 32
 def stepMul : Nat := 2 ^ 61
-def lxTop : Nat := 2 ^ 55
 
 /-- A 128-bit literal (`litField`). -/
 def lit (c : Nat) : E := word (c % 2 ^ 64) (c / 2 ^ 64 % 2 ^ 64)

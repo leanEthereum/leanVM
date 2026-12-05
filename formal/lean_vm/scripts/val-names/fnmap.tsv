@@ -350,7 +350,7 @@ LeanVM/Guest/B1/Tables/Kids/Shared.lean shared_selector_tables
 LeanVM/Guest/B1/Tables/Kids/BlockSelTab.lean block_selector_tab__L
 # B1/Sig: the xmss segment's pops (each declaration about main_loop2's segment)
 LeanVM/Guest/B1/Sig/XmssSegPops.lean main_loop2
-# files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: canonically renumbered (Gkr Root, VbgOdd, GlTail, GlCTail, GlCLoop), mixed (GlCIn, GlCInLs, Holds, PackComplete*, PackLoop, CopyLoopIn), generic (Codeword*, Xmss{T,Layer,Core,Step}: verify_lean_xmss' own template)
+# files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: canonically renumbered (Gkr Root, VbgOdd, GlTail, GlCTail, GlCLoop), mixed (GlCIn, GlCInLs, Holds, PackComplete*, PackLoop, CopyLoopIn), generic (Codeword*, Xmss{T,Addr,Core,Step}: verify_lean_xmss' own template)
 LeanVM/Guest/B1/Gkr/VbgAt.lean verify_bus_gkr
 LeanVM/Guest/B1/Gkr/VbgAt.lean@vbz_calls verify_bus_gkr_loop0
 LeanVM/Guest/B1/KeccakGkr/VkCJ.lean verify_keccak

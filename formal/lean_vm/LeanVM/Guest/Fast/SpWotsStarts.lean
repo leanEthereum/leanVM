@@ -21,7 +21,7 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1.Sig
 
 /-- Arm `k`'s starts, its base `b`, in group `p` from the state `st` (`spStartAt`). -/
 def spArmStarts (p : Nat) (st : V × V × Nat) (k b : Nat) : List V :=
-  (List.range (spN p)).map fun r => armStart spW (spSlot (p == 0) st.2.2) (p == 0) k b r
+  (List.range (spN p)).map fun r => armStart spW (spSlot (3 * p) (p == 0) st.2.2) (3 * p) (p == 0) k b r
 
 /-- Arms `k ..< k + m`' starts of group `p` from the state `st`, from base `b`. -/
 def spArmsStarts (p : Nat) (st : V × V × Nat) : Nat → Nat → Nat → List (List V)

@@ -451,7 +451,6 @@ theorem globalFirstLaneLiftRevealProbe_encodingActions_eq_nil {α : Type _}
   exact congrArg Prod.snd heq.symm
 
 theorem globalFirstLaneSignatureReveal_result_eq
-    (topSigned : TopIndex → Option (Randomness × Encoding))
     (request : SignRequest) (encoding : Encoding)
     (signature : Signature) (state : GlobalCausalHashState)
     (result : (Signature × GlobalCausalHashState) ×
@@ -459,15 +458,15 @@ theorem globalFirstLaneSignatureReveal_result_eq
     (hresult : result ∈ support
       ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
         (globalFirstLaneLiftRevealProbe
-          ((revealGlobalSignature topSigned request encoding signature).run
+          ((revealGlobalSignature request encoding signature).run
             state))).run)) :
-    result.1 = globalSignatureFullRevealResult table topSigned request encoding
+    result.1 = globalSignatureFullRevealResult table request encoding
       signature state := by
   have hprojected : (result.1, result.2.chainActions) ∈ support
       ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
         (globalFirstLaneErase
           (globalFirstLaneLiftRevealProbe
-            ((revealGlobalSignature topSigned request encoding
+            ((revealGlobalSignature request encoding
               signature).run state)))).run) := by
     rw [← simulate_globalFirstLaneEagerTrace_chainProjection, support_map]
     exact ⟨result, hresult, rfl⟩
@@ -484,20 +483,19 @@ theorem mem_support_globalFirstLaneSigningQuery
     (hresult : result ∈ support
       ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
         (globalFirstLaneSigningQuery keyView request state)).run)) :
-    ∃ base attemptResult, attemptResult ∈ support
+    ∃ base, result ∈ support
       ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
         (globalFirstLaneSignBoundedAttempts keyView request base signingAttemptLimit 0
-          state)).run) ∧
-      result = (topSignedResult keyView request attemptResult.1, attemptResult.2) := by
+          state)).run) := by
   unfold globalFirstLaneSigningQuery at hresult
   rw [simulateQ_bind, WriterT.run_bind', mem_support_bind_iff,
     FirstLaneOracleSimulation.simulate_eagerTrace_liftProbComp] at hresult
   obtain ⟨baseTrace, hbaseTrace, hresult⟩ := hresult
   rw [support_map] at hbaseTrace
   obtain ⟨base, _hbase, rfl⟩ := hbaseTrace
-  simp at hresult
-  obtain ⟨a, b, c, hmem, rfl⟩ := hresult
-  exact ⟨base, ((a, b), c), hmem, rfl⟩
+  rw [support_map] at hresult
+  obtain ⟨attemptTrace, hattempt, rfl⟩ := hresult
+  exact ⟨base, hattempt⟩
 
 theorem globalFirstLaneSigningAttempt_support_decompose
     (request : SignRequest) (randomness : Randomness) (state : GlobalCausalHashState)
@@ -519,12 +517,12 @@ theorem globalFirstLaneSigningAttempt_support_decompose
             revealedHead ∈ support
               ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
                 (globalFirstLaneLiftRevealProbe
-                  ((revealGlobalSignature keyView.secretKey.topSigned request encoding
+                  ((revealGlobalSignature request encoding
                     (Concrete.CacheReplay.signWithEncoding keyView.cache
                       keyView.secretKey request.leafIndex randomness encoding)).run
                         encodedHead.1.2))).run) ∧
             revealedHead.1 =
-              globalSignatureFullRevealResult table keyView.secretKey.topSigned request encoding
+              globalSignatureFullRevealResult table request encoding
                 (Concrete.CacheReplay.signWithEncoding keyView.cache
                   keyView.secretKey request.leafIndex randomness encoding)
                 encodedHead.1.2 ∧
@@ -549,7 +547,7 @@ theorem globalFirstLaneSigningAttempt_support_decompose
       simp only at hpure
       subst tailResult
       have hrevealedResult := globalFirstLaneSignatureReveal_result_eq table
-        keyView.secretKey.topSigned request encoding
+        request encoding
           (Concrete.CacheReplay.signWithEncoding keyView.cache keyView.secretKey
             request.leafIndex randomness encoding)
           encodedHead.1.2 revealedHead hrevealed
@@ -815,9 +813,9 @@ theorem globalFirstLaneSigningQuery_cacheGrowth
       (fun _ output => EncodingMonitor.ObservedAction.sign
         request.leafIndex output)
       state.cache result.1.2.cache result.2.encodingActions := by
-  obtain ⟨base, attemptResult, hattempt, rfl⟩ := mem_support_globalFirstLaneSigningQuery hresult
+  obtain ⟨base, hattempt⟩ := mem_support_globalFirstLaneSigningQuery hresult
   exact (globalFirstLaneSignBoundedAttempts_summary signingAttemptLimit 0 base table
-    keyView request state attemptResult hattempt).1
+    keyView request state result hattempt).1
 
 theorem globalFirstLaneSigningQuery_validSignLeafIndices_sublist_singleton
     (request : SignRequest) (state : GlobalCausalHashState)
@@ -828,9 +826,9 @@ theorem globalFirstLaneSigningQuery_validSignLeafIndices_sublist_singleton
         (globalFirstLaneSigningQuery keyView request state)).run)) :
     List.Sublist (CappedEncodingMonitor.validObservedSignLeafIndices
       result.2.encodingActions) [request.leafIndex] := by
-  obtain ⟨base, attemptResult, hattempt, rfl⟩ := mem_support_globalFirstLaneSigningQuery hresult
+  obtain ⟨base, hattempt⟩ := mem_support_globalFirstLaneSigningQuery hresult
   exact (globalFirstLaneSignBoundedAttempts_summary signingAttemptLimit 0 base table
-    keyView request state attemptResult hattempt).2.1
+    keyView request state result hattempt).2.1
 
 theorem encodingActionTraceUpdate_sublist_of_observation_mem
     (secretKey : SecretKey)
@@ -2509,82 +2507,6 @@ end
 
 end
 
--- XmssSecurity/Proof/CappedGlobalTopGuessOrigin.lean
-section
-
-@[expose] public section
-
-/-!
-# The origin of a top guess
-
-A winning top guess forges the hidden honest top value at a coordinate no returned signature
-revealed.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.CappedChain
-
-set_option linter.constructorNameAsVariable false in
-theorem topGuess_afterKeygen_has_origin
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
-    (hguess : WinningTopGuessOccurs execution.2 execution.1) :
-    GlobalWinningOutcomeTopChainValueHasKeygenOrigin keyResult.2 execution.2 keyResult.1.2
-      execution.1 := by
-  obtain ⟨_hwon, chain, hbad, hrevealed⟩ := hguess
-  obtain ⟨_hverified, encoding, forgedTopEncoding, hdecode, htopDecode, hbadTop⟩ := hbad
-  obtain ⟨encoding', forgedTopEncoding', hdecode', htopDecode', hvalue⟩ := hrevealed
-  have hencoding : encoding' = encoding := by
-    rw [hdecode] at hdecode'
-    exact (Option.some.inj hdecode').symm
-  subst encoding'
-  have htopEncoding : forgedTopEncoding' = forgedTopEncoding := by
-    rw [htopDecode] at htopDecode'
-    exact (Option.some.inj htopDecode').symm
-  subst forgedTopEncoding'
-  have hkeys := CappedLeaf.detailedGameAfterKeygen_keys_eq adversary keyResult.1.1 keyResult.1.2
-    keyResult.2 execution hafter
-  have hcacheLe := xmssRom_cache_le
-    (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)
-    keyResult.2 execution hafter
-  have hkeygen' : keyResult ∈ support
-      ((simulateQ romImpl Concrete.precomputedKeygen).run ∅) := by
-    simpa only [Concrete.scheme] using hkeygen
-  have hold := Concrete.precomputedKeygen_support_oldKeygen keyResult hkeygen'
-  let key := topKeyOf execution.1.forgery.leafIndex
-  refine ⟨chain, forgedTopEncoding chain, ?_, ?_⟩
-  · have hwalk := Concrete.keygen_chainWalk_eq_of_cache_le _ hold execution.2 hcacheLe
-      (.inr key) chain (forgedTopEncoding chain).val
-      (Nat.le_pred_of_lt (forgedTopEncoding chain).isLt)
-    rw [hvalue, hkeys.2]
-    unfold globalKeygenChainValueTable keygenChainValueTable
-    simp only [Concrete.CacheView.keyChainStep_inr, SecretKey.keyChainStart_inr] at hwalk ⊢
-    exact hwalk.symm
-  · intro hmem
-    rw [mem_returnedChainValueIndices_iff] at hmem
-    rcases hmem with ⟨_, _, _, _, _, hkey, _⟩ |
-      ⟨request, signature, randomness, topEncoding, _hreturned, htop, hkey, hdigit⟩
-    · cases hkey
-    · have hkey' : key = topKeyOf request.leafIndex := Sum.inr_injective hkey
-      rw [← hkey'] at htop
-      rw [hkeys.2] at hbadTop
-      unfold Concrete.TopBadEventOccurs at hbadTop
-      rw [htop] at hbadTop
-      obtain ⟨_hvalid, hbackward⟩ := hbadTop
-      exact (not_lt_of_ge hdigit) hbackward.1
-end XmssSecurity.CappedChain
-end
-
-end
-
 -- XmssSecurity/Proof/CappedExactFirstLaneBound.lean
 section
 
@@ -3829,7 +3751,7 @@ theorem sourceWinningExactFirstLane_good_implies_public_combinedHit
     exact ⟨both, hboth, rfl⟩
   unfold SourceWinningExactFirstLaneEvent at hevent
   unfold WinningExactFirstLaneBadEventOccurs at hevent
-  rcases hevent with hencoding | hchain | htop
+  rcases hevent with hencoding | hchain
   · have hhit := cappedExactEncodingBranch_implies_monitorHit adversary
       (cappedBothEncodingProjection both) hencodingSupport hencoding
     have hbothExecution :=
@@ -3923,51 +3845,6 @@ theorem sourceWinningExactFirstLane_good_implies_public_combinedHit
       appendGlobalFirstLaneExactPublicTrace,
       globalFirstLaneExactCoupledProjection,
       FirstLaneOracleSimulation.ActionTrace.chainActions_append] using hobserved
-  · have hkeygen := cappedBothTraceGameResult_keyResult_mem_support
-      adversary both hboth
-    have hafter := cappedBothTraceGameResult_cacheExecution_mem_support
-      adversary both hboth
-    have horiginTop := topGuess_afterKeygen_has_origin adversary both.1 hkeygen
-      (both.2.1, both.2.2.1.1.1) hafter htop
-    let leftOld := sourceGlobalExactErasedResult left
-    let rightOld := highResult
-    have hleftOld : leftOld ∈ support
-        (sourceGlobalTracedProgram adversary) :=
-      sourceGlobalExactErasedResult_mem_support adversary hleftSupport
-    have hrightOld : rightOld ∈ support
-        (globalHighMonitoredProgram adversary) :=
-      hhighSupport
-    have houtcome :=
-      cappedDetailedGameWithKeygenCacheAndBothTraces_outcome_eq
-        adversary both hboth
-    have horiginAction : GlobalWinningOutcomeTopChainValueHasKeygenOrigin
-        both.1.2 (cappedBothActionProjection both).1.2.2
-        both.1.1.2 (cappedBothActionProjection both).1.2.1 := by
-      rw [← houtcome]
-      exact horiginTop
-    have horiginOld : GlobalWinningOutcomeTopChainValueHasKeygenOrigin
-        (eraseGlobalChainKeygenView (sourceGlobalProgramResult leftOld)).1.1.2
-        (eraseGlobalChainKeygenView (sourceGlobalProgramResult leftOld)).1.2.2
-        (eraseGlobalChainKeygenView (sourceGlobalProgramResult leftOld)).1.1.1.2
-        (eraseGlobalChainKeygenView (sourceGlobalProgramResult leftOld)).1.2.1 := by
-      simpa [leftOld, both, sourceGlobalExactErasedResult,
-        sourceGlobalExactErasedExecution, sourceGlobalProgramResult,
-        sourceGlobalExecutionResult, eraseGlobalChainKeygenView,
-        cappedBothActionProjection, sourceGlobalExactProgramResult,
-        sourceGlobalExactExecutionResult,
-        ProgrammedGlobalChainKeygenView.keyResult,
-        Concrete.materializeCachedKeyResult, Prod.eta] using horiginAction
-    have hobserved := sourceGlobal_topOrigin_implies_right_publicObservedHit
-      adversary leftOld rightOld hleftOld hrightOld hhighRelation horiginOld
-    apply Or.inr
-    unfold RevealProbeOracleSimulation.ObservedHit at hobserved
-    have hpublic := globalHighMonitored_fullProjection_public_eq highResult
-    rw [← hpublic, hprojection] at hobserved
-    simpa [appendGlobalHighDirectExactPublicTrace,
-      appendGlobalFirstLaneExactPublicTrace,
-      globalFirstLaneExactCoupledProjection,
-      FirstLaneOracleSimulation.ActionTrace.chainActions_append] using hobserved
-
 theorem observedProbeCount_exactForgeryPrimaryProbeTrace
     (result : GlobalExactTracedResult) :
     RevealProbeOracleSimulation.observedProbeCount
@@ -4469,8 +4346,8 @@ namespace XmssSecurity
 /-- The model's constant: the verification's calls in each lane and lane 1's forgery probes. -/
 def ownModelSlack : Nat := 2 * verifyHashCalls + CappedChain.forgeryProbeCount
 
-theorem ownModelSlack_eq : ownModelSlack = 1058 := by
-  simp [ownModelSlack, verifyHashCalls, layerVerifyHashCalls, CappedChain.forgeryProbeCount, numChains, chainLength,
+theorem ownModelSlack_eq : ownModelSlack = 516 := by
+  simp [ownModelSlack, verifyHashCalls, CappedChain.forgeryProbeCount, numChains, chainLength,
     winternitzBits, treeHeight]
 
 /-- **The model at the adversary's own count.** -/
@@ -4586,7 +4463,7 @@ theorem modelAdversary_own (adversary : LeanXmss.Security.Adversary) (q : Nat)
 
 /-- The constant of the bound at the adversary's own count: half the model's (the verification's
 calls in each lane and lane 1's forgery probes) plus the two seed guesses. -/
-def romAdversaryConstant : Nat := 530
+def romAdversaryConstant : Nat := 259
 
 theorem romAdversaryConstant_eq : 2 * romAdversaryConstant = ownModelSlack + 2 := by
   rw [ownModelSlack_eq]; rfl
@@ -4596,8 +4473,8 @@ def realGameCalls (q : Nat) : Nat := keygenQueries + (q + LeanXmss.lifetime * re
 
 theorem realGameCalls_le (q : Nat) (hq : q < 2 ^ 127) : realGameCalls q ≤ 2 ^ 128 := by
   have h : keygenQueries + LeanXmss.lifetime * realSignCalls + realVerifyCalls < 2 ^ 127 := by
-    norm_num [keygenQueries, realSignCalls, realLayerCalls, nodeQueries, realVerifyCalls, realLayerVerifyCalls,
-      LeanXmss.lifetime, LeanXmss.layerCount, LeanXmss.layerHeight]
+    norm_num [keygenQueries, realSignCalls, nodeQueries, realVerifyCalls, LeanXmss.lifetime,
+      LeanXmss.logLifetime]
   simp only [realGameCalls]
   omega
 
@@ -4654,7 +4531,7 @@ theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 127) (adversary : LeanXmss.
           ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := add_le_add (add_le_add hlanes le_rfl) le_rfl
     _ ≤ _ := final_arithmetic q Q hQ
 
-/-- The published slack, `2^10 - 1`: room above the proof's `530`, so that the slack plus the
+/-- The published slack, `2^10 - 1`: room above the proof's `259`, so that the slack plus the
 sponge's one unit in the random-permutation model is `2^10` (`LeanXmss.RandomPermutationModel.securitySlack`). -/
 def romAdversarySlack : Nat := 2 ^ 10 - 1
 

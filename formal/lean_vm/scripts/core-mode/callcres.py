@@ -1,6 +1,6 @@
 """The core route's functions whose heap certificates need residuals (`CoreMode/CoreRes.lean`): `callc.py`'s check
 with calls, on the bodies it does not close without residuals (its own candidates, and the straight-line bodies
-the check without calls leaves uncovered), with the inference's index rules (`idx`, `rules`) on, each certificate's
+the check without calls leaves uncovered or states cell by cell, `leaf_candidates`), with the inference's index rules (`idx`, `rules`) on, each certificate's
 residuals of a family the honest instances make true (`CoreMode.resFam`, sound in `EndExecCoreRes.lean`).
 
 `extend(out, why, S)` adds them to `callc.results()`'s."""
@@ -820,14 +820,26 @@ def straight(body):
         body[-1][0] == 'ret'
 
 
+# A leaf that guarantees at least this many cells in runs of constant bounds is checked with calls: that check
+# covers a run whole (`heaploc.collect`), where the check without calls states each cell (`route.promised`).
+RUN_CELLS = 1024
+
+
+def run_cells(G):
+    """The cells of the runs of constant bounds the signature guarantees (`postR`)."""
+    return sum(hi[1] - lo[1] for _, lo, hi, _, _ in G['postR'] if lo[0] == 'num' and hi[0] == 'num')
+
+
 def leaf_candidates():
     """Straight-line bodies the check without calls leaves uncovered, or whose mode signature guarantees
-    pointer runs (`postP`), which that check does not state."""
+    pointer runs (`postP`), which that check does not state, or long runs of constant bounds (`RUN_CELLS`),
+    which it states cell by cell."""
     import heap, route
     S = route.sigs()
     import callc
     return sorted(k for k in heap.scope_fns() if straight(I.CORE[k][1]) and
-                  (heap.Fn(k).run().fail is not None or (k in S and S[k]['postP']) or callc.has_fa(I.CORE[k][1])))
+                  (heap.Fn(k).run().fail is not None or (k in S and (S[k]['postP'] or run_cells(S[k]) >= RUN_CELLS))
+                   or callc.has_fa(I.CORE[k][1])))
 
 
 def feature_sets(k, saved):

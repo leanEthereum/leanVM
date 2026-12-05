@@ -393,23 +393,16 @@ instance : Parse Sphincs.PublicKey where
   parse := parseSphincsPublicKey
   parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
 
-/-- A leanXMSS layer's signature: the randomizer, the chain values, the path. -/
-def parseXmssLayerSignature : Array ℕ → ℕ → Option (LeanXmss.LayerSignature × ℕ) :=
-  via (fun σ : LeanXmss.LayerSignature ↦ ((σ.randomizer, σ.chainValues), σ.authenticationPath))
-    fun y ↦ ⟨y.1.1, y.1.2, y.2⟩
-
-instance : Parse LeanXmss.LayerSignature where
-  parse := parseXmssLayerSignature
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
-    simp only [CostMachine.encode_xmssLayerSignature, CostMachine.encode_prod, List.append_assoc]
-
-/-- A leanXMSS signature: the leaf's index, the layers. -/
+/-- A leanXMSS signature: the leaf's index, the randomizer, the chain values, the path. -/
 def parseXmssSignature : Array ℕ → ℕ → Option (LeanXmss.Signature × ℕ) :=
-  via (fun σ : LeanXmss.Signature ↦ (σ.leafIndex, σ.layers)) fun y ↦ ⟨y.1, y.2⟩
+  via (fun σ : LeanXmss.Signature ↦
+      (((σ.leafIndex, σ.randomizer), σ.chainValues), σ.authenticationPath))
+    fun y ↦ ⟨y.1.1.1, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse LeanXmss.Signature where
   parse := parseXmssSignature
-  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ rfl
+  parse_encode := via_encode _ _ (fun _ ↦ rfl) fun _ ↦ by
+    simp only [CostMachine.encode_xmssSignature, CostMachine.encode_prod, List.append_assoc]
 
 /-- A FORS tree's opening: the secret, the path. -/
 def parseForsTreeOpening : Array ℕ → ℕ → Option (Sphincs.ForsTreeOpening × ℕ) :=

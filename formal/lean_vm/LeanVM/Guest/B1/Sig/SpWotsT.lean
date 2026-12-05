@@ -86,7 +86,7 @@ def spWp (X : Nat) : WotsT where
   step i s v c o := if i = 0 ∧ s = 0 then k64 X (.n (val% «sp_wots» "pp")) (.n (val% «sp_wots» "at[0]")) (.n (val% «sp_wots» "at[1]")) v c o
     else cst c (lit (spStepC i s)) :: addS (.n (c + 1)) (.n (val% «sp_wots» "at[1]")) (.n c) ::
       k64 X (.n (val% «sp_wots» "pp")) (.n (val% «sp_wots» "at[0]")) (.n (c + 1)) v (c + 2) o
-  size := 3
+  size _ := 3
   power s := .n (6 + s)
   enc first n k := spDigitsC first n k
   enc_zero first n := spDigitsC_zero first n
@@ -103,14 +103,14 @@ def spL (fold : Bool) (B : Nat) : Nat := if fold then B + 5 else B
 /-- What a group sets between its range check and its hoisted constant: the first, the padding run. -/
 def spPre (fold : Bool) (B : Nat) : List Stmt := if fold then padRun (B + 5) else []
 
-/-- The slot of chain `r`'s step `s` in a group from base `B`. -/
-def spSlot (fold : Bool) (B : Nat) : Nat → Nat → Nat := slotsT spW fold (spL fold B)
+/-- The slot of chain `first + r`'s step `s` in a group from base `B`. -/
+def spSlot (first : Nat) (fold : Bool) (B : Nat) : Nat → Nat → Nat := slotsT spW first fold (spL fold B)
 
 /-- The group's running product, after arm `0`'s walks. -/
-def spProd (fold : Bool) (n B : Nat) : Nat := groupStart fold (spL fold B) + chainStride spW * n
+def spProd (first : Nat) (fold : Bool) (n B : Nat) : Nat := groupStart fold (spL fold B) + chainOff spW first n
 
 /-- The group's running encoding. -/
-def spEnc (fold : Bool) (n B : Nat) : Nat := spProd fold n B + 1
+def spEnc (first : Nat) (fold : Bool) (n B : Nat) : Nat := spProd first fold n B + 1
 
 /-- A group of `n` digits, its digit word at `B`: the shared group, its arms laid out from
 `spL fold B`, the first setting the padding run; the statements and the next base. -/

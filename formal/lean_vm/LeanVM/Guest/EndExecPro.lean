@@ -11,6 +11,7 @@ public import LeanVM.Guest.EndExecDefs
 public import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+import LeanVM.Guest.LitRef
 
 /-!
 # The prologue
@@ -61,7 +62,7 @@ theorem proLen_pos : 0 < proLen := by
   rw [proLen_eq]
   decide
 
-theorem mainCells_eq : Data.mainCells = 429 := rfl
+theorem mainCells_eq : Data.mainCells = lit% Data.mainCells := rfl
 
 theorem f0_mem : Data.f0 ∈ Data.functions := List.mem_cons_self
 

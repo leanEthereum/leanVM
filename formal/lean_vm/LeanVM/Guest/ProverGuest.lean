@@ -90,14 +90,9 @@ theorem coveragePlan_eq {α : Type} [BEq α] (d r : List α) (c : List (List α)
 
 /-! ## Signatures -/
 
-theorem xmssLayer_eq : Prover.xmssLayer = Hints.xmssLayer := by
-  funext p lay key m part
-  simp only [Prover.xmssLayer, Hints.xmssLayer, cell128_eq]
-  rfl
-
 theorem xmssHints_eq : Prover.xmssHints = Hints.xmssHints := by
   funext pk m σ
-  simp only [Prover.xmssHints, Hints.xmssHints, xmssLayer_eq]
+  simp only [Prover.xmssHints, Hints.xmssHints, cell128_eq]
   rfl
 
 theorem sphincsForsNodes_eq : Prover.sphincsForsNodes = Hints.sphincsForsNodes := by

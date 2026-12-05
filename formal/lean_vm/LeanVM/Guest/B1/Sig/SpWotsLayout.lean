@@ -45,11 +45,13 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Parameters
 
 /-- Arm `k` of the group from `B`, from base `b`: the shared arm over `spW`. -/
 def spArmK (first n : Nat) (fold : Bool) (B : Nat) (prodIn encIn : V) (k b : Nat) : List Stmt × Nat :=
-  armT spW (spSlot fold B) first n fold prodIn encIn (.n (spProd fold n B)) (.n (spEnc fold n B)) k b
+  armT spW (spSlot first fold B) first n fold prodIn encIn (.n (spProd first fold n B))
+    (.n (spEnc first fold n B)) k b
 
 /-- The base arm `k + j` of the group starts from, arm `k` at `b`. -/
 def spArmBase (first n : Nat) (fold : Bool) (B : Nat) (prodIn encIn : V) (k j b : Nat) : Nat :=
-  armBase spW (spSlot fold B) first n fold prodIn encIn (.n (spProd fold n B)) (.n (spEnc fold n B)) k j b
+  armBase spW (spSlot first fold B) first n fold prodIn encIn (.n (spProd first fold n B))
+    (.n (spEnc first fold n B)) k j b
 
 /-- The base of arm `k` of the group from `B`. -/
 def spArmB (first n : Nat) (fold : Bool) (B : Nat) (prodIn encIn : V) (k : Nat) : Nat :=
@@ -65,7 +67,7 @@ def spState : Nat → V × V × Nat
   | 0 => (.n (val% «sp_wots» "pp"), .n (val% «sp_wots» "pp"), 16)
   | p + 1 =>
       let st := spState p
-      (.n (spProd (p == 0) 3 st.2.2), .n (spEnc (p == 0) 3 st.2.2),
+      (.n (spProd (3 * p) (p == 0) 3 st.2.2), .n (spEnc (3 * p) (p == 0) 3 st.2.2),
         (spGroupT (3 * p) 3 (p == 0) st.1 st.2.1 st.2.2).2)
 
 /-- The digits of group `p`: three, the last chain's one. -/
@@ -77,7 +79,8 @@ def spStartAt (K : Nat → Nat) (i : Nat) : V :=
   let p := i / 3
   let st := spState p
   let k := K p
-  armStart spW (spSlot (p == 0) st.2.2) (p == 0) k (spArmB (3 * p) (spN p) (p == 0) st.2.2 st.1 st.2.1 k)
+  armStart spW (spSlot (3 * p) (p == 0) st.2.2) (3 * p) (p == 0) k
+    (spArmB (3 * p) (spN p) (p == 0) st.2.2 st.1 st.2.1 k)
     (i % 3)
 
 /-! ## The guest's numbering -/

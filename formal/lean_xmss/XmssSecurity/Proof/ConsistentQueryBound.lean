@@ -1540,7 +1540,7 @@ noncomputable def Λ (p : ℝ) (Q V C n F : ℕ) : ℝ :=
   (V / p) * C + (1 - p) * (V / p) ^ 2 - momentA p Q * n + (2 - p) * (Q * n - n ^ 2)
     + momentκ * (V / p - n) ^ 2 * F
 
-theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 20)
+theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 17)
     (hQ : Q ≤ 2 ^ 127) (hC : C ≤ n) (hF : 1 ≤ F) (hnF : n + F ≤ Q) :
     p * Λ p Q (V + 1) (C + 1) (n + 1) (F - 1) + (1 - p) * Λ p Q V (C + 1) (n + 1) (F - 1)
       ≤ Λ p Q V C n F := by
@@ -1662,7 +1662,7 @@ theorem F3_budget {n v k : ℕ} (hk : k < Q) : F3 p Q n v (k + 1) ≤ F3 p Q n v
     linarith
   · exact le_rfl
 
-theorem F3_encoding (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 20) (hQ : Q ≤ 2 ^ 127) {n v k : ℕ}
+theorem F3_encoding (hp : 1 / 2 ^ 21 ≤ p) (hp' : p ≤ 1 / 2 ^ 17) (hQ : Q ≤ 2 ^ 127) {n v k : ℕ}
     (hn : n ≤ k) (hk : k < Q) :
     ENNReal.ofReal p * F3 p Q (n + 1) (v + 1) (k + 1) + ENNReal.ofReal (1 - p) * F3 p Q (n + 1) v (k + 1) ≤
       F3 p Q n v k + ENNReal.ofReal (momentA p Q) := by
@@ -1901,10 +1901,8 @@ section
 /-!
 # The leanXMSS model
 
-The scheme of `LeanXmss/Scheme.lean` (`doc/lean_xmss`) with precomputed keys: two layers of XMSS of
-height 16. The bottom layer is a forest of `2^16` trees over the `2^32` bottom one-time keys, its node
-indices global; top key `b` signs the root of bottom tree `b` once, at key generation. Every hash
-input is byte for byte the one of `LeanXmss`.
+The scheme of `LeanXmss/Scheme.lean` (`doc/lean_xmss`) with precomputed keys: one Merkle tree of
+height 32 over the `2^32` one-time keys. Every hash input is byte for byte the one of `LeanXmss`.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -1920,18 +1918,14 @@ def publicParameterBits : Nat := 128
 def randomnessBits : Nat := 128
 /-- Encoding attempts per signature, `A_max`. -/
 def signingAttemptLimit : Nat := 2 ^ 32
-/-- The height `h` of each layer's trees. -/
-def treeHeight : Nat := 16
-/-- Leaf indices `idx < 2^32`, the bottom one-time keys. -/
-def lifetime : Nat := 2 ^ (2 * treeHeight)
-/-- The top one-time keys, one per bottom tree. -/
-def topLifetime : Nat := 2 ^ treeHeight
-/-- Bit 23 of `hi`, set on the top layer. -/
-def topFlag : Nat := 2 ^ 23
+/-- The height `h` of the tree. -/
+def treeHeight : Nat := 32
+/-- Leaf indices `idx < 2^32`, the one-time keys. -/
+def lifetime : Nat := 2 ^ treeHeight
 def winternitzBits : Nat := 2
 def chainLength : Nat := 2 ^ winternitzBits
-def numChains : Nat := 58
-def targetSum : Nat := 106
+def numChains : Nat := 64
+def targetSum : Nat := 133
 
 abbrev MasterSeed := BitVec 256
 
@@ -1940,10 +1934,8 @@ abbrev HashOutput := BitVec hashOutputBits
 abbrev Message := BitVec messageBits
 abbrev PublicParameter := BitVec publicParameterBits
 abbrev Randomness := BitVec randomnessBits
-/-- `idx < 2^32`, a bottom one-time key. -/
+/-- `idx < 2^32`, a one-time key. -/
 abbrev LeafIndex := Fin lifetime
-/-- `b < 2^16`, a top one-time key and the bottom tree it signs. -/
-abbrev TopIndex := Fin topLifetime
 abbrev ChainIndex := Fin numChains
 abbrev Digit := Fin chainLength
 /-- A chain step; the tweak carries the step, and the chain index follows the value. -/
@@ -1952,12 +1944,9 @@ abbrev ChainStep := Fin (chainLength - 1)
 abbrev MerkleHeight := Fin (treeHeight + 1)
 /-- A level of the authentication path, below the root; the tweak carries `level + 1`. -/
 abbrev MerkleLevel := Fin treeHeight
-/-- A bottom node within a level, numbered globally across the forest. Level `ℓ` only uses the values
-below `2^(2h - ℓ)`. -/
+/-- A node within a level. Level `ℓ` only uses the values below `2^(h - ℓ)`. -/
 abbrev MerkleNode := Fin lifetime
-/-- A top node within a level. Level `ℓ` only uses the values below `2^(h - ℓ)`. -/
-abbrev TopNode := Fin topLifetime
-/-- A pair of chains `(2t, 2t + 1)`, `t < 29`: one seed derivation. -/
+/-- A pair of chains `(2t, 2t + 1)`, `t < 32`: one seed derivation. -/
 abbrev ChainPair := Fin (numChains / 2)
 abbrev Encoding := ChainIndex → Digit
 abbrev HashInput := List UInt8
@@ -1976,46 +1965,26 @@ def hashHalf (n : Nat) (output : HashOutput) : Digest :=
 
 /-- The pair of chains a chain belongs to. -/
 def chainPair (chain : ChainIndex) : ChainPair :=
-  ⟨chain.val / 2, by have h : chain.val < 58 := chain.isLt; show chain.val / 2 < 29; omega⟩
-
-/-- The top key of a leaf index, `idx / 2^16`. -/
-def topKeyOf (leafIndex : LeafIndex) : TopIndex :=
-  ⟨leafIndex.val / 2 ^ treeHeight, by
-    have h := leafIndex.isLt
-    simp only [lifetime, topLifetime, treeHeight] at h ⊢
-    omega⟩
+  ⟨chain.val / 2, by have h : chain.val < 64 := chain.isLt; show chain.val / 2 < 32; omega⟩
 
 /-- `pk = (root, P)`. -/
 structure PublicKey where
   root : Digest
   parameter : PublicParameter
 
-/-- One layer's signature: the randomizer, the `v` chain values and the authentication path. -/
-structure LayerSignature where
-  randomness : Randomness
-  chainValue : ChainIndex → Digest
-  authPath : Fin treeHeight → Digest
-deriving DecidableEq
-
-/-- Cached chain starts, chain values and Merkle nodes of both layers, the top signature of every
-bottom tree (its randomizer and codeword, `none` if its grinding failed), and the public parameter. -/
+/-- Cached chain starts, chain values and tree nodes, and the public parameter. -/
 structure SecretKey where
   parameter : PublicParameter
   chainStart : LeafIndex → ChainIndex → Digest
   chainValue : LeafIndex → ChainIndex → Digit → Digest
   treeValue : MerkleHeight → MerkleNode → Digest
-  topChainStart : TopIndex → ChainIndex → Digest
-  topChainValue : TopIndex → ChainIndex → Digit → Digest
-  topTreeValue : MerkleHeight → TopNode → Digest
-  topSigned : TopIndex → Option (Randomness × Encoding)
 
-/-- The bottom layer's randomizer, chain values and path, then the top layer's signature. The leaf
-index travels with the request and the forgery. -/
+/-- The randomizer, the chain values and the path. The leaf index travels with the request and the
+forgery. -/
 structure Signature where
   randomness : Randomness
   chainValue : ChainIndex → Digest
   authPath : Fin treeHeight → Digest
-  top : LayerSignature
 deriving DecidableEq
 
 /-- Serialize a bit vector into a fixed number of bytes, least significant byte first. -/
@@ -2031,7 +2000,7 @@ structure TweakFields where
   hi : BitVec 24
   lo : BitVec 32
 
-/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^8`: `lo` on 4 bytes, `hi` on 3 bytes,
+/-- The 16 address bytes `lo || hi || (tag + 32 * step) || 0^64`: `lo` on 4 bytes, `hi` on 3 bytes,
 each least significant byte first, then the type byte, then 8 zero bytes. -/
 def fieldBytes (fields : TweakFields) : List UInt8 :=
   bytesLE 4 fields.lo ++ bytesLE 3 fields.hi ++ bytesLE 1 (fields.step ++ fields.tag) ++ bytesLE 8 0
@@ -2040,17 +2009,13 @@ def fieldBytes (fields : TweakFields) : List UInt8 :=
 def tweakFields (tag step hi lo : Nat) : TweakFields :=
   ⟨BitVec.ofNat 5 tag, BitVec.ofNat 3 step, BitVec.ofNat 24 hi, BitVec.ofNat 32 lo⟩
 
-/-- The verification hash domains of both layers: `TWEAK_CHAIN = 1`, `TWEAK_LEAF = 2`,
-`TWEAK_NODE = 3`, `TWEAK_MSG = 12`, the top layer's `hi` carrying `topFlag`. -/
+/-- The verification hash domains: `TWEAK_CHAIN = 1`, `TWEAK_LEAF = 2`, `TWEAK_NODE = 3`,
+`TWEAK_MSG = 12`. -/
 inductive HashDomain where
   | chain (leafIndex : LeafIndex) (chain : ChainIndex) (step : ChainStep)
   | leaf (leafIndex : LeafIndex)
   | merkle (level : MerkleLevel) (node : MerkleNode)
   | encoding (leafIndex : LeafIndex)
-  | topChain (key : TopIndex) (chain : ChainIndex) (step : ChainStep)
-  | topLeaf (key : TopIndex)
-  | topMerkle (level : MerkleLevel) (node : TopNode)
-  | topEncoding (key : TopIndex)
 deriving DecidableEq
 
 /-- Serialize a typed hash domain into the fields of a tweak. -/
@@ -2059,10 +2024,6 @@ def hashDomainFields : HashDomain → TweakFields
   | .leaf leafIndex => tweakFields 2 0 0 leafIndex
   | .merkle level node => tweakFields 3 0 (level.val + 1) node
   | .encoding leafIndex => tweakFields 12 0 0 leafIndex
-  | .topChain key _ step => tweakFields 1 step topFlag key
-  | .topLeaf key => tweakFields 2 0 topFlag key
-  | .topMerkle level node => tweakFields 3 0 (topFlag + level.val + 1) node
-  | .topEncoding key => tweakFields 12 0 topFlag key
 
 /-- The exact 16 bytes supplied by the specification as a hash tweak. -/
 def tweakBytes (domain : HashDomain) : List UInt8 :=
@@ -2072,7 +2033,6 @@ def tweakBytes (domain : HashDomain) : List UInt8 :=
 index is not in the address, so a key's chains share their step addresses. -/
 def domainSuffix : HashDomain → HashInput
   | .chain _ chain _ => bytesLE 16 (BitVec.ofNat 128 chain.val)
-  | .topChain _ chain _ => bytesLE 16 (BitVec.ofNat 128 chain.val)
   | _ => []
 
 /-- The random-oracle input of every tweakable hash call: `P || A || payload`, where a chain step's
@@ -2083,7 +2043,7 @@ def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
 
 /-! ### The target-sum code
 
-`v = 58` digits of `w = 2` bits, the low `2v = 116` bits of the digest; the code is the words of digit sum `T = 106` whose top `12` bits, the last `6` base-4 digits, are zero. -/
+`v = 64` digits of `w = 2` bits, all `2v = 128` bits of the digest; the code is the words of digit sum `T = 133`. -/
 
 namespace TargetSum
 
@@ -2096,9 +2056,6 @@ def Valid (x : Encoding) : Prop := sum x = targetSum
 instance : DecidablePred Valid :=
   fun x => inferInstanceAs (Decidable (sum x = targetSum))
 
-/-- The bits above the `v` digits: `128 - 2v = 12`, which a codeword holds at zero. -/
-def zeroBits : Nat := digestBits - winternitzBits * numChains
-
 /-- Offset of a two-bit digit. -/
 def digitOffset (i : ChainIndex) : Nat := winternitzBits * i.val
 
@@ -2106,15 +2063,13 @@ def digitOffset (i : ChainIndex) : Nat := winternitzBits * i.val
 def digestEncoding (digest : Digest) : Encoding :=
   fun i => (digest.extractLsb' (digitOffset i) winternitzBits).toFin
 
-/-- The top `128 - 2v` bits of a digest. -/
-def digestTop (digest : Digest) : BitVec zeroBits :=
-  digest.extractLsb' (winternitzBits * numChains) zeroBits
-
-/-- A digest is a codeword when its last `64 - v` base-4 digits, its top 12 bits, are zero and its
-first `v` digits sum to `T`. -/
+/-- A digest is a codeword when its `v` digits sum to `T`. -/
 def decodeDigest (digest : Digest) : Option Encoding :=
-  if digestTop digest = 0 ∧ Valid (digestEncoding digest)
-  then some (digestEncoding digest) else none
+  if Valid (digestEncoding digest) then some (digestEncoding digest) else none
+
+/- A test of `Valid` on a digest's digits is decided by their sum, which the elaborator must not
+evaluate when it reduces a decoding. -/
+attribute [irreducible] sum
 
 end TargetSum
 
@@ -2149,10 +2104,6 @@ def encodingPayload (message : Message) (randomness : Randomness) : HashInput :=
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
   (List.ofFn endpoints).flatMap (bytesLE 16)
-
-/-- `r_b || rho`: the top layer signs a 16-byte bottom root. -/
-def topEncodingPayload (root : Digest) (randomness : Randomness) : HashInput :=
-  bytesLE 16 root ++ bytesLE 16 randomness
 
 /-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
@@ -2199,23 +2150,6 @@ def leafHash (parameter : PublicParameter) (leafIndex : LeafIndex)
 def nodeHash (parameter : PublicParameter) (level : MerkleLevel) (node : MerkleNode)
     (left right : Digest) : m Digest :=
   tweakableHash parameter (.merkle level node) (nodePayload left right)
-
-/-- The top layer's message digest of a bottom root. -/
-def topEncodingHash (parameter : PublicParameter) (key : TopIndex)
-    (root : Digest) (randomness : Randomness) : m Digest :=
-  tweakableHash parameter (.topEncoding key) (topEncodingPayload root randomness)
-
-def topChainHash (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex)
-    (step : ChainStep) (value : Digest) : m Digest :=
-  tweakableHash parameter (.topChain key chain step) (bytesLE 16 value)
-
-def topLeafHash (parameter : PublicParameter) (key : TopIndex)
-    (endpoints : ChainIndex → Digest) : m Digest :=
-  tweakableHash parameter (.topLeaf key) (leafPayload endpoints)
-
-def topNodeHash (parameter : PublicParameter) (level : MerkleLevel) (node : TopNode)
-    (left right : Digest) : m Digest :=
-  tweakableHash parameter (.topMerkle level node) (nodePayload left right)
 
 /-! ### Verification -/
 
@@ -2271,55 +2205,11 @@ def authenticationRoot (parameter : PublicParameter) (leafIndex : LeafIndex)
       let current ← authenticationRoot parameter leafIndex signature levels leaf
       authenticationNodeHash parameter leafIndex levels current (signaturePath signature levels)
 
-/-- A top chain walk, as `chainWalk`. -/
-def topChainWalk (parameter : PublicParameter) (key : TopIndex) (chain : ChainIndex) :
-    Nat → Nat → Digest → m Digest
-  | _, 0, value => pure value
-  | position, steps + 1, value => do
-      let previous ← topChainWalk parameter key chain position steps value
-      if hposition : position + steps < chainLength - 1 then
-        topChainHash parameter key chain ⟨position + steps, hposition⟩ previous
-      else
-        pure 0
-
-/-- The top node on the path of key `b` one level above `level`. -/
-def topNodeIndex (key : TopIndex) (level : Nat) : TopNode :=
-  ⟨key.val / 2 ^ (level + 1), by
-    have hle := Nat.div_le_self key.val (2 ^ (level + 1))
-    exact hle.trans_lt key.isLt⟩
-
-/-- `Z_levels` of the top tree, folded up from the top leaf. -/
-def topAuthenticationRoot (parameter : PublicParameter) (key : TopIndex)
-    (path : Fin treeHeight → Digest) : Nat → Digest → m Digest
-  | 0, leaf => pure leaf
-  | levels + 1, leaf => do
-      let current ← topAuthenticationRoot parameter key path levels leaf
-      if hlevel : levels < treeHeight then
-        let sibling := path ⟨levels, hlevel⟩
-        if key.val.testBit levels then
-          topNodeHash parameter ⟨levels, hlevel⟩ (topNodeIndex key levels) sibling current
-        else
-          topNodeHash parameter ⟨levels, hlevel⟩ (topNodeIndex key levels) current sibling
-      else
-        pure 0
-
-/-- The top layer's check: its signature of bottom root `root` by key `b` reaches the public root. -/
-def verifyTop (publicKey : PublicKey) (key : TopIndex) (root : Digest) (part : LayerSignature) :
-    m Bool := do
-  let digest ← topEncodingHash publicKey.parameter key root part.randomness
-  let some encoding := TargetSum.decodeDigest digest | return false
-  let endpoints ← sequenceFin fun chain =>
-    topChainWalk publicKey.parameter key chain (encoding chain).val
-      (chainLength - 1 - (encoding chain).val) (part.chainValue chain)
-  let leaf ← topLeafHash publicKey.parameter key endpoints
-  let topRoot ← topAuthenticationRoot publicKey.parameter key part.authPath treeHeight leaf
-  return decide (topRoot = publicKey.root)
-
-/-- Fold the bottom leaf to its tree's root, then check the top layer's signature of that root. -/
+/-- Fold the leaf up to the root and compare it with the public key. -/
 def verifyAfterLeaf
     (publicKey : PublicKey) (leafIndex : LeafIndex) (signature : Signature) (leaf : Digest) : m Bool := do
   let root ← authenticationRoot publicKey.parameter leafIndex signature treeHeight leaf
-  verifyTop publicKey (topKeyOf leafIndex) root signature.top
+  return decide (root = publicKey.root)
 
 /-- `Ver(pk, idx, m, sigma)`. -/
 def verify (publicKey : PublicKey) (leafIndex : LeafIndex)
@@ -2365,77 +2255,22 @@ def treeNode (parameter : PublicParameter) (secret : LeafIndex → ChainIndex �
       else
         pure 0
 
-/-- The root of bottom tree `b`: node `b` of level `h`. -/
-def bottomRootNode (key : TopIndex) : MerkleNode :=
-  ⟨key.val, key.isLt.trans_le (Nat.pow_le_pow_right (by decide) (by simp [treeHeight]))⟩
+/-- The public root is node `0` of level `h`. -/
+def rootNode : MerkleNode :=
+  ⟨0, by simp [lifetime]⟩
 
-/-- The top chain ends of key `b`. -/
-def topOneTimePublicKey (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) : m (ChainIndex → Digest) :=
-  sequenceFin fun chain =>
-    topChainWalk parameter key chain 0 (chainLength - 1) (topSecret key chain)
-
-/-- The top leaf of key `b`. -/
-def topLeafAt (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest)
-    (key : TopIndex) : m Digest := do
-  let endpoints ← topOneTimePublicKey parameter topSecret key
-  topLeafHash parameter key endpoints
-
-def topNodeOfNat (value : Nat) : TopNode :=
-  ⟨value % topLifetime, Nat.mod_lt _ (by simp [topLifetime])⟩
-
-def topChildNode (node : TopNode) (right : Bool) : TopNode :=
-  topNodeOfNat (2 * node.val + if right then 1 else 0)
-
-/-- `X_{levels,node}` of the top tree. -/
-def topTreeNode (parameter : PublicParameter) (topSecret : TopIndex → ChainIndex → Digest) :
-    Nat → TopNode → m Digest
-  | 0, node => topLeafAt parameter topSecret node
-  | levels + 1, node => do
-      let left ← topTreeNode parameter topSecret levels (topChildNode node false)
-      let right ← topTreeNode parameter topSecret levels (topChildNode node true)
-      if hlevel : levels < treeHeight then
-        topNodeHash parameter ⟨levels, hlevel⟩ node left right
-      else
-        pure 0
-
-/-- The public root is node `0` of the top tree's level `h`. -/
-def rootNode : TopNode :=
-  ⟨0, by simp [topLifetime]⟩
-
-/-- The top grinding of bottom root `root` by key `b` from the base `R0`: the least trial whose digest
-is a codeword, with that codeword. -/
-def topSignFrom (parameter : PublicParameter) (key : TopIndex) (root : Digest) (base : Randomness) :
-    Nat → Nat → m (Option (Randomness × Encoding))
-  | 0, _ => pure none
-  | attempts + 1, trial => do
-      let randomness := base + BitVec.ofNat randomnessBits trial
-      let digest ← topEncodingHash parameter key root randomness
-      match TargetSum.decodeDigest digest with
-      | some encoding => return some (randomness, encoding)
-      | none => topSignFrom parameter key root base attempts (trial + 1)
-
-/-- The honest computation of key generation: every bottom root and its top signature (from the base
-`topBase b r_b`), then the top tree's root. -/
-def honestKeygen (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (topSecret : TopIndex → ChainIndex → Digest) (topBase : TopIndex → Digest → m Randomness) :
-    m (Digest × (TopIndex → Option (Randomness × Encoding))) := do
-  let topSigned ← sequenceFin fun key => do
-    let bottomRoot ← treeNode parameter secret treeHeight (bottomRootNode key)
-    let base ← topBase key bottomRoot
-    topSignFrom parameter key bottomRoot base signingAttemptLimit 0
-  let root ← topTreeNode parameter topSecret treeHeight rootNode
-  return (root, topSigned)
+/-- The honest computation of key generation: the tree's root. -/
+def honestKeygen (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) :
+    m Digest :=
+  treeNode parameter secret treeHeight rootNode
 
 /-- Answer a hash query from a recorded query cache, and by 0 for an unrecorded input. -/
 def replayHash (cache : QueryCache HashSpec) : QueryImpl HashSpec Id :=
   fun input => (cache input).getD 0
 
-/-- Compute the stored chain values and nodes of both layers by replaying the key-generation query
-log. -/
+/-- Compute the stored chain values and nodes by replaying the key-generation query log. -/
 def precomputedSecretKey (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (topSecret : TopIndex → ChainIndex → Digest)
-    (topSigned : TopIndex → Option (Randomness × Encoding)) (cache : QueryCache HashSpec) :
+    (secret : LeafIndex → ChainIndex → Digest) (cache : QueryCache HashSpec) :
     SecretKey where
   parameter := parameter
   chainStart := secret
@@ -2446,15 +2281,6 @@ def precomputedSecretKey (parameter : PublicParameter)
   treeValue := fun height node =>
     evalWithAnswerFn (replayHash cache)
       (treeNode parameter secret height.val node : OracleComp HashSpec Digest)
-  topChainStart := topSecret
-  topChainValue := fun key chain digit =>
-    evalWithAnswerFn (replayHash cache)
-      (topChainWalk parameter key chain 0 digit.val (topSecret key chain) :
-        OracleComp HashSpec Digest)
-  topTreeValue := fun height node =>
-    evalWithAnswerFn (replayHash cache)
-      (topTreeNode parameter topSecret height.val node : OracleComp HashSpec Digest)
-  topSigned := topSigned
 
 /-! ### Signing -/
 
@@ -2462,26 +2288,12 @@ def precomputedSecretKey (parameter : PublicParameter)
 def authenticationPathNode (leafIndex : LeafIndex) (level : MerkleLevel) : MerkleNode :=
   merkleNodeOfNat (Nat.xor (leafIndex.val / 2 ^ level.val) 1)
 
-/-- The sibling on the top path of key `b`. -/
-def topPathNode (key : TopIndex) (level : MerkleLevel) : TopNode :=
-  topNodeOfNat (Nat.xor (key.val / 2 ^ level.val) 1)
-
-/-- The top layer's signature of bottom tree `b`, read from the key (zeros if its grinding failed). -/
-def topPart (secretKey : SecretKey) (key : TopIndex) : LayerSignature :=
-  match secretKey.topSigned key with
-  | some (randomness, encoding) =>
-      { randomness := randomness
-        chainValue := fun chain => secretKey.topChainValue key chain (encoding chain)
-        authPath := fun level => secretKey.topTreeValue level.castSucc (topPathNode key level) }
-  | none => ⟨0, fun _ => 0, fun _ => 0⟩
-
 /-- The signature once the encoding is found. -/
 def precomputedSignWithEncoding (secretKey : SecretKey) (leafIndex : LeafIndex)
     (randomness : Randomness) (encoding : Encoding) : Signature :=
   { randomness := randomness
     chainValue := fun chain => secretKey.chainValue leafIndex chain (encoding chain)
-    authPath := fun level => secretKey.treeValue level.castSucc (authenticationPathNode leafIndex level)
-    top := topPart secretKey (topKeyOf leafIndex) }
+    authPath := fun level => secretKey.treeValue level.castSucc (authenticationPathNode leafIndex level) }
 
 /-- One attempt: hash once, and sign if the digest encodes. -/
 def precomputedSignAttempt (secretKey : SecretKey) (leafIndex : LeafIndex)
@@ -2489,10 +2301,6 @@ def precomputedSignAttempt (secretKey : SecretKey) (leafIndex : LeafIndex)
   let digest ← encodingHash secretKey.parameter leafIndex message randomness
   let some encoding := TargetSum.decodeDigest digest | return none
   return some (precomputedSignWithEncoding secretKey leafIndex randomness encoding)
-
-/-- Signing fails at every leaf index of a bottom tree whose top grinding failed. -/
-def topSignedAt (secretKey : SecretKey) (leafIndex : LeafIndex) : Bool :=
-  (secretKey.topSigned (topKeyOf leafIndex)).isSome
 
 attribute [irreducible] verifyAfterLeaf treeNode
 
@@ -2506,8 +2314,7 @@ noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
 
 namespace Seeded
 
-/-- The scheme's seed `S` and the chain and tree values and top signatures computed during key
-generation. -/
+/-- The scheme's seed `S` and the chain and tree values computed during key generation. -/
 structure SecretKey where
   seed : MasterSeed
   precomputed : XmssSecurity.SecretKey
@@ -3752,7 +3559,7 @@ def verificationWork (x : Encoding) : Nat :=
 abbrev SuffixPosition (x : Encoding) :=
   Σ i : ChainIndex, Fin (chainLength - 1 - (x i).val)
 
-/-- Every valid encoding makes the verifier walk exactly 68 WOTS chain edges. -/
+/-- Every valid encoding makes the verifier walk exactly `verificationChainHashes` WOTS chain edges. -/
 theorem verificationWork_eq (x : Encoding) (hx : Valid x) :
     verificationWork x = verificationChainHashes := by
   unfold Valid sum at hx
@@ -3772,92 +3579,42 @@ noncomputable def enumerateSuffixPositions (x : Encoding) (hx : Valid x) :
     SuffixPosition x ≃ Fin verificationChainHashes :=
   Fintype.equivFinOfCardEq (card_suffixPosition x hx)
 
-/-! The encoding-view decomposition of a digest: the 58 two-bit digits together with the top 12 bits.
-The statement's `decodeDigest` tests the top bits; `decodeDigest_eq_decodeView` restates it through this
-view. -/
+/-! A digest is its `v = 64` two-bit digits: `digestEncoding` is injective, and a digest decodes to
+its digits when they are a codeword (`decodeDigest_eq_some_iff`). -/
 
-/-- The top bits accompany the 58 two-bit digits. -/
-abbrev EncodingView := Encoding × BitVec zeroBits
-
-def digestView (digest : Digest) : EncodingView :=
-  (digestEncoding digest, digestTop digest)
-
-def ValidView (view : EncodingView) : Prop :=
-  view.2 = 0 ∧ Valid view.1
-
-noncomputable def decodeView (view : EncodingView) : Option Encoding := by
-  classical
-  exact if ValidView view then some view.1 else none
-
-theorem decodeDigest_eq_decodeView (digest : Digest) :
-    decodeDigest digest = decodeView (digestView digest) := by
-  classical
-  unfold decodeDigest decodeView
-  refine if_congr ?_ rfl rfl
-  simp only [ValidView, digestView]
-
-theorem digestView_injective : Function.Injective digestView := by
-  intro left right hview
-  have hencoding : digestEncoding left = digestEncoding right :=
-    congrArg Prod.fst hview
-  have htop : digestTop left = digestTop right :=
-    congrArg Prod.snd hview
+theorem digestEncoding_injective : Function.Injective digestEncoding := by
+  intro left right hencoding
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
   have hbelow128 : bit < 128 := by simpa [digestBits] using hbit
-  by_cases hlow : bit < winternitzBits * numChains
-  · let chain : ChainIndex := ⟨bit / winternitzBits, by
-      change bit / 2 < 58
-      simp only [winternitzBits, numChains] at hlow
-      omega⟩
-    let offsetBit := bit % winternitzBits
-    have hoffsetBit : offsetBit < winternitzBits := Nat.mod_lt bit (by decide)
-    have hoffset : digitOffset chain + offsetBit = bit := by
-      unfold digitOffset
-      change 2 * (bit / 2) + bit % 2 = bit
-      omega
-    have hextract :
-        left.extractLsb' (digitOffset chain) winternitzBits =
-          right.extractLsb' (digitOffset chain) winternitzBits := by
-      apply BitVec.toFin_injective
-      exact congrFun hencoding chain
-    have hlocalBit := congrArg (fun value => value.getLsbD offsetBit) hextract
-    simpa [BitVec.getLsbD_extractLsb', hoffsetBit, hoffset] using hlocalBit
-  · have hrel : bit - winternitzBits * numChains < zeroBits := by
-      simp only [zeroBits, digestBits, winternitzBits, numChains] at hlow ⊢
-      omega
-    have hlocalBit := congrArg (fun value => value.getLsbD (bit - winternitzBits * numChains)) htop
-    have hsum : winternitzBits * numChains + (bit - winternitzBits * numChains) = bit := by omega
-    simpa [digestTop, BitVec.getLsbD_extractLsb', hrel, hsum] using hlocalBit
-
-theorem decodeView_eq_some_iff {view : EncodingView} {x : Encoding} :
-    decodeView view = some x ↔ view = (x, 0) ∧ Valid x := by
-  classical
-  rcases view with ⟨digits, padding⟩
-  simp only [decodeView]
-  by_cases hview : ValidView (digits, padding)
-  · rw [ite_eq_left hview]
-    simp only [Option.some.injEq, Prod.mk.injEq]
-    constructor
-    · intro hdigits
-      subst x
-      exact ⟨⟨rfl, hview.1⟩, hview.2⟩
-    · exact fun h => h.1.1
-  · rw [ite_eq_right hview]
-    simp only [Prod.mk.injEq]
-    constructor
-    · intro heq
-      cases heq
-    · rintro ⟨⟨hdigits, hpadding⟩, hvalid⟩
-      exfalso
-      apply hview
-      refine ⟨hpadding, ?_⟩
-      exact hdigits.symm ▸ hvalid
+  let chain : ChainIndex := ⟨bit / winternitzBits, by
+    change bit / 2 < 64
+    omega⟩
+  let offsetBit := bit % winternitzBits
+  have hoffsetBit : offsetBit < winternitzBits := Nat.mod_lt bit (by decide)
+  have hoffset : digitOffset chain + offsetBit = bit := by
+    unfold digitOffset
+    change 2 * (bit / 2) + bit % 2 = bit
+    omega
+  have hextract :
+      left.extractLsb' (digitOffset chain) winternitzBits =
+        right.extractLsb' (digitOffset chain) winternitzBits := by
+    apply BitVec.toFin_injective
+    exact congrFun hencoding chain
+  have hlocalBit := congrArg (fun value => value.getLsbD offsetBit) hextract
+  simpa [BitVec.getLsbD_extractLsb', hoffsetBit, hoffset] using hlocalBit
 
 theorem decodeDigest_eq_some_iff {digest : Digest} {x : Encoding} :
-    decodeDigest digest = some x ↔ digestView digest = (x, 0) ∧ Valid x := by
-  rw [decodeDigest_eq_decodeView]
-  exact decodeView_eq_some_iff
+    decodeDigest digest = some x ↔ digestEncoding digest = x ∧ Valid x := by
+  unfold decodeDigest
+  by_cases hvalid : Valid (digestEncoding digest)
+  · rw [ite_eq_left hvalid]
+    simp only [Option.some.injEq]
+    exact ⟨fun h => ⟨h, h ▸ hvalid⟩, fun h => h.1⟩
+  · rw [ite_eq_right hvalid]
+    simp only [reduceCtorEq, false_iff]
+    rintro ⟨hdigits, hx⟩
+    exact hvalid (hdigits ▸ hx)
 
 theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
   cases hdecode : decodeDigest (0 : Digest) with
@@ -3865,9 +3622,7 @@ theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
   | some encoding =>
       exfalso
       have hview := decodeDigest_eq_some_iff.mp hdecode
-      have hencoding : digestEncoding (0 : Digest) = encoding :=
-        congrArg Prod.fst hview.1
-      rw [← hencoding] at hview
+      rw [← hview.1] at hview
       have hsum : sum (digestEncoding (0 : Digest)) = 0 := by
         unfold sum
         apply Finset.sum_eq_zero
@@ -3877,11 +3632,11 @@ theorem decodeDigest_zero_eq_none : decodeDigest (0 : Digest) = none := by
       rw [hsum] at hview
       exact (by decide : (0 : Nat) ≠ targetSum) hview.2
 
-/-- A valid target-sum encoding and zero padding determine one exact 128-bit digest. -/
+/-- A valid target-sum encoding determines one exact 128-bit digest. -/
 theorem digest_eq_of_decodeDigest_eq_some {left right : Digest} {x : Encoding}
     (hleft : decodeDigest left = some x) (hright : decodeDigest right = some x) :
   left = right := by
-  apply digestView_injective
+  apply digestEncoding_injective
   rw [(decodeDigest_eq_some_iff.mp hleft).1, (decodeDigest_eq_some_iff.mp hright).1]
 
 /-- Two distinct encoding-hash inputs decoding to the same valid encoding form a target collision. -/
@@ -3902,6 +3657,7 @@ theorem eq_of_pointwiseLE_of_valid {x y : Encoding} (hx : Valid x) (hy : Valid y
     funext i
     exact Fin.ext (Nat.le_antisymm (hxy i) (h i (Finset.mem_univ i)))
   have hsum : sum x < sum y := by
+    unfold sum
     apply Finset.sum_lt_sum
     · intro i _
       exact hxy i

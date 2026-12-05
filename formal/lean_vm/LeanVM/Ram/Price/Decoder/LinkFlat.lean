@@ -312,40 +312,22 @@ theorem flatChildren_c0_le : ∀ (l : List Child) (tail : List ℕ),
 
 /-! ## The signatures -/
 
-theorem flatXmssLayer_c0_le (s : LeanXmss.LayerSignature) (tail : List ℕ) :
-    flatXmssLayer.c0.price s tail + 700 + 600 * tail.length ≤
-      600 * (flatXmssLayer s tail).length := by
+theorem flatXmssSignature_c0_le (σ : LeanXmss.Signature) (tail : List ℕ) :
+    flatXmssSignature.c0.price σ tail + 700 + 600 * tail.length ≤
+      600 * (flatXmssSignature σ tail).length := by
   have hc : 8 ≤ LeanXmss.chainCount ∧ LeanXmss.chainCount < 2 ^ 64 := by decide
-  have hh : LeanXmss.layerHeight = 16 := rfl
-  have b1 := flatBitsFrom_c0_le s.authenticationPath
-    (fun a ↦ flatXmssLayer.c0.lam1.price s a + capture 1)
-    (fun j ↦ by rw [flatXmssLayer.c0.lam1.price_eq]; link_norm; omega) (by omega) tail _ 0 rfl
+  have hh : LeanXmss.logLifetime = 32 := rfl
+  have b1 := flatBitsFrom_c0_le σ.authenticationPath
+    (fun a ↦ flatXmssSignature.c0.lam1.price σ a + capture 1)
+    (fun j ↦ by rw [flatXmssSignature.c0.lam1.price_eq]; link_norm; omega) (by omega) tail _ 0 rfl
     (by omega)
-  have b2 := flatBitsFrom_c0_le s.chainValues
-    (fun a : LeanXmss.ChainIndex ↦ flatXmssLayer.c0.lam0.price s a + capture 1)
-    (fun j ↦ by rw [flatXmssLayer.c0.lam0.price_eq]; link_norm; omega) (by omega)
-    (flatBitsFrom s.authenticationPath 0 tail) _ 0 rfl (by omega)
-  rw [flatXmssLayer.c0.price_eq]
-  simp only [flatXmssLayer, List.length_cons, Nat.sub_zero] at b1 b2 ⊢
+  have b2 := flatBitsFrom_c0_le σ.chainValues
+    (fun a : LeanXmss.ChainIndex ↦ flatXmssSignature.c0.lam0.price σ a + capture 1)
+    (fun j ↦ by rw [flatXmssSignature.c0.lam0.price_eq]; link_norm; omega) (by omega)
+    (flatBitsFrom σ.authenticationPath 0 tail) _ 0 rfl (by omega)
+  rw [flatXmssSignature.c0.price_eq]
+  simp only [flatXmssSignature, List.length_cons, Nat.sub_zero] at b1 b2 ⊢
   dl_omega
-
-theorem flatXmssLayersFrom_c0_le (σ : LeanXmss.Signature) (tail : List ℕ) :
-    ∀ k i, LeanXmss.layerCount - i = k → i ≤ LeanXmss.layerCount →
-      flatXmssLayersFrom.c0.price σ i tail + 600 * tail.length ≤
-        600 * (flatXmssLayersFrom σ i tail).length + 76
-  | 0, i, hk, hi => by
-    have : LeanXmss.layerCount = 2 := rfl
-    rw [flatXmssLayersFrom, flatXmssLayersFrom.c0.price_eq]
-    simp only [show ¬ i < LeanXmss.layerCount by omega, ↓reduceDIte]
-    dl_ops; dl_omega
-  | k + 1, i, hk, hi => by
-    have : LeanXmss.layerCount = 2 := rfl
-    have ih := flatXmssLayersFrom_c0_le σ tail k (i + 1) (by omega) (by omega)
-    have hl := flatXmssLayer_c0_le (σ.layers ⟨i, by omega⟩) (flatXmssLayersFrom σ (i + 1) tail)
-    rw [flatXmssLayersFrom, flatXmssLayersFrom.c0.price_eq]
-    simp only [show i < LeanXmss.layerCount by omega, ↓reduceDIte,
-      show LeanXmss.layerCount - (i + 1) < LeanXmss.layerCount - i by omega, ↓reduceIte]
-    dl_ops; dl_omega
 
 theorem flatXmssRaws_c0_le : ∀ (l : List (LeanXmssClaim × LeanXmss.Signature)) (tail : List ℕ),
     flatXmssRaws.c0.price l tail + 150 * l.length + 600 * tail.length ≤
@@ -356,11 +338,10 @@ theorem flatXmssRaws_c0_le : ∀ (l : List (LeanXmssClaim × LeanXmss.Signature)
     constructor <;> dl_omega
   | x :: l, tail => by
     obtain ⟨h1, h2⟩ := flatXmssRaws_c0_le l tail
-    have h3 := flatXmssLayersFrom_c0_le x.2 (flatXmssRaws l tail) _ 0 rfl (by decide)
+    have h3 := flatXmssSignature_c0_le x.2 (flatXmssRaws l tail)
     have h4 := flatXmssClaim_c0_le x.1 (flatXmssSignature x.2 (flatXmssRaws l tail))
     rw [flatXmssRaws.c0.price_eq]
-    simp only [flatXmssRaws, flatXmssSignature, flatXmssClaim, List.length_cons, Nat.lt_add_one,
-      ↓reduceIte] at h4 ⊢
+    simp only [flatXmssRaws, flatXmssClaim, List.length_cons, Nat.lt_add_one, ↓reduceIte] at h4 ⊢
     constructor <;> dl_omega
 
 theorem flatSphincsLayer_c0_le {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)

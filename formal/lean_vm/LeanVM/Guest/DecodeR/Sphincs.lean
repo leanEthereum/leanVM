@@ -151,7 +151,7 @@ theorem spWords_pp : spWords.getD 1 0 = val% «verify_sig_lean_sphincs» "pp" :=
 
 theorem spWords_layer {l : ℕ} (hl : l < 3) : spWords.getD (2 + 5 * l) 0 = spCtr l ∧
     spWords.getD (3 + 5 * l) 0 = spA0 l ∧ spWords.getD (4 + 5 * l) 0 = spA1 l ∧
-    spWords.getD (5 + 5 * l) 0 = spEnc l ∧ spWords.getD (6 + 5 * l) 0 = spLeaf l := by
+    spWords.getD (5 + 5 * l) 0 = Fast.spEnc l ∧ spWords.getD (6 + 5 * l) 0 = spLeaf l := by
   interval_cases l <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `sp_wots`' chain starts, off the frame map's frame, are `layerA`'s. -/

@@ -95,7 +95,7 @@ def mKids (m : MainIn) (Lin : B1.Main.Layout) : List Kid :=
     ⟨fn_idx% «main_loop1», decide (m.nsd ≠ 0), [one, gen ^ m.nsd, m.a80, gen ^ m.nls], Lin,
         Returns []⟩,
     ⟨fn_idx% «main_loop2», decide (m.nrx ≠ 0), [one, gen ^ m.nrx, gen ^ X, m.a117,
-        m.a77] ++ lxTagWords, Lin,
+        m.a77], Lin,
       Returns []⟩,
     ⟨fn_idx% «main_loop3», decide (m.nrs ≠ 0), [one, gen ^ m.nrs, gen ^ Y, m.a117 * gen ^ X,
         gen ^ m.nrx,

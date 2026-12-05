@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkSigsSearch
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # Compiled prices: a child's statement and claims
@@ -211,18 +213,18 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have := cellPow_le (c := c) (k := 34) (by omega) (by omega)
   have := cellPow_le (c := c + 1) (k := 35) (by omega) (by omega)
   have := cellPow_le (c := 24 * c) (k := 39) (by omega) (by omega)
-  have := (h L).word ((mw T d L 398).limb 0 * addressOfIndex c)
-  have := (h L).word ((mw T d L 398).limb 0 * addressOfIndex (c + 1))
-  have := daDigest_le h L (mw T d L 375) hc
-  have := wordsFromR_le (h L) 24 ((mw T d L 395).limb 0 * addressOfIndex (24 * c)) (by omega)
-  have := deferOfCells_le (wordsFromR d L ((mw T d L 395).limb 0 * addressOfIndex (24 * c)) 24)
-  have ha := gLogR_lt d dl₀ (wordR d L ((mw T d L 398).limb 0 * addressOfIndex c))
-  have hb := gLogR_lt d dl₀ (wordR d L ((mw T d L 398).limb 0 * addressOfIndex (c + 1)))
+  have := (h L).word ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c)
+  have := (h L).word ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1))
+  have := daDigest_le h L (mw T d L (val% «main» "da_digests")) hc
+  have := wordsFromR_le (h L) 24 ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) (by omega)
+  have := deferOfCells_le (wordsFromR d L ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) 24)
+  have ha := gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c))
+  have hb := gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1)))
   rw [kidStmtR.c0.price_eq]
   bound_by [hmw, hgl]
   simp only [kidStmtR, length_xmssSlotsR, length_sphincsSlotsR]
-  generalize gLogR d dl₀ (wordR d L ((mw T d L 398).limb 0 * addressOfIndex c)) = a at *
-  generalize gLogR d dl₀ (wordR d L ((mw T d L 398).limb 0 * addressOfIndex (c + 1))) = b at *
+  generalize gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c)) = a at *
+  generalize gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1))) = b at *
   have hn := countIn_lt hx.marks.size a b
   have := countIn_le hx.marks (a := a) (b := b) (by omega) (by omega)
   have := kidSlotsIn_le hx.marks tx.2 (a := a) (b := b) (by omega) (by omega)
@@ -244,8 +246,8 @@ theorem subArgs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have := cellPow_le (c := 2 * c) (k := 36) (by omega) (by omega)
   have := cellPow_le (c := 2 * c + 1) (k := 36) (by omega) (by omega)
   have := powSqE_le gen 39 (24 * c) (by omega) (by omega)
-  have := (h L).word ((mw T d L 393).limb 0 * addressOfIndex (2 * c))
-  have := (h L).word ((mw T d L 393).limb 0 * addressOfIndex (2 * c + 1))
+  have := (h L).word ((mw T d L (val% «main» "child_pi")).limb 0 * addressOfIndex (2 * c))
+  have := (h L).word ((mw T d L (val% «main» "child_pi")).limb 0 * addressOfIndex (2 * c + 1))
   rw [subArgsR.c0.price_eq]
   bound_by [hmw]
   bound_ops
@@ -263,10 +265,10 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
         (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 54300 + 902500 + 2 * Dl + Vs := by
   have := kidStmt_le h hT L hx hs (pdl₀ := pdl₀) hc
   have := subArgs_le h hT L hc
-  have := mw_le (h L) hT.main (k := 394) (by omega)
+  have := mw_le (h L) hT.main (k := (val% «main» "child_fresh")) (by omega)
   have := cellPow_le (c := 24 * c) (k := 39) (by omega) (by omega)
-  have := wordsFromR_le (h L) 24 ((mw T d L 394).limb 0 * addressOfIndex (24 * c)) (by omega)
-  have := fixedOfCells_le (wordsFromR d L ((mw T d L 394).limb 0 * addressOfIndex (24 * c)) 24)
+  have := wordsFromR_le (h L) 24 ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) (by omega)
+  have := fixedOfCells_le (wordsFromR d L ((mw T d L (val% «main» "child_fresh")).limb 0 * addressOfIndex (24 * c)) 24)
   have := fr_le (h L) 19 (subArgsR T d L c) [] (w := 6) rfl (by omega)
   rw [decKidRC.price_eq]
   bound_ops

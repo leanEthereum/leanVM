@@ -139,10 +139,10 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       two 32 (mD rfl), ← pow_succ, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v387 : σ (.n (val% «main» "own_da")) = m.aDa * gen ^ (2 * m.nc) := by
-    rw [gM 377 375 376 (by norm_num) (by norm_num) (mD rfl),
-      gM 376 6 6 (by norm_num) (by norm_num) (mD rfl), vDa, v6, ← pow_add, two_mul]
-  have v389 : σ (.n (val% «main» "s50#1")) = gen ^ m.nd + gen := by
-    rw [gA 379 7 378 (mD rfl), v7, two 378 (mD rfl)]
+    rw [gM (val% «main» "own_da") (val% «main» "da_digests") (val% «main» "own_da~0") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "own_da~0") 6 6 (by norm_num) (by norm_num) (mD rfl), vDa, v6, ← pow_add, two_mul]
+  have v389 : σ (.n (val% «main» "s48#1")) = gen ^ m.nd + gen := by
+    rw [gA (val% «main» "s48#1") 7 (val% «main» "s48#0") (mD rfl), v7, two (val% «main» "s48#0") (mD rfl)]
   have v415 : σ (.n (val% «main» "child_pi_size")) = gen ^ (2 * m.nc) := by
     rw [gM 35 6 6 (by norm_num) (by norm_num) (mD rfl), v6, ← pow_add, two_mul]
   have v421 : σ (.n (val% «main» "child_fresh_size")) = gen ^ (24 * m.nc) := by
@@ -162,24 +162,24 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
   have v430 : σ (.n (val% «main» "written~1")) = gen ^ (m.nc + 1) := by
-    rw [gM 397 6 396 (by norm_num) (by norm_num) (mD rfl), v6,
-      two 396 (mD rfl), pow_succ]
-  have v432 : σ (.n (val% «main» "s55#0")) = gen ^ (m.nrx + m.nrs) := by
-    rw [gM 399 2 5 (by norm_num) (by norm_num) (mD rfl), v2, v5, pow_add]
-  have v436 : σ (.n (val% «main» "s57#0")) = m.a409 * gen ^ m.nc := by
-    rw [gM 403 398 6 (by norm_num) (by norm_num) (mD rfl), v409, v6]
-  have v445 : σ (.n (val% «main» "s60#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
-    rw [gM 412 409 411 (by norm_num) (by norm_num) (mD rfl),
-      gA 409 405 6 (mD rfl), gA 411 7 410 (mD rfl), vpick, v6, v7,
-      one 410 (mD rfl)]
+    rw [gM (val% «main» "written~1") 6 (val% «main» "written~0") (by norm_num) (by norm_num) (mD rfl), v6,
+      two (val% «main» "written~0") (mD rfl), pow_succ]
+  have v432 : σ (.n (val% «main» "s53#0")) = gen ^ (m.nrx + m.nrs) := by
+    rw [gM (val% «main» "s53#0") 2 5 (by norm_num) (by norm_num) (mD rfl), v2, v5, pow_add]
+  have v436 : σ (.n (val% «main» "s55#0")) = m.a409 * gen ^ m.nc := by
+    rw [gM (val% «main» "s55#0") (val% «main» "written") 6 (by norm_num) (by norm_num) (mD rfl), v409, v6]
+  have v445 : σ (.n (val% «main» "s58#3")) = (gen ^ m.pick + gen ^ m.nc) * (gen ^ m.nd + 1) := by
+    rw [gM (val% «main» "s58#3") (val% «main» "s58#0") (val% «main» "s58#2") (by norm_num) (by norm_num) (mD rfl),
+      gA (val% «main» "s58#0") (val% «main» "da_pick") 6 (mD rfl), gA (val% «main» "s58#2") 7 (val% «main» "s58#1") (mD rfl), vpick, v6, v7,
+      one (val% «main» "s58#1") (mD rfl)]
   have v448 : σ (.n (val% «main» "da")) = m.aDa * gen ^ (2 * m.pick) := by
-    rw [gM 415 375 414 (by norm_num) (by norm_num) (mD rfl),
-      gM 414 405 405 (by norm_num) (by norm_num) (mD rfl), vDa, vpick, ← pow_add,
+    rw [gM (val% «main» "da") (val% «main» "da_digests") (val% «main» "da~0") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "da~0") (val% «main» "da_pick") (val% «main» "da_pick") (by norm_num) (by norm_num) (mD rfl), vDa, vpick, ← pow_add,
       two_mul]
-  have v451 : σ (.n (val% «main» "s63#1")) = gen ^ m.nc + 1 := by
-    rw [gA 418 6 417 (mD rfl), v6, one 417 (mD rfl)]
-  have v480 : σ (.n (val% «main» "s66#0")) = 1 := one 449 (mD rfl)
-  have v484 : σ (.n (val% «main» "s67#0")) = gen := two 451 (mD rfl)
+  have v451 : σ (.n (val% «main» "s61#1")) = gen ^ m.nc + 1 := by
+    rw [gA (val% «main» "s61#1") 6 (val% «main» "s61#0") (mD rfl), v6, one (val% «main» "s61#0") (mD rfl)]
+  have v480 : σ (.n (val% «main» "s64#0")) = 1 := one (val% «main» "s64#0") (mD rfl)
+  have v484 : σ (.n (val% «main» "s65#0")) = gen := two (val% «main» "s65#0") (mD rfl)
   -- the reads
   have rdL : ∀ d p o v, Atom.load (.n d) (.n p) o ∈ mDefAtoms →
       Atom.load (.n d) (.n p) o ∉ mStoresL → LoadHolds rd (σ (.n p)) o v → σ (.n d) = v := by
@@ -187,27 +187,18 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     rcases (hD _ h : Good rd mStores (mOrc m) σ (.load _ _ _)) with h | h
     · exact absurd (by rw [mStores_eq] at h; exact h) hn
     · rw [h, rdAt_of_load hv]
-  have r437 : σ (.n (val% «main» "s57#1")) = gen ^ m.total :=
-    rdL 404 403 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
+  have r437 : σ (.n (val% «main» "s55#1")) = gen ^ m.total :=
+    rdL (val% «main» "s55#1") (val% «main» "s55#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v436]; exact hm.wN)
   have r476 : σ (.n (val% «main» "own_0~2")) = (digestHalves m.dap).1 :=
-    rdL 445 415 0 _ (mD rfl) (by simp [mStoresL]) (by
+    rdL (val% «main» "own_0~2") (val% «main» "da") 0 _ (mD rfl) (by simp [mStoresL]) (by
       rw [v448]; exact hm.dap 0 (by simp [digestCells]))
   have r477 : σ (.n (val% «main» "own_0~3")) = (digestHalves m.dap).2 :=
-    rdL 446 415 1 _ (mD rfl) (by simp [mStoresL]) (by
+    rdL (val% «main» "own_0~3") (val% «main» "da") 1 _ (mD rfl) (by simp [mStoresL]) (by
       rw [v448]; exact hm.dap 1 (by simp [digestCells]))
-  have r481 : σ (.n (val% «main» "s66#1")) = (digestHalves m.sdg).1 :=
-    rdL 450 449 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
-  have r485 : σ (.n (val% «main» "s67#1")) = (digestHalves m.sdg).2 :=
-    rdL 452 451 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
-  -- the carried tags
-  have htags : lxTagsV.map σ = lxTagWords := by
-    apply List.ext_getElem (by simp [lxTagsV, lxTagWords, lxTagVals]; decide)
-    intro j h1 h2
-    have hj : j < 51 := by simpa [lxTagsV] using h1
-    simp only [lxTagsV, List.getElem_map, List.getElem_range, lxTagWords]
-    rw [gC ((val% «main» "lx_tags[0]") + j) _ (List.mem_append_right _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)),
-      List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa [lxTagWords] using h2)]
-    rfl
+  have r481 : σ (.n (val% «main» "s64#1")) = (digestHalves m.sdg).1 :=
+    rdL (val% «main» "s64#1") (val% «main» "s64#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v480]; exact hm.h0)
+  have r485 : σ (.n (val% «main» "s65#1")) = (digestHalves m.sdg).2 :=
+    rdL (val% «main» "s65#1") (val% «main» "s65#0") 0 _ (mD rfl) (by simp [mStoresL]) (by rw [v484]; exact hm.h1)
   -- the side conditions
   have hS : ∀ a ∈ atomsIn mFlat, a ∉ mStores → needsSide a = true →
       a.Holds rd σ ∨ Side rd mStores σ a := by
@@ -282,7 +273,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       rw [e_add_eq_zero_iff]
       rcases hok with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · rw [r437, v42]
-      · rw [v445, gC 413 (word 0 0) (mD rfl), word_zero]
+      · rw [v445, gC (val% «main» "s58#4") (word 0 0) (mD rfl), word_zero]
         rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hb.nd with h | h
         · rw [h, pow_zero, show (1 : E) + 1 = 0 from e_add_eq_zero_iff.mpr rfl, mul_zero]
         · rw [hb.pickD h, show gen ^ m.nc + gen ^ m.nc = 0 from e_add_eq_zero_iff.mpr rfl,
@@ -297,12 +288,12 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     have := hG _ (atom_mem_of_atomsIn' hb')
     rw [← atomEqb_sound he] at this
     exact this
-  have hleafc : ∀ k < 23, σ (.n ((val% «main» "s63.t.s1.u0.s0#0") + k)) = 0 := by
+  have hleafc : ∀ k < 23, σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) = 0 := by
     intro k hk
     obtain ⟨b, hb', he⟩ := List.any_eq_true.mp (List.all_eq_true.mp mLeafC_ok k (List.mem_range.mpr hk))
     have := hG _ (atom_mem_of_atomsIn' hb')
     rw [← atomEqb_sound he] at this
-    rw [show σ (.n (420 + k)) = word 0 0 from this, word_zero]
+    rw [show σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)) = word 0 0 from this, word_zero]
   have hzc : ∀ d, Atom.const (.n d) (word 0 0) ∈ atomsIn mDaZ → σ (.n d) = 0 := by
     intro d h
     have h' := atom_mem_of_atomsIn' h
@@ -332,20 +323,20 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       rw [hO (by decide), hbyte v hv]
       have := hm.bytes v (by simpa using hv)
       simpa [mOrc] using this
-    · show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s55#0")))
+    · show LoadHolds rd (σ (.n (val% «main» "written"))) 0 (σ (.n (val% «main» "s53#0")))
       rw [v409, v432]; exact hm.w0
   have mB1 : ∀ {P : List Stmt}, (∀ s ∈ P, s ∈ mPre ++ mMid ++ mPost) →
       ∀ a ∈ atomsIn P, a.Holds rd σ := fun hP a ha => hB1 a (mem_atomsIn' (hP _ (atom_mem_of_atomsIn' ha)))
   have hDa : m.nd = 1 → ∀ a ∈ atomsIn mDa, a.Holds rd σ := by
     intro h1
     have hl4 := hb.daR h1
-    have hR : ∀ i ∈ [380, 381, 382], σ (.n i) = m.daR.getD (i - 380) 0 := by
+    have hR : ∀ i ∈ [(val% «main» "root_0"), (val% «main» "root_1"), (val% «main» "z")], σ (.n i) = m.daR.getD (i - (val% «main» "root_0")) 0 := by
       intro i hi
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hi
       rcases hi with rfl | rfl | rfl <;> rw [hO (by decide)] <;> simp [mOrc]
-    have hRl : [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), σ (.n (val% «main» "s50.t.s1#1[1]"))] = m.daR ++ [0] := by
-      rw [hR 380 (by simp), hR 381 (by simp), hR 382 (by simp),
-        gC 384 (word 0 0) (mD rfl), word_zero]
+    have hRl : [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), σ (.n (val% «main» "s48.t.s1#1[1]"))] = m.daR ++ [0] := by
+      rw [hR (val% «main» "root_0") (by simp), hR (val% «main» "root_1") (by simp), hR (val% «main» "z") (by simp),
+        gC (val% «main» "s48.t.s1#1[1]") (word 0 0) (mD rfl), word_zero]
       match hd : m.daR, hl4 with
       | [a, b, c], _ => rfl
     refine blk (fun s hs => by clear * - hs; simp only [mFlat, List.mem_append]; tauto)
@@ -356,7 +347,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       have hd := chain_final hsp rfl hA' (pre := []) (n := 0) rfl
         (fun c => (cellsOfState_zero false c).symm)
       have hv : (daSpec.vals σ).take (daSpec.len / 16) =
-          [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), σ (.n (val% «main» "s50.t.s1#1[1]"))] := by
+          [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), σ (.n (val% «main» "s48.t.s1#1[1]"))] := by
         simp [daSpec, pairSpec, ChainSpec.vals, srcVal]
       rw [hv, List.nil_append, hRl, ho0, ho1] at hd
       have hown := hm.own
@@ -364,11 +355,11 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
       have := mem_storesIn sDa ha haS
       simp only [List.mem_cons, List.not_mem_nil, or_false] at this
       rcases this with rfl | rfl
-      · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (σ (.n (val% «main» "s50.t.s1#0")))
+      · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (σ (.n (val% «main» "s48.t.s1#0")))
         have e := congrArg Prod.fst hd
         simp only at e
         rw [v387, e]; exact hown 0 (by simp [digestCells])
-      · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (σ (.n (val% «main» "s50.t.s1#0[1]")))
+      · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (σ (.n (val% «main» "s48.t.s1#0[1]")))
         have e := congrArg Prod.snd hd
         simp only at e
         rw [v387, e]; exact hown 1 (by simp [digestCells])
@@ -379,16 +370,16 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     have hown := hm.own
     simp only [MainIn.ownDa, h1, ↓reduceIte] at hown
     obtain ⟨c0, c1⟩ := mDaZC_ok
-    have z0 := hzc 391 (atomEqb_sound (List.any_eq_true.mp c0).choose_spec.2 ▸
+    have z0 := hzc (val% «main» "s48.e.s0#0") (atomEqb_sound (List.any_eq_true.mp c0).choose_spec.2 ▸
       (List.any_eq_true.mp c0).choose_spec.1)
-    have z1 := hzc 392 (atomEqb_sound (List.any_eq_true.mp c1).choose_spec.2 ▸
+    have z1 := hzc (val% «main» "s48.e.s1#0") (atomEqb_sound (List.any_eq_true.mp c1).choose_spec.2 ▸
       (List.any_eq_true.mp c1).choose_spec.1)
     have := mem_storesIn sDaZ ha haS
     simp only [List.mem_cons, List.not_mem_nil, or_false] at this
     rcases this with rfl | rfl
-    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (σ (.n (val% «main» "s50.e.s0#0")))
+    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 0 (σ (.n (val% «main» "s48.e.s0#0")))
       rw [v387, z0]; exact hown 0 (by simp)
-    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (σ (.n (val% «main» "s50.e.s1#0")))
+    · show LoadHolds rd (σ (.n (val% «main» "own_da"))) 1 (σ (.n (val% «main» "s48.e.s1#0")))
       rw [v387, z1]; exact hown 1 (by simp)
   have hLeaf : m.nc = 0 → ∀ a ∈ atomsIn mLeaf, a.Holds rd σ := by
     intro h0
@@ -397,7 +388,7 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     have := mem_storesIn sLf ha haS
     simp only [List.mem_append, List.mem_map, List.mem_range, List.mem_singleton] at this
     rcases this with ⟨k, hk, rfl⟩ | rfl
-    · show LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) k (σ (.n (420 + k)))
+    · show LoadHolds rd (σ (.n (val% «main» "defer_stmt"))) k (σ (.n ((val% «main» "s61.t.s1.u0.s0#0") + k)))
       rw [hO (by decide), hleafc k hk]
       have := hm.leaf h0 k (by simp; omega)
       rw [List.getElem_append_left (by simp; omega), List.getElem_replicate] at this
@@ -409,9 +400,9 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
   have hAgg : ∀ a ∈ atomsIn mAgg, a.Holds rd σ :=
     blk (fun s hs => by clear * - hs; simp only [mFlat, List.mem_append]; tauto)
       (fun _ a ha haS => by have := mem_storesIn sAg ha haS; simp at this)
-  have v465 : σ (.n (val% «main» "s63.e.s0#1")) = m.et * word 133823759239872512 0 := by
-    rw [gM 444 46 443 (by norm_num) (by norm_num) (mD rfl),
-      gC 443 (word 133823759239872512 0) (mD rfl), hO (by decide)]
+  have v465 : σ (.n (val% «main» "s61.e.s0#1")) = m.et * word 133823759239872512 0 := by
+    rw [gM (val% «main» "s61.e.s0#1") 46 (val% «main» "s61.e.s0#0") (by norm_num) (by norm_num) (mD rfl),
+      gC (val% «main» "s61.e.s0#0") (word 133823759239872512 0) (mD rfl), hO (by decide)]
     simp [mOrc]
   exact ⟨mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
     mB1 (by intro s hs; clear * - hs; simp only [List.mem_append]; tauto),
@@ -420,11 +411,11 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ} (hl : Sig.MemOK rd M) (hM
     gd 54 53 1 _ (mD rfl) (mD rfl) v1, one 55 (mD rfl),
     gd 57 56 4 _ (mD rfl) (mD rfl) v4, one 58 (mD rfl),
     v67,
-    gd 370 369 2 _ (mD rfl) (mD rfl) v2, one 371 (mD rfl),
-    gd 373 372 5 _ (mD rfl) (mD rfl) v5, one 374 (mD rfl),
+    gd (val% «main» "s44#1") (val% «main» "s44#0") 2 _ (mD rfl) (mD rfl) v2, one (val% «main» "s44#2") (mD rfl),
+    gd (val% «main» "s45#1") (val% «main» "s45#0") 5 _ (mD rfl) (mD rfl) v5, one (val% «main» "s45#2") (mD rfl),
     v384, v387, v389, v415, v421, v427, v430, v432,
-    gd 401 400 6 _ (mD rfl) (mD rfl) v6, one 402 (mD rfl),
-    v436, v448, v451, v465, r476, r477, v480, v484, htags⟩
+    gd (val% «main» "s54#1") (val% «main» "s54#0") 6 _ (mD rfl) (mD rfl) v6, one (val% «main» "s54#2") (mD rfl),
+    v436, v448, v451, v465, r476, r477, v480, v484⟩
 
 end
 end LeanVM.Guest.B1.Main

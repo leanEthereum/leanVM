@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Sig.XmssSegWinSpec
 
   What the path windows' completeness of leanXMSS's check in `main_loop2` establishes, as a
-  statement (`LxWindowsC`): proved by `XmssSegPathC`, consumed by the layers' completeness.
+  statement (`LxWindowsC`): proved by `XmssSegPathC`, consumed by the check's completeness.
 -/
 
 module
@@ -10,15 +10,16 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSegPath
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.B1.Sig.SeqComplete
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main_loop2»
 
 /-!
 # The path windows' completeness, stated
 
-`LxWindowsC`: a layer's two windows (`lxWindowT (2·layer)` from base `b0` on the node `cur`, then
-`lxWindowT (2·layer + 1)` on its output) are numbered below their end, which is past `b0`, and
-complete when the leaf index `L`'s shifts and windows are loaded, the powers set and the padding
-run and `P` in place: the root is canonical and, on any valuation agreeing below the end, the
-siblings the arms of `L`'s windows hint are `sibs` (`lxSibOf`).
+`LxWindowsC`: the path's four windows (`lxWindowsT 4 0` from base `b0` on the node `cur`) are
+numbered below their end, which is past `b0`, and complete when the leaf index `L`'s shifts and
+windows are loaded, the powers set and the padding run and `P` in place: on any valuation agreeing
+below the end, the siblings the arms of `L`'s windows hint are `sibs` (`lxSibOf`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -33,26 +34,16 @@ noncomputable def lxSibOf (σ : Val) (w k b0 r : Nat) : E := lxSibF σ w (lxArmB
 
 /-- **What the path windows' completeness establishes.** -/
 def LxWindowsC : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (layer : Nat), layer < 2 → ∀ (cur : V) (b0 L : Nat), MemOK rd 256 →
-    L < 2 ^ 32 → NBv b0 cur → 103 ≤ b0 →
-    b0 ≤ (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-        (lxWindowT (2 * layer) cur b0).2.1).2.1 ∧
-    NumBelow (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-        (lxWindowT (2 * layer) cur b0).2.1).2.1
-      (Stmt.valsList ((lxWindowT (2 * layer) cur b0).1 ++ (lxWindowT (2 * layer + 1)
-        (.n (lxWindowT (2 * layer) cur b0).2.2) (lxWindowT (2 * layer) cur b0).2.1).1)) ∧
+  ∀ (C : CallRel) (rd : Reader) (cur : V) (b0 L : Nat), MemOK rd 256 → L < 2 ^ 32 → NBv b0 cur →
+    (val% «main_loop2» "digest[0]") ≤ b0 →
+    b0 ≤ (lxWindowsT 4 0 cur b0).2.1 ∧
+    NumBelow (lxWindowsT 4 0 cur b0).2.1 (Stmt.valsList (lxWindowsT 4 0 cur b0).1) ∧
     ∀ σ : Val, PadOK σ sLxPad → (∀ v < 4, σ (sHis v) = eOfNat (L >>> (8 * v))) →
     (∀ w < 4, σ (sWin w) = ofK (addressOfIndex (lxWin L w))) → (∀ s < 13, σ (sPower s) = gen ^ s) →
     ∀ sibs : Nat → E,
-    Completes C rd b0 (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-        (lxWindowT (2 * layer) cur b0).2.1).2.1
-      ((lxWindowT (2 * layer) cur b0).1 ++ (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-        (lxWindowT (2 * layer) cur b0).2.1).1) σ
-      (fun σ' => ∀ σ'', AgreeBelow (lxWindowT (2 * layer + 1) (.n (lxWindowT (2 * layer) cur b0).2.2)
-            (lxWindowT (2 * layer) cur b0).2.1).2.1 σ' σ'' →
-          (∀ r < 8, lxSibOf σ'' (2 * layer) (lxWin L (2 * layer)) b0 r = sibs r) ∧
-          ∀ r < 8, lxSibOf σ'' (2 * layer + 1) (lxWin L (2 * layer + 1)) (lxWindowT (2 * layer) cur b0).2.1 r =
-            sibs (8 + r))
+    Completes C rd b0 (lxWindowsT 4 0 cur b0).2.1 (lxWindowsT 4 0 cur b0).1 σ
+      (fun σ' => ∀ σ'', AgreeBelow (lxWindowsT 4 0 cur b0).2.1 σ' σ'' → ∀ w < 4, ∀ r < 8,
+        lxSibOf σ'' w (lxWin L w) (lxWinIn w 0 cur b0).1 r = sibs (8 * w + r))
 
 end
 end LeanVM.Guest.B1.Sig

@@ -37,10 +37,11 @@ def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
   littleEndianBytes 16 parameter ++ addressBytes (keygenDomainFields domain) ++ littleEndianBytes
       32 seed
 
-/-- `P || A_rnd(l, e) || S || M` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
-def randomizerHashInput (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) (message : HashInput) : HashInput :=
-  thInput parameter (tweakFields 7 0 (layerHi lay 0) key) (littleEndianBytes 32 seed ++ message)
+/-- `P || A_rnd(e) || S || M` (`TWEAK_RANDOMIZER = 7`): the randomizer base of a message. -/
+def randomizerHashInput (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed)
+    (message : Message) : HashInput :=
+  thInput parameter (tweakFields 7 0 0 key)
+    (littleEndianBytes 32 seed ++ littleEndianBytes 32 message)
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
@@ -54,10 +55,10 @@ abbrev deriveKey (parameter : PublicParameter) (domain : KeygenDomain) (seed : M
   Verification.thWithHash parameter (keygenDomainFields domain) (littleEndianBytes 32 seed)
 
 /-- `R0`, the randomizer base of a message, first 16 bytes. -/
-abbrev deriveRandomizer (parameter : PublicParameter) (lay : Layer) (key : KeyIndex)
-    (seed : MasterSeed) (message : HashInput) : m Randomizer :=
-  Verification.thWithHash parameter (tweakFields 7 0 (layerHi lay 0) key) (littleEndianBytes 32 seed
-      ++ message)
+abbrev deriveRandomizer (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed)
+    (message : Message) : m Randomizer :=
+  Verification.thWithHash parameter (tweakFields 7 0 0 key)
+    (littleEndianBytes 32 seed ++ littleEndianBytes 32 message)
 
 theorem thInput_hashDomainFields (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :

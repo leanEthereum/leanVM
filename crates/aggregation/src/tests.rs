@@ -2,7 +2,7 @@ use super::cells::{count, pack_16_bytes};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
-use super::hints::{FORGE, Forgery, Hints};
+use super::hints::{FORGE, Forgery, Hints, LX_DIGIT_GROUP, LX_WINDOW, digit_hints};
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{CLAIM_GROUP, claim_list_digest, list_split};
@@ -142,32 +142,27 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (2, "1e2ebbeb81707552d1105b08c67fb663d162bfb4b416a03b39f8f93b375dc5dc"),
+        (3, "d64fd6545844bf1e006dac9b3d09593712efa960823444e1323cf9b99ab4df77"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
 
 /// The guest builds a leanXMSS address as its type's cell plus `lo`,
-/// `hi · 2^32` and `step · 2^61` in the low lane, and the top layer's flag, which
-/// must be the native address's bytes.
+/// `hi · 2^32` and `step · 2^61` in the low lane, which must be the native
+/// address's bytes.
 #[test]
 fn guest_addresses_are_the_native_ones() {
     let cell = |tw| pack_16_bytes(&lean_xmss::internals::address(&tw));
-    let top = cell(lean_xmss::internals::tweak(0, lean_xmss::internals::TOP, 0));
     for tag in [
         lean_xmss::internals::TWEAK_CHAIN,
         lean_xmss::internals::TWEAK_LEAF,
         lean_xmss::internals::TWEAK_NODE,
         lean_xmss::internals::TWEAK_MSG,
     ] {
-        for layer in 0..2 {
-            for (hi, lo, step) in [(0u32, 0u32, 0usize), (5, 0x1234_5678, 2), (16, u32::MAX, 0)] {
-                let tw = lean_xmss::internals::tweak(tag, lean_xmss::internals::layer_hi(layer, hi), lo).step(step);
-                let fields = F128::new(u64::from(lo) | u64::from(hi) << 32 | (step as u64) << 61, 0);
-                let guest =
-                    cell(lean_xmss::internals::tweak(tag, 0, 0)) + fields + if layer == 1 { top } else { F128::ZERO };
-                assert_eq!(guest, cell(tw));
-            }
+        for (hi, lo, step) in [(0u32, 0u32, 0usize), (5, 0x1234_5678, 2), (32, u32::MAX, 0)] {
+            let tw = lean_xmss::internals::tweak(tag, hi, lo).step(step);
+            let fields = F128::new(u64::from(lo) | u64::from(hi) << 32 | (step as u64) << 61, 0);
+            assert_eq!(cell(lean_xmss::internals::tweak(tag, 0, 0)) + fields, cell(tw));
         }
     }
 }
@@ -225,6 +220,164 @@ fn forged_lean_xmss_hints_are_rejected() {
     for forgery in forgeries {
         assert_forgery_rejected(forgery, &[], signers.clone(), vec![], &[]);
     }
+}
+
+/// A leanXMSS key of one leaf whose chain starts the test holds: the one-time key at leaf index `e`, under a path of
+/// made-up siblings that the root folds as leaf index `folded`.
+struct CraftedKey {
+    e: u32,
+    starts: [lean_xmss::internals::Digest; lean_xmss::internals::V],
+    path: [lean_xmss::internals::Digest; lean_xmss::LOG_LIFETIME],
+    pk: LeanXmssPublicKey,
+}
+
+impl CraftedKey {
+    const PP: lean_xmss::internals::PublicParam = [0x51; 16];
+
+    fn new(e: u32, folded: u32) -> Self {
+        use lean_xmss::internals::*;
+        let starts: [Digest; V] = std::array::from_fn(|i| [i as u8 + 1; N]);
+        let ends: [Digest; V] = std::array::from_fn(|i| chain(&Self::PP, e, i, 0, CHAIN_LEN - 1, starts[i]));
+        let leaf = th(&Self::PP, &tweak(TWEAK_LEAF, 0, e), ends.as_flattened());
+        let path: [Digest; lean_xmss::LOG_LIFETIME] = std::array::from_fn(|level| [level as u8 + 0x80; N]);
+        let node = |level: usize, j: usize, children: &[Digest; 2]| {
+            th(
+                &Self::PP,
+                &tweak(TWEAK_NODE, level as u32, j as u32),
+                children.as_flattened(),
+            )
+        };
+        let root = keccak256::path_fold(leaf, folded as usize, &path, |_| {}, node);
+        let pk = LeanXmssPublicKey::from_bytes([root, Self::PP].as_flattened().try_into().unwrap());
+        Self { e, starts, path, pk }
+    }
+
+    /// The first randomizer, counting up from zero, under which the digits of the key's digest of [`message`] sum
+    /// to `sum`, and those digits.
+    fn randomizer(&self, sum: usize) -> ([u8; 16], [u8; lean_xmss::internals::V]) {
+        use lean_xmss::internals::*;
+        let trials = (0u128..).map(|c| c.to_le_bytes());
+        let mut trials = trials.map(|r| (r, digits(&message_digest(&Self::PP, self.e, &r, &message()))));
+        trials
+            .find(|(_, x)| x.iter().map(|&d| usize::from(d)).sum::<usize>() == sum)
+            .unwrap()
+    }
+
+    /// The signature at the key's leaf index with `randomizer`, each chain opened at its digit of `x`.
+    fn signature(&self, randomizer: &[u8; 16], x: &[u8; lean_xmss::internals::V]) -> LeanXmssSignature {
+        use lean_xmss::internals::*;
+        let values: [Digest; V] =
+            std::array::from_fn(|i| chain(&Self::PP, self.e, i, 0, x[i] as usize, self.starts[i]));
+        let parts = [
+            &self.e.to_le_bytes()[..],
+            randomizer,
+            values.as_flattened(),
+            self.path.as_flattened(),
+        ];
+        LeanXmssSignature::from_bytes(parts.concat().as_slice().try_into().unwrap())
+    }
+}
+
+/// Hands the guest the randomizer and the chain values of `opening`, with the digits `x`.
+fn forge_opening(opening: &LeanXmssSignature, x: [u8; lean_xmss::internals::V]) -> Forgery {
+    use lean_xmss::internals::{sig_chain_values, sig_randomizer};
+    let (randomizer, values) = (*sig_randomizer(opening), *sig_chain_values(opening));
+    Box::new(move |hints: &mut Hints| {
+        hints.entry_mut("randomizer", 0)[0] = pack_16_bytes(&randomizer);
+        *hints.entry_mut("lx_digits", 0) = digit_hints(&x, LX_DIGIT_GROUP).flatten().collect();
+        for (i, value) in values.iter().enumerate() {
+            hints.entry_mut("chain_starts", i)[0] = pack_16_bytes(value);
+        }
+    })
+}
+
+/// Hands the guest's path the leaf index `e`: every hint of the index but the one its addresses read.
+fn forge_path_index(e: u32) -> Forgery {
+    Box::new(move |hints: &mut Hints| {
+        let windows = || {
+            (0..lean_xmss::LOG_LIFETIME)
+                .step_by(LX_WINDOW)
+                .map(|s| (e >> s) as usize)
+        };
+        for (shifted, hint) in windows().zip(hints.entry_mut("lx_index", 0)).skip(1) {
+            *hint = F128::new(shifted as u64, 0);
+        }
+        *hints.entry_mut("lx_windows", 0) = windows().map(|shifted| count(shifted % (1 << LX_WINDOW))).collect();
+    })
+}
+
+/// Each of the guest's leanXMSS checks alone rejects a signature that the native verifier rejects, on keys whose
+/// chain starts the test holds:
+/// - the target sum: an opening consistent but for its digit sum, one less or one more;
+/// - the digits: digits other than the digest's, of the target sum, with the chain values they open;
+/// - the index: a one-time key at one leaf index under a path folded as another's, the path's index hinted;
+/// - the root: the same key, with honest hints.
+///
+/// The honest signature aggregates with its hints written by the same forging helpers.
+#[test]
+fn forged_lean_xmss_signatures_are_rejected() {
+    use lean_xmss::internals::TARGET_SUM;
+    let message = message();
+    let (e, other) = (0xB2D0_5EFF, 0x4D2F_A100);
+    let (key, split) = (CraftedKey::new(e, e), CraftedKey::new(e, other));
+    let (randomizer, x) = key.randomizer(TARGET_SUM);
+    let signed = key.signature(&randomizer, &x);
+    assert!(lean_xmss::verify(&key.pk, &message, &signed));
+    let (opening, index) = (forge_opening(&signed, x), forge_path_index(e));
+    let honest: Forgery = Box::new(|hints| {
+        opening(hints);
+        index(hints)
+    });
+    FORGE.with(|forge| *forge.borrow_mut() = Some(honest));
+    prove(&[], &[(key.pk, message, signed.clone())], &[]);
+
+    let mut cases: Vec<(String, &CraftedKey, &LeanXmssSignature, LeanXmssSignature, Forgery)> = Vec::new();
+    for sum in [TARGET_SUM - 1, TARGET_SUM + 1] {
+        let (randomizer, x) = key.randomizer(sum);
+        let forged = key.signature(&randomizer, &x);
+        let forgery = forge_opening(&forged, x);
+        cases.push((format!("digit sum {sum}"), &key, &signed, forged, forgery));
+    }
+    let mut moved = x;
+    moved[x.iter().position(|&digit| digit < 3).unwrap()] += 1;
+    moved[x.iter().rposition(|&digit| digit > 0).unwrap()] -= 1;
+    assert_ne!(moved, x);
+    let forged = key.signature(&randomizer, &moved);
+    let forgery = forge_opening(&forged, moved);
+    cases.push(("digits not the digest's".into(), &key, &signed, forged, forgery));
+    let at_key = split.signature(&randomizer, &x);
+    let (forgery, none): (_, Forgery) = (forge_path_index(other), Box::new(|_| {}));
+    cases.push(("index not the path's".into(), &split, &at_key, at_key.clone(), forgery));
+    cases.push(("root not the path's".into(), &split, &at_key, at_key.clone(), none));
+    for (what, key, signed, forged, forgery) in cases {
+        assert!(!lean_xmss::verify(&key.pk, &message, &forged), "{what}: natively");
+        FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+        let node = aggregate(
+            &[],
+            vec![(key.pk, message, signed.clone())],
+            vec![],
+            None,
+            OutputClaims::All,
+        );
+        assert!(
+            node.err() == Some(AggregateError::ProvingFailed),
+            "{what}: in the guest"
+        );
+    }
+}
+
+/// Signatures at the first and the last leaf index, and on both sides of the top path window's first boundary,
+/// aggregate.
+#[test]
+fn aggregate_boundary_leaf_indices() {
+    let message = message();
+    let signer = |(k, e): (usize, u32)| {
+        let sk = lean_xmss::LeanXmssExpandedSecretKey::pruned(&[k as u8; lean_xmss::SECRET_KEY_LEN], e..=e).unwrap();
+        (sk.public_key(), message, lean_xmss::sign(&sk, &message, e))
+    };
+    let indices = [0, 0x00FF_FFFF, 0x0100_0000, u32::MAX];
+    let signers: Vec<LeanXmssSigner> = indices.into_iter().enumerate().map(signer).collect();
+    assert_eq!(prove(&[], &signers, &[]).0.lean_xmss.len(), indices.len());
 }
 
 /// The guest reads each child's root off its statement and publishes the one the
@@ -872,15 +1025,13 @@ fn malformed_raw_signatures_are_errors() {
         .map(|byte| [byte; lean_xmss::internals::RANDOMIZER_LEN])
         .find(|r| {
             let digest =
-                lean_xmss::internals::message_digest(lean_xmss::internals::pk_public_param(&pk), 0, 0, r, &message);
+                lean_xmss::internals::message_digest(lean_xmss::internals::pk_public_param(&pk), 0, r, &message);
             lean_xmss::internals::codeword(&digest).is_none()
         })
         .expect("some randomizer fails the codeword");
-    // Leaf index 0, then both layers: the randomizer, zero chain values, a zero path.
+    // Leaf index 0, then the randomizer, zero chain values, a zero path.
     let mut bytes = [0; lean_xmss::SIG_SIZE];
-    let layer_size = (lean_xmss::SIG_SIZE - 4) / 2;
     bytes[4..4 + lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
-    bytes[4 + layer_size..][..lean_xmss::internals::RANDOMIZER_LEN].copy_from_slice(&randomizer);
     let xmss = vec![(pk, message, LeanXmssSignature::from_bytes(&bytes))];
 
     let (public_key, signed, signature) = get_lean_sphincs_signers::<StableProver>(1).pop().expect("one signer");

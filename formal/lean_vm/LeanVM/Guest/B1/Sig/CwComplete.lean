@@ -158,7 +158,8 @@ theorem groupD_complete {W : WotsT} {B : Nat} {good : Val → Prop} (hW : StepSh
     hc _ _ (fun j hj => he'.agree j (by omega)) hg4⟩, hh'⟩
   obtain ⟨j, ej, hj, -⟩ := grpPos_spec W first n fold prodIn encIn b k t hk ht
   rw [hp'.1, ej, fwd_hint_keep _ σ4 hp'.2
-    (armStart_mem W (slotsT W fold b) first n fold prodIn encIn (prodT W fold n b) (encT W fold n b) k
+    (armStart_mem W (slotsT W first fold b) first n fold prodIn encIn (prodT W first fold n b)
+      (encT W first fold n b) k
       (armB W first n fold prodIn encIn b k) ht) (.n j) (by rw [← ej]; exact List.mem_singleton_self _),
     he4'.apply (Or.inr (by omega))]
 

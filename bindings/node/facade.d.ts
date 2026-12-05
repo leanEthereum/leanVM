@@ -29,24 +29,42 @@ export declare function setLowMemory(on: boolean): void
  */
 export declare class XmssSecretKey {
   private constructor()
+  /**
+   * Builds the specification's key, as `fromSeed` and `fromBytes` do. It hashes all `2^32` one-time
+   * keys, about `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+   * `fromCacheBytes`.
+   */
   static generate(): Promise<XmssSecretKey>
   static fromSeed(seed: Buffer): Promise<XmssSecretKey>
+  /**
+   * Builds a key over the leaf indices `first` to `last` only, both included, for testnets and
+   * custom setups: its public key is not the specification's, so keep the range with the seed.
+   * Rejects if `first > last`.
+   */
+  static fromSeedPruned(seed: Buffer, first: number, last: number): Promise<XmssSecretKey>
+  /**
+   * Builds the specification's key from its 32-byte seed, which is all `toBytes()` holds: a pruned
+   * key is restored by `fromSeedPruned` with its range, or from its cache.
+   */
   static fromBytes(data: Buffer): Promise<XmssSecretKey>
   /**
-   * Loads a key from its 32-byte seed, its 32-byte public key and the bytes of `cacheToBytes()`,
+   * Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of `cacheToBytes()`,
    * building no tree. The cache is checked against the public key; any other bytes reject.
    */
   static fromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
-  /** The trees the key holds, without any secret. */
+  /**
+   * The key's cache, without any secret: its range, then the lowest level of its tree it stores
+   * (64 MiB for the specification's key).
+   */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
-  /** Builds the bottom tree `leafIndex` falls in ahead of signing there. */
-  prepare(leafIndex: number): Promise<void>
-  /** Sets how many recently used bottom trees the key caches, 8 by default. */
-  setBottomTreeCacheSize(size: number): void
-  /** Resolves to a 2404-byte signature. */
+  /** The first leaf index the key signs at: 0 unless pruned. */
+  get firstLeafIndex(): number
+  /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
+  get lastLeafIndex(): number
+  /** Resolves to a 1556-byte signature. Rejects if `leafIndex` is outside the key's range. */
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 

@@ -1,5 +1,5 @@
-//! The EthLib test vectors' format, shared by leanXMSS's and leanSPHINCS's tests: each case is a
-//! `data.yaml` under `tests/<crate>/ethlib/<handler>/<case>/`.
+//! The EthLib test vectors' format: each case is a `data.yaml` under
+//! `tests/<crate>/ethlib/<handler>/<case>/`.
 
 use std::collections::BTreeMap;
 use std::fs;

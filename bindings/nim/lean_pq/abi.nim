@@ -96,6 +96,9 @@ proc lpqXmssSecretKeyGenerate*(output: ptr ptr LpqXmssSecretKey): int32 {.
 proc lpqXmssSecretKeyFromBytes*(
   data: ptr byte, len: csize_t, output: ptr ptr LpqXmssSecretKey): int32 {.
   importc: "lpq_xmss_secret_key_from_bytes", header: lpqHeader.}
+proc lpqXmssSecretKeyFromSeedPruned*(
+  seed: ptr byte, seedLen: csize_t, first, last: uint32, output: ptr ptr LpqXmssSecretKey): int32 {.
+  importc: "lpq_xmss_secret_key_from_seed_pruned", header: lpqHeader.}
 proc lpqXmssSecretKeyToBytes*(key: ptr LpqXmssSecretKey, output: ptr LpqBuffer): int32 {.
   importc: "lpq_xmss_secret_key_to_bytes", header: lpqHeader.}
 proc lpqXmssSecretKeyCacheToBytes*(key: ptr LpqXmssSecretKey, output: ptr LpqBuffer): int32 {.
@@ -106,10 +109,8 @@ proc lpqXmssSecretKeyFromCacheBytes*(
   importc: "lpq_xmss_secret_key_from_cache_bytes", header: lpqHeader.}
 proc lpqXmssSecretKeyPublicKey*(key: ptr LpqXmssSecretKey, output: ptr LpqBuffer): int32 {.
   importc: "lpq_xmss_secret_key_public_key", header: lpqHeader.}
-proc lpqXmssSecretKeyPrepare*(key: ptr LpqXmssSecretKey, leafIndex: uint32): int32 {.
-  importc: "lpq_xmss_secret_key_prepare", header: lpqHeader.}
-proc lpqXmssSecretKeySetBottomTreeCacheSize*(key: ptr LpqXmssSecretKey, size: csize_t): int32 {.
-  importc: "lpq_xmss_secret_key_set_bottom_tree_cache_size", header: lpqHeader.}
+proc lpqXmssSecretKeyLeafIndices*(key: ptr LpqXmssSecretKey, first, last: ptr uint32): int32 {.
+  importc: "lpq_xmss_secret_key_leaf_indices", header: lpqHeader.}
 proc lpqXmssSecretKeySign*(
   key: ptr LpqXmssSecretKey, message: ptr byte, messageLen: csize_t, leafIndex: uint32,
   output: ptr LpqBuffer): int32 {.

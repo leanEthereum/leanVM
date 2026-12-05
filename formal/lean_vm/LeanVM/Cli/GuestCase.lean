@@ -101,11 +101,8 @@ def fn128 {n : Nat} (xs : List (BitVec 128)) : Fin n → BitVec 128 := fun i => 
 
 def xmssSigR : R LeanXmss.Signature := do
   let index ← nat
-  let layer : R LeanXmss.LayerSignature := do
-    return ⟨← d128, fn128 (← many d128), fn128 (← many d128)⟩
-  let bottom ← layer
-  let top ← layer
-  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, fun l => if l.val = 0 then bottom else top⟩
+  return ⟨⟨index % 2 ^ 32, Nat.mod_lt _ (by decide)⟩, ← d128, fn128 (← many d128),
+    fn128 (← many d128)⟩
 
 def sphincsSigR : R Sphincs.Signature := do
   let randomizer ← d128

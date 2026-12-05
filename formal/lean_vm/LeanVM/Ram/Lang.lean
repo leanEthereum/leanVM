@@ -328,12 +328,9 @@ instance : MachineEncoding HashSig.PublicKey :=
 instance : MachineEncoding Sphincs.PublicKey :=
   ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
 
-instance : MachineEncoding LeanXmss.LayerSignature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
-
 instance : MachineEncoding LeanXmss.Signature :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.layers]⟩
+  ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.randomizer,
+    encodeValue σ.chainValues, encodeValue σ.authenticationPath]⟩
 
 instance : MachineEncoding Sphincs.ForsTreeOpening :=
   ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩

@@ -40,7 +40,7 @@ def spStates : List (V × V × Nat) :=
 /-- `spState`'s step from each recorded group gives the next. -/
 private theorem spStates_step : ∀ p < 21,
     (let st := spStates.getD p default
-     ((.n (spProd (p == 0) 3 st.2.2), .n (spEnc (p == 0) 3 st.2.2),
+     ((.n (spProd (3 * p) (p == 0) 3 st.2.2), .n (spEnc (3 * p) (p == 0) 3 st.2.2),
        (spGroupT (3 * p) 3 (p == 0) st.1 st.2.1 st.2.2).2) : V × V × Nat)) =
       spStates.getD (p + 1) default := by
   intro p hp

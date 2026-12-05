@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsCongr
 public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B1.Sig.XmssLayer
+public import LeanVM.Guest.B1.Sig.XmssAddr
 
 /-!
 # A 64-byte `keccak`, in single-assignment form

@@ -19,7 +19,8 @@ const lpq = require('@kevaundray/lean-pq')
 
 const message = Buffer.alloc(32, 0x42)
 
-const xmssKey = await lpq.XmssSecretKey.fromSeed(Buffer.alloc(32, 1)) // or XmssSecretKey.generate()
+// A testnet key: XmssSecretKey.fromSeed(seed) and XmssSecretKey.generate() are the specification's.
+const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(Buffer.alloc(32, 1), 0, 1023)
 const xmssSig = await xmssKey.sign(message, 7) // at leaf index 7
 lpq.xmssVerify(xmssKey.publicKey, message, xmssSig) // throws if invalid
 
@@ -28,13 +29,15 @@ const sphincsSig = await sphincsKey.sign(message)
 lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSig)
 ```
 
-- Public keys and messages are 32-byte `Buffer`s; signatures are 2404 (leanXMSS) or 7740 (leanSPHINCS) bytes.
-- Creating a key, `prepare`, `sign`, `setup`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify` and `sphincsVerify` are synchronous.
+- Public keys and messages are 32-byte `Buffer`s; signatures are 1556 (leanXMSS) or 7740 (leanSPHINCS) bytes.
+- Creating a key, `sign`, `setup`, `aggregate` and `Aggregate.fromBytes` return Promises and run off the event loop; `xmssVerify` and `sphincsVerify` are synchronous.
 - If the operating system cannot supply randomness, `XmssSecretKey.generate()` and `SphincsSecretKey.generate()` reject their Promises.
-- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature. `prepare(leafIndex)` builds a leaf's signing state ahead of time, and `setBottomTreeCacheSize(size)` sets how many recently used bottom trees the key keeps, 8 by default.
+- leanXMSS is stateful: a key has `2^32` leaf indices, and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
+- Building a leanXMSS key (`generate`, `fromSeed`, `fromBytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
+- `XmssSecretKey.fromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range reject.
 - leanSPHINCS is stateless and deterministic; a key signs at most `2^30` messages.
-- `toBytes()` is the key's 32-byte seed, which is secret; `fromBytes` restores the key.
-- `cacheToBytes()` returns the key's trees, which are not secret; `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key from them instead of rebuilding them, checking them against the public key.
+- `toBytes()` is the key's 32-byte seed, which is secret, so `fromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `fromSeedPruned` and its range, or from its cache.
+- `cacheToBytes()` returns a leanXMSS key's cache, which is not secret: its range and the lowest level of its tree the key stores (64 MiB for the specification's key). `XmssSecretKey.fromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
 
 ## VRF
 

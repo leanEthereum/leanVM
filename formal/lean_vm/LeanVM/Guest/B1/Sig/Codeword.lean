@@ -49,6 +49,13 @@ theorem logG_eq {x : E} {k bound : Nat} (hk : k < bound) (hb : bound ≤ 2 ^ 64 
   have hk' := List.mem_range.mp hmem
   exact (gpow_injOn (Set.mem_Iio.mpr (by omega)) (Set.mem_Iio.mpr (by omega)) (ofK_injective hp)).symm
 
+theorem logG_lt (x : E) {bound : Nat} (hb : 0 < bound) : logG x bound < bound := by
+  unfold logG
+  generalize hf : List.find? _ (List.range bound) = o
+  cases o with
+  | none => simpa using hb
+  | some k => simpa using List.mem_range.mp (List.mem_of_find?_eq_some hf)
+
 /-! ## The groups of a codeword -/
 
 /-! ## The codeword -/

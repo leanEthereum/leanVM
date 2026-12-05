@@ -50,18 +50,15 @@ theorem cleanGame_le_ref (adversary : LeanXmss.Security.Adversary) :
     Pr{let x ← cleanGame adversary}[x = true] ≤ Pr{let x ← refGame adversary}[x = true] := by
   unfold cleanGame refGame drawDerivations modelAdversary
   simp only [bind_assoc, pure_bind, honestRun, modelSecretKey, modelPublicKey, Derivations.parameter,
-    Derivations.topBase, secret_eq, topSecret_eq]
-  refine prob_bind_mono fun param _ => prob_bind_mono fun bottom _ =>
-    prob_bind_mono fun top _ => ?_
+    secret_eq]
+  refine prob_bind_mono fun param _ => prob_bind_mono fun ots _ => ?_
   conv_rhs => rw [(evalDist_drop_randomizers _).prEvent_eq (· = true)]
   conv_lhs => rw [(OracleComp.EvalDistEq.bind_bind_swap _ _ _).prEvent_eq (· = true)]
-  refine prob_bind_mono fun topRnd _ => ?_
-  rw [(OracleComp.EvalDistEq.bind_bind_swap _ _ _).prEvent_eq (· = true)]
   refine prob_bind_mono fun p _ => ?_
   calc _ ≤ Pr{let x ← (sampleRandomizerOutputs >>= fun rnd => (simulateQ romImpl (Seeded.gameRest
-        (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1.1, truncateHash param⟩
-          (Concrete.precomputedSecretKey (truncateHash param) (pairEquiv LeafIndex bottom)
-            (pairEquiv TopIndex top) p.1.1.2 (hashCacheOfLog p.1.2)))).run' p.2)}[x = true] :=
+        (tableScheme rnd) (memoAdversary (toModelAdversary adversary)) ⟨p.1.1, truncateHash param⟩
+          (Concrete.precomputedSecretKey (truncateHash param) (pairEquiv LeafIndex ots)
+            (hashCacheOfLog p.1.2)))).run' p.2)}[x = true] :=
         prob_bind_mono fun rnd _ => prob_table_le_memo _ _ _ _ _
     _ = _ := (evalDist_table_memo _ _ _ _).prEvent_eq (· = true)
 
@@ -89,8 +86,8 @@ section
 /-!
 # The real game's hash calls
 
-Static bounds on the real scheme's hash calls: key generation makes `K`, a signature at most
-`realSignCalls` (its `2^32` randomizer trials and the trees it rebuilds), and verification
+Static bounds on the real scheme's hash calls: key generation makes `keygenQueries`, a signature at
+most `realSignCalls` (its `2^32` randomizer trials and the path it rebuilds), and verification
 `realVerifyCalls`. With the adversary's own calls and requests bounded, so is the whole game.
 -/
 
@@ -102,8 +99,8 @@ set_option backward.isDefEq.respectTransparency false
 
 local notation "RH" => OracleComp LeanXmss.HashSpec
 
-/- A tree node at the literal height `16` unfolds to `2^16` leaves under `whnf`. -/
-attribute [local irreducible] LeanXmss.layerHeight
+/- A tree node at the literal height `32` unfolds to `2^32` leaves under `whnf`. -/
+attribute [local irreducible] LeanXmss.logLifetime
 
 theorem QueryCount.total {ι : Type} {spec : OracleSpec ι} {α : Type} {c : OracleComp spec α} {n : Nat}
     (h : QueryCount c n) : IsTotalQueryBound c n := by
@@ -131,98 +128,75 @@ theorem total_thWithHash (parameter : PublicParameter) (fields : LeanXmss.TweakF
     fun _ => QueryCount.pure _
   exact h.total
 
-theorem total_realChainWalk (parameter : PublicParameter) (lay : LeanXmss.Layer)
-    (key : LeanXmss.KeyIndex) (chain : ChainIndex) (start steps : Nat)
+theorem total_realChainWalk (parameter : PublicParameter)
+    (key : LeanXmss.LeafIndex) (chain : ChainIndex) (start steps : Nat)
     (hsteps : start + steps ≤ chainLength - 1) (value : Digest) :
-    IsTotalQueryBound (LeanXmss.Verification.chainWalkWithHash parameter lay key chain start steps value :
+    IsTotalQueryBound (LeanXmss.Verification.chainWalkWithHash parameter key chain start steps value :
       RH HashSig.Digest) 3 :=
-  (queryCount_realChainWalk parameter lay key chain start steps hsteps value).total.mono (by
+  (queryCount_realChainWalk parameter key chain start steps hsteps value).total.mono (by
     simp only [chainLength, winternitzBits] at hsteps; omega)
 
 theorem total_chains {f : LeanXmss.ChainIndex → RH HashSig.Digest} (h : ∀ chain, IsTotalQueryBound (f chain) 3) :
-    IsTotalQueryBound (HashSig.OverPermutation.sequenceFin f) 174 := by
+    IsTotalQueryBound (HashSig.OverPermutation.sequenceFin f) 192 := by
   rw [sequenceFin_eq]
   exact total_sequenceFin 3 f h
 
 /-- The hash calls of a real one-time signature: the trials, then the secrets and chains. -/
-theorem total_otsSignFrom (parameter : PublicParameter) (lay : LeanXmss.Layer) (key : LeanXmss.KeyIndex)
-    (seed : MasterSeed) (message : HashInput) (base : HashSig.Randomizer) :
-    ∀ attempts trial, IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash parameter lay
-      key seed message base attempts trial : RH _) (attempts + 203)
+theorem total_otsSignFrom (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
+    (seed : MasterSeed) (message : HashSig.Message) (base : HashSig.Randomizer) :
+    ∀ attempts trial, IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash parameter
+      key seed message base attempts trial : RH _) (attempts + 224)
   | 0, _ => tpure _ _
   | attempts + 1, trial => by
       rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash]
-      refine tbind (total_thWithHash _ _ _) (b := attempts + 203) (fun digest => ?_) (by omega)
+      refine tbind (total_thWithHash _ _ _) (b := attempts + 224) (fun digest => ?_) (by omega)
       split
-      · refine tbind (queryCount_otsSecrets parameter lay key seed).total (b := 174) (fun secrets => ?_)
+      · refine tbind (queryCount_otsSecrets parameter key seed).total (b := 192) (fun secrets => ?_)
           (by omega)
-        refine tbind (total_chains fun chain => total_realChainWalk _ _ _ _ 0 _ ?_ _) (b := 0)
+        refine tbind (total_chains fun chain => total_realChainWalk _ _ _ 0 _ ?_ _) (b := 0)
           (fun _ => tpure _ _) le_rfl
         have := (‹LeanXmss.Encoding› chain).isLt
         simp only [HashSig.chainLength, HashSig.winternitzBits, chainLength, winternitzBits] at this ⊢
         omega
-      · exact total_otsSignFrom parameter lay key seed message base attempts (trial + 1)
+      · exact total_otsSignFrom parameter key seed message base attempts (trial + 1)
 
-theorem nodeQueries_le {level : Nat} (h : level ≤ 16) : nodeQueries level ≤ nodeQueries 16 := by
-  have hp : 2 ^ level ≤ 2 ^ 16 := Nat.pow_le_pow_right (by norm_num) h
+theorem nodeQueries_le {level : Nat} (h : level ≤ 32) : nodeQueries level ≤ nodeQueries 32 := by
+  have hp : 2 ^ level ≤ 2 ^ 32 := Nat.pow_le_pow_right (by norm_num) h
   have h1 : 1 ≤ 2 ^ level := Nat.one_le_two_pow
   simp only [nodeQueries]
-  have := Nat.mul_le_mul_right (29 + 174 + 1) hp
+  have := Nat.mul_le_mul_right (32 + 192 + 1) hp
   omega
 
-theorem total_treeNode (parameter : PublicParameter) (lay : LeanXmss.Layer) (seed : MasterSeed) :
-    ∀ (level node : Nat), level ≤ 16 →
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter lay seed level node :
-      RH HashSig.Digest) (nodeQueries 16) := fun level node h =>
-  (queryCount_realTreeNode parameter lay seed level node).total.mono (nodeQueries_le h)
+theorem total_treeNode (parameter : PublicParameter) (seed : MasterSeed) :
+    ∀ (level node : Nat), level ≤ 32 →
+    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed level node :
+      RH HashSig.Digest) (nodeQueries 32) := fun level node h =>
+  (queryCount_realTreeNode parameter seed level node).total.mono (nodeQueries_le h)
 
-theorem total_treePath (parameter : PublicParameter) (lay : LeanXmss.Layer) (seed : MasterSeed)
-    (key : LeanXmss.KeyIndex) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treePathWithHash parameter lay seed key :
-      RH (Fin LeanXmss.layerHeight → HashSig.Digest)) (16 * nodeQueries 16) := by
+theorem total_treePath (parameter : PublicParameter) (seed : MasterSeed)
+    (key : LeanXmss.LeafIndex) :
+    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treePathWithHash parameter seed key :
+      RH (Fin LeanXmss.logLifetime → HashSig.Digest)) (32 * nodeQueries 32) := by
   unfold LeanXmss.KeyGenerationAndSigning.treePathWithHash
   rw [sequenceFin_eq]
-  refine (total_sequenceFin (nodeQueries 16) _ fun level =>
-    total_treeNode _ _ _ _ _ (by have := level.isLt; simp only [LeanXmss.layerHeight] at this; omega)).mono ?_
-  simp only [LeanXmss.layerHeight, le_refl]
+  refine (total_sequenceFin (nodeQueries 32) _ fun level =>
+    total_treeNode _ _ _ _ (by have := level.isLt; simp only [LeanXmss.logLifetime] at this; omega)).mono ?_
+  simp only [LeanXmss.logLifetime, le_refl]
 
-/-- One layer's signature: the randomizer, the trials, the chains and the path. -/
-def realLayerCalls : Nat := 1 + (2 ^ 32 + 203) + 16 * nodeQueries 16
-
-theorem total_signLayer (secretKey : LeanXmss.SchemeSeedKey) (lay : LeanXmss.Layer) (key : LeanXmss.KeyIndex)
-    (message : HashInput) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.signLayerWithHash secretKey lay key message :
-      RH (Option LeanXmss.LayerSignature)) realLayerCalls := by
-  unfold LeanXmss.KeyGenerationAndSigning.signLayerWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash
-  rw [bind_assoc]
-  refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 203) + 16 * nodeQueries 16) (fun base => ?_)
-    (by simp only [realLayerCalls]; omega)
-  refine tbind (total_otsSignFrom _ _ _ _ _ _ _ _) (b := 16 * nodeQueries 16) (fun result => ?_) le_rfl
-  split
-  · exact tbind (total_treePath _ _ _ _) (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-theorem total_treeNode_root (parameter : PublicParameter) (lay : LeanXmss.Layer) (seed : MasterSeed)
-    (node : Nat) :
-    IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter lay seed LeanXmss.layerHeight
-      node : RH HashSig.Digest) (nodeQueries 16) := by
-  have h := total_treeNode parameter lay seed
-  exact h _ _ (by simp [LeanXmss.layerHeight])
-
-/-- A real signature: two layers and the bottom tree's root. -/
-def realSignCalls : Nat := realLayerCalls + (nodeQueries 16 + realLayerCalls)
+/-- A real signature: the randomizer, the trials, the chains and the path. -/
+def realSignCalls : Nat := 1 + (2 ^ 32 + 224) + 32 * nodeQueries 32
 
 theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXmss.LeafIndex)
     (message : HashSig.Message) :
     IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.signWithHash secretKey index message :
       RH (Option LeanXmss.Signature)) realSignCalls := by
-  unfold LeanXmss.KeyGenerationAndSigning.signWithHash
-  refine tbind (total_signLayer _ _ _ _) (b := nodeQueries 16 + realLayerCalls) (fun bottom => ?_) le_rfl
+  unfold LeanXmss.KeyGenerationAndSigning.signWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash
+  rw [bind_assoc]
+  refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 224) + 32 * nodeQueries 32) (fun base => ?_)
+    (by simp only [realSignCalls]; omega)
+  refine tbind (total_otsSignFrom _ _ _ _ _ _ _) (b := 32 * nodeQueries 32) (fun result => ?_) le_rfl
   split
-  · refine tbind (total_treeNode_root secretKey.parameter LeanXmss.bottomLayer secretKey.schemeSeed _)
-      (b := realLayerCalls) (fun root => ?_) le_rfl
-    refine tbind (total_signLayer _ _ _ _) (b := 0) (fun top => ?_) (by omega)
-    split <;> exact tpure _ _
+  · exact tbind (total_treePath _ _ _) (b := 0) (fun _ => tpure _ _) le_rfl
   · exact tpure _ _
 
 theorem queryCount_keygen (keySeed : MasterSeed) :
@@ -234,25 +208,27 @@ theorem queryCount_keygen (keySeed : MasterSeed) :
 
 /-! ## Verification -/
 
-theorem total_treeFold (parameter : PublicParameter) (lay : LeanXmss.Layer) (key : LeanXmss.KeyIndex)
-    (path : Fin LeanXmss.layerHeight → HashSig.Digest) :
+theorem total_treeFold (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
+    (path : Fin LeanXmss.logLifetime → HashSig.Digest) :
     ∀ (levels : Nat) (value : HashSig.Digest),
-      IsTotalQueryBound (LeanXmss.Verification.treeFoldWithHash parameter lay key path levels value :
+      IsTotalQueryBound (LeanXmss.Verification.treeFoldWithHash parameter key path levels value :
         RH HashSig.Digest) levels
   | 0, _ => tpure _ _
   | levels + 1, value => by
       rw [LeanXmss.Verification.treeFold_eq_succ]
-      refine tbind (total_treeFold parameter lay key path levels value) (b := 1) (fun current => ?_) le_rfl
-      split <;> · dsimp only; split <;> exact (queryCount_realHash _ _ _).total
+      refine tbind (total_treeFold parameter key path levels value) (b := 1) (fun current => ?_) le_rfl
+      dsimp only
+      split <;> exact (queryCount_realHash _ _ _).total
 
-theorem total_otsLeaf (parameter : PublicParameter) (lay : LeanXmss.Layer) (key : LeanXmss.KeyIndex)
-    (message : HashInput) (randomness : HashSig.Randomizer) (values : LeanXmss.ChainIndex → HashSig.Digest) :
-    IsTotalQueryBound (LeanXmss.Verification.otsLeafWithHash parameter lay key message randomness values :
-      RH (Option HashSig.Digest)) (1 + (174 + 1)) := by
+theorem total_otsLeaf (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
+    (message : HashSig.Message) (randomness : HashSig.Randomizer)
+    (values : LeanXmss.ChainIndex → HashSig.Digest) :
+    IsTotalQueryBound (LeanXmss.Verification.otsLeafWithHash parameter key message randomness values :
+      RH (Option HashSig.Digest)) (1 + (192 + 1)) := by
   unfold LeanXmss.Verification.otsLeafWithHash
-  refine tbind (queryCount_realHash _ _ _).total (b := 174 + 1) (fun digest => ?_) le_rfl
+  refine tbind (queryCount_realHash _ _ _).total (b := 192 + 1) (fun digest => ?_) le_rfl
   split
-  · refine tbind (total_chains fun chain => total_realChainWalk _ _ _ _ _ _ ?_ _) (b := 1)
+  · refine tbind (total_chains fun chain => total_realChainWalk _ _ _ _ _ ?_ _) (b := 1)
       (fun endpoints => ?_) le_rfl
     · have := (‹LeanXmss.Encoding› chain).isLt
       simp only [HashSig.chainLength, HashSig.winternitzBits, chainLength, winternitzBits] at this ⊢
@@ -260,31 +236,18 @@ theorem total_otsLeaf (parameter : PublicParameter) (lay : LeanXmss.Layer) (key 
     · exact tbind (queryCount_realHash _ _ _).total (b := 0) (fun _ => tpure _ _) le_rfl
   · exact tpure _ _
 
-/-- One layer of verification: the digest, the chains, the leaf and the path. -/
-def realLayerVerifyCalls : Nat := 1 + (174 + 1) + 16
-
-theorem total_layerRoot (parameter : PublicParameter) (lay : LeanXmss.Layer) (key : LeanXmss.KeyIndex)
-    (message : HashInput) (part : LeanXmss.LayerSignature) :
-    IsTotalQueryBound (LeanXmss.Verification.layerRootWithHash parameter lay key message part :
-      RH (Option HashSig.Digest)) realLayerVerifyCalls := by
-  unfold LeanXmss.Verification.layerRootWithHash
-  refine tbind (total_otsLeaf _ _ _ _ _ _) (b := 16) (fun leaf => ?_) le_rfl
-  split
-  · refine tbind ((total_treeFold _ _ _ _ _ _).mono (show LeanXmss.layerHeight ≤ 16 by
-      simp only [LeanXmss.layerHeight, le_refl])) (b := 0) (fun _ => tpure _ _) le_rfl
-  · exact tpure _ _
-
-/-- Verification: two layers. -/
-def realVerifyCalls : Nat := realLayerVerifyCalls + realLayerVerifyCalls
+/-- Verification: the digest, the chains, the leaf and the path. -/
+def realVerifyCalls : Nat := 1 + (192 + 1) + 32
 
 theorem total_verifyWithHash (publicKey : HashSig.PublicKey) (message : HashSig.Message)
     (signature : LeanXmss.Signature) :
     IsTotalQueryBound (LeanXmss.Verification.verifyWithHash publicKey message signature : RH Bool)
       realVerifyCalls := by
   unfold LeanXmss.Verification.verifyWithHash
-  refine tbind (total_layerRoot _ _ _ _ _) (b := realLayerVerifyCalls) (fun bottom => ?_) le_rfl
+  refine tbind (total_otsLeaf _ _ _ _ _) (b := 32) (fun leaf => ?_) le_rfl
   split
-  · exact tbind (total_layerRoot _ _ _ _ _) (b := 0) (fun top => by split <;> exact tpure _ _) le_rfl
+  · refine tbind ((total_treeFold _ _ _ _ _).mono (show LeanXmss.logLifetime ≤ 32 by
+      simp only [LeanXmss.logLifetime, le_refl])) (b := 0) (fun _ => tpure _ _) le_rfl
   · exact tpure _ _
 
 /-! ## The real game -/
@@ -365,28 +328,21 @@ theorem validDigests_card_eq :
   · intro d hd
     obtain ⟨x, hx⟩ := (Finset.mem_filter.mp hd).2
     have h := decodeDigest_eq_some_iff.mp hx
-    have he : digestEncoding d = x := congrArg Prod.fst h.1
-    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, he ▸ h.2⟩
-  · intro d hd d' hd' he
-    obtain ⟨x, hx⟩ := (Finset.mem_filter.mp hd).2
-    obtain ⟨x', hx'⟩ := (Finset.mem_filter.mp hd').2
-    have h := (decodeDigest_eq_some_iff.mp hx).1
-    have h' := (decodeDigest_eq_some_iff.mp hx').1
-    apply digestView_injective
-    rw [h, h']
-    have he1 : digestEncoding d = x := congrArg Prod.fst h
-    have he2 : digestEncoding d' = x' := congrArg Prod.fst h'
-    rw [← he1, ← he2, he]
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h.1 ▸ h.2⟩
+  · intro d _ d' _ he
+    exact digestEncoding_injective he
   · intro x hx
-    obtain ⟨d, hd⟩ := digestView_surjective (x, 0)
+    obtain ⟨d, hd⟩ := digestEncoding_surjective x
     exact ⟨d, Finset.mem_filter.mpr ⟨Finset.mem_univ _,
-      x, decodeDigest_eq_some_iff.mpr ⟨hd, (Finset.mem_filter.mp hx).2⟩⟩, congrArg Prod.fst hd⟩
+      x, decodeDigest_eq_some_iff.mpr ⟨hd, (Finset.mem_filter.mp hx).2⟩⟩, hd⟩
 
 /-- The two libraries' digit words of sum `T` are the same set. -/
 theorem card_valid_eq_codeCount :
     (Finset.univ.filter Valid : Finset Encoding).card =
       LeanXmss.Codeword.codeCount LeanXmss.targetSum := by
-  have hv : ∀ x : Encoding, Valid x ↔ HashSig.digitSum x = LeanXmss.targetSum := fun _ => Iff.rfl
+  have hv : ∀ x : Encoding, Valid x ↔ HashSig.digitSum x = LeanXmss.targetSum := fun _ => by
+    unfold Valid sum HashSig.digitSum
+    exact Iff.rfl
   unfold LeanXmss.Codeword.codeCount
   exact Finset.card_bij (fun x _ => x)
     (fun x hx => Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hv x).mp (Finset.mem_filter.mp hx).2⟩)
@@ -395,13 +351,13 @@ theorem card_valid_eq_codeCount :
       ⟨x, Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hv x).mpr (Finset.mem_filter.mp hx).2⟩, rfl⟩)
 
 theorem validDigests_card :
-    validDigests.card = 323504418562481994618807509487594 := by
+    validDigests.card = 2431602111493789746437827710854208 := by
   rw [validDigests_card_eq, card_valid_eq_codeCount, LeanXmss.Codeword.codeCount_target]
 
 theorem two_pow_107_le_validDigests_card : 2 ^ 107 ≤ validDigests.card := by
   rw [validDigests_card]; norm_num
 
-theorem validDigests_card_le_two_pow_108 : validDigests.card ≤ 2 ^ 108 := by
+theorem validDigests_card_le_two_pow_111 : validDigests.card ≤ 2 ^ 111 := by
   rw [validDigests_card]; norm_num
 
 end XmssSecurity.TargetSum
@@ -2130,20 +2086,9 @@ theorem sign_select_le (leafIndex : LeafIndex) (message : Message) (cache : Quer
     cache)}[∃ s, x.1 = some s ∧ s.randomness = ρ] ≤ _
   rw [Concrete.precomputedCappedSign, simulateQ_bind, StateT.run_bind, hsample,
     Concrete.signingRandomness_eq, bind_map_left]
-  refine le_trans ?_ (Scan.selection_uniform_eq secretKey leafIndex message cache ρ hstatus).le |>.trans
-    (le_of_eq ?_)
-  · rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum]
-    refine tsum_le_tsum fun base => mul_le_mul' le_rfl ?_
-    rw [simulateQ_bind, StateT.run_bind]
-    simp only [simulateQ_pure, StateT.run_pure]
-    rw [bind_pure_comp, prEvent_map]
-    refine prEvent_mono_of_support _ _ _ fun z _ h => ?_
-    obtain ⟨s, hs, hρ⟩ := h
-    refine ⟨s, ?_, hρ⟩
-    split_ifs at hs
-    exact hs
-  · rw [scanStatus_eq, W, ← scan_landing_eq]
-    congr 1
+  refine (Scan.selection_uniform_eq secretKey leafIndex message cache ρ hstatus).le.trans (le_of_eq ?_)
+  rw [scanStatus_eq, W, ← scan_landing_eq]
+  congr 1
 
 open Classical in
 /-- **The signer selects a partnered input with probability at most `Φ / 2^128`.** -/
@@ -2233,9 +2178,9 @@ theorem pReal_ge : 1 / 2 ^ 21 ≤ pReal := by
   have : (2 : ℝ) ^ 107 ≤ TargetSum.validDigests.card := by exact_mod_cast TargetSum.two_pow_107_le_validDigests_card
   linarith
 
-theorem pReal_le : pReal ≤ 1 / 2 ^ 20 := by
+theorem pReal_le : pReal ≤ 1 / 2 ^ 17 := by
   rw [pReal_eq, div_le_iff₀ (by positivity)]
-  have : (TargetSum.validDigests.card : ℝ) ≤ 2 ^ 108 := by exact_mod_cast TargetSum.validDigests_card_le_two_pow_108
+  have : (TargetSum.validDigests.card : ℝ) ≤ 2 ^ 111 := by exact_mod_cast TargetSum.validDigests_card_le_two_pow_111
   linarith
 
 theorem pReal_pos : 0 < pReal := lt_of_lt_of_le (by positivity) pReal_ge
@@ -3237,8 +3182,7 @@ theorem precomputedCappedSign_zero (secretKey : SecretKey) (leafIndex : LeafInde
     IsQueryBoundP (Concrete.precomputedCappedSign secretKey leafIndex message) p 0 := by
   rw [Concrete.precomputedCappedSign]
   exact isQueryBoundP_bind_zero _ _ (isQueryBoundP_liftM_probComp_zero _ p hunif) fun base =>
-    isQueryBoundP_bind_zero _ _ (precomputedSignBoundedAttempts_zero _ _ _ _ p henc _ _) fun _ =>
-      isQueryBoundP_pure _ _ _
+    precomputedSignBoundedAttempts_zero _ _ _ _ p henc _ _
 
 /-! ## The source game's queries through the adversary's -/
 

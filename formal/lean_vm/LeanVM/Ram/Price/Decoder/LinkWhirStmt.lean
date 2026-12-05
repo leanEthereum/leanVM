@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkRead
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.«main»
 
 /-!
 # The decoder's readers within their bounds: the statement
@@ -142,14 +144,14 @@ theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
       (4 * cW + 14600) + 40 * cW + 3 * cL + 300000 := by
   have n0 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 0)
   have n3 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 3)
-  have n405 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 405)
+  have n405 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "da_pick"))
   have r1 := xmssRunR_le h (addressOfIndex 4) (gLogR d dl₀ (mw T d L 0))
     ((mw T d L 47).limb 0) (by omega)
   have r2 := sphincsRunR_le h (addressOfIndex 4) (gLogR d dl₀ (mw T d L 3))
     ((mw T d L 48).limb 0) (by omega)
-  have r3 := daDigestR_le h (mw T d L 375) n405
-  have r4 := wordsFromR_le h 24 ((mw T d L 416).limb 0) (by omega)
-  have r5 := deferOfCells_le (wordsFromR d L ((mw T d L 416).limb 0) 24)
+  have r3 := daDigestR_le h (mw T d L (val% «main» "da_digests")) n405
+  have r4 := wordsFromR_le h 24 ((mw T d L (val% «main» "defer_stmt")).limb 0) (by omega)
+  have r5 := deferOfCells_le (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)
   have r6 := cellPow_le_small (c := 4) (by omega)
   rw [decStmtRC.price_eq]
   bound_by [mw_le h hT, gLogR_le h]

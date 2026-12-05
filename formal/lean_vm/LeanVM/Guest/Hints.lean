@@ -159,45 +159,26 @@ def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
 
 /-! ## A leanXMSS signature (`lean_xmss_hints`) -/
 
-/-- One layer's hints: the sibling of every node on the path, the randomizer, the codeword's
-digits (`lxDigitGroup` at a time, one push) and the chain values; and the root the layer
-reaches. -/
-def xmssLayer (parameter : HashSig.PublicParameter) (lay : LeanXmss.Layer)
-    (key : LeanXmss.KeyIndex) (message : List UInt8) (part : LeanXmss.LayerSignature) :
-    List (String × Entry) × HashSig.Digest :=
-  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 parameter lay key
-    message part.randomizer)
-  let leaf := (Id.run (LeanXmss.Verification.otsLeaf (m := Id) keccakF1600 parameter lay key message
-    part.randomizer part.chainValues)).getD 0
-  let fold := fun levels ↦ Id.run (LeanXmss.Verification.treeFold (m := Id) keccakF1600
-      parameter lay
-    key part.authenticationPath levels leaf)
-  -- `pair[index >> level & 1 == 0]` of the ordered children is the sibling.
-  let siblings := (List.finRange LeanXmss.layerHeight).map fun l ↦
-    ("lx_path", [cell128 (part.authenticationPath l)])
-  let digits := (List.finRange LeanXmss.chainCount).map fun i ↦
-    (HashSig.digestDigits digest i).val
-  let starts := (List.finRange LeanXmss.chainCount).map fun i ↦
-    ("chain_starts", [cell128 (part.chainValues i)])
-  (siblings ++ [("randomizer", [cell128 part.randomizer]),
-      ("lx_digits", (digitHints lxDigitGroup digits).flatten)] ++ starts,
-    fold LeanXmss.layerHeight)
-
 /-- A leanXMSS signature's hints: its leaf index shifted by each multiple of `lxWindow`, those
-windows in the exponent, then each layer's, bottom first. -/
+windows in the exponent, the sibling of every node on the path, the randomizer, the codeword's
+digits (`lxDigitGroup` at a time, one push) and the chain values. -/
 def xmssHints (pk : HashSig.PublicKey) (message : HashSig.Message) (σ : LeanXmss.Signature) :
     List (String × Entry) :=
   let index := σ.leafIndex
-  let shifts := (List.range (LeanXmss.layerCount * LeanXmss.layerHeight / lxWindow)).map fun v ↦
+  let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
     index.val / 2 ^ (lxWindow * v)
-  let (bottom, root) := xmssLayer pk.parameter LeanXmss.bottomLayer
-    (LeanXmss.keyIndexOnLayer index LeanXmss.bottomLayer) (HashSig.littleEndianBytes 32 message)
-    (σ.layers LeanXmss.bottomLayer)
-  let (top, _) := xmssLayer pk.parameter LeanXmss.topLayer (LeanXmss.keyIndexOnLayer index
-      LeanXmss.topLayer)
-    (HashSig.littleEndianBytes 16 root) (σ.layers LeanXmss.topLayer)
+  let digest := Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter index
+    message σ.randomizer)
+  let siblings := (List.finRange LeanXmss.logLifetime).map fun l ↦
+    ("lx_path", [cell128 (σ.authenticationPath l)])
+  let digits := (List.finRange LeanXmss.chainCount).map fun i ↦
+    (HashSig.digestDigits digest i).val
+  let starts := (List.finRange LeanXmss.chainCount).map fun i ↦
+    ("chain_starts", [cell128 (σ.chainValues i)])
   ("lx_index", shifts.map fun x ↦ word x 0) ::
-    ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: bottom ++ top
+    ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)) :: siblings ++
+    [("randomizer", [cell128 σ.randomizer]),
+      ("lx_digits", (digitHints lxDigitGroup digits).flatten)] ++ starts
 
 /-! ## A leanSPHINCS signature (`lean_sphincs_hints`) -/
 
