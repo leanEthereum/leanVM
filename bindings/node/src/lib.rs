@@ -650,7 +650,7 @@ fn xmss_key(env: &Env, source: XmssKeySource) -> Result<XmssKeyPromise<'_>> {
     }
 }
 
-#[napi]
+#[napi(catch_unwind)]
 pub fn xmss_verify(public_key: Buffer, message: Buffer, signature: Buffer) -> Result<()> {
     let public_key = xmss::PublicKey::from_bytes(&public_key).map_err(api_error)?;
     let signature = xmss::Signature::from_bytes(&signature).map_err(api_error)?;
@@ -680,7 +680,7 @@ pub fn sphincs_secret_key_from_bytes(data: Buffer) -> AsyncTask<SphincsKeyTask> 
     })
 }
 
-#[napi]
+#[napi(catch_unwind)]
 pub fn sphincs_verify(public_key: Buffer, message: Buffer, signature: Buffer) -> Result<()> {
     let public_key = sphincs::PublicKey::from_bytes(&public_key).map_err(api_error)?;
     let signature = sphincs::Signature::from_bytes(&signature).map_err(api_error)?;
@@ -731,7 +731,7 @@ pub fn vrf_key_from_cache_bytes(
     })
 }
 
-#[napi]
+#[napi(catch_unwind)]
 pub fn vrf_verify(root: Buffer, slot: f64, proof: Buffer) -> Result<()> {
     let root = bytes32(&root, "root")?;
     let slot = uint53(slot, "slot")?;
