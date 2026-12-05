@@ -502,6 +502,25 @@ def Stmt.hasRetList : List Stmt → Bool
 end
 
 mutual
+/-- `has_return`: a `return` in the branches and `unroll`s, not in a `mul_range` body, which is a
+function of its own. -/
+def Stmt.hasReturn : Stmt → Bool
+  | .mk _ k => StmtKind.hasReturn k
+
+/-- `has_return` on a kind. -/
+def StmtKind.hasReturn : StmtKind → Bool
+  | .ret _ => true
+  | .ite _ _ _ thn els _ => Stmt.hasReturnList thn || Stmt.hasReturnList els
+  | .unroll _ _ _ body => Stmt.hasReturnList body
+  | _ => false
+
+/-- `has_return` over a block. -/
+def Stmt.hasReturnList : List Stmt → Bool
+  | [] => false
+  | s :: ss => Stmt.hasReturn s || Stmt.hasReturnList ss
+end
+
+mutual
 /-- `stmt_inline_safe`: what an `@inline` body may hold before its tail return. -/
 def Stmt.inlineSafe : Stmt → Bool
   | .mk _ k => StmtKind.inlineSafe k

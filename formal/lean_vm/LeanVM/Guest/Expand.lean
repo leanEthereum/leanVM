@@ -2,8 +2,8 @@
   LeanVM.Guest.Expand
 
   The zkDSL front end in Lean: a source function and its `Const` arguments to the core IR function
-  the compiler lowers, by the compiler's own rules (`crates/lean_compiler/src/lower.rs` and
-  `lower/*.rs`, leanVM main `40f877dc`).
+  the compiler lowers, by the compiler's own rules (`crates/zkdsl_compiler/src/lower.rs` and
+  `lower/*.rs`, leanVM main `6e64720409`).
 -/
 
 module
@@ -63,6 +63,10 @@ message cells are used in place (`sponge_run`) only when they are one run of the
 (`V.adjacent`), where the compiler also uses four cells that its allocator happened to place one
 after another (the guest's `fs_perm_pending`, four loads in a row): there the expansion copies
 them into a fresh run, and a certificate places each copy in the cell it copies.
+
+One decision is not made here: a `HeapBuf` that some run allocates after a call keeps its place in
+the expansion, where the compiler moves its allocation hint to just before the function's first
+call, or refuses the program when it cannot (`lower/hoist.rs`, `hoist_heap_bufs`).
 -/
 
 namespace LeanVM.Guest.Expand
@@ -160,6 +164,8 @@ structure St where
   heapSizes : List (V × Nat)
   path : List Seg
   tag : Nat
+  /-- The frame's next cell (`FnLower::next`). -/
+  cells : Nat := 0
   out : Array NStmt
   /-- A hint emitted since the last instruction. -/
   pending : Bool
@@ -201,14 +207,22 @@ def fail {α : Type} (msg : String) : M α := do
 /-- The context. -/
 def ctx : M Ctx := return (← get).ctx
 
+/-- Claim `n` cells of the frame (`alloc_stack`), which fits `u32`. -/
+def claim (n : Nat) : M Unit := do
+  let st ← get
+  if u32Bound ≤ st.cells + n then fail "the frame outgrows 2^32 cells"
+  set { st with cells := st.cells + n }
+
 /-- A fresh value at the current position. -/
 def fresh : M V := do
+  claim 1
   let st ← get
   set { st with tag := st.tag + 1 }
   return ⟨st.path, st.tag, 0⟩
 
 /-- `n` fresh consecutive cells (`alloc_stack`). -/
 def freshRun (n : Nat) : M (List V) := do
+  claim n
   let st ← get
   set { st with tag := st.tag + 1 }
   return (List.range n).map fun k => ⟨st.path, st.tag, k⟩
@@ -599,16 +613,20 @@ def stackAddr (args : List Expr) : M GAddr := do
       modify fun st => { st with addrRuns := (p, cells) :: st.addrRuns }
       return ⟨some p, 0, some cells.length⟩
 
-/-- The compile-time bounds check of a heap or `addr` access (`check_heap_bound`). -/
+/-- The compile-time bounds check of a heap or `addr` access (`check_heap_bound`): an index past
+`u128` saturates into the check, as the compiler's does, rather than skipping it. -/
 def checkHeapBound (arr : Expr) (extra span : Nat) : M Unit := do
   let some ga ← gaddrOf arr | return
-  let (some base, some exp) := (ga.base, chk (ga.exp + extra)) | return
+  let some base := ga.base | return
+  let saturate (k : Nat) : Nat := min k (u128Bound - 1)
+  let exp := saturate (ga.exp + extra)
+  let fin := saturate (exp + span)
   if let some len := ga.run then
-    if len < exp + span then fail s!"frame access {exp} out of bounds for the StackBuf({len}) named by `addr`"
+    if len < fin then fail s!"frame access {exp} out of bounds for the StackBuf({len}) named by `addr`"
     return
   match (← get).heapSizes.find? (·.1 == base) with
   | some (_, size) =>
-      if size < exp + span then fail s!"heap index {exp} out of bounds (HeapBuf size {size})"
+      if size < fin then fail s!"heap index {exp} out of bounds (HeapBuf size {size})"
   | none => return
 
 /-- `ret_targets`: the cell each `match` target names, and the names to bind. -/
@@ -694,6 +712,9 @@ def specName (f : String) (substs : List (String × Expr)) : String :=
 /-- Monomorphize a call to a `Const` template, queueing the specialization once
 (`specialize`); the name and the runtime arguments. -/
 def specialize (callee : String) (args : List Expr) : M (String × List Expr) := do
+  -- `main` runs in the fixed frame `g^0` and halts the machine where another function returns, so a
+  -- call to it would end the run (`specialize`).
+  if callee == "main" then fail "`main` is the entry point, so it cannot be called"
   let some def_ ← origDef callee | return (callee, args)
   if !def_.hasConstParams then return (callee, args)
   let substs ← match ← constSubsts def_ args with
@@ -1063,6 +1084,8 @@ def powExpr : Nat → Expr → Expr → M V
     let some k ← tryConstIndex x | fail "`**` exponent must be a compile-time integer"
     if let some bc ← tryFieldConst b then return ← constCell (fieldPow bc k)
     if k = 0 then
+      -- The base still runs: a call in it may assert or pop a witness.
+      discard <| expr n b
       let o ← fresh
       emitAtom (.const o 1)
       return o
@@ -1298,8 +1321,16 @@ def tryInline : Nat → String → List Expr → Option (List V) → M (Option (
     if (← get).inlineCalls.contains callee then
       fail s!"recursive @inline expansion is not supported: {callee}"
     let mut binds := #[]
-    for (p, a) in def_.params.zip args do
+    for (i, (p, a)) in (List.range def_.params.length).zip (def_.params.zip args) do
       if p.kind == .const then continue
+      -- A declared run is checked as a real call checks it (`lowerCall`).
+      if let .runtime (.stackBuf k) := p.kind then
+        checkBound a
+        match ← stackOf a with
+        | some run =>
+            if run.length != k then
+              fail s!"`{callee}` parameter {i} is a StackBuf({k}), got a StackBuf({run.length})"
+        | none => fail s!"`{callee}` parameter {i} is a StackBuf({k}); pass one"
       match ← aliasOf a with
       | some b => binds := binds.push (p.name, b)
       | none =>
@@ -1440,7 +1471,8 @@ def lowerAssertLt : Nat → Expr → LtBound → M Unit
     let kcell ← match bound with
       | .const k => do
           if k < 1 then fail "range-check bound GEN ** 0 names the empty set"
-          if 2 ^ 16 < k then fail s!"range-check bound GEN ** {k} exceeds 2^16 (the minimum memory size)"
+          if 2 ^ maxLogMem < k then
+            fail s!"range-check bound GEN ** {k} exceeds 2^{maxLogMem} (the largest memory size)"
           constCell (gpowE (k - 1))
       | .runtime b => do
           if (← tryFieldConst b).isSome then
@@ -1471,9 +1503,11 @@ def lowerMatch : Nat → List Expr → Expr → List Expr → M Unit
     let isInlineArm : Expr → M Bool := fun
       | .call f _ => return (← origDef f).any (·.inline)
       | _ => return false
+    -- A fused dispatch needs an entry for every arm: a call of a source function that is not
+    -- `@inline`, a builtin arm having none (`lower_match`).
     let allCalls ← arms.allM fun a => do
       match a with
-      | .call .. => return !(← isInlineArm a)
+      | .call f _ => return (← origDef f).any (!·.inline)
       | _ => return false
     if allCalls && !arms.isEmpty then
       let specialized ← arms.mapM fun a => do
@@ -1769,8 +1803,8 @@ def lowerKeccak : Nat → List Expr → M Unit
     if let some tail := kwGet kwargs "tail" then
       cells := cells ++ (← keccakWords n 4 tail)
     if let some cap := kwGet kwargs "cap" then
-      if (kwGet kwargs "len").isSome then
-        fail "keccak cap= is an overwrite duplex step: it takes no len="
+      if (kwGet kwargs "len").isSome || (kwGet kwargs "pad_tail").isSome then
+        fail "keccak cap= is an overwrite duplex step: it takes no len= or pad_tail="
       let bad : M (List V) :=
         fail s!"keccak cap= must be a previous {stateCells}-cell output or its last five cells"
       let capRun ← match ← tryCellRun n cap with
@@ -1973,18 +2007,33 @@ def paramBindings (f : Func) : List (String × Bound) × List V := Id.run do
         pos := pos + 1
   return (names, (List.range pos).map V.param)
 
+/-- The call area: the `pc` and `fp` slots, the arguments and the returns (`Abi::end`). -/
+def callArea (f : Func) : Nat :=
+  2 + (f.params.map (·.shape.cells)).sum + (f.returnShapes.map Shape.cells).sum
+
 /-- The state lowering `f` starts in, the parameters `own` unbound: the captures of a loop helper
-that are its body's own names. -/
+that are its body's own names. The frame's cells start past the call area. -/
 def initState (p : Program) (f : Func) (queue : Array Func) (own : List String := []) : St :=
   { ctx := { defs := p.funcs, arrays := p.constArrays, fnName := f.name, isMain := f.name == "main",
              returnShapes := f.returnShapes, params := (paramBindings f).1.reverse },
     names := (paramBindings f).1.filter fun q => !own.contains q.1,
-    heapSizes := [], path := [], tag := 0, out := #[],
+    heapSizes := [], path := [], tag := 0, cells := callArea f, out := #[],
     pending := false, inlineCalls := [],
     keccakPad := none, queue }
 
 /-- Lower a function's body (`lower_func`). -/
 def lowerFunc (f : Func) : M Unit := do
+  if (← ctx).isMain then
+    -- `main` halts at its end, so a `return` anywhere else would read as an early exit that does
+    -- not happen (`lower_func`).
+    for (s, i) in f.body.zipIdx do
+      let trailing := i + 1 == f.body.length && match s with | .mk _ (.ret _) => true | _ => false
+      if !trailing && s.hasReturn then
+        fail s!"line {s.line}: `return` in `main` is allowed only as its last statement"
+      -- `main` has no caller, so its `return` evaluates nothing (`lower_return`): a value would be
+      -- dropped, with the assertions in it.
+      if let .mk _ (.ret (_ :: _)) := s then
+        fail s!"line {s.line}: `return` in `main` takes no value: `main` has no caller, so the value would never be computed. Bind it first, or call it as a statement"
   stmts fuel f.body
   if (← ctx).isMain then
     emit (.ret [])
@@ -2013,6 +2062,9 @@ def expandFn (p : Program) (f : Func) (queue : Array Func := #[]) :
     Except String (NFn × Array Func) := do
   if let some q := f.params.find? (fun q => p.constArrays.any (·.1 == q.name)) then
     throw s!"`{f.name}`: parameter `{q.name}` collides with a top-level constant array"
+  -- The call area, addressed in `u32` (`Abi::fit`).
+  if u32Bound - 1 ≤ callArea f then
+    throw s!"in {f.name}: a call's arguments and returns outgrow 2^32 frame cells"
   let st ← lowerFnOwn p f queue (f.params.length + 1) []
   return (⟨f.name, (paramBindings f).2, st.out.toList⟩, st.queue)
 
