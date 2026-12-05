@@ -1,4 +1,6 @@
-import Sphincs.Security
+module
+
+public import Sphincs.Security
 
 /-! # The end theorem of leanSPHINCS
 

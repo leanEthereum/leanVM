@@ -1,5 +1,7 @@
-import XmssSecurity.Rpm
-import Common.WithHash
+module
+
+public import XmssSecurity.Rpm
+public import Common.WithHash
 
 /-! # The end theorem of leanXMSS
 
@@ -22,7 +24,7 @@ verification's not counted) and at most `lifetime` signing requests forges with 
 most `(q + (2^10 - 1)) / 2^127`. The proof gives `259` in place of `2^10 - 1`: half of
 `2 · 226 + 64 + 2`, the verification's calls in each lane, lane 1's forgery probes and the two seed
 guesses. -/
-theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)
+public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)
     (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
     (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
     LeanXmss.Security.forgeAdvantage adversary ≤

@@ -1,20 +1,22 @@
-import Common.Sponge
-import Common.Indiff.Main
-import Common.Transfer
-import Common.Keccak
-import Common.Signature
-import Common.Lanes
-import Common.PiOnly
-import Common.Duplex.Calls
-import Common.Linear
-import Common.StaticSwap
-import Common.AdvBudget
-import Common.CostCombinators
-import Common.SequenceFin
-import Common.XmssCost
-import Common.SphincsCost
-import Common.ByteArray
-import Common.LoopWalk
+module
+
+public import Common.Sponge
+public import Common.Indiff.Main
+public import Common.Transfer
+public import Common.Keccak
+public import Common.Signature
+public import Common.Lanes
+public import Common.PiOnly
+public import Common.Duplex.Calls
+public import Common.Linear
+public import Common.StaticSwap
+public import Common.AdvBudget
+public import Common.CostCombinators
+public import Common.SequenceFin
+public import Common.XmssCost
+public import Common.SphincsCost
+public import Common.ByteArray
+public import Common.LoopWalk
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
