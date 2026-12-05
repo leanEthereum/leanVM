@@ -1,5 +1,5 @@
-import Statement.LeanSphincs
-import Statement.LeanXmss
+import Statement.LeanSphincsScheme
+import Statement.LeanXmssScheme
 import Statement.Fast.Keccak
 import LeanVM.Cli.Common
 
@@ -7,9 +7,9 @@ import LeanVM.Cli.Common
 # `scheme-vectors`: the crates' test vectors on the statement's signature schemes, compiled
 
 `lake exe scheme-vectors` runs the statement's leanSPHINCS and leanXMSS
-(`Statement/LeanSphincs.lean`, `Statement/LeanXmss.lean`, over Keccak-f[1600]) on
-leanSPHINCS's EthLib test vectors as the crate vendors them (`lean_sphincs/tests/lean_sphincs/ethlib`
-under this repository's `crates`, `../../crates`; the first argument overrides it), on each
+(`Statement/LeanSphincsScheme.lean`, `Statement/LeanXmssScheme.lean`, over Keccak-f[1600])
+on leanSPHINCS's EthLib test vectors as the crate vendors them
+(`lean_sphincs/tests/lean_sphincs/ethlib` under this repository's `crates`, `../../crates`; the first argument overrides it), on each
 scheme's known answer (`lean_sphincs/tests/lean_sphincs/known_answer.hex`,
 `lean_xmss/tests/lean_xmss/known_answer.hex`) and on leanXMSS's rejected signatures
 (`lean_xmss/tests/lean_xmss/known_answer_rejects.hex`):
