@@ -21,6 +21,7 @@
 
   ## Main definitions
 
+  * `dtW`: the de Bruijn table's aligned words
   * `Ent`, `Ent.on`, `At`, `From`, `Stops`, `BLOut`, `Rets`, `Fx`, `Callees`, `Ok`
   * `sumF`, `rsvC`, the charges `cE0`, `cOT`, `cF`, `cC`, `cT`, `cB`, `cCC`, `cKS`, `cKT`, `cKD`, `cIx`, `cFP`,
     `cBI`, `cSO`, `cFR`, `cPL`; `formC`, `flushC`, `tabC`, `total`
@@ -51,6 +52,13 @@ open Rv64mc.ProofF.Alloc.Deallocate (DeallocSpecTC)
 open Rv64mc.ProofF.Alloc.Hyps (RustAllocSpecT DoReserveSpecT)
 open Rv64mc.ProofF.Layout.Tables (tab)
 open Rv64mc.GenF.Verifier.Layout.BuildLayout (Link tmpl)
+
+/-- **The de Bruijn table of `trailing_zeros` as the image's aligned words**: the nine doublewords from `0xa0000680`,
+three bytes below the table's link address `0xa0000683`, through the table's last byte. The generated
+`d_c69_18e75470_words` count doublewords from the unaligned link address, which no static data word of an image has. -/
+def dtW : List Word :=
+  [0x03070201003a3b2a#64, 0x091c0e190413080d#64, 0x0f261a1105281422#64, 0x1536231f0a301d2e#64, 0x18120c063f392932#64,
+    0x1e2f2d251027211b#64, 0x2420170b3e383135#64, 0x3c332b163d37342c#64, 0x00000000003a3b2a#64]
 
 /-! ## The entry, the states, the continuations -/
 
@@ -97,8 +105,7 @@ structure Fx (V : Ent) (L : Link) (need : Nat) : Prop where
   hCCa : L.d_c96_da3654e1.hi + L.d_c96_da3654e1.lo = 0xa00010c0#64
   hWa : L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo = 0xa0001258#64
   dDB : DataWords V.env (L.d_c8_14ca7de5.hi + L.d_c8_14ca7de5.lo) GenF.Verifier.Layout.BuildLayout.d_c8_14ca7de5_words
-  dDT : DataWords V.env (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo)
-    GenF.Verifier.Layout.BuildLayout.d_c69_18e75470_words
+  dDT : DataWords V.env (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo - 3#64) dtW
   dCC : DataWords V.env (L.d_c96_da3654e1.hi + L.d_c96_da3654e1.lo)
     (GenF.Verifier.Layout.BuildLayout.d_c96_da3654e1_words L)
   dW : DataWords V.env (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo)

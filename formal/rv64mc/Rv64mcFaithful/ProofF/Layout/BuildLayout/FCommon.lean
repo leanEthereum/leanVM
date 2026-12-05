@@ -90,20 +90,22 @@ theorem lb_iff {ll : Nat} (hl : ll < 64) :
       Nat.mod_eq_of_lt (by omega)]
     omega
 
-open Rv64mc.GenF.Verifier.Layout.BuildLayout in
-/-- The de Bruijn table's entry for `2^h` is `h`. -/
+/-- The de Bruijn table's entry for `2^h` is `h`, read at byte `3 + I` of `dtW` (the table starts three bytes into
+`dtW`'s first word). -/
 theorem debruijn_table (h : Nat) (hh : h < 64) :
-    BitVec.zeroExtend 64 (extractByte (d_c69_18e75470_words.getD
-      ((((BitVec.ofNat 64 (2 ^ h) &&& 0#64 - BitVec.ofNat 64 (2 ^ h)) * 0x0218a392cd3d5dbf#64) >>> 58).toNat / 8) 0)
-      ((((BitVec.ofNat 64 (2 ^ h) &&& 0#64 - BitVec.ofNat 64 (2 ^ h)) * 0x0218a392cd3d5dbf#64) >>> 58).toNat % 8)) =
+    BitVec.zeroExtend 64 (extractByte (dtW.getD
+      (((((BitVec.ofNat 64 (2 ^ h) &&& 0#64 - BitVec.ofNat 64 (2 ^ h)) * 0x0218a392cd3d5dbf#64) >>> 58).toNat + 3) / 8)
+        0)
+      (((((BitVec.ofNat 64 (2 ^ h) &&& 0#64 - BitVec.ofNat 64 (2 ^ h)) * 0x0218a392cd3d5dbf#64) >>> 58).toNat + 3) %
+        8)) =
       BitVec.ofNat 64 h := by
   interval_cases h <;> decide +kernel
 
-open Rv64mc.GenF.Verifier.Layout.BuildLayout in
-/-- **The log the code reads for `2^h`** from the de Bruijn table at an aligned `B` in the static data. -/
+/-- **The log the code reads for `2^h`** from the de Bruijn table at `B`, whose aligned words `dtW` start at `B - 3`
+in the static data. -/
 theorem debruijn {env : EnvH} {M : MachineState} {B : Word} (hst : env.Static M)
-    (hD : DataWords env B d_c69_18e75470_words) (hB : B.toNat % 8 = 0) (hBn : B.toNat + 72 < 2 ^ 64) {c : Word}
-    (hc : c = 0x0218a392cd3d5dbf#64) {h : Nat} (hh : h < 64) :
+    (hD : DataWords env (B - 3#64) dtW) (hB : (B - 3#64).toNat % 8 = 0) (hBn : (B - 3#64).toNat + 72 < 2 ^ 64)
+    (h3 : 3 ≤ B.toNat) {c : Word} (hc : c = 0x0218a392cd3d5dbf#64) {h : Nat} (hh : h < 64) :
     BitVec.zeroExtend 64 (M.getByte (B + ((BitVec.ofNat 64 (2 ^ h) &&& 0#64 - BitVec.ofNat 64 (2 ^ h)) * c) >>> 58)) =
       BitVec.ofNat 64 h := by
   subst hc
@@ -114,11 +116,14 @@ theorem debruijn {env : EnvH} {M : MachineState} {B : Word} (hst : env.Static M)
     rw [← hI, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
     have := (((BitVec.ofNat 64 (2 ^ h) &&& 0#64 - BitVec.ofNat 64 (2 ^ h)) * 0x0218a392cd3d5dbf#64)).isLt
     omega
-  have e : B + I = (B + BitVec.ofNat 64 (8 * (I.toNat / 8))) + BitVec.ofNat 64 (I.toNat % 8) :=
+  have hA : (B - 3#64).toNat = B.toNat - 3 := by
+    rw [BitVec.toNat_sub]; have := B.isLt; simp only [show (3#64 : Word).toNat = 3 from rfl]; omega
+  have e : B + I = ((B - 3#64) + BitVec.ofNat 64 (8 * ((I.toNat + 3) / 8))) + BitVec.ofNat 64 ((I.toNat + 3) % 8) :=
     BitVec.eq_of_toNat_eq (by
-      rw [BitVec.toNat_add, toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega)]
+      rw [BitVec.toNat_add, toNat_add_ofNat (by rw [toNat_add_ofNat (by omega)]; omega), toNat_add_ofNat (by omega),
+        hA]
       omega)
-  have hk : I.toNat / 8 < d_c69_18e75470_words.length := by simp [d_c69_18e75470_words]; omega
+  have hk : (I.toNat + 3) / 8 < dtW.length := by simp [dtW]; omega
   rw [e, getByte_aligned (by rw [toNat_add_ofNat (by omega)]; omega) (by omega),
     env.static_data M hst _ (hD _ hk), ← hT, List.getD_eq_getElem _ _ hk]
 

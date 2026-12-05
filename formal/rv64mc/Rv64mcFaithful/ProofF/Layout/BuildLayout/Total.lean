@@ -53,7 +53,7 @@ namespace Rv64mc.ProofF.Layout.BuildLayout
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
 open Rv64mc.ProofF.Shared Rv64mc.ProofF.Shared.Contracts LeanVM.Protocol.Verifier Rv64mc.Model
 open Rv64mc.GenF.Verifier.Layout.BuildLayout (Link tmpl)
-open GenF.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c69_18e75470_words d_c96_da3654e1_words
+open GenF.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c96_da3654e1_words
   d_c48_a47cc263_words d_c32_26fb1651_words d_c16_493630ab_words d_c32_20f51232_words d_c32_f1efd351_words
   d_c216_55964384_words)
 
@@ -65,7 +65,7 @@ theorem fx_of_pre {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link} (hp : p[i]?
     (hWa : L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo = 0xa0001258#64)
     (hn : GenF.Needs.Verifier.Layout.BuildLayout ≤ need) (V : Ent) (hae : V.env.alloc = AllocEnv.image)
     (dDB : DataWords V.env (L.d_c8_14ca7de5.hi + L.d_c8_14ca7de5.lo) d_c8_14ca7de5_words)
-    (dDT : DataWords V.env (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo) d_c69_18e75470_words)
+    (dDT : DataWords V.env (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo - 3#64) dtW)
     (dCC : DataWords V.env (L.d_c96_da3654e1.hi + L.d_c96_da3654e1.lo) (d_c96_da3654e1_words L))
     (dW : DataWords V.env (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) d_c48_a47cc263_words)
     (dC0 : DataWords V.env (L.d_c32_26fb1651.hi + L.d_c32_26fb1651.lo) d_c32_26fb1651_words)
@@ -110,7 +110,7 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
     (hCCa : L.d_c96_da3654e1.hi + L.d_c96_da3654e1.lo = 0xa00010c0#64)
     (hWa : L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo = 0xa0001258#64)
     (dDB : DataWords env (L.d_c8_14ca7de5.hi + L.d_c8_14ca7de5.lo) d_c8_14ca7de5_words)
-    (dDT : DataWords env (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo) d_c69_18e75470_words)
+    (dDT : DataWords env (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo - 3#64) dtW)
     (dCC : DataWords env (L.d_c96_da3654e1.hi + L.d_c96_da3654e1.lo) (d_c96_da3654e1_words L))
     (dW : DataWords env (L.d_c48_a47cc263.hi + L.d_c48_a47cc263.lo) d_c48_a47cc263_words)
     (dC0 : DataWords env (L.d_c32_26fb1651.hi + L.d_c32_26fb1651.lo) d_c32_26fb1651_words)
@@ -126,13 +126,17 @@ theorem total_of {env : EnvH} {p : Lprog (Op Reg) Reg} {i need : Nat} {L : Link}
       exact fx_of_pre hp hL hA hCCa hWa hn V hae dDB dDT dCC dW dC0 dC2 dC3 dC4 dC5 hpi hi hsp h)
     gE0 gErr gH gCH gOT gUF gUC gUT gLF gLC gLT gCC gKS gKT gKD gFP gFS gBI gBK gSO gOF gFR gPL gCW gRet
 
+open GenF.Verifier.Layout.BuildLayout in
+/-- The de Bruijn table's aligned words start three bytes below its link address. -/
+theorem dt_base : link.d_c69_18e75470.addr - 3#64 = 0xa0000680#64 := by decide +kernel
+
 open MachineChecked.RiscV.Lift GenF.Verifier.Layout.BuildLayout in
 /-- **`build_layout` of the faithful image is total** (`BuildLayoutC`), on the image's allocator, for every `need` at
 least its generated stack need, given its constant arrays, `tables`' (`TablesData`), `keccak_f`'s tables, the masks
 of `clmul` and `E::pow` in the static data and an 8-aligned stack limit (`tables`' callees'). -/
 theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
     (dDB : DataWords env link.d_c8_14ca7de5.addr d_c8_14ca7de5_words)
-    (dDT : DataWords env link.d_c69_18e75470.addr d_c69_18e75470_words)
+    (dDT : DataWords env 0xa0000680#64 dtW)
     (dCC : DataWords env link.d_c96_da3654e1.addr (d_c96_da3654e1_words link))
     (dW : DataWords env link.d_c48_a47cc263.addr d_c48_a47cc263_words)
     (dC0 : DataWords env link.d_c32_26fb1651.addr d_c32_26fb1651_words)
@@ -159,7 +163,8 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image)
       stackOffsets := ⟨80, Multilinear.StackOffsets.total_image env hae le_rfl, by omega⟩
       halt := Alloc.Halt.halt_image env }
   exact total_of tmpl_eq wf hae (wf_d_ALLOCATOR.trans rfl) (wf_d_c96_da3654e1.trans rfl)
-    (wf_d_c48_a47cc263.trans rfl) (by rw [wf_d_c8_14ca7de5]; exact dDB) (by rw [wf_d_c69_18e75470]; exact dDT)
+    (wf_d_c48_a47cc263.trans rfl) (by rw [wf_d_c8_14ca7de5]; exact dDB)
+    (by rw [wf_d_c69_18e75470, dt_base]; exact dDT)
     (by rw [wf_d_c96_da3654e1]; exact dCC) (by rw [wf_d_c48_a47cc263]; exact dW)
     (by rw [wf_d_c32_26fb1651]; exact dC0) (by rw [wf_d_c16_493630ab]; exact dC2)
     (by rw [wf_d_c32_20f51232]; exact dC3) (by rw [wf_d_c32_f1efd351]; exact dC4)

@@ -57,7 +57,7 @@ namespace Rv64mc.ProofF.Walk
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.ProofF.Shared MachineChecked.RiscV.Lift
 open Rv64mc.ProofF.Walk.Helpers (ZipNextC FoldTablesC)
-open GenF.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c69_18e75470_words d_c96_da3654e1_words
+open GenF.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c96_da3654e1_words
   d_c48_a47cc263_words d_c32_26fb1651_words d_c32_20f51232_words d_c32_f1efd351_words d_c216_55964384_words)
 
 /-- **The callees of the faithful image at their contracts**, each at its generated need, within `walk`'s frame at
@@ -67,7 +67,7 @@ theorem callees_image_of (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata 
     (hsl : env.stackLimit.toNat % 8 = 0) (hd8 : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hda : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data) (hT : TablesData env)
     (dDB : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c8_14ca7de5.addr d_c8_14ca7de5_words)
-    (dDT : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c69_18e75470.addr d_c69_18e75470_words)
+    (dDT : DataWords env 0xa0000680#64 Layout.BuildLayout.dtW)
     (dCC : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c96_da3654e1.addr
       (d_c96_da3654e1_words GenF.Verifier.Layout.BuildLayout.link))
     (dW : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c48_a47cc263.addr d_c48_a47cc263_words)
@@ -159,7 +159,7 @@ theorem total_image_of (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : 
     (hsl : env.stackLimit.toNat % 8 = 0) (hd8 : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hda : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data) (hT : TablesData env)
     (dDB : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c8_14ca7de5.addr d_c8_14ca7de5_words)
-    (dDT : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c69_18e75470.addr d_c69_18e75470_words)
+    (dDT : DataWords env 0xa0000680#64 Layout.BuildLayout.dtW)
     (dCC : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c96_da3654e1.addr
       (d_c96_da3654e1_words GenF.Verifier.Layout.BuildLayout.link))
     (dW : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c48_a47cc263.addr d_c48_a47cc263_words)
@@ -201,7 +201,7 @@ theorem total_image (env : EnvH) (hae : env.alloc = AllocEnv.image) (hdata : Kec
     (hsl : env.stackLimit.toNat % 8 = 0) (hd8 : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data)
     (hda : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ env.data) (hT : TablesData env)
     (dDB : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c8_14ca7de5.addr d_c8_14ca7de5_words)
-    (dDT : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c69_18e75470.addr d_c69_18e75470_words)
+    (dDT : DataWords env 0xa0000680#64 Layout.BuildLayout.dtW)
     (dCC : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c96_da3654e1.addr
       (d_c96_da3654e1_words GenF.Verifier.Layout.BuildLayout.link))
     (dW : DataWords env GenF.Verifier.Layout.BuildLayout.link.d_c48_a47cc263.addr d_c48_a47cc263_words)

@@ -131,11 +131,12 @@ theorem static_of (hO : Ok V L need) {lo hi : Nat} {M : MachineState}
   have hlay := V.env.layout
   exact V.env.static_frameW hO.pre.1.2.2.1 hfw fun a hw => by unfold Frame.FW at hw; omega
 
-open Rv64mc.GenF.Verifier.Layout.BuildLayout in
-/-- **The de Bruijn table's base**: aligned, low in the windows, and every byte of its first 64 in a window. -/
+/-- **The de Bruijn table's base** `B`: its aligned words `dtW` from `B - 3`, aligned and low in the windows, and every
+byte of the table's first 64 in a window. -/
 theorem dt_facts (hO : Ok V L need) :
-    (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo).toNat % 8 = 0 ∧
-      (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo).toNat + 72 < 2 ^ 64 ∧
+    (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo - 3#64).toNat % 8 = 0 ∧
+      (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo - 3#64).toNat + 72 < 2 ^ 64 ∧
+      3 ≤ (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo).toNat ∧
       ∀ x : Word, inWindow (L.d_c69_18e75470.hi + L.d_c69_18e75470.lo + x >>> 58) 1 = true := by
   have hWs : WindowsH V.env V.top V.m0 := hO.pre.2
   have hD := hO.fx.dDT
@@ -143,13 +144,16 @@ theorem dt_facts (hO : Ok V L need) :
   have h0 := hWs.data_ok _ (hD 0 (by decide))
   simp only [Nat.mul_zero, BitVec.add_zero] at h0
   have hB := inWindow_iff.1 h0.1
-  refine ⟨h0.2, by omega, fun x => ?_⟩
+  have hA : (B - 3#64).toNat = B.toNat - 3 ∧ 3 ≤ B.toNat := by
+    rw [BitVec.toNat_sub] at hB ⊢; have := B.isLt; simp only [show (3#64 : Word).toNat = 3 from rfl] at hB ⊢; omega
+  refine ⟨h0.2, by omega, hA.2, fun x => ?_⟩
   have hx : (x >>> 58).toNat < 64 := by
     rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]; have := x.isLt; omega
-  have hk : (x >>> 58).toNat / 8 < d_c69_18e75470_words.length := by simp [d_c69_18e75470_words]; omega
+  have hk : ((x >>> 58).toNat + 3) / 8 < dtW.length := by simp [dtW]; omega
   have hq := hD _ hk
-  have e1 : (B + BitVec.ofNat 64 (8 * ((x >>> 58).toNat / 8))).toNat = B.toNat + 8 * ((x >>> 58).toNat / 8) :=
-    toNat_add_ofNat (by omega)
+  have e1 : (B - 3#64 + BitVec.ofNat 64 (8 * (((x >>> 58).toNat + 3) / 8))).toNat =
+      B.toNat - 3 + 8 * (((x >>> 58).toNat + 3) / 8) := by
+    rw [toNat_add_ofNat (by omega), hA.1]
   have e2 : (B + x >>> 58).toNat = B.toNat + (x >>> 58).toNat := by
     rw [BitVec.toNat_add]; omega
   exact hWs.dataSub hq (by simp only; rw [e1, e2]; omega) (by simp only; rw [e1, e2]; omega)
@@ -176,7 +180,7 @@ theorem seg1 (hO : Ok V L need) (kE : From V (V.on CEg) 326) (k : ∀ r M, S46 V
   have hst := static_of hO hfw
   have hmul : M.getMem (L.d_c8_14ca7de5.hi + L.d_c8_14ca7de5.lo) = 0x0218a392cd3d5dbf#64 :=
     V.env.static_data M hst _ hd8
-  obtain ⟨hta, htn, htw⟩ := dt_facts hO
+  obtain ⟨hta, htn, ht3, htw⟩ := dt_facts hO
   unfold At Frame.At
   have hR := And.intro h2 (And.intro h10 (And.intro h11 (And.intro h12 (And.intro h13 h14))))
   rv_introT hR
@@ -195,7 +199,7 @@ theorem seg1 (hO : Ok V L need) (kE : From V (V.on CEg) 326) (k : ∀ r M, S46 V
       Tactic.rf_get_x14 .., Tactic.rf_get_x15 .., Tactic.rf_get_x16 .., ?_, Tactic.rf_get_x6 .., hsv, h70, hfw, hcd,
       ⟨lg, hl, hlg, ?_⟩, ((lm_iff _).1 hc_3).1, ((lm_iff _).1 hc_3).2, fun t _ ht => absurd ht (by omega)⟩
     · rw [Tactic.rf_get_x17 ..]; simp only [sl] at h70; rw [h70]; simp
-    · rw [Tactic.rf_get_x13 .., hw, hwe]; exact debruijn hst hO.fx.dDT hta htn hmul hlg
+    · rw [Tactic.rf_get_x13 .., hw, hwe]; exact debruijn hst hO.fx.dDT hta htn ht3 hmul hlg
   · exact errAt hO kE hfw hcd hsv (Tactic.rf_get_x2 ..) (Tactic.rf_get_x10 ..) (by rw [Tactic.rf_get_x11 ..]; decide)
       (bl_none fun ⟨_, _, h1, h2', _⟩ => absurd ((lm_iff _).2 ⟨h1, h2'⟩) (BitVec.not_le.2 hc))
 
