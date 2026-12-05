@@ -1,0 +1,175 @@
+fuzz_walk_cuts.py --jobs 4 --mutate mc-M3L-off1 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/e2/tight/chain4-rate1-leafend.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/e2/tight/chain4-rate1-sibend.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/e2/tight/fibonacci-rate4-leafend.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/e2/tight/fibonacci-rate4-sibend.words
+4 runs, mutations mc-M3L-off1
+done fibonacci-rate4-leafend: None; cuts M1 M2 M3L M3P M3Q
+done chain4-rate1-leafend: None; cuts M1 M2 M3L M3P M3Q
+done fibonacci-rate4-sibend: None; cuts M1 M2 M3L M3P M3Q M3S
+done chain4-rate1-sibend: None; cuts M1 M2 M3L M3P M3Q M3S
+run fibonacci-rate4-leafend: halt 2; twin None; cuts M1:1 M2:86 M3L:64 M3P:1 M3Q:1
+run chain4-rate1-leafend: halt 2; twin None; cuts M1:1 M2:86 M3L:64 M3P:1 M3Q:1
+run fibonacci-rate4-sibend: halt 2; twin None; cuts M1:1 M2:86 M3L:64 M3P:1 M3Q:2 M3S:14
+run chain4-rate1-sibend: halt 2; twin None; cuts M1:1 M2:86 M3L:64 M3P:1 M3Q:2 M3S:11
+
+twin sides: None: 4
+cut M1: 4 visits on 4 runs
+  count                    held 4, failed 0
+  fr.alloc                 held 4, failed 0
+  fr.image                 held 4, failed 0
+  fr.input                 held 4, failed 0
+  fr.len                   held 4, failed 0
+  fr.pre                   held 4, failed 0
+  fr.saved                 held 4, failed 0
+  fr.sp                    held 4, failed 0
+  result.some              held 4, failed 0
+  result.some.heap.budget  held 4, failed 0
+  result.some.heap.heap    held 4, failed 0
+  result.some.heap.nodup   held 4, failed 0
+  result.some.heap.perm    held 4, failed 0
+cut M2: 344 visits on 4 runs
+  buf                      held 344, failed 0
+  count                    held 344, failed 0
+  hd.bytecode              held 344, failed 0
+  hd.fr.alloc              held 344, failed 0
+  hd.fr.image              held 344, failed 0
+  hd.fr.input              held 344, failed 0
+  hd.fr.len                held 344, failed 0
+  hd.fr.pre                held 344, failed 0
+  hd.fr.saved              held 344, failed 0
+  hd.fr.sp                 held 344, failed 0
+  hd.pub                   held 344, failed 0
+  heap.budget              held 344, failed 0
+  heap.heap                held 344, failed 0
+  heap.nodup               held 344, failed 0
+  heap.perm                held 344, failed 0
+  reader                   held 344, failed 0
+cut M3P: 4 visits on 4 runs
+  bound                    held 4, failed 0
+  hd.bytecode              held 4, failed 0
+  hd.fr.alloc              held 4, failed 0
+  hd.fr.image              held 4, failed 0
+  hd.fr.input              held 4, failed 0
+  hd.fr.len                held 4, failed 0
+  hd.fr.pre                held 4, failed 0
+  hd.fr.saved              held 4, failed 0
+  hd.fr.sp                 held 4, failed 0
+  hd.pub                   held 4, failed 0
+  heap.budget              held 4, failed 0
+  heap.heap                held 4, failed 0
+  heap.nodup               held 4, failed 0
+  heap.perm                held 4, failed 0
+  idx                      held 4, failed 0
+  outer                    held 4, failed 0
+  reader                   held 4, failed 0
+  stream                   held 4, failed 0
+cut M3Q: 6 visits on 4 runs
+  heap.budget              held 6, failed 0
+  heap.heap                held 6, failed 0
+  heap.nodup               held 6, failed 0
+  heap.perm                held 6, failed 0
+  idx                      held 6, failed 0
+  pq.bound                 held 6, failed 0
+  pq.hd.bytecode           held 6, failed 0
+  pq.hd.fr.alloc           held 6, failed 0
+  pq.hd.fr.image           held 6, failed 0
+  pq.hd.fr.input           held 6, failed 0
+  pq.hd.fr.len             held 6, failed 0
+  pq.hd.fr.pre             held 6, failed 0
+  pq.hd.fr.saved           held 6, failed 0
+  pq.hd.fr.sp              held 6, failed 0
+  pq.hd.pub                held 6, failed 0
+  pq.head                  held 6, failed 0
+  pq.outer                 held 6, failed 0
+  pq.paths                 held 6, failed 0
+  pq.phase                 held 6, failed 0
+  pq.stream                held 6, failed 0
+  reader                   held 6, failed 0
+cut M3L: 256 visits on 4 runs
+  heap.budget              held 256, failed 0
+  heap.heap                held 256, failed 0
+  heap.nodup               held 256, failed 0
+  heap.perm                held 256, failed 0
+  ix                       held 256, failed 0
+  lf                       held 256, failed 0
+  npaReg                   held 256, failed 0
+  pq.bound                 held 256, failed 0
+  pq.hd.bytecode           held 256, failed 0
+  pq.hd.fr.alloc           held 256, failed 0
+  pq.hd.fr.image           held 256, failed 0
+  pq.hd.fr.input           held 256, failed 0
+  pq.hd.fr.len             held 256, failed 0
+  pq.hd.fr.pre             held 256, failed 0
+  pq.hd.fr.saved           held 256, failed 0
+  pq.hd.fr.sp              held 256, failed 0
+  pq.hd.pub                held 256, failed 0
+  pq.head                  held 256, failed 0
+  pq.outer                 held 256, failed 0
+  pq.paths                 held 256, failed 0
+  pq.phase                 held 256, failed 0
+  pq.stream                held 256, failed 0
+  reader                   held 256, failed 0
+  reader.bound             held 128, failed 128; e.g. l 64, words left 64 [fibonacci-rate4-leafend]
+cut M3S: 25 visits on 2 runs
+  heap.budget              held 25, failed 0
+  heap.heap                held 25, failed 0
+  heap.nodup               held 25, failed 0
+  heap.perm                held 25, failed 0
+  ix                       held 25, failed 0
+  lf                       held 25, failed 0
+  npaReg                   held 25, failed 0
+  pq.bound                 held 25, failed 0
+  pq.hd.bytecode           held 25, failed 0
+  pq.hd.fr.alloc           held 25, failed 0
+  pq.hd.fr.image           held 25, failed 0
+  pq.hd.fr.input           held 25, failed 0
+  pq.hd.fr.len             held 25, failed 0
+  pq.hd.fr.pre             held 25, failed 0
+  pq.hd.fr.saved           held 25, failed 0
+  pq.hd.fr.sp              held 25, failed 0
+  pq.hd.pub                held 25, failed 0
+  pq.head                  held 25, failed 0
+  pq.outer                 held 25, failed 0
+  pq.paths                 held 25, failed 0
+  pq.phase                 held 25, failed 0
+  pq.stream                held 25, failed 0
+  reader                   held 25, failed 0
+  reader.bound             held 25, failed 0
+  sibs                     held 25, failed 0
+cut M4: 0 visits on 0 runs
+cut M5P: 0 visits on 0 runs
+cut M5Q: 0 visits on 0 runs
+cut M5B: 0 visits on 0 runs
+cut M5R: 0 visits on 0 runs
+cut M5V: 0 visits on 0 runs
+cut C1: 0 visits on 0 runs
+cut C2: 0 visits on 0 runs
+cut C3: 0 visits on 0 runs
+cut C4: 0 visits on 0 runs
+cut C5: 0 visits on 0 runs
+cut C6: 0 visits on 0 runs
+cut C7: 0 visits on 0 runs
+cut CT: 0 visits on 0 runs
+cut C8: 0 visits on 0 runs
+cut C8x: 0 visits on 0 runs
+cut C9: 0 visits on 0 runs
+cut C10: 0 visits on 0 runs
+cut COk: 0 visits on 0 runs
+cut E522: 0 visits on 0 runs
+cut E511: 0 visits on 0 runs
+cut E501: 0 visits on 0 runs
+cut E498: 0 visits on 0 runs
+cut E488: 0 visits on 0 runs
+cut E477: 0 visits on 0 runs
+cut E479: 0 visits on 0 runs
+cut E437: 0 visits on 0 runs
+cut E1053: 0 visits on 0 runs
+cut E1068: 0 visits on 0 runs
+cut E1079: 0 visits on 0 runs
+cuts never reached: M4, M5P, M5Q, M5B, M5R, M5V, C1, C2, C3, C4, C5, C6, C7, CT, C8, C8x, C9, C10, COk, E522, E511, E501, E498, E488, E477, E479, E437, E1053, E1068, E1079
+budget ratios ((tau - tau0) / the budget's room above tau0, max over visits):
+  budget M1: 0.0096
+  budget M2: 0.1282
+  budget M3L: 0.1410
+  budget M3P: 0.1281
+  budget M3Q: 0.1426
+  budget M3S: 0.1426
+summary: 4 runs, 639 cut visits, 128 field failures, 0 capture or WalkC failures
+rc=1

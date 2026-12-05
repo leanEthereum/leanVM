@@ -10,7 +10,8 @@
 
   **What every cut carries.**
   * The frame (`Fr`): the entry's precondition, `sp`, the write set since the entry (`FrameW` of `WalkC`'s
-    `HeapW`), the callee-saved area (`Saved`), and the bytecode, which the write set misses.
+    `HeapW`), the static data and the code as at entry, the callee-saved area (`Saved`), and the bytecode, which the
+    write set misses.
   * The Model's run so far (`model`): the result of each step passed, as run equalities from `walkT0` in program
     order, each the `some` a callee's post or a check on the path gives (so a part reads it off its own calls).
   * The transcript (`transcript`): `TranscriptAtH` at `tA` of the Model's state, the proof's blocks `pbs`.
@@ -192,12 +193,14 @@ variable (env : EnvH) (bc : Model.BytecodeRust) (pi : List (BitVec 8)) (pf : Pro
   (R0 : Reg → Word) (m0 : MachineState) (τ0 : Nat) (live : List Hole) (regs : Reg → Word) (m : MachineState)
 
 /-- **What every cut keeps**: the entry's precondition (on `R0`, `m0`), the stack pointer, the write set since the
-entry (`WalkC`'s), the callee-saved area, the bytecode (its header in the caller's stack and its blocks among the
-entry's, both outside the write set). -/
+entry (`WalkC`'s), the static data and the code as at entry, the callee-saved area, the bytecode (its header in
+the caller's stack and its blocks among the entry's, both outside the write set). -/
 structure Fr : Prop where
   pre : WalkPre env bc pi pf bbs pbs live0 [] τ0 R0 m0
   sp : regs .x2 = spOf R0
   frame : FrameW (HeapW env live0 [] WalkOut R0 m0) m0 m
+  static : env.Static m
+  code : m.code = m0.code
   saved : Saved R0 m
   bytecode : BytecodeAtH m (R0 .x11) bc bbs
 

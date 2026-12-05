@@ -8,7 +8,8 @@
 # state with the words it has read; a cut's `Rd s pos ptr left` is checked with `pos` from the reader's pointer and
 # `s` the trajectory's state at `pos` of the cut's kind, its parameters then compared with the registers (`Tracks` holds
 # for every state on the trajectory: one `step` keeps `finish ((cont s).run rest)`). `fr.frame` (`FrameW`) is
-# capture's write-set check of the `MainC` call; `fr.pre` is `MainC`'s `pre`.
+# capture's write-set check of the `MainC` call; `fr.pre` is `MainC`'s `pre`; `fr.static` and `fr.code` hold on every
+# run of the emulator, which never writes the code or the static data (the executor refuses such a store).
 #
 # `MUT` (`MUTATIONS`): one mutation per cut, a field's expected value perturbed. Standard library only.
 import collections, hashlib
@@ -30,6 +31,10 @@ CUR = {}
 EVERY, STRIDE = 64, 97
 MUTATIONS = {'mc-%s' % n: 'cut %s with one field\'s expected value perturbed: the cut must reject it' % n
              for n in ('M1', 'M2', 'M3P', 'M3Q', 'M3L', 'M3S', 'M4', 'M5P', 'M5Q', 'M5B', 'M5R', 'M5V')}
+MUTATIONS['mc-M3L-left'] = 'M3L\'s leaf bound with the leaf one word longer than the words left: it must fail'
+MUTATIONS['mc-M3S-left'] = 'M3S\'s siblings bound with one sibling more than the words left hold: it must fail'
+MUTATIONS['mc-M3L-off1'] = 'M3L\'s leaf bound as l + 1 <= left: it fails exactly where the bound is tight'
+MUTATIONS['mc-M3S-off1'] = 'M3S\'s siblings bound as 4 (hrem + 1) <= left: it fails exactly where the bound is tight'
 MUTATIONS['mc-budget'] = 'HeapM\'s spent at 30 percent: the budget must fail where the top is above it'
 
 
@@ -423,6 +428,9 @@ def m3l(chk):
     if s is None:
         return
     q, idx, l = s[1:]
+    left = len(CUR['words']) - pos
+    chk.f('reader.bound', (left + 1 if mut('M3L-left') else l + 1 if mut('M3L-off1') else l) <= left,
+          'l %d, words left %d' % (l, left))
     own = []
     nph, npa = pq(chk, q, own)
     chk.f('ix', g(cap, 0x40) == len(q['pacc']) and q['paths'] + 1 + len(q['pacc']) == npa and x[23] == idx and
@@ -445,6 +453,9 @@ def m3s(chk):
     if s is None:
         return
     q, idx, leaf, hrem, sacc = s[1:]
+    left = len(CUR['words']) - pos
+    chk.f('reader.bound', 4 * (left // 4 + 1 if mut('M3S-left') else hrem + 1 if mut('M3S-off1') else hrem) <= left,
+          'siblings left %d, words left %d' % (hrem, left))
     own = []
     nph, npa = pq(chk, q, own)
     chk.f('ix', g(cap, 0x40) == len(q['pacc']) and q['paths'] + 1 + len(q['pacc']) == npa and

@@ -10,9 +10,10 @@
 # the first failing field (capture counts it as a cut failure).
 #
 # Fields checked elsewhere: `fr.pre` is `WalkC`'s `pre` (the cut runs only where it held), `fr.frame` (`FrameW`)
-# capture's write-set check of the `WalkC` call; the Model's run equalities (`RunA` to `RunR`, `model`) hold by the
-# twin's construction where the twin reached the step (`model` checks that it did, and the steps' `noFail`s against
-# the twin's `walkFail` disjuncts).
+# capture's write-set check of the `WalkC` call; `fr.static` and `fr.code` hold on every run of the emulator,
+# which never writes the code or the static data (the executor refuses such a store); the Model's run equalities
+# (`RunA` to `RunR`, `model`) hold by the twin's construction where the twin reached the step (`model` checks that
+# it did, and the steps' `noFail`s against the twin's `walkFail` disjuncts).
 #
 # `MUT` (`MUTATIONS`): one mutation per cut, each a field's expected value perturbed, which the cut must reject.
 # Standard library only.

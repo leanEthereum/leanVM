@@ -66,6 +66,14 @@ A fresh statement reviewer, who had not seen this defence, checked derivability,
   - the grind's: `grinding_bits` of the layout's constraint count is `0`, so `grindFail` cannot hold;
   - `vkFail` and `vsoFail`: panics inside `verify_keccak` and `verify_stacked_opening`, whose own twins exercise them.
 
+### E0-8. The code and the static data in `Fr`
+
+**What.** Every walk and main cut's `Fr` gained `static : env.Static m` and `code : m.code = m0.code`, as L's `Layout/Frame/Base.lean` and W's `StackedOpening/Cuts.lean` carry.
+
+**Why.** `FrameW` constrains `getMem` only, so without `code` no part derives `WindowsH` at a cut. A store's `noCodeAt` and every callee's `HoldsTH` precondition need `WindowsH`. A state of `C1` with an instruction placed at `sp + 0xc8` satisfies every other field and gets stuck at label 167. `static` also follows from `frame`, the entry's `env.Static m0` and `HeapW.static_apart`; the field keeps the cuts in L's form.
+
+**Derivable.** At the entry from `HoldsTH.pre` (`HoldsH.pre`'s `env.Static`, `m = m0`). After a call from `HoldsTH.post` (`env.Static m'`, `m'.code = m.code`). Across an own store from `MachineState.code_setMem`, and from `static_apart`, since `WalkOut`'s slot lies on the caller's stack above `staticHi` and main's `Out` is empty. The allocator's static words lie outside `[staticLo, staticHi)` (`AllocEnv.Ok`). Reviewed diff only: no major finding. The minors (the module docstrings, the twins' list of fields checked elsewhere) are fixed. `main` takes its windows, stack room and alignment from an `Fx` like walk's, in its parts (E2).
+
 ## Owed
 
 Listed in `status.md`'s notes, with the owners.

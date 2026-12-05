@@ -1,0 +1,423 @@
+fuzz_main_bounds.py --jobs 6 --err chain4-rate1.words fibonacci-rate4.words
+fuzz_main_bounds.py --jobs 6 --err chain4-rate1.words fibonacci-rate4.words
+22 runs, mutations -
+done chain4-rate1+bcerr: halt 1; boundaries -; 0s
+done chain4-rate1+pub3: halt 2; boundaries -; 2s
+done chain4-rate1+st0ph0: halt 1; boundaries B524:1 R537:50 X136:1 X400:1 X506:1 X526:1 X539:50 X563:1 X72:1 Y438:1 Y448:1; 2s
+done chain4-rate1+sthalf: halt 2; boundaries X72:1; 2s
+done chain4-rate1+extra: halt 2; boundaries X136:1 X236:69 X354:69 X384:3 X400:1 X72:1; 6s
+done chain4-rate1+phcut: halt 2; boundaries X136:1 X236:69 X354:69 X384:2 X72:1; 6s
+done chain4-rate1+st0: halt 1; boundaries B524:1 Q467:69 R537:50 X136:1 X236:69 X354:69 X384:3 X400:1 X452:3 X454:3 X469:69 X480:69 X492:3 X506:1 X526:1 X539:50 X563:1 X72:1 Y438:1 Y448:1; 16s
+done chain4-rate1+ph0: halt 1; boundaries B524:1 R537:50 X136:1 X400:1 X506:1 X526:1 X539:50 X563:1 X72:1 Y438:1 Y448:1; 41s
+done fibonacci-rate4+st0: halt 1; boundaries B524:1 Q467:65 R537:26 X136:1 X236:65 X354:65 X384:3 X400:1 X452:3 X454:3 X469:65 X480:65 X492:3 X506:1 X526:1 X539:26 X563:1 X72:1 Y438:1 Y448:1; 6s
+done fibonacci-rate4+st0ph0: halt 1; boundaries B524:1 R537:26 X136:1 X400:1 X506:1 X526:1 X539:26 X563:1 X72:1 Y438:1 Y448:1; 1s
+done chain4-rate1+phe0: halt 1; boundaries B524:1 Q467:65 R537:50 X136:1 X236:65 X354:65 X384:3 X400:1 X452:3 X454:3 X469:65 X480:65 X492:3 X506:1 X526:1 X539:50 X563:1 X72:1 Y438:1 Y448:1; 46s
+done fibonacci-rate4+bcerr: halt 1; boundaries -; 0s
+done fibonacci-rate4+extra: halt 2; boundaries X136:1 X236:65 X354:65 X384:3 X400:1 X72:1; 3s
+done fibonacci-rate4+pub3: halt 2; boundaries -; 1s
+done fibonacci-rate4+sthalf: halt 2; boundaries X72:1; 1s
+done fibonacci-rate4+ph0: halt 1; boundaries B524:1 R537:26 X136:1 X400:1 X506:1 X526:1 X539:26 X563:1 X72:1 Y438:1 Y448:1; 40s
+done fibonacci-rate4+phcut: halt 2; boundaries X136:1 X236:65 X354:65 X384:2 X72:1; 3s
+done fibonacci-rate4: halt 0; boundaries B524:1 Q467:65 R537:26 X136:1 X236:65 X354:65 X384:3 X400:1 X452:3 X454:3 X469:65 X480:65 X492:3 X506:1 X526:1 X539:26 X563:1 X72:1 Y427:1 Y438:1 Y448:1; 76s
+done fibonacci-rate4+phe0: halt 1; boundaries B524:1 Q467:60 R537:26 X136:1 X236:60 X354:60 X384:3 X400:1 X452:3 X454:3 X469:60 X480:60 X492:3 X506:1 X526:1 X539:26 X563:1 X72:1 Y438:1 Y448:1; 43s
+done fibonacci-rate4+phelast: halt 1; boundaries B524:1 Q467:64 R537:26 X136:1 X236:64 X354:64 X384:3 X400:1 X452:3 X454:3 X469:64 X480:64 X492:3 X506:1 X526:1 X539:26 X563:1 X72:1 Y438:1 Y448:1; 67s
+done chain4-rate1+phelast: halt 1; boundaries B524:1 Q467:68 R537:50 X136:1 X236:68 X354:68 X384:3 X400:1 X452:3 X454:3 X469:68 X480:68 X492:3 X506:1 X526:1 X539:50 X563:1 X72:1 Y438:1 Y448:1; 120s
+done chain4-rate1: halt 0; boundaries B524:1 Q467:69 R537:50 X136:1 X236:69 X354:69 X384:3 X400:1 X452:3 X454:3 X469:69 X480:69 X492:3 X506:1 X526:1 X539:50 X563:1 X72:1 Y427:1 Y438:1 Y448:1; 132s
+reach ok   chain4-rate1+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain4-rate1+extra: reached X136,X236,X354,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+ph0: reached B524,R537,X136,X400,X506,X526,X539,X563,X72,Y438,Y448, must X136,X400,X506,X72,Y448, must not Q467,X384,X452,X454,X469
+reach ok   chain4-rate1+phcut: reached X136,X236,X354,X384,X72, must X136,X72, must not X400
+reach ok   chain4-rate1+phe0: reached B524,Q467,R537,X136,X236,X354,X384,X400,X452,X454,X469,X480,X492,X506,X526,X539,X563,X72,Y438,Y448, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+phelast: reached B524,Q467,R537,X136,X236,X354,X384,X400,X452,X454,X469,X480,X492,X506,X526,X539,X563,X72,Y438,Y448, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain4-rate1+st0: reached B524,Q467,R537,X136,X236,X354,X384,X400,X452,X454,X469,X480,X492,X506,X526,X539,X563,X72,Y438,Y448, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+st0ph0: reached B524,R537,X136,X400,X506,X526,X539,X563,X72,Y438,Y448, must X136,X400,X72, must not X384
+reach ok   chain4-rate1+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   fibonacci-rate4+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   fibonacci-rate4+extra: reached X136,X236,X354,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+ph0: reached B524,R537,X136,X400,X506,X526,X539,X563,X72,Y438,Y448, must X136,X400,X506,X72,Y448, must not Q467,X384,X452,X454,X469
+reach ok   fibonacci-rate4+phcut: reached X136,X236,X354,X384,X72, must X136,X72, must not X400
+reach ok   fibonacci-rate4+phe0: reached B524,Q467,R537,X136,X236,X354,X384,X400,X452,X454,X469,X480,X492,X506,X526,X539,X563,X72,Y438,Y448, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+phelast: reached B524,Q467,R537,X136,X236,X354,X384,X400,X452,X454,X469,X480,X492,X506,X526,X539,X563,X72,Y438,Y448, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   fibonacci-rate4+st0: reached B524,Q467,R537,X136,X236,X354,X384,X400,X452,X454,X469,X480,X492,X506,X526,X539,X563,X72,Y438,Y448, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+st0ph0: reached B524,R537,X136,X400,X506,X526,X539,X563,X72,Y438,Y448, must X136,X400,X72, must not X384
+reach ok   fibonacci-rate4+sthalf: reached X72, must X72, must not X136,X384,X400
+
+boundary X72: 18 visits on 18 runs
+  hd.bytecode                  held 18, failed 0
+  hd.fr.alloc                  held 18, failed 0
+  hd.fr.image                  held 18, failed 0
+  hd.fr.input                  held 18, failed 0
+  hd.fr.len                    held 18, failed 0
+  hd.fr.pre                    held 18, failed 0
+  hd.fr.saved                  held 18, failed 0
+  hd.fr.sp                     held 18, failed 0
+  hd.pub                       held 18, failed 0
+  heap.budget                  held 18, failed 0
+  heap.heap                    held 18, failed 0
+  heap.nodup                   held 18, failed 0
+  heap.perm                    held 18, failed 0
+  reader.left                  held 18, failed 0
+  reader.ptr                   held 18, failed 0
+  reader.room                  held 18, failed 0
+  reader.tracks                held 18, failed 0
+boundary X136: 16 visits on 16 runs
+  hd.bytecode                  held 16, failed 0
+  hd.fr.alloc                  held 16, failed 0
+  hd.fr.image                  held 16, failed 0
+  hd.fr.input                  held 16, failed 0
+  hd.fr.len                    held 16, failed 0
+  hd.fr.pre                    held 16, failed 0
+  hd.fr.saved                  held 16, failed 0
+  hd.fr.sp                     held 16, failed 0
+  hd.pub                       held 16, failed 0
+  heap.budget                  held 16, failed 0
+  heap.heap                    held 16, failed 0
+  heap.nodup                   held 16, failed 0
+  heap.perm                    held 16, failed 0
+  reader                       held 16, failed 0
+  reader.head                  held 16, failed 0
+  stream                       held 16, failed 0
+boundary X384: 34 visits on 12 runs
+  bound                        held 34, failed 0
+  hd.bytecode                  held 34, failed 0
+  hd.fr.alloc                  held 34, failed 0
+  hd.fr.image                  held 34, failed 0
+  hd.fr.input                  held 34, failed 0
+  hd.fr.len                    held 34, failed 0
+  hd.fr.pre                    held 34, failed 0
+  hd.fr.saved                  held 34, failed 0
+  hd.fr.sp                     held 34, failed 0
+  hd.pub                       held 34, failed 0
+  heap.budget                  held 34, failed 0
+  heap.heap                    held 34, failed 0
+  heap.nodup                   held 34, failed 0
+  heap.perm                    held 34, failed 0
+  outer                        held 34, failed 0
+  paths                        held 34, failed 0
+  paths.empty                  held 4, failed 0
+  phase                        held 34, failed 0
+  reader                       held 34, failed 0
+  reader.head                  held 34, failed 0
+  stream                       held 34, failed 0
+boundary X400: 14 visits on 14 runs
+  hd.bytecode                  held 14, failed 0
+  hd.fr.alloc                  held 14, failed 0
+  hd.fr.image                  held 14, failed 0
+  hd.fr.input                  held 14, failed 0
+  hd.fr.len                    held 14, failed 0
+  hd.fr.pre                    held 14, failed 0
+  hd.fr.saved                  held 14, failed 0
+  hd.fr.sp                     held 14, failed 0
+  hd.pub                       held 14, failed 0
+  heap.budget                  held 14, failed 0
+  heap.heap                    held 14, failed 0
+  heap.nodup                   held 14, failed 0
+  heap.perm                    held 14, failed 0
+  idx                          held 14, failed 0
+  outer                        held 14, failed 0
+  reader.head                  held 14, failed 0
+  reader.left                  held 14, failed 0
+  reader.tracks                held 14, failed 0
+  stream                       held 14, failed 0
+boundary X236: 793 visits on 12 runs
+  heap.budget                  held 793, failed 0
+  heap.heap                    held 793, failed 0
+  heap.nodup                   held 793, failed 0
+  heap.perm                    held 793, failed 0
+  ix                           held 793, failed 0
+  lf                           held 793, failed 0
+  npaReg                       held 793, failed 0
+  pq.bound                     held 793, failed 0
+  pq.hd.bytecode               held 793, failed 0
+  pq.hd.fr.alloc               held 793, failed 0
+  pq.hd.fr.image               held 793, failed 0
+  pq.hd.fr.input               held 793, failed 0
+  pq.hd.fr.len                 held 793, failed 0
+  pq.hd.fr.pre                 held 793, failed 0
+  pq.hd.fr.saved               held 793, failed 0
+  pq.hd.fr.sp                  held 793, failed 0
+  pq.hd.pub                    held 793, failed 0
+  pq.head                      held 793, failed 0
+  pq.outer                     held 793, failed 0
+  pq.paths                     held 793, failed 0
+  pq.phase                     held 793, failed 0
+  pq.stream                    held 793, failed 0
+  reader                       held 793, failed 0
+boundary X354: 793 visits on 12 runs
+  heap.budget                  held 793, failed 0
+  heap.heap                    held 793, failed 0
+  heap.nodup                   held 793, failed 0
+  heap.perm                    held 793, failed 0
+  ix                           held 793, failed 0
+  lf                           held 793, failed 0
+  lf.len                       held 793, failed 0
+  npaReg                       held 793, failed 0
+  pq.bound                     held 793, failed 0
+  pq.hd.bytecode               held 793, failed 0
+  pq.hd.fr.alloc               held 793, failed 0
+  pq.hd.fr.image               held 793, failed 0
+  pq.hd.fr.input               held 793, failed 0
+  pq.hd.fr.len                 held 793, failed 0
+  pq.hd.fr.pre                 held 793, failed 0
+  pq.hd.fr.saved               held 793, failed 0
+  pq.hd.fr.sp                  held 793, failed 0
+  pq.hd.pub                    held 793, failed 0
+  pq.head                      held 793, failed 0
+  pq.outer                     held 793, failed 0
+  pq.paths                     held 793, failed 0
+  pq.phase                     held 793, failed 0
+  pq.stream                    held 793, failed 0
+  reader                       held 793, failed 0
+  sibs                         held 793, failed 0
+boundary Y427: 2 visits on 2 runs
+  fz.dec.bytecode              held 2, failed 0
+  fz.dec.dec                   held 2, failed 0
+  fz.dec.fr.alloc              held 2, failed 0
+  fz.dec.fr.image              held 2, failed 0
+  fz.dec.fr.input              held 2, failed 0
+  fz.dec.fr.len                held 2, failed 0
+  fz.dec.fr.pre                held 2, failed 0
+  fz.dec.fr.saved              held 2, failed 0
+  fz.dec.fr.sp                 held 2, failed 0
+  fz.dec.pub                   held 2, failed 0
+  fz.noFail                    held 2, failed 0
+  fz.verdict                   held 2, failed 0
+  heap                         held 2, failed 0
+  outer                        held 2, failed 0
+boundary Y438: 12 visits on 12 runs
+  fz.dec.bytecode              held 12, failed 0
+  fz.dec.dec                   held 12, failed 0
+  fz.dec.fr.alloc              held 12, failed 0
+  fz.dec.fr.image              held 12, failed 0
+  fz.dec.fr.input              held 12, failed 0
+  fz.dec.fr.len                held 12, failed 0
+  fz.dec.fr.pre                held 12, failed 0
+  fz.dec.fr.saved              held 12, failed 0
+  fz.dec.fr.sp                 held 12, failed 0
+  fz.dec.pub                   held 12, failed 0
+  fz.noFail                    held 12, failed 0
+  fz.verdict                   held 12, failed 0
+  heap                         held 12, failed 0
+  outer                        held 12, failed 0
+boundary Y448: 12 visits on 12 runs
+  fz.dec.bytecode              held 12, failed 0
+  fz.dec.dec                   held 12, failed 0
+  fz.dec.fr.alloc              held 12, failed 0
+  fz.dec.fr.image              held 12, failed 0
+  fz.dec.fr.input              held 12, failed 0
+  fz.dec.fr.len                held 12, failed 0
+  fz.dec.fr.pre                held 12, failed 0
+  fz.dec.fr.saved              held 12, failed 0
+  fz.dec.fr.sp                 held 12, failed 0
+  fz.dec.pub                   held 12, failed 0
+  fz.noFail                    held 12, failed 0
+  fz.verdict                   held 12, failed 0
+  heap                         held 12, failed 0
+  outer                        held 12, failed 0
+boundary X454: 24 visits on 8 runs
+  fz.dec.bytecode              held 24, failed 0
+  fz.dec.dec                   held 24, failed 0
+  fz.dec.fr.alloc              held 24, failed 0
+  fz.dec.fr.image              held 24, failed 0
+  fz.dec.fr.input              held 24, failed 0
+  fz.dec.fr.len                held 24, failed 0
+  fz.dec.fr.pre                held 24, failed 0
+  fz.dec.fr.saved              held 24, failed 0
+  fz.dec.fr.sp                 held 24, failed 0
+  fz.dec.pub                   held 24, failed 0
+  fz.list                      held 24, failed 0
+  fz.noFail                    held 24, failed 0
+  fz.verdict                   held 24, failed 0
+  heap                         held 24, failed 0
+  idx                          held 24, failed 0
+  outer                        held 24, failed 0
+boundary X452: 24 visits on 8 runs
+  fz.dec.bytecode              held 24, failed 0
+  fz.dec.dec                   held 24, failed 0
+  fz.dec.fr.alloc              held 24, failed 0
+  fz.dec.fr.image              held 24, failed 0
+  fz.dec.fr.input              held 24, failed 0
+  fz.dec.fr.len                held 24, failed 0
+  fz.dec.fr.pre                held 24, failed 0
+  fz.dec.fr.saved              held 24, failed 0
+  fz.dec.fr.sp                 held 24, failed 0
+  fz.dec.pub                   held 24, failed 0
+  fz.list                      held 24, failed 0
+  fz.noFail                    held 24, failed 0
+  fz.verdict                   held 24, failed 0
+  heap                         held 24, failed 0
+  idx                          held 24, failed 0
+  outer                        held 24, failed 0
+boundary Q467: 525 visits on 8 runs
+  fz.dec.bytecode              held 525, failed 0
+  fz.dec.dec                   held 525, failed 0
+  fz.dec.fr.alloc              held 525, failed 0
+  fz.dec.fr.image              held 525, failed 0
+  fz.dec.fr.input              held 525, failed 0
+  fz.dec.fr.len                held 525, failed 0
+  fz.dec.fr.pre                held 525, failed 0
+  fz.dec.fr.saved              held 525, failed 0
+  fz.dec.fr.sp                 held 525, failed 0
+  fz.dec.pub                   held 525, failed 0
+  fz.list                      held 525, failed 0
+  fz.noFail                    held 525, failed 0
+  fz.verdict                   held 525, failed 0
+  heap                         held 525, failed 0
+  idx                          held 525, failed 0
+  outer                        held 525, failed 0
+  phase                        held 525, failed 0
+boundary X469: 525 visits on 8 runs
+  fz.dec.bytecode              held 525, failed 0
+  fz.dec.dec                   held 525, failed 0
+  fz.dec.fr.alloc              held 525, failed 0
+  fz.dec.fr.image              held 525, failed 0
+  fz.dec.fr.input              held 525, failed 0
+  fz.dec.fr.len                held 525, failed 0
+  fz.dec.fr.pre                held 525, failed 0
+  fz.dec.fr.saved              held 525, failed 0
+  fz.dec.fr.sp                 held 525, failed 0
+  fz.dec.pub                   held 525, failed 0
+  fz.list                      held 525, failed 0
+  fz.noFail                    held 525, failed 0
+  fz.verdict                   held 525, failed 0
+  heap                         held 525, failed 0
+  idx                          held 525, failed 0
+  outer                        held 525, failed 0
+  phase                        held 525, failed 0
+boundary X480: 525 visits on 8 runs
+  fz.dec.bytecode              held 525, failed 0
+  fz.dec.dec                   held 525, failed 0
+  fz.dec.fr.alloc              held 525, failed 0
+  fz.dec.fr.image              held 525, failed 0
+  fz.dec.fr.input              held 525, failed 0
+  fz.dec.fr.len                held 525, failed 0
+  fz.dec.fr.pre                held 525, failed 0
+  fz.dec.fr.saved              held 525, failed 0
+  fz.dec.fr.sp                 held 525, failed 0
+  fz.dec.pub                   held 525, failed 0
+  fz.list                      held 525, failed 0
+  fz.noFail                    held 525, failed 0
+  fz.verdict                   held 525, failed 0
+  heap                         held 525, failed 0
+  idx                          held 525, failed 0
+  outer                        held 525, failed 0
+  phase                        held 525, failed 0
+boundary X492: 24 visits on 8 runs
+  fz.dec.bytecode              held 24, failed 0
+  fz.dec.dec                   held 24, failed 0
+  fz.dec.fr.alloc              held 24, failed 0
+  fz.dec.fr.image              held 24, failed 0
+  fz.dec.fr.input              held 24, failed 0
+  fz.dec.fr.len                held 24, failed 0
+  fz.dec.fr.pre                held 24, failed 0
+  fz.dec.fr.saved              held 24, failed 0
+  fz.dec.fr.sp                 held 24, failed 0
+  fz.dec.pub                   held 24, failed 0
+  fz.list                      held 24, failed 0
+  fz.noFail                    held 24, failed 0
+  fz.verdict                   held 24, failed 0
+  heap                         held 24, failed 0
+  idx                          held 24, failed 0
+  outer                        held 24, failed 0
+  phase                        held 24, failed 0
+boundary X506: 12 visits on 12 runs
+  fz.dec.bytecode              held 12, failed 0
+  fz.dec.dec                   held 12, failed 0
+  fz.dec.fr.alloc              held 12, failed 0
+  fz.dec.fr.image              held 12, failed 0
+  fz.dec.fr.input              held 12, failed 0
+  fz.dec.fr.len                held 12, failed 0
+  fz.dec.fr.pre                held 12, failed 0
+  fz.dec.fr.saved              held 12, failed 0
+  fz.dec.fr.sp                 held 12, failed 0
+  fz.dec.pub                   held 12, failed 0
+  fz.noFail                    held 12, failed 0
+  fz.verdict                   held 12, failed 0
+  heap                         held 12, failed 0
+  outer                        held 12, failed 0
+boundary X526: 12 visits on 12 runs
+  blocks                       held 12, failed 0
+  fb.dec                       held 12, failed 0
+  fb.fr.alloc                  held 12, failed 0
+  fb.fr.image                  held 12, failed 0
+  fb.fr.input                  held 12, failed 0
+  fb.fr.len                    held 12, failed 0
+  fb.fr.pre                    held 12, failed 0
+  fb.fr.saved                  held 12, failed 0
+  fb.fr.sp                     held 12, failed 0
+  fb.header                    held 12, failed 0
+  fb.list                      held 12, failed 0
+  fb.noFail                    held 12, failed 0
+  fb.verdict                   held 12, failed 0
+  heap                         held 12, failed 0
+  idx                          held 12, failed 0
+boundary B524: 12 visits on 12 runs
+  blocks                       held 12, failed 0
+  fb.dec                       held 12, failed 0
+  fb.fr.alloc                  held 12, failed 0
+  fb.fr.image                  held 12, failed 0
+  fb.fr.input                  held 12, failed 0
+  fb.fr.len                    held 12, failed 0
+  fb.fr.pre                    held 12, failed 0
+  fb.fr.saved                  held 12, failed 0
+  fb.fr.sp                     held 12, failed 0
+  fb.header                    held 12, failed 0
+  fb.list                      held 12, failed 0
+  fb.noFail                    held 12, failed 0
+  fb.verdict                   held 12, failed 0
+  heap                         held 12, failed 0
+  idx                          held 12, failed 0
+boundary R537: 456 visits on 12 runs
+  block                        held 456, failed 0
+  blocks                       held 456, failed 0
+  fb.dec                       held 456, failed 0
+  fb.fr.alloc                  held 456, failed 0
+  fb.fr.image                  held 456, failed 0
+  fb.fr.input                  held 456, failed 0
+  fb.fr.len                    held 456, failed 0
+  fb.fr.pre                    held 456, failed 0
+  fb.fr.saved                  held 456, failed 0
+  fb.fr.sp                     held 456, failed 0
+  fb.header                    held 456, failed 0
+  fb.list                      held 456, failed 0
+  fb.noFail                    held 456, failed 0
+  fb.verdict                   held 456, failed 0
+  heap                         held 456, failed 0
+  idx                          held 456, failed 0
+  idx.hdr                      held 456, failed 0
+boundary X539: 456 visits on 12 runs
+  block                        held 456, failed 0
+  blocks                       held 456, failed 0
+  fb.dec                       held 456, failed 0
+  fb.fr.alloc                  held 456, failed 0
+  fb.fr.image                  held 456, failed 0
+  fb.fr.input                  held 456, failed 0
+  fb.fr.len                    held 456, failed 0
+  fb.fr.pre                    held 456, failed 0
+  fb.fr.saved                  held 456, failed 0
+  fb.fr.sp                     held 456, failed 0
+  fb.header                    held 456, failed 0
+  fb.list                      held 456, failed 0
+  fb.noFail                    held 456, failed 0
+  fb.verdict                   held 456, failed 0
+  heap                         held 456, failed 0
+  idx                          held 456, failed 0
+  idx.hdr                      held 456, failed 0
+boundary X563: 12 visits on 12 runs
+  fb.dec                       held 12, failed 0
+  fb.fr.alloc                  held 12, failed 0
+  fb.fr.image                  held 12, failed 0
+  fb.fr.input                  held 12, failed 0
+  fb.fr.len                    held 12, failed 0
+  fb.fr.pre                    held 12, failed 0
+  fb.fr.saved                  held 12, failed 0
+  fb.fr.sp                     held 12, failed 0
+  fb.header                    held 12, failed 0
+  fb.noFail                    held 12, failed 0
+  fb.verdict                   held 12, failed 0
+  heap                         held 12, failed 0
+boundaries never reached: -
+summary: 22 runs, 4301 boundary visits, 0 field failures, 0 reach failures, 0 capture or MainC failures
+rc=0

@@ -1,0 +1,334 @@
+fuzz_main_bounds.py --jobs 6 --err chain1000-rate3.words chain300-rate2.words chain4-rate1.words conditionals-rate2.words fibonacci-rate4.words hash-heap-chain-rate3.words hash-slices-rate1.words heapbuf-dyn-rate2.words hint-rate4.words match-arms-rate3.words unroll-rate4.words wots-walk-rate1.words
+132 runs, mutations -
+done chain1000-rate3+bcerr: halt 1; boundaries -; 0s
+done chain1000-rate3+st0: halt 1; boundaries X136:1 X384:4 X400:1 X72:1; 2s
+done chain1000-rate3+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 3s
+done chain1000-rate3+extra: halt 2; boundaries X136:1 X384:4 X400:1 X72:1; 3s
+done chain1000-rate3+pub3: halt 2; boundaries -; 3s
+done chain1000-rate3+sthalf: halt 2; boundaries X72:1; 2s
+done chain1000-rate3+phcut: halt 2; boundaries X136:1 X384:3 X72:1; 3s
+done chain1000-rate3+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 43s
+done chain300-rate2+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 2s
+done chain1000-rate3+phe0: halt 1; boundaries X136:1 X384:4 X400:1 X72:1; 44s
+done chain300-rate2+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 2s
+done chain300-rate2+bcerr: halt 1; boundaries -; 0s
+done chain300-rate2+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 2s
+done chain300-rate2+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 43s
+done chain300-rate2+pub3: halt 2; boundaries -; 2s
+done chain300-rate2+sthalf: halt 2; boundaries X72:1; 2s
+done chain300-rate2+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 2s
+done chain1000-rate3+phelast: halt 1; boundaries X136:1 X384:4 X400:1 X72:1; 83s
+done chain300-rate2+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 42s
+done chain1000-rate3: halt 0; boundaries X136:1 X384:4 X400:1 X72:1; 92s
+done chain4-rate1+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 3s
+done chain4-rate1+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 2s
+done chain4-rate1+bcerr: halt 1; boundaries -; 0s
+done chain4-rate1+pub3: halt 2; boundaries -; 2s
+done chain4-rate1+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 3s
+done chain4-rate1+sthalf: halt 2; boundaries X72:1; 2s
+done chain4-rate1+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 2s
+done chain300-rate2: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 96s
+done chain4-rate1+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 41s
+done chain300-rate2+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 85s
+done conditionals-rate2+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 2s
+done chain4-rate1+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 41s
+done conditionals-rate2+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 2s
+done conditionals-rate2+bcerr: halt 1; boundaries -; 0s
+done conditionals-rate2+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 2s
+done conditionals-rate2+pub3: halt 2; boundaries -; 2s
+done conditionals-rate2+sthalf: halt 2; boundaries X72:1; 2s
+done conditionals-rate2+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 2s
+done chain4-rate1: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 118s
+done conditionals-rate2+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 42s
+done conditionals-rate2+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 41s
+done fibonacci-rate4+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done fibonacci-rate4+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 1s
+done conditionals-rate2: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 87s
+done fibonacci-rate4+bcerr: halt 1; boundaries -; 0s
+done fibonacci-rate4+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done fibonacci-rate4+pub3: halt 2; boundaries -; 1s
+done fibonacci-rate4+sthalf: halt 2; boundaries X72:1; 1s
+done fibonacci-rate4+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 1s
+done chain4-rate1+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 106s
+done fibonacci-rate4+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 40s
+done conditionals-rate2+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 78s
+done hash-heap-chain-rate3+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done hash-heap-chain-rate3+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 1s
+done hash-heap-chain-rate3+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done hash-heap-chain-rate3+bcerr: halt 1; boundaries -; 0s
+done hash-heap-chain-rate3+pub3: halt 2; boundaries -; 1s
+done hash-heap-chain-rate3+sthalf: halt 2; boundaries X72:1; 1s
+done hash-heap-chain-rate3+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 1s
+done fibonacci-rate4+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 41s
+done fibonacci-rate4: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 71s
+done hash-heap-chain-rate3+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 40s
+done fibonacci-rate4+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 63s
+done hash-slices-rate1+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done hash-slices-rate1+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 1s
+done hash-slices-rate1+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done hash-slices-rate1+bcerr: halt 1; boundaries -; 0s
+done hash-slices-rate1+pub3: halt 2; boundaries -; 0s
+done hash-slices-rate1+sthalf: halt 2; boundaries X72:1; 0s
+done hash-slices-rate1+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 1s
+done hash-heap-chain-rate3+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 40s
+done hash-heap-chain-rate3: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 77s
+done hash-slices-rate1+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 41s
+done hash-slices-rate1+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 40s
+done hash-heap-chain-rate3+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 68s
+done heapbuf-dyn-rate2+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 1s
+done heapbuf-dyn-rate2+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done heapbuf-dyn-rate2+bcerr: halt 1; boundaries -; 0s
+done heapbuf-dyn-rate2+pub3: halt 2; boundaries -; 0s
+done heapbuf-dyn-rate2+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done heapbuf-dyn-rate2+sthalf: halt 2; boundaries X72:1; 0s
+done heapbuf-dyn-rate2+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 1s
+done heapbuf-dyn-rate2+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 39s
+done heapbuf-dyn-rate2+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 39s
+done hash-slices-rate1: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 114s
+done hint-rate4+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done hint-rate4+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 1s
+done hint-rate4+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done hint-rate4+bcerr: halt 1; boundaries -; 0s
+done hint-rate4+pub3: halt 2; boundaries -; 0s
+done hint-rate4+sthalf: halt 2; boundaries X72:1; 0s
+done hint-rate4+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 1s
+done heapbuf-dyn-rate2: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 86s
+done hash-slices-rate1+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 104s
+done heapbuf-dyn-rate2+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 75s
+done hint-rate4+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 38s
+done match-arms-rate3+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 4s
+done match-arms-rate3+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 4s
+done match-arms-rate3+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 4s
+done match-arms-rate3+bcerr: halt 1; boundaries -; 0s
+done match-arms-rate3+pub3: halt 2; boundaries -; 3s
+done match-arms-rate3+sthalf: halt 2; boundaries X72:1; 3s
+done hint-rate4+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 39s
+done match-arms-rate3+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 4s
+done hint-rate4: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 69s
+done match-arms-rate3+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 43s
+done hint-rate4+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 61s
+done unroll-rate4+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done unroll-rate4+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 1s
+done unroll-rate4+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 1s
+done unroll-rate4+bcerr: halt 1; boundaries -; 0s
+done unroll-rate4+pub3: halt 2; boundaries -; 1s
+done unroll-rate4+sthalf: halt 2; boundaries X72:1; 1s
+done unroll-rate4+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 1s
+done match-arms-rate3+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 43s
+done match-arms-rate3: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 78s
+done unroll-rate4+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 39s
+done match-arms-rate3+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 70s
+done unroll-rate4: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 70s
+done wots-walk-rate1+st0ph0: halt 1; boundaries X136:1 X400:1 X72:1; 2s
+done wots-walk-rate1+st0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 3s
+done wots-walk-rate1+bcerr: halt 1; boundaries -; 0s
+done wots-walk-rate1+pub3: halt 2; boundaries -; 2s
+done wots-walk-rate1+extra: halt 2; boundaries X136:1 X384:3 X400:1 X72:1; 2s
+done unroll-rate4+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 40s
+done wots-walk-rate1+sthalf: halt 2; boundaries X72:1; 2s
+done wots-walk-rate1+phcut: halt 2; boundaries X136:1 X384:2 X72:1; 2s
+done wots-walk-rate1+ph0: halt 1; boundaries X136:1 X400:1 X72:1; 40s
+done unroll-rate4+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 62s
+done wots-walk-rate1+phe0: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 41s
+done wots-walk-rate1: halt 0; boundaries X136:1 X384:3 X400:1 X72:1; 114s
+done wots-walk-rate1+phelast: halt 1; boundaries X136:1 X384:3 X400:1 X72:1; 103s
+reach ok   chain1000-rate3+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain1000-rate3+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain1000-rate3+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   chain1000-rate3+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   chain1000-rate3+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain1000-rate3+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain1000-rate3+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain1000-rate3+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain1000-rate3+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   chain1000-rate3+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   chain300-rate2+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain300-rate2+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain300-rate2+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   chain300-rate2+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   chain300-rate2+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain300-rate2+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain300-rate2+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain300-rate2+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain300-rate2+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   chain300-rate2+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   chain4-rate1+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain4-rate1+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   chain4-rate1+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   chain4-rate1+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   chain4-rate1+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   chain4-rate1+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   chain4-rate1+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   conditionals-rate2+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   conditionals-rate2+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   conditionals-rate2+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   conditionals-rate2+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   conditionals-rate2+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   conditionals-rate2+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   conditionals-rate2+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   conditionals-rate2+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   conditionals-rate2+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   conditionals-rate2+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   fibonacci-rate4+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   fibonacci-rate4+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   fibonacci-rate4+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   fibonacci-rate4+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   fibonacci-rate4+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   fibonacci-rate4+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   fibonacci-rate4+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   hash-heap-chain-rate3+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   hash-heap-chain-rate3+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-heap-chain-rate3+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   hash-heap-chain-rate3+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   hash-heap-chain-rate3+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-heap-chain-rate3+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-heap-chain-rate3+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   hash-heap-chain-rate3+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-heap-chain-rate3+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   hash-heap-chain-rate3+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   hash-slices-rate1+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   hash-slices-rate1+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-slices-rate1+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   hash-slices-rate1+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   hash-slices-rate1+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-slices-rate1+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-slices-rate1+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   hash-slices-rate1+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hash-slices-rate1+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   hash-slices-rate1+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   heapbuf-dyn-rate2+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   heapbuf-dyn-rate2+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   heapbuf-dyn-rate2+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   heapbuf-dyn-rate2+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   heapbuf-dyn-rate2+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   heapbuf-dyn-rate2+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   heapbuf-dyn-rate2+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   heapbuf-dyn-rate2+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   heapbuf-dyn-rate2+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   heapbuf-dyn-rate2+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   hint-rate4+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   hint-rate4+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hint-rate4+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   hint-rate4+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   hint-rate4+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hint-rate4+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hint-rate4+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   hint-rate4+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   hint-rate4+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   hint-rate4+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   match-arms-rate3+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   match-arms-rate3+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   match-arms-rate3+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   match-arms-rate3+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   match-arms-rate3+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   match-arms-rate3+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   match-arms-rate3+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   match-arms-rate3+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   match-arms-rate3+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   match-arms-rate3+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   unroll-rate4+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   unroll-rate4+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   unroll-rate4+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   unroll-rate4+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   unroll-rate4+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   unroll-rate4+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   unroll-rate4+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   unroll-rate4+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   unroll-rate4+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   unroll-rate4+sthalf: reached X72, must X72, must not X136,X384,X400
+reach ok   wots-walk-rate1+bcerr: reached -, must -, must not X136,X384,X400,X72
+reach ok   wots-walk-rate1+extra: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   wots-walk-rate1+ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   wots-walk-rate1+phcut: reached X136,X384,X72, must X136,X72, must not X400
+reach ok   wots-walk-rate1+phe0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   wots-walk-rate1+phelast: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   wots-walk-rate1+pub3: reached -, must -, must not X136,X384,X400,X72
+reach ok   wots-walk-rate1+st0: reached X136,X384,X400,X72, must X136,X384,X400,X72, must not -
+reach ok   wots-walk-rate1+st0ph0: reached X136,X400,X72, must X136,X400,X72, must not X384
+reach ok   wots-walk-rate1+sthalf: reached X72, must X72, must not X136,X384,X400
+
+boundary X72: 108 visits on 108 runs
+  hd.bytecode                  held 108, failed 0
+  hd.fr.alloc                  held 108, failed 0
+  hd.fr.image                  held 108, failed 0
+  hd.fr.input                  held 108, failed 0
+  hd.fr.len                    held 108, failed 0
+  hd.fr.pre                    held 108, failed 0
+  hd.fr.saved                  held 108, failed 0
+  hd.fr.sp                     held 108, failed 0
+  hd.pub                       held 108, failed 0
+  heap.budget                  held 108, failed 0
+  heap.heap                    held 108, failed 0
+  heap.nodup                   held 108, failed 0
+  heap.perm                    held 108, failed 0
+  reader.left                  held 108, failed 0
+  reader.ptr                   held 108, failed 0
+  reader.room                  held 108, failed 0
+  reader.tracks                held 108, failed 0
+boundary X136: 96 visits on 96 runs
+  hd.bytecode                  held 96, failed 0
+  hd.fr.alloc                  held 96, failed 0
+  hd.fr.image                  held 96, failed 0
+  hd.fr.input                  held 96, failed 0
+  hd.fr.len                    held 96, failed 0
+  hd.fr.pre                    held 96, failed 0
+  hd.fr.saved                  held 96, failed 0
+  hd.fr.sp                     held 96, failed 0
+  hd.pub                       held 96, failed 0
+  heap.budget                  held 96, failed 0
+  heap.heap                    held 96, failed 0
+  heap.nodup                   held 96, failed 0
+  heap.perm                    held 96, failed 0
+  reader                       held 96, failed 0
+  reader.head                  held 96, failed 0
+  stream                       held 96, failed 0
+boundary X384: 210 visits on 72 runs
+  bound                        held 210, failed 0
+  hd.bytecode                  held 210, failed 0
+  hd.fr.alloc                  held 210, failed 0
+  hd.fr.image                  held 210, failed 0
+  hd.fr.input                  held 210, failed 0
+  hd.fr.len                    held 210, failed 0
+  hd.fr.pre                    held 210, failed 0
+  hd.fr.saved                  held 210, failed 0
+  hd.fr.sp                     held 210, failed 0
+  hd.pub                       held 210, failed 0
+  heap.budget                  held 210, failed 0
+  heap.heap                    held 210, failed 0
+  heap.nodup                   held 210, failed 0
+  heap.perm                    held 210, failed 0
+  outer                        held 210, failed 0
+  paths                        held 210, failed 0
+  paths.empty                  held 24, failed 0
+  phase                        held 210, failed 0
+  reader                       held 210, failed 0
+  reader.head                  held 210, failed 0
+  stream                       held 210, failed 0
+boundary X400: 84 visits on 84 runs
+  hd.bytecode                  held 84, failed 0
+  hd.fr.alloc                  held 84, failed 0
+  hd.fr.image                  held 84, failed 0
+  hd.fr.input                  held 84, failed 0
+  hd.fr.len                    held 84, failed 0
+  hd.fr.pre                    held 84, failed 0
+  hd.fr.saved                  held 84, failed 0
+  hd.fr.sp                     held 84, failed 0
+  hd.pub                       held 84, failed 0
+  heap.budget                  held 84, failed 0
+  heap.heap                    held 84, failed 0
+  heap.nodup                   held 84, failed 0
+  heap.perm                    held 84, failed 0
+  idx                          held 84, failed 0
+  outer                        held 84, failed 0
+  reader.head                  held 84, failed 0
+  reader.left                  held 84, failed 0
+  reader.tracks                held 84, failed 0
+  stream                       held 84, failed 0
+boundaries never reached: -
+summary: 132 runs, 498 boundary visits, 0 field failures, 0 reach failures, 0 capture or MainC failures

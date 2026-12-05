@@ -1,0 +1,761 @@
+fuzz_walk_cuts.py --jobs 4 --mutate mc-M3L-off1 /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain1000-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain300-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/conditionals-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/fibonacci-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-heap-chain-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hash-slices-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/heapbuf-dyn-rate2.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/hint-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/match-arms-rate3.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/unroll-rate4.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-flip.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1-trunc.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/wots-walk-rate1.words
+36 runs, mutations mc-M3L-off1
+done chain1000-rate3-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done chain1000-rate3-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done chain4-rate1-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done chain4-rate1-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done chain1000-rate3: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain300-rate2: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done fibonacci-rate4-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done fibonacci-rate4-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-heap-chain-rate3-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done chain4-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done conditionals-rate2: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hash-slices-rate1-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done heapbuf-dyn-rate2-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done heapbuf-dyn-rate2-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done fibonacci-rate4: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done hash-heap-chain-rate3: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done heapbuf-dyn-rate2: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done hash-slices-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done hint-rate4: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1-trunc: None; cuts M1 M2 M3L M3P M3Q M3S
+done wots-walk-rate1-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done match-arms-rate3: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done unroll-rate4: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done wots-walk-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+run chain1000-rate3-trunc: halt 2; twin None; cuts M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94
+run chain1000-rate3-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain300-rate2-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run chain300-rate2-trunc: halt 2; twin None; cuts M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96
+run chain4-rate1-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105
+run chain4-rate1-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run conditionals-rate2-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run conditionals-rate2-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91
+run chain1000-rate3: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:89 M3L:145 M3P:4 M3Q:66 M3S:94 M4:1 M5B:1 M5P:4 M5Q:66 M5R:51 M5V:1
+run chain300-rate2: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:88 M3L:167 M3P:3 M3Q:66 M3S:96 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run fibonacci-rate4-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83
+run fibonacci-rate4-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run hash-heap-chain-rate3-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run hash-heap-chain-rate3-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86
+run chain4-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run conditionals-rate2: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:37 M5V:1
+run hash-slices-rate1-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hash-slices-rate1-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105
+run heapbuf-dyn-rate2-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run heapbuf-dyn-rate2-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91
+run fibonacci-rate4: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:26 M5V:1
+run hint-rate4-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run hint-rate4-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83
+run hash-heap-chain-rate3: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:34 M5V:1
+run match-arms-rate3-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run match-arms-rate3-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86
+run heapbuf-dyn-rate2: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:171 M3P:3 M3Q:67 M3S:91 M4:1 M5B:1 M5P:3 M5Q:67 M5R:18 M5V:1
+run unroll-rate4-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run unroll-rate4-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83
+run hash-slices-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:30 M5V:1
+run hint-rate4: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:23 M5V:1
+run wots-walk-rate1-trunc: halt 2; twin None; cuts M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105
+run wots-walk-rate1-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+run match-arms-rate3: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:141 M3P:3 M3Q:66 M3S:86 M4:1 M5B:1 M5P:3 M5Q:66 M5R:51 M5V:1
+run unroll-rate4: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:126 M3P:3 M3Q:65 M3S:83 M4:1 M5B:1 M5P:3 M5Q:65 M5R:31 M5V:1
+run wots-walk-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:47 M5V:1
+
+twin sides: none at read_ood grind: 12, ok: 12, None: 12
+cut M1: 36 visits on 36 runs
+  count                    held 36, failed 0
+  fr.alloc                 held 36, failed 0
+  fr.image                 held 36, failed 0
+  fr.input                 held 36, failed 0
+  fr.len                   held 36, failed 0
+  fr.pre                   held 36, failed 0
+  fr.saved                 held 36, failed 0
+  fr.sp                    held 36, failed 0
+  result.some              held 36, failed 0
+  result.some.heap.budget  held 36, failed 0
+  result.some.heap.heap    held 36, failed 0
+  result.some.heap.nodup   held 36, failed 0
+  result.some.heap.perm    held 36, failed 0
+cut M2: 3111 visits on 36 runs
+  buf                      held 3111, failed 0
+  count                    held 3111, failed 0
+  hd.bytecode              held 3111, failed 0
+  hd.fr.alloc              held 3111, failed 0
+  hd.fr.image              held 3111, failed 0
+  hd.fr.input              held 3111, failed 0
+  hd.fr.len                held 3111, failed 0
+  hd.fr.pre                held 3111, failed 0
+  hd.fr.saved              held 3111, failed 0
+  hd.fr.sp                 held 3111, failed 0
+  hd.pub                   held 3111, failed 0
+  heap.budget              held 3111, failed 0
+  heap.heap                held 3111, failed 0
+  heap.nodup               held 3111, failed 0
+  heap.perm                held 3111, failed 0
+  reader                   held 3111, failed 0
+cut M3P: 111 visits on 36 runs
+  bound                    held 111, failed 0
+  hd.bytecode              held 111, failed 0
+  hd.fr.alloc              held 111, failed 0
+  hd.fr.image              held 111, failed 0
+  hd.fr.input              held 111, failed 0
+  hd.fr.len                held 111, failed 0
+  hd.fr.pre                held 111, failed 0
+  hd.fr.saved              held 111, failed 0
+  hd.fr.sp                 held 111, failed 0
+  hd.pub                   held 111, failed 0
+  heap.budget              held 111, failed 0
+  heap.heap                held 111, failed 0
+  heap.nodup               held 111, failed 0
+  heap.perm                held 111, failed 0
+  idx                      held 111, failed 0
+  outer                    held 111, failed 0
+  reader                   held 111, failed 0
+  stream                   held 111, failed 0
+cut M3Q: 2400 visits on 36 runs
+  heap.budget              held 2400, failed 0
+  heap.heap                held 2400, failed 0
+  heap.nodup               held 2400, failed 0
+  heap.perm                held 2400, failed 0
+  idx                      held 2400, failed 0
+  pq.bound                 held 2400, failed 0
+  pq.hd.bytecode           held 2400, failed 0
+  pq.hd.fr.alloc           held 2400, failed 0
+  pq.hd.fr.image           held 2400, failed 0
+  pq.hd.fr.input           held 2400, failed 0
+  pq.hd.fr.len             held 2400, failed 0
+  pq.hd.fr.pre             held 2400, failed 0
+  pq.hd.fr.saved           held 2400, failed 0
+  pq.hd.fr.sp              held 2400, failed 0
+  pq.hd.pub                held 2400, failed 0
+  pq.head                  held 2400, failed 0
+  pq.outer                 held 2400, failed 0
+  pq.paths                 held 2400, failed 0
+  pq.phase                 held 2400, failed 0
+  pq.stream                held 2400, failed 0
+  reader                   held 2400, failed 0
+cut M3L: 6255 visits on 36 runs
+  heap.budget              held 6255, failed 0
+  heap.heap                held 6255, failed 0
+  heap.nodup               held 6255, failed 0
+  heap.perm                held 6255, failed 0
+  ix                       held 6255, failed 0
+  lf                       held 6255, failed 0
+  npaReg                   held 6255, failed 0
+  pq.bound                 held 6255, failed 0
+  pq.hd.bytecode           held 6255, failed 0
+  pq.hd.fr.alloc           held 6255, failed 0
+  pq.hd.fr.image           held 6255, failed 0
+  pq.hd.fr.input           held 6255, failed 0
+  pq.hd.fr.len             held 6255, failed 0
+  pq.hd.fr.pre             held 6255, failed 0
+  pq.hd.fr.saved           held 6255, failed 0
+  pq.hd.fr.sp              held 6255, failed 0
+  pq.hd.pub                held 6255, failed 0
+  pq.head                  held 6255, failed 0
+  pq.outer                 held 6255, failed 0
+  pq.paths                 held 6255, failed 0
+  pq.phase                 held 6255, failed 0
+  pq.stream                held 6255, failed 0
+  reader                   held 6255, failed 0
+  reader.bound             held 6255, failed 0
+cut M3S: 3324 visits on 36 runs
+  heap.budget              held 3324, failed 0
+  heap.heap                held 3324, failed 0
+  heap.nodup               held 3324, failed 0
+  heap.perm                held 3324, failed 0
+  ix                       held 3324, failed 0
+  lf                       held 3324, failed 0
+  npaReg                   held 3324, failed 0
+  pq.bound                 held 3324, failed 0
+  pq.hd.bytecode           held 3324, failed 0
+  pq.hd.fr.alloc           held 3324, failed 0
+  pq.hd.fr.image           held 3324, failed 0
+  pq.hd.fr.input           held 3324, failed 0
+  pq.hd.fr.len             held 3324, failed 0
+  pq.hd.fr.pre             held 3324, failed 0
+  pq.hd.fr.saved           held 3324, failed 0
+  pq.hd.fr.sp              held 3324, failed 0
+  pq.hd.pub                held 3324, failed 0
+  pq.head                  held 3324, failed 0
+  pq.outer                 held 3324, failed 0
+  pq.paths                 held 3324, failed 0
+  pq.phase                 held 3324, failed 0
+  pq.stream                held 3324, failed 0
+  reader                   held 3324, failed 0
+  reader.bound             held 3324, failed 0
+  sibs                     held 3324, failed 0
+cut M4: 24 visits on 24 runs
+  dec.bytecode             held 24, failed 0
+  dec.dec                  held 24, failed 0
+  dec.fr.alloc             held 24, failed 0
+  dec.fr.image             held 24, failed 0
+  dec.fr.input             held 24, failed 0
+  dec.fr.len               held 24, failed 0
+  dec.fr.pre               held 24, failed 0
+  dec.fr.saved             held 24, failed 0
+  dec.fr.sp                held 24, failed 0
+  dec.pub                  held 24, failed 0
+  noFail                   held 24, failed 0
+  proof                    held 24, failed 0
+  result.none              held 12, failed 0
+  result.none.heap         held 12, failed 0
+  result.some              held 12, failed 0
+  result.some.heap         held 12, failed 0
+cut M5P: 74 visits on 24 runs
+  fz.dec.bytecode          held 74, failed 0
+  fz.dec.dec               held 74, failed 0
+  fz.dec.fr.alloc          held 74, failed 0
+  fz.dec.fr.image          held 74, failed 0
+  fz.dec.fr.input          held 74, failed 0
+  fz.dec.fr.len            held 74, failed 0
+  fz.dec.fr.pre            held 74, failed 0
+  fz.dec.fr.saved          held 74, failed 0
+  fz.dec.fr.sp             held 74, failed 0
+  fz.dec.pub               held 74, failed 0
+  fz.list                  held 74, failed 0
+  fz.noFail                held 74, failed 0
+  fz.verdict               held 74, failed 0
+  heap                     held 74, failed 0
+  idx                      held 74, failed 0
+  outer                    held 74, failed 0
+cut M5Q: 1600 visits on 24 runs
+  fz.dec.bytecode          held 1600, failed 0
+  fz.dec.dec               held 1600, failed 0
+  fz.dec.fr.alloc          held 1600, failed 0
+  fz.dec.fr.image          held 1600, failed 0
+  fz.dec.fr.input          held 1600, failed 0
+  fz.dec.fr.len            held 1600, failed 0
+  fz.dec.fr.pre            held 1600, failed 0
+  fz.dec.fr.saved          held 1600, failed 0
+  fz.dec.fr.sp             held 1600, failed 0
+  fz.dec.pub               held 1600, failed 0
+  fz.list                  held 1600, failed 0
+  fz.noFail                held 1600, failed 0
+  fz.verdict               held 1600, failed 0
+  heap                     held 1600, failed 0
+  idx                      held 1600, failed 0
+  outer                    held 1600, failed 0
+  phase                    held 1600, failed 0
+cut M5B: 24 visits on 24 runs
+  blocks                   held 24, failed 0
+  fb.dec                   held 24, failed 0
+  fb.fr.alloc              held 24, failed 0
+  fb.fr.image              held 24, failed 0
+  fb.fr.input              held 24, failed 0
+  fb.fr.len                held 24, failed 0
+  fb.fr.pre                held 24, failed 0
+  fb.fr.saved              held 24, failed 0
+  fb.fr.sp                 held 24, failed 0
+  fb.header                held 24, failed 0
+  fb.list                  held 24, failed 0
+  fb.noFail                held 24, failed 0
+  fb.verdict               held 24, failed 0
+  heap                     held 24, failed 0
+  idx                      held 24, failed 0
+cut M5R: 898 visits on 24 runs
+  block                    held 898, failed 0
+  blocks                   held 898, failed 0
+  fb.dec                   held 898, failed 0
+  fb.fr.alloc              held 898, failed 0
+  fb.fr.image              held 898, failed 0
+  fb.fr.input              held 898, failed 0
+  fb.fr.len                held 898, failed 0
+  fb.fr.pre                held 898, failed 0
+  fb.fr.saved              held 898, failed 0
+  fb.fr.sp                 held 898, failed 0
+  fb.header                held 898, failed 0
+  fb.list                  held 898, failed 0
+  fb.noFail                held 898, failed 0
+  fb.verdict               held 898, failed 0
+  heap                     held 898, failed 0
+  idx                      held 898, failed 0
+cut M5V: 24 visits on 24 runs
+  dec                      held 24, failed 0
+  fr.alloc                 held 24, failed 0
+  fr.image                 held 24, failed 0
+  fr.input                 held 24, failed 0
+  fr.len                   held 24, failed 0
+  fr.pre                   held 24, failed 0
+  fr.saved                 held 24, failed 0
+  fr.sp                    held 24, failed 0
+  heap                     held 24, failed 0
+  noFail                   held 24, failed 0
+  verdict                  held 24, failed 0
+cut C1: 24 visits on 24 runs
+  bcReg                    held 24, failed 0
+  fr.bytecode              held 24, failed 0
+  fr.pre                   held 24, failed 0
+  fr.saved                 held 24, failed 0
+  fr.sp                    held 24, failed 0
+  noFail                   held 24, failed 0
+  result.some              held 24, failed 0
+  result.some.heap.budget  held 24, failed 0
+  result.some.heap.charged held 24, failed 0
+  result.some.heap.fresh   held 24, failed 0
+  result.some.heap.nodup   held 24, failed 0
+  result.some.heap.perm    held 24, failed 0
+  slot                     held 24, failed 0
+  words                    held 24, failed 0
+cut C2: 24 visits on 24 runs
+  alloc                    held 24, failed 0
+  ann                      held 24, failed 0
+  fr.bytecode              held 24, failed 0
+  fr.pre                   held 24, failed 0
+  fr.saved                 held 24, failed 0
+  fr.sp                    held 24, failed 0
+  model                    held 24, failed 0
+  noFail                   held 24, failed 0
+  rate                     held 24, failed 0
+  result.some              held 24, failed 0
+  result.some.heap.budget  held 24, failed 0
+  result.some.heap.charged held 24, failed 0
+  result.some.heap.fresh   held 24, failed 0
+  result.some.heap.nodup   held 24, failed 0
+  result.some.heap.perm    held 24, failed 0
+  rows                     held 24, failed 0
+  slot                     held 24, failed 0
+  transcript               held 24, failed 0
+  words                    held 24, failed 0
+cut C3: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  halves                   held 12, failed 0
+  hd.alloc8                held 12, failed 0
+  hd.ann                   held 12, failed 0
+  hd.bus                   held 12, failed 0
+  hd.fr.bytecode           held 12, failed 0
+  hd.fr.pre                held 12, failed 0
+  hd.fr.saved              held 12, failed 0
+  hd.fr.sp                 held 12, failed 0
+  hd.halvesCap             held 12, failed 0
+  hd.layout                held 12, failed 0
+  hd.ood                   held 12, failed 0
+  hd.rate                  held 12, failed 0
+  hd.root                  held 12, failed 0
+  hd.rows                  held 12, failed 0
+  hd.slot                  held 12, failed 0
+  hd.words                 held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  nC                       held 12, failed 0
+  transcript               held 12, failed 0
+cut C4: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  grindF                   held 12, failed 0
+  halves                   held 12, failed 0
+  hd.alloc8                held 12, failed 0
+  hd.ann                   held 12, failed 0
+  hd.bus                   held 12, failed 0
+  hd.fr.bytecode           held 12, failed 0
+  hd.fr.pre                held 12, failed 0
+  hd.fr.saved              held 12, failed 0
+  hd.fr.sp                 held 12, failed 0
+  hd.halvesCap             held 12, failed 0
+  hd.layout                held 12, failed 0
+  hd.ood                   held 12, failed 0
+  hd.rate                  held 12, failed 0
+  hd.root                  held 12, failed 0
+  hd.rows                  held 12, failed 0
+  hd.slot                  held 12, failed 0
+  hd.words                 held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  nC                       held 12, failed 0
+  result.some              held 12, failed 0
+cut C5: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  halves                   held 12, failed 0
+  hd.alloc8                held 12, failed 0
+  hd.ann                   held 12, failed 0
+  hd.bus                   held 12, failed 0
+  hd.fr.bytecode           held 12, failed 0
+  hd.fr.pre                held 12, failed 0
+  hd.fr.saved              held 12, failed 0
+  hd.fr.sp                 held 12, failed 0
+  hd.halvesCap             held 12, failed 0
+  hd.layout                held 12, failed 0
+  hd.ood                   held 12, failed 0
+  hd.rate                  held 12, failed 0
+  hd.root                  held 12, failed 0
+  hd.rows                  held 12, failed 0
+  hd.slot                  held 12, failed 0
+  hd.words                 held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  result.some              held 12, failed 0
+  result.some.heap.budget  held 12, failed 0
+  result.some.heap.charged held 12, failed 0
+  result.some.heap.fresh   held 12, failed 0
+  result.some.heap.nodup   held 12, failed 0
+  result.some.heap.perm    held 12, failed 0
+  totP                     held 12, failed 0
+  tsF                      held 12, failed 0
+  xi                       held 12, failed 0
+cut C6: 72 visits on 12 runs
+  bases                    held 72, failed 0
+  claims                   held 72, failed 0
+  heap.budget              held 72, failed 0
+  heap.charged             held 72, failed 0
+  heap.fresh               held 72, failed 0
+  heap.nodup               held 72, failed 0
+  heap.perm                held 72, failed 0
+  idx                      held 72, failed 0
+  md.alloc                 held 72, failed 0
+  md.ann                   held 72, failed 0
+  md.busRest               held 72, failed 0
+  md.evs                   held 72, failed 0
+  md.fr.bytecode           held 72, failed 0
+  md.fr.pre                held 72, failed 0
+  md.fr.saved              held 72, failed 0
+  md.fr.sp                 held 72, failed 0
+  md.halves                held 72, failed 0
+  md.layout                held 72, failed 0
+  md.ptrs                  held 72, failed 0
+  md.rate                  held 72, failed 0
+  md.rows                  held 72, failed 0
+  md.slot                  held 72, failed 0
+  md.words                 held 72, failed 0
+  md.xi                    held 72, failed 0
+  model                    held 72, failed 0
+  model.noFail             held 72, failed 0
+  ood                      held 72, failed 0
+  root                     held 72, failed 0
+  slotReg                  held 72, failed 0
+  transcript               held 72, failed 0
+cut C7: 1836 visits on 12 runs
+  bases                    held 1836, failed 0
+  claims                   held 1836, failed 0
+  clone                    held 1836, failed 0
+  heap.budget              held 1836, failed 0
+  heap.charged             held 1836, failed 0
+  heap.fresh               held 1836, failed 0
+  heap.nodup               held 1836, failed 0
+  heap.perm                held 1836, failed 0
+  idx                      held 1836, failed 0
+  md.alloc                 held 1836, failed 0
+  md.ann                   held 1836, failed 0
+  md.busRest               held 1836, failed 0
+  md.evs                   held 1836, failed 0
+  md.fr.bytecode           held 1836, failed 0
+  md.fr.pre                held 1836, failed 0
+  md.fr.saved              held 1836, failed 0
+  md.fr.sp                 held 1836, failed 0
+  md.halves                held 1836, failed 0
+  md.layout                held 1836, failed 0
+  md.ptrs                  held 1836, failed 0
+  md.rate                  held 1836, failed 0
+  md.rows                  held 1836, failed 0
+  md.slot                  held 1836, failed 0
+  md.words                 held 1836, failed 0
+  md.xi                    held 1836, failed 0
+  model                    held 1836, failed 0
+  model.noFail             held 1836, failed 0
+  ood                      held 1836, failed 0
+  rg                       held 1836, failed 0
+  root                     held 1836, failed 0
+  transcript               held 1836, failed 0
+cut CT: 12 visits on 12 runs
+  claims                   held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  md.alloc                 held 12, failed 0
+  md.ann                   held 12, failed 0
+  md.busRest               held 12, failed 0
+  md.evs                   held 12, failed 0
+  md.fr.bytecode           held 12, failed 0
+  md.fr.pre                held 12, failed 0
+  md.fr.saved              held 12, failed 0
+  md.fr.sp                 held 12, failed 0
+  md.halves                held 12, failed 0
+  md.layout                held 12, failed 0
+  md.ptrs                  held 12, failed 0
+  md.rate                  held 12, failed 0
+  md.rows                  held 12, failed 0
+  md.slot                  held 12, failed 0
+  md.words                 held 12, failed 0
+  md.xi                    held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  ood                      held 12, failed 0
+  root                     held 12, failed 0
+  slotReg                  held 12, failed 0
+  transcript               held 12, failed 0
+cut C8: 24 visits on 12 runs
+  claims                   held 24, failed 0
+  heap.budget              held 24, failed 0
+  heap.charged             held 24, failed 0
+  heap.fresh               held 24, failed 0
+  heap.nodup               held 24, failed 0
+  heap.perm                held 24, failed 0
+  idx                      held 24, failed 0
+  item                     held 24, failed 0
+  md.alloc                 held 24, failed 0
+  md.ann                   held 24, failed 0
+  md.busRest               held 24, failed 0
+  md.evs                   held 24, failed 0
+  md.fr.bytecode           held 24, failed 0
+  md.fr.pre                held 24, failed 0
+  md.fr.saved              held 24, failed 0
+  md.fr.sp                 held 24, failed 0
+  md.halves                held 24, failed 0
+  md.layout                held 24, failed 0
+  md.ptrs                  held 24, failed 0
+  md.rate                  held 24, failed 0
+  md.rows                  held 24, failed 0
+  md.slot                  held 24, failed 0
+  md.words                 held 24, failed 0
+  md.xi                    held 24, failed 0
+  model                    held 24, failed 0
+  model.noFail             held 24, failed 0
+  ood                      held 24, failed 0
+  point.pubPt              held 24, failed 0
+  point.regs               held 24, failed 0
+  root                     held 24, failed 0
+  slotReg                  held 24, failed 0
+  transcript               held 24, failed 0
+  zip                      held 24, failed 0
+cut C8x: 12 visits on 12 runs
+  claims                   held 12, failed 0
+  halvesReg                held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  md.alloc                 held 12, failed 0
+  md.ann                   held 12, failed 0
+  md.busRest               held 12, failed 0
+  md.evs                   held 12, failed 0
+  md.fr.bytecode           held 12, failed 0
+  md.fr.pre                held 12, failed 0
+  md.fr.saved              held 12, failed 0
+  md.fr.sp                 held 12, failed 0
+  md.halves                held 12, failed 0
+  md.layout                held 12, failed 0
+  md.ptrs                  held 12, failed 0
+  md.rate                  held 12, failed 0
+  md.rows                  held 12, failed 0
+  md.slot                  held 12, failed 0
+  md.words                 held 12, failed 0
+  md.xi                    held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  ood                      held 12, failed 0
+  point                    held 12, failed 0
+  root                     held 12, failed 0
+  transcript               held 12, failed 0
+cut C9: 12 visits on 12 runs
+  claims                   held 12, failed 0
+  md.alloc                 held 12, failed 0
+  md.ann                   held 12, failed 0
+  md.busRest               held 12, failed 0
+  md.evs                   held 12, failed 0
+  md.fr.bytecode           held 12, failed 0
+  md.fr.pre                held 12, failed 0
+  md.fr.saved              held 12, failed 0
+  md.fr.sp                 held 12, failed 0
+  md.halves                held 12, failed 0
+  md.layout                held 12, failed 0
+  md.ptrs                  held 12, failed 0
+  md.rate                  held 12, failed 0
+  md.rows                  held 12, failed 0
+  md.slot                  held 12, failed 0
+  md.words                 held 12, failed 0
+  md.xi                    held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  ood                      held 12, failed 0
+  point                    held 12, failed 0
+  pos                      held 12, failed 0
+  result.some              held 12, failed 0
+  result.some.heap.budget  held 12, failed 0
+  result.some.heap.charged held 12, failed 0
+  result.some.heap.fresh   held 12, failed 0
+  result.some.heap.nodup   held 12, failed 0
+  result.some.heap.perm    held 12, failed 0
+  rg                       held 12, failed 0
+  ringF                    held 12, failed 0
+  root                     held 12, failed 0
+  slices                   held 12, failed 0
+cut C10: 12 visits on 12 runs
+  claims                   held 12, failed 0
+  extF                     held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  md.alloc                 held 12, failed 0
+  md.ann                   held 12, failed 0
+  md.busRest               held 12, failed 0
+  md.evs                   held 12, failed 0
+  md.fr.bytecode           held 12, failed 0
+  md.fr.pre                held 12, failed 0
+  md.fr.saved              held 12, failed 0
+  md.fr.sp                 held 12, failed 0
+  md.halves                held 12, failed 0
+  md.layout                held 12, failed 0
+  md.ptrs                  held 12, failed 0
+  md.rate                  held 12, failed 0
+  md.rows                  held 12, failed 0
+  md.slot                  held 12, failed 0
+  md.words                 held 12, failed 0
+  md.xi                    held 12, failed 0
+  model                    held 12, failed 0
+  model.noFail             held 12, failed 0
+  point                    held 12, failed 0
+  pos                      held 12, failed 0
+  result.some              held 12, failed 0
+  slices                   held 12, failed 0
+  stk                      held 12, failed 0
+cut COk: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  ann                      held 12, failed 0
+  busPt                    held 12, failed 0
+  forms                    held 12, failed 0
+  fr.bytecode              held 12, failed 0
+  fr.pre                   held 12, failed 0
+  fr.saved                 held 12, failed 0
+  fr.sp                    held 12, failed 0
+  halves                   held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  layout                   held 12, failed 0
+  model                    held 12, failed 0
+  totals                   held 12, failed 0
+  xi                       held 12, failed 0
+cut E522: 12 visits on 12 runs; 12 visits on Ok runs skipped
+  fin.fr.bytecode          held 12, failed 0
+  fin.fr.pre               held 12, failed 0
+  fin.fr.saved             held 12, failed 0
+  fin.fr.sp                held 12, failed 0
+  fin.model                held 12, failed 0
+  fin.tag                  held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+cut E511: 12 visits on 12 runs
+  ann                      held 12, failed 0
+  fin.fr.bytecode          held 12, failed 0
+  fin.fr.pre               held 12, failed 0
+  fin.fr.saved             held 12, failed 0
+  fin.fr.sp                held 12, failed 0
+  fin.model                held 12, failed 0
+  fin.tag                  held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+cut E501: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  ann                      held 12, failed 0
+  fin.fr.bytecode          held 12, failed 0
+  fin.fr.pre               held 12, failed 0
+  fin.fr.saved             held 12, failed 0
+  fin.fr.sp                held 12, failed 0
+  fin.model                held 12, failed 0
+  fin.tag                  held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  rows                     held 12, failed 0
+cut E498: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  ann                      held 12, failed 0
+  fin.fr.bytecode          held 12, failed 0
+  fin.fr.pre               held 12, failed 0
+  fin.fr.saved             held 12, failed 0
+  fin.fr.sp                held 12, failed 0
+  fin.model                held 12, failed 0
+  fin.tag                  held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  layout                   held 12, failed 0
+  rows                     held 12, failed 0
+cut E488: 12 visits on 12 runs
+  alloc                    held 12, failed 0
+  ann                      held 12, failed 0
+  fin.fr.bytecode          held 12, failed 0
+  fin.fr.pre               held 12, failed 0
+  fin.fr.saved             held 12, failed 0
+  fin.fr.sp                held 12, failed 0
+  fin.model                held 12, failed 0
+  fin.tag                  held 12, failed 0
+  halves                   held 12, failed 0
+  heap.budget              held 12, failed 0
+  heap.charged             held 12, failed 0
+  heap.fresh               held 12, failed 0
+  heap.nodup               held 12, failed 0
+  heap.perm                held 12, failed 0
+  layout                   held 12, failed 0
+  rows                     held 12, failed 0
+cut E477: 0 visits on 0 runs
+cut E479: 0 visits on 0 runs
+cut E437: 0 visits on 0 runs
+cut E1053: 0 visits on 0 runs
+cut E1068: 0 visits on 0 runs
+cut E1079: 0 visits on 0 runs
+cuts never reached: E477, E479, E437, E1053, E1068, E1079
+budget ratios ((tau - tau0) / the budget's room above tau0, max over visits):
+  budget C1: 1.0000
+  budget C10: 0.0552
+  budget C2: 0.0337
+  budget C3: 0.0417
+  budget C4: 0.0417
+  budget C5: 0.0416
+  budget C6: 0.0433
+  budget C7: 0.0469
+  budget C8: 0.0501
+  budget C8x: 0.0501
+  budget C9: 0.0434
+  budget COk: 0.0350
+  budget CT: 0.0469
+  budget E488: 0.0337
+  budget E498: 0.0337
+  budget E501: 0.0000
+  budget E511: 0.0000
+  budget E522: 0.0000
+  budget M1: 0.0256
+  budget M2: 0.2157
+  budget M3L: 0.7205
+  budget M3P: 0.7034
+  budget M3Q: 0.7051
+  budget M3S: 0.7207
+summary: 36 runs, 20017 cut visits, 0 field failures, 0 capture or WalkC failures
+rc=0

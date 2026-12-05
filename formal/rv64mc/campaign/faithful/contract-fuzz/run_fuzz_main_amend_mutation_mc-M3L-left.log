@@ -1,0 +1,693 @@
+fuzz_walk_cuts.py --jobs 2 --mutate mc-M3L-left /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1.words /tmp/claude-1001/-home-devops-leanEthereum-leanVM/8545834e-7a84-4af6-8e09-68bc67f58599/scratchpad/run-wi/capture/words/chain4-rate1-flip.words
+2 runs, mutations mc-M3L-left
+done chain4-rate1-flip: none at read_ood grind; cuts C1 C2 E488 E498 E501 E511 E522 M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+done chain4-rate1: ok; cuts C1 C10 C2 C3 C4 C5 C6 C7 C8 C8x C9 COk CT M1 M2 M3L M3P M3Q M3S M4 M5B M5P M5Q M5R M5V
+run chain4-rate1-flip: halt 1; twin none at read_ood grind; cuts C1:1 C2:1 E488:1 E498:1 E501:1 E511:1 E522:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+run chain4-rate1: halt 0; twin ok; cuts C1:1 C10:1 C2:1 C3:1 C4:1 C5:1 C6:6 C7:153 C8:2 C8x:1 C9:1 COk:1 CT:1 M1:1 M2:86 M3L:257 M3P:3 M3Q:69 M3S:105 M4:1 M5B:1 M5P:3 M5Q:69 M5R:50 M5V:1
+
+twin sides: none at read_ood grind: 1, ok: 1
+cut M1: 2 visits on 2 runs
+  count                    held 2, failed 0
+  fr.alloc                 held 2, failed 0
+  fr.image                 held 2, failed 0
+  fr.input                 held 2, failed 0
+  fr.len                   held 2, failed 0
+  fr.pre                   held 2, failed 0
+  fr.saved                 held 2, failed 0
+  fr.sp                    held 2, failed 0
+  result.some              held 2, failed 0
+  result.some.heap.budget  held 2, failed 0
+  result.some.heap.heap    held 2, failed 0
+  result.some.heap.nodup   held 2, failed 0
+  result.some.heap.perm    held 2, failed 0
+cut M2: 172 visits on 2 runs
+  buf                      held 172, failed 0
+  count                    held 172, failed 0
+  hd.bytecode              held 172, failed 0
+  hd.fr.alloc              held 172, failed 0
+  hd.fr.image              held 172, failed 0
+  hd.fr.input              held 172, failed 0
+  hd.fr.len                held 172, failed 0
+  hd.fr.pre                held 172, failed 0
+  hd.fr.saved              held 172, failed 0
+  hd.fr.sp                 held 172, failed 0
+  hd.pub                   held 172, failed 0
+  heap.budget              held 172, failed 0
+  heap.heap                held 172, failed 0
+  heap.nodup               held 172, failed 0
+  heap.perm                held 172, failed 0
+  reader                   held 172, failed 0
+cut M3P: 6 visits on 2 runs
+  bound                    held 6, failed 0
+  hd.bytecode              held 6, failed 0
+  hd.fr.alloc              held 6, failed 0
+  hd.fr.image              held 6, failed 0
+  hd.fr.input              held 6, failed 0
+  hd.fr.len                held 6, failed 0
+  hd.fr.pre                held 6, failed 0
+  hd.fr.saved              held 6, failed 0
+  hd.fr.sp                 held 6, failed 0
+  hd.pub                   held 6, failed 0
+  heap.budget              held 6, failed 0
+  heap.heap                held 6, failed 0
+  heap.nodup               held 6, failed 0
+  heap.perm                held 6, failed 0
+  idx                      held 6, failed 0
+  outer                    held 6, failed 0
+  reader                   held 6, failed 0
+  stream                   held 6, failed 0
+cut M3Q: 138 visits on 2 runs
+  heap.budget              held 138, failed 0
+  heap.heap                held 138, failed 0
+  heap.nodup               held 138, failed 0
+  heap.perm                held 138, failed 0
+  idx                      held 138, failed 0
+  pq.bound                 held 138, failed 0
+  pq.hd.bytecode           held 138, failed 0
+  pq.hd.fr.alloc           held 138, failed 0
+  pq.hd.fr.image           held 138, failed 0
+  pq.hd.fr.input           held 138, failed 0
+  pq.hd.fr.len             held 138, failed 0
+  pq.hd.fr.pre             held 138, failed 0
+  pq.hd.fr.saved           held 138, failed 0
+  pq.hd.fr.sp              held 138, failed 0
+  pq.hd.pub                held 138, failed 0
+  pq.head                  held 138, failed 0
+  pq.outer                 held 138, failed 0
+  pq.paths                 held 138, failed 0
+  pq.phase                 held 138, failed 0
+  pq.stream                held 138, failed 0
+  reader                   held 138, failed 0
+cut M3L: 514 visits on 2 runs
+  heap.budget              held 514, failed 0
+  heap.heap                held 514, failed 0
+  heap.nodup               held 514, failed 0
+  heap.perm                held 514, failed 0
+  ix                       held 514, failed 0
+  lf                       held 514, failed 0
+  npaReg                   held 514, failed 0
+  pq.bound                 held 514, failed 0
+  pq.hd.bytecode           held 514, failed 0
+  pq.hd.fr.alloc           held 514, failed 0
+  pq.hd.fr.image           held 514, failed 0
+  pq.hd.fr.input           held 514, failed 0
+  pq.hd.fr.len             held 514, failed 0
+  pq.hd.fr.pre             held 514, failed 0
+  pq.hd.fr.saved           held 514, failed 0
+  pq.hd.fr.sp              held 514, failed 0
+  pq.hd.pub                held 514, failed 0
+  pq.head                  held 514, failed 0
+  pq.outer                 held 514, failed 0
+  pq.paths                 held 514, failed 0
+  pq.phase                 held 514, failed 0
+  pq.stream                held 514, failed 0
+  reader                   held 514, failed 0
+  reader.bound             held 0, failed 514; e.g. l 64, words left 33012 [chain4-rate1-flip]
+cut M3S: 210 visits on 2 runs
+  heap.budget              held 210, failed 0
+  heap.heap                held 210, failed 0
+  heap.nodup               held 210, failed 0
+  heap.perm                held 210, failed 0
+  ix                       held 210, failed 0
+  lf                       held 210, failed 0
+  npaReg                   held 210, failed 0
+  pq.bound                 held 210, failed 0
+  pq.hd.bytecode           held 210, failed 0
+  pq.hd.fr.alloc           held 210, failed 0
+  pq.hd.fr.image           held 210, failed 0
+  pq.hd.fr.input           held 210, failed 0
+  pq.hd.fr.len             held 210, failed 0
+  pq.hd.fr.pre             held 210, failed 0
+  pq.hd.fr.saved           held 210, failed 0
+  pq.hd.fr.sp              held 210, failed 0
+  pq.hd.pub                held 210, failed 0
+  pq.head                  held 210, failed 0
+  pq.outer                 held 210, failed 0
+  pq.paths                 held 210, failed 0
+  pq.phase                 held 210, failed 0
+  pq.stream                held 210, failed 0
+  reader                   held 210, failed 0
+  reader.bound             held 210, failed 0
+  sibs                     held 210, failed 0
+cut M4: 2 visits on 2 runs
+  dec.bytecode             held 2, failed 0
+  dec.dec                  held 2, failed 0
+  dec.fr.alloc             held 2, failed 0
+  dec.fr.image             held 2, failed 0
+  dec.fr.input             held 2, failed 0
+  dec.fr.len               held 2, failed 0
+  dec.fr.pre               held 2, failed 0
+  dec.fr.saved             held 2, failed 0
+  dec.fr.sp                held 2, failed 0
+  dec.pub                  held 2, failed 0
+  noFail                   held 2, failed 0
+  proof                    held 2, failed 0
+  result.none              held 1, failed 0
+  result.none.heap         held 1, failed 0
+  result.some              held 1, failed 0
+  result.some.heap         held 1, failed 0
+cut M5P: 6 visits on 2 runs
+  fz.dec.bytecode          held 6, failed 0
+  fz.dec.dec               held 6, failed 0
+  fz.dec.fr.alloc          held 6, failed 0
+  fz.dec.fr.image          held 6, failed 0
+  fz.dec.fr.input          held 6, failed 0
+  fz.dec.fr.len            held 6, failed 0
+  fz.dec.fr.pre            held 6, failed 0
+  fz.dec.fr.saved          held 6, failed 0
+  fz.dec.fr.sp             held 6, failed 0
+  fz.dec.pub               held 6, failed 0
+  fz.list                  held 6, failed 0
+  fz.noFail                held 6, failed 0
+  fz.verdict               held 6, failed 0
+  heap                     held 6, failed 0
+  idx                      held 6, failed 0
+  outer                    held 6, failed 0
+cut M5Q: 138 visits on 2 runs
+  fz.dec.bytecode          held 138, failed 0
+  fz.dec.dec               held 138, failed 0
+  fz.dec.fr.alloc          held 138, failed 0
+  fz.dec.fr.image          held 138, failed 0
+  fz.dec.fr.input          held 138, failed 0
+  fz.dec.fr.len            held 138, failed 0
+  fz.dec.fr.pre            held 138, failed 0
+  fz.dec.fr.saved          held 138, failed 0
+  fz.dec.fr.sp             held 138, failed 0
+  fz.dec.pub               held 138, failed 0
+  fz.list                  held 138, failed 0
+  fz.noFail                held 138, failed 0
+  fz.verdict               held 138, failed 0
+  heap                     held 138, failed 0
+  idx                      held 138, failed 0
+  outer                    held 138, failed 0
+  phase                    held 138, failed 0
+cut M5B: 2 visits on 2 runs
+  blocks                   held 2, failed 0
+  fb.dec                   held 2, failed 0
+  fb.fr.alloc              held 2, failed 0
+  fb.fr.image              held 2, failed 0
+  fb.fr.input              held 2, failed 0
+  fb.fr.len                held 2, failed 0
+  fb.fr.pre                held 2, failed 0
+  fb.fr.saved              held 2, failed 0
+  fb.fr.sp                 held 2, failed 0
+  fb.header                held 2, failed 0
+  fb.list                  held 2, failed 0
+  fb.noFail                held 2, failed 0
+  fb.verdict               held 2, failed 0
+  heap                     held 2, failed 0
+  idx                      held 2, failed 0
+cut M5R: 100 visits on 2 runs
+  block                    held 100, failed 0
+  blocks                   held 100, failed 0
+  fb.dec                   held 100, failed 0
+  fb.fr.alloc              held 100, failed 0
+  fb.fr.image              held 100, failed 0
+  fb.fr.input              held 100, failed 0
+  fb.fr.len                held 100, failed 0
+  fb.fr.pre                held 100, failed 0
+  fb.fr.saved              held 100, failed 0
+  fb.fr.sp                 held 100, failed 0
+  fb.header                held 100, failed 0
+  fb.list                  held 100, failed 0
+  fb.noFail                held 100, failed 0
+  fb.verdict               held 100, failed 0
+  heap                     held 100, failed 0
+  idx                      held 100, failed 0
+cut M5V: 2 visits on 2 runs
+  dec                      held 2, failed 0
+  fr.alloc                 held 2, failed 0
+  fr.image                 held 2, failed 0
+  fr.input                 held 2, failed 0
+  fr.len                   held 2, failed 0
+  fr.pre                   held 2, failed 0
+  fr.saved                 held 2, failed 0
+  fr.sp                    held 2, failed 0
+  heap                     held 2, failed 0
+  noFail                   held 2, failed 0
+  verdict                  held 2, failed 0
+cut C1: 2 visits on 2 runs
+  bcReg                    held 2, failed 0
+  fr.bytecode              held 2, failed 0
+  fr.pre                   held 2, failed 0
+  fr.saved                 held 2, failed 0
+  fr.sp                    held 2, failed 0
+  noFail                   held 2, failed 0
+  result.some              held 2, failed 0
+  result.some.heap.budget  held 2, failed 0
+  result.some.heap.charged held 2, failed 0
+  result.some.heap.fresh   held 2, failed 0
+  result.some.heap.nodup   held 2, failed 0
+  result.some.heap.perm    held 2, failed 0
+  slot                     held 2, failed 0
+  words                    held 2, failed 0
+cut C2: 2 visits on 2 runs
+  alloc                    held 2, failed 0
+  ann                      held 2, failed 0
+  fr.bytecode              held 2, failed 0
+  fr.pre                   held 2, failed 0
+  fr.saved                 held 2, failed 0
+  fr.sp                    held 2, failed 0
+  model                    held 2, failed 0
+  noFail                   held 2, failed 0
+  rate                     held 2, failed 0
+  result.some              held 2, failed 0
+  result.some.heap.budget  held 2, failed 0
+  result.some.heap.charged held 2, failed 0
+  result.some.heap.fresh   held 2, failed 0
+  result.some.heap.nodup   held 2, failed 0
+  result.some.heap.perm    held 2, failed 0
+  rows                     held 2, failed 0
+  slot                     held 2, failed 0
+  transcript               held 2, failed 0
+  words                    held 2, failed 0
+cut C3: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  halves                   held 1, failed 0
+  hd.alloc8                held 1, failed 0
+  hd.ann                   held 1, failed 0
+  hd.bus                   held 1, failed 0
+  hd.fr.bytecode           held 1, failed 0
+  hd.fr.pre                held 1, failed 0
+  hd.fr.saved              held 1, failed 0
+  hd.fr.sp                 held 1, failed 0
+  hd.halvesCap             held 1, failed 0
+  hd.layout                held 1, failed 0
+  hd.ood                   held 1, failed 0
+  hd.rate                  held 1, failed 0
+  hd.root                  held 1, failed 0
+  hd.rows                  held 1, failed 0
+  hd.slot                  held 1, failed 0
+  hd.words                 held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  nC                       held 1, failed 0
+  transcript               held 1, failed 0
+cut C4: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  grindF                   held 1, failed 0
+  halves                   held 1, failed 0
+  hd.alloc8                held 1, failed 0
+  hd.ann                   held 1, failed 0
+  hd.bus                   held 1, failed 0
+  hd.fr.bytecode           held 1, failed 0
+  hd.fr.pre                held 1, failed 0
+  hd.fr.saved              held 1, failed 0
+  hd.fr.sp                 held 1, failed 0
+  hd.halvesCap             held 1, failed 0
+  hd.layout                held 1, failed 0
+  hd.ood                   held 1, failed 0
+  hd.rate                  held 1, failed 0
+  hd.root                  held 1, failed 0
+  hd.rows                  held 1, failed 0
+  hd.slot                  held 1, failed 0
+  hd.words                 held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  nC                       held 1, failed 0
+  result.some              held 1, failed 0
+cut C5: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  halves                   held 1, failed 0
+  hd.alloc8                held 1, failed 0
+  hd.ann                   held 1, failed 0
+  hd.bus                   held 1, failed 0
+  hd.fr.bytecode           held 1, failed 0
+  hd.fr.pre                held 1, failed 0
+  hd.fr.saved              held 1, failed 0
+  hd.fr.sp                 held 1, failed 0
+  hd.halvesCap             held 1, failed 0
+  hd.layout                held 1, failed 0
+  hd.ood                   held 1, failed 0
+  hd.rate                  held 1, failed 0
+  hd.root                  held 1, failed 0
+  hd.rows                  held 1, failed 0
+  hd.slot                  held 1, failed 0
+  hd.words                 held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  result.some              held 1, failed 0
+  result.some.heap.budget  held 1, failed 0
+  result.some.heap.charged held 1, failed 0
+  result.some.heap.fresh   held 1, failed 0
+  result.some.heap.nodup   held 1, failed 0
+  result.some.heap.perm    held 1, failed 0
+  totP                     held 1, failed 0
+  tsF                      held 1, failed 0
+  xi                       held 1, failed 0
+cut C6: 6 visits on 1 runs
+  bases                    held 6, failed 0
+  claims                   held 6, failed 0
+  heap.budget              held 6, failed 0
+  heap.charged             held 6, failed 0
+  heap.fresh               held 6, failed 0
+  heap.nodup               held 6, failed 0
+  heap.perm                held 6, failed 0
+  idx                      held 6, failed 0
+  md.alloc                 held 6, failed 0
+  md.ann                   held 6, failed 0
+  md.busRest               held 6, failed 0
+  md.evs                   held 6, failed 0
+  md.fr.bytecode           held 6, failed 0
+  md.fr.pre                held 6, failed 0
+  md.fr.saved              held 6, failed 0
+  md.fr.sp                 held 6, failed 0
+  md.halves                held 6, failed 0
+  md.layout                held 6, failed 0
+  md.ptrs                  held 6, failed 0
+  md.rate                  held 6, failed 0
+  md.rows                  held 6, failed 0
+  md.slot                  held 6, failed 0
+  md.words                 held 6, failed 0
+  md.xi                    held 6, failed 0
+  model                    held 6, failed 0
+  model.noFail             held 6, failed 0
+  ood                      held 6, failed 0
+  root                     held 6, failed 0
+  slotReg                  held 6, failed 0
+  transcript               held 6, failed 0
+cut C7: 153 visits on 1 runs
+  bases                    held 153, failed 0
+  claims                   held 153, failed 0
+  clone                    held 153, failed 0
+  heap.budget              held 153, failed 0
+  heap.charged             held 153, failed 0
+  heap.fresh               held 153, failed 0
+  heap.nodup               held 153, failed 0
+  heap.perm                held 153, failed 0
+  idx                      held 153, failed 0
+  md.alloc                 held 153, failed 0
+  md.ann                   held 153, failed 0
+  md.busRest               held 153, failed 0
+  md.evs                   held 153, failed 0
+  md.fr.bytecode           held 153, failed 0
+  md.fr.pre                held 153, failed 0
+  md.fr.saved              held 153, failed 0
+  md.fr.sp                 held 153, failed 0
+  md.halves                held 153, failed 0
+  md.layout                held 153, failed 0
+  md.ptrs                  held 153, failed 0
+  md.rate                  held 153, failed 0
+  md.rows                  held 153, failed 0
+  md.slot                  held 153, failed 0
+  md.words                 held 153, failed 0
+  md.xi                    held 153, failed 0
+  model                    held 153, failed 0
+  model.noFail             held 153, failed 0
+  ood                      held 153, failed 0
+  rg                       held 153, failed 0
+  root                     held 153, failed 0
+  transcript               held 153, failed 0
+cut CT: 1 visits on 1 runs
+  claims                   held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  md.alloc                 held 1, failed 0
+  md.ann                   held 1, failed 0
+  md.busRest               held 1, failed 0
+  md.evs                   held 1, failed 0
+  md.fr.bytecode           held 1, failed 0
+  md.fr.pre                held 1, failed 0
+  md.fr.saved              held 1, failed 0
+  md.fr.sp                 held 1, failed 0
+  md.halves                held 1, failed 0
+  md.layout                held 1, failed 0
+  md.ptrs                  held 1, failed 0
+  md.rate                  held 1, failed 0
+  md.rows                  held 1, failed 0
+  md.slot                  held 1, failed 0
+  md.words                 held 1, failed 0
+  md.xi                    held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  ood                      held 1, failed 0
+  root                     held 1, failed 0
+  slotReg                  held 1, failed 0
+  transcript               held 1, failed 0
+cut C8: 2 visits on 1 runs
+  claims                   held 2, failed 0
+  heap.budget              held 2, failed 0
+  heap.charged             held 2, failed 0
+  heap.fresh               held 2, failed 0
+  heap.nodup               held 2, failed 0
+  heap.perm                held 2, failed 0
+  idx                      held 2, failed 0
+  item                     held 2, failed 0
+  md.alloc                 held 2, failed 0
+  md.ann                   held 2, failed 0
+  md.busRest               held 2, failed 0
+  md.evs                   held 2, failed 0
+  md.fr.bytecode           held 2, failed 0
+  md.fr.pre                held 2, failed 0
+  md.fr.saved              held 2, failed 0
+  md.fr.sp                 held 2, failed 0
+  md.halves                held 2, failed 0
+  md.layout                held 2, failed 0
+  md.ptrs                  held 2, failed 0
+  md.rate                  held 2, failed 0
+  md.rows                  held 2, failed 0
+  md.slot                  held 2, failed 0
+  md.words                 held 2, failed 0
+  md.xi                    held 2, failed 0
+  model                    held 2, failed 0
+  model.noFail             held 2, failed 0
+  ood                      held 2, failed 0
+  point.pubPt              held 2, failed 0
+  point.regs               held 2, failed 0
+  root                     held 2, failed 0
+  slotReg                  held 2, failed 0
+  transcript               held 2, failed 0
+  zip                      held 2, failed 0
+cut C8x: 1 visits on 1 runs
+  claims                   held 1, failed 0
+  halvesReg                held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  md.alloc                 held 1, failed 0
+  md.ann                   held 1, failed 0
+  md.busRest               held 1, failed 0
+  md.evs                   held 1, failed 0
+  md.fr.bytecode           held 1, failed 0
+  md.fr.pre                held 1, failed 0
+  md.fr.saved              held 1, failed 0
+  md.fr.sp                 held 1, failed 0
+  md.halves                held 1, failed 0
+  md.layout                held 1, failed 0
+  md.ptrs                  held 1, failed 0
+  md.rate                  held 1, failed 0
+  md.rows                  held 1, failed 0
+  md.slot                  held 1, failed 0
+  md.words                 held 1, failed 0
+  md.xi                    held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  ood                      held 1, failed 0
+  point                    held 1, failed 0
+  root                     held 1, failed 0
+  transcript               held 1, failed 0
+cut C9: 1 visits on 1 runs
+  claims                   held 1, failed 0
+  md.alloc                 held 1, failed 0
+  md.ann                   held 1, failed 0
+  md.busRest               held 1, failed 0
+  md.evs                   held 1, failed 0
+  md.fr.bytecode           held 1, failed 0
+  md.fr.pre                held 1, failed 0
+  md.fr.saved              held 1, failed 0
+  md.fr.sp                 held 1, failed 0
+  md.halves                held 1, failed 0
+  md.layout                held 1, failed 0
+  md.ptrs                  held 1, failed 0
+  md.rate                  held 1, failed 0
+  md.rows                  held 1, failed 0
+  md.slot                  held 1, failed 0
+  md.words                 held 1, failed 0
+  md.xi                    held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  ood                      held 1, failed 0
+  point                    held 1, failed 0
+  pos                      held 1, failed 0
+  result.some              held 1, failed 0
+  result.some.heap.budget  held 1, failed 0
+  result.some.heap.charged held 1, failed 0
+  result.some.heap.fresh   held 1, failed 0
+  result.some.heap.nodup   held 1, failed 0
+  result.some.heap.perm    held 1, failed 0
+  rg                       held 1, failed 0
+  ringF                    held 1, failed 0
+  root                     held 1, failed 0
+  slices                   held 1, failed 0
+cut C10: 1 visits on 1 runs
+  claims                   held 1, failed 0
+  extF                     held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  md.alloc                 held 1, failed 0
+  md.ann                   held 1, failed 0
+  md.busRest               held 1, failed 0
+  md.evs                   held 1, failed 0
+  md.fr.bytecode           held 1, failed 0
+  md.fr.pre                held 1, failed 0
+  md.fr.saved              held 1, failed 0
+  md.fr.sp                 held 1, failed 0
+  md.halves                held 1, failed 0
+  md.layout                held 1, failed 0
+  md.ptrs                  held 1, failed 0
+  md.rate                  held 1, failed 0
+  md.rows                  held 1, failed 0
+  md.slot                  held 1, failed 0
+  md.words                 held 1, failed 0
+  md.xi                    held 1, failed 0
+  model                    held 1, failed 0
+  model.noFail             held 1, failed 0
+  point                    held 1, failed 0
+  pos                      held 1, failed 0
+  result.some              held 1, failed 0
+  slices                   held 1, failed 0
+  stk                      held 1, failed 0
+cut COk: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  ann                      held 1, failed 0
+  busPt                    held 1, failed 0
+  forms                    held 1, failed 0
+  fr.bytecode              held 1, failed 0
+  fr.pre                   held 1, failed 0
+  fr.saved                 held 1, failed 0
+  fr.sp                    held 1, failed 0
+  halves                   held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  layout                   held 1, failed 0
+  model                    held 1, failed 0
+  totals                   held 1, failed 0
+  xi                       held 1, failed 0
+cut E522: 1 visits on 1 runs; 1 visits on Ok runs skipped
+  fin.fr.bytecode          held 1, failed 0
+  fin.fr.pre               held 1, failed 0
+  fin.fr.saved             held 1, failed 0
+  fin.fr.sp                held 1, failed 0
+  fin.model                held 1, failed 0
+  fin.tag                  held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+cut E511: 1 visits on 1 runs
+  ann                      held 1, failed 0
+  fin.fr.bytecode          held 1, failed 0
+  fin.fr.pre               held 1, failed 0
+  fin.fr.saved             held 1, failed 0
+  fin.fr.sp                held 1, failed 0
+  fin.model                held 1, failed 0
+  fin.tag                  held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+cut E501: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  ann                      held 1, failed 0
+  fin.fr.bytecode          held 1, failed 0
+  fin.fr.pre               held 1, failed 0
+  fin.fr.saved             held 1, failed 0
+  fin.fr.sp                held 1, failed 0
+  fin.model                held 1, failed 0
+  fin.tag                  held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  rows                     held 1, failed 0
+cut E498: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  ann                      held 1, failed 0
+  fin.fr.bytecode          held 1, failed 0
+  fin.fr.pre               held 1, failed 0
+  fin.fr.saved             held 1, failed 0
+  fin.fr.sp                held 1, failed 0
+  fin.model                held 1, failed 0
+  fin.tag                  held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  layout                   held 1, failed 0
+  rows                     held 1, failed 0
+cut E488: 1 visits on 1 runs
+  alloc                    held 1, failed 0
+  ann                      held 1, failed 0
+  fin.fr.bytecode          held 1, failed 0
+  fin.fr.pre               held 1, failed 0
+  fin.fr.saved             held 1, failed 0
+  fin.fr.sp                held 1, failed 0
+  fin.model                held 1, failed 0
+  fin.tag                  held 1, failed 0
+  halves                   held 1, failed 0
+  heap.budget              held 1, failed 0
+  heap.charged             held 1, failed 0
+  heap.fresh               held 1, failed 0
+  heap.nodup               held 1, failed 0
+  heap.perm                held 1, failed 0
+  layout                   held 1, failed 0
+  rows                     held 1, failed 0
+cut E477: 0 visits on 0 runs
+cut E479: 0 visits on 0 runs
+cut E437: 0 visits on 0 runs
+cut E1053: 0 visits on 0 runs
+cut E1068: 0 visits on 0 runs
+cut E1079: 0 visits on 0 runs
+cuts never reached: E477, E479, E437, E1053, E1068, E1079
+budget ratios ((tau - tau0) / the budget's room above tau0, max over visits):
+  budget C1: 0.0000
+  budget C10: 0.0522
+  budget C2: 0.0336
+  budget C3: 0.0414
+  budget C4: 0.0414
+  budget C5: 0.0413
+  budget C6: 0.0420
+  budget C7: 0.0451
+  budget C8: 0.0483
+  budget C8x: 0.0483
+  budget C9: 0.0419
+  budget COk: 0.0348
+  budget CT: 0.0451
+  budget E488: 0.0336
+  budget E498: 0.0336
+  budget E501: 0.0000
+  budget E511: 0.0000
+  budget E522: 0.0000
+  budget M1: 0.0092
+  budget M2: 0.0730
+  budget M3L: 0.4223
+  budget M3P: 0.4022
+  budget M3Q: 0.4042
+  budget M3S: 0.4225
+summary: 2 runs, 1470 cut visits, 514 field failures, 0 capture or WalkC failures
+rc=1

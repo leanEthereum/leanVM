@@ -9,8 +9,8 @@
 
   **What every cut carries.**
   * The frame (`Fr`): the entry's precondition and the image's allocator, `sp`, the write set since the entry
-    (`FrameW` of `MainC`'s `HeapW env [] []`), the callee-saved area, the input's words (outside the write set), and
-    `s4 = ALLOC` (label 16).
+    (`FrameW` of `MainC`'s `HeapW env [] []`), the static data and the code as at entry, the callee-saved area, the
+    input's words (outside the write set), and `s4 = ALLOC` (label 16).
   * The reader (`Rd`): the decoder's state `s` at word `pos` (`Tracks`: `decodeInput words` is what the rest of the
     reads give on the words not yet read), the reader's pointer at that word and the count of the words left.
   * The heap (`HeapM`): the live set the blocks the cut names, in the heap and distinct, the allocator in memory, and
@@ -84,13 +84,16 @@ variable (env : EnvH) (words : List Word) (R0 : Reg → Word) (m0 : MachineState
   (regs : Reg → Word) (m : MachineState)
 
 /-- **What every cut keeps**: the entry's precondition and input bound, the image's allocator, the stack pointer,
-the write set since the entry, the callee-saved area, the input's words, `ALLOC` in `s4`. -/
+the write set since the entry, the static data and the code as at entry, the callee-saved area, the input's words,
+`ALLOC` in `s4`. -/
 structure Fr : Prop where
   pre : MainPreH words R0 m0
   len : words.length < maxDecodeWords
   image : env.alloc = AllocEnv.image
   sp : regs .x2 = spOf R0
   frame : FrameW (HeapW env [] [] (fun _ _ _ => False) R0 m0) m0 m
+  static : env.Static m
+  code : m.code = m0.code
   saved : Saved R0 m
   input : ∀ i (h : i < words.length), m.getMem (inputBase + BitVec.ofNat 64 (8 * i)) = words[i]
   alloc : regs .x20 = allocW env
@@ -215,7 +218,7 @@ structure M3Q (h : Head) (b : Model.BytecodeRust) (bbs bst bop bpa : List Hole) 
 
 /-- **`M3L`, label 228**: path `i`'s leaf of `l = s2` words being copied, `w < l` copied: the leaf's buffer at `t4`
 (`a0` its end), `a1` the next source word, `a2` the next destination; `s7` the leaf index, `s3` the leaf's first
-word, `s6` the words left before the leaf's (`s1` at the index). -/
+word, `s6` the words left before the leaf's (`s1` at the index); the leaf within the words left (checked at 206). -/
 structure M3L (h : Head) (b : Model.BytecodeRust) (bbs bst bop bpa bl : List Hole) (nph npa : Nat) (q : Loop)
     (idx l w : Nat) : Prop where
   pq : Pq env words R0 m0 regs m h b bbs bst bop bpa nph npa q
@@ -226,12 +229,13 @@ structure M3L (h : Head) (b : Model.BytecodeRust) (bbs bst bop bpa bl : List Hol
     ∀ j < w, m.getMem (regs .x29 + BitVec.ofNat 64 (8 * j)) = m.getMem (regs .x19 + BitVec.ofNat 64 (8 * j))
   npaReg : regs .x27 = BitVec.ofNat 64 npa
   reader : ∃ pos, Rd words (.leaf q idx l) pos (regs .x19) (BitVec.ofNat 64 (words.length - pos)) ∧
-    regs .x9 + 16#64 = regs .x19 ∧ regs .x22 = BitVec.ofNat 64 (words.length - pos + 2)
+    regs .x9 + 16#64 = regs .x19 ∧ regs .x22 = BitVec.ofNat 64 (words.length - pos + 2) ∧ l ≤ words.length - pos
   heap : HeapM env live m (bbs ++ bst ++ bop ++ bpa ++ bl) (pathsSpent h nph npa q + vecBytes l 8)
 
 /-- **`M3S`, label 286**: path `i`'s siblings' loop, `sacc` read of `hs = s9`: the leaf at `t4` (`s2` words, `bl`),
 the siblings' buffer at `a0` (capacity `a1`), `a2` the next sibling's slot plus 16, `s7` the reader, `a3` the
-siblings' end in the input, `s10` the words left; the leaf index at `0x38`, `8 l` at `0x8`. -/
+siblings' end in the input, `s10` the words left; the leaf index at `0x38`, `8 l` at `0x8`; the siblings left
+within the words left (checked at 280). -/
 structure M3S (h : Head) (b : Model.BytecodeRust) (bbs bst bop bpa bl bsb : List Hole) (nph npa : Nat) (q : Loop)
     (idx : Nat) (leaf : List K) (hs : Nat) (sacc : List Digest) : Prop where
   pq : Pq env words R0 m0 regs m h b bbs bst bop bpa nph npa q
@@ -247,7 +251,7 @@ structure M3S (h : Head) (b : Model.BytecodeRust) (bbs bst bop bpa bl bsb : List
   reader : ∃ pos, Rd words (.sib q idx leaf (hs - sacc.length) sacc) pos (regs .x23)
       (BitVec.ofNat 64 (words.length - pos)) ∧
     regs .x13 = regs .x23 + BitVec.ofNat 64 (32 * (hs - sacc.length)) ∧
-    regs .x26 = BitVec.ofNat 64 (words.length - pos)
+    regs .x26 = BitVec.ofNat 64 (words.length - pos) ∧ 4 * (hs - sacc.length) ≤ words.length - pos
   heap : HeapM env live m (bbs ++ bst ++ bop ++ bpa ++ bl ++ bsb)
     (pathsSpent h nph npa q + vecBytes leaf.length 8 + vecBytes hs 32)
 
