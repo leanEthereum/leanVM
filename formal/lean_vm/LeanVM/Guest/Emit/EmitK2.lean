@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.LocT
+public import LeanVM.Guest.Emit.Cells
 import LeanVM.Guest.TrieFacts
 
 /-!
@@ -266,7 +266,7 @@ noncomputable def entryOkT (cf : Core.Fn) (C : Cert) (A : Choices) (cl : Core.V 
       | some (.fpg 0) => true
       | _ => false))
 
-/-- `entryOkT` but the cells' bounds, which `locOk` gives. -/
+/-- `entryOkT` but the cells' bounds, which `CellsOk` gives. -/
 noncomputable def entryOkR (cf : Core.Fn) (C : Cert) (A : Choices) (cl : Core.V → ℕ) : Bool :=
   runAtK cl 2 cf.params &&
     (Nat.beq A.fp0 0 || (match (Exec.envOf C.facts.env).get A.fp0 with

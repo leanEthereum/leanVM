@@ -265,11 +265,11 @@ theorem hr_of_bodyK {cf : Core.Fn} {C : Check.Cert} {ss : List Check.Sig} {b e1 
   simp only [retOkK, arityOkK, Bool.and_eq_true]
   exact ⟨⟨⟨⟨⟨hl, h1⟩, ⟨⟨hr, hs⟩, hp⟩, hf⟩, ha⟩, h2⟩, h3⟩
 
-/-! ## The tail call's next cells, through the cells' trie
+/-! ## The tail call's next cells, through the cells' reader
 
 `B2C.nextCells` reads each tail argument's cell by `List.getD` from the certificate's cells, a walk of the list to the
-argument's index. `nextCellsK` reads it through the cells' trie (`nextCells_of_locOk`, from the trie's `locOk`), on the
-recursors. A long function's windows state its completeness data as data (`emitQ`), which a pack checks equal to
+argument's index. `nextCellsK` reads it through a reader of the cells (`nextCells_of_cellsOk`, from its `CellsOk`), on
+the recursors. A long function's windows state its completeness data as data (`emitQ`), which a pack checks equal to
 `CplK.qOf`'s by this form. -/
 
 /-- `B2C.nextCells` from the tail argument at position `p` on, each argument's cell read through `cl`. -/
@@ -301,13 +301,10 @@ theorem cellsOfR_eq : @cellsOfR = @cellsOfK := by
   | nil => rfl
   | cons v vs ih => exact congrArg (cl v :: ·) ih
 
-/-- **The next cells through the cells' trie**: a trie `T` that holds `locs` (`locOk`) reads their cells. -/
-theorem nextCells_of_locOk {T : Exec.Trie ℕ} {locs : List ℕ} (h : LocT.locOk T locs = true) (n : ℕ)
-    (ta : List Core.V) :
-    B2C.nextCells locs n ta = nextCellsK (Check.cellOf T) n ta := by
-  obtain ⟨hn, -, hT⟩ := LocT.locOk_spec h
-  refine (nxFromK_eq (fun v ↦ ?_) n ta 0).symm
-  rw [hT, Check.cellOf, Check.getF_eq, get_mkT _ _ hn, List.getD_eq_getElem?_getD]
+/-- **The next cells through a reader of the cells** (`CellsOk`). -/
+theorem nextCells_of_cellsOk {cl : Core.V → ℕ} {locs : List ℕ} (h : CellsOk cl locs) (n : ℕ) (ta : List Core.V) :
+    B2C.nextCells locs n ta = nextCellsK cl n ta :=
+  (nxFromK_eq h.cell n ta 0).symm
 
 
 end
@@ -320,5 +317,6 @@ kernel_copy emitOkK2CLS walkPH CplK.hooks ShareK.hooks within LeanVM.Guest.Emit 
   rebuild St Scope CplK.CS
   replace lastOkCK_eq selsLK_eq cellsOfR_eq ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq
     Check.setF.kc_eq
+  lift_lambdas 8
 
 end LeanVM.Guest.Emit
