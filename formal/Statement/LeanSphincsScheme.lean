@@ -44,10 +44,12 @@ inputs. Every input of a counter search is 68 bytes, one Keccak block, so a sear
 copy of the absorbed `PK.seed ‖ ADRS ‖ M` per counter makes the permutation calls this one does.
 
 The SUF-CMA game and the end statement are in `Statement/LeanSphincs.lean`.
-This file and what it imports use no VCVio.
+This file and what it imports use only Lean's core library: no Mathlib, no VCVio.
 -/
 
 @[expose] public section
+
+attribute [local instance] HashSig.decEqFinPi
 
 namespace Sphincs
 
@@ -422,7 +424,7 @@ abbrev MessageDigest := BitVec (8 * digestByteCount)
 
 /-- `D_0 ‖ D_1` as one little-endian number, call `0` in the low `256` bits. -/
 def digestValue (outputs : DigestCall → HashOutput) : Nat :=
-  ∑ call : DigestCall, (outputs call).toNat * 2 ^ (256 * call.val)
+  (List.ofFn fun call : DigestCall ↦ (outputs call).toNat * 2 ^ (256 * call.val)).sum
 
 /-- `Trunc_m(D_0 ‖ D_1)`, the first 34 bytes of the calls. -/
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=

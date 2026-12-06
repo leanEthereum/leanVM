@@ -14,6 +14,7 @@ public import LeanVM.Guest.WithHash
 import Common.SequenceFin
 public import LeanXmss.Compat
 import LeanXmss.Scheme
+import Common.SchemeSums
 
 /-!
 # leanXMSS over cells
@@ -360,7 +361,7 @@ theorem decode_lit {dig : Nat → Nat} (hd : ∀ j, dig j < 4)
     exact base4_digit hd _ _ i.isLt
   have hv : Codeword.Valid (BitVec.ofNat 128 (∑ j ∈ Finset.range chainCount, dig j * 4 ^ j)) := by
     show HashSig.digitSum (digestDigits _ : Encoding) = targetSum
-    rw [henc, HashSig.digitSum, ← hs, ← Fin.sum_univ_eq_sum_range]
+    rw [henc, HashSig.digitSum_eq_sum, ← hs, ← Fin.sum_univ_eq_sum_range]
   simp only [Codeword.decode]
   split_ifs
   rw [henc]
@@ -392,7 +393,7 @@ theorem decode_some {d : HashSig.Digest} {enc : Encoding} (h : Codeword.decode d
     cases h
     refine ⟨fun i => digit_val d i, ?_, ?_⟩
     · have hv' : HashSig.digitSum (digestDigits d : Encoding) = targetSum := hv
-      rw [← hv', HashSig.digitSum, ← Fin.sum_univ_eq_sum_range]
+      rw [← hv', HashSig.digitSum_eq_sum, ← Fin.sum_univ_eq_sum_range]
       exact Finset.sum_congr rfl fun i _ => (digit_val d i).symm
     · have hlt : d.toNat < 4 ^ chainCount := by
         have h128 : d.toNat < 2 ^ 128 := d.isLt

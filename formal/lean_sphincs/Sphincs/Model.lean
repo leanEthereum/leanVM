@@ -4,6 +4,7 @@ public import FORS.GraphView.Position
 public import Statement.LeanSphincs
 public import Common.WithHash
 import Common.SequenceFin
+import Common.SchemeSums
 
 @[expose] public section
 
@@ -332,6 +333,7 @@ theorem testBit_digestValue (outputs : DigestCall → HashOutput) (g : ℕ) (hg 
   have h0 := (outputs ⟨0, by decide⟩).isLt
   have hsum : digestValue outputs =
       2 ^ 256 * (outputs ⟨1, by decide⟩).toNat + (outputs ⟨0, by decide⟩).toNat := by
+    rw [digestValue_eq_sum]
     show (∑ call : Fin 2, (outputs call).toNat * 2 ^ (256 * call.val)) = _
     rw [Fin.sum_univ_two]
     change (outputs ⟨0, by decide⟩).toNat * 2 ^ (256 * 0) +

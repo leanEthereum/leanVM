@@ -10,6 +10,7 @@ public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.Bridge.Naturality
 public import VCVio.OracleComp.SimSemantics.StateT.PreservesInv
 import all PolyFun.PFunctor.Handler.Instrumentation
+import Common.SchemeSums
 
 /-!
 # Capped encoding game trace
@@ -151,7 +152,8 @@ theorem encoding_eq (digest : Digest) :
 
 theorem valid_iff (digest : Digest) :
     LeanXmss.Codeword.Valid digest ↔ TargetSum.Valid (TargetSum.digestEncoding digest) := by
-  unfold LeanXmss.Codeword.Valid TargetSum.Valid HashSig.digitSum TargetSum.sum
+  unfold LeanXmss.Codeword.Valid TargetSum.Valid TargetSum.sum
+  rw [HashSig.digitSum_eq_sum]
   exact Iff.rfl
 
 theorem decode_eq (digest : Digest) :

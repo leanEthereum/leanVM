@@ -9,10 +9,12 @@ The leanXMSS scheme: key generation, signing and verification, hashing with Kecc
 permutation `π`, and the byte layouts of its keys and signatures.
 It builds on what it shares with leanSPHINCS (`Statement/HashSignatures.lean`, namespace `HashSig`).
 The SUF-CMA game and the end statement are in `Statement/LeanXmss.lean`.
-This file and what it imports use no VCVio.
+This file and what it imports use only Lean's core library: no Mathlib, no VCVio.
 -/
 
 @[expose] public section
+
+attribute [local instance] HashSig.decEqFinPi
 
 /-!
 ## leanXMSS

@@ -1,6 +1,5 @@
 module
 
-public import Mathlib.Data.Nat.Notation
 
 /-!
 # Keccak
@@ -28,12 +27,12 @@ def keccakRC : List UInt64 := [
   0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
 
 /-- The rotation of each lane, by index `x + 5y`. -/
-def keccakRho : List ℕ :=
+def keccakRho : List Nat :=
   [0, 1, 62, 28, 27, 36, 44, 6, 55, 20, 3, 10, 43, 25, 39, 41, 45, 15, 21, 8, 18, 2, 61, 56, 14]
 
 /-- The lane permutation: where lane `i = x + 5y` lands,
 `⌊i/5⌋ + 5 · ((2 · (i % 5) + 3 · ⌊i/5⌋) % 5)`. -/
-def keccakPi (i : ℕ) : ℕ := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
+def keccakPi (i : Nat) : Nat := i / 5 + 5 * ((2 * (i % 5) + 3 * (i / 5)) % 5)
 
 end LeanVM.Parameters
 
@@ -48,10 +47,10 @@ abbrev KeccakState := Vector UInt64 25
 
 namespace Keccak
 
-def lane (a : KeccakState) (i : ℕ) : UInt64 := a.toArray.getD i 0
+def lane (a : KeccakState) (i : Nat) : UInt64 := a.toArray.getD i 0
 
 /-- Rotate a lane left by `n < 64` bits. -/
-def rot (x : UInt64) (n : ℕ) : UInt64 :=
+def rot (x : UInt64) (n : Nat) : UInt64 :=
   if n = 0 then x else (x <<< n.toUInt64) ||| (x >>> (64 - n).toUInt64)
 
 /-- A round's linear part: θ, then ρ and π (`b[keccakPi i] = rot a[i] keccakRho[i]`). -/
@@ -96,13 +95,13 @@ namespace KeccakHash
 /-! ### Keccak-256 -/
 
 /-- The rate: a block is `136` bytes, `17` lanes. -/
-def rate : ℕ := 136
+def rate : Nat := 136
 
 def padFirst : UInt8 := 0x01
 
 def padLast : UInt8 := 0x80
 
-def littleEndianLane (bytes : List UInt8) (i : ℕ) : UInt64 :=
+def littleEndianLane (bytes : List UInt8) (i : Nat) : UInt64 :=
   (List.range 8).foldl (fun acc k ↦ acc ||| ((bytes.getD (8 * i + k) 0).toUInt64 <<<
       (8 * k).toUInt64)) 0
 
@@ -122,7 +121,7 @@ def padBlock (remainingBytes : List UInt8) : List UInt8 :=
 
 /-- Absorb `data` into `state` with `π`: `wholeBlockCount` whole blocks of `136` bytes, then the
 padded last block, which holds the remaining `0` to `135` bytes. -/
-def absorbWith : (wholeBlockCount : ℕ) → KeccakState → List UInt8 → m KeccakState
+def absorbWith : (wholeBlockCount : Nat) → KeccakState → List UInt8 → m KeccakState
   | 0, state, data => absorbBlockWith π state (padBlock data)
   | wholeBlockCount + 1, state, data => do
     let state ← absorbBlockWith π state (data.take rate)

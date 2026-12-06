@@ -1,6 +1,7 @@
 module
 
 public import Statement.HashSignatures
+public import Mathlib.Logic.Equiv.Defs
 
 @[expose] public section
 
@@ -17,7 +18,7 @@ open HashSig.OverPermutation
 namespace Common
 
 /-- `sequenceFin`'s result is `Fin.cases` of the first result and the rest's. -/
-theorem sequenceFin_succ {m : Type → Type} [Monad m] {α : Type} {n : ℕ}
+theorem sequenceFin_succ {m : Type → Type} [Monad m] {α : Type} {n : Nat}
     (c : Fin (n + 1) → m α) :
     HashSig.OverPermutation.sequenceFin c = do
       let head ← c 0

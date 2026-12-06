@@ -20,6 +20,7 @@ import LeanVM.Guest.B1.Sig.XmssScheme
 import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Guest.B1.Sig.WotsSound
 import Mathlib.Data.List.GetD
+import Common.SchemeSums
 
 /-!
 # The message digest, sound
@@ -530,7 +531,7 @@ theorem hmsgDigest_cells (R seed root : E) (msg : HashSig.Message) :
     keccakHash_keccakF1600, Id.run, bind, pure, sequenceFin_id]
   rw [Sphincs.truncateMessageDigest]
   apply BitVec.eq_of_toNat_eq
-  simp only [BitVec.toNat_ofNat, Sphincs.digestValue]
+  simp only [BitVec.toNat_ofNat, Sphincs.digestValue_eq_sum]
   have k : ∀ c : Sphincs.DigestCall, (Node.keccakBits
       (HashSig.littleEndianBytes 16 (cellVal R) ++ HashSig.littleEndianBytes 16 (cellVal seed) ++
         HashSig.littleEndianBytes 16 (cellVal root) ++ msg.bytes.toList ++
