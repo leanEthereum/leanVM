@@ -717,7 +717,7 @@ version = "0.1.0"
 
 [[package]]
 name = "lean-pq"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "aggregation",
  "getrandom 0.3.4",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-native"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "allocator",
  "lean-pq",
@@ -739,7 +739,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-node"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "allocator",
  "lean-pq",
@@ -936,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "py-lean-pq"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "allocator",
  "lean-pq",
