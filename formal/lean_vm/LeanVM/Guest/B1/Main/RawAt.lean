@@ -57,33 +57,37 @@ open LeanVM.Guest.B1.Da (SlOk slEvs_holds limb0_gen_pow_mul)
 /-- **The raw leanXMSS signatures' honest data.** -/
 structure RawXData (nrx X cv tb : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
-  pk : ℕ → HashSig.PublicKey
+  pk : ℕ → LeanXmss.PublicKeyFields
   msg : ℕ → HashSig.Message
-  sig : ℕ → LeanXmss.Signature
+  sig : ℕ → LeanXmss.SignatureFields
   slot_lt : ∀ i < nrx, slot i < X
-  verify : ∀ i < nrx, LeanXmss.verifyWithKeccak (pk i) (msg i) (sig i) = true
+  verify : ∀ i < nrx,
+    LeanXmss.verifyWithKeccak (pk i).toPublicKey (msg i) (sig i).toSignature = true
   cover : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx, LoadHolds rd (gen ^ cv) (slot i) (gen ^ i)
   claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ i < nrx,
     Sig.ClaimAt rd (gen ^ (tb + 4 * slot i)) (Sig.cellOf128 (pk i).root)
-      (Sig.cellOf128 (pk i).parameter) (Sig.cellOf128 ((msg i).extractLsb' 0 128))
-      (Sig.cellOf128 ((msg i).extractLsb' 128 128))
+      (Sig.cellOf128 (pk i).parameter)
+      (Sig.msgLo (msg i))
+      (Sig.msgHi (msg i))
   regCover : ∀ i < nrx, RegionL Lin (cv + slot i)
   regClaim : ∀ i < nrx, ∀ k < 4, RegionL Lin (tb + 4 * slot i + k)
 
 /-- **The raw leanSPHINCS signatures' honest data.** -/
 structure RawSData (nrs Y X nrx cv tb bb : ℕ) (Lin : Layout) where
   slot : ℕ → ℕ
-  pk : ℕ → Sphincs.PublicKey
+  pk : ℕ → Sphincs.PublicKeyFields
   msg : ℕ → HashSig.Message
-  sig : ℕ → Sphincs.Signature
+  sig : ℕ → Sphincs.SignatureFields
   slot_lt : ∀ j < nrs, slot j < Y
-  verify : ∀ j < nrs, Sphincs.verifyWithKeccak (pk j) (msg j) (sig j) = true
+  verify : ∀ j < nrs,
+    Sphincs.verifyWithKeccak (pk j).toPublicKey (msg j) (sig j).toSignature = true
   cover : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ j < nrs,
     LoadHolds rd (gen ^ cv) (X + slot j) (gen ^ (nrx + j))
   claim : ∀ rd, LowDef 23 rd → MemL rd Lin → ∀ j < nrs,
     Sig.ClaimAt rd (gen ^ (tb + 4 * slot j)) (Sig.cellOf128 (pk j).publicSeed)
-      (Sig.cellOf128 (pk j).root) (Sig.cellOf128 ((msg j).extractLsb' 0 128))
-      (Sig.cellOf128 ((msg j).extractLsb' 128 128))
+      (Sig.cellOf128 (pk j).root)
+      (Sig.msgLo (msg j))
+      (Sig.msgHi (msg j))
   bytes : ∀ rd, LowDef 23 rd → MemL rd Lin → Sig.ByteBits rd (gen ^ bb)
   regCover : ∀ j < nrs, RegionL Lin (cv + (X + slot j))
   regClaim : ∀ j < nrs, ∀ k < 4, RegionL Lin (tb + 4 * slot j + k)

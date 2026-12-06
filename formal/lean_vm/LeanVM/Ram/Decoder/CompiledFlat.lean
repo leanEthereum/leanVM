@@ -7,7 +7,8 @@ public import LeanVM.Ram.Decoder.CompiledLog
 
 The decoder's input read off the flat array (`Ram/Lang/Flat/Read.lean`'s `readDecoderInput`) and its
 decoding flattened (`Ram/Lang/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS layer read by
-`layerAt` (`Ram/Rules/Flat.lean`).
+`layerAt` (`Ram/Rules/Flat.lean`), and the bytes of claims and signatures
+(`Ram/Decoder/Bytes.lean`).
 -/
 
 namespace LeanVM.Ram.Decoder
@@ -23,6 +24,14 @@ ram_compile readDecoderInputC := readDecoderInput
 ram_given layerAtC := layerAt_ramRuns
 
 ram_compile flatDecodingC := flatDecoding
+
+ram_compile bytesOntoC measure fun k _ _ ↦ k := bytesOnto
+
+ram_compile cellPairBytesC := cellPairBytes
+
+ram_compile xmssSigBytesC := xmssSigBytes
+
+ram_compile sphincsSigBytesC := sphincsSigBytes
 
 end
 

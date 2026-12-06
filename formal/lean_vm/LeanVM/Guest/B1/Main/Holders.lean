@@ -77,27 +77,29 @@ theorem claims_digest {α : Type} (dec : E → E → E → E → α) (bytes : α
   rfl
 
 theorem xmss_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells) :
-    claimListDigest HashSig.PublicKey.toBytes ((List.range n).map fun j => xmssAt rd p (o j)) = keccak256 (cellsBytes cells) := by
+    claimListDigest LeanXmss.PublicKey.bytes ((List.range n).map fun j => xmssAt rd p (o j)) =
+      keccak256 (cellsBytes cells) := by
   unfold claimListDigest claimListPreimage
-  rw [← claims_digest Sig.xmssClaimOf (fun c : LeanXmssClaim => claimBytesOf c.1.root c.1.parameter c.2)
-    (fun a b c d => claimBytes_cells a b c d) h]
+  rw [← claims_digest Sig.xmssClaimOf (claimBytes LeanXmss.PublicKey.bytes)
+    claimBytes_xmssClaimOf h]
   rfl
 
 theorem sphincs_digest {p : E} {o : ℕ → ℕ} {n : ℕ} {cells : List E} (h : SlotsHold rd p o n cells) :
-    claimListDigest Sphincs.PublicKey.toBytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
+    claimListDigest Sphincs.PublicKey.bytes ((List.range n).map fun j => sphincsAt rd p (o j)) =
       keccak256 (cellsBytes cells) := by
   unfold claimListDigest claimListPreimage
-  rw [← claims_digest Sig.sphincsClaimOf
-    (fun c : LeanSphincsClaim => claimBytesOf c.1.publicSeed c.1.root c.2)
-    (fun a b c d => claimBytes_cells a b c d) h]
+  rw [← claims_digest Sig.sphincsClaimOf (claimBytes Sphincs.PublicKey.bytes)
+    claimBytes_sphincsClaimOf h]
   rfl
 
 theorem xmss_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
-    claimListDigest HashSig.PublicKey.toBytes ((List.range n).map (xmssAt rd p)) = keccak256 (cellsBytes cells) :=
+    claimListDigest LeanXmss.PublicKey.bytes ((List.range n).map (xmssAt rd p)) =
+      keccak256 (cellsBytes cells) :=
   xmss_digest h
 
 theorem sphincs_digest_id {p : E} {n : ℕ} {cells : List E} (h : SlotsHold rd p id n cells) :
-    claimListDigest Sphincs.PublicKey.toBytes ((List.range n).map (sphincsAt rd p)) = keccak256 (cellsBytes cells) :=
+    claimListDigest Sphincs.PublicKey.bytes ((List.range n).map (sphincsAt rd p)) =
+      keccak256 (cellsBytes cells) :=
   sphincs_digest h
 
 /-! ## DA digests -/
@@ -134,8 +136,10 @@ theorem cellsBytes_eight (a b c d e f g h : E) :
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
 theorem statementDigest_parts {iv : Digest256} {s : NodeStatement} {s0 s1 x0 x1 y0 y1 d0 d1 : E}
     {defer : List E} (hiv : digestBytes iv = cellsBytes [s0, s1])
-    (hx : digestBytes (claimListDigest HashSig.PublicKey.toBytes s.claims.xmss) = cellsBytes [x0, x1])
-    (hs : digestBytes (claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs) = cellsBytes [y0, y1])
+    (hx : digestBytes (claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss) =
+      cellsBytes [x0, x1])
+    (hs : digestBytes (claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs) =
+      cellsBytes [y0, y1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.toWords = defer) :
     statementDigest iv s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by
@@ -235,10 +239,10 @@ theorem own_digest (MF : MainFacts C rd σ) :
     unfold decStmt; simp only [gLog_lg]
   have hdef : (decStmt σ rd).deferredClaim.toWords = cells := by
     unfold decStmt; simp only; rw [readCells_of_readsAt hreads hlen]; exact deferOfCells_cells hlen
-  have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes (decStmt σ rd).claims.xmss) =
+  have hxd : digestBytes (claimListDigest LeanXmss.PublicKey.bytes (decStmt σ rd).claims.xmss) =
       cellsBytes [σ (.n (val% «main» "xd_0")), σ (.n (val% «main» "xd_1"))] := by
     rw [eX, hx]; exact digestBytes_of_cells hdx
-  have hsd : digestBytes (claimListDigest Sphincs.PublicKey.toBytes (decStmt σ rd).claims.sphincs) =
+  have hsd : digestBytes (claimListDigest Sphincs.PublicKey.bytes (decStmt σ rd).claims.sphincs) =
       cellsBytes [σ (.n (val% «main» "sd_0")), σ (.n (val% «main» "sd_1"))] := by
     rw [eS, hs]; exact digestBytes_of_cells hds
   have hda : digestBytes (decStmt σ rd).claims.daDigest = cellsBytes [σ (.n (val% «main» "own_0~2")), σ (.n (val% «main» "own_0~3"))] := by
@@ -274,11 +278,11 @@ theorem kid_digest (MF : MainFacts C rd σ) (hK : ∀ c < lg σ 6, KidOk C rd σ
     ⟨k.xlen, fun j hj i hi => (k.xrec j hj).2.2 i hi⟩
   have hs := sphincs_digest (o := (K c).os) (n := (K c).es) (p := σ (.n (val% «main» "lean_sphincs_table")))
     ⟨k.slen, fun j hj i hi => (k.srec j hj).2.2 i hi⟩
-  have hxd : digestBytes (claimListDigest HashSig.PublicKey.toBytes
+  have hxd : digestBytes (claimListDigest LeanXmss.PublicKey.bytes
       ((List.range (K c).ex).map fun j => xmssAt rd (σ (.n (val% «main» "lx_table"))) ((K c).ox j))) =
       cellsBytes [(K c).cx0, (K c).cx1] := by
     rw [hx]; exact digestBytes_of_cells k.xdig
-  have hsd : digestBytes (claimListDigest Sphincs.PublicKey.toBytes
+  have hsd : digestBytes (claimListDigest Sphincs.PublicKey.bytes
       ((List.range (K c).es).map fun j => sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) ((K c).os j))) =
       cellsBytes [(K c).cs0, (K c).cs1] := by
     rw [hs]; exact digestBytes_of_cells k.sdig
@@ -410,7 +414,8 @@ theorem mark_kid {m : ℕ} (h0 : (segsOf σ Kr).a 0 ≤ m) (hm : m < LXS σ + LS
   have := (segsOf σ Kr).kid_spec h0 (by rw [hW.total]; exact hm)
   rwa [segsOf_NC] at this
 
-variable {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E → Sphincs.Signature}
+variable {bytecode : List K} {wX : List E → LeanXmss.SignatureFields}
+    {wS : E → Sphincs.SignatureFields}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
 
@@ -579,7 +584,8 @@ theorem signatures_held (hm : MemOk rd) (cw : CalleesWC bytecode C rd (σ (.n (v
 omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the
 decoded matrix opens; without it, zeros or a child's. -/
-theorem da_rel {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E → Sphincs.Signature}
+theorem da_rel {bytecode : List K} {wX : List E → LeanXmss.SignatureFields}
+    {wS : E → Sphincs.SignatureFields}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
     (∀ c m, (decWit σ rd wX wS wD wV wA).daMatrix = some (c, m) →

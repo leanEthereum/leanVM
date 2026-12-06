@@ -43,8 +43,10 @@ theorem sd_pure : coreProgram.PureIn [fn_idx% «statement_digest»] := by
 /-- **A statement's digest from its parts**: the header cells' bytes and the 24 deferred cells. -/
 theorem statementDigest_of_parts {iv : Digest256} {s : NodeStatement}
     {s0 s1 x0 x1 y0 y1 d0 d1 : E} {defer : List E} (hiv : digestBytes iv = cellsBytes [s0, s1])
-    (hx : digestBytes (claimListDigest HashSig.PublicKey.toBytes s.claims.xmss) = cellsBytes [x0, x1])
-    (hs : digestBytes (claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs) = cellsBytes [y0, y1])
+    (hx : digestBytes (claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss) =
+      cellsBytes [x0, x1])
+    (hs : digestBytes (claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs) =
+      cellsBytes [y0, y1])
     (hda : digestBytes s.claims.daDigest = cellsBytes [d0, d1])
     (hdef : s.deferredClaim.toWords = defer) :
     statementDigest iv s = keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, d0, d1] defer) := by

@@ -10,14 +10,13 @@ section
 @[expose] public section
 
 /-!
-# A secret key that is the key's seed, or the seed and part of what it derives
+# A secret key that is the key's seed
 
-The crates' secret key is the key's seed `S_0` (leanSPHINCS), or the seed and the public parameter
-(leanXMSS): the signer derives the rest of what it signs with from it at each signature (the scheme
-seed `S = H(tag ‖ S_0)`, and for leanSPHINCS the public parameter of `S`), as key generation
-derived it. In the random-oracle game these derivations are cache hits: key generation made the
-same queries before, so they return the same values. A scheme `S` whose secret key is what the
-derivation gives, and the scheme `K.scheme` whose secret key is the kept part and whose signer
+The schemes' secret key is the key's seed `S_0`: the signer derives what it signs with from it at
+each signature (leanXMSS's scheme seed `S = H(tag ‖ S_0)` and the public parameter of `S`), as key
+generation derived it. In the random-oracle game these derivations are cache hits: key generation
+made the same queries before, so they return the same values. A scheme `S` whose secret key is what
+the derivation gives, and the scheme `K.scheme` whose secret key is the kept part and whose signer
 derives the rest first (`KeptKey`), have the same game in distribution, so the same success
 (`KeptKey.prob_romExperiment_eq`); `KeptKey.romBoundAdv` (`Common.AdvBudget`) passes a bound at the
 adversary's own count from one to the other.

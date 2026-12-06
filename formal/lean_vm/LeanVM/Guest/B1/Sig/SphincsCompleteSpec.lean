@@ -97,12 +97,12 @@ with the byte table at `bb`, under any call relation holding of every honest `sp
 body holds of some valuation whose arguments are `p` and `bb`, and whose path loads only from
 `p·g^k`, `k < 4` (the claim), or `bb·g^v`, `v < 256` (the byte table). -/
 def verify_sig_lean_sphincs_complete_loads_Spec : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (p bb : E) (pk : Sphincs.PublicKey)
-    (m : HashSig.Message) (sig : Sphincs.Signature),
+  ∀ (C : CallRel) (rd : Reader) (p bb : E) (pk : Sphincs.PublicKeyFields)
+    (m : HashSig.Message) (sig : Sphincs.SignatureFields),
     SpWotsCalls C → MemOK rd 256 → ByteBits rd bb →
-    ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (cellOf128 (m.extractLsb' 0 128))
-      (cellOf128 (m.extractLsb' 128 128)) →
-    Sphincs.verifyWithKeccak pk m sig = true →
+    ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root)
+      (msgLo m) (msgHi m) →
+    Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true →
       ∃ σ : Val, σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p ∧ σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb ∧
         Stmt.HoldsList C rd σ (Fn.«verify_sig_lean_sphincs».core).body False (fun rs => rs = []) ∧
         ∀ es vs, walk σ (Fn.«verify_sig_lean_sphincs».core).body = .ret es vs → ∀ A ∈ loadAddrs σ es,

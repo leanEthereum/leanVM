@@ -101,13 +101,6 @@ theorem length_encode_proof (π : Proof) : (encode π).length = π.length + 1 :=
 
 /-! ## A decoding's types -/
 
-theorem encode_xmssSignature (σ : LeanXmss.Signature) :
-    encode σ = encode σ.leafIndex ++
-      (encode σ.randomizer ++ (encode σ.chainValues ++ encode σ.authenticationPath)) := rfl
-
-theorem encode_sphincsLayerSignature {layer : Sphincs.Layer} (σ : Sphincs.LayerSignature layer) :
-    encode σ = encode σ.counter ++ (encode σ.chainValues ++ encode σ.authenticationPath) := rfl
-
 theorem encode_daClaim (c : DaClaim) :
     encode c = encode c.daRoot ++ encode c.membershipChallenge := rfl
 

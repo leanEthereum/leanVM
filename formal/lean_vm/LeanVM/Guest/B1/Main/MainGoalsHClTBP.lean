@@ -446,7 +446,7 @@ open LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
-open LeanVM.Guest.Hints (claimCells)
+open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB CompleteAtDTBR Returns bufL)
 open LeanVM.Guest.B1.Digest (ccBM mStart mStart_succ MRec mGap gapPops idxPops ccPopsW)
@@ -549,8 +549,8 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       (ccBM fs SB (hMonoX s w c) (hKid s w c).ex) := by
   have hcov := cover_bound hl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).1
-  have hT := kid_length_flatMap_const (f := fun c : LeanXmssClaim => claimCells c.1.root c.1.parameter c.2)
-    (s.claims.xmss ++ (xPlan s w).duplicates) fun a _ => kid_length_claimCells _ _ _
+  have hT := kid_length_flatMap_const (f := xmssCells)
+    (s.claims.xmss ++ (xPlan s w).duplicates) fun a _ => claimCells_length _ _ _
   rw [List.length_append] at hT
   have slot := fun j (hj : j < w.children[c].statement.claims.xmss.length) =>
     plan_slot s.claims.xmss (w.xmssSignatures.map (·.1))
@@ -594,15 +594,15 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
   have hcl : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).ex, ∀ i < 4,
       LoadHolds rd (gen ^ hP fs fp iv s w 0) (4 * o j + i)
         ((w.children[c].statement.claims.xmss.flatMap
-          fun c => claimCells c.1.root c.1.parameter c.2).getD (4 * j + i) 0) := by
+          xmssCells).getD (4 * j + i) 0) := by
     intro rd hM j hj i hi
     rw [hKid_ex hc] at hj
     obtain ⟨hlt2, -, hget⟩ := slot j hj
     have h2 : o j < (s.claims.xmss ++ (xPlan s w).duplicates).length := hlt2
     obtain ⟨r1, -⟩ := reads_buf fs fp iv s w hM
     have := loadHolds_getD r1 (k := 4 * o j + i) (by rw [hT]; rw [List.length_append] at h2; omega)
-    rw [getD_flatMap_uniform (f := fun c => claimCells c.1.root c.1.parameter c.2) _
-      (fun a _ => kid_length_claimCells _ _ _) (o j) h2 i hi] at this
+    rw [getD_flatMap_uniform (f := xmssCells) _
+      (fun a _ => claimCells_length _ _ _) (o j) h2 i hi] at this
     have eT : (s.claims.xmss ++ (xPlan s w).duplicates)[o j]'h2 =
         w.children[c].statement.claims.xmss[j] := by
       have h := hget
@@ -610,8 +610,8 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       rw [List.getElem?_eq_getElem h2] at h
       simpa using h
     rw [eT] at this
-    rw [getD_flatMap_uniform (f := fun c => claimCells c.1.root c.1.parameter c.2) _
-      (fun a _ => kid_length_claimCells _ _ _) j hj i hi]
+    rw [getD_flatMap_uniform (f := xmssCells) _
+      (fun a _ => claimCells_length _ _ _) j hj i hi]
     exact this
   have hR2 : ∀ j < (hKid s w c).ex, RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 2 + o j) :=
     fun j hj => region_buf fs fp iv s w (i := 2) (by omega)
@@ -622,10 +622,10 @@ theorem kidTB_hXP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
     rw [Nat.add_assoc]
     exact region_buf fs fp iv s w (i := 0) (by omega)
       (show _ < ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap
-        fun c => claimCells c.1.root c.1.parameter c.2).length by rw [hT]; omega)
+        xmssCells).length by rw [hT]; omega)
   have hcells : (w.children[c].statement.claims.xmss.flatMap
-      fun c => claimCells c.1.root c.1.parameter c.2).length = 4 * (hKid s w c).ex := by
-    rw [hKid_ex hc]; exact kid_length_flatMap_const _ fun a _ => kid_length_claimCells _ _ _
+      xmssCells).length = 4 * (hKid s w c).ex := by
+    rw [hKid_ex hc]; exact kid_length_flatMap_const _ fun a _ => claimCells_length _ _ _
   have hn : (hKid s w c).ex < B1.Digest.claimBig * B1.Digest.bigFramesCap := by
     rw [hKid_ex hc]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap]; omega
   rw [hKid_cx hc, xmssList_cells]
@@ -679,8 +679,8 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       (ccBM fs SB (hMonoS s w c) (hKid s w c).es) := by
   have hcov := cover_bound hl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2
-  have hT := kid_length_flatMap_const (f := fun c : LeanSphincsClaim => claimCells c.1.publicSeed c.1.root c.2)
-    (s.claims.sphincs ++ (sPlan s w).duplicates) fun a _ => kid_length_claimCells _ _ _
+  have hT := kid_length_flatMap_const (f := sphincsCells)
+    (s.claims.sphincs ++ (sPlan s w).duplicates) fun a _ => claimCells_length _ _ _
   rw [List.length_append] at hT
   have slot := fun j (hj : j < w.children[c].statement.claims.sphincs.length) =>
     plan_slot s.claims.sphincs (w.sphincsSignatures.map (·.1))
@@ -726,15 +726,15 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
   have hcl : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).es, ∀ i < 4,
       LoadHolds rd (gen ^ hP fs fp iv s w 1) (4 * o j + i)
         ((w.children[c].statement.claims.sphincs.flatMap
-          fun c => claimCells c.1.publicSeed c.1.root c.2).getD (4 * j + i) 0) := by
+          sphincsCells).getD (4 * j + i) 0) := by
     intro rd hM j hj i hi
     rw [hKid_es hc] at hj
     obtain ⟨hlt2, -, hget⟩ := slot j hj
     have h2 : o j < (s.claims.sphincs ++ (sPlan s w).duplicates).length := hlt2
     obtain ⟨-, r2, -⟩ := reads_buf fs fp iv s w hM
     have := loadHolds_getD r2 (k := 4 * o j + i) (by rw [hT]; rw [List.length_append] at h2; omega)
-    rw [getD_flatMap_uniform (f := fun c => claimCells c.1.publicSeed c.1.root c.2) _
-      (fun a _ => kid_length_claimCells _ _ _) (o j) h2 i hi] at this
+    rw [getD_flatMap_uniform (f := sphincsCells) _
+      (fun a _ => claimCells_length _ _ _) (o j) h2 i hi] at this
     have eT : (s.claims.sphincs ++ (sPlan s w).duplicates)[o j]'h2 =
         w.children[c].statement.claims.sphincs[j] := by
       have h := hget
@@ -742,8 +742,8 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
       rw [List.getElem?_eq_getElem h2] at h
       simpa using h
     rw [eT] at this
-    rw [getD_flatMap_uniform (f := fun c => claimCells c.1.publicSeed c.1.root c.2) _
-      (fun a _ => kid_length_claimCells _ _ _) j hj i hi]
+    rw [getD_flatMap_uniform (f := sphincsCells) _
+      (fun a _ => claimCells_length _ _ _) j hj i hi]
     exact this
   have hR2 : ∀ j < (hKid s w c).es, RegionL (hLmain fs fp iv s w) (rg + o j) := fun j hj => by
     have := hlt j hj
@@ -756,10 +756,10 @@ theorem kidTB_hSP (cert : FnId → V → ℕ) (hl : GuestLimits s w) {c : ℕ}
     rw [Nat.add_assoc]
     exact region_buf fs fp iv s w (i := 1) (by omega)
       (show _ < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap
-        fun c => claimCells c.1.publicSeed c.1.root c.2).length by rw [hT]; omega)
+        sphincsCells).length by rw [hT]; omega)
   have hcells : (w.children[c].statement.claims.sphincs.flatMap
-      fun c => claimCells c.1.publicSeed c.1.root c.2).length = 4 * (hKid s w c).es := by
-    rw [hKid_es hc]; exact kid_length_flatMap_const _ fun a _ => kid_length_claimCells _ _ _
+      sphincsCells).length = 4 * (hKid s w c).es := by
+    rw [hKid_es hc]; exact kid_length_flatMap_const _ fun a _ => claimCells_length _ _ _
   have hn : (hKid s w c).es < B1.Digest.claimBig * B1.Digest.bigFramesCap := by
     rw [hKid_es hc]; simp only [B1.Digest.claimBig, B1.Digest.bigFramesCap]; omega
   have ea : (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd) =

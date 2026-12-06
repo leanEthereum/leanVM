@@ -1,6 +1,8 @@
 module
 
 public import Common.LoopWalk
+public import Common.Message
+public import Common.UniformBytes
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 public import Mathlib.Basic.ENNReal.Inv
@@ -1949,7 +1951,6 @@ namespace FORS
 
 def digestBits : Nat := 128
 def hashOutputBits : Nat := 256
-def messageBits : Nat := 256
 def publicParameterBits : Nat := 128
 def counterBits : Nat := 32
 def winternitzBits : Nat := 2
@@ -2028,11 +2029,12 @@ variable [Params]
 /-- The height of the top layer, the tallest: `h - lowerHeight (d - 1)`. -/
 def maxLayerHeight : Nat := totalHeight - lowerHeight * (numLayers - 1)
 
-abbrev MasterSeed := BitVec 256
+/-- `SK.seed`, the secret key: 32 bytes. -/
+abbrev MasterSeed := Vector UInt8 32
 
 abbrev Digest := BitVec digestBits
 abbrev HashOutput := BitVec hashOutputBits
-abbrev Message := BitVec messageBits
+abbrev Message := HashSig.Message
 abbrev PublicParameter := BitVec publicParameterBits
 abbrev Randomness := Digest
 abbrev Counter := BitVec counterBits
@@ -2283,17 +2285,17 @@ def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e
 /-- `leanSPHINCS || SK.seed || domain`, 44 bytes: domain `0` gives `PK.seed`, its first 16 bytes, and
 domain `1` gives `SK.prf`, all 32 (`ExpandedKey::new`). It has no parameter and no address. -/
 def keySeedInput (seed : MasterSeed) (domain : Nat) : HashInput :=
-  seedTag ++ bytesLE 32 seed ++ [UInt8.ofNat domain]
+  seedTag ++ seed.toList ++ [UInt8.ofNat domain]
 
 /-- `PRF(PK.seed, SK.seed, ADRS)`'s input, `PK.seed || ADRS || SK.seed`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : HashInput :=
-  bytesLE 16 parameter ++ fieldBytes (keygenDomainFields domain) ++ bytesLE 32 seed
+  bytesLE 16 parameter ++ fieldBytes (keygenDomainFields domain) ++ seed.toList
 
 /-- `M' = 0x00 || 11 || leanSPHINCS || M`, pure SLH-DSA's framing of the message under the context
 `leanSPHINCS` (FIPS 205 Algorithms 22 and 24), 45 bytes. -/
 def framedMessage (message : Message) : HashInput :=
-  [0x00, 0x0b] ++ seedTag ++ bytesLE 32 message
+  [0x00, 0x0b] ++ seedTag ++ message.bytes.toList
 
 /-- `PRF_msg(SK.prf, PK.seed, M')`'s input, `SK.prf || PK.seed || M'`, 93 bytes: the randomizer of a
 message. -/
@@ -2304,7 +2306,7 @@ def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter) (messag
 84 bytes, the 32-byte message unframed. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  bytesLE 16 randomness ++ bytesLE 16 parameter ++ bytesLE 16 root ++ bytesLE 32 message ++
+  bytesLE 16 randomness ++ bytesLE 16 parameter ++ bytesLE 16 root ++ message.bytes.toList ++
     bytesBE 4 (BitVec.ofNat 32 call.val)
 
 /-! ### The target-sum code
@@ -2684,8 +2686,8 @@ def derivePublicSeed {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed :
 def derivePrf {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed : MasterSeed) : m HashOutput :=
   Concrete.oracleHash (keySeedInput seed 1)
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
+/-- A uniform secret key. -/
+def sampleMasterSeed : ProbComp MasterSeed :=
   $ᵗ MasterSeed
 
 namespace Seeded
@@ -4091,8 +4093,8 @@ theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDo
 
 theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
     (keygenHashInput parameter domain seed).length = 80 := by
-  simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_parameter_length, bytesBE_length]
-  rfl
+  simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_parameter_length,
+    bytesBE_length, Vector.length_toList]
 
 /-- The 32 address bytes determine every word of the address. -/
 theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldBytes t2) : t1 = t2 := by

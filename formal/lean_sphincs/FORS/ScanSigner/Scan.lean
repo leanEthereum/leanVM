@@ -2912,16 +2912,19 @@ theorem trialInput_keyMessage_length (parameter : PublicParameter) (data : Publi
 theorem messageDigestInput_length (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) :
     (messageDigestInput parameter root message randomness call).length = 84 := by
-  simp only [messageDigestInput, List.length_append, bytesLE_length, bytesBE_length]
+  simp only [messageDigestInput, List.length_append, bytesLE_length, bytesBE_length,
+    Vector.length_toList]
 
 /-- An input naming the seed: 80 bytes (`PK.seed || ADRS || SK.seed`) or 44 (`leanSPHINCS || SK.seed || d`). -/
 theorem seedHit_length {input : HashInput} {seed : MasterSeed} (h : SeedGuess.SeedHit input seed) :
     input.length = 80 ∨ input.length = 44 := by
   rcases h with ⟨parameter, domain, rfl⟩ | ⟨domain, rfl⟩
   · left
-    simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_length, bytesBE_length]
+    simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_length, bytesBE_length,
+      Vector.length_toList]
   · right
-    simp only [keySeedInput, seedTag, List.length_append, bytesLE_length, List.length_cons, List.length_nil]
+    simp only [keySeedInput, seedTag, List.length_append, Vector.length_toList, List.length_cons,
+      List.length_nil]
 
 /-- **The honest signer reads no input of a marked length**: a marker that holds only at 44, 80 or
 93 bytes (the seed's inputs, `SeedGuess.SeedHit`, and the randomizer's, `randomizerHashInput`)

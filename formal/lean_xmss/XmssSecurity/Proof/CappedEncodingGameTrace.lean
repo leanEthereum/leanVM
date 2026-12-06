@@ -71,7 +71,7 @@ theorem node_input (parameter : PublicParameter) (level : MerkleLevel) (node : M
 theorem message_input (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomness : Randomness) :
     LeanXmss.tweakableHashInput parameter (.message key)
-        (HashSig.littleEndianBytes 32 message ++ HashSig.littleEndianBytes 16 randomness) =
+        (message.bytes.toList ++ HashSig.littleEndianBytes 16 randomness) =
       tweakableHashInput parameter (.encoding key) (Concrete.encodingPayload message randomness) := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
     LeanXmss.hashDomainFields, hashDomainFields, domainSuffix, List.append_nil,
@@ -167,18 +167,20 @@ theorem treeFold_eq (parameter : PublicParameter) (key : LeafIndex) (signature :
         exact nodeHash_eq parameter ⟨levels, h⟩ (Concrete.nodeIndex key levels) _ _
 
 /-- A model signature at a leaf index as the real scheme's. -/
-def toRealSig (index : LeafIndex) (signature : Signature) : LeanXmss.Signature :=
+def toRealSig (index : LeafIndex) (signature : Signature) : LeanXmss.SignatureFields :=
   ⟨index, signature.randomness, signature.chainValue, signature.authPath⟩
 
 /-- A real signature as the model's, its leaf index dropped. -/
-def toModelSig (signature : LeanXmss.Signature) : Signature where
+def toModelSig (signature : LeanXmss.SignatureFields) : Signature where
   randomness := signature.randomizer
   chainValue := signature.chainValues
   authPath := signature.authenticationPath
 
-def toRealPk (publicKey : PublicKey) : HashSig.PublicKey := ⟨publicKey.root, publicKey.parameter⟩
+def toRealPk (publicKey : PublicKey) : LeanXmss.PublicKeyFields :=
+  ⟨publicKey.root, publicKey.parameter⟩
 
-def toModelPk (publicKey : HashSig.PublicKey) : PublicKey := ⟨publicKey.root, publicKey.parameter⟩
+def toModelPk (publicKey : LeanXmss.PublicKeyFields) : PublicKey :=
+  ⟨publicKey.root, publicKey.parameter⟩
 
 @[simp] theorem toRealSig_leafIndex (index : LeafIndex) (signature : Signature) :
     (toRealSig index signature).leafIndex = index := rfl
@@ -186,7 +188,7 @@ def toModelPk (publicKey : HashSig.PublicKey) : PublicKey := ⟨publicKey.root, 
 @[simp] theorem toModelSig_toRealSig (index : LeafIndex) (signature : Signature) :
     toModelSig (toRealSig index signature) = signature := rfl
 
-@[simp] theorem toRealSig_toModelSig (signature : LeanXmss.Signature) :
+@[simp] theorem toRealSig_toModelSig (signature : LeanXmss.SignatureFields) :
     toRealSig signature.leafIndex (toModelSig signature) = signature := rfl
 
 theorem recoverChain_eq (parameter : PublicParameter) (key : LeafIndex) (chain : ChainIndex)
@@ -221,7 +223,8 @@ theorem verify_eq (publicKey : PublicKey) (index : LeafIndex) (message : Message
       rw [treeFold_eq publicKey.parameter index signature leaf LeanXmss.logLifetime le_rfl]
       rfl
 
-theorem verify_eq' (publicKey : PublicKey) (message : Message) (signature : LeanXmss.Signature) :
+theorem verify_eq' (publicKey : PublicKey) (message : Message)
+    (signature : LeanXmss.SignatureFields) :
     (LeanXmss.Verification.verifyWithHash (toRealPk publicKey) message signature :
         OracleComp LeanXmss.HashSpec Bool) =
       (Concrete.verify publicKey signature.leafIndex message (toModelSig signature) :
@@ -229,7 +232,8 @@ theorem verify_eq' (publicKey : PublicKey) (message : Message) (signature : Lean
   conv_lhs => rw [← toRealSig_toModelSig signature]
   exact verify_eq publicKey signature.leafIndex message (toModelSig signature)
 
-theorem verify_real (publicKey : HashSig.PublicKey) (message : Message) (signature : LeanXmss.Signature) :
+theorem verify_real (publicKey : LeanXmss.PublicKeyFields) (message : Message)
+    (signature : LeanXmss.SignatureFields) :
     (LeanXmss.Verification.verifyWithHash publicKey message signature : OracleComp LeanXmss.HashSpec Bool) =
       (Concrete.verify (toModelPk publicKey) signature.leafIndex message (toModelSig signature) :
         OracleComp HashSpec Bool) :=
@@ -2857,7 +2861,7 @@ theorem fresh_suffix_collision_facts
           (Wots.walk
             (Concrete.CacheView.chainStep cache secretKey.parameter leafIndex chain)
             0 targetStep.val (secretKey.chainStart leafIndex chain)) := by
-  let request : SignRequest := ⟨leafIndex, 0⟩
+  let request : SignRequest := ⟨leafIndex, ⟨Vector.replicate 32 0⟩⟩
   let signedSignature := Concrete.CacheReplay.signWithEncoding cache secretKey
     leafIndex forgedSignature.randomness encoding
   have hsignature : signedSignature =

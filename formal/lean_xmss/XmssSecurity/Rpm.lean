@@ -14,6 +14,8 @@ public import Common.WithHash
 public import Common.AdvBudget
 public import Common.XmssCost
 public import Common.StaticSwap
+public import Common.Transport
+public import LeanXmss.Codec
 
 -- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
 section
@@ -4422,7 +4424,7 @@ theorem memoize_own {ι : Type} {base : OracleSpec ι} {Request Answer : Type} [
 
 /-- The translation forwards each hash query once and adds none. -/
 theorem adversaryImpl_own {α : Type}
-    (computation : OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec) α) :
+    (computation : OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) α) :
     ∀ n : ℕ, IsQueryBoundP computation (OnWorld IsWorldHashQuery) n →
       IsQueryBoundP (simulateQ adversaryImpl computation) (OnWorld IsWorldHashQuery) n := by
   induction computation using OracleComp.inductionOn with
@@ -4513,7 +4515,7 @@ theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 127) (adversary : LeanXmss.
   calc LeanXmss.Security.forgeAdvantage adversary
       ≤ Pr{let x ← (simulateQ romImpl (innerGame adversary)).run' ∅}[x = true] +
         ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := forgeAdvantage_le_inner adversary Q hseeded
-    _ = Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] +
+    _ = Pr{let x ← sampleSchemeSeed >>= tableGame adversary}[x = true] +
         ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by rw [innerGame_eq_tableGame]
     _ ≤ Pr{let x ← cleanGame adversary}[x = true] +
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
@@ -4567,12 +4569,67 @@ section
 The ROM theorem at the adversary's own count (`Bridge.leanXmss_security`: at most `q` hash
 calls of the adversary itself and `lifetime` signing requests, success at most
 `(q + (2^10 - 1)) / 2^127`) is `Common.SufCma.RomBoundAdv` for the hash-query scheme
-(`romBoundAdv`), passes to the crate's key, the seed `S_0` kept (`romBoundAdvFromSeed`), and moves
+(`romBoundAdv`), passes to the secret key `S_0` kept (`romBoundAdvFromSeed`), and moves
 to the random-permutation model by `Common.SufCma.stronglyUnforgeable_of_romBoundAdv`, whose
 indifferentiability term the worst-case costs of key generation, the signer and the verifier
-(`Common.XmssCost`) keep below one unit `2^-127`.
+(`Common.XmssCost`) keep below one unit `2^-127`. The statement's scheme, on bytes, is the
+hash-query scheme through the codecs
+(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`).
 -/
 open OracleComp OracleSpec ENNReal Common Common.SufCma
+
+namespace LeanXmss
+
+/-- A byte forgery as the proofs' game's: its signature's fields. -/
+def Forgery.fields (forgery : Forgery) : ForgeryFields :=
+  ⟨forgery.message, forgery.signature.fields⟩
+
+namespace RandomPermutationModel
+
+/-- **The same winning condition**, the log's answers written as bytes. -/
+theorem win_eq (log : QueryLog SigningOracleSpecFields) (forgery : Forgery) :
+    sufCmaScheme.winningCondition
+        (Transport.mapLog (Option.map SignatureFields.toSignature) log) forgery =
+      schemeWithHash.win log forgery.fields := by
+  simp only [sufCmaScheme, schemeWithHash, Forgery.fields,
+    Transport.signerReturnedForgery_mapLog (φ := SignatureFields.toSignature)
+      SignatureFields.toSignature_fields Signature.fields_toSignature]
+  simp only [SigningTranscript.NoLeafIndexReused, SigningTranscript.NoLeafIndexReusedFields,
+    Transport.mapLog, List.map_map, Function.comp_def]
+
+/-- **leanXMSS in the random-permutation model, from the hash-query scheme over `π`**: the
+statement's game is the hash-query scheme's against the adversary read through the codecs, which
+makes the same queries. -/
+theorem leanXmssStronglyUnforgeable_of_overPermutation
+    (h : StronglyUnforgeable schemeWithHashFromSeed.overPermutation lifetime securitySlack 127) :
+    LeanXmssStronglyUnforgeable := by
+  intro q main hq hn
+  have hgame := Transport.forgeryGame_eq schemeWithHashFromSeed sufCmaScheme id
+    LeanXmss.PublicKeyFields.toPublicKey id (Option.map SignatureFields.toSignature)
+    Forgery.fields (id_map _).symm
+    (fun secretKey ↦ by
+      change _ = _ <$> schemeWithHashFromSeed.overPermutation.generateKeys secretKey
+      rw [overPermutation_generateKeys]
+      simp only [sufCmaScheme, KeyGenerationAndSigning.keygen, Functor.map_map, id])
+    (fun secretKey request ↦ by
+      simp only [sufCmaScheme, id]
+      exact congrArg (Option.map SignatureFields.toSignature <$> ·)
+        (overPermutation_sign secretKey request).symm)
+    (fun publicKey forgery ↦ (Verification.verify_toPublicKey queryPermutation publicKey
+      forgery.message forgery.signature).trans
+      (overPermutation_verify publicKey forgery.fields).symm)
+    win_eq main
+  have key := h q
+    (Transport.mapAdversary LeanXmss.PublicKeyFields.toPublicKey
+      (Option.map SignatureFields.toSignature) Forgery.fields main)
+    (fun pk ↦ Transport.mapAdversary_cost _ _ Forgery.fields main _ pk (hq _))
+    (fun pk ↦ Transport.mapAdversary_cost _ _ Forgery.fields main _ pk (hn _))
+  rw [forgeryGame_overPermutation, ← hgame] at key
+  exact key
+
+end RandomPermutationModel
+
+end LeanXmss
 
 namespace XmssSecurity
 
@@ -4581,8 +4638,8 @@ attribute [local irreducible] QueryCostAtMost
 
 /-- The leanXMSS ROM experiment is the generic one. -/
 theorem experiment_eq_romExperiment
-    (main : HashSig.PublicKey →
-      OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec) LeanXmss.Forgery) :
+    (main : LeanXmss.PublicKeyFields →
+      OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) LeanXmss.ForgeryFields) :
     LeanXmss.Security.experiment ⟨main⟩ = romExperiment
         LeanXmss.RandomPermutationModel.schemeWithHash main := by
   have h : LeanXmss.Security.countedOracle = countedImpl := by
@@ -4621,48 +4678,37 @@ theorem romBoundAdv : RomBoundAdv LeanXmss.RandomPermutationModel.schemeWithHash
     (fun pk ↦ isQueryBoundP_of_costAtMost _ advHashCalls (by rintro ((_ | _) | _) <;> rfl) (hq pk))
     (fun pk ↦ isQueryBoundP_of_costAtMost _ requestCalls (by rintro (_ | _) <;> rfl) (hr pk))
 
-/-- leanXMSS's signer derives `S` again from the kept seed `S_0`: in the random-oracle model, after
-key generation's derivation of `S` and `P`, a cache hit that returns them. -/
-theorem keptKey_reruns : LeanXmss.RandomPermutationModel.keptKey.Reruns := by
-  intro seed c z hz c' hc'
-  simp only [LeanXmss.RandomPermutationModel.keptKey,
-    LeanXmss.KeyGenerationAndSigning.deriveSchemeSeedKey] at hz
-  rw [liftM_bind, romRun_bind, mem_support_bind_iff] at hz
-  obtain ⟨w, hw, hz⟩ := hz
-  have hle : w.2 ≤ z.2 := le_of_mem_support_run _ _ hz
-  have hkey : z.1 = ⟨w.1, z.1.parameter⟩ := by
-    have h := (mem_support_liftM_world _ _).mp (KeptKey.fst_mem_support_romRun' hz)
-    simp only [support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff] at h
-    obtain ⟨parameter, -, h⟩ := h
-    rw [h]
-  simp only [LeanXmss.RandomPermutationModel.keptKey,
-    LeanXmss.KeyGenerationAndSigning.rederiveSchemeSeedKey, liftM_bind, romRun_bind,
-    run_rerun _ (noCoins_liftM _) c hw c' (le_trans hle hc'), pure_bind]
-  rw [← hkey]
-  rfl
+/-- leanXMSS's signer derives `S` and `P` again from the secret key `S_0`: in the random-oracle
+model, after key generation's derivation, cache hits that return them. -/
+theorem keptKey_reruns : LeanXmss.RandomPermutationModel.keptKey.Reruns :=
+  fun _ c _ hz c' hc' ↦ run_rerun _ (noCoins_liftM _) c hz c' hc'
 
-/-- The ROM theorem at the adversary's own count for the crate's secret key, the seed `S_0` and the
-public parameter, whose signer derives `S` again at each signature: those calls hit the random
-oracle's cache (`Common.SufCma.KeptKey`). -/
+/-- The ROM theorem at the adversary's own count for the statement's secret key, the seed `S_0`,
+whose signer derives `S` and `P` again at each signature: those calls hit the random oracle's
+cache (`Common.SufCma.KeptKey`). -/
 theorem romBoundAdvFromSeed : RomBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed 127
     Bridge.romAdversarySlack LeanXmss.lifetime :=
   LeanXmss.RandomPermutationModel.keptKey.romBoundAdv keptKey_reruns romBoundAdv
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls of
 `π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
-`(q + 2^10) · 2^-127`. The statement's scheme is the hash-query scheme over `π`
-(`LeanXmss.RandomPermutationModel.scheme_eq`), whose key generation, signer and verifier make at
-most `Common.XmssCost.keygenCost`, `signCost` and `verifyCost` permutation calls. -/
+`(q + 2^10) · 2^-127`. The statement's scheme is the hash-query scheme over `π` through the
+codecs (`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`), whose key
+generation, signer and verifier make at most `Common.XmssCost.keygenCost`, `signCost` and
+`verifyCost` permutation calls. -/
 theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable := by
   apply LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation
   have h := stronglyUnforgeable_of_romBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed
     (by norm_num) romBoundAdvFromSeed
-    (fun seed ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_generateKeys_cost seed)
-    (fun sk r ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_sign_cost sk r)
-    (fun pk f ↦ LeanXmss.RandomPermutationModel.scheme_eq ▸
-      Common.XmssCost.sufCmaScheme_verify_cost pk f)
+    (fun seed ↦ by
+      rw [LeanXmss.RandomPermutationModel.overPermutation_generateKeys]
+      exact isWeightBound_map _ (Common.XmssCost.KeyGenerationAndSigning.keygenFields_cost seed))
+    (fun sk r ↦ by
+      rw [LeanXmss.RandomPermutationModel.overPermutation_sign]
+      exact Common.XmssCost.KeyGenerationAndSigning.signFields_cost sk r.leafIndex r.message)
+    (fun pk f ↦ by
+      rw [LeanXmss.RandomPermutationModel.overPermutation_verify]
+      exact Common.XmssCost.Verification.verifyFields_cost pk f.message f.signature)
     Common.XmssCost.total_le
   exact h
 

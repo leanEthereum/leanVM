@@ -184,12 +184,12 @@ instance layersEncodingFin3 :
 
 /-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, off its valuation `σ` and its
 three `sp_wots` frames. -/
-def sphincsSigOfA (T : SpTabs) (σ w0 w1 w2 : Val) : Sphincs.Signature :=
+def sphincsSigOfA (T : SpTabs) (σ w0 w1 w2 : Val) : Sphincs.SignatureFields :=
   ⟨cellVal (σ (.n (val% «verify_sig_lean_sphincs» "rho"))), fun c ↦ forsOpeningA T σ c.val,
     LeanVM.Ram.Lang.depFin3 (layerA T σ w0 0 0) (layerA T σ w1 1 1) (layerA T σ w2 2 2)⟩
 
 /-- **The signature off the frame map keyed by index**: `sp_wots` is function `fn_idx% sp_wots`. -/
-def sphincsSigOfN (σ : Val) (Vn : NFrames) : Sphincs.Signature :=
+def sphincsSigOfN (σ : Val) (Vn : NFrames) : Sphincs.SignatureFields :=
   sphincsSigOfA spTabs σ (Vn (fn_idx% sp_wots) (spWotsArgs σ 0) (spWotsRets σ 0))
     (Vn (fn_idx% sp_wots) (spWotsArgs σ 1) (spWotsRets σ 1)) (Vn (fn_idx% sp_wots) (spWotsArgs σ 2) (spWotsRets σ 2))
 
@@ -244,7 +244,7 @@ theorem layerSignature_ext {l : Sphincs.Layer} {a b : Sphincs.LayerSignature l}
     (h3 : a.authenticationPath = b.authenticationPath) : a = b := by
   cases a; cases b; cases h1; cases h2; cases h3; rfl
 
-theorem signature_ext {a b : Sphincs.Signature} (h1 : a.randomizer = b.randomizer)
+theorem signature_ext {a b : Sphincs.SignatureFields} (h1 : a.randomizer = b.randomizer)
     (h2 : a.forsOpening = b.forsOpening) (h3 : a.layers = b.layers) : a = b := by
   cases a; cases b; cases h1; cases h2; cases h3; rfl
 

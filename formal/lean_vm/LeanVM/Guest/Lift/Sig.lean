@@ -110,11 +110,11 @@ set_option maxRecDepth 100000 in
 /-- **`verify_sig_lean_sphincs` loads only the claim and the byte table**, its calls of `sp_wots`
 loading nothing, from B1's completeness with its loads. -/
 theorem verify_sig_lean_sphincs_relIn (hc : B1.Sig.SphincsCompleteSpecs)
-    {rd : Reader} {R : ℕ → Prop} {p bb : E} {pk : Sphincs.PublicKey} {m : HashSig.Message}
-    {sig : Sphincs.Signature} (hrd : B1.Sig.MemOK rd 256) (hbb : B1.Sig.ByteBits rd bb)
+    {rd : Reader} {R : ℕ → Prop} {p bb : E} {pk : Sphincs.PublicKeyFields} {m : HashSig.Message}
+    {sig : Sphincs.SignatureFields} (hrd : B1.Sig.MemOK rd 256) (hbb : B1.Sig.ByteBits rd bb)
     (hat : B1.Sig.ClaimAt rd p (B1.Sig.cellOf128 pk.publicSeed) (B1.Sig.cellOf128 pk.root)
-      (B1.Sig.cellOf128 (m.extractLsb' 0 128)) (B1.Sig.cellOf128 (m.extractLsb' 128 128)))
-    (hv : Sphincs.verifyWithKeccak pk m sig = true)
+      (B1.Sig.msgLo m) (B1.Sig.msgHi m))
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true)
     (hreg : ∀ k < 4, ∃ i, p.limb 0 * addressOfIndex k = addressOfIndex i ∧ R i)
     (hregb : ∀ v < 256, ∃ i, bb.limb 0 * addressOfIndex v = addressOfIndex i ∧ R i) :
     coreProgram.RelIn rd R fn_idx% «verify_sig_lean_sphincs» [p, bb] [] := by

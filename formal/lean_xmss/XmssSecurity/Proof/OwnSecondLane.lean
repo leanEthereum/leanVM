@@ -143,7 +143,7 @@ theorem total_chains {f : LeanXmss.ChainIndex → RH HashSig.Digest} (h : ∀ ch
 
 /-- The hash calls of a real one-time signature: the trials, then the secrets and chains. -/
 theorem total_otsSignFrom (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
-    (seed : MasterSeed) (message : HashSig.Message) (base : HashSig.Randomizer) :
+    (seed : SchemeSeed) (message : HashSig.Message) (base : HashSig.Randomizer) :
     ∀ attempts trial, IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash parameter
       key seed message base attempts trial : RH _) (attempts + 224)
   | 0, _ => tpure _ _
@@ -167,13 +167,13 @@ theorem nodeQueries_le {level : Nat} (h : level ≤ 32) : nodeQueries level ≤ 
   have := Nat.mul_le_mul_right (32 + 192 + 1) hp
   omega
 
-theorem total_treeNode (parameter : PublicParameter) (seed : MasterSeed) :
+theorem total_treeNode (parameter : PublicParameter) (seed : SchemeSeed) :
     ∀ (level node : Nat), level ≤ 32 →
     IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed level node :
       RH HashSig.Digest) (nodeQueries 32) := fun level node h =>
   (queryCount_realTreeNode parameter seed level node).total.mono (nodeQueries_le h)
 
-theorem total_treePath (parameter : PublicParameter) (seed : MasterSeed)
+theorem total_treePath (parameter : PublicParameter) (seed : SchemeSeed)
     (key : LeanXmss.LeafIndex) :
     IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.treePathWithHash parameter seed key :
       RH (Fin LeanXmss.logLifetime → HashSig.Digest)) (32 * nodeQueries 32) := by
@@ -189,7 +189,7 @@ def realSignCalls : Nat := 1 + (2 ^ 32 + 224) + 32 * nodeQueries 32
 theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXmss.LeafIndex)
     (message : HashSig.Message) :
     IsTotalQueryBound (LeanXmss.KeyGenerationAndSigning.signWithHash secretKey index message :
-      RH (Option LeanXmss.Signature)) realSignCalls := by
+      RH (Option LeanXmss.SignatureFields)) realSignCalls := by
   unfold LeanXmss.KeyGenerationAndSigning.signWithHash LeanXmss.KeyGenerationAndSigning.otsSignWithHash
   rw [bind_assoc]
   refine tbind (total_thWithHash _ _ _) (b := (2 ^ 32 + 224) + 32 * nodeQueries 32) (fun base => ?_)
@@ -199,10 +199,11 @@ theorem total_signWithHash (secretKey : LeanXmss.SchemeSeedKey) (index : LeanXms
   · exact tbind (total_treePath _ _ _) (b := 0) (fun _ => tpure _ _) le_rfl
   · exact tpure _ _
 
-theorem queryCount_keygen (keySeed : MasterSeed) :
-    QueryCount (LeanXmss.KeyGenerationAndSigning.keygenFromSeedWithHash keySeed : RH _) keygenQueries := by
-  rw [keygenFromSeed_eq, show keygenQueries = 1 + (keygenQueries - 1) by decide]
-  have h := (queryCount_oracleHash (LeanXmss.seedTag ++ HashSig.littleEndianBytes 32 keySeed)).bind
+theorem queryCount_keygen (secretKey : LeanXmss.SecretKey) :
+    QueryCount (LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey : RH _)
+      keygenQueries := by
+  rw [keygen_eq, show keygenQueries = 1 + (keygenQueries - 1) by decide]
+  have h := (queryCount_oracleHash (LeanXmss.seedTag ++ secretKey.bytes.toList)).bind
     (f := realKeygen) fun seed => queryCount_realKeygen seed
   exact h
 
@@ -239,8 +240,8 @@ theorem total_otsLeaf (parameter : PublicParameter) (key : LeanXmss.LeafIndex)
 /-- Verification: the digest, the chains, the leaf and the path. -/
 def realVerifyCalls : Nat := 1 + (192 + 1) + 32
 
-theorem total_verifyWithHash (publicKey : HashSig.PublicKey) (message : HashSig.Message)
-    (signature : LeanXmss.Signature) :
+theorem total_verifyWithHash (publicKey : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (signature : LeanXmss.SignatureFields) :
     IsTotalQueryBound (LeanXmss.Verification.verifyWithHash publicKey message signature : RH Bool)
       realVerifyCalls := by
   unfold LeanXmss.Verification.verifyWithHash
@@ -252,14 +253,16 @@ theorem total_verifyWithHash (publicKey : HashSig.PublicKey) (message : HashSig.
 
 /-! ## The real game -/
 
-theorem realOwn_iff (t : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec).Domain) :
+theorem realOwn_iff (t : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields).Domain) :
     (t matches .inl (.inr _)) = true ↔ OnWorld IsWorldHashQuery t := by
   rcases t with (_ | _) | _ <;> simp [OnWorld, IsWorldHashQuery]
 
 theorem real_forward_bound (t : LeanXmss.OracleWorld.Domain) :
-    IsQueryBoundP ((QueryImpl.ofLift LeanXmss.OracleWorld (WriterT (QueryLog LeanXmss.SigningOracleSpec)
-      (OracleComp LeanXmss.OracleWorld))) t).run IsWorldHashQuery (if IsWorldHashQuery t then 1 else 0) := by
-  change IsQueryBoundP ((fun a => (a, (∅ : QueryLog LeanXmss.SigningOracleSpec))) <$>
+    IsQueryBoundP ((QueryImpl.ofLift LeanXmss.OracleWorld
+        (WriterT (QueryLog LeanXmss.SigningOracleSpecFields)
+          (OracleComp LeanXmss.OracleWorld))) t).run
+      IsWorldHashQuery (if IsWorldHashQuery t then 1 else 0) := by
+  change IsQueryBoundP ((fun a => (a, (∅ : QueryLog LeanXmss.SigningOracleSpecFields))) <$>
     (liftM (LeanXmss.OracleWorld.query t) : OracleComp LeanXmss.OracleWorld _)) IsWorldHashQuery _
   rw [isQueryBoundP_map_iff, ← bind_pure (liftM _), isQueryBoundP_query_bind_iff]
   refine ⟨?_, fun _ => isQueryBoundP_pure _ _ _⟩

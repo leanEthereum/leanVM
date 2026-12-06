@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sig.XmssSegArms
 public import LeanVM.Guest.B1.Sig.XmssSegPath
 public import LeanVM.Guest.B1.Sig.XmssAddr
 public import LeanVM.Guest.B1.Sig.InterfaceP
+import Common.Codec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
 
@@ -46,7 +47,7 @@ noncomputable def sSibAt (σ : Val) (b l : Nat) : E :=
 the leaf index of the windows' arms, the randomizer, the chain values (each chain's hinted start,
 in the arm its group's dispatch takes) and the path (each level's hinted sibling, in the arm its
 window's dispatch takes). -/
-noncomputable def xmssSigOf (σ : Val) : LeanXmss.Signature :=
+noncomputable def xmssSigOf (σ : Val) : LeanXmss.SignatureFields :=
   ⟨⟨lxIndex (sKw σ), lxIndex_lt fun w _ => sKw_lt σ w⟩, xv (σ (sRho (val% «main_loop2» "rho"))),
     fun i => xv (σ (sStart (sW (val% «main_loop2» "rho")) σ (sA (val% «main_loop2» "rho") + 6) (sA (val% «main_loop2» "rho") + 6 + 75) i.val)),
     fun l => xv (sSibAt σ (val% «main_loop2» "rho") l.val)⟩
@@ -174,8 +175,9 @@ theorem xBody_sound (hpow : ∀ s < 13, σ (sPower s) = gen ^ s) {rest : List St
       PadOK σ sLxPad ∧
       (@LeanXmss.Verification.otsLeafWithHash Id _ ⟨Node.keccakBits⟩ (xpp (σ sLxPP))
           (xmssSigOf σ).leafIndex
-          (cellPairVal (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")))
-            (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3"))))
+          (HashSig.Message.ofValue
+            (cellPairVal (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")))
+              (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")))))
           (xmssSigOf σ).randomizer (xmssSigOf σ).chainValues).map
         (fun leaf => @LeanXmss.Verification.treeFoldWithHash Id _ ⟨Node.keccakBits⟩ (xpp (σ sLxPP))
           (xmssSigOf σ).leafIndex (xmssSigOf σ).authenticationPath LeanXmss.logLifetime leaf) =
@@ -258,12 +260,12 @@ theorem xBody_sound (hpow : ∀ s < 13, σ (sPower s) = gen ^ s) {rest : List St
   have hlo : σ (.n (sLeafK (val% «main_loop2» "rho")).2.2) = (hcell (σ sLxPP :: σ (.n ((sCw (val% «main_loop2» "rho")).2.1 + 1)) ::
       List.map (fun i => σ (sTip W (dg + 75) i)) (List.range LeanXmss.chainCount))).1 := hleaf
   -- the scheme
-  have hM : HashSig.littleEndianBytes 32 (cellPairVal
+  have hM : (HashSig.Message.ofValue (cellPairVal
         (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")))
-        (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")))) =
+        (σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3"))))).bytes.toList =
       [σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")),
         σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3"))].flatMap cellBytes := by
-    rw [bytesLE_cellPairVal]; simp
+    rw [HashSig.Message.ofValue_bytes, bytesLE_cellPairVal]; simp
   have hdig' : σ (sD0 (val% «main_loop2» "rho")) = (hcell (σ sLxPP :: σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#1")) ::
       [σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")),
         σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3"))] ++ [σ (sRho (val% «main_loop2» "rho"))])).1 := hdig
@@ -339,6 +341,7 @@ theorem verify_lean_xmss_sound_holds : verify_lean_xmss_sound_Spec xmssSigOf := 
   have hr := hroot
   rw [he] at hr
   refine ⟨σ (.n (xPath (val% «main_loop2» "rho")).2.1), σ sLxPP, _, _, ⟨hld0, hld1, hld2, hld3⟩, ?_⟩
+  simp only [xmssClaimOf]
   rw [xmssVerify_iff]
   exact hr
 

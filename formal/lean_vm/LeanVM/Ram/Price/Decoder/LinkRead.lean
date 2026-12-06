@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkKit
+public import LeanVM.Ram.Price.Decoder.LinkBytes
 public import LeanVM.Ram.Price.Decoder.LinkLanes
 public import LeanVM.Ram.Price.Decoder.Key
 public import LeanVM.Ram.Price.Extractor.LinkTransforms

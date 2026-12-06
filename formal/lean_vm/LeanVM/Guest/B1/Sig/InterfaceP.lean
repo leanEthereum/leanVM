@@ -17,6 +17,7 @@ public import Statement.Fast.Keccak
 public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
+public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
 public import LeanVM.Guest.B1.Sig.XmssSegT
@@ -39,9 +40,9 @@ stated under a call relation that unfolds at a frame map (`UnfoldsV`), the signa
 valuation and the frames of its calls.
 
 **The decoding of a claim.** A cell `c` is the 128-bit value of its two limbs, limb `0` the
-low (`cellVal`); the message is
-the two cells, the first low (`cellPairVal`). `xmssClaimOf a b c d`, `sphincsClaimOf a b c d` are
-the claims of the four cells, as `Node.LeanXmssClaim`, `Node.LeanSphincsClaim`.
+low (`cellVal`); the key is the public key of two such fields, the message the one whose value is
+two cells', the first low (`cellPairVal`). `xmssClaimOf a b c d`, `sphincsClaimOf a b c d` are the
+claims of the four cells, as `Node.LeanXmssClaim`, `Node.LeanSphincsClaim`.
 
 **What a call establishes for a signature** (`XmssOut rd p sig`, `SphincsOut rd p sig`): the four
 words at `p` are a claim that `sig` verifies under Keccak-256 (`LeanXmss.verifyWithKeccak`,
@@ -87,11 +88,21 @@ def cellOf128 (v : BitVec 128) : E :=
 /-- The 256-bit value of two cells, the first low. -/
 def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
 
-/-- The leanXMSS claim of four cells: the key's root and parameter, the message's halves. -/
-def xmssClaimOf (a b c d : E) : Node.LeanXmssClaim := (⟨cellVal a, cellVal b⟩, cellPairVal c d)
+/-- A message's low cell: the low 128 bits of its value. -/
+def msgLo (m : HashSig.Message) : E := cellOf128 (m.value.extractLsb' 0 128)
 
-/-- The leanSPHINCS claim of four cells. -/
-def sphincsClaimOf (a b c d : E) : Node.LeanSphincsClaim := (⟨cellVal a, cellVal b⟩, cellPairVal c d)
+/-- A message's high cell: the high 128 bits of its value. -/
+def msgHi (m : HashSig.Message) : E := cellOf128 (m.value.extractLsb' 128 128)
+
+/-- The leanXMSS claim of four cells: the key's root and parameter, the message's halves. -/
+def xmssClaimOf (a b c d : E) : Node.LeanXmssClaim :=
+  (LeanXmss.PublicKeyFields.toPublicKey ⟨cellVal a, cellVal b⟩,
+    HashSig.Message.ofValue (cellPairVal c d))
+
+/-- The leanSPHINCS claim of four cells: `PK.seed` and `PK.root`, the message's halves. -/
+def sphincsClaimOf (a b c d : E) : Node.LeanSphincsClaim :=
+  (Sphincs.PublicKeyFields.toPublicKey ⟨cellVal a, cellVal b⟩,
+    HashSig.Message.ofValue (cellPairVal c d))
 
 /-- The four words at `p`: `a`, `b`, `c`, `d` at offsets `0` to `3`. -/
 def ClaimAt (rd : Reader) (p a b c d : E) : Prop :=
@@ -101,15 +112,16 @@ def ClaimAt (rd : Reader) (p a b c d : E) : Prop :=
 
 /-- **What `verify_lean_xmss(p)` establishes for the signature `sig`**: the four words at `p` are a
 leanXMSS claim that `sig` verifies under Keccak-256. -/
-def XmssOut (rd : Reader) (p : E) (sig : LeanXmss.Signature) : Prop :=
+def XmssOut (rd : Reader) (p : E) (sig : LeanXmss.SignatureFields) : Prop :=
   ∃ a b c d, ClaimAt rd p a b c d ∧
-    LeanXmss.verifyWithKeccak (xmssClaimOf a b c d).1 (xmssClaimOf a b c d).2 sig = true
+    LeanXmss.verifyWithKeccak (xmssClaimOf a b c d).1 (xmssClaimOf a b c d).2 sig.toSignature = true
 
 /-- **What `verify_sig_lean_sphincs(p, _)` establishes for the signature `sig`**: the four words at
 `p` are a leanSPHINCS claim that `sig` verifies under Keccak-256. -/
-def SphincsOut (rd : Reader) (p : E) (sig : Sphincs.Signature) : Prop :=
+def SphincsOut (rd : Reader) (p : E) (sig : Sphincs.SignatureFields) : Prop :=
   ∃ a b c d, ClaimAt rd p a b c d ∧
-    Sphincs.verifyWithKeccak (sphincsClaimOf a b c d).1 (sphincsClaimOf a b c d).2 sig = true
+    Sphincs.verifyWithKeccak (sphincsClaimOf a b c d).1 (sphincsClaimOf a b c d).2
+      sig.toSignature = true
 
 /-! ## Preconditions -/
 
@@ -126,7 +138,7 @@ def MemOK (rd : Reader) (n : ℕ) : Prop := ∀ i < n, (rd (addressOfIndex i)).i
 /-- **`verify_lean_xmss` is sound, inline in `main_loop2`, for the signature `sigOf` reads off the
 loop's valuation**: whenever the check `xSeg` holds of `σ` before `rest` (under any call relation:
 it calls nothing), `rest` holds, and `sigOf σ` verifies the claim at the pointer `σ sSigner`. -/
-def verify_lean_xmss_sound_Spec (sigOf : Val → LeanXmss.Signature) : Prop :=
+def verify_lean_xmss_sound_Spec (sigOf : Val → LeanXmss.SignatureFields) : Prop :=
   ∀ (C : CallRel) (rd : Reader) (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
     Stmt.HoldsList C rd σ (xSeg ++ rest) next kret →
       Stmt.HoldsList C rd σ rest next kret ∧ XmssOut rd (σ sSigner) (sigOf σ)
@@ -137,7 +149,8 @@ on a memory image of at
 most `2^32` words, whenever its body holds of `σ`, it returns no words, and when its second
 argument `σ (.n 1)` holds the byte table, `sigOf σ V` verifies the claim at its first argument
 `σ (.n 0)`. -/
-def verify_sig_lean_sphincs_sound_SpecP (P : Program) (sigOf : Val → FrameMap → Sphincs.Signature) :
+def verify_sig_lean_sphincs_sound_SpecP (P : Program)
+    (sigOf : Val → FrameMap → Sphincs.SignatureFields) :
     Prop :=
   ∀ (C : CallRel) (V : FrameMap) {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → UnfoldsVP P L.read C V →
     ∀ (σ : Val) (rets : List E),
@@ -149,11 +162,11 @@ def verify_sig_lean_sphincs_sound_SpecP (P : Program) (sigOf : Val → FrameMap 
 (the windows and the digit words are range-checked below `g^255`), the check `xSeg` holds of a
 valuation changing `σ` only on its own values, from `pp` to `xEnd`, under any call relation. -/
 def verify_lean_xmss_complete_Spec : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (σ : Val) (pk : HashSig.PublicKey) (m : HashSig.Message)
-    (sig : LeanXmss.Signature), MemOK rd 256 →
+  ∀ (C : CallRel) (rd : Reader) (σ : Val) (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
+    (sig : LeanXmss.SignatureFields), MemOK rd 256 →
     ClaimAt rd (σ sSigner) (cellOf128 pk.root) (cellOf128 pk.parameter)
-      (cellOf128 (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128)) →
-    LeanXmss.verifyWithKeccak pk m sig = true →
+      (msgLo m) (msgHi m) →
+    LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true →
       Completes C rd (val% «main_loop2» "pp") (xEnd + 1) xSeg σ (fun _ => True)
 
 end

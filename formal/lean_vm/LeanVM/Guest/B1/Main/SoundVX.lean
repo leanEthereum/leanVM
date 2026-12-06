@@ -83,7 +83,8 @@ instance : Nonempty KidRec :=
 
 /-- **A child's proof**: its fresh claim at `child_fresh · g^(24c)`, and the deferring verifier
 accepts its proof for the decoded child's statement under the decoded IV. -/
-theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.Signature} {wS : E → Sphincs.Signature}
+theorem kid_sub {bytecode : List K} {wX : List E → LeanXmss.SignatureFields}
+    {wS : E → Sphincs.SignatureFields}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) (MF : MainFacts C rd σ)
     (hK : ∀ c < lg σ 6, KidOk C rd σ c (Kr c))
@@ -140,7 +141,7 @@ below `coreProgram.Rel`, given the callees' contracts on `C`'s calls: the witnes
 statement. -/
 theorem main_sound_C {bytecode : List K}
     (hbl : bytecode.length = 2 ^ bytecodeVars) (hm : MemOk rd) (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
-    {wX : List E → LeanXmss.Signature} {wS : E → Sphincs.Signature}
+    {wX : List E → LeanXmss.SignatureFields} {wS : E → Sphincs.SignatureFields}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
     (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) {D : Digest256}
     (hp0 : LoadHolds rd 1 0 (digestHalves D).1) (hp1 : LoadHolds rd 1 1 (digestHalves D).2)
@@ -265,7 +266,7 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 @[expose] public section
 
 /-- **`main`'s witness, decoded from the frame map `V`**, the leanXMSS reader `sigOf`. -/
-noncomputable def decWitVX (sigOf : Val → LeanXmss.Signature) (σ : Val) (rd : Reader)
+noncomputable def decWitVX (sigOf : Val → LeanXmss.SignatureFields) (σ : Val) (rd : Reader)
     (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof) : NodeWitness :=
   decWit σ rd (fun args => sigOf (V fn_idx% «main_loop2» args []))
     (fun p => Sig.sphincsSigOf (V fn_idx% «verify_sig_lean_sphincs» [p, σ (.n (val% «main» "byte_bits"))] []) V)
@@ -295,7 +296,7 @@ noncomputable def kidFrame (rd : Reader) (σ : Val) (V : FrameMap) (c : ℕ) : V
 
 /-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
 body under its precondition has holds at each child's frame of a run of `main`'s body. -/
-theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop} {sigOf : Val → LeanXmss.Signature}
+theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop} {sigOf : Val → LeanXmss.SignatureFields}
     (hx : Sig.verify_lean_xmss_sound_Spec sigOf)
     (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (C : CallRel) (V : FrameMap),
       UnfoldsV L.read C V → CallRel.Le C (coreProgram.Rel L.read) → ∀ (σ : Val) (rets : List E),
@@ -315,7 +316,7 @@ theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop} {sigOf : Val → 
 /-- **`main` is sound, its witness decoded from the frame map**, the leanXMSS reader `sigOf`,
 given the segment's statement and `verify_sub`'s with its proof named. -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    {sigOf : Val → LeanXmss.Signature} (hx : Sig.verify_lean_xmss_sound_Spec sigOf)
+    {sigOf : Val → LeanXmss.SignatureFields} (hx : Sig.verify_lean_xmss_sound_Spec sigOf)
     (hv : SubSoundW bytecode piOf) :
     bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap),
       UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (D : Digest256) (σ : Val),

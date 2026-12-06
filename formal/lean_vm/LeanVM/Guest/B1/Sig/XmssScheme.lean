@@ -73,7 +73,7 @@ theorem sequenceFin_id {α : Type} : ∀ {n : Nat} (f : Fin n → Id α), sequen
 
 /-- **Verification**: the root the path reaches from the leaf the one-time signature recovers is
 the key's. -/
-theorem verify_iff (pk : PublicKey) (msg : Message) (σ : Signature) :
+theorem verify_iff (pk : PublicKeyFields) (msg : Message) (σ : SignatureFields) :
     @LeanXmss.Verification.verifyWithHash Id _ inst pk msg σ = true ↔
       (@otsLeafWithHash Id _ inst pk.parameter σ.leafIndex msg σ.randomizer σ.chainValues).map
         (fun leaf => @treeFoldWithHash Id _ inst pk.parameter σ.leafIndex σ.authenticationPath
@@ -92,8 +92,8 @@ theorem verify_iff (pk : PublicKey) (msg : Message) (σ : Signature) :
 
 theorem idRun {α : Type} (x : Id α) : Id.run x = x := rfl
 
-theorem xmssVerify_iff (pk : PublicKey) (msg : Message) (σ : Signature) :
-    LeanXmss.verifyWithKeccak pk msg σ = true ↔
+theorem xmssVerify_iff (pk : PublicKeyFields) (msg : Message) (σ : SignatureFields) :
+    LeanXmss.verifyWithKeccak pk.toPublicKey msg σ.toSignature = true ↔
       (@otsLeafWithHash Id _ ⟨Node.keccakBits⟩ pk.parameter σ.leafIndex msg σ.randomizer
           σ.chainValues).map
         (fun leaf => @treeFoldWithHash Id _ ⟨Node.keccakBits⟩ pk.parameter σ.leafIndex
@@ -248,11 +248,11 @@ theorem leafHash_cells (hq : XQ inst) {pp a : E} {key : LeafIndex} (tips : Nat �
 /-- **The message digest over cells**, the message's bytes those of the cells `cs`. -/
 theorem messageDigest_cells (hq : XQ inst) {pp a rho : E} {key : LeafIndex}
     {M : Message} {cs : List E} (ha : cellBytes a = tweakBytes (.message key))
-    (hM : littleEndianBytes 32 M = cs.flatMap cellBytes) :
+    (hM : M.bytes.toList = cs.flatMap cellBytes) :
     @messageDigestWithHash Id _ inst (xpp pp) key M (xv rho) = xv (hcell (pp :: a :: cs ++ [rho])).1 := by
   apply tweakableHash_xv hq
   show littleEndianBytes 16 (xpp pp) ++ tweakBytes _ ++
-    (littleEndianBytes 32 M ++ littleEndianBytes 16 (xv rho)) = _
+    (M.bytes.toList ++ littleEndianBytes 16 (xv rho)) = _
   rw [bytesLE_xpp, bytesLE_xv, ← ha, hM]
   simp
 

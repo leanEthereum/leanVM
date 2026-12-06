@@ -122,10 +122,18 @@ def cellsOfBytes (b : List UInt8) : List E :=
 /-- A 128-bit value as its cell. -/
 def cell128 (v : BitVec 128) : E := cellOfBytes (HashSig.littleEndianBytes 16 v)
 
-/-- A claim's four cells: the key's two halves (leanXMSS: root, parameter; leanSPHINCS: `PK.seed`,
-`PK.root`), the message (`claim_cells`, `aggregation/statement.rs`). -/
-def claimCells (root parameter : BitVec 128) (message : BitVec 256) : Entry :=
-  cellsOfBytes (claimBytesOf root parameter message)
+/-- A claim's four cells: the key's two fields (leanXMSS: root, parameter; leanSPHINCS: `PK.seed`,
+`PK.root`), the message's value (`claim_cells`, `aggregation/statement.rs`). -/
+def claimCells (root parameter : BitVec 128) (value : BitVec 256) : Entry :=
+  cellsOfBytes (claimBytesOf root parameter value)
+
+/-- A leanXMSS claim's four cells. -/
+def xmssCells (c : LeanXmssClaim) : Entry :=
+  claimCells c.1.fields.root c.1.fields.parameter c.2.value
+
+/-- A leanSPHINCS claim's four cells. -/
+def sphincsCells (c : LeanSphincsClaim) : Entry :=
+  claimCells c.1.fields.publicSeed c.1.fields.root c.2.value
 
 /-- Bytes, each in the exponent (`exponent_bytes`, `aggregation/cells.rs`). -/
 def exponentBytes (bytes : List UInt8) : Entry :=
@@ -161,8 +169,8 @@ def ordered (right : Bool) (node sibling : BitVec 128) : Entry :=
 /-- A leanXMSS signature's hints: its leaf index shifted by each multiple of `lxWindow`, those
 windows in the exponent, the sibling of every node on the path, the randomizer, the codeword's
 digits (`lxDigitGroup` at a time, one push) and the chain values. -/
-def xmssHints (pk : HashSig.PublicKey) (message : HashSig.Message) (σ : LeanXmss.Signature) :
-    List (String × Entry) :=
+def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let index := σ.leafIndex
   let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
     index.val / 2 ^ (lxWindow * v)
@@ -212,7 +220,7 @@ def sphincsForsNodes (publicSeed : HashSig.PublicParameter) (index : Sphincs.Ind
 ordered children of every node on the key's path; and the root the layer reaches, which the layer
 above signs. -/
 def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
-    (σ : Sphincs.Signature) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
+    (σ : Sphincs.SignatureFields) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
     List (String × Entry) × HashSig.Digest :=
   let tree := Sphincs.treeOfIndex layer index
   let leaf := Sphincs.leafOfIndex layer index
@@ -235,7 +243,8 @@ def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
 randomizer, `H_msg`'s bytes past its `34`, every FORS tree's secret, every
 tree's climb, then each layer's, bottom first, the bottom one-time key signing the FORS key and
 each above the root below. -/
-def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
+def sphincsHints (pk : Sphincs.PublicKeyFields) (message : HashSig.Message)
+    (σ : Sphincs.SignatureFields) :
     List (String × Entry) :=
   let publicSeed := pk.publicSeed
   let outputs := fun call ↦ Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600
@@ -477,19 +486,18 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   let rawS := w.sphincsSignatures
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1)) (w.children.map (·.statement.claims.sphincs))
-  let xCells := fun (c : LeanXmssClaim) ↦ claimCells c.1.root c.1.parameter c.2
-  let sCells := fun (c : LeanSphincsClaim) ↦ claimCells c.1.publicSeed c.1.root c.2
   let slots := fun (offsets : List ℕ) ↦ childSlotPushes offsets
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
-  listPushes "claims" (s.claims.xmss.map xCells) ++
-  listPushes "claims" (s.claims.sphincs.map sCells) ++
-  (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
-  (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦ ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
+  listPushes "claims" (s.claims.xmss.map xmssCells) ++
+  listPushes "claims" (s.claims.sphincs.map sphincsCells) ++
+  (xr.duplicates.map xmssCells ++ sr.duplicates.map sphincsCells).map ("dup_claims", ·) ++
+  (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
+    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
-    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
+    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1.fields c.1.2 c.2.fields) ++
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       slots xs ++ slots ss ++

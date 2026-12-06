@@ -128,7 +128,7 @@ def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) 
 /-- **A run of `main_loop2` at `args`, its leanXMSS segment read as its meaning**: a valuation of
 its parameters at which its body without the segment holds (`l2Pre ++ l2Post`, `Sig.loop2_split`),
 and `sig` verifies the claim at the signer `lx_table · idx^4`. -/
-def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.Signature) : Prop :=
+def Loop2Out (C : CallRel) (rd : Reader) (args : List E) (sig : LeanXmss.SignatureFields) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
     Stmt.HoldsList C rd σ (Sig.l2Pre ++ Sig.l2Post) False (fun rs => rs = []) ∧
     Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#2"))) sig
@@ -241,22 +241,23 @@ def l2Args (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
 
 /-- The raw leanXMSS signature of mark `j`: the claim of the slot holding the mark, with the
-signature `wX` of `main_loop2`'s iteration `j` (its arguments `g^j :: l2Args σ`). -/
-noncomputable def rawXmss (rd : Reader) (σ : Val) (wX : List E → LeanXmss.Signature) (j : ℕ) :
-    LeanXmssClaim × LeanXmss.Signature :=
+signature of the fields `wX` of `main_loop2`'s iteration `j` (its arguments `g^j :: l2Args σ`). -/
+noncomputable def rawXmss (rd : Reader) (σ : Val) (wX : List E → LeanXmss.SignatureFields)
+    (j : ℕ) : LeanXmssClaim × LeanXmss.Signature :=
   let s := slotOf rd σ 0 (lxSlots σ) j
-  (xmssAt rd (σ (.n (val% «main» "lx_table"))) s, wX (gen ^ j :: l2Args σ))
+  (xmssAt rd (σ (.n (val% «main» "lx_table"))) s, (wX (gen ^ j :: l2Args σ)).toSignature)
 
 /-- The raw leanSPHINCS signature of mark `n_raw_x + j`, in the leanSPHINCS region (`rawXmss`). -/
-noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → Sphincs.Signature) (j : ℕ) :
+noncomputable def rawSphincs (rd : Reader) (σ : Val) (wS : E → Sphincs.SignatureFields) (j : ℕ) :
     LeanSphincsClaim × Sphincs.Signature :=
   let s := slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)
-  (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) s, wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (4 * s)))
+  (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table"))) s,
+    (wS (σ (.n (val% «main» "lean_sphincs_table")) * gen ^ (4 * s))).toSignature)
 
 /-- **The witness**: the children, the raw signatures by their marks (`rawXmss`, `rawSphincs`),
 the matrix `da_verify` checks with the claim it returns, the batching's hints. -/
-noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.Signature)
-    (wS : E → Sphincs.Signature) (wD : List E → List E → LeanVM.Da.MatrixWitness)
+noncomputable def decWit (σ : Val) (rd : Reader) (wX : List E → LeanXmss.SignatureFields)
+    (wS : E → Sphincs.SignatureFields) (wD : List E → List E → LeanVM.Da.MatrixWitness)
     (wV : List E → Proof) (wA : List E → BatchingHints) : NodeWitness :=
   ⟨(List.range (nKids σ)).map (decKid rd σ wV),
     (List.range (nRawX σ)).map (rawXmss rd σ wX),

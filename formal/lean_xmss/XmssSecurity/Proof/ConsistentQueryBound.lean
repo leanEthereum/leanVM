@@ -14,6 +14,7 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
 public import VCVio.OracleComp.SimSemantics.StateT.Basic
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Common.LoopWalk
+public import Common.Message
 public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.Basic.ENNReal.BigOperators
 public import Mathlib.Tactic.FieldSimp
@@ -1913,7 +1914,6 @@ namespace XmssSecurity
 
 def digestBits : Nat := 128
 def hashOutputBits : Nat := 256
-def messageBits : Nat := 256
 def publicParameterBits : Nat := 128
 def randomnessBits : Nat := 128
 /-- Encoding attempts per signature, `A_max`. -/
@@ -1927,11 +1927,12 @@ def chainLength : Nat := 2 ^ winternitzBits
 def numChains : Nat := 64
 def targetSum : Nat := 133
 
-abbrev MasterSeed := BitVec 256
+/-- The scheme seed `S`, the hash of the secret key. -/
+abbrev SchemeSeed := BitVec 256
 
 abbrev Digest := BitVec digestBits
 abbrev HashOutput := BitVec hashOutputBits
-abbrev Message := BitVec messageBits
+abbrev Message := HashSig.Message
 abbrev PublicParameter := BitVec publicParameterBits
 abbrev Randomness := BitVec randomnessBits
 /-- `idx < 2^32`, a one-time key. -/
@@ -2099,7 +2100,7 @@ namespace Concrete
 /-- `m || rho`: with `P || A`, 80 bytes, one block of the leanVM hash, so a trial is one Keccak-f
 permutation. -/
 def encodingPayload (message : Message) (randomness : Randomness) : HashInput :=
-  bytesLE 32 message ++ bytesLE 16 randomness
+  message.bytes.toList ++ bytesLE 16 randomness
 
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
@@ -2308,15 +2309,15 @@ end Concrete
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-noncomputable def sampleMasterSeed : ProbComp MasterSeed :=
-  letI := SampleableType.ofFintype MasterSeed
-  $ᵗ MasterSeed
+noncomputable def sampleSchemeSeed : ProbComp SchemeSeed :=
+  letI := SampleableType.ofFintype SchemeSeed
+  $ᵗ SchemeSeed
 
 namespace Seeded
 
 /-- The scheme's seed `S` and the chain and tree values computed during key generation. -/
 structure SecretKey where
-  seed : MasterSeed
+  seed : SchemeSeed
   precomputed : XmssSecurity.SecretKey
 
 /-- Try the randomizers `base + trial, base + trial + 1, ...`, stopping at the first admissible
@@ -4214,7 +4215,7 @@ namespace Concrete
 
 abbrev digestBytes (value : Digest) : HashInput := bytesLE 16 value
 
-abbrev messageBytes (message : Message) : HashInput := bytesLE 32 message
+abbrev messageBytes (message : Message) : HashInput := message.bytes.toList
 
 abbrev randomnessBytes (randomness : Randomness) : HashInput := bytesLE 16 randomness
 

@@ -43,6 +43,7 @@ import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith
 import LeanVMTests.Spec.NodeVectors
 import LeanVM.Facts.BytecodeShape
+import Common.MessageValue
 
 -- tests/LeanVMTests/Protocol/Batch.lean
 section
@@ -1516,27 +1517,30 @@ example (iv : Digest256) (s : NodeStatement) :
 
 /-! ## The statement's encodings: known answers -/
 
-/-- The leanXMSS claims. -/
+/-- The leanXMSS claims, each key of its root and parameter, each message of its value. -/
 def xmss : List LeanXmssClaim :=
-  [(⟨BitVec.ofNat 128 0x0123456789abcdef0011223344556677,
+  [(LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 128 0x0123456789abcdef0011223344556677,
       BitVec.ofNat 128 0x8899aabbccddeeff0f1e2d3c4b5a6978⟩,
-    BitVec.ofNat 256 0xdeadbeef00112233445566778899aabbccddeeff102132435465768798a9bacb),
-   (⟨BitVec.ofNat 128 0x77665544332211000123456789abcdef,
-      BitVec.ofNat 128 0x0f0e0d0c0b0a09080706050403020100⟩, BitVec.ofNat 256 1)]
+    HashSig.Message.ofValue
+      (BitVec.ofNat 256 0xdeadbeef00112233445566778899aabbccddeeff102132435465768798a9bacb)),
+   (LeanXmss.PublicKeyFields.toPublicKey ⟨BitVec.ofNat 128 0x77665544332211000123456789abcdef,
+      BitVec.ofNat 128 0x0f0e0d0c0b0a09080706050403020100⟩,
+    HashSig.Message.ofValue (BitVec.ofNat 256 1))]
 
-/-- The leanSPHINCS claims. -/
+/-- The leanSPHINCS claims, each key of `PK.seed` and `PK.root`. -/
 def sphincs : List LeanSphincsClaim :=
-  [(⟨BitVec.ofNat 128 0xfedcba98765432100123456789abcdef, BitVec.ofNat 128 1⟩,
-    BitVec.ofNat 256 (2 ^ 256 - 1))]
+  [(Sphincs.PublicKeyFields.toPublicKey
+      ⟨BitVec.ofNat 128 0xfedcba98765432100123456789abcdef, BitVec.ofNat 128 1⟩,
+    HashSig.Message.ofValue (BitVec.ofNat 256 (2 ^ 256 - 1)))]
 
-#guard claimListDigest HashSig.PublicKey.toBytes xmss =
+#guard claimListDigest LeanXmss.PublicKey.bytes xmss =
   #v[0x414fd0b2c209e3b8, 0x6538b0954fa462a9, 0xe56f9cc0c9d4fdc7, 0xa490bc2e93724856]
 
-#guard claimListDigest Sphincs.PublicKey.toBytes sphincs =
+#guard claimListDigest Sphincs.PublicKey.bytes sphincs =
   #v[0xe8d78086d65bb925, 0x7ace3a6c82dbaf4e, 0xbf24729b60a19887, 0xc1ffa4b8c5dee59e]
 
 /- An empty list hashes the empty string. -/
-#guard claimListDigest HashSig.PublicKey.toBytes [] =
+#guard claimListDigest LeanXmss.PublicKey.bytes [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
 /-! ## The batching's seed -/
@@ -1557,8 +1561,8 @@ work. -/
 
 /-! ## The Rust vectors -/
 
-#guard claimListDigest HashSig.PublicKey.toBytes NodeVectors.xmss = NodeVectors.xmssListDigest
-#guard claimListDigest Sphincs.PublicKey.toBytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
+#guard claimListDigest LeanXmss.PublicKey.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
+#guard claimListDigest Sphincs.PublicKey.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 

@@ -2235,7 +2235,7 @@ theorem digestBytes_injective : Function.Injective digestBytes :=
   bytesLE_injective 16
 
 theorem messageBytes_injective : Function.Injective messageBytes :=
-  bytesLE_injective 32
+  HashSig.Message.toList_bytes_injective
 
 theorem randomnessBytes_injective : Function.Injective randomnessBytes :=
   bytesLE_injective 16
@@ -2269,7 +2269,7 @@ theorem encodingPayload_injective :
       messageBytes leftMessage ++ randomnessBytes leftRandomness =
         messageBytes rightMessage ++ randomnessBytes rightRandomness := heq
   obtain ⟨hmessage, hrandomness⟩ := List.append_inj hpairs
-    ((length_bytesLE 32 leftMessage).trans (length_bytesLE 32 rightMessage).symm)
+    (Vector.length_toList.trans Vector.length_toList.symm)
   exact Prod.ext (messageBytes_injective hmessage) (randomnessBytes_injective hrandomness)
 
 theorem leafPayload_injective : Function.Injective leafPayload := by
@@ -2449,6 +2449,7 @@ open OracleSpec
 
 namespace XmssSecurity
 
+open Classical in
 /-- Recover the leaf index tag from a well-formed serialized encoding input. Inputs outside the encoding domain return `none`. -/
 noncomputable def encodingInputLeafIndex? (parameter : PublicParameter)
     (candidate : HashInput) : Option LeafIndex :=

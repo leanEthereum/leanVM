@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsFields
 public import LeanVM.Guest.B1.Sig.SphincsBytes
 public import LeanVM.Guest.WithHashBridge
+import Common.Codec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
 import LeanVM.Guest.StmtsAppend
@@ -504,12 +505,13 @@ theorem sDigestBlock_sound {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ}
 message. -/
 theorem hmsgBytes_eq (R seed root : E) (msg : HashSig.Message) (call : Sphincs.DigestCall) :
     HashSig.littleEndianBytes 16 (cellVal R) ++ HashSig.littleEndianBytes 16 (cellVal seed) ++
-        HashSig.littleEndianBytes 16 (cellVal root) ++ HashSig.littleEndianBytes 32 msg ++
+        HashSig.littleEndianBytes 16 (cellVal root) ++ msg.bytes.toList ++
         Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 call.val) =
-      hmsgBytes R seed root msg.toNat call.val := by
+      hmsgBytes R seed root msg.value.toNat call.val := by
   have hbe : Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 call.val) = [0, 0, 0, UInt8.ofNat call.val] := by
     fin_cases call <;> decide
-  rw [bytesLE_cellVal, bytesLE_cellVal, bytesLE_cellVal, hmsgBytes, hbe, bytesLE_eq]
+  rw [← HashSig.Message.littleEndianBytes_value, bytesLE_cellVal, bytesLE_cellVal, bytesLE_cellVal,
+    hmsgBytes, hbe, bytesLE_eq]
 
 /-- **The statement's message digest, from cells**: `H_msg` of the randomizer, the key and the
 message is the number `hmsgNat` of `H_msg`'s two calls on `hmsgBytes`. -/
@@ -517,8 +519,8 @@ theorem hmsgDigest_cells (R seed root : E) (msg : HashSig.Message) :
     Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600
         ⟨cellVal seed, cellVal root⟩ (cellVal R) msg) =
       BitVec.ofNat (8 * Sphincs.digestByteCount)
-        (hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0)))
-          (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1)))) := by
+        (hmsgNat (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat 0)))
+          (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat 1)))) := by
   simp only [Sphincs.Verification.messageDigest, Sphincs.Verification.messageDigestCall,
     keccakHash_keccakF1600, Id.run, bind, pure, sequenceFin_id]
   rw [Sphincs.truncateMessageDigest]
@@ -526,14 +528,19 @@ theorem hmsgDigest_cells (R seed root : E) (msg : HashSig.Message) :
   simp only [BitVec.toNat_ofNat, Sphincs.digestValue]
   have k : ∀ c : Sphincs.DigestCall, (Node.keccakBits
       (HashSig.littleEndianBytes 16 (cellVal R) ++ HashSig.littleEndianBytes 16 (cellVal seed) ++
-        HashSig.littleEndianBytes 16 (cellVal root) ++ HashSig.littleEndianBytes 32 msg ++
+        HashSig.littleEndianBytes 16 (cellVal root) ++ msg.bytes.toList ++
         Sphincs.bigEndianBytes 4 (BitVec.ofNat 32 c.val))).toNat =
-      cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).1 +
-        2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).2 :=
+      cellNat
+          (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat c.val))).1 +
+        2 ^ 128 * cellNat
+          (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat c.val))).2 :=
     fun c => by rw [hmsgBytes_eq, keccakBits_toNat]
   simp only [k]
-  rw [Fin.sum_univ_eq_sum_range (fun c => (cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c))).1 +
-      2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c))).2) * 2 ^ (256 * c))
+  rw [Fin.sum_univ_eq_sum_range (fun c =>
+      (cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat c))).1 +
+        2 ^ 128 * cellNat
+          (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat c))).2) *
+        2 ^ (256 * c))
       Sphincs.digestCallCount, show Sphincs.digestCallCount = 2 from rfl, Finset.sum_range_succ,
     Finset.sum_range_succ, Finset.sum_range_zero, hmsgNat]
   generalize hN : 8 * Sphincs.digestByteCount = N
@@ -541,12 +548,13 @@ theorem hmsgDigest_cells (R seed root : E) (msg : HashSig.Message) :
     rw [← hN, ← pow_add]
     exact congrArg (fun x => 2 ^ x) (show 8 * Sphincs.digestByteCount = 256 + 16 from rfl)
   rw [h2N]
-  have a0 := cellNat_lt (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).1
-  have b0 := cellNat_lt (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).2
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).1 = A0 at *
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 0))).2 = B0 at *
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1))).1 = A1
-  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat 1))).2 = B1
+  generalize msg.value.toNat = M
+  have a0 := cellNat_lt (digestHalves (keccak256 (hmsgBytes R seed root M 0))).1
+  have b0 := cellNat_lt (digestHalves (keccak256 (hmsgBytes R seed root M 0))).2
+  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root M 0))).1 = A0 at *
+  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root M 0))).2 = B0 at *
+  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root M 1))).1 = A1
+  generalize cellNat (digestHalves (keccak256 (hmsgBytes R seed root M 1))).2 = B1
   simp only [Nat.mul_zero, pow_zero, mul_one, zero_add]
   omega
 
@@ -666,13 +674,12 @@ theorem sDigestBlock_sound_stmt {κ : Nat} (hκ : κ ≤ 32) {L : MemoryImage κ
     (hbb : ByteBits L.read (σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")))) (h : AtomsHold L.read σ sDigestBlock) :
     PadOK σ sPad ∧ ∃ c d, ClaimAt L.read (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (σ sPP) (σ sRoot) c d ∧ ∃ T, DigestAt σ T ∧
         Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600
-          (sphincsClaimOf (σ sPP) (σ sRoot) c d).1 (cellVal (σ sRand))
-          (sphincsClaimOf (σ sPP) (σ sRoot) c d).2) = digestOf T := by
+          ⟨cellVal (σ sPP), cellVal (σ sRoot)⟩ (cellVal (σ sRand))
+          (HashSig.Message.ofValue (cellPairVal c d))) = digestOf T := by
   obtain ⟨hp, lP, lR, l2, l3, T, hD, hT⟩ := sDigestBlock_sound hκ hbb h
   refine ⟨hp, _, _, ⟨lP, lR, l2, l3⟩, T, hD, ?_⟩
   have hm : (cellPairVal (σ sM0) (σ sM1)).toNat = msgNat (σ sM0) (σ sM1) := cellPairVal_toNat _ _
-  simp only [sphincsClaimOf]
-  rw [hmsgDigest_cells, hm, ← hT]
+  rw [hmsgDigest_cells, HashSig.Message.value_ofValue, hm, ← hT]
 
 end
 end LeanVM.Guest.B1.Sig

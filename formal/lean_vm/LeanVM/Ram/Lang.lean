@@ -319,17 +319,20 @@ open LeanVM.Node Common
 
 @[expose] public section
 
-/-! ### How the decoder's output is encoded: each structure as a constructor with tag `0` and its fields in order -/
+/-! ### How the decoder's values are encoded: each structure as a constructor with tag `0` and its
+fields in order -/
 
-instance : MachineEncoding HashSig.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.root, encodeValue k.parameter]⟩
+instance : MachineEncoding HashSig.Message := ⟨fun m ↦ .constructor 0 [encodeValue m.bytes]⟩
 
-instance : MachineEncoding Sphincs.PublicKey :=
-  ⟨fun k ↦ .constructor 0 [encodeValue k.publicSeed, encodeValue k.root]⟩
+instance : MachineEncoding LeanXmss.PublicKey := ⟨fun k ↦ .constructor 0 [encodeValue k.bytes]⟩
 
-instance : MachineEncoding LeanXmss.Signature :=
+instance : MachineEncoding Sphincs.PublicKey := ⟨fun k ↦ .constructor 0 [encodeValue k.bytes]⟩
+
+instance : MachineEncoding LeanXmss.SignatureFields :=
   ⟨fun σ ↦ .constructor 0 [encodeValue σ.leafIndex, encodeValue σ.randomizer,
     encodeValue σ.chainValues, encodeValue σ.authenticationPath]⟩
+
+instance : MachineEncoding LeanXmss.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
 instance : MachineEncoding Sphincs.ForsTreeOpening :=
   ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
@@ -340,9 +343,11 @@ instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer
 
 /-- A signature; its layers, a dependent function of the layer, as the array of their values,
 bottom first. -/
-instance : MachineEncoding Sphincs.Signature :=
+instance : MachineEncoding Sphincs.SignatureFields :=
   ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
     .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
+
+instance : MachineEncoding Sphincs.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
 instance : MachineEncoding BytecodeClaim :=
   ⟨fun c ↦ .constructor 0 [encodeValue c.bytecodePoint, encodeValue c.bytecodeValue]⟩

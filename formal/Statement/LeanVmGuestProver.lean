@@ -156,8 +156,8 @@ def coveragePlan {α : Type} [BEq α] (declared raw : List α) (children : List 
 (`lx_index`), those windows in the exponent (`lx_windows`), the sibling of every node on the path
 (`lx_path`), the randomizer, the codeword's digits (`lx_digits`, `lxDigitGroup` at a time, one
 push) and the chain values (`chain_starts`). -/
-def xmssHints (pk : HashSig.PublicKey) (message : HashSig.Message) (σ : LeanXmss.Signature) :
-    List (String × Entry) :=
+def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
+    (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let index := σ.leafIndex
   let shifts := (List.range (LeanXmss.logLifetime / lxWindow)).map fun v ↦
     index.val / 2 ^ (lxWindow * v)
@@ -206,7 +206,7 @@ def sphincsForsNodes (publicSeed : HashSig.PublicParameter) (index : Sphincs.Ind
 (`chain_starts`) and the ordered children of every node on the key's path (`siblings`); and the
 root the layer reaches, which the layer above signs. -/
 def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
-    (σ : Sphincs.Signature) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
+    (σ : Sphincs.SignatureFields) (layer : Sphincs.Layer) (signed : HashSig.Digest) :
     List (String × Entry) × HashSig.Digest :=
   let tree := Sphincs.treeOfIndex layer index
   let leaf := Sphincs.leafOfIndex layer index
@@ -228,8 +228,8 @@ def sphincsLayer (publicSeed : HashSig.PublicParameter) (index : Sphincs.Index)
 /-- A leanSPHINCS signature's hints: the randomizer (`sp_rand`), `H_msg`'s bytes past its `34`,
 every FORS tree's secret (`sp_fors_secrets`), every tree's climb, then each layer's, bottom first,
 the bottom one-time key signing the FORS key and each above the root below. -/
-def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphincs.Signature) :
-    List (String × Entry) :=
+def sphincsHints (pk : Sphincs.PublicKeyFields) (message : HashSig.Message)
+    (σ : Sphincs.SignatureFields) : List (String × Entry) :=
   let publicSeed := pk.publicSeed
   let outputs := fun call ↦ Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600
     σ.randomizer publicSeed pk.root message call)
@@ -470,8 +470,8 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
   let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
-  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes HashSig.PublicKey.toBytes c)
-  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.toBytes c)
+  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes (claimBytes LeanXmss.PublicKey.bytes c)
+  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes (claimBytes Sphincs.PublicKey.bytes c)
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
@@ -479,9 +479,10 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
   listPushes "claims" (s.claims.xmss.map xCells) ++
   listPushes "claims" (s.claims.sphincs.map sCells) ++
   (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
-  (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦ ("raw_index", [count slot]) :: xmssHints c.1.1 c.1.2 c.2) ++
+  (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
+    ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
-    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1 c.1.2 c.2) ++
+    ("sp_raw_index", [count slot]) :: sphincsHints c.1.1.fields c.1.2 c.2.fields) ++
   ((w.children.zip xr.childSlots).zip sr.childSlots).flatMap (fun ((c, xs), ss) ↦
     ("child_meta", [count c.statement.claims.xmss.length, count c.statement.claims.sphincs.length]) ::
       childSlotPushes xs ++ childSlotPushes ss ++

@@ -108,7 +108,8 @@ theorem verify_sig_lean_sphincs_not_loop : coreProgram.loop fn_idx% «verify_sig
 
 /-- **Layer `L`'s call of `sp_wots`, placed, with its pops**, when it is the honest one. -/
 theorem layer_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} (hm : Sig.MemOK rd 64)
-    {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature} {σ : Val} {L : Sphincs.Layer} {S : E}
+    {pk : Sphincs.PublicKeyFields} {m : HashSig.Message} {sig : Sphincs.SignatureFields} {σ : Val}
+    {L : Sphincs.Layer} {S : E}
     (hT : Sphincs.TargetSum.Valid
       (Sphincs.TargetSum.base2bDigits (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig L S))))
     (h : Sig.LayerCallAt pk m sig σ L S) (R : ℕ → Prop) (fp : ℕ) :
@@ -122,8 +123,9 @@ theorem layer_relAtInP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Rea
   exact hr
 
 /-- **The three layers' encodings reach the target sum**, for a signature that verifies. -/
-theorem sp_layers_valid {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+theorem sp_layers_valid {pk : Sphincs.PublicKeyFields} {m : HashSig.Message}
+    {sig : Sphincs.SignatureFields}
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits
         (Sig.cellVal (Sig.layerEnc pk (Sig.digestIdx pk m sig) sig ⟨0, by decide⟩ (Sig.forsKeyCell pk m sig)))) ∧
       Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits

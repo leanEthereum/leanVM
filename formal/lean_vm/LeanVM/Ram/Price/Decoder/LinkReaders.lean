@@ -263,7 +263,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
 /-! ## The readers -/
 
 /-- The readers' price per memory word. -/
-abbrev readersWord : ℕ := 3380000
+abbrev readersWord : ℕ := 6400000
 
 /-- The readers' constant price. -/
 abbrev readersConst : ℕ := 32600000000
@@ -372,7 +372,7 @@ theorem readers_le (hv : ValidExecution guestProgram input t) (pdl₀ : K → �
   have p2 := Nat.mul_le_mul hs6 (show nx + ns ≤ M by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
-  have p4 := Nat.mul_le_mul_left (4 * 1074 + 14600) (show n03 ≤ M by omega)
+  have p4 := Nat.mul_le_mul_left (4 * 1074 + 37600) (show n03 ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
   unfold readersConst readersWord kidOutM at *
   omega

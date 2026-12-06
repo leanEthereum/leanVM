@@ -21,9 +21,9 @@ answered by Keccak-256 over `π` (`SufCma.schemeHashOverPermutation`):
 * `SufCma.SchemeWithHash.overPermutation`: a hash-query scheme with its queries so answered, a
   scheme of the statement's game, whose game is the hash-query one
   (`SufCma.forgeryGame_overPermutation`);
-* `LeanXmss.RandomPermutationModel.scheme_eq`: the statement's leanXMSS is `schemeWithHashFromSeed`
-  (`schemeWithHash` with the seed as the key) so answered, each
-  algorithm by its simulation lemma (`simulateQ_verifyWithHash`, …).
+* `LeanXmss.RandomPermutationModel.overPermutation_generateKeys`, `overPermutation_sign`,
+  `overPermutation_verify`: `schemeWithHashFromSeed` (`schemeWithHash` with the seed as the key) so
+  answered generates, signs and verifies on the fields as the statement does.
 -/
 
 open OracleComp OracleSpec
@@ -135,10 +135,10 @@ theorem simulateQ_thPairWithHash (parameter : PublicParameter) (fields : TweakFi
       thPair queryPermutation parameter fields payload := by
   simp only [thPairWithHash, thPair, simulateQ_oracleHashWithHash]
 
-theorem simulateQ_taggedSeedWithHash (seed : MasterSeed) :
-    simulateQ σ (taggedSeedWithHash (m := OracleComp HashSpec) seedTag seed) =
-      schemeSeedOf queryPermutation seed := by
-  simp only [taggedSeedWithHash, schemeSeedOf, simulateQ_oracleHashWithHash]
+theorem simulateQ_schemeSeedWithHash (secretKey : SecretKey) :
+    simulateQ σ (schemeSeedWithHash (m := OracleComp HashSpec) secretKey) =
+      schemeSeedOf queryPermutation secretKey := by
+  simp only [schemeSeedWithHash, schemeSeedOf, simulateQ_oracleHashWithHash]
 
 theorem simulateQ_tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
@@ -187,11 +187,11 @@ theorem simulateQ_treeFoldWithHash (parameter : PublicParameter) (key : LeafInde
       treeFold queryPermutation parameter key path levels value := by
   simp only [treeFoldWithHash, treeFold, simulateQ_foldPath, simulateQ_tweakableHashWithHash]
 
-theorem simulateQ_verifyWithHash (publicKey : PublicKey) (message : Message)
-    (signature : Signature) :
+theorem simulateQ_verifyWithHash (publicKey : PublicKeyFields) (message : Message)
+    (signature : SignatureFields) :
     simulateQ σ (verifyWithHash (m := OracleComp HashSpec) publicKey message signature) =
-      verify queryPermutation publicKey message signature := by
-  simp only [verifyWithHash, verify, simulateQ_bind, simulateQ_otsLeafWithHash]
+      verifyFields queryPermutation publicKey message signature := by
+  simp only [verifyWithHash, verifyFields, simulateQ_bind, simulateQ_otsLeafWithHash]
   congr 1; funext leaf
   rcases leaf with _ | leaf
   · simp
@@ -204,21 +204,21 @@ namespace KeyGenerationAndSigning
 open Verification HashSig.OverPermutation
 
 theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex)
-    (seed : MasterSeed) :
+    (seed : HashOutput) :
     simulateQ σ (otsSecretsWithHash (m := OracleComp HashSpec) parameter key seed) =
       otsSecrets queryPermutation parameter key seed := by
   simp only [otsSecretsWithHash, otsSecrets, simulateQ_bind, simulateQ_pure, simulateQ_sequenceFin,
     simulateQ_thPairWithHash]
 
 theorem simulateQ_oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex)
-    (seed : MasterSeed) :
+    (seed : HashOutput) :
     simulateQ σ (oneTimePublicKeyWithHash (m := OracleComp HashSpec) parameter key seed) =
       oneTimePublicKey queryPermutation parameter key seed := by
   simp only [oneTimePublicKeyWithHash, oneTimePublicKey, simulateQ_bind, simulateQ_sequenceFin,
     simulateQ_otsSecretsWithHash, simulateQ_chainWalkWithHash]
 
 theorem simulateQ_otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex)
-    (seed : MasterSeed) (message : Message) (base : Randomizer) :
+    (seed : HashOutput) (message : Message) (base : Randomizer) :
     ∀ attempts trial : ℕ,
       simulateQ σ (otsSignFromWithHash (m := OracleComp HashSpec) parameter key seed message
         base attempts trial) =
@@ -233,13 +233,13 @@ theorem simulateQ_otsSignFromWithHash (parameter : PublicParameter) (key : LeafI
         simulateQ_sequenceFin, simulateQ_chainWalkWithHash]
 
 theorem simulateQ_otsSignWithHash (parameter : PublicParameter) (key : LeafIndex)
-    (seed : MasterSeed) (message : Message) :
+    (seed : HashOutput) (message : Message) :
     simulateQ σ (otsSignWithHash (m := OracleComp HashSpec) parameter key seed message) =
       otsSign queryPermutation parameter key seed message := by
   simp only [otsSignWithHash, otsSign, simulateQ_bind, simulateQ_thWithHash,
     simulateQ_otsSignFromWithHash]
 
-theorem simulateQ_treeNodeWithHash (parameter : PublicParameter) (seed : MasterSeed)
+theorem simulateQ_treeNodeWithHash (parameter : PublicParameter) (seed : HashOutput)
     (level index : ℕ) :
     simulateQ σ (treeNodeWithHash (m := OracleComp HashSpec) parameter seed level index) =
       treeNode queryPermutation parameter seed level index := by
@@ -247,19 +247,19 @@ theorem simulateQ_treeNodeWithHash (parameter : PublicParameter) (seed : MasterS
     simulateQ_oneTimePublicKeyWithHash, simulateQ_leafHashWithHash,
     simulateQ_tweakableHashWithHash]
 
-theorem simulateQ_treePathWithHash (parameter : PublicParameter) (seed : MasterSeed)
+theorem simulateQ_treePathWithHash (parameter : PublicParameter) (seed : HashOutput)
     (key : LeafIndex) :
     simulateQ σ (treePathWithHash (m := OracleComp HashSpec) parameter seed key) =
       treePath queryPermutation parameter seed key := by
   simp only [treePathWithHash, treePath, simulateQ_sequenceFin, simulateQ_treeNodeWithHash]
 
-theorem simulateQ_deriveSchemeSeedKey (keySeed : MasterSeed) :
-    simulateQ σ (deriveSchemeSeedKey keySeed) = (do
-      let seed ← schemeSeedOf queryPermutation keySeed
+theorem simulateQ_deriveSchemeSeedKey (secretKey : SecretKey) :
+    simulateQ σ (deriveSchemeSeedKey secretKey) = (do
+      let seed ← schemeSeedOf queryPermutation secretKey
       let parameter ← publicParameterOf queryPermutation seed
       return (⟨seed, parameter⟩ : SchemeSeedKey)) := by
   simp only [deriveSchemeSeedKey, publicParameterOf, simulateQ_bind, simulateQ_pure,
-    simulateQ_taggedSeedWithHash, simulateQ_thWithHash]
+    simulateQ_schemeSeedWithHash, simulateQ_thWithHash]
   rfl
 
 theorem simulateQ_signWithHash (secretKey : SchemeSeedKey) (index : LeafIndex)
@@ -276,29 +276,33 @@ end KeyGenerationAndSigning
 
 namespace RandomPermutationModel
 
-/-- **The statement's leanXMSS is the hash-query scheme with the crate's key, over `π`.** -/
-theorem scheme_eq : sufCmaScheme = schemeWithHashFromSeed.overPermutation := by
-  simp only [sufCmaScheme, schemeWithHashFromSeed, KeptKey.scheme, keptKey,
-    SchemeWithHash.overPermutation]
-  congr 1
-  · funext keySeed
-    rw [simulateQ_bind, KeyGenerationAndSigning.simulateQ_deriveSchemeSeedKey]
-    simp only [KeyGenerationAndSigning.keygenFromSeed, keygenRest, bind_assoc, pure_bind,
-      map_bind, simulateQ_bind, simulateQ_pure, KeyGenerationAndSigning.simulateQ_treeNodeWithHash,
-      map_pure]
-  · funext secretKey request
-    simp only [simulateQ_bind, KeyGenerationAndSigning.rederiveSchemeSeedKey,
-      KeyGenerationAndSigning.sign, bind_assoc, pure_bind, schemeWithHash,
-      Verification.simulateQ_taggedSeedWithHash, KeyGenerationAndSigning.simulateQ_signWithHash]
-  · funext publicKey forgery
-    simp only [schemeWithHash, Verification.simulateQ_verifyWithHash]
+/-- The hash-query scheme's key generation over `π` is the statement's of the fields, beside the
+secret key. -/
+theorem overPermutation_generateKeys (secretKey : SecretKey) :
+    schemeWithHashFromSeed.overPermutation.generateKeys secretKey =
+      (·, secretKey) <$> KeyGenerationAndSigning.keygenFields queryPermutation secretKey := by
+  simp only [schemeWithHashFromSeed, KeptKey.scheme, keptKey, SchemeWithHash.overPermutation]
+  rw [simulateQ_bind, KeyGenerationAndSigning.simulateQ_deriveSchemeSeedKey]
+  simp only [KeyGenerationAndSigning.keygenFields, keygenRest, bind_assoc, pure_bind,
+    map_bind, simulateQ_bind, simulateQ_pure, KeyGenerationAndSigning.simulateQ_treeNodeWithHash,
+    map_pure]
 
-/-- **leanXMSS in the random-permutation model, from the hash-query scheme over `π`.** -/
-theorem leanXmssStronglyUnforgeable_of_overPermutation
-    (h : StronglyUnforgeable schemeWithHashFromSeed.overPermutation lifetime securitySlack 127) :
-    LeanXmssStronglyUnforgeable := by
-  rw [LeanXmssStronglyUnforgeable, scheme_eq]
-  exact h
+/-- The hash-query scheme's signer over `π` is the statement's signer of the fields. -/
+theorem overPermutation_sign (secretKey : SecretKey) (request : SigningRequest) :
+    schemeWithHashFromSeed.overPermutation.sign secretKey request =
+      KeyGenerationAndSigning.signFields queryPermutation secretKey request.leafIndex
+        request.message := by
+  simp only [schemeWithHashFromSeed, KeptKey.scheme, keptKey, SchemeWithHash.overPermutation,
+    simulateQ_bind, KeyGenerationAndSigning.simulateQ_deriveSchemeSeedKey,
+    KeyGenerationAndSigning.signFields, bind_assoc, pure_bind, schemeWithHash,
+    KeyGenerationAndSigning.simulateQ_signWithHash]
+
+/-- The hash-query scheme's verifier over `π` is the statement's verifier of the fields. -/
+theorem overPermutation_verify (publicKey : PublicKeyFields) (forgery : ForgeryFields) :
+    schemeWithHashFromSeed.overPermutation.verify publicKey forgery =
+      Verification.verifyFields queryPermutation publicKey forgery.message forgery.signature := by
+  simp only [schemeWithHashFromSeed, KeptKey.scheme, SchemeWithHash.overPermutation,
+    schemeWithHash, Verification.simulateQ_verifyWithHash]
 
 end RandomPermutationModel
 

@@ -51,7 +51,7 @@ theorem digest_digits {x : E} {enc : LeanXmss.Encoding}
   show cellVal x = BitVec.ofNat 128 (cellVal x).toNat
   rw [BitVec.ofNat_toNat, BitVec.setWidth_eq]
 
-theorem cellPairVal_cellOf128 (m : HashSig.Message) :
+theorem cellPairVal_cellOf128 (m : BitVec 256) :
     cellPairVal (cellOf128 (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128)) = m := by
   apply BitVec.eq_of_toNat_eq
   have hm : m.toNat < 2 ^ 256 := m.isLt
@@ -60,6 +60,10 @@ theorem cellPairVal_cellOf128 (m : HashSig.Message) :
     Nat.shiftRight_eq_div_pow, Nat.shiftRight_zero, Nat.mod_eq_of_lt (a := m.toNat / 2 ^ 128) (by
       rw [Nat.div_lt_iff_lt_mul (by positivity)]; simpa using hm)]
   exact Nat.div_add_mod _ _
+
+/-- A message's two cells hold its value. -/
+theorem cellPairVal_msgLo (m : HashSig.Message) : cellPairVal (msgLo m) (msgHi m) = m.value :=
+  cellPairVal_cellOf128 _
 
 /-- **A one-time leaf exists only when the message digest decodes.** -/
 theorem otsLeaf_decode {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex} {M : HashSig.Message}
@@ -74,16 +78,16 @@ theorem otsLeaf_decode {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex} 
   | some enc => exact ⟨enc, rfl⟩
 
 /-- The signature's chains' starts as cells. -/
-def xVals (sig : LeanXmss.Signature) (i : Nat) : E :=
+def xVals (sig : LeanXmss.SignatureFields) (i : Nat) : E :=
   if h : i < 64 then cellOf128 (sig.chainValues ⟨i, h⟩) else 0
 
 /-- The signature's siblings as cells. -/
-def xSibs (sig : LeanXmss.Signature) (l : Nat) : E :=
+def xSibs (sig : LeanXmss.SignatureFields) (l : Nat) : E :=
   if h : l < 32 then cellOf128 (sig.authenticationPath ⟨l, h⟩) else 0
 
 /-- **The valuation holds the signature** when its windows' arms spell the leaf index and it holds
 the randomizer, the starts and the siblings. -/
-theorem xmssSigOf_eq {σ : Val} {sig : LeanXmss.Signature}
+theorem xmssSigOf_eq {σ : Val} {sig : LeanXmss.SignatureFields}
     (hi : ∀ w < 4, sKw σ w = lxWin sig.leafIndex.val w)
     (hr : σ (sRho (val% «main_loop2» "rho")) = cellOf128 sig.randomizer)
     (hs : ∀ i < 64, σ (sStart (sW (val% «main_loop2» "rho")) σ (sA (val% «main_loop2» "rho") + 6) (sA (val% «main_loop2» "rho") + 6 + 75) i) = xVals sig i)
@@ -94,7 +98,7 @@ theorem xmssSigOf_eq {σ : Val} {sig : LeanXmss.Signature}
     exact lxIndex_lxWin sig.leafIndex.isLt
   cases sig with
   | mk idx r cv pa =>
-    simp only [xmssSigOf, LeanXmss.Signature.mk.injEq]
+    simp only [xmssSigOf, LeanXmss.SignatureFields.mk.injEq]
     refine ⟨Fin.ext hidx, by rw [hr]; exact cellVal_cellOf128 _, funext fun i => ?_, funext fun l => ?_⟩
     · have hi : i.val < 64 := i.isLt
       rw [hs i.val hi]

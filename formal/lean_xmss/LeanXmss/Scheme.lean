@@ -92,7 +92,7 @@ end Verification
 namespace KeyGenerationAndSigning
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m] (parameter : PublicParameter)
-  (seed : MasterSeed)
+  (seed : HashOutput)
 
 theorem treeNode_eq_zero (nodeIdx : Nat) :
     treeNodeWithHash (m := m) parameter seed 0 nodeIdx = (do

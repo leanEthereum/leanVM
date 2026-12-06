@@ -289,24 +289,26 @@ def DigestPtrs (σ : Val) (bb : E) : Prop := ∀ k ≤ 5, BytePtr bb (σ (.n (fb
 /-- **The message digest's block completes** on a claim: the keys and message loaded, the
 randomizer `R` hinted, and the block's fields those of the statement's `H_msg` of the claim and
 `R`. -/
-theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey)
+theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd bb)
+    (pk : Sphincs.PublicKeyFields)
     (msg : HashSig.Message) (R : HashSig.Randomizer)
-    (hcl : ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (cellOf128 (msg.extractLsb' 0 128))
-      (cellOf128 (msg.extractLsb' 128 128)))
+    (hcl : ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo msg) (msgHi msg))
     (σ : Val) (h0 : σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p) (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb) :
     Completes C rd (val% «verify_sig_lean_sphincs» "pp") (val% «verify_sig_lean_sphincs» "a0_b~0") sDigestBlock σ (fun σ' => σ' sPP = cellOf128 pk.publicSeed ∧
       σ' sRoot = cellOf128 pk.root ∧ σ' sRand = cellOf128 R ∧ PadOK σ' sPad ∧
       DigestAt σ' (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R
         msg)).toNat ∧ DigestPtrs σ' bb ∧
       (∀ j < 6, σ' (.n ((val% «verify_sig_lean_sphincs» "unused_bytes[0]") + j)) = ofK (addressOfIndex (unusedOf (digestHalves (keccak256
-        (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root) msg.toNat 1))).1 / 256 ^ j % 256))) ∧
+        (hmsgBytes (cellOf128 R) (cellOf128 pk.publicSeed) (cellOf128 pk.root)
+          msg.value.toNat 1))).1 / 256 ^ j % 256))) ∧
       SBits σ') := by
-  set M := msg.toNat with hMdef
-  have hM : M < 2 ^ 256 := msg.isLt
-  have e0 : cellOf128 (msg.extractLsb' 0 128) = eOfNat128 (M % 2 ^ 128) := by
-    rw [cellOf128_eq128, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
-  have e1 : cellOf128 (msg.extractLsb' 128 128) = eOfNat128 (M / 2 ^ 128) := by
-    rw [cellOf128_eq128, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt (by omega)]
+  set M := msg.value.toNat with hMdef
+  have hM : M < 2 ^ 256 := msg.value.isLt
+  have e0 : msgLo msg = eOfNat128 (M % 2 ^ 128) := by
+    rw [msgLo, cellOf128_eq128, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
+  have e1 : msgHi msg = eOfNat128 (M / 2 ^ 128) := by
+    rw [msgHi, cellOf128_eq128, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow,
+      Nat.mod_eq_of_lt (by omega)]
   rw [e0, e1] at hcl
   rw [sDigestBlock_split]
   refine Completes.append (m := (val% «verify_sig_lean_sphincs» "rho")) (by norm_num) (by norm_num) sMsg_nb
@@ -331,7 +333,8 @@ theorem sDigestBlock_complete (hm : MemOK rd 256) {bb p : E} (hbb : ByteBits rd 
   rw [hcells, hcellLen, hmsg_take (by norm_num), hmn] at d1
   have hT : digestNatOf (σ2 sHm0) (σ2 sHm0b) (σ2 sHm1) =
       (Id.run (Sphincs.Verification.messageDigest (m := Id) LeanVM.Semantics.keccakF1600 pk R msg)).toNat := by
-    have hpk : (⟨cellVal (cellOf128 pk.publicSeed), cellVal (cellOf128 pk.root)⟩ : Sphincs.PublicKey) = pk := by
+    have hpk : (⟨cellVal (cellOf128 pk.publicSeed), cellVal (cellOf128 pk.root)⟩ :
+        Sphincs.PublicKeyFields) = pk := by
       have e1 : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
       have e2 : cellVal (cellOf128 pk.root) = pk.root := cellVal_cellOf128 _
       rw [e1, e2]

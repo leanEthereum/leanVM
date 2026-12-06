@@ -45,21 +45,15 @@ fn cells_digest(c: &[F128; 2]) -> String {
     format!("#v[0x{:016x}, 0x{:016x}, 0x{:016x}, 0x{:016x}]", c[0].c0, c[0].c1, c[1].c0, c[1].c1)
 }
 
-fn le_nat(bytes: &[u8]) -> String {
-    let mut hex = String::from("0x");
-    for b in bytes.iter().rev() {
-        write!(hex, "{b:02x}").unwrap();
-    }
-    hex
+/// Bytes as a vector of them.
+fn byte_vector(bytes: &[u8]) -> String {
+    let bytes: Vec<String> = bytes.iter().map(|b| format!("0x{b:02x}")).collect();
+    format!("#v[{}]", bytes.join(", "))
 }
 
+/// A claim: its key's bytes, then its message's.
 fn claim(pk: &[u8; 32], message: &[u8; 32]) -> String {
-    format!(
-        "(⟨BitVec.ofNat 128 {}, BitVec.ofNat 128 {}⟩, BitVec.ofNat 256 {})",
-        le_nat(&pk[..16]),
-        le_nat(&pk[16..]),
-        le_nat(message)
-    )
+    format!("(⟨{}⟩, ⟨{}⟩)", byte_vector(pk), byte_vector(message))
 }
 
 fn bytes32(rng: &mut StdRng) -> [u8; 32] {

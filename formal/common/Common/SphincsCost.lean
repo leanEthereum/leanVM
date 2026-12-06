@@ -2,6 +2,7 @@ module
 
 public import Common.CostCombinators
 public import Statement.LeanSphincs
+import Common.Codec
 import VCVio.EvalDist.List
 
 @[expose] public section
@@ -10,11 +11,11 @@ import VCVio.EvalDist.List
 # leanSPHINCS's worst-case permutation calls
 
 Bounds on every path (`QueryCostAtMost`, in calls of `π`) of the statement's leanSPHINCS over `π`:
-key generation (`keygenFromSeed_cost`), the signer of one message, its WOTS+C counter search at the
-cap of `2^32` trials per layer included (`sign_cost`), and the verifier (`verify_cost`). Every
-addressed hash hashes at most `16 + 32 + 1024` bytes, so makes at most `8` calls
-(`addressedHash_cost`); the bounds are crude, and only serve to keep the whole game's calls below
-`2^128` (`Common.SufCma.stronglyUnforgeable_of_romBoundAdv`).
+key generation (`keygen_cost`), the signer of one message, its WOTS+C counter search at the
+cap of `2^32` trials per layer included (`signFields_cost`), and the verifier
+(`verifyFields_cost`). Every addressed hash hashes at most `16 + 32 + 1024` bytes, so makes at most
+`8` calls (`addressedHash_cost`); the bounds are crude, and only serve to keep the whole game's
+calls below `2^128` (`Common.SufCma.stronglyUnforgeable_of_romBoundAdv`).
 -/
 
 open OracleComp OracleSpec
@@ -33,19 +34,6 @@ attribute [local irreducible] sequenceFin walkChain foldPath List.mapM List.rang
 
 /-- The permutation calls of an addressed hash. -/
 def thCost : ℕ := 8
-
-theorem flatMap_length_const {α β : Type} (f : α → List β) (k : ℕ) (hf : ∀ x, (f x).length = k) :
-    ∀ l : List α, (l.flatMap f).length = k * l.length
-  | [] => by simp
-  | x :: l => by
-    rw [List.flatMap_cons, List.length_append, hf, flatMap_length_const f k hf l, List.length_cons]
-    ring
-
-theorem digestsPayload_length {n : ℕ} (d : Fin n → Digest) : (digestsPayload d).length = 16 * n := by
-  have h := flatMap_length_const (fun x : Digest ↦ littleEndianBytes 16 x) 16
-    (fun x ↦ by simp [littleEndianBytes]) (List.ofFn d)
-  rw [List.length_ofFn] at h
-  exact h
 
 theorem addressedHashInput_length (publicSeed : PublicParameter) (address : Address)
     (payload : HashInput) :
@@ -144,7 +132,8 @@ theorem forsRecover_cost (publicSeed : PublicParameter) (index : Index)
   exact (sequenceFin_cost _ _ fun _ ↦ forsTreeRecover_cost _ _ _ _ _).bind fun _ ↦
     addressedHash_cost _ _ _ (by rw [digestsPayload_length]; simp [forsTreeCount])
 
-theorem messageDigest_cost (publicKey : Sphincs.PublicKey) (randomizer : Randomizer) (message : Message) :
+theorem messageDigest_cost (publicKey : Sphincs.PublicKeyFields) (randomizer : Randomizer)
+    (message : Message) :
     QueryCostAtMost (messageDigest queryPermutation publicKey randomizer message)
       permutationCallCost 2 := by
   unfold messageDigest messageDigestCall
@@ -155,7 +144,8 @@ theorem messageDigest_cost (publicKey : Sphincs.PublicKey) (randomizer : Randomi
 /-- The calls of one layer of the walk up the hypertree. -/
 def layerCost : ℕ := otsLeafCost + 10 * thCost
 
-theorem verifyLayers_cost (publicSeed : PublicParameter) (index : Index) (signature : Signature) :
+theorem verifyLayers_cost (publicSeed : PublicParameter) (index : Index)
+    (signature : SignatureFields) :
     ∀ n message, QueryCostAtMost (verifyLayers queryPermutation publicSeed index signature n message)
       permutationCallCost (n * layerCost)
   | 0, _ => by
@@ -180,10 +170,11 @@ theorem verifyLayers_cost (publicSeed : PublicParameter) (index : Index) (signat
 /-- The verifier's calls. -/
 def verifyCost : ℕ := 2 + (forsRecoverCost + layerCount * layerCost)
 
-theorem verify_cost (publicKey : Sphincs.PublicKey) (message : Message) (signature : Signature) :
-    QueryCostAtMost (verify queryPermutation publicKey message signature) permutationCallCost
-      verifyCost := by
-  unfold verify
+theorem verifyFields_cost (publicKey : Sphincs.PublicKeyFields) (message : Message)
+    (signature : SignatureFields) :
+    QueryCostAtMost (verifyFields queryPermutation publicKey message signature)
+      permutationCallCost verifyCost := by
+  unfold verifyFields
   refine (messageDigest_cost _ _ _).bind fun _ ↦ (forsRecover_cost _ _ _ _).bind fun _ ↦ ?_
   refine ((verifyLayers_cost _ _ _ _ _).bind fun r ↦ ?_).mono (Q := layerCount * layerCost + 0)
     (by simp)
@@ -199,14 +190,14 @@ theorem expandKey_cost (secretSeed : SecretKey) :
     QueryCostAtMost (expandKey queryPermutation secretSeed) permutationCallCost 2 := by
   unfold expandKey
   exact (QueryCostAtMost.bind (keccakHash_cost_le _ (k := 0) (by
-    simp [keyDerivationInput, seedTag, littleEndianBytes])) fun _ ↦
+    simp [keyDerivationInput, seedTag])) fun _ ↦
     QueryCostAtMost.bind (keccakHash_cost_le _ (k := 0) (by
-      simp [keyDerivationInput, seedTag, littleEndianBytes])) fun _ ↦ isWeightBound_pure _ _ 0).mono
+      simp [keyDerivationInput, seedTag])) fun _ ↦ isWeightBound_pure _ _ 0).mono
     (by simp)
 
 theorem prf_cost (key : ExpandedKey) (domain : KeygenDomain) :
     QueryCostAtMost (prf queryPermutation key domain) permutationCallCost thCost :=
-  addressedHash_cost _ _ _ (by simp [littleEndianBytes])
+  addressedHash_cost _ _ _ (by simp)
 
 theorem prfMessage_cost (secretPrfKey : HashOutput) (optionalRandomness : Digest) (message : Message) :
     QueryCostAtMost (prfMessage queryPermutation secretPrfKey optionalRandomness message)
@@ -352,9 +343,9 @@ theorem keygenInternal_cost (key : ExpandedKey) :
   unfold keygenInternal
   exact ((treeLevels_cost _ _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono (by simp)
 
-theorem keygenFromSeed_cost (secretSeed : SecretKey) :
-    QueryCostAtMost (keygenFromSeed queryPermutation secretSeed) permutationCallCost keygenCost := by
-  unfold keygenFromSeed
+theorem keygen_cost (secretKey : SecretKey) :
+    QueryCostAtMost (keygen queryPermutation secretKey) permutationCallCost keygenCost := by
+  unfold keygen
   refine (expandKey_cost _).bind fun _ ↦ ((keygenInternal_cost _).bind fun p ↦ ?_).mono
     (Q := treeLevelsCost + 0) (by simp)
   obtain ⟨_, _⟩ := p
@@ -381,9 +372,10 @@ theorem signLayer_cost (key : ExpandedKey) (top : List (List Digest)) (index : I
 /-- A signing request's calls. -/
 def signCost : ℕ := 2 + (treeLevelsCost + (1 + (2 + (forsOpenCost + 3 * signLayerCost))))
 
-theorem sign_cost (secretKey : SecretKey) (message : Message) :
-    QueryCostAtMost (sign queryPermutation secretKey message) permutationCallCost signCost := by
-  unfold sign signWithExpandedKey
+theorem signFields_cost (secretKey : SecretKey) (message : Message) :
+    QueryCostAtMost (signFields queryPermutation secretKey message) permutationCallCost
+      signCost := by
+  unfold signFields signWithExpandedKey
   refine (expandKey_cost _).bind fun _ ↦ (keygenInternal_cost _).bind fun p ↦ ?_
   obtain ⟨_, _⟩ := p
   refine (prfMessage_cost _ _ _).bind fun _ ↦ (messageDigest_cost _ _ _).bind fun _ ↦
@@ -411,23 +403,5 @@ theorem total_le : keygenCost + signatureLimit * signCost + verifyCost ≤ 2 ^ 1
     forsTreeRecoverCost, layerCost, otsLeafCost, thCost, signatureLimit, chainCount,
     encodingAttemptLimit, forsTreeCount, forsTreeHeight, layerCount]
   norm_num
-
-/-- The statement's key generation (`Sphincs.RandomPermutationModel.sufCmaScheme`). -/
-theorem sufCmaScheme_generateKeys_cost (seed : MasterSeed) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.generateKeys seed) permutationCallCost
-      keygenCost :=
-  keygenFromSeed_cost seed
-
-/-- The statement's signer, on one message. -/
-theorem sufCmaScheme_sign_cost (secretKey : SecretKey) (message : Message) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.sign secretKey message)
-      permutationCallCost signCost :=
-  sign_cost _ _
-
-/-- The statement's verifier. -/
-theorem sufCmaScheme_verify_cost (publicKey : Sphincs.PublicKey) (forgery : Forgery) :
-    QueryCostAtMost (RandomPermutationModel.sufCmaScheme.verify publicKey forgery)
-      permutationCallCost verifyCost :=
-  verify_cost _ _ _
 
 end Common.SphincsCost

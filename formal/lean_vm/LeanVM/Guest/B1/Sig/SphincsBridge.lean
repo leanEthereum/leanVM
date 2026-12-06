@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.InterfaceP
+import Sphincs.Codec
 
 /-!
 # leanSPHINCS's verification by stages
@@ -34,18 +35,20 @@ open Sphincs Sphincs.Verification
 /-! ## Verification by stages -/
 
 /-- The message digest a signature's randomizer gives. -/
-def sDigestOf (pk : Sphincs.PublicKey) (m : Message) (sig : Sphincs.Signature) : MessageDigest :=
+def sDigestOf (pk : Sphincs.PublicKeyFields) (m : Message)
+    (sig : Sphincs.SignatureFields) : MessageDigest :=
   Id.run (messageDigest (m := Id) keccakF1600 pk sig.randomizer m)
 
 /-- The FORS key a signature's openings recover at its digest. -/
-def sForsKeyOf (pk : Sphincs.PublicKey) (m : Message) (sig : Sphincs.Signature) : HashSig.Digest :=
+def sForsKeyOf (pk : Sphincs.PublicKeyFields) (m : Message)
+    (sig : Sphincs.SignatureFields) : HashSig.Digest :=
   Id.run (forsRecover (m := Id) keccakF1600 pk.publicSeed (digestIndex (sDigestOf pk m sig))
     (digestForsLeaves (sDigestOf pk m sig)) sig.forsOpening)
 
 /-- The root layer `l` reaches from `msg` over the permutation `π` (`layerRoot`): stated over any
 permutation, so that the kernel, checking a proof about it, has no permutation to evaluate. -/
 def layerRootWith (π : KeccakState → KeccakState) (P : PublicParameter) (idx : Index)
-    (sig : Sphincs.Signature) (l : Layer) (msg : HashSig.Digest) : Option HashSig.Digest :=
+    (sig : Sphincs.SignatureFields) (l : Layer) (msg : HashSig.Digest) : Option HashSig.Digest :=
   match Id.run (otsLeaf (m := Id) π P l (treeOfIndex l idx) (leafOfIndex l idx) msg
       (sig.layers l).counter (sig.layers l).chainValues) with
   | none => none
@@ -55,17 +58,17 @@ def layerRootWith (π : KeccakState → KeccakState) (P : PublicParameter) (idx 
 /-- **The root layer `l` reaches from `msg`**: its one-time key `K_l(idx)` recovers a leaf from the
 message `msg` and the layer's counter and chain values, and the layer's path folds it to the root;
 nothing when the counter does not encode `msg`. -/
-def layerRoot (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature) (l : Layer)
+def layerRoot (P : PublicParameter) (idx : Index) (sig : Sphincs.SignatureFields) (l : Layer)
     (msg : HashSig.Digest) : Option HashSig.Digest :=
   layerRootWith keccakF1600 P idx sig l msg
 
 /-- **Layer `l` of the signature reaches `root` from `msg`.** -/
-def LayerReaches (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature) (l : Layer)
+def LayerReaches (P : PublicParameter) (idx : Index) (sig : Sphincs.SignatureFields) (l : Layer)
     (msg : HashSig.Digest) (root : HashSig.Digest) : Prop :=
   layerRoot P idx sig l msg = some root
 
 private theorem layerRootWith_eq_some (π : KeccakState → KeccakState) (P : PublicParameter)
-    (idx : Index) (sig : Sphincs.Signature) (l : Layer) (msg root : HashSig.Digest) :
+    (idx : Index) (sig : Sphincs.SignatureFields) (l : Layer) (msg root : HashSig.Digest) :
     layerRootWith π P idx sig l msg = some root ↔
       ∃ v, Id.run (otsLeaf (m := Id) π P l (treeOfIndex l idx) (leafOfIndex l idx) msg
           (sig.layers l).counter (sig.layers l).chainValues) = some v ∧
@@ -75,7 +78,8 @@ private theorem layerRootWith_eq_some (π : KeccakState → KeccakState) (P : Pu
   split <;> simp_all
 
 /-- A layer reaches `root`: its one-time leaf is recovered, and its path folds the leaf to `root`. -/
-theorem layerReaches_iff (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature) (l : Layer)
+theorem layerReaches_iff (P : PublicParameter) (idx : Index) (sig : Sphincs.SignatureFields)
+    (l : Layer)
     (msg : HashSig.Digest) (root : HashSig.Digest) :
     LayerReaches P idx sig l msg root ↔
       ∃ v, Id.run (otsLeaf (m := Id) keccakF1600 P l (treeOfIndex l idx) (leafOfIndex l idx) msg
@@ -90,7 +94,8 @@ theorem layerCount_sub_lt (n : Nat) : layerCount - 1 - n < layerCount := by
   omega
 
 private theorem verifyLayers_succ_eq_with (π : KeccakState → KeccakState) (P : PublicParameter)
-    (idx : Index) (sig : Sphincs.Signature) (n : Nat) (hn : n < layerCount) (msg : HashSig.Digest) :
+    (idx : Index) (sig : Sphincs.SignatureFields) (n : Nat) (hn : n < layerCount)
+    (msg : HashSig.Digest) :
     Id.run (verifyLayers (m := Id) π P idx sig (n + 1) msg) =
       (layerRootWith π P idx sig ⟨layerCount - 1 - n, layerCount_sub_lt n⟩ msg).bind fun r =>
         if n = 0 then some r else Id.run (verifyLayers (m := Id) π P idx sig n r) := by
@@ -107,7 +112,8 @@ private theorem verifyLayers_succ_eq_with (π : KeccakState → KeccakState) (P 
     split <;> rfl
 
 /-- One layer of the walk up, in `Id`. -/
-theorem verifyLayers_succ_eq (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature) (n : Nat)
+theorem verifyLayers_succ_eq (P : PublicParameter) (idx : Index) (sig : Sphincs.SignatureFields)
+    (n : Nat)
     (hn : n < layerCount) (msg : HashSig.Digest) :
     Id.run (verifyLayers (m := Id) keccakF1600 P idx sig (n + 1) msg) =
       (layerRoot P idx sig ⟨layerCount - 1 - n, layerCount_sub_lt n⟩ msg).bind fun r =>
@@ -115,7 +121,7 @@ theorem verifyLayers_succ_eq (P : PublicParameter) (idx : Index) (sig : Sphincs.
   verifyLayers_succ_eq_with keccakF1600 P idx sig n hn msg
 
 /-- The walk up the three layers, in `Id`. -/
-theorem verifyLayers_three (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature)
+theorem verifyLayers_three (P : PublicParameter) (idx : Index) (sig : Sphincs.SignatureFields)
     (msg : HashSig.Digest) :
     Id.run (verifyLayers (m := Id) keccakF1600 P idx sig layerCount msg) =
       (layerRoot P idx sig 0 msg).bind fun r0 => (layerRoot P idx sig 1 r0).bind
@@ -130,7 +136,7 @@ theorem verifyLayers_three (P : PublicParameter) (idx : Index) (sig : Sphincs.Si
   simp only [Option.bind_fun_some]
 
 /-- The walk reaches `root` exactly when each layer reaches the next one's message. -/
-theorem verifyLayers_some (P : PublicParameter) (idx : Index) (sig : Sphincs.Signature)
+theorem verifyLayers_some (P : PublicParameter) (idx : Index) (sig : Sphincs.SignatureFields)
     (msg : HashSig.Digest) (root : HashSig.Digest) :
     Id.run (verifyLayers (m := Id) keccakF1600 P idx sig layerCount msg) = some root ↔
       ∃ r0 r1, LayerReaches P idx sig 0 msg r0 ∧ LayerReaches P idx sig 1 r0 r1 ∧
@@ -145,29 +151,32 @@ theorem verifyLayers_some (P : PublicParameter) (idx : Index) (sig : Sphincs.Sig
 
 /-- leanSPHINCS verification in `Id`, over any permutation: the walk up the layers reaches the
 key's root. -/
-theorem verify_id_eq_true (π : KeccakState → KeccakState) (pk : Sphincs.PublicKey) (m : Message)
-    (sig : Sphincs.Signature) :
-    Id.run (Verification.verify (m := Id) π pk m sig) = true ↔
+theorem verify_id_eq_true (π : KeccakState → KeccakState) (pk : Sphincs.PublicKeyFields)
+    (m : Message) (sig : Sphincs.SignatureFields) :
+    Id.run (Verification.verifyFields (m := Id) π pk m sig) = true ↔
       Id.run (verifyLayers (m := Id) π pk.publicSeed
           (digestIndex (Id.run (messageDigest (m := Id) π pk sig.randomizer m))) sig layerCount
           (Id.run (forsRecover (m := Id) π pk.publicSeed
             (digestIndex (Id.run (messageDigest (m := Id) π pk sig.randomizer m)))
             (digestForsLeaves (Id.run (messageDigest (m := Id) π pk sig.randomizer m)))
             sig.forsOpening))) = some pk.root := by
-  unfold Verification.verify
+  unfold Verification.verifyFields
   simp only [Id.run_bind]
   split <;> simp_all
 
 /-- **leanSPHINCS verification by stages**: a signature verifies exactly when, from the FORS key
 its openings recover at its digest, the bottom layer reaches a root `r0`, the middle one from `r0`
 a root `r1`, and the top one from `r1` the key's root. -/
-theorem verifyWithKeccak_iff_stages (pk : Sphincs.PublicKey) (m : Message) (sig : Sphincs.Signature) :
-    Sphincs.verifyWithKeccak pk m sig = true ↔
+theorem verifyWithKeccak_iff_stages (pk : Sphincs.PublicKeyFields) (m : Message)
+    (sig : Sphincs.SignatureFields) :
+    Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true ↔
       ∃ r0 r1, LayerReaches pk.publicSeed (digestIndex (sDigestOf pk m sig)) sig 0
           (sForsKeyOf pk m sig) r0 ∧
         LayerReaches pk.publicSeed (digestIndex (sDigestOf pk m sig)) sig 1 r0 r1 ∧
         LayerReaches pk.publicSeed (digestIndex (sDigestOf pk m sig)) sig 2 r1 pk.root := by
-  rw [← verifyLayers_some, Sphincs.verifyWithKeccak, verify_id_eq_true]
+  rw [← verifyLayers_some, Sphincs.verifyWithKeccak, Verification.verify,
+    Sphincs.PublicKeyFields.toPublicKey_fields, Sphincs.SignatureFields.toSignature_fields,
+    verify_id_eq_true]
   rfl
 
 end

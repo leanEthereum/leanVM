@@ -285,7 +285,7 @@ theorem exists_seed_avoiding (inputs : List HashInput) (hlength : inputs.length 
     calc named.card ≤ (inputs.filterMap SeedGuess.parseSeed).length := List.toFinset_card_le _
       _ ≤ inputs.length := List.length_filterMap_le _ _
       _ < 2 ^ 256 := hlength
-      _ = Fintype.card MasterSeed := by simp
+      _ = Fintype.card MasterSeed := (HashSig.card_bytes 32).symm
   obtain ⟨seed, -, hseed⟩ := Finset.exists_mem_notMem_of_card_lt_card hcard
   refine ⟨seed, fun input hinput hhit => hseed ?_⟩
   have hparse := (SeedGuess.parseSeed_eq_some_iff input seed).mpr hhit

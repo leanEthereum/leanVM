@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSegCoreC
 public import LeanVM.Guest.B1.Sig.XmssSegPathC
 public import LeanVM.Guest.B1.Sig.XmssSegEnds
+import Common.Codec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«main_loop2»
 import LeanVM.Guest.StmtsAppend
@@ -44,14 +45,16 @@ theorem xSeg_split : xSeg = sPrologue ++ ((sDigest (val% «main_loop2» "rho") +
   simp only [List.append_assoc]
 
 /-- The digest the signature signs `m` under, as a number. -/
-def xDigestN (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) : Nat :=
+def xDigestN (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
+    (sig : LeanXmss.SignatureFields) : Nat :=
   (@LeanXmss.Verification.messageDigestWithHash Id _ ⟨Node.keccakBits⟩ pk.parameter sig.leafIndex m
     sig.randomizer).toNat
 
 /-- **What the check holds where it hints**, for the signature `sig` of `m` under `pk`: the leaf
 index's shifts and windows, the randomizer, the digit words (the groups of the digest's number),
 the chains' starts and the siblings. -/
-def XSegVals (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) (σ : Val) : Prop :=
+def XSegVals (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields)
+    (σ : Val) : Prop :=
   (∀ v < 4, σ (sHis v) = eOfNat (sig.leafIndex.val >>> (8 * v))) ∧
     (∀ w < 4, σ (sWin w) = ofK (addressOfIndex (lxWin sig.leafIndex.val w))) ∧
     σ (sRho (val% «main_loop2» "rho")) = cellOf128 sig.randomizer ∧
@@ -62,20 +65,21 @@ def XSegVals (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Sign
 /-- **The check after its prologue completes**, given the path windows' completeness: the
 randomizer and the message's cells where the digest holds them, and, on every valuation agreeing
 below its end, the digit words, the chains' starts and the siblings of `sig`. -/
-theorem xBody_complete (hW : LxWindowsC) (σ : Val) (pk : HashSig.PublicKey) (m : HashSig.Message)
-    (sig : LeanXmss.Signature) (hm : MemOK rd 256)
-    (hldLo : LoadHolds rd (σ sSigner) 2 (cellOf128 (m.extractLsb' 0 128)))
-    (hldHi : LoadHolds rd (σ sSigner) 3 (cellOf128 (m.extractLsb' 128 128)))
+theorem xBody_complete (hW : LxWindowsC) (σ : Val) (pk : LeanXmss.PublicKeyFields)
+    (m : HashSig.Message)
+    (sig : LeanXmss.SignatureFields) (hm : MemOK rd 256)
+    (hldLo : LoadHolds rd (σ sSigner) 2 (msgLo m))
+    (hldHi : LoadHolds rd (σ sSigner) 3 (msgHi m))
     (hP : σ sLxPP = cellOf128 pk.parameter)
     (hhis : ∀ v < 4, σ (sHis v) = eOfNat (sig.leafIndex.val >>> (8 * v)))
     (hwin : ∀ w < 4, σ (sWin w) = ofK (addressOfIndex (lxWin sig.leafIndex.val w)))
     (hpow : ∀ s < 13, σ (sPower s) = gen ^ s)
-    (hv : LeanXmss.verifyWithKeccak pk m sig = true) :
+    (hv : LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     NumBelow xEnd (Stmt.valsList (sDigest (val% «main_loop2» "rho") ++ sCore (val% «main_loop2» "rho"))) ∧
     Completes C rd (val% «main_loop2» "rho") xEnd (sDigest (val% «main_loop2» "rho") ++ sCore (val% «main_loop2» "rho")) σ
       (fun σ' => σ' (sRho (val% «main_loop2» "rho")) = cellOf128 sig.randomizer ∧
-        σ' (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")) = cellOf128 (m.extractLsb' 0 128) ∧
-        σ' (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")) = cellOf128 (m.extractLsb' 128 128) ∧
+        σ' (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")) = msgLo m ∧
+        σ' (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")) = msgHi m ∧
         ∀ σ'', AgreeBelow xEnd σ' σ'' →
           (∀ q < 16, σ'' (.n (sA (val% «main_loop2» "rho") + 6 + q)) = ofK (addressOfIndex (lxK (xDigestN pk m sig) q))) ∧
           (∀ i < 64, σ'' (sStart (sW (val% «main_loop2» "rho")) σ'' (sA (val% «main_loop2» "rho") + 6) (sA (val% «main_loop2» "rho") + 6 + 75) i) = xVals sig i) ∧
@@ -95,7 +99,7 @@ theorem xBody_complete (hW : LxWindowsC) (σ : Val) (pk : HashSig.PublicKey) (m 
   refine Completes.append (m := (val% «main_loop2» "s3.i3:verify_lean_xmss.s12.u0.s0#0")) (by norm_num)
     (by have := hend.2; simp only [sA] at this; omega) sDigest_nb
     (sDigest_complete (C := C) (rd := rd) σ (rho := cellOf128 sig.randomizer)
-      (c := cellOf128 (m.extractLsb' 0 128)) (d := cellOf128 (m.extractLsb' 128 128)) hldLo hldHi).withHolds
+      (c := msgLo m) (d := msgHi m) hldLo hldHi).withHolds
     (fun σ2 he2 ⟨⟨hrho, hlo, hhi⟩, hh2⟩ => ?_)
   obtain ⟨-, -, hpad2, hmsg, hdig⟩ := sDigest_sound (atomsHold_of_holdsList (sDigest_atoms (val% «main_loop2» "rho")) hh2)
   have t2 : ∀ k < (val% «main_loop2» "rho"), σ2 (.n k) = σ (.n k) := fun k hk => he2.apply (Or.inl hk)
@@ -109,13 +113,12 @@ theorem xBody_complete (hW : LxWindowsC) (σ : Val) (pk : HashSig.PublicKey) (m 
     rw [show sPower s = V.n ((val% «main_loop2» "powers[0]") + s) from rfl, t2 _ (by omega)]; exact hpow s hs
   -- the digest decodes
   have hidx : σ2 (sHis 0) = eOfNat L := hhis2 0 (by norm_num)
-  have hM : HashSig.littleEndianBytes 32 m =
+  have hM : m.bytes.toList =
       [σ2 (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")),
         σ2 (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3"))].flatMap cellBytes := by
-    rw [hlo, hhi]
-    calc HashSig.littleEndianBytes 32 m = HashSig.littleEndianBytes 32 (cellPairVal (cellOf128
-          (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128))) := by rw [cellPairVal_cellOf128]
-      _ = _ := by rw [bytesLE_cellPairVal]; simp
+    rw [hlo, hhi, ← HashSig.Message.littleEndianBytes_value, ← cellPairVal_msgLo,
+      bytesLE_cellPairVal]
+    simp
   have ha : cellBytes (σ2 (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#1"))) =
       LeanXmss.tweakBytes (.message ⟨L, hL⟩) := by
     rw [hmsg, hidx]
@@ -142,11 +145,15 @@ theorem xBody_complete (hW : LxWindowsC) (σ : Val) (pk : HashSig.PublicKey) (m 
     hpow2 hL hhis2 hwin2 hN hs (xVals sig) (xSibs sig)
   rw [e0] at hc
   exact (hc.keep (Q := fun σ => σ (sRho (val% «main_loop2» "rho")) = cellOf128 sig.randomizer ∧
-      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")) = cellOf128 (m.extractLsb' 0 128) ∧
-      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")) = cellOf128 (m.extractLsb' 128 128))
+      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")) =
+        msgLo m ∧
+      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")) =
+        msgHi m)
     (Q' := fun σ => σ (sRho (val% «main_loop2» "rho")) = cellOf128 sig.randomizer ∧
-      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")) = cellOf128 (m.extractLsb' 0 128) ∧
-      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")) = cellOf128 (m.extractLsb' 128 128))
+      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#2")) =
+        msgLo m ∧
+      σ (.n (val% «main_loop2» "s3.i3:verify_lean_xmss.s10#3")) =
+        msgHi m)
     ⟨hrho, hlo, hhi⟩
     (fun σ' he' ⟨q1, q2, q3⟩ => ⟨by
         rw [show sRho (val% «main_loop2» "rho") = V.n (val% «main_loop2» "rho") from rfl, he'.apply (Or.inl (by simp only [sA]; omega))]; exact q1,
@@ -157,10 +164,11 @@ theorem xBody_complete (hW : LxWindowsC) (σ : Val) (pk : HashSig.PublicKey) (m 
 /-- **`verify_lean_xmss` is complete**, given the path windows' completeness: on every valuation
 agreeing below its end, the check holds the values it hints (`XSegVals`). -/
 theorem verify_lean_xmss_complete_vals_of (hW : LxWindowsC) (C : CallRel) (rd : Reader) (σ : Val)
-    (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) (hm : MemOK rd 256)
+    (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields)
+    (hm : MemOK rd 256)
     (hat : ClaimAt rd (σ sSigner) (cellOf128 pk.root) (cellOf128 pk.parameter)
-      (cellOf128 (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128)))
-    (hv : LeanXmss.verifyWithKeccak pk m sig = true) :
+      (msgLo m) (msgHi m))
+    (hv : LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     Completes C rd (val% «main_loop2» "pp") (xEnd + 1) xSeg σ (fun σ' => ∀ σ'', AgreeBelow (xEnd + 1) σ' σ'' → XSegVals pk m sig σ'') := by
   have hroot := (xmssVerify_iff pk m sig).mp hv
   obtain ⟨hldR, hldP, hldLo, hldHi⟩ := hat
@@ -197,7 +205,7 @@ theorem verify_lean_xmss_complete_vals_of (hW : LxWindowsC) (C : CallRel) (rd : 
   obtain ⟨-, -, -, hpad3, hr⟩ := xBody_sound (rest := []) hpow3 (by
     rw [List.append_nil, xBody_eq]; exact hh3)
   have hr' := hr
-  rw [hsig3, hP3, hxpp, hlo, hhi, cellPairVal_cellOf128] at hr'
+  rw [hsig3, hP3, hxpp, hlo, hhi, cellPairVal_msgLo, HashSig.Message.ofValue_value] at hr'
   have hr1 : xv (σ3 (.n xRoot)) = pk.root := by
     have e0' : (xPath (val% «main_loop2» "rho")).2.2 = .n xRoot := congrArg (·.2) xPath_snd
     rw [e0'] at hr'
