@@ -255,7 +255,7 @@ theorem vt_asm_claims {σ : Val} (h : VtH Lm.read σ) {bc : List K} (hbc : bc.le
     intro k hk
     simp only [List.length_map, hTl] at hk
     simp only [vtTabClaims, List.getElem_map, List.getElem_range]
-    exact (vt_eval h hk).1
+    exact (vt_eval h.toF hk).1
   · -- the public input's values past the pool's 157
     rw [hNP, List.drop_left' (by simp [hTl])]
     intro k hk

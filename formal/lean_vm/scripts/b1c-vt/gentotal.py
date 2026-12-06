@@ -145,7 +145,7 @@ def write(mod, doc, imp, body_doc, body):
     open(os.path.join(VT_LEAN, f'{mod}.lean'), 'w').write(
         HDR % dict(mod=mod, doc=doc, imp=imp, body_doc=body_doc) + body + FTR)
 
-HYP = '{rd : Reader} {σ : Val} (h : VtH rd σ) {W : ℕ → E}\n    (hw : ∀ i < 16, LoadHolds rd (σ (.n 13)) i (W i))'
+HYP = '{rd : Reader} {σ : Val} (h : VtP rd σ) {W : ℕ → E}\n    (hw : ∀ i < 16, LoadHolds rd (σ (.n 13)) i (W i))'
 
 def subtotal_lemmas(name, data, subs, beta1, leaves, Wname='W', hyp=HYP):
     """per table: the subtotal cell is `vtPadTable`'s value."""
@@ -237,14 +237,14 @@ def vtPushPadData : List (ℕ × ℕ × ℕ × List (ℕ × ℕ)) :=
             [f'← vt_pushPadT{t} h hw,' for t in range(5)] + ['← vt_pushPadT5 h hw]'],
             '  rw [', '    ') + '\n', close=''))
     body.append(f'''/-- **The push side's total.** -/
-theorem vt_push_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
+theorem vt_push_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     σ (.n {push_total}) = σ (.n {fw0}) + σ (.n {pad0}) + (1 + σ (.n {sel0})) + σ (.n {leaf0}) := by
 ''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)'
         for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()))) + '\n' +
         '  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()))) +
         '\n  rw [' + ', '.join(f'a{p}' for p in sorted(cone(push_total, {fw0, pad0, sel0, leaf0}, set()), reverse=True)) + ', word_one]\n')
     body.append(f'''/-- `push_padding`'s selector sum is the running sum's copy. -/
-theorem vt_push_sel {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) : σ (.n {sel0}) = σ (.n {SEL0_SRC}) := by
+theorem vt_push_sel {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) : σ (.n {sel0}) = σ (.n {SEL0_SRC}) := by
   have a := h.atomAt {SEL0_POS} {atom_text(SEL0_POS)} (by decide +kernel)
   simpa only [Atom.Holds] using a
 ''')
@@ -287,10 +287,10 @@ def gen_rest():
         f'σ (.n {sel1}) = σ (.n 835) + σ (.n 852) + σ (.n 880) +\n'
         '      (vtPushPadData.map fun x ↦ σ (.n x.2.2.1)).sum'), sel1, set(copies), d=D2,
         extra_rw='  simp only [vtPushPadData, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil]\n',
-        hyp='{rd : Reader} {σ : Val} (h : VtH rd σ)')
+        hyp='{rd : Reader} {σ : Val} (h : VtP rd σ)')
     tot = cone(pull_total, {fw1, pad0, sel1, leaf1}, set())
     totQ = (f'''/-- **The pull side's total.** -/
-theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
+theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     σ (.n {pull_total}) = σ (.n {fw1}) + σ (.n {pad0}) + (1 + σ (.n {sel1})) + σ (.n {leaf1}) := by
 ''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)' for p in sorted(tot)) +
         '\n  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(tot)) +
@@ -302,7 +302,7 @@ theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
     # ---- CountTotal ----
     leavesC = {c for _, _, c, _ in count_data} | set(PW)
     body = ['/-- The count side\'s blocks: block, table, copy value, no padding terms. -/\ndef vtCountPadData : List (ℕ × ℕ × ℕ × List (ℕ × ℕ)) :=\n' + data_lit(count_data) + '\n']
-    HC = '{rd : Reader} {σ : Val} (h : VtH rd σ) (W : ℕ → E)'
+    HC = '{rd : Reader} {σ : Val} (h : VtP rd σ) (W : ℕ → E)'
     body += subtotal_lemmas('vt_countPadT', count_data, count_subs, '1', leavesC, hyp=HC)
     subsC = {count_subs[t] for t in range(6)}
     body.append(total_lemma('vt_count_pad', ("The count side's padding sum.",
@@ -313,13 +313,13 @@ theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
             '  rw [', '    ') + '\n', close='', hyp=HC))
     tot = cone(count_total, {pad2, sel2, leaf2}, set())
     body.append(f'''/-- **The count side's total.** -/
-theorem vt_count_total {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
+theorem vt_count_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     σ (.n {count_total}) = σ (.n {pad2}) + (1 + σ (.n {sel2})) + σ (.n {leaf2}) := by
 ''' + '\n'.join(f'  have a{p} := h.atomAt {p} {atom_text(p)} (by decide +kernel)' for p in sorted(tot)) +
         '\n  simp only [Atom.Holds] at ' + ' '.join(f'a{p}' for p in sorted(tot)) +
         '\n  rw [' + ', '.join(f'a{p}' for p in sorted(tot, reverse=True)) + ', word_one]\n')
     body.append(f'''/-- The count side's selector sum is the running sum's copy. -/
-theorem vt_count_sel {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) : σ (.n {sel2}) = σ (.n {SEL2_SRC}) := by
+theorem vt_count_sel {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) : σ (.n {sel2}) = σ (.n {SEL2_SRC}) := by
   have a := h.atomAt {SEL2_POS} {atom_text(SEL2_POS)} (by decide +kernel)
   simpa only [Atom.Holds] using a
 ''')

@@ -216,6 +216,19 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
+/-- **The levels' steps, level by level.** -/
+theorem lvSteps_eq_range (logN : ℕ) : ∀ (Ls : List LvAt) (index : ℕ),
+    lvSteps logN index Ls = (List.range Ls.length).map fun l =>
+      (((Ls.getD l default).R.getD (index + l) default).2.1,
+        ((Ls.getD l default).qs logN).zip (Ls.getD l default).phase)
+  | [], _ => rfl
+  | L :: Ls, index => by
+    rw [lvSteps, lvSteps_eq_range logN Ls (index + 1), List.length_cons, List.range_succ_eq_map, List.map_cons,
+      List.map_map]
+    simp only [List.getD_cons_zero, Nat.add_zero, List.cons.injEq, true_and]
+    refine List.map_congr_left fun l _ ↦ ?_
+    simp only [Function.comp_apply, List.getD_cons_succ, show index + 1 + l = index + (l + 1) by omega]
+
 /-- **Every accepting run has its honest data, its query steps its levels'.** -/
 theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) (h3 : 1 ≤ r) (h4 : r ≤ 4)
     (hlanes : lanes ≤ 2 ^ Whir.initialFold) {S : KeccakState}
@@ -233,12 +246,10 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) 
   rw [show μ - minOpenLog + minOpenLog = μ by omega, show r - 1 + 1 = r by omega, hcfg] at hcfg'
   rw [show μ - minOpenLog + minOpenLog = μ by omega, show r - 1 + 1 = r by omega] at hC
   cases hcfg'
-  have hA := whirOpen_agree (ladderOk_of h1 h2 h3 h4) hcfg hD hrun hca
-  refine ⟨cfg, _, ⟨by unfold minOpenLog at *; omega, by omega, hcfg, hC, lvsAt_run _ _ _ _ _ _ _ _ _ _ _ hD,
-    fun i hi ↦ ?_⟩, ?_⟩
-  · have := lvsAt_agree _ _ _ _ _ _ _ _ _ _ _ hD hA i hi
-    simpa using this
-  · have e := runT_of_runsWith hrun (carries_capOf S) [] []
+  have hsteps : Limits.queryStepsOf (whirOpen μ r target)
+      ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩ =
+      lvSteps μ 0 (lvsAt μ 0 cfg ⟨target, [], []⟩ (capOf S) [(root, stackRow μ r lanes)] xs os ds) := by
+    have e := runT_of_runsWith hrun (carries_capOf S) [] []
     simp only [List.append_nil] at e
     refine (qstT_eq _ ⟨⟨capOf S, []⟩, none, xs, os, [(root, stackRow μ r lanes)]⟩ ⟨S, [], none⟩
       ⟨rfl, rfl, rfl⟩).trans ?_
@@ -248,19 +259,16 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) 
     subst hc'
     rw [hcfg]
     exact lvSteps_of_run μ _ cfg 0 _ _ _ xs os w ds _ (carries_capOf S) (ladderOk_of h1 h2 h3 h4 cfg hcfg) hD e
-
-/-- **The levels' steps, level by level.** -/
-theorem lvSteps_eq_range (logN : ℕ) : ∀ (Ls : List LvAt) (index : ℕ),
-    lvSteps logN index Ls = (List.range Ls.length).map fun l =>
-      (((Ls.getD l default).R.getD (index + l) default).2.1,
-        ((Ls.getD l default).qs logN).zip (Ls.getD l default).phase)
-  | [], _ => rfl
-  | L :: Ls, index => by
-    rw [lvSteps, lvSteps_eq_range logN Ls (index + 1), List.length_cons, List.range_succ_eq_map, List.map_cons,
-      List.map_map]
-    simp only [List.getD_cons_zero, Nat.add_zero, List.cons.injEq, true_and]
-    refine List.map_congr_left fun l _ ↦ ?_
-    simp only [Function.comp_apply, List.getD_cons_succ, show index + 1 + l = index + (l + 1) by omega]
+  set Ls := lvsAt μ 0 cfg ⟨target, [], []⟩ (capOf S) [(root, stackRow μ r lanes)] xs os ds
+  refine ⟨cfg, Ls, ⟨by unfold minOpenLog at *; omega, by omega, hcfg, hC, lvsAt_run _ _ _ _ _ _ _ _ _ _ _ hD,
+    fun i hi root height width row hR ↦ ?_⟩, hsteps⟩
+  -- level `i`'s step is among the run's, whose openings all agree
+  have hmem : (((Ls.getD i default).R.getD (0 + i) default).2.1,
+      ((Ls.getD i default).qs μ).zip (Ls.getD i default).phase) ∈ lvSteps μ 0 Ls := by
+    rw [lvSteps_eq_range]
+    exact List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩
+  have hm := hca _ (hsteps ▸ hmem)
+  rwa [Nat.zero_add, List.getD_eq_getElem?_getD, hR] at hm
 
 /-- The zero words leading level `l`'s leaves: at level 0, the lanes the stack's commitment leaves
 out of its `lanes`. -/

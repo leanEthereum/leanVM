@@ -12,7 +12,7 @@ public import LeanVM.Guest.Child.Range
 /-!
 # The honest run's query steps
 
-`qstT_nil_of_nc`: a program with no commitment and no query has no step. The `rqe_*` lemmas read a run primitive by primitive, as `CStepsAgree`'s `rq_*` do, tracking the steps as an equation. `lvSteps logN index Ls`: the steps of the levels `Ls`, level `index` first, each its root's height and its positions zipped with its phase. `lvSteps_of_run`: the equality version of `lvsAgree_of_run`.
+`qstT_nil_of_nc`: a program with no commitment and no query has no step. The `rqe_*` lemmas read a run primitive by primitive, tracking its steps as an equation. `lvSteps logN index Ls`: the steps of the levels `Ls`, level `index` first, each its root's height and its positions zipped with its phase. `lvSteps_of_run`: the honest run's steps are its levels'.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -253,7 +253,7 @@ def lvSteps (logN : ℕ) : ℕ → List LvAt → List (ℕ × List (ℕ × Openi
 theorem getD_of_getElem? {β : Type} {l : List β} {i : ℕ} {d b : β} (h : l[i]? = some b) : l.getD i d = b := by
   rw [List.getD_eq_getElem?_getD, h]; rfl
 
-/-- **The honest run's steps are its levels'**: the equality version of `lvsAgree_of_run`. -/
+/-- **The honest run's steps are its levels'.** -/
 theorem lvSteps_of_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
       (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)

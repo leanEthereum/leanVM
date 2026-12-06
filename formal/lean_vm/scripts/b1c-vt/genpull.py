@@ -9,7 +9,7 @@ out=[]
 for t in range(6):
     chP,_=chain(FV[str(t)][0],D); chQ,_=chain(D[FV[str(t)][1]][2][1],D)
     sp=[c[0] for c in chP]; sq=[c[0] for c in chQ]
-    L=[f'theorem vtPullSels{t} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :']
+    L=[f'theorem vtPullSels{t} {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :']
     L.append('    ['+', '.join(f'σ (.n {v})' for v in sq)+'] =')
     L.append('      ['+', '.join(f'σ (.n {v})' for v in sp)+'] := by')
     names=[]

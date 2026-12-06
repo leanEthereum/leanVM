@@ -240,7 +240,7 @@ theorem verify_tables_holds (bc : List K) (hbc : bc.length = 2 ^ 23) :
       rw [show (vtFreshWords σ ++ (ys ++ [σ (.n (val% «verify_tables» "x@8"))])).length = 14 by simp [hysl, vtFreshWords],
         hxl, show σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14 * gen ^ (3 * n) = σ (.n (val% «verify_tables» "cursor@5")) by
           rw [h2647, h1897]; ring]
-      exact (vt_eval h hk).1
+      exact (vt_eval h.toF hk).1
   case run =>
     intro ev hev
     have hbv : BytecodeAt ev L.bytecode (point.take L.logBytecode ++ slots) (σ (.n (val% «verify_tables» "x@8"))) := by
