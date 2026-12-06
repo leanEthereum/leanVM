@@ -1,7 +1,7 @@
 module
 
-public import Statement.LeanXmss
-public import Statement.LeanSphincs
+public import Statement.LeanXmssScheme
+public import Statement.LeanSphincsScheme
 
 /-!
 # Decoders of the schemes' messages, keys and signatures

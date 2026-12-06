@@ -1,7 +1,7 @@
 module
 
 public import Common.Codec
-public import Statement.LeanSphincs
+public import Statement.LeanSphincsScheme
 
 /-!
 # leanSPHINCS's byte codecs
