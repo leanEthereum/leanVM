@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.22.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.21.0...bindings-v0.22.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **protocol:** check the deferred bytecode value after the stark proof
+
+### Features
+
+* **protocol:** check the deferred bytecode value after the stark proof ([deb6d32](https://github.com/leanEthereum/leanVM/commit/deb6d326566e426888c6207ff6fcb6d854450845))
+* **protocol:** proofs as bytes, with pruned Merkle openings ([#1024](https://github.com/leanEthereum/leanVM/issues/1024)) ([efe5a08](https://github.com/leanEthereum/leanVM/commit/efe5a080c1738b5f2aff34677fea49957074f5aa))
+
+
+### Bug Fixes
+
+* **node:** reject a panic in the synchronous verify functions instead of aborting ([#1031](https://github.com/leanEthereum/leanVM/issues/1031)) ([10499f8](https://github.com/leanEthereum/leanVM/commit/10499f8e376815587f118e23043668677c89b717))
+* **python:** bump pyo3 to 0.29.3 ([#1032](https://github.com/leanEthereum/leanVM/issues/1032)) ([5fecef9](https://github.com/leanEthereum/leanVM/commit/5fecef96ecb036ef32ee002b8785e08f7f5e56b5))
+* **verifier:** check the bytecode value at the end (similar to previous commit, the goal is to harden the verifier (making it less DOS-able)) ([c1894df](https://github.com/leanEthereum/leanVM/commit/c1894dfcbb69dbb3ae4ef2b8aba85e43a6a31120))
+
 ## [0.21.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.20.0...bindings-v0.21.0) (2026-12-05)
 
 
