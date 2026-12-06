@@ -117,23 +117,16 @@ theorem verify_tables_body :
     List.append_nil, vtChunk, List.append_assoc]
 
 noncomputable def vtCheck : Bool :=
-  match coreProgram.find? fn_idx% «verify_tables» with
-  | some fn => decide (fn.params = (List.range 21).map V.n) &&
-      stmtsEqb fn.body (core% «verify_tables» body)
-  | none => false
+  fnIs coreProgram (fn_idx% «verify_tables») ((List.range 21).map V.n)
+    (core% «verify_tables» body)
 
 theorem vtCheck_eq : vtCheck = true := by decide +kernel
 
 theorem vtFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables» = some fn ∧
     fn.params = (List.range 21).map V.n ∧
     fn.body = ((List.range 14).map vtChunk).flatten ⧺ [.ret vtRets] := by
-  have h := vtCheck_eq
-  unfold vtCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, (stmtsEqb_sound h.2).trans verify_tables_body⟩
-  · exact absurd h (by simp)
+  obtain ⟨fn, hf, hp, hb⟩ := fnIs_sound vtCheck_eq
+  exact ⟨fn, hf, hp, hb.trans verify_tables_body⟩
 
 /-- `verify_tables`' statements before its `ret`. -/
 noncomputable def vtPre : List Stmt := ((List.range 14).map vtChunk).flatten

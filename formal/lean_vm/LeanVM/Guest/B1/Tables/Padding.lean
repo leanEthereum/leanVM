@@ -885,22 +885,15 @@ def pwBodyOf (τ : ℕ) : List Stmt := if τ = 0 then pwBody0 else if τ = 1 the
 
 /-- The function found by name is the expansion. -/
 noncomputable def pwCheck (τ : ℕ) : Bool :=
-  match coreProgram.find? (lName paddingWeightS τ) with
-  | some fn => decide (fn.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")]) && stmtsEqb fn.body (pwBodyOf τ)
-  | none => false
+  fnIs coreProgram (lName paddingWeightS τ) [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")]
+    (pwBodyOf τ)
 
 theorem pwCheck_all : (List.range 31).all pwCheck = true := by decide +kernel
 
 theorem pwFound {τ : ℕ} (hτ : τ < 31) : ∃ fn : Fn,
     coreProgram.find? (lName paddingWeightS τ) = some fn ∧ fn.params = [.n (valf% «padding_weight» "rows"), .n (valf% «padding_weight» "zeta")] ∧
       fn.body = pwBodyOf τ := by
-  have h := List.all_eq_true.mp pwCheck_all τ (List.mem_range.mpr hτ)
-  unfold pwCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound (List.all_eq_true.mp pwCheck_all τ (List.mem_range.mpr hτ))
 
 theorem pw_meaning_iff {τ : ℕ} (rd : Reader) (rows zeta : E) (rets : List E) :
     MeaningPaddingWeight τ rd [rows, zeta] rets ↔ PadWeightOut τ rd [rows, zeta] rets := by

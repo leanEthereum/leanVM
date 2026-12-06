@@ -216,22 +216,14 @@ def cpPre : List Stmt :=
 
 /-- The function found by index is the template. -/
 noncomputable def cpCheck : Bool :=
-  match coreProgram.find? fn_idx% «certify_placement» with
-  | some fn => decide (fn.params = [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")]) &&
-      stmtsEqb fn.body (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
-  | none => false
+  fnIs coreProgram (fn_idx% «certify_placement») [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")]
+    (cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]])
 
 theorem cpCheck_eq : cpCheck = true := by decide +kernel
 
 theorem cpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «certify_placement» = some fn ∧
     fn.params = [.n (val% «certify_placement» "kappa_base"), .n (val% «certify_placement» "g_squares")] ∧ fn.body = cpPre ⧺ [.ret [.n (val% «certify_placement» "s13#0"), .n (val% «certify_placement» "s13#0[1]")]] := by
-  have h := cpCheck_eq
-  unfold cpCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound cpCheck_eq
 
 /-! ## The tables' facts -/
 

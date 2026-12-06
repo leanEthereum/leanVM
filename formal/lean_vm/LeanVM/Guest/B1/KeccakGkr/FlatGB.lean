@@ -17,7 +17,8 @@ import LeanVM.Guest.StmtsAppend
 * `KidsGB fs cert κ ks Bs`: each entered call of `ks` is complete within its bound in `Bs` (in
   order), at every prefix of frame pointers (`CompleteAtFB`).
 * `kidsGBound fs ks Bs`: the callees' words, an entered call's bound, a skipped call's frame.
-* `kidsFromIn_of_kidsGB`: the callees composed along the caller's calls, the total at most `kidsGBound`.
+* `kidsFromIn_of_kidsGB`: the callees composed along the caller's calls, the total at most `kidsGBound`,
+  their layout a permutation of their returned buffers and the rest.
 * `completeAt_flatGB`: the flat function complete within `fs f + sizes.sum + NB`, the callees' words at most
   `NB` at every frame pointer.
 
@@ -45,36 +46,42 @@ def kidsGBound (fs : FnId → ℕ) : List KidG → List ℕ → ℕ
   | [], _ => 0
 
 /-- **The callees composed within their bounds** (`Bs`, an entered call's; a skipped call's
-frame): the total `N` at most `kidsGBound fs ks Bs`. -/
+frame): the total `N` at most `kidsGBound fs ks Bs`, their layout a permutation of their returned
+buffers and the rest. -/
 theorem kidsFromIn_of_kidsGB (κ : ℕ) : ∀ (pre : List ℕ) (ks : List KidG) (Bs : List ℕ),
     KidsGB fs cert κ ks Bs →
     ∀ b : ℕ, ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)) (fps : List ℕ),
       N ≤ kidsGBound fs ks Bs ∧ fps.length = ks.length ∧ (∀ p ∈ fps, b ≤ p) ∧
       OutsOk (atAllG pre ks fps) outs ∧ Within L b N ∧ DisjL L ∧
-      OutsIn (atAllG pre ks fps) outs L ∧
+      OutsIn (atAllG pre ks fps) outs L ∧ (∃ Lw, L.Perm (takenOuts (atAllG pre ks fps) outs ++ Lw)) ∧
       ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop),
         CallsMatch σ cs (atAllG pre ks fps) outs → LowDef κ rd → MemL rd L →
         MemL rd (Kid.lins (atAllG pre ks fps)) → RegionsOk R Dacc (atAllG pre ks fps) outs →
         KidsFromIn coreProgram fs cert rd σ R Dacc cs b N
           (fun i => Dacc i ∨ outRegion (atAllG pre ks fps) outs i)
   | _, [], _, _, b => ⟨0, [], [], [], le_rfl, rfl, fun _ h => by simp at h, trivial, fun _ h => by simp at h,
-      disj_nil, trivial, fun rd σ cs R Dacc hc _ _ _ _ => by
+      disj_nil, trivial, ⟨[], by simp [atAllG, takenOuts]⟩, fun rd σ cs R Dacc hc _ _ _ _ => by
       match cs, hc with
       | [], _ => exact ⟨rfl, fun i hi => hi.elim id fun h => h.elim⟩⟩
   | pre, k :: ks, Bs, hok, b => by
     by_cases ht : k.taken = true
     · obtain ⟨n, Lown, rets, Lout, hnB, hout, hw, hd, hrel⟩ := hok.1 ht pre b
-      obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, hK⟩ :=
+      obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, ⟨Lw, hP⟩, hK⟩ :=
         kidsFromIn_of_kidsGB κ (pre ++ [b]) ks Bs.tail hok.2 (b + n)
       refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, b :: fps,
         by simp only [kidsGBound, ht, ↓reduceIte]; omega, by simp [hlen],
         fun p hp => ?_, ⟨fun _ => hout, ho⟩, ?_, disj_append hd hD hw hW le_rfl,
-        ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ?_⟩
+        ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ⟨Lown ++ Lw, ?_⟩, ?_⟩
       · rcases List.mem_cons.mp hp with rfl | hp
         · exact le_rfl
         · have := hge p hp; omega
       · rw [within_append]
         exact ⟨hw.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
+      · simp only [atAllG, takenOuts, ht, ↓reduceIte, List.append_assoc]
+        refine List.Perm.append_left Lout ?_
+        exact (List.Perm.append_left Lown hP).trans (by
+          rw [← List.append_assoc, ← List.append_assoc]
+          exact List.Perm.append_right Lw List.perm_append_comm)
       · intro rd σ cs R Dacc hc hlow hL hLin hRg
         match cs, hc with
         | c :: cs, ⟨hf, hct, hcar, hc⟩ =>
@@ -95,13 +102,13 @@ theorem kidsFromIn_of_kidsGB (κ : ℕ) : ∀ (pre : List ℕ) (ks : List KidG) 
               · exact Or.inl (Or.inr ⟨by rw [hct]; exact ht, hi⟩)
               · exact Or.inr hi
             · simpa [hct, atAllG] using hR2
-    · obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, hK⟩ :=
+    · obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, ⟨Lw, hP⟩, hK⟩ :=
         kidsFromIn_of_kidsGB κ (pre ++ [b]) ks Bs.tail hok.2 (b + fs (tailKey k.f))
       refine ⟨fs (tailKey k.f) + N, L, ([], []) :: outs, b :: fps,
         by simp only [kidsGBound, ht, Bool.false_eq_true, ↓reduceIte]; omega, by simp [hlen],
         fun p hp => ?_,
         ⟨fun h => absurd h ht, ho⟩, hW.mono (by omega) (by omega), hD, ⟨fun h => absurd h ht, hI⟩,
-        ?_⟩
+        ⟨Lw, by simpa [atAllG, takenOuts, ht] using hP⟩, ?_⟩
       · rcases List.mem_cons.mp hp with rfl | hp
         · exact le_rfl
         · have := hge p hp; omega
@@ -155,7 +162,7 @@ theorem completeAt_flatGB {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some 
             outRegion (atAllG [] (kids fp) fps) outs i)) :
     CompleteAtB fs cert κ f Lin args (Returns rets) (fs f + sizes.sum + NB) := by
   intro fp
-  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, hK⟩ := kidsFromIn_of_kidsGB (fs := fs)
+  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, -, hK⟩ := kidsFromIn_of_kidsGB (fs := fs)
     (cert := cert) κ [] (kids fp) Bs (hkc fp) (fp + fs f + sizes.sum)
   have hdj := disj_append (bufL_disj _ _ _ (hown fp fps)) hD (bufL_within _ _ _ (hown fp fps)) hW
     le_rfl

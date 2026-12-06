@@ -229,7 +229,7 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
   | node f σ bufs ks =>
   simp only [Tree.name] at hn
   subst hn
-  obtain ⟨fn, hf, hps, hbody⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn, hf, hps, hbody⟩ := fnIs_sound (glIs_layers p hp o ho)
   have hc := gl_chk p hp o ho
   simp only [glChk, Bool.and_eq_true] at hc
   obtain ⟨hsplit, hfl, hal, hcs, has⟩ := gwChk_sound hc.1

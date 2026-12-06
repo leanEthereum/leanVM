@@ -97,22 +97,15 @@ def spBody (w : ℕ) : List Stmt :=
 
 /-- The function found by index is the template. -/
 noncomputable def spCheck (w : ℕ) : Bool :=
-  match coreProgram.find? (lName selPartialNibbleS w) with
-  | some fn => decide (fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]) && stmtsEqb fn.body (spBody w)
-  | none => false
+  fnIs coreProgram (lName selPartialNibbleS w) [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]
+    (spBody w)
 
 theorem spCheck_all : (List.range 4).all spCheck = true := by decide +kernel
 
 theorem spFound {w : ℕ} (hw : w < 4) : ∃ fn : Fn,
     coreProgram.find? (lName selPartialNibbleS w) = some fn ∧
       fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")] ∧ fn.body = spBody w := by
-  have h := List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw)
-  unfold spCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound (List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw))
 
 theorem spLevel_noRet (t : ℕ) : Stmt.noRetList (spLevel t) = true := by
   rw [spLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl

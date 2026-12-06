@@ -53,12 +53,5 @@ theorem kidsDepB_replicate {κ : ℕ} {b : ℕ} : ∀ {ks : List KidD},
   | [], _ => trivial
   | k :: _, h => ⟨h k List.mem_cons_self, kidsDepB_replicate fun k' hk' => h k' (List.mem_cons_of_mem _ hk')⟩
 
-theorem KidsDepB.length {κ : ℕ} : ∀ {ks : List KidD} {Bs : List ℕ}, KidsDepB fs cert κ ks Bs →
-    ks.length = Bs.length
-  | [], [], _ => rfl
-  | _ :: _, _ :: _, ⟨_, hs⟩ => by simp [hs.length]
-  | [], _ :: _, h => by simp [KidsDepB] at h
-  | _ :: _, [], h => by simp [KidsDepB] at h
-
 end
 end LeanVM.Guest.B1

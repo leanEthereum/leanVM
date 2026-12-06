@@ -46,7 +46,7 @@ theorem gl_loop_step {p o : ℕ} (hp : p < 4) (ho : o < 2) {N head qrow nqrow ta
       (x * gen + N ≠ 0 → coreProgram.relN rd d (glLoopName p o)
         (x * gen :: [N, head, qrow, nqrow, tabs]) []) := by
   obtain ⟨fn, hf, σ, hpar, hbody⟩ := h
-  obtain ⟨fn', hf', hps, hb⟩ := glIs_sound (glIs_loops p hp o ho)
+  obtain ⟨fn', hf', hps, hb⟩ := fnIs_sound (glIs_loops p hp o ho)
   rw [hf] at hf'
   obtain rfl := Option.some.inj hf'
   rw [hps] at hpar
@@ -208,7 +208,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2)
   | zero => exact hn.elim
   | succ n =>
   obtain ⟨fn, hf, σ, hpar, hbody⟩ := hn
-  obtain ⟨fn', hf', hps, hb⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn', hf', hps, hb⟩ := fnIs_sound (glIs_layers p hp o ho)
   rw [hf] at hf'
   obtain rfl := Option.some.inj hf'
   rw [hps] at hpar

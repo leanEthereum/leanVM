@@ -35,7 +35,8 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 * `loop_iff`: a `mul_range` loop helper, from `g^k` to its end `N`, holds
   exactly when `N = g^m` for the first `m > k` the loop reaches and its body holds at every `g^j`,
   `k ≤ j < m`.
-* `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`.
+* `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`; `fnIs`, `fnIs_sound`:
+  a function's parameters and body, by one such check.
 * `RangeChecked rd x k`: what a range-check atom asks of memory (`rangeCheck_iff` gives its
   meaning on a memory image).
 * `WinTabs rd tabs` (`ExpTables.lean`): the bit-window table `exponent_tables` writes
@@ -425,6 +426,23 @@ theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : Li
         (σ c ≠ 0 → Stmt.HoldsList C rd σ n True kret)) ∧ next := by
   rw [holds_noRet (.ite c z n) (by simp [Stmt.noRet, hz, hn]) next kret]
   rfl
+
+
+/-- **Function `f` of `P` has parameters `ps` and body `b`**, the body compared by `stmtsEqb`: the
+check that ties a function to its template, decided by the kernel. -/
+def fnIs (P : Program) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
+  match P.find? f with
+  | some fn => decide (fn.params = ps) && stmtsEqb fn.body b
+  | none => false
+
+theorem fnIs_sound {P : Program} {f : FnId} {ps : List V} {b : List Stmt} (h : fnIs P f ps b = true) :
+    ∃ fn : Fn, P.find? f = some fn ∧ fn.params = ps ∧ fn.body = b := by
+  unfold fnIs at h
+  split at h
+  next fn hf =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
+  next => exact absurd h (by simp)
 
 end
 end LeanVM.Guest.B1

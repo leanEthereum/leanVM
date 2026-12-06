@@ -251,6 +251,36 @@ def loopShape (fn : Fn) (f : FnId) : Bool :=
 /-- The atoms of a loop helper's body. -/
 def loopAtoms (fn : Fn) : List Atom := ((splitLoop fn.body).map (·.1)).getD []
 
+/-- The arguments of a loop helper whose parameters are `0, 1, …`, at least two: the counter at `0`,
+the rest its later parameters, the bound at `1`. -/
+theorem loop_params {fn : Fn} {σ : Val} {x : E} {ps : List E} (h2 : 2 ≤ fn.params.length)
+    (hpar : fn.params = (List.range fn.params.length).map V.n) (hp : fn.params.map σ = x :: ps) :
+    σ (V.n 0) = x ∧ fn.params.tail.map σ = ps ∧ ps.headD 0 = σ (V.n 1) := by
+  obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
+  have hps : fn.params.tail.map σ = ps := by
+    have := congrArg List.tail hp
+    rwa [← List.map_tail] at this
+  refine ⟨?_, hps, ?_⟩
+  · have := congrArg List.head? hp
+    rw [hpar, hk, List.range_succ_eq_map] at this
+    simpa using this
+  · rw [← hps, hpar, hk, List.range_succ_eq_map, List.range_succ_eq_map]
+    simp
+
+/-- The arguments of a loop helper's self-call: the counter times `g`, then the same parameters. -/
+theorem loop_args {rd : Reader} {σ : Val} {atoms : List Atom} {args : List V} {fn : Fn} {x : E}
+    {ps : List E} (hlen : args.length = fn.params.length) (h2 : 2 ≤ fn.params.length)
+    (hg : genMulOk atoms (args.headD default) (V.n 0) = true) (hat : ∀ a ∈ atoms, a.Holds rd σ)
+    (htail : args.tail = fn.params.tail) (hx0 : σ (V.n 0) = x) (hps : fn.params.tail.map σ = ps) :
+    args.map σ = x * gen :: ps := by
+  obtain ⟨a0, rest, rfl⟩ : ∃ a0 rest, args = a0 :: rest := by
+    cases args with
+    | nil => simp at hlen; omega
+    | cons a0 rest => exact ⟨a0, rest, rfl⟩
+  simp only [List.headD_cons] at hg
+  simp only [List.tail_cons] at htail
+  rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
+
 /-- **A run of a loop helper**: some valuation of its body's atoms with the counter `x` and the
 other parameters `ps`, and, while `x·g ≠ N`, the run at `x·g`. -/
 theorem loop_step {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
@@ -267,20 +297,7 @@ theorem loop_step {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f =
     obtain ⟨⟨⟨⟨rfl, hlen⟩, htail⟩, hg⟩, hc⟩ := hok
     rw [splitLoop_eq hsl, holds_loopBody] at hb
     obtain ⟨hat, -, hcall⟩ := hb
-    have hx0 : σ (V.n 0) = x := by
-      have := congrArg List.head? hp
-      rw [hpar] at this
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map] at this
-      simpa using this
-    have hps : fn.params.tail.map σ = ps := by
-      have := congrArg List.tail hp
-      rwa [← List.map_tail] at this
-    have hN : ps.headD 0 = σ (V.n 1) := by
-      rw [← hps, hpar]
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map, List.range_succ_eq_map]
-      simp
+    obtain ⟨hx0, hps, hN⟩ := loop_params h2 hpar hp
     refine ⟨σ, hx0, hps, by simpa [hsl] using hat, fun hne => ?_⟩
     split at hc
     · rename_i p q hpq
@@ -289,14 +306,7 @@ theorem loop_step {rd : Reader} {f : FnId} {fn : Fn} (hf : coreProgram.find? f =
       have hcv : σ c = x * gen + ps.headD 0 := by
         rw [addOf_sound hpq hat, genMul_sound hp' hat, hx0, hN]
       have := hcall (by rw [hcv]; exact hne)
-      have hargs : args.map σ = x * gen :: ps := by
-        obtain ⟨a0, rest, rfl⟩ : ∃ a0 rest, args = a0 :: rest := by
-          cases args with
-          | nil => simp at hlen; omega
-          | cons a0 rest => exact ⟨a0, rest, rfl⟩
-        simp only [List.headD_cons] at hg
-        simp only [List.tail_cons] at htail
-        rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
+      have hargs := loop_args hlen h2 hg hat htail hx0 hps
       rwa [hargs] at this
     · exact absurd hc (by simp)
   · exact absurd hok (by simp)

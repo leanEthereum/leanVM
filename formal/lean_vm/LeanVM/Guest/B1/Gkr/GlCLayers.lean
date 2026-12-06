@@ -102,19 +102,10 @@ def glcLsBody (o : ℕ) : List Stmt :=
 
 def glcPar9 : List V := (List.range 9).map V.n
 
-noncomputable def glcFnCheck (f : FnId) (b : List Stmt) : Bool :=
-  match coreProgram.find? f with
-  | some fn => decide (fn.params = glcPar9) && stmtsEqb fn.body b
-  | none => false
+noncomputable def glcFnCheck (f : FnId) (b : List Stmt) : Bool := fnIs coreProgram f glcPar9 b
 
 theorem glcFnCheck_sound {f : FnId} {b : List Stmt} (h : glcFnCheck f b = true) :
-    ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = glcPar9 ∧ fn.body = b := by
-  unfold glcFnCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+    ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = glcPar9 ∧ fn.body = b := fnIs_sound h
 
 /-- `glcLsN`'s index. -/
 def glcLsIdx : ℕ → ℕ
@@ -149,7 +140,7 @@ theorem glcFnCheck_of_at {j : ℕ} {f : FnId} {b : List Stmt} (h : glcFnCheckAt 
   split at h
   · rename_i fn hj
     simp only [Bool.and_eq_true, beq_iff_eq] at h
-    rw [glcFnCheck, coreProgram_find?_at hj h.1.1]
+    rw [glcFnCheck, fnIs, coreProgram_find?_at hj h.1.1]
     simp only [h.1.2, h.2, Bool.and_self]
   · exact absurd h (by simp)
 

@@ -79,23 +79,15 @@ def btRet (n : ℕ) : List V :=
 
 /-- The function found by index is the template. -/
 noncomputable def btCheck (n : ℕ) : Bool :=
-  match coreProgram.find? (lName blockSelectorTabS n) with
-  | some fn => decide (fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")]) &&
-      stmtsEqb fn.body (btPre n ⧺ [.ret (btRet n)])
-  | none => false
+  fnIs coreProgram (lName blockSelectorTabS n) [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")]
+    (btPre n ⧺ [.ret (btRet n)])
 
 theorem btCheck_all : (List.range 34).all btCheck = true := by decide +kernel
 
 theorem btFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
     coreProgram.find? (lName blockSelectorTabS n) = some fn ∧ fn.params = [.n (valf% «block_selector_tab» "digits"), .n (valf% «block_selector_tab» "eq_tab"), .n (valf% «block_selector_tab» "g_tab")] ∧
       fn.body = btPre n ⧺ [.ret (btRet n)] := by
-  have h := List.all_eq_true.mp btCheck_all n (List.mem_range.mpr hn)
-  unfold btCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound (List.all_eq_true.mp btCheck_all n (List.mem_range.mpr hn))
 
 theorem btNibT_noRet (n k : ℕ) : Stmt.noRetList (btNibT n k) = true := by
   unfold btNibT; split <;> rfl

@@ -70,21 +70,14 @@ def stPre : List Stmt :=
 
 /-- The function found by index is the template. -/
 noncomputable def stCheck : Bool :=
-  match coreProgram.find? fn_idx% «selector_tables» with
-  | some fn => decide (fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]) && stmtsEqb fn.body (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
-  | none => false
+  fnIs coreProgram (fn_idx% «selector_tables») [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]
+    (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
 
 theorem stCheck_eq : stCheck = true := by decide +kernel
 
 theorem stFound : ∃ fn : Fn, coreProgram.find? fn_idx% «selector_tables» = some fn ∧
     fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")] ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
-  have h := stCheck_eq
-  unfold stCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound stCheck_eq
 
 theorem stLevel_noRet (j w : ℕ) : Stmt.noRetList (stLevel j w) = true := by
   rw [stLevel, tb_noRetList_append, tb_noRetList_flatten_range _ _ (fun _ => rfl)]; rfl

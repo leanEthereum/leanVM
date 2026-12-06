@@ -621,8 +621,8 @@ theorem kidsGBound_le_sum : ∀ (ks : List KidG) (Bs : List ℕ), (∀ k ∈ ks,
       List.sum_cons]
     omega
 
-/-- **A copy loop, complete within `m * KC` and its frame**: `loop_complete` with its run's words,
-per iteration and its one phantom frame. -/
+/-- **A copy loop, complete within `m * KC` and its frame**: its run's words per
+iteration and its one phantom frame. -/
 theorem loop_completeB {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n 0, .n 1, .n 2, .n 3])
     (hS : name ∈ vkKidS) {KC : ℕ}

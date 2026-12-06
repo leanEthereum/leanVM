@@ -84,9 +84,6 @@ def gTable (gs : List E) : List E := gs.foldl (fun out g ↦ out ++ out.map (· 
 /-- Nibble `j` of a run: its words `4j .. 4j + 3`. -/
 def nib (l : List E) (j : ℕ) : List E := (l.drop (4 * j)).take 4
 
-/-- Bit `i` of `o`, as a `0/1` word. -/
-def bitOf (o i : ℕ) : E := bitE (o.testBit i)
-
 /-! ## `index_mle` -/
 
 /-- `index_mle__L{n}(zeta)`: the index MLE of the first `n` words at `zeta`. -/

@@ -291,28 +291,6 @@ end VkData
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **A copy loop, complete**, copying `m` words between two entries of the caller's words. -/
-theorem loop_complete {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
-    (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n 0, .n 1, .n 2, .n 3])
-    (hS : name ∈ vkKidS) (κ : ℕ) {L : Main.Layout} {m : ℕ} (hm1 : 0 < m) (hm2 : m < ordG)
-    {db sb dj sj : ℕ} {dw sw : List E} (hd : (db, dw) ∈ L) (hs : (sb, sw) ∈ L)
-    (hdl : dj + m ≤ dw.length) (hsl : sj + m ≤ sw.length)
-    (heq : ∀ j < m, dw.getD (dj + j) 0 = sw.getD (sj + j) 0) {dst src : E}
-    (hdst : dst = ptr db * gen ^ dj) (hsrc : src = ptr sb * gen ^ sj) :
-    CompleteAtD fs cert κ name L [1, gen ^ m, dst, src] (Returns []) := by
-  refine completeAtD_of_relIn vkKidS_pure hS fun rd _ hmem ↦ ?_
-  have hD := memL_entry hmem hd
-  have hS' := memL_entry hmem hs
-  subst hdst hsrc
-  refine (copyLoop_relIn hf hb hpar (m := m) (fun j hj ↦ ⟨dw.getD (dj + j) 0, ?_, ?_⟩)
-    (fun j hj ↦ ⟨?_, ?_⟩)).2 (gen_pow_ne_one hm1 hm2)
-  · rw [mul_assoc, ← pow_add, loadHolds_mul_gen_pow, heq j hj, add_zero]
-    exact ClaimLay.getD_load hS' (by omega)
-  · rw [mul_assoc, ← pow_add, loadHolds_mul_gen_pow, add_zero]
-    exact ClaimLay.getD_load hD (by omega)
-  · rw [mul_assoc, ← pow_add]; exact inR_entry hs (by omega)
-  · rw [mul_assoc, ← pow_add]; exact inR_entry hd (by omega)
-
 namespace VkData
 
 variable {D : VkData}

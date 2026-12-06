@@ -44,21 +44,14 @@ def loop15T : List Stmt :=
 
 /-- `check_opening_terminal_loop0`, found by index, has four parameters and the body `loop15T`. -/
 noncomputable def loop15Check : Bool :=
-  match coreProgram.find? fn_idx% «check_opening_terminal_loop0» with
-  | some fn => decide (fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")]) && stmtsEqb fn.body loop15T
-  | none => false
+  fnIs coreProgram (fn_idx% «check_opening_terminal_loop0») [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")]
+    loop15T
 
 theorem loop15Check_eq : loop15Check = true := by decide +kernel
 
 theorem loop15Found : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some fn ∧
     fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")] ∧ fn.body = loop15T := by
-  have h := loop15Check_eq
-  unfold loop15Check at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound loop15Check_eq
 
 /-- One step of the chain at `x`: `chain[x·g] = chain[x]·p1[x]`. -/
 def PiStep (rd : Reader) (chain p1 x : E) : Prop :=

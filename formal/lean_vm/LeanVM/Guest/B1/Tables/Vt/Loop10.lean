@@ -123,21 +123,14 @@ theorem l10_atoms : AllAtoms l10Atoms := fun s hs ↦ by
   cases s <;> simp_all
 
 noncomputable def l10Check : Bool :=
-  match coreProgram.find? fn_idx% «verify_tables_loop0» with
-  | some fn => decide (fn.params = (List.range 6).map V.n) && stmtsEqb fn.body l10Body
-  | none => false
+  fnIs coreProgram (fn_idx% «verify_tables_loop0») ((List.range 6).map V.n)
+    l10Body
 
 theorem l10Check_eq : l10Check = true := by decide +kernel
 
 theorem l10Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables_loop0» = some fn ∧
     fn.params = (List.range 6).map V.n ∧ fn.body = l10Body := by
-  have h := l10Check_eq
-  unfold l10Check at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound l10Check_eq
 
 /-- What an iteration at `x` gives: the round on the record `rounds·x^7`, the next record's cursor
 and claim, the challenge at `rk·x`, the running product. -/

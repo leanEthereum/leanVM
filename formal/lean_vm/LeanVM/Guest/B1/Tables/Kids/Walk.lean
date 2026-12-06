@@ -125,11 +125,6 @@ theorem loads_via {pre : List Stmt} {tbl : List (ℕ × ℕ)} (h : pre.all (load
     | _ => simp [Stmt.loadS] at hsq
   | _ => simp [Stmt.loadS] at hsq
 
-/-- An atom, a call, a conditional call or a dispatch. -/
-def seqB : Stmt → Bool
-  | .atom _ | .call .. | .callIf .. | .dispatch .. => true
-  | _ => false
-
 /-- Neither a call, a conditional call nor a dispatch. -/
 def noCallSB : Stmt → Bool
   | .call .. | .callIf .. | .dispatch .. => false

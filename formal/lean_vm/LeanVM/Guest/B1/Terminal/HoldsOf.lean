@@ -36,21 +36,14 @@ def termParams : List V :=
 
 /-- The function, found by index, has the twenty parameters and the template's body. -/
 noncomputable def termCheck : Bool :=
-  match coreProgram.find? fn_idx% «check_opening_terminal» with
-  | some fn => decide (fn.params = termParams) && stmtsEqb fn.body termT
-  | none => false
+  fnIs coreProgram (fn_idx% «check_opening_terminal») termParams
+    termT
 
 theorem termCheck_eq : termCheck = true := by decide +kernel
 
 theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal» = some fn ∧
     fn.params = termParams ∧ fn.body = termT := by
-  have h := termCheck_eq
-  unfold termCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound termCheck_eq
 
 /-- The template's claims end at value `1694`, the sum at `1692`, `lam_out` at `1693`. -/
 theorem termClaims_end : termClaims.2 = (1694, 1692, 1693) := by
