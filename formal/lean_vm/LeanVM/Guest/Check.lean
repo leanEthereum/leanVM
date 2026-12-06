@@ -68,16 +68,26 @@ noncomputable def getF (t : Trie α) : ℕ → Option α :=
     (fun v _ _ gl gr n ↦ Nat.rec (motive := fun _ ↦ Option α) v
       (fun m _ ↦ Bool.rec (gr (Nat.div m 2)) (gl (Nat.div m 2)) (Nat.beq (Nat.mod m 2) 0)) n) t
 
-/-- `Trie.set`, for the kernel. -/
+/-- `Trie.set`, for the kernel: the trie cased and the new child forced (`Trie.seq` unfolded) by `Trie.rec`
+itself. The trie is evaluated by a nested call: hand it on evaluated (`Trie.seq`), not as a fold's
+unevaluated accumulator. -/
 noncomputable def setF (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
   Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
-    (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
+    (fun _ s t n ↦ Trie.rec (motive := fun _ ↦ Trie α)
       (Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) .nil .nil)
-        (fun m _ ↦ Bool.rec ((s .nil (Nat.div m 2)).seq fun r ↦ .node none .nil r)
-          ((s .nil (Nat.div m 2)).seq fun l ↦ .node none l .nil) (Nat.beq (Nat.mod m 2) 0)) n)
-      (fun v l r ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
-        (fun m _ ↦ Bool.rec ((s r (Nat.div m 2)).seq fun r ↦ .node v l r)
-          ((s l (Nat.div m 2)).seq fun l ↦ .node v l r) (Nat.beq (Nat.mod m 2) 0)) n)) d
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none .nil (.node v' l' r')) (s .nil (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none (.node v' l' r') .nil) (s .nil (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n)
+      (fun v l r _ _ ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v l .nil)
+            (fun v' l' r' _ _ ↦ .node v l (.node v' l' r')) (s r (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v .nil r)
+            (fun v' l' r' _ _ ↦ .node v (.node v' l' r') r) (s l (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n) t) d
 
 /-- The child a key `m + 1` goes to: the left one at `m` even, the right one otherwise, at
 `m / 2`. -/

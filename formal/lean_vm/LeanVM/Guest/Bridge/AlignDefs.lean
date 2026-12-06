@@ -98,9 +98,8 @@ end Zip
 
 /-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
 one of its key. -/
-noncomputable def trieGo {α : Type} : List (ℕ × α) → Trie α → Trie α
-  | [], t => t
-  | p :: l, t => (setF p.2 Exec.indexDepth t p.1).seq fun t ↦ trieGo l t
+noncomputable def trieGo {α : Type} (l : List (ℕ × α)) : Trie α → Trie α :=
+  List.rec (motive := fun _ ↦ Trie α → Trie α) (fun t ↦ t) (fun p _ k t ↦ (setF p.2 Exec.indexDepth t p.1).seq k) l
 
 /-- A list's entries as a trie, a later entry winning over an earlier one of its key. -/
 noncomputable def trieOf {α : Type} (l : List (ℕ × α)) : Trie α := trieGo l .nil
@@ -369,6 +368,9 @@ end
 public section
 
 open LeanVM.Guest.Exec (natSeq_eq)
+
+theorem trieGo_cons {α : Type} (p : ℕ × α) (l : List (ℕ × α)) (t : Trie α) :
+    trieGo (p :: l) t = trieGo l (setF p.2 Exec.indexDepth t p.1) := Exec.Trie.seq_eq _ _
 
 theorem packGoK_cons (c : ℕ) (cs : List ℕ) (j acc : ℕ) : packGoK (c :: cs) j acc =
     natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦

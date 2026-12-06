@@ -68,15 +68,14 @@ theorem keysGo_spec {T : Tabs} : ∀ {l : List (ℕ × List (ℕ × ℕ × Wit))
 
 /-- A word's reads in the trie of the reads are those of one of its entries. -/
 theorem readT_get : ∀ (l : List (ℕ × List (ℕ × ℕ × Wit))) (t : Exec.Trie (List (ℕ × ℕ × Wit))) {k : ℕ}
-    {b : List (ℕ × ℕ × Wit)}, Check.getF (l.foldl (fun t r ↦ (Check.setF r.2 Exec.indexDepth t r.1).seq id) t) k =
+    {b : List (ℕ × ℕ × Wit)}, Check.getF (readGo l t) k =
       some b → (∃ r ∈ l, r.1 = k ∧ r.2 = b) ∨ Check.getF t k = some b
   | [], _, _, _, h => .inr h
   | r :: l, t, _, _, h => by
+    rw [show readGo (r :: l) t = readGo l (Check.setF r.2 Exec.indexDepth t r.1) from Exec.Trie.seq_eq _ _] at h
     rcases readT_get l _ h with ⟨r', hr', h1⟩ | h
     · exact .inl ⟨r', List.mem_cons_of_mem _ hr', h1⟩
-    · dsimp only at h
-      rw [Exec.Trie.seq_eq] at h
-      rcases Check.getF_setF h with ⟨rfl, rfl⟩ | h
+    · rcases Check.getF_setF h with ⟨rfl, rfl⟩ | h
       · exact .inl ⟨r, List.mem_cons_self .., rfl, rfl⟩
       · exact .inr h
 

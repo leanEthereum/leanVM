@@ -371,9 +371,14 @@ def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
   | [] => none
   | (p', off', w) :: l => bif Nat.beq p p' && Nat.beq off off' then some w else findRead p off l
 
+/-- The reads `l` stored into `t` by the recursor, each trie evaluated before the next store. -/
+noncomputable def readGo (l : List (ℕ × List (ℕ × ℕ × Wit))) : Exec.Trie (List (ℕ × ℕ × Wit)) →
+    Exec.Trie (List (ℕ × ℕ × Wit)) :=
+  List.rec (motive := fun _ ↦ Exec.Trie (List (ℕ × ℕ × Wit)) → Exec.Trie (List (ℕ × ℕ × Wit))) (fun t ↦ t)
+    (fun r _ k t ↦ (Check.setF r.2 Exec.indexDepth t r.1).seq k) l
+
 /-- The reads by word, as a trie. -/
-noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) :=
-  H.reads.foldl (fun t r ↦ (Check.setF r.2 Exec.indexDepth t r.1).seq id) .nil
+noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) := readGo H.reads .nil
 
 /-- **The witness of a read**, `none` for a `load` that is a store. -/
 noncomputable def readWitT (T : Exec.Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=

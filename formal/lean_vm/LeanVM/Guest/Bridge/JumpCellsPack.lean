@@ -27,7 +27,7 @@ theorem getF_trieGo {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) {k : 
     getF (trieGo l t) k = some v → (k, v) ∈ l ∨ getF t k = some v
   | [], _, _, _, h => Or.inr h
   | p :: l, t, k, v, h => by
-    simp only [trieGo, Trie.seq_eq] at h
+    rw [trieGo_cons] at h
     rcases getF_trieGo l _ h with h1 | h1
     · exact Or.inl (List.mem_cons_of_mem _ h1)
     · rw [getF_eq, setF_eq] at h1

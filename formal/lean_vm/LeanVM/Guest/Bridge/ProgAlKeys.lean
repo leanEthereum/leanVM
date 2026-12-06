@@ -58,7 +58,7 @@ theorem trieGo_mem {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) {k : �
     (∀ p ∈ l, p.1 + 1 < 2 ^ Exec.indexDepth) → getF (trieGo l t) k = some v → (k, v) ∈ l ∨ getF t k = some v
   | [], _, _, _, _, h => Or.inr h
   | p :: l, t, k, v, hb, h => by
-    simp only [trieGo, Exec.Trie.seq_eq] at h
+    rw [trieGo_cons] at h
     rcases trieGo_mem l _ (fun q hq ↦ hb q (List.mem_cons_of_mem _ hq)) h with h' | h'
     · exact Or.inl (List.mem_cons_of_mem _ h')
     · rw [Check.getF_setF_eq _ _ _ (hb p List.mem_cons_self)] at h'
