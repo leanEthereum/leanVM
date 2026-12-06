@@ -42,7 +42,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.Hints (claimCells)
+open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
 
@@ -197,7 +197,7 @@ theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd 
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets) :
     t.pops coreProgram rd =
-      (xPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.root c.1.parameter c.2) := by
+      (xPlan s w).duplicates.map fun c ↦ ("dup_claims", xmssCells c) := by
   have hb := regions_lt hl
   have ed : (hm fs fp iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have hX : rX s w = s.claims.xmss.length + (xPlan s w).duplicates.length := rfl
@@ -210,8 +210,8 @@ theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd 
   have hR := mf_reads fs fp iv s w hL (i := 0) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_zero] at hR
-  have hc : ∀ c : LeanXmssClaim, (claimCells c.1.root c.1.parameter c.2).length = 4 := fun c =>
-    mf_claimCells_length _ _ _
+  have hc : ∀ c : LeanXmssClaim, (xmssCells c).length = 4 := fun c =>
+    claimCells_length _ _ _
   exact mfPops_table hc hR
 
 /-- **`main_loop1` pops the duplicate leanSPHINCS claims' cells** on a memory holding `main`'s words. -/
@@ -220,7 +220,7 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd 
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets) :
     t.pops coreProgram rd =
-      (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2) := by
+      (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sphincsCells c) := by
   have hb := regions_lt hl
   have ed : (hm fs fp iv s w).nsd = (sPlan s w).duplicates.length := rfl
   have hY : rY s w = s.claims.sphincs.length + (sPlan s w).duplicates.length := rfl
@@ -233,8 +233,8 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd 
   have hR := mf_reads fs fp iv s w hL (i := 1) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_succ, List.getD_cons_zero] at hR
-  have hc : ∀ c : LeanSphincsClaim, (claimCells c.1.publicSeed c.1.root c.2).length = 4 := fun c =>
-    mf_claimCells_length _ _ _
+  have hc : ∀ c : LeanSphincsClaim, (sphincsCells c).length = 4 := fun c =>
+    claimCells_length _ _ _
   exact mfPops_table hc hR
 
 end
@@ -300,7 +300,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open LeanVM.Guest.Hints (claimCells)
+open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_on)
 
 @[expose] public section
@@ -309,21 +309,23 @@ open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_o
 
 /-- The duplicate leanXMSS claims' cells. -/
 def dupXPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (xPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.root c.1.parameter c.2)
+  (xPlan s w).duplicates.map fun c ↦ ("dup_claims", xmssCells c)
 
 /-- The duplicate leanSPHINCS claims' cells. -/
 def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2)
+  (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sphincsCells c)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
 def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.Signature) (i : ℕ) : List Pop :=
   ("raw_index", [gen ^ (slotsOf (xPlan s w)).getD i 0]) ::
-    Sig.xSegPops ((hRawX s w).getD i d0).1.1 ((hRawX s w).getD i d0).1.2 ((hRawX s w).getD i d0).2
+    Sig.xSegPops ((hRawX s w).getD i d0).1.1.fields ((hRawX s w).getD i d0).1.2
+      ((hRawX s w).getD i d0).2.fields
 
 /-- Raw leanSPHINCS signature `j`'s entries, `d0` past the end. -/
 def sRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanSphincsClaim × Sphincs.Signature) (j : ℕ) : List Pop :=
   ("sp_raw_index", [gen ^ (slotsOf (sPlan s w)).getD j 0]) ::
-    Sig.spSegPops ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2 ((hRawS s w).getD j d0).2
+    Sig.spSegPops ((hRawS s w).getD j d0).1.1.fields ((hRawS s w).getD j d0).1.2
+      ((hRawS s w).getD j d0).2.fields
 
 /-- **`da_verify`'s honest entries**: its blob count, its challenge, its blobs' cells. -/
 def daPopsH (w : NodeWitness) : List Pop :=
@@ -453,7 +455,7 @@ theorem mainGoalsRR_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
 
 theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
-      ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.root c.1.parameter c.2)) := by
+      ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", xmssCells c)) := by
   rw [hq]
   split
   · next h => rw [List.eq_nil_of_length_eq_zero (show (xPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _
@@ -461,7 +463,7 @@ theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : R
 
 theorem mainSegs_d1 {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
-      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", claimCells c.1.publicSeed c.1.root c.2)) := by
+      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sphincsCells c)) := by
   rw [hq]
   split
   · next h => rw [List.eq_nil_of_length_eq_zero (show (sPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _
@@ -471,7 +473,8 @@ theorem mainSegs_r2 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
     (hq : ∀ rd, q.p2 rd = xRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrx = 0 then [] else q.p2 rd)
       ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
-        (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1 c.1.2 c.2)) := by
+        (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) ::
+            Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)) := by
   split
   · next h =>
     rw [List.eq_nil_of_length_eq_zero (show w.xmssSignatures.length = 0 from h), List.zip_nil_left, List.flatMap_nil]
@@ -485,7 +488,8 @@ theorem mainSegs_r3 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
     (hq : ∀ rd, q.p3 rd = sRawPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
       ((w.sphincsSignatures.zip (sPlan s w).directSlots).flatMap
-        (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2)) := by
+        (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) ::
+            Hints.sphincsHints c.1.1.fields c.1.2 c.2.fields)) := by
   split
   · next h =>
     rw [List.eq_nil_of_length_eq_zero (show w.sphincsSignatures.length = 0 from h), List.zip_nil_left,

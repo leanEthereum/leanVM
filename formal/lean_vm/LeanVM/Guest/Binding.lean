@@ -16,7 +16,6 @@ public import FastFields.QuadExt
 public import FastFields.FieldWords
 public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.KeccakHash
-public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Facts.BytecodeShape
 
 /-!
@@ -25,7 +24,7 @@ public import LeanVM.Facts.BytecodeShape
 `statementDigest iv s` hashes the IV, the two claim lists' digests, the DA digest and the
 deferred claim's cells, each as its two lanes (`statement_digest`,
 `crates/aggregation/src/statement.rs`). Every encoding on the way is injective at a fixed width
-(`digestBytes`, 32 bytes; `claimBytesOf`, 64; `E.toBytes`, 16). So
+(`digestBytes`, 32 bytes; `claimBytes`, 64; `E.toBytes`, 16). So
 two statements with the same digest are equal, or one of the three Keccak-256
 hashes on the way was given two different inputs with the same output: the pairs
 `collisionCandidates` lists (`statementDigest_binds_of_length`, and
@@ -84,45 +83,38 @@ theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
   | 1, _ => exact kBytes_inj h2
   | n + 2, hi => exact absurd hi (show ¬ (n + 2 < 2) by omega)
 
-theorem length_bytesLE (n : ℕ) (v : BitVec (8 * n)) : (HashSig.littleEndianBytes n v).length = n :=
-  List.length_ofFn
+/-- A claim's bytes determine the claim, for a key read as its bytes injectively. -/
+theorem claimBytes_inj {PublicKey : Type} {f : PublicKey → Vector UInt8 32}
+    (hf : Function.Injective f) {c c' : PublicKey × HashSig.Message}
+    (h : claimBytes f c = claimBytes f c') : c = c' := by
+  obtain ⟨k, ⟨m⟩⟩ := c
+  obtain ⟨k', ⟨m'⟩⟩ := c'
+  obtain ⟨h1, h2⟩ := List.append_inj h (by simp)
+  dsimp only at h1 h2
+  rw [hf (Vector.toList_inj.mp h1), Vector.toList_inj.mp h2]
 
-theorem bytesLE_inj {n : ℕ} {v v' : BitVec (8 * n)}
-    (h : HashSig.littleEndianBytes n v = HashSig.littleEndianBytes n v') : v = v' := by
-  have hf := List.ofFn_injective h
-  apply BitVec.eq_of_getLsbD_eq
-  intro j hj
-  have e := congrArg (fun f ↦ (f ⟨j / 8, by omega⟩ : UInt8).toBitVec.getLsbD (j % 8)) hf
-  have hj' : 8 * (j / 8) + j % 8 = j := by omega
-  simpa [BitVec.getLsbD_extractLsb', hj', Nat.mod_lt] using e
+/-- A claim's bytes are 64. -/
+theorem length_claimBytes {PublicKey : Type} (f : PublicKey → Vector UInt8 32)
+    (c : PublicKey × HashSig.Message) : (claimBytes f c).length = 64 := by
+  simp [claimBytes]
 
-theorem claimBytes_inj {r p r' p' : BitVec 128} {m m' : BitVec 256}
-    (h : claimBytesOf r p m = claimBytesOf r' p' m') : r = r' ∧ p = p' ∧ m = m' := by
-  obtain ⟨h12, h3⟩ := List.append_inj h (by simp [length_bytesLE])
-  obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp [length_bytesLE])
-  exact ⟨bytesLE_inj (n := 16) h1, bytesLE_inj (n := 16) h2, bytesLE_inj (n := 32) h3⟩
+/-- A list of claims' bytes determine the list, for a key read as its bytes injectively. -/
+theorem claimListPreimage_inj {PublicKey : Type} {f : PublicKey → Vector UInt8 32}
+    (hf : Function.Injective f) {l l' : List (PublicKey × HashSig.Message)}
+    (h : claimListPreimage f l = claimListPreimage f l') : l = l' :=
+  flatMap_inj (n := 64) (by decide) (length_claimBytes f) (fun _ _ ↦ claimBytes_inj hf) h
 
-theorem length_claimBytes (r p : BitVec 128) (m : BitVec 256) :
-    (claimBytesOf r p m).length = 64 := by
-  simp [claimBytesOf, length_bytesLE]
-
+/-- A list of leanXMSS claims' bytes determine the list. -/
 theorem xmssPreimage_inj {l l' : List LeanXmssClaim}
-    (h : claimListPreimage HashSig.PublicKey.toBytes l = claimListPreimage HashSig.PublicKey.toBytes l') :
-    l = l' := by
-  rw [claimListPreimage_xmss, claimListPreimage_xmss] at h
-  exact flatMap_inj (n := 64) (by decide) (fun _ ↦ length_claimBytes _ _ _)
-    (fun ⟨⟨_, _⟩, _⟩ ⟨⟨_, _⟩, _⟩ h ↦ by
-      obtain ⟨rfl, rfl, rfl⟩ := claimBytes_inj h
-      rfl) h
+    (h : claimListPreimage LeanXmss.PublicKey.bytes l =
+      claimListPreimage LeanXmss.PublicKey.bytes l') : l = l' :=
+  claimListPreimage_inj (fun ⟨_⟩ ⟨_⟩ h ↦ congrArg _ h) h
 
+/-- A list of leanSPHINCS claims' bytes determine the list. -/
 theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
-    (h : claimListPreimage Sphincs.PublicKey.toBytes l =
-      claimListPreimage Sphincs.PublicKey.toBytes l') : l = l' := by
-  rw [claimListPreimage_sphincs, claimListPreimage_sphincs] at h
-  exact flatMap_inj (n := 64) (by decide) (fun _ ↦ length_claimBytes _ _ _)
-    (fun ⟨⟨_, _⟩, _⟩ ⟨⟨_, _⟩, _⟩ h ↦ by
-      obtain ⟨rfl, rfl, rfl⟩ := claimBytes_inj h
-      rfl) h
+    (h : claimListPreimage Sphincs.PublicKey.bytes l =
+      claimListPreimage Sphincs.PublicKey.bytes l') : l = l' :=
+  claimListPreimage_inj (fun ⟨_⟩ ⟨_⟩ h ↦ congrArg _ h) h
 
 /-- Two deferred claims with the same words and points of the same length are equal. -/
 theorem toWords_inj {c c' : BytecodeClaim}
@@ -141,10 +133,10 @@ theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
     (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementPreimage iv s = statementPreimage iv' s') :
     iv = iv' ∧
-      claimListDigest HashSig.PublicKey.toBytes s.claims.xmss =
-        claimListDigest HashSig.PublicKey.toBytes s'.claims.xmss ∧
-      claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs =
-        claimListDigest Sphincs.PublicKey.toBytes s'.claims.sphincs ∧
+      claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss =
+        claimListDigest LeanXmss.PublicKey.bytes s'.claims.xmss ∧
+      claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs =
+        claimListDigest Sphincs.PublicKey.bytes s'.claims.sphincs ∧
       s.claims.daDigest = s'.claims.daDigest ∧ s.deferredClaim = s'.deferredClaim := by
   unfold statementPreimage at h
   obtain ⟨h1234, h5⟩ := List.append_inj h (by simp [digestBytes_length])
@@ -168,16 +160,17 @@ theorem statementDigest_binds_of_length {iv iv' : Digest256} {s s' : NodeStateme
   · exact Or.inr ⟨(statementPreimage iv s, statementPreimage iv' s'),
       by simp [collisionCandidates], And.intro h0 h⟩
   obtain ⟨hiv, hx, hp, hda, hdef⟩ := statementPreimage_inj hb h0
-  by_cases h2 : claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss =
-      claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss
+  by_cases h2 : claimListPreimage LeanXmss.PublicKey.bytes s.claims.xmss =
+      claimListPreimage LeanXmss.PublicKey.bytes s'.claims.xmss
   swap
-  · exact Or.inr ⟨(claimListPreimage HashSig.PublicKey.toBytes s.claims.xmss,
-      claimListPreimage HashSig.PublicKey.toBytes s'.claims.xmss), by simp [collisionCandidates], And.intro h2 hx⟩
-  by_cases h3 : claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs =
-      claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs
+  · exact Or.inr ⟨(claimListPreimage LeanXmss.PublicKey.bytes s.claims.xmss,
+      claimListPreimage LeanXmss.PublicKey.bytes s'.claims.xmss), by simp [collisionCandidates],
+      And.intro h2 hx⟩
+  by_cases h3 : claimListPreimage Sphincs.PublicKey.bytes s.claims.sphincs =
+      claimListPreimage Sphincs.PublicKey.bytes s'.claims.sphincs
   swap
-  · exact Or.inr ⟨(claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs,
-      claimListPreimage Sphincs.PublicKey.toBytes s'.claims.sphincs),
+  · exact Or.inr ⟨(claimListPreimage Sphincs.PublicKey.bytes s.claims.sphincs,
+      claimListPreimage Sphincs.PublicKey.bytes s'.claims.sphincs),
       by simp [collisionCandidates], And.intro h3 hp⟩
   left
   refine ⟨hiv, ?_⟩

@@ -99,7 +99,7 @@ theorem lxLeafOf_lt (kw : List ℕ) :
   Nat.mod_lt _ (by norm_num)
 
 /-- **The leanXMSS signature `main_loop2`'s iteration checks, off the tables `T`**, from its frame. -/
-def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.Signature :=
+def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.SignatureFields :=
   let kw := (List.range 4).map fun w ↦ logGTWith T.lanes (σ (.n ((val% «main_loop2» "windows[0]") + w))) 256
   let ks := lxArmsTaken T.lanes σ lxDigitBase
   ⟨⟨lxLeafOf kw, lxLeafOf_lt kw⟩, xv (σ (.n lxRhoCell)),
@@ -107,7 +107,7 @@ def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.Signature :=
     fun l ↦ xv (σ (.n (lxSibAt (l.val / 8) (kw.getD (l.val / 8) 0) (l.val % 8))))⟩
 
 /-- **The leanXMSS signature `main_loop2`'s iteration checks**, off the tables built. -/
-def xmssSigOfN (σ : Val) : LeanXmss.Signature := xmssSigOfA xmssTabs σ
+def xmssSigOfN (σ : Val) : LeanXmss.SignatureFields := xmssSigOfA xmssTabs σ
 
 /-! ## The reader is `xmssSigOf` -/
 
@@ -322,7 +322,7 @@ iteration checks is the one its soundness reads (`B1/Sig/XmssSegSound.lean`). -/
 theorem xmssSigOfN_eq (σ : Val) : xmssSigOfN σ = xmssSigOf σ := by
   unfold xmssSigOfN xmssSigOfA xmssSigOf
   dsimp only
-  rw [LeanXmss.Signature.mk.injEq]
+  rw [LeanXmss.SignatureFields.mk.injEq]
   refine ⟨Fin.ext ?_, rfl, funext fun i ↦ ?_, funext fun l ↦ ?_⟩
   · show lxLeafOf _ = lxIndex (sKw σ)
     have hlt := lxIndex_lt (k := sKw σ) (fun w _ ↦ sKw_lt σ w)

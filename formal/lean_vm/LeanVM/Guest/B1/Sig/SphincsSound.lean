@@ -85,11 +85,14 @@ theorem verify_sig_lean_sphincs_sound_holdsP (P : Program) [Finds P fn_idx% «sp
   have hroot : σ sLayerT.2.2 = σ sRoot :=
     e_add_eq_zero_iff.mp (hD'.right.atom (a := .assertEq sLayerT.2.2 sRoot) (by simp))
   refine ⟨σ sPP, σ sRoot, c, d, hclaim, ?_⟩
+  simp only [sphincsClaimOf]
   rw [verifyWithKeccak_iff_stages]
-  have hdig : sDigestOf (sphincsClaimOf (σ sPP) (σ sRoot) c d).1 (sphincsClaimOf (σ sPP) (σ sRoot) c d).2
+  have hdig :
+      sDigestOf ⟨cellVal (σ sPP), cellVal (σ sRoot)⟩ (HashSig.Message.ofValue (cellPairVal c d))
       (sphincsSigOf σ Vm) = digestOf T := hmd
-  have hfors : sForsKeyOf (sphincsClaimOf (σ sPP) (σ sRoot) c d).1
-      (sphincsClaimOf (σ sPP) (σ sRoot) c d).2 (sphincsSigOf σ Vm) = cellVal (σ sForsPk) := by
+  have hfors :
+      sForsKeyOf ⟨cellVal (σ sPP), cellVal (σ sRoot)⟩ (HashSig.Message.ofValue (cellPairVal c d))
+      (sphincsSigOf σ Vm) = cellVal (σ sForsPk) := by
     unfold sForsKeyOf
     rw [hdig, hfk]
     rfl

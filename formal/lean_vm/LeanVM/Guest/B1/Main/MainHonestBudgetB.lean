@@ -205,7 +205,7 @@ open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1.Digest
 open LeanVM.Guest.B1 (CompleteAtDT CompleteAtDTB Returns)
-open LeanVM.Guest.Hints (claimCells)
+open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
@@ -244,11 +244,11 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     simp only [Coverage.planSlots] at this
     omega
   have e : (hOwn iv s w).getD 0 [] =
-      s.claims.xmss.flatMap (fun c => claimCells c.1.root c.1.parameter c.2) ++
-        (xPlan s w).duplicates.flatMap (fun c => claimCells c.1.root c.1.parameter c.2) := by
+      s.claims.xmss.flatMap xmssCells ++
+        (xPlan s w).duplicates.flatMap xmssCells := by
     rw [← List.flatMap_append]; rfl
-  have hl := mf_length_flatMap (fun c : LeanXmssClaim => claimCells c.1.root c.1.parameter c.2)
-    (fun c => mf_claimCells_length c.1.root c.1.parameter c.2) s.claims.xmss
+  have hl := mf_length_flatMap xmssCells
+    (fun c => claimCells_length _ _ _) s.claims.xmss
   have key := claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w)
     (eP := mfB fs fp iv s w 0) hn hl
     (fun rd h => by
@@ -258,9 +258,9 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp iv s w).a77 = gen ^ mfB fs fp iv s w 0 := rfl
   have hn' : (hm fs fp iv s w).nlx = s.claims.xmss.length := rfl
-  have hd : (hm fs fp iv s w).xd = claimListDigest HashSig.PublicKey.toBytes s.claims.xmss := rfl
+  have hd : (hm fs fp iv s w).xd = claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss := rfl
   unfold MainGoalClXTB clHonest
-  rw [ha, hn', hd, mf_xmss_digest]
+  rw [ha, hn', hd, xmssList_cells]
   exact key.lowMono (by norm_num)
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims, by a tree of honest shape,
@@ -280,11 +280,11 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     simp only [Coverage.planSlots] at this
     omega
   have e : (hOwn iv s w).getD 1 [] =
-      s.claims.sphincs.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) ++
-        (sPlan s w).duplicates.flatMap (fun c => claimCells c.1.publicSeed c.1.root c.2) := by
+      s.claims.sphincs.flatMap sphincsCells ++
+        (sPlan s w).duplicates.flatMap sphincsCells := by
     rw [← List.flatMap_append]; rfl
-  have hl := mf_length_flatMap (fun c : LeanSphincsClaim => claimCells c.1.publicSeed c.1.root c.2)
-    (fun c => mf_claimCells_length c.1.publicSeed c.1.root c.2) s.claims.sphincs
+  have hl := mf_length_flatMap sphincsCells
+    (fun c => claimCells_length _ _ _) s.claims.sphincs
   have key := claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w)
     (eP := mfB fs fp iv s w 1) hn hl
     (fun rd h => by
@@ -294,9 +294,9 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ}
     hLS hL15 hL16 hCL
   have ha : (hm fs fp iv s w).a80 = gen ^ mfB fs fp iv s w 1 := rfl
   have hn' : (hm fs fp iv s w).nls = s.claims.sphincs.length := rfl
-  have hd : (hm fs fp iv s w).sd = claimListDigest Sphincs.PublicKey.toBytes s.claims.sphincs := rfl
+  have hd : (hm fs fp iv s w).sd = claimListDigest Sphincs.PublicKey.bytes s.claims.sphincs := rfl
   unfold MainGoalClSTB clHonest
-  rw [ha, hn', hd, mf_sphincs_digest]
+  rw [ha, hn', hd, sphincsList_cells]
   exact key.lowMono (by norm_num)
 
 end

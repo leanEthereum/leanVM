@@ -55,12 +55,14 @@ theorem spCount_eq {n : Nat} (_h : n < 2 ^ 64) : Hints.count n = ofK (addressOfI
 /-! ## The digest -/
 
 /-- The hint generator's `H_msg` outputs. -/
-abbrev spOutputs (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+abbrev spOutputs (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     Sphincs.DigestCall → HashSig.HashOutput :=
   fun call => Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600 sig.randomizer
     pk.publicSeed pk.root m call)
 
-theorem sDigestOf_eq_outputs (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem sDigestOf_eq_outputs (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     sDigestOf pk m sig = Sphincs.truncateMessageDigest (spOutputs pk m sig) := by
   simp only [sDigestOf, Sphincs.Verification.messageDigest, Id.run, bind, pure, sequenceFin_id]
   rfl
@@ -68,20 +70,23 @@ theorem sDigestOf_eq_outputs (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig
 theorem messageDigestCall_toNat (R seed root : E) (msg : HashSig.Message) (c : Sphincs.DigestCall) :
     (Id.run (Sphincs.Verification.messageDigestCall (m := Id) keccakF1600 (cellVal R) (cellVal seed)
         (cellVal root) msg c)).toNat =
-      cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).1 +
-        2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.toNat c.val))).2 := by
+      cellNat (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat c.val))).1 +
+        2 ^ 128 * cellNat
+          (digestHalves (keccak256 (hmsgBytes R seed root msg.value.toNat c.val))).2 := by
   simp only [Sphincs.Verification.messageDigestCall, keccakHash_keccakF1600, Id.run]
   rw [hmsgBytes_eq, keccakBits_toNat]
 
 /-- **The unused bytes' entry** is `spUnusedN`'s bytes, each in the exponent. -/
-theorem unusedEntry_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem unusedEntry_eq (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     Hints.sphincsUnusedEntry (spOutputs pk m sig) =
       (List.range 6).map fun j => ofK (addressOfIndex (spUnusedN pk m sig.randomizer / 256 ^ j % 256)) := by
   have hc : ∀ c : Sphincs.DigestCall, (spOutputs pk m sig c).toNat =
       cellNat (digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed)
-        (cellOf128 pk.root) m.toNat c.val))).1 +
+        (cellOf128 pk.root) m.value.toNat c.val))).1 +
       2 ^ 128 * cellNat (digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer)
-        (cellOf128 pk.publicSeed) (cellOf128 pk.root) m.toNat c.val))).2 := fun c => by
+        (cellOf128 pk.publicSeed) (cellOf128 pk.root) m.value.toNat c.val))).2 :=
+      fun c => by
     have := messageDigestCall_toNat (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed) (cellOf128 pk.root) m c
     have e1 : cellVal (cellOf128 sig.randomizer) = sig.randomizer := cellVal_cellOf128 _
     have e2 : cellVal (cellOf128 pk.publicSeed) = pk.publicSeed := cellVal_cellOf128 _
@@ -104,9 +109,9 @@ theorem unusedEntry_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sph
     rw [h]
   rw [hv, spUnusedN, unusedOf]
   generalize digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed)
-    (cellOf128 pk.root) m.toNat 1)) = d1 at h1 ⊢
+    (cellOf128 pk.root) m.value.toNat 1)) = d1 at h1 ⊢
   generalize digestHalves (keccak256 (hmsgBytes (cellOf128 sig.randomizer) (cellOf128 pk.publicSeed)
-    (cellOf128 pk.root) m.toNat 0)) = d0 at h0 ⊢
+    (cellOf128 pk.root) m.value.toNat 0)) = d0 at h0 ⊢
   have a0 := cellNat_lt d0.1
   have b0 := cellNat_lt d0.2
   have b1 := cellNat_lt d1.2
@@ -175,15 +180,16 @@ theorem forsFold_cells (pp : E) (idx : Sphincs.Index) (c : Sphincs.ForsTreeIndex
   rw [fNodeE, fAdrE_eqC hc (by omega) hs]
 
 /-- The hint generator's digest. -/
-abbrev spDigest (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : Sphincs.MessageDigest :=
+abbrev spDigest (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : Sphincs.MessageDigest :=
   Sphincs.truncateMessageDigest (spOutputs pk m sig)
 
-theorem forsSecretCell_val (sig : Sphincs.Signature) (c : Sphincs.ForsTreeIndex) :
+theorem forsSecretCell_val (sig : Sphincs.SignatureFields) (c : Sphincs.ForsTreeIndex) :
     forsSecretCell sig c.val = cellOf128 (sig.forsOpening c).secret := by
   have hc : c.val < 24 := c.isLt
   simp only [forsSecretCell, hc, ↓reduceDIte]
 
-theorem forsSibCell_val (sig : Sphincs.Signature) (c : Sphincs.ForsTreeIndex) (z : Nat) :
+theorem forsSibCell_val (sig : Sphincs.SignatureFields) (c : Sphincs.ForsTreeIndex) (z : Nat) :
     forsSibCell sig c.val z = cellOf128 (if h : z < Sphincs.forsTreeHeight then (sig.forsOpening c).path ⟨z, h⟩
       else 0) := by
   have hc : c.val < 24 := c.isLt
@@ -191,7 +197,8 @@ theorem forsSibCell_val (sig : Sphincs.Signature) (c : Sphincs.ForsTreeIndex) (z
   rfl
 
 /-- **A FORS tree's climb** is the hint generator's. -/
-theorem forsClimb_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
+theorem forsClimb_eq (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields)
     (c : Sphincs.ForsTreeIndex) :
     climbPops "sp_fors_nodes" (fNodeE (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
         (adrsCell1 3 (layerLeafN (digestT pk m sig) 0) 0 0) c.val (forsLeafN (digestT pk m sig) c.val)
@@ -251,7 +258,8 @@ theorem flatMap_singleton' {α β : Type} (l : List α) (f : α → β) : l.flat
   induction l <;> simp_all
 
 /-- **FORS's entries are the secrets' then the climbs' pushes**, stream by stream. -/
-theorem forsPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem forsPops_sameStreams (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     SameStreams (forsPops (cellOf128 pk.publicSeed) (adrsCell0 0 (layerTreeN (digestT pk m sig) 0))
         (layerLeafN (digestT pk m sig) 0) (forsLeafN (digestT pk m sig)) (forsSecretCell sig) (forsSibCell sig))
       ((List.finRange Sphincs.forsTreeCount).map (fun c => ("sp_fors_secrets", [Hints.cell128 (sig.forsOpening c).secret])) ++
@@ -360,7 +368,8 @@ theorem finRange_map_val {α : Type} (n : Nat) (f : Nat → α) :
   rfl
 
 /-- The hint generator's layer, its parts named. -/
-theorem sphincsLayer_eq (pp : HashSig.PublicParameter) (idx : Sphincs.Index) (sig : Sphincs.Signature)
+theorem sphincsLayer_eq (pp : HashSig.PublicParameter) (idx : Sphincs.Index)
+    (sig : Sphincs.SignatureFields)
     (L : Sphincs.Layer) (signed : HashSig.Digest) :
     Hints.sphincsLayer pp idx sig L signed =
       ([("sp_counter", Hints.sphincsCounterEntry (sig.layers L).counter)] ++
@@ -384,7 +393,8 @@ theorem sphincsLayer_eq (pp : HashSig.PublicParameter) (idx : Sphincs.Index) (si
 theorem sHeightOf_val (L : Sphincs.Layer) : sHeightOf L.val = Sphincs.layerHeight L := sHeightOf_eq L.isLt
 
 /-- **A layer's entries, its `sp_wots` call's spliced in, are `sphincsLayer`'s pushes**, stream by stream, and the root it passes up is its root cell's value. -/
-theorem layerPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
+theorem layerPops_sameStreams (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields)
     (L : Sphincs.Layer) (S : E)
     (hV : Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits
       (cellVal (layerEnc pk (digestIdx pk m sig) sig L S)))) :
@@ -473,26 +483,31 @@ theorem layerPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (si
 /-! ## The signature -/
 
 /-- **`sp_wots`'s entries in layer `L`**, signing the value of `S`: its encoding's digit words and the layer's chain values. -/
-def spKid (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (L : Sphincs.Layer) (S : E) :
+def spKid (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
+    (L : Sphincs.Layer) (S : E) :
     List Pop :=
   spWotsPops (cellVal (layerEnc pk (digestIdx pk m sig) sig L S)) (sig.layers L).chainValues
 
 /-- **The three `sp_wots` calls' entries**, bottom layer first, each signing the value below. -/
-def spKids (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : List (List Pop) :=
+def spKids (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : List (List Pop) :=
   [spKid pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig), spKid pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig),
     spKid pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig)]
 
 /-- **The check's entries** for the signature `sig` of `m` under `pk`, its `sp_wots` calls' spliced in: the randomizer, the unused bytes, FORS's, then each layer's. -/
-def spSegPops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : List Pop :=
+def spSegPops (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : List Pop :=
   prePops pk m sig (spKid pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig))
     (spKid pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig)) (spKid pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig))
 
 /-- The hint generator's FORS key. -/
-abbrev spForsKey (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : HashSig.Digest :=
+abbrev spForsKey (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) : HashSig.Digest :=
   Id.run (Sphincs.Verification.forsRecover (m := Id) keccakF1600 pk.publicSeed
     (Sphincs.digestIndex (spDigest pk m sig)) (Sphincs.digestForsLeaves (spDigest pk m sig)) sig.forsOpening)
 
-theorem sphincsHints_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) :
+theorem sphincsHints_eq (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields) :
     Hints.sphincsHints pk m sig =
       [("sp_rand", [Hints.cell128 sig.randomizer]), ("sp_unused", Hints.sphincsUnusedEntry (spOutputs pk m sig))] ++
         (List.finRange Sphincs.forsTreeCount).map (fun c =>
@@ -511,8 +526,9 @@ theorem sphincsHints_eq (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sp
   rfl
 
 /-- **The check's entries are `sphincsHints`'**, stream by stream. -/
-theorem spSegPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature)
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+theorem spSegPops_sameStreams (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields)
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     SameStreams (spSegPops pk m sig) (Hints.sphincsHints pk m sig) := by
   obtain ⟨r0, r1, h0, h1, h2⟩ := (verifyWithKeccak_iff_stages pk m sig).mp hv
   rw [sForsKeyOf_eq] at h0
@@ -553,12 +569,12 @@ theorem spSegPops_sameStreams (pk : Sphincs.PublicKey) (m : HashSig.Message) (si
 holds, every walk of it loading the claim and the byte table only and popping `spSegPops` with `spKids` spliced in,
 which are `sphincsHints pk m sig`, stream by stream, its three calls of `sp_wots` the honest ones, its bit run the
 bits of `H_msg`'s cells (`SBits`). -/
-theorem verify_sig_lean_sphincs_complete_vals (C : CallRel) (rd : Reader) (p bb : E) (pk : Sphincs.PublicKey)
-    (m : HashSig.Message) (sig : Sphincs.Signature) (hC : SpWotsCalls C) (hm : MemOK rd 256)
+theorem verify_sig_lean_sphincs_complete_vals (C : CallRel) (rd : Reader) (p bb : E)
+    (pk : Sphincs.PublicKeyFields)
+    (m : HashSig.Message) (sig : Sphincs.SignatureFields) (hC : SpWotsCalls C) (hm : MemOK rd 256)
     (hbb : ByteBits rd bb)
-    (hat : ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (cellOf128 (m.extractLsb' 0 128))
-      (cellOf128 (m.extractLsb' 128 128)))
-    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+    (hat : ClaimAt rd p (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m))
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     ∃ σ : Val, σ (.n (val% «verify_sig_lean_sphincs» "signer")) = p ∧ σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb ∧
       Stmt.HoldsList C rd σ (Fn.«verify_sig_lean_sphincs».core).body False (fun rs => rs = []) ∧
       (∀ es vs, walk σ (Fn.«verify_sig_lean_sphincs».core).body = .ret es vs →

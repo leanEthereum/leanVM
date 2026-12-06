@@ -1593,7 +1593,7 @@ theorem keygenInput_injective {parameter parameter' : PublicParameter}
     (h : keygenHashInput parameter domain seed = keygenHashInput parameter' domain' seed') :
     parameter = parameter' ∧ domain = domain' ∧ seed = seed' := by
   obtain ⟨hfields, hp, hs⟩ := fieldInput_injective h
-  exact ⟨hp, deriveFields_injective hfields, bytesLE_injective hs⟩
+  exact ⟨hp, deriveFields_injective hfields, Vector.toList_inj.mp hs⟩
 
 /-- Every verification-domain tag is distinct from every seed-derivation tag. -/
 theorem derive_tag_ne_hash_tag (derive : KeygenDomain) (hash : HashDomain) :
@@ -1615,10 +1615,10 @@ so they are told apart from each other and from the addressed ones by their leng
 bytes, against `48 + payload` for a tweakable hash and 80 for a seed derivation. -/
 
 theorem keySeedInput_length (seed : MasterSeed) (domain : Nat) : (keySeedInput seed domain).length = 44 := by
-  simp [keySeedInput, seedTag, bytesLE_length]
+  simp [keySeedInput, seedTag]
 
 theorem framedMessage_length (message : Message) : (framedMessage message).length = 45 := by
-  simp [framedMessage, seedTag, bytesLE_length]
+  simp [framedMessage, seedTag]
 
 theorem randomizerHashInput_length (prf : HashOutput) (parameter : PublicParameter) (message : Message) :
     (randomizerHashInput prf parameter message).length = 93 := by
@@ -1627,7 +1627,8 @@ theorem randomizerHashInput_length (prf : HashOutput) (parameter : PublicParamet
 theorem messageDigestInput_length (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) :
     (messageDigestInput parameter root message randomness call).length = 84 := by
-  simp only [messageDigestInput, List.length_append, bytesLE_length, bytesBE_length]
+  simp only [messageDigestInput, List.length_append, bytesLE_length, bytesBE_length,
+    Vector.length_toList]
 
 theorem keySeedInput_ne_tweakableHashInput (seed : MasterSeed) (index : Nat) (parameter : PublicParameter)
     (domain : HashDomain) (payload : HashInput) :
@@ -1681,14 +1682,14 @@ theorem keySeedInput_injective {seed seed' : MasterSeed} {domain domain' : Nat} 
   unfold keySeedInput at h
   obtain ⟨hprefix, hbyte⟩ := List.append_inj' h rfl
   have hseed := List.append_cancel_left hprefix
-  refine ⟨bytesLE_injective hseed, ?_⟩
+  refine ⟨Vector.toList_inj.mp hseed, ?_⟩
   have := congrArg UInt8.toNat (List.singleton_inj.mp hbyte)
   simp only [UInt8.toNat_ofNat'] at this
   omega
 
 theorem framedMessage_injective {message message' : Message}
     (h : framedMessage message = framedMessage message') : message = message' :=
-  bytesLE_injective (List.append_cancel_left h)
+  HashSig.Message.toList_bytes_injective (List.append_cancel_left h)
 
 /-- The randomizer input determines `SK.prf`, `PK.seed` and the message. -/
 theorem randomizerHashInput_injective {prf prf' : HashOutput} {parameter parameter' : PublicParameter}
@@ -1716,11 +1717,12 @@ theorem messageDigestInput_injective {parameter parameter' : PublicParameter} {r
       call = call' := by
   unfold messageDigestInput at h
   obtain ⟨h, hcall⟩ := List.append_inj' h (by simp [bytesBE_length])
-  obtain ⟨h, hmessage⟩ := List.append_inj' h (by simp [bytesLE_length])
+  obtain ⟨h, hmessage⟩ := List.append_inj' h (by simp)
   obtain ⟨h, hroot⟩ := List.append_inj' h (by simp [bytesLE_length])
   obtain ⟨hrandomness, hparameter⟩ := List.append_inj' h (by simp [bytesLE_length])
-  refine ⟨bytesLE_injective hparameter, bytesLE_injective hroot, bytesLE_injective hmessage,
-    bytesLE_injective hrandomness, Fin.ext (ofNat_inj_of_lt (digestCall_lt call) (digestCall_lt call') ?_)⟩
+  refine ⟨bytesLE_injective hparameter, bytesLE_injective hroot,
+    HashSig.Message.toList_bytes_injective hmessage, bytesLE_injective hrandomness,
+    Fin.ext (ofNat_inj_of_lt (digestCall_lt call) (digestCall_lt call') ?_)⟩
   exact bytesBE_injective hcall
 
 end FORS.Security
@@ -2430,7 +2432,7 @@ end Tree
     compressions H f (messageDigest parameter root message randomness) = digestCalls * H.cost 84 := by
   simp only [messageDigest, compressions_bind, compressions_sequenceFin, messageDigestCall,
     compressions_oracleHash, messageDigestInput, List.length_append,
-    bytesLE_length, bytesBE_length, compressions_pure, Nat.add_zero,
+    bytesLE_length, bytesBE_length, Vector.length_toList, compressions_pure, Nat.add_zero,
     Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 
 theorem encode_valid (f : QueryImpl HashSpec Id) (parameter : PublicParameter)

@@ -41,7 +41,7 @@ open LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest (GuestLimits)
 open LeanVM.Guest.Coverage (planSlots)
-open LeanVM.Guest.Hints (claimCells)
+open LeanVM.Guest.Hints (xmssCells sphincsCells)
 open LeanVM.Guest.Coverage (coveragePlan CoverageRegion)
 open LeanVM.Guest.B1 (CompleteAtD Returns bufL)
 
@@ -142,9 +142,9 @@ abbrev hP (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w
 theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
     {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) :
     ReadsAt rd (gen ^ hP fs fp iv s w 0)
-      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap fun c => claimCells c.1.root c.1.parameter c.2) ∧
+      ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap xmssCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
-      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap fun c => claimCells c.1.publicSeed c.1.root c.2) ∧
+      ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap sphincsCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 2) (hCover s w) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 4)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧

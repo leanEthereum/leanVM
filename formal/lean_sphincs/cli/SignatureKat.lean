@@ -1,7 +1,6 @@
 module
 
-public import Statement.LeanXmss
-public import Statement.LeanSphincs
+public import Common.KnownAnswers
 
 @[expose] public section
 
@@ -56,93 +55,20 @@ def hexOf (bytes : List UInt8) : String :=
   let digit (n : Nat) : Char := "0123456789abcdef".toList[n]!
   "0x" ++ String.ofList (bytes.flatMap fun b => [digit (b.toNat / 16), digit (b.toNat % 16)])
 
-/-- Bytes read little endian. -/
-def leNat (bytes : List UInt8) : Nat := bytes.foldr (fun b acc => b.toNat + 256 * acc) 0
-
-def bitVecOf (n : Nat) (bytes : List UInt8) : Option (BitVec (8 * n)) :=
-  if bytes.length = n then some (BitVec.ofNat (8 * n) (leNat bytes)) else none
-
-/-- A cursor over bytes. -/
-abbrev Reader := StateT (List UInt8) Option
-
-def take (n : Nat) : Reader (BitVec (8 * n)) := do
-  let bytes ← get
-  if bytes.length < n then failure
-  set (bytes.drop n)
-  return BitVec.ofNat (8 * n) (leNat (bytes.take n))
-
-/-- `n` bytes read big endian. -/
-def takeBigEndian (n : Nat) : Reader (BitVec (8 * n)) := do
-  let bytes ← get
-  if bytes.length < n then failure
-  set (bytes.drop n)
-  return BitVec.ofNat (8 * n) (leNat (bytes.take n).reverse)
-
-def readFin {n : Nat} {α : Type} [Inhabited α] (read : Fin n → Reader α) : Reader (Fin n → α) := do
-  let values ← (List.finRange n).mapM read
-  return fun i => values.getD i.val default
-
 /-! ## leanSPHINCS -/
 
 namespace Sphincs
 open _root_.Sphincs
 
-/-- `LeanSphincsPublicKey::to_bytes`: `PK.seed ‖ PK.root`. -/
-def publicKeyBytes (publicKey : _root_.Sphincs.PublicKey) : List UInt8 :=
-  publicKey.toBytes
+def keygen (secretKey : _root_.Sphincs.SecretKey) : _root_.Sphincs.PublicKey :=
+  (KeyGenerationAndSigning.keygen (m := StateM Unit) keccak secretKey).run' ()
 
-/-- A layer: its counter, big endian, its chain values and its path (`to_bytes`). -/
-def layerBytes (layer : Layer) (signature : LayerSignature layer) : List UInt8 :=
-  bigEndianBytes 4 signature.counter ++
-    (List.ofFn fun chain => littleEndianBytes 16 (signature.chainValues chain)).flatten ++
-    (List.ofFn fun level => littleEndianBytes 16 (signature.authenticationPath level)).flatten
+def sign (secretKey : _root_.Sphincs.SecretKey) (message : Message) :
+    Option _root_.Sphincs.Signature :=
+  (KeyGenerationAndSigning.sign (m := StateM Unit) keccak secretKey message).run' ()
 
-/-- `LeanSphincsSignature::to_bytes`: the randomizer, the FORS openings, each layer bottom first. -/
-def signatureBytes (signature : Signature) : List UInt8 :=
-  littleEndianBytes 16 signature.randomizer ++
-    (List.ofFn fun tree => littleEndianBytes 16 (signature.forsOpening tree).secret ++
-      (List.ofFn fun level => littleEndianBytes 16 ((signature.forsOpening tree).path level)).flatten
-      ).flatten ++
-    (List.ofFn fun layer : Layer => layerBytes layer (signature.layers layer)).flatten
-
-instance : Inhabited ForsTreeOpening := ⟨⟨0, fun _ => 0⟩⟩
-
-def readLayer (layer : Layer) : Reader (LayerSignature layer) := do
-  let counter ← takeBigEndian 4
-  let chainValues ← readFin fun _ : ChainIndex => take 16
-  let path ← readFin fun _ : Fin (layerHeight layer) => take 16
-  return ⟨counter, chainValues, path⟩
-
-def readSignature : Reader Signature := do
-  let randomizer ← take 16
-  let fors ← readFin fun _ : ForsTreeIndex => do
-    let secret ← take 16
-    let path ← readFin fun _ : Fin forsTreeHeight => take 16
-    return (⟨secret, path⟩ : ForsTreeOpening)
-  let bottom ← readLayer 0
-  let middle ← readLayer 1
-  let top ← readLayer 2
-  return ⟨randomizer, fors, KeyGenerationAndSigning.layerSignatures bottom middle top⟩
-
-def signatureOf (bytes : List UInt8) : Option Signature :=
-  match readSignature.run bytes with
-  | some (signature, []) => some signature
-  | _ => none
-
-/-- `LeanSphincsPublicKey::from_bytes`: `PK.seed`, then `PK.root`. -/
-def publicKeyOf (bytes : List UInt8) : Option _root_.Sphincs.PublicKey :=
-  if bytes.length = 32 then
-    some ⟨BitVec.ofNat 128 (leNat (bytes.take 16)), BitVec.ofNat 128 (leNat (bytes.drop 16))⟩
-  else none
-
-def keygen (seed : MasterSeed) : _root_.Sphincs.PublicKey :=
-  ((KeyGenerationAndSigning.keygenFromSeed (m := StateM Unit) keccak seed).run' ()).1
-
-def sign (seed : MasterSeed) (message : Message) : Option Signature :=
-  (KeyGenerationAndSigning.sign (m := StateM Unit) keccak seed message).run' ()
-
-def verify (publicKey : _root_.Sphincs.PublicKey) (message : Message) (signature : Signature) :
-    Bool :=
+def verify (publicKey : _root_.Sphincs.PublicKey) (message : Message)
+    (signature : _root_.Sphincs.Signature) : Bool :=
   (Verification.verify (m := StateM Unit) keccak publicKey message signature).run' ()
 
 end Sphincs
@@ -152,34 +78,15 @@ end Sphincs
 namespace Xmss
 open LeanXmss
 
-/-- `LeanXmssPublicKey::from_bytes`: the root, then the parameter. -/
-def publicKeyOf (bytes : List UInt8) : Option PublicKey :=
-  if bytes.length = 32 then
-    some ⟨BitVec.ofNat 128 (leNat (bytes.take 16)), BitVec.ofNat 128 (leNat (bytes.drop 16))⟩
-  else none
-
-/-- `LeanXmssSignature::from_bytes`: the leaf index, the randomizer, the chain values, the path. -/
-def readSignature : Reader Signature := do
-  let index ← take 4
-  let randomizer ← take 16
-  let chainValues ← readFin fun _ : ChainIndex => take 16
-  let path ← readFin fun _ : Fin logLifetime => take 16
-  return ⟨⟨index.toNat, index.isLt⟩, randomizer, chainValues, path⟩
-
-def signatureOf (bytes : List UInt8) : Option Signature :=
-  match readSignature.run bytes with
-  | some (signature, []) => some signature
-  | _ => none
-
-def verify (publicKey : PublicKey) (message : Message) (signature : Signature) : Bool :=
+def verify (publicKey : PublicKey) (message : Message) (signature : LeanXmss.Signature) : Bool :=
   (Verification.verify (m := StateM Unit) keccak publicKey message signature).run' ()
 
-/-- The public parameter of the key's seed, and its one-time signature of `message` at
+/-- The public parameter of the secret key, and its one-time signature of `message` at
 `leafIndex`: the randomizer and the chain values. -/
-def oneTime (masterSeed : MasterSeed) (leafIndex : LeafIndex) (message : Message) :
+def oneTime (secretKey : LeanXmss.SecretKey) (leafIndex : LeafIndex) (message : Message) :
     PublicParameter × Option (Randomizer × List Digest) :=
   (do
-    let seed ← schemeSeedOf (m := StateM Unit) keccak masterSeed
+    let seed ← schemeSeedOf (m := StateM Unit) keccak secretKey
     let parameter ← KeyGenerationAndSigning.publicParameterOf (m := StateM Unit) keccak seed
     let signed ←
       KeyGenerationAndSigning.otsSign (m := StateM Unit) keccak parameter leafIndex seed message
@@ -204,25 +111,23 @@ def expected (lines : List String) : Option String :=
   | some "null" => none
   | other => other
 
-def outputOf (bytes : Option (List UInt8)) : Option String := bytes.map hexOf
-
 def bool (b : Option Bool) : Option String := b.map fun b => if b then "true" else "false"
 
 def runCase (kind : String) (lines : List String) : Option String :=
   let bytes (key : String) : Option (List UInt8) := (field lines key).bind hexBytes
   match kind with
   | "key_gen" => do
-      let seed ← (bytes "seed").bind (bitVecOf 32)
-      return hexOf (Sphincs.publicKeyBytes (Sphincs.keygen seed))
+      let secretKey ← (bytes "seed").bind _root_.Sphincs.SecretKey.ofBytes?
+      return hexOf (Sphincs.keygen secretKey).bytes.toList
   | "sign" => do
-      let seed ← (bytes "seed").bind (bitVecOf 32)
-      let message ← (bytes "message").bind (bitVecOf 32)
-      let signature ← Sphincs.sign seed message
-      return hexOf (Sphincs.signatureBytes signature)
+      let secretKey ← (bytes "seed").bind _root_.Sphincs.SecretKey.ofBytes?
+      let message ← (bytes "message").bind Message.ofBytes?
+      let signature ← Sphincs.sign secretKey message
+      return hexOf signature.bytes.toList
   | "verify" => do
-      let publicKey ← (bytes "public_key").bind Sphincs.publicKeyOf
-      let message ← (bytes "message").bind (bitVecOf 32)
-      let signature ← (bytes "signature").bind Sphincs.signatureOf
+      let publicKey ← (bytes "public_key").bind _root_.Sphincs.PublicKey.ofBytes?
+      let message ← (bytes "message").bind Message.ofBytes?
+      let signature ← (bytes "signature").bind _root_.Sphincs.Signature.ofBytes?
       bool (some (Sphincs.verify publicKey message signature))
   | _ => none
 
@@ -234,21 +139,22 @@ def knownAnswer (path : System.FilePath) : IO Bool := do
   -- the constants from the file's length, so that the compiler does not evaluate the known answer
   -- as a closed term at start-up
   let (a, b) := if lines.length = 2 then (37, 7) else (0, 0)
-  let seedBytes : List UInt8 := (List.range 32).map fun i => UInt8.ofNat (a * i + 11)
-  let messageBytes : List UInt8 := (List.range 32).map fun i => UInt8.ofNat (b * i + 3)
-  let seed : MasterSeed := BitVec.ofNat 256 (leNat seedBytes)
-  let message : Message := BitVec.ofNat 256 (leNat messageBytes)
+  let secretKey : _root_.Sphincs.SecretKey := ⟨Vector.ofFn fun i => UInt8.ofNat (a * i.val + 11)⟩
+  let message : Message := ⟨Vector.ofFn fun i => UInt8.ofNat (b * i.val + 3)⟩
   let (publicKey, signature) := (do
-      let key ← _root_.Sphincs.KeyGenerationAndSigning.expandKey (m := StateM Unit) keccak seed
+      let key ← _root_.Sphincs.KeyGenerationAndSigning.expandKey (m := StateM Unit) keccak
+        secretKey
       let (publicKey, _) ←
         _root_.Sphincs.KeyGenerationAndSigning.keygenInternal (m := StateM Unit) keccak key
       let signature ←
         _root_.Sphincs.KeyGenerationAndSigning.signWithExpandedKey (m := StateM Unit) keccak key
           message
       return (publicKey, signature) : StateM Unit _).run' ()
-  let publicKeyOk := hexOf (Sphincs.publicKeyBytes publicKey) == "0x" ++ lines[0]!
+  let publicKey := publicKey.toPublicKey
+  let signature := signature.map _root_.Sphincs.SignatureFields.toSignature
+  let publicKeyOk := hexOf publicKey.bytes.toList == "0x" ++ lines[0]!
   let signatureOk :=
-    (signature.map fun s => hexOf (Sphincs.signatureBytes s)) == some ("0x" ++ lines[1]!)
+    (signature.map fun s => hexOf s.bytes.toList) == some ("0x" ++ lines[1]!)
   let verifyOk := signature.map (Sphincs.verify publicKey message) == some true
   IO.println s!"sphincs known_answer: public key {publicKeyOk}, signature {signatureOk}, verify {verifyOk}"
   return publicKeyOk && signatureOk && verifyOk
@@ -260,19 +166,18 @@ def xmssKnownAnswer (path : System.FilePath) : IO Bool := do
   let lines := (← IO.FS.readFile path).splitOn "\n" |>.filter (· ≠ "")
   -- the constants from the file's length, as in `knownAnswer`
   let (a, b) := if lines.length = 2 then (37, 7) else (0, 0)
-  let seedBytes : List UInt8 := (List.range 32).map fun i => UInt8.ofNat (a * i + 11)
-  let messageBytes : List UInt8 := (List.range 32).map fun i => UInt8.ofNat (b * i + 3)
-  let seed : MasterSeed := BitVec.ofNat 256 (leNat seedBytes)
-  let message : Message := BitVec.ofNat 256 (leNat messageBytes)
-  let some publicKey := (hexBytes lines[0]!).bind Xmss.publicKeyOf
+  let secretKey : LeanXmss.SecretKey := ⟨Vector.ofFn fun i => UInt8.ofNat (a * i.val + 11)⟩
+  let message : Message := ⟨Vector.ofFn fun i => UInt8.ofNat (b * i.val + 3)⟩
+  let some publicKey := (hexBytes lines[0]!).bind LeanXmss.PublicKey.ofBytes?
     | IO.println "xmss known_answer: no public key"; return false
-  let some signature := (hexBytes lines[1]!).bind Xmss.signatureOf
+  let some signature := (hexBytes lines[1]!).bind LeanXmss.Signature.ofBytes?
     | IO.println "xmss known_answer: no signature"; return false
   let verifyOk := Xmss.verify publicKey message signature
-  let (parameter, signed) := Xmss.oneTime seed signature.leafIndex message
-  let parameterOk := parameter == publicKey.parameter
+  let fields := signature.fields
+  let (parameter, signed) := Xmss.oneTime secretKey fields.leafIndex message
+  let parameterOk := parameter == publicKey.fields.parameter
   let oneTimeOk :=
-    signed == some (signature.randomizer, List.ofFn signature.chainValues)
+    signed == some (fields.randomizer, List.ofFn fields.chainValues)
   IO.println s!"xmss known_answer: verify {verifyOk}, public parameter {parameterOk}, one-time signature {oneTimeOk}"
   return verifyOk && parameterOk && oneTimeOk
 

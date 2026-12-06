@@ -19,7 +19,7 @@ for the decoder), and its heap stays below `heapCap`.
   an output of at most `2·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6291459 + 2·2^κ` numbers and an output of at most
-  `outBound` (`11726489 + 697·2^κ`); the constants are the proved ones
+  `outBound` (`11726489 + 10576·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
 -/
 
@@ -33,7 +33,7 @@ open LeanVM.Semantics
 /-! ## The budgets -/
 
 /-- **The guest decoder's budget** at `steps` steps and a memory of `2^κ` words. -/
-def decoderBudget (steps κ : ℕ) : ℕ := 2 ^ 18 * steps + 2 ^ 22 * 2 ^ κ + 2 ^ 36
+def decoderBudget (steps κ : ℕ) : ℕ := 2 ^ 18 * steps + 2 ^ 24 * 2 ^ κ + 2 ^ 36
 
 /-- **The compiled extractor's price bound**: its function `0`, at a stack of `2^μ` and `N`
 permutation queries. -/
@@ -49,7 +49,7 @@ abbrev parse : ℕ := 1100
 /-- The core, per step: a state filed and stepped. -/
 abbrev coreStep : ℕ := 2 ^ 18
 /-- The core, per memory word: the lane table and the readers at counts `2^κ`. -/
-abbrev coreWord : ℕ := 3400000
+abbrev coreWord : ℕ := 6410000
 /-- The core's constant: the baby-step tables, the children's proofs, the tables, the entry. -/
 abbrev coreConst : ℕ := 41700000000
 /-- The flattening, per output number. -/
@@ -119,11 +119,11 @@ theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
 
 /-- **The decoder's RAM price within its budget**: function `0`'s run within the parse's,
 the core's and the flattening's prices, and `Price.io`, on an input of at most
-`6291459 + 2·2^κ` numbers and an output of at most `11726489 + 697·2^κ` (`outBound`). -/
+`6291459 + 2·2^κ` numbers and an output of at most `11726489 + 10576·2^κ` (`outBound`). -/
 theorem decoder_total_le {P : MachineProgram} {steps κ n o c cp cc cf : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ cp + cc + cf) (hp : cp ≤ Dec.parse * n)
     (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o) (hn : n ≤ 6291459 + 2 * 2 ^ κ)
-    (ho : o ≤ 11726489 + 697 * 2 ^ κ) :
+    (ho : o ≤ 11726489 + 10576 * 2 ^ κ) :
     c + Price.io P n o ≤ decoderBudget steps κ := by
   unfold decoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord
     Dec.coreConst at *

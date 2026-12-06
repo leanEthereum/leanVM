@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Guest.DecodeR.DecodeSites
 public import LeanVM.Ram.Decoder.Walk
+public import LeanVM.Ram.Decoder.Bytes
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Ram.Rules.Flat
@@ -17,7 +18,8 @@ The encodings of the fast decoder's types, its tables as literals of the program
 the preconditions, `open_stacked`'s tables, the sites' cells, the queries' shapes), the forms the
 compiler reads (the entry map's constants and `osMaxCalls` as numbers, a query shape from its
 table, a cell's bits as their number), and the measures of the recursions the compiler cannot
-find. It extends the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
+find, and keys, messages and signatures as the bytes `Ram/Decoder/Bytes.lean` writes. It extends
+the extractor's chain (`Ram/Extractor/CompiledEntry.lean`): the decoder's
 functions follow the extractor's, share its compiled library and its rewrites, and their chains'
 names (`f.c<k>`) do not collide with its.
 -/
@@ -145,9 +147,9 @@ ram_rewrite oqShapeAt_eq
 ram_measure LeanVM.Extraction.Fast.mergeNewer := fun _ _ _ a b ↦ a.length + b.length
 ram_measure LeanVM.Guest.Fast.lowerBound := fun _ _ lo hi ↦ hi - lo
 ram_measure LeanVM.Extraction.Fast.findLane := fun _ _ lo hi ↦ hi - lo
-ram_measure LeanVM.Ram.Lang.Flat.flatBitsFrom := fun _ n _ i _ ↦ n - i
-ram_measure LeanVM.Ram.Lang.Flat.flatForsFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
-ram_measure LeanVM.Ram.Lang.Flat.flatSphincsLayersFrom := fun _ i _ ↦ Sphincs.layerCount - i
+ram_measure digestsBytesFrom := fun n _ i _ ↦ n - i
+ram_measure forsBytesFrom := fun _ i _ ↦ Sphincs.forsTreeCount - i
+ram_measure layersBytesFrom := fun _ i _ ↦ Sphincs.layerCount - i
 
 ram_rewrite LeanVM.Ram.Lang.Flat.layers_eq_layerAt
 
@@ -169,6 +171,13 @@ theorem cellPairVal_eq (lo hi : E) : B1.Sig.cellPairVal lo hi =
 
 ram_rewrite cellVal_eq
 ram_rewrite cellPairVal_eq
+
+/-! ## Keys, messages and signatures as bytes (`Ram/Decoder/Bytes.lean`) -/
+
+ram_rewrite xmssClaimOf_eq
+ram_rewrite sphincsClaimOf_eq
+ram_rewrite xmssToSignature_eq
+ram_rewrite sphincsToSignature_eq
 
 end
 

@@ -119,7 +119,7 @@ theorem htTreeFold_cells (pp : E) (layer : Layer) (tree : TreeIndex) (lf : TreeL
 /-- **A layer over cells reaches its root**: the encoding's digest is the statement's of the
 message and the layer's counter, the leaf is the one the layer's chain values recover at its
 digits (which reach the target sum), and the root is the statement's fold of the leaf. -/
-theorem layerReaches_of_cells {P : PublicParameter} {idx : Index} {sig : Sphincs.Signature}
+theorem layerReaches_of_cells {P : PublicParameter} {idx : Index} {sig : Sphincs.SignatureFields}
     {l : Layer} {msg root : HashSig.Digest} {enc leaf : HashSig.Digest}
     (henc : Id.run (tweakableHash (m := Id) keccakF1600 P
       (.encoding l (treeOfIndex l idx) (leafOfIndex l idx))

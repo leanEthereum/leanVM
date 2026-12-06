@@ -1395,7 +1395,7 @@ theorem seedHit_unique {input : HashInput} {seed seed' : MasterSeed}
   · exact (keygenInput_injective heq.symm).2.2
   · exact absurd heq (keySeedInput_ne_keygenHashInput _ _ _ _ _)
   · exact absurd heq.symm (keySeedInput_ne_keygenHashInput _ _ _ _ _)
-  · exact (bytesLE_injective (List.append_cancel_left (List.append_inj' heq rfl).1)).symm
+  · exact (Vector.toList_inj.mp (List.append_cancel_left (List.append_inj' heq rfl).1)).symm
 
 /-- Exact logical parser for seed inputs. Invalid inputs produce `none`; valid inputs produce the
 unique seed whose 32-byte little-endian serialization they carry. -/
@@ -1423,16 +1423,8 @@ theorem parseSeed_eq_some_iff (input : HashInput) (seed : MasterSeed) :
 /-- Each fixed byte input contributes at most one equality guess against a uniform hidden seed. -/
 theorem seedHit_probability_le (input : HashInput) :
     Pr{let x ← sampleMasterSeed}[(SeedHit input) x] ≤ 1 / (2 : ℝ≥0∞) ^ 256 := by
-  classical
-  let := SampleableType.ofFintype MasterSeed
-  rw [show sampleMasterSeed = ($ᵗ MasterSeed : ProbComp MasterSeed) from rfl,
-    SampleableType.prEvent_uniformSample]
-  have hcard : (Finset.univ.filter (SeedHit input)).card ≤ 1 := by
-    apply Finset.card_le_one.mpr
-    intro seed hseed seed' hseed'
-    exact seedHit_unique (Finset.mem_filter.mp hseed).2 (Finset.mem_filter.mp hseed').2
-  rw [show Fintype.card MasterSeed = 2 ^ 256 by simp, Nat.cast_pow, Nat.cast_ofNat]
-  exact ENNReal.div_le_div_right (by exact_mod_cast hcard) _
+  have h := HashSig.probEvent_uniformBytes_le 32 (SeedHit input) fun _ _ ↦ seedHit_unique
+  rwa [Nat.cast_pow, Nat.cast_ofNat] at h
 
 end FORS.Security.SeedGuess
 end

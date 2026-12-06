@@ -8,6 +8,9 @@ public import Statement.HashSignatures
 The scheme specified in `doc/lean_sphincs`: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its
 one-time signature and a hypertree of layers of different heights.
 
+* Secret keys, messages, public keys and signatures are 32, 32, 32 and 7740 bytes (`SecretKey`,
+  `HashSig.Message`, `PublicKey`, `Signature`); the algorithms read and write the fields
+  (`PublicKeyFields`, `SignatureFields`).
 * Every hash of a tree, a chain or a secret is `Trunc_16(H(PK.seed ‖ ADRS ‖ M))`
   (`addressedHash`, `prf`), `ADRS` being FIPS 205's 32-byte address of eight big-endian words
   (§sec:parameters, §sec:address); `H` is Keccak-256.
@@ -102,9 +105,15 @@ abbrev ChainIndex := Fin chainCount
 /-- The `v` digits a codeword assigns to the chains: how far each chain is opened. -/
 abbrev Encoding := ChainIndex → WinternitzDigit
 
-/-- The secret key: `SK.seed`, 32 bytes, all of the key. `PK.seed` and `SK.prf` are its hashes,
-which the signer derives again at each signature (`expandKey`). -/
-abbrev SecretKey := MasterSeed
+/-- **The secret key** `SK.seed`, 32 bytes. `PK.seed` and `SK.prf` are its hashes, which the signer
+derives again at each signature (`expandKey`). -/
+structure SecretKey where
+  bytes : Vector UInt8 32
+deriving DecidableEq
+
+/-- A uniform secret key. -/
+noncomputable def sampleSecretKey : ProbComp SecretKey :=
+  SecretKey.mk <$> ($ᵗ Vector UInt8 32)
 
 /-- `κ`, a tree of a FORS instance. -/
 abbrev ForsTreeIndex := Fin forsTreeCount
@@ -136,18 +145,38 @@ def bigEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UIn
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * (byteCount - 1 - index.val)) 8)
 
+/-- `BE^{-1}`, FIPS 205's `toInt`: the bit vector whose `byteCount` big-endian bytes are `bytes`. -/
+def ofBigEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
+  ofLittleEndianBytes byteCount bytes.reverse
+
 /-! #### Keys and signatures -/
 
-/-- The public key, `PK.seed` then `PK.root`. -/
-structure PublicKey where
+/-- The public key's fields, `PK.seed` then `PK.root`. -/
+structure PublicKeyFields where
   /-- `PK.seed`, prefixed to every addressed hash. -/
   publicSeed : PublicParameter
   /-- `PK.root`, the root of the top tree. -/
   root : Digest
 deriving DecidableEq
 
-def PublicKey.toBytes (publicKey : PublicKey) : List UInt8 :=
-  littleEndianBytes 16 publicKey.publicSeed ++ littleEndianBytes 16 publicKey.root
+/-- The fields' 32 bytes: `PK.seed`, then `PK.root`. -/
+def PublicKeyFields.toBytes (fields : PublicKeyFields) : List UInt8 :=
+  littleEndianBytes 16 fields.publicSeed ++ littleEndianBytes 16 fields.root
+
+/-- **The public key**: 32 bytes, read by `PublicKey.fields`, written by
+`PublicKeyFields.toPublicKey`. -/
+structure PublicKey where
+  bytes : Vector UInt8 32
+deriving DecidableEq
+
+/-- The public key whose bytes are the fields'. -/
+def PublicKeyFields.toPublicKey (fields : PublicKeyFields) : PublicKey :=
+  ⟨Vector.ofFn fun i ↦ fields.toBytes.getD i 0⟩
+
+/-- The public key's fields, read where `PublicKeyFields.toBytes` writes them. -/
+def PublicKey.fields (publicKey : PublicKey) : PublicKeyFields :=
+  ⟨ofLittleEndianBytes 16 (publicKey.bytes.toList.take 16),
+    ofLittleEndianBytes 16 (publicKey.bytes.toList.drop 16)⟩
 
 /-- One FORS tree's opening: the selected leaf's secret, and its path from the leaf up to the
 root's other child. -/
@@ -168,14 +197,80 @@ structure LayerSignature (layer : Layer) where
   authenticationPath : Fin (layerHeight layer) → Digest
 deriving DecidableEq
 
-/-- The randomizer, the FORS opening, and each layer's one-time signature and path, bottom first:
-7740 bytes. -/
-structure Signature where
+/-- A signature's fields: the randomizer, the FORS opening, and each layer's one-time signature and
+path, bottom first. -/
+structure SignatureFields where
   /-- The randomizer `R`. -/
   randomizer : Randomizer
   forsOpening : ForsTreeIndex → ForsTreeOpening
   layers : (layer : Layer) → LayerSignature layer
 deriving DecidableEq
+
+/-! #### Serialization (`doc/lean_sphincs` §sec:costs) -/
+
+/-- A FORS tree's opening: its secret, then its path from the leaf up. -/
+def ForsTreeOpening.toBytes (opening : ForsTreeOpening) : List UInt8 :=
+  littleEndianBytes 16 opening.secret ++ digestsPayload opening.path
+
+/-- The bytes of a FORS tree's opening, `16 (1 + a) = 176`. -/
+def forsTreeOpeningByteCount : Nat := 16 * (1 + forsTreeHeight)
+
+/-- A FORS tree's opening, read where `ForsTreeOpening.toBytes` writes it. -/
+def ForsTreeOpening.ofBytes (bytes : List UInt8) : ForsTreeOpening :=
+  ⟨ofLittleEndianBytes 16 (bytes.take 16), digestsOfPayload forsTreeHeight (bytes.drop 16)⟩
+
+/-- Layer `l`'s signature: `BE_32(c_l)`, its chain values in chain order, then its path from the
+leaf up. -/
+def LayerSignature.toBytes {layer : Layer} (signature : LayerSignature layer) : List UInt8 :=
+  bigEndianBytes 4 signature.counter ++ digestsPayload signature.chainValues ++
+    digestsPayload signature.authenticationPath
+
+/-- The bytes of layer `l`'s signature, `4 + 16 (v + h_l)`: `1156, 1156, 1188` from the bottom. -/
+def layerSignatureByteCount (layer : Layer) : Nat := 4 + 16 * (chainCount + layerHeight layer)
+
+/-- Layer `l`'s signature, read where `LayerSignature.toBytes` writes it. -/
+def LayerSignature.ofBytes (layer : Layer) (bytes : List UInt8) : LayerSignature layer :=
+  ⟨ofBigEndianBytes 4 (bytes.take 4),
+    digestsOfPayload chainCount ((bytes.drop 4).take (16 * chainCount)),
+    digestsOfPayload (layerHeight layer) (bytes.drop (4 + 16 * chainCount))⟩
+
+/-- The fields' bytes: `R`, the FORS opening tree by tree, then the layers from the bottom up. -/
+def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
+  littleEndianBytes 16 fields.randomizer ++
+    (List.ofFn fun tree ↦ (fields.forsOpening tree).toBytes).flatten ++
+    (List.ofFn fun layer ↦ (fields.layers layer).toBytes).flatten
+
+/-- The FORS opening's bytes, `k 16 (1 + a) = 4224`. -/
+def forsOpeningByteCount : Nat := forsTreeCount * forsTreeOpeningByteCount
+
+/-- A signature's bytes: `R`, the FORS opening, the layers, `16 + 4224 + 3500 = 7740`. -/
+def signatureByteCount : Nat :=
+  16 + forsOpeningByteCount + (List.ofFn layerSignatureByteCount).sum
+
+/-- **A signature**: `signatureByteCount` bytes, read by `Signature.fields`, written by
+`SignatureFields.toSignature`. -/
+structure Signature where
+  bytes : Vector UInt8 signatureByteCount
+deriving DecidableEq
+
+/-- The signature whose bytes are the fields' (`signatureByteCount` of them). -/
+def SignatureFields.toSignature (fields : SignatureFields) : Signature :=
+  ⟨Vector.ofFn fun i ↦ fields.toBytes.getD i 0⟩
+
+/-- Where layer `l`'s signature starts among the layers' bytes: after the layers below it. -/
+def layerSignatureOffset (layer : Layer) : Nat :=
+  ((List.ofFn layerSignatureByteCount).take layer.val).sum
+
+/-- The signature's fields, read where `SignatureFields.toBytes` writes them. -/
+def Signature.fields (signature : Signature) : SignatureFields :=
+  let bytes := signature.bytes.toList
+  let fors := (bytes.drop 16).take forsOpeningByteCount
+  let layers := bytes.drop (16 + forsOpeningByteCount)
+  ⟨ofLittleEndianBytes 16 (bytes.take 16),
+    fun tree ↦ ForsTreeOpening.ofBytes
+      ((fors.drop (forsTreeOpeningByteCount * tree.val)).take forsTreeOpeningByteCount),
+    fun layer ↦ LayerSignature.ofBytes layer
+      ((layers.drop (layerSignatureOffset layer)).take (layerSignatureByteCount layer))⟩
 
 /-! #### Addresses -/
 
@@ -307,7 +402,7 @@ def contextString : HashInput := seedTag
 /-- `M' = 0x00 ‖ len(ctx) ‖ ctx ‖ M`, 45 bytes, pure SLH-DSA's framing, which only `PRF_msg`
 hashes. -/
 def framedMessage (message : Message) : HashInput :=
-  [0x00, UInt8.ofNat contextString.length] ++ contextString ++ littleEndianBytes 32 message
+  [0x00, UInt8.ofNat contextString.length] ++ contextString ++ message.bytes.toList
 
 /-! #### The message digest: two calls, `m = 34` bytes -/
 
@@ -498,11 +593,11 @@ def forsRecover (publicSeed : PublicParameter) (index : Index)
 def messageDigestCall (randomizer : Randomizer) (publicSeed : PublicParameter) (root : Digest)
     (message : Message) (call : DigestCall) : m HashOutput :=
   keccakHash π (littleEndianBytes 16 randomizer ++ littleEndianBytes 16 publicSeed ++
-    littleEndianBytes 16 root ++ littleEndianBytes 32 message ++
+    littleEndianBytes 16 root ++ message.bytes.toList ++
     bigEndianBytes 4 (BitVec.ofNat 32 call.val))
 
 /-- `H_msg(R, PK.seed, PK.root, M)`, the key's. -/
-def messageDigest (publicKey : PublicKey) (randomizer : Randomizer) (message : Message) :
+def messageDigest (publicKey : PublicKeyFields) (randomizer : Randomizer) (message : Message) :
     m MessageDigest := do
   let outputs ← sequenceFin fun call =>
     messageDigestCall π randomizer publicKey.publicSeed publicKey.root message call
@@ -510,7 +605,7 @@ def messageDigest (publicKey : PublicKey) (randomizer : Randomizer) (message : M
 
 /-! #### Verification -/
 
-def layerPath (signature : Signature) (layer : Layer) (level : Nat) : Digest :=
+def layerPath (signature : SignatureFields) (layer : Layer) (level : Nat) : Digest :=
   if h : level < layerHeight layer then (signature.layers layer).authenticationPath ⟨level, h⟩
   else 0
 
@@ -518,7 +613,7 @@ def layerPath (signature : Signature) (layer : Layer) (level : Nat) : Digest :=
 `l = d - 1 - layersLeft`, whose one-time key `K_l(idx)` signs `message` (the FORS public key at the
 bottom, the root of the tree below above it), recover the one-time leaf and fold its path; the top
 layer's root is the result. -/
-def verifyLayers (publicSeed : PublicParameter) (index : Index) (signature : Signature) :
+def verifyLayers (publicSeed : PublicParameter) (index : Index) (signature : SignatureFields) :
     Nat → Digest → m (Option Digest)
   | 0, _ => pure none
   | layersLeft + 1, message => do
@@ -538,9 +633,10 @@ def verifyLayers (publicSeed : PublicParameter) (index : Index) (signature : Sig
       else
         pure none
 
-/-- `Ver(pk, m, σ)`: compute the digest, recover the FORS public key, walk the layers up (the
-one-time leaf, the path) and compare with `PK.root`. -/
-def verify (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool := do
+/-- `Ver` on the key's and the signature's fields: compute the digest, recover the FORS public key,
+walk the layers up (the one-time leaf, the path) and compare with `PK.root`. -/
+def verifyFields (publicKey : PublicKeyFields) (message : Message) (signature : SignatureFields) :
+    m Bool := do
   let digest ← messageDigest π publicKey signature.randomizer message
   let index := digestIndex digest
   let forsKey ← forsRecover π publicKey.publicSeed index (digestForsLeaves digest)
@@ -548,6 +644,10 @@ def verify (publicKey : PublicKey) (message : Message) (signature : Signature) :
   let some root ← verifyLayers π publicKey.publicSeed index signature layerCount forsKey
     | return false
   return decide (root = publicKey.root)
+
+/-- **`Ver(pk, m, σ)`**: `verifyFields` on the key's and the signature's fields. -/
+def verify (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool :=
+  verifyFields π publicKey.fields message signature.fields
 
 end Verification
 
@@ -567,15 +667,15 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- What `slh_keygen_internal` takes. -/
 structure ExpandedKey where
   /-- `SK.seed`, the secret key. -/
-  secretSeed : MasterSeed
+  secretSeed : SecretKey
   /-- `SK.prf`, 32 bytes. -/
   secretPrfKey : HashOutput
   /-- `PK.seed`. -/
   publicSeed : PublicParameter
 
 /-- `leanSPHINCS ‖ SK.seed ‖ domain`, 44 bytes. -/
-def keyDerivationInput (secretSeed : MasterSeed) (domain : UInt8) : HashInput :=
-  seedTag ++ littleEndianBytes 32 secretSeed ++ [domain]
+def keyDerivationInput (secretSeed : SecretKey) (domain : UInt8) : HashInput :=
+  seedTag ++ secretSeed.bytes.toList ++ [domain]
 
 /-- The key's expansion: `SK.prf = H(leanSPHINCS ‖ SK.seed ‖ 1)`, then
 `PK.seed = Trunc_16(H(leanSPHINCS ‖ SK.seed ‖ 0))`, in the deployed signer's order. -/
@@ -587,7 +687,7 @@ def expandKey (secretSeed : SecretKey) : m ExpandedKey := do
 /-- `PRF(PK.seed, SK.seed, ADRS) = Trunc_16(H(PK.seed ‖ ADRS ‖ SK.seed))` at a secret's
 address. -/
 def prf (key : ExpandedKey) (domain : KeygenDomain) : m Digest :=
-  addressedHash π key.publicSeed (keygenDomainFields domain) (littleEndianBytes 32 key.secretSeed)
+  addressedHash π key.publicSeed (keygenDomainFields domain) key.secretSeed.bytes.toList
 
 /-- `PRF_msg(SK.prf, opt_rand, M') = Trunc_16(H(SK.prf ‖ opt_rand ‖ M'))`, 93 bytes. -/
 def prfMessage (secretPrfKey : HashOutput) (optionalRandomness : Digest) (message : Message) :
@@ -690,17 +790,17 @@ def forsOpen (key : ExpandedKey) (index : Index) (leaves : ForsTreeIndex → For
 
 /-! #### Key generation and signing -/
 
-/-- `slh_keygen_internal`: the public key, `PK.seed` and the root of the top tree (tree `0` of the
-top layer, that of `K_{d-1}(0)`), with the top tree's levels, which signing reuses. -/
-def keygenInternal (key : ExpandedKey) : m (PublicKey × List (List Digest)) := do
+/-- `slh_keygen_internal`: the public key's fields, `PK.seed` and the root of the top tree (tree
+`0` of the top layer, that of `K_{d-1}(0)`), with the top tree's levels, which signing reuses. -/
+def keygenInternal (key : ExpandedKey) : m (PublicKeyFields × List (List Digest)) := do
   let top ← treeLevels π key topLayer 0
   return (⟨key.publicSeed, levelNode top (layerHeight topLayer) 0⟩, top)
 
-/-- `Gen`: the secret key is `SK.seed`, the public key that of its expansion. -/
-def keygenFromSeed (secretSeed : SecretKey) : m (PublicKey × SecretKey) := do
-  let key ← expandKey π secretSeed
+/-- **`Gen`**: the public key of `SK.seed`, the bytes of `keygenInternal`'s. -/
+def keygen (secretKey : SecretKey) : m PublicKey := do
+  let key ← expandKey π secretKey
   let (publicKey, _) ← keygenInternal π key
-  return (publicKey, secretSeed)
+  return publicKey.toPublicKey
 
 /-- Layer `l`'s one-time signature of `message` with `K_l(idx)` (`Wots.sign`), then the key's
 tree's levels, built here below the top layer and `top` (key generation's) at it: the layer's
@@ -726,7 +826,7 @@ key generation's top tree and public key, the randomizer `R = PRF_msg(SK.prf, PK
 digest's index and leaves, the FORS instance built once (its key and its opening), then the layers
 from the bottom up, each signing what the layer below gives: the FORS public key at the bottom,
 the root of the tree below above it. -/
-def signWithExpandedKey (key : ExpandedKey) (message : Message) : m (Option Signature) := do
+def signWithExpandedKey (key : ExpandedKey) (message : Message) : m (Option SignatureFields) := do
   let (publicKey, top) ← keygenInternal π key
   let randomizer ← prfMessage π key.secretPrfKey key.publicSeed message
   let digest ← messageDigest π publicKey randomizer message
@@ -737,10 +837,15 @@ def signWithExpandedKey (key : ExpandedKey) (message : Message) : m (Option Sign
   let some (topSignature, _) ← signLayer π key top index 2 middleRoot | return none
   return some ⟨randomizer, forsOpening, layerSignatures bottom middle topSignature⟩
 
-/-- `Sign`: the key's expansion (`expandKey`), then `slh_sign_internal` (`signWithExpandedKey`). -/
-def sign (secretKey : SecretKey) (message : Message) : m (Option Signature) := do
+/-- `Sign` on the signature's fields: the key's expansion (`expandKey`), then `slh_sign_internal`
+(`signWithExpandedKey`). -/
+def signFields (secretKey : SecretKey) (message : Message) : m (Option SignatureFields) := do
   let key ← expandKey π secretKey
   signWithExpandedKey π key message
+
+/-- **`Sign`**: the signature is the bytes of its fields. -/
+def sign (secretKey : SecretKey) (message : Message) : m (Option Signature) :=
+  Option.map SignatureFields.toSignature <$> signFields π secretKey message
 
 end KeyGenerationAndSigning
 
@@ -757,14 +862,15 @@ namespace RandomPermutationModel
 
 open Common Common.SufCma
 
-/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): the seed `SK.seed`, key
-generation, the deterministic signer, the verifier, and the winning condition: a forgery the signer
-did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on the
-signing requests. -/
+/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key,
+its public key, the deterministic signer, the verifier, and the winning condition: a forgery the
+signer did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on
+the signing requests. -/
 noncomputable def sufCmaScheme :
-    Scheme MasterSeed PublicKey SecretKey Message (Option Signature) Forgery where
-  sampleSeed := sampleMasterSeed
-  generateKeys := KeyGenerationAndSigning.keygenFromSeed queryPermutation
+    Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
+  sampleSeed := sampleSecretKey
+  generateKeys secretKey :=
+    (·, secretKey) <$> KeyGenerationAndSigning.keygen queryPermutation secretKey
   sign sk message := KeyGenerationAndSigning.sign queryPermutation sk message
   verify pk forgery := Verification.verify queryPermutation pk forgery.message forgery.signature
   winningCondition log forgery :=
@@ -785,8 +891,10 @@ def securitySlack : Nat := 2 ^ 19
 calls of `π` and `π⁻¹` and at most `N = 1,182,000,000` signing requests forges with probability at
 most `(q + 2^19) · 2^-127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its WOTS+C
 counter search included, key generation and the forgery's verification are not charged to `q`.
-Proved by `Sphincs.leanSphincsStronglyUnforgeable`. A key past its signature limit, which the signer
-does not count, is not covered: keeping within it is the key holder's duty. -/
+Keys, messages and signatures are bytes, the secret key uniform: a forgery may be any
+`signatureByteCount = 7740` bytes the signer did not return for its message. Proved by
+`Sphincs.leanSphincsStronglyUnforgeable`. A key past its signature limit, which the signer does not
+count, is not covered: keeping within it is the key holder's duty. -/
 abbrev LeanSphincsStronglyUnforgeable : Prop :=
   StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit securitySlack 127
 

@@ -32,7 +32,7 @@ def xmssStartCells (T : CellTabs) (ks : List ℕ) : List ℕ :=
 
 /-- **leanXMSS's signature, off `main_loop2`'s frame `fo`** (`xmssSigOfN`). -/
 def xmssSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    LeanXmss.Signature :=
+    LeanXmss.SignatureFields :=
   let kw := logGTList d 256 (fwList d L fo (siteList T.xmssWins 4))
   let rhos := (fwList d L fo (siteList T.xmssRhos 1)).toArray
   let ks := logGTList d 256 (fwList d L fo (siteList T.xmssDigits 16))
@@ -63,7 +63,7 @@ theorem xmssSigR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : Li
   have hk256 : ∀ x : E, logGTWith gLanes x 256 < 256 := fun x ↦ logGTWith_lt _ x (by norm_num)
   unfold xmssSigR xmssSigOfN xmssSigOfA
   simp only [logGTList_eq, hg, hkw]
-  rw [LeanXmss.Signature.mk.injEq]
+  rw [LeanXmss.SignatureFields.mk.injEq]
   refine ⟨rfl, ?_, funext fun i ↦ ?_, funext fun l ↦ ?_⟩
   · rw [xmssRhos_list, fwList_map, getD_toArray_map_range _ _ (by norm_num), hσ]
   · have hi : i.val < 64 := i.isLt

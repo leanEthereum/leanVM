@@ -8,6 +8,7 @@ public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
 public import XmssSecurity.Proof.Bridge.Naturality
 public import LeanXmss.Statement
+public import Common.UniformBytes
 
 -- XmssSecurity/Proof/Deterministic/TableSigner.lean
 section
@@ -233,7 +234,7 @@ structure Derivations where
   ots : OtsPos → HashOutput
   rnd : RandomizerOutputs
 
-def paramInput (seed : MasterSeed) : HashInput :=
+def paramInput (seed : SchemeSeed) : HashInput :=
   LeanXmss.thInput 0 (LeanXmss.keygenDomainFields .parameter)
     (LeanXmss.KeyGenerationAndSigning.parameterPayload seed)
 
@@ -241,30 +242,31 @@ def paramInput (seed : MasterSeed) : HashInput :=
 def paramSuffix : HashInput :=
   bytesLE 4 (BitVec.ofNat 32 0) ++ bytesLE 4 (BitVec.ofNat 32 (LeanXmss.lifetime - 1))
 
-def otsInput (parameter : PublicParameter) (seed : MasterSeed) (pos : OtsPos) : HashInput :=
+def otsInput (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) : HashInput :=
   LeanXmss.keygenHashInput parameter (.oneTimeChainPair pos.1 pos.2) seed
 
-def rndInput (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) : HashInput :=
+def rndInput (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
+    HashInput :=
   LeanXmss.randomizerHashInput parameter request.leafIndex seed request.message
 
 /-! ## Input layout -/
 
-theorem paramInput_eq (seed : MasterSeed) :
+theorem paramInput_eq (seed : SchemeSeed) :
     paramInput seed =
       bytesLE 16 0 ++ fieldBytes (tweakFields 5 0 0 0) ++ (bytesLE 32 seed ++ paramSuffix) := by
   simp only [paramInput, LeanXmss.thInput, LeanXmss.KeyGenerationAndSigning.parameterPayload, paramSuffix,
     List.append_assoc]
   rfl
 
-theorem otsInput_eq (parameter : PublicParameter) (seed : MasterSeed) (pos : OtsPos) :
+theorem otsInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
     otsInput parameter seed pos =
       bytesLE 16 parameter ++ fieldBytes (tweakFields 0 0 pos.2.val pos.1.val) ++ bytesLE 32 seed :=
   rfl
 
-theorem rndInput_eq (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) :
+theorem rndInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
     rndInput parameter seed request =
       bytesLE 16 parameter ++ fieldBytes (tweakFields 7 0 0 request.leafIndex.val) ++
-        (bytesLE 32 seed ++ bytesLE 32 request.message) := by
+        (bytesLE 32 seed ++ request.message.bytes.toList) := by
   simp only [rndInput, LeanXmss.randomizerHashInput, List.append_assoc]
   rfl
 
@@ -321,18 +323,19 @@ theorem not_tweakable_of_tag {input : HashInput} {parameter : PublicParameter} {
   have := tweakable_tag h hinput
   rcases htag with htag | htag | htag <;> rw [htag] at this <;> revert this <;> decide
 
-theorem paramInput_not_tweakable (seed : MasterSeed) : ¬Tweakable (paramInput seed) :=
+theorem paramInput_not_tweakable (seed : SchemeSeed) : ¬Tweakable (paramInput seed) :=
   not_tweakable_of_tag (paramInput_eq seed) (by decide)
 
-theorem otsInput_not_tweakable (parameter : PublicParameter) (seed : MasterSeed) (pos : OtsPos) :
+theorem otsInput_not_tweakable (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
     ¬Tweakable (otsInput parameter seed pos) :=
   not_tweakable_of_tag (otsInput_eq parameter seed pos) (Or.inl rfl)
 
-theorem rndInput_not_tweakable (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) :
+theorem rndInput_not_tweakable (parameter : PublicParameter) (seed : SchemeSeed)
+    (request : SignRequest) :
     ¬Tweakable (rndInput parameter seed request) :=
   not_tweakable_of_tag (rndInput_eq parameter seed request) (Or.inr (Or.inr rfl))
 
-theorem otsInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
+theorem otsInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
     Function.Injective (otsInput parameter seed) := by
   intro left right h
   rw [otsInput_eq, otsInput_eq] at h
@@ -341,26 +344,26 @@ theorem otsInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
   have hlo := lo_of_fields hf (leaf_lt left.1) (leaf_lt right.1)
   exact Prod.ext (Fin.ext hlo) (Fin.ext hhi)
 
-theorem rndInput_injective (parameter : PublicParameter) (seed : MasterSeed) :
+theorem rndInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
     Function.Injective (rndInput parameter seed) := by
   intro left right h
   rw [rndInput_eq, rndInput_eq] at h
   obtain ⟨-, hf, hpayload⟩ := prefix_inj h
   have hlo := lo_of_fields hf (leaf_lt left.leafIndex) (leaf_lt right.leafIndex)
-  have hm := bytesLE_injective 32 (List.append_inj hpayload (by simp)).2
+  have hm := Concrete.messageBytes_injective (List.append_inj hpayload (by simp)).2
   cases left
   cases right
   simp only [SignRequest.mk.injEq]
   exact ⟨Fin.ext hlo, hm⟩
 
-theorem otsInput_ne_param (parameter : PublicParameter) (seed seed' : MasterSeed) (pos : OtsPos) :
+theorem otsInput_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed) (pos : OtsPos) :
     otsInput parameter seed pos ≠ paramInput seed' := by
   intro h
   rw [otsInput_eq, paramInput_eq] at h
   have h' : BitVec.ofNat 5 0 = BitVec.ofNat 5 5 := congrArg TweakFields.tag (prefix_inj h).2.1
   exact absurd h' (by decide)
 
-theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : MasterSeed)
+theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : SchemeSeed)
     (request : SignRequest) (fields : TweakFields) (payload : HashInput)
     (hfields : fields.tag = 0 ∨ fields.tag = 5) :
     rndInput parameter seed request ≠ bytesLE 16 parameter' ++ fieldBytes fields ++ payload := by
@@ -371,26 +374,27 @@ theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : Mast
 
 /-! ## Seed hits -/
 
-theorem seedHit_of_prefix {parameter : PublicParameter} {fields : TweakFields} {seed : MasterSeed}
+theorem seedHit_of_prefix {parameter : PublicParameter} {fields : TweakFields} {seed : SchemeSeed}
     {rest : HashInput} :
     DerivationSeedHit (bytesLE 16 parameter ++ fieldBytes fields ++ (bytesLE 32 seed ++ rest)) seed := by
   simp [DerivationSeedHit, List.drop_append, List.take_append]
 
-theorem seedHit_of_prefix' {parameter : PublicParameter} {fields : TweakFields} {seed : MasterSeed} :
+theorem seedHit_of_prefix' {parameter : PublicParameter} {fields : TweakFields}
+    {seed : SchemeSeed} :
     DerivationSeedHit (bytesLE 16 parameter ++ fieldBytes fields ++ bytesLE 32 seed) seed := by
   have := seedHit_of_prefix (parameter := parameter) (fields := fields) (seed := seed) (rest := [])
   rwa [List.append_nil] at this
 
-theorem paramInput_seedHit (seed : MasterSeed) : DerivationSeedHit (paramInput seed) seed := by
+theorem paramInput_seedHit (seed : SchemeSeed) : DerivationSeedHit (paramInput seed) seed := by
   rw [paramInput_eq]
   exact seedHit_of_prefix
 
-theorem otsInput_seedHit (parameter : PublicParameter) (seed : MasterSeed) (pos : OtsPos) :
+theorem otsInput_seedHit (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
     DerivationSeedHit (otsInput parameter seed pos) seed := by
   rw [otsInput_eq]
   exact seedHit_of_prefix'
 
-theorem rndInput_seedHit (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest) :
+theorem rndInput_seedHit (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
     DerivationSeedHit (rndInput parameter seed request) seed := by
   rw [rndInput_eq]
   exact seedHit_of_prefix
@@ -595,9 +599,10 @@ section
 /-!
 # Guessing a uniform seed
 
-`GuessBound hit` says each input names a uniform master seed with probability at most `2^-256`, as
-`SeedHit` does (`guessBound_seedHit`). A list of inputs fixed independently of the seed then names
-it with probability at most its length over `2^256` (`probEvent_seedHitLog_le`).
+`GuessBound sample hit` says each input names a seed drawn by `sample` with probability at most
+`2^-256`, as `SeedHit` does of a uniform scheme seed (`guessBound_seedHit`). A list of inputs fixed
+independently of the seed then names it with probability at most its length over `2^256`
+(`probEvent_seedHitLog_le`).
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -607,23 +612,26 @@ namespace XmssSecurity
 abbrev SeedHit := DerivationSeedHit
 
 theorem probEvent_seedHit_le (input : HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
+    Pr{let x ← sampleSchemeSeed}[(SeedHit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
   probEvent_derivationSeedHit_le input
 
-/-- `hit input seed`, an input naming a seed, holds for at most one uniform seed in `2^256`. -/
-def GuessBound (hit : HashInput → MasterSeed → Prop) : Prop :=
-  ∀ input, Pr{let x ← sampleMasterSeed}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
+/-- `hit input seed`, an input naming a seed, holds of a seed drawn by `sample` with probability at
+most `2^-256`. -/
+def GuessBound {Seed : Type} (sample : ProbComp Seed) (hit : HashInput → Seed → Prop) : Prop :=
+  ∀ input, Pr{let x ← sample}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
 
-theorem guessBound_seedHit : GuessBound SeedHit := probEvent_seedHit_le
+theorem guessBound_seedHit : GuessBound sampleSchemeSeed SeedHit := probEvent_seedHit_le
 
-def SeedHitLog (hit : HashInput → MasterSeed → Prop) (inputs : List HashInput) (seed : MasterSeed) :
-    Prop :=
+def SeedHitLog {Seed : Type} (hit : HashInput → Seed → Prop) (inputs : List HashInput)
+    (seed : Seed) : Prop :=
   ∃ input ∈ inputs, hit input seed
 
+variable {Seed : Type} {sample : ProbComp Seed}
+
 /-- A list chosen independently of the seed contributes at most one 256-bit guess per input. -/
-theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
+theorem probEvent_seedHitLog_le {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
     (inputs : List HashInput) :
-    Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
+    Pr{let x ← sample}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   induction inputs with
   | nil =>
       have hempty : SeedHitLog hit [] = fun _ => False := by
@@ -637,7 +645,7 @@ theorem probEvent_seedHitLog_le {hit : HashInput → MasterSeed → Prop} (hhit 
         simp [SeedHitLog]
       rw [hevent]
       calc
-        _ ≤ Pr{let x ← sampleMasterSeed}[(hit input) x] + Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] :=
+        _ ≤ Pr{let x ← sample}[(hit input) x] + Pr{let x ← sample}[(SeedHitLog hit inputs) x] :=
           prEvent_or_le _ _ _
         _ ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) + inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
           add_le_add (hhit input) ih
@@ -959,24 +967,26 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Seeded
 
+variable {Seed : Type} {sample : ProbComp Seed}
+
 open scoped Classical in
-theorem probOutput_stopBefore_seed_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
+theorem probOutput_stopBefore_seed_le {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
     {α : Type} (computation : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) (q : Nat) (hbound : HashQueryBound computation cache q) :
-    Pr{let x ← (sampleMasterSeed >>= fun seed =>
+    Pr{let x ← (sample >>= fun seed =>
       (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache)}[x = none] ≤
         q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   classical
   let trace := (simulateQ romImpl (traceHashes computation)).run' cache
   calc
-    _ = Pr{let x ← (sampleMasterSeed >>= fun seed =>
+    _ = Pr{let x ← (sample >>= fun seed =>
         (fun result => decide (SeedHitLog hit result.2 seed)) <$> trace)}[x = true] := by
       simp only [OracleComp.prEvent_bind_eq_tsum, probOutput_stopBefore_none, prEvent_map,
         decide_eq_true_eq]
       rfl
     _ = Pr{let x ← (trace >>= fun result =>
-        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> sampleMasterSeed)}[x = true] := by
-      have hswap := OracleComp.EvalDistEq.bind_bind_swap sampleMasterSeed trace
+        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> sample)}[x = true] := by
+      have hswap := OracleComp.EvalDistEq.bind_bind_swap sample trace
         (fun seed result => (pure (decide (SeedHitLog hit result.2 seed)) : ProbComp Bool))
       simp only [bind_pure_comp] at hswap
       exact hswap.prEvent_eq (· = true)
@@ -990,19 +1000,20 @@ theorem probOutput_stopBefore_seed_le {hit : HashInput → MasterSeed → Prop} 
           (by exact_mod_cast traceHashes_length_le computation cache q hbound result hresult) le_rfl)
 
 open scoped Classical in
-theorem probEvent_random_cache_change_le {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
-    {α : Type} (computation : OracleComp OracleWorld α)
-    (initial : MasterSeed → QueryCache HashSpec) (cache : QueryCache HashSpec)
+theorem probEvent_random_cache_change_le {hit : HashInput → Seed → Prop}
+    (hhit : GuessBound sample hit) {α : Type} (computation : OracleComp OracleWorld α)
+    (initial : Seed → QueryCache HashSpec) (cache : QueryCache HashSpec)
     (hagree : ∀ seed, AgreeOutside (fun input => hit input seed) (initial seed) cache)
     (q : Nat) (hbound : HashQueryBound computation cache q) (event : α → Prop) :
-    Pr{let x ← sampleMasterSeed >>= fun seed => (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
+    Pr{let x ← sample >>= fun seed =>
+      (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
       Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] + q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
   classical
   let stopped := fun seed =>
     (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache
   calc
-    _ ≤ Pr{let x ← sampleMasterSeed >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
-        Pr{let x ← sampleMasterSeed >>= stopped}[x = none] := by
+    _ ≤ Pr{let x ← sample >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
+        Pr{let x ← sample >>= stopped}[x = none] := by
       simp only [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum, ← tsum_add]
       exact tsum_le_tsum fun seed =>
         (mul_le_mul' le_rfl (probEvent_cache_change_le (fun input => hit input seed)
@@ -1035,13 +1046,15 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Seeded
 
-theorem exists_seed_not_hit {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
+variable {Seed : Type} {sample : ProbComp Seed}
+
+theorem exists_seed_not_hit {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
     (inputs : List HashInput) (hsize : inputs.length < 2 ^ 256) :
     ∃ seed, ¬SeedHitLog hit inputs seed := by
   classical
   by_contra h
   have hall : ∀ seed, SeedHitLog hit inputs seed := by simpa using h
-  have hone : Pr{let x ← sampleMasterSeed}[(SeedHitLog hit inputs) x] = 1 :=
+  have hone : Pr{let x ← sample}[(SeedHitLog hit inputs) x] = 1 :=
     OracleComp.prEvent_eq_one_of_forall_mem_support _ _ fun seed _ => hall seed
   have hlt : (inputs.length : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) < 1 :=
     ENNReal.div_lt_of_lt_mul (by rw [one_mul]; exact_mod_cast hsize)
@@ -1139,9 +1152,9 @@ theorem romImpl_support_transfer (bad : HashInput → Prop) (left right : QueryC
           exact ⟨by rw [QueryImpl.withCaching_run_some _ hl]; simp, h⟩
 
 /-- A budget valid for every unguessed seed also bounds the ordinary consistent oracle. -/
-theorem hashQueryBound_of_seed_caches {hit : HashInput → MasterSeed → Prop} (hhit : GuessBound hit)
-    {α : Type} (computation : OracleComp OracleWorld α)
-    (q : Nat) (inputs : List HashInput) (caches : MasterSeed → QueryCache HashSpec)
+theorem hashQueryBound_of_seed_caches {hit : HashInput → Seed → Prop}
+    (hhit : GuessBound sample hit) {α : Type} (computation : OracleComp OracleWorld α)
+    (q : Nat) (inputs : List HashInput) (caches : Seed → QueryCache HashSpec)
     (cache : QueryCache HashSpec) (hsize : inputs.length + q < 2 ^ 256)
     (hagree : ∀ seed, ¬SeedHitLog hit inputs seed →
       AgreeOutside (fun input => hit input seed) (caches seed) cache)
@@ -1165,12 +1178,12 @@ theorem hashQueryBound_of_seed_caches {hit : HashInput → MasterSeed → Prop} 
       rcases result with ⟨answer, nextCache⟩
       dsimp at hcache
       subst nextCache
-      have havoid (seed : MasterSeed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :
+      have havoid (seed : Seed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :
           ¬hashBad (fun input => hit input seed) input ∧ ¬SeedHitLog hit inputs seed := by
         change ¬TraceHits (fun input => hit input seed) (prependHash input inputs) at hseed
         rw [traceHits_prepend] at hseed
         exact not_or.mp hseed
-      have htransfer (seed : MasterSeed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :=
+      have htransfer (seed : Seed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :=
         romImpl_support_transfer (fun input => hit input seed) (caches seed) cache
           (hagree seed (havoid seed hseed).2) input (havoid seed hseed).1 answer hresult
       apply ih answer
@@ -1944,66 +1957,68 @@ noncomputable def sampleOts : ProbComp (OtsPos → HashOutput) :=
 /-- The parameter a derivation table fixes. -/
 def Derivations.parameter (d : Derivations) : PublicParameter := truncateHash d.param
 
-def paramCache (seed : MasterSeed) (param : HashOutput) : QueryCache HashSpec :=
+def paramCache (seed : SchemeSeed) (param : HashOutput) : QueryCache HashSpec :=
   (∅ : QueryCache HashSpec).cacheQuery (paramInput seed) param
 
-noncomputable def otsCache (seed : MasterSeed) (d : Derivations) : QueryCache HashSpec :=
+noncomputable def otsCache (seed : SchemeSeed) (d : Derivations) : QueryCache HashSpec :=
   cacheTable (paramCache seed d.param) (otsInput d.parameter seed) d.ots
 
 /-- Every derivation of `seed`, answered by `d`. -/
-noncomputable def progCache (seed : MasterSeed) (d : Derivations) : QueryCache HashSpec :=
+noncomputable def progCache (seed : SchemeSeed) (d : Derivations) : QueryCache HashSpec :=
   cacheTable (otsCache seed d) (rndInput d.parameter seed) d.rnd
 
 /-! ## Entries -/
 
-theorem paramCache_of_ne {seed : MasterSeed} {param : HashOutput} {x : HashInput}
+theorem paramCache_of_ne {seed : SchemeSeed} {param : HashOutput} {x : HashInput}
     (hx : x ≠ paramInput seed) : paramCache seed param x = none := by
   rw [paramCache, QueryCache.cacheQuery_of_ne _ _ hx]
   rfl
 
-theorem otsCache_of_not {seed : MasterSeed} {d : Derivations} {x : HashInput}
+theorem otsCache_of_not {seed : SchemeSeed} {d : Derivations} {x : HashInput}
     (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ otsInput d.parameter seed pos) :
     otsCache seed d x = none := by
   rw [otsCache, cacheTable_apply_of_not_mem _ _ _ _ hb, paramCache_of_ne hp]
 
-theorem progCache_of_not {seed : MasterSeed} {d : Derivations} {x : HashInput}
+theorem progCache_of_not {seed : SchemeSeed} {d : Derivations} {x : HashInput}
     (hp : x ≠ paramInput seed) (hb : ∀ pos, x ≠ otsInput d.parameter seed pos)
     (hr : ∀ request, x ≠ rndInput d.parameter seed request) : progCache seed d x = none := by
   rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ hr, otsCache_of_not hp hb]
 
-theorem rnd_ne_ots (parameter : PublicParameter) (seed : MasterSeed) (request : SignRequest)
+theorem rnd_ne_ots (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest)
     (pos' : OtsPos) : rndInput parameter seed request ≠ otsInput parameter seed pos' := by
   rw [otsInput_eq]
   exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inl rfl)
 
-theorem rnd_ne_param (parameter : PublicParameter) (seed seed' : MasterSeed) (request : SignRequest) :
+theorem rnd_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed)
+    (request : SignRequest) :
     rndInput parameter seed request ≠ paramInput seed' := by
   rw [paramInput_eq]
   exact rndInput_ne_keygen _ _ _ _ _ _ (Or.inr rfl)
 
-theorem progCache_param (seed : MasterSeed) (d : Derivations) :
+theorem progCache_param (seed : SchemeSeed) (d : Derivations) :
     progCache seed d (paramInput seed) = some d.param := by
   rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => rnd_ne_param d.parameter seed seed pos h.symm,
     otsCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos h => otsInput_ne_param d.parameter seed seed pos h.symm,
     paramCache, QueryCache.cacheQuery_self]
 
-theorem progCache_ots (seed : MasterSeed) (d : Derivations) (pos : OtsPos) :
+theorem progCache_ots (seed : SchemeSeed) (d : Derivations) (pos : OtsPos) :
     progCache seed d (otsInput d.parameter seed pos) = some (d.ots pos) := by
   rw [progCache, cacheTable_apply_of_not_mem _ _ _ _ fun pos' h => rnd_ne_ots d.parameter seed pos' pos h.symm,
     otsCache, cacheTable_apply _ _ (otsInput_injective _ _)]
 
-theorem progCache_rnd (seed : MasterSeed) (d : Derivations) (request : SignRequest) :
+theorem progCache_rnd (seed : SchemeSeed) (d : Derivations) (request : SignRequest) :
     progCache seed d (rndInput d.parameter seed request) = some (d.rnd request) := by
   rw [progCache, cacheTable_apply _ _ (rndInput_injective _ _)]
 
-theorem progCache_tweakable {seed : MasterSeed} {d : Derivations} {x : HashInput} (hx : Tweakable x) :
+theorem progCache_tweakable {seed : SchemeSeed} {d : Derivations} {x : HashInput}
+    (hx : Tweakable x) :
     progCache seed d x = none :=
   progCache_of_not (fun h => paramInput_not_tweakable seed (h ▸ hx))
     (fun pos h => otsInput_not_tweakable _ seed pos (h ▸ hx))
     (fun request h => rndInput_not_tweakable _ seed request (h ▸ hx))
 
 /-- Every programmed entry names the seed. -/
-theorem seedHit_of_progCache {seed : MasterSeed} {d : Derivations} {x : HashInput}
+theorem seedHit_of_progCache {seed : SchemeSeed} {d : Derivations} {x : HashInput}
     (hx : progCache seed d x ≠ none) : DerivationSeedHit x seed := by
   by_contra hhit
   apply hx
@@ -2011,7 +2026,8 @@ theorem seedHit_of_progCache {seed : MasterSeed} {d : Derivations} {x : HashInpu
     (fun pos h => hhit (h ▸ otsInput_seedHit _ seed pos))
     (fun request h => hhit (h ▸ rndInput_seedHit _ seed request))
 
-theorem agreeOutside_overlay_progCache (seed : MasterSeed) (d : Derivations) (cache : QueryCache HashSpec) :
+theorem agreeOutside_overlay_progCache (seed : SchemeSeed) (d : Derivations)
+    (cache : QueryCache HashSpec) :
     AgreeOutside (fun input => SeedHit input seed) (overlay (progCache seed d) cache) cache := by
   intro x hx
   by_cases h : progCache seed d x = none
@@ -2021,7 +2037,7 @@ theorem agreeOutside_overlay_progCache (seed : MasterSeed) (d : Derivations) (ca
 /-! ## Presampling -/
 
 /-- Query every derivation of `seed`. -/
-noncomputable def programDerivations (seed : MasterSeed) : OracleComp HashSpec Derivations := do
+noncomputable def programDerivations (seed : SchemeSeed) : OracleComp HashSpec Derivations := do
   let param ← Concrete.oracleHash (paramInput seed)
   let ots ← queryTable (otsInput (truncateHash param) seed)
   let rnd ← queryTable (rndInput (truncateHash param) seed)
@@ -2044,7 +2060,7 @@ theorem evalDist_run_bind_of {α β σ : Type} {c : OracleComp HashSpec α} {cac
   exact (h.bind_left _).trans (.of_eq (bind_map_left _ _ _))
 
 /-- Answering the derivations one by one is drawing the table at once. -/
-theorem evalDist_programDerivations (seed : MasterSeed) :
+theorem evalDist_programDerivations (seed : SchemeSeed) :
     ((simulateQ randomOracle (programDerivations seed)).run ∅) =ᵈ
       (do
         let param ← $ᵗ HashOutput
@@ -2074,7 +2090,7 @@ theorem evalDist_programDerivations (seed : MasterSeed) :
   dsimp only
   exact EvalDistEq.rfl
 where
-  evalQ_fresh_ots (seed : MasterSeed) (param : HashOutput) :
+  evalQ_fresh_ots (seed : SchemeSeed) (param : HashOutput) :
       ((simulateQ randomOracle (queryTable (otsInput (truncateHash param) seed))).run
         (paramCache seed param)) =ᵈ
       ((fun ots => (ots, cacheTable (paramCache seed param)
@@ -2082,7 +2098,7 @@ where
     letI := otsSampleable
     evalDist_queryTable_fresh _ (otsInput_injective _ _) _
       fun pos => paramCache_of_ne (otsInput_ne_param (truncateHash param) seed seed pos)
-  evalQ_fresh_rnd (seed : MasterSeed) (param : HashOutput) (ots : OtsPos → HashOutput) :
+  evalQ_fresh_rnd (seed : SchemeSeed) (param : HashOutput) (ots : OtsPos → HashOutput) :
       ((simulateQ randomOracle (queryTable (rndInput (truncateHash param) seed))).run
         (cacheTable (paramCache seed param) (otsInput (truncateHash param) seed) ots)) =ᵈ
       ((fun rnd => (rnd, cacheTable (cacheTable (paramCache seed param)
@@ -2093,7 +2109,7 @@ where
       rw [cacheTable_apply_of_not_mem _ _ _ _ fun pos' => rnd_ne_ots (truncateHash param) seed request pos',
         paramCache_of_ne (rnd_ne_param (truncateHash param) seed seed request)]
 
-theorem evalDist_programDerivations_draw (seed : MasterSeed) {α : Type}
+theorem evalDist_programDerivations_draw (seed : SchemeSeed) {α : Type}
     (k : Derivations × QueryCache HashSpec → ProbComp α) :
     ((simulateQ randomOracle (programDerivations seed)).run ∅ >>= k) =ᵈ
       (drawDerivations >>= fun d => k (d, progCache seed d)) := by
@@ -2202,7 +2218,7 @@ theorem honestRun_tweakable (d : Derivations) : OnlyQueries Tweakable (honestRun
 
 /-- `cache` is the cache after the logged run of `honestRun d` with result `result` from the
 programmed cache of `seed`. -/
-structure Prepared (seed : MasterSeed) (d : Derivations)
+structure Prepared (seed : SchemeSeed) (d : Derivations)
     (result : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec) : Prop where
   resolves : Resolves cache (honestRun d) result.1
@@ -2217,7 +2233,7 @@ private theorem resolves_and_le_of_run {α : Type} (computation : OracleComp Has
     Resolves result.2 computation result.1 ∧ before ≤ result.2 :=
   ⟨resolves_of_run computation before result h, cache_le_of_run computation before result h⟩
 
-theorem prepared_of_mem (seed : MasterSeed) (d : Derivations)
+theorem prepared_of_mem (seed : SchemeSeed) (d : Derivations)
     (result : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec)
     (hmem : (result, cache) ∈ support
@@ -2242,7 +2258,7 @@ theorem prepared_of_mem (seed : MasterSeed) (d : Derivations)
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
+variable {seed : SchemeSeed} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
@@ -2327,7 +2343,7 @@ theorem merkleNodeOfNat_child (j : Nat) :
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
+variable {seed : SchemeSeed} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
@@ -3206,16 +3222,18 @@ def keygenQueries : Nat := 2 + 2 ^ 32 * (32 + 192 + 1) + 2 ^ 32 - 1
 theorem keygenQueries_eq : keygenQueries = 2 ^ 32 * 226 + 1 := by decide
 
 /-- The real key generation from the scheme's seed `S`, after the seed hash. -/
-def realKeygen (seed : MasterSeed) : OracleComp HashSpec (HashSig.PublicKey × LeanXmss.SchemeSeedKey) :=
+def realKeygen (seed : SchemeSeed) :
+    OracleComp HashSpec (LeanXmss.PublicKeyFields × LeanXmss.SchemeSeedKey) :=
   (do
     let parameter ← LeanXmss.Verification.thWithHash 0 (LeanXmss.keygenDomainFields .parameter)
       (LeanXmss.KeyGenerationAndSigning.parameterPayload seed)
     let root ← LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed LeanXmss.logLifetime 0
     return (⟨root, parameter⟩, ⟨seed, parameter⟩) : OracleComp LeanXmss.HashSpec _)
 
-theorem keygenFromSeed_eq (keySeed : MasterSeed) :
-    LeanXmss.KeyGenerationAndSigning.keygenFromSeedWithHash keySeed =
-      (LeanXmss.schemeSeed keySeed : OracleComp LeanXmss.HashSpec MasterSeed) >>= realKeygen := rfl
+theorem keygen_eq (secretKey : LeanXmss.SecretKey) :
+    LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey =
+      (LeanXmss.Verification.schemeSeedWithHash secretKey :
+        OracleComp LeanXmss.HashSpec SchemeSeed) >>= realKeygen := rfl
 
 /-! ## Counts -/
 
@@ -3251,7 +3269,7 @@ theorem queryCount_realChainWalk (parameter : PublicParameter)
       exact queryCount_realHash _ _ _
 
 theorem queryCount_otsSecrets (parameter : PublicParameter)
-    (key : LeanXmss.LeafIndex) (seed : MasterSeed) :
+    (key : LeanXmss.LeafIndex) (seed : SchemeSeed) :
     QueryCount (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash parameter key seed :
       OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) 32 := by
   unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
@@ -3267,7 +3285,7 @@ theorem queryCount_otsSecrets (parameter : PublicParameter)
 /-- The hash calls of a real node at `level`, its subtree's one-time keys included. -/
 def nodeQueries (level : Nat) : Nat := 2 ^ level * (32 + 192 + 1) + 2 ^ level - 1
 
-theorem queryCount_realTreeNode (parameter : PublicParameter) (seed : MasterSeed)
+theorem queryCount_realTreeNode (parameter : PublicParameter) (seed : SchemeSeed)
     (level node : Nat) :
     QueryCount (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash parameter seed level node :
       OracleComp LeanXmss.HashSpec HashSig.Digest) (nodeQueries level) := by
@@ -3291,7 +3309,7 @@ theorem queryCount_realTreeNode (parameter : PublicParameter) (seed : MasterSeed
       rw [hcount]
       exact (ih (2 * node)).bind fun _ => (ih (2 * node + 1)).bind fun _ => queryCount_realHash _ _ _
 
-theorem queryCount_realKeygen (seed : MasterSeed) :
+theorem queryCount_realKeygen (seed : SchemeSeed) :
     QueryCount (realKeygen seed) (keygenQueries - 1) := by
   unfold realKeygen LeanXmss.Verification.thWithHash
   rw [bind_assoc, show keygenQueries - 1 = 1 + (0 + (nodeQueries LeanXmss.logLifetime + 0)) by decide]
@@ -3300,7 +3318,7 @@ theorem queryCount_realKeygen (seed : MasterSeed) :
 
 /-! ## Erasing the derivations -/
 
-theorem otsSecrets_resolves (seed : MasterSeed) (d : Derivations) (index : LeafIndex) :
+theorem otsSecrets_resolves (seed : SchemeSeed) (d : Derivations) (index : LeafIndex) :
     Resolves (progCache seed d) (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash d.parameter index seed :
       OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) (d.secret index) := by
   unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
@@ -3317,7 +3335,7 @@ theorem leafKey_eq (j : Nat) :
   rfl
 
 /-- A real node is the model's with its derivations erased. -/
-theorem erases_treeNode (seed : MasterSeed) (d : Derivations) (level : Nat) (hlevel : level ≤ 32)
+theorem erases_treeNode (seed : SchemeSeed) (d : Derivations) (level : Nat) (hlevel : level ≤ 32)
     (j : Nat) (hj : j < 2 ^ (32 - level)) :
     Erases (progCache seed d) (LeanXmss.KeyGenerationAndSigning.treeNodeWithHash d.parameter seed level j :
         OracleComp LeanXmss.HashSpec HashSig.Digest)
@@ -3363,7 +3381,7 @@ theorem erases_treeNode (seed : MasterSeed) (d : Derivations) (level : Nat) (hle
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
+variable {seed : SchemeSeed} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
@@ -3377,7 +3395,8 @@ theorem realNode (h : Prepared seed d result cache) (level : Nat) (hlevel : leve
 /-- The real key generation from `S` resolves to the model's public key. -/
 theorem realKeygen (h : Prepared seed d result cache) :
     Resolves cache (Bridge.realKeygen seed)
-      ((⟨result.1, d.parameter⟩ : HashSig.PublicKey), (⟨seed, d.parameter⟩ : LeanXmss.SchemeSeedKey)) := by
+      ((⟨result.1, d.parameter⟩ : LeanXmss.PublicKeyFields),
+        (⟨seed, d.parameter⟩ : LeanXmss.SchemeSeedKey)) := by
   unfold Bridge.realKeygen LeanXmss.Verification.thWithHash
   rw [bind_assoc]
   have hparam : cache (paramInput seed) = some d.param := h.prog_le (progCache_param seed d)
@@ -3486,7 +3505,7 @@ theorem xor_one_lt {n k : Nat} (hn : n < 2 ^ k) (hk : 1 ≤ k) : Nat.xor n 1 < 2
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
+variable {seed : SchemeSeed} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
@@ -3506,7 +3525,7 @@ theorem realPath (h : Prepared seed d result cache) (index : LeafIndex) :
 theorem erases_otsSignFrom (h : Prepared seed d result cache) (index : LeafIndex) (message : Message)
     (base : Randomness)
     (K : Option (HashSig.Randomizer × (LeanXmss.ChainIndex → HashSig.Digest)) →
-      OracleComp LeanXmss.HashSpec (Option LeanXmss.Signature))
+      OracleComp LeanXmss.HashSpec (Option LeanXmss.SignatureFields))
     (hnone : K none = pure none)
     (hsome : ∀ (randomness : Randomness) (encoding : Encoding),
       Resolves cache (K (some (randomness, fun chain =>
@@ -3547,7 +3566,7 @@ theorem erases_otsSignFrom (h : Prepared seed d result cache) (index : LeafIndex
 /-- The real signer erases to the table signer, its signatures translated. -/
 theorem erases_sign (h : Prepared seed d result cache) (index : LeafIndex) (message : Message) :
     Erases cache (LeanXmss.KeyGenerationAndSigning.signWithHash ⟨seed, d.parameter⟩ index message :
-        OracleComp LeanXmss.HashSpec (Option LeanXmss.Signature))
+        OracleComp LeanXmss.HashSpec (Option LeanXmss.SignatureFields))
       (Option.map (toRealSig index) <$> (tableSign d.rnd (modelSecretKey d result) index message :
         OracleComp HashSpec (Option Signature))) := by
   rw [LeanXmss.KeyGenerationAndSigning.signWithHash]
@@ -3645,12 +3664,12 @@ def toRealReq (request : SignRequest) : LeanXmss.SigningRequest := ⟨request.le
     request.message⟩
 
 /-- A real forgery as the model's: its signature's leaf index moves to the claim. -/
-def toModelForgery (forgery : LeanXmss.Forgery) : Forgery :=
+def toModelForgery (forgery : LeanXmss.ForgeryFields) : Forgery :=
   ⟨forgery.signature.leafIndex, forgery.message, toModelSig forgery.signature⟩
 
 /-- Answer the statement adversary's queries with the model's oracles, translating each signature. -/
 def adversaryImpl :
-    QueryImpl (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec) (OracleComp (OracleWorld +
+    QueryImpl (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) (OracleComp (OracleWorld +
         SigningSpec))
   | .inl input => liftM ((OracleWorld + SigningSpec).query (.inl input))
   | .inr request => Option.map (toRealSig request.leafIndex) <$>
@@ -3662,16 +3681,17 @@ noncomputable def toModelAdversary (adversary : LeanXmss.Security.Adversary) : A
 
 /-- A model transcript entry as the real one. -/
 def toRealEntry (entry : (_ : SignRequest) × Option Signature) :
-    (_ : LeanXmss.SigningRequest) × Option LeanXmss.Signature :=
+    (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields :=
   ⟨toRealReq entry.1, entry.2.map (toRealSig entry.1.leafIndex)⟩
 
 theorem valid_map (log : QueryLog SigningSpec) :
-    LeanXmss.SigningTranscript.NoLeafIndexReused (log.map toRealEntry) ↔ SigningTranscript.Valid
-        log := by
-  simp only [LeanXmss.SigningTranscript.NoLeafIndexReused, SigningTranscript.Valid, List.map_map]
+    LeanXmss.SigningTranscript.NoLeafIndexReusedFields (log.map toRealEntry) ↔
+      SigningTranscript.Valid log := by
+  simp only [LeanXmss.SigningTranscript.NoLeafIndexReusedFields, SigningTranscript.Valid,
+    List.map_map]
   rfl
 
-theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.Forgery) :
+theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.ForgeryFields) :
     LeanXmss.SigningTranscript.Contains (log.map toRealEntry) forgery ↔
       SigningTranscript.Contains log (toModelForgery forgery) := by
   rcases forgery with ⟨fmessage, fsignature⟩
@@ -3703,34 +3723,35 @@ theorem contains_map (log : QueryLog SigningSpec) (forgery : LeanXmss.Forgery) :
 /-! ## The real game -/
 
 /-- The real game after key generation. -/
-noncomputable def realRest (adversary : LeanXmss.Security.Adversary) (publicKey : HashSig.PublicKey)
-    (secretKey : LeanXmss.SchemeSeedKey) : OracleComp LeanXmss.OracleWorld
-        Bool := do
-  let ((forgery, log) : LeanXmss.Forgery × QueryLog LeanXmss.SigningOracleSpec) ←
+noncomputable def realRest (adversary : LeanXmss.Security.Adversary)
+    (publicKey : LeanXmss.PublicKeyFields) (secretKey : LeanXmss.SchemeSeedKey) :
+    OracleComp LeanXmss.OracleWorld Bool := do
+  let ((forgery, log) : LeanXmss.ForgeryFields × QueryLog LeanXmss.SigningOracleSpecFields) ←
     (simulateQ (QueryImpl.ofLift LeanXmss.OracleWorld
-      (WriterT (QueryLog LeanXmss.SigningOracleSpec) (OracleComp LeanXmss.OracleWorld)) +
+      (WriterT (QueryLog LeanXmss.SigningOracleSpecFields) (OracleComp LeanXmss.OracleWorld)) +
         LeanXmss.Security.signingOracle secretKey) (adversary.main publicKey)).run
   let verified ← liftM (LeanXmss.Verification.verifyWithHash publicKey forgery.message forgery.signature :
     OracleComp LeanXmss.HashSpec Bool)
-  return decide (LeanXmss.SigningTranscript.NoLeafIndexReused log ∧ ¬LeanXmss.SigningTranscript.Contains log forgery) &&
-    verified
+  return decide (LeanXmss.SigningTranscript.NoLeafIndexReusedFields log ∧
+      ¬LeanXmss.SigningTranscript.Contains log forgery) && verified
 
 theorem gameCore_eq (adversary : LeanXmss.Security.Adversary) :
     LeanXmss.Security.gameCore adversary = (do
-      let seed ← liftM HashSig.sampleMasterSeed
-      let keys ← liftM (LeanXmss.KeyGenerationAndSigning.keygenFromSeedWithHash seed)
+      let secretKey ← liftM LeanXmss.sampleSecretKey
+      let keys ← liftM (LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey)
       realRest adversary keys.1 keys.2) := rfl
 
 namespace Prepared
 
-variable {seed : MasterSeed} {d : Derivations}
+variable {seed : SchemeSeed} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpec).Domain) :
+theorem erases_oracles (h : Prepared seed d result cache)
+    (input : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields).Domain) :
     Erases (worldKnown cache)
       ((QueryImpl.ofLift LeanXmss.OracleWorld
-        (WriterT (QueryLog LeanXmss.SigningOracleSpec) (OracleComp LeanXmss.OracleWorld)) +
+        (WriterT (QueryLog LeanXmss.SigningOracleSpecFields) (OracleComp LeanXmss.OracleWorld)) +
           LeanXmss.Security.signingOracle ⟨seed, d.parameter⟩) input).run
       ((fun p => (p.1, p.2.map toRealEntry)) <$>
         (((forwardOracles + signingOracle (tableScheme d.rnd) (modelSecretKey d result)) ∘ₛ adversaryImpl)
@@ -3739,7 +3760,7 @@ theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.Ora
   | inl input =>
       simp only [QueryImpl.add_apply_inl, QueryImpl.apply_compose, adversaryImpl, simulateQ_spec_query,
         forwardOracles, QueryImpl.ofLift_apply]
-      show Erases _ ((fun a => (a, ([] : QueryLog LeanXmss.SigningOracleSpec))) <$>
+      show Erases _ ((fun a => (a, ([] : QueryLog LeanXmss.SigningOracleSpecFields))) <$>
           (liftM (OracleWorld.query input) : OracleComp OracleWorld _))
         ((fun p => (p.1, p.2.map toRealEntry)) <$> ((fun a => (a, ([] : QueryLog SigningSpec))) <$>
           (liftM (OracleWorld.query input) : OracleComp OracleWorld _)))
@@ -3750,9 +3771,11 @@ theorem erases_oracles (h : Prepared seed d result cache) (input : (LeanXmss.Ora
         simulateQ_spec_query, WriterT.run_map', LeanXmss.Security.signingOracle, signingOracle,
         QueryImpl.run_withLogging_apply, tableScheme]
       have key := (h.erases_sign request.leafIndex request.message).lift_hash.bind
-        (fun u => (pure (u, [(⟨request, u⟩ : (r : LeanXmss.SigningRequest) × Option LeanXmss.Signature)]) :
+        (fun u => (pure (u, [(⟨request, u⟩ :
+            (r : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
           OracleComp OracleWorld _))
-        (fun u => (pure (u, [(⟨request, u⟩ : (r : LeanXmss.SigningRequest) × Option LeanXmss.Signature)]) :
+        (fun u => (pure (u, [(⟨request, u⟩ :
+            (r : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
           OracleComp OracleWorld _)) fun u => .pure _
       convert key using 1
       · rfl
@@ -3805,14 +3828,14 @@ namespace XmssSecurity.Bridge
 open Seeded DeterministicSigning
 
 /-- The model's key generation over the table, after programming the derivations. -/
-noncomputable def preparation (seed : MasterSeed) :
+noncomputable def preparation (seed : SchemeSeed) :
     OracleComp HashSpec (Derivations × (Digest ×
       QueryLog HashSpec)) := do
   let d ← programDerivations seed
   let result ← (honestRun d).withQueryLog
   return (d, result)
 
-theorem run_preparation (seed : MasterSeed) :
+theorem run_preparation (seed : SchemeSeed) :
     ((simulateQ randomOracle (preparation seed)).run ∅) =ᵈ
       (do
         let d ← drawDerivations
@@ -3823,7 +3846,7 @@ theorem run_preparation (seed : MasterSeed) :
   refine (evalDist_programDerivations_draw seed _).trans (.of_eq ?_)
   simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure]
 
-theorem mem_support_preparation (seed : MasterSeed) (d : Derivations)
+theorem mem_support_preparation (seed : SchemeSeed) (d : Derivations)
     (r : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec)
     (hr : (r, cache) ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d))) :
@@ -3835,22 +3858,24 @@ theorem mem_support_preparation (seed : MasterSeed) (d : Derivations)
 
 /-- The table game reached from a seed: the derivations drawn, the model key prepared from the
 programmed cache, then the model's game with the table signer. -/
-noncomputable def tableGame (adversary : LeanXmss.Security.Adversary) (seed : MasterSeed) : ProbComp Bool := do
+noncomputable def tableGame (adversary : LeanXmss.Security.Adversary) (seed : SchemeSeed) :
+    ProbComp Bool := do
   let d ← drawDerivations
   let r ← (simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d)
   (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
     (modelPublicKey d r.1) (modelSecretKey d r.1))).run' r.2
 
 /-- The real game from the scheme's seed `S`. -/
-noncomputable def realAfterSeed (adversary : LeanXmss.Security.Adversary) (seed : MasterSeed) :
+noncomputable def realAfterSeed (adversary : LeanXmss.Security.Adversary) (seed : SchemeSeed) :
     OracleComp OracleWorld Bool :=
   (liftM (realKeygen seed) : OracleComp OracleWorld _) >>= fun keys => realRest adversary keys.1 keys.2
 
-/-- The real game with `S` sampled uniformly rather than hashed from the key's seed. -/
+/-- The real game with `S` sampled uniformly rather than hashed from the secret key. -/
 noncomputable def innerGame (adversary : LeanXmss.Security.Adversary) : OracleComp OracleWorld Bool :=
-  (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= realAfterSeed adversary
+  (liftM sampleSchemeSeed : OracleComp OracleWorld _) >>= realAfterSeed adversary
 
-theorem erases_afterKeygen (adversary : LeanXmss.Security.Adversary) {seed : MasterSeed} {d : Derivations}
+theorem erases_afterKeygen (adversary : LeanXmss.Security.Adversary) {seed : SchemeSeed}
+    {d : Derivations}
     {result : Digest × QueryLog HashSpec}
     {cache : QueryCache HashSpec} (h : Prepared seed d result cache) :
     Erases (worldKnown cache) (realAfterSeed adversary seed)
@@ -3865,7 +3890,8 @@ theorem lift_hash_romImpl {α : Type} (c : OracleComp HashSpec α) :
 
 /-- The inner game's winning distribution is the table game's. -/
 theorem evalDist_innerGame (adversary : LeanXmss.Security.Adversary) :
-    ((simulateQ romImpl (innerGame adversary)).run' ∅) =ᵈ (sampleMasterSeed >>= tableGame adversary) := by
+    ((simulateQ romImpl (innerGame adversary)).run' ∅) =ᵈ
+      (sampleSchemeSeed >>= tableGame adversary) := by
   rw [innerGame, run'_lift_sample_bind]
   apply EvalDistEq.bind_right
   intro seed
@@ -3894,7 +3920,7 @@ theorem probOutput_countHashQueries (computation : OracleComp OracleWorld Bool) 
 /-- The inner game's winning probability is the table game's. -/
 theorem innerGame_eq_tableGame (adversary : LeanXmss.Security.Adversary) :
     Pr{let x ← (simulateQ romImpl (innerGame adversary)).run' ∅}[x = true] =
-      Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] :=
+      Pr{let x ← sampleSchemeSeed >>= tableGame adversary}[x = true] :=
   (evalDist_innerGame adversary).prEvent_eq (· = true)
 
 /-! ## Budgets -/
@@ -3905,7 +3931,7 @@ def SeededBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) : Prop :=
 
 /-- The real budget `q` leaves `q - K` hash calls for the table game after key generation. -/
 theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
-    (hbound : SeededBudget adversary q) (seed : MasterSeed) (d : Derivations)
+    (hbound : SeededBudget adversary q) (seed : SchemeSeed) (d : Derivations)
     (r : Digest × QueryLog HashSpec)
     (cache : QueryCache HashSpec)
     (hr : (r, cache) ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d))) :
@@ -3941,7 +3967,7 @@ section
 /-!
 # The scheme's seed
 
-Key generation first hashes the key's seed `S_0` into the scheme's seed `S = H("leanXMSS" || S_0)`.
+Key generation first hashes the secret key `S_0` into the scheme's seed `S = H("leanXMSS" || S_0)`.
 The answer is uniform, so the real game is the inner game from a uniform `S`, over a cache whose one
 entry names `S_0`. Dropping that entry costs at most one `2^-256` guess of `S_0` per hash call after the
 seed hash.
@@ -3955,52 +3981,45 @@ open Seeded DeterministicSigning
 
 set_option backward.isDefEq.respectTransparency false
 
-/-- The input names the key's seed: it is the seed hash's input. -/
-def KeySeedHit (input : HashInput) (keySeed : MasterSeed) : Prop :=
-  input = LeanXmss.seedHashInput keySeed
+/-- The input names the secret key: it is the seed hash's input. -/
+def SecretKeyHit (input : HashInput) (secretKey : LeanXmss.SecretKey) : Prop :=
+  input = LeanXmss.seedHashInput secretKey
 
-theorem guessBound_keySeedHit : GuessBound KeySeedHit := by
+theorem guessBound_secretKeyHit : GuessBound LeanXmss.sampleSecretKey SecretKeyHit := by
   intro input
-  classical
-  by_cases hexists : ∃ keySeed, KeySeedHit input keySeed
-  · obtain ⟨keySeed, hkey⟩ := hexists
-    have hevent : KeySeedHit input = fun other => other = keySeed := by
-      funext other
-      exact propext ⟨fun h => bytesLE_injective 32 (List.append_cancel_left (h.symm.trans hkey)),
-        fun h => h ▸ hkey⟩
-    rw [hevent]
-    simp [sampleMasterSeed, MasterSeed, SampleableType.prEvent_uniformSample_eq_singleton]
-  · have hempty : KeySeedHit input = fun _ => False := by
-      funext keySeed
-      exact propext ⟨fun h => hexists ⟨keySeed, h⟩, False.elim⟩
-    simp [hempty]
+  rw [LeanXmss.sampleSecretKey, prEvent_map]
+  exact HashSig.probEvent_uniformBytes_le 32 _ fun _ _ hx hy ↦
+    Vector.toList_inj.mp (List.append_cancel_left (hx.symm.trans hy))
 
 /-- The cache after the seed hash of `S_0` answered `S`. -/
-def keySeedCache (keySeed seed : MasterSeed) : QueryCache HashSpec :=
-  (∅ : QueryCache HashSpec).cacheQuery (LeanXmss.seedHashInput keySeed) seed
+def secretKeyCache (secretKey : LeanXmss.SecretKey) (seed : SchemeSeed) : QueryCache HashSpec :=
+  (∅ : QueryCache HashSpec).cacheQuery (LeanXmss.seedHashInput secretKey) seed
 
-theorem agreeOutside_keySeedCache (keySeed seed : MasterSeed) :
-    AgreeOutside (fun input => KeySeedHit input keySeed) (keySeedCache keySeed seed) ∅ :=
+theorem agreeOutside_secretKeyCache (secretKey : LeanXmss.SecretKey) (seed : SchemeSeed) :
+    AgreeOutside (fun input => SecretKeyHit input secretKey) (secretKeyCache secretKey seed) ∅ :=
   fun _ hx => QueryCache.cacheQuery_of_ne _ _ hx
 
 /-- The real game: sample `S_0`, hash it into `S`, then play the real game from `S`. -/
 theorem gameCore_eq_seedHash (adversary : LeanXmss.Security.Adversary) :
     (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool) =
-      (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= fun keySeed =>
-        liftM (OracleWorld.query (.inr (LeanXmss.seedHashInput keySeed))) >>= realAfterSeed adversary := by
+      (liftM LeanXmss.sampleSecretKey : OracleComp OracleWorld _) >>= fun secretKey =>
+        liftM (OracleWorld.query (.inr (LeanXmss.seedHashInput secretKey))) >>=
+          realAfterSeed adversary := by
   rw [gameCore_eq]
-  refine congrArg (fun k => (liftM sampleMasterSeed : OracleComp OracleWorld _) >>= k)
-    (funext fun keySeed => ?_)
-  rw [keygenFromSeed_eq, liftM_bind, bind_assoc]
+  refine congrArg (fun k => (liftM LeanXmss.sampleSecretKey : OracleComp OracleWorld _) >>= k)
+    (funext fun secretKey => ?_)
+  rw [keygen_eq, liftM_bind, bind_assoc]
   rfl
 
-theorem run_seedHash (keySeed : MasterSeed) :
-    (romImpl (.inr (LeanXmss.seedHashInput keySeed))).run ∅ =
-      (fun seed => (seed, keySeedCache keySeed seed)) <$> ($ᵗ HashOutput : ProbComp HashOutput) :=
+theorem run_seedHash (secretKey : LeanXmss.SecretKey) :
+    (romImpl (.inr (LeanXmss.seedHashInput secretKey))).run ∅ =
+      (fun seed => (seed, secretKeyCache secretKey seed)) <$>
+        ($ᵗ HashOutput : ProbComp HashOutput) :=
   QueryImpl.withCaching_run_none _ (QueryCache.empty_apply _)
 
-theorem evalDist_sampleMasterSeed : (sampleMasterSeed) =ᵈ ($ᵗ HashOutput : ProbComp HashOutput) := by
-  unfold sampleMasterSeed
+theorem evalDist_sampleSchemeSeed :
+    (sampleSchemeSeed) =ᵈ ($ᵗ HashOutput : ProbComp HashOutput) := by
+  unfold sampleSchemeSeed
   exact EvalDistEq.of_forall_prEvent_eq fun p =>
     SampleableType.prEvent_uniformSample_inst_irrel (α := HashOutput) _ _ p
 
@@ -4012,13 +4031,13 @@ theorem seededBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q
     simp only [HashQueryBound, simulateQ_countHashQueries]
     exact hbound
   rw [gameCore_eq_seedHash] at hgame
-  refine hashQueryBound_of_seed_caches guessBound_keySeedHit _ (q - 1) [] (keySeedCache · seed) ∅
-    (by simp only [List.length_nil]; omega) (fun keySeed _ => agreeOutside_keySeedCache keySeed seed)
-    fun keySeed _ => ?_
-  have hkey := hashQueryBound_of_sampling_bind sampleMasterSeed _ ∅ q hgame keySeed (by
-    rw [OracleComp.support_eq_of_evalDistEq evalDist_sampleMasterSeed]
-    exact mem_support_uniformSample HashOutput)
-  exact (hashQueryBound_query_bind _ _ ∅ q hkey (seed, keySeedCache keySeed seed) (by
+  refine hashQueryBound_of_seed_caches guessBound_secretKeyHit _ (q - 1) [] (secretKeyCache · seed)
+    ∅ (by simp only [List.length_nil]; omega)
+    (fun secretKey _ => agreeOutside_secretKeyCache secretKey seed) fun secretKey _ => ?_
+  have hkey := hashQueryBound_of_sampling_bind LeanXmss.sampleSecretKey _ ∅ q hgame secretKey (by
+    rw [LeanXmss.sampleSecretKey, support_map]
+    exact ⟨secretKey.bytes, mem_support_uniformSample _, rfl⟩)
+  exact (hashQueryBound_query_bind _ _ ∅ q hkey (seed, secretKeyCache secretKey seed) (by
     rw [run_seedHash, support_map]
     exact ⟨seed, mem_support_uniformSample HashOutput, rfl⟩)).2
 
@@ -4034,19 +4053,20 @@ theorem forgeAdvantage_le_inner (adversary : LeanXmss.Security.Adversary) (q : N
     rw [← probOutput_countHashQueries, simulateQ_countHashQueries]
     rfl
   have hreal : ((simulateQ romImpl (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool)).run' ∅) =ᵈ
-      (sampleMasterSeed >>= fun seed => sampleMasterSeed >>= fun keySeed =>
-        (simulateQ romImpl (realAfterSeed adversary seed)).run' (keySeedCache keySeed seed)) := by
+      (sampleSchemeSeed >>= fun seed => LeanXmss.sampleSecretKey >>= fun secretKey =>
+        (simulateQ romImpl (realAfterSeed adversary seed)).run'
+          (secretKeyCache secretKey seed)) := by
     rw [gameCore_eq_seedHash, run'_lift_sample_bind]
     simp only [run'_query_bind, run_seedHash, bind_map_left]
     refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-    exact evalDist_sampleMasterSeed.symm.bind_left _
+    exact evalDist_sampleSchemeSeed.symm.bind_left _
   rw [hadv]
   refine (hreal.prEvent_eq (· = true)).trans_le ?_
   rw [innerGame, run'_lift_sample_bind]
   apply OracleComp.prEvent_bind_congr_le_add
   intro seed _
-  exact probEvent_random_cache_change_le guessBound_keySeedHit _ (keySeedCache · seed) ∅
-    (fun keySeed => agreeOutside_keySeedCache keySeed seed) (q - 1) (hbound seed) _
+  exact probEvent_random_cache_change_le guessBound_secretKeyHit _ (secretKeyCache · seed) ∅
+    (fun secretKey => agreeOutside_secretKeyCache secretKey seed) (q - 1) (hbound seed) _
 
 end XmssSecurity.Bridge
 end
@@ -4072,7 +4092,7 @@ namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
 
-theorem run_progCache (seed : MasterSeed) (d : Derivations) :
+theorem run_progCache (seed : SchemeSeed) (d : Derivations) :
     (simulateQ randomOracle (honestRun d).withQueryLog).run (progCache seed d) =
       (fun p => (p.1, overlay (progCache seed d) p.2)) <$>
         (simulateQ randomOracle (honestRun d).withQueryLog).run ∅ := by
@@ -4087,7 +4107,7 @@ noncomputable def cleanGame (adversary : LeanXmss.Security.Adversary) : ProbComp
   (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
     (modelPublicKey d p.1) (modelSecretKey d p.1))).run' p.2
 
-theorem mem_support_progCache {seed : MasterSeed} {d : Derivations}
+theorem mem_support_progCache {seed : SchemeSeed} {d : Derivations}
     {p : (Digest × QueryLog HashSpec) × QueryCache HashSpec}
     (hp : p ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅)) :
     (p.1, overlay (progCache seed d) p.2) ∈
@@ -4112,12 +4132,12 @@ theorem cleanBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q 
 /-- Dropping the programmed entries costs a seed guess per hash call after key generation. -/
 theorem tableGame_le_clean (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q < 2 ^ 256)
     (hbound : SeededBudget adversary q) :
-    Pr{let x ← sampleMasterSeed >>= tableGame adversary}[x = true] ≤
+    Pr{let x ← sampleSchemeSeed >>= tableGame adversary}[x = true] ≤
       Pr{let x ← cleanGame adversary}[x = true] + ((q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  have hswap : (sampleMasterSeed >>= tableGame adversary) =ᵈ (do
+  have hswap : (sampleSchemeSeed >>= tableGame adversary) =ᵈ (do
       let d ← drawDerivations
       let p ← (simulateQ randomOracle (honestRun d).withQueryLog).run ∅
-      let seed ← sampleMasterSeed
+      let seed ← sampleSchemeSeed
       (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
         (modelPublicKey d p.1) (modelSecretKey d p.1))).run' (overlay (progCache seed d) p.2)) := by
     unfold tableGame

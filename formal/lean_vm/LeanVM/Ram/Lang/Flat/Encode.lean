@@ -10,7 +10,8 @@ The statement's encodings (`CostMachine.Encode`, `Statement/CostMachine.lean` an
 `Statement/LeanVmGuest.lean`) written as plain loops for `ram_compile`: each type's encoder takes
 the list that follows its numbers (`tail`) and conses onto it, so every number is consed once; a
 list is its length, then its elements by structural recursion; a function of `Fin n` its values
-from index `i` on, by recursion on `n - i`; no type class.
+from index `i` on, by recursion on `n - i`; a vector of bytes (a key, a message, a signature) its
+list's; no type class.
 
 * `flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
   limbs, the steps;
@@ -28,7 +29,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node LeanVM.CostMac
 /-! ## Loops over `Fin n` -/
 
 /-- The flattening of the values `F i, …, F (n - 1)`, then `tail`, given its step. -/
-theorem finLoop_eq {n : ℕ} (F : Fin n → List ℕ) (tail : List ℕ) (G : ℕ → List ℕ)
+theorem finLoop_eq {β : Type} {n : ℕ} (F : Fin n → List β) (tail : List β) (G : ℕ → List β)
     (hG : ∀ i, G i = if h : i < n then F ⟨i, h⟩ ++ G (i + 1) else tail) :
     ∀ i, G i = ((List.ofFn F).drop i).flatten ++ tail := by
   intro i
@@ -73,16 +74,6 @@ def flatE (x : E) (tail : List ℕ) : List ℕ :=
   (x.limb 0).lane.toNat :: (x.limb 1).lane.toNat :: tail
 
 theorem flatE_eq (x : E) (tail : List ℕ) : flatE x tail = encode x ++ tail := rfl
-
-/-- Bit vectors `f i, …, f (n - 1)`, then `tail`. -/
-def flatBitsFrom {w n : ℕ} (f : Fin n → BitVec w) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < n then (f ⟨i, h⟩).toNat :: flatBitsFrom f (i + 1) tail else tail
-termination_by n - i
-
-theorem flatBits_eq {w n : ℕ} (f : Fin n → BitVec w) (tail : List ℕ) :
-    flatBitsFrom f 0 tail = encode f ++ tail := by
-  rw [finLoop_eq (fun i ↦ encode (f i)) tail (flatBitsFrom f · tail)
-    (fun i ↦ by rw [flatBitsFrom]; rfl) 0, List.drop_zero, encode_fin]
 
 /-- Words `f i, …, f (n - 1)` of a memory, then `tail`. -/
 def flatMemoryFrom {n : ℕ} (f : Fin n → E) (i : ℕ) (tail : List ℕ) : List ℕ :=
@@ -145,21 +136,43 @@ theorem flatRows_eq (l : List (List E)) (tail : List ℕ) :
   listLoop_eq flatRows (fun r t ↦ r.length :: flatEs r t) flatEs_eq
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
+/-! ## Bytes -/
+
+/-- Bytes, then `tail`. -/
+def flatBytes : List UInt8 → List ℕ → List ℕ
+  | [], tail => tail
+  | b :: bs, tail => b.toNat :: flatBytes bs tail
+
+theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
+    l.length :: flatBytes l tail = encode l ++ tail :=
+  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
+    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-- A vector of bytes, then `tail`. -/
+theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
+    flatBytes v.toList tail = encode v ++ tail := by
+  rw [encode_vector]
+  exact (List.cons.inj (flatBytes_eq v.toList tail)).2
+
 /-! ## Claims and statements -/
 
-/-- A leanXMSS claim: the key's root and parameter, the message. -/
+/-- A leanXMSS claim: the key's bytes, the message's. -/
 def flatXmssClaim (c : LeanXmssClaim) (tail : List ℕ) : List ℕ :=
-  c.1.root.toNat :: c.1.parameter.toNat :: c.2.toNat :: tail
+  flatBytes c.1.bytes.toList (flatBytes c.2.bytes.toList tail)
 
 theorem flatXmssClaim_eq (c : LeanXmssClaim) (tail : List ℕ) :
-    flatXmssClaim c tail = encode c ++ tail := rfl
+    flatXmssClaim c tail = encode c ++ tail := by
+  rw [flatXmssClaim, flatBytes_vector, flatBytes_vector, ← List.append_assoc]
+  rfl
 
-/-- A leanSPHINCS claim: the key's seed and root, the message. -/
+/-- A leanSPHINCS claim: the key's bytes, the message's. -/
 def flatSphincsClaim (c : LeanSphincsClaim) (tail : List ℕ) : List ℕ :=
-  c.1.publicSeed.toNat :: c.1.root.toNat :: c.2.toNat :: tail
+  flatBytes c.1.bytes.toList (flatBytes c.2.bytes.toList tail)
 
 theorem flatSphincsClaim_eq (c : LeanSphincsClaim) (tail : List ℕ) :
-    flatSphincsClaim c tail = encode c ++ tail := rfl
+    flatSphincsClaim c tail = encode c ++ tail := by
+  rw [flatSphincsClaim, flatBytes_vector, flatBytes_vector, ← List.append_assoc]
+  rfl
 
 /-- leanXMSS claims, then `tail`. -/
 def flatXmssClaims : List LeanXmssClaim → List ℕ → List ℕ
@@ -206,16 +219,6 @@ theorem flatStatement_eq (s : NodeStatement) (tail : List ℕ) :
 
 /-! ## Proofs -/
 
-/-- Bytes, then `tail`. -/
-def flatBytes : List UInt8 → List ℕ → List ℕ
-  | [], tail => tail
-  | b :: bs, tail => b.toNat :: flatBytes bs tail
-
-theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
-    l.length :: flatBytes l tail = encode l ++ tail :=
-  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
 /-- A proof: its length, its bytes. -/
 def flatProof (π : Proof) (tail : List ℕ) : List ℕ :=
   π.length :: flatBytes π tail
@@ -243,93 +246,26 @@ theorem flatChildren_eq (l : List Child) (tail : List ℕ) :
 
 /-! ## Signatures -/
 
-/-- A leanXMSS signature: its leaf index, its randomizer, its chains' values, its path. -/
-def flatXmssSignature (σ : LeanXmss.Signature) (tail : List ℕ) : List ℕ :=
-  σ.leafIndex.val :: σ.randomizer.toNat ::
-    flatBitsFrom σ.chainValues 0 (flatBitsFrom σ.authenticationPath 0 tail)
-
-theorem flatXmssSignature_eq (σ : LeanXmss.Signature) (tail : List ℕ) :
-    flatXmssSignature σ tail = encode σ ++ tail := by
-  rw [flatXmssSignature, flatBits_eq, flatBits_eq]
-  show _ = (encode σ.leafIndex ++ (encode σ.randomizer ++ (encode σ.chainValues ++
-    encode σ.authenticationPath))) ++ tail
-  simp only [List.append_assoc]
-  rfl
-
-/-- A FORS tree's opening: its secret, its path. -/
-def flatForsOpening (o : Sphincs.ForsTreeOpening) (tail : List ℕ) : List ℕ :=
-  o.secret.toNat :: flatBitsFrom o.path 0 tail
-
-theorem flatForsOpening_eq (o : Sphincs.ForsTreeOpening) (tail : List ℕ) :
-    flatForsOpening o tail = encode o ++ tail := by
-  rw [flatForsOpening, flatBits_eq]
-  rfl
-
-/-- FORS openings `i, …`, then `tail`. -/
-def flatForsFrom (f : Sphincs.ForsTreeIndex → Sphincs.ForsTreeOpening) (i : ℕ)
-    (tail : List ℕ) : List ℕ :=
-  if h : i < Sphincs.forsTreeCount then flatForsOpening (f ⟨i, h⟩) (flatForsFrom f (i + 1) tail)
-  else tail
-termination_by Sphincs.forsTreeCount - i
-
-/-- A leanSPHINCS layer's signature: its counter, its chains' values, its path. -/
-def flatSphincsLayer {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)
-    (tail : List ℕ) : List ℕ :=
-  s.counter.toNat :: flatBitsFrom s.chainValues 0 (flatBitsFrom s.authenticationPath 0 tail)
-
-theorem flatSphincsLayer_eq {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)
-    (tail : List ℕ) : flatSphincsLayer s tail = encode s ++ tail := by
-  rw [flatSphincsLayer, flatBits_eq, flatBits_eq]
-  show _ = (encode s.counter ++ encode s.chainValues ++ encode s.authenticationPath) ++ tail
-  simp only [List.append_assoc]
-  rfl
-
-/-- A leanSPHINCS signature's layers `i, …`, then `tail`. -/
-def flatSphincsLayersFrom (σ : Sphincs.Signature) (i : ℕ) (tail : List ℕ) : List ℕ :=
-  if h : i < Sphincs.layerCount then flatSphincsLayer (σ.layers ⟨i, h⟩)
-    (flatSphincsLayersFrom σ (i + 1) tail) else tail
-termination_by Sphincs.layerCount - i
-
-/-- A leanSPHINCS signature: its randomizer, its FORS openings, its layers. -/
-def flatSphincsSignature (σ : Sphincs.Signature) (tail : List ℕ) : List ℕ :=
-  σ.randomizer.toNat :: flatForsFrom σ.forsOpening 0 (flatSphincsLayersFrom σ 0 tail)
-
-theorem flatSphincsSignature_eq (σ : Sphincs.Signature) (tail : List ℕ) :
-    flatSphincsSignature σ tail = encode σ ++ tail := by
-  have hl := finLoop_eq (fun i ↦ encode (σ.layers i)) tail (flatSphincsLayersFrom σ · tail)
-    (fun i ↦ by rw [flatSphincsLayersFrom]; simp only [flatSphincsLayer_eq]) 0
-  have hf := finLoop_eq (fun i ↦ encode (σ.forsOpening i)) (flatSphincsLayersFrom σ 0 tail)
-    (flatForsFrom σ.forsOpening · (flatSphincsLayersFrom σ 0 tail))
-    (fun i ↦ by rw [flatForsFrom]; simp only [flatForsOpening_eq]) 0
-  rw [flatSphincsSignature, hf, hl, List.drop_zero, List.drop_zero]
-  show _ = (encode σ.randomizer ++ encode σ.forsOpening ++
-    (List.ofFn fun layer ↦ encode (σ.layers layer)).flatten) ++ tail
-  rw [encode_fin]
-  simp only [List.append_assoc]
-  rfl
-
 /-- Raw leanXMSS signatures with their claims, then `tail`. -/
 def flatXmssRaws : List (LeanXmssClaim × LeanXmss.Signature) → List ℕ → List ℕ
   | [], tail => tail
-  | p :: ps, tail => flatXmssClaim p.1 (flatXmssSignature p.2 (flatXmssRaws ps tail))
+  | p :: ps, tail => flatXmssClaim p.1 (flatBytes p.2.bytes.toList (flatXmssRaws ps tail))
 
 theorem flatXmssRaws_eq (l : List (LeanXmssClaim × LeanXmss.Signature)) (tail : List ℕ) :
     l.length :: flatXmssRaws l tail = encode l ++ tail :=
-  listLoop_eq flatXmssRaws (fun p t ↦ flatXmssClaim p.1 (flatXmssSignature p.2 t))
-    (fun p t ↦ by
-    rw [flatXmssSignature_eq, flatXmssClaim_eq, ← List.append_assoc]; rfl)
+  listLoop_eq flatXmssRaws (fun p t ↦ flatXmssClaim p.1 (flatBytes p.2.bytes.toList t))
+    (fun p t ↦ by rw [flatBytes_vector, flatXmssClaim_eq, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- Raw leanSPHINCS signatures with their claims, then `tail`. -/
 def flatSphincsRaws : List (LeanSphincsClaim × Sphincs.Signature) → List ℕ → List ℕ
   | [], tail => tail
-  | p :: ps, tail => flatSphincsClaim p.1 (flatSphincsSignature p.2 (flatSphincsRaws ps tail))
+  | p :: ps, tail => flatSphincsClaim p.1 (flatBytes p.2.bytes.toList (flatSphincsRaws ps tail))
 
 theorem flatSphincsRaws_eq (l : List (LeanSphincsClaim × Sphincs.Signature)) (tail : List ℕ) :
     l.length :: flatSphincsRaws l tail = encode l ++ tail :=
-  listLoop_eq flatSphincsRaws (fun p t ↦ flatSphincsClaim p.1 (flatSphincsSignature p.2 t))
-    (fun p t ↦ by
-    rw [flatSphincsSignature_eq, flatSphincsClaim_eq, ← List.append_assoc]; rfl)
+  listLoop_eq flatSphincsRaws (fun p t ↦ flatSphincsClaim p.1 (flatBytes p.2.bytes.toList t))
+    (fun p t ↦ by rw [flatBytes_vector, flatSphincsClaim_eq, ← List.append_assoc]; rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-! ## The witness and the decoding -/

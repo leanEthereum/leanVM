@@ -626,11 +626,13 @@ namespace LeanVMTests.Guest.Hints
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
-def key : HashSig.PublicKey := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
+def keyFields : LeanXmss.PublicKeyFields := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
 
-def message : HashSig.Message := BitVec.ofNat 256 0x9abc
+def key : LeanXmss.PublicKey := keyFields.toPublicKey
 
-def signature : LeanXmss.Signature :=
+def message : HashSig.Message := HashSig.Message.ofValue (BitVec.ofNat 256 0x9abc)
+
+def signature : LeanXmss.SignatureFields :=
   ⟨⟨0x10002, by decide⟩, BitVec.ofNat 128 7, fun i ↦ BitVec.ofNat 128 i.val,
     fun l ↦ BitVec.ofNat 128 (100 + l.val)⟩
 
@@ -638,7 +640,8 @@ def iv : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
-def witness : NodeWitness := ⟨[], [((key, message), signature)], [], none, ⟨0, [], 0⟩⟩
+def witness : NodeWitness :=
+  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩⟩
 
 def streams : Streams := honestStreams [] iv leaf witness
 
@@ -653,7 +656,7 @@ def get (n : String) : List Entry := (streams.lookup n).getD []
 #guard get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]]
 #guard get "fiat_shamir_iv" == [digestCells iv]
 #guard get "signers_split" == [[count 0, count 0, count 1]]
-#guard get "claims" == [claimCells key.root key.parameter message]
+#guard get "claims" == [claimCells keyFields.root keyFields.parameter (BitVec.ofNat 256 0x9abc)]
 #guard get "raw_index" == [[count 0]]
 #guard get "leaf_defer" == [[5]]
 /- No blob matrix and no child: the node publishes its own slot, zeros. -/
@@ -744,7 +747,7 @@ open LeanVM.Protocol.Verifier
 #guard_msgs in
 #print axioms LeanVM.Guest.End.decode_binds_V
 
-/-- info: 'LeanVM.Guest.Binding.statementDigest_binds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanVM.Guest.Binding.statementDigest_binds' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.Binding.statementDigest_binds
 

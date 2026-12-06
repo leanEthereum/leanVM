@@ -133,7 +133,7 @@ def wotsRetsR (ws : Array E) (l : ℕ) : List E := [ws.getD (6 + 5 * l) 0]
 
 /-- **leanSPHINCS's signature, off `verify_sig_lean_sphincs`' frame `fo`** (`sphincsSigOfN`). -/
 def sphincsSigR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
-    Sphincs.Signature :=
+    Sphincs.SignatureFields :=
   let ws := (fwSitesFrom d L fo T.sphincsWords 0 17).toArray
   let sec := (fwSitesFrom d L fo T.forsSecrets 0 24).toArray
   let fs := (sibsFrom d L fo T.forsBits T.forsKids T.forsKids1 0 240).toArray

@@ -1,24 +1,27 @@
 module
 
 public import Common.WithHash
+public import Common.QueryCost
+public import Common.Rerun
 
 @[expose] public section
 
 /-!
-# A SUF-CMA game through maps of the keys, the answers and the forgeries
+# A SUF-CMA game through maps of the seeds, the keys, the answers and the forgeries
 
 A scheme of the statement (`Common.SufCma.Scheme`, over `π`) whose algorithms are a hash-query
 scheme's (`Common.SufCma.SchemeWithHash`) with each query answered by Keccak-256 over `π`, through
-maps of the keys, the signing answers and the forgeries, has the hash-query scheme's game, adversary
-by adversary (`forgeryGame_eq`: the adversary against the statement's scheme, its public key, its
-signing answers and its forgery read through the maps, is one against the hash-query scheme).
+maps of the seeds, the keys, the signing answers and the forgeries, has the hash-query scheme's
+game, adversary by adversary (`forgeryGame_eq`: the adversary against the statement's scheme, its
+public key, its signing answers and its forgery read through the maps, is one against the hash-query
+scheme, with the same queries, `mapAdversary_cost`).
 -/
 
 open OracleComp OracleSpec ENNReal Common Common.SufCma
 
-namespace Sphincs.Transport
+namespace Common.SufCma.Transport
 
-variable {Seed PK₁ PK₂ SK₁ SK₂ Req Resp₁ Resp₂ F₁ F₂ : Type}
+variable {Seed Seed₁ Seed₂ PK₁ PK₂ SK₁ SK₂ Req Resp₁ Resp₂ F₁ F₂ : Type}
 
 local notation "σ" => schemeHashOverPermutation
 
@@ -35,6 +38,35 @@ theorem mem_mapLog {φ : Resp₁ → Resp₂} {log : QueryLog (Req →ₒ Resp�
     entry ∈ mapLog φ log ↔ ∃ original ∈ log, (⟨original.1, φ original.2⟩ :
       (t : (Req →ₒ Resp₂).Domain) × (Req →ₒ Resp₂).Range t) = entry :=
   List.mem_map
+
+/-- An answer read through `φ` is `some b` exactly when it is `some (ψ b)`, for `ψ` the inverse of
+`φ`. -/
+theorem map_eq_some_iff {φ : Resp₁ → Resp₂} {ψ : Resp₂ → Resp₁} (hψφ : ∀ a, ψ (φ a) = a)
+    (hφψ : ∀ b, φ (ψ b) = b) (answer : Option Resp₁) (b : Resp₂) :
+    Option.map φ answer = some b ↔ answer = some (ψ b) := by
+  rcases answer with _ | a
+  · simp
+  · simp only [Option.map_some, Option.some.injEq]
+    constructor
+    · rintro rfl
+      exact (hψφ a).symm
+    · rintro rfl
+      exact hφψ b
+
+/-- The signer returned `b` in a log read through `φ` exactly when it returned `ψ b` in the log, for
+`ψ` the inverse of `φ`. -/
+theorem signerReturnedForgery_mapLog {Message S₁ S₂ : Type} {φ : S₁ → S₂} {ψ : S₂ → S₁}
+    (hψφ : ∀ a, ψ (φ a) = a) (hφψ : ∀ b, φ (ψ b) = b) (messageOf : Req → Message)
+    (log : QueryLog (Req →ₒ Option S₁)) (message : Message) (b : S₂) :
+    SignerReturnedForgery messageOf (mapLog (Option.map φ) log) message b ↔
+      SignerReturnedForgery messageOf log message (ψ b) := by
+  constructor
+  · rintro ⟨entry, hentry, hmessage, hanswer⟩
+    obtain ⟨original, horiginal, rfl⟩ := mem_mapLog.mp hentry
+    exact ⟨original, horiginal, hmessage, (map_eq_some_iff hψφ hφψ _ _).mp hanswer⟩
+  · rintro ⟨entry, hentry, hmessage, hanswer⟩
+    exact ⟨⟨entry.1, Option.map φ entry.2⟩, mem_mapLog.mpr ⟨entry, hentry, rfl⟩, hmessage,
+      (map_eq_some_iff hψφ hφψ _ _).mpr hanswer⟩
 
 /-- An adversary's oracles against a scheme answering `Resp₂`, from those of one answering `Resp₁`:
 the permutation's queries forwarded, the signing oracle's answers read through `φ`. -/
@@ -59,8 +91,8 @@ abbrev hashGameImpl (S : SchemeWithHash Seed PK₁ SK₁ Req Resp₁ F₁) (sk :
 /-- **The adversary's run, through the map**: run against the statement's scheme with the key
 `skMap sk`, an adversary's run is its run against the hash-query scheme with the key `sk`, the
 signing answers read through `φ`, the log read through `φ`. -/
-theorem run_gameImpl (S₁ : SchemeWithHash Seed PK₁ SK₁ Req Resp₁ F₁)
-    (S₂ : Scheme Seed PK₂ SK₂ Req Resp₂ F₂) (skMap : SK₁ → SK₂) (φ : Resp₁ → Resp₂)
+theorem run_gameImpl (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁)
+    (S₂ : Scheme Seed₂ PK₂ SK₂ Req Resp₂ F₂) (skMap : SK₁ → SK₂) (φ : Resp₁ → Resp₂)
     (hsign : ∀ sk r, S₂.sign (skMap sk) r = φ <$> simulateQ σ (S₁.sign sk r)) (sk : SK₁)
     {α : Type} (oa : OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) α) :
     (simulateQ (statementGameImpl S₂ (skMap sk)) oa).run =
@@ -107,15 +139,29 @@ def mapAdversary (pkMap : PK₁ → PK₂) (φ : Resp₁ → Resp₂) (ψ : F₂
     OracleComp (RandomPermutationOracles + (Req →ₒ Resp₁)) F₁ :=
   ψ <$> simulateQ (mapAnswers φ) (main (pkMap pk))
 
-/-- **The same game**: when the statement's scheme samples as the hash-query scheme, generates the
-keys as it does through `pkMap` and `skMap`, signs with `skMap sk` as it signs with `sk` through
+/-- The map of an adversary adds no query. -/
+theorem mapAdversary_cost (pkMap : PK₁ → PK₂) (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁)
+    (main : PK₂ → OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) F₂)
+    (w : RandomPermutationOracles.Domain ⊕ Req → ℕ) {n : ℕ} (pk : PK₁)
+    (h : QueryCostAtMost (main (pkMap pk)) w n) :
+    QueryCostAtMost (mapAdversary pkMap φ ψ main pk) w n := by
+  unfold mapAdversary
+  refine isWeightBound_map _ (isWeightBound_simulateQ _ w w (fun t ↦ ?_) h)
+  rcases t with t | r
+  · exact (isWeightBound_query _ _).mono le_rfl
+  · exact isWeightBound_map _ ((isWeightBound_query _ _).mono le_rfl)
+
+/-- **The same game**: when the statement's scheme samples the hash-query scheme's seeds through
+`seedMap`, generates the keys of `seedMap seed` as the hash-query scheme does of `seed` through
+`pkMap` and `skMap`, signs with `skMap sk` as it signs with `sk` through
 `φ`, verifies a forgery under `pkMap pk` as it verifies the forgery through `ψ` under `pk`, and
 wins on a log read through `φ` as it wins on the log with the forgery through `ψ`, the statement's
 game against `main` is the hash-query game against `mapAdversary pkMap φ ψ main`. -/
-theorem forgeryGame_eq (S₁ : SchemeWithHash Seed PK₁ SK₁ Req Resp₁ F₁)
-    (S₂ : Scheme Seed PK₂ SK₂ Req Resp₂ F₂) (pkMap : PK₁ → PK₂) (skMap : SK₁ → SK₂)
-    (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁) (hsample : S₂.sampleSeed = S₁.sample)
-    (hkeygen : ∀ seed, S₂.generateKeys seed =
+theorem forgeryGame_eq (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁)
+    (S₂ : Scheme Seed₂ PK₂ SK₂ Req Resp₂ F₂) (seedMap : Seed₁ → Seed₂) (pkMap : PK₁ → PK₂)
+    (skMap : SK₁ → SK₂) (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁)
+    (hsample : S₂.sampleSeed = seedMap <$> S₁.sample)
+    (hkeygen : ∀ seed, S₂.generateKeys (seedMap seed) =
       (fun keys ↦ (pkMap keys.1, skMap keys.2)) <$> simulateQ σ (S₁.keygen seed))
     (hsign : ∀ sk r, S₂.sign (skMap sk) r = φ <$> simulateQ σ (S₁.sign sk r))
     (hverify : ∀ pk f, S₂.verify (pkMap pk) f = simulateQ σ (S₁.verify pk (ψ f)))
@@ -123,7 +169,7 @@ theorem forgeryGame_eq (S₁ : SchemeWithHash Seed PK₁ SK₁ Req Resp₁ F₁)
     (main : PK₂ → OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) F₂) :
     forgeryGame S₂ main = forgeryGameWithHash S₁ (mapAdversary pkMap φ ψ main) := by
   unfold forgeryGame forgeryGameWithHash mapAdversary
-  rw [hsample]
+  rw [hsample, liftM_map, bind_map_left]
   refine bind_congr fun seed ↦ ?_
   rw [hkeygen, bind_map_left]
   refine bind_congr fun keys ↦ ?_
@@ -191,4 +237,4 @@ theorem forgeryGame_winningCondition_congr (S : Scheme Seed PK₂ SK₂ Req Resp
   have hlen := log_length_le S sk (main pk) (hn pk) hz
   simp only [hwin log forgery hlen]
 
-end Sphincs.Transport
+end Common.SufCma.Transport

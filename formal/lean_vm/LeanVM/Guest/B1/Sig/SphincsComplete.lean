@@ -72,16 +72,19 @@ theorem sBody_loads : listLoadsB (loadPtrs sPre) (Fn.«verify_sig_lean_sphincs»
 /-! ## The stages, complete -/
 
 /-- The root layer `0` reaches, signing the FORS key, as a cell. -/
-abbrev sRoot0 (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : E :=
+abbrev sRoot0 (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields) :
+    E :=
   layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig)
 
 /-- The root layer `1` reaches, signing layer `0`'s root, as a cell. -/
-abbrev sRoot1 (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) : E :=
+abbrev sRoot1 (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields) :
+    E :=
   layerRootCell pk (digestIdx pk m sig) sig ⟨1, by decide⟩ (sRoot0 pk m sig)
 
 /-- **The entries of the statements before the root's check**, the three `sp_wots` calls' `k0`, `k1`, `k2`
 spliced in: the digest's and FORS's, then each layer's. -/
-def prePops (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (k0 k1 k2 : List Pop) :
+def prePops (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
+    (k0 k1 k2 : List Pop) :
     List Pop :=
   bottomPops pk m sig ++ (layerPops pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig) k0 ++
     (layerPops pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig) k1 ++
@@ -91,7 +94,8 @@ theorem sMidAddrs_quiet : quiet sMidAddrs = true := rfl
 theorem sTopAddrs_quiet : quiet sTopAddrs = true := rfl
 
 /-- **The three layers' calls of `sp_wots` under `σ`** are the honest ones, each signing the value below. -/
-def SpCallsAt (pk : Sphincs.PublicKey) (m : HashSig.Message) (sig : Sphincs.Signature) (σ : Val) : Prop :=
+def SpCallsAt (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
+    (σ : Val) : Prop :=
   LayerCallAt pk m sig σ ⟨0, by decide⟩ (forsKeyCell pk m sig) ∧
     LayerCallAt pk m sig σ ⟨1, by decide⟩ (sRoot0 pk m sig) ∧ LayerCallAt pk m sig σ ⟨2, by decide⟩ (sRoot1 pk m sig)
 
@@ -100,8 +104,10 @@ signed by `sig`, the byte table at `n1`: the top layer reaches the key's root, a
 are the table's, and the three calls of `sp_wots` are the honest ones, and the bit run holds the bits of
 `H_msg`'s cells (`SBits`). -/
 theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256)
-    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey) (m : HashSig.Message)
-    (sig : Sphincs.Signature) (hv : Sphincs.verifyWithKeccak pk m sig = true) (σ : Val)
+    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields)
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true)
+    (σ : Val)
     (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
     (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
     Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = cellOf128 pk.root ∧
@@ -184,8 +190,10 @@ theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm
 
 /-- **The statements before the root's check complete** (`sPre_complete_vals` without the calls). -/
 theorem sPre_complete (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256)
-    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKey) (m : HashSig.Message)
-    (sig : Sphincs.Signature) (hv : Sphincs.verifyWithKeccak pk m sig = true) (σ : Val)
+    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
+    (sig : Sphincs.SignatureFields)
+    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true)
+    (σ : Val)
     (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
     (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
     Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = cellOf128 pk.root ∧

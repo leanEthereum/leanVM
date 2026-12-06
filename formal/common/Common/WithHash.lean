@@ -58,10 +58,10 @@ structure SchemeWithHash (Seed PK SK Req Resp F : Type) where
 variable {Seed PK SK Req Resp F : Type}
 
 /-- **A kept-key form of a scheme**: key generation derives `D` from the seed (`derive`, hash
-queries only) and continues (`rest`), but the secret key keeps `keep seed d` (the seed and part of what it derived, as the
-leanXMSS crate's key keeps the seed and the public parameter), from which the signer derives the
-rest again (`rederive`) and signs as `signWith` of the derived value. (`Common.StaticSwap` shows the
-two have the same success when `rederive` reruns queries of `derive`.) -/
+queries only) and continues (`rest`), but the secret key keeps `keep seed d` (leanXMSS's keeps
+the seed), from which the signer derives the rest again (`rederive`) and signs as `signWith` of the
+derived value. (`Common.StaticSwap` shows the two have the same success when `rederive` reruns
+queries of `derive`.) -/
 structure KeptKey (S : SchemeWithHash Seed PK SK Req Resp F) (D SK' : Type) where
   /-- What the signer needs, derived from the seed. -/
   derive : Seed → OracleComp SchemeHashSpec D
@@ -121,17 +121,30 @@ namespace LeanXmss
 
 open HashSig
 
-/-- What leanXMSS's signer derives from the key's seed `S_0` and signs with: the scheme seed
+/-- What leanXMSS's signer derives from the secret key `S_0` and signs with: the scheme seed
 `S = H(leanXMSS ‖ S_0)` and the public parameter of `S`; the secret key of the proofs' game. -/
 structure SchemeSeedKey where
   /-- `S`, the scheme seed. -/
-  schemeSeed : MasterSeed
+  schemeSeed : HashOutput
   /-- The public parameter `P`. -/
   parameter : PublicParameter
 
 /-- A hash query takes an arbitrary byte string and returns 32 bytes (the SUF-CMA game's
 `Common.SufCma.SchemeHashSpec`). -/
 abbrev HashSpec := HashInput →ₒ HashOutput
+
+/-- A claimed forgery with the signature's fields, the forgery of the proofs' game. -/
+structure ForgeryFields where
+  message : Message
+  signature : SignatureFields
+deriving DecidableEq
+
+/-- The proofs' signing oracle, answering with the signature's fields. -/
+abbrev SigningOracleSpecFields := SigningRequest →ₒ Option SignatureFields
+
+/-- No leaf index requested twice, in a log of the proofs' signing oracle. -/
+abbrev SigningTranscript.NoLeafIndexReusedFields (log : QueryLog SigningOracleSpecFields) : Prop :=
+  (log.map fun entry => entry.1.leafIndex).Nodup
 
 namespace Verification
 
@@ -155,9 +168,9 @@ def thPairWithHash (parameter : PublicParameter) (fields : TweakFields) (payload
     m HashOutput :=
   oracleHashWithHash (thInput parameter fields payload)
 
-/-- `H(tag || S_0)`, all 32 bytes: at `seedTag` the scheme seed `S` (`scheme_seed`). -/
-def taggedSeedWithHash (tag : HashInput) (seed : MasterSeed) : m MasterSeed :=
-  oracleHashWithHash (tag ++ littleEndianBytes 32 seed)
+/-- `S = H(leanXMSS || S_0)`, all 32 bytes: the scheme seed of the secret key (`scheme_seed`). -/
+def schemeSeedWithHash (secretKey : SecretKey) : m HashOutput :=
+  oracleHashWithHash (seedTag ++ secretKey.bytes.toList)
 
 /-- The tweakable hash at a hash domain's address. -/
 abbrev tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
@@ -185,7 +198,7 @@ def leafHashWithHash (parameter : PublicParameter) (key : LeafIndex)
 def messageDigestWithHash (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomness : Randomizer) : m Digest :=
   tweakableHashWithHash parameter (.message key)
-    (littleEndianBytes 32 message ++ littleEndianBytes 16 randomness)
+    (message.bytes.toList ++ littleEndianBytes 16 randomness)
 
 /-- `Ots.leaf` (`wots_leaf`): the leaf a claimed one-time signature recovers, or nothing if its
 digest is not a codeword. -/
@@ -207,8 +220,8 @@ def treeFoldWithHash (parameter : PublicParameter) (key : LeafIndex)
 
 /-- `Ver(pk, m, sigma)`: recover the leaf of the signature's key from the message, fold it and the
 path into a root, and compare it with the public key. -/
-def verifyWithHash (publicKey : PublicKey) (message : Message) (signature : Signature) : m Bool :=
-  do
+def verifyWithHash (publicKey : PublicKeyFields) (message : Message) (signature : SignatureFields) :
+    m Bool := do
   let index := signature.leafIndex
   let some leaf ← otsLeafWithHash publicKey.parameter index message signature.randomizer
       signature.chainValues | return false
@@ -227,7 +240,7 @@ variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
 /-- `wots_secrets`: the starts of the `v` chains of a one-time key, from 32 seed derivations.
 Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
-def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed) :
+def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
     m (ChainIndex → Digest) := do
   let outputs ← sequenceFin fun pair : ChainPairIndex =>
     thPairWithHash parameter (keygenDomainFields (.oneTimeChainPair key pair))
@@ -235,14 +248,14 @@ def otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : M
   return fun chainIdx => hashHalfForChain chainIdx.val (outputs (chainPair chainIdx))
 
 /-- The chain ends of a one-time key. -/
-def oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed) :
+def oneTimePublicKeyWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
     m (ChainIndex → Digest) := do
   let secrets ← otsSecretsWithHash parameter key seed
   sequenceFin fun chainIdx =>
     chainWalkWithHash parameter key chainIdx 0 (chainLength - 1) (secrets chainIdx)
 
 /-- The randomizer trials `R0 + c, R0 + c + 1, ...`, stopping at the first codeword. -/
-def otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed)
+def otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
     (message : Message) (base : Randomizer) :
     Nat → Nat → m (Option (Randomizer × (ChainIndex → Digest)))
   | 0, _ => pure none
@@ -258,22 +271,22 @@ def otsSignFromWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : 
       | none => otsSignFromWithHash parameter key seed message base attempts (trial + 1)
 
 /-- `wots_sign`: derive `R0`, take the least admissible trial, then open the chains. -/
-def otsSignWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : MasterSeed)
+def otsSignWithHash (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput)
     (message : Message) : m (Option (Randomizer × (ChainIndex → Digest))) := do
   -- `R0`, the randomizer base (`TWEAK_RANDOMIZER = 7`)
   let base ← thWithHash parameter (tweakFields 7 0 0 key)
-    (littleEndianBytes 32 seed ++ littleEndianBytes 32 message)
+    (littleEndianBytes 32 seed ++ message.bytes.toList)
   otsSignFromWithHash parameter key seed message base randomizerAttemptLimit 0
 
 /-- `S || LE_32(0) || LE_32(2^32 - 1)`: what the public parameter hashes (`public_param`), the
 scheme seed, then the first and the last leaf index of the key. -/
-def parameterPayload (seed : MasterSeed) : HashInput :=
+def parameterPayload (seed : HashOutput) : HashInput :=
   littleEndianBytes 32 seed ++ littleEndianBytes 4 (BitVec.ofNat 32 0) ++
     littleEndianBytes 4 (BitVec.ofNat 32 (lifetime - 1))
 
 /-- Node `nodeIdx` at tree level `level`, from the one-time keys below it: node `j` of level
 `level` is above the leaf indices `idx` with `idx / 2^level = j`. -/
-def treeNodeWithHash (parameter : PublicParameter) (seed : MasterSeed) :
+def treeNodeWithHash (parameter : PublicParameter) (seed : HashOutput) :
     Nat → Nat → m Digest :=
   buildTree (fun nodeIdx ↦ do
       let key : LeafIndex := ⟨nodeIdx % lifetime, Nat.mod_lt _ (by decide)⟩
@@ -281,41 +294,35 @@ def treeNodeWithHash (parameter : PublicParameter) (seed : MasterSeed) :
     fun level nodeIdx ↦ tweakableHashWithHash parameter (.node (level + 1) nodeIdx)
 
 /-- The authentication path of key `e`: at level `level`, the sibling of `e / 2^level`. -/
-def treePathWithHash (parameter : PublicParameter) (seed : MasterSeed) (key : LeafIndex) :
+def treePathWithHash (parameter : PublicParameter) (seed : HashOutput) (key : LeafIndex) :
     m (Fin logLifetime → Digest) :=
   sequenceFin fun level =>
     treeNodeWithHash parameter seed level.val (Nat.xor (key.val / 2 ^ level.val) 1)
 
-/-- `Gen` (`key_gen`): hash the key's seed `S_0` into `S`, derive the public parameter and build the
-tree. -/
-def keygenFromSeedWithHash (keySeed : MasterSeed) :
-    OracleComp HashSpec (PublicKey × SchemeSeedKey) :=
+/-- `Gen` (`key_gen`): hash the secret key `S_0` into `S`, derive the public parameter and build
+the tree. -/
+def keygenWithHash (secretKey : SecretKey) :
+    OracleComp HashSpec (PublicKeyFields × SchemeSeedKey) :=
   do
-  let seed ← taggedSeedWithHash seedTag keySeed
+  let seed ← schemeSeedWithHash secretKey
   let parameter ← thWithHash 0 (keygenDomainFields .parameter) (parameterPayload seed)
   let root ← treeNodeWithHash parameter seed logLifetime 0
   return (⟨root, parameter⟩, ⟨seed, parameter⟩)
 
 /-- `Sign` at leaf index `idx`: key `idx` signs `m`, and the signature carries the key's path. -/
 def signWithHash (secretKey : SchemeSeedKey) (index : LeafIndex) (message : Message) :
-    m (Option Signature) := do
+    m (Option SignatureFields) := do
   let some (randomness, values) ← otsSignWithHash secretKey.parameter index secretKey.schemeSeed
       message
     | return none
   let path ← treePathWithHash secretKey.parameter secretKey.schemeSeed index
   return some ⟨index, randomness, values, path⟩
 
-/-- `S` and `P` from the key's seed `S_0`, as key generation derives them. -/
-def deriveSchemeSeedKey (keySeed : MasterSeed) : OracleComp HashSpec SchemeSeedKey := do
-  let seed ← taggedSeedWithHash seedTag keySeed
+/-- `S` and `P` from the secret key `S_0`, as key generation and the signer derive them. -/
+def deriveSchemeSeedKey (secretKey : SecretKey) : OracleComp HashSpec SchemeSeedKey := do
+  let seed ← schemeSeedWithHash secretKey
   let parameter ← thWithHash 0 (keygenDomainFields .parameter) (parameterPayload seed)
   return ⟨seed, parameter⟩
-
-/-- `S` again from the secret key's seed `S_0`, beside its public parameter, as the crate's signer
-derives it. -/
-def rederiveSchemeSeedKey (secretKey : SecretKey) : OracleComp HashSpec SchemeSeedKey := do
-  let seed ← taggedSeedWithHash seedTag secretKey.keySeed
-  return ⟨seed, secretKey.parameter⟩
 
 end KeyGenerationAndSigning
 
@@ -324,21 +331,21 @@ namespace RandomPermutationModel
 open Common Common.SufCma
 
 
-/-- leanXMSS in the generic SUF-CMA game: the seed, key generation, the signer of a request, the
-verifier, and the winning condition: a valid transcript without the forgery
+/-- leanXMSS in the generic SUF-CMA game: the secret key, key generation, the signer of a request,
+the verifier, and the winning condition: a valid transcript without the forgery
 (`SignerReturnedForgery`). -/
 noncomputable def schemeWithHash :
-    SchemeWithHash MasterSeed PublicKey SchemeSeedKey SigningRequest
-      (Option Signature) Forgery where
-  sample := sampleMasterSeed
-  keygen := KeyGenerationAndSigning.keygenFromSeedWithHash
+    SchemeWithHash SecretKey PublicKeyFields SchemeSeedKey SigningRequest
+      (Option SignatureFields) ForgeryFields where
+  sample := sampleSecretKey
+  keygen := KeyGenerationAndSigning.keygenWithHash
   sign sk request :=
     KeyGenerationAndSigning.signWithHash (m := OracleComp HashSpec) sk request.leafIndex
         request.message
   verify pk forgery :=
     Verification.verifyWithHash (m := OracleComp HashSpec) pk forgery.message forgery.signature
   win log forgery :=
-    decide (SigningTranscript.NoLeafIndexReused log ∧
+    decide (SigningTranscript.NoLeafIndexReusedFields log ∧
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
 attribute [local irreducible] KeyGenerationAndSigning.treeNodeWithHash
@@ -348,15 +355,15 @@ attribute [local irreducible] KeyGenerationAndSigning.treeNodeWithHash
 spec is `KeptKey`'s, `SufCma.SchemeHashSpec`: with the equal `HashSpec`, the kernel would unfold
 the computation's `support` before the specs when it checks `keptKey`. -/
 def keygenRest (key : SchemeSeedKey) :
-    OracleComp SufCma.SchemeHashSpec (PublicKey × SchemeSeedKey) := do
+    OracleComp SufCma.SchemeHashSpec (PublicKeyFields × SchemeSeedKey) := do
   let root ← KeyGenerationAndSigning.treeNodeWithHash key.parameter key.schemeSeed
     logLifetime 0
   return (⟨root, key.parameter⟩, key)
 
-theorem keygen_eq_derive (seed : MasterSeed) :
-    schemeWithHash.keygen seed =
-      KeyGenerationAndSigning.deriveSchemeSeedKey seed >>= keygenRest := by
-  simp only [schemeWithHash, KeyGenerationAndSigning.keygenFromSeedWithHash,
+theorem keygen_eq_derive (secretKey : SecretKey) :
+    schemeWithHash.keygen secretKey =
+      KeyGenerationAndSigning.deriveSchemeSeedKey secretKey >>= keygenRest := by
+  simp only [schemeWithHash, KeyGenerationAndSigning.keygenWithHash,
     KeyGenerationAndSigning.deriveSchemeSeedKey, keygenRest, bind_assoc, pure_bind]
 
 theorem keygenRest_key (key : SchemeSeedKey) :
@@ -366,21 +373,22 @@ theorem keygenRest_key (key : SchemeSeedKey) :
   obtain ⟨_, _, rfl⟩ := hkeys
   rfl
 
-/-- leanXMSS's key generation derives `S` and `P` first and keeps `S_0` and `P` as the key; its
-signer derives `S` again and signs with `S` and `P`. -/
+/-- leanXMSS's key generation derives `S` and `P` first and keeps the secret key `S_0`; its signer
+derives `S` and `P` again and signs with them. -/
 noncomputable def keptKey : KeptKey schemeWithHash SchemeSeedKey SecretKey where
   derive := KeyGenerationAndSigning.deriveSchemeSeedKey
   rest _ := keygenRest
   signWith key request := schemeWithHash.sign key request
-  keep seed key := ⟨seed, key.parameter⟩
-  rederive := KeyGenerationAndSigning.rederiveSchemeSeedKey
+  keep secretKey _ := secretKey
+  rederive := KeyGenerationAndSigning.deriveSchemeSeedKey
   keygen_eq := keygen_eq_derive
   sign_eq _ key keys hkeys := by rw [keygenRest_key key keys hkeys]
 
-/-- leanXMSS with the crate's secret key, the seed `S_0` and the public parameter: the signer
-derives `S` first. -/
+/-- leanXMSS with the statement's secret key, the seed `S_0`: the signer derives `S` and `P`
+first. -/
 noncomputable abbrev schemeWithHashFromSeed :
-    SchemeWithHash MasterSeed PublicKey SecretKey SigningRequest (Option Signature) Forgery :=
+    SchemeWithHash SecretKey PublicKeyFields SecretKey SigningRequest (Option SignatureFields)
+      ForgeryFields :=
   keptKey.scheme
 
 end RandomPermutationModel

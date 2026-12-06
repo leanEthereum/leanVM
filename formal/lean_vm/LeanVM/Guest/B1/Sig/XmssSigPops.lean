@@ -288,14 +288,16 @@ theorem sDigest_pops (σ : Val) : FallPops rd σ (sDigest (val% «main_loop2» "
 
 /-- **The check's pops** for the signature `sig` of `m` under `pk`: the leaf index's shifts and
 windows, the randomizer, the digit words, the chains' starts and the siblings. -/
-def xSegPops (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) : List Pop :=
+def xSegPops (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
+    (sig : LeanXmss.SignatureFields) : List Pop :=
   [("lx_index", (List.range 4).map fun v => eOfNat (sig.leafIndex.val >>> (8 * v))),
     ("lx_windows", (List.range 4).map fun w => ofK (addressOfIndex (lxWin sig.leafIndex.val w)))] ++
     (("randomizer", [cellOf128 sig.randomizer]) ::
       corePops (xDigestN pk m sig) (xVals sig) (xSibs sig))
 
 /-- **The check pops `xSegPops`** on a valuation holding the values it hints. -/
-theorem xSeg_pops {pk : HashSig.PublicKey} {m : HashSig.Message} {sig : LeanXmss.Signature} {σ : Val}
+theorem xSeg_pops {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message}
+    {sig : LeanXmss.SignatureFields} {σ : Val}
     (h : XSegVals pk m sig σ) : FallPops rd σ xSeg (xSegPops pk m sig) := by
   obtain ⟨hh, hw, r0, d0, s0, p0⟩ := h
   rw [xSeg_split]
@@ -309,10 +311,11 @@ theorem xSeg_pops {pk : HashSig.PublicKey} {m : HashSig.Message} {sig : LeanXmss
 /-- **`verify_lean_xmss` completes popping `xSegPops`**, given the path windows' completeness: on
 every valuation agreeing below its end with the completing one. -/
 theorem verify_lean_xmss_complete_pops_of (hW : LxWindowsC) (C : CallRel) (rd : Reader) (σ : Val)
-    (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) (hm : MemOK rd 256)
+    (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields)
+    (hm : MemOK rd 256)
     (hat : ClaimAt rd (σ sSigner) (cellOf128 pk.root) (cellOf128 pk.parameter)
-      (cellOf128 (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128)))
-    (hv : LeanXmss.verifyWithKeccak pk m sig = true) :
+      (msgLo m) (msgHi m))
+    (hv : LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     Completes C rd (val% «main_loop2» "pp") (xEnd + 1) xSeg σ
       (fun σ' => ∀ σ'', AgreeBelow (xEnd + 1) σ' σ'' → FallPops rd σ'' xSeg (xSegPops pk m sig)) :=
   (verify_lean_xmss_complete_vals_of hW C rd σ pk m sig hm hat hv).mono le_rfl le_rfl
@@ -427,7 +430,8 @@ theorem digitHints_lx (D : HashSig.Digest) :
 
 /-- **The signature's pushes**: its shifts and windows, its siblings, then its randomizer, its
 digit words and its starts. -/
-theorem xmssHints_eq (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) :
+theorem xmssHints_eq (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
+    (sig : LeanXmss.SignatureFields) :
     Hints.xmssHints pk m sig =
       [("lx_index", (List.range 4).map fun v => eOfNat (sig.leafIndex.val >>> (8 * v))),
         ("lx_windows", (List.range 4).map fun w => ofK (addressOfIndex (lxWin sig.leafIndex.val w)))] ++
@@ -466,7 +470,8 @@ theorem xmssHints_eq (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanX
   rfl
 
 /-- **The check's pops are `xmssHints`'**, stream by stream. -/
-theorem xSegPops_sameStreams (pk : HashSig.PublicKey) (m : HashSig.Message) (sig : LeanXmss.Signature) :
+theorem xSegPops_sameStreams (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
+    (sig : LeanXmss.SignatureFields) :
     SameStreams (xSegPops pk m sig) (Hints.xmssHints pk m sig) := by
   have e : xSegPops pk m sig =
       [("lx_index", (List.range 4).map fun v => eOfNat (sig.leafIndex.val >>> (8 * v))),
@@ -487,11 +492,12 @@ theorem xSegPops_sameStreams (pk : HashSig.PublicKey) (m : HashSig.Message) (sig
 /-- **`verify_lean_xmss` completes popping its hints**: on every valuation agreeing below its end
 with the completing one, the check pops `xSegPops`, which are `xmssHints pk m sig`, stream by
 stream. -/
-theorem verify_lean_xmss_complete_pops (C : CallRel) (rd : Reader) (σ : Val) (pk : HashSig.PublicKey)
-    (m : HashSig.Message) (sig : LeanXmss.Signature) (hm : MemOK rd 256)
+theorem verify_lean_xmss_complete_pops (C : CallRel) (rd : Reader) (σ : Val)
+    (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields)
+    (hm : MemOK rd 256)
     (hat : ClaimAt rd (σ sSigner) (cellOf128 pk.root) (cellOf128 pk.parameter)
-      (cellOf128 (m.extractLsb' 0 128)) (cellOf128 (m.extractLsb' 128 128)))
-    (hv : LeanXmss.verifyWithKeccak pk m sig = true) :
+      (msgLo m) (msgHi m))
+    (hv : LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true) :
     Completes C rd (val% «main_loop2» "pp") (xEnd + 1) xSeg σ (fun σ' => ∀ σ'', AgreeBelow (xEnd + 1) σ' σ'' →
       FallPops rd σ'' xSeg (xSegPops pk m sig) ∧ SameStreams (xSegPops pk m sig) (Hints.xmssHints pk m sig)) :=
   (verify_lean_xmss_complete_pops_of lxWindowsC C rd σ pk m sig hm hat hv).mono le_rfl le_rfl

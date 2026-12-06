@@ -34,7 +34,7 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     (L : MemoryImage κ) {tx : Array ℕ × Array ℕ}
     (hx : Region tx) {la : List E} (hla : la.length = 4) (lx : K) :
     ∀ (n : ℕ) (x : E) (j : ℕ), j + n < 2 ^ 64 →
-      rawXmssR.c0.price T d L tx la lx n x j ≤ n * 2800000 + 76
+      rawXmssR.c0.price T d L tx la lx n x j ≤ n * 3400000 + 76
   | 0, x, j, _ => by
     rw [rawXmssR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -50,8 +50,10 @@ theorem rawXmss_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     have := xmssAt_le h L (lx * addressOfIndex (4 * LeanVM.Guest.Fast.slotIn tx.1 tx.2 j))
     have := fr_le (h L) (fn_idx% main_loop2) (x :: la) [] (w := 5) (by simp [hla]) (by omega)
     have := xmssSig_le h hT L (frR d (fn_idx% main_loop2) (x :: la) [])
+    have hn : LeanXmss.signatureByteCount = 1556 := rfl
     rw [rawXmssR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
+    simp only [Nat.lt_add_one, ↓reduceIte, length_xmssSigBytes]
+    bound_by [xmssSigBytes_le]
     bound_ops
     link_norm
     rw [Nat.mul_succ]
@@ -63,7 +65,7 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     (L : MemoryImage κ)
     {ts : Array ℕ × Array ℕ} (hs : Region ts) (ls bb : E) {m : ℕ} (hm : m < 2 ^ 62) :
     ∀ (n j : ℕ), j + n < 2 ^ 62 →
-      rawSphincsR.c0.price T d L ts ls bb m n j ≤ n * 3234000 + 76
+      rawSphincsR.c0.price T d L ts ls bb m n j ≤ n * 6200000 + 76
   | 0, j, _ => by
     rw [rawSphincsR.c0.price_eq]
     simp only [Nat.rec_zero]
@@ -84,8 +86,10 @@ theorem rawSphincs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     have := sphincsSig_le h hT L
       (frR d (fn_idx% verify_sig_lean_sphincs) [ls * ofK (addressOfIndex (4 * LeanVM.Guest.Fast.slotIn ts.1 ts.2 (m + j))), bb]
         [])
+    have hn : Sphincs.signatureByteCount = 7740 := rfl
     rw [rawSphincsR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
+    simp only [Nat.lt_add_one, ↓reduceIte, length_sphincsSigBytes]
+    bound_by [sphincsSigBytes_le]
     bound_ops
     link_norm
     rw [Nat.mul_succ]
@@ -226,10 +230,10 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (L : MemoryImage κ) {Rg : ℕ} (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg) :
     decWitRC.price T d L dl₀ pdl₀ outs ≤
-      Rg + kidClaims (decWitR T d L dl₀ outs).children * 54300 +
+      Rg + kidClaims (decWitR T d L dl₀ outs).children * 78300 +
         outs.length * (903000 + 2 * Dl) +
-        (decWitR T d L dl₀ outs).xmssSignatures.length * 2800000 +
-        (decWitR T d L dl₀ outs).sphincsSignatures.length * 3234000 + 1592100000 + 5 * Dl := by
+        (decWitR T d L dl₀ outs).xmssSignatures.length * 3400000 +
+        (decWitR T d L dl₀ outs).sphincsSignatures.length * 6200000 + 1592100000 + 5 * Dl := by
   obtain ⟨hrx, hrs⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)

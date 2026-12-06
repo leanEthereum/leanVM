@@ -10,12 +10,15 @@ module
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.B1.Digest.Steps
+import LeanXmss.Codec
+import Sphincs.Codec
 
 /-!
 # `main`: claims, digests and cells
 
 * `claimBytes_cells`: the 64 bytes of a signature claim decoded from four cells
-  (`Sig.xmssClaimOf`, `Sig.sphincsClaimOf`) are the cells' bytes, limbs `0` and `1` each;
+  (`Sig.xmssClaimOf`, `Sig.sphincsClaimOf`) are the cells' bytes, limbs `0` and `1` each
+  (`claimBytes_xmssClaimOf`, `claimBytes_sphincsClaimOf`);
 * `digestBytes_ofCells`, `digestOfCells_scalars`: a digest held in two
   canonical cells;
 * `cellAt_eq_memAt`, `readCells_eq_memRun`: `main`'s memory reads are the digest family's.
@@ -111,6 +114,20 @@ theorem claimBytes_cells (a b c d : E) :
     claimBytesOf (Sig.cellVal a) (Sig.cellVal b) (Sig.cellPairVal c d) = cellsBytes [a, b, c, d] := by
   rw [claimBytesOf, bytes16_cellVal, bytes16_cellVal, bytes32_cellPairVal]
   simp [cellsBytes, List.append_assoc]
+
+/-- **The leanXMSS claim of four cells hashes as the cells' bytes.** -/
+theorem claimBytes_xmssClaimOf (a b c d : E) :
+    claimBytes LeanXmss.PublicKey.bytes (Sig.xmssClaimOf a b c d) = cellsBytes [a, b, c, d] := by
+  rw [claimBytes_xmss, ← claimBytes_cells]
+  simp only [Sig.xmssClaimOf, LeanXmss.PublicKeyFields.toPublicKey_fields,
+    HashSig.Message.value_ofValue]
+
+/-- **The leanSPHINCS claim of four cells hashes as the cells' bytes.** -/
+theorem claimBytes_sphincsClaimOf (a b c d : E) :
+    claimBytes Sphincs.PublicKey.bytes (Sig.sphincsClaimOf a b c d) = cellsBytes [a, b, c, d] := by
+  rw [claimBytes_sphincs, ← claimBytes_cells]
+  simp only [Sig.sphincsClaimOf, Sphincs.PublicKeyFields.toPublicKey_fields,
+    HashSig.Message.value_ofValue]
 
 /-! ## Digests in cells -/
 

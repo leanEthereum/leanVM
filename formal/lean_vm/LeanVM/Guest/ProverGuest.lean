@@ -203,8 +203,8 @@ theorem childSlotPushes_eq : Prover.childSlotPushes = Hints.childSlotPushes := b
 theorem honestPushes_eq (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.honestPushes bytecode iv s w = Hints.honestPushes bytecode iv s w := by
   simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, cellsOfBytes_eq,
-    xmssHints_eq, sphincsHints_eq, childSlotPushes_eq, childHints_eq, Prover.batchPushes,
-    Hints.batchPushes]
+    claimBytes_xmss, claimBytes_sphincs, xmssHints_eq, sphincsHints_eq, childSlotPushes_eq,
+    childHints_eq, Prover.batchPushes, Hints.batchPushes]
   rfl
 
 end
