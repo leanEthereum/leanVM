@@ -2729,9 +2729,6 @@ def glueAOf (m : String) : String :=
   | t :: _ => s!"LeanVM.Guest.CoreMode.GlueA.«{packGroup ((t.splitOn "»").headD "")}»"
   | [] => m
 
-/-- The packs: a function's is `packOf packCount` of its stable name. -/
-def packCount : ℕ := 64
-
 def packRoot : System.FilePath := "LeanVM/Guest/Pack"
 
 def packMod (dir m : String) : String := s!"LeanVM.Guest.Pack.«{dir}».{m}"
