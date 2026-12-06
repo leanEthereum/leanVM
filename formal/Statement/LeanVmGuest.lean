@@ -107,8 +107,7 @@ def statementPreimage (iv : Digest256) (statement : NodeStatement) : List UInt8 
     statement.deferredClaim.toWords.flatMap E.toBytes
 
 /-- **The statement's digest under `iv`**, a node's public input (`statement_digest`,
-`lean_ethereum.py`). The deferred claim's words carry no length: the digest tells two deferred
-claims apart only at one shape. -/
+`lean_ethereum.py`). -/
 def statementDigest (iv : Digest256) (statement : NodeStatement) : Digest256 :=
   keccak256 (statementPreimage iv statement)
 
@@ -253,13 +252,11 @@ def collisionCandidates (iv : Digest256) (statement : NodeStatement) (iv' : Dige
 
 def Collides (input input' : List UInt8) : Prop := input ≠ input' ∧ keccak256 input = keccak256 input'
 
-/-- **The statement's digest binds the IV and the statement**: two statements whose deferred
-claims' points have the same length and whose digests (under two IVs) are equal are the same
-statement under the same IV, or one of the candidate pairs is a Keccak-256 collision. The
-digest does not record the point's length. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
+/-- **The statement's digest binds the IV and the statement**: two statements whose digests
+(under two IVs) are equal are the same statement under the same IV, or one of the candidate pairs
+is a Keccak-256 collision. Proved by `LeanVM.Guest.Binding.digest_binds`. -/
 def StatementDigestBinds : Prop :=
   ∀ (iv iv' : Digest256) (statement statement' : NodeStatement),
-    statement.deferredClaim.bytecodePoint.length = statement'.deferredClaim.bytecodePoint.length →
     statementDigest iv statement = statementDigest iv' statement' →
     (iv = iv' ∧ statement = statement') ∨
       ∃ p ∈ collisionCandidates iv statement iv' statement', Collides p.1 p.2

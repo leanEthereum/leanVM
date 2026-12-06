@@ -62,10 +62,9 @@ which follows every definition it unfolds to.
   execution is extracted from the proof and the adversary's transcript, or the extracted one does
   not decode to the deployed IV, `s` and a witness holding it, nor give a Keccak-256 collision
   among `collisionCandidates`, with probability at most the bound of `KnowledgeSoundness`.
-* `decode_binds`: a consumer whose statement `s₀` (its deferred claim of the bytecode's shape) has,
-  under the IV
-  `iv`, the public input's digest learns that the decoded IV and statement are `iv` and `s₀`,
-  or holds an explicit Keccak-256 collision.
+* `decode_binds`: a consumer whose statement `s₀` has, under the IV `iv`, the public input's digest
+  learns that the decoded IV and statement are `iv` and `s₀`, or holds an explicit Keccak-256
+  collision.
 
 They rest on B2 (`b2SoundL`: the kernel-checked certificates, `VsDimsKnown`, `VsKnown` and
 the walks' obligations) and B1 (`B1.Main.main_sound_V_of_sub` with
@@ -113,10 +112,9 @@ call relation that unfolds along a frame map (`Located.MainSoundV`).
   statement of that input's digest under the decoded IV, and a witness holding it (`NodeRelation`).
   B2 gives `main`'s body at its frame with every call located (`mainBodyL_of`); the located
   relation unfolds along the memory's frame map (`Located.unfoldsV_RL`), so B1 applies to it.
-* `decode_binds_of`: a consumer whose own statement `s₀` (its deferred claim of the bytecode's
-  shape) has, under the
-  IV `iv`, the public input's digest learns that the decoded IV and statement are `iv` and
-  `s₀`, or holds an explicit Keccak-256 collision (`collisionCandidates`).
+* `decode_binds_of`: a consumer whose own statement `s₀` has, under the IV `iv`, the public input's
+  digest learns that the decoded IV and statement are `iv` and `s₀`, or holds an explicit
+  Keccak-256 collision (`collisionCandidates`).
 * `aggregate_knowledge_of`, `aggregate_sound_outer_of : MemoryAggregateSound (decodeWith W)`:
   composed with knowledge soundness in the random-permutation model, in `LeanVM/Guest/EndRpm.lean`.
 
@@ -190,18 +188,16 @@ theorem guest_knowledge_of (h : SoundHyps W) : MemoryGuestKnowledge (decodeWith 
     (Located.rlg_le_rel t.memory) _ _ h0 h1 hb
 
 /-- **What a consumer learns**: a valid execution of the guest on the digest of its statement
-`s₀` under the IV `iv` (`s₀`'s deferred claim of the bytecode's shape: `bytecode`'s `23`
-coordinates, which the outer verifier's check that it holds implies) decodes to
-`iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
-candidates. -/
+`s₀` under the IV `iv` decodes to `iv` and `s₀`, or its memory and `s₀` give a Keccak-256
+collision among the explicit candidates. -/
 theorem decode_binds_of (h : SoundHyps W) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
-    (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
+    (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decodeWith W t.memory).iv = iv ∧ (decodeWith W t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decodeWith W t.memory).iv
         (decodeWith W t.memory).statement iv s₀, Collides p.1 p.2 := by
   obtain ⟨hd, hrel⟩ := guest_knowledge_of h input t hv
-  exact decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
+  exact decoded_binds hpub hd
 
 /-! ## With B1's witnesses -/
 
@@ -229,11 +225,11 @@ theorem guest_knowledge_V (hb2 : B2SoundL) (hv : B1.Main.SubSoundW bytecode piOf
 theorem decode_binds_V (hb2 : B2SoundL)
     (hv : B1.Main.SubSoundW bytecode piOf) {input : PublicInput} {t : Execution guestProgram}
     (hvt : ValidExecution guestProgram input t) {iv : Digest256} {s₀ : NodeStatement}
-    (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode) (hpub : publicInputDigest input = statementDigest iv s₀) :
+    (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decodeV piOf t.memory).iv = iv ∧ (decodeV piOf t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decodeV piOf t.memory).iv
         (decodeV piOf t.memory).statement iv s₀, Collides p.1 p.2 :=
-  decode_binds_of (soundHyps_of_sub hb2 hv) hvt hs₀ hpub
+  decode_binds_of (soundHyps_of_sub hb2 hv) hvt hpub
 
 end
 end LeanVM.Guest.End
@@ -371,19 +367,16 @@ theorem guest_children_typed {input : PublicInput} {t : Execution guestProgram}
     (Located.rlg_le_rel t.memory) _ hb hc
 
 /-- **What a consumer learns**: a valid execution of the guest on the digest of its statement
-`s₀` under the IV `iv` (`s₀`'s deferred claim of the bytecode's shape: `bytecode`'s `23`
-coordinates, which the outer verifier's check that it holds implies) decodes to
-`iv` and `s₀`, or its memory and `s₀` give a Keccak-256 collision among the explicit
-candidates. -/
+`s₀` under the IV `iv` decodes to `iv` and `s₀`, or its memory and `s₀` give a Keccak-256
+collision among the explicit candidates. -/
 theorem decode_binds {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t)
-    {iv : Digest256} {s₀ : NodeStatement} (hs₀ : s₀.deferredClaim.HasBytecodeShape bytecode)
-    (hpub : publicInputDigest input = statementDigest iv s₀) :
+    {iv : Digest256} {s₀ : NodeStatement} (hpub : publicInputDigest input = statementDigest iv s₀) :
     ((decode t.memory).iv = iv ∧ (decode t.memory).statement = s₀) ∨
       ∃ p ∈ collisionCandidates (decode t.memory).iv (decode t.memory).statement iv s₀,
         Collides p.1 p.2 := by
   obtain ⟨hd, hrel⟩ := guest_knowledge input t hv
-  exact Binding.decoded_binds hs₀ hrel.hasBytecodeShape hpub hd
+  exact Binding.decoded_binds hpub hd
 
 /-- **Soundness, the existential form**: a valid execution of the guest on `input` gives an IV and
 a statement of the input's digest, of the guest's shape, that a witness holds (`NodeRelation`). -/

@@ -10,7 +10,6 @@ module
 public import Statement.LeanVmGuest
 public import Statement.LeanSphincs
 import LeanVM.Protocol.KeccakHash
-public import LeanVM.Facts.BytecodeShape
 import LeanVM.Semantics.Lemmas
 
 /-!
@@ -22,17 +21,12 @@ deferred claim's cells, each as its two lanes (`statement_digest`,
 (`digestBytes`, 32 bytes; `claimBytes`, 64; `E.toBytes`, 16). So
 two statements with the same digest are equal, or one of the three Keccak-256
 hashes on the way was given two different inputs with the same output: the pairs
-`collisionCandidates` lists (`statementDigest_binds_of_length`, and
-`digest_binds : StatementDigestBinds`).
-
-The deferred claim's cells carry no lengths: `[x] ++ [y]` and `[x, y] ++ []` are the same cells.
-The binding needs the two deferred claims' points to have the same length, which
-`BytecodeClaim.HasBytecodeShape` gives at one bytecode (`statementDigest_binds`). Nothing
-else is assumed of the statements.
+`collisionCandidates` lists (`statementDigest_binds`, and
+`digest_binds : StatementDigestBinds`). Nothing is assumed of the statements: the deferred
+claim's words end in one value, so they determine the point.
 
 A consumer compares the public input's digest with that of its own statement under the deployed
-IV, while the guest's execution decodes an IV and a statement of that digest
-(`decoded_binds`; the decoded statement's shape is `NodeRelation.hasBytecodeShape`'s).
+IV, while the guest's execution decodes an IV and a statement of that digest (`decoded_binds`).
 -/
 
 namespace LeanVM.Guest.Binding
@@ -111,21 +105,19 @@ theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
       claimListPreimage Sphincs.PublicKey.bytes l') : l = l' :=
   claimListPreimage_inj (fun ⟨_⟩ ⟨_⟩ h ↦ congrArg _ h) h
 
-/-- Two deferred claims with the same words and points of the same length are equal. -/
-theorem toWords_inj {c c' : BytecodeClaim}
-    (hb : c.bytecodePoint.length = c'.bytecodePoint.length) (h : c.toWords = c'.toWords) : c = c' := by
+/-- Two deferred claims with the same words are equal. -/
+theorem toWords_inj {c c' : BytecodeClaim} (h : c.toWords = c'.toWords) : c = c' := by
   obtain ⟨b, v⟩ := c
   obtain ⟨b', v'⟩ := c'
-  simp only [BytecodeClaim.toWords] at h hb
-  obtain ⟨h1, h2⟩ := List.append_inj h hb
+  simp only [BytecodeClaim.toWords] at h
+  obtain ⟨h1, h2⟩ := List.append_inj' h rfl
   simp only [List.cons.injEq, and_true] at h2
   subst h1 h2
   rfl
 
-/-- The outer preimage determines the IV, the two claim lists' digests, the DA digest and, at a
-fixed point length, the deferred claim. -/
+/-- The outer preimage determines the IV, the two claim lists' digests, the DA digest and the
+deferred claim. -/
 theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
-    (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
     (h : statementPreimage iv s = statementPreimage iv' s') :
     iv = iv' ∧
       claimListDigest LeanXmss.PublicKey.bytes s.claims.xmss =
@@ -140,21 +132,20 @@ theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
   obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp [digestBytes_length])
   have hcells := flatMap_inj (n := 16) (by decide) length_eBytes (fun _ _ ↦ eBytes_inj) h5
   exact ⟨digestBytes_injective h1, digestBytes_injective h2, digestBytes_injective h3,
-    digestBytes_injective h4, toWords_inj hb hcells⟩
+    digestBytes_injective h4, toWords_inj hcells⟩
 
 /-! ## The binding -/
 
-/-- **The statement's digest binds**, at point lengths equal on both sides: the IVs and the
-statements are equal, or a candidate pair is a Keccak-256 collision. -/
-theorem statementDigest_binds_of_length {iv iv' : Digest256} {s s' : NodeStatement}
-    (hb : s.deferredClaim.bytecodePoint.length = s'.deferredClaim.bytecodePoint.length)
+/-- **The statement's digest binds the IV and the statement**: the IVs and the statements are
+equal, or a candidate pair is a Keccak-256 collision. -/
+theorem statementDigest_binds {iv iv' : Digest256} {s s' : NodeStatement}
     (h : statementDigest iv s = statementDigest iv' s') :
     (iv = iv' ∧ s = s') ∨ ∃ p ∈ collisionCandidates iv s iv' s', Collides p.1 p.2 := by
   by_cases h0 : statementPreimage iv s = statementPreimage iv' s'
   swap
   · exact Or.inr ⟨(statementPreimage iv s, statementPreimage iv' s'),
       by simp [collisionCandidates], And.intro h0 h⟩
-  obtain ⟨hiv, hx, hp, hda, hdef⟩ := statementPreimage_inj hb h0
+  obtain ⟨hiv, hx, hp, hda, hdef⟩ := statementPreimage_inj h0
   by_cases h2 : claimListPreimage LeanXmss.PublicKey.bytes s.claims.xmss =
       claimListPreimage LeanXmss.PublicKey.bytes s'.claims.xmss
   swap
@@ -177,19 +168,9 @@ theorem statementDigest_binds_of_length {iv iv' : Digest256} {s s' : NodeStateme
   subst e1 e2 hda hdef
   rfl
 
-/-- **The statement's digest binds the IV and the statement**, for two statements whose
-deferred claims have the shape of one bytecode: the IVs and the statements are equal, or one
-of the candidate pairs is a Keccak-256 collision. The shape fixes the length of the deferred
-claim's point, which its cells do not record. -/
-theorem statementDigest_binds {b : List K} {iv iv' : Digest256} {s s' : NodeStatement}
-    (hs : s.deferredClaim.HasBytecodeShape b) (hs' : s'.deferredClaim.HasBytecodeShape b)
-    (h : statementDigest iv s = statementDigest iv' s') :
-    (iv = iv' ∧ s = s') ∨ ∃ p ∈ collisionCandidates iv s iv' s', Collides p.1 p.2 :=
-  statementDigest_binds_of_length (hs.trans hs'.symm) h
-
-/-- **`StatementDigestBinds`** (`Statement/LeanVmGuest.lean`): `statementDigest_binds_of_length`. -/
+/-- **`StatementDigestBinds`** (`Statement/LeanVmGuest.lean`): `statementDigest_binds`. -/
 theorem digest_binds : StatementDigestBinds :=
-  fun _ _ _ _ hb h ↦ statementDigest_binds_of_length hb h
+  fun _ _ _ _ h ↦ statementDigest_binds h
 
 /-! ## What a consumer learns -/
 
@@ -197,12 +178,11 @@ theorem digest_binds : StatementDigestBinds :=
 statement `s₀`'s under the deployed IV `iv`; an execution decodes an IV and a statement `s` of
 the same digest. Then the decoded IV is `iv` and `s` is `s₀`, or a candidate pair is a
 Keccak-256 collision. -/
-theorem decoded_binds {b : List K} {iv iv' : Digest256} {s₀ s : NodeStatement}
-    {input : PublicInput} (hs₀ : s₀.deferredClaim.HasBytecodeShape b) (hs : s.deferredClaim.HasBytecodeShape b)
+theorem decoded_binds {iv iv' : Digest256} {s₀ s : NodeStatement} {input : PublicInput}
     (hpub : publicInputDigest input = statementDigest iv s₀)
     (hdec : statementDigest iv' s = publicInputDigest input) :
     (iv' = iv ∧ s = s₀) ∨ ∃ p ∈ collisionCandidates iv' s iv s₀, Collides p.1 p.2 :=
-  statementDigest_binds hs hs₀ (hdec.trans hpub)
+  statementDigest_binds (hdec.trans hpub)
 
 end
 end LeanVM.Guest.Binding
