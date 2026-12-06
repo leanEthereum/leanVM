@@ -11,8 +11,6 @@ public import XmssSecurity.Proof.CappedEncodingGameTrace
 public import XmssSecurity.Proof.ChainTableTrajectories
 
 -- XmssSecurity/Proof/Bridge/Model.lean
-section
-
 @[expose] public section
 
 /-!
@@ -76,11 +74,7 @@ theorem refGame_eq (adversary : LeanXmss.Security.Adversary) :
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/OwnReal.lean
-section
-
 @[expose] public section
 
 /-!
@@ -307,11 +301,7 @@ theorem realGame_hasHashQueryBound (adversary : LeanXmss.Security.Adversary) (q 
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Scan/Card.lean
-section
-
 @[expose] public section
 
 /-!
@@ -320,10 +310,9 @@ section
 `validDigests` is in bijection with the digit words of sum `T`, which `LeanXmss.Code` counts.
 -/
 
-set_option maxRecDepth 100000
-
 namespace XmssSecurity.TargetSum
 
+set_option maxRecDepth 4000 in
 /-- A codeword is determined by its digits. -/
 theorem validDigests_card_eq :
     validDigests.card = (Finset.univ.filter Valid : Finset Encoding).card := by
@@ -339,14 +328,15 @@ theorem validDigests_card_eq :
     exact ⟨d, Finset.mem_filter.mpr ⟨Finset.mem_univ _,
       x, decodeDigest_eq_some_iff.mpr ⟨hd, (Finset.mem_filter.mp hx).2⟩⟩, hd⟩
 
+set_option maxRecDepth 4000 in
 /-- The two libraries' digit words of sum `T` are the same set. -/
 theorem card_valid_eq_codeCount :
     (Finset.univ.filter Valid : Finset Encoding).card =
-      LeanXmss.Codeword.codeCount LeanXmss.targetSum := by
-  have hv : ∀ x : Encoding, Valid x ↔ HashSig.digitSum x = LeanXmss.targetSum := fun _ => by
-    unfold Valid sum HashSig.digitSum
+      Common.Codeword.codeCount HashSig.chainLength LeanXmss.chainCount LeanXmss.targetSum := by
+  have hv : ∀ x : Encoding, Valid x ↔ ∑ i, (x i).val = LeanXmss.targetSum := fun _ => by
+    unfold Valid sum
     exact Iff.rfl
-  unfold LeanXmss.Codeword.codeCount
+  unfold Common.Codeword.codeCount
   exact Finset.card_bij (fun x _ => x)
     (fun x hx => Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hv x).mp (Finset.mem_filter.mp hx).2⟩)
     (fun _ _ _ _ h => h)
@@ -366,11 +356,7 @@ theorem validDigests_card_le_two_pow_111 : validDigests.card ≤ 2 ^ 111 := by
 end XmssSecurity.TargetSum
 end
 
-end
-
 -- XmssSecurity/Scan/Ghost.lean
-section
-
 @[expose] public section
 
 /-!
@@ -502,11 +488,7 @@ noncomputable def overBudget (Q : ℕ) (input : (OracleWorld + SigningSpec).Doma
 end XmssSecurity.Ghost
 end
 
-end
-
 -- XmssSecurity/Scan/Potential.lean
-section
-
 @[expose] public section
 
 /-!
@@ -579,11 +561,7 @@ noncomputable def V : Nat :=
 end XmssSecurity.Partner
 end
 
-end
-
 -- XmssSecurity/Scan/Selection.lean
-section
-
 @[expose] public section
 
 /-!
@@ -837,11 +815,7 @@ theorem selection_uniform_eq (secretKey : SecretKey) (leafIndex : LeafIndex) (me
 end XmssSecurity.Scan
 end
 
-end
-
 -- XmssSecurity/Scan/Step.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1363,11 +1337,7 @@ end Query
 end XmssSecurity.Partner
 end
 
-end
-
 -- XmssSecurity/Scan/Leaves.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1599,11 +1569,7 @@ theorem frozen_sign_agree {request : SignRequest} {cache : QueryCache HashSpec}
 end XmssSecurity.Ghost
 end
 
-end
-
 -- XmssSecurity/Scan/Ledger.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2034,11 +2000,7 @@ end Sign
 end XmssSecurity.Ghost
 end
 
-end
-
 -- XmssSecurity/Scan/SignStep.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2124,11 +2086,7 @@ theorem sign_collision_le (leafIndex : LeafIndex) (message : Message) (cache : Q
 end XmssSecurity.Ghost
 end
 
-end
-
 -- XmssSecurity/Scan/Phase.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2626,11 +2584,7 @@ theorem f4_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
 end XmssSecurity.Ghost
 end
 
-end
-
 -- XmssSecurity/Scan/PerKey.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2800,8 +2754,6 @@ theorem momentA_le_N {Q : ℕ} (hQ : Q < 2 ^ 127) : ENNReal.ofReal (momentA pRea
   rw [hd]
   have hQ' : (Q : ℝ) ≤ 2 ^ 127 := by exact_mod_cast hQ.le
   have hp := pReal_ge
-  have hp1 := pReal_le_one
-  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   unfold momentA momentK
   by_cases hsmall : (Q : ℝ) ≤ 2 ^ 127 - 2 ^ 75
   · nlinarith
@@ -2926,11 +2878,7 @@ theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 12
 end XmssSecurity.Ghost
 end
 
-end
-
 -- XmssSecurity/Proof/CachedSelectionBound.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3084,11 +3032,7 @@ theorem cappedDetailedGameAfterKeygenWithSigningTrace_eq_map (adversary : Advers
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/OwnSecondLane.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3205,7 +3149,7 @@ theorem expectedSimulatedQueryCount_source_le (P : OracleWorld.Domain → Prop) 
         expectedSimulatedCost (impl publicKey secretKey) (fun input _ => if OnWorld P input then 1 else 0)
           computation ((cache, trace), k) := by
   induction computation using OracleComp.inductionOn with
-  | pure value => intros; simp
+  | pure _ => intros; simp
   | query_bind input next ih =>
       intro cache trace k
       rw [expectedSimulatedCost_query_bind, simulateQ_source_query_bind, expectedSimulatedQueryCount_bind_tsum,
@@ -3455,6 +3399,4 @@ theorem hasSecondLaneBound (q : Nat) (adversary : Adversary) (hown : OwnHashBoun
         _ = _ := one_mul _
 
 end XmssSecurity
-end
-
 end

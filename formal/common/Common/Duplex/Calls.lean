@@ -10,8 +10,6 @@ public import Common.Defs
 public import VCVio.OracleComp.EvalDist.Sum
 
 -- Common/Duplex/Spec.lean
-section
-
 @[expose] public section
 
 /-!
@@ -178,11 +176,7 @@ end Common.SeedDuplex
 
 end
 
-end
-
 -- Common/Duplex/Defs.lean
-section
-
 @[expose] public section
 
 /-!
@@ -262,11 +256,7 @@ end Programs
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Lazy.lean
-section
-
 @[expose] public section
 
 /-!
@@ -388,7 +378,7 @@ theorem freshAns_run (s : SimSt Dg St Root n) (x : St) (c : (GSpec Msg Dg Root Z
       (fun y ↦ (y, projSC (s, c))) <$> ($ᵗ St : ProbComp St) := by
   unfold freshAns
   split
-  · next r j hrj =>
+  · next r j _ =>
     split_ifs with hu
     · simp [simulateQ_map, OracleSpec.simulateQ_romImpl_liftM_run, Functor.map_map]
     · have hc : c (.inr (r, j)) = none := by
@@ -558,11 +548,7 @@ theorem run'_simImpl_evalDistEq {α : Type} (X : OracleComp (Rom2 Msg Dg St) α)
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Table.lean
-section
-
 @[expose] public section
 
 /-!
@@ -742,11 +728,7 @@ theorem tab_F (g : Tab Root Z n) (x : St) (s : SimSt Dg St Root n)
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Inv.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1183,11 +1165,7 @@ theorem good_step (g : Tab Root Z n) (iv : Dg) (t : (Rom2 Msg Dg St).Domain)
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Chal.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1377,17 +1355,12 @@ theorem chal_ok (g : Tab Root Z n) (iv : Dg) (r : Root) (s : SimSt Dg St Root n)
     rw [← he₂y, hG₂.inv.out e₂ he₂ r _ he₂l]
   | succ i =>
     simp only [List.getElem_cons_succ]
-    have hi' : i < (branchIdx n).length := by simp [hz₃] at hi; simpa using hi
     simp only [hz₃, List.getElem_map, branchIdx_getElem]
 
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Budget.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1436,9 +1409,9 @@ theorem tab_F_run_fresh (g : Tab Root Z n) (x : St) (s : SimSt Dg St Root n)
     · simp [simulateQ_eagerImpl_liftM, map_eq_bind_pure_comp]
     · simp only [map_eq_bind_pure_comp]
       simp
-      erw [tabOuter_G_run]
+      rw [tabOuter_G_run]
       simp only [hc (r, j), Option.getD_none, pure_bind]
-      erw [simulateQ_eagerImpl_liftM]
+      rw [simulateQ_eagerImpl_liftM]
       simp [Functor.map_map]
   · next hrj =>
     simp only [hrj]
@@ -1543,11 +1516,7 @@ theorem prob_bad_le {εc : ℝ≥0∞}
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Main.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1681,7 +1650,7 @@ theorem tab_coin_run (g : Tab Root Z n) (k : ℕ) (s : SimSt Dg St Root n)
   rw [tabImpl, foldWith_run]
   simp only [simImpl, StateT.run_monadLift, monadLift_self, simulateQ_bind, StateT.run_bind,
     simulateQ_pure, StateT.run_pure]
-  erw [simulateQ_eagerImpl_liftM]
+  rw [simulateQ_eagerImpl_liftM]
   simp [Functor.map_map]
 
 theorem tab_H_run (g : Tab Root Z n) (m : Msg) (s : SimSt Dg St Root n)
@@ -1929,11 +1898,7 @@ theorem duplex_le [Inhabited Z] {εc : ℝ≥0∞}
 end Common.SeedDuplex
 end
 
-end
-
 -- Common/Duplex/Calls.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1996,6 +1961,4 @@ theorem isWeightBound_simImpl (t : (Rom2 Msg Dg St).Domain) (s : SimSt Dg St Roo
 end Weights
 
 end Common.SeedDuplex
-end
-
 end

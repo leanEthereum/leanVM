@@ -1,5 +1,6 @@
 module
 
+public import Common.Codeword
 public import Common.LoopWalk
 public import Common.Message
 public import Common.UniformBytes
@@ -55,8 +56,6 @@ public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.Basic.ENNReal.BigOperators
 
 -- FORS/Base/Domination.lean
-section
-
 @[expose] public section
 
 /-! Potentials of independent virtual disclosures. A potential is a function of the multiset of
@@ -131,11 +130,7 @@ end Slot
 end FORS.Base.Domination
 end
 
-end
-
 -- FORS/Base/Probability.lean
-section
-
 @[expose] public section
 
 /-!
@@ -238,80 +233,14 @@ theorem uniformSample_bind_update_evalDistEq {D R : Type} [Finite D] [DecidableE
   exact EvalDistEq.of_evalDist_eq h
 end
 
-end
-
 -- FORS/Base/Prelude.lean
-section
-
 @[expose] public section
 
 /-!
-Generic oracle and sampling lemmas the proof uses: counting selected queries (`QueryCap.counted`),
-splitting a uniform table along an injection (`UniformTableSplit.uniform_join`), and extracting one
-cell of a uniform table (`FiniteGraphSampling.evalDist_table_extract`).
+Generic sampling lemmas the proof uses: splitting a uniform table along an injection
+(`UniformTableSplit.uniform_join`), and extracting one cell of a uniform table
+(`FiniteGraphSampling.evalDist_table_extract`).
 -/
-
-namespace FORS.QueryCap
-
-open _root_.OracleComp OracleSpec
-
-variable {Index : Type} {spec : OracleSpec Index} {Result Next : Type}
-  (selected : Index → Prop) [DecidablePred selected]
-
-noncomputable def counted (computation : OracleComp spec Result) : OracleComp spec (Result × Nat) :=
-  OracleComp.construct (fun result => pure (result, 0))
-    (fun input _ next => do
-      let answer ← liftM (spec.query input)
-      let result ← next answer
-      pure (result.1, (if selected input then 1 else 0) + result.2)) computation
-
-theorem counted_pure (result : Result) : counted selected (pure result : OracleComp spec Result) = pure (result, 0) := rfl
-
-theorem counted_query_bind (input : spec.Domain) (next : spec.Range input → OracleComp spec Result) :
-    counted selected (liftM (spec.query input) >>= next) = (do
-      let answer ← liftM (spec.query input)
-      let result ← counted selected (next answer)
-      pure (result.1, (if selected input then 1 else 0) + result.2)) := rfl
-
-theorem counted_query (input : spec.Domain) :
-    counted selected (liftM (spec.query input)) =
-      (fun answer => (answer, if selected input then 1 else 0)) <$>
-        (liftM (spec.query input) : OracleComp spec _) := by
-  change (do
-    let answer ← liftM (spec.query input)
-    pure (answer, (if selected input then 1 else 0) + 0)) = _
-  simp only [Nat.add_zero, pure_bind, bind_pure_comp]
-
-theorem simulate_withCost {α : Type _} {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl spec m) (computation : OracleComp spec α) :
-    simulateQ impl (counted selected computation) =
-      (simulateQ (impl.withAddCost (fun input => if selected input then 1 else (0 : Nat))) computation).run := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      simp only [counted_query_bind, simulateQ_bind, simulateQ_spec_query, simulateQ_pure, ih,
-        WriterT.run_bind]
-      simp [QueryImpl.withAddCost, QueryImpl.withCost,
-        WriterT.run_bind, WriterT.run_liftM, WriterT.run_tell, map_eq_bind_pure_comp, bind_assoc]
-      rfl
-
-theorem counted_bind (computation : OracleComp spec Result) (next : Result → OracleComp spec Next) :
-    counted selected (computation >>= next) = (do
-      let first ← counted selected computation
-      let second ← counted selected (next first.1)
-      pure (second.1, first.2 + second.2)) := by
-  induction computation using OracleComp.inductionOn with
-  | pure result => simp only [pure_bind, counted_pure, zero_add, Prod.mk.eta, bind_pure]
-  | query_bind input continuation ih =>
-      simp only [bind_assoc, counted_query_bind, ih, pure_bind, Nat.add_assoc]
-
-theorem counted_map (computation : OracleComp spec Result) (f : Result → Next) :
-    counted selected (f <$> computation) = (fun result => (f result.1, result.2)) <$> counted selected computation := by
-  rw [show f <$> computation = computation >>= fun result => pure (f result) from (bind_pure_comp f computation).symm,
-    counted_bind]
-  simp only [counted_pure, Nat.add_zero, bind_pure_comp, map_pure]
-
-end FORS.QueryCap
 
 namespace FORS.UniformTableSplit
 
@@ -424,11 +353,7 @@ theorem evalDist_table_extract {Result : Type} (cell : Cell)
 end FORS.FiniteGraphSampling
 end
 
-end
-
 -- FORS/Base/Virtual.lean
-section
-
 @[expose] public section
 
 section
@@ -835,11 +760,7 @@ end FORS.Base.H0
 end
 end
 
-end
-
 -- FORS/Base/VirtualOnce.lean
-section
-
 @[expose] public section
 
 /-! A virtual future for signers that never sign a message twice. A slot is one future signature:
@@ -977,11 +898,7 @@ end Once
 end FORS.Base.Domination
 end
 
-end
-
 -- FORS/Base/VirtualMono.lean
-section
-
 @[expose] public section
 
 /-! The one-coin virtual future for monotone base functions. The FORS witness (a cover
@@ -1074,11 +991,7 @@ variable {Φ : Multiset V → ℝ≥0∞}
 end FORS.Security.Domination
 end
 
-end
-
 -- FORS/ScanSigner/LoopWalk.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1524,11 +1437,7 @@ end Group
 end FORS.LoopWalk
 end
 
-end
-
 -- FORS/ScanSigner/Group.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1648,7 +1557,7 @@ theorem grp_fresh [Nonempty α] (st : α → St) (hst : ∀ r, st r = .fresh) (e
 omit [DecidableEq α] in
 theorem grp_ne_top [Nonempty α] (hU : U.Nonempty) (st : α → St) (ext : α → Multiset V) {F : Multiset V → ℝ≥0∞}
     (hF : ∀ e, F e ≠ ⊤) (d : Multiset V) : grp σ p A U st ext F d ≠ ⊤ := by
-  set B := (∑ x, F (d + ext x)) + F d + freshAvg U (fun v => F (d + {v})) with hB
+  set B := (∑ x, F (d + ext x)) + F d + freshAvg U (fun v => F (d + {v}))
   have hBt : B ≠ ⊤ := ENNReal.add_ne_top.2 ⟨ENNReal.add_ne_top.2 ⟨ENNReal.sum_ne_top.2 fun x _ => hF _, hF d⟩,
     freshAvg_ne_top hU fun _ => hF _⟩
   refine ne_top_of_le_ne_top hBt ?_
@@ -1788,18 +1697,18 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
     p * freshAvg U (fun v => grp σ p A U (Function.update st y .hit) (Function.update ext y (newExt v)) F d) +
         (1 - p) * grp σ p A U (Function.update st y .miss) ext F d ≤
       grp σ p A U st ext (fun e => (1 - p) * F e + p * freshAvg U fun v => w * F (e + {v}) + (1 - w) * F e) d := by
-  set base := F d with hbase
-  set favg := freshAvg U (fun v => F (d + {v})) with hfavg
+  set base := F d
+  set favg := freshAvg U (fun v => F (d + {v}))
   have hbf : base ≤ favg := by
     calc base = freshAvg U (fun _ => F d) := (freshAvg_const U hU _).symm
       _ ≤ _ := freshAvg_mono U fun v _ => hF _ _ (Multiset.le_add_right _ _)
-  set δ := favg - base with hδ
+  set δ := favg - base
   have hfb : favg = base + δ := (add_tsub_cancel_of_le hbf).symm
   have hbt : base ≠ ⊤ := hfin d
   have hft : favg ≠ ⊤ := freshAvg_ne_top hU fun _ => hfin _
   have hδt : δ ≠ ⊤ := ne_top_of_le_ne_top hft tsub_le_self
-  set c := (Fintype.card α : ℝ≥0∞)⁻¹ with hc
-  set item : α → ℝ≥0∞ := fun x => F (d + ext x) with hitem
+  set c := (Fintype.card α : ℝ≥0∞)⁻¹
+  set item : α → ℝ≥0∞ := fun x => F (d + ext x)
   -- the hit branch, averaged over the view
   have hhit : freshAvg U (fun v => grp σ p A U (Function.update st y .hit) (Function.update ext y (newExt v)) F d) ≤
       c * gv σ p (Function.update st y .hit) (Function.update item y (base + δ)) base (base + δ) A := by
@@ -1866,8 +1775,6 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
               refine freshAvg_mono U fun v _ => ?_
               calc F (d + {v}) = freshAvg U (fun _ => F (d + {v})) := (freshAvg_const U hU _).symm
                 _ ≤ _ := freshAvg_mono U fun v' _ => hF _ _ (Multiset.le_add_right _ _)
-    have hp1 : p ≠ ⊤ := ne_top_of_le_ne_top one_ne_top hp
-    have hw1 : w ≠ ⊤ := ne_top_of_le_ne_top one_ne_top hw
     have hlin : grp σ p A U st ext (fun e => (1 - p) * F e + p * freshAvg U fun v => w * F (e + {v}) + (1 - w) * F e) d =
         (1 - p) * grp σ p A U st ext F d + p * (w * grp σ p A U st ext (fun e => freshAvg U fun v => F (e + {v})) d +
           (1 - w) * grp σ p A U st ext F d) := by
@@ -1906,11 +1813,7 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
 end FORS.LoopWalk
 end
 
-end
-
 -- FORS/Scheme.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2928,11 +2831,7 @@ end Seeded
 end FORS
 end
 
-end
-
 -- FORS/Crate.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3109,11 +3008,7 @@ def sign (seed : MasterSeed) (message : Message) : m (Option Signature) := do
 end FORS.Crate
 end
 
-end
-
 -- FORS/Statement.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3211,11 +3106,7 @@ end Security
 end FORS
 end
 
-end
-
 -- FORS/CoverBound/Moments.lean
-section
-
 @[expose] public section
 
 /-! **One FORS tree.** A target leaf of a tree is covered by a multiset `X` of disclosed leaves of
@@ -3380,11 +3271,7 @@ theorem avgR_missR_mul (t t' : FLeaf) :
 end FORS.Security.H0
 end
 
-end
-
 -- FORS/CoverBound/FirstMoment.lean
-section
-
 @[expose] public section
 
 /-! **The first per-tree moment.** The cover fraction of one tree, averaged over `n` independent
@@ -3419,11 +3306,7 @@ theorem Ψ1R_eq (n : ℕ) : Ψ1R n = 1 - (1 - 1 / leavesR) ^ n := by
 end FORS.Security.H0
 end
 
-end
-
 -- FORS/CoverBound/SecondMoment.lean
-section
-
 @[expose] public section
 
 /-! **The second per-tree moment.** The square of the cover fraction is the average over pairs of
@@ -3498,11 +3381,7 @@ theorem Ψ2R_eq (n : ℕ) : Ψ2R n = 1 - 2 * (1 - 1 / leavesR) ^ n +
 end FORS.Security.H0
 end
 
-end
-
 -- FORS/CoverBound/MomentBounds.lean
-section
-
 @[expose] public section
 
 /-! **Rational upper bounds of the per-tree moments.** The closed forms of `Ψ1(n)` and `Ψ2(n)`
@@ -3571,7 +3450,6 @@ theorem cdivZ_natCast (a b : ℕ) (hb : 0 < b) : cdivZ a b = (cdiv a b : ℤ) :=
   have h1' : (b : ℤ) * ((a + b - 1) / b : ℕ) + ((a + b - 1) % b : ℕ) = a + b - 1 := by
     rw [← h3]; exact_mod_cast h1
   have h2' : (((a + b - 1) % b : ℕ) : ℤ) < b := by exact_mod_cast h2
-  have h4 : (0 : ℤ) ≤ (((a + b - 1) % b : ℕ) : ℤ) := by positivity
   have key : -(a : ℤ) / b = -(((a + b - 1) / b : ℕ) : ℤ) := by
     rw [Int.ediv_eq_iff_of_pos hb']
     constructor <;> nlinarith
@@ -3704,11 +3582,7 @@ theorem Ψ2R_le (n : ℕ) : Ψ2R n ≤ ((P2Q forsHeight n : ℚ) : ℝ) := by
 end FORS.Security.H0
 end
 
-end
-
 -- FORS/CoverBound/MomentTable.lean
-section
-
 @[expose] public section
 
 /-! **The per-tree moment tables.** Upper bounds of `Ψ1(n)` and `Ψ2(n)` for `n ≤ 150`, as the lists
@@ -3763,11 +3637,7 @@ theorem Ψ2R_le_tab (n : ℕ) (hn : n ≤ 150) : Ψ2R n ≤ (((P2tab forsHeight)
 end FORS.Security.H0
 end
 
-end
-
 -- FORS/Reduction/NoRepeat.lean
-section
-
 @[expose] public section
 
 /-! Programs and adversaries that never request a signature on the same message twice (the
@@ -3800,11 +3670,7 @@ def _root_.FORS.Security.Adversary.NoRepeat (adversary : Adversary) : Prop :=
 end FORS.Security.ForsPotential
 end
 
-end
-
 -- FORS/Scheme/Lemmas.lean
-section
-
 @[expose] public section
 
 /-! Facts about the specification (`Scheme.lean`): the definitions that only the proofs use, the
@@ -3906,7 +3772,7 @@ theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 128) :
 /-! ### Bounds of the parameters -/
 
 /-- A bit vector determines the natural it encodes, below the wrap. -/
-theorem ofNat_inj_of_lt' {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
+theorem ofNat_inj_of_lt {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
     (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b := by
   have htoNat := congrArg BitVec.toNat h
   rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at htoNat
@@ -3991,16 +3857,12 @@ theorem layerByte_injective {lay lay' : Layer} (h : layerByte lay = layerByte la
 /-- The layer word, as encoded, names the layer. -/
 theorem layerByte_ofNat_injective {lay lay' : Layer}
     (h : BitVec.ofNat 32 (layerByte lay) = BitVec.ofNat 32 (layerByte lay')) : lay = lay' :=
-  layerByte_injective (ofNat_inj_of_lt' (layerByte_lt lay) (layerByte_lt lay') h)
+  layerByte_injective (ofNat_inj_of_lt (layerByte_lt lay) (layerByte_lt lay') h)
 
 end FORS
 end
 
-end
-
 -- FORS/Scheme/Bytes.lean
-section
-
 @[expose] public section
 
 /-! Byte encoding and domain separation. -/
@@ -4024,12 +3886,6 @@ theorem bytesLE_injective {n : Nat} {x y : BitVec (8 * n)} (h : bytesLE n x = by
 
 theorem bytesLE_length (n : Nat) (x : BitVec (8 * n)) : (bytesLE n x).length = n := by
   simp [bytesLE]
-
-/-- A bit vector determines the natural it encodes, below the wrap. -/
-theorem ofNat_inj_of_lt {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
-    (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b := by
-  have htoNat := congrArg BitVec.toNat h
-  rwa [BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt hb] at htoNat
 
 theorem bytesBE_length (n : Nat) (x : BitVec (8 * n)) : (bytesBE n x).length = n := by
   simp [bytesBE]
@@ -4112,23 +3968,16 @@ theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldByt
 end FORS
 end
 
-end
-
 -- FORS/Scheme/Code.lean
-section
-
 @[expose] public section
 
 /-!
 # How many digests the target-sum code accepts
 
-The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no padding bits, so the search's failure probability is governed by how many of
-the `2^128` digests that is. The count is the coefficient of `z^128` in `(1 + z + z^2 + z^3)^64`.
-
-Counting it is one identity and one division. Packing the polynomial into a single natural number
-in base `2^129`, which is above every coefficient, turns the product of the `64` factors into a
-`Nat` power and the coefficient into one of its digits, so the kernel evaluates the whole count as
-ordinary arithmetic on one large numeral.
+The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no
+padding bits, so the search's failure probability is governed by how many of the `2^128` digests
+that is: the coefficient of `z^128` in `(1 + z + z^2 + z^3)^64`, a digit of a power
+(`Common.Codeword.codeCount_eq_digit`), which the kernel evaluates as arithmetic on one numeral.
 -/
 
 open Finset
@@ -4137,104 +3986,13 @@ namespace FORS.Completeness
 
 variable [Params]
 
-open TargetSum
-
-/-- A base above every coefficient, so the coefficients are the digits. -/
-def base : Nat := 2 ^ 129
-
-theorem digit_of_sum (B : Nat) (hB : 0 < B) (c : Nat → Nat) (hc : ∀ s, c s < B) :
-    ∀ (n k : Nat), k < n → (∑ s ∈ range n, c s * B ^ s) / B ^ k % B = c k := by
-  intro n
-  induction n generalizing c with
-  | zero => intro k hk; exact absurd hk (Nat.not_lt_zero k)
-  | succ n ih =>
-      intro k hk
-      have hsplit : ∑ s ∈ range (n + 1), c s * B ^ s
-          = c 0 + B * ∑ s ∈ range n, c (s + 1) * B ^ s := by
-        rw [Finset.sum_range_succ', Finset.mul_sum]
-        simp only [pow_zero, mul_one, pow_succ]
-        rw [Nat.add_comm]
-        congr 1
-        apply Finset.sum_congr rfl
-        intro s _
-        ring
-      cases k with
-      | zero =>
-          rw [hsplit, pow_zero, Nat.div_one, Nat.add_mul_mod_self_left,
-            Nat.mod_eq_of_lt (hc 0)]
-      | succ k =>
-          rw [hsplit, pow_succ']
-          rw [← Nat.div_div_eq_div_mul]
-          rw [Nat.add_mul_div_left _ _ hB, Nat.div_eq_of_lt (hc 0), Nat.zero_add]
-          exact ih (fun s => c (s + 1)) (fun s => hc (s + 1)) k (Nat.lt_of_succ_lt_succ hk)
-
-theorem weight_pow (B : Nat) :
-    (∑ d : Digit, B ^ d.val) ^ numChains = ∑ x : Encoding, B ^ (TargetSum.sum x) := by
-  have hcard : (Finset.univ : Finset ChainIndex).card = numChains := by
-    simp [Finset.card_univ]
-  have h1 : (∑ d : Digit, B ^ d.val) ^ numChains
-      = ∏ _i : ChainIndex, ∑ d : Digit, B ^ d.val := by
-    rw [Finset.prod_const, hcard]
-  rw [h1, Finset.prod_univ_sum, Fintype.piFinset_univ]
-  apply Finset.sum_congr rfl
-  intro x _
-  rw [Finset.prod_pow_eq_pow_sum]
-  rfl
-
-/-- The number of codewords of digit sum `s`. -/
-def codeCount (s : Nat) : Nat := (Finset.univ.filter (fun x : Encoding => TargetSum.sum x = s)).card
-
-theorem sum_lt_193 (x : Encoding) : TargetSum.sum x < 193 := by
-  have : TargetSum.sum x ≤ ∑ _i : ChainIndex, 3 :=
-    Finset.sum_le_sum (fun i _ => Nat.le_of_lt_succ (x i).isLt)
-  simp only [Finset.sum_const, Finset.card_univ, smul_eq_mul] at this
-  have hcard : Fintype.card ChainIndex = 64 := by simp [numChains]
-  rw [hcard] at this
-  omega
-
-set_option maxRecDepth 2000 in
-theorem sum_encoding_pow (B : Nat) :
-    ∑ x : Encoding, B ^ (TargetSum.sum x) = ∑ s ∈ range 193, codeCount s * B ^ s := by
-  rw [← Finset.sum_fiberwise_of_maps_to (g := TargetSum.sum) (t := range 193)
-    (fun x _ => Finset.mem_range.mpr (sum_lt_193 x)) (fun x => B ^ (TargetSum.sum x))]
-  apply Finset.sum_congr rfl
-  intro s _
-  rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
-    Finset.sum_const, codeCount, smul_eq_mul]
-
-theorem codeCount_lt_base (s : Nat) : codeCount s < base := by
-  have h : codeCount s ≤ Fintype.card Encoding := Finset.card_filter_le _ _
-  have hcard : Fintype.card Encoding = 4 ^ 64 := by
-    simp [numChains, chainLength, winternitzBits]
-  rw [hcard] at h
-  exact Nat.lt_of_le_of_lt h (by decide)
+open TargetSum Common.Codeword
 
 theorem weight_eq : (∑ d : Digit, base ^ d.val) = (base ^ 4 - 1) / (base - 1) := by decide
 
-theorem codeCount_target :
-    codeCount targetSum = (∑ d : Digit, base ^ d.val) ^ numChains / base ^ targetSum % base := by
-  rw [weight_pow, sum_encoding_pow]
-  exact (digit_of_sum base (by decide) codeCount codeCount_lt_base 193 targetSum (by decide)).symm
-
-theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount targetSum := by
-  rw [codeCount_target, weight_eq]
+theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount chainLength numChains targetSum := by
+  rw [codeCount_eq_digit (by decide) _ (by decide), weight_eq]
   decide
-
-/-- A bounded-digit sum stays below the next power. -/
-theorem sum_digits_lt (B : Nat) (hB : 0 < B) (v : Nat → Nat) (hv : ∀ j, v j < B) :
-    ∀ n, ∑ j ∈ range n, v j * B ^ j < B ^ n := by
-  intro n
-  induction n with
-  | zero => simp
-  | succ n ih =>
-      rw [Finset.sum_range_succ, pow_succ]
-      have hle : v n * B ^ n ≤ (B - 1) * B ^ n :=
-        Nat.mul_le_mul_right _ (by have := hv n; omega)
-      have : B ^ n * B = (B - 1) * B ^ n + B ^ n := by
-        cases B with
-        | zero => omega
-        | succ b => simp; ring
-      omega
 
 def digit (x : Encoding) (j : Nat) : Nat :=
   if h : j < numChains then (x ⟨j, h⟩).val else 0
@@ -4323,11 +4081,7 @@ theorem verification_chain_steps (word : Encoding) (hword : Valid word) :
 end FORS.Completeness
 end
 
-end
-
 -- FORS/Scheme/Layout.lean
-section
-
 @[expose] public section
 
 /-! The signature's byte layout: the randomizer, then per FORS tree the secret and the `a` auth
@@ -4415,11 +4169,7 @@ theorem signature_size (signature : Signature) :
 end FORS
 end
 
-end
-
 -- FORS/Scheme/RandomOracle.lean
-section
-
 @[expose] public section
 
 /-! The uncounted shared random-oracle interpreter, and the replay of a lazy random-oracle run by
@@ -4494,6 +4244,4 @@ theorem hash_support_cache_le {α : Type} (oa : OracleComp HashSpec α)
   exact (replay_hash_support oa cache a cache' hmem f hf).1
 
 end FORS.Completeness
-end
-
 end

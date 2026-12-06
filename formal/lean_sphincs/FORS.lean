@@ -31,8 +31,6 @@ public import FORS.Certificates.Build
 public import FORS.Certificates.VerifyCost
 
 -- FORS/Lifetimes.lean
-section
-
 @[expose] public section
 
 /-! **Proof of the proved lifetime**: `ForsPotential.det_bitsF` applied to the configuration's
@@ -72,11 +70,7 @@ end Adversary
 end FORS.Lifetimes
 end
 
-end
-
 -- FORS/Main.lean
-section
-
 @[expose] public section
 
 /-!
@@ -121,14 +115,4 @@ theorem h26_layered :
   fun adversary q hq => Lifetimes.h26_layered_adversary adversary q hq
 
 end FORS
-end
-
-end
-
--- FORS.lean
-section
-
-@[expose] public section
-end
-
 end

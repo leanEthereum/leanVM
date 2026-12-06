@@ -7,8 +7,6 @@ public import VCVio.ProgramLogic.Relational.Quantitative
 public import VCVio.ProgramLogic.Relational.FromUnary
 
 -- XmssSecurity/Proof/ConcreteForgery.lean
-section
-
 @[expose] public section
 
 open OracleSpec
@@ -153,11 +151,7 @@ theorem freshLeafIndex_forgery_has_badEvent
 end XmssSecurity.Concrete
 end
 
-end
-
 -- XmssSecurity/Proof/CacheVerify.lean
-section
-
 @[expose] public section
 
 /-!
@@ -263,11 +257,7 @@ theorem sameLeafIndex_badEvent_of_verifyFromCache
 end XmssSecurity.Concrete
 end
 
-end
-
 -- XmssSecurity/Proof/CacheReplayEval.lean
-section
-
 @[expose] public section
 
 open OracleComp OracleSpec
@@ -685,11 +675,7 @@ theorem verifyFromCache_eq_of_mem_support
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
 -- XmssSecurity/Proof/ChainTrajectory.lean
-section
-
 @[expose] public section
 
 /-!
@@ -828,11 +814,7 @@ theorem Concrete.chainTrajectory_queryBound_zero_of_avoids
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ConcreteCorrectness.lean
-section
-
 @[expose] public section
 
 open OracleSpec
@@ -1089,11 +1071,7 @@ theorem verifyFromCache_signWithEncoding (cache : QueryCache HashSpec)
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
 -- XmssSecurity/Proof/ConcreteQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1178,7 +1156,7 @@ theorem Concrete.chainWalk_queryBound_zero_at_other_chain
       OracleComp HashSpec Digest).IsQueryBoundP
         (AtHashAddress parameter (.chain targetLeafIndex targetChain targetStep)) 0 := by
   apply Concrete.chainWalk_queryBound_zero_of_avoids
-  intro offset hoffset hvalid heq
+  intro offset _ hvalid heq
   simp only [HashDomain.chain.injEq] at heq
   rcases hne with hleafIndex | hchain
   · exact hleafIndex heq.1
@@ -1399,11 +1377,7 @@ theorem Concrete.encodingHash_queryBound_zero_at_other_input
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/EncodingHashCacheReplay.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1452,11 +1426,7 @@ theorem Concrete.CacheReplay.encodingHash_eq_of_run_support_of_cache_le
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/OutcomeClassification.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1601,11 +1571,7 @@ theorem winning_outcome_has_badEvent (cache : QueryCache HashSpec)
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedConcreteExecution.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1644,20 +1610,7 @@ theorem capped_detailed_execution_verify_mem
   obtain ⟨⟨verified, finalCache⟩, hverify, hout⟩ := hverifyRest
   simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hout
   subst execution
-  have hroute :
-      simulateQ romImpl
-          (Concrete.scheme.verify publicKey forgery.leafIndex forgery.message
-            forgery.signature) =
-        simulateQ randomOracle
-          (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-            OracleComp HashSpec Bool) := by
-    simp only [Concrete.scheme, romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.verify publicKey forgery.leafIndex forgery.message forgery.signature :
-        OracleComp HashSpec Bool)
-  rw [hroute] at hverify
-  exact ⟨adversaryCache, hverify⟩
+  exact ⟨adversaryCache, simulate_lift_hash _ ▸ hverify⟩
 
 theorem capped_detailed_execution_verification_consistent
     (adversary : Adversary)
@@ -1711,12 +1664,7 @@ theorem capped_detailed_execution_keygen_eval
   simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hfinal
   cases hfinal
   let honest : OracleComp HashSpec Digest := Concrete.honestKeygen parameter secret
-  have hroute :
-      simulateQ romImpl (liftM honest.withQueryLog) = simulateQ randomOracle honest.withQueryLog := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest.withQueryLog
-  rw [hroute] at hroot
+  rw [simulate_lift_hash] at hroot
   have hroot' : (treeResult.1, keyCache) ∈ support
       ((simulateQ randomOracle honest).run secretCache) := by
     rw [← withQueryLog_cache_projection, support_map]
@@ -1775,11 +1723,7 @@ theorem capped_detailed_execution_consistent_of_signing
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/GlobalBadEvent.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1839,11 +1783,7 @@ theorem winning_outcome_has_globalBadEvent
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/SigningCacheTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2045,11 +1985,7 @@ theorem signingCacheTraceUpdate_cachesLe
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedUnloggedSource.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2138,11 +2074,7 @@ theorem cappedDetailedGameAfterKeygen_unloggedProjection
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/EncodingActionTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2375,11 +2307,7 @@ def appendVerificationEncodingObservation
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/FirstLaneEagerSimulation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2590,11 +2518,7 @@ def ExperimentHit {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
 -- XmssSecurity/Proof/EagerTraceInvariant.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2720,11 +2644,7 @@ theorem simulateQ_eagerTrace_support_invariant {ι : Type _} {Index : Type _} {�
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/FirstLaneEagerBound.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3635,11 +3555,7 @@ theorem structuralExperiment_empty_true_probability_le {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
 -- XmssSecurity/Proof/FirstLaneHazardEnforcement.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4072,11 +3988,7 @@ theorem eagerExperiment_enforceHazardBound_eq_map {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
 -- XmssSecurity/Proof/BoundedFirstLaneCoupling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4299,6 +4211,4 @@ theorem relTriple_simulateQ_bind_bounded_firstLane {ι : Type _} {Index : Type _
         exact Or.inr (by simpa [List.append_assoc] using hresult)
 
 end XmssSecurity
-end
-
 end

@@ -5,8 +5,6 @@ public import Mathlib.Data.Set.Card.Arithmetic
 import all Init.Data.Sum.Basic
 
 -- XmssSecurity/Proof/Execution.lean
-section
-
 @[expose] public section
 
 /-!
@@ -37,6 +35,16 @@ theorem xmssRom_lift_probComp_cache_eq {α : Type} (computation : ProbComp α)
   obtain ⟨output, _houtput, heq⟩ := hmem
   exact (congrArg Prod.snd heq).symm
 
+/-- A uniform draw leaves the random oracle's cache unchanged. -/
+theorem unifFwdImpl_cache_eq (n : unifSpec.Domain) (cache : QueryCache HashSpec)
+    (result : unifSpec.Range n × QueryCache HashSpec)
+    (hmem : result ∈ support ((unifFwdImpl HashSpec n).run cache)) : result.2 = cache := by
+  rw [show (unifFwdImpl HashSpec n).run cache =
+      (fun sample => (sample, cache)) <$> (liftM (unifSpec.query n) : ProbComp _) from rfl,
+    support_map] at hmem
+  obtain ⟨sample, _, rfl⟩ := hmem
+  rfl
+
 theorem romImpl_query_cache_le
     (input : OracleWorld.Domain) (initialCache : QueryCache HashSpec)
     (result : OracleWorld.Range input × QueryCache HashSpec)
@@ -44,22 +52,7 @@ theorem romImpl_query_cache_le
     initialCache ≤ result.2 := by
   cases input with
   | inl uniformInput =>
-      obtain ⟨output, finalCache⟩ := result
-      change unifSpec.Range uniformInput at output
-      have hrun :
-          (unifFwdImpl HashSpec uniformInput).run initialCache =
-            (fun sample => (sample, initialCache)) <$>
-              (liftM (unifSpec.query uniformInput) : ProbComp _) := by
-        simpa [simulateQ_query] using
-          (unifFwdImpl.simulateQ_run
-            (hashSpec := HashSpec)
-            (liftM (unifSpec.query uniformInput) : ProbComp _) initialCache)
-      simp only [romImpl, QueryImpl.add_apply] at hmem
-      have hmem' : (output, finalCache) ∈ support
-          ((unifFwdImpl HashSpec uniformInput).run initialCache) := hmem
-      rw [hrun, support_map] at hmem'
-      obtain ⟨sample, _hsample, heq⟩ := hmem'
-      exact le_of_eq (congrArg Prod.snd heq)
+      exact le_of_eq (unifFwdImpl_cache_eq uniformInput initialCache result hmem).symm
   | inr hashInput =>
       exact QueryImpl.withCaching_cache_le uniformSampleImpl hashInput initialCache
         result hmem
@@ -90,11 +83,7 @@ theorem forgeAdvantage_eq_gameWithCache (scheme : Scheme SecretKey) (adversary :
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/DetailedExecution.lean
-section
-
 @[expose] public section
 
 /-!
@@ -171,11 +160,7 @@ theorem forgeAdvantage_eq_detailedGameWithCache
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/IdealStatement.lean
-section
-
 @[expose] public section
 
 /-!
@@ -263,11 +248,7 @@ noncomputable def Concrete.scheme : Scheme SecretKey where
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/LazyScheme.lean
-section
-
 @[expose] public section
 
 /-!
@@ -377,11 +358,7 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/BoundedSignProbability.lean
-section
-
 @[expose] public section
 
 /-!
@@ -419,21 +396,7 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
           Concrete.signBoundedAttemptsContinuation attempts (trial + 1) secretKey leafIndex
             message base) := by
   rw [Concrete.signBoundedAttempts, simulateQ_bind, StateT.run_bind]
-  have hroute :
-      simulateQ romImpl
-          (liftM (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature))) =
-        simulateQ randomOracle
-          (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature)) := by
-    change simulateQ (unifFwdImpl HashSpec + randomOracle)
-        (liftM (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-          OracleComp HashSpec (Option Signature))) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-        OracleComp HashSpec (Option Signature))
-  rw [hroute]
+  rw [simulate_lift_hash]
   apply bind_congr
   intro result
   rcases result with ⟨result, resultCache⟩
@@ -442,11 +405,7 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/OwnBudget.lean
-section
-
 @[expose] public section
 
 /-!
@@ -626,11 +585,7 @@ end VerifyBound
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/OwnTotal.lean
-section
-
 @[expose] public section
 
 /-!
@@ -738,11 +693,7 @@ theorem isAdvHashAction_iff (t : (OracleWorld + SigningSpec).Domain) :
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/PrecomputedKeygenCache.lean
-section
-
 @[expose] public section
 
 /-!
@@ -868,12 +819,7 @@ theorem precomputedKeygen_support_secretKey_uses_finalCache
     xmssRom_lift_probComp_cache_eq sampleSecret parameterCache (secret, secretCache) hsecret
   have hcache0 : secretCache = ∅ := h2.trans h1
   let honest : OracleComp HashSpec Digest := honestKeygen parameter secret
-  have hroute :
-      simulateQ romImpl (liftM honest.withQueryLog) = simulateQ randomOracle honest.withQueryLog := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest.withQueryLog
-  rw [hroute, hcache0] at hroot
+  rw [simulate_lift_hash, hcache0] at hroot
   have hcache := hashCacheOfLog_eq_finalCache_of_empty honest (treeResult, rootCache) hroot
   simp only [materializePrecomputation, precomputedSecretKey]
   rw [hcache]
@@ -903,11 +849,7 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/RevealProbeOracleSimulation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1014,7 +956,7 @@ theorem liftProbComp_isProbeQueryBoundP {α : Type _}
     (liftProbComp (Index := Index) computation).IsQueryBoundP
       IsProbeQuery probes := by
   induction computation using OracleComp.inductionOn with
-  | pure result => trivial
+  | pure _ => trivial
   | query_bind n next ih =>
       rw [liftProbComp, simulateQ_query_bind]
       change (uniformQuery n >>= fun output =>
@@ -1359,11 +1301,7 @@ theorem simulate_eagerTrace_liftProbComp {α : Type _}
 end XmssSecurity.RevealProbeOracleSimulation
 end
 
-end
-
 -- XmssSecurity/Proof/RevealTraceReplay.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1419,11 +1357,7 @@ theorem ReplaysCausalReveals.append
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/RunObservedAppend.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1524,11 +1458,7 @@ theorem runObserved_append_eq_true_of_prefix
 end XmssSecurity.RevealProbeOracleSimulation
 end
 
-end
-
 -- XmssSecurity/Proof/ObservedTraceMonitor.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1753,7 +1683,7 @@ theorem advanceObserved_preserves_replayed_reveals
       split at hadvance
       · contradiction
       · exact Option.some.inj hadvance |>.symm ▸ hinitial
-  | probe initial final index target trace hrest ih =>
+  | probe initial final index target trace _ ih =>
       simp only [advanceObserved] at hadvance
       simp only [TraceAgrees] at hagrees
       cases hrevealed : monitor.revealed index with
@@ -1766,7 +1696,7 @@ theorem advanceObserved_preserves_replayed_reveals
             (hmonitor.addPending index target)
           · simpa [AdaptiveRevealMonitor.State.addPending] using hinitial
           · exact hagrees
-  | reveal initial final index value trace changed hchange hrest ih =>
+  | reveal initial final index value trace changed hchange _ ih =>
       simp only [advanceObserved] at hadvance
       simp only [TraceAgrees] at hagrees
       cases hrevealed : monitor.revealed index with
@@ -1804,11 +1734,7 @@ end RevealProbeOracleSimulation
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/StatementLemmas.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1983,11 +1909,7 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/AdaptiveFreshTarget.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2041,11 +1963,7 @@ def AdaptiveFreshDigestCollisionWith (initialCache finalCache : QueryCache HashS
 end XmssSecurity.Rom
 end
 
-end
-
 -- XmssSecurity/Proof/HashInputLemmas.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2081,10 +1999,6 @@ theorem length_bytesLE (byteCount : Nat) (value : BitVec (8 * byteCount)) :
   simp [bytesLE]
 
 @[simp]
-theorem length_bytesLE_digest (value : Digest) : (bytesLE 16 value).length = 16 :=
-  length_bytesLE 16 value
-
-@[simp]
 theorem length_bytesLE_publicParameter (value : PublicParameter) :
     (bytesLE 16 value).length = 16 :=
   length_bytesLE 16 value
@@ -2116,7 +2030,7 @@ theorem bitVec_append_inj {n m : Nat} {a a' : BitVec n} {b b' : BitVec m}
     (h : a ++ b = a' ++ b') : a = a' ∧ b = b' := by
   constructor
   · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
+    intro i _
     have := congrArg (fun v : BitVec (n + m) => v.getLsbD (m + i)) h
     simpa [BitVec.getLsbD_append] using this
   · apply BitVec.eq_of_getLsbD_eq
@@ -2369,11 +2283,7 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ChainTargetInput.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2429,11 +2339,7 @@ attribute [irreducible] keygenChainTargetInput
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/EncodingTargetMap.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2489,11 +2395,7 @@ theorem exists_encodingInput_of_encodingInputLeafIndex?_eq_some
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ExpectedAdaptiveFreshTarget.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2904,11 +2806,7 @@ theorem mixed_adaptiveFreshDigestCollision_after_prefix_le_expectedMovedContinua
 end XmssSecurity.Rom
 end
 
-end
-
 -- XmssSecurity/Proof/HashAddress.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2986,11 +2884,7 @@ theorem Concrete.tweakableHash_queryBound_atOtherAddress
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ChainKey.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3014,10 +2908,6 @@ def ChainKey.chainDomain (key : ChainKey) (chain : ChainIndex) (step : ChainStep
 /-- The address of a key's leaf. -/
 def ChainKey.leafDomain (key : ChainKey) : HashDomain :=
   .leaf key
-
-@[simp] theorem ChainKey.chainDomain_eq (leafIndex : LeafIndex) (chain : ChainIndex)
-    (step : ChainStep) : ChainKey.chainDomain leafIndex chain step =
-      .chain leafIndex chain step := rfl
 
 theorem ChainKey.chainDomain_injective {leftKey rightKey : ChainKey}
     {leftChain rightChain : ChainIndex} {leftStep rightStep : ChainStep}
@@ -3147,11 +3037,7 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/TreeCacheVocabulary.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3314,11 +3200,7 @@ def chainEndpointDigit : Digit :=
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ValidDigests.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3380,11 +3262,7 @@ end TargetSum
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedEncodingMonitor.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4084,11 +3962,11 @@ theorem validActions_sublist_of_sublist
     (validActions left).Sublist (validActions right) := by
   induction hsub with
   | slnil => simp [validActions]
-  | cons action hsub ih =>
+  | cons action _ ih =>
       by_cases hvalid : ActionValid action
       · simpa [validActions, hvalid] using ih.cons action
       · simpa [validActions, hvalid] using ih
-  | cons_cons action hsub ih =>
+  | cons_cons action _ ih =>
       by_cases hvalid : ActionValid action
       · simpa [validActions, hvalid] using ih.cons_cons action
       · simpa [validActions, hvalid] using ih
@@ -4247,11 +4125,7 @@ theorem runObserved_empty_eq_true_mono_sublist
 end XmssSecurity.CappedEncodingMonitor
 end
 
-end
-
 -- XmssSecurity/Proof/WotsExtraction.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4536,11 +4410,7 @@ theorem eq_or_hasLeafCollision {α β : Type} (leafHash : (ChainIndex → α) �
 end XmssSecurity.Wots
 end
 
-end
-
 -- XmssSecurity/Proof/ForgeryCases.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4776,6 +4646,4 @@ theorem freshLeafIndex_forgery_has_badEvent
     exact ⟨.merkle level, hlevel⟩
 
 end XmssSecurity
-end
-
 end

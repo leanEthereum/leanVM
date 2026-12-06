@@ -5,8 +5,6 @@ public import Common.RomComm
 public import Statement.RandomPermutation
 
 -- Common/Indiff/Defs.lean
-section
-
 @[expose] public section
 
 /-!
@@ -116,11 +114,7 @@ end Setting
 end Common
 end
 
-end
-
 -- Common/Indiff/Games.lean
-section
-
 @[expose] public section
 
 /-!
@@ -412,6 +406,4 @@ noncomputable def visImpl (P : Padding Msg (Dg × E)) [P.Lawful] (iv : SpState D
 end Setting
 
 end Common
-end
-
 end

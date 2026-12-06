@@ -6,8 +6,6 @@ public import Common.Defs
 public import Common.Game2
 
 -- Common/Model.lean
-section
-
 @[expose] public section
 
 /-!
@@ -137,11 +135,7 @@ end LazyPerm
 end Common
 end
 
-end
-
 -- Common/Sponge.lean
-section
-
 @[expose] public section
 
 /-!
@@ -170,7 +164,6 @@ The padding is injective with a computable decoder (`keccakPadding`): the decode
 padding and accepts exactly the padded messages.
 -/
 
-set_option linter.unusedSectionVars false
 
 namespace Common
 
@@ -197,7 +190,19 @@ variable {Dg E C : Type}
 
 section Xor
 
-variable [XorOp Dg] [XorOp E] [XorCancel Dg] [XorCancel E]
+variable [XorOp Dg] [XorOp E]
+
+/-- Absorbing keeps the capacity. -/
+@[simp] theorem absorb_cap (s : SpState Dg E C) (B : Dg × E) : (absorb s B).2 = s.2 := rfl
+
+@[simp] theorem absorbAll_nil {m : Type → Type} [Monad m] (π : SpState Dg E C → m (SpState Dg E C))
+    (s : SpState Dg E C) : absorbAll π s [] = pure s := rfl
+
+theorem absorbAll_cons {m : Type → Type} [Monad m] (π : SpState Dg E C → m (SpState Dg E C))
+    (s : SpState Dg E C) (B : Dg × E) (bs : List (Dg × E)) :
+    absorbAll π s (B :: bs) = (π (absorb s B) >>= fun y ↦ absorbAll π y bs) := rfl
+
+variable [XorCancel Dg] [XorCancel E]
 
 /-- XOR on the rate is an involution in its second argument. -/
 theorem rxor_cancel (a b : Dg × E) : rxor a (rxor a b) = b := by
@@ -216,20 +221,10 @@ theorem absorb_blockTo {s x : SpState Dg E C} (h : s.2 = x.2) : absorb s (blockT
 theorem blockTo_absorb (s : SpState Dg E C) (B : Dg × E) : blockTo s (absorb s B) = B :=
   rxor_cancel s.1 B
 
-/-- Absorbing keeps the capacity. -/
-@[simp] theorem absorb_cap (s : SpState Dg E C) (B : Dg × E) : (absorb s B).2 = s.2 := rfl
-
 /-- Absorbing is injective in the block. -/
 theorem absorb_injective (s : SpState Dg E C) : Function.Injective (absorb s) := by
   intro B B' h
   rw [← blockTo_absorb s B, h, blockTo_absorb]
-
-@[simp] theorem absorbAll_nil {m : Type → Type} [Monad m] (π : SpState Dg E C → m (SpState Dg E C))
-    (s : SpState Dg E C) : absorbAll π s [] = pure s := rfl
-
-theorem absorbAll_cons {m : Type → Type} [Monad m] (π : SpState Dg E C → m (SpState Dg E C))
-    (s : SpState Dg E C) (B : Dg × E) (bs : List (Dg × E)) :
-    absorbAll π s (B :: bs) = (π (absorb s B) >>= fun y ↦ absorbAll π y bs) := rfl
 
 end Xor
 
@@ -354,6 +349,4 @@ def keccak256With {m : Type → Type} [Monad m] (π : KState → m KState) (msg 
   spongeWith keccakPadding KState.zero π msg
 
 end Common
-end
-
 end

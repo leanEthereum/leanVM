@@ -6,8 +6,6 @@ public import FORS.ScanSigner.Scan
 public import FORS.Scheme.RandomOracle
 
 -- FORS/Classification/Win.lean
-section
-
 @[expose] public section
 
 /-! Deterministic core: a winning non-stopped run of the rich program yields a cached hit of
@@ -1024,11 +1022,7 @@ theorem sampleFn_final (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
 end FORS.Security.HiddenBridge
 end
 
-end
-
 -- FORS/Classification/Targeting.lean
-section
-
 @[expose] public section
 
 /-! Hit inclusion: the sample's fixed targets, read as a `Targeting` of the saturation potential.
@@ -1551,11 +1545,7 @@ theorem tableExtending_of_extends (known known' : HiddenReveal.Knowledge Coordin
 end FORS.Security.HiddenBridge
 end
 
-end
-
 -- FORS/CoverPotential/Basic.lean
-section
-
 @[expose] public section
 
 /-! Ingredients of the FORS potential of the lazy run. Every cached landed message-randomizer pair
@@ -2234,11 +2224,7 @@ theorem not_unsigned_signed {m : Message} {L : QueryLog SigningSpec} {sig : Sign
 end FORS.Security.ForsPotential
 end
 
-end
-
 -- FORS/CoverPotential/Game.lean
-section
-
 @[expose] public section
 
 /-! The rest of the game of an arbitrary adaptive adversary as a cost program (`advProg`): every
@@ -2326,11 +2312,7 @@ end Program
 end FORS.Security.ForsPotential
 end
 
-end
-
 -- FORS/CoverPotential/Groups.lean
-section
-
 @[expose] public section
 
 /-! The groups of the unsigned messages in the virtual future of the scan signer. Every message with
@@ -2587,10 +2569,10 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
       (1 - landing) * grpAll parameter data s excl Ms (virtualOnce Finset.univ w f n I) d +
         landing * freshAvg Finset.univ (fun v => grpAll parameter data s excl Ms
           (virtualOnce Finset.univ w f n (v :: I)) d) := by
-  set Ms' := Ms.erase p.1 with hMs'
+  set Ms' := Ms.erase p.1
   have hperm : Ms.Perm (p.1 :: Ms') := List.perm_cons_erase hp
   have hnot : p.1 ∉ Ms' := fun h => (List.Nodup.mem_erase_iff hMs).1 h |>.1 rfl
-  set X : Multiset View → ℝ≥0∞ := grpAll parameter data s excl Ms' (virtualOnce Finset.univ w f n I) with hX
+  set X : Multiset View → ℝ≥0∞ := grpAll parameter data s excl Ms' (virtualOnce Finset.univ w f n I)
   have hXmono : Monotone' X := grpAll_mono s excl (virtualOnce_mono hf n I) Ms'
   have hXfin : ∀ e, X e ≠ ⊤ :=
     grpAll_ne_top s excl (virtualOnce_ne_top Finset.univ_nonempty hw hfin n I) Ms'
@@ -2600,9 +2582,9 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
   -- the left-hand side through the group of the message
   set Fh : View → ℝ≥0∞ := fun v => grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .hit)
-    (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {v})) X d with hFh
+    (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {v})) X d with _
   set Cm : ℝ≥0∞ := grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
-    (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d with hCm
+    (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d with _
   have hleft : ∀ u, grpAll parameter data (withPair parameter data s p u) excl Ms
       (virtualOnce Finset.univ w f n I) d =
       if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm := by
@@ -2781,7 +2763,7 @@ theorem upper_pointX {X : Multiset View → ℝ≥0∞} (hX : Monotone' X) {s : 
       X d + (freshNewWeight parameter data m s (fun v => X (d + {v}) - X d) out +
         outWeight parameter data m s 0 (fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d) out) := by
   unfold discAfter newPairs
-  rcases shape with ⟨hnew, hpool⟩ | ⟨ρ, u, hnew, hpool, h0, hl, hs0, hothers, _, _⟩ |
+  rcases shape with ⟨hnew, hpool⟩ | ⟨ρ, u, hnew, hpool, h0, hl, hs0, _, _, _⟩ |
       ⟨ρ, u, sig, hnew, hpool, hr, hsig, hs0, h0⟩
   · rw [hnew, hpool]
     simp only [Finset.toList_empty, List.map_nil, Multiset.coe_nil, add_zero]
@@ -2825,9 +2807,9 @@ theorem walk_avg_le_grpM {X : Multiset View → ℝ≥0∞} (hX : Monotone' X) (
         (poolValue parameter data m s (fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d))
         (freshAvg Finset.univ (fun v => X (d + {v}) - X d)) 0 digestAttemptLimit start ≤
       grpM parameter data s excl m (fun e => freshAvg Finset.univ fun v => X (e + {v})) d := by
-  set gf : View → ℝ≥0∞ := fun v => X (d + {v}) - X d with hgf
+  set gf : View → ℝ≥0∞ := fun v => X (d + {v}) - X d
   set gp : Randomness → View → ℝ≥0∞ := fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d with hgp
-  set c := (Fintype.card Randomness : ℝ≥0∞)⁻¹ with hc
+  set c := (Fintype.card Randomness : ℝ≥0∞)⁻¹
   have hcard : c * (Fintype.card Randomness : ℝ≥0∞) = 1 :=
     ENNReal.inv_mul_cancel (by exact_mod_cast Fintype.card_ne_zero) (ENNReal.natCast_ne_top _)
   have hUX : ∀ e, X e ≤ freshAvg Finset.univ (fun v => X (e + {v})) := by
@@ -2894,9 +2876,9 @@ theorem sign_term (hparse : ∀ ρ call, model.parse (GraphView.pblk parameter d
         (X d + (freshNewWeight parameter data m s (fun v => X (d + {v}) - X d) out +
           outWeight parameter data m s 0 (fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d) out)) ≤
       grpM parameter data s excl m (fun e => freshAvg Finset.univ fun v => X (e + {v})) d := by
-  set gf : View → ℝ≥0∞ := fun v => X (d + {v}) - X d with hgf
-  set gp : Randomness → View → ℝ≥0∞ := fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d with hgp
-  set c := (Fintype.card Randomness : ℝ≥0∞)⁻¹ with hc
+  set gf : View → ℝ≥0∞ := fun v => X (d + {v}) - X d
+  set gp : Randomness → View → ℝ≥0∞ := fun ρ v => if excl (m, ρ) then 0 else X (d + {v}) - X d
+  set c := (Fintype.card Randomness : ℝ≥0∞)⁻¹
   -- the scan part
   have hscan : ∑' out, Pr{let x ← (interp tg initial model
         ((liftM ($ᵗ Randomness : ProbComp Randomness) : OracleComp CostSpec Randomness) >>= fun start =>
@@ -2928,11 +2910,7 @@ end SignScan
 end FORS.Security.ForsPotential
 end
 
-end
-
 -- FORS/CoverPotential/OneCoin.lean
-section
-
 @[expose] public section
 
 /-! The FORS potential of the scan signer `R = R0 + i δ`, for adversaries that never request a
@@ -3162,7 +3140,7 @@ theorem termO_newPair (hw : w ≤ 1) {f : Multiset View → ℝ≥0∞} (hf : Mo
     pairE (fun u => termO parameter data w (withPair parameter data s p u) (addMsg Ms p.1) L excl f d n k) ≤
       termO parameter data w s Ms L excl f d n (k + 1) := by
   rw [← termO_addMsg hM L excl p.1 f d n (k + 1)]
-  set Ms' := addMsg Ms p.1 with hMs'
+  set Ms' := addMsg Ms p.1
   have hnd : (live L Ms').Nodup := live_nodup L (addMsg_nodup hM.nodup _)
   by_cases hlive : MsgLive L p.1
   · have hmem : p.1 ∈ live L Ms' := mem_live.2 ⟨mem_addMsg_self _ _, hlive⟩
@@ -3190,13 +3168,13 @@ theorem termO_stop {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : Stat
     termO parameter data w (withPair parameter data s p u) (addMsg Ms p.1) L excl f d n k ≤
       termO parameter data w s Ms L excl f d n k := by
   rw [← termO_addMsg hM L excl p.1 f d n k]
-  set Ms' := addMsg Ms p.1 with hMs'
+  set Ms' := addMsg Ms p.1
   have hnd : (live L Ms').Nodup := live_nodup L (addMsg_nodup hM.nodup _)
   unfold termO
   refine creations_mono (fun I => ?_) k []
   unfold termBase
   by_cases hmem : p.1 ∈ live L Ms'
-  · set rest := (live L Ms').erase p.1 with hrest
+  · set rest := (live L Ms').erase p.1 with _
     have hperm : (live L Ms').Perm (p.1 :: rest) := List.perm_cons_erase hmem
     have hnot : p.1 ∉ rest := fun h => (List.Nodup.mem_erase_iff hnd).1 h |>.1 rfl
     have hst : stOf parameter data p.1 s p.2 = .fresh := by
@@ -3432,12 +3410,12 @@ theorem coreO_newPair (hw : w ≤ 1) {s : State} {P : List Pair} {Ms : List Mess
     pairE (fun u => coreO parameter data w b0 Fail (withPair parameter data s p u)
       (addPair parameter P p u) (addMsg Ms p.1) L d n k) ≤
       coreO parameter data w b0 Fail s P Ms L d n (k + 1) + b0 := by
-  set Ms' := addMsg Ms p.1 with hMs'
-  set φ := failMass Fail with hφ
+  set Ms' := addMsg Ms p.1
+  set φ := failMass Fail
   have hpP := not_mem_of_fresh hP hp0
-  set Wp : View → ℝ≥0∞ := fun v => termO parameter data w s Ms L (· = p) (witnessFn v) d n k with hWp
-  set H := hValueO parameter data w b0 s Ms L d n (k + 1) with hH
-  set S := (P.map (candO parameter data w Fail s Ms L d n (k + 1))).sum with hS
+  set Wp : View → ℝ≥0∞ := fun v => termO parameter data w s Ms L (· = p) (witnessFn v) d n k
+  set H := hValueO parameter data w b0 s Ms L d n (k + 1)
+  set S := (P.map (candO parameter data w Fail s Ms L d n (k + 1))).sum
   -- the candidates of the old pairs
   have h2 : ∀ q ∈ P, pairE (fun u => candO parameter data w Fail (withPair parameter data s p u) Ms' L d n k q) ≤
       candO parameter data w Fail s Ms L d n (k + 1) q := by
@@ -3648,7 +3626,7 @@ theorem forsCover_mono (parameter : PublicParameter) (root : Digest) (outcome : 
 /-- **Leaf.** A FORS cover with no decided hit is paid by the potential. -/
 theorem goodO_pure (hw : w ≤ 1) (L : QueryLog SigningSpec) (forgery : Forgery) (verified : Bool) :
     GoodO parameter data w b0 Fail Qtot Lmax tg initial model L (pure (forgery, L, verified)) := by
-  intro budget s P Ms d R hprep hP hM hD hC
+  intro budget s P Ms d R _ hP _ hD _
   rw [interp_pure, OracleComp.tsum_prEvent_pure_mul]
   refine le_trans ?_ le_self_add
   unfold finalValue
@@ -4117,7 +4095,7 @@ theorem sign_pointO2 (hparse : ∀ p call, model.parse (pblk parameter data p ca
         (signatureLimit - (L ++ [⟨m, r⟩] : QueryLog SigningSpec).length) k') ≤
       if Realized tg initial s ∨ signatureLimit ≤ L.length then 0
       else canonO parameter data w b0 Fail m s P Ms L d (signatureLimit - (L.length + 1)) budget out := by
-  obtain ⟨_, hP', _, _, _, hview⟩ := sign_paramsS tg initial model Fail Qtot hparse hfail bi
+  obtain ⟨_, _, _, _, _, hview⟩ := sign_paramsS tg initial model Fail Qtot hparse hfail bi
     s P Ms d R hprep hP hM hD hC out hout r hr
   have hext := interp_extends tg initial model _ bi s out hout
   have hpost := source_post tg initial model parameter data m (fun ρ call => hparse (m, ρ) call) Fail hfail
@@ -4134,7 +4112,7 @@ theorem sign_pointO2 (hparse : ∀ p call, model.parse (pblk parameter data p ca
   rw [ite_eq_right (by push Not; exact ⟨hreal, hlen⟩)]
   have hn : signatureLimit - (L ++ [⟨m, r⟩] : QueryLog SigningSpec).length = signatureLimit - (L.length + 1) := by simp
   rw [hn]
-  set n := signatureLimit - (L.length + 1) with hndef
+  set n := signatureLimit - (L.length + 1)
   unfold coreO canonO
   rw [List.map_append, List.sum_append]
   refine add_le_add (add_le_add (add_le_add ?_ ?_) ?_) le_rfl
@@ -4197,9 +4175,8 @@ theorem sign_expectO2 (hparse : ∀ p call, model.parse (pblk parameter data p c
     exact bot_le
   simp only [ite_eq_right hcase]
   have hcase' : ¬Realized tg initial s ∧ L.length < signatureLimit := by push Not at hcase; exact hcase
-  have hlen := hcase'.2
   rw [ite_eq_right (by rintro (h | h); exact hcase'.1 h; omega)]
-  set n := signatureLimit - (L.length + 1) with hn
+  set n := signatureLimit - (L.length + 1)
   have hn1 : signatureLimit - L.length = n + 1 := by omega
   rw [hn1]
   have hparse' : ∀ ρ call, model.parse (GraphView.pblk parameter data m ρ call) = none :=
@@ -4248,11 +4225,7 @@ end SignPointMainO
 end FORS.Security.ForsPotential
 end
 
-end
-
 -- FORS/CoverPotential/FairCoin.lean
-section
-
 @[expose] public section
 
 /-! The fair share `wbarOf q` of the grinding signer at budget `q`, its fair-share hypotheses, real
@@ -4388,7 +4361,6 @@ theorem denOf_anti {q q' : ℕ} (h : q ≤ q') : denOf q' ≤ denOf q := by
 /-! ### The cap term at the start -/
 
 theorem pow_le_cap (n : ℕ) (hn : 0 < n) : (1 + 1 / (n : ℝ)) ^ n ≤ (65 / 64 : ℝ) ^ 65 := by
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
   have h1 : 1 + 1 / (n : ℝ) ≤ Real.exp (1 / (n : ℝ)) := by
     have := Real.add_one_le_exp (1 / (n : ℝ)); linarith
   have h2 : (1 + 1 / (n : ℝ)) ^ n ≤ Real.exp 1 := by
@@ -4449,13 +4421,11 @@ theorem final_real (q qa qb Kc Nn Ar Le Y : ℝ) (hqa : qa ≤ q) (hqb : q ≤ q
     (1 - ((2 ^ 128 - 0 - q) / (2 ^ 128 - 0)) ^ 2) + q * (Ar * Y) + (q + Kc + Nn) / 2 ^ 200 ≤
       (q + Kc) / 2 ^ 127 := by
   have hq0 : 0 ≤ q := le_trans hqa0 hqa
-  have hF : 0 ≤ Le / (1 - Le) := div_nonneg hLe0 (by linarith)
   have h1 : q * (Ar * Y) ≤ qb * Ar * (Le / (1 - Le)) := by
     calc q * (Ar * Y) ≤ q * (Ar * (Le / (1 - Le))) := by gcongr
       _ ≤ qb * (Ar * (Le / (1 - Le))) := by gcongr
       _ = qb * Ar * (Le / (1 - Le)) := by ring
   have h2 : (qa / 2 ^ 128) ^ 2 ≤ (q / 2 ^ 128) ^ 2 := by gcongr
-  have h3 : (q + Kc + Nn) / 2 ^ 200 ≤ (qb + Kc + Nn) / 2 ^ 200 := by gcongr
   have h4 : (1 - ((2 ^ 128 - 0 - q) / (2 ^ 128 - 0)) ^ 2) = 2 * q / 2 ^ 128 - (q / 2 ^ 128) ^ 2 := by
     simp only [sub_zero]
     field_simp
@@ -4468,11 +4438,7 @@ theorem final_real (q qa qb Kc Nn Ar Le Y : ℝ) (hqa : qa ≤ q) (hqb : q ≤ q
 end FORS.Security.H0
 end
 
-end
-
 -- FORS/CoverPotential/GenericWitness.lean
-section
-
 @[expose] public section
 
 /-! The one-coin FORS potential of the scan signer with a generic monotone witness. A witness `W`
@@ -4646,12 +4612,12 @@ theorem coreG_newPair (hW : WitnessProps W) (hw : wbar ≤ 1) (hb0 : b0 ≠ ⊤)
     pairE (fun u => coreG parameter data W wbar b0 Fail (withPair parameter data s p u)
       (addPair parameter P p u) (addMsg Ms p.1) L d n k) ≤
       coreG parameter data W wbar b0 Fail s P Ms L d n (k + 1) + b0 := by
-  set Ms' := addMsg Ms p.1 with hMs'
-  set φ := failMass Fail with hφ
+  set Ms' := addMsg Ms p.1
+  set φ := failMass Fail
   have hpP := not_mem_of_fresh hP hp0
-  set Wp : View → ℝ≥0∞ := fun v => termO parameter data wbar s Ms L (· = p) (W v) d n k with hWp
-  set H := hValueG parameter data W wbar b0 s Ms L d n (k + 1) with hH
-  set S := (P.map (candG parameter data W wbar Fail s Ms L d n (k + 1))).sum with hS
+  set Wp : View → ℝ≥0∞ := fun v => termO parameter data wbar s Ms L (· = p) (W v) d n k
+  set H := hValueG parameter data W wbar b0 s Ms L d n (k + 1)
+  set S := (P.map (candG parameter data W wbar Fail s Ms L d n (k + 1))).sum
   -- the candidates of the old pairs
   have h2 : ∀ q ∈ P, pairE (fun u => candG parameter data W wbar Fail (withPair parameter data s p u) Ms' L d n k q) ≤
       candG parameter data W wbar Fail s Ms L d n (k + 1) q := by
@@ -4817,7 +4783,7 @@ theorem sign_pointG_level (hW : WitnessProps W) {gate : State → Prop}
         (L ++ [⟨m, r⟩]) (discAfter parameter data m s d out) k' ≤
       canonL parameter data W wbar b0 Fail m s P Ms L d gate K out := by
   unfold canonL
-  obtain ⟨_, hP', _, _, _, hview⟩ := sign_paramsS tg initial model Fail Qtot hparse hfail budget
+  obtain ⟨_, _, _, _, _, hview⟩ := sign_paramsS tg initial model Fail Qtot hparse hfail budget
     s P Ms d R hprep hP hM hD hC out hout r hr
   have hext := interp_extends tg initial model _ budget s out hout
   have hpost := source_post tg initial model parameter data m (fun ρ call => hparse (m, ρ) call) Fail hfail
@@ -4835,7 +4801,7 @@ theorem sign_pointG_level (hW : WitnessProps W) {gate : State → Prop}
   rw [ite_eq_right (by push Not; exact ⟨hreal, hlen⟩)]
   have hn : signatureLimit - (L ++ [⟨m, r⟩] : QueryLog SigningSpec).length = signatureLimit - (L.length + 1) := by simp
   rw [hn]
-  set n := signatureLimit - (L.length + 1) with hndef
+  set n := signatureLimit - (L.length + 1)
   unfold coreG canonG
   rw [List.map_append, List.sum_append]
   refine add_le_add (add_le_add (add_le_add ?_ ?_) ?_) le_rfl
@@ -4897,10 +4863,9 @@ theorem sign_expectG_level (hW : WitnessProps W) (gate : State → Prop)
     exact bot_le
   simp only [ite_eq_right hcase]
   have hcase' : ¬gate s ∧ L.length < signatureLimit := by push Not at hcase; exact hcase
-  have hlen := hcase'.2
   unfold potG
   rw [ite_eq_right (by rintro (h | h); exact hcase'.1 h; omega)]
-  set n := signatureLimit - (L.length + 1) with hn
+  set n := signatureLimit - (L.length + 1)
   have hn1 : signatureLimit - L.length = n + 1 := by omega
   rw [hn1]
   have hparse' : ∀ ρ call, model.parse (GraphView.pblk parameter data m ρ call) = none :=
@@ -4947,6 +4912,4 @@ theorem sign_expectG_level (hW : WitnessProps W) (gate : State → Prop)
 end SignPointMainG
 
 end FORS.Security.ForsPotential
-end
-
 end

@@ -11,8 +11,6 @@ public import LeanXmss.Statement
 public import Common.UniformBytes
 
 -- XmssSecurity/Proof/Deterministic/TableSigner.lean
-section
-
 @[expose] public section
 
 /-!
@@ -73,11 +71,7 @@ noncomputable def tableScheme (randomizers : RandomizerOutputs) : Scheme XmssSec
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/World.lean
-section
-
 @[expose] public section
 
 /-!
@@ -114,11 +108,7 @@ theorem worldHandler_sampling_bind {α β : Type} (hash : QueryImpl HashSpec (St
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/TrialSampling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -175,7 +165,7 @@ theorem evalDist_randomizer :
       (Concrete.signingRandomness) := by
   have h := SampleableType.map_uniformSample_evalDistEq_of_bijective
     (α := HashOutput) (β := BitVec 128 × Randomness) randomizerHalves.bijective
-  have hpair := evalDist_independent_uniform_pair (α := BitVec 128) (β := Randomness)
+  have hpair := Common.evalDist_independent_uniform_pair (α := BitVec 128) (β := Randomness)
   calc
     _ =ᵈ (Prod.snd <$> (randomizerHalves <$> ($ᵗ HashOutput))) := by
       simp only [Functor.map_map]; rfl
@@ -205,11 +195,7 @@ theorem evalDist_tableSign (hash : QueryImpl HashSpec (StateT State ProbComp))
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Derivation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -402,198 +388,7 @@ theorem rndInput_seedHit (parameter : PublicParameter) (seed : SchemeSeed) (requ
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Proof/Seeded/FreshTable.lean
-section
-
-@[expose] public section
-
-/-!
-# Querying fresh inputs in sequence
-
-Querying distinct inputs absent from the cache, one by one, draws independent uniform outputs and
-records them with `cacheFin` (`run_sequenceFin_fresh`), and `n` independent uniform draws are a
-uniform `Fin n` table (`evalDist_sequenceFin_uniform`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-variable {D R : Type} [DecidableEq D]
-
-def cacheFin : {n : Nat} → QueryCache (D →ₒ R) → (Fin n → D) → (Fin n → R) →
-    QueryCache (D →ₒ R)
-  | 0, cache, _, _ => cache
-  | _ + 1, cache, inputs, outputs =>
-      cacheFin (cache.cacheQuery (inputs 0) (outputs 0))
-        (fun i => inputs i.succ) (fun i => outputs i.succ)
-
-theorem cacheFin_apply_of_not_mem {n : Nat} (cache : QueryCache (D →ₒ R))
-    (inputs : Fin n → D) (outputs : Fin n → R) (input : D)
-    (hinput : ∀ i, input ≠ inputs i) : cacheFin cache inputs outputs input = cache input := by
-  induction n generalizing cache with
-  | zero => rfl
-  | succ n ih =>
-      rw [cacheFin, ih _ _ _ (fun i => hinput i.succ)]
-      exact QueryCache.cacheQuery_of_ne cache (outputs 0) (hinput 0)
-
-theorem cacheFin_apply {n : Nat} (cache : QueryCache (D →ₒ R))
-    (inputs : Fin n → D) (hinj : Function.Injective inputs) (outputs : Fin n → R) (i : Fin n) :
-    cacheFin cache inputs outputs (inputs i) = some (outputs i) := by
-  induction n generalizing cache with
-  | zero => exact i.elim0
-  | succ n ih =>
-      cases i using Fin.cases with
-      | zero =>
-          rw [cacheFin, cacheFin_apply_of_not_mem]
-          · exact QueryCache.cacheQuery_self _ _ _
-          · intro j h
-            have := hinj h
-            exact Fin.succ_ne_zero j this.symm
-      | succ i =>
-          exact ih _ _ (fun _ _ h => Fin.succ_injective _ (hinj h)) _ i
-
-variable [SampleableType R]
-
-/-- Distinct fresh inputs give independent full outputs and the cache that records them. -/
-theorem run_sequenceFin_fresh {n : Nat} (inputs : Fin n → D)
-    (hinj : Function.Injective inputs) (cache : QueryCache (D →ₒ R))
-    (hfresh : ∀ i, cache (inputs i) = none) :
-    (simulateQ randomOracle (Concrete.sequenceFin fun i =>
-      (liftM ((D →ₒ R).query (inputs i)) : OracleComp (D →ₒ R) R))).run cache =
-      (do
-        let outputs ← Concrete.sequenceFin fun _ : Fin n => ($ᵗ R : ProbComp R)
-        pure (outputs, cacheFin cache inputs outputs)) := by
-  induction n generalizing cache with
-  | zero => simp only [Concrete.sequenceFin, simulateQ_pure, StateT.run_pure, pure_bind, cacheFin]
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
-      rw [QueryImpl.withCaching_run_none _ (hfresh 0)]
-      simp only [bind_map_left, simulateQ_pure, StateT.run_pure, bind_pure_comp, map_bind]
-      change (($ᵗ R) >>= _) = (($ᵗ R) >>= _)
-      apply bind_congr
-      intro head
-      have htail : ∀ i : Fin n, (cache.cacheQuery (inputs 0) head) (inputs i.succ) = none := by
-        intro i
-        rw [QueryCache.cacheQuery_of_ne]
-        · exact hfresh i.succ
-        · intro h
-          exact Fin.succ_ne_zero i (hinj h)
-      rw [ih (fun i => inputs i.succ) (fun _ _ h => Fin.succ_injective _ (hinj h)) _ htail]
-      simp only [bind_pure_comp, Functor.map_map, cacheFin]
-      rfl
-
-theorem evalDist_sequenceFin_uniform [Fintype R] (n : Nat) :
-    (Concrete.sequenceFin fun _ : Fin n => ($ᵗ R : ProbComp R)) =ᵈ ($ᵗ (Fin n → R)) := by
-  classical
-  induction n with
-  | zero =>
-      refine evalDistEq_iff_forall_prEvent_eq_output.mpr fun values => ?_
-      have heq : values = Fin.elim0 := funext fun i => i.elim0
-      simp [Concrete.sequenceFin, heq, Subsingleton.elim (default : Fin 0 → R) Fin.elim0,
-        Finset.filter_singleton]
-
-  | succ n ih =>
-      calc
-        _ =ᵈ (finHeadTailEquiv R n <$> (do
-            let head ← $ᵗ R
-            let tail ← $ᵗ (Fin n → R)
-            pure (head, tail))) := by
-          simp only [Concrete.sequenceFin, map_bind, finHeadTailEquiv,
-            Equiv.coe_fn_mk, bind_pure_comp]
-          refine EvalDistEq.bind_right _ fun head => (ih.map _).trans (.of_eq ?_)
-          rw [Functor.map_map]
-        _ =ᵈ (finHeadTailEquiv R n <$> ($ᵗ (R × (Fin n → R)))) :=
-          evalDist_independent_uniform_pair.map _
-        _ =ᵈ _ := SampleableType.map_uniformSample_evalDistEq_of_bijective
-          (finHeadTailEquiv R n).bijective
-
-end XmssSecurity.Seeded
-end
-
-end
-
--- XmssSecurity/Proof/Seeded/FiniteTable.lean
-section
-
-@[expose] public section
-
-/-!
-# Querying a table of fresh inputs
-
-`queryTable inputs` queries the random oracle at every `inputs j` for `j` in a finite type. On
-distinct inputs absent from the cache it draws a uniform table and records it with `cacheTable`
-(`evalDist_queryTable_fresh`). `Bridge.Program` draws the derivation table with it.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-variable (J R : Type) [Fintype J]
-
-noncomputable def finTableEquiv : (Fin (Fintype.card J) → R) ≃ (J → R) where
-  toFun values j := values (Fintype.equivFin J j)
-  invFun values i := values ((Fintype.equivFin J).symm i)
-  left_inv values := by funext i; simp
-  right_inv values := by funext j; simp
-
-variable {J R} {D : Type} [DecidableEq D]
-
-noncomputable def cacheTable (cache : QueryCache (D →ₒ R)) (inputs : J → D) (outputs : J → R) :
-    QueryCache (D →ₒ R) :=
-  cacheFin cache (fun i => inputs ((Fintype.equivFin J).symm i))
-    ((finTableEquiv J R).symm outputs)
-
-theorem cacheTable_apply (cache : QueryCache (D →ₒ R)) (inputs : J → D)
-    (hinj : Function.Injective inputs) (outputs : J → R) (j : J) :
-    cacheTable cache inputs outputs (inputs j) = some (outputs j) := by
-  have h := cacheFin_apply cache (fun i => inputs ((Fintype.equivFin J).symm i))
-    (hinj.comp (Fintype.equivFin J).symm.injective) ((finTableEquiv J R).symm outputs)
-    (Fintype.equivFin J j)
-  rw [(Fintype.equivFin J).symm_apply_apply] at h
-  simpa only [cacheTable, finTableEquiv, Equiv.coe_fn_symm_mk, Equiv.symm_apply_apply] using h
-
-theorem cacheTable_apply_of_not_mem (cache : QueryCache (D →ₒ R)) (inputs : J → D)
-    (outputs : J → R) (input : D) (hinput : ∀ j, input ≠ inputs j) :
-    cacheTable cache inputs outputs input = cache input :=
-  cacheFin_apply_of_not_mem _ _ _ _ (fun _ => hinput _)
-
-noncomputable def queryTable (inputs : J → D) : OracleComp (D →ₒ R) (J → R) :=
-  finTableEquiv J R <$> Concrete.sequenceFin fun i =>
-    (liftM ((D →ₒ R).query (inputs ((Fintype.equivFin J).symm i))) : OracleComp (D →ₒ R) R)
-
-variable [SampleableType R] [Fintype R] [SampleableType (J → R)]
-
-theorem evalDist_queryTable_fresh (inputs : J → D) (hinj : Function.Injective inputs)
-    (cache : QueryCache (D →ₒ R)) (hfresh : ∀ j, cache (inputs j) = none) :
-    ((simulateQ randomOracle (queryTable inputs)).run cache) =ᵈ ((fun outputs => (outputs, cacheTable cache inputs outputs)) <$> ($ᵗ (J → R))) := by
-  classical
-  rw [queryTable, simulateQ_map, StateT.run_map,
-    run_sequenceFin_fresh (fun i => inputs ((Fintype.equivFin J).symm i))
-      (fun _ _ h => (Fintype.equivFin J).symm.injective (hinj h)) cache (fun _ => hfresh _)]
-  simp only [bind_pure_comp, Functor.map_map]
-  refine ((evalDist_sequenceFin_uniform _).map _).trans ?_
-  have htable := SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (finTableEquiv J R).bijective
-  refine (EvalDistEq.of_eq ?_).trans
-    (htable.map fun outputs => (outputs, cacheTable cache inputs outputs))
-  rw [Functor.map_map]
-  congr 1
-
-  funext outputs
-  simp only [cacheTable, Equiv.symm_apply_apply]
-
-end XmssSecurity.Seeded
-end
-
-end
-
 -- XmssSecurity/Proof/Seeded/SeedGuessing.lean
-section
-
 @[expose] public section
 
 /-!
@@ -654,11 +449,7 @@ theorem probEvent_seedHitLog_le {hit : HashInput → Seed → Prop} (hhit : Gues
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/StoppedRun.lean
-section
-
 @[expose] public section
 
 /-!
@@ -750,11 +541,7 @@ theorem probEvent_le_stopBefore_add_failure {α : Type} (bad : OracleWorld.Domai
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/CacheCoupling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -843,11 +630,7 @@ theorem probEvent_cache_change_le {α : Type} (bad : HashInput → Prop) [Decida
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/HashTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -946,11 +729,7 @@ theorem probOutput_stopBefore_none {α : Type} (bad : HashInput → Prop) [Decid
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/AdaptiveSeedGuessing.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1025,11 +804,7 @@ theorem probEvent_random_cache_change_le {hit : HashInput → Seed → Prop}
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/BudgetTransfer.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1200,11 +975,7 @@ theorem hashQueryBound_of_seed_caches {hit : HashInput → Seed → Prop}
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/Erasure.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1381,139 +1152,29 @@ theorem Erases.hashQueryBound {α : Type} {known : QueryCache HashSpec}
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Seeded/Presampling.lean
-section
-
 @[expose] public section
 
 /-!
 # Running a preparation first
 
-Under the consistent oracle `romImpl`, sampling an uncached input's answer before a computation
-leaves the distribution of its output unchanged (`evalDist_presample_fresh`, and
-`evalDist_presample_query` for any input), and so does running any preparation first and continuing
-from its cache (`evalDist_presample_computation`). Hence a hash budget from a cache still holds from
-the cache after a preparation (`hashQueryBound_after_preparation`).
+Under the consistent oracle `romImpl`, running any preparation first and continuing from its cache
+leaves a computation's output distribution unchanged (`evalDist_presample_computation`). Hence a
+hash budget from a cache still holds from the cache after a preparation
+(`hashQueryBound_after_preparation`).
 -/
 
 open OracleComp OracleSpec
 
 namespace XmssSecurity.Seeded
 
-theorem cacheQuery_comm (cache : QueryCache HashSpec) (left right : HashInput)
-    (h : left ≠ right) (a b : HashOutput) :
-    (cache.cacheQuery left a).cacheQuery right b = (cache.cacheQuery right b).cacheQuery left a := by
-  ext input
-  by_cases hl : input = left
-  · subst input
-    simp [QueryCache.cacheQuery_of_ne, h]
-  · by_cases hr : input = right
-    · subst input
-      simp [QueryCache.cacheQuery_of_ne, hl]
-    · simp [QueryCache.cacheQuery_of_ne, hl, hr]
-
-/-- An unobserved query may be sampled early, whether or not the computation later uses it. -/
-theorem evalDist_presample_fresh {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (target : HashInput) (hfresh : cache target = none) :
-    ((simulateQ romImpl computation).run' cache) =ᵈ (do
-      let output ← $ᵗ HashOutput
-      (simulateQ romImpl computation).run' (cache.cacheQuery target output)) := by
-  induction computation using OracleComp.inductionOn generalizing cache with
-  | pure value =>
-      simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure]
-      exact (OracleComp.EvalDistEq.bind_const _ _).symm
-  | query_bind input next ih =>
-      cases input with
-      | inl input =>
-          dsimp only [OracleWorld] at next ih ⊢
-          have hrun (cache : QueryCache HashSpec) :
-              (simulateQ romImpl (liftM (OracleWorld.query (.inl input)) >>= next)).run' cache =
-                ((liftM (unifSpec.query input) : ProbComp _) >>= fun answer =>
-                  (simulateQ romImpl (next answer)).run' cache) := by
-            rw [run'_query_bind]
-            change (((fun answer => (answer, cache)) <$> (liftM (unifSpec.query input) : ProbComp _)) >>= _) = _
-            exact bind_map_left (m := ProbComp) (fun answer => (answer, cache))
-              (liftM (unifSpec.query input) : ProbComp _)
-              (fun result => (simulateQ romImpl (next result.1)).run' result.2)
-          rw [hrun]
-          refine EvalDistEq.trans (my := (do
-            let answer ← (liftM (unifSpec.query input) : ProbComp _)
-            let output ← $ᵗ HashOutput
-            (simulateQ romImpl (next answer)).run' (cache.cacheQuery target output) : ProbComp _)) ?_ ?_
-          · exact EvalDistEq.bind_right _ (fun answer => ih answer cache hfresh)
-          · refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-            apply EvalDistEq.bind_right
-            intro output
-            rw [hrun]
-      | inr input =>
-          dsimp only [OracleWorld] at next ih ⊢
-          have hrun (cache : QueryCache HashSpec) :
-              (simulateQ romImpl (liftM (OracleWorld.query (.inr input)) >>= next)).run' cache =
-                ((randomOracle (spec := HashSpec) input).run cache >>= fun result =>
-                  (simulateQ romImpl (next result.1)).run' result.2) := run'_query_bind _ _ _
-          by_cases heq : input = target
-          · subst target
-            rw [hrun, QueryImpl.withCaching_run_none _ hfresh, bind_map_left]
-            apply EvalDistEq.bind_right
-            intro output
-            rw [hrun, QueryImpl.withCaching_run_some _ (QueryCache.cacheQuery_self _ _ _), pure_bind]
-          · have hfresh' (output : HashOutput) : (cache.cacheQuery input output) target = none := by
-              rw [QueryCache.cacheQuery_of_ne _ _ (Ne.symm heq), hfresh]
-            cases hinput : cache input with
-            | some answer =>
-                rw [hrun, QueryImpl.withCaching_run_some _ hinput, pure_bind]
-                refine (ih answer cache hfresh).trans ?_
-                apply EvalDistEq.bind_right
-                intro output
-                rw [hrun, QueryImpl.withCaching_run_some _ (by
-                  rw [QueryCache.cacheQuery_of_ne _ _ heq, hinput]), pure_bind]
-            | none =>
-                rw [hrun, QueryImpl.withCaching_run_none _ hinput, bind_map_left]
-                refine EvalDistEq.trans (my := (do
-                  let answer ← $ᵗ HashOutput
-                  let output ← $ᵗ HashOutput
-                  (simulateQ romImpl (next answer)).run' ((cache.cacheQuery input answer).cacheQuery target output) : ProbComp _)) ?_ ?_
-                · exact EvalDistEq.bind_right _ (fun answer => ih answer _ (hfresh' answer))
-                · refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
-                  apply EvalDistEq.bind_right
-                  intro output
-                  rw [hrun, QueryImpl.withCaching_run_none _ (by
-                    rw [QueryCache.cacheQuery_of_ne _ _ heq, hinput]), bind_map_left]
-                  apply EvalDistEq.bind_right
-                  intro answer
-                  rw [cacheQuery_comm cache input target heq]
-
-theorem evalDist_presample_query {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (target : HashInput) :
-    ((simulateQ romImpl computation).run' cache) =ᵈ ((randomOracle (spec := HashSpec) target).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) := by
-  cases hc : cache target with
-  | none =>
-      rw [QueryImpl.withCaching_run_none _ hc, bind_map_left]
-      exact evalDist_presample_fresh computation cache target hc
-  | some output =>
-      rw [QueryImpl.withCaching_run_some _ hc, pure_bind]
-
+/-- Running `preparation` first and continuing from its cache leaves the output distribution of
+`computation` unchanged. -/
 theorem evalDist_presample_computation {α β : Type} (computation : OracleComp OracleWorld α)
     (preparation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) :
     ((simulateQ romImpl computation).run' cache) =ᵈ ((simulateQ romImpl preparation).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2) := by
-  induction preparation using OracleComp.inductionOn generalizing cache with
-  | pure value => simp
-  | query_bind input next ih =>
-      simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, bind_assoc]
-      refine EvalDistEq.trans (my := ((romImpl input).run cache >>= fun result =>
-        (simulateQ romImpl computation).run' result.2 : ProbComp _)) ?_ ?_
-      · cases input with
-        | inl input =>
-            refine (OracleComp.EvalDistEq.bind_const
-              (liftM (unifSpec.query input) : ProbComp _) _).symm.trans (EvalDistEq.of_eq ?_)
-            simp [romImpl, unifFwdImpl]
-
-        | inr input => exact evalDist_presample_query computation cache input
-      · exact EvalDistEq.bind_right _ (fun result => ih result.1 result.2)
+        (simulateQ romImpl computation).run' result.2) :=
+  Common.evalDist_romImpl_prepend computation preparation cache
 
 theorem hashQueryBound_after_preparation {α β : Type} (computation : OracleComp OracleWorld α)
     (preparation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) (q : Nat)
@@ -1530,11 +1191,7 @@ theorem hashQueryBound_after_preparation {α β : Type} (computation : OracleCom
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Basic.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1743,7 +1400,7 @@ theorem run_countHashQueries_lift_of_resolves {α : Type} {c : OracleComp HashSp
   | pure a =>
       rw [hres.pure_inv]
       rfl
-  | query x next m h ih =>
+  | query x next m _ ih =>
       obtain ⟨answer, hanswer, htail⟩ := hres.query_inv
       rw [liftM_bind]
       change (simulateQ romImpl (countHashQueries
@@ -1928,11 +1585,7 @@ theorem extendHashCacheWithLog_congr (log : QueryLog HashSpec) {left right : Que
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Program.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1947,6 +1600,8 @@ open OracleComp OracleSpec
 namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
+open Common (cacheTable cacheTable_apply cacheTable_apply_of_not_mem queryTable
+  evalDist_queryTable_fresh)
 
 noncomputable opaque otsSampleable : SampleableType (OtsPos → HashOutput) :=
   SampleableType.ofFintype (OtsPos → HashOutput)
@@ -2132,11 +1787,7 @@ theorem mem_support_drawDerivations (d : Derivations) : d ∈ support drawDeriva
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Honest.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2275,11 +1926,7 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Resolution.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2294,8 +1941,6 @@ open OracleComp OracleSpec
 namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
-
-set_option backward.isDefEq.respectTransparency false
 
 theorem chainWalk_split (parameter : PublicParameter) (index : LeafIndex) (chain : ChainIndex)
     (start s1 s2 : Nat) (value : Digest) :
@@ -2415,11 +2060,7 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Keygen.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2533,10 +2174,7 @@ theorem run_lift_hash_bind {α β : Type} (c : OracleComp HashSpec α) (next : �
     (cache : QueryCache HashSpec) :
     (simulateQ romImpl ((liftM c : OracleComp OracleWorld α) >>= next)).run cache =
       (simulateQ randomOracle c).run cache >>= fun r => (simulateQ romImpl (next r.1)).run r.2 := by
-  rw [simulateQ_bind, StateT.run_bind]
-  have h : simulateQ romImpl (liftM c : OracleComp OracleWorld α) = simulateQ randomOracle c :=
-    QueryImpl.simulateQ_add_liftM_right _ _ c
-  rw [h]
+  rw [simulateQ_bind, StateT.run_bind, simulate_lift_hash]
 
 /-! ## The key distribution -/
 
@@ -2582,11 +2220,7 @@ theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey �
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/MemoErasure.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2677,11 +2311,7 @@ theorem erases_memoize {α : Type} (known : QueryCache HashSpec)
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/LoggedSigning.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2735,11 +2365,7 @@ theorem runSigning_withRequestLog {α : Type} (sign : Request → OracleComp Has
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/Preparation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2815,11 +2441,7 @@ theorem evalDist_runSigning_memoize {α : Type} (sign : Request → OracleComp H
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/TranscriptReduction.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2906,11 +2528,7 @@ theorem transcriptReduction_win (publicKey : PublicKey) (adversary : Adversary)
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/MemoGame.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2964,11 +2582,7 @@ theorem prob_sourceGame_le_memo (sign : SignRequest → OracleComp HashSpec (Opt
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/ReferenceSource.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3049,11 +2663,7 @@ theorem simulateQ_runWorldSigning {α State : Type}
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/RequestSampling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3193,11 +2803,7 @@ theorem freshRequests_sourceGame_memo (publicKey : PublicKey) (adversary : Adver
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Real.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3413,11 +3019,7 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Reference.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3477,11 +3079,7 @@ theorem evalDist_table_memo (adversary : Adversary) (publicKey : PublicKey)
 end XmssSecurity.Seeded
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Signer.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3587,11 +3185,7 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Game.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3772,10 +3366,10 @@ theorem erases_oracles (h : Prepared seed d result cache)
         QueryImpl.run_withLogging_apply, tableScheme]
       have key := (h.erases_sign request.leafIndex request.message).lift_hash.bind
         (fun u => (pure (u, [(⟨request, u⟩ :
-            (r : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
+            (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
           OracleComp OracleWorld _))
         (fun u => (pure (u, [(⟨request, u⟩ :
-            (r : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
+            (_ : LeanXmss.SigningRequest) × Option LeanXmss.SignatureFields)]) :
           OracleComp OracleWorld _)) fun u => .pure _
       convert key using 1
       · rfl
@@ -3805,11 +3399,7 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Reduction.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3957,11 +3547,7 @@ theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/SchemeSeed.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4071,11 +3657,7 @@ theorem forgeAdvantage_le_inner (adversary : LeanXmss.Security.Adversary) (q : N
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/Bridge/Seed.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4157,6 +3739,4 @@ theorem tableGame_le_clean (adversary : LeanXmss.Security.Adversary) (q : Nat) (
     (cleanBudget adversary q hq hbound d hp).2 _
 
 end XmssSecurity.Bridge
-end
-
 end

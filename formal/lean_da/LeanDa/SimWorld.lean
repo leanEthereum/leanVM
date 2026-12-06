@@ -229,8 +229,6 @@ end LeanDa
 end
 
 -- LeanDa/Defs.lean
-section
-
 @[expose] public section
 
 /-!
@@ -820,11 +818,7 @@ end LeanDa
 end
 end
 
-end
-
 -- LeanDa/HashOracle.lean
-section
-
 @[expose] public section
 
 /-!
@@ -911,11 +905,7 @@ abbrev PositionBindingRpmH : Prop :=
 end LeanDa
 end
 
-end
-
 -- LeanDa/Merkle.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1122,11 +1112,7 @@ theorem openingsCollision_spec {r : ℕ} {com : Common.DigestBytes} {p : Fin (r 
 end LeanDa
 end
 
-end
-
 -- LeanDa/Code.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1317,8 +1303,6 @@ theorem card_valid_le :
           have hb' := hv b (Finset.mem_coe.mp hb)
           have hab' : a.lane.toNat / 2 ^ 10 = b.lane.toNat / 2 ^ 10 := hab
           have e : a.lane.toNat = b.lane.toNat := by
-            have h1 := Nat.div_add_mod a.lane.toNat (2 ^ 10)
-            have h2 := Nat.div_add_mod b.lane.toNat (2 ^ 10)
             omega
           exact lane_injective (UInt64.toNat_inj.mp e)
     _ = 2 ^ 54 := Finset.card_range _
@@ -1385,11 +1369,7 @@ theorem prob_valid_accept_eq (A : Finset E) :
 end LeanDa
 end
 
-end
-
 -- LeanDa/RpmScheme.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1615,11 +1595,7 @@ theorem duplexP_membershipChallengeR (root : Common.DigestBytes) (hist : List KS
 end LeanDa
 end
 
-end
-
 -- LeanDa/RpmDuplex.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1757,11 +1733,7 @@ theorem membershipChallengeVecM_eq_chalP (root : Common.DigestBytes) :
 end LeanDa
 end
 
-end
-
 -- LeanDa/RpmGames.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1959,11 +1931,7 @@ end Games
 end LeanDa
 end
 
-end
-
 -- LeanDa/RomHash.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2252,7 +2220,7 @@ theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
       · exact Or.inl hba
       · exact Or.inr (by simpa [hDom, hba] using hb)
   · -- one step adds at most one input of `H`, and only an `H` call adds one
-    intro t c hc z hz
+    intro t c _ z hz
     rcases romImpl2_step t c hz with h | ⟨x, u, h⟩ | ⟨a, u, rfl, -, h⟩
     · rw [h]; omega
     · rw [h]; simp [hDom]
@@ -2322,11 +2290,7 @@ theorem prob_hCollision_le {α : Type} (X : OracleComp Rom2 α) (Q : ℕ)
 end LeanDa
 end
 
-end
-
 -- LeanDa/SimWorld.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2458,6 +2422,4 @@ end Calls
 noncomputable abbrev prT (x : ProbComp Bool) : ℝ≥0∞ := Pr{let b ← x}[b = true]
 
 end LeanDa
-end
-
 end

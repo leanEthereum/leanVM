@@ -6,8 +6,6 @@ public import Common.Linear
 public import Common.StaticSwap
 
 -- Common/WithHashBridge.lean
-section
-
 @[expose] public section
 
 /-!
@@ -67,7 +65,7 @@ open Verification HashSig.OverPermutation
 theorem simulateQ_sequenceFin {α : Type} :
     ∀ {n : ℕ} (c : Fin n → OracleComp spec α),
       simulateQ impl (sequenceFin c) = sequenceFin fun i ↦ simulateQ impl (c i)
-  | 0, c => by simp [sequenceFin]
+  | 0, _ => by simp [sequenceFin]
   | n + 1, c => by
     simp only [sequenceFin, simulateQ_bind, simulateQ_pure]
     congr 1; funext head; rw [simulateQ_sequenceFin]
@@ -309,11 +307,7 @@ end RandomPermutationModel
 end LeanXmss
 end
 
-end
-
 -- Common/AdvBudget.lean
-section
-
 @[expose] public section
 
 /-!
@@ -629,7 +623,7 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     StronglyUnforgeable S.overPermutation maxRequests (slack + 1) bits := by
   intro q main hq hn
   rcases le_or_gt q (2 ^ 128) with hcap | hcap
-  · set Q := K + (q + s * maxRequests) + V with hQdef
+  · set Q := K + (q + s * maxRequests) + V
     have hQ : QueryCostAtMost (forgeryGame S.overPermutation main) permutationCallCost Q :=
       forgeryGame_cost _ main hK hs hV hq hn
     have hQle : Q ≤ 2 ^ 129 := by
@@ -668,6 +662,4 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
 end SufCma
 
 end Common
-end
-
 end

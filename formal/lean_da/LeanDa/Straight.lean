@@ -8,8 +8,6 @@ public import LeanDa.MerkleM
 public import Common.Duplex.Calls
 
 -- LeanDa/RelCheck.lean
-section
-
 @[expose] public section
 
 /-!
@@ -308,11 +306,7 @@ end Chain2
 end LeanDa
 end
 
-end
-
 -- LeanDa/StraightTree.lean
-section
-
 @[expose] public section
 
 /-!
@@ -834,11 +828,7 @@ end Partial
 end LeanDa
 end
 
-end
-
 -- LeanDa/StraightBad.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1578,11 +1568,7 @@ theorem replay_of_mem_support {α : Type} (X : OracleComp (unifSpec + GW) α) (h
 end LeanDa
 end
 
-end
-
 -- LeanDa/Straight.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1678,7 +1664,7 @@ theorem noCoins_merkleRootM (d : ℕ) :
       NoCoins (merkleRootMWithHash H d L) := by
   induction d with
   | zero => intro L hL; exact hL 0
-  | succ d ih =>
+  | succ _ ih =>
     intro L hL
     exact ih _ fun i ↦ noCoins_bind (hL _) fun _ ↦ noCoins_bind (hL _) fun _ ↦ hHc _
 
@@ -1689,7 +1675,7 @@ theorem noCoins_commitCellsM {r : ℕ} (c : Fin (r * 128) → Cell) : NoCoins (c
 theorem noCoins_walkM (path : List Common.DigestBytes) :
     ∀ (idx : ℕ) (node : Common.DigestBytes), NoCoins (walkMWithHash H idx node path) := by
   induction path with
-  | nil => intro idx node; exact noCoins_pure _
+  | nil => intro _ node; exact noCoins_pure _
   | cons s rest ih => intro idx node; exact noCoins_bind (hHc _) fun _ ↦ ih _ _
 
 theorem noCoins_verifyCellM (r : ℕ) (com : Common.DigestBytes) (p : Fin (r * 128)) (x : Cell) (τ : ByteOpening) :
@@ -1904,6 +1890,4 @@ theorem not_good_of_tail (hr : r ≤ maxRows) (L : List (Fin nLabels)) (hlen : L
 end World
 
 end LeanDa
-end
-
 end

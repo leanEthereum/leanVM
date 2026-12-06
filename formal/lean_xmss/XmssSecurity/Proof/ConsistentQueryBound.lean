@@ -1,5 +1,7 @@
 module
 
+public import Common.SequenceFin
+public import Common.QueryCost
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost
@@ -30,8 +32,6 @@ public import VCVio.OracleComp.QueryTracking.Unpredictability
 public import VCVio.OracleComp.QueryTracking.SubSpec
 
 -- XmssSecurity/Proof/Deterministic/Replay.lean
-section
-
 @[expose] public section
 
 /-!
@@ -113,11 +113,7 @@ theorem resolves_of_run {α : Type} (computation : OracleComp (D →ₒ R) α)
 end DeterministicSigning
 end
 
-end
-
 -- XmssSecurity/Proof/EvalDistEq.lean
-section
-
 @[expose] public section
 
 /-! Elaboration aids for equality in distribution (`=ᵈ`). -/
@@ -132,11 +128,6 @@ macro_rules | `($a =ᵈ $b) => `(binrel% EvalDistEq $a $b)
 theorem EvalDistEq.of_eq {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type}
     {mx my : m α} (h : mx = my) : mx =ᵈ my :=
   h ▸ EvalDistEq.rfl
-
-/-- Every uniform sampler of a type is equal in distribution to every other. -/
-theorem SampleableType.uniformSample_evalDistEq_of_inst {A : Type} (i₁ i₂ : SampleableType A) :
-    (@uniformSample A i₁) =ᵈ (@uniformSample A i₂) :=
-  EvalDistEq.of_forall_prEvent_eq fun p => SampleableType.prEvent_uniformSample_inst_irrel i₁ i₂ p
 
 /-- Overwriting one cell of a uniform table with an independent uniform value leaves the table
 uniform, before any continuation. -/
@@ -179,11 +170,7 @@ theorem OracleComp.prEvent_bind_congr_le_add {ι : Type} {spec : OracleSpec ι}
         exact mul_le_of_le_one_right' prob_le_one
 end
 
-end
-
 -- XmssSecurity/Proof/ExpectedQueryCount.lean
-section
-
 @[expose] public section
 
 /-!
@@ -230,82 +217,7 @@ theorem expectedSimulatedQueryCount_bind_tsum (head : OracleComp spec α)
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/QueryCounting.lean
-section
-
-@[expose] public section
-
-/-!
-# Counting selected queries
-
-`counted selected` pairs a computation's result with the number of its queries that satisfy
-`selected`. Simulated, it is the cost of the implementation charging one per selected query
-(`simulate_withCost`); it leaves the result unchanged (`counted_forget`) and adds over a bind
-(`counted_bind`). `ConsistentQueryBound` counts hash queries with it.
--/
-
-namespace XmssSecurity.QueryCounting
-
-open _root_.OracleComp OracleSpec
-
-variable {Index : Type} {spec : OracleSpec Index} {Result Next : Type}
-  (selected : Index → Prop) [DecidablePred selected]
-
-noncomputable def counted (computation : OracleComp spec Result) : OracleComp spec (Result × Nat) :=
-  OracleComp.construct (fun result => pure (result, 0))
-    (fun input _ next => do
-      let answer ← liftM (spec.query input)
-      let result ← next answer
-      pure (result.1, (if selected input then 1 else 0) + result.2)) computation
-
-theorem counted_pure (result : Result) : counted selected (pure result : OracleComp spec Result) = pure (result, 0) := rfl
-
-theorem counted_query_bind (input : spec.Domain) (next : spec.Range input → OracleComp spec Result) :
-    counted selected (liftM (spec.query input) >>= next) = (do
-      let answer ← liftM (spec.query input)
-      let result ← counted selected (next answer)
-      pure (result.1, (if selected input then 1 else 0) + result.2)) := rfl
-
-theorem simulate_withCost {α : Type _} {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl spec m) (computation : OracleComp spec α) :
-    simulateQ impl (counted selected computation) =
-      (simulateQ (impl.withAddCost (fun input => if selected input then 1 else (0 : Nat))) computation).run := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      simp only [counted_query_bind, simulateQ_bind, simulateQ_spec_query, simulateQ_pure, ih,
-        WriterT.run_bind]
-      simp [QueryImpl.withAddCost, QueryImpl.withCost,
-        WriterT.run_bind, WriterT.run_liftM, WriterT.run_tell, map_eq_bind_pure_comp, bind_assoc]
-      rfl
-
-theorem counted_forget (computation : OracleComp spec Result) :
-    Prod.fst <$> counted selected computation = computation := by
-  induction computation using OracleComp.inductionOn with
-  | pure result => simp only [counted_pure, map_pure]
-  | query_bind input next ih =>
-      simp only [counted_query_bind, map_bind, bind_pure_comp, Functor.map_map, ih]
-
-theorem counted_bind (computation : OracleComp spec Result) (next : Result → OracleComp spec Next) :
-    counted selected (computation >>= next) = (do
-      let first ← counted selected computation
-      let second ← counted selected (next first.1)
-      pure (second.1, first.2 + second.2)) := by
-  induction computation using OracleComp.inductionOn with
-  | pure result => simp only [pure_bind, counted_pure, zero_add, Prod.mk.eta, bind_pure]
-  | query_bind input continuation ih =>
-      simp only [bind_assoc, counted_query_bind, ih, pure_bind, Nat.add_assoc]
-
-end XmssSecurity.QueryCounting
-end
-
-end
-
 -- XmssSecurity/Proof/RandomOraclePresampling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -323,21 +235,6 @@ open OracleComp OracleSpec
 namespace OracleComp
 
 variable {D R : Type} [DecidableEq D] [SampleableType R]
-
-omit [SampleableType R] in
-theorem QueryCache.cacheQuery_comm_of_ne
-    (cache : (D →ₒ R).QueryCache) {left right : D} (h : left ≠ right)
-    (leftValue rightValue : R) :
-    (cache.cacheQuery left leftValue).cacheQuery right rightValue =
-      (cache.cacheQuery right rightValue).cacheQuery left leftValue := by
-  ext input
-  by_cases hleft : input = left
-  · subst input
-    simp [QueryCache.cacheQuery_of_ne, h]
-  · by_cases hright : input = right
-    · subst input
-      simp [QueryCache.cacheQuery_of_ne, hleft]
-    · simp [QueryCache.cacheQuery_of_ne, hleft, hright]
 
 /-- Sampling one absent entry before a computation preserves the full result and final-cache distribution when every execution of the computation caches that entry. -/
 theorem evalDist_randomOracle_run_eq_presample_of_cached
@@ -448,7 +345,7 @@ theorem evalDist_randomOracle_run_eq_presample_of_cached
                 intro sampled
                 apply EvalDistEq.bind_right
                 intro answer
-                rw [QueryCache.cacheQuery_comm_of_ne cache htarget]
+                rw [QueryCache.cacheQuery_comm cache htarget]
               _ =ᵈ (do
                     let sampled ← $ᵗ R
                     (simulateQ randomOracle
@@ -486,11 +383,7 @@ theorem evalDist_randomOracle_run_eq_query_then_of_cached
 end OracleComp
 end
 
-end
-
 -- XmssSecurity/Proof/StateLens.lean
-section
-
 @[expose] public section
 
 /-!
@@ -549,11 +442,7 @@ theorem StateLens.simulateQ_run_eq {ι : Type _} {α : Type _}
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/UniformFiniteTable.lean
-section
-
 @[expose] public section
 
 /-!
@@ -570,28 +459,7 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-def finHeadTailEquiv (α : Type) (count : Nat) :
-    (α × (Fin count → α)) ≃ (Fin (count + 1) → α) where
-  toFun pair := Fin.cases pair.1 pair.2
-  invFun values := (values 0, fun index => values index.succ)
-  left_inv pair := by
-    apply Prod.ext
-    · simp
-    · funext index
-      simp
-  right_inv values := by
-    funext index
-    cases index using Fin.cases <;> simp
-
-theorem evalDist_independent_uniform_pair
-    {α β : Type} [Fintype α] [Fintype β]
-    [SampleableType α] [SampleableType β] :
-    (do
-      let left ← $ᵗ α
-      let right ← $ᵗ β
-      pure (left, right)) =ᵈ
-    ($ᵗ (α × β)) := by
-  rw [SampleableType.uniformSample_prod_eq_bind]
+open Common (finHeadTailEquiv evalDist_independent_uniform_pair)
 
 noncomputable def uniformSnocList
     (α : Type) [SampleableType α] : Nat → ProbComp (List α)
@@ -834,11 +702,7 @@ theorem evalDist_finiteTableOfTape_uniformSnoc_eq_uniform
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/Wots.lean
-section
-
 @[expose] public section
 
 /-! The WOTS chain walk: the first-order form of the statement's monadic `chainWalk`, used by the proof's pure cache replays and extraction arguments. -/
@@ -853,11 +717,7 @@ def walk {α : Type} (step : Nat → α → α) : Nat → Nat → α → α
 end XmssSecurity.Wots
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/FreshRequests.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1025,7 +885,7 @@ theorem FreshRequests.evalDist_tableRun {α : Type} {used : Set Request}
       apply EvalDistEq.bind_right
       intro result
       exact ih result.1 result.2
-  | request input hnew next htail ih =>
+  | request input _ next htail ih =>
       refine (evalDist_table_refresh input _).trans ?_
       simp only [tableRun, freshRun, simulateQ_bind, simulateQ_spec_query, StateT.run_bind]
       change (do
@@ -1055,11 +915,7 @@ theorem FreshRequests.evalDist_tableRun {α : Type} {used : Set Request}
 end DeterministicSigning
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/Memoize.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1182,11 +1038,7 @@ theorem memoize_baseLift_bind {α β : Type}
 end DeterministicSigning
 end
 
-end
-
 -- XmssSecurity/Proof/Deterministic/MemoLog.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1314,11 +1166,7 @@ theorem memoize_log_sublist {α : Type} (computation : OracleComp (base + (Reque
 end DeterministicSigning
 end
 
-end
-
 -- XmssSecurity/Scan/Frame.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1453,7 +1301,7 @@ theorem expectedSimulatedCost_mono {left right : spec.Domain → σ → ℝ≥0�
     expectedSimulatedCost implementation left computation s ≤
       expectedSimulatedCost implementation right computation s := by
   induction computation using OracleComp.inductionOn generalizing s with
-  | pure value => simp
+  | pure _ => simp
   | query_bind input next ih =>
       simp only [expectedSimulatedCost_query_bind]
       gcongr with r
@@ -1492,7 +1340,7 @@ theorem expectedSimulatedCost_indicator (predicate : spec.Domain → Prop)
         computation s =
       expectedSimulatedQueryCount implementation predicate computation s := by
   induction computation using OracleComp.inductionOn generalizing s with
-  | pure value => simp
+  | pure _ => simp
   | query_bind input next ih =>
       simp only [expectedSimulatedCost_query_bind, expectedSimulatedQueryCount_query_bind_tsum, ih]
 
@@ -1513,11 +1361,7 @@ end Frame
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Scan/Moment.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1590,14 +1434,11 @@ theorem encoding_step {p : ℝ} {Q V C n F : ℕ} (hp : 1 / 2 ^ 21 ≤ p) (hp' :
   have hbud : momentκ * (F - 1) * (1 - p) * u ≤ 2 ^ 74 := by
     have : (F - 1) * (1 - p) * u ≤ 2 ^ 127 * 2 ^ 21 := by
       have h1 : (F - 1) * (1 - p) ≤ 2 ^ 127 := by linarith only [mul_nonneg hF1 hp0.le, hFQ]
-      have h2 : 0 ≤ (F - 1) * (1 - p) := mul_nonneg hF1 (by linarith)
       calc (F - 1) * (1 - p) * u ≤ 2 ^ 127 * u := mul_le_mul_of_nonneg_right h1 hu0
         _ ≤ 2 ^ 127 * 2 ^ 21 := by gcongr
     rw [hκ, mul_assoc, mul_assoc, ← mul_assoc ((F : ℝ) - 1)]
     linarith only [this]
-  have hlin : (1 - p) * u ≤ 2 ^ 21 := by linarith only [hu21, hpu]
   have hK : momentK = 2 ^ 76 := rfl
-  have hCn' : (C : ℝ) - (2 - p) * (2 * n) ≤ -(3 - 2 * p) * n := by linarith only [hCn]
   have : (3 - 2 * p) * x - (3 - 2 * p) * n = (3 - 2 * p) * D := by rw [hD]; ring
   linarith
 
@@ -1620,11 +1461,7 @@ theorem final_bound {p : ℝ} {Q V C n : ℕ} (F : ℕ) (hp : p ≤ 2) (hn : n �
 end XmssSecurity.Partner
 end
 
-end
-
 -- XmssSecurity/Scan/MomentLift.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1702,11 +1539,7 @@ theorem ofReal_le_F3 (hp0 : 0 < p) (hp1 : p ≤ 1) (n v k : ℕ) :
 end XmssSecurity.Partner
 end
 
-end
-
 -- XmssSecurity/Scan/Reach.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1892,11 +1725,7 @@ theorem mass_hit_le (hp : p ≤ 1) (st : α → St) (A : ℕ) (hA : ∀ x j, 0 <
 end XmssSecurity.LoopWalk
 end
 
-end
-
 -- XmssSecurity/Scheme.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2336,11 +2165,7 @@ end Seeded
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Statement.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2396,11 +2221,7 @@ end SigningTranscript
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/AdaptiveLeafIndexCollision.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2994,11 +2815,11 @@ theorem observedSignLeafIndices_sublist {left right : List ObservedAction}
     List.Sublist (observedSignLeafIndices left) (observedSignLeafIndices right) := by
   induction hsub with
   | slnil => exact .slnil
-  | cons action hsub ih =>
+  | cons action _ ih =>
       cases action with
       | query leafIndex output => exact ih
       | sign leafIndex output => exact ih.cons leafIndex
-  | cons_cons action hsub ih =>
+  | cons_cons action _ ih =>
       cases action with
       | query leafIndex output => exact ih
       | sign leafIndex output => exact ih.cons_cons leafIndex
@@ -3210,11 +3031,7 @@ theorem runObserved_empty_eq_true_mono_sublist
 end XmssSecurity.EncodingMonitor
 end
 
-end
-
 -- XmssSecurity/Proof/AdaptiveRevealMonitor.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3312,11 +3129,7 @@ theorem State.pendingCount_empty : (State.empty : State Index).pendingCount = 0 
 end XmssSecurity.AdaptiveRevealMonitor
 end
 
-end
-
 -- XmssSecurity/Proof/CacheAgreement.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3401,11 +3214,7 @@ theorem relTriple_with_support
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CacheQuerySupport.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3534,11 +3343,7 @@ theorem cache_unique_of_query_bound_one {α : Type}
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
 -- XmssSecurity/Proof/EncodingLemmas.lean
-section
-
 @[expose] public section
 
 namespace XmssSecurity
@@ -3684,11 +3489,7 @@ end TargetSum
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/BadEvent.lean
-section
-
 @[expose] public section
 
 namespace XmssSecurity
@@ -3704,11 +3505,7 @@ inductive BadEvent where
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/FirstLaneOracleSimulation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3777,11 +3574,7 @@ noncomputable instance : DecidablePred (IsHazardQuery (Index := Index)) :=
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
-end
-
 -- XmssSecurity/Proof/FreshHashQuery.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3823,11 +3616,7 @@ theorem randomOracle_run_none_eq_uniformHashOutput
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/IndexedHiddenValue.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3897,11 +3686,7 @@ theorem uniform_table_coordinate_probability (index : Index) (target : Digest) :
 end XmssSecurity.IndexedHiddenValue
 end
 
-end
-
 -- XmssSecurity/Proof/Merkle.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4000,11 +3785,7 @@ theorem sameXmssPath_or_hasCollision {α β : Type} (nodeHash : Nat → α → �
 end XmssSecurity.Merkle
 end
 
-end
-
 -- XmssSecurity/Proof/RandomOracle.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4190,11 +3971,7 @@ theorem card_matchingOutputs (target : Digest) :
 end XmssSecurity.Rom
 end
 
-end
-
 -- XmssSecurity/Proof/RandomizedStatement.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4225,6 +4002,11 @@ end Concrete
 noncomputable def romImpl : QueryImpl OracleWorld (StateT (QueryCache HashSpec) ProbComp) :=
   unifFwdImpl HashSpec +
     (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
+
+/-- A hash computation lifted into the world runs on the random oracle alone. -/
+theorem simulate_lift_hash {α : Type} (oa : OracleComp HashSpec α) :
+    simulateQ romImpl (liftM oa : OracleComp OracleWorld α) = simulateQ randomOracle oa :=
+  QueryImpl.simulateQ_add_liftM_right _ _ oa
 
 /-- The interface of a synchronized signature scheme in the random-oracle experiment. -/
 structure Scheme (Key : Type := Seeded.SecretKey) where
@@ -4270,11 +4052,7 @@ noncomputable def countedRomImpl :=
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ConsistentQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4293,7 +4071,7 @@ open OracleComp OracleSpec
 
 noncomputable def countHashQueries {α : Type} (computation : OracleComp OracleWorld α) :
     OracleComp OracleWorld (α × Nat) :=
-  QueryCounting.counted (fun input : OracleWorld.Domain => input matches .inr _) computation
+  Common.QueryCount.counted (fun input : OracleWorld.Domain => input matches .inr _) computation
 
 def HashQueryBound {α : Type} (computation : OracleComp OracleWorld α)
     (cache : QueryCache HashSpec) (q : Nat) : Prop :=
@@ -4315,7 +4093,7 @@ theorem countHashQueries_bind {α β : Type} (first : OracleComp OracleWorld α)
       let a ← countHashQueries first
       let b ← countHashQueries (next a.1)
       pure (b.1, a.2 + b.2)) :=
-  QueryCounting.counted_bind (fun input : OracleWorld.Domain => input matches .inr _) first next
+  Common.QueryCount.counted_bind (fun input : OracleWorld.Domain => input matches .inr _) first next
 
 theorem probComp_support_nonempty {α : Type} (computation : ProbComp α) :
     (support computation).Nonempty := by
@@ -4377,14 +4155,14 @@ theorem hashQueryBound_of_sampling_bind {α β : Type} (first : ProbComp α)
 
 theorem simulateQ_countHashQueries {α : Type} (computation : OracleComp OracleWorld α) :
     simulateQ romImpl (countHashQueries computation) = (simulateQ countedRomImpl computation).run := by
-  rw [countHashQueries, QueryCounting.simulate_withCost]
+  rw [countHashQueries, Common.QueryCount.simulate_withCost]
   congr 2
   funext input
   cases input <;> simp [countedRomImpl, QueryImpl.withAddCost_apply]
 
 theorem countHashQueries_forget {α : Type} (computation : OracleComp OracleWorld α) :
     Prod.fst <$> countHashQueries computation = computation :=
-  QueryCounting.counted_forget _ computation
+  Common.QueryCount.counted_forget _ computation
 
 theorem HashQueryBound.mono {α : Type} {computation : OracleComp OracleWorld α}
     {cache : QueryCache HashSpec} {q r : Nat} (hbound : HashQueryBound computation cache q)
@@ -4406,6 +4184,4 @@ theorem hashQueryBound_query_bind {α : Type} (input : OracleWorld.Domain)
   exact ⟨result, hr, by cases input <;> rfl⟩
 
 end XmssSecurity
-end
-
 end

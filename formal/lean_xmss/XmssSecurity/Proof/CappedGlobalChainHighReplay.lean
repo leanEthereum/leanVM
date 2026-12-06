@@ -8,8 +8,6 @@ public import VCVio.ProgramLogic.Relational.FromUnary
 public import XmssSecurity.Proof.ForgeryCases
 
 -- XmssSecurity/Proof/CappedGlobalChainHighSetup.lean
-section
-
 @[expose] public section
 
 /-!
@@ -775,6 +773,19 @@ theorem relTriple_globalEncodingHash_run_filtered
   exact ⟨congrArg truncateHash hresult.output_eq, hresult.caches_agree,
     hresult.left_le, hresult.right_le, hresult.filtered⟩
 
+/-- Related key generations, each in the support, have the same parameter. -/
+theorem programmed_secretKey_parameter_eq {left : ProgrammedGlobalChainKeygenView}
+    {right : KeygenViewWithBaseHigh}
+    (hrel : ProgrammedGlobalChainKeygenBaseHighStableRelation left right)
+    (hleftKey : left.keyResult ∈ support ((simulateQ romImpl Concrete.keygen).run ∅))
+    (hrightKey : right.1.1.keyResult ∈ support ((simulateQ romImpl Concrete.keygen).run ∅)) :
+    left.secretKey.parameter = right.1.1.secretKey.parameter :=
+  calc
+    left.secretKey.parameter = left.publicKey.parameter :=
+      (keygen_parameter_eq left.keyResult hleftKey).symm
+    _ = right.1.1.publicKey.parameter := congrArg PublicKey.parameter hrel.1.toStable.1.2.1
+    _ = right.1.1.secretKey.parameter := keygen_parameter_eq right.1.1.keyResult hrightKey
+
 theorem programmedGlobal_filteredKeygen_stateRelation
     (left : ProgrammedGlobalChainKeygenView)
     (right : KeygenViewWithBaseHigh)
@@ -789,15 +800,7 @@ theorem programmedGlobal_filteredKeygen_stateRelation
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   obtain ⟨leftEndpoints, rightEndpoints, htree, _hleftReplay,
     _hrightReplay⟩ := hrel.1.1.2
   refine ⟨?_, ?_, le_rfl, rfl, ?_⟩
@@ -1001,6 +1004,57 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ
   | some signature =>
       simp [globalFilteredCausalSignTraceContinuation]
 
+/-- **Induction over a traced run of the bounded attempts.** A property of the initial state and the
+result holds of every run if it holds when the attempts run out, of an attempt that returns a
+signature, and if an attempt that returns `none` passes it back from the rest of the run. -/
+theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction
+    (base : Randomness) (table : GlobalChainValueIndex → Digest)
+    (keyView : ProgrammedGlobalChainKeygenView) (request : SignRequest)
+    (P : GlobalCausalHashState → (Option Signature × GlobalCausalHashState) ×
+      RevealProbeOracleSimulation.ActionTrace GlobalChainValueIndex → Prop)
+    (hstop : ∀ state, P state ((none, state), []))
+    (hsome : ∀ randomness state attemptResult signature,
+      attemptResult ∈ support ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSigningAttempt keyView request randomness state)).run) →
+      attemptResult.1.1 = some signature → P state attemptResult)
+    (hnone : ∀ randomness state attemptResult attempts trial rest,
+      attemptResult ∈ support ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSigningAttempt keyView request randomness state)).run) →
+      attemptResult.1.1 = none →
+      rest ∈ support ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
+          attemptResult.1.2)).run) →
+      P attemptResult.1.2 rest → P state (rest.1, attemptResult.2 ++ rest.2)) :
+    ∀ attempts trial state result, result ∈ support
+      ((simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
+        (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial state)).run) →
+      P state result := by
+  intro attempts
+  induction attempts with
+  | zero =>
+      intro trial state result hresult
+      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
+        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
+      subst result
+      exact hstop state
+  | succ attempts ih =>
+      intro trial state result hresult
+      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
+        mem_support_bind_iff] at hresult
+      obtain ⟨attemptResult, hattempt, hresult⟩ := hresult
+      cases hoption : attemptResult.1.1 with
+      | some signature =>
+          simp only [globalFilteredCausalSignTraceContinuation, hoption,
+            support_pure, Set.mem_singleton_iff] at hresult
+          subst result
+          exact hsome _ state attemptResult signature hattempt hoption
+      | none =>
+          simp only [globalFilteredCausalSignTraceContinuation, hoption,
+            support_map] at hresult
+          obtain ⟨rest, hrest, rfl⟩ := hresult
+          exact hnone _ state attemptResult attempts (trial + 1) rest hattempt hoption hrest
+            (ih (trial + 1) attemptResult.1.2 rest hrest)
+
 theorem mem_support_globalFilteredCausalSigningQuery
     {table : GlobalChainValueIndex → Digest} {keyView : ProgrammedGlobalChainKeygenView}
     {request : SignRequest} {state : GlobalCausalHashState}
@@ -1066,15 +1120,7 @@ theorem relTriple_programmed_globalFilteredCausalSigningAttempt
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   unfold globalFilteredCausalSigningAttempt
   unfold Concrete.signAttempt
   simp only [simulateQ_bind, StateT.run_bind]
@@ -1283,11 +1329,7 @@ theorem globalChainTableEdgeInput_not_signingComparable
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedGlobalChainHighLocalCoupling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1799,15 +1841,7 @@ theorem relTriple_programmed_globalFilteredHashQuery_revealEdge
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   have htable : left.table = right.1.2 := hrel.1.toStable.1.1
   have hedgeInput :
       globalChainTableEdgeInput left.secretKey.parameter left.table edge =
@@ -2125,15 +2159,7 @@ theorem relTriple_programmed_globalFilteredChainHashQuery_until_hit
     left hleftSupport
   have hrightKey := trajectoryProgrammedGlobalChainKeygen_support_keyResult
     right.1.1 hrightSupport
-  have hparameter : left.secretKey.parameter =
-      right.1.1.secretKey.parameter := by
-    calc
-      left.secretKey.parameter = left.publicKey.parameter :=
-        (keygen_parameter_eq left.keyResult hleftKey).symm
-      _ = right.1.1.publicKey.parameter :=
-        congrArg PublicKey.parameter hrel.1.toStable.1.2.1
-      _ = right.1.1.secretKey.parameter :=
-        keygen_parameter_eq right.1.1.keyResult hrightKey
+  have hparameter := programmed_secretKey_parameter_eq hrel hleftKey hrightKey
   have hprobeRight : globalChainInputProbe?
       right.1.1.secretKey.parameter input = some (index, target) := by
     rw [← hparameter]
@@ -2428,11 +2454,7 @@ theorem programmedGlobal_leaf_cache_pair_of_reveals_match
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedGlobalChainHighReplay.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3084,31 +3106,15 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
         (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
           state)).run)) :
     GlobalCausalSigningStateExtends state result.1.2 := by
-  induction attempts generalizing trial state result with
-  | zero =>
-      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
-        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact ⟨le_rfl, rfl⟩
-  | succ attempts ih =>
-      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
-        mem_support_bind_iff] at hresult
-      obtain ⟨attemptResult, hattempt, hresult⟩ := hresult
-      have hattemptExtends :=
-        simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends
-          table keyView request _ state attemptResult hattempt
-      cases hoption : attemptResult.1.1 with
-      | some signature =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_pure, Set.mem_singleton_iff] at hresult
-          subst result
-          exact hattemptExtends
-      | none =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_map] at hresult
-          obtain ⟨rest, hrest, rfl⟩ := hresult
-          exact hattemptExtends.trans
-            (ih (trial + 1) attemptResult.1.2 rest hrest)
+  exact simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction base table keyView request
+    (fun state result => GlobalCausalSigningStateExtends state result.1.2) (fun _ => ⟨le_rfl, rfl⟩)
+    (fun _ state attemptResult _ hattempt _ =>
+      simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends table keyView request _ state
+        attemptResult hattempt)
+    (fun _ state attemptResult _ _ _ hattempt _ _ ih =>
+      (simulate_eagerTrace_globalFilteredCausalSigningAttempt_stateExtends table keyView request _ state
+        attemptResult hattempt).trans ih)
+    attempts trial state result hresult
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_stateExtends
     (request : SignRequest) (state : GlobalCausalHashState)
@@ -3585,30 +3591,16 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_repl
         (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
           state)).run)) :
     ReplaysCausalReveals state.revealed result.2 result.1.2.revealed := by
-  induction attempts generalizing trial state result with
-  | zero =>
-      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
-        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact ReplaysCausalReveals.nil state.revealed
-  | succ attempts ih =>
-      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
-        mem_support_bind_iff] at hresult
-      obtain ⟨attemptResult, hattempt, hresult⟩ := hresult
-      have hattemptReplay :=
-        simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays
-          table keyView request _ state attemptResult hattempt
-      cases hoption : attemptResult.1.1 with
-      | some signature =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_pure, Set.mem_singleton_iff] at hresult
-          subst result
-          exact hattemptReplay
-      | none =>
-          simp only [globalFilteredCausalSignTraceContinuation, hoption,
-            support_map] at hresult
-          obtain ⟨rest, hrest, rfl⟩ := hresult
-          exact hattemptReplay.append (ih (trial + 1) attemptResult.1.2 rest hrest)
+  exact simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction base table keyView request
+    (fun state result => ReplaysCausalReveals state.revealed result.2 result.1.2.revealed)
+    (fun state => ReplaysCausalReveals.nil state.revealed)
+    (fun _ state attemptResult _ hattempt _ =>
+      simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays table keyView request _
+        state attemptResult hattempt)
+    (fun _ state attemptResult _ _ _ hattempt _ _ ih =>
+      (simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_replays table keyView request _
+        state attemptResult hattempt).append ih)
+    attempts trial state result hresult
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_replays
     (request : SignRequest) (state : GlobalCausalHashState)
@@ -3669,6 +3661,4 @@ theorem relTriple_programmed_monitoredGlobalSigningQuery
       right.1.2 right.1.1 request rightState.causal hretained result hresult
 
 end XmssSecurity.CappedChain
-end
-
 end

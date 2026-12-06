@@ -12,8 +12,6 @@ public import VCVio.OracleComp.SimSemantics.StateT.PreservesInv
 import all PolyFun.PFunctor.Handler.Instrumentation
 
 -- XmssSecurity/Proof/Bridge/Translate.lean
-section
-
 @[expose] public section
 
 /-!
@@ -242,11 +240,7 @@ theorem verify_real (publicKey : LeanXmss.PublicKeyFields) (message : Message)
 end XmssSecurity.Bridge
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/ChainInputTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -325,11 +319,7 @@ theorem attackerActionFragment_toSigningLog
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/ChainRevealFiltering.lean
-section
-
 @[expose] public section
 
 /-!
@@ -414,11 +404,7 @@ theorem AttackerActionTrace.sign_mem_toSigningLog
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/ChainTracedGame.lean
-section
-
 @[expose] public section
 
 /-!
@@ -452,11 +438,7 @@ noncomputable def actionTracedForgeryEncoding
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/DirectQueryAccounting.lean
-section
-
 @[expose] public section
 
 /-!
@@ -495,11 +477,7 @@ def verifierHashQueryCost : OracleWorld.Domain → Nat
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/KeygenUnaddressedCache.lean
-section
-
 @[expose] public section
 
 /-!
@@ -579,11 +557,7 @@ theorem Concrete.keygen_cache_none_at_encodingAddress
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/ReturnedChainValueCoverage.lean
-section
-
 @[expose] public section
 
 /-!
@@ -655,11 +629,7 @@ theorem returnedChainValueCovered_iff_mem_indices
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/SignatureChainValue.lean
-section
-
 @[expose] public section
 
 /-!
@@ -715,11 +685,7 @@ theorem Concrete.CacheReplay.signWithEncoding_chainValue_eq_keygenChainValueTabl
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/SourceDirectTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -828,11 +794,7 @@ theorem sourceDirectTracedVerifierImpl_run_eq {α : Type _}
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedChain/TreeCacheStable.lean
-section
-
 @[expose] public section
 
 /-!
@@ -921,11 +883,7 @@ theorem keygen_support_treeCacheStable
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedGlobalCausalSetup.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1463,7 +1421,7 @@ theorem GlobalSigningRevealsAgree.globalSignatureRevealResult
       (globalSignatureRevealResult table key encoding chains signature state).2 := by
   induction chains generalizing signature state with
   | nil => exact hagrees
-  | cons chain chains ih =>
+  | cons chain _ ih =>
       apply ih
       exact hagrees.recordReveal (chain, key, encoding chain)
 
@@ -1520,11 +1478,7 @@ theorem ProgrammedGlobalChainKeygenFullCacheStableRelation.toStable
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/CappedGlobalCausalUniformTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1560,11 +1514,7 @@ theorem simulate_eagerTrace_globalCausalUniformImpl
 end XmssSecurity.CappedChain
 end
 
-end
-
 -- XmssSecurity/Proof/PrecomputedKeyConsistency.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1640,14 +1590,7 @@ theorem Concrete.precomputedKeygen_support_secretKey_components
     xmssRom_lift_probComp_cache_eq Concrete.sampleSecret parameterCache (secret, secretCache) hsecret
   let honest : OracleComp HashSpec (Digest) :=
     Concrete.honestKeygen parameter secret
-  have hroute :
-      simulateQ romImpl (liftM honest.withQueryLog) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          honest.withQueryLog := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest.withQueryLog
-  rw [hroute, h2, h1] at hresult
+  rw [simulate_lift_hash, h2, h1] at hresult
   have hcache := hashCacheOfLog_eq_finalCache_of_empty honest (result, resultCache) hresult
   exact ⟨parameter, secret, by simp only; rw [hcache]⟩
 
@@ -1805,7 +1748,6 @@ theorem Concrete.precomputedKeygen_cache_has_chainValue_preimage
           (Concrete.CacheView.chainStep keyResult.2 keyResult.1.2.parameter leafIndex chain)
           digit (keyResult.1.2.chainStart leafIndex chain) := by
   let previous : ChainStep := ⟨digit.val - 1, by
-    have hdigit := digit.isLt
     omega⟩
   obtain ⟨output, hcached⟩ :=
     Concrete.precomputedKeygen_cache_has_chainInput keyResult hmem leafIndex chain previous
@@ -1829,11 +1771,7 @@ theorem Concrete.precomputedKeygen_cache_has_chainValue_preimage
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/PrecomputedBoundedSign.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1851,6 +1789,51 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
+/-- **Induction over a run of the bounded attempts.** A property of the initial cache and the result
+holds of every run if it holds when the attempts run out, if an attempt that returns `none` passes
+it back from the rest of the run (whose cache only grows), and if it holds of an attempt that
+returns a signature. -/
+theorem Concrete.precomputedSignBoundedAttempts_support_induction (secretKey : SecretKey)
+    (leafIndex : LeafIndex) (message : Message) (base : Randomness)
+    (P : QueryCache HashSpec → Option Signature × QueryCache HashSpec → Prop)
+    (hstop : ∀ cache, P cache (none, cache))
+    (hnone : ∀ randomness cache attemptCache (out : Option Signature × QueryCache HashSpec),
+      (none, attemptCache) ∈ support ((simulateQ randomOracle
+        (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
+          OracleComp HashSpec (Option Signature))).run cache) →
+      attemptCache ≤ out.2 → P attemptCache out → P cache out)
+    (hsome : ∀ randomness cache signature attemptCache,
+      (some signature, attemptCache) ∈ support ((simulateQ randomOracle
+        (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
+          OracleComp HashSpec (Option Signature))).run cache) →
+      P cache (some signature, attemptCache)) :
+    ∀ attempts trial cache (out : Option Signature × QueryCache HashSpec),
+      out ∈ support ((simulateQ romImpl
+        (Concrete.precomputedSignBoundedAttempts secretKey leafIndex message base attempts trial)).run
+          cache) → P cache out := by
+  intro attempts
+  induction attempts with
+  | zero =>
+      intro trial cache out hmem
+      simp only [Concrete.precomputedSignBoundedAttempts, simulateQ_pure, StateT.run_pure,
+        support_pure, Set.mem_singleton_iff] at hmem
+      subst out
+      exact hstop cache
+  | succ attempts ih =>
+      intro trial cache out hmem
+      rw [Concrete.precomputedSignBoundedAttempts, simulateQ_bind, StateT.run_bind,
+        mem_support_bind_iff] at hmem
+      obtain ⟨⟨attemptResult, attemptCache⟩, hattempt, hcontinue⟩ := hmem
+      rw [simulate_lift_hash] at hattempt
+      cases attemptResult with
+      | none =>
+          exact hnone _ cache attemptCache out hattempt
+            (xmssRom_cache_le _ attemptCache out hcontinue) (ih (trial + 1) attemptCache out hcontinue)
+      | some signature =>
+          simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hcontinue
+          subst out
+          exact hsome _ cache signature attemptCache hattempt
+
 theorem Concrete.precomputedSignBoundedAttempts_success_origin
     (attempts trial : Nat) (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
     (base : Randomness)
@@ -1865,40 +1848,18 @@ theorem Concrete.precomputedSignBoundedAttempts_success_origin
           (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
             OracleComp HashSpec (Option Signature))).run attemptCache) ∧
       resultCache ≤ finalCache := by
-  induction attempts generalizing trial initialCache finalCache signature with
-  | zero =>
-      simp [Concrete.precomputedSignBoundedAttempts] at hmem
-  | succ attempts ih =>
-      rw [Concrete.precomputedSignBoundedAttempts] at hmem
-      rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-      obtain ⟨⟨result, resultCache⟩, hattempt, hcontinue⟩ := hmem
-      set randomness := base + BitVec.ofNat randomnessBits trial
-      have hroute :
-          simulateQ romImpl
-              (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-                OracleComp HashSpec (Option Signature))) =
-            simulateQ randomOracle
-              (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-                OracleComp HashSpec (Option Signature)) := by
-        change simulateQ (unifFwdImpl HashSpec + randomOracle)
-            (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-              OracleComp HashSpec (Option Signature))) = _
-        exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-          (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
+  refine Concrete.precomputedSignBoundedAttempts_support_induction secretKey leafIndex message base
+    (fun _ out => ∀ signature, out.1 = some signature → ∃ randomness attemptCache resultCache,
+      (some signature, resultCache) ∈ support
+        ((simulateQ randomOracle
           (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-            OracleComp HashSpec (Option Signature))
-      rw [hroute] at hattempt
-      cases result with
-      | none =>
-          exact ih (trial + 1) resultCache finalCache signature hcontinue
-      | some found =>
-          simp only [simulateQ_pure, StateT.run_pure, support_pure,
-            Set.mem_singleton_iff, Prod.mk.injEq] at hcontinue
-          obtain ⟨hsignature, hcache⟩ := hcontinue
-          have hsignature' : signature = found := Option.some.inj hsignature
-          subst found
-          subst finalCache
-          exact ⟨randomness, initialCache, resultCache, hattempt, le_rfl⟩
+            OracleComp HashSpec (Option Signature))).run attemptCache) ∧
+      resultCache ≤ out.2) (fun _ _ h => by cases h) (fun _ _ _ _ _ _ h => h)
+    (fun randomness cache found attemptCache h signature hs => ?_) attempts trial initialCache _ hmem
+    signature rfl
+  cases hs
+  exact ⟨randomness, cache, attemptCache, h, le_rfl⟩
+
 
 theorem Concrete.precomputedSignBoundedAttempts_success_replay
     (attempts trial : Nat) (secretKey : SecretKey) (request : SignRequest) (base : Randomness)
@@ -1970,11 +1931,7 @@ theorem Concrete.precomputedCappedSign_success_replay
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedSigningLogReplay.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2072,8 +2029,8 @@ theorem cappedMappedAdversary_signingLog_consistent {α : Type _}
               QueryImpl.writerTMapBase, QueryImpl.add_apply_inr,
               signingOracle] at hquery
             rw [WriterT.run_mk] at hquery
-            erw [QueryImpl.run_withLogging_apply] at hquery
-            erw [simulateQ_bind] at hquery
+            rw [QueryImpl.run_withLogging_apply] at hquery
+            rw [simulateQ_bind] at hquery
             rw [StateT.run_bind, mem_support_bind_iff] at hquery
             obtain ⟨⟨signOutput, signCache⟩, hsign, hpure⟩ := hquery
             cases hpure
@@ -2150,11 +2107,7 @@ theorem capped_detailed_execution_consistent
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedLeafOrientation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2173,6 +2126,13 @@ verification caches, is absent after key generation (`leafCollision_afterKeygen_
 open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.CappedLeaf
+
+-- A key generation's result and a game execution after it, each in its support.
+variable (adversary : Adversary) (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
+  (hkeygen : keyResult ∈ support ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
+  (execution : GameOutcome × QueryCache HashSpec)
+  (hafter : execution ∈ support ((simulateQ romImpl
+    (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run keyResult.2))
 
 /-- Map a leaf input to the honest leaf input fixed by key generation at the same leaf index. -/
 noncomputable def keygenLeafTargetInput (secretKey : SecretKey)
@@ -2272,17 +2232,9 @@ theorem adaptiveFreshDigestCollisionWith_of_leafCollision
     rw [hstable, Concrete.CacheView.digestAt_eq_of_cache_eq_some hhonestFinal] at hleafEquality
     exact hleafEquality
 
+include hkeygen hafter in
 /-- A final-cache leaf collision against the honest WOTS public key is fresh after key generation. -/
 theorem leafCollision_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (secretKey : SecretKey) (hsecret : secretKey = keyResult.1.2)
     (leafIndex : LeafIndex) (forgedEndpoints : ChainIndex → Digest) (forgedOutput : HashOutput)
     (hforgedCached : execution.2
@@ -2356,42 +2308,9 @@ theorem fresh_leaf_badEvent_is_collision
   simpa [Concrete.FreshLeafIndexBadEventOccurs, XmssSecurity.FreshLeafIndexBadEventOccurs,
     Wots.publicChain] using hevent
 
-/-- A successful detailed execution caches the forged leaf for its uniquely decoded encoding. -/
-theorem detailed_execution_verified_leaf_cached_as
-    (adversary : Adversary)
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hgame : execution ∈ support (detailedGameWithCache Concrete.scheme adversary))
-    (encoding : Encoding) (hverified : execution.1.verified = true)
-    (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash execution.2 execution.1.secretKey.parameter
-        execution.1.forgery.leafIndex
-        (execution.1.forgery.message, execution.1.forgery.signature.randomness)) =
-        some encoding) :
-    ∃ output, execution.2
-      (Concrete.CacheView.leafInput execution.1.secretKey.parameter execution.1.forgery.leafIndex
-        (recoveredEndpoints
-          (fun chain => Concrete.CacheView.chainStep execution.2
-            execution.1.secretKey.parameter execution.1.forgery.leafIndex chain)
-          encoding execution.1.forgery.signature.chainValue)) = some output := by
-  obtain ⟨actualEncoding, output, hactualDecode, hcached⟩ :=
-    capped_detailed_execution_verified_leaf_cached adversary execution hgame hverified
-  have hencoding : actualEncoding = encoding := by
-    rw [hdecode] at hactualDecode
-    exact Option.some.inj hactualDecode.symm
-  subst actualEncoding
-  exact ⟨output, hcached⟩
-
+include hkeygen hafter in
 /-- A supported fresh leaf witness supplies both the verifier query and its concrete leaf collision. -/
 theorem fresh_leaf_event_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hevent : OutcomeBadEventOccurs execution.2 execution.1 .leaf)
     (hfresh : ∃ forgedEncoding,
       ∃ hforgedValid : TargetSum.Valid forgedEncoding,
@@ -2421,7 +2340,7 @@ theorem fresh_leaf_event_afterKeygen_orientation
     rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff]
     exact ⟨keyResult, hkeygen, hafter⟩
   obtain ⟨forgedOutput, hforgedCached⟩ :=
-    detailed_execution_verified_leaf_cached_as adversary execution hgame
+    capped_detailed_execution_verified_leaf_cached_as adversary execution hgame
       forgedEncoding hevent.1 hforgedDecode
   let forgedEndpoints := recoveredEndpoints
     (fun chain => Concrete.CacheView.chainStep execution.2
@@ -2508,31 +2427,15 @@ theorem detailed_execution_returned_signature_eq
   subst actualEncoding
   exact hsignature
 
-theorem afterKeygen_execution_mem_detailedGame
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2)) :
+include hkeygen hafter in
+theorem afterKeygen_execution_mem_detailedGame :
     execution ∈ support (detailedGameWithCache Concrete.scheme adversary) := by
   unfold detailedGameWithCache detailedGameCore
   rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff]
   exact ⟨keyResult, hkeygen, hafter⟩
 
+include hkeygen hafter in
 theorem same_leaf_witness_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hverified : execution.1.verified = true)
     (request : SignRequest) (signature : Signature)
     (signedEncoding forgedEncoding : Encoding)
@@ -2583,16 +2486,8 @@ theorem same_leaf_witness_afterKeygen_orientation
         forgedEncoding execution.1.forgery.signature.chainValue)
       forgedOutput hforgedCached hleafCollision
 
+include hkeygen hafter in
 theorem leaf_event_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hevent : OutcomeBadEventOccurs execution.2 execution.1 .leaf) :
     Rom.AdaptiveFreshDigestCollisionWith keyResult.2 execution.2
       (keygenLeafTargetInput keyResult.1.2 keyResult.2) := by
@@ -2608,11 +2503,7 @@ theorem leaf_event_afterKeygen_orientation
 end XmssSecurity.CappedLeaf
 end
 
-end
-
 -- XmssSecurity/Proof/CappedSuffixOrientation.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2631,6 +2522,13 @@ input there (`chainCollision_afterKeygen_orientation`).
 open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.CappedSuffix
+
+-- A key generation's result and a game execution after it, each in its support.
+variable (adversary : Adversary) (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
+  (hkeygen : keyResult ∈ support ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
+  (execution : GameOutcome × QueryCache HashSpec)
+  (hafter : execution ∈ support ((simulateQ romImpl
+    (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run keyResult.2))
 
 theorem detailed_execution_verified_chain_query_cached_as
     (adversary : Adversary)
@@ -2702,16 +2600,8 @@ theorem adaptiveFreshDigestCollisionWith_of_chainCollision
     rw [keygenChainTargetInput_chainInput]
     exact hcollision
 
+include hkeygen hafter in
 theorem chainCollision_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (secretKey : SecretKey) (hsecret : secretKey = keyResult.1.2)
     (leafIndex : LeafIndex) (chain : ChainIndex) (step : ChainStep)
     (forgedValue : Digest) (forgedOutput : HashOutput)
@@ -2884,16 +2774,8 @@ theorem fresh_suffix_collision_facts
     same_suffix_collision_facts cache secretKey request signedSignature
       forgedSignature encoding encoding position hsignature hsuffix'
 
+include hkeygen hafter in
 theorem fresh_suffix_witness_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (forgedEncoding : Encoding) (hverified : execution.1.verified = true)
     (hforgedDecode : TargetSum.decodeDigest
       (Concrete.CacheView.encodingHash execution.2 execution.1.secretKey.parameter
@@ -2943,16 +2825,8 @@ theorem fresh_suffix_witness_afterKeygen_orientation
   · simpa [chain, suffixOffset, targetStep, forgedValue] using hne
   · simpa [chain, suffixOffset, targetStep, forgedValue] using hstepCollision
 
+include hkeygen hafter in
 theorem same_suffix_witness_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hverified : execution.1.verified = true)
     (request : SignRequest) (signature : Signature)
     (signedEncoding forgedEncoding : Encoding)
@@ -3036,16 +2910,8 @@ theorem same_suffix_witness_afterKeygen_orientation
   · simpa [chain, suffixOffset, recoveryOffset, targetStep, forgedValue] using
       hstepCollision
 
+include hkeygen hafter in
 theorem suffixCollision_event_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (slot : Fin verificationChainHashes)
     (hevent : OutcomeBadEventOccurs execution.2 execution.1 (.suffixCollision slot)) :
     Rom.AdaptiveFreshDigestCollisionWith keyResult.2 execution.2
@@ -3085,11 +2951,7 @@ theorem suffixCollision_event_afterKeygen_orientation
 end XmssSecurity.CappedSuffix
 end
 
-end
-
 -- XmssSecurity/Proof/PrecomputedBoundedSignCache.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3252,55 +3114,22 @@ theorem Concrete.precomputedSignBoundedAttempts_preserves_later_valid_other_enco
       (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none) :
     resultCache
       (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none := by
-  induction attempts generalizing trial initialCache resultCache result with
-  | zero =>
-      simp only [Concrete.precomputedSignBoundedAttempts, simulateQ_pure, StateT.run_pure,
-        support_pure, Set.mem_singleton_iff, Prod.mk.injEq] at hmem
-      obtain ⟨_, hcache⟩ := hmem
-      subst resultCache
-      exact hnone
-  | succ attempts ih =>
-      rw [Concrete.precomputedSignBoundedAttempts] at hmem
-      rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-      obtain ⟨⟨attemptResult, attemptCache⟩, hattempt, hcontinue⟩ := hmem
-      set randomness := base + BitVec.ofNat randomnessBits trial
-      have hroute :
-          simulateQ romImpl
-              (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-                OracleComp HashSpec (Option Signature))) =
-            simulateQ randomOracle
-              (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-                OracleComp HashSpec (Option Signature)) := by
-        change simulateQ (unifFwdImpl HashSpec + randomOracle)
-            (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-              OracleComp HashSpec (Option Signature))) = _
-        exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-          (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-            OracleComp HashSpec (Option Signature))
-      rw [hroute] at hattempt
-      cases attemptResult with
-      | none =>
-          have hattemptLeResult : attemptCache ≤ resultCache :=
-            xmssRom_cache_le
-              (Concrete.precomputedSignBoundedAttempts secretKey leafIndex message base attempts
-                (trial + 1))
-              attemptCache (result, resultCache) hcontinue
-          have hattemptNone :=
-            Concrete.precomputedSignAttempt_none_preserves_later_valid_encodingInput
-              secretKey leafIndex targetLeafIndex message randomness targetInput initialCache
-              attemptCache largerCache hattempt (hattemptLeResult.trans hle) encoding hdecode
-              hnone
-          exact ih (trial + 1) attemptCache resultCache result hcontinue hle hother hattemptNone
-      | some signature =>
-          simp only [simulateQ_pure, StateT.run_pure, support_pure,
-            Set.mem_singleton_iff, Prod.mk.injEq] at hcontinue
-          obtain ⟨hresult, hcache⟩ := hcontinue
-          have hsignature : result = some signature := hresult
-          subst resultCache
-          exact Concrete.precomputedSignAttempt_some_preserves_other_encodingInput
-            secretKey leafIndex targetLeafIndex message randomness targetInput initialCache
-            attemptCache signature hattempt (hother signature hsignature) hnone
+  refine Concrete.precomputedSignBoundedAttempts_support_induction secretKey leafIndex message base
+    (fun cache out => out.2 ≤ largerCache → (∀ signature, out.1 = some signature →
+      Concrete.CacheView.encodingInput secretKey.parameter leafIndex (message, signature.randomness) ≠
+        Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) →
+      cache (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none →
+      out.2 (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none)
+    (fun _ _ _ h => h) ?_ ?_ attempts trial initialCache _ hmem hle hother hnone
+  · intro randomness cache attemptCache out hattempt hgrow ih hle' hother' hnone'
+    exact ih hle' hother' (Concrete.precomputedSignAttempt_none_preserves_later_valid_encodingInput
+      secretKey leafIndex targetLeafIndex message randomness targetInput cache attemptCache largerCache
+      hattempt (hgrow.trans hle') encoding hdecode hnone')
+  · intro randomness cache signature attemptCache hattempt _ hother' hnone'
+    exact Concrete.precomputedSignAttempt_some_preserves_other_encodingInput secretKey leafIndex
+      targetLeafIndex message randomness targetInput cache attemptCache signature hattempt
+      (hother' signature rfl) hnone'
+
 
 theorem Concrete.precomputedCappedSign_preserves_later_valid_other_encodingInput
     (secretKey : SecretKey) (leafIndex targetLeafIndex : LeafIndex)
@@ -3345,55 +3174,23 @@ theorem Concrete.precomputedSignBoundedAttempts_preserves_other_leafIndex_encodi
       (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none) :
     finalCache
       (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none := by
-  induction attempts generalizing trial initialCache finalCache result with
-  | zero =>
-      simp only [Concrete.precomputedSignBoundedAttempts, simulateQ_pure, StateT.run_pure,
-        support_pure, Set.mem_singleton_iff, Prod.mk.injEq] at hmem
-      obtain ⟨_, hcache⟩ := hmem
-      subst finalCache
-      exact hnone
-  | succ attempts ih =>
-      rw [Concrete.precomputedSignBoundedAttempts] at hmem
-      rw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hmem
-      obtain ⟨⟨attemptResult, attemptCache⟩, hattempt, hcontinue⟩ := hmem
-      set randomness := base + BitVec.ofNat randomnessBits trial
-      have hroute :
-          simulateQ romImpl
-              (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-                OracleComp HashSpec (Option Signature))) =
-            simulateQ randomOracle
-              (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-                OracleComp HashSpec (Option Signature)) := by
-        change simulateQ (unifFwdImpl HashSpec + randomOracle)
-            (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-              OracleComp HashSpec (Option Signature))) = _
-        exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-          (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-          (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-            OracleComp HashSpec (Option Signature))
-      rw [hroute] at hattempt
-      have hattemptNone : attemptCache
-          (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) =
-            none := by
-        apply Concrete.CacheReplay.cache_none_of_zero_query_bound
-          (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
-            OracleComp HashSpec (Option Signature))
-          (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput)
-          initialCache attemptCache attemptResult
-        · apply Concrete.precomputedSignAttempt_queryBound_zero_at_other_encodingInput
-          intro heq
-          exact hne (Concrete.CacheView.leafIndex_eq_of_encodingInput_eq
-            secretKey.parameter heq)
-        · exact hnone
-        · exact hattempt
-      cases attemptResult with
-      | none => exact ih (trial + 1) attemptCache finalCache result hcontinue hattemptNone
-      | some signature =>
-          simp only [simulateQ_pure, StateT.run_pure, support_pure,
-            Set.mem_singleton_iff, Prod.mk.injEq] at hcontinue
-          obtain ⟨_, hcache⟩ := hcontinue
-          subst finalCache
-          exact hattemptNone
+  have hattempt : ∀ randomness cache result attemptCache,
+      (result, attemptCache) ∈ support ((simulateQ randomOracle
+        (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
+          OracleComp HashSpec (Option Signature))).run cache) →
+      cache (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none →
+      attemptCache (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none :=
+    fun randomness cache result attemptCache h hcache =>
+      Concrete.CacheReplay.cache_none_of_zero_query_bound _ _ cache attemptCache result
+        (Concrete.precomputedSignAttempt_queryBound_zero_at_other_encodingInput _ _ _ _ _ _ fun heq =>
+          hne (Concrete.CacheView.leafIndex_eq_of_encodingInput_eq secretKey.parameter heq)) hcache h
+  exact Concrete.precomputedSignBoundedAttempts_support_induction secretKey leafIndex message base
+    (fun cache out => cache (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none →
+      out.2 (Concrete.CacheView.encodingInput secretKey.parameter targetLeafIndex targetInput) = none)
+    (fun _ h => h) (fun randomness cache attemptCache _ h _ ih hcache => ih (hattempt _ _ _ _ h hcache))
+    (fun randomness cache _ attemptCache h hcache => hattempt _ _ _ _ h hcache)
+    attempts trial initialCache _ hmem hnone
+
 
 theorem Concrete.precomputedCappedSign_preserves_other_leafIndex_encodingInput
     (secretKey : SecretKey) (leafIndex targetLeafIndex : LeafIndex)
@@ -3471,11 +3268,7 @@ theorem Concrete.precomputedCappedSign_success_encodingInput_cached
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedSigningCacheTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3546,19 +3339,7 @@ theorem cappedUnloggedMappedAdversaryImpl_cache_le
   | inl worldInput =>
       cases worldInput with
       | inl uniformInput =>
-          have hrun :
-              (unifFwdImpl HashSpec uniformInput).run initialCache =
-                (fun sample => (sample, initialCache)) <$>
-                  (liftM (unifSpec.query uniformInput) : ProbComp _) := by
-            simpa [simulateQ_query] using
-              (unifFwdImpl.simulateQ_run
-                (hashSpec := HashSpec)
-                (liftM (unifSpec.query uniformInput) : ProbComp _) initialCache)
-          change result ∈ support
-            ((unifFwdImpl HashSpec uniformInput).run initialCache) at hmem
-          rw [hrun, support_map] at hmem
-          obtain ⟨sample, _hsample, heq⟩ := hmem
-          exact le_of_eq (congrArg Prod.snd heq)
+          exact le_of_eq (unifFwdImpl_cache_eq uniformInput initialCache result hmem).symm
       | inr hashInput =>
           change result ∈ support
             ((randomOracle (spec := HashSpec) hashInput).run initialCache) at hmem
@@ -4077,11 +3858,7 @@ theorem SigningCacheEntry.postSigningFreshForgedEncodingCollision_of_valid_fresh
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CappedEncodingGameTrace.lean
-section
-
 @[expose] public section
 
 /-!
@@ -4209,6 +3986,4 @@ theorem cappedDetailedGameWithEncodingTrace_cache_projection
     _ = _ := cappedDetailedGameWithSigningTrace_cache_projection adversary
 
 end XmssSecurity
-end
-
 end

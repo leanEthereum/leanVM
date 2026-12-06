@@ -100,17 +100,6 @@ theorem small_realFF (x qh q N ρ B c M : ℝ) (hx0 : 0 ≤ x) (hxq : x ≤ qh) 
   have e201 : ((1 : ℝ) / 2) ^ 201 = 1 / 2 ^ 201 := by rw [div_pow, one_pow]
   rw [hmain]
   rw [e201] at hfail ⊢
-  have hxq' : x ≤ 2 ^ 127 := le_trans hxq hqh
-  have key : x * (2 ^ 128)⁻¹ * (2 - 1 / 2 ^ 60) + (x + N) * 2 * (1 / 2 ^ 201) + 2 * (1 / 2 ^ 201) +
-      3 * (q / 2 ^ 256) ≤ q / 2 ^ 127 := by
-    have ex : x * (2 ^ 128 : ℝ)⁻¹ * (2 - 1 / 2 ^ 60) + (x + N) * 2 * (1 / 2 ^ 201) + 2 * (1 / 2 ^ 201) +
-        3 * (q / 2 ^ 256) = (x * (2 ^ 129 - 2 ^ 68) + (x + N) * 2 ^ 56 + 2 ^ 56 + 3 * q) / 2 ^ 256 := by
-      field_simp
-    have ey : q / (2 : ℝ) ^ 127 = q * 2 ^ 129 / 2 ^ 256 := by
-      field_simp
-    rw [ex, ey]
-    refine div_le_div_of_nonneg_right ?_ (by positivity)
-    linarith
   linarith
 
 /-- **The small-budget bound in closed form**, with the two cap terms of the scan signer. -/

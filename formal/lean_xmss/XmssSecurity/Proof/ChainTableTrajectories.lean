@@ -6,8 +6,6 @@ public import XmssSecurity.Proof.ForgeryCases
 public import Init.Data.Vector.OfFn
 
 -- XmssSecurity/Proof/TreeQueryBound.lean
-section
-
 @[expose] public section
 
 open OracleComp OracleSpec
@@ -60,7 +58,6 @@ theorem treeCovers_children_sum (levels : Nat) (node : MerkleNode) (leafIndex : 
       childNode_val_of_subtreeValid_succ levels node true hvalid,
       Bool.false_eq_true, ↓reduceIte] at hleft hright
     rw [pow_succ] at hparent
-    have hpow : 0 < 2 ^ levels := pow_pos (by omega) _
     ring_nf at hleft hright hparent
     omega
 
@@ -329,11 +326,7 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_chainAddress
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/AuthenticationPathNodes.lean
-section
-
 @[expose] public section
 
 /-!
@@ -392,11 +385,7 @@ theorem authenticationPathNode_subtreeValid
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/HonestKeygenRun.lean
-section
-
 @[expose] public section
 
 /-!
@@ -516,7 +505,6 @@ theorem RunsBelow.treeNode_subtree (parameter : PublicParameter)
       · subst levels
         obtain rfl : node = root := Fin.ext (by simpa using hnode)
         exact hrun
-      have hlevel : height < treeHeight := by omega
       obtain ⟨beforeCache, afterCache, digest, hmem, hafter⟩ := hrun
       rw [Concrete.treeNode_succ_eq] at hmem
       obtain ⟨left, leftCache, hleft, hrest, hleftLe⟩ := runsBelow_bind_left hmem
@@ -578,7 +566,6 @@ theorem honestKeygen_runsBelow_treeNode
     have hsplit : lifetime = 2 ^ (treeHeight - levels) * 2 ^ levels := by
       rw [← pow_add, Nat.sub_add_cancel hlevels]
       rfl
-    have hbound := hvalid.trans_eq hsplit
     have hpow : 0 < 2 ^ levels := pow_pos (by omega) _
     nlinarith
   exact RunsBelow.treeNode_subtree parameter secret levels node cache treeHeight
@@ -612,11 +599,7 @@ end HonestKeygen
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
 -- XmssSecurity/Proof/MerkleQueryBound.lean
-section
-
 @[expose] public section
 
 /-!
@@ -660,13 +643,6 @@ theorem treeCovers_zero_iff (left right : MerkleNode) :
   · rintro rfl
     unfold TreeCovers
     simp
-
-theorem treeCovers_unique {levels : Nat} {left right leafIndex : MerkleNode}
-    (hleft : TreeCovers levels left leafIndex) (hright : TreeCovers levels right leafIndex) :
-    left = right := by
-  unfold TreeCovers at hleft hright
-  apply Fin.ext
-  rw [← Nat.div_eq_of_lt_le hleft.1 hleft.2, ← Nat.div_eq_of_lt_le hright.1 hright.2]
 
 theorem merkleAddressInSubtree_step_sum
     (targetLevel : MerkleLevel) (targetNode : MerkleNode)
@@ -808,11 +784,7 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_merkleAddress
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/KeygenCache.lean
-section
-
 @[expose] public section
 
 /-!
@@ -855,15 +827,9 @@ theorem Concrete.keygen_support_rootTree
     xmssRom_lift_probComp_cache_eq Concrete.samplePublicParameter ∅ (parameter, parameterCache) hparameter
   have h2 : secretCache = parameterCache :=
     xmssRom_lift_probComp_cache_eq Concrete.sampleSecret parameterCache (secret, secretCache) hsecret
-  let honest : OracleComp HashSpec (Digest) :=
+  let _ : OracleComp HashSpec (Digest) :=
     Concrete.honestKeygen parameter secret
-  have hroute :
-      simulateQ romImpl (liftM honest) =
-        simulateQ (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest
-  rw [hroute, h2, h1] at hresult
+  rw [simulate_lift_hash, h2, h1] at hresult
   exact ⟨parameter, secret, result, rfl, hresult⟩
 
 /-- Key generation's honest computation queries no encoding input. -/
@@ -965,11 +931,7 @@ theorem Concrete.keygen_cache_none_encodingInput
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/QueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1369,11 +1331,7 @@ theorem verify_true_leaf_query_cached_in_largerCache
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
 -- XmssSecurity/Proof/CappedDetailedQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1446,11 +1404,7 @@ theorem capped_detailed_execution_verified_leaf_cached_as
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/MerkleQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
@@ -1537,7 +1491,7 @@ theorem treeNode_merkle_query_cached_in_largerCache
         refine ⟨output, ?_⟩
         rw [hleftEval, hrightEval]
         exact hcached
-      · have htargetLt : targetLevel.val < levels := by
+      · have _ : targetLevel.val < levels := by
           unfold MerkleAddressInSubtree at hcontains
           omega
         have hleftLe : leftCache ≤ resultCache :=
@@ -1721,11 +1675,7 @@ theorem Concrete.keygen_merkleChildren_eq_of_cache_le
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/MerkleVerificationQueryPresence.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2095,11 +2045,7 @@ theorem verify_true_merkle_query_cached_as_in_largerCache
 end XmssSecurity.Concrete.CacheReplay
 end
 
-end
-
 -- XmssSecurity/Proof/KeygenFacts.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2167,11 +2113,7 @@ theorem Concrete.keygen_cache_keyLeafInput_eq_none_of_ne
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/WinningEventReduction.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2243,17 +2185,13 @@ theorem WinningOutcomeBadEventOccurs.forgery_decode
       hforgedDecode, hreturned, hleafIndex, hbad⟩ := hsame
     rw [hleafIndex] at hforgedDecode
     exact ⟨forgedEncoding, hforgedDecode⟩
-  · obtain ⟨forgedEncoding, hvalid, hfreshLeafIndex, hforgedDecode, hbad⟩ := hfresh
+  · obtain ⟨forgedEncoding, hvalid, _, hforgedDecode, _⟩ := hfresh
     exact ⟨forgedEncoding, hforgedDecode⟩
 
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ChainHiddenTable.lean
-section
-
 @[expose] public section
 
 /-!
@@ -2379,11 +2317,7 @@ theorem WinningOutcomeBadEventOccurs.forged_chain_coordinate_not_mem_returned
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ChainOraclePresampling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3032,11 +2966,7 @@ theorem Concrete.simulateQ_encodingHash_run (parameter : PublicParameter) (leafI
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CausalKeygenCoupling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3299,7 +3229,7 @@ theorem evalDist_fixedSeedChainTrajectories_eq_programmed
                 subst candidate
                 exact haddress
               · apply Concrete.chainTrajectory_queryBound_zero_of_avoids
-                intro offset hoffset hoffsetValid heq
+                intro offset _ hoffsetValid heq
                 exact hnotMem ((ChainKey.chainDomain_injective heq).1 ▸ hlater)
             · exact habsent later (by simp [hlater]) step input haddress
             · exact hfirstActual
@@ -3310,11 +3240,7 @@ theorem evalDist_fixedSeedChainTrajectories_eq_programmed
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/CausalTreeCoupling.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3669,11 +3595,7 @@ end Coupling
 end XmssSecurity
 end
 
-end
-
 -- XmssSecurity/Proof/ChainTableTrajectories.lean
-section
-
 @[expose] public section
 
 /-!
@@ -3776,6 +3698,4 @@ theorem listOfChainValueTable_chainValueTableOfList
       exact (htableLength (allChainKeys_length.trans hlength.symm)).elim
 
 end XmssSecurity
-end
-
 end

@@ -78,7 +78,7 @@ theorem isWeightBound_walkM {ι : Type} {spec : OracleSpec.{0, 0} ι}
     (path : List Common.DigestBytes) : ∀ (idx : ℕ) (node : Common.DigestBytes),
       QueryCostAtMost (walkMWithHash H idx node path) w path.length := by
   induction path with
-  | nil => intro idx node; exact isWeightBound_pure _ _ _
+  | nil => intro _ node; exact isWeightBound_pure _ _ _
   | cons s rest ih =>
     intro idx node
     exact ((hH _).bind fun _ ↦ ih _ _).mono (by simp only [List.length_cons]; omega)
