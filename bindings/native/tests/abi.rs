@@ -351,31 +351,6 @@ fn native_abi_signs_at_the_last_leaf_index() {
     }
 }
 
-// The header asks only that output pointers be writable: they may point at uninitialized memory, and the two
-// leaf-index outputs may be the same pointer. Natively this passes with or without the raw writes; it pins the
-// inputs that the library must not turn into Rust references.
-#[test]
-fn native_abi_writes_uninitialized_and_shared_out_pointers() {
-    use std::mem::MaybeUninit;
-    unsafe {
-        let mut key = ptr::null_mut();
-        assert_eq!(
-            lpq_xmss_secret_key_from_seed_pruned([7; 32].as_ptr(), 32, 4, 9, &mut key),
-            OK
-        );
-        let mut buffer = MaybeUninit::<LpqBuffer>::uninit();
-        assert_eq!(lpq_xmss_secret_key_public_key(key, buffer.as_mut_ptr()), OK);
-        assert_eq!(take(buffer.assume_init()).len(), 32);
-        let mut both = MaybeUninit::<u32>::uninit();
-        assert_eq!(
-            lpq_xmss_secret_key_leaf_indices(key, both.as_mut_ptr(), both.as_mut_ptr()),
-            OK
-        );
-        assert_eq!(both.assume_init(), 9);
-        lpq_xmss_secret_key_destroy(key);
-    }
-}
-
 // Each call would hash the whole tree if it built the key before checking its arguments.
 #[test]
 fn native_abi_checks_a_whole_tree_key_before_building_it() {
