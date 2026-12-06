@@ -5,6 +5,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Ram.Price.Decoder.LinkRead
 import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkBytes
 
 /-!
 # Compiled prices: a child's statement and claims

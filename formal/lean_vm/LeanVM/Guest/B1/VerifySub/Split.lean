@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Gkr.InterfaceP
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Protocol.Compile.Prog
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The deferring verifier, regrouped

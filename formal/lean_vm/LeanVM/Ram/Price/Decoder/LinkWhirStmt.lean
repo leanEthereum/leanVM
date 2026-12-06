@@ -5,6 +5,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkBytes
 
 /-!
 # The decoder's readers within their bounds: the statement

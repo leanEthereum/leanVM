@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSegCoreC
 import LeanVM.Guest.B1.Sig.XmssSegPathC
 import LeanVM.Guest.B1.Sig.XmssSegEnds
+import Common.Codec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.StmtsAppend

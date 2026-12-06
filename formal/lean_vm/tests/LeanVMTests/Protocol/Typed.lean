@@ -43,6 +43,7 @@ import LeanVM.Guest.Batch.Def
 import LeanVM.Facts.DaWith
 import LeanVMTests.Spec.NodeVectors
 import LeanVM.Facts.BytecodeShape
+import Common.MessageValue
 import Mathlib.Tactic.Basify
 import Mathlib.Tactic.ReduceModChar
 import LeanVM.Protocol.KeccakAbsorb

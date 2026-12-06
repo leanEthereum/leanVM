@@ -9,6 +9,8 @@ module
 
 import LeanVM.Protocol.EndToEnd.Complete.BusTables
 public import LeanVM.Protocol.EndToEnd.Complete.BusSide
+public import LeanVM.Protocol.Verifier.BusEv
+import LeanVM.Protocol.Compile.Prog
 import LeanVM.ToMathlib.List
 import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 

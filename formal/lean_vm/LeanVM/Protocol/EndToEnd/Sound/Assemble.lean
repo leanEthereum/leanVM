@@ -19,6 +19,7 @@ public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import LeanVM.Protocol.Whir.Sound.Spec
 public import LeanVM.Protocol.Compile.SpecRules.Cert
+public import LeanVM.Protocol.Compile.SpecRules.NeverRet
 
 /-!
 # The specification of the leanVM verifier

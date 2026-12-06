@@ -3,8 +3,6 @@ module
 import LeanVM.Ram.Rules.CoreArrays
 import LeanVM.Ram.Rules.CoreCall
 import LeanVM.Ram.Rules.CoreData
-import LeanXmss.Codec
-import Sphincs.Codec
 public import LeanVM.Ram.Runs
 
 /-!

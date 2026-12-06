@@ -1,5 +1,6 @@
 module
 
+public import LeanVM.Ram.Decoder.Bytes
 public import LeanVM.Guest.B1.Sig.Bytes
 import LeanVM.Ram.Lang.Flat.Read
 import LeanVM.ToMathlib.List

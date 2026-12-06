@@ -3,6 +3,7 @@ module
 import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Price.Decoder.CellTabs
 public import LeanVM.Ram.Decoder.CompiledRead
+public import LeanVM.Ram.Decoder.CompiledFlat
 public import LeanVM.Ram.Price.Kit
 public import LeanVM.Ram.Extractor.CompiledUpTo
 

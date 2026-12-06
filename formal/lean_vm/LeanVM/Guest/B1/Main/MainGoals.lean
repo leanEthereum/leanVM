@@ -11,6 +11,8 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAtDefs
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
+import LeanVM.Protocol.Verifier.Load
+import LeanVM.Guest.Value.Tower
 
 /-!
 # `main`'s honest run

@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Protocol.Verifier.Claims
+public import LeanVM.Protocol.Verifier.BusEv
 import LeanVM.Protocol.Compile.SpecRules.Basic
 public import LeanVM.Protocol.Compile.Prog
 

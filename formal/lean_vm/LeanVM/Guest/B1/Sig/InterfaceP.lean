@@ -10,6 +10,7 @@ module
 
 public import Statement.LeanVmGuest
 public import Statement.LeanSphincs
+public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
 public import LeanVM.Guest.B1.Sig.XmssSegT

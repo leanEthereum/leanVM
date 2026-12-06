@@ -9,14 +9,14 @@ public import Common.Eager
 
 In parts:
 
-* A secret key that is the key's seed, or the seed and part of what it derives
+* A secret key that is the key's seed
 * A signer swapped for one with the same values
 -/
 
 @[expose] public section
 
 /-!
-## A secret key that is the key's seed, or the seed and part of what it derives
+## A secret key that is the key's seed
 
 The schemes' secret key is the key's seed `S_0`: the signer derives what it signs with from it at
 each signature (leanXMSS's scheme seed `S = H(tag ‖ S_0)` and the public parameter of `S`), as key

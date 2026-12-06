@@ -10,7 +10,6 @@ module
 public import Statement.LeanVmGuest
 public import Statement.LeanSphincs
 import LeanVM.Protocol.KeccakHash
-public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Facts.BytecodeShape
 import LeanVM.Semantics.Lemmas
 

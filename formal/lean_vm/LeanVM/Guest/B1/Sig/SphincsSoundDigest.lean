@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsFields
 import LeanVM.Guest.B1.Sig.SphincsBytes
 import LeanVM.Guest.WithHashBridge
+import Common.Codec
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.StmtsAppend

@@ -19,9 +19,11 @@ namespace LeanVMTests.Guest.Hints
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
-def key : HashSig.PublicKey := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
+def keyFields : LeanXmss.PublicKeyFields := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
 
-def message : HashSig.Message := BitVec.ofNat 256 0x9abc
+def key : LeanXmss.PublicKey := keyFields.toPublicKey
+
+def message : HashSig.Message := HashSig.Message.ofValue (BitVec.ofNat 256 0x9abc)
 
 def signature : LeanXmss.SignatureFields :=
   ⟨⟨0x10002, by decide⟩, BitVec.ofNat 128 7, fun i ↦ BitVec.ofNat 128 i.val,
@@ -48,7 +50,7 @@ test_runs runs := [
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
-    get "claims" == [claimCells key.root key.parameter message] &&
+    get "claims" == [claimCells keyFields.root keyFields.parameter (BitVec.ofNat 256 0x9abc)] &&
     get "raw_index" == [[count 0]] &&
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.
