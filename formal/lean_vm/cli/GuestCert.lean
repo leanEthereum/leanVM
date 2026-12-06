@@ -1,6 +1,6 @@
 import LeanVM.Guest.Data.Source
 import LeanVM.Generated
-import LeanVM.Guest.Data.Functions
+import LeanVM.Cli.Functions
 import LeanVM.Guest.Code
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Renumber
@@ -54,7 +54,7 @@ def dataDir : System.FilePath := "LeanVM/Guest/Data"
 
 /-- The compiled functions' names, by index (`FnId`): for messages, documentation and the name patterns of
 the generator's choices; the core IR names its callees by index. -/
-def fnNames : Array String := Data.functions.toArray.map (·.name)
+def fnNames : Array String := LeanVM.Cli.guestFunctions.toArray.map (·.name)
 
 /-- The name of function `f`. -/
 def fnName (f : FnId) : String := fnNames.getD f s!"#{f}"
@@ -2944,7 +2944,7 @@ obligations (`Checked/Static*`); and each subtree of the power tree's checks (`C
 def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : List ℕ) (wins : Array (ℕ × ℕ × ℕ))
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
     (b2c : Bool) : List (System.FilePath × String) := Id.run do
-  let fns := Data.functions.toArray
+  let fns := LeanVM.Cli.guestFunctions.toArray
   -- a function cut in windows has its `Plain` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
   let alone (j : ℕ) : Bool := largeOf wins splits j
@@ -3204,8 +3204,8 @@ set_option maxHeartbeats 400000 in
 /-- The files. -/
 def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
     (kOnly : Bool := false) : Except String (List (System.FilePath × String)) := do
-  let fns := Data.functions.toArray
-  let T := tables Data.functions
+  let fns := LeanVM.Cli.guestFunctions.toArray
+  let T := tables LeanVM.Cli.guestFunctions
   let semMap := semTab P
   let mut certs : Array String := #[]
   let mut plumbs : Array String := #[]
@@ -3487,8 +3487,8 @@ def main (args : List String) : IO UInt32 := do
   -- `--windows [j]`: the soundness certificates only, each failing function (or function `j`'s
   -- windows, `(instructions, first statement)`), nothing written
   if args.head? == some "--windows" then
-    let fns := Data.functions.toArray
-    let T := tables Data.functions
+    let fns := LeanVM.Cli.guestFunctions.toArray
+    let T := tables LeanVM.Cli.guestFunctions
     let semMap := semTab P
     let only := (args[1]?).map String.toNat!
     for (cf, i) in P.zipIdx do

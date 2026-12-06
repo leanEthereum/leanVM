@@ -20,7 +20,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- **`main`'s jump table**: the slot each `SET` of `__jump_tables` writes in `main`'s frame,
 and its word. -/
-def tableCells : List (ℕ × E) :=
+noncomputable def tableCells : List (ℕ × E) :=
   Data.f0.code.filterMap fun
     | .set o k0 k1 => some (o, OffsetInstruction.immediateWord k0 k1)
     | _ => none

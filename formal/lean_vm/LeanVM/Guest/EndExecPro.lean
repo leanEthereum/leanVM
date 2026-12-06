@@ -33,7 +33,7 @@ open LeanVM.Prover.Exec
 @[expose] public section
 
 /-- The prologue's length: `__jump_tables`' instructions, `main`'s entry pc. -/
-abbrev proLen : ℕ := Data.f0.instructionCount
+noncomputable abbrev proLen : ℕ := Data.f0.instructionCount
 
 /-- **A state of the prologue**: at pc `i` of `__jump_tables`, in frame `0`, the public input
 written and the jump table's slots below `i` holding their targets' powers. -/

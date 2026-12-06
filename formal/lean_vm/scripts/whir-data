@@ -108,7 +108,8 @@ def data(m):
 -/
 
 open LeanVM.Guest.KernelLit in
-private kernel_rfl os_body_{m} : {fn}.body = osBody (osCfg {m})
+/-- The body is the template: what reads it evaluates the body's data, not the template. -/
+kernel_rfl os_body_{m} : {fn}.body = osBody (osCfg {m})
 
 theorem osData_{m} (P : Program) [Finds P {fid(name)} Fn.«{key}».core] : OsDataP P {m} :=
   fnIsP_of P {fid(name)} Fn.«{key}».core (by decide +kernel) os_body_{m} (by decide +kernel)

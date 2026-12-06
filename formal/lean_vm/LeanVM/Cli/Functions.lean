@@ -1,0 +1,71 @@
+/-
+  LeanVM.Cli.Functions
+
+  The guest's function table for compiled code, read off the statement's blocks. No proof imports
+  it.
+-/
+
+module
+
+public import LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.Fast.GPow
+public import Std.Data.HashMap
+
+/-!
+# The function table, compiled
+
+The proofs' function table (`LeanVM.Guest.Data.functions`) and its offset-form blocks are
+noncomputable: the kernel reads them. Compiled code (`guest-cert`, the compiled tests) reads
+`guestFunctions` instead: each function's name, entry pc and length (`Data.headers`) and its code,
+the statement's blocks (`Data.blocks`) in offset form, each address `g^i` read back as its offset
+`i`. Nothing here is proved: a tool that reads a wrong table writes certificates the kernel
+rejects.
+-/
+
+@[expose] public section
+
+namespace LeanVM.Cli
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
+
+/-- The offset `i` of each address `g^i`, `i < 2^16`, by the address's word. -/
+def offsetOfAddress : Std.HashMap UInt64 ℕ :=
+  (List.range (2 ^ 16)).foldl (fun m i ↦ m.insertIfNew (Fast.gpowFast i).lane i) {}
+
+/-- The offset of an address. -/
+def offsetOf (x : K) : Except String ℕ :=
+  match offsetOfAddress[x.lane]? with
+  | some i => .ok i
+  | none => .error s!"no offset below 2^16 has the address {x.lane}"
+
+/-- An instruction of the statement's in offset form. -/
+def toOffset : LeanIsaInstruction → Except String OffsetInstruction
+  | .xor a b c => return .xor (← offsetOf a) (← offsetOf b) (← offsetOf c)
+  | .mulNative a b c => return .mul (← offsetOf a) (← offsetOf b) (← offsetOf c)
+  | .setConstant o k => return .set (← offsetOf o) (k.limb 0).lane.toNat (k.limb 1).lane.toNat
+  | .deref a b c mode => return .deref (← offsetOf a) (← offsetOf b) (← offsetOf c) mode
+  | .jump a b c => return .jump (← offsetOf a) (← offsetOf b) (← offsetOf c)
+  | .keccak m tail b8 cap out inOdd outOdd outCells =>
+      return .keccak (← offsetOf (m 0)) (← offsetOf (m 1)) (← offsetOf (m 2)) (← offsetOf (m 3))
+        (← offsetOf tail) (← offsetOf b8) (← offsetOf cap) (← offsetOf out) inOdd outOdd outCells
+
+/-- The function table: each header given its chunks, the next blocks of the statement's. -/
+def guestFunctions? : Except String (List CompiledFunction) := do
+  let mut blocks := Data.blocks
+  let mut fns := #[]
+  for f in Data.headers do
+    let n := (f.instructionCount + chunkSize - 1) / chunkSize
+    let chunks ← (blocks.take n).mapM (·.mapM toOffset)
+    unless chunks.length == n do throw s!"{f.name}: the statement's blocks end"
+    blocks := blocks.drop n
+    fns := fns.push { f with chunks }
+  unless blocks.isEmpty do throw "the statement has blocks past the functions"
+  return fns.toList
+
+/-- `guestFunctions?`, its error a panic. -/
+def guestFunctions : List CompiledFunction :=
+  match guestFunctions? with
+  | .ok fns => fns
+  | .error e => panic! s!"guestFunctions: {e}"
+
+end LeanVM.Cli

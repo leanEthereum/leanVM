@@ -38,7 +38,7 @@ noncomputable def entryOk (s t : ℕ) : Bool :=
     | _ => false
 
 /-- Key `s` is the slot of an instruction `s - Data.mainCells` of `__jump_tables`. -/
-def keysOk (s _ : ℕ) : Bool :=
+noncomputable def keysOk (s _ : ℕ) : Bool :=
   Nat.ble Data.mainCells s && Nat.blt (s - Data.mainCells) Data.f0.instructionCount
 
 /-- `p` at every entry of the trie, whose key `n` is the global key `a * n + b`. -/

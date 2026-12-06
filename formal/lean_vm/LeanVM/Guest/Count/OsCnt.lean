@@ -27,8 +27,11 @@ largest; `kidOkB op k` checks that the callee is of the closure or that its cert
 preconditions hold at every assignment (`kid_weight_le`). `osCnt op m`: the arm's frame weight and,
 per call statement, the largest `kidW` of its callees. `osCntOkL m cs`: over the callees `cs`, the
 count is the generated table `kcOsT`'s and every callee passes; `osCntOkB m`: that at `osKids m`,
-evaluated once (`kidsSeq`) and read at each opcode, decided by the kernel one module per arm
-(`Count/OsCnt*`); `osCntOk` reads it.
+evaluated once (`kidsSeq`) and read at each opcode; `osCntOk` reads it. `osArmOk m N cs`: the arm's words
+are `N` (`osCF`), its callees' words certificates pass (`leafOkB`) and so does its count, at the callees `cs`
+of its call statements, decided by the kernel one module per arm (`Count/OsCnt*`) at the callees of the
+function's body, which is the template (`Whir.os_body_m`): the kernel reads the body as data and never
+evaluates the template (`osArm_ok_of`).
 `os_weight_le`: a node of the arm with its callees within `wSBos` on the arm's arguments
 (`B1.OsWithin`) weighs at most `osCnt op m`.
 -/
@@ -132,6 +135,20 @@ end Seq
 
 /-- **The arm `m`'s check**: `osCntOkL` at its callees, evaluated once. -/
 noncomputable def osCntOkB (m : ℕ) : Bool := kidsSeq (osKids m) (osCntOkL m)
+
+/-- **The arm `m`'s checks** at the callees `cs` of its call statements: its words are `N`, its callees'
+words certificates pass, and so does its count. -/
+noncomputable def osArmOk (m N : ℕ) (cs : List (List FnId)) : Bool :=
+  Nat.beq (osCFWith m (cs.map (B1.osCallB fsFast wSBos)).sum) N && cs.flatten.all (leafOkB m) &&
+    kidsSeq (cs.map fun names ↦ names.map fun f ↦ (f, osAsgs m f)) (osCntOkL m)
+
+/-- **The arm's checks** from `osArmOk` at the callees of a body that is the template. -/
+theorem osArm_ok_of {m N : ℕ} {body : List Stmt} (hb : body = osBody (osCfg m))
+    (h : osArmOk m N (body.filterMap B1.Stmt.calleesS) = true) :
+    osCF m = N ∧ (B1.osCalleeNames (osCfg m)).all (leafOkB m) = true ∧ osCntOkB m = true := by
+  rw [hb, ← B1.osCallees] at h
+  simp only [osArmOk, Bool.and_eq_true] at h
+  exact ⟨Nat.eq_of_beq_eq_true h.1.1, h.1.2, h.2⟩
 
 /-- **A passing check**: the arm's count is `kcOsT`'s and its callees pass. -/
 theorem osCntOk {m : ℕ} (h : osCntOkB m = true) (op : Opcode) :

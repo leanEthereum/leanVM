@@ -177,7 +177,7 @@ example : Data.functions.length = fn_count% := by decide +kernel
 example : Data.codeLen = (Data.functions.map (·.instructionCount)).sum := by decide +kernel
 
 /-- `sp_wots`, the largest function after `__loop2_main`. -/
-abbrev spWots : CompiledFunction := Data.functions[fn_idx% «sp_wots»]'(by decide +kernel)
+noncomputable abbrev spWots : CompiledFunction := Data.functions[fn_idx% «sp_wots»]'(by decide +kernel)
 
 theorem spWots_mem : spWots ∈ Data.functions := List.getElem_mem _
 
@@ -211,7 +211,7 @@ example : guestProgram.fetch (addressOfIndex (spWots.entryPc + 23647)) =
   guest_fetch_of spWots_mem (i := 23647) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `verify_sig_lean_sphincs`, the function after `sp_wots`. -/
-abbrev sphincs : CompiledFunction := Data.functions[fn_idx% «verify_sig_lean_sphincs»]'(by decide +kernel)
+noncomputable abbrev sphincs : CompiledFunction := Data.functions[fn_idx% «verify_sig_lean_sphincs»]'(by decide +kernel)
 
 theorem sphincs_mem : sphincs ∈ Data.functions := List.getElem_mem _
 
@@ -511,7 +511,7 @@ def F0 : Facts := {}
 def hashIns : OffsetInstruction := .keccak 26 9 10 11 12 28 17 6 false false .two
 
 /-- `claim_list_last__L0`, compiled. -/
-abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «claim_list_last__L0»]'(by decide +kernel)
+noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «claim_list_last__L0»]'(by decide +kernel)
 
 theorem hash_mem : hashFn ∈ Data.functions := List.getElem_mem _
 
@@ -566,10 +566,10 @@ theorem fileAll_eq (as : List Exec.Atom) (B : Book) : fileAll as B = as.foldl ad
   | cons a as ih => exact (Trie.seq_eq _ _).trans (ih _)
 
 /-- `shared_selector_tables`, compiled. -/
-abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
+noncomputable abbrev selTabs : CompiledFunction := Data.functions[fn_idx% «shared_selector_tables»]'(by decide +kernel)
 
 /-- `verify_keccak`, compiled. -/
-abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
+noncomputable abbrev verifyKeccak : CompiledFunction := Data.functions[fn_idx% «verify_keccak»]'(by decide +kernel)
 
 theorem names : selTabs.name = "shared_selector_tables" ∧ verifyKeccak.name = "verify_keccak" := by
   decide +kernel
@@ -1932,8 +1932,8 @@ section
 function table `LeanVM/Guest/Data/Functions.lean`), its source
 AST (`Data/Source.lean`) and constants (`Data/Consts.lean`), the compiler's test programs (`Programs.lean`) and what the Rust reports
 of the deployed guest (`Manifest.lean`). Recomputed here from the Lean data: the log size, the code
-length, the function count, the instructions of each opcode, the source's functions and constant
-arrays, the source's placeholders' log size.
+length, the function count, the source's functions and constant arrays, the source's placeholders'
+log size; the instructions of each opcode by a compiled run (`OpcodeCounts.lean`).
 That `guestProgram` is the bytecode the Rust proves, every instruction, is
 `lake exe node-vectors` (its Fiat-Shamir IV against `Manifest.fiatShamirIv`).
 -/
@@ -1942,26 +1942,10 @@ namespace LeanVMTests.Guest.Data
 
 open LeanVM.Guest LeanVM.Guest.Data
 
-/-- The opcode index of an instruction: `XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`. -/
-def opIdx : OffsetInstruction → Nat
-  | .xor .. => 0
-  | .mul .. => 1
-  | .set .. => 2
-  | .deref .. => 3
-  | .jump .. => 4
-  | .keccak .. => 5
-
-/-- The instructions of each opcode in the padded bytecode. -/
-def opcodeCounts : List Nat :=
-  let code := functions.flatMap (·.chunks.flatten)
-  let pad := 2 ^ logSize - codeLen
-  (List.range 6).map fun i ↦ (code.filter (opIdx · == i)).length + if i == 2 then pad else 0
-
 #guard logSize = Manifest.logSize
 #guard codeLen = Manifest.codeLen
-#guard functions.length = Manifest.functionCount
-#guard (functions.map (·.instructionCount)).sum = codeLen
-#guard opcodeCounts = Manifest.opcodeCounts
+example : functions.length = Manifest.functionCount := by decide +kernel
+example : (functions.map (·.instructionCount)).sum = codeLen := by decide +kernel
 
 /- The source's placeholders are those of the bytecode's size. -/
 #guard bytecodeLog = logSize

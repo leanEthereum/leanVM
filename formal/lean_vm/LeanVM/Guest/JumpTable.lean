@@ -40,7 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 @[expose] public section
 
 /-- `main`'s entry pc, after `__jump_tables`. -/
-def mainEntry : ℕ := Data.f0.instructionCount
+noncomputable def mainEntry : ℕ := Data.f0.instructionCount
 
 /-- **The jump table is written**: every slot of `Memory.tableCells` holds its word. -/
 def JumpTables {κ : ℕ} (L : MemoryImage κ) : Prop := ∀ q ∈ Memory.tableCells, L.read (addressOfIndex q.1) = some q.2
