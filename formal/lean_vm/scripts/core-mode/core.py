@@ -965,7 +965,7 @@ def long_loop(k, j, hp, frame_mod, gl):
     thms = (thm(k, 'loop_rest', 'CoreMode.loopShapeRest cfun = true') +
             thm(k, 'loop_tailL', 'CoreMode.tailL cfun = true') +
             thm(k, 'loop_wins', wins,
-                f'⟨{DK}, {chain(lws, FIN)}, loop_tailL, {chain(cws, FIN)}, loop_rest, {DK}⟩'))
+                f'⟨{DK}, {chain(lws, FIN)}, loop_tailL, {chain(cws, LEN)}, loop_rest, {DK}⟩'))
     fn = f'Fn.«{k}».cfun.fn'
     hons = (f'theorem hon{j}_long : (CoreMode.bodyCore {fn}.body || CoreMode.loopBC {fn}) = true ∧ '
             f'(Bridge.stmtsOf {fn}.body).all (CoreMode.ptrCellB {j}) = true ∧ '
