@@ -118,13 +118,14 @@ unsafe fn put_handle<T>(out: NonNull<*mut T>, value: T) {
     out.as_ptr().write(Box::into_raw(Box::new(value)));
 }
 
+/// Writes through the raw pointer, as [`put_handle`] does: the caller's memory may be uninitialized, so no
+/// reference to it is made.
 unsafe fn put_buffer(out: *mut LpqBuffer, value: Vec<u8>) -> Result<(), String> {
-    let out = out
-        .as_mut()
-        .ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
+    let out =
+        NonNull::new(out).ok_or_else(|| "buffer output pointer must not be null".to_owned())?;
     let len = value.len();
     let data = Box::into_raw(value.into_boxed_slice()) as *mut u8;
-    *out = LpqBuffer { data, len };
+    out.as_ptr().write(LpqBuffer { data, len });
     Ok(())
 }
 
@@ -271,10 +272,13 @@ pub unsafe extern "C" fn lpq_xmss_secret_key_leaf_indices(
 ) -> c_int {
     ffi(|| {
         let range = handle(key, "secret-key")?.0.leaf_indices();
-        let (Some(first), Some(last)) = (first.as_mut(), last.as_mut()) else {
+        // Raw writes, not references: the two pointers may be uninitialized or the same.
+        let (Some(first), Some(last)) = (NonNull::new(first), NonNull::new(last)) else {
             return Err("leaf-index output pointers must not be null".to_owned());
         };
-        (*first, *last) = range.into_inner();
+        let (start, end) = range.into_inner();
+        first.as_ptr().write(start);
+        last.as_ptr().write(end);
         Ok(())
     })
 }
