@@ -26,8 +26,10 @@ last buffer hint (`bufsJumpsK`) and for the frame hints only when there are any,
 recursor (`noAllocS`, `retFreeS`), `allocShape` in one pass that tests a statement for `ret` only when an allocation
 atom follows it (`shapeStep`). The top-level allocations and the code's jumps are listed by the recursors with each
 case closed (`topAllocsK`, `jumpsK`), so that the kernel's step instantiates only the case it takes, not a match
-over every constructor. `curBodyK` leaves out `curBody`'s count of the body's allocation atoms,
-which follows from `allocShape` and `allocRest`'s pairing (`cntL_of_shape`, `pairsA_length`).
+over every constructor. The frame hints' pending offsets and the next jumps two of them share are the bits of one
+number each, built once (`pendMask`, `jumpMasks`), where `curCodeJ` scans the hints at every jump. `curBodyK` leaves
+out `curBody`'s count of the body's allocation atoms, which follows from `allocShape` and `allocRest`'s pairing
+(`cntL_of_shape`, `pairsA_length`).
 -/
 
 namespace LeanVM.Guest.Bridge
@@ -80,6 +82,27 @@ noncomputable def siteJ (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hi
 noncomputable def targetJ (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (od : ℕ) : Bool :=
   match X.pcAt od with
   | some t => !pendJ frJ (t - X.entry)
+  | none => true
+
+/-- The offsets at which some frame hint is pending (`pendJ`), as the bits of one number. -/
+def pendMask (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) : ℕ :=
+  frJ.foldr (fun r m ↦ m ||| (2 ^ (r.1 - r.2.1) - 1) <<< (r.2.1 + 1)) 0
+
+/-- `jumpMasks`' step at a frame hint `r`, from the masks of the hints after it. -/
+def jmStep (r : ℕ × ℕ × Prover.Exec.Hint) (m : ℕ × ℕ) : ℕ × ℕ :=
+  Prod.rec (motive := fun _ ↦ ℕ × ℕ) (fun s d ↦ Exec.natSeq s fun s ↦ (s ||| 2 ^ r.1, d ||| (s &&& 2 ^ r.1))) m
+
+/-- The frame hints' next jumps as bits: `.1` those of some hint, `.2` those of two or more. -/
+def jumpMasks (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) : ℕ × ℕ := frJ.foldr jmStep (0, 0)
+
+/-- `siteJ` with the next jumps of two or more frame hints as the bits of `d` (`jumpMasks`). -/
+noncomputable def siteM (X : AlignCtx) (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (d i q : ℕ) : Bool :=
+  (!(getF X.sites q).isSome || frJ.any (fun r ↦ allocPtr r.2.2 == some q && Nat.beq r.1 i)) && !d.testBit i
+
+/-- `targetJ` from the pending offsets' bits `m` (`pendMask`). -/
+noncomputable def targetM (X : AlignCtx) (m od : ℕ) : Bool :=
+  match X.pcAt od with
+  | some t => !m.testBit (t - X.entry)
   | none => true
 
 /-- `bufsJumps`'s test of the jump at offset `i`. -/
@@ -201,10 +224,11 @@ noncomputable def frCodeK (X : AlignCtx) (P : B2C.Plumb) (code : List OffsetInst
     (hs : List (ℕ × Prover.Exec.Hint)) : Bool :=
   let js := jumpsK code 0
   Exec.listSeq ((hs.filter fun q ↦ isFrame X q.2).map fun q ↦ (nextJ js code.length q.1, q)) fun frJ ↦
+  Exec.natSeq (pendMask frJ) fun m ↦ Exec.natSeq (jumpMasks frJ).2 fun d ↦
     frJ.all (fun r ↦ frameOkJ X js r.2.1 r.2.2) &&
     ((frJ.isEmpty && P.sites.isEmpty) ||
-      (js.all (fun j ↦ siteJ X frJ j.1 j.2.2.2) && js.all (fun j ↦ targetJ X frJ j.2.2.1))) &&
-    P.sites.all (fun s ↦ !pendJ frJ (s.r - X.entry))
+      (js.all (fun j ↦ siteM X frJ d j.1 j.2.2.2) && js.all (fun j ↦ targetM X m j.2.2.1))) &&
+    P.sites.all (fun s ↦ !m.testBit (s.r - X.entry))
 
 /-- **`allocRest`'s kernel form.** -/
 noncomputable def allocRestK (X : AlignCtx) (fs : ℕ) (loop : Bool) (P : B2C.Plumb) (body : List Stmt)
@@ -518,13 +542,50 @@ theorem topAllocsK_eq : ∀ ss : List Stmt, topAllocsK ss = topAllocs ss
       | _ => rfl
     | _ => rfl
 
+/-- `pendJ` reads the bits of `pendMask`. -/
+theorem pendJ_eq_mask : ∀ (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) (off : ℕ), pendJ frJ off = (pendMask frJ).testBit off
+  | [], _ => by simp [pendJ, pendMask, B2C.anyR_eq]
+  | r :: frJ, off => by
+    have ih := pendJ_eq_mask frJ off
+    simp only [pendJ, B2C.anyR_eq] at ih
+    simp only [pendJ, B2C.anyR_eq, List.any_cons, ih, pendMask, List.foldr_cons, Nat.testBit_or,
+      Nat.testBit_shiftLeft, Nat.testBit_two_pow_sub_one, Bool.or_comm]
+    congr 1
+    simp only [blt_dec, ble_dec, ← Bool.decide_and, decide_eq_decide]
+    omega
+
+private theorem jumpMasks_spec (i : ℕ) : ∀ frJ : List (ℕ × ℕ × Prover.Exec.Hint),
+    (jumpMasks frJ).1.testBit i = decide (1 ≤ (frJ.filter fun r ↦ Nat.beq r.1 i).length) ∧
+      (jumpMasks frJ).2.testBit i = decide (2 ≤ (frJ.filter fun r ↦ Nat.beq r.1 i).length)
+  | [] => by simp [jumpMasks]
+  | r :: frJ => by
+    have ih := jumpMasks_spec i frJ
+    show (jmStep r (jumpMasks frJ)).1.testBit i = _ ∧ (jmStep r (jumpMasks frJ)).2.testBit i = _
+    generalize jumpMasks frJ = m at ih
+    obtain ⟨s, d⟩ := m
+    simp only [jmStep, Exec.natSeq_eq, Nat.testBit_or, Nat.testBit_and, Nat.testBit_two_pow, ih.1, ih.2,
+      List.filter_cons]
+    by_cases h : r.1 = i
+    · simp [h]; omega
+    · simp [h]
+
+theorem siteM_eq (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) : siteM X frJ (jumpMasks frJ).2 = siteJ X frJ := by
+  funext i q
+  simp only [siteM, siteJ, (jumpMasks_spec i frJ).2, ble_dec]
+  congr 1
+  by_cases h : 2 ≤ (frJ.filter fun r ↦ Nat.beq r.1 i).length <;> simp [h] <;> omega
+
+theorem targetM_eq (frJ : List (ℕ × ℕ × Prover.Exec.Hint)) : targetM X (pendMask frJ) = targetJ X frJ := by
+  funext od
+  simp only [targetM, targetJ, pendJ_eq_mask]
+
 /-- **`allocRest` from its kernel form.** -/
 theorem allocRest_of_K {fs : ℕ} {loop : Bool} {P : B2C.Plumb} {body : List Stmt} {code : List OffsetInstruction}
     {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (h : allocRestK X fs loop P body code d = true) :
     allocRest X fs loop P body code d = true := by
   apply allocRest_of_fast
-  simp only [allocRestK, frCodeK, Exec.listSeq_eq, allocHintsK_eq, addrAllK_eq, topAllocsK_eq, jumpsK_eq,
-    Bool.and_eq_true] at h
+  simp only [allocRestK, frCodeK, Exec.listSeq_eq, Exec.natSeq_eq, siteM_eq, targetM_eq, ← pendJ_eq_mask,
+    allocHintsK_eq, addrAllK_eq, topAllocsK_eq, jumpsK_eq, Bool.and_eq_true] at h
   obtain ⟨ha, ⟨⟨⟨hp, hbk⟩, hf⟩, hfr⟩⟩ := h
   have hb := bufsJumps_of_K _ code 0 hbk
   rw [bufsJumps_eq] at hb
