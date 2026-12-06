@@ -1,5 +1,5 @@
 import LeanVMTests.Guest.CoreDataCheck
-import LeanVMTests.Protocol.DiscreteLog
+import LeanVMTests.Guest.DiscreteLog
 import LeanVMTests.Protocol.EndToEnd.Front.Layout
 import LeanVMTests.Prover.Whir
 
@@ -18,7 +18,7 @@ open Lean LeanVMTests
 
 /-- Every module's runs, by module. -/
 def modules : List (String × Runs) := [
-  ("Protocol.DiscreteLog", Protocol.DiscreteLog.runs),
+  ("Guest.DiscreteLog", Guest.DiscreteLog.runs),
   ("Protocol.EndToEnd.Front.Layout", Protocol.EndToEnd.Front.Layout.runs),
   ("Prover.Keccak", Prover.Keccak.runs),
   ("Prover.Whir", Prover.Whir.runs)]

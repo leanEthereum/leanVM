@@ -1206,6 +1206,7 @@ noncomputable def chkL (X : Fx) : List Core.Stmt → CS → List Core.Atom → R
           else .fail
       | none => .fail
   | .ret vs :: _, st, P => bif retOk X vs st P then .done else .fail
+termination_by ss => sizeOf ss
 
 /-- The other arms of a `match`, each from its offset, ending as arm `0` does, `r`: at its join,
 or in the next chained `match`'s table jump. -/
@@ -1216,6 +1217,7 @@ noncomputable def chkArms (X : Fx) (r : Res) :
       | some st => chkL X a st [] == r
       | none => false) && chkArms X r as ts B bnd
   | _, _, _, _ => false
+termination_by as => sizeOf as
 
 /-- **A chained `match`**, entered from the previous one's arms by a table jump through slot
 `log fp[x]` into the arms `succ`: the `match` on the value in `fp[x]`, one arm per target, each
@@ -1245,6 +1247,7 @@ noncomputable def chainL (X : Fx) (x : ℕ) (succ : List ℕ) (B : Book) (ψ : T
           else .fail
       | _, _ => .fail
   | _, _ => .fail
+termination_by ss => sizeOf ss
 end
 
 /-! ## A function, by windows
