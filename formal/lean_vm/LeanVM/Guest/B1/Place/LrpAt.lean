@@ -8,8 +8,10 @@ module
 
 public import LeanVM.Guest.B1.Whir.LrpComplete
 public import LeanVM.Guest.B1.Whir.Facts
-public import LeanVM.Guest.B1.Place.LoopAtE
+import LeanVM.Guest.B1.Place.LoopAtE
 import LeanVM.Guest.B1.Da.LoopsComplete
+public import LeanVM.Guest.B1.Digest.LoopAtP
+public import LeanVM.Guest.B1.Place.HelperAtP
 
 /-!
 # `level_repeats`, placed with its pops

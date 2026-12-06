@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 import LeanVM.Parameters.PohligHellman
+public import Statement.Field
 
 /-!
 # The generator `g` and exponent addressing

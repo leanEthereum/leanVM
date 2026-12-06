@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Verifier.Phases
-public import LeanVM.Protocol.Verifier.BusEv
+public import LeanVM.Protocol.RunWithHash
+import Mathlib.Data.List.GetD
 
 /-!
 # The claim-list form of `verify_execution`

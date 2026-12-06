@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+public import Statement.Field
+import LeanVM.Parameters.Field
 
 /-!
 # The squares of `g`
@@ -23,7 +24,7 @@ local until a shared module has it.
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 

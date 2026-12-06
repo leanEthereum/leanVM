@@ -9,12 +9,16 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSegCoreC
-public import LeanVM.Guest.B1.Sig.XmssSegPathC
-public import LeanVM.Guest.B1.Sig.XmssSegEnds
-import Common.Codec
+import LeanVM.Guest.B1.Sig.XmssSegPathC
+import LeanVM.Guest.B1.Sig.XmssSegEnds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Sig.XmssSegDigestC
+import LeanVM.Guest.B1.Sig.XmssAddr
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.CodewordComplete
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `verify_lean_xmss` in `main_loop2`, complete

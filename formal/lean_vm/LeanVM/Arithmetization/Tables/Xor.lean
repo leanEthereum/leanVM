@@ -11,6 +11,9 @@ module
 public import LeanVM.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
+public import LeanVM.Arithmetization.Channels
+public import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

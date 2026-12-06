@@ -11,8 +11,6 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAtDefs
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.Protocol.Verifier.Load
 
 /-!
 # `main`'s honest run

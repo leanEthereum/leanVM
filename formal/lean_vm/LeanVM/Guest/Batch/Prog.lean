@@ -8,11 +8,11 @@
 module
 
 public import LeanVM.Guest.Batch.Sound
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Bounded
 public import LeanVM.Guest.B1.Common.Bytes
-public import LeanVM.Facts.BytecodeShape
+import LeanVM.Protocol.KeccakHash
+import LeanVM.Parameters.Generator
 
 /-!
 # The batching as a verifier program

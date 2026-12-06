@@ -6,6 +6,7 @@ public import LeanVM.Protocol.Keccak.Layer
 import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Compile.SpecRules.Grind
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # `verifyKeccak` as a specification

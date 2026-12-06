@@ -7,14 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggAbsorb
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
-import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop1
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop2
 import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.B1.Main.Loops
+public import Statement.Verifier.Multilinear
+import LeanVM.Guest.B1.Common.Atoms
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # `aggregate_claims_loop1` and `aggregate_claims_loop2`
@@ -35,7 +39,7 @@ namespace LeanVM.Guest.B1.Main
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

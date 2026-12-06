@@ -8,10 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.AWeight
-public import LeanVM.Guest.Exact.Ok
+import LeanVM.Guest.Exact.Ok
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Exact.Atoms
+public import LeanVM.Guest.Exact.Every
+import LeanVM.Guest.B1.Tables.VtC.BStack
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
 
 /-!
 # `verify_tables`' own computed hints, exact

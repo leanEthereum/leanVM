@@ -9,7 +9,8 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
 public import LeanVM.Guest.B1.Main.FramesP
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
 
 /-!
 # A `mul_range` loop's iterations
@@ -26,7 +27,7 @@ the next counter `x·g`.
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -9,11 +9,14 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-public import LeanVM.Guest.B1.Sig.SphincsSoundPath
-public import LeanVM.Guest.B1.Sig.SphincsHash
+import LeanVM.Guest.B1.Sig.SphincsSoundPath
+import LeanVM.Guest.B1.Sig.SphincsHash
 public import LeanVM.Guest.B1.Sig.SphincsT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.SphincsAdrs
+import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The hypertree's addresses, sound

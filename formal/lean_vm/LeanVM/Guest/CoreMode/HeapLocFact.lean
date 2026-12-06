@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocRows
+import LeanVM.Parameters.Field
 
 /-!
 # Facts

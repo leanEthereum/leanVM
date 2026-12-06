@@ -7,13 +7,18 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.HeapCRun
 public import LeanVM.Guest.CoreMode.Fam.FoldDefs
 public import LeanVM.Guest.CoreMode.Fn.level_repeats.Data
-public import LeanVM.Guest.B1.Whir.LrpComplete
+import LeanVM.Guest.B1.Whir.LrpComplete
 public import LeanVM.Guest.Memory.Straight
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Opening.Marks
+public import LeanVM.Guest.B1.Whir.Flat
+public import LeanVM.Guest.B1.Whir.HelperT
+import LeanVM.Guest.B1.Whir.LrpSound
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `level_repeats` and its loop: the folds written

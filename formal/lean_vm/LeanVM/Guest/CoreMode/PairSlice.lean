@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.PairKEq
+import LeanVM.Guest.CoreMode.PairRun
+import LeanVM.Guest.CoreMode.PairKEq
 public import LeanVM.Guest.CoreMode.SliceK
+public import LeanVM.Guest.CoreMode.PairDefs
+public import LeanVM.Guest.Bridge.AlignRun
 
 /-!
 # The pairing's windows over slices

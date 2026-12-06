@@ -8,14 +8,17 @@
 module
 
 public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«assert_small_g_power»
+import LeanVM.Guest.Data.ValNames.assert_small_g_power
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Value.FieldBits
 meta import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import Statement.Verifier.Multilinear
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
 
 /-!
 ## B1 for `assert_small_g_power`: a g-power with an exponent below `2^36`, by nine hinted nibbles.

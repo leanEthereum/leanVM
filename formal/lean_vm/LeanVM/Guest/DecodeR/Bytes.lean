@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.SkelFull
-public import LeanVM.Guest.B1.Common.Phase
+import LeanVM.Guest.B1.Common.Phase
 public import LeanVM.Protocol.OpenDecode
-public import LeanVM.Protocol.WithHashBridge
-public import Statement.LeanVmGuest
+import LeanVM.Protocol.WithHashBridge
+public import LeanVM.Guest.B1.Common.Typed
 
 /-!
 # From a typed run to the proof's bytes

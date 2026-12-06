@@ -11,15 +11,23 @@ module
 public import LeanVM.Guest.B1.Bits.Log2
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.Budget.BoundedE
 public import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«assert_small_g_power»
-import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+import LeanVM.Guest.Data.ValNames.assert_small_g_power
+import LeanVM.Guest.Data.ValNames.log2_ceil_in_the_exponent__L
 import LeanVM.Guest.Value.FieldBits
 meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Exact.Atoms
+public import LeanVM.Guest.Exact.Every
+public import LeanVM.Guest.Memory.PopsNil
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.B1.Main.RelAtInE
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `assert_small_g_power` and `log2_ceil_in_the_exponent`, placed
@@ -42,7 +50,7 @@ public import LeanVM.Guest.Data.NameStrings
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

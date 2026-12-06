@@ -8,12 +8,12 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s honest run fits

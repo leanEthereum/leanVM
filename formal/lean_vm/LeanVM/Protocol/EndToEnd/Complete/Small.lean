@@ -7,13 +7,7 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Completeness
 public import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem

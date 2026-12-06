@@ -6,8 +6,10 @@
 
 module
 
-public import LeanVM.Prover.ExecuteCompleteHint
 public import LeanVM.Guest.Memory.Tree
+public import LeanVM.Prover.ExecuteHint
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The bump pointer's moves

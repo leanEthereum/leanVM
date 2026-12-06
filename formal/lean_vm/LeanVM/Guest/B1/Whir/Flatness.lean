@@ -7,10 +7,11 @@
 module
 
 public import LeanVM.Guest.B1.Whir.FinishSplit
-public import LeanVM.Guest.B1.Whir.ResLoop
-public import LeanVM.Guest.B1.Whir.SqLoop
-public import LeanVM.Guest.B1.Whir.RoundSound
+import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Whir.RoundSound
 meta import LeanVM.KernelRfl
+public import LeanVM.Guest.B1.Whir.Flat
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The body is flat

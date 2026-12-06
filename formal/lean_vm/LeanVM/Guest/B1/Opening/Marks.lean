@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Protocol.OpenWithHash
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The marks of a level's queries

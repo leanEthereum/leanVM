@@ -6,13 +6,24 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkChecks
-public import LeanVM.Guest.B1.KeccakGkr.VkBody
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
+import LeanVM.Guest.B1.KeccakGkr.VkChecks
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Guest.B1.KeccakGkr.VkChain
+import LeanVM.Guest.B1.KeccakGkr.VkFirst
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.KeccakGkr.VkT
+public import LeanVM.Guest.B1.KeccakGkr.Interface
+import LeanVM.Guest.B1.KeccakGkr.LayerHolds
+import LeanVM.Guest.B1.KeccakGkr.VkIn
+import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.B1.KeccakGkr.CopyLoop
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_keccak`, assembled

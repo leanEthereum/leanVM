@@ -8,14 +8,18 @@ module
 
 public import LeanVM.Guest.B1.Whir.Config
 public import LeanVM.Guest.Hints
-public import LeanVM.Guest.B1.Whir.CStepsAgree
+import LeanVM.Guest.B1.Whir.CStepsAgree
 public import LeanVM.Guest.B1.Whir.CHonFields4
-public import LeanVM.Guest.B1.Whir.CCapsHints
-public import LeanVM.Guest.B1.Whir.CHonFields5
-public import LeanVM.Guest.B1.Merkle.LevelPopsP
+import LeanVM.Guest.B1.Whir.CCapsHints
+import LeanVM.Guest.B1.Merkle.LevelPopsP
 public import LeanVM.Guest.B1.Whir.CStepsEq
-public import LeanVM.Guest.B1.Whir.CHonBodyRun0
-public import LeanVM.Guest.B1.Whir.CLevelHints
+import LeanVM.Guest.B1.Whir.CHonBodyRun0
+public import LeanVM.Guest.B1.Place.LqAtOP
+public import LeanVM.Guest.B1.Whir.CompleteIface
+import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.VerifySub.RunId
+import LeanVM.Guest.B1.Whir.FactsAll
+import Mathlib.Data.List.GetD
 
 /-!
 ## Every level's cap depth (`LIG_CAP_DEPTH`) is the hint generator's (`Hints.capDepthOf` of its query count and depth), at every size and rate.

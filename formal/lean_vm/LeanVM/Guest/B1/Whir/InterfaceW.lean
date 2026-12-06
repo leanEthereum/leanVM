@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.B1.Tables.Base
 public import LeanVM.Protocol.OpenDecode
+public import LeanVM.Guest.B1.Whir.Split
 
 /-!
 # `open_stacked`, its witness named

@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.Bits.MeaningP
+import LeanVM.Guest.Exact.Kids
 public import LeanVM.Guest.B1.Place.ArmRoots
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.Memory.CalleeIdx
 
 /-!
 # The arms' exactness check

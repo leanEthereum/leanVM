@@ -2,6 +2,7 @@ import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Parameters.MulN
+import LeanVM.GetElemDecide
 
 /-!
 # Tests: the constraint statement

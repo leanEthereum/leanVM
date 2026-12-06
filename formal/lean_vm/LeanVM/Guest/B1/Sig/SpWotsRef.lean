@@ -9,7 +9,8 @@ module
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Sig.SpWotsGroups
-public import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `sp_wots`, from its source

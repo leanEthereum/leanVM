@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
+public import LeanVM.Protocol.Extraction.AS.TopC
 
 /-!
 # The bytecode's hash on its own table of first forward answers

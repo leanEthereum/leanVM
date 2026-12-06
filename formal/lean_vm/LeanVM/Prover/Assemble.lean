@@ -1,14 +1,14 @@
 module
 
 public import Statement.Prover.Bus
-public import LeanVM.Prover.Mle
+import LeanVM.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Bus
 public import Statement.Prover.Whir
 public import LeanVM.Prover.Corr
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
-public import LeanVM.Protocol.RingVerifier
+import LeanVM.Protocol.RingVerifier
 public import Statement.Prover.Gkr
-public import LeanVM.Prover.Sumcheck
+import LeanVM.Prover.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Complete.Gkr
 import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Finset
@@ -17,19 +17,16 @@ public import Statement.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Table
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Prover.WhirTables
-public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
+import LeanVM.Prover.WhirTables
+import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Prover.Keccak.Reduction
 public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
 public import Statement.Prover.Prove
-public import LeanVM.Prover.Refine
 public import LeanVM.Prover.Witness
-public import LeanVM.Prover.Ntt
-public import LeanVM.Protocol.WithHash
+import LeanVM.Prover.Ntt
 
 /-!
 # The executable prover is the specification's honest prover

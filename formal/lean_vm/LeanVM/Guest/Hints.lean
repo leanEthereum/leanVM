@@ -9,13 +9,8 @@ module
 
 public import Statement.LeanVmGuest
 public import LeanVM.Facts.ClaimBytes
-public import LeanVM.Guest.Batch.Def
-public import LeanXmss.Scheme
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
+import Statement.Fast.Keccak
+import FastFields.FieldWords
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.AcceptableChild
@@ -25,6 +20,7 @@ public import LeanVM.Guest.Coverage
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Facts.MerkleLeaf
+public import LeanDa.WithHash
 
 /-!
 # The honest hint generator

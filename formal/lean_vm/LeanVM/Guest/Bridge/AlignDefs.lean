@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # The alignment's context and the pass's parts
@@ -25,7 +25,7 @@ The kernel evaluates by substitution, sharing nothing between a term's copies, s
 
 namespace LeanVM.Guest.Bridge
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Exec (PowTree Trie natSeq)
 open LeanVM.Guest.Check (getF setF)
 

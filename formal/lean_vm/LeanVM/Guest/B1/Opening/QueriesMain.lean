@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesSound
-public import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesFlatC
+public import LeanVM.Guest.B1.Opening.Witness
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `opening_queries`' blocks

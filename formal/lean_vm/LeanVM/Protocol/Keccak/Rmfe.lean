@@ -8,18 +8,13 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Multilinear
 public import LeanVM.Parameters.MulN
 public import LeanVM.Protocol.Keccak.Linear
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 import LeanVM.ToMathlib.Finset
+import LeanVM.Parameters.Field
+import CompPoly.Data.MvPolynomial.Notation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The embedding
@@ -45,7 +40,7 @@ vectors:
 
 namespace LeanVM.Protocol.KeccakGkr
 
-open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete Finset Polynomial
+open LeanVM.Parameters LeanVM.Protocol.Verifier Finset Polynomial
 
 @[expose] public section
 

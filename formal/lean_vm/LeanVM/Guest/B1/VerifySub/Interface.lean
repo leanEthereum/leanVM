@@ -6,23 +6,7 @@
 
 module
 
-import LeanVM.Guest.B1.Tables.Interface
-import LeanVM.Guest.B1.Placement.Interface
-import LeanVM.Guest.B1.KeccakGkr.Interface
-import LeanVM.Guest.B1.Ring.Interface
-import LeanVM.Guest.B1.Bits.Meaning
-import Statement.LeanVmGuest
-import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import Statement.LeanXmss
-import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreData
-public import Statement.LeanVmGuestBatching
-import LeanVM.Facts.Verifier
 
 /-!
 # `verify_sub`: the interface
@@ -45,8 +29,8 @@ the value).
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

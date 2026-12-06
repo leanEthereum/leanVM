@@ -12,6 +12,11 @@ public import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.B1.Da.LoopsComplete
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # Loops of atoms, exactly

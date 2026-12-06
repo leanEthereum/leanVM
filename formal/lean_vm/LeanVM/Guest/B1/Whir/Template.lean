@@ -17,7 +17,6 @@ public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.B1.Bits.GrindT
-public import LeanVM.Guest.QueryRecord
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef

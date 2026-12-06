@@ -8,9 +8,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Pow
 public import LeanVM.Guest.Memory.SelArm
+public import LeanVM.Guest.Memory.Tree
 
 /-!
 # Static weight bounds

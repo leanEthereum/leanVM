@@ -13,8 +13,10 @@ public import LeanVM.Guest.B1.Eq.RsPlaced
 public import LeanVM.Guest.B1.KeccakGkr.FlatG
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
+import LeanVM.Guest.Data.ValNames.ring_switch_weight
 import LeanVM.Guest.StmtsAppend
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_weight`, placed

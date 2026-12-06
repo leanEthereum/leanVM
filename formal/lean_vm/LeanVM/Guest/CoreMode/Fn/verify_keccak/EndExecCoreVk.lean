@@ -6,14 +6,28 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResVk
-public import LeanVM.Guest.CoreMode.CoreRes
+import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResVk
 public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.HeapCSound
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.KeccakGkr.VkT
+import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Parameters.Generator
+import Clean.Circuit.Basic
+import Mathlib.RingTheory.SimpleRing.Principal
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # `verify_keccak`'s family

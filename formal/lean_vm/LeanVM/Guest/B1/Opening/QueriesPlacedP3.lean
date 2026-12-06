@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesPlacedP
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.B1.Opening.QueriesPlaced5
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `opening_first` and `opening_queries`, placed with their pops

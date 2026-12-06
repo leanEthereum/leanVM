@@ -6,9 +6,30 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMLink
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
-public import LeanVM.Guest.CoreMode.Fn.level_repeats.LmQ
+import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMLink
+import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
+public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.Memory.GuestLoops.Data
+public import LeanVM.Guest.B1.Whir.HelperTables
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Sub
+import LeanVM.Guest.B1.Whir.LqMarks
+import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.Opening.QueriesMainW
+import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Opening.Level0Fns
+import LeanVM.Guest.B1.Opening.QueriesFns
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.LqSound
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # The level's marks at the opening functions' instances

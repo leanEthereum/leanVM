@@ -7,15 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.B1.KeccakGkr.PackComplete
 public import LeanVM.Guest.B1.KeccakGkr.RecIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop1
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.B1.KeccakGkr.Algebra
+import LeanVM.Guest.B1.KeccakGkr.LayerCG
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `keccak_layer`, placed
@@ -45,7 +51,7 @@ With those words in a region `R` at every counter, each loop's relation loads fr
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -234,7 +240,7 @@ end LeanVM.Guest.B1.VerifySub
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 

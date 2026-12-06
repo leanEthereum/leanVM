@@ -11,6 +11,8 @@ import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
 import LeanVM.Parameters.MulN
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.GetElemDecide
+import LeanVM.Parameters.Field
 
 /-!
 # Tests: the boundary, the channels and the tables

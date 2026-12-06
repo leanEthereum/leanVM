@@ -9,9 +9,9 @@ module
 
 public import Statement.Data.AdviceHints
 import all Statement.Data.AdviceHints
-public import LeanVM.Guest.Hints
-public import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.B2C.KernelList
+public import Statement.LeanVmGuest
 
 /-!
 # The advice's streams

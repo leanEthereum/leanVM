@@ -9,6 +9,11 @@ module
 
 public import LeanVM.Guest.Mode.Frame
 public import LeanVM.Prover.ExecuteComplete
+import LeanVM.Prover.ExecuteCompleteKeccak
+import LeanVM.Prover.ExecuteLinked
+import LeanVM.Prover.ExecuteKeccak
+import LeanVM.Semantics.KeccakCells
+import LeanVM.Semantics.Lemmas
 
 /-!
 # An executor instruction along the reference

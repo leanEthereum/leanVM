@@ -10,6 +10,7 @@ module
 
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Basic
+public import Lean.Expr
 
 /-!
 # Values computed once by the kernel

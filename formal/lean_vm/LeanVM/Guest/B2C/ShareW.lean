@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Emit.EmitK
+public import LeanVM.Guest.B2C.Tail
 
 /-!
 # The sharing check's pieces

@@ -7,13 +7,21 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.EndExecAReady
 public import LeanVM.Guest.Memory.Scope
-public import LeanVM.Guest.Checked.PowTree
-public import LeanVM.Guest.B1.Placement.Common
-public import LeanVM.Guest.B1.Whir.Finish
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Whir.Finish
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.CoreMode.Gen.CarryOk
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # Dynamic sizes are powers of `g`

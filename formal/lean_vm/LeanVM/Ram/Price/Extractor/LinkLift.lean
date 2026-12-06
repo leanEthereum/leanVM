@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkDescentTrace
 public import LeanVM.Ram.Extractor.CompiledLift
+import LeanVM.Ram.Price.Extractor.LinkLevels
+import LeanVM.Ram.Price.Extractor.LinkDescent
 
 /-!
 # Compiled prices within the models: the descent with lifted rounds

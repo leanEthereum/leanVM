@@ -9,11 +9,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.Templates
+import LeanVM.Guest.B1.Bits.Templates
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
-public import LeanVM.Guest.B1.Gkr.Root
+import LeanVM.Guest.B1.Gkr.Root
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The table evaluations

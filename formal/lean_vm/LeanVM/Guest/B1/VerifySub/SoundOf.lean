@@ -9,29 +9,29 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundFront
-public import LeanVM.Guest.B1.VerifySub.Ctab
-public import LeanVM.Guest.B1.VerifySub.Lam
-public import LeanVM.Guest.B1.VerifySub.Lanes
-public import LeanVM.Guest.B1.VerifySub.TermGlue
-public import LeanVM.Guest.B1.VerifySub.Body
-public import LeanVM.Guest.B1.Terminal.Holds
-public import LeanVM.Guest.B1.Ring.Target
-public import LeanVM.Guest.B1.Selectors.ColumnSelector
-public import LeanVM.Guest.B1.Selectors.SelectorTables
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.VerifySub.SoundFront
+import LeanVM.Guest.B1.VerifySub.Ctab
+import LeanVM.Guest.B1.VerifySub.Lam
+import LeanVM.Guest.B1.VerifySub.Lanes
+import LeanVM.Guest.B1.VerifySub.TermGlue
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.Terminal.Holds
+import LeanVM.Guest.B1.Ring.Target
+import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.B1.Selectors.SelectorTables
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Main.Frames
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.B1.VerifySub.Split
-public import LeanVM.Guest.B1.Whir.Run
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Guest.B1.VerifySub.Front
+import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.VerifySub.Proof
 public import LeanVM.Guest.B1.Whir.InterfaceAt
+public import LeanVM.Guest.B1.VerifySub.Interface
+import LeanVM.Guest.B1.VerifySub.Tail
+import LeanVM.Guest.B1.Bits.Tables
 
 /-!
 # The call of `open_stacked`

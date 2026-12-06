@@ -7,15 +7,18 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
 public import LeanVM.Guest.B1.Placement.Certify
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+import LeanVM.Guest.Data.ValNames.certify_placement
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.ResS
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Tables.Basic
+import Clean.Circuit.Explicit
+import Mathlib.RingTheory.SimpleRing.Principal
 
 /-!
 # `certify_placement`'s residuals

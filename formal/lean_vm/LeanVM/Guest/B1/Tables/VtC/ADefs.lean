@@ -12,6 +12,7 @@ public import LeanVM.Guest.Memory.Straight
 public import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.B1.Tables.VtC.BAll
 public import LeanVM.Guest.B1.Tables.VtC.SAll
+public import LeanVM.Guest.B1.Selectors.LayoutBasic
 
 /-!
 # Strided buffers

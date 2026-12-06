@@ -12,6 +12,7 @@ public import LeanVM.Guest.Check
 public import LeanVM.Guest.CoreLoc
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Field
 
 /-!
 # Soundness of the checker

@@ -6,31 +6,22 @@
 
 module
 
-public import LeanVM.Guest.Mode.ResFam
-public import LeanVM.Guest.Value.Bits
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.CoreMode.Fam.Kid
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.B1.Exact.SharedTables
-public import LeanVM.Guest.CoreMode.Fam.FamDefs
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.B1.VerifySub.Lanes
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
-public import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.VerifySub.Lanes
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.VerifySub.Body
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # `verify_sub`'s values

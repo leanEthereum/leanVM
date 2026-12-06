@@ -11,6 +11,9 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Terminal.InterfaceP
 import LeanVM.ToMathlib.List
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The batched weight, as a sum

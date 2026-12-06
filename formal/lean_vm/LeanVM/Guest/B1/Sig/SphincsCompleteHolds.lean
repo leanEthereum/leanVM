@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-public import LeanVM.Guest.B1.Sig.SphincsComplete
-public import LeanVM.Guest.B1.Sig.SphincsCompleteConv
+import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
+import LeanVM.Guest.B1.Sig.SphincsComplete
+import LeanVM.Guest.B1.Sig.SphincsCompleteConv
+public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
 
 namespace LeanVM.Guest.B1.Sig
 

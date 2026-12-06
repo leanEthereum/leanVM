@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Opening.Level0Fns
 public import LeanVM.Guest.B1.Opening.LeafPops
 public import LeanVM.Guest.B1.Main.RelAtInP
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The level-0 rows, placed

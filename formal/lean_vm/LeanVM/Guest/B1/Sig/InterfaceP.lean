@@ -8,22 +8,14 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
 public import Statement.LeanVmGuest
-public import LeanXmss.Scheme
 public import Statement.LeanSphincs
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
-public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
 public import LeanVM.Guest.B1.Sig.XmssSegT
 public import LeanVM.Guest.B1.Sig.Frame
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
 
 /-!
 # The signature verifiers' interface

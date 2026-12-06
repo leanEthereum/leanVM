@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CLevelHints
 public import LeanVM.Guest.B1.Place.LqAtOP
+import Mathlib.Data.List.GetD
 
 /-!
 # A level's placed pops are the generator's

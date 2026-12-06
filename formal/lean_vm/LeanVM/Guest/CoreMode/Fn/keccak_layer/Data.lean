@@ -8,11 +8,11 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop1
+public import LeanVM.Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.keccak_layer
 

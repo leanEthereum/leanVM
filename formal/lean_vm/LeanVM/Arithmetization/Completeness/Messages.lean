@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Arithmetization.Completeness.Basics
+import LeanVM.GetElemDecide
 
 @[expose] public section
 

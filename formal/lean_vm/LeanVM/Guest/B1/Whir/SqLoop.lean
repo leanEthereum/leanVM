@@ -8,11 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Loops
-public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Bits.QueryWindows
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
+import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.DataSpecP
+public import LeanVM.Guest.B1.Common.Sponge
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The squeeze loop

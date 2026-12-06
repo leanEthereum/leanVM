@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.Memory.Regions
-public import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Straight-line bodies

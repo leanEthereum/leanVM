@@ -8,10 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.BAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.AsmTotals
-public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
-public import LeanVM.Guest.B1.Selectors.Glue
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.AsmTotals
+import LeanVM.Guest.B1.Tables.VtC.BGlueGen
+import LeanVM.Guest.B1.Selectors.Glue
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 
 /-!
 # The bus sides, complete

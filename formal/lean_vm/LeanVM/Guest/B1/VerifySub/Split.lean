@@ -7,13 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Guest.B1.VerifySub.Interface
-public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Gkr.InterfaceP
 public import LeanVM.Guest.B1.Tables.InterfaceP
-import LeanVM.Guest.B1.Common.Run
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The deferring verifier, regrouped

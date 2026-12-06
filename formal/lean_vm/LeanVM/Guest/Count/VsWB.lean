@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Count.VsWords
-public import LeanVM.Guest.Count.Fast
+import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Count.StaticV
 public import LeanVM.Guest.Count.VsCountData
 public import LeanVM.Guest.Data.NameStrings

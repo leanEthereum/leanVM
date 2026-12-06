@@ -6,24 +6,31 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Weights
-public import LeanVM.Guest.B1.Da.Padding
+import LeanVM.Guest.B1.Da.Weights
+import LeanVM.Guest.B1.Da.Padding
 public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.B1.Main.Facts
+import LeanVM.Guest.B1.Main.LoopsC
+import LeanVM.Guest.B1.Main.Facts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Da.Help
-import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
+import LeanVM.Guest.Data.ValNames.da_verify
+import LeanVM.Guest.Data.ValNames.da_verify_loop0
+import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.Data.ValNames.da_pad_loop0
 import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.Value.KeccakConst
+public import LeanVM.Guest.B1.Da.VerifyDefs
+public import LeanVM.Guest.B1.Da.BlobDefs
+public import LeanVM.Guest.B1.Main.Interface
+public import LeanVM.Guest.B1.Main.Frames
+import LeanVM.Guest.B1.Da.Blob
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_verify`, sound

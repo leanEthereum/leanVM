@@ -6,9 +6,9 @@
 
 module
 
-public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.Hints
-public import LeanVM.Guest.B1.Merkle.Climb
+import LeanVM.Guest.B1.Merkle.Climb
+public import LeanVM.Guest.B1.Opening.Interface
 
 /-!
 # The hint generator's climb

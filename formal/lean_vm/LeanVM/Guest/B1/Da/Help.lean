@@ -7,7 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Da.Tree
-public import LeanVM.Guest.B1.Da.Factors
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+import LeanVM.Guest.B1.Da.LevelsSound
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # LeanDA's shared lemmas

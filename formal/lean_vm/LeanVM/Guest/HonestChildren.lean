@@ -6,10 +6,9 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Budget.Fits
-public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.Verifier.Defers
+import LeanVM.Protocol.Verifier.Defers
+public import Statement.LeanVmGuest
+import LeanVM.Guest.Start
 
 @[expose] public section
 

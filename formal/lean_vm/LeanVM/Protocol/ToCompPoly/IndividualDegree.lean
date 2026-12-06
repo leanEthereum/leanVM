@@ -14,7 +14,6 @@ public import Mathlib.Algebra.MvPolynomial.Eval
 public import Mathlib.Algebra.MvPolynomial.Degrees
 public import Mathlib.Algebra.Polynomial.Degree.Defs
 public import Mathlib.Algebra.Polynomial.Eval.Defs
-import Mathlib.Algebra.Polynomial.BigOperators
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 
 /-!

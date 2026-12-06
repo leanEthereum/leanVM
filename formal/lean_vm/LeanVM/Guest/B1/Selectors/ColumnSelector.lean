@@ -8,12 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Selectors.BlockSelector
+import LeanVM.Guest.Data.ValNames.column_selector__L
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Selectors.Interface
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The selector tables' entries

@@ -11,21 +11,15 @@ module
 
 public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.Complete
-public import LeanVM.Protocol.LeanVMRpm
+import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.KnowledgeSoundness
 public import Statement.LeanVmGuest
 public import Statement.Corollaries
-public import Common.Transfer
-public import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import LeanDa.Scheme
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Facts.Verifier
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Protocol.EndToEnd.Complete.Rom
+import LeanVM.Guest.Binding
+import LeanVM.Guest.Batch.Node
 
 @[expose] public section
 

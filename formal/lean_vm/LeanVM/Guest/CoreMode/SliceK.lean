@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Bridge.ProgAlSlice
+import LeanVM.Guest.Bridge.AlignRun
 
 /-!
 # Slices by the recursors

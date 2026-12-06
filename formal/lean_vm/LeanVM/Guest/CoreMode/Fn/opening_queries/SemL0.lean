@@ -8,9 +8,13 @@ module
 
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
-public import LeanVM.Guest.B1.Opening.Level0Fns
+import LeanVM.Guest.B1.Opening.Level0Fns
 public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.B1.Da.AtBase
+public import LeanVM.Guest.B1.Opening.Level0T
+public import LeanVM.Guest.B1.Opening.QueriesLoops
+public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.CoreData
+import Mathlib.Data.List.GetD
 
 /-!
 # `level0_row` and `level0_rows`: the folds stored

@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.Fast.GLanes
 public import LeanVM.Guest.Word
 import LeanVM.Parameters.MulN
+import LeanVM.Parameters.Field
 
 /-!
 # `gLanes` and `gHiLanes`, checked

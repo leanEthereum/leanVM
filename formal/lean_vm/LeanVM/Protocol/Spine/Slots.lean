@@ -1,10 +1,7 @@
 module
 
 public import LeanVM.Parameters.Field
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Multivariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+import ArkLib.OracleReduction.OracleInterface
 public import LeanVM.Protocol.Spine.Seams
 public import LeanVM.Protocol.ToArkLib.Typed.Commit
 public import LeanVM.Protocol.ToArkLib.Typed.Schedule

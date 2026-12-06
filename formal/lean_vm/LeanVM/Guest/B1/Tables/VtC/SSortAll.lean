@@ -10,7 +10,9 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.SSort
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The block certification's statements, honestly

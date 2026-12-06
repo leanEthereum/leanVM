@@ -1,7 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledRunner
 public import LeanVM.Protocol.Extraction.AS.Lift
+public import LeanVM.Ram.Extractor.CompiledTransforms
+public import LeanVM.Ram.Extractor.CompiledWords
+import LeanVM.Ram.Compiler
+public import LeanVM.Ram.Extractor.CompiledRunner
+import LeanVM.Ram.Extractor.CompiledDescent
 
 /-!
 # The fast extractor compiled: the descent with lifted rounds

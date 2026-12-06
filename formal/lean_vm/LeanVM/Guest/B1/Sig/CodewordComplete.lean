@@ -6,8 +6,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CwComplete
-public import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.CwComplete
+public import LeanVM.Guest.B1.Sig.CwKeep
+public import LeanVM.Guest.B1.Sig.InterfaceP
 
 /-!
 # A codeword's group, complete

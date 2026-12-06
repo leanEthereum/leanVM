@@ -8,8 +8,7 @@
 
 module
 
-import LeanVM.Protocol.Compile.Prog
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
+import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import LeanVM.Protocol.Field
 
 /-!

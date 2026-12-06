@@ -8,7 +8,13 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.CSig
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.B1.VerifySub.H.KFacts
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The loads' regions

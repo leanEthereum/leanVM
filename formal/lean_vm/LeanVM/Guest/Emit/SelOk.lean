@@ -8,8 +8,10 @@ module
 
 public import LeanVM.Guest.Emit.Emit
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # A selector's bound

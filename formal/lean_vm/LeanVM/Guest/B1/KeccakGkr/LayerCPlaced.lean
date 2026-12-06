@@ -7,10 +7,20 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
-public import LeanVM.Guest.B1.Tables.VtC.Kids
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.KeccakGkr.LayerCG
+import LeanVM.Guest.B1.KeccakGkr.LayerCG1
+import LeanVM.Guest.B1.KeccakGkr.LayerCC
+import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.KeccakGkr.LayerW
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `keccak_layer`, complete and placed
@@ -33,7 +43,7 @@ layout (`layer_kids`), placed by `completeAtDTB_of_relIn`; `completeAt_flatOutFB
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Main (MemL RegionL)
 open LeanVM.Protocol.KeccakGkr

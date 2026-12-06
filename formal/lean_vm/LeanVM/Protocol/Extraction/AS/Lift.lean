@@ -9,6 +9,7 @@ module
 public import LeanVM.Protocol.Whir.Sound.Lift
 public import LeanVM.Protocol.Whir.Sound.DescentC
 public import LeanVM.Protocol.Whir.Fast.Descent
+public import LeanVM.Protocol.Whir.Fast.Additive
 
 /-!
 # The descent with lifted rounds, over values, arrays and in fast form

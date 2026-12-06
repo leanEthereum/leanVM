@@ -6,9 +6,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The folds of a level's queries

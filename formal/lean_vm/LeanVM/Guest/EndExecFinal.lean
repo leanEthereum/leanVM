@@ -6,23 +6,35 @@
 
 module
 
-public import LeanVM.Guest.EndExecHonest
-public import LeanVM.Guest.ProverGuest
+import LeanVM.Guest.EndExecHonest
+import LeanVM.Guest.ProverGuest
 public import LeanVM.Guest.CoreMode.Fam.Res
-public import LeanVM.Guest.EndExecCore
-public import LeanVM.Guest.CoreMode.Gen.Certs
-public import LeanVM.Guest.CoreMode.Gen.AnyLinkOk
-public import LeanVM.Guest.EndExecYShape
-public import LeanVM.Guest.EndExecACur
-public import LeanVM.Guest.EndExecAKeep
-public import LeanVM.Guest.EndExecAGaps
-public import LeanVM.Guest.EndExecAUsed
-public import LeanVM.Guest.EndExecAExtra
-public import LeanVM.Guest.EndExecCAlign
-public import LeanVM.Guest.Budget.MainExact
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.ResGaps
-public import LeanVM.Guest.Bridge.WitChk.All
+import LeanVM.Guest.EndExecCore
+import LeanVM.Guest.CoreMode.Gen.Certs
+import LeanVM.Guest.CoreMode.Gen.AnyLinkOk
+import LeanVM.Guest.EndExecYShape
+import LeanVM.Guest.EndExecAKeep
+import LeanVM.Guest.EndExecAGaps
+import LeanVM.Guest.EndExecAUsed
+import LeanVM.Guest.EndExecAExtra
+import LeanVM.Guest.EndExecCAlign
+import LeanVM.Guest.Budget.MainExact
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.ResGaps
+import LeanVM.Guest.Bridge.WitChk.All
+public import LeanVM.Guest.CoreMode.Gen.Certs.List
+public import LeanVM.Guest.EndExecA
+public import LeanVM.Guest.EndExecYPtr
+public import LeanVM.Guest.EndExecY
+public import LeanVM.Guest.EndExec
+import LeanVM.Guest.EndExecYWit
+import LeanVM.Guest.EndExecYAl
+import LeanVM.Guest.EndExecYKeep
+import LeanVM.Guest.EndExecJumpCells
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.WitSound
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.Start
 
 /-!
 ## The witness streams' track on the deployed alignment

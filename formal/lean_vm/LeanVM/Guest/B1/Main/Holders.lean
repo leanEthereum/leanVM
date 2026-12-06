@@ -9,8 +9,11 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-public import LeanVM.Guest.B1.Main.Decode
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.B1.Main.Decode
+public import LeanVM.Guest.B1.Main.World
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.B1.Digest.Range
 
 /-!
 # Decoded digests

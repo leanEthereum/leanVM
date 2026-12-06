@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.CoreIds
+public import LeanVM.Guest.CoreData
 
 /-!
 # Chains over loaded cells

@@ -1,6 +1,9 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledLog
+public import LeanVM.Ram.Rules.Flat
+public import LeanVM.Ram.Extractor.CompiledEntry
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
 
 /-!
 # The fast decoder compiled: the flat input and output
@@ -13,7 +16,7 @@ decoding flattened (`Ram/Lang/Flat/Encode.lean`'s `flatDecoding`), a leanSPHINCS
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

@@ -6,23 +6,25 @@
 
 module
 
-public import LeanVM.Guest.Budget.FinalP
-public import LeanVM.Guest.B1.Main.SphincsAtP
+import LeanVM.Guest.B1.Main.SphincsAtP
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Da.DaPops
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainHonestB
-public import LeanVM.Guest.Budget.BoundedR
-public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Main.MainGoalsHKid
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.B1.Main.MainGoalsF
+import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.RawAtSP
-public import LeanVM.Guest.B1.Common.MutePops
+import LeanVM.Guest.B1.Common.MutePops
 public import LeanVM.Guest.B1.Main.MainGoalsG
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop0»
-import LeanVM.Guest.Data.ValNames.«main_loop1»
+import LeanVM.Guest.Data.ValNames.main_loop0
+import LeanVM.Guest.Data.ValNames.main_loop1
 import LeanVM.Guest.StmtsAppend
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # `main_loop2` with its pops

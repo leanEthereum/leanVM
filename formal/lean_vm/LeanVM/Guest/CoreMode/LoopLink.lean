@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.CoreLink
 public import LeanVM.Guest.CoreMode.LoopSig
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Parameters.Field
 
 /-!
 # A loop helper's caller's cells

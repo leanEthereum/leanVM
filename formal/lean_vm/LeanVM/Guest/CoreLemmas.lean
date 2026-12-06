@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Guest.Core
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Lemmas about the core semantics

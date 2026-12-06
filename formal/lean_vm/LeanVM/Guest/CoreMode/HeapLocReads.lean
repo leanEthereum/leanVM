@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocWit
+public import LeanVM.Guest.CoreMode.HeapLocRows
+import LeanVM.Guest.CoreMode.HeapLocDef
+import LeanVM.Guest.TrieFacts
 
 /-!
 # Reads and returned words

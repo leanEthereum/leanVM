@@ -15,6 +15,8 @@ import LeanVM.Protocol.EndToEnd.Front.BusPadding
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # The bus phase

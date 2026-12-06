@@ -8,11 +8,10 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.B1.Gkr.VbgWords
 public import LeanVM.Guest.B1.Gkr.GlsWords
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Count.Words
 
 namespace LeanVM.Guest.Count
 

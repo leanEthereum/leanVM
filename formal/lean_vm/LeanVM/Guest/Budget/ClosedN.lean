@@ -10,9 +10,9 @@ module
 
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Count.VsBound
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Count.Deployed
+import LeanVM.Guest.Start
 
 namespace LeanVM.Guest.Budget
 

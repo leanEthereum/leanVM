@@ -6,11 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBuf
 public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.CTail
-public import LeanVM.Guest.B1.Whir.CRoundsA
+import Mathlib.Data.List.GetD
 
 /-!
 # The named callees, honestly

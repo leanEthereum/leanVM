@@ -6,18 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCInVbg
-public import LeanVM.Guest.B1.Tables.FlatLiftT
+import LeanVM.Guest.B1.Gkr.GlCInVbg
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.B1.Gkr.VbgMem
 public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.B1.Gkr.Loop8
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr_loop0
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Gkr.VbgC
+import LeanVM.Guest.B1.Gkr.VbgC
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_bus_gkr`, placed

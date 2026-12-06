@@ -9,7 +9,6 @@
 
 module
 
-public import LeanVM.Guest.Count.VsOsAll
 public import LeanVM.Guest.Count.VsMax
 public import LeanVM.Guest.Count.VsWordsOs
 public import LeanVM.Guest.KernelLit

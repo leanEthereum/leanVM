@@ -7,9 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesComplete2
-public import LeanVM.Guest.B1.Opening.WalkTie
-public import LeanVM.Guest.B1.Whir.CCaps
+public import LeanVM.Guest.B1.Opening.Interface
 
 /-!
 # A walk's honest values

@@ -1,6 +1,5 @@
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
@@ -13,6 +12,7 @@ public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
 
 /-!
 # Knowledge soundness of the leanVM verifier in the random-oracle model

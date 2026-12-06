@@ -8,6 +8,10 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Step
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
 
 /-!
 # Statements without blocks

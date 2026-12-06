@@ -6,7 +6,13 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairJumpC
+public import LeanVM.Guest.CoreMode.HeapCSig
+public import LeanVM.Guest.CoreMode.PairSpec
+public import LeanVM.Guest.Bridge.JumpCellsDefs
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Bridge.Track
 
 /-!
 # The pairing at a call or a conditional call

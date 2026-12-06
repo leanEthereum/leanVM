@@ -8,9 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CRounds
-public import LeanVM.Guest.B1.Whir.Lam
 public import LeanVM.Guest.B1.Whir.WinEx
 public meta import LeanVM.KernelRfl
+public import LeanVM.Guest.B1.Whir.Commit
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Blocks at fixed values

@@ -7,9 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonCall
-public import LeanVM.Guest.B1.Whir.CHonLvP
-public import LeanVM.Guest.B1.Whir.CHonMemLv
-public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.B1.Whir.CHonStatic
+public import LeanVM.Guest.B1.Whir.CHonBuf
 
 /-!
 # A non-final level's calls, honestly

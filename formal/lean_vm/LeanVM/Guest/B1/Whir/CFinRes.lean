@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinRs
+import LeanVM.Guest.B1.Whir.CFinRs
 public import LeanVM.Guest.B1.Whir.CLevel
 public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Whir.CAtoms
 
 /-!
 # The residuals, honestly

@@ -6,8 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFinRun
-public import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.Whir.CHonFinRun
+import LeanVM.Guest.B1.Whir.CHonFields0
+public import LeanVM.Guest.B1.Whir.CHonInv
+import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.CHonRun
+import Mathlib.Data.List.GetD
 
 /-!
 # The run's facts for the body

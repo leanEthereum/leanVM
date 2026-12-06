@@ -198,7 +198,7 @@ public import %(imp)s
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

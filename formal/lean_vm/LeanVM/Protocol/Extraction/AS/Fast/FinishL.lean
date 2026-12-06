@@ -1,11 +1,10 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
 public import LeanVM.Protocol.Extraction.AS.Fast.Words
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
 public import LeanVM.Protocol.Whir.Fast.Erasure
-public import LeanVM.Protocol.Extraction.AS.Fast.ReplayF0
 public import LeanVM.Protocol.Extraction.AS.FinishL
+import LeanVM.Protocol.Whir.Fast.SubsetsCheck
 
 /-!
 # The finish with lifted rounds, fast form

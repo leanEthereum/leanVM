@@ -7,13 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsComplete
-public import LeanVM.Guest.B1.Sig.SphincsCompleteConv
+import LeanVM.Guest.B1.Sig.SphincsCompleteConv
 public import LeanVM.Guest.B1.Sig.SpWotsPops
 public import LeanVM.Guest.Hints
 import LeanVM.Protocol.Verifier.Load
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Sig.SphincsData
+import LeanVM.Guest.WithHashBridge
 
 /-!
 # A leanSPHINCS signature's pops are its hints

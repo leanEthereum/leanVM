@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.Erasure
+public import LeanVM.Protocol.Whir.Fast.Additive
 
 /-!
 # Price models: the descent

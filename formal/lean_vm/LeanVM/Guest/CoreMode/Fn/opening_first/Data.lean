@@ -8,17 +8,16 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 public import LeanVM.Guest.B1.Opening.QueriesLoops
-import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_first__L6_L32_L12»
-import LeanVM.Guest.Data.ValNames.«opening_first__L6_L32_L18»
-import LeanVM.Guest.Data.ValNames.«opening_first__L6_L32_L24»
+import LeanVM.Guest.Data.ValNames.opening_first__L6_L32_L12
+import LeanVM.Guest.Data.ValNames.opening_first__L6_L32_L18
+import LeanVM.Guest.Data.ValNames.opening_first__L6_L32_L24
+public import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 

@@ -11,6 +11,9 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsSoundPath
 public import LeanVM.Guest.B1.Sig.MerkleComplete
 public import LeanVM.Guest.B1.Sig.SphincsClimbPops
+public import LeanVM.Guest.B1.Sig.KMsgComplete
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `sp_path`, complete

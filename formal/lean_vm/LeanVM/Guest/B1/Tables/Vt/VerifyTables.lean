@@ -7,13 +7,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
-public import LeanVM.Guest.B1.Tables.Vt.AsmClaims
-public import LeanVM.Guest.B1.Tables.Vt.BcShare
+import LeanVM.Guest.B1.Tables.Vt.AsmFinal
+import LeanVM.Guest.B1.Tables.Vt.AsmClaims
+import LeanVM.Guest.B1.Tables.Vt.BcShare
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+public import LeanVM.Guest.B1.Tables.Interface
+import LeanVM.Guest.B1.Tables.Vt.ZcRun
+import LeanVM.Guest.B1.Tables.Vt.ZcCert
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
+import LeanVM.Guest.B1.Tables.Vt.AsmTotals
+import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Guest.B1.Tables.Vt.Shared
+import LeanVM.Guest.B1.Placement.Common
 
 /-!
 # `verify_tables_holds`

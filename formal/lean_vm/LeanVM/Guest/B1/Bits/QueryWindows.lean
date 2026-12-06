@@ -9,10 +9,13 @@ module
 
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
 
 /-!
 # Tiled sums, and the template's blocks
@@ -27,7 +30,7 @@ public import LeanVM.Guest.B1.Common.Atoms
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -239,7 +242,7 @@ the positions and the rest windows (`tS`), so each digit is the word's (`tS_get`
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

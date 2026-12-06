@@ -8,11 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
-public import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.H.Runs
 public import LeanVM.Guest.B1.VerifySub.C.Own
-public import LeanVM.Guest.B1.VerifySub.C.Hon
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Bits.GrindFwd
+public import LeanVM.Guest.B1.VerifySub.H.Kids
 
 /-!
 # The own buffers and the oracle

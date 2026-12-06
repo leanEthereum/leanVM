@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Guest.Core
 
 /-!
 # The checker

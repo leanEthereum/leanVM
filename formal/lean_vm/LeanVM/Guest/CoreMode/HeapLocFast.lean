@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.CoreMode.HeapLocPre
 public import LeanVM.Guest.ListK
 public import LeanVM.Guest.CheckFast
-public import LeanVM.Guest.CoreMode.HeapCWin
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.CoreMode.HeapLocK
 
 /-!
 # The lean heap items' checks, for the kernel

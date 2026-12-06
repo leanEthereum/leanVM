@@ -7,15 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelPartial
-public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
+import LeanVM.Guest.B1.Selectors.SelPartial
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables_loop0»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables
+import LeanVM.Guest.Data.ValNames.shared_selector_tables_loop0
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Selectors.SelectorTables
+public import LeanVM.Guest.B1.Selectors.ColumnSelector
+public import LeanVM.Guest.B1.Selectors.IndexMle
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `sel_eq_nibble`, `sel_g_nibble`
@@ -36,7 +41,7 @@ Both are `@inline`: their atoms sit in their callers (`sel_partial_nibble`,
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -330,7 +335,7 @@ width `r` to `sel_partial_nibble__L{r}`.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

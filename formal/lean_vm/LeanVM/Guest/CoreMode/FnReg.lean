@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
+import Mathlib.Basic.IsEmpty.Defs
 
 /-!
 # Each function's own facts and families

@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Guest.CheckWinC
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Check
 
 /-!
 # Exact tries

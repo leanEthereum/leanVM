@@ -8,11 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L_loop1»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop1
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Fwd.Eval
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The pack rounds' loops, completely

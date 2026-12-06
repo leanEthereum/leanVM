@@ -8,9 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsForsComplete
-public import LeanVM.Guest.B1.Sig.SphincsSoundLayer
+import LeanVM.Guest.B1.Sig.SphincsSoundLayer
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsClimbPops
+public import LeanVM.Guest.B1.Sig.PopsKit
+import LeanVM.Guest.B1.Sig.SphincsPathComplete
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # A layer, complete

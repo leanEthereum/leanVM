@@ -11,9 +11,16 @@ module
 public import LeanVM.Guest.B1.Eq.EqPrefixRev
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.Loop10
-public import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Sumcheck.Run
+public import LeanVM.Guest.B1.Tables.Vt.Base
+import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The table sumcheck's rounds as a run

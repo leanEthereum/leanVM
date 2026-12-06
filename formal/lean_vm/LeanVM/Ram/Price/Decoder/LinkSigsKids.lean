@@ -2,7 +2,9 @@ module
 
 public import LeanVM.Ram.Price.Decoder.LinkSigsSearch
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Ram.Price.Decoder.LinkRead
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices: a child's statement and claims

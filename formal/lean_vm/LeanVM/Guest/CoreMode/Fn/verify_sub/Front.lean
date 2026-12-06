@@ -7,12 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundOf
 public import LeanVM.Guest.Child.Reads
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+public import LeanVM.Guest.B1.VerifySub.SoundFront
+import Clean.Circuit.Explicit
 
 /-!
 # `verify_sub`'s front, read
@@ -26,7 +26,7 @@ fit the stream (`vk_room`).
 
 namespace LeanVM.Guest.EndExec
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section

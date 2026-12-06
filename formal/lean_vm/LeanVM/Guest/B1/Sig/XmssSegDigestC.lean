@@ -7,11 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.XmssCore
-public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Sig.CwComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.SeqComplete
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.CodewordComplete
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The prologue and the digest, complete

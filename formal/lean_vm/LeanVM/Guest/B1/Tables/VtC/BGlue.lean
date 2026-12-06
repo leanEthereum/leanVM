@@ -10,9 +10,8 @@ module
 
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Tables.Vt.SelMath
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 
 /-!
 # Tools for the bus sides

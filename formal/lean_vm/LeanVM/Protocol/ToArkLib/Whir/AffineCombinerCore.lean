@@ -8,10 +8,9 @@
 
 module
 
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
 public import Mathlib.FieldTheory.RatFunc.Basic
-public import Mathlib.FieldTheory.Finiteness
-public import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.FieldTheory.Finiteness
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 public import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 
 /-!

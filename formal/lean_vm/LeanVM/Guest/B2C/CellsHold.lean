@@ -10,6 +10,7 @@ public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.CLoc
 public import LeanVM.Guest.CheckSound
 import Mathlib.Data.List.GetD
+import LeanVM.Parameters.Field
 
 /-!
 # The facts on a frame's cells

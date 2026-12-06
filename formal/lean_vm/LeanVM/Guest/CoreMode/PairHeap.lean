@@ -8,9 +8,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairSound
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Bridge.Prefix
+import LeanVM.Guest.CoreMode.PairSound
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Guest.Bridge.Prefix
+public import LeanVM.Guest.CoreMode.PairDefs
+public import LeanVM.Guest.Bridge.AlignSound
+public import LeanVM.Guest.Bridge.AlignRun
 
 /-!
 # The pairing by positions

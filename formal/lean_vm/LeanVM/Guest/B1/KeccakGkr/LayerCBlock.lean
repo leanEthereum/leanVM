@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
 public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.KeccakGkr.Lib
 
 /-!
 # Blocks, completely

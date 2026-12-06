@@ -8,6 +8,10 @@ module
 
 public import LeanVM.Guest.Bridge.StepRule
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Guest.Bridge.AlignTrack
+import LeanVM.Guest.Logic
+import LeanVM.Semantics.Lemmas
 
 /-!
 # What a step did at its offset

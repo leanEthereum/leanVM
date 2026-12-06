@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Place.HelperAt
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.B1.Opening.WalkMatch
 
@@ -25,7 +24,7 @@ trees satisfying their predicates (`OsPlaceR.lean` proves it). `Stmt.quietS`: th
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

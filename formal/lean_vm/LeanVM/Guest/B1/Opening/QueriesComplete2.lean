@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesComplete1
-public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Guest.B1.Opening.QueriesHonest
+public import LeanVM.Guest.B1.Opening.WalkMatch
+import LeanVM.Guest.B1.Common.Basic
 
 /-!
 # A deeper row's leaf hash, completeness

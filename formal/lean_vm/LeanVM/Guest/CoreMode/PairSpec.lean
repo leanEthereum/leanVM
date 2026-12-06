@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairJump
-public import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.CoreMode.PairJump
+public import LeanVM.Guest.CoreMode.PairDefs
+public import LeanVM.Guest.Bridge.AlignSpec
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.CoreMode.PairSound
 
 /-!
 # The pairing's interface

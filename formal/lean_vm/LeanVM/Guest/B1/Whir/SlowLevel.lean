@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.LrSound
-import LeanVM.Guest.B1.Common.Vc
 
 /-!
 ## B1 for `residual_query_slow`: a query's unfactored weight on a level with a zero challenge.
@@ -33,7 +32,7 @@ the product of the factors (`rqsFac`).
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -148,7 +147,7 @@ by `acc ← acc + pw·w_k`, `pw ← pw·λ` (`lrsStep`), `w_k` the query weight 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

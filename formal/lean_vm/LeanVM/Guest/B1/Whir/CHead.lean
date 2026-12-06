@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Whir.CBlk
 public import LeanVM.Guest.B1.Whir.CLow
-public import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The head, honestly

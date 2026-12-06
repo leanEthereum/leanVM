@@ -7,13 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelMid
+import LeanVM.Guest.B1.Whir.LevelMid
 public import LeanVM.Guest.B1.Whir.FfSound
-public import LeanVM.Guest.B1.Whir.LastRun
-public import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Whir.LastRun
 public import LeanVM.Guest.B1.Opening.NovelEval
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.TailRun
+public import LeanVM.Guest.B1.Whir.Level
+public import LeanVM.Guest.B1.Fs.TailRoundP
+public import LeanVM.Guest.B1.Whir.Interface
+import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Data.List.GetD
 
 /-!
 # The final level and the closing rounds, soundly

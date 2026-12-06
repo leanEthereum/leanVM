@@ -8,12 +8,16 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.AsmForms
-public import LeanVM.Guest.B1.Tables.Vt.Air
+import LeanVM.Guest.B1.Tables.Vt.Air
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
-public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
-public import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.EndToEnd.Complete.TableMath
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Tables.Vt.PullSels
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Guest.B1.Tables.Vt.Shared
 
 /-!
 # The table weights

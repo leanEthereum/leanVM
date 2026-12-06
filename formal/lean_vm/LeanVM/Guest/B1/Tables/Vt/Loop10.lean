@@ -7,16 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.ZcCert
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Vc
-public import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Sumcheck.Meaning
-public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.verify_tables_loop0
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Common.Run
+public import LeanVM.Guest.B1.Sumcheck.MeaningP
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.Vc
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The table sumcheck's rounds (`verify_tables_loop0`)

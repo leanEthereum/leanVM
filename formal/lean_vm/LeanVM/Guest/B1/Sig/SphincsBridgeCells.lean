@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsHash
 public import LeanVM.Guest.B1.Sig.SphincsSoundPath
 public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # leanSPHINCS's stages over cells

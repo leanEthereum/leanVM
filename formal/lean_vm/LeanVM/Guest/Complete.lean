@@ -8,19 +8,13 @@
 
 module
 
-public import LeanVM.Protocol.LeanVM
-public import LeanVM.Guest.Start
 public import LeanVM.Guest.Limits
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.ChildShape
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Facts.Verifier
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 public import Statement.LeanVmGuest
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Facts.Guest
+public import LeanVM.Guest.JumpTable
+public import LeanVM.Guest.Memory
 
 /-!
 # Completeness

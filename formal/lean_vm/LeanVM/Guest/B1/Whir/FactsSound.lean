@@ -8,14 +8,19 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Levels
-public import LeanVM.Guest.B1.Whir.FinishSound
-public import LeanVM.Guest.B1.Whir.Flatness
+import LeanVM.Guest.B1.Whir.FinishSound
+import LeanVM.Guest.B1.Whir.Flatness
 public import LeanVM.Guest.B1.Whir.Witness
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+import LeanVM.Guest.Data.ValNames.open_stacked__L
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.Facts
 public import LeanVM.Guest.B1.Place.LsTable
+public import LeanVM.Guest.B1.Whir.Finish
+public import LeanVM.Guest.B1.Whir.Vanish
+public import LeanVM.Guest.B1.Whir.InterfaceW
+import LeanVM.Protocol.Compile.Prog
+import Mathlib.Data.List.GetD
 
 /-!
 ## `open_stacked__L{m}` computes `whirOpen`, from its configuration's facts and its callees'  meanings.

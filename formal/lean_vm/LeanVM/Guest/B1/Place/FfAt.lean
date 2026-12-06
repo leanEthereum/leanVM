@@ -7,8 +7,12 @@
 module
 
 public import LeanVM.Guest.B1.Whir.FfComplete
-public import LeanVM.Guest.B1.Place.LoopAtE
+import LeanVM.Guest.B1.Place.LoopAtE
 import LeanVM.Guest.B1.Da.LoopsComplete
+public import LeanVM.Guest.B1.Digest.LoopAtP
+public import LeanVM.Guest.B1.Place.HelperAtP
+public import LeanVM.Guest.B1.Whir.DataSpec
+import LeanVM.Guest.B1.Da.LevelsComplete
 
 /-!
 # `final_folds`, placed exactly

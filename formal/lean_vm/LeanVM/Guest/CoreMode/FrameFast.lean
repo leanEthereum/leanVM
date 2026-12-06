@@ -13,9 +13,9 @@ public import LeanVM.Guest.CheckFast
 public import LeanVM.Guest.ListK
 public import LeanVM.Guest.CoreMode.CodeK
 public import LeanVM.Guest.CoreMode.CallsK
-public import LeanVM.Guest.CoreMode.NzrNil
 public import LeanVM.Guest.CoreMode.HeapLocFast
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.CoreMode.FaRetK
 
 /-!
 # The frame walk's, the pairing's and the core route's checks, for the kernel

@@ -6,18 +6,24 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.BlobChk
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.B1.Main.LoopsC
+import LeanVM.Guest.B1.Da.BlobChk
+import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.B1.Main.LoopsC
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
+import LeanVM.Guest.Data.ValNames.da_verify_blob
+import LeanVM.Guest.Data.ValNames.da_verify_blob_loop0
 import LeanVM.ToMathlib.Finset
-public import LeanVM.Guest.B1.Da.FactorsChk
-public import LeanVM.Guest.B1.Da.ExpandChk
-public import LeanVM.Guest.B1.Da.OffsetsChk
-public import LeanVM.Guest.B1.Da.VecFnChk
+import LeanVM.Guest.B1.Da.FactorsChk
+import LeanVM.Guest.B1.Da.ExpandChk
+import LeanVM.Guest.B1.Da.OffsetsChk
+import LeanVM.Guest.B1.Da.VecFnChk
+public import LeanVM.Guest.B1.Da.BlobDefs
+public import LeanVM.Guest.B1.Da.VectorMath
+public import LeanVM.Guest.B1.Da.Tree
+public import LeanVM.Guest.B1.Main.Frames
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify_blob`

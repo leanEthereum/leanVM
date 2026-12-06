@@ -9,6 +9,10 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.H.Claims
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
 
 /-!
 # The terminal's context

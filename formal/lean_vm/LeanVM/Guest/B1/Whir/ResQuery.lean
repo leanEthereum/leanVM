@@ -10,7 +10,10 @@ module
 
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Opening.Residual
-public import LeanVM.Guest.B1.Opening.NovelSum
+import LeanVM.Guest.B1.Opening.NovelSum
+public import LeanVM.Guest.B1.Opening.FoldAlg
+import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Data.List.GetD
 
 /-!
 # `residual_query` inline
@@ -34,7 +37,7 @@ at `hp·g^(ho + ·)`):
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

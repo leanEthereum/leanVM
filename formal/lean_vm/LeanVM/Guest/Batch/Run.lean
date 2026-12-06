@@ -9,12 +9,9 @@ module
 
 public import LeanVM.Protocol.Compile.Prover
 public import LeanVM.Guest.Batch.Cube
-public import Statement.LeanVmGuest
 public import LeanVM.Guest.Batch.Def
-public import LeanXmss.Scheme
-public import Statement.LeanSphincs
-public import LeanDa.Scheme
-public import LeanVM.Facts.Verifier
+import LeanVM.Protocol.EndToEnd.Complete.TableMath
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The batching, run

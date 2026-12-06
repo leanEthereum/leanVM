@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Compile
+import LeanVM.Ram.Steps
 
 /-!
 # The compiled program's size

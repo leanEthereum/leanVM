@@ -9,8 +9,10 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.KidsDepBP
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.B1.Terminal.KidsDepBT
 
 /-!
 # Dependent callees, returned buffers
@@ -30,7 +32,7 @@ the same returning words only (`Returns R`), the buffers its own layout.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

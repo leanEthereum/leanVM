@@ -7,8 +7,7 @@
 module
 
 public import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.Compile.Rom.Encoding
-import LeanVM.Protocol.KeccakHash
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The files' words, round trips
@@ -21,7 +20,7 @@ bytes.
 namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

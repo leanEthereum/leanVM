@@ -9,8 +9,9 @@ module
 public import LeanVM.Guest.B1.Main.MainHonestB
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.Pops
 
 /-!
 # `main`, placed, its callees' predicates of the memory

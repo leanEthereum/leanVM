@@ -7,8 +7,7 @@
 module
 
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Bridge.Prefix
+import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.CoreMode.WalkS
 import LeanVM.Guest.StmtsAppend
 

@@ -8,13 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCLast
-public import LeanVM.Guest.B1.Digest.ClaimListComplete
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Digest.ChildListCRec
+public import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Guest.Memory.Placed
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # The frames of child claims, placed

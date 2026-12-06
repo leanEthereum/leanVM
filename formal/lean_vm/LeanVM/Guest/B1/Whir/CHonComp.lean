@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonStep
-public import LeanVM.Guest.B1.Whir.CHonLvs
 public import LeanVM.Guest.B1.Whir.CTail
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+import LeanVM.Guest.Data.ValNames.open_stacked__L
+import LeanVM.Guest.B1.Whir.LevelLast
 
 /-!
 # The body, composed

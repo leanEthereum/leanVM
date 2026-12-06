@@ -10,13 +10,15 @@ module
 
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.PrincipalOpen
-public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
-public import Mathlib.Algebra.Polynomial.Taylor
-public import Mathlib.Algebra.Polynomial.Expand
-public import Mathlib.RingTheory.MvPolynomial.Tower
-import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerChart
+import Mathlib.Algebra.Polynomial.Taylor
+import Mathlib.Algebra.Polynomial.Expand
+import LeanVM.Guest.VcTactic
+import LeanVM.Protocol.Whir.Sound.Weights
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Monotonicity.Lemmas
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # One factor of the interpolant

@@ -6,8 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CRunBack
-public import LeanVM.Guest.B1.VerifySub.RunId
+import LeanVM.Guest.B1.Whir.CRunBack
+public import LeanVM.Guest.B1.Whir.CInvRound
+public import LeanVM.Guest.AcceptableChild
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The query steps along the carried run

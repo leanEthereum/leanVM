@@ -6,10 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.AtomSim
-public import LeanVM.Guest.Emit.CallSim
-public import LeanVM.Guest.Emit.SelOk
-public import LeanVM.Guest.Local.Base
+import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.Emit.CallSim
+import LeanVM.Guest.Local.Base
+public import LeanVM.Guest.Emit.RunSim
+import LeanVM.Parameters.Field
 
 /-!
 # Branches

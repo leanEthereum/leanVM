@@ -7,13 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
+import LeanVM.Guest.B1.Tables.Vt.AsmFinal
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.VtC.FData
+public import LeanVM.Guest.B1.Tables.Vt.AsmForms
+public import LeanVM.Guest.B1.Eq.MeaningP
 
 /-!
 # The table phase's evaluations and final check, complete

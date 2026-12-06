@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.CoreMode.CoreFacts
 public import LeanVM.Guest.CoreMode.FaRetK
 public import LeanVM.Guest.CoreMode.LenFlat
 

@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Compile.SpecRules.Basic
+import LeanVM.Protocol.Compile.SpecRules.Basic
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 import LeanVM.Protocol.Verifier.Phases
 import LeanVM.Guest.Value.Tower
+public import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The announced sizes

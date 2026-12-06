@@ -6,8 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Basic
-public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Fwd.Eval
 
 /-!
 # Loads on an evaluated valuation
@@ -17,7 +16,7 @@ public import LeanVM.Guest.B1.Fwd.Canon
 
 namespace LeanVM.Guest.B1.Digest
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section

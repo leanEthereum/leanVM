@@ -8,10 +8,18 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.C.ValsB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
 import LeanVM.Guest.B1.Common.KeyTrie
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+public import Clean.Utils.Field
+import LeanVM.Guest.B1.VerifySub.C.Side
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.VerifySub.Mid
+import Clean.Circuit.Basic
+import Mathlib.RingTheory.SimpleRing.Principal
+import Mathlib.Data.List.GetD
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # The body, honestly

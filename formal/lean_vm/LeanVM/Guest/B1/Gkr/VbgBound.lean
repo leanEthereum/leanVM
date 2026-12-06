@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Gkr.Holds
-public import LeanVM.Guest.Budget.Chain
 public import LeanVM.Guest.B1.Tables.FlatLiftT
 public import LeanVM.Guest.Data.NameStrings
 

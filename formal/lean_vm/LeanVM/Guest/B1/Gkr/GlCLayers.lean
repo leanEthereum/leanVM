@@ -7,17 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.B1.Gkr.GlT
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The radix-four layers' dispatch, completely

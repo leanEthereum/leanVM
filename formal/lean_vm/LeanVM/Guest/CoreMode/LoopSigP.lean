@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.LoopSig
-public import LeanVM.Guest.CoreMode.CorePtr
+import LeanVM.Guest.CoreMode.CorePtr
 public import LeanVM.Guest.CoreMode.LoopLink
 import LeanVM.Guest.StmtsAppend
 

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.DownDefs
 public import LeanVM.Guest.CoreMode.Fam.ResWalk
+public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 
 /-!
 # The facts carried to callees, from their walk

@@ -8,14 +8,20 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListComplete
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.B1.Digest.PlacedLib
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
 meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Da.AtBase
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # `claim_list_digest`, placed

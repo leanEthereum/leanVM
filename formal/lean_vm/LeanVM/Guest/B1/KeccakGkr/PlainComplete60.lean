@@ -7,10 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
+import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
+import LeanVM.Guest.Data.ValNames.keccak_plain_rounds__L6_L0
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Fwd.Eval
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+public import LeanVM.Guest.CoreData
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `keccak_plain_rounds__L6_L0`, completely

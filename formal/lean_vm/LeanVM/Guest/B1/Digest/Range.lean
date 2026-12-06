@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Lists
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Range checks; `list_split`

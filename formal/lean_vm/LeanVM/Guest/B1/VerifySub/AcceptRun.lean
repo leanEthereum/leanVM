@@ -7,13 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.RunId
+import LeanVM.Guest.B1.VerifySub.RunId
 public import LeanVM.Guest.B1.Common.Bytes
 public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.B1.Whir.Split
 public import LeanVM.Guest.B1.Tables.RunF
 public import LeanVM.Guest.B1.VerifySub.Split

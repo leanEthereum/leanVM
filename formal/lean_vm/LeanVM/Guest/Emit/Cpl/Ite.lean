@@ -6,7 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Leaf
+import LeanVM.Guest.Emit.Cpl.Leaf
+public import LeanVM.Guest.Emit.Cpl.Step
+import LeanVM.Guest.Emit.Cpl.Call
+import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Parameters.Field
 
 /-!
 # Branches

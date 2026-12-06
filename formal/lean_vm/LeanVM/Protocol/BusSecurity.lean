@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Bus
-public import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 
 /-!
 # Knowledge soundness of the bus phase

@@ -11,8 +11,9 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.SShared
 public import LeanVM.Guest.B1.Tables.VtC.SSortAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.VtC.SBase
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.VtC.SBase
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Statements `s17.u0.s0#0 ..< block_index_mle`

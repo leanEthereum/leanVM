@@ -7,12 +7,18 @@
 module
 
 public import LeanVM.Guest.B1.Place.Lp
-public import LeanVM.Guest.B1.Bits.QueryWindowsAtAll
-public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Whir.Commit
+import LeanVM.Guest.Memory.PopsNil
+import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Place.SqAtE
+public import LeanVM.Guest.B1.Whir.HelperTables
+import LeanVM.Guest.B1.Whir.CSqLoop
+import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # `level_positions`, placed

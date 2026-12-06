@@ -12,10 +12,10 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Complete.TableMath
 public import LeanVM.Protocol.EndToEnd.Complete.Facts
 import LeanVM.Protocol.EndToEnd.Complete.Flushes
-import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The table phase

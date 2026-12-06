@@ -7,13 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainLocChk
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Digest.CoverComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Guest.B1.Main.MainCChk
+public import LeanVM.Guest.B1.Sig.InterfaceP
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s honest valuation

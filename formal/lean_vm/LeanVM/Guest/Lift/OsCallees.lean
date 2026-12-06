@@ -8,13 +8,19 @@
 module
 
 public import LeanVM.Guest.Lift.RegD
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Eq.FoldFinal
-public import LeanVM.Guest.B1.Whir.IsZero
+import LeanVM.Guest.B1.Fs.MessageComplete
+import LeanVM.Guest.B1.Fs.SqueezePoint
+import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.IsZero
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.B1.Fs.TailRoundP
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Guest.B1.Fs.Message
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Common.Find
 
 /-!
 # `open_stacked`'s callees, placed on their regions

@@ -8,16 +8,22 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestHints
-public import LeanVM.Guest.Memory.HonestMain
+import LeanVM.Guest.Memory.GuestHints
+import LeanVM.Guest.Memory.HonestMain
 public import LeanVM.Guest.B1.Main.MainAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«main_loop0»
-import LeanVM.Guest.Data.ValNames.«main_loop1»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.main_loop0
+import LeanVM.Guest.Data.ValNames.main_loop1
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.HintsLocal
+public import LeanVM.Guest.Memory.GuestHints.Check
+import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `main`'s heap hints

@@ -1,14 +1,11 @@
 module
 
-public import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Prover.Assemble
-public import LeanVM.Protocol.ExperimentBridge
+import LeanVM.Prover.Assemble
 public import LeanVM.Guest.Child.Honest
-public import LeanVM.Guest.WithHash
-public import LeanVM.Guest.ExperimentBridge
-public import LeanVM.Guest.AcceptableChild
-import LeanVM.Guest.Start
+public import LeanVM.Prover.Witness
+import LeanVM.Prover.Refine
+import VCVio.EvalDist.Monad.Basic
 
 /-!
 # The executable prover at the end statements

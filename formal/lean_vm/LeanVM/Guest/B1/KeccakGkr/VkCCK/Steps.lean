@@ -6,14 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.KeccakGkr.VkCA
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
-public import LeanVM.Guest.B1.KeccakGkr.EqTreeC
 public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
+public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
+public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 
 /-!
 # The steps' cores

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.FoldDefs
 public import LeanVM.Guest.B1.Opening.Nodes
+public import LeanVM.Guest.CoreMode.Core
 
 /-!
 # The opening functions' sets

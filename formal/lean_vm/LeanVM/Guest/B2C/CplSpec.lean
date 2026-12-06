@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.B2C.Count
+public import LeanVM.Guest.CheckSound
+public import LeanVM.Guest.Memory.Placed
 
 /-!
 # What the completeness check reads and gives

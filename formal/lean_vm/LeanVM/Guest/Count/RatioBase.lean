@@ -8,13 +8,15 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.WeightRatio
+import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.Memory.WeightRatio
 public import LeanVM.Guest.B2C.ArmBound
-public import LeanVM.Guest.Memory.GuestIdx
+import LeanVM.Guest.Memory.GuestIdx
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Guest.CoreIds
 
 /-!
 # Counts within a ratio of the words, by index

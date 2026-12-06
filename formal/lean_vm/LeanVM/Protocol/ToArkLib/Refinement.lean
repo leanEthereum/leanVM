@@ -8,7 +8,7 @@
 module
 
 public import Mathlib.Data.Set.Defs
-public import Mathlib.Data.Option.Basic
+import Mathlib.Data.Option.Basic
 
 /-!
 # Refinements

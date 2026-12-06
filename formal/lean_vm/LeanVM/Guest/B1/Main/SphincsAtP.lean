@@ -6,14 +6,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsExact
-public import LeanVM.Guest.Exact.FreeSpWots
+import LeanVM.Guest.B1.Sig.SphincsExact
+import LeanVM.Guest.Exact.FreeSpWots
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.RawAtSP
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
+import LeanVM.Guest.Lift.SpWotsLeaf
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Sig.SphincsData
+import LeanVM.Guest.B1.Sig.Interface
+import LeanVM.Guest.B1.Main.CompleteP
 
 /-!
 # `verify_sig_lean_sphincs`, placed with its pops

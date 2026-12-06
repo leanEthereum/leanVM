@@ -1,6 +1,9 @@
 module
 
 public import LeanVM.Guest.Mode.InvDefs
+public import LeanVM.Guest.Mode.SoundJoin
+public import LeanVM.Guest.Mode.SoundHint
+public import LeanVM.Prover.ExecuteComplete
 
 /-!
 # A function's frame interface

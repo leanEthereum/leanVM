@@ -7,8 +7,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecW
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B2C.FrameAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 namespace LeanVM.Guest.EndExec
 

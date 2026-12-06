@@ -7,13 +7,16 @@
 module
 
 public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Main.CompleteP
 public import LeanVM.Guest.B1.Sig.SphincsSigPops
-public import LeanVM.Guest.B1.Main.CompleteE
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop3»
+import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.RelAtInE
+import LeanVM.Guest.B1.Digest.CoverComplete
+import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Main.CompleteP
 
 /-!
 # `main_loop3`, placed with its pops

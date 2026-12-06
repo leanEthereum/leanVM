@@ -7,14 +7,16 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonInv
-public import LeanVM.Guest.B1.Whir.CHonFields0
-public import LeanVM.Guest.B1.Whir.CHonStaticAll
-public import LeanVM.Guest.B1.Whir.CHonMemFin
+import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.Whir.CHonStaticAll
+import LeanVM.Guest.B1.Whir.CHonMemFin
 public import LeanVM.Guest.B1.Whir.CCaps
 public import LeanVM.Guest.B1.Whir.CCapsHints
-public import LeanVM.Guest.B1.Whir.CHonBodyRun0
+import LeanVM.Guest.B1.Whir.CHonBodyRun0
 public import LeanVM.Guest.B1.Whir.CHonBodyRun
 public import LeanVM.Facts.MerkleLeaf
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonLvP
 
 /-!
 ## The honest data's point buffers, squeeze capacities, rounds, final lane and positions: OsHonest's  simpler fields.

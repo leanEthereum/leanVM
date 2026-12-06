@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.Lp
 public import LeanVM.Guest.B1.Main.RelAtInE
+public import LeanVM.Guest.B1.Place.HelperAt
 
 /-!
 # `level_positions`' exact statement

@@ -8,9 +8,12 @@
 module
 
 public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
-public import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
+import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.EndExecCoreMono
+import LeanVM.Guest.CoreMode.Gen.MonoWalkOk
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
+import LeanVM.Guest.EndExecCoreLink
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last
 

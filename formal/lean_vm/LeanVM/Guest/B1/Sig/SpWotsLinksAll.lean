@@ -7,12 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpWotsLinks0
-public import LeanVM.Guest.B1.Sig.SpWotsLinks1
-public import LeanVM.Guest.B1.Sig.SpWotsLinks2
-public import LeanVM.Guest.B1.Sig.SpWotsLinks3
-public import LeanVM.Guest.B1.Sig.SpWotsLinks4
-public import LeanVM.Guest.B1.Sig.SpWotsLinks5
+import LeanVM.Guest.B1.Sig.SpWotsLinks0
+import LeanVM.Guest.B1.Sig.SpWotsLinks1
+import LeanVM.Guest.B1.Sig.SpWotsLinks2
+import LeanVM.Guest.B1.Sig.SpWotsLinks3
+import LeanVM.Guest.B1.Sig.SpWotsLinks4
+import LeanVM.Guest.B1.Sig.SpWotsLinks5
+public import LeanVM.Guest.B1.Sig.SpWotsLinks
 
 /-!
 # `sp_wots`, linked

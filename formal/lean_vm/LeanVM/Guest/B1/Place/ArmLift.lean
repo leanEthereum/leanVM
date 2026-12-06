@@ -12,6 +12,11 @@ public import LeanVM.Guest.B1.Place.OsPlaceR
 public import LeanVM.Guest.B1.Bits.Log2Placed
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Place.OsSpec
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.B1.Whir.Flatness
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # An arm, placed

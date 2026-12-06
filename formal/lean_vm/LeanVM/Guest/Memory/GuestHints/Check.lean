@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Memory.HintsCheck
-public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
 meta import LeanVM.Guest.KernelCopy

@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Value.Keccak
+public import LeanVM.Guest.Value.KeccakSponge
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
 
 /-!
 # The Keccak message, sound

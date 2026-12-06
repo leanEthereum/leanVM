@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Flatness
+public import LeanVM.Guest.B1.Whir.Flat
+import LeanVM.Guest.B1.Whir.RoundSound
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The blocks' calls

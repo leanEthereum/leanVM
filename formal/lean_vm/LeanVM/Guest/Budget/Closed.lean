@@ -7,8 +7,12 @@
 
 module
 
-public import LeanVM.Guest.Budget.MainExact
-public import LeanVM.Guest.Budget.Fits
+import LeanVM.Guest.Budget.MainExact
+import LeanVM.Guest.Budget.Fits
+public import LeanVM.Guest.Budget.ClosedN
+import LeanVM.Guest.B1.Main.VerifySubGoals
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.Start
 
 namespace LeanVM.Guest.Budget
 

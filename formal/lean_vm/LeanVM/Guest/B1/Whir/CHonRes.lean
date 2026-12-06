@@ -6,8 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonFinRun
-public import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.Whir.CHonFinRun
+public import LeanVM.Guest.B1.Whir.CHonFin
+public import LeanVM.Guest.B1.Whir.CHonInv
+import LeanVM.Guest.B1.Whir.CHonMemFin
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonStaticAll
 
 /-!
 # The residual chains, honestly

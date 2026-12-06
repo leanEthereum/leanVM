@@ -9,7 +9,9 @@ module
 public import LeanVM.Guest.B1.Tables.Kids.Walk
 public import LeanVM.Guest.B1.Selectors.BlockSelectorTab
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector_tab__L»
+import LeanVM.Guest.Data.ValNames.block_selector_tab__L
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `block_selector_tab`, loading from a region

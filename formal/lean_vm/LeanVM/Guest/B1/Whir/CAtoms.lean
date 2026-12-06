@@ -9,7 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Whir.CBlk
 public import LeanVM.Guest.B1.Whir.RoundComplete
-public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.B1.Common.Run
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # Small blocks at fixed values

@@ -7,9 +7,16 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedP
+import LeanVM.Guest.Budget.ClosedP
 public import LeanVM.Guest.B1.Whir.CRecHosPE
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.VerifySubGoals
+public import LeanVM.Guest.Budget.ClosedDefs
+import LeanVM.Guest.B2C.RunsConsec
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.ChildShape
+import LeanVM.Guest.Start
 
 /-!
 # `verify_sub` at the deployed instance, every node exact

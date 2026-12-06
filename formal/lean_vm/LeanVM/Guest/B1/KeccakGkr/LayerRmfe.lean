@@ -7,10 +7,12 @@
 
 module
 
-public import LeanVM.Protocol.Keccak.LayerSum
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.B1.KeccakGkr.Lib
+public import LeanVM.Protocol.Keccak.Rmfe
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The instance weights

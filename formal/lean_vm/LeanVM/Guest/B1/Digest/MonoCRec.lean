@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Digest.MonoCChk
 public import LeanVM.Guest.B1.Digest.ChildListCRec
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.PairComplete
 
 /-!
 # The gap walk, completely

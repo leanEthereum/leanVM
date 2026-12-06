@@ -1,20 +1,12 @@
 module
 
-import LeanVM.Protocol.Whir.SubspaceAt
 import LeanVM.Prover.Ntt
 public import Statement.Prover.Whir
 public import LeanVM.Protocol.Whir.NovelBasis
-public import ArkLib.OracleReduction.OracleInterface
-public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
 import LeanVM.ToMathlib.Array
-import LeanVM.Prover.WhirTables
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 import LeanVM.ToMathlib.Finset
+import LeanVM.Prover.Mle
+import CompPoly.Univariate.Raw.Core
 
 /-!
 # An honest fold round

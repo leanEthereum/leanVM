@@ -13,6 +13,7 @@ public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
 public import LeanVM.Protocol.EndToEnd.Front.BusTable
 import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The table phase's identities at leanISA

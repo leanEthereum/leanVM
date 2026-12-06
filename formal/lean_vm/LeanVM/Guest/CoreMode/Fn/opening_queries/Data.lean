@@ -8,24 +8,23 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreMode.Fam.FoldDefs
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 public import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_queries__L_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L0_L4_L16_L6_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L0_L4_L16_L12_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L0_L4_L16_L18_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L0_L4_L16_L24_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L1_L6_L32_L12_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L1_L6_L32_L18_loop0»
-import LeanVM.Guest.Data.ValNames.«opening_queries__L1_L6_L32_L24_loop0»
+import LeanVM.Guest.Data.ValNames.opening_queries__L_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L16_L6_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L16_L12_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L16_L18_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L0_L4_L16_L24_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L12_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L18_loop0
+import LeanVM.Guest.Data.ValNames.opening_queries__L1_L6_L32_L24_loop0
+public import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 

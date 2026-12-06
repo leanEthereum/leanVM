@@ -8,16 +8,21 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCH
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
-public import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.CopyLoop
 public import LeanVM.Guest.B1.KeccakGkr.RecIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop1»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop2»
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop0
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop1
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop2
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.FlatG
+import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.KeccakGkr.VkIn
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # The callees
@@ -45,7 +50,7 @@ runs loading from `R` (`copyLoop_relIn`): per iteration the valuation is written
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -154,7 +159,7 @@ end LeanVM.Guest.B1.VerifySub
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 open LeanVM.Guest.B1.Main (MemL RegionL)

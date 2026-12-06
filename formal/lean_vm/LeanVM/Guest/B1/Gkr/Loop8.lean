@@ -7,13 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Fs
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr_loop0
+public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Vc
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The final point's copy (`verify_bus_gkr_loop0`)

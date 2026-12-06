@@ -13,6 +13,8 @@ import LeanVM.Protocol.EndToEnd.Front.EqKernel
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 public import LeanVM.Protocol.ToArkLib.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The bytecode share

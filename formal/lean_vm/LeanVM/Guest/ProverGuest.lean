@@ -12,8 +12,6 @@ public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Protocol.Verifier.Load
 import LeanVM.Facts.Lanes
-import LeanVM.Protocol.WithHashBridge
-import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The statement's witness generation is the proofs' hint generator

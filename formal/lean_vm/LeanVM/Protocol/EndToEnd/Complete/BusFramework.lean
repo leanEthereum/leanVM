@@ -8,13 +8,13 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Complete.BusSide
 import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.LeanIsa.Bus
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.EndToEnd.Complete.BusStack
 
 /-!
 # The framework blocks

@@ -7,12 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinPt
-public import LeanVM.Guest.B1.Whir.CFinB
-public import LeanVM.Guest.B1.Whir.CFinRs
-public import LeanVM.Guest.B1.Whir.CFinO
 public import LeanVM.Guest.B1.Whir.FinishSound
-public import LeanVM.Guest.B1.Whir.RateCfg
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish, honestly

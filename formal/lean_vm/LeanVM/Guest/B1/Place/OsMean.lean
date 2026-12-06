@@ -9,8 +9,7 @@ module
 
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Whir.Fast.Derivative
 public import LeanVM.Protocol.Whir.Fast.LocatorWht
 import Mathlib.LinearAlgebra.Lagrange
 import LeanVM.ToMathlib.Array
+public import LeanVM.Protocol.Whir.Fast.Subsets
 
 /-!
 # Erasure decoding

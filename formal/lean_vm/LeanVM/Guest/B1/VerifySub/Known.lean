@@ -7,14 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Mid
-public import LeanVM.Guest.B1.Common.MemSize
-public import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.VerifySub.Mid
+import LeanVM.Guest.B1.Common.MemSize
+import LeanVM.Guest.B1.VerifySub.Body
 public import LeanVM.Guest.B1.Placement.Interface
-public import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.VsAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+public import LeanVM.Guest.B1.VerifySub.Template
+import LeanVM.Guest.B1.Bits.Log2
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The columns' logs, from the placement and the stack's log

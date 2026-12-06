@@ -4,6 +4,8 @@ public import LeanVM.Protocol.Rpm.Game
 import Common.Keccak
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.Paths
+public import Mathlib.CategoryTheory.Category.Basic
+import Clean.Air.Verifier
 
 /-!
 # The transcript's answers are the simulator's cache

@@ -9,8 +9,9 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.CoreMode.Fam.Down
-public import LeanVM.Guest.Memory.HonestX
+import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B2C.Cells
 
 /-!
 # Carried down from the root

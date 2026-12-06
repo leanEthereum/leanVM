@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Pops, generically

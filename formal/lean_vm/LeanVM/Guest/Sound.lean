@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Emit.All
 import LeanVM.Guest.Emit.SoundGlue
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Checked.Static
+public import LeanVM.Guest.SoundBase
 
 /-!
 # B2 soundness

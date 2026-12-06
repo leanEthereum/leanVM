@@ -8,7 +8,11 @@ module
 
 public import LeanVM.Guest.B1.Main.MainCore
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Guest.B1.Main.MainLocChk
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `main`'s honest valuation holds

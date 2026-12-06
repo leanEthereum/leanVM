@@ -16,7 +16,6 @@ public import LeanVM.Guest.Count.Fn.verify_tables
 public import LeanVM.Guest.Count.Fn.verify_bus_gkr
 public import LeanVM.Guest.Count.Fn.check_opening_terminal
 public import LeanVM.Guest.B1.Terminal.TermWordsFs
-public import LeanVM.Guest.B1.Selectors.SharedWeight
 public import LeanVM.Guest.Count.RatioV
 public import LeanVM.Guest.Data.NameStrings
 

@@ -9,10 +9,14 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.C.Body
 public import LeanVM.Guest.B1.VerifySub.H.Lin
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Guest.B1.VerifySub.H.Sig
+import LeanVM.Guest.B1.VerifySub.H.KFacts
+import LeanVM.Guest.B1.VerifySub.H.KidsB
+import LeanVM.Guest.B1.VerifySub.H.Sig
 public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The honest valuation's data

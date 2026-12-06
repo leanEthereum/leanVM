@@ -7,11 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListAt0
-public import LeanVM.Guest.B1.Main.NodeHonestAt
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
+import LeanVM.Guest.Data.ValNames.child_claim_list_any
+public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.B1.Digest.ChildListDefs
+import LeanVM.Guest.Budget.Bounded
+import LeanVM.Guest.B1.Da.AtBase
 
 /-!
 # The walk by hinted indices, its shape
@@ -24,7 +26,7 @@ namespace LeanVM.Guest.B1.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtDT CompleteAtDTB KidsDTB kidsFromInT_of_kidsDTB
   kidsBoundL Returns Kid DisjL Within disj_append regionsOk_of within_append LowDef)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL memL_append)

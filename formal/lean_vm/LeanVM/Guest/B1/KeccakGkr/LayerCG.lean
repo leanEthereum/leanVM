@@ -7,13 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCG1
+import LeanVM.Guest.B1.KeccakGkr.LayerCG1
 public import LeanVM.Guest.B1.KeccakGkr.LayerCF
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
 public import LeanVM.Guest.B1.KeccakGkr.PackComplete
+public import LeanVM.Guest.B1.KeccakGkr.LayerCSpec
+import LeanVM.Guest.B1.KeccakGkr.LayerCC
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
+import LeanVM.Guest.B1.KeccakGkr.LayerSecB
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The pack rounds, honestly

@@ -8,7 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ChildListCChk
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.ChildList
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
 
 /-!
 # A claim record, completely

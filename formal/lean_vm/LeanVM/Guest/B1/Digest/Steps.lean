@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Digest.Lists
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Steps: memory, loops, chains between states

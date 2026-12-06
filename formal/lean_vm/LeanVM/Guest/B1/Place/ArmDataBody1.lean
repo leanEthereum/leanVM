@@ -7,9 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmDataDefs
-public import LeanVM.Guest.B1.Whir.Data4
-public import LeanVM.Guest.B1.Whir.Data5
-public import LeanVM.Guest.B1.Whir.Data6
+import LeanVM.Guest.B1.Whir.Data4
+import LeanVM.Guest.B1.Whir.Data5
+import LeanVM.Guest.B1.Whir.Data6
 
 namespace LeanVM.Guest.B1.Arm
 

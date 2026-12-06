@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkAsmSponge
 public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
 public import LeanVM.Ram.Extractor.CompiledUpTo
+public import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 
 /-!
 # Compiled prices within the models: the replay up to the stuck point

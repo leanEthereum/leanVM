@@ -9,12 +9,17 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSegPath
-public import LeanVM.Guest.B1.Sig.XmssSegStepC
-public import LeanVM.Guest.B1.Sig.XmssBound
-public import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Sig.XmssSegStepC
+import LeanVM.Guest.B1.Sig.XmssBound
+import LeanVM.Guest.B1.Sig.CwComplete
 public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.WotsComplete
+import LeanVM.Guest.B1.Sig.XmssStep
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.MerkleComplete
+import LeanVM.Guest.B1.Sig.CodewordComplete
 
 /-!
 # A window of the path, complete

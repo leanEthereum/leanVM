@@ -3,11 +3,13 @@ module
 public import LeanVM.Guest.DecodeR.Read
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.da_verify
+import LeanVM.Guest.Data.ValNames.aggregate_claims
+import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Sites.Cells
-public import LeanVM.Guest.DecoderTables.LanesCheck
+import LeanVM.Guest.DecoderTables.LanesCheck
+public import LeanVM.Guest.DecoderTables.Lanes
+import LeanVM.Guest.SoundFacts
 
 /-!
 # The sites' cells, as the readers read them

@@ -8,12 +8,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Value.Bits
 
 /-!
 # The selectors: the interface
@@ -58,7 +59,7 @@ Statements (`…_Spec`, proved as `…_holds`):
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

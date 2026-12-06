@@ -6,9 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsCongr
-public import LeanVM.Guest.B1.Sig.MerkleComplete
-public import LeanVM.Guest.B1.Sig.XmssAddr
+public import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # A 64-byte `keccak`, in single-assignment form

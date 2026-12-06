@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Protocol.EndToEnd.Complete.Table
-public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # Runs of the table loop

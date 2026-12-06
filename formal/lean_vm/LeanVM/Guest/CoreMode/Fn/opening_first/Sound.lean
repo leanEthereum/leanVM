@@ -8,11 +8,20 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.opening_first.Data
 public import LeanVM.Guest.CoreMode.Fn.opening_first.Fam
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.Sound
-public import LeanVM.Guest.CoreMode.Fn.opening_first.SemAt
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Sound
+import LeanVM.Guest.CoreMode.Fn.opening_first.SemAt
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fn.opening_queries.OqM
+import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Opening.QueriesFns
+import Clean.Circuit.Basic
 
 namespace LeanVM.Guest.CoreMode.Own.opening_first
 

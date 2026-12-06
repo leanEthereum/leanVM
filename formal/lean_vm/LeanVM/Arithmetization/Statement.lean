@@ -19,6 +19,7 @@ public import LeanVM.Arithmetization.Tables.Deref
 public import LeanVM.Arithmetization.Tables.Jump
 public import LeanVM.Arithmetization.Tables.Keccak
 public import Clean.Air.FlatEnsemble
+public import LeanVM.Parameters.Isa
 
 @[expose] public section
 

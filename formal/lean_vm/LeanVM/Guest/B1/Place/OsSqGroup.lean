@@ -8,8 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.B1.Place.SqAtE
-public import LeanVM.Guest.B1.Place.OsKidsB
+import LeanVM.Guest.B1.Place.SqAtE
+import LeanVM.Guest.B1.Place.OsKids
+import LeanVM.Guest.Value.Bits
 
 /-!
 # Callees in sequence, per level a placed group

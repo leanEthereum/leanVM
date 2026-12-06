@@ -8,9 +8,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairHeap
-public import LeanVM.Guest.Bridge.AlignJump
-public import LeanVM.Guest.Bridge.StepRule
+import LeanVM.Guest.Bridge.StepRule
+public import LeanVM.Guest.CoreMode.PairDefs
 
 /-!
 # The pairing's jumps

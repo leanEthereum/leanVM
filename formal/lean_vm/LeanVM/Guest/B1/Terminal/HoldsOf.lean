@@ -9,15 +9,24 @@ module
 public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Selectors.Interface
-public import LeanVM.Guest.B1.Terminal.Claims
-public import LeanVM.Guest.B1.Terminal.PiChain
+import LeanVM.Guest.B1.Terminal.Claims
+import LeanVM.Guest.B1.Terminal.PiChain
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.B1.Terminal.Interface
 public import LeanVM.Guest.B1.Ring.Interface
 public import LeanVM.Guest.B1.Eq.Meaning
+public import LeanVM.Guest.B1.Terminal.Layout
+public import LeanVM.Guest.B1.Terminal.EqMath
+public import LeanVM.Guest.B1.Terminal.Blocks
+import LeanVM.Guest.B1.Terminal.Weights
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Facts.Layout
+import Mathlib.Data.List.GetD
 
 /-!
 ## `check_opening_terminal`'s body is the template `termT`, by kernel evaluation.

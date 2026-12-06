@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesLeaf
 public import LeanVM.Guest.B1.Sig.PopsKit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.Interface
+import Mathlib.Data.List.GetD
 
 /-!
 # Pops of the rows' blocks

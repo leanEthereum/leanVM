@@ -7,8 +7,21 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreFacts
-public import LeanVM.Guest.CoreMode.PairJumpC
-public import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.PairJumpC
+import LeanVM.Guest.CoreMode.PairCallIf
+public import LeanVM.Guest.CoreMode.HintW
+public import LeanVM.Guest.CoreMode.Spec
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.CoreMode.PairJump
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Parameters.Field
 
 /-!
 # Jumps and calls

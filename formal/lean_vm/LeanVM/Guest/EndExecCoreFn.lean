@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.EndExecW
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.CoreRes
 

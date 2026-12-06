@@ -9,11 +9,13 @@
 module
 
 public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.TrackHonest
-public import LeanVM.Prover.ExecuteComplete
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.EndExecEntry
+import LeanVM.Guest.Bridge.TrackHonest
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.EndExecEntry
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Expression
 
 /-!
 # The tree track along the reference run

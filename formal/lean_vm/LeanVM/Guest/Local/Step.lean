@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Exec
+import LeanVM.Parameters.Field
 
 /-!
 # Stepping at a code offset

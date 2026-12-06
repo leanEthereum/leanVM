@@ -6,7 +6,9 @@
 
 module
 
-public import Statement.Verifier.Lib
+public import Statement.LeanVmVerifier
+public import Mathlib.Tactic.ToAdditive
+public import Mathlib.Tactic.ToDual
 
 /-!
 # The ladders' rates and queries

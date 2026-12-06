@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Guest.B2C.KRetemp
-public import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.GuestFresh
+public import LeanVM.Guest.Memory.GuestMem.Data
+import LeanVM.Guest.Memory.GuestMem
 
 /-!
 # The table selectors are not temporaries

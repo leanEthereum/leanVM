@@ -1,15 +1,16 @@
 module
 
-public import LeanVM.Guest.Fast.SpWots
+import LeanVM.Guest.Fast.SpWots
 public import LeanVM.Guest.Fast.Common
 public import LeanVM.Guest.Fast.FunctionNames
-public import LeanVM.Guest.B1.Sig.Interface
 public import LeanVM.Guest.B1.Sig.SphincsSig
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Ram.Lang.Rewrite
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Fast.Wots
+public import LeanVM.Guest.Fast.SpWotsTables
 
 /-!
 # leanSPHINCS's signature reader, computable

@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.XmssStep
+public import LeanVM.Guest.B1.Sig.SeqComplete
+public import LeanVM.Guest.B1.Sig.XmssT
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # `verify_lean_xmss`'s step addresses and digits

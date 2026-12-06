@@ -9,8 +9,6 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.TablePhase
-public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
-public import LeanVM.Protocol.EndToEnd.Front.CommitDoom
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 
 /-!

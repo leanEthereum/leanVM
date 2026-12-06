@@ -8,17 +8,23 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimList
+import LeanVM.Guest.B1.Digest.ClaimList
 public import LeanVM.Guest.B1.Digest.ChildListDefs
-public import LeanVM.Guest.B1.Digest.ChildListLasts
+import LeanVM.Guest.B1.Digest.ChildListLasts
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_any
+import LeanVM.Guest.Data.ValNames.child_claim_list_last__L
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.ToMathlib.List
 meta import LeanVM.KernelRfl
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.ClaimListDefs
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `child_claim_list_any`

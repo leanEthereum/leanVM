@@ -10,13 +10,16 @@ module
 public import LeanVM.Guest.B1.Gkr.GlCLayerK
 public import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Gkr.GlCLoop
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
+import LeanVM.Guest.B1.Gkr.GlCLoop
 public import LeanVM.Guest.B1.Gkr.GlCHead
-public import LeanVM.Guest.B1.Gkr.GlCRound
+import LeanVM.Guest.B1.Gkr.GlCRound
 public import LeanVM.Guest.B1.Gkr.Rounds
 import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.B1.Gkr.GlCTail
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A radix-four layer, completely

@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.CoreMode.Fam.TabDefs
 public import LeanVM.Guest.CoreMode.Fam.CarryDefs
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public import LeanVM.Guest.CoreMode.Fam.LinkDefs
 
 /-!
 # The facts carried to callees, in one walk

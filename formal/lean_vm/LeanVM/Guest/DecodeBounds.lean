@@ -1,20 +1,26 @@
 module
 
-public import LeanVM.Guest.Fast.Decode
-public import LeanVM.Guest.Fast.Main
-public import LeanVM.Guest.DecodeR.CoverFacts
-public import LeanVM.Guest.DecodeR.Counts
-public import LeanVM.Guest.DecodeR.ChildBytes
-public import LeanVM.Guest.DecodeR.Whir
-public import LeanVM.Guest.Child.Reads
-public import LeanVM.Ram.Lang.Flat.Encode
-public import LeanVM.Ram.InputBound
+import LeanVM.Guest.Fast.Decode
+import LeanVM.Guest.Fast.Main
+import LeanVM.Guest.DecodeR.CoverFacts
+import LeanVM.Guest.DecodeR.Counts
+import LeanVM.Guest.DecodeR.ChildBytes
+import LeanVM.Guest.DecodeR.Whir
+import LeanVM.Ram.Lang.Flat.Encode
+import LeanVM.Ram.InputBound
 import LeanVM.Facts.Encode
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«da_verify»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.DecodeR.BytesLength
+public import LeanVM.Guest.Fast.Whir
+public import LeanVM.Guest.EndFinal
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.B1.Main.Decode
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Bytecode
 
 /-!
 # What the compiled decoder's end theorem takes from `decode`

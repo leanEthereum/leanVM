@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Guest.Memory.Size
 
 /-!
 # Weights within a ratio of the words

@@ -7,9 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZSetup
+import LeanVM.Guest.B1.Tables.VtC.ZSetup
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.Tables.VtC.ZBase
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+import LeanVM.Guest.B1.Tables.Vt.Pi
+import LeanVM.Guest.Value.Tower
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The public input's binding, completely

@@ -7,18 +7,26 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.ExpAt
-public import LeanVM.Guest.B1.Da.VecAt
-public import LeanVM.Guest.B1.Da.OffAt
+import LeanVM.Guest.B1.Da.ExpAt
+import LeanVM.Guest.B1.Da.VecAt
+import LeanVM.Guest.B1.Da.OffAt
 public import LeanVM.Guest.B1.Da.DvHonest
 public import LeanVM.Guest.B1.Da.VectorMath
-public import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.VerifyChk
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_weights»
+import LeanVM.Guest.Data.ValNames.da_weights
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.FlatGB
-public import LeanVM.Guest.B1.Da.FlatOut
+import LeanVM.Guest.B1.Da.FlatOut
+public import LeanVM.Guest.B1.Da.VecCChk
+public import LeanVM.Guest.B1.Da.HonestDefs
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Da.VerifyDefs
+public import LeanVM.Guest.B1.Da.Expand
+import LeanVM.Guest.B1.Da.FacAt
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The weights, completely

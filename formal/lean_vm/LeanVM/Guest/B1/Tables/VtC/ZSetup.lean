@@ -8,10 +8,16 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.ZBase
-public import LeanVM.Guest.B1.Eq.EqPrefixRev
+import LeanVM.Guest.B1.Eq.EqPrefixRev
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Gkr.Layer
+import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The table sumcheck's setup, completely

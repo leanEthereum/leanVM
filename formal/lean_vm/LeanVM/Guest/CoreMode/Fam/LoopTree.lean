@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Memory.LoopPath
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 public import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Parameters.Field
 
 /-!
 # Loop entries on a path

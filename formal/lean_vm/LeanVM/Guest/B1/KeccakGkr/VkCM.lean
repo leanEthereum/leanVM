@@ -8,7 +8,12 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCL
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Guest.B1.KeccakGkr.VkCDK
+import LeanVM.Guest.B1.KeccakGkr.VkCA
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The head and the first record, on the layout

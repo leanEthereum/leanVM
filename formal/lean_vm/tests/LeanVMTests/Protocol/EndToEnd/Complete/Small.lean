@@ -4,6 +4,9 @@ import LeanVM.Protocol.WithHash
 import Common.Linear
 import LeanVM.Protocol.EndToEnd.Complete.Rpm
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # Tests: completeness

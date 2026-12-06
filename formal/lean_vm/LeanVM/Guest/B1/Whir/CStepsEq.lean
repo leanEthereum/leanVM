@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonRun
-public import LeanVM.Guest.Child.Range
+import LeanVM.Guest.Child.Range
+public import LeanVM.Guest.B1.Whir.CHonLv
+public import LeanVM.Guest.B1.Whir.CStepsAgree
+public import LeanVM.Guest.B1.VerifySub.AcceptRun
+import LeanVM.Guest.B1.Whir.LevelRun
 
 /-!
 # The honest run's query steps

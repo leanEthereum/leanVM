@@ -7,16 +7,18 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«opening_message__L»
+import LeanVM.Guest.Data.ValNames.opening_message__L
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Fs.SqueezePoint
-import LeanVM.Guest.Data.ValNames.«opening_message__L12_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L1_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L20_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L36_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L6_L1»
-import LeanVM.Guest.Data.ValNames.«opening_message__L8_L1»
+import LeanVM.Guest.Data.ValNames.opening_message__L12_L1
+import LeanVM.Guest.Data.ValNames.opening_message__L1_L1
+import LeanVM.Guest.Data.ValNames.opening_message__L20_L1
+import LeanVM.Guest.Data.ValNames.opening_message__L36_L1
+import LeanVM.Guest.Data.ValNames.opening_message__L6_L1
+import LeanVM.Guest.Data.ValNames.opening_message__L8_L1
 meta import LeanVM.KernelRfl
+import LeanVM.Guest.B1.Common.Find
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `opening_message`: groups and soundness

@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Terminal.KidsDepBP
 public import LeanVM.Guest.B1.Placement.CertifyAt
 public import LeanVM.Guest.B1.Bits.BusGrind
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.Weighs
 
 /-!
 # `verify_sub`'s bounds

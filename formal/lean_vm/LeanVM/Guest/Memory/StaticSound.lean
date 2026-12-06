@@ -10,9 +10,12 @@ module
 
 public import LeanVM.Guest.Memory.Static
 public import LeanVM.Guest.Memory.Fresh
-public import LeanVM.Guest.Memory.Restrict
-public import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Memory.Restrict
+import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Soundness of the static checker

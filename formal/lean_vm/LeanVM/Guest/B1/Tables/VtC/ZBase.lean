@@ -7,14 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Tables.Vt.ZcRun
-public import LeanVM.Guest.B1.Tables.Vt.Pi
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.B1.Tables.Vt.Loop10
+public import LeanVM.Guest.B1.Tables.Vt.Base
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.Vc
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_tables_loop0`, completely
@@ -108,7 +112,6 @@ namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 

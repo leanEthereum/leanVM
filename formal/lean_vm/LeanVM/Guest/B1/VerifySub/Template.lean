@@ -6,16 +6,18 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Whir.Split
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Bits.GrindFwd
 public import LeanVM.Guest.B1.Common.Atoms
+public import Mathlib.Tactic.Continuity
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.B1.Sig.Frame
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `grind_check` inlined, its tables folded into the reads

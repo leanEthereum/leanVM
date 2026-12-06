@@ -9,13 +9,13 @@ module
 
 public import LeanVM.Guest.B1.Ring.Loop14Complete
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Fwd.PureIn
-public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_target»
+import LeanVM.Guest.Data.ValNames.ring_switch_target
 import LeanVM.Guest.StmtsAppend
 import LeanVM.KernelRfl
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `ring_switch_target`, placed
@@ -31,7 +31,7 @@ evaluation (`rstσ`); its value at the `ret` is `ringTarget` by the soundness th
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)

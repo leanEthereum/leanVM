@@ -12,8 +12,8 @@ public import LeanVM.Guest.CoreMode.CoreResG
 public import LeanVM.Guest.CoreMode.LoopBC
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Bridge.JumpCellsPack
-public import LeanVM.Guest.Bridge.ProgAlKeys
+import LeanVM.Guest.Bridge.JumpCellsPack
+import LeanVM.Guest.Bridge.ProgAlKeys
 public meta import LeanVM.Guest.KernelLit
 
 /-!

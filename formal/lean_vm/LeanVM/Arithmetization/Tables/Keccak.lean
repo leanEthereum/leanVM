@@ -13,7 +13,9 @@ import LeanVM.Arithmetization.ReqLawful
 public import LeanVM.Semantics.KeccakCells
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
-public import Mathlib.Algebra.CharP.Two
+import Mathlib.Algebra.CharP.Two
+public import LeanVM.Arithmetization.Channels
+import LeanVM.GetElemDecide
 
 @[expose] public section
 

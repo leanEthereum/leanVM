@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCSound
-public import LeanVM.Guest.Memory.Retemp
+import LeanVM.Guest.Memory.Retemp
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.ListK
+import LeanVM.Guest.Bridge.JumpCellsSound
 
 /-!
 # Ghost words on the core route

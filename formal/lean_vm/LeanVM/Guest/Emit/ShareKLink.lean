@@ -7,10 +7,12 @@
 module
 
 public import LeanVM.Guest.Emit.ShareKSound
-public import LeanVM.Guest.Emit.Cpl.Final
+import LeanVM.Guest.Emit.Cpl.Final
 public import LeanVM.Guest.B2C.ShareWSound
 public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.B2C.CplPath
+import LeanVM.Guest.B2C.Static
+import LeanVM.Guest.TrieFacts
 
 /-!
 # Sharing from the emitter's check

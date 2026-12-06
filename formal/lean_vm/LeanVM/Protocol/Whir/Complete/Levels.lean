@@ -12,6 +12,8 @@ public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import LeanVM.Prover.WhirTables
 import LeanVM.Protocol.Whir.SubspaceAt
+import LeanVM.Prover.Mle
+import LeanVM.Prover.Ntt
 
 namespace LeanVM.Protocol.Whir.Complete
 

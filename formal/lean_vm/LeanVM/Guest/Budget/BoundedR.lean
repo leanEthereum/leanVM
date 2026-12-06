@@ -7,7 +7,8 @@
 module
 
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Main.CompleteP
+public import LeanVM.Guest.B1.Main.RelAtInP
+public import LeanVM.Guest.Memory.SizeTotal
 
 /-!
 # Bounded completeness with predicates of the memory

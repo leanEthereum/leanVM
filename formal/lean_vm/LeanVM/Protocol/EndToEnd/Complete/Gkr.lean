@@ -9,10 +9,10 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.EndToEnd.Claims
 
 /-!
 # Completeness of the batched GKR

@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesFlat
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Value.FieldBits
 
 /-!
 # Flat blocks with calls
@@ -23,8 +22,8 @@ statement does (`StmtOkC C`: a call holds in the call relation `C`, a dispatch o
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

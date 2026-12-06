@@ -10,9 +10,12 @@ public import LeanVM.Guest.B1.Main.AggBody
 public import LeanVM.Guest.B1.Bits.GrindFwd
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
 public import LeanVM.Guest.B1.Main.AggCLib
 public import LeanVM.Guest.Batch.Def
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.B1.Main.Aggregate
 
 /-!
 # Honest values, step by step

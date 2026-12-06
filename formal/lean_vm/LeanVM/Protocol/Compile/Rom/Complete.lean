@@ -9,10 +9,9 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.Prover
-import LeanVM.Protocol.Compile.Rom.Step
 public import LeanVM.Protocol.Compile.Rom.Final
-public import Mathlib.Analysis.Complex.Exponential
-public import Mathlib.Analysis.Complex.ExponentialBounds
+import Mathlib.Analysis.Complex.Exponential
+import Mathlib.Analysis.Complex.ExponentialBounds
 public import LeanVM.Protocol.WithHash
 
 /-!

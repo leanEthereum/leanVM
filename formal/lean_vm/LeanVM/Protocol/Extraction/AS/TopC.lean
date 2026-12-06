@@ -7,15 +7,13 @@ import LeanVM.Facts.Lanes
 public import LeanVM.Protocol.Extraction.Fast.Replay
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.Extraction.Fast.Transcript
-import LeanVM.Protocol.Extraction.Fast.RunVec
-import LeanVM.Protocol.Extraction.Fast.AfterRoot
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
-public import LeanVM.Protocol.Whir.Sound.StackA
 public import LeanVM.Protocol.Whir.Sound.DescentT
-import LeanVM.Prover.Ntt
 import LeanVM.ToMathlib.Array
 public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+import LeanVM.Protocol.EndToEnd.Complete.Public
+import LeanVM.Protocol.EndToEnd.Complete.BusLayout
+import LeanVM.Protocol.EndToEnd.Complete.BusTables
 
 /-!
 # The committed words, computed
@@ -375,7 +373,7 @@ section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
@@ -420,7 +418,7 @@ section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
@@ -470,7 +468,7 @@ section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 

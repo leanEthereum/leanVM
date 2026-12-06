@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CInv
 public import LeanVM.Guest.B1.Whir.CRounds
+import LeanVM.Guest.B1.Whir.Run
 
 /-!
 # Fold rounds, backwards

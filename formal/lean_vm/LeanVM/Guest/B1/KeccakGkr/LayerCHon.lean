@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerW
+public import LeanVM.Guest.B1.KeccakGkr.PackLoop
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import Mathlib.Data.List.GetD
 
 /-!
 # A layer's honest run

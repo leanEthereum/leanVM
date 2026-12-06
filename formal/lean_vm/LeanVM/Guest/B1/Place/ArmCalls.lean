@@ -10,10 +10,10 @@ module
 public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.OsKids
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.StmtsAppend
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Data.List.GetD
 
 /-!
 # `open_stacked`'s frames

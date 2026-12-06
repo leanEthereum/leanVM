@@ -8,8 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesLeaf
-public import LeanVM.Guest.B1.Opening.QueriesRow
 public import LeanVM.Facts.MerkleLeaf
+public import Statement.Verifier.Whir
+import Mathlib.Data.List.GetD
 
 /-!
 # A deeper position's honest values

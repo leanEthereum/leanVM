@@ -4,7 +4,11 @@ public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.B1.Main.Decode
+import LeanVM.Guest.B1.Bits.Tables
+import LeanVM.Guest.Located.ReplayUnfolds
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The coverage table holds small powers of `g`

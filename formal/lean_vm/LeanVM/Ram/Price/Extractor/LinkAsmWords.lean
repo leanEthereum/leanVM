@@ -3,7 +3,7 @@ module
 public import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmWords
-public import LeanVM.Ram.Price.Extractor.LinkLevels
+import LeanVM.Ram.Price.Extractor.LinkLevels
 
 /-!
 # Compiled prices within the models: the committed words

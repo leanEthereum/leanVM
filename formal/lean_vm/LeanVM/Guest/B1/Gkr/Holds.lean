@@ -7,18 +7,23 @@
 module
 
 public import LeanVM.Guest.B1.Gkr.Root
-public import LeanVM.Guest.B1.Gkr.Gls
-public import LeanVM.Guest.B1.Gkr.Loop8
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Gkr.Gls
+import LeanVM.Guest.B1.Gkr.Loop8
+import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.B1.Gkr.InterfaceP
+public import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # The walk by layers

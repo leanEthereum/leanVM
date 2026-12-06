@@ -13,6 +13,7 @@ public import LeanVM.Guest.B2C.Types
 public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Memory.Alloc
+public import LeanVM.Guest.Emit.Cells
 
 /-!
 # Completeness's checks on the kernel's walk

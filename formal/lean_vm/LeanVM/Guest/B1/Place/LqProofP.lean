@@ -6,15 +6,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.LqProof
+import LeanVM.Guest.B1.Place.LqProof
 public import LeanVM.Guest.B1.Place.LqAtOP
 public import LeanVM.Guest.B1.Place.LqWords
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Opening.CapPlacedE
+import LeanVM.Guest.B1.Opening.CapPlacedE
 public import LeanVM.Guest.B1.Opening.LeafPops
-public import LeanVM.Guest.B1.Common.NoWitMute
+import LeanVM.Guest.B1.Common.NoWitMute
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.HelperT
+public import LeanVM.Guest.B1.Place.OsMean
+public import LeanVM.Guest.Memory.NoWitness
+import LeanVM.Guest.B1.Place.LpProof
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.LqSound
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `level_queries`, placed with its pops

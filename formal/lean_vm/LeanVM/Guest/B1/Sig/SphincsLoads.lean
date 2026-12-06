@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+public import LeanVM.Guest.Memory.Regions
+public import LeanVM.Guest.Renumber
+import LeanVM.Guest.CoreLemmas
+import LeanVM.Parameters.Field
 
 /-!
 # A check of a body's loads

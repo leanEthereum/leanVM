@@ -6,9 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesSound
+public import LeanVM.Guest.B1.Opening.QueriesFlatC
+import LeanVM.Guest.B1.Opening.LoopFrames
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `opening_queries`, its opened positions named

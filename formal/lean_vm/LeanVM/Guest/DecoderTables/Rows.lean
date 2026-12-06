@@ -1,7 +1,9 @@
 module
 
 public import LeanVM.Guest.DecoderTables.GuestTables
-public import LeanVM.Guest.DecoderTables.GuestLanes
+public import Mathlib.Algebra.Group.Nat.Defs
+public import Mathlib.Tactic.ToDual
+import Mathlib.Algebra.Order.Ring.Nat
 
 /-!
 # The guest's frame cells: the kernel's check

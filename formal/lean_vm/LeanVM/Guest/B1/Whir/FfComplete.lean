@@ -7,11 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.FfSound
-public import LeanVM.Guest.B1.Whir.CFinR
-public import LeanVM.Guest.B1.Whir.CResLoop
-public import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.B1.Whir.CFinR
+import LeanVM.Guest.B1.Whir.CResLoop
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Whir.CFinEval
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `final_folds`, honestly

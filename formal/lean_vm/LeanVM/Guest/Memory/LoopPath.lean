@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Memory.StaticSound
 public import LeanVM.Guest.Memory.StaticRun
+import LeanVM.Parameters.Field
 
 /-!
 # A loop helper's path

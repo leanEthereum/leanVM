@@ -8,11 +8,9 @@
 
 module
 
-import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
-public import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # Tables on the cube

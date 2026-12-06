@@ -4,6 +4,7 @@ import LeanVM.Protocol.ToArkLib.Whir.Interleaved
 import LeanVM.Protocol.ToArkLib.Whir.Johnson
 import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 import LeanVM.Protocol.ToArkLib.Whir.Ood
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # Tests: WHIR's counting, lists and out-of-domain separation

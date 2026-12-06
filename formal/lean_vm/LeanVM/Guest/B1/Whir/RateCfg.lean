@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Whir.RateFree
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # A size's body at a rate

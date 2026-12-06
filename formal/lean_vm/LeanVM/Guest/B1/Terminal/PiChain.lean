@@ -7,12 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal_loop0»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal_loop0
+public import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The public input's chain
@@ -25,7 +26,7 @@ import LeanVM.Guest.Data.ValNames.«check_opening_terminal_loop0»
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section

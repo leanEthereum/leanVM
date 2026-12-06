@@ -10,19 +10,18 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.Count.VsCountChkX
-public import LeanVM.Guest.Count.VsCountChkM
-public import LeanVM.Guest.Count.VsCountChkS
-public import LeanVM.Guest.Count.VsCountChkD
-public import LeanVM.Guest.Count.VsCountChkJ
-public import LeanVM.Guest.Count.VsCountChkK
-public import LeanVM.Guest.Count.RatioV
+import LeanVM.Guest.Count.VsCountChkX
+import LeanVM.Guest.Count.VsCountChkM
+import LeanVM.Guest.Count.VsCountChkS
+import LeanVM.Guest.Count.VsCountChkD
+import LeanVM.Guest.Count.VsCountChkJ
+import LeanVM.Guest.Count.VsCountChkK
+import LeanVM.Guest.Count.RatioV
 public import LeanVM.Guest.Budget.FlatShape
-public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.VerifySub.BoundsB
-public import LeanVM.Guest.Count.VsWB
+import LeanVM.Guest.Count.VsWB
 public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.Count.OsCntAll
+import LeanVM.Guest.Count.OsCntAll
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.MutePops
+public import LeanVM.Guest.CoreLemmas
 
 /-!
 # Pops along a body

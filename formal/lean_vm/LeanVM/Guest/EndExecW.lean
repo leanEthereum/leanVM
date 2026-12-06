@@ -8,11 +8,16 @@
 module
 
 public import LeanVM.Guest.EndExecYPtr
-public import LeanVM.Guest.CoreMode.Fam.ResS
-public import LeanVM.Guest.CoreMode.Gen.CarryOk
-public import LeanVM.Guest.B1.Bits.Log2
-public import LeanVM.Guest.B1.Bits.Tables
+import LeanVM.Guest.CoreMode.Gen.CarryOk
+import LeanVM.Guest.B1.Bits.Tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.CarryDefs
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Memory.GuestFresh
+import Clean.Circuit.Explicit
 
 /-!
 # Facts carried at listed parameters

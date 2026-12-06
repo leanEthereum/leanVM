@@ -3,6 +3,7 @@ import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.BusStack
 import LeanVM.Protocol.EndToEnd.Complete.BusSide
 import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
+import LeanVM.Facts.Verifier
 
 /-!
 # Tests: the front phases' fidelity

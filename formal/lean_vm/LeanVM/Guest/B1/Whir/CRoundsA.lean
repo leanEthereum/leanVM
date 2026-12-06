@@ -6,10 +6,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CAtoms
+import LeanVM.Guest.B1.Whir.CAtoms
 public import LeanVM.Guest.B1.Whir.CLow
-public import LeanVM.Guest.B1.Whir.RoundComplete
-public import LeanVM.Guest.B1.Bits.GrindWin
+import LeanVM.Guest.B1.Whir.RoundComplete
+import LeanVM.Guest.B1.Bits.GrindWin
+public import LeanVM.Guest.B1.Whir.CBlk
+public import Mathlib.Tactic.Continuity
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.B1.Common.Vc
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The fold rounds at fixed values

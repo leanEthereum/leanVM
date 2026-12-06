@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Protocol.ExperimentBridge
+import LeanVM.Protocol.ExperimentBridge
 public import LeanVM.Guest.WithHash
+public import LeanVM.Protocol.Compile.Rom.Bridge
+import LeanVM.Protocol.WithHashBridge
 
 @[expose] public section
 

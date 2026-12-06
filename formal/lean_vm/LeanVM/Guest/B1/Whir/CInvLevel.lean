@@ -6,8 +6,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvRound
-public import LeanVM.Guest.B1.Whir.LevelRun
+import LeanVM.Guest.B1.Whir.CInvRound
+import LeanVM.Guest.B1.Whir.LevelRun
+public import LeanVM.Guest.B1.Whir.CInv
+public import LeanVM.Guest.B1.Whir.Squeezes
+public import LeanVM.Guest.B1.Whir.Commit
+public import LeanVM.Guest.B1.Whir.LevelSpec
+import LeanVM.Guest.B1.Common.Phase
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # A non-final level, backwards

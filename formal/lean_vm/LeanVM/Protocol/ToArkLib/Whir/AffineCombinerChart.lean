@@ -2,9 +2,14 @@ module
 
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import Mathlib.Algebra.MvPolynomial.Degrees
-public import Mathlib.Tactic
 public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.PDeriv
+public import Mathlib.FieldTheory.RatFunc.AsPolynomial
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The chart of a factor

@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CAtoms
 public import LeanVM.Guest.B1.Whir.RateCfg
-public import LeanVM.Guest.B1.Whir.CLvCommit
+import LeanVM.Guest.B1.Whir.CLvCommit
+public import LeanVM.Guest.B1.Whir.CLvMsg
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The rate's dispatches, honestly

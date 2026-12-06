@@ -9,12 +9,17 @@ module
 
 public import LeanVM.Guest.B2C.CplSpec
 public import LeanVM.Guest.B2C.B2
-public import LeanVM.Guest.B2C.CplAll
-public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.KFacts
-public import LeanVM.Guest.B2C.Chained
-public import LeanVM.Guest.B2C.Chain
+import LeanVM.Guest.B2C.CplAll
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.KFacts
+import LeanVM.Guest.B2C.Chained
+import LeanVM.Guest.B2C.Chain
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndComplete
+import LeanVM.Guest.B2C.KRetemp
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.B2C.Table
 
 /-!
 # B2's completeness at the deployed instance

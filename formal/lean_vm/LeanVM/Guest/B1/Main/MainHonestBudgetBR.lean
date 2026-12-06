@@ -10,7 +10,9 @@ public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainHonestBR
 public import LeanVM.Guest.B1.Main.MainPops
-public import LeanVM.Guest.B1.Main.MainNoWit
+import LeanVM.Guest.B1.Main.MainNoWit
+public import LeanVM.Guest.B1.Main.MainGoalsDvT
+public import LeanVM.Guest.Memory.NoWitness
 
 /-!
 # `main`'s callees' entries

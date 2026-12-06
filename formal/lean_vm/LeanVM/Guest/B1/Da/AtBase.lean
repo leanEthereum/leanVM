@@ -9,8 +9,11 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Da.LevelsCDefs
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
 
 /-!
 # Placed completeness, the shared part

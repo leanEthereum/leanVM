@@ -6,10 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCU
+import LeanVM.Guest.B1.KeccakGkr.VkCU
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.KeccakGkr.VkCL
+import LeanVM.Guest.B1.KeccakGkr.VkCT
+import LeanVM.Guest.B1.KeccakGkr.VkCS
+import LeanVM.Guest.B1.KeccakGkr.VkCR
+import LeanVM.Guest.B1.KeccakGkr.VkCM
+import LeanVM.Guest.B1.KeccakGkr.FlatGI
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_keccak`, complete and placed

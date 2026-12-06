@@ -7,20 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VerifyChk
-public import LeanVM.Guest.B1.Da.BlobChk
-public import LeanVM.Guest.B1.Da.Help
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.Value.KeccakConst
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Da.VerifyDefs
-public import LeanVM.Guest.B1.Digest.Loops
+public import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_pad_loop0»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
-import LeanVM.Guest.Data.ValNames.«da_verify_loop0»
+import LeanVM.Guest.Data.ValNames.da_pad_loop0
+import LeanVM.Guest.Data.ValNames.da_verify_blob_loop0
+import LeanVM.Guest.Data.ValNames.da_verify_loop0
 
 /-!
 # The loops, completely

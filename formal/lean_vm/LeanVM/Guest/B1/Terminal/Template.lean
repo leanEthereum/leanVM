@@ -7,13 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.InterfaceP
 public import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Bridge.AlignDefs
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Tables.InterfaceP
 
 /-!
 # `check_opening_terminal`, as a template

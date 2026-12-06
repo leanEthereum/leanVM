@@ -13,7 +13,8 @@ module
 public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
 public import LeanVM.Protocol.ToArkLib.Typed.Schedule
-public import CompPoly.Univariate.ToPoly.Impl
+import CompPoly.Univariate.ToPoly.Impl
+public import CompPoly.Univariate.Basic
 
 /-!
 # A sumcheck round

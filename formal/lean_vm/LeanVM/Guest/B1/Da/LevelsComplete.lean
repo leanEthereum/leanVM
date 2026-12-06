@@ -7,15 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsCChk0
-public import LeanVM.Guest.B1.Da.LevelsCChk1
-public import LeanVM.Guest.B1.Da.LevelsSound
+import LeanVM.Guest.B1.Da.LevelsCChk0
+import LeanVM.Guest.B1.Da.LevelsCChk1
+import LeanVM.Guest.B1.Da.LevelsSound
 public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_levels__L»
+import LeanVM.Guest.Data.ValNames.da_levels__L
 public import LeanVM.Guest.B1.Digest.Lists
 public import LeanVM.Guest.B1.Digest.Steps
+public import LeanVM.Guest.B1.Da.LevelsCDefs
+import LeanVM.Guest.B1.Da.LevelsChk1
+import LeanVM.Guest.B1.Da.LevelsChk0
+import LeanVM.Guest.B1.Digest.Loops
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_levels`, completely

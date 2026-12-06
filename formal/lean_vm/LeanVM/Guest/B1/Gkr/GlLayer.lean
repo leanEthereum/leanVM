@@ -7,13 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlTail
-public import LeanVM.Guest.B1.Gkr.GlHead
+import LeanVM.Guest.B1.Gkr.GlTail
+import LeanVM.Guest.B1.Gkr.GlHead
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Gkr.Rounds
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # The layer's loop, soundly

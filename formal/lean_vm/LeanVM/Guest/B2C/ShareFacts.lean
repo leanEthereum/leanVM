@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.B2C.ShareDefs
-public import LeanVM.Guest.Local.Pos
+import LeanVM.Guest.Local.Pos
+public import LeanVM.Guest.Memory.Fresh
+public import LeanVM.Guest.CoreLemmas
 
 /-!
 # The sharing check's facts

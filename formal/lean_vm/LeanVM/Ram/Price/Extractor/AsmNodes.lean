@@ -1,7 +1,6 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.AsmSponge
-public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
 
 /-!
 # Price models: the replay's paths and the preimage index

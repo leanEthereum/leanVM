@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkLift
+import LeanVM.Ram.Price.Extractor.LinkLift
 public import LeanVM.Ram.Price.Extractor.LinkParts
+public import LeanVM.Ram.Price.Extractor.Descent
 
 /-!
 # The descent's fields of `LinkParts`

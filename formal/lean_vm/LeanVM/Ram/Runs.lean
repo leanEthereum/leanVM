@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Dict
 public import LeanVM.Ram.Price
+public import LeanVM.Ram.Steps
 
 /-!
 # Runs on the RAM

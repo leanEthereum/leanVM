@@ -6,9 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LrSound
+import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Opening.Marks
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.Loops
+public import LeanVM.Guest.B1.Whir.DataSpecP
+public import LeanVM.Guest.B1.Whir.HelperT
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `level_repeats`, soundly

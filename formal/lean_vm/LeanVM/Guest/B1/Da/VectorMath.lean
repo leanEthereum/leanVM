@@ -7,11 +7,10 @@
 
 module
 
-public import LeanVM.Parameters.Field
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Parameters.Field
 public import LeanVM.Guest.B1.Da.DualMath
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
 
 /-!
 # The product trees compute the dual codeword
@@ -47,7 +46,7 @@ basis elements `e_(7 + b)`).
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -139,7 +138,7 @@ end LeanVM.Guest.B1.Da
 
 namespace LeanVM.Guest.B1.Da
 
-open LeanVM.Parameters LeanVM.Guest.Value
+open LeanVM.Parameters
 
 @[expose] public section
 

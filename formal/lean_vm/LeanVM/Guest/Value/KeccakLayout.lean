@@ -11,10 +11,8 @@ public import LeanVM.Protocol.KeccakAbsorb
 public import Statement.LeanIsa
 import LeanVM.Guest.Value.KeccakEval
 import LeanVM.Guest.Value.Tower
-import LeanVM.Guest.Word
-import LeanVM.Semantics.KeccakCells
 import LeanVM.KernelRfl
-public import Mathlib.Data.List.GetD
+import Mathlib.Data.List.GetD
 
 /-!
 # The cells of a Keccak state

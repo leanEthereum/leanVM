@@ -10,6 +10,11 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCW
 public import LeanVM.Guest.B1.KeccakGkr.VkKidsB
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Exact.FreeVk
+import LeanVM.Guest.B1.Exact.VkExact
+import LeanVM.Guest.B1.KeccakGkr.VkCV
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
+import LeanVM.Guest.B1.KeccakGkr.VkBody
 
 /-!
 # `verify_keccak`, exact

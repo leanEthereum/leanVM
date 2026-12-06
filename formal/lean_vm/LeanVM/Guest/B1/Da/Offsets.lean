@@ -6,19 +6,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.B1.Da.Help
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_column_offsets»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop0»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop1»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop2»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop3»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop4»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop5»
-import LeanVM.Guest.Data.ValNames.«da_column_offsets_loop6»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.da_column_offsets
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop0
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop1
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop2
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop3
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop4
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop5
+import LeanVM.Guest.Data.ValNames.da_column_offsets_loop6
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Da.Factors
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_column_offsets`
@@ -37,7 +40,7 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol.Verifier (eOfNat gen)
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

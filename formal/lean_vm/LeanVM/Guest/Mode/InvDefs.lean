@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteComplete
 public import LeanVM.Guest.Mode.Step
+import LeanVM.Guest.Mode.Frame
+import LeanVM.Parameters.Field
 
 /-!
 # The invariant's parts

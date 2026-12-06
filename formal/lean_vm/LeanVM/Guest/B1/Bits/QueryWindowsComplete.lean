@@ -7,11 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-public import LeanVM.Guest.Exact.Defs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
 import LeanVM.Guest.Value.FieldBits
+public import Statement.Prover.Execute
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `decode_query_windows`, complete (`guests/lean_ethereum.py`)
@@ -39,7 +41,7 @@ valuation takes the parameters to `[w, queries, tabs]` and makes the body hold, 
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

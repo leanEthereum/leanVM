@@ -9,8 +9,12 @@ module
 
 public import LeanVM.Guest.B1.Whir.Witness
 public import LeanVM.Guest.B1.Whir.LrpSound
-public import LeanVM.Guest.B1.Opening.Level
-public import LeanVM.Guest.B1.Opening.Marks
+import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.B1.Opening.Marks
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Protocol.OpenDecode
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The queries' openings

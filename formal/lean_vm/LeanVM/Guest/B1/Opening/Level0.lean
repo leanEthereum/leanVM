@@ -9,6 +9,11 @@ module
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Opening.QueriesLeaf
 public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Opening.FoldAlg
+import LeanVM.Guest.B1.Opening.QueriesRow
+import LeanVM.Guest.Value.Tower
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A level-0 row's leaf digest and fold (`level0_row`, `level0_rows`)

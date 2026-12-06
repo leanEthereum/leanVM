@@ -9,11 +9,14 @@
 module
 
 public import LeanVM.Guest.Count.VsCountData
-public import LeanVM.Guest.Count.RatioV
-public import LeanVM.Guest.Count.VsOsLeaf
+import LeanVM.Guest.Count.RatioV
+import LeanVM.Guest.Count.VsOsLeaf
 public import LeanVM.Guest.B1.Place.OsWithin
 public import LeanVM.Guest.ExecCore
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.Count.VsOsDefs
+public import LeanVM.Guest.Count.RatioVData
+public import LeanVM.Guest.B1.Place.OsSpec
 
 /-!
 # An opening arm's instructions

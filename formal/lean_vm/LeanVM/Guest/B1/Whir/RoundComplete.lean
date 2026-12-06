@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.RoundSound
+public import LeanVM.Guest.B1.Whir.Round
 
 /-!
 # A fold round, honestly

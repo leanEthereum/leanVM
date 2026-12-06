@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.B2C.RunsFit
 public import LeanVM.Guest.B1.Bits.QueryWindowsAt
+public import LeanVM.Guest.B2C.Defs
 
 /-!
 # The deployed frame runs, consecutive

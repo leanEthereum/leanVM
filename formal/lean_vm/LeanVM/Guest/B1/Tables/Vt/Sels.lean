@@ -11,14 +11,15 @@ module
 
 public import LeanVM.Guest.B1.Tables.Vt.PushPad
 public import LeanVM.Guest.B1.Tables.Vt.CountTotal
-public import LeanVM.Guest.B1.Tables.Vt.SelBlocks
 public import LeanVM.Guest.B1.Tables.Vt.Sort
-public import LeanVM.Protocol.EndToEnd.Complete.BusSide
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Protocol.EndToEnd.Complete.BusSide
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
-public import LeanVM.Guest.B1.Selectors.Glue
+import LeanVM.Guest.B1.Selectors.Glue
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Protocol.EndToEnd.Complete.BusStack
+import LeanVM.Guest.B1.Tables.Vt.Shared
+import LeanVM.Guest.B1.Placement.Common
 
 /-!
 # The framework's claims

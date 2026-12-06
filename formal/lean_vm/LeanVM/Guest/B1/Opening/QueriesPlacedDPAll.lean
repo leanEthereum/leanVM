@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDP
-public import LeanVM.Guest.B1.Opening.QueriesFns
+import LeanVM.Guest.B1.Opening.QueriesPlacedDP
+import LeanVM.Guest.B1.Opening.QueriesFns
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 
 /-!
 # `opening_queries`, `CompleteAtEP`, every specialization

@@ -6,8 +6,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildList
 public import LeanVM.Guest.B1.Digest.LoopsDefs
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.B1.Digest.Range
 
 /-!
 # Loops with calls; range checks by evaluation

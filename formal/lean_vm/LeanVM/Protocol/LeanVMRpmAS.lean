@@ -15,8 +15,7 @@ import LeanVM.Protocol.Rpm.RpmRelabel
 import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Extraction.Extract
 import Common.Linear
-public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
-public import Mathlib.Analysis.Complex.ExponentialBounds
+import LeanVM.Protocol.ExperimentBridge
 
 @[expose] public section
 

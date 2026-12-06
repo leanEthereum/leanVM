@@ -7,8 +7,8 @@
 module
 
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.TrieExact
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieExact
 public import LeanVM.Guest.B2C.KernelList
 
 /-!

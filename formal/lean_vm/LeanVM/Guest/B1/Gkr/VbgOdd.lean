@@ -12,10 +12,13 @@ public import LeanVM.Guest.B1.Gkr.EvalC
 public import LeanVM.Guest.B1.Gkr.SpecInv
 public import LeanVM.Guest.B1.Gkr.Root
 public import LeanVM.Guest.B1.Gkr.LayerTail
-public import LeanVM.Guest.B1.Sumcheck.Gkr
+import LeanVM.Guest.B1.Sumcheck.Gkr
 public import LeanVM.Guest.B1.Gkr.Holds
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The root-most layer, completely

@@ -11,12 +11,14 @@ module
 public import LeanVM.Guest.Budget.Static
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Selectors.SharedTables
+public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `shared_selector_tables` within its weight
@@ -40,7 +42,7 @@ enters: the bits are pinned Boolean and their value by `q_g^4·r_g = len_g`.
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

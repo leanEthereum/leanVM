@@ -8,15 +8,21 @@
 module
 
 public import LeanVM.Guest.B1.Main.RawCChk
-public import LeanVM.Guest.B1.Main.LoopsC
-public import LeanVM.Guest.B1.Main.Body
-public import LeanVM.Guest.Lift.Sig
+import LeanVM.Guest.B1.Main.LoopsC
+import LeanVM.Guest.Lift.Sig
 public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Digest.CoverComplete
+import LeanVM.Guest.B1.Digest.CoverComplete
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
+public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Sig.XmssSegData
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The raw-signature loops, placed

@@ -8,13 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimList
-public import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `claim_list_digest`, evaluated

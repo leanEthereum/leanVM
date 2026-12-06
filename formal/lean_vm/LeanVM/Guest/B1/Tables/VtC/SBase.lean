@@ -8,12 +8,13 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Tables.Vt.Sort
+import LeanVM.Guest.B1.Tables.Vt.Sort
 public import LeanVM.Guest.B1.Tables.Vt.Pads
-public import LeanVM.Guest.B1.Tables.Vt.Shared
+import LeanVM.Guest.B1.Tables.Vt.Shared
 public import LeanVM.Guest.B1.Tables.Vt.SortT
 public import LeanVM.Guest.B1.Placement.CompleteBase
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
+import LeanVM.Guest.B1.Selectors.LayoutBasic
+public import LeanVM.Guest.B1.Tables.Vt.SharedT
 
 /-!
 # Helpers

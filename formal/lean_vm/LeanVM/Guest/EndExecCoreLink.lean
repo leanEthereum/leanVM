@@ -7,9 +7,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
 public import LeanVM.Guest.CoreMode.Fam.ResA
-public import LeanVM.Guest.CoreMode.CoreSound
+public import LeanVM.Guest.CoreMode.CoreGhost
+public import LeanVM.Guest.CoreMode.Gen.AnyLink
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.Value.Bits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The caller's linked cells, sound

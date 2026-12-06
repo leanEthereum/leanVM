@@ -6,20 +6,17 @@
 
 module
 
-public import LeanVM.Guest.Bridge.FrameMap
 public import LeanVM.Guest.Bridge.StepRule
-public import LeanVM.Guest.Bridge.JumpCellsPack
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.B2C.CellsHold
-public import LeanVM.Guest.B2C.Table
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Mode.SoundOp
-public import LeanVM.Guest.Mode.Step
-public import LeanVM.Guest.Memory.Discharge
+import LeanVM.Guest.Bridge.JumpCellsPack
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.B2C.FnIdx
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.Bridge.JumpCellsIdx
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B2C.CplSpec
+import LeanVM.Guest.B2C.B2
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # The jump cells of the deployed guest

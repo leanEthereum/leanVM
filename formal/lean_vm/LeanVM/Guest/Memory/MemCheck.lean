@@ -8,13 +8,14 @@
 
 module
 
-public import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.Memory.CalleeIdx
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Memory.Tree
 public import LeanVM.Guest.Memory.SizeTotal
-public import LeanVM.Guest.CoreIds
+import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.Data.NameStrings
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.Memory.Family
 
 /-!
 # One check for the memory layer

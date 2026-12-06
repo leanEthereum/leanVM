@@ -3,7 +3,6 @@ module
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.Protocol.Extraction.Novel
 public import LeanVM.Protocol.Extraction.Extractor
-public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 public import LeanVM.Protocol.Whir.Sound.Descent
 
 /-!

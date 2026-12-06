@@ -6,13 +6,20 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.ResCp
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.Data
 public import LeanVM.Guest.CoreMode.Fn.certify_placement.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+import LeanVM.Guest.Data.ValNames.certify_placement
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+public import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.HeapCRun
 
 namespace LeanVM.Guest.EndExec
 

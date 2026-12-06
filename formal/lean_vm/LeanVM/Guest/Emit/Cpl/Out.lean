@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitKH
+public import LeanVM.Guest.Emit.EmitK
 
 /-!
 # The emitter's output

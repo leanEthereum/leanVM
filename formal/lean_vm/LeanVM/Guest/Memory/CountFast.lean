@@ -8,8 +8,9 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.LoopIdx
 public import LeanVM.Guest.ListK
-public import LeanVM.Guest.CheckFast
+import LeanVM.Guest.CheckFast
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.Memory.LoopsFast
 
 /-!
 # The count families' walks, for the kernel

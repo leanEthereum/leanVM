@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cells
 import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Emit.EmitK
 
 /-!
 # The pack's check, for the kernel

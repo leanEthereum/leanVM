@@ -8,11 +8,10 @@
 module
 
 public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.ProgAlData
-public import LeanVM.Guest.Bridge.CalRows
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Bridge.Idx
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # The frame cells the hints write

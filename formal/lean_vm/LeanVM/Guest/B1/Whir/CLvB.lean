@@ -6,9 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CDisp
-public import LeanVM.Guest.B1.Whir.Witness
+import LeanVM.Guest.B1.Whir.CDisp
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.CLvMsg
+public import LeanVM.Guest.B1.Whir.RateCfg
+public import LeanVM.Guest.B1.Whir.Calls
+import LeanVM.Guest.B1.Whir.CAtoms
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A level after its positions, honestly

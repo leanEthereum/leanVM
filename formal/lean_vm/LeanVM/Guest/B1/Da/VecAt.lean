@@ -10,14 +10,17 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Da.VecCChk
-public import LeanVM.Guest.B1.Da.FacAt
-public import LeanVM.Guest.B1.Da.ExpAt
+import LeanVM.Guest.B1.Da.FacAt
+import LeanVM.Guest.B1.Da.ExpAt
 public import LeanVM.Guest.B1.Da.OffAt
-public import LeanVM.Guest.B1.Da.FlatOut
+import LeanVM.Guest.B1.Da.FlatOut
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
+import LeanVM.Guest.Data.ValNames.da_vector
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_vector`, placed

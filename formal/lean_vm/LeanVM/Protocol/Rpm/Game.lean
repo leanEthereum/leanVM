@@ -1,32 +1,11 @@
 module
 
 public import Statement.LeanVm
-import Common.Prob
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rom.Statement
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Multilinear.Basic
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Univariate.Lagrange
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-import Mathlib.Tactic
-import VCVio.OracleComp.Constructions.SampleableType
-public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
-import LeanVM.Protocol.Rpm.Paths
-import LeanVM.Facts.Verifier
-import LeanVM.Protocol.Verifier.Load
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-import Common.Keccak
 public import Common.Lanes
+public import Clean.Circuit.Explicit
+import VCVio.EvalDist.Monad.Basic
 
 /-!
 # The random-permutation experiment as a transfer game

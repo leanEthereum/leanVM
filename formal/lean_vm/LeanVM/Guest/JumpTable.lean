@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Bytecode
+import LeanVM.Guest.Exec
+import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
-public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.TableCells
 public import LeanVM.Guest.JumpTable.Keys
-public import LeanVM.Guest.Mode.JumpTables
+import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
+public import Statement.LeanVmGuest
 
 /-!
 # The jump table

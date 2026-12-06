@@ -10,19 +10,22 @@
 module
 
 public import LeanVM.Guest.Located.ReplayFast
-public import LeanVM.Guest.Located.ReplayUnfolds
+import LeanVM.Guest.Located.ReplayUnfolds
 public import LeanVM.Facts.BytecodeShape
 public import LeanVM.Guest.Sound
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.VerifySub.Sound
-public import LeanVM.Guest.B1.VerifySub.KnownAll
-public import LeanVM.Guest.VsTabs
-public import LeanVM.Guest.WalkKnownAll
+import LeanVM.Guest.B1.Bits.Tables
+import LeanVM.Guest.B1.VerifySub.Sound
+import LeanVM.Guest.B1.VerifySub.KnownAll
+import LeanVM.Guest.VsTabs
+import LeanVM.Guest.WalkKnownAll
 public import LeanVM.Guest.EndLoc
 public import LeanVM.Guest.Located.Interface
 public import LeanVM.Guest.B1.Main.SoundV
-public import LeanVM.Guest.Binding
-public import LeanVM.Protocol.LeanVMSound
+import LeanVM.Guest.Binding
+public import LeanVM.Guest.B1.VerifySub.Proof
+public import LeanVM.Facts.Guest
+import LeanVM.Guest.Start
+import LeanVM.Guest.Batch.Node
 
 /-!
 # The guest's soundness

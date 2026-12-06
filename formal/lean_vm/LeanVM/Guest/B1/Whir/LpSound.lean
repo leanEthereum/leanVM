@@ -8,10 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Squeezes
-public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.B1.Whir.RateCfg
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.Loops
+public import LeanVM.Guest.B1.Whir.DataSpecP
+import LeanVM.Guest.B1.Whir.Commit
+import LeanVM.Guest.B1.Whir.SqLoop
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `level_positions`, soundly

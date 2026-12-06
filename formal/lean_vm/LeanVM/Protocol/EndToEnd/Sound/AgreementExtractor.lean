@@ -1,8 +1,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Sound.CutXrun
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractLift
-public import LeanVM.Protocol.Compile.Rom.Chain
+import LeanVM.Protocol.EndToEnd.Sound.ExtractLift
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 import LeanVM.Protocol.Compile.Rom.Step
@@ -13,6 +12,8 @@ public import LeanVM.Protocol.Whir.Params.Iface
 public import LeanVM.Protocol.Extraction.Merkle
 public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 import LeanVM.Protocol.EndToEnd.Sound.Runs
+public import LeanVM.Protocol.EndToEnd.Sound.ReplayUpTo
+public import LeanVM.Protocol.Whir.Sound.Lift
 
 /-!
 # The agreement-set extractor

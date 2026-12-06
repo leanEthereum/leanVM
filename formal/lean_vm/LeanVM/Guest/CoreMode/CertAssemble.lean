@@ -1,13 +1,19 @@
 
 module
 
-public import LeanVM.Guest.EndExecParts
+import LeanVM.Guest.EndExecParts
 import all LeanVM.Guest.Data.Functions
-public import LeanVM.Guest.ExecDecodable
-public import LeanVM.Guest.Mode.HintsData
+import LeanVM.Guest.ExecDecodable
 public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.CoreMode.GlueG
 public import LeanVM.Guest.CoreMode.LenFlat
+public import LeanVM.Guest.CoreMode.Sig.G1
+public import LeanVM.Guest.EndExecPro
+public import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # What each certificate contributes

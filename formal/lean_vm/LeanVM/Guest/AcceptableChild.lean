@@ -9,7 +9,6 @@ module
 
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.B1.Common.Typed
-import LeanVM.Guest.Coverage
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.Batch.Def
 public import LeanVM.Facts.BytecodeShape

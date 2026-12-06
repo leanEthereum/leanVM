@@ -12,6 +12,8 @@ public import LeanVM.Guest.B2C.CntWeight
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.ListK
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.B2C.Defs
+public import LeanVM.Guest.B2C.Cells
 
 /-!
 # `main_loop2`'s arms, bounded

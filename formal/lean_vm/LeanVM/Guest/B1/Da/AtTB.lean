@@ -10,19 +10,21 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.PaddingAt
+import LeanVM.Guest.B1.Da.PaddingAt
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Da.Offsets
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_padding»
-public import LeanVM.Guest.B1.Main.NodeHonestAt
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Data.ValNames.da_padding
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Da.VerifyDefs
 public import LeanVM.Guest.B1.Da.LevelsTab
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.B1.Da.PaddingComplete
+import LeanVM.Guest.Budget.Kids
 
 /-!
 # Bounded helpers

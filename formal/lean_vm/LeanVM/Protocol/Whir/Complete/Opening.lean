@@ -8,7 +8,6 @@
 
 module
 
-import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.Whir.Complete.Encoding
 public import Statement.Prover.Whir

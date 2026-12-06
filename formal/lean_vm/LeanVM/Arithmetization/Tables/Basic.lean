@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Arithmetization.Channels
+public import Statement.Field
+public import Clean.Circuit.Expression
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+public import Statement.LeanIsa
 
 @[expose] public section
 

@@ -8,7 +8,6 @@ module
 
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

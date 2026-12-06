@@ -7,15 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Gls
-public import LeanVM.Guest.B1.Tables.Kids.Walk
+import LeanVM.Guest.B1.Gkr.Gls
+import LeanVM.Guest.B1.Tables.Kids.Walk
 public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Gkr.GlCLayers
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # The radix-four layers' dispatch, loading from a region

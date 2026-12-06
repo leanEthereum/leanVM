@@ -9,8 +9,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.FrameKEq
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.CoreMode.FrameKEq
+public import LeanVM.Guest.CoreMode.FrameK
 
 namespace LeanVM.Guest.CoreMode
 

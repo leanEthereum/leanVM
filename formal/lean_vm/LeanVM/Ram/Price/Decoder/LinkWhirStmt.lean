@@ -2,7 +2,9 @@ module
 
 public import LeanVM.Ram.Price.Decoder.LinkRead
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder's readers within their bounds: the statement

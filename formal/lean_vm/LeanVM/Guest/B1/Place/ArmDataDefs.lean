@@ -9,11 +9,11 @@ module
 public import LeanVM.Guest.B1.Place.ArmCalls
 public import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.RateCfg
 public import LeanVM.Guest.B1.Whir.OqKey
-public import LeanVM.Guest.B1.Whir.TableKeys
+import LeanVM.Guest.B1.Whir.TableKeys
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.RateFree
+import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # The arms' decided facts

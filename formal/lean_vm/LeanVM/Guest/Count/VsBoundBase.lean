@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Count.VsOsDefs
 import LeanVM.Guest.B1.Whir.RateFree
+public import LeanVM.Guest.B1.Place.OsSpec
 
 namespace LeanVM.Guest.Count
 

@@ -1,8 +1,7 @@
 module
 
 public import LeanVM.Prover.ExecuteHint
-public import LeanVM.Semantics.KeccakCells
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
 
 /-!
 # The executor's instructions are steps

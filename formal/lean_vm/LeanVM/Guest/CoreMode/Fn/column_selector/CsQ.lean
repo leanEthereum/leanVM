@@ -6,14 +6,21 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.TermQ
+import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.TermQ
 public import LeanVM.Guest.CoreMode.Fn.column_selector.ResCs
 public import LeanVM.Guest.B1.Terminal.TermFacts
-public import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.Placement.Kappas
+import Clean.Circuit.Explicit
+import Mathlib.Data.List.GetD
 
 /-!
 # `column_selector`'s arguments

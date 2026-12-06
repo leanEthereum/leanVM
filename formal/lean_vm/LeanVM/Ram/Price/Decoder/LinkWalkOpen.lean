@@ -1,8 +1,9 @@
 module
 
 public import LeanVM.Ram.Decoder.CompiledWalk
-public import LeanVM.Ram.Price.Decoder.LinkConst
-public import LeanVM.Ram.Price.Extractor.LinkAsmBytes
+import LeanVM.Ram.Price.Extractor.LinkAsmBytes
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkAsmDecode
 
 /-!
 # The decoder compiled: a phase's pruned bytes

@@ -11,6 +11,7 @@ public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Data.Cert
 public import LeanVM.Guest.Data.Pows
+public import LeanVM.Guest.Data.Functions
 
 /-!
 # The guest's checks

@@ -9,15 +9,38 @@ module
 
 public import LeanVM.Guest.EndExecEntry
 public import LeanVM.Guest.CoreMode.Fam.Kid
-public import LeanVM.Guest.CoreMode.WalkS
+import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.CoreMode.SelNest
-public import LeanVM.Guest.Bridge.JumpCells
+import LeanVM.Guest.Bridge.JumpCells
 public import LeanVM.Guest.Bridge.JumpCells.All
 public import LeanVM.Guest.Bridge.ProgAlKeys
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreSt
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Gen.FnSound
+public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecCoreLink
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.ExecDecodable
+import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.B2C.Chained
+import LeanVM.Guest.B2C.CplAll
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.SoundBase
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Explicit
+import LeanVM.Guest.CoreMode.HeapCRun
 
 /-!
 # The core route's honest frames

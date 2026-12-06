@@ -7,8 +7,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.Bridge.WitSound
+public import LeanVM.Guest.Bridge.WitDefs
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B2C.CellsHold
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
 
 /-!
 # The heap witness pointers

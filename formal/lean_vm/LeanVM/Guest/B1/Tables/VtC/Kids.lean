@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.Placed
 
 /-!
 # `verify_tables`' callees place nothing

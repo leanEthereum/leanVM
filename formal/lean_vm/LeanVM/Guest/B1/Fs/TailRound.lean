@@ -7,8 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Fs.TailRoundP
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1
 

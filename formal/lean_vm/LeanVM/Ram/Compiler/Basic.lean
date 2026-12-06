@@ -1,12 +1,19 @@
 module
 
-public import LeanVM.Ram.Compiler.Lemmas
+public import LeanVM.Ram.Compiler.Lemmas  -- shake: keep
 public meta import Lean.Elab.Command
 public meta import Lean.Meta.Basic
 public meta import Lean.Meta.Match.MatcherApp.Basic
 public meta import Lean.Meta.Constructions.SparseCasesOn
 public meta import Lean.Meta.Tactic.Simp.Main
 public meta import LeanVM.Ram.Rules.Data
+public import Mathlib.Tactic.Attr.Core
+public import Lean.MetavarContext
+import LeanVM.Ram.Rules.CoreDict
+import LeanVM.Ram.Rules.Arrays
+import LeanVM.Ram.Rules.Words
+import LeanVM.Ram.Rules.Nat
+import LeanVM.Parameters.Field
 
 /-!
 # The compiler's tables and context

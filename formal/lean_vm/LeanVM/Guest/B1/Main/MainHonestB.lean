@@ -8,15 +8,21 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainHonestT
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Main.MainGoalsG
-public import LeanVM.Guest.B1.Main.KidCoverAtB
+import LeanVM.Guest.B1.Main.MainGoalsG
+import LeanVM.Guest.B1.Main.KidCoverAtB
 public import LeanVM.Guest.B1.Main.RawAt
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
+public import LeanVM.Guest.B1.Main.MainAt
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.B1.Main.KidCoverAt
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.B1.Da.Witness
 
 /-!
 # `main`'s static callees, bounded

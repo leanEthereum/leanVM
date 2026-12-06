@@ -8,11 +8,11 @@
 module
 
 public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.B1.Bits.GPowerP
+import LeanVM.Guest.B1.Bits.GPowerP
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
 

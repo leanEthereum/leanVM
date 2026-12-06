@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.KeccakGkr.ShiftMath
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `keccak_shifts_eq`

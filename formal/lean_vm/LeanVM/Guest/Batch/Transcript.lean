@@ -7,9 +7,13 @@
 
 module
 
-public import LeanVM.Guest.Batch.Rpm
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.Batch.Rpm
+import LeanVM.Guest.Batch.Node
 import LeanVM.Guest.Start
+public import LeanVM.Guest.B1.Common.Bytes
+public import LeanVM.Guest.Batch.Bounded
+public import Clean.Circuit.Explicit
+import VCVio.EvalDist.Monad.Basic
 
 /-!
 # The batching's transcript is the verifier program

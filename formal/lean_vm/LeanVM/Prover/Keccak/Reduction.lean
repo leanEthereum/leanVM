@@ -1,12 +1,13 @@
 module
 
-public import LeanVM.Prover.Sumcheck
-public import LeanVM.Prover.Mle
+import LeanVM.Prover.Sumcheck
+import LeanVM.Prover.Mle
 public import Statement.Prover.Keccak
 public import LeanVM.Protocol.Keccak.Complete
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Protocol.Keccak.Gkr
+public import LeanVM.Prover.Corr
 
 /-!
 # The executable Keccak reduction

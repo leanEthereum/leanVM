@@ -9,7 +9,10 @@
 module
 
 public import LeanVM.Guest.Code
-public import LeanVM.Semantics.KeccakCells
+import LeanVM.Semantics.KeccakCells
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The program logic

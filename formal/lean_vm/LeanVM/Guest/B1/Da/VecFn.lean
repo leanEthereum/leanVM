@@ -6,12 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Offsets
-public import LeanVM.Guest.B1.Da.Expand
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_vector»
+import LeanVM.Guest.Data.ValNames.da_vector
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Da.VectorMath
+public import LeanVM.Guest.B1.Main.Loops
+import LeanVM.Guest.B1.Da.Interface
 
 /-!
 # `da_vector`

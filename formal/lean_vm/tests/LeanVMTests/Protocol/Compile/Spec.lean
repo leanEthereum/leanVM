@@ -4,6 +4,7 @@ import LeanVM.Protocol.Compile.Rom.Sound
 import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
+import LeanVM.Protocol.Field
 
 /-!
 # Tests: the compiled verifier

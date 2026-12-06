@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Merkle
+public import LeanVM.Guest.B1.Sig.XmssScheme
+public import LeanVM.Guest.B1.Sig.KeccakMsg
 
 /-!
 # The 80-byte digest

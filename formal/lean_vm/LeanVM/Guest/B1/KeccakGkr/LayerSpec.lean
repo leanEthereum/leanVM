@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Protocol.Verifier.KeccakPack
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # A layer on the carried sponge

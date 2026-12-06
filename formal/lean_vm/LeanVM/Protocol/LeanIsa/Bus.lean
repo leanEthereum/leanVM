@@ -7,7 +7,6 @@
 
 module
 
-import LeanVM.Protocol.LeanIsa.Read
 public import LeanVM.Protocol.LeanIsa
 
 /-!

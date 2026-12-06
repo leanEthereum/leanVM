@@ -9,8 +9,17 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.Budget.ClosedPE
+import LeanVM.Guest.Budget.ClosedPE
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Budget.DeployedBudget
+public import LeanVM.Guest.Budget.ClosedDefs
+import LeanVM.Guest.B1.Main.HintsX
+import LeanVM.Guest.Bridge.RetempPops
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.B2C.KFacts
+import LeanVM.Guest.B2C.KRetemp
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.B2C.Table
 
 /-!
 # The reference run of a node

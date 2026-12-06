@@ -8,15 +8,9 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.History
-import LeanVM.Protocol.Compile.Rom.Potential
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
+public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+public import LeanVM.Protocol.WithHash
 
 /-!
 # The verifier against the random oracles

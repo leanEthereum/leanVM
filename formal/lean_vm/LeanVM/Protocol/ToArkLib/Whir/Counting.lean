@@ -10,8 +10,8 @@ module
 
 import LeanVM.Protocol.ToCompPoly.PowerBatching
 public import Mathlib.Data.Fintype.Pi
-public import CompPoly.Multilinear.Basic
-public import Mathlib.Algebra.Polynomial.Roots
+public import Mathlib.Algebra.Field.Defs
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
 
 /-!
 # Counting lemmas for WHIR

@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.CStepsAgree
 public import LeanVM.Guest.B1.Whir.Facts
 
 /-!

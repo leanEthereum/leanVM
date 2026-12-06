@@ -1,6 +1,10 @@
 module
 
+public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
+public import LeanVM.Ram.Extractor.CompiledTransforms
+import LeanVM.Ram.Compiler
 public import LeanVM.Ram.Decoder.Lib
+import LeanVM.Ram.Extractor.CompiledEntry
 
 /-!
 # The fast decoder compiled: the discrete logarithm
@@ -11,7 +15,7 @@ tables (`discreteLogTables`), built once by the entry.
 
 namespace LeanVM.Ram.Decoder
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Guest.Located
+open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 

@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Whir.Vanish
-public import LeanVM.Guest.Pow
 public import LeanVM.Guest.B1.Opening.NovelEval
 
 /-!

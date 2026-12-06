@@ -7,8 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonLvC
-public import LeanVM.Guest.B1.Whir.CHonMemFin
+import LeanVM.Guest.B1.Whir.CHonMemFin
 public import LeanVM.Guest.B1.Whir.CHonNames
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonLvP
 
 /-!
 # `MidC` from `OsHA`

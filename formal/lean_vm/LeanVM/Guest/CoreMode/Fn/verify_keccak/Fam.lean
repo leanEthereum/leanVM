@@ -6,11 +6,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public meta import LeanVM.Guest.CoreRef
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.HeapCSig
 
 namespace LeanVM.Guest.CoreMode
 

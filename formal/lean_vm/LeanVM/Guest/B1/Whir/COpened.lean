@@ -9,10 +9,13 @@
 module
 
 public import LeanVM.Guest.Hints
-public import LeanVM.Guest.Child.Agree
-public import LeanVM.Guest.B1.Whir.CCaps
-public import LeanVM.Guest.B1.Whir.CParting
+import LeanVM.Guest.Child.Agree
+import LeanVM.Guest.B1.Whir.CCaps
+import LeanVM.Guest.B1.Whir.CParting
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Protocol.OpenWithHash
+import Mathlib.Data.List.GetD
 
 /-!
 # A level's opened positions

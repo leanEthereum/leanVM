@@ -1,8 +1,13 @@
 module
 
 public import LeanVM.Guest.CoreMode.FrameSem
-public import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Guest.Mode.SoundStep
 public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Mode.Frame
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # One instruction of the frame walk

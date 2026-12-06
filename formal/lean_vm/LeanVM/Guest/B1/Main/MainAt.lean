@@ -8,15 +8,21 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainAtDefs
-public import LeanVM.Guest.B1.Main.MainCoreThm
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Main.MainCoreThm
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Main.MainWalkChk
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `main`, placed

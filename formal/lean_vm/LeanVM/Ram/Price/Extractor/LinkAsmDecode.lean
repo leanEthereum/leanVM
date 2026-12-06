@@ -1,8 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkKit
-public import LeanVM.Facts.LayoutBound
-public import LeanVM.Facts.Layout
+import LeanVM.Facts.LayoutBound
+import LeanVM.Facts.Layout
 public import LeanVM.Protocol.Verifier.Cost
 import LeanVM.ToMathlib.List
 

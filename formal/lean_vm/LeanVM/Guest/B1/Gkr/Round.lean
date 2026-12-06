@@ -8,10 +8,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # One GKR round (`gkr_round`)

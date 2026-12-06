@@ -6,9 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCS
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+public import LeanVM.Guest.B1.KeccakGkr.VkCL
+import LeanVM.Guest.B1.KeccakGkr.VkCQ
+import LeanVM.Guest.B1.KeccakGkr.VkCM
+import LeanVM.Guest.B1.KeccakGkr.VkCA
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The body, whole

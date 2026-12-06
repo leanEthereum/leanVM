@@ -8,10 +8,19 @@ module
 
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
-public import LeanVM.Guest.B1.Opening.QueriesAllW
-public import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.B1.Opening.Level
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesSound
+public import LeanVM.Guest.B1.Opening.QueriesFlatC
+import LeanVM.Guest.B1.Opening.QueriesMainW
+import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.B1.Opening.Level0Fns
+import LeanVM.Guest.B1.Opening.QueriesFns
+import LeanVM.Guest.Value.Bits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The paths a loop opens from an iteration on

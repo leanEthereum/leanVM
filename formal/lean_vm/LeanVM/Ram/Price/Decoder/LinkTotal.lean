@@ -1,13 +1,16 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkReaders
-public import LeanVM.Ram.Price.Decoder.LinkTables
-public import LeanVM.Ram.Price.Decoder.LinkConst
-public import LeanVM.Ram.Price.Decoder.LinkInput
-public import LeanVM.Ram.Price.Decoder.LinkFlat
-public import LeanVM.Guest.DecodeBounds
+import LeanVM.Ram.Price.Decoder.LinkTables
+import LeanVM.Ram.Price.Decoder.LinkConst
+import LeanVM.Ram.Price.Decoder.LinkInput
+import LeanVM.Ram.Price.Decoder.LinkFlat
+import LeanVM.Guest.DecodeBounds
 public import LeanVM.Ram.End.DecoderProgram
-public import LeanVM.Ram.Side
+import LeanVM.Ram.Side
+public import LeanVM.Ram.Price.Decoder.LinkLog
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.Bytecode
 
 /-!
 # The decoder compiled: its price

@@ -7,6 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Whir.LevelLast
+import LeanVM.Guest.B1.Whir.LevelMid
+import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The levels

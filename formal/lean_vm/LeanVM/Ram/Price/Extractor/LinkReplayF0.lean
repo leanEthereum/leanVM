@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Extractor.LinkTranscript
 public import LeanVM.Ram.Extractor.CompiledEntry
+import LeanVM.Ram.Price.Extractor.LinkKeys
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices: the transcript's replay with its `F` answers booked

@@ -8,10 +8,15 @@ module
 
 public import LeanVM.Guest.B1.Place.LrProof
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Whir.SlowSound
-public import LeanVM.Guest.B1.Whir.SlowComplete
+import LeanVM.Guest.B1.Whir.SlowSound
+import LeanVM.Guest.B1.Whir.SlowComplete
 public import LeanVM.Guest.B1.Place.LrLoops
 import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.B1.Whir.SlowLevel
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Whir.HelperAll
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `level_residual_slow`, placed

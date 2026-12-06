@@ -6,13 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonBodyRun0
+import LeanVM.Guest.B1.Whir.CHonBodyRun0
 public import LeanVM.Guest.B1.Whir.CHonBodyRun
-public import LeanVM.Guest.B1.Whir.CHonAllocAll
-public import LeanVM.Guest.B1.Whir.CHonStaticAll
-public import LeanVM.Guest.B1.Whir.CHonNamesAll
-public import LeanVM.Guest.B1.Whir.CHonFinRun
+import LeanVM.Guest.B1.Whir.CHonAllocAll
+import LeanVM.Guest.B1.Whir.CHonStaticAll
+import LeanVM.Guest.B1.Whir.CHonNamesAll
+import LeanVM.Guest.B1.Whir.CHonFinRun
 public import LeanVM.Guest.B1.Whir.CHonFields5
+import LeanVM.Guest.B1.Whir.CHonRes
+import LeanVM.Guest.B1.Whir.CHonLvs
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.CHonRun
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 ## open_stacked's body on an accepting run: the run's honest data has the body's facts.

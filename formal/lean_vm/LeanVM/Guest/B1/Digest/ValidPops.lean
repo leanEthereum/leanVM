@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.B1.Common.MutePops
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Common.MutePops
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # Pops of valid trees

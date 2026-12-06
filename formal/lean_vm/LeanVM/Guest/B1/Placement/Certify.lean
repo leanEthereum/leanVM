@@ -9,12 +9,17 @@
 module
 
 public import LeanVM.Guest.B1.Placement.Interface
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.certify_placement
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `certify_placement`

@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.Verifier.Deferred
-import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.WithHashBridge
 
 /-!

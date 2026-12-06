@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.Exact.FreeMain
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.Exact.FreeMain
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Main.RelAtInE
 
 /-!
 # `main` on an honest run, every node exact

@@ -1,6 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteHint
+import LeanVM.Prover.ExecuteHint
+public import LeanVM.Prover.ExecuteDlog
+import LeanVM.Parameters.Generator
 
 /-!
 # The executor's logarithms are complete

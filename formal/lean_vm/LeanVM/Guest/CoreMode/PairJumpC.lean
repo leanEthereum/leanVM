@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairJump
-public import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.CoreMode.PairC
+public import LeanVM.Guest.CoreMode.HeapCSig
+public import LeanVM.Guest.CoreMode.PairDefs
+public import LeanVM.Guest.Bridge.AlignSpec
+import LeanVM.Guest.CoreMode.PairHeap
 
 /-!
 # Normalizations over `WrittenC`

@@ -7,8 +7,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocCall
-public import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocCall
+import LeanVM.Guest.CoreMode.HeapLocFact
+public import LeanVM.Guest.CoreMode.HeapLocSig
+public import LeanVM.Guest.CoreMode.HeapLocStep
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Parameters.Field
 
 /-!
 # Witnesses

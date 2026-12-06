@@ -9,10 +9,20 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.Res
 public import LeanVM.Guest.CoreMode.Fam.LoopTree
-public import LeanVM.Guest.CoreMode.Gen.LoopCheck
-public import LeanVM.Guest.EndExecEntry
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Fam.LoopIdx
+import LeanVM.Guest.CoreMode.Gen.LoopCheck
+import LeanVM.Guest.EndExecEntry
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.LoopIdx
+public import LeanVM.Guest.Memory.GuestLoops.Data
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.B2C.Chain
+import LeanVM.Guest.B2C.Chained
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.B2C.CplAll
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.SoundBase
+import Clean.Circuit.Explicit
 
 /-!
 # The termination facts of the entered instances

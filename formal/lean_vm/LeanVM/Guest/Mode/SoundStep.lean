@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Guest.Mode.Sem
+public import LeanVM.Guest.Mode.Frame
+import LeanVM.Prover.ExecuteKeccak
 
 /-!
 # What an executor step writes, and the walk's state updated

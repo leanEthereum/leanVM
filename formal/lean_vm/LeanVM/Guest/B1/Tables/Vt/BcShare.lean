@@ -7,13 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.Fresh
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Gkr.Spec
-public import LeanVM.Protocol.EndToEnd.Complete.BusShare
+import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Protocol.EndToEnd.Complete.BusShare
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Tables.Vt.Base
+public import LeanVM.Guest.B1.Common.Sponge
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The bytecode share

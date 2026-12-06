@@ -9,17 +9,20 @@
 module
 
 public import LeanVM.Guest.CoreMode.FrameSound
-public import LeanVM.Guest.CoreMode.PairHeap
 public import LeanVM.Guest.CoreMode.Post
+public import LeanVM.Guest.Mode.InvDefs
+public import LeanVM.Guest.CoreMode.StmtWalk
+public import LeanVM.Guest.CoreMode.HeapCSpec
+public import LeanVM.Guest.CoreMode.HeapC
+public import LeanVM.Guest.CoreMode.PairSpec
+public import Statement.Data.AdviceHints
+public import LeanVM.Guest.Mode.HintsCtx
 public import LeanVM.Guest.CoreMode.Spec
 public import LeanVM.Guest.CoreMode.HintW
 public import LeanVM.Guest.CoreMode.PairC
-public import LeanVM.Guest.Mode.InvDefs
 public import LeanVM.Guest.Bridge.JumpCellsSound
+public import LeanVM.Guest.CoreMode.PairHeap
 public import LeanVM.Guest.Bridge.AlignJump
-public import LeanVM.Guest.Mode.HintsCtx
-public import LeanVM.Guest.CoreMode.StmtWalk
-public import LeanVM.Guest.CoreMode.HeapCSpec
 
 /-!
 # The core route's frame interface

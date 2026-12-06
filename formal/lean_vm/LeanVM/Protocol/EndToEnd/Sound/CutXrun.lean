@@ -2,10 +2,9 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 public import LeanVM.Protocol.Whir.Sound.Cut
-public import LeanVM.Protocol.EndToEnd.Sound.Extractor
+import LeanVM.Protocol.EndToEnd.Sound.Extractor
 public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Verifier.Deferred
-public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 import LeanVM.Facts.Layout
 

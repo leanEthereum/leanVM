@@ -7,9 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.Glob
-public import LeanVM.Guest.FunctionTable
 
 /-!
 # Signatures and plain windows

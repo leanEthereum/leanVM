@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Commit
+public import LeanVM.Guest.B1.Bits.QueryWindows
+public import LeanVM.Guest.B1.Whir.Folds
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The query positions

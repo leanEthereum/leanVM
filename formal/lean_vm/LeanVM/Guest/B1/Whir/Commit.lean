@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Whir.Folds
 public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The level's message

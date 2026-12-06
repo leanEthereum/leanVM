@@ -8,11 +8,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Guest.B1.KeccakGkr.VkHead
+import Clean.Circuit.Expression
+import LeanVM.Guest.CoreMode.Fam.FamDefs
 
 /-!
 # `verify_keccak`'s returned cursors

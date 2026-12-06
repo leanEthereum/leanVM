@@ -6,15 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Eq.EqPrefix
+import LeanVM.Guest.B1.Eq.EqPrefix
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«eq_prefix_chain_rev»
-import LeanVM.Guest.Data.ValNames.«eq_prefix_run_rev__L»
+import LeanVM.Guest.Data.ValNames.eq_prefix_chain_rev
+import LeanVM.Guest.Data.ValNames.eq_prefix_run_rev__L
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Family
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Eq.MeaningP
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.Vc
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `eq_prefix_run_rev`, `eq_prefix_chain_rev`

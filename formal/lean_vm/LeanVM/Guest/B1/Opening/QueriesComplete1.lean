@@ -9,6 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Opening.QueriesHonest
 public import LeanVM.Guest.B1.Opening.WalkMatch
+public import LeanVM.Guest.B1.Opening.Interface
+import LeanVM.Guest.B1.Opening.QueriesRow
+import Mathlib.Data.List.GetD
 
 /-!
 # A deeper row, completeness

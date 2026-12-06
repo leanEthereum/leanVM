@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.Budget.LiftB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.Budget.LiftB
+import LeanVM.Guest.B1.Bits.GrindPlaced
+public import LeanVM.Guest.Lift.RegD
+public import LeanVM.Guest.Memory.Size
+import Statement.LeanDa
 
 /-!
 # Leaf callees, placed and bounded

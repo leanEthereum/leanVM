@@ -11,6 +11,10 @@ public import LeanVM.Guest.B1.Opening.QueriesPlaced1
 public import LeanVM.Guest.B1.Opening.LeafPops
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Opening.QueriesComplete2
+import LeanVM.Guest.B1.Opening.QueriesComplete1
+import LeanVM.Guest.B1.Opening.Nodes
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A deeper iteration, at the honest values

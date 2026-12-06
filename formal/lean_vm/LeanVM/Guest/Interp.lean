@@ -9,8 +9,9 @@
 module
 
 public import LeanVM.Guest.Core
-public import Statement.Fast.Keccak
+import Statement.Fast.Keccak
 public import Std.Data.HashMap
+public import LeanVM.Guest.Word
 
 /-!
 # The core IR interpreter

@@ -7,11 +7,18 @@
 
 module
 
-public import LeanVM.Guest.EndExecAFrame
-public import LeanVM.Guest.CoreMode.Fam.ResT
-public import LeanVM.Guest.CoreMode.Fam.Down
+import LeanVM.Guest.EndExecAFrame
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Bridge.AllocFrDefs
-public import LeanVM.Guest.Bridge.AllocChk.All
+import LeanVM.Guest.Bridge.AllocChk.All
+public import LeanVM.Guest.EndExecAReady
+public import LeanVM.Guest.Memory.LoopPath
+import LeanVM.Guest.EndExecCAlign
+import LeanVM.Guest.Bridge.Pair
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.B2C.FnIdx
+import Clean.Air.Verifier
 
 /-!
 # The callee frames' sizes

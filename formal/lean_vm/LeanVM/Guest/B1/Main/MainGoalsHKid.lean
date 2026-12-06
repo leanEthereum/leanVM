@@ -7,19 +7,21 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Load
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.B1.Main.KidBlockC
-public import LeanVM.Guest.B1.Main.KidsT
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Main.KidCoverAt
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Protocol.Verifier.DeferredShape
+public import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Main.KidsT
 
 /-!
 # `main`'s honest words, by buffer

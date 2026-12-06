@@ -9,7 +9,6 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.Local.Fold
-public import LeanVM.Guest.Packed.Lanes
 public import LeanVM.Guest.CoreMode.Fam.LoopFast
 
 /-!

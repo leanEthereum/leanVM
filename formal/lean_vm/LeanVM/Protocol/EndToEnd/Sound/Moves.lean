@@ -16,6 +16,7 @@ import LeanVM.Facts.Layout
 public import LeanVM.Protocol.Verifier.KeccakPack
 public import LeanVM.Protocol.Compile.Spec
 import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.RunWithHash
 
 /-!
 # The prover moves of the leanVM verifier

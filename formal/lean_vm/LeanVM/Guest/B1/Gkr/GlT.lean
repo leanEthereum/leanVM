@@ -11,12 +11,12 @@ public import LeanVM.Guest.B1.Gkr.LayerTail
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Gkr.Round
 
 /-!
 # A radix-four layer's templates

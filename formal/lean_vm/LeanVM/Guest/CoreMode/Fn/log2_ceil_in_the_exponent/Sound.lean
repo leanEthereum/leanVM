@@ -10,8 +10,14 @@ module
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.CoreMode.Fn.log2_ceil_in_the_exponent.Data
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«log2_ceil_in_the_exponent__L»
+import LeanVM.Guest.Data.ValNames.log2_ceil_in_the_exponent__L
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Bits.MeaningP
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.Bits.Log2
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.CoreMode.Gen.CarryOk
 
 namespace LeanVM.Guest.EndExec
 

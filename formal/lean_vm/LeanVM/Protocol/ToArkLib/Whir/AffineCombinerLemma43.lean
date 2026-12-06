@@ -2,23 +2,26 @@ module
 
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.MvPolynomial.PDeriv
-import Mathlib.Tactic
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.FractionFieldResultant
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.ResultantSpecialization
+import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+import ArkLib.Data.Polynomial.FrobeniusContraction
+import ArkLib.Data.Polynomial.FractionFieldResultant
+import ArkLib.Data.Polynomial.ResultantDegree
+import ArkLib.Data.Polynomial.ResultantSpecialization
 public import Mathlib.FieldTheory.Perfect
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerFactor
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDefs
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerCore
 public import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
-public import Mathlib.LinearAlgebra.Dimension.Free
+import Mathlib.LinearAlgebra.Dimension.Free
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
 public import Mathlib.Algebra.MvPolynomial.Basic
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Mathlib.RingTheory.Polynomial.UniqueFactorization
+import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
+import Mathlib.RingTheory.Polynomial.UniqueFactorization
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Monotonicity.Lemmas
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # Lemma 4.3 and the affine fold round

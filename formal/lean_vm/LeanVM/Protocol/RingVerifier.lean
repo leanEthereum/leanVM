@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Protocol.RingMap
-public import Statement.Verifier.Lib
+public import Statement.Verifier.RingSwitch
 
 /-!
 # The verifier's ring switching

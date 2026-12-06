@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Candidates
 import LeanVM.Protocol.ToArkLib.Whir.Interleaved
-public import LeanVM.Protocol.Whir.Sound.Prob
+import LeanVM.Protocol.Whir.Sound.Prob
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 import LeanVM.Protocol.Field
 public import LeanVM.Protocol.Whir.Sound.FoldRound
@@ -10,14 +10,17 @@ public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-import Mathlib.Tactic
+import ArkLib.Data.CodingTheory.ReedSolomon
 public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis
-import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Phases
+import LeanVM.Protocol.Whir.SubspaceAt
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Monotonicity.Lemmas
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # The specification of the WHIR opening

@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.FlatG
-public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.UniformF
+public import LeanVM.Guest.B1.Main.KidsT
+public import LeanVM.Guest.B1.Tables.FlatAt
 
 /-!
 # Callees reading earlier callees' buffers, within a bound
@@ -28,7 +30,7 @@ import LeanVM.Guest.StmtsAppend
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

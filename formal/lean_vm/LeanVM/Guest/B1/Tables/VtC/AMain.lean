@@ -13,20 +13,25 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 public import LeanVM.Guest.B1.Tables.VtC.AOracle
 public import LeanVM.Guest.B1.Tables.VtC.SLoads
-public import LeanVM.Guest.B1.Tables.VtC.ZTail
-public import LeanVM.Guest.B1.Tables.VtC.ZInBuf
-public import LeanVM.Guest.B1.Tables.VtC.FComplete
+import LeanVM.Guest.B1.Tables.VtC.ZTail
+import LeanVM.Guest.B1.Tables.VtC.ZInBuf
+import LeanVM.Guest.B1.Tables.VtC.FComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.ToMathlib.List
-public import LeanVM.Guest.B1.Tables.VtC.BMain
+import LeanVM.Guest.B1.Tables.VtC.BMain
 public import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.Tables.VtC.BBc
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
-public import LeanVM.Guest.B1.Tables.VtC.ZSetup
-public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
-public import LeanVM.Guest.B1.Tables.VtC.FData
-public import LeanVM.Guest.B1.Tables.VtC.APull
+import LeanVM.Guest.B1.Tables.VtC.ZSetup
+import LeanVM.Guest.B1.Tables.VtC.FData
+import LeanVM.Guest.B1.Tables.VtC.APull
+public import LeanVM.Guest.B1.Tables.Vt.AsmForms
+import LeanVM.Guest.B1.Tables.Vt.BcShare
+import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Gkr.Root
 
 /-!
 # Between the ranges

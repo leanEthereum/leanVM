@@ -7,16 +7,29 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
-public import LeanVM.Guest.CoreMode.Fn.opening_first.Data
 public import LeanVM.Guest.CoreMode.Fn.level_queries.Sem
-public import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.B1.Whir.LqMarks
-public import LeanVM.Guest.B1.Opening.QueriesAllW
+import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.Whir.LqMarks
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.TermDefs
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.Memory.GuestLoops.Data
+public import LeanVM.Guest.B1.Opening.QueriesFlatC
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.Place.LqProof
+import LeanVM.Guest.B1.Opening.QueriesMainW
+import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Opening.QueriesFns
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.LqSound
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.Bool
 
 /-!
 # The level at the opening functions' instances

@@ -6,8 +6,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.PairRun
-public import LeanVM.Guest.CoreMode.FrameKEq
+import LeanVM.Guest.CoreMode.PairRun
+import LeanVM.Guest.CoreMode.FrameKEq
+public import LeanVM.Guest.CoreMode.FrameK
+public import LeanVM.Guest.CoreMode.PairDefs
 
 /-!
 # The pairing's oracle and stores from their lists

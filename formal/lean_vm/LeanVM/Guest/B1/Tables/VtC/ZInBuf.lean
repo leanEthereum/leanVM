@@ -7,10 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.ZTail
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
+import LeanVM.Guest.B1.Tables.VtC.InBuf
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+import LeanVM.Guest.B1.Tables.VtC.ZBase
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The loads, inside buffers

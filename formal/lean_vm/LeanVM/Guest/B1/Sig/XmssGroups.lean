@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.B1.Sig.Shapes
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The codeword's groups of four

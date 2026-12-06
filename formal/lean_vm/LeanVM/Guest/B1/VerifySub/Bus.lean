@@ -6,15 +6,17 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Known
 public import LeanVM.Guest.B1.VerifySub.Split
 public import LeanVM.Guest.B1.Bits.BusGrind
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.B1.VerifySub.Front
 public import LeanVM.Guest.B1.VerifySub.Template
 public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.MessageComplete
+import LeanVM.Guest.B1.Fs.MessageComplete
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.VerifySub.Mid
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The bus challenges

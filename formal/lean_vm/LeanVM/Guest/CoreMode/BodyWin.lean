@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.RouteWin
+import LeanVM.Guest.Bridge.JumpCellsSound
 
 /-!
 # A window of a long body, one walk

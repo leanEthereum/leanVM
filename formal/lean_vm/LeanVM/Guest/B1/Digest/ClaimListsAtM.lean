@@ -8,14 +8,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListAtTB
+import LeanVM.Guest.B1.Digest.ClaimListAtTB
 public import LeanVM.Guest.B1.Digest.MonoAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
+import LeanVM.Guest.Data.ValNames.child_claim_list_digest
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Digest.ChildListAt
 public import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.ClaimListCChk
+public import LeanVM.Guest.Budget.Bounded
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # A child's claim list, on either walk

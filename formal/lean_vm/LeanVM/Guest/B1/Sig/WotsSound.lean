@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.WotsT
 public import LeanVM.Guest.B1.Sig.KeccakMsg
+public import LeanVM.Guest.Value.Tower
 
 /-!
 # WOTS+C, sound

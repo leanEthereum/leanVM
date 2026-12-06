@@ -10,8 +10,7 @@ module
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.B1.Digest.Steps
-import LeanXmss.Codec
-import Sphincs.Codec
+import LeanVM.Guest.Value.Tower
 
 /-!
 # `main`: claims, digests and cells

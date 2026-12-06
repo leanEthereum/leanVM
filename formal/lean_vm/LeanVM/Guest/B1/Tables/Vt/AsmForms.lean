@@ -7,18 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmRun
-public import LeanVM.Guest.B1.Tables.Vt.FormsT0
-public import LeanVM.Guest.B1.Tables.Vt.FormsT1
-public import LeanVM.Guest.B1.Tables.Vt.FormsT2
-public import LeanVM.Guest.B1.Tables.Vt.FormsT3
-public import LeanVM.Guest.B1.Tables.Vt.FormsT4
-public import LeanVM.Guest.B1.Tables.Vt.FormsT5
-public import LeanVM.Guest.B1.Tables.Vt.PullSels
+import LeanVM.Guest.B1.Tables.Vt.FormsT0
+import LeanVM.Guest.B1.Tables.Vt.FormsT1
+import LeanVM.Guest.B1.Tables.Vt.FormsT2
+import LeanVM.Guest.B1.Tables.Vt.FormsT3
+import LeanVM.Guest.B1.Tables.Vt.FormsT4
+import LeanVM.Guest.B1.Tables.Vt.FormsT5
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
-public import LeanVM.Guest.B1.Tables.Vt.SpecTotals
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.SpecTotals
+public import LeanVM.Guest.B1.Tables.Vt.Pi
+public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+public import LeanVM.Guest.B1.Tables.Vt.PullSels
 
 /-!
 # The evaluations and the forms' values

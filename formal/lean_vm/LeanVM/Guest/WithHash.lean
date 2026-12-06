@@ -9,9 +9,7 @@
 
 module
 
-public import Statement.LeanVmGuest
 public import LeanVM.Protocol.WithHash
-public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.Batch.Bounded
 public import Common.DigestBytes
 

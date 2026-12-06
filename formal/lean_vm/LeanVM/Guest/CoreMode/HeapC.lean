@@ -12,6 +12,8 @@ public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 public import LeanVM.Guest.Memory.SelArm
 import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.Memory.Static
+public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # The heap check with calls and loops

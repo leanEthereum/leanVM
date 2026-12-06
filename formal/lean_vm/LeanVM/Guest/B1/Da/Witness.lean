@@ -10,9 +10,8 @@
 module
 
 public import LeanVM.Guest.B1.Da.VerifyMath
-public import LeanVM.Guest.B1.Da.PaddingComplete
-public import LeanVM.Protocol.KeccakHash
 import LeanVM.ToMathlib.Finset
+import Mathlib.Data.List.GetD
 
 /-!
 # A witness, cell by cell

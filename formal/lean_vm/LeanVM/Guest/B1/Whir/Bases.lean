@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Data.List.GetD
 
 /-!
 # The basis rows
@@ -24,7 +25,7 @@ folds, then the tail challenges, `X t`), the guest first takes the product of th
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CFinEval
-public import LeanVM.Guest.B1.Whir.ResLoop
+import LeanVM.Guest.B1.Whir.ResLoop
 
 /-!
 # The residual steps, in order

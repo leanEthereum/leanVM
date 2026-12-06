@@ -8,10 +8,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Bits.MeaningP
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
 # Messages and challenge runs (`opening_message`, `squeeze_point_from`)

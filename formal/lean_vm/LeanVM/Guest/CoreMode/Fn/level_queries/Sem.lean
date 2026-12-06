@@ -6,10 +6,12 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.level_repeats.Sem
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreMode.Fn.level_repeats.Data
+public import LeanVM.Guest.Memory.Straight
+public import LeanVM.Guest.B1.Whir.HelperT
 
 /-!
 # `level_queries`: the opened queries' folds, from `opening_queries` to `level_repeats`

@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.IndexMle
+import LeanVM.Guest.B1.Selectors.IndexMle
 public import LeanVM.Guest.B1.Selectors.Interface
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«block_selector__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.block_selector__L
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `block_selector`
@@ -27,7 +29,7 @@ two last products (`bsFound`, by kernel evaluation for all `n < 34`).
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

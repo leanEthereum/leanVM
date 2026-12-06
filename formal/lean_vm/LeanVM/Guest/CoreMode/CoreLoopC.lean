@@ -6,12 +6,22 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoop
+import LeanVM.Guest.CoreMode.CoreLoop
 public import LeanVM.Guest.CoreMode.LoopBC
-public import LeanVM.Guest.CoreMode.PairLoopC
-public import LeanVM.Guest.CoreMode.LoopPtr
+import LeanVM.Guest.CoreMode.PairLoopC
+import LeanVM.Guest.CoreMode.LoopPtr
 public import LeanVM.Guest.Mode.InvCert
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreMode.LoopSigP
+import LeanVM.Guest.CoreMode.CoreJump
+import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.PairJumpC
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Parameters.Field
 
 /-!
 # The core route for a loop helper

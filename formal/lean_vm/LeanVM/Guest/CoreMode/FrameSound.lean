@@ -1,7 +1,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.FramePass
-public import LeanVM.Guest.Mode.Step
+import LeanVM.Guest.Mode.Step
+public import LeanVM.Guest.CoreMode.FrameOp
+public import LeanVM.Guest.Mode.SoundHint
+import LeanVM.Guest.Mode.SoundStep
+import LeanVM.Parameters.Field
 
 /-!
 # The frame walk is sound

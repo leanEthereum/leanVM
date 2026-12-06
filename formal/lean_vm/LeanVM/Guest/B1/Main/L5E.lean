@@ -9,10 +9,10 @@ module
 
 public import LeanVM.Guest.B1.Main.L5RPops
 public import LeanVM.Guest.B1.Main.MainHonestE
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.Exact.FreeMain
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.Exact.FreeMain
 public import LeanVM.Guest.Data.NameStrings
+import Clean.Circuit.Explicit
 
 /-!
 # The children loop, every node exact

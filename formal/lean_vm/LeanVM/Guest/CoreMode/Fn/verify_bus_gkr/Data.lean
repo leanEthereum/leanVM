@@ -8,7 +8,7 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
+public import LeanVM.Guest.Core
 
 namespace LeanVM.Guest.CoreMode.Own.verify_bus_gkr
 

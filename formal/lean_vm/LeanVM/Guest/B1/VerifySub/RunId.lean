@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.B1.Whir.Interface
 public import LeanVM.Guest.B1.Tables.RunF
 public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Verifier.Deferred
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # Deployed runs, for completeness

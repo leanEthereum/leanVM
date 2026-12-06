@@ -10,6 +10,8 @@ module
 public import LeanVM.Protocol.Extraction.Fast.DiscreteLog
 public import LeanVM.Guest.Located.ReplayFast
 public import LeanVM.Guest.B1.VerifySub.Proof
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
 
 /-!
 # The decoder's logarithms, computable

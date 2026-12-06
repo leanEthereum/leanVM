@@ -7,17 +7,23 @@
 
 module
 
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.B1.Digest.ClaimListsAtMP
-public import LeanVM.Guest.B1.Main.MainPushes
+import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsHL5TB
 public import LeanVM.Guest.Budget.BoundedL
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.MainGoalsClT
 public import LeanVM.Guest.B1.Digest.ClaimListsAtM
+public import LeanVM.Guest.B1.Main.MainHonestT
+import LeanVM.Guest.B1.Main.KidCoverAtB
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # A child's claim list's honest shape

@@ -6,11 +6,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmPops
-public import LeanVM.Guest.B1.Whir.QRecs
-public import LeanVM.Guest.B1.Whir.Sound
-public import LeanVM.Guest.B1.Common.MemSize
+import LeanVM.Guest.B1.Place.ArmPops
+import LeanVM.Guest.B1.Whir.QRecs
+import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Place.ArmLift
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.FactsAll
+import LeanVM.Guest.B1.Whir.Flatness
 
 /-!
 # The arm's `level_queries` frames

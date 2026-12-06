@@ -8,9 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.PairSpec
-public import LeanVM.Guest.CoreMode.HeapC
-public import LeanVM.Guest.Bridge.JumpCellsSound
-public import LeanVM.Guest.Bridge.AlignJump
+public import LeanVM.Guest.CoreMode.HeapCSig
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Bridge.Track
 
 /-!
 # The pairing over `WrittenC`

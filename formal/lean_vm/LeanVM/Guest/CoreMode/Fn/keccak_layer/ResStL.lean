@@ -6,15 +6,28 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
-public import LeanVM.Guest.B1.KeccakGkr.VkChain
+import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
+import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.KeccakGkr.VkT
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.KeccakGkr.VkHolds
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Guest.B1.KeccakGkr.LayerProof
+import LeanVM.Guest.B1.KeccakGkr.LayerSecB
+import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import Clean.Circuit.Explicit
 
 /-!
 # `keccak_layer`'s cursor

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.LoopFast
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.Memory.Family
 
 /-!
 # The loop facts, for the kernel

@@ -10,22 +10,22 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmLay
 public import LeanVM.Guest.B1.Place.LqAtOP
-public import LeanVM.Guest.B1.Place.LqProof
+import LeanVM.Guest.B1.Place.LqProof
 public import LeanVM.Guest.B1.Place.Lq
 public import LeanVM.Guest.B1.Place.Lr
 public import LeanVM.Guest.B1.Place.ArmXT
 public import LeanVM.Guest.B1.Place.LpAtE
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Whir.CParting
+import LeanVM.Guest.B1.Place.LpProof
+import LeanVM.Guest.B1.Whir.CParting
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Place.ArmSlow
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Place.ArmDataBody0
-public import LeanVM.Guest.B1.Place.ArmDataBody1
-public import LeanVM.Guest.B1.Place.ArmDataBody2
-public import LeanVM.Guest.B1.Place.ArmDataBody3
-public import LeanVM.Guest.B1.Place.ArmDataLv0
-public import LeanVM.Guest.B1.Place.ArmDataLv1
+import LeanVM.Guest.B1.Place.ArmDataBody0
+import LeanVM.Guest.B1.Place.ArmDataBody1
+import LeanVM.Guest.B1.Place.ArmDataBody2
+import LeanVM.Guest.B1.Place.ArmDataBody3
+import LeanVM.Guest.B1.Place.ArmDataLv0
+import LeanVM.Guest.B1.Place.ArmDataLv1
 public import LeanVM.Guest.B1.Place.HelperAt
 public import LeanVM.Guest.B1.Bits.QueryWindowsAt
 public import LeanVM.Guest.B1.Whir.SlowSpec
@@ -33,7 +33,8 @@ public import LeanVM.Guest.B1.Whir.Config
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.Lift.RegD
 public import LeanVM.Guest.B1.Place.OsKidsB
-public import LeanVM.Guest.Budget.BoundedR
+public import LeanVM.Guest.B1.Place.ArmDataDefs
+import Mathlib.Data.List.GetD
 
 /-!
 # `level_residual_slow`, placed

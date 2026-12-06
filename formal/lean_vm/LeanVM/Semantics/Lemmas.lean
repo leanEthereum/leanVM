@@ -8,9 +8,8 @@
 module
 
 public import Statement.LeanIsa
-public import FastFields.QuadExt
-public import FastFields.FieldWords
-public import LeanVM.Parameters.Isa
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Lemmas about leanISA

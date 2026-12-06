@@ -8,7 +8,7 @@
 
 module
 
-public import Mathlib.Data.Nat.Basic
+public import Mathlib.Data.Nat.Notation
 
 /-!
 # Completeness certificate data

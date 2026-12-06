@@ -9,10 +9,16 @@
 module
 
 public import LeanVM.Guest.Batch.RomSpec
-public import LeanVM.Protocol.EndToEnd.Sound.Statements
+import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Facts.BytecodeShape
+import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Batch.Bounded
+public import LeanVM.Protocol.Compile.Rom.Sound
+public import LeanVM.Protocol.Compile.Cost
+public import LeanVM.Protocol.Compile.SpecRules.Cert
+public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import Clean.Circuit.Explicit
+import LeanVM.Guest.Batch.Prog
 
 /-!
 # The batching in the random-oracle model

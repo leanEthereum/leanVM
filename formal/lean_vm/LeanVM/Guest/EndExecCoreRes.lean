@@ -8,12 +8,18 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResF
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.EndExecCoreSplit
-public import LeanVM.Guest.CoreMode.HeapCSound
-public import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.Sig.Decide
+import Clean.Circuit.Basic
+import Mathlib.RingTheory.SimpleRing.Principal
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # The residual families, sound

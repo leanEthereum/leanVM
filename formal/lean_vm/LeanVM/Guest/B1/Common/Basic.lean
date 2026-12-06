@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.CoreFind
 public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Keccak
-public import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Bits
 public import LeanVM.Guest.ExpTables
-public import Mathlib.Data.List.GetD
+public import LeanVM.Parameters.Field
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
 
 /-!
 # B1: shared vocabulary
@@ -47,7 +47,7 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

@@ -7,10 +7,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCLast
+import LeanVM.Guest.B1.Digest.ChildListCLast
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_last__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.ChildListCRec
+public import LeanVM.Guest.Memory.Straight
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.ChildList
+import LeanVM.Guest.B1.Digest.ChildListLasts
 
 /-!
 # The last child claims' honest valuation

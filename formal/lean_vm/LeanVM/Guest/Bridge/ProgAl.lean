@@ -7,16 +7,16 @@
 module
 
 public import LeanVM.Guest.Bridge.ProgAl.All
-public import LeanVM.Guest.Bridge.ProgAlKeys
-public import LeanVM.Guest.B2C.FrameAll
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.TrieExact
-public import LeanVM.Guest.Exec
+import LeanVM.Guest.Bridge.ProgAlKeys
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.Exec
 public import LeanVM.Guest.JumpTable
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Bytecode
 
 /-!
 # The deployed guest's alignment

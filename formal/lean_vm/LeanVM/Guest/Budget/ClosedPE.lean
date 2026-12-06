@@ -7,14 +7,23 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedP
+import LeanVM.Guest.Budget.ClosedP
 public import LeanVM.Guest.Budget.FinalPE
-public import LeanVM.Guest.B1.Main.MainLoop3E
-public import LeanVM.Guest.Exact.MainLoop2
-public import LeanVM.Guest.B1.Main.L5E
-public import LeanVM.Guest.B1.Main.VsDeployedE
-public import LeanVM.Guest.B2C.RunsInj
+import LeanVM.Guest.B1.Main.MainLoop3E
+import LeanVM.Guest.Exact.MainLoop2
+import LeanVM.Guest.B1.Main.L5E
+import LeanVM.Guest.B1.Main.VsDeployedE
+import LeanVM.Guest.B2C.RunsInj
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CRecHosPE
+public import LeanVM.Guest.Budget.DeployedBudget
+public import LeanVM.Guest.Budget.ClosedDefs
+import LeanVM.Guest.B1.Main.MainGoalsClR
+import LeanVM.Guest.Count.Instances
+import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
+import LeanVM.Guest.B2C.RunsFit
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.Start
 
 /-!
 # `main` within the deployed budget, every node exact

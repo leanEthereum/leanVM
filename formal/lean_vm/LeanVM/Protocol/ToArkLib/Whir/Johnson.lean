@@ -8,9 +8,11 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Whir.Interleaved
-import LeanVM.Protocol.ToArkLib.Whir.JohnsonCount
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-import Mathlib.Tactic
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.Monotonicity.Lemmas
+import ArkLib.Data.Finset.PairwiseIntersection
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # The Johnson bound for interleaved codes

@@ -6,12 +6,17 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreSlot
+import LeanVM.Guest.CoreMode.CoreSlot
 public import LeanVM.Guest.CoreMode.CorePtr
 public import LeanVM.Guest.CoreMode.CoreLink
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.WalkS
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.CoreMode.HeapCSound
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Field
 
 /-!
 # The heap facts and the body's values

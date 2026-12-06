@@ -8,7 +8,9 @@
 module
 
 public import Statement.Prover.Mle
-public import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
+public import LeanVM.Protocol.EndToEnd.Claims
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # Array tables

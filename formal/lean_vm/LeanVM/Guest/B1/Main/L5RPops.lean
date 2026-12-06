@@ -10,22 +10,24 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
-public import LeanVM.Guest.Budget.FinalP
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.MainPopsSR
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainGoalsG
+import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Da.DaPops
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
 public import LeanVM.Guest.B1.Main.MainPops
-public import LeanVM.Guest.B1.Main.MainNoWit
-public import LeanVM.Guest.B1.Digest.ClaimListPops
+import LeanVM.Guest.B1.Main.MainNoWit
+import LeanVM.Guest.B1.Digest.ClaimListPops
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Explicit
 
 /-!
 # The children loop's pops

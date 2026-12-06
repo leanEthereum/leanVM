@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Final
-public import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.FnIdx
+public import LeanVM.Guest.Emit.CplK
+public import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # The callees' self cells

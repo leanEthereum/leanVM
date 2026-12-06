@@ -7,8 +7,8 @@
 
 module
 
-import LeanVM.Protocol.Keccak.Candidate
 public import LeanVM.Protocol.Keccak.Multilinear
+import LeanVM.Protocol.Keccak.Linear
 
 /-!
 # The slot weights

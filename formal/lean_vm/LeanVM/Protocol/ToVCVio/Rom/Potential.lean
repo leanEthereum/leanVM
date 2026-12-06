@@ -9,7 +9,6 @@ module
 
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.EvalDist.ProbabilityNotation
 import ToCslib.Probability.UniformOn
 

@@ -7,11 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Merkle.Climb
+import LeanVM.Guest.B1.Merkle.Climb
 public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Protocol.KeccakHash
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
 
 /-!
 # The honest cap

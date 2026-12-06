@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Mode.Abs
+public import Statement.Prover.Execute
 
 /-!
 # A function's hints by offset
@@ -13,7 +13,6 @@ each function's entry, length and entries, `flatFns` the whole), its functions' 
 
 namespace LeanVM.Guest.Mode
 
-open LeanVM.Guest.Exec
 open LeanVM.Prover.Exec (Hint BitsDest)
 
 @[expose] public section

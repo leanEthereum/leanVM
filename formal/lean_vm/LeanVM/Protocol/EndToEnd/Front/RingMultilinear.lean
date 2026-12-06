@@ -7,9 +7,8 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Front.RingSwitch
 public import LeanVM.Protocol.EndToEnd.Claims
-public import ArkLib.Data.CodingTheory.ReedSolomon
+import LeanVM.Protocol.RingVerifier
 
 /-!
 # The ring claim's weight is multilinear

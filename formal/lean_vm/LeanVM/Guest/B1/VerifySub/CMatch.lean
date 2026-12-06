@@ -6,15 +6,23 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Sig
+import LeanVM.Guest.B1.VerifySub.H.Sig
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.VerifySub.CLoads
-public import LeanVM.Guest.B1.VerifySub.H.TermC
+import LeanVM.Guest.B1.VerifySub.CLoads
+import LeanVM.Guest.B1.VerifySub.H.TermC
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.VerifySub.H.KFacts
-public import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.KFacts
+import LeanVM.Guest.B1.VerifySub.H.Vt
+public import LeanVM.Guest.B1.VerifySub.CSig
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.Lanes
+import LeanVM.Guest.B1.VerifySub.Tail
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The frames

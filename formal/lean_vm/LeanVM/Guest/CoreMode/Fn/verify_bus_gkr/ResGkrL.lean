@@ -6,10 +6,23 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
+import LeanVM.Guest.CoreMode.Fam.ResF
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.B1.Gkr.GlT
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.Gkr.GlCurs
+import LeanVM.Guest.B2C.FrameAll
+import Clean.Circuit.Explicit
 
 /-!
 # A layer's loop's cursor

@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Exec
+public import LeanVM.Guest.Logic
+public import LeanVM.Guest.ExecCore
+import LeanVM.Semantics.Lemmas
 
 /-!
 # Counted runs

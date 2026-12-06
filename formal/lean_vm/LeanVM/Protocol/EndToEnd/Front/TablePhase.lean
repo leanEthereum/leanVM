@@ -2,12 +2,8 @@ module
 
 public import LeanVM.Protocol.TableSumcheck
 public import LeanVM.Protocol.EndToEnd.Front.BusDoom
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Multivariate.Eval
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
-import LeanVM.Protocol.Verifier
 public import LeanVM.Protocol.EndToEnd.Front.BusShare
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.BusSecurity

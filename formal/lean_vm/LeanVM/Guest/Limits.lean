@@ -8,12 +8,11 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Hints
-public import LeanVM.Protocol.Verifier.DeferredShape
+import LeanVM.Guest.Batch.Def
 public import Statement.LeanVmGuest
 public import Statement.LeanVmGuestCompleteness
 public import LeanVM.Guest.AcceptableChild
+public import LeanVM.Guest.Coverage
 
 /-!
 # The limits of the guest's completeness

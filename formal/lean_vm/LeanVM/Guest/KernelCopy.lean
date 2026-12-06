@@ -8,6 +8,7 @@
 module
 
 public meta import Lean.Elab.Command
+public import Lean.Data.NameMap.Basic
 
 /-!
 # `kernel_copy`, the command

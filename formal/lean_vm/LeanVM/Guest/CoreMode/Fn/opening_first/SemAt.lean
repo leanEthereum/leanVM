@@ -6,11 +6,19 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.opening_first.Sem
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.SemAt
+import LeanVM.Guest.CoreMode.Fn.opening_first.Sem
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemAt
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
-public import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
+public import LeanVM.Guest.CoreMode.CoreRes
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.Opening.QueriesSound
+import LeanVM.Guest.B1.Opening.QueriesFns
+import Clean.Circuit.Explicit
 
 /-!
 # `opening_first` at its honest instances

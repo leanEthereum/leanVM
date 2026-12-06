@@ -7,9 +7,8 @@
 module
 
 public import LeanVM.Guest.Bridge.AlignDefs
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.B2C.KernelList
+public import LeanVM.Guest.Memory.Alloc
 
 /-!
 # The jump cells' data

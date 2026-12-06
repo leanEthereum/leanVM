@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
+public import LeanVM.Guest.B1.Digest.ClaimListCChk
 
 namespace LeanVM.Guest.B1.Digest
 

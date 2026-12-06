@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkWalkOpen
-public import LeanVM.Ram.Price.Extractor.LinkAsmCertificates
+import LeanVM.Ram.Price.Extractor.LinkAsmCertificates
+public import LeanVM.Ram.Decoder.CompiledWalk
+public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+import LeanVM.Ram.Price.Decoder.LinkConst
 
 /-!
 # The decoder compiled: the deferring verifier's skeleton

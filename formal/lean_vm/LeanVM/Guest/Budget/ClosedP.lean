@@ -8,18 +8,15 @@
 
 module
 
-public import LeanVM.Guest.Budget.ClosedDefs
-public import LeanVM.Guest.Budget.DeployedBudget
-public import LeanVM.Guest.Count.VsWordsOs
-public import LeanVM.Guest.B1.Main.VerifySubGoals
-public import LeanVM.Guest.B2C.RunsConsec
-public import LeanVM.Guest.B1.Whir.CRecHos
-public import LeanVM.Guest.B1.Place.ArmPops
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.B1.Main.L5RPops
-public import LeanVM.Guest.B1.Main.MainPopsSR
-public import LeanVM.Guest.B1.Main.MainGoalsClR
 public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
+public import LeanVM.Guest.Count.Words
+public import LeanVM.Facts.Guest
+import LeanVM.Guest.Count.Instances
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Budget.ClosedDefs
+import LeanVM.Guest.B1.VerifySub.CSig
+import LeanVM.Guest.B1.Bits.QueryWindowsAt
+import LeanVM.Guest.Start
 
 /-!
 # `main` within the deployed budget, with its pops

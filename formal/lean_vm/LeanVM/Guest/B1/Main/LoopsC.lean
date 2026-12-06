@@ -9,14 +9,19 @@ module
 
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.B1.Sig.XmssSegData
+import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.B1.Main.Interface
+public import LeanVM.Guest.B1.Da.Interface
+public import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s loops, under a call relation

@@ -7,7 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Tables.FlatLift
-public import Statement.LeanDa
+import Statement.LeanDa
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Budget.Kids
+import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
 
 /-!
 # Flat functions, placed, by a tree of honest shape
@@ -21,7 +27,7 @@ callee at its honest arguments, on every memory defined below `2^κ` holding the
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Fwd
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Protocol.Verifier (gen)

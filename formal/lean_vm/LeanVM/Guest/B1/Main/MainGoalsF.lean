@@ -9,16 +9,12 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.Limits
-public import LeanVM.Protocol.Verifier.Load
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Digest.LoopComplete
-import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Digest.LoopComplete
 import LeanVM.Guest.B1.Digest.Lists
+import LeanVM.Guest.B1.Da.AtBase
 
 /-!
 # `main`'s first loops, checked

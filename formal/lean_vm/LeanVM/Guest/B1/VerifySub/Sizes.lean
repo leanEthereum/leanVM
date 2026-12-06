@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Tables.InterfaceP
-public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Run
 import LeanVM.Facts.Layout
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The sizes and the layout's logarithms

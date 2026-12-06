@@ -7,10 +7,9 @@
 
 module
 
-public import LeanVM.Prover.Corr
 public import Statement.Prover.Script
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-public import LeanVM.Protocol.Field
+import LeanVM.Protocol.Field
 import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.BigOperators
 

@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Local.Step
+import LeanVM.Parameters.Field
 
 /-!
 # An atom's instructions

@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Extractor.CompiledHash
 public import LeanVM.Ram.Price.Extractor.LinkAsmSponge
 public import LeanVM.Ram.Price.Extractor.LinkTranscript
+import LeanVM.Ram.Price.Extractor.LinkKeys
 
 /-!
 # Compiled prices: the bytecode's hash on its own table

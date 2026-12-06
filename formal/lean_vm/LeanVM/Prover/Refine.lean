@@ -10,12 +10,10 @@
 module
 
 public import Statement.Prover.Run
-public import Statement.LeanVmGuest
 public import LeanVM.Protocol.Whir.Complete.Script
-public import LeanVM.Protocol.Compile.Rom.Complete
-public import LeanVM.Protocol.Verifier.Cost
+import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHash
+public import LeanVM.Protocol.Compile.Rom.Prover
 
 /-!
 # The runner is the specification's prover

@@ -7,15 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
-public import LeanVM.Guest.B1.VerifySub.H.TermCtx
-public import LeanVM.Guest.B1.VerifySub.H.WhirLen
-public import LeanVM.Guest.B1.VerifySub.TermGlue
-public import LeanVM.Guest.B1.Terminal.TermCompleteB
-public import LeanVM.Guest.B1.Terminal.TermWeight
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.B1.VerifySub.H.WhirLen
+import LeanVM.Guest.B1.VerifySub.TermGlue
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.VerifySub.H.Lin
 public import LeanVM.Guest.B1.Bits.Log2Placed
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.Placement.Kappas
 
 /-!
 # The callees' regions

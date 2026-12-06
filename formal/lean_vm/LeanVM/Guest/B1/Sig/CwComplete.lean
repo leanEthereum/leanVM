@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsGroupComplete
+import LeanVM.Guest.B1.Sig.WotsGroupComplete
 public import LeanVM.Guest.B1.Sig.CwKeep
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.B1.Sig.Shifts
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
 
 /-!
 # A group, complete

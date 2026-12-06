@@ -11,11 +11,11 @@ module
 
 public import LeanVM.Guest.Pack.sp_wots.Core
 public import LeanVM.Guest.B1.Sig.SpWotsGroups
-public import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.Fast.SpWots
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
+import LeanVM.Guest.Fast.SpWotsTablesCheck
 
 /-!
 # `sp_wots`, sound

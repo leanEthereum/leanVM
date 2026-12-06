@@ -8,10 +8,7 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Rom
-public import Statement.LeanVmGuest
-public import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHash
 
 /-!
 # The honest prover of a child

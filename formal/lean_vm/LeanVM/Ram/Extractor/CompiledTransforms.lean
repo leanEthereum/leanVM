@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledWords
+public import LeanVM.Ram.Extractor.CompiledDecode
+public import LeanVM.Protocol.Whir.Fast.LocatorWht
+public import LeanVM.Protocol.Whir.Fast.Derivative
+public import LeanVM.Protocol.Whir.Fast.Additive
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledWords
 
 /-!
 # The fast extractor compiled: the transforms

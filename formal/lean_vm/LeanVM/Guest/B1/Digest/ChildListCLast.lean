@@ -7,12 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListCChk1
 public import LeanVM.Guest.B1.Digest.ChildListCRec
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Digest.ChildListCChk
+public import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.ChildList
+import Mathlib.Data.List.GetD
 
 /-!
 # A frame of child claims, completely

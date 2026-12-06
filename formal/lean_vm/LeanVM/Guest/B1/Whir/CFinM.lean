@@ -9,6 +9,10 @@ module
 public import LeanVM.Guest.B1.Whir.CFinA
 public import LeanVM.Guest.B1.Whir.CFinRes
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.CFinO
+public import LeanVM.Guest.B1.Whir.CFinB
+import LeanVM.Guest.B1.Whir.CFinPt
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish, honestly, assembled

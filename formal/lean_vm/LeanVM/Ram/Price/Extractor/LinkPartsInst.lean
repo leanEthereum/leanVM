@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkPartsDescent
-public import LeanVM.Ram.Price.Extractor.LinkTranscriptParts
+import LeanVM.Ram.Price.Extractor.LinkPartsDescent
+import LeanVM.Ram.Price.Extractor.LinkTranscriptParts
+public import LeanVM.Ram.Price.Extractor.LinkParts
 
 /-!
 # `LinkParts`: the transcript's and the descent's bounds

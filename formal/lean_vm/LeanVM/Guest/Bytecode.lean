@@ -13,7 +13,7 @@ import all Statement.Data.Bytecode
 import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
-public import LeanVM.Guest.FunctionTable
+import LeanVM.Guest.FunctionTable
 public import Statement.LeanVmGuest
 
 /-!

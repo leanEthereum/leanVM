@@ -10,7 +10,9 @@ module
 
 public import LeanVM.Guest.Sound
 public import LeanVM.Guest.WalkKnownDefs
-public import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The walks' obligations

@@ -7,9 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CheckView
 public import LeanVM.Guest.B2C.CLoc
-public import LeanVM.Guest.B2C.Types
 public import LeanVM.Guest.B2C.ShareDefs
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.B2C.KernelList

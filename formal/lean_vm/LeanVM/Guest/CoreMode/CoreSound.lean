@@ -6,7 +6,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreJump
+import LeanVM.Guest.CoreMode.CoreJump
+public import LeanVM.Guest.CoreMode.CoreFacts
+public import LeanVM.Guest.CoreMode.Spec
+import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.PairJumpC
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Parameters.Field
 
 /-!
 # The core route's frame interface, proved

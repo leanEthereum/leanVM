@@ -8,8 +8,9 @@
 module
 
 public import LeanVM.Guest.EndExecPro
-public import LeanVM.Guest.CoreMode.Fam.RefOk
-public import LeanVM.Guest.CoreMode.Sig.«G1»
+public import LeanVM.Guest.CoreMode.Sig.G1
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # `ExecGaps` from its parts

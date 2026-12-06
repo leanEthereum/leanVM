@@ -8,13 +8,19 @@
 module
 
 public import LeanVM.Guest.EndExecGaps
-public import LeanVM.Guest.CoreMode.Fam.Ref
-public import LeanVM.Guest.EndRpm
-public import LeanVM.Guest.Budget.Fits
+import LeanVM.Guest.CoreMode.Fam.Ref
+import LeanVM.Guest.Budget.Fits
 public import Statement.LeanVmGuestCompleteness
-public import LeanVM.Guest.CoreMode.Route
+import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Budget.DeployedBudget
+public import LeanVM.Protocol.EndToEnd.Complete.Rom
+import LeanVM.Guest.ExecDecodable
+import LeanVM.Guest.Mode.InvRule
+import LeanVM.Guest.B1.Main.VerifySubGoals
+import LeanVM.Guest.Start
+import LeanVM.Protocol.LeanVMRpm
 
 /-!
 # The executor on the guest

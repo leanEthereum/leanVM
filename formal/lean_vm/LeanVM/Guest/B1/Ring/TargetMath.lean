@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Protocol.RingVerifier
+import LeanVM.Protocol.RingVerifier
 public import LeanVM.Parameters.MulN
+public import LeanVM.Protocol.RingMap
+public import Statement.Verifier.RingSwitch
 
 /-!
 # `ring_switch_target`'s algebra

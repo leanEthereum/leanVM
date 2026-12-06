@@ -1,8 +1,12 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkDescent
-public import LeanVM.Ram.Price.Extractor.LinkLevels
+import LeanVM.Ram.Price.Extractor.LinkDescent
+import LeanVM.Ram.Price.Extractor.LinkLevels
 public import LeanVM.Ram.Extractor.CompiledEntry
+public import LeanVM.Ram.Price.Extractor.Descent
+import LeanVM.Ram.Price.Extractor.LinkErasure
+import LeanVM.Ram.Price.Extractor.LinkTransforms
+import LeanVM.Protocol.Whir.Fast.SubsetsCheck
 
 /-!
 # Compiled prices within the models: the descent's decoder, the stack, the tables

@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Opening.Interface
 public import LeanVM.Guest.B1.Common.Atoms
+public import LeanVM.Guest.B1.Opening.FoldAlg
 
 /-!
 # A deeper position's row and fold (`opening_query`)

@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocK
+public import LeanVM.Guest.CoreMode.HeapLoc
 
 /-!
 # Whole-body checks by recursors

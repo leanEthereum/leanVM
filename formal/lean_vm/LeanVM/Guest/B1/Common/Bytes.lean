@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Phase
-public import LeanVM.Protocol.OpenPruned
+import LeanVM.Guest.B1.Common.Phase
+import LeanVM.Protocol.OpenPruned
 public import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
+public import LeanVM.Guest.B1.Common.Typed
 
 /-!
 # From the bytes to a typed run

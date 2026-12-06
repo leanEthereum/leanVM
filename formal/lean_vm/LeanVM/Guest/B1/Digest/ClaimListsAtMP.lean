@@ -8,11 +8,20 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListsAtM
-public import LeanVM.Guest.B1.Digest.ChildListAtNP
-public import LeanVM.Guest.B1.Digest.ClaimListPops
+import LeanVM.Guest.B1.Digest.ChildListAtNP
+import LeanVM.Guest.B1.Digest.ClaimListPops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
+import LeanVM.Guest.Data.ValNames.child_claim_list_digest
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.ChildListAtP
+public import LeanVM.Guest.B1.Digest.MonoAtP
+import LeanVM.Guest.B1.Digest.MonoAtNP
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.PlacedLib
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # A child's claim list, placed with its pops

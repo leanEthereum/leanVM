@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Bridge.Track
-public import LeanVM.Guest.Logic
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The tree track along the reference run

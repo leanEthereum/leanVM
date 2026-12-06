@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.CoreMode.Defs
 
 namespace LeanVM.Guest.CoreMode.Own.level_queries
 

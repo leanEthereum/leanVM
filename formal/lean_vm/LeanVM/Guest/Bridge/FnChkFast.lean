@@ -8,9 +8,10 @@ module
 
 public import LeanVM.Guest.Bridge.FnChk
 public import LeanVM.Guest.ListK
-public import LeanVM.Guest.CheckFast
 public import LeanVM.Guest.Bridge.JumpCellsDefs
 meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.Memory.LoopsFast
+import LeanVM.Guest.CheckFast
 
 /-!
 # A function's bridge checks, for the kernel

@@ -11,6 +11,11 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsForsT
 public import LeanVM.Guest.B1.Sig.Merkle
 public import LeanVM.Guest.B1.Sig.MerkleComplete
+import LeanVM.Guest.B1.Sig.Digest80
+import LeanVM.Guest.B1.Sig.WotsSound
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # `sp_path`, sound
@@ -275,10 +280,6 @@ theorem kMsg_cells_sound {pad : Nat} (hp : PadOK σ pad) {vs : List V} {len b : 
 theorem kNode_shape (pad : Nat) (pp a0 adr k0 k1 : V) (y : Nat) :
     (kNode pad pp a0 adr k0 k1 y).2.1 = y + 5 ∧ (kNode pad pp a0 adr k0 k1 y).2.2 = y + 4 := by
   constructor <;> rfl
-
-theorem padCells_five (a b c d e : E) :
-    padCells [a, b, c, d, e] 80 = [a, b, c, d, e, word 1 0, 0, 0, word (2 ^ 63) 0] := by
-  simp [padCells, xorByte, padRead, rate, byteCell]
 
 /-- **A node's 80-byte hash** of `P`, `A0`, its address and its two children: the right child read
 in place, the three cells after it set to the padding (`pad_tail=1`). -/

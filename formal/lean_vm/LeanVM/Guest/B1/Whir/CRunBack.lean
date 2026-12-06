@@ -8,9 +8,11 @@ module
 
 public import LeanVM.Guest.B1.Whir.CInvLast
 public import LeanVM.Guest.B1.Whir.Level
-public import LeanVM.Guest.B1.Whir.CompleteIface
 public import LeanVM.Guest.B1.Whir.CInvLadder
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
+public import LeanVM.Guest.B1.Whir.CInvLevel
+public import LeanVM.Guest.B1.Whir.CInvRound
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 ## An accepting run of the stacked opening, level by level: what the completeness direction of  `open_stacked` takes from it.

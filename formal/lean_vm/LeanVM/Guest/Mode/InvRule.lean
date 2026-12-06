@@ -1,8 +1,10 @@
 module
 
-public import LeanVM.Prover.ExecuteCompleteX
-public import LeanVM.Guest.Mode.InvStep
+import LeanVM.Prover.ExecuteCompleteX
+import LeanVM.Guest.Mode.InvStep
 public import LeanVM.Guest.CoreMode.Spec
+public import Statement.LeanVm
+import LeanVM.Prover.ExecuteSound
 
 /-!
 # The invariant and its rule

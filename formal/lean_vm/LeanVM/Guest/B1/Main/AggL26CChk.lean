@@ -8,11 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCLib
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop1
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop2
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Main.AggSqueeze
 
 namespace LeanVM.Guest.B1.Main
 

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Placement.Common
+import Mathlib.Data.List.GetD
 
 /-!
 # Aligned stacks

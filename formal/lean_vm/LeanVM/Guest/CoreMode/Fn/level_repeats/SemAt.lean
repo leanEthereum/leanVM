@@ -6,12 +6,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.level_repeats.Sem
+import LeanVM.Guest.CoreMode.Fn.level_repeats.Sem
 public import LeanVM.Guest.CoreMode.Fn.level_repeats.LmQDefs
 public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.B1.Whir.Facts
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.Whir.Facts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.level_repeats_loop0
 

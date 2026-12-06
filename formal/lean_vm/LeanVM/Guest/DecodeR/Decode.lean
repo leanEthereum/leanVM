@@ -3,6 +3,8 @@ module
 public import LeanVM.Guest.DecodeR.Tables
 public import LeanVM.Guest.Fast.Decode
 public import LeanVM.Guest.Fast.PreTest
+import LeanVM.Protocol.Extraction.Run
+import LeanVM.Guest.Bytecode
 
 /-!
 # The fast decoder

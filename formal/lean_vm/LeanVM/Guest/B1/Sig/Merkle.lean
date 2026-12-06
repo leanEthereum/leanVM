@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
 public import LeanVM.Guest.B1.Sig.XmssScheme
+public import LeanVM.Guest.B1.Sig.KeccakMsg
 
 /-!
 # Merkle paths, sound

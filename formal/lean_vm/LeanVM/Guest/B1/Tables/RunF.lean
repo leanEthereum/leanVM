@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Protocol.WithHash
+import LeanVM.Guest.B1.Common.Run
+public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
 # Runs on the carried sponge, split

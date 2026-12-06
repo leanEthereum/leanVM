@@ -10,12 +10,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundHt
-public import LeanVM.Guest.B1.Sig.SphincsSoundKey
-public import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-public import LeanVM.Guest.B1.Sig.SphincsData
+import LeanVM.Guest.B1.Sig.SphincsSoundHt
+import LeanVM.Guest.B1.Sig.SphincsSoundKey
+import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
+import LeanVM.Guest.B1.Sig.SphincsData
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.CoreFind
+public import LeanVM.Guest.Pack.sp_wots.Core
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `verify_sig_lean_sphincs`, sound

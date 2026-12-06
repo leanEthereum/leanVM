@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.Level0Fns
-public import LeanVM.Guest.B1.Opening.QueriesMainW
+import LeanVM.Guest.B1.Opening.QueriesFns
+import LeanVM.Guest.B1.Opening.Level0Fns
+import LeanVM.Guest.B1.Opening.QueriesMainW
+public import LeanVM.Guest.B1.Opening.Witness
+public import LeanVM.Guest.CoreData
 
 namespace LeanVM.Guest.B1
 

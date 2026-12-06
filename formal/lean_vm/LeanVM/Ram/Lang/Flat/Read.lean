@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Lang.Flat.Parse
 import LeanVM.Facts.Encode
+import LeanVM.Parameters.Field
 
 /-!
 # The input readers, for the compiler

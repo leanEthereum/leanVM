@@ -9,8 +9,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.KidsDepBT
+import LeanVM.Guest.B1.Terminal.KidsDepBT
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Budget.FlatShape
+public import LeanVM.Guest.B1.Terminal.KidsDep
+public import LeanVM.Guest.Budget.Bounded
+import LeanVM.Guest.B1.Tables.FlatAtT
 
 /-!
 # Dependent callees within their bounds, by index, with predicates
@@ -26,7 +30,7 @@ The same with predicates of the memory (`CompleteAtDTBR`, `Budget/Bounded`; `Kid
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

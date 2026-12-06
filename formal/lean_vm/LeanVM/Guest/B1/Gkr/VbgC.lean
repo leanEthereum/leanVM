@@ -10,20 +10,26 @@ module
 
 public import LeanVM.Guest.B1.Gkr.VbgOdd
 public import LeanVM.Guest.B1.Gkr.VbgCK
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
+import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Word
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B2C.KernelList
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Gkr.GlCLayer
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.B1.Gkr.Loop8
-public import LeanVM.Guest.B1.Common.Loops
+import LeanVM.Guest.B1.Common.Loops
 public import LeanVM.Guest.CoreData
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr_loop0»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr_loop0
+public import LeanVM.Guest.B1.Common.Atoms
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `verify_bus_gkr`'s body, completely

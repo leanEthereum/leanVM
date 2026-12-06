@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.Keccak.Linear
-import LeanVM.Parameters.Field
 
 /-!
 # Words and their bits

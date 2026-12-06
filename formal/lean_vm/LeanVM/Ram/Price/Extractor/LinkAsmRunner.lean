@@ -1,9 +1,11 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
+import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
 public import LeanVM.Ram.Price.Extractor.AsmRunner
 public import LeanVM.Facts.LayoutBound
-public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
+public import LeanVM.Ram.Extractor.CompiledRunner
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices within the models: the candidate run

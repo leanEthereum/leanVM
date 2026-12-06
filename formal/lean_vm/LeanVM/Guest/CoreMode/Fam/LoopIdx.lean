@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestLoops.All
+import LeanVM.Guest.Memory.GuestLoops.All
 import LeanVM.KernelRfl
+public import LeanVM.Guest.CoreMode.Fam.LoopFast
+public import LeanVM.Guest.Memory.StaticCut
+public import LeanVM.Guest.Memory.GuestLoops.Data
 
 /-!
 # The loop facts by index

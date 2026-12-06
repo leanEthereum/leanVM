@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Batch.Def
-public import LeanVM.Guest.Child.Accepted
+import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.Child.Accepted
 public import LeanVM.Guest.Child.Range
 public import LeanVM.Guest.Limits
-public import LeanVM.Guest.WithHashBridge
+import LeanVM.Guest.WithHashBridge
 public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Protocol.OpenWithHash
+import LeanVM.Guest.Child.Reads
 
 /-!
 # The rebuilt openings agree

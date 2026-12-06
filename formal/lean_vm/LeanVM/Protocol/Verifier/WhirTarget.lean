@@ -6,8 +6,11 @@
 
 module
 
-import LeanVM.Parameters.Whir
-public import Statement.Verifier.Lib
+public import Statement.LeanVmVerifier
+public import Mathlib.Algebra.GroupWithZero.Nat
+public import Mathlib.Tactic.ToDual
+import Mathlib.Order.RelClasses
+import Mathlib.Tactic.Attr.Core
 
 /-!
 # The WHIR opening's program

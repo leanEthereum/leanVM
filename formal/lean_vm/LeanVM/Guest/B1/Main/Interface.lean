@@ -8,18 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.B1.Bits.Meaning
-import LeanVM.Guest.B1.Sig.Interface
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.B1.Common.Find
 
 /-!
 # `main` and `aggregate_claims`: meanings
@@ -65,9 +63,9 @@ run of `main`'s body whose public input cells hold the digest `D` gives `stateme
 
 namespace LeanVM.Guest.B1.Main
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Node
+open LeanVM.Node
 
 @[expose] public section
 

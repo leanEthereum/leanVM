@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocItem
-public import LeanVM.Guest.CoreMode.HeapCSpec
 public import LeanVM.Guest.Memory.StaticRun
+public import LeanVM.Guest.CoreMode.HeapLocDec
 
 /-!
 # `okBody` and `okLoop` toward `HeapCSpec`

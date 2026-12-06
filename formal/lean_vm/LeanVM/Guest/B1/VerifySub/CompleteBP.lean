@@ -6,17 +6,20 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CompleteBT
-public import LeanVM.Guest.B1.VerifySub.ChildPopsHon
+import LeanVM.Guest.B1.VerifySub.ChildPopsHon
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+import LeanVM.Guest.Data.ValNames.certify_placement
 public import LeanVM.Guest.B1.Tables.VtC.AWeight
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.VerifySub.GroupOrderCol
+import LeanVM.Guest.B1.VerifySub.GroupOrderCol
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.Sels
 public import LeanVM.Guest.B1.Tables.VtC.SSort
-public import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
+public import LeanVM.Guest.B1.VerifySub.GroupOrderData
+public import LeanVM.Guest.B1.VerifySub.NodePops
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Runs
 
 /-!
 # `verify_sub`'s pops

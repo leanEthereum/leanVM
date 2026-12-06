@@ -7,12 +7,18 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.B1.Digest.ChainFilter
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_last__L»
+import LeanVM.Guest.Data.ValNames.claim_list_last__L
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.LoopComplete
+public import LeanVM.Guest.Memory.Placed
+import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The last claims and a group of claims, completely

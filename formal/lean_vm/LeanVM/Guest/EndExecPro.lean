@@ -7,11 +7,23 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.Mode.JumpTables
+import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.Mode.InvDefs
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Data.Pows
+public import LeanVM.Guest.Data.FrameSizes
+public import Statement.Data.AdviceHints
+public import Statement.LeanVmGuest
+public import LeanVM.Guest.Data.Functions
+import LeanVM.Guest.Mode.InvCert
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bytecode
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
 
 /-!
 # The prologue

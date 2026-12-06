@@ -9,10 +9,17 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerCE
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
-public import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
+import LeanVM.Guest.B1.KeccakGkr.PlainRoundComplete
+public import LeanVM.Guest.B1.KeccakGkr.Algebra
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import LeanVM.Guest.B1.KeccakGkr.LayerProof
+import LeanVM.Guest.B1.KeccakGkr.LayerW
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The position rounds, completely

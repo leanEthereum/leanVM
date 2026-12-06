@@ -11,12 +11,18 @@ module
 
 public import LeanVM.Guest.B1.Placement.Certify
 public import LeanVM.Guest.B1.Placement.CompleteBase
-public import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
+import LeanVM.Guest.Data.ValNames.certify_placement
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `certify_placement`, completely

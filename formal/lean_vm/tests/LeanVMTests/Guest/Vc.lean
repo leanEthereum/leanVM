@@ -36,6 +36,9 @@ import LeanVMTests.Guest.Manifest
 import LeanVMTests.Guest.Programs
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Interp
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.ReduceModChar
 
 /-!
 # Tests: the guest, its data, its logic and its tools

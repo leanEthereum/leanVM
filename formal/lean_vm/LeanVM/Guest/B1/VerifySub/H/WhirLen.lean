@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.KidsB
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Protocol.Verifier.WhirTarget
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Protocol.Verifier.Deferred
+import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # The opening

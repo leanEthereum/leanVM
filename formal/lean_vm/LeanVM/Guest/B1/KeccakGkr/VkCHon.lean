@@ -11,7 +11,8 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCHon
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Guest.B1.KeccakGkr.VkSpec
 public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Runs read back

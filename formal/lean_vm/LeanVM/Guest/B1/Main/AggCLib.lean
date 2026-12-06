@@ -7,11 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Main.Aggregate
-public import LeanVM.Guest.B1.Fwd.Canon
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Main.Aggregate
+public import LeanVM.Guest.B1.Main.AggFs
+public import LeanVM.Guest.B1.Fwd.Eval
 
 /-!
 # `aggregate_claims`' honest memory

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
 public import LeanVM.Guest.B1.KeccakGkr.KFormMath
 import LeanVM.ToMathlib.Finset
+import Mathlib.Data.List.GetD
 
 /-!
 # `keccak_form`

@@ -6,8 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesRow
 public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Guest.B1.Opening.QueriesT
+public import LeanVM.Guest.B1.Common.Atoms
+import LeanVM.Guest.B1.Common.Basic
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A query's leaf hash (`opening_query`)

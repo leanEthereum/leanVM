@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Guest.Count.VsWords
-public import LeanVM.Guest.Count.VsBoundBase
 public import LeanVM.Guest.Count.VsOsAll
 public import LeanVM.Guest.Count.VsOsLq
 public import LeanVM.Guest.B1.VerifySub.BoundsB

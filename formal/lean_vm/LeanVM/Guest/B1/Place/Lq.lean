@@ -6,15 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.HelperAt
 public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 public import LeanVM.Guest.B1.Whir.FfSound
-public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.B1.Whir.LqSound
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
 public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Guest.B1.Whir.Calls
 
 /-!
 # `level_queries`, placed

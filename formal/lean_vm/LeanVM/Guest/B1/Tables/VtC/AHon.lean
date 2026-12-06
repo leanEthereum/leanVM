@@ -12,7 +12,9 @@ public import LeanVM.Guest.B1.Tables.VtC.ZBase
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.Vt.SpecBus
 public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Protocol.WithHash
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The honest run

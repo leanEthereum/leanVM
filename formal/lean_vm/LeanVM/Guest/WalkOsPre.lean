@@ -9,8 +9,10 @@ module
 
 public import LeanVM.Guest.WalkOsDefs
 public import LeanVM.Guest.B1.Whir.LpSound
-public import LeanVM.Guest.B1.Opening.QueriesWalk
-public import LeanVM.Guest.B1.Bits.QueryWindowsAll
+import LeanVM.Guest.B1.Opening.QueriesWalk
+import LeanVM.Guest.B1.Bits.QueryWindowsAll
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `level_positions`' records

@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.CoreMode.HeapCSound
+import LeanVM.Guest.CoreMode.HeapCRun
 
 /-!
 # Split `g`-powers

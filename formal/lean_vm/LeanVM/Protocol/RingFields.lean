@@ -13,7 +13,6 @@ public import LeanVM.Parameters.Field
 public import LeanVM.Protocol.ToArkLib.FrobeniusMap
 import LeanVM.Parameters.PowN
 import Mathlib.Algebra.CharP.Reduced
-import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.LinearAlgebra.Vandermonde
 
 /-!

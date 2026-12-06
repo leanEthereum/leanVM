@@ -9,10 +9,9 @@
 module
 
 public import LeanVM.Guest.WalkKnownDefs
-public import LeanVM.Guest.B1.Whir.HelperAll
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Whir.HelperTables
 
 /-!
 # `open_stacked`'s cuts, checked

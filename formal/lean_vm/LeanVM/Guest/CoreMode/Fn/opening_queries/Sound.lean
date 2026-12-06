@@ -9,15 +9,24 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Fam
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.ResWin
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqM
+import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQ
+import LeanVM.Guest.CoreMode.Fn.opening_queries.OqM
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.SemAt
-public import LeanVM.Guest.CoreMode.Fam.SemReg
+import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemL0
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Opening.QueriesSound
+import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.B1.Opening.QueriesFns
+import Clean.Circuit.Explicit
 
 namespace LeanVM.Guest.CoreMode.Own.opening_queries
 

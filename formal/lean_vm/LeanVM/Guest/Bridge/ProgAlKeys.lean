@@ -10,9 +10,9 @@ module
 
 public import LeanVM.Guest.Bridge.AlignDefs
 public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.TrieExact
-public import LeanVM.Guest.Bytecode
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.TrieExact
+import LeanVM.Guest.Bytecode
 
 namespace LeanVM.Guest.Bridge
 

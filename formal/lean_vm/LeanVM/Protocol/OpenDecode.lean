@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Protocol.OpenPruned
-import LeanVM.Protocol.KeccakHash
 
 /-!
 # The pruned bytes of a phase of openings

@@ -8,16 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.PopsSeg
 public import LeanVM.Guest.B1.Common.NoWitMute
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.certify_placement
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Place.ArmMuteDef
+import LeanVM.Guest.Memory.CalleeIdx
 
 /-!
 # The bodies' shapes

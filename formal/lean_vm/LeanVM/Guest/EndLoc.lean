@@ -6,7 +6,7 @@
 
 module
 
-public import LeanVM.Guest.End
+import LeanVM.Guest.End
 public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Located.Basic

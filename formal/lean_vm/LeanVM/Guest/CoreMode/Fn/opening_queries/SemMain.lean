@@ -6,9 +6,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Memory.Straight
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `opening_queries`: the opened folds

@@ -10,7 +10,8 @@ module
 
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Count.VsOsTab
-public import LeanVM.Guest.B1.Place.OsSpec
+public import LeanVM.Guest.B1.Place.OsBos
+public import LeanVM.Guest.B1.Whir.HelperTables
 
 /-!
 # `open_stacked`'s callees' words bounds

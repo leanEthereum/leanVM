@@ -7,10 +7,12 @@
 module
 
 public import LeanVM.Guest.B1.Place.HelperAt
-public import LeanVM.Guest.B1.Fs.LeafPlaced
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Merkle.CapLinksAll
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Place.OsMean
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Retemp
+import Statement.LeanDa
 
 /-!
 # Leaves, exact trees

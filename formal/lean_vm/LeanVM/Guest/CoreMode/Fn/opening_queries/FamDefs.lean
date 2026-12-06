@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.QueryRecord
+public import LeanVM.Guest.CoreMode.Fam.FamDefs
 
 /-!
 # The opening functions' own families

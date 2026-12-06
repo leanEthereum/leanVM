@@ -11,17 +11,26 @@ module
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Da.BlobLAt
 public import LeanVM.Guest.B1.Da.VecAt
-public import LeanVM.Guest.Value.KeccakDuplex
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify»
+import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Da.CellLAt
-public import LeanVM.Guest.B1.Da.PadAt
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
+import LeanVM.Guest.B1.Da.PadAt
+import LeanVM.Guest.Data.ValNames.da_verify_blob
+public import LeanVM.Guest.B1.Da.DvShape
+public import LeanVM.Guest.B1.Terminal.KidsDepBP
+public import LeanVM.Guest.B1.Da.BlobDefs
+import LeanVM.Guest.B1.Da.FlatOut
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Da.VerifyChk
+import LeanVM.Guest.B1.Da.BlobChk
+import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify`, placed

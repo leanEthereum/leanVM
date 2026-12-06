@@ -7,11 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Digest.Interface
 
 /-!
 # Placed completeness of the claim lists, the shared part

@@ -8,12 +8,9 @@ module
 
 public import LeanVM.Guest.B1.Eq.RsEqRun
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Budget.Kids
-public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«rs_eq_run»
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Data.ValNames.rs_eq_run
 import LeanVM.Guest.StmtsAppend
 
 /-!
@@ -26,7 +23,7 @@ the remainder's `rs_eq_rows__L{r}` (`rs_callSF`); its one `HeapBuf` is the chain
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 

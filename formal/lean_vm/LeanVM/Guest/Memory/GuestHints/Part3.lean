@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.Memory.GuestHints.Check
+public import LeanVM.Guest.Memory.Family
 
 namespace LeanVM.Guest.Memory
 

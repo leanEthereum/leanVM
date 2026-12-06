@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `grind_check` inlined, evaluated

@@ -8,8 +8,9 @@
 module
 
 public import LeanVM.Guest.Emit.RunSim
-public import LeanVM.Guest.TrieFacts
-public import LeanVM.Guest.Emit.SelOk
+import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.Emit.SelOk
+import LeanVM.Parameters.Field
 
 /-!
 # Straight-line code

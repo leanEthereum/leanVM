@@ -8,13 +8,16 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Interface
-public import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«padding_weight__L»
-import LeanVM.Guest.Data.ValNames.«padding_weight__L0»
-import LeanVM.Guest.Data.ValNames.«padding_weight__L1»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.padding_weight__L
+import LeanVM.Guest.Data.ValNames.padding_weight__L0
+import LeanVM.Guest.Data.ValNames.padding_weight__L1
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.FieldBits
+import CompPoly.Data.MvPolynomial.Notation
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `padding_weight`

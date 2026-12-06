@@ -9,15 +9,15 @@
 module
 
 public import LeanVM.Protocol.Fingerprint
-import LeanVM.Protocol.Spine.Slots
-public import LeanVM.Protocol.Stack
+public import LeanVM.Protocol.Spine.Slots
+import LeanVM.Protocol.Stack
 public import LeanVM.Protocol.ToArkLib.GrandProduct
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
 public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
-public import LeanVM.Protocol.Spine.Slots
 import CompPoly.Multivariate.Operations
 import CompPoly.Multivariate.MvPolyEquiv.Eval
 import LeanVM.ToMathlib.List
+public import LeanVM.Protocol.ToCompPoly.AmbientStacking
 
 /-!
 # The bus phase

@@ -1,7 +1,11 @@
 module
 
-public import LeanVM.Guest.JumpTable.Entries
 import all LeanVM.Guest.Data.Functions
+public import LeanVM.Guest.Memory.Walk
+public import LeanVM.Guest.Data.Pows
+public import LeanVM.Guest.Data.FrameSizes
+public import LeanVM.Guest.Data.Functions
+import LeanVM.Guest.Bytecode
 
 /-!
 # `__jump_tables` for the mode walk

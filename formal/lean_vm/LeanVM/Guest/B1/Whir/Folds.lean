@@ -7,7 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.RoundSound
-public import LeanVM.Guest.B1.Whir.Loops
+import LeanVM.Guest.B1.Common.Run
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The fold rounds

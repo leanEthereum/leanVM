@@ -6,11 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CResLoop
+import LeanVM.Guest.B1.Whir.CResLoop
 public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Whir.DataSpec
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.CFinRs
+import LeanVM.Guest.B1.Whir.CFinR
+import LeanVM.Guest.B1.Whir.CLoop
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The residual loops, honestly

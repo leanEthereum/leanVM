@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.B1.Whir.CHonBuf
 public import LeanVM.Guest.B1.Whir.CHonStatic
 public import LeanVM.Guest.B1.Place.OsProtoSpec
-public import LeanVM.Guest.B1.Whir.LastRun
+import Mathlib.Data.List.GetD
 
 /-!
 ## Reading the honest buffers back from a memory holding them.

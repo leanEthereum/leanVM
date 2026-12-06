@@ -6,12 +6,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Sound
-public import LeanVM.Guest.B1.Whir.LqSound
+import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Whir.LqSound
 public import LeanVM.Guest.B1.Whir.LrpSound
-public import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.B1.Opening.Level
 public import LeanVM.Guest.B1.Opening.Marks
-public import LeanVM.Guest.B1.Place.LqProof
+import LeanVM.Guest.B1.Place.LqProof
+public import LeanVM.Guest.B1.Whir.OqKey
+public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The marks at `level_queries`' frame

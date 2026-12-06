@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmCalls
-public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.B1.Place.Lp
+import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.B1.Place.OsSqGroup
-public import LeanVM.Guest.B1.Opening.QueriesFns
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
+public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import LeanVM.Guest.B1.Place.HelperAt
+public import LeanVM.Guest.B1.Tables.FlatAt
+import Mathlib.Data.List.GetD
 
 /-!
 # The lift's layouts

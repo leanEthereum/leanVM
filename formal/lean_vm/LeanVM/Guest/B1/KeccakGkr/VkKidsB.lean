@@ -10,19 +10,25 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
 public import LeanVM.Guest.B1.KeccakGkr.FlatGB
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Exact.VkExact
-public import LeanVM.Guest.Exact.FreeVk
-public import LeanVM.Guest.B1.KeccakGkr.FlatGI
-public import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Exact.FreeVk
+import LeanVM.Guest.B1.KeccakGkr.FlatGI
 public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.KeccakGkr.LayerW
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Flat bodies, exact

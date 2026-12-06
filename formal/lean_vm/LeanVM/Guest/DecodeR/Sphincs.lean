@@ -1,9 +1,9 @@
 module
 
-public import LeanVM.Guest.DecodeR.Xmss
 import LeanVM.Guest.ValRef
 import LeanVM.ToMathlib.List
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.DecodeR.Cells
 
 /-!
 # leanSPHINCS's signature, off the sites

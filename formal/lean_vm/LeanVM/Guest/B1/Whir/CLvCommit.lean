@@ -8,8 +8,12 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CLvMsg
-public import LeanVM.Guest.B1.Whir.CAtoms
-public import LeanVM.Guest.B1.Whir.CRoundsA
+import LeanVM.Guest.B1.Whir.CAtoms
+import LeanVM.Guest.B1.Whir.CRoundsA
+public import LeanVM.Guest.B1.Whir.CLow
+public import LeanVM.Guest.B1.Whir.RoundComplete
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A non-final level's message, honestly

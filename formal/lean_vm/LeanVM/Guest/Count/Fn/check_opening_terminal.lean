@@ -10,11 +10,11 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Count.StaticW
-public import LeanVM.Guest.Count.RatioV
 public import LeanVM.Guest.B1.Lmax
 public import LeanVM.Guest.B1.Terminal.TermWeight
 import LeanVM.Guest.LitRef
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Count.RatioVData
 
 namespace LeanVM.Guest.Count
 

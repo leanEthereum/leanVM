@@ -9,7 +9,6 @@ public import LeanVM.Protocol.EndToEnd.Complete.Table
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
-import LeanVM.Protocol.WithHash
 public import LeanVM.Facts.Verifier
 
 /-!

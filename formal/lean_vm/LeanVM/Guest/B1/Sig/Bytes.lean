@@ -9,8 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Sig.InterfaceP
-public import LeanVM.Guest.Value.Keccak
 public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Guest.Value.Tower
 
 /-!
 # Cells as the schemes' values
