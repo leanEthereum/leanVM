@@ -51,7 +51,8 @@ theorem ctx_hints {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (h : Ctx.of p
   exact foldl_set_hints _ _ hs (by simpa using hpc)
     (by rw [Array.getElem?_replicate, ite_eq_left_of_eq_true _ _ (eq_true hpc)])
 
-theorem adviceHints_incr : pcsIncr Data.adviceHints = true := by decide +kernel
+theorem adviceHints_incr : pcsIncr Data.adviceHints = true := by
+  rw [← pcsIncrK_eq]; decide +kernel
 
 end
 

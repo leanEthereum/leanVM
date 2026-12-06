@@ -70,7 +70,7 @@ theorem f0_entry' : Data.f0.entryPc = 0 := by rfl
 
 /-- Every pc the advice gives hints at is past the prologue. -/
 theorem adviceHints_ge : Data.adviceHints.all (fun p ↦ decide (Data.jtSlots ≤ p.1)) = true := by
-  decide +kernel
+  rw [← Mode.allGeK_eq]; decide +kernel
 
 /-- **No hint in the prologue.** -/
 theorem hints_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C)
