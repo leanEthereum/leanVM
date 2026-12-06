@@ -62,6 +62,8 @@ thread_local! {
     pub(super) static FORGE: std::cell::RefCell<Option<Forgery>> = const { std::cell::RefCell::new(None) };
     /// Why the prover refused the last node this thread aggregated.
     pub(super) static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    /// The deferred value the next leaf this thread aggregates claims, in place of the bytecode's: a prover that lies.
+    pub(super) static LEAF_VALUE: std::cell::Cell<Option<F128>> = const { std::cell::Cell::new(None) };
 }
 
 /// The `hint_witness` streams of a run: each a name and its entries, in the order the guest pops them.

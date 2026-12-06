@@ -8,7 +8,7 @@ use super::deferred::{DeferredBytecodeClaim, aggregate_deferred_claims, bytecode
 use super::error::AggregateError;
 use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 #[cfg(test)]
-use super::hints::{FORGE, REFUSAL};
+use super::hints::{FORGE, LEAF_VALUE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
 use super::statement::{lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
@@ -239,6 +239,11 @@ pub fn aggregate<P: Prover>(
 
     let defer = if children.is_empty() {
         let leaf = DeferredBytecodeClaim::leaf();
+        #[cfg(test)]
+        let leaf = match LEAF_VALUE.with(std::cell::Cell::take) {
+            Some(bytecode_value) => DeferredBytecodeClaim { bytecode_value, ..leaf },
+            None => leaf,
+        };
         hints.push("leaf_defer", vec![leaf.bytecode_value]);
         leaf
     } else {
@@ -294,6 +299,7 @@ pub fn aggregate<P: Prover>(
     })?;
     let proof = AggregateProof {
         bytecode_point: defer.bytecode_point,
+        bytecode_value: defer.bytecode_value,
         proof,
     };
     Ok((claims, proof, stats))

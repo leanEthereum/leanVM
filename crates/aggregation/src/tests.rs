@@ -3,7 +3,7 @@ use super::child::{QUERY_WINDOW_BITS, merkle_cap_depth, whir_levels};
 use super::deferred::{DeferredBytecodeClaim, bytecode_sums, bytecode_value, bytecode_vars};
 use super::error::AggregateError;
 use super::guest::{GUEST_SOURCE, compile_guest, unified_guest};
-use super::hints::{FORGE, Forgery, Hints, LX_DIGIT_GROUP, LX_WINDOW, REFUSAL, digit_hints};
+use super::hints::{FORGE, Forgery, Hints, LEAF_VALUE, LX_DIGIT_GROUP, LX_WINDOW, REFUSAL, digit_hints};
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{CLAIM_GROUP, claim_list_digest, list_split, statement_digest};
@@ -180,10 +180,13 @@ fn guest_snippet(main: &str, kbc: usize) -> Program {
 #[test]
 fn the_wire_layout_is_pinned() {
     let le = u64::to_le_bytes;
-    let (point, proof) = (vec![F128::new(1, 2), F128::new(4, 5)], vec![9, 8, 7]);
-    let bytes = encode(&point, &proof);
-    assert_eq!(bytes, [&le(2)[..], &le(1), &le(2), &le(4), &le(5), &proof].concat());
-    assert_eq!(decode(&bytes), Some((point, &proof[..])));
+    let (point, value, proof) = (vec![F128::new(1, 2), F128::new(4, 5)], F128::new(6, 7), vec![9, 8, 7]);
+    let bytes = encode(&point, value, &proof);
+    assert_eq!(
+        bytes,
+        [&le(2)[..], &le(1), &le(2), &le(4), &le(5), &le(6), &le(7), &proof].concat()
+    );
+    assert_eq!(decode(&bytes), Some((point, value, &proof[..])));
     // A count beyond the input, or beyond any input, fails whatever it claims.
     assert_eq!(decode(&[&le(3)[..], &bytes[8..]].concat()), None);
     assert_eq!(decode(&le(u64::MAX)), None);
@@ -220,7 +223,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (4, "bc9850ae0acf80652a049b2ca3bad5ad3ffb7960e4c6756b9ad506f6b95cd246"),
+        (5, "bc9850ae0acf80652a049b2ca3bad5ad3ffb7960e4c6756b9ad506f6b95cd246"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1826,6 +1829,32 @@ fn bytecode_values_are_the_bytecode_evaluation() {
         assert_eq!(bytecode_value(sums, point), value);
         assert_eq!(DeferredBytecodeClaim::recompute(point.clone()).bytecode_value, value);
     }
+}
+
+/// A leaf's deferred value rides a hint the guest does not check, so a prover that lies about it still makes a valid
+/// stark proof, for the public input its lie gives. The aggregate must not verify: `verify` compares the claimed value
+/// with the bytecode's evaluation once the stark proof verifies.
+#[test]
+fn a_leaf_with_a_wrong_deferred_value_does_not_verify() {
+    let signers = get_signers::<StableProver>(2);
+    let true_value = DeferredBytecodeClaim::leaf().bytecode_value;
+    let [c0, c1] = true_value.to_limbs();
+    let lie = F128::new(c0 ^ 1, c1);
+    LEAF_VALUE.with(|value| value.set(Some(lie)));
+    let (claims, proof) = aggregate(&[], signers, vec![], None, OutputClaims::All).expect("the guest takes the lie");
+    assert_eq!(proof.bytecode_value, lie);
+    let claimed = DeferredBytecodeClaim {
+        bytecode_point: proof.bytecode_point.clone(),
+        bytecode_value: lie,
+    };
+    let public_input = public_input_bytes(&statement_digest(&claims, &claimed));
+    assert!(
+        verifier::verify_execution(unified_guest().bytecode(), &public_input, &proof.proof).is_ok(),
+        "the stark proof is valid for the lie"
+    );
+    assert!(!proof.verify(&claims), "the claimed value is not the bytecode's");
+    let received = AggregateProof::from_bytes(&proof.to_bytes()).expect("round trip");
+    assert!(!received.verify(&claims));
 }
 
 /// A raw signature the hint builder cannot walk is a typed error, not a panic: a leanXMSS randomizer whose digest is
