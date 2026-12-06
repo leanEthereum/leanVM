@@ -24,14 +24,31 @@
 # executables as soon as `early` has them (`exes`); then the build of the rest; then the checks that read it.
 # Two Lake builds never run at once in a workspace: the regeneration's builds end before `early` starts,
 # which ends before the next build starts.
+#
+# CHECK_ALL_LOG_DIR keeps each run's logs and timed step markers in a fresh subdirectory.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-log=$(mktemp -d)
+if [ -n "${CHECK_ALL_LOG_DIR:-}" ]; then
+  mkdir -p "$CHECK_ALL_LOG_DIR"
+  log=$(mktemp -d "$CHECK_ALL_LOG_DIR/run.XXXXXXXX")
+  profile_epoch_s=$(date +%s)
+  printf '# start_epoch_s\t%s\nelapsed_s\tevent\ttitle\tstatus\n' "$((profile_epoch_s - SECONDS))" > "$log/events.tsv"
+else
+  log=$(mktemp -d)
+fi
 # On exit, every process this script started, the builds' and generators' included.
 descendants() { local c; for c in $(pgrep -P "$1"); do echo "$c"; descendants "$c"; done; }
-trap 'kill $(descendants $$) 2> /dev/null || true; rm -rf "$log"' EXIT
+trap 'kill $(descendants $$) 2> /dev/null || true; [ -n "${CHECK_ALL_LOG_DIR:-}" ] || rm -rf "$log"' EXIT
 
-step() { printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"; }
+event() {
+  if [ -n "${CHECK_ALL_LOG_DIR:-}" ]; then
+    printf '%s\t%s\t%s\t%s\n' "$SECONDS" "$1" "$2" "${3:-}" >> "$log/events.tsv"
+  fi
+}
+step() {
+  event marker "$*"
+  printf '\n==> [%dm%02ds] %s\n' $((SECONDS / 60)) $((SECONDS % 60)) "$*"
+}
 fail() { echo "error: $*" >&2; exit 1; }
 capped() { ([ "$(uname)" = Darwin ] || ulimit -v "${LEAN_VMEM_KB:-40000000}" || exit; exec "$@"); }
 cores=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
@@ -43,7 +60,11 @@ par=$((cores / 4 > 4 ? cores / 4 : 4))  # the differential tests' Lean processes
 bg_titles=() bg_pids=()
 bg() {
   local title=$1; shift
-  ("$@") > "$log/bg${#bg_pids[@]}.out" 2>&1 &
+  (
+    event start "$title"
+    trap 'event finish "$title" "$?"' EXIT
+    "$@"
+  ) > "$log/bg${#bg_pids[@]}.out" 2>&1 &
   renice -n 10 -p $! > /dev/null 2>&1 || true
   bg_pids+=($!) bg_titles+=("$title")
 }
