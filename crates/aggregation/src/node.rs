@@ -109,7 +109,10 @@ pub fn aggregate<P: Prover>(
     // Nothing here verifies a child (see `AGENTS.md`): the replay reads out of its proof the summary `gen_verify`
     // builds the guest's witness from, and fails only on a proof it cannot walk.
     let _span = tracing::info_span!("Replay children").entered();
-    let carried_points: Vec<Vec<F128>> = children.iter().map(|(_, proof)| proof.bytecode_point.clone()).collect();
+    let carried_points: Vec<Vec<F128>> = children
+        .iter()
+        .map(|(_, proof)| proof.defer.bytecode_point.clone())
+        .collect();
     let carried_sums = bytecode_sums::<P>(&carried_points);
     let carried: Vec<DeferredBytecodeClaim> = carried_points
         .into_iter()
@@ -292,10 +295,7 @@ pub fn aggregate<P: Prover>(
         REFUSAL.with(|refusal| *refusal.borrow_mut() = Some(error));
         AggregateError::ProvingFailed
     })?;
-    let proof = AggregateProof {
-        bytecode_point: defer.bytecode_point,
-        proof,
-    };
+    let proof = AggregateProof { defer, proof };
     Ok((claims, proof, stats))
 }
 

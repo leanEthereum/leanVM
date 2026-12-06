@@ -5200,8 +5200,8 @@ def main():
     if n_children_g == 1:
         # A leaf has nothing to batch, so it defers the bytecode at the all-zeros
         # point. The value rides a hint and is checked nowhere here: the outer
-        # verifier recomputes it and rebuilds the statement, so a lie changes the
-        # public input rather than the claim.
+        # verifier compares it with the bytecode's evaluation once the proof
+        # verifies, so it rejects a lie.
         leaf_value = hint_witness("leaf_defer")
         for k in unroll(0, BYTECODE_VARS):
             defer_stmt[GEN ** k] = 0

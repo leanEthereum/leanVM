@@ -134,7 +134,7 @@ pub enum Error {
         reason: String,
     },
 
-    /// The bytes do not start with an aggregate proof's deferred point. A damaged proof past it is [`Error::AggregateRejected`].
+    /// The bytes do not start with an aggregate proof's deferred claim. A damaged proof past it is [`Error::AggregateRejected`].
     #[error("malformed aggregate: the bytes are not a leanVM aggregate proof")]
     MalformedAggregate,
 

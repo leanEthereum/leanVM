@@ -178,19 +178,17 @@ fn export(
     out.tag("log_memory");
     out.n(u64::from_le_bytes(node.proof[..8].try_into().unwrap()) as usize);
     out.tag("public_input");
-    let defer = DeferredBytecodeClaim::recompute(node.bytecode_point.clone());
-    out.es(&statement_digest(&claims, &defer));
+    out.es(&statement_digest(&claims, &node.defer));
     out.tag("statement");
-    out.statement(&claims, &defer);
+    out.statement(&claims, &node.defer);
 
     out.tag("children");
     out.n(children.len());
     let bytecode = unified_guest().bytecode();
     for (child_claims, child) in &children {
         out.tag("child");
-        let defer = DeferredBytecodeClaim::recompute(child.bytecode_point.clone());
-        out.statement(child_claims, &defer);
-        let pi = statement_digest(child_claims, &defer);
+        out.statement(child_claims, &child.defer);
+        let pi = statement_digest(child_claims, &child.defer);
         let summary =
             verifier::replay_unchecked(bytecode, &public_input_bytes(&pi), &child.proof).expect("the child replays");
         // The fresh claim's value, which the caller evaluates (`aggregate` off its batch's sums).
@@ -265,7 +263,7 @@ fn export(
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
-        let public_input = statement_digest(&claims, &defer);
+        let public_input = statement_digest(&claims, &node.defer);
         export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
     }
     (claims, node)

@@ -144,8 +144,7 @@ fn assert_refused_at(refused: &str, function: &str, check: &str) {
 
 /// What the replay of a child's proof reads.
 fn replay((claims, proof): &Node) -> verifier::Summary {
-    let defer = DeferredBytecodeClaim::recompute(proof.bytecode_point.clone());
-    let public_input = public_input_bytes(&statement_digest(claims, &defer));
+    let public_input = public_input_bytes(&statement_digest(claims, &proof.defer));
     verifier::replay_unchecked(unified_guest().bytecode(), &public_input, &proof.proof).unwrap()
 }
 
@@ -180,13 +179,18 @@ fn guest_snippet(main: &str, kbc: usize) -> Program {
 #[test]
 fn the_wire_layout_is_pinned() {
     let le = u64::to_le_bytes;
-    let (point, proof) = (vec![F128::new(1, 2), F128::new(4, 5)], vec![9, 8, 7]);
-    let bytes = encode(&point, &proof);
-    assert_eq!(bytes, [&le(2)[..], &le(1), &le(2), &le(4), &le(5), &proof].concat());
-    assert_eq!(decode(&bytes), Some((point, &proof[..])));
-    // A count beyond the input, or beyond any input, fails whatever it claims.
-    assert_eq!(decode(&[&le(3)[..], &bytes[8..]].concat()), None);
-    assert_eq!(decode(&le(u64::MAX)), None);
+    let defer = DeferredBytecodeClaim {
+        bytecode_point: vec![F128::new(1, 2), F128::new(4, 5)],
+        bytecode_value: F128::new(6, 3),
+    };
+    let proof = vec![9, 8, 7];
+    let bytes = encode(&defer, &proof);
+    assert_eq!(
+        bytes,
+        [&le(1)[..], &le(2), &le(4), &le(5), &le(6), &le(3), &proof].concat()
+    );
+    assert_eq!(decode(&bytes, 2), Some((defer, &proof[..])));
+    assert_eq!(decode(&bytes[..47], 2), None, "shorter than the claim");
 }
 
 /// The guest compiles to one program, always.
@@ -220,7 +224,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (4, "bc9850ae0acf80652a049b2ca3bad5ad3ffb7960e4c6756b9ad506f6b95cd246"),
+        (5, "bc9850ae0acf80652a049b2ca3bad5ad3ffb7960e4c6756b9ad506f6b95cd246"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -1826,6 +1830,34 @@ fn bytecode_values_are_the_bytecode_evaluation() {
         assert_eq!(bytecode_value(sums, point), value);
         assert_eq!(DeferredBytecodeClaim::recompute(point.clone()).bytecode_value, value);
     }
+}
+
+/// The guest never checks a leaf's deferred value, so a leaf proves under a false one and its VM proof verifies for that
+/// statement: only the comparison that ends [`AggregateProof::verify`] rejects it.
+#[test]
+fn a_forged_deferred_value_is_rejected() {
+    let captured = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let sink = captured.clone();
+    let capture = move |hints: &mut Hints| *sink.borrow_mut() = Some(Hints(hints.0.clone()));
+    FORGE.with(|forge| *forge.borrow_mut() = Some(Box::new(capture)));
+    let (claims, honest) = prove(&[], &get_signers::<StableProver>(2), &[]);
+    let mut hints = captured.take().expect("the leaf's hints");
+    let defer = DeferredBytecodeClaim {
+        bytecode_value: honest.defer.bytecode_value + F128::ONE,
+        ..honest.defer
+    };
+    *hints.entry_mut("leaf_defer", 0) = vec![defer.bytecode_value];
+    let public_input = statement_digest(&claims, &defer);
+    let (scalars, rate) = (
+        public_input.map(|x| to_scalar(&x)),
+        lean_vm_core::pcs::TEST_LOG_INV_RATE,
+    );
+    let (proof, _) = StableProver::prove(unified_guest(), &hints.witness(), scalars, rate).expect("any leaf value");
+    let pi = public_input_bytes(&public_input);
+    assert!(verifier::verify_execution(unified_guest().bytecode(), &pi, &proof).is_ok());
+    let forged = AggregateProof { defer, proof };
+    assert!(!forged.verify(&claims));
+    assert!(!AggregateProof::from_bytes(&forged.to_bytes()).unwrap().verify(&claims));
 }
 
 /// A raw signature the hint builder cannot walk is a typed error, not a panic: a leanXMSS randomizer whose digest is

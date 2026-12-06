@@ -17,10 +17,6 @@ pub(super) const RECURSION_AGG_LABEL: &[u8] = b"leanvm/recursion-aggregation/v1"
 /// The claim on the stacked bytecode that a node defers rather than evaluating
 /// in-circuit: one point and value (`doc/leanvm/main.tex` §Deferred evaluation
 /// claims).
-///
-/// Only the point is transmitted; the value is derived from it on receipt, so a
-/// prover that lies about a value changes the statement its proof has to satisfy
-/// rather than the claim anyone checks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct DeferredBytecodeClaim {
     pub(super) bytecode_point: Vec<F128>,
