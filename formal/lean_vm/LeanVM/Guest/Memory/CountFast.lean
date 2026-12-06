@@ -27,6 +27,7 @@ kernel_copy walkOk runS Res.chkVT Res.chkST Res.stepVK Res.stepSK AccV.addK Acc.
   within LeanVM.Guest.Memory LeanVM.Guest.Res
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
   replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq Check.setF.kc_eq
+  lift_lambdas 8
 
 end
 

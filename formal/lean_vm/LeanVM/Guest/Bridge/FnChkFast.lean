@@ -28,6 +28,7 @@ kernel_copy fnChkK within LeanVM.Guest.Bridge LeanVM.Guest.CoreMode LeanVM.Guest
     noRetArms blockAll armsAll witDestK
   unfold Option.getD List.isEmpty HAdd.hAdd instHAdd Add.add instAddNat HMul.hMul instHMul Mul.mul instMulNat
   replace ListK.allK_eq ListK.anyK_eq ListK.filterK_eq ListK.findK_eq ListK.foldlK_eq Check.setF.kc_eq
+  lift_lambdas 8
 
 end
 

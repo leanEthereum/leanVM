@@ -16,6 +16,7 @@ sys.path.append(os.path.join(HERE, '..'))
 import genfiles  # noqa: E402
 import packed  # noqa: E402
 import route, heap  # noqa: E402
+import coreir  # noqa: E402
 import callc  # noqa: E402
 import heaploc  # noqa: E402
 
@@ -41,11 +42,25 @@ def quote(mod):
                     else p for p in mod.split('.'))
 
 
-def frame_term(mod):
-    """The frame walk's acceptance from its module: one check, or a long function's windows chained."""
+# a function's frame walk checked whole, the function with frame runs: decided here with the route's checks of its
+# states, one walk (`CoreMode.frameCoreK`, `core_frame`), its facts read back (`frameCore_spec`)
+FRAME_K = 'CoreMode.frameCoreK cfun frameSl funC.res code.chunks'
+FRAME_S = '(CoreMode.frameCore_spec frameSO.1 frameSO.2 core_frame)'
+
+
+def frame_term(mod, k):
+    """The frame walk's acceptance from its module: a long function's windows chained, one check, or for a function
+    with frame runs (`coreir.frame_runs`, `frame_gen.py`'s `whole`) the walk decided here."""
     if '.FrameL' in mod:
         return '⟨by decide +kernel, by decide +kernel, frameAcc⟩'
+    if coreir.frame_runs(heap.CORE[k][1]):
+        return f'CoreMode.frameAcc_of (by decide +kernel) {FRAME_S}.1'
     return 'CoreMode.frameAcc_of (by decide +kernel) frameOk'
+
+
+def frame_whole(frame):
+    """The frame walk decided here (`frame_term`), not in windows."""
+    return FRAME_S in frame
 
 
 def pair_mod(g, n):
@@ -406,9 +421,12 @@ def res_count(k, po):
 
 
 DK = '(by decide +kernel)'
+# `heapOkC`, `heapOkC1` decided on their copies (`HeapLocFast.lean`)
+DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
+DKH1 = '(by rw [← CoreMode.heapOkC1.kc_eq]; decide +kernel)'
 # the route's checks the kernel decides on their copies (`CoreMode/FrameFast.lean`'s `kernel_copy`)
 KC_ROOTS = ('codeOkK', 'callsBK', 'callsBLK', 'ownOk', 'retVOk', 'bodyCoreK', 'shapeRestK', 'nzrOkK', 'faRetK',
-            'faTailK', 'loopCodeK')
+            'faTailK', 'loopCodeK', 'frameCoreK')
 
 
 def dk(stmt):
@@ -613,10 +631,15 @@ def checks(k, j, frame, heap, split=False, pre=()):
     sig, sigp = sig_check(k, split)
     code, codep, shape = code_checks(k)
     nzr = 'CoreMode.nzrOk cfun funC.res code.chunks.flatten'
-    parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep,
-             # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
-             ('core_nzrc', nzr, NZR_K, f'CoreMode.nzrOk_of_preK {NZR_N} %s'), FARET]
+    whole = frame_whole(frame)
+    parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep]
+    if not whole:
+        # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
+        parts += [('core_nzrc', nzr, NZR_K, f'CoreMode.nzrOk_of_preK {NZR_N} %s'), FARET]
     m, refs = merged(k, parts)
+    if whole:
+        m += thm(k, 'core_frame', f'{FRAME_K} = true')
+        refs = {**refs, 'core_nzrc': f'{FRAME_S}.2.1', 'core_faret': f'{FRAME_S}.2.2.1'}
     BODY[k] = re.sub(r'\bcore_all\b', f'Fn.«{k}».core_all', refs.get('core_body', f'Fn.«{k}».core_body'))
     return (m + sig + code +
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
@@ -674,10 +697,10 @@ def heap_proof(k):
     if sp:
         arms = 'CoreMode.selArmsOk_nil'
         for r in reversed(range(sp[1])):
-            prf = f'Fn.«{k}».Arm{r}.heap_okW' if heap_win_arm(k, r) else DK
+            prf = f'Fn.«{k}».Arm{r}.heap_okW' if heap_win_arm(k, r) else DKH1
             arms = f'(CoreMode.selArmsOk_cons {prf}\n    {arms})'
         return f'CoreMode.heapOkC_split {DK}\n    {arms}'
-    return DK
+    return DKH
 
 
 def heap_win_arm(k, r):
@@ -725,6 +748,9 @@ def cfun_lc(k, j, frame):
               ('fat', 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten', 'CoreMode.faTailK cfun code.chunks',
                f'CoreMode.faTailOk_of_K {LEN} %s')]
     inplace = k in BIG
+    whole = frame_whole(frame)
+    if whole:
+        fields = [f for f in fields if f[0] not in ('nzrc', 'fat')]
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl cfun.xpre'),
              # the code by one walk of its chunks (`CoreMode.loopCodeK`)
              ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten', 'CoreMode.loopCodeK cfun code.chunks',
@@ -737,6 +763,9 @@ def cfun_lc(k, j, frame):
                   if inplace else f[1]) for f in fields}
     codek = thm(k, 'loop_codeK', f'{ck} = true') if inplace else ''
     m, refs = merged(k, parts, 'loop_all')
+    if whole:
+        fld['nzrc'], fld['fat'] = f'{FRAME_S}.2.1', f'({FRAME_S}.2.2.2 {LEN})'
+        codek += thm(k, 'core_frame', f'{FRAME_K} = true')
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, false, [], {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) + m + codek +
             (thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
@@ -969,8 +998,12 @@ def loop_long(k, j, frame):
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',
                f'Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem)')
     f = '(CoreMode.loopFields_of_wins loop_wins)'
-    out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true',
-               f"CoreMode.faTailOk_of_K {LEN} {dk('CoreMode.faTailK')}")
+    if frame_whole(frame):
+        out += thm(k, 'core_frame', f'{FRAME_K} = true')
+        out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true', f'{FRAME_S}.2.2.2 {LEN}')
+    else:
+        out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true',
+                   f"CoreMode.faTailOk_of_K {LEN} {dk('CoreMode.faTailK')}")
     return out + thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
                      'CoreMode.fnSpecC_of_loopC\n  { heap := heap_okC, '
                      f'body := {f}.1, calls := {f}.2.1, top := {f}.2.2.1, rdFree := {f}.2.2.2.1, cptr := {f}.2.2.2.2.1, '
@@ -1172,7 +1205,7 @@ def main(check=False):
                 if k in LONG:
                     imps.add(LONG[k][0][0])
                     pimps |= set(LONG[k][0][1:])
-                body.append(cfun_lc(k, j, frame_term(frames[k])))
+                body.append(cfun_lc(k, j, frame_term(frames[k], k)))
                 continue
             if R[k].get('kind') == 'c':
                 imps.add(genfiles.pack_module('CoreMode.GenDataC', po[k][0]))
@@ -1184,10 +1217,10 @@ def main(check=False):
                     pimps.add(heap_win(k))
                 pimps |= set(heap_win_arms(k))
                 imps.add('LeanVM.Guest.Pack.«%s».%s' % po[k])
-                body.append(cfun_c(k, j, frame_term(frames[k])))
+                body.append(cfun_c(k, j, frame_term(frames[k], k)))
                 continue
             imps.add(genfiles.pack_module('CoreMode.GenOk', p))
-            body.append(cfun_m(k, j, frame_term(frames[k])))
+            body.append(cfun_m(k, j, frame_term(frames[k], k)))
         base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'
         data = ('import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'

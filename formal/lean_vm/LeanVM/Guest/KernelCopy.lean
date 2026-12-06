@@ -27,7 +27,9 @@ built from fields of one value, some of them kept, as that value's recursor bind
 and references to copied definitions to their copies. A matcher is kept when unfolding it would make the kernel's
 lazy evaluation of a long walk recurse deeper, each statement's state being demanded by the next. Each copy is
 definitionally its original, and has its equation `d.kc_eq : @d.kc = @d`, proved from the equations of the copies
-it uses by congruence, so that the kernel checks each against its original locally.
+it uses by congruence, so that the kernel checks each against its original locally. A definition an earlier
+`kernel_copy` copied (`d.kc` and `d.kc_eq` imported) is not copied again: its users take that copy, so that modules
+holding copies can be imported together.
 
 With `lift_lambdas n`, each lambda passed to a constant in a copy (a recursor's case, a continuation) that reads the
 enclosing binders and has more than `n` nodes becomes a definition of its own, `d.kc.lift{i}`, applied to the binders
@@ -174,11 +176,24 @@ def liftArgs (k : Nat) (lps : List Name) (base : Name) (e : Expr) : CoreM Expr :
       args' := args'.set! i (mkAppN (.const nm (lps.map Level.param)) xs)
     return .done (mkAppN f args'))
 
-/-- Whether `n` is copied: a definition under a prefix, not kept, not unfolded where used. -/
+/-- Whether `n` is copied: a definition under a prefix, not kept, not unfolded where used, not copied before. -/
 def copied (env : Environment) (c : Cfg) (n : Name) : Bool :=
   !c.kept.contains n && !c.repl.any (·.2.1 == n) && !inlined env c n && c.pre.any (·.isPrefixOf n) &&
+    !env.contains (copyName n) &&
     (match env.find? n with
      | some (.defnInfo d) => !(d.hints matches .opaque)
+     | _ => false)
+
+/-- A copy its users abstract by its equation: no type former, constructor index or universe-polymorphic definition. -/
+def abstracted (n : Name) (d : DefinitionVal) : Bool :=
+  !(d.type.getForallBody.isSort || n matches .str _ "ctorIdx" || !d.levelParams.isEmpty)
+
+/-- **A copy an earlier `kernel_copy` made** (`n.kc` with its equation), which a later one uses as its own, but where
+its users see through it (`abstracted`): those read the original. -/
+def prior (env : Environment) (c : Cfg) (n : Name) : Bool :=
+  !c.kept.contains n && env.contains (copyName n) && env.contains (Name.str n "kc_eq") &&
+    (match env.find? n with
+     | some (.defnInfo d) => abstracted n d
      | _ => false)
 
 /-- **`kernel_copy`**: the copies of the definitions the roots reach, and the roots' equations. -/
@@ -208,7 +223,7 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
       if copied env c m && !seen.contains m then
         stack := stack.push (m, false)
   let ren := fun (e : Expr) ↦ e.replace fun t => match t with
-    | .const m us => if seen.contains m then some (.const (copyName m) us) else none
+    | .const m us => if seen.contains m || prior env c m then some (.const (copyName m) us) else none
     | _ => none
   -- each copy's equation, from those of the copies it uses (a copy's `kc_eq`, a replacement's `h`) by congruence,
   -- so that the kernel checks it against the original's value locally (a root's `rfl` alone would unfold every copy
@@ -216,6 +231,10 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
   let mut prop : Std.HashMap Name (Name × Name) := {}
   for (o, r, h) in c.repl do
     prop := prop.insert r (h, o)
+  for n in order do
+    for m in (vals[n]!).getUsedConstants do
+      if !seen.contains m && prior env c m then
+        prop := prop.insert (copyName m) (Name.str m "kc_eq", m)
   for n in order do
     let some (.defnInfo d) := env.find? n | unreachable!
     let v := ren vals[n]!
@@ -253,7 +272,7 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
     addDecl (.thmDecl tv)
     -- a copy its users abstract: no type former, constructor index (read in the types of the sparse `casesOn`s'
     -- proofs) or universe-polymorphic definition (a matcher), whose users see through it
-    unless d.type.getForallBody.isSort || n matches .str _ "ctorIdx" || !d.levelParams.isEmpty do
+    if abstracted n d then
       prop := prop.insert (copyName n) (Name.str n "kc_eq", n)
 
 syntax (name := kernelCopy) "kernel_copy " ident+ " within " ident+ (" keep " ident+)? (" unfold " ident+)?

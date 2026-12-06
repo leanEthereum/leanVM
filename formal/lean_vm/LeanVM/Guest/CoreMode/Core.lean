@@ -108,8 +108,10 @@ structure CFun where
   xpre : List CRun
 
 /-- **The heap signatures the heap check reads**: its own at its own index, its callees' (`cs`). -/
-def CFun.sigOf (Cf : CFun) (f : FnId) : HSig :=
-  bif f == Cf.fn.id then Cf.H.sig else (Cf.cs.lookup f).getD {}
+def CFun.sigOf (Cf : CFun) (f : FnId) : HSig := sigOfL Cf.fn.id Cf.H.sig Cf.cs f
+
+theorem CFun.sigOf_self (Cf : CFun) : Cf.sigOf Cf.fn.id = Cf.H.sig := by
+  simp [CFun.sigOf, sigOfL, Nat.beq_refl]
 
 /-- The heap cells the function promises, over slots (parameters, then returned words): `heapOk`'s
 over parameters, the heap signature's. -/
@@ -905,7 +907,7 @@ noncomputable def sigOk (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng)
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
       | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
       (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
-        (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRB G Cf np r || postRNIn Cf.X Cf.fn.body G np Cf.H r) &&
+        (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r) &&
     Cf.H.sig.gw.all fun x ↦ Nat.blt x.2 Cf.H.sig.ghosts && match x.1.bases with
       | [(p, 1)] => Nat.blt p np
       | _ => false

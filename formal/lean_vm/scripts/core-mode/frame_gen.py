@@ -18,6 +18,8 @@ import frame_data as FD  # noqa: E402
 import frame_run as RUN  # noqa: E402
 from pmap import pmap  # noqa: E402
 import compiled as MG  # noqa: E402
+import coreir  # noqa: E402
+CORE = coreir.load()['core']
 
 OUT = os.path.join(FD.ROOT, 'CoreMode', 'Pack')
 OUT_GLUE = os.path.join(FD.ROOT, 'CoreMode', 'GlueA')
@@ -220,6 +222,8 @@ def fnData(D, n, cuts):
             if t != '.nil': cl.append('%s %s' % (kw, t))
         if fnz: cl.append('fnz %s' % dat(MG.trie(fnz, lambda l: MG.lst(l, MG.res))))
         if n == 'main': cl.append('main')
+        # a function with frame runs: its walk checked by the core route, with its states' frame run cells
+        if coreir.frame_runs(CORE[f['ns']][1]): cl.append('whole')
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
     defs += envDefs(D, n, nzr)

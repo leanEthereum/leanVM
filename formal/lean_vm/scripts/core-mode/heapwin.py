@@ -37,7 +37,7 @@ import genfiles
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
 # the callees' signatures as `CFun.sigOf` reads them (`sigW`), by function index
-SIGW = '(fun f ↦ bif f == core.id then hcert.sig else (csigs.lookup f).getD {})'
+SIGW = '(CoreMode.sigOfL core.id hcert.sig csigs)'
 # The kernel's work, in thousands of heartbeats (the heartbeat limit's unit), estimated from `heapc.py`'s pass: per
 # line it executes (`Meter`), per atom (the ghost check), per character of the certificate (the context's tries), per
 # frame run cell and top-level statement (`faOk`), per trie entry or list element of a window's states (comparing the
@@ -498,9 +498,15 @@ def lcx(H, pre='sig_pre', lpre=''):
     return out
 
 
+# the definitions each check's proof evaluates on their copies (`HeapLocFast.lean`)
+KC = {'winOkF': ['chkC', 'endsRet'], 'lastOkF': ['chkC'], 'headOkF': []}
+
+
 def wprf(d):
-    """A window's proof: the context's tries read from their literals (`Cx.lean`), then one kernel evaluation."""
-    return f'by\n  simp only [{d}, withCx_cx hcx]\n  decide +kernel'
+    """A window's proof: the context's tries read from their literals (`Cx.lean`), the pass on its copy, then one
+    kernel evaluation."""
+    kc = f'\n  rw [{", ".join(f"← {c}.kc_eq" for c in KC[d])}]' if KC[d] else ''
+    return f'by\n  simp only [{d}, withCx_cx hcx]{kc}\n  decide +kernel'
 
 
 def emit(k, H, sts, cs, po, gen):
@@ -522,7 +528,7 @@ def emit(k, H, sts, cs, po, gen):
     # the context (`Cx`): the callees' signatures, each trie stated once (`lcx`), their parts in modules of at most
     # `CXPART` characters (`CxD<j>`, each importing the last) if long
     fl = lcx(H, pre=gen.get('pre', 'sig_pre'), lpre=gen.get('lpre', ''))
-    head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' +
+    head = (f'public import LeanVM.Guest.CoreMode.HeapCWinF\npublic import LeanVM.Guest.CoreMode.HeapLocFast\n' +
             ''.join(f'public import {m}\n' for m in data) + imps)
     sigd = f'/-- The callees\' signatures. -/\nnoncomputable def sigW : FnId → CoreMode.HSig := {SIGW}\n'
     # the equations, in groups of at most `CXDEC` characters of the certificate's lists they read (`CxH<j>`, each
