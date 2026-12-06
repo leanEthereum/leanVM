@@ -5,11 +5,21 @@ public import XmssSecurity.Proof.CappedEncodingGameTrace
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.Deterministic.Inputs
 
--- XmssSecurity/Proof/CappedGlobalChainHighCoverage.lean
+/-!
+# Capped exact first lane source coupling
+
+In parts:
+
+* The game against the causal simulation, and what a forgery hits
+* The monitored causal game as one oracle computation
+* The causal simulation in the first-lane oracle
+* The exact first lane on the source side
+-/
+
 @[expose] public section
 
 /-!
-# The game against the causal simulation, and what a forgery hits
+## The game against the causal simulation, and what a forgery hits
 
 `sourceGlobalTracedProgram` runs the traced game after key generation with presampled trajectories,
 and `globalHighMonitoredProgram` runs the adversary and the verifier against the monitored causal
@@ -1780,11 +1790,10 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalChainHighReduction.lean
 @[expose] public section
 
 /-!
-# The monitored causal game as one oracle computation
+## The monitored causal game as one oracle computation
 
 `globalHighDirectBaseMappedAdversaryImpl` and `globalHighDirectVerifierImpl` run the causal
 simulation as a computation in `RevealProbeOracleSimulation.World`, its reveals and probes being
@@ -2331,11 +2340,10 @@ theorem map_simulate_globalHighMonitored_verifier_full_projection {α : Type _}
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalFirstLaneExperiment.lean
 @[expose] public section
 
 /-!
-# The causal simulation in the first-lane oracle
+## The causal simulation in the first-lane oracle
 
 The adversary's and the signer's oracles of the causal simulation
 (`globalHighDirectOracleExecution`, `globalFilteredCausalSigningQuery`), rewritten into the
@@ -3816,11 +3824,10 @@ theorem simulate_globalFirstLaneEagerTrace_chainProjection {α : Type _}
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedExactFirstLaneSourceCoupling.lean
 @[expose] public section
 
 /-!
-# The exact first lane on the source side
+## The exact first lane on the source side
 
 The source side of the first lane's coupling: `sourceGlobalExactTracedProgram` presamples key
 generation's chain trajectories (`trajectoryProgrammedGlobalChainKeygen`) and runs the detailed game

@@ -8,7 +8,17 @@ public import FORS.LazyRun.PreparedEncodings
 public import FORS.SmallBudget.Closing
 public import FORS.ScanSigner.Scan
 
--- FORS/SmallBudget/Contact/SigningH.lean
+/-!
+# Closing h
+
+In parts:
+
+* Signing h
+* Sample bound
+* Closing h
+-/
+
+/-! ## Signing h -/
 @[expose] public section
 
 /-! **The honest signing call pays the contact potential and keeps its invariants.** The honest
@@ -111,7 +121,7 @@ end SignInvH
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/SampleBound.lean
+/-! ## Sample bound -/
 @[expose] public section
 
 /-! **One sample of the small-budget route, the signer honest.** The game whose signer reads
@@ -525,7 +535,7 @@ theorem sample_boundF (adversary : Adversary) (hnr : adversary.NoRepeat) (q : �
     · refine mul_le_mul_right ?_ _
       rw [prEvent_map]
       set E4 : (Coordinate → Digest) → Prop := fun T => ∃ outcome, out.1.1 = some outcome ∧
-        SigningTranscript.Valid outcome.2.1 ∧ A4ev K data.root T out.2 outcome out.1.2.1 with _
+        SigningTranscript.Valid outcome.2.1 ∧ A4ev K data.root T out.2 outcome out.1.2.1
       have hE4le : Pr{let x ← completion out.2.known}[E4 x] ≤ finalA4 K data.root out.1.1 out.1.2.1 out.2 := by
         cases hres : out.1.1 with
         | none =>
@@ -619,7 +629,7 @@ end SampleFH
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/ClosingH.lean
+/-! ## Closing h -/
 @[expose] public section
 
 /-! **Small budgets with the honest signer, at the adversary's own hash-call count.** The sample

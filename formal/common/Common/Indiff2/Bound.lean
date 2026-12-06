@@ -4,11 +4,22 @@ public import Common.Transfer
 public import Common.SimDefs
 public import Common.Indiff.Main
 
--- Common/Indiff2/Defs.lean
+/-!
+# Bound
+
+In parts:
+
+* The two-oracle model: a hash `H` and a random function `F`
+* The two-oracle model: from the one-oracle ideal world to the simulator with `F`
+* The two-oracle model: the shadow world
+* The two-oracle model: disagreement needs a capacity collision
+* The two-oracle model: the disagreement bound
+-/
+
 @[expose] public section
 
 /-!
-# The two-oracle model: a hash `H` and a random function `F`
+## The two-oracle model: a hash `H` and a random function `F`
 
 Besides the sponge, a protocol may call the permutation directly: leanVM's Fiat-Shamir duplex
 (`crates/verifier/src/transcript.rs`) does. Its random-oracle-model proofs use two independent
@@ -78,11 +89,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff2/Bridge.lean
 @[expose] public section
 
 /-!
-# The two-oracle model: from the one-oracle ideal world to the simulator with `F`
+## The two-oracle model: from the one-oracle ideal world to the simulator with `F`
 
 The real world of the two-oracle model is the real world of the one-oracle model for the game
 whose direct calls are permutation queries (`realGame2`). Its one-oracle ideal world answers the
@@ -482,11 +492,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff2/Shadow.lean
 @[expose] public section
 
 /-!
-# The two-oracle model: the shadow world
+## The two-oracle model: the shadow world
 
 The world with `F` (`ideal1FImpl`) answers a direct call `F x` with the simulator. The shadow
 world (`shadowImpl`) answers it with `F x` itself, recording the edge in the simulator's
@@ -732,11 +741,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff2/Bad.lean
 @[expose] public section
 
 /-!
-# The two-oracle model: disagreement needs a capacity collision
+## The two-oracle model: disagreement needs a capacity collision
 
 In the shadow world, the worlds disagree only at a direct call breaking the duplex discipline
 (the violation flag) or after a **capacity collision** among the initial state and the fresh
@@ -1148,11 +1156,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff2/Bound.lean
 @[expose] public section
 
 /-!
-# The two-oracle model: the disagreement bound
+## The two-oracle model: the disagreement bound
 
 Under the duplex discipline the violation flag stays down (`viol_false`); each fresh draw has a
 uniform capacity, which collides with the at most `q` earlier capacities with probability at most

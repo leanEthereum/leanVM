@@ -5,11 +5,24 @@ import all Init.Data.Array.Basic
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.ForgeryCases
 
--- XmssSecurity/Proof/CappedGlobalKeygen.lean
+/-!
+# Naturality
+
+In parts:
+
+* Key generation with every chain presampled
+* Key generation over two chain tables
+* Presampling every chain from a tape of hash outputs
+* Presampled chains as uniform key generation randomness
+* Chain walks answered from a matching table
+* A winning encoding event in the signing trace
+* An accepting verification caches its chain steps
+-/
+
 @[expose] public section
 
 /-!
-# Key generation with every chain presampled
+## Key generation with every chain presampled
 
 `GlobalChainValueIndex` names every chain value of key generation (a chain, a chain key and a
 digit), and `globalKeygenChainValueTable` reads that table from key generation's cache.
@@ -2361,11 +2374,10 @@ def ProgrammedGlobalChainKeygenRelation
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalTreeCacheCorrespondence.lean
 @[expose] public section
 
 /-!
-# Key generation over two chain tables
+## Key generation over two chain tables
 
 Two key generations whose chains were presampled into different tables run with equal outputs, and
 their final caches replay the same tree.
@@ -2490,11 +2502,10 @@ theorem relTriple_programmedMaterial_honestKeygenFrom_run
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalChainOutputSimulation.lean
 @[expose] public section
 
 /-!
-# Presampling every chain from a tape of hash outputs
+## Presampling every chain from a tape of hash outputs
 
 The programmed presampling of every chain samples a digest pair per step;
 `outputGlobalChainTrajectoryMaterial` samples a whole hash output instead and caches it, with the
@@ -3761,11 +3772,10 @@ theorem globalChainEdgeOutputTableOfOutputTrace_eq_cached
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalChainOutputUniformity.lean
 @[expose] public section
 
 /-!
-# Presampled chains as uniform key generation randomness
+## Presampled chains as uniform key generation randomness
 
 `globalChainRandomnessOfMaterial` reads presampled chain material as chain starts and a table of
 hash outputs over the chain edges: the starts are the material's
@@ -3880,11 +3890,10 @@ theorem evalDist_outputGlobalChainRandomness_eq_uniform
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/ChainWalkCache.lean
 @[expose] public section
 
 /-!
-# Chain walks answered from a matching table
+## Chain walks answered from a matching table
 
 When a chain table's first values are the keys' chain starts (`ChainTableSeedsMatch`) and the cache
 answers each of its edges with the table's next value (`ChainTableEdgesMatch`), a chain walk of a
@@ -3952,11 +3961,10 @@ theorem simulate_chainWalk_run_eq_pure_of_table_matches
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/EncodingEventProbability.lean
 @[expose] public section
 
 /-!
-# A winning encoding event in the signing trace
+## A winning encoding event in the signing trace
 
 A winning encoding event is a returned signature and a distinct forged encoding input at its leaf
 index with the same cached digest (`winning_encoding_event_has_signed_collision`). Located in the
@@ -4146,11 +4154,10 @@ theorem winning_encoding_event_trace_monitor_decomposition
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/VerificationChainQuery.lean
 @[expose] public section
 
 /-!
-# An accepting verification caches its chain steps
+## An accepting verification caches its chain steps
 
 If `Concrete.verify` accepts and a cache above its final one decodes the signature's digest to
 `encoding`, that cache holds every chain step verification walks from the signature's chain values

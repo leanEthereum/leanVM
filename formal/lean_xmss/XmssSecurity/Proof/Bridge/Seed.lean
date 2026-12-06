@@ -10,11 +10,48 @@ public import XmssSecurity.Proof.Bridge.Naturality
 public import LeanXmss.Statement
 public import Common.UniformBytes
 
--- XmssSecurity/Proof/Deterministic/TableSigner.lean
+/-!
+# Seed
+
+In parts:
+
+* The signer with a table of randomizer bases
+* Handlers of the oracle world
+* A uniform table entry is a fresh randomizer
+* The seed derivations of the real scheme
+* Guessing a uniform seed
+* Runs stopped before a bad query
+* Changing the cache outside the bad inputs
+* The trace of hash inputs
+* Guessing a uniform seed adaptively
+* A hash budget for every unguessed seed bounds the plain cache
+* Erasing queries whose answers are known
+* Running a preparation first
+* Deterministic executions, query counts and query domains
+* The programmed derivation cache
+* The honest preparation
+* What the prepared cache resolves
+* The prepared key is the model's key
+* Memoization erases known signing queries
+* Signing with a request log
+* Preparing every signature in advance
+* Memoization keeps a win
+* Memoizing the adversary can only help it
+* The source game with the reference signer
+* The table signer is the reference signer on fresh requests
+* The real scheme's honest computations
+* From the table signer to the model's signer
+* The real signer
+* The real game as the model's
+* From the real experiment to the table game
+* The scheme's seed
+* Eliminating the seed
+-/
+
 @[expose] public section
 
 /-!
-# The signer with a table of randomizer bases
+## The signer with a table of randomizer bases
 
 `tableSign` reads a request's randomizer base from a table of hash outputs (`RandomizerOutputs`)
 instead of deriving it, then tries `signingAttemptLimit` consecutive randomizers from that base
@@ -71,11 +108,10 @@ noncomputable def tableScheme (randomizers : RandomizerOutputs) : Scheme XmssSec
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/World.lean
 @[expose] public section
 
 /-!
-# Handlers of the oracle world
+## Handlers of the oracle world
 
 `worldHandler` answers the oracle world's uniform queries by sampling and its hash queries with a
 given handler. A lifted probabilistic computation runs unchanged under it (`worldHandler_lift_prob`,
@@ -108,11 +144,10 @@ theorem worldHandler_sampling_bind {α β : Type} (hash : QueryImpl HashSpec (St
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/TrialSampling.lean
 @[expose] public section
 
 /-!
-# A uniform table entry is a fresh randomizer
+## A uniform table entry is a fresh randomizer
 
 Lifted to the oracle world, the table signer's trials are the reference signer's bounded attempts
 (`liftM_tableSignFrom`). The low `randomnessBits` bits of a uniform hash output are a uniform
@@ -195,11 +230,10 @@ theorem evalDist_tableSign (hash : QueryImpl HashSpec (StateT State ProbComp))
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Bridge/Derivation.lean
 @[expose] public section
 
 /-!
-# The seed derivations of the real scheme
+## The seed derivations of the real scheme
 
 Every input of the real scheme that contains the scheme's seed `S`: the parameter, the 32 pair
 derivations of each one-time key and the randomizer base `R0(idx, m)` of every request. Their
@@ -388,11 +422,10 @@ theorem rndInput_seedHit (parameter : PublicParameter) (seed : SchemeSeed) (requ
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Seeded/SeedGuessing.lean
 @[expose] public section
 
 /-!
-# Guessing a uniform seed
+## Guessing a uniform seed
 
 `GuessBound sample hit` says each input names a seed drawn by `sample` with probability at most
 `2^-256`, as `SeedHit` does of a uniform scheme seed (`guessBound_seedHit`). A list of inputs fixed
@@ -449,11 +482,10 @@ theorem probEvent_seedHitLog_le {hit : HashInput → Seed → Prop} (hhit : Gues
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/Seeded/StoppedRun.lean
 @[expose] public section
 
 /-!
-# Runs stopped before a bad query
+## Runs stopped before a bad query
 
 `stopBefore bad` runs a computation and returns `none` at its first query satisfying `bad`. Under
 `romImpl`, a stopped run that finishes satisfies an event no more often than the full run
@@ -541,11 +573,10 @@ theorem probEvent_le_stopBefore_add_failure {α : Type} (bad : OracleWorld.Domai
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Seeded/CacheCoupling.lean
 @[expose] public section
 
 /-!
-# Changing the cache outside the bad inputs
+## Changing the cache outside the bad inputs
 
 Two caches that agree outside the bad inputs (`AgreeOutside`) give the same run stopped before the
 first bad hash query (`run'_stopBefore_eq`). So an event's probability from one cache is at most its
@@ -630,11 +661,10 @@ theorem probEvent_cache_change_le {α : Type} (bad : HashInput → Prop) [Decida
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Seeded/HashTrace.lean
 @[expose] public section
 
 /-!
-# The trace of hash inputs
+## The trace of hash inputs
 
 `traceHashes` logs a computation's hash inputs. The log's length is the count of
 `countHashQueries` (`traceHashes_length`), hence within a `HashQueryBound`
@@ -729,11 +759,10 @@ theorem probOutput_stopBefore_none {α : Type} (bad : HashInput → Prop) [Decid
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Seeded/AdaptiveSeedGuessing.lean
 @[expose] public section
 
 /-!
-# Guessing a uniform seed adaptively
+## Guessing a uniform seed adaptively
 
 A computation with at most `q` hash queries from `cache` hits an input naming a uniform seed with
 probability at most `q / 2^256` (`probOutput_stopBefore_seed_le`): its hashes from `cache` do not
@@ -804,11 +833,10 @@ theorem probEvent_random_cache_change_le {hit : HashInput → Seed → Prop}
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Seeded/BudgetTransfer.lean
 @[expose] public section
 
 /-!
-# A hash budget for every unguessed seed bounds the plain cache
+## A hash budget for every unguessed seed bounds the plain cache
 
 `hashQueryBound_of_seed_caches`: if, for every seed that no listed input hits, a computation makes
 at most `q` hash queries from a seed-dependent cache agreeing with `cache` outside that seed's hit
@@ -975,11 +1003,10 @@ theorem hashQueryBound_of_seed_caches {hit : HashInput → Seed → Prop}
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Seeded/Erasure.lean
 @[expose] public section
 
 /-!
-# Erasing queries whose answers are known
+## Erasing queries whose answers are known
 
 `Erases known left right` says `right` is `left` with some queries removed whose answers `known`
 fixes, the rest kept. Under the consistent oracle `romImpl`, from any cache extending `known`, the
@@ -1152,11 +1179,10 @@ theorem Erases.hashQueryBound {α : Type} {known : QueryCache HashSpec}
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Seeded/Presampling.lean
 @[expose] public section
 
 /-!
-# Running a preparation first
+## Running a preparation first
 
 Under the consistent oracle `romImpl`, running any preparation first and continuing from its cache
 leaves a computation's output distribution unchanged (`evalDist_presample_computation`). Hence a
@@ -1191,11 +1217,10 @@ theorem hashQueryBound_after_preparation {α β : Type} (computation : OracleCom
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Bridge/Basic.lean
 @[expose] public section
 
 /-!
-# Deterministic executions, query counts and query domains
+## Deterministic executions, query counts and query domains
 
 Generic facts about oracle computations under a cache: a computation every query of which the cache
 answers (`Resolves`), one that makes the same number of queries on every path (`QueryCount`), and one
@@ -1585,11 +1610,10 @@ theorem extendHashCacheWithLog_congr (log : QueryLog HashSpec) {left right : Que
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Program.lean
 @[expose] public section
 
 /-!
-# The programmed derivation cache
+## The programmed derivation cache
 
 Answering every derivation of a seed up front is one uniform draw of a derivation table, recorded in
 `progCache`. The cache holds only inputs naming the seed, and no tweakable input.
@@ -1787,11 +1811,10 @@ theorem mem_support_drawDerivations (d : Derivations) : d ∈ support drawDeriva
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Honest.lean
 @[expose] public section
 
 /-!
-# The honest preparation
+## The honest preparation
 
 The model's key generation over a derivation table computes every chain, leaf and node. After it,
 the cache resolves each of these computations to the value the model's secret key stores.
@@ -1926,11 +1949,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Resolution.lean
 @[expose] public section
 
 /-!
-# What the prepared cache resolves
+## What the prepared cache resolves
 
 Every chain prefix, leaf and in-range node resolves in the prepared cache to the value the model's
 secret key stores.
@@ -2060,11 +2082,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Keygen.lean
 @[expose] public section
 
 /-!
-# The prepared key is the model's key
+## The prepared key is the model's key
 
 Over a uniform derivation table, the parameter and the chain starts are uniform and independent,
 and the model key built from the run equals the model's key generation.
@@ -2220,11 +2241,10 @@ theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey �
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Deterministic/MemoErasure.lean
 @[expose] public section
 
 /-!
-# Memoization erases known signing queries
+## Memoization erases known signing queries
 
 `runSigning` answers a computation's requests with a hash computation `sign`. When a cache fixes the
 result of `sign` at every request (`Resolves`), the memoized run is the plain run with only queries
@@ -2311,11 +2331,10 @@ theorem erases_memoize {α : Type} (known : QueryCache HashSpec)
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/LoggedSigning.lean
 @[expose] public section
 
 /-!
-# Signing with a request log
+## Signing with a request log
 
 `loggedRun` answers a computation's signing requests with a signer, forwards its oracle-world
 queries, and returns the log of requests and answers. Running `withRequestLog` with a
@@ -2365,11 +2384,10 @@ theorem runSigning_withRequestLog {α : Type} (sign : Request → OracleComp Has
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/Preparation.lean
 @[expose] public section
 
 /-!
-# Preparing every signature in advance
+## Preparing every signature in advance
 
 `prepareSigning` runs a signer on every request of a finite type through the random oracle, after
 which the cache resolves each request to the prepared answer (`resolves_prepareSigning`).
@@ -2441,11 +2459,10 @@ theorem evalDist_runSigning_memoize {α : Type} (sign : Request → OracleComp H
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/TranscriptReduction.lean
 @[expose] public section
 
 /-!
-# Memoization keeps a win
+## Memoization keeps a win
 
 `sourceGame` runs the adversary with its signing requests logged, then checks the forgery against
 the log (`transcriptWin`). `transcriptReduction` runs two games at once: its first output is the
@@ -2528,11 +2545,10 @@ theorem transcriptReduction_win (publicKey : PublicKey) (adversary : Adversary)
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/MemoGame.lean
 @[expose] public section
 
 /-!
-# Memoizing the adversary can only help it
+## Memoizing the adversary can only help it
 
 `evaluateSource` runs a computation with a signer under the lazy random oracle from a given cache.
 In the source game, the memoized adversary (`memoAdversary`) wins at least as often as the original
@@ -2582,11 +2598,10 @@ theorem prob_sourceGame_le_memo (sign : SignRequest → OracleComp HashSpec (Opt
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/ReferenceSource.lean
 @[expose] public section
 
 /-!
-# The source game with the reference signer
+## The source game with the reference signer
 
 `runWorldSigning` answers signing requests with an oracle-world computation. With
 `Concrete.precomputedCappedSign` as the signer, the source game is the rest of the security game
@@ -2663,11 +2678,10 @@ theorem simulateQ_runWorldSigning {α State : Type}
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Deterministic/RequestSampling.lean
 @[expose] public section
 
 /-!
-# The table signer is the reference signer on fresh requests
+## The table signer is the reference signer on fresh requests
 
 `tableSign` reads its randomizer base from a table of derivation answers, one entry per request
 (`tableSign_own`). On a computation whose signing requests are fresh, a uniform table makes it
@@ -2803,11 +2817,10 @@ theorem freshRequests_sourceGame_memo (publicKey : PublicKey) (adversary : Adver
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Bridge/Real.lean
 @[expose] public section
 
 /-!
-# The real scheme's honest computations
+## The real scheme's honest computations
 
 With every derivation programmed, a real tree node is the model's node with the derivation queries
 erased. The real key generation makes exactly `keygenQueries` hash calls: the seed hash, then
@@ -3019,11 +3032,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Reference.lean
 @[expose] public section
 
 /-!
-# From the table signer to the model's signer
+## From the table signer to the model's signer
 
 For a fixed key and cache: memoizing the adversary's repeated requests can only help it, and then
 every request is fresh, so a uniform table of randomizer bases is a fresh uniform base per request,
@@ -3079,11 +3091,10 @@ theorem evalDist_table_memo (adversary : Adversary) (publicKey : PublicKey)
 end XmssSecurity.Seeded
 end
 
--- XmssSecurity/Proof/Bridge/Signer.lean
 @[expose] public section
 
 /-!
-# The real signer
+## The real signer
 
 Under the prepared cache the real signer is the model's table signer: it derives the same randomizer
 base, makes the same trials, and everything it recomputes after a codeword (the chains and the path)
@@ -3185,11 +3196,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Game.lean
 @[expose] public section
 
 /-!
-# The real game as the model's
+## The real game as the model's
 
 The statement's adversary is a model adversary whose signing requests and answers are translated.
 Under the prepared cache, the real game after key generation erases to the model's game with the
@@ -3399,11 +3409,10 @@ end Prepared
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Reduction.lean
 @[expose] public section
 
 /-!
-# From the real experiment to the table game
+## From the real experiment to the table game
 
 The real game from a uniform scheme seed `S` (`innerGame`; `SchemeSeed` reaches it from the real
 experiment). Presampling every derivation and the model's key generation before it changes nothing;
@@ -3547,11 +3556,10 @@ theorem afterKeygen_budget (adversary : LeanXmss.Security.Adversary) (q : Nat)
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/SchemeSeed.lean
 @[expose] public section
 
 /-!
-# The scheme's seed
+## The scheme's seed
 
 Key generation first hashes the secret key `S_0` into the scheme's seed `S = H("leanXMSS" || S_0)`.
 The answer is uniform, so the real game is the inner game from a uniform `S`, over a cache whose one
@@ -3657,11 +3665,10 @@ theorem forgeAdvantage_le_inner (adversary : LeanXmss.Security.Adversary) (q : N
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/Bridge/Seed.lean
 @[expose] public section
 
 /-!
-# Eliminating the seed
+## Eliminating the seed
 
 The model's key generation never queries a derivation, so it runs over the programmed cache as over
 the empty one, with the programmed entries laid on top. Those entries all name the scheme's seed `S`:

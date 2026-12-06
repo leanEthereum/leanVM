@@ -1,6 +1,6 @@
 module
 
-public import Common.SequenceFin
+public import Common.FreshTable
 public import Common.QueryCost
 public import FORS.Scheme.RandomOracle
 public import FORS.GraphView.Position
@@ -9,7 +9,37 @@ public import VCVio.OracleComp.QueryTracking.QueryBound
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.QueryTracking.RandomOracle.DeferredSampling
 
--- FORS/GraphView/Secrets.lean
+/-!
+# Cost
+
+In parts:
+
+* Secrets
+* Targets
+* Graph
+* Reference
+* Reveal
+* Rows
+* Cost
+* Short inputs
+* Guess
+* Model
+* Coupling
+* Cache
+* Encoding preparation
+* Hash calls
+* Pruned
+* Correctness
+* Sampling
+* Graph
+* Graph rows
+* Graph sampling
+* Outside
+* Signer
+* Cost
+-/
+
+/-! ## Secrets -/
 @[expose] public section
 
 section
@@ -209,7 +239,7 @@ end FORS.Security.Prefix
 end
 end
 
--- FORS/GraphView/Targets.lean
+/-! ## Targets -/
 @[expose] public section
 
 section
@@ -318,7 +348,7 @@ end FORS.Security.TargetAssignment
 end
 end
 
--- FORS/GraphView/Graph.lean
+/-! ## Graph -/
 @[expose] public section
 
 /-! Canonical structural graph preparation. The retained positions can be any subset;
@@ -407,7 +437,7 @@ def prepare : List Position → CanonicalGraphLabels → OracleComp HashSpec Can
 end FORS.Security.Graph
 end
 
--- FORS/Classification/Reference.lean
+/-! ## Reference -/
 @[expose] public section
 
 section
@@ -579,7 +609,7 @@ end FORS.Security.SignatureWitness
 end
 end
 
--- FORS/LazyRun/Reveal.lean
+/-! ## Reveal -/
 @[expose] public section
 
 /-! Reveal/guess experiments on independently sampled candidate digest coordinates. The exposed
@@ -658,7 +688,7 @@ theorem completion_guess (known : Knowledge ι) (coordinate : ι) (value : Diges
 end FORS.Security.HiddenReveal
 end
 
--- FORS/LazyRun/Rows.lean
+/-! ## Rows -/
 @[expose] public section
 
 /-! The generic stopped execution of an oracle whose canonical rows read one hidden digest
@@ -787,7 +817,7 @@ noncomputable def stoppedExperiment {α : Type} (model : Model D R A ι) (outsid
 end FORS.Security.HiddenRows
 end
 
--- FORS/LazyRun/Cost.lean
+/-! ## Cost -/
 @[expose] public section
 
 /-! Original-cost instrumentation for the common hidden-coordinate comparison. Virtual
@@ -914,7 +944,7 @@ def cap {D R ι H α : Type} (computation : OracleComp (SourceCostSpec D R ι H)
 end FORS.Security.HiddenCost
 end
 
--- FORS/Reduction/ShortInputs.lean
+/-! ## Short inputs -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -1332,7 +1362,7 @@ theorem Only.finishSign (secretKey : FORS.Seeded.SecretKey) (message : Message)
 end FORS.Security.Short
 end
 
--- FORS/Seed/Guess.lean
+/-! ## Guess -/
 @[expose] public section
 
 /-!
@@ -1397,7 +1427,7 @@ theorem seedHit_probability_le (input : HashInput) :
 end FORS.Security.SeedGuess
 end
 
--- FORS/Seed/Model.lean
+/-! ## Model -/
 @[expose] public section
 
 /-!
@@ -1626,7 +1656,7 @@ theorem eval_surrogate_prepared (f : QueryImpl HashSpec Id) (seed : MasterSeed) 
 end FORS.Security.SeedModel
 end
 
--- FORS/Seed/Coupling.lean
+/-! ## Coupling -/
 @[expose] public section
 
 /-! Finite fresh-table preparation: `PK.seed`, the secrets' parameter-dependent derivations and
@@ -1807,7 +1837,7 @@ theorem countHashQueries_lift_prob {α : Type} (computation : ProbComp α) :
 end FORS.Security.SeedCoupling
 end
 
--- FORS/GraphView/Cache.lean
+/-! ## Cache -/
 @[expose] public section
 
 /-! The structural reference table of a canonical graph: active positions exempt their canonical
@@ -1941,7 +1971,7 @@ theorem material_freshStructural (seed : MasterSeed) (material : SeedModel.Mater
 end FORS.Security.Graph
 end
 
--- FORS/GraphView/EncodingPreparation.lean
+/-! ## Encoding preparation -/
 @[expose] public section
 
 /-! The canonical encoding reference search queries only rejected trials and its one exempt
@@ -2046,7 +2076,7 @@ theorem search_targets_empty_or_miss (f : QueryImpl HashSpec Id) (parameter : Pu
 end FORS.Security.ReferenceChoice
 end
 
--- FORS/GraphView/HashCalls.lean
+/-! ## Hash calls -/
 @[expose] public section
 
 section
@@ -2306,7 +2336,7 @@ end FORS.Security.Prefix
 end
 end
 
--- FORS/GraphView/Pruned.lean
+/-! ## Pruned -/
 @[expose] public section
 
 section
@@ -2648,7 +2678,7 @@ end FORS.Security.PrunedGraph
 end
 end
 
--- FORS/GraphView/Correctness.lean
+/-! ## Correctness -/
 @[expose] public section
 
 /-! Canonical graph labels agree with actual seeded computations. The only graph hypotheses are
@@ -3532,7 +3562,7 @@ theorem materialSurrogates_eq (material : SeedModel.Material)
 end FORS.Security.GraphCorrectness
 end
 
--- FORS/GraphView/Sampling.lean
+/-! ## Sampling -/
 @[expose] public section
 
 /-! Actual lazy-oracle graph preparation equals independent full-output labels followed by
@@ -3771,7 +3801,7 @@ theorem evalDist_graph_continuation {α : Type} (program : OracleComp OracleWorl
 end FORS.Security.Graph
 end
 
--- FORS/LazyRun/Graph.lean
+/-! ## Graph -/
 @[expose] public section
 
 /-! A concrete programmed graph for the candidate's hash inputs. Canonical WOTS chain and FORS leaf
@@ -3905,7 +3935,7 @@ abbrev SourceSpec := HiddenRows.SourceSpec HashInput HashOutput Coordinate
 end FORS.Security.HiddenGraph
 end
 
--- FORS/LazyRun/GraphRows.lean
+/-! ## Graph rows -/
 @[expose] public section
 
 /-! Exact connection between the graph preparation table and the candidate hidden-row
@@ -4054,7 +4084,7 @@ theorem programGraphCache_row_lookup (positions : List Position) (cache : QueryC
 end FORS.Security.HiddenGraph
 end
 
--- FORS/LazyRun/GraphSampling.lean
+/-! ## Graph sampling -/
 @[expose] public section
 
 /-! Exact independent-coordinate decomposition of the material secret table and the graph's
@@ -4284,7 +4314,7 @@ theorem evalDist_material_graph_continuation {α : Type}
 end FORS.Security.HiddenGraph
 end
 
--- FORS/LazyRun/Outside.lean
+/-! ## Outside -/
 @[expose] public section
 
 section
@@ -4377,7 +4407,7 @@ end FORS.Security.HiddenOutside
 end
 end
 
--- FORS/GraphView/Signer.lean
+/-! ## Signer -/
 @[expose] public section
 
 /-! Signature assembly from public structural labels and explicit coordinate disclosures.
@@ -4620,7 +4650,7 @@ theorem eval_finishSign_assembled (f : QueryImpl HashSpec Id) (parameter : Publi
 end FORS.Security.GraphView
 end
 
--- FORS/GraphView/Cost.lean
+/-! ## Cost -/
 @[expose] public section
 
 /-! The source oracle of the graph-reveal signer on a fixed answer function and coordinate table

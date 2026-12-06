@@ -6,7 +6,27 @@ public import FORS.Scheme.RandomOracle
 public import FORS.CoverPotential.GenericWitness
 public import FORS.LazyRun.ExposedUniform
 
--- FORS/Base/Split.lean
+/-!
+# Reveal rate
+
+In parts:
+
+* Split
+* Split cert
+* Mark average
+* Index factor
+* Per index
+* Class law
+* H term
+* H term certificate
+* H term option
+* Int tables
+* Near moment
+* Near witness
+* Reveal rate
+-/
+
+/-! ## Split -/
 @[expose] public section
 
 /-! The split majorant of the excess of a price `Σ_l y_l` over a threshold (for FORS, `y_l` is the
@@ -272,7 +292,7 @@ theorem poisIID_subsetProd (a : ℝ≥0) (j : ℕ) (f g : ℕ → ℝ≥0∞) :
 end FORS.Base.H0
 end
 
--- FORS/Base/SplitCert.lean
+/-! ## Split cert -/
 @[expose] public section
 
 /-! Rational bounds for the kernel-checkable certificates of the split bound of the one-coin H-term
@@ -453,7 +473,7 @@ theorem ofReal_pow_le_sqUp (P b : ℕ) (x : ℚ) :
 end FORS.Base.H0
 end
 
--- FORS/CoverBound/MarkAverage.lean
+/-! ## Mark average -/
 @[expose] public section
 
 /-! **Averaging out the marks.** The one-coin H-term over views `ι × M` (an index and a mark) is at
@@ -658,7 +678,7 @@ theorem hTermO_le_of_dominated (w lam : ℝ≥0∞) (N q : ℕ) {f : Multiset (�
 end FORS.Security.H0Avg
 end
 
--- FORS/CoverBound/IndexFactor.lean
+/-! ## Index factor -/
 @[expose] public section
 
 /-! **Mark averages of per-index functions.** A function of the views at one index depends on the
@@ -825,7 +845,7 @@ end Coords
 end FORS.Security.H0Avg
 end
 
--- FORS/CoverBound/PerIndex.lean
+/-! ## Per index -/
 @[expose] public section
 
 /-! **From the FORS price to per-index moments.** The cover price of a multiset of disclosed views
@@ -1134,7 +1154,7 @@ theorem hS_le_quad (c1 θ : ℝ) (hc1 : 0 < c1) (hθ : 0 < θ) (Ms : Multiset (F
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/ClassLaw.lean
+/-! ## Class law -/
 @[expose] public section
 
 /-! **The class law of the cover probability at `n` views.** At an index with `n` views, each FORS
@@ -1483,7 +1503,7 @@ theorem classLaw_pointwise (n T : ℕ) (F : ℝ → ℝ) (hFm : Monotone F)
     have := distinctD_le_card (Ms.map fun m => m κ); rwa [Multiset.card_map, hMs] at this
   set t := Finset.univ.filter fun κ => distinctD (Ms.map fun m => m κ) ≠ n
   set t2 := Finset.univ.filter fun κ =>
-    distinctD (Ms.map fun m => m κ) ≠ n ∧ distinctD (Ms.map fun m => m κ) ≠ n - 1 with _
+    distinctD (Ms.map fun m => m κ) ≠ n ∧ distinctD (Ms.map fun m => m κ) ≠ n - 1
   have ht2 : t2 ⊆ t := fun κ h => by
     simp only [t, t2, Finset.mem_filter, Finset.mem_univ, true_and] at h ⊢; exact h.1
   have hprod : ∏ κ, clsPsi n t t2 κ (Ms.map fun m => m κ) = 1 := by
@@ -1676,7 +1696,7 @@ theorem avgN_classLaw (k a n T : ℕ) (hk : forsTrees = k) (ha : forsHeight = a)
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/HTerm.lean
+/-! ## H term -/
 @[expose] public section
 
 /-! **The FORS H-term.** With per-index majorants `ḡ ≥ E[g(y) | n]` and `h̄ ≥ E[h(y) | n]` that
@@ -2148,7 +2168,7 @@ theorem hTermO_fors_leJ (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/HTermCertificate.lean
+/-! ## H term certificate -/
 @[expose] public section
 
 /-! **Kernel-checkable certificates for the FORS H-term.** A Poisson table (rate bound
@@ -2504,7 +2524,7 @@ theorem poisMean_leaf_le {t : PoisT} (ht : checkPT t = true) {tab : List ℚ} {J
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/HTermOption.lean
+/-! ## H term option -/
 @[expose] public section
 
 /-! **One option of the FORS H-term certificate.** An option fixes the cap `c1`, the Chernoff
@@ -2875,7 +2895,7 @@ theorem hTermO_le_optF {H b k a : ℕ} (hH : totalHeight = H) (hb : subtreeHeigh
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/IntTables.lean
+/-! ## Int tables -/
 @[expose] public section
 
 /-! **Integer tables.** The leaf tables of the certificates are computed in integers: numerators over a
@@ -3200,7 +3220,7 @@ theorem le_ceilDiv (a d : ℕ) (hd : 0 < d) : a ≤ (a + (d - 1)) / d * d := by
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/NearMoment.lean
+/-! ## Near moment -/
 @[expose] public section
 
 /-! **The near moment.** A target is *near covered* at the free tree `κ` when every other tree is
@@ -3286,7 +3306,7 @@ theorem yN_le (Ms : Multiset (FTree → FLeaf)) : yN Ms ≤ forsTrees := by
 end FORS.Security.H0
 end
 
--- FORS/SmallBudget/Contact/NearWitness.lean
+/-! ## Near witness -/
 @[expose] public section
 
 /-! **The near witness.** A target is near covered at tree `κ` when the leaf it selects in every
@@ -3427,7 +3447,7 @@ theorem priceNear_decomp (d : Multiset View) :
 end FORS.Security.H0
 end
 
--- FORS/SmallBudget/Contact/RevealRate.lean
+/-! ## Reveal rate -/
 @[expose] public section
 
 /-! **One signing call opens a given FORS leaf rarely.** A fresh landed digest selects leaf `leaf` of

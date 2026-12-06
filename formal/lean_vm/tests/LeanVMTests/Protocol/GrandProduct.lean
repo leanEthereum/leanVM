@@ -46,7 +46,6 @@ are named as definitions before a guard uses them.
 namespace LeanVMTests.Protocol.GrandProduct
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
-
   CMlPolynomialEval
 open scoped NNReal
 
@@ -394,7 +393,6 @@ equality, so the verifier refuted is the one the security halves are proved for.
 namespace LeanVMTests.Protocol.GrandProductSecurity
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVM.Protocol.SumcheckRound
-
   LeanVMTests.Protocol.GrandProduct CompPoly CMlPolynomialEval
 open scoped NNReal
 

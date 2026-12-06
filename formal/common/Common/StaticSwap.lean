@@ -4,11 +4,19 @@ public import Common.Signature
 public import Common.Rerun
 public import Common.Eager
 
--- Common/SeedKey.lean
+/-!
+# Static swap
+
+In parts:
+
+* A secret key that is the key's seed, or the seed and part of what it derives
+* A signer swapped for one with the same values
+-/
+
 @[expose] public section
 
 /-!
-# A secret key that is the key's seed
+## A secret key that is the key's seed, or the seed and part of what it derives
 
 The schemes' secret key is the key's seed `S_0`: the signer derives what it signs with from it at
 each signature (leanXMSS's scheme seed `S = H(tag ‖ S_0)` and the public parameter of `S`), as key
@@ -183,11 +191,10 @@ end KeptKey
 end Common.SufCma
 end
 
--- Common/StaticSwap.lean
 @[expose] public section
 
 /-!
-# A signer swapped for one with the same values
+## A signer swapped for one with the same values
 
 Two hash-query schemes `S₁` and `S₂` (`Common.SufCma.SchemeWithHash`) whose honest algorithms,
 evaluated on any answer function `f`, give the same public key and the same signatures

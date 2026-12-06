@@ -9,11 +9,26 @@ public import Common.Keccak
 public import Common.Defs
 public import VCVio.OracleComp.EvalDist.Sum
 
--- Common/Duplex/Spec.lean
+/-!
+# Calls
+
+In parts:
+
+* A duplex challenge derivation from a seeded state, with branches: the derivation and its simulator
+* A duplex challenge derivation from a seeded state, with branches: definitions
+* The simulator with lazy challenges is the random function
+* The simulator against a fixed table of challenges
+* The simulator's invariant
+* Without collision, the derived challenges are the table's
+* The probability of a collision
+* The duplex challenges are a random oracle of the roots, up to collisions
+* The simulator's queries of the challenges
+-/
+
 @[expose] public section
 
 /-!
-# A duplex challenge derivation from a seeded state, with branches: the derivation and its simulator
+## A duplex challenge derivation from a seeded state, with branches: the derivation and its simulator
 
 Each root's derivation starts at a state of its own, `first r iv` from the label's hash `iv`, and
 branches from its answer: `y₀ = F (first r iv)`, then `y_j = F (next j y₀)` for `j = 1 … n - 1`,
@@ -176,11 +191,10 @@ end Common.SeedDuplex
 
 end
 
--- Common/Duplex/Defs.lean
 @[expose] public section
 
 /-!
-# A duplex challenge derivation from a seeded state, with branches: definitions
+## A duplex challenge derivation from a seeded state, with branches: definitions
 
 A protocol derives the challenges of a root (`chalP`) by a duplex over a random function `F` on
 states: `y₀ = F (first r iv)` from the label's hash `iv = H label`, then the branches
@@ -256,11 +270,10 @@ end Programs
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Lazy.lean
 @[expose] public section
 
 /-!
-# The simulator with lazy challenges is the random function
+## The simulator with lazy challenges is the random function
 
 With the challenges `G` a random oracle on `(r, j)` (`gaP`), the simulator's fresh answers are
 uniform: a programmed answer `build (G r j, w)` uses a challenge never used before, so `G r j` is
@@ -548,11 +561,10 @@ theorem run'_simImpl_evalDistEq {α : Type} (X : OracleComp (Rom2 Msg Dg St) α)
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Table.lean
 @[expose] public section
 
 /-!
-# The simulator against a fixed table of challenges
+## The simulator against a fixed table of challenges
 
 With the challenges sampled in advance as a table `g` (`eagerImpl`, `run'_romImpl_evalDistEq_eager`),
 the simulator and the random oracle `H` fold into one stateful implementation over `ProbComp`
@@ -728,11 +740,10 @@ theorem tab_F (g : Tab Root Z n) (x : St) (s : SimSt Dg St Root n)
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Inv.lean
 @[expose] public section
 
 /-!
-# The simulator's invariant
+## The simulator's invariant
 
 Without collision, the simulator's records describe the derivations: every programmed answer
 carries its challenge (`Inv`), and every branch of a programmed first answer is either answered
@@ -1165,11 +1176,10 @@ theorem good_step (g : Tab Root Z n) (iv : Dg) (t : (Rom2 Msg Dg St).Domain)
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Chal.lean
 @[expose] public section
 
 /-!
-# Without collision, the derived challenges are the table's
+## Without collision, the derived challenges are the table's
 
 From a good state of the table world, running the challenge derivation `chalP` over the
 simulator ends, unless a collision occurs, with the table's challenges of the root, the cache
@@ -1360,11 +1370,10 @@ theorem chal_ok (g : Tab Root Z n) (iv : Dg) (r : Root) (s : SimSt Dg St Root n)
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Budget.lean
 @[expose] public section
 
 /-!
-# The probability of a collision
+## The probability of a collision
 
 A fresh answer of the simulator is uniform, or a fixed challenge with a uniform rest; its
 capacity hits one of the at most `2 · #log + 2` capacities seen with probability at most that many
@@ -1516,11 +1525,10 @@ theorem prob_bad_le {εc : ℝ≥0∞}
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Main.lean
 @[expose] public section
 
 /-!
-# The duplex challenges are a random oracle of the roots, up to collisions
+## The duplex challenges are a random oracle of the roots, up to collisions
 
 **Duplex lemma** (`duplex_le`). In the two-oracle random-oracle model (`H` a random oracle, `F` a
 random function on states), consider a computation `B` making at most `N_B` calls of `F`, followed
@@ -1898,11 +1906,10 @@ theorem duplex_le [Inhabited Z] {εc : ℝ≥0∞}
 end Common.SeedDuplex
 end
 
--- Common/Duplex/Calls.lean
 @[expose] public section
 
 /-!
-# The simulator's queries of the challenges
+## The simulator's queries of the challenges
 
 Each step of the duplex lemma's simulator (`simImpl`) makes at most one query of the challenges
 `G`, and only for a call of `F` (`isWeightBound_simImpl`): with `gCalls` counting the queries of

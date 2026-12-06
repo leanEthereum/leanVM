@@ -4,7 +4,16 @@ public import FORS.SmallBudget.Linear.Step
 public import FORS.CoverPotential.GenericWitness
 public import FORS.LazyRun.ExposedUniform
 
--- FORS/SmallBudget/Linear/Run.lean
+/-!
+# Fors steps
+
+In parts:
+
+* Run
+* Fors steps
+-/
+
+/-! ## Run -/
 @[expose] public section
 
 /-! The linear potential on the interpreted comparison: every step of the cost-level lazy
@@ -570,7 +579,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Linear/ForsSteps.lean
+/-! ## Fors steps -/
 @[expose] public section
 
 /-! The linear potential of the small-budget route pays, besides the digest baseline, a fixed

@@ -3,7 +3,25 @@ module
 public import FORS.LazyRun.PreparedEncodings
 public import FORS.GraphView.Position
 
--- FORS/LazyRun/Debt.lean
+/-!
+# Honest read
+
+In parts:
+
+* Debt
+* Saturation
+* Interpreter
+* Presample
+* Presample
+* Lazy signer
+* Fair share
+* Accepted
+* Recovered fors
+* Interpreter facts
+* Honest read
+-/
+
+/-! ## Debt -/
 @[expose] public section
 
 /-! The forced-failure comparison as a stateful simulation that records every guess made at an
@@ -536,7 +554,7 @@ theorem withTable_fixedRun {α : Type} (model : HiddenRows.Model D R A ι)
 end FORS.Security.HiddenDebt
 end
 
--- FORS/LazyRun/Saturation.lean
+/-! ## Saturation -/
 @[expose] public section
 
 /-! A saturating potential on the lazy comparison. Every hash input has at most one target:
@@ -1790,7 +1808,7 @@ end Main
 end FORS.Security.HiddenDebt
 end
 
--- FORS/LazyRun/Interpreter.lean
+/-! ## Interpreter -/
 @[expose] public section
 
 /-! One interpreter for cost-level computations: the lazy comparison step, the weighted budget
@@ -1964,7 +1982,7 @@ attribute [irreducible] interp
 end FORS.Security.HiddenDebt
 end
 
--- FORS/LazyRun/Presample.lean
+/-! ## Presample -/
 @[expose] public section
 
 /-! Storing the answer to an untargeted, unparsed outside input changes neither the debts nor the
@@ -2067,7 +2085,7 @@ theorem costStep_ordinary {H : Type} [HonestInputs H D] (bytes : D) (state : Deb
 end FORS.Security.HiddenDebt
 end
 
--- FORS/CoverPotential/Presample.lean
+/-! ## Presample -/
 @[expose] public section
 
 /-! Fixing the answer to an untargeted, unparsed outside input in advance commutes with the
@@ -2714,7 +2732,7 @@ theorem interp_presample_new_eq {α : Type} {n : ℕ} (x : Fin n → D) (hx : Fu
 end FORS.Security.HiddenDebt
 end
 
--- FORS/ScanSigner/LazySigner.lean
+/-! ## Lazy signer -/
 @[expose] public section
 
 /-! The signer inside the interpreted lazy comparison. Lifted private randomness is drawn as is;
@@ -2966,7 +2984,7 @@ theorem interp_result_mem {α : Type} (computation : OracleComp (SourceCostSpec 
 end FORS.Security.HiddenDebt
 end
 
--- FORS/ScanSigner/FairShare.lean
+/-! ## Fair share -/
 @[expose] public section
 
 /-! The grinding signer's view of message-digest blocks, and its fair share. A pair is a message
@@ -3523,7 +3541,7 @@ end Loop
 end FORS.Security.GraphView
 end
 
--- FORS/Classification/Accepted.lean
+/-! ## Accepted -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -4325,7 +4343,7 @@ theorem encodingMatch_hit (f : QueryImpl HashSpec Id) (parameter : PublicParamet
 end FORS.Security.HiddenBridge
 end
 
--- FORS/Classification/RecoveredFors.lean
+/-! ## Recovered fors -/
 @[expose] public section
 
 /-! The FORS part of the classification that keeps the recovered FORS roots
@@ -4457,7 +4475,7 @@ theorem RecoveredOpening.fors_classification {f : QueryImpl HashSpec Id} {pk : P
 end FORS.Security.SignatureWitness
 end
 
--- FORS/LazyRun/InterpreterFacts.lean
+/-! ## Interpreter facts -/
 @[expose] public section
 
 /-! Support facts for the interpreter: states only grow, a decided hit stays decided, reveals
@@ -4846,7 +4864,7 @@ theorem interp_card_le (T : Finset D) {α : Type} (computation : OracleComp (Sou
 end FORS.Security.HiddenDebt
 end
 
--- FORS/LazyRun/HonestRead.lean
+/-! ## Honest read -/
 @[expose] public section
 
 /-! Honest reads (`HiddenCost.honestRead`, the cost interface's third summand): raw queries the

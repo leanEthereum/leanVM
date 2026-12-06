@@ -3,11 +3,19 @@ module
 public import Common.Indiff2.Bound
 public import Common.Defs
 
--- Common/Transfer2.lean
+/-!
+# Keccak
+
+In parts:
+
+* Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
+* Keccak-256 in the random-permutation model
+-/
+
 @[expose] public section
 
 /-!
-# Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
+## Transfer in the two-oracle model: a hash `H` and direct permutation calls `F`
 
 A protocol such as leanVM calls the permutation `π` in two ways: through the sponge hash (`H`),
 and directly, in a Fiat-Shamir duplex (`F`). Its random-oracle-model (ROM) proofs use two
@@ -361,11 +369,10 @@ end Setting
 end Common
 end
 
--- Common/Keccak.lean
 @[expose] public section
 
 /-!
-# Keccak-256 in the random-permutation model
+## Keccak-256 in the random-permutation model
 
 The abstract results instantiated at Keccak-256 (`Common.Sponge`): states of 200 bytes, a
 capacity of 64 bytes (`|C| = 2^512`), the Keccak padding and the all-zero initial state. A

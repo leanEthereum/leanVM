@@ -342,8 +342,8 @@ schemes it imports (`LeanVM`, `LeanXmss`, `Sphincs`, `LeanDa`).
 section
 
 open Lean Meta Elab Command
-/-- The prefixes the traversals follow. -/
 
+/-- The prefixes the traversals follow. -/
 def followed : List Name := [`LeanVM, `LeanXmss, `Sphincs, `LeanDa]
 
 /-- A name ends with one of the suffixes. -/
@@ -446,8 +446,8 @@ statements, rest on Lean's three standard axioms only.
 section
 
 open LeanVM LeanVM.Guest LeanVM.Guest.End LeanVM.Node LeanVM.Semantics
-/-- info: 'LeanVM.Guest.End.expTablesSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 
+/-- info: 'LeanVM.Guest.End.expTablesSound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.End.expTablesSound
 
@@ -722,8 +722,8 @@ section
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Check
 open LeanVM.Guest.End LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.B1
 open LeanVM.Protocol.Verifier
-/-- info: 'LeanVM.Guest.End.guest_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 
+/-- info: 'LeanVM.Guest.End.guest_knowledge_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms LeanVM.Guest.End.guest_knowledge_of
 

@@ -5,7 +5,28 @@ import all PolyFun.PFunctor.Handler.Instrumentation
 public import FORS.LazyRun.PreparedEncodings
 public import FORS.Scheme.RandomOracle
 
--- FORS/LazyRun/HonestReadFrom.lean
+/-!
+# Scan
+
+In parts:
+
+* Honest read from
+* Replay
+* Honest game
+* Honest signer
+* Prepared search
+* Game h
+* Honest coupling
+* Survival weight
+* Adv count game
+* Until seed h
+* Win value adv
+* Seed elimination adv
+* After signing
+* Scan
+-/
+
+/-! ## Honest read from -/
 @[expose] public section
 
 /-! Honest reads from a prepared state. `HonestOk` asks every honest read of a computation, along
@@ -144,7 +165,7 @@ theorem honestOkFrom_step {α : Type} (honest : H) (next : R → OracleComp (Sou
 end FORS.Security.HiddenDebt
 end
 
--- FORS/LazyRun/Replay.lean
+/-! ## Replay -/
 @[expose] public section
 
 /-! Replaying a recorded hash computation: once every answer of a lazily sampled run is cached,
@@ -359,7 +380,7 @@ theorem sequenceFin_prob [DecidableEq D] {α : Type} (Inv : QueryCache (D →ₒ
 end FORS.Security.HiddenDebt
 end
 
--- FORS/GraphView/HonestGame.lean
+/-! ## Honest game -/
 @[expose] public section
 
 section
@@ -659,7 +680,7 @@ end FORS.Security.GraphView
 end
 end
 
--- FORS/GraphView/HonestSigner.lean
+/-! ## Honest signer -/
 @[expose] public section
 
 section
@@ -902,7 +923,7 @@ end FORS.Security.GraphView
 end
 end
 
--- FORS/GraphView/PreparedSearch.lean
+/-! ## Prepared search -/
 @[expose] public section
 
 section
@@ -1081,7 +1102,7 @@ end FORS.Security.GraphView
 end
 end
 
--- FORS/CoverPotential/GameH.lean
+/-! ## Game h -/
 @[expose] public section
 
 /-! The rest of the game over the honest-reading cost interface (`advProgH`): the adversary's
@@ -1171,7 +1192,7 @@ end Program
 end FORS.Security.ForsPotential
 end
 
--- FORS/LargeBudget/HonestCoupling.lean
+/-! ## Honest coupling -/
 @[expose] public section
 
 /-! The honest form of a charged cost program (`toHonest`): its raw hash reads become honest reads,
@@ -1514,7 +1535,7 @@ theorem signCostSourceH_eq (message : Message) :
 end FORS.Security.GraphView
 end
 
--- FORS/LargeBudget/SurvivalWeight.lean
+/-! ## Survival weight -/
 @[expose] public section
 
 /-! Weighted saturation payments. A digest query pays the baseline times the current survival
@@ -1967,7 +1988,7 @@ theorem baselineW_payment (total : ℕ) (htotal : (total : ℝ) ≤ spaceReal) :
 end FORS.Security.HiddenDebt
 end
 
--- FORS/Reduction/AdvCountGame.lean
+/-! ## Adv count game -/
 @[expose] public section
 
 /-! The deterministic-randomizer game at the adversary's own count. The cost program
@@ -2134,19 +2155,6 @@ noncomputable def experimentAdv (adversary : Adversary) : ProbComp (Bool × Nat)
   (simulateQ romImpl ((liftM sampleMasterSeed : OracleComp OracleWorld MasterSeed) >>=
     gameAfterSeedAdv adversary)).run' ∅
 
-omit [Params] in
-theorem fst_counted {ι : Type} {spec : OracleSpec ι} (selected : ι → Prop) [DecidablePred selected]
-    {α : Type} (oa : OracleComp spec α) : Prod.fst <$> Common.QueryCount.counted selected oa = oa := by
-  induction oa using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      rw [Common.QueryCount.counted_query_bind]
-      simp only [map_bind, map_pure]
-      refine bind_congr fun answer => ?_
-      conv_rhs => rw [← ih answer]
-      rw [map_eq_bind_pure_comp]
-      rfl
-
 theorem leftProgD_map (sk : FORS.Seeded.SecretKey) {β γ : Type} (g : β → γ) (M : OracleComp AdvSpec β) :
     leftProgD sk (g <$> M) = (fun result => (g result.1, result.2)) <$> leftProgD sk M := by
   rw [leftProgD, leftProgD, simulateQ_map, WriterT.run_map]
@@ -2154,7 +2162,7 @@ theorem leftProgD_map (sk : FORS.Seeded.SecretKey) {β γ : Type} (g : β → γ
 theorem fst_verifyAdv (pk : PublicKey) (output : (Forgery × Nat) × QueryLog SigningSpec) :
     Prod.fst <$> verifyAdv pk output = verifyPart pk (output.1.1, output.2) := by
   rw [verifyAdv, Functor.map_map, verifyPart, countHashQueries]
-  conv_rhs => rw [← fst_counted (fun input : OracleWorld.Domain => input matches .inr _)
+  conv_rhs => rw [← Common.QueryCount.counted_forget (fun input : OracleWorld.Domain => input matches .inr _)
     (liftM (Concrete.verify pk output.1.1.message output.1.1.signature : OracleComp HashSpec Bool) :
       OracleComp OracleWorld Bool)]
   rw [bind_map_left, map_eq_bind_pure_comp]
@@ -2165,7 +2173,7 @@ theorem fst_gameAfterSeedAdv (adversary : Adversary) (seed : MasterSeed) :
   rw [gameAfterSeedAdv, gameAfterSeedDet_eq]
   simp only [map_bind]
   refine bind_congr fun keys => ?_
-  conv_rhs => rw [← fst_counted AdvHash (adversary.main keys.1), leftProgD_map, bind_map_left]
+  conv_rhs => rw [← Common.QueryCount.counted_forget AdvHash (adversary.main keys.1), leftProgD_map, bind_map_left]
   exact bind_congr fun output => fst_verifyAdv keys.1 output
 
 theorem fst_experimentAdv (adversary : Adversary) :
@@ -2180,7 +2188,7 @@ theorem fst_experimentAdv (adversary : Adversary) :
 theorem fst_experiment (adversary : Adversary) :
     Prod.fst <$> experiment adversary = (simulateQ romImpl (gameCore adversary)).run' ∅ := by
   rw [experiment, ← simulateQ_countHashQueries]
-  conv_rhs => rw [← fst_counted (fun input : OracleWorld.Domain => input matches .inr _) (gameCore adversary)]
+  conv_rhs => rw [← Common.QueryCount.counted_forget (fun input : OracleWorld.Domain => input matches .inr _) (gameCore adversary)]
   rw [simulateQ_map]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
   rfl
@@ -2294,7 +2302,7 @@ omit [Params] in
 theorem fst_leftRun {α : Type} (oa : OracleComp OracleWorld α) (cache : QueryCache HashSpec) :
     (fun result => result.1.1) <$> leftRun oa cache = (simulateQ romImpl oa).run' cache := by
   rw [leftRun, countShort]
-  conv_rhs => rw [← fst_counted ShortQuery oa]
+  conv_rhs => rw [← Common.QueryCount.counted_forget ShortQuery oa]
   rw [simulateQ_map]
   simp only [StateT.run'_eq, StateT.run_map, Functor.map_map]
 
@@ -2479,7 +2487,7 @@ theorem evalDist_experimentAdv_fixed (adversary : Adversary) :
 end FORS.Security.AdvCount
 end
 
--- FORS/Reduction/UntilSeedH.lean
+/-! ## Until seed h -/
 @[expose] public section
 
 section
@@ -2839,7 +2847,7 @@ theorem honestUnmarked_finishCostSourceH (marked : HashInput → Prop)
 
 /-- The honest scan from any start reads no marked input when message-digest inputs and
 counter-search trials are unmarked. -/
-theorem honestUnmarked_signCostSourceLoopH (marked : HashInput → Prop)
+theorem honestUnmarked_signCostSourceLoopH_of_unmarked (marked : HashInput → Prop)
     (hmsg : ∀ parameter root message randomness call, ¬marked (messageDigestInput parameter root message randomness call))
     (parameter : PublicParameter) (data : PublicData)
     (htrial : ∀ lay tree leaf start, ¬marked (trialInput parameter lay tree leaf (data.keyMessage lay tree leaf) start))
@@ -2869,7 +2877,7 @@ theorem honestUnmarked_signCostSourceH (marked : HashInput → Prop)
     HonestUnmarked marked (signCostSourceH parameter data message) := by
   rw [signCostSourceH]
   exact honestUnmarked_bind marked (honestUnmarked_liftCoins marked _) fun start =>
-    honestUnmarked_signCostSourceLoopH marked hmsg parameter data htrial message _ _ start
+    honestUnmarked_signCostSourceLoopH_of_unmarked marked hmsg parameter data htrial message _ _ start
 
 /-! ### The marked inputs and the signer's: lengths -/
 
@@ -2919,7 +2927,7 @@ end FORS.Security.Stop
 end
 end
 
--- FORS/Reduction/WinValueAdv.lean
+/-! ## Win value adv -/
 @[expose] public section
 
 /-! `DetValue` for the cost interface with honest reads (`CostSpecH`): the budgeted win value
@@ -3483,7 +3491,7 @@ theorem win_avg_le (parameter : PublicParameter) (data : PublicData) (adversary 
 end FORS.Security.AdvCount
 end
 
--- FORS/Reduction/SeedEliminationAdv.lean
+/-! ## Seed elimination adv -/
 @[expose] public section
 
 /-! **Seed elimination at the adversary's own count**, the signer honest: the internalized adversary-count experiment (`experimentAdv`) wins within a
@@ -3594,7 +3602,7 @@ theorem honestUnmarked_signCostSourceLoopH_of_length (marked : HashInput → Pro
     have := hlength _ h
     rw [trialInput_keyMessage_length] at this
     omega
-  exact honestUnmarked_signCostSourceLoopH marked hmsg parameter data htrial message step
+  exact honestUnmarked_signCostSourceLoopH_of_unmarked marked hmsg parameter data htrial message step
 
 theorem honestUnmarked_interactionDetH (marked : HashInput → Prop)
     (hlength : ∀ input, marked input → input.length = 44 ∨ input.length = 80 ∨ input.length = 93)
@@ -3913,7 +3921,7 @@ theorem forgeAdvantage_le_seedFree (adversary : Adversary) (q V : Nat)
 end FORS.Security.AdvCount
 end
 
--- FORS/ScanSigner/AfterSigning.lean
+/-! ## After signing -/
 @[expose] public section
 
 /-! What a completed signing call leaves behind in the lazy run: at most one selected pair, wholly
@@ -4231,7 +4239,7 @@ end Loop
 end FORS.Security.GraphView
 end
 
--- FORS/ScanSigner/Scan.lean
+/-! ## Scan -/
 @[expose] public section
 
 /-! The scan signer `R = R0 + i δ` in the interpreted lazy run: from a start, the weight of the signed

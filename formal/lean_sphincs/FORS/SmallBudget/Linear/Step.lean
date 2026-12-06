@@ -5,7 +5,25 @@ public import FORS.CoverPotential.GenericWitness
 public import FORS.ScanSigner.Scan
 public import FORS.LazyRun.ExposedUniform
 
--- FORS/CoverPotential/OneCoinH.lean
+/-!
+# Step
+
+In parts:
+
+* One coin h
+* Start value
+* Weighted potential
+* Weighted potential h
+* Expose
+* Refined events
+* Potential
+* Fresh answer
+* Invariant
+* Rate
+* Step
+-/
+
+/-! ## One coin h -/
 @[expose] public section
 
 /-! The one-coin potential (`GoodO`) for programs over the honest-reading cost interface
@@ -544,7 +562,7 @@ end InductionH
 end FORS.Security.ForsPotential
 end
 
--- FORS/CoverPotential/StartValue.lean
+/-! ## Start value -/
 @[expose] public section
 
 /-! The one-coin excess forecast of a new pair at the start of the run (`startExcessO`), which is
@@ -601,7 +619,7 @@ end TotalO
 end FORS.Security.ForsPotential
 end
 
--- FORS/LargeBudget/WeightedPotential.lean
+/-! ## Weighted potential -/
 @[expose] public section
 
 /-! The one-coin FORS potential of the scan signer weighted by the survival weight. The final value
@@ -939,7 +957,7 @@ end GoodW
 end FORS.Security.ForsPotential
 end
 
--- FORS/LargeBudget/WeightedPotentialH.lean
+/-! ## Weighted potential h -/
 @[expose] public section
 
 /-! The weighted one-coin potential (`GoodW`) for programs over the honest-reading cost interface
@@ -1538,7 +1556,7 @@ end GoodW
 end FORS.Security.ForsPotential
 end
 
--- FORS/LazyRun/Expose.lean
+/-! ## Expose -/
 @[expose] public section
 
 /-! Exposing chain values at the start. The stopped experiment may start from any knowledge that
@@ -1660,7 +1678,7 @@ theorem mem_aboveList {parameter : PublicParameter} {results : OtsKey → Option
 end FORS.Security.HiddenBridge
 end
 
--- FORS/Classification/RefinedEvents.lean
+/-! ## Refined events -/
 @[expose] public section
 
 /-! Events of the refined classification for small budgets. A cached answer that hits its target
@@ -1800,7 +1818,7 @@ def badA (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : Coo
 end FORS.Security.HiddenBridge
 end
 
--- FORS/SmallBudget/Linear/Potential.lean
+/-! ## Potential -/
 @[expose] public section
 
 /-! A linear potential on the interpreted comparison for small budgets. Guesses and first-order
@@ -2671,7 +2689,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Linear/FreshAnswer.lean
+/-! ## Fresh answer -/
 @[expose] public section
 
 /-! One fresh answer and the linear potential, input class by input class: an input of no WOTS
@@ -2775,7 +2793,7 @@ theorem step_other (y : ℕ) {s : St} {x : HashInput} (hx : s.cache x = none) (h
     · rw [ite_eq_left h1]
       split_ifs <;> simp
     · rw [ite_eq_right h1, ite_eq_right (fun h => h1 h.2)]
-  · set s' := s.store x u with _
+  · set s' := s.store x u
     have hsame : ∀ l, Retained K.p l → K.SameLeaf s s' l := fun l hl =>
       K.sameLeaf_store u hx hi l (hAB l hl).1 (hAB l hl).2 (fun msg ctr hlen => hE l msg ctr hl hlen)
     obtain ⟨hW, hA, hC⟩ := K.wots_of_allSame hsame
@@ -2997,7 +3015,7 @@ theorem step_A (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
     by_cases hb : K.Bad s
     · simp [hb]
     · simp [hb]
-  · set s' := s.store x u with _
+  · set s' := s.store x u
     set t := truncateHash u
     have hnotB : ∀ l' i' v', ¬K.IsB l' i' v' x := fun l' i' v' hB => isA_not_isB hA hB
     have hnotE : ∀ (l' : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
@@ -3113,7 +3131,7 @@ theorem step_enc (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.c
       · simp only [ha, ite_false, not_false_eq_true, true_and]
         refine (meanD_ite_le _ (K.markAll l) (fun t ht => ht) _).trans ?_
         exact mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right (K.markAll_card l) bot_le) bot_le
-  · set s' := s.store x u with _
+  · set s' := s.store x u
     set t := truncateHash u
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_ne_enc hA l msg ctr hxE
     have hnotB : ∀ l' i' v, ¬K.IsB l' i' v x := fun l' i' v hB => isB_ne_enc hB l msg ctr hxE
@@ -3211,7 +3229,7 @@ theorem step_B (hρ : K.ρ ≤ 2) (y : ℕ) {s : St} {x : HashInput} (hx : s.cac
     (fun t => if t = K.front l i then c else 0) (fun u => ?_)
   · refine h.trans (le_of_eq ?_)
     rw [meanD_ite_eq _ (fun t => t = K.front l i) (fun t => Iff.rfl)]
-  · set s' := s.store x u with _
+  · set s' := s.store x u
     set t := truncateHash u
     have hnotA : ∀ l' i', ¬K.IsA l' i' x := fun l' i' hA => isA_not_isB hA hB
     have hnotE : ∀ (l' : OtsKey) msg ctr, x ≠ Wots.encodingInput K.p l'.1 l'.2.1 l'.2.2 msg ctr :=
@@ -3364,7 +3382,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Linear/Invariant.lean
+/-! ## Invariant -/
 @[expose] public section
 
 /-! The invariant of the linear potential, the steps that do not store a fresh answer (reveals,
@@ -3832,7 +3850,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Linear/Rate.lean
+/-! ## Rate -/
 @[expose] public section
 
 /-! The rate pays every fresh answer: for each input class, the expected increase of the
@@ -4155,7 +4173,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Linear/Step.lean
+/-! ## Step -/
 @[expose] public section
 
 /-! One step of the cost-level comparison against the linear potential: every input class of a

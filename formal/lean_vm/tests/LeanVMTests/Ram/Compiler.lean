@@ -142,7 +142,6 @@ the fast extractor's and decoder's tables.
 namespace LeanVMTests.Ram.Gen
 
 open Lean Meta Elab Command in
-
 /-- `#same_as a b [s…] [t…]`: `a.s` and `b.s` have the same type and value, `a.t` and `b.t` the
 same type (a hand-written price's value holds an auxiliary proof), the constants under `a`'s
 namespace read under `b`'s. -/

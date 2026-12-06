@@ -10,7 +10,26 @@ public import FORS.SmallBudget.Linear.ForsSteps
 public import FORS.SmallBudget.Linear.HonestSignerFrom
 public import FORS.Scheme.RandomOracle
 
--- FORS/LargeBudget/Route.lean
+/-!
+# Sample events
+
+In parts:
+
+* Route
+* Covers
+* Near option
+* Run facts
+* Weights
+* Payoff
+* Paid potential
+* Bound
+* Paid potential h
+* Potential
+* Potential h
+* Sample events
+-/
+
+/-! ## Route -/
 @[expose] public section
 
 /-! The large-budget route with the weighted baseline. The saturation pays each digest query the
@@ -121,7 +140,7 @@ end ChainW
 end FORS.Security.ForsPotential
 end
 
--- FORS/LargeBudget/Covers.lean
+/-! ## Covers -/
 @[expose] public section
 
 /-! FORS split-bound covers at the survival-weighted baseline `baselineW` (thresholds `betaWQ`): a
@@ -399,7 +418,7 @@ theorem checkCovers_sound (H b k a K N : ℕ) : ∀ (covers : List CoverW) (qsta
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/NearOption.lean
+/-! ## Near option -/
 @[expose] public section
 
 /-! **The near H-term certificate.** The per-index near value is dominated by a convex increasing
@@ -588,7 +607,7 @@ theorem hNearOf_le (H b k a N qtop : ℕ) (hH : totalHeight = H) (hb : subtreeHe
 end FORS.Security.H0
 end
 
--- FORS/SmallBudget/Contact/RunFacts.lean
+/-! ## Run facts -/
 @[expose] public section
 
 /-! Facts about interpreted runs used by the FORS contact potential: recorded guesses come from
@@ -943,7 +962,7 @@ end Avoid
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/Contact/Weights.lean
+/-! ## Weights -/
 @[expose] public section
 
 /-! **Recorded contact weights with coefficients.** The sum `Σ_f [recorded] g(f) cw(f)` over FORS
@@ -1260,7 +1279,7 @@ end Ctx
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Linear/Payoff.lean
+/-! ## Payoff -/
 @[expose] public section
 
 /-! The refined events of a final state against the payoff of the linear potential. The
@@ -1658,7 +1677,7 @@ theorem inv_interp (K : Ctx) (M : HiddenRows.Model HashInput HashOutput Address 
 end FORS.Security.PotentialA
 end
 
--- FORS/SmallBudget/Contact/PaidPotential.lean
+/-! ## Paid potential -/
 @[expose] public section
 
 /-! **Paid potentials of the lazy run.** A potential of the state, the cached landed pairs, the
@@ -1829,7 +1848,7 @@ end Steps
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/Contact/Bound.lean
+/-! ## Bound -/
 @[expose] public section
 
 /-! **The end of the game for the contact potential, and the bound.** At the end, a recorded contact
@@ -1918,7 +1937,7 @@ theorem finalA4_store (K : Ctx) (root : Digest) (o : Option HiddenBridge.Outcome
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/Contact/PaidPotentialH.lean
+/-! ## Paid potential h -/
 @[expose] public section
 
 /-! **Paid potentials of the lazy run with the honest signer** (`advProgH`): the definitions and
@@ -2363,7 +2382,7 @@ end Steps
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/Contact/Potential.lean
+/-! ## Potential -/
 @[expose] public section
 
 /-! **The FORS contact potential (A4).** A recorded FORS leaf query is a contact with weight
@@ -2768,7 +2787,7 @@ end Start
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/Contact/PotentialH.lean
+/-! ## Potential h -/
 @[expose] public section
 
 /-! **The contact potential's payments with the honest signer**: `psiF` pays a new pair, any
@@ -3087,7 +3106,7 @@ end BoundH
 end FORS.Security.ForsPotential
 end
 
--- FORS/SmallBudget/SampleEvents.lean
+/-! ## Sample events -/
 @[expose] public section
 
 /-! **One sample of the small-budget route.** On the stopped experiment with the above-word values

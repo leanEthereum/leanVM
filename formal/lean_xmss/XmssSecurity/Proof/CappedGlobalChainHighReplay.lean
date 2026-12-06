@@ -7,11 +7,20 @@ public import XmssSecurity.Proof.Deterministic.Inputs
 public import VCVio.ProgramLogic.Relational.FromUnary
 public import XmssSecurity.Proof.ForgeryCases
 
--- XmssSecurity/Proof/CappedGlobalChainHighSetup.lean
+/-!
+# Capped global chain high replay
+
+In parts:
+
+* Coupling key generation and the signer with the causal simulation
+* The causal simulation's answer to one hash query
+* Coupling the whole query stream with the monitored causal simulation
+-/
+
 @[expose] public section
 
 /-!
-# Coupling key generation and the signer with the causal simulation
+## Coupling key generation and the signer with the causal simulation
 
 `coupledGlobalChainKeygenWithBaseHighFull` draws, beside the coupled key generation, an independent
 base table and a table of high halves. Key generation with presampled trajectories couples with it
@@ -1329,11 +1338,10 @@ theorem globalChainTableEdgeInput_not_signingComparable
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalChainHighLocalCoupling.lean
 @[expose] public section
 
 /-!
-# The causal simulation's answer to one hash query
+## The causal simulation's answer to one hash query
 
 `globalFilteredCausalAttackerHashPlan` sorts an adversary hash query
 (`GlobalFilteredCausalHashPlan`): cached; a chain step from a revealed value, answered by revealing
@@ -2454,11 +2462,10 @@ theorem programmedGlobal_leaf_cache_pair_of_reveals_match
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalChainHighReplay.lean
 @[expose] public section
 
 /-!
-# Coupling the whole query stream with the monitored causal simulation
+## Coupling the whole query stream with the monitored causal simulation
 
 Every adversary hash query couples with the causal one until the monitor hits
 (`relTriple_programmed_globalFilteredAttackerHashQuery_until_hit`, from its leaf, chain and ordinary

@@ -10,11 +10,31 @@ public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.CappedEncodingGameTrace
 public import XmssSecurity.Proof.ChainTableTrajectories
 
--- XmssSecurity/Proof/Bridge/Model.lean
+/-!
+# Own second lane
+
+In parts:
+
+* From the clean table game to the model
+* The real game's hash calls
+* The number of codewords
+* The adversary phase with a ghost query count
+* The partner potential
+* The selection law of the scan signer
+* One encoding query and the partner potential
+* Per-leaf bookkeeping of the adversary phase
+* The potentials of the adversary phase
+* A signing request at an unsigned leaf index
+* The adversary phase, query by query
+* One key: the cached-selection collision against the encoding queries
+* A cached-selection collision is a pre-signing or a post-signing bad event
+* Lane 2 at the adversary's own count
+-/
+
 @[expose] public section
 
 /-!
-# From the clean table game to the model
+## From the clean table game to the model
 
 The randomizer table is independent of key generation. For each key, memoizing the adversary and
 drawing the table lazily turns the table signer into the model's signer, and the key distribution is
@@ -74,11 +94,10 @@ theorem refGame_eq (adversary : LeanXmss.Security.Adversary) :
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/OwnReal.lean
 @[expose] public section
 
 /-!
-# The real game's hash calls
+## The real game's hash calls
 
 Static bounds on the real scheme's hash calls: key generation makes `keygenQueries`, a signature at
 most `realSignCalls` (its `2^32` randomizer trials and the path it rebuilds), and verification
@@ -301,11 +320,10 @@ theorem realGame_hasHashQueryBound (adversary : LeanXmss.Security.Adversary) (q 
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Scan/Card.lean
 @[expose] public section
 
 /-!
-# The number of codewords
+## The number of codewords
 
 `validDigests` is in bijection with the digit words of sum `T`, which `LeanXmss.Code` counts.
 -/
@@ -356,11 +374,10 @@ theorem validDigests_card_le_two_pow_111 : validDigests.card ≤ 2 ^ 111 := by
 end XmssSecurity.TargetSum
 end
 
--- XmssSecurity/Scan/Ghost.lean
 @[expose] public section
 
 /-!
-# The adversary phase with a ghost query count
+## The adversary phase with a ghost query count
 
 The traced handler `cappedCacheTracedMappedAdversaryImpl`, extended with a count of the
 adversary's own hash queries (`impl`, `tick`), its steps through the source handler, and the cost
@@ -488,11 +505,10 @@ noncomputable def overBudget (Q : ℕ) (input : (OracleWorld + SigningSpec).Doma
 end XmssSecurity.Ghost
 end
 
--- XmssSecurity/Scan/Potential.lean
 @[expose] public section
 
 /-!
-# The partner potential
+## The partner potential
 
 For one leaf index, the cached encoding inputs `(message, randomness)` and the scan walk on each
 message's line of randomizers. A cached input is a hit when its digest is valid; it is partnered when
@@ -561,11 +577,10 @@ noncomputable def V : Nat :=
 end XmssSecurity.Partner
 end
 
--- XmssSecurity/Scan/Selection.lean
 @[expose] public section
 
 /-!
-# The selection law of the scan signer
+## The selection law of the scan signer
 
 For one message and one cache, the scan `base, base + 1, ...` of
 `Concrete.precomputedSignBoundedAttempts` returns a cached hit `y` with exactly the probability
@@ -815,11 +830,10 @@ theorem selection_uniform_eq (secretKey : SecretKey) (leafIndex : LeafIndex) (me
 end XmssSecurity.Scan
 end
 
--- XmssSecurity/Scan/Step.lean
 @[expose] public section
 
 /-!
-# One encoding query and the partner potential
+## One encoding query and the partner potential
 
 A query at a fresh position `x` of the leaf index, its output `u` uniform. With `ex f` the mean of `f u`:
 
@@ -1337,11 +1351,10 @@ end Query
 end XmssSecurity.Partner
 end
 
--- XmssSecurity/Scan/Leaves.lean
 @[expose] public section
 
 /-!
-# Per-leaf bookkeeping of the adversary phase
+## Per-leaf bookkeeping of the adversary phase
 
 A leaf index is signed once the trace has an entry at it; its first entry's initial cache is its
 frozen cache. `dec` reads an encoding input back as its leaf index and position. The lemmas here say
@@ -1569,11 +1582,10 @@ theorem frozen_sign_agree {request : SignRequest} {cache : QueryCache HashSpec}
 end XmssSecurity.Ghost
 end
 
--- XmssSecurity/Scan/Ledger.lean
 @[expose] public section
 
 /-!
-# The potentials of the adversary phase
+## The potentials of the adversary phase
 
 Summed over leaf indices, each read on the leaf index's frozen cache:
 * `openΦ`: the partner mass `Φ` of the unsigned leaf indices;
@@ -2000,11 +2012,10 @@ end Sign
 end XmssSecurity.Ghost
 end
 
--- XmssSecurity/Scan/SignStep.lean
 @[expose] public section
 
 /-!
-# A signing request at an unsigned leaf index
+## A signing request at an unsigned leaf index
 
 The signer selects a cached hit `y` with probability at most `W y / 2^128`, so it selects a partnered one with
 probability at most `Φ / 2^128`.
@@ -2086,11 +2097,10 @@ theorem sign_collision_le (leafIndex : LeafIndex) (message : Message) (cache : Q
 end XmssSecurity.Ghost
 end
 
--- XmssSecurity/Scan/Phase.lean
 @[expose] public section
 
 /-!
-# The adversary phase, query by query
+## The adversary phase, query by query
 
 The four potentials on the ghost state and their one-query steps, for `Frame`'s `expectedFinal_le`
 and `expectedFinal_ge`:
@@ -2584,11 +2594,10 @@ theorem f4_step (input : (OracleWorld + SigningSpec).Domain) (s : State) :
 end XmssSecurity.Ghost
 end
 
--- XmssSecurity/Scan/PerKey.lean
 @[expose] public section
 
 /-!
-# One key: the cached-selection collision against the encoding queries
+## One key: the cached-selection collision against the encoding queries
 
 From a key cache with no encoding input, the adversary phase followed by a final computation (the
 verification) has a first entry whose selected cached input is partnered, or whose selected digest a
@@ -2878,11 +2887,10 @@ theorem collision_le_core {α : Type _} {β : Type _} (Q : ℕ) (hQ : Q < 2 ^ 12
 end XmssSecurity.Ghost
 end
 
--- XmssSecurity/Proof/CachedSelectionBound.lean
 @[expose] public section
 
 /-!
-# A cached-selection collision is a pre-signing or a post-signing bad event
+## A cached-selection collision is a pre-signing or a post-signing bad event
 
 The signer selects only inputs whose cached digest, if any, decodes
 (`SigningCacheTrace.SelectedValid`, an invariant of the traced adversary phase). So in a winning
@@ -3032,11 +3040,10 @@ theorem cappedDetailedGameAfterKeygenWithSigningTrace_eq_map (adversary : Advers
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/OwnSecondLane.lean
 @[expose] public section
 
 /-!
-# Lane 2 at the adversary's own count
+## Lane 2 at the adversary's own count
 
 The cached-selection term counts the adversary's own encoding queries and the verification's, and the
 structural term the adversary's own moved queries and the verification's: the signer's queries are

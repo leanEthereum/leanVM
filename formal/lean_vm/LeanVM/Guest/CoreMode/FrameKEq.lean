@@ -733,10 +733,10 @@ theorem has_ofNats_of_mem {l : List ℕ} {j : ℕ} (h : j ∈ l) : Bits.has (Bit
     · exact ih h _
 
 theorem trieGo_unit {k : ℕ} : ∀ (l : List (ℕ × Unit)) (t : Trie Unit),
-    (∀ p ∈ l, p.1 + 1 < 2 ^ indexDepth) → (getF t k = some () ∨ (k, ()) ∈ l) → getF (Bridge.trieGo l t) k = some ()
+    (∀ p ∈ l, p.1 + 1 < 2 ^ indexDepth) → (getF t k = some () ∨ (k, ()) ∈ l) → getF (Check.trieGo l t) k = some ()
   | [], _, _, h => h.resolve_right (by simp)
   | p :: l, t, hb, h => by
-    rw [Bridge.trieGo_cons]
+    rw [Check.trieGo_cons]
     refine trieGo_unit l _ (fun q hq ↦ hb q (List.mem_cons_of_mem _ hq)) ?_
     rw [Check.getF_setF_eq _ _ _ (hb p List.mem_cons_self)]
     by_cases hk : k = p.1

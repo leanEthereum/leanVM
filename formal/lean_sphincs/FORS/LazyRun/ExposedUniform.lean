@@ -3,7 +3,18 @@ module
 public import FORS.ScanSigner.Scan
 public import FORS.LazyRun.HonestRead
 
--- FORS/ScanSigner/ScanReveals.lean
+/-!
+# Exposed uniform
+
+In parts:
+
+* Scan reveals
+* Weighted scan
+* Payments
+* Exposed uniform
+-/
+
+/-! ## Scan reveals -/
 @[expose] public section
 
 /-! **The scan signer for weights of the reveals of every run.** The walk bound of the scan
@@ -146,7 +157,7 @@ end LoopV
 end FORS.Security.GraphView
 end
 
--- FORS/LargeBudget/WeightedScan.lean
+/-! ## Weighted scan -/
 @[expose] public section
 
 /-! The bounds of the scan signer `R = R0 + i δ`, weighted by the final survival weight. The
@@ -532,7 +543,7 @@ end LoopSW
 end FORS.Security.GraphView
 end
 
--- FORS/SmallBudget/Linear/Payments.lean
+/-! ## Payments -/
 @[expose] public section
 
 section
@@ -690,7 +701,7 @@ end FORS.Security.HiddenDebt
 end
 end
 
--- FORS/LazyRun/ExposedUniform.lean
+/-! ## Exposed uniform -/
 @[expose] public section
 
 /-! **An exposed value is uniform.** In an interpreted run started with coordinate `c` unexposed,

@@ -1,6 +1,6 @@
 module
 
-public import Common.SequenceFin
+public import Common.FreshTable
 public import Common.QueryCost
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
@@ -31,11 +31,46 @@ public import Mathlib.Data.BitVec
 public import VCVio.OracleComp.QueryTracking.Unpredictability
 public import VCVio.OracleComp.QueryTracking.SubSpec
 
--- XmssSecurity/Proof/Deterministic/Replay.lean
+/-!
+# Consistent query bound
+
+In parts:
+
+* Computations resolved by a cache
+* Eval dist eq
+* The expected query count as a sum
+* Presampling an entry the computation always caches
+* Simulating through a state lens
+* A uniform table from a tape of uniform draws
+* Wots
+* A random table read only at fresh requests
+* Memoizing repeated requests
+* The request log under memoization
+* Potentials along a simulated run
+* A quadratic potential for the landed count
+* The quadratic potential in `ℝ≥0∞`
+* Reaching positions under one more query
+* The leanXMSS model
+* The model's signing requests and forgeries
+* The encoding monitor and its collision pairs
+* The reveal monitor's state
+* Caches that agree on a set of inputs
+* What a query bound says about the lazy oracle's cache
+* Encoding lemmas
+* Bad event
+* The first-lane oracle
+* Uniform answers to fresh hash queries
+* One coordinate of a uniform table
+* Equal Merkle roots: same path or a node collision
+* A 256-bit oracle answer as two digest halves
+* The model's SUF-CMA game
+* A hash query bound along the lazy random oracle's runs
+-/
+
 @[expose] public section
 
 /-!
-# Computations resolved by a cache
+## Computations resolved by a cache
 
 `Resolves cache computation value` says the cache answers every query along the computation's run,
 which then returns `value`. A lazy random-oracle run only grows its cache (`cache_le_of_run`) and
@@ -113,7 +148,7 @@ theorem resolves_of_run {α : Type} (computation : OracleComp (D →ₒ R) α)
 end DeterministicSigning
 end
 
--- XmssSecurity/Proof/EvalDistEq.lean
+/-! ## Eval dist eq -/
 @[expose] public section
 
 /-! Elaboration aids for equality in distribution (`=ᵈ`). -/
@@ -170,11 +205,10 @@ theorem OracleComp.prEvent_bind_congr_le_add {ι : Type} {spec : OracleSpec ι}
         exact mul_le_of_le_one_right' prob_le_one
 end
 
--- XmssSecurity/Proof/ExpectedQueryCount.lean
 @[expose] public section
 
 /-!
-# The expected query count as a sum
+## The expected query count as a sum
 
 VCVio's `OracleComp.expectedSimulatedQueryCount` (an integral against the output measure) read as a
 sum over the outcomes of a `ProbComp` run, the form the proofs' other expectations
@@ -217,11 +251,10 @@ theorem expectedSimulatedQueryCount_bind_tsum (head : OracleComp spec α)
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/RandomOraclePresampling.lean
 @[expose] public section
 
 /-!
-# Presampling an entry the computation always caches
+## Presampling an entry the computation always caches
 
 For a computation run against the lazy random oracle `randomOracle`, if every execution caches a
 given input, sampling that input's answer into the cache first leaves the joint distribution of the
@@ -383,11 +416,10 @@ theorem evalDist_randomOracle_run_eq_query_then_of_cached
 end OracleComp
 end
 
--- XmssSecurity/Proof/StateLens.lean
 @[expose] public section
 
 /-!
-# Simulating through a state lens
+## Simulating through a state lens
 
 A `StateLens` views one component of a state. If every query of an implementation runs a base
 query on the viewed component and overwrites only it, so does the simulation of every computation
@@ -442,11 +474,10 @@ theorem StateLens.simulateQ_run_eq {ι : Type _} {α : Type _}
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/UniformFiniteTable.lean
 @[expose] public section
 
 /-!
-# A uniform table from a tape of uniform draws
+## A uniform table from a tape of uniform draws
 
 `finiteTableOfTape` reads a list of values as a table over a finite index type, in a fixed order
 that lists every index once. Read from independent uniform draws (`drawList`, or `uniformSnocList`,
@@ -702,7 +733,7 @@ theorem evalDist_finiteTableOfTape_uniformSnoc_eq_uniform
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/Wots.lean
+/-! ## Wots -/
 @[expose] public section
 
 /-! The WOTS chain walk: the first-order form of the statement's monadic `chainWalk`, used by the proof's pure cache replays and extraction arguments. -/
@@ -717,11 +748,10 @@ def walk {α : Type} (step : Nat → α → α) : Nat → Nat → α → α
 end XmssSecurity.Wots
 end
 
--- XmssSecurity/Proof/Deterministic/FreshRequests.lean
 @[expose] public section
 
 /-!
-# A random table read only at fresh requests
+## A random table read only at fresh requests
 
 `FreshRequests used computation` says no branch of the computation repeats a request (nor makes one
 in `used`). For such a computation, answering request `r` with `sign r (table r)` from a uniform
@@ -915,11 +945,10 @@ theorem FreshRequests.evalDist_tableRun {α : Type} {used : Set Request}
 end DeterministicSigning
 end
 
--- XmssSecurity/Proof/Deterministic/Memoize.lean
 @[expose] public section
 
 /-!
-# Memoizing repeated requests
+## Memoizing repeated requests
 
 `memoize` forwards a request's first occurrence and replays its answer on every repetition, base
 queries untouched. It commutes with `map` (`memoize_map`) and with a base continuation
@@ -1038,11 +1067,10 @@ theorem memoize_baseLift_bind {α β : Type}
 end DeterministicSigning
 end
 
--- XmssSecurity/Proof/Deterministic/MemoLog.lean
 @[expose] public section
 
 /-!
-# The request log under memoization
+## The request log under memoization
 
 `withRequestLog` records a computation's requests and their answers, leaving its base queries
 unlogged and its output unchanged (`fst_withRequestLog`), and keeps requests fresh
@@ -1166,11 +1194,10 @@ theorem memoize_log_sublist {α : Type} (computation : OracleComp (base + (Reque
 end DeterministicSigning
 end
 
--- XmssSecurity/Scan/Frame.lean
 @[expose] public section
 
 /-!
-# Potentials along a simulated run
+## Potentials along a simulated run
 
 For a stateful oracle implementation, `expectedSimulatedCost` is the expected total of a
 state-dependent per-query cost along a run and `expectedFinal` the expectation of a potential `f` at
@@ -1361,11 +1388,10 @@ end Frame
 end XmssSecurity
 end
 
--- XmssSecurity/Scan/Moment.lean
 @[expose] public section
 
 /-!
-# A quadratic potential for the landed count
+## A quadratic potential for the landed count
 
 `X = V / p` rescales the landed count, `D = X - n` its drift from the query count. `Λ` is a
 supermartingale of an encoding step (a query that lands with probability `p`, caching one input and
@@ -1461,11 +1487,10 @@ theorem final_bound {p : ℝ} {Q V C n : ℕ} (F : ℕ) (hp : p ≤ 2) (hn : n �
 end XmssSecurity.Partner
 end
 
--- XmssSecurity/Scan/MomentLift.lean
 @[expose] public section
 
 /-!
-# The quadratic potential in `ℝ≥0∞`
+## The quadratic potential in `ℝ≥0∞`
 
 `F3` is `Λ + A n` with the remaining budget `Q - k`, and `⊤` once the count passes the budget. It is a
 supermartingale of an encoding step up to `A`, and bounds `V (p n + (1 - p) V)` by `p² F3`.
@@ -1539,11 +1564,10 @@ theorem ofReal_le_F3 (hp0 : 0 < p) (hp1 : p ≤ 1) (n v k : ℕ) :
 end XmssSecurity.Partner
 end
 
--- XmssSecurity/Scan/Reach.lean
 @[expose] public section
 
 /-!
-# Reaching positions under one more query
+## Reaching positions under one more query
 
 * `reach_update_self`: the reach to `x` ignores the status of `x`.
 * `reach_probe`: a query at a fresh position is a martingale for the reach to any position.
@@ -1725,11 +1749,10 @@ theorem mass_hit_le (hp : p ≤ 1) (st : α → St) (A : ℕ) (hA : ∀ x j, 0 <
 end XmssSecurity.LoopWalk
 end
 
--- XmssSecurity/Scheme.lean
 @[expose] public section
 
 /-!
-# The leanXMSS model
+## The leanXMSS model
 
 The scheme of `LeanXmss/Scheme.lean` (`doc/lean_xmss`) with precomputed keys: one Merkle tree of
 height 32 over the `2^32` one-time keys. Every hash input is byte for byte the one of `LeanXmss`.
@@ -2165,11 +2188,10 @@ end Seeded
 end XmssSecurity
 end
 
--- XmssSecurity/Statement.lean
 @[expose] public section
 
 /-!
-# The model's signing requests and forgeries
+## The model's signing requests and forgeries
 
 The requests, forgeries and signing transcripts of the model's SUF-CMA game (`Proof/ConsistentQueryBound.lean`) for the scheme in `Scheme.lean`.
 -/
@@ -2221,11 +2243,10 @@ end SigningTranscript
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/AdaptiveLeafIndexCollision.lean
 @[expose] public section
 
 /-!
-# The encoding monitor and its collision pairs
+## The encoding monitor and its collision pairs
 
 `EncodingMonitor` replays a list of observed actions, each a query or a signature at a leaf index
 with its hash output. Its `State` keeps the digests (`truncateHash` of the output) queried at each
@@ -3031,11 +3052,10 @@ theorem runObserved_empty_eq_true_mono_sublist
 end XmssSecurity.EncodingMonitor
 end
 
--- XmssSecurity/Proof/AdaptiveRevealMonitor.lean
 @[expose] public section
 
 /-!
-# The reveal monitor's state
+## The reveal monitor's state
 
 `AdaptiveRevealMonitor.State` holds the digests probed at each index (`pending`) and the value
 revealed there (`revealed`). Adding a pending digest raises `State.pendingCount` by at most one
@@ -3129,11 +3149,10 @@ theorem State.pendingCount_empty : (State.empty : State Index).pendingCount = 0 
 end XmssSecurity.AdaptiveRevealMonitor
 end
 
--- XmssSecurity/Proof/CacheAgreement.lean
 @[expose] public section
 
 /-!
-# Caches that agree on a set of inputs
+## Caches that agree on a set of inputs
 
 `HashCachesAgreeOn inputs left right` says two hash caches answer alike on every input in `inputs`;
 caching the same answer at one input, or at inputs outside the set, keeps it
@@ -3214,11 +3233,10 @@ theorem relTriple_with_support
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CacheQuerySupport.lean
 @[expose] public section
 
 /-!
-# What a query bound says about the lazy oracle's cache
+## What a query bound says about the lazy oracle's cache
 
 Two facts about a computation run against the lazy random oracle `randomOracle`:
 `cache_none_of_zero_query_bound` (an input the computation never queries and the cache does not
@@ -3343,7 +3361,7 @@ theorem cache_unique_of_query_bound_one {α : Type}
 end XmssSecurity.Concrete.CacheReplay
 end
 
--- XmssSecurity/Proof/EncodingLemmas.lean
+/-! ## Encoding lemmas -/
 @[expose] public section
 
 namespace XmssSecurity
@@ -3489,7 +3507,7 @@ end TargetSum
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/BadEvent.lean
+/-! ## Bad event -/
 @[expose] public section
 
 namespace XmssSecurity
@@ -3505,11 +3523,10 @@ inductive BadEvent where
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/FirstLaneOracleSimulation.lean
 @[expose] public section
 
 /-!
-# The first-lane oracle
+## The first-lane oracle
 
 `World` is the oracle of the first-lane experiment: uniform samples, encoding queries and encoding
 signing attempts at a leaf index (answered by hash outputs), probes of a table entry against a
@@ -3574,11 +3591,10 @@ noncomputable instance : DecidablePred (IsHazardQuery (Index := Index)) :=
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
--- XmssSecurity/Proof/FreshHashQuery.lean
 @[expose] public section
 
 /-!
-# Uniform answers to fresh hash queries
+## Uniform answers to fresh hash queries
 
 A fresh query to the lazy random oracle samples `uniformHashOutput` and caches it
 (`randomOracle_run_none_eq_uniformHashOutput`). `EncodingSampleKind` tags such a sample as an
@@ -3616,11 +3632,10 @@ theorem randomOracle_run_none_eq_uniformHashOutput
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/IndexedHiddenValue.lean
 @[expose] public section
 
 /-!
-# One coordinate of a uniform table
+## One coordinate of a uniform table
 
 A coordinate of a uniform table of digests equals any fixed target with probability
 `2^-digestBits` (`uniform_table_coordinate_probability`). `RevealProbeOracleSimulation` uses it to
@@ -3686,11 +3701,10 @@ theorem uniform_table_coordinate_probability (index : Index) (target : Digest) :
 end XmssSecurity.IndexedHiddenValue
 end
 
--- XmssSecurity/Proof/Merkle.lean
 @[expose] public section
 
 /-!
-# Equal Merkle roots: same path or a node collision
+## Equal Merkle roots: same path or a node collision
 
 `Merkle.ascend` climbs a tree with an arbitrary node hash. Two climbs reaching the same root start
 from the same leaf along the same path or collide at one level (`samePath_or_hasNodeCollision`);
@@ -3785,11 +3799,10 @@ theorem sameXmssPath_or_hasCollision {α β : Type} (nodeHash : Nat → α → �
 end XmssSecurity.Merkle
 end
 
--- XmssSecurity/Proof/RandomOracle.lean
 @[expose] public section
 
 /-!
-# A 256-bit oracle answer as two digest halves
+## A 256-bit oracle answer as two digest halves
 
 A random-oracle answer is 256 bits, and the scheme keeps its low 128-bit half (`truncateHash`).
 `hashOutputEquivDigestPair` splits an answer into an independent high half and that digest: a
@@ -3971,11 +3984,10 @@ theorem card_matchingOutputs (target : Digest) :
 end XmssSecurity.Rom
 end
 
--- XmssSecurity/Proof/RandomizedStatement.lean
 @[expose] public section
 
 /-!
-# The model's SUF-CMA game
+## The model's SUF-CMA game
 
 `romImpl` answers hash queries by the lazy random oracle and forwards uniform sampling. A `Scheme`
 has key generation, a signer and a verifier; an `Adversary` gets the public key, the random oracle
@@ -4052,11 +4064,10 @@ noncomputable def countedRomImpl :=
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/ConsistentQueryBound.lean
 @[expose] public section
 
 /-!
-# A hash query bound along the lazy random oracle's runs
+## A hash query bound along the lazy random oracle's runs
 
 `countHashQueries` counts a computation's hash queries, and `HashQueryBound computation cache q`
 says that every run of it under the lazy random oracle from `cache` makes at most `q` of them. The

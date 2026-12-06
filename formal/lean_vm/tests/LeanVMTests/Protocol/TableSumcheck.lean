@@ -69,7 +69,6 @@ them.
 namespace LeanVMTests.Protocol.PublicInput
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.PublicInput LeanVMTests.Protocol.Toy
-
   CompPoly OracleComp
 
 /-- A column claim is decided by evaluating the column's extension. Spelled with
@@ -682,7 +681,6 @@ procedures and the kernel computes degrees.
 namespace LeanVMTests.Protocol.Spine
 
 open LeanVM.Parameters LeanVM.Protocol LeanVMTests.Protocol.Toy CompPoly CPoly OracleComp
-
   Interaction Interaction.Oracle Interaction.Oracle.Security Typed
 open scoped NNReal
 
@@ -1116,7 +1114,6 @@ are named as definitions before a guard uses them.
 namespace LeanVMTests.Protocol.Sumcheck
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Sumcheck CompPoly CMlPolynomialEval
-
   OracleComp OracleSpec
 
 /-- No oracle. -/
@@ -1545,7 +1542,6 @@ are named as definitions before a guard uses them.
 namespace LeanVMTests.Protocol.TableSumcheck
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck CompPoly CPoly
-
   CMlPolynomialEval
 
 /-! ### A two-table instance -/

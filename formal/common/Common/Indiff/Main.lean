@@ -4,11 +4,30 @@ public import Common.Indiff.Games
 public import Common.Indiff.Support
 public import Common.Fold
 
--- Common/Indiff/Proj.lean
+/-!
+# Main
+
+In parts:
+
+* Indifferentiability: exact projections between the games
+* Indifferentiability: the invariant of the combined game
+* Indifferentiability: consequences of the invariant
+* Indifferentiability: the forward step keeps the invariant
+* Indifferentiability: the hash step keeps the invariant
+* Indifferentiability: the invariant holds along every run
+* Indifferentiability: postponing the sponge's path queries
+* Indifferentiability: the simulator's path oracle is queried only at rooted paths
+* Indifferentiability: the simulator over path values is the simulator
+* Indifferentiability: the combined game's real side is the real world over random functions
+* Indifferentiability: a random permutation is a random function, up to collisions
+* Indifferentiability: the collision bound
+* Indifferentiability of the sponge from a random oracle
+-/
+
 @[expose] public section
 
 /-!
-# Indifferentiability: exact projections between the games
+## Indifferentiability: exact projections between the games
 
 The combined game's ideal side is the visible game once the full view is forgotten
 (`map_run_combIdeal`), and the visible game without the sponge's path queries is the simulator
@@ -92,11 +111,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Inv.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the invariant of the combined game
+## Indifferentiability: the invariant of the combined game
 
 The combined game's two views answer alike as long as two things have not happened:
 
@@ -328,11 +346,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/InvLemmas.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: consequences of the invariant
+## Indifferentiability: consequences of the invariant
 
 Without collisions, the states at the end of the rooted and hidden paths have distinct
 capacities (`sv_cap_inj`), so distinct paths have distinct sponge nodes (`node_inj`), and the
@@ -571,11 +588,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/InvFwd.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the forward step keeps the invariant
+## Indifferentiability: the forward step keeps the invariant
 
 A forward query `π x` of the combined game keeps `Inv`, and while no collision happens, the full
 view's answer is the simulator's (`inv_combFwd`). Three cases: `x` is a recorded simulator
@@ -1095,11 +1111,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/InvHash.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the hash step keeps the invariant
+## Indifferentiability: the hash step keeps the invariant
 
 A hash query `H m` of the combined game keeps `Inv`, and while no collision happens, the full
 view's walk along the padded message ends in the value of the padded path, whose digest part is
@@ -1406,11 +1421,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/InvMain.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the invariant holds along every run
+## Indifferentiability: the invariant holds along every run
 
 Every step of the combined game keeps `Inv` (`inv_combStep`), the initial state satisfies it
 (`inv_init`), so every reachable state of the combined game, run in the random oracle model,
@@ -1537,11 +1551,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Commute.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: postponing the sponge's path queries
+## Indifferentiability: postponing the sponge's path queries
 
 The visible game with the sponge's path queries (`visImpl P iv true`) and without them
 (`visImpl P iv false`) give the same joint distribution of output, visible state and final
@@ -1756,11 +1769,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Fresh.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the simulator's path oracle is queried only at rooted paths
+## Indifferentiability: the simulator's path oracle is queried only at rooted paths
 
 Along a run of the simulator over path values (`idealTImpl`, and so of the visible game without
 path queries), the path oracle `T` is queried only at the paths of rooted states, each at most
@@ -1936,11 +1948,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Ideal.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the simulator over path values is the simulator
+## Indifferentiability: the simulator over path values is the simulator
 
 The simulator over path values (`idealTImpl`) draws a rooted node's value from the path oracle
 `T`; the simulator (`simulator`) draws it uniformly. Since `T` is queried at most once per path
@@ -2166,11 +2177,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Real.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the combined game's real side is the real world over random functions
+## Indifferentiability: the combined game's real side is the real world over random functions
 
 The combined game answering with its full view (`combReal`) is, once the visible view and the
 random oracles' cache are forgotten, the real world over a lazily sampled random function
@@ -2536,11 +2546,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Perm.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: a random permutation is a random function, up to collisions
+## Indifferentiability: a random permutation is a random function, up to collisions
 
 The real world over the lazily sampled random permutation (`realGame`) and over the lazily
 sampled random function (`funImpl`) differ only when a fresh answer of the random function hits
@@ -3020,11 +3029,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Bound.lean
 @[expose] public section
 
 /-!
-# Indifferentiability: the collision bound
+## Indifferentiability: the collision bound
 
 In the visible game without path queries, followed by the end phase (`visRun P iv false`),
 both collisions are unlikely:
@@ -3485,11 +3493,10 @@ end Setting
 end Common
 end
 
--- Common/Indiff/Main.lean
 @[expose] public section
 
 /-!
-# Indifferentiability of the sponge from a random oracle
+## Indifferentiability of the sponge from a random oracle
 
 **Theorem** (`indifferentiability`). Let `D` be a distinguisher that makes at most `q` calls to
 the permutation in all (its own forward and inverse queries, and the sponge's calls for its

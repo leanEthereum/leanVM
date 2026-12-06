@@ -17,11 +17,23 @@ public import Common.StaticSwap
 public import Common.Transport
 public import LeanXmss.Codec
 
--- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
+/-!
+# Rpm
+
+In parts:
+
+* The exact first lane, transported into the first-lane oracle
+* The exact first lane's pieces: the coupling and the eager bound
+* The first lane at the adversary's own budget
+* The model at the adversary's own count
+* The adversary's own count, from the statement to the model
+* leanXMSS in the random-permutation model
+-/
+
 @[expose] public section
 
 /-!
-# The exact first lane, transported into the first-lane oracle
+## The exact first lane, transported into the first-lane oracle
 
 `globalFirstLaneExactTracedProgram` is the causal simulation's detailed game, with the attacker's
 action trace, run in the first-lane oracle. It erases to the causal simulation's traced execution
@@ -2505,11 +2517,10 @@ noncomputable def globalFirstLaneExactPublicEagerExperiment
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedExactFirstLaneBound.lean
 @[expose] public section
 
 /-!
-# The exact first lane's pieces: the coupling and the eager bound
+## The exact first lane's pieces: the coupling and the eager bound
 
 The source program (`sourceGlobalExactTracedProgram`) couples step by step with the first-lane
 program run eagerly from a coupled table (`globalFirstLaneExactCoupledProgram`): each adversary
@@ -4014,11 +4025,10 @@ theorem public_eager_enforcedHit_probability_le
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/OwnFirstLane.lean
 @[expose] public section
 
 /-!
-# The first lane at the adversary's own budget
+## The first lane at the adversary's own budget
 
 `CappedExactFirstLaneBound`'s coupling charges only the adversary's direct hash queries
 (`directHashActionCost`). Its budget here is the adversary's own hash queries plus the final
@@ -4316,11 +4326,10 @@ theorem exactFirstLane_probability_le (q : Nat) (adversary : Adversary)
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/OwnModel.lean
 @[expose] public section
 
 /-!
-# The model at the adversary's own count
+## The model at the adversary's own count
 
 Both lanes charge the adversary's own hash calls once each, the verification's and lane 1's probes:
 the model's forgery probability is at most two units per own call plus a constant, over `2^128`. No
@@ -4354,11 +4363,10 @@ theorem concreteScheme_security (q : Nat) (adversary : Adversary) (hown : OwnHas
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/OwnBridge.lean
 @[expose] public section
 
 /-!
-# The adversary's own count, from the statement to the model
+## The adversary's own count, from the statement to the model
 
 The translated, memoized adversary makes no more hash calls of its own than the statement's: the
 translation forwards each hash query once, and memoization forwards every base query once.
@@ -4538,11 +4546,10 @@ theorem leanXmss_security (q : Nat) (adversary : LeanXmss.Security.Adversary)
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Rpm.lean
 @[expose] public section
 
 /-!
-# leanXMSS in the random-permutation model
+## leanXMSS in the random-permutation model
 
 The ROM theorem at the adversary's own count (`Bridge.leanXmss_security`: at most `q` hash
 calls of the adversary itself and `lifetime` signing requests, success at most

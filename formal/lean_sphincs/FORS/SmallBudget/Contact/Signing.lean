@@ -512,7 +512,7 @@ theorem psiF_sign_at (hparse : ∀ p call, model.parse (pblk K.p data p call) = 
   set coinPD : ℝ≥0∞ := ν * ((budget : ℝ≥0∞) * restSum + ((Nat.choose budget 2 : ℕ) : ℝ≥0∞) * rateS) with hcoinPD
   set Cd : ℝ≥0∞ := ((signatureLimit - (L.length + 1) : ℕ) : ℝ≥0∞) * revRate + coinD with hCd
   set canon : ℕ → Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun k o1 =>
-    canonL K.p data witnessNear wbar 0 Fail m s P Ms L d (fun _ => False) k o1 with _
+    canonL K.p data witnessNear wbar 0 Fail m s P Ms L d (fun _ => False) k o1
   set Z : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 => min 1 (canon budget o1)
   have hZ1 : ∀ o, Z o ≤ 1 := fun o => min_le_left _ _
   have hse : ∀ k, ∑' o1, Pr{let x ← run}[x = o1] * canon k o1 ≤ potNF K data wbar Fail s P Ms L d k := fun k =>

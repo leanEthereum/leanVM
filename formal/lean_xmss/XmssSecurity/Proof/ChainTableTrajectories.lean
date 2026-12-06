@@ -5,7 +5,30 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import XmssSecurity.Proof.ForgeryCases
 public import Init.Data.Vector.OfFn
 
--- XmssSecurity/Proof/TreeQueryBound.lean
+/-!
+# Chain table trajectories
+
+In parts:
+
+* Tree query bound
+* Authentication path nodes lie inside the tree
+* Runs inside key generation's honest computation
+* Key generation queries each Merkle address at most once
+* The cache key generation leaves
+* Leaf queries cached by key generation and verification
+* A verified forgery's leaf input is cached
+* Merkle queries cached by key generation
+* The tree's queries in a successful verification
+* Key generation's cache, by chain key
+* Bad events on a winning outcome
+* Chain coordinates, hidden and returned
+* Presampling the chains of key generation
+* Programming fresh chain steps
+* Coupling key generation over two chain tables
+* Chain value tables as lists of trajectories
+-/
+
+/-! ## Tree query bound -/
 @[expose] public section
 
 open OracleComp OracleSpec
@@ -326,11 +349,10 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_chainAddress
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/AuthenticationPathNodes.lean
 @[expose] public section
 
 /-!
-# Authentication path nodes lie inside the tree
+## Authentication path nodes lie inside the tree
 
 The ancestor of a leaf index `levels` levels up (`Concrete.CacheReplay.pathNode`) is a valid subtree
 at that height, its leaves all below `lifetime` (`treeSubtreeValid_pathNode`), and so is every node
@@ -385,11 +407,10 @@ theorem authenticationPathNode_subtreeValid
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/HonestKeygenRun.lean
 @[expose] public section
 
 /-!
-# Runs inside key generation's honest computation
+## Runs inside key generation's honest computation
 
 A lazy random-oracle run of `Concrete.honestKeygen` is a run of the tree, ending in the final
 cache; a tree's run contains a run of each of its subtrees,
@@ -599,11 +620,10 @@ end HonestKeygen
 end XmssSecurity.Concrete.CacheReplay
 end
 
--- XmssSecurity/Proof/MerkleQueryBound.lean
 @[expose] public section
 
 /-!
-# Key generation queries each Merkle address at most once
+## Key generation queries each Merkle address at most once
 
 A tree queries a Merkle address once if the address lies inside it (`MerkleAddressInSubtree`)
 and never otherwise (`Concrete.treeNode_queryBound_merkleAddress`). So honest key generation
@@ -784,11 +804,10 @@ theorem Concrete.CacheReplay.rootTree_cache_unique_merkleAddress
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/KeygenCache.lean
 @[expose] public section
 
 /-!
-# The cache key generation leaves
+## The cache key generation leaves
 
 The cache of the lazy key generation `Concrete.keygen` is one that `Concrete.honestKeygen` leaves
 from an empty cache (`Concrete.keygen_support_rootTree`). Hence it holds at most one input per
@@ -827,8 +846,6 @@ theorem Concrete.keygen_support_rootTree
     xmssRom_lift_probComp_cache_eq Concrete.samplePublicParameter ∅ (parameter, parameterCache) hparameter
   have h2 : secretCache = parameterCache :=
     xmssRom_lift_probComp_cache_eq Concrete.sampleSecret parameterCache (secret, secretCache) hsecret
-  let _ : OracleComp HashSpec (Digest) :=
-    Concrete.honestKeygen parameter secret
   rw [simulate_lift_hash, h2, h1] at hresult
   exact ⟨parameter, secret, result, rfl, hresult⟩
 
@@ -931,11 +948,10 @@ theorem Concrete.keygen_cache_none_encodingInput
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/QueryPresence.lean
 @[expose] public section
 
 /-!
-# Leaf queries cached by key generation and verification
+## Leaf queries cached by key generation and verification
 
 A lazy random-oracle run of a leaf, a subtree or the root tree caches the leaf input of every
 leaf it covers, and its replayed WOTS public keys stay the same in every larger cache. So key
@@ -1331,11 +1347,10 @@ theorem verify_true_leaf_query_cached_in_largerCache
 end XmssSecurity.Concrete.CacheReplay
 end
 
--- XmssSecurity/Proof/CappedDetailedQueryPresence.lean
 @[expose] public section
 
 /-!
-# A verified forgery's leaf input is cached
+## A verified forgery's leaf input is cached
 
 In every execution of `detailedGameWithCache` whose forgery verifies, the forgery's digest decodes
 to an encoding and the final cache holds the leaf input of the endpoints recovered from the forged
@@ -1404,11 +1419,10 @@ theorem capped_detailed_execution_verified_leaf_cached_as
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/MerkleQueryPresence.lean
 @[expose] public section
 
 /-!
-# Merkle queries cached by key generation
+## Merkle queries cached by key generation
 
 A lazy random-oracle run of a tree caches the Merkle input of every node inside it, so key
 generation caches, at every Merkle address of the tree (level `ℓ`, node below
@@ -1675,11 +1689,10 @@ theorem Concrete.keygen_merkleChildren_eq_of_cache_le
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/MerkleVerificationQueryPresence.lean
 @[expose] public section
 
 /-!
-# The tree's queries in a successful verification
+## The tree's queries in a successful verification
 
 A successful verification splits into runs after its message digest, its recovered endpoints and its
 leaf (`VerifiedDigestRun`, `VerifiedEndpointsRun`, `VerifiedLeafRun`), and then its authentication
@@ -2045,11 +2058,10 @@ theorem verify_true_merkle_query_cached_as_in_largerCache
 end XmssSecurity.Concrete.CacheReplay
 end
 
--- XmssSecurity/Proof/KeygenFacts.lean
 @[expose] public section
 
 /-!
-# Key generation's cache, by chain key
+## Key generation's cache, by chain key
 
 The facts of `TreeQueryBound`, `KeygenCache` and `QueryPresence` about a leaf index, read at the
 chain key lane 1's tables name it by.
@@ -2113,11 +2125,10 @@ theorem Concrete.keygen_cache_keyLeafInput_eq_none_of_ne
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/WinningEventReduction.lean
 @[expose] public section
 
 /-!
-# Bad events on a winning outcome
+## Bad events on a winning outcome
 
 `WinningOutcomeBadEventOccurs` is a classified bad event on an outcome that wins the game. It keeps
 what winning gives: a valid signing transcript, hence at most `lifetime` signatures and one per leaf
@@ -2191,11 +2202,10 @@ theorem WinningOutcomeBadEventOccurs.forgery_decode
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/ChainHiddenTable.lean
 @[expose] public section
 
 /-!
-# Chain coordinates, hidden and returned
+## Chain coordinates, hidden and returned
 
 A chain coordinate (`ChainValueIndex`) is a chain key and a digit;
 `keygenChainValueTable` reads the honest chain values from key generation's cache, and
@@ -2317,11 +2327,10 @@ theorem WinningOutcomeBadEventOccurs.forged_chain_coordinate_not_mem_returned
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/ChainOraclePresampling.lean
 @[expose] public section
 
 /-!
-# Presampling the chains of key generation
+## Presampling the chains of key generation
 
 Key generation walks every chain from its start (`CoversKeyChains`), so a run of it
 equals in distribution the run that first computes one chain's trajectory and then runs key
@@ -2966,11 +2975,10 @@ theorem Concrete.simulateQ_encodingHash_run (parameter : PublicParameter) (leafI
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CausalKeygenCoupling.lean
 @[expose] public section
 
 /-!
-# Programming fresh chain steps
+## Programming fresh chain steps
 
 Where the cache holds no query at a chain's addresses, walking the chain under the random oracle
 (`Concrete.chainTrajectory`) equals in distribution sampling each step's output and programming it
@@ -3240,11 +3248,10 @@ theorem evalDist_fixedSeedChainTrajectories_eq_programmed
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CausalTreeCoupling.lean
 @[expose] public section
 
 /-!
-# Coupling key generation over two chain tables
+## Coupling key generation over two chain tables
 
 Once every chain is cached, key generation's remaining queries are leaves and Merkle
 nodes. Two runs from caches holding different chain tables couple with equal outputs:
@@ -3595,11 +3602,10 @@ end Coupling
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/ChainTableTrajectories.lean
 @[expose] public section
 
 /-!
-# Chain value tables as lists of trajectories
+## Chain value tables as lists of trajectories
 
 `allChainKeys` lists the chain keys in a fixed order, and a `FullChainTrajectory`
 holds the `chainLength` values of one chain. `listOfChainValueTable` turns a table of chain values

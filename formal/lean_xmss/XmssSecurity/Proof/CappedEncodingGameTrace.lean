@@ -11,11 +11,37 @@ public import XmssSecurity.Proof.Bridge.Naturality
 public import VCVio.OracleComp.SimSemantics.StateT.PreservesInv
 import all PolyFun.PFunctor.Handler.Instrumentation
 
--- XmssSecurity/Proof/Bridge/Translate.lean
+/-!
+# Capped encoding game trace
+
+In parts:
+
+* The real scheme in the model's terms
+* The attacker's action trace
+* The returned chain coordinates as a list
+* Outcomes and encodings of the action-traced game
+* Hash costs of the adversary's and the verifier's queries
+* Key generation caches only addressed inputs
+* The set of returned chain coordinates
+* Writing and replaying a signature's chain values
+* The source game's oracles with an action trace
+* Key generation's cache answers the trees
+* The causal hash state and the signer's reveals
+* Uniform queries of the causal simulation leave no trace
+* A precomputed key agrees with its key generation cache
+* A signature of the precomputed signer is a cache replay
+* The detailed game's final cache replays the returned signatures
+* A leaf bad event is a fresh collision with key generation's leaf
+* A suffix-collision bad event is a fresh collision with key generation's chain step
+* The encoding inputs the precomputed signer caches
+* The detailed game with the capped signer's cache trace
+* The detailed game with its encoding action trace
+-/
+
 @[expose] public section
 
 /-!
-# The real scheme in the model's terms
+## The real scheme in the model's terms
 
 `LeanXmss` and the model hash the same bytes. Each hash call, decoding step and verification routine
 of `LeanXmss` equals the model's, with the leaf index of a signature moved to the request.
@@ -240,11 +266,10 @@ theorem verify_real (publicKey : LeanXmss.PublicKeyFields) (message : Message)
 end XmssSecurity.Bridge
 end
 
--- XmssSecurity/Proof/CappedChain/ChainInputTrace.lean
 @[expose] public section
 
 /-!
-# The attacker's action trace
+## The attacker's action trace
 
 An `AttackerAction` is an adversary hash query or a signing request with its answer, and an
 `AttackerActionTrace` lists them in order. It projects to its hash inputs
@@ -319,11 +344,10 @@ theorem attackerActionFragment_toSigningLog
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/ChainRevealFiltering.lean
 @[expose] public section
 
 /-!
-# The returned chain coordinates as a list
+## The returned chain coordinates as a list
 
 `returnedChainValueIndexList` lists the chain coordinates the returned signatures send at a chain,
 with every later digit on the same chain key (`chainSuffixValueIndices`); its members are exactly the `ReturnedChainValueIndex` coordinates
@@ -404,11 +428,10 @@ theorem AttackerActionTrace.sign_mem_toSigningLog
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/ChainTracedGame.lean
 @[expose] public section
 
 /-!
-# Outcomes and encodings of the action-traced game
+## Outcomes and encodings of the action-traced game
 
 `actionTraceOutcome` builds a game outcome from the key pair, the forgery, the verdict and an
 attacker's action trace, taking the trace's signing log (`AttackerActionTrace.toSigningLog`).
@@ -438,11 +461,10 @@ noncomputable def actionTracedForgeryEncoding
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/DirectQueryAccounting.lean
 @[expose] public section
 
 /-!
-# Hash costs of the adversary's and the verifier's queries
+## Hash costs of the adversary's and the verifier's queries
 
 `directHashActionCost` charges one per adversary hash query and nothing for a uniform or signing
 query: the number of hash inputs the query adds to the action trace
@@ -477,11 +499,10 @@ def verifierHashQueryCost : OracleWorld.Domain → Nat
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/KeygenUnaddressedCache.lean
 @[expose] public section
 
 /-!
-# Key generation caches only addressed inputs
+## Key generation caches only addressed inputs
 
 `KeygenAddressedHashInput parameter` holds the inputs at some hash address of the public parameter.
 Honest key generation queries no other input (`Concrete.honestKeygen_queryBound_zero_unaddressed`),
@@ -557,11 +578,10 @@ theorem Concrete.keygen_cache_none_at_encodingAddress
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/ReturnedChainValueCoverage.lean
 @[expose] public section
 
 /-!
-# The set of returned chain coordinates
+## The set of returned chain coordinates
 
 `ReturnedChainValueCovered` is the set of members of `returnedChainValueIndexList`, the same as
 `returnedChainValueIndices` (`returnedChainValueCovered_iff_mem_indices`). It is closed forward
@@ -629,11 +649,10 @@ theorem returnedChainValueCovered_iff_mem_indices
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/SignatureChainValue.lean
 @[expose] public section
 
 /-!
-# Writing and replaying a signature's chain values
+## Writing and replaying a signature's chain values
 
 `replaceSignatureChainValue` overwrites one chain value of a signature,
 as the causal simulation does when it reveals one. Over a cache extending key generation's, the
@@ -685,11 +704,10 @@ theorem Concrete.CacheReplay.signWithEncoding_chainValue_eq_keygenChainValueTabl
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/SourceDirectTrace.lean
 @[expose] public section
 
 /-!
-# The source game's oracles with an action trace
+## The source game's oracles with an action trace
 
 `unloggedMappedAdversaryImpl` answers the adversary's oracle queries with `romImpl` and its signing
 requests with the scheme's signer, keeping no signing log. `actionTracedStateImpl` adds an
@@ -794,11 +812,10 @@ theorem sourceDirectTracedVerifierImpl_run_eq {α : Type _}
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedChain/TreeCacheStable.lean
 @[expose] public section
 
 /-!
-# Key generation's cache answers the trees
+## Key generation's cache answers the trees
 
 `TreeCacheStable` says that over any larger cache every valid subtree runs without a fresh
 query and returns its value replayed from the cache. Key generation's cache is so
@@ -883,11 +900,10 @@ theorem keygen_support_treeCacheStable
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedGlobalCausalSetup.lean
 @[expose] public section
 
 /-!
-# The causal hash state and the signer's reveals
+## The causal hash state and the signer's reveals
 
 The causal simulation reads every chain value of key generation (`GlobalChainValueIndex`) as a
 hidden value of `RevealProbeOracleSimulation`. Its state, `GlobalCausalHashState`, holds the random
@@ -1478,11 +1494,10 @@ theorem ProgrammedGlobalChainKeygenFullCacheStableRelation.toStable
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/CappedGlobalCausalUniformTrace.lean
 @[expose] public section
 
 /-!
-# Uniform queries of the causal simulation leave no trace
+## Uniform queries of the causal simulation leave no trace
 
 Run eagerly from a table (`RevealProbeOracleSimulation.eagerTraceImpl`), a uniform query of the
 causal simulation (`globalCausalUniformImpl`) is a plain uniform sample: it keeps the causal state
@@ -1514,11 +1529,10 @@ theorem simulate_eagerTrace_globalCausalUniformImpl
 end XmssSecurity.CappedChain
 end
 
--- XmssSecurity/Proof/PrecomputedKeyConsistency.lean
 @[expose] public section
 
 /-!
-# A precomputed key agrees with its key generation cache
+## A precomputed key agrees with its key generation cache
 
 `PrecomputedKeyConsistent` says the precomputed signer's output for any leaf index, randomizer and
 encoding equals its replay `Concrete.CacheReplay.signWithEncoding` from any cache extending the key
@@ -1771,11 +1785,10 @@ theorem Concrete.precomputedKeygen_cache_has_chainValue_preimage
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/PrecomputedBoundedSign.lean
 @[expose] public section
 
 /-!
-# A signature of the precomputed signer is a cache replay
+## A signature of the precomputed signer is a cache replay
 
 A successful run of the capped retry signer comes from one successful attempt whose cache lies
 below the final one (`Concrete.precomputedSignBoundedAttempts_success_origin`). Hence, for a key
@@ -1931,11 +1944,10 @@ theorem Concrete.precomputedCappedSign_success_replay
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedSigningLogReplay.lean
 @[expose] public section
 
 /-!
-# The detailed game's final cache replays the returned signatures
+## The detailed game's final cache replays the returned signatures
 
 `cappedMappedAdversaryImpl` runs the adversary with the lazy random oracle and the capped signer,
 logging the signing queries. Its cache only grows (`cappedMappedAdversary_cache_le`), and every
@@ -2107,11 +2119,10 @@ theorem capped_detailed_execution_consistent
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedLeafOrientation.lean
 @[expose] public section
 
 /-!
-# A leaf bad event is a fresh collision with key generation's leaf
+## A leaf bad event is a fresh collision with key generation's leaf
 
 `keygenLeafTargetInput` sends a leaf input to the honest leaf input key generation cached at its
 leaf index. After a supported key generation, the leaf bad event of a game
@@ -2503,11 +2514,10 @@ theorem leaf_event_afterKeygen_orientation
 end XmssSecurity.CappedLeaf
 end
 
--- XmssSecurity/Proof/CappedSuffixOrientation.lean
 @[expose] public section
 
 /-!
-# A suffix-collision bad event is a fresh collision with key generation's chain step
+## A suffix-collision bad event is a fresh collision with key generation's chain step
 
 After a supported key generation, a suffix-collision bad event of a game at any slot
 (`OutcomeBadEventOccurs` at `.suffixCollision slot`) is an adaptive fresh digest collision between
@@ -2951,11 +2961,10 @@ theorem suffixCollision_event_afterKeygen_orientation
 end XmssSecurity.CappedSuffix
 end
 
--- XmssSecurity/Proof/PrecomputedBoundedSignCache.lean
 @[expose] public section
 
 /-!
-# The encoding inputs the precomputed signer caches
+## The encoding inputs the precomputed signer caches
 
 Which encoding inputs a run of `Concrete.precomputedCappedSign` adds to the cache. It adds
 none at another leaf index
@@ -3268,11 +3277,10 @@ theorem Concrete.precomputedCappedSign_success_encodingInput_cached
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedSigningCacheTrace.lean
 @[expose] public section
 
 /-!
-# The detailed game with the capped signer's cache trace
+## The detailed game with the capped signer's cache trace
 
 `cappedCacheTracedMappedAdversaryImpl` runs the adversary with the lazy random oracle and the capped
 signer, recording a `SigningCacheTrace`, and `cappedDetailedGameWithSigningTrace` is the detailed
@@ -3858,11 +3866,10 @@ theorem SigningCacheEntry.postSigningFreshForgedEncodingCollision_of_valid_fresh
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedEncodingGameTrace.lean
 @[expose] public section
 
 /-!
-# The detailed game with its encoding action trace
+## The detailed game with its encoding action trace
 
 `cappedDetailedGameWithEncodingTrace` runs the detailed game of the concrete scheme (its capped
 retry signer) with the signing cache trace and, on top, the encoding actions of

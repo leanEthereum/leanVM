@@ -5,7 +5,35 @@ import all PolyFun.PFunctor.Handler.Instrumentation
 public import FORS.Scheme.RandomOracle
 public import Mathlib.Data.Set.Finite.List
 
--- FORS/GraphView/CountedGame.lean
+/-!
+# Prepared encodings
+
+In parts:
+
+* Counted game
+* The crate's algorithms against FORS's, on a fixed answer function
+* Internalize
+* Eager oracle
+* Memo
+* Prepared sample
+* Internalize game
+* Cost program
+* Until seed
+* Seed free game
+* Win value
+* Seed elimination
+* The crate's algorithms make short queries only
+* Until hidden
+* Hidden oracle
+* Resample
+* Outside table
+* Short queries
+* Rich program
+* Run support
+* Prepared encodings
+-/
+
+/-! ## Counted game -/
 @[expose] public section
 
 section
@@ -126,11 +154,10 @@ end FORS.Security.GraphView
 end
 end
 
--- FORS/CrateStatic.lean
 @[expose] public section
 
 /-!
-# The crate's algorithms against FORS's, on a fixed answer function
+## The crate's algorithms against FORS's, on a fixed answer function
 
 On every answer function `f`, the crate's key generation and signer (`Crate.keygen`,
 `Crate.sign`, `RandomOracle.lean`) give the public key and the signatures of FORS's
@@ -550,7 +577,7 @@ theorem eval_sign (seed : MasterSeed) (message : Message) :
 end FORS.Crate
 end
 
--- FORS/Reduction/Internalize.lean
+/-! ## Internalize -/
 @[expose] public section
 
 /-! Long adversarial hash inputs are simulated privately by the adversary. No honest party or
@@ -996,7 +1023,7 @@ theorem OnlyAdv.internal {β : Type} (M : OracleComp AdvSpec β) (cache : QueryC
 end FORS.Security.Internalize
 end
 
--- FORS/Reduction/EagerOracle.lean
+/-! ## Eager oracle -/
 @[expose] public section
 
 /-! A computation whose hash queries are all short sees the lazy random oracle exactly as a
@@ -1131,7 +1158,7 @@ theorem evalDist_romImpl_eq_table {α : Type} (oa : OracleComp OracleWorld α) (
 end FORS.Security.Eager
 end
 
--- FORS/Reduction/Memo.lean
+/-! ## Memo -/
 @[expose] public section
 
 section
@@ -1415,7 +1442,7 @@ end FORS.Security.Memo
 end
 end
 
--- FORS/Reduction/PreparedSample.lean
+/-! ## Prepared sample -/
 @[expose] public section
 
 /-! One sample of the short-query experiment: independent seed material, canonical graph labels
@@ -1600,7 +1627,7 @@ theorem fixedHashWorld_countHashQueries (f : QueryImpl HashSpec Id) {α : Type}
 end FORS.Security.Assembly
 end
 
--- FORS/Reduction/InternalizeGame.lean
+/-! ## Internalize game -/
 @[expose] public section
 
 /-! Internalizing long adversarial hash inputs for the deterministic-randomizer game, and the
@@ -1977,7 +2004,7 @@ theorem OnlyW.gameImplDet (sk : FORS.Seeded.SecretKey) {β : Type} (M : OracleCo
 end FORS.Security.Det
 end
 
--- FORS/Reduction/CostProgram.lean
+/-! ## Cost program -/
 @[expose] public section
 
 /-! The graph-view cost program of the deterministic-randomizer game. The randomizer base
@@ -2084,7 +2111,7 @@ theorem eval_signAttempt (f : QueryImpl HashSpec Id) (sk : Seeded.SecretKey) (me
 end FORS.Security.Det
 end
 
--- FORS/Reduction/UntilSeed.lean
+/-! ## Until seed -/
 @[expose] public section
 
 /-! Probabilistic semantics of the graph-view game with an explicit cost trace, and the exact
@@ -2155,7 +2182,7 @@ theorem cap_query_bind' {α : Type} (input : CostSpec.Domain)
 end FORS.Security.Stop
 end
 
--- FORS/Reduction/SeedFreeGame.lean
+/-! ## Seed free game -/
 @[expose] public section
 
 /-! The seed-free, budget-capped graph-view game: the canonical graph cache and answer function of
@@ -2251,7 +2278,7 @@ theorem probEvent_bind_mono {α β : Type} (p : ProbComp α) (k₁ k₂ : α →
 end FORS.Security.Reduce
 end
 
--- FORS/Reduction/WinValue.lean
+/-! ## Win value -/
 @[expose] public section
 
 /-! The budgeted win value of a graph-view cost program on a fixed answer function, and the
@@ -2323,7 +2350,7 @@ open Memo in
 end FORS.Security.DetValue
 end
 
--- FORS/Reduction/SeedElimination.lean
+/-! ## Seed elimination -/
 @[expose] public section
 
 /-! **Seed elimination for the deterministic-randomizer game.** The SUF-CMA advantage against
@@ -2616,11 +2643,10 @@ attribute [local irreducible] experiment sampleMasterSeed
 end FORS.Security.Det
 end
 
--- FORS/CrateShort.lean
 @[expose] public section
 
 /-!
-# The crate's algorithms make short queries only
+## The crate's algorithms make short queries only
 
 Every hash input of the crate's key generation and signer (`RandomOracle.lean`) has at most
 `Short.bound = 2084` bytes, as FORS's own (`Short.Seeded.Only.keygen`, `Det.Only.seededSign`).
@@ -2733,7 +2759,7 @@ theorem Only.sign (seed : MasterSeed) (message : Message) :
 end FORS.Crate
 end
 
--- FORS/LazyRun/UntilHidden.lean
+/-! ## Until hidden -/
 @[expose] public section
 
 /-! The fixed-function cost run of a hidden-row oracle agrees with the existing stopped
@@ -2808,7 +2834,7 @@ theorem erase_trace_query_bind {α : Type} (input : CostSpec.Domain)
 end FORS.Security.HiddenBridge
 end
 
--- FORS/LazyRun/HiddenOracle.lean
+/-! ## Hidden oracle -/
 @[expose] public section
 
 /-! The seed-free graph oracle is the candidate hidden-row oracle: canonical WOTS chain rows and
@@ -3276,7 +3302,7 @@ end Split
 end FORS.Security.HiddenBridge
 end
 
--- FORS/LazyRun/Resample.lean
+/-! ## Resample -/
 @[expose] public section
 
 /-! Resampling the hidden coordinates: the seed-free experiment is an average, over every
@@ -3382,7 +3408,7 @@ noncomputable def sampleModel (parameterOutput : HashOutput) (highs : Coordinate
 end FORS.Security.HiddenBridge
 end
 
--- FORS/LazyRun/OutsideTable.lean
+/-! ## Outside table -/
 @[expose] public section
 
 /-! Inside the stopped hidden-row execution, a uniformly sampled outside table over the short
@@ -3591,7 +3617,7 @@ end Lazy
 end FORS.Security.HiddenBridge
 end
 
--- FORS/LazyRun/ShortQueries.lean
+/-! ## Short queries -/
 @[expose] public section
 
 section
@@ -3886,7 +3912,7 @@ end FORS.Security.HiddenBridge
 end
 end
 
--- FORS/LazyRun/RichProgram.lean
+/-! ## Rich program -/
 @[expose] public section
 
 /-! A richer graph-view program returning the forgery, the signing log, the verifier's
@@ -4058,7 +4084,7 @@ noncomputable def sampleData (parameterOutput : HashOutput) (fixed : HiddenGraph
 end FORS.Security.HiddenBridge
 end
 
--- FORS/LazyRun/RunSupport.lean
+/-! ## Run support -/
 @[expose] public section
 
 /-! Every non-stopped lazy run is a run of one fixed answer function read off its final
@@ -4490,7 +4516,7 @@ end Support
 end FORS.Security.HiddenBridge
 end
 
--- FORS/LazyRun/PreparedEncodings.lean
+/-! ## Prepared encodings -/
 @[expose] public section
 
 /-! Every canonical WOTS encoding-search input of the candidate key is answered from an

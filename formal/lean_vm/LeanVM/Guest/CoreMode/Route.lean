@@ -521,12 +521,7 @@ callees. -/
 theorem ctxOf_callee {j t : ℕ} {g : FnId} (h : Check.getF (Bridge.ctxOf j).ents t = some g) :
     (g, t) ∈ Bridge.entsOf j ∧ ∃ c, c < nFns ∧ (fnOf c).entryPc = t ∧ (coreOf c).id = g := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData] at h
-  have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
-    intro p hp
-    simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply] at hp
-    obtain ⟨c, hc, rfl⟩ := hp
-    exact Bridge.entry_key (Bridge.calleesOf_mem hc).2
-  have hm := Bridge.trieOf_mem hb h
+  have hm := Bridge.getF_trieOf h
   obtain ⟨⟨g', t'⟩, hm', he⟩ := List.mem_map.mp hm
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl⟩ := he

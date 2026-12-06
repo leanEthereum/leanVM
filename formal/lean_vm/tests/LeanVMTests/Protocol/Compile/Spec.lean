@@ -37,7 +37,6 @@ siblings at one level, is accepted, and rejected with a read sibling or the repe
 namespace LeanVMTests.Protocol.Compile.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-
   LeanVM.Protocol.KeccakHash
 
 /-- The word `n`. -/
@@ -325,7 +324,6 @@ rows.
 namespace LeanVMTests.Protocol.Compile.RomSound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-
   LeanVM.Protocol.Rom LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal

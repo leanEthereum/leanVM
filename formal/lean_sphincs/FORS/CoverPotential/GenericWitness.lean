@@ -5,7 +5,22 @@ public import FORS.LazyRun.FixedRun
 public import FORS.ScanSigner.Scan
 public import FORS.Scheme.RandomOracle
 
--- FORS/Classification/Win.lean
+/-!
+# Generic witness
+
+In parts:
+
+* Win
+* Targeting
+* Basic
+* Game
+* Groups
+* One coin
+* Fair coin
+* Generic witness
+-/
+
+/-! ## Win -/
 @[expose] public section
 
 /-! Deterministic core: a winning non-stopped run of the rich program yields a cached hit of
@@ -1022,7 +1037,7 @@ theorem sampleFn_final (parameterOutput : HashOutput) (fixed : HiddenGraph.Table
 end FORS.Security.HiddenBridge
 end
 
--- FORS/Classification/Targeting.lean
+/-! ## Targeting -/
 @[expose] public section
 
 /-! Hit inclusion: the sample's fixed targets, read as a `Targeting` of the saturation potential.
@@ -1545,7 +1560,7 @@ theorem tableExtending_of_extends (known known' : HiddenReveal.Knowledge Coordin
 end FORS.Security.HiddenBridge
 end
 
--- FORS/CoverPotential/Basic.lean
+/-! ## Basic -/
 @[expose] public section
 
 /-! Ingredients of the FORS potential of the lazy run. Every cached landed message-randomizer pair
@@ -2224,7 +2239,7 @@ theorem not_unsigned_signed {m : Message} {L : QueryLog SigningSpec} {sig : Sign
 end FORS.Security.ForsPotential
 end
 
--- FORS/CoverPotential/Game.lean
+/-! ## Game -/
 @[expose] public section
 
 /-! The rest of the game of an arbitrary adaptive adversary as a cost program (`advProg`): every
@@ -2312,7 +2327,7 @@ end Program
 end FORS.Security.ForsPotential
 end
 
--- FORS/CoverPotential/Groups.lean
+/-! ## Groups -/
 @[expose] public section
 
 /-! The groups of the unsigned messages in the virtual future of the scan signer. Every message with
@@ -2582,9 +2597,9 @@ theorem grpAll_probe {w : ℝ≥0∞} (hw : w ≤ 1) {f : Multiset View → ℝ�
   -- the left-hand side through the group of the message
   set Fh : View → ℝ≥0∞ := fun v => grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
     (Function.update (stOf parameter data p.1 s) p.2 .hit)
-    (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {v})) X d with _
+    (Function.update (extOf parameter data s excl p.1) p.2 (if excl p then 0 else {v})) X d
   set Cm : ℝ≥0∞ := grp (nextRand (data.steps p.1)) landing digestAttemptLimit Finset.univ
-    (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d with _
+    (Function.update (stOf parameter data p.1 s) p.2 .miss) (extOf parameter data s excl p.1) X d
   have hleft : ∀ u, grpAll parameter data (withPair parameter data s p u) excl Ms
       (virtualOnce Finset.univ w f n I) d =
       if Landed parameter (blockIndex (u firstCall)) then Fh (viewOf u) else Cm := by
@@ -2910,7 +2925,7 @@ end SignScan
 end FORS.Security.ForsPotential
 end
 
--- FORS/CoverPotential/OneCoin.lean
+/-! ## One coin -/
 @[expose] public section
 
 /-! The FORS potential of the scan signer `R = R0 + i δ`, for adversaries that never request a
@@ -3174,7 +3189,7 @@ theorem termO_stop {f : Multiset View → ℝ≥0∞} (hf : MonoFin f) {s : Stat
   refine creations_mono (fun I => ?_) k []
   unfold termBase
   by_cases hmem : p.1 ∈ live L Ms'
-  · set rest := (live L Ms').erase p.1 with _
+  · set rest := (live L Ms').erase p.1
     have hperm : (live L Ms').Perm (p.1 :: rest) := List.perm_cons_erase hmem
     have hnot : p.1 ∉ rest := fun h => (List.Nodup.mem_erase_iff hnd).1 h |>.1 rfl
     have hst : stOf parameter data p.1 s p.2 = .fresh := by
@@ -4225,7 +4240,7 @@ end SignPointMainO
 end FORS.Security.ForsPotential
 end
 
--- FORS/CoverPotential/FairCoin.lean
+/-! ## Fair coin -/
 @[expose] public section
 
 /-! The fair share `wbarOf q` of the grinding signer at budget `q`, its fair-share hypotheses, real
@@ -4438,7 +4453,7 @@ theorem final_real (q qa qb Kc Nn Ar Le Y : ℝ) (hqa : qa ≤ q) (hqb : q ≤ q
 end FORS.Security.H0
 end
 
--- FORS/CoverPotential/GenericWitness.lean
+/-! ## Generic witness -/
 @[expose] public section
 
 /-! The one-coin FORS potential of the scan signer with a generic monotone witness. A witness `W`

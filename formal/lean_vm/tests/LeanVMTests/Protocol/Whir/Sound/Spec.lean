@@ -37,7 +37,6 @@ The parts, in order:
 namespace LeanVMTests.Protocol.Whir.Sound
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-
   LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound ReedSolomon.HiddenDerivative
 
 /-! ### A concrete level code -/
@@ -136,7 +135,6 @@ namespace LeanVMTests.Protocol.Whir.Complete.Opening
 
 open LeanVM.Prover (Script)
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
-
   LeanVM.Protocol.Compile LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete
 
 /-! ### Statement locks -/

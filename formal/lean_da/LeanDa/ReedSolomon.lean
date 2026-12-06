@@ -112,8 +112,6 @@ sums to zero. -/
 theorem sum_eval_eq_zero {F : Type*} [Field F] [DecidableEq F] (S : Finset F)
     (hsub : ∀ x ∈ S, ∀ y ∈ S, x - y ∈ S) {P : F[X]} (hP : P.natDegree + 1 < S.card) :
     ∑ x ∈ S, P.eval x = 0 := by
-  have hne : S.Nonempty := Finset.card_pos.mp (by omega)
-  obtain ⟨_, _⟩ := hne
   set c := ∏ d ∈ S.erase 0, d
   have hc : ∀ x ∈ S, ∏ y ∈ S.erase x, (x - y) = c := by
     intro x hx

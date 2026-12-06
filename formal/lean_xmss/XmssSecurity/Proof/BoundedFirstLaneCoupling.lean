@@ -6,7 +6,32 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import VCVio.ProgramLogic.Relational.Quantitative
 public import VCVio.ProgramLogic.Relational.FromUnary
 
--- XmssSecurity/Proof/ConcreteForgery.lean
+/-!
+# Bounded first lane coupling
+
+In parts:
+
+* Concrete forgery
+* Verification read from a cache
+* Cache replay eval
+* Chain trajectories
+* Concrete correctness
+* Query bounds for one chain walk and one leaf
+* Encoding digests read back from a later cache
+* A winning outcome has a cache-level bad event
+* The detailed game's final cache replays its key and its verdict
+* Bad events without their coordinate
+* The signing oracle's trace with caches
+* The unlogged source game after key generation
+* The encoding actions of a game run
+* The first-lane oracle, simulated eagerly
+* Invariants of the eager first-lane trace
+* The first lane's eager experiment hits with probability at most `fuel / 2^digestBits`
+* Capping the first lane's hazards
+* Coupling a budgeted simulation with the first lane, up to a hit
+-/
+
+/-! ## Concrete forgery -/
 @[expose] public section
 
 open OracleSpec
@@ -151,11 +176,10 @@ theorem freshLeafIndex_forgery_has_badEvent
 end XmssSecurity.Concrete
 end
 
--- XmssSecurity/Proof/CacheVerify.lean
 @[expose] public section
 
 /-!
-# Verification read from a cache
+## Verification read from a cache
 
 `verifyFromCache` runs the verifier with every hash answer read from a query cache (`CacheView`):
 `rootFromCache` recomputes the root a signature reaches, which it compares with the public key.
@@ -257,7 +281,7 @@ theorem sameLeafIndex_badEvent_of_verifyFromCache
 end XmssSecurity.Concrete
 end
 
--- XmssSecurity/Proof/CacheReplayEval.lean
+/-! ## Cache replay eval -/
 @[expose] public section
 
 open OracleComp OracleSpec
@@ -675,11 +699,10 @@ theorem verifyFromCache_eq_of_mem_support
 end XmssSecurity.Concrete.CacheReplay
 end
 
--- XmssSecurity/Proof/ChainTrajectory.lean
 @[expose] public section
 
 /-!
-# Chain trajectories
+## Chain trajectories
 
 `Concrete.chainTrajectory` walks a chain from a position and returns every value it passes. Replayed
 from a cache, its entries are the chain's walk (`Concrete.chainTrajectory_getElem`), and it makes
@@ -814,7 +837,7 @@ theorem Concrete.chainTrajectory_queryBound_zero_of_avoids
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/ConcreteCorrectness.lean
+/-! ## Concrete correctness -/
 @[expose] public section
 
 open OracleSpec
@@ -1071,11 +1094,10 @@ theorem verifyFromCache_signWithEncoding (cache : QueryCache HashSpec)
 end XmssSecurity.Concrete.CacheReplay
 end
 
--- XmssSecurity/Proof/ConcreteQueryBound.lean
 @[expose] public section
 
 /-!
-# Query bounds for one chain walk and one leaf
+## Query bounds for one chain walk and one leaf
 
 Per hash address, how often the tree's pieces query it: a chain walk queries an address at
 most once and none off its chain (`Concrete.chainWalk_queryBound_atAddress`,
@@ -1377,11 +1399,10 @@ theorem Concrete.encodingHash_queryBound_zero_at_other_input
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/EncodingHashCacheReplay.lean
 @[expose] public section
 
 /-!
-# Encoding digests read back from a later cache
+## Encoding digests read back from a later cache
 
 After a lazy random-oracle run of `Concrete.encodingHash` returns a digest, every cache extending
 the run's final cache reads the same digest at that input
@@ -1426,11 +1447,10 @@ theorem Concrete.CacheReplay.encodingHash_eq_of_run_support_of_cache_le
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/OutcomeClassification.lean
 @[expose] public section
 
 /-!
-# A winning outcome has a cache-level bad event
+## A winning outcome has a cache-level bad event
 
 `ConcreteOutcomeConsistent cache outcome` says that the outcome's public key, verdict and returned
 signatures are what `cache` replays. Read in such a cache, a winning outcome has a bad event
@@ -1571,11 +1591,10 @@ theorem winning_outcome_has_badEvent (cache : QueryCache HashSpec)
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedConcreteExecution.lean
 @[expose] public section
 
 /-!
-# The detailed game's final cache replays its key and its verdict
+## The detailed game's final cache replays its key and its verdict
 
 In every execution of `detailedGameWithCache` the final cache replays the public key
 (`capped_detailed_execution_key_consistent`) and the verdict
@@ -1723,11 +1742,10 @@ theorem capped_detailed_execution_consistent_of_signing
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/GlobalBadEvent.lean
 @[expose] public section
 
 /-!
-# Bad events without their coordinate
+## Bad events without their coordinate
 
 `GlobalBadEvent` forgets the chain, slot or level of a `BadEvent`. A consistent winning outcome has
 a global bad event
@@ -1783,11 +1801,10 @@ theorem winning_outcome_has_globalBadEvent
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/SigningCacheTrace.lean
 @[expose] public section
 
 /-!
-# The signing oracle's trace with caches
+## The signing oracle's trace with caches
 
 A `SigningCacheTrace` records, for each signing request, the answer and the hash caches before and
 after it; `signingCacheTraceUpdate` extends it on each query and projects to the signing log
@@ -1985,11 +2002,10 @@ theorem signingCacheTraceUpdate_cachesLe
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/CappedUnloggedSource.lean
 @[expose] public section
 
 /-!
-# The unlogged source game after key generation
+## The unlogged source game after key generation
 
 `cappedSourceUnloggedMappedAdversaryImpl` forwards the adversary's oracle queries and answers its
 signing requests with the scheme's signer, without a log; with the signing log appended it is
@@ -2074,11 +2090,10 @@ theorem cappedDetailedGameAfterKeygen_unloggedProjection
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/EncodingActionTrace.lean
 @[expose] public section
 
 /-!
-# The encoding actions of a game run
+## The encoding actions of a game run
 
 An `EncodingActionTrace` is the list of actions the encoding monitor observes in a run: a fresh hash
 query at an encoding input of some leaf index (`.query`), and a signing request whose encoding input
@@ -2307,11 +2322,10 @@ def appendVerificationEncodingObservation
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/FirstLaneEagerSimulation.lean
 @[expose] public section
 
 /-!
-# The first-lane oracle, simulated eagerly
+## The first-lane oracle, simulated eagerly
 
 `eagerTraceImpl` answers the first-lane oracle `World` with fresh uniform hash outputs for encoding
 queries and signing attempts and with a presampled table for reveals, and logs each encoding and
@@ -2518,11 +2532,10 @@ def ExperimentHit {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
--- XmssSecurity/Proof/EagerTraceInvariant.lean
 @[expose] public section
 
 /-!
-# Invariants of the eager first-lane trace
+## Invariants of the eager first-lane trace
 
 `simulateQ_eagerTrace_support_invariant` lifts an invariant relating a start state, an action trace
 and an end state from single queries to whole computations simulated through `eagerTraceImpl`, given
@@ -2644,11 +2657,10 @@ theorem simulateQ_eagerTrace_support_invariant {ι : Type _} {Index : Type _} {�
 end XmssSecurity
 end
 
--- XmssSecurity/Proof/FirstLaneEagerBound.lean
 @[expose] public section
 
 /-!
-# The first lane's eager experiment hits with probability at most `fuel / 2^digestBits`
+## The first lane's eager experiment hits with probability at most `fuel / 2^digestBits`
 
 For a computation with at most `fuel` hazard queries, the probability that the eager experiment's
 trace makes the combined monitor hit equals that of `structuralExperiment`, which runs both monitors
@@ -3555,11 +3567,10 @@ theorem structuralExperiment_empty_true_probability_le {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
--- XmssSecurity/Proof/FirstLaneHazardEnforcement.lean
 @[expose] public section
 
 /-!
-# Capping the first lane's hazards
+## Capping the first lane's hazards
 
 `enforceHazardBound fuel` runs a first-lane computation with its hazards capped at `fuel`: past the
 budget an encoding query is answered by a locally sampled uniform output instead of an oracle query,
@@ -3988,11 +3999,10 @@ theorem eagerExperiment_enforceHazardBound_eq_map {α : Type _}
 end XmssSecurity.FirstLaneOracleSimulation
 end
 
--- XmssSecurity/Proof/BoundedFirstLaneCoupling.lean
 @[expose] public section
 
 /-!
-# Coupling a budgeted simulation with the first lane, up to a hit
+## Coupling a budgeted simulation with the first lane, up to a hit
 
 `relTriple_simulateQ_bind_bounded_firstLane` couples a simulation over `StateT` with one into the
 first-lane oracle, simulated eagerly from a fixed table, under a per-query hazard cost and a budget

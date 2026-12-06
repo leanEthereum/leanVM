@@ -13,6 +13,7 @@ public import Common.StaticSwap
 public import Common.AdvBudget
 public import Common.CostCombinators
 public import Common.SequenceFin
+public import Common.FreshTable
 public import Common.XmssCost
 public import Common.SphincsCost
 public import Common.ByteArray
@@ -23,6 +24,7 @@ public import Common.Message
 public import Common.UniformBytes
 public import Common.KnownAnswers
 public import Common.Transport
+public import Common.Codeword
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
@@ -32,7 +34,8 @@ challenges derived by a duplex over the random function `F` are a random oracle 
 capacity collisions (`Common.SeedDuplex.duplex_le`). Also the laws of the statement's byte codecs
 (`Common.Codec`), the decoders the known-answer tools read keys and signatures with
 (`Common.KnownAnswers`), a SUF-CMA game carried through maps of the keys, the signing answers and
-the forgeries (`Common.Transport`) and the lazy random oracle's fresh tables (`Common.SequenceFin`).
+the forgeries (`Common.Transport`), the number of target-sum codewords as a digit of one numeral
+(`Common.Codeword`) and the lazy random oracle's fresh tables (`Common.FreshTable`).
 The build fails if the axiom footprint of the main theorems ever grows beyond Lean's three standard
 axioms. -/
 

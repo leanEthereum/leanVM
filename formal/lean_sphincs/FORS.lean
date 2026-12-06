@@ -30,7 +30,16 @@ public import FORS.LargeBudget.RouteStartH
 public import FORS.Certificates.Build
 public import FORS.Certificates.VerifyCost
 
--- FORS/Lifetimes.lean
+/-!
+# FORS
+
+In parts:
+
+* Lifetimes
+* leanSPHINCS: the security theorem
+-/
+
+/-! ## Lifetimes -/
 @[expose] public section
 
 /-! **Proof of the proved lifetime**: `ForsPotential.det_bitsF` applied to the configuration's
@@ -70,11 +79,10 @@ end Adversary
 end FORS.Lifetimes
 end
 
--- FORS/Main.lean
 @[expose] public section
 
 /-!
-# leanSPHINCS: the security theorem
+## leanSPHINCS: the security theorem
 
 `h26_layered` is the theorem of this library. Its proof lives in `FORS.lean`, from the
 certificates of `Certificates/H26.lean`; here it is a single reference, so a statement below that is

@@ -62,7 +62,7 @@ def guestFunctions? : Except String (List CompiledFunction) := do
   unless blocks.isEmpty do throw "the statement has blocks past the functions"
   return fns.toList
 
-/-- `guestFunctions?`, its error a panic. -/
+/-- `guestFunctions?`, for an executable that checked it first (`guest-cert` exits non-zero on its error). -/
 def guestFunctions : List CompiledFunction :=
   match guestFunctions? with
   | .ok fns => fns

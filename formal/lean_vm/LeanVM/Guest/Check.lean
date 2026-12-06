@@ -89,6 +89,14 @@ noncomputable def setF (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
             (fun v' l' r' _ _ ↦ .node v (.node v' l' r') r) (s l (Nat.div m 2)))
           (Nat.beq (Nat.mod m 2) 0)) n) t) d
 
+/-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
+one of its key. -/
+noncomputable def trieGo (l : List (ℕ × α)) : Trie α → Trie α :=
+  List.rec (motive := fun _ ↦ Trie α → Trie α) (fun t ↦ t) (fun p _ k t ↦ (setF p.2 Exec.indexDepth t p.1).seq k) l
+
+theorem trieGo_cons (p : ℕ × α) (l : List (ℕ × α)) (t : Trie α) :
+    trieGo (p :: l) t = trieGo l (setF p.2 Exec.indexDepth t p.1) := Trie.seq_eq _ _
+
 /-- The child a key `m + 1` goes to: the left one at `m` even, the right one otherwise, at
 `m / 2`. -/
 theorem key_succ (m : ℕ) : (Nat.beq (Nat.mod m 2) 0 = true ∧ (m + 1) % 2 = 1 ∧ (m + 1) / 2 = m / 2) ∨

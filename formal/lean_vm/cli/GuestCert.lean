@@ -3478,6 +3478,9 @@ def main (args : List String) : IO UInt32 := do
   unless args.isEmpty || check || kOnly || args.head? == some "--windows" do
     IO.eprintln "usage: guest-cert [--files-done FILE] [--check | --k] | --windows [j]"
     return 2
+  if let .error e := LeanVM.Cli.guestFunctions? then
+    IO.eprintln s!"guest-cert: {e}"
+    return 1
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2

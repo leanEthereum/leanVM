@@ -55,7 +55,36 @@ public import VCVio.ProgramLogic.Relational.Quantitative
 public import Mathlib.GroupTheory.Perm.Basic
 public import Mathlib.Basic.ENNReal.BigOperators
 
--- FORS/Base/Domination.lean
+/-!
+# Random oracle
+
+In parts:
+
+* Domination
+* Probability helpers
+* Prelude
+* Virtual
+* Virtual once
+* Virtual mono
+* The value of the scan loop `R = R0 + i δ`: SPHINCS+'s rates
+* The group of one message in the virtual future
+* leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256 with WOTS+C
+* The crate's key generation and signer, in FORS's primitives
+* The security statement
+* Moments
+* First moment
+* Second moment
+* Moment bounds
+* Moment table
+* No repeat
+* Lemmas
+* Bytes
+* How many digests the target-sum code accepts
+* Layout
+* Random oracle
+-/
+
+/-! ## Domination -/
 @[expose] public section
 
 /-! Potentials of independent virtual disclosures. A potential is a function of the multiset of
@@ -130,11 +159,10 @@ end Slot
 end FORS.Base.Domination
 end
 
--- FORS/Base/Probability.lean
 @[expose] public section
 
 /-!
-# Probability helpers
+## Probability helpers
 
 The output measure of a `PMF`, its monad equations, and uniform-table laws stated as equalities in
 distribution.
@@ -233,7 +261,7 @@ theorem uniformSample_bind_update_evalDistEq {D R : Type} [Finite D] [DecidableE
   exact EvalDistEq.of_evalDist_eq h
 end
 
--- FORS/Base/Prelude.lean
+/-! ## Prelude -/
 @[expose] public section
 
 /-!
@@ -353,7 +381,7 @@ theorem evalDist_table_extract {Result : Type} (cell : Cell)
 end FORS.FiniteGraphSampling
 end
 
--- FORS/Base/Virtual.lean
+/-! ## Virtual -/
 @[expose] public section
 
 section
@@ -760,7 +788,7 @@ end FORS.Base.H0
 end
 end
 
--- FORS/Base/VirtualOnce.lean
+/-! ## Virtual once -/
 @[expose] public section
 
 /-! A virtual future for signers that never sign a message twice. A slot is one future signature:
@@ -898,7 +926,7 @@ end Once
 end FORS.Base.Domination
 end
 
--- FORS/Base/VirtualMono.lean
+/-! ## Virtual mono -/
 @[expose] public section
 
 /-! The one-coin virtual future for monotone base functions. The FORS witness (a cover
@@ -991,11 +1019,10 @@ variable {Φ : Multiset V → ℝ≥0∞}
 end FORS.Security.Domination
 end
 
--- FORS/ScanSigner/LoopWalk.lean
 @[expose] public section
 
 /-!
-# The value of the scan loop `R = R0 + i δ`: SPHINCS+'s rates
+## The value of the scan loop `R = R0 + i δ`: SPHINCS+'s rates
 
 The walk of `Common.LoopWalk`, for leanSPHINCS's scan signer. Main results, for a successor `σ` that
 does not return to a position within the attempt limit:
@@ -1437,11 +1464,10 @@ end Group
 end FORS.LoopWalk
 end
 
--- FORS/ScanSigner/Group.lean
 @[expose] public section
 
 /-!
-# The group of one message in the virtual future
+## The group of one message in the virtual future
 
 For the scan loop `R = R0 + i δ` the cached digests of one unsigned message act on the potential as
 one operator `grp`: the mean, over the start `R0`, of the walk payoffs, where a cached hit `x`
@@ -1813,11 +1839,10 @@ theorem probe_step [Nonempty α] (hp : p ≤ 1) (hU : U.Nonempty) (st : α → S
 end FORS.LoopWalk
 end
 
--- FORS/Scheme.lean
 @[expose] public section
 
 /-!
-# leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256 with WOTS+C
+## leanSPHINCS: SLH-DSA (FIPS 205) on Keccak-256 with WOTS+C
 
 The scheme has a height `h = totalHeight` and a hypertree of `numLayers = d` layers whose layers below
 the top have one height (`lowerHeight`, at least 6); key generation builds the whole top layer
@@ -2831,11 +2856,10 @@ end Seeded
 end FORS
 end
 
--- FORS/Crate.lean
 @[expose] public section
 
 /-!
-# The crate's key generation and signer, in FORS's primitives
+## The crate's key generation and signer, in FORS's primitives
 
 `key_gen` and `sign` of `crates/lean_sphincs/src/scheme.rs` (leanVM
 `40f877dc`), function for function as `Statement/LeanSphincs.lean` transcribes them
@@ -3008,11 +3032,10 @@ def sign (seed : MasterSeed) (message : Message) : m (Option Signature) := do
 end FORS.Crate
 end
 
--- FORS/Statement.lean
 @[expose] public section
 
 /-!
-# The security statement
+## The security statement
 
 The SUF-CMA game of the security target: forgeries, signing transcripts and their tests,
 adversaries, and the counted experiment. The secret key is a uniform 32-byte `SK.seed`
@@ -3106,7 +3129,7 @@ end Security
 end FORS
 end
 
--- FORS/CoverBound/Moments.lean
+/-! ## Moments -/
 @[expose] public section
 
 /-! **One FORS tree.** A target leaf of a tree is covered by a multiset `X` of disclosed leaves of
@@ -3271,7 +3294,7 @@ theorem avgR_missR_mul (t t' : FLeaf) :
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/FirstMoment.lean
+/-! ## First moment -/
 @[expose] public section
 
 /-! **The first per-tree moment.** The cover fraction of one tree, averaged over `n` independent
@@ -3306,7 +3329,7 @@ theorem Ψ1R_eq (n : ℕ) : Ψ1R n = 1 - (1 - 1 / leavesR) ^ n := by
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/SecondMoment.lean
+/-! ## Second moment -/
 @[expose] public section
 
 /-! **The second per-tree moment.** The square of the cover fraction is the average over pairs of
@@ -3381,7 +3404,7 @@ theorem Ψ2R_eq (n : ℕ) : Ψ2R n = 1 - 2 * (1 - 1 / leavesR) ^ n +
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/MomentBounds.lean
+/-! ## Moment bounds -/
 @[expose] public section
 
 /-! **Rational upper bounds of the per-tree moments.** The closed forms of `Ψ1(n)` and `Ψ2(n)`
@@ -3582,7 +3605,7 @@ theorem Ψ2R_le (n : ℕ) : Ψ2R n ≤ ((P2Q forsHeight n : ℚ) : ℝ) := by
 end FORS.Security.H0
 end
 
--- FORS/CoverBound/MomentTable.lean
+/-! ## Moment table -/
 @[expose] public section
 
 /-! **The per-tree moment tables.** Upper bounds of `Ψ1(n)` and `Ψ2(n)` for `n ≤ 150`, as the lists
@@ -3637,7 +3660,7 @@ theorem Ψ2R_le_tab (n : ℕ) (hn : n ≤ 150) : Ψ2R n ≤ (((P2tab forsHeight)
 end FORS.Security.H0
 end
 
--- FORS/Reduction/NoRepeat.lean
+/-! ## No repeat -/
 @[expose] public section
 
 /-! Programs and adversaries that never request a signature on the same message twice (the
@@ -3670,7 +3693,7 @@ def _root_.FORS.Security.Adversary.NoRepeat (adversary : Adversary) : Prop :=
 end FORS.Security.ForsPotential
 end
 
--- FORS/Scheme/Lemmas.lean
+/-! ## Lemmas -/
 @[expose] public section
 
 /-! Facts about the specification (`Scheme.lean`): the definitions that only the proofs use, the
@@ -3862,7 +3885,7 @@ theorem layerByte_ofNat_injective {lay lay' : Layer}
 end FORS
 end
 
--- FORS/Scheme/Bytes.lean
+/-! ## Bytes -/
 @[expose] public section
 
 /-! Byte encoding and domain separation. -/
@@ -3968,11 +3991,10 @@ theorem fieldBytes_injective {t1 t2 : TweakFields} (h : fieldBytes t1 = fieldByt
 end FORS
 end
 
--- FORS/Scheme/Code.lean
 @[expose] public section
 
 /-!
-# How many digests the target-sum code accepts
+## How many digests the target-sum code accepts
 
 The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no
 padding bits, so the search's failure probability is governed by how many of the `2^128` digests
@@ -4081,7 +4103,7 @@ theorem verification_chain_steps (word : Encoding) (hword : Valid word) :
 end FORS.Completeness
 end
 
--- FORS/Scheme/Layout.lean
+/-! ## Layout -/
 @[expose] public section
 
 /-! The signature's byte layout: the randomizer, then per FORS tree the secret and the `a` auth
@@ -4169,7 +4191,7 @@ theorem signature_size (signature : Signature) :
 end FORS
 end
 
--- FORS/Scheme/RandomOracle.lean
+/-! ## Random oracle -/
 @[expose] public section
 
 /-! The uncounted shared random-oracle interpreter, and the replay of a lazy random-oracle run by

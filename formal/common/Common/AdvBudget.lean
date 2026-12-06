@@ -5,11 +5,19 @@ public import Common.PiOnly
 public import Common.Linear
 public import Common.StaticSwap
 
--- Common/WithHashBridge.lean
+/-!
+# Adv budget
+
+In parts:
+
+* The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+* SUF-CMA security at the adversary's own count
+-/
+
 @[expose] public section
 
 /-!
-# The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+## The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
 
 The statement's signature schemes hash with Keccak-256 over the permutation they are given
 (`HashSig.OverPermutation.keccakHash`); the proofs' forms query a hash (`Common.WithHash`). With the
@@ -307,11 +315,10 @@ end RandomPermutationModel
 end LeanXmss
 end
 
--- Common/AdvBudget.lean
 @[expose] public section
 
 /-!
-# SUF-CMA security at the adversary's own count
+## SUF-CMA security at the adversary's own count
 
 The statement's `StronglyUnforgeable` charges an adversary for its own calls of `π` and `π⁻¹`
 only: key generation, the signer's answers and the forgery's verification are the game's. This

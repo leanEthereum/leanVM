@@ -23,26 +23,6 @@ public section
 
 /-! ## Tables from lists -/
 
-theorem getF_trieGo {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) {k : ℕ} {v : α},
-    getF (trieGo l t) k = some v → (k, v) ∈ l ∨ getF t k = some v
-  | [], _, _, _, h => Or.inr h
-  | p :: l, t, k, v, h => by
-    rw [trieGo_cons] at h
-    rcases getF_trieGo l _ h with h1 | h1
-    · exact Or.inl (List.mem_cons_of_mem _ h1)
-    · rw [getF_eq, setF_eq] at h1
-      rcases Exec.Trie.get_set h1 with ⟨rfl, rfl⟩ | h2
-      · exact Or.inl List.mem_cons_self
-      · exact Or.inr (by rw [getF_eq]; exact h2)
-
-/-- **An entry of a table built from a list is one of the list's.** -/
-theorem getF_trieOf {α : Type} {l : List (ℕ × α)} {k : ℕ} {v : α} (h : getF (trieOf l) k = some v) :
-    (k, v) ∈ l := by
-  rcases getF_trieGo l .nil h with h | h
-  · exact h
-  · rw [getF_eq] at h
-    simp [Trie.get] at h
-
 /-! ## Packed cells -/
 
 theorem digit_eq (ch t : ℕ) : digit ch t = ch / 2 ^ (20 * t) % 2 ^ 20 := by

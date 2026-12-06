@@ -5,11 +5,19 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import Common.Defs
 public import Common.Game2
 
--- Common/Model.lean
+/-!
+# Sponge
+
+In parts:
+
+* The random-permutation model
+* The sponge construction and Keccak-256
+-/
+
 @[expose] public section
 
 /-!
-# The random-permutation model
+## The random-permutation model
 
 A *random permutation* of a finite state type `S` is a uniformly random bijection `π : S ≃ S`
 that every party may query in both directions: forward, `π x`, and inverse, `π⁻¹ y`
@@ -135,11 +143,10 @@ end LazyPerm
 end Common
 end
 
--- Common/Sponge.lean
 @[expose] public section
 
 /-!
-# The sponge construction and Keccak-256
+## The sponge construction and Keccak-256
 
 The sponge construction of Bertoni, Daemen, Peeters and Van Assche ("On the indifferentiability
 of the sponge construction", EUROCRYPT 2008) over a permutation `π` of a state split into an

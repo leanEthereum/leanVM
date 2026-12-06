@@ -658,16 +658,11 @@ theorem ptrOf_uses {a : Atom} {p : V} (h : CoreMode.ptrOf a = some p) : p ∈ Me
 theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true) :
     ∃ c, B2C.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData, Bridge.AlignCtx.entOk] at h
-  have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
-    intro p hp
-    simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply] at hp
-    obtain ⟨c, hc, rfl⟩ := hp
-    exact Bridge.entry_key (Bridge.calleesOf_mem hc).2
   split at h
   · rename_i g' hg
     have hgg : g' = g := Nat.eq_of_beq_eq_true h
     subst hgg
-    have hm := Bridge.trieOf_mem hb hg
+    have hm := Bridge.getF_trieOf hg
     simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
     obtain ⟨c, hc, rfl, rfl⟩ := hm
     obtain ⟨h1, h2⟩ := Bridge.calleesOf_mem hc

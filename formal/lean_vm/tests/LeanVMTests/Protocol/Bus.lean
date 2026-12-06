@@ -56,7 +56,6 @@ are named as definitions before a guard uses them.
 namespace LeanVMTests.Protocol.Bus
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus CompPoly CPoly
-
   CMlPolynomialEval OracleComp OracleSpec
 
 /-! ### The instance -/
@@ -367,7 +366,6 @@ The refutation of the check `R_c ≠ 0` is in the bus tests (`roots_unchecked_no
 namespace LeanVMTests.Protocol.BusSecurity
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Bus LeanVMTests.Protocol.Bus
-
   CompPoly CPoly CMlPolynomialEval
 open scoped NNReal
 

@@ -10,6 +10,7 @@ public import LeanVM.Guest.Bridge.Defs
 public import LeanVM.Guest.Bridge.ListTrie
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.TrieFacts
 
 /-!
 # The alignment's context and the pass's parts
@@ -27,7 +28,7 @@ namespace LeanVM.Guest.Bridge
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.Exec (PowTree Trie natSeq)
-open LeanVM.Guest.Check (getF setF)
+open LeanVM.Guest.Check (getF setF trieGo trieGo_cons)
 
 @[expose] public section
 
@@ -95,11 +96,6 @@ def init (body : List Stmt) : Zip := ⟨[], 0, body⟩
 end Zip
 
 /-! ## The context -/
-
-/-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
-one of its key. -/
-noncomputable def trieGo {α : Type} (l : List (ℕ × α)) : Trie α → Trie α :=
-  List.rec (motive := fun _ ↦ Trie α → Trie α) (fun t ↦ t) (fun p _ k t ↦ (setF p.2 Exec.indexDepth t p.1).seq k) l
 
 /-- A list's entries as a trie, a later entry winning over an earlier one of its key. -/
 noncomputable def trieOf {α : Type} (l : List (ℕ × α)) : Trie α := trieGo l .nil
@@ -369,8 +365,10 @@ public section
 
 open LeanVM.Guest.Exec (natSeq_eq)
 
-theorem trieGo_cons {α : Type} (p : ℕ × α) (l : List (ℕ × α)) (t : Trie α) :
-    trieGo (p :: l) t = trieGo l (setF p.2 Exec.indexDepth t p.1) := Exec.Trie.seq_eq _ _
+/-- **An entry of a table built from a list is one of the list's.** -/
+theorem getF_trieOf {α : Type} {l : List (ℕ × α)} {k : ℕ} {v : α} (h : getF (trieOf l) k = some v) :
+    (k, v) ∈ l :=
+  (Check.trieGo_get l .nil h).resolve_right fun h ↦ by simp [Check.getF_eq, Exec.Trie.get] at h
 
 theorem packGoK_cons (c : ℕ) (cs : List ℕ) (j acc : ℕ) : packGoK (c :: cs) j acc =
     natSeq (Nat.add acc (Nat.shiftLeft c (Nat.mul cellBits j))) fun a ↦
