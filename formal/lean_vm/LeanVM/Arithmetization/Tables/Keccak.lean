@@ -212,14 +212,16 @@ def KeccakSpec (r : KeccakRow K) (next : Registers K) (data : ProverData K) : Pr
 /-- The tuple of a `KECCAK` bytecode read, flat. -/
 theorem keccak_tuple (c o0 o1 o2 o3 o4 o5 o6 o7 f1 f2 f3 f4 : K) :
     #v[c] ++ #v[o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] =
-      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] := rfl
+      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-- The bytecode tuple of a row, its operands spelled out, is `entry` of the instruction it names. -/
 private theorem keccak_entry' (a0 a1 a2 a3 otail ob8 ocap oout : K) (inOdd outOdd : Bool)
     (outCells : KeccakOutputCells) :
     #v[Opcode.keccak.busCode] ++ #v[a0, a1, a2, a3, otail, ob8, ocap, oout, layoutFlagWord inOdd,
       layoutFlagWord outOdd, (keccakOutputFlags outCells).1, (keccakOutputFlags outCells).2] =
-        busEntry (.keccak ![a0, a1, a2, a3] otail ob8 ocap oout inOdd outOdd outCells) := rfl
+        busEntry (.keccak ![a0, a1, a2, a3] otail ob8 ocap oout inOdd outOdd outCells) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-- A decoding `KECCAK` tuple has `0/1` layout flags and the output flags of an output-cell
 choice. -/

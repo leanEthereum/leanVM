@@ -155,8 +155,9 @@ def MulSpec (r : MulRow K) (next : Registers K) (data : ProverData K) : Prop :=
 /-- The bytecode tuple of a row is `entry` of the instruction it names, by definition; spelled
 once, so that the unifier need not see it through `decode`. -/
 private theorem mulNative_entry (a b c : K) :
-    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] = busEntry (.mulNative a b
-        c) := rfl
+    #v[Opcode.mulNative.busCode] ++ #v[a, b, c, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
+      busEntry (.mulNative a b c) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-! ## The table -/
 

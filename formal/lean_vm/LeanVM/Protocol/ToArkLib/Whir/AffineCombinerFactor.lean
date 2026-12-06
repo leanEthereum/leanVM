@@ -144,7 +144,7 @@ theorem totalDegree_chartCut_le {R : MvPolynomial (Fin 3) L} {h : ℕ}
     have hsplit : (2 * (e * j) - 1) + 2 * e * (d - j) = M := by
       have h2 : 1 ≤ e * j := Nat.mul_pos he hj1
       simp only [M]
-      zify [hjd, (by omega : 1 ≤ 2 * (e * j)), (by nlinarith : 1 ≤ 2 * e * d)]
+      zify [hjd, (by omega : 1 ≤ 2 * (e * j)), (by omega : 1 ≤ 2 * e * d)]
       ring
     calc _ ≤ 1 + (2 * (e * j) - 1) * (h - 1) + 2 * e * (d - j) * (h - 1) :=
           add_le_add (hN _ hej) (hspow _)
@@ -388,7 +388,7 @@ theorem hatP_eq {p κ : ℕ} [hp : Fact p.Prime] [CharP k p] (he : e = p ^ κ)
     have hpow : (sz ^ 2) ^ (e * j) = sz * sz ^ (2 * e * j - 1) := by
       rw [← pow_mul, ← pow_succ']
       congr 1
-      have : 1 ≤ 2 * e * j := by nlinarith
+      have : 1 ≤ 2 * e * j := by linarith
       rw [Nat.mul_assoc]; omega
     rw [hpow]
     field_simp

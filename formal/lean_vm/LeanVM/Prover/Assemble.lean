@@ -930,7 +930,8 @@ variable (prog : LeanIsaProgram)
 /-- The stacked bytecode's slots, computed, are the specification's `slotList`. -/
 theorem toList_bytecodeSlotsA (z : List E) (hz : z.length = prog.logSize) :
     (bytecodeSlotsA (bytecodeWords prog).toArray prog.logSize z).toList = slotList prog z := by
-  apply List.ext_getElem (by simp [bytecodeSlotsA, length_slotList, busBits])
+  apply List.ext_getElem
+    (by rw [Array.length_toList, bytecodeSlotsA, Array.size_ofFn, length_slotList]; rfl)
   intro x h1 h2
   have hx : x < 16 := by simpa [length_slotList] using h2
   rw [← List.getD_eq_getElem _ (0 : E) h2, getD_slotList prog z hx]
@@ -942,7 +943,7 @@ theorem toList_bytecodeSlotsA (z : List E) (hz : z.length = prog.logSize) :
     have : (x + 1) * 2 ^ prog.logSize ≤ 2 ^ prog.logSize * 16 := by
       rw [mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
     have h3 : x * 2 ^ prog.logSize + 2 ^ prog.logSize ≤ 2 ^ prog.logSize * 16 := by
-      nlinarith
+      linarith
     simp only [Array.toList_extract, List.extract_eq_take_drop, List.length_take, List.length_drop,
       hb, add_mul, one_mul, Nat.add_sub_cancel_left]
     omega

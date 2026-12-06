@@ -551,7 +551,7 @@ theorem card_excludedLines_le {F : Type*} [Field F] [Fintype F] [Algebra F L]
     have hb1 : 1 ≤ b := Nat.one_le_iff_ne_zero.mpr hb
     rw [Nat.sub_le_iff_le_add]
     zify [(by omega : 1 ≤ 2 * b), (by omega : 1 ≤ h)]
-    nlinarith [sq_nonneg ((h : ℤ) - b)]
+    linarith [sq_nonneg ((h : ℤ) - b)]
   -- Each excluded pair puts its line among the roots of `Res`.
   set S := univ.filter fun ab : F × F ↦ ∃ (P : L[X]) (α' β' : L),
     α' ^ e = algebraMap F L ab.1 ∧ β' ^ e = algebraMap F L ab.2 ∧

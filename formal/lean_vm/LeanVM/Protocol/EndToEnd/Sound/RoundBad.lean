@@ -381,12 +381,12 @@ theorem skLevels_ops (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.Leve
   | _, _, [], g, p, h, _, _ => by simp [roundStarts] at h
   | _, A, [level], g, p, h, c, hc => by
     obtain ⟨hg, rfl⟩ := getElem?_range_mul h
-    rw [skLevels, List.getElem?_append_left (by rw [length_skFoldRounds, length_skFoldRound]; nlinarith)]
+    rw [skLevels, List.getElem?_append_left (by rw [length_skFoldRounds, length_skFoldRound]; omega)]
     exact skFoldRounds_getElem? _ _ _ hg hc
   | index, A, level :: next :: rest, g, p, h, c, hc => by
     rcases getElem?_roundStarts_cons h with ⟨hg, rfl⟩ | ⟨hg, p', hp', rfl⟩
     · rw [skLevels, List.append_assoc, List.getElem?_append_left
-        (by rw [length_skFoldRounds, length_skFoldRound]; nlinarith)]
+        (by rw [length_skFoldRounds, length_skFoldRound]; omega)]
       exact skFoldRounds_getElem? _ _ _ hg hc
     · rw [skLevels, List.append_assoc, show p' + (level.fold * 7 + (skMidTail logN index (A + level.fold) level next).length)
           + c = (skFoldRounds level.fold).length +
@@ -403,12 +403,12 @@ theorem roundStarts_sep (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.L
   | _, A, [level], g, g', p, p', h, h', hgg => by
     obtain ⟨-, rfl⟩ := getElem?_range_mul h
     obtain ⟨-, rfl⟩ := getElem?_range_mul h'
-    nlinarith
+    omega
   | index, A, level :: next :: rest, g, g', p, p', h, h', hgg => by
     rcases getElem?_roundStarts_cons h with ⟨hg, rfl⟩ | ⟨hg, q, hq, rfl⟩ <;>
       rcases getElem?_roundStarts_cons h' with ⟨hg', rfl⟩ | ⟨hg', q', hq', rfl⟩
-    · nlinarith
-    · nlinarith
+    · omega
+    · omega
     · omega
     · have := roundStarts_sep logN (index + 1) (A + level.fold) (next :: rest) _ _ q q' hq hq'
         (by omega)
@@ -522,19 +522,19 @@ theorem lt_levelsKnown_iff (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whi
   | _, A, [level], n, g, p, h => by
     obtain ⟨-, rfl⟩ := getElem?_range_mul h
     rw [levelsKnown, length_skFoldRound, Nat.lt_iff_add_one_le, Nat.le_div_iff_mul_le (by omega)]
-    constructor <;> intro h <;> nlinarith
+    constructor <;> intro h <;> omega
   | index, A, level :: next :: rest, n, g, p, h => by
     rw [levelsKnown, length_skFoldRounds, length_skFoldRound]
     rcases getElem?_roundStarts_cons h with ⟨hg, rfl⟩ | ⟨hg, p', hp', rfl⟩
     · split_ifs with hn
       · rw [Nat.lt_iff_add_one_le, Nat.le_div_iff_mul_le (by omega)]
-        constructor <;> intro h <;> nlinarith
-      · constructor <;> intro _ <;> nlinarith
+        constructor <;> intro h <;> omega
+      · constructor <;> intro _ <;> omega
     · have ih := lt_levelsKnown_iff logN (index + 1) (A + level.fold) (next :: rest)
         (n - level.fold * 7 - (skMidTail logN index (A + level.fold) level next).length)
         (g - level.fold) p' hp'
       split_ifs with hn
-      · have : n / 7 < level.fold := (Nat.div_lt_iff_lt_mul (by omega)).mpr (by nlinarith)
+      · have : n / 7 < level.fold := (Nat.div_lt_iff_lt_mul (by omega)).mpr (by omega)
         constructor <;> intro _ <;> omega
       · constructor
         · intro hlt

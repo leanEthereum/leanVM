@@ -4,7 +4,6 @@ public import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
 public import LeanVM.Ram.Price.Extractor.AsmRunner
 public import LeanVM.Facts.LayoutBound
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public meta import Lean.Elab.Tactic
 
 /-!
 # Compiled prices within the models: the candidate run
@@ -199,27 +198,6 @@ theorem powSq_price_le (a : K) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
       split <;> kit_omega [run_atoms]
 
 /-! ## Bounding the primitives -/
-
-/-- Splits every `Option` match of the goal on a term that is not a constructor, reducing the
-branches. -/
-syntax "cases_opts" : tactic
-
-open Lean Elab Tactic Meta in
-elab_rules : tactic
-  | `(tactic| cases_opts) => withMainContext do
-    let tgt ← instantiateMVars (← getMainTarget)
-    let found ← IO.mkRef (none : Option Expr)
-    forEachExpr tgt fun e ↦ do
-      if (← found.get).isNone then
-        let t? := if e.isAppOfArity ``Option.casesOn 5 then some (e.getArg! 2)
-          else if e.isAppOfArity ``Option.rec 5 then some (e.getArg! 4) else none
-        if let some t := t? then
-          if !(t.isAppOf ``Option.none || t.isAppOf ``Option.some) && !t.hasLooseBVars then
-            found.set (some t)
-    if let some t ← found.get then
-      let ts ← Term.exprToSyntax t
-      evalTactic (← `(tactic| (generalize $ts = x; cases x <;> try simp only [])))
-      evalTactic (← `(tactic| all_goals cases_opts))
 
 /-! ## Cells -/
 

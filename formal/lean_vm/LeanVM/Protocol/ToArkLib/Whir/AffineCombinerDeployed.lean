@@ -167,7 +167,7 @@ theorem foldRoundOK_sound {κ R k Aend j m D B budget : ℕ}
   have hq : (0 : ℚ) ≤ (qE : ℚ) := by positivity
   have hmul := mul_le_mul_of_nonneg_left hrest hq
   push_cast at hmul ⊢
-  nlinarith
+  linarith
 
 end
 
