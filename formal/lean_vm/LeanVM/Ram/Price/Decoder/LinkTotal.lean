@@ -19,8 +19,9 @@ an input of `n` numbers and an output of `o`, the decoder's function `0` costs a
 
 the input read (`1100` a number), the baby-step tables (`2^33`, once), the powers table, the lane
 table (`698` a power, `2^max(κ, 19)` of them) and the pc table, the replay (`217700` a step, every
-bound off the lane table), the sites' cells, the readers (`readers_le`, `58` fallback logarithms
-of `dlB` each), the decoding flattened (`600` a number, `flatDecodingC_le`).
+bound off the lane table), the sites' cells, the readers and the children's walks (`readers_le`,
+`60` fallback logarithms of `dlB` each), the decoding flattened (`600` a number,
+`flatDecodingC_le`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -31,7 +32,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR LeanVM
 @[expose] public section
 
 /-- The decoder's constant price: the baby-step tables, the readers', the rest. -/
-def decConst : ℕ := 2 ^ 33 + readersConst + 58 * dlB + 381500000
+def decConst : ℕ := 2 ^ 33 + readersConst + 60 * dlB + 381600000
 
 /-- **The decoder's price** on a valid execution of the guest. -/
 theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
@@ -55,7 +56,13 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
     (pdl₀ := fun x ↦ decoderFlatDC.lam0.price discreteLogTables x + capture 1) Fast.genPows
     t.stepCount Registers.initial hS (replayOK_tablesR hm)
   have c6 := cellTabs_c0_le
-  have c7 := readers_le hv _ pdl_le
+  have hR := readOK_replayDict hv pdl_le
+  have c7 := readers_le hv _ pdl_le (n := 16 * 2 ^ guestProgram.logSize) (by rw [hℓ]; norm_num)
+  have c8 := mw_le (hR t.memory) cellTabs_small.main (k := 6) (by omega)
+  have c9 := gLogR_le (hR t.memory) (mw cellTabs (replayDict t) t.memory 6)
+  have c11 := op_shl_one_le_word (k := guestProgram.logSize) (by omega)
+  have c12 := Ext.op_le_word (o := .multiply) (a := 16) (b := 2 ^ guestProgram.logSize)
+    (by norm_num) (by rw [hℓ]; norm_num)
   have hD : (decodeSitesD Dict.empty (discreteLogWith discreteLogTables) guestProgram t.memory
       t.stepCount).2 = End.decode t.memory := by
     rw [decodeSitesD_snd]
@@ -70,8 +77,8 @@ theorem decoderPrice_le {input : PublicInput} {t : Execution guestProgram}
   have hosW : Fast.osWordsTab.length = 44 := rfl
   have hosC : Fast.osCallsTab.length = 44 := rfl
   have hdl : dlB = 1402481 := rfl
-  have hnF : LeanVM.Guest.nFns = 984 := by decide
-  unfold replayDict dlFallback at c7
+  have hnF : LeanVM.Guest.nFns = fn_count% := by decide
+  unfold replayDict dlFallback at c7 c8 c9
   rw [LeanVM.Ram.End.decoderPrice, decoderFlatDC.price_eq,
     LeanVM.Ram.Lang.Flat.readDecoderInput_encode]
   simp only []

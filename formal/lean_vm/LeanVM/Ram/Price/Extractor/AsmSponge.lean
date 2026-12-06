@@ -5,20 +5,21 @@ public import LeanVM.Ram.Price.Extractor.AsmKeccak
 /-!
 # Price models: the sponge, the seed, the skeleton's replay
 
-The models (`AsmKit.lean`) of `AS/Fast/Sponge.lean` and of the statement's helpers it calls
-(`pendingLanes`, `duplexInput`, `challengeOf`, `littleEndianLane`, `padBlock`, `wordBytes`,
-`seedInput`). A model reads shapes only, so an absorption pays a duplex whether its pending list
-is full or not, and a match its dearer branch.
+The models (`AsmKit.lean`) of `AS/Fast/{Sponge,HashIndex}.lean` and of the statement's helpers
+they call (`pendingLanes`, `duplexInput`, `challengeOf`, `littleEndianLane`, `padBlock`,
+`wordBytes`, `seedInput`). A model reads shapes only, so an absorption pays a duplex whether its
+pending list is full or not, and a match its dearer branch.
 
 * `duplexM`, about `2^16`: `duplexInputD` builds the waiting scalars' lanes once, as an array
   (`duplexInput` rebuilt them for each rate lane, `2^19`);
 * `absorbBlockM`, about `2^17.5`: the block's lanes in one walk (`blockLanes`), as an array
   (`littleEndianLane` walked the block's list to each of its bytes, `Σ_{i<17} 8·(8i + 8)` cells,
-  `2^22.1`); a whole block is read off the data, not cut off it (`absorbWithD`);
+  `2^22.1`); a whole block is read off the data, not cut off it (`absorbWithHD`);
 * **`seedM_le`**: the seed of a program of `2^ℓ` instructions costs `2^19` per instruction
   (about a block of `136` bytes) and `2^19.4`;
 * **`bytecodeWordsM_le`**: `2^14.6` per instruction and `2^14.9`;
-* **`skelReplayM_le`**: `2^17.4` per operation, at most `64` roots (`sponge_eq`).
+* the replay: `skelOpM`, about `2^17.3`, an operation; a commitment `commitOpM 64` and an opening
+  `queryOpM` besides, `dropByteM` a byte of an opening passed over (`sponge_eq`).
 -/
 
 namespace LeanVM.Ram.Price.Ext
@@ -80,7 +81,7 @@ def blockLanesM : ℕ → ℕ
 closure applied, an entry) and the `xor`. -/
 def blockInputM : ℕ := call 2 + ofFn 25 (word + case + laneM + lam + get + body + word) + body
 
-/-- `absorbBlockD d state block`: the block's lanes once, as an array, the input, the lookup. -/
+/-- `absorbBlockHD d state block`: the block's lanes once, as an array, the input, the lookup. -/
 def absorbBlockM : ℕ :=
   call 3 + call 2 + blockLanesM 17 + arrOfList 17 + letIn + closure 1 + call 2 + blockInputM +
     call 2 + gFwd + body
@@ -88,12 +89,12 @@ def absorbBlockM : ℕ :=
 /-- `padBlock rem`, at most `135` bytes: its length, the zeros, the append, two `modify`s. -/
 def padBlockM : ℕ := call 1 + 6 * loop 136 word + 4 * word + body
 
-/-- `absorbWithD d n state data`. -/
+/-- `absorbWithHD d n state data`. -/
 def absorbWithM : ℕ → ℕ
   | 0 => natCase + call 1 + padBlockM + call 3 + absorbBlockM + body
   | n + 1 => absorbWithM n + (natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body)
 
-/-- `keccak256D d data` on `D` bytes. -/
+/-- `keccak256HD d data` on `D` bytes. -/
 def keccak256M (D : ℕ) : ℕ :=
   call 2 + nth D + num + loop 25 0 + call 4 + absorbWithM (D / 136) + opt + 4 * laneM +
     arrOfList 4 + ctor 1 + body
@@ -107,7 +108,7 @@ def toBytesM : ℕ := call 1 + word + wordBytesM + body
 /-- The seed's message, `versionTag` and the `16·2^ℓ` bytecode words' bytes: `9 + 2^(ℓ+7)`. -/
 def seedLen (ℓ : ℕ) : ℕ := 9 + 2 ^ (ℓ + 7)
 
-/-- `seedD d bc pd` on the `16·2^ℓ` words of a program of `2^ℓ` instructions. -/
+/-- `seedHD d bc pd` on the `16·2^ℓ` words of a program of `2^ℓ` instructions. -/
 def seedM (ℓ : ℕ) : ℕ :=
   call 3 + gVersion + loop (16 * 2 ^ ℓ) (toBytesM + nth 8) + nth 9 + call 2 +
     keccak256M (seedLen ℓ) + opt + call 2 + seedInputM + call 2 + gFwd + body
@@ -119,38 +120,37 @@ def bytecodeWordsM (ℓ : ℕ) : ℕ :=
 
 /-! ## The skeleton's replay -/
 
-/-- A read: the stream and the ground matched, an absorption, the state, the history's entry. -/
-def readOpM : ℕ := 3 * opt + call 4 + absorbM + opt + ctor 4 + 3 * ctor 2 + ctor 1
+/-- A scalar off the proof's bytes: two words of eight bytes, each walked and folded. -/
+def takeScalarM : ℕ := 18600
 
-/-- A sample: a squeeze, the state, the entry. -/
-def sampleOpM : ℕ := call 2 + squeezeM + opt + ctor 4 + 3 * ctor 2 + ctor 1
+/-- A read: a scalar taken, the ground matched, an absorption, the state, the history's entry. -/
+def readOpM : ℕ := takeScalarM + 3 * opt + call 4 + absorbM + opt + ctor 4 + 3 * ctor 2 + ctor 1
 
-/-- A grind: the stream and the ground matched, the nonce absorbed, the state, the entry. -/
-def grindOpM : ℕ := 3 * opt + call 3 + absorbNonceM + opt + ctor 4 + 3 * ctor 2 + ctor 1
+/-- A sample: a squeeze, the state, the entry, the challenge kept for the next opening's
+positions (a step of their reversal). -/
+def sampleOpM : ℕ := call 2 + squeezeM + opt + ctor 4 + 3 * ctor 2 + ctor 1 + step
 
-/-- A commitment, `r` roots before it: two absorptions, the root appended. -/
+/-- A grind: a scalar taken, the ground matched, the nonce absorbed, the state, the entry. -/
+def grindOpM : ℕ :=
+  takeScalarM + 3 * opt + call 3 + absorbNonceM + opt + ctor 4 + 3 * ctor 2 + ctor 1
+
+/-- A commitment, `r` roots before it: two scalars taken, two absorptions, the root appended. -/
 def commitOpM (r : ℕ) : ℕ :=
-  4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word + arrOfList 4 +
-    2 * ctor 3 + ctor 1 + ctor 4 + 3 * ctor 2 + ctor 1
+  2 * takeScalarM + 4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word +
+    arrOfList 4 + 2 * ctor 3 + ctor 1 + ctor 4 + 3 * ctor 2 + ctor 1
 
-/-- A query: the openings matched, the state, the entry. -/
-def queryOpM : ℕ := opt + ctor 4 + 3 * ctor 2 + ctor 1
+/-- An opening but its bytes: at most `256` positions of at most `64` bits drawn, made distinct
+and sorted, the siblings of at most `64` levels counted. -/
+def queryOpM : ℕ := 70000000
 
-/-- One operation, the dearest, with the recursive call. -/
-def skelOpM (r : ℕ) : ℕ :=
-  case + max (max readOpM sampleOpM) (max grindOpM (max (commitOpM r) queryOpM)) + call 3 +
-    case + body
+/-- A byte of an opening, passed over. -/
+def dropByteM : ℕ := 210
 
-/-- `skelReplayD d sk s` on `n` operations, at most `r` roots. -/
-def skelReplayM : ℕ → ℕ → ℕ
-  | 0, _ => case + 2 * ctor 2 + ctor 1 + body
-  | n + 1, r => skelReplayM n r + skelOpM r
+/-- One operation, the dearest of a read, a sample and a grind, with the recursive call; a
+commitment and an opening pay theirs besides. -/
+def skelOpM : ℕ := case + max (max readOpM sampleOpM) grindOpM + call 4 + case + body
 
 /-! ## Closed forms -/
-
-theorem skelReplayM_eq (n r : ℕ) : skelReplayM n r = n * skelOpM r +
-    (case + 2 * ctor 2 + ctor 1 + body) :=
-  rec_eq (f := (skelReplayM · r)) (fun _ ↦ rfl) _
 
 theorem absorbWithM_eq (n : ℕ) : absorbWithM n =
     n * (natCase + call 3 + absorbBlockM + opt + nth 136 + call 4 + body) +
@@ -201,28 +201,12 @@ theorem bytecodeWordsM_le (ℓ : ℕ) : bytecodeWordsM ℓ ≤ 2 ^ ℓ * bcPerM 
   ring_nf
   omega
 
-/-! ### The skeleton's replay -/
-
-theorem skelOpM_mono {r r' : ℕ} (h : r ≤ r') : skelOpM r ≤ skelOpM r' := by
-  have : commitOpM r ≤ commitOpM r' := by
-    unfold commitOpM
-    have := nth_mono h
-    omega
-  unfold skelOpM
-  gcongr
-
-/-- **The skeleton's replay**, `n` operations, at most `64` roots. -/
-theorem skelReplayM_le (n r : ℕ) (hr : r ≤ 64) :
-    skelReplayM n r ≤ n * skelOpM 64 + (case + 2 * ctor 2 + ctor 1 + body) := by
-  rw [skelReplayM_eq]
-  have := Nat.mul_le_mul_left n (skelOpM_mono hr)
-  omega
-
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
-instruction, a replay operation `2^17.4`. -/
+instruction, a replay operation `2^17.3`, a commitment `2^17.7` more. -/
 theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
-    seedBaseM = 670787 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM 64 = 170082 := by
-  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    seedBaseM = 670787 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
+    commitOpM 64 = 207142 := by
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end
 

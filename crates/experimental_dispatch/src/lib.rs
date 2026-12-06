@@ -5,7 +5,7 @@ use isa::{Program, Prover, Stats};
 use std::io::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, PoisonError};
-use verifier::{E, Proof};
+use verifier::E;
 
 /// The experimental prover, dispatched on the CPU.
 pub struct ExperimentalProver;
@@ -47,7 +47,7 @@ macro_rules! tiers {
                 witness: &[(String, Vec<Vec<E>>)],
                 public_input: [E; 2],
                 log_inv_rate: usize,
-            ) -> Result<(Proof, Stats), String> {
+            ) -> Result<(Vec<u8>, Stats), String> {
                 match self {
                     $(#[$cfg] Tier::$tier => $tier::ExperimentalProver::prove(program, witness, public_input, log_inv_rate),)*
                     Tier::base => base::ExperimentalProver::prove(program, witness, public_input, log_inv_rate),
@@ -186,7 +186,7 @@ impl Prover for ExperimentalProver {
         witness: &[(String, Vec<Vec<E>>)],
         public_input: [E; 2],
         log_inv_rate: usize,
-    ) -> Result<(Proof, Stats), String> {
+    ) -> Result<(Vec<u8>, Stats), String> {
         tier().prove(program, witness, public_input, log_inv_rate)
     }
 

@@ -54,11 +54,11 @@ theorem dvCellSyms_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     simpa [hl] using fwList_le (h L) fo sc hsc
   rw [dvCellSymsR.c0.price_eq]
   bound_by [hfw]
-  have := fr_le (h L) 443 [x, a3, b1] [] (w := 3) rfl (by omega)
-  have := fr_le (h L) 35 [fwR d L (frR d 443 [x, a3, b1] []) (siteAt T.daWords 7)]
-    [fwR d L (frR d 443 [x, a3, b1] []) (siteAt T.daWords 8),
-      fwR d L (frR d 443 [x, a3, b1] []) (siteAt T.daWords 9),
-      fwR d L (frR d 443 [x, a3, b1] []) (siteAt T.daWords 10)] (w := 4) rfl (by omega)
+  have := fr_le (h L) (fn_idx% da_verify_blob_loop0) [x, a3, b1] [] (w := 3) rfl (by omega)
+  have := fr_le (h L) (fn_idx% da_verify_cell) [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 7)]
+    [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 8),
+      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 9),
+      fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 10)] (w := 4) rfl (by omega)
   have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1074 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.daWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.daWords k ≤ 176 := fun k hk ↦
@@ -103,10 +103,10 @@ theorem dvBlobRow_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsS
     siteAt_le hT.daWords hk
   have hrow : ∀ b1 x, dvRowR.c0.price T d L sc (a.getD 3 0) b1 x 128 ≤ 128 * 385000 + 76 :=
     fun b1 x ↦ dvRowR_le h hT L hsc hl _ b1 x 128 (by omega)
-  have := fr_le (h L) 439 [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [] (w := 4) rfl (by omega)
-  have := fr_le (h L) 34 [a.getD 3 0]
-    [fwR d L (frR d 439 [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 4),
-      fwR d L (frR d 439 [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 5)]
+  have := fr_le (h L) (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] [] (w := 4) rfl (by omega)
+  have := fr_le (h L) (fn_idx% da_verify_blob) [a.getD 3 0]
+    [fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 4),
+      fwR d L (frR d (fn_idx% da_verify_loop0) [x, a.getD 0 0, a.getD 1 0, a.getD 2 0] []) (siteAt T.daWords 5)]
     (w := 3) rfl (by omega)
   rw [dvBlobRowR.c0.price_eq]
   bound_by [hfr, hs, hrow]

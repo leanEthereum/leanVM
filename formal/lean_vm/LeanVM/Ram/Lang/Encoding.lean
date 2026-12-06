@@ -9,7 +9,7 @@ public import CompPoly.Univariate.Basic
 # Values of the cost machine for the extractor's data
 
 `MachineEncoding α` encodes an `α` as a machine value. The statement's types are encoded in
-`Ram/Lang.lean`; here, the instances only the compiler needs (`UInt8`, `Unit`, `Char`,
+`Ram/Lang.lean`; here, the instances only the compiler needs (`Unit`, `Char`,
 `String`, `Ordering`, `Array`, CompPoly's polynomials, `Id`, subtypes).
 -/
 
@@ -19,8 +19,6 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
 
 @[expose] public section
 
-/-- A byte: its number. -/
-instance : MachineEncoding UInt8 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding Unit := ⟨fun _ ↦ .constructor 0 []⟩
 
 /-- A character: its code point. -/

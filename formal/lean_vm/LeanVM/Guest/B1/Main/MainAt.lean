@@ -360,7 +360,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     fun j hj k hk => Or.inl ⟨_, hzip j hj, by simp only; omega, by simp only; omega⟩
   -- the callees
   have o49 : σ (.n (val% «main» "g_squares")) = gen ^ etB fs (mK0 d fs fp) := by rw [hO (by decide)]; rfl
-  have hExp : ExpTables rd (gen ^ etB fs (mK0 d fs fp)) ∧ ExpWinTab rd (gen ^ etB fs (mK0 d fs fp)) :=
+  have hExp : ExpTables rd (gen ^ etB fs (mK0 d fs fp)) ∧ ExpWinTab rd (gen ^ etB fs (mK0 d fs fp)) ∧
+      ExpSplitTab rd (gen ^ etB fs (mK0 d fs fp)) :=
     expTables_of_reads (reads_of_memL' hLe List.mem_cons_self)
   have hlenK := hoo.length
   -- the outputs, by segment

@@ -69,10 +69,8 @@ def capRef (depth : ℕ) : Func CapName :=
           else
             [.load (.v (.flag node)) flags node,
               .ifNz (.v (.flag node))
-                (if 2 * node / nLeaves = 0 then
-                  [.load (.const (word 0 0)) flags (2 * node),
-                    .load (.const (word 0 0)) flags (2 * node + 1)]
-                else [])
+                [.load (.const (word 0 0)) flags (2 * node),
+                  .load (.const (word 0 0)) flags (2 * node + 1)]
                 [keccak left right at_]]
       else [.load (.v (.root 0)) cap 2, .load (.v (.root 1)) cap 3]
     rets := if depth ≠ 0 then [runs 0, runs 1] else [.v (.root 0), .v (.root 1)] }
@@ -88,7 +86,6 @@ def capVal (cap flags : E) (cell fl : ℕ → E) : CapName → E
 theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
     (capRef D).Sem rd args rets ↔ MeaningVerifyMerkleCap D rd args rets := by
   have h4 : 2 ^ (D + 2) = 4 * 2 ^ D := by rw [pow_add]; ring
-  have hpos : 0 < 2 ^ D := Nat.two_pow_pos D
   constructor
   · rintro ⟨ρ, rfl, hb, rfl⟩
     show MeaningVerifyMerkleCap D rd [ρ .cap, ρ .flags] _
@@ -100,8 +97,7 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
         fun k _ hk ↦ by omega, fun k _ hk ↦ by omega, rfl⟩
       obtain rfl | rfl : k = 2 ∨ k = 3 := by omega
       exacts [h2, h3]
-    · simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true,
-        Nat.div_eq_zero_iff_lt hpos] at hb
+    · simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true] at hb
       obtain ⟨hA, hB⟩ := hb
       refine ⟨fun k ↦ ρ (.runs (k - 2)), fun k ↦ ρ (.flag k), fun k h2 hk ↦ ?_, fun k h2 hk ↦ ?_,
         fun k h1 hk hf ↦ ?_, fun k h2 hk hf ↦ ?_, by simp [capRef, hD, Tm.eval]⟩
@@ -119,8 +115,8 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
           convert this using 3 <;> omega
         · rw [ite_neg' e] at this
           convert this.2.2.2 (hf.resolve_left e) using 3 <;> omega
-      · have := hB k (by omega) (by omega)
-        rw [ite_neg' (by omega), ite_pos' hk, word_zero] at this
+      · have := hB k (by omega) hk
+        rw [ite_neg' (by omega), word_zero] at this
         exact this.2.2.1 hf
   · intro hm
     obtain ⟨cap, flags, rfl⟩ : ∃ cap flags, args = [cap, flags] := by
@@ -134,7 +130,7 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
         ⟨hcell 2 le_rfl (by norm_num), hcell 3 (by norm_num) (by norm_num), trivial⟩, rfl⟩
     · refine ⟨capVal cap flags cell fl, rfl, ?_, by simp [capRef, hD, Tm.eval, capVal]⟩
       simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true,
-        Nat.div_eq_zero_iff_lt hpos, capVal]
+        capVal]
       refine ⟨fun n h1 h2 ↦ ⟨?_, ?_⟩, fun n h1 h2 ↦ ?_⟩
       · rw [show 2 * (n - 1) + 2 = 2 * n by omega]
         exact hcell _ (by omega) (by omega)
@@ -145,8 +141,7 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
           convert hhash n h1 h2 (.inl e) using 2 <;> omega
         · rw [ite_neg' e]
           refine ⟨(hfl n (by omega) h2).1, (hfl n (by omega) h2).2, fun h0 ↦ ?_, fun hne ↦ ?_⟩
-          · split_ifs with h2n
-            simpa only [word_zero] using hpin n (by omega) h2n h0
+          · simpa only [word_zero] using hpin n (by omega) h2 h0
           · convert hhash n h1 h2 (.inr hne) using 2 <;> omega
 
 /-- `verify_merkle_cap`, verified at every cap depth. -/

@@ -12,7 +12,7 @@ public import LeanVM.Guest.Child.Range
 /-!
 # The honest run's query steps
 
-`qstT_nil_of_nc`: a program with no commitment and no query has no step. The `rqe_*` lemmas read a run primitive by primitive, as `CCapsRun`'s `rq_*` do, tracking the steps as an equation. `lvSteps logN index Ls`: the steps of the levels `Ls`, level `index` first, each its root's height and its positions zipped with its phase. `lvSteps_of_run`: the equality version of `lvsAgree_of_run`.
+`qstT_nil_of_nc`: a program with no commitment and no query has no step. The `rqe_*` lemmas read a run primitive by primitive, as `CStepsAgree`'s `rq_*` do, tracking the steps as an equation. `lvSteps logN index Ls`: the steps of the levels `Ls`, level `index` first, each its root's height and its positions zipped with its phase. `lvSteps_of_run`: the equality version of `lvsAgree_of_run`.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -21,7 +21,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Gu
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
   runT_bind)
-open LeanVM.Guest.B1.VerifySub (NoCommitA NoCommit noCommit_iff)
+open LeanVM.Guest.B1.VerifySub (NoCommit noCommit_iff)
 
 @[expose] public section
 
@@ -51,7 +51,7 @@ theorem qstT_nil_of_nc : ∀ (p : VerifierProgram α), NoCommitA p → ∀ st, q
       split
       · exact qstT_nil_of_nc k hp _
       · rfl
-  | .commit _ _ _, hp, _ => hp.elim
+  | .commit _ _ _ _, hp, _ => hp.elim
   | .query _ _ _, hp, _ => hp.elim
 
 /-- **Past a run of a part with no commitment, a sequence's steps are its rest's.** -/
@@ -123,16 +123,16 @@ theorem rqe_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} 
       exact hq
     · simp [hp] at h
 
-theorem rqe_commitB {hh ww : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {r : α × TSt}
-    (h : runT ((VerifierProgram.readCommitment hh ww).bind f) st = some r)
-    (hq : qstT ((VerifierProgram.readCommitment hh ww).bind f) st = T) :
+theorem rqe_commitB {hh ww rr : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {r : α × TSt}
+    (h : runT ((VerifierProgram.readCommitment hh ww rr).bind f) st = some r)
+    (hq : qstT ((VerifierProgram.readCommitment hh ww rr).bind f) st = T) :
     ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧
       runT (f ()) ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
-        st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = some r ∧
+        st.roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some r ∧
       qstT (f ()) ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
-        st.roots ++ [(digestFromHalves (x0, x1), hh, ww)]⟩ = T := by
-  replace h : runT (.commit hh ww (f ())) st = some r := h
-  replace hq : qstT (.commit hh ww (f ())) st = T := hq
+        st.roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = T := by
+  replace h : runT (.commit hh ww rr (f ())) st = some r := h
+  replace hq : qstT (.commit hh ww rr (f ())) st = T := hq
   obtain ⟨s, g, stream, os, R⟩ := st
   match stream, g, h, hq with
   | [], _, h, _ => simp [runT] at h
@@ -144,27 +144,27 @@ theorem rqe_commitB {hh ww : ℕ} {f : Unit → VerifierProgram α} {st : TSt} {
 theorem rqe_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runT ((VerifierProgram.queryOpenings i ps).bind f) st = some r)
     (hq : qstT ((VerifierProgram.queryOpenings i ps).bind f) st = T) :
-    ∃ root height width phase rest rows, st.roots[i]? = some (root, height, width) ∧
+    ∃ root height width row phase rest rows, st.roots[i]? = some (root, height, width, row) ∧
       st.openings = phase :: rest ∧
-      Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps phase) = some rows ∧
+      Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) = some rows ∧
       runT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r ∧
       T = (height, ps.zip phase) :: qstT (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ := by
   obtain ⟨s, g, stream, os, R⟩ := st
   cases hR : R[i]? with
   | none => simp [VerifierProgram.queryOpenings, VerifierProgram.bind, runT, hR] at h
   | some v =>
-    obtain ⟨root, height, width⟩ := v
+    obtain ⟨root, height, width, row⟩ := v
     cases os with
     | nil => simp [VerifierProgram.queryOpenings, VerifierProgram.bind, runT, hR] at h
     | cons phase rest =>
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, runT, hR] at h
       simp only [VerifierProgram.queryOpenings, VerifierProgram.bind, qstT, hR] at hq
-      cases hop : Id.run (Compile.openPhaseWithHash (m := Id) keccak256 root height width ps
+      cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps
           phase) with
       | none => simp [hop] at h
       | some rows =>
         simp only [hop] at h hq
-        exact ⟨root, height, width, phase, rest, rows, rfl, rfl, hop, h, hq.symm⟩
+        exact ⟨root, height, width, row, phase, rest, rows, rfl, rfl, hop, h, hq.symm⟩
 
 theorem rqe_readScalars {f : List E → VerifierProgram α} :
     ∀ (n : ℕ) (st : TSt) (r : α × TSt), st.ground = none →
@@ -256,7 +256,7 @@ theorem getD_of_getElem? {β : Type} {l : List β} {i : ℕ} {d b : β} (h : l[i
 /-- **The honest run's steps are its levels'**: the equality version of `lvsAgree_of_run`. -/
 theorem lvSteps_of_run (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD) (r : WhirEnd × TSt), (∃ sp, (⟨cap, []⟩ : Fs).Carries sp) →
       (∀ l ∈ levels, LvOk logN l) → LvsRunD logN lane index levels s cap R xs os w ds →
       runT (whirLevelsOpen logN lane index levels s) ⟨⟨cap, []⟩, none, xs, os, R⟩ = some r →
@@ -304,7 +304,8 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
-      obtain ⟨root', height', width', phase, orest, rows, hR', hos', -, h, hT'⟩ := rqe_queryB h hq
+      obtain ⟨root', height', width', row', phase, orest, rows, hR', hos', -, h, hT'⟩ :=
+        rqe_queryB h hq
       simp only at hR' hos'
       rw [hos] at hos'
       simp only [List.cons.injEq] at hos'
@@ -371,17 +372,19 @@ theorem lvSteps_of_run (logN lane : ℕ) :
         ⟨⟨W.qS (rsF level cap rw) mu, [], some (challengeOf (W.qS (rsF level cap rw) mu))⟩, rfl, rfl, rfl⟩
       have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         (capOf (W.qS (rsF level cap rw) mu)) (challengeOf (W.qS (rsF level cap rw) mu))) hcq
-        xs' os (R ++ [(digestFromHalves (W.x0, W.x1), (levelHeight mu next, 2 * 2 ^ next.fold))])
+        xs' os (R ++ [(digestFromHalves (W.x0, W.x1),
+          (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
       obtain ⟨h, hq⟩ := rqe_sampleE_none h hq rfl
-      obtain ⟨root', height', width', phase, orest, rows, hR', hos', hop, h, hT'⟩ := rqe_queryB h hq
+      obtain ⟨root', height', width', row', phase, orest, rows, hR', hos', hop, h, hT'⟩ :=
+        rqe_queryB h hq
       simp only at hos' hR'
       rw [hos] at hos'
       simp only [List.cons.injEq] at hos'
       obtain ⟨rfl, rfl⟩ := hos'
-      obtain ⟨-, -, -, rfl⟩ := phase_of_some hop
+      obtain ⟨-, -, -, -, rfl⟩ := phase_of_some hop
       have hood : challengeOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
           dsObserve).absorbAll W.high dsObserve).nonceState W.n1) ::
           ((⟨capOf (((((rsF level cap rw).absorb W.x0 dsObserve).absorb W.x1
@@ -397,7 +400,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
         (fun l hl' ↦ hlv l (List.mem_cons_of_mem _ hl')) hD' h
       rw [hT']
       refine Eq.trans (congrArg (List.cons _) ih) ?_
-      obtain ⟨rt, ht, wd, hRi, -⟩ := hnext.root
+      obtain ⟨rt, ht, wd, rr, hRi, -⟩ := hnext.root
       rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hRi).1, hRi] at hR'
       simp only [Option.some.injEq, Prod.mk.injEq] at hR'
       obtain ⟨-, rfl, -⟩ := hR'

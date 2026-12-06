@@ -32,7 +32,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 @[expose] public section
 
-variable {M : Reader → Prop} {H : CallRel → Reader → Prop}
+variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- `opening_tail_round`'s returns. -/
 def tailRets (cap : List E) (cur cl : E) (p : E × E) : List E :=
@@ -58,7 +58,7 @@ def tailCV (tabs : E) : List (E × E) → List E → E → E → List (List E)
     tailCV tabs rest ((tailRets cap cur cl p).take 5) ((tailRets cap cur cl p).getD 6 0) (cur * gen ^ 2)
 
 /-- The state after a closing round: its static facts. -/
-theorem osTailRound_sf (tch j : ℕ) (st : OsSt) (hsf : st.Sf) : (osTailRound tch j st).2.Sf := by
+theorem osTailRound_sf (tch j : ℕ) (st : OsSt) (hsf : st.Sf c) : (osTailRound tch j st).2.Sf c := by
   have k1 : st.k ≤ (osCurS st).2.2.k := osCurS_k st
   have ek : (osTailRound tch j st).2.k = (osCurS st).2.2.k + 8 := rfl
   refine ⟨rfl, ⟨fun f hf ↦ ?_, ?_, ?_, fun m hm ↦ ?_⟩, by show 0 < u128Bound; unfold u128Bound; positivity,
@@ -84,13 +84,13 @@ theorem osTailRounds_k (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.k ≤ (osTa
   | n + 1, j, st => le_trans (osTailRound_k tch j st) (osTailRounds_k tch n (j + 1) _)
 
 /-- **One closing round, honestly**. -/
-theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ) (htch : tch < st.k) (p : E × E)
+theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (htch : tch < st.k) (p : E × E)
     (hC : ∀ C rd, HM M H C rd → C fn_idx% «opening_tail_round» (st.fsv σ ++ [st.cur σ, σ (.n st.claim), σ (.n osTabs)])
         (tailRets (st.fsv σ) (st.cur σ) (σ (.n st.claim)) p) ∧
       LoadHolds rd (σ (.n tch)) j ((tailRets (st.fsv σ) (st.cur σ) (σ (.n st.claim)) p).getD 7 0)) :
     BlkA M H σ st.k (osTailRound tch j st).2.k (osTailRound tch j st).1 (fun σ' ↦
-      OsStep σ σ' st (osTailRound tch j st).2 ∧
+      OsStep c σ σ' st (osTailRound tch j st).2 ∧
       (osTailRound tch j st).2.F σ' = ⟨(tailRets (st.fsv σ) (st.cur σ) (σ (.n st.claim)) p).take 5, []⟩ ∧
       σ' (.n (osTailRound tch j st).2.claim) = (tailRets (st.fsv σ) (st.cur σ) (σ (.n st.claim)) p).getD 6 0 ∧
       (osTailRound tch j st).2.cur σ' = st.cur σ * gen ^ 2 ∧ (osTailRound tch j st).2.pad = st.pad ∧
@@ -111,14 +111,14 @@ theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf)
       · have := hsf.below.fs i hi; omega
       · exact pcu
       · have := hsf.below.claim; omega
-      · have := hsf.k; show 10 < r; omega
+      · have := hsf.k; show 11 < r; omega
     · have e := ho1 C rd hH
       have hargs : (st.fs ++ [cu.2.1, st.claim, osTabs]).map (fun i ↦ σ1 (.n i)) =
           st.fsv σ ++ [st.cur σ, σ (.n st.claim), σ (.n osTabs)] := by
         simp only [List.map_append, List.map_cons, List.map_nil, OsSt.fsv]
         congr 1
         · exact List.map_congr_left fun f hf ↦ ha1 f (hsf.below.fs f hf)
-        · rw [e, ha1 _ hsf.below.claim, ha1 osTabs (by have := hsf.k; show 10 < st.k; omega)]; rfl
+        · rw [e, ha1 _ hsf.below.claim, ha1 osTabs (by have := hsf.k; show 11 < st.k; omega)]; rfl
       rw [hargs]
       exact (hC C rd hH).1
   have b2 := BlkA.seq (show st.k ≤ r + 8 by omega) (show r + 8 ≤ r + 8 from le_rfl) b1
@@ -154,7 +154,7 @@ theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf)
       [(st.fs ++ [cu.2.1, st.claim, osTabs]).map V.n ++ osRun r 8] from rfl)]
     simp only [List.map_nil, List.nil_append, List.map_cons, List.map_append, List.map_map]
     rw [osRun_vals (tailRets_length _ _ _ _) e0, ecu, ha _ hsf.below.claim,
-      ha osTabs (by have := hsf.k; show 10 < st.k; omega)]
+      ha osTabs (by have := hsf.k; show 11 < st.k; omega)]
     exact congrArg (fun x ↦ [x ++ [OsSt.cur σ st, σ (.n st.claim), σ (.n osTabs)] ++ rets])
       (List.map_congr_left fun f hf ↦ ha f (hsf.below.fs f hf))
 
@@ -171,11 +171,11 @@ theorem tailRets_claim (cap : List E) (cur cl : E) (p : E × E) :
 /-- **The closing rounds, honestly**: the sponge and claim after them
 `tailRun`'s. -/
 theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : ℕ) (st : OsSt) (σ : Val),
-    st.Sf → (∀ C rd, HM M H C rd → st.Ok σ) → tch < st.k →
+    st.Sf c → (∀ C rd, HM M H C rd → st.Ok c σ) → tch < st.k →
     (∀ C rd, HM M H C rd → TailC C rd (σ (.n tch)) (σ (.n osTabs)) j pairs (st.fsv σ) (σ (.n st.claim))
       (st.cur σ)) →
     BlkA M H σ st.k (osTailRounds tch j pairs.length st).2.k (osTailRounds tch j pairs.length st).1
-      (fun σ' ↦ OsStep σ σ' st (osTailRounds tch j pairs.length st).2 ∧
+      (fun σ' ↦ OsStep c σ σ' st (osTailRounds tch j pairs.length st).2 ∧
         (osTailRounds tch j pairs.length st).2.F σ' =
           ⟨(tailRun pairs (st.fsv σ) (σ (.n st.claim))).2.2, []⟩ ∧
         σ' (.n (osTailRounds tch j pairs.length st).2.claim) =
@@ -202,7 +202,7 @@ theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : �
           (osTailRounds tch (j + 1) rest.length st1).2) := rfl
     rw [e]
     refine BlkA.mono (BlkA.seq hk1 hk2 hA (OutB := fun σ' ↦
-      OsStep σ σ' st (osTailRounds tch (j + 1) rest.length st1).2 ∧
+      OsStep c σ σ' st (osTailRounds tch (j + 1) rest.length st1).2 ∧
       (osTailRounds tch (j + 1) rest.length st1).2.F σ' =
         ⟨(tailRun (p :: rest) (st.fsv σ) (σ (.n st.claim))).2.2, []⟩ ∧
       σ' (.n (osTailRounds tch (j + 1) rest.length st1).2.claim) =
@@ -212,18 +212,18 @@ theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : �
       cvOf (osTailRounds tch (j + 1) rest.length st1).1 σ' =
         tailCV (σ (.n osTabs)) rest (rets.take 5) (rets.getD 6 0) (st.cur σ * gen ^ 2))
       fun σ1 ha1 ho1 ↦ ?_) fun σ' hh ↦ ?_
-    have hsf1 : st1.Sf := osTailRound_sf tch j st hsf
+    have hsf1 : st1.Sf c := osTailRound_sf tch j st hsf
     have hih := osTailRounds_completeA rest (j + 1) st1 σ1 hsf1 (fun C rd hH ↦ (ho1 C rd hH).1.ok)
       (lt_of_lt_of_le htch hk1) fun C rd hH ↦ by
         obtain ⟨_, eF, ecl, ecur, _⟩ := ho1 C rd hH
         have ef : st1.fsv σ1 = rets.take 5 := congrArg Fs.cap eF
-        rw [ef, ecl, ecur, ha1 _ htch, ha1 osTabs (by have := hsf.k; show 10 < st.k; omega)]
+        rw [ef, ecl, ecur, ha1 _ htch, ha1 osTabs (by have := hsf.k; show 11 < st.k; omega)]
         exact (hT C rd hH).2.2
     refine BlkA.monoH hih fun C rd hH σ' ha ⟨ho, eF, ecl, ecur, epad, ecv⟩ ↦ ?_
     obtain ⟨st1o, eF1, ecl1, ecur1, epad1, -⟩ := ho1 C rd hH
     have ef : st1.fsv σ1 = rets.take 5 := congrArg Fs.cap eF1
     rw [ef, ecl1, tailRets_take, tailRets_claim] at eF ecl
-    rw [ef, ecl1, ecur1, ha1 osTabs (by have := hsf.k; show 10 < st.k; omega)] at ecv
+    rw [ef, ecl1, ecur1, ha1 osTabs (by have := hsf.k; show 11 < st.k; omega)] at ecv
     refine ⟨⟨ho.ok, le_trans hk1 ho.le, fun i hi ↦ (ho.agree i (by omega)).trans
       (st1o.agree i hi)⟩, ?_, ?_, ?_, by rw [epad, epad1], ecv⟩
     · rw [eF]; rfl
@@ -238,7 +238,7 @@ theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : �
     rw [cvOf_append, cv1, ecv]
     rfl
 
-theorem osTailRounds_sf (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.Sf → (osTailRounds tch j n st).2.Sf
+theorem osTailRounds_sf (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.Sf c → (osTailRounds tch j n st).2.Sf c
   | 0, _, _, h => h
   | n + 1, j, st, h => osTailRounds_sf tch n (j + 1) _ (osTailRound_sf tch j st h)
 
@@ -247,13 +247,13 @@ def tailZeros (m : ℕ) : List E := List.replicate m (word 0 0)
 
 /-- **The closing rounds into `tail_challenges`, honestly**: the buffer allocated at
 `pT`, the rounds, the unused entries zeroed. -/
-theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf)
-    (hok : ∀ C rd, HM M H C rd → st.Ok σ) (pT : E) (pairs : List (E × E)) (hlen : pairs.length = c.yrLog)
+theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
+    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (pT : E) (pairs : List (E × E)) (hlen : pairs.length = c.yrLog)
     (hT : ∀ C rd, HM M H C rd → TailC C rd pT (σ (.n osTabs)) 0 pairs (st.fsv σ) (σ (.n st.claim))
       (st.cur σ))
     (hz : ∀ C rd, HM M H C rd → ∀ i < yrLogCap - c.yrLog, LoadHolds rd pT (c.yrLog + i) 0) :
     BlkA M H σ st.k (osTail c st).2.1.k (osTail c st).1 (fun σ' ↦
-      OsStep σ σ' st (osTail c st).2.1 ∧ (osTail c st).2.2 = st.k + 1 ∧
+      OsStep c σ σ' st (osTail c st).2.1 ∧ (osTail c st).2.2 = st.k + 1 ∧
       σ' (.n st.k) = gw yrLogCap ∧ σ' (.n (st.k + 1)) = pT ∧
       (osTail c st).2.1.F σ' = ⟨(tailRun pairs (st.fsv σ) (σ (.n st.claim))).2.2, []⟩ ∧
       σ' (.n (osTail c st).2.1.claim) = (tailRun pairs (st.fsv σ) (σ (.n st.claim))).2.1 ∧
@@ -264,33 +264,33 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf)
   set f := osTailRounds (k + 1) 0 c.yrLog s0 with hf
   set j := f.2.k with hj
   set m := yrLogCap - c.yrLog with hm
-  have hsf0 : s0.Sf := ⟨hsf.fs, ⟨fun x hx ↦ by have := hsf.below.fs x hx; show x < k + 2; omega,
+  have hsf0 : s0.Sf c := ⟨hsf.fs, ⟨fun x hx ↦ by have := hsf.below.fs x hx; show x < k + 2; omega,
     by have := hsf.below.cb; show st.cb < k + 2; omega, by have := hsf.below.claim; show st.claim < k + 2; omega,
     fun x hx ↦ by
       obtain ⟨a, b, d⟩ := hsf.below.mats x hx
       exact ⟨show x.out < k + 2 by omega, show x.src < k + 2 by omega, show x.base < k + 2 by omega⟩⟩,
     hsf.co, fun p hp ↦ by have := hsf.padB p hp; show p + 4 < k + 2; omega,
-    by have := hsf.k; show 43 ≤ k + 2; omega⟩
+    by have := hsf.k; show osB c + 44 ≤ k + 2; omega⟩
   have kj : k + 2 ≤ j := by
     have := osTailRounds_k (k + 1) c.yrLog 0 s0
     exact this
   -- the buffer and the rounds
   have b1 := BlkA.seq (M := M) (H := H) (show k ≤ k + 2 by omega) kj (heap_blk σ yrLogCap k pT)
-    (B := f.1) (OutB := fun σ' ↦ f.2.Ok σ' ∧
+    (B := f.1) (OutB := fun σ' ↦ f.2.Ok c σ' ∧
       f.2.F σ' = ⟨(tailRun pairs (st.fsv σ) (σ (.n st.claim))).2.2, []⟩ ∧
       σ' (.n f.2.claim) = (tailRun pairs (st.fsv σ) (σ (.n st.claim))).2.1 ∧
       f.2.cur σ' = st.cur σ * gen ^ (2 * c.yrLog) ∧ f.2.pad = st.pad ∧
       cvOf f.1 σ' = tailCV (σ (.n osTabs)) pairs (st.fsv σ) (σ (.n st.claim)) (st.cur σ)) fun σ1 ha1 ho1 ↦ by
     obtain ⟨eF, ec, ecl⟩ := hsf.vals ha1
     have efs : s0.fsv σ1 = st.fsv σ := congrArg Fs.cap eF
-    have hok0 : ∀ C rd, HM M H C rd → s0.Ok σ1 := fun C rd hH ↦ by
+    have hok0 : ∀ C rd, HM M H C rd → s0.Ok c σ1 := fun C rd hH ↦ by
       have h := (hok C rd hH).agree ha1
       exact ⟨hsf0, h.mats, h.pad⟩
     have hT0 : ∀ C rd, HM M H C rd → TailC C rd (σ1 (.n (k + 1))) (σ1 (.n osTabs)) 0 pairs (s0.fsv σ1)
         (σ1 (.n s0.claim)) (s0.cur σ1) := fun C rd hH ↦ by
       obtain ⟨-, e1⟩ := ho1 C rd hH
       rw [e1, efs, show s0.cur σ1 = st.cur σ from ec, show σ1 (.n s0.claim) = σ (.n st.claim) from ecl,
-        ha1 osTabs (by have := hsf.k; show 10 < k; omega)]
+        ha1 osTabs (by have := hsf.k; show 11 < k; omega)]
       exact hT C rd hH
     have h := osTailRounds_completeA (M := M) (H := H) (tch := k + 1) pairs 0 s0 σ1 hsf0 hok0
       (show k + 1 < k + 2 by omega) hT0
@@ -298,7 +298,7 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf)
     refine h.monoH fun C rd hH σ' _ ⟨ho, eF', ecl', ecur', epad', ecv'⟩ ↦ ?_
     rw [efs, show σ1 (.n s0.claim) = σ (.n st.claim) from ecl] at eF' ecl'
     rw [efs, show σ1 (.n s0.claim) = σ (.n st.claim) from ecl, show s0.cur σ1 = st.cur σ from ec,
-      ha1 osTabs (by have := hsf.k; show 10 < k; omega)] at ecv'
+      ha1 osTabs (by have := hsf.k; show 11 < k; omega)] at ecv'
     exact ⟨ho.ok, eF', ecl', by rw [ecur', show s0.cur σ1 = st.cur σ from ec], epad', ecv'⟩
   -- the unused entries
   have b2 := BlkA.seq (M := M) (H := H) (show k ≤ j by omega) (show j ≤ j + m by omega) b1
@@ -317,7 +317,7 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf)
     simp only [osCst, osLd, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, holds_load, v,
       ep, word_zero]
     exact ⟨trivial, hz C rd hH i hi⟩
-  have hsfj : f.2.Sf := osTailRounds_sf (k + 1) c.yrLog 0 s0 hsf0
+  have hsfj : f.2.Sf c := osTailRounds_sf (k + 1) c.yrLog 0 s0 hsf0
   have ek : (osTail c st).2.1.k = j + m := rfl
   rw [ek]
   refine BlkA.congr (BlkA.monoH b2.agree fun C rd hH σ' ha ⟨⟨⟨⟨e0, e1⟩, hO, eF, ecl, ecur, epad, ecv⟩, _⟩, hag⟩ ↦ ?_)
@@ -327,7 +327,7 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf)
       by have := hsfj.below.claim; show f.2.claim < j + m; omega,
       fun m' hm' ↦ by obtain ⟨a, b, d⟩ := hsfj.below.mats m' hm'; exact ⟨by omega, by omega, by omega⟩⟩,
       hsfj.co, fun p hp ↦ by have := hsfj.padB p hp; show p + 4 < j + m; omega,
-      by have := hsfj.k; show 43 ≤ j + m; omega⟩, hO.mats, hO.pad⟩, by omega, hag⟩,
+      by have := hsfj.k; show osB c + 44 ≤ j + m; omega⟩, hO.mats, hO.pad⟩, by omega, hag⟩,
     rfl, e0, e1, eF, ecl, ecur, epad, ?_⟩
   show cvOf (osHeap yrLogCap k ++ f.1 ++ _) σ' = _
   rw [cvOf_append, cvOf_append, cvOf_of_calls (osHeap_calls _ _), ecv, cvOf_of_calls (calls_flatten _ fun a ha ↦ by

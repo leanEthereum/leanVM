@@ -511,19 +511,16 @@ theorem NoMoves.bind {p : VerifierProgram α} {f : α → VerifierProgram β} (h
 
 theorem noMoves_sampleE : NoMoves sampleChallenge := NoMoves.sample fun c ↦ NoMoves.ret c
 
-theorem noMoves_queryP (i : ℕ) (ps : List ℕ) : NoMoves (queryOpenings i ps) :=
-  NoMoves.query fun rows ↦ NoMoves.ret rows
-
 theorem noMoves_sampleN : ∀ n, NoMoves (sampleChallenges n)
   | 0 => NoMoves.ret []
   | n + 1 => noMoves_sampleE.bind fun _ ↦ (noMoves_sampleN n).bind fun _ ↦ NoMoves.ret _
 
 theorem noMoves_sampleQueriesAux (depth : ℕ) : ∀ fuel rem, NoMoves (sampleQueriesAux depth fuel rem)
-  | 0, rem => NoMoves.ret []
+  | 0, rem => NoMoves.ret _
   | fuel + 1, rem => by
     unfold sampleQueriesAux
     split
-    · exact NoMoves.ret []
+    · exact NoMoves.ret _
     · exact noMoves_sampleE.bind fun _ ↦
         (noMoves_sampleQueriesAux depth fuel _).bind fun _ ↦ NoMoves.ret _
 
@@ -945,10 +942,10 @@ noncomputable def grindInv (I : CInv) {b : ℕ} (hb : b ≠ 0) (hT : (2 : ENNRea
   Spec.grindPos hb (fun h₀ hI ↦ by simpa using hI) hT
 
 /-- A commitment appends its word. -/
-noncomputable def commitInv (I I' : CInv) (ht wd : ℕ)
+noncomputable def commitInv (I I' : CInv) (ht wd row : ℕ)
     (hI : ∀ cs W, I cs → WellShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
-    Spec (readCommitment ht wd) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
-  Spec.commitP ht wd (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
+    Spec (readCommitment ht wd row) (fun h ↦ I (commits h)) (fun _ h ↦ I' (commits h)) εmax 0 T :=
+  Spec.commitP ht wd row (fun h₀ W hI0 hW ↦ by simpa using hI _ W hI0 hW) hT
 
 end
 end LeanVM.Protocol.Whir.Sound
@@ -1457,7 +1454,8 @@ high part and the next level's state. -/
 def midTailC {α : Type} (logN : ℕ) (index : ℕ) (level next : Whir.Level)
     (k : List E → WhirState → VerifierProgram α) (s : WhirState) (rounds : List FoldRound) :
     VerifierProgram α :=
-  readCommitment (logN - s.alphas.length - next.fold + next.logInvRate) (2 * 2 ^ next.fold) >>=
+  readCommitment (logN - s.alphas.length - next.fold + next.logInvRate) (2 * 2 ^ next.fold)
+      (2 * 2 ^ next.fold) >>=
     fun _ ↦ readScalars level.fold >>= fun high ↦
   grindProofOfWork Whir.oodGrindingBits >>= fun _ ↦
   sampleChallenges (logN - s.alphas.length) >>= fun z ↦
@@ -1478,7 +1476,8 @@ def midTail (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ) (level next
 theorem whirLevels_mid (logN laneFolds : ℕ) (eb : List E → E) (index : ℕ)
     (level next : Whir.Level) (rest : List Whir.Level) (s : WhirState) :
     whirLevels logN laneFolds eb index (level :: next :: rest) s =
-      foldRounds level.fold s >>= fun r ↦ midTail logN laneFolds eb index level next rest r.1 r.2 :=
+      foldRounds level.fold s >>= fun r ↦ midTail logN laneFolds eb index level next rest r.1 r.2 := by
+  simp only [midTail, midTailC, bind_eq]
   rfl
 
 /-! ## The doom and the hypotheses -/
@@ -1698,7 +1697,8 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
     (hB : PredStable i B) (s : WhirState) (rounds : List FoldRound)
     (k : List E → WhirState → VerifierProgram α)
     (cont : ∀ (high : List E) s', Spec (k high s')
-      (fun h ↦ LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ) (nextPred i P P' M.hκ B rounds high) s'
+      (fun h ↦ high.length = level.fold ∧
+        LevelPre μ ℓ₀ w (i + 1) P' (pre + P.ℓ) (nextPred i P P' M.hκ B rounds high) s'
         (commits h)) Post εmax 0 T) :
     Spec (midTailC logN i level next k s rounds)
       (fun h ↦ (RoundInv μ ℓ₀ w i P pre B s rounds (commits h) ∧
@@ -1708,11 +1708,12 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
   (commitInv (T := 0)
       (fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧ (ShapeOK i P cs ∧ cs.length = i + 1)) ∧
         rounds.length = P.ℓ)
-      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ (fun cs W hI hW ↦ by
+      (MidI1 μ ℓ₀ w i P P' pre B s rounds) _ _ _ (fun cs W hI hW ↦ by
         obtain ⟨h1, h2, h3, h4⟩ := mid_commit (logN := logN) M.hκ hnext s rounds cs hI.1.1 hB
           hI.1.2.1 hI.1.2.2 hmu.1 W hW
         exact ⟨h1, h2, h3, h4, hI.2⟩) zero_le).bind' fun _ ↦
   (readNInv (MidI1 μ ℓ₀ w i P P' pre B s rounds) (T := 0) zero_le level.fold).bind' fun high ↦
+  if hh : high.length = level.fold then
   (grindInv (fun cs ↦ high.length = level.fold ∧ MidI1 μ ℓ₀ w i P P' pre B s rounds cs)
     (b := Whir.oodGrindingBits) (by decide) (T := eOod P P' + 0)
     (by simpa using M.eO)).bind' fun _ ↦
@@ -1764,7 +1765,8 @@ noncomputable def midTailSpec {α : Type} {Post : α → List Ev → Prop} {εma
         exact List.map_congr_left fun q hqm ↦ by rw [Nat.mod_eq_of_lt (hq q hqm)]
       rw [hrows]
       simpa [commits_append, commits] using hpre).bind' fun words ↦
-  cont high _
+  (cont high _).mono (fun _ hp ↦ ⟨hh, hp⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+  else Spec.dead.mono (fun _ hp ↦ hh hp.1) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
   else Spec.dead.mono (fun h hp ↦ hmu ⟨by
       obtain ⟨⟨⟨hlen, -, hκ, -⟩, -⟩, hr⟩ := hp
       omega, hp.2⟩) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
@@ -1913,9 +1915,10 @@ section
 # The final level
 
 `whirLevels` on `[level]` (`crates/verifier/src/whir.rs`): the level's fold rounds, then
-`finalTail`: the folded lane's `2^μ + ℓ` coefficients, a `17`-bit grind, the positions, their
-rows and the check that each row folds to the lane's value at its point (one group, `eQuery`),
-the tail sumcheck on the lane's low part (`tailSpec`), and the terminal check, which fails.
+`finalTail`: the folded lane's `2^μ + ℓ` coefficients, a `17`-bit grind, the positions (one group,
+`eQuery`), their rows and the check that each row folds to the
+lane's value at its point, the tail sumcheck on the lane's low part (`tailSpec`), and the terminal
+check, which fails.
 
 The query group's doom is `TailInv` with no tail challenge: if the lane `P` agrees with the folded
 word on at least `A` columns it violates the running claim, and so does its low part; otherwise a
@@ -1929,57 +1932,56 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-! ## The query group -/
+/-! ## The final level's positions -/
+
+/-- What the positions `qs` leave of a predicate `Post` of the commitments: `Post`, unless the
+rows commitment `i` holds at `qs` fail the check. -/
+def checkThen (Post : List (ℕ × ℕ × Word) → Prop) (i : ℕ)
+    (check : List ℕ → List (List K) → Prop) (qs : List ℕ) : List (ℕ × ℕ × Word) → Prop :=
+  fun cs ↦ ∀ rows, (cs[i]?.map fun c ↦ qs.map fun p ↦ c.2.2 (p % 2 ^ c.1)) = some rows →
+    check qs rows → Post cs
 
 open Classical in
-/-- **A group of positions, openings and a check**: if every position list (in range, `t` of
-them) whose rows pass the check while the commitments break `Post` lies in `S`, the group
-escapes `Post` with probability at most `(|S| / 2^depth)^t`. -/
-theorem escRet_queryCheck_le (Post : List (ℕ × ℕ × Word) → Prop) (i depth t : ℕ)
+/-- **The final positions' escape**: if every position list (in range, `t` of them) whose rows
+pass the check while the commitments break `Post` lies in `S`, the positions leave the check
+passing and `Post` broken with probability at most `(|S| / 2^depth)^t`. -/
+theorem escRet_firstQueries_le (Post : List (ℕ × ℕ × Word) → Prop) (i depth t : ℕ)
     (h1 : 1 ≤ depth) (h128 : depth ≤ 128) (h₀ : List Ev) {wd : ℕ} {W : Word}
     (hc : (commits h₀)[i]? = some (depth, wd, W))
-    (check : List ℕ → List (List K) → Prop) [∀ qs words, Decidable (check qs words)]
+    (check : List ℕ → List (List K) → Prop)
     (S : ℕ → Prop) [DecidablePred S]
     (hS : ∀ qs : List ℕ, (∀ q ∈ qs, q < 2 ^ depth) → qs.length = t → check qs (qs.map W) →
       ¬ Post (commits h₀) → ∀ q ∈ qs, S q) :
-    escRet (fun _ h ↦ Post (commits h)) h₀ []
-      (sampleQueries depth t >>= fun qs ↦ queryOpenings i qs >>= fun words ↦
-        VerifierProgram.require (check qs words)) ≤
-      ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ t := by
-  unfold escRet
-  rw [bind_eq, retExp_bind]
-  let G : List ℕ → List (ℕ × ℕ × Word) → ENNReal := fun qs cs ↦
-    match cs[i]?.map fun c ↦ qs.map fun p ↦ c.2.2 (p % 2 ^ c.1) with
-    | some rows => if check qs rows then (if Post cs then 0 else 1) else 0
-    | none => 0
-  have hin : ∀ qs h, retExp (fun _ h ↦ if Post (commits h) then (0 : ENNReal) else 1) h []
-      (queryOpenings i qs >>= fun words ↦ VerifierProgram.require (check qs words)) =
-      G qs (commits h) := by
-    intro qs h
-    rw [bind_eq, retExp_bind, retExp_queryP, List.append_nil]
-    simp only [answer, G]
-    split
-    · rename_i rows hr
-      rw [hr]
-      simp only [VerifierProgram.require]
-      split_ifs <;> simp_all [retExp, commits_append_query]
-    · rename_i hr
-      rw [hr]
-  simp only [hin]
-  rw [retExp_commits G, List.append_nil, sampleQueries,
-    retExp_sampleQueriesAux_restrict_len depth h1 h128 _ t t le_rfl]
-  refine le_trans (retExp_mono (g' := fun qs _ ↦ allIn S qs) (fun qs _ ↦ ?_) _ _ _)
-    (retExp_sampleQueries_le depth t h1 h128 S h₀ [])
-  split_ifs with hr
-  · simp only [G, hc, Option.map_some]
+    escRet (fun qs h ↦ checkThen Post i check qs (commits h)) h₀ [] (sampleQueries depth t) ≤
+      ((univ.filter fun j : Fin (2 ^ depth) ↦ S j).card / 2 ^ depth : ENNReal) ^ t :=
+  escRet_queries_le (checkThen Post i check) depth t h1 h128 h₀ S fun qs hqs hlen hn ↦ by
     have hmap : (qs.map fun p ↦ W (p % 2 ^ depth)) = qs.map W :=
-      List.map_congr_left fun q hq ↦ by rw [Nat.mod_eq_of_lt (hr.1 q hq)]
-    rw [hmap]
-    split_ifs with hch hP <;> simp only [allIn, zero_le]
-    split_ifs with hall
-    · exact le_rfl
-    · exact absurd (hS qs hr.1 hr.2 hch hP) hall
-  · exact zero_le
+      List.map_congr_left fun q hq ↦ by rw [Nat.mod_eq_of_lt (hqs q hq)]
+    simp only [checkThen, hc, Option.map_some, Option.some.injEq, forall_eq', hmap,
+      Classical.not_imp] at hn
+    exact hS qs hqs hlen hn.1 hn.2
+
+open Classical in
+/-- **The final level's query group**: the positions, the openings and the check. The positions
+escape `Post` within `e`; the openings and the check keep what the positions leave. -/
+noncomputable def finalQueriesSpec {εmax e : ENNReal} {Pre : List Ev → Prop}
+    (Post : List (ℕ × ℕ × Word) → Prop) (i depth t : ℕ)
+    (check : List ℕ → List (List K) → Prop) [∀ qs words, Decidable (check qs words)]
+    (he : e < 1)
+    (h : ∀ h₀, Pre h₀ → escRet (fun qs h ↦ checkThen Post i check qs (commits h)) h₀ []
+      (sampleQueries depth t) ≤ e) :
+    Spec (sampleQueries depth t >>= fun qs ↦ queryOpenings i qs >>= fun words ↦
+        VerifierProgram.require (check qs words))
+      Pre (fun _ h ↦ Post (commits h)) εmax (e + 0) 0 :=
+  (Spec.ofNoMove (Pre := Pre) (Post := fun qs h ↦ checkThen Post i check qs (commits h)) (T := 0)
+      (noMoves_sampleQueriesAux depth t t).noMove he h).bind' fun qs ↦
+    (Spec.queryP (T := 0) (Pre := fun h ↦ checkThen Post i check qs (commits h))
+      (Post := fun rows h ↦ check qs rows → Post (commits h)) i qs
+      fun h₀ rows hp ha ↦ by
+        rw [commits_append_query]
+        exact hp rows ha).bind' fun rows ↦
+    Spec.require (c := check qs rows) (Post := fun _ h ↦ Post (commits h))
+      fun _ hp hc ↦ hp hc
 
 /-! ## The program -/
 
@@ -2193,7 +2195,8 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
     Spec (finalTailG μ ℓ₀ w i level s rounds)
       (fun h ↦ (RoundInv μ ℓ₀ w i P pre B s rounds (commits h) ∧
         (ShapeOK i P (commits h) ∧ (commits h).length = i + 1)) ∧ rounds.length = P.ℓ)
-      (fun folded h ↦ FinGood i P B rounds folded (commits h)) εmax 0 0 :=
+      (fun folded h ↦ FinGood i P B rounds folded (commits h) ∧
+        folded.length = 2 ^ P.κ + P.ℓ) εmax 0 0 :=
   if hmu : μ - s.alphas.length = P.κ ∧ rounds.length = P.ℓ ∧ GluedOK μ s ∧
       s.alphas.length ≤ μ then
   let I : CInv := fun cs ↦ (RoundInv μ ℓ₀ w i P pre B s rounds cs ∧
@@ -2204,18 +2207,15 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
     simp only [X, commits_append]
     exact finGood_append hB rounds folded _ _ hx
   (readNInv I (T := 0) zero_le (2 ^ (μ - s.alphas.length) + level.fold)).bind' fun folded ↦
+  if hfl : folded.length = 2 ^ (μ - s.alphas.length) + level.fold then
   (grindInv (fun cs ↦ folded.length = 2 ^ (μ - s.alphas.length) + level.fold ∧ I cs)
     (b := Whir.queryGrindingBits) (by decide) (T := eQuery P level.queries + 0)
     (by simpa using F.eQ)).bind' fun _ ↦
-  (Spec.ofNoMove (Pre := fun h ↦ folded.length = 2 ^ (μ - s.alphas.length) + level.fold ∧
+  (finalQueriesSpec (Pre := fun h ↦ folded.length = 2 ^ (μ - s.alphas.length) + level.fold ∧
       I (commits h))
-    (Post := fun _ h ↦ TailInv (runW w ℓ₀ s) (res folded) [] (μ - s.alphas.length) s.claim ∨
-      X folded h)
-    (T := 0)
-    ((noMoves_sampleQueriesAux _ _ _).bind fun _ ↦ (noMoves_queryP _ _).bind fun _ ↦ by
-      unfold VerifierProgram.require; split
-      · exact NoMoves.ret _
-      · exact NoMoves.fail).noMove F.eQ1 fun h₀ hp ↦ by
+    (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] (μ - s.alphas.length) s.claim ∨
+      FinGood i P B rounds folded cs)
+    i (μ - s.alphas.length + level.logInvRate) level.queries _ F.eQ1 fun h₀ hp ↦ by
       obtain ⟨hfl, ⟨hR, ⟨W, hW, hWl⟩, hlen⟩, hr⟩ := hp
       have hκ := hmu.1
       have hres : (res folded).length = 2 ^ (([] : List E).length + (μ - s.alphas.length)) := by
@@ -2238,7 +2238,7 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
       have hdepth : 1 ≤ P.κ + P.R := by have := P.hR; omega
       have hW' : (commits h₀)[i]? = some (P.κ + P.R, wdOf i P.ℓ, W) := hW
       rw [hκ, hlev.2]
-      refine (escRet_queryCheck_le (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] P.κ s.claim ∨
+      refine (escRet_firstQueries_le (fun cs ↦ TailInv (runW w ℓ₀ s) (res folded) [] P.κ s.claim ∨
           FinGood i P B rounds folded cs)
         i (P.κ + P.R) level.queries hdepth (by have := P.h64; omega) h₀ hW' _
         (fun j ↦ ∃ h : j < P.n, (⟨j, h⟩ : Fin P.n) ∈ S) fun qs hqs _ hch hT q hq ↦ ?_).trans ?_
@@ -2282,7 +2282,10 @@ noncomputable def finalTailSpec {εmax : ENNReal} (level : Whir.Level) (hw : IsM
     · rw [terminal_weight w ℓ₀ s (fun g hg ↦ (hmu.2.2.1 g hg).1)] at hc
       exact absurd (by simpa using hc) (tailDone_ne _ _ hp)
     · exact hp).bind' fun _ ↦
-  (Spec.ret (Post := fun f h ↦ FinGood i P B rounds f (commits h)) folded)
+  (Spec.ret (Post := fun f h ↦ FinGood i P B rounds f (commits h) ∧
+      f.length = 2 ^ P.κ + P.ℓ) folded).mono (fun _ hp ↦ ⟨hp, by rw [hfl, hmu.1, hlev.1]⟩)
+    (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+  else Spec.dead.mono (fun _ hp ↦ hfl hp.1) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
   else Spec.dead.mono (fun h hp ↦ hmu ⟨by
       obtain ⟨⟨⟨hlen, -, hκ, -⟩, -⟩, hr⟩ := hp
       omega, hp.2, hp.1.1.2.2.2.1, by
@@ -2703,12 +2706,14 @@ theorem whirLevelsG_unit (logN laneFolds : ℕ) (eb : List E → E) :
     exact whirLevelsG_unit logN laneFolds eb (index + 1) (next :: rest) s'
 
 /-- **A trace is good** from level `i` with predicate `B`: through each level's rounds and high
-part, the final polynomial's descent is good (`FinGood`). -/
+part, the final polynomial's descent is good (`FinGood`); the high parts and the final polynomial
+have their levels' lengths. -/
 def traceGood (codes : ℕ → LevelCode) :
     ℕ → (List (ℕ × ℕ × Word) → TPred) → WhirTrace → List (ℕ × ℕ × Word) → Prop
-  | i, B, .final rounds folded, cs => FinGood i (codes i) B rounds folded cs
+  | i, B, .final rounds folded, cs => FinGood i (codes i) B rounds folded cs ∧
+      folded.length = 2 ^ (codes i).κ + (codes i).ℓ
   | i, B, .mid rounds high rest, cs => ∃ h : (codes i).κ = (codes (i + 1)).ℓ + (codes (i + 1)).κ,
-      rounds.length = (codes i).ℓ ∧
+      rounds.length = (codes i).ℓ ∧ high.length = (codes i).ℓ ∧
         traceGood codes (i + 1) (nextPred i (codes i) (codes (i + 1)) h B rounds high) rest cs
 
 /-- **The levels' specification**: from level `i`'s doom with a stable predicate `B`, every
@@ -2741,12 +2746,15 @@ noncomputable def levelsSpec (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ)
       (midTailSpec μ ℓ₀ w i (codes i) (codes (i + 1)) pre B μ level next rfl
         ⟨hA.1, hA.2.1⟩ hA.2.2.2.head hA.2.2.1 hB r.1 r.2 _
         (fun high s' ↦
-          (levelsSpec hw hℓ₀ RB (next :: rest) (i + 1) (pre + (codes i).ℓ) hA.2.2.2
+          if hh : high.length = (codes i).ℓ then
+          ((levelsSpec hw hℓ₀ RB (next :: rest) (i + 1) (pre + (codes i).ℓ) hA.2.2.2
             (nextPred i (codes i) (codes (i + 1)) hA.2.2.1.hκ B r.2 high)
             (predStable_nextPred hB r.2 high) s').bind' fun tr ↦
           (Spec.ret (Post := fun tr h ↦ traceGood codes i B tr (commits h))
-            (.mid r.2 high tr)).mono (fun _ h ↦ ⟨hA.2.2.1.hκ, hr, h⟩) (fun _ _ h ↦ h) le_rfl
-            le_rfl le_rfl)).mono
+            (.mid r.2 high tr)).mono (fun _ h ↦ ⟨hA.2.2.1.hκ, hr, hh, h⟩) (fun _ _ h ↦ h) le_rfl
+            le_rfl le_rfl).mono (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+          else Spec.dead.mono (fun _ hp ↦ hh (hp.1.trans hA.1)) (fun _ _ h ↦ h) le_rfl zero_le
+            le_rfl)).mono
         (fun _ hp ↦ ⟨⟨by simpa using hp.1.1, hp.1.2⟩, hr⟩)
         (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
       else Spec.dead.mono (fun _ hp ↦ hr (by rw [hp.2, hA.1])) (fun _ _ h ↦ h) le_rfl zero_le

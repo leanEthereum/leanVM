@@ -46,7 +46,9 @@ verifier.
   the Merkle path gives a position (its low `height` bits pick the leaf,
   `crates/verifier/src/merkle.rs`).
 * A history records a commitment with its shape and word, an opening with the rows the words
-  give (`answer`); `Reachable P h` says `h` is a run of `P` with every opening answered from the
+  give (`answer`). The rows the proof carries of a leaf (a commitment's `row`) are no part of
+  this reading: the word is of whole leaves, and the compiled reading rebuilds them where the
+  rows fit the leaves (`RowsFit`); `Reachable P h` says `h` is a run of `P` with every opening answered from the
   words committed before it, and every committed word well shaped.
 * The nonce of a proof of work is not recorded: no interactive reading depends on it. A proof of
   work `Ev.grind b` has `b ≥ 1` bits (`grindProofOfWork` grinds nothing at `0`), and on the
@@ -77,7 +79,7 @@ theorem bind_ret (p : VerifierProgram α) : p.bind ret = p := by
   | read k ih => simp only [bind, ih]
   | sample k ih => simp only [bind, ih]
   | grind b k ih => simp only [bind, ih]
-  | commit h w k ih => simp only [bind, ih]
+  | commit h w r k ih => simp only [bind, ih]
   | query i ps k ih => simp only [bind, ih]
 
 theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g : β → VerifierProgram γ) :
@@ -88,7 +90,7 @@ theorem bind_assoc (p : VerifierProgram α) (f : α → VerifierProgram β) (g :
   | read k ih => simp only [bind, ih]
   | sample k ih => simp only [bind, ih]
   | grind b k ih => simp only [bind, ih]
-  | commit h w k ih => simp only [bind, ih]
+  | commit h w r k ih => simp only [bind, ih]
   | query i ps k ih => simp only [bind, ih]
 
 instance : LawfulMonad VerifierProgram := LawfulMonad.mk'
@@ -122,6 +124,25 @@ noncomputable instance instFintypeKState : Fintype LeanVM.Semantics.KeccakState 
 /-- Every row of a word has `width` entries. -/
 def WellShaped (width : ℕ) (word : Word) : Prop := ∀ p, (word p).length = width
 
+/-- A word fits a commitment whose proofs carry `row` words of a leaf of `width`: the rows fit the
+leaves, every leaf has `width` words, and its first `width - row` are zero, as the compiled
+verifier rebuilds it. -/
+structure RowShaped (width row : ℕ) (word : Word) : Prop where
+  le : row ≤ width
+  wellShaped : WellShaped width word
+  zeros : ∀ p, (word p).take (width - row) = List.replicate (width - row) 0
+
+/-- A leaf of such a word is the zeros, then `row` words. -/
+theorem RowShaped.leaf {width row : ℕ} {word : Word} (h : RowShaped width row word) (p : ℕ) :
+    ∃ words : List K, words.length = row ∧ word p = List.replicate (width - row) 0 ++ words :=
+  ⟨(word p).drop (width - row), by rw [List.length_drop, h.wellShaped p]; have := h.le; omega,
+    by rw [← h.zeros p, List.take_append_drop]⟩
+
+/-- A commitment whose proofs carry whole leaves takes every well-shaped word. -/
+theorem rowShaped_self {width : ℕ} {word : Word} :
+    RowShaped width width word ↔ WellShaped width word :=
+  ⟨fun h ↦ h.wellShaped, fun h ↦ ⟨le_rfl, h, fun p ↦ by simp⟩⟩
+
 /-- An event of an interactive run. -/
 inductive Ev where
   /-- The prover sent the scalar `x`. -/
@@ -145,6 +166,10 @@ def commits : List Ev → List (ℕ × ℕ × Word)
 def answer (h : List Ev) (i : ℕ) (positions : List ℕ) : Option (List (List K)) :=
   (commits h)[i]?.map fun c ↦ positions.map fun p ↦ c.2.2 (p % 2 ^ c.1)
 
+/-- The positions are leaves of the `i`-th commitment of `h`: below its `2^height`. -/
+def PositionsInRange (h : List Ev) (i : ℕ) (positions : List ℕ) : Prop :=
+  ∀ c, (commits h)[i]? = some c → ∀ q ∈ positions, q < 2 ^ c.1
+
 namespace VerifierProgram
 
 variable {α : Type}
@@ -155,7 +180,7 @@ def after : VerifierProgram α → List Ev → Option (VerifierProgram α)
   | read k, Ev.read x :: es => (k x).after es
   | sample k, Ev.sample c :: es => (k c).after es
   | grind b k, Ev.grind b' :: es => if b = b' then k.after es else none
-  | commit h w k, Ev.commit h' w' _ :: es => if h = h' ∧ w = w' then k.after es else none
+  | commit h w _ k, Ev.commit h' w' _ :: es => if h = h' ∧ w = w' then k.after es else none
   | query _ _ k, Ev.query rows :: es => (k rows).after es
   | _, _ :: _ => none
 
@@ -169,7 +194,7 @@ inductive Reachable (P : VerifierProgram α) : List Ev → Prop where
       Reachable P (h ++ [Ev.sample c])
   | grind {h b k} : Reachable P h → P.after h = some (grind b k) →
       Reachable P (h ++ [Ev.grind b])
-  | commit {h ht w k} (word : Word) : Reachable P h → P.after h = some (commit ht w k) →
+  | commit {h ht w r k} (word : Word) : Reachable P h → P.after h = some (commit ht w r k) →
       WellShaped w word → Reachable P (h ++ [Ev.commit ht w word])
   | query {h i ps k rows} : Reachable P h → P.after h = some (query i ps k) →
       answer h i ps = some rows → Reachable P (h ++ [Ev.query rows])
@@ -208,6 +233,11 @@ challenge (`absorbNonce`, `ground`), and rejects an absorption while it waits; o
 that challenge is the next event, drawn by the grind's own permutation. -/
 def GrindThenSample {α : Type} (P : VerifierProgram α) : Prop :=
   ∀ h b k, P.after h = some (.grind b k) → ∃ k', k = .sample k'
+
+/-- Every commitment's rows fit its leaves: the proof carries at most `width` words of a leaf, so
+the leaf the compiled verifier rebuilds, `width - row` zeros then the row, has `width` words. -/
+def RowsFit {α : Type} (P : VerifierProgram α) : Prop :=
+  ∀ h ht w r k, P.after h = some (.commit ht w r k) → r ≤ w
 
 /-- A history ends with a prover move (or is empty): the points at which a group of challenges
 can start. -/
@@ -263,7 +293,7 @@ structure CertG (P : VerifierProgram Bool) (G : List Ev → Prop) where
   grind : ∀ {h b k}, P.Reachable h → P.after h = some (.grind b k) → D h →
     D (h ++ [Ev.grind b])
   /-- A well-shaped commitment keeps doom. -/
-  commit : ∀ {h ht w k} (word : Word), P.Reachable h → P.after h = some (.commit ht w k) →
+  commit : ∀ {h ht w r k} (word : Word), P.Reachable h → P.after h = some (.commit ht w r k) →
     WellShaped w word → D h → D (h ++ [Ev.commit ht w word])
   /-- A group of challenges escapes doom with probability at most `ε`. -/
   group : ∀ {h p}, P.Reachable h → Boundary h → P.after h = some p →

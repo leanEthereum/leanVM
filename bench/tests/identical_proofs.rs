@@ -75,7 +75,7 @@ fn prove<P: Prover>(
     public_input: [E; 2],
     witness: &[(String, Vec<Vec<E>>)],
     log_inv_rate: usize,
-) -> Result<verifier::Proof, String> {
+) -> Result<Vec<u8>, String> {
     P::init();
     P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
 }

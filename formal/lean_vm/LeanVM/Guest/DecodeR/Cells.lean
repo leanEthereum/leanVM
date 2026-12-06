@@ -112,13 +112,16 @@ structure CellTabs where
   osWord9 : Array ℕ
   osCallWords : Array ℕ
   lqWords : Array ℕ
-  oqFnHeads : Array ℕ
-  oqFnRows : Array ℕ
+  oqFnOdd : Array ℕ
   oqFnSibs : Array ℕ
   oqFnArgs : Array ℕ
+  oqLoopL0 : Array ℕ
   oqLoopHeads : Array ℕ
   oqLoopRows : Array ℕ
   oqLoopSibs : Array ℕ
+  l0Row : Array ℕ
+  l0Rows : Array ℕ
+  oqFnFirst : Array ℕ
 
 /-- **The sites' packed cells**, built from the literals. -/
 def cellTabs : CellTabs :=
@@ -128,9 +131,10 @@ def cellTabs : CellTabs :=
     forsKidsCells.toArray, forsKids1Cells.toArray, pathBitsCells.toArray, pathKidsCells.toArray,
     pathKids1Cells.toArray, wotsSelsCells.toArray, wotsStartsCells.toArray, daWordsCells.toArray,
     aggWordsCells.toArray, verifySubWordsCells.toArray, osWord9Cells.toArray,
-    osCallWordsCells.toArray, lqWordsCells.toArray, oqFnHeadsCells.toArray, oqFnRowsCells.toArray,
-    oqFnSibsCells.toArray, oqFnArgsCells.toArray, oqLoopHeadsCells.toArray,
-    oqLoopRowsCells.toArray, oqLoopSibsCells.toArray⟩
+    osCallWordsCells.toArray, lqWordsCells.toArray, oqFnOddCells.toArray, oqFnSibsCells.toArray,
+    oqFnArgsCells.toArray, oqLoopL0Cells.toArray, oqLoopHeadsCells.toArray,
+    oqLoopRowsCells.toArray, oqLoopSibsCells.toArray, l0RowCellsCells.toArray,
+    l0RowsCellsCells.toArray, oqFnFirstCells.toArray⟩
 
 /-- **A site's cell `k`**: its number `k / 4`, shifted and masked (`Sites.cell`). -/
 def siteAt (a : Array ℕ) (k : ℕ) : ℕ := a.getD (k / 4) 0 >>> (16 * (k % 4)) &&& 65535
@@ -377,8 +381,8 @@ section Whir
 
 open LeanVM.Guest.Fast LeanVM.Guest.Exec LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
-theorem verifySubWords_list : siteList cellTabs.verifySubWords 20 =
-    (List.range 20).map fun k ↦ cellOf (fn_idx% verify_sub) (vsWords.getD k 0) := by
+theorem verifySubWords_list : siteList cellTabs.verifySubWords 22 =
+    (List.range 22).map fun k ↦ cellOf (fn_idx% verify_sub) (vsWords.getD k 0) := by
   refine (siteList_line (verifySubWords_ok conts)).trans ?_
   simp only [getN_eq]
   rfl
@@ -394,13 +398,13 @@ theorem key_div {j ci M : ℕ} (hci : ci < M) : (j * M + ci) / M = j ∧ (j * M 
   · rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hci]
 
 theorem osWord9_at {m : ℕ} (hm : m < ligNSizes) :
-    siteAt cellTabs.osWord9 m = cellOf (openStackedIdx m) 9 :=
+    siteAt cellTabs.osWord9 m = cellOf (openStackedIdx m) osCur :=
   siteAt_pts (osWord9_ok conts) hm
 
 /-- Every dispatch has six arguments. -/
 theorem osCallAt_args (j ci : ℕ) : (osCallAt j ci).args.length = 6 ∨ osCallAt j ci = osNone := by
   rw [osCallAt, getN_eq, getN_eq]
-  rcases h : (osCallsTab.getD j []).getD ci osNone with ⟨a, b, c, d, e, f, g, i, args, rets⟩
+  rcases h : (osCallsTab.getD j []).getD ci osNone with ⟨a, b, c, d, e, f, g, i, k, args, rets⟩
   by_cases hm : ci < (osCallsTab.getD j []).length
   · left
     have hmem : (osCallsTab.getD j []).getD ci osNone ∈ osCallsTab.flatten := by
@@ -418,39 +422,36 @@ theorem osCallAt_args (j ci : ℕ) : (osCallAt j ci).args.length = 6 ∨ osCallA
 
 /-- Entry `j`'s dispatch `ci`'s word `t` (`osWord`), in `open_stacked`'s frame. -/
 theorem osCallWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMaxCalls)
-    (ht : t < 10) :
-    siteAt cellTabs.osCallWords ((j * osMaxCalls + ci) * 10 + t) =
+    (ht : t < 9) :
+    siteAt cellTabs.osCallWords ((j * osMaxCalls + ci) * 9 + t) =
       cellOf (openStackedIdx (j % ligNSizes)) (osWord (osCallAt j ci) t) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
   refine (siteAt_rows (osCallWords_ok conts) (key_lt hj hci) ht).trans ?_
   simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add, osWord_eq _ (osCallAt_args j ci)]
 
-/-- The dispatch's `level_queries` words `13`, `15`, `18`, `7`. -/
+/-- The dispatch's `level_queries` word `t` (`lqVals`). -/
 theorem lqWords_at {j ci t : ℕ} (hj : j < osCallsTab.length) (hci : ci < osMaxCalls)
-    (ht : t < 4) :
-    siteAt cellTabs.lqWords ((j * osMaxCalls + ci) * 4 + t) =
-      cellOf (osCallAt j ci).lq ([13, 15, 18, 7].getD t 0) := by
+    (ht : t < 6) :
+    siteAt cellTabs.lqWords ((j * osMaxCalls + ci) * 6 + t) =
+      cellOf (osCallAt j ci).lq ((lqVals (osCallAt j ci).base).getD t 0) := by
   obtain ⟨h3, h4⟩ := key_div (j := j) hci
   refine (siteAt_rows (lqWords_ok conts) (key_lt hj hci) ht).trans ?_
   simp only [natSeq_eq, h3, h4, row_val, Nat.zero_add]
 
-theorem oqFnHeads_at {sh : ℕ} (hsh : sh < nShapes) :
-    siteAt cellTabs.oqFnHeads sh = cellOf (oqRep sh).fn 16 :=
-  siteAt_pts (oqFnHeads_ok conts) hsh
-
 theorem getD_range_lt {n j : ℕ} (hj : j < n) : (List.range n).getD j 0 = j := by
   rw [List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_range]
 
-theorem oqFnRows_at {sh j : ℕ} (hsh : sh < nShapes) (hj : j < oqRowMax) :
-    siteAt cellTabs.oqFnRows (sh * oqRowMax + j) = cellOf (oqRep sh).fn (17 + j) := by
-  refine (siteAt_rows (oqFnRows_ok conts) hsh hj).trans ?_
-  rw [row_val, getD_range_lt hj]
+/-- The first position's word `t` in its function's frame (`oqOddVals`). -/
+theorem oqFnOdd_at {sh t : ℕ} (hsh : sh < nShapes) (ht : t < 5) :
+    siteAt cellTabs.oqFnOdd (sh * 5 + t) = cellOf (oqRep sh).first (oqOddVals.getD t 0) := by
+  refine (siteAt_rows (oqFnOdd_ok conts) hsh ht).trans ?_
+  rw [row_val, Nat.zero_add]
 
 theorem oqFnSibs_at {sh j : ℕ} (hsh : sh < nShapes) (hj : j < oqSibMax) :
     siteAt cellTabs.oqFnSibs (sh * oqSibMax + j) =
-      cellOf (oqRep sh).fn (oqCh (oqS sh) 17 true + j) := by
+      cellOf (oqRep sh).first (oqAf + oqSibVal j) := by
   refine (siteAt_rows (oqFnSibs_ok conts) hsh hj).trans ?_
-  rw [row_val, getD_range_lt hj]
+  rw [row_val, oqSibVals, List.getD_map_range _ hj]
 
 theorem oqFnArgs_at {sh t : ℕ} (hsh : sh < nShapes) (ht : t < 9) :
     siteAt cellTabs.oqFnArgs (sh * 9 + t) = cellOf (oqRep sh).fn (oqArgVal (oqS sh) t) := by
@@ -458,24 +459,48 @@ theorem oqFnArgs_at {sh t : ℕ} (hsh : sh < nShapes) (ht : t < 9) :
   rw [row_val, Nat.zero_add]
   rfl
 
+/-- The first position's function's argument `t` in `opening_queries`' frame (`oqFirstVals`). -/
+theorem oqFnFirst_at {sh t : ℕ} (hsh : sh < nShapes) (ht : t < 8) :
+    siteAt cellTabs.oqFnFirst (sh * 8 + t) = cellOf (oqRep sh).fn (oqFirstVals.getD t 0) := by
+  refine (siteAt_rows (oqFnFirst_ok conts) hsh ht).trans ?_
+  rw [row_val, Nat.zero_add]
+
+/-- A level-0 iteration's word `t` in the loop's frame (`oqL0Vals`). -/
+theorem oqLoopL0_at {sh t : ℕ} (hsh : sh < nShapes) (ht : t < 8) :
+    siteAt cellTabs.oqLoopL0 (sh * 8 + t) = cellOf (oqRep sh).loop (oqL0Vals.getD t 0) := by
+  refine (siteAt_rows (oqLoopL0_ok conts) hsh ht).trans ?_
+  rw [row_val, Nat.zero_add]
+
 theorem oqLoopHeads_at {sh q : ℕ} (hsh : sh < nShapes) (hq : q < 2) :
     siteAt cellTabs.oqLoopHeads (sh * 2 + q) = cellOf (oqRep sh).loop (oqQ (oqS sh) q).1 := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
   refine (siteAt_pts (oqLoopHeads_ok conts) (key_lt hsh hq)).trans ?_
   simp only [natSeq_eq, h3, h4]
 
-theorem oqLoopRows_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j < oqRowMax) :
-    siteAt cellTabs.oqLoopRows ((sh * 2 + q) * oqRowMax + j) =
-      cellOf (oqRep sh).loop ((oqQ (oqS sh) q).2.1 + j) := by
-  obtain ⟨h3, h4⟩ := key_div (j := sh) hq
-  refine (siteAt_rows (oqLoopRows_ok conts) (key_lt hsh hq) hj).trans ?_
-  simp only [natSeq_eq, h3, h4, row_val, getD_range_lt hj]
+theorem oqLoopRows_at {sh j : ℕ} (hsh : sh < nShapes) (hj : j < oqRowMax) :
+    siteAt cellTabs.oqLoopRows (sh * oqRowMax + j) = cellOf (oqRep sh).loop (oqB0 + j) := by
+  refine (siteAt_rows (oqLoopRows_ok conts) hsh hj).trans ?_
+  rw [row_val, getD_range_lt hj]
 
 theorem oqLoopSibs_at {sh q j : ℕ} (hsh : sh < nShapes) (hq : q < 2) (hj : j < oqSibMax) :
     siteAt cellTabs.oqLoopSibs ((sh * 2 + q) * oqSibMax + j) =
-      cellOf (oqRep sh).loop (oqCh (oqS sh) (oqQ (oqS sh) q).2.1 (oqQ (oqS sh) q).2.2 + j) := by
+      cellOf (oqRep sh).loop ((oqQ (oqS sh) q).2 + oqSibVal j) := by
   obtain ⟨h3, h4⟩ := key_div (j := sh) hq
   refine (siteAt_rows (oqLoopSibs_ok conts) (key_lt hsh hq) hj).trans ?_
+  simp only [natSeq_eq, h3, h4, row_val, oqSibVals, List.getD_map_range _ hj]
+
+/-- The first position's row value `j` in the frame of `level0_row`'s arm `z`. -/
+theorem l0Row_at {z j : ℕ} (hz : z < 64) (hj : j < 64) :
+    siteAt cellTabs.l0Row (z * 64 + j) = cellOf (level0RowFns.getD z 1) (2 + j) := by
+  refine (siteAt_rows (l0RowCells_ok conts) hz hj).trans ?_
+  rw [row_val, getD_range_lt hj]
+
+/-- A level-0 iteration's row `q`'s value `j` in the frame of `level0_rows`' arm `z`. -/
+theorem l0Rows_at {z q j : ℕ} (hz : z < 64) (hq : q < 2) (hj : j < 64) :
+    siteAt cellTabs.l0Rows ((z * 2 + q) * 64 + j) =
+      cellOf (level0RowsFns.getD z 1) (l0Base z q + j) := by
+  obtain ⟨h3, h4⟩ := key_div (j := z) hq
+  refine (siteAt_rows (l0RowsCells_ok conts) (key_lt hz hq) hj).trans ?_
   simp only [natSeq_eq, h3, h4, row_val, getD_range_lt hj]
 
 end Whir

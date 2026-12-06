@@ -47,7 +47,7 @@ theorem termChk_find {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) :
 theorem progOk_guest : ProgOk coreProgram where
   loop f fn hf hl := by
     have h := termChk_find hf
-    have hn := fn_name_of_find hf
+    have hn := Program.id_of_find? hf
     simp only [termChk, bodyOf, hl, Bool.not_true, Bool.false_or, ↓reduceIte, Bool.and_eq_true] at h
     obtain ⟨⟨h1, h2⟩, h3⟩ := h
     obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp h2

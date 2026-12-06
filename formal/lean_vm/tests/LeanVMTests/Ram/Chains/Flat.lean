@@ -18,7 +18,7 @@ open LeanVM.Ram.Lang LeanVM.Parameters LeanVM.Semantics LeanVM.Ram.Lang.Flat
 /-! ## The readers -/
 
 ram_compile readKsC measure fun _ n _ ↦ n := readKs
-ram_compile readDigestsC measure fun _ n _ ↦ n := readDigests
+ram_compile readBytesC measure fun _ n _ ↦ n := readBytes
 ram_compile readInstrsC measure fun _ n _ ↦ n := readInstrs
 ram_compile readExecutionC := readExecution
 

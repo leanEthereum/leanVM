@@ -121,10 +121,16 @@ import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.B1.Merkle.Meaning
 import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.B1.Opening.Interface
+import LeanVM.Guest.B1.Opening.LeafPops
+import LeanVM.Guest.B1.Opening.LeafRun
+import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.B1.Opening.Level0
+import LeanVM.Guest.B1.Opening.Level0T
+import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.B1.Opening.Meaning
+import LeanVM.Guest.B1.Opening.Nodes
 import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Guest.B1.Opening.NovelSum
-import LeanVM.Guest.B1.Opening.QueriesCap
 import LeanVM.Guest.B1.Opening.QueriesComplete1
 import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Opening.QueriesFlat
@@ -138,12 +144,11 @@ import LeanVM.Guest.B1.Opening.QueriesPlaced1
 import LeanVM.Guest.B1.Opening.QueriesRow
 import LeanVM.Guest.B1.Opening.QueriesSound
 import LeanVM.Guest.B1.Opening.QueriesT
-import LeanVM.Guest.B1.Opening.QueriesW
 import LeanVM.Guest.B1.Opening.QueriesWalk
 import LeanVM.Guest.B1.Opening.Residual
-import LeanVM.Guest.B1.Opening.WalkDefs
 import LeanVM.Guest.B1.Opening.WalkMatch
 import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Sumcheck.Run
@@ -220,6 +225,10 @@ import LeanVM.Guest.B1.Opening.QueriesBody0
 import LeanVM.Guest.B1.Opening.QueriesBody1
 import LeanVM.Guest.B1.Opening.QueriesBody2
 import LeanVM.Guest.B1.Opening.QueriesBody3
+import LeanVM.Guest.B1.Opening.Level0Body0
+import LeanVM.Guest.B1.Opening.Level0Body1
+import LeanVM.Guest.B1.Opening.Level0Body2
+import LeanVM.Guest.B1.Opening.Level0Body3
 import LeanVM.Guest.B1.Bits.QueryWindowsBody0
 import LeanVM.Guest.B1.Bits.QueryWindowsBody1
 
@@ -320,10 +329,16 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Merkle.Meaning, []),
     (`LeanVM.Guest.B1.Opening.FoldAlg, []),
     (`LeanVM.Guest.B1.Opening.Interface, []),
+    (`LeanVM.Guest.B1.Opening.LeafPops, []),
+    (`LeanVM.Guest.B1.Opening.LeafRun, []),
+    (`LeanVM.Guest.B1.Opening.Level, []),
+    (`LeanVM.Guest.B1.Opening.Level0, []),
+    (`LeanVM.Guest.B1.Opening.Level0T, []),
+    (`LeanVM.Guest.B1.Opening.LoopFrames, []),
     (`LeanVM.Guest.B1.Opening.Meaning, []),
+    (`LeanVM.Guest.B1.Opening.Nodes, []),
     (`LeanVM.Guest.B1.Opening.NovelEval, []),
     (`LeanVM.Guest.B1.Opening.NovelSum, []),
-    (`LeanVM.Guest.B1.Opening.QueriesCap, []),
     (`LeanVM.Guest.B1.Opening.QueriesComplete1, []),
     (`LeanVM.Guest.B1.Opening.QueriesComplete2, []),
     (`LeanVM.Guest.B1.Opening.QueriesFlat, []),
@@ -337,12 +352,11 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.QueriesRow, []),
     (`LeanVM.Guest.B1.Opening.QueriesSound, []),
     (`LeanVM.Guest.B1.Opening.QueriesT, []),
-    (`LeanVM.Guest.B1.Opening.QueriesW, []),
     (`LeanVM.Guest.B1.Opening.QueriesWalk, []),
     (`LeanVM.Guest.B1.Opening.Residual, []),
-    (`LeanVM.Guest.B1.Opening.WalkDefs, []),
     (`LeanVM.Guest.B1.Opening.WalkMatch, []),
     (`LeanVM.Guest.B1.Opening.WalkPath, []),
+    (`LeanVM.Guest.B1.Opening.WalkTie, []),
     (`LeanVM.Guest.B1.Opening.Witness, []),
     (`LeanVM.Guest.B1.Sumcheck.MeaningP, []),
     (`LeanVM.Guest.B1.Sumcheck.Run, []),
@@ -495,6 +509,7 @@ open Lean Elab Command in
       [`LeanVM.Guest.B1.Sig.Interface]),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
+    (`LeanVM.Guest.B1.Opening.Level0Body, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
     (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),

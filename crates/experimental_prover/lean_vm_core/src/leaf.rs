@@ -76,7 +76,7 @@ pub struct Layout {
 }
 
 /// An evaluation claim on a committed column, settled against the witness.
-/// Reconstructed identically by both sides (its value rides the stream).
+/// Reconstructed identically by both sides (its value is in the proof).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ColumnClaim {
     pub col: usize,
@@ -675,7 +675,7 @@ fn sides<'a>(
 }
 
 /// The program's share of a bytecode leaf, `S = Σ_x α_x·P(ζ_lo, x)` over the slots `x` of the
-/// stacked bytecode `P` (§sec:e2e-bc), reduced to one evaluation of `P`. The stream: `S`, a
+/// stacked bytecode `P` (§sec:e2e-bc), reduced to one evaluation of `P`. The proof carries: `S`, a
 /// sumcheck of [`BUS_BITS`] degree-two rounds over `x`, the low bit bound first, ending at
 /// `r⃗`, then `P(ζ_lo, r⃗)`, whose product with `α̃(r⃗)` the verifier checks against the last round.
 fn prove_bytecode_share(push: &[Block], zeta: &[F128], w: &[F128], public: &[&[F64]], ps: &mut ProverState) {
@@ -720,7 +720,7 @@ pub(crate) struct BusProof {
 /// fingerprint follows the witness commitment (the only ordering the grand product
 /// needs), and the block structure is public, so no shape is observed.
 ///
-/// The stream, in order: the [`verifier::bus_grinding_bits`] grind and the fingerprint `(α⃗, β)`; the
+/// The proof carries, in order: the [`verifier::bus_grinding_bits`] grind and the fingerprint `(α⃗, β)`; the
 /// batched GKR ([`gkr::prove_products`]); the framework blocks' fresh column values; the
 /// bytecode's share ([`prove_bytecode_share`]).
 pub(crate) fn prove_balance(
@@ -917,7 +917,7 @@ mod tests {
             let planned = prove_products(pick(&built), ps0);
             let reference = prove_products(pick(&reference), ps1);
             assert_eq!((planned.point, planned.values), (reference.point, reference.values));
-            let [a, b] = proofs.map(|ps| ps.into_proof().stream);
+            let [a, b] = proofs.map(|ps| ps.into_proof());
             assert_eq!(a, b);
         }
     }

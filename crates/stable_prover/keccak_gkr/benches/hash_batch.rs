@@ -46,12 +46,14 @@ fn main() {
         let iv = verifier::Digest(primitives::hash::hash(LABEL)).words();
         let statement = [shape.n_log(), shape.depth(), log_inv_rate, 0].map(|w| w as u64);
         let mut ps = ProverState::new(iv, statement);
-        let commitment = pcs::commit(&mut ps, &committed, shape.stack_log(), log_inv_rate);
+        let held = shape.committed_len();
+        let commitment = pcs::commit(&mut ps, &committed[..held], shape.stack_log(), log_inv_rate);
         let output = tracing::info_span!("Output claim").in_scope(|| output_claim(&mut ps, shape, &inputs));
         // The output is not committed: a claim on it is bound in the transcript, as the VM's memory bus does.
         ps.add_scalars(&output.lanes);
         let openings = witness.prove(&mut ps, &committed, &output);
         let (ring, outputs) = openings.into_pcs_claims(0);
+        committed.truncate(held);
         pcs::open(&mut ps, commitment, committed, outputs.as_slice(), &ring);
         ps.into_proof()
     });
@@ -82,15 +84,7 @@ fn main() {
         pretty_integer((permutations as f64 / prove_s).round() as u64),
         prove.spread()
     );
-    let proof_bytes = proof.to_bytes().len();
-    let merkle_bytes = proof_bytes - 16 * proof.stream.len();
-    println!(
-        "  {:<32}: {:>11.1} KiB  ({} scalars, {:.1} KiB of Merkle openings)",
-        "proof size",
-        proof_bytes as f64 / 1024.0,
-        proof.stream.len(),
-        merkle_bytes as f64 / 1024.0
-    );
+    println!("  {:<32}: {:>11.1} KiB", "proof size", proof.len() as f64 / 1024.0);
 }
 
 /// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance drawn after its grind: the

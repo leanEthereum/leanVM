@@ -111,7 +111,7 @@ theorem vtPerm_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B
   | .subP c cs, h =>
     simp only [CoreMode.vtPerm, Bool.and_eq_true, beq_iff_eq, List.any_eq_true] at h
     obtain ⟨hn, p, hp, hc⟩ := h
-    have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain ⟨hPs, hCs, -, -, hPr, hCr⟩ := vt_groups_at hr hI ht
     -- each side: its ranks' values name groups in `[lo, hi)`, and every group there is some rank's
@@ -656,7 +656,7 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
     (h : CoreMode.vtExp fn G.gw x = true) : x.Holds σ' := by
   simp only [CoreMode.vtExp, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
   obtain ⟨⟨hn, hG⟩, h⟩ := h
-  have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
+  have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
   subst hf'
   obtain ⟨μ, lm, n, τ, hE⟩ := vt_exps hr hI ht
   obtain ⟨args, rets, fn', hf'', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
@@ -665,8 +665,7 @@ theorem vtExp_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
   have hall : ∀ a ∈ Res.topAtoms (fn% «verify_tables»).body, a.Holds r.img.read σ :=
     fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   -- the family's atoms hold at `σ'`: they name no ghost
-  have hng' := hng
-  simp only [CoreMode.ngB, Bool.and_eq_true, List.all_eq_true, Nat.blt_eq] at hng'
+  have hng' := CoreMode.ngB_spec hng
   have hall' : ∀ a ∈ CoreMode.vtAtoms, a.Holds r.img.read σ' := fun a ha ↦ by
     have ha' := vtAtoms_top a ha
     exact (Memory.atom_holds_congr a fun v hv ↦ hag v (hng'.1.2 v (topAtoms_uses ha' v hv))).mpr (hall a ha')

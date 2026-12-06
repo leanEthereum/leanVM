@@ -141,7 +141,7 @@ theorem csQ_step (hr : r.Ok) :
   have hcal := List.all_eq_true.mp (Res.calls_sites (Res.termCallers_all fnI (List.mem_of_find?_eq_some hfI)) hw c hc)
     (Tables.lName B1.columnSelectorS κ, fn_idx% «check_opening_terminal»)
     (CoreMode.FnReg.stCallers_of_column_selector _ (List.mem_map.mpr ⟨κ, List.mem_range.mpr hκ, rfl⟩))
-  have hnI := Da.fn_name_of_find hfI
+  have hnI := Program.id_of_find? hfI
   rw [hcf, hf] at hcal
   simp only [bne_self_eq_false, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at hcal
   have hct : fI = fn_idx% «check_opening_terminal» := by

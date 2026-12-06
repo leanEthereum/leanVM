@@ -28,34 +28,30 @@ def osWordsLen (c : OsCfg) : ℕ :=
 def osPreQ (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : OsSt :=
   let fin := lvl = c.yrLevel
   let rt := osRates c lvl s
-  let f := osRounds true lv.foldsOff lv.folds rt.2
+  let f := osRounds c true lv.foldsOff lv.folds rt.2
   let m := if fin then osFinalMsg c lv f.2 else osCommit c lvl lv f.2
   let gr := osQGrind m.2
   let sq := osPositions c lvl gr.2
   let la := if fin then (([] : List Stmt), sq.2) else osLam sq.2
-  let h := if fin then osHsFinal c lv la.2 else osHsMid lvl lv la.2
+  let h := if fin then osHsFinal c lv la.2 else osHsMid c lvl lv la.2
   h.2
 
 /-- The arguments and returns of `osQueries c lvl lv s`'s dispatch into `level_queries`. -/
 def osQCallOf (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List V × List V :=
   let fin := lvl = c.yrLevel
-  let li : List Stmt × ℕ × ℕ × OsSt :=
-    if fin then ([osCst s.k (word 0 0), osCst (s.k + 1) (word 0 0)], s.k, s.k + 1, { s with k := s.k + 2 })
-    else ([], s.lam, s.lamInv, s)
-  let cf := osMatS c.plan osCoefs (2 * lv.foldsOff) li.2.2.2
+  let li : List Stmt × ℕ × OsSt :=
+    if fin then ([osCst s.k (word 0 0)], s.k, { s with k := s.k + 1 }) else ([], s.lam, s)
+  let cf := osMatS c.plan (osCoefs c) (2 * lv.foldsOff) li.2.2
   let hp : List Stmt × ℕ × OsSt :=
-    if fin then ([], s.hs, cf.2.2) else osMatS c.plan osHs (lvl * hsStride) cf.2.2
-  ([li.2.1, li.2.2.1, cf.2.1, hp.2.1, s.lp, s.lw].map V.n, osRun hp.2.2.k 4)
+    if fin then ([], s.hs, cf.2.2) else osMatS c.plan (osHs c) (lvl * hsStride) cf.2.2
+  ([li.2.1, cf.2.1, hp.2.1, s.lp, osZeros c, osTabs].map V.n, osRun hp.2.2.k 3)
 
 /-- The base of level `lvl`'s rows: `1` at level `0`. -/
 abbrev lvBase (lvl : ℕ) : ℕ := if lvl = 0 then 1 else 0
 
 /-- The `opening_queries` specialization level `lvl`'s `level_queries` calls. -/
-def osOqName (c : OsCfg) (lvl : ℕ) (lv : OsLv) : FnId :=
-  let fin := lvl = c.yrLevel
+def osOqName (lvl : ℕ) (lv : OsLv) : FnId :=
   oqName (lvBase lvl) lv.folds lv.leafCells (lv.depth - lv.capDepth)
-    (if fin then lv.logCols else 0) (if fin then c.yrLen + lv.folds else 0)
-    (if fin then c.yrLog + 1 else 0) (if fin then 1 else 0)
 
 /-- `level_queries`' body at level `lvl`. -/
 def osLqBody (c : OsCfg) (lvl : ℕ) (lv : OsLv) : List Stmt :=
@@ -64,21 +60,24 @@ def osLqBody (c : OsCfg) (lvl : ℕ) (lv : OsLv) : List Stmt :=
     (if fin then lv.logCols else 0) (if fin then c.yrLen + lv.folds else 0)
     (if fin then c.yrLog + 1 else 0) (if fin then 1 else 0)
 
-/-- A deployed `opening_queries` specialization's entry `(name, loop, shape)`. -/
-def oqEntry (name : FnId) : Option (FnId × FnId × OqShape) :=
+/-- A deployed `opening_queries` specialization's entry `(name, loop, first, shape)`. -/
+def oqEntry (name : FnId) : Option (FnId × FnId × FnId × OqShape) :=
   openingQueriesLoops.find? (·.1 == name)
 
 /-- The loop helper of the specialization `name`. -/
 def oqLoopOf (name : FnId) : FnId := ((oqEntry name).map (·.2.1)).getD 0
 
+/-- The specialization `name`'s `opening_first`, its first position's function at level 0. -/
+def oqFirstOf (name : FnId) : FnId := ((oqEntry name).map (·.2.2.1)).getD 0
+
 /-- The shape of no specialization. -/
-def oqShapeZero : OqShape := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, []⟩
+def oqShapeZero : OqShape := ⟨0, 0, 0, 0⟩
 
 /-- The shape of the specialization `name`. -/
-def oqShapeOf (name : FnId) : OqShape := ((oqEntry name).map (·.2.2)).getD oqShapeZero
+def oqShapeOf (name : FnId) : OqShape := ((oqEntry name).map (·.2.2.2)).getD oqShapeZero
 
 /-- The shape of entry `i` of `openingQueriesLoops`. -/
-def oqShapeAt (i : ℕ) : OqShape := (openingQueriesLoops[i]?.map (·.2.2)).getD oqShapeZero
+def oqShapeAt (i : ℕ) : OqShape := (openingQueriesLoops[i]?.map (·.2.2.2)).getD oqShapeZero
 
 end
 end LeanVM.Guest.B1.Whir

@@ -234,6 +234,8 @@ export MachineEncoding (encodeValue)
 
 open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
 
+/-- A byte: its number. -/
+instance : MachineEncoding UInt8 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding UInt64 := ⟨fun x ↦ .nat x.toNat⟩
 instance : MachineEncoding ℕ := ⟨.nat⟩
 instance {n : ℕ} : MachineEncoding (Fin n) := ⟨fun i ↦ .nat i.val⟩
@@ -294,9 +296,6 @@ instance : MachineEncoding Semantics.LeanIsaProgram :=
 
 instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o.leafIndex,
     encodeValue o.leaf, encodeValue o.path]⟩
-
-instance : MachineEncoding Proof :=
-  ⟨fun π ↦ .constructor 0 [encodeValue π.stream, encodeValue π.openings]⟩
 
 instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
   ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,

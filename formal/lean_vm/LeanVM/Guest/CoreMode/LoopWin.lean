@@ -12,7 +12,7 @@ import LeanVM.Guest.StmtsAppend
 /-!
 # A long loop helper's checks in windows
 
-`LoopOkC`'s passes over a body (`loopBB`, `callsBL`, `topOk`, `noPtrL`, `calleePtrOk`, `noFA`, the
+`LoopOkC`'s passes over a body (`loopBB`, `callsBL`, `topOk`, `calleePtrOk`, `rdFree`, the
 conditional calls' conditions, the `match`es' lengths) and over its code (`tgtOk`, `jtdOk`) are each one
 kernel evaluation; for `main_loop2` each takes past the memory a module may take. Every one of them is
 additive over a split of the body or of the code, so it is checked over consecutive slices (`Wins`), each its own
@@ -69,18 +69,18 @@ theorem wins_fold {α : Type} {cut : α → ℕ} {P : ℕ → α → Prop} {e : 
 /-! ## The body's statements -/
 
 /-- What a long loop helper's checks ask of each statement of its body: a call's callee checked
-(`callsBL`), guaranteeing no pointer cell (`calleePtrOk`) and no pointer run (`noPtrL`); no `frameAddr`
-(`noFA`); a conditional call's condition at no nonzero constant's cell (`loopShapeOk0`). -/
+(`callsBL`), guaranteeing no pointer cell (`calleePtrOk`); no `frameAddr` (`noFA`); a conditional call's condition
+at no nonzero constant's cell (`loopShapeOk0`). -/
 noncomputable def winP (Cf : CFun) (s : Stmt) : Bool :=
   (match s with
-    | .call g args _ => callChk Cf g args && (Cf.sigOf g).postPR.isEmpty
+    | .call g args _ => callChk Cf g args
     | _ => true) && calleePtrOk Cf s &&
   (match s with
     | .atom (.frameAddr ..) => false
     | .callIf c _ _ => !Cf.X.nzAt (Cf.X.locAt c.idx)
     | _ => true)
 
-/-- A statement of a window: an atom, a call, a branch or a `match` (no conditional call). -/
+/-- A statement of a window: an atom, a call, a branch or a `match` (no conditional call, no dispatch). -/
 def isBW : Stmt → Bool
   | .atom _ | .call .. | .ite .. | .match_ .. => true
   | _ => false
@@ -217,11 +217,13 @@ noncomputable def loopShapeRest0 (Cf : CFun) : Bool :=
 
 /-- **`loopShapeOkC` but its pass over the body**, and no residual divisors of the frame walk. -/
 noncomputable def loopShapeRest (Cf : CFun) : Bool :=
-  loopShapeRest0 Cf && trieNil Cf.frame.nzr && hiRes Cf.frame.sig Cf.gl Cf.fn.params.length Cf.H.sig.ghosts Cf.H.res
+  loopShapeRest0 Cf && trieNil Cf.frame.nzr &&
+    hiRes Cf.frame.sig Cf.gl Cf.fn.params.length Cf.H.sig.ghosts Cf.H.res &&
+    offRes Cf.frame.sig (tailPass Cf.fn.body) Cf.H.res
 
 /-- **A long loop helper's passes, in windows**: the body's statements before the tail call (`LWins`,
-their `match`es' lengths `ml`), its tail (`tailL`), the code (`CWins`), the rest of the shape, the
-signatures' pointer runs, or no reader on the body (`rdFree`). -/
+their `match`es' lengths `ml`), its tail (`tailL`), the code (`CWins`), the rest of the shape, and no pointer run
+guaranteed or no reader on the body (`rdFree`). -/
 structure LoopWins (K : Mode.Cert) (Cf : CFun) (ml : List (ℕ × ℕ)) (cs : List (ℕ × List (ℕ × ℕ))) (ccs : List ℕ) :
     Prop where
   hml : ml = (cs.map (·.2)).flatten
@@ -229,13 +231,14 @@ structure LoopWins (K : Mode.Cert) (Cf : CFun) (ml : List (ℕ × ℕ)) (cs : Li
   tail : tailL Cf = true
   code : CWins Cf K.E ml K.code K.code.length 0 ccs
   rest : loopShapeRest Cf = true
-  ptr : (Cf.H.sig.prePR.isEmpty && Cf.H.sig.postPR.isEmpty || stmtsAll rdFree Cf.fn.body) = true
+  ptr : (Cf.H.sig.postPR.isEmpty || stmtsAll rdFree Cf.fn.body) = true
 
 /-- **The fields of `LoopOkC` the windows give.** -/
 theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} {cs : List (ℕ × List (ℕ × ℕ))}
     {ccs : List ℕ} (h : LoopWins K Cf ml cs ccs) :
     loopBB Cf.fn = true ∧ callsBL Cf = true ∧ Cf.fn.body.all topOk = true ∧
-      (stmtsAll rdFree Cf.fn.body || noPtrL Cf) = true ∧ stmtsAll (calleePtrOk Cf) Cf.fn.body = true ∧
+      (Cf.H.sig.postPR.isEmpty || stmtsAll rdFree Cf.fn.body) = true ∧
+      stmtsAll (calleePtrOk Cf) Cf.fn.body = true ∧
       noFA Cf.fn.body = true ∧ tgtOk Cf K.code = true ∧ jtdOk Cf K.E K.code = true ∧ loopShapeOkC Cf = true := by
   obtain ⟨hml, hb, ht, hc, hr, hp⟩ := h
   obtain ⟨-, hw⟩ := lwins_spec hb
@@ -272,7 +275,11 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
     rw [dspLens, stmtsFM_eq, List.filterMap_eq_nil_iff]
     intro s hs
     cases s with
-    | dispatch x fs a r => exact absurd hs (loopBB_noDsp hBB)
+    | dispatch x fs a r =>
+      rcases hall _ hs with ⟨hbw, -⟩ | h | h
+      · simp [isBW] at hbw
+      · cases h
+      · cases h
     | _ => rfl
   obtain ⟨-, htg, hjt⟩ := cwins_spec le_rfl hc
   rw [slice_all] at htg hjt
@@ -280,8 +287,9 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
     ?_, ?_, ?_⟩
   · rcases hall s hs with ⟨hbw, hp⟩ | rfl | rfl
     · cases s with
-      | call g args' rets => simp only [winP, Bool.and_eq_true] at hp; exact hp.1.1.1
+      | call g args' rets => simp only [winP, Bool.and_eq_true] at hp; exact hp.1.1
       | callIf => simp [isBW] at hbw
+      | dispatch => simp [isBW] at hbw
       | _ => rfl
     · simp
     · rfl
@@ -291,21 +299,7 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
     intro s hs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
     rcases hs with rfl | rfl <;> rfl
-  · simp only [Bool.or_eq_true]
-    rcases Bool.or_eq_true_iff.mp hp with hp | hp
-    swap
-    · exact Or.inl hp
-    right
-    simp only [Bool.and_eq_true] at hp
-    simp only [noPtrL, hp.1, hp.2, Bool.true_and]
-    refine stmtsAll_of fun s hs ↦ ?_
-    rcases hall s hs with ⟨hbw, hp⟩ | rfl | rfl
-    · cases s with
-      | call g args' rets => simp only [winP, Bool.and_eq_true] at hp; exact hp.1.1.2
-      | callIf => simp [isBW] at hbw
-      | _ => rfl
-    · simp
-    · rfl
+  · exact hp
   · have := hP s hs
     simp only [winP, Bool.and_eq_true] at this
     exact this.1.2
@@ -320,10 +314,11 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
   · rw [jtdOk, Exec.listSeq_eq, Exec.listSeq_eq, hML, hDL]; exact hjt
   · have e : loopShapeOkC Cf = ((loopShapeRest0 Cf && stmtsAll (fun s ↦ match s with
         | .callIf c _ _ => !Cf.X.nzAt (Cf.X.locAt c.idx)
-        | _ => true) Cf.fn.body) && hiRes Cf.frame.sig Cf.gl Cf.fn.params.length Cf.H.sig.ghosts Cf.H.res) := rfl
-    rw [loopShapeRest, Bool.and_eq_true, Bool.and_eq_true] at hr
-    rw [e, Bool.and_eq_true, Bool.and_eq_true]
-    refine ⟨⟨hr.1.1, stmtsAll_of fun s hs ↦ ?_⟩, hr.2⟩
+        | _ => true) Cf.fn.body) && hiRes Cf.frame.sig Cf.gl Cf.fn.params.length Cf.H.sig.ghosts Cf.H.res &&
+        offRes Cf.frame.sig (tailPass Cf.fn.body) Cf.H.res) := rfl
+    rw [loopShapeRest, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hr
+    rw [e, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true]
+    refine ⟨⟨⟨hr.1.1.1, stmtsAll_of fun s hs ↦ ?_⟩, hr.1.2⟩, hr.2⟩
     have := hP s hs
     cases s with
     | callIf c' g' a' => simp only [winP, Bool.and_eq_true] at this; simpa using this.2
@@ -333,9 +328,9 @@ theorem loopFields_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} 
 theorem nzr_of_wins {K : Mode.Cert} {Cf : CFun} {ml : List (ℕ × ℕ)} {cs : List (ℕ × List (ℕ × ℕ))}
     {ccs : List ℕ} (h : LoopWins K Cf ml cs ccs) : nzrOk Cf K.F.res K.code = true := by
   have hr := h.rest
-  rw [loopShapeRest, Bool.and_eq_true, Bool.and_eq_true] at hr
+  rw [loopShapeRest, Bool.and_eq_true, Bool.and_eq_true, Bool.and_eq_true] at hr
   unfold nzrOk
-  exact List.all_eq_true.mpr fun i _ ↦ by rw [Check.getF_eq, trieNil_get hr.1.2]
+  exact List.all_eq_true.mpr fun i _ ↦ by rw [Check.getF_eq, trieNil_get hr.1.1.2]
 
 end
 

@@ -938,35 +938,6 @@ theorem mapMLoop_le {α β : Type} (f : α → Option β) (pf : α → ℕ) {c :
         by omega] at ih ⊢
       kit_omega
 
-/-- `List.modifyHead f l`. -/
-theorem modifyHead_le {α : Type} (f : α → α) (pf : α → ℕ) {c : ℕ} (l : List α)
-    (h : ∀ x, pf x ≤ c) : List.modifyHead.c0.price f pf l ≤ c + 2 * step := by
-  rw [List.modifyHead.c0.price_eq]
-  cases l with
-  | nil => simp only []; kit_omega
-  | cons x l => have := h x; simp only []; kit_omega
-
-/-- `List.modifyTailIdx`'s walk to index `n`, then `f` on the tail. -/
-theorem modifyTailIdxGo_le {α : Type} (f : List α → List α) (pf : List α → ℕ) {c : ℕ}
-    (h : ∀ x, pf x ≤ c) : ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
-      List.modifyTailIdx.go.c0.price f pf n l ≤ loop n 0 + c + step
-  | 0, l, _ => by
-    have := op_eq0_le_word (a := 0) (by decide)
-    have := h l
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    simp only [Nat.rec_zero, loop]
-    kit_omega
-  | n + 1, l, hn => by
-    have := op_eq0_le_word hn
-    have := op_le_word (o := .truncatedSubtract) hn (b := 1) (by decide)
-    rw [List.modifyTailIdx.go.c0.price_eq]
-    cases l with
-    | nil => simp only [loop_succ]; simp only [loop]; kit_omega
-    | cons x l =>
-      have ih := modifyTailIdxGo_le f pf h n l (by omega)
-      simp only [Nat.lt_add_one, ↓reduceIte, loop_succ]
-      kit_omega
-
 /-- `Nat.log2`'s recursion on numbers below `2^k`, `k ≤ 64`. -/
 theorem log2Rec_le : ∀ (k m : ℕ), k ≤ 64 → m < 2 ^ k →
     LeanVM.Ram.Lang.Rewrite.log2Rec.c0.price m ≤ 182 * k + 105
@@ -1028,14 +999,94 @@ theorem powSq_le (a : LeanVM.Parameters.K) {n k : ℕ} (hn : n < 2 ^ k) (hk : k 
       link_norm
       split <;> omega
 
+/-! ## Sums -/
+
+private theorem sum_atoms : closure 0 = 20 ∧ capture 0 = 0 := ⟨rfl, rfl⟩
+
+private theorem foldr_add_eq (l : List ℕ) : List.foldr (fun x1 x2 ↦ x1 + x2) 0 l = l.sum := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => rw [List.foldr_cons, ih, List.sum_cons]
+
+/-- A sum of numbers whose total is below `2^64`. -/
+theorem sumNat_price_le : ∀ l : List ℕ, l.sum < 2 ^ 64 →
+    List.sum.c0.price l ≤ loop l.length 47 + 102
+  | [], _ => by
+    rw [List.sum.c0.price_eq, List.foldr.c0.price_eq]
+    simp only [List.length_nil, loop]
+    kit_omega [sum_atoms]
+  | x :: l, h => by
+    have ih := sumNat_price_le l (by simp at h; omega)
+    have := op_le_word (o := .add) (a := x) (b := l.sum) (by simp at h; omega)
+      (by simp at h; omega)
+    rw [List.sum.c0.price_eq] at ih ⊢
+    rw [List.foldr.c0.price_eq]
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, loop_succ, foldr_add_eq]
+    rw [List.sum.c0.lam0.price_eq]
+    kit_omega [sum_atoms]
+
 /-! ## Skeletons -/
 
 /-- The shapes `(height, width)` of a skeleton's commitments, in order: the roots its replay
-appends. -/
+appends, without their rows (`skelShapes`). -/
 def commitShapes : List LeanVM.Protocol.EndToEnd.Sound.Op → List (ℕ × ℕ)
   | [] => []
-  | .commit h w :: sk => (h, w) :: commitShapes sk
+  | .commit h w _ :: sk => (h, w) :: commitShapes sk
   | _ :: sk => commitShapes sk
+
+/-- A skeleton's openings `(root, depth, count)`, in order. -/
+def queryShapes : List LeanVM.Protocol.EndToEnd.Sound.Op → List (ℕ × ℕ × ℕ)
+  | [] => []
+  | .query i d c :: sk => (i, d, c) :: queryShapes sk
+  | _ :: sk => queryShapes sk
+
+@[simp] theorem queryShapes_nil : queryShapes [] = [] := rfl
+@[simp] theorem queryShapes_read (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.read :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_sample (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.sample :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_grind (b : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.grind b :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_commit (h w r : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.commit h w r :: sk) = queryShapes sk := rfl
+@[simp] theorem queryShapes_query (i d c : ℕ) (sk : List LeanVM.Protocol.EndToEnd.Sound.Op) :
+    queryShapes (.query i d c :: sk) = (i, d, c) :: queryShapes sk := rfl
+
+/-- A skeleton's commitment is among its shapes. -/
+theorem mem_commitShapes_of_mem {h w r : ℕ} : ∀ {sk : List LeanVM.Protocol.EndToEnd.Sound.Op},
+    .commit h w r ∈ sk → (h, w) ∈ commitShapes sk
+  | op :: sk, hm => by
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact List.mem_cons_self
+    · have := mem_commitShapes_of_mem hm
+      cases op <;> simp [commitShapes, this]
+
+/-- A skeleton's opening is among its shapes. -/
+theorem mem_queryShapes_of_mem {i d c : ℕ} : ∀ {sk : List LeanVM.Protocol.EndToEnd.Sound.Op},
+    .query i d c ∈ sk → (i, d, c) ∈ queryShapes sk
+  | op :: sk, hm => by
+    rcases List.mem_cons.mp hm with rfl | hm
+    · exact List.mem_cons_self
+    · have := mem_queryShapes_of_mem hm
+      cases op <;> simp [this]
+
+/-- **An operation a replay's price reads**: a commitment at most `64` high with rows of at most
+`64` words, an opening of one of the first `64` roots at at most `256` positions of at most `64`
+bits. -/
+def OpSmall : LeanVM.Protocol.EndToEnd.Sound.Op → Prop
+  | .commit h _ r => h ≤ 64 ∧ r ≤ 64
+  | .query i d c => i ≤ 64 ∧ d ≤ 64 ∧ c ≤ 256
+  | _ => True
+
+/-- A root's height and width. -/
+def rootShape (x : LeanVM.Protocol.Digest256 × ℕ × ℕ × ℕ) : ℕ × ℕ := (x.2.1, x.2.2.1)
+
+theorem commitShapes_eq_skelShapes : ∀ sk : List LeanVM.Protocol.EndToEnd.Sound.Op,
+    commitShapes sk = (LeanVM.Extraction.AS.Direct.skelShapes sk).map fun s ↦ (s.1, s.2.1)
+  | [] => rfl
+  | op :: sk => by
+    cases op <;>
+      simp [commitShapes, LeanVM.Extraction.AS.Direct.skelShapes, commitShapes_eq_skelShapes sk]
 
 end
 

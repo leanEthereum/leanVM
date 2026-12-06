@@ -70,15 +70,15 @@ theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) :
   have hmain : r.adv.mainFrame < maxCells := by
     show Data.adviceMainFrame < maxCells
     decide
-  obtain ⟨tab, T, hT, hspec, hmc⟩ := G.certs.spec
+  obtain ⟨tab, T, hT, hspec, hmc, hms⟩ := G.certs.spec
   obtain ⟨t, he, hv, -, -, -, -, hsz⟩ := execute_complete_guest (prog := guestProgram) (Ks := Ks) (Km := Km)
     (E0 := E0)
-    (Ct := CoreMode.ctOf r.img tab) (Q := guestQ tab T r.img) (X := X r) (Pro := Pro r) hκ hn hr.valid guest_decodable hmain
+    (Ct := CoreMode.ctOfS r.img tab E0 T) (Q := guestQ tab E0 T r.img) (X := X r) (Pro := Pro r) hκ hn hr.valid guest_decodable hmain
     (fun C hC ↦ progOk_of G.certs hC)
     (fun C hC K hK ↦ frameSpec_guest (hspec K hK) hC rfl ((progOk_of G.certs hC).ok K hK) r.img (OnRun X r)
       hκ (fun s h ↦ ⟨r.n, h.2.2⟩) (fun Cf hCf he ↦ G.core r hr K hK Cf (hT Cf hCf) he)
       (fun s op s1 s' hY hop e1 hm e ↦ G.used r hr { s' with steps := s'.steps + 1 }
-        (G.keepOp r hr C hC s op s1 s' hY hop e1 hm e))) (CoreMode.ctOf_none (CoreMode.hcFind_none hmc))
+        (G.keepOp r hr C hC s op s1 s' hY hop e1 hm e))) (ctOfS_none (hspec Km G.certs.main) hmc hms r.img)
     (fun C hC ↦
       { hint := fun s hX hs hon pre h post hp s1 e hm hin ↦ by
           have hh : h ∈ (C.hints[s.pc]?).getD [] := by rw [hp]; simp
@@ -151,17 +151,15 @@ def guestRun (advice : Digest256 → NodeStatement → NodeWitness → Advice) (
     (advice (deployedIv guestProgram) statement witness)
 
 /-- **The executor runs the guest program to completion on the advice**, within `2^30` committed
-cells, on every node `GuestExecutionComplete` covers, or a child's proof exhibits a Keccak-256
-collision. -/
+cells, on every node `GuestExecutionComplete` covers. -/
 def AdviceComplete (advice : Digest256 → NodeStatement → NodeWitness → Advice) : Prop :=
   ∀ statement witness,
     NodeRelation (bytecodeWords guestProgram) (deployedIv guestProgram) statement witness →
     DeployedLimits statement witness →
-    (∃ execution, guestRun advice statement witness = .ok execution ∧
+    ∃ execution, guestRun advice statement witness = .ok execution ∧
       ValidExecution guestProgram
         (PublicInput.ofDigest (statementDigest (deployedIv guestProgram) statement)) execution ∧
-      execution.committedSize ≤ 2 ^ 30) ∨
-    ∃ child ∈ witness.children, Completeness.OpeningsCollide child.proof
+      execution.committedSize ≤ 2 ^ 30
 
 end
 

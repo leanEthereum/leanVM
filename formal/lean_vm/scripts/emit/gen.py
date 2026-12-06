@@ -296,9 +296,15 @@ class Gen(E.Emitter):
                 if self.avail_load(st.sc, d, p, off):
                     return 1, None
                 f = st.sc.fa.get(p)
+                plain = lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == p
                 if f is not None and f[1] + off <= FOLD_MAX:
-                    return 2, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][:3] == [f[0], f[1] + off, d]
-                return 0, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == p
+                    folded = lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][:3] == [f[0], f[1] + off, d]
+                    # the compiler folds a load through a name bound to the address, not one through a word read
+                    # back from memory that shares the address's cell: the code says which
+                    j = self.plumb_run(st.pc, lambda i: folded(i) or plain(i), st.sc.copy())[1]
+                    if folded(j) or not plain(j):
+                        return 2, folded
+                return 0, plain
             if t == 'touch':
                 p = c(a[2])
                 return 0, lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][0] == p

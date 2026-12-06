@@ -55,8 +55,9 @@ A loop helper is named by the loops lowered before it in the function it is lowe
 function: `__loopN_f`, as the compiler names it.
 
 Three places do not reproduce the compiler exactly; none changes a relation. An `addr` pointer
-is a value of its own (`Atom.frameAddr`), where the compiler folds the frame offset into it, so
-the compiler's `FOLD_MAX` test on such a pointer counts that offset and this one does not; a
+is a value of its own (`Atom.frameAddr`), where the compiler folds the frame offset into an access
+through it, or reads it through its own cell when it has one; either way the compiler's `FOLD_MAX`
+test on such a pointer counts that offset and this one does not; a
 hint left pending at the end of a branch gets the compiler's anchor (`SET 0`) when no atom
 followed it, which may differ where the compiler's sharing emitted nothing; and four `keccak`
 message cells are used in place (`sponge_run`) only when they are one run of the expansion

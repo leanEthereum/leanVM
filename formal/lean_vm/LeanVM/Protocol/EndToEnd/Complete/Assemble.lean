@@ -27,7 +27,7 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | phase | honest script | fact handed on |
 | --- | --- | --- |
 | `readAnnouncedSizes` | `announce s ρ` | the layout is `verifierLayout prog s`, the rate `ρ` |
-| `commitStack` | the stack's word | the commitments are `[stackCommit μ ρ q]` |
+| `commitStack` | the stack's word, zero past the blocks | the commitments are `[stackCommit μ ρ q]` |
 | `readOod` | `hOod` | the out-of-domain claim holds and is multilinear |
 | `verifyBusBalance` | `Phases.bus` | `BusGood`; its claims are on the framework's columns |
 | `tablePhase` | `Phases.table` | the claims are true, the output lanes' the honest ones |
@@ -38,7 +38,7 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 
 `Phases` packages the four phase scripts whose proofs live in their own modules, and
 `Phases.Honest` their simulation statements; `follows_verifyExecution` composes them with the
-proved steps (`follows_readSizes`, `follows_commitStack`, `follows_readOod`,
+proved steps (`follows_readSizes`, `follows_commitStack_leanIsa`, `follows_readOod`,
 `follows_publicInputPhase`, `follows_verifyStackedOpening`). The stacked opening's completeness is
 `Whir.Complete.openingComplete` (`Whir.Complete.OpeningProof`); the opening receives
 at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bus's and the public
@@ -123,12 +123,13 @@ noncomputable def honestRun (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (q : 
   honestOpening (leanIsaμ prog s) ρ q (openingClaims prog s rs kr.1 ood)
 
 /-- **The honest run follows `verify_execution`.** For sizes admissible for the program, a valid
-rate, a stack satisfying `M3Holds` of the leanISA instance, honest phases and the stacked opening's
-completeness, the honest run follows the verifier program from no commitment: every `require`
-passes, whatever the challenges. -/
+rate, a stack satisfying `M3Holds` of the leanISA instance and zero past its blocks, honest phases
+and the stacked opening's completeness, the honest run follows the verifier program from no
+commitment: every `require` passes, whatever the challenges. -/
 theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ} {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog)
-    (hρ : validRate ρ) (hq : M3Holds (inst prog s) input q) (P : Phases) (hP : P.Honest prog s q) :
+    (hρ : validRate ρ) (hq : M3Holds (inst prog s) input q) (hz : ZeroPastBlocks prog s q)
+    (P : Phases) (hP : P.Honest prog s q) :
     Follows (fun _ _ _ ↦ True) (honestRun prog s ρ q P)
       (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
           [] := by
@@ -138,7 +139,7 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   refine Follows.bind (fun cs₁ _ b hb ↦ ?_) _ _ _ (follows_readSizes prog hs hρ [])
   obtain ⟨rfl, rfl⟩ := hb
   simp only [stackLog_verifierLayout]
-  refine Follows.bind (fun cs₂ _ _ hc ↦ ?_) _ _ _ (follows_commitStack hadm q [])
+  refine Follows.bind (fun cs₂ _ _ hc ↦ ?_) _ _ _ (follows_commitStack_leanIsa prog hs hρ hz [])
   subst hc
   refine Follows.bind (fun cs₂' ood ood' hc ↦ ?_) _ _ _ (follows_readOod q _)
   obtain ⟨rfl, rfl, hoh, hom⟩ := hc
@@ -201,19 +202,20 @@ attribute [local irreducible] Follows in
 theorem follows_leanVmProgram {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Holds (inst prog s) input q) (P : Phases) (hP : P.Honest prog s q) :
+    (hq : M3Holds (inst prog s) input q) (hz : ZeroPastBlocks prog s q) (P : Phases)
+    (hP : P.Honest prog s q) :
     Follows (fun _ _ b ↦ b = true) (honestProver prog s ρ q P)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) [] := by
   rw [leanVmProgram_eq]
-  exact Follows.bind_of (follows_verifyExecution hs hρ hq P hP) fun _ _ _ _ ↦ follows_ret rfl
+  exact Follows.bind_of (follows_verifyExecution hs hρ hq hz P hP) fun _ _ _ _ ↦ follows_ret rfl
 
-/-- **The honest strategy wins every interactive run** of the verifier program, with
-well-shaped words, from honest phases. -/
+/-- **The honest strategy wins every interactive run** of the verifier program, its run shaped,
+from honest phases. -/
 theorem runI_leanVmProgram_of {prog : LeanIsaProgram} {s : Sizes}
     {input : PublicInput} {ρ : ℕ}
     {q : Column (leanIsaμ prog s)} (hs : s.Admissible prog) (hρ : validRate ρ)
-    (hq : M3Holds (inst prog s) input q) (P : Phases) (hP : P.Honest prog s q)
-    (chal : List Ev → E) :
+    (hq : M3Holds (inst prog s) input q) (hz : ZeroPastBlocks prog s q) (P : Phases)
+    (hP : P.Honest prog s q) (chal : List Ev → E) :
     runI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
         (honestStrategy prog s ρ q P) chal = some true ∧
       shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
@@ -222,7 +224,7 @@ theorem runI_leanVmProgram_of {prog : LeanIsaProgram} {s : Sizes}
   -- No local of type `ShapedFrom …`: under 4.35 the elaborator and the linters would unfold the run.
   have h := runFrom_of_follows' (h₀ := []) (H := honestProver prog s ρ q P)
     (honestStrategy prog s ρ q P) chal (ofScript_agrees (honestProver prog s ρ q P) [])
-    (follows_leanVmProgram hs hρ hq P hP)
+    (follows_leanVmProgram hs hρ hq hz P hP)
   refine ⟨?_, by with_reducible exact h.2⟩
   obtain ⟨b, hb, -, -, hbt⟩ := h.1
   rw [← hbt]

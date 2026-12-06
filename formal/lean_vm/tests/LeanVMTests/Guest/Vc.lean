@@ -472,10 +472,10 @@ example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
   rw [decode_eq hκ]
 
 /-- The decoder's witness: `main`'s, each callee's read off the frame the replayed run entered it
-at, each child's proof by `VerifySub.vsPiOf`. -/
+at, each child's proof by `VerifySub.vsBytesOf`. -/
 example {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
     (decode L).witness = B1.Main.decWitV (Check.valG L 1 (certOf 1)) L.read (Located.replayFrameV L)
-      B1.VerifySub.vsPiOf := by
+      (B1.VerifySub.vsBytesOf bytecode) := by
   rw [decode_eq hκ]
 
 end

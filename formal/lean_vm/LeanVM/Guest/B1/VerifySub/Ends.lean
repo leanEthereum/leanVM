@@ -148,7 +148,7 @@ theorem endsClear_queryOpenings (i : ℕ) (ps : List ℕ) :
     rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inl hR)] at h
     exact absurd h (by rintro ⟨⟩)
   | some v =>
-    obtain ⟨root, height, width⟩ := v
+    obtain ⟨root, height, width, row⟩ := v
     cases os with
     | nil =>
       rw [VerifierProgram.queryOpenings, runId_query_none _ _ _ _ (Or.inr rfl)] at h

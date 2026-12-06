@@ -601,7 +601,8 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       subst h
       refine Follows.bind (fun cs₄ _ queries h ↦ ?_) _ _ _ (follows_sampleQueries _ _ cs₃)
       obtain ⟨rfl, rfl, hq⟩ := h
-      refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP (hans _ hq))
+      refine Follows.bind (fun cs₅ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP (hans _ hq)
+        fun c hc ↦ by rw [hcsi] at hc; obtain rfl := Option.some.inj hc; exact hq)
       obtain ⟨rfl, -, rfl⟩ := h
       rw [require_bind_of]
       · unfold tailA
@@ -653,7 +654,7 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
       have hwf := levelWordFast_eq (κ := κ - next.fold) (by omega) next.fold next.logInvRate
         (p.extract 0 (2 ^ κ))
       refine Follows.bind (fun cs₂ _ _ h ↦ ?_) _ _ _
-        (Follows.commitS_commitP (hwf ▸ wellShaped_levelWord _ _ _ _) cs₁)
+        (Follows.commitS_commitP (rowShaped_self.mpr (hwf ▸ wellShaped_levelWord _ _ _ _)) cs₁)
       subst h
       have hhl : (p.extract (2 ^ κ) p.size).toList.length = level.fold := by simp [hp'']
       have hsend := Follows.sendList_readN (cs₁ ++ [(κ - next.fold + next.logInvRate,
@@ -683,7 +684,11 @@ theorem follows_levelsA (μ lf : ℕ) (B : List E → E) :
         rw [answerOf, List.getElem?_append_left (by omega), hcsi, Option.map_some]
         exact congrArg some (List.map_congr_left fun q hq' ↦ by
           simp only; rw [Nat.mod_eq_of_lt (hq q hq')])
-      refine Follows.bind (fun cs₁₁ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP hans')
+      refine Follows.bind (fun cs₁₁ _ words h ↦ ?_) _ _ _ (Follows.queryS_queryP hans'
+        fun c hc ↦ by
+          rw [List.getElem?_append_left (by omega), hcsi] at hc
+          obtain rfl := Option.some.inj hc
+          exact hq)
       obtain ⟨rfl, -, rfl⟩ := h
       refine follows_levelsA μ lf B (next :: rest') (index + 1) κ (p.extract 0 (2 ^ κ)) _ _ _
         (levelWordFast (κ - next.fold) next.fold next.logInvRate (p.extract 0 (2 ^ κ)))

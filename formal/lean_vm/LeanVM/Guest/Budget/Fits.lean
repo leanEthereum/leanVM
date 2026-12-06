@@ -64,7 +64,7 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
 
 /-- The log of the bound on each opcode's instructions at the deployed limits' caps. -/
 def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 24 | .setConstant => 22 | .deref => 23 | .jump => 21 | .keccak => 21
+  | .xor => 23 | .mulNative => 24 | .setConstant => 23 | .deref => 24 | .jump => 21 | .keccak => 21
 
 section
 

@@ -6,5 +6,5 @@ LeanVM.Guest.Pack.P43.EmitW6	30.0	30.0	6800	5300	140.0
 LeanVM.Guest.Pack.P43.EmitW7	30.0	30.0	7000	5500	140.0
 LeanVM.Guest.Pack.P43.EmitW8	30.0	30.0	7200	5700	140.0
 LeanVM.Guest.Pack.P43.EmitW9	30.0	20.0	5700	4200	100.0
-LeanVM.Guest.Pack.opening_queries__L1_L6_L32_L18_L0_L0_L0_L0_L0_loop0.Emit0	30.0	20.0	4700	3200	100.0
-LeanVM.Guest.Pack.opening_queries__L1_L6_L32_L24_L0_L0_L0_L0_L0_loop0.Emit0	30.0	30.0	5700	4200	130.0
+LeanVM.Guest.Pack.opening_queries__L1_L6_L32_L18_loop0.Emit0	10.5	10.5	3626	2185	67.4
+LeanVM.Guest.Pack.opening_queries__L1_L6_L32_L24_loop0.Emit0	14.2	14.2	4388	2948	91.7

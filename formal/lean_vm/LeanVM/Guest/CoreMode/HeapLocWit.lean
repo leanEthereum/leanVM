@@ -255,7 +255,7 @@ theorem witAt_w (h0 : B0 g.T) (hp : prodsOk g.T = true) (hG : GoodAt g.T S q) {f
       · rename_i cc cs hu
         obtain ⟨hcv, hl⟩ := kif_some hl
         cases hl
-        obtain ⟨c', hc', heq⟩ := unU_ok hpo.1 hu (hpo.2 r (resAt_mem hr))
+        obtain ⟨c', hc', heq⟩ := unU_ok (pathY_ok hpo.1 (hg (by unfold GdK; omega))) hu (hpo.2 r (resAt_mem hr))
         show S.W q ((dec g.T cw).addr S.σ)
         rw [← hc, addr_eq, CCell.addrW, valW_cellV hcv, ← CCell.addrW, heq]
         exact hall c' hc'

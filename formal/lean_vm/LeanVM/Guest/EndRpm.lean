@@ -137,8 +137,8 @@ theorem aggregate_sound_outer_of (h : SoundHyps W) :
 
 /-- **What the outer verifier's acceptance establishes**, from B2 and `verify_sub`'s
 statement. -/
-theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof} (hb2 : B2SoundL)
-    (hv : B1.Main.SubSoundW bytecode piOf) :
+theorem aggregate_sound_outer_V {piOf : Reader → Val → FrameMap → Protocol.Compile.Proof}
+    (hb2 : B2SoundL) (hv : B1.Main.SubSoundW bytecode piOf) :
     MemoryAggregateSound (decodeV piOf) transcriptExtractor :=
   aggregate_sound_outer_of (soundHyps_of_sub hb2 hv)
 

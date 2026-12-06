@@ -10,8 +10,8 @@ module
 public import Statement.LeanVmGuestProver
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.AcceptableChild
-import LeanVM.Wire.ReadWrite
 import LeanVM.Protocol.Verifier.Load
+import LeanVM.Facts.Lanes
 import LeanVM.Protocol.WithHashBridge
 import LeanVM.Protocol.Compile.Prog
 
@@ -40,12 +40,12 @@ theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = l
   have hb : b = wordBytes (laneOfBytes b) ++ b.drop 8 := by
     rw [wordBytes_laneOfBytes h, List.take_append_drop]
   conv_lhs => rw [hb]
-  exact LeanVM.Wire.littleEndianLane_wordBytes_append _ _
+  exact littleEndianLane_wordBytes_append _ _
 
 theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
     Prover.cellOfBytes b = Hints.cellOfBytes b := by
   rw [Prover.cellOfBytes, Hints.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
-    LeanVM.Wire.littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
+    littleEndianLane_eq_drop b 1, Nat.mul_one, lane_eq (by simp; omega)]
 
 theorem cell128_eq : Prover.cell128 = Hints.cell128 := by
   funext v
@@ -112,44 +112,17 @@ theorem sphincsHints_eq : Prover.sphincsHints = Hints.sphincsHints := by
 
 /-! ## Children -/
 
-theorem recordQueries_eq : @Prover.recordQueries = @Hints.recordQueries := by
-  funext α p
-  induction p with
-  | ret => rfl
-  | fail => rfl
-  | read k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | sample k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | grind b k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | commit h w k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-  | query i ps k ih => simp only [Prover.recordQueries, Hints.recordQueries, ih]
-
-/-- Recording a program followed by a result records the program's queries. -/
-private theorem recordQueries_bind_ret {α β : Type} (P : VerifierProgram α) (f : α → β) :
-    Hints.recordQueries (P.bind fun a ↦ .ret (f a)) =
-      (Hints.recordQueries P).bind fun r ↦ .ret (f r.1, r.2) := by
-  induction P with
-  | ret a => rfl
-  | fail => rfl
-  | read k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
-  | sample k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
-  | grind b k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
-  | commit h w k ih => simp only [VerifierProgram.bind, Hints.recordQueries, ih]
-  | query i ps k ih =>
-    simp only [VerifierProgram.bind, Hints.recordQueries, ih, VerifierProgram.bind_assoc]
-
-theorem childQueries_eq : Prover.childQueries = Hints.childQueries := by
+theorem childRead_eq : Prover.childRead = Coverage.childRead := by
   funext b iv c
   have hP : deferringVerifierProgram c.freshClaim b (statementDigest iv c.statement) =
       (verifyExecution (claimedBytecodeValue c.freshClaim) b
         (statementDigest iv c.statement)).bind fun _ ↦ .ret true := rfl
-  have hstart : (⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩,
-      c.proof.stream, c.proof.openings, []⟩ : VerifierProgramState) =
-        Coverage.childVerifierStart iv c := rfl
-  simp only [Prover.childQueries, Hints.childQueries, recordQueries_eq, hP, hstart,
-    recordQueries_bind_ret, Compile.run_bind_ret (m := Id), Id.run_map]
-  cases Id.run (Compile.run (m := Id) keccakF1600 (Hints.recordQueries
-    (verifyExecution (claimedBytecodeValue c.freshClaim) b (statementDigest iv c.statement)))
-    (Coverage.childVerifierStart iv c)) <;> rfl
+  simp only [Prover.childRead, Coverage.childRead, Coverage.childBytesStart, hP,
+    Compile.run_bind_ret (m := Id), Id.run_map]
+  cases Id.run (Compile.run (m := Id) keccakF1600
+    (verifyExecution (claimedBytecodeValue c.freshClaim) b (statementDigest iv c.statement))
+    ⟨⟨keccakF1600 (seedInput iv (statementDigest iv c.statement)), [], none⟩, c.proof, [], {}⟩) <;>
+    rfl
 
 theorem climbSteps_eq : Prover.climbSteps = Hints.climbSteps := by
   funext i n ss
@@ -157,19 +130,21 @@ theorem climbSteps_eq : Prover.climbSteps = Hints.climbSteps := by
   | nil => rfl
   | cons s ss ih => simp only [Prover.climbSteps, Hints.climbSteps, ih]; rfl
 
+theorem openedPositions_eq : Prover.openedPositions = Hints.openedPositions := rfl
+
+theorem pathTie_eq : Prover.pathTie = Hints.pathTie := rfl
+
 theorem levelHints_eq : Prover.levelHints = Hints.levelHints := by
-  funext f d c ph
-  simp only [Prover.levelHints, Hints.levelHints, climbSteps_eq]
+  funext f z os
+  simp only [Prover.levelHints, Hints.levelHints, Hints.levelHintsAt, Hints.capPushes,
+    Hints.positionPushes, climbSteps_eq, openedPositions_eq, pathTie_eq, List.map_map]
   rfl
 
 theorem merkleHints_eq : Prover.merkleHints = Hints.merkleHints := by
-  funext f qs phs
-  induction qs generalizing f phs with
-  | nil => cases phs <;> rfl
-  | cons q qs ih =>
-    cases phs with
-    | nil => rfl
-    | cons ph phs => simp only [Prover.merkleHints, Hints.merkleHints, levelHints_eq, ih]
+  funext f z phs
+  induction phs generalizing f z with
+  | nil => rfl
+  | cons ph phs ih => simp only [Prover.merkleHints, Hints.merkleHints, levelHints_eq, ih]
 
 theorem runHeads_eq : Prover.runHeads = Hints.runHeads := by
   funext l
@@ -198,7 +173,7 @@ theorem colGroupOrder_eq : Prover.colGroupOrder = Hints.colGroupOrder := by
 
 theorem childHints_eq : Prover.childHints = Hints.childHints := by
   funext b iv c
-  simp only [Prover.childHints, Hints.childHints, merkleHints_eq, childQueries_eq,
+  simp only [Prover.childHints, Hints.childHints, merkleHints_eq, childRead_eq,
     colGroupOrder_eq, blockGroupOrder_eq]
   rfl
 

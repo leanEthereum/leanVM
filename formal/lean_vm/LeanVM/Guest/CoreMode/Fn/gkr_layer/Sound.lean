@@ -49,7 +49,7 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
         ⟨2, by omega, 0, by omega, h1, rfl⟩, ⟨3, by omega, 0, by omega, h1, rfl⟩,
         ⟨0, by omega, 1, by omega, h1, rfl⟩, ⟨1, by omega, 1, by omega, h1, rfl⟩,
         ⟨2, by omega, 1, by omega, h1, rfl⟩, ⟨3, by omega, 1, by omega, h1, rfl⟩]
-    have hf' : f = B1.Tables.glName p o := by rw [← find_name' hf, hn]
+    have hf' : f = B1.Tables.glName p o := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain ⟨fn', hfn', -, hb'⟩ := B1.Tables.glIs_sound (B1.Tables.glIs_layers p hp o ho)
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')

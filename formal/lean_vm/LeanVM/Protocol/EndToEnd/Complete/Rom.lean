@@ -62,7 +62,7 @@ noncomputable def honestComp (prog : LeanIsaProgram) (input : PublicInput) (t : 
     Rom.honestComp (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (leanVmProver prog h.choose_spec.choose ρ (stackOf prog h.choose_spec.choose h.choose)) fuel
-  else pure ⟨[], []⟩
+  else pure []
 
 /-- The queries of the honest prover and the verifier together, at a fuel of `fuel`: the seed's
 hash and permutation, the program's moves at the prover's factor, and the verifier's bound. -/
@@ -121,7 +121,7 @@ def _root_.LeanVM.Protocol.Compile.Rom.honestComp? (σ : Seed) (P : VerifierProg
 
 /-- `Rom.honestComp` is `Rom.honestComp?` with the empty proof for `none`. -/
 theorem honestComp_eq_getD (σ : Seed) (P : VerifierProgram Bool) (S : Strategy) (fuel : ℕ) :
-    Rom.honestComp σ P S fuel = (·.getD ⟨[], []⟩) <$> Rom.honestComp? σ P S fuel := by
+    Rom.honestComp σ P S fuel = (·.getD []) <$> Rom.honestComp? σ P S fuel := by
   unfold Rom.honestComp Rom.honestComp?
   rw [map_bind]
   simp only [map_eq_bind_pure_comp, Function.comp_def]
@@ -142,7 +142,7 @@ theorem romComplete_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execut
       completenessError fuel := by
   obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
   have hq := m3Honest_stackOf hw' hs'
-  have hrun := runI_leanVmProgram hadm' hρ hq
+  have hrun := runI_leanVmProgram hadm' hρ hq (zeroPastBlocks_stackOf w)
   -- Unifying through the strategy unfolds it under Lean 4.35: name it first.
   generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun ⊢
   have h := Rom.romComplete (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) _

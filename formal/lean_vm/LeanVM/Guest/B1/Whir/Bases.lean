@@ -28,7 +28,7 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader} {σ : Val}
+variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
 /-- The running product's value before a coordinate: `1` before the first. -/
 def optVal (σ : Val) : Option ℕ → E
@@ -152,8 +152,8 @@ theorem osBasisRow_val {bd z nz : ℕ} {zv : E} (hzv : σ (.n z) = zv) (hnz : σ
       ring
 
 /-- A level's coordinate `t`: its source (a fold challenge, then a tail challenge). -/
-def coordSrc (tch : ℕ) (lv : OsLv) (t : ℕ) : ℕ × ℕ :=
-  if t < lv.prefixLen then (osFch, lv.resFoldOff + t) else (tch, t - lv.prefixLen)
+def coordSrc (c : OsCfg) (tch : ℕ) (lv : OsLv) (t : ℕ) : ℕ × ℕ :=
+  if t < lv.prefixLen then ((osFch c), lv.resFoldOff + t) else (tch, t - lv.prefixLen)
 
 /-- A level's vanishing inverse at coordinate `t`. -/
 abbrev invW (lv : OsLv) (t : ℕ) : E := word (vanishInv (lv.vanish + t)) 0
@@ -161,7 +161,7 @@ abbrev invW (lv : OsLv) (t : ℕ) : E := word (vanishInv (lv.vanish + t)) 0
 theorem osBasisCoords_getD {c : OsCfg} {tch lvl t : ℕ} {lv : OsLv}
     (ht : t < lv.prefixLen + c.yrLog) :
     (osBasisCoords c tch lvl lv).getD t coordD =
-      (lvl * ligColsCap + t, coordSrc tch lv t, vanishInv (lv.vanish + t)) := by
+      (lvl * ligColsCap + t, coordSrc c tch lv t, vanishInv (lv.vanish + t)) := by
   simp [osBasisCoords, coordSrc, List.getD_eq_getElem?_getD, ht]
 
 /-- A level's `d` at coordinate `t`: `dZv` at the zero flag of the coordinates' product. -/
@@ -171,8 +171,8 @@ def dZ (lv : OsLv) (n : ℕ) (X : ℕ → E) (t : ℕ) : E :=
 /-- What a level's basis row reads: its scalar `β` and its coordinates `X`. -/
 def BasisIn (rd : Reader) (σ : Val) (c : OsCfg) (tch L : ℕ) (lv : OsLv) (β : E) (X : ℕ → E) :
     Prop :=
-  LoadHolds rd (σ (.n osBetas)) L β ∧ ∀ t < lv.prefixLen + c.yrLog, invW lv t ≠ 0 ∧
-    LoadHolds rd (σ (.n (coordSrc tch lv t).1)) (coordSrc tch lv t).2 (X t)
+  LoadHolds rd (σ (.n (osBetas c))) L β ∧ ∀ t < lv.prefixLen + c.yrLog, invW lv t ≠ 0 ∧
+    LoadHolds rd (σ (.n (coordSrc c tch lv t).1)) (coordSrc c tch lv t).2 (X t)
 
 /-- What it stores: the coefficients' `d` in `basis_d`, the scale in `level_scale`, the product
 of the coordinates in `level_after`. -/
@@ -197,7 +197,7 @@ theorem osBasisLv_sound {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : �
   set n := lv.prefixLen + c.yrLog with hn
   have hlen : (osBasisCoords c tch lvl lv).length = n := by simp [osBasisCoords, n]
   have hcs : ∀ t < n, (osBasisCoords c tch lvl lv).getD t coordD =
-      (lvl * ligColsCap + t, coordSrc tch lv t, vanishInv (lv.vanish + t)) :=
+      (lvl * ligColsCap + t, coordSrc c tch lv t, vanishInv (lv.vanish + t)) :=
     fun t ht ↦ osBasisCoords_getD ht
   unfold osBasisLv at hok
   simp only at hok
@@ -213,7 +213,7 @@ theorem osBasisLv_sound {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : �
       LoadHolds rd (σ (.n ((cs.map (·.2.1)).getD t (0, 0)).1)) ((cs.map (·.2.1)).getD t (0, 0)).2 (X t) := by
     intro t ht
     rw [List.length_map, hlen] at ht
-    have e : (cs.map (·.2.1)).getD t (0, 0) = coordSrc tch lv t := by
+    have e : (cs.map (·.2.1)).getD t (0, 0) = coordSrc c tch lv t := by
       rw [List.getD_eq_getElem _ _ (by simp [hlen]; exact ht), List.getElem_map,
         ← List.getD_eq_getElem _ coordD (by rw [hlen]; exact ht), hcs t ht]
     rw [e]; exact (hin.2 t ht).2

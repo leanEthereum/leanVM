@@ -250,7 +250,8 @@ noncomputable def kids (sqE : ℕ) : List KidD :=
       Returns [ringTarget S.kc.2.2 (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)]⟩,
     fun _ ↦ ⟨Whir.openName S.μs, true,
       Whir.rateSel S.rate :: capOf S.s7.perm ++ [S.target, (digestHalves S.root).1,
-        (digestHalves S.root).2, ptr (S.cW bs), ptr sqE * gen ^ winTabAt],
+        (digestHalves S.root).2, gen ^ Tables.stackTotal S.kappas, ptr (S.cW bs),
+        ptr sqE * gen ^ winTabAt, ptr sqE],
       [(S.cW bs, S.xsW), (sqE, expTabAllWords)], vsOsOut S.μs S.w⟩,
     fun pv ↦
       open Classical in

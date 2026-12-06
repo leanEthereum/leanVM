@@ -71,7 +71,7 @@ theorem completeParts_b2c {b : Budget} (hm : MainComplete fs cert cnt b) :
   count := b2cCount
 
 /-- **The guest's completeness within a budget `b`, from `main`'s completeness within it** at the
-deployed frame sizes and certificate cells: `NodeRelation` within the limits, the caps agreeing
+deployed frame sizes and certificate cells: `NodeRelation` within the limits, the children's openings agreeing
 and the node within `b` give a valid execution of the guest on
 the statement's digest of committed size at most `2^30`. -/
 theorem guest_complete_b2c {b : Budget} (hm : MainComplete fs cert cnt b) : GuestCompleteWithin b :=

@@ -98,7 +98,7 @@ def keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
 def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
     (publicInput : Digest256) : VerifierProgram Unit := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
+  commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
   let bus ← verifyBusBalance ev layout
   let claims ← tablePhaseClaims layout bus
@@ -121,7 +121,7 @@ inductive AllRetI {α : Type} (P : α → Prop) : VerifierProgram α → Prop
   | read {k : E → VerifierProgram α} : (∀ x, AllRetI P (k x)) → AllRetI P (.read k)
   | sample {k : E → VerifierProgram α} : (∀ c, AllRetI P (k c)) → AllRetI P (.sample k)
   | grind {b : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.grind b k)
-  | commit {h w : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.commit h w k)
+  | commit {h w r : ℕ} {k : VerifierProgram α} : AllRetI P k → AllRetI P (.commit h w r k)
   | query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α} :
       (∀ r, AllRetI P (k r)) → AllRetI P (.query i ps k)
 
@@ -135,7 +135,7 @@ theorem allRet_of_forall {α : Type} {P : α → Prop} (h : ∀ a, P a) : ∀ p 
   | .read k => .read fun x ↦ allRet_of_forall h (k x)
   | .sample k => .sample fun c ↦ allRet_of_forall h (k c)
   | .grind _ k => .grind (allRet_of_forall h k)
-  | .commit _ _ k => .commit (allRet_of_forall h k)
+  | .commit _ _ _ k => .commit (allRet_of_forall h k)
   | .query _ _ k => .query fun r ↦ allRet_of_forall h (k r)
 
 theorem allRet_true {α : Type} (p : VerifierProgram α) : AllRet p fun _ ↦ True :=
@@ -174,7 +174,7 @@ theorem bind_congr {α β : Type} {Q : α → Prop} {f g : α → VerifierProgra
   | read _ ih => exact congrArg VerifierProgram.read (funext ih)
   | sample _ ih => exact congrArg VerifierProgram.sample (funext ih)
   | grind _ ih => exact congrArg (VerifierProgram.grind _) ih
-  | commit _ ih => exact congrArg (VerifierProgram.commit _ _) ih
+  | commit _ ih => exact congrArg (VerifierProgram.commit _ _ _) ih
   | query _ ih => exact congrArg (VerifierProgram.query _ _) (funext ih)
 
 /-- Peel the binds of a program down to its returns, splitting the matches on what it binds. -/

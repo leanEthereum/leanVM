@@ -1,4 +1,4 @@
-# Small guest programs proved by leanVM's Rust prover, each proof written in the formats the verifiers read
+# Small guest programs proved by leanVM's Rust prover, each proof written to the files the verifiers read
 # (`scripts/export-rust.sh`, which documents them and runs it). leanVM is this repository (`../../../..`), as for
 # the workspace's other crates.
 [package]

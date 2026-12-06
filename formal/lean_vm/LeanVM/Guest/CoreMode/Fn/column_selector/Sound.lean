@@ -31,7 +31,7 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
     (hf : coreProgram.find? f = some fn) {κ : ℕ} (hκ : κ < 31) (hname : fn.id = B1.Tables.lName B1.columnSelectorS κ) :
     (csSub κ).Holds σ := by
   have hκ28 : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hfn : f = B1.Tables.lName B1.columnSelectorS κ := by rw [← find_name' hf, hname]
+  have hfn : f = B1.Tables.lName B1.columnSelectorS κ := by rw [← Program.id_of_find? hf, hname]
   obtain ⟨fn', hfc, hps, hbody⟩ := B1.Tables.csFound hκ
   rw [← hfn] at hfc
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfc)
@@ -83,7 +83,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   obtain ⟨κ, hκ, rfl⟩ := List.mem_map.mp hc
   intro r hr I hI σ bufs kids ht fn hf x hx
   obtain rfl : x = CoreMode.csSub κ := of_decide_eq_true hx
-  exact cs_holds hr hI ht hf (List.mem_range.mp hκ) (find_name' hf)
+  exact cs_holds hr hI ht hf (List.mem_range.mp hκ) (Program.id_of_find? hf)
 
 end
 

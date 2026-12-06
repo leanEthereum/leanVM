@@ -180,7 +180,7 @@ def exNoneB (ex : Ex) : Bool :=
 /-- `witAt`'s cases past a read's witness: a cell among cells (kind 18), past the word at a pointer run's cell (30),
 of a run extended by the points before it (31), of a run witnessed next (3). -/
 def witAtRest (g : G) (fs : List Fr) (x : ℕ) (nx : Ex) : Option Ex :=
-  kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathG g fs) x).map fun l => cellsEx l nx)
+  kif (Nat.beq (Nat.mod x 32) 18) ((permJ g (pathY g fs x) x).map fun l => cellsEx l nx)
     (kif (Nat.beq (Nat.mod x 32) 30)
       (kif (Nat.beq (fld x 301 16) 1) (some nx)
         (some (.mem (lane g.T.W (3 * fld x 109 1048576)) (fld x 89 1048576) nx)))

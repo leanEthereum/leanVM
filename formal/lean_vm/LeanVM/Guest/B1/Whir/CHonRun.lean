@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.CCapsRun
+public import LeanVM.Guest.B1.Whir.CStepsAgree
 public import LeanVM.Guest.B1.Whir.Facts
 
 /-!
@@ -29,12 +29,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- **Each level's openings agree**, indexed. -/
 theorem lvsAt_agree (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (cap : List E)
-      (R : List (Digest256 × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
+      (R : List (Digest256 × ℕ × ℕ × ℕ)) (xs : List E) (os : List (List Opening)) (w : WhirEnd)
       (ds : List LvD), LvsRunD logN lane index levels s cap R xs os w ds →
       LvsAgree logN index levels s cap R ds →
-      ∀ i < (lvsAt logN index levels s cap R xs os ds).length, ∀ root height width,
+      ∀ i < (lvsAt logN index levels s cap R xs os ds).length, ∀ root height width row,
         ((lvsAt logN index levels s cap R xs os ds).getD i default).R[index + i]? =
-          some (root, height, width) →
+          some (root, height, width, row) →
         Guest.Limits.OpeningsAgree height
           ((((lvsAt logN index levels s cap R xs os ds).getD i default).qs logN).zip
             ((lvsAt logN index levels s cap R xs os ds).getD i default).phase)
@@ -50,8 +50,9 @@ theorem lvsAt_agree (logN lane : ℕ) :
     · have ih := lvsAt_agree logN lane (next :: rest) (index + 1) _ _ _ xs' os' w ds hD' hA.2 i
       simp only [lvsAt, List.length_cons, List.getD_cons_succ] at h ⊢
       rw [hxs', hos'] at h ⊢
-      intro root height width hR
-      exact ih (by omega) root height width (by rw [← hR, show index + 1 + i = index + (i + 1) by ring])
+      intro root height width row hR
+      exact ih (by omega) root height width row
+        (by rw [← hR, show index + 1 + i = index + (i + 1) by ring])
   | [], _, _, _, _, _, _, _, _, hD, _, _, _ => by simp [LvsRunD] at hD
   | [_], _, _, _, _, _, _, _, [], hD, _, _, _ => by simp [LvsRunD] at hD
   | [_], _, _, _, _, _, _, _, LvD.next _ _ :: _, hD, _, _, _ => by simp [LvsRunD] at hD
@@ -99,7 +100,7 @@ theorem levelsB_at {c : OsCfg} {logN : ℕ} :
 
 /-- **Each level's words end the stream.** -/
 theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : WhirState} {cap : List E}
-    {R : List (Digest256 × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
+    {R : List (Digest256 × ℕ × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
     {L : List LvAt} (h : LvsAtRun logN lane index levels s cap R xs os w L) :
     ∀ i < L.length, ∃ p, xs = p ++ (L.getD i default).xs
   | 0, hi => ⟨[], by rw [(h.start hi).2.2.2.1]; rfl⟩

@@ -126,7 +126,7 @@ def main (args : List String) : IO UInt32 := do
         match π with
         | none => IO.println s!"  proved: FAIL, no proof ({time} s)"; ok := false
         | some π =>
-          IO.println s!"  proved: {π.stream.length} scalars ({time} s)"
+          IO.println s!"  proved: {π.length} bytes ({time} s)"
           let (v, time) ← timed fun _ => Verifier.verify bytecode digest π
           IO.println s!"  verified: {if v then "accepted" else "REJECTED"} ({time} s)"
           ok := ok && v

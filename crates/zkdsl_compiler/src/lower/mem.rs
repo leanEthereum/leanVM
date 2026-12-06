@@ -258,6 +258,18 @@ impl FnLower<'_> {
             && let (Some(base), Some(exp)) = (ga.base, ga.exp.checked_add(extra))
             && exp <= FOLD_MAX
         {
+            // A frame pointer from `addr(sb)` that has a cell of its own is read through that cell, as a heap
+            // pointer is through its own: the access is the pointer's cell at the index, not `fp` at the frame
+            // offset.
+            if ga.run.is_some()
+                && let Some(&(_, own)) = self
+                    .scope
+                    .mat_cells
+                    .get(&base)
+                    .and_then(|m| m.iter().find(|m| m.0 == ga.exp))
+            {
+                return (own, extra as u32);
+            }
             return (base, exp as u32);
         }
         let a = self.expr(arr);

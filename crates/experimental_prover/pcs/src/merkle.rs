@@ -24,7 +24,7 @@ use std::mem::MaybeUninit;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use fiat_shamir::merkle::{Hash, MerklePath};
+use fiat_shamir::merkle::Hash;
 use parallel::SendPtr;
 use primitives::field::F64;
 use primitives::hash::{OUT_LEN, RATE, STATE_LANES, hash_many_from_state_uninit, lanes, zero_prefix_state};
@@ -339,7 +339,7 @@ impl CutTree {
             .collect()
     }
 
-    /// The paths of `positions`, with `row(q)` the row at `q`.
+    /// The opening of `positions` ([`fiat_shamir::merkle::open`]), with `row(q)` the row at `q`.
     ///
     /// `group_rows` are the full rows of [`Self::group_positions`], `row_words` each, back to back, hashed
     /// as the leaves `zeros(leaf_words - row_words) ‖ row`.
@@ -350,7 +350,7 @@ impl CutTree {
         leaf_words: usize,
         group_rows: &[F64],
         row: impl Fn(usize) -> &'a [F64],
-    ) -> Vec<MerklePath> {
+    ) -> Vec<u8> {
         let (groups, size) = (self.groups(positions), 1usize << self.cut);
         let n = groups.len() * size;
         assert_eq!(group_rows.len(), n * row_words, "the rows of every group");
@@ -379,7 +379,7 @@ impl CutTree {
             local[Self::start(n, level) + group * width + i % width]
         };
         let row = |q| row(q).iter().map(|word| word.0);
-        fiat_shamir::merkle::open(self.num_leaves, positions, leaf_words, node, row)
+        fiat_shamir::merkle::open(self.num_leaves, positions, node, row)
     }
 }
 
@@ -603,7 +603,7 @@ mod tests {
 
     #[test]
     fn cut_tree_opens_like_the_full_tree() {
-        // Invariant: opening through the cut tree gives the paths of the full tree.
+        // Invariant: opening through the cut tree gives the opening of the full tree.
         for (num_leaves, row_words, leaf_words) in [(256usize, 8usize, 16usize), (1 << 10, 24, 24), (32, 8, 8)] {
             let data: Vec<F64> = (0..row_words * num_leaves)
                 .map(|i| F64(i as u64 * 0x9E37_79B9 + 1))
@@ -617,6 +617,7 @@ mod tests {
             for positions in [
                 vec![0usize],
                 vec![5, 5, 6, 200 % num_leaves, num_leaves - 1],
+                vec![4, 5, 15, 16, 16],
                 (0..num_leaves).step_by(7).collect(),
             ] {
                 let group = cut.group_positions(&positions);
@@ -625,10 +626,7 @@ mod tests {
                 let level_start = |level: usize| 2 * num_leaves - ((2 * num_leaves) >> level);
                 let node = |level: usize, i: usize| full[level_start(level) + i];
                 let row = |q| row(q).iter().map(|word| word.0);
-                assert_eq!(
-                    got,
-                    fiat_shamir::merkle::open(num_leaves, &positions, leaf_words, node, row)
-                );
+                assert_eq!(got, fiat_shamir::merkle::open(num_leaves, &positions, node, row));
             }
         }
     }

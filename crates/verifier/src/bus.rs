@@ -26,7 +26,7 @@ const _: () = assert!(grinding_bits(4 + 1 + 1) == grinding_bits(4 + 1));
 /// The zerocheck reads at least zeta's first two coordinates, the last layer's `y`.
 const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 
-/// The batched GKR over the [`N_TREES`] trees. The stream: the push and pull trees' one root, then the count root;
+/// The batched GKR over the [`N_TREES`] trees. It reads the push and pull trees' one root, then the count root;
 /// then each layer from the root down: a grind and the combiner, the sumcheck rounds (each its coefficients, its grind
 /// and its challenge), every tree's children, a grind and `y`. Returns the count root, the point zeta and the trees'
 /// leaf values there.
@@ -132,7 +132,7 @@ pub struct BusResult {
     pub totals: Vec<E>,         // what the tables owe each tree, derived
 }
 
-/// The bus, in stream order: the grind and the fingerprint `(weights, beta)`, a weight per tuple slot; the batched GKR;
+/// The bus, in the proof's order: the grind and the fingerprint `(weights, beta)`, a weight per tuple slot; the batched GKR;
 /// the framework blocks' committed columns at zeta; the bytecode's share and its sumcheck.
 pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Result<BusResult, VerifierError> {
     let framework_log_rows = framework_log_rows(layout.log_memory, layout.log_bytecode);

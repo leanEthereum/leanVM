@@ -119,6 +119,7 @@ theorem allQ_batch (M : ℕ) (bytecode : List K) (z : Unit × Proof) :
   rw [verifierFam_batch]
   exact allQueriesSatisfy_bind allQ_batchSeed fun seed ↦
     allQ_runProof _ seed z.2 (WidthsLE.of_moves (movesOK_batchAny M bytecode))
+      (costs_batchAny M bytecode)
 
 /-- **The batching program makes at most `QV · 2^32` permutation calls**, `QV` its query
 bound. -/
@@ -302,22 +303,22 @@ theorem absorb_eq_map_ground {m : Type → Type} [Monad m] [LawfulMonad m]
   unfold LeanVM.Protocol.Compile.absorb LeanVM.Protocol.Compile.duplex
   split <;> simp
 
-/-- Two programs equal after reading `xs` run alike on a stream starting with `xs`. -/
+/-- Two programs equal after reading `xs` run alike on a proof starting with `xs`' bytes. -/
 theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
     (π : KeccakState → m KeccakState) {α : Type} (xs : List E) :
     ∀ {P Q p : VerifierProgram α}, P.after (xs.map Ev.read) = some p →
       Q.after (xs.map Ev.read) = some p →
-      ∀ (sp : Sponge) (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)),
+      ∀ (sp : Sponge) (rest : Bytes) (roots : List (Digest256 × ℕ × ℕ × ℕ)) (read : Read),
         sp.ground = none →
-        LeanVM.Protocol.Compile.run π P ⟨sp, xs ++ rest, os, roots⟩ =
-          LeanVM.Protocol.Compile.run π Q ⟨sp, xs ++ rest, os, roots⟩ := by
+        LeanVM.Protocol.Compile.run π P ⟨sp, xs.flatMap E.toBytes ++ rest, roots, read⟩ =
+          LeanVM.Protocol.Compile.run π Q ⟨sp, xs.flatMap E.toBytes ++ rest, roots, read⟩ := by
   induction xs with
   | nil =>
-    intro P Q p hP hQ sp rest os roots _
+    intro P Q p hP hQ sp rest roots read _
     simp only [List.map_nil, VerifierProgram.after, Option.some.injEq] at hP hQ
     rw [hP, hQ]
   | cons x xs ih =>
-    intro P Q p hP hQ sp rest os roots hg
+    intro P Q p hP hQ sp rest roots read hg
     obtain ⟨k, rfl⟩ : ∃ k, P = .read k := by
       cases P <;> simp only [List.map_cons, VerifierProgram.after, reduceCtorEq] at hP
       exact ⟨_, rfl⟩
@@ -325,18 +326,19 @@ theorem run_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
       cases Q <;> simp only [List.map_cons, VerifierProgram.after, reduceCtorEq] at hQ
       exact ⟨_, rfl⟩
     simp only [List.map_cons, VerifierProgram.after] at hP hQ
-    simp only [List.cons_append, LeanVM.Protocol.Compile.run, hg]
+    simp only [List.flatMap_cons, List.append_assoc, LeanVM.Protocol.Compile.run,
+      takeScalar_toBytes_append, hg]
     rw [absorb_eq_map_ground π sp x, hg, bind_map_left, bind_map_left]
-    exact bind_congr fun sp' ↦ ih hP hQ _ rest os roots rfl
+    exact bind_congr fun sp' ↦ ih hP hQ _ rest roots _ rfl
 
 /-- `run_eq_of_after` for a proof. -/
 theorem runProofBool_eq_of_after {m : Type → Type} [Monad m] [LawfulMonad m]
-    (π : KeccakState → m KeccakState) {P Q p : VerifierProgram Bool} {xs rest : List E}
+    (π : KeccakState → m KeccakState) {P Q p : VerifierProgram Bool} {xs : List E} {rest : Bytes}
     (hP : P.after (xs.map Ev.read) = some p) (hQ : Q.after (xs.map Ev.read) = some p)
-    (proof : Proof) (hs : proof.stream = xs ++ rest) (seed : KeccakState) :
+    (proof : Proof) (hs : proof = xs.flatMap E.toBytes ++ rest) (seed : KeccakState) :
     runProofBool π P seed proof = runProofBool π Q seed proof := by
   unfold runProofBool
-  rw [hs, run_eq_of_after π xs hP hQ ⟨seed, [], none⟩ rest proof.openings [] rfl]
+  rw [hs, run_eq_of_after π xs hP hQ ⟨seed, [], none⟩ rest [] {} rfl]
 
 /-- After reading the children's cells, a node's batching is `batchingAfterChildren`. -/
 theorem after_nodeBatching (check : BytecodeClaim → Prop) (bytecode : List K)
@@ -362,8 +364,8 @@ theorem runBatching_node_eq_bounded {m : Type → Type} [Monad m] [LawfulMonad m
     {cs : List ChildClaims} (hn : cs.length < M)
     (hs : ∀ c ∈ cs, ChildHasBytecodeShape bytecode c) (h : BatchingHints) :
     runBatching π (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode cs)
-        ⟨batchingStream cs h, []⟩ =
-      runBatching π (boundedBatchingProgram M bytecode) ⟨batchingStream cs h, []⟩ := by
+        (B1.streamBytes (batchingStream cs h)) =
+      runBatching π (boundedBatchingProgram M bytecode) (B1.streamBytes (batchingStream cs h)) := by
   have hQ : (boundedBatchingProgram M bytecode).after ((cellsBeforeChallenge cs).map Ev.read) =
       some (batchingAfterChildren (BytecodeClaim.Holds bytecode) bytecode cs) := by
     have e := after_batchAny hM hn hs []
@@ -372,7 +374,8 @@ theorem runBatching_node_eq_bounded {m : Type → Type} [Monad m] [LawfulMonad m
     simp [VerifierProgram.after]
   have key := runProofBool_eq_of_after π
     (after_nodeBatching (BytecodeClaim.Holds bytecode) bytecode cs) hQ
-    ⟨batchingStream cs h, []⟩ (batchingStream_split cs h)
+    (B1.streamBytes (batchingStream cs h))
+    (by rw [batchingStream_split cs h, B1.streamBytes, List.flatMap_append])
   simp only [runBatching, key]
 
 /-! ## The end statement -/
@@ -425,14 +428,14 @@ theorem batch_node_sound {M : ℕ} {bytecode : List K}
          let output ← A
          let accepted ← runBatching Common.queryPermutation
            (nodeBatchingProgram (BytecodeClaim.Holds bytecode) bytecode output.1)
-           ⟨batchingStream output.1 output.2, []⟩
+           (B1.streamBytes (batchingStream output.1 output.2))
          return (output.1, accepted))}[
       outcome.2 = true ∧ SomeChildClaimFalseAt bytecode M outcome.1] ≤
       (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 8 : ℕ) *
           (2 : ℝ≥0∞)⁻¹ ^ 130 +
         5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hA' : Common.QueryCostAtMost
-      ((fun o : List ChildClaims × BatchingHints ↦ ((), (⟨batchingStream o.1 o.2, []⟩ : Proof))) <$>
+      ((fun o : List ChildClaims × BatchingHints ↦ ((), (B1.streamBytes (batchingStream o.1 o.2) : Proof))) <$>
         A) Common.permutationCallCost QA := by
     unfold Common.QueryCostAtMost at hA ⊢
     rw [isQueryBound_map_iff]
@@ -444,7 +447,8 @@ theorem batch_node_sound {M : ℕ} {bytecode : List K}
   dsimp only
   by_cases hg : cs.length < M ∧ ∀ c ∈ cs, ChildHasBytecodeShape bytecode c
   · exact Or.inl ⟨runBatching_node_eq_bounded _ hM hg.1 hg.2 h, fun _ hE ↦
-      ⟨hE.1, cs, hE.2.1, hE.2.2.1, ⟨_, (batchingStream_split cs h).symm⟩, hE.2.2.2⟩⟩
+      ⟨hE.1, cs, hE.2.1, hE.2.2.1,
+        ⟨_, by rw [batchingStream_split cs h, B1.streamBytes, List.flatMap_append]⟩, hE.2.2.2⟩⟩
   · exact Or.inr fun _ hE ↦ hg ⟨hE.2.1, hE.2.2.1⟩
 
 end LeanVM.Guest.Batch

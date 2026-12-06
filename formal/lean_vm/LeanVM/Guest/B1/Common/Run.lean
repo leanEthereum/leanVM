@@ -94,9 +94,9 @@ theorem prog_bind_eq {α β : Type} (p : VerifierProgram α) (f : α → Verifie
     p.bind f := rfl
 
 theorem run_bind {α β : Type} (p : VerifierProgram α) (f : α → VerifierProgram β) (st :
-    VerifierProgramState) :
+    TypedState) :
     runId (p.bind f) st = (runId p st).bind (fun r => runId (f r.1) r.2) :=
-  runWithHash_bind keccak256 keccakF1600 p f st
+  runTyped_bind keccak256 keccakF1600 p f st
 
 theorem runsTo_ret {α : Type} (a : α) (s : Fs) : RunsTo (pure a : VerifierProgram α) s [] a s :=
   fun sp h _ _ _ => ⟨sp, h, rfl⟩
@@ -135,7 +135,7 @@ theorem runsTo_sampleE (s : Fs) : RunsTo VerifierProgram.sampleChallenge s [] s.
   intro sp hs rest os roots
   obtain ⟨e1, e2⟩ := carries_squeeze hs
   refine ⟨_, e2, ?_⟩
-  simp only [runId, VerifierProgram.sampleChallenge, Compile.runWithHash, List.nil_append]
+  simp only [runId, VerifierProgram.sampleChallenge, runTyped, List.nil_append]
   rw [← e1]
   rfl
 
@@ -188,11 +188,11 @@ theorem RunsFromG.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
 Keccak-f). -/
 theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → KeccakState) (bits : ℕ)
     {α : Type} (k : VerifierProgram α) (st : KeccakState) (p : List (E × ℕ)) (n : E)
-    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ)) :
-    Compile.runWithHash (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
+    (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    runTyped (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
-        Compile.runWithHash (m := Id) H F k ⟨⟨F (duplexInput
+        runTyped (m := Id) H F k ⟨⟨F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce))), [],
           some (challengeOf (F (duplexInput
             (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))))⟩, rest, os, roots⟩
@@ -202,7 +202,7 @@ theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → Ke
 its lane `2` checked and its challenge ground. -/
 theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ)) :
+    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     runId (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
         runId k ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩

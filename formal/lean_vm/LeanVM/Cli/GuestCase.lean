@@ -52,8 +52,6 @@ def many {α : Type} (item : R α) : R (List α) := do
 
 def eR : R E := do return word (← hex) (← hex)
 
-def kR : R K := do return K.ofBits (← hex)
-
 def bytesR : R (List UInt8) := do
   let t ← tok
   let cs := t.toList
@@ -93,9 +91,7 @@ def childR : R Child := do
   expect "fresh"
   let fresh : BytecodeClaim := ⟨← many eR, ← eR⟩
   expect "proof"
-  let stream ← many eR
-  let openings ← many do many do return (⟨← nat, ← many kR, ← many digestR⟩ : Opening)
-  return ⟨statement, fresh, ⟨stream, openings⟩⟩
+  return ⟨statement, fresh, ← bytesR⟩
 
 def fn128 {n : Nat} (xs : List (BitVec 128)) : Fin n → BitVec 128 := fun i => xs.getD i 0
 

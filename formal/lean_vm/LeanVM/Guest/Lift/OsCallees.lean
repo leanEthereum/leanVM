@@ -51,8 +51,9 @@ def spfSpec (n : ℕ) : List (ℕ × ℕ) := [(6, n)]
 /-- `opening_tail_round`'s: the two words at the cursor (argument 5). -/
 def tailSpec : List (ℕ × ℕ) := [(5, 2)]
 
-/-- `verify_merkle_cap__L{D}`'s: the cap's `2^(D+2)` cells (0), the `2^D` flags (1). -/
-def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ D)]
+/-- `verify_merkle_cap__L{D}`'s: the cap's `2^(D+2)` cells (0), the `2^(D+1)` flags (1), the
+cap leaves' among them. -/
+def merkleCapSpec (D : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ (D + 2)), (1, 2 ^ (D + 1))]
 
 /-- `fold_final_msg__L{n}`'s: the `2^n` message words (0), the `n` coordinates (1). -/
 def foldFinalSpec (n : ℕ) : List (ℕ × ℕ) := [(0, 2 ^ n), (1, n)]

@@ -59,8 +59,9 @@ theorem readAnnouncedSizes_len (h : b.length = b'.length) :
   cases sizesOf b' a <;> rfl
 
 /-- **The announced layout of a bytecode of the same length**, but its words. -/
-theorem announced_len (h : b.length = b'.length) (st : List E) :
-    announcedLayoutAndRate b st = (announcedLayoutAndRate b' st).map fun x ↦ ({ x.1 with bytecode := b }, x.2) := by
+theorem announced_len (h : b.length = b'.length) (proof : Proof) :
+    announcedLayoutAndRate b proof =
+      (announcedLayoutAndRate b' proof).map fun x ↦ ({ x.1 with bytecode := b }, x.2) := by
   unfold announcedLayoutAndRate
   rw [readAnnouncedSizes_len h, Extraction.Fast.runPure_bind]
   cases runPure (readAnnouncedSizes b') _ <;> rfl
@@ -76,14 +77,16 @@ theorem deferring_len (h : b.length = b'.length) (claim : BytecodeClaim) (pi : D
 
 theorem childHints_len (h : b.length = b'.length) (iv : Digest256) (c : Node.Child) :
     Hints.childHints b iv c = Hints.childHints b' iv c := by
-  have hq : Hints.childQueries b iv c = Hints.childQueries b' iv c := by
-    unfold Hints.childQueries
+  have hq : Coverage.childRead b iv c = Coverage.childRead b' iv c := by
+    unfold Coverage.childRead
     rw [deferring_len h]
   unfold Hints.childHints
   rw [announced_len h, hq]
-  cases announcedLayoutAndRate b' c.proof.stream with
+  cases announcedLayoutAndRate b' c.proof with
   | none => rfl
-  | some x => obtain ⟨L, r⟩ := x; rfl
+  | some x =>
+    obtain ⟨L, r⟩ := x
+    cases Coverage.childRead b' iv c <;> rfl
 
 /-- **The honest pushes on a bytecode of the same length.** -/
 theorem honestPushes_len (h : b.length = b'.length) (iv : Digest256) (s : Node.NodeStatement)

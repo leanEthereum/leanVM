@@ -296,6 +296,12 @@ theorem decideEqFin {n : ℕ} (a b : Fin n) {inst : Decidable (a = b)} :
     @decide (a = b) inst = decide (a.val = b.val) :=
   decide_eq_decide.2 Fin.val_inj.symm
 
+/-- Equality of an optional number with `some a`: of the number, if any. -/
+theorem decideEqSomeNat (o : Option ℕ) (a : ℕ) {inst : Decidable (o = some a)} :
+    @decide (o = some a) inst =
+      Option.casesOn (motive := fun _ ↦ Bool) o false fun b ↦ decide (b = a) := by
+  cases o <;> simp
+
 /-- A statement for every member of a list, decided by `List.all`. -/
 theorem decideBAll {α : Type} (l : List α) (p : α → Prop) [DecidablePred p]
     {inst : Decidable (∀ x ∈ l, p x)} : @decide (∀ x ∈ l, p x) inst = l.all fun x ↦ decide (p x) := by

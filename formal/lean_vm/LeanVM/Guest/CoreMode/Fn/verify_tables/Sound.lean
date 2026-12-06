@@ -36,7 +36,7 @@ theorem vtStC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts core
   | .sub c q, h =>
     simp only [CoreMode.vtStC, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨⟨hn, hcb⟩, hco⟩, rfl⟩ := h
-    have hf' : f = fn_idx% «verify_tables» := by rw [← find_name' hf, hn]
+    have hf' : f = fn_idx% «verify_tables» := by rw [← Program.id_of_find? hf, hn]
     subst hf'
     obtain rfl : fn = fn% «verify_tables» := Option.some.inj (hf.symm.trans B1.VerifySub.find_vt)
     obtain ⟨p, n, e5, hgn, hn34, hroom⟩ := vtQ_all hr I hI σ bufs kids ht

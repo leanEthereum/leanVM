@@ -22,6 +22,8 @@ import LeanVM.ToMathlib.List
 * **`stackLog_columnKappas`**: the stack's log-size is `log2Ceil` of
   `3·2^ℓ_m + 2^ℓ_b + 2^(h₅+6) + 13·2^h₀ + 13·2^h₁ + 7·2^h₂ + 14·2^h₃ + 14·2^h₄ + 28·2^h₅`
   (`stackSum_columnKappas`), at least `2^16`.
+* `committedLanes_le`, `placementsOf_lanes_le`, `buildLayout_stackLanes_le`: the committed lanes
+  fit a level-`0` leaf, `2^ℓ_0` words.
 -/
 
 namespace LeanVM.Protocol.Verifier
@@ -123,7 +125,7 @@ theorem stackSum_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
 
 /-- **The stack's log-size** over the heights `[h₀, …, h₅]`, at least `2^16`. -/
 theorem stackLog_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
-    (placementsOf (columnKappas lm lb [h0, h1, h2, h3, h4, h5])).2 =
+    (placementsOf (columnKappas lm lb [h0, h1, h2, h3, h4, h5])).2.1 =
       max Whir.minLogStack (log2Ceil (3 * 2 ^ lm + 2 ^ lb + 2 ^ (h5 + 6) + 13 * 2 ^ h0 +
         13 * 2 ^ h1 + 7 * 2 ^ h2 + 14 * 2 ^ h3 + 14 * 2 ^ h4 + 28 * 2 ^ h5)) := by
   have hl : (columnKappas lm lb [h0, h1, h2, h3, h4, h5]).length = 158 := by
@@ -131,6 +133,42 @@ theorem stackLog_columnKappas (lm lb h0 h1 h2 h3 h4 h5 : ℕ) :
     simp only [List.length_append, List.length_cons, List.length_nil, List.length_replicate]
   rw [← stackSum_columnKappas, ← stackOffsets_snd, ← hl]
   rfl
+
+/-! ## The committed lanes -/
+
+/-- **The committed lanes fit a level-`0` leaf**: at most `2^ℓ_0` lanes for words within the
+stack. -/
+theorem committedLanes_le {placed stackLog : ℕ} (hp : placed ≤ 2 ^ stackLog)
+    (hs : Whir.initialFold ≤ stackLog) : committedLanes placed stackLog ≤ 2 ^ Whir.initialFold := by
+  unfold committedLanes
+  have hd : 0 < 2 ^ (stackLog - Whir.initialFold) := Nat.two_pow_pos _
+  have hsplit : 2 ^ stackLog = 2 ^ (stackLog - Whir.initialFold) * 2 ^ Whir.initialFold := by
+    rw [← pow_add, Nat.sub_add_cancel hs]
+  rw [Nat.div_le_iff_le_mul_add_pred hd]
+  omega
+
+/-- **A layout's committed lanes fit a level-`0` leaf.** -/
+theorem placementsOf_lanes_le (kappas : List ℕ) :
+    (placementsOf kappas).2.2 ≤ 2 ^ Whir.initialFold := by
+  unfold placementsOf
+  dsimp only
+  refine committedLanes_le ?_ ((by decide : Whir.initialFold ≤ Whir.minLogStack).trans
+    (le_max_left _ _))
+  refine (le_two_pow_log2Ceil _).trans (Nat.pow_le_pow_right (by norm_num) ?_)
+  rw [stackOffsets_snd, List.map_map]
+  exact le_max_right _ _
+
+/-- **The committed lanes of the layout the verifier builds fit a level-`0` leaf.** -/
+theorem buildLayout_stackLanes_le {bytecode : List K} {logMemory : ℕ} {tableRows : List ℕ}
+    {layout : Layout} (h : buildLayout bytecode logMemory tableRows = some layout) :
+    layout.stackLanes ≤ 2 ^ Whir.initialFold := by
+  unfold buildLayout at h
+  split at h
+  · cases h
+  · split at h
+    · rw [← Option.some.inj h]
+      exact placementsOf_lanes_le _
+    · cases h
 
 end
 

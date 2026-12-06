@@ -11,6 +11,7 @@ public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Place.HelperAt
 public import LeanVM.Guest.B1.Main.KidsT
+public import LeanVM.Guest.B1.Opening.WalkMatch
 
 /-!
 # Straight-line bodies returning buffers, placed
@@ -18,7 +19,8 @@ public import LeanVM.Guest.B1.Main.KidsT
 `os_addr_in_regionL`: a load that holds on every memory holding the function's buffers and the caller's words lies
 in their region. `osLoutJ`: the returned buffers `js`' layout (`os_bufL_getD`, `os_perm_pick`). `CompleteAtOT`: the
 placed form at an optional words bound, by a tree of a predicate; `FlatNodeT`: a flat body's node with its callees'
-trees satisfying their predicates (`OsPlaceR.lean` proves it).
+trees satisfying their predicates (`OsPlaceR.lean` proves it). `Stmt.quietS`: the atoms (`Atom.quiet`) of a
+`match`'s arms the placed form walks through.
 -/
 
 namespace LeanVM.Guest.B1
@@ -29,6 +31,11 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
+
+/-- A quiet atom statement. -/
+def _root_.LeanVM.Guest.Core.Stmt.quietS : Stmt → Bool
+  | .atom a => a.quiet
+  | _ => false
 
 /-- **A word every memory holding `M` holds at `A` lies in `M`'s region.** -/
 theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}

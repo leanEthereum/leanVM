@@ -465,10 +465,12 @@ theorem cellMem_eq {β : Type} (pc : ℕ) (A : FSt) (a o d : ℕ) (k : Trie Sym 
 theorem nextF_st (A B : FSt) (a o c : ℕ) : (nextF A B a o c).st = B.st := by
   unfold nextF
   split
-  · split
-    · split <;> rfl
-    · rfl
+  · split_ifs <;> rfl
   · rfl
+
+theorem ownWK_eq (A : FSt) (a o : ℕ) : ownWK A a o = ownW A a o := by
+  simp only [ownWK, ownW, getF_eq, Trie.rec_eq_cond, and_eq, blt_dec, hasW_eq, Nat.add_eq]
+  rcases A.st.env.get a with _ | (_ | e | e) <;> rfl
 
 theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ) (B : FSt)
     (hst : B.st = A.st) (hhs : B.hs = A.hs) (hcp : B.cp = A.cp) (hone : B.one = A.one) :
@@ -490,7 +492,8 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
     · rfl
     · rfl
     · by_cases hl : e + o < pcLim
-      · cases hw : Bits.has w d <;> simp [hl, hw, bhas_eq, FSt.hasW, FSt.addW]
+      · cases hw : Bits.has w d <;> cases ho : Bits.has A.w (e + o) <;>
+          simp [hl, hw, ho, bhas_eq, FSt.hasW, FSt.addW]
       · simp [hl]
   · have : (d == a) = false := by simpa using hda
     simp only [hda, decide_false, Bool.cond_false, this, Bool.false_eq_true, ite_false]
@@ -500,7 +503,8 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
     · rfl
     · rfl
     · by_cases hl : e + o < pcLim
-      · cases hw : Bits.has w d <;> simp [hl, hw, bhas_eq, FSt.hasW, FSt.addW]
+      · cases hw : Bits.has w d <;> cases ho : Bits.has A.w (e + o) <;>
+          simp [hl, hw, ho, bhas_eq, FSt.hasW, FSt.addW]
       · simp [hl]
 
 theorem cellF_parts (O i : ℕ) (A : FSt) (a o c : ℕ) :
@@ -524,8 +528,8 @@ theorem iDerefCell_eq (Fn : FFun) (ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pe
 theorem iDeref_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
     (m : DerefMode) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
     iDeref Fn sb ob run i c pend A a o d m = contF run i c (offB Fn i A (.deref a o d m) pend) := by
-  simp only [iDeref, offB, stepF, contF, Trie.rec_eq_cond, and_eq, or_eq, hasW_eq, hS]
-  cases ha : A.hasW a <;> cases hs : has Fn.S i <;> cases hd : A.hasW d <;>
+  simp only [iDeref, offB, stepF, contF, Trie.rec_eq_cond, and_eq, or_eq, hasW_eq, hS, ownWK_eq]
+  cases ha : A.hasW a <;> cases hs : has Fn.S i <;> cases hd : A.hasW d <;> cases ho : ownW A a o <;>
     simp only [Bool.false_and, Bool.true_and, Bool.not_false, Bool.not_true, Bool.true_or, Bool.false_or,
       Bool.cond_false, Bool.cond_true, Bool.false_eq_true, ite_false, ite_true, Option.map_none, Option.bind_none,
       Option.map_some, Option.bind_some] <;>

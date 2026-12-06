@@ -41,7 +41,7 @@ theorem rsRun_length : ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
 reads `2k` scalars and runs the continuation on the rest. -/
 theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β) :
     ∀ (k : ℕ) (claim : E) (sp : Sponge) (zs : List E) (os : List (List Opening))
-      (roots : List (Digest256 × ℕ × ℕ)) {r : β × VerifierProgramState},
+      (roots : List (Digest256 × ℕ × ℕ × ℕ)) {r : β × B1.TypedState},
       runD ((sumcheckRoundsProgram claim k).bind f) ⟨sp, zs, os, roots⟩ = some r →
         2 * k ≤ zs.length ∧ ∃ x sp', runD (f x) ⟨sp', zs.drop (2 * k), os, roots⟩ = some r
   | 0, claim, sp, zs, os, roots, r, h => ⟨by omega, _, _, h⟩
@@ -50,10 +50,10 @@ theorem runD_roundsProg_bind {β : Type} (f : List E × E → VerifierProgram β
     swap
     · exfalso
       revert h
-      rcases zs with _ | ⟨_, _⟩ <;> simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash]
+      rcases zs with _ | ⟨_, _⟩ <;> simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped]
     rcases zs with _ | ⟨g1, _ | ⟨gInf, zs⟩⟩
-    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash])
-    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash])
+    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped])
+    · exact absurd h (by simp [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped])
     · simp only [sumcheckRoundsProgram_succ, VerifierProgram.readScalar, VerifierProgram.sampleChallenge, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind_assoc,
         VerifierProgram.ret_bind] at h
       have h' : runD ((sumcheckRoundsProgram (sumcheckRoundPolynomial claim (g1, gInf)
@@ -95,7 +95,7 @@ theorem runD_batchOf (check : BytecodeClaim → Prop) {bytecode : List K} {cs : 
 
 /-- The tail of the batching: the final value read, the check, acceptance. -/
 theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} {zs : List E}
-    {s : VerifierProgramState} (h : runD (VerifierProgram.readScalar >>= fun bv ↦
+    {s : B1.TypedState} (h : runD (VerifierProgram.readScalar >>= fun bv ↦
         @VerifierProgram.require (c bv) (dc bv) >>= fun _ ↦
       (pure true : VerifierProgram Bool)) ⟨sp, zs, [], []⟩ = some (true, s)) (hs : s.stream = []) :
     zs.length = 1 := by
@@ -103,9 +103,9 @@ theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} 
   swap
   · exfalso
     revert h
-    rcases zs with _ | ⟨_, _⟩ <;> simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash]
+    rcases zs with _ | ⟨_, _⟩ <;> simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped]
   rcases zs with _ | ⟨v, ws⟩
-  · exact absurd h (by simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, Compile.runWithHash])
+  · exact absurd h (by simp [VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind, runD, B1.runTyped])
   · have e := runD_bind_of_runsTo (f := fun bv ↦ @VerifierProgram.require (c bv) (dc bv) >>= fun _ ↦
       (pure true : VerifierProgram Bool)) (runsTo_readE (sp := ⟨st, pe, none⟩) rfl v) ws [] []
     simp only [List.singleton_append] at e
@@ -116,22 +116,30 @@ theorem runD_tail_accepts {c : E → Prop} {dc : DecidablePred c} {sp : Sponge} 
       rw [hw]
       rfl
 
-/-- The batching run on a stream, with the deployed hashes: the program from the batching seed,
-accepting where it returns `true` with the stream and the openings consumed. -/
-theorem runBatching_eq (P : VerifierProgram Bool) (stream : List E) :
-    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 P ⟨stream, []⟩) =
+/-- A node's batching reads scalars only. -/
+theorem noCommitA_nodeBatching (check : BytecodeClaim → Prop) (bytecode : List K)
+    (cs : List ChildClaims) : B1.NoCommitA (nodeBatchingProgram check bytecode cs) := by
+  simp only [nodeBatchingProgram, VerifierProgram.bind_eq]
+  exact B1.NoCommitA.bind (B1.noCommitA_readN _) fun _ ↦
+    B1.NoCommitA.bind (B1.noCommitA_require _) fun _ ↦ noCommitA_batchingAfterChildren _ _ _
+
+/-- The batching run on a stream's bytes, with the deployed hashes: the program's typed run on the
+stream from the batching seed, accepting where it returns `true` with the stream consumed. -/
+theorem runBatching_eq {P : VerifierProgram Bool} (hP : B1.NoCommitA P) (stream : List E) :
+    Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 P (B1.streamBytes stream)) =
       (match runD P ⟨⟨batchSeed, [], none⟩, stream, [], []⟩ with
         | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
-        | _ => false) := rfl
+        | _ => false) :=
+  hP.runProof_streamBytes keccak256 keccakF1600 batchSeed stream
 
 /-- **An accepting run reads the hints' rounds as the program's**: the hints have
 `log₂ |bytecode|` rounds. -/
 theorem rounds_length_of_accepts {check : BytecodeClaim → Prop} {bytecode : List K}
     {cs : List ChildClaims} {h : BatchingHints}
     (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram check bytecode cs)
-      ⟨batchingStream cs h, []⟩) = true) :
+      (B1.streamBytes (batchingStream cs h))) = true) :
     h.sumcheckMessages.length = Nat.log2 bytecode.length := by
-  rw [runBatching_eq] at hacc
+  rw [runBatching_eq (noCommitA_nodeBatching _ _ _)] at hacc
   rw [batchStream_eq, runD_batchOf check, batchingAfterChildren,
     runD_grind_bind (by decide) _ (batchSponge_ground cs)] at hacc
   by_cases hp : powOk batchLambdaGrindBits (powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce).1
@@ -157,8 +165,8 @@ theorem batchRun_iff_of_rounds {bytecode : List K} {cs : List ChildClaims} {h : 
     {d : BytecodeClaim}
     (hr : h.sumcheckMessages.length = Nat.log2 bytecode.length) :
     Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
-      ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
-  rw [runBatching_eq]
+      (B1.streamBytes (batchingStream cs h))) = true ↔ batchCore cs h = some d := by
+  rw [runBatching_eq (noCommitA_nodeBatching _ _ _)]
   rw [batchStream_eq, runD_batchOf _, batchingAfterChildren,
     runD_grind_bind (by decide) _ (batchSponge_ground cs), batch_eq']
   rw [show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
@@ -188,7 +196,7 @@ theorem batch_point_length {cs : List ChildClaims} {h : BatchingHints} {d : Byte
 theorem shape_of_batchRun {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim}
     (hacc : Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600
-      (nodeBatchingProgram (· = d) bytecode cs) ⟨batchingStream cs h, []⟩) = true) :
+      (nodeBatchingProgram (· = d) bytecode cs) (B1.streamBytes (batchingStream cs h))) = true) :
     d.HasBytecodeShape bytecode := by
   have hr := rounds_length_of_accepts hacc
   rw [BytecodeClaim.HasBytecodeShape, batch_point_length ((batchRun_iff_of_rounds hr).mp hacc), hr]
@@ -198,7 +206,7 @@ program accepts the stream exactly where `batch` defers that claim. -/
 theorem batchRun_batchOf_iff {bytecode : List K} {cs : List ChildClaims} {h : BatchingHints}
     {d : BytecodeClaim} (hd : d.HasBytecodeShape bytecode) :
     Id.run (runBatchingWithHash (m := Id) keccak256 keccakF1600 (nodeBatchingProgram (· = d) bytecode cs)
-      ⟨batchingStream cs h, []⟩) = true ↔ batchCore cs h = some d := by
+      (B1.streamBytes (batchingStream cs h))) = true ↔ batchCore cs h = some d := by
   constructor
   · intro hacc
     exact (batchRun_iff_of_rounds (rounds_length_of_accepts hacc)).mp hacc

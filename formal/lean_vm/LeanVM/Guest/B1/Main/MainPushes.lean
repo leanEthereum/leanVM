@@ -51,7 +51,7 @@ def l2Pops {nrx X cv tb : ℕ} {Lin : Layout} (D : RawXData nrx X cv tb Lin) (i 
 
 theorem main_loop2_loop : coreProgram.loop fn_idx% «main_loop2» = true := by
   rw [Program.loop_of_find? find_loop2, Fn.loop, Sig.loop2_split, List.reverse_append, List.reverse_append,
-    Da.fn_name_of_find find_loop2]
+    Program.id_of_find? find_loop2]
   simp only [Sig.l2Post, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append]
   rfl
 
@@ -311,7 +311,7 @@ end LeanVM.Guest.B1.Main
 /-!
 # `main`'s entries against the honest pushes
 
-* `levelHints_names`, `childSeg_names`: the children's segment pops no LeanDA stream;
+* `levelHintsAt_names`, `childSeg_names`: the children's segment pops no LeanDA stream;
 * `main_pops_honest`: `main`'s entries at the honest oracle, its callees' agreeing with their segments of `honestPushes`, agree with `honestPushes` stream by stream.
 -/
 
@@ -346,40 +346,36 @@ theorem daHints_names (c : DaClaim) (w : Da.MatrixWitness) : ∀ p ∈ Hints.daH
 def childNames : List String :=
   ["child_meta", "signers_split", "child_mono", "child_claim_gap", "child_claim_index", "child_defer", "child_da",
     "stream", "zc_tau_max", "table_logs", "col_group_order", "block_group_order", "merkle_leaf_rows",
-    "merkle_children", "merkle_caps", "merkle_cap_active"]
+    "merkle_children", "merkle_caps", "merkle_cap_active", "merkle_distinct", "merkle_slots", "merkle_repeats"]
 
-theorem levelHints_names (first : Bool) (depth count : ℕ) (phase : List Opening) :
-    ∀ p ∈ Hints.levelHints first depth count phase, p.1 ∈ childNames := by
+theorem levelHintsAt_names (first : Bool) (zeros depth count : ℕ) (phase : List Opening) :
+    ∀ p ∈ Hints.levelHintsAt first zeros depth count phase, p.1 ∈ childNames := by
   intro p hp
-  simp only [Hints.levelHints, List.mem_append, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hp
-  rcases hp with ⟨_, _, rfl | rfl⟩ | rfl | rfl <;> simp [childNames]
+  simp only [Hints.levelHintsAt, Hints.positionPushes, Hints.capPushes, List.mem_append, List.mem_flatMap,
+    List.mem_cons, List.mem_map, List.not_mem_nil, or_false] at hp
+  rcases hp with (rfl | ⟨_, _, ((rfl | rfl) | ⟨_, _, rfl⟩) | ⟨_, _, rfl⟩⟩) | rfl | rfl <;> simp [childNames]
 
-theorem merkleHints_names : ∀ (first : Bool) (qs : List (ℕ × List ℕ)) (phases : List (List Opening)),
-    ∀ p ∈ Hints.merkleHints first qs phases, p.1 ∈ childNames
-  | first, (d, ps) :: rest, ph :: phs, p, hp => by
+theorem merkleHints_names : ∀ (first : Bool) (zeros : ℕ) (phases : List (List Opening)),
+    ∀ p ∈ Hints.merkleHints first zeros phases, p.1 ∈ childNames
+  | first, zeros, ph :: phs, p, hp => by
     rw [Hints.merkleHints] at hp
     rcases List.mem_append.mp hp with hp | hp
-    · exact levelHints_names first d ps.length ph p hp
-    · exact merkleHints_names false rest phs p hp
-  | _, [], _, p, hp => by unfold Hints.merkleHints at hp; simp at hp
-  | _, _ :: _, [], p, hp => by unfold Hints.merkleHints at hp; simp at hp
+    · exact levelHintsAt_names first zeros _ _ ph p hp
+    · exact merkleHints_names false 0 phs p hp
+  | _, _, [], p, hp => by simp [Hints.merkleHints] at hp
 
 theorem childHints_names (bytecode : List K) (iv : Digest256) (c : Child) :
     ∀ p ∈ Hints.childHints bytecode iv c, p.1 ∈ childNames := by
   intro p hp
   unfold Hints.childHints at hp
   split at hp
-  · simp at hp
-  · have hq := merkleHints_names true (Hints.childQueries bytecode iv c) c.proof.openings
+  · next layout _ read _ _ =>
     dsimp only at hp
     rcases List.mem_append.mp hp with hp | hp
-    · revert hp
-      revert p
-      simp only [childNames] at hq ⊢
-      simp
-      intro a b h _
-      simpa using hq (a, b) h
-    · exact hq p hp
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp [childNames]
+    · exact merkleHints_names true _ read.openings p hp
+  · simp at hp
 
 theorem childSlotPushes_names (offsets : List ℕ) : ∀ p ∈ Hints.childSlotPushes offsets, p.1 ∈ childNames := by
   intro p hp
@@ -417,8 +413,8 @@ theorem childSeg_names (bytecode : List K) (iv : Digest256) (s : NodeStatement) 
 
 theorem not_da_of_child {x : String} (h : x ∈ childNames) : x ∉ daNames := by
   simp only [childNames, List.mem_cons, List.not_mem_nil, or_false] at h
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    simp [daNames]
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl <;> simp [daNames]
 
 /-! ## `main`'s entries -/
 

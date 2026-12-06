@@ -1,5 +1,5 @@
 //! `leanvm-export-rust <leanVM checkout> fixtures|traces <output dir> [--corpus]`: small guest programs proved by
-//! leanVM's Rust prover, each proof written in the formats the verifiers read (`scripts/export-rust.sh`, which
+//! leanVM's Rust prover, each proof written to the files the verifiers read (`scripts/export-rust.sh`, which
 //! documents them and runs it).
 
 // The chain program and the suite's header readers, from the tests that define them.
@@ -121,12 +121,7 @@ fn main() {
             Err(e) => panic!("prove: {e:?}"),
         };
         let seconds = start.elapsed().as_secs_f64();
-        verify(&program, &public_input, &proof).expect("honest proof verifies");
-        let wire = proof.to_bytes();
-        assert!(
-            verifier::Proof::from_bytes(&wire) == Some(proof.clone()),
-            "the wire round trip"
-        );
+        let read = verify(&program, &public_input, &proof).expect("honest proof verifies").read;
         let table: Vec<u8> = program
             .stacked_bytecode()
             .iter()
@@ -135,38 +130,16 @@ fn main() {
         std::fs::write(directory.join("bytecode.bin"), &table).expect("write bytecode");
         std::fs::write(directory.join("public_input.bin"), public_input_bytes(&public_input))
             .expect("write public input");
-        // The stream as 16-byte little-endian elements, two limbs each.
-        let stream: Vec<u8> = proof
-            .stream
-            .iter()
-            .flat_map(|scalar| [scalar.c0, scalar.c1])
-            .flat_map(u64::to_le_bytes)
-            .collect();
-        let u32_bytes = |n: usize| u32::try_from(n).expect("a count fits in u32").to_le_bytes();
-        let mut phases = Vec::new();
-        phases.extend(u32_bytes(proof.merkle_openings.len()));
-        for phase in &proof.merkle_openings {
-            phases.extend(u32_bytes(phase.len()));
-            for path in phase {
-                phases.extend(path.leaf_index.to_le_bytes());
-                phases.extend(u32_bytes(path.leaf.len()));
-                phases.extend(path.leaf.iter().flat_map(|word| word.to_bytes()));
-                phases.extend(u32_bytes(path.siblings.len()));
-                phases.extend(path.siblings.iter().flatten());
-            }
-        }
-        std::fs::write(directory.join("stream.bin"), stream).expect("write scalar stream");
-        std::fs::write(directory.join("merkle_phases.bin"), phases).expect("write Merkle phases");
-        std::fs::write(directory.join("proof.wire"), &wire).expect("write the wire proof");
+        std::fs::write(directory.join("proof.bin"), &proof).expect("write the proof");
         let Some(exec) = exec else {
             println!(
-                "{name}: {} instructions, {} cycles, {} scalars, {} phases, {} openings, {} wire bytes",
+                "{name}: {} instructions, {} cycles, {} scalars, {} openings of {} paths, {} proof bytes",
                 program.prog.len(),
                 stats.cycles,
-                proof.stream.len(),
-                proof.merkle_openings.len(),
-                proof.merkle_openings.iter().map(Vec::len).sum::<usize>(),
-                wire.len(),
+                read.scalars.len(),
+                read.openings.len(),
+                read.openings.iter().map(Vec::len).sum::<usize>(),
+                proof.len(),
             );
             continue;
         };

@@ -58,9 +58,12 @@ def static_names():
 
 
 def ratiov_roots():
-    """The functions `Count/RatioV*` counts within ratios of their words (`RATIOV`), in order, as `(Lean name, core
-    name)`."""
-    return [(N, n) for n, N in vscount.ordered('RATIOV')]
+    """The subtrees `Count/RatioV*` counts within ratios of their words (`RATIOV`), in order, as `(Lean name, core
+    names)`: the functions of one Lean name are the roots of one subtree."""
+    out = {}
+    for n, N in vscount.ordered('RATIOV'):
+        out.setdefault(N, []).append(n)
+    return list(out.items())
 
 
 def fam_roots(g):

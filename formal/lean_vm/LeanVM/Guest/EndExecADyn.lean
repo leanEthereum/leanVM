@@ -541,7 +541,7 @@ mutual
 theorem up_valid (hrd : MemNz rd) :
     ∀ (t : Tree) {args rets : List E}, t.Valid coreProgram rd args rets → UpOk t.name args rets
   | .node f σ _ kids, args, rets, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩ => by
-    have hname : fn.id = f := fn_name_of_find hf
+    have hname : fn.id = f := Program.id_of_find? hf
     have hG := carryNzG_of hf
     simp only [carryNzG, Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, bne_iff_ne, ne_eq] at hG
     have hupc : ∀ ctx : List Ev, (∀ x ∈ ctx, x ∈ es) → UpCtx σ ctx := fun ctx hctx g a r hg ↦
@@ -615,7 +615,7 @@ theorem ref_memNz (hr : r.Ok) : MemNz r.img.read := by
 theorem kvNz_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hQ : CarryNzQ I) : ∀ u ∈ kvNz fn, NZ (σ u) := by
-  have hname : fn.id = f := fn_name_of_find hf
+  have hname : fn.id = f := Program.id_of_find? hf
   intro u hu
   -- what its own body pins
   have hown : ∀ u, ownChk fn u = true → NZ (σ u) := by

@@ -1467,9 +1467,6 @@ section Main
 
 variable {P : Core.Program} {α : Bool} {cert : FnId → Cert} {ω : FnId → ℕ} {rd : Reader}
 
-theorem fn_name_of_find {f : FnId} {fn : Fn} (h : P.find? f = some fn) : fn.id = f := by
-  simpa using List.find?_some h
-
 theorem countKids_le : ∀ {ks : List Tree} {k : Tree}, k ∈ ks → k.count ≤ Tree.countKids ks
   | [], _, h => (List.not_mem_nil h).elim
   | k' :: ks, k, h => by
@@ -1499,7 +1496,7 @@ theorem chk_sound {X : FnId → Prop} (hchk : CheckedExcept P α cert ω X)
       have hcost : (Tree.node f σ bufs kids).cost P α ω = ω f + aw α σ es + Tree.costKids P α ω kids := by
         rw [Tree.cost]
         simp only [Tree.events, Tree.name, Tree.val, hf, hw, aw]
-      have hname := fn_name_of_find hf
+      have hname := Program.id_of_find? hf
       obtain ⟨look, wl, hlook, hwl, hc'⟩ := hchk fn (List.mem_of_find?_eq_some hf) (by rw [hname]; exact hXf)
       have hIH : ∀ k ∈ kids, ∀ args' rets', k.Valid P rd args' rets' → k.BufsOk P →
           Bound P α cert ω k args' :=

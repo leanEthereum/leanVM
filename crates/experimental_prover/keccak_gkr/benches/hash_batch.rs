@@ -50,7 +50,7 @@ fn main() {
         let mut committed = primitives::uninit_vec::<F64>(1 << mu);
         let witness = tracing::info_span!("Witness").in_scope(|| Witness::generate(shape, &inputs, &mut committed));
         // SAFETY: the witness generator writes every word.
-        let committed = unsafe { primitives::assume_init_vec(committed) };
+        let mut committed = unsafe { primitives::assume_init_vec(committed) };
         let witness_s = t.elapsed().as_secs_f64();
 
         // The transcript `verifier::verify_keccak_batch` reads: the label, then the shape and the rate.
@@ -58,9 +58,10 @@ fn main() {
         let statement = [shape.n_log(), shape.depth(), log_inv_rate, 0].map(|w| w as u64);
         let mut ps = ProverState::new(iv, statement);
         let t = Instant::now();
-        let (commitment, prover_data) = pcs::whir::commit(&committed, mu, log_inv_rate);
+        let held = shape.committed_len();
+        let (commitment, prover_data) = pcs::whir::commit(&committed[..held], mu, log_inv_rate);
         ps.add_root(&commitment.root);
-        let ood = pcs::ood::ood_sample(&mut ps, &committed, mu);
+        let ood = pcs::ood::ood_sample(&mut ps, &committed[..held], mu);
         let commit_s = t.elapsed().as_secs_f64();
 
         let t = Instant::now();
@@ -80,6 +81,7 @@ fn main() {
         let t = Instant::now();
         let (ring, outputs) = openings.into_pcs_claims(0);
         let points: Vec<_> = outputs.into_iter().chain([ood]).collect();
+        committed.truncate(held);
         pcs::stack_open::open_batch_mixed_whir_stacked(&mut ps, mu, committed, prover_data, &config, &points, &ring);
         let open_s = t.elapsed().as_secs_f64();
 
@@ -149,13 +151,5 @@ fn main() {
         pretty_integer((permutations as f64 / pass_s).round() as u64),
         pass.spread()
     );
-    let proof_bytes = proof.to_bytes().len();
-    let merkle_bytes = proof_bytes - 16 * proof.stream.len();
-    println!(
-        "  {:<32}: {:>11.1} KiB  ({} scalars, {:.1} KiB of Merkle openings)",
-        "proof size",
-        proof_bytes as f64 / 1024.0,
-        proof.stream.len(),
-        merkle_bytes as f64 / 1024.0
-    );
+    println!("  {:<32}: {:>11.1} KiB", "proof size", proof.len() as f64 / 1024.0);
 }

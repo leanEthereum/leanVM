@@ -3,11 +3,9 @@ module
 public import LeanVM.Ram.Extractor.CompiledKeccak
 
 /-!
-# The fast extractor compiled: the forward answers, the seed, the skeleton's replay
+# The fast extractor compiled: the bytecode's words
 
-`AS/Fast/Forward.lean` and `AS/Fast/Sponge.lean`: the transcript's first forward answers into the
-dictionary (`fwdIndexD`), the bytecode's words, the seed (Keccak-256 through the answers) and the
-skeleton's replay through them.
+`AS/Fast/Sponge.lean`'s bytecode words (`bytecodeWordsF`).
 -/
 
 namespace LeanVM.Ram.Extractor
@@ -19,13 +17,7 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 @[expose] public section
 
-ram_compile fwdIndexDC measure fun qs _ ↦ qs.length := fwdIndexD
-
 ram_compile bytecodeWordsFC := bytecodeWordsF
-
-ram_compile seedDC := seedD
-
-ram_compile skelReplayDC measure fun _ sk _ ↦ sk.length := skelReplayD
 
 end
 

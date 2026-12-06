@@ -13,12 +13,13 @@ each opened row folded as the lanes were and corrected by the high part. The fin
 whole folded lane, checks the queries against it, and closes with a sumcheck over the low part.
 
 **Commitments.** A root is read as two scalars and opened a level later. The language's
-`commit height width` fixes the matrix shape when the root is read, so the shape is computed from
-the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
+`commit height width row` fixes the matrix shape when the root is read, so the shape is computed
+from the ladder (`LeanVM.Parameters.Whir.ladder`) there, level `i` folding `ℓ_i` variables at rate
 exponent `ν_i`:
 
 * the stack's root (commitment `0`, read before the bus phase, `commitStack`) is opened at level
-  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables;
+  `0`: `2^(μ − ℓ_0 + ν_0)` leaves of `2^ℓ_0` words, `μ` the stack's variables, the proof
+  carrying each leaf's last `lanes` words, the committed lanes, the others zero;
 * the root read at level `i` (commitment `i + 1`) is opened at level `i + 1`:
   `2^(μ_i − ℓ_(i+1) + ν_(i+1))` leaves of `2 · 2^ℓ_(i+1)` words, `μ_i` the variables left after
   level `i`'s folds.
@@ -213,7 +214,7 @@ def whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       VerifierProgram.require (weight * multilinearEval (folded.take (2 ^ mu)) tail = claim)
     | next :: _ => do
       -- A non-final level.
-      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold)
+      VerifierProgram.readCommitment (levelHeight mu next) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)
       let high ← VerifierProgram.readScalars level.fold
       -- Its out-of-domain point, read as `readOod` reads the stack's.
       VerifierProgram.grindProofOfWork Whir.oodGrindingBits
@@ -242,13 +243,13 @@ def verifyWhir (logN logInvRate : ℕ) (target : E) (evaluateBasis : List E → 
   whirLevels logN ((config.head?.map (·.fold)).getD 0) evaluateBasis 0 config ⟨target, [], []⟩
 
 /-- Read the stack's root (step 2 of `verifyExecution`): commitment `0`, the shape level `0`
-opens it at. -/
-def commitStack (logN logInvRate : ℕ) : VerifierProgram Unit := do
+opens it at, of which the proof carries `lanes` words a leaf. -/
+def commitStack (logN logInvRate lanes : ℕ) : VerifierProgram Unit := do
   let config ← liftOption (Whir.ladder logN logInvRate)
   match config with
   | [] => VerifierProgram.fail
   | level :: _ =>
-    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold)
+    VerifierProgram.readCommitment (levelHeight logN level) (2 ^ level.fold) lanes
 
 /-- The stack commitment's out-of-domain sample, read right after its root, outside the PCS: a
 grind, a point `z` of the stack's variables, then the stack's multilinear at `z`; its claim

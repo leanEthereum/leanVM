@@ -66,6 +66,11 @@ theorem _root_.LeanVM.Guest.Core.Program.loop_of_find? {P : Core.Program} {f : F
     (h : P.find? f = some fn) : P.loop f = fn.loop := by
   simp only [Program.loop, h]
 
+/-- The function found at an index has that index. -/
+theorem _root_.LeanVM.Guest.Core.Program.id_of_find? {P : Core.Program} {f : FnId} {fn : Fn}
+    (h : P.find? f = some fn) : fn.id = f := by
+  simpa using List.find?_some h
+
 /-- The size key of `f`'s phantom (`fs (tailKey f)`): the words an untaken call of a loop helper
 reserves, its frame's header, parameters and self cell (`RHint::AllocFrames`' `tail`). It is past
 every function's index (`B2C.idxOf_tailKey`, from `nFns ≤ 2048`). The offset stays small: the kernel

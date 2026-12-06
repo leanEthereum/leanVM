@@ -1,27 +1,32 @@
 /-
   LeanVM.Guest.B1.Opening.WalkPath
 
-  `walk_path`, inline in a query: from the leaf digest and the position's windows, the path climbs
-  by hinted siblings into the cap leaf, whose parent it flags; soundly.
+  An opened position's walk: its cells, its run as the next path reads it, and its tie to the
+  path before it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesCap
+public import LeanVM.Guest.B1.Opening.QueriesPath
 public import LeanVM.Guest.B1.Opening.QueriesFlatC
+public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+public import LeanVM.Guest.B1.Bits.SplitTie
 
 /-!
-# `walk_path`, soundly (lean_ethereum.py)
+# An opened position's walk (`walk_path`, `walk_link`)
 
-`walk_path(n0, n1, wins, cap, flags, path_depth)`, inline (`oqWalkT`): the siblings hinted
-(`merkle_children`, two cells a level), the windows of the position at `wins` dispatched a window at
-a time (`walk_window`, the arm's order bits the window's), the cap leaf `cap·q⁴·wb²` written with the
-node reached and the parent's flag `flags·q` set, the cap and flags offset by the caller past the
-levels above the cap's leaves.
+On a memory image, of a walk `oqWalkT` holding in a frame `σ`, the run's address at `A`:
 
-`oqWalk_sound`: the walk's statements holding, the leaf's halves its node, its windows (when read)
-the position's, give the cap leaf's cells the node its hinted siblings climb to (`oqPath_sound`,
-`oqCap_sound`).
+* `rangeCheck_lt`: a range check against `k`, `k·g = g^c`, puts its value below `g^c`;
+* `walkCells_of`: the windows' cells hold the windows of the record's position and the nodes'
+  cells its leaf's digest climbed by the hinted siblings (`WalkCells`);
+* `runHolds_of`: the run's address is not `0`, and a load through it reads the path's nodes, its
+  siblings and its windows (`RunHolds`): what the next path's tie reads;
+* `oqCap_sound`: a cap leaf's tie flags the leaf and lands the path's top node on its cells;
+* `tiedAt_of_windows`: positions with the same windows above one, where they differ past a bit,
+  part at that bit;
+* **`oqTie_sound`**: the walk's tie. With `0` for the previous run, the path lands on its cap leaf
+  (`CapPinned`); with a previous path's run (`RunHolds`), it is tied to that path (`PathTied`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -31,133 +36,287 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-variable {rd : Reader} {σ : Val}
+variable {κ : ℕ} {L : MemoryImage κ} {σ : Val}
 
-/-! ## Flat pieces -/
+/-! ## Readable addresses -/
 
-/-- A list literal of atoms. -/
-macro "atoms_lit" : tactic => `(tactic| (repeat' apply allAtoms_cons) <;> exact allAtoms_nil)
+/-- A pointer something is loaded through is not `0`: address `0` reads nothing. -/
+theorem load_ne_zero {p v : E} {off : ℕ} (h : LoadHolds L.read p off v) : p ≠ 0 := by
+  intro h0
+  have h2 := h.2
+  rw [h0, ← ofK_zero, limb_ofK] at h2
+  simp [MemoryImage.read_zero] at h2
 
-/-- A list literal of atoms. -/
-theorem allAtoms_of_forall {ss : List Stmt} (h : ∀ s ∈ ss, ∃ a, s = .atom a) : AllAtoms ss := h
+/-- **A range check against `k` with `k·g = g^c`** puts its value below `g^c`, on a memory of at
+most `2^32` words. -/
+theorem rangeCheck_lt (hκ : κ ≤ 32) {x y t1 t2 k : E} {c : ℕ} (hc : c < 2 ^ 63)
+    (h : LoadHolds L.read x 0 t1 ∧ k = x * y ∧ LoadHolds L.read y 0 t2)
+    (hk : k * gen = gen ^ c) : ∃ e < c, x = gen ^ e := by
+  have hκ64 : κ < 64 := by omega
+  have h32 : 2 ^ κ ≤ 2 ^ 32 := Nat.pow_le_pow_right (by decide) hκ
+  obtain ⟨⟨hx, h1⟩, hxy, ⟨hy, h2⟩⟩ := h
+  rw [addressOfIndex, pow_zero, mul_one] at h1 h2
+  obtain ⟨i, hi, -⟩ := (read_some_iff hκ64 L _ _).mp h1
+  obtain ⟨j, hj, -⟩ := (read_some_iff hκ64 L _ _).mp h2
+  have ex : x = ofK (addressOfIndex i) := by rw [eq_ofK_limb hx, hi]
+  have ey : y = ofK (addressOfIndex j) := by rw [eq_ofK_limb hy, hj]
+  have hg : gen = ofK (addressOfIndex 1) := by rw [← gen_pow_eq_ofK, pow_one]
+  rw [gen_pow_eq_ofK] at hk
+  rw [hxy, ex, ey, hg, ← ofK_mul, ← ofK_mul, addressOfIndex, addressOfIndex,
+    addressOfIndex, addressOfIndex, ← pow_add, ← pow_add] at hk
+  have hij := gpow_injOn (by have := i.isLt; have := j.isLt; simp only [Set.mem_Iio]; omega)
+    (by simp only [Set.mem_Iio]; omega) (ofK_injective hk)
+  exact ⟨i, by omega, by rw [ex, gen_pow_eq_ofK]⟩
 
-theorem oqPadT_atoms (pr : ℕ) : AllAtoms (oqPadT pr) :=
-  allAtoms_of_forall fun x hx => by simp [oqPadT] at hx; rcases hx with h | h | h | h | h <;> exact ⟨_, h⟩
+/-! ## A walk's statements -/
 
-theorem oqStepT_atoms (pr ch l K n0 n1 : ℕ) (bit : Bool) : AllAtoms (oqStepT pr ch l K n0 n1 bit) := by
-  unfold oqStepT; atoms_lit
+section Walk
 
-theorem oqArmT_atoms (s : Oq) (pr kL ch i a : ℕ) : AllAtoms (oqArmT s pr kL ch i a) := by
-  unfold oqArmT
-  exact allAtoms_append (allAtoms_map_flatten fun _ _ => oqStepT_atoms _ _ _ _ _ _ _) (by atoms_lit)
+variable {s : Oq} {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ}
+  {pad : Bool}
 
-theorem oqWinT_flat (s : Oq) (bp : V) (pr kL ch i : ℕ) : Flat (oqWinT s bp pr kL ch i) := by
-  intro x hx
-  simp only [oqWinT, List.mem_cons, List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl
-  · exact Or.inl ⟨_, rfl⟩
-  · exact Or.inl ⟨_, rfl⟩
-  · refine Or.inr ⟨_, _, rfl, fun arm h ↦ ?_⟩
-    obtain ⟨a, -, rfl⟩ := List.mem_map.mp h
-    exact oqArmT_atoms _ _ _ _ _ _
+theorem oqWalkT_mem_addr :
+    Stmt.atom (.frameAddr (.n A) (oqRun s A d0)) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  simp [oqWalkT]
 
-theorem oqPathT_flat (s : Oq) (bp : V) (pr kL ch : ℕ) : Flat (oqPathT s bp pr kL ch) :=
-  flat_append (flat_of_atoms (by atoms_lit)) (flat_map_flatten fun _ _ => oqWinT_flat _ _ _ _ _ _)
+theorem oqWalkT_mem_store :
+    Stmt.atom (.load (.n A) link (lo + 1)) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  simp [oqWalkT]
 
-theorem oqCapT_atoms (bp cap flags : V) (k n npw : ℕ) : AllAtoms (oqCapT bp cap flags k n npw) := by
-  unfold oqCapT; atoms_lit
+theorem oqWalkT_mem_wins :
+    Stmt.atom (.load (.n (oqWp s A)) query qWins) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  simp [oqWalkT]
 
-theorem oqWalkT_flat (s : Oq) (bp cap flags : V) (pr kN ch : ℕ) :
-    Flat (oqWalkT s bp cap flags pr kN ch) :=
-  flat_append (oqPathT_flat _ _ _ _ _) (flat_of_atoms (oqCapT_atoms _ _ _ _ _ _))
+theorem oqWalkT_mem_prev :
+    Stmt.atom (.load prev link lo) ∈
+      oqWalkT s query link prev tie tabs cap flags true lo d0 pr A pad := by
+  simp [oqWalkT]
 
-/-- The padding run's values: `1, 0, 0, 0, 0`. -/
-theorem oqPad_values {pr : ℕ} (hA : ∀ a, Stmt.atom a ∈ oqPadT pr → a.Holds rd σ) :
-    σ (.n pr) = word 1 0 ∧ ∀ i < 4, σ (.n (pr + 1 + i)) = 0 := by
-  refine ⟨hA _ (by simp [oqPadT] : Stmt.atom (.const (.n pr) (word 1 0)) ∈ _), fun i hi => ?_⟩
-  interval_cases i
-  · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 1)) (word 0 0)) ∈ _)).trans word_zero
-  · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 2)) (word 0 0)) ∈ _)).trans word_zero
-  · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 3)) (word 0 0)) ∈ _)).trans word_zero
-  · exact (hA _ (by simp [oqPadT] : Stmt.atom (.const (.n (pr + 4)) (word 0 0)) ∈ _)).trans word_zero
+theorem oqWalkT_mem_window {i : ℕ} (hi : i ≤ oqNpw s) :
+    Stmt.atom (.load (.n (oqW s A + i)) (.n (oqWp s A)) i) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  unfold oqWalkT
+  simp only [List.mem_append, List.mem_map, List.mem_range]
+  exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inl (Or.inr ⟨i, by omega, rfl⟩))))))
 
-/-! ## Windows -/
+theorem oqWalkT_mem_tie :
+    Stmt.match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0)) ∈
+      oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad := by
+  simp [oqWalkT]
 
-/-- A path window's place and width: `(6i, oqWw s i)`. -/
-theorem qwWin_path {s : Oq} {cd i : ℕ} (hi : i < oqNpw s) :
-    qwWin (s.pd + cd) cd i = (6 * i, oqWw s i) := by
-  unfold oqNpw at hi
-  simp only [qwWin, qwNp, Nat.add_sub_cancel, oqWw, oqNpw]
-  simp only [show ¬ i = (s.pd + 5) / 6 by omega, show ¬ i = (s.pd + 5) / 6 + 1 by omega,
-    ↓reduceIte]
-  split <;> simp_all
+/-- The walk's tie: its class `c`, and the atoms of its arm. -/
+theorem oqWalk_tie (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad)) :
+    ∃ c < s.pd + 2, σ tie = gen ^ c ∧
+      ∀ a, Stmt.atom a ∈ oqTieT s A (oqAt A ld) pad prev tabs cap flags d0 c → a.Holds L.read σ := by
+  obtain ⟨j, hj, hx, harm⟩ := hW _ oqWalkT_mem_tie
+  simp only [List.length_map, List.length_range] at hj
+  simp only [List.getElem_map, List.getElem_range] at harm
+  exact ⟨j, hj, by rw [hx, gen_pow_eq_ofK], harm⟩
 
-/-- A path window's value has the position's bits from `6i`. -/
-theorem qwVal_path {s : Oq} {cd i : ℕ} (hi : i < oqNpw s) (q : ℕ) :
-    qwVal (s.pd + cd) cd q i < 2 ^ oqWw s i ∧
-      ∀ r < oqWw s i, (qwVal (s.pd + cd) cd q i).testBit r = q.testBit (6 * i + r) := by
-  rw [qwVal, qwWin_path hi]
-  refine ⟨Nat.mod_lt _ (by positivity), fun r hr ↦ ?_⟩
-  rw [Nat.testBit_mod_two_pow, Nat.testBit_shiftRight, decide_eq_true hr, Bool.true_and]
+end Walk
 
-theorem oqPathT_mem_load {s : Oq} {bp : V} {pr kL ch i : ℕ} (hi : i < oqNpw s) :
-    Stmt.atom (.load (.n (oqWk s ch i)) bp i) ∈ oqPathT s bp pr kL ch :=
-  oqPathT_mem_win hi (by simp [oqWinT])
+/-! ## The walk's cells -/
 
-theorem qwN_eq (s : Oq) (cd : ℕ) : qwN (s.pd + cd) cd = oqNpw s + 2 := by
-  simp [qwN, qwNp, oqNpw]
+/-- **A walk's cells**, the run's address at `A` and the leaf's digest at `d0`, for the position
+`q` and the leaf digest `leaf`: the windows' cells hold `q`'s windows, and the node's cells at
+level `l ≤ pd` the leaf's digest climbed `l` levels by the hinted siblings. -/
+structure WalkCells (s : Oq) (cd : ℕ) (σ : Val) (A d0 q : ℕ) (leaf : Digest256) : Prop where
+  win : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j
+  node : ∀ l ≤ s.pd, NodeAt σ (oqNode A d0 l) (climbNode leaf q (oqSibsOf s.pd A σ) l)
 
-/-- **The walk reads each of its position's windows.** -/
-theorem oqWalk_winLoads {s : Oq} {cd : ℕ} {bp cap flags : V} {pr kL ch n : ℕ}
-    (hPa : BlockOk rd σ (oqPathT s bp pr kL ch))
-    (hC : ∀ a, Stmt.atom a ∈ oqCapT bp cap flags (oqCq s ch) n (oqNpw s) → a.Holds rd σ) :
-    ∀ i < qwN (s.pd + cd) cd, ∃ v, LoadHolds rd (σ bp) i v := by
-  intro i hi
-  rw [qwN_eq] at hi
-  by_cases h1 : i < oqNpw s
-  · exact ⟨_, hPa.atom (oqPathT_mem_load h1)⟩
-  by_cases h2 : i = oqNpw s
-  · subst h2
-    exact ⟨_, hC _ (by simp [oqCapT] : Stmt.atom (.load (.n (oqCq s ch)) bp (oqNpw s)) ∈ _)⟩
-  obtain rfl : i = oqNpw s + 1 := by omega
-  exact ⟨_, hC _ (by simp [oqCapT] : Stmt.atom (.load (.n (oqCq s ch + 1)) bp (oqNpw s + 1)) ∈ _)⟩
+theorem qwNp_add (pd cd : ℕ) : qwNp (pd + cd) cd = pd / 6 := by
+  rw [qwNp, Nat.add_sub_cancel]
 
-/-! ## The walk -/
+/-- The bits of a path window are the position's. -/
+theorem testBit_window (q i r : ℕ) (hr : r < 6) :
+    (q / 64 ^ i % 64).testBit r = q.testBit (6 * i + r) := by
+  have e64 : (64 : ℕ) ^ i = 2 ^ (6 * i) := by rw [pow_mul]; norm_num
+  rw [e64, show (64 : ℕ) = 2 ^ 6 by norm_num, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
+  simp [hr, Nat.add_comm]
 
-/-- **The walk, inline** (its statements holding at `σ`): from the leaf's halves at `kN, kN + 1`,
-its windows (when read) those of `q < 2^(pd + cd)`, the zero run at `pr`, it reads the windows,
-its hinted cells from `ch` hold siblings, and the cap leaf and the flag are written. -/
-theorem oqWalk_sound {s : Oq} {cd : ℕ} (hcd : 1 ≤ cd) {bp cap flags : V} {pr kN ch : ℕ}
-    (hA : BlockOk rd σ (oqWalkT s bp cap flags pr kN ch))
-    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
-    {leaf : Digest256} {q : ℕ} (hleaf : (σ (.n kN), σ (.n (kN + 1))) = digestHalves leaf)
-    (hq : q < 2 ^ (s.pd + cd))
-    (hwin : ∀ i v, LoadHolds rd (σ bp) i v → i < qwN (s.pd + cd) cd →
-      v = gen ^ qwVal (s.pd + cd) cd q i) :
-    (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (σ bp) i (gen ^ qwVal (s.pd + cd) cd q i)) ∧
-      ∃ sibs : List Digest256, sibs.length = s.pd ∧ (∀ l < s.pd, SibAt σ ch l (sibs.getD l default)) ∧
-        LoadHolds rd (σ flags) (q / 2 ^ (s.pd + 1)) 1 ∧
-        LoadHolds rd (σ cap) (2 * (q / 2 ^ s.pd)) (digestHalves (climbD leaf q sibs)).1 ∧
-        LoadHolds rd (σ cap) (2 * (q / 2 ^ s.pd) + 1) (digestHalves (climbD leaf q sibs)).2 := by
-  have hPa : BlockOk rd σ (oqPathT s bp pr kN ch) :=
-    BlockOk.mono hA fun x hx ↦ List.mem_append_left _ hx
-  have hC : ∀ a, Stmt.atom a ∈ oqCapT bp cap flags (oqCq s ch) (oqNd s kN ch (oqNpw s) 0) (oqNpw s) →
-      a.Holds rd σ :=
-    fun a ha ↦ BlockOk.atom hA (List.mem_append_right _ ha)
-  obtain ⟨sibs, hsl, hsib, hnd⟩ := oqPath_sound hPa hpad hz (q := q) (fun i hi ↦
-    ⟨_, (qwVal_path hi q).1, hwin _ _ (hPa.atom (oqPathT_mem_load hi)) (by rw [qwN_eq]; omega),
-      (qwVal_path hi q).2⟩) (by simpa [oqNd] using hleaf)
-  obtain ⟨hflag, hc0, hc1⟩ := oqCap_sound (pd := s.pd) hcd hC hq hwin
-  have e1 : oqNd s kN ch (oqNpw s) 0 + 1 = oqNd s kN ch (oqNpw s) 1 := by unfold oqNd; split <;> omega
-  rw [e1] at hc1
-  rw [show σ (.n (oqNd s kN ch (oqNpw s) 0)) = (digestHalves (climbD leaf q sibs)).1 by
-    rw [← hnd]] at hc0
-  rw [show σ (.n (oqNd s kN ch (oqNpw s) 1)) = (digestHalves (climbD leaf q sibs)).2 by
-    rw [← hnd]] at hc1
-  refine ⟨fun i hi ↦ ?_, sibs, hsl, hsib, hflag, hc0, hc1⟩
-  obtain ⟨v, hv⟩ := oqWalk_winLoads (cd := cd) hPa hC i hi
-  rw [← hwin i v hv hi]
-  exact hv
+/-- **The walk's cells**: with the padding run, the record's windows' pointer naming the windows
+of `q` and the leaf's digest in its cells. -/
+theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
+    {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
+    (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
+    (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0) {q : ℕ}
+    (hwins : FrameRun L.read (σ (.n (oqWp s A))) (qwN (s.pd + cd) cd)
+      fun i ↦ gen ^ qwVal (s.pd + cd) cd q i)
+    {leaf : Digest256} (hleaf : NodeAt σ d0 leaf) : WalkCells s cd σ A d0 q leaf := by
+  have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
+  have hwin : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j := fun j hj ↦
+    hwins.2 j (by rw [qwN, hnp]; omega) _ (hW.atom (oqWalkT_mem_window hj)).2
+  refine ⟨hwin, oqPath_nodes hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
+  refine ⟨qwVal (s.pd + cd) cd q i, ?_, hwin i hi.le, fun r hr ↦ ?_⟩
+  · rw [qwVal_path (by rw [hnp]; exact hi)]
+    exact Nat.mod_lt _ (by norm_num)
+  · rw [qwVal_path (by rw [hnp]; exact hi)]
+    exact testBit_window q i r hr
+
+/-! ## The run -/
+
+/-- **A path's run at `p`**, for the next path's tie: `p` is not `0`, and a load through it reads,
+at `4l` and `4l + 1`, the path's node at level `l ≤ pd`; at `4l + 2` and `4l + 3`, its sibling at
+level `l < pd`; at `4·pd + 2 + j`, its window `j`. -/
+def RunHolds (rd : Reader) (p : E) (pd cd : ℕ) (w : QW) : Prop :=
+  p ≠ 0 ∧ ∀ off v, LoadHolds rd p off v →
+    (∀ l ≤ pd, (off = 4 * l → v = (digestHalves (qwNode w l)).1) ∧
+      (off = 4 * l + 1 → v = (digestHalves (qwNode w l)).2)) ∧
+    (∀ l < pd, (off = 4 * l + 2 → v = (digestHalves (w.2.2.getD l default)).1) ∧
+      (off = 4 * l + 3 → v = (digestHalves (w.2.2.getD l default)).2)) ∧
+    ∀ j ≤ pd / 6, off = 4 * pd + 2 + j → v = gen ^ qwVal (pd + cd) cd w.1 j
+
+/-- The run's cell at `off`. -/
+theorem oqRun_getElem (s : Oq) (A d0 : ℕ) {off : ℕ} (h : off < (oqRun s A d0).length) :
+    (oqRun s A d0)[off] =
+      if off = 0 then V.n d0 else if off = 1 then V.n (d0 + 1) else V.n (A + off - 1) := by
+  unfold oqRun at h ⊢
+  rcases off with _ | _ | k
+  · rfl
+  · rfl
+  · rw [ite_neg' (by omega), ite_neg' (by omega)]
+    simp only [List.cons_append, List.nil_append, List.getElem_cons_succ, List.getElem_map,
+      List.getElem_range]
+    rw [show A + (k + 1 + 1) - 1 = A + 1 + k by omega]
+
+theorem oqRun_length (s : Oq) (A d0 : ℕ) : (oqRun s A d0).length = 4 * s.pd + oqNpw s + 3 := by
+  simp [oqRun]
+
+/-- **The walk's run**, as the next path reads it. -/
+theorem runHolds_of {s : Oq} {cd : ℕ} {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ}
+    {pad : Bool} (hW : BlockOk L.read σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad))
+    {q : ℕ} {row : List K} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row)) :
+    RunHolds L.read (σ (.n A)) s.pd cd (q, row, oqSibsOf s.pd A σ) := by
+  obtain ⟨c, -, -, harm⟩ := oqWalk_tie hW
+  have hret : (Atom.load (.n (oqTi s (oqAt A ld) pad + 6)) (.n A) (oqRunWin s (oqNpw s))).Holds L.read σ :=
+    harm _ (by
+      unfold oqTieT
+      simp only
+      split_ifs <;> simp)
+  have hF := hW.atom (oqWalkT_mem_addr (s := s) (query := query) (link := link) (prev := prev) (ld := ld) (tie := tie)
+    (tabs := tabs) (cap := cap) (flags := flags) (lo := lo) (d0 := d0) (pr := pr) (A := A)
+    (pad := pad))
+  have hread : ∀ off v, LoadHolds L.read (σ (.n A)) off v → off < 4 * s.pd + oqNpw s + 3 →
+      v = σ (if off = 0 then V.n d0 else if off = 1 then V.n (d0 + 1) else V.n (A + off - 1)) :=
+    fun off v h ho ↦ by
+      have := hF.2 off (by rw [oqRun_length]; exact ho) v h.2
+      rw [this, oqRun_getElem]
+  refine ⟨load_ne_zero hret, fun off v h ↦ ⟨fun l hl ↦ ⟨?_, ?_⟩, fun l hl ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_⟩⟩
+  · rintro rfl
+    have hn := hc.node l hl
+    unfold NodeAt at hn
+    rw [hread _ v h (by omega)]
+    rcases Nat.eq_zero_or_pos l with rfl | hpos
+    · simp only [oqNode, ↓reduceIte] at hn ⊢
+      exact (Prod.ext_iff.mp hn).1
+    · rw [ite_neg' (by omega), ite_neg' (by omega)]
+      have e : oqNode A d0 l = A + 4 * l - 1 := by rw [oqNode, ite_neg' (by omega)]
+      rw [e] at hn
+      exact (Prod.ext_iff.mp hn).1
+  · rintro rfl
+    have hn := hc.node l hl
+    unfold NodeAt at hn
+    rw [hread _ v h (by omega)]
+    rcases Nat.eq_zero_or_pos l with rfl | hpos
+    · simp only [oqNode, ↓reduceIte] at hn ⊢
+      exact (Prod.ext_iff.mp hn).2
+    · rw [ite_neg' (by omega), ite_neg' (by omega)]
+      have e : oqNode A d0 l = A + 4 * l - 1 := by rw [oqNode, ite_neg' (by omega)]
+      rw [e, show A + 4 * l - 1 + 1 = A + (4 * l + 1) - 1 by omega] at hn
+      exact (Prod.ext_iff.mp hn).2
+  · rintro rfl
+    have hn := nodeAt_oqSibsOf (A := A) hl σ
+    unfold NodeAt at hn
+    rw [hread _ v h (by omega), ite_neg' (by omega), ite_neg' (by omega)]
+    rw [show oqSib A l = A + (4 * l + 2) - 1 by unfold oqSib; omega] at hn
+    exact (Prod.ext_iff.mp hn).1
+  · rintro rfl
+    have hn := nodeAt_oqSibsOf (A := A) hl σ
+    unfold NodeAt at hn
+    rw [hread _ v h (by omega), ite_neg' (by omega), ite_neg' (by omega)]
+    rw [show oqSib A l + 1 = A + (4 * l + 3) - 1 by unfold oqSib; omega] at hn
+    exact (Prod.ext_iff.mp hn).2
+  · rintro rfl
+    have hw := hc.win j (by unfold oqNpw; exact hj)
+    rw [hread _ v h (by unfold oqNpw; omega), ite_neg' (by omega), ite_neg' (by omega),
+      show A + (4 * s.pd + 2 + j) - 1 = oqW s A + j by unfold oqW; omega]
+    exact hw
+
+/-! ## A cap leaf's tie -/
+
+/-- **A cap leaf's tie**: the leaf `c` the index window names is flagged, and the path's top
+node's cells are the leaf's. -/
+theorem oqCap_sound {rd : Reader} {s : Oq} {A : ℕ} {cap flags : V} {d0 k : ℕ}
+    (hA : ∀ a, Stmt.atom a ∈ oqCapT s A cap flags d0 k → a.Holds rd σ) {c : ℕ}
+    (hidx : σ (.n (oqIdx s A)) = gen ^ c) :
+    LoadHolds rd (σ flags) c 1 ∧ LoadHolds rd (σ cap) (2 * c) (σ (.n (oqNode A d0 s.pd))) ∧
+      LoadHolds rd (σ cap) (2 * c + 1) (σ (.n (oqNode A d0 s.pd + 1))) := by
+  have a1 : σ (.n k) = σ flags * σ (.n (oqIdx s A)) := hA (.mul _ _ _) (by simp [oqCapT])
+  have a2 : σ (.n (k + 1)) = word 1 0 := hA (.const _ _) (by simp [oqCapT])
+  have a3 : LoadHolds rd (σ (.n k)) 0 (σ (.n (k + 1))) := hA (.load _ _ _) (by simp [oqCapT])
+  have a4 : σ (.n (k + 2)) = σ cap * σ (.n (oqIdx s A)) := hA (.mul _ _ _) (by simp [oqCapT])
+  have a5 : σ (.n (k + 3)) = σ (.n (k + 2)) * σ (.n (oqIdx s A)) :=
+    hA (.mul _ _ _) (by simp [oqCapT])
+  have a6 : LoadHolds rd (σ (.n (k + 3))) 0 (σ (.n (oqNode A d0 s.pd))) :=
+    hA (.load _ _ _) (by simp [oqCapT])
+  have a7 : LoadHolds rd (σ (.n (k + 3))) 1 (σ (.n (oqNode A d0 s.pd + 1))) :=
+    hA (.load _ _ _) (by simp [oqCapT])
+  rw [a1, hidx, a2, word_one, loadHolds_mul_gen_pow] at a3
+  rw [a5, a4, hidx, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow] at a6 a7
+  exact ⟨a3, by rw [show 2 * c = c + (c + 0) by omega]; exact a6,
+    by rw [show 2 * c + 1 = c + (c + 1) by omega]; exact a7⟩
+
+/-- A path whose top node's cells are its cap leaf's, the leaf flagged, lands on the leaf. -/
+theorem capPinned_of {rd : Reader} {s : Oq} {cd : ℕ} {A d0 : ℕ} {capL flagsL : E} {q : ℕ}
+    {row : List K} (hc : WalkCells s cd σ A d0 q (merkleLeafDigest row))
+    (h : LoadHolds rd flagsL (q / 2 ^ s.pd) 1 ∧
+      LoadHolds rd capL (2 * (q / 2 ^ s.pd)) (σ (.n (oqNode A d0 s.pd))) ∧
+      LoadHolds rd capL (2 * (q / 2 ^ s.pd) + 1) (σ (.n (oqNode A d0 s.pd + 1)))) :
+    CapPinned rd s.pd capL flagsL (q, row, oqSibsOf s.pd A σ) := by
+  have hn := hc.node s.pd le_rfl
+  unfold NodeAt at hn
+  obtain ⟨e1, e2⟩ := Prod.ext_iff.mp hn
+  simp only at e1 e2
+  unfold CapPinned qwNode
+  rw [← e1, ← e2]
+  exact ⟨h.2.1, h.2.2, h.1⟩
+
+/-! ## Positions and windows -/
+
+/-- **Positions with the same windows above window `i`, whose windows `i` agree past bit `b`,
+where the first holds `0` and the second `1`, part at bit `6i + b`.** -/
+theorem tiedAt_of_windows {q q' w i b : ℕ} (hi : i < w) (hb : b < 6)
+    (habove : ∀ j, i < j → j < w → q' / 64 ^ j % 64 = q / 64 ^ j % 64)
+    (hcap : q' / 64 ^ w = q / 64 ^ w)
+    (h1 : q' / 64 ^ i % 64 / 2 ^ b % 2 = 1) (h0 : q / 64 ^ i % 64 / 2 ^ b % 2 = 0)
+    (he : q' / 64 ^ i % 64 / 2 ^ (b + 1) = q / 64 ^ i % 64 / 2 ^ (b + 1)) :
+    q / 2 ^ (6 * i + b + 1) = q' / 2 ^ (6 * i + b + 1) ∧ q / 2 ^ (6 * i + b) % 2 = 0 ∧
+      q' / 2 ^ (6 * i + b) % 2 = 1 := by
+  -- the positions agree from window `i + 1` up
+  have hup : ∀ d, i + 1 + d ≤ w → q' / 64 ^ (w - d) = q / 64 ^ (w - d) := by
+    intro d
+    induction d with
+    | zero => intro _; exact hcap
+    | succ d ih =>
+      intro hd
+      have hj := habove (w - (d + 1)) (by omega) (by omega)
+      have ih' := ih (by omega)
+      have e : w - d = w - (d + 1) + 1 := by omega
+      rw [e, pow_succ, ← Nat.div_div_eq_div_mul, ← Nat.div_div_eq_div_mul] at ih'
+      omega
+  have hi1 := hup (w - (i + 1)) (by omega)
+  rw [show w - (w - (i + 1)) = i + 1 by omega, pow_succ, ← Nat.div_div_eq_div_mul,
+    ← Nat.div_div_eq_div_mul] at hi1
+  have e64 : (2 : ℕ) ^ (6 * i) = 64 ^ i := by rw [pow_mul]; norm_num
+  have hq : ∀ x : ℕ, ∀ n, x / 2 ^ (6 * i + n) = x / 64 ^ i / 2 ^ n := fun x n ↦ by
+    rw [pow_add, e64, Nat.div_div_eq_div_mul]
+  rw [Nat.add_assoc, hq q, hq q', hq q, hq q']
+  generalize q / 64 ^ i = X at *
+  generalize q' / 64 ^ i = Y at *
+  interval_cases b <;> omega
 
 end
 end LeanVM.Guest.B1

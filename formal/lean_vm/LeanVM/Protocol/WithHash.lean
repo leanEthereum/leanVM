@@ -72,18 +72,17 @@ section Run
 variable {m : Type → Type} [Monad m] (H : Bytes → m Digest256) (F : KeccakState → m KeccakState)
 
 /-- **The script `S` against the program `P`**, from the sponge `sp` and the trees `cs` committed
-so far: the scalars and the openings the proof holds from there on, or `none` if a proof-of-work
-search finds no nonce below `fuel`. A rejection, and an opening of a missing commitment, end the
-proof. -/
+so far, each with its row width: the bytes the proof holds from there on, or `none` if a
+proof-of-work search finds no nonce below `fuel`. A rejection, and an opening of a missing
+commitment, end the proof. -/
 def runFromWithHash (fuel : ℕ) {α β : Type} :
-    VerifierProgram α → Option (Script β) → Sponge → List Tree →
-      m (Option (List E × List (List Opening)))
-  | .ret _, _, _, _ => pure (some ([], []))
-  | .fail, _, _, _ => pure (some ([], []))
+    VerifierProgram α → Option (Script β) → Sponge → List (Tree × ℕ) → m (Option Bytes)
+  | .ret _, _, _, _ => pure (some [])
+  | .fail, _, _, _ => pure (some [])
   | .read k, S, sp, cs => do
     let sp' ← absorb F sp (Script.msgOf S) dsObserve
     let r ← runFromWithHash fuel (k (Script.msgOf S)) (Script.afterSend S) sp' cs
-    pure (r.map fun t ↦ (Script.msgOf S :: t.1, t.2))
+    pure (r.map ((Script.msgOf S).toBytes ++ ·))
   | .sample k, S, sp, cs => do
     let r ← squeeze F sp
     runFromWithHash fuel (k r.1) (Script.afterSample r.1 S) r.2 cs
@@ -93,27 +92,26 @@ def runFromWithHash (fuel : ℕ) {α β : Type} :
     | some n => do
       let r ← absorbNonce F sp n
       let t ← runFromWithHash fuel k (Script.afterGrind S) r.2 cs
-      pure (t.map fun t ↦ (n :: t.1, t.2))
-  | .commit ht _ k, S, sp, cs => do
+      pure (t.map (n.toBytes ++ ·))
+  | .commit ht _ row k, S, sp, cs => do
     let tree ← buildTreeWithHash H ht (Script.wordOf S)
     let sp0 ← absorb F sp (digestHalves tree.root).1 dsObserve
     let sp1 ← absorb F sp0 (digestHalves tree.root).2 dsObserve
-    let r ← runFromWithHash fuel k (Script.afterCommit S) sp1 (cs ++ [tree])
-    pure (r.map fun t ↦ ((digestHalves tree.root).1 :: (digestHalves tree.root).2 :: t.1, t.2))
+    let r ← runFromWithHash fuel k (Script.afterCommit S) sp1 (cs ++ [(tree, row)])
+    pure (r.map (digestBytes tree.root ++ ·))
   | .query i ps k, S, sp, cs => match cs[i]? with
-    | none => pure (some ([], []))
-    | some tree => do
+    | none => pure (some [])
+    | some (tree, row) => do
       let rows := ps.map fun q ↦ tree.word (q % 2 ^ tree.height)
       let r ← runFromWithHash fuel (k rows) (Script.afterQuery rows S) sp cs
-      pure (r.map fun t ↦ (t.1, ps.map tree.opening :: t.2))
+      pure (r.map (· ++ tree.openingBytes row ps))
 
 /-- **A proof from a script**: the script run against the program from the seed, or `none` if a
 proof-of-work search finds no nonce below `fuel`. -/
 def runScriptWithHash (P : VerifierProgram Bool) {β : Type} (S : Script β) (seed : KeccakState)
     (fuel : ℕ) :
-    m (Option Proof) := do
-  let r ← runFromWithHash H F fuel P (some S) ⟨seed, [], none⟩ []
-  pure (r.map fun t ↦ (⟨t.1, t.2⟩ : Proof))
+    m (Option Proof) :=
+  runFromWithHash H F fuel P (some S) ⟨seed, [], none⟩ []
 
 end Run
 

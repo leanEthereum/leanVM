@@ -108,6 +108,16 @@ def Out.seq : Out → Out → Out
   | .ret es vs, _ => .ret es vs
   | .stuck, _ => .stuck
 
+/-- A sequence that falls through is two that do. -/
+theorem Out.seq_eq_fall {o k : Out} {es : List Ev} (h : o.seq k = .fall es) :
+    ∃ e1 e2, o = .fall e1 ∧ k = .fall e2 ∧ es = e1 ++ e2 := by
+  cases o with
+  | fall e1 =>
+    cases k with
+    | fall e2 => simp only [Out.seq, Out.pre, Out.fall.injEq] at h; exact ⟨e1, e2, rfl, rfl, h.symm⟩
+    | _ => simp [Out.seq, Out.pre] at h
+  | _ => simp [Out.seq] at h
+
 section
 
 open Classical

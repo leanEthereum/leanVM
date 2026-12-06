@@ -98,11 +98,6 @@ def PostAt (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp : ℕ) : Prop :=
   | some c => c.post m fp
   | none => RetAll m fp G
 
-/-- **Mode contracts at a function and its callees**: at its own entry and at each callee its
-environment names. -/
-def ModeCts (Ct : Cts) (K : Cert) : Prop :=
-  Ct K.F.entry = none ∧ ∀ t G, K.E.sigs.get t = some G → Ct t = none
-
 /-- A loop's iteration in frame `fp` guarantees at its return what the next one, in frame `nx`, does,
 in any memory past `m`. -/
 def Back (Ct : Cts) (t : ℕ) (G : Sig) (m : Mem) (fp nx : ℕ) : Prop :=
@@ -236,10 +231,6 @@ theorem preAt_none {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s : St} (h : Ct t =
     PreAt Ct E t G s = Holds s (entryAbs E G) := by
   unfold PreAt; rw [h]
 
-theorem postAt_none {Ct : Cts} {t : ℕ} {G : Sig} {m : Mem} {fp : ℕ} (h : Ct t = none) :
-    PostAt Ct t G m fp = RetAll m fp G := by
-  unfold PostAt; rw [h]
-
 /-- `PreAt` reads only the memory and the frame. -/
 theorem PreAt.congr {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s s' : St} (hm : s'.mem = s.mem) (hfp : s'.fp = s.fp)
     (h : PreAt Ct E t G s) : PreAt Ct E t G s' := by
@@ -251,18 +242,6 @@ theorem PreAt.congr {Ct : Cts} {E : Env} {t : ℕ} {G : Sig} {s s' : St} (hm : s
 /-- `Back` for a mode contract: the signature's guarantees at the next frame give them at this one. -/
 def BackM (m : Mem) (G : Sig) (fp nx : ℕ) : Prop :=
   ∀ m', m ≤ m' → m'.WF → m'.used ≤ maxCells → RetAll m' nx G → RetAll m' fp G
-
-theorem BackM.back {Ct : Cts} {t : ℕ} {G : Sig} {m : Mem} {fp nx : ℕ} (hC : Ct t = none) (h : BackM m G fp nx) :
-    Back Ct t G m fp nx := by
-  intro m' h1 h2 h3 hP
-  rw [postAt_none hC] at hP ⊢
-  exact h m' h1 h2 h3 hP
-
-/-- A loop's tail call stated for its mode signature, read for a mode contract. -/
-theorem tail_of_mode {Ct : Cts} {K : Cert} {s1 s' : St} {A B D : Prop} (hC : Ct K.F.entry = none)
-    (h : A ∧ B ∧ D ∧ BackM s'.mem K.F.sig s1.fp s'.fp ∧ Holds s' (entryAbs K.E K.F.sig)) :
-    A ∧ B ∧ D ∧ Back Ct K.F.entry K.F.sig s'.mem s1.fp s'.fp ∧ PreAt Ct K.E K.F.entry K.F.sig s' :=
-  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1.back hC, by rw [preAt_none hC]; exact h.2.2.2.2⟩
 
 theorem Back.mono {Ct : Cts} {t : ℕ} {m m' : Mem} (hle : m ≤ m') {G : Sig} {fp nx : ℕ}
     (h : Back Ct t G m fp nx) : Back Ct t G m' fp nx :=

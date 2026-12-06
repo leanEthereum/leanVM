@@ -86,7 +86,7 @@ theorem exists_of_traceGood (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ �
   induction tr with
   | final rounds folded =>
     intro i B h
-    obtain ⟨-, hlen, hbad⟩ := h
+    obtain ⟨⟨-, hlen, hbad⟩, -⟩ := h
     obtain ⟨k, T, hk, hT, hrest⟩ := exists_of_not_predFrom (codes i).dom (codes i).deg
       (codes i).thr (laneO i cs (codes i).n) (B cs) rounds 0 _ hbad
     rw [hlen, zero_add] at hk
@@ -100,7 +100,7 @@ theorem exists_of_traceGood (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ �
     omega
   | mid rounds high rest ih =>
     intro i B h
-    obtain ⟨hκ, hlen, h⟩ := h
+    obtain ⟨hκ, hlen, -, h⟩ := h
     obtain ⟨T', hT', -⟩ := ih (i + 1) _ h
     have hbad : ¬ roundPred i (codes i) B rounds cs 0 fun _ ↦
         msgPoly (codes i).κ (joinMsg hκ (msgT (codes (i + 1)).κ T')) +
@@ -123,8 +123,8 @@ theorem exists_of_traceGood (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ �
 theorem traceGood_ne_nil (codes : ℕ → LevelCode) (cs : List (ℕ × ℕ × Word)) :
     ∀ (tr : WhirTrace) (i : ℕ) (B : List (ℕ × ℕ × Word) → TPred), traceGood codes i B tr cs →
       cs ≠ []
-  | .final _ _, _, _, h => List.ne_nil_of_length_pos (by have := h.1; omega)
-  | .mid _ _ rest, i, _, h => traceGood_ne_nil codes cs rest (i + 1) _ h.2.2
+  | .final _ _, _, _, h => List.ne_nil_of_length_pos (by have := h.1.1; omega)
+  | .mid _ _ rest, i, _, h => traceGood_ne_nil codes cs rest (i + 1) _ h.2.2.2
 
 /-- A level-0 tuple at level 0's threshold whose stacks are not all bad has a candidate of the
 committed word that is not bad. -/
@@ -320,7 +320,7 @@ theorem descendTrace_of_traceGood (D : NearDecoder) (codes : ℕ → LevelCode)
   induction tr with
   | final rounds folded =>
     intro i B h
-    obtain ⟨-, hlen, hbad⟩ := h
+    obtain ⟨⟨-, hlen, hbad⟩, -⟩ := h
     obtain ⟨k, T, hdesc, hk, hT, hrest⟩ := descendRounds_of_not_predFrom D (codes i).dom
       (codes i).deg (codes i).thr (laneO i cs (codes i).n) (B cs) rounds
       (fun j h1 h2 ↦ hthr i j h1 (by omega)) 0 _ hbad
@@ -335,7 +335,7 @@ theorem descendTrace_of_traceGood (D : NearDecoder) (codes : ℕ → LevelCode)
     omega
   | mid rounds high rest ih =>
     intro i B h
-    obtain ⟨hκ, hlen, h⟩ := h
+    obtain ⟨hκ, hlen, -, h⟩ := h
     obtain ⟨T', hdesc', hT', -⟩ := ih (i + 1) _ h
     have hbad : ¬ roundPred i (codes i) B rounds cs 0 fun _ ↦
         msgPoly (codes i).κ (joinMsg hκ (msgT (codes (i + 1)).κ T')) +

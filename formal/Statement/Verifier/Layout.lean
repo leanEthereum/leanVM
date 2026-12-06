@@ -495,6 +495,8 @@ structure Layout where
   placements : List (Option Placement)
   /-- The stack's log-size: the committed columns stacked in one cube. -/
   stackLog : ℕ
+  /-- The level-0 lanes the stack's commitment encodes (`committedLanes`). -/
+  stackLanes : ℕ
   /-- The tables' log-heights, each the least `h` with `rows ≤ 2 ^ h`, at least its floor. -/
   tableLogHeights : List ℕ
 
@@ -536,11 +538,17 @@ def columnKappas (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) : Li
   [logMemory, logMemory, logMemory, logBytecode, qkeccakKappa] ++
     tables.flatMap fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)
 
-/-- The placements of every column, and the stack's log-size: the committed columns (every
-column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's first fourteen
-committed columns, and the `KECCAK` output lanes) stacked by `stackOffsets`, a column with a slot
-at `q_keccak`'s offset plus its slot's `2^κ` words, an output lane nowhere. -/
-def placementsOf (kappas : List ℕ) : List (Option Placement) × ℕ :=
+/-- The level-0 lanes a commitment to the first `placed` words of a `2^stackLog`-word stack
+encodes (`doc/leanvm`, `sec:pcs-opt`): lane `l` holds the `2^(stackLog − ℓ_0)` words from
+`l·2^(stackLog − ℓ_0)` on, and the lanes past the placed words are zero. -/
+def committedLanes (placed stackLog : ℕ) : ℕ :=
+  (placed + 2 ^ (stackLog - Whir.initialFold) - 1) / 2 ^ (stackLog - Whir.initialFold)
+
+/-- The placements of every column, the stack's log-size and its committed lanes: the committed
+columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's
+first fourteen committed columns, and the `KECCAK` output lanes) stacked by `stackOffsets`, a
+column with a slot at `q_keccak`'s offset plus its slot's `2^κ` words, an output lane nowhere. -/
+def placementsOf (kappas : List ℕ) : List (Option Placement) × ℕ × ℕ :=
   let blockCols := (List.range kappas.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns
   let (blockOffsets, totalLog) := stackOffsets (blockCols.map (kappas.getD · 0))
@@ -552,7 +560,9 @@ def placementsOf (kappas : List ℕ) : List (Option Placement) × ℕ :=
     | none =>
       if column ∈ keccakOutputColumns then none
       else some { variableCount := kappa, index := offsetOf column }
-  (placements, max Whir.minLogStack totalLog)
+  let stackLog := max Whir.minLogStack totalLog
+  (placements, stackLog,
+    committedLanes (blockCols.map fun c ↦ 2 ^ kappas.getD c 0).sum stackLog)
 
 /-- The layout of a bytecode, the memory's log-size and the tables' row counts; `none`, as the
 deployed verifier rejects them, on a bytecode whose length is not a power of two (`log2Strict`)
@@ -571,9 +581,9 @@ def buildLayout (bytecode : List K) (logMemory : ℕ) (tableRows : List ℕ) : O
       let tableLogHeights := List.zipWith (fun rows floor ↦ max (log2Ceil rows) floor) tableRows
         tableLogFloors
       let (push, pull, count) := busBlocks tableLogHeights tableRows
-      let (placements, stackLog) :=
+      let (placements, stackLog, stackLanes) :=
         placementsOf (columnKappas logMemory logBytecode tableLogHeights)
-      some ⟨logMemory, logBytecode, bytecode, push, pull, count, placements, stackLog,
+      some ⟨logMemory, logBytecode, bytecode, push, pull, count, placements, stackLog, stackLanes,
         tableLogHeights⟩
     else none
 

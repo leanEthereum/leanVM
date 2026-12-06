@@ -293,9 +293,11 @@ theorem deferOfCells_le (cs : List E) :
 /-! ## A frame's lookup -/
 
 theorem isFunctionIndex_le (j : ℕ) : Auto.LeanVM.Guest.Fast.isFunctionIndex.c0.price j ≤ 200 := by
-  have := op_lt_le_word (a := j) (b := 1) (by decide)
-  have := op_lt_le_word_left (a := 983) (b := j) (by decide)
+  have h1 := op_lt_le_word (a := j) (b := 1) (by decide)
+  have h2 : ∀ a : ℕ, a < 2 ^ 64 → op .lessThan a j ≤ word := fun a ha ↦
+    op_lt_le_word_left (a := a) (b := j) ha
   rw [Auto.LeanVM.Guest.Fast.isFunctionIndex.c0.price_eq]
+  bound_by [h2]
   split <;> link_norm <;> link_omega
 
 /-- The compiled codes' digits are the model's. -/

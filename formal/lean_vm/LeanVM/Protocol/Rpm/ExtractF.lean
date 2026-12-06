@@ -294,15 +294,17 @@ section
 @[expose] public section
 
 /-!
-# The transcript's forward answers hold the adversary's `F` answers
+# The transcript's `F` answers are the adversary's cached `F` answers
 
-The two-oracle simulator (`Common.simulator2`) queries `F x` only to answer a forward query at an
-input `x` no edge holds yet, and books the edge `(x, F x)`; an inverse query samples its answer
-and touches no oracle. So, along the adversary's run, every forward query of the log has an edge,
-and every cached `F` answer is the answer of the log's first forward query at its input
-(`FInv`, `fInv_step`, `fInv_run`). Read on lanes: `cacheF_firstForward`. The agreement-set
-extractor in the random-permutation model reads the permutation's answers there
-(`firstForward`), where the extractor of the random-oracle model reads the cache.
+The two-oracle simulator (`Common.simulator2`) queries `F x` exactly at a forward query whose
+input `x` no edge holds and completes no rooted path (the chain with `x`'s capacity, if any,
+extended by the block to `x`, pads no message), and books the edge `(x, F x)`; it answers every
+other query from an edge, from `H` or by sampling. Replaying the transcript, `answersByF` tells
+those queries apart, and `fwdF0` keeps their answers. Along the adversary's run the simulator's
+state is the log's replay and its cached `F` answers are the log's `fwdF0` (`F0Inv`, `f0Inv_step`,
+`f0Inv_run`). Read on lanes: `cacheF_fwdF0`. The agreement-set extractor in the
+random-permutation model reads its permutation there, so it runs on the inputs of the extractor
+of the random-oracle model, which reads the cache.
 -/
 
 namespace LeanVM.Rpm
@@ -311,141 +313,330 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 
-/-- The answer of the first forward query of a byte log at `x`. -/
-def firstFwdB (log : RLog) (x : Common.KState) : Option Common.KState :=
-  (log.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
-
-/-- **The answer of the first forward query of a transcript at `x`.** -/
+/-- The answer of the first forward query of a transcript at `x`. -/
 def firstForward (T : PermutationTranscript) (x : KeccakState) : Option KeccakState :=
   (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
-theorem firstFwdB_append_of_some {log : RLog} {x y : Common.KState} (h : firstFwdB log x = some y)
-    (e : Common.PermutationQuery Common.KState × Common.KState) :
-    firstFwdB (log ++ [e]) x = some y := by
-  unfold firstFwdB at h ⊢
-  obtain ⟨e', he', rfl⟩ := Option.map_eq_some_iff.mp h
-  rw [List.find?_append, he']
+/-! ## The transcript's `F` answers -/
+
+/-- **Whether the simulator answers a forward query at `x` with `F`**, in the replay `σ`: no edge
+holds `x`, and the chain with `x`'s capacity, if any, extended by the block to `x`, pads no
+message. -/
+def answersByF (σ : TranscriptReplay) (x : KeccakState) : Bool :=
+  (Common.forwardLookup σ.edges x).isNone &&
+    match σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+    | some (s, bs) => (keccakUnpadded (bs ++ (List.range 17).flatMap fun i ↦
+        wordBytes (Keccak.lane s i ^^^ Keccak.lane x i))).isNone
+    | none => true
+
+/-- One query: the replay's step, and a forward query the simulator answers with `F` booked with
+its answer, newest first. -/
+def fStep (a : TranscriptReplay × List (KeccakState × KeccakState)) :
+    Common.PermutationQuery KeccakState × KeccakState →
+      TranscriptReplay × List (KeccakState × KeccakState)
+  | (.forward x, y) => (a.1.step (.forward x, y), if answersByF a.1 x then (x, y) :: a.2 else a.2)
+  | (.inverse y, x) => (a.1.step (.inverse y, x), a.2)
+
+/-- **The transcript's `F` answers**: at `x`, the answer of the forward query at `x` that the
+simulator answers with `F`, if there is one. -/
+def fwdF0 (T : PermutationTranscript) (x : KeccakState) : Option KeccakState :=
+  ((T.foldl fStep (⟨[], [(Vector.replicate 25 0, [])]⟩, [])).2.find? (·.1 = x)).map (·.2)
+
+/-- `answersByF` by the replay's branches: an edge at `x`, then the chain at `x`'s capacity. -/
+theorem answersByF_eq (σ : TranscriptReplay) (x : KeccakState) :
+    answersByF σ x =
+      match Common.forwardLookup σ.edges x with
+      | some _ => false
+      | none =>
+        match σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+        | some (s, bs) => (keccakUnpadded (bs ++ (List.range 17).flatMap fun i ↦
+            wordBytes (Keccak.lane s i ^^^ Keccak.lane x i))).isNone
+        | none => true := by
+  unfold answersByF
+  cases Common.forwardLookup σ.edges x <;> rfl
+
+theorem fStep_fst (a : TranscriptReplay × List (KeccakState × KeccakState))
+    (e : Common.PermutationQuery KeccakState × KeccakState) : (fStep a e).1 = a.1.step e := by
+  obtain ⟨q, y⟩ := e
+  cases q <;> rfl
+
+/-- **The fold's replay is the transcript's replay.** -/
+theorem foldl_fStep_fst (T : PermutationTranscript)
+    (a : TranscriptReplay × List (KeccakState × KeccakState)) :
+    (T.foldl fStep a).1 = T.foldl TranscriptReplay.step a.1 := by
+  induction T generalizing a with
+  | nil => rfl
+  | cons e T ih => rw [List.foldl_cons, List.foldl_cons, ih, fStep_fst]
+
+theorem fwdF0_append_forward (L : PermutationTranscript) (x y z : KeccakState) :
+    fwdF0 (L ++ [(.forward x, y)]) z =
+      if answersByF (L.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩) x &&
+        decide (x = z) then some y else fwdF0 L z := by
+  unfold fwdF0
+  rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
+  generalize hA : L.foldl fStep (⟨[], [(Vector.replicate 25 0, [])]⟩, []) = A
+  have h1 : L.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩ = A.1 := by
+    rw [← hA, foldl_fStep_fst]
+  rw [h1]
+  simp only [fStep]
+  by_cases hb : answersByF A.1 x
+  · by_cases hxz : x = z
+    · subst hxz
+      simp [hb]
+    · simp [hb, hxz]
+  · simp [hb]
+
+theorem fwdF0_append_inverse (L : PermutationTranscript) (y x z : KeccakState) :
+    fwdF0 (L ++ [(.inverse y, x)]) z = fwdF0 L z := by
+  unfold fwdF0
+  rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
   rfl
 
-theorem firstFwdB_append_self {log : RLog} {x y : Common.KState}
-    (h : ∀ y', (Common.PermutationQuery.forward x, y') ∉ log) :
-    firstFwdB (log ++ [(.forward x, y)]) x = some y := by
-  unfold firstFwdB
-  have hn : log.find? (fun e ↦ decide (e.1 = .forward x)) = none := by
-    refine List.find?_eq_none.mpr fun e he hex ↦ ?_
-    simp only [decide_eq_true_eq] at hex
-    obtain ⟨q, y'⟩ := e
-    simp only at hex
-    subst hex
-    exact h y' he
-  rw [List.find?_append, hn]
-  simp
+/-! ## The padding test on the last block
 
-theorem isSome_forwardLookup_cons {E : Common.PermutationEdges Common.KState} {x : Common.KState}
-    (h : (Common.forwardLookup E x).isSome) (a b : Common.KState) :
-    (Common.forwardLookup ((a, b) :: E) x).isSome := by
-  simp only [Common.forwardLookup]
-  split <;> simp_all
+A path's bytes are whole blocks (`spongePaths_length_mod`), so the chain extended by the block to
+`x` pads a message exactly when that block alone does (`keccakUnpadded_append_block`):
+`answersByF_block`. -/
 
-theorem Common.forwardLookup_cons_self (E : Common.PermutationEdges Common.KState) (x y : Common.KState) :
-    Common.forwardLookup ((x, y) :: E) x = some y := by
-  simp [Common.forwardLookup]
+/-- The block from `s` to `x` has `rate` bytes. -/
+theorem length_block (s x : KeccakState) :
+    ((List.range 17).flatMap fun i ↦ wordBytes (Keccak.lane s i ^^^ Keccak.lane x i)).length =
+      rate := by
+  have hw : ∀ w : UInt64, (wordBytes w).length = 8 := fun _ ↦ rfl
+  rw [List.length_flatMap]
+  simp only [hw]
+  rfl
 
-/-- **The invariant**: every forward query of the log has an edge, and every cached `F` answer is
-the answer of the log's first forward query at its input. -/
-def FInv (σ : KSim) (log : RLog) (c : HFS.QueryCache) : Prop :=
-  (∀ x y, (Common.PermutationQuery.forward x, y) ∈ log → (Common.forwardLookup σ.edges x).isSome) ∧
-    ∀ x y, c (.inr x) = some y → firstFwdB log x = some y
-
-/-- At an input no edge holds, the log has no forward query and the cache no `F` answer. -/
-theorem FInv.fresh {σ : KSim} {log : RLog} {c : HFS.QueryCache} (h : FInv σ log c)
-    {x : Common.KState} (hx : Common.forwardLookup σ.edges x = none) :
-    (∀ y, (Common.PermutationQuery.forward x, y) ∉ log) ∧ c (.inr x) = none := by
-  have hlog : ∀ y, (Common.PermutationQuery.forward x, y) ∉ log := fun y hy ↦ by
-    have := h.1 x y hy
-    rw [hx] at this
-    cases this
-  refine ⟨hlog, ?_⟩
-  rcases hc : c (.inr x) with _ | y
+/-- **Whole blocks before a block do not change whether it pads a message.** -/
+theorem keccakUnpadded_append_block {bs blk : Bytes} (hbs : bs.length % rate = 0)
+    (hblk : blk.length = rate) :
+    (keccakUnpadded (bs ++ blk)).isNone = (keccakUnpadded blk).isNone := by
+  simp only [rate] at hbs hblk
+  have key : (∃ m, keccakPadded m = bs ++ blk) ↔ ∃ m, keccakPadded m = blk := by
+    constructor
+    · rintro ⟨m, hm⟩
+      have hl := length_padded m
+      rw [hm, List.length_append, hblk] at hl
+      have hk : 136 * (m.length / 136) = bs.length := by omega
+      refine ⟨m.drop bs.length, ?_⟩
+      have hm' := hm
+      simp only [keccakPadded, rate, hk] at hm'
+      have htl : (m.take bs.length).length = bs.length := by simp; omega
+      have h2 := (List.append_inj hm' htl).2
+      have h0 : (m.drop bs.length).length / 136 = 0 := by simp; omega
+      simp only [keccakPadded, rate, h0, Nat.mul_zero, List.take_zero, List.drop_zero,
+        List.nil_append]
+      exact h2
+    · rintro ⟨m, hm⟩
+      have hl := length_padded m
+      rw [hm, hblk] at hl
+      have h0 : m.length / 136 = 0 := by omega
+      refine ⟨bs ++ m, ?_⟩
+      have hk : 136 * ((bs ++ m).length / 136) = bs.length := by simp; omega
+      simp only [keccakPadded, rate, hk, List.take_left' rfl, List.drop_left' rfl]
+      rw [← hm]
+      simp only [keccakPadded, rate, h0, Nat.mul_zero, List.take_zero, List.drop_zero,
+        List.nil_append]
+  rcases h1 : keccakUnpadded (bs ++ blk) with _ | m1 <;>
+    rcases h2 : keccakUnpadded blk with _ | m2
   · rfl
-  · have hf := h.2 x y hc
-    unfold firstFwdB at hf
-    obtain ⟨e, he, -⟩ := Option.map_eq_some_iff.mp hf
-    have hp := List.find?_some he
-    simp only [decide_eq_true_eq] at hp
-    obtain ⟨q, y'⟩ := e
-    simp only at hp
-    subst hp
-    exact absurd (List.mem_of_find?_eq_some he) (hlog y')
+  · obtain ⟨m, hm⟩ := key.mpr ⟨m2, (unpad_eq_some_iff _ _).mp h2⟩
+    rw [(unpad_eq_some_iff _ _).mpr hm] at h1
+    cases h1
+  · obtain ⟨m, hm⟩ := key.mp ⟨m1, (unpad_eq_some_iff _ _).mp h1⟩
+    rw [(unpad_eq_some_iff _ _).mpr hm] at h2
+    cases h2
+  · rfl
 
-/-- Appending a query keeps the invariant when the edges grow and the cache's `F` part stays. -/
-theorem FInv.append_keep {σ σ' : KSim} {log : RLog} {c c' : HFS.QueryCache} (h : FInv σ log c)
-    (q : Common.PermutationQuery Common.KState) (y : Common.KState)
-    (hE : ∀ x, (Common.forwardLookup σ.edges x).isSome → (Common.forwardLookup σ'.edges x).isSome)
-    (hq : ∀ x, q = .forward x → (Common.forwardLookup σ'.edges x).isSome)
-    (hc : ∀ x, c' (.inr x) = c (.inr x)) :
-    FInv σ' (log ++ [(q, y)]) c' := by
-  refine ⟨fun x y' hm ↦ ?_, fun x y' hy' ↦ ?_⟩
-  · rcases List.mem_append.mp hm with hm | hm
-    · exact hE x (h.1 x y' hm)
-    · rw [List.mem_singleton, Prod.mk.injEq] at hm
-      exact hq x hm.1.symm
-  · rw [hc] at hy'
-    exact firstFwdB_append_of_some (h.2 x y' hy') _
+/-- A step keeps every path's bytes whole blocks. -/
+theorem step_spongePaths_length {σ : TranscriptReplay}
+    (h : ∀ p ∈ σ.spongePaths, p.2.length % rate = 0)
+    (e : Common.PermutationQuery KeccakState × KeccakState) :
+    ∀ p ∈ (σ.step e).spongePaths, p.2.length % rate = 0 := by
+  obtain ⟨q, y⟩ := e
+  cases q with
+  | forward x =>
+    simp only [TranscriptReplay.step]
+    split
+    · exact h
+    · split
+      · next s bs hf =>
+        intro p hp
+        rcases List.mem_cons.mp hp with rfl | hp
+        · rw [List.length_append, length_block, Nat.add_mod_right]
+          exact h _ (List.mem_of_find?_eq_some hf)
+        · exact h p hp
+      · exact h
+  | inverse z =>
+    simp only [TranscriptReplay.step]
+    split <;> exact h
+
+/-- **A path's bytes are whole blocks.** -/
+theorem spongePaths_length_mod (T : PermutationTranscript) :
+    ∀ p ∈ (T.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩).spongePaths,
+      p.2.length % rate = 0 := by
+  suffices h : ∀ (T : PermutationTranscript) (σ : TranscriptReplay),
+      (∀ p ∈ σ.spongePaths, p.2.length % rate = 0) →
+        ∀ p ∈ (T.foldl TranscriptReplay.step σ).spongePaths, p.2.length % rate = 0 from
+    h T _ fun p hp ↦ by simp at hp; simp [hp]
+  intro T
+  induction T with
+  | nil => exact fun _ h ↦ h
+  | cons e T ih => exact fun σ h ↦ ih _ (step_spongePaths_length h e)
+
+/-- **`answersByF` with the padding tested on the last block**, where the paths' bytes are whole
+blocks (as on every replay of a transcript, `spongePaths_length_mod`). -/
+theorem answersByF_block {σ : TranscriptReplay} (h : ∀ p ∈ σ.spongePaths, p.2.length % rate = 0)
+    (x : KeccakState) :
+    answersByF σ x = ((Common.forwardLookup σ.edges x).isNone &&
+      match σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+      | some (s, _) => (keccakUnpadded ((List.range 17).flatMap fun i ↦
+          wordBytes (Keccak.lane s i ^^^ Keccak.lane x i))).isNone
+      | none => true) := by
+  unfold answersByF
+  rcases hf : σ.spongePaths.find? (fun p ↦ p.1.toList.drop 17 = x.toList.drop 17) with
+    _ | ⟨s, bs⟩
+  · simp only [hf]
+  · simp only [hf]
+    rw [keccakUnpadded_append_block (h _ (List.mem_of_find?_eq_some hf)) (length_block s x)]
+
+/-! ## On bytes -/
+
+/-- `answersByF` on the simulator's bookkeeping on bytes, by the simulator's branches. -/
+def answersByFB (σ : KSim) (x : Common.KState) : Bool :=
+  match Common.forwardLookup σ.edges x with
+  | some _ => false
+  | none =>
+    match Common.chainOf σ.chains x with
+    | some (s, β) => (Common.keccakUnpad (β ++ [Common.blockTo s x])).isNone
+    | none => true
+
+/-- **`answersByF` on lanes is `answersByFB` on bytes.** -/
+theorem answersByF_replayOf (σ : KSim) (x : KeccakState) :
+    answersByF (replayOf σ) x = answersByFB σ (KState.toRpm x) := by
+  have hl := fwdLookup_logMap stateEquiv σ.edges x
+  simp only [stateEquiv_apply] at hl
+  rw [answersByF_eq]
+  simp only [answersByFB, replayOf, projLog, hl]
+  rcases hf : Common.forwardLookup σ.edges (KState.toRpm x) with _ | z
+  · simp only [Option.map_none, List.find?_map]
+    have hP : ((fun p : KeccakState × Bytes ↦ decide (p.1.toList.drop 17 = x.toList.drop 17)) ∘
+        fun p : Common.KState × List Common.KBlock ↦
+          (KState.ofRpm p.1, Common.blocksToBytes p.2)) =
+          fun p ↦ decide (p.1.2 = (KState.toRpm x).2) := by
+      funext p
+      simp only [Function.comp_apply, decide_eq_decide]
+      rw [← cap_toRpm_iff, toRpm_ofRpm]
+    rw [hP]
+    unfold Common.chainOf
+    rcases hc : σ.chains.find? (fun p ↦ decide (p.1.2 = (KState.toRpm x).2)) with _ | ⟨s, β⟩
+    · simp only [hc, Option.map_none]
+    · simp only [hc, Option.map_some]
+      rw [← toBytes_blockTo (KState.ofRpm s) x, toRpm_ofRpm, ← unpad_blocksToBytes]
+      simp [Common.blocksToBytes]
+  · rfl
+
+/-- The lane replay of a byte log read on lanes is its byte replay, read on lanes. -/
+theorem foldl_replay_map (log : RLog) :
+    (log.map entryOfRpm).foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩ =
+      replayOf (Common.replay Common.KState.zero log) := by
+  rw [foldl_replay, List.map_map]
+  congr 2
+  conv_rhs => rw [← List.map_id log]
+  exact List.map_congr_left fun e _ ↦ entryToRpm_ofRpm e
+
+theorem fwdF0_map_forward (log : RLog) (x y : Common.KState) (z : KeccakState) :
+    fwdF0 ((log ++ [(Common.PermutationQuery.forward x, y)]).map entryOfRpm) z =
+      if answersByFB (Common.replay Common.KState.zero log) x && decide (KState.ofRpm x = z)
+      then some (KState.ofRpm y) else fwdF0 (log.map entryOfRpm) z := by
+  rw [List.map_append, List.map_singleton]
+  change fwdF0 (log.map entryOfRpm ++ [(.forward (KState.ofRpm x), KState.ofRpm y)]) z = _
+  rw [fwdF0_append_forward, foldl_replay_map, answersByF_replayOf, toRpm_ofRpm]
+
+theorem fwdF0_map_inverse (log : RLog) (y x : Common.KState) (z : KeccakState) :
+    fwdF0 ((log ++ [(Common.PermutationQuery.inverse y, x)]).map entryOfRpm) z =
+      fwdF0 (log.map entryOfRpm) z := by
+  rw [List.map_append, List.map_singleton]
+  exact fwdF0_append_inverse _ _ _ z
+
+/-! ## The simulator's cached `F` answers -/
+
+/-- **The invariant**: the simulator's state is the log's replay, and its cached `F` answers are
+the log's `F` answers. -/
+def F0Inv (σ : KSim) (log : RLog) (c : HFS.QueryCache) : Prop :=
+  σ = Common.replay Common.KState.zero log ∧
+    ∀ x, c (.inr x) = (fwdF0 (log.map entryOfRpm) (KState.ofRpm x)).map KState.toRpm
+
+theorem replay_append (log : RLog) (e : Common.PermutationQuery Common.KState × Common.KState) :
+    Common.replay Common.KState.zero (log ++ [e]) =
+      Common.replayStep (Common.replay Common.KState.zero log) e := by
+  simp only [Common.replay, List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+/-- A forward query keeps the invariant when the cache gains its answer exactly when the
+simulator answers it with `F`. -/
+theorem F0Inv.forward {σ : KSim} {log : RLog} {c : HFS.QueryCache} (h : F0Inv σ log c)
+    (x y : Common.KState) {σ' : KSim} (hσ' : σ' = Common.replayStep σ (.forward x, y))
+    {c' : HFS.QueryCache}
+    (hc : ∀ x', c' (.inr x') =
+      if answersByFB σ x && decide (x = x') then some y else c (.inr x')) :
+    F0Inv σ' (log ++ [(.forward x, y)]) c' := by
+  refine ⟨by rw [hσ', h.1, replay_append], fun x' ↦ ?_⟩
+  rw [hc, fwdF0_map_forward, ← h.1]
+  by_cases hb : answersByFB σ x
+  · by_cases hx : x = x'
+    · subst hx
+      simp [hb, toRpm_ofRpm]
+    · have hx' : KState.ofRpm x ≠ KState.ofRpm x' := fun e ↦ hx (by
+        simpa [toRpm_ofRpm] using congrArg KState.toRpm e)
+      simp [hb, hx, hx', h.2]
+  · simp [hb, h.2]
+
+/-- An inverse query keeps the invariant when the cache's `F` answers stay. -/
+theorem F0Inv.inverse {σ : KSim} {log : RLog} {c : HFS.QueryCache} (h : F0Inv σ log c)
+    (y x : Common.KState) {σ' : KSim} (hσ' : σ' = Common.replayStep σ (.inverse y, x))
+    {c' : HFS.QueryCache} (hc : ∀ x', c' (.inr x') = c (.inr x')) :
+    F0Inv σ' (log ++ [(.inverse y, x)]) c' :=
+  ⟨by rw [hσ', h.1, replay_append], fun x' ↦ by rw [hc, fwdF0_map_inverse, h.2]⟩
 
 /-- **One step of the simulator keeps the invariant.** -/
-theorem fInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (log : RLog)
-    (c : HFS.QueryCache) (h : FInv σ log c) {v : (Common.KState × KSim) × HFS.QueryCache}
+theorem f0Inv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (log : RLog)
+    (c : HFS.QueryCache) (h : F0Inv σ log c) {v : (Common.KState × KSim) × HFS.QueryCache}
     (hv : v ∈ support ((simulateQ HFS.romImpl
       ((Common.simulator2 (Msg := Bytes) Common.keccakPadding q).run σ)).run c)) :
-    FInv v.1.2 (log ++ [(q, v.1.1)]) v.2 := by
+    F0Inv v.1.2 (log ++ [(q, v.1.1)]) v.2 := by
+  have hσ := Common.simulator2_step_replay Common.keccakPadding q σ
+    (Common.fst_mem_support_of_mem_support_rom hv)
   cases q with
   | inverse y =>
+    refine h.inverse y v.1.1 hσ fun x' ↦ ?_
     simp only [Common.simulator2, StateT.run_mk] at hv
     split at hv
     · simp at hv
       subst hv
-      exact h.append_keep _ _ (fun _ hx ↦ hx) (fun _ hq ↦ by cases hq) (fun _ ↦ rfl)
+      rfl
     · simp only [simulateQ_bind, StateT.run_bind, simulateQ_romImpl_liftM_run, simulateQ_pure,
         StateT.run_pure, bind_map_left, support_bind, support_pure, Set.mem_iUnion,
         Set.mem_singleton_iff] at hv
-      obtain ⟨x, -, rfl⟩ := hv
-      exact h.append_keep _ _ (fun x' hx ↦ isSome_forwardLookup_cons hx _ _)
-        (fun _ hq ↦ by cases hq) (fun _ ↦ rfl)
+      obtain ⟨_, -, rfl⟩ := hv
+      rfl
   | forward x =>
+    refine h.forward x v.1.1 hσ fun x' ↦ ?_
     simp only [Common.simulator2, StateT.run_mk] at hv
     split at hv
     · rename_i y hy
       simp at hv
       subst hv
-      exact h.append_keep _ _ (fun _ hx ↦ hx) (fun x' hq ↦ by
-        cases hq
-        rw [hy]
-        rfl) (fun _ ↦ rfl)
-    · rename_i hx
-      obtain ⟨hlog, hcx⟩ := h.fresh hx
-      have hnew : ∀ y (σ' : KSim), σ'.edges = (x, y) :: σ.edges →
-          ∀ c' : HFS.QueryCache, (∀ x', x' ≠ x → c' (.inr x') = c (.inr x')) →
-          (c' (.inr x) = none ∨ c' (.inr x) = some y) →
-          FInv σ' (log ++ [(.forward x, y)]) c' := by
-        intro y σ' hσ' c' hc' hcx'
-        refine ⟨fun x' y' hm ↦ ?_, fun x' y' hy' ↦ ?_⟩
-        · rw [hσ']
-          rcases List.mem_append.mp hm with hm | hm
-          · exact isSome_forwardLookup_cons (h.1 x' y' hm) _ _
-          · rw [List.mem_singleton, Prod.mk.injEq, Common.PermutationQuery.forward.injEq] at hm
-            rw [hm.1, Common.forwardLookup_cons_self]
-            rfl
-        · by_cases hxx : x' = x
-          · subst hxx
-            rcases hcx' with hcx' | hcx'
-            · rw [hcx'] at hy'
-              cases hy'
-            · rw [hcx', Option.some.injEq] at hy'
-              subst hy'
-              exact firstFwdB_append_self hlog
-          · rw [hc' x' hxx] at hy'
-            exact firstFwdB_append_of_some (h.2 x' y' hy') _
+      simp [answersByFB, hy]
+    · rename_i hy
+      have hF : ∀ (w : Common.KState × HFS.QueryCache), w.2 (.inr x) = some w.1 →
+          (∀ t, t ≠ .inr x → w.2 t = c t) → answersByFB σ x = true →
+          w.2 (.inr x') =
+            if answersByFB σ x && decide (x = x') then some w.1 else c (.inr x') := by
+        intro w hself hc hb
+        by_cases hx : x = x'
+        · subst hx
+          simp [hb, hself]
+        · simp [hb, hx, hc (.inr x') (by simpa using Ne.symm hx)]
       split at hv
       · rename_i s β hch
         simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
@@ -454,63 +645,52 @@ theorem fInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (log :
         rcases hm : Common.keccakPadding.unpad (β ++ [Common.blockTo s x]) with _ | m
         · rw [Common.rootedAnswer2_run_none _ hm] at hw
           obtain ⟨-, hself, hc⟩ := Common.roStep_support _ c hw
-          exact hnew w.1 _ rfl w.2 (fun x' hx' ↦ hc _ (by simpa using hx')) (Or.inr hself)
+          refine hF w hself hc ?_
+          simp only [answersByFB, hy, hch]
+          exact Option.isNone_iff_eq_none.mpr hm
         · rw [Common.rootedAnswer2_run_some _ hm] at hw
           simp only [mem_support_bind_iff, support_uniformSample, Set.mem_univ, true_and,
             support_pure, Set.mem_singleton_iff] at hw
           obtain ⟨w', hw', ec, rfl⟩ := hw
           obtain ⟨-, -, hc⟩ := Common.roStep_support _ c hw'
-          exact hnew _ _ rfl w'.2 (fun x' _ ↦ hc _ (by simp))
-            (Or.inl (by rw [hc _ (by simp)]; exact hcx))
-      · simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
+          have hb : answersByFB σ x = false := by
+            simp only [answersByFB, hy, hch]
+            change (Common.keccakPadding.unpad (β ++ [Common.blockTo s x])).isNone = false
+            rw [hm]
+            rfl
+          simp [hb, hc (.inr x') (by simp)]
+      · rename_i hch
+        simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
           Common.fQuery_run, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hv
         obtain ⟨w, hw, rfl⟩ := hv
         obtain ⟨-, hself, hc⟩ := Common.roStep_support _ c hw
-        exact hnew w.1 _ rfl w.2 (fun x' hx' ↦ hc _ (by simpa using hx')) (Or.inr hself)
+        exact hF w hself hc (by simp only [answersByFB, hy, hch])
 
 /-- **The invariant along the adversary's run.** -/
-theorem fInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
-    (s : (KSim × RLog) × HFS.QueryCache) (hs : FInv s.1.1 s.1.2 s.2) :
+theorem f0Inv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec KeccakState) α)
+    (s : (KSim × RLog) × HFS.QueryCache) (hs : F0Inv s.1.1 s.1.2 s.2) :
     ∀ w ∈ support ((simulateQ (Common.foldRO
         (Common.advImplLog2 (Msg := Bytes) Common.keccakPadding)) (simulateQ relP A)).run s),
-      FInv w.2.1.1 w.2.1.2 w.2.2 :=
-  inv_run FInv (fun q σ log c h _ hv ↦ fInv_step q σ log c h hv) A s hs
+      F0Inv w.2.1.1 w.2.1.2 w.2.2 :=
+  inv_run F0Inv (fun q σ log c h _ hv ↦ f0Inv_step q σ log c h hv) A s hs
 
-theorem permQueryOfRpm_eq_forward {q : Common.PermutationQuery Common.KState} {s : KeccakState} :
-    permQueryOfRpm q = .forward s ↔ q = .forward (KState.toRpm s) := by
-  cases q with
-  | forward x =>
-    simp only [permQueryOfRpm, Common.PermutationQuery.forward.injEq]
-    constructor
-    · rintro rfl; rw [toRpm_ofRpm]
-    · rintro rfl; rw [ofRpm_toRpm]
-  | inverse y => simp [permQueryOfRpm]
-
-/-- **Every `F` answer the adversary's simulator cached is the transcript's first forward answer
-at its input**, on every reachable state of the transfer's random-oracle adversary. -/
-theorem cacheF_firstForward (A : DetAdversary)
+/-- **The `F` answers the adversary's simulator cached are the transcript's `F` answers**, on
+every reachable state of the transfer's random-oracle adversary. -/
+theorem cacheF_fwdF0 (A : DetAdversary)
     {z : ((ProgramAndInput × Proof) × PermutationTranscript) ×
       (Common.hfSpec Bytes Common.DigestBytes Common.KState).QueryCache}
     (hz : z ∈ support ((simulateQ (Common.hfSpec Bytes Common.DigestBytes Common.KState).romImpl
       (Common.advS2 Common.keccakPadding Common.KState.zero (advR A))).run ∅))
-    (s y : KeccakState) (h : cmap z.2 (.inr s) = some y) : firstForward z.1.2 s = some y := by
+    (s : KeccakState) : cmap z.2 (.inr s) = fwdF0 z.1.2 s := by
   rw [advS2_advR, simulateQ_map, StateT.run_map, Common.run_simulateQ_foldRO, Functor.map_map,
     support_map] at hz
   obtain ⟨w, hw, rfl⟩ := hz
-  have hinv := fInv_run A _ ⟨fun x y hm ↦ by simp at hm, fun x y hc ↦ by simp at hc⟩ w hw
-  simp only [cmap, QueryCache.ofFn_apply, Option.map_eq_some_iff] at h
-  obtain ⟨y0, hy0, rfl⟩ := h
-  have hf := hinv.2 _ _ hy0
-  unfold firstFwdB at hf
-  unfold firstForward
-  rw [List.find?_map]
-  have hp : ((fun e ↦ decide (e.1 = Common.PermutationQuery.forward s)) ∘ entryOfRpm) =
-      fun e ↦ decide (e.1 = Common.PermutationQuery.forward (KState.toRpm s)) := by
-    funext e
-    simp only [Function.comp, entryOfRpm, permQueryOfRpm_eq_forward]
-  rw [hp, Option.map_map]
-  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp hf
-  rw [he]
+  have hinv := f0Inv_run A _ ⟨rfl, fun x ↦ by simp [fwdF0]⟩ w hw
+  change (cmap w.2.2) (.inr s) = fwdF0 (w.2.1.2.map entryOfRpm) s
+  simp only [cmap, QueryCache.ofFn_apply]
+  rw [hinv.2, ofRpm_toRpm, Option.map_map]
+  have e : KState.ofRpm ∘ KState.toRpm = id := funext ofRpm_toRpm
+  rw [e, Option.map_id]
   rfl
 
 end LeanVM.Rpm

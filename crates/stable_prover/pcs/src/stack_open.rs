@@ -8,7 +8,8 @@
 //! - **point claims** ([`StackClaim`]): multilinear evaluations of aligned slices of the stack, the weight
 //!   `eq(low_point, .)` on `[offset, offset + 2^|low_point|)`, which may reach past the committed lanes;
 //! - **ring-switched claims** ([`RingSwitchOpen`]): the bit slices of the slice `q_keccak` at a suffix point, each
-//!   reduced by [`crate::ring_switch`] to the claim `<q_keccak, Phi(eq(point, .))>`.
+//!   reduced by [`crate::ring_switch`] to the claim `<q_keccak, Phi(eq(point, .))>`, `q_keccak` also possibly reaching
+//!   past the committed lanes.
 //!
 //! After one grind, the prover samples the ring switch's map and then one batching challenge `lambda`, of which the
 //! ring claims take the first powers and the point claims the next: the weight is `W = sum_k lambda^k W_k` (the
@@ -105,7 +106,7 @@ pub fn open(
     let point_claims = [point_claims, &[ood]].concat();
     let qkeccak = 1usize << ring.qkeccak_vars();
     assert!(ring.offset.is_multiple_of(qkeccak), "q_keccak is aligned");
-    assert!(ring.offset + qkeccak <= stack.len(), "q_keccak lies inside the stack");
+    assert!(ring.offset + qkeccak <= 1 << log_n, "q_keccak lies inside the stack");
     assert!(
         ring.points.iter().all(|point| point.len() == ring.qkeccak_vars()),
         "every ring claim is on q_keccak"
@@ -164,8 +165,12 @@ mod tests {
                 eq.mul_base(word)
             })
             .sum();
-        let sent = *ps.into_proof().stream.last().expect("the value is sent last");
-        assert_eq!(sent, verifier::E::new(naive.c0, naive.c1));
+        let proof = ps.into_proof();
+        assert_eq!(
+            proof[proof.len() - 16..],
+            verifier::E::new(naive.c0, naive.c1).to_bytes(),
+            "the value is sent last"
+        );
     }
 
     /// The level-0 rounds on the factored weight send the tables of the dense rounds on the transposed stack and dense

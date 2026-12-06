@@ -102,7 +102,7 @@ def alongside {α : Type} [Inhabited α] : VerifierProgram α → Script β → 
   | .read k, send x S => send x (alongside (k x) S)
   | .sample k, sample S => sample fun c ↦ alongside (k c) (S c)
   | .grind _ k, grind o S => grind o (alongside k S)
-  | .commit _ _ k, commit w S => commit w (alongside k S)
+  | .commit _ _ _ k, commit w S => commit w (alongside k S)
   | .query _ _ k, query S => query fun rows ↦ alongside (k rows) (S rows)
   | _, _ => ret default
 

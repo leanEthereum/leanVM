@@ -36,14 +36,14 @@ open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
 /-- A read, a commitment of height `3`, and an opening of two positions. -/
 def small : VerifierProgram Bool := do
   let _ ← VerifierProgram.readScalar
-  VerifierProgram.readCommitment 3 1
+  VerifierProgram.readCommitment 3 1 1
   let _ ← VerifierProgram.queryOpenings 0 [5, 6]
   return true
 
 /-- Its cost at height `3`, in quarters: `1 + 2 + 4 · 2 · (1 + 3) = 35`. -/
 theorem small_cost : small.CostLE 3 35 :=
   VerifierProgram.Costs.seq VerifierProgram.Costs.readE (fun _ _ ↦ VerifierProgram.Costs.seq
-      (VerifierProgram.Costs.commitP 1 le_rfl)
+      (VerifierProgram.Costs.commitP 1 le_rfl (by decide))
     (fun _ _ ↦ VerifierProgram.Costs.seq (VerifierProgram.Costs.queryP 0 _) (fun _ _ ↦ trivial)
         (by decide))
     (by decide)) (by decide)
@@ -57,11 +57,11 @@ example (π : Proof) :
 example : ¬ small.CostLE 3 34 := by
   intro h
   obtain ⟨-, h⟩ := h
-  obtain ⟨-, -, h⟩ := h 0
+  obtain ⟨-, -, -, h⟩ := h 0
   exact absurd (h.1) (by decide)
 
 /-- A commitment taller than the height bound is refuted, whatever the budget. -/
-example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1).CostLE 4 n := fun h ↦ absurd h.1
+example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1 1).CostLE 4 n := fun h ↦ absurd h.1
     (by decide)
 
 /-- An opening is charged one leaf and one level per position: two positions at height `3` cost
@@ -121,7 +121,8 @@ def countingPerm (s : KeccakState) : StateM ℕ KeccakState := do
 
 /-- The verdict and the number of queries of the compiled verifier on a stream. -/
 def countedRun (n : ℕ) : Bool × ℕ :=
-  (verifyWithHash countingHash countingPerm sampleBytecode samplePublicInput ⟨stream n, []⟩).run 0
+  (verifyWithHash countingHash countingPerm sampleBytecode samplePublicInput
+    ((stream n).flatMap E.toBytes)).run 0
 
 -- Rejected at the stack commitment's out-of-domain proof of work (the garbage nonce fails its
 -- `15` bits), after the IV's hash and the seed's permutation, then the sponge's permutations: the
@@ -261,7 +262,7 @@ def sampleRows : List ℕ := [3, 2, 2, 4, 3, 5]
 
 /-- The sample layout, at memory log-size 16. -/
 def sampleLayout : Layout :=
-  (buildLayout sampleBytecode 16 sampleRows).getD ⟨0, 0, [], [], [], [], [], 0, []⟩
+  (buildLayout sampleBytecode 16 sampleRows).getD ⟨0, 0, [], [], [], [], [], 0, 0, []⟩
 
 /-- Each block's log-height, owner, arity, and its flushed tuple at the row `fe(200 + i)`,
 batched by powers of `fe 300`. -/
@@ -1150,13 +1151,13 @@ def stream (rate n : ℕ) : List E :=
 /-- The first two steps of the program, then five challenges. -/
 def prefixProgram : VerifierProgram (List E) := do
   let (layout, rate) ← readAnnouncedSizes sampleBytecode
-  commitStack layout.stackLog rate
+  commitStack layout.stackLog rate layout.stackLanes
   VerifierProgram.sampleChallenges 5
 
 /-- The compiled reading of `prefixProgram` on a stream, from the deployed seed. -/
 def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
   Id.run (Compile.run (m := Id) keccakF1600 prefixProgram
-    ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s, [], []⟩)
+    ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s.flatMap E.toBytes, [], {}⟩)
 
 /-! ## The sponge agrees with the pinned verifier's -/
 
@@ -1174,16 +1175,18 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
       0xb7008d591670d327, 0x6130e0da364e4521, 0x31b93326d2b0ddcc, 0x8d2b0d0b07870a40,
       0xbfc73c4740cd253e], 0)
 
-/- The stack root is commitment `0`, of `2^(18 - 6 + 4)` leaves of `2^6` words. -/
-#guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2)) =
-    some [(16, 64)]
+/- The stack root is commitment `0`, of `2^(18 - 6 + 4)` leaves of `2^6` words, the proof carrying
+the `60` lanes of `2^12` words that hold the `243918` placed words
+(`3·2^16 + 2 + 2^15 + 13·4 + 13·2 + 7·2 + 14·4 + 14·4 + 28·2^9`). -/
+#guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2.1, c.2.2.2)) =
+    some [(16, 64, 60)]
 
 /-! ## Garbage is rejected -/
 
-#guard verify sampleBytecode samplePublicInput ⟨[], []⟩ = false
-#guard verify sampleBytecode samplePublicInput ⟨stream 4 0, []⟩ = false
-#guard verify sampleBytecode samplePublicInput ⟨stream 4 100, []⟩ = false
-#guard verify sampleBytecode samplePublicInput ⟨stream 5 100, []⟩ = false
+#guard verify sampleBytecode samplePublicInput [] = false
+#guard verify sampleBytecode samplePublicInput ((stream 4 0).flatMap E.toBytes) = false
+#guard verify sampleBytecode samplePublicInput ((stream 4 100).flatMap E.toBytes) = false
+#guard verify sampleBytecode samplePublicInput ((stream 5 100).flatMap E.toBytes) = false
 
 /-- The deployed verifier is the one over a permutation, at `Id` and Keccak-f[1600]. -/
 example (π : Proof) :

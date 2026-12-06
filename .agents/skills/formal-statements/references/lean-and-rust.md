@@ -24,7 +24,7 @@ Fiat-Shamir and the verifier:
 - The transcript observes the same values on both sides, in the same order, and only those. A value that rode the proof stream is bound when it is read; it is not observed again (root `AGENTS.md`, "Three verifiers, one protocol").
 - Labels and domain separators are copied byte for byte.
 - Grinding: the verifier accepts the smallest valid nonce, except where the root `AGENTS.md` names an exception. State which nonce the verifier accepts, not how the prover finds it.
-- Each check of the Lean verifier is a check of the Rust verifier (behind `Transcript::checked`), in the same place. Reading the proof (a Merkle path's position and sizes, the stream's length) also pins values, on both sides.
+- Each check of the Lean verifier is a check of the Rust verifier (behind `Transcript::checked`), in the same place. Reading the proof is not a check: a proof that ends early or has bytes left over fails on both sides, in both modes.
 - The opening's terminal point is rotated before the basis is evaluated (root `AGENTS.md`, "Three verifiers, one protocol"); every other read of the point stays in round order.
 
 Lean traps:
