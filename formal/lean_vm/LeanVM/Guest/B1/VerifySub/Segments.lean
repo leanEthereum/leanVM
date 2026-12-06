@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.B1.VerifySub.Ends
 public import LeanVM.Guest.B1.Whir.CompleteIface
 public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Protocol.Compile.RunPure
 public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.Limits
 public import LeanVM.Guest.Hints

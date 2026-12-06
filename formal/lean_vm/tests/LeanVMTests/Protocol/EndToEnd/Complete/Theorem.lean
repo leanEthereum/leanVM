@@ -8,11 +8,21 @@ import LeanVM.Protocol.EndToEnd.Sound.Moves
 import LeanVM.Protocol.EndToEnd.Sound.Returns
 import LeanVM.Protocol.EndToEnd.Sound.Statements
 
--- tests/LeanVMTests/Protocol/EndToEnd/Complete/Basic.lean
-section
+/-!
+# Tests: the end-to-end phases
+
+The parts, in order:
+
+* Completeness of the verifier program: the wire rounds, the sizes, the public input
+* The honest GKR prover: tests
+* Perfect completeness of the leanVM verifier: statement locks
+* The prover moves' tests
+* The return invariant's tests
+* The end-to-end knowledge soundness's tests
+-/
 
 /-!
-# Completeness of the verifier program: the wire rounds, the sizes, the public input
+## Completeness of the verifier program: the wire rounds, the sizes, the public input
 
 * **Statement locks** of the generic wire sumcheck (`follows_sumcheck`), the announcement
   (`follows_readSizes`), the public-input step (`follows_publicInputPhase`) and the assembly
@@ -29,13 +39,12 @@ section
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Basic
 
 open LeanVM.Prover (Script)
-
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example : ∀ (count : ℕ), 2 ≤ count → ∀ (claimOf : List E → E) (modes : List (Option E))
     (pre : List E) (cs : Commits),
@@ -71,7 +80,7 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {ρ : �
           (honestStrategy prog s ρ q P) chal :=
   runI_leanVmProgram_of
 
-/-! ## The wire round -/
+/-! ### The wire round -/
 
 /-- Run a program that only reads, on a list of scalars. -/
 def feed {α : Type} : VerifierProgram α → List E → Option α
@@ -105,7 +114,7 @@ def claimFor (mode : Option E) (c : List E) : E :=
   let c := coeffs 7 4
   feed (sumcheckRoundPoly 4 (claimFor mode c + 1) mode) (wire mode c) != some c
 
-/-! ## The announcement -/
+/-! ### The announcement -/
 
 /-- Four `XOR` instructions. -/
 def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
@@ -136,7 +145,7 @@ example : Follows (fun cs' _ b ↦ cs' = [] ∧ b = (verifierLayout prog4 s₁, 
 #guard (feed (readAnnouncedSizes (bytecodeWords prog4)) (announce s₁ 2)).map (·.2) == some 2
 #guard (feed (readAnnouncedSizes (bytecodeWords prog4)) (announce s₁ 5)).isNone
 
-/-! ## The public digest -/
+/-! ### The public digest -/
 
 /-- A public input. -/
 def input₀ : PublicInput :=
@@ -147,13 +156,8 @@ def input₀ : PublicInput :=
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Basic
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Complete/Gkr.lean
-section
-
 /-!
-# The honest GKR prover: tests
+## The honest GKR prover: tests
 
 * **Statement lock** of `follows_verifyGkrGrandProducts`.
 * **The step's claims** (`#guard`, compiled) on small trees: the batched layer values at the
@@ -170,7 +174,7 @@ namespace LeanVMTests.Protocol.EndToEnd.Complete.Gkr
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.Whir.Complete
 
-/-! ## Statement lock -/
+/-! ### Statement lock -/
 
 example : ∀ (D : ℕ) (L₀ L₁ L₂ : List E), L₀.length = 2 ^ D → L₁.length = 2 ^ D →
     L₂.length = 2 ^ D → L₀.prod = L₁.prod → ∀ (cs : Commits),
@@ -179,7 +183,7 @@ example : ∀ (D : ℕ) (L₀ L₁ L₂ : List E), L₀.length = 2 ^ D → L₁.
       (hGkr D L₀ L₁ L₂) (verifyGkrGrandProducts D) cs :=
   follows_verifyGkrGrandProducts
 
-/-! ## Small trees -/
+/-! ### Small trees -/
 
 /-- A field element from three words. -/
 def eK (a b : ℕ) : E := E.ofLimbs (K.ofBits a) (K.ofBits b)
@@ -232,13 +236,8 @@ def C₂ : List E := tbl 2 8
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Gkr
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Complete/Theorem.lean
-section
-
 /-!
-# Perfect completeness of the leanVM verifier: statement locks
+## Perfect completeness of the leanVM verifier: statement locks
 
 Locks of the phases' simulations (`follows_verifyBusBalance`, `follows_tablePhase`,
 `follows_keccakPhase`, `follows_ringSwitch_leanIsa`, `follows_verifyGkrGrandProducts` is locked in
@@ -260,7 +259,7 @@ open Air.Flat (EnsembleWitness)
 -- Matching a statement against a theorem must not unfold the simulation into the scripts.
 attribute [local irreducible] Follows
 
-/-! ## The phases -/
+/-! ### The phases -/
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Column (leanIsaμ
     prog s)},
@@ -298,7 +297,7 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)
       (hRing r.1 r.2) (ringSwitch r.1 r.2) cs :=
   follows_ringSwitch_leanIsa
 
-/-! ## The fidelity of the verifier's tables -/
+/-! ### The fidelity of the verifier's tables -/
 
 example : ∀ (t : Fin 6) (side : Side) (row : Fin (width (opIdx t)) → K),
     ((refSide t side).map fun coords ↦
@@ -313,7 +312,7 @@ example : ∀ t : Fin 6,
 
 example : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 0] := refNConstraints
 
-/-! ## The assembled theorems -/
+/-! ### The assembled theorems -/
 
 example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {κ : ℕ} {w : EnsembleWitness
     (leanIsaEnsemble prog κ)}
@@ -368,13 +367,8 @@ example : ∀ {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Theorem
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Sound/Moves.lean
-section
-
 /-!
-# The prover moves' tests
+## The prover moves' tests
 
 * **Statement locks** of `grindBits_le_of_reachable`, `grindThenSample_leanVmProgram` and
   `moves_ringSwitch`.
@@ -391,7 +385,7 @@ namespace LeanVMTests.Protocol.EndToEnd.Sound.Moves
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Sound
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example (bytecode : List K) (publicInput : Digest256) {h : List Ev}
     (hh : (leanVmVerifierProgram bytecode publicInput).Reachable h) : grindBits h ≤ 64 :=
@@ -405,7 +399,7 @@ example (point s : List E) :
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ringSwitch point s) :=
   moves_ringSwitch point s
 
-/-! ## The trust audit -/
+/-! ### The trust audit -/
 
 /--
 info: 'LeanVM.Protocol.EndToEnd.Sound.grindBits_le_of_reachable' depends on axioms:
@@ -421,7 +415,7 @@ info: 'LeanVM.Protocol.EndToEnd.Sound.grindThenSample_leanVmProgram' depends on 
 #guard_msgs (whitespace := lax) in
 #print axioms grindThenSample_leanVmProgram
 
-/-! ## What is load-bearing -/
+/-! ### What is load-bearing -/
 
 /-- A proof of work of `65` bits is not allowed at `64`. -/
 example : ¬ MovesOK G64 True (VerifierProgram.grindProofOfWork 65) := fun h ↦ absurd h.1 (by decide)
@@ -455,13 +449,8 @@ example : ¬ MovesOK (fun _ ↦ False) False (commitStack 28 1 64) := by
 
 end LeanVMTests.Protocol.EndToEnd.Sound.Moves
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Sound/Returns.lean
-section
-
 /-!
-# The return invariant's tests
+## The return invariant's tests
 
 * **Statement locks** of the bounds on the claims the bus and table phases and the public-input
   phase return.
@@ -475,7 +464,7 @@ namespace LeanVMTests.Protocol.EndToEnd.Sound.Returns
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd.Sound
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example (layout : LeanVM.Protocol.Verifier.Layout) :
     RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 157)
@@ -488,7 +477,7 @@ example (layout : LeanVM.Protocol.Verifier.Layout) (publicInput : Digest256) :
       (LeanVM.Protocol.Verifier.publicInputPhase layout publicInput) :=
   retOK_publicInputPhase layout publicInput
 
-/-! ## The trust audit -/
+/-! ### The trust audit -/
 
 /--
 info: 'LeanVM.Protocol.EndToEnd.Sound.retOK_busTable' depends on axioms:
@@ -504,7 +493,7 @@ info: 'LeanVM.Protocol.EndToEnd.Sound.retOK_publicInputPhase' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms retOK_publicInputPhase
 
-/-! ## What is load-bearing -/
+/-! ### What is load-bearing -/
 
 /-- The predicate constrains the returns: `3` is not at most `2`. -/
 example : ¬ RetOK (fun n : ℕ ↦ n ≤ 2) (VerifierProgram.ret 3) := by
@@ -523,13 +512,8 @@ example : RetOK (fun _ : ℕ ↦ False) VerifierProgram.fail := RetOK.fail
 
 end LeanVMTests.Protocol.EndToEnd.Sound.Returns
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Sound/Theorem.lean
-section
-
 /-!
-# The end-to-end knowledge soundness's tests
+## The end-to-end knowledge soundness's tests
 
 * **Statement locks** of the whole program's specification, the front phases' interface (built,
   with no hypothesis), the knowledge statement and the execution statement for an adversary that
@@ -550,7 +534,7 @@ open LeanVM (publicInputDigest)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 noncomputable example (O : OpeningIface) (prog : LeanIsaProgram) (input : PublicInput) :
     Spec (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (fun _ ↦ False)
@@ -600,7 +584,7 @@ example : Function.Injective bytecodeWords := bytecodeWords_injective
 example : Function.Injective publicInputDigest :=
   LeanVM.Protocol.EndToEnd.Complete.publicDigest_injective
 
-/-! ## The trust audit -/
+/-! ### The trust audit -/
 
 /--
 info: 'LeanVM.Protocol.EndToEnd.Sound.frontIface' depends on axioms:
@@ -630,7 +614,7 @@ info: 'LeanVM.Protocol.EndToEnd.Sound.leanVm_bound_le' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms leanVm_bound_le
 
-/-! ## What is load-bearing -/
+/-! ### What is load-bearing -/
 
 /-- `8` over `|E|` is within `2^-125`. -/
 example : ((8 : ℕ) : ℝ≥0∞) / Fintype.card E ≤ εmsg := le_εmsg rfl le_rfl
@@ -645,5 +629,3 @@ example : ¬ ((9 : ℕ) : ℝ≥0∞) / Fintype.card E ≤ εmsg := by
         ENNReal.div_lt_div_right (by simp) (by simp) (by norm_num)
 
 end LeanVMTests.Protocol.EndToEnd.Sound.Theorem
-
-end

@@ -8,11 +8,28 @@ import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Protocol.Keccak.Gkr
 
--- LeanVM/Prover/Keccak/Tables.lean
-section
+/-!
+# The executable Keccak reduction
+
+`keccakProve` makes the moves of the specification's honest Keccak prover `hKeccak`
+(`corr_keccak`). In order:
+
+* tables: loops, equality tables, folded tables, coefficient lists, bits (`TabInv`);
+* rounds: the bounded stateful sumcheck and the openings' products;
+* the bits entering χ (`packMasks`);
+* the openings;
+* the pack and segment rounds (`PackInv`) and the position rounds (`PosInv`);
+* the product polynomial (`G`'s coefficients);
+* the layers (`corr_layer`, `corr_layers`);
+* the reduction (`corr_keccak`).
+-/
+
+namespace LeanVM.Prover.KeccakGkr
+
+@[expose] public section
 
 /-!
-# Tables
+## Tables
 
 * `foldl_range_sum`: a loop adding `f i` is `Σ_i f i`;
 * `eqTable_eq`, `eqTable_getD`: `eqTable pt` is `eqKernel pt`, entry `w` is `eqAt pt w`;
@@ -23,13 +40,11 @@ section
 * `testBit_packBits`, `byteSums_getD`, `wordDot_laneTabs`, `addBits_getD`.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
-@[expose] public section
-
-/-! ## Loops -/
+/-! ### Loops -/
 
 theorem foldl_range_sum (step : E → ℕ → E) (f : ℕ → E) (hstep : ∀ acc i, step acc i = acc + f i) :
     ∀ (n : ℕ) (a : E), (List.range n).foldl step a = a + ∑ i ∈ range n, f i
@@ -47,7 +62,7 @@ theorem array_getD_ofFn_lt {α : Type} {n : ℕ} (f : Fin n → α) {i : ℕ} (h
     (Array.ofFn f).getD i d = f ⟨i, h⟩ := by
   rw [array_getD_ofFn, dite_eq_left h]
 
-/-! ## The equality table -/
+/-! ### The equality table -/
 
 theorem eqTable_eq (pt : List E) : eqTable pt = (eqKernel pt).toArray := by
   unfold eqTable eqKernel
@@ -70,7 +85,7 @@ theorem eqTable_getD_lt (pt : List E) {w : ℕ} (hw : w < 2 ^ pt.length) :
     (eqTable pt).getD w 0 = eqAt pt w := by
   rw [eqTable_getD, ite_eq_left hw]
 
-/-! ## Folded tables -/
+/-! ### Folded tables -/
 
 /-- `F` is affine in each coordinate, between its values at `0` and `1`. -/
 def Affine (F : List E → E) : Prop :=
@@ -129,9 +144,9 @@ theorem tabInv_full {t : Array E} {F : List E → E} {n : ℕ} {acc : List E}
   rw [this, hn, Nat.sub_self]
   simp [bitsE]
 
-/-! ## Coefficient lists -/
+/-! ### Coefficient lists -/
 
-/-! ## Bits -/
+/-! ### Bits -/
 
 theorem ite_bitE (b : Bool) (w : E) : (if b = true then w else 0) = w * bitE b := by
   cases b <;> simp
@@ -275,15 +290,9 @@ theorem foldl_addBits (n k : ℕ) (x : ℕ → E) (g : ℕ → ℕ) :
     · rw [ite_eq_right (fun h ↦ hb h.2.2), ite_eq_right hb]
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Rounds.lean
-section
 
 /-!
-# Rounds
+## Rounds
 
 * `corr_sumcheckBy_lt`: the stateful sumcheck makes the specification's moves, the invariant asked
   of the rounds still to come only (`pre.length < n`), the rounds counted;
@@ -293,12 +302,10 @@ section
   `scale · Σ_z Σ_u F z (pre ++ x :: u)·G z (pre ++ x :: u)`; `openInv_fold`.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
-
-@[expose] public section
 
 /-- Two results related. -/
 theorem corr_ret {α β : Type} {R : α → β → Prop} {a : α} {b : β} (h : R a b) :
@@ -358,7 +365,7 @@ theorem corr_sendE {α β : Type} {S : α → β → Prop} {x x' : E} (h : x = x
   subst h
   exact Corr.bind_same _ fun _ ↦ hk
 
-/-! ## Sums of products of folded tables -/
+/-! ### Sums of products of folded tables -/
 
 /-- An opening's state: scale `sc`, `m` pairs of tables, pair `z` folded tables of `F z`, `G z`
 over `n` coordinates at the challenges `pre`. -/
@@ -422,15 +429,9 @@ theorem openInv_fold {sc : E} {m n : ℕ} {F G : ℕ → List E → E}
   exact ⟨tabInv_fold (hF z) (hz z hzm).1 hlt c, tabInv_fold (hG z) (hz z hzm).2 hlt c⟩
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/States.lean
-section
 
 /-!
-# The bits entering χ
+## The bits entering χ
 
 `packMasks col' P (11 - d) z` lists, per position `j`, the sixteen instances' bits of `L` of the
 states `11 - d` rounds into the segment: bit `i` of entry `j` is `Lb (stAt T P z i) j` for
@@ -438,11 +439,9 @@ states `11 - d` rounds into the segment: bit `i` of entry `j` is `Lb (stAt T P z
 (`testBit_layerMasks`), when the column `col'` agrees with `col` on the words the states read.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-
-@[expose] public section
 
 /-- `col'` agrees with `col` on `q_keccak`'s `2^(P + 10)` words. -/
 def ColAgree (P : ℕ) (col' col : ℕ → K) : Prop := ∀ n < 2 ^ (P + 10), col' n = col n
@@ -497,15 +496,9 @@ theorem testBit_layerMasks {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P c
   exact testBit_packMasks hcol hd hz hi hj
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Open.lean
-section
 
 /-!
-# The openings
+## The openings
 
 * `slotWords_getD`: the slot words at `inst` are the specification's step extensions;
 * `corr_openOut`: the outputs' slot rounds on the slot weights and the slot words make the moves
@@ -515,12 +508,10 @@ section
 * `corr_input`: **the inputs' opening makes the moves of `hInput`**.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (hSumcheck)
-
-@[expose] public section
 
 theorem hOpen_eq (F : List E → E) : hOpen F = hSumcheck 3 F (List.replicate 6 none) [] := by
   unfold hOpen
@@ -539,7 +530,7 @@ theorem cubeSum_snoc (φ : List E → E) (n : ℕ) (pre : List E) (x : E) :
       φ (pre ++ x :: bitsE u (n - (pre.length + 1))) := by
   simp [cubeSum, List.append_assoc]
 
-/-! ## The outputs -/
+/-! ### The outputs -/
 
 variable {P : ℕ} {col' col : ℕ → K}
 
@@ -594,7 +585,7 @@ theorem corr_openOut (hcol : ColAgree P col' col) {inst segment lanesPt : List E
       beta_reduce
       rw [slotWords_getD hcol hi hu, Qo, sum_eqAt_bitsE hu]
 
-/-! ## The inputs -/
+/-! ### The inputs -/
 
 theorem phiTable_getD (hcol : ColAgree P col' col) (claim : KeccakClaim)
     (hpt : claim.point.length = P + 1) {i : ℕ} (hi : i < 16) :
@@ -705,15 +696,9 @@ theorem corr_input (hcol : ColAgree P col' col) (claim : KeccakClaim)
       rw [phiTable_getD hcol claim hshape.2.1 hi, PhiT, sum_eqAt_bitsE hi]
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Pack.lean
-section
 
 /-!
-# The pack and segment rounds
+## The pack and segment rounds
 
 `PackInv T P s r acc st`: after the challenges `acc`, the state's table lists the packs' states
 at `s` extended multilinearly, its first coordinates bound to `acc`:
@@ -726,12 +711,10 @@ at `s` extended multilinearly, its first coordinates bound to `acc`:
   challenges.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf)
-
-@[expose] public section
 
 variable (T : States) (P : ℕ) (s : E) (w r : List E)
 
@@ -861,15 +844,9 @@ theorem packInv_start {col' col : ℕ → K} (hcol : ColAgree P col' col) {d : �
       keccakInstanceWeights_getD _ (by omega), ite_bitE, mul_comm]
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Position.lean
-section
 
 /-!
-# The position rounds
+## The position rounds
 
 `PosInv T P s w c pre st`: the four tables of `st` are the folded tables of `T_0, T_1, T_2`
 (`Tk T P s c k`, the packs' states at the pack point `c`, `k` columns along) and of the position
@@ -881,12 +858,10 @@ weights (`Wt w`) over the `11` position bits, at the challenges `pre`.
   entries are `T_0, T_1, T_2` at the position point (`posInv_full`).
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open LeanVM.Protocol.EndToEnd.Complete (hSumcheck)
-
-@[expose] public section
 
 theorem affine_Tk (T : States) (P : ℕ) (s : E) (c : List E) (k : ℕ) : Affine (Tk T P s c k) :=
   affine_mle 1600 fun j ↦ Shat T P s (keccakAlong j k) c
@@ -994,15 +969,9 @@ theorem posInv_full {pre : List E} {st : PosState} (h : PosInv T P s w c pre st)
   ⟨tabInv_full h.1 hl, tabInv_full h.2.1 hl, tabInv_full h.2.2.1 hl⟩
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Product.lean
-section
 
 /-!
-# The product polynomial
+## The product polynomial
 
 * `bitE_embedMask`: the embedding of a mask by byte tables is the sum of the embeddings of its
   bits, coefficient by coefficient; `embSum_eq`: so the specification's `Σ_i b_i·emb_i` (`SP`,
@@ -1012,14 +981,12 @@ section
 * `gCoeffs_eq`: **`gCoeffs` of the masks is `gList (Gpoly T P point w)`**.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 open Polynomial
 
-@[expose] public section
-
-/-! ## Embeddings -/
+/-! ### Embeddings -/
 
 theorem bitE_foldl_xor (p : ℕ → Bool) (v : ℕ → ℕ) (c : ℕ) : ∀ (n a : ℕ),
     bitE (((List.range n).foldl (fun acc t ↦ if p t then acc ^^^ v t else acc) a).testBit c) =
@@ -1101,7 +1068,7 @@ theorem polyOfBits_bitsFrom_xor (a b k : ℕ) :
   · simp only [hc, decide_true, Bool.true_and, bitE_xor]
   · simp [hc]
 
-/-! ## Carry-less products -/
+/-! ### Carry-less products -/
 
 theorem xorL_getD : ∀ (A B : List Bool) (c : ℕ),
     (xorL A B).getD c false = (A.getD c false ^^ B.getD c false)
@@ -1158,7 +1125,7 @@ theorem coeff_Gterm {T : States} {P z j : ℕ} {m0 m1 m2 : ℕ}
     coeff_mul_embed _ _ (embedMask_lt _), coeff_mul_embed _ _ (embedMask_lt _), chiProduct,
     Nat.testBit_xor, bitE_xor]
 
-/-! ## The coefficients -/
+/-! ### The coefficients -/
 
 /-- A loop of rows: entry `c` of the result is `Σ_z f z c`. -/
 theorem foldl_rows (k : ℕ) (f : ℕ → ℕ → E) (step : Array E → ℕ → Array E)
@@ -1242,15 +1209,9 @@ theorem gCoeffs_eq {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col)
   simp [gCoeffs]
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Layer.lean
-section
 
 /-!
-# The layers
+## The layers
 
 `corr_layer`: on a column agreeing with the specification's on `q_keccak`'s words and a claim of
 the layer's shape, `layerProve col' P d claim` makes the moves of
@@ -1260,11 +1221,9 @@ from the folded tables (`posInv_full`), the next weights (`batchWeights_eq`). `c
 twelve layers.
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-
-@[expose] public section
 
 theorem batchWeights_eq (p : List E) (beta : E) : batchWeights p beta = batchW p beta := by
   simp only [batchWeights, batchW, eqTable_eq, array_getD_toArray]
@@ -1310,15 +1269,9 @@ theorem corr_layers {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col
     exact corr_layers hcol n (d + 1) (by omega) a hs
 
 end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Keccak/Reduction.lean
-section
 
 /-!
-# The reduction
+## The reduction
 
 `corr_keccak`: on a column `col'` agreeing with `col` on `q_keccak`'s `2^(P + 10)` words and a
 point `inst` of `P + 4` coordinates, `keccakProve col' P inst output` makes the moves of
@@ -1327,11 +1280,9 @@ point `inst` of `P + 4` coordinates, `keccakProve col' P inst output` makes the 
 inputs' opening (`corr_input`).
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
-
-@[expose] public section
 
 variable {P : ℕ} {col' col : ℕ → K}
 
@@ -1379,6 +1330,7 @@ theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.leng
   exact corr_sendE rfl (corr_input hcol c hsh _)
 
 end
-end LeanVM.Prover.KeccakGkr
 
 end
+
+end LeanVM.Prover.KeccakGkr

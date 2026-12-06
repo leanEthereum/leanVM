@@ -5,11 +5,17 @@ import LeanVM.Protocol.Spine.Slots
 import LeanVMTests.Protocol.Toy
 import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 
--- tests/LeanVMTests/Protocol/GrandProduct.lean
-section
+/-!
+# Tests: the grand product
+
+The parts, in order:
+
+* Grand-product tests
+* Grand-product knowledge-soundness tests
+-/
 
 /-!
-# Grand-product tests
+## Grand-product tests
 
 Over `E`, with no public data and no oracle, on trees of four, eight and sixteen leaves.
 
@@ -40,6 +46,7 @@ are named as definitions before a guard uses them.
 namespace LeanVMTests.Protocol.GrandProduct
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVMTests.Protocol.Toy CompPoly
+
   CMlPolynomialEval
 open scoped NNReal
 
@@ -65,7 +72,7 @@ def sixteen : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 4 :
 def noRiders {μ : ℕ} : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ) :=
   fun _ _ ↦ []
 
-/-! ## The slot -/
+/-! ### The slot -/
 
 -- The errors of `gkr 3 4` from a unit `u` along every path: `(nside - 1)·u` on each of the two
 -- combiners, `4·u` on each of the two sumcheck rounds of radix four, `u` on each of the four
@@ -95,7 +102,7 @@ def busShape : Typed.Def (TheOracle toy) toy.Stmt Unit
     (Typed.sendChecked (TheOracle toy) (Vector E toy.busClaims) (fun _ ↦ Vector.replicate _ 0)
       (fun _ _ ↦ true) fun s v ↦ (s, v))
 
-/-! ## The relations, decided by evaluation -/
+/-! ### The relations, decided by evaluation -/
 
 -- The quantifier over the riders is decided along the list: instance search would otherwise
 -- enumerate every table over `E`, through the noncomputable `Fintype K`.
@@ -116,7 +123,7 @@ instance {nside μ : ℕ} (l : Unit → (∀ i, NoOracle i) → Fin nside → CM
     (inferInstanceAs (Decidable (∀ s, evalMle (l p.1.1.1 p.1.2 s) p.1.1.2.1 = p.1.1.2.2 s)))
     (List.decidableBAll _ _)
 
-/-! ## An honest run of `gkr 1 2`, by hand -/
+/-! ### An honest run of `gkr 1 2`, by hand -/
 
 /-- The root of the four-leaf tree. -/
 def root : Fin 1 → E := fun _ ↦ a * b * c
@@ -144,7 +151,7 @@ def t1 : LayerStmt Unit E 1 (0 + 2) :=
 #guard t1.2.1.toList = [c, a]
 #guard ((t1, noO), ()) ∈ relOut 1 2 four noRiders
 
-/-! ## An honest run of `gkr 3 4`, by hand -/
+/-! ### An honest run of `gkr 3 4`, by hand -/
 
 /-- The roots of the three sixteen-leaf trees. -/
 def roots16 : Fin 3 → E := fun s ↦ ∏ i : Fin 16, (sixteen () noO s)[i]
@@ -234,7 +241,7 @@ def next : LayerStmt Unit E 3 (2 + 2) :=
 -- The output relation holds: each tree's new value is its leaves' extension at the new point.
 #guard ((next, noO), ()) ∈ relOut 3 4 sixteen noRiders
 
-/-! ## An honest run of `gkr 3 3`, by hand -/
+/-! ### An honest run of `gkr 3 3`, by hand -/
 
 /-- Three trees of eight leaves. -/
 def eight : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 3 :=
@@ -280,7 +287,7 @@ def fin3 : LayerStmt Unit E 3 (1 + 2) :=
 #guard fin3.2.1.toList = [c, b, a]
 #guard ((fin3, noO), ()) ∈ relOut 3 3 eight noRiders
 
-/-! ## What is rejected -/
+/-! ### What is rejected -/
 
 /-- The trees with one leaf changed. -/
 def tampered : Unit → (∀ i, NoOracle i) → Fin 3 → CMlPolynomialEval E 4 :=
@@ -299,7 +306,7 @@ def q0' : SumcheckRound.Message E 4 := roundPoly 3 4 tampered 2 2 lctx 0 #v[]
 -- The descendants' products are checked against the claim: a wrong claim is rejected.
 #guard ¬ combineCheck 3 2 2 (s2.1, (s2.2.1, s2.2.2 + 1)) ch
 
-/-! ## Riders -/
+/-! ### Riders -/
 
 /-- A rider on one variable whose table is `(1, 0)`: its extension `1 - x` vanishes at `1`
 only. -/
@@ -333,7 +340,7 @@ def constRider : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolyno
 #guard ((t1, noO), ()) ∉ relOut 1 2 four constRider
 #guard ((atRoot, noO), ()) ∉ relOut 1 2 four constRider
 
-/-! ## Completeness -/
+/-! ### Completeness -/
 
 /-- **Perfect completeness of the grand-product argument on the typed framework**: its parts'
 halves compose. -/
@@ -359,13 +366,8 @@ example : Typed.Complete (gkr 1 2 four) (relIn 1 2 four zeroRider)
 
 end LeanVMTests.Protocol.GrandProduct
 
-end
-
--- tests/LeanVMTests/Protocol/GrandProductSecurity.lean
-section
-
 /-!
-# Grand-product knowledge-soundness tests
+## Grand-product knowledge-soundness tests
 
 Over `E`, on the trees of the grand-product tests.
 
@@ -392,10 +394,11 @@ equality, so the verifier refuted is the one the security halves are proved for.
 namespace LeanVMTests.Protocol.GrandProductSecurity
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Gkr LeanVM.Protocol.SumcheckRound
+
   LeanVMTests.Protocol.GrandProduct CompPoly CMlPolynomialEval
 open scoped NNReal
 
-/-! ## The riders are tracked -/
+/-! ### The riders are tracked -/
 
 instance {n : ℕ} (t : CMlPolynomialEval E n) (σ : Partial E) : Decidable (RestrictedZero t σ) :=
   inferInstanceAs (Decidable (∀ b : Fin (2 ^ n), evalMle t (σ.point b) = 0))
@@ -411,7 +414,7 @@ instance (rd : Unit → (∀ i, NoOracle i) → List (Σ τ : Fin 3, CMlPolynomi
 #guard RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[one] : Vector E 1))
 #guard ¬ RidersZeroOn 2 rider () noO (interpPartial 2 (#v[] : Vector E 0) (#v[a] : Vector E 1))
 
-/-! ## The round check is load-bearing -/
+/-! ### The round check is load-bearing -/
 
 /-- The second step's family, on the tests' three sixteen-leaf trees. -/
 def Φ : SumcheckRound.Family E (LayerX Unit E 3 2) NoOracle Unit 4 :=
@@ -435,7 +438,7 @@ theorem unchecked_round_one_le {e : ℝ≥0}
       ⟨(), fun r hr ↦ absurd hr List.not_mem_nil,
         (family_honest 3 4 sixteen noRiders 2 2).next ((x, noO), ()) 0 #v[] c (by decide)⟩
 
-/-! ## The descendants' check is load-bearing -/
+/-! ### The descendants' check is load-bearing -/
 
 /-- A verifier that reads the descendants without checking them has no security from the
 sumcheck's final relation to the relation after the message, at any error and whatever the
@@ -454,7 +457,7 @@ theorem unchecked_children_no_security
       exact one_ne_zero (add_eq_left.mp hmem.2))
     (children 3 4 sixteen 2 2 x.1.1 noO cv) rfl () ⟨fun r hr ↦ absurd hr List.not_mem_nil, rfl⟩
 
-/-! ## Partial points -/
+/-! ### Partial points -/
 
 /-- Two sumcheck challenges of a radix-four layer. -/
 def χ : Vector E 2 := #v[a, b]
@@ -473,5 +476,3 @@ def u : Vector E 2 := #v[c, one]
 #guard (List.range 3).map (combPartial u) = [some c, some one, none]
 
 end LeanVMTests.Protocol.GrandProductSecurity
-
-end

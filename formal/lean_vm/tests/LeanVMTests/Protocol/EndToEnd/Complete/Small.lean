@@ -5,11 +5,17 @@ import Common.Linear
 import LeanVM.Protocol.EndToEnd.Complete.Rpm
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
--- tests/LeanVMTests/Protocol/EndToEnd/Complete/Small.lean
-section
+/-!
+# Tests: completeness
+
+The parts, in order:
+
+* Completeness within the budget, locked
+* Completeness, exercised
+-/
 
 /-!
-# Completeness within the budget, locked
+## Completeness within the budget, locked
 
 Statement locks of `LeanVM/Protocol/EndToEnd/Complete/Small.lean`, with their axioms. The budget
 `Execution.committedSize ≤ 2^28` holds whenever the former caps do (at most `2^19` steps, `2^23` words
@@ -27,7 +33,7 @@ open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
 open LeanVMTests.Arithmetization.Completeness.Fixture
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 section Locks
 
@@ -79,7 +85,7 @@ info: 'LeanVM.Protocol.EndToEnd.Complete.complete_of_budget' depends on axioms: 
 
 end Locks
 
-/-! ## The former caps imply the budget -/
+/-! ### The former caps imply the budget -/
 
 /-- A table's height is at most `2^n` when the run has at most `2^n` steps. -/
 theorem height_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
@@ -134,7 +140,7 @@ theorem badTrace_admissible :
       Sizes.ofWitness w = some s ∧ s.Admissible jumpProg :=
   exists_admissible_witness badTrace_valid badTrace_budget
 
-/-! ## A run of `2^20` steps
+/-! ### A run of `2^20` steps
 
 `loopProg` has two slots, both `JUMP [g^2, g^2, g^3]`, the second the sentinel. On `loopImage`,
 frame `j` (frame pointer `g^(2j)`) holds the condition and destination `1` at word `2j + 2` and
@@ -272,7 +278,7 @@ theorem longTrace_complete {ρ fuel : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel 
       z.1.2 = false] ≤ LeanVM.completenessError fuel :=
   completeness_le longTrace_valid longTrace_budget hρ hfuel
 
-/-! ## The negative case -/
+/-! ### The negative case -/
 
 /-- **A `KECCAK` table of more than `2^25` rows is inadmissible**, for every program and every
 other size: its height is `2^26`, and `q_keccak` alone has `2^32` cells. -/
@@ -288,13 +294,8 @@ theorem not_admissible_of_keccak (prog : LeanIsaProgram) (s : Sizes) (h : s.τ 5
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Small
 
-end
-
--- tests/LeanVMTests/Protocol/EndToEnd/Complete/Rpm.lean
-section
-
 /-!
-# Completeness, exercised
+## Completeness, exercised
 
 * **An adaptive adversary**: `oneQuery q` queries `π` or `π⁻¹` once and chooses its rate from the
   answer. It meets the cost hypothesis at `Q = 1` and not at `Q = 0`, so its query is counted, and
@@ -313,7 +314,7 @@ open LeanVMTests.Protocol.EndToEnd.Complete.Small
 open Common (PermutationQuery two_pow_mul_inv_pow inv_two_pow_le_of_le inv_two_pow_add_self)
 open scoped ENNReal
 
-/-! ## An adversary that queries the permutation before it chooses -/
+/-! ### An adversary that queries the permutation before it chooses -/
 
 /-- The fixture's statement and execution, at rate `1` or `2` by the parity of the answer's first
 lane. -/
@@ -352,7 +353,7 @@ example (q : PermutationQuery KeccakState) :
       completenessBound 1 :=
   completeness_holds (oneQuery q) 1 (oneQuery_cost q)
 
-/-! ## The bound -/
+/-! ### The bound -/
 
 /-- The closed form. -/
 example (Q : ℕ) : completenessBound Q =
@@ -394,5 +395,3 @@ theorem one_le_bound_of_two_pow_254_le {Q : ℕ} (hQ : 2 ^ 254 ≤ Q) :
         pow_le_pow_left₀ bot_le (le_trans (by exact_mod_cast hQ) le_self_add) 2
 
 end LeanVMTests.Protocol.EndToEnd.Complete.Rpm
-
-end

@@ -10,13 +10,22 @@ public import LeanVM.Guest.ExperimentBridge
 public import LeanVM.Guest.AcceptableChild
 import LeanVM.Guest.Start
 
--- LeanVM/Prover/Complete.lean
-section
+/-!
+# The executable prover at the end statements
+
+In order:
+
+* no proof is a rejection (`noProof_evalDistEq`, `honestComp_eq_getD`);
+* the executable prover is the specification's honest prover (`prove_eq_honestComp`);
+* the honest prover's children (`childSpec_prove`).
+-/
+
+namespace LeanVM.Prover
 
 @[expose] public section
 
 /-!
-# No proof is a rejection
+## No proof is a rejection
 
 The prover may make no proof (`none`); the experiments count that a rejection. The verifier
 rejects the empty proof too, once it has its seed (`verifierWithHash_empty`), so in distribution an experiment is the one with the empty
@@ -25,7 +34,7 @@ proof in place of `none` (`noProof_evalDistEq`), and with it `Rom.honestComp?` i
 apply.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -33,7 +42,7 @@ open LeanVM.Protocol.EndToEnd.Complete LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## No proof is a rejection -/
+/-! ### No proof is a rejection -/
 
 section Empty
 
@@ -83,19 +92,10 @@ theorem noProof_evalDistEq {σ α : Type} (impl : QueryImpl KeccakCalls (StateT 
     rw [OracleComp.evalDist_bind_const]
   | some p => exact EvalDistEq.rfl
 
-end LeanVM.Prover
-
 end
-
-end
-
--- LeanVM/Prover/End.lean
-section
-
-@[expose] public section
 
 /-!
-# The executable prover is the specification
+## The executable prover is the specification
 
 `LeanVM.Prover.prove`, the statement's executable honest prover with the oracle calls, is the
 specification's honest prover at the execution's witness (`prove_eq_honestComp`, from
@@ -103,7 +103,7 @@ specification's honest prover at the execution's witness (`prove_eq_honestComp`,
 (`LeanVM.completeness_holds`, `Protocol/EndToEnd/Complete/Rpm.lean`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -140,19 +140,10 @@ abbrev oracleProver : HonestProverWithHash := LeanVM.proverWithHash
 
 end Prove
 
-end LeanVM.Prover
-
 end
-
-end
-
--- LeanVM/Prover/EndChild.lean
-section
-
-@[expose] public section
 
 /-!
-# The honest prover's children
+## The honest prover's children
 
 The statement's honest prover is the specification at a child's witness on every valid execution
 within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`). Where the
@@ -161,7 +152,7 @@ verifier accepts the honest proof, the deferring verifier accepts it with exactl
 a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/HonestChildren.lean`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -187,8 +178,8 @@ theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execu
 
 end Prove
 
+end
+
+end
+
 end LeanVM.Prover
-
-end
-
-end

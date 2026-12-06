@@ -45,11 +45,32 @@ import LeanVMTests.Spec.NodeVectors
 import LeanVM.Facts.BytecodeShape
 import Common.MessageValue
 
--- tests/LeanVMTests/Protocol/Batch.lean
-section
+/-!
+# Tests: the typed components, the instance, the end statements and the scheme parameters
+
+The parts, in order:
+
+* Batching tests
+* Clean components as polynomials
+* Keccak tests
+* The leanISA instance
+* The adaptor, soundness
+* The leanVM front page, locked: completeness
+* LeanVM's statements, locked
+* LeanVM in the random-oracle model, locked
+* Power-batching controls
+* Product tree and partial sum tests
+* Fingerprint and side-product tests
+* The typed one-round components
+* Random-oracle potential tests
+* The guest's prover's completeness on a fixed choice
+* Clean's field interface, and what a plain file can decide
+* WHIR parameter tests
+* The deferring verifier and the node's statement: inhabitants, known answers and mutations
+-/
 
 /-!
-# Batching tests
+## Batching tests
 
 * **The component.** `batch` draws `ρ` and records `Σ_j v_j ρ^j` (the claimed values combined by
   the powers of `ρ`, the power `ρ^0 = 1` on the first): the honest combination of true values is
@@ -69,7 +90,7 @@ namespace LeanVMTests.Protocol.Batch
 open LeanVM.Parameters LeanVM.Protocol
 open scoped NNReal
 
-/-! ## The component -/
+/-! ### The component -/
 
 /-- The statement: three claimed values; the output: the challenge and the combined value. -/
 abbrev Out : Type := E × E
@@ -107,7 +128,7 @@ def batchSecurity3 :
   Typed.batchSecurity fun _ _ ↦
     ⟨v₃, fun _ _ hs hρ ↦ ⟨fun h ↦ hs h.symm, hρ⟩⟩
 
-/-! ## The count -/
+/-! ### The count -/
 
 #guard (Finset.univ.filter fun ρ : ZMod 5 ↦
   powerBatch (![1, -1] : Fin 2 → ZMod 5) ρ = powerBatch ![0, 0] ρ).card = 1
@@ -125,13 +146,8 @@ def batchSecurity3 :
 
 end LeanVMTests.Protocol.Batch
 
-end
-
--- tests/LeanVMTests/Protocol/ComponentPolynomial.lean
-section
-
 /-!
-# Tests: Clean components as polynomials
+## Clean components as polynomials
 
 A classic test for kernel evaluation. An expression with a degree-two constraint is translated
 and evaluated on a satisfying and a failing row, and is Clean's polynomial of it; a variable at
@@ -155,7 +171,7 @@ namespace LeanVMTests.Protocol.ComponentPolynomial
 
 open LeanVM.Parameters LeanVM.Arithmetization LeanVM.Protocol Air.Flat CPoly
 
-/-! ## One expression -/
+/-! ### One expression -/
 
 /-- The constraint `x · y` on a row of two cells. -/
 def xy : Expression K := .mul (.var ⟨0⟩) (.var ⟨1⟩)
@@ -182,7 +198,7 @@ example : (Expression.var ⟨2⟩ : Expression K).toCMvPolynomial 2 = 0 := rfl
 example : (Expression.add xy xy).degreeBound = 2 := rfl
 #guard (Expression.add xy xy).toCMvPolynomial 2 = 0
 
-/-! ## leanISA's tables -/
+/-! ### leanISA's tables -/
 
 /-- The channels whose coordinate `1` is a read count: the memory and bytecode pulls. -/
 def counted (c : RawChannel K) : Bool := c.name = MemPull.name || c.name = BytecodePull.name
@@ -261,13 +277,8 @@ example : ¬ CountsAreVariables (memComponent 2) fun c ↦
 
 end LeanVMTests.Protocol.ComponentPolynomial
 
-end
-
--- tests/LeanVMTests/Protocol/KeccakHash.lean
-section
-
 /-!
-# Keccak tests
+## Keccak tests
 
 `keccak256` against known answers: the empty message and `"abc"` (Ethereum's Keccak-256,
 `c5d24601…` and `4e03657a…`), and the byte ramps of lengths 135, 136, 137, 272 and 300, which
@@ -298,7 +309,7 @@ def ramp (n : ℕ) : List UInt8 := (List.range n).map Nat.toUInt8
 def abcDigest : Digest256 :=
   #v[0x4fa945ea7a65034e, 0x67d6c826a87bd4c7, 0x36a0643ae3e6d1c0, 0x456c2da18ff544ec]
 
-/-! ## Keccak-256 -/
+/-! ### Keccak-256 -/
 
 #guard keccak256 [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
@@ -335,7 +346,7 @@ example : keccak256 [0x61, 0x62, 0x63] = abcDigest := by
 -- Mutation: one byte changed.
 #guard keccak256 [0x61, 0x62, 0x64] ≠ abcDigest
 
-/-! ## Keccak-f[1600] -/
+/-! ### Keccak-f[1600] -/
 
 /-- The zero state's image. -/
 def keccakFZero : KeccakState :=
@@ -362,7 +373,7 @@ example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by
     0xd4c055c0c5d12330, 0xa72fe58aa6e0a7df, 0x421af5937c9948a3, 0x5e16103071340888,
     0xd153f43a297e4a33]
 
-/-! ## The Merkle hashes -/
+/-! ### The Merkle hashes -/
 
 /- `hash_pair` of the `"abc"` digest with itself. -/
 #guard hashPair abcDigest abcDigest =
@@ -382,7 +393,7 @@ example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by
 #guard (List.range 8).foldl (fun d _ ↦ hashPair d d) (Vector.replicate 4 0) =
   #v[0x936b197f5fcc6798, 0x247420637ee2e1ba, 0x49273826f290d245, 0xaf56f739c5fe548b]
 
-/-! ## The digest encoding -/
+/-! ### The digest encoding -/
 
 /- The first half of the `"abc"` digest: its words `0` and `1` as the two low limbs. -/
 #guard (digestHalves abcDigest).1 =
@@ -395,13 +406,8 @@ example : keccakF1600 (Vector.replicate 25 0) = keccakFZero := by
 
 end LeanVMTests.Protocol.KeccakHash
 
-end
-
--- tests/LeanVMTests/Protocol/LeanIsa.lean
-section
-
 /-!
-# Tests: the leanISA instance
+## The leanISA instance
 
 * **The stack against the pinned verifier.** For two announced size vectors, the stacked size and
   every column's offset (a `KECCAK` input lane or a column riding a spare slot: `QKECCAK`'s offset
@@ -480,7 +486,7 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard (offsets prog4 s₂).take 6 =
   [some 0, some 262144, some 524288, some 4243424, some 4194304, some 4243428]
 
-/-! ## Admissible sizes -/
+/-! ### Admissible sizes -/
 
 #guard decide (s₁.Admissible prog4)
 #guard decide (s₂.Admissible prog4)
@@ -494,7 +500,7 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard leanIsaμ prog4 ⟨29, by decide, ![2 ^ 16, 8, 2 ^ 16, 16, 2 ^ 16, 2 ^ 16]⟩ = 31
 #guard (List.range 6).map (fun ρ ↦ decide (validRate ρ)) = [false, true, true, true, true, false]
 
-/-! ## The public lines, the bus, the Keccak region -/
+/-! ### The public lines, the bus, the Keccak region -/
 
 #guard ((publicLines prog4 s₁ ⟨![1, 2, 3, 4]⟩).toList.map fun l ↦
     (l.col == memCol 0, l.col == memCol 1, l.cell0, l.cell1, l.sent)) =
@@ -525,13 +531,8 @@ example (prog : LeanIsaProgram) (s : Sizes) (input : PublicInput)
 
 end LeanVMTests.Protocol.LeanIsa
 
-end
-
--- tests/LeanVMTests/Protocol/LeanIsaSound.lean
-section
-
 /-!
-# Tests: the adaptor, soundness
+## The adaptor, soundness
 
 * **The statement, by type**: admissible sizes and `M3Holds` of the leanISA instance give
   `SatisfiedBy` of the witness read off the stack, with no other hypothesis. Its `KECCAK` conjunct
@@ -582,7 +583,7 @@ example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (κ 
     CountsNonzero w ↔ (leanIsaInstance prog s).CountsNonzero q :=
   countsNonzero_iff h
 
-/-! ## The input lanes' cells -/
+/-! ### The input lanes' cells -/
 
 /-- Four `XOR` instructions. -/
 def prog4 : LeanIsaProgram := ⟨2, by decide, fun _ ↦ .xor 0 0 0⟩
@@ -598,19 +599,16 @@ def s₂ : Sizes := ⟨18, by decide, ![2 ^ 2, 2 ^ 18, 2 ^ 5, 2 ^ 0, 2 ^ 7, 2 ^ 
 
 end LeanVMTests.Protocol.LeanIsaSound
 
-end
-
--- tests/LeanVMTests/Protocol/LeanVM.lean
-section
-
 /-!
-# The leanVM front page, locked: completeness
+## The leanVM front page, locked: completeness
 
 Statement locks of `LeanVM/Protocol/LeanVM.lean`: completeness in the two-oracle random-oracle
 model (a step of the proof of `LeanVM.Completeness`, locked in `LeanVMTests.Protocol.Typed`)
 and its numbers, with the axioms each depends on. Knowledge soundness is locked in
 `LeanVMTests.Protocol.Typed`.
 -/
+
+section
 
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 
@@ -631,7 +629,7 @@ info: 'LeanVM.completenessError_le' depends on axioms: [propext, Classical.choic
 -/
 #guard_msgs in #print axioms completenessError_le
 
-/-! ## The statement of `LeanVM/Protocol/Rom/Statement.lean` -/
+/-! ### The statement of `LeanVM/Protocol/Rom/Statement.lean` -/
 
 example : CompletenessRom := completenessRom_holds
 
@@ -642,17 +640,16 @@ info: 'LeanVM.completenessRom_holds' depends on axioms: [propext, Classical.choi
 
 end
 
--- tests/LeanVMTests/Protocol/LeanVMRpm.lean
-section
-
 /-!
-# leanVM's statements, locked
+## LeanVM's statements, locked
 
 Statement locks of `LeanVM/Protocol/KnowledgeSoundness.lean` and `LeanVM/Protocol/LeanVMRpm.lean`:
 knowledge soundness and completeness in the
 random-permutation model (`Statement/LeanVm.lean`), the statements of the specification, and their
 numbers, with the axioms each depends on.
 -/
+
+section
 
 open LeanVM.Semantics LeanVM
 
@@ -684,17 +681,16 @@ info: 'LeanVM.Prover.prove_eq_honestComp' depends on axioms: [propext, Classical
 
 end
 
--- tests/LeanVMTests/Protocol/LeanVMSound.lean
-section
-
 /-!
-# leanVM in the random-oracle model, locked
+## LeanVM in the random-oracle model, locked
 
 Statement locks of `LeanVM/Protocol/LeanVMSound.lean`: the verifier for any hash and permutation,
 the deployed verifier, and the numbers of the two-oracle random-oracle model (a step of the proof
 of `LeanVM.KnowledgeSoundness`, locked in `LeanVMTests.Protocol.Typed`), with the axioms each
 depends on.
 -/
+
+section
 
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 open LeanVM.Protocol.KeccakHash
@@ -713,11 +709,8 @@ info: 'LeanVM.soundnessRpmAS_le_statement' depends on axioms: [propext, Classica
 
 end
 
--- tests/LeanVMTests/Protocol/PowerBatching.lean
-section
-
 /-!
-# Power-batching controls
+## Power-batching controls
 
 Zero challenge detects the exponent origin. Two false components may cancel at one challenge,
 while a singleton has no such challenge. Empty batching is the zero claim.
@@ -737,7 +730,7 @@ example (ρ : ZMod 5) : powerBatch (fun _ : Fin 1 ↦ (1 : ZMod 5)) ρ ≠
     powerBatch (fun _ : Fin 1 ↦ (0 : ZMod 5)) ρ :=
   singleton_batch_ne _ _ (by decide) ρ
 
-/-! ## Mixed-field pairing and off-cube evaluation
+/-! ### Mixed-field pairing and off-cube evaluation
 
 These use the existing `Weight.pair` inner-product definition. A phase-facing batched `Weight`
 constructor remains the opening phase's responsibility.
@@ -794,13 +787,8 @@ example {J μ : ℕ} (w : Fin J → Weight E μ) (ρ : E) (r : Vector E μ) :
 
 end LeanVMTests.Protocol
 
-end
-
--- tests/LeanVMTests/Protocol/ProductTree.lean
-section
-
 /-!
-# Product tree and partial sum tests
+## Product tree and partial sum tests
 
 Over the integers, where every value is legible.
 
@@ -819,7 +807,7 @@ namespace LeanVMTests.Protocol.ProductTree
 
 open LeanVM.Protocol CompPoly CMlPolynomialEval
 
-/-! ## The tree -/
+/-! ### The tree -/
 
 /-- Four leaves. -/
 def leaves : CMlPolynomialEval ℤ 2 := #v[2, 3, 5, 7]
@@ -833,7 +821,7 @@ def leaves : CMlPolynomialEval ℤ 2 := #v[2, 3, 5, 7]
 -- The root is the product of every leaf.
 #guard (layerTable leaves 0)[0] = 2 * 3 * 5 * 7
 
-/-! ## The descendants -/
+/-! ### The descendants -/
 
 /-- Eight leaves. -/
 def eight : CMlPolynomialEval ℤ 3 := #v[2, 3, 5, 7, 11, 13, 17, 19]
@@ -860,7 +848,7 @@ def r : Vector ℤ 1 := #v[4]
   ∑ x : Fin (2 ^ 1), (lagrangeBasis r)[x] * ∏ c : Fin 4,
     evalMle eight ((boolVec x : Vector ℤ 1) ++ (boolVec c : Vector ℤ 2))
 
-/-! ## Partial sums -/
+/-! ### Partial sums -/
 
 /-- A function of two coordinates. -/
 def g (v : Vector ℤ 2) : ℤ := v[0] * 10 + v[1] + 100
@@ -882,13 +870,8 @@ def rr : Vector ℤ 2 := #v[3, 5]
 
 end LeanVMTests.Protocol.ProductTree
 
-end
-
--- tests/LeanVMTests/Protocol/SideProduct.lean
-section
-
 /-!
-# Fingerprint and side-product tests
+## Fingerprint and side-product tests
 
 Over `E`, on concrete tuples:
 
@@ -964,7 +947,7 @@ example : Nat.card {ab : (Fin 16 → E) × E //
       sideProduct ab.1 ab.2 {t} = sideProduct ab.1 ab.2 {t, t}} ≤ 2 * Nat.card E ^ 16 :=
   card_sideProduct_collision_le (by simp) (by simp) (by simp)
 
-/-! ## The bound is attained -/
+/-! ### The bound is attained -/
 
 /-- The tuple with `1` at slot 0 and `0` elsewhere. -/
 def e₀ : Vector K 16 := Vector.ofFn fun i ↦ if i.val = 0 then 1 else 0
@@ -1018,13 +1001,8 @@ example : Nat.card {ab : (Fin 16 → E) × E //
 
 end LeanVMTests.Protocol.SideProduct
 
-end
-
--- tests/LeanVMTests/Protocol/Typed.lean
-section
-
 /-!
-# The typed one-round components
+## The typed one-round components
 
 * **A checked message** over `ℕ`: the statement is a target, the witness the value the prover
   sends, the check that the message is the target, the verdict its successor. Completeness, and
@@ -1053,7 +1031,7 @@ abbrev NoO : Fin 0 → Type := fun _ ↦ Unit
 /-- The empty family of oracles. -/
 def noO : ∀ i, NoO i := fun i ↦ i.elim0
 
-/-! ## A checked message -/
+/-! ### A checked message -/
 
 /-- The prover sends its witness; the verifier checks it is the target and outputs its
 successor. -/
@@ -1096,7 +1074,7 @@ theorem say1_unchecked_no_security {err : Errors (sayTree ℕ) (sayRoles ℕ)}
       (∅ : Set ((ℕ × ∀ i, NoO i) × ℕ)) sayOut err) : False :=
   sendChecked_no_security S 3 noO (fun _ h ↦ h) 5 rfl 5 rfl
 
-/-! ## A checked challenge -/
+/-! ### A checked challenge -/
 
 /-- The verifier scales the claim by the challenge. -/
 def draw1 : Def NoO E Unit E Unit (drawSlot E) :=
@@ -1147,7 +1125,7 @@ theorem drawZero_one_le {e : ℝ≥0}
   sampleChallenge_one_le S 1 noO (fun _ h ↦ one_ne_zero (h : (1 : E) = 0)) rfl
     fun _ ↦ ⟨(), rfl⟩
 
-/-! ## In sequence -/
+/-! ### In sequence -/
 
 /-- The prover sends the claim; the verifier checks it is the statement and records it. -/
 def sayZero : Def NoO E Unit E Unit (saySlot E) :=
@@ -1191,13 +1169,8 @@ def twoBack (w : Unit) : Unit := ((twoStepsSecurity.extractor 0 noO) 0).2.1 w
 
 end LeanVMTests.Protocol.Typed
 
-end
-
--- tests/LeanVMTests/Protocol/Rom/Potential.lean
-section
-
 /-!
-# Random-oracle potential tests
+## Random-oracle potential tests
 
 Statement locks for the potential bounds over lazy samplers, VCVio's `randomOracle`, and the
 logged oracle `loggedRO` for two oracles; the inhabitants of `IsLazySampler` for both
@@ -1209,7 +1182,7 @@ namespace LeanVMTests.Protocol.Rom
 open OracleComp OracleSpec MeasureTheory LeanVM.Protocol LeanVM.Protocol.Rom
 open scoped ENNReal
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example {ι : Type} {spec : OracleSpec.{0, 0} ι} [∀ t, SampleableType (spec.Range t)]
     [∀ t, Fintype (spec.Range t)] {σ : Type}
@@ -1258,7 +1231,7 @@ example {D₁ R₁ D₂ R₂ : Type} [DecidableEq D₁] [DecidableEq D₂] [Samp
       (simulateQ (Spec₂ D₁ R₁ D₂ R₂).randomOracle oa).run ∅ :=
   map_run_simulateQ_loggedRO_nil oa
 
-/-! ## Inhabitants -/
+/-! ### Inhabitants -/
 
 example : IsLazySampler (fun (c : (Bool →ₒ Bool).QueryCache) t ↦ c t)
     (fun c t u ↦ c.cacheQuery t u) (Bool →ₒ Bool).randomOracle :=
@@ -1268,7 +1241,7 @@ example : IsLazySampler (spec := Spec₂ Bool Bool Bool Bool) logLookup logRecor
     (loggedRO (D₁ := Bool) (R₁ := Bool) (D₂ := Bool) (R₂ := Bool)) :=
   loggedRO_isLazySampler
 
-/-! ## First-match lookup -/
+/-! ### First-match lookup -/
 
 #guard pairLookup [(1, 2), (1, 3)] (1 : ℕ) = some (2 : ℕ)
 #guard pairLookup [(0, 5), (1, 3)] (1 : ℕ) = some (3 : ℕ)
@@ -1284,13 +1257,8 @@ def mixed : List (LogEntry ℕ ℕ ℕ ℕ) := [.inr (1, 9), .inl (1, 2), .inr (
 
 end LeanVMTests.Protocol.Rom
 
-end
-
--- tests/LeanVMTests/Guest/ProverComplete.lean
-section
-
 /-!
-# The guest's prover's completeness on a fixed choice
+## The guest's prover's completeness on a fixed choice
 
 `GuestProverComplete` at the adversary that outputs a choice without a query, at `Q = 0`: on a
 choice in scope, the guest's prover makes no proof, or the verifier rejects it, with probability at
@@ -1326,13 +1294,8 @@ theorem fixed (h : GuestProverComplete) {c : GuestChoice} (hc : c.Valid) :
 
 end LeanVMTests.Guest.ProverComplete
 
-end
-
--- tests/LeanVMTests/Parameters/CleanField.lean
-section
-
 /-!
-# Tests: Clean's field interface, and what a plain file can decide
+## Clean's field interface, and what a plain file can decide
 
 A classic test for kernel evaluation. Guards on `instFiniteFieldK`; the check that instance
 search for `Field K` still finds CompPoly's structure now that Clean's `FiniteField.toField` is
@@ -1343,7 +1306,7 @@ namespace LeanVMTests.Parameters
 
 open LeanVM.Parameters
 
-/-! ## Clean's interface -/
+/-! ### Clean's interface -/
 
 #guard FiniteField.val (K.ofBits 0x2a : K) = 42
 #guard (FiniteField.fromNat 42 : K) = K.ofBits 0x2a
@@ -1357,7 +1320,7 @@ example : (inferInstance : Field K) = BF64.instField := rfl
 /-- `fromNat` inverts `val`, through the interface's own lemma. -/
 example (x : K) : FiniteField.fromNat (FiniteField.val x) = x := FiniteField.fromNat_val x
 
-/-! ## Kernel reduction in a plain file -/
+/-! ### Kernel reduction in a plain file -/
 
 /-- `y^2 = x·y + 1` computes in the kernel to the word with limbs `(1, g)`; in a `module` the
 same `decide` is stuck on CompPoly's `Ext.ofFn`. -/
@@ -1369,13 +1332,8 @@ example : IsInK (ofK (K.ofBits 5)) ∧ ¬ IsInK y := by
 
 end LeanVMTests.Parameters
 
-end
-
--- tests/LeanVMTests/Parameters/Whir.lean
-section
-
 /-!
-# WHIR parameter tests
+## WHIR parameter tests
 
 The ladder against the deployed verifier's (`WHIR_QUERIES` and `derive_config`,
 `crates/verifier/src/whir.rs`): the smallest stack at rate 1/2, `(28, 4)`, and the largest at
@@ -1404,19 +1362,19 @@ example : ladder 30 4 =
     some [⟨6, 4, 55⟩, ⟨4, 7, 32⟩, ⟨4, 10, 23⟩, ⟨4, 13, 18⟩, ⟨4, 16, 16⟩, ⟨4, 19, 14⟩] := by
   decide
 
-/-! ## Outside the window -/
+/-! ### Outside the window -/
 
 example : ladder 15 1 = none := by decide
 example : ladder 31 1 = none := by decide
 example : ladder 16 0 = none := by decide
 example : ladder 16 5 = none := by decide
 
-/-! ## The table -/
+/-! ### The table -/
 
 /-- Four rates, fifteen stack sizes. -/
 example : queryTable.length = 4 ∧ ∀ row ∈ queryTable, row.length = 15 := by decide
 
-/-! ## A nearby false statement -/
+/-! ### A nearby false statement -/
 
 /-- With the initial domain reduction applied as the subsequent one (one bit), level 1 would sit
 at exponent `1 + 6 - 1 = 6`; with no reduction at all, at `7`. The pinned ladder has `4`. -/
@@ -1425,13 +1383,8 @@ example : ladder 16 1 ≠ some [⟨6, 1, 230⟩, ⟨4, 6, 60⟩, ⟨4, 9, 42⟩]
 
 end LeanVMTests.Parameters.Whir
 
-end
-
--- tests/LeanVMTests/Spec/Node.lean
-section
-
 /-!
-# The deferring verifier and the node's statement: inhabitants, known answers and mutations
+## The deferring verifier and the node's statement: inhabitants, known answers and mutations
 
 * `claimedBytecodeValue` answers with the claimed value at the claimed point and rejects
   elsewhere, and the deferring verifier's seed is the deployed verifier's.
@@ -1467,7 +1420,7 @@ def utf8 (s : String) : List UInt8 := s.toUTF8.toList
 /-- An IV. -/
 def iv0 : Digest256 := keccak256 (utf8 "seed")
 
-/-! ## The deferring verifier -/
+/-! ### The deferring verifier -/
 
 /-- A claim on the fixed polynomial. -/
 def c : BytecodeClaim := ⟨[1, 0], 1⟩
@@ -1490,7 +1443,7 @@ def bytecode : List K := (List.range 32).map K.ofBits
 #guard verifyDeferred bytecode (fiatShamirIv bytecode) default c [] = false
 #guard verify bytecode default [] = false
 
-/-! ## The deferred claim's shape -/
+/-! ### The deferred claim's shape -/
 
 /-- A deferred claim of the bytecode's shape, at zero. -/
 def zeroClaim : BytecodeClaim := ⟨List.replicate 5 0, 0⟩
@@ -1515,7 +1468,7 @@ example : ¬ shortClaim.HasBytecodeShape bytecode := by
 example (iv : Digest256) (s : NodeStatement) :
     statementDigest iv s = keccak256 (statementPreimage iv s) := rfl
 
-/-! ## The statement's encodings: known answers -/
+/-! ### The statement's encodings: known answers -/
 
 /-- The leanXMSS claims, each key of its root and parameter, each message of its value. -/
 def xmss : List LeanXmssClaim :=
@@ -1543,7 +1496,7 @@ def sphincs : List LeanSphincsClaim :=
 #guard claimListDigest LeanXmss.PublicKey.bytes [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
-/-! ## The batching's seed -/
+/-! ### The batching's seed -/
 
 /- `FiatShamirState::from_label(RECURSION_AGG_LABEL)`'s state, whose lanes `16..25` the guest
 bakes as `AGG_SEED_*`. -/
@@ -1559,7 +1512,7 @@ bakes as `AGG_SEED_*`. -/
 work. -/
 #guard (batch 0 [] ⟨0, [], 0⟩).isSome
 
-/-! ## The Rust vectors -/
+/-! ### The Rust vectors -/
 
 #guard claimListDigest LeanXmss.PublicKey.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
 #guard claimListDigest Sphincs.PublicKey.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
@@ -1595,7 +1548,7 @@ def vectorStatement : NodeStatement :=
 #guard statementDigest NodeVectors.iv { vectorStatement with
   claims := { vectorStatement.claims with daDigest := zeroDigest } } ≠ NodeVectors.statementDigest
 
-/-! ## The DA claim -/
+/-! ### The DA claim -/
 
 /-- A root. -/
 def root : Digest256 := keccak256 []
@@ -1603,5 +1556,3 @@ def root : Digest256 := keccak256 []
 #guard LeanVM.Da.membershipChallengeOf root != 0
 
 end LeanVMTests.Spec.Node
-
-end

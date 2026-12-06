@@ -18,7 +18,7 @@ code is `0` when every run passes.
 
 open Lean LeanVMTests
 
-/-- Every module's runs, by module. -/
+/-- Every list of runs, by its namespace under `LeanVMTests`. -/
 def modules : List (String × Runs) := [
   ("Guest.DiscreteLog", Guest.DiscreteLog.runs),
   ("Guest.OpcodeCounts", Guest.OpcodeCounts.runs),

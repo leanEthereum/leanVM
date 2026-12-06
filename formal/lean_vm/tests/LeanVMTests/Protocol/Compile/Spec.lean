@@ -5,11 +5,18 @@ import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Compile.SpecRules.Leaves
 import LeanVM.Protocol.Compile.SpecRules.Cert
 
--- tests/LeanVMTests/Protocol/Compile/Prover.lean
-section
+/-!
+# Tests: the compiled verifier
+
+The parts, in order:
+
+* Honest prover tests
+* Random-oracle theorem tests
+* Specification calculus tests
+-/
 
 /-!
-# Honest prover tests
+## Honest prover tests
 
 A tiny verifier program: read one scalar, commit a two-row matrix of two-word rows, check a
 three-bit proof of work, sample a challenge, open the matrix at the position the low bit of the
@@ -29,6 +36,7 @@ siblings at one level, is accepted, and rejected with a read sibling or the repe
 namespace LeanVMTests.Protocol.Compile.Prover
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+
   LeanVM.Protocol.KeccakHash
 
 /-- The word `n`. -/
@@ -53,7 +61,7 @@ def strat : Strategy where
 /-- The seed of the sponge. -/
 def seed : KeccakState := keccakF1600 (seedInput (keccak256 [0x6c, 0x65, 0x61, 0x6e]) default)
 
-/-! ## Interactive completeness -/
+/-! ### Interactive completeness -/
 
 theorem complete (bits : ℕ) (chal : List Ev → E) : runI (prog bits) strat chal = some true := by
   simp [runI, Strategy.runFrom, prog, strat, answer, commits]
@@ -70,7 +78,7 @@ theorem shaped (bits : ℕ) (chal : List Ev → E) : shapedI (prog bits) strat c
   rw [List.mem_singleton.mp hq]
   exact Nat.mod_lt _ (by norm_num)
 
-/-! ## Each proof of work is followed at once by a challenge -/
+/-! ### Each proof of work is followed at once by a challenge -/
 
 section GrindThenSample
 
@@ -132,7 +140,7 @@ end GrindThenSample
 theorem grindThenSample (bits : ℕ) : GrindThenSample (prog bits) :=
   gts_read fun _ ↦ gts_commit (gts_grind fun _ ↦ gts_query fun _ ↦ gts_ret _)
 
-/-! ## The honest proof is accepted -/
+/-! ### The honest proof is accepted -/
 
 /-- The honest proof with a three-bit proof of work and a search of at most 1000 nonces. -/
 def proof? : Option Proof := prove keccak256 keccakF1600 (prog 3) strat seed 1000
@@ -154,7 +162,7 @@ theorem proof_accepted {π : Proof} (h : proof? = some π) :
   runProof_prove keccak256 keccakF1600 (prog 3) strat seed 1000 (grindThenSample 3) (complete 3)
     (shaped 3) h
 
-/-! ## The nonce is the smallest that passes -/
+/-! ### The nonce is the smallest that passes -/
 
 /-- The first `n` scalars of a proof. -/
 def scalars : ℕ → Proof → List E
@@ -176,7 +184,7 @@ def smallestNonce (π : Proof) : Bool :=
 
 #guard proof?.map smallestNonce == some true
 
-/-! ## Mutations rejected
+/-! ### Mutations rejected
 
 The proof's bytes: the scalar at `0`, the root at `16`, the nonce at `48`, then the opening, read
 from the back: the sibling at `64` and the opened row at `96`. -/
@@ -216,7 +224,7 @@ def badStrat : Strategy where
 /- An extra byte at the end. -/
 #guard !accepts 3 (proof?.map (· ++ [0]))
 
-/-! ## A pruned opening at several positions
+/-! ### A pruned opening at several positions
 
 A tree of height three opened at `[3, 0, 3, 1, 6]`. Read from the back: the leaves `0`, `1`, `3`, `6` at `144`,
 `128`, `112`, `96`; at level `0`, where nodes `0` and `1` pair up, the siblings of `3` and `6` at `64` and `32`; at
@@ -252,7 +260,7 @@ def bytes8 : Bytes := tree8.openingBytes 2 ps8
 /- A tampered leaf of the repeated position `3`. -/
 #guard !opens8 (flip 112 bytes8)
 
-/-! ## A commitment whose proofs carry one word of a leaf -/
+/-! ### A commitment whose proofs carry one word of a leaf -/
 
 /-- `prog` with one word of each leaf in the proof, and the row the verifier expects. -/
 def progRow (expect : ℕ → List K) : VerifierProgram Bool :=
@@ -277,7 +285,7 @@ def acceptsRow (word : Word) : Bool :=
 #guard (prove keccak256 keccakF1600 (progRow wordZ) ⟨strat.msg, fun _ ↦ wordZ, strat.outsideK⟩
   seed 1000).map (·.length) = some (4 * 16 + 8 + 32)
 
-/-! ## When the prover fails -/
+/-! ### When the prover fails -/
 
 /- No nonce below the fuel: the three-bit search with no fuel fails. -/
 #guard (prove keccak256 keccakF1600 (prog 3) strat seed 0).isNone
@@ -291,13 +299,8 @@ example (o : Bool) (sp : Sponge) : findNonce keccakF1600 3 o sp 0 = none :=
 
 end LeanVMTests.Protocol.Compile.Prover
 
-end
-
--- tests/LeanVMTests/Protocol/Compile/RomSound.lean
-section
-
 /-!
-# Random-oracle theorem tests
+## Random-oracle theorem tests
 
 Statement locks for the random-oracle theorem of the compiled verifier and its parts: the
 uniformity of the squeezed challenge, the proof-of-work fraction, the counts of failing answers,
@@ -321,11 +324,12 @@ rows.
 namespace LeanVMTests.Protocol.Compile.RomSound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+
   LeanVM.Protocol.Rom LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example (f : E → ℝ≥0∞) :
     (∑ u : KeccakState, f (challengeOf u)) / Fintype.card KeccakState = (∑ c : E, f c) / Fintype.card E :=
@@ -383,7 +387,7 @@ example {X : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
       (QA + QV : ℕ) * (εmax + ((5 + σ.offs.length) * (QA + QV) : ℕ) / 2 ^ 256) :=
   romSound P C σ hroot hfit εmax hε A QA hA QV hV
 
-/-! ## A tiny program and its certificate -/
+/-! ### A tiny program and its certificate -/
 
 /-- Read a scalar `x`, sample a challenge `c`, accept iff `c = x`. -/
 def toyProg : VerifierProgram Bool := .read fun x ↦ .sample fun c ↦ .ret (decide (c = x))
@@ -462,7 +466,7 @@ theorem not_cert_of_always_doomed : ¬ ∃ C : Cert toyProg, ∀ h, C.D h := by
     simp [toyProg, VerifierProgram.after]
   exact C.final hr2 ha (hC _)
 
-/-! ## The compiled toy verifier -/
+/-! ### The compiled toy verifier -/
 
 /-- The seeding: one hash of fixed bytes, then the permutation of the digest. -/
 def toySeed : Seed := ⟨[fun _ ↦ [0x6c, 0x65, 0x61, 0x6e]], fun ds ↦ seedInput (ds.getD 0 default) default⟩
@@ -537,7 +541,7 @@ example : Pr{let z ← romExperiment toyAdv (verifierFam toySeeds toyProg)}[z.1.
     (0 + 3 : ℕ) * ((2 ^ 128 : ℝ≥0∞)⁻¹ + failBound toySeeds (0 + 3)) :=
   toy_accept_le _ 0 trivial
 
-/-! ## Negative checks -/
+/-! ### Negative checks -/
 
 /-- A 70-bit proof of work passes on a zero lane: the predicate tests one 64-bit lane, so for
 `b > 64` its success fraction is `2^-64`, and the discount is `2^-min(b, 64)`. -/
@@ -553,13 +557,8 @@ example (r : Digest256) (ht w p : ℕ) : extract (lookH []) r ht w p = List.repl
 
 end LeanVMTests.Protocol.Compile.RomSound
 
-end
-
--- tests/LeanVMTests/Protocol/Compile/Spec.lean
-section
-
 /-!
-# Specification calculus tests
+## Specification calculus tests
 
 A small verifier program: read a scalar `x`, sample `c`, check a three-bit proof of work, sample
 `d`, and accept iff `c = x` or `d = x`. Its specification is assembled from the leaves and
@@ -598,7 +597,7 @@ theorem le_ε0 {s : Finset E} (hs : ∀ a ∈ s, ∀ b ∈ s, a = b) :
         gcongr; exact_mod_cast Finset.card_le_one.2 hs
     _ = ε0 := mul_one _
 
-/-! ## Statement locks -/
+/-! ### Statement locks -/
 
 example {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {Q : β → List Ev → Prop} {εmax Lp Lf T : ENNReal}
@@ -630,7 +629,7 @@ example {P : VerifierProgram Bool} {εmax L : ENNReal}
     (2 : ENNReal)⁻¹ ^ grindBits h * S.toCert.ε h ≤ εmax ∧ S.toCert.D = S.D [] :=
   ⟨S.toCert_bound hstart h, S.toCert_D⟩
 
-/-! ## A program and its certificate -/
+/-! ### A program and its certificate -/
 
 open Classical in
 /-- After `d`: accept iff `c = x ∨ d = x`. -/
@@ -709,7 +708,7 @@ theorem cert_D_nil : cert.D [] := by
 theorem cert_D_read (x : E) : cert.D [Ev.read x] :=
   cert.read (h := []) x .nil (by simp [prog, readScalar, after]; rfl) cert_D_nil
 
-/-! ## The follower's allowance is charged at returns in doom -/
+/-! ### The follower's allowance is charged at returns in doom -/
 
 /-- A proof of work followed by a lead of `1` has no specification with `εmax = 0`. -/
 theorem no_grind_spec :
@@ -729,7 +728,7 @@ theorem no_grind_spec :
     nonpos_iff_eq_zero] at hb
   simp [hb] at hV
 
-/-! ## The counterexample to the earlier `bind` rule -/
+/-! ### The counterexample to the earlier `bind` rule -/
 
 /-- Read a scalar, return a challenge. -/
 def p : VerifierProgram E := do let _ ← readScalar; sampleChallenge
@@ -758,5 +757,3 @@ def specPF : Spec (p.bind f) (fun _ ↦ True) (fun _ _ ↦ False) ε0 0 1 :=
 end
 
 end LeanVMTests.Protocol.Compile.Spec
-
-end
