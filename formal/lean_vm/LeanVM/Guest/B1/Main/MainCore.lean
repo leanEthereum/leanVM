@@ -73,6 +73,13 @@ def MainIn.cnt (m : MainIn) : List ℕ := [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.
 /-- The coverage table's slots. -/
 def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd)
 
+/-- `main_loop4`'s arguments, its counter `x` first: the children's count, the claim lists'
+pointers and sizes, the DA claim, the statement digest's halves and the claim pools. -/
+def MainIn.l5Args (m : MainIn) (x : E) : List E :=
+  [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.a117 * gen ^ (m.nlx + m.nxd),
+    gen ^ (m.nls + m.nsd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394, m.et,
+    m.a400]
+
 /-- The own DA digest's cells: the checked claim's digest, or zeros. -/
 noncomputable def MainIn.ownDa (m : MainIn) : List E :=
   if m.nd = 1 then digestCells (keccak256 (cellsBytes (m.daR ++ [0]))) else [0, 0]

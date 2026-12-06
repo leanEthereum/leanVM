@@ -144,6 +144,11 @@ theorem loadHolds_unique {rd : Reader} {p : E} {k : ℕ} {w w' : E} (h : LoadHol
     (h' : LoadHolds rd p k w') : w = w' :=
   Option.some.inj (h.2.symm.trans h'.2)
 
+/-- Two runs of words at one address, of one length, are equal. -/
+theorem readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (h1 : ReadsAt rd p xs)
+    (h2 : ReadsAt rd p ys) (hl : xs.length = ys.length) : xs = ys :=
+  List.ext_getElem hl fun k hk hk' ↦ loadHolds_unique (h1 k hk) (h2 k hk')
+
 /-- Blocks without a return, one per index below `n`, hold exactly when each does. -/
 theorem holdsList_range_flatten {C : CallRel} {rd : Reader} {σ : Val} (n : ℕ)
     (blk : ℕ → List Stmt) (h : ∀ i, Stmt.noRetList (blk i) = true) (next : Prop)

@@ -290,8 +290,8 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
       rw [← rst_body'] at h
       exact h⟩
   obtain ⟨s', ch', hs', hc', hsl', hmc', hr⟩ := ring_switch_target_holds rd _ _ hrel
-  have e1' : s' = s := rt_readsAt_unique (by rw [hs', hs]; rfl) hsl' hsl
-  have e2' : ch' = chs := rt_readsAt_unique (by rw [hc', hc]; rfl) hmc' hmc
+  have e1' : s' = s := readsAt_unique hsl' hsl (by rw [hs', hs]; rfl)
+  have e2' : ch' = chs := readsAt_unique hmc' hmc (by rw [hc', hc]; rfl)
   subst e1' e2'
   simpa using hr
 

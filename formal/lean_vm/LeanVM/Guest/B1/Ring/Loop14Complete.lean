@@ -111,11 +111,6 @@ theorem rt_addr_mul (b c k : ℕ) : (ofK (Parameters.addressOfIndex b) * gen ^ c
       Parameters.addressOfIndex, pow_add]
   rw [e, Main.addr_ofK]
 
-/-- Two lists read at one pointer, of one length, are one. -/
-theorem rt_readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (hl : xs.length = ys.length)
-    (h1 : ReadsAt rd p xs) (h2 : ReadsAt rd p ys) : xs = ys :=
-  List.ext_getElem hl fun k hk hk' => loadHolds_unique (h1 k hk) (h2 k hk')
-
 /-! ## The body's parts -/
 
 /-- The challenges' loads. -/

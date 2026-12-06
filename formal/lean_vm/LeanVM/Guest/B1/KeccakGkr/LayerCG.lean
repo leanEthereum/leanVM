@@ -304,13 +304,7 @@ theorem layOff_ok {first : ℕ} (hf : first < 2) : LayOff (layOff first) := by
 /-- **A layer's body, completely.** -/
 theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
     {rd : Reader} {w : ℕ → E} {p0 p1 cur claim out iota tb st : E} {cw : List E}
-    (hcl : D.cap.length = 5)
-    (hw : first = 1 → (p0, p1) = Keccak.scalarCells D.w0 dsObserve)
-    (hy1 : 1 ≤ D.y) (hy30 : D.y ≤ 30) (hpl : D.product.length = 47)
-    (hpm : D.packMsgs.length = D.y) (hlm : D.localMsgs.length = 11)
-    (hproj : projectedOf D.c D.product + iota * sumE D.c.mu = D.c.value)
-    (hgrind : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce)
-    (hfin : LayerFinal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t)
+    (hD : D.Ok first iota p0 p1)
     (hcr : ClaimRec rd (first = 1) claim D.c D.y) (hcw : ReadsAt rd claim cw)
     (hcwl : 22 ≤ cw.length) (hxs : ReadsAt rd cur D.xs)
     (hpt : ReadsAt rd (w (layOff first + 782)) (D.chs first))
@@ -344,6 +338,7 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       σ (.n (layOff first + 781)) = cw.getD 2 0) ∧
     Stmt.HoldsList (coreProgram.Rel rd) rd σ (layerT first) False
       (fun r ↦ r = D.rets first cur) := by
+  have ⟨hcl, hw, hy1, hy30, hpl, hpm, hlm, hproj, hgrind, hfin⟩ := hD
   intro σ'
   obtain ⟨f0, f1, f2, f3, f4, hcapE⟩ := five_of_length hcl
   have hl : (D.cap ++ [p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim,

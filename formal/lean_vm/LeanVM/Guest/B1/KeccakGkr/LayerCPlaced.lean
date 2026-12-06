@@ -168,13 +168,7 @@ asks of the body, on a memory holding the caller's words and the
 buffers. -/
 theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D : LayerData)
     (CL : ClaimLay) (bcur bout tbE : ℕ) {p0 p1 iota st : E}
-    (hcl : D.cap.length = 5)
-    (hw : first = 1 → (p0, p1) = Keccak.scalarCells D.w0 dsObserve)
-    (hy1 : 1 ≤ D.y) (hy30 : D.y ≤ 30) (hpl : D.product.length = 47)
-    (hpm : D.packMsgs.length = D.y) (hlm : D.localMsgs.length = 11)
-    (hproj : projectedOf D.c D.product + iota * sumE D.c.mu = D.c.value)
-    (hgrind : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce)
-    (hfin : LayerFinal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t)
+    (hD : D.Ok first iota p0 p1)
     (hCL : CL.Ok first D.c D.y) (b : ℕ) (outs : List (List E × Main.Layout))
     (hout : OutsOk (layerKids D first CL bcur bout tbE b) outs) (rd : Reader) (hlow : LowDef κ rd)
     (hB : MemL rd (layerBufs D first (ptr bcur) b))
@@ -196,6 +190,7 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
         (RegionL (layerLin D first CL bcur bout tbE b) i ∨
           RegionL (layerBufs D first (ptr bcur) b) i)) ∧
       ∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ := by
+  have ⟨hcl, hw, hy1, hy30, hpl, hpm, hlm, hproj, hgrind, hfin⟩ := hD
   obtain ⟨hflat, -, halloc, -, -, hloads⟩ := layerPre_kernel hf
   have hlocL : (D.locPt first).length = 11 := by
     rw [LayerData.locPt, LayerData.loc, layerLocal, localRunF_length, hlm]
@@ -221,7 +216,7 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
     rw [w719, w27, w748, wfl]; exact mL (by simp [layerLin])
   have hbody' := layer_body_complete hf D (rd := rd) (w := layerW D first b) (p0 := p0)
     (p1 := p1) (cur := ptr bcur) (claim := ptr CL.bclaim) (out := ptr bout) (iota := iota)
-    (tb := ptr tbE) (st := st) (cw := CL.cw) hcl hw hy1 hy30 hpl hpm hlm hproj hgrind hfin hcr hcw
+    (tb := ptr tbE) (st := st) (cw := CL.cw) hD hcr hcw
     (by omega) hxs
     (by rw [w719]; exact mB (by simp [layerBufs_eq]))
     (by rw [w720]; exact mB (by simp [layerBufs_eq]))
