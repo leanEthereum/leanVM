@@ -5,13 +5,13 @@ public import LeanVM.Protocol.Whir.NovelBasis
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 public import LeanVM.Protocol.Whir.ColumnWeight
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Whir.Sound.Sumcheck
-public import Mathlib.Tactic
+import Mathlib.Tactic
 import LeanVM.ToMathlib.List
 
 -- LeanVM/Protocol/Whir/Sound/Code.lean

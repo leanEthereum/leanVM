@@ -16,7 +16,7 @@ public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
 public import Clean.Air.FlatEnsemble
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
+import Mathlib.Tactic
 import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!

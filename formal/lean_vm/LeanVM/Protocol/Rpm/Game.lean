@@ -16,8 +16,8 @@ public import CompPoly.Multilinear.Basic
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Univariate.Lagrange
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import Mathlib.Tactic
-public import VCVio.OracleComp.Constructions.SampleableType
+import Mathlib.Tactic
+import VCVio.OracleComp.Constructions.SampleableType
 public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 import LeanVM.Protocol.Rpm.Paths
 import LeanVM.Facts.Verifier

@@ -20,7 +20,7 @@ public import LeanVM.Protocol.Compile.Rom.History
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
+import Mathlib.Tactic
 
 /-!
 # Extracted runs, the witness's memory image and the committed word

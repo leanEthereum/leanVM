@@ -16,7 +16,7 @@ public import ArkLib.Data.Polynomial.ResultantDegree
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
 public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
-public import Mathlib.Tactic
+import Mathlib.Tactic
 
 /-!
 # leanVM, end to end

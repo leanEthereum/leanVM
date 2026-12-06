@@ -9,7 +9,7 @@ public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
 public import Clean.Air.FlatEnsemble
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
+import Mathlib.Tactic
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.Verifier.Phases

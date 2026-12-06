@@ -12,7 +12,7 @@ import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
-public import Mathlib.Tactic
+import Mathlib.Tactic
 public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis

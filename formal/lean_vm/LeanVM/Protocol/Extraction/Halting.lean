@@ -17,7 +17,7 @@ import LeanVM.Protocol.EndToEnd.Execution
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
+import Mathlib.Tactic
 
 /-!
 # The step cap

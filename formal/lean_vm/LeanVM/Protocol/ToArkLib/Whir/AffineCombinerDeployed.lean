@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerParams
+import Mathlib.Tactic.FieldSimp
 
 /-!
 # Checking a fold round

@@ -15,7 +15,7 @@ public import CompPoly.Fields.Binary.BF64
 public import CompPoly.Multilinear.Basic
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Univariate.Lagrange
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.QueryTracking.WriterCost

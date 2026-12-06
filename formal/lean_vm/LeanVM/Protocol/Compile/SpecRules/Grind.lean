@@ -13,7 +13,7 @@ public import Statement.Verifier.Lib
 import LeanVM.Protocol.Field
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Grinds

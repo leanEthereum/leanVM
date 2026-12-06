@@ -14,7 +14,7 @@ public import LeanVM.Protocol.ToCompPoly.AmbientStacking
 public import Statement.Verifier.Lib
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 public import ArkLib.OracleReduction.OracleInterface
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Stacking a list of blocks

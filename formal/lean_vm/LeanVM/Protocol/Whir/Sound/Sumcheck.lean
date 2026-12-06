@@ -15,7 +15,7 @@ public import LeanVM.Parameters.Field
 public import Statement.Verifier.Lib
 public import ArkLib.OracleReduction.OracleInterface
 public import CompPoly.Multilinear.Basic
-public import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.SampleableType
 
 /-!
 # Weighted claims and the sumcheck step

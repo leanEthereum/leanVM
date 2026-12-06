@@ -2,7 +2,7 @@ module
 
 public import Mathlib.Algebra.MvPolynomial.Equiv
 public import Mathlib.Algebra.MvPolynomial.PDeriv
-public import Mathlib.Tactic
+import Mathlib.Tactic
 public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
 public import ArkLib.Data.Polynomial.FrobeniusContraction
 public import ArkLib.Data.Polynomial.FractionFieldResultant
