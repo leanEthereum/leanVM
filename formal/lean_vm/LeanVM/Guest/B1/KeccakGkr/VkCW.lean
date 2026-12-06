@@ -6,7 +6,6 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCV
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.VkKidsB
 public import LeanVM.Guest.Count.Words

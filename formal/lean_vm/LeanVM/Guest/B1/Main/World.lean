@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Main.Kids
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s coverage table, filled

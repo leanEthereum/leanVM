@@ -9,15 +9,12 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Residuals
-public import LeanVM.Guest.B1.Whir.OodW
 public import LeanVM.Guest.B1.Whir.Bases
 public import LeanVM.Guest.B1.Whir.Level
 public import LeanVM.Guest.B1.Opening.NovelEval
-public import LeanVM.Protocol.Whir.SubspaceAt
-public import LeanVM.Guest.B1.Whir.FinishSplit
+import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Guest.B1.Whir.Point
-public import LeanVM.Guest.B1.Eq.MeaningP
-public import LeanVM.Guest.B1.Whir.HsScale
+import Mathlib.Data.List.GetD
 
 /-!
 ## The Spec's glued weights at the terminal point against the guest's residual sums, scales and  out-of-domain weights.

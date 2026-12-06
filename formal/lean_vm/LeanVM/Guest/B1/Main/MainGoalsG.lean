@@ -10,17 +10,16 @@
 module
 
 public import LeanVM.Guest.B1.Main.RawAt
-public import LeanVM.Guest.B1.Main.KidCoverAt
-public import LeanVM.Guest.B1.Da.Witness
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.B1.Main.MainGoals
-public import LeanVM.Guest.B1.Main.Basic
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Protocol.Verifier.Load
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.B1.Sig.Bytes
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
 import LeanXmss.Codec
 import Sphincs.Codec
+import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Da.Witness
 
 /-!
 # Reading `main`'s honest words

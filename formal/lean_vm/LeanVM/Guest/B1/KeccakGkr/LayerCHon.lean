@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerW
+public import LeanVM.Guest.B1.KeccakGkr.PackLoop
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import Mathlib.Data.List.GetD
 
 /-!
 # A layer's honest run
@@ -112,6 +114,20 @@ def outW (pt lp lc fl : E) : List E :=
 
 /-- The returns. -/
 def rets (cur : E) : List E := (D.beta first).2.cap ++ [cur * gen ^ (48 + 2 * D.y + 36)]
+
+/-- **What a layer's completeness asks of its data**: the sizes, at `first = 1` the first word's
+cells `p0, p1`, the claim's projection check at `iota`, the grind and the final check. -/
+structure Ok (iota p0 p1 : E) : Prop where
+  cap_len : D.cap.length = 5
+  w0_cells : first = 1 → (p0, p1) = Keccak.scalarCells D.w0 dsObserve
+  y_pos : 1 ≤ D.y
+  y_le : D.y ≤ 30
+  product_len : D.product.length = 47
+  pack_len : D.packMsgs.length = D.y
+  local_len : D.localMsgs.length = 11
+  proj : projectedOf D.c D.product + iota * sumE D.c.mu = D.c.value
+  grind : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce
+  final : LayerFinal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t
 
 end LayerData
 

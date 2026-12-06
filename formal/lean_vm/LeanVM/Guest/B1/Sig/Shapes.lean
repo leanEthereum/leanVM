@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.Decide
 public import LeanVM.Guest.B2C.KernelList
 import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.Renumber
 
 /-!
 # Statement shapes and the Keccak message

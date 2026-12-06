@@ -9,10 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Main.SoundVX
 public import LeanVM.Guest.B1.Sig.XmssSegSound
-public import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 
 /-!
 # `main`, its witness decoded from the frame map

@@ -7,18 +7,23 @@
 module
 
 public import LeanVM.Guest.B1.Gkr.Root
-public import LeanVM.Guest.B1.Gkr.Gls
-public import LeanVM.Guest.B1.Gkr.Loop8
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Gkr.Gls
+import LeanVM.Guest.B1.Gkr.Loop8
+import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.B1.Gkr.InterfaceP
+public import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # The walk by layers
@@ -115,21 +120,14 @@ noncomputable def vbgPre : List Stmt := vbgBody.dropLast
 def vbgRets : List V := (List.range 7).map fun k ↦ .n ((val% «verify_bus_gkr» "s39#0") + k)
 
 noncomputable def vbgCheck : Bool :=
-  match coreProgram.find? fn_idx% «verify_bus_gkr» with
-  | some fn => decide (fn.params = vbgParams) && stmtsEqb fn.body (vbgPre ⧺ [.ret vbgRets])
-  | none => false
+  fnIs coreProgram (fn_idx% «verify_bus_gkr») vbgParams
+    (vbgPre ⧺ [.ret vbgRets])
 
 theorem vbgCheck_eq : vbgCheck = true := by decide +kernel
 
 theorem vbgFound : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_bus_gkr» = some fn ∧
     fn.params = vbgParams ∧ fn.body = vbgPre ⧺ [.ret vbgRets] := by
-  have h := vbgCheck_eq
-  unfold vbgCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound vbgCheck_eq
 
 theorem vbgPre_noRet : Stmt.noRetList vbgPre = true := by decide +kernel
 

@@ -520,13 +520,8 @@ theorem prEvent_logged2_seedFreshOn_le (σs : Seeds X) {α : Type} (A : OracleCo
     (fun p ↦ seedTarget (bc p.1) (pd p.1) (π p.1)) (fun _ _ e _ _ _ h ↦ seedTarget_append h e)
     (fun _ _ _ _ _ h ↦ seedTarget_answered h) (fun p i ↦ grindBits (bc p.1) (π p.1) i) 122
     (fun _ hS ↦ grindBits_sum hS)
-  refine (prEvent_mono _ _ (fun w ↦ (¬ w.1.2 <+: w.2.2 ∨
-      HitPastG (fun (_ : Log) (_ _ : KeccakState) ↦ False) w.1.2.length w.2.2) ∨
-    ((sizesP (bc w.1.1) (π w.1.1)).isSome = true ∧ ∀ i < (grindList (bc w.1.1) (π w.1.1)).length,
-      ChainHit (seedTarget (bc w.1.1) (pd w.1.1) (π w.1.1))
-        (fun _ i u ↦ powOk (grindBits (bc w.1.1) (π w.1.1) i) (Keccak.lane u 2) = true)
-        w.1.2.length w.2.2 i)) ?_).trans
-    ((prEvent_or_le _ _ _).trans ((add_le_add h0 h1).trans (le_of_eq (zero_add _))))
+  have h2 := (prEvent_or_le _ _ _).trans ((add_le_add h0 h1).trans_eq (zero_add _))
+  refine (prEvent_mono _ _ _ ?_).trans h2
   rintro w (h | ⟨hf, hv, hs₀⟩)
   · exact Or.inl (Or.inl h)
   · by_cases hpre : w.1.2 <+: w.2.2

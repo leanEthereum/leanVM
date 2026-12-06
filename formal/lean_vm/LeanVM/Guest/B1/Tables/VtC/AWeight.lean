@@ -8,16 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SharedWeight
 public import LeanVM.Guest.Budget.Weighs
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.VtC.Calls
 public import LeanVM.Guest.B1.Tables.FlatLiftT
 public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Tables.VtC.ARelIn
-public import LeanVM.Guest.B1.Tables.VtC.Lift
+import LeanVM.Guest.B1.Tables.VtC.ARelIn
+import LeanVM.Guest.B1.Tables.VtC.Lift
+public import LeanVM.Guest.B1.Tables.VtC.AMain
+public import LeanVM.Guest.Budget.Static
+public import LeanVM.Guest.B1.Tables.VtC.Kids
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `verify_tables` within its weights

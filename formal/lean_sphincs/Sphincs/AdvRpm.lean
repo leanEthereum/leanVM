@@ -45,25 +45,6 @@ def AdvBound (c : ℕ) : Prop :=
     (∀ pk, (adversary.main pk).IsQueryBoundP FORS.Security.AdvCount.AdvHash q) →
       FORS.Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + c) / ((2 ^ 127 : ℕ) : ℝ≥0∞)
 
-/-- A bound on a `0/1` weight is a bound on the number of queries it counts. -/
-theorem isQueryBoundP_of_costAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type}
-    (p : ι → Prop) [DecidablePred p] (w : ι → ℕ) (hw : ∀ t, w t = if p t then 1 else 0) :
-    ∀ {oa : OracleComp spec α} {n : ℕ}, QueryCostAtMost oa w n → IsQueryBoundP oa p n := by
-  intro oa
-  induction oa using OracleComp.inductionOn with
-  | pure x => intro n _; trivial
-  | query_bind t k ih =>
-    intro n h
-    rw [isWeightBound_query_bind_iff] at h
-    rw [isQueryBoundP_query_bind_iff]
-    have hk := fun u ↦ ih u (h.2 u)
-    rw [hw t] at h hk
-    by_cases hp : p t
-    · simp only [hp, ite_true] at h hk ⊢
-      exact ⟨Or.inr (by omega), hk⟩
-    · simp only [hp, ite_false, Nat.sub_zero, not_false_eq_true, true_or, true_and] at h hk ⊢
-      exact hk
-
 /-- **The model's bound in the form of `Common.SufCma.RomBoundAdv`**, at any number of signing
 requests (FORS's game loses past its signature limit). -/
 theorem modelScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :

@@ -7,13 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCG
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.Memory.UniformF
-public import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.LayerCF
+public import LeanVM.Guest.B1.KeccakGkr.LayerCB
+public import LeanVM.Guest.B1.KeccakGkr.LayerCA
+public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
+public import LeanVM.Guest.Exact.Atoms
+import LeanVM.Guest.B1.KeccakGkr.LayerCG1
+import LeanVM.Guest.B1.KeccakGkr.LayerHolds
+import LeanVM.Guest.B1.KeccakGkr.LayerBody265
+import LeanVM.Guest.B1.KeccakGkr.LayerBody264
 
 /-!
 # A layer's placement facts

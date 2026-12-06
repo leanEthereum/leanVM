@@ -6,7 +6,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.Interface
 
 /-!
 # The WHIR queries' meanings

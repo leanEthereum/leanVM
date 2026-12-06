@@ -6,12 +6,19 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkIn
-public import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
+import LeanVM.Guest.B1.KeccakGkr.VkIn
+import LeanVM.Guest.B1.KeccakGkr.LayerWeight0
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.B1.KeccakGkr.VkT
 public import LeanVM.Guest.B1.KeccakGkr.FoldMath
+public import LeanVM.Guest.B1.KeccakGkr.KFormMath
+public import LeanVM.Guest.B1.KeccakGkr.VkSpec
+import LeanVM.Guest.B1.KeccakGkr.CopyLoop
+import LeanVM.Guest.B1.KeccakGkr.FormT
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 `fold_shifts`' statements (`foldT`) compute `foldF`.

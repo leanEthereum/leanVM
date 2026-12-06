@@ -7,8 +7,19 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Tables.InterfaceP
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.B1.VerifySub.Body
+import Clean.Circuit.Expression
 
 /-!
 # `verify_tables`' precondition

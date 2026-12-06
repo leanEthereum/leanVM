@@ -6,11 +6,23 @@ meta import FastFields.QuadExt
 meta import FastFields.FieldWords
 public import LeanVM.Parameters.Isa
 
--- tests/LeanVMTests/Semantics/Instruction.lean
-section
+/-!
+# Tests: the semantics
+
+The parts, in order:
+
+* Instructions, programs, and fetch
+* Addressing, the image, and the public input
+-/
+
+namespace LeanVMTests.Semantics
+
+open LeanVM.Parameters LeanVM.Semantics
+
+public section
 
 /-!
-# Tests: instructions, programs, and fetch
+## Instructions, programs, and fetch
 
 A four-instruction program, one per address `g ^ 0, …, g ^ 3`, fetched by address through the
 fetch lemmas, since `LeanIsaProgram.fetch` is noncomputable. The last slot `g ^ 3` fetches its typed
@@ -20,13 +32,7 @@ is inhabited at its maximum (`2 ^ 32` instructions), and
 decoder tests need.
 -/
 
-namespace LeanVMTests.Semantics
-
-open LeanVM.Parameters LeanVM.Semantics
-
-public section
-
-/-! ## A program -/
+/-! ### A program -/
 
 def i0 : LeanIsaInstruction := .setConstant (addressOfIndex 2) (E.ofLimbs (K.ofBits 7) 0)
 def i1 : LeanIsaInstruction := .xor (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
@@ -45,7 +51,7 @@ example : prog.fetch (addressOfIndex 4) = none := by
   rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none]
 example : prog.fetch 0 = none := prog.fetch_zero
 
-/-! ## Opcodes -/
+/-! ### Opcodes -/
 
 #guard i0.opcode = .setConstant
 #guard i1.opcode = .xor
@@ -54,7 +60,7 @@ example : prog.fetch 0 = none := prog.fetch_zero
 #guard (LeanIsaInstruction.mulNative 1 g (addressOfIndex 2)).opcode = .mulNative
 #guard (LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all).opcode = .keccak
 
-/-! ## Equality -/
+/-! ### Equality -/
 
 #guard LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
     (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all =
@@ -76,7 +82,7 @@ example : prog.fetch 0 = none := prog.fetch_zero
     (addressOfIndex 2) .fp
 #guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3)) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4))
 
-/-! ## The bytecode cap -/
+/-! ### The bytecode cap -/
 
 /-- The largest program the cap admits, `2 ^ 30` copies of `i0`. -/
 def largest : LeanIsaProgram := ⟨maxLogBytecode, le_rfl, fun _ ↦ i0⟩
@@ -88,16 +94,8 @@ example : largest.fetch (addressOfIndex (2 ^ 30 - 1)) = some i0 :=
 /-- `2 ^ 31` instructions is not a program. -/
 example : ¬ 31 ≤ maxLogBytecode := by decide
 
-end
-end LeanVMTests.Semantics
-
-end
-
--- tests/LeanVMTests/Semantics/Memory.lean
-section
-
 /-!
-# Tests: addressing, the image, and the public input
+## Addressing, the image, and the public input
 
 `addressIndex?` is noncomputable, so nothing here runs it: each addressing fact is `gLog?_spec`,
 `gLog?_eq_none_iff`, `gLog?_gpow_eq_none`, or a read lemma applied to a concrete address, with
@@ -108,13 +106,7 @@ packs two lanes per word, one per limb; its checks are compiled
 `#guard`s, since the words are field arithmetic only.
 -/
 
-namespace LeanVMTests.Semantics
-
-open LeanVM.Parameters LeanVM.Semantics
-
-public section
-
-/-! ## Addressing -/
+/-! ### Addressing -/
 
 /-- `gLog?_spec` applies at the memory cap. -/
 example (a : K) (i : Fin (2 ^ maxLogMem)) : addressIndex? maxLogMem a = some i ↔ a =
@@ -144,7 +136,7 @@ example : addressIndex? 4 (addressOfIndex 16) = none := gLog?_gpow_eq_none (by d
 example : addressIndex? 2 (g + 1) = none :=
   gLog?_eq_none_iff.mpr fun i ↦ by fin_cases i <;> decide +kernel
 
-/-! ## The image -/
+/-! ### The image -/
 
 /-- Sixteen words, word `i` holding limbs `(i, 2i, 0)`. -/
 def image : MemoryImage 4 := fun i ↦ E.ofLimbs (K.ofBits i) (K.ofBits (2 * i))
@@ -172,7 +164,7 @@ example (L : MemoryImage maxLogMem) (i : Fin (2 ^ maxLogMem)) : L.read (addressO
 /-- Reading `0` fails for every size, the cap included. -/
 example (L : MemoryImage 40) : L.read 0 = none := MemoryImage.read_zero L
 
-/-! ## The public input -/
+/-! ### The public input -/
 
 /-- Lanes `1, 2, 3, 4`. -/
 def input : PublicInput := ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩
@@ -189,6 +181,5 @@ example : input.word1 = E.ofLimbs (K.ofBits 3) (K.ofBits 4) := rfl
 example : (⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicInput) ≠ ⟨![1, K.ofBits 2, K.ofBits 3, K.ofBits 5]⟩ := by decide
 
 end
-end LeanVMTests.Semantics
 
-end
+end LeanVMTests.Semantics

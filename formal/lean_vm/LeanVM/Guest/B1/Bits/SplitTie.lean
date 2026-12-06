@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The split tables' tie

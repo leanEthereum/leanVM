@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Extractor.CompiledUpTo
 public import LeanVM.Protocol.Extraction.AS.Fast.HashIndex
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledLift
 
 /-!
 # The fast extractor compiled: the bytecode's hash on its own table

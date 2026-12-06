@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.WalkTie
+import LeanVM.Guest.B1.Opening.WalkTie
 public import LeanVM.Guest.B1.Opening.Witness
-public import LeanVM.Guest.B1.Opening.LeafPops
+import LeanVM.Guest.B1.Opening.LeafPops
+public import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.Value.Tower
 
 /-!
 # One opened position, assembled

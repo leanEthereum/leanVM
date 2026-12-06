@@ -3,11 +3,23 @@ module
 public import LeanVM.Protocol.Spine.Instance
 import LeanVM.ToMathlib.Finset
 
--- LeanVM/Protocol/Spine/KeccakZero.lean
-section
+/-!
+# Claims, seams and the Keccak predicate
+
+The statements between the protocol's phases. In order:
+
+* the Keccak predicate along a point: the table sumcheck carries it as a zero test, and after it
+  the predicate holds at the point drawn (`KeccakRegion.HoldsOn`, `card_zeroOnHi_cons_le`);
+* claims and seams: the statement types between phases and their relations, so a phase is built
+  and proved knowing only its two seams.
+-/
+
+namespace LeanVM.Protocol
+
+@[expose] public section
 
 /-!
-# The Keccak predicate along a point
+## The Keccak predicate along a point
 
 `M3Holds` asks of the Keccak region (`KeccakRegion.Holds`) that at every step `x` the state in
 slots `25 … 49` is the first twelve rounds of the state in slots `0 … 24`. The protocol does not
@@ -31,11 +43,9 @@ Written from the specification (the Keccak reduction's first claim, `verify_kecc
 `crates/verifier/src/keccak.rs` at leanVM `40f877dc`); nothing here transcribes Rust.
 -/
 
-namespace LeanVM.Protocol
+section
 
 open LeanVM.Parameters LeanVM.Semantics
-
-@[expose] public section
 
 namespace KeccakZero
 
@@ -164,7 +174,7 @@ end KeccakZero
 
 open KeccakZero
 
-/-! ## The Keccak region along a point -/
+/-! ### The Keccak region along a point -/
 
 namespace KeccakRegion
 
@@ -211,7 +221,7 @@ theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : Li
 
 end KeccakRegion
 
-/-! ## The instance's Keccak predicate along the table sumcheck -/
+/-! ### The instance's Keccak predicate along the table sumcheck -/
 
 namespace M3Instance
 
@@ -274,15 +284,9 @@ theorem card_auxStage_push_le (q : Column I.μ) {ch : List E} (hch : ch.length <
 end M3Instance
 
 end
-end LeanVM.Protocol
-
-end
-
--- LeanVM/Protocol/Spine/Seams.lean
-section
 
 /-!
-# Claims and seams
+## Claims and seams
 
 The oracle protocol's front is four phases, `commit ⟫ bus ⟫ table ⟫ pub`, then the Keccak
 reduction, ring switching and the opening, each a
@@ -314,7 +318,7 @@ built: the row polynomials are over `K` and the weights carry `E`.
 * `table`: column claims and the table sumcheck's point; it holds when every claim and the public
   lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
   turns the predicate on the cube into its multilinear test at the point it draws,
-  `Spine/Seams.lean`).
+  above).
 * `pub`: column claims and the point; it holds when every claim holds, and the Keccak predicate
   along the point.
 * `done`: nothing, and holds.
@@ -326,13 +330,11 @@ Seams carry no challenge; the escape "violated on the cube, zero at `ζ`" is cha
 phase, where `ζ` is drawn (§5.5).
 -/
 
-namespace LeanVM.Protocol
+section
 
 open LeanVM.Parameters CompPoly CPoly CMlPolynomialEval
 
-@[expose] public section
-
-/-! ## Claims -/
+/-! ### Claims -/
 
 /-- A claim on one column of the stack: its extension at a point equals a value. -/
 structure ColumnClaim (I : M3Instance) where
@@ -359,7 +361,7 @@ structure WeightedClaim (I : M3Instance) where
 def WeightedClaim.Holds {I : M3Instance} (q : Column I.μ) (c : WeightedClaim I) : Prop :=
   c.weight.pair (algebraMap K E) q.values = c.value
 
-/-! ## Row polynomials and forms -/
+/-! ### Row polynomials and forms -/
 
 namespace M3Instance
 
@@ -390,7 +392,7 @@ def lowPoint (p : Vector E I.τmax) (j : I.SumcheckTables) : Vector E (I.τ j.1)
 
 end M3Instance
 
-/-! ## Seam statements -/
+/-! ### Seam statements -/
 
 /-- What the bus phase hands on, in the shape of the Rust verifier's `BusResult`: the point `ζ`
 the bus phase ended at, the forms it built per side (push, pull, count) and sumcheck table, their
@@ -421,7 +423,7 @@ structure PubOut (I : M3Instance) where
   /-- The table sumcheck's final point. -/
   point : Vector E I.τmax
 
-/-! ## Seam relations
+/-! ### Seam relations
 
 Each is a set of `((statement, oracle), witness)` with the one oracle the stack and the witness
 trivial: after the commit phase the oracle is the witness. -/
@@ -470,6 +472,7 @@ def done := of I fun (_ : Unit) _ ↦ True
 end Seam
 
 end
-end LeanVM.Protocol
 
 end
+
+end LeanVM.Protocol

@@ -4,6 +4,7 @@ public import LeanVM.Protocol.Extraction.AS.Fast.FinishL
 public import LeanVM.Protocol.Extraction.AS.Fast.UpTo
 public import LeanVM.Protocol.Extraction.AS.Fast.HashIndex
 public import LeanVM.Protocol.Extraction.AS.TopL
+public import LeanVM.Protocol.Extraction.AS.Fast.ReplayF0
 
 /-!
 # The extractor with lifted rounds, fast form

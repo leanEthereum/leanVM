@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesLeaf
 public import LeanVM.Guest.B1.Opening.Nodes
 public import LeanVM.Guest.B1.Opening.QueriesFlat
+public import LeanVM.Guest.B1.Common.HashPair
+import LeanVM.Guest.B1.Merkle.Climb
+import Mathlib.Data.List.GetD
 
 /-!
 # A path's nodes (`walk_path`, `walk_window`)

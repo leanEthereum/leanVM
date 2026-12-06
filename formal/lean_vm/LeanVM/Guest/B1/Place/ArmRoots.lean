@@ -6,11 +6,10 @@
 
 module
 
-public import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.Memory.CalleeIdx
 public import LeanVM.Guest.B1.Common.NoWitMute
-public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.CoreIds
+import LeanVM.Guest.CoreIds
 
 /-!
 # The arms' callees, each subtree checked once

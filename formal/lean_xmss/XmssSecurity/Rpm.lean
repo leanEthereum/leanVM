@@ -17,13 +17,23 @@ public import Common.StaticSwap
 public import Common.Transport
 public import LeanXmss.Codec
 
--- XmssSecurity/Proof/CappedExactFirstLaneTransportReduction.lean
-section
+/-!
+# Rpm
+
+In parts:
+
+* The exact first lane, transported into the first-lane oracle
+* The exact first lane's pieces: the coupling and the eager bound
+* The first lane at the adversary's own budget
+* The model at the adversary's own count
+* The adversary's own count, from the statement to the model
+* leanXMSS in the random-permutation model
+-/
 
 @[expose] public section
 
 /-!
-# The exact first lane, transported into the first-lane oracle
+## The exact first lane, transported into the first-lane oracle
 
 `globalFirstLaneExactTracedProgram` is the causal simulation's detailed game, with the attacker's
 action trace, run in the first-lane oracle. It erases to the causal simulation's traced execution
@@ -1196,7 +1206,7 @@ theorem simulateQ_eagerTrace_state_cache_le {ι : Type _} {α : Type _}
     (fun initial _trace final => stateCache initial ≤ stateCache final)
   · intro state
     exact le_rfl
-  · intro initial middle final headTrace tailTrace hhead htail
+  · intro initial middle final _ _ hhead htail
     exact hhead.trans htail
   · exact hstep
   · exact hresult
@@ -2075,11 +2085,11 @@ theorem globalFirstLaneVerifier_validSignLeafIndices_eq_nil_of_hashRun {α : Typ
     (fun _initial trace _final =>
       CappedEncodingMonitor.validObservedSignLeafIndices
         trace.encodingActions = [])
-  · intro state
+  · intro _
     simp [CappedEncodingMonitor.validObservedSignLeafIndices,
       FirstLaneOracleSimulation.ActionTrace.encodingActions,
       CappedEncodingMonitor.validActions, EncodingMonitor.observedSignLeafIndices]
-  · intro initial middle final headTrace tailTrace hhead htail
+  · intro _ _ _ headTrace tailTrace hhead htail
     simp [FirstLaneOracleSimulation.ActionTrace.encodingActions_append,
       CappedEncodingMonitor.validObservedSignLeafIndices_append, hhead, htail]
   · intro input state stepResult hstep
@@ -2507,15 +2517,10 @@ noncomputable def globalFirstLaneExactPublicEagerExperiment
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedExactFirstLaneBound.lean
-section
-
 @[expose] public section
 
 /-!
-# The exact first lane's pieces: the coupling and the eager bound
+## The exact first lane's pieces: the coupling and the eager bound
 
 The source program (`sourceGlobalExactTracedProgram`) couples step by step with the first-lane
 program run eagerly from a coupled table (`globalFirstLaneExactCoupledProgram`): each adversary
@@ -3044,7 +3049,7 @@ theorem relTriple_sourceExact_firstLane_verifier_action
   apply relTriple_post_mono (relTriple_trans_exists hsource hhigh)
   intro leftResult firstLaneResult hglued
   obtain ⟨highResult, hsourceResult, hhighResult⟩ := hglued
-  obtain ⟨hprojection, hhighSupport, hfirstLaneSupport⟩ := hhighResult
+  obtain ⟨hprojection, _, hfirstLaneSupport⟩ := hhighResult
   have hfragmentCount : FirstLaneOracleSimulation.hazardCount
       firstLaneResult.2 ≤ verifierHashQueryCost input := by
     apply FirstLaneOracleSimulation.simulate_eagerTrace_support_hazardCount_le
@@ -4020,15 +4025,10 @@ theorem public_eager_enforcedHit_probability_le
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/OwnFirstLane.lean
-section
-
 @[expose] public section
 
 /-!
-# The first lane at the adversary's own budget
+## The first lane at the adversary's own budget
 
 `CappedExactFirstLaneBound`'s coupling charges only the adversary's direct hash queries
 (`directHashActionCost`). Its budget here is the adversary's own hash queries plus the final
@@ -4162,7 +4162,7 @@ theorem relTriple_sourceExact_firstLane_detailedExecution_boundedHit
     countLimit hitLimit
     (by
       intro forgery spent remaining state firstState history hremaining
-        hstates hcount hacct htotal
+        hstates hcount _ htotal
       have hverifyBound :
           HashQueryBound (Concrete.scheme.verify left.publicKey forgery.leafIndex forgery.message
             forgery.signature) state.1.1.1 remaining :=
@@ -4326,15 +4326,10 @@ theorem exactFirstLane_probability_le (q : Nat) (adversary : Adversary)
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/OwnModel.lean
-section
-
 @[expose] public section
 
 /-!
-# The model at the adversary's own count
+## The model at the adversary's own count
 
 Both lanes charge the adversary's own hash calls once each, the verification's and lane 1's probes:
 the model's forgery probability is at most two units per own call plus a constant, over `2^128`. No
@@ -4368,15 +4363,10 @@ theorem concreteScheme_security (q : Nat) (adversary : Adversary) (hown : OwnHas
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/OwnBridge.lean
-section
-
 @[expose] public section
 
 /-!
-# The adversary's own count, from the statement to the model
+## The adversary's own count, from the statement to the model
 
 The translated, memoized adversary makes no more hash calls of its own than the statement's: the
 translation forwards each hash query once, and memoization forwards every base query once.
@@ -4405,7 +4395,7 @@ theorem memoize_own {ι : Type} {base : OracleSpec ι} {Request Answer : Type} [
     ∀ (n : ℕ) (cache : QueryCache (Request →ₒ Answer)), IsQueryBoundP computation (OnWorld p) n →
       IsQueryBoundP (memoize computation cache) (OnWorld p) n := by
   induction computation using OracleComp.inductionOn with
-  | pure value => intro n cache _; exact isQueryBoundP_pure _ _ _
+  | pure value => intro n _ _; exact isQueryBoundP_pure _ _ _
   | query_bind input next ih =>
       intro n cache h
       rw [isQueryBoundP_query_bind_iff] at h
@@ -4556,15 +4546,10 @@ theorem leanXmss_security (q : Nat) (adversary : LeanXmss.Security.Adversary)
 end XmssSecurity.Bridge
 end
 
-end
-
--- XmssSecurity/Rpm.lean
-section
-
 @[expose] public section
 
 /-!
-# leanXMSS in the random-permutation model
+## leanXMSS in the random-permutation model
 
 The ROM theorem at the adversary's own count (`Bridge.leanXmss_security`: at most `q` hash
 calls of the adversary itself and `lifetime` signing requests, success at most
@@ -4649,25 +4634,6 @@ theorem experiment_eq_romExperiment
   rw [h]
   rfl
 
-/-- A bound on a `0/1` weight is a bound on the number of queries it counts. -/
-theorem isQueryBoundP_of_costAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {α : Type}
-    (p : ι → Prop) [DecidablePred p] (w : ι → ℕ) (hw : ∀ t, w t = if p t then 1 else 0) :
-    ∀ {oa : OracleComp spec α} {n : ℕ}, Common.QueryCostAtMost oa w n → IsQueryBoundP oa p n := by
-  intro oa
-  induction oa using OracleComp.inductionOn with
-  | pure x => intro n _; trivial
-  | query_bind t k ih =>
-    intro n h
-    rw [isWeightBound_query_bind_iff] at h
-    rw [isQueryBoundP_query_bind_iff]
-    have hk := fun u ↦ ih u (h.2 u)
-    rw [hw t] at h hk
-    by_cases hp : p t
-    · simp only [hp, ite_true] at h hk ⊢
-      exact ⟨Or.inr (by omega), hk⟩
-    · simp only [hp, ite_false, Nat.sub_zero, not_false_eq_true, true_or, true_and] at h hk ⊢
-      exact hk
-
 /-- **The ROM theorem at the adversary's own count, in the form of
 `Common.SufCma.RomBoundAdv`.** -/
 theorem romBoundAdv : RomBoundAdv LeanXmss.RandomPermutationModel.schemeWithHash 127
@@ -4713,6 +4679,4 @@ theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStrongly
   exact h
 
 end XmssSecurity
-end
-
 end

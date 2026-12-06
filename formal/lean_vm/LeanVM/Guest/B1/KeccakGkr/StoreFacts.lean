@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 
 /-!
 # Stores

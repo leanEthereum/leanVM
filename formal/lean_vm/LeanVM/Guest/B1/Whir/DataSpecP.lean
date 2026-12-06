@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.Template
 public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.CoreFind
 
 /-!
 # A function's core IR, as a template

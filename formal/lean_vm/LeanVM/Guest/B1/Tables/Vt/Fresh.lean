@@ -9,10 +9,11 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.Base
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.Common.Sponge
 
 /-!
 # The bus's first stream words

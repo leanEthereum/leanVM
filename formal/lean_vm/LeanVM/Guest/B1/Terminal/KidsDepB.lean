@@ -20,7 +20,7 @@ flat function with them at most `fs f + sizes.sum + Bs.sum`.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
@@ -52,13 +52,6 @@ theorem kidsDepB_replicate {κ : ℕ} {b : ℕ} : ∀ {ks : List KidD},
     KidsDepB fs cert κ ks (List.replicate ks.length b)
   | [], _ => trivial
   | k :: _, h => ⟨h k List.mem_cons_self, kidsDepB_replicate fun k' hk' => h k' (List.mem_cons_of_mem _ hk')⟩
-
-theorem KidsDepB.length {κ : ℕ} : ∀ {ks : List KidD} {Bs : List ℕ}, KidsDepB fs cert κ ks Bs →
-    ks.length = Bs.length
-  | [], [], _ => rfl
-  | _ :: _, _ :: _, ⟨_, hs⟩ => by simp [hs.length]
-  | [], _ :: _, h => by simp [KidsDepB] at h
-  | _ :: _, [], h => by simp [KidsDepB] at h
 
 end
 end LeanVM.Guest.B1

@@ -8,12 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildList
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
 public import LeanVM.Guest.B1.Digest.ChainFilter
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_last__L
 
 /-!
 # `child_claim_list_any`, evaluated

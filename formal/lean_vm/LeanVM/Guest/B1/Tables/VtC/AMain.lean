@@ -3,25 +3,143 @@
 
   **`verify_tables` is complete at the `Rel` level**: on the honest memory and oracle, every
   statement holds, its loads read inside the layout, its allocations are the allocator's and it
-  returns the honest words.
+  returns the honest words; before it, what the honest valuation's equations give between its
+  ranges: the pull side's selectors, `ξ`'s powers, the GKR leaf values read, the sponge after the
+  evaluations.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 public import LeanVM.Guest.B1.Tables.VtC.AOracle
-public import LeanVM.Guest.B1.Tables.VtC.AGlue
 public import LeanVM.Guest.B1.Tables.VtC.SLoads
-public import LeanVM.Guest.B1.Tables.VtC.ZTail
-public import LeanVM.Guest.B1.Tables.VtC.ZInBuf
-public import LeanVM.Guest.B1.Tables.VtC.FComplete
+import LeanVM.Guest.B1.Tables.VtC.ZTail
+import LeanVM.Guest.B1.Tables.VtC.ZInBuf
+import LeanVM.Guest.B1.Tables.VtC.FComplete
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
 import LeanVM.ToMathlib.List
-public import LeanVM.Guest.B1.Tables.VtC.BMain
+import LeanVM.Guest.B1.Tables.VtC.BMain
 public import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.Tables.VtC.BBc
-public import LeanVM.Guest.B1.Tables.VtC.InBuf
+import LeanVM.Guest.B1.Tables.VtC.ZSetup
+import LeanVM.Guest.B1.Tables.VtC.FData
+import LeanVM.Guest.B1.Tables.VtC.APull
+public import LeanVM.Guest.B1.Tables.Vt.AsmForms
+import LeanVM.Guest.B1.Tables.Vt.BcShare
+import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Tables.Vt.SelsAll
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Gkr.Root
+
+/-!
+# Between the ranges
+
+`vt_pull_good` (generated, `APull`): the pull side's selectors are the push side's. `vt_xi_good`: `ξ`'s powers.
+`vt_leaves_good`: the three GKR leaf values are `gkr_leaves`' words. `vt_evalFs_good`: the
+sponge after the `153` evaluations is the last permutation's capacity with the last evaluation
+waiting, its rate cells `σ4688`, `σ4689`.
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd
+
+@[expose] public section
+
+section
+variable {rd : Reader} {w : ℕ → E} {args : List E}
+
+/-- **`ξ`'s powers**, honestly. -/
+theorem vt_xi_good (hl : args.length = 21) :
+    vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[0]")) = 1 ∧ vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[1]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ∧
+      vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[2]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ 2 ∧
+      vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[3]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ 3 ∧
+      vtσ rd w args (.n (val% «verify_tables» "zc_xi_pows[4]")) = vtσ rd w args (.n (val% «verify_tables» "nxt[0]@3")) ^ 4 := by
+  have g := vt_goodL (rd := rd) (w := w) hl 2327 [.atom (.const (.n (val% «verify_tables» "zc_xi_pows[0]")) (word 1 0)),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "zc_xi_pows[0]")) (.n (val% «verify_tables» "nxt[0]@3"))), .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "zc_xi_pows[1]")) (.n (val% «verify_tables» "nxt[0]@3"))),
+    .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "zc_xi_pows[2]")) (.n (val% «verify_tables» "nxt[0]@3"))), .atom (.mul (.n (val% «verify_tables» "zc_xi_pows[4]")) (.n (val% «verify_tables» "zc_xi_pows[3]")) (.n (val% «verify_tables» "nxt[0]@3")))]
+    (by rw [vtPre_drop]; decide +kernel)
+  generalize vtσ rd w args = σ at g ⊢
+  simp only [GoodL, GoodS, fixNe, Good, Nat.reduceLT, and_self, ↓reduceIte, and_true] at g
+  obtain ⟨g0, g1, g2, g3, g4⟩ := g
+  rw [word_one] at g0
+  refine ⟨g0, ?_, ?_, ?_, ?_⟩
+  · rw [g1, g0, one_mul]
+  · rw [g2, g1, g0, one_mul, sq]
+  · rw [g3, g2, g1, g0, one_mul]; ring
+  · rw [g4, g3, g2, g1, g0, one_mul]; ring
+
+/-- **The GKR leaf values** are read from `gkr_leaves` (`args 17`). -/
+theorem vt_leaves_good (hl : args.length = 21) {leaves : List E} (hll : leaves.length = 3)
+    (h : ReadsAt rd (args.getD 17 0) leaves) :
+    vtσ rd w args (.n (val% «verify_tables» "s53.u0.s5#0")) = leaves.getD 0 0 ∧ vtσ rd w args (.n (val% «verify_tables» "s53.u1.s5#0")) = leaves.getD 1 0 ∧
+      vtσ rd w args (.n (val% «verify_tables» "s53.u2.s5#0")) = leaves.getD 2 0 := by
+  have hp : vtσ rd w args (.n (val% «verify_tables» "gkr_leaves")) = args.getD 17 0 := vt_param hl (by norm_num)
+  have rd0 := vt_read (rd := rd) (w := w) hl 2183 (d := .n (val% «verify_tables» "s53.u0.s5#0")) (p := .n (val% «verify_tables» "gkr_leaves")) (off := 0)
+    (by rw [vtPre_drop]; decide +kernel) (by decide)
+  have rd1 := vt_read (rd := rd) (w := w) hl 2229 (d := .n (val% «verify_tables» "s53.u1.s5#0")) (p := .n (val% «verify_tables» "gkr_leaves")) (off := 1)
+    (by rw [vtPre_drop]; decide +kernel) (by decide)
+  have rd2 := vt_read (rd := rd) (w := w) hl 2284 (d := .n (val% «verify_tables» "s53.u2.s5#0")) (p := .n (val% «verify_tables» "gkr_leaves")) (off := 2)
+    (by rw [vtPre_drop]; decide +kernel) (by decide)
+  rw [hp] at rd0 rd1 rd2
+  have l0 := h 0 (by omega)
+  have l1 := h 1 (by omega)
+  have l2 := h 2 (by omega)
+  refine ⟨?_, ?_, ?_⟩
+  · rw [rd0, rdAt, l0.2, Option.getD_some, List.getD_eq_getElem _ _ (by omega)]
+  · rw [rd1, rdAt, l1.2, Option.getD_some, List.getD_eq_getElem _ _ (by omega)]
+  · rw [rd2, rdAt, l2.2, Option.getD_some, List.getD_eq_getElem _ _ (by omega)]
+
+theorem vtPermCap_38 : vtPermCap 38 = [.n (val% «verify_tables» "nxt[8]@41"), .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")] := by
+  decide +kernel
+
+theorem vtEvB_152 : vtEvB 152 = 4372 := by decide +kernel
+
+/-- **The sponge after the evaluations**, from the evaluations' sponge facts: the last
+permutation's capacity and the last evaluation waiting, its rate cells `σ4688`, `σ4689`. -/
+theorem vt_evalFs_good (hl : args.length = 21)
+    (hF : ∀ j < 38, (⟨vtCapV (vtσ rd w args) 0, []⟩ : Fs).absorbAll
+        ((vtEvs (vtσ rd w args)).take (4 * (j + 1))) dsObserve =
+      ⟨vtCapV (vtσ rd w args) j,
+        (((vtEvs (vtσ rd w args)).drop (4 * j)).take 4).map (·, dsObserve)⟩ ∧
+      vtCapV (vtσ rd w args) (j + 1) = capOf (Fs.perm ⟨vtCapV (vtσ rd w args) j,
+        (((vtEvs (vtσ rd w args)).drop (4 * j)).take 4).map (·, dsObserve)⟩)) :
+    rateOf (vtEvalFs (vtσ rd w args)).pend =
+        [vtσ rd w args (.n (val% «verify_tables» "rate[0]@42")), vtσ rd w args (.n (val% «verify_tables» "rate[1]@42")), 0, 0, 0, 0, 0, 0] ∧
+      (vtEvalFs (vtσ rd w args)).cap = [vtσ rd w args (.n (val% «verify_tables» "nxt[8]@41")), vtσ rd w args (.n (val% «verify_tables» "nxt[9]@41")),
+        vtσ rd w args (.n (val% «verify_tables» "nxt[10]@41")), vtσ rd w args (.n (val% «verify_tables» "nxt[11]@41")), vtσ rd w args (.n (val% «verify_tables» "nxt[12]@41"))] := by
+  have g := vt_goodL (rd := rd) (w := w) hl 3948 [.atom (.copy (.n (val% «verify_tables» "rate[0]@42")) (.n (val% «verify_tables» "x@161"))),
+    .atom (.const (.n (val% «verify_tables» "rate[1]@42")) (word 0 1))] (by rw [vtPre_drop]; decide +kernel)
+  generalize vtσ rd w args = σ at g hF ⊢
+  simp only [GoodL, GoodS, fixNe, Good, and_true] at g
+  obtain ⟨g0, g1⟩ := g
+  obtain ⟨h37, hp37⟩ := hF 37 (by norm_num)
+  have hr : vtEvs σ = (List.range 152).map (fun k ↦ σ (.n (vtEvB k))) ++
+      [σ (.n (vtEvB 152))] := by
+    show (List.range (152 + 1)).map _ = _
+    rw [List.range_succ, List.map_append, List.map_singleton]
+  have ht : (vtEvs σ).take (4 * (37 + 1)) = (List.range 152).map fun k ↦ σ (.n (vtEvB k)) := by
+    rw [hr, List.take_left' (by simp)]
+  rw [ht] at h37
+  have hE : vtEvalFs σ = ⟨vtCapV σ 38, [(σ (.n (vtEvB 152)), dsObserve)]⟩ := by
+    rw [vtEvalFs, hr, fs_absorbAll_append, h37, tb_absorbAll_full' _ (by simp [vtEvs]) _
+      (by simp) (by simp), ← hp37]
+    rfl
+  rw [hE, rateOf_eq_cells _ (by simp), vtEvB_152]
+  refine ⟨?_, ?_⟩
+  · simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.length_cons,
+      List.length_nil, Keccak.scalarCells, g0, g1]
+    rfl
+  · simp [vtCapV, vtPermCap_38]
+
+end
+
+end
+end LeanVM.Guest.B1.Tables
 
 /-!
 # Assembly

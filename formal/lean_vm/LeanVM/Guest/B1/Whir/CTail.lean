@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvCommit
+import LeanVM.Guest.B1.Whir.CLvCommit
 public import LeanVM.Guest.B1.Whir.TailRun
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CLvMsg
+import LeanVM.Guest.B1.Whir.CAtoms
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The closing rounds, honestly

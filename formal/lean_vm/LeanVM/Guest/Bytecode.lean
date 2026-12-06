@@ -10,11 +10,10 @@ module
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.Bytecode
-import LeanVM.Guest.Fast.Assemble
 import LeanVM.Guest.B2C.KernelList
 meta import LeanVM.Guest.KernelLit
 public import LeanVM.Guest.Code
-public import LeanVM.Guest.FunctionTable
+import LeanVM.Guest.FunctionTable
 public import Statement.LeanVmGuest
 
 /-!
@@ -41,9 +40,6 @@ open LeanVM.Parameters LeanVM.Semantics
 @[expose] public section
 
 theorem guest_logSize : guestProgram.logSize = 19 := rfl
-
-/-- `guest` with its slots computed once (`assembleArray`), for compiled code reading them all. -/
-def guestArray : LeanIsaProgram := assembleArray Data.functions 19 (by decide)
 
 /-- The functions lie one after another from pc `0` to `codeLen`. -/
 theorem functions_consecutive : consecutive 0 Data.functions Data.codeLen = true := by
@@ -97,9 +93,6 @@ theorem guestProgram_eq : guestProgram = assemble Data.functions 19 (by decide) 
   rw [guestCode, toArray_getD, blocks_eq, ← List.map_flatten,
     ← OffsetInstruction.padding_toLeanIsaInstruction, getD_map,
     getD_flatten_chunks functions_consecutive functions_wellChunked]
-
-theorem guestArray_eq : guestArray = guestProgram :=
-  (assembleArray_eq _ _ _).trans guestProgram_eq.symm
 
 theorem codeLen_lt : Data.codeLen < 2 ^ 19 - 1 := by decide
 

@@ -733,10 +733,10 @@ theorem has_ofNats_of_mem {l : List ℕ} {j : ℕ} (h : j ∈ l) : Bits.has (Bit
     · exact ih h _
 
 theorem trieGo_unit {k : ℕ} : ∀ (l : List (ℕ × Unit)) (t : Trie Unit),
-    (∀ p ∈ l, p.1 + 1 < 2 ^ indexDepth) → (getF t k = some () ∨ (k, ()) ∈ l) → getF (Bridge.trieGo l t) k = some ()
+    (∀ p ∈ l, p.1 + 1 < 2 ^ indexDepth) → (getF t k = some () ∨ (k, ()) ∈ l) → getF (Check.trieGo l t) k = some ()
   | [], _, _, h => h.resolve_right (by simp)
   | p :: l, t, hb, h => by
-    simp only [Bridge.trieGo, Trie.seq_eq]
+    rw [Check.trieGo_cons]
     refine trieGo_unit l _ (fun q hq ↦ hb q (List.mem_cons_of_mem _ hq)) ?_
     rw [Check.getF_setF_eq _ _ _ (hb p List.mem_cons_self)]
     by_cases hk : k = p.1
@@ -802,19 +802,6 @@ theorem frameOk_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstruct
   rw [frameRunC_eq Fn _ _ (storesOk hS hks) (oracleBits Fn)] at hr
   simp only [frameOk, Bool.and_eq_true]
   exact ⟨⟨⟨oracleChk_of_offsT' hO hko, he⟩, ha⟩, hr⟩
-
-theorem pcsIncrGo_eq : ∀ (l : List (ℕ × List Hint)) (a : ℕ × List Hint), pcsIncrGo l a.1 = Mode.pcsIncr (a :: l)
-  | [], _ => rfl
-  | b :: l, a => by
-    show andK (Nat.blt a.1 b.1) (pcsIncrGo l b.1) = Mode.pcsIncr (a :: b :: l)
-    rw [pcsIncrGo_eq l b, andK_eq, blt_dec]
-    rfl
-
-/-- **The hints' pcs increase**, from the kernel's check. -/
-theorem pcsIncr_of_K {l : List (ℕ × List Hint)} (h : pcsIncrK l = true) : Mode.pcsIncr l = true := by
-  rcases l with _ | ⟨a, l⟩
-  · rfl
-  · rw [← pcsIncrGo_eq]; exact h
 
 theorem lenC_go {α : Type} : ∀ (C : List (List α)) (n : ℕ),
     List.rec (motive := fun _ ↦ ℕ → ℕ) (fun n ↦ n) (fun ch _ ih n ↦ ih (Bridge.lenTR ch n)) C n = C.flatten.length + n

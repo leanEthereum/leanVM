@@ -8,10 +8,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.B1.Common.Sponge
-import LeanVM.Protocol.Compile.Prog
 
 /-!
 # `open_stacked`: the interface

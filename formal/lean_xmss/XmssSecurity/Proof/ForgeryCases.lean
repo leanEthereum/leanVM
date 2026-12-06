@@ -4,13 +4,42 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import Mathlib.Data.Set.Card.Arithmetic
 import all Init.Data.Sum.Basic
 
--- XmssSecurity/Proof/Execution.lean
-section
+/-!
+# Forgery cases
+
+In parts:
+
+* The security game with its final cache
+* The security game with its full outcome
+* The model's scheme
+* The scheme without precomputation
+* One attempt of the bounded signer
+* The adversary's own budget
+* The whole game's hash calls from the adversary's own
+* The precomputed key read from the key generation cache
+* An oracle of hidden values, probed and revealed
+* Replaying the reveals of an action trace
+* A monitor hit persists
+* The reveal-probe monitor, step by step
+* Statement lemmas
+* Truncated outputs and adaptive fresh-target collisions
+* Hash inputs determine their domain and payload
+* Chain inputs retargeted to key generation's chain values
+* The leaf index of an encoding input
+* Fresh-target collisions in expectation
+* Hash addresses
+* One-time keys as chain keys
+* Vocabulary for coupling key-generation caches
+* Valid digests exist
+* The encoding monitor for the capped signer
+* What a WOTS forgery exposes
+* The forgery cases, over arbitrary hash functions
+-/
 
 @[expose] public section
 
 /-!
-# The security game with its final cache
+## The security game with its final cache
 
 Under `romImpl` a lifted probabilistic computation leaves the cache unchanged
 (`xmssRom_lift_probComp_cache_eq`) and every computation's final cache extends its initial one
@@ -37,6 +66,16 @@ theorem xmssRom_lift_probComp_cache_eq {α : Type} (computation : ProbComp α)
   obtain ⟨output, _houtput, heq⟩ := hmem
   exact (congrArg Prod.snd heq).symm
 
+/-- A uniform draw leaves the random oracle's cache unchanged. -/
+theorem unifFwdImpl_cache_eq (n : unifSpec.Domain) (cache : QueryCache HashSpec)
+    (result : unifSpec.Range n × QueryCache HashSpec)
+    (hmem : result ∈ support ((unifFwdImpl HashSpec n).run cache)) : result.2 = cache := by
+  rw [show (unifFwdImpl HashSpec n).run cache =
+      (fun sample => (sample, cache)) <$> (liftM (unifSpec.query n) : ProbComp _) from rfl,
+    support_map] at hmem
+  obtain ⟨sample, _, rfl⟩ := hmem
+  rfl
+
 theorem romImpl_query_cache_le
     (input : OracleWorld.Domain) (initialCache : QueryCache HashSpec)
     (result : OracleWorld.Range input × QueryCache HashSpec)
@@ -44,22 +83,7 @@ theorem romImpl_query_cache_le
     initialCache ≤ result.2 := by
   cases input with
   | inl uniformInput =>
-      obtain ⟨output, finalCache⟩ := result
-      change unifSpec.Range uniformInput at output
-      have hrun :
-          (unifFwdImpl HashSpec uniformInput).run initialCache =
-            (fun sample => (sample, initialCache)) <$>
-              (liftM (unifSpec.query uniformInput) : ProbComp _) := by
-        simpa [simulateQ_query] using
-          (unifFwdImpl.simulateQ_run
-            (hashSpec := HashSpec)
-            (liftM (unifSpec.query uniformInput) : ProbComp _) initialCache)
-      simp only [romImpl, QueryImpl.add_apply] at hmem
-      have hmem' : (output, finalCache) ∈ support
-          ((unifFwdImpl HashSpec uniformInput).run initialCache) := hmem
-      rw [hrun, support_map] at hmem'
-      obtain ⟨sample, _hsample, heq⟩ := hmem'
-      exact le_of_eq (congrArg Prod.snd heq)
+      exact le_of_eq (unifFwdImpl_cache_eq uniformInput initialCache result hmem).symm
   | inr hashInput =>
       exact QueryImpl.withCaching_cache_le uniformSampleImpl hashInput initialCache
         result hmem
@@ -90,15 +114,10 @@ theorem forgeAdvantage_eq_gameWithCache (scheme : Scheme SecretKey) (adversary :
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/DetailedExecution.lean
-section
-
 @[expose] public section
 
 /-!
-# The security game with its full outcome
+## The security game with its full outcome
 
 `detailedGameCore` runs the security game keeping the keys, the forgery, the signing log and the
 verification bit (`GameOutcome`), and `GameOutcome.won` maps it to the game's result
@@ -171,15 +190,10 @@ theorem forgeAdvantage_eq_detailedGameWithCache
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/IdealStatement.lean
-section
-
 @[expose] public section
 
 /-!
-# The model's scheme
+## The model's scheme
 
 `Concrete.scheme` is the scheme the model's game runs: `Concrete.precomputedKeygen` samples the
 parameter and the secrets, computes the root through the oracle and
@@ -263,15 +277,10 @@ noncomputable def Concrete.scheme : Scheme SecretKey where
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/LazyScheme.lean
-section
-
 @[expose] public section
 
 /-!
-# The scheme without precomputation
+## The scheme without precomputation
 
 `Concrete.keygen` keeps only the parameter and the chain starts
 (`SecretKey.withoutPrecomputation`), and `Concrete.cappedSign` recomputes the chain values and the
@@ -377,15 +386,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/BoundedSignProbability.lean
-section
-
 @[expose] public section
 
 /-!
-# One attempt of the bounded signer
+## One attempt of the bounded signer
 
 Under the lazy random oracle, `attempts + 1` signing attempts run one `Concrete.signAttempt`, then
 `Concrete.signBoundedAttemptsContinuation`, which keeps a signature found and otherwise runs the
@@ -419,21 +423,7 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
           Concrete.signBoundedAttemptsContinuation attempts (trial + 1) secretKey leafIndex
             message base) := by
   rw [Concrete.signBoundedAttempts, simulateQ_bind, StateT.run_bind]
-  have hroute :
-      simulateQ romImpl
-          (liftM (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature))) =
-        simulateQ randomOracle
-          (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature)) := by
-    change simulateQ (unifFwdImpl HashSpec + randomOracle)
-        (liftM (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-          OracleComp HashSpec (Option Signature))) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.signAttempt secretKey leafIndex message (base + BitVec.ofNat randomnessBits trial) :
-        OracleComp HashSpec (Option Signature))
-  rw [hroute]
+  rw [simulate_lift_hash]
   apply bind_congr
   intro result
   rcases result with ⟨result, resultCache⟩
@@ -442,15 +432,10 @@ theorem Concrete.signBoundedAttempts_run_succ_eq
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/OwnBudget.lean
-section
-
 @[expose] public section
 
 /-!
-# The adversary's own budget
+## The adversary's own budget
 
 The pieces for bounding the forgery probability by the adversary's own hash calls rather than by
 the whole game's: a static bound on a computation's hash queries (`IsQueryBoundP`) bounds its calls
@@ -626,15 +611,10 @@ end VerifyBound
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/OwnTotal.lean
-section
-
 @[expose] public section
 
 /-!
-# The whole game's hash calls from the adversary's own
+## The whole game's hash calls from the adversary's own
 
 A static bound on the adversary's own hash calls and on its signing requests bounds the hash calls of
 its run against a signing oracle, each request charged the signer's worst case (`OwnSecondLane.lean` applies
@@ -738,15 +718,10 @@ theorem isAdvHashAction_iff (t : (OracleWorld + SigningSpec).Domain) :
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/PrecomputedKeygenCache.lean
-section
-
 @[expose] public section
 
 /-!
-# The precomputed key read from the key generation cache
+## The precomputed key read from the key generation cache
 
 The values `Concrete.precomputedKeygen` stores in the secret key are read from its final cache
 (`Concrete.precomputedKeygen_support_secretKey_uses_finalCache`, through
@@ -868,12 +843,7 @@ theorem precomputedKeygen_support_secretKey_uses_finalCache
     xmssRom_lift_probComp_cache_eq sampleSecret parameterCache (secret, secretCache) hsecret
   have hcache0 : secretCache = ∅ := h2.trans h1
   let honest : OracleComp HashSpec Digest := honestKeygen parameter secret
-  have hroute :
-      simulateQ romImpl (liftM honest.withQueryLog) = simulateQ randomOracle honest.withQueryLog := by
-    simp only [romImpl]
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp)) honest.withQueryLog
-  rw [hroute, hcache0] at hroot
+  rw [simulate_lift_hash, hcache0] at hroot
   have hcache := hashCacheOfLog_eq_finalCache_of_empty honest (treeResult, rootCache) hroot
   simp only [materializePrecomputation, precomputedSecretKey]
   rw [hcache]
@@ -903,15 +873,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/RevealProbeOracleSimulation.lean
-section
-
 @[expose] public section
 
 /-!
-# An oracle of hidden values, probed and revealed
+## An oracle of hidden values, probed and revealed
 
 `RevealProbeOracleSimulation.World` is an oracle over hidden digests indexed by `Index`: a probe
 guesses a target at an index, a reveal returns the hidden value, and uniform queries forward
@@ -1014,7 +979,7 @@ theorem liftProbComp_isProbeQueryBoundP {α : Type _}
     (liftProbComp (Index := Index) computation).IsQueryBoundP
       IsProbeQuery probes := by
   induction computation using OracleComp.inductionOn with
-  | pure result => trivial
+  | pure _ => trivial
   | query_bind n next ih =>
       rw [liftProbComp, simulateQ_query_bind]
       change (uniformQuery n >>= fun output =>
@@ -1359,15 +1324,10 @@ theorem simulate_eagerTrace_liftProbComp {α : Type _}
 end XmssSecurity.RevealProbeOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/RevealTraceReplay.lean
-section
-
 @[expose] public section
 
 /-!
-# Replaying the reveals of an action trace
+## Replaying the reveals of an action trace
 
 `ReplaysCausalReveals initial trace final` says that the reveals of `trace`, applied from `initial`,
 set each revealed index to its value and change no other (`CausalRevealTransition`), probes change
@@ -1419,15 +1379,10 @@ theorem ReplaysCausalReveals.append
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/RunObservedAppend.lean
-section
-
 @[expose] public section
 
 /-!
-# A monitor hit persists
+## A monitor hit persists
 
 `runObserved` hits on every trace once the state's final table check hits
 (`runObserved_eq_true_of_initial_tableHit`), so a hit on a trace persists on every extension of it
@@ -1524,15 +1479,10 @@ theorem runObserved_append_eq_true_of_prefix
 end XmssSecurity.RevealProbeOracleSimulation
 end
 
-end
-
--- XmssSecurity/Proof/ObservedTraceMonitor.lean
-section
-
 @[expose] public section
 
 /-!
-# The reveal-probe monitor, step by step
+## The reveal-probe monitor, step by step
 
 `advanceObserved` runs the reveal-probe monitor over a trace and returns its final state, or `none`
 on a hit: it fails exactly when `runObserved` hits
@@ -1753,7 +1703,7 @@ theorem advanceObserved_preserves_replayed_reveals
       split at hadvance
       · contradiction
       · exact Option.some.inj hadvance |>.symm ▸ hinitial
-  | probe initial final index target trace hrest ih =>
+  | probe initial final index target trace _ ih =>
       simp only [advanceObserved] at hadvance
       simp only [TraceAgrees] at hagrees
       cases hrevealed : monitor.revealed index with
@@ -1766,7 +1716,7 @@ theorem advanceObserved_preserves_replayed_reveals
             (hmonitor.addPending index target)
           · simpa [AdaptiveRevealMonitor.State.addPending] using hinitial
           · exact hagrees
-  | reveal initial final index value trace changed hchange hrest ih =>
+  | reveal initial final index value trace changed hchange _ ih =>
       simp only [advanceObserved] at hadvance
       simp only [TraceAgrees] at hagrees
       cases hrevealed : monitor.revealed index with
@@ -1804,11 +1754,7 @@ end RevealProbeOracleSimulation
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/StatementLemmas.lean
-section
-
+/-! ## Statement lemmas -/
 @[expose] public section
 
 /-!
@@ -1983,15 +1929,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/AdaptiveFreshTarget.lean
-section
-
 @[expose] public section
 
 /-!
-# Truncated outputs and adaptive fresh-target collisions
+## Truncated outputs and adaptive fresh-target collisions
 
 A uniform hash output truncates to any fixed digest with probability `(2 ^ digestBits)⁻¹`
 (`uniform_truncate_probability`). `AdaptiveFreshDigestCollisionWith` is the event that an input
@@ -2041,15 +1982,10 @@ def AdaptiveFreshDigestCollisionWith (initialCache finalCache : QueryCache HashS
 end XmssSecurity.Rom
 end
 
-end
-
--- XmssSecurity/Proof/HashInputLemmas.lean
-section
-
 @[expose] public section
 
 /-!
-# Hash inputs determine their domain and payload
+## Hash inputs determine their domain and payload
 
 The byte layout of a tweakable hash input is injective: equal inputs under one parameter have the
 same domain (`domain_eq_of_tweakableHashInput_eq`, through the address fields `hashDomainFields` and
@@ -2079,10 +2015,6 @@ def hashDomainNats : HashDomain → Nat × Nat × Nat
 theorem length_bytesLE (byteCount : Nat) (value : BitVec (8 * byteCount)) :
     (bytesLE byteCount value).length = byteCount := by
   simp [bytesLE]
-
-@[simp]
-theorem length_bytesLE_digest (value : Digest) : (bytesLE 16 value).length = 16 :=
-  length_bytesLE 16 value
 
 @[simp]
 theorem length_bytesLE_publicParameter (value : PublicParameter) :
@@ -2116,7 +2048,7 @@ theorem bitVec_append_inj {n m : Nat} {a a' : BitVec n} {b b' : BitVec m}
     (h : a ++ b = a' ++ b') : a = a' ∧ b = b' := by
   constructor
   · apply BitVec.eq_of_getLsbD_eq
-    intro i hi
+    intro i _
     have := congrArg (fun v : BitVec (n + m) => v.getLsbD (m + i)) h
     simpa [BitVec.getLsbD_append] using this
   · apply BitVec.eq_of_getLsbD_eq
@@ -2369,15 +2301,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainTargetInput.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain inputs retargeted to key generation's chain values
+## Chain inputs retargeted to key generation's chain values
 
 `keygenChainTargetInput` maps a chain hash input at a leaf index, chain and step to the input at the
 same position whose value is the honest one, walked from the chain's start through the cache
@@ -2429,15 +2356,10 @@ attribute [irreducible] keygenChainTargetInput
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/EncodingTargetMap.lean
-section
-
 @[expose] public section
 
 /-!
-# The leaf index of an encoding input
+## The leaf index of an encoding input
 
 `encodingInputLeafIndex?` returns the leaf index of an encoding input and `none` on every other
 input. It reads back the leaf index of `Concrete.CacheView.encodingInput`
@@ -2489,15 +2411,10 @@ theorem exists_encodingInput_of_encodingInputLeafIndex?_eq_some
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ExpectedAdaptiveFreshTarget.lean
-section
-
 @[expose] public section
 
 /-!
-# Fresh-target collisions in expectation
+## Fresh-target collisions in expectation
 
 In the lazy random oracle, the probability that a fresh query at a relevant input lands on a target
 digest fixed by its input is at most the expected number of relevant queries over `2^digestBits`
@@ -2904,15 +2821,10 @@ theorem mixed_adaptiveFreshDigestCollision_after_prefix_le_expectedMovedContinua
 end XmssSecurity.Rom
 end
 
-end
-
--- XmssSecurity/Proof/HashAddress.lean
-section
-
 @[expose] public section
 
 /-!
-# Hash addresses
+## Hash addresses
 
 `AtHashAddress parameter domain` holds of the inputs whose 32-byte prefix is the parameter and the
 domain's tweak and which end with the domain's suffix. An input lies at one address at most
@@ -2986,15 +2898,10 @@ theorem Concrete.tweakableHash_queryBound_atOtherAddress
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ChainKey.lean
-section
-
 @[expose] public section
 
 /-!
-# One-time keys as chain keys
+## One-time keys as chain keys
 
 Lane 1 presamples the hidden chain values in one table, indexed by a `ChainKey`, the leaf index of
 a one-time key. The chain walks, steps and inputs of a chain key are those of its leaf index.
@@ -3014,10 +2921,6 @@ def ChainKey.chainDomain (key : ChainKey) (chain : ChainIndex) (step : ChainStep
 /-- The address of a key's leaf. -/
 def ChainKey.leafDomain (key : ChainKey) : HashDomain :=
   .leaf key
-
-@[simp] theorem ChainKey.chainDomain_eq (leafIndex : LeafIndex) (chain : ChainIndex)
-    (step : ChainStep) : ChainKey.chainDomain leafIndex chain step =
-      .chain leafIndex chain step := rfl
 
 theorem ChainKey.chainDomain_injective {leftKey rightKey : ChainKey}
     {leftChain rightChain : ChainIndex} {leftStep rightStep : ChainStep}
@@ -3147,15 +3050,10 @@ end Concrete
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/TreeCacheVocabulary.lean
-section
-
 @[expose] public section
 
 /-!
-# Vocabulary for coupling key-generation caches
+## Vocabulary for coupling key-generation caches
 
 Definitions the coupling of two key generations over different chain tables reads.
 `MerkleHashInput` marks the inputs whose key-generation entries agree when the tree values do
@@ -3314,15 +3212,10 @@ def chainEndpointDigit : Digit :=
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/ValidDigests.lean
-section
-
 @[expose] public section
 
 /-!
-# Valid digests exist
+## Valid digests exist
 
 `TargetSum.ValidDigest` holds the digests that decode to an encoding (`TargetSum.decodeDigest`), the
 only ones the capped signer installs, and `TargetSum.validDigests` collects them. They are not empty
@@ -3380,15 +3273,10 @@ end TargetSum
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedEncodingMonitor.lean
-section
-
 @[expose] public section
 
 /-!
-# The encoding monitor for the capped signer
+## The encoding monitor for the capped signer
 
 The capped signer installs only digests that decode (`TargetSum.ValidDigest`), so this monitor
 (`CappedEncodingMonitor.runObserved`) is the encoding monitor of `EncodingMonitor` restricted to
@@ -4084,11 +3972,11 @@ theorem validActions_sublist_of_sublist
     (validActions left).Sublist (validActions right) := by
   induction hsub with
   | slnil => simp [validActions]
-  | cons action hsub ih =>
+  | cons action _ ih =>
       by_cases hvalid : ActionValid action
       · simpa [validActions, hvalid] using ih.cons action
       · simpa [validActions, hvalid] using ih
-  | cons_cons action hsub ih =>
+  | cons_cons action _ ih =>
       by_cases hvalid : ActionValid action
       · simpa [validActions, hvalid] using ih.cons_cons action
       · simpa [validActions, hvalid] using ih
@@ -4247,15 +4135,10 @@ theorem runObserved_empty_eq_true_mono_sublist
 end XmssSecurity.CappedEncodingMonitor
 end
 
-end
-
--- XmssSecurity/Proof/WotsExtraction.lean
-section
-
 @[expose] public section
 
 /-!
-# What a WOTS forgery exposes
+## What a WOTS forgery exposes
 
 Pure facts about target-sum WOTS chains over an arbitrary step function. Equal chain endpoints
 come from equal starts or a collision at one step (`eq_or_hasStepCollision`). Two distinct valid
@@ -4536,15 +4419,10 @@ theorem eq_or_hasLeafCollision {α β : Type} (leafHash : (ChainIndex → α) �
 end XmssSecurity.Wots
 end
 
-end
-
--- XmssSecurity/Proof/ForgeryCases.lean
-section
-
 @[expose] public section
 
 /-!
-# The forgery cases, over arbitrary hash functions
+## The forgery cases, over arbitrary hash functions
 
 A forgery whose path reaches the same root as an honest one, with the hash functions given as
 plain functions. At a signed leaf index, a strong forgery gives an encoding collision, a backward
@@ -4776,6 +4654,4 @@ theorem freshLeafIndex_forgery_has_badEvent
     exact ⟨.merkle level, hlevel⟩
 
 end XmssSecurity
-end
-
 end

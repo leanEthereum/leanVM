@@ -9,6 +9,7 @@ module
 
 public import Statement.Verifier.Layout
 import LeanVM.ToMathlib.List
+import Mathlib.Data.List.GetD
 
 /-!
 # The stack's layout

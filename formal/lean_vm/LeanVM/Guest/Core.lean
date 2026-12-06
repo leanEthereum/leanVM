@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Guest.Word
+public import Statement.LeanIsa
 
 /-!
 # The core IR

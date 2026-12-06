@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Ram.Price.Decoder.LinkWhirLevel
 import LeanVM.ToMathlib.List
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder's readers within their bounds: a child's proof

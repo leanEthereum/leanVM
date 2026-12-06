@@ -9,11 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Main.AggFs
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
-import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop0
 import LeanVM.Guest.B1.Digest.Lists
+public import LeanVM.Guest.B1.Main.Loops
 
 /-!
 # `aggregate_claims_loop0`: the children's words

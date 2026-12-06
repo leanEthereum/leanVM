@@ -7,8 +7,11 @@
 module
 
 public import LeanVM.Protocol.Extraction.AS.TopC
+public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
+public import LeanVM.Protocol.Extraction.Fast.AfterRoot
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.Public
 
 /-!
 # The extractor on the lite layout

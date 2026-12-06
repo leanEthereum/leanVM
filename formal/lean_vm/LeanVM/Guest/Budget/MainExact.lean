@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.Budget.ClosedPE
-public import LeanVM.Guest.B1.KeccakGkr.VkCWE
+import LeanVM.Guest.B1.KeccakGkr.VkCWE
 
 /-!
 # `main` exact

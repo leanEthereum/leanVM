@@ -8,10 +8,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.SphincsBytes
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.SphincsBytes
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
+public import LeanVM.Guest.B1.Sig.SphincsDigestT
+public import LeanVM.Guest.B1.Sig.SeqComplete
+public import LeanVM.Guest.B1.Sig.InterfaceP
+import LeanVM.Guest.B1.Sig.CodewordComplete
+import LeanVM.Guest.B1.Sig.CwComplete
 
 /-!
 # `sp_from_bytes`, complete

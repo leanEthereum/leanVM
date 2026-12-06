@@ -7,12 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.B1.Whir.Witness
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.DecodeR.Bytes
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
 
 /-!
 # The child proof, decoded

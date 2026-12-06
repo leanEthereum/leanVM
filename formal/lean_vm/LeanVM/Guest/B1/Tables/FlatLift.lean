@@ -7,12 +7,13 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.B1.Tables.VtC.Calls
 public import LeanVM.Guest.B1.Tables.VtC.Agree
 public import LeanVM.Guest.B1.Fwd.FlatIte
-public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # Flat functions, placed

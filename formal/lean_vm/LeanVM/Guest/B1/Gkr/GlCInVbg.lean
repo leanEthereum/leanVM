@@ -7,10 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlCIn
-public import LeanVM.Guest.B1.Gkr.GlCInLs
+import LeanVM.Guest.B1.Gkr.GlCIn
+import LeanVM.Guest.B1.Gkr.GlCInLs
 public import LeanVM.Guest.B1.Gkr.VbgComplete
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Regions
 
 /-!
 # `gkr_layers__L{o}` in `verify_bus_gkr`, loading from its buffers

@@ -529,14 +529,14 @@ open CplK in
 `finalOk_of_winsR`'s windows, on pairs from the companion at the entry (`c0Of`), no freshness violation at the end,
 the counts at the last within the function's most (`finalC`), and the function's static checks. -/
 theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choices} {code : List OffsetInstruction}
-    {C : List (List OffsetInstruction)} {T : Trie ℕ} {Cs : Cert} {ss : List Sig} {P : B2C.Plumb}
+    {C : List (List OffsetInstruction)} {cl : Core.V → ℕ} {ck : Bool} {Cs : Cert} {ss : List Sig} {P : B2C.Plumb}
     {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)} {ch0 : List Site}
     {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinEC} {aE : ℕ} {LE : St} {chE : List Site}
     {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE pE : ℕ}
-    (hcode : code = C.flatten) (hT : locOk T A.locs = true) (hX : X.cuts = [])
+    (hcode : code = C.flatten) (hT : ck = true) (hcl : CellsOk cl A.locs) (hX : X.cuts = [])
     (hs : A.sites = sitesOfC (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
       addN (qOf cf A P selfs acs) 0 cf.params, 0) :: ws))
-    (hw : WinsRC X jt (cellOf T) A.fs cf.params.length (qOf cf A P selfs acs) cf.body C
+    (hw : WinsRC X jt cl A.fs cf.params.length (qOf cf A P selfs acs) cf.body C
       (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params, 0) ::
         ws))
     (hl : (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {}, addN (qOf cf A P selfs acs) 0 cf.params,
@@ -544,9 +544,11 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
     (ha : aE = cf.body.length)
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
     (hr : (B2C.lastOkC cf.body && (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
-      retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A (cellOf T) && C6.le kE P.pmax) = true)
+      retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A cl && C6.le kE P.pmax) = true)
     (hB : Nat.beq (lNil LE).bad 0 = true) :
-    emitOkK2CL X jt cf A code true Cs ss P acs selfs T = true := by
+    emitOkK2CL X jt cf A code true Cs ss P acs selfs cl ck = true := by
+  obtain ⟨-, -, rfl⟩ := hcl
+  set T := mkT indexDepth A.locs
   simp only [Bool.and_eq_true] at hr
   obtain ⟨⟨⟨⟨⟨hlast, hfp⟩, hret⟩, har⟩, hent⟩, hpm⟩ := hr
   have hl0 : ((((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
@@ -561,7 +563,7 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
   have hc0 : c0Of cf A X (qOf cf A P selfs acs) =
       cAt (init cf.params.length X.main A.fp0 A.sites) {} (addN (qOf cf A P selfs acs) 0 cf.params) 0 := rfl
   show (B2C.lastOkC cf.body &&
-    (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) && locOk T A.locs &&
+    (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) && ck &&
     ((fun q : (St × CplK.CS) × Bool ↦ finalOk X jt code true q.1.1 && finalC P q.1.2 && q.2)
         (walkCutsH (hooks X (cellOf T) cf.params.length (qOf cf A P selfs acs)) X (cellOf T) A.fs cf.params.length cf.body 0
           X.cuts true (init cf.params.length X.main A.fp0 A.sites, c0Of cf A X (qOf cf A P selfs acs))) &&

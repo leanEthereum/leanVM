@@ -9,9 +9,12 @@ module
 
 public import LeanVM.Guest.Memory.Regions
 public import LeanVM.Guest.Memory.Straight
-public import LeanVM.Guest.B1.Sig.PopsKit
+import LeanVM.Guest.B1.Sig.PopsKit
 public import LeanVM.Guest.Memory.Plain
 import Mathlib.Data.List.GetD
+public import LeanVM.Guest.Pops
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # Walking a flat body
@@ -31,7 +34,7 @@ each holds, where each load reads and the entries popped.
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

@@ -8,9 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Keccak
-public import LeanVM.Guest.B1.KeccakGkr.VkCH
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.KeccakGkr.VkCH
 public import LeanVM.Guest.B1.KeccakGkr.VkCHon
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
 
 /-!
 # The Keccak reduction's end, the deferred claim

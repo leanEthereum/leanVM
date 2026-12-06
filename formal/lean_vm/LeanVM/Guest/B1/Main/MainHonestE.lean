@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.Exact.FreeMain
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.Exact.FreeMain
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Main.RelAtInE
 
 /-!
 # `main` on an honest run, every node exact
@@ -110,14 +111,7 @@ structure MainGoalsRE (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
       p.withExact.P3 ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
-        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
-        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
-        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns []) p.withExact.P5 b.B5
+      ((hm fs fp iv s w).l5Args 1) (Returns []) p.withExact.P5 b.B5
 
 variable {fs cert fp iv s w}
 

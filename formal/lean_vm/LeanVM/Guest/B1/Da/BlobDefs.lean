@@ -6,14 +6,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.VecFn
-public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob»
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
-public import LeanVM.Guest.B1.Da.Padding
+import LeanVM.Guest.Data.ValNames.da_verify_blob
+import LeanVM.Guest.Data.ValNames.da_verify_blob_loop0
 import LeanVM.Guest.B1.Da.CellLink
+public import LeanVM.Guest.B1.Digest.Steps
+public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Guest.B1.Da.DualMath
 
 /-!
 # `da_verify_cell`, sound
@@ -79,7 +79,7 @@ namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Digest LeanVM.Guest.B1.Main
+open LeanVM.Guest.B1.Digest
 
 @[expose] public section
 

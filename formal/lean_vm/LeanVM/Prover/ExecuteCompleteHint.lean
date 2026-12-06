@@ -1,6 +1,9 @@
 module
 
 public import LeanVM.Prover.ExecuteCompleteMem
+public import LeanVM.Prover.ExecuteCompleteLog
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The executor's hints are complete

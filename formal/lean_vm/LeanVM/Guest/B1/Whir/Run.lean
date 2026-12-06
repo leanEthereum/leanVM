@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Run
-public import LeanVM.Guest.B1.Common.Phase
+import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.B1.Common.Phase
 public import LeanVM.Guest.B1.Whir.Interface
 
 /-!

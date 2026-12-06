@@ -9,16 +9,23 @@
 module
 
 public import LeanVM.Guest.B1.Main.AggMainCChk
-public import LeanVM.Guest.B1.Main.AggL25Complete
-public import LeanVM.Guest.B1.Sumcheck.Batch
-public import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.B1.Main.AggL25Complete
+import LeanVM.Guest.B1.Sumcheck.Batch
+import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Atoms
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
 public import LeanVM.Guest.B1.Main.AggL26CChk
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop1»
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop2»
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop1
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop2
+public import LeanVM.Guest.B1.Digest.LoopComplete
+public import LeanVM.Guest.Exact.Defs
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Main.Aggregate
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # A child's record and weight, completely

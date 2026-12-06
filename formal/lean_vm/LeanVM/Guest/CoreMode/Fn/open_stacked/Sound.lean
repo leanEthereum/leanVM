@@ -8,15 +8,21 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.Fam
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.Data
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.B1.Whir.DataAll
-public import LeanVM.Guest.B1.Whir.FactsSound
-public import LeanVM.Guest.B1.Whir.LanePin
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.FactsSound
+import LeanVM.Guest.B1.Whir.LanePin
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.Whir.Flatness
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.open_stacked
 

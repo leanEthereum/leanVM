@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.CodewordComplete
+public import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The codeword's walks, by the steps they use

@@ -8,12 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Placement.Common
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«column_selector__L»
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Selectors.BlockSelector
+import LeanVM.Guest.Data.ValNames.column_selector__L
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Selectors.Interface
+import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The selector tables' entries
@@ -406,25 +410,21 @@ def csPre (κ : ℕ) : List Stmt :=
 /-- The value `column_selector__L{κ}` returns. -/
 def csRet (κ : ℕ) : ℕ := if κ = 32 then 4 else csC κ (csN κ)
 
+/-- The parameters `csCheck` and `csFound` name. -/
+abbrev csParams : List V := [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"),
+    .n (valf% «column_selector» "sel_g")]
+
 /-- The function found by index is the template. -/
 noncomputable def csCheck (κ : ℕ) : Bool :=
-  match coreProgram.find? (lName columnSelectorS κ) with
-  | some fn => decide (fn.params = [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")]) &&
-      stmtsEqb fn.body (csPre κ ⧺ [.ret [.n (csRet κ)]])
-  | none => false
+  fnIs coreProgram (lName columnSelectorS κ) csParams
+    (csPre κ ⧺ [.ret [.n (csRet κ)]])
 
 theorem csCheck_all : (List.range 31).all csCheck = true := by decide +kernel
 
 theorem csFound {κ : ℕ} (hκ : κ < 31) : ∃ fn : Fn,
-    coreProgram.find? (lName columnSelectorS κ) = some fn ∧ fn.params = [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")] ∧
+    coreProgram.find? (lName columnSelectorS κ) = some fn ∧ fn.params = csParams ∧
       fn.body = csPre κ ⧺ [.ret [.n (csRet κ)]] := by
-  have h := List.all_eq_true.mp csCheck_all κ (List.mem_range.mpr hκ)
-  unfold csCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound (List.all_eq_true.mp csCheck_all κ (List.mem_range.mpr hκ))
 
 theorem csNibT_noRet (κ k : ℕ) : Stmt.noRetList (csNibT κ k) = true := by
   unfold csNibT; split <;> rfl

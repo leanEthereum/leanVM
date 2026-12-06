@@ -6,14 +6,10 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.Deferred
-public import LeanVM.Guest.Child.Reads
-public import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Protocol.Verifier.Cost
 
 /-!
 # Query positions in range

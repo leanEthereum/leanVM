@@ -7,27 +7,25 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.VerifySub.H.Runs
 public import LeanVM.Guest.B1.VerifySub.BoundsB
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Bits.BusGrindPlaced
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Bits.Log2PlacedAll
-public import LeanVM.Guest.B1.Ring.CompleteB
+import LeanVM.Guest.B1.Fs.SqueezePoint
+import LeanVM.Guest.B1.Fs.MessageComplete
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Bits.GPower
-public import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.B1.Bits.GPower
+import LeanVM.Guest.B1.Fwd.PureIn
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Fs.LeafPlaced
+import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Gkr.VbgWords
 public import LeanVM.Guest.B1.Gkr.VbgAt
 public import LeanVM.Guest.B1.Gkr.VbgBound
 public import LeanVM.Guest.Memory.LoopPre
-public import LeanVM.Guest.B1.Tables.FlatLiftT
+import LeanVM.Guest.B1.Tables.FlatLiftT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.B1.Gkr.VbgMem
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Guest.Lift.RegD
 
 /-!
 # The plain callees, bounded

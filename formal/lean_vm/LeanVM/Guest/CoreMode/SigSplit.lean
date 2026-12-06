@@ -43,7 +43,7 @@ noncomputable def postRP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (r : Mode.Rng)
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
       | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
       (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
-        (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRB G Cf np r || postRNIn Cf.X Cf.fn.body G np Cf.H r
+        (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r
 
 /-- `sigOk`'s promised runs. -/
 noncomputable def sigOkPostR (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) : Bool := G.postR.all (postRP G Cf np nr)

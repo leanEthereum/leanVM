@@ -1,14 +1,14 @@
 module
 
 public import Statement.Prover.Bus
-public import LeanVM.Prover.Mle
+import LeanVM.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Bus
 public import Statement.Prover.Whir
 public import LeanVM.Prover.Corr
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
-public import LeanVM.Protocol.RingVerifier
+import LeanVM.Protocol.RingVerifier
 public import Statement.Prover.Gkr
-public import LeanVM.Prover.Sumcheck
+import LeanVM.Prover.Sumcheck
 public import LeanVM.Protocol.EndToEnd.Complete.Gkr
 import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Finset
@@ -17,25 +17,42 @@ public import Statement.Prover.Mle
 public import LeanVM.Protocol.EndToEnd.Complete.Table
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Prover.WhirTables
-public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
+import LeanVM.Prover.WhirTables
+import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Facts.Verifier
-public import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Prover.Keccak.Reduction
 public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
 public import Statement.Prover.Prove
-public import LeanVM.Prover.Refine
 public import LeanVM.Prover.Witness
-public import LeanVM.Prover.Ntt
-public import LeanVM.Protocol.WithHash
-
--- LeanVM/Prover/BusLeaves.lean
-section
+import LeanVM.Prover.Ntt
 
 /-!
-# The leaves
+# The executable prover is the specification's honest prover
+
+`LeanVM.Prover.honestScript`, the statement's executable prover, makes the moves of the
+specification's honest prover at the execution's witness (`corr_honestScript`), phase by phase.
+In order:
+
+* the leaves: the instance's columns as arrays (`ColsOk`) and the specification's leaves;
+* ring switching (`corr_ringFast`);
+* the GKR step's rounds and the batched GKR;
+* the bus phase (`corr_busFast`);
+* the table sumcheck: its building blocks, its round table by table (`claimOf_snoc_split`) and the
+  phase (`corr_tableFast`);
+* the weight table of the stack claims (`toList_basisTableA`) and the opening
+  (`corr_openingFast`);
+* the Keccak phase (`corr_keccakPhase`);
+* the whole prover (`corr_honestScript`).
+-/
+
+namespace LeanVM.Prover
+
+@[expose] public section
+
+/-!
+## The leaves
 
 The instance's columns are given as arrays `cols`, indexed by the verifier's global column number:
 `cols.getD (refCol c) #[]` is column `c`'s table (`ColsOk`).
@@ -48,14 +65,12 @@ The instance's columns are given as arrays `cols`, indexed by the verifier's glo
   the specification's**, at the verifier's layout.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol (Column)
-
-@[expose] public section
 
 /-- **The columns as arrays**: entry `refCol c` of `cols` is column `c`'s table. -/
 def ColsOk (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (cols : Array
@@ -63,7 +78,7 @@ def ColsOk (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (
     Prop :=
   ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray
 
-/-! ## Arrays and lists -/
+/-! ### Arrays and lists -/
 
 /-- An array of a function of the indices is that function over the range. -/
 theorem toList_ofFn_eq_map {α : Type} {n : ℕ} (f : Fin n → α) (g : ℕ → α)
@@ -83,7 +98,7 @@ theorem getD_map_ofK (l : List K) (i : ℕ) : (l.map ofK).getD i 0 = ofK (l.getD
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_map]
   cases l[i]? <;> simp
 
-/-! ## Stacking -/
+/-! ### Stacking -/
 
 theorem toList_foldl_append {β : Type} (tab : β → Array E) : ∀ (l : List β) (acc : Array E),
     (l.foldl (fun acc b ↦ acc ++ tab b) acc).toList = acc.toList ++ l.flatMap fun b ↦ (tab b).toList
@@ -115,7 +130,7 @@ theorem stackLeaves_congr {sizes : List ℕ} {tabs tabs' : ℕ → List E} (D : 
     flatMap_congr' fun b hb ↦ h b (mem_stackOrder.mp hb)
   rw [stackLeaves, stackLeaves, hf]
 
-/-! ## Powers -/
+/-! ### Powers -/
 
 theorem powsA_spec (a : E) (c : ℕ) : ∀ n : ℕ,
     (Nat.fold n (fun _ _ (acc : Array E × E) ↦ (acc.1.push acc.2, acc.2 * a))
@@ -138,7 +153,7 @@ theorem getD_powsA (a : E) {n y : ℕ} (hy : y < n) : (powsA a n).getD y 0 = a ^
 theorem getD_powsA_gen {n y : ℕ} (hy : y < n) : (powsA gen n).getD y 0 = Protocol.Verifier.gpow y :=
   getD_powsA gen hy
 
-/-! ## The columns -/
+/-! ### The columns -/
 
 section Cols
 
@@ -223,15 +238,9 @@ theorem toList_bcTabA {N : ℕ} (hN : 2 ^ prog.logSize ≤ N) (β : E) (w : List
 end Cols
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/Ring.lean
-section
 
 /-!
-# Ring switching
+## Ring switching
 
 `corr_ringFast`: `ringFast point slices` makes the moves of the specification's
 `hRing point slices` (a grind and sixteen challenges, nothing sent), and the specification's
@@ -239,11 +248,9 @@ result is the target with the weight `ringWeight point · (ringCoefficients f g)
 executable's result.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Complete
-
-@[expose] public section
 
 /-- Receiving `n` challenges gives `n` challenges. -/
 theorem corr_sampleN : ∀ n : ℕ,
@@ -273,15 +280,9 @@ theorem corr_ringFast (point slices : List E) :
   rw [Protocol.Ring.verifier_ringTarget]
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/GkrRound.lean
-section
 
 /-!
-# The GKR step's rounds
+## The GKR step's rounds
 
 * `Script.AllRet`, `Corr.bind_allRet`, `allRet_sampleN`: a property of every result of a script,
   and the composition of `Corr` along a script whose results have it (the fresh coordinates of a
@@ -296,14 +297,12 @@ section
 * `gkrRound_eval`: **a round's coefficients evaluate as the specification's `stepClaim`**.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
 
-@[expose] public section
-
-/-! ## Results of a script -/
+/-! ### Results of a script -/
 
 /-- Every result of the script satisfies `P`. -/
 def Script.AllRet {α : Type} (P : α → Prop) : Script α → Prop
@@ -346,7 +345,7 @@ theorem Corr.bind_allRet {α γ δ : Type} {P : α → Prop} {S : γ → δ → 
   | .commit _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
   | .query k, h => fun rows ↦ Corr.bind_allRet hk (k rows) (h rows)
 
-/-! ## The stateful sumcheck, while coordinates remain -/
+/-! ### The stateful sumcheck, while coordinates remain -/
 
 /-- **The stateful sumcheck makes the specification's moves** for `N` rounds in all: given an
 invariant under which, while rounds remain, the state's `count` coefficients evaluate as the
@@ -380,7 +379,7 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
     simp only [Corr, List.append_assoc, List.singleton_append] at h3 ⊢
     exact ⟨by rw [h1], by simp [h2], h3⟩
 
-/-! ## Coefficient lists -/
+/-! ### Coefficient lists -/
 
 /-- **A product of lines**, expanded into coefficients. -/
 theorem foldLines (lo hi : ℕ → E) (x : E) : ∀ n : ℕ,
@@ -431,7 +430,7 @@ theorem polyEval_gkrRound (h : ℕ) (c : E) (st : GkrFold) (x : E) :
     rw [length_scaleCoeffs]; exact (polyEval_rowPoly h st c b 0).1) x).2]
   exact sum_congr rfl fun b _ ↦ by rw [polyEval_scaleCoeffs, (polyEval_rowPoly h st c b x).2]
 
-/-! ## Extensions in one coordinate -/
+/-! ### Extensions in one coordinate -/
 
 /-- The equality weight is affine in any one coordinate of its second point. -/
 theorem eqEval_affine (X : E) : ∀ (a u v : List E),
@@ -462,7 +461,7 @@ theorem multilinearEval_affine {C : List E} (u v : List E)
   rw [eqEval_affine]
   ring
 
-/-! ## The folded layers -/
+/-! ### The folded layers -/
 
 /-- **A folded layer**: `2^(h + r)` entries, entry `j + 2^h·b` the layer's extension at the child
 bits `j`, the challenges `pre`, the remaining bits `b`. -/
@@ -528,7 +527,7 @@ theorem toList_eq_child {C : List E} {T : Array E} {h : ℕ} {x : List E}
   rw [e]
   simp [child]
 
-/-! ## The round -/
+/-! ### The round -/
 
 /-- A product over a range, as a list. -/
 theorem list_prod_map_range (f : ℕ → E) : ∀ n : ℕ,
@@ -579,15 +578,9 @@ theorem gkrRound_eval {C₀ C₁ C₂ : List E} {h : ℕ} {p : List E} {c : E} {
   ring
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/Gkr.lean
-section
 
 /-!
-# The batched GKR
+## The batched GKR
 
 * `getD_treeLayers`: the stored layers are the specification's `up k L`;
 * `corr_gkrStep`: one step (`gkrStepA`) makes the moves of `hStep`, to the same state, whose values
@@ -597,14 +590,12 @@ section
   coordinates and the values the three leaf lists' extensions there.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete Finset
 
-@[expose] public section
-
-/-! ## The layers -/
+/-! ### The layers -/
 
 theorem toList_mulPairsA (t : Array E) : (mulPairsA t).toList = mulPairs t.toList := by
   apply List.ext_getElem (by simp [mulPairsA, length_mulPairs])
@@ -639,7 +630,7 @@ theorem root_eq_prod {A : List (Array E)} {L : List E} {D : ℕ} (hL : L.length 
   · rw [hu] at hp; simpa using hp
   · rw [hu] at hl; simp at hl
 
-/-! ## One step -/
+/-! ### One step -/
 
 /-- The invariant of a step's sumcheck after the challenges `pre`: the remaining coordinates, and
 the three folded layers. -/
@@ -710,7 +701,7 @@ theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length
   rw [multilinearEval_child (hC L₀ h₀) hx hy, multilinearEval_child (hC L₁ h₁) hx hy,
     multilinearEval_child (hC L₂ h₂) hx hy]
 
-/-! ## The walk -/
+/-! ### The walk -/
 
 /-- The walk's invariant `n` levels above the leaves: the point has the layer's coordinates, and
 below the roots the values are the layers' extensions there. -/
@@ -751,7 +742,7 @@ theorem corr_gkrLayers {L₀ L₁ L₂ : List E} {D : ℕ} (h₀ : L₀.length =
       obtain ⟨rfl, hpl, hv⟩ := hab
       exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ n a ⟨hpl, fun _ ↦ hv⟩
 
-/-! ## The GKR -/
+/-! ### The GKR -/
 
 /-- **The batched GKR makes the moves of `hGkr`**, to the same result: the third root, a point of
 `D` coordinates, and the three leaf lists' extensions there. -/
@@ -771,15 +762,9 @@ theorem corr_gkrA {L₀ L₁ L₂ : List E} {D : ℕ} (hD : 0 < D) (h₀ : L₀.
   exact ⟨rfl, by simpa using hpl, hv hD⟩
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/Bus.lean
-section
 
 /-!
-# The bus phase
+## The bus phase
 
 * `toList_pushLeaves`, `toList_pullLeaves`, `toList_countLeaves`: at the verifier's layout, the
   leaves filled into arrays from the columns (`ColsOk`) are the specification's honest leaves;
@@ -787,14 +772,12 @@ section
   stored layers (`corr_gkrA`), and the framework values from the arrays (`mleK_col`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd.Complete
 open LeanVM.Protocol (Column)
-
-@[expose] public section
 
 section Sides
 
@@ -921,7 +904,7 @@ theorem toList_countLeaves (hcols : ColsOk prog s q cols) :
 
 end Sides
 
-/-! ## The bytecode's share -/
+/-! ### The bytecode's share -/
 
 section Share
 
@@ -930,7 +913,8 @@ variable (prog : LeanIsaProgram)
 /-- The stacked bytecode's slots, computed, are the specification's `slotList`. -/
 theorem toList_bytecodeSlotsA (z : List E) (hz : z.length = prog.logSize) :
     (bytecodeSlotsA (bytecodeWords prog).toArray prog.logSize z).toList = slotList prog z := by
-  apply List.ext_getElem (by simp [bytecodeSlotsA, length_slotList, busBits])
+  apply List.ext_getElem
+    (by rw [Array.length_toList, bytecodeSlotsA, Array.size_ofFn, length_slotList]; rfl)
   intro x h1 h2
   have hx : x < 16 := by simpa [length_slotList] using h2
   rw [← List.getD_eq_getElem _ (0 : E) h2, getD_slotList prog z hx]
@@ -942,7 +926,7 @@ theorem toList_bytecodeSlotsA (z : List E) (hz : z.length = prog.logSize) :
     have : (x + 1) * 2 ^ prog.logSize ≤ 2 ^ prog.logSize * 16 := by
       rw [mul_comm]; exact Nat.mul_le_mul_left _ (by omega)
     have h3 : x * 2 ^ prog.logSize + 2 ^ prog.logSize ≤ 2 ^ prog.logSize * 16 := by
-      nlinarith
+      linarith
     simp only [Array.toList_extract, List.extract_eq_take_drop, List.length_take, List.length_drop,
       hb, add_mul, one_mul, Nat.add_sub_cancel_left]
     omega
@@ -1022,7 +1006,7 @@ theorem corr_bytecodeShareA (w z : List E) (hw : w.length = 16) (hz : z.length =
 
 end Share
 
-/-! ## The phase -/
+/-! ### The phase -/
 
 attribute [local irreducible] Corr Script.grindBits in
 /-- **The bus phase makes the moves of `hBus`**, from the instance's columns as arrays. -/
@@ -1067,15 +1051,9 @@ theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ 
     (corr_bytecodeShareA prog w _ hw16 hz)
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/TableMle.lean
-section
 
 /-!
-# The table sumcheck's building blocks
+## The table sumcheck's building blocks
 
 * `multilinearEval_foldHigh`: fixing a table's highest coordinate at `c` (`foldHigh`) and
   extending at `p` is extending the table at `p ++ [c]`; `multilinearEval_line`: on a cube point
@@ -1087,16 +1065,14 @@ section
   (`consPart`, `formPart`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Complete Finset
 open LeanVM.Protocol.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (consPart formPart FormsDeg2
   multilinearEval_boolPoint_getD)
 
-@[expose] public section
-
-/-! ## Arrays -/
+/-! ### Arrays -/
 
 theorem toList_getD (a : Array E) (i : ℕ) : a.toList.getD i 0 = a.getD i 0 := by
   simp
@@ -1166,7 +1142,7 @@ theorem multilinearEval_line (a : Array E) (m : ℕ) (ha : a.size = 2 ^ (m + 1))
     multilinearEval_boolPoint_getD m _ x (by simp [size_foldHigh, hs]) hx, toList_getD,
     getD_foldHigh X a x (by omega), hs]
 
-/-! ## Polynomials in the round's variable -/
+/-! ### Polynomials in the round's variable -/
 
 /-- A monomial with each column a line is the product of the lines. -/
 theorem polyEval_termPoly (line : ℕ → E × E) (X : E) : ∀ (m : List ℕ) (a : List E) (c : E),
@@ -1220,7 +1196,7 @@ theorem length_formPoly (terms : List (List ℕ × E)) (line : ℕ → E × E)
     (h : ∀ term ∈ terms, term.1.length ≤ 2) : (formPoly terms line).length ≤ 3 :=
   length_formPoly_foldl line terms [] (by simp) h
 
-/-! ## Loops as sums -/
+/-! ### Loops as sums -/
 
 theorem fold_add_eq_sum (f : ℕ → E) : ∀ n : ℕ,
     Nat.fold n (fun x _ acc ↦ acc + f x) 0 = ∑ x ∈ range n, f x
@@ -1273,7 +1249,7 @@ theorem length_tableRound (e : List E) (logs : List ℕ) (terms : Array (List (L
         rw [length_scaleCoeffs]; exact length_formPoly _ _ (hd t ht)
     omega
 
-/-! ## A table's polynomial -/
+/-! ### A table's polynomial -/
 
 private theorem foldl_mul_col (col : ℕ → E) (m : List ℕ) (a : E) :
     m.foldl (fun acc i ↦ acc * col i) a = a * (m.map col).prod := by
@@ -1349,15 +1325,9 @@ theorem rowTerms_deg (cp fp : List E) (forms : List (List Form)) (t : ℕ) (hd :
     exact hmc
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/TableSpec.lean
-section
 
 /-!
-# The table sumcheck's round, table by table
+## The table sumcheck's round, table by table
 
 The specification's running claim after the challenges `pre` and `X`
 (`LeanVM.Protocol.EndToEnd.Complete.claimOf`) sums the honest summand over the `m` coordinates
@@ -1370,14 +1340,12 @@ the table weight's factors at `pre` (`preWeight`):
 * a taller table (active) contributes `ω_t · (1 + e_m + X) · Σ_x eq(e_{<m}, x) · Q_t(x, X)`.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
 open LeanVM.Protocol.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete
-
-@[expose] public section
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : LeanVM.Protocol.Column (leanIsaμ prog s))
 
@@ -1491,15 +1459,9 @@ theorem claimOf_snoc_split {bus : BusResult} (hb : BusGood prog s q bus) (cp fp 
     ring
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/Table.lean
-section
 
 /-!
-# The table phase, executable, against its specification
+## The table phase, executable, against its specification
 
 * `TInv pre st`: after the challenges `pre`, the state's weights are the products of the tables'
   weight factors at `pre` (`preWeight`), and each table's folded columns are the extensions of its
@@ -1510,7 +1472,7 @@ section
 * `corr_tableFast`: **the executable table phase makes the specification's moves**.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.Whir.Complete Finset
@@ -1518,12 +1480,10 @@ open LeanVM.Protocol.EndToEnd (boolPoint)
 open LeanVM.Protocol.EndToEnd.Complete (coeffsOf hSumcheck)
 open LeanVM.Protocol.EndToEnd.Complete
 
-@[expose] public section
-
-/-! ## A bounded stateful sumcheck -/
+/-! ### A bounded stateful sumcheck -/
 
 /-- **The stateful sumcheck makes the specification's moves**, for at most `N` rounds: as
-`corr_sumcheckBy_lt` (`Prover.GkrRound`), the invariant's round and fold facts needed only before the `N`-th
+`corr_sumcheckBy_lt` (above), the invariant's round and fold facts needed only before the `N`-th
 challenge; the challenges are as many as the rounds. -/
 theorem corr_sumcheckBy_le {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : count ≤ 2 ^ 128)
     (claimOf : List E → E) (round : σ → List E) (fold : σ → E → σ) (Inv : List E → σ → Prop)
@@ -1555,7 +1515,7 @@ theorem corr_sumcheckBy_le {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
     simp only [Corr, List.append_assoc, List.singleton_append] at h3 h4 ⊢
     exact ⟨by rw [h1], by simp [h2], h3, h4⟩
 
-/-! ## The state's invariant -/
+/-! ### The state's invariant -/
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : LeanVM.Protocol.Column (leanIsaμ prog s))
 
@@ -1604,7 +1564,7 @@ theorem getD_evalsAt (t : Fin 6) (r : List E) (i : ℕ) (hi : i < width (opIdx t
   rw [List.getD_eq_getElem _ _ (by simp [evalsAt, hi])]
   simp [evalsAt]
 
-/-! ## The round -/
+/-! ### The round -/
 
 variable {prog s q}
 
@@ -1657,7 +1617,7 @@ theorem tableRound_eq {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : Lis
       simp only [rowLine, getD_of_size_le (st.cols.getD t #[]) i #[] (by omega)]
       simp
 
-/-! ## The fold -/
+/-! ### The fold -/
 
 theorem getD_map_lt {α β : Type} (f : α → β) (a : Array α) (i : ℕ) (d : α) (d' : β)
     (h : i < a.size) : (a.map f).getD i d' = f (a.getD i d) := by
@@ -1727,7 +1687,7 @@ theorem tableFold_inv (bus : BusResult) (logs : List ℕ) (hlogs : logs = tableL
           (by simp only [List.length_append, List.length_singleton]; omega),
         List.drop_eq_nil_of_le (as := pre) (i := nRounds s - s.τ t) (by omega)]
 
-/-! ## The start and the end -/
+/-! ### The start and the end -/
 
 /-- A table's column, lifted, read off the instance's columns. -/
 theorem getD_tableInit (cols : Array (Array K))
@@ -1786,7 +1746,7 @@ theorem finalEvals_eq (bus : BusResult) (pre : List E) (st : TableState)
   rw [getElem_eq_getD _ i _ #[]]
   simp only [multilinearEval, List.foldl_nil, List.headD_eq_getD, toList_getD]
 
-/-! ## The phase -/
+/-! ### The phase -/
 
 /-- The constraint powers have the two `JUMP` needs. -/
 theorem two_le_cpOf (xi : E) : 2 ≤ (cpOf xi).length := by
@@ -1933,15 +1893,9 @@ theorem corr_tableFast (cols : Array (Array K))
   exact Corr.bind_same Script.sampleE key
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/WhirBasis.lean
-section
 
 /-!
-# The weight table of the stack claims
+## The weight table of the stack claims
 
 `toList_basisTableA`: the executable `basisTableA μ scales claims` is the specification's
 `basisTable μ scales (claims.map ClaimDesc.denote)`. On the cube, a column claim's weight
@@ -1953,14 +1907,12 @@ equality kernel of its point on the whole stack. The scatter adds them in place
 (`addSlice_spec`); a claim of another shape adds its weight's formula everywhere (`addFull`).
 -/
 
-namespace LeanVM.Prover.Enc
+namespace Enc
 
 open LeanVM.Parameters LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr Finset
 
-@[expose] public section
-
-/-! ## Scatter -/
+/-! ### Scatter -/
 
 theorem ite_T {α : Type} {c : Prop} [Decidable c] (h : c) (a b : α) :
     (if c then a else b) = a := by simp [h]
@@ -2001,7 +1953,7 @@ theorem addFull_spec (μ : ℕ) (w : List E → E) (s : E) (acc : Array E) :
       ∀ y < acc.size, (addFull μ w s acc).getD y 0 = acc.getD y 0 + s * w (boolPoint μ y) :=
   ⟨by simp [addFull], fun y hy ↦ by rw [addFull, Array.getD_ofFn _ hy, cubePoint_eq]⟩
 
-/-! ## The weights on the cube -/
+/-! ### The weights on the cube -/
 
 theorem div_eq_iff_block {y v B : ℕ} :
     y / 2 ^ v = B ↔ B * 2 ^ v ≤ y ∧ y < B * 2 ^ v + 2 ^ v := by
@@ -2142,7 +2094,7 @@ theorem ringSwitchClaim_boolPoint {layout : Layout} {target : E} {point f g : Li
     ringWeight_boolPoint hlen hf hg (Nat.mod_lt _ (by positivity))]
   split <;> simp
 
-/-! ## The scatter -/
+/-! ### The scatter -/
 
 theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : acc.size = 2 ^ μ) :
     (addClaim μ acc s d).size = 2 ^ μ ∧
@@ -2248,16 +2200,10 @@ theorem toList_basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc
     simp only [cubePoint_eq, batchedBasis, List.map_map]
     rfl
 
-end
-end LeanVM.Prover.Enc
-
-end
-
--- LeanVM/Prover/Whir.lean
-section
+end Enc
 
 /-!
-# The opening
+## The opening
 
 `corr_openingFast`: the executable opening on claim descriptions,
 `openingFast μ R q.values.toArray claims`, is the specification's
@@ -2266,13 +2212,11 @@ levels `levelsA`, from the same stack table (`toList_stackTableA`) and the same 
 (`toList_basisTableA`), so it makes the same moves.
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Complete LeanVM.Protocol.EndToEnd
 open LeanVM.Prover.Enc
-
-@[expose] public section
 
 /-- **The executable opening is the specification's.** -/
 theorem openingFast_eq {μ : ℕ} (R : ℕ) (q : Column μ) (claims : List ClaimDesc) :
@@ -2293,15 +2237,9 @@ theorem corr_openingFast {μ : ℕ} (R : ℕ) (q : Column μ) (claims : List Cla
   exact Corr.mono (fun _ _ _ ↦ trivial) _ _ (Corr.refl _)
 
 end
-end LeanVM.Prover
-
-end
-
--- LeanVM/Prover/Keccak.lean
-section
 
 /-!
-# The Keccak phase
+## The Keccak phase
 
 `corr_keccakPhase`: given the instance's columns as arrays indexed by the verifier's column
 numbers (`cols`, the witness's), and claims whose output lanes are the `KECCAK` table's
@@ -2310,19 +2248,14 @@ evaluations' (`evaluations`), at a point of its `τ` coordinates, the executable
 `q_keccak`'s column of `cols` agrees with the honest stack's `q_keccak` words (`qkH`) on its
 `2^(τ + 6)` words (`colAgree_qk`).
 
-The modules: `Keccak/Tables` (loops, equality tables, folded tables, coefficient lists, bits),
-`Keccak/States` (the masks are the bits entering χ), `Keccak/Product` (`G`'s coefficients),
-`Keccak/Rounds` (the bounded stateful sumcheck, the openings' products), `Keccak/Pack`,
-`Keccak/Position`, `Keccak/Layer`, `Keccak/Open`, `Keccak/Reduction`.
+The reduction's prover is `Keccak/Reduction.lean` (`corr_keccak`).
 -/
 
-namespace LeanVM.Prover.KeccakGkr
+namespace KeccakGkr
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr
 open LeanVM.Protocol LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete
-
-@[expose] public section
 
 variable (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
 
@@ -2367,18 +2300,10 @@ theorem corr_keccakPhase (cols : Array (Array K))
   exact Corr.bind (fun _ _ _ ↦ trivial) _ _ (corr_keccak (colAgree_qk prog s q cols hcols)
     (by rw [hlen, tau_sub_add]) _)
 
-end
-end LeanVM.Prover.KeccakGkr
-
-end
-
--- LeanVM/Prover/Assemble.lean
-section
-
-@[expose] public section
+end KeccakGkr
 
 /-!
-# The honest prover is the specification at the execution's witness
+## The honest prover is the specification at the execution's witness
 
 * `corr_honestScript`: at a valid execution within the cap and a valid rate, the honest script
   (`LeanVM.Prover.honestScript`) of the execution's witness (`witness?`) makes the moves of the
@@ -2394,7 +2319,7 @@ section
   table's through the claim-list form, `follows_of_bind_ret`).
 -/
 
-namespace LeanVM.Prover
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
@@ -2403,7 +2328,7 @@ open LeanVM.Protocol.Whir.Complete
 open Air.Flat (EnsembleWitness)
 open OracleComp
 
-/-! ## Scripts: associativity, results -/
+/-! ### Scripts: associativity, results -/
 
 namespace Script
 
@@ -2542,7 +2467,7 @@ theorem noQuery_hPub (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ 
   unfold hPub
   repeat' nqstep
 
-/-! ## The Keccak phase's honest script opens nothing -/
+/-! ### The Keccak phase's honest script opens nothing -/
 
 section KeccakNoQuery
 
@@ -2602,7 +2527,7 @@ end KeccakNoQuery
 
 end NoQueryScripts
 
-/-! ## A phase's script beside the verifier's phase -/
+/-! ### A phase's script beside the verifier's phase -/
 
 /-- **A script beside the program another script follows** makes that script's moves where it
 does, and ends in the program's result, related to the other's result as the simulation relates
@@ -2700,7 +2625,7 @@ theorem layoutOk_verifierLayout {prog : LeanIsaProgram} {s : Sizes} (h : LayoutO
   simp only [h, ↓reduceIte] at e
   exact Claims.buildLayout_ok e
 
-/-! ## The commitment's out-of-domain sample -/
+/-! ### The commitment's out-of-domain sample -/
 
 /-- The stack's extension off its array is the out-of-domain claim's value. -/
 theorem mleK_stack {μ : ℕ} (q : Column μ) (z : List E) (hz : z.length = μ) :
@@ -2725,7 +2650,7 @@ theorem corr_oodFast {μ : ℕ} (q : Column μ) :
   rw [mleK_stack q a hl]
   exact Corr.bind_same _ fun _ ↦ Corr.ret_ret rfl
 
-/-! ## The honest script makes the specification's moves -/
+/-! ### The honest script makes the specification's moves -/
 
 section Honest
 
@@ -2828,8 +2753,8 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
 
 end Honest
 
+end
+
+end
+
 end LeanVM.Prover
-
-end
-
-end

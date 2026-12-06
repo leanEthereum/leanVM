@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Renumber
-import LeanVM.Guest.Value.KeccakLayout
 
 /-!
 # Forward evaluation
@@ -30,8 +29,7 @@ condition `Side` (a pointer in `K` with a defined word, a nonzero divisor, an as
 
 namespace LeanVM.Guest.B1.Fwd
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 

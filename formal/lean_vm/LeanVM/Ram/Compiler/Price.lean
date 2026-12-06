@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Ram.Compiler.Basic
 public meta import LeanVM.Ram.Compiler.Basic
+import LeanVM.Ram.Compiler.Lemmas
 
 /-!
 # The compiler's prices

@@ -13,15 +13,25 @@ public import LeanVM.Guest.B1.Da.DvHonest
 public import LeanVM.Guest.B1.Da.LoopsComplete
 public import LeanVM.Guest.B1.Da.WeightsAt
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_blob_loop0»
+import LeanVM.Guest.Data.ValNames.da_verify_blob_loop0
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Da.CellPops
-public import LeanVM.Guest.B1.Da.AtTB
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
-public import LeanVM.Guest.B1.Da.Padding
+import LeanVM.Guest.B1.Da.CellPops
+import LeanVM.Guest.B1.Da.AtTB
+import LeanVM.Guest.Data.ValNames.da_verify_cell
 public import LeanVM.Guest.B1.Da.VecCChk
 public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.B1.Common.MutePops
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.Budget.Kids
+public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Da.BlobChk
+import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # A blob's cell loop, popping its cells' symbols

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CHonAlloc
 public import LeanVM.Guest.B1.Whir.CHonLvC
+public import LeanVM.Guest.B1.Whir.CFinEval
 
 /-!
 # A level's step

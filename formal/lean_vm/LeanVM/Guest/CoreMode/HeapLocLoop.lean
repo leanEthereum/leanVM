@@ -6,9 +6,16 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocSound
+import LeanVM.Guest.CoreMode.HeapLocSound
 public import LeanVM.Guest.CoreMode.HeapLocPre
 public import LeanVM.Guest.Memory.LoopPath
+public import LeanVM.Guest.CoreMode.HeapLocWit
+public import LeanVM.Guest.CoreMode.HeapCSpec
+import LeanVM.Guest.CoreMode.HeapLocReads
+import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Guest.CoreMode.HeapCRet
+import LeanVM.Parameters.Field
 
 /-!
 # `okLoop` meets `HeapCSpec`

@@ -1,5 +1,10 @@
 module
 
+public import LeanVM.Ram.Rules.Words
+public import LeanVM.Ram.Lang.Rewrite
+public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
+import LeanVM.Ram.Compiler
+import Clean.Circuit.Explicit
 public import LeanVM.Ram.Extractor.Lib
 
 /-!
@@ -12,9 +17,8 @@ Keccak-f[1600] on states as vectors (`keccakFD`, `AS/Fast/Keccak.lean`): each ro
 namespace LeanVM.Ram.Extractor
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
-open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
+open LeanVM.Extraction LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
 
 @[expose] public section
 

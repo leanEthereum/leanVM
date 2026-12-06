@@ -1,6 +1,12 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkPre
+import LeanVM.Ram.Price.Decoder.LinkPre
+public import LeanVM.Ram.Price.Decoder.LinkLanes
+public import LeanVM.Ram.Price.Decoder.Key
+public import LeanVM.Ram.Decoder.CompiledReplay
+import LeanVM.Ram.Price.Decoder.Replay
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the replay

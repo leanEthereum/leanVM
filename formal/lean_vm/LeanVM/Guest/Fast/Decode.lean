@@ -1,6 +1,6 @@
 module
 
-public import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.Fast.DiscreteLog
 public import LeanVM.Guest.EndFinal
 public import LeanVM.Guest.Fast.Main
 

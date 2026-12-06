@@ -6,11 +6,29 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+public import LeanVM.Guest.B1.KeccakGkr.LayerT
+public import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.LoopTree
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B1.KeccakGkr.LayerCLift1
+import LeanVM.Guest.B1.KeccakGkr.LayerSecB
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The pack rounds' cursors

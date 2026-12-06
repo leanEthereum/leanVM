@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.Budget.BoundedL
 public import LeanVM.Guest.B1.Main.CompleteE
+public import LeanVM.Guest.Budget.Bounded
+import LeanVM.Guest.B1.Main.RelAtInE
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # Tree-predicate forms with `Every`

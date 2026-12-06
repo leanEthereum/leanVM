@@ -6,10 +6,15 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocReads
+import LeanVM.Guest.CoreMode.HeapLocReads
 public import LeanVM.Guest.CoreMode.HeapLocBody
-public import LeanVM.Guest.CoreMode.HeapCSplit
-public import LeanVM.Guest.CoreMode.HeapCRet
+import LeanVM.Guest.CoreMode.HeapCSplit
+import LeanVM.Guest.CoreMode.HeapCRet
+public import LeanVM.Guest.CoreMode.HeapCSpec
+import LeanVM.Guest.CoreMode.HeapLocFact
+import LeanVM.Guest.CoreMode.HeapLocSpec
+import LeanVM.Guest.Bridge.Track
+import LeanVM.Guest.Memory.StaticSound
 
 /-!
 # `okBody` meets `HeapCSpec`

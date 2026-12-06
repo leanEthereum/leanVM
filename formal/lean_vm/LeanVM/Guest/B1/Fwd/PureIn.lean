@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Memory.Placed
 
 namespace LeanVM.Guest.B1.Tables
 

@@ -9,13 +9,14 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.H.Kids
-public import LeanVM.Guest.B1.Gkr.SpecInv
+import LeanVM.Guest.B1.Gkr.SpecInv
 public import LeanVM.Guest.B1.VerifySub.Sizes
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Gkr.VbgComplete
+import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Gkr.VbgComplete
 public import LeanVM.Guest.B1.Bits.BusGrind
-public import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+import LeanVM.Facts.Layout
 
 /-!
 The push side's and the stack's totals at the tables' heights, and the sizes `verify_tables`

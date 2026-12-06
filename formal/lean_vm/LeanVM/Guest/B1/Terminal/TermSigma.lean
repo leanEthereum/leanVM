@@ -8,11 +8,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermEval
-public import LeanVM.Protocol.EndToEnd.Complete.BusStack
+import LeanVM.Guest.B1.Terminal.TermEval
+import LeanVM.Protocol.EndToEnd.Complete.BusStack
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Terminal.TermKids
+public import LeanVM.Guest.B1.Terminal.TermFacts
+public import LeanVM.Guest.B1.Terminal.Claims
+import LeanVM.Guest.B1.Ring.Loop14Complete
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Terminal.Weights
+import LeanVM.Guest.B1.Placement.Kappas
 
 /-!
 # The terminal's honest valuation

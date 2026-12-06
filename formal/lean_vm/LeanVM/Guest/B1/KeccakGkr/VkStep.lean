@@ -6,12 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
-public import LeanVM.Guest.B1.KeccakGkr.KFormMath
-public import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.VkT
+public import LeanVM.Guest.B1.KeccakGkr.Interface
+import LeanVM.Guest.B1.KeccakGkr.FormT
+import LeanVM.Guest.B1.KeccakGkr.VkSpec
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 namespace LeanVM.Guest.B1.VerifySub
 

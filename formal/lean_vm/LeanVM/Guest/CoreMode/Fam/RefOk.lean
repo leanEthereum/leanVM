@@ -8,7 +8,14 @@
 
 module
 
-public import LeanVM.Guest.EndExecDefs
+public import LeanVM.Guest.Mode.Frame
+public import LeanVM.Prover.ExecuteComplete
+public import Clean.Utils.Field
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Semantics.KeccakCells
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # `RefOk` from the reference step

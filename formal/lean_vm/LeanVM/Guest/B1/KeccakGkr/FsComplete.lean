@@ -7,8 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.Lib
 public import LeanVM.Guest.B1.Fwd.Eval
+public import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The sponge templates, completely

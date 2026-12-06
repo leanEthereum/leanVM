@@ -8,9 +8,12 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
 import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Gkr.Rounds
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # A layer's head and middle, soundly

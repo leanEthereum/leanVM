@@ -8,12 +8,20 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.TermWeight
-public import LeanVM.Guest.B1.Exact.ColumnSelector
-public import LeanVM.Guest.B1.Exact.RsEqRun
-public import LeanVM.Guest.B1.VerifySub.CompleteBTE
+import LeanVM.Guest.B1.Exact.ColumnSelector
+import LeanVM.Guest.B1.Exact.RsEqRun
+import LeanVM.Guest.B1.VerifySub.CompleteBTE
 import LeanVM.Guest.LitRef
-public import LeanVM.Guest.B1.VerifySub.H.TermC
+import LeanVM.Guest.B1.VerifySub.H.TermC
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.H.Kids
+public import LeanVM.Guest.Exact.Ok
+public import LeanVM.Guest.B1.VerifySub.BoundsB
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.B1.Terminal.TermSigma
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Placement.Kappas
 
 /-!
 # The terminal, every node exact

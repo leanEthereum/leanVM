@@ -7,15 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsComplete
+import LeanVM.Guest.B1.Bits.QueryWindowsComplete
 public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.Memory.PopsNil
+import LeanVM.Guest.Memory.PopsNil
 public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Exact.Free
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import Statement.Verifier.Layout
+import LeanVM.Guest.Source
 
 /-!
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)

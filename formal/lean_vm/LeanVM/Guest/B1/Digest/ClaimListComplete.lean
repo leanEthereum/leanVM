@@ -7,15 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
-public import LeanVM.Guest.B1.Digest.CompleteSmall
+import LeanVM.Guest.B1.Digest.ClaimListCLast
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-public import LeanVM.Guest.B1.Digest.ClaimListCBig2
-public import LeanVM.Guest.B1.Digest.ClaimListCBig4
-public import LeanVM.Guest.B1.Digest.ClaimListCBig5
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.B1.Digest.ClaimListCBig2
+import LeanVM.Guest.B1.Digest.ClaimListCBig4
+import LeanVM.Guest.B1.Digest.ClaimListCBig5
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
+public import LeanVM.Guest.B1.Digest.ClaimListCChk
+public import LeanVM.Guest.B1.Digest.LoopComplete
 
 /-!
 # `claim_list_digest`, completely

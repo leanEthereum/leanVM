@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesBody0
-public import LeanVM.Guest.B1.Opening.QueriesBody1
-public import LeanVM.Guest.B1.Opening.QueriesBody2
-public import LeanVM.Guest.B1.Opening.QueriesBody3
+import LeanVM.Guest.B1.Opening.QueriesBody0
+import LeanVM.Guest.B1.Opening.QueriesBody1
+import LeanVM.Guest.B1.Opening.QueriesBody2
+import LeanVM.Guest.B1.Opening.QueriesBody3
 public import LeanVM.Guest.B1.Opening.QueriesLeaf
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 public import LeanVM.Guest.CoreData
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.CoreRef
 public import Mathlib.Tactic.IntervalCases
 

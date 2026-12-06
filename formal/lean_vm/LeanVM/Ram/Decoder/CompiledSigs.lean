@@ -1,6 +1,10 @@
 module
 
 public import LeanVM.Ram.Decoder.CompiledWhir
+public import LeanVM.Ram.Decoder.CompiledFlat
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledReplay
 
 /-!
 # The fast decoder compiled: the signatures, the DA matrix, the hints

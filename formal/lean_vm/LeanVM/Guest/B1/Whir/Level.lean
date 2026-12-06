@@ -6,14 +6,23 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.LevelRun
-public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.LevelB
 public import LeanVM.Guest.B1.Whir.LpSound
-public import LeanVM.Guest.B1.Whir.LqSound
+import LeanVM.Guest.B1.Whir.LqSound
 public import LeanVM.Guest.B1.Whir.DataSpec
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.LrpSound
+public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.B1.Whir.Commit
+public import LeanVM.Guest.B1.Whir.LevelSpec
+public import LeanVM.Guest.B1.Whir.Witness
+public import LeanVM.Guest.B1.Merkle.Meaning
+public import LeanVM.Protocol.OpenDecode
+import LeanVM.Guest.B1.Whir.QOpen
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A non-final level

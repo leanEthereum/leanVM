@@ -8,10 +8,15 @@
 module
 
 public import LeanVM.Guest.B1.Digest.MonoCLast
-public import LeanVM.Guest.B1.Digest.ChildListAt0
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L»
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_last__L
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Digest.PairComplete
+import LeanVM.Guest.B1.Digest.MonoLasts
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # The walk's last claims, completely

@@ -7,18 +7,22 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.Bus
-public import LeanVM.Guest.B1.VerifySub.Tail
-public import LeanVM.Guest.B1.Placement.Certify
-public import LeanVM.Guest.B1.Gkr.Holds
-public import LeanVM.Guest.B1.Tables.Vt.VerifyTables
+import LeanVM.Guest.B1.VerifySub.Bus
+import LeanVM.Guest.B1.VerifySub.Tail
+import LeanVM.Guest.B1.Placement.Certify
+import LeanVM.Guest.B1.Gkr.Holds
+import LeanVM.Guest.B1.Tables.Vt.VerifyTables
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.VerifySub.Front
-public import LeanVM.Guest.B1.VerifySub.Known
+import LeanVM.Guest.B1.VerifySub.Known
 public import LeanVM.Guest.B1.VerifySub.Split
 public import LeanVM.Guest.B1.Tables.InterfaceP
+public import LeanVM.Guest.B1.VerifySub.Sizes
+public import LeanVM.Guest.CoreData
+import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # The assembly's library

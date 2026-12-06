@@ -6,10 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Bases
 public import LeanVM.Guest.B1.Whir.CCalls
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CBlk
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The basis rows, honestly

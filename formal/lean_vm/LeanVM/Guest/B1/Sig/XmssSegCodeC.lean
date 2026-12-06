@@ -10,9 +10,15 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssSegCwC
 public import LeanVM.Guest.B1.Sig.XmssSegArms
-public import LeanVM.Guest.B1.Sig.XmssBound
+import LeanVM.Guest.B1.Sig.XmssBound
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.XmssSegStepC
+import LeanVM.Guest.B1.Sig.XmssStep
+import LeanVM.Guest.B1.Sig.CodewordComplete
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Sig.WotsGroupComplete
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The codeword in `main_loop2`, complete

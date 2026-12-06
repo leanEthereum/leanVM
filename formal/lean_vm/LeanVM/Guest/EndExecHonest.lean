@@ -7,8 +7,9 @@
 module
 
 public import LeanVM.Guest.EndExec
-public import LeanVM.Guest.HonestChildren
-public import LeanVM.Guest.Child.Agree
+import LeanVM.Guest.Child.Agree
+import LeanVM.Guest.Budget.Fits
+import LeanVM.Guest.Start
 
 @[expose] public section
 

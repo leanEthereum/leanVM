@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.InterfaceP
 import Sphincs.Codec
+public import Statement.LeanSphincs
 
 /-!
 # leanSPHINCS's verification by stages

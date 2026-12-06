@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Rules.Prim
+public import LeanVM.Ram.Code.Arrays
+import LeanVM.Ram.Repr
 
 /-!
 # Core rules: the array primitives

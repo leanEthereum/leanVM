@@ -6,10 +6,14 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.da_pad.EndExecCoreDa
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.Fn.da_pad.EndExecCoreDa
 public import LeanVM.Guest.CoreMode.Fn.da_pad.Fam
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import LeanVM.Guest.CoreMode.HeapCRun
 
 namespace LeanVM.Guest.EndExec
 

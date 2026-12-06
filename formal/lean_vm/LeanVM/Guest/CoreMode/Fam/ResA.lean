@@ -8,10 +8,19 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.Fam.LinkDefs
-public import LeanVM.Guest.B1.Digest.Range
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.B2C.CplSpec
+public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.B2C.FrameAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
+import Std.Tactic.BVDecide.Normalize.BitVec
 
 /-!
 # Linked callees' table reads

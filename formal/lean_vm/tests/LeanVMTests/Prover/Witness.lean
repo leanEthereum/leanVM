@@ -4,8 +4,17 @@ import Statement.Prover.Table
 import Statement.Prover.Columns
 import LeanVM.Prover.Witness
 
--- tests/LeanVMTests/Prover/Bus.lean
-section
+/-!
+# Tests: the executable bus, table sumcheck and witness
+
+The parts, in order:
+
+* Bus
+* The executable table sumcheck on a toy instance
+* The executable witness on a toy run
+-/
+
+/-! ## Bus -/
 
 namespace LeanVMTests.Prover.Bus
 
@@ -56,13 +65,8 @@ def gkrOk (D : ℕ) (a c : List ℕ) : Bool :=
 
 end LeanVMTests.Prover.Bus
 
-end
-
--- tests/LeanVMTests/Prover/Table.lean
-section
-
 /-!
-# Tests: the executable table sumcheck on a toy instance
+## The executable table sumcheck on a toy instance
 
 Six tables of log-heights `2, 1, 0, 3, 2, 1` (so three rounds), pseudo-random columns, a bus point
 and degree-two forms. The round messages are consistent (each round's values at `0` and `1` sum to
@@ -145,13 +149,8 @@ def terminal : E :=
 
 end LeanVMTests.Prover.Table
 
-end
-
--- tests/LeanVMTests/Prover/Witness.lean
-section
-
 /-!
-# Tests: the executable witness on a toy run
+## The executable witness on a toy run
 
 A program of two slots, `SET [g^2] = 5` then the last slot, run one step from the initial state on
 a memory of `2^16` words holding `5` at word `2`: `checkTrace` accepts it (and rejects the same
@@ -209,5 +208,3 @@ def toyTrace2 : Execution toyProg := ⟨16, toyImage, 2⟩
 #print axioms LeanVM.Prover.isSome_witness?_iff
 
 end LeanVMTests.Prover.Witness
-
-end

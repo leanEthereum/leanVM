@@ -11,7 +11,9 @@ public import LeanVM.Guest.B1.KeccakGkr.LayerCSpec
 public import LeanVM.Guest.B1.KeccakGkr.LayerCF
 public import LeanVM.Guest.B1.KeccakGkr.StoreFacts
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+public import LeanVM.Guest.B1.KeccakGkr.LayerCB
+public import LeanVM.Guest.B1.KeccakGkr.LayerCA
 
 /-!
 # The sections and the stores

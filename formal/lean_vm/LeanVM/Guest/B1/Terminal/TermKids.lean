@@ -8,19 +8,23 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.PiChain
+import LeanVM.Guest.B1.Terminal.PiChain
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal_loop0»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal_loop0
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Terminal.SelComplete
 public import LeanVM.Guest.B1.Terminal.KidsDep
-public import LeanVM.Guest.B1.Terminal.EqPrefixIn
-public import LeanVM.Guest.B1.Ring.WeightComplete
-public import LeanVM.Guest.B1.Terminal.Holds
 import LeanVM.KernelRfl
+public import LeanVM.Guest.B1.Selectors.SelectorTablesAt
+public import LeanVM.Guest.B1.Terminal.InterfaceP
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Terminal.EqMath
+import Mathlib.Data.List.GetD
 
 /-!
 ## `check_opening_terminal_loop0`, completely: over the public input's honest chain, the loop runs  from `g^k` to its end `g^m`, loading only the chain and the point.

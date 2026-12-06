@@ -1,11 +1,16 @@
 module
 
 public import Statement.LeanVm
-public import LeanVM.Prover.EndChild
-public import LeanVM.Protocol.Rpm.Generic
-import Common.Linear
+import LeanVM.Prover.EndChild
+import LeanVM.Protocol.Rpm.Generic
 import LeanVM.Protocol.EndToEnd.Complete.Theorem
 import LeanVM.Protocol.LeanIsa.Complete
+public import LeanVM.Protocol.Compile.Rom.Complete
+public import LeanVM.Protocol.Errors
+public import Clean.Circuit.Explicit
+import LeanVM.Guest.ExperimentBridge
+import LeanVM.Protocol.ExperimentBridge
+import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
 

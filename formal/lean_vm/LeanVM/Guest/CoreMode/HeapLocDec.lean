@@ -8,7 +8,10 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLoc
-public import LeanVM.Guest.CoreMode.HeapFactWit
+public import LeanVM.Guest.CoreMode.HeapFact
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The lean heap check's cells, decoded

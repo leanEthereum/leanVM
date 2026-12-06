@@ -1,7 +1,11 @@
 module
 
-public import LeanVM.Ram.Extractor.CompiledLift
 public import LeanVM.Protocol.Extraction.AS.Fast.UpTo
+public import LeanVM.Ram.Extractor.CompiledDescent
+public import LeanVM.Ram.Extractor.CompiledTranscript
+public import LeanVM.Ram.Extractor.Rewrites
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledLift
 
 /-!
 # The fast extractor compiled: the replay up to the stuck point

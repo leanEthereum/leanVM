@@ -6,9 +6,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.level_queries.Sem
-public import LeanVM.Guest.B1.Whir.HelperAll
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.CoreMode.Fn.level_queries.Sem
+import LeanVM.Guest.B1.Whir.HelperAll
+public import LeanVM.Guest.CoreMode.Fn.opening_queries.Data
+public import LeanVM.Guest.CoreMode.Fn.level_repeats.Data
+public import LeanVM.Guest.CoreData
 
 /-!
 # `level_queries`' specializations

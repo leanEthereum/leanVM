@@ -11,12 +11,7 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.Verifier
-import LeanVM.Facts.Verifier
 import LeanVM.Facts.Layout
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import LeanVM.Protocol.LeanIsa
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith

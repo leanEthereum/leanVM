@@ -8,10 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.VbgC
-public import LeanVM.Guest.Memory.LowDef
+import LeanVM.Guest.B1.Gkr.VbgC
+import LeanVM.Guest.Memory.LowDef
 public import LeanVM.Guest.B1.Gkr.SpecInv
-public import LeanVM.Guest.B1.Gkr.Rounds
+import LeanVM.Guest.B1.Gkr.Rounds
+public import LeanVM.Guest.B1.Gkr.GlCLayer
+public import LeanVM.Guest.B1.Gkr.VbgCK
+public import LeanVM.Guest.B1.Gkr.VbgOdd
+public import LeanVM.Guest.B1.Selectors.LayoutBasic
+import LeanVM.Guest.B1.Tables.Basic
+import Mathlib.Data.List.GetD
 
 /-!
 # The walk, read back

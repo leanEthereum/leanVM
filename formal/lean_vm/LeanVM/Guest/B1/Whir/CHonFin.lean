@@ -7,10 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonComp
-public import LeanVM.Guest.B1.Whir.CHonMemFin
+import LeanVM.Guest.B1.Whir.CHonMemFin
 public import LeanVM.Guest.B1.Whir.CHonCall
 public import LeanVM.Guest.B1.Whir.CFinM
 public import LeanVM.Guest.B1.Whir.CHonNames
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CFinPt
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish, at the honest data

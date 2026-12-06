@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsT
+public import LeanVM.Guest.B1.Sig.Shapes
 
 /-!
 # `verify_lean_xmss`'s pieces as templates

@@ -277,9 +277,9 @@ def texts(P, k, header, guest, sig_imports, site):
     hexn = lambda n: 'nat_hex%% "%x"' % n
     d += ('/-- `%s`: what sharing\'s companion reads of it. -/\n' % k +
           'noncomputable def emitSQ : Emit.ShareK.SQ :=\n  Emit.ShareK.sqOf core emitChoices plumb '
-          '(fun i ↦ Check.cellOf emitLocT ⟨[], 0, i⟩) %d\n\n' % lkc +
+          '(fun i ↦ Emit.cellC emitCells ⟨[], 0, i⟩) %d\n\n' % lkc +
           '/-- `%s`: sharing\'s companion at the entry. -/\n' % k +
-          'noncomputable def emitS0 : Emit.ShareK.SC := Emit.ShareK.c0Of emitSQ (Check.cellOf emitLocT) core\n\n')
+          'noncomputable def emitS0 : Emit.ShareK.SC := Emit.ShareK.c0Of emitSQ (Emit.cellC emitCells) core\n\n')
     d += ''.join('/-- `%s`: sharing\'s companion at window %d. -/\n' % (k, i) +
                  'noncomputable def emitS%d : Emit.ShareK.SC :=\n  ⟨%s,\n    %s,\n    data%% %s, true, false⟩\n\n'
                  % (i, hexn(cs[ws[i][0]][0]), hexn(cs[ws[i][0]][1]),
@@ -294,7 +294,7 @@ def texts(P, k, header, guest, sig_imports, site):
         'meta import LeanVM.Guest.DataLit\nmeta import LeanVM.Guest.Packed.NatLit\n' +
         '\nset_option maxRecDepth 100000\n\n' + ns + data + d + end)
     # the windows, in modules of about `PER_MODULE` instructions
-    cl = 'Check.cellOf emitLocT'
+    cl = 'Emit.cellC emitCells'
     st = lambda i: ('(Emit.init core.params.length emitCtx.main emitChoices.fp0 [])' if i == 0 else 'emitL%d' % i)
     # the code cut at entry `i`: a chunk of the code (`Bridge.PCut`) and an offset in it, the last the end
     nch = -(-P.prog.D['comp'][k]['count'] // CHUNK)
@@ -338,22 +338,24 @@ def texts(P, k, header, guest, sig_imports, site):
     ents = [(i, '(%d, %s, emitL%d, %s, %s, %s)' % (
         a, cut(i), i, 'emitSitesC%d' % i if i < len(ws) - 1 else '[]', 'emitW%d' % i if i < len(ws) - 1 else '[]',
         'emitT%d' % i if i < len(ws) - 1 else '[]')) for i, (a, c, *_) in enumerate(ws) if i > 0]
-    loc_ok = ('/-- `%s`: the values\' cells\' trie holds its choices\' cells. -/\n' % k +
-              'theorem emitLocT_ok : Emit.locOk emitLocT emitChoices.locs = true := by\n  rw [← Emit.LocT.locOk.kc_eq]\n  decide +kernel\n\n')
+    loc_ok = ('/-- `%s`: the values\' cells\' lanes hold its choices\' cells. -/\n' % k +
+              'theorem emitCells_ok : Emit.lanesOk emitCells emitChoices.locs = true := by\n  decide +kernel\n\n')
     wl = lst('((%s, emitK%d, emitN%d, %d), emitS%d)' % (e, i, i, ks[i][1], i) for i, e in ents)
     win = (loc_ok +
            "/-- `%s`: its completeness data given is `qOf`'s. -/\n" % k +
            'theorem emitQ_eq : emitQ =\n'
            '    Emit.CplK.qOf core emitChoices plumb emitSelfs (listElementOrDefault Data.cplArms %d []) := by\n'
-           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq, Emit.nextCells_of_locOk emitLocT_ok]\n  kernel_rfl\n\n' % P.j[k] +
+           '  unfold Emit.CplK.qOf\n  rw [← Emit.selsLK_eq, Emit.nextCells_of_cellsOk (Emit.cellsOk_lanes emitCells_ok)]\n  kernel_rfl\n\n' % P.j[k] +
            '/-- `%s`: its code is the emitted code, and completeness\'s and sharing\'s checks pass, from its '
            'windows. -/\n' % k +
            'theorem emit_cplLS : Emit.emitOkK2CLS emitCtx Data.jtTrie core emitChoices code.code true\n'
-           '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs emitLocT\n'
-           '    false 0 %d = true :=\n' % (P.sigs(k), P.j[k], lkc) +
-           '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (T := emitLocT) (ch0 := emitSitesC0) (W0 := emitW0)\n'
+           '    (cert.withPows Data.powTree) %s plumb (listElementOrDefault Data.cplArms %d []) emitSelfs\n'
+           '    %s\n'
+           '    false 0 %d = true :=\n' % (P.sigs(k), P.j[k], P.cells(k)[0], lkc) +
+           '  Emit.emitOkK2CLS_of_winsRCS (C := code.chunks) (ch0 := emitSitesC0) (W0 := emitW0)\n'
            '    (T0 := emitT0) (ws := %s)\n' % wl +
-           '    emitQ_eq rfl emitLocT_ok (List.isEmpty_iff.mp (by decide +kernel)) rfl\n    %s\n' % chain(0) +
+           '    emitQ_eq rfl emitCells_ok (Emit.cellsOk_lanes emitCells_ok) (List.isEmpty_iff.mp (by decide +kernel)) rfl\n'
+           '    %s\n' % chain(0) +
            # the body's `ret`, returns' and arities' tests in one walk (`bodyK`)
            '    rfl rfl (by decide +kernel) (Emit.hr_of_bodyK (by decide +kernel)) (by decide +kernel)\n'
            '    (by decide +kernel) rfl\n\n' +

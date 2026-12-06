@@ -1,9 +1,11 @@
 module
 
-public import LeanVM.Guest.Mode.SoundJoin
 public import LeanVM.Guest.Mode.Abs
-public import LeanVM.Guest.Value.Tower
-public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.Mode.Sem
+public import LeanVM.Prover.ExecuteCompleteHint
+public import LeanVM.Prover.ExecuteHint
+import LeanVM.Prover.ExecuteOp
+import LeanVM.Parameters.Field
 
 /-!
 # A function's certificate, and a `JUMP`'s values

@@ -8,11 +8,8 @@
 module
 
 public import LeanVM.Guest.Batch.Prog
-public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVM.Protocol.WithHash
-public import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.WithHash
-public import LeanVM.Guest.AcceptableChild
+import LeanVM.Guest.AcceptableChild
 public import LeanVM.Facts.BytecodeShape
 
 /-!

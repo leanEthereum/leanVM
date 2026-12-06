@@ -525,7 +525,6 @@ theorem one_sub_pow_le_half : (1 - (2 : ℝ)⁻¹ ^ 14) ^ (2 ^ 14) ≤ 1 / 2 := 
     have h0 : 0 ≤ (1 - a) * (1 + a) := mul_nonneg (by linarith) (by linarith)
     have h1 : (1 - a) * (1 + a) ≤ 1 := by nlinarith
     exact pow_le_one₀ h0 h1
-  have hpos : 0 < (1 + a) ^ (2 ^ 14) := by positivity
   rw [div_eq_mul_inv, one_mul]
   calc (1 - a) ^ (2 ^ 14) = (1 - a) ^ (2 ^ 14) * (1 + a) ^ (2 ^ 14) / (1 + a) ^ (2 ^ 14) := by
         field_simp
@@ -537,7 +536,7 @@ theorem one_sub_pow_le_half : (1 - (2 : ℝ)⁻¹ ^ 14) ^ (2 ^ 14) ≤ 1 / 2 := 
 theorem fail_pow_le :
     Completeness.failMass (fun out => TargetSum.decodeDigest (truncateHash out)) ^ encodingAttemptLimit ≤
       (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) := by
-  set fm := Completeness.failMass (fun out => TargetSum.decodeDigest (truncateHash out)) with hfm
+  set fm := Completeness.failMass (fun out => TargetSum.decodeDigest (truncateHash out))
   have hadd := Completeness.failMass_encoding_add_le
   have hle : fm ≤ ENNReal.ofReal (1 - (2 : ℝ)⁻¹ ^ 14) := by
     have htop : ((2 : ℝ≥0∞) ^ 14)⁻¹ ≠ ⊤ := by simp

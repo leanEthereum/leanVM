@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.End.ExtractorProgram
-public import LeanVM.Ram.SizeEval
+import LeanVM.Ram.SizeEval
 
 /-!
 # The extractor's program, evaluated

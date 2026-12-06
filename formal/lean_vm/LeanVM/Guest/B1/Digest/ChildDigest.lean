@@ -9,11 +9,15 @@ module
 
 public import LeanVM.Guest.B1.Digest.ChildMono
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
+import LeanVM.Guest.Data.ValNames.child_claim_list_digest
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.ToMathlib.List
 meta import LeanVM.KernelRfl
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Digest.ChildList
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `child_claim_list_digest`

@@ -10,7 +10,6 @@
 module
 
 public import LeanVM.Protocol.Rpm.Game
-import Common.Lemmas
 import Common.RomComm
 public import LeanVM.Protocol.WithHash
 

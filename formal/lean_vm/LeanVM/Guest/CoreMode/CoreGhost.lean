@@ -8,10 +8,10 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCSound
-public import LeanVM.Guest.Memory.Retemp
+import LeanVM.Guest.Memory.Retemp
 public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.ListK
+import LeanVM.Guest.Bridge.JumpCellsSound
 
 /-!
 # Ghost words on the core route
@@ -74,10 +74,33 @@ def ownVars : Stmt → List V
   | .dispatch x _ args rets => x :: (args ++ rets)
   | .ret vs => vs
 
+/-- A value below `GB`. -/
+def ltGB (v : V) : Bool := Nat.blt v.idx GB
+
+/-- An atom's values and temporaries below `GB`, tested in place (`ngStmtG_eq`). -/
+noncomputable def ngAtomG (a : Atom) : Bool :=
+  Atom.casesOn (motive := fun _ ↦ Bool) a (fun d _ ↦ ltGB d) (fun d a b ↦ ltGB d && ltGB a && ltGB b)
+    (fun d a b ↦ ltGB d && ltGB a && ltGB b) (fun d s ↦ ltGB d && ltGB s) (fun d p _ ↦ ltGB d && ltGB p)
+    (fun a b ↦ ltGB a && ltGB b) (fun x i p ↦ ltGB x && ltGB i && ltGB p)
+    (fun x y t1 t2 k ↦ ltGB x && ltGB y && ltGB k && ltGB t1 && ltGB t2) (fun a b ↦ ltGB a && ltGB b)
+    (fun ins outs _ _ ↦ ListK.allK ins ltGB && ListK.allK outs ltGB) (fun p run ↦ ltGB p && ListK.allK run ltGB)
+    (fun h ↦ ListK.allK (hintUses h) ltGB) (fun t p ↦ ltGB p && ltGB t)
+
+/-- **A statement's own values below `GB`** (`ownVars`), tested in place rather than listed (`ngStmtG_eq`). -/
+noncomputable def ngStmtG (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s ngAtomG (fun c _ _ ↦ ltGB c) (fun x _ ↦ ltGB x)
+    (fun _ args rets ↦ ListK.allK args ltGB && ListK.allK rets ltGB) (fun c _ args ↦ ltGB c && ListK.allK args ltGB)
+    (fun x _ args rets ↦ ltGB x && ListK.allK args ltGB && ListK.allK rets ltGB) (fun vs ↦ ListK.allK vs ltGB)
+
+theorem ngStmtG_eq (s : Stmt) : ngStmtG s = (ownVars s).all ltGB := by
+  cases s with
+  | atom a => cases a <;> simp [ngStmtG, ngAtomG, ownVars, atomUses, atomTmps, ListK.allK_eq, Bool.and_assoc]
+  | _ => simp [ngStmtG, ownVars, ListK.allK_eq, Bool.and_assoc]
+
 /-- **The function names no ghost value**: fewer than `GB` parameters, and every value and temporary each statement
 of its body names, below `GB`: one walk of the statements by the recursor (`ngB_spec`). -/
 noncomputable def ngB (fn : Fn) : Bool :=
-  Nat.blt fn.params.length GB && stmtsAll (fun s ↦ ListK.allK (ownVars s) fun v ↦ Nat.blt v.idx GB) fn.body
+  Nat.blt fn.params.length GB && stmtsAll ngStmtG fn.body
 
 theorem calls_uses {es : List Ev} {i : ℕ} {c : Call} (h : (calls es)[i]? = some c) :
     ∃ e ∈ es, ∀ v ∈ c.args ++ c.rets, v ∈ e.uses := by
@@ -171,7 +194,7 @@ of its statements, below `GB`. -/
 theorem ngB_spec {fn : Fn} (h : ngB fn = true) :
     (fn.params.length < GB ∧ ∀ v ∈ Stmt.usesList fn.body ++ Stmt.tmpsList fn.body, v.idx < GB) ∧
       ∀ s ∈ stmtsOf fn.body, ∀ v ∈ Stmt.uses s, v.idx < GB := by
-  simp only [ngB, ListK.allK_eq, Bool.and_eq_true, Nat.blt_eq, stmtsAll_eq, List.all_eq_true] at h
+  simp only [ngB, ngStmtG_eq, ltGB, Bool.and_eq_true, Nat.blt_eq, stmtsAll_eq, List.all_eq_true] at h
   obtain ⟨hp, hs⟩ := h
   refine ⟨⟨hp, fun v hv ↦ ?_⟩, fun s hs' v hv ↦ ?_⟩
   · obtain ⟨t, ht, hvt⟩ := ownVars_ofList (List.mem_append.mp hv)

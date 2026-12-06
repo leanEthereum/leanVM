@@ -116,7 +116,7 @@ def block_lemma(t,sd,bi,s,B,blk,ch,diff=False):
     name=f'vtD{t}_{bi}' if diff else f'vtB{sd}{t}_{bi}'
     val=(lambda b: f'vtSlots W ev 0 {b}') if diff else (lambda b: f'vtBlockVal (σ (.n {BV})) W ev {b}')
     L=[]
-    L.append(f'theorem {name} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) {{W ev : ℕ → E}}')
+    L.append(f'theorem {name} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ) {{W ev : ℕ → E}}')
     L.append(f'    (hw : ∀ i < 16, LoadHolds rd (σ (.n {WV})) i (W i))')
     L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c) :')
     lhs=f'σ (.n {accv}) = ' + (f'σ (.n {prev}) + ' if bi>=1 else '') + f'σ (.n {s}) * '+val('').rstrip()
@@ -154,7 +154,7 @@ def side_lemma(t,sd,blocks_lits,ch,bnames):
     name=f'vtSide{sd}{t}'
     L=[]
     sels='['+', '.join(f'σ (.n {s})' for s,B,mv in ch)+']'
-    L.append(f'theorem {name} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) {{'+('W ' if sd<2 else '')+'ev : ℕ → E}')
+    L.append(f'theorem {name} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ) {{'+('W ' if sd<2 else '')+'ev : ℕ → E}')
     if sd<2: L.append(f'    (hw : ∀ i < 16, LoadHolds rd (σ (.n {WV})) i (W i))')
     L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c) :')
     beta=f'σ (.n {BV})' if sd<2 else '0'
@@ -198,7 +198,7 @@ public import %(imp)s
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -243,14 +243,17 @@ def pull_side(t,with_side=True,blocks=None):
     if with_side:
         chP,_=chain(F0,D)
         sels='['+', '.join(f'σ (.n {s})' for s,B,mv in ch)+']'
-        L=[f'theorem vtSide1{t} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) {{W ev : ℕ → E}}']
+        # the pull blocks' selectors are copies of the push ones' made outside the window (`vtPullSels`)
+        hq='['+', '.join(f'σ (.n {s})' for s,B,mv in ch)+'] = ['+', '.join(f'σ (.n {s})' for s,B,mv in chP)+']'
+        L=[f'theorem vtSide1{t} {{rd : Reader}} {{σ : Val}} (h : VtF rd σ)']
+        L.append(f'    (hq : {hq}) {{W ev : ℕ → E}}')
         L.append(f'    (hw : ∀ i < 16, LoadHolds rd (σ (.n {WV})) i (W i))')
         L.append(f'    (hev : ∀ c < {WIDTH[t]}, σ (.n (vtEvB ({BASE[t]} + c))) = ev c) :')
         L.append(f'    σ (.n {F1}) =')
         L.append('      vtSideVal '+wrapl(sels,'        ',90)+f'\n        (σ (.n {BV})) W ev vtBTerms1{t} := by')
         L.append(f'  have hF0 : σ (.n {F0}) =')
         L.append('      vtSideVal '+wrapl(sels,'        ',90)+f'\n        (σ (.n {BV})) W ev vtBTerms0{t} := by')
-        L.append(f'    rw [vtPullSels{t} h]; exact vtSide0{t} h hw hev')
+        L.append(f'    rw [hq]; exact vtSide0{t} h hw hev')
         L.append(f'  have a{p1} := h.atomAt {p1} {RAW[p1][len(".atom "):]} (by decide +kernel)')
         L.append(f'  simp only [Atom.Holds] at a{p1}')
         L.append(f'  rw [vtSideVal_pull _ _ _ _ _ _ _ vtPull{t}, ← hF0, a{p1}, '+wrapl(', '.join(f'{b} h hw hev' for b in reversed(bn)),'    ',96)+']')

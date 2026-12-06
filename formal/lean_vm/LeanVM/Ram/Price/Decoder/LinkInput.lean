@@ -1,7 +1,9 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkLanes
-public import LeanVM.Ram.Price.Extractor.LinkAsmRead
+import LeanVM.Ram.Price.Extractor.LinkAsmRead
+public import LeanVM.Ram.Decoder.CompiledFlat
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: its input read

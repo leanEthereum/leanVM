@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Opening.NovelEval
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # `final_folds`, soundly

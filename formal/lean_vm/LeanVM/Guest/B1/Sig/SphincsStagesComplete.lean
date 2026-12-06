@@ -9,8 +9,9 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsBridge
-public import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsBridgeCells
+public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
 
 /-!
 # An honest signature's stages over cells

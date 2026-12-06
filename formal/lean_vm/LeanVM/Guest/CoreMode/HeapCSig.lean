@@ -7,8 +7,6 @@
 module
 
 public import LeanVM.Guest.CoreMode.Heap
-public import LeanVM.Guest.Memory.Static
-public import LeanVM.Guest.Memory.Fresh
 
 /-!
 # Heap signatures at a site

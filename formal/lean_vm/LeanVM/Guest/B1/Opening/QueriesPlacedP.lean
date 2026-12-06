@@ -7,11 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced5
+import LeanVM.Guest.B1.Opening.QueriesPlaced5
 public import LeanVM.Guest.B1.Opening.Level0Placed
 public import LeanVM.Guest.B1.Main.RelAtInP
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.B1.Opening.QueriesPlaced1
+public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
+public import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Opening.QueriesPlaced2
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The loops, placed with their pops

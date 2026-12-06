@@ -7,12 +7,16 @@
 module
 
 public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«exponent_tables»
+import LeanVM.Guest.Data.ValNames.exponent_tables
 import LeanVM.Guest.LitRef
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Straight
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `exponent_tables`, placed

@@ -8,24 +8,31 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmLift
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.LqProof
-public import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Place.LpProof
+import LeanVM.Guest.B1.Place.LqProof
+import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Place.ArmKids
-public import LeanVM.Guest.B1.Place.LsTable
+import LeanVM.Guest.B1.Place.LsTable
 public import LeanVM.Guest.B1.Place.ArmXT
-public import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Place.OsSpec
 public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Place.SqAt
 public import LeanVM.Guest.Budget.LiftB
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Place.LpBound
+import LeanVM.Guest.B1.Place.LpBound
 public import LeanVM.Guest.B1.Place.LpAtE
 public import LeanVM.Guest.B1.Place.LqProofP
-public import LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
+import LeanVM.Guest.B1.Opening.QueriesPlacedDPAll
+import LeanVM.Guest.B1.Bits.QueryWindowsAtAll
+import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.IsZero
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Fs.MessageComplete
 
 /-!
 # `open_stacked`, placed, every arm

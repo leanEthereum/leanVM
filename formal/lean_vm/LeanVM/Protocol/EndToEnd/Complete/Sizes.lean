@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
 public import LeanVM.Protocol.Whir.Complete.Opening
-public import ArkLib.Data.CodingTheory.ReedSolomon
 import LeanVM.Guest.Value.Tower
 
 /-!

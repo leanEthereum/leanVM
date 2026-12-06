@@ -15,7 +15,8 @@ namespace LeanVM.Guest.Mode
 
 public section
 
-theorem adviceFns_ok : fnsOk Data.adviceFns 0 = true := by decide +kernel
+theorem adviceFns_ok : fnsOk Data.adviceFns 0 = true := by
+  rw [← Mode.fnsOkK_eq]; decide +kernel
 
 theorem adviceHints_eq : Data.adviceHints = flatFns Data.adviceFns := by rfl
 

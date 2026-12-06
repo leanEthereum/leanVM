@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Code.Basic
+import LeanVM.Ram.Repr
 
 /-!
 # Arrays at the heap pointer

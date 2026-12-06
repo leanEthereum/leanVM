@@ -8,8 +8,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.EmitK2
 public import LeanVM.Guest.Bridge.ProgAlSlice
+public import LeanVM.Guest.Emit.EmitK
 
 namespace LeanVM.Guest.Emit
 

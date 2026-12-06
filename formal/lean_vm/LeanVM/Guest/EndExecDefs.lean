@@ -10,11 +10,12 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.ExecDecodable
 public import LeanVM.Guest.Mode.ResRef
 public import LeanVM.Guest.CoreMode.Route
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
+public import LeanVM.Guest.Mode.InvCert
+import Clean.Circuit.Basic
 
 namespace LeanVM.Guest.EndExec
 

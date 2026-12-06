@@ -1,10 +1,13 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkSigsKids
-public import LeanVM.Ram.Price.Decoder.LinkSigsSphincs
-public import LeanVM.Ram.Price.Decoder.LinkSigsDa
+import LeanVM.Ram.Price.Decoder.LinkSigsSphincs
+import LeanVM.Ram.Price.Decoder.LinkSigsDa
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Ram.Price.Decoder.LinkSigsXmss
+import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkBytes
 
 /-!
 # Compiled prices: `main`'s witness

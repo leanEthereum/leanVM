@@ -7,7 +7,11 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreLink
+public import LeanVM.Guest.CoreMode.CoreRes
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.HeapCRun
+import Clean.Circuit.Explicit
 
 /-!
 # The stream-cursor family, sound

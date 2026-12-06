@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Protocol.Errors
-import Common.Linear
 
 /-!
 # The errors in bits

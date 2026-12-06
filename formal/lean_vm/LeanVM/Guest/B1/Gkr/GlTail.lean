@@ -9,8 +9,11 @@ module
 
 public import LeanVM.Guest.B1.Gkr.GlT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # A layer's tail, soundly

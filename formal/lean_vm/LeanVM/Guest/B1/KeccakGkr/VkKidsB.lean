@@ -10,30 +10,35 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
 public import LeanVM.Guest.B1.KeccakGkr.FlatGB
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Exact.VkExact
-public import LeanVM.Guest.Exact.FreeVk
-public import LeanVM.Guest.B1.KeccakGkr.FlatGI
-public import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Exact.FreeVk
+import LeanVM.Guest.B1.KeccakGkr.FlatGI
 public import LeanVM.Guest.Exact.Ok
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Memory.UniformF
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.KeccakGkr.LayerW
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Flat bodies, exact
 
-`exT rd t`: `t` exact at every node on `rd`. `CompleteAtFBT`: `CompleteAtFB` by a tree satisfying a predicate of the
-memory; `CompleteAtFB.toFBE`, `CompleteAtB.toDTBE`: a callee of `ExactOk` gains `exT`.
+`exT rd t`: `t` exact at every node on `rd`. `CompleteAtFB.toFBE`, `CompleteAtB.toDTBE`: a callee of `ExactOk` gains `exT`.
 
 `completeAt_flatOutFBE`: a flat function whose caller's words and result depend on the frame pointer, within a
 bound (`CompleteAtFBT`); `completeAt_flatGBE`: `completeAt_flatGB`; both by trees of `exT`, given the honest
 valuation's path exact (the former) or the function's paths exact (`PathExactFn`, the latter) and its callees
-complete by trees of `exT` (`KidsGBT` for the latter, `kidsFromInT_of_kidsGBT` placing them). The node is
+complete by trees of `exT` (`KidsGBT` for the latter, `kidsFromInT_of_kidsGBT` placing them, `FlatGB.lean`). The node is
 `relAtInT_flat`'s, exact by `exactAt_of_walk` and `everyKids_of_kidsT`.
 -/
 
@@ -117,26 +122,6 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 abbrev exT (rd : Reader) (t : Tree) : Prop := t.Every (ExactAt coreProgram rd)
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- **`CompleteAtFB` by a tree satisfying a predicate of the memory.** -/
-def CompleteAtFBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (f : FnId) (Lin : ℕ → Layout)
-    (args : List E) (Out : ℕ → List E → Layout → Prop) (T : Reader → Tree → Prop) (B : ℕ) : Prop :=
-  ∀ fp, ∃ (n : ℕ) (Lown : Layout) (rets : List E) (Lout : Layout), n ≤ B ∧ Out fp rets Lout ∧
-    Within (Lout ++ Lown) fp n ∧ DisjL (Lout ++ Lown) ∧ ∀ rd, LowDef k rd →
-      MemL rd (Lout ++ Lown ++ Lin fp) →
-      RelAtInT coreProgram fs cert rd (RegionL (Lin fp)) (RegionL Lout) fp n f args rets (T rd)
-
-theorem CompleteAtFBT.mono_bound {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
-    {Out : ℕ → List E → Layout → Prop} {T : Reader → Tree → Prop} {B B' : ℕ}
-    (h : CompleteAtFBT fs cert k f Lin args Out T B) (hB : B ≤ B') : CompleteAtFBT fs cert k f Lin args Out T B' :=
-  fun fp => let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp; ⟨n, Lown, rets, Lout, hn.trans hB, ho, hw, hd, hr⟩
-
-/-- **`CompleteAtFBT` without its trees' predicate.** -/
-theorem CompleteAtFBT.toFB {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
-    {Out : ℕ → List E → Layout → Prop} {T : Reader → Tree → Prop} {B : ℕ}
-    (h : CompleteAtFBT fs cert k f Lin args Out T B) : CompleteAtFB fs cert k f Lin args Out B :=
-  fun fp => let ⟨n, Lown, rets, Lout, hn, ho, hw, hd, hr⟩ := h fp
-    ⟨n, Lown, rets, Lout, hn, ho, hw, hd, fun rd hl hm => (hr rd hl hm).relAtIn⟩
 
 /-- **A callee of `ExactOk` complete within a bound is so by trees of `exT`.** -/
 theorem CompleteAtFB.toFBE {k : ℕ} {f : FnId} {Lin : ℕ → Layout} {args : List E}
@@ -243,14 +228,6 @@ theorem completeAt_flatOutFBE {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
   obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
   exact hTt
 
-/-- The entered calls are complete within their bounds `Bs` (in order), at every prefix of frame pointers, by trees
-of `T`. -/
-def KidsGBT (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (T : Reader → Tree → Prop) :
-    List KidG → List ℕ → Prop
-  | k :: ks, Bs => (k.taken = true → ∀ ps, CompleteAtFBT fs cert κ k.f (fun p => k.Lin (ps ++ [p]))
-      (k.args ps) (fun p => k.Out (ps ++ [p])) T (Bs.headD 0)) ∧ KidsGBT fs cert κ T ks Bs.tail
-  | [], _ => True
-
 theorem kidsGBT_of_zip {κ : ℕ} {T : Reader → Tree → Prop} : ∀ {ks : List KidG} {Bs : List ℕ},
     ks.length = Bs.length →
     (∀ kb ∈ ks.zip Bs, kb.1.taken = true → ∀ ps, CompleteAtFBT fs cert κ kb.1.f
@@ -271,85 +248,6 @@ theorem kidsGB_zip {κ : ℕ} : ∀ {ks : List KidG} {Bs : List ℕ}, KidsGB fs 
     rcases List.mem_cons.mp hkb with rfl | hkb
     · exact h1 ht
     · exact kidsGB_zip h2 kb hkb ht
-
-/-- **`kidsFromIn_of_kidsGB` by trees of `T`.** -/
-theorem kidsFromInT_of_kidsGBT (κ : ℕ) (T : Reader → Tree → Prop) : ∀ (pre : List ℕ) (ks : List KidG)
-    (Bs : List ℕ), KidsGBT fs cert κ T ks Bs →
-    ∀ b : ℕ, ∃ (N : ℕ) (L : Layout) (outs : List (List E × Layout)) (fps : List ℕ),
-      N ≤ kidsGBound fs ks Bs ∧ fps.length = ks.length ∧ (∀ p ∈ fps, b ≤ p) ∧
-      OutsOk (atAllG pre ks fps) outs ∧ Within L b N ∧ DisjL L ∧
-      OutsIn (atAllG pre ks fps) outs L ∧
-      ∀ (rd : Reader) (σ : Val) (cs : List Call) (R Dacc : ℕ → Prop),
-        CallsMatch σ cs (atAllG pre ks fps) outs → LowDef κ rd → MemL rd L →
-        MemL rd (Kid.lins (atAllG pre ks fps)) → RegionsOk R Dacc (atAllG pre ks fps) outs →
-        KidsFromInT coreProgram fs cert rd σ R Dacc cs (ks.map fun _ => T rd) b N
-          (fun i => Dacc i ∨ outRegion (atAllG pre ks fps) outs i)
-  | _, [], _, _, b => ⟨0, [], [], [], le_rfl, rfl, fun _ h => by simp at h, trivial, fun _ h => by simp at h,
-      disj_nil, trivial, fun rd σ cs R Dacc hc _ _ _ _ => by
-      match cs, hc with
-      | [], _ => exact ⟨rfl, fun i hi => hi.elim id fun h => h.elim⟩⟩
-  | pre, k :: ks, Bs, hok, b => by
-    by_cases ht : k.taken = true
-    · obtain ⟨n, Lown, rets, Lout, hnB, hout, hw, hd, hrel⟩ := hok.1 ht pre b
-      obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, hK⟩ :=
-        kidsFromInT_of_kidsGBT κ T (pre ++ [b]) ks Bs.tail hok.2 (b + n)
-      refine ⟨n + N, Lout ++ Lown ++ L, (rets, Lout) :: outs, b :: fps,
-        by simp only [kidsGBound, ht, ↓reduceIte]; omega, by simp [hlen],
-        fun p hp => ?_, ⟨fun _ => hout, ho⟩, ?_, disj_append hd hD hw hW le_rfl,
-        ⟨fun _ q hq => by simp [hq], hI.mono fun q hq => by simp [hq]⟩, ?_⟩
-      · rcases List.mem_cons.mp hp with rfl | hp
-        · exact le_rfl
-        · have := hge p hp; omega
-      · rw [within_append]
-        exact ⟨hw.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
-      · intro rd σ cs R Dacc hc hlow hL hLin hRg
-        match cs, hc with
-        | c :: cs, ⟨hf, hct, hcar, hc⟩ =>
-          obtain ⟨hL1, hL2⟩ := Main.memL_append.mp hL
-          simp only [atAllG, Kid.lins, List.flatMap_cons] at hLin
-          obtain ⟨hLk, hLs⟩ := Main.memL_append.mp hLin
-          obtain ⟨hR1, hR2⟩ := hRg
-          obtain ⟨ha, hr⟩ := hcar ht
-          refine ⟨n, N, RegionL (k.Lin (pre ++ [b])), RegionL Lout, rfl, hR1 ht, ?_, ?_⟩
-          · rw [hct]
-            simp only [ht, ↓reduceIte, List.map_cons, List.headD_cons]
-            rw [hf, ha, hr]
-            exact hrel rd hlow (Main.memL_append.mpr ⟨hL1, hLk⟩)
-          · refine kidsFromInT_dend cs _ _ _ _ ?_ (hK rd σ cs R _ hc hlow hL2 hLs ?_)
-            · intro i hi
-              rcases hi with hi | ⟨_, hi⟩ | hi
-              · exact Or.inl (Or.inl hi)
-              · exact Or.inl (Or.inr ⟨by rw [hct]; exact ht, hi⟩)
-              · exact Or.inr hi
-            · simpa [hct, atAllG] using hR2
-    · obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, hK⟩ :=
-        kidsFromInT_of_kidsGBT κ T (pre ++ [b]) ks Bs.tail hok.2 (b + fs (tailKey k.f))
-      refine ⟨fs (tailKey k.f) + N, L, ([], []) :: outs, b :: fps,
-        by simp only [kidsGBound, ht, Bool.false_eq_true, ↓reduceIte]; omega, by simp [hlen],
-        fun p hp => ?_,
-        ⟨fun h => absurd h ht, ho⟩, hW.mono (by omega) (by omega), hD, ⟨fun h => absurd h ht, hI⟩,
-        ?_⟩
-      · rcases List.mem_cons.mp hp with rfl | hp
-        · exact le_rfl
-        · have := hge p hp; omega
-      intro rd σ cs R Dacc hc hlow hL hLin hRg
-      match cs, hc with
-      | c :: cs, ⟨hf, hct, _, hc⟩ =>
-        simp only [atAllG, Kid.lins, List.flatMap_cons] at hLin
-        refine ⟨fs (tailKey k.f), N, fun _ => False, fun _ => False, rfl, fun _ h => h.elim, ?_, ?_⟩
-        · have ht' : k.taken = false := by simpa using ht
-          rw [hct]
-          simp only [ht', Bool.false_eq_true, ↓reduceIte]
-          rw [hf]
-        · refine kidsFromInT_dend cs _ _ _ _ ?_ (hK rd σ cs R _ hc hlow hL (Main.memL_append.mp hLin).2 ?_)
-          · intro i hi
-            rcases hi with hi | ⟨h, _⟩ | hi
-            · exact Or.inl (Or.inl hi)
-            · exact absurd h ht
-            · exact Or.inr hi
-          · have := hRg.2
-            simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
-            exact this
 
 /-- **`completeAt_flatGB` by trees of `exT`**: the function's paths exact, its callees within `Bs` by trees of
 `exT`. -/
@@ -382,7 +280,7 @@ theorem completeAt_flatGBE {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some
             outRegion (atAllG [] (kids fp) fps) outs i)) :
     CompleteAtDTBR fs cert κ f Lin args (Returns rets) exT (fs f + sizes.sum + NB) := by
   intro fp
-  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, hK⟩ := kidsFromInT_of_kidsGBT (fs := fs)
+  obtain ⟨N, L, outs, fps, hNB, hlen, hge, ho, hW, hD, hI, -, hK⟩ := kidsFromInT_of_kidsGBT (fs := fs)
     (cert := cert) κ exT [] (kids fp) Bs (hkc fp) (fp + fs f + sizes.sum)
   have hdj := disj_append (bufL_disj _ _ _ (hown fp fps)) hD (bufL_within _ _ _ (hown fp fps)) hW
     le_rfl
@@ -458,13 +356,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 
       fun a ↦ logG (a.getD 1 0) * KP + fs (packLoopName first))
     (hR : TotalLeOn coreProgram fs (remLoopName first) LoopPre
       fun a ↦ logG (a.getD 1 0) * KR + fs (remLoopName first))
-    (hcl : D.cap.length = 5)
-    (hw : first = 1 → (p0, p1) = Keccak.scalarCells D.w0 dsObserve)
-    (hy1 : 1 ≤ D.y) (hy30 : D.y ≤ 30) (hpl : D.product.length = 47)
-    (hpm : D.packMsgs.length = D.y) (hlm : D.localMsgs.length = 11)
-    (hproj : projectedOf D.c D.product + iota * sumE D.c.mu = D.c.value)
-    (hgrind : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce)
-    (hfin : LayerFinal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t)
+    (hD : D.Ok first iota p0 p1)
     (hCL : CL.Ok first D.c D.y) (htk : ∀ f, fs (tailKey f) ≤ fs f) :
     CompleteAtFBT fs cert κ (layerName first)
       (fun fp ↦ layerLin D first CL bcur bout tbE (fp + fs (layerName first)))
@@ -473,6 +365,12 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 
       (fun fp rets Lout ↦ rets = D.rets first (ptr bcur) ∧
         Lout = layerBufs D first (ptr bcur) (fp + fs (layerName first)))
       exT (layerWords fs first D.y KP KR) := by
+  have hcl := hD.cap_len
+  have hy1 := hD.y_pos
+  have hy30 := hD.y_le
+  have hpl := hD.product_len
+  have hpm := hD.pack_len
+  have hlm := hD.local_len
   obtain ⟨fn, hfind, hbody, hparams⟩ := layer_fn hf
   obtain ⟨hflat, haddrs, -, -, -, -⟩ := layerPre_kernel hf
   have hlocL : (D.locPt first).length = 11 := by
@@ -532,7 +430,7 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 
   · -- the honest valuation
     intro fp outs hout rd hlow hB hLin
     rw [hparams, hbody]
-    exact layer_obl hf hκ D CL bcur bout tbE hcl hw hy1 hy30 hpl hpm hlm hproj hgrind hfin hCL _
+    exact layer_obl hf hκ D CL bcur bout tbE hD hCL _
       outs hout rd hlow hB hLin
 
 /-- **`keccak_layer` is complete, placed, within `layerWords fs first D.y KP KR` words**, for
@@ -544,13 +442,7 @@ theorem layer_completeAtFB {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 �
       fun a ↦ logG (a.getD 1 0) * KP + fs (packLoopName first))
     (hR : TotalLeOn coreProgram fs (remLoopName first) LoopPre
       fun a ↦ logG (a.getD 1 0) * KR + fs (remLoopName first))
-    (hcl : D.cap.length = 5)
-    (hw : first = 1 → (p0, p1) = Keccak.scalarCells D.w0 dsObserve)
-    (hy1 : 1 ≤ D.y) (hy30 : D.y ≤ 30) (hpl : D.product.length = 47)
-    (hpm : D.packMsgs.length = D.y) (hlm : D.localMsgs.length = 11)
-    (hproj : projectedOf D.c D.product + iota * sumE D.c.mu = D.c.value)
-    (hgrind : ((D.s0 first).absorbAll D.product dsObserve).GrindOk sGrindBits D.nonce)
-    (hfin : LayerFinal D.c (D.s0 first) D.product D.nonce D.packMsgs D.localMsgs D.t)
+    (hD : D.Ok first iota p0 p1)
     (hCL : CL.Ok first D.c D.y) (htk : ∀ f, fs (tailKey f) ≤ fs f) :
     CompleteAtFB fs cert κ (layerName first)
       (fun fp ↦ layerLin D first CL bcur bout tbE (fp + fs (layerName first)))
@@ -559,7 +451,7 @@ theorem layer_completeAtFB {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 �
       (fun fp rets Lout ↦ rets = D.rets first (ptr bcur) ∧
         Lout = layerBufs D first (ptr bcur) (fp + fs (layerName first)))
       (layerWords fs first D.y KP KR) :=
-  (layer_completeAtFBE hf hκ D CL bcur bout tbE hP hR hcl hw hy1 hy30 hpl hpm hlm hproj hgrind hfin hCL htk).toFB
+  (layer_completeAtFBE hf hκ D CL bcur bout tbE hP hR hD hCL htk).toFB
 
 end
 end LeanVM.Guest.B1.VerifySub
@@ -621,8 +513,8 @@ theorem kidsGBound_le_sum : ∀ (ks : List KidG) (Bs : List ℕ), (∀ k ∈ ks,
       List.sum_cons]
     omega
 
-/-- **A copy loop, complete within `m * KC` and its frame**: `loop_complete` with its run's words,
-per iteration and its one phantom frame. -/
+/-- **A copy loop, complete within `m * KC` and its frame**: its run's words per
+iteration and its one phantom frame. -/
 theorem loop_completeB {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
     (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n 0, .n 1, .n 2, .n 3])
     (hS : name ∈ vkKidS) {KC : ℕ}
@@ -738,9 +630,9 @@ theorem kids_completeB (h : D.Ok) {κ : ℕ} (hκ : 11 ≤ κ) (B curE chiE olE 
     have H := layer_completeAtFB (fs := fs) (cert := cert) (first := firstOf s)
       hf2 hκ (D.layer s)
       (D.CL B (D.lsOf fs ps) s) (curE + D.lcur s) (B + D.o201 + 22 * (s + 1)) tbE
-      (p0 := (D.cells s).1) (p1 := (D.cells s).2) (st := ptr stE) (hP _ hf2) (hR _ hf2) hcl (fun hf1 ↦ by
+      (p0 := (D.cells s).1) (p1 := (D.cells s).2) (st := ptr stE) (hP _ hf2) (hR _ hf2) ⟨hcl, fun hf1 ↦ by
         obtain rfl : s = 0 := by unfold firstOf at hf1; split at hf1 <;> omega
-        rfl) (by rw [hy]; omega) (by rw [hy]; omega) hpl hpm hlm hproj hgr hfin
+        rfl, by rw [hy]; omega, by rw [hy]; omega, hpl, hpm, hlm, hproj, hgr, hfin⟩
       (D.CL_ok h B _ (by omega)) htk
     have hb : (D.CL B (D.lsOf fs ps) s).bclaim = B + D.o201 + 22 * s := by cases s <;> rfl
     rw [hb] at H

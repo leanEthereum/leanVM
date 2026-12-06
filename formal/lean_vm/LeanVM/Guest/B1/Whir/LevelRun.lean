@@ -8,8 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Whir.LevelSpec
-public import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Guest.B1.Whir.Run
 public import LeanVM.Guest.B1.Whir.Squeezes
+public import LeanVM.Guest.B1.Whir.Commit
+public import LeanVM.Guest.B1.Whir.Interface
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # A non-final level's run (V: `whirLevels`, the `next :: _` arm)

@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.AcceptRun
-public import LeanVM.Protocol.Verifier.WhirTarget
+import LeanVM.Guest.B1.VerifySub.AcceptRun
+public import LeanVM.Guest.B1.VerifySub.Split
+public import LeanVM.Guest.B1.Whir.Split
+import LeanVM.Guest.B1.VerifySub.RunId
 
 /-!
 # Runs ending with no ground challenge

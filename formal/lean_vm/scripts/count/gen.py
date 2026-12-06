@@ -226,10 +226,10 @@ def cmd_loops(g):
     # find the definitions its tail reads
     costs = [1 + len(g.fns[i]['body']) * (5 if facts[i][0] else 1) for i in range(g.N)]
     MB = sum(costs) / 6 + 1
-    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', None,
+    family.write_family(g.LD, g.fns, 'GuestLoops', 'loops', data, 'fun j fn => Res.loopFactsF fn == Data.loopsJ j', 'loops_rangeK',
                         lambda i: costs[i], RB=MB / 3, MB=MB,
                         doc='Every function of the guest\'s core IR has the loop facts `Data.loopsJ` lists.',
-                        imp='LeanVM.Guest.CoreMode.Fam.LoopFast')
+                        imp='LeanVM.Guest.Memory.LoopsFast')
     print('loops: %d loop helpers' % sum(1 for f in facts if f[0]))
 
 
@@ -256,7 +256,7 @@ def cmd_words(g):
                      lambda j, rho, ss: checker.run_range(checker.stmt_step, checker.add, ctx(j), rho, ss),
                      writelean.lean_acc, 'chkS_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestWords', 'w', data, 'chkS true Data.wcertJ Data.womegaJ',
-                                   'Res.chkS_range', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
+                                   'chkS_rangeF', lambda i: fam_cost(g.fns, cert, i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting words.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestWords.lean'), tpl('GuestWords.lean').replace('NFNS', str(g.N)))
     print('words: certified %d of %d; %d ranges, %d parts' % (len(cert), g.N, len(rs), len(mods)))
@@ -335,7 +335,7 @@ def cmd_cnt(g):
                      lambda j, rho, ss: checker.run_range(checker.stmt_stepV, checker.addv, ctx(j), rho, ss),
                      writelean.lean_accv, 'chkV_of_split', lambda j: split_of(g.fns, j), lambda j, r: arm_of(g.fns, j, r))
     rs, mods = family.write_family(g.LD, g.fns, 'GuestCnt', 'cnt', data, 'chkV Data.cntJ Data.cntOmJ',
-                                   'Res.chkV_range', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
+                                   'chkV_rangeF', lambda i: fam_cost(g.fns, certs[0], i), RB=40, MB=MODB, CB=120,
                                    doc='Every function of the guest\'s core IR passes its check counting instructions.', cut=cut)
     write_tpl(os.path.join(g.LD, 'GuestCnt.lean'),
               tpl('GuestCnt.lean').replace('@XJ@', str(g.xj)).replace('@XN@', str(g.xj + 1)).replace('@ARMS@', vec(g.C)))

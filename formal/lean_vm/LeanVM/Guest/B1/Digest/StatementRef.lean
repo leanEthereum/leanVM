@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Digest.Interface
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `statement_digest`, from its source

@@ -76,7 +76,7 @@ theorem win_implies_badAM (hb : 0 < keptHeight topLayer) (adversary : Adversary)
       finalFn (sampleModel parameterOutput highs) table cacheF input :=
     fun input hinput => hagreeAll input (hshortE input hinput) (hseed' input hinput)
   set f' := sampleFn (materialT parameterOutput fixed highs remaining table) seed
-    (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF) with hf'
+    (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)
   have hrun' := costRun_support_congr _ f' table _ _ hrun (fun input hinput => (hagree input hinput).symm)
   have hagreement := sample_agreement (materialT parameterOutput fixed highs remaining table) seed
     (answersT parameterOutput fixed highs remaining table) (finalTable parameterOutput highs table cacheF)

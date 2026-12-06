@@ -9,8 +9,9 @@ module
 public import LeanVM.Guest.B1.Main.MainHonestB
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Budget.BoundedR
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.Pops
 
 /-!
 # `main`, placed, its callees' predicates of the memory
@@ -141,14 +142,7 @@ structure MainGoalsTBR (SB SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Pr
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
-      [1, gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a409, (hm fs fp iv s w).a77,
-        (hm fs fp iv s w).a117, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a80,
-        (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
-        (hm fs fp iv s w).a406, (hm fs fp iv s w).aDa,
-        (digestHalves (hm fs fp iv s w).iv).1, (digestHalves (hm fs fp iv s w).iv).2,
-        (hm fs fp iv s w).a394, (hm fs fp iv s w).et, (hm fs fp iv s w).a400] (Returns []) p.P5 b.B5
+      ((hm fs fp iv s w).l5Args 1) (Returns []) p.P5 b.B5
   ag : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,

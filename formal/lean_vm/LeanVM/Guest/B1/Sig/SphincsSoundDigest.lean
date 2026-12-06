@@ -9,12 +9,17 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsFields
-public import LeanVM.Guest.B1.Sig.SphincsBytes
-public import LeanVM.Guest.WithHashBridge
+import LeanVM.Guest.B1.Sig.SphincsBytes
+import LeanVM.Guest.WithHashBridge
 import Common.Codec
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Sig.Bytes
+import LeanVM.Guest.B1.Sig.XmssScheme
+import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.WotsSound
+import Mathlib.Data.List.GetD
 
 /-!
 # The message digest, sound

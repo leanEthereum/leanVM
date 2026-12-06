@@ -8,17 +8,20 @@
 module
 
 public import LeanVM.Guest.B1.Da.ExpCChk
-public import LeanVM.Guest.B1.Da.ExpandChk
+import LeanVM.Guest.B1.Da.ExpandChk
 public import LeanVM.Guest.B1.Da.HonestDefs
-public import LeanVM.Guest.B1.Da.VecFn
-public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.B1.Da.VecFn
+import LeanVM.Guest.B1.Da.Interface
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.Memory.UniformF
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_expand__L»
+import LeanVM.Guest.Data.ValNames.da_expand__L
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_expand`, placed

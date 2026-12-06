@@ -280,6 +280,31 @@ structure HSig where
   postRN : List CRun := []
   deriving DecidableEq, Repr, Inhabited
 
+/-- `(l.lookup f).getD {}`, by the recursor on `Nat.beq` (`sigLookup_eq`). -/
+def sigLookup (l : List (FnId × HSig)) (f : FnId) : HSig :=
+  List.rec (motive := fun _ ↦ HSig) {} (fun p _ r ↦ Bool.rec r p.2 (Nat.beq p.1 f)) l
+
+theorem sigLookup_eq (l : List (FnId × HSig)) (f : FnId) : sigLookup l f = (l.lookup f).getD {} := by
+  induction l with
+  | nil => rfl
+  | cons p l ih =>
+    obtain ⟨k, b⟩ := p
+    change Bool.rec (motive := fun _ ↦ HSig) (sigLookup l f) b (Nat.beq k f) = _
+    rw [ih]
+    by_cases hk : k = f
+    · subst hk
+      simp [List.lookup, Nat.beq_refl]
+    · have h1 : Nat.beq k f = false := by
+        cases h : Nat.beq k f
+        · rfl
+        · exact absurd (Nat.eq_of_beq_eq_true h) hk
+      have h2 : (f == k) = false := beq_false_of_ne (Ne.symm hk)
+      simp [List.lookup, h1, h2]
+
+/-- **The heap signatures a heap check reads**: `s` at the function's own index `id`, its callees' in `l`. -/
+def sigOfL (id : FnId) (s : HSig) (l : List (FnId × HSig)) (f : FnId) : HSig :=
+  Bool.rec (sigLookup l f) s (Nat.beq f id)
+
 /-- The empty convention. -/
 def HSig.empty : HSig := {}
 
@@ -347,8 +372,7 @@ def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
   | (p', off', w) :: l => bif Nat.beq p p' && Nat.beq off off' then some w else findRead p off l
 
 /-- The reads by word, as a trie. -/
-noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) :=
-  H.reads.foldl (fun t r ↦ (Check.setF r.2 Exec.indexDepth t r.1).seq id) .nil
+noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) := Check.trieGo H.reads .nil
 
 /-- **The witness of a read**, `none` for a `load` that is a store. -/
 noncomputable def readWitT (T : Exec.Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=

@@ -7,10 +7,15 @@
 
 module
 
-public import LeanVM.Guest.EndLoc
-public import LeanVM.Guest.SoundBase
-public import LeanVM.Guest.Located.Interface
-public import LeanVM.Protocol.Extraction.Run
+import LeanVM.Protocol.Extraction.Run
+public import LeanVM.Guest.B1.Main.FramesP
+public import LeanVM.Guest.CheckSound
+public import LeanVM.Guest.Glob
+public import LeanVM.Protocol.Extraction.Extractor
+import LeanVM.Semantics.Lemmas
+import Clean.Circuit.Basic
+import Mathlib.Data.List.GetD
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The replayed frame map

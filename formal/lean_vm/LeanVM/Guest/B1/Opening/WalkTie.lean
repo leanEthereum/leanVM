@@ -8,6 +8,10 @@ module
 
 public import LeanVM.Guest.B1.Opening.WalkPath
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.B1.Bits.SplitTie
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A walk's tie (`walk_link`)

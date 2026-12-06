@@ -8,10 +8,12 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.B1.KeccakGkr.VkCJ
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
-public import LeanVM.Guest.B1.KeccakGkr.FlatGI
+public import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.B1.KeccakGkr.VkCDK
+import Mathlib.Data.List.GetD
 
 /-!
 # The head and the first record, on the layout

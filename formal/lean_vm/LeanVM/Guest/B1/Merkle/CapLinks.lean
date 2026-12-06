@@ -12,10 +12,10 @@ public import LeanVM.Guest.B1.Merkle.CapRef
 public import LeanVM.Guest.Pack.P4.Core
 public import LeanVM.Guest.Pack.P6.Core
 public import LeanVM.Guest.Pack.P11.Core
-public import LeanVM.Guest.Pack.P23.Core
-public import LeanVM.Guest.Pack.P42.Core
-public import LeanVM.Guest.Pack.P56.Core
-public import LeanVM.Guest.Pack.P61.Core
+public import LeanVM.Guest.Pack.P7.Core
+public import LeanVM.Guest.Pack.P10.Core
+public import LeanVM.Guest.Pack.P8.Core
+public import LeanVM.Guest.Pack.P13.Core
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Merkle.CapRef
 

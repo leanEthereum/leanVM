@@ -1,7 +1,7 @@
 module
 
-public import LeanVM.Guest.CoreMode.FrameOp
 public import LeanVM.Guest.Mode.Hints
+public import LeanVM.Guest.CoreMode.FrameSem
 
 /-!
 # The frame walk's pass, offset by offset

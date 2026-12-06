@@ -2310,7 +2310,7 @@ class Function:
 
     def data(self):
         sig = (f'/-- `{self.k}`\'s signatures: its own, its callees\'. -/\nabbrev sigOf : FnId → HSig :=\n'
-               '  fun f ↦ bif f == core.id then hcert.sig else (csigs.lookup f).getD {}')
+               '  CoreMode.sigOfL core.id hcert.sig csigs')
         out = [namespace(f'{self.ns}.HeapLoc', [sig] + ([] if self.split else self.certs[0].data()))]
         if self.split:
             out += [namespace(c.ns, c.data()) for c in self.certs]
@@ -2340,7 +2340,7 @@ class Function:
                 out.append(namespace(self.ns, decls))
             else:
                 arms = ',\n    '.join(f'({c.ns}.tabs, {c.g.n})' for c in self.certs)
-                pre_all = f'theorem HeapLoc.preAll : HLoc.splitPreF core hcert {b0} [\n    {arms}] = true := by\n  decide +kernel'
+                pre_all = f'theorem HeapLoc.preAll : HLoc.splitPreF core hcert {b0} [\n    {arms}] = true := by\n  rw [← HLoc.splitPreF.kc_eq]; decide +kernel'
                 decls = ['theorem HeapLoc.split : splitOk core hcert = true := by\n'
                          f'  rw [← HLoc.splitOkF_eq (f := core) (B := {b0}) {P0}]; exact HLoc.splitOkF_of_pre HeapLoc.preAll']
                 # the fused check first: the arms' `pre` read it

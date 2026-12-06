@@ -7,6 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Level
+public import LeanVM.Guest.B1.Whir.Interface
+import LeanVM.Guest.B1.Whir.Lam
+import LeanVM.Guest.B1.Whir.LevelRun
+import LeanVM.Guest.B1.Whir.SqLoop
+import LeanVM.Guest.B1.Whir.Run
+import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Data.List.GetD
 
 /-!
 # A non-final level, soundly

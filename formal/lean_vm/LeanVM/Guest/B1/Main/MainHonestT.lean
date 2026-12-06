@@ -6,14 +6,13 @@
 
 module
 
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Main.MainAt
 public import LeanVM.Guest.B1.Main.MainHonestFit
-public import LeanVM.Guest.B1.Main.MainGoalsF
-public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
 import LeanVM.ToMathlib.List
+import LeanVM.Guest.B1.Da.AtBase
+import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Main.KidsT
 
 /-!
 # `main` on an honest run, its callees discharged

@@ -6,11 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainCChk
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Guest.B1.Main.Body
+import LeanVM.Guest.B1.Main.Interface
 
 /-!
 # `main`'s path, checked

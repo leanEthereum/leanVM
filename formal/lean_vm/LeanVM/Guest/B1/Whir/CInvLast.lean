@@ -7,8 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CInvLevel
-public import LeanVM.Guest.B1.Whir.LastRun
+import LeanVM.Guest.B1.Whir.CInvLevel
+import LeanVM.Guest.B1.Whir.LastRun
+public import LeanVM.Guest.B1.Whir.CInv
+public import LeanVM.Guest.B1.Whir.TailRun
+public import LeanVM.Guest.B1.Whir.Squeezes
+public import LeanVM.Guest.B1.Whir.LevelSpec
+import LeanVM.Guest.B1.Whir.CInvRound
+import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Sumcheck.Run
 
 /-!
 # The final level, backwards

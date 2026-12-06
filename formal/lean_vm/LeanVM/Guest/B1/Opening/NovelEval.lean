@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.NovelSum
+import LeanVM.Guest.B1.Opening.NovelSum
 public import LeanVM.Guest.B1.Opening.Residual
-public import LeanVM.Protocol.Whir.Sound.Novel
+import LeanVM.Protocol.Whir.Sound.Novel
+public import LeanVM.Guest.B1.Opening.FoldAlg
+public import LeanVM.Protocol.Whir.NovelBasis
+import LeanVM.Protocol.Whir.SubspaceAt
 
 /-!
 # `novel_eval` against the verifier's `novelEval`

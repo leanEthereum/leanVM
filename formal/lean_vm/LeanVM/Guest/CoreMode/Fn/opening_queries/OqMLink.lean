@@ -7,11 +7,23 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.Sub
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
-public import LeanVM.Guest.B1.Opening.QueriesMainW
-public import LeanVM.Guest.B1.Whir.LqMarks
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Sub
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
+import LeanVM.Guest.B1.Opening.QueriesMainW
+import LeanVM.Guest.B1.Whir.LqMarks
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesSound
+public import LeanVM.Guest.B1.Opening.QueriesFlatC
+public import LeanVM.Guest.B1.Whir.LrpSound
+public import LeanVM.Guest.B1.Whir.HelperTables
+import LeanVM.Guest.B1.Place.LqProof
+import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Opening.QueriesMain
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.LqSound
+import LeanVM.Guest.B1.Opening.Level
+import LeanVM.Guest.Value.Bits
+import Clean.Air.Verifier
 
 /-!
 # The marks along a level's paths

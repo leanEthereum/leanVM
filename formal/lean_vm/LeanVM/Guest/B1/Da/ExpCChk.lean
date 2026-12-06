@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Da.Expand
 public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.Memory.Straight
 
 namespace LeanVM.Guest.B1.Da
 

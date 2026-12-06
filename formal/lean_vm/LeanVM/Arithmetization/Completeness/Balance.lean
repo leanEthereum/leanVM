@@ -7,10 +7,9 @@
 
 module
 
-public import Mathlib.Data.List.Perm.Basic
-public import Mathlib.Data.List.Nodup
-public import Mathlib.Data.List.Range
 public import Mathlib.Logic.Function.Basic
+public import Mathlib.Data.Nat.Notation
+import Mathlib.Data.List.Basic
 
 @[expose] public section
 

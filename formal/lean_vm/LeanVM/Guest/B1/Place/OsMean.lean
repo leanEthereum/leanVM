@@ -9,8 +9,7 @@ module
 
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Bits.GrindPlaced
-public import LeanVM.Guest.B1.Tables.FlatAt
+import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Data.NameStrings
 
 /-!
@@ -168,15 +167,6 @@ theorem fixedReads_region {spec : List (ℕ × ℕ)} {a : List E} {M : Layout}
   obtain ⟨ws, hl, hr⟩ := h q hq
   obtain ⟨rd0, hl0, hm0⟩ := hex
   exact forced_load_region (v := ws[t]'(by omega)) hl0 hm0 fun rd hl hm ↦ hr rd hl hm t (by omega)
-
-/-- Two memory facts at one address agree. -/
-theorem readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (hl : xs.length = ys.length)
-    (hx : ReadsAt rd p xs) (hy : ReadsAt rd p ys) : xs = ys := by
-  refine List.ext_getElem hl fun k h1 h2 ↦ ?_
-  have a := (hx k h1).2
-  have b := (hy k h2).2
-  rw [a] at b
-  exact Option.some.inj b
 
 /-! ## The call relation -/
 

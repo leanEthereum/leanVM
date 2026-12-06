@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Whir.COpened
-public import LeanVM.Guest.B1.Sig.PopsKit
-import LeanVM.ToMathlib.List
+import LeanVM.Guest.B1.Sig.PopsKit
+public import LeanVM.Guest.Pops
 
 /-!
 # A level's hints, in the guest's order

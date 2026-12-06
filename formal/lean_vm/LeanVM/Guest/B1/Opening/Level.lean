@@ -11,7 +11,9 @@ module
 public import LeanVM.Guest.B1.Opening.Witness
 public import LeanVM.Guest.B1.Merkle.Climb
 public import LeanVM.Protocol.OpenDecode
-public import LeanVM.Protocol.WithHash
+public import LeanVM.Guest.B1.Merkle.Meaning
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A level's opened positions

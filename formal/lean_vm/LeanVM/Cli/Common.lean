@@ -6,8 +6,8 @@
 
 module
 
-public import Statement.Verifier.Lib
-public import LeanVM.Cli.FastBytecode
+import LeanVM.Cli.FastBytecode
+public import Statement.LeanIsa
 
 /-!
 # What the drivers share
@@ -21,7 +21,7 @@ imports this module.
 
 namespace LeanVM.Cli
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-! ## The Rust's files, read into arrays
 

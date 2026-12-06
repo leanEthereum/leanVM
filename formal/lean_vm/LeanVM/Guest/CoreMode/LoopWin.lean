@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.CoreLoopC
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.CoreMode.CoreFacts
 
 /-!
 # A long loop helper's checks in windows

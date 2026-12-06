@@ -26,5 +26,9 @@ def packHash (s : String) : Nat :=
 /-- The pack, of `K`, of the function of stable name `key`. -/
 def packOf (K : Nat) (key : String) : Nat := packHash key % K
 
+/-- **The number of packs** of the per-function families (`Pack/P{k}`, and the families that follow them): fewer
+packs share more of their modules' fixed cost of starting, more keep an edit of one function to smaller modules. -/
+def packCount : Nat := 16
+
 end
 end LeanVM.Guest

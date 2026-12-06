@@ -8,9 +8,8 @@
 module
 
 public import LeanVM.Protocol.Spine.Instance
-public import Statement.Verifier.Lib
 public import LeanVM.Parameters.MulN
-import LeanVM.Protocol.Verifier
+public import Statement.Verifier.Layout
 
 /-!
 # The verifier tables, symbolically

@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.CoreLemmas
+public import LeanVM.Guest.Core
 
 /-!
 # The checker
@@ -68,16 +68,34 @@ noncomputable def getF (t : Trie α) : ℕ → Option α :=
     (fun v _ _ gl gr n ↦ Nat.rec (motive := fun _ ↦ Option α) v
       (fun m _ ↦ Bool.rec (gr (Nat.div m 2)) (gl (Nat.div m 2)) (Nat.beq (Nat.mod m 2) 0)) n) t
 
-/-- `Trie.set`, for the kernel. -/
+/-- `Trie.set`, for the kernel: the trie cased and the new child forced (`Trie.seq` unfolded) by `Trie.rec`
+itself. The trie is evaluated by a nested call: hand it on evaluated (`Trie.seq`), not as a fold's
+unevaluated accumulator. -/
 noncomputable def setF (a : α) (d : ℕ) : Trie α → ℕ → Trie α :=
   Nat.rec (motive := fun _ ↦ Trie α → ℕ → Trie α) (fun t _ ↦ t)
-    (fun _ s t n ↦ Trie.casesOn (motive := fun _ ↦ Trie α) t
+    (fun _ s t n ↦ Trie.rec (motive := fun _ ↦ Trie α)
       (Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) .nil .nil)
-        (fun m _ ↦ Bool.rec ((s .nil (Nat.div m 2)).seq fun r ↦ .node none .nil r)
-          ((s .nil (Nat.div m 2)).seq fun l ↦ .node none l .nil) (Nat.beq (Nat.mod m 2) 0)) n)
-      (fun v l r ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
-        (fun m _ ↦ Bool.rec ((s r (Nat.div m 2)).seq fun r ↦ .node v l r)
-          ((s l (Nat.div m 2)).seq fun l ↦ .node v l r) (Nat.beq (Nat.mod m 2) 0)) n)) d
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none .nil (.node v' l' r')) (s .nil (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node none .nil .nil)
+            (fun v' l' r' _ _ ↦ .node none (.node v' l' r') .nil) (s .nil (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n)
+      (fun v l r _ _ ↦ Nat.rec (motive := fun _ ↦ Trie α) (.node (some a) l r)
+        (fun m _ ↦ Bool.rec
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v l .nil)
+            (fun v' l' r' _ _ ↦ .node v l (.node v' l' r')) (s r (Nat.div m 2)))
+          (Trie.rec (motive := fun _ ↦ Trie α) (.node v .nil r)
+            (fun v' l' r' _ _ ↦ .node v (.node v' l' r') r) (s l (Nat.div m 2)))
+          (Nat.beq (Nat.mod m 2) 0)) n) t) d
+
+/-- A list's entries stored into the trie `t`, each evaluated, a later entry winning over an earlier
+one of its key. -/
+noncomputable def trieGo (l : List (ℕ × α)) : Trie α → Trie α :=
+  List.rec (motive := fun _ ↦ Trie α → Trie α) (fun t ↦ t) (fun p _ k t ↦ (setF p.2 Exec.indexDepth t p.1).seq k) l
+
+theorem trieGo_cons (p : ℕ × α) (l : List (ℕ × α)) (t : Trie α) :
+    trieGo (p :: l) t = trieGo l (setF p.2 Exec.indexDepth t p.1) := Trie.seq_eq _ _
 
 /-- The child a key `m + 1` goes to: the left one at `m` even, the right one otherwise, at
 `m / 2`. -/
@@ -1206,6 +1224,7 @@ noncomputable def chkL (X : Fx) : List Core.Stmt → CS → List Core.Atom → R
           else .fail
       | none => .fail
   | .ret vs :: _, st, P => bif retOk X vs st P then .done else .fail
+termination_by ss => sizeOf ss
 
 /-- The other arms of a `match`, each from its offset, ending as arm `0` does, `r`: at its join,
 or in the next chained `match`'s table jump. -/
@@ -1216,6 +1235,7 @@ noncomputable def chkArms (X : Fx) (r : Res) :
       | some st => chkL X a st [] == r
       | none => false) && chkArms X r as ts B bnd
   | _, _, _, _ => false
+termination_by as => sizeOf as
 
 /-- **A chained `match`**, entered from the previous one's arms by a table jump through slot
 `log fp[x]` into the arms `succ`: the `match` on the value in `fp[x]`, one arm per target, each
@@ -1245,6 +1265,7 @@ noncomputable def chainL (X : Fx) (x : ℕ) (succ : List ℕ) (B : Book) (ψ : T
           else .fail
       | _, _ => .fail
   | _, _ => .fail
+termination_by ss => sizeOf ss
 end
 
 /-! ## A function, by windows
@@ -1327,8 +1348,11 @@ noncomputable def winEnd (C : Cert) (i : ℕ) (idx : Trie Exec.Seg) (r : Res) : 
       | none => true)
   else r == .done
 
-/-- The frame cell of each core value: the windows' cells in order. -/
-def Cert.locs (C : Cert) : List ℕ := C.cells.flatten
+/-- The frame cell of each core value: the windows' cells in order, joined by the recursors (`Core.flatR`, a
+step a cell for the kernel, where `List.flatten` goes through its structural encoding). -/
+def Cert.locs (C : Cert) : List ℕ := Core.flatR C.cells
+
+theorem Cert.locs_eq (C : Cert) : C.locs = C.cells.flatten := Core.flatR_eq C.cells
 
 /-- Store the cells of `ps` into `t`. -/
 noncomputable def insTrie : List (ℕ × ℕ × ℕ) → Trie ℕ → Trie ℕ

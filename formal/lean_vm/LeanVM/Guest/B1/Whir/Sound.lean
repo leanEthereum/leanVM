@@ -7,22 +7,23 @@
 module
 
 public import LeanVM.Guest.B1.Whir.FactsSound
-public import LeanVM.Guest.B1.Opening.QueriesAllW
+import LeanVM.Guest.B1.Opening.QueriesAllW
 public import LeanVM.Guest.B1.Whir.InterfaceAt
-public import LeanVM.Guest.B1.Whir.RoundSound
-public import LeanVM.Guest.B1.Whir.IsZero
-public import LeanVM.Guest.B1.Whir.SlowSound
-public import LeanVM.Guest.B1.Whir.FactsAll
-public import LeanVM.Guest.B1.Whir.DataAll
-public import LeanVM.Guest.B1.Whir.HsScale
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Bits.QueryWindowsAll
-public import LeanVM.Guest.B1.Merkle.CapLinksAll
-public import LeanVM.Guest.B1.Fs.MessageComplete
-public import LeanVM.Guest.B1.Fs.SqueezePoint
-public import LeanVM.Guest.B1.Fs.TailRound
-public import LeanVM.Guest.B1.Whir.LanePin
-public import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.RoundSound
+import LeanVM.Guest.B1.Whir.IsZero
+import LeanVM.Guest.B1.Whir.SlowSound
+import LeanVM.Guest.B1.Whir.FactsAll
+import LeanVM.Guest.B1.Whir.DataAll
+import LeanVM.Guest.B1.Whir.HsScale
+import LeanVM.Guest.B1.Bits.QueryWindowsAll
+import LeanVM.Guest.B1.Merkle.CapLinksAll
+import LeanVM.Guest.B1.Fs.MessageComplete
+import LeanVM.Guest.B1.Fs.SqueezePoint
+import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Whir.LanePin
+import LeanVM.Guest.B1.Eq.FoldFinal
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.RateFree
 
 /-!
 # `open_stacked`, soundly

@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.Memory.Straight
 public import LeanVM.Guest.ListK
+import LeanVM.Guest.CoreLemmas
 
 /-!
 # A leaf run in order

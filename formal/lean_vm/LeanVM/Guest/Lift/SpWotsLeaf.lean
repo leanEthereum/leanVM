@@ -8,9 +8,8 @@
 module
 
 public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
 
 namespace LeanVM.Guest.Lift
 

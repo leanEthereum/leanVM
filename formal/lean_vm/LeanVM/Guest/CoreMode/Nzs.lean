@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Guest.CoreMode.Assemble
 public import LeanVM.Guest.CoreMode.Gen.FnData
-public import LeanVM.Guest.EndExecW
+public import LeanVM.Guest.CoreMode.CertAssemble
+public import LeanVM.Guest.CoreMode.Fam.ResT
 
 /-!
 # The core route's nonzero parameters

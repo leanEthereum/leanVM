@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.TableKeysLp
-public import LeanVM.Guest.B1.Whir.TableKeysLq
+import LeanVM.Guest.B1.Whir.TableKeysLq
 public import LeanVM.Guest.B1.Whir.TableKeysLr
 
 /-!

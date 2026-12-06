@@ -9,17 +9,18 @@ module
 
 public import LeanVM.Guest.B1.Gkr.GlCLayers
 public import LeanVM.Guest.B1.Tables.FlatAt
-public import LeanVM.Guest.B1.Tables.FlatAtT
 public import LeanVM.Guest.Budget.Chain
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
 import LeanVM.ToMathlib.List
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Value.Bits
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The radix-four layers' words
@@ -229,7 +230,7 @@ theorem gl_totalLeOn {Kg : ℕ → ℕ → ℕ}
   | node f σ bufs ks =>
   simp only [Tree.name] at hn
   subst hn
-  obtain ⟨fn, hf, hps, hbody⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn, hf, hps, hbody⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   have hc := gl_chk p hp o ho
   simp only [glChk, Bool.and_eq_true] at hc
   obtain ⟨hsplit, hfl, hal, hcs, has⟩ := gwChk_sound hc.1

@@ -8,17 +8,24 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Digest.PlacedLib
+import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«claim_list_chain»
+import LeanVM.Guest.Data.ValNames.claim_list_digest
+import LeanVM.Guest.Data.ValNames.claim_list_chain
+import LeanVM.Guest.B1.Main.NodeHonestAt
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Digest.CompleteSmall
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `claim_list_digest`, within bounds

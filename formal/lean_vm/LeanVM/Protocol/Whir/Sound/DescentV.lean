@@ -3,14 +3,24 @@ module
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.Protocol.Extraction.Novel
 public import LeanVM.Protocol.Extraction.Extractor
-public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 public import LeanVM.Protocol.Whir.Sound.Descent
 
--- LeanVM/Protocol/Whir/Sound/LowMsgC.lean
-section
+/-!
+# The descent over values
+
+The descent of a good trace reads its tuples only through their values on the level's domain. In
+order:
+
+* the low part, computed by the inverse additive transform (`lowMsg_eq_novelInvE`);
+* the descent over values (`descendRoundsV_eq`, `upAt_eq`).
+-/
+
+namespace LeanVM.Protocol.Whir.Sound
+
+@[expose] public section
 
 /-!
-# The low part, computed
+## The low part, computed
 
 `lowMsg κ P` (`Tuple.lean`) is the message whose polynomial is `P mod W_κ`. On `U_κ`, where `W_κ`
 vanishes, `P` and `P mod W_κ` agree, and the message's polynomial takes the values
@@ -19,11 +29,9 @@ coefficients from those values. Over `E` it runs on each limb, the basis values 
 (`novelInvE`, `lowMsg_eq_novelInvE`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial
-
-@[expose] public section
 
 theorem limb_mul_ofK (a : E) (k : K) (i : Fin 2) : (a * ofK k).limb i = a.limb i * k := by
   rw [← ofLimbs_limb a, ofK_eq_ofLimbs, mul_limbs]
@@ -102,15 +110,9 @@ theorem lowMsg_eq_novelInvE {κ : ℕ} (hκ : κ ≤ 64) (P : E[X]) (u : Fin κ 
   rw [ofLimbs_limb, coeffOf_bitsToNat]
 
 end
-end LeanVM.Protocol.Whir.Sound
-
-end
-
--- LeanVM/Protocol/Whir/Sound/DescentV.lean
-section
 
 /-!
-# The descent over values
+## The descent over values
 
 The descent (`descendTrace`) carries polynomial tuples, but reads them only through their values
 on the level's domain: the agreement set of a round is where the values agree with the fold
@@ -122,11 +124,9 @@ with the decoder, evaluated (`descendRoundsV_eq`), and the step up a level over 
 the step's polynomial, evaluated (`upAt_eq`).
 -/
 
-namespace LeanVM.Protocol.Whir.Sound
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Whir Polynomial
-
-@[expose] public section
 
 variable {n : ℕ}
 
@@ -145,7 +145,7 @@ theorem agreeV_valsT (dom : Fin n ↪ E) {m : ℕ} (U : (Fin m → Bool) → E[X
   rw [mem_agreeT, agreeV, Finset.mem_filter]
   exact ⟨fun h ↦ h.2, fun h ↦ ⟨Finset.mem_univ x, h⟩⟩
 
-/-! ## Decoders over values -/
+/-! ### Decoders over values -/
 
 /-- **A near-tuple decoder over values**: the decoder `D`'s output, evaluated on the domain. -/
 structure ValsDecoder (D : NearDecoder) where
@@ -156,7 +156,7 @@ structure ValsDecoder (D : NearDecoder) where
   eq : ∀ {n m : ℕ} (dom : Fin n ↪ E) (d : ℕ) (Q : (Fin (m + 1) → Bool) → Fin n → E)
     (S : Finset (Fin n)), decV dom d Q S = (D.dec dom d Q S).map (valsT dom)
 
-/-! ## Within a level -/
+/-! ### Within a level -/
 
 variable {D : NearDecoder} (W : ValsDecoder D)
 
@@ -227,7 +227,7 @@ theorem descendRoundsV_eq (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (O :
       · exact ih (m + 1) T
     · rfl
 
-/-! ## Across levels -/
+/-! ### Across levels -/
 
 /-- The final polynomial's value at `x_v`. -/
 def polyOfAt (cs : List E) (x : K) : E :=
@@ -262,6 +262,7 @@ theorem upAt_eq (P' : LevelCode) (m : ℕ) {κ : ℕ} (hκ : κ = m + P'.κ) (hm
   rw [lowMsg_eq_novelInvE (by have := P'.h64; omega)]
 
 end
-end LeanVM.Protocol.Whir.Sound
 
 end
+
+end LeanVM.Protocol.Whir.Sound

@@ -11,6 +11,8 @@ public import LeanVM.Guest.Exec
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.CoreLoc
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Field
 
 /-!
 # Soundness of the checker
@@ -947,7 +949,9 @@ theorem envStoresOk_sound (hB : BookHolds L fp B) {q : ℕ} {env : List (ℕ × 
 
 /-- The bits of `1 + g^k`, `1 ≤ k ≤ 63`: `x^k + 1`, `g` being the polynomial `x`. -/
 theorem ofBits_onePlusPow : ∀ k < 63, K.ofBits (2 ^ (k + 1) + 1) = 1 + addressOfIndex (k + 1) := by
-  decide +kernel
+  intro k hk
+  rw [addressOfIndex, Value.g_pow_eq_ofBits (by omega), K.ofBits_two_pow_add (by simp), K.ofBits_one,
+    add_comm]
 
 theorem onePlusPow_spec {k0 k : ℕ} (h : onePlusPow k0 = some k) :
     K.ofBits k0 = 1 + addressOfIndex k := by
@@ -1968,7 +1972,7 @@ theorem cont_locs {n : ℕ} (h : Cont C n) {j : ℕ} (hj : j ≤ n) {m : ℕ}
     rw [nth_of_le (by omega)] at hm
     exact absurd hm (Nat.not_lt_zero _)
   have hc : listElementOrDefault C.cells j [] = C.cells[j] := nth_eq hl
-  rw [cont_lo h j hj]
+  rw [cont_lo h j hj, Cert.locs_eq]
   simp only [hc] at hm ⊢
   exact flatten_getD C.cells j hl m hm
 

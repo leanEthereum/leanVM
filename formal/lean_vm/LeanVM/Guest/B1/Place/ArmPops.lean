@@ -7,14 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmLift
-public import LeanVM.Guest.B1.Place.ArmOkA
-public import LeanVM.Guest.B1.Place.ArmOkB
-public import LeanVM.Guest.B1.Place.ArmFree0
-public import LeanVM.Guest.B1.Place.ArmFree1
-public import LeanVM.Guest.B1.Place.ArmFree2
-public import LeanVM.Guest.B1.Place.ArmFree3
-public import LeanVM.Guest.B1.Place.ArmFree4
-public import LeanVM.Guest.B1.Place.ArmFree5
+import LeanVM.Guest.B1.Place.ArmOkA
+import LeanVM.Guest.B1.Place.ArmOkB
+import LeanVM.Guest.B1.Place.ArmFree0
+import LeanVM.Guest.B1.Place.ArmFree1
+import LeanVM.Guest.B1.Place.ArmFree2
+import LeanVM.Guest.B1.Place.ArmFree3
+import LeanVM.Guest.B1.Place.ArmFree4
+import LeanVM.Guest.B1.Place.ArmFree5
 public import LeanVM.Guest.B1.Place.OsMean
 
 /-!

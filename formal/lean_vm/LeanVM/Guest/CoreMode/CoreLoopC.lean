@@ -6,12 +6,22 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoop
+import LeanVM.Guest.CoreMode.CoreLoop
 public import LeanVM.Guest.CoreMode.LoopBC
-public import LeanVM.Guest.CoreMode.PairLoopC
-public import LeanVM.Guest.CoreMode.LoopPtr
+import LeanVM.Guest.CoreMode.PairLoopC
+import LeanVM.Guest.CoreMode.LoopPtr
 public import LeanVM.Guest.Mode.InvCert
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreMode.LoopSigP
+import LeanVM.Guest.CoreMode.CoreJump
+import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.PairJumpC
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.CoreMode.PairHeap
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Parameters.Field
 
 /-!
 # The core route for a loop helper
@@ -565,7 +575,7 @@ signature. -/
 theorem loopC_evM {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {σ : Val} (rd : Reader) {es : List Ev}
     {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) : ∀ e ∈ es, EvM Cf.sigOf rd σ e := fun e he ↦ by
   have hs := sigLP_of hok.sig
-  have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
+  have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
   cases e with
   | call f args rets =>
     rcases loopB_callEv hw he with hmem | hmem | hmem | ⟨rfl, -⟩
@@ -591,7 +601,7 @@ theorem loopC_heap {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {σ : Val} {
     (hP : ParAt K.F.sig Cf.fn.params.length s (Cf.fn.params.map σ)) (hT : ∀ p ∈ K.F.sig.term, LTF s p.1 p.2) :
     ReadsOkC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es ∧ PostOkW Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es vs := by
   have hs := sigLP_of hok.sig
-  have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
+  have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
   have hM : ∀ e ∈ es, EvM Cf.sigOf rd σ e := loopC_evM hok rd hw
   exact ⟨(hok.heap.sound_all hok.pows hself hw hh hM (termAt_entryFP hs hP hT)
       hR (derOk_nil hok.ders rd σ) (gwOk_nil hok.gw rd σ)).1,
@@ -718,7 +728,7 @@ theorem back_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
     Mode.BackM s'.mem K.F.sig s1.fp s'.fp := by
   intro m' hm' _ _ hR
   have hs := sigLP_of hok.sig
-  have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
+  have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
   have hRdB := rdM_memRd m' img.read
   have hRimg : RdM img.read s'.mem := rdM_img hκ hf'.agree hu'
   have hWimg : RdW img.read s'.mem := rdW_img hκ hf'.agree
@@ -878,7 +888,7 @@ theorem tail_nextC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {img : Memor
       have hba : b < args.length := by rw [hargs]; exact hb'
       rw [hfpS, slotW_get (by simpa using hba)]
       simpa using hnargs b hba
-  have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
+  have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
   have hb0 : s.fp < 2 ^ 28 := by unfold maxCells at hfp0; omega
   refine ⟨hpc', hwN, fun o ho ↦ ?_, back_nextC hok hκ hfp1 hle hf' hu' hb hh0 hR0 heq hWc hPN hP0 hT hX hcs, ?_⟩
   · -- the header copied
@@ -1845,7 +1855,7 @@ theorem frameSpec_loopC {K : Mode.Cert} {Cf : CFun} (hok : LoopOkC K Cf) {adv : 
             rcases List.mem_cons.mp he with rfl | he
             · cases hw
             rcases List.mem_cons.mp he with rfl | he
-            · have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := by simp [CFun.sigOf]
+            · have hsigf : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
               simp only [EvWS, List.append_nil] at hw
               rw [hsigf] at hw
               exact postSet_of_retAllP hs hPN hR (rdM_memRd m' img.read).rdW y (.inl hw)

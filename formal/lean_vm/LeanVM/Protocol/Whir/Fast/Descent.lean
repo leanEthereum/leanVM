@@ -8,8 +8,6 @@
 module
 
 public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.Whir.Fast.Additive
-public import LeanVM.Protocol.Whir.Fast.SubsetsCheck
 import LeanVM.ToMathlib.Array
 
 /-!

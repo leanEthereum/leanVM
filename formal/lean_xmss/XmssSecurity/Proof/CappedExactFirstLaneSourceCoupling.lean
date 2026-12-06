@@ -5,13 +5,21 @@ public import XmssSecurity.Proof.CappedEncodingGameTrace
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.Deterministic.Inputs
 
--- XmssSecurity/Proof/CappedGlobalChainHighCoverage.lean
-section
+/-!
+# Capped exact first lane source coupling
+
+In parts:
+
+* The game against the causal simulation, and what a forgery hits
+* The monitored causal game as one oracle computation
+* The causal simulation in the first-lane oracle
+* The exact first lane on the source side
+-/
 
 @[expose] public section
 
 /-!
-# The game against the causal simulation, and what a forgery hits
+## The game against the causal simulation, and what a forgery hits
 
 `sourceGlobalTracedProgram` runs the traced game after key generation with presampled trajectories,
 and `globalHighMonitoredProgram` runs the adversary and the verifier against the monitored causal
@@ -332,7 +340,7 @@ theorem globalMonitoredTracedStateRelation_initial
   · exact programmedGlobal_filteredKeygen_stateRelation left right hrel
       hleftSupport hrightSupport
   · exact globalFilteredCausalKeygenState_merkleRetained right.1.1
-  · intro index
+  · intro _
     simp [globalFilteredCausalKeygenState]
 
 noncomputable def sourceGlobalTracedDetailedExecution
@@ -837,46 +845,31 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_cove
         (globalFilteredCausalSignBoundedAttempts keyView request base attempts trial
           state)).run)) :
     GlobalCausalResultCovered covered result := by
-  induction attempts generalizing trial state result with
-  | zero =>
-      simp only [globalFilteredCausalSignBoundedAttempts, simulateQ_pure,
-        WriterT.run_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact ⟨hcovered, by simp [GlobalCausalTraceRevealsCovered]⟩
-  | succ attempts ih =>
-      rw [simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_succ,
-        mem_support_bind_iff] at hresult
-      obtain ⟨attemptResult, hattempt, hcontinuation⟩ := hresult
-      cases hoption : attemptResult.1.1 with
-      | some signature =>
-          unfold globalFilteredCausalSignTraceContinuation at hcontinuation
-          rw [hoption] at hcontinuation
-          simp only [support_pure, Set.mem_singleton_iff] at hcontinuation
-          subst result
-          exact
-            simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
-              table keyView request _ state covered finalCache attemptResult
-                hcovered hcacheLe hdirect hattempt
-      | none =>
-          unfold globalFilteredCausalSignTraceContinuation at hcontinuation
-          rw [hoption, support_map] at hcontinuation
-          obtain ⟨rest, hrest, rfl⟩ := hcontinuation
-          have hrestCacheLe : rest.1.2.cache ≤ finalCache := hcacheLe
-          have hattemptCacheLe : attemptResult.1.2.cache ≤ finalCache :=
-            (simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
-              attempts (trial + 1) base table keyView request attemptResult.1.2 rest hrest).1.trans
-                hrestCacheLe
-          have hattemptCovered :=
-            simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
-              table keyView request _ state covered finalCache attemptResult
-                hcovered hattemptCacheLe (by
-                  intro returnedSignature encoding chain hreturned _hdecode
-                  rw [hoption] at hreturned
-                  contradiction) hattempt
-          have hrestCovered := ih (trial + 1) attemptResult.1.2 rest hattemptCovered.1
-            hrestCacheLe hdirect hrest
-          exact ⟨hrestCovered.1,
-            hattemptCovered.2.append hrestCovered.2⟩
+  refine simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_induction base table keyView request
+    (fun state result => GlobalCausalRevealsCovered covered state → result.1.2.cache ≤ finalCache →
+      (∀ returnedSignature encoding chain, result.1.1 = some returnedSignature →
+        TargetSum.decodeDigest (Concrete.CacheView.encodingHash finalCache
+          keyView.secretKey.parameter request.leafIndex
+          (request.message, returnedSignature.randomness)) = some encoding →
+        (chain, request.leafIndex, encoding chain) ∈ covered) →
+      GlobalCausalResultCovered covered result)
+    (fun _ hcovered _ _ => ⟨hcovered, by simp [GlobalCausalTraceRevealsCovered]⟩)
+    (fun _ state attemptResult _ hattempt _ hcovered hcacheLe hdirect =>
+      simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
+        table keyView request _ state covered finalCache attemptResult hcovered hcacheLe hdirect hattempt)
+    ?_ attempts trial state result hresult hcovered hcacheLe hdirect
+  intro _ state attemptResult attempts' trial' rest hattempt hoption hrest ih hcovered hcacheLe hdirect
+  have hattemptCacheLe : attemptResult.1.2.cache ≤ finalCache :=
+    (simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_stateExtends
+      attempts' trial' base table keyView request attemptResult.1.2 rest hrest).1.trans hcacheLe
+  have hattemptCovered :=
+    simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_of_final
+      table keyView request _ state covered finalCache attemptResult hcovered hattemptCacheLe (by
+        intro returnedSignature encoding chain hreturned _hdecode
+        rw [hoption] at hreturned
+        contradiction) hattempt
+  have hrestCovered := ih hattemptCovered.1 hcacheLe hdirect
+  exact ⟨hrestCovered.1, hattemptCovered.2.append hrestCovered.2⟩
 
 theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_covered_of_final
     (table : GlobalChainValueIndex → Digest)
@@ -1797,15 +1790,10 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalChainHighReduction.lean
-section
-
 @[expose] public section
 
 /-!
-# The monitored causal game as one oracle computation
+## The monitored causal game as one oracle computation
 
 `globalHighDirectBaseMappedAdversaryImpl` and `globalHighDirectVerifierImpl` run the causal
 simulation as a computation in `RevealProbeOracleSimulation.World`, its reveals and probes being
@@ -2352,15 +2340,10 @@ theorem map_simulate_globalHighMonitored_verifier_full_projection {α : Type _}
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalFirstLaneExperiment.lean
-section
-
 @[expose] public section
 
 /-!
-# The causal simulation in the first-lane oracle
+## The causal simulation in the first-lane oracle
 
 The adversary's and the signer's oracles of the causal simulation
 (`globalHighDirectOracleExecution`, `globalFilteredCausalSigningQuery`), rewritten into the
@@ -3685,9 +3668,9 @@ theorem cappedDetailedGameAfterKeygenWithBothTraces_outcome_eq_actionTraceOutcom
     adversary publicKey secretKey initialCache result hresult
   unfold cappedDetailedGameAfterKeygenWithBothTraces at hresult
   rw [mem_support_bind_iff] at hresult
-  obtain ⟨⟨forgery, adversaryState⟩, hadversary, hverifyRest⟩ := hresult
+  obtain ⟨⟨forgery, adversaryState⟩, _, hverifyRest⟩ := hresult
   rw [mem_support_bind_iff] at hverifyRest
-  obtain ⟨⟨verified, finalCache⟩, hverify, hfinal⟩ := hverifyRest
+  obtain ⟨⟨verified, finalCache⟩, _, hfinal⟩ := hverifyRest
   simp only [support_pure, Set.mem_singleton_iff] at hfinal
   subst result
   simp only [actionTraceOutcome]
@@ -3841,15 +3824,10 @@ theorem simulate_globalFirstLaneEagerTrace_chainProjection {α : Type _}
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedExactFirstLaneSourceCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# The exact first lane on the source side
+## The exact first lane on the source side
 
 The source side of the first lane's coupling: `sourceGlobalExactTracedProgram` presamples key
 generation's chain trajectories (`trajectoryProgrammedGlobalChainKeygen`) and runs the detailed game
@@ -4585,6 +4563,4 @@ theorem cappedBothTraceGameResult_cacheExecution_mem_support
   exact ⟨(result.2.1, result.2.2.1.1), hsigning, rfl⟩
 
 end XmssSecurity.CappedChain
-end
-
 end

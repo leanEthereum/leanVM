@@ -1,7 +1,10 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkWalkSkel
-public import LeanVM.Guest.DecodeR.BytesLength
+import LeanVM.Guest.DecodeR.BytesLength
+import LeanVM.Ram.Price.Decoder.LinkWalkOpen
+import LeanVM.Ram.Price.Decoder.LinkConst
+import LeanVM.Ram.Price.Decoder.LinkKit
 
 /-!
 # The decoder compiled: a child's walk

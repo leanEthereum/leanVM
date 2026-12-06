@@ -8,11 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.QueryWindowsT
 public import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Guest.ExpTables
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Renumber
 
 /-!
 # The templates of `opening_queries`

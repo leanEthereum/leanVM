@@ -8,9 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.Tables.Basic
-public import LeanVM.Facts.Layout
+import LeanVM.Facts.Layout
 import LeanVM.Guest.KernelLit
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The committed columns' sizes

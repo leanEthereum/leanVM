@@ -10,11 +10,8 @@ module
 
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
-public import Statement.Verifier.Lib
-public import Statement.Fast.Keccak
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 import CompPoly.Fields.Binary.BF64.Impl
+public import Statement.Verifier.Multilinear
 
 /-!
 # The tower, as the guest reads it

@@ -6,8 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Bits.GrindData
-public import LeanVM.Guest.B1.Sig.Frame
+import LeanVM.Guest.B1.Bits.GrindData
+import LeanVM.Guest.B1.Sig.Frame
+public import LeanVM.Guest.B1.Bits.GrindT
+public import LeanVM.Guest.B1.Bits.MeaningP
+public import Statement.Verifier.Multilinear
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `grind_check`

@@ -8,7 +8,6 @@
 
 module
 
-import LeanVM.Protocol.Verifier.WhirTarget
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.Verifier

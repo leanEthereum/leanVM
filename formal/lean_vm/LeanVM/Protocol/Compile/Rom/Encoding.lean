@@ -8,15 +8,11 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Parameters.Field
 import LeanVM.Protocol.Field
+import LeanVM.Semantics.Lemmas
 
 /-!
 # Encodings and uniformity for the random-oracle theorem

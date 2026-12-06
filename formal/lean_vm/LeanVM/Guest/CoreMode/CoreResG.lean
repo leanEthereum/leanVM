@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Gen.FnFams
 meta import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.CoreMode.Gen.AnyLink
+import LeanVM.Guest.CoreMode.HeapCRun
 
 namespace LeanVM.Guest.CoreMode
 

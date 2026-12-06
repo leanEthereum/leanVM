@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Guest.B1.Main.RelAtInP
-public import LeanVM.Guest.Memory.NoWitness
 
 /-!
 # Completeness with pops

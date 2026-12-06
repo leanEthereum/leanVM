@@ -7,13 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonLv
-public import LeanVM.Guest.B1.Whir.LastRun
+import LeanVM.Guest.B1.Whir.LastRun
 public import LeanVM.Guest.B1.Whir.LevelSpec
 public import LeanVM.Guest.B1.Whir.Finish
 public import LeanVM.Guest.B1.Whir.CTail
 public import LeanVM.Guest.B1.Whir.CInvLast
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.ToMathlib.List
+import LeanVM.Guest.B1.Whir.LevelRun
 
 /-!
 # The guest's sponges are the Spec's

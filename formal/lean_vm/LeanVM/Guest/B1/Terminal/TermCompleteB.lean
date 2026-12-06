@@ -7,12 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.TermSigma
 public import LeanVM.Guest.B1.Terminal.KidsDepB
-public import LeanVM.Guest.B1.Ring.CompleteB
+import LeanVM.Guest.B1.Ring.CompleteB
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.LitRef
+public import LeanVM.Guest.B1.Terminal.TermKids
+public import LeanVM.Guest.B1.Eq.RsPlaced
+import LeanVM.Guest.B1.Terminal.EqPrefixIn
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Eq.EqPrefix
 
 /-!
 ## What the terminal's completeness proofs read from `TermPre` on one memory holding the caller's  words.

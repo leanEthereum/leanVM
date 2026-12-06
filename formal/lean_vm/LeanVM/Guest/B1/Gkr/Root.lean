@@ -9,10 +9,14 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.B1.Gkr.LayerTail
-public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.B2C.KernelList
+public import LeanVM.Guest.Pack.P6.Core
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+public import LeanVM.Guest.CoreData
 
 /-!
 # The root-most layer

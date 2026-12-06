@@ -7,11 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.LeanIsa.Sound
-public import LeanVM.Protocol.ToArkLib.Refinement
+import LeanVM.Protocol.LeanIsa.Sound
 import LeanVM.Arithmetization.Completeness.Satisfied
 public import LeanVM.Protocol.LeanIsa.Read
 import LeanVM.Protocol.LeanIsa.Relation
+public import LeanVM.Protocol.LeanIsa.Bus
 
 /-!
 # The adaptor, completeness
@@ -163,7 +163,7 @@ private theorem bytecodeRow_cell (i : Fin (2 ^ prog.logSize)) (c : K) :
   simp [bytecodeRowOf, explicit_provable_type, ProvableStruct.componentsToElements,
     ProvableStruct.toComponents, toComponents, circuit_norm]
   rw [Vector.getElem_append]
-  simp
+  simp only [lt_self_iff_false, ↓reduceDIte, tsub_self]
   rw [Vector.getElem_append]
   simp
 

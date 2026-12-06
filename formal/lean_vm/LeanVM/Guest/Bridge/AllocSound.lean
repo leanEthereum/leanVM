@@ -8,7 +8,8 @@
 module
 
 public import LeanVM.Guest.Bridge.AllocDefs
-public import LeanVM.Guest.Bridge.Track
+import LeanVM.Guest.Bridge.Track
+public import LeanVM.Guest.Memory.Placed
 
 /-!
 # The allocation check's soundness

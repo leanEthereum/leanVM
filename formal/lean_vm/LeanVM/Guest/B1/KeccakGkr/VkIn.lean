@@ -7,15 +7,15 @@
 module
 
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
-public import LeanVM.Guest.B1.KeccakGkr.VkSpec
-public import LeanVM.Guest.B1.KeccakGkr.KFormMath
-public import LeanVM.Guest.B1.KeccakGkr.FormT
-public import LeanVM.Protocol.Whir.Complete.Tables
-public import LeanVM.Guest.B1.KeccakGkr.VkHead
-public import LeanVM.Guest.B1.KeccakGkr.VkFirst
+import LeanVM.Guest.Data.ValNames.verify_keccak
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Guest.B1.KeccakGkr.VkFirst
 public import LeanVM.Guest.B1.KeccakGkr.VkT
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Protocol.Keccak.SlotWeights
+import LeanVM.Guest.B1.KeccakGkr.CopyLoop
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.B1.KeccakGkr.Plain
 
 /-!
 `verify_keccak`'s 64 slices: read at the cursor, stored, absorbed four to a

@@ -6,13 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.B1.Place.LpAtE
+import LeanVM.Guest.B1.Place.LpProof
 public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
+public import LeanVM.Guest.B1.Place.Lp
+import LeanVM.Guest.Value.Bits
 
 /-!
 # A fresh memory

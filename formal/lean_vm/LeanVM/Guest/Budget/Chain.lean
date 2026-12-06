@@ -6,11 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Budget.Kids
+public import Mathlib.Algebra.GroupWithZero.Nat
+import Mathlib.Tactic.Attr.Core
 
 namespace LeanVM.Guest.Budget
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 

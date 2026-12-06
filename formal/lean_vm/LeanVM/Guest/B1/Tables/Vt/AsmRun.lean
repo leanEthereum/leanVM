@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmTotals
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 
 /-!

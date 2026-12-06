@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Prover.ExecuteKeccak
 public import LeanVM.Prover.ExecuteCompleteMem
+public import LeanVM.Prover.ExecuteHint
+import LeanVM.Prover.ExecuteOp
 
 /-!
 # The executor's links agree, and its memory stays within `maxCells`

@@ -178,7 +178,7 @@ theorem reach_ne_zero (st : α → St) (y : α) :
           · exact absurd rfl hnext
           · omega
         · rw [pow_one, ← hσ]; simp
-      · obtain ⟨i, h0, hi, hri⟩ := reach_ne_zero st y A (σ r) hσ hnext
+      · obtain ⟨i, _, hi, hri⟩ := reach_ne_zero st y A (σ r) hσ hnext
         refine ⟨i + 1, Nat.succ_pos i, Nat.succ_lt_succ hi, ?_⟩
         rw [pow_succ', Equiv.Perm.mul_apply, ← hri]
         simp
@@ -271,7 +271,7 @@ variable [Fintype α]
 /-- **The fresh starts that reach a position** weigh at most `(1 − p)/p`. -/
 theorem sum_reach_le (hp : p ≤ 1) (st : α → St) (y : α) (A : ℕ) (hA : ∀ j, 0 < j → j < A → (σ ^ j) y ≠ y) :
     p * ∑ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0) ≤ 1 - p := by
-  set h : α → ℝ≥0∞ := fun x => if st x = .fresh then 1 else 0 with hdef
+  set h : α → ℝ≥0∞ := fun x => if st x = .fresh then 1 else 0
   have hpoint : ∀ r, (if r ≠ y ∧ st r = .fresh then reach σ p st y A r else 0) ≤
       ∑ i ∈ Finset.range A, (if (σ⁻¹ ^ i) y = r then
         (if 0 < i then h ((σ⁻¹ ^ i) y) * pass σ p st y i else 0) else 0) := by

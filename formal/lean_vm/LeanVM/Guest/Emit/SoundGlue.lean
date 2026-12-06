@@ -8,6 +8,11 @@ module
 
 public import LeanVM.Guest.Emit.Sound
 public import LeanVM.Guest.Emit.Spec
+import LeanVM.Guest.Emit.CtlSim
+import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.Emit.SelOk
+import LeanVM.Guest.SoundBase
+import LeanVM.Parameters.Field
 
 /-!
 # `RunSound` from the emitter's checks

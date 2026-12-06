@@ -9,14 +9,20 @@ module
 
 public import LeanVM.Guest.B1.Place.Lr
 public import LeanVM.Guest.B1.Place.LrLoops
-public import LeanVM.Guest.B1.Place.LpProof
-public import LeanVM.Guest.Memory.Retemp
+import LeanVM.Guest.B1.Place.LpProof
+import LeanVM.Guest.Memory.Retemp
 public import LeanVM.Guest.Memory.Restrict
 public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.HelperT
 public import LeanVM.Guest.Memory.Placed
+public import LeanVM.Guest.B1.Whir.SlowT
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Value.Bits
+import Statement.LeanDa
+import Mathlib.Data.List.GetD
 
 /-!
 # The residuals, placed

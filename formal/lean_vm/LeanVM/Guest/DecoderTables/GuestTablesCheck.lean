@@ -62,6 +62,7 @@ theorem guestRetCountsList_eq : guestRetCountsList = Data.certs.map (·.nret) :=
   decide +kernel
 
 theorem guestLocsList_eq_map : guestLocsList = Data.certs.map Check.Cert.locs := by
+  rw [show Check.Cert.locs = fun C ↦ C.cells.flatten from funext Check.Cert.locs_eq]
   kernel_rfl
 
 theorem coreOf_zero_params : (coreOf 0).params.length = 0 := by
@@ -83,7 +84,7 @@ theorem guestRetCounts_eq : ∀ j < nFns, guestRetCounts.getD j 0 = (glob.sig j)
 
 /-- The cells' lists are the certificates', function by function. -/
 theorem guestLocsList_eq : ∀ j < nFns, guestLocsList.getD j [] = (certOf j).locs := fun j _ ↦ by
-  rw [guestLocsList_eq_map, getD_map_eq (d := default) (e := []), Check.Cert.locs, Check.Cert.locs,
+  rw [guestLocsList_eq_map, getD_map_eq (d := default) (e := []), Check.Cert.locs_eq, Check.Cert.locs_eq,
     (certOf_cells_nret j).1]
   rfl
 

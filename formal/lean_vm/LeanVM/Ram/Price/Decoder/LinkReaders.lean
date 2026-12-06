@@ -1,15 +1,19 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkSigsWit
+import LeanVM.Ram.Price.Decoder.LinkSigsWit
 public import LeanVM.Ram.Price.Decoder.LinkWhirProof
-public import LeanVM.Ram.Price.Decoder.LinkWhirCover
+import LeanVM.Ram.Price.Decoder.LinkWhirCover
 public import LeanVM.Ram.Price.Decoder.LinkReplay
 public import LeanVM.Ram.Price.Decoder.LinkWalk
-public import LeanVM.Guest.DecodeR.Counts
-public import LeanVM.Guest.DecodeR.KidRead
-public import LeanVM.Guest.Child.Reads
+import LeanVM.Guest.DecodeR.Counts
+import LeanVM.Guest.DecodeR.KidRead
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Ram.Price.Decoder.LinkSigsKids
+import LeanVM.Ram.Price.Decoder.LinkWhirStmt
+import LeanVM.Guest.DecodeR.CoverFacts
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.Bytecode
 
 /-!
 # The decoder's readers within their bounds

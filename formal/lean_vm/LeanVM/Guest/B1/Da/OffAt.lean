@@ -10,15 +10,17 @@ module
 
 public import LeanVM.Guest.B1.Da.HonestDefs
 public import LeanVM.Guest.B1.Da.AtTB
-public import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.Tables.FlatAtT
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_column_offsets»
+import LeanVM.Guest.Data.ValNames.da_column_offsets
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Da.OffsetsChk
+import LeanVM.Guest.B1.Da.OffsetsChk
 public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Da.LoopsComplete
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `da_column_offsets`, placed

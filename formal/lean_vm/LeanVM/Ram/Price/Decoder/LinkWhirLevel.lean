@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkWhirOpen
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder's readers within their bounds: a level

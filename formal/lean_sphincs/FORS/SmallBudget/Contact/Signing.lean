@@ -184,7 +184,7 @@ theorem sign_cw_mean {m : Message} {budget : ℕ} {s : State} {R : List Coordina
         ((if OpensF f o1.1.2.1 then 1 else 0) * K.cw o1.2 f) ≤
       K.cw s f * ∑' o1, Pr{let x ← interp K.tg K.initial model (signCostSource K.p data m) budget s}[x = o1] *
         (if OpensF f o1.1.2.1 then 1 else 0) := by
-  set run := interp K.tg K.initial model (signCostSource K.p data m) budget s with hrun
+  set run := interp K.tg K.initial model (signCostSource K.p data m) budget s
   have hfacts := fun o1 (ho1 : o1 ∈ support run) => sign_step_facts (R := R) hMp hMi hMo o1 ho1 f
   have hmass : ∑' o1, Pr{let x ← run}[x = o1] = 1 := HiddenDebt.interp_mass _ _ _ _ _ _
   by_cases hlat : K.Lat s f
@@ -323,8 +323,8 @@ theorem sign_contact {m : Message} {budget : ℕ} {s : State} {P : List Pair} {M
       K.cw s f * gA R (revRate + offMass K.p data s m + Cd +
         ∑' o1, Pr{let x ← interp K.tg K.initial model (signCostSource K.p data m) budget s}[x = o1] *
           Z o1) f := by
-  set run := interp K.tg K.initial model (signCostSource K.p data m) budget s with hrun
-  set nm : ℝ≥0∞ := offMass K.p data s m with hnm
+  set run := interp K.tg K.initial model (signCostSource K.p data m) budget s
+  set nm : ℝ≥0∞ := offMass K.p data s m
   have hfacts := fun o1 (ho1 : o1 ∈ support run) => sign_step_facts (R := R) hMp hMi hMo o1 ho1 f
   obtain ⟨hmean, hopen⟩ := sign_cw_mean (m := m) (R := R) hMp hMi hMo f
   have hmass : ∑' o1, Pr{let x ← run}[x = o1] = 1 := HiddenDebt.interp_mass _ _ _ _ _ _
@@ -465,8 +465,8 @@ theorem psiF_sign_at (hparse : ∀ p call, model.parse (pblk K.p data p call) = 
   have hkind : ∀ p call, K.tg.kind (pblk K.p data p call) = .none := fun p call =>
     hmsg _ (msgInput_digestInput K.p data.root p.1 p.2 call)
   have hM := hB.minv
-  set run := interp K.tg K.initial model (signCostSource K.p data m) bi s with hrun
-  set ℓ := (livePairs L P).length with hℓ
+  set run := interp K.tg K.initial model (signCostSource K.p data m) bi s
+  set ℓ := (livePairs L P).length
   have hmass : ∑' o1, Pr{let x ← run}[x = o1] = 1 := HiddenDebt.interp_mass _ _ _ _ _ _
   -- the cap term does not grow
   have hlam : ∀ (o1 : Run HashInput Coordinate (Option Signature) × State) (r : Option Signature),
@@ -503,17 +503,17 @@ theorem psiF_sign_at (hparse : ∀ p call, model.parse (pblk K.p data p call) = 
         unfold psiCoreF
         rw [ite_eq_left (by simp only [List.length_append, List.length_singleton]; omega), mul_zero]
   push Not at hL
-  set nm : ℝ≥0∞ := offMass K.p data s m with hnm
+  set nm : ℝ≥0∞ := offMass K.p data s m
   set coinD : ℝ≥0∞ := ((restMsgs m L Ms).map fun m' => offMass K.p data s m').sum + budget * rateS with hcoinD
   have hcoinsplit : coinRiskF K data s Ms L budget = nm + coinD := by
     unfold coinRiskF
     rw [offSum_split hM hm, hcoinD, add_assoc]
-  set restSum : ℝ≥0∞ := ((restMsgs m L Ms).map fun m' => offMass K.p data s m').sum with hrestSum
+  set restSum : ℝ≥0∞ := ((restMsgs m L Ms).map fun m' => offMass K.p data s m').sum
   set coinPD : ℝ≥0∞ := ν * ((budget : ℝ≥0∞) * restSum + ((Nat.choose budget 2 : ℕ) : ℝ≥0∞) * rateS) with hcoinPD
   set Cd : ℝ≥0∞ := ((signatureLimit - (L.length + 1) : ℕ) : ℝ≥0∞) * revRate + coinD with hCd
   set canon : ℕ → Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun k o1 =>
-    canonL K.p data witnessNear wbar 0 Fail m s P Ms L d (fun _ => False) k o1 with hcanon
-  set Z : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 => min 1 (canon budget o1) with hZ
+    canonL K.p data witnessNear wbar 0 Fail m s P Ms L d (fun _ => False) k o1
+  set Z : Run HashInput Coordinate (Option Signature) × State → ℝ≥0∞ := fun o1 => min 1 (canon budget o1)
   have hZ1 : ∀ o, Z o ≤ 1 := fun o => min_le_left _ _
   have hse : ∀ k, ∑' o1, Pr{let x ← run}[x = o1] * canon k o1 ≤ potNF K data wbar Fail s P Ms L d k := fun k =>
     sign_expectG_level K.tg K.initial model K.p data wbar 0 Fail m witnessNear_props (fun _ => False) hparse
@@ -539,7 +539,7 @@ theorem psiF_sign_at (hparse : ∀ p call, model.parse (pblk K.p data p call) = 
         simp only [hX, hres, Option.elim]
         unfold psiCoreF
         rw [ite_eq_right (by simp only [List.length_append, List.length_singleton]; omega)]
-        set y' := y o1 with hy'
+        set y' := y o1
         have hy'le : y' ≤ budget := hy o1
         have hrecd : ∀ f, Ctx.Recd o1.2 f ↔ Ctx.Recd s f := fun f =>
           ⟨interp_recd_avoid K model hMp hMi _ (avoids_source_fleaf K.p K.p data m) bi s o1
@@ -576,7 +576,7 @@ theorem psiF_sign_at (hparse : ∀ p call, model.parse (pblk K.p data p call) = 
             _ ≤ ∑ j ∈ Finset.range budget, canon j o1 :=
                 Finset.sum_le_sum_of_subset (Finset.range_subset_range.2 hy'le)
   -- the expectation
-  set EZ := ∑' o1, Pr{let x ← run}[x = o1] * Z o1 with hEZ
+  set EZ := ∑' o1, Pr{let x ← run}[x = o1] * Z o1
   have hEZle : EZ ≤ min 1 (potNF K data wbar Fail s P Ms L d budget) :=
     le_trans (tsum_min_leF _ _) (min_le_min le_rfl (hse budget))
   have hcontact : ∀ f, ∑' o1, Pr{let x ← run}[x = o1] *

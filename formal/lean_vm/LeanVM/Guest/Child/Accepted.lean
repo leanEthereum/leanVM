@@ -7,12 +7,11 @@
 module
 
 public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.Child.Reads
 import LeanVM.Protocol.WithHashBridge
-public import LeanVM.Guest.B1.VerifySub.Sizes
+import LeanVM.Guest.B1.VerifySub.Sizes
 public import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.Verifier.Claims
-public import LeanVM.Facts.BytecodeShape
+public import LeanVM.Guest.B1.Placement.InterfaceP
 
 /-!
 # The stack log of a child the verifier accepts

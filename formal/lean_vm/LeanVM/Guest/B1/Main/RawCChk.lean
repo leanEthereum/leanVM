@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.Loops
-public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Sig.Interface
+import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop3»
+import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.Placed
 
 /-!
 # `main_loop3`'s body

@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 public import LeanVM.Facts.Verifier
-import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts

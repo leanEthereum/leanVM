@@ -9,12 +9,14 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsBridgeCells
-public import LeanVM.Guest.B1.Sig.SphincsGlue
-public import LeanVM.Guest.B1.Sig.CompleteKit
-public import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
 public import LeanVM.Guest.B1.Sig.SphincsClimbPops
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsBytesComplete
+public import LeanVM.Guest.B1.Sig.SphincsT
+public import LeanVM.Guest.B1.Sig.PopsKit
+import LeanVM.Guest.B1.Sig.SphincsFields
+import LeanVM.Guest.B1.Sig.CompleteBasic
 
 /-!
 # The blocks' completeness, as the assembly consumes it

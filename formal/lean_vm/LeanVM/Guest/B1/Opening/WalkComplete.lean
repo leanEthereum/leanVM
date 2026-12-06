@@ -11,6 +11,12 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesComplete3
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Ref.Link
+public import LeanVM.Guest.B1.Opening.WalkMatch
+import LeanVM.Guest.B1.Whir.CCaps
+import LeanVM.Guest.B1.Opening.WalkTie
+import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # A walk, completeness

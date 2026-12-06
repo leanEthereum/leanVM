@@ -9,8 +9,8 @@ module
 
 public import LeanVM.Guest.Ref.Lang
 public import LeanVM.Guest.B1.Common.Basic
-public import LeanVM.Guest.CoreLemmas
-public import LeanVM.Guest.Value.KeccakSponge
+import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.Value.KeccakSponge
 public import LeanVM.Guest.Renumber
 import LeanVM.Guest.Value.FieldBits
 

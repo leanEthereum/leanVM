@@ -1,8 +1,8 @@
 module
 
-public import LeanVM.Protocol.Extraction.AS.Fast.Preimage
 public import LeanVM.Protocol.Extraction.AS.Fast.Forward
 public import LeanVM.Protocol.Rpm.ExtractF
+public import LeanVM.Protocol.Extraction.AS.Fast.Replay
 
 /-!
 # The transcript's `F` answers, in the dictionary

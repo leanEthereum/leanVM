@@ -2,7 +2,7 @@
   LeanVM.Guest.Bridge.ProgAlKeys
 
   The callees the alignment's tables name are compiled functions (`calleesOf_mem`), the guest's entries are
-  keys of the tries (`entry_key`), and a trie built from a list holds only its pairs (`trieOf_mem`), apart from
+  keys of the tries (`entry_key`), and a trie built from a list holds only its pairs (`getF_trieOf`), apart from
   the deployed alignment's checks.
 -/
 
@@ -10,9 +10,9 @@ module
 
 public import LeanVM.Guest.Bridge.AlignDefs
 public import LeanVM.Guest.Bridge.ProgAlDefs
-public import LeanVM.Guest.B2C.FnIdx
-public import LeanVM.Guest.TrieExact
-public import LeanVM.Guest.Bytecode
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.TrieExact
+import LeanVM.Guest.Bytecode
 
 namespace LeanVM.Guest.Bridge
 
@@ -53,28 +53,6 @@ theorem entry_key {c : ℕ} (hc : c < nFns) : (fnOf c).entryPc + 1 < 2 ^ Exec.in
   have h2 : Data.codeLen < 2 ^ 19 - 1 := codeLen_lt
   have h3 : (2 : ℕ) ^ Exec.indexDepth = 1048576 := by norm_num [Exec.indexDepth]
   omega
-
-theorem trieGo_mem {α : Type} : ∀ (l : List (ℕ × α)) (t : Trie α) {k : ℕ} {v : α},
-    (∀ p ∈ l, p.1 + 1 < 2 ^ Exec.indexDepth) → getF (trieGo l t) k = some v → (k, v) ∈ l ∨ getF t k = some v
-  | [], _, _, _, _, h => Or.inr h
-  | p :: l, t, k, v, hb, h => by
-    simp only [trieGo, Exec.Trie.seq_eq] at h
-    rcases trieGo_mem l _ (fun q hq ↦ hb q (List.mem_cons_of_mem _ hq)) h with h' | h'
-    · exact Or.inl (List.mem_cons_of_mem _ h')
-    · rw [Check.getF_setF_eq _ _ _ (hb p List.mem_cons_self)] at h'
-      by_cases hk : k = p.1
-      · rw [ite_eq_left hk] at h'
-        subst hk
-        obtain rfl := Option.some.inj h'
-        exact Or.inl List.mem_cons_self
-      · rw [ite_eq_right hk] at h'
-        exact Or.inr h'
-
-theorem trieOf_mem {α : Type} {l : List (ℕ × α)} {k : ℕ} {v : α} (hb : ∀ p ∈ l, p.1 + 1 < 2 ^ Exec.indexDepth)
-    (h : getF (trieOf l) k = some v) : (k, v) ∈ l := by
-  rcases trieGo_mem l .nil hb h with h | h
-  · exact h
-  · simp [Check.getF_eq] at h
 
 end
 

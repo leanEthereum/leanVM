@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Ram.End.DecoderProgram
-public import LeanVM.Ram.SizeEval
+import LeanVM.Ram.SizeEval
 
 /-!
 # The decoder's program, evaluated

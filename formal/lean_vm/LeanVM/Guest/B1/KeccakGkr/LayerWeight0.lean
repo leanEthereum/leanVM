@@ -8,8 +8,9 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.LayerProof
-public import LeanVM.Guest.B1.KeccakGkr.ShiftsT
-public import LeanVM.Guest.B1.KeccakGkr.FormT
+import LeanVM.Guest.B1.KeccakGkr.ShiftsT
+import LeanVM.Guest.B1.KeccakGkr.FormT
+public import LeanVM.Guest.B1.KeccakGkr.KFormMath
 
 /-!
 # A later claim's weight

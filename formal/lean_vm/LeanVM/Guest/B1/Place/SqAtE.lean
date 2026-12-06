@@ -8,11 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Place.SqAt
 public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.Exact.Free
+import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.Memory.PopsNil
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
+import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Exact.Atoms
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The squeeze loop, placed and exact

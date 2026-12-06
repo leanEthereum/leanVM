@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapLocDec
 public import LeanVM.Guest.CoreMode.HeapFactPos
+public import LeanVM.Guest.CoreMode.HeapCStmt
 
 /-!
 # Rows on their scopes

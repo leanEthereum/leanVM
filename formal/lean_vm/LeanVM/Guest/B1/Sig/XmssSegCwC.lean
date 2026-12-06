@@ -7,11 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssSegStepC
-public import LeanVM.Guest.B1.Sig.WotsGroupComplete
+import LeanVM.Guest.B1.Sig.WotsGroupComplete
 public import LeanVM.Guest.B1.Sig.XmssSegArms
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.CwKeep
+import LeanVM.Guest.B1.Sig.CwComplete
 
 /-!
 # The codeword's dispatches, complete

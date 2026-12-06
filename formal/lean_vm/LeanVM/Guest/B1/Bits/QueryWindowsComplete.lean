@@ -7,11 +7,13 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-public import LeanVM.Guest.Exact.Defs
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.LitRef
-import LeanVM.Guest.Data.ValNames.«decode_query_windows__L»
+import LeanVM.Guest.Data.ValNames.decode_query_windows__L
 import LeanVM.Guest.Value.FieldBits
+public import Statement.Prover.Execute
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `decode_query_windows`, complete (`guests/lean_ethereum.py`)
@@ -39,7 +41,7 @@ valuation takes the parameters to `[w, queries, tabs]` and makes the body hold, 
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -936,15 +938,6 @@ def decode_query_windows_complete_SpecP (P : Program) (name : FnId) (d cd : ℕ)
     (∀ j < 128 / d, LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
       LoadHolds rd queries (qWins + j) (run * gen ^ (j * qwN d cd))) →
     P.Rel rd name [w, queries, tabs] []
-
-/-- **`decode_query_windows` is complete** at a shape of the template. -/
-theorem qw_complete {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
-    (hq : QwIsP P name (qwBody d cd)) : decode_query_windows_complete_SpecP P name d cd := by
-  intro rd w queries tabs run hlow hT hrun hrd
-  obtain ⟨fn, hfind, hps, hbody⟩ := hq
-  obtain ⟨σ, hp, -, hh⟩ := qw_holds hs hlow hT hrun hrd
-  rw [rel_iff_sem hfind]
-  exact ⟨σ, by rw [hps]; exact hp, by rw [hbody]; exact hh _⟩
 
 end
 end LeanVM.Guest.B1

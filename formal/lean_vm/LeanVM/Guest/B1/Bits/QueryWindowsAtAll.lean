@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.B1.Bits.QueryWindowsData
+import LeanVM.Guest.B1.Bits.QueryWindowsData
 
 /-!
 # `decode_query_windows`, placed, every specialization

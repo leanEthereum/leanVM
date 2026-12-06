@@ -501,7 +501,7 @@ open Lean Elab Command in
   let families : List (Name × Option (List Name) × List Name) := [
     (Q ++ `GPowerP, some [`g_power_of_word], []),
     (Q ++ `MeaningP, some [], []),
-    (Q ++ `QueryWindowsT, some [], []), (Q ++ `QueryWindowsLib, some [], []),
+    (Q ++ `QueryWindowsT, some [], []),
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`LeanVM.Guest.B1.Fs.Message, some [], []),

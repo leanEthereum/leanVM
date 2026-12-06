@@ -7,16 +7,19 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.level_repeats.LmQDefs
-public import LeanVM.Guest.CoreMode.Fn.level_repeats.Data
-public import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
-public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrQ
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.B1.Whir.LqMarks
+import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQ
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.Whir.LqMarks
 public import LeanVM.Guest.B1.Whir.Facts
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.Whir.HelperAll
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The level's marks at `level_repeats`' instances

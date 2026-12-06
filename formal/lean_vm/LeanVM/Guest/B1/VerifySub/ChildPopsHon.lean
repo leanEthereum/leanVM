@@ -6,15 +6,16 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.CSig
+import LeanVM.Guest.B1.VerifySub.CSig
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.VerifySub.NodePops
 public import LeanVM.Guest.B1.VerifySub.C.Own
-public import LeanVM.Guest.B1.VerifySub.GroupOrderCol
-import LeanVM.Guest.Data.ValNames.«certify_placement»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.certify_placement
+import LeanVM.Guest.Data.ValNames.verify_tables
+public import LeanVM.Guest.B1.VerifySub.H.Lin
+public import LeanVM.Guest.B1.VerifySub.C.Hon
 
 /-!
 # The honest valuation's own entries

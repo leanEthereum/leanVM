@@ -8,7 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Whir.Levels
 public import LeanVM.Guest.B1.Place.ArmCalls
-public import LeanVM.Guest.WalkOsPre
+import LeanVM.Guest.WalkOsPre
+import LeanVM.Guest.B1.Whir.LevelMid
 
 /-!
 # A level's query records

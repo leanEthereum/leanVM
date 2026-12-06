@@ -7,8 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Whir.SlowLevel
-public import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.B1.Whir.HelperTables
+public import LeanVM.Guest.CoreData
 
 /-!
 # `level_residual_slow`, every specialization

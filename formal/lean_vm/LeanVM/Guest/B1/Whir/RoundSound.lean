@@ -8,9 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Whir.Round
 public import LeanVM.Guest.B1.Whir.Template
-public import LeanVM.Guest.B1.Bits.Grind
-public import LeanVM.Guest.B1.Fs.Templates
-public import LeanVM.Guest.B1.Common.Vc
+import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Common.Vc
+public import LeanVM.Guest.B1.Whir.Flat
+public import LeanVM.Guest.B1.Bits.MeaningP
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The inline fold round, soundly

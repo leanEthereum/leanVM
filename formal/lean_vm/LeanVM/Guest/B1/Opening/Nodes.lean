@@ -7,7 +7,10 @@
 module
 
 public import LeanVM.Guest.B1.Opening.Interface
-public import LeanVM.Guest.B1.Merkle.Climb
+import LeanVM.Guest.B1.Merkle.Climb
+public import LeanVM.Protocol.KeccakHash
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # Words and nodes

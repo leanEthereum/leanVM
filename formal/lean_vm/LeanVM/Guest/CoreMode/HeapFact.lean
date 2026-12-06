@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapCStmt
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.CoreMode.HeapCInv
 
 /-!
 # The heap check's facts, one at a time

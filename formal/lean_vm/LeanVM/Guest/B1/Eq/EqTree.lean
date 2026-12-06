@@ -9,8 +9,10 @@ module
 
 public import LeanVM.Guest.B1.Common.Atoms
 public import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.StmtsAppend
-public import LeanVM.Protocol.Verifier.EqKernel
+public import LeanVM.Guest.StmtsAppend
+import LeanVM.Protocol.Verifier.EqKernel
+public import Statement.Verifier.Multilinear
+import Mathlib.Data.List.GetD
 
 /-!
 # `eqtree`
@@ -28,7 +30,7 @@ public import LeanVM.Protocol.Verifier.EqKernel
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section

@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Match
+import LeanVM.Guest.Emit.Cpl.Leaf
 
 /-!
 # The walk's induction

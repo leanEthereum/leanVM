@@ -1,6 +1,11 @@
 module
 
-public import LeanVM.Ram.Decoder.CompiledSigs
+public import LeanVM.Ram.Decoder.CompiledWhir
+public import LeanVM.Ram.Decoder.Walk
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Ram.Decoder.CompiledReplay
+import LeanVM.Ram.Decoder.CompiledSigs
 
 /-!
 # The fast decoder compiled: a child's walk

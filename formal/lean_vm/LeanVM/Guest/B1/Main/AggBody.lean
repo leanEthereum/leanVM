@@ -7,14 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.Main.AggSqueeze
-public import LeanVM.Guest.B1.Bits.GrindData
-public import LeanVM.Guest.Value.KeccakConst
+import LeanVM.Guest.Value.KeccakConst
 public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.Batch.Def
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.B1.Main.AggAbsorb
+public import LeanVM.Guest.B1.Bits.GrindT
 
 /-!
 # `aggregate_claims`' body

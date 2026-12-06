@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Split
-public import LeanVM.Guest.B1.Opening.Interface
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # A level of `whirLevelsOpen` (V: `whirLevels`)

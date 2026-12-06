@@ -5,13 +5,24 @@ import all Init.Data.Array.Basic
 public import XmssSecurity.Proof.BoundedFirstLaneCoupling
 public import XmssSecurity.Proof.ForgeryCases
 
--- XmssSecurity/Proof/CappedGlobalKeygen.lean
-section
+/-!
+# Naturality
+
+In parts:
+
+* Key generation with every chain presampled
+* Key generation over two chain tables
+* Presampling every chain from a tape of hash outputs
+* Presampled chains as uniform key generation randomness
+* Chain walks answered from a matching table
+* A winning encoding event in the signing trace
+* An accepting verification caches its chain steps
+-/
 
 @[expose] public section
 
 /-!
-# Key generation with every chain presampled
+## Key generation with every chain presampled
 
 `GlobalChainValueIndex` names every chain value of key generation (a chain, a chain key and a
 digit), and `globalKeygenChainValueTable` reads that table from key generation's cache.
@@ -861,7 +872,7 @@ theorem Concrete.fixedSeedChainTrajectories_preserves_otherChain_none
           subst candidate
           exact haddress
         · apply Concrete.chainTrajectory_queryBound_zero_of_avoids
-          intro offset hoffset hvalid heq
+          intro offset _ hvalid heq
           exact hne (ChainKey.chainDomain_injective heq).2.1
       · exact habsent
       · exact hfirst
@@ -2363,15 +2374,10 @@ def ProgrammedGlobalChainKeygenRelation
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalTreeCacheCorrespondence.lean
-section
-
 @[expose] public section
 
 /-!
-# Key generation over two chain tables
+## Key generation over two chain tables
 
 Two key generations whose chains were presampled into different tables run with equal outputs, and
 their final caches replay the same tree.
@@ -2496,15 +2502,10 @@ theorem relTriple_programmedMaterial_honestKeygenFrom_run
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalChainOutputSimulation.lean
-section
-
 @[expose] public section
 
 /-!
-# Presampling every chain from a tape of hash outputs
+## Presampling every chain from a tape of hash outputs
 
 The programmed presampling of every chain samples a digest pair per step;
 `outputGlobalChainTrajectoryMaterial` samples a whole hash output instead and caches it, with the
@@ -3771,15 +3772,10 @@ theorem globalChainEdgeOutputTableOfOutputTrace_eq_cached
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalChainOutputUniformity.lean
-section
-
 @[expose] public section
 
 /-!
-# Presampled chains as uniform key generation randomness
+## Presampled chains as uniform key generation randomness
 
 `globalChainRandomnessOfMaterial` reads presampled chain material as chain starts and a table of
 hash outputs over the chain edges: the starts are the material's
@@ -3894,15 +3890,10 @@ theorem evalDist_outputGlobalChainRandomness_eq_uniform
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/ChainWalkCache.lean
-section
-
 @[expose] public section
 
 /-!
-# Chain walks answered from a matching table
+## Chain walks answered from a matching table
 
 When a chain table's first values are the keys' chain starts (`ChainTableSeedsMatch`) and the cache
 answers each of its edges with the table's next value (`ChainTableEdgesMatch`), a chain walk of a
@@ -3970,15 +3961,10 @@ theorem simulate_chainWalk_run_eq_pure_of_table_matches
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/EncodingEventProbability.lean
-section
-
 @[expose] public section
 
 /-!
-# A winning encoding event in the signing trace
+## A winning encoding event in the signing trace
 
 A winning encoding event is a returned signature and a distinct forged encoding input at its leaf
 index with the same cached digest (`winning_encoding_event_has_signed_collision`). Located in the
@@ -4168,15 +4154,10 @@ theorem winning_encoding_event_trace_monitor_decomposition
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/VerificationChainQuery.lean
-section
-
 @[expose] public section
 
 /-!
-# An accepting verification caches its chain steps
+## An accepting verification caches its chain steps
 
 If `Concrete.verify` accepts and a cache above its final one decodes the signature's digest to
 `encoding`, that cache holds every chain step verification walks from the signature's chain values
@@ -4258,85 +4239,4 @@ theorem verify_true_chain_query_cached_as_in_largerCache
         largerCache value (by rwa [Concrete.keyChainWalk_eq_chainWalk]) hchainLe
 
 end XmssSecurity.Concrete.CacheReplay
-end
-
-end
-
--- XmssSecurity/Proof/Bridge/Naturality.lean
-section
-
-@[expose] public section
-
-/-!
-# The model's key generation is natural in its monad
-
-Simulating a computation of the model's key generation, written against one oracle capability, gives
-the same computation against another, provided each hash query is simulated by a hash query.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Bridge
-
-theorem nat_sequenceFin {ι : Type} {s₁ : OracleSpec ι} {m₂ : Type → Type} [Monad m₂] [LawfulMonad m₂]
-    (impl : QueryImpl s₁ m₂) {α : Type} {n : Nat} (c : Fin n → OracleComp s₁ α) :
-    simulateQ impl (Concrete.sequenceFin c) = Concrete.sequenceFin fun i => simulateQ impl (c i) := by
-  induction n with
-  | zero => simp [Concrete.sequenceFin]
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, simulateQ_bind, simulateQ_pure, ih (fun i => c i.succ)]
-
-variable {ι : Type} {s₁ : OracleSpec ι} [inst₁ : HasQuery HashSpec (OracleComp s₁)]
-  {m₂ : Type → Type} [Monad m₂] [LawfulMonad m₂] [inst₂ : HasQuery HashSpec m₂]
-  (impl : QueryImpl s₁ m₂)
-  (hq : ∀ x, simulateQ impl (HasQuery.query (spec := HashSpec) (m := OracleComp s₁) x) =
-    HasQuery.query (spec := HashSpec) (m := m₂) x)
-
-include hq
-
-theorem nat_tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
-    simulateQ impl (Concrete.tweakableHash (m := OracleComp s₁) parameter domain payload) =
-      Concrete.tweakableHash (m := m₂) parameter domain payload := by
-  simp only [Concrete.tweakableHash, Concrete.oracleHash, simulateQ_bind, simulateQ_pure, hq]
-
-theorem nat_chainWalk (parameter : PublicParameter) (index : LeafIndex) (chain : ChainIndex)
-    (start steps : Nat) (value : Digest) :
-    simulateQ impl (Concrete.chainWalk (m := OracleComp s₁) parameter index chain start steps value) =
-      Concrete.chainWalk (m := m₂) parameter index chain start steps value := by
-  induction steps with
-  | zero => simp [Concrete.chainWalk]
-  | succ steps ih =>
-      rw [Concrete.chainWalk, Concrete.chainWalk, simulateQ_bind, ih]
-      apply bind_congr
-      intro previous
-      split
-      · exact nat_tweakableHash impl hq _ _ _
-      · simp
-
-theorem nat_treeNode (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (levels : Nat) (node : MerkleNode) :
-    simulateQ impl (Concrete.treeNode (m := OracleComp s₁) parameter secret levels node) =
-      Concrete.treeNode (m := m₂) parameter secret levels node := by
-  induction levels generalizing node with
-  | zero =>
-      simp only [Concrete.treeNode_zero_eq, Concrete.leafAt, Concrete.oneTimePublicKey, Concrete.leafHash,
-        simulateQ_bind, nat_sequenceFin impl, nat_chainWalk impl hq, nat_tweakableHash impl hq]
-  | succ levels ih =>
-      simp only [Concrete.treeNode_succ_eq, simulateQ_bind, ih]
-      apply bind_congr
-      intro left
-      apply bind_congr
-      intro right
-      split
-      · exact nat_tweakableHash impl hq _ _ _
-      · simp
-
-theorem nat_honestKeygen (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) :
-    simulateQ impl (Concrete.honestKeygen (m := OracleComp s₁) parameter secret) =
-      Concrete.honestKeygen (m := m₂) parameter secret := by
-  simp only [Concrete.honestKeygen, nat_treeNode impl hq]
-
-end XmssSecurity.Bridge
-end
-
 end

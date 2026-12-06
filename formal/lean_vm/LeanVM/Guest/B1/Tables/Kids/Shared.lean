@@ -9,7 +9,12 @@ module
 public import LeanVM.Guest.B1.Tables.Kids.Loop9
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«shared_selector_tables»
+import LeanVM.Guest.Data.ValNames.shared_selector_tables
+import LeanVM.Guest.B1.Tables.Kids.Families
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `shared_selector_tables`, loading from a region

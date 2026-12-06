@@ -10,13 +10,33 @@ public import VCVio.EvalDist.Monad.UniformTable
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 public import VCVio.OracleComp.EvalDist.Sum
 
--- XmssSecurity/Proof/CappedEncodingActionTrace.lean
-section
+/-!
+# Inputs
+
+In parts:
+
+* Fresh encoding collisions hit the capped encoding monitor
+* Encoding hash queries and the capped source implementation
+* One attempt of the capped retry signer
+* The precomputed key generation's cache at the tree's nodes
+* A Merkle bad event is a fresh collision with key generation's node
+* Fresh collisions after key generation, bounded by moved queries
+* Signing from key generation's cache
+* A chain event reveals the honest value or collides
+* A forged chain value from key generation is a table value
+* The structural collisions as one fresh collision
+* The structural collisions' bound on the source game
+* The unified bad event
+* A winning capped game is a cached selection or a digest bad event
+* The second lane
+* A win is a first-lane or a second-lane event
+* Hitting the master seed with one input
+-/
 
 @[expose] public section
 
 /-!
-# Fresh encoding collisions hit the capped encoding monitor
+## Fresh encoding collisions hit the capped encoding monitor
 
 Step by step, the encoding trace of `cappedDetailedGameWithEncodingTrace` records the game's fresh
 encoding entries (`cappedEncodingTracedMappedAdversaryImpl_validEncodingCollisionInvariants`,
@@ -184,19 +204,8 @@ theorem cappedUnloggedMappedAdversaryImpl_uniform_cache_eq
     (hmem : result ∈ support
       ((cappedUnloggedMappedAdversaryImpl publicKey secretKey
         (.inl (.inl uniformInput))).run initialCache)) :
-    result.2 = initialCache := by
-  have hrun :
-      (unifFwdImpl HashSpec uniformInput).run initialCache =
-        (fun sample => (sample, initialCache)) <$>
-          (liftM (unifSpec.query uniformInput) : ProbComp _) := by
-    simpa [simulateQ_query] using
-      (unifFwdImpl.simulateQ_run
-        (hashSpec := HashSpec)
-        (liftM (unifSpec.query uniformInput) : ProbComp _) initialCache)
-  change result ∈ support ((unifFwdImpl HashSpec uniformInput).run initialCache) at hmem
-  rw [hrun, support_map] at hmem
-  obtain ⟨sample, _hsample, heq⟩ := hmem
-  exact (congrArg Prod.snd heq).symm
+    result.2 = initialCache :=
+  unifFwdImpl_cache_eq uniformInput initialCache result hmem
 
 theorem cappedEncodingTracedMappedAdversaryImpl_query_signLeafIndices_sublist
     (publicKey : PublicKey) (secretKey : SecretKey)
@@ -1056,15 +1065,10 @@ theorem cappedDetailedGameWithEncodingTrace_postSigningFreshForgedCollision_moni
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedEncodingSourceImpl.lean
-section
-
 @[expose] public section
 
 /-!
-# Encoding hash queries and the capped source implementation
+## Encoding hash queries and the capped source implementation
 
 `IsEncodingHashQuery parameter` holds the hash queries at an encoding input of some leaf index
 (`encodingInputLeafIndex?`). The capped adversary's implementation
@@ -1118,15 +1122,10 @@ theorem cappedUnloggedMappedAdversary_simulateQ_run_eq_source {α : Type _}
 end XmssSecurity.CappedEncodingMonitor
 end
 
-end
-
--- XmssSecurity/Proof/PrecomputedBoundedSignProbability.lean
-section
-
 @[expose] public section
 
 /-!
-# One attempt of the capped retry signer
+## One attempt of the capped retry signer
 
 Under `romImpl`, the bounded attempts of `Concrete.precomputedSignBoundedAttempts` unroll into one
 attempt with randomizer `base + trial` under the random oracle, then
@@ -1163,25 +1162,7 @@ theorem Concrete.precomputedSignBoundedAttempts_run_succ_eq
           Concrete.precomputedSignBoundedAttemptsContinuation attempts (trial + 1) secretKey
             leafIndex message base) := by
   rw [Concrete.precomputedSignBoundedAttempts, simulateQ_bind, StateT.run_bind]
-  have hroute :
-      simulateQ romImpl
-          (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message
-            (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature))) =
-        simulateQ randomOracle
-          (Concrete.precomputedSignAttempt secretKey leafIndex message
-            (base + BitVec.ofNat randomnessBits trial) :
-            OracleComp HashSpec (Option Signature)) := by
-    change simulateQ (unifFwdImpl HashSpec + randomOracle)
-        (liftM (Concrete.precomputedSignAttempt secretKey leafIndex message
-          (base + BitVec.ofNat randomnessBits trial) :
-          OracleComp HashSpec (Option Signature))) = _
-    exact QueryImpl.simulateQ_add_liftM_right (unifFwdImpl HashSpec)
-      (randomOracle : QueryImpl HashSpec (StateT (QueryCache HashSpec) ProbComp))
-      (Concrete.precomputedSignAttempt secretKey leafIndex message
-        (base + BitVec.ofNat randomnessBits trial) :
-        OracleComp HashSpec (Option Signature))
-  rw [hroute]
+  rw [simulate_lift_hash]
   apply bind_congr
   intro result
   rcases result with ⟨result, resultCache⟩
@@ -1190,15 +1171,10 @@ theorem Concrete.precomputedSignBoundedAttempts_run_succ_eq
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/TreeKeygenCache.lean
-section
-
 @[expose] public section
 
 /-!
-# The precomputed key generation's cache at the tree's nodes
+## The precomputed key generation's cache at the tree's nodes
 
 What key generation caches at the tree's Merkle addresses (the address at `MerkleLevel ℓ` takes
 nodes below `2^(h - ℓ - 1)`): the input made of the two honest children, and no other.
@@ -1264,15 +1240,10 @@ theorem Concrete.precomputedKeygen_forestMerkleChildren_eq_of_cache_le
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedMerkleOrientation.lean
-section
-
 @[expose] public section
 
 /-!
-# A Merkle bad event is a fresh collision with key generation's node
+## A Merkle bad event is a fresh collision with key generation's node
 
 `keygenMerkleTargetInput` sends a Merkle input to the honest input key generation cached at its
 address, made of the two honest children. After a supported key generation, a Merkle bad
@@ -1288,6 +1259,13 @@ generation cached no other input at that address.
 open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.CappedMerkle
+
+-- A key generation's result and a game execution after it, each in its support.
+variable (adversary : Adversary) (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
+  (hkeygen : keyResult ∈ support ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
+  (execution : GameOutcome × QueryCache HashSpec)
+  (hafter : execution ∈ support ((simulateQ romImpl
+    (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run keyResult.2))
 
 theorem detailed_execution_verified_merkle_query_cached_as
     (adversary : Adversary)
@@ -1478,16 +1456,8 @@ theorem adaptiveFreshDigestCollisionWith_of_merkleCollision
       ← hhonestLeft, ← hhonestRight]
     exact hcollision'
 
+include hkeygen hafter in
 theorem merkleCollision_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (secretKey : SecretKey) (hsecret : secretKey = keyResult.1.2)
     (leafIndex : LeafIndex) (level : MerkleLevel)
     (forgedCurrent forgedSibling honestCurrent honestSibling : Digest)
@@ -1556,16 +1526,8 @@ theorem merkleCollision_afterKeygen_orientation
     forgedOutput honestOutput hforgedCached hforgedInitial hhonestCached hcollision
     hhonestInitial
 
+include hkeygen hafter in
 theorem merkle_path_collision_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hverified : execution.1.verified = true)
     (leafIndex : LeafIndex) (hleafIndex : leafIndex = execution.1.forgery.leafIndex)
     (forgedEncoding : Encoding)
@@ -1655,16 +1617,8 @@ theorem merkle_path_collision_afterKeygen_orientation
     forgedCurrent forgedSibling honestCurrent honestSibling forgedOutput
     hforgedCached hne heq hhonest
 
+include hkeygen hafter in
 theorem same_merkle_witness_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hverified : execution.1.verified = true)
     (request : SignRequest) (signature : Signature)
     (signedEncoding forgedEncoding : Encoding)
@@ -1730,16 +1684,8 @@ theorem same_merkle_witness_afterKeygen_orientation
     simp [Concrete.signaturePath, Concrete.CacheReplay.signWithEncoding,
       Concrete.CacheReplay.authenticationPath, level.isLt]
 
+include hkeygen hafter in
 theorem fresh_merkle_witness_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (hverified : execution.1.verified = true)
     (forgedEncoding : Encoding)
     (hforgedDecode : TargetSum.decodeDigest
@@ -1802,16 +1748,8 @@ theorem fresh_merkle_witness_afterKeygen_orientation
       Concrete.CacheReplay.signWithEncoding, Concrete.CacheReplay.authenticationPath,
       level.isLt]
 
+include hkeygen hafter in
 theorem merkle_event_afterKeygen_orientation
-    (adversary : Adversary)
-    (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
-    (hkeygen : keyResult ∈ support
-      ((simulateQ romImpl Concrete.scheme.keygen).run ∅))
-    (execution : GameOutcome × QueryCache HashSpec)
-    (hafter : execution ∈ support
-      ((simulateQ romImpl
-        (detailedGameAfterKeygen Concrete.scheme adversary keyResult.1.1 keyResult.1.2)).run
-          keyResult.2))
     (level : MerkleLevel)
     (hevent : OutcomeBadEventOccurs execution.2 execution.1 (.merkle level)) :
     Rom.AdaptiveFreshDigestCollisionWith keyResult.2 execution.2
@@ -1829,15 +1767,10 @@ theorem merkle_event_afterKeygen_orientation
 end XmssSecurity.CappedMerkle
 end
 
-end
-
--- XmssSecurity/Proof/CappedGlobalCollisionProbability.lean
-section
-
 @[expose] public section
 
 /-!
-# Fresh collisions after key generation, bounded by moved queries
+## Fresh collisions after key generation, bounded by moved queries
 
 An event of the detailed game that, after every supported key generation, is an adaptive fresh
 digest collision against a target map has probability at most the expected number of queries after
@@ -1920,15 +1853,10 @@ theorem globalMerkle_event_afterKeygen_orientation
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedChain/CausalSigningKeygenCoupling.lean
-section
-
 @[expose] public section
 
 /-!
-# Signing from key generation's cache
+## Signing from key generation's cache
 
 Over any cache extending key generation's, an honest signature's chain values and authentication
 path make no fresh query and return their replayed values
@@ -1942,31 +1870,6 @@ open OracleComp OracleSpec
 open OracleComp.ProgramLogic.Relational
 
 namespace XmssSecurity.CappedChain
-
-theorem simulate_sequenceFin_run_eq_pure {α : Type _}
-    {n : Nat} (computation : Fin n → OracleComp HashSpec α)
-    (cache : QueryCache HashSpec) (values : Fin n → α)
-    (hrun : ∀ index,
-      (simulateQ randomOracle (computation index)).run cache =
-        pure (values index, cache)) :
-    (simulateQ randomOracle (Concrete.sequenceFin computation)).run cache =
-      pure (values, cache) := by
-  induction n with
-  | zero =>
-      have hvalues : (Fin.elim0 : Fin 0 → α) = values := by
-        funext index
-        exact Fin.elim0 index
-      simp [Concrete.sequenceFin, hvalues]
-  | succ n ih =>
-      rw [Concrete.sequenceFin, simulateQ_bind, StateT.run_bind, hrun 0]
-      simp only [pure_bind]
-      rw [simulateQ_bind, StateT.run_bind,
-        ih (fun index => computation index.succ)
-          (fun index => values index.succ) (fun index => hrun index.succ)]
-      simp only [pure_bind, simulateQ_pure, StateT.run_pure]
-      congr
-      funext index
-      exact Fin.cases rfl (fun _ => rfl) index
 
 theorem Concrete.keygen_signedChainValues_run_eq_pure
     (keyResult : (PublicKey × SecretKey) × QueryCache HashSpec)
@@ -1996,7 +1899,7 @@ theorem Concrete.keygen_signedChainValues_run_eq_pure
       ((Concrete.keygenChainValueTable_edgesMatch
         keyResult hkeyResult chain).mono hle)
       leafIndex (encoding chain).val (encoding chain).isLt
-  have hsequence := simulate_sequenceFin_run_eq_pure
+  have hsequence := sequenceFin_run_eq_pure
     (fun chain => Concrete.chainWalk keyResult.1.2.parameter leafIndex chain 0
       (encoding chain).val (keyResult.1.2.chainStart leafIndex chain))
     largerCache values hrun
@@ -2029,7 +1932,7 @@ theorem TreeCacheStable.authenticationPath_run_eq_pure
     exact hstable level.val (Concrete.authenticationPathNode leafIndex level)
       (by omega) (authenticationPathNode_subtreeValid leafIndex level)
         largerCache hle
-  have hsequence := simulate_sequenceFin_run_eq_pure
+  have hsequence := sequenceFin_run_eq_pure
     (fun level => Concrete.treeNode secretKey.parameter secretKey.chainStart
       level.val (Concrete.authenticationPathNode leafIndex level)) largerCache
     (Concrete.CacheReplay.authenticationPath cache secretKey leafIndex) hrun
@@ -2202,15 +2105,10 @@ theorem Concrete.evalDist_precomputedCappedSign_materialized_eq_cappedSign
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedChain/ChainEventDecomposition.lean
-section
-
 @[expose] public section
 
 /-!
-# A chain event reveals the honest value or collides
+## A chain event reveals the honest value or collides
 
 After key generation, a chain bad event either makes the forgery's chain value the honest one at
 the forged digit (`OutcomeChainValueRevealed`) or yields an adaptive fresh digest collision with
@@ -2361,7 +2259,6 @@ theorem chain_event_afterKeygen_revealed_or_collision
       obtain ⟨offset, hoffset, hne, heq⟩ := hcollision
       have hposition : offset < chainLength - 1 - (forgedEncoding chain).val := by
         have hsignedLt := (signedEncoding chain).isLt
-        have hforgedLe := hchain.1.le
         omega
       let position : TargetSum.SuffixPosition forgedEncoding :=
         ⟨chain, ⟨offset, hposition⟩⟩
@@ -2395,15 +2292,10 @@ theorem chain_event_afterKeygen_revealed_or_collision
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedChain/ChainHiddenTable.lean
-section
-
 @[expose] public section
 
 /-!
-# A forged chain value from key generation is a table value
+## A forged chain value from key generation is a table value
 
 `WinningOutcomeChainValueHasKeygenOrigin` is a winning chain bad event whose forged value has its
 origin in key generation (`OutcomeChainValueHasKeygenOrigin`). Such a value is the honest value
@@ -2470,15 +2362,10 @@ theorem winningOutcomeChainValueHasKeygenOrigin_eq_table
 end XmssSecurity.CappedChain
 end
 
-end
-
--- XmssSecurity/Proof/CappedUnifiedStructuralCollision.lean
-section
-
 @[expose] public section
 
 /-!
-# The structural collisions as one fresh collision
+## The structural collisions as one fresh collision
 
 `keygenStructuralTargetInput` composes the chain, leaf and Merkle targets: it sends a chain step,
 leaf or Merkle input to the honest input key generation cached at its address, and fixes every
@@ -2794,15 +2681,10 @@ theorem winningStructuralCollision_probability_le_expectedMovedQueries
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedUnifiedExpectedDigest.lean
-section
-
 @[expose] public section
 
 /-!
-# The structural collisions' bound on the source game
+## The structural collisions' bound on the source game
 
 `keygenStructuralTargetInput` fixes every encoding input, so an encoding hash query is never a moved
 query (`encodingHashQuery_structuralQuery_disjoint`). The structural collisions' probability is at
@@ -2944,15 +2826,10 @@ theorem winningStructuralCollision_probability_le_expectedPostKeygenStructuralQu
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/UnifiedBadEvent.lean
-section
-
 @[expose] public section
 
 /-!
-# The unified bad event
+## The unified bad event
 
 `WinningUnifiedBadEventOccurs` is a winning encoding event, a winning chain event whose value was
 revealed, or a structural collision (`WinningStructuralCollisionOccurs`). Every consistent winning
@@ -2997,15 +2874,10 @@ theorem winning_outcome_has_unifiedBadEvent
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/LossDecomposition.lean
-section
-
 @[expose] public section
 
 /-!
-# A winning capped game is a cached selection or a digest bad event
+## A winning capped game is a cached selection or a digest bad event
 
 In the capped game with its signing trace, a winning encoding event is a cached-selection collision,
 a fresh signing collision or a post-signing fresh forged collision of one trace entry
@@ -3107,15 +2979,10 @@ theorem capped_winning_implies_cachedSelection_or_digestBad
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/SecondLane.lean
-section
-
 @[expose] public section
 
 /-!
-# The second lane
+## The second lane
 
 `WinningSecondLaneBadEventOccurs` is a cached selection or a structural collision in the capped game
 with the encoding trace, and `HasSecondLaneBound q adversary` says its probability is at most
@@ -3141,15 +3008,10 @@ def HasSecondLaneBound
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/CappedExactFirstLane.lean
-section
-
 @[expose] public section
 
 /-!
-# A win is a first-lane or a second-lane event
+## A win is a first-lane or a second-lane event
 
 `WinningExactFirstLaneBadEventOccurs` is a revealed chain value (`GlobalWinningChainValueRevealed`)
 or a winning encoding event that is not a cached selection.
@@ -3209,15 +3071,10 @@ theorem capped_forgeAdvantage_le_exactFirstLane_add_secondLane
 end XmssSecurity
 end
 
-end
-
--- XmssSecurity/Proof/Deterministic/Inputs.lean
-section
-
 @[expose] public section
 
 /-!
-# Hitting the master seed with one input
+## Hitting the master seed with one input
 
 `DerivationSeedHit` says bytes 32 to 63 of a hash input are the master seed, where every
 seed-derived input carries it. A uniform master seed hits a fixed input with probability at most
@@ -3252,6 +3109,4 @@ theorem probEvent_derivationSeedHit_le (input : HashInput) :
     simp [hempty]
 
 end XmssSecurity
-end
-
 end

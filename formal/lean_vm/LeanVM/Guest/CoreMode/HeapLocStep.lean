@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocFrame
-public import LeanVM.Guest.CoreMode.HeapLocDec
+import LeanVM.Guest.CoreMode.HeapLocDec
 
 /-!
 # One item

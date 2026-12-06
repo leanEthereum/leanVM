@@ -11,12 +11,15 @@ public import LeanVM.Guest.B1.Sig.BlockPops
 public import LeanVM.Guest.B1.Sig.XmssSegWinSpec
 public import LeanVM.Guest.B1.Sig.XmssSegComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-public import LeanVM.Guest.B1.Sig.XmssSegPathC
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.B1.Sig.XmssSegPathC
 public import LeanVM.Guest.B1.Sig.XmssSegCoreC
-public import LeanVM.Guest.B1.Sig.Bytes
+import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.Hints
 import LeanVM.Protocol.Verifier.Load
+import LeanVM.Guest.B1.Sig.XmssSegDigestC
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.WithHashBridge
 
 /-!
 ## The pops of the leanXMSS path in `main_loop2` (`lx_levels`, `lean_ethereum.py`): the path's windows pop the `"lx_path"` entries of the siblings their arms hint, in level order.

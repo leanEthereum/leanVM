@@ -39,7 +39,7 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
     forgeAdvantage adversary ≤ ((qA : ℝ≥0∞) + ((K + V : ℕ) : ℝ≥0∞)) / ((2 ^ 127 : ℕ) : ℝ≥0∞) := by
   obtain ⟨hnum, hqh, hN70, hcthr, hB, hc, hpayR, hcheck⟩ := checkSmallF_sound hsmall
   have hN70' : signatureLimit ≤ 2 ^ 70 := hN ▸ hN70
-  set c : ℚ := (2 ^ b * on.En : ℚ) / 2 with hcdef
+  set c : ℚ := (2 ^ b * on.En : ℚ) / 2
   set κ : ℚ := 2 - ρ + (qh : ℚ) / 2 ^ 128 + (N : ℚ) / (2 ^ b * 2 ^ a) with hκdef
   have hκR : (κ : ℝ) = 2 - (ρ : ℝ) + (qh : ℝ) / 2 ^ 128 + (N : ℝ) / (2 ^ b * 2 ^ a) := by
     rw [hκdef]
@@ -49,7 +49,6 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
     have hR : (0 : ℝ) ≤ (κ : ℝ) := by
       rw [hκR]
       have h1 : (ρ : ℝ) ≤ 2 := hnum.high
-      have h2 : (0 : ℝ) ≤ (qh : ℝ) / 2 ^ 128 := by positivity
       have h3 : (0 : ℝ) ≤ (N : ℝ) / (2 ^ b * 2 ^ a) := by positivity
       linarith
     exact_mod_cast hR

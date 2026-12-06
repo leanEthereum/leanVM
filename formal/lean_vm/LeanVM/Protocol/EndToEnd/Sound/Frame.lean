@@ -10,11 +10,6 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # Frame rules for the end-to-end assembly

@@ -7,32 +7,43 @@ import LeanVM.Facts.Lanes
 public import LeanVM.Protocol.Extraction.Fast.Replay
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.Extraction.Fast.Transcript
-import LeanVM.Protocol.Extraction.Fast.RunVec
-import LeanVM.Protocol.Extraction.Fast.AfterRoot
-public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
-public import LeanVM.Protocol.Whir.Sound.StackA
 public import LeanVM.Protocol.Whir.Sound.DescentT
-import LeanVM.Prover.Ntt
 import LeanVM.ToMathlib.Array
 public import LeanVM.Protocol.Whir.Sound.DescentC
-public import LeanVM.Protocol.EndToEnd.Sound.SkelPairs
-
--- LeanVM/Protocol/Extraction/AS/Forward.lean
-section
+import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
+import LeanVM.Protocol.EndToEnd.Complete.Public
+import LeanVM.Protocol.EndToEnd.Complete.BusLayout
+import LeanVM.Protocol.EndToEnd.Complete.BusTables
 
 /-!
-# The first forward answers, indexed
+# The committed words, computed
+
+The agreement-set extractor reads every root's committed word off the adversary's answers. This
+module brings that reading to the form the compiled extractor runs, in steps:
+
+* the first forward answers as a sorted map (`fwdIndex`, `fwdF_fwdIndex`);
+* Keccak-256 over the first forward answers is the transcript's evaluations wherever those answer
+  (`keccak256_of_lookupEvaluation`);
+* the committed words through the transcript's preimage index (`wordM`, `leavesOf_eq`);
+* the same words over arrays, each root's leaves inverted once (`wordsA`, `laneO_wordsA`);
+* the levels' shapes as numbers (`wordsC`, `wordsC_eq`).
+-/
+
+namespace LeanVM.Extraction.AS
+
+@[expose] public section
+
+/-!
+## The first forward answers, indexed
 
 `fwdIndex qs`: a sorted map from each forward query's input to the answer of the first forward
 query at it, so `fwdF (fwdIndex qs) = Rpm.firstForward qs` (`fwdF_fwdIndex`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Extraction.Fast Common
-
-@[expose] public section
 
 attribute [local instance] lexOrd
 
@@ -87,15 +98,9 @@ theorem fwdF_fwdIndex (qs : List (PermutationQuery KeccakState × KeccakState)) 
   rw [fwdF, fwdIndex, foldl_fwdStep, SortedMap.get?_empty, Option.none_or]
 
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/Hash.lean
-section
 
 /-!
-# Keccak-256 over the first forward answers
+## Keccak-256 over the first forward answers
 
 A path the transcript's replay holds is a chain of forward queries from the zero state, each the
 query that first fixed its edge, so the first forward query at each of its inputs: the sponge over
@@ -104,12 +109,10 @@ the transcript's first forward answers absorbs the path's bytes to the path's st
 first forward answers gives the same digest (`keccak256_of_lookupEvaluation`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash Common
-
-@[expose] public section
 
 /-- Absorb `k` whole blocks of `bs` with `F`. -/
 def absorbBlocksF (F : KeccakState → Option KeccakState) :
@@ -358,29 +361,21 @@ theorem keccak256_of_lookupEvaluation {T : List (PermutationQuery KeccakState ×
   interval_cases i <;> simp
 
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/Top.lean
-section
 
 /-!
-# The committed words on the transcript's indices
+## The committed words on the transcript's indices
 
 Every root's committed word read through the transcript's preimage index (`wordM`): its leaves
 are the statement's (`leavesOf`, `leavesOf_eq`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-
-@[expose] public section
 
 attribute [local instance] lexOrd
 
@@ -411,29 +406,21 @@ def wordM (qs : List (PermutationQuery KeccakState × KeccakState)) (root : Dige
   leafAt (Fast.leavesOf qs w h root) h w
 
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/TopA.lean
-section
 
 /-!
-# The committed words over arrays
+## The committed words over arrays
 
 Every root's leaves inverted once (`Fast.leavesOf`), its word held column by column (`wordsA`),
 lane by lane the word `wordM` gives (`laneO_wordsA`).
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-
-@[expose] public section
 
 /-- Every root's word, column by column: its leaves inverted once. -/
 def wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
@@ -470,28 +457,20 @@ theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × Ke
     simp [lanesOf_nil, Array.getD_eq_getD_getElem?]
 
 end
-end LeanVM.Extraction.AS
-
-end
-
--- LeanVM/Protocol/Extraction/AS/TopC.lean
-section
 
 /-!
-# The committed words, compiled form
+## The committed words, compiled form
 
 `wordsA` with the levels' shapes as numbers (`lvC`): `wordsC`, `wordsC_eq`.
 -/
 
-namespace LeanVM.Extraction.AS
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Params
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.Whir.Params
 open LeanVM.Extraction.Fast Common
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-
-@[expose] public section
 
 /-- Every root's word, column by column, the levels' shapes as numbers. -/
 def wordsC (μ R : ℕ) (qs : List (PermutationQuery KeccakState × KeccakState))
@@ -508,6 +487,7 @@ theorem wordsC_eq (μ R : ℕ) (qs : List (PermutationQuery KeccakState × Kecca
   rw [lvC_eq]
 
 end
-end LeanVM.Extraction.AS
 
 end
+
+end LeanVM.Extraction.AS

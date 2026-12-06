@@ -4,7 +4,9 @@ public import LeanVM.Guest.DecodeR.Main
 public import LeanVM.Guest.DecodeR.Whir
 public import LeanVM.Guest.DecodeR.BytesFast
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Bytecode
 
 /-!
 # The fast decoder, its readers off the sites

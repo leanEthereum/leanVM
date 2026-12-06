@@ -7,10 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainWalkChk
 public import LeanVM.Guest.B1.Main.MainCore
 public import LeanVM.Guest.B1.Main.ExpTablesAt
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `main`, placed: the definitions

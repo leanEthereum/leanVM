@@ -10,8 +10,8 @@ module
 public import LeanVM.Guest.Value.KeccakLayout
 public import Statement.Verifier.Transcript
 public import LeanVM.Guest.Word
-import LeanVM.Guest.Value.KeccakEval
 import LeanVM.ToMathlib.List
+import LeanVM.Parameters.Field
 
 /-!
 # The sponge over message cells
@@ -39,7 +39,6 @@ zero-extended to whole blocks.
 namespace LeanVM.Guest.Value.Keccak
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.KeccakEval
 
 @[expose] public section
 

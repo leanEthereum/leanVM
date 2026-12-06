@@ -167,7 +167,8 @@ theorem levelsM_id_node : ∀ (k : ℕ) (level : Vector Digest256 (2 ^ k)) (l i 
 theorem leafDigestsM_id (height : ℕ) (word : Word) :
     leafDigestsWithHash (m := Id) H height word = ((leavesOf height word).map (leafHash H)).toArray := by
   refine (Array.idRun_mapM).trans (Array.ext (by simp) fun j h1 h2 ↦ ?_)
-  simp [leavesOf, leafHash]
+  simp only [Array.getElem_map, Array.getElem_range, leavesOf, Vector.map_ofFn, Vector.toArray_ofFn,
+      Array.getElem_ofFn, Function.comp_apply, leafHash]
   rfl
 
 /-- **The root of the tree built once** is `treeRoot`. -/
@@ -385,12 +386,6 @@ end Commute
 def totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) : QueryImpl KeccakCalls Id
   | .inl x => H x
   | .inr s => F s
-
-theorem implH_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
-    implH (totalImpl H F) = H := rfl
-
-theorem implF_totalImpl (H : Bytes → Digest256) (F : KeccakState → KeccakState) :
-    implF (totalImpl H F) = F := rfl
 
 /-- **From the log to a hash function and a permutation.** A computation that returns `r` when
 every query is answered by the log `ℓ` returns `r` when every query is answered by a hash

@@ -8,15 +8,22 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.CoreMode.Fam.ResA
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoReplay
 public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.MonoDefs
 public import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_digest»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono»
-import LeanVM.Guest.Data.ValNames.«child_claim_list_mono_last__L0»
+import LeanVM.Guest.Data.ValNames.child_claim_list_digest
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono
+import LeanVM.Guest.Data.ValNames.child_claim_list_mono_last__L0
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.ResS
+import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B1.Digest.MonoLasts
+import LeanVM.Guest.B1.Digest.Range
+import Clean.Air.Verifier
 
 /-!
 # The gap walk's records down the honest tree

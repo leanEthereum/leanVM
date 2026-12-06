@@ -394,31 +394,14 @@ theorem skipOpening_of_openWithHash {root : Digest256} {height width row : ℕ} 
     {bytes : Bytes} {ops : List Opening} {rest : Bytes}
     (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
     skipOpening height width row ps bytes = some (ops.map (·.leaf), rest) := by
-  rw [openWithHash_eq] at h
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
-  · simp [hl, pure] at h
-  · simp only [hl, bind, Option.bind_eq_some_iff] at h
-    obtain ⟨nodes, hnodes, r, hr, h⟩ := h
-    rcases r with _ | ⟨levels, top, rest'⟩
-    · simp [pure] at h
-    · dsimp only at h
-      split_ifs at h with htop
-      swap
-      · simp [pure] at h
-      simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      have hidx : nodes.map (·.1) = leaves.map (·.1) := map_fst_of_mapM _ (·.1) (by
-        rintro ⟨q, leaf⟩ b hb
-        simp only [Option.bind_eq_some_iff, pure, Option.some.injEq] at hb
-        obtain ⟨d, -, rfl⟩ := hb
-        rfl) leaves hnodes
-      obtain ⟨new, hnew, hpos, -, -⟩ := readLeaves_eq_some _ hl
-      rw [List.nil_append] at hnew
-      subst hnew
-      obtain ⟨pre, hpre, rfl⟩ := climbLevelsWithHash_length H height hr
-      rw [hidx, hpos] at hpre
-      simp only [skipOpening, hl, ← hpre, dropBytesBack_append, Option.map_some, List.map_map,
-        Function.comp_def]
+  obtain ⟨leaves, b0, nodes, levels, top, hl, hnodes, hr, -, rfl⟩ := openWithHash_eq_some H h
+  obtain ⟨new, hnew, hpos, -, -⟩ := readLeaves_eq_some _ hl
+  rw [List.nil_append] at hnew
+  subst hnew
+  obtain ⟨pre, hpre, rfl⟩ := climbLevelsWithHash_length H height hr
+  rw [(leafNodes_eq_some H hnodes).1, hpos] at hpre
+  simp only [skipOpening, hl, ← hpre, dropBytesBack_append, Option.map_some, List.map_map,
+    Function.comp_def]
 
 end Partial
 

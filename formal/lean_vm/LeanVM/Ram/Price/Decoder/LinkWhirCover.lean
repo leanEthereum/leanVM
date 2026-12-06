@@ -1,6 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkWhirStmt
+public import LeanVM.Ram.Price.Decoder.LinkRead
+import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder's readers within their bounds: the coverage table

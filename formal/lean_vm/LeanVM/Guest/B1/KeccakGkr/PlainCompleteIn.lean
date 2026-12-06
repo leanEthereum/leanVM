@@ -7,10 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.PlainComplete41
+import LeanVM.Guest.B1.KeccakGkr.PlainComplete41
 public import LeanVM.Guest.B1.KeccakGkr.RecIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L»
+import LeanVM.Guest.Data.ValNames.keccak_plain_rounds__L
+public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
+import LeanVM.Guest.B1.KeccakGkr.PlainComplete60
+import LeanVM.Guest.B1.KeccakGkr.Plain
 
 /-!
 # `keccak_plain_rounds`' loads

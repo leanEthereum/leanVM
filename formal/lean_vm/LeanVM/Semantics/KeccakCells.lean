@@ -7,12 +7,11 @@
 
 module
 
-public import LeanVM.Semantics.Lemmas
+import LeanVM.Semantics.Lemmas
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import FastFields.QuadExt
-public import FastFields.FieldWords
 import LeanVM.KernelRfl
+import LeanVM.Parameters.Field
 
 /-!
 # The cells of `KECCAK`

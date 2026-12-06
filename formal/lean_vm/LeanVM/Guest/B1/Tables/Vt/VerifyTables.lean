@@ -7,13 +7,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.Vt.AsmFinal
-public import LeanVM.Guest.B1.Tables.Vt.AsmClaims
-public import LeanVM.Guest.B1.Tables.Vt.BcShare
+import LeanVM.Guest.B1.Tables.Vt.AsmFinal
+import LeanVM.Guest.B1.Tables.Vt.AsmClaims
+import LeanVM.Guest.B1.Tables.Vt.BcShare
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
-public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+import LeanVM.Guest.B1.Tables.Vt.SpecPhase
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+public import LeanVM.Guest.B1.Tables.Interface
+import LeanVM.Guest.B1.Tables.Vt.ZcRun
+import LeanVM.Guest.B1.Tables.Vt.ZcCert
+import LeanVM.Guest.B1.Tables.Vt.AsmRun
+import LeanVM.Guest.B1.Tables.Vt.AsmTotals
+import LeanVM.Guest.B1.Tables.Vt.Fresh
+import LeanVM.Guest.B1.Tables.Vt.Shared
+import LeanVM.Guest.B1.Placement.Common
 
 /-!
 # `verify_tables_holds`
@@ -240,7 +249,7 @@ theorem verify_tables_holds (bc : List K) (hbc : bc.length = 2 ^ 23) :
       rw [show (vtFreshWords σ ++ (ys ++ [σ (.n (val% «verify_tables» "x@8"))])).length = 14 by simp [hysl, vtFreshWords],
         hxl, show σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14 * gen ^ (3 * n) = σ (.n (val% «verify_tables» "cursor@5")) by
           rw [h2647, h1897]; ring]
-      exact (vt_eval h hk).1
+      exact (vt_eval h.toF hk).1
   case run =>
     intro ev hev
     have hbv : BytecodeAt ev L.bytecode (point.take L.logBytecode ++ slots) (σ (.n (val% «verify_tables» "x@8"))) := by

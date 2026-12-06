@@ -2,7 +2,7 @@ module
 
 public import Statement.Theorems
 public import Statement.Corollaries
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.Batch.Node
 import LeanVM.Protocol.EndToEnd.Complete.Fixed
 
 public section

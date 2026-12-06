@@ -9,22 +9,12 @@
 
 module
 
-public import Statement.Verifier.Lib
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import LeanVM.Protocol.Compile.Prog
 public import Statement.Prover.Run
-public import LeanVM.Protocol.KeccakHash
-import LeanVM.Parameters.Field
+import LeanVM.Protocol.KeccakHash
 public import LeanVM.Protocol.ToArkLib.Merkle
 public import LeanVM.Protocol.OpenPruned
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The honest prover and the completeness of the compilation
@@ -711,7 +701,7 @@ theorem runProof_prove (H : Bytes → Digest256) (F : KeccakState → KeccakStat
   show (match runWithHash (m := Id) H F P ⟨⟨seed, [], none⟩, π, rootsOf H (commits []) [], {}⟩ with
     | some (true, s) => _ | _ => _) = true
   rw [hrun]
-  simp [hs1]
+  simp only [hs1, List.isEmpty_nil]
   rfl
 
 /-! ## When the prover produces a proof -/

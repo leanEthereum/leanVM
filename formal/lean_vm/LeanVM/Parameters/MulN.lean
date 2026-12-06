@@ -6,7 +6,8 @@
 
 module
 
-public import LeanVM.Parameters.Field
+import LeanVM.Parameters.Field
+public import Statement.Field
 
 /-!
 # Products of `K` on words in `ℕ`

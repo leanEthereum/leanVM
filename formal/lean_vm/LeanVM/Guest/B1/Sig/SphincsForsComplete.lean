@@ -8,8 +8,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsPathComplete
+import LeanVM.Guest.B1.Sig.SphincsPathComplete
 public import LeanVM.Guest.B1.Sig.SphincsSoundFors
+public import LeanVM.Guest.B1.Sig.SphincsClimbPops
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.B1.Sig.PopsKit
 
 /-!
 # FORS, complete

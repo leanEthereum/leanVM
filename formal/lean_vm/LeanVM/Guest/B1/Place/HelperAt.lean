@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Memory.Uniform
-public import LeanVM.Guest.Memory.Size
 
 /-!
 # The helpers' placed form
@@ -28,7 +27,7 @@ public import LeanVM.Guest.Memory.Size
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section

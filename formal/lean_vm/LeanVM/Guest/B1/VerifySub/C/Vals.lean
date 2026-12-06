@@ -8,13 +8,14 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.C.Side
+import LeanVM.Guest.B1.VerifySub.C.Side
 public import LeanVM.Guest.B1.VerifySub.Bus
-public import LeanVM.Guest.B1.VerifySub.Tail
+import LeanVM.Guest.B1.VerifySub.Tail
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.C.Hon
 
 /-!
 # The front, honestly

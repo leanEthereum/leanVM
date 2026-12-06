@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreLoop
 public import LeanVM.Guest.CoreMode.LoopSigP
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.Mode.SoundStep
 
 /-!
 # A loop helper's pointer runs at a frame

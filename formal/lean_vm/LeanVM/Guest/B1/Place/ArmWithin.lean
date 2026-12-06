@@ -9,9 +9,9 @@ module
 public import LeanVM.Guest.B1.Place.OsWithin
 public import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.B1.Whir.FinishSplit
-public import LeanVM.Guest.B1.Whir.RateFree
-public import LeanVM.Guest.CoreIds
-public import LeanVM.Guest.Budget.Weighs
+import LeanVM.Guest.B1.Whir.RateFree
+import LeanVM.Guest.CoreIds
+import LeanVM.Guest.Budget.Weighs
 
 /-!
 # From an arm's flat node to its callees within their bounds
@@ -26,7 +26,7 @@ callees of a flat block, valid, each within its name's bound and on arguments th
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Whir
 
 @[expose] public section

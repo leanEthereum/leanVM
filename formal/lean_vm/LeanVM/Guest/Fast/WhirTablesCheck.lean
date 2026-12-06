@@ -6,10 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Fast.WhirCalls.R0
-public import LeanVM.Guest.Fast.WhirCalls.R1
-public import LeanVM.Guest.Fast.WhirCalls.R2
-public import LeanVM.Guest.Fast.WhirCalls.R3
+import LeanVM.Guest.Fast.WhirCalls.R0
+import LeanVM.Guest.Fast.WhirCalls.R1
+import LeanVM.Guest.Fast.WhirCalls.R2
+import LeanVM.Guest.Fast.WhirCalls.R3
+public import LeanVM.Guest.Fast.WhirCalls
 
 namespace LeanVM.Guest.Fast
 

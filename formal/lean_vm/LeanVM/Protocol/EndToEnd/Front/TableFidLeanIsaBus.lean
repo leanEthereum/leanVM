@@ -9,18 +9,21 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaRows
-import LeanVM.Protocol.EndToEnd.Front.TablePhase
+public import LeanVM.Protocol.EndToEnd.Front.TablePhase
 public import LeanVM.Protocol.EndToEnd.Front.BusStack
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.EndToEnd.Front.BusPadding
-import LeanVM.Protocol.EndToEnd.Front.EqKernel
 public import LeanVM.Protocol.EndToEnd.Front.InstanceWith
 public import LeanVM.Protocol.TableSumcheck
-public import LeanVM.Protocol.EndToEnd.Front.TablePhase
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import CompPoly.Multivariate.Operations
 
 /-!
 # The bus phase's forms and totals are the protocol's

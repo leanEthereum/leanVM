@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.AtomSim
+import LeanVM.Guest.TrieFacts
 
 /-!
 # A frame address's word, learnt ahead

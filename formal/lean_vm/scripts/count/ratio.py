@@ -123,13 +123,13 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
             ch = chunks[c]
             nm = '%sChk%s%d' % (fam, N, c)
             ext = ''
-            cl = ('theorem kr%s_closed%d : (kr%sJ%d).all (krClosedAt kr%sJ kr%sC) = true := by\n  decide +kernel\n\n'
-                  % (N, c, N, c, N, N))
+            cl = ('theorem kr%s_closed%d : (kr%sJ%d).all (krClosedAt kr%sJ kr%sC) = true := by\n'
+                  '  rw [← krClosedAtK_eq]; decide +kernel\n\n' % (N, c, N, c, N, N))
             ra = ('theorem kr%s_ratio%d : (kr%sJ%d).all (krRatioAt kr%sA) = true := by\n  decide +kernel\n\n'
                   % (N, c, N, c, N))
-            # With `two`, the closure and the ratio checks in modules of their own, and a large
-            # function's closure check in pieces of its body (`Count/RatioSplit.lean`).
-            parts = [(nm + 'C', cl), (nm + 'R', ra)] if two else [(nm, cl + ra)]
+            # A chunk's closure and ratio checks in one module (a ratio check costs less than a module's imports);
+            # with `two`, a large function's closure check in pieces of its body (`Count/RatioSplit.lean`).
+            parts = [(nm, cl + ra)]
             body0 = g.fns[ch[0]]['body'] if len(ch) == 1 else []
             if two and len(blk_callees(body0)) > PIECE:
                 j = ch[0]; pcs = []; a = 0
@@ -152,13 +152,13 @@ def write(g, roots, opdef, CH=48, W=750, fam='RatioV', two=False):
                 cl = ('theorem kr%s_closed%d : (kr%sJ%d).all (krClosedAt kr%sJ kr%sC) = true := by\n'
                       '  have h := krClosedAt_of_piece (C := kr%sC) (i := %d) (%s) (by decide +kernel)\n'
                       '  simpa [kr%sJ%d] using h\n\n' % (N, c, N, c, N, N, N, j, acc, N, c))
-                parts = [(nm + 'C', cl), (nm + 'R', ra)]
+                parts = [(nm, cl + ra)]
                 ext = ''.join('public import LeanVM.Guest.Count.%sP%d\n' % (nm, q) for q in range(len(pcs)))
             for pn, body in parts:
                 chks.append(pn)
                 genfiles.write(os.path.join(D, pn + '.lean'), 
                     HDR % (pn, 'The closure and ratio checks of one chunk of a ratio subtree.',
-                           'public import LeanVM.Guest.Count.%sData\n' % fam + (ext if pn.endswith('C') else ''), '')
+                           'public import LeanVM.Guest.Count.%sData\n' % fam + ext, '')
                     + body + 'end\nend LeanVM.Guest.Count\n')
         def comb(k):
             acc = 'kr%s_%s0' % (N, k)

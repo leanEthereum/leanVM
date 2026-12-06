@@ -8,20 +8,29 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.LoopCtr
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.LoopCtr
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Gen.TermCallers
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.B1.VerifySub.SoundFront
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.VerifySub.SoundFront
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«gkr_last_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layers__L_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.gkr_last_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L
+import LeanVM.Guest.Data.ValNames.gkr_layers__L_loop0
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.VerifySub.Template
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Bool
+import LeanVM.Guest.B2C.CplSpec
 
 /-!
 # `verify_bus_gkr`'s cursors
@@ -358,7 +367,7 @@ theorem glQ_step (hr : r.Ok) :
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = glName p o := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  obtain ⟨fn', hf', hp', -⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn', hf', hp', -⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   rw [hp', glParams_eq] at hpar
   suffices H : ∃ m q, σ (.n 3) = gen ^ m ∧ m < 4 ∧ σ (.n 4) = gen ^ (4 * m + p) ∧ σ (.n 5) = gen ^ (2 - o) ∧

@@ -8,11 +8,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssStep
+import LeanVM.Guest.B1.Sig.XmssStep
 public import LeanVM.Guest.B1.Sig.XmssSegT
-public import LeanVM.Guest.B1.Sig.CompleteKit
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.WotsCongr
+public import LeanVM.Guest.B1.Sig.XmssScheme
+public import LeanVM.Guest.B1.Sig.WotsComplete
+import LeanVM.Guest.B1.Sig.KMsgComplete
+import LeanVM.Guest.B1.Sig.Merkle
+import LeanVM.Guest.B1.Sig.WotsArm
 
 /-!
 # The chain step in `main_loop2`, complete

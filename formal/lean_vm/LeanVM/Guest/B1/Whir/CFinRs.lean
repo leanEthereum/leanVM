@@ -6,8 +6,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinR
-public import LeanVM.Guest.B1.Whir.Residuals
+public import LeanVM.Guest.B1.Whir.CBlk
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The residuals, honestly

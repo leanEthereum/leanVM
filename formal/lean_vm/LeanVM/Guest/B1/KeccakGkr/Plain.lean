@@ -9,14 +9,16 @@ module
 
 public import LeanVM.Guest.B1.KeccakGkr.Interface
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B1.KeccakGkr.Lib
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L4_L1»
-import LeanVM.Guest.Data.ValNames.«keccak_plain_rounds__L6_L0»
+import LeanVM.Guest.Data.ValNames.keccak_plain_rounds__L4_L1
+import LeanVM.Guest.Data.ValNames.keccak_plain_rounds__L6_L0
 import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # `keccak_plain_rounds`

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.VerifySub.CSig
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.BoundsB
 
 /-!
 # `verify_sub` by its callees' trees

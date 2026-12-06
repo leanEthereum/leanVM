@@ -2,7 +2,12 @@ module
 
 public import LeanVM.Ram.Decoder.CompiledWalk
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Ram.Decoder.CompiledSigs
+public import LeanVM.Ram.Decoder.CompiledReplay
+public import LeanVM.Ram.Decoder.CompiledLog
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry

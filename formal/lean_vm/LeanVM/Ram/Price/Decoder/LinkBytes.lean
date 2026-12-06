@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Decoder.LinkKit
+public import LeanVM.Ram.Decoder.CompiledFlat
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: keys, messages and signatures as bytes

@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Prover.ExecuteCompleteOp
+import LeanVM.Prover.ExecuteKeccak
+import LeanVM.Semantics.KeccakCells
 
 /-!
 # The executor's `KECCAK` is complete

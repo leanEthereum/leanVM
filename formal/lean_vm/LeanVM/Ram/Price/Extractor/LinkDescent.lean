@@ -1,9 +1,10 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkErasure
 public import LeanVM.Ram.Price.Extractor.Descent
 public import LeanVM.Ram.Extractor.CompiledLift
 import LeanVM.ToMathlib.Array
+public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkTransforms
 
 /-!
 # Compiled prices within the models: the descent's parts

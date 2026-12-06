@@ -2,11 +2,17 @@ import LeanVM.Ram.Rules.Data
 import LeanVM.Ram.Rules.Nat
 import LeanVM.Ram.Compiler
 
--- tests/LeanVMTests/Ram/Shape.lean
-section
+/-!
+# Tests: the RAM compiler
+
+The parts, in order:
+
+* What the compiler emits on the RAM
+* `ram_compile`
+-/
 
 /-!
-# Tests: what the compiler emits on the RAM
+## What the compiler emits on the RAM
 
 By hand, the declarations `ram_compile` emits per function, on three small
 functions: `f.costBody`, `f.costIdx`, `f.costDeps`; the price `f.price`, a Lean function
@@ -26,7 +32,7 @@ namespace LeanVMTests.Ram
 open LeanVM.Ram.Lang (MachineValue MachineProgram Term Includes encodeValue)
 open LeanVM.Ram
 
-/-! ## Non-recursive -/
+/-! ### Non-recursive -/
 
 def double (n : ℕ) : ℕ := n + n
 
@@ -41,7 +47,7 @@ theorem double.costSpec (P : MachineProgram) (hP : Includes P double.costDeps) (
   (RunsBody.intro (hP.get List.mem_cons_self) (Rule.natAdd (Rule.var rfl) (Rule.var rfl))).of_eq
     (by simp [double.price])
 
-/-! ## Recursive -/
+/-! ### Recursive -/
 
 def len : List ℕ → ℕ
   | [] => 0
@@ -97,7 +103,7 @@ theorem len.costSpec (P : MachineProgram) (hP : Includes P len.costDeps) :
       (fun h ↦ nomatch h) (fun _ _ h ↦ by cases h; exact hrec.of_eq (by simp)))).of_eq
       (by rw [len.price_cons]; simp)
 
-/-! ## A function argument -/
+/-! ### A function argument -/
 
 def twice (g : ℕ → ℕ) (n : ℕ) : ℕ := g (g n)
 
@@ -122,13 +128,8 @@ theorem twice.costSpec (P : MachineProgram) (hP : Includes P twice.costDeps) (g 
 
 end LeanVMTests.Ram
 
-end
-
--- tests/LeanVMTests/Ram/Compiler.lean
-section
-
 /-!
-# Tests: `ram_compile`
+## `ram_compile`
 
 `ram_compile` reproduces the hand-written declarations above (`double`, `len`,
 `twice`): the same code, prices and statements (`#same_as`, the names of `Gen` mapped to
@@ -162,7 +163,7 @@ elab "#same_as " a:ident b:ident "[" ss:ident,* "]" "[" ts:ident,* "]" : command
         unless !values || ca.isThm || map va == vb do
           throwError "{s.getId}: the values differ:{indentExpr va}\nvs{indentExpr vb}"
 
-/-! ## `Shape.lean`'s functions -/
+/-! ### `Shape.lean`'s functions -/
 
 ram_compile double at 1 := LeanVMTests.Ram.double
 ram_compile len at 2 measure fun l ↦ l.length := LeanVMTests.Ram.len
@@ -173,7 +174,7 @@ ram_compile twice at 3 := LeanVMTests.Ram.twice
   costSpec] [price]
 #same_as twice LeanVMTests.Ram.twice [costBody, costIdx, costDeps, price, costSpec] []
 
-/-! ## More functions -/
+/-! ### More functions -/
 
 /-- A list function, structurally recursive. -/
 def dbl : List ℕ → List ℕ
@@ -378,7 +379,7 @@ info: sumScaled.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
 #guard_msgs (whitespace := lax) in
 #check @sumScaled.costSpec
 
-/-! ## Words and `K` -/
+/-! ### Words and `K` -/
 
 /-- A word operation, at `Price.word`. -/
 def wmix (a b : UInt64) : UInt64 := (a ^^^ b) &&& a
@@ -409,7 +410,7 @@ info: kCube.price_eq : ∀ (a : LeanVM.Parameters.K),
 #guard_msgs (whitespace := lax) in
 #check @kCube.price_eq
 
-/-! ## A dictionary -/
+/-! ### A dictionary -/
 
 open LeanVM.Ram (Dict)
 
@@ -486,7 +487,7 @@ info: headVal.costSpec : ∀ (P : LeanVM.Ram.Lang.MachineProgram),
 #guard_msgs (whitespace := lax) in
 #check @headVal.costSpec
 
-/-! ## Dictionaries: recursion, calls, pairs, branches -/
+/-! ### Dictionaries: recursion, calls, pairs, branches -/
 
 /-- A table filled from a list, recursively. -/
 def fill : List (ℕ × ℕ) → Dict → Dict
@@ -562,7 +563,7 @@ ram_compile staleResult := fun (d : Dict) (k : ℕ) ↦ (d, (d.set k 1).get k)
 #check @countNew.price_cons
 #check @countNew.costSpec
 
-/-! ## The fast extractor's and decoder's tables
+/-! ### The fast extractor's and decoder's tables
 
 Small copies: `AS/Fast/HashIndex.lean`'s `fwdHStepD` and its fold `fwdHIndexD` (on table `0`),
 `AS/Fast/Replay.lean`'s `replayStepD` and a fold of it (a state packed to a number, the paths'
@@ -640,7 +641,7 @@ ram_compile fillLanes measure fun n _ _ _ ↦ n := fillLanes
 #check @fillLanes.price_succ
 #check @fillLanes.costSpec
 
-/-! ## The fast extractor's shapes
+/-! ### The fast extractor's shapes
 
 Each needed a compiler change: equal branches' dictionaries collapsed (`if`, dependent `if`, a
 match on a number), a proof built from the dictionary left in place, a non-recursive function
@@ -710,5 +711,3 @@ ram_compile embed := embed
 #check @embed.costSpec
 
 end LeanVMTests.Ram.Gen
-
-end

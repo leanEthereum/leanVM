@@ -8,7 +8,9 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapLocSig
-public import LeanVM.Guest.CoreMode.HeapLocDef
+import LeanVM.Guest.CoreMode.HeapLocDef
+public import LeanVM.Guest.CoreMode.HeapLocStep
+import LeanVM.Parameters.Field
 
 /-!
 # Along a statement's items

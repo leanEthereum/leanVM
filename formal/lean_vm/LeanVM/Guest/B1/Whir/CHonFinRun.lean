@@ -8,11 +8,14 @@ module
 
 public import LeanVM.Guest.B1.Whir.CHonInv
 public import LeanVM.Guest.B1.Whir.CHonFin
-public import LeanVM.Guest.B1.Whir.CHonStaticAll
-public import LeanVM.Guest.B1.Whir.CHonAllocAll
-public import LeanVM.Guest.B1.Whir.Vanish
-public import LeanVM.Guest.B1.Whir.HsScale
-public import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.Whir.CHonStaticAll
+import LeanVM.Guest.B1.Whir.Vanish
+import LeanVM.Guest.B1.Whir.HsScale
+import LeanVM.Guest.B1.Whir.CHonFields0
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.LevelRun
+import LeanVM.Guest.B1.Whir.SqLoop
 
 /-!
 # The finish's run facts

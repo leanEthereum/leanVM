@@ -10,8 +10,9 @@ module
 public import LeanVM.Guest.B1.Terminal.ClaimsComplete
 public import LeanVM.Guest.B1.Terminal.TermKids
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Data.List.GetD
 
 /-!
 # The head, the selectors and the tail, evaluated

@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.Pow
-import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.StmtsAppend
 
 /-!
 # `grind_check`'s body

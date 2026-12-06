@@ -10,8 +10,9 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsBottomComplete
 public import LeanVM.Guest.B1.Sig.SphincsHtComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Sig.WotsComplete
 
 /-!
 # A layer of an honest signature, complete

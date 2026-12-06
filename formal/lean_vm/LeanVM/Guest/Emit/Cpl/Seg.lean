@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Instr
+import LeanVM.Parameters.Field
 
 /-!
 # Segments of the run

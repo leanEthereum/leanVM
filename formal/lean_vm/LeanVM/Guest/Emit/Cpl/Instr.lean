@@ -11,7 +11,9 @@ public import LeanVM.Guest.Emit.CplK
 public import LeanVM.Guest.Emit.Cpl.Out
 public import LeanVM.Guest.B2C.Count
 public import LeanVM.Guest.B2C.Defs
-public import LeanVM.Guest.CheckSound
+import LeanVM.Guest.CheckSound
+public import LeanVM.Guest.Exec
+import LeanVM.Parameters.Field
 
 /-!
 # Emitted instructions

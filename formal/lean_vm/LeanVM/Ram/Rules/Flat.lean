@@ -1,8 +1,9 @@
 module
 
-public import LeanVM.Ram.Rules.CoreArrays
-public import LeanVM.Ram.Rules.CoreCall
-public import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreArrays
+import LeanVM.Ram.Rules.CoreCall
+import LeanVM.Ram.Rules.CoreData
+public import LeanVM.Ram.Runs
 
 /-!
 # Two functions compiled by hand, for `ram_given`

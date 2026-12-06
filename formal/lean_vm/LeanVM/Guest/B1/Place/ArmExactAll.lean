@@ -7,19 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.ArmOkA
-public import LeanVM.Guest.B1.Place.ArmOkB
-public import LeanVM.Guest.B1.Place.ArmFree0
-public import LeanVM.Guest.B1.Place.ArmFree1
-public import LeanVM.Guest.B1.Place.ArmFree2
-public import LeanVM.Guest.B1.Place.ArmFree3
-public import LeanVM.Guest.B1.Place.ArmFree4
-public import LeanVM.Guest.B1.Place.ArmFree5
+import LeanVM.Guest.B1.Place.ArmOkA
+import LeanVM.Guest.B1.Place.ArmOkB
+import LeanVM.Guest.B1.Place.ArmFree0
+import LeanVM.Guest.B1.Place.ArmFree1
+import LeanVM.Guest.B1.Place.ArmFree2
+import LeanVM.Guest.B1.Place.ArmFree3
+import LeanVM.Guest.B1.Place.ArmFree4
+import LeanVM.Guest.B1.Place.ArmFree5
 public import LeanVM.Guest.B1.Place.OsPlace
-public import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Whir.WinEx
 public import LeanVM.Guest.B2C.Table
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Place.ArmExactDef
+public import LeanVM.Guest.B1.Whir.Flat
 
 /-!
 # The arms, exact at every node

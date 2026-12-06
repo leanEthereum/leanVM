@@ -13,9 +13,10 @@ module
 public import LeanVM.Guest.B1.Da.VerifyMath
 public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.B1.Da.CellComplete
-public import LeanVM.Guest.B1.Da.LevelsComplete
-public import LeanVM.Guest.B1.Da.Help
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Da.Help
 import LeanVM.ToMathlib.Finset
+import Mathlib.Data.List.GetD
 
 /-!
 # `da_verify`'s honest words

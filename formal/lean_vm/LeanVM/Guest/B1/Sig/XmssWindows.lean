@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.B1.Sig.Shapes
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # The leaf index's windows

@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
-public import LeanVM.Ram.Extractor.CompiledEntry
+import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+public import LeanVM.Ram.Price.Extractor.AsmKit
+public import LeanVM.Ram.Extractor.CompiledUpTo
 
 /-!
 # Compiled prices: the proof's bytes

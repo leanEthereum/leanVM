@@ -1,7 +1,8 @@
 module
 
-public import LeanVM.Guest.Fast.GLanesCheck
+import LeanVM.Guest.Fast.GLanesCheck
 public import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.Fast.GLanes
 
 /-!
 # The exponent searches, computable

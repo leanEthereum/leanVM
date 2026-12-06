@@ -9,9 +9,11 @@ module
 public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.Shapes
 public import Common.WithHash
-public import LeanVM.Guest.WithHashBridge
+import LeanVM.Guest.WithHashBridge
 public import LeanVM.Guest.WithHash
 import Common.SequenceFin
+public import LeanXmss.Compat
+import LeanXmss.Scheme
 
 /-!
 # leanXMSS over cells

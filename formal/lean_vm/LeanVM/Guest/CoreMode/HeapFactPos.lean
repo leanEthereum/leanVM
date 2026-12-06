@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapFactWit
+import LeanVM.Guest.CoreMode.HeapFactWit
 public import LeanVM.Guest.Local.Pos
+public import LeanVM.Guest.CoreMode.HeapFact
+import LeanVM.Guest.CoreMode.HeapCStmt
+import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # Facts at positions

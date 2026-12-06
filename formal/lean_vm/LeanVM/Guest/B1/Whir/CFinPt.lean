@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CFinEval
+import LeanVM.Guest.B1.Whir.CFinEval
 public import LeanVM.Guest.B1.Whir.Point
+public import LeanVM.Guest.B1.Whir.CBlk
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Bound
 
 /-!
 # The point, honestly

@@ -7,12 +7,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fam.ResExpC
+import LeanVM.Guest.CoreMode.Fam.ResExpC
 public import LeanVM.Guest.CoreMode.Fn.level_repeats.Data
-public import LeanVM.Guest.CoreMode.Fn.level_repeats.SemAt
-public import LeanVM.Guest.CoreMode.Fn.level_repeats.LmQ
-public import LeanVM.Guest.CoreMode.Fam.SemReg
+import LeanVM.Guest.CoreMode.Fn.level_repeats.SemAt
+import LeanVM.Guest.CoreMode.Fn.level_repeats.LmQ
+import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.level_repeats
 

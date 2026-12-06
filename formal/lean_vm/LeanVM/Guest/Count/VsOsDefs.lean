@@ -10,7 +10,8 @@ module
 
 public import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Count.VsOsTab
-public import LeanVM.Guest.B1.Place.OsSpec
+public import LeanVM.Guest.B1.Place.OsBos
+public import LeanVM.Guest.B1.Whir.HelperTables
 
 /-!
 # `open_stacked`'s callees' words bounds
@@ -82,13 +83,15 @@ noncomputable def leafOkB (m : ℕ) (f : FnId) : Bool :=
     | .stat pre b _ => (osAsgs m f).all fun a ↦ statAtB pre b a (wSBos f)
     | _ => false)
 
+/-- `osCF m` with its calls' words `k`: its frame, the largest buffers over the rates, and `k`. -/
+noncomputable def osCFWith (m k : ℕ) : ℕ :=
+  fsFast (B1.openStackedName m) +
+    ((List.range ligNRates).map fun ri ↦ (B1.osSizesL (osCfgR m ri)).sum).foldl max 0 + k
+
 /-- `open_stacked`'s words at the arm `m`, the largest over the rates, by the lookups by index: its frame, the
 largest buffers over the rates, and its calls, which are the same at every rate (`Whir.osBody_rate`), so that the
 kernel walks the body once. -/
-noncomputable def osCF (m : ℕ) : ℕ :=
-  fsFast (B1.openStackedName m) +
-    ((List.range ligNRates).map fun ri ↦ (B1.osSizesL (osCfgR m ri)).sum).foldl max 0 +
-    B1.osKidsB fsFast wSBos (osCfg m)
+noncomputable def osCF (m : ℕ) : ℕ := osCFWith m (B1.osKidsB fsFast wSBos (osCfg m))
 
 end
 end LeanVM.Guest.Count

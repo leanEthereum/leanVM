@@ -1,6 +1,8 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledTranscript
+public import LeanVM.Protocol.Extraction.AS.Fast.Words
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast extractor compiled: the committed words
@@ -13,7 +15,7 @@ namespace LeanVM.Ram.Extractor
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
-open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
+open LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
 
 @[expose] public section

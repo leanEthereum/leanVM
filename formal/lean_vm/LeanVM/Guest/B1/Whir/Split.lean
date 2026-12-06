@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.WhirTarget
-public import LeanVM.Protocol.Compile.Prog
+import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Guest.B1.Common.Spec
+public import Statement.Verifier.Whir
 
 /-!
 # `verifyWhir`, split at its terminal

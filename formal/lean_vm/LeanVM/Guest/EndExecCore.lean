@@ -9,15 +9,38 @@ module
 
 public import LeanVM.Guest.EndExecEntry
 public import LeanVM.Guest.CoreMode.Fam.Kid
-public import LeanVM.Guest.CoreMode.WalkS
+import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.CoreMode.SelNest
-public import LeanVM.Guest.Bridge.JumpCells
+import LeanVM.Guest.Bridge.JumpCells
 public import LeanVM.Guest.Bridge.JumpCells.All
 public import LeanVM.Guest.Bridge.ProgAlKeys
 public import LeanVM.Guest.EndExecChain
 public import LeanVM.Guest.EndExecCoreSt
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Gen.FnSound
+public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecCoreLink
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.Bridge.FrameMap
+import LeanVM.Guest.ExecDecodable
+import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Mode.SoundOp
+import LeanVM.Guest.B2C.B2Final
+import LeanVM.Guest.B2C.Chained
+import LeanVM.Guest.B2C.CplAll
+import LeanVM.Guest.SoundFacts
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.SoundBase
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Explicit
+import LeanVM.Guest.CoreMode.HeapCRun
 
 /-!
 # The core route's honest frames
@@ -635,16 +658,11 @@ theorem ptrOf_uses {a : Atom} {p : V} (h : CoreMode.ptrOf a = some p) : p ∈ Me
 theorem ctxOf_ent {j t : ℕ} {g : FnId} (h : (Bridge.ctxOf j).entOk t g = true) :
     ∃ c, B2C.idxOf g = some c ∧ (Bridge.ctxOf c).entry = t := by
   simp only [Bridge.ctxOf, Bridge.AlignCtx.ofData, Bridge.AlignCtx.entOk] at h
-  have hb : ∀ p ∈ (Bridge.entsOf j).map (fun e ↦ (e.2, e.1)), p.1 + 1 < 2 ^ Exec.indexDepth := by
-    intro p hp
-    simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply] at hp
-    obtain ⟨c, hc, rfl⟩ := hp
-    exact Bridge.entry_key (Bridge.calleesOf_mem hc).2
   split at h
   · rename_i g' hg
     have hgg : g' = g := Nat.eq_of_beq_eq_true h
     subst hgg
-    have hm := Bridge.trieOf_mem hb hg
+    have hm := Bridge.getF_trieOf hg
     simp only [Bridge.entsOf, List.map_map, List.mem_map, Function.comp_apply, Prod.mk.injEq] at hm
     obtain ⟨c, hc, rfl, rfl⟩ := hm
     obtain ⟨h1, h2⟩ := Bridge.calleesOf_mem hc

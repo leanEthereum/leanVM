@@ -11,9 +11,14 @@ public import LeanVM.Guest.B1.Main.Body
 public import LeanVM.Guest.B1.Main.LoopsC
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.B1.Bits.Meaning
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.ClaimList
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Semantics.Lemmas
 
 /-!
 # `main`'s facts

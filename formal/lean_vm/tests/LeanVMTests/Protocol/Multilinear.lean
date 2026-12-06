@@ -16,21 +16,31 @@ meta import LeanVM.Protocol.FixedColumns
 public import LeanVM.Protocol.ToArkLib.GrandProductPoly
 meta import LeanVM.Protocol.ToCompPoly.Multilinear
 
--- tests/LeanVMTests/Protocol/BitProductTable.lean
-section
+/-!
+# Tests: multilinear tables, fields and fingerprints
+
+The parts, in order:
+
+* Bit-product table controls
+* Protocol field tests: samplers and the inner-product oracle
+* Fingerprint controls
+* Fixed-column controls
+* Grand-product controls
+* Hypercube table tests
+-/
+
+namespace LeanVMTests.Protocol
 
 /-!
-# Bit-product table controls
+## Bit-product table controls
 
 A table with a different factor at each coordinate detects a swap of two coordinates. The
 geometric table is checked over `ℚ`, where no characteristic hides a sign, and over `K`.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
-
-@[expose] public section
 
 /-- Coordinate 0 contributes `2` or `3`, coordinate 1 contributes `5` or `7`. -/
 def factors : Fin 2 → Bool → K := fun k b ↦
@@ -49,7 +59,7 @@ def factors : Fin 2 → Bool → K := fun k b ↦
 #guard evalMle (bitProductTable factors) #v[K.ofBits 11, K.ofBits 13] ≠
   ((1 - (K.ofBits 13)) * (K.ofBits 2) + (K.ofBits 13) * (K.ofBits 3)) * ((1 - (K.ofBits 11)) * (K.ofBits 5) + (K.ofBits 11) * (K.ofBits 7))
 
-/-! ## The geometric table -/
+/-! ### The geometric table -/
 
 example (a : ℚ) : evalMle (powersTable a 0) #v[] = 1 := by
   rw [evalMle_powersTable]
@@ -69,7 +79,7 @@ example : evalMle (powersTable (2 : ℚ) 2) #v[3, 5] ≠
 example (a : ℚ) : a ^ 5 = ∏ k : Fin 3, if (5 : ℕ).testBit k then a ^ 2 ^ k.val else 1 :=
   pow_eq_prod_testBit a (by decide)
 
-/-! ## The Lagrange basis -/
+/-! ### The Lagrange basis -/
 
 -- The Lagrange basis at `w`, evaluated at `x`, is the equality kernel, symmetric in `w`, `x`.
 #guard evalMle (lagrangeBasis (#v[K.ofBits 5, K.ofBits 9] : Vector K 2)) #v[K.ofBits 11, K.ofBits 13] =
@@ -78,15 +88,9 @@ example (a : ℚ) : a ^ 5 = ∏ k : Fin 3, if (5 : ℕ).testBit k then a ^ 2 ^ k
   evalMle (lagrangeBasis (#v[K.ofBits 11, K.ofBits 13] : Vector K 2)) #v[K.ofBits 5, K.ofBits 9]
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/Field.lean
-section
 
 /-!
-# Protocol field tests: samplers and the inner-product oracle
+## Protocol field tests: samplers and the inner-product oracle
 
 Compiled checks (`#guard`) that the inner-product oracle on a two-variable column answers
 `⟨W, q⟩` for the equality kernel, on cube points and off them, and for a weight that is no
@@ -95,13 +99,11 @@ compiler IR (a sampler built from `Fintype` would be noncomputable, or would enu
 field); that scalar messages have an oracle interface; and the cardinality of `E`.
 -/
 
-namespace LeanVMTests.Protocol
+public section
 
 open LeanVM.Parameters LeanVM.Protocol CompPoly OracleComp
 
-public section
-
-/-! ## The inner-product oracle -/
+/-! ### The inner-product oracle -/
 
 /-- The column `[1, x, x + 1, x²]` on two variables, written by its `K.ofBits` words:
 `q(0,0) = 1`, `q(1,0) = x`, `q(0,1) = x + 1`, `q(1,1) = x²`. -/
@@ -143,7 +145,7 @@ example (p : Vector E 2) :
       CMlPolynomialEval.eval₂Mle col.values (algebraMap K E) p :=
   answer_eqWeight col p
 
-/-! ## Samplers have compiler IR -/
+/-! ### Samplers have compiler IR -/
 
 /-- Compiles only if the `K` sampler is computable: a sampler through `Fintype` would not be. -/
 def sampleK : ProbComp K := $ᵗ K
@@ -151,31 +153,23 @@ def sampleK : ProbComp K := $ᵗ K
 /-- Compiles only if the `E` sampler is computable. -/
 def sampleE : ProbComp E := $ᵗ E
 
-/-! ## Cardinality -/
+/-! ### Cardinality -/
 
 example : Fintype.card E = 2 ^ 128 := card_E
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/Fingerprint.lean
-section
 
 /-!
-# Fingerprint controls
+## Fingerprint controls
 
 The sixteen-slot fingerprint has degree one, its product factor too. A change in the
 domain-separator slot produces a different symbolic polynomial, without a characteristic
 assumption. Evaluation weighs slot `i` by coordinate `i`.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Protocol
-
-@[expose] public section
 
 example {R : Type*} [CommRing R] (t : Vector R 16) : (fingerprintPoly t).totalDegree ≤ 1 :=
   totalDegree_fingerprintPoly t
@@ -215,15 +209,9 @@ example : fingerprintPoly (#v[(0 : ℤ)] : Vector ℤ 1) ≠ fingerprintPoly #v[
     simpa using (show (0 : ZMod 2) = 2 by decide)
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/FixedColumns.lean
-section
 
 /-!
-# Fixed-column controls
+## Fixed-column controls
 
 The index column is evaluated in the specification's form and against the form with the two
 coordinates swapped. The bytecode column uses two distinct instructions, a spare zero slot, the
@@ -233,17 +221,15 @@ lays it out, slot by slot, and not instruction by instruction. No private witnes
 construct any of these columns.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Protocol LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
 open CompPoly CMlPolynomialEval
 
-@[expose] public section
-
 private def fixedColumnAnswer {n : ℕ} (q : Column n) (z : Vector E n) : E :=
   eval₂Mle q.values (algebraMap K E) z
 
-/-! ## The index column -/
+/-! ### The index column -/
 
 -- Cell `i` holds `g ^ i`, and the point `(0, 1)` of the cube is index 2.
 #guard (idxColumn 2).values = #v[1, g, g ^ 2, g ^ 3]
@@ -262,7 +248,7 @@ example (z : Vector E 2) : eval₂Mle (idxColumn 2).values (algebraMap K E) z =
     ∏ k : Fin 2, (1 + z[k] * (1 + algebraMap K E (g ^ (2 ^ k.val)))) :=
   (idxColumn_eval z).trans (idxColumnEval_eq z)
 
-/-! ## The bytecode column -/
+/-! ### The bytecode column -/
 
 /-- A public fixture with two different opcodes. -/
 def fixedColumnProgram : LeanIsaProgram where
@@ -321,7 +307,7 @@ example (w : Vector E 4) : eval₂Mle (bytecodeColumn singletonColumnProgram).va
     (algebraMap K E) ((#v[] : Vector E 0) ++ w) = bytecodeColumnEval singletonColumnProgram #v[] w :=
   bytecodeColumn_eval singletonColumnProgram _ _
 
-/-! ## Sixteen instructions against the Rust encoder -/
+/-! ### Sixteen instructions against the Rust encoder -/
 
 /-- Sixteen instructions of the six kinds, with the distinct operands `K.ofBits 1` to
 `K.ofBits 58` in order of appearance (the two `KECCAK`s' output operands `K.ofBits 59` and
@@ -426,15 +412,9 @@ def rustTable : List K :=
   (List.finRange 16).flatMap fun i ↦ (instructionSlots (sixteen.instructions i)).toList
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/GrandProductPoly.lean
-section
 
 /-!
-# Grand-product controls
+## Grand-product controls
 
 Natural multiplicities remain visible in characteristic two. In dimension zero the collision
 count is attained: a singleton and the empty multiset agree at exactly one of the two points. A
@@ -443,11 +423,9 @@ count needs the point's coordinates independent. A padding leaf is never zero, t
 included, so a padded product still determines its tuples.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Protocol
-
-@[expose] public section
 
 example (t : Vector (ZMod 2) 16) :
     grandProductPoly ({t, t} : Multiset _) ≠ grandProductPoly (0 : Multiset _) := by
@@ -491,15 +469,9 @@ example : (Finset.univ.filter fun x : Option (Fin 0) → ZMod 2 ↦
   simp [grandProductPoly, fingerprintFactorPoly, fingerprintPoly]
 
 end
-end LeanVMTests.Protocol
-
-end
-
--- tests/LeanVMTests/Protocol/Multilinear.lean
-section
 
 /-!
-# Hypercube table tests
+## Hypercube table tests
 
 Compiled checks (`#guard`) over `K` of the generic identities on a two-variable table: cube
 points read entries, the Lagrange basis sums to one, evaluation is the weighted sum, a Boolean
@@ -508,11 +480,9 @@ Lagrange weight of its slot. The last section derives two special cases a consum
 from the generic lemmas, to show they need no lemma of their own.
 -/
 
-namespace LeanVMTests.Protocol
+@[expose] public section
 
 open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
-
-@[expose] public section
 
 /-- The table `[1, 2, 3, 4]` on two variables. -/
 def tbl : CMlPolynomialEval K 2 := #v[1, K.ofBits 2, K.ofBits 3, K.ofBits 4]
@@ -535,7 +505,7 @@ def pt : Vector K 2 := #v[K.ofBits 5, K.ofBits 9]
 #guard evalMle tbl (#v[(K.ofBits 7 : K)] ++ (boolVec (⟨0, by decide⟩ : Fin (2 ^ 1)) : Vector K 1)) ≠
   evalMle (#v[K.ofBits 3, K.ofBits 4] : CMlPolynomialEval K 1) #v[K.ofBits 7]
 
-/-! ## Placing a table on a slice -/
+/-! ### Placing a table on a slice -/
 
 -- The table at slot 2 of four: entries 4 and 5 of eight, zero elsewhere.
 #guard (placeSlice (R := K) (k := 1) (m := 2) #v[K.ofBits 3, K.ofBits 4] ⟨2, by decide⟩).toList =
@@ -557,7 +527,7 @@ def pt : Vector K 2 := #v[K.ofBits 5, K.ofBits 9]
 #guard evalMle (placeSlice tbl (⟨0, by decide⟩ : Fin (2 ^ 1))) (pt ++ #v[(K.ofBits 11 : K)]) ≠
   evalMle (placeSlice tbl (⟨1, by decide⟩ : Fin (2 ^ 1))) (pt ++ #v[(K.ofBits 11 : K)])
 
-/-! ## The two corners -/
+/-! ### The two corners -/
 
 #guard (boolVec (⟨0, by decide⟩ : Fin (2 ^ 3)) : Vector K 3) = #v[0, 0, 0]
 #guard (boolVec (onesIndex 3) : Vector K 3) = #v[1, 1, 1]
@@ -565,7 +535,7 @@ def pt : Vector K 2 := #v[K.ofBits 5, K.ofBits 9]
 #guard (lagrangeBasis (#v[K.ofBits 5, K.ofBits 9, K.ofBits 11] : Vector K 3))[(onesIndex 3).val] = (K.ofBits 5) * (K.ofBits 9) * (K.ofBits 11)
 #guard (lagrangeBasis (#v[K.ofBits 5, K.ofBits 9, K.ofBits 11] : Vector K 3))[0] = (1 - (K.ofBits 5)) * (1 - (K.ofBits 9)) * (1 - (K.ofBits 11))
 
-/-! ## Special cases are corollaries
+/-! ### Special cases are corollaries
 
 Evaluating at a point whose coordinates past the first `k` are all zero reads the first slice:
 no lemma about such points is needed, the selection identity at index zero is that statement. -/
@@ -583,6 +553,5 @@ example {R : Type} [CommRing R] {k m : ℕ} (t : CMlPolynomialEval R (k + m)) (z
   (1 - (K.ofBits 7)) * (K.ofBits 3) + (K.ofBits 7) * (K.ofBits 4)
 
 end
-end LeanVMTests.Protocol
 
-end
+end LeanVMTests.Protocol

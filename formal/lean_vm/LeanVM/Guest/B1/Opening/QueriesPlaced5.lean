@@ -7,9 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlaced2
+import LeanVM.Guest.B1.Opening.QueriesPlaced2
 public import LeanVM.Guest.B1.Opening.QueriesMain
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesPlaced1
+public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
+import LeanVM.Guest.Value.Bits
 
 /-!
 # Level 0, at the honest values

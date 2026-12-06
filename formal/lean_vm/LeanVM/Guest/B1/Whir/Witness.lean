@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.InterfaceW
 public import LeanVM.Guest.B1.Whir.Calls
 public import LeanVM.Guest.B1.Opening.Witness
 

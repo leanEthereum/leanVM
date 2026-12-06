@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Protocol.Extraction.Extractor
-import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.RunWithHash
 
 /-!

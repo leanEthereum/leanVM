@@ -3,23 +3,36 @@ module
 public import LeanVM.Protocol.EndToEnd.Sound.CutXrun
 public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Verifier.Deferred
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
-public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
-public import Clean.Air.FlatEnsemble
-public import CompPoly.Multivariate.Eval
-public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
-
--- LeanVM/Protocol/EndToEnd/Sound/Skeleton.lean
-section
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.ReduceModChar
 
 /-!
-# Skeletons
+# Skeletons and decoders of the verifier
+
+The extractor replays the sponge from the verifier's skeleton, the transcript operations it
+performs whatever the values, and reads the opening's trace off the history with a decoder,
+never computing the verifier's arithmetic. In order:
+
+* skeletons and their calculus (`Skel`, `SkelAt`, `skelReplay_of_replayU`);
+* skeletons with a postcondition, for the leaves whose shape depends on a returned length
+  (`SkelP`);
+* the bus phase's skeleton (`skel_verifyBusBalance`);
+* the front phases' skeletons (`skel_frontProg`);
+* the opening's skeleton (`skel_verifyStackedOpeningCut`, `skel_veBodyCut`);
+* decoders, and the cut opening's trace read off its history (`DecP`, `dec_whirLevelsGF`).
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Sound
+
+@[expose] public section
+
+/-!
+## Skeletons
 
 `Skel p sk`: every history along which `p` returns performs the transcript operations `sk`
 (`Op`: a read, a sample, a proof of work of given bits, a commitment of given shape, an opening of
@@ -43,12 +56,10 @@ follow a proof of work of their own (`Skel.ret`, …, `Skel.bind`), the continua
 same at every value the first part may return.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
-
-@[expose] public section
 
 /-- A transcript operation: a commitment with its shape, an opening with its commitment's index and
 the depth and count its positions are sampled at. -/
@@ -515,27 +526,19 @@ theorem ctxAfter_skelReplay_reads : ∀ (n : ℕ) (cs : List E) (s : VerifierPro
 end Replay
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/SkelLeaves.lean
-section
 
 /-!
-# The leaves' skeletons
+## The leaves' skeletons
 
 `SkelP p sk Q`: `p` has skeleton `sk` and returns only values satisfying `Q`. The postcondition
 carries what a later part's skeleton depends on, a length (`readScalars`, `sumcheck`), as the cost
 calculus's does. Sequencing (`SkelP.bind`) gives the continuation the first part's postcondition.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-
-@[expose] public section
 
 /-- **A skeleton with a postcondition.** -/
 def SkelP {α : Type} (p : VerifierProgram α) (sk : List Op) (Q : α → Prop) : Prop :=
@@ -584,10 +587,10 @@ theorem weaken {p : VerifierProgram α} {sk : List Op} {Q : α → Prop} (h : Sk
 
 end SkelP
 
-/-! ## The leaves -/
+/-! ### The leaves -/
 
 /-- The skeleton of a proof of work of `bits` bits: none when `bits = 0`. -/
-def skGrind (bits : ℕ) : List Op := if bits = 0 then [] else [.grind bits]
+def skGrind (bits : ℕ) : List Op := if bits = 0 then [] else [Op.grind bits]
 
 theorem skel_readScalar : SkelP VerifierProgram.readScalar [.read] fun _ ↦ True :=
   SkelP.read fun _ ↦ SkelP.ret trivial
@@ -642,8 +645,8 @@ theorem skel_readCommitment (height width row : ℕ) :
 /-- The skeleton of one sumcheck round of `count` coefficients, with an equality factor or
 without. -/
 def skRound (count : ℕ) : Bool → List Op
-  | false => .read :: List.replicate (count - 2) .read ++ skGrind (grindingBits (count - 1))
-  | true => List.replicate (count - 1) .read ++ skGrind (grindingBits (count - 1 + 1))
+  | false => Op.read :: List.replicate (count - 2) Op.read ++ skGrind (grindingBits (count - 1))
+  | true => List.replicate (count - 1) Op.read ++ skGrind (grindingBits (count - 1 + 1))
 
 theorem skel_sumcheckRoundPoly (count : ℕ) (claim : E) (e : Option E) :
     SkelP (sumcheckRoundPoly count claim e) (skRound count e.isSome) fun _ ↦ True := by
@@ -664,7 +667,7 @@ theorem skel_sumcheckRoundPoly (count : ℕ) (claim : E) (e : Option E) :
 /-- The skeleton of a sumcheck of `count` coefficients a round, its rounds' equality factors
 present or absent as `eqs`. -/
 def skSum (count : ℕ) (eqs : List Bool) : List Op :=
-  eqs.flatMap fun b ↦ skRound count b ++ [.sample]
+  eqs.flatMap fun b ↦ skRound count b ++ [Op.sample]
 
 theorem skel_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
     SkelP (sumcheck claim count eqs) (skSum count (eqs.map Option.isSome))
@@ -685,7 +688,7 @@ def sqSamples (depth : ℕ) : ℕ → ℕ → ℕ
   | fuel + 1, remaining =>
     if remaining = 0 then 0 else 1 + sqSamples depth fuel (remaining - min (128 / depth) remaining)
 
-/-! ## An opening after its positions -/
+/-! ### An opening after its positions -/
 
 /-- The challenges the positions' loop draws give its positions, whatever follows them. -/
 theorem positionsOf_append (depth : ℕ) : ∀ (fuel remaining : ℕ) (cs extra : List E),
@@ -752,15 +755,9 @@ theorem SkelAt.queries {β : Type} (i depth count : ℕ)
       fun rows ↦ hf _ lam rows
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/SkelBus.lean
-section
 
 /-!
-# The bus phase's skeleton
+## The bus phase's skeleton
 
 The GKR step's skeleton is fixed by its levels and the length of the point it starts at, which
 grows by the levels (`skel_gkrStep`); the walk's, by its depth (`skel_gkrLayers`); the bus
@@ -768,19 +765,17 @@ phase's, by the push side's depth (`skel_verifyBusBalance`), the bytecode's valu
 a transcript operation (`skel_computedBytecodeValue`, `skel_claimedBytecodeValue`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
-@[expose] public section
-
 /-- The skeleton of a GKR step of `step` levels from a point of `L` coordinates. -/
 def skGkrStep (step : ℕ) (last : Bool) (L : ℕ) : List Op :=
-  skGrind (grindingBits (nTrees - 1)) ++ [.sample] ++ skSum (2 ^ step + 1) (List.replicate L true) ++
-    List.replicate (2 ^ step) .read ++ List.replicate (2 ^ step) .read ++
-    List.replicate (2 ^ step) .read ++ skGrind (grindingBits (if last then 2 * step else step)) ++
-    List.replicate step .sample
+  skGrind (grindingBits (nTrees - 1)) ++ [Op.sample] ++ skSum (2 ^ step + 1) (List.replicate L true) ++
+    List.replicate (2 ^ step) Op.read ++ List.replicate (2 ^ step) Op.read ++
+    List.replicate (2 ^ step) Op.read ++ skGrind (grindingBits (if last then 2 * step else step)) ++
+    List.replicate step Op.sample
 
 theorem map_isSome_map_some (l : List E) :
     (l.map some).map Option.isSome = List.replicate l.length true := by
@@ -836,7 +831,7 @@ theorem skel_verifyGkrGrandProducts (depth : ℕ) :
     fun _ h ↦ h
 
 /-- The skeleton of the bytecode's share. -/
-def skBytecodeShare : List Op := .read :: skSum 3 (List.replicate busBits false) ++ [.read]
+def skBytecodeShare : List Op := Op.read :: skSum 3 (List.replicate busBits false) ++ [Op.read]
 
 theorem skel_bytecodeShare (weights bytecodeLow : List E) :
     SkelP (bytecodeShare weights bytecodeLow) skBytecodeShare fun _ ↦ True := by
@@ -849,8 +844,8 @@ theorem skel_bytecodeShare (weights bytecodeLow : List E) :
 
 /-- The skeleton of the bus phase at the push side's depth. -/
 def skBus (depth : ℕ) : List Op :=
-  skGrind (busGrindingBits depth) ++ List.replicate (2 ^ busBits) .sample ++ [.sample] ++
-    (.read :: .read :: skGkrLayers depth 0) ++ List.replicate 2 .read ++ [.read, .read] ++
+  skGrind (busGrindingBits depth) ++ List.replicate (2 ^ busBits) Op.sample ++ [Op.sample] ++
+    (Op.read :: Op.read :: skGkrLayers depth 0) ++ List.replicate 2 Op.read ++ [Op.read, Op.read] ++
     skBytecodeShare
 
 /-- The claims are on no `KECCAK` output column. -/
@@ -914,15 +909,9 @@ theorem skel_verifyBusBalanceEv (ev : List K → List E → E → VerifierProgra
       hr).mono (by simp) fun _ h ↦ h
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/SkelFront.lean
-section
 
 /-!
-# The front phases' skeletons
+## The front phases' skeletons
 
 The table sumcheck reads each table's evaluations, one table per form the bus left
 (`skel_tableSumcheckClaims`); its claims on the `KECCAK` output columns are at the `KECCAK`
@@ -930,12 +919,10 @@ table's point, of `kLen` coordinates (`KL`). The Keccak reduction's skeleton is 
 length (`skel_verifyKeccak`), so the front program's is fixed by the layout (`skel_frontProg`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-
-@[expose] public section
 
 /-- The claims on `KECCAK` output columns are at points of `L` coordinates. -/
 def KL (L : ℕ) (claims : List Verifier.ColumnClaim) : Prop :=
@@ -971,10 +958,10 @@ theorem map_fst_zip {α β : Type} : ∀ (a : List α) (b : List β),
   | _ :: _, [] => by simp
   | x :: a, y :: b => by simp [map_fst_zip a b]
 
-/-! ## The table sumcheck -/
+/-! ### The table sumcheck -/
 
 /-- The skeleton of the tables' reads. -/
-def skTables (ts : List Table) : List Op := ts.flatMap fun t ↦ List.replicate t.width .read
+def skTables (ts : List Table) : List Op := ts.flatMap fun t ↦ List.replicate t.width Op.read
 
 theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
     ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
@@ -1048,7 +1035,7 @@ theorem skel_tableSumcheckClaims (heights : List ℕ) (forms : List (List Form))
 
 /-- The skeleton of the table phase. -/
 def skTablePhase (heights : List ℕ) : List Op :=
-  skGrind (grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1)) ++ [.sample] ++
+  skGrind (grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1)) ++ [Op.sample] ++
     skTableSumcheck heights
 
 theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
@@ -1063,7 +1050,7 @@ theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
         (KL.append (KL.of_off hbus.2) hcl)).mono (by simp [skTablePhase, List.append_assoc])
     fun _ h ↦ h
 
-/-! ## The public input -/
+/-! ### The public input -/
 
 theorem skel_publicInputPhase (layout : Verifier.Layout) (publicInput : Digest256) :
     SkelP (publicInputPhase layout publicInput) [.sample] OffKeccak := by
@@ -1079,13 +1066,13 @@ theorem skel_publicInputPhase (layout : Verifier.Layout) (publicInput : Digest25
   · exact h0
   · exact h1
 
-/-! ## The Keccak reduction -/
+/-! ### The Keccak reduction -/
 
 /-- The skeleton of a Keccak layer at a point of `P` coordinates. -/
 def skLayer (P : ℕ) : List Op :=
-  List.replicate productBits .read ++ skGrind (grindingBits (productBits - 1)) ++ [.sample] ++
+  List.replicate productBits Op.read ++ skGrind (grindingBits (productBits - 1)) ++ [Op.sample] ++
     skSum 3 (List.replicate P true) ++ skSum 4 (List.replicate keccakLocalBits false) ++
-    List.replicate 3 .read ++ skGrind (grindingBits 2) ++ [.sample]
+    List.replicate 3 Op.read ++ skGrind (grindingBits 2) ++ [Op.sample]
 
 theorem skel_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
     SkelP (verifyKeccakLayer logSteps step claim) (skLayer claim.point.length)
@@ -1126,9 +1113,9 @@ theorem skel_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : �
 /-- The skeleton of the Keccak reduction at an instance point of `L` coordinates. -/
 def skKeccak (L : ℕ) : List Op :=
   skGrind (grindingBits (keccakSegmentBits + keccakLaneBits)) ++
-    List.replicate keccakSegmentBits .sample ++ List.replicate keccakLaneBits .sample ++ [.read] ++
+    List.replicate keccakSegmentBits Op.sample ++ List.replicate keccakLaneBits Op.sample ++ [Op.read] ++
     (List.range keccakDepth).flatMap (fun _ ↦ skLayer (L - 4 + keccakSegmentBits)) ++
-    skOpen ++ [.read] ++ skSum 3 (List.replicate 4 false) ++ skOpen ++ List.replicate kBits .read
+    skOpen ++ [Op.read] ++ skSum 3 (List.replicate 4 false) ++ skOpen ++ List.replicate kBits Op.read
 
 theorem skel_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     SkelP (verifyKeccak logSteps inst output) (skKeccak inst.length) fun _ ↦ True := by
@@ -1170,11 +1157,11 @@ theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifie
     SkelP.ret (Q := fun _ : List Verifier.ColumnClaim × List E × List E ↦ True) trivial).mono
     (by simp) fun _ h ↦ h
 
-/-! ## Around the front -/
+/-! ### Around the front -/
 
 /-- The skeleton of the out-of-domain sample. -/
 def skOod (stackLog : ℕ) : List Op :=
-  skGrind Whir.oodGrindingBits ++ List.replicate stackLog .sample ++ [.read]
+  skGrind Whir.oodGrindingBits ++ List.replicate stackLog Op.sample ++ [Op.read]
 
 theorem skel_readOod (stackLog : ℕ) : SkelP (readOod stackLog) (skOod stackLog) fun _ ↦ True := by
   unfold readOod
@@ -1184,7 +1171,7 @@ theorem skel_readOod (stackLog : ℕ) : SkelP (readOod stackLog) (skOod stackLog
     (by simp [skOod]) fun _ h ↦ h
 
 /-- The skeleton of ring switching. -/
-def skRing : List Op := skGrind Whir.batchGrindingBits ++ List.replicate (2 * ringMapWidth) .sample
+def skRing : List Op := skGrind Whir.batchGrindingBits ++ List.replicate (2 * ringMapWidth) Op.sample
 
 theorem skel_ringSwitch (point s : List E) : SkelP (ringSwitch point s) skRing fun _ ↦ True := by
   rw [ringSwitch_eq]
@@ -1194,7 +1181,7 @@ theorem skel_ringSwitch (point s : List E) : SkelP (ringSwitch point s) skRing f
 /-- The skeleton of the front phases. -/
 def skFront (layout : Verifier.Layout) : List Op :=
   skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth ++
-    skTablePhase layout.tableLogHeights ++ [.sample] ++ skKeccak (kLen layout.tableLogHeights)
+    skTablePhase layout.tableLogHeights ++ [Op.sample] ++ skKeccak (kLen layout.tableLogHeights)
 
 /-- **The front phases' skeleton**, fixed by the layout. -/
 theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
@@ -1209,15 +1196,9 @@ theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
     (by simp [skFront, List.append_assoc]) fun _ h ↦ h
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/SkelWhir.lean
-section
 
 /-!
-# The opening's skeleton
+## The opening's skeleton
 
 A fold round reads four scalars, grinds and samples two challenges; a level with a next one
 commits the next one's word, reads its high part, samples the out-of-domain point and the query
@@ -1229,16 +1210,14 @@ its index, the ladder fixes all of it, whatever the final step (`skel_whirLevels
 (`skel_veBodyCut`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
 
-@[expose] public section
-
 /-- The skeleton of a fold round. -/
 def skFoldRound : List Op :=
-  List.replicate 4 .read ++ skGrind Whir.foldGrindingBits ++ [.sample, .sample]
+  List.replicate 4 Op.read ++ skGrind Whir.foldGrindingBits ++ [Op.sample, Op.sample]
 
 /-- The skeleton of `n` fold rounds. -/
 def skFoldRounds : ℕ → List Op
@@ -1270,11 +1249,11 @@ theorem skel_foldRounds : ∀ (n : ℕ) (s : WhirState),
 /-- The skeleton of level `index` with a next one, after its folds, `A` the folds made: its
 opening is of commitment `index`, at the positions its own samples give. -/
 def skMidTail (logN index A : ℕ) (level next : Whir.Level) : List Op :=
-  [.commit (logN - A - next.fold + next.logInvRate) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)] ++
-    List.replicate level.fold .read ++ skGrind Whir.oodGrindingBits ++
-    List.replicate (logN - A) .sample ++ [.read] ++ skGrind Whir.queryGrindingBits ++
-    List.replicate (sqSamples (logN - A + level.logInvRate) level.queries level.queries) .sample ++
-    [.sample, .query index (logN - A + level.logInvRate) level.queries]
+  [Op.commit (logN - A - next.fold + next.logInvRate) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)] ++
+    List.replicate level.fold Op.read ++ skGrind Whir.oodGrindingBits ++
+    List.replicate (logN - A) Op.sample ++ [Op.read] ++ skGrind Whir.queryGrindingBits ++
+    List.replicate (sqSamples (logN - A + level.logInvRate) level.queries level.queries) Op.sample ++
+    [Op.sample, Op.query index (logN - A + level.logInvRate) level.queries]
 
 theorem skel_midTailPre (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
     (rounds : List FoldRound) :
@@ -1298,7 +1277,7 @@ theorem skel_midTailPre (logN index : ℕ) (level next : Whir.Level) (s : WhirSt
 def skLevels (logN : ℕ) : ℕ → ℕ → List Whir.Level → List Op
   | _, _, [] => []
   | _, A, [level] => skFoldRounds level.fold ++
-      List.replicate (2 ^ (logN - (A + level.fold)) + level.fold) .read
+      List.replicate (2 ^ (logN - (A + level.fold)) + level.fold) Op.read
   | index, A, level :: next :: rest => skFoldRounds level.fold ++
       skMidTail logN index (A + level.fold) level next ++
       skLevels logN (index + 1) (A + level.fold) (next :: rest)
@@ -1389,7 +1368,7 @@ theorem skel_verifyStackedOpeningCut (stackLog logInvRate : ℕ) (claims : List 
 /-- The skeleton of the stack's commitment, of which the proof carries `lanes` words a leaf. -/
 def skCommitStack (logN logInvRate lanes : ℕ) : List Op :=
   match Whir.ladder logN logInvRate with
-  | some (level :: _) => [.commit (levelHeight logN level) (2 ^ level.fold) lanes]
+  | some (level :: _) => [Op.commit (levelHeight logN level) (2 ^ level.fold) lanes]
   | _ => []
 
 theorem skel_commitStack (logN logInvRate lanes : ℕ) :
@@ -1406,7 +1385,7 @@ theorem skel_commitStack (logN logInvRate lanes : ℕ) :
 /-- The skeleton of the cut verifier's body at a layout and a rate. -/
 def skBody (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
   skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
-    skRing ++ ([.sample] ++ skWhir layout.stackLog ρ)
+    skRing ++ ([Op.sample] ++ skWhir layout.stackLog ρ)
 
 /-- **The cut verifier's body's skeleton**, fixed by the layout and the rate. -/
 theorem skel_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
@@ -1419,7 +1398,7 @@ theorem skel_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     skel_verifyStackedOpeningCut _ _ _).mono (by simp [skBody, List.append_assoc]) fun _ h ↦ h
 
 /-- The skeleton of the announced sizes. -/
-def skSizes : List Op := List.replicate (2 + tables.length) .read
+def skSizes : List Op := List.replicate (2 + tables.length) Op.read
 
 theorem skel_readAnnouncedSizes (bytecode : List K) :
     SkelP (readAnnouncedSizes bytecode) skSizes fun _ ↦ True := by
@@ -1432,15 +1411,9 @@ theorem skel_readAnnouncedSizes (bytecode : List K) :
     fun _ h ↦ h
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/SkelDecode.lean
-section
 
 /-!
-# Decoders
+## Decoders
 
 `DecP p g d`: on every history `h` along which `p` returns `a`, `d h = some (g a)`: the decoder `d`
 reads the projection `g` of the value off the history. Sequencing splits the history at the first
@@ -1450,12 +1423,10 @@ depend on its value (`DecP.drop`). The cut opening's trace is read off its histo
 polynomial; the running claims, the verifier's arithmetic, are never computed.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
-
-@[expose] public section
 
 /-- **`d` reads the projection `g` of `p`'s value** off every history `p` returns on. -/
 def DecP {α γ : Type} (p : VerifierProgram α) (g : α → γ) (d : List Ev → Option γ) : Prop :=
@@ -1508,7 +1479,7 @@ theorem congr {p : VerifierProgram α} {g : α → γ} {d d' : List Ev → Optio
 
 end DecP
 
-/-! ## Leaves -/
+/-! ### Leaves -/
 
 /-- The scalar a read event carries. -/
 def Ev.readVal : Ev → Option E
@@ -1554,7 +1525,7 @@ theorem dec_sampleChallenge : DecP VerifierProgram.sampleChallenge id fun h ↦
     obtain ⟨rfl, rfl⟩ := after_ret_eq ha
     rfl
 
-/-! ## The opening's trace -/
+/-! ### The opening's trace -/
 
 /-- A fold round's challenges, read off its history: after its reads and its proof of work. -/
 def decRound (h : List Ev) : Option FoldRound :=
@@ -1710,7 +1681,7 @@ theorem dec_whirLevelsGF (logN : ℕ) : ∀ (index : ℕ) (levels : List Whir.Le
     rcases decLevels logN (index + 1) (A + level.fold) (next :: rest)
       (h.take (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length) <;> rfl
 
-/-! ## The cut verifier -/
+/-! ### The cut verifier -/
 
 /-- The cut opening's trace, read off the history after its batching challenge. -/
 def decWhirCut (logN ρ : ℕ) (h : List Ev) : Option WhirTrace :=
@@ -1729,7 +1700,7 @@ theorem dec_verifyStackedOpeningCut (stackLog ρ : ℕ) (claims : List StackClai
 /-- The skeleton of the cut body before the opening's trace. -/
 def skBodyHead (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
   skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
-    skRing ++ [.sample]
+    skRing ++ [Op.sample]
 
 /-- The cut body's trace, read off its history. -/
 def decBody (layout : Verifier.Layout) (ρ : ℕ) (h : List Ev) : Option WhirTrace :=
@@ -1781,7 +1752,7 @@ theorem dec_leanVmProgramCut (bytecode : List K) (pd : Digest256) :
       rcases hd : decBody a.1 a.2 (h.take (skBody a.1 a.2).length) <;> simp
   · simp only [decProgram, List.take_take, min_self]
 
-/-! ## The cut verifier's skeleton -/
+/-! ### The cut verifier's skeleton -/
 
 /-- **The cut verifier performs its skeleton**: the announced sizes', then the body's at the layout
 and the rate it returns. -/
@@ -1828,6 +1799,7 @@ theorem fits_sizes_bind {β γ : Type} (bytecode : List K)
     exact hf
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
 
 end
+
+end LeanVM.Protocol.EndToEnd.Sound

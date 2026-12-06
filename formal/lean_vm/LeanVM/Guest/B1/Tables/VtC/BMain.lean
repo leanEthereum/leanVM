@@ -8,10 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.BAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Tables.VtC.BTwin
-public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
-public import LeanVM.Guest.B1.Selectors.Glue
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.B1.Tables.Vt.AsmTotals
+import LeanVM.Guest.B1.Tables.VtC.BGlueGen
+import LeanVM.Guest.B1.Selectors.Glue
+public import LeanVM.Guest.B1.Tables.Vt.SpecBus
+import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 
 /-!
 # The bus sides, complete
@@ -203,36 +205,6 @@ theorem vtB_cover {P : Stmt → Prop} : ∀ (cuts : List ℕ) (a : ℕ),
     have := h (i + 1) (by simp; omega)
     simpa [List.take_succ_cons, Nat.add_assoc] using this
 
-/-- The framework blocks' copies the totals read (the soundness's `vt_fw_copies`, on `VtP`). -/
-theorem vtP_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
-    σ (.n (val% «verify_tables» "coord_vals[4]")) = σ (.n (val% «verify_tables» "coord_val@1")) ∧ σ (.n (val% «verify_tables» "coord_vals[6]")) = σ (.n (val% «verify_tables» "x@1")) ∧ σ (.n (val% «verify_tables» "coord_vals[7]")) = σ (.n (val% «verify_tables» "x@2")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[9]")) = σ (.n (val% «verify_tables» "coord_val@2")) ∧ σ (.n (val% «verify_tables» "public_eqs[0]")) = σ (.n (val% «verify_tables» "eq_hi@3")) ∧ σ (.n (val% «verify_tables» "block_eq_hi[54]")) = σ (.n (val% «verify_tables» "block_eq_hi[0]")) ∧
-      σ (.n (val% «verify_tables» "block_eq_hi[55]")) = σ (.n (val% «verify_tables» "block_eq_hi[1]")) ∧ σ (.n (val% «verify_tables» "block_eq_hi[56]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧ σ (.n (val% «verify_tables» "public_eqs[1]")) = σ (.n (val% «verify_tables» "block_eq_hi[2]")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[303]")) = σ (.n (val% «verify_tables» "x@3")) ∧ σ (.n (val% «verify_tables» "coord_vals[304]")) = σ (.n (val% «verify_tables» "coord_val@3")) ∧ σ (.n (val% «verify_tables» "coord_vals[305]")) = σ (.n (val% «verify_tables» "coord_val@4")) ∧
-      σ (.n (val% «verify_tables» "coord_vals[308]")) = σ (.n (val% «verify_tables» "x@4")) := by
-  have a1 := h.atomAt 840 (.copy (.n (val% «verify_tables» "coord_vals[4]")) (.n (val% «verify_tables» "coord_val@1"))) (by decide +kernel)
-  have a2 := h.atomAt 847 (.copy (.n (val% «verify_tables» "coord_vals[6]")) (.n (val% «verify_tables» "x@1"))) (by decide +kernel)
-  have a3 := h.atomAt 852 (.copy (.n (val% «verify_tables» "coord_vals[7]")) (.n (val% «verify_tables» "x@2"))) (by decide +kernel)
-  have a4 := h.atomAt 870 (.copy (.n (val% «verify_tables» "coord_vals[9]")) (.n (val% «verify_tables» "coord_val@2"))) (by decide +kernel)
-  have a5 := h.atomAt 1193 (.copy (.n (val% «verify_tables» "public_eqs[0]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
-  have a6 := h.atomAt 1194 (.copy (.n (val% «verify_tables» "block_eq_hi[54]")) (.n (val% «verify_tables» "block_eq_hi[0]"))) (by decide +kernel)
-  have a7 := h.atomAt 1199 (.copy (.n (val% «verify_tables» "block_eq_hi[55]")) (.n (val% «verify_tables» "block_eq_hi[1]"))) (by decide +kernel)
-  have a8 := h.atomAt 1214 (.copy (.n (val% «verify_tables» "block_eq_hi[56]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
-  have a9 := h.atomAt 1338 (.copy (.n (val% «verify_tables» "public_eqs[1]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
-  have a10 := h.atomAt 1206 (.copy (.n (val% «verify_tables» "coord_vals[303]")) (.n (val% «verify_tables» "x@3"))) (by decide +kernel)
-  have a11 := h.atomAt 1208 (.copy (.n (val% «verify_tables» "coord_vals[304]")) (.n (val% «verify_tables» "coord_val@3"))) (by decide +kernel)
-  have a12 := h.atomAt 1210 (.copy (.n (val% «verify_tables» "coord_vals[305]")) (.n (val% «verify_tables» "coord_val@4"))) (by decide +kernel)
-  have a13 := h.atomAt 1221 (.copy (.n (val% «verify_tables» "coord_vals[308]")) (.n (val% «verify_tables» "x@4"))) (by decide +kernel)
-  simp only [Atom.Holds] at a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13
-  exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13⟩
-
-/-- `beta + 1` (the soundness's `vt_beta1`, on `VtP`). -/
-theorem vtP_beta1 {rd : Reader} {σ : Val} (h : VtP rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
-  have a1 := h.atomAt 1716 (.const (.n (val% «verify_tables» "beta_1~0")) (word 1 0)) (by decide +kernel)
-  have a2 := h.atomAt 1717 (.add (.n (val% «verify_tables» "beta_1")) (.n (val% «verify_tables» "beta")) (.n (val% «verify_tables» "beta_1~0"))) (by decide +kernel)
-  simp only [Atom.Holds] at a1 a2
-  rw [a2, a1, word_one]
-
 section
 variable {rd : Reader} {wo : ℕ → E} {args : List E}
 
@@ -413,7 +385,7 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (vt_readAt hl 2284 (d := .n (val% «verify_tables» "s53.u2.s5#0")) (by decide +kernel) (by decide +kernel)
       (hleavesσ 2 (by norm_num))).1
   obtain ⟨d810, d815, d819, d838, d1293, d1294, d1299, d1313, d1436, d1305, d1307, d1309,
-    d1319⟩ := vtP_fw_copies hP
+    d1319⟩ := vt_fw_copies hP
   have hpw' : ∀ t < 6, paddingWeight (D.point.take (vtHt D.rows t)) (vtRw D.rows t) =
       σv (.n (vtPadV t)) := fun t ht ↦ (hpw t ht).symm
   have e0 := vt_total0 hbc D.weights (σv (.n (val% «verify_tables» "beta"))) D.point [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))]
@@ -427,8 +399,8 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@3"))) (σv (.n (val% «verify_tables» "x@4"))) (σv (.n (val% «verify_tables» "x@5")))
     (σv (.n (val% «verify_tables» "s53.u0.s5#0"))) (σv (.n (val% «verify_tables» "s53.u1.s5#0"))) (σv (.n (val% «verify_tables» "s53.u2.s5#0"))) (fun c ↦ σv (.n c)) (fun t ↦ σv (.n (vtPadV t))) W
     (fun i hi ↦ hSC i hi) hpw' hr
-  have hpad := vtP_push_pad hP hw
-  rw [vtP_beta1 hP] at hpad
+  have hpad := vt_push_pad hP hw
+  rw [vt_beta1 hP] at hpad
   have hfp : ∀ (L : Layout), L.logMemory = D.lm → L.logBytecode = 19 →
       vtFpPush L D.weights D.point [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@5"))) =
         [W 0 + W 1 + W 2, W 0 * gen + W 1 * σv (.n (val% «verify_tables» "coord_val@1")) + W 2 + W 3 * σv (.n (val% «verify_tables» "x@1")) +
@@ -448,21 +420,21 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (vt_layout_logBytecode D.bc D.lm D.rows hbc)
   have T0 : σv (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf D.bc D.lm D.rows) D.weights (σv (.n (val% «verify_tables» "beta"))) D.point
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@5"))) (σv (.n (val% «verify_tables» "s53.u0.s5#0")))).2 := by
-    rw [e0, fP, vtP_push_total hP, vtP_push_fw hP hw, hpad, vtP_push_sel hP, hsum, d810, d815,
+    rw [e0, fP, vt_push_total hP, vt_push_fw hP hw, hpad, vt_push_sel hP, hsum, d810, d815,
       d819, d838, d1293, d1843, c0, c1, c2]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     ring
   have T1 : σv (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf D.bc D.lm D.rows) D.weights (σv (.n (val% «verify_tables» "beta"))) D.point
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@3"))) (σv (.n (val% «verify_tables» "x@4"))) (σv (.n (val% «verify_tables» "x@5")))
       (σv (.n (val% «verify_tables» "s53.u0.s5#0"))) (σv (.n (val% «verify_tables» "s53.u1.s5#0")))).2 := by
-    rw [e1, fQ, vtP_pull_total hP, vtP_pull_fw hP hw, hpad, vtP_pull_sel hP, d1294, d1299, d1313,
+    rw [e1, fQ, vt_pull_total hP, vt_pull_fw hP hw, hpad, vt_pull_sel hP, d1294, d1299, d1313,
       d1436, d1305, d1307, d1309, d1319, i1', i2', m0, m1, d1843, c0, c1, c2]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     ring
   have T2 : σv (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf D.bc D.lm D.rows) D.weights (σv (.n (val% «verify_tables» "beta"))) D.point
       [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2"))] (σv (.n (val% «verify_tables» "x@3"))) (σv (.n (val% «verify_tables» "x@4"))) (σv (.n (val% «verify_tables» "x@5")))
       (σv (.n (val% «verify_tables» "s53.u0.s5#0"))) (σv (.n (val% «verify_tables» "s53.u1.s5#0"))) (σv (.n (val% «verify_tables» "s53.u2.s5#0")))).2 := by
-    rw [e2, vtP_count_total hP, vtP_count_pad hP W, vtP_count_sel hP, hsumC]
+    rw [e2, vt_count_total hP, vt_count_pad hP W, vt_count_sel hP, hsumC]
     ring
   simp only [x0, x1, x2, x3, e1840, t0, t1, t2, p 14 (by norm_num)] at T0 T1 T2
   have h1897 : σv (.n (val% «verify_tables» "cursor@4")) = σv (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 := by rw [e1897, p 5 (by norm_num)]

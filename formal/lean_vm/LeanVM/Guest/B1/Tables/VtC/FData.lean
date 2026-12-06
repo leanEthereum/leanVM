@@ -3,17 +3,62 @@
 
   The statements of the window `x@9 ..< air_acc@6+1` that evaluation alone does not settle, by kind:
   each evaluation's read and limb check, the permutations, and each table's weight division and
-  two weight reads; the kernel checks that they and the reads of `fp_w` cover the window.
-  The data `vtAirD` and `vtFTags` are `VtC/FDataD.lean`'s (`scripts/b1c-vt/genfdata.py`).
+  two weight reads; the kernel checks that they and the reads of `fp_w` cover the window, so the
+  honest valuation satisfies the window `VtF` (`vtF_of_vsh`). The data `vtAirD` and `vtFTags` are `VtC/FDataD.lean`'s (`scripts/b1c-vt/genfdata.py`).
 -/
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FBase
 public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 public import LeanVM.Guest.B1.Tables.VtC.FDataD
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+public import LeanVM.Guest.CoreData
+
+/-!
+# The window `x@9 ..< air_acc@6+1`
+
+`VtF rd σ` (`Vt/Base.lean`): every block of statements read inside the window holds. The forms,
+the evaluations and the air terms are stated of it, so they hold of the honest valuation, which
+satisfies it (`vtF_of_vsh`).
+-/
+
+namespace LeanVM.Guest.B1.Tables
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+
+@[expose] public section
+
+section
+variable {rd : Reader} {σ : Val}
+
+theorem mem_take_drop_mono {α : Type} {l : List α} {a b n m : ℕ} (h1 : a ≤ n)
+    (h2 : n + m ≤ a + b) {x : α} (hx : x ∈ (l.drop n).take m) : x ∈ (l.drop a).take b := by
+  have e : l.drop n = (l.drop a).drop (n - a) := by rw [List.drop_drop]; congr 1; omega
+  have e2 : ((l.drop a).drop (n - a)).take m = ((l.drop a).take (n - a + m)).drop (n - a) := by
+    rw [List.drop_take]; congr 1; omega
+  rw [e, e2] at hx
+  exact List.take_subset_take_left _ (by omega) (List.mem_of_mem_drop hx)
+
+/-- **The honest window**: statements `x@9 ..< air_acc@6+1` each holding make `VtF`. -/
+theorem vtF_of_vsh
+    (hA : ∀ s ∈ (vtPre.drop vtFLo).take (vtFHi - vtFLo), VSH (coreProgram.Rel rd) rd σ s) :
+    VtF rd σ := by
+  intro n blk heq h1 h2
+  have e := stmtsEqb_sound heq
+  have hm : ∀ s ∈ blk, s ∈ (vtPre.drop vtFLo).take (vtFHi - vtFLo) := fun s hs ↦
+    mem_take_drop_mono h1 (by omega) (e ▸ hs)
+  have hok : blk.all iteOk = true := by
+    rw [List.all_eq_true]
+    intro s hs
+    exact List.all_eq_true.mp vt_iteOk s (vt_mem_slice heq hs)
+  exact ⟨fun _ ↦ True, holdsList_of_vsh blk hok (fun s hs ↦ hA s (hm s hs)) trivial⟩
+
+end
+
+end
+end LeanVM.Guest.B1.Tables
 
 /-!
 # The window's statements, by kind

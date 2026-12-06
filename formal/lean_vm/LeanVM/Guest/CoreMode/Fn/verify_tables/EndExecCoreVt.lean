@@ -10,15 +10,27 @@ module
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtG
 public import LeanVM.Guest.B1.Tables.Vt.ZcCert
 public import LeanVM.Guest.B1.Tables.Vt.SelsAll
-public import LeanVM.Guest.CoreMode.CoreRes
 public import LeanVM.Guest.CoreMode.Fn.verify_tables.Fam
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.HeapCSound
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.B1.Common.Basic
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-public import LeanVM.Guest.B1.Lmax
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.CoreGhost
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Tables.Vt.SortT
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Sig.Decide
+import Clean.Circuit.Explicit
+import Mathlib.RingTheory.SimpleRing.Principal
+public import LeanVM.Guest.EndExecCoreFn
+public import LeanVM.Guest.CoreMode.HeapCSound
+public import LeanVM.Guest.B1.Lmax
 
 /-!
 # `verify_tables`' exponents

@@ -1,10 +1,12 @@
 module
 
-public import LeanVM.Ram.Price.Decoder.LinkKit
-public import LeanVM.Ram.Price.Decoder.LinkBytes
+import LeanVM.Ram.Price.Decoder.LinkKit
 public import LeanVM.Ram.Price.Decoder.LinkLanes
 public import LeanVM.Ram.Price.Decoder.Key
-public import LeanVM.Ram.Price.Extractor.LinkTransforms
+import LeanVM.Ram.Price.Extractor.LinkTransforms
+public import LeanVM.Ram.Price.Decoder.CellTabs
+public import LeanVM.Ram.Decoder.CompiledEntry
+import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The decoder compiled: the readers' reads

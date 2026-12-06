@@ -9,12 +9,14 @@
 module
 
 public import LeanVM.Guest.Lift.SpWotsLeaf
-public import LeanVM.Guest.B1.Sig.Interface
-public import LeanVM.Guest.B1.Sig.XmssSegData
+import LeanVM.Guest.B1.Sig.Interface
+import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Lift.XmssLeaf
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+import LeanVM.Guest.Memory.GuestWf
 
 /-!
 # The signature verifiers, placed

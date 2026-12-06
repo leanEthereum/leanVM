@@ -7,17 +7,21 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.SemMain
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.SemL0
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.Sub
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemMain
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Sub
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqMDefs
 public import LeanVM.Guest.CoreMode.CoreRes
-public import LeanVM.Guest.EndExecDefs
-public import LeanVM.Guest.EndExecW
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.B1.Whir.LqMarks
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.B1.Whir.LqMarks
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemLoop
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.B1.Opening.QueriesFns
+import Clean.Circuit.Explicit
 
 /-!
 # The opening functions at their honest instances

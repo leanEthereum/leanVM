@@ -470,15 +470,12 @@ theorem membership_rest_le (Q K : ℕ) (hK : K ≤ Q + 2 ^ 65) :
   have hA0 : 0 < A := lt_of_lt_of_le (by positivity) hA
   have hB0 : 0 < B := lt_of_lt_of_le (by positivity) hB
   set y : ℝ := (Q : ℝ) + 2 ^ 19 with hy
-  have hQ0 : (0 : ℝ) ≤ Q := Nat.cast_nonneg Q
   have hK0 : (0 : ℝ) ≤ K := Nat.cast_nonneg K
-  have hy0 : (0 : ℝ) ≤ y := by positivity
   have hy2 : (0 : ℝ) ≤ y ^ 2 := sq_nonneg y
   have hK' : (K : ℝ) ≤ 2 ^ 46 * y := by
     have : (K : ℝ) ≤ Q + 2 ^ 65 := by exact_mod_cast hK
     rw [hy]; nlinarith
   have hD : (Q : ℝ) + 2 ^ 64 + 1 + 1 ≤ 2 ^ 46 * y := by rw [hy]; nlinarith
-  have hD0 : (0 : ℝ) ≤ (Q : ℝ) + 2 ^ 64 + 1 + 1 := by positivity
   have hAC : (2 : ℝ) ^ 92 / A ≤ 1 / C := by rw [div_le_div_iff₀ hA0 hC0]; linarith
   have hBC : (2 : ℝ) ^ 93 / B ≤ 1 / (2 * C) := by
     rw [div_le_div_iff₀ hB0 (by positivity)]; linarith

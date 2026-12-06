@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.Memory.GuestMem
+import LeanVM.Guest.Memory.GuestMem
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.Memory.Fresh
 
 namespace LeanVM.Guest
 

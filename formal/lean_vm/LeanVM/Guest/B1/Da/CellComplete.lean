@@ -7,10 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.B1.Da.CellLink
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_verify_cell»
+import LeanVM.Guest.Data.ValNames.da_verify_cell
+public import LeanVM.Guest.B1.Common.Basic
+public import LeanVM.Guest.Pack.P7.Core
+public import Statement.LeanDa
+import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.B1.Da.Interface
 
 /-!
 # `da_verify_cell`, completely
@@ -23,7 +27,7 @@ the symbols (`da_verify_cell_complete_vals`).
 namespace LeanVM.Guest.B1.Da
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.B1.Digest
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 

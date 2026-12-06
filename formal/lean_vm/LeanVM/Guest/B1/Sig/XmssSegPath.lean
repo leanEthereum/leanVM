@@ -12,7 +12,9 @@ module
 public import LeanVM.Guest.B1.Sig.XmssSegT
 public import LeanVM.Guest.B1.Sig.Merkle
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.Codeword
+import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # A window of the path, sound

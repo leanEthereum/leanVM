@@ -7,8 +7,7 @@
 
 module
 
-public import Statement.Verifier.Lib
-public import LeanVM.Guest.Value.Tower
+public import Statement.Verifier.Whir
 
 /-!
 # A query's fold, algebraically

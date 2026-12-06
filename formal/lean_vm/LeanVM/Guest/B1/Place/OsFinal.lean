@@ -7,14 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmFinal
-public import LeanVM.Guest.B1.Place.LqProofP
-public import LeanVM.Guest.B1.Whir.CHonest
 public import LeanVM.Guest.B1.Place.LsKey
 public import LeanVM.Guest.B1.Place.ArmKids
 public import LeanVM.Guest.B1.Place.LrProof
-public import LeanVM.Guest.B1.Place.LpBound
+import LeanVM.Guest.B1.Place.LpBound
 public import LeanVM.Guest.B1.Whir.DataSpec
-public import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.B1.Whir.HelperAll
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `level_residual` within a words bound

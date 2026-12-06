@@ -311,7 +311,7 @@ noncomputable def commitP {Post : Unit → List Ev → Prop} (ht w r : ℕ)
     intro h₀ l q hl ha hm hD
     rcases reach_commitP hl with rfl | ⟨y, -, rfl⟩
     · simp [hD]
-    · simp [VerifierProgram.readCommitment, after] at ha; subst ha
+    · simp only [readCommitment, after, and_self, ↓reduceIte, Option.some.injEq] at ha; subst ha
       simp [IsMove] at hm
   retEnd := by
     intro h₀ l a hl ha hD
@@ -393,7 +393,7 @@ noncomputable def grindNode {Post : Unit → List Ev → Prop} (b : ℕ)
     intro h₀ l q hl ha hm hD
     rcases reach_grindNode hl with rfl | rfl
     · simp [hD]
-    · simp [after] at ha; subst ha; simp [IsMove] at hm
+    · simp only [after, ↓reduceIte, Option.some.injEq] at ha; subst ha; simp [IsMove] at hm
   retEnd := by
     intro h₀ l a hl ha hD
     rcases reach_grindNode hl with rfl | rfl

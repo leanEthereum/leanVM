@@ -9,11 +9,11 @@ module
 public import LeanVM.Guest.B1.Place.ArmCalls
 public import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.HelperT
-public import LeanVM.Guest.B1.Whir.RateCfg
 public import LeanVM.Guest.B1.Whir.OqKey
-public import LeanVM.Guest.B1.Whir.TableKeys
+import LeanVM.Guest.B1.Whir.TableKeys
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.RateFree
+import VCVio.EvalDist.ProbabilityNotation
 
 /-!
 # The arms' decided facts
@@ -23,7 +23,7 @@ the rate's selector over four names, and the body takes no frame address. `LvFac
 `l`'s helpers are entries of their tables (`level_positions` with its loop `lpLoopA c l`), its
 queries' cells sit at its offset (`posOff`) and hold its queries, its `opening_queries` shape matches its row, and its words fit
 their buffers. `armBody_ok`, `armLv_ok`: both at every arm `m < 11` and rate `ri < 4`, by the
-kernel, the body once per arm (`bodyOk_rate`: it is the same at every rate), in modules of their
+kernel, the body once per arm (`bodyOkB` on the function's body; `bodyOk_rate`: it is the same at every rate), in modules of their
 own (`ArmDataBody{k}`, `ArmDataLv{k}`, joined in `ArmKids`).
 -/
 
@@ -84,6 +84,56 @@ def BodyOk (c : OsCfg) : Prop :=
     (osBodyA c).filterMap Main.Stmt.addrS = [] ∧ c.yrLevel < c.levels.length
 
 instance (c : OsCfg) : Decidable (BodyOk c) := by unfold BodyOk; infer_instance
+
+/-- `s` calls `fold_final_msg` at `L`: the finish's first statement. -/
+def isFfm (L : ℕ) : Stmt → Bool
+  | .call f _ _ => f == foldFinalMsgName L
+  | _ => false
+
+/-- **`BodyOk c` read off a body `b`**: each statement but the return placed (or a `level_residual` call) and
+without a frame address; past the head, `fold_final_msg` called once, and the statements before that call (the
+levels and the closing rounds, `osBodyPre`) placed; that callee named; the final level a level. One walk of `b` for
+the first, one for the rest: with `b` the function's body (`bodyOk_of`), the kernel reads it as data and never
+evaluates the template. -/
+def bodyOkB (c : OsCfg) (b : List Stmt) : Bool :=
+  let r := b.drop (osHead c).1.length
+  b.dropLast.all (fun s ↦ (bodyOkS s || isLrCall s) && (Main.Stmt.addrS s).isNone) &&
+    Nat.beq (r.countP (isFfm c.yrLog)) 1 && (r.takeWhile fun s ↦ !isFfm c.yrLog s).all bodyOkS &&
+    (osKindOf (foldFinalMsgName c.yrLog)).isSome && decide (c.yrLevel < c.levels.length)
+
+/-- Before the only statement passing `p`, the statements failing it. -/
+theorem takeWhile_of_countP {p : Stmt → Bool} {x : Stmt} (hx : p x = true) :
+    ∀ (X Y : List Stmt), (X ++ x :: Y).countP p = 1 → (X ++ x :: Y).takeWhile (fun s ↦ !p s) = X
+  | [], Y, _ => by simp [hx]
+  | y :: X, Y, h => by
+    have hpos : 0 < (X ++ x :: Y).countP p := List.countP_pos_iff.mpr ⟨x, by simp, hx⟩
+    have hy : p y = false := by
+      cases hy : p y
+      · rfl
+      · rw [List.cons_append, List.countP_cons_of_pos hy] at h
+        omega
+    have h' : (X ++ x :: Y).countP p = 1 := by
+      rwa [List.cons_append, List.countP_cons_of_neg (by simp [hy])] at h
+    simp [hy, takeWhile_of_countP hx X Y h']
+
+/-- **`BodyOk` from `bodyOkB`** at a body that is the template. -/
+theorem bodyOk_of {c : OsCfg} {b : List Stmt} (hb : b = osBody c) (h : bodyOkB c b = true) : BodyOk c := by
+  have hA : b.dropLast = osBodyA c := by rw [hb, osBody_eq, List.dropLast_concat]
+  obtain ⟨x, st, hf, hx⟩ : ∃ x st, osBody c = (osHead c).1 ++ (osBodyPre c ++ x :: st) ∧ isFfm c.yrLog x = true :=
+    ⟨_, _, by simp only [osBody, osBodyPre, osTlA, osFinish, List.append_assoc, List.cons_append, List.nil_append]; rfl,
+      by simp [isFfm]⟩
+  simp only [bodyOkB, Bool.and_eq_true, hA] at h
+  obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h6⟩ := h
+  rw [hb, hf, List.drop_left] at h2 h3
+  rw [takeWhile_of_countP hx _ _ (Nat.eq_of_beq_eq_true h2)] at h3
+  refine ⟨List.all_eq_true.mpr fun s hs ↦ ?_, h3, h4, List.filterMap_eq_nil_iff.mpr fun s hs ↦ ?_,
+    of_decide_eq_true h6⟩
+  · have := List.all_eq_true.mp h1 s hs
+    simp only [Bool.and_eq_true] at this
+    exact this.1
+  · have := List.all_eq_true.mp h1 s hs
+    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at this
+    exact this.2
 
 /-- Level `l`'s `level_positions` loop, from `lpTable`'s entry of its depths (`LvFacts` checks the
 entry's name). -/

@@ -8,12 +8,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggComplete
-public import LeanVM.Guest.B1.Da.AtBase
-public import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims»
+import LeanVM.Guest.Data.ValNames.aggregate_claims
+public import LeanVM.Guest.B1.Main.AggCLib
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.B1.Main.AggBody
+public import LeanVM.Guest.B1.Bits.GrindFwd
+import LeanVM.Guest.B1.Main.Interface
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `aggregate_claims`, placed

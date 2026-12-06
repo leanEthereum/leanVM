@@ -20,7 +20,6 @@ public import LeanVM.Protocol.Whir.Sound.Sumcheck
 public import LeanVM.Protocol.Whir.Sound.Spec
 public import LeanVM.Protocol.Compile.SpecRules.Cert
 public import LeanVM.Protocol.Compile.SpecRules.NeverRet
-import LeanVM.Protocol.Extraction.Extractor
 
 /-!
 # The specification of the leanVM verifier

@@ -1,9 +1,10 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKeys
+import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmSponge
-public import LeanVM.Ram.Price.Extractor.LinkAsmBytes
+import LeanVM.Ram.Price.Extractor.LinkAsmBytes
+public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # Compiled prices within the models: the sponge, the bytecode's words, Keccak-256's parts

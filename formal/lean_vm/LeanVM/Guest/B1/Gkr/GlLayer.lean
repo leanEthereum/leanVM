@@ -7,13 +7,20 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.GlTail
-public import LeanVM.Guest.B1.Gkr.GlHead
+import LeanVM.Guest.B1.Gkr.GlTail
+import LeanVM.Guest.B1.Gkr.GlHead
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 import LeanVM.Guest.B1.Tables.Basic
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L_loop0»
+import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
+public import LeanVM.Guest.B1.Gkr.GlT
+public import LeanVM.Guest.B1.Gkr.Rounds
+import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # The layer's loop, soundly
@@ -46,7 +53,7 @@ theorem gl_loop_step {p o : ℕ} (hp : p < 4) (ho : o < 2) {N head qrow nqrow ta
       (x * gen + N ≠ 0 → coreProgram.relN rd d (glLoopName p o)
         (x * gen :: [N, head, qrow, nqrow, tabs]) []) := by
   obtain ⟨fn, hf, σ, hpar, hbody⟩ := h
-  obtain ⟨fn', hf', hps, hb⟩ := glIs_sound (glIs_loops p hp o ho)
+  obtain ⟨fn', hf', hps, hb⟩ := fnIs_sound (gl_fnIs_loops p hp o ho)
   rw [hf] at hf'
   obtain rfl := Option.some.inj hf'
   rw [hps] at hpar
@@ -208,7 +215,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2)
   | zero => exact hn.elim
   | succ n =>
   obtain ⟨fn, hf, σ, hpar, hbody⟩ := hn
-  obtain ⟨fn', hf', hps, hb⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn', hf', hps, hb⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   rw [hf] at hf'
   obtain rfl := Option.some.inj hf'
   rw [hps] at hpar

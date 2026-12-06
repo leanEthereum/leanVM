@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Gkr.VbgAt
 public import LeanVM.Guest.B1.KeccakGkr.LayerCLift
 public import LeanVM.Guest.B1.Fs.Message
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Bits.Log2Placed
+public import LeanVM.Guest.B1.VerifySub.Sizes
 
 /-!
 # The callees

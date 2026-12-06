@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Common.Spec
-public import LeanVM.Guest.B1.Whir.Witness
+public import LeanVM.Guest.B1.Whir.Calls
 
 /-!
 # `opening_queries`' entries by numbers

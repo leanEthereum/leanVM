@@ -3,6 +3,7 @@ module
 public import LeanVM.Ram.Runs
 import LeanVM.Ram.Bridge
 import LeanVM.Ram.Rules.Kit
+public import LeanVM.Ram.Lang.Encoding
 
 /-!
 # The compiled program's output

@@ -7,15 +7,22 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListComplete
-public import LeanVM.Guest.B1.Digest.ChildListCore
-public import LeanVM.Guest.B1.Digest.ClaimListAt
-public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«child_claim_list_any»
+import LeanVM.Guest.Data.ValNames.child_claim_list_any
 meta import LeanVM.KernelRfl
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Digest.ChildListCRec
+public import LeanVM.Guest.B1.Digest.ClaimListComplete
+public import LeanVM.Guest.Memory.Uniform
+public import LeanVM.Guest.B1.Digest.ChildList
+public import LeanVM.Guest.B1.Sig.Decide
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Sig.CwComplete
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # The walk by hinted indices, the parts

@@ -7,22 +7,21 @@
 
 module
 
-public import LeanVM.Guest.B1.Da.LevelsComplete
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Fwd.Eval
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Digest.ClaimListCLast
-public import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Digest.ClaimListCLast
+import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Fwd.Canon
-public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.KernelLit
+public import LeanVM.Guest.Memory.LowDef
+public import LeanVM.Guest.B1.Digest.Steps
+public import LeanVM.Guest.B1.Sig.Decide
+import LeanVM.Guest.Value.Bits
 
 /-!
 # A child's block, completely

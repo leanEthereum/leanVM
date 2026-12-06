@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.AggCLib
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«aggregate_claims_loop0»
+import LeanVM.Guest.Data.ValNames.aggregate_claims_loop0
+public import LeanVM.Guest.B1.Fwd.Canon
+public import LeanVM.Guest.B1.Main.AggAbsorb
 
 namespace LeanVM.Guest.B1.Main
 

@@ -10,11 +10,14 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssSegArms
 public import LeanVM.Guest.B1.Sig.XmssSegPath
-public import LeanVM.Guest.B1.Sig.XmssAddr
+import LeanVM.Guest.B1.Sig.XmssAddr
 public import LeanVM.Guest.B1.Sig.InterfaceP
 import Common.Codec
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.B1.Sig.Digest80
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The leanXMSS check of `main_loop2`, sound

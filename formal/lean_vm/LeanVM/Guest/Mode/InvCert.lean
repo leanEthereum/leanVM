@@ -1,10 +1,12 @@
 module
 
-public import LeanVM.Guest.Mode.InvRule
-public import LeanVM.Guest.Mode.HintsCtx
-public import LeanVM.Guest.Bytecode
-public import LeanVM.Guest.CoreMode.CoreSound
+import LeanVM.Guest.Bytecode
+import LeanVM.Guest.CoreMode.CoreSound
 public import LeanVM.Guest.CoreMode.Contracts
+public import LeanVM.Guest.CoreMode.Spec
+import LeanVM.Guest.Mode.HintsData
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Semantics.Lemmas
 
 /-!
 # A guest function's certificate, tied to the executor

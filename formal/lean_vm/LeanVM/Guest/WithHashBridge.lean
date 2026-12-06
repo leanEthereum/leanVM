@@ -13,7 +13,6 @@ import LeanDa.WithHashBridge
 import LeanDa.Commitment
 import LeanXmss.Codec
 public import Common.WithHash
-public import LeanVM.Guest.AcceptableChild
 public import LeanDa.WithHash
 public import LeanVM.Facts.MerkleLeaf
 

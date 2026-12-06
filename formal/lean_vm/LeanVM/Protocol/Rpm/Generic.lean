@@ -12,6 +12,7 @@ public import LeanVM.Protocol.LeanVMRpm
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.RomRelabel
 import LeanVM.Protocol.Rpm.RpmRelabel
+import VCVio.EvalDist.Monad.Basic
 
 @[expose] public section
 

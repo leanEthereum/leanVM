@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapC
 public import LeanVM.Guest.CoreMode.HeapCSpec
-public import LeanVM.Guest.CoreMode.WalkS
+import LeanVM.Guest.CoreMode.WalkS
 
 /-!
 # A certificate split at a selector

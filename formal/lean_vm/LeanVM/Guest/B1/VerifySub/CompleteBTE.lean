@@ -8,14 +8,25 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.CompleteBT
-public import LeanVM.Guest.B1.Exact.GPower
-public import LeanVM.Guest.B1.Bits.BusGrindPlacedE
-public import LeanVM.Guest.B1.Bits.Log2PlacedAll
-public import LeanVM.Guest.Budget.BoundedE
-public import LeanVM.Guest.Exact.Kids
-public import LeanVM.Guest.B1.VerifySub.CompleteB
-public import LeanVM.Guest.B1.VerifySub.CMatch
+import LeanVM.Guest.B1.Exact.GPower
+import LeanVM.Guest.B1.Bits.BusGrindPlacedE
+import LeanVM.Guest.B1.Bits.Log2PlacedAll
+import LeanVM.Guest.Budget.BoundedE
+import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.B1.VerifySub.CompleteB
+import LeanVM.Guest.B1.VerifySub.CMatch
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Main.CompleteE
+public import LeanVM.Guest.Exact.Ok
+import LeanVM.Guest.B1.VerifySub.H.KidsB
+import LeanVM.Guest.B1.VerifySub.H.Keccak
+import LeanVM.Guest.B1.VerifySub.H.Vt
+import LeanVM.Guest.B1.VerifySub.H.Runs
+import LeanVM.Guest.B1.Bits.GrindPlaced
+import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Ring.CompleteB
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.Bits.GrindData
 
 /-!
 # `verify_sub`, every node exact

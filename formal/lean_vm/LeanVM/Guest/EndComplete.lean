@@ -10,8 +10,9 @@ module
 
 public import LeanVM.Guest.Complete
 public import LeanVM.Guest.Memory.HonestMain
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Semantics.Lemmas
 
 /-!
 # Completeness, the `honest` piece

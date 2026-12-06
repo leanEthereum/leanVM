@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.CoreMode.CorePtr
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Parameters.Field
 
 /-!
 # A loop helper's signature, translated

@@ -8,14 +8,18 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.check_opening_terminal.ResE
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.B1.VerifySub.SoundOf
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Gen.TermCallers
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.B1.Terminal.TermFacts
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.VerifySub.SoundFront
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.B1.VerifySub.TermGlue
+import LeanVM.Guest.B1.VerifySub.Body
+import Clean.Circuit.Basic
 
 /-!
 # `TermFront` at the terminal's instances

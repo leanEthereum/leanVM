@@ -6,9 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Squeezes
-public import LeanVM.Guest.B1.Whir.SlowSpec
+import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.IsZeroDef
+public import LeanVM.Guest.B1.Whir.Commit
+import LeanVM.Guest.B1.Fs.Templates
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The batching challenge

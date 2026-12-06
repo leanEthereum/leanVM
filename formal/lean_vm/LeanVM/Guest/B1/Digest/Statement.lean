@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Digest.Interface
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Digest.StatementRef
 -- Read by the check; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
-public import LeanVM.Guest.Pack.P27.Core
+public import LeanVM.Guest.Pack.P11.Core
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.StatementRef
 

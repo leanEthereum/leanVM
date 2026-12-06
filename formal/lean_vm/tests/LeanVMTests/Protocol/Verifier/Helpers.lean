@@ -5,11 +5,19 @@ import LeanVM.Protocol.Verifier.DeferredShape
 import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.WithHashBridge
 
--- tests/LeanVMTests/Protocol/Verifier/Cost.lean
-section
+/-!
+# Tests: the verifier's helpers
+
+The parts, in order:
+
+* The query cost of verifier programs
+* The deferring verifier, its claims true
+* Verifier helper tests: differential against the verifier at its pin
+* The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
+-/
 
 /-!
-# The query cost of verifier programs
+## The query cost of verifier programs
 
 Regression and negative tests for `LeanVM.Protocol.Compile.Cost` and
 `LeanVM.Protocol.Verifier.Cost`.
@@ -31,7 +39,7 @@ namespace LeanVMTests.Protocol.Verifier.Cost
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Semantics
 
-/-! ## The calculus -/
+/-! ### The calculus -/
 
 /-- A read, a commitment of height `3`, and an opening of two positions. -/
 def small : VerifierProgram Bool := do
@@ -68,7 +76,7 @@ example (n : ℕ) : ¬ (VerifierProgram.readCommitment 5 1 1).CostLE 4 n := fun 
 `8` queries, `32` quarters, not `31`. -/
 example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ absurd h.1 (by decide)
 
-/-! ## The leanVM constants -/
+/-! ### The leanVM constants -/
 
 example : leanVmQueryBound = 13708 := leanVmQueryBound_eq
 
@@ -88,7 +96,7 @@ example : gkrCost 36 0 = gkrBound := by decide
 example (bytecode : List K) (publicInput : Digest256) :
     (leanVmSeed bytecode publicInput).hs.length = 1 := rfl
 
-/-! ## An executed run -/
+/-! ### An executed run -/
 
 /-- The driver's 64-bit word generator. -/
 def fw (k lane : ℕ) : ℕ :=
@@ -133,13 +141,8 @@ def countedRun (n : ℕ) : Bool × ℕ :=
 
 end LeanVMTests.Protocol.Verifier.Cost
 
-end
-
--- tests/LeanVMTests/Protocol/Verifier/Deferred.lean
-section
-
 /-!
-# Tests: the deferring verifier, its claims true
+## The deferring verifier, its claims true
 
 * `verify_of_verifyDeferred` and `verifyDeferred_shaped` rest on Lean's three standard axioms.
 * **The condition doing the work.** A false claim on the bytecode does not refine the computed
@@ -183,13 +186,8 @@ example : multilinearEval ([1].map ofK) (claimAt 1).bytecodePoint = (claimAt 1).
 
 end LeanVMTests.Protocol.Verifier.Deferred
 
-end
-
--- tests/LeanVMTests/Protocol/Verifier/Helpers.lean
-section
-
 /-!
-# Verifier helper tests: differential against the verifier at its pin
+## Verifier helper tests: differential against the verifier at its pin
 
 Every expected value below is the Rust verifier's (`crates/verifier`), on inputs drawn from the word generator `fw`, which the driver mirrors exactly; the
 driver is the verifier crate's sources with their items made crate-visible and a module printing
@@ -225,7 +223,7 @@ namespace LeanVMTests.Protocol.Verifier.Helpers
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
-/-! ## Inputs, as the driver draws them -/
+/-! ### Inputs, as the driver draws them -/
 
 /-- The driver's 64-bit word generator. -/
 def fw (k lane : ℕ) : ℕ :=
@@ -329,7 +327,7 @@ def keccakConstants : List ℕ :=
     keccakLocalBits, keccakLaneBits, kBits, pack, embedBits, productBits, globalColumnCount,
     busBits, Whir.minLogStack, Whir.maxLogStack]
 
-/-! ## Constants and conventions -/
+/-! ### Constants and conventions -/
 
 /- `y`, the generator of `E` over `K`, is a root of its modulus `y^2 + x·y + 1`. -/
 #guard yE * yE = gen * yE + 1
@@ -343,7 +341,7 @@ name would be `columnIndexByName`'s out-of-range index, the table's width. -/
 #guard tables.all fun t ↦ (t.flushes.push ++ t.flushes.pull).all fun tuple ↦
   tuple.all fun f ↦ f.terms.all fun (m, _) ↦ m.all (· < t.width)
 
-/-! ## `build_layout` rejects what the verifier rejects
+/-! ### `build_layout` rejects what the verifier rejects
 
 On each input the driver ran `build_layout` and recorded whether it rejected. -/
 
@@ -370,12 +368,12 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard (buildLayout sampleBytecode 16 [3, 2, 2, 4, 3, 5, 0]).isNone
 #guard (buildLayout sampleBytecode 16 [3, 2, 2, 4, 3]).isNone
 
-/-! ## `derive_config` outside the window -/
+/-! ### `derive_config` outside the window -/
 
 #guard (Whir.ladder 15 1).isNone ∧ (Whir.ladder 33 1).isNone
 #guard (Whir.ladder 20 0).isNone ∧ (Whir.ladder 20 5).isNone
 
-/-! ## Field and multilinear arithmetic (`field.rs`, `multilinear.rs`, `layout.rs`;
+/-! ### Field and multilinear arithmetic (`field.rs`, `multilinear.rs`, `layout.rs`;
 `transcript.rs`) -/
 
 #guard (powers (fe 1) 6) =
@@ -430,7 +428,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard ([0, 1, 2, 8, 9, 31, 46, 64, 65, 2 ^ 20].map grindingBits) =
     [0, 0, 0, 0, 1, 2, 3, 3, 4, 17]
 
-/-! ## WHIR helpers (`whir.rs`) -/
+/-! ### WHIR helpers (`whir.rs`) -/
 
 #guard ((subspaceRoots 12).map kToNat) =
     [0x1, 0x6, 0x168, 0x1166880, 0x11616686880801b, 0x726b6e3c6e39234e, 0x796adf34d64462c2,
@@ -463,7 +461,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
     [(e 0xeba31c864270ea40 0x89da963fc1bb6655), (e 0x28120ff94105e26a 0xc64989b2c0505e7f),
      (e 0x6481036c3f9ada94 0x2b87d25bee556a9)]
 
-/-! ## Ring switching (`ring_switch.rs`) -/
+/-! ### Ring switching (`ring_switch.rs`) -/
 
 #guard (ringCoefficients (fes 80 8) (fes 88 8)) =
     [(e 0x50a3732d98b25847 0x485783167b605da4), (e 0x6abb07138c18f0f9 0xeac0f214fe325859),
@@ -515,7 +513,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard (frobenius8 (fe 87) 3) =
     (e 0x6d621675ade71890 0xc961818aa4701716)
 
-/-! ## Placements (`multilinear.rs`) -/
+/-! ### Placements (`multilinear.rs`) -/
 
 #guard (stackOffsets [3, 5, 5, 0, 2, 5, 1]) =
     ([96, 0, 32, 110, 104, 64, 108], 7)
@@ -528,7 +526,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard (samplePlacement.eqAbove (fes 93 9)) =
     (e 0x8e1ca664b6991f1a 0xcae2304f3a4d6e6e)
 
-/-! ## The tables (`layout.rs`) -/
+/-! ### The tables (`layout.rs`) -/
 
 #guard (tables.map Table.columns) =
     [["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b", "cnt_c",
@@ -625,7 +623,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
     [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124,
      125, 126, 127, 128, 129, 130]
 
-/-! ## `build_layout` on the sample (`bus.rs`, `layout.rs`) -/
+/-! ### `build_layout` on the sample (`bus.rs`, `layout.rs`) -/
 
 #guard (sampleLayout.tableLogHeights) =
     [2, 1, 1, 2, 2, 9]
@@ -851,7 +849,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
       (9, 6144), (9, 6656), (9, 7168), (9, 7680), (9, 8192), (9, 8704), (9, 9216), (9, 9728),
       (9, 10240), (9, 10752), (9, 11264), (9, 11776), (9, 12288), (9, 12800), (9, 13312)])
 
-/-! ## `derive_config` (`whir.rs`) -/
+/-! ### `derive_config` (`whir.rs`) -/
 
 /-- `derive_config(log_n, rate)` for every admissible pair: folds, rates, queries. -/
 def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
@@ -921,7 +919,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
   decide ((Whir.ladder n r).map (fun ls ↦
     (ls.map (·.fold), ls.map (·.logInvRate), ls.map (·.queries))) = some (folds, rates, queries))
 
-/-! ## Keccak GKR and the RMFE (`keccak.rs`) -/
+/-! ### Keccak GKR and the RMFE (`keccak.rs`) -/
 
 #guard (alongPairs.map fun (j, k) ↦ keccakAlong j k) =
     [64, 319, 192, 127, 1064, 1535, 1280]
@@ -962,7 +960,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
 
 #guard (ringMapWidth) = 8
 
-/-! ## Keccak-f, Keccak-256 and the sponge (`hash.rs`, `transcript.rs`) -/
+/-! ### Keccak-f, Keccak-256 and the sponge (`hash.rs`, `transcript.rs`) -/
 
 #guard (keccakRC) =
     [0x1, 0x8082, 0x800000000000808a, 0x8000000080008000, 0x808b, 0x80000001, 0x8000000080008081,
@@ -1062,7 +1060,7 @@ them first) -/
       0x3c6a117f5daa1975, 0x31c4a9d7468387bd, 0x1b1c4426ba8af87d, 0x2fbc9cb1d64538c,
       0xbfc7c9b13da31fc0], some (e 0x12c2014d119c4383 0xd30e6b61a8acbea6))
 
-/-! ## The tag, the IV and the seed (`layout.rs`, `bytecode.rs`, `transcript.rs`) -/
+/-! ### The tag, the IV and the seed (`layout.rs`, `bytecode.rs`, `transcript.rs`) -/
 
 #guard (versionTag) =
     [108, 101, 97, 110, 118, 109, 45, 118, 49]
@@ -1090,13 +1088,8 @@ them first) -/
 
 end LeanVMTests.Protocol.Verifier.Helpers
 
-end
-
--- tests/LeanVMTests/Protocol/Verifier/Compiled.lean
-section
-
 /-!
-# The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
+## The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
 
 `verify` is the compiled reading of `leanVmVerifierProgram` with Keccak-256 and Keccak-f[1600]. The
 honest proofs are the fixtures `tests/fixtures/verifier/*` (accepted by the compiled verifier
@@ -1159,7 +1152,7 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
   Id.run (Compile.run (m := Id) keccakF1600 prefixProgram
     ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s.flatMap E.toBytes, [], {}⟩)
 
-/-! ## The sponge agrees with the pinned verifier's -/
+/-! ### The sponge agrees with the pinned verifier's -/
 
 #guard ((prefixRun (stream 4 0)).map (·.1)) =
     some [(e 0x76cab5c46908a6e3 0x9f181ecbe76275b1), (e 0xf9194a2a1e2d0d6c 0x7bbc1deff5f4dc6d),
@@ -1181,7 +1174,7 @@ the `60` lanes of `2^12` words that hold the `243918` placed words
 #guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2.1, c.2.2.2)) =
     some [(16, 64, 60)]
 
-/-! ## Garbage is rejected -/
+/-! ### Garbage is rejected -/
 
 #guard verify sampleBytecode samplePublicInput [] = false
 #guard verify sampleBytecode samplePublicInput ((stream 4 0).flatMap E.toBytes) = false
@@ -1196,5 +1189,3 @@ example (π : Proof) :
   rfl
 
 end LeanVMTests.Protocol.Verifier.Compiled
-
-end

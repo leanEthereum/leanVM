@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Emit.Cpl.Seg
+import LeanVM.Guest.CheckSound
+import LeanVM.Parameters.Field
 
 /-!
 # Atoms

@@ -1,9 +1,10 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Extractor.CompiledEntry
 public meta import Lean.Elab.Tactic
 import LeanVM.Facts.Encode
+public import LeanVM.Ram.Price.Extractor.AsmKit
 
 /-!
 # Compiled prices: the extractor's input read

@@ -10,8 +10,7 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-import LeanVM.Protocol.Verifier
-import LeanVM.Protocol.ToArkLib.Whir.Ood
+import Mathlib.Tactic.Bound
 
 /-!
 # Expectations over a group of challenges

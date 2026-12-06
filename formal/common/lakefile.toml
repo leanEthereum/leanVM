@@ -7,6 +7,12 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
 # The statement: definitions and end statements only (`Statement/`).
 [[require]]

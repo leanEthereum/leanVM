@@ -7,13 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainLocChk
-public import LeanVM.Guest.B1.Digest.ChainFilter
-public import LeanVM.Guest.B1.Digest.PairComplete
-public import LeanVM.Guest.B1.Digest.Range
-public import LeanVM.Guest.B1.Digest.CoverComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+public import LeanVM.Guest.B1.Main.MainCChk
+public import LeanVM.Guest.B1.Sig.InterfaceP
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s honest valuation
@@ -72,6 +70,13 @@ def MainIn.cnt (m : MainIn) : List ℕ := [m.nlx, m.nxd, m.nrx, m.nls, m.nsd, m.
 
 /-- The coverage table's slots. -/
 def MainIn.total (m : MainIn) : ℕ := m.nlx + m.nxd + (m.nls + m.nsd)
+
+/-- `main_loop4`'s arguments, its counter `x` first: the children's count, the claim lists'
+pointers and sizes, the DA claim, the statement digest's halves and the claim pools. -/
+def MainIn.l5Args (m : MainIn) (x : E) : List E :=
+  [x, gen ^ m.nc, m.a409, m.a77, m.a117, gen ^ (m.nlx + m.nxd), m.a80, m.a117 * gen ^ (m.nlx + m.nxd),
+    gen ^ (m.nls + m.nsd), m.a406, m.aDa, (digestHalves m.iv).1, (digestHalves m.iv).2, m.a394, m.et,
+    m.a400]
 
 /-- The own DA digest's cells: the checked claim's digest, or zeros. -/
 noncomputable def MainIn.ownDa (m : MainIn) : List E :=

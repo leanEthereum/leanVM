@@ -6,12 +6,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.Shifts
-public import LeanVM.Guest.B1.Sig.Digest80
 public import LeanVM.Guest.B1.Sig.XmssT
-public import Common.WithHash
-public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.B1.Sig.XmssScheme
+public import LeanVM.Guest.B1.Sig.WotsSound
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # The addresses of `verify_lean_xmss`

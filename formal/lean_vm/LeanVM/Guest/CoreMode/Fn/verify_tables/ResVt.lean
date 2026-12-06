@@ -8,19 +8,24 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
-public import LeanVM.Guest.CoreMode.Gen.TermCallers
-public import LeanVM.Guest.CoreMode.Fam.MonoChain
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.CoreMode.Fam.TermDefs
-public import LeanVM.Guest.B1.Tables.Vt.Pi
-public import LeanVM.Guest.B1.Tables.Vt.BcShare
-public import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.TermDefs
+import LeanVM.Guest.B1.Tables.Vt.Pi
+import LeanVM.Guest.B1.Tables.Vt.BcShare
+import LeanVM.Guest.B1.VerifySub.NodePops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Tables.Vt.Base
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.EndExecDefs
+import LeanVM.Guest.B1.VerifySub.Body
+import Clean.Circuit.Basic
 
 /-!
 # `verify_tables`' cursor

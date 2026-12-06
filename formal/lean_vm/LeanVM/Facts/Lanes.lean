@@ -7,7 +7,9 @@
 
 module
 
-public import Common.Lanes
+import Common.Lanes
+public import Statement.Keccak
+public import Mathlib.Tactic.ToAdditive
 
 /-!
 # A lane and its bytes

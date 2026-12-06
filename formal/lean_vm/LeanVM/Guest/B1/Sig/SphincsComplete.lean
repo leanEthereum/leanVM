@@ -9,11 +9,13 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SphincsTopComplete
-public import LeanVM.Guest.B1.Sig.SphincsData
+import LeanVM.Guest.B1.Sig.SphincsData
 public import LeanVM.Guest.B1.Sig.SphincsLoads
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.B1.Sig.SphincsGlue
+import LeanVM.Guest.B1.Sig.CompleteKit
 
 /-!
 # `verify_sig_lean_sphincs`, complete

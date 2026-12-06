@@ -9,8 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Terminal.InterfaceP
-public import LeanVM.Guest.B1.Bits.Tables
-public import LeanVM.Guest.B1.VerifySub.Sizes
+import LeanVM.Guest.B1.VerifySub.Sizes
 
 namespace LeanVM.Guest.B1.VerifySub
 

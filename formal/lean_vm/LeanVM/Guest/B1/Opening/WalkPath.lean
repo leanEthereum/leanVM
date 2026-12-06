@@ -8,9 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesPath
-public import LeanVM.Guest.B1.Opening.QueriesFlatC
-public import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-public import LeanVM.Guest.B1.Bits.SplitTie
+import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.Value.Bits
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # An opened position's walk (`walk_path`, `walk_link`)

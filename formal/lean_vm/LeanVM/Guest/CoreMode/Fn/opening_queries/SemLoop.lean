@@ -8,14 +8,16 @@
 module
 
 public import LeanVM.Guest.CoreMode.Core
-public import LeanVM.Guest.CoreMode.HeapCRun
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
-public import LeanVM.Guest.B1.Opening.QueriesSound
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
+import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
+import LeanVM.Guest.B1.Opening.QueriesSound
 public import LeanVM.Guest.B1.Opening.QueriesMain
 public import LeanVM.Guest.Memory.Straight
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
+public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `opening_queries`' loop: the folds it writes

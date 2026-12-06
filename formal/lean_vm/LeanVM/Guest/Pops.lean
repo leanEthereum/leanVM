@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Memory.Eval
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 /-!
 # The pops

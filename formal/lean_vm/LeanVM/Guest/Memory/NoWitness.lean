@@ -7,8 +7,9 @@
 module
 
 public import LeanVM.Guest.Memory.PopsNil
-public import LeanVM.Guest.Memory.CalleeIdx
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Memory.CalleeIdx
+import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.Memory.Family
 
 /-!
 # Functions without witness hints

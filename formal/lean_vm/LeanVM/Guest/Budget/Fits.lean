@@ -9,12 +9,12 @@ module
 
 public import LeanVM.Guest.Budget.ClosedN
 public import LeanVM.Guest.Count.Deployed
-public import Statement.Corollaries
-public import LeanVM.Guest.AcceptableChild
-public import LeanVM.Guest.B1.Main.Plan
+import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Basic
 
 /-!
 # The nodes within the deployed limits

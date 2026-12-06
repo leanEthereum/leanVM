@@ -8,7 +8,11 @@ module
 
 public import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
+import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
+import LeanVM.Guest.B1.Fs.Templates
+import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The squeeze loop's iteration, honestly

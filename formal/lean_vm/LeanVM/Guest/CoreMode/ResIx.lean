@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreResG
 public import LeanVM.Guest.CoreMode.AtomBkt
+public import LeanVM.Guest.CoreMode.CoreRes
 
 /-!
 # Residual families over indexed atoms

@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkParts
-public import LeanVM.Ram.Price.Extractor.LinkAsmWords
+import LeanVM.Ram.Price.Extractor.LinkAsmWords
+public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
 # The descent's shapes from the extractor's

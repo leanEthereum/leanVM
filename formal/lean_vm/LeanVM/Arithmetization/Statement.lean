@@ -19,6 +19,7 @@ public import LeanVM.Arithmetization.Tables.Deref
 public import LeanVM.Arithmetization.Tables.Jump
 public import LeanVM.Arithmetization.Tables.Keccak
 public import Clean.Air.FlatEnsemble
+public import LeanVM.Parameters.Isa
 
 @[expose] public section
 
@@ -98,13 +99,13 @@ protocol layer's, its padding rows being outside the bus; (7) the WHIR rate
 (`verifier/src/lib.rs`) and (8) the stacked size `mu ∈ [MIN_MU, MAX_MU]`
 (`verifier/src/lib.rs`) are parameters of the commitment, left to the protocol layer, which
 reads them off the same announcement. `Caps` transcribes (4), on the announced `κ`, and (5). That
-the prover data is well shaped (`WellShapedData`, so that `imageOf` drops no row) is no longer a
+the prover data is well shaped (`WellShapedData`, so that `imageOf` drops no row) is not a
 hypothesis: the data is the memory block's `2^κ` rows (`Caps.well_shaped`). These caps are what
 keeps the total read count below `2^64 - 1`, the bound the bus argument of `Soundness` needs
 (Lemma 6.3).
 
-**The fixed columns and the derived data** (Clean PR #446, which the statement anticipated; until
-it, three hypotheses of `SatisfiedBy`). The memory block's index column is fixed to `g^i`, so
+**The fixed columns and the derived data** (Clean's fixed columns and proof-derived prover
+data). The memory block's index column is fixed to `g^i`, so
 `IndexColumnsAreRowIndices w` is a theorem (§6.5, the index column the verifier computes;
 `layout.rs`, `Index`). The prover data is derived from the rows, and the memory
 block, named `"mem"`, holds the limbs in its first two cells, so the image the data names *is* the
@@ -331,9 +332,8 @@ structure Caps (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop where
 
 /-! ## What the fixed columns and the derived data give
 
-These three were hypotheses of the statement until Clean's fixed columns and proof-derived prover
-data (Clean PR #446); they are now theorems (`SatisfiedBy.index_columns`, `SatisfiedBy.seed_rows`,
-`SatisfiedBy.bytecode_rows`). -/
+Three facts about the witness that Clean's fixed columns and proof-derived prover data make
+theorems (`SatisfiedBy.index_columns`, `SatisfiedBy.seed_rows`, `SatisfiedBy.bytecode_rows`). -/
 
 /-- The `idx` column of row `i` of the memory block is `g^i`: the index column the verifier
 computes (§6.5; `layout.rs`). -/

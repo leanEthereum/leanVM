@@ -8,13 +8,12 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Candidates
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Protocol.ToArkLib.Whir.Ood
 import LeanVM.Protocol.Whir.Sound.Prob
 public import LeanVM.Protocol.EndToEnd.Claims
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-public import ArkLib.Data.CodingTheory.ReedSolomon
+import Mathlib.RingTheory.SimpleRing.Principal
 
 /-!
 # The commitment's OOD binding

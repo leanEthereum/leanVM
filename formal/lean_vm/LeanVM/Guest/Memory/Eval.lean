@@ -8,7 +8,9 @@
 
 module
 
-public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.CoreLemmas
+public import LeanVM.Guest.Core
+import LeanVM.Semantics.Lemmas
 
 /-!
 # Call trees

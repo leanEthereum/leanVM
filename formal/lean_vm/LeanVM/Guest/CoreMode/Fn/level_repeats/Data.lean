@@ -10,15 +10,15 @@ module
 
 public meta import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.GuestConst
 public import LeanVM.Guest.CoreMode.Fam.FoldDefs
 public import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.Data.Source
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.level_repeats_loop0
+public import LeanVM.Guest.CoreMode.Core
+public import LeanVM.Guest.Data.Source
 
 namespace LeanVM.Guest.CoreMode.Own.level_repeats
 

@@ -8,18 +8,10 @@
 
 module
 
-public import Statement.Verifier.Lib
 public import Statement.Prover.Script
 -- The proofs' forms of the verifiers' programs (`leanVmVerifierProgram`, `runProofBool`).
-public import LeanVM.Protocol.RunWithHash
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-import LeanVM.Protocol.Field
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi
-public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Basic.ENNReal.Operations
 public import LeanVM.Parameters.Field
 
 /-!

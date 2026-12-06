@@ -7,7 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Placement.Common
+import LeanVM.Guest.B1.Placement.Common
+public import Statement.Verifier.Layout
+import Cslib.Tactic.Membership
+import Mathlib.Data.List.GetD
 
 /-!
 # Certification by groups (at 40f877dc)

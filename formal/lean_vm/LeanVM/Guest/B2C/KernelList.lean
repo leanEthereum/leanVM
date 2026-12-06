@@ -6,7 +6,7 @@
 
 module
 
-public import Mathlib.Init
+import Mathlib.Init
 
 /-!
 # Lists, by the recursor

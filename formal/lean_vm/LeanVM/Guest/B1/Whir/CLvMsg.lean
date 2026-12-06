@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.CBlk
 public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.CCalls
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A level's message, honestly

@@ -10,13 +10,16 @@ module
 public import LeanVM.Guest.B1.Gkr.GlCLayerK
 public import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L»
-import LeanVM.Guest.Data.ValNames.«gkr_layer__L0_L0»
-public import LeanVM.Guest.B1.Gkr.GlCLoop
+import LeanVM.Guest.Data.ValNames.gkr_layer__L
+import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
+import LeanVM.Guest.B1.Gkr.GlCLoop
 public import LeanVM.Guest.B1.Gkr.GlCHead
-public import LeanVM.Guest.B1.Gkr.GlCRound
+import LeanVM.Guest.B1.Gkr.GlCRound
 public import LeanVM.Guest.B1.Gkr.Rounds
 import LeanVM.Guest.B1.Tables.Basic
+import LeanVM.Guest.B1.Gkr.GlCTail
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A radix-four layer, completely
@@ -266,7 +269,7 @@ theorem glc_layer {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 2 ^ 26)
   set row := pts * gen ^ (40 * (j + 1)) with hrow
   set a := 2 * p + 8 * m with ha
   have haL : a + (2 - o) = L := by omega
-  obtain ⟨fn, hf, hpar, hb⟩ := glIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn, hf, hpar, hb⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   set args : List E := [layers, rounds, pts, gen ^ m, gen ^ j, gen ^ (2 - o), gmu, tabs, stream]
     with hargs
   obtain ⟨hchk, -⟩ := glc_layer_check p hp o ho

@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«claim_list_chain_loop0»
+import LeanVM.Guest.Data.ValNames.claim_list_chain_loop0
+public import LeanVM.Guest.B1.Fwd.Canon
 
 namespace LeanVM.Guest.B1.Digest
 

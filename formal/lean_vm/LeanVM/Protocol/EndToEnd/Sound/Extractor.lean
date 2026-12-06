@@ -8,19 +8,21 @@
 
 module
 
-import LeanVM.Protocol.EndToEnd.Sound.Theorem
 import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.Rom.Statement
 public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.WithHash
-import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.Compile.Rom.History
+import Mathlib.Tactic.Basify
+import VCVio.EvalDist.Monad.Basic
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
-public import Mathlib.Tactic
+import LeanVM.Protocol.EndToEnd.Sound.Theorem
+import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.Rom.Statement
+import Mathlib.Tactic
 
 /-!
 # Extracted runs, the witness's memory image and the committed word
@@ -37,7 +39,7 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
-open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec

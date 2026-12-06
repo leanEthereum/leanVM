@@ -421,7 +421,7 @@ private theorem parents_eq_some {pairs : List (ℕ × Digest256 × Digest256)}
       exact ⟨d', hd', List.mem_cons_of_mem _ hm'⟩
 
 /-- The leaves' digests: one per leaf, at its position. -/
-private theorem leafNodes_eq_some {leaves : List (ℕ × List K)} {nodes : List (ℕ × Digest256)}
+theorem leafNodes_eq_some {leaves : List (ℕ × List K)} {nodes : List (ℕ × Digest256)}
     (h : (leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))) = some nodes) :
     nodes.map (·.1) = leaves.map (·.1) ∧
       ∀ q leaf, (q, leaf) ∈ leaves → ∃ d, H (leaf.flatMap K.toBytes) = some d ∧ (q, d) ∈ nodes := by
@@ -495,6 +495,32 @@ theorem openWithHash_eq {m : Type → Type} [Monad m] (H : Bytes → m Digest256
           else pure none) :=
   rfl
 
+/-- **A successful `openWithHash`, its pieces named**: the leaves read, their digests, the climb
+to the top nodes, each of them the root, and one opening per position. -/
+theorem openWithHash_eq_some {root : Digest256} {height width row : ℕ} {ps : List ℕ}
+    {bytes : Bytes} {ops : List Opening} {rest : Bytes}
+    (h : openWithHash H root height width row ps bytes = some (some (ops, rest))) :
+    ∃ leaves b0 nodes levels top,
+      readLeaves width row (distinctPositions ps) [] bytes = some (leaves, b0) ∧
+      (leaves.mapM fun (q, leaf) ↦ do pure (q, ← H (leaf.flatMap K.toBytes))) = some nodes ∧
+      climbLevelsWithHash H height nodes b0 = some (some (levels, top, rest)) ∧
+      top.all (·.2 = root) = true ∧
+      ops = ps.map fun q ↦
+        ⟨q, ((leaves.find? (·.1 = q)).map (·.2)).getD [], siblingsOf levels q⟩ := by
+  rw [openWithHash_eq] at h
+  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
+  · simp [hl, pure] at h
+  · simp only [hl, bind, Option.bind_eq_some_iff] at h
+    obtain ⟨nodes, hnodes, r, hr, h⟩ := h
+    rcases r with _ | ⟨levels, top, rest'⟩
+    · simp [pure] at h
+    · dsimp only at h
+      split_ifs at h with htop
+      · simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨leaves, b0, nodes, levels, top, rfl, hnodes, hr, htop, rfl⟩
+      · simp [pure] at h
+
 /-- **An opening read off the bytes, every hash answered.** One opening per position, in order, a
 function of the position; each leaf `width - row` zeros then `row` words; each opening passes
 `openOneWithHash` at its position against the root, at the leaves' width; and what is left is a
@@ -508,39 +534,27 @@ theorem openWithHash_some {root : Digest256} {height width row : ℕ} {ps : List
       ∀ o ∈ ops, (∃ words : List K, words.length = row ∧
           o.leaf = List.replicate (width - row) 0 ++ words) ∧
         openOneWithHash H root height (width - row + row) o.leafIndex o = some true := by
-  rw [openWithHash_eq] at h
-  rcases hl : readLeaves width row (distinctPositions ps) [] bytes with _ | ⟨leaves, b0⟩
-  · simp [hl, pure] at h
-  · simp only [hl, bind, Option.bind_eq_some_iff] at h
-    obtain ⟨nodes, hnodes, r, hr, h⟩ := h
-    rcases r with _ | ⟨levels, top, rest'⟩
-    · simp [pure] at h
-    · dsimp only at h
-      split_ifs at h with htop
-      swap
-      · simp [pure] at h
-      simp only [pure, Option.some.injEq, Prod.mk.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      obtain ⟨new, hnew, hpos, hshape, p0, -, rfl⟩ := readLeaves_eq_some _ hl
-      rw [List.nil_append] at hnew
-      subst hnew
-      obtain ⟨hidx, hleaf⟩ := leafNodes_eq_some H hnodes
-      have hasc : (leaves.map (·.1)).Pairwise (· < ·) := hpos ▸ distinctPositions_pairwise ps
-      obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ := climbLevelsWithHash_some H height (hidx ▸ hasc) hr
-      refine ⟨⟨_, _, rfl⟩, ⟨p1 ++ p0, by simp⟩, fun o ho ↦ ?_⟩
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
-      obtain ⟨⟨q', leaf⟩, hmem, rfl⟩ : ∃ p ∈ leaves, p.1 = q :=
-        List.mem_map.mp (hpos ▸ mem_distinctPositions.mpr hq)
-      obtain ⟨words, hwords, (hleafEq : leaf = _)⟩ := hshape _ hmem
-      obtain ⟨d, hd, hdn⟩ := hleaf _ _ hmem
-      obtain ⟨t, ht, hc⟩ := hclimb _ d hdn
-      have htr : t = root := by simpa using List.all_eq_true.mp htop _ ht
-      simp only [show leaves.find? (·.1 = q') = some (q', leaf) from find?_of_pairwise hasc hmem,
-        Option.map_some, Option.getD_some]
-      refine ⟨⟨words, hwords, hleafEq⟩, ?_⟩
-      have hw : leaf.length = width - row + row := by simp [hleafEq, hwords]
-      simp only [openOneWithHash, hw, length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
-        Option.bind_some, hc, htr, pure, decide_true]
+  obtain ⟨leaves, b0, nodes, levels, top, hl, hnodes, hr, htop, rfl⟩ := openWithHash_eq_some H h
+  obtain ⟨new, hnew, hpos, hshape, p0, -, rfl⟩ := readLeaves_eq_some _ hl
+  rw [List.nil_append] at hnew
+  subst hnew
+  obtain ⟨hidx, hleaf⟩ := leafNodes_eq_some H hnodes
+  have hasc : (leaves.map (·.1)).Pairwise (· < ·) := hpos ▸ distinctPositions_pairwise ps
+  obtain ⟨hlen, ⟨p1, rfl⟩, hclimb⟩ := climbLevelsWithHash_some H height (hidx ▸ hasc) hr
+  refine ⟨⟨_, _, rfl⟩, ⟨p1 ++ p0, by simp⟩, fun o ho ↦ ?_⟩
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ho
+  obtain ⟨⟨q', leaf⟩, hmem, rfl⟩ : ∃ p ∈ leaves, p.1 = q :=
+    List.mem_map.mp (hpos ▸ mem_distinctPositions.mpr hq)
+  obtain ⟨words, hwords, (hleafEq : leaf = _)⟩ := hshape _ hmem
+  obtain ⟨d, hd, hdn⟩ := hleaf _ _ hmem
+  obtain ⟨t, ht, hc⟩ := hclimb _ d hdn
+  have htr : t = root := by simpa using List.all_eq_true.mp htop _ ht
+  simp only [show leaves.find? (·.1 = q') = some (q', leaf) from find?_of_pairwise hasc hmem,
+    Option.map_some, Option.getD_some]
+  refine ⟨⟨words, hwords, hleafEq⟩, ?_⟩
+  have hw : leaf.length = width - row + row := by simp [hleafEq, hwords]
+  simp only [openOneWithHash, hw, length_siblingsOf, hlen, and_self, ↓reduceIte, bind, hd,
+    Option.bind_some, hc, htr, pure, decide_true]
 
 end Partial
 

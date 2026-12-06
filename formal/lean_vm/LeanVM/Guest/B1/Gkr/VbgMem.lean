@@ -9,9 +9,8 @@ module
 public import LeanVM.Guest.B1.Gkr.VbgComplete
 public import LeanVM.Guest.B1.Gkr.VbgFacts
 public import LeanVM.Guest.B1.Tables.FlatLift
-public import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_bus_gkr»
+import LeanVM.Guest.Data.ValNames.verify_bus_gkr
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

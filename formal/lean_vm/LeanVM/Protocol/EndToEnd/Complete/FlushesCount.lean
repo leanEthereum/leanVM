@@ -6,9 +6,8 @@
 
 module
 
-public import LeanVM.Protocol.EndToEnd.Complete.FlushesC
+import LeanVM.Protocol.EndToEnd.Complete.FlushesC
 public import LeanVM.Protocol.LeanIsa
-import LeanVM.Protocol.Verifier
 
 /-!
 # The count columns

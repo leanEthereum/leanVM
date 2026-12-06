@@ -6,8 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Whir.CHonStatic
+public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import LeanVM.Guest.B1.Whir.CHonBuf
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish's memory, honestly

@@ -8,14 +8,14 @@
 
 module
 
-public import LeanVM.Guest.CoreFind
 public import LeanVM.Guest.Renumber
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.CoreLemmas
-import LeanVM.Guest.Value.Keccak
-public import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Bits
 public import LeanVM.Guest.ExpTables
-public import Mathlib.Data.List.GetD
+public import LeanVM.Parameters.Field
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Parameters.Generator
 
 /-!
 # B1: shared vocabulary
@@ -35,7 +35,8 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 * `loop_iff`: a `mul_range` loop helper, from `g^k` to its end `N`, holds
   exactly when `N = g^m` for the first `m > k` the loop reaches and its body holds at every `g^j`,
   `k ≤ j < m`.
-* `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`.
+* `stmtsEqb_sound`: a template equal to a function's body by `decide +kernel`; `fnIs`, `fnIs_sound`:
+  a function's parameters and body, by one such check.
 * `RangeChecked rd x k`: what a range-check atom asks of memory (`rangeCheck_iff` gives its
   meaning on a memory image).
 * `WinTabs rd tabs` (`ExpTables.lean`): the bit-window table `exponent_tables` writes
@@ -46,7 +47,7 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 namespace LeanVM.Guest.B1
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -142,6 +143,11 @@ theorem loadHolds_mul_gen_pow (rd : Reader) (p : E) (j k : ℕ) (w : E) :
 theorem loadHolds_unique {rd : Reader} {p : E} {k : ℕ} {w w' : E} (h : LoadHolds rd p k w)
     (h' : LoadHolds rd p k w') : w = w' :=
   Option.some.inj (h.2.symm.trans h'.2)
+
+/-- Two runs of words at one address, of one length, are equal. -/
+theorem readsAt_unique {rd : Reader} {p : E} {xs ys : List E} (h1 : ReadsAt rd p xs)
+    (h2 : ReadsAt rd p ys) (hl : xs.length = ys.length) : xs = ys :=
+  List.ext_getElem hl fun k hk hk' ↦ loadHolds_unique (h1 k hk) (h2 k hk')
 
 /-- Blocks without a return, one per index below `n`, hold exactly when each does. -/
 theorem holdsList_range_flatten {C : CallRel} {rd : Reader} {σ : Val} (n : ℕ)
@@ -425,6 +431,23 @@ theorem holds_ite_noRet {C : CallRel} {rd : Reader} {σ : Val} (c : V) (z n : Li
         (σ c ≠ 0 → Stmt.HoldsList C rd σ n True kret)) ∧ next := by
   rw [holds_noRet (.ite c z n) (by simp [Stmt.noRet, hz, hn]) next kret]
   rfl
+
+
+/-- **Function `f` of `P` has parameters `ps` and body `b`**, the body compared by `stmtsEqb`: the
+check that ties a function to its template, decided by the kernel. -/
+def fnIs (P : Program) (f : FnId) (ps : List V) (b : List Stmt) : Bool :=
+  match P.find? f with
+  | some fn => decide (fn.params = ps) && stmtsEqb fn.body b
+  | none => false
+
+theorem fnIs_sound {P : Program} {f : FnId} {ps : List V} {b : List Stmt} (h : fnIs P f ps b = true) :
+    ∃ fn : Fn, P.find? f = some fn ∧ fn.params = ps ∧ fn.body = b := by
+  unfold fnIs at h
+  split at h
+  next fn hf =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
+  next => exact absurd h (by simp)
 
 end
 end LeanVM.Guest.B1

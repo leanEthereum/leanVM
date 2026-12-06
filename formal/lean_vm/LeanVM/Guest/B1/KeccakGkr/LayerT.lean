@@ -9,10 +9,13 @@ module
 public import LeanVM.Guest.B1.KeccakGkr.Prod
 public import LeanVM.Guest.B1.KeccakGkr.LayerRmfe
 public import LeanVM.Guest.B1.KeccakGkr.EqFrame
-public import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
+public import LeanVM.Guest.B1.KeccakGkr.PackLoop
+public import LeanVM.Guest.B1.Bits.GrindT
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `keccak_layer` as a template

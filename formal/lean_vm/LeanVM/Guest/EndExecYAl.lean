@@ -7,11 +7,15 @@
 module
 
 public import LeanVM.Guest.EndExecY
-public import LeanVM.Guest.Bridge.ProgAl
-public import LeanVM.Guest.Mode.HintsData
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Mode.HintsData
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
-public import LeanVM.Guest.Bridge.PairChk.All
+import LeanVM.Guest.Bridge.PairChk.All
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Expression
 
 /-!
 # The deployed alignment's advice

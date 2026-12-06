@@ -7,14 +7,16 @@
 
 module
 
-public import LeanVM.Guest.EndExecADyn
-public import LeanVM.Guest.CoreMode.Fam.RefAll
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.EndExecADyn
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.CoreMode.Fam.ResF
 public import LeanVM.Guest.CoreMode.Fam.ExpCDefs
-public import LeanVM.Guest.CoreMode.Gen.ExpCarry
+import LeanVM.Guest.CoreMode.Gen.ExpCarry
 public import LeanVM.Guest.EndExecCoreFn
 public import LeanVM.Guest.Data.NameStrings
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # Exponents a body pins, carried down

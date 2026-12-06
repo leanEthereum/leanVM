@@ -8,7 +8,10 @@ module
 
 public import LeanVM.Guest.EndExecY
 public import LeanVM.Protocol.Verifier.Phases
-public import LeanVM.Protocol.Extraction.Fast.AfterRoot
+import LeanVM.Protocol.Extraction.Fast.AfterRoot
+public import Clean.Circuit.Explicit
+import LeanVM.Guest.Start
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The honest pushes and the bytecode's length

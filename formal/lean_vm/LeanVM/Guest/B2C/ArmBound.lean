@@ -10,6 +10,10 @@ module
 
 public import LeanVM.Guest.B2C.CntWeight
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.ListK
+meta import LeanVM.Guest.KernelCopy
+public import LeanVM.Guest.B2C.Defs
+public import LeanVM.Guest.B2C.Cells
 
 /-!
 # `main_loop2`'s arms, bounded
@@ -269,11 +273,14 @@ theorem costMaxA_at (acs : List (ℕ × List (List ℕ))) (op : Opcode) (ss : Li
 of its counted `match`es' largest arms, as `guest-cert` computes them (`Data.armMax`). -/
 def xmssArmC (op : Opcode) : ℕ := Data.armMax.getD (opIdx op) 0
 
+-- `costMaxA` for the kernel: matchers unfolded, `List.find?` and `listElementOrDefault` by the recursors
+kernel_copy costMaxA within LeanVM.Guest.B2C replace LeanVM.Guest.elemR_csimp ListK.findK_eq
+
 -- a kernel evaluation over the body of the function with counted arms (`Data.armFn`)
 theorem costMaxA_arm :
     costMaxA (listElementOrDefault Data.cplArms Data.armFn []) (coreOf Data.armFn).body C6.zero =
       C6.ofList Data.armMax := by
-  decide +kernel
+  rw [← costMaxA.kc_eq]; decide +kernel
 
 theorem costMaxW_xmss (op : Opcode) :
     costMaxW (listElementOrDefault Data.cplArms Data.armFn []) op (coreOf Data.armFn).body = xmssArmC op := by

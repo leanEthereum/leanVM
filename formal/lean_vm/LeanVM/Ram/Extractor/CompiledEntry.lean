@@ -5,6 +5,9 @@ public import LeanVM.Ram.Extractor.CompiledHash
 public import LeanVM.Protocol.Extraction.AS.Fast.ExtractL
 public import LeanVM.Ram.Lang.Flat.Read
 public import LeanVM.Ram.Lang.Flat.Encode
+public import LeanVM.Ram.Extractor.CompiledLift
+public import LeanVM.Ram.Extractor.CompiledRunner
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast extractor compiled: the finish, the extractor, the entry

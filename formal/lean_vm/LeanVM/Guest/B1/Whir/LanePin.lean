@@ -8,7 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.Whir.Flat
-public import LeanVM.Guest.B1.Bits.Log2
+import LeanVM.Guest.B1.Bits.Log2
+public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.ExpTables
+public import LeanVM.Guest.CoreLemmas
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The lane count's pin

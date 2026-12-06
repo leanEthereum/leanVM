@@ -6,9 +6,10 @@
 
 module
 
-public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.CheckSound
-public import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.B2C.ShareFacts
+public import LeanVM.Guest.B2C.Defs
+import LeanVM.Guest.B2C.Cells
 
 /-!
 # The certificate's lists

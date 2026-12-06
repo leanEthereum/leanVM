@@ -1,13 +1,17 @@
 module
 
-public import LeanVM.Ram.Library
-public import LeanVM.Ram.Extractor.Rewrites
+-- What `ram_compile` reads, compiles or rewrites with, for the compiled extractors.
+public import LeanVM.Ram.Library  -- shake: keep
+public import LeanVM.Ram.Extractor.Rewrites  -- shake: keep
 public import LeanVM.Protocol.Extraction.AS.Fast.Sponge
-public import LeanVM.Protocol.Extraction.AS.Fast.Words
+public import LeanVM.Protocol.Extraction.AS.Fast.Words  -- shake: keep
 public import LeanVM.Protocol.Extraction.AS.Fast.Runner
-public import LeanVM.Protocol.Whir.Fast.Erasure
+public import LeanVM.Protocol.Whir.Fast.Erasure  -- shake: keep
 import all LeanVM.Protocol.Extraction.Fast.AfterRoot
 import all Statement.LeanVmVerifier
+public import LeanVM.Protocol.Extraction.AS.Fast.Replay
+public import LeanVM.Ram.Lang.Encoding
+import LeanVM.Ram.Compiler
 
 /-!
 # The fast extractor's library, for `ram_compile`

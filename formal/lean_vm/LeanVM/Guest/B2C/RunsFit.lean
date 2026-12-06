@@ -7,12 +7,9 @@
 module
 
 public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.B2C.Static
 public import LeanVM.Guest.B2C.ShareOk
-public import LeanVM.Guest.B2C.CplAll
-public import LeanVM.Guest.B2C.CplPath
-public import LeanVM.Guest.SoundBase
 public import LeanVM.Guest.Memory.LiftPure
+import LeanVM.Guest.Emit.All
 
 /-!
 # The deployed frame runs

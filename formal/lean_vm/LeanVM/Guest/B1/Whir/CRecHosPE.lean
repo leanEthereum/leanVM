@@ -8,14 +8,23 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CRecHos
-public import LeanVM.Guest.B1.Place.ArmPops
-public import LeanVM.Guest.B1.Place.OsFinal
-public import LeanVM.Guest.B1.Place.ArmWithin
+import LeanVM.Guest.B1.Place.ArmPops
+import LeanVM.Guest.B1.Place.OsFinal
+import LeanVM.Guest.B1.Place.ArmWithin
 public import LeanVM.Guest.B1.VerifySub.CompleteBTE
-public import LeanVM.Guest.B1.Exact.Terminal
+import LeanVM.Guest.B1.Exact.Terminal
 public import LeanVM.Guest.B1.Exact.VerifyTables
-public import LeanVM.Guest.B1.Place.ArmExactAll
+import LeanVM.Guest.B1.Place.ArmExactAll
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CHonest
+public import LeanVM.Guest.B1.Place.ArmLift
+import LeanVM.Guest.B1.VerifySub.ChildPopsHon
+import LeanVM.Guest.B1.VerifySub.GroupOrderCol
+import LeanVM.Guest.B1.VerifySub.H.KidsB
+import LeanVM.Guest.B1.VerifySub.H.TermCtx
+import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.Whir.Flatness
+import LeanVM.Facts.Layout
 
 /-!
 # `verify_sub`, popping its hints, every node exact

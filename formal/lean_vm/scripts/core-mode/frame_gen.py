@@ -18,6 +18,8 @@ import frame_data as FD  # noqa: E402
 import frame_run as RUN  # noqa: E402
 from pmap import pmap  # noqa: E402
 import compiled as MG  # noqa: E402
+import coreir  # noqa: E402
+CORE = coreir.load()['core']
 
 OUT = os.path.join(FD.ROOT, 'CoreMode', 'Pack')
 OUT_GLUE = os.path.join(FD.ROOT, 'CoreMode', 'GlueA')
@@ -220,6 +222,8 @@ def fnData(D, n, cuts):
             if t != '.nil': cl.append('%s %s' % (kw, t))
         if fnz: cl.append('fnz %s' % dat(MG.trie(fnz, lambda l: MG.lst(l, MG.res))))
         if n == 'main': cl.append('main')
+        # a function with frame runs: its walk checked by the core route, with its states' frame run cells
+        if coreir.frame_runs(CORE[f['ns']][1]): cl.append('whole')
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
     defs += envDefs(D, n, nzr)
@@ -434,7 +438,7 @@ def main(argv):
                    '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
                    '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'
                    '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true :=\n'
-                   '  CoreMode.FK.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
+                   '  Mode.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
                    'theorem frameLen : code.chunks.flatten.length = %d :=\n  CoreMode.FK.len_of_K (by decide +kernel)\n\n'
                    '/-- `%s`: its frame walk accepts its code, its windows chained. -/\n'
                    'theorem frameAcc : CoreMode.FrameAcc frameFun code.chunks.flatten := by\n'

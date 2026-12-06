@@ -8,8 +8,10 @@
 module
 
 public import LeanVM.Guest.Memory.LiftPure
-public import LeanVM.Guest.B1.Selectors.Interface
-public import LeanVM.Guest.B1.Selectors.LayoutBasic
+import LeanVM.Guest.B1.Selectors.LayoutBasic
+import LeanVM.Guest.Value.Bits
+import LeanVM.Parameters.Generator
+import Mathlib.Data.List.GetD
 
 /-!
 # Leaves with direct loads

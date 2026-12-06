@@ -6,13 +6,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainGoalsHL5T
-public import LeanVM.Guest.B1.Main.KidCoverAtB
-public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
+public import LeanVM.Guest.Memory.Alloc
+public import Statement.LeanVmGuest
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.Limits
+import LeanVM.Guest.Budget.Bounded
 
 /-!
 # The children loop, bounded

@@ -9,7 +9,9 @@ module
 
 public import LeanVM.Guest.B1.Tables.VtC.AHon
 public import LeanVM.Guest.B1.Tables.Vt.AsmForms
-public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+import LeanVM.Guest.B1.Tables.Vt.SpecLayout
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Guest.B1.Gkr.Spec
 
 /-!
 # `tablesSeg`, read back

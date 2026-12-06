@@ -1,6 +1,6 @@
 import LeanVM.Guest.Data.Source
 import LeanVM.Generated
-import LeanVM.Guest.Data.Functions
+import LeanVM.Cli.Functions
 import LeanVM.Guest.Code
 import LeanVM.Guest.Expand
 import LeanVM.Guest.Renumber
@@ -54,7 +54,7 @@ def dataDir : System.FilePath := "LeanVM/Guest/Data"
 
 /-- The compiled functions' names, by index (`FnId`): for messages, documentation and the name patterns of
 the generator's choices; the core IR names its callees by index. -/
-def fnNames : Array String := Data.functions.toArray.map (·.name)
+def fnNames : Array String := LeanVM.Cli.guestFunctions.toArray.map (·.name)
 
 /-- The name of function `f`. -/
 def fnName (f : FnId) : String := fnNames.getD f s!"#{f}"
@@ -2687,14 +2687,15 @@ def powsFile (T : Tables) : String :=
   let (top, subs) := powTop ps powCut 0
   let jt := trieLit ((T.jt.toList.mergeSort (·.1 ≤ ·.1)).map fun (s, e) => (s, toString e))
   header "Pows" "The powers of `g` the guest's constants name, and its jump table." ++
-  "public import LeanVM.Guest.ExecCore\npublic import LeanVM.Guest.Data.GTab\n" ++ preamble ++
+  "public import LeanVM.Guest.ExecCore\npublic import LeanVM.Guest.Data.GTab\nmeta import LeanVM.Guest.DataLit\n" ++
+  preamble ++
   String.join (subs.zipIdx.map fun (sub, i) =>
-    s!"/-- Subtree {i} of `powTree`. -/\nnoncomputable def powT{i} : PowTree := {nodeLines (powTreeText sub)}\n\n") ++
+    s!"/-- Subtree {i} of `powTree`. -/\nnoncomputable def powT{i} : PowTree := data% {nodeLines (powTreeText sub)}\n\n") ++
   s!"/-- The powers of `g` the guest's `SET`s name, bits to exponent, a search tree. -/
-noncomputable def powTree : PowTree := {top}
+noncomputable def powTree : PowTree := data% {top}
 
 /-- The jump table: slot of `main`'s frame to the pc it holds (`__jump_tables`). -/
-noncomputable def jtTrie : Trie ℕ := {jt}
+noncomputable def jtTrie : Trie ℕ := data% {jt}
 " ++ tail
 
 /-! ## The functions' own modules -/
@@ -2728,9 +2729,6 @@ def glueAOf (m : String) : String :=
   match (m.splitOn "«").drop 1 with
   | t :: _ => s!"LeanVM.Guest.CoreMode.GlueA.«{packGroup ((t.splitOn "»").headD "")}»"
   | [] => m
-
-/-- The packs: a function's is `packOf packCount` of its stable name. -/
-def packCount : ℕ := 64
 
 def packRoot : System.FilePath := "LeanVM/Guest/Pack"
 
@@ -2946,7 +2944,7 @@ obligations (`Checked/Static*`); and each subtree of the power tree's checks (`C
 def checkedFiles (I : Array FnInfo) (packs : List (String × List ℕ)) (obl : List ℕ) (wins : Array (ℕ × ℕ × ℕ))
     (ps : Array (ℕ × ℕ)) (nPow : ℕ) (splits : Std.HashMap (ℕ × ℕ) (List (ℕ × ℕ × List (ℕ × ℕ))))
     (b2c : Bool) : List (System.FilePath × String) := Id.run do
-  let fns := Data.functions.toArray
+  let fns := LeanVM.Cli.guestFunctions.toArray
   -- a function cut in windows has its `Plain` from its windows'
   let cut (j : ℕ) : Bool := wins.any fun (j', w, _) => j' == j && w > 0
   let alone (j : ℕ) : Bool := largeOf wins splits j
@@ -3097,12 +3095,12 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
   -- nesting)
   let defs := String.join ((rows.take n).zipIdx.flatMap fun (r, j) =>
     r.toList.zipIdx.map fun ((_, cs), k) =>
-      s!"/-- Function {j}'s counted `match` {k}: its arms' counts. -/\nnoncomputable def cplArms{j}_{k} : List (List ℕ) :=\n  (" ++
+      s!"/-- Function {j}'s counted `match` {k}: its arms' counts. -/\nnoncomputable def cplArms{j}_{k} : List (List ℕ) :=\n  data% (" ++
         " ::\n    ".intercalate (cs.map partText) ++ " :: [])\n\n")
   let rowText (r : Array (ℕ × List (List ℕ))) (j : ℕ) : String :=
     listText (r.toList.zipIdx.map fun ((x, _), k) => s!"({x}, cplArms{j}_{k})")
   header "Data.CplArms" "The per-arm instruction counts of the `match`es whose arms the completeness walk counts\n  separately." ++
-    "public import LeanVM.Guest.Code\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
+    "public import LeanVM.Guest.Code\nmeta import LeanVM.Guest.DataLit\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
     "arms counted separately, arm `k` at most `costs[k]` instructions of each opcode (in `Opcode`'s\n" ++
     "order) from its segment to the join, the callees' apart. Every other `match` counts its arms by\n" ++
     "their maximum. Read by the verified emitter's completeness check (`Emit.CplK`).\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
@@ -3112,7 +3110,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
     "/-- The most a path through its body passes of those arms, per opcode, in the order of `Opcode`. -/\n" ++
     s!"def armMax : List ℕ := {listText (armMax.map toString)}\n\n" ++
     "/-- The per-arm counts, by function. -/\nnoncomputable def cplArms : List (List (ℕ × List (List ℕ))) := " ++
-    (if n == 0 then "[]" else "[\n  " ++ ",\n  ".intercalate ((rows.take n).zipIdx.map fun (r, j) => rowText r j) ++ "]") ++
+    (if n == 0 then "[]" else "data% [\n  " ++ ",\n  ".intercalate ((rows.take n).zipIdx.map fun (r, j) => rowText r j) ++ "]") ++
     "\n\nend\nend LeanVM.Guest.Data\n"
 
 /-- `Data/CplArms.lean`: by compiled function, its separately counted `match`es, the counts of
@@ -3206,8 +3204,8 @@ set_option maxHeartbeats 400000 in
 /-- The files. -/
 def files (P : Core.Program) (keys : Array String) (armed : List String) (coreAt : String → String)
     (kOnly : Bool := false) : Except String (List (System.FilePath × String)) := do
-  let fns := Data.functions.toArray
-  let T := tables Data.functions
+  let fns := LeanVM.Cli.guestFunctions.toArray
+  let T := tables LeanVM.Cli.guestFunctions
   let semMap := semTab P
   let mut certs : Array String := #[]
   let mut plumbs : Array String := #[]
@@ -3480,6 +3478,9 @@ def main (args : List String) : IO UInt32 := do
   unless args.isEmpty || check || kOnly || args.head? == some "--windows" do
     IO.eprintln "usage: guest-cert [--files-done FILE] [--check | --k] | --windows [j]"
     return 2
+  if let .error e := LeanVM.Cli.guestFunctions? then
+    IO.eprintln s!"guest-cert: {e}"
+    return 1
   unless ← dataDir.isDir do
     IO.eprintln s!"{dataDir} not found: run from lean_vm"
     return 2
@@ -3489,8 +3490,8 @@ def main (args : List String) : IO UInt32 := do
   -- `--windows [j]`: the soundness certificates only, each failing function (or function `j`'s
   -- windows, `(instructions, first statement)`), nothing written
   if args.head? == some "--windows" then
-    let fns := Data.functions.toArray
-    let T := tables Data.functions
+    let fns := LeanVM.Cli.guestFunctions.toArray
+    let T := tables LeanVM.Cli.guestFunctions
     let semMap := semTab P
     let only := (args[1]?).map String.toNat!
     for (cf, i) in P.zipIdx do

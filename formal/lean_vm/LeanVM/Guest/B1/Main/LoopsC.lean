@@ -9,14 +9,19 @@ module
 
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Main.Frames
-public import LeanVM.Guest.B1.Sig.XmssSegData
+import LeanVM.Guest.B1.Sig.XmssSegData
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.Data.ValNames.«main_loop3»
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
+import LeanVM.Guest.Data.ValNames.main_loop4
 import LeanVM.Guest.B1.Common.Find
+public import LeanVM.Guest.B1.Main.Interface
+public import LeanVM.Guest.B1.Da.Interface
+public import LeanVM.Guest.Batch.Def
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main`'s loops, under a call relation
@@ -117,20 +122,7 @@ theorem loop_of_body {f : FnId} {fn : Fn} (hok : loopShapeF fn f = true) {x : E}
     rw [hbody] at hb
     obtain ⟨hall, -, hcall⟩ := holds_loopBodyF hflat hb
     have hat := atoms_of_flat hall
-    have hx0 : σ (V.n 0) = x := by
-      have := congrArg List.head? hp
-      rw [hpar] at this
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map] at this
-      simpa using this
-    have hps : fn.params.tail.map σ = ps := by
-      have := congrArg List.tail hp
-      rwa [← List.map_tail] at this
-    have hN : ps.headD 0 = σ (V.n 1) := by
-      rw [← hps, hpar]
-      obtain ⟨k, hk⟩ : ∃ k, fn.params.length = k + 2 := ⟨fn.params.length - 2, by omega⟩
-      rw [hk, List.range_succ_eq_map, List.range_succ_eq_map]
-      simp
+    obtain ⟨hx0, hps, hN⟩ := loop_params h2 hpar hp
     refine ⟨hx0, hps, by simpa [hsl] using hall, fun hne => ?_⟩
     split at hc
     · rename_i p q hpq
@@ -139,14 +131,7 @@ theorem loop_of_body {f : FnId} {fn : Fn} (hok : loopShapeF fn f = true) {x : E}
       have hcv : σ c = x * gen + ps.headD 0 := by
         rw [addOf_sound hpq hat, genMul_sound hp' hat, hx0, hN]
       have := hcall (by rw [hcv]; exact hne)
-      have hargs : args.map σ = x * gen :: ps := by
-        obtain ⟨a0, rest, rfl⟩ : ∃ a0 rest, args = a0 :: rest := by
-          cases args with
-          | nil => simp at hlen; omega
-          | cons a0 rest => exact ⟨a0, rest, rfl⟩
-        simp only [List.headD_cons] at hg
-        simp only [List.tail_cons] at htail
-        rw [List.map_cons, genMul_sound hg hat, hx0, htail, hps]
+      have hargs := loop_args hlen h2 hg hat htail hx0 hps
       rwa [hargs, hgf] at this
     · exact absurd hc (by simp)
   · exact absurd hok (by simp)

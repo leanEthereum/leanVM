@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsSound
+public import LeanVM.Guest.B1.Sig.Shapes
+public import LeanVM.Guest.Value.Tower
+import LeanVM.Parameters.Generator
 
 /-!
 # A codeword's groups

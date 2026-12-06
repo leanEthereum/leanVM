@@ -10,12 +10,12 @@ module
 public import LeanVM.Guest.CheckWinC
 public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Glob
-public import LeanVM.Guest.CoreIds
+import LeanVM.Guest.CoreIds
 public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.VsAt
 import all LeanVM.Guest.Data.Functions
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
 
 /-!

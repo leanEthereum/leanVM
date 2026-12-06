@@ -12,7 +12,6 @@ module
 public import LeanVM.Protocol.EndToEnd.Front.BusSpec
 public import LeanVM.Protocol.ToArkLib.GrandProductSecurity
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
-import LeanVM.Protocol.Verifier
 import LeanVM.Protocol.Compile.SpecRules.Grind
 
 /-!

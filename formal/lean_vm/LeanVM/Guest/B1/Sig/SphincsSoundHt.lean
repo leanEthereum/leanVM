@@ -8,14 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSoundWots
+import LeanVM.Guest.B1.Sig.SphincsSoundWots
 public import LeanVM.Guest.B1.Sig.SphincsSoundPath
 public import LeanVM.Guest.B1.Sig.SphincsSoundBlocks
 public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
 public import LeanVM.Guest.B1.Sig.SphincsBridge
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
+public import LeanVM.Guest.CoreFind
+import LeanVM.Guest.B1.Sig.SphincsBytes
+import LeanVM.Guest.B1.Sig.SphincsHash
 
 /-!
 # A layer, sound

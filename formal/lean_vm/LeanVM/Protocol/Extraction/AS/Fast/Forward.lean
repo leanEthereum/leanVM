@@ -1,7 +1,8 @@
 module
 
 public import LeanVM.Protocol.Extraction.AS.Fast.Keys
-public import LeanVM.Protocol.Extraction.AS.TopC
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 /-!
 # The permutation's answers, in the dictionary
@@ -13,7 +14,7 @@ one. Read back by `fwdD`; a write answers at its input (`fwdD_set`). The replay 
 
 namespace LeanVM.Extraction.AS.Direct
 
-open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram Common
+open LeanVM.Semantics LeanVM.Protocol LeanVM.Ram
 
 @[expose] public section
 

@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.Lam
-public import LeanVM.Guest.B1.Whir.QOpen
 public import LeanVM.Guest.B1.Whir.RateCfg
+public import LeanVM.Guest.B1.Whir.Calls
+import LeanVM.Guest.B1.Whir.Commit
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # A level's high part, queries and glue

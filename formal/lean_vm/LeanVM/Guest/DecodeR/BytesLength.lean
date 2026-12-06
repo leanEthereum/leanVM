@@ -7,7 +7,9 @@
 module
 
 public import LeanVM.Guest.DecodeR.Bytes
-public import LeanVM.Protocol.OpenLength
+import LeanVM.Protocol.OpenLength
+import LeanVM.Guest.B1.Common.Phase
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # The length of a child's proof

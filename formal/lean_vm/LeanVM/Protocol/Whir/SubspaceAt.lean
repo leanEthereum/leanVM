@@ -6,8 +6,8 @@
 
 module
 
-public import Statement.Verifier.Lib
 public import LeanVM.Protocol.Whir.Subspace
+public import Statement.Verifier.Whir
 
 /-!
 # The verifier's subspace polynomials

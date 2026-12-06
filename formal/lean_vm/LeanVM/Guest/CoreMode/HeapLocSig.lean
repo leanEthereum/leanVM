@@ -7,7 +7,9 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.HeapLocRows
+import LeanVM.Guest.CoreMode.HeapLocRows
+public import LeanVM.Guest.CoreMode.HeapLocItem
+public import LeanVM.Guest.CoreMode.HeapLocFrame
 
 /-!
 # Signature cells at a site

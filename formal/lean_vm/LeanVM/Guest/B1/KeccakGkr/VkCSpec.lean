@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkT
-public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import LeanVM.Guest.B1.Fwd.Eval
 
 /-!
 # The honest valuation of `verify_keccak`

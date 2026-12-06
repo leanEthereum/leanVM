@@ -8,7 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Whir.CHonFields4
 public import LeanVM.Guest.B1.Whir.HsScale
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.B1.Whir.CHonRes
+import LeanVM.Guest.B1.Whir.CHonFinRun
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import LeanVM.Guest.B1.Whir.CHonStaticAll
+import LeanVM.Guest.B1.Whir.CHonFields0
+import Mathlib.Data.List.GetD
 
 /-!
 # The queries' marks and folds

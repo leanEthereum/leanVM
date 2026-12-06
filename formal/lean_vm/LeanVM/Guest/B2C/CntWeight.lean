@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B2C.Defs
+public import LeanVM.Guest.Memory.Size
+import LeanVM.Guest.CheckSound
 
 /-!
 # Counts as weights

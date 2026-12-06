@@ -5,13 +5,19 @@ public import Common.PiOnly
 public import Common.Linear
 public import Common.StaticSwap
 
--- Common/WithHashBridge.lean
-section
+/-!
+# Adv budget
+
+In parts:
+
+* The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+* SUF-CMA security at the adversary's own count
+-/
 
 @[expose] public section
 
 /-!
-# The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
+## The statement's SUF-CMA game and leanXMSS are the hash-query forms, the hash over `π`
 
 The statement's signature schemes hash with Keccak-256 over the permutation they are given
 (`HashSig.OverPermutation.keccakHash`); the proofs' forms query a hash (`Common.WithHash`). With the
@@ -67,7 +73,7 @@ open Verification HashSig.OverPermutation
 theorem simulateQ_sequenceFin {α : Type} :
     ∀ {n : ℕ} (c : Fin n → OracleComp spec α),
       simulateQ impl (sequenceFin c) = sequenceFin fun i ↦ simulateQ impl (c i)
-  | 0, c => by simp [sequenceFin]
+  | 0, _ => by simp [sequenceFin]
   | n + 1, c => by
     simp only [sequenceFin, simulateQ_bind, simulateQ_pure]
     congr 1; funext head; rw [simulateQ_sequenceFin]
@@ -309,15 +315,10 @@ end RandomPermutationModel
 end LeanXmss
 end
 
-end
-
--- Common/AdvBudget.lean
-section
-
 @[expose] public section
 
 /-!
-# SUF-CMA security at the adversary's own count
+## SUF-CMA security at the adversary's own count
 
 The statement's `StronglyUnforgeable` charges an adversary for its own calls of `π` and `π⁻¹`
 only: key generation, the signer's answers and the forgery's verification are the game's. This
@@ -629,7 +630,7 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
     StronglyUnforgeable S.overPermutation maxRequests (slack + 1) bits := by
   intro q main hq hn
   rcases le_or_gt q (2 ^ 128) with hcap | hcap
-  · set Q := K + (q + s * maxRequests) + V with hQdef
+  · set Q := K + (q + s * maxRequests) + V
     have hQ : QueryCostAtMost (forgeryGame S.overPermutation main) permutationCallCost Q :=
       forgeryGame_cost _ main hK hs hV hq hn
     have hQle : Q ≤ 2 ^ 129 := by
@@ -668,6 +669,4 @@ theorem stronglyUnforgeable_of_romBoundAdv (S : SchemeWithHash Seed PK SK Req Re
 end SufCma
 
 end Common
-end
-
 end

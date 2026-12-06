@@ -8,9 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.Common.Sponge
-public import LeanVM.Guest.Batch.Def
-import LeanVM.Guest.B1.Common.Phase
-import LeanVM.Protocol.WithHash
+import LeanVM.Guest.Value.KeccakLayout
+import LeanVM.Guest.Value.Tower
+import LeanVM.Semantics.Lemmas
+import Mathlib.Data.List.GetD
 
 /-!
 # Runs on the carried sponge

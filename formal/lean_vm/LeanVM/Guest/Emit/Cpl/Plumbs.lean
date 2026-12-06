@@ -6,8 +6,11 @@
 
 module
 
-public import LeanVM.Guest.Emit.Cpl.Atom
+import LeanVM.Guest.Emit.Cpl.Atom
 public import LeanVM.Guest.B2C.Defs
+public import LeanVM.Guest.Emit.Cpl.Seg
+import LeanVM.Guest.CheckSound
+import LeanVM.Parameters.Field
 
 /-!
 # Plumbing

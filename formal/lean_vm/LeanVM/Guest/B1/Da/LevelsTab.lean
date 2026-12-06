@@ -7,13 +7,14 @@
 
 module
 
-public import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Data.Names
-public import LeanVM.Guest.B1.Da.Padding
-public import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«da_levels__L»
+import LeanVM.Guest.Data.ValNames.da_levels__L
+public import LeanVM.Guest.B1.Main.Loops
+public import LeanVM.Guest.B1.Da.Interface
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The specializations of `da_levels`

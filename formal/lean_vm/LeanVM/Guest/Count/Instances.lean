@@ -11,13 +11,13 @@ module
 
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Count.Words
-public import LeanVM.Guest.Budget.MainCount
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Count.Fast
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.Value.Bits
 
 /-!
 # The budget's static hypotheses

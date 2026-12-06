@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.opening_queries.OqQDefs
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Guest.B1.Opening.WalkPath
+public import LeanVM.Guest.B1.Opening.QueriesLoops
 
 namespace LeanVM.Guest.EndExec
 

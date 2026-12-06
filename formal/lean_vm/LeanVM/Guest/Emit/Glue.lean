@@ -8,7 +8,10 @@
 module
 
 public import LeanVM.Guest.Emit.Spec
-public import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.Checked.PowTree
+import LeanVM.Guest.Bytecode
+public import LeanVM.Guest.B2C.ShareOk
+public import LeanVM.Guest.B2C.CplOk
 
 /-!
 # The emitter's glue

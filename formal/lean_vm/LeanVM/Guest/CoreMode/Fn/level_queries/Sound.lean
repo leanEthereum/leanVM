@@ -7,9 +7,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.level_queries.Data
-public import LeanVM.Guest.CoreMode.Fn.level_queries.SemAt
-public import LeanVM.Guest.CoreMode.Fam.SemReg
+import LeanVM.Guest.CoreMode.Fn.level_queries.SemAt
+import LeanVM.Guest.CoreMode.Fam.SemReg
 public import LeanVM.Guest.EndExecCoreFn
+import Clean.Circuit.Basic
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.CoreMode.Own.level_queries
 

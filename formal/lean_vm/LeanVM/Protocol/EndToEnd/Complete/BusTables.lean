@@ -9,10 +9,12 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.BusFramework
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
 public import LeanVM.Protocol.EndToEnd.Complete.BusSide
 import LeanVM.ToMathlib.List
 import LeanVM.ToMathlib.Finset
+import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
+import LeanVM.Protocol.Whir.Complete.Tables
 
 /-!
 # The table blocks

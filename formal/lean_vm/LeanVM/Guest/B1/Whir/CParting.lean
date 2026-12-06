@@ -6,9 +6,8 @@
 
 module
 
-public import Mathlib.Data.Nat.Bitwise
 public import Mathlib.Tactic.Positivity
-public import Batteries.Data.Nat.Bitwise.Lemmas
+import Batteries.Data.Nat.Bitwise.Lemmas
 
 /-!
 # Where two positions part

@@ -8,6 +8,9 @@ module
 
 public import LeanVM.Guest.CoreMode.ResTab
 public import LeanVM.Guest.CoreMode.CoreLoopC
+import LeanVM.Guest.CoreMode.CoreFacts
+import LeanVM.Guest.TrieFacts
+public import LeanVM.Guest.CoreMode.HeapCSound
 
 /-!
 # The calls' checks, by tries

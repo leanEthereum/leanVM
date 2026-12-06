@@ -1,19 +1,23 @@
 module
 
-public import LeanVM.Ram.Price.Extractor.LinkAsmEntry
+import LeanVM.Ram.Price.Extractor.LinkAsmEntry
 public import LeanVM.Ram.Price.Extractor.LinkParts
-public import LeanVM.Ram.Price.Extractor.LinkTranscriptParts
-public import LeanVM.Ram.Price.Extractor.LinkPartsDescent
-public import LeanVM.Ram.Price.Extractor.LinkLift
-public import LeanVM.Ram.Price.Extractor.LinkAsmUpTo
-public import LeanVM.Ram.Price.Extractor.LinkAsmCertificates
-public import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+import LeanVM.Ram.Price.Extractor.LinkTranscriptParts
+import LeanVM.Ram.Price.Extractor.LinkPartsDescent
+import LeanVM.Ram.Price.Extractor.LinkLift
+import LeanVM.Ram.Price.Extractor.LinkAsmUpTo
+import LeanVM.Ram.Price.Extractor.LinkAsmCertificates
+import LeanVM.Ram.Price.Extractor.LinkAsmDecode
 public import LeanVM.Ram.Price.Extractor.LinkAsmSponge
-public import LeanVM.Ram.Price.Extractor.LinkAsmRunner
-public import LeanVM.Facts.LayoutBound
+import LeanVM.Ram.Price.Extractor.LinkAsmRunner
+import LeanVM.Facts.LayoutBound
 public import LeanVM.Protocol.Extraction.AS.Announced
 public import LeanVM.Ram.InputBound
-import LeanVM.Facts.Encode
+import LeanVM.Ram.Price.Extractor.LinkAsmKeccak
+import LeanVM.Ram.Price.Extractor.LinkLevels
+import LeanVM.Ram.Price.Extractor.LinkAsmHash
+import LeanVM.Ram.Price.Extractor.LinkAsmRead
+import LeanVM.Protocol.Whir.Fast.SubsetsCheck
 
 /-!
 # Compiled prices: the extractor's total

@@ -8,10 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSegCodeC
-public import LeanVM.Guest.B1.Sig.XmssSegSound
-public import LeanVM.Guest.B1.Sig.XmssCore
+import LeanVM.Guest.B1.Sig.XmssSegSound
+import LeanVM.Guest.B1.Sig.XmssCore
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.B1.Sig.XmssStep
+import LeanVM.Guest.B1.Sig.XmssAddr
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.CodewordComplete
 
 /-!
 # The check up to its leaf, complete

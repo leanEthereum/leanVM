@@ -10,6 +10,13 @@ module
 public import LeanVM.Guest.B1.Opening.WalkComplete
 public import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesHonest
+import LeanVM.Guest.B1.Opening.QueriesComplete2
+import LeanVM.Guest.B1.Opening.QueriesComplete1
+import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.B1.Bits.QueryWindowsHonest
+import LeanVM.Guest.B1.Opening.FoldAlg
+import LeanVM.Guest.Value.Bits
 
 /-!
 # An opened position, at the honest data

@@ -6,10 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerCC
-public import LeanVM.Guest.B1.KeccakGkr.LayerProof
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
+public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
+public import LeanVM.Guest.B1.KeccakGkr.LayerT
+import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import Mathlib.Data.List.GetD
 
 /-!
 # `t`, the lane weights and the claim's weights, completely

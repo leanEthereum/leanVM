@@ -6,12 +6,22 @@
 
 module
 
-public import LeanVM.Guest.EndExecCoreRes
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.ResVs
+import LeanVM.Guest.EndExecCoreRes
+import LeanVM.Guest.CoreMode.Fn.verify_sub.ResVs
 public import LeanVM.Guest.CoreMode.Fn.verify_sub.Fam
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecCoreFn
+import LeanVM.Guest.CoreMode.Fam.ResF
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.Sig.Decide
+import Clean.Circuit.Basic
+import Mathlib.Data.List.GetD
+import Std.Tactic.BVDecide.Normalize.Prop
 
 namespace LeanVM.Guest.EndExec
 

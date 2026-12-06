@@ -7,8 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.DataSpecP
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.Template
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.CoreLemmas
+import Mathlib.Data.List.GetD
 
 /-!
 # Flat bodies

@@ -182,16 +182,17 @@ if __name__ == '__main__':
     # walks the arm's body once for all
     for f in os.listdir(D):
         if re.fullmatch(r'OsCnt(\d\d|All)\.lean', f): os.remove(os.path.join(D, f))
-    cimp = 'public import LeanVM.Guest.Count.OsCnt\n'
-    th = 'set_option maxRecDepth 100000 in\ntheorem %s : %s := by\n  decide +kernel\n'
+    cimp = 'public import LeanVM.Guest.Count.OsCnt\npublic import LeanVM.Guest.B1.Whir.Data%d\n'
+    th = ('set_option maxRecDepth 100000 in\ntheorem %s : %s :=\n'
+          '  osArm_ok_of B1.Whir.os_body_%d (by decide +kernel)\n')
     for m in range(ARMS):
         t = osBos(m)
         total.append(t)
         mod('OsCnt%02d' % m, '`open_stacked`\'s words at the arm %d (`osCF`), its instructions (`osCntOkB`: its count is '
-            '`kcOsT`\'s at every opcode) and its callees\' certificates, by one kernel evaluation, which walks the arm\'s '
-            'body once for all.' % m, cimp,
+            '`kcOsT`\'s at every opcode) and its callees\' certificates, by one kernel evaluation (`osArmOk`), which walks '
+            'the callees of the arm\'s body, read as data, once for all.' % m, cimp % m,
             '\n' + th % ('osArm_ok_%d' % m, 'osCF %d = %d ∧ (B1.osCalleeNames (B1.Whir.osCfg %d)).all (leafOkB %d) = true ∧\n'
-                          '    osCntOkB %d = true' % (m, t, m, m, m)))
+                          '    osCntOkB %d = true' % (m, t, m, m, m), m))
         comb.append('/-- `open_stacked`\'s words at the arm %d. -/\ntheorem osC_%d : osC %d = %d := by\n'
                     '  rw [osC_eq_fast, osArm_ok_%d.1]\n' % (m, m, m, t, m))
         names.append('osArm_ok_%d.2.1' % m)

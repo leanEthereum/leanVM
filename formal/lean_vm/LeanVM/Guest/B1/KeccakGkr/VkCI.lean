@@ -8,16 +8,21 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCH
-public import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
-public import LeanVM.Guest.B1.KeccakGkr.PlainCompleteIn
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.CopyLoop
 public import LeanVM.Guest.B1.KeccakGkr.RecIn
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop0»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop1»
-import LeanVM.Guest.Data.ValNames.«verify_keccak_loop2»
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop0
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop1
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop2
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.KeccakGkr.FlatG
+import LeanVM.Guest.B1.Fwd.PureIn
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.KeccakGkr.VkIn
+import LeanVM.Guest.B1.KeccakGkr.PackChain
+import LeanVM.Guest.Value.FieldBits
+import Mathlib.Data.List.GetD
 
 /-!
 # The callees
@@ -45,7 +50,7 @@ runs loading from `R` (`copyLoop_relIn`): per iteration the valuation is written
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
@@ -154,7 +159,7 @@ end LeanVM.Guest.B1.VerifySub
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.Lift
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.KeccakGkr
 open LeanVM.Guest.B1.Main (MemL RegionL)
@@ -290,28 +295,6 @@ theorem cL_eq (curE : ℕ) : D.cL curE = ptr curE * gen ^ D.lcur 12 := (ptr_mul_
 end VkData
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
-
-/-- **A copy loop, complete**, copying `m` words between two entries of the caller's words. -/
-theorem loop_complete {name : FnId} {fn : Fn} (hf : coreProgram.find? name = some fn)
-    (hb : fn.body = copyLoopT name) (hpar : fn.params = [.n 0, .n 1, .n 2, .n 3])
-    (hS : name ∈ vkKidS) (κ : ℕ) {L : Main.Layout} {m : ℕ} (hm1 : 0 < m) (hm2 : m < ordG)
-    {db sb dj sj : ℕ} {dw sw : List E} (hd : (db, dw) ∈ L) (hs : (sb, sw) ∈ L)
-    (hdl : dj + m ≤ dw.length) (hsl : sj + m ≤ sw.length)
-    (heq : ∀ j < m, dw.getD (dj + j) 0 = sw.getD (sj + j) 0) {dst src : E}
-    (hdst : dst = ptr db * gen ^ dj) (hsrc : src = ptr sb * gen ^ sj) :
-    CompleteAtD fs cert κ name L [1, gen ^ m, dst, src] (Returns []) := by
-  refine completeAtD_of_relIn vkKidS_pure hS fun rd _ hmem ↦ ?_
-  have hD := memL_entry hmem hd
-  have hS' := memL_entry hmem hs
-  subst hdst hsrc
-  refine (copyLoop_relIn hf hb hpar (m := m) (fun j hj ↦ ⟨dw.getD (dj + j) 0, ?_, ?_⟩)
-    (fun j hj ↦ ⟨?_, ?_⟩)).2 (gen_pow_ne_one hm1 hm2)
-  · rw [mul_assoc, ← pow_add, loadHolds_mul_gen_pow, heq j hj, add_zero]
-    exact ClaimLay.getD_load hS' (by omega)
-  · rw [mul_assoc, ← pow_add, loadHolds_mul_gen_pow, add_zero]
-    exact ClaimLay.getD_load hD (by omega)
-  · rw [mul_assoc, ← pow_add]; exact inR_entry hs (by omega)
-  · rw [mul_assoc, ← pow_add]; exact inR_entry hd (by omega)
 
 namespace VkData
 

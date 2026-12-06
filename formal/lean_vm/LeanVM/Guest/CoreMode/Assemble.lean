@@ -11,6 +11,9 @@ public import LeanVM.Guest.CoreMode.CertAssemble
 public import LeanVM.Guest.CoreMode.Fam.ResS
 public import LeanVM.Guest.CoreMode.ListLit
 public import LeanVM.Guest.CoreMode.SigTrie
+public import LeanVM.Guest.CoreMode.Fam.ResT
+import LeanVM.Guest.EndExecEntry
+import Clean.Circuit.Basic
 
 /-!
 # The core route's certificates closed

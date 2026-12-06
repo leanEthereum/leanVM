@@ -8,8 +8,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.RunF
-public import LeanVM.Guest.B1.Whir.Run
-public import Statement.LeanVmGuestCompleteness
+public import LeanVM.Guest.B1.Whir.Interface
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # Runs, backwards

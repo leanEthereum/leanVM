@@ -8,12 +8,15 @@
 module
 
 public import LeanVM.Guest.CoreRef
-public import LeanVM.Guest.B2C.Cells
-public import LeanVM.Guest.Memory.WeightRatio
+import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.Memory.WeightRatio
 public import LeanVM.Guest.B2C.ArmBound
-public import LeanVM.Guest.Memory.GuestIdx
+import LeanVM.Guest.Memory.GuestIdx
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.StmtWalk
+public import LeanVM.Guest.B1.Common.Spec
+public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Guest.CoreIds
 
 /-!
 # Counts within a ratio of the words, by index
@@ -91,6 +94,47 @@ noncomputable def krRatioAt (A : Opcode → ℕ) (i : ℕ) : Bool :=
   [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all fun op =>
     Nat.ble (1000 * (elemR Data.plumbs (i + 1) {}).pmax.getD (opIdx op) 0)
       (A op * (bif Nat.beq (i + 1) 1 then mainFrame else max 2 (elemR Data.frameSizes (i + 1) 0)))
+
+/-! ### The closure check, for the kernel -/
+
+/-- `ownCallees s ++ acc`, by the recursor (`ownCalleesK_eq`). -/
+noncomputable def ownCalleesK (s : Stmt) (acc : List FnId) : List FnId :=
+  Stmt.rec (motive_1 := fun _ => List FnId) (motive_2 := fun _ => Unit) (motive_3 := fun _ => Unit)
+    (fun _ => acc) (fun _ _ _ _ _ => acc) (fun _ _ _ => acc) (fun f _ _ => f :: acc) (fun _ f _ => f :: acc)
+    (fun _ fs _ _ => appR fs acc) (fun _ => acc) () (fun _ _ _ _ => ()) () (fun _ _ _ _ => ()) s
+
+/-- The bits of indices `l`, by the recursor (`testBit_idxMask`). -/
+noncomputable def idxMask (l : List ℕ) : ℕ :=
+  List.rec (motive := fun _ => ℕ) 0 (fun x _ m => Nat.lor m (Nat.shiftLeft 1 x)) l
+
+/-- **`krClosedAt` for the kernel** (`krClosedAtK_eq`): the calls listed by the recursor, compared by `natsBeq`,
+membership in `J` a bit of `idxMask J`, which a check computes once. -/
+noncomputable def krClosedAtK (J : List ℕ) (C : ℕ → List ℕ) (i : ℕ) : Bool :=
+  B1.natsBeq (CoreMode.stmtsFold ownCalleesK (elemR coreProgram i default).body []) ((C i).map krName) &&
+    (C i).all fun k => Nat.beq (Nat.land (Nat.shiftRight (idxMask J) k) 1) 1 && Nat.blt k coreProgram.length
+
+theorem ownCalleesK_eq : ownCalleesK = fun s acc => ownCallees s ++ acc := by
+  funext s acc; cases s <;> simp [ownCalleesK, ownCallees, appR_eq]
+
+theorem testBit_idxMask (k : ℕ) : ∀ l : List ℕ, (idxMask l).testBit k = decide (k ∈ l)
+  | [] => by simp [idxMask]
+  | x :: l => by
+    show (idxMask l ||| 1 <<< x).testBit k = _
+    rw [Nat.testBit_or, testBit_idxMask k l, Nat.one_shiftLeft, Nat.testBit_two_pow]
+    by_cases h : x = k
+    · simp [h]
+    · simp [h, Ne.symm h]
+
+theorem krClosedAtK_eq : @krClosedAtK = @krClosedAt := by
+  funext J C i
+  have hm (k : ℕ) : Nat.beq (Nat.land (Nat.shiftRight (idxMask J) k) 1) 1 = decide (k ∈ J) := by
+    have h1 : Nat.land (Nat.shiftRight (idxMask J) k) 1 = (idxMask J >>> k) % 2 := Nat.and_one_is_mod _
+    rw [h1, ← testBit_idxMask, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+    rcases Nat.mod_two_eq_zero_or_one (idxMask J / 2 ^ k) with h | h
+    · simp [h]; rfl
+    · simp [h]
+  have hb (a b : List ℕ) : B1.natsBeq a b = (a == b) := Bool.eq_iff_iff.mpr (by simp [B1.natsBeq_iff])
+  simp only [krClosedAtK, krClosedAt, hm, hb, ownCalleesK_eq, blockCalleesK]
 
 theorem krRatioAt_spec {A : Opcode → ℕ} {i : ℕ} (h : krRatioAt A i = true) (op : Opcode) :
     1000 * (plumbOf (i + 1)).pmax.getD (opIdx op) 0 ≤ A op * fsN (i + 1) := by

@@ -7,16 +7,18 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.Level0Body0
-public import LeanVM.Guest.B1.Opening.Level0Body1
-public import LeanVM.Guest.B1.Opening.Level0Body2
-public import LeanVM.Guest.B1.Opening.Level0Body3
+import LeanVM.Guest.B1.Opening.Level0Body0
+import LeanVM.Guest.B1.Opening.Level0Body1
+import LeanVM.Guest.B1.Opening.Level0Body2
+import LeanVM.Guest.B1.Opening.Level0Body3
 public import LeanVM.Guest.B1.Opening.QueriesLoops
 public import LeanVM.Guest.B1.Opening.Level0
-public import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.CoreRef
 import LeanVM.Guest.KernelLit
 public import Mathlib.Tactic.IntervalCases
+public import LeanVM.Guest.B1.Opening.LeafRun
+public import LeanVM.Guest.CoreData
 
 /-!
 # The specializations of `level0_row` and `level0_rows`, found

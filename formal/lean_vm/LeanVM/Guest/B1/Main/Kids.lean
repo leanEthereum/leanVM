@@ -8,12 +8,14 @@
 module
 
 public import LeanVM.Guest.B1.Digest.Statement
-public import LeanVM.Guest.B1.Digest.ChildDigest
+import LeanVM.Guest.B1.Digest.ChildDigest
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.Facts
-public import LeanVM.Guest.Value.Pigeonhole
+import LeanVM.Guest.Value.Pigeonhole
+import LeanVM.Guest.B1.Digest.ClaimList
+import LeanVM.Guest.B1.Digest.Range
 
 /-!
 # The coverage table

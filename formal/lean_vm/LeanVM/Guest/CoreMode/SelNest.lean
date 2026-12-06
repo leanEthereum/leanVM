@@ -8,10 +8,11 @@
 module
 
 public import LeanVM.Guest.CoreMode.RouteWin
-public import LeanVM.Guest.CoreMode.WalkS
+import LeanVM.Guest.CoreMode.WalkS
 public import LeanVM.Guest.Bridge.AlignRun
-public import LeanVM.Guest.Bridge.JumpCellsSound
+import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.ToMathlib.List
+import Mathlib.Data.List.GetD
 
 /-!
 # Reached `match`es in a branch

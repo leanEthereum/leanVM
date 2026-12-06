@@ -4,7 +4,6 @@ public import LeanVM.Guest.Fast.WhirTables
 public import LeanVM.Guest.Fast.WhirTemplate
 public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Whir.Witness
-public import LeanVM.Guest.CoreIds
 
 /-!
 # `open_stacked`'s tables, checked

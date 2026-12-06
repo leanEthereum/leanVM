@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Arithmetization.Channels
-public import Clean.Circuit.Formal
+public import Clean.Circuit.Explicit
 
 /-!
 # Requirement channels, interaction by interaction

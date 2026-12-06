@@ -7,11 +7,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Main.MainHonestT
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop4»
+import LeanVM.Guest.Data.ValNames.main_loop4
+public import LeanVM.Guest.B1.Main.MainGoalsHKid
+public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.B1.Da.AtBase
 
 /-!
 # The children loop's trees

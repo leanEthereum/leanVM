@@ -1,14 +1,9 @@
 module
 
-public import LeanVM.Protocol.WithHashBridge
+import LeanVM.Protocol.WithHashBridge
 public import LeanVM.Protocol.Compile.Rom.Bridge
 import LeanVM.Prover.Refine
 import Common.PiOnly
-public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
-public import Mathlib.Algebra.Algebra.ZMod
-public import Mathlib.Analysis.Complex.ExponentialBounds
-public import Mathlib.LinearAlgebra.Lagrange
-public import VCVio.ProgramLogic.Relational.SimulateQ.UntilBad
 
 @[expose] public section
 

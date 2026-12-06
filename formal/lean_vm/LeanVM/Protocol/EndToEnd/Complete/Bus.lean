@@ -15,6 +15,8 @@ import LeanVM.Protocol.EndToEnd.Front.BusPadding
 public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 
 /-!
 # The bus phase
@@ -555,7 +557,7 @@ theorem countBlocks_deg2 (sels : List E) :
   simp only [List.mem_singleton] at hc
   subst hc
   intro term hterm
-  simp [Form.col] at hterm
+  simp only [Form.col, List.mem_cons, List.not_mem_nil, or_false] at hterm
   rw [hterm]; simp
 
 /-- **The honest bus result is true.** -/

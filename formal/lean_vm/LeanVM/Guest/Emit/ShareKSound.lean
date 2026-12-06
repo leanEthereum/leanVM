@@ -7,9 +7,11 @@
 module
 
 public import LeanVM.Guest.Emit.ShareK
-public import LeanVM.Guest.Emit.FaDefer
+import LeanVM.Guest.Emit.FaDefer
 public import LeanVM.Guest.Emit.Cpl.Seg
 public import LeanVM.Guest.B2C.ShareWSound
+public import LeanVM.Guest.B2C.ShareFacts
+import LeanVM.Parameters.Field
 
 /-!
 # One word per cell, from the emitter's walk

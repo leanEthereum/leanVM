@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindowsT
-public import LeanVM.Guest.B1.Opening.FoldAlg
 public import LeanVM.Guest.B1.Opening.QueriesT
 public import LeanVM.Guest.QueryRecord
 public import LeanVM.Protocol.RunWithHash

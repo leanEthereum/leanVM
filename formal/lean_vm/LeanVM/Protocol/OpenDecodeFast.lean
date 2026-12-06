@@ -7,7 +7,6 @@
 module
 
 public import LeanVM.Protocol.OpenDecode
-import LeanVM.Protocol.KeccakHash
 
 /-!
 # The pruned bytes of a phase, a level at a time

@@ -8,10 +8,13 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainAt
-public import LeanVM.Guest.B1.Sig.PopsKit
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.Pops
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # `main`'s own entries

@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.ExpTables
-import LeanVM.Guest.B1.Gkr.Fs
 public import LeanVM.Guest.B1.Placement.InterfaceP
 public import LeanVM.Guest.B1.Selectors.InterfaceP
 public import LeanVM.Guest.B1.Common.Sponge

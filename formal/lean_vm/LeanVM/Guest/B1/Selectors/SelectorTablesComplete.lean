@@ -12,8 +12,9 @@ public import LeanVM.Guest.B1.Selectors.SelectorTables
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«selector_tables»
+import LeanVM.Guest.Data.ValNames.selector_tables
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Fwd.Canon
 
 /-!
 # `selector_tables`, completely

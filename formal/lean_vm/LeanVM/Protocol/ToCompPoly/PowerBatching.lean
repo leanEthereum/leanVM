@@ -15,8 +15,10 @@ Copyright (c) 2026 Leanth Contributors. All rights reserved.
 module
 
 public import LeanVM.Protocol.ToCompPoly.Multilinear
-public import Mathlib.Algebra.Polynomial.Roots
+import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.BigOperators
+public import Mathlib.Algebra.Polynomial.Eval.Defs
+public import Mathlib.Algebra.Polynomial.Degree.Defs
 
 /-!
 # Power batching

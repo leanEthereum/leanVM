@@ -7,7 +7,8 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
+public import LeanVM.Guest.B1.Fwd.Eval
+public import LeanVM.Guest.B1.Digest.ClaimListDefs
 
 namespace LeanVM.Guest.B1.Digest
 

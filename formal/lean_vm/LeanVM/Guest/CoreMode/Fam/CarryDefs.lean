@@ -10,7 +10,6 @@ module
 
 public import LeanVM.Guest.CoreMode.Fam.Down
 public import LeanVM.Guest.Bridge.WitDefs
-public import LeanVM.Guest.Memory.Family
 public import LeanVM.Guest.Memory.ScopeDefs
 public import LeanVM.Guest.CoreMode.Gen.CarryNzList
 public import LeanVM.Guest.Data.Pows

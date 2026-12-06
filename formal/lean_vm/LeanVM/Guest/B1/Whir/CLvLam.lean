@@ -6,9 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CLvCommit
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.CLvMsg
+public import LeanVM.Guest.B1.Whir.RoundComplete
+import LeanVM.Guest.B1.Whir.CAtoms
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The batching challenge, honestly

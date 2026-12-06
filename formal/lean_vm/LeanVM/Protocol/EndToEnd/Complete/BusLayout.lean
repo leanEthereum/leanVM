@@ -8,9 +8,11 @@
 module
 
 import LeanVM.Protocol.EndToEnd.Complete.BusTables
-public import LeanVM.Protocol.EndToEnd.Complete.Flushes
 public import LeanVM.Protocol.EndToEnd.Complete.BusSide
+public import LeanVM.Protocol.Verifier.BusEv
+import LeanVM.Protocol.Compile.Prog
 import LeanVM.ToMathlib.List
+import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 
 /-!
 # The verifier's bus blocks
@@ -27,7 +29,7 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.Whir.Complete Finset
+open Finset
 
 @[expose] public section
 

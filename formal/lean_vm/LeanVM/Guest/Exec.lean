@@ -8,8 +8,13 @@
 module
 
 public import LeanVM.Guest.ExecCore
-public import LeanVM.Guest.Bytecode
+import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
+public import Statement.LeanVmGuest
+public import LeanVM.Guest.Data.Functions
+import LeanVM.Semantics.Lemmas
+import LeanVM.Parameters.Generator
+import LeanVM.Parameters.Field
 
 namespace LeanVM.Guest.Exec
 

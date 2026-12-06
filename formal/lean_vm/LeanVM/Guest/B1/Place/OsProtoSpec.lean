@@ -8,20 +8,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Place.OsSpec
 public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.B1.Whir.LrSound
-public import LeanVM.Guest.B1.Whir.LqSound
 public import LeanVM.Guest.B1.Whir.FfSound
 public import LeanVM.Guest.B1.Whir.CLow
 public import LeanVM.Guest.B1.Whir.FinishSplit
-public import LeanVM.Guest.B1.Whir.Witness
 public import LeanVM.Guest.B1.Whir.CVal
 public import LeanVM.Guest.B1.Whir.Squeezes
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.B1.Whir.WinEx
 public import LeanVM.Facts.MerkleLeaf
+public import LeanVM.Guest.B1.Place.OsBos
+public import LeanVM.Guest.B1.Opening.Interface
+public import LeanVM.Guest.B1.Whir.Calls
 
 /-!
 # The body at honest values, as the lift takes it

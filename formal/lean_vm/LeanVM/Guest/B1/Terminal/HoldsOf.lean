@@ -9,15 +9,24 @@ module
 public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Selectors.Interface
-public import LeanVM.Guest.B1.Terminal.Claims
-public import LeanVM.Guest.B1.Terminal.PiChain
+import LeanVM.Guest.B1.Terminal.Claims
+import LeanVM.Guest.B1.Terminal.PiChain
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.B1.Terminal.Interface
 public import LeanVM.Guest.B1.Ring.Interface
 public import LeanVM.Guest.B1.Eq.Meaning
+public import LeanVM.Guest.B1.Terminal.Layout
+public import LeanVM.Guest.B1.Terminal.EqMath
+public import LeanVM.Guest.B1.Terminal.Blocks
+import LeanVM.Guest.B1.Terminal.Weights
+import LeanVM.Guest.B1.KeccakGkr.Lib
+import LeanVM.Guest.B1.Placement.Kappas
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.Facts.Layout
+import Mathlib.Data.List.GetD
 
 /-!
 ## `check_opening_terminal`'s body is the template `termT`, by kernel evaluation.
@@ -36,21 +45,14 @@ def termParams : List V :=
 
 /-- The function, found by index, has the twenty parameters and the template's body. -/
 noncomputable def termCheck : Bool :=
-  match coreProgram.find? fn_idx% «check_opening_terminal» with
-  | some fn => decide (fn.params = termParams) && stmtsEqb fn.body termT
-  | none => false
+  fnIs coreProgram (fn_idx% «check_opening_terminal») termParams
+    termT
 
 theorem termCheck_eq : termCheck = true := by decide +kernel
 
 theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal» = some fn ∧
     fn.params = termParams ∧ fn.body = termT := by
-  have h := termCheck_eq
-  unfold termCheck at h
-  split at h
-  · rename_i fn hf
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    exact ⟨fn, hf, h.1, stmtsEqb_sound h.2⟩
-  · exact absurd h (by simp)
+  exact fnIs_sound termCheck_eq
 
 /-- The template's claims end at value `1694`, the sum at `1692`, `lam_out` at `1693`. -/
 theorem termClaims_end : termClaims.2 = (1694, 1692, 1693) := by
@@ -82,10 +84,6 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 @[expose] public section
 
 variable {rd : Reader}
-
-theorem readsAt_unique {p : E} {xs ys : List E} (h1 : ReadsAt rd p xs) (h2 : ReadsAt rd p ys)
-    (hl : xs.length = ys.length) : xs = ys :=
-  List.ext_getElem hl fun k hk _ ↦ loadHolds_unique (h1 k hk) (h2 k (by omega))
 
 theorem readsAt_take {p : E} {xs : List E} (h : ReadsAt rd p xs) (n : ℕ) :
     ReadsAt rd p (xs.take n) := fun k hk ↦ by

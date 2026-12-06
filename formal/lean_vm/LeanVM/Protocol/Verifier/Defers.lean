@@ -7,9 +7,11 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.DeferredShape
+import LeanVM.Protocol.Verifier.DeferredShape
 public import Statement.LeanVm
 import LeanVM.Protocol.WithHashBridge
+public import LeanVM.Protocol.Verifier.Deferred
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # The claim an accepted proof defers

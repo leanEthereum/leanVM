@@ -8,10 +8,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Selectors.SelectorTablesAt
-public import LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
-public import LeanVM.Guest.B1.Tables.VtC.Kids
-public import LeanVM.Guest.B1.Terminal.Template
+import LeanVM.Guest.B1.Selectors.ColumnSelectorComplete
+public import LeanVM.Guest.B1.Selectors.SelectorTablesComplete
+public import LeanVM.Guest.Budget.Bounded
+public import LeanVM.Guest.B1.Tables.FlatAt
+public import LeanVM.Guest.B1.Selectors.ColumnSelector
+import LeanVM.Guest.B1.Tables.FlatAtT
 
 /-!
 # The column selectors, placed
@@ -30,7 +32,7 @@ no callee: within its frame).
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 open Finset
 
 @[expose] public section

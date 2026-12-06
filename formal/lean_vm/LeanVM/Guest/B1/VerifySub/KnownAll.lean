@@ -8,9 +8,11 @@
 module
 
 public import LeanVM.Guest.B1.VerifySub.Known
-public import LeanVM.Guest.B1.Placement.Certify
+import LeanVM.Guest.B1.Placement.Certify
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
+import LeanVM.Guest.B1.VerifySub.Body
+import LeanVM.Guest.B1.VerifySub.Mid
 
 /-!
 # `verify_sub`'s cut obligations

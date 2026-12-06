@@ -8,7 +8,8 @@
 
 module
 
-public import LeanVM.Parameters.PowN
+import LeanVM.Parameters.PowN
+public import Statement.Field
 
 /-!
 # The Pohlig–Hellman constants

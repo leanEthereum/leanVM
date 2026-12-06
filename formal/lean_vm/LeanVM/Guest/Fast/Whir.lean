@@ -1,14 +1,15 @@
 module
 
-public import LeanVM.Guest.Fast.WhirTablesCheck
+import LeanVM.Guest.Fast.WhirTablesCheck
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Fast.LogG
-public import LeanVM.Guest.Fast.Common
 public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.VerifySub.Proof
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sub»
+import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.Fast.WhirCalls
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `verify_sub`'s child proof reader, computable

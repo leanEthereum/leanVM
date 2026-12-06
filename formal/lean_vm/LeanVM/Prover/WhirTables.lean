@@ -7,10 +7,11 @@
 module
 
 public import Statement.Prover.Whir
-public import LeanVM.Prover.Ntt
-public import LeanVM.Prover.Mle
-public import LeanVM.Protocol.Whir.Complete.Opening
+import LeanVM.Prover.Ntt
+import LeanVM.Prover.Mle
 import LeanVM.ToMathlib.Array
+public import LeanVM.Protocol.Whir.Complete.Encoding
+import LeanVM.Protocol.Verifier.EqKernel
 
 /-!
 # The opening's tables

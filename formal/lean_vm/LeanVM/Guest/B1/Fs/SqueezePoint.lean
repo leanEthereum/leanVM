@@ -7,11 +7,14 @@
 module
 
 public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Family
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«squeeze_point_from__L»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.squeeze_point_from__L
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.CoreData
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # `squeeze_point_from`

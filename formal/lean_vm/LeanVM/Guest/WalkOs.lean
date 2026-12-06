@@ -9,9 +9,12 @@
 module
 
 public import LeanVM.Guest.WalkKnown
-public import LeanVM.Guest.WalkOsPre
+import LeanVM.Guest.WalkOsPre
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«open_stacked__L»
+import LeanVM.Guest.Data.ValNames.open_stacked__L
+public import LeanVM.Guest.WalkOsDefs
+import LeanVM.Guest.Value.Bits
+import Mathlib.Data.List.GetD
 
 /-!
 # `open_stacked`'s walk obligations

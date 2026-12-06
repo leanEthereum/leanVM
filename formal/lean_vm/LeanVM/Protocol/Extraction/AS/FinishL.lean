@@ -3,6 +3,8 @@ module
 public import LeanVM.Protocol.Extraction.AS.Lite
 public import LeanVM.Protocol.Extraction.AS.Lift
 public import LeanVM.Protocol.EndToEnd.Sound.ExtractorC
+public import LeanVM.Protocol.Whir.Sound.StackA
+public import LeanVM.Protocol.Extraction.Fast.RunVec
 
 /-!
 # The finish with lifted rounds

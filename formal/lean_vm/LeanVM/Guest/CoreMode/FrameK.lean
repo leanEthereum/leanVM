@@ -459,14 +459,6 @@ noncomputable def frameOkK (Fn : FFun) (Sl : List ℕ) (C : List (List OffsetIns
     | some (none, []) => true
     | _ => false
 
-/-- `Mode.pcsIncr`: the pcs from `p` on increase. -/
-noncomputable def pcsIncrGo (l : List (ℕ × List Hint)) : ℕ → Bool :=
-  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun a _ ih p ↦ andK (Nat.blt p a.1) (ih a.1)) l
-
-/-- `Mode.pcsIncr`, for the kernel. -/
-noncomputable def pcsIncrK (l : List (ℕ × List Hint)) : Bool :=
-  List.casesOn (motive := fun _ ↦ Bool) l true fun a l ↦ pcsIncrGo l a.1
-
 /-- The length of the chunks' concatenation, chunk by chunk. -/
 noncomputable def lenC {α : Type} (C : List (List α)) : ℕ :=
   List.rec (motive := fun _ ↦ ℕ → ℕ) (fun n ↦ n) (fun ch _ ih n ↦ ih (Bridge.lenTR ch n)) C 0

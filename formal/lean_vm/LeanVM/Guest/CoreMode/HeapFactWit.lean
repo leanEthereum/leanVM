@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.HeapFact
+import LeanVM.Parameters.Field
 
 /-!
 # Witnesses on facts

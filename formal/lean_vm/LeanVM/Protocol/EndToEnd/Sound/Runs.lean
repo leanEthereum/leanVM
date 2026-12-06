@@ -11,10 +11,6 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 import LeanVM.Protocol.EndToEnd.Sound.Frame
 public import LeanVM.Protocol.Compile.Rom.History
-public import CompPoly.Univariate.Basic
-public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
-public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
-public import VCVio.OracleComp.QueryTracking.WriterCost
 
 /-!
 # Runs of the compiled verifier

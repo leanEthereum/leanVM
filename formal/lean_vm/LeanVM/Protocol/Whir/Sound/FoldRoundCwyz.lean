@@ -10,11 +10,7 @@ public import LeanVM.Protocol.Whir.Sound.FoldRound
 import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerLemma43
 public import LeanVM.Protocol.ToArkLib.Whir.AffineCombinerDeployed
 import LeanVM.Protocol.Field
-public import ArkLib.Data.Polynomial.FrobeniusContraction
-public import ArkLib.Data.Polynomial.ResultantDegree
-public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import ArkLib.ToMathlib.RingTheory.Nullstellensatz.AgreementIncidence
-public import Mathlib.Algebra.MvPolynomial.NoZeroDivisors
+import Mathlib.Tactic.Basify
 
 /-!
 # The fold-round lemma from [CWYZ26]

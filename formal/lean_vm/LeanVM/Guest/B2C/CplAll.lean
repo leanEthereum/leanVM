@@ -6,7 +6,8 @@
 
 module
 
-public import LeanVM.Guest.Emit.All
+import LeanVM.Guest.Emit.All
+public import LeanVM.Guest.B2C.CplOk
 
 /-!
 # Every function's completeness

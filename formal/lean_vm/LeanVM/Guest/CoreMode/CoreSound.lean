@@ -6,7 +6,14 @@
 
 module
 
-public import LeanVM.Guest.CoreMode.CoreJump
+import LeanVM.Guest.CoreMode.CoreJump
+public import LeanVM.Guest.CoreMode.CoreFacts
+public import LeanVM.Guest.CoreMode.Spec
+import LeanVM.Guest.CoreMode.PairCallIf
+import LeanVM.Guest.CoreMode.PairJumpC
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Parameters.Field
 
 /-!
 # The core route's frame interface, proved
@@ -572,6 +579,7 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                 Mode.RW (Mode.stOf s1.mem s1.fp) r := by
               intro r hr hnb
               have h0 := hpostR r hr
+              rw [hnb, Bool.or_false] at h0
               rcases Bool.or_eq_true_iff.mp h0 with h0 | hRN
               swap
               · -- a guarantee over the body's values (`postRNIn`)
@@ -585,7 +593,6 @@ theorem frameSpec_core {K : Mode.Cert} {Cf : CFun} (hok : CoreOk K Cf) {adv : Pr
                     (fun k hk ↦ by rw [hm.fp]; exact hσ0.par k hk) hokl hokh fun x hx ↦
                     W1' x (hpostN.2 _ hqin x ((mapN_runSet hqv x).mpr hx))
                 · cases hRN
-              rw [hnb, Bool.or_false] at h0
               rcases Bool.or_eq_true_iff.mp h0 with h | h
               swap
               · -- bounded by an entry run's exponent cell

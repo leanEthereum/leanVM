@@ -11,8 +11,8 @@ meta import LeanVM.Guest.KernelCopy
 /-!
 # `setF`, for the kernel
 
-One copy of `Check.setF` (`setF.kc`, `setF.kc_eq`), which the emitter's and the frame walk's copies take by
-`kernel_copy`'s `replace`: a definition is copied once, so that the modules holding copies can be imported together.
+One copy of `Check.setF` (`setF.kc`, `setF.kc_eq`), which the emitter's and the frame walk's copies take as theirs:
+a definition is copied once, so that the modules holding copies can be imported together.
 -/
 
 namespace LeanVM.Guest.Check

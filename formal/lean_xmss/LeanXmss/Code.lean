@@ -1,6 +1,7 @@
 module
 
 public import LeanXmss.Scheme
+public import Common.Codeword
 
 @[expose] public section
 
@@ -8,124 +9,23 @@ public import LeanXmss.Scheme
 # The codewords
 
 A digest is a codeword when its `v = 64` base-4 digits, all of its bits, sum to `T = 133`. Its
-digits determine it, so codewords and digit words of sum `T` are in bijection, and there are
-`[z^133](1 + z + z^2 + z^3)^64` of them.
-
-The count packs the polynomial into one natural number in base `2^129`, above every coefficient, so
-the kernel evaluates the coefficient as a digit of a power.
+digits determine it (`eq_of_encoding_eq`), so codewords and digit words of sum `T` are in bijection,
+and there are `[z^133](1 + z + z^2 + z^3)^64` of them (`codeCount_target`, a digit of a power by
+`Common.Codeword.codeCount_eq_digit`).
 -/
 
 open Finset
 
-
 namespace LeanXmss.Codeword
 
-open HashSig
-
-/-- A base above every coefficient, so the coefficients are the digits. -/
-def base : Nat := 2 ^ 129
-
-theorem digit_of_sum (B : Nat) (hB : 0 < B) (c : Nat → Nat) (hc : ∀ s, c s < B) :
-    ∀ (n k : Nat), k < n → (∑ s ∈ range n, c s * B ^ s) / B ^ k % B = c k := by
-  intro n
-  induction n generalizing c with
-  | zero => intro k hk; exact absurd hk (Nat.not_lt_zero k)
-  | succ n ih =>
-      intro k hk
-      have hsplit : ∑ s ∈ range (n + 1), c s * B ^ s
-          = c 0 + B * ∑ s ∈ range n, c (s + 1) * B ^ s := by
-        rw [Finset.sum_range_succ', Finset.mul_sum]
-        simp only [pow_zero, mul_one, pow_succ]
-        rw [Nat.add_comm]
-        congr 1
-        apply Finset.sum_congr rfl
-        intro s _
-        ring
-      cases k with
-      | zero =>
-          rw [hsplit, pow_zero, Nat.div_one, Nat.add_mul_mod_self_left,
-            Nat.mod_eq_of_lt (hc 0)]
-      | succ k =>
-          rw [hsplit, pow_succ']
-          rw [← Nat.div_div_eq_div_mul]
-          rw [Nat.add_mul_div_left _ _ hB, Nat.div_eq_of_lt (hc 0), Nat.zero_add]
-          exact ih (fun s => c (s + 1)) (fun s => hc (s + 1)) k (Nat.lt_of_succ_lt_succ hk)
-
-/-- A number below `B^k` is the sum of its `k` base-`B` digits. -/
-theorem sum_digits_eq (B : Nat) (hB : 0 < B) :
-    ∀ (k n : Nat), n < B ^ k → ∑ j ∈ range k, (n / B ^ j % B) * B ^ j = n := by
-  intro k
-  induction k with
-  | zero => intro n hn; simp at hn; simp [hn]
-  | succ k ih =>
-      intro n hn
-      rw [Finset.sum_range_succ']
-      have hdiv : n / B < B ^ k := by
-        rw [Nat.div_lt_iff_lt_mul hB]; rwa [pow_succ] at hn
-      have hrest : ∑ j ∈ range k, (n / B ^ (j + 1) % B) * B ^ (j + 1) = B * (n / B) := by
-        rw [← ih (n / B) hdiv, Finset.mul_sum]
-        apply Finset.sum_congr rfl
-        intro j _
-        rw [pow_succ, ← Nat.div_div_eq_div_mul, Nat.div_div_eq_div_mul, mul_comm (B ^ j) B,
-          ← Nat.div_div_eq_div_mul]
-        ring
-      rw [hrest]
-      simp only [pow_zero, Nat.div_one, mul_one]
-      have := Nat.div_add_mod n B
-      omega
-
-theorem weight_pow (B : Nat) :
-    (∑ d : WinternitzDigit, B ^ d.val) ^ chainCount = ∑ x : Encoding, B ^ (digitSum x) := by
-  have hcard : (Finset.univ : Finset ChainIndex).card = chainCount := by
-    simp [Finset.card_univ]
-  have h1 : (∑ d : WinternitzDigit, B ^ d.val) ^ chainCount
-      = ∏ _i : ChainIndex, ∑ d : WinternitzDigit, B ^ d.val := by
-    rw [Finset.prod_const, hcard]
-  rw [h1, Finset.prod_univ_sum, Fintype.piFinset_univ]
-  apply Finset.sum_congr rfl
-  intro x _
-  rw [Finset.prod_pow_eq_pow_sum]
-  rfl
-
-/-- The number of digit words of sum `s`. -/
-def codeCount (s : Nat) : Nat := (Finset.univ.filter (fun x : Encoding => digitSum x = s)).card
-
-theorem sum_lt_193 (x : Encoding) : digitSum x < 193 := by
-  have : digitSum x ≤ ∑ _i : ChainIndex, 3 :=
-    Finset.sum_le_sum (fun i _ => Nat.le_of_lt_succ (x i).isLt)
-  simp only [Finset.sum_const, Finset.card_univ, smul_eq_mul] at this
-  have hcard : Fintype.card ChainIndex = 64 := by simp [chainCount]
-  rw [hcard] at this
-  omega
-
-set_option maxRecDepth 100000 in
-theorem sum_encoding_pow (B : Nat) :
-    ∑ x : Encoding, B ^ (digitSum x) = ∑ s ∈ range 193, codeCount s * B ^ s := by
-  rw [← Finset.sum_fiberwise_of_maps_to (g := digitSum) (t := range 193)
-    (fun x _ => Finset.mem_range.mpr (sum_lt_193 x)) (fun x => B ^ (digitSum x))]
-  apply Finset.sum_congr rfl
-  intro s _
-  rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
-    Finset.sum_const, codeCount, smul_eq_mul]
-
-theorem codeCount_lt_base (s : Nat) : codeCount s < base := by
-  have h : codeCount s ≤ Fintype.card Encoding := Finset.card_filter_le _ _
-  have hcard : Fintype.card Encoding = 4 ^ 64 := by
-    simp [chainCount, chainLength, winternitzBits]
-  rw [hcard] at h
-  exact Nat.lt_of_le_of_lt h (by decide)
+open HashSig Common.Codeword
 
 theorem weight_eq : (∑ d : WinternitzDigit, base ^ d.val) = (base ^ 4 - 1) / (base - 1) := by decide
 
-theorem codeCount_target_eq_digit :
-    codeCount targetSum = (∑ d : WinternitzDigit, base ^ d.val) ^ chainCount / base ^ targetSum %
-        base := by
-  rw [weight_pow, sum_encoding_pow]
-  exact (digit_of_sum base (by decide) codeCount codeCount_lt_base 193 targetSum (by decide)).symm
-
 /-- `[z^133](1 + z + z^2 + z^3)^64`. -/
-theorem codeCount_target : codeCount targetSum = 2431602111493789746437827710854208 := by
-  rw [codeCount_target_eq_digit, weight_eq]
+theorem codeCount_target :
+    codeCount chainLength chainCount targetSum = 2431602111493789746437827710854208 := by
+  rw [codeCount_eq_digit (by decide) _ (by decide), weight_eq]
   decide
 
 /-! ### Codewords are digit words -/
@@ -143,18 +43,8 @@ theorem wordDigit_lt (x : Encoding) (j : Nat) : wordDigit x j < 4 := by
 /-- `Σ_j x_j 4^j`. -/
 def packNat (x : Encoding) : Nat := ∑ j ∈ range chainCount, wordDigit x j * 4 ^ j
 
-theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 := by
-  have hlt : ∀ n, ∑ j ∈ range n, wordDigit x j * 4 ^ j < 4 ^ n := by
-    intro n
-    induction n with
-    | zero => simp
-    | succ n ih =>
-        rw [Finset.sum_range_succ, pow_succ]
-        have h3 : wordDigit x n * 4 ^ n ≤ 3 * 4 ^ n :=
-          Nat.mul_le_mul_right _ (by have := wordDigit_lt x n; omega)
-        omega
-  have := hlt chainCount
-  simpa [packNat, chainCount, show (4 : Nat) ^ 64 = 2 ^ 128 by norm_num] using this
+theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 :=
+  sum_digits_lt 4 (by decide) (wordDigit x) (wordDigit_lt x) chainCount
 
 /-- The digest of a word. -/
 def pack (x : Encoding) : Digest := BitVec.ofNat digestBits (packNat x)

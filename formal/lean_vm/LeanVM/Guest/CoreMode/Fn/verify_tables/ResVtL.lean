@@ -11,9 +11,25 @@ public import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVt
 public import LeanVM.Guest.CoreMode.Fam.LoopCtr
 public import LeanVM.Guest.B1.Tables.Vt.Loop10
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
-import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
+import LeanVM.Guest.Data.ValNames.verify_tables
+import LeanVM.Guest.Data.ValNames.verify_tables_loop0
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.CoreMode.Fam.Down
+public import LeanVM.Guest.CoreMode.Fam.RefDefs
+public import LeanVM.Prover.ExecuteComplete
+public import LeanVM.Guest.CoreMode.Fam.LoopDefs
+public import LeanVM.Guest.B2C.Cells
+import LeanVM.Guest.CoreMode.Fn.verify_tables.ResVtSt
+import LeanVM.Guest.CoreMode.Gen.TermCallers
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.ResA
+import LeanVM.Guest.EndExecW
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.Fam.LoopTree
+import LeanVM.Guest.B1.VerifySub.NodePops
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B1.Common.Find
+import Clean.Circuit.Explicit
 
 /-!
 # The table sumcheck's loops
@@ -101,8 +117,6 @@ theorem l10_next {x N rounds tabs rkb cprod cur : E} {rets : List E} {j : ℕ}
     exact l13
 
 /-! ## `verify_tables`' calls -/
-
-theorem vt_idx : idxOf fn_idx% «verify_tables» = some (fn_idx% «verify_tables») := by decide +kernel
 
 theorem vt_facts : (coreOf (fn_idx% «verify_tables»)).loop = false ∧
     V.n (val% «verify_tables» "stream") ∈ (coreOf (fn_idx% «verify_tables»)).params ∧ cellJ (fn_idx% «verify_tables») (.n (val% «verify_tables» "stream")) = 22 ∧

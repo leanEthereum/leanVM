@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.Keccak.Multilinear
 import LeanVM.ToMathlib.Finset
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # Shifts of equality weights, by the carry

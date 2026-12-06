@@ -8,10 +8,13 @@
 
 module
 
-public import LeanVM.Guest.EndExecX
 public import LeanVM.Guest.EndExecYCur
 public import LeanVM.Guest.EndExecYAdv
-public import LeanVM.Guest.Bridge.Cells
+public import LeanVM.Guest.EndExecPro
+public import LeanVM.Guest.EndExecXTrace
+public import LeanVM.Guest.Mode.Hints
+import LeanVM.Guest.Mode.HintsCtx
+import Clean.Circuit.Basic
 
 /-!
 # The witness streams' track

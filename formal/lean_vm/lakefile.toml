@@ -9,6 +9,12 @@ warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
+# Batteries' `unreachableTactic` and `unnecessarySeqFocus` linters, which run interpreted, replaced by
+# the core's compiled copies of them.
+weak.linter.unreachableTactic = false
+weak.linter.unnecessarySeqFocus = false
+linter.extra.unreachableTactic = true
+linter.extra.unnecessarySeqFocus = true
 
 # The statement: definitions and end statements only (`Statement/`), knowledge soundness and
 # completeness in the random-permutation model among them (`Statement/LeanVm.lean`).
@@ -86,6 +92,15 @@ globs = ["LeanVM.*"]
 [[lean_lib]]
 name = "Literals"
 roots = ["LeanVM.Guest.Packed.NatLit", "LeanVM.Guest.DataLit"]
+precompileModules = true
+
+# Elaborators that walk every goal or the environment they run on: the price links' tactics
+# (`LeanVM/Ram/Price/Tactic.lean`) and the fast prover's copier (`LeanVM/Prover/Fast/Copy.lean`),
+# compiled to a native library, so that the interpreter does not run them. They import only Lean.
+# After `LeanVM`, as `Literals`.
+[[lean_lib]]
+name = "Elaborators"
+roots = ["LeanVM.Ram.Price.Tactic", "LeanVM.Prover.Fast.Copy"]
 precompileModules = true
 
 [[lean_lib]]

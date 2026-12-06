@@ -3,8 +3,8 @@ module
 public import LeanVM.Guest.Fast.LogG
 public import LeanVM.Guest.Fast.Numbers
 public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.B1.Sig.CodewordComplete
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Sig.WotsSound
 
 /-!
 # A codeword's chain starts, as numbers

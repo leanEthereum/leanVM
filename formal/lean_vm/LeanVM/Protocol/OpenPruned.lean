@@ -12,6 +12,9 @@ public import Statement.Prover.Run
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Parameters.Field
 import LeanVM.Facts.Lanes
+import LeanVM.Semantics.Lemmas
+import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Continuity
 
 /-!
 # The pruned opening of a labelled tree

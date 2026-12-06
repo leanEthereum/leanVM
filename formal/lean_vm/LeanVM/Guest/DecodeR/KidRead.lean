@@ -7,9 +7,11 @@
 module
 
 public import LeanVM.Guest.DecodeR.DecodeSites
-public import LeanVM.Guest.DecodeBounds
+import LeanVM.Guest.DecodeBounds
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.Fast.DiscreteLog
+import LeanVM.Guest.Bytecode
 
 /-!
 # A child's read at the replay's dictionary

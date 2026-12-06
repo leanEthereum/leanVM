@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Facts.ClaimBytes
 public import LeanVM.Guest.B1.Digest.Steps
+import LeanVM.Guest.Value.Tower
 import LeanXmss.Codec
 import Sphincs.Codec
 

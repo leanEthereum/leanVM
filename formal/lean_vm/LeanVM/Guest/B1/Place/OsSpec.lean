@@ -8,9 +8,8 @@ module
 
 public import LeanVM.Guest.B1.Place.OsBos
 public import LeanVM.Guest.B1.Whir.HelperTables
-public import LeanVM.Guest.B1.Whir.CompleteIface
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
 public import LeanVM.Guest.Memory.SizeTotal
+public import LeanVM.Guest.Memory.Uniform
 
 /-!
 # `open_stacked`, placed: its returns and its callees' bound
@@ -28,7 +27,7 @@ trees depend on its hinted count of distinct positions: its bound is `OsLqBounds
 
 namespace LeanVM.Guest.B1
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout

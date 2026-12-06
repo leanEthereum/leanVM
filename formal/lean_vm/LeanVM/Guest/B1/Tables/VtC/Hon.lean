@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.B1.Tables.VtC.Stores
 public import LeanVM.Guest.B1.Fwd.NotStored
 public import LeanVM.Guest.B1.Tables.VtC.Flat
+import Mathlib.Data.List.GetD
 
 /-!
 # A read that is not a store
@@ -29,7 +30,7 @@ statement of which is straight (`iteOk`, checked of `vtPre` by the kernel: `vt_i
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
@@ -77,7 +78,7 @@ words the memory holds stays inside it (one kernel check), a read reads the buff
 
 namespace LeanVM.Guest.B1.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 open LeanVM.Guest.B1.Fwd
 
 @[expose] public section

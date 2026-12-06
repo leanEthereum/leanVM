@@ -10,9 +10,9 @@
 module
 
 public import LeanVM.Protocol.EndToEnd.Complete.Sumcheck
-import LeanVM.Protocol.Verifier
-public import LeanVM.Protocol.Whir.Complete.Tables
+import LeanVM.Protocol.Whir.Complete.Tables
 import LeanVM.ToMathlib.Finset
+public import LeanVM.Protocol.EndToEnd.Claims
 
 /-!
 # Multilinear facts for the table sumcheck

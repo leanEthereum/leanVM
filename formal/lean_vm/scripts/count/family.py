@@ -226,8 +226,9 @@ def write_cuts(D, mod, pre, chk, j, cut, RB, MB):
     write(os.path.join(D, 'Fn%d.lean' % j), t)
 
 
-# a range's check by another (`rng`), decided on the kernel copy of that check (`Memory/CountFast.lean`)
-KC = {'Res.chkV_range': 'Res.chkVT', 'Res.chkS_range': 'Res.chkST'}
+# a range's check by another (`rng`), decided on the kernel copy of that check (`Memory/CountFast.lean`,
+# `Memory/LoopsFast.lean`), and of `walkOk` where it has one
+KC = {'chkV_rangeF': ('chkVTF', True), 'chkS_rangeF': ('chkSTF', True), 'loops_rangeK': ('loopFactsK', False)}
 
 
 def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None, CB=None,
@@ -253,7 +254,7 @@ def write_family(LD, fns, fam, pre, data, chk, rng, cost, RB, MB, doc, cut=None,
         for a, n, _ in m:
             t += ('\nset_option maxRecDepth 100000 in\ntheorem %sRange_%d : RangeOk (%s) %d %d :=%s\n'
                   % (pre, a, chk, a, n, ' by\n  unfold RangeOk; decide +kernel' if rng is None else
-                     '\n  %s (by unfold RangeOk; rw [← walkOk.kc_eq, ← %s.kc_eq]; decide +kernel)' % (rng, KC[rng])
+                     '\n  %s (by unfold RangeOk; rw [%s← %s.kc_eq]; decide +kernel)' % (rng, '← walkOk.kc_eq, ' if KC[rng][1] else '', KC[rng][0])
                      if rng in KC else '\n  %s (by unfold RangeOk; decide +kernel)' % rng))
         t += '\nend\nend LeanVM.Guest.Memory\n'
         write(os.path.join(D, 'Part%02d.lean' % k), t)

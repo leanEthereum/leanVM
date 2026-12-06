@@ -2,8 +2,7 @@ module
 
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Steps
-public import LeanVM.Ram.Repr
-public import LeanVM.Ram.Code.Basic
+import LeanVM.Ram.Code.Basic
 
 /-!
 # Calls' code

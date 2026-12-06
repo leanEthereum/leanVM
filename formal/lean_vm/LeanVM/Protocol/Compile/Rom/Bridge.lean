@@ -8,15 +8,9 @@
 module
 
 public import LeanVM.Protocol.Compile.Rom.History
-import LeanVM.Protocol.Compile.Rom.Potential
-public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
-import Statement.LeanVm
-import LeanVM.Facts.Verifier
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
-public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Compile.Rom.Potential
+public import LeanVM.Protocol.ToVCVio.Rom.LoggedOracle
+public import LeanVM.Protocol.WithHash
 
 /-!
 # The verifier against the random oracles
@@ -198,7 +192,8 @@ theorem simulateQ_look_of_mem_support {β : Type} (oa : OracleComp KeccakCalls �
   induction oa using OracleComp.inductionOn with
   | pure x =>
     intro ℓ z hz
-    simp at hz
+    simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+        Set.mem_singleton_iff] at hz
     subst hz
     exact ⟨List.prefix_refl _, fun _ _ ↦ rfl⟩
   | query_bind t mx ih =>

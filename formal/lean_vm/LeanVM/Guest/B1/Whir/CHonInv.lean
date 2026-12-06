@@ -7,13 +7,11 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonRun
+import LeanVM.Guest.B1.Whir.CHonRun
 public import LeanVM.Guest.B1.Whir.CHonBuf
 public import LeanVM.Guest.B1.Whir.CCaps
-public import LeanVM.Guest.B1.Whir.FactsAll
-public import LeanVM.Guest.B1.Place.OsSpec
-public import LeanVM.Guest.B1.Place.OsProtoSpec
-public import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.CHonLvP
+public import LeanVM.Guest.B1.Whir.Facts
 
 /-!
 ## The honest data of an accepting run of the stacked opening and what the run gives of it.

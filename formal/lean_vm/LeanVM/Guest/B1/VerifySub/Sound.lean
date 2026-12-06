@@ -7,9 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.SoundOf
-public import LeanVM.Guest.B1.Whir.Sound
+import LeanVM.Guest.B1.VerifySub.SoundOf
+import LeanVM.Guest.B1.Whir.Sound
 public import LeanVM.Guest.B1.Main.SoundVX
+public import LeanVM.Guest.B1.VerifySub.Proof
 
 /-!
 # `verify_sub` is sound

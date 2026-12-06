@@ -8,11 +8,12 @@
 
 module
 
-public import LeanVM.Arithmetization.Completeness.Bus
+import LeanVM.Arithmetization.Completeness.Bus
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
-public import FastFields.QuadExt
-public import FastFields.FieldWords
+import FastFields.FieldWords
+public import LeanVM.Arithmetization.Completeness.Rows
+import LeanVM.Parameters.Field
 
 @[expose] public section
 

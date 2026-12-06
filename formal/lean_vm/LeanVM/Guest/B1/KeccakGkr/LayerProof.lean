@@ -7,13 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecA
-public import LeanVM.Guest.B1.KeccakGkr.LayerSecB
+import LeanVM.Guest.B1.KeccakGkr.LayerSecA
+import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«keccak_layer__L»
+import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.B1.KeccakGkr.LayerT
-public import LeanVM.Guest.B1.KeccakGkr.FormT
+import LeanVM.Guest.B1.KeccakGkr.FormT
 import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.KeccakGkr.Algebra
+public import LeanVM.Guest.B1.Bits.Grind
+import LeanVM.Guest.B1.KeccakGkr.LayerW
+import LeanVM.Guest.Value.Tower
+import Mathlib.Data.List.GetD
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The flips

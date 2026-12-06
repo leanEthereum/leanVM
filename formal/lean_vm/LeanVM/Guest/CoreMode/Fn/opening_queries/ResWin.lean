@@ -7,9 +7,13 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fn.opening_queries.FamDefs
-public import LeanVM.Guest.CoreMode.Fam.ResF
-public import LeanVM.Guest.CoreMode.Fam.ResExp
-public import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.CoreMode.Fam.ResExp
+import LeanVM.Guest.B1.Opening.WalkPath
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.Memory.StaticSound
+import LeanVM.Guest.Value.FieldBits
+import Clean.Circuit.Basic
+import Mathlib.Data.List.GetD
 
 /-!
 # The opening families on a path

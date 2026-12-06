@@ -6,11 +6,13 @@
 
 module
 
-public import LeanVM.Guest.B1.VerifySub.GroupOrderData
+import LeanVM.Guest.B1.VerifySub.GroupOrderData
 public import LeanVM.Guest.B1.Placement.CertifyComplete
-public import LeanVM.Guest.B1.Terminal.Layout
+import LeanVM.Guest.B1.Terminal.Layout
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Tables.GroupCert
+import LeanVM.Guest.B1.Placement.Kappas
+import Mathlib.Data.List.GetD
 
 /-!
 # Group orders

@@ -1,8 +1,8 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.LinkTranscript
-public import LeanVM.Ram.Price.Extractor.LinkReplayF0
-public import LeanVM.Ram.Price.Extractor.LinkAsmHash
+import LeanVM.Ram.Price.Extractor.LinkReplayF0
+import LeanVM.Ram.Price.Extractor.LinkAsmHash
 public import LeanVM.Ram.Price.Extractor.LinkParts
 
 /-!

@@ -9,7 +9,7 @@
 module
 
 public import LeanVM.Guest.Core
-public import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Bits
 
 namespace LeanVM.Guest.B1.Main
 

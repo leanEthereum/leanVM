@@ -18,6 +18,7 @@ if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
+import packed as packedlit
 import data
 from data import parse, as_list, head, defs
 
@@ -442,6 +443,7 @@ def render_win(pack, f):
 
 /-- `{k}`: the checks of its alignment but the pass's. -/
 theorem alignPreOk : Bridge.alignPre alignCtx Fn.«{k}».advice = true := by
+  rw [← Bridge.alignPreK_eq]
   decide +kernel
 
 end
@@ -499,15 +501,17 @@ def render_sliced(pack, f, n):
         out, j, acc = pack_st([c for _, cs in pc for c in cs], *st)
         packs.append((pc, out, st, (j, acc)))
         st = (j, acc)
-    packed = ''.join(f"/-- `{k}`: the chunks its cells' piece {m} completes. -/\ndef alignPack{m} : List ℕ :=\n  {nums(out)}\n\n"
-                     for m, (_, out, _, _) in enumerate(packs))
+    lit = lambda out: '[' + ',\n    '.join(', '.join(packedlit.nat_hex(x) for x in out[i:i + 4]) for i in range(0, len(out), 4)) + ']'
+    packed = ''.join(f"/-- `{k}`: the chunks its cells' piece {m} completes. -/\nnoncomputable def alignPack{m} : List ℕ :=\n"
+                     f"  data% {lit(out)}\n\n" for m, (_, out, _, _) in enumerate(packs))
     chain = ' ++ '.join([f'alignPack{m}' for m in range(len(packs))] + [f'[{st[1]}]'])
     files[os.path.join(OUTW, k, 'Packed.lean')] = (
         HEAD(mod=f'{base}.Packed', what=f"`{k}`'s cells packed (`Bridge.packGo`), piece by piece.")
-        + imports(['LeanVM.Guest.Bridge.ProgAlSlice']) + ns(k, f'''@[expose] public section
+        + imports(['LeanVM.Guest.Bridge.ProgAlSlice']).rstrip('\n') + '\nmeta import LeanVM.Guest.DataLit\n'
+        + 'meta import LeanVM.Guest.Packed.NatLit\n\n' + ns(k, f'''@[expose] public section
 
 {packed}/-- `{k}`: its cells packed. -/
-def alignPacked : List ℕ :=
+noncomputable def alignPacked : List ℕ :=
   {chain}
 
 end
@@ -524,6 +528,7 @@ end
 theorem alignLoc{m} :
     Bridge.packSt {piece(pc)} {a[0]} {a[1]} = (alignPack{m}, {b[0]}, {b[1]}) ∧
       {piece(pc)}.all (fun c ↦ Nat.blt c (2 ^ Bridge.cellBits)) = true := by
+  rw [← Core.flatR_eq, ← Bridge.packStK_eq, ← Bridge.locOkK_eq]
   decide +kernel
 
 end
@@ -550,10 +555,12 @@ end
 
 /-- `{k}`: the checks of its alignment but the pass's. -/
 theorem alignPreOk : Bridge.alignPre alignCtxP Fn.«{k}».advice = true := by
+  rw [← Bridge.alignPreK_eq]
   decide +kernel
 
 /-- `{k}`: its cells, piece by piece. -/
 theorem alignLocs : Fn.«{k}».cert.locs = {grp} := by
+  rw [Check.Cert.locs_eq]
   show List.flatten [{wl}] = _
   simp only [List.flatten_cons, List.flatten_nil, List.append_assoc, List.append_nil]
 

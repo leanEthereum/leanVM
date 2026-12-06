@@ -7,9 +7,18 @@ public import FORS.CoverPotential.GenericWitness
 public import FORS.SmallBudget.Linear.ForsSteps
 public import FORS.ScanSigner.Scan
 
--- FORS/Classification/WinRefined.lean
-section
+/-!
+# Honest signer from
 
+In parts:
+
+* Win refined
+* Start
+* Honest from
+* Honest signer from
+-/
+
+/-! ## Win refined -/
 @[expose] public section
 
 /-! Deterministic core of the refined classification: a winning non-stopped run of the rich
@@ -432,13 +441,13 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
     exact ⟨hne, cached_read parameterOutput highs table cacheF f entries hagree hcached _ hmem
       (chain_not_row parameterOutput highs table key hactive chain step payload hne)⟩
   set pk : PublicKey := ⟨(sampleData parameterOutput fixed highs remaining).root,
-    truncateHash parameterOutput⟩ with hpk
+    truncateHash parameterOutput⟩
   rcases SignatureWitness.accepted_recovered_classification f pk seed forgery.message forgery.signature hb
       hdata.root hverify with
     ⟨counter, hchosen, hrec⟩ | ⟨j, -, htree⟩ | ⟨hland, lay, hwots⟩
   · -- the FORS part recovers the canonical key
-    set digest := verificationDigest f pk forgery.message forgery.signature with hdigestDef
-    set index := SignatureWitness.index f pk forgery.message forgery.signature with hindex
+    set digest := verificationDigest f pk forgery.message forgery.signature
+    set index := SignatureWitness.index f pk forgery.message forgery.signature
     set leaves := digestLeaves digest with hleavesDef
     have hindex' : index = digestIndex digest := rfl
     have hleafMem : ∀ κ, Sum.inl (fleafInput (truncateHash parameterOutput) index κ (leaves κ)
@@ -711,11 +720,7 @@ def badAV (parameterOutput : HashOutput) (fixed : HiddenGraph.Table) (highs : Co
 end FORS.Security.HiddenBridge
 end
 
-end
-
--- FORS/SmallBudget/Linear/Start.lean
-section
-
+/-! ## Start -/
 @[expose] public section
 
 /-! **The linear potential on the small-budget route: the sample's setting.** The targeting,
@@ -917,11 +922,7 @@ theorem pot_start (K : Ctx) (known : Knowledge Coordinate) (_hρ : 0 ≤ K.ρ) (
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/HonestFrom.lean
-section
-
+/-! ## Honest from -/
 @[expose] public section
 
 /-! Honest reads of a class from a prepared state. `HonestWith P` asks every honest read along
@@ -1118,7 +1119,7 @@ theorem smallRoute_potentialHFrom {H : Type} [HonestInputs H HashInput]
         ENNReal.ofReal ((ρ - 1 - (total : ℝ) / 2 ^ 128) / 2 ^ 128) *
           fleafCount (IsFleafIn (truncateHash parameterOutput)) out.1.2.2.1) ≤
       ENNReal.ofReal (ρ * total / 2 ^ 128) := by
-  set K := ctxA parameterOutput fixed highs remaining prepared known ρ with hK
+  set K := ctxA parameterOutput fixed highs remaining prepared known ρ
   have hMp : (sampleModel parameterOutput highs).parse = HiddenGraph.parse K.p (candidateActive K.p) :=
     sampleModel_parse parameterOutput highs
   have hMi := sampleModel_incoming parameterOutput highs
@@ -1146,11 +1147,7 @@ end Sample
 end FORS.Security.PotentialA
 end
 
-end
-
--- FORS/SmallBudget/Linear/HonestSignerFrom.lean
-section
-
+/-! ## Honest signer from -/
 @[expose] public section
 
 /-! The honest signer meets the small route's honest-read class from the prepared cache. Its
@@ -1236,6 +1233,4 @@ theorem signerReadsGood_sample (tg : Targeting HashInput HashOutput Coordinate) 
 end Sample
 
 end FORS.Security.PotentialA
-end
-
 end

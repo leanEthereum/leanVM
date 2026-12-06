@@ -9,20 +9,20 @@ module
 
 public import LeanVM.Guest.B1.Main.MainHonestB
 public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
-public import LeanVM.Guest.B1.Main.MainGoalsDvT
-public import LeanVM.Guest.B1.Main.MainGoalsG
 public import LeanVM.Guest.B1.Da.DvBound
-public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsClT
 public import LeanVM.Guest.B1.Digest.ClaimListAtTB
 public import LeanVM.Guest.B1.Main.AggAtTB
-public import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.Batch.Node
 public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.B1.Main.AggAt
-public import LeanVM.Protocol.Verifier.DeferredShape
 public import LeanVM.Guest.B1.Main.MainGoalsHL5T
 public import LeanVM.Guest.B1.Main.AggAtT
+public import LeanVM.Guest.B1.Da.AtTB
+public import LeanVM.Guest.B1.Da.Witness
+import LeanVM.Guest.B1.Main.AggComplete
+import LeanVM.Guest.Budget.BoundedR
+import LeanVM.Guest.Value.Bits
 
 /-!
 # `main` on an honest run, for the budget

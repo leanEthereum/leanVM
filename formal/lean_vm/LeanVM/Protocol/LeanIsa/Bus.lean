@@ -7,7 +7,6 @@
 
 module
 
-import LeanVM.Protocol.LeanIsa.Read
 public import LeanVM.Protocol.LeanIsa
 
 /-!
@@ -526,7 +525,9 @@ theorem boundaryTuples_push :
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg _ (List.map_congr_left fun k _ ↦ ?_))
       exact Vector.get_ofFn _ _
-    exact (congrArg (fun l : List K ↦ tupleOf (addressOfIndex 2) l.toArray) hl).trans rfl
+    rw [show channelSep BytecodePush.toRaw = addressOfIndex 2 by decide +kernel,
+      List.append_toArray]
+    simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 
 /-- The pull side's boundary tuples: the final state, the memory finalize, the bytecode finalize. -/
 theorem boundaryTuples_pull :
@@ -561,7 +562,9 @@ theorem boundaryTuples_pull :
       simp only [List.map_cons, List.map_map]
       refine congrArg₂ _ (Vector.get_ofFn _ _) (congrArg₂ _ rfl (List.map_congr_left fun k _ ↦ ?_))
       exact Vector.get_ofFn _ _
-    exact (congrArg (fun l : List K ↦ tupleOf (addressOfIndex 2) l.toArray) hl).trans rfl
+    rw [show channelSep BytecodePull.toRaw = addressOfIndex 2 by decide +kernel,
+      List.append_toArray]
+    simp only [List.append_eq, List.cons_append, List.nil_append, hl]
 /-- How the bus views the six channels' messages. -/
 private theorem nameView_six (m : Array K) :
     nameView (StatePush.name, m) = (.push, tupleOf (addressOfIndex 0) m) ∧

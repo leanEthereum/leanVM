@@ -9,8 +9,9 @@
 module
 
 public import LeanVM.Guest.Memory.HintsIn
-public import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Memory.SizeTotal
+import LeanVM.Parameters.Field
 
 /-!
 # Heap hints resting on the path

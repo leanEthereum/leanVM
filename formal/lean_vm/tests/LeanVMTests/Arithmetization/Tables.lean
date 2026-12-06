@@ -11,12 +11,23 @@ import LeanVM.Arithmetization.Tables.Keccak
 import Clean.Circuit.WitnessGeneration
 import LeanVM.Parameters.MulN
 import LeanVM.Guest.Value.FieldBits
-
--- tests/LeanVMTests/Arithmetization/Boundary.lean
-section
+import LeanVM.GetElemDecide
+import LeanVM.Parameters.Field
 
 /-!
-# Tests: the boundary blocks
+# Tests: the boundary, the channels and the tables
+
+The parts, in order:
+
+* The boundary blocks
+* The bus channels
+* The six opcode tables
+-/
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
+
+/-!
+## The boundary blocks
 
 A classic test for kernel evaluation: the fixtures decide `E` arithmetic in the kernel. One
 prover data serves the three blocks, a four-word image (`κ = 2`) read through `imageOf` at
@@ -51,9 +62,7 @@ enforce (`bytecodeMode_fixedAt`, tested last).
 
 namespace LeanVMTests.Arithmetization.Boundary
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-
-/-! ## The fixture: four words, two slots -/
+/-! ### The fixture: four words, two slots -/
 
 /-- The image: four words, `κ = 2`. -/
 def memWords : Array (Vector K 2) := #[#v[1, K.ofBits 2], #v[K.ofBits 4, K.ofBits 5], #v[K.ofBits 7, K.ofBits 8], #v[0, 0]]
@@ -95,7 +104,7 @@ theorem fetch_at (i : ℕ) (ins : LeanIsaInstruction) (hi : i < 2 ^ bProg.logSiz
   rw [show addressOfIndex i = addressOfIndex ((⟨i, hi⟩ : Fin (2 ^ bProg.logSize)) : ℕ) from rfl,
     LeanIsaProgram.fetch_gpow, hd]
 
-/-! ## The three blocks are their flushes (`layout.rs`) -/
+/-! ### The three blocks are their flushes (`layout.rs`) -/
 
 /-- The memory block: the seed push at count `1`, the finalize pull at `cntFin`, on the memory
 pair; the row's limbs come first (`⟨m, idx, cntFin⟩`), as the committed columns do. -/
@@ -148,7 +157,7 @@ example (env : Environment K) :
   rw [verifier_pull_eval]
   rfl
 
-/-! ## The public input -/
+/-! ### The public input -/
 
 -- The four lanes, and nothing else: the sentinel counter is the verifier's constant.
 #guard (toElements (⟨#v[1, K.ofBits 2, K.ofBits 3, K.ofBits 4]⟩ : PublicIO K)).toList = [1, K.ofBits 2, K.ofBits 3, K.ofBits 4]
@@ -157,7 +166,7 @@ example (env : Environment K) :
 -- Four coordinates.
 example : size PublicIO = 4 := rfl
 
-/-! ## The memory block -/
+/-! ### The memory block -/
 
 /-- The honest seed row of word `1`: `(g^1, g^3, (4, 5))`, read three times. -/
 def memRow1 : MemRow K := ⟨#v[K.ofBits 4, K.ofBits 5], addressOfIndex 1,
@@ -218,7 +227,7 @@ example (cntFin : K) (m : Vector K 2) : ¬ MemSpec ⟨m, addressOfIndex 4, cntFi
     Option.map_none] at h
   cases h
 
-/-! ## The bytecode block -/
+/-! ### The bytecode block -/
 
 /-- The honest seed row of slot `0`: the `XOR` entry, executed twice. -/
 def bcRow0 : BytecodeRow K :=
@@ -301,7 +310,7 @@ example (cntFin opcode : K) (op : Vector K 12) :
   rw [LeanIsaProgram.fetch, gLog?_gpow_eq_none (by decide) (by decide), Option.map_none] at hfetch
   cases hfetch
 
-/-! ## The blocks as preallocated components -/
+/-! ### The blocks as preallocated components -/
 
 /-- The blocks are named for the prover data Clean derives from their rows: the memory block's
 rows are the `"mem"` table that `imageOf` reads. -/
@@ -330,13 +339,8 @@ example : ¬ (bytecodeMode bProg).FixedAt 0 bcRow0' := fun h ↦
 
 end LeanVMTests.Arithmetization.Boundary
 
-end
-
--- tests/LeanVMTests/Arithmetization/Channels.lean
-section
-
 /-!
-# Tests: the bus channels
+## The bus channels
 
 A classic test for kernel evaluation. The six channels' separators and directions are pinned
 against specification §5.1 and `tables.rs`, the three element orders against §6.1, §6.2,
@@ -358,9 +362,7 @@ balance, a pull alone does not.
 
 namespace LeanVMTests.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-
-/-! ## Separators and directions (specification §5.1; `tables.rs`) -/
+/-! ### Separators and directions (specification §5.1; `tables.rs`) -/
 
 #guard channelSep StatePull.toRaw = addressOfIndex 0
 #guard channelSep StatePush.toRaw = addressOfIndex 0
@@ -401,7 +403,7 @@ def foreign : RawChannel K where
 #guard channelDir foreign = .push
 example : channelSep foreign ≠ channelSep MemPull.toRaw := by decide +kernel
 
-/-! ## Element orders (specification §6.1, §6.2, §6.4; `tables.rs`) -/
+/-! ### Element orders (specification §6.1, §6.2, §6.4; `tables.rs`) -/
 
 def st : Registers K := ⟨addressOfIndex 3, addressOfIndex 5⟩
 def mm : MemMsg K := ⟨addressOfIndex 3 * addressOfIndex 5, addressOfIndex 2, #v[K.ofBits 7, K.ofBits
@@ -435,7 +437,7 @@ example : (toElements Registers.initial).toList = [1, 1] := by
   rw [regs_toElements]
   rfl
 
-/-! ## The sixteen-slot tuples (specification §5.1) -/
+/-! ### The sixteen-slot tuples (specification §5.1) -/
 
 #guard (busTuple StatePull.toRaw (toElements st).toList).toList =
   [1, addressOfIndex 3, addressOfIndex 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -453,7 +455,7 @@ example : (busTuple MemPull.toRaw (toElements mm).toList)[0] = g ∧
   simp only [busTuple_getElem, memMsg_toElements]
   decide +kernel
 
-/-! ## The read gadgets (specification §6.2 "Flush rules") -/
+/-! ### The read gadgets (specification §6.2 "Flush rules") -/
 
 /-- `memRead` is a `pull` then a `push`, the count advanced by `g`. -/
 example (a c : Expression K) (v : Vector (Expression K) 2) :
@@ -504,7 +506,7 @@ example (env : Environment K) : Expression.eval env (-1 : Expression K) = 1 := b
   show (-1 : K) * 1 = 1
   decide
 
-/-! ## The image in the prover data -/
+/-! ### The image in the prover data -/
 
 /-- Two memory words, matched on arity so that the kernel never compares table names. The
 program has no table: it is public. -/
@@ -633,7 +635,7 @@ example (b : BytecodeMsg K) (data data' : ProverData K) :
 /-- The state pull guarantees nothing. -/
 example (s : Registers K) (data : ProverData K) : StatePull.Guarantees s data := trivial
 
-/-! ## Clean's bus over `K` -/
+/-! ### Clean's bus over `K` -/
 
 /-- `-1 = 1` in `K`: a multiplicity carries no direction; the interaction's `direction` does. -/
 example : (-1 : K) = 1 := by decide
@@ -691,13 +693,8 @@ example (v : Vector K 4) : ¬ BalancedInteractions [memInteraction .pull v] := b
 
 end LeanVMTests.Arithmetization
 
-end
-
--- tests/LeanVMTests/Arithmetization/Tables.lean
-section
-
 /-!
-# Tests: the six opcode tables
+## The six opcode tables
 
 A classic test for kernel evaluation: the fixtures decide `E` arithmetic and `Regs`
 equalities in the kernel. One prover data serves the five small tables: a thirty-two-word image
@@ -738,9 +735,7 @@ verifier's `keccak_f` (`crates/verifier/src/hash.rs`) computes it.
 
 namespace LeanVMTests.Arithmetization.Tables
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization
-
-/-! ## The fixture: one image -/
+/-! ### The fixture: one image -/
 
 -- The executor test `mul_128bit_word` (`cpu/mod.rs`): the operands `x`, `y`
 -- and the product `x · y`.
@@ -821,7 +816,7 @@ theorem read_lit (k : ℕ) (a b : K) (hk : k < 32 := by decide)
 /-- `g · g^k = g^(k + 1)`, oriented for `simp`. -/
 theorem g_mul_gpow (k : ℕ) : g * addressOfIndex k = addressOfIndex (k + 1) := (gpow_succ k).symm
 
-/-! ## `XOR` -/
+/-! ### `XOR` -/
 
 /-- The honest `XOR` row at `pc = g^0`, `fp = 1`: operands `g^2, g^3, g^4`, the words `x`, `y`. -/
 def xorRow : XorRow K :=
@@ -899,7 +894,7 @@ example (get : ℕ → K) :
   rw [show xorRow'.fp * xorRow'.oA = 1 * addressOfIndex 2 from rfl, one_mul, read_at 2 #v[x0, x1]] at hA
   exact absurd (Option.some.inj hA) (by decide +kernel)
 
-/-! ## `MUL_NATIVE` -/
+/-! ### `MUL_NATIVE` -/
 
 /-- The four-product coordinates of the Rust operands are the Rust product. -/
 example : E.ofLimbs xyLanes[0] xyLanes[1] = mulXY := by decide +kernel
@@ -944,7 +939,7 @@ example (get : ℕ → K) :
   rw [show mulRow'.fp * mulRow'.oB = 1 * addressOfIndex 3 from rfl, one_mul, read_at 3 #v[y0, y1]] at hB
   exact absurd (Option.some.inj hB) (by decide +kernel)
 
-/-! ## `SET_CONSTANT` -/
+/-! ### `SET_CONSTANT` -/
 
 /-- The honest `SET_CONSTANT` row at `pc = g^2`: the immediate `7 + 8·y` at `g^6`. -/
 def setRow : SetRow K := ⟨addressOfIndex 2, 1, addressOfIndex 6, #v[K.ofBits 7, K.ofBits 8], 1, 1⟩
@@ -982,7 +977,7 @@ example (get : ℕ → K) :
   rw [show setRow'.fp * setRow'.o = 1 * addressOfIndex 6 from rfl, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8]] at hk
   exact absurd (Option.some.inj hk) (by decide +kernel)
 
-/-! ## `DEREF` -/
+/-! ### `DEREF` -/
 
 /-- The honest `DEREF` row at `pc = g^3` in `pc` mode (`f_pc = 1`, `f_fp = 0`): pointer `g^8`
 at `g^7`, local cell `g^9`, target `g^8 · 1` holding `g² · g^3`. -/
@@ -1110,7 +1105,7 @@ example (pc : K) (data : ProverData K) :
     decide +kernel
   exact nomatch h.symm.trans hdec
 
-/-! ## `JUMP` -/
+/-! ### `JUMP` -/
 
 /-- The honest `JUMP` row at `pc = g^4`, taken: `c = 1`, `d = g^6`, `f = 1`. -/
 def jumpRow : JumpRow K := ⟨addressOfIndex 4, 1, addressOfIndex 10, addressOfIndex 11,
@@ -1193,7 +1188,7 @@ booleanity of `b` alone would have accepted `b = 1`. -/
 example (w b : K) (h1 : b + 0 * w = 0) (h2 : 0 * (b + 1) = 0) : b = 0 := by
   simpa using flags_sound h1 h2
 
-/-! ## `KECCAK` -/
+/-! ### `KECCAK` -/
 
 -- The executor test `keccak_permutes_in_both_layouts` at leanVM 4af2cddd, its first permutation:
 -- the input lanes (the words `a, b, a, b`, the padding's first byte in lane `8`, its last bit in
@@ -1387,5 +1382,3 @@ example (next : Registers K) : ¬ KeccakSpec keccakRowOne next (dataOf (kMemOf w
     decide +kernel
 
 end LeanVMTests.Arithmetization.Tables
-
-end

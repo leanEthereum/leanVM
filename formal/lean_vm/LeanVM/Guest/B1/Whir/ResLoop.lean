@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Whir.ResQuery
 public import LeanVM.Guest.QueryRecord
+import Mathlib.Data.List.GetD
 
 /-!
 # The residual loop
@@ -27,7 +28,7 @@ the first `bj` queries. `chain_mul_pow`: `λ^n` times a chain from `0` is `Σ_k 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
-open LeanVM.Guest.Value LeanVM.Protocol.Verifier
+open LeanVM.Protocol.Verifier
 
 @[expose] public section
 

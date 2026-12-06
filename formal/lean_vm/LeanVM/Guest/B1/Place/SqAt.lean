@@ -10,8 +10,9 @@ module
 public import LeanVM.Guest.B1.Bits.QueryWindowsAt
 public import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«level_positions__L_loop0»
+import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
 import LeanVM.Guest.StmtsAppend
+import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
 # The squeeze loop, placed

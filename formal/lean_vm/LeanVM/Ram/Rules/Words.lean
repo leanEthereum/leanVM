@@ -1,9 +1,11 @@
 module
 
-public import LeanVM.Ram.Rules.CoreScalar
-public import LeanVM.Ram.Rules.CoreCall
-public import LeanVM.Ram.Rules.CoreData
+import LeanVM.Ram.Rules.CoreScalar
+import LeanVM.Ram.Rules.CoreCall
+import LeanVM.Ram.Rules.CoreData
 import LeanVM.Ram.Lang.Rewrite
+public import LeanVM.Ram.Runs
+import LeanVM.Ram.Lang.FieldMul
 
 /-!
 # Rules: words, `K`, bytes, `decide`

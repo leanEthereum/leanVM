@@ -8,11 +8,12 @@ module
 
 public import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
 public import LeanVM.Guest.B1.Sig.BlockPops
-public import LeanVM.Guest.B1.Sig.PopsKit
+import LeanVM.Guest.B1.Sig.PopsKit
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«sp_wots»
+import LeanVM.Guest.Data.ValNames.sp_wots
 import LeanVM.Guest.StmtsAppend
+import Mathlib.Data.List.GetD
 
 /-!
 # `sp_wots`'s pops

@@ -9,6 +9,10 @@ module
 public import LeanVM.Guest.B1.Whir.Finish
 import LeanVM.ToMathlib.List
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Whir.FinishSplit
+public import LeanVM.Guest.B1.Eq.MeaningP
+import LeanVM.Guest.B1.Whir.OodW
+import Mathlib.Data.List.GetD
 
 /-!
 # The finish, soundly

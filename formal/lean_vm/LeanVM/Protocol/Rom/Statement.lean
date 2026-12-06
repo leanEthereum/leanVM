@@ -10,13 +10,7 @@ module
 
 public import Statement.LeanVm
 public import LeanVM.Protocol.Errors
-import LeanVM.Facts.Verifier
-import LeanVM.Protocol.Extraction.Defs
-import Statement.Fast.Keccak
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 public import VCVio.EvalDist.ProbabilityNotation
 public import LeanVM.Protocol.WithHash
 

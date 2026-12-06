@@ -7,8 +7,10 @@
 
 module
 
-public import LeanVM.Guest.B1.Gkr.Spec
+import LeanVM.Guest.B1.Gkr.Spec
 public import LeanVM.Guest.B1.Tables.RunF
+public import LeanVM.Guest.B1.Sumcheck.MeaningP
+import LeanVM.Guest.B1.Common.Run
 
 /-!
 # The GKR walk, read back

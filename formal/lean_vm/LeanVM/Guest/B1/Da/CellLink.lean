@@ -11,7 +11,6 @@ public import LeanVM.Guest.B1.Da.CellRef
 -- Read by the check; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
 public import LeanVM.Guest.Pack.P7.Core
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
-import LeanVM.Guest.Data.Source
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Da.CellRef
 

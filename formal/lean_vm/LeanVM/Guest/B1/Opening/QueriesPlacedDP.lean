@@ -7,10 +7,16 @@
 
 module
 
-public import LeanVM.Guest.B1.Opening.QueriesPlacedP3
-public import LeanVM.Guest.B1.Bits.QueryWindowsAt
-public import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Opening.QueriesPlacedP3
+import LeanVM.Guest.B1.Bits.QueryWindowsAt
+import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Opening.QueriesPlaced1
+public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
+import LeanVM.Guest.B1.Opening.QueriesPlaced5
+import LeanVM.Guest.B1.Opening.QueriesPlaced2
+import LeanVM.Guest.B1.Main.CompleteP
+import LeanVM.Guest.B1.Opening.WalkPath
 
 /-!
 # `opening_queries`, `CompleteAtEP`

@@ -7,23 +7,24 @@
 
 module
 
-public import LeanVM.Guest.B1.Tables.VtC.FFinal
+import LeanVM.Guest.B1.Tables.Vt.AsmFinal
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_tables»
+import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 public import LeanVM.Guest.B1.Tables.Vt.SpecPhase
 public import LeanVM.Guest.B1.Tables.VtC.FData
-public import LeanVM.Guest.B1.Tables.VtC.FEvals
+public import LeanVM.Guest.B1.Tables.Vt.AsmForms
+public import LeanVM.Guest.B1.Eq.MeaningP
 
 /-!
 # The table phase's evaluations and final check, complete
 
 `vtF_complete`: the window (`vtF_window`) and the final check `assert air_acc == claim`, which
 holds since `air_acc` (`σ 5627`) is `termsPure`'s terminal value over the six tables
-(`vt_asm_finalF`) and the table sumcheck's final claim `σ 2336` is it (`hfin`, the
+(`vt_asm_final_acc`) and the table sumcheck's final claim `σ 2336` is it (`hfin`, the
 specification's check of the honest run). It also gives what follows: the evaluations' values,
-the sponge after them (`vt_evals_fsF`), and `VtF`.
+the sponge after them (`vt_evals_fs`), and `VtF`.
 -/
 
 /-!
@@ -295,10 +296,10 @@ theorem vtF_complete (hl : args.length = 21) (bc : List K) (hbc : bc.length = 2 
   have hwin := vtF_window (w := w) hl (by omega) hcur hW (by omega) hkbt hgn hhn hcp
     (pe := prefixProd 1 as bs) (fun j hj ↦ hpre j hj)
   have hV := vtF_of_vsh hwin
-  have hfinG := vt_asm_finalF hV bc hbc hr hkbt hP hC hpull hz1 hxi hwl hW hgn hhn hnp hpl hcp
+  have hfinG := vt_asm_final_acc hV bc hbc hr hkbt hP hC hpull hz1 hxi hwl hW hgn hhn hnp hpl hcp
     hpe hchi
   have e6817 : vtσ rd w args (.n (val% «verify_tables» "air_acc@6")) = vtσ rd w args (.n (val% «verify_tables» "claim")) := hfinG.symm.trans hfin
-  refine ⟨?_, hV, ?_, vt_evals_fsF hV, e6817⟩
+  refine ⟨?_, hV, ?_, vt_evals_fs hV, e6817⟩
   · rw [stmtsEqb_sound vtF_split]
     intro s hs
     rcases List.mem_append.mp hs with hs | hs

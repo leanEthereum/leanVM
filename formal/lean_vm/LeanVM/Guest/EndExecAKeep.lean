@@ -8,14 +8,27 @@
 module
 
 public import LeanVM.Guest.EndExecA
-public import LeanVM.Guest.EndExecYKeep
-public import LeanVM.Guest.EndExecYAl
+import LeanVM.Guest.EndExecYKeep
+import LeanVM.Guest.EndExecYAl
 public import LeanVM.Guest.Memory.Bump
 public import LeanVM.Guest.Bridge.StepOff
 public import LeanVM.Guest.EndExecCUsed
 import all LeanVM.Guest.Data.Functions
 import all Statement.Data.AdviceHints
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.EndExecY
+import LeanVM.Guest.EndExecCAlign
+import LeanVM.Guest.EndExecJumpCells
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.EndExecXOp
+import LeanVM.Guest.Mode.HintsCtx
+import LeanVM.Guest.Mode.InvStep
+import LeanVM.Prover.ExecuteSound
+import LeanVM.Guest.B2C.Table
+import LeanVM.Guest.B2C.Frame
+import LeanVM.Guest.Bytecode
+import LeanVM.Semantics.Lemmas
+import Clean.Air.Verifier
 
 /-!
 # The bump pointer's track along the run

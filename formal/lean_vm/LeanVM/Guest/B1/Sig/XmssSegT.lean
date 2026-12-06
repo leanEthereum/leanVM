@@ -10,11 +10,11 @@ module
 
 public import LeanVM.Guest.B1.Sig.XmssT
 public import LeanVM.Guest.B1.Sig.XmssWindows
-public import LeanVM.Guest.B1.Sig.XmssGroups
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main_loop2»
-import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Sig.WotsT
 
 /-!
 # The leanXMSS check in `main_loop2`, as a template

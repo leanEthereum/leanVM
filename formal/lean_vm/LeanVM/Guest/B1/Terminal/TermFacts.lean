@@ -7,13 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Terminal.Holds
-public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
+import LeanVM.Guest.Data.ValNames.check_opening_terminal
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Terminal.Template
+public import LeanVM.Guest.B1.Fwd.Eval
+import LeanVM.Guest.B1.Terminal.HoldsOf
+import LeanVM.Guest.B1.Common.Find
 
 /-!
 # `check_opening_terminal`'s body, for completeness

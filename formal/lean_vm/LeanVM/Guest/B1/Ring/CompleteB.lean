@@ -7,13 +7,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Ring.WeightComplete
-public import LeanVM.Guest.B1.Tables.FlatAtT
-public import LeanVM.Guest.B1.KeccakGkr.FlatGB
+import LeanVM.Guest.B1.Ring.WeightComplete
+import LeanVM.Guest.B1.Tables.FlatAtT
+import LeanVM.Guest.B1.KeccakGkr.FlatGB
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«ring_switch_weight»
+import LeanVM.Guest.Data.ValNames.ring_switch_weight
+public import LeanVM.Guest.B1.Eq.RsPlaced
+public import Statement.Verifier.RingSwitch
 
 /-!
 # The ring switch, placed, within a bound

@@ -7,11 +7,12 @@
 module
 
 public import LeanVM.Guest.B1.Digest.ClaimListPops
-public import LeanVM.Guest.B1.Main.MainGoalsHKid
-public import LeanVM.Guest.Budget.FinalP
+import LeanVM.Guest.B1.Main.MainGoalsHKid
 public import LeanVM.Guest.B1.Main.MainHonestBudgetBR
-public import LeanVM.Guest.Budget.Final
+import LeanVM.Guest.Budget.Final
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.B1.Main.MainPushes
+import LeanVM.Guest.Budget.BoundedR
 
 /-!
 # `main`'s claim lists, with their pops

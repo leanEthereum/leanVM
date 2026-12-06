@@ -6,14 +6,17 @@
 
 module
 
-public import LeanVM.Guest.B1.Whir.CHonLvCM
+import LeanVM.Guest.B1.Whir.CHonLvCM
 public import LeanVM.Guest.B1.Whir.CHonStep
-public import LeanVM.Guest.B1.Whir.CHonLvP
+import LeanVM.Guest.B1.Whir.CHonLvP
 public import LeanVM.Guest.B1.Whir.Facts
-public import LeanVM.Guest.B1.Whir.CHonLvs
-public import LeanVM.Guest.B1.Whir.CHonComp
+import LeanVM.Guest.B1.Whir.CHonLvs
+import LeanVM.Guest.B1.Whir.CHonComp
 public import LeanVM.Guest.B1.Whir.CHonFin
-public import LeanVM.Guest.B1.Whir.CHonRes
+import LeanVM.Guest.B1.Whir.CHonRes
+import LeanVM.Guest.B1.Whir.CHonMemFin
+import LeanVM.Guest.B1.Whir.CHonMemLv
+import Mathlib.Data.List.GetD
 
 /-!
 ## The final level's FinC and the closing rounds' TailC at the honest data, from `OsHA`.

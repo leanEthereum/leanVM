@@ -7,14 +7,19 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.PlacedLib
-public import LeanVM.Guest.B1.Digest.LoopComplete
+import LeanVM.Guest.B1.Digest.LoopComplete
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
-public import LeanVM.Guest.B1.Main.KidsT
+import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
-public import LeanVM.Guest.B1.Main.RelAtInP
+import LeanVM.Guest.B1.Main.RelAtInP
 public import LeanVM.Guest.B1.Main.MainPops
 public import LeanVM.Guest.Budget.BoundedL
+import LeanVM.Guest.B1.Da.AtBase
+import LeanVM.Guest.B1.Da.LevelsComplete
+import LeanVM.Guest.Memory.GuestWf
+import LeanVM.Guest.B1.Digest.Loops
+import LeanVM.Guest.B1.Digest.Range
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # Loops of atoms, placed with their pops

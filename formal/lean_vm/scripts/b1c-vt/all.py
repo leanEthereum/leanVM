@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write every module `scripts/b1c-vt` generates from `verify_tables`' core IR and the guest's
 constants: `LeanVM/Guest/B1/Tables/Vt/*` (the templates `FormsT*`, `SortT`, `SharedT`, the totals,
-the selectors, the forms' data) and their completeness twins in `Tables/VtC/`. Run from `lean_vm`
+the selectors, the forms' data) and the completeness' generated modules in `Tables/VtC/`. Run from `lean_vm`
 after `guest-core` (`regen-guest.sh`, step `vt`):
 
     python3 -I scripts/b1c-vt/all.py [--check]
@@ -33,14 +33,11 @@ JOBS = [
     (['genshared.py'], ['Vt/SharedT'], None),
     (['gensort.py'], ['Vt/SortT'], None),
     (['gentotal.py'], ['Vt/PushPad', 'Vt/PushFw', 'Vt/PullTotal', 'Vt/CountTotal'], None),
-    (['genpull.py'], ['Vt/PullSels'], None),
+    (['genpull.py'], ['Vt/PullSels', 'VtC/APull'], None),
 ] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(5)] + [
     (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
     (['genair.py'], ['Vt/Air'], None),
     (['gencsort.py'], ['VtC/SGrpT'], None),
-    (['gentwins.py'], [f'VtC/F{b}' for b in
-                       ['Forms0', 'Forms1', 'Forms2', 'Forms3', 'Forms4', 'Forms5', 'Forms5a', 'Forms5b', 'Air']], None),
-    (['genbtwin.py'], [], 'VtC/BTwin'),
     (['genaux.py'], [], 'VtC/RcReads'),
     (['genbglue.py'], [], 'VtC/BGlueGen'),
     (['genstores.py'], [], 'VtC/Stores'),

@@ -7,13 +7,40 @@ public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.EvalDist.ProbabilityBounds
 public import Mathlib.Data.BitVec
 
--- FORS/Scheme/Recovery.lean
-section
+/-!
+# Position
+
+In parts:
+
+* Recovery: what the signer produces, the verifier accepts
+* Pruning
+* Exhausting a search
+* The counter search
+* Uniform
+* Digest view
+* What one encoding trial rejects
+* Domains
+* Landing
+* Correctness
+* Landed digest
+* Verification cost
+* Encoding
+* Tree
+* Chain
+* Fors
+* Verifier
+* Wots
+* Hidden
+* Signature
+* Configurations
+* Price
+* Position
+-/
 
 @[expose] public section
 
 /-!
-# Recovery: what the signer produces, the verifier accepts
+## Recovery: what the signer produces, the verifier accepts
 
 One-time recovery returns the leaf the signer built,
 and each FORS path returns its node. Scheme/Pruning.lean adds the surrogate spine;
@@ -443,11 +470,7 @@ end Key
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/Pruning.lean
-section
-
+/-! ## Pruning -/
 @[expose] public section
 
 /-!
@@ -654,15 +677,10 @@ theorem eval_treeFold_pruned_path (parameter : PublicParameter) (lay : Layer) (t
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/Search.lean
-section
-
 @[expose] public section
 
 /-!
-# Exhausting a search
+## Exhausting a search
 
 Both of the signer's searches walk a sequence of distinct hash inputs and stop at the first answer
 that is accepted: the randomizer search over trial numbers, the counter search over counters. This
@@ -757,15 +775,10 @@ theorem probEvent_searchLoop (inputs : Nat → HashInput) (decode : HashOutput �
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/Counter.lean
-section
-
 @[expose] public section
 
 /-!
-# The counter search
+## The counter search
 
 `otsSign` is the search of `GraphView/Position.lean` run over the encoding inputs: the counter rides in the
 hashed bytes, so the inputs below the wrap are distinct, and the trial budget is exactly the wrap.
@@ -805,11 +818,7 @@ theorem encodeInput_inj (parameter : PublicParameter) (lay : Layer) (tree : Tree
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/Uniform.lean
-section
-
+/-! ## Uniform -/
 @[expose] public section
 
 /-! Uniform bit extraction. -/
@@ -890,11 +899,7 @@ theorem probEvent_uniform_truncateHash_mem (targets : Finset Digest) :
 end FORS
 end
 
-end
-
--- FORS/Scheme/DigestView.lean
-section
-
+/-! ## Digest view -/
 @[expose] public section
 
 /-!
@@ -1368,15 +1373,10 @@ instance (revealed : Disclosures) : DecidablePred (Covered revealed) := fun view
 end FORS.Concrete
 end
 
-end
-
--- FORS/Scheme/Encoding.lean
-section
-
 @[expose] public section
 
 /-!
-# What one encoding trial rejects
+## What one encoding trial rejects
 
 A trial keeps the low `128` bits of a uniform answer, and that truncation is uniform on digests
 (`probEvent_uniform_truncateHash_mem`). So one trial accepts exactly as often as a uniform digest
@@ -1428,11 +1428,7 @@ theorem failMass_encoding_add_le :
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/Domains.lean
-section
-
+/-! ## Domains -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -1728,11 +1724,7 @@ theorem messageDigestInput_injective {parameter parameter' : PublicParameter} {r
 end FORS.Security
 end
 
-end
-
--- FORS/Scheme/Landing.lean
-section
-
+/-! ## Landing -/
 @[expose] public section
 
 /-! Exact probability that a fresh message digest lands in the kept subtree; a full key keeps every index. -/
@@ -1788,11 +1780,7 @@ theorem landed_full (parameter : PublicParameter) (index : Index) : Landed param
 end FORS
 end
 
-end
-
--- FORS/Scheme/Correctness.lean
-section
-
+/-! ## Correctness -/
 @[expose] public section
 
 /-! What the honest signer's runs are on a fixed hash function, for every height and shape: each
@@ -2111,11 +2099,7 @@ theorem finishSign_spec (secretKey : Seeded.SecretKey) (message : Message)
 end FORS.Completeness
 end
 
-end
-
--- FORS/Scheme/LandedDigest.lean
-section
-
+/-! ## Landed digest -/
 @[expose] public section
 
 section
@@ -2229,11 +2213,7 @@ end FORS.Lifetime
 end
 end
 
-end
-
--- FORS/Scheme/VerificationCost.lean
-section
-
+/-! ## Verification cost -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -2610,11 +2590,7 @@ theorem verification_compressions (f : QueryImpl HashSpec Id) (pk : PublicKey)
 end FORS.Cost
 end
 
-end
-
--- FORS/Classification/Encoding.lean
-section
-
+/-! ## Encoding -/
 @[expose] public section
 
 /-! Candidate WOTS+C encoding classification and exact small-neighborhood bounds.
@@ -2885,11 +2861,7 @@ theorem decodingDigests_card_le (words : Finset Encoding) :
 end FORS.Security.EncodingCode
 end
 
-end
-
--- FORS/Classification/Tree.lean
-section
-
+/-! ## Tree -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -3070,8 +3042,6 @@ theorem quotient_eq_of_parent_bit_eq (index reference level : Nat)
         have hr : (reference / 2 ^ level).testBit 0 = true := hbit'.symm.trans hi
         rw [Nat.mod_two_eq_one_iff_testBit_zero.mpr hi,
           Nat.mod_two_eq_one_iff_testBit_zero.mpr hr]
-  have hx := Nat.div_add_mod (index / 2 ^ level) 2
-  have hy := Nat.div_add_mod (reference / 2 ^ level) 2
   omega
 
 /-- A different input at the same node address hits the reference value at that address. -/
@@ -3220,11 +3190,7 @@ theorem inside_subtree_treeFold_witness (f : QueryImpl HashSpec Id)
 end FORS.Security
 end
 
-end
-
--- FORS/Classification/Chain.lean
-section
-
+/-! ## Chain -/
 @[expose] public section
 
 /-! Chain divergence and prefix-inversion contacts on the actual verifier query trace.
@@ -3434,7 +3400,6 @@ theorem recover_frontier (reference digit : Digit) (value : Digest) (trace : Lis
     (hforward : ¬ForwardMatch f parameter lay tree leaf chainIdx secret reference trace) :
     walkValue f parameter lay tree leaf chainIdx digit.val value (reference.val - digit.val) =
       honestChain f parameter lay tree leaf chainIdx secret reference.val := by
-  have hd : reference.val ≤ chainLength - 1 := Nat.le_pred_of_lt reference.isLt
   simpa only [Nat.add_sub_of_le hbelow] using recover_canonical_above f parameter lay tree leaf
     chainIdx secret reference digit value trace (reference.val - digit.val)
     (by omega) (by omega) hendpoint hrun hforward
@@ -3498,11 +3463,7 @@ end Chain
 end FORS.Security
 end
 
-end
-
--- FORS/Classification/Fors.lean
-section
-
+/-! ## Fors -/
 @[expose] public section
 
 /-!
@@ -3747,11 +3708,7 @@ end Fors
 end FORS.Security
 end
 
-end
-
--- FORS/Classification/Verifier.lean
-section
-
+/-! ## Verifier -/
 @[expose] public section
 
 /-! The verifier's walk up the layers exposes, at every layer, its WOTS+C leaf and its Merkle fold in
@@ -3991,11 +3948,7 @@ theorem verified_layers (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : 
 end FORS.Security
 end
 
-end
-
--- FORS/Classification/Wots.lean
-section
-
+/-! ## Wots -/
 @[expose] public section
 
 set_option backward.isDefEq.respectTransparency false
@@ -4210,11 +4163,7 @@ theorem otsLeaf_classification (message : HashInput) (hmessage : message.length 
 end FORS.Security.Wots
 end
 
-end
-
--- FORS/Classification/Hidden.lean
-section
-
+/-! ## Hidden -/
 @[expose] public section
 
 /-! The stopped hidden-row proof uses one hidden predecessor guess or one noncanonical
@@ -4302,11 +4251,7 @@ theorem Opening.covered_or_hidden (f : QueryImpl HashSpec Id) (parameter : Publi
 end FORS.Security.Fors
 end
 
-end
-
--- FORS/Classification/Signature.lean
-section
-
+/-! ## Signature -/
 @[expose] public section
 
 /-!
@@ -4549,11 +4494,7 @@ def ForsException (f : QueryImpl HashSpec Id) (pk : PublicKey) (seed : MasterSee
 end FORS.Security.SignatureWitness
 end
 
-end
-
--- FORS/Configurations.lean
-section
-
+/-! ## Configurations -/
 @[expose] public section
 
 /-! **The configuration's size and verification cost.** Height 26, three layers of 10 + 8 + 8, FORS
@@ -4600,11 +4541,7 @@ end h26_layered_k24
 end FORS.Configurations
 end
 
-end
-
--- FORS/CoverPotential/Price.lean
-section
-
+/-! ## Price -/
 @[expose] public section
 
 /-! The FORS price over multisets of disclosed kept views. A target view is covered when, in every
@@ -4694,11 +4631,7 @@ theorem excess_mono {V : Type} {g : Multiset V → ℝ≥0∞} (hmono : Monotone
 end FORS.Security.ForsPrice
 end
 
-end
-
--- FORS/GraphView/Position.lean
-section
-
+/-! ## Position -/
 @[expose] public section
 
 /-! Finite structural positions and their exact serialized addresses. The position type deliberately
@@ -4944,6 +4877,4 @@ end Position
 
 end Security
 end FORS
-end
-
 end

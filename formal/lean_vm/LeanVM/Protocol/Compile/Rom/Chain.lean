@@ -7,7 +7,6 @@
 
 module
 
-public import LeanVM.Protocol.Compile.Rom.Replay
 public import LeanVM.Protocol.Compile.Rom.Extract
 
 /-!

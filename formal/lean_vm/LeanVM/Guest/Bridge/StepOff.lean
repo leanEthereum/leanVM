@@ -8,6 +8,10 @@ module
 
 public import LeanVM.Guest.Bridge.StepRule
 import LeanVM.Guest.StmtsAppend
+import LeanVM.Guest.Bridge.AlignJump
+import LeanVM.Guest.Bridge.AlignTrack
+import LeanVM.Guest.Logic
+import LeanVM.Semantics.Lemmas
 
 /-!
 # What a step did at its offset
@@ -306,6 +310,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
     have hlen1 : calls es' = [] → (calls (e.pre ++ e.es)).length = e.nc + 1 := fun hnil ↦ by
       rw [← hfull, ← hnc, calls_append', hes', Ent.nc, List.length_append]
       simp only [calls, List.filterMap_cons, Ev.call?, List.filterMap_append] at hnil ⊢
+      clear * - hnil
       split_ifs <;> simp_all
     by_cases h0 : e.σ c = 0
     · have h0' : e'.σ c = 0 := hσ ▸ h0

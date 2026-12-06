@@ -4,13 +4,30 @@ public import Common.Indiff.Games
 public import Common.Indiff.Support
 public import Common.Fold
 
--- Common/Indiff/Proj.lean
-section
+/-!
+# Main
+
+In parts:
+
+* Indifferentiability: exact projections between the games
+* Indifferentiability: the invariant of the combined game
+* Indifferentiability: consequences of the invariant
+* Indifferentiability: the forward step keeps the invariant
+* Indifferentiability: the hash step keeps the invariant
+* Indifferentiability: the invariant holds along every run
+* Indifferentiability: postponing the sponge's path queries
+* Indifferentiability: the simulator's path oracle is queried only at rooted paths
+* Indifferentiability: the simulator over path values is the simulator
+* Indifferentiability: the combined game's real side is the real world over random functions
+* Indifferentiability: a random permutation is a random function, up to collisions
+* Indifferentiability: the collision bound
+* Indifferentiability of the sponge from a random oracle
+-/
 
 @[expose] public section
 
 /-!
-# Indifferentiability: exact projections between the games
+## Indifferentiability: exact projections between the games
 
 The combined game's ideal side is the visible game once the full view is forgotten
 (`map_run_combIdeal`), and the visible game without the sponge's path queries is the simulator
@@ -94,15 +111,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Inv.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the invariant of the combined game
+## Indifferentiability: the invariant of the combined game
 
 The combined game's two views answer alike as long as two things have not happened:
 
@@ -334,15 +346,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/InvLemmas.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: consequences of the invariant
+## Indifferentiability: consequences of the invariant
 
 Without collisions, the states at the end of the rooted and hidden paths have distinct
 capacities (`sv_cap_inj`), so distinct paths have distinct sponge nodes (`node_inj`), and the
@@ -531,25 +538,16 @@ theorem gEdge_fst_inj (hS : Struct P iv cs c) (hC : VisCons cs.sim) (hEC : ¬ EC
     {e e' : SpState Dg E C × SpState Dg E C} (he : GEdge P iv cs c e)
     (he' : GEdge P iv cs c e') (h : e.1 = e'.1) : e = e' := by
   -- every edge is a visible edge or the edge into a known path's value
-  have node_eq : ∀ {β β' : List (Dg × E)} {B B' : Dg × E} {s s' v v' : SpState Dg E C},
-      KnownPath P cs (β ++ [B]) → KnownPath P cs (β' ++ [B']) →
-      svC P iv c β = some s → svC P iv c β' = some s' →
-      valC P c (β ++ [B]) = some v → valC P c (β' ++ [B']) = some v' →
-      absorb s B = absorb s' B' → v = v' := by
-    intro β β' B B' s s' v v' hk hk' hs hs' hv hv' hx
-    obtain ⟨rfl, rfl⟩ := node_inj hS hC hEC hk hk' hs hs' hx
-    rw [hv] at hv'
-    exact Option.some.inj hv'
   rcases he with he | ⟨β, B, s, v, hβ, hs, hv, rfl⟩ <;>
     rcases he' with he' | ⟨β', B', s', v', hβ', hs', hv', rfl⟩
   · exact List.inj_on_of_nodup_map hC.vKeys he he' h
   · rcases hC.vClass e he with hr | hun
-    · obtain ⟨γ, G, t, hγ, ht, hv₀, hx⟩ := rootedEdge_spec hS hr
+    · obtain ⟨γ, G, t, hγ, ht, _, hx⟩ := rootedEdge_spec hS hr
       obtain ⟨rfl, rfl⟩ := node_inj hS hC hEC (Or.inl hγ) (Or.inr hβ') ht hs' (hx ▸ h)
       exact absurd hγ hβ'.2
     · exact absurd h (unrooted_ne_node hS hEC he hun (knownPath_init hS (Or.inr hβ')) hs')
   · rcases hC.vClass e' he' with hr | hun
-    · obtain ⟨γ, G, t, hγ, ht, hv₀, hx⟩ := rootedEdge_spec hS hr
+    · obtain ⟨γ, G, t, hγ, ht, _, hx⟩ := rootedEdge_spec hS hr
       obtain ⟨rfl, rfl⟩ := node_inj hS hC hEC (Or.inl hγ) (Or.inr hβ) ht hs (hx ▸ h.symm)
       exact absurd hγ hβ.2
     · exact absurd h.symm (unrooted_ne_node hS hEC he' hun (knownPath_init hS (Or.inr hβ)) hs)
@@ -590,15 +588,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/InvFwd.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the forward step keeps the invariant
+## Indifferentiability: the forward step keeps the invariant
 
 A forward query `π x` of the combined game keeps `Inv`, and while no collision happens, the full
 view's answer is the simulator's (`inv_combFwd`). Three cases: `x` is a recorded simulator
@@ -792,8 +785,6 @@ theorem inv_fwd_unrooted {cs : CState Dg E C Msg} {c : ACache Msg Dg E C}
       · refine hEC' ⟨β, s, (hHid β).mpr hk, (svC_of_hidden hk) ▸ hs, Or.inl ?_⟩
         exact (mem_knownC_cons iv).mpr (Or.inr (Or.inl rfl))
   have hA := fwdLookup_all_none hC hnoG
-  have hcap : ∀ p ∈ cs.sim.chains, p.1.2 ∈ knownC iv cs.sim := fun p hp ↦
-    chain_cap_mem_knownC P iv hS hp
   refine ⟨?_, fun e ↦ ?_, ?_⟩
   · exact visCons_cons hC.vis (fwdLookup_eq_none_iff.mp hy)
       (fun h ↦ by
@@ -1074,7 +1065,7 @@ theorem inv_invOut {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv P 
       · exact Or.inr ⟨γ, w, (hHid γ).mpr hγ, hne, hw, hwv⟩
     have hC := hcond hbad0.1 hEC
     have hnoG : ∀ x, ¬ GEdge P iv cs c (x, y) := by
-      rintro x (h | ⟨β, B, s, v, hβ, hs, hv, hxy⟩)
+      rintro x (h | ⟨β, B, s, v, hβ, _, hv, hxy⟩)
       · exact (invLookup_eq_none_iff.mp hx) (List.mem_map.mpr ⟨(x, y), h, rfl⟩)
       · simp only [Prod.mk.injEq] at hxy
         obtain ⟨-, rfl⟩ := hxy
@@ -1120,15 +1111,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/InvHash.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the hash step keeps the invariant
+## Indifferentiability: the hash step keeps the invariant
 
 A hash query `H m` of the combined game keeps `Inv`, and while no collision happens, the full
 view's walk along the padded message ends in the value of the padded path, whose digest part is
@@ -1281,11 +1267,10 @@ theorem inv_combHash {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv 
   obtain ⟨hcc₁, hcached, -, us, hdet⟩ := allWalk_support P _ [] iv cs.all (P.pad m) c hw
   obtain ⟨hc₁c', hd', -⟩ := roStep_support (hs := aSpec Msg Dg E C) (.inl m) c₁ hd
   simp only [List.nil_append] at hcached hdet
-  set c' := z.2 with hc'
+  set c' := z.2
   have hcc' : c ≤ c' := le_trans hcc₁ hc₁c'
   rw [hz1]
   set cs' := (hashOut cs m w d).2 with hcs'
-  have hsim : cs'.sim = cs.sim := rfl
   have hhashed : cs'.hashed = m :: cs.hashed := rfl
   set pm := P.pad m with hpm
   have hpm0 : pm ≠ [] := P.pad_ne_nil m
@@ -1331,7 +1316,7 @@ theorem inv_combHash {cs : CState Dg E C Msg} {c : ACache Msg Dg E C} (hI : Inv 
   have hC := hcond hbad hEC
   have hV' : VisCons cs'.sim := hC.vis
   -- the target edges
-  set G := GEdge P iv cs' c' with hG
+  set G := GEdge P iv cs' c'
   have hGmono : ∀ e, GEdge P iv cs c e → G e := by
     rintro e (h | h)
     · exact Or.inl h
@@ -1436,15 +1421,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/InvMain.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the invariant holds along every run
+## Indifferentiability: the invariant holds along every run
 
 Every step of the combined game keeps `Inv` (`inv_combStep`), the initial state satisfies it
 (`inv_init`), so every reachable state of the combined game, run in the random oracle model,
@@ -1571,15 +1551,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Commute.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: postponing the sponge's path queries
+## Indifferentiability: postponing the sponge's path queries
 
 The visible game with the sponge's path queries (`visImpl P iv true`) and without them
 (`visImpl P iv false`) give the same joint distribution of output, visible state and final
@@ -1643,7 +1618,7 @@ theorem skel_run_of_cached (pre bs : List (Dg × E)) (c : ACache Msg Dg E C)
     simp only [List.take_succ_cons, List.take_zero] at hv
     simp only [skel, simulateQ_bind, StateT.run_bind, val_run_of_valC P _ c hv, pure_bind,
       drawSt_run, bind_map_left]
-    refine (EvalDistEq.bind_right _ fun u ↦ ih (pre ++ [B]) fun i hi ↦ ?_).trans ?_
+    refine (EvalDistEq.bind_right _ fun _ ↦ ih (pre ++ [B]) fun i hi ↦ ?_).trans ?_
     · simpa [List.take_succ_cons] using h (i + 1) (by simp; omega)
     · exact EvalDistEq.bind_const _ _
 
@@ -1794,15 +1769,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Fresh.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the simulator's path oracle is queried only at rooted paths
+## Indifferentiability: the simulator's path oracle is queried only at rooted paths
 
 Along a run of the simulator over path values (`idealTImpl`, and so of the visible game without
 path queries), the path oracle `T` is queried only at the paths of rooted states, each at most
@@ -1881,8 +1851,8 @@ theorem VStruct.mono {σ σ' : SimState Dg E C} {c c' : ACache Msg Dg E C}
 theorem vStruct_visFwd {σ : SimState Dg E C} {c : ACache Msg Dg E C} (hV : VStruct P iv σ c)
     (x u : SpState Dg E C) {z} (hz : z ∈ support ((simulateQ (aSpec Msg Dg E C).romImpl
       (visFwd P x u σ)).run c)) : VStruct P iv z.1.2.1 z.2 := by
-  rcases visFwd_support P x u σ c hz with ⟨y, hy, rfl⟩ | ⟨s, β, hy, hch, hv, hrz⟩ |
-      ⟨hy, hch, rfl⟩
+  rcases visFwd_support P x u σ c hz with ⟨y, _, rfl⟩ | ⟨s, β, hy, hch, hv, hrz⟩ |
+      ⟨_, _, rfl⟩
   · exact hV
   · rw [hrz]
     obtain ⟨hsβ, hsx⟩ := chainOf_some hch
@@ -1978,15 +1948,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Ideal.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the simulator over path values is the simulator
+## Indifferentiability: the simulator over path values is the simulator
 
 The simulator over path values (`idealTImpl`) draws a rooted node's value from the path oracle
 `T`; the simulator (`simulator`) draws it uniformly. Since `T` is queried at most once per path
@@ -2173,7 +2138,7 @@ theorem idealT_step_evalDistEq (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
       exact EvalDistEq.bind_const _ _
   · rw [idealT_inv_run]
     simp only [projT, idealImpl, simulator, StateT.run_mk, visInv]
-    rcases hx : inverseLookup σ.edges y with _ | x
+    rcases inverseLookup σ.edges y with _ | x
     · rw [simulateQ_bind, StateT.run_bind, simulateQ_romImpl_liftM_run]
       simp [Functor.map_map, projT]
     · simp only [simulateQ_pure, StateT.run_pure, Functor.map_map]
@@ -2212,15 +2177,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Real.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the combined game's real side is the real world over random functions
+## Indifferentiability: the combined game's real side is the real world over random functions
 
 The combined game answering with its full view (`combReal`) is, once the visible view and the
 random oracles' cache are forgotten, the real world over a lazily sampled random function
@@ -2421,7 +2381,7 @@ theorem uInv_combStep (t : (dSpec Msg Dg (SpState Dg E C)).Domain) {cs : CState 
     exact hU
   · simp only [combStep] at hz
     obtain ⟨w, c₁, d, hw, hd, hz1⟩ := combHash_support P iv m cs c hz
-    obtain ⟨hcc₁, -, hagree, -⟩ := allWalk_support P _ [] iv cs.all (P.pad m) c hw
+    obtain ⟨_, -, hagree, -⟩ := allWalk_support P _ [] iv cs.all (P.pad m) c hw
     obtain ⟨-, -, hagree'⟩ := roStep_support (hs := aSpec Msg Dg E C) (.inl m) c₁ hd
     rw [hz1]
     have hmono : ∀ β, usedPath P cs.sim.chains cs.hashed β = true →
@@ -2459,8 +2419,8 @@ theorem uInv_combStep (t : (dSpec Msg Dg (SpState Dg E C)).Domain) {cs : CState 
   · simp only [combStep] at hz
     obtain ⟨u, r, hr, hz1⟩ := combFwd_support P iv x cs c hz
     rw [hz1]
-    rcases visFwd_support P x u cs.sim c hr with ⟨y, hy, hrz⟩ | ⟨s, β, hy, hch, hv, hrz⟩ |
-        ⟨hy, hch, hrz⟩
+    rcases visFwd_support P x u cs.sim c hr with ⟨y, _, hrz⟩ | ⟨s, β, _, _, hv, hrz⟩ |
+        ⟨_, _, hrz⟩
     · simp only [Prod.mk.injEq] at hrz
       obtain ⟨rfl, hc⟩ := hrz
       rw [hc]
@@ -2526,14 +2486,14 @@ theorem combReal_step_evalDistEq (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
     rw [combHash_run, map_bind]
     simp only [Functor.map_map, hashOut, Prod.map_apply, id_eq]
     have h1 : ∀ w : (SpState Dg E C × PermutationEdges (SpState Dg E C)) × ACache Msg Dg E C,
-        (fun d : Dg × ACache Msg Dg E C ↦ (w.1.1.1.1, w.1.2)) <$>
+        (fun _ : Dg × ACache Msg Dg E C ↦ (w.1.1.1.1, w.1.2)) <$>
           roStep (hs := aSpec Msg Dg E C) (.inl m) w.2 =ᵈ
         (pure (w.1.1.1.1, w.1.2) : ProbComp (Dg × PermutationEdges (SpState Dg E C))) :=
       fun w ↦ EvalDistEq.map_const _ _
     refine (EvalDistEq.bind_right _ h1).trans ?_
     simp only [funImpl, spongeWith, StateT.run_map]
     have hw := EvalDistEq.map (allWalk_evalDistEq P _ [] iv cs.all (P.pad m) c
-      fun i hi hu ↦ freshVal_of_uInv P hU hu) (fun p ↦ (p.1.out, p.2))
+      fun i _ hu ↦ freshVal_of_uInv P hU hu) (fun p ↦ (p.1.out, p.2))
     simpa [Functor.map_map, map_eq_bind_pure_comp] using hw
   · simp only [combStep]
     rw [combFwd_run, map_bind]
@@ -2563,7 +2523,7 @@ theorem combReal_step_evalDistEq (t : (dSpec Msg Dg (SpState Dg E C)).Domain)
   · simp only [combStep]
     rw [combInv_run, Functor.map_map]
     simp only [funImpl, lazyFun, StateT.run_mk, invOut]
-    rcases hA : inverseLookup cs.all y with _ | x
+    rcases inverseLookup cs.all y with _ | x
     · simp
     · simp only [Prod.map_apply, id_eq]
       exact EvalDistEq.map_const ($ᵗ (SpState Dg E C)) (x, cs.all)
@@ -2586,15 +2546,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Perm.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: a random permutation is a random function, up to collisions
+## Indifferentiability: a random permutation is a random function, up to collisions
 
 The real world over the lazily sampled random permutation (`realGame`) and over the lazily
 sampled random function (`funImpl`) differ only when a fresh answer of the random function hits
@@ -2751,7 +2706,7 @@ theorem permFlag_proj (q : PermutationQuery S) (s : PermutationEdges S × Bool) 
   cases q with
   | forward x =>
     simp only [permFlag, lazyRandomPermutation, StateT.run_mk]
-    rcases h : forwardLookup s.1 x with _ | y
+    rcases forwardLookup s.1 x with _ | y
     · have := (uniformAvoiding_rejection (s.1.map Prod.snd)).map
         (fun y ↦ (y, (x, y) :: s.1))
       refine EvalDistEq.trans ?_ this
@@ -2761,7 +2716,7 @@ theorem permFlag_proj (q : PermutationQuery S) (s : PermutationEdges S × Bool) 
     · simp
   | inverse y =>
     simp only [permFlag, lazyRandomPermutation, StateT.run_mk]
-    rcases h : inverseLookup s.1 y with _ | x
+    rcases inverseLookup s.1 y with _ | x
     · have := (uniformAvoiding_rejection (s.1.map Prod.fst)).map
         (fun x ↦ (x, (x, y) :: s.1))
       refine EvalDistEq.trans ?_ this
@@ -2776,7 +2731,7 @@ theorem funFlag_proj (q : PermutationQuery S) (s : PermutationEdges S × Bool) :
   cases q with
   | forward x =>
     simp only [funFlag, lazyFun, StateT.run_mk]
-    rcases h : forwardLookup s.1 x with _ | y
+    rcases forwardLookup s.1 x with _ | y
     · simp only [map_bind]
       rw [map_eq_bind_pure_comp]
       refine bind_congr fun u ↦ ?_
@@ -2784,7 +2739,7 @@ theorem funFlag_proj (q : PermutationQuery S) (s : PermutationEdges S × Bool) :
     · simp
   | inverse y =>
     simp only [funFlag, lazyFun, StateT.run_mk]
-    rcases h : inverseLookup s.1 y with _ | x
+    rcases inverseLookup s.1 y with _ | x
     · simp only [map_bind]
       rw [map_eq_bind_pure_comp]
       refine bind_congr fun u ↦ ?_
@@ -3074,15 +3029,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Bound.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability: the collision bound
+## Indifferentiability: the collision bound
 
 In the visible game without path queries, followed by the end phase (`visRun P iv false`),
 both collisions are unlikely:
@@ -3193,7 +3143,7 @@ theorem prEvent_coll_val (H : Finset (List (Dg × E))) (K : List C) (β : List (
   have hT : ∀ c' : ACache Msg Dg E C, ¬ Coll H K c' → (∀ β, c' (.inr β) = c (.inr β)) →
       Pr{let z ← roStep (hs := aSpec Msg Dg E C) (.inr β) c'}[Coll H K z.2] ≤
         (K.length + H.card) / (Fintype.card C : ℝ≥0∞) := by
-    intro c' hc' hagree
+    intro c' hc' _
     rcases h : c' (.inr β) with _ | t
     · rw [roStep_of_none h, bind_pure_comp, prEvent_map]
       change Pr{let t ← $ᵗ (SpState Dg E C)}[Coll H K (c'.cacheQuery (.inr β) t)] ≤ _
@@ -3209,7 +3159,7 @@ theorem prEvent_coll_val (H : Finset (List (Dg × E))) (K : List C) (β : List (
       simp [hc']
   unfold val
   split
-  · next m hm =>
+  · next m _ =>
     simp only [simulateQ_bind, StateT.run_bind, run_hq, simulateQ_pure, StateT.run_pure]
     refine prEvent_bind_le_of_forall_le_of_support _ _ _ fun w hw ↦ ?_
     obtain ⟨hw1, hw2⟩ := hro m w hw
@@ -3232,7 +3182,7 @@ theorem prEvent_coll_skel (H : Finset (List (Dg × E))) (K : List C) (pre bs : L
       (ε := bs.length * ((K.length + H.card) / (Fintype.card C : ℝ≥0∞)))
       fun w _ hw ↦ ?_).trans ?_
     · rw [drawSt_run, bind_map_left]
-      exact prEvent_bind_le_of_forall_le _ _ _ fun u ↦ ih _ w.2 hw
+      exact prEvent_bind_le_of_forall_le _ _ _ fun _ ↦ ih _ w.2 hw
     · rw [List.length_cons, Nat.cast_add, Nat.cast_one, add_one_mul, add_comm]
       gcongr
       exact prEvent_coll_val P H K _ c hc
@@ -3543,15 +3493,10 @@ end Setting
 end Common
 end
 
-end
-
--- Common/Indiff/Main.lean
-section
-
 @[expose] public section
 
 /-!
-# Indifferentiability of the sponge from a random oracle
+## Indifferentiability of the sponge from a random oracle
 
 **Theorem** (`indifferentiability`). Let `D` be a distinguisher that makes at most `q` calls to
 the permutation in all (its own forward and inverse queries, and the sponge's calls for its
@@ -3803,6 +3748,4 @@ theorem indifferentiability {α : Type} (D : OracleComp (dSpec Msg Dg (SpState D
 end Setting
 
 end Common
-end
-
 end

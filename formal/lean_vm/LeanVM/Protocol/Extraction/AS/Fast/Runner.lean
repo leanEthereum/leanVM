@@ -4,6 +4,8 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Keys
 public import LeanVM.Ram.Tables.Pow
 public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
 public import LeanVM.Protocol.Extraction.Fast.RunVec
+import LeanVM.Protocol.Extraction.Run
+import LeanVM.Semantics.Lemmas
 
 /-!
 # The candidate run, on the dictionary

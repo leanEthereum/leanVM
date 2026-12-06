@@ -7,14 +7,14 @@
 
 module
 
-public import LeanVM.Guest.Exec
-public import LeanVM.Guest.Bytecode
+import LeanVM.Guest.Exec
+import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
-public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.TableCells
 public import LeanVM.Guest.JumpTable.Keys
-public import LeanVM.Guest.Mode.JumpTables
+import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
+public import Statement.LeanVmGuest
 
 /-!
 # The jump table
@@ -40,7 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 @[expose] public section
 
 /-- `main`'s entry pc, after `__jump_tables`. -/
-def mainEntry : ℕ := Data.f0.instructionCount
+noncomputable def mainEntry : ℕ := Data.f0.instructionCount
 
 /-- **The jump table is written**: every slot of `Memory.tableCells` holds its word. -/
 def JumpTables {κ : ℕ} (L : MemoryImage κ) : Prop := ∀ q ∈ Memory.tableCells, L.read (addressOfIndex q.1) = some q.2

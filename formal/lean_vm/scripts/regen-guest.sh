@@ -128,7 +128,7 @@ part_changes() {
 }
 
 part_vt() {
-  step "vt: verify_tables' templates and their twins (scripts/b1c-vt/all.py)"
+  step "vt: verify_tables' templates (scripts/b1c-vt/all.py)"
   python3 -I scripts/b1c-vt/all.py ${check[@]+"${check[@]}"}
 }
 

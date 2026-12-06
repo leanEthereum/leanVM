@@ -3,15 +3,26 @@ module
 public import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.Compile.Rom.History
 
--- LeanVM/Protocol/Compile/Rom/Known.lean
-section
+/-!
+# The final inequality
+
+In a log without failure the decoder's reading agrees with the compiled verifier's run, and an
+accepted run from a doomed boundary has potential at least one. In order:
+
+* stability of the decoding without failure (`known_of_set`);
+* the final inequality (`final_ineq`).
+-/
+
+namespace LeanVM.Protocol.Compile.Rom
+
+@[expose] public section
 
 /-!
-# Stability of the decoding without failure
+## Stability of the decoding without failure
 
 `LeanVM.Protocol.Compile.Rom.Potential` reads a log entry by entry. In a log without failure
-(`Fail`), that reading agrees with the compiled verifier's run: this module proves the facts the
-final inequality (`LeanVM.Protocol.Compile.Rom.Final`) uses.
+(`Fail`), that reading agrees with the compiled verifier's run: these are the facts the
+final inequality (below) uses.
 
 * `Known σ P ℓ c inf`: the capacity `c` is the capacity of the output of a permutation entry of
   `ℓ`, and every prefix of `ℓ` past that entry decodes it as `inf`; if `inf` is in the middle of
@@ -31,15 +42,13 @@ final inequality (`LeanVM.Protocol.Compile.Rom.Final`) uses.
   seeding's hash entries all come before it (`seed_order`, from `Seeds.refs`).
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
-@[expose] public section
-
 variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
-/-! ## Recording decodings -/
+/-! ### Recording decodings -/
 
 theorem setInfo_of_ne {f : (Fin 9 → UInt64) → Option Info} {c c' : Fin 9 → UInt64}
     (o : Option Info) (h : c' ≠ c) : setInfo f c o c' = f c' := by
@@ -76,7 +85,7 @@ theorem kinds_mem_of_take (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) 
   rw [List.take_append_drop] at this
   exact this.subset h
 
-/-! ## Known states -/
+/-! ### Known states -/
 
 /-- A decoding in the middle of a commitment was set by an entry whose input ends with the
 root's first half. -/
@@ -106,7 +115,7 @@ theorem known_of_set {ℓ : Log} (hf : ¬ Fail σ ℓ) {m : ℕ} (hm : m < ℓ.l
     · show setInfo _ (capOf u') _ (capOf u) = some inf
       rw [setInfo_of_ne _ (fCap_ne hf hm hjl' (by omega) hem hej), ih (by omega)]
 
-/-! ## The waiting scalars of a permutation input -/
+/-! ### The waiting scalars of a permutation input -/
 
 /-- The slots of a permutation input up to its first zero tag are its parsed scalars. -/
 theorem slot_of_parsePending {t : KeccakState} {i : ℕ} (hi : i < (parsePending t).length) :
@@ -210,7 +219,7 @@ theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
       · simp [decodeAt] at h
     · simp at h
 
-/-! ## Commitments read stable words -/
+/-! ### Commitments read stable words -/
 
 /-- The scalar before the waiting ones, at a position in the middle of a commitment. -/
 def prePos : Pos → List (E × ℕ)
@@ -331,7 +340,7 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log} {c : Fin 9 → UInt64} {ps : List (
       simp only [List.getElem_cons_succ] at h1 h2 h3
       exact hpair i (by omega) h1 h2 h3
 
-/-! ## Reading a permutation -/
+/-! ### Reading a permutation -/
 
 /-- The predecessor of a permutation input is the input of the entry that produced its state. -/
 theorem predIn_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
@@ -415,7 +424,7 @@ theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h�
     show setInfo _ (capOf v) ((stepF σ P _ _ (duplexOf c ps)).2 v) (capOf v) = some inf
     rw [hi', setInfo_self]
 
-/-! ## The seed -/
+/-! ### The seed -/
 
 /-- **The seeding's hash entries come before its permutation entry.** Every hash answer of the
 seeding is answered by an entry before the `j`-th, the permutation entry of its input. -/
@@ -497,15 +506,9 @@ theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState
     rw [hstep, setInfo_self]
 
 end
-end LeanVM.Protocol.Compile.Rom
-
-end
-
--- LeanVM/Protocol/Compile/Rom/Final.lean
-section
 
 /-!
-# The final inequality
+## The final inequality
 
 `final_ineq`: let `C : Cert P` be a doom certificate whose escape bound is below one at every
 history without proof of work, `ℓ` a log without failure, and `π` a proof the seeded verifier
@@ -543,19 +546,17 @@ A nonce's permutation is the proof of work's, decoded as the record `st h p (som
 factor is the proof of work's result on its third lane, `1`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open scoped ENNReal
-
-@[expose] public section
 
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 variable {X : Type} {σ : Seeds X} {P : VerifierProgram Bool}
 
-/-! ## The sponge in `Option` -/
+/-! ### The sponge in `Option` -/
 
 theorem absorb_option (F : KeccakState → Option KeccakState) (sp : Sponge) (x : E) (tag : ℕ)
     (sp' : Sponge) :
@@ -607,7 +608,7 @@ theorem absorbNonce_option (F : KeccakState → Option KeccakState) (sp : Sponge
   · rintro ⟨sp1, h1, sp2, ⟨u, hu, rfl⟩, rfl⟩; exact ⟨sp1, h1, u, hu, rfl⟩
   · rintro ⟨sp1, h1, u, hu, rfl⟩; exact ⟨sp1, h1, _, ⟨u, hu, rfl⟩, rfl⟩
 
-/-! ## Histories without boundaries -/
+/-! ### Histories without boundaries -/
 
 /-- No prefix of `h'` strictly longer than `h` is a boundary. -/
 def NoBnd (h h' : List Ev) : Prop :=
@@ -655,7 +656,7 @@ theorem not_query_of_move {p : VerifierProgram Bool} (hm : Move p) : ∀ i ps k,
     k := by
   rintro i ps k rfl; exact hm
 
-/-! ## Openings between absorptions -/
+/-! ### Openings between absorptions -/
 
 /-- The run goes from `(h, p)` to `(h', p')` through openings only, each answered from the
 history's words. -/
@@ -707,7 +708,7 @@ theorem gv1_eq_of_qsteps' (D : List Ev → Prop) (ℓ : Log) (u : KeccakState) {
   | refl => rfl
   | step ha _ ih => simp only [gv1, ha]; exact ih
 
-/-! ## Consumption, continued -/
+/-! ### Consumption, continued -/
 
 /-- Consuming more scalars continues from where the first ones left. -/
 theorem consume_append_done {W : Digest256 → ℕ → ℕ → Word} :
@@ -748,7 +749,7 @@ def Absorbs : VerifierProgram Bool → Prop
   | .commit _ _ _ _ => True
   | _ => False
 
-/-! ## The sponge's invariant -/
+/-! ### The sponge's invariant -/
 
 /-- **The sponge at a point of the run.** Its waiting scalars are as the verifier keeps them; its
 state's capacity is known at `(h₀, pos₀)`; consuming the waiting scalars from there, with the
@@ -821,7 +822,7 @@ def GroundKnown (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (u : Kecca
   ∀ h₁ k, settle h p = some (h₁, .sample k) →
     Known σ P ℓ (capOf u) (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
 
-/-! ## Following a group -/
+/-! ### Following a group -/
 
 section Follow
 
@@ -1110,7 +1111,7 @@ theorem group (hf : ¬ Fail σ ℓ) {p : VerifierProgram Bool} {s : VerifierProg
 
 end Follow
 
-/-! ## Prover moves -/
+/-! ### Prover moves -/
 
 section Move
 
@@ -1216,7 +1217,7 @@ theorem move (hf : ¬ Fail σ ℓ) (hfit : RowsFit P) {p : VerifierProgram Bool}
 
 end Move
 
-/-! ## The final inequality -/
+/-! ### The final inequality -/
 
 section Final
 
@@ -1329,6 +1330,7 @@ theorem final_ineq (hf : ¬ Fail σ ℓ) (hfit : RowsFit P)
 end Final
 
 end
-end LeanVM.Protocol.Compile.Rom
 
 end
+
+end LeanVM.Protocol.Compile.Rom

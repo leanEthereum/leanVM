@@ -8,11 +8,10 @@
 module
 
 public import LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
-public import LeanVM.Guest.B1.KeccakGkr.VkHolds
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_keccak»
+import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.StmtsAppend
 

@@ -15,6 +15,7 @@ public meta import Lean.Parser.Extension
 public meta import Lean.PrettyPrinter.Formatter
 public meta import Lean.PrettyPrinter.Parenthesizer
 public meta import LeanVM.Guest.Packed.NatLit
+public import LeanVM.Guest.Packed.NatLit
 
 /-!
 # Data literals as terms

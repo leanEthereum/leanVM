@@ -8,15 +8,14 @@
 
 module
 
-public import LeanVM.Guest.Memory
 public import LeanVM.Guest.Memory.TableCells
-public import LeanVM.Guest.Memory.Size
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Frames
 public import LeanVM.Guest.Data.Plumb
 public import LeanVM.Guest.Data.CplArms
 public import LeanVM.Guest.B2C.Tail
+public import LeanVM.Guest.Memory.Alloc
 
 /-!
 # The honest memory's frames

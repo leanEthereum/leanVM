@@ -7,11 +7,16 @@
 module
 
 public import LeanVM.Guest.EndExecC
-public import LeanVM.Guest.EndExecJumpCells
-public import LeanVM.Guest.Bridge.ProgAl
-public import LeanVM.Guest.Bridge.PairChk.All
-public import LeanVM.Guest.Mode.HintsData
-public import LeanVM.Guest.Bridge.JumpCellsPack
+import LeanVM.Guest.EndExecJumpCells
+import LeanVM.Guest.Bridge.ProgAl
+import LeanVM.Guest.Bridge.PairChk.All
+import LeanVM.Guest.Mode.HintsData
+import LeanVM.Guest.Bridge.JumpCellsPack
+public import LeanVM.Guest.Bridge.PairLink
+import LeanVM.Guest.B2C.FrameAll
+import LeanVM.Guest.B2C.FnIdx
+import LeanVM.Guest.Bytecode
+import Clean.Circuit.Expression
 
 /-!
 # The computed hints on the deployed alignment

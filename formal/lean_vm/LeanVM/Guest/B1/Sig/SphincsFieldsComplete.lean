@@ -9,10 +9,15 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsDigestComplete
+import LeanVM.Guest.B1.Sig.SphincsDigestComplete
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«verify_sig_lean_sphincs»
+import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Sig.SphincsBytesComplete
+public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
+import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.B1.Sig.CodewordComplete
+import LeanVM.Guest.B1.Sig.CwComplete
 
 /-!
 # The digest's fields and check, complete

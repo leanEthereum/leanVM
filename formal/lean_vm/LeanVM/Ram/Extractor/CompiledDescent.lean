@@ -1,6 +1,10 @@
 module
 
 public import LeanVM.Ram.Extractor.CompiledTransforms
+public import LeanVM.Protocol.Whir.Fast.Erasure
+public import LeanVM.Protocol.Whir.Sound.StackA
+import LeanVM.Ram.Compiler
+import LeanVM.Ram.Extractor.CompiledWords
 
 /-!
 # The fast extractor compiled: the descent

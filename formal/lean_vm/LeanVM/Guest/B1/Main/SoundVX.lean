@@ -7,17 +7,24 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.Interface
+import LeanVM.Guest.B1.Sig.Interface
 public import LeanVM.Guest.B1.Main.Aggregate
 public import LeanVM.Guest.B1.Da.Verify
-public import LeanVM.Guest.B1.Sig.SphincsSound
+import LeanVM.Guest.B1.Sig.SphincsSound
 public import LeanVM.Guest.B1.VerifySub.Interface
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.«main»
-public import LeanVM.Guest.B1.Main.Holders
-public import LeanVM.Guest.Batch.Node
-public import LeanVM.Guest.B1.Bits.Tables
+import LeanVM.Guest.Data.ValNames.main
+import LeanVM.Guest.B1.Main.Holders
+import LeanVM.Guest.Batch.Node
+import LeanVM.Guest.B1.Bits.Tables
+public import LeanVM.Guest.B1.Main.World
+public import LeanVM.Guest.B1.Sig.SphincsSig
+import LeanVM.Guest.B1.Main.Decode
+import LeanVM.Guest.B1.Main.Basic
+import LeanVM.Guest.B1.Common.Find
+import LeanVM.Guest.Value.Bits
+import LeanVM.Protocol.Verifier.DeferredShape
 
 /-!
 # `main`, its witness decoded from the frame map, the leanXMSS reader a parameter
