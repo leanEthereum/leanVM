@@ -321,7 +321,7 @@ theorem gl_next {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 4) {layers rou
       tabs, stream] rets) {cur : E} (hcur : LoadHolds rd layers (10 * (2 * (4 * m + p) + 2 - o) + 5) cur) :
     LoadHolds rd layers (10 * (2 * (4 * m + p) + 2 - o + 2) + 5)
       (cur * gen ^ (4 * (2 * (4 * m + p) + 2 - o) + 12)) := by
-  obtain ⟨fn, hf, hpar, hb⟩ := fnIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn, hf, hpar, hb⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   obtain ⟨σ, hp', hbody⟩ := (LeanVM.Guest.B1.rel_iff_sem hf _ _).mp h
   rw [hpar, glParams_eq] at hp'
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp'

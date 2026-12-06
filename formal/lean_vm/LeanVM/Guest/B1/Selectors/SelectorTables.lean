@@ -68,15 +68,18 @@ def stPre : List Stmt :=
   [.atom (.hint (.alloc (.n (val% «selector_tables» "sel_eq")) 256))] ⧺ ((List.range 8).map stNib).flatten ⧺
     [.atom (.copy (.n (val% «selector_tables» "s2#0")) (.n (val% «selector_tables» "sel_eq")))]
 
+/-- The parameters `stCheck` and `stFound` name. -/
+abbrev stParams : List V := [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]
+
 /-- The function found by index is the template. -/
 noncomputable def stCheck : Bool :=
-  fnIs coreProgram (fn_idx% «selector_tables») [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")]
+  fnIs coreProgram (fn_idx% «selector_tables») stParams
     (stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]])
 
 theorem stCheck_eq : stCheck = true := by decide +kernel
 
 theorem stFound : ∃ fn : Fn, coreProgram.find? fn_idx% «selector_tables» = some fn ∧
-    fn.params = [.n (val% «selector_tables» "point"), .n (val% «selector_tables» "point1")] ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
+    fn.params = stParams ∧ fn.body = stPre ⧺ [.ret [.n (val% «selector_tables» "s2#0")]] := by
   exact fnIs_sound stCheck_eq
 
 theorem stLevel_noRet (j w : ℕ) : Stmt.noRetList (stLevel j w) = true := by

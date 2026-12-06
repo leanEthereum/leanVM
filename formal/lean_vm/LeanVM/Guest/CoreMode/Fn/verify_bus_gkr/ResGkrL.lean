@@ -82,7 +82,7 @@ theorem glLQ_step (hr : r.Ok) :
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = glLoopName p o := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  obtain ⟨fn', hf', hp', hb'⟩ := fnIs_sound (glIs_loops p hp o ho)
+  obtain ⟨fn', hf', hp', hb'⟩ := fnIs_sound (gl_fnIs_loops p hp o ho)
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   obtain ⟨hlp, hend, hnc⟩ := loop_of (gl_loopsB.2 p hp o ho).2 hfn
   rw [hp', glLoopParams_eq] at hpar
@@ -100,7 +100,7 @@ theorem glLQ_step (hr : r.Ok) :
   · -- the layer's call
     simp only [List.mem_singleton] at h
     subst h
-    obtain ⟨fnL, hfL, hpL, hbL⟩ := fnIs_sound (glIs_layers p hp o ho)
+    obtain ⟨fnL, hfL, hpL, hbL⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
     obtain rfl : fnI = fnL := Option.some.inj (hfI.symm.trans hfL)
     obtain ⟨hidx, hcell, hfs, hsite⟩ := gl_idx p hp o ho
     obtain ⟨i', hji, hi', -, hfi, hci', -⟩ := fn_of_idx hidx

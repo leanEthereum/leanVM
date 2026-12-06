@@ -338,7 +338,16 @@ theorem layer_body_complete {first : ℕ} (hf : first < 2) (D : LayerData)
       σ (.n (layOff first + 781)) = cw.getD 2 0) ∧
     Stmt.HoldsList (coreProgram.Rel rd) rd σ (layerT first) False
       (fun r ↦ r = D.rets first cur) := by
-  have ⟨hcl, hw, hy1, hy30, hpl, hpm, hlm, hproj, hgrind, hfin⟩ := hD
+  have hcl := hD.cap_len
+  have hw := hD.w0_cells
+  have hy1 := hD.y_pos
+  have hy30 := hD.y_le
+  have hpl := hD.product_len
+  have hpm := hD.pack_len
+  have hlm := hD.local_len
+  have hproj := hD.proj
+  have hgrind := hD.grind
+  have hfin := hD.final
   intro σ'
   obtain ⟨f0, f1, f2, f3, f4, hcapE⟩ := five_of_length hcl
   have hl : (D.cap ++ [p0, p1, cur, gen ^ D.y, gen ^ (D.y / 8), gen ^ (D.y % 8), claim,

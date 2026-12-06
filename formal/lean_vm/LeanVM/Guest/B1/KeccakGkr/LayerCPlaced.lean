@@ -190,7 +190,13 @@ theorem layer_obl {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 ≤ κ) (D
         (RegionL (layerLin D first CL bcur bout tbE b) i ∨
           RegionL (layerBufs D first (ptr bcur) b) i)) ∧
       ∀ e ∈ (layerPre first).flatMap (flEvs σ), e.Exact rd σ := by
-  have ⟨hcl, hw, hy1, hy30, hpl, hpm, hlm, hproj, hgrind, hfin⟩ := hD
+  have hcl := hD.cap_len
+  have hw := hD.w0_cells
+  have hy1 := hD.y_pos
+  have hy30 := hD.y_le
+  have hpl := hD.product_len
+  have hpm := hD.pack_len
+  have hlm := hD.local_len
   obtain ⟨hflat, -, halloc, -, -, hloads⟩ := layerPre_kernel hf
   have hlocL : (D.locPt first).length = 11 := by
     rw [LayerData.locPt, LayerData.loc, layerLocal, localRunF_length, hlm]

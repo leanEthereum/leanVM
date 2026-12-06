@@ -38,14 +38,18 @@ def l8Body : List Stmt :=
     .atom (.mul (.n (val% «verify_bus_gkr_loop0» "s2#4")) (.n (val% «verify_bus_gkr_loop0» "xt")) (.n (val% «verify_bus_gkr_loop0» "s2#3"))),
     .callIf (.n (val% «verify_bus_gkr_loop0» "s2#2")) fn_idx% «verify_bus_gkr_loop0» [.n (val% «verify_bus_gkr_loop0» "s2#4"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")], .ret []]
 
+/-- The parameters `l8Check` and `l8Found` name. -/
+abbrev l8Params : List V := [.n (val% «verify_bus_gkr_loop0» "xt"), .n (val% «verify_bus_gkr_loop0» "bound"),
+    .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")]
+
 noncomputable def l8Check : Bool :=
-  fnIs coreProgram (fn_idx% «verify_bus_gkr_loop0») [.n (val% «verify_bus_gkr_loop0» "xt"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")]
+  fnIs coreProgram (fn_idx% «verify_bus_gkr_loop0») l8Params
     l8Body
 
 theorem l8Check_eq : l8Check = true := by decide +kernel
 
 theorem l8Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_bus_gkr_loop0» = some fn ∧
-    fn.params = [.n (val% «verify_bus_gkr_loop0» "xt"), .n (val% «verify_bus_gkr_loop0» "bound"), .n (val% «verify_bus_gkr_loop0» "zeta"), .n (val% «verify_bus_gkr_loop0» "final_point_row")] ∧ fn.body = l8Body := by
+    fn.params = l8Params ∧ fn.body = l8Body := by
   exact fnIs_sound l8Check_eq
 
 /-- **An iteration of `verify_bus_gkr_loop0`**: the word at `row·x` is the one at `zeta·x`. -/

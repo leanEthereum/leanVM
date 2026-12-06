@@ -42,15 +42,20 @@ def loop15T : List Stmt :=
     .atom (.const (.n (val% «check_opening_terminal_loop0» "s2#3")) (word 2 0)), .atom (.mul (.n (val% «check_opening_terminal_loop0» "s2#4")) (.n (val% «check_opening_terminal_loop0» "xk")) (.n (val% «check_opening_terminal_loop0» "s2#3"))),
     .callIf (.n (val% «check_opening_terminal_loop0» "s2#2")) fn_idx% «check_opening_terminal_loop0» [.n (val% «check_opening_terminal_loop0» "s2#4"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")], .ret []]
 
+/-- The parameters `loop15Check` and `loop15Found` name. -/
+abbrev loop15Params : List V := [.n (val% «check_opening_terminal_loop0» "xk"),
+    .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"),
+    .n (val% «check_opening_terminal_loop0» "point1")]
+
 /-- `check_opening_terminal_loop0`, found by index, has four parameters and the body `loop15T`. -/
 noncomputable def loop15Check : Bool :=
-  fnIs coreProgram (fn_idx% «check_opening_terminal_loop0») [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")]
+  fnIs coreProgram (fn_idx% «check_opening_terminal_loop0») loop15Params
     loop15T
 
 theorem loop15Check_eq : loop15Check = true := by decide +kernel
 
 theorem loop15Found : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_terminal_loop0» = some fn ∧
-    fn.params = [.n (val% «check_opening_terminal_loop0» "xk"), .n (val% «check_opening_terminal_loop0» "bound"), .n (val% «check_opening_terminal_loop0» "pi_chain"), .n (val% «check_opening_terminal_loop0» "point1")] ∧ fn.body = loop15T := by
+    fn.params = loop15Params ∧ fn.body = loop15T := by
   exact fnIs_sound loop15Check_eq
 
 /-- One step of the chain at `x`: `chain[x·g] = chain[x]·p1[x]`. -/

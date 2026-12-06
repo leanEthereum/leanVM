@@ -374,7 +374,7 @@ noncomputable def glIsAt (j : ℕ) (f : FnId) (ps : List V) (b : List Stmt) : Bo
   | some fn => fn.id == f && decide (fn.params = ps) && stmtsEqb fn.body b
   | none => false
 
-theorem glIs_of_at {j : ℕ} {f : FnId} {ps : List V} {b : List Stmt} (h : glIsAt j f ps b = true) :
+theorem fnIs_of_glIsAt {j : ℕ} {f : FnId} {ps : List V} {b : List Stmt} (h : glIsAt j f ps b = true) :
     fnIs coreProgram f ps b = true := by
   unfold glIsAt at h
   split at h
@@ -392,13 +392,13 @@ private theorem glIsAt_loops : ∀ p < 4, ∀ o < 2,
     glIsAt (glLoopIdx p o) (glLoopName p o) glLoopParams (glLoopBody (glLoopName p o)) = true := by
   decide +kernel
 
-theorem glIs_layers : ∀ p < 4, ∀ o < 2,
+theorem gl_fnIs_layers : ∀ p < 4, ∀ o < 2,
     fnIs coreProgram (glName p o) glParams (glBody p o (glLoopName p o)) = true :=
-  fun p hp o ho ↦ glIs_of_at (glIsAt_layers p hp o ho)
+  fun p hp o ho ↦ fnIs_of_glIsAt (glIsAt_layers p hp o ho)
 
-theorem glIs_loops : ∀ p < 4, ∀ o < 2,
+theorem gl_fnIs_loops : ∀ p < 4, ∀ o < 2,
     fnIs coreProgram (glLoopName p o) glLoopParams (glLoopBody (glLoopName p o)) = true :=
-  fun p hp o ho ↦ glIs_of_at (glIsAt_loops p hp o ho)
+  fun p hp o ho ↦ fnIs_of_glIsAt (glIsAt_loops p hp o ho)
 
 end
 end LeanVM.Guest.B1.Tables

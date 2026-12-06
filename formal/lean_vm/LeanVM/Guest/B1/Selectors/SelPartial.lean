@@ -95,16 +95,20 @@ def spBody (w : ℕ) : List Stmt :=
   if w = 0 then [.atom (.const (.n 5) (word 0 0)), .ret [.n 5]]
   else spPre w ⧺ [.ret [.n (spR w)]]
 
+/-- The parameters `spCheck` and `spFound` name. -/
+abbrev spParams : List V := [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"),
+    .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]
+
 /-- The function found by index is the template. -/
 noncomputable def spCheck (w : ℕ) : Bool :=
-  fnIs coreProgram (lName selPartialNibbleS w) [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")]
+  fnIs coreProgram (lName selPartialNibbleS w) spParams
     (spBody w)
 
 theorem spCheck_all : (List.range 4).all spCheck = true := by decide +kernel
 
 theorem spFound {w : ℕ} (hw : w < 4) : ∃ fn : Fn,
     coreProgram.find? (lName selPartialNibbleS w) = some fn ∧
-      fn.params = [.n (valf% «sel_partial_nibble» "eq_out"), .n (valf% «sel_partial_nibble» "g_out"), .n (valf% «sel_partial_nibble» "z"), .n (valf% «sel_partial_nibble» "z1"), .n (valf% «sel_partial_nibble» "gs")] ∧ fn.body = spBody w := by
+      fn.params = spParams ∧ fn.body = spBody w := by
   exact fnIs_sound (List.all_eq_true.mp spCheck_all w (List.mem_range.mpr hw))
 
 theorem spLevel_noRet (t : ℕ) : Stmt.noRetList (spLevel t) = true := by

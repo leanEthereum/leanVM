@@ -49,6 +49,7 @@ __pycache__/
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/SelBlocks.lean
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/SharedT.lean
 /lean_vm/LeanVM/Guest/B1/Tables/Vt/SortT.lean
+/lean_vm/LeanVM/Guest/B1/Tables/VtC/APull.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/BGlueGen.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/RcReads.lean
 /lean_vm/LeanVM/Guest/B1/Tables/VtC/SGrpT.lean

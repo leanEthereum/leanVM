@@ -71,15 +71,19 @@ def bsPre (n : ℕ) : List Stmt :=
 /-- The values `block_selector__L{n}` returns. -/
 def bsRet (n : ℕ) : List V := if n = 0 then [.n 3, .n 4] else [.n (10 * n + 1), .n (10 * n + 2)]
 
+/-- The parameters `bsCheck` and `bsFound` name. -/
+abbrev bsParams : List V := [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"),
+    .n (valf% «block_selector» "idxc_hi")]
+
 /-- The function found by index is the template. -/
 noncomputable def bsCheck (n : ℕ) : Bool :=
-  fnIs coreProgram (lName blockSelectorS n) [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")]
+  fnIs coreProgram (lName blockSelectorS n) bsParams
     (bsPre n ⧺ [.ret (bsRet n)])
 
 theorem bsCheck_all : (List.range 34).all bsCheck = true := by decide +kernel
 
 theorem bsFound {n : ℕ} (hn : n < 34) : ∃ fn : Fn,
-    coreProgram.find? (lName blockSelectorS n) = some fn ∧ fn.params = [.n (valf% «block_selector» "sel_bits"), .n (valf% «block_selector» "zeta1_hi"), .n (valf% «block_selector» "idxc_hi")] ∧
+    coreProgram.find? (lName blockSelectorS n) = some fn ∧ fn.params = bsParams ∧
       fn.body = bsPre n ⧺ [.ret (bsRet n)] := by
   exact fnIs_sound (List.all_eq_true.mp bsCheck_all n (List.mem_range.mpr hn))
 

@@ -356,8 +356,14 @@ def lpBody : List Stmt :=
   lpPre ⧺ [.callIf (.n (val% «shared_selector_tables_loop0» "s5#2")) fn_idx% «shared_selector_tables_loop0» [.n (val% «shared_selector_tables_loop0» "s5#4"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"),
       .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")], .ret []]
 
+/-- The parameters `lpCheck` and `lpFound` name. -/
+abbrev lpParams : List V := [.n (val% «shared_selector_tables_loop0» "xq"),
+    .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"),
+    .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"),
+    .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]
+
 noncomputable def lpCheck : Bool :=
-  fnIs coreProgram (fn_idx% «shared_selector_tables_loop0») [.n (val% «shared_selector_tables_loop0» "xq"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")]
+  fnIs coreProgram (fn_idx% «shared_selector_tables_loop0») lpParams
     lpBody
 
 theorem lpCheck_eq : lpCheck = true := by decide +kernel
@@ -407,7 +413,7 @@ noncomputable def ssCheck : Bool :=
 theorem ssCheck_eq : ssCheck = true := by decide +kernel
 
 theorem lpFound : ∃ fn : Fn, coreProgram.find? fn_idx% «shared_selector_tables_loop0» = some fn ∧
-    fn.params = [.n (val% «shared_selector_tables_loop0» "xq"), .n (val% «shared_selector_tables_loop0» "bound"), .n (val% «shared_selector_tables_loop0» "eq_tab"), .n (val% «shared_selector_tables_loop0» "zeta_hi"), .n (val% «shared_selector_tables_loop0» "zeta1_hi"), .n (val% «shared_selector_tables_loop0» "g_tab"), .n (val% «shared_selector_tables_loop0» "gsq_hi")] ∧ fn.body = lpBody := by
+    fn.params = lpParams ∧ fn.body = lpBody := by
   exact fnIs_sound lpCheck_eq
 
 theorem ssFound : ∃ fn : Fn, coreProgram.find? fn_idx% «shared_selector_tables» = some fn ∧

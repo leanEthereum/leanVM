@@ -359,7 +359,12 @@ theorem layer_completeAtFBE {first : ℕ} (hf : first < 2) {κ : ℕ} (hκ : 11 
       (fun fp rets Lout ↦ rets = D.rets first (ptr bcur) ∧
         Lout = layerBufs D first (ptr bcur) (fp + fs (layerName first)))
       exT (layerWords fs first D.y KP KR) := by
-  have ⟨hcl, hw, hy1, hy30, hpl, hpm, hlm, hproj, hgrind, hfin⟩ := hD
+  have hcl := hD.cap_len
+  have hy1 := hD.y_pos
+  have hy30 := hD.y_le
+  have hpl := hD.product_len
+  have hpm := hD.pack_len
+  have hlm := hD.local_len
   obtain ⟨fn, hfind, hbody, hparams⟩ := layer_fn hf
   obtain ⟨hflat, haddrs, -, -, -, -⟩ := layerPre_kernel hf
   have hlocL : (D.locPt first).length = 11 := by

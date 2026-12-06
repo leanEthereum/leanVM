@@ -150,7 +150,7 @@ theorem off_loop_step {b : ℕ} (hok : offLoopOk (coreProgram.getD (idx% «da_co
   rw [atomsEqb_sound hat0] at hat
   have hpar : (coreProgram.getD (idx% «da_column_offsets_loop0» + b) default).params = [V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "xh"),
       V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "bound"), V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "offsets"), V.n (val% «da_column_offsets_loop0» «da_column_offsets_loop1» «da_column_offsets_loop2» «da_column_offsets_loop3» «da_column_offsets_loop4» «da_column_offsets_loop5» «da_column_offsets_loop6» "steps")] := by
-    rw [loop_params hshape hlen]; rfl
+    rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3⟩ := hps

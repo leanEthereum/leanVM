@@ -406,15 +406,19 @@ def csPre (κ : ℕ) : List Stmt :=
 /-- The value `column_selector__L{κ}` returns. -/
 def csRet (κ : ℕ) : ℕ := if κ = 32 then 4 else csC κ (csN κ)
 
+/-- The parameters `csCheck` and `csFound` name. -/
+abbrev csParams : List V := [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"),
+    .n (valf% «column_selector» "sel_g")]
+
 /-- The function found by index is the template. -/
 noncomputable def csCheck (κ : ℕ) : Bool :=
-  fnIs coreProgram (lName columnSelectorS κ) [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")]
+  fnIs coreProgram (lName columnSelectorS κ) csParams
     (csPre κ ⧺ [.ret [.n (csRet κ)]])
 
 theorem csCheck_all : (List.range 31).all csCheck = true := by decide +kernel
 
 theorem csFound {κ : ℕ} (hκ : κ < 31) : ∃ fn : Fn,
-    coreProgram.find? (lName columnSelectorS κ) = some fn ∧ fn.params = [.n (valf% «column_selector» "offset"), .n (valf% «column_selector» "sel_eq"), .n (valf% «column_selector» "sel_g")] ∧
+    coreProgram.find? (lName columnSelectorS κ) = some fn ∧ fn.params = csParams ∧
       fn.body = csPre κ ⧺ [.ret [.n (csRet κ)]] := by
   exact fnIs_sound (List.all_eq_true.mp csCheck_all κ (List.mem_range.mpr hκ))
 

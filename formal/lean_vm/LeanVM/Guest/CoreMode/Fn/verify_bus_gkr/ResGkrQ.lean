@@ -358,7 +358,7 @@ theorem glQ_step (hr : r.Ok) :
   obtain ⟨fn, hfn, hpar⟩ := kid_fn hJt hval hph
   have hcf : c.f = glName p o := by rw [← hname, hJt]; rfl
   have hc : c ∈ calls es := List.mem_of_getElem? hci
-  obtain ⟨fn', hf', hp', -⟩ := fnIs_sound (glIs_layers p hp o ho)
+  obtain ⟨fn', hf', hp', -⟩ := fnIs_sound (gl_fnIs_layers p hp o ho)
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
   rw [hp', glParams_eq] at hpar
   suffices H : ∃ m q, σ (.n 3) = gen ^ m ∧ m < 4 ∧ σ (.n 4) = gen ^ (4 * m + p) ∧ σ (.n 5) = gen ^ (2 - o) ∧

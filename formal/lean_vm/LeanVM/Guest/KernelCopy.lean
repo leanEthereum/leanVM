@@ -19,17 +19,19 @@ constructor's case with its type) and the recursor; `bif`, `&&`, `||` and `!` th
 rebuilds the state with each field it keeps as a projection of the old one, which a later read walks
 back through every state since the field was written.
 
-`kernel_copy r₁ … within p₁ … keep k₁ … unfold u₁ … matches_kept m₁ … rebuild s₁ … replace h₁ … lift_lambdas n` copies each
-definition the roots `rᵢ` reach whose name starts with a prefix `pᵢ` (but the `kᵢ`), as `d.kc`, its value
-with: the matchers and sparse `casesOn`s (but those of the `mᵢ`), the `casesOn`s, `cond`, `and`, `or`, `not`
-and the `uᵢ` unfolded, the results beta-reduced; the projection functions as projections; a structure `sᵢ`
-built from fields of one value, some of them kept, as that value's recursor binding all its fields at once;
-and references to copied definitions to their copies. A matcher is kept when unfolding it would make the kernel's
-lazy evaluation of a long walk recurse deeper, each statement's state being demanded by the next. Each copy is
-definitionally its original, and has its equation `d.kc_eq : @d.kc = @d`, proved from the equations of the copies
-it uses by congruence, so that the kernel checks each against its original locally. A definition an earlier
-`kernel_copy` copied (`d.kc` and `d.kc_eq` imported) is not copied again: its users take that copy, so that modules
-holding copies can be imported together.
+`kernel_copy r₁ … within p₁ … keep k₁ … unfold u₁ … matches_kept m₁ … rebuild s₁ … replace h₁ … lift_lambdas n` copies
+each definition the roots `rᵢ` reach whose name starts with a prefix `pᵢ` (but the `kᵢ`), as `d.kc`, its value with: the
+matchers and sparse `casesOn`s (but those of the `mᵢ`), the `casesOn`s, `cond`, `and`, `or`, `not` and the `uᵢ`
+unfolded, the results beta-reduced; the projection functions as projections; a structure `sᵢ` built from fields of one
+value, some of them kept, as that value's recursor binding all its fields at once; and references to copied definitions
+to their copies. A matcher is kept when unfolding it would make the kernel's lazy evaluation of a long walk recurse
+deeper, each statement's state being demanded by the next. Each copy is definitionally its original, and has its
+equation `d.kc_eq : @d.kc = @d`, proved from the equations of the copies it uses by congruence, so that the kernel
+checks each against its original locally. A definition an earlier `kernel_copy` copied (`d.kc` and `d.kc_eq` imported)
+is not copied again: its users take that copy, so that modules holding copies can be imported together. That copy, and
+the copies it uses, keep the options of the command that made them: this command's `within`, `unfold`, `matches_kept`,
+`rebuild`, `replace` and `lift_lambdas` do not reach them. Reshape a shared copy where it is made, or `keep` it here to
+read the original.
 
 With `lift_lambdas n`, each lambda passed to a constant in a copy (a recursor's case, a continuation) that reads the
 enclosing binders and has more than `n` nodes becomes a definition of its own, `d.kc.lift{i}`, applied to the binders
@@ -188,8 +190,8 @@ def copied (env : Environment) (c : Cfg) (n : Name) : Bool :=
 def abstracted (n : Name) (d : DefinitionVal) : Bool :=
   !(d.type.getForallBody.isSort || n matches .str _ "ctorIdx" || !d.levelParams.isEmpty)
 
-/-- **A copy an earlier `kernel_copy` made** (`n.kc` with its equation), which a later one uses as its own, but where
-its users see through it (`abstracted`): those read the original. -/
+/-- **A copy an earlier `kernel_copy` made** (`n.kc` with its equation), which a later one uses as its own, as made
+(with the earlier command's options), but where its users see through it (`abstracted`): those read the original. -/
 def prior (env : Environment) (c : Cfg) (n : Name) : Bool :=
   !c.kept.contains n && env.contains (copyName n) && env.contains (Name.str n "kc_eq") &&
     (match env.find? n with

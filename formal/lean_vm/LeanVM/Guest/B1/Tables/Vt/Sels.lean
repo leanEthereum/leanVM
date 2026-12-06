@@ -2,9 +2,9 @@
   LeanVM.Guest.B1.Tables.Vt.Sels
 
   `verify_tables`' framework claims (the memory and bytecode index extensions, the four column
-  values stored in the claim pool with their `g^|point|`, and the pull side's reloads of them) and
-  its block selectors: every push and count block's selector is the specification's `blockSel` of
-  its side's log-sizes, and the running sums of the selectors.
+  values stored in the claim pool with their `g^|point|`, and the pull side's reloads of them), and
+  what the block selectors' proofs read: each side's log-sizes, the cells holding them and an
+  aligned block's `eqAbove` as its `blockSel`.
 -/
 
 module
@@ -27,6 +27,9 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 of the point's prefixes; the memory's two values, the final memory count and the final bytecode
 count are `claim_pool[0 .. 3]`; the
 pull side reloads the index values and the memory values from where the push side left them.
+
+`vtSizesP`, `vtSizesC`: the push and count sides' log-sizes; `vt_kapP`, `vt_kapC`: the cells holding
+them; `vt_eqAbove_blockSel`: an aligned block's `eqAbove` is its `blockSel`.
 -/
 
 namespace LeanVM.Guest.B1.Tables

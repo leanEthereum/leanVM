@@ -348,7 +348,7 @@ theorem bhas_keys (t : Trie Unit) (j : ℕ) : FK.bhas (FK.ofNatsR (Bits.keys t))
 /-- **`faRetOk` for the kernel** (`faRetOk_of_K`): where frame run cells are guaranteed (`faNeed`), the frame walk over
 the code's chunks `C`, each return's state with the cells `needL` lists written. -/
 noncomputable def faRetK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
-  !faNeedK Cf || FK.andK (FK.pcsIncrK Cf.frame.hints)
+  !faNeedK Cf || FK.andK (Mode.pcsIncrK Cf.frame.hints)
     (FK.natF (FK.ofNatsR (needL Cf.X Cf.fn.body Cf.H.fas)) fun N ↦
       (retRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) N C 0 Cf.frame.hints
         (some (entryF Cf.frame)) []).isSome)
@@ -389,7 +389,7 @@ theorem faRetOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (h : faRetK
     Option.isSome_iff_exists] at h
   obtain ⟨hd, r, hr⟩ := h
   rw [retRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _), FK.ofNatsR_eq] at hr
-  exact faRetOk_of_run (FK.pcsIncr_of_K hd) hr
+  exact faRetOk_of_run (Mode.pcsIncr_of_K hd) hr
 
 /-! ## The residual divisors, one walk
 
@@ -474,7 +474,7 @@ theorem qRunC_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend →
 /-- **`nzrOk` for the kernel** (`nzrOk_of_K`): the frame walk over the code's chunks `C`, each offset's residual
 divisors checked against its state as the walk passes it. -/
 noncomputable def nzrOkK (Cf : CFun) (res : Exec.Trie (List Mode.Res)) (C : List (List OffsetInstruction)) : Bool :=
-  FK.andK (FK.pcsIncrK Cf.frame.hints)
+  FK.andK (Mode.pcsIncrK Cf.frame.hints)
     (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (nzrQ Cf.frame res) C 0
       Cf.frame.hints (some (entryF Cf.frame)) []).isSome
 
@@ -507,7 +507,7 @@ theorem nzrOk_of_K {Cf : CFun} {res : Exec.Trie (List Mode.Res)} {C : List (List
   simp only [FK.andK_eq, Bool.and_eq_true, Option.isSome_iff_exists] at h
   obtain ⟨hd, r, hr⟩ := h
   rw [qRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _)] at hr
-  exact nzrOk_of_run (FK.pcsIncr_of_K hd) hr
+  exact nzrOk_of_run (Mode.pcsIncr_of_K hd) hr
 
 /-! ## The frame runs' cells at a loop's tail call, one walk -/
 
@@ -544,7 +544,7 @@ theorem faTailOk_of_run {Cf : CFun} {code : List OffsetInstruction} {r : Option 
 over the code's chunks `C`, its state at the tail call's `JUMP` (offset `len - 2`) with the frame runs' cells
 written. -/
 noncomputable def faTailK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
-  !faTail Cf || FK.andK (Nat.ble 2 Cf.frame.len) (FK.andK (FK.pcsIncrK Cf.frame.hints)
+  !faTail Cf || FK.andK (Nat.ble 2 Cf.frame.len) (FK.andK (Mode.pcsIncrK Cf.frame.hints)
     (FK.natF (FK.ofNatsR (runCells Cf.X Cf.fn.body)) fun N ↦ FK.natF (Nat.sub Cf.frame.len 2) fun t ↦
       (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (tailQ Cf.frame t N) C 0
         Cf.frame.hints (some (entryF Cf.frame)) []).isSome))
@@ -559,7 +559,7 @@ theorem faTailOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (hlen : Cf
   obtain ⟨h2, hd, r, hr⟩ := h
   rw [hlen] at h2 hr
   rw [qRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _), FK.ofNatsR_eq] at hr
-  exact faTailOk_of_run (FK.pcsIncr_of_K hd) h2 hr
+  exact faTailOk_of_run (Mode.pcsIncr_of_K hd) h2 hr
 
 
 /-! ## The frame walk and the core route's checks, one walk
@@ -656,7 +656,7 @@ def endOk (o : Option (Option FSt × FPend)) : Bool :=
 stores' keys `Sl`, its walk checking `coreQ` at each offset, the cells and flags evaluated first. -/
 noncomputable def frameCoreK (Cf : CFun) (Sl : List ℕ) (res : Exec.Trie (List Mode.Res))
     (C : List (List OffsetInstruction)) : Bool :=
-  FK.andK (FK.pcsIncrK Cf.frame.hints) (FK.andK (FK.keysOk Sl) (FK.andK (FK.keysOk Cf.frame.Ol)
+  FK.andK (Mode.pcsIncrK Cf.frame.hints) (FK.andK (FK.keysOk Sl) (FK.andK (FK.keysOk Cf.frame.Ol)
     (FK.andK (envOk Cf.frame) (FK.andK (armsOk Cf.frame)
       (boolF (faNeedK Cf) fun fr ↦ boolF (faTail Cf) fun ft ↦
         FK.andK (!ft || Nat.ble 2 Cf.frame.len)
@@ -683,7 +683,7 @@ theorem frameCore_spec {Cf : CFun} {Sl : List ℕ} {res : Exec.Trie (List Mode.R
   unfold frameCoreK at h
   simp only [FK.andK_eq, boolF_eq, FK.natF_eq, Bool.and_eq_true] at h
   obtain ⟨hd, hks, hko, he, ha, h2, hr⟩ := h
-  have hd := FK.pcsIncr_of_K hd
+  have hd := Mode.pcsIncr_of_K hd
   rw [qiRunC_eq Cf.frame _ _ _ (FK.storesOk hS hks) (FK.oracleBits _)] at hr
   generalize hq : qiRunF Cf.frame _ C.flatten 0 Cf.frame.hints (some (entryF Cf.frame)) [] = o at hr
   obtain ⟨r, rfl⟩ : ∃ r, o = some r := by

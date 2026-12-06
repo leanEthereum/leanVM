@@ -1,10 +1,10 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.Pi
 
-  `verify_tables`' table evaluations (the 153 words read after the table sumcheck, their claims,
-  and the carried sponge after them), its public input binding and its return: the challenge
-  squeezed after the evaluations, the two memory limbs' claims, and the returned capacity, cursor,
-  round count, bytecode value and challenge.
+  `verify_tables`' table evaluations: the 153 words read after the table sumcheck and the sponge
+  after them; from that sponge, its public input binding and its return (the challenge squeezed,
+  the two memory limbs' claims, the returned capacity, cursor, round count, bytecode value and
+  challenge).
 -/
 
 module
@@ -18,11 +18,11 @@ public import LeanVM.Guest.B1.Gkr.Root
 /-!
 # The table evaluations
 
-`vt_eval`: evaluation `k`'s read at `col_eval_words` (the cursor `σ 2335`), packing and copy, on the
-window `VtF` (`vtEval_inF`, `vtPerm_inF`: the evaluations and permutations lie in it).
-`vt_evals_fs`: from the last round's sponge, the 153 words absorbed leave the sponge whose
-capacity permutation `j` reads; `vt_pi` (`Vt/Pi.lean`): the public input's challenge `rm` is the squeeze after
-them, the returned capacity the sponge after it.
+`vt_eval`: evaluation `k`'s read at `col_eval_words` (the cursor `σ 2335`), packing and copy, on the window
+`VtF` (`vtEval_inF`, `vtPerm_inF`: the evaluations and permutations lie in it). `vt_evals_fs`: from the last
+round's sponge, the 153 words absorbed leave the sponge whose capacity permutation `j` reads (`vt_evalFs_eq`:
+after all of them); `vt_pi`: the public input's challenge `rm` is the squeeze after them, the returned
+capacity the sponge after it.
 -/
 
 namespace LeanVM.Guest.B1.Tables

@@ -1,10 +1,9 @@
 # The function of a file or a declaration, where the source names none, decided by reading it (rewrite.py --fn-map): `FILE F`, `FILE@decl F`, `tie T F`; `F` a function, a family `f__L`, `f__L_loop0`, or functions `f,g` one template serves; `align NAME F`: positions in the list `NAME` are `F`'s body's.
 LeanVM/Guest/B1/Sig/XmssSegT.lean main_loop2
-LeanVM/Guest/B1/Bits/SmallGPower.lean assert_small_g_power
 LeanVM/Guest/B1/Ring/WeightComplete.lean ring_switch_weight
 LeanVM/Guest/B1/Eq/RsRows.lean@rs_eq_rows_L0_body rs_eq_rows__L0
 LeanVM/Guest/B1/Eq/PlusOne.lean plus_one_run__L
-# B1/Gkr: the layer's templates GlT.glBody assembles before its renamed tail (checked by glIs_layers), the loop's (glIs_loops), verify_bus_gkr_loop0's body (l8Check), the layers' and last layers' bodies (GlCLayers)
+# B1/Gkr: the layer's templates GlT.glBody assembles before its renamed tail (checked by gl_fnIs_layers), the loop's (gl_fnIs_loops), verify_bus_gkr_loop0's body (l8Check), the layers' and last layers' bodies (GlCLayers)
 tie glPre gkr_layer__L
 tie glHeadRounds gkr_layer__L
 tie glHeadStore0 gkr_layer__L
@@ -157,7 +156,6 @@ LeanVM/Guest/B1/Digest/ClaimListCChk.lean@clGrpS claim_list_digest
 LeanVM/Guest/B1/Digest/ClaimListCChk.lean@clDispS claim_list_digest
 LeanVM/Guest/B1/Digest/ClaimListCLast.lean@tail_rel_of claim_list_tail
 LeanVM/Guest/B1/Digest/ClaimListDefs.lean@clOk claim_list_last__L
-LeanVM/Guest/B1/Digest/ClaimListDefs.lean@bigWin claim_list_chain_loop0
 LeanVM/Guest/B1/Digest/ClaimListPops.lean@clLastWitOk claim_list_last__L
 LeanVM/Guest/B1/Digest/ClaimListPops.lean@tail_pops claim_list_tail
 LeanVM/Guest/B1/Digest/ClaimListPops.lean@cl_valid_pops claim_list_digest
@@ -170,7 +168,6 @@ LeanVM/Guest/B1/Digest/MonoCChk.lean@mcWin child_claim_list_mono_loop0
 LeanVM/Guest/B1/Digest/MonoCLasts.lean child_claim_list_mono_last__L
 LeanVM/Guest/B1/Digest/MonoDefs.lean@endOf child_claim_list_mono_last__L
 LeanVM/Guest/B1/Digest/MonoDefs.lean@mlOk child_claim_list_mono_last__L
-LeanVM/Guest/B1/Digest/MonoDefs.lean@monoWinOk child_claim_list_mono_loop0
 LeanVM/Guest/B1/Digest/Range.lean list_split
 LeanVM/Guest/B1/Digest/ChildList.lean@childLast_sound child_claim_list_last__L
 LeanVM/Guest/B1/Digest/ChildListCore.lean@ccl_core child_claim_list_last__L
@@ -231,8 +228,6 @@ LeanVM/Guest/B1/Exact/VtOwn.lean verify_tables
 LeanVM/Guest/B1/Place/LpProof.lean level_positions__L
 LeanVM/Guest/B1/Place/LqProof.lean level_queries__L
 LeanVM/Guest/B1/Place/LqProofP.lean level_queries__L
-LeanVM/Guest/B1/Place/LrLoops.lean@lrLoop1_iter level_residual__L_loop0
-LeanVM/Guest/B1/Place/LrLoops.lean@lrLoop2_iter level_residual__L_loop1
 LeanVM/Guest/B1/Place/LrProof.lean level_residual__L
 # Placement
 LeanVM/Guest/B1/Placement/Certify.lean certify_placement
@@ -243,11 +238,9 @@ LeanVM/Guest/B1/Ring/Loop14Complete.lean ring_switch_target_loop0
 LeanVM/Guest/B1/Ring/TargetComplete.lean ring_switch_target
 # Terminal
 LeanVM/Guest/B1/Terminal/Blocks.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/Body.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/Claims.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/ClaimsComplete.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/HoldsOf.lean check_opening_terminal
-LeanVM/Guest/B1/Terminal/Support.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/Template.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/TermEval.lean check_opening_terminal
 LeanVM/Guest/B1/Terminal/TermFacts.lean check_opening_terminal
@@ -267,8 +260,8 @@ LeanVM/Guest/B1/Whir/SqLoop.lean@sqLoopA level_positions__L_loop0
 LeanVM/Guest/B1/Whir/SqLoop.lean@sqLoop_step level_positions__L_loop0
 LeanVM/Guest/B1/Whir/CSqLoop.lean level_positions__L_loop0
 LeanVM/Guest/B1/Whir/CHead.lean@osHead_complete open_stacked__L
-LeanVM/Guest/B1/Whir/Open.lean@osHead_roots open_stacked__L
-LeanVM/Guest/B1/Whir/Open.lean@open_generic open_stacked__L
+LeanVM/Guest/B1/Whir/FactsSound.lean@osHead_roots open_stacked__L
+LeanVM/Guest/B1/Whir/FactsSound.lean@open_generic open_stacked__L
 # Merkle
 # B1/Tables: verify_tables' chunks (Vt/Base: core% «verify_tables» c0 ..), its body read by position and flattened (vtPre, vtAt, vtEvL), the generated slice templates checked against the chunks (Vt/*T, VtC/FData, FWin, ZBase, ZSetup, ZTail), the call statements of its body (VtC/ARelIn); its loop's, shared_selector_tables' and padding_weight's bodies
 tie vtChunk verify_tables
@@ -309,7 +302,6 @@ LeanVM/Guest/B1/Tables/VtC/BBc.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/BcShare.lean verify_tables
 LeanVM/Guest/B1/Tables/VtC/BMain.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/ZcRun.lean verify_tables
-LeanVM/Guest/B1/Tables/VtC/FFinal.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/Fresh.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/AsmTotals.lean verify_tables
 LeanVM/Guest/B1/Tables/Vt/ZcCert.lean verify_tables
@@ -344,7 +336,6 @@ LeanVM/Guest/B1/Tables/Kids/Loop10.lean verify_tables_loop0
 LeanVM/Guest/B1/Tables/Kids/Shared.lean shared_selector_tables
 LeanVM/Guest/B1/Tables/Kids/BlockSelTab.lean block_selector_tab__L
 # B1/Sig: the xmss segment's pops (each declaration about main_loop2's segment)
-LeanVM/Guest/B1/Sig/XmssSegPops.lean main_loop2
 # files about one function's own numbering throughout (each header read), for the declarations that name no template; left out: canonically renumbered (Gkr Root, VbgOdd, GlTail, GlCTail, GlCLoop), mixed (GlCIn, GlCInLs, Holds, PackComplete*, PackLoop, CopyLoopIn), generic (Codeword*, Xmss{T,Addr,Core,Step}: verify_lean_xmss' own template)
 LeanVM/Guest/B1/Gkr/VbgAt.lean verify_bus_gkr
 LeanVM/Guest/B1/Gkr/VbgAt.lean@vbz_calls verify_bus_gkr_loop0
@@ -518,7 +509,6 @@ LeanVM/Guest/B1/Gkr/GlsWords.lean@glChk gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@gl_totalLeOn gkr_layer__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glLast_totalLeOn gkr_last_layers__L
 LeanVM/Guest/B1/Gkr/GlsWords.lean@glsl_total gkr_layers__L_loop0
-LeanVM/Guest/B1/Opening/QueriesComplete3.lean@oqWin_complete walk_path__L
 LeanVM/Guest/B1/KeccakGkr/PackLoop.lean@pkZs keccak_layer__L_loop0
 LeanVM/Guest/B1/Gkr/VbgC.lean@vbR7 verify_bus_gkr
 LeanVM/Guest/Exact/SphincsPinned.lean@sBitsAtoms verify_sig_lean_sphincs

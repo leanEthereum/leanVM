@@ -71,7 +71,7 @@ theorem padL_step {x : E} {ps : List E} (h : coreProgram.Rel rd fn_idx% «da_pad
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «da_pad_loop0» default).params = [V.n (val% «da_pad_loop0» "xd"), V.n (val% «da_pad_loop0» "bound"), V.n (val% «da_pad_loop0» "roots"),
       V.n (val% «da_pad_loop0» "n_blob_g")] := by
-    rw [loop_params hshape hlen]; rfl
+    rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3⟩ := hps
@@ -138,7 +138,7 @@ theorem b_stepW {C : CallRel} {Vm : FrameMap} (hVm : UnfoldsV rd C Vm) {x : E} {
   have hat := atoms_of_flat hall
   have hpar : (coreProgram.getD idx% «da_verify_loop0» default).params = [V.n (val% «da_verify_loop0» "xi"), V.n (val% «da_verify_loop0» "bound"), V.n (val% «da_verify_loop0» "weights"),
       V.n (val% «da_verify_loop0» "roots")] := by
-    rw [loop_params hshape hlen]; rfl
+    rw [loopShape_params hshape hlen]; rfl
   rw [hpar, hN] at hps
   simp only [List.tail_cons, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hps
   obtain ⟨-, h2, h3⟩ := hps

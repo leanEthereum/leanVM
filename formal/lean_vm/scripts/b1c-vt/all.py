@@ -33,7 +33,7 @@ JOBS = [
     (['genshared.py'], ['Vt/SharedT'], None),
     (['gensort.py'], ['Vt/SortT'], None),
     (['gentotal.py'], ['Vt/PushPad', 'Vt/PushFw', 'Vt/PullTotal', 'Vt/CountTotal'], None),
-    (['genpull.py'], ['Vt/PullSels'], None),
+    (['genpull.py'], ['Vt/PullSels', 'VtC/APull'], None),
 ] + [(['mk.py', str(t)], [f'Vt/FormsT{t}'], None) for t in range(5)] + [
     (['-c', 'import mk; mk.gen_t5()'], ['Vt/FormsT5a', 'Vt/FormsT5b', 'Vt/FormsT5'], None),
     (['genair.py'], ['Vt/Air'], None),

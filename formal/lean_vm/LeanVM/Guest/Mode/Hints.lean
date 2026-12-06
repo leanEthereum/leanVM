@@ -87,6 +87,9 @@ theorem pcsIncrK_eq (l : List (ℕ × List Hint)) : pcsIncrK l = pcsIncr l := by
       simp only [pcsIncrK, incrFromK] at ih ⊢
       rw [ih b, pcsIncr, blt_eq_decide]
 
+/-- **The pcs increase**, from the kernel's check. -/
+theorem pcsIncr_of_K {l : List (ℕ × List Hint)} (h : pcsIncrK l = true) : pcsIncr l = true := pcsIncrK_eq l ▸ h
+
 theorem inRangeK_eq (e n : ℕ) (l : List (ℕ × List Hint)) :
     inRangeK e n l = l.all (fun p ↦ e ≤ p.1 && p.1 < e + n) := by
   induction l with

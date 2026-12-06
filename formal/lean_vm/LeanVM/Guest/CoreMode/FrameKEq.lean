@@ -803,19 +803,6 @@ theorem frameOk_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstruct
   simp only [frameOk, Bool.and_eq_true]
   exact ⟨⟨⟨oracleChk_of_offsT' hO hko, he⟩, ha⟩, hr⟩
 
-theorem pcsIncrGo_eq : ∀ (l : List (ℕ × List Hint)) (a : ℕ × List Hint), pcsIncrGo l a.1 = Mode.pcsIncr (a :: l)
-  | [], _ => rfl
-  | b :: l, a => by
-    show andK (Nat.blt a.1 b.1) (pcsIncrGo l b.1) = Mode.pcsIncr (a :: b :: l)
-    rw [pcsIncrGo_eq l b, andK_eq, blt_dec]
-    rfl
-
-/-- **The hints' pcs increase**, from the kernel's check. -/
-theorem pcsIncr_of_K {l : List (ℕ × List Hint)} (h : pcsIncrK l = true) : Mode.pcsIncr l = true := by
-  rcases l with _ | ⟨a, l⟩
-  · rfl
-  · rw [← pcsIncrGo_eq]; exact h
-
 theorem lenC_go {α : Type} : ∀ (C : List (List α)) (n : ℕ),
     List.rec (motive := fun _ ↦ ℕ → ℕ) (fun n ↦ n) (fun ch _ ih n ↦ ih (Bridge.lenTR ch n)) C n = C.flatten.length + n
   | [], n => by simp
