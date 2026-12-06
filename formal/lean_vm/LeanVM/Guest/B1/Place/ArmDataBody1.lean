@@ -7,6 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmDataDefs
+public import LeanVM.Guest.B1.Whir.Data4
+public import LeanVM.Guest.B1.Whir.Data5
+public import LeanVM.Guest.B1.Whir.Data6
 
 namespace LeanVM.Guest.B1.Arm
 
@@ -15,9 +18,9 @@ open LeanVM.Guest.B1 LeanVM.Guest.B1.Whir
 
 @[expose] public section
 
-theorem armBody_4 : BodyOk (osCfg 4) := by decide +kernel
-theorem armBody_5 : BodyOk (osCfg 5) := by decide +kernel
-theorem armBody_6 : BodyOk (osCfg 6) := by decide +kernel
+theorem armBody_4 : BodyOk (osCfg 4) := bodyOk_of os_body_4 (by decide +kernel)
+theorem armBody_5 : BodyOk (osCfg 5) := bodyOk_of os_body_5 (by decide +kernel)
+theorem armBody_6 : BodyOk (osCfg 6) := bodyOk_of os_body_6 (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Arm

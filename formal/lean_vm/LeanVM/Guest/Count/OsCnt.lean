@@ -13,6 +13,7 @@ public import LeanVM.Guest.Count.RatioV
 public import LeanVM.Guest.Count.VsOsLeaf
 public import LeanVM.Guest.B1.Place.OsWithin
 public import LeanVM.Guest.ExecCore
+meta import LeanVM.Guest.KernelCopy
 
 /-!
 # An opening arm's instructions
@@ -31,7 +32,9 @@ evaluated once (`kidsSeq`) and read at each opcode; `osCntOk` reads it. `osArmOk
 are `N` (`osCF`), its callees' words certificates pass (`leafOkB`) and so does its count, at the callees `cs`
 of its call statements, decided by the kernel one module per arm (`Count/OsCnt*`) at the callees of the
 function's body, which is the template (`Whir.os_body_m`): the kernel reads the body as data and never
-evaluates the template (`osArm_ok_of`).
+evaluates the template (`osArm_ok_of`), on its kernel copy (`osArmOk.kc`), which tests a callee's membership in
+`level_queries`' specializations and closure by a bit of a mask computed once (`lqSpecK`, `inLqK`) and looks up
+pairs on the kernel's own comparison (`alookK`).
 `os_weight_le`: a node of the arm with its callees within `wSBos` on the arm's arguments
 (`B1.OsWithin`) weighs at most `osCnt op m`.
 -/
@@ -142,11 +145,77 @@ noncomputable def osArmOk (m N : ℕ) (cs : List (List FnId)) : Bool :=
   Nat.beq (osCFWith m (cs.map (B1.osCallB fsFast wSBos)).sum) N && cs.flatten.all (leafOkB m) &&
     kidsSeq (cs.map fun names ↦ names.map fun f ↦ (f, osAsgs m f)) (osCntOkL m)
 
-/-- **The arm's checks** from `osArmOk` at the callees of a body that is the template. -/
+/-! ## The arm's checks for the kernel -/
+
+/-- Bit `k` of `m`, on the kernel's own operations. -/
+noncomputable def bitK (m k : ℕ) : Bool := Nat.beq (Nat.land (Nat.shiftRight m k) 1) 1
+
+theorem bitK_idxMask (k : ℕ) (J : List ℕ) : bitK (idxMask J) k = decide (k ∈ J) := by
+  have h1 : Nat.land (Nat.shiftRight (idxMask J) k) 1 = (idxMask J >>> k) % 2 := Nat.and_one_is_mod _
+  rw [bitK, h1, ← testBit_idxMask, Nat.testBit_eq_decide_div_mod_eq, Nat.shiftRight_eq_div_pow]
+  rcases Nat.mod_two_eq_zero_or_one (idxMask J / 2 ^ k) with h | h
+  · simp [h]; rfl
+  · simp [h]
+
+theorem any_beq_eq (J : List ℕ) (x : ℕ) : J.any (Nat.beq x) = decide (x ∈ J) := by
+  induction J with
+  | nil => rfl
+  | cons a J ih =>
+    simp only [List.any_cons, ih, List.mem_cons]
+    by_cases h : x = a
+    · simp [h]
+    · have hb : Nat.beq x a = false := by
+        cases hb : Nat.beq x a
+        · rfl
+        · exact absurd (Nat.eq_of_beq_eq_true hb) h
+      simp [h, hb]
+
+theorem any_fst_eq {α : Type} (L : List (ℕ × α)) (f : ℕ) : L.any (·.1 == f) = decide (f ∈ L.map (·.1)) := by
+  induction L with
+  | nil => rfl
+  | cons a L ih =>
+    simp only [List.any_cons, ih, List.map_cons, List.mem_cons]
+    by_cases h : f = a.1
+    · simp [h]
+    · have : a.1 ≠ f := fun e ↦ h e.symm
+      simp [h, this]
+
+/-- `lqSpecB`: a bit of the specializations' mask. -/
+noncomputable def lqSpecK (f : FnId) : Bool := bitK (idxMask (lqTable.map (·.1))) f
+
+theorem lqSpecK_eq : @lqSpecK = @lqSpecB := by
+  funext f
+  rw [lqSpecK, bitK_idxMask, lqSpecB, any_fst_eq]
+
+/-- `inLq`: a bit of the closure's mask. -/
+noncomputable def inLqK (f : FnId) : Bool := bitK (idxMask krLqJ) (wIdx f)
+
+theorem inLqK_eq : @inLqK = @inLq := by
+  funext f
+  rw [inLqK, bitK_idxMask, inLq, any_beq_eq]
+
+/-- `alook` by the recursors, keys compared by `Nat.beq`. -/
+noncomputable def alookK (k : ℕ) (l : List (ℕ × ℕ)) : Option ℕ :=
+  List.rec (motive := fun _ ↦ Option ℕ) none (fun q _ r ↦ Bool.rec r (some q.2) (Nat.beq q.1 k)) l
+
+theorem alookK_eq : @alookK = @alook := by
+  funext k l
+  induction l with
+  | nil => rfl
+  | cons q l ih =>
+    change Bool.rec (alookK k l) (some q.2) (Nat.beq q.1 k) = if q.1 = k then some q.2 else alook k l
+    cases hb : Nat.beq q.1 k
+    · simp [ih, Nat.ne_of_beq_eq_false hb]
+    · simp [Nat.eq_of_beq_eq_true hb]
+
+open LeanVM.Guest.KernelCopy in
+kernel_copy osArmOk within LeanVM.Guest.Count replace lqSpecK_eq inLqK_eq alookK_eq
+
+/-- **The arm's checks** from `osArmOk` (on its kernel copy) at the callees of a body that is the template. -/
 theorem osArm_ok_of {m N : ℕ} {body : List Stmt} (hb : body = osBody (osCfg m))
-    (h : osArmOk m N (body.filterMap B1.Stmt.calleesS) = true) :
+    (h : osArmOk.kc m N (body.filterMap B1.Stmt.calleesS) = true) :
     osCF m = N ∧ (B1.osCalleeNames (osCfg m)).all (leafOkB m) = true ∧ osCntOkB m = true := by
-  rw [hb, ← B1.osCallees] at h
+  rw [osArmOk.kc_eq, hb, ← B1.osCallees] at h
   simp only [osArmOk, Bool.and_eq_true] at h
   exact ⟨Nat.eq_of_beq_eq_true h.1.1, h.1.2, h.2⟩
 
