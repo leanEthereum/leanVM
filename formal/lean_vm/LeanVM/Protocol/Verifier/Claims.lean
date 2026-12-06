@@ -605,6 +605,16 @@ theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
 
 end Claims
 
+/-- Of the six tables only `JUMP` (table `4`) has constraints. -/
+theorem tables_constraints (t : Fin 6) :
+    (tables.getD t default).constraints = if t = 4 then jumpConstraints else fun _ ↦ [] := by
+  fin_cases t <;> rfl
+
+/-- The number of each table's constraints: two for `JUMP`, none for the others. -/
+theorem tables_nConstraints (t : Fin 6) :
+    (tables.getD t default).nConstraints = if t = 4 then 2 else 0 := by
+  fin_cases t <;> rfl
+
 open Claims in
 /-- **The two forms are one program.** -/
 theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)

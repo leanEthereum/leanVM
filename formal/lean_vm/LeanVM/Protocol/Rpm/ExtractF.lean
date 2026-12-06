@@ -5,13 +5,26 @@ import Common.Keccak
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.Rpm.Paths
 
--- LeanVM/Protocol/Rpm/Extract.lean
-section
+/-!
+# The transcript's answers are the simulator's cache
+
+In the transfer's random-oracle world the adversary runs with the two-oracle simulator, which
+answers from its cache. The extractor reads the transcript; these parts show it reads the cache:
+
+* the transcript's hashes are the cached hash answers (`transcriptHashes_eq_of_mem_support`);
+* the transcript's first forward answers are the cached `F` answers (`cacheF_fwdF0`).
+-/
+
+namespace LeanVM.Rpm
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open OracleComp OracleSpec
 
 @[expose] public section
 
 /-!
-# The transcript's hashes are the adversary's cache
+## The transcript's hashes are the adversary's cache
 
 In the transfer's random-oracle world the adversary of `Statement/LeanVm.lean` runs with the
 two-oracle simulator of `common` (`Common.advS2`). It makes no hash query itself: the
@@ -26,12 +39,6 @@ the Keccak-256 evaluations of its transcript (`lookupEvaluation (keccakEvaluatio
 * `cacheInv_run`: every cached hash answer is an evaluation of the simulator's rooted paths;
 * `transcriptHashes_eq_of_mem_support`: hence the two agree.
 -/
-
-namespace LeanVM.Rpm
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
 
 /-- The simulator's bookkeeping on Keccak states. -/
 abbrev KSim := Common.SimState Common.DigestBytes Common.KRest Common.KCap
@@ -65,7 +72,7 @@ theorem entryOfRpm_toRpm (e : Common.PermutationQuery KeccakState × KeccakState
     entryOfRpm (entryToRpm e) = e := by
   simp [entryToRpm, entryOfRpm, permQueryOfRpm_toRpm, ofRpm_toRpm]
 
-/-! ## The two logs -/
+/-! ### The two logs -/
 
 /-- **The lane transcript is the byte log**: the adversary recording its transcript on lanes,
 with the simulator, is the adversary with the simulator logging the byte queries in its state. -/
@@ -109,7 +116,7 @@ theorem advS2_advR (A : DetAdversary) :
   have e : entryOfRpm ∘ entryToRpm = id := funext entryOfRpm_toRpm
   rw [e, List.map_id]
 
-/-! ## The cache holds only the transcript's hashes -/
+/-! ### The cache holds only the transcript's hashes -/
 
 /-- Every cached hash answer is an evaluation of the simulator's rooted paths. -/
 def CacheInv (σ : KSim) (c : HFS.QueryCache) : Prop :=
@@ -134,7 +141,8 @@ theorem cacheInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (c
   | inverse y =>
     simp only [Common.simulator2, StateT.run_mk] at hv
     split at hv
-    · simp at hv; subst hv; exact h
+    · simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+          Set.mem_singleton_iff] at hv; subst hv; exact h
     · simp only [simulateQ_bind, StateT.run_bind, simulateQ_romImpl_liftM_run, simulateQ_pure,
         StateT.run_pure, bind_map_left, support_bind, support_pure, Set.mem_iUnion,
         Set.mem_singleton_iff] at hv
@@ -143,7 +151,8 @@ theorem cacheInv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (c
   | forward x =>
     simp only [Common.simulator2, StateT.run_mk] at hv
     split at hv
-    · simp at hv; subst hv; exact h
+    · simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+          Set.mem_singleton_iff] at hv; subst hv; exact h
     · split at hv
       · next s β hch =>
         simp only [simulateQ_bind, StateT.run_bind, simulateQ_pure, StateT.run_pure,
@@ -222,7 +231,7 @@ theorem cacheInv_run {α : Type} (A : OracleComp (Common.permutationOracleSpec K
       CacheInv w.2.1.1 w.2.2 :=
   inv_run (fun σ _ c ↦ CacheInv σ c) (fun q σ _ c h _ hv ↦ cacheInv_step q σ c h hv) A s hs
 
-/-! ## The transcript's hashes -/
+/-! ### The transcript's hashes -/
 
 /-- On every reachable state of the transfer's ROM adversary (from the empty cache), the
 Keccak-256 evaluations of the adversary's transcript are the random oracle's cached hash answers. -/
@@ -282,19 +291,8 @@ theorem transcriptHashes_eq_of_mem_support (A : DetAdversary)
     rw [hp, h']
     rfl
 
-end LeanVM.Rpm
-
-end
-
-end
-
--- LeanVM/Protocol/Rpm/ExtractF.lean
-section
-
-@[expose] public section
-
 /-!
-# The transcript's `F` answers are the adversary's cached `F` answers
+## The transcript's `F` answers are the adversary's cached `F` answers
 
 The two-oracle simulator (`Common.simulator2`) queries `F x` exactly at a forward query whose
 input `x` no edge holds and completes no rooted path (the chain with `x`'s capacity, if any,
@@ -307,17 +305,11 @@ random-permutation model reads its permutation there, so it runs on the inputs o
 of the random-oracle model, which reads the cache.
 -/
 
-namespace LeanVM.Rpm
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
-open OracleComp OracleSpec
-
 /-- The answer of the first forward query of a transcript at `x`. -/
 def firstForward (T : PermutationTranscript) (x : KeccakState) : Option KeccakState :=
   (T.find? fun e ↦ decide (e.1 = .forward x)).map (·.2)
 
-/-! ## The transcript's `F` answers -/
+/-! ### The transcript's `F` answers -/
 
 /-- **Whether the simulator answers a forward query at `x` with `F`**, in the replay `σ`: no edge
 holds `x`, and the chain with `x`'s capacity, if any, extended by the block to `x`, pads no
@@ -392,7 +384,7 @@ theorem fwdF0_append_inverse (L : PermutationTranscript) (y x z : KeccakState) :
   rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
   rfl
 
-/-! ## The padding test on the last block
+/-! ### The padding test on the last block
 
 A path's bytes are whole blocks (`spongePaths_length_mod`), so the chain extended by the block to
 `x` pads a message exactly when that block alone does (`keccakUnpadded_append_block`):
@@ -500,7 +492,7 @@ theorem answersByF_block {σ : TranscriptReplay} (h : ∀ p ∈ σ.spongePaths, 
   · simp only [hf]
     rw [keccakUnpadded_append_block (h _ (List.mem_of_find?_eq_some hf)) (length_block s x)]
 
-/-! ## On bytes -/
+/-! ### On bytes -/
 
 /-- `answersByF` on the simulator's bookkeeping on bytes, by the simulator's branches. -/
 def answersByFB (σ : KSim) (x : Common.KState) : Bool :=
@@ -559,7 +551,7 @@ theorem fwdF0_map_inverse (log : RLog) (y x : Common.KState) (z : KeccakState) :
   rw [List.map_append, List.map_singleton]
   exact fwdF0_append_inverse _ _ _ z
 
-/-! ## The simulator's cached `F` answers -/
+/-! ### The simulator's cached `F` answers -/
 
 /-- **The invariant**: the simulator's state is the log's replay, and its cached `F` answers are
 the log's `F` answers. -/
@@ -611,7 +603,8 @@ theorem f0Inv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (log 
     refine h.inverse y v.1.1 hσ fun x' ↦ ?_
     simp only [Common.simulator2, StateT.run_mk] at hv
     split at hv
-    · simp at hv
+    · simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+          Set.mem_singleton_iff] at hv
       subst hv
       rfl
     · simp only [simulateQ_bind, StateT.run_bind, simulateQ_romImpl_liftM_run, simulateQ_pure,
@@ -624,7 +617,8 @@ theorem f0Inv_step (q : Common.PermutationQuery Common.KState) (σ : KSim) (log 
     simp only [Common.simulator2, StateT.run_mk] at hv
     split at hv
     · rename_i y hy
-      simp at hv
+      simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+          Set.mem_singleton_iff] at hv
       subst hv
       simp [answersByFB, hy]
     · rename_i hy
@@ -693,8 +687,6 @@ theorem cacheF_fwdF0 (A : DetAdversary)
   rw [e, Option.map_id]
   rfl
 
+end
+
 end LeanVM.Rpm
-
-end
-
-end

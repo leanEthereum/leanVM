@@ -228,7 +228,7 @@ structure Conditions : Prop where
   /-- The count side fits in the push side's depth. -/
   count_fits : leafCount I 2 ≤ 2 ^ I.μBus
   /-- A flush's first coordinate, its domain separator, takes one value on every row (§5.1).
-  The linear fingerprint's padding leaves no longer need it (Proposition `prop:pad`). -/
+  The linear fingerprint's padding leaves do not need it (Proposition `prop:pad`). -/
   separator : ∀ j (f : Fin (I.flushes j).length) (r r' : Fin (I.width j) → K),
     ((flushPolys j f)[0]).eval r = ((flushPolys j f)[0]).eval r'
 

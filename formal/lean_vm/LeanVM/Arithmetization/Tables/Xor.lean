@@ -167,19 +167,9 @@ theorem xor_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : XorRow K) (next :
         next = Registers.next ⟨r.pc, r.fp⟩ := by
   constructor
   · rintro ⟨⟨hA, hB⟩, hexec⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, Option.bind_eq_bind, Option.bind_some] at hexec
-    cases hc : mem.read (r.fp * r.oC) with
-    | none => rw [hc] at hexec; exact absurd hexec (by simp)
-    | some c =>
-      rw [hc, Option.bind_some, guard_bind_eq_some_iff] at hexec
-      obtain ⟨rfl, h⟩ := hexec
-      simp only [Option.pure_def, Option.some.injEq] at h
-      exact ⟨rfl, h.symm⟩
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· + ·) hA hB next).mp hexec⟩
   · rintro ⟨⟨hA, hB⟩, hC, rfl⟩
-    refine ⟨⟨hA, hB⟩, ?_⟩
-    simp only [execute, executeWith, hA, hB, hC, Option.bind_eq_bind, Option.bind_some,
-      guard_bind_eq_some_iff, Option.pure_def, true_and]
+    exact ⟨⟨hA, hB⟩, (binOp_eq_some_iff (r := ⟨r.pc, r.fp⟩) (· + ·) hA hB _).mpr ⟨hC, rfl⟩⟩
 
 /-! ## The adapter to the prover data -/
 

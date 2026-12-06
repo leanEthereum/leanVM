@@ -75,7 +75,7 @@ prover data, from the execution alone.
 * The return address is `g²·pc`, a free `×g²` on the product coordinate (`Prod(FPC, PC, 2)`),
   never `pc + 2`.
 * `DerefRefines` names the mode: the flag pair `(1, 1)` is no `derefFlags mode`, so a row
-  carrying it fails its bindings at every counter, where the old step-only reading accepted it
+  carrying it fails its bindings at every counter, though a reading of the step alone accepts it
   (a counterexample in the tests).
 -/
 

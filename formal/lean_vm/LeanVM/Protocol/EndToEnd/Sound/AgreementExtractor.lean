@@ -14,11 +14,23 @@ public import LeanVM.Protocol.Extraction.Merkle
 public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 
--- LeanVM/Protocol/EndToEnd/Sound/Avail.lean
-section
+/-!
+# The agreement-set extractor
+
+`extractAS` and its validity (`extractAS_valid`). In order:
+
+* the extractor's replay, up to the first permutation the adversary's answers leave open
+  (`extractorReplay`);
+* the roots the verifier answers afresh, rare (`prEvent_logged2_roots_le`);
+* the extractor: replay, words, descent and candidate (`extractAS`, `extractAS_valid`).
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Sound
+
+@[expose] public section
 
 /-!
-# The extractor's replay
+## The extractor's replay
 
 The agreement-set extractor reads the seed off the adversary's answers, then replays the cut
 verifier on them up to the first permutation they do not answer, reading the rest of the proof's
@@ -26,13 +38,11 @@ absorbed items without the sponge (`replayUpToS`): `extractorReplay`. Past the s
 rounds' challenges are unknown, and the extractor lifts through them (`descendTraceL`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
   LeanVM.Protocol.KeccakHash
-
-@[expose] public section
 
 /-- The seed of `spongeSeedWith` with answers in `Option`: the bytecode's hash, then the
 permutation of the initial state. -/
@@ -62,22 +72,16 @@ theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : Kecc
   rw [lookH_append_of_some hd, Option.bind_some, lookF_append_of_some ht]
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/AvailProb.lean
-section
 
 /-!
-# The roots the verifier answers afresh
+## The roots the verifier answers afresh
 
 The extractor inverts the roots its replay reads through the adversary's hash answers. A fresh
 hash answer of the verifier equal to one of them is rare: at most `rootCap · 2^-256` a query
 (`prEvent_logged2_roots_le`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
@@ -85,12 +89,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open OracleComp OracleSpec
 open scoped ENNReal
 
-@[expose] public section
-
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## The levels' roots -/
+/-! ### The levels' roots -/
 
 /-- At most this many roots in a run of the verifier: every commitment costs two quarters. -/
 def rootCap : ℕ := leanVmCost / 2
@@ -217,15 +219,9 @@ theorem prEvent_logged2_roots_le {α : Type} (A : OracleComp KeccakCalls α)
   · simp [Φ, ind]
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/AgreementExtractor.lean
-section
 
 /-!
-# The agreement-set extractor
+## The agreement-set extractor
 
 `extractAS D prog input H F π`, from the adversary's answers `H`, `F` and its proof `π`:
 
@@ -248,7 +244,7 @@ history's (`committedWord_eq`), the descent of a good trace ends on a stack that
 and the stack's execution is valid (`Halting.candidateExecution_of_extracted`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
@@ -258,9 +254,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open Polynomial
 
-@[expose] public section
-
-/-! ## Level 0's stack -/
+/-! ### Level 0's stack -/
 
 /-- **The stack of a level-0 tuple**: block `u` is the `K`-limb of lane `u`'s low part. -/
 noncomputable def tupleStack {μ : ℕ} (hμ : laneBits ≤ μ) (U : (Fin laneBits → Bool) → E[X]) :
@@ -295,7 +289,7 @@ theorem descend_good {μ R : ℕ} (h : Whir.Admissible μ R) (D : NearDecoder)
   obtain ⟨hm, q, hq, hb⟩ := hT
   exact ⟨hm, F.hμ, by rwa [tupleStack_eq F.hμ hq]⟩
 
-/-! ## The extractor -/
+/-! ### The extractor -/
 
 /-- The words of the roots `u` read, inverted through the hash answers `H`. -/
 noncomputable def rootWords (H : Bytes → Option Digest256) (keys : List Bytes) (u : UpTo) :
@@ -455,6 +449,7 @@ theorem extractAS_valid (D : NearDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProg
   exact hct
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
 
 end
+
+end LeanVM.Protocol.EndToEnd.Sound

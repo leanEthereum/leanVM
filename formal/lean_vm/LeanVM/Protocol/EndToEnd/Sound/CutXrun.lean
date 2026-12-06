@@ -9,23 +9,33 @@ public import LeanVM.Protocol.Compile.Cost
 import LeanVM.Protocol.EndToEnd.Sound.Runs
 import LeanVM.Facts.Layout
 
--- LeanVM/Protocol/EndToEnd/Sound/CutRun.lean
-section
-
 /-!
-# The verifier, cut at the final polynomial
+# The verifier cut at the final polynomial
 
-`leanVmProgramCut` is `leanVmProgramG` with the opening cut at the final polynomial
-(`Whir.Sound.verifyStackedOpeningCut`): the extractor replays the cut, whose runs return the ghost
-verifier's verdict and data (`EndToEnd/Sound/CutXrun.lean`, `xcut_leanVmProgramG`).
+The extractor replays the verifier with its opening cut at the final polynomial. In order:
+
+* the cut verifier (`leanVmProgramCut`);
+* its run: wherever the full verifier's extracted run returns, the cut's returns the same value
+  (`XCut`, `xcut_leanVmProgramG`), so its replay returns the ghost verifier's value
+  (`replayU_cut`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
 
+@[expose] public section
+
+/-!
+## The verifier, cut at the final polynomial
+
+`leanVmProgramCut` is `leanVmProgramG` with the opening cut at the final polynomial
+(`Whir.Sound.verifyStackedOpeningCut`): the extractor replays the cut, whose runs return the ghost
+verifier's verdict and data (`xcut_leanVmProgramG`, below).
+-/
+
+section
+
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
   LeanVM.Protocol.Whir.Sound
-
-@[expose] public section
 
 /-- `veBodyG` cut at the final polynomial. -/
 def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
@@ -50,15 +60,9 @@ def leanVmProgramCut (bytecode : List K) (pd : Digest256) :
     VerifierProgram.ret (true, d)
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
-
-end
-
--- LeanVM/Protocol/EndToEnd/Sound/CutXrun.lean
-section
 
 /-!
-# The cut verifier's run
+## The cut verifier's run
 
 `XCut H F p q`: wherever the extracted run of `p` (`xrun`, with the hash and permutation answers
 `H`, `F`) returns a value, the extracted run of `q` from the same state and history returns it
@@ -72,17 +76,15 @@ run's on its inputs returns the ghost verifier's value, at the extracted run's s
 hold the commitments of the ghost's whole history.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Sound
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
   LeanVM.Protocol.KeccakHash
 
-@[expose] public section
-
 variable (H : Bytes → Option Digest256) (F : KeccakState → Option KeccakState)
 
-/-! ## Programs without commitments -/
+/-! ### Programs without commitments -/
 
 /-- No commitment on any path (openings allowed). -/
 def NoCommitQ {α : Type} : VerifierProgram α → Prop
@@ -186,7 +188,7 @@ theorem noCommitQ_finRest (logN laneFolds : ℕ) (eb : List E → E) (index : �
         NoCommitQ.bind (fun _ ↦ trivial) fun _ ↦ noCommitQ_require _) fun _ ↦
       NoCommitQ.bind (noCommitQ_sumcheck _ _ _) fun _ ↦ noCommitQ_require _
 
-/-! ## Returned values -/
+/-! ### Returned values -/
 
 /-- A program returns along a history only a value it may return. -/
 theorem returns_of_after {α : Type} {a : α} : ∀ {p : VerifierProgram α} {l : List Ev},
@@ -217,7 +219,7 @@ theorem returns_of_after {α : Type} {a : α} : ∀ {p : VerifierProgram α} {l 
     cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
     exact .query _ _ _ (returns_of_after h)
 
-/-! ## The cut on runs -/
+/-! ### The cut on runs -/
 
 /-- **`q` cuts `p` on runs**: wherever `p`'s extracted run returns a value, `q`'s does, with a
 history that `p`'s extends by no commitment. -/
@@ -313,7 +315,7 @@ theorem xcut_leanVmProgramG (bytecode : List K) (pd : Digest256) :
   (XCut.bind _ fun (a : Verifier.Layout × ℕ) _ ↦ (xcut_veBodyG _ pd a.1 a.2).mapRet
     (fun tr ↦ (a, tr))).mapRet (fun d ↦ (true, d))
 
-/-! ## The rows of the cut verifier's commitments -/
+/-! ### The rows of the cut verifier's commitments -/
 
 /-- A level with a next one: its commitment carries whole leaves. -/
 theorem rows_midTailC {α : Type} {Q : α → Prop} (logN index : ℕ) (level next : Whir.Level)
@@ -379,7 +381,7 @@ theorem rowsFit_leanVmProgramCut (bytecode : List K) (pd : Digest256) :
       Rows.ret trivial
   exact (Rows.bind (Q' := fun _ ↦ True) hbody fun _ _ ↦ Rows.ret trivial).rowsFit
 
-/-! ## The replay of the cut -/
+/-! ### The replay of the cut -/
 
 /-- **Where the extracted run of `p.bind g` returns, so does `p.bind f`'s**, every `g a` being
 `f a` or never returning. -/
@@ -430,6 +432,7 @@ theorem replayU_cut {F' : KeccakState → Option KeccakState} {bytecode : List K
     exact hR₁.commits_eq
 
 end
-end LeanVM.Protocol.EndToEnd.Sound
 
 end
+
+end LeanVM.Protocol.EndToEnd.Sound

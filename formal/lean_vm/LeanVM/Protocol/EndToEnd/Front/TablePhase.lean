@@ -13,15 +13,30 @@ public import LeanVM.Protocol.EndToEnd.Complete.BusLayout
 import LeanVM.Protocol.BusSecurity
 public import LeanVM.Protocol.EndToEnd.Front.BusGkr
 
--- LeanVM/Protocol/EndToEnd/Front/TableArk.lean
-section
+/-!
+# The bus and table phases on doom
+
+The bus phase and the table sumcheck as the verifier runs them, specified on the oracle
+protocol's relations in the calculus of verifier programs. In order:
+
+* the table sumcheck's relations read as doom transitions (`xiSecurity`, `finalValuesSecurity`);
+* the table sumcheck's final values: the loop `tableTerms` returns `refTableTerms` of what it
+  reads (`tableTermsSpec`);
+* the bus phase on doom (`verifyBusBalance`, `gkrLayersSpec`);
+* the table sumcheck on doom, under the identities `TableFid` that make the program's target,
+  final value and claims the protocol's.
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Front
+
+@[expose] public section
 
 /-!
-# The table sumcheck's relations
+## The table sumcheck's relations
 
 The table sumcheck phase's parts on the typed framework (`LeanVM.Protocol.TableSumcheck`): the
 batching challenge's and the final values' securities (`xiSecurity`, `finalValuesSecurity`) and
-the rounds' family. This module reads them as doom transitions:
+the rounds' family. Read as doom transitions:
 
 * `xi_escape`: the batching challenge `ξ` escapes doom on the bus seam with probability at most
   `L₀ · (B + 2) / |E|`;
@@ -32,13 +47,11 @@ the rounds' family. This module reads them as doom transitions:
   on the table seam at `tableOut`.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
-
-@[expose] public section
 
 variable (I : M3Instance)
 
@@ -86,15 +99,9 @@ theorem finalValues_keep {C : Set (∀ i, TheOracle I i)}
   say_keep (finalValuesSecurity I) hpre v hc
 
 end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/TableTerms.lean
-section
 
 /-!
-# The table sumcheck's final values
+## The table sumcheck's final values
 
 `tableTerms` (`crates/verifier/src/bus.rs`) reads each table's row evaluations, in table
 order, and accumulates the final check's value and the column claims. `refTableTerms` is the same
@@ -103,12 +110,10 @@ list per table, of the table's width) and returns `refTableTerms` of them, keepi
 the history that reads keep.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open scoped ENNReal
-
-@[expose] public section
 
 /-- The per-table loop of `table_sumcheck` on the evaluations read, one list per table. -/
 def refTableTerms (constraintPowers formPowers point : List E) :
@@ -176,21 +181,15 @@ noncomputable def tableTermsSpec {T : ℝ≥0∞} (hT : T ≤ εmax) (P : List E
             List.Forall₂.cons (by dsimp only; rw [hl]; omega) hs, hr, hp⟩) le_rfl le_rfl le_rfl)
 
 end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/BusPhase.lean
-section
 
 /-!
-# The bus phase on doom
+## The bus phase on doom
 
 `verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's `busPhase`
 (`LeanVM.Protocol.Bus`) on the wire, with two parts the protocol does not have: the grind before
 the fingerprint challenges (`busGrindingBits`, the challenges' error `2^{μ_bus}/|E|` discounted by
 it) and the bytecode share's sumcheck (`BusShare`), which returns only the true share, the
-fingerprint's part the protocol computes from the public bytecode. This module specifies its parts
+fingerprint's part the protocol computes from the public bytecode. Its parts are specified
 on the protocol's relations, in the calculus of verifier programs:
 
 * `alwaysSpec`: a sub-program from a fact that already decides its postcondition (the count root
@@ -202,15 +201,13 @@ on the protocol's relations, in the calculus of verifier programs:
   drawing its own combiner, is `gkrLayersSpec`.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
-@[expose] public section
-
-/-! ## A decided postcondition -/
+/-! ### A decided postcondition -/
 
 variable {εmax : ℝ≥0∞}
 
@@ -246,7 +243,7 @@ noncomputable def alwaysSpec0 {α : Type} {p : VerifierProgram α} {Pre : List E
     {Post : α → List Ev → Prop} (hpost : ∀ a h, Post a h) : Spec p Pre Post εmax 0 0 :=
   (alwaysSpec (T := 0) hpost (by simp)).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (by simp) le_rfl
 
-/-! ## Several challenges in a row -/
+/-! ### Several challenges in a row -/
 
 /-- A sum over the tuples of `n + 1` challenges is a sum over the first and the rest. -/
 theorem sum_fin_succ_fun (n : ℕ) (F : (Fin (n + 1) → E) → ℝ≥0∞) :
@@ -350,7 +347,7 @@ theorem toAlpha_ofFn (v : Fin 16 → E) : toAlpha (List.ofFn v) = v := by
   funext i
   fin_cases i <;> rfl
 
-/-! ## The fingerprint challenges -/
+/-! ### The fingerprint challenges -/
 
 section Challenges
 
@@ -424,7 +421,7 @@ noncomputable def abSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (ca
 
 end Challenges
 
-/-! ## The roots and the walk -/
+/-! ### The roots and the walk -/
 
 section Gkr
 
@@ -498,7 +495,7 @@ noncomputable def gkrSpec (hI : Bus.Conditions I) {L₀ : ℕ} (hfin : ∀ W, (c
 
 end Gkr
 
-/-! ## The phase -/
+/-! ### The phase -/
 
 section Phase
 
@@ -744,15 +741,9 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
 end Phase
 
 end
-end LeanVM.Protocol.EndToEnd.Front
-
-end
-
--- LeanVM/Protocol/EndToEnd/Front/TablePhase.lean
-section
 
 /-!
-# The table sumcheck on doom
+## The table sumcheck on doom
 
 `tablePhase layout bus` (`crates/verifier/src/lib.rs` and `bus.rs`) is the oracle
 protocol's `tableSumcheck` (`LeanVM.Protocol.TableSumcheck`) on the wire: a grind for the batch's
@@ -773,16 +764,14 @@ claim of the protocol's output is among the program's, through a column numberin
 are statements about the instance and the layout only, discharged for leanISA separately.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Front
+section
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.TableSumcheck
 open CompPoly CMlPolynomialEval OracleComp OracleSpec
 open scoped NNReal ENNReal
 
-@[expose] public section
-
-/-! ## The program's quantities -/
+/-! ### The program's quantities -/
 
 /-- The number of constraints, `Σ n_constraints`. -/
 def nCons : ℕ := (tables.map Table.nConstraints).sum
@@ -968,6 +957,7 @@ noncomputable def tablePhaseSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
     le_rfl
 
 end
-end LeanVM.Protocol.EndToEnd.Front
 
 end
+
+end LeanVM.Protocol.EndToEnd.Front

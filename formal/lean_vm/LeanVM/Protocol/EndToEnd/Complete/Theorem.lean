@@ -12,11 +12,23 @@ import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVM.Protocol.WithHash
 public import LeanVM.Facts.Verifier
 
--- LeanVM/Protocol/EndToEnd/Complete/BusDepth.lean
-section
+/-!
+# Perfect completeness of the leanVM verifier
+
+The honest prover wins every run of the verifier (`leanVmVerifierProgram`) on a valid execution.
+Its one bound beyond the phases' own is the bus's depth, below `64`, so the first part bounds it
+and the second assembles the theorem:
+
+* the depth of the bus, at most `30` at admissible sizes (`busDepth_le`);
+* perfect completeness, interactive and compiled (`exists_prove_verify`).
+-/
+
+namespace LeanVM.Protocol.EndToEnd.Complete
+
+@[expose] public section
 
 /-!
-# The depth of the bus
+## The depth of the bus
 
 The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) grinds
 `busGrindingBits(D) = grindingBits(2^D)` bits before its fingerprint, `D` the push tree's depth
@@ -31,12 +43,10 @@ The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) grinds
   admissible sizes at most `30` (`busDepth_le`).
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Complete
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front Finset
-
-@[expose] public section
 
 /-- The committed columns of table `j` of the instance. -/
 def committedCount (j : Fin 9) : ℕ :=
@@ -102,23 +112,17 @@ theorem busDepth_le {prog : LeanIsaProgram} {s : Sizes} (hs : s.Admissible prog)
   (busDepth_le_leanIsaμ prog s).trans hs.2.2.2
 
 end
-end LeanVM.Protocol.EndToEnd.Complete
-
-end
-
--- LeanVM/Protocol/EndToEnd/Complete/Theorem.lean
-section
 
 /-!
-# Perfect completeness of the leanVM verifier
+## Perfect completeness of the leanVM verifier
 
 The verifier is the program `leanVmVerifierProgram` (`LeanVM.Protocol.Verifier`), the transcription
 (`Statement/Verifier/Lib.lean`) of `verify_execution`, `crates/verifier/src/lib.rs` at
 leanVM. Its honest prover (`honestStrategy`) is assembled
 (`Complete.Assemble`) from the phases' honest scripts: the announcement, the commitment and its
-out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth below `64` by
-`Complete.BusDepth`), the table sumcheck (`Complete.Table`), the public input
-(`Complete.Public`), the Keccak phase (`Complete.KeccakPhase`, the Keccak reduction's honest
+out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth below `64` by the
+part above), the table sumcheck (`Complete.Table`), the public input (`Complete.Public`), the
+Keccak phase (`Complete.KeccakPhase`, the Keccak reduction's honest
 prover `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR opening
 (`Whir.Complete.Opening`, its completeness `Whir.Complete.openingComplete`).
 
@@ -142,14 +146,12 @@ halves are the input's two memory words (`digestScalars_publicDigest`). No phase
 carries a hypothesis.
 -/
 
-namespace LeanVM.Protocol.EndToEnd.Complete
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.Whir.Complete LeanVM.Protocol.KeccakHash
 open Air.Flat (EnsembleWitness)
-
-@[expose] public section
 
 /-- The honest phases of the leanVM verifier for the stack `q`. -/
 noncomputable def leanVmPhases (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
@@ -262,6 +264,7 @@ theorem leanVm_complete_of_execution {prog : LeanIsaProgram}
   exact ⟨w, s, hw, hrep, hsz, fun hs ρ hρ ↦ leanVm_complete hw hsz hs hρ⟩
 
 end
-end LeanVM.Protocol.EndToEnd.Complete
 
 end
+
+end LeanVM.Protocol.EndToEnd.Complete

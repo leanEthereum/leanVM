@@ -163,7 +163,7 @@ private theorem bytecodeRow_cell (i : Fin (2 ^ prog.logSize)) (c : K) :
   simp [bytecodeRowOf, explicit_provable_type, ProvableStruct.componentsToElements,
     ProvableStruct.toComponents, toComponents, circuit_norm]
   rw [Vector.getElem_append]
-  simp
+  simp only [lt_self_iff_false, ↓reduceDIte, tsub_self]
   rw [Vector.getElem_append]
   simp
 

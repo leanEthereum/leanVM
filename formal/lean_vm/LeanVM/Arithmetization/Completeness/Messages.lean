@@ -252,7 +252,6 @@ theorem jump_sends_gen (x : Var JumpRow K) (env : Environment K) (n : ℕ) (r : 
     AbstractInteraction.eval, Vector.toArray_map, regs_toArray, memMsg_toArray,
     bytecodeMsg_toArray, hb, -BitVec.reduceNeg]
 
-set_option maxHeartbeats 16000000 in
 /-- The sends of the `KECCAK` row circuit, in closed form: the state step, the bytecode read, and
 twenty-six cells of two limbs in their layouts; the push of
 output cell `c ≥ 1` carries the gated counter `count + g·(flag·count) + flag·count`, its flag

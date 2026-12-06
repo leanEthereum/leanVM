@@ -2,18 +2,29 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.Extract
 
--- LeanVM/Protocol/Compile/Rom/Decode.lean
-section
+/-!
+# Decoding a log and the potential
+
+The random-oracle theorem reads the log of the random oracles as moves of the verifier program,
+and charges each record a term. In order:
+
+* decoding a log, entry by entry (`decode`, `decode_ok`);
+* the potential of a log (`pot`) and its terms' supermartingale step (`term_step_old`).
+-/
+
+namespace LeanVM.Protocol.Compile.Rom
+
+@[expose] public section
 
 /-!
-# Decoding a log
+## Decoding a log
 
 The random-oracle theorem (`LeanVM.Protocol.Compile.Rom.Sound`) reads the log of the random
 oracles, entry by entry and in order, as moves of the verifier program `P` from the seed
 (`decode`). The reading is a fold: each entry is read with the entries before it (`decStep`).
 Only permutation entries are read; a hash entry leaves the decoder as it is.
 
-## What a permutation entry is
+### What a permutation entry is
 
 The decoder keeps, for each capacity, the decoding of the sponge state with that capacity
 (`Dec.info`): an interactive history and a position, a node of the program (`Pos.node`) or the
@@ -42,13 +53,13 @@ record per permutation entry (`Dec.kinds`). An entry `(t, u)` is read as follows
 
   Anything else is not decoded.
 
-## The records
+### The records
 
 Each permutation entry gets a `Shape`, paired with its output in `Dec.kinds`: `st h p pw` if its
 output is a state at the boundary history `h` with node `p`, after the seed (`pw = none`) or a
 proof of work of `b` bits with nonce `n` (`pw = some (b, n)`); `sq h p` if it is the first
 squeeze of the group starting at the boundary `h`, the scalars of the permutation being the
-prover's last moves. The potential (`LeanVM.Protocol.Compile.Rom.Potential`) gives each record a
+prover's last moves. The potential (below) gives each record a
 term. A squeeze after the seed, with no scalar waiting, gets no record: the state's record carries
 its group. A proof of work's permutation draws the first challenge of its group itself, and its
 record carries the group.
@@ -58,16 +69,14 @@ recorded node (`decode_ok`): the certificate's lemmas apply to them.
 
 Nothing here assumes the log is free of failure; the reading is a function of the log. Its
 agreement with the compiled verifier's run is proved, under no failure, in
-`LeanVM.Protocol.Compile.Rom.Final` and `LeanVM.Protocol.Compile.Rom.Final`.
+`LeanVM.Protocol.Compile.Rom.Final`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 
-@[expose] public section
-
-/-! ## Histories -/
+/-! ### Histories -/
 
 theorem getLast?_append_single (h : List Ev) (e : Ev) : (h ++ [e]).getLast? = some e := by
   simp
@@ -109,7 +118,7 @@ theorem grindBits_append_commit (h : List Ev) (ht w : ℕ) (W : Word) :
 theorem grindBits_append_grind (h : List Ev) (b : ℕ) : grindBits (h ++ [Ev.grind b]) = b := by
   simp [grindBits]
 
-/-! ## Settling openings -/
+/-! ### Settling openings -/
 
 /-- Follow the openings at a node, each answered from the words of the history: the history and
 node at the next operation that is not an opening, `none` at an opening of a missing
@@ -158,7 +167,7 @@ theorem settle_ok {P : VerifierProgram Bool} :
     obtain ⟨rfl, rfl⟩ := hs
     exact ⟨hr, ha⟩
 
-/-! ## Positions and the consumption of waiting scalars -/
+/-! ### Positions and the consumption of waiting scalars -/
 
 /-- Where the program is, between two absorptions: at a node, or in the middle of a commitment
 of `2^ht` leaves of `w` words, each read as a row of `row`, continuing with `k`, whose root's first
@@ -194,7 +203,7 @@ def consume (W : Digest256 → ℕ → ℕ → Word) : List Ev → Pos → List 
       consume W (h ++ [Ev.commit ht w (W (digestFromHalves (x₀, x)) ht w)]) (.node k) rest
     else .bad
 
-/-! ## The decoder -/
+/-! ### The decoder -/
 
 /-- What a decoded state is: the history and position at which it is the sponge's state, with no
 scalar waiting. -/
@@ -339,7 +348,7 @@ theorem info_decode_append_inr (ℓ : Log) (t u : KeccakState) :
 
 end Step
 
-/-! ## Invariants -/
+/-! ### Invariants -/
 
 section Invariants
 
@@ -578,15 +587,9 @@ theorem stepF_shapeOk (ℓ : Log) (t : KeccakState) : ShapeOk P (stepF σ P ℓ 
 end Invariants
 
 end
-end LeanVM.Protocol.Compile.Rom
-
-end
-
--- LeanVM/Protocol/Compile/Rom/Potential.lean
-section
 
 /-!
-# The potential
+## The potential
 
 Fix a program `P`, a doom certificate `C : Cert P` and the family of seedings `σ`. The potential
 of a log `ℓ` is
@@ -615,17 +618,15 @@ challenge of `esc` after it, and the challenge of a uniform state is uniform (`g
 record's average and the failure terms are in `LeanVM.Protocol.Compile.Rom.Step`.
 -/
 
-namespace LeanVM.Protocol.Compile.Rom
+section
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open scoped ENNReal
 
-@[expose] public section
-
 /- The enumerations of `Digest256` and `KState` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
-/-! ## Freshness -/
+/-! ### Freshness -/
 
 /-- The input of a squeeze from the state `d` with no scalar waiting. -/
 def sqIn (d : KeccakState) : KeccakState := duplexOf (capOf d) []
@@ -655,7 +656,7 @@ theorem fresh_of_not_badF {ℓ : Log} {s u : KeccakState} (h : ¬ BadF ℓ s u) 
   · exact List.mem_cons_of_mem _ hy
   · exact List.mem_cons_self
 
-/-! ## Escape probabilities -/
+/-! ### Escape probabilities -/
 
 section Esc
 
@@ -701,7 +702,7 @@ theorem avg_esc_sample (h : List Ev) (k : E → VerifierProgram Bool) :
 
 end Esc
 
-/-! ## Group values -/
+/-! ### Group values -/
 
 section Gv
 
@@ -942,7 +943,7 @@ theorem avg_escAt : ∀ (h : List Ev) (p : VerifierProgram Bool),
 
 end Gv
 
-/-! ## Terms and the potential -/
+/-! ### Terms and the potential -/
 
 section Terms
 
@@ -1002,7 +1003,7 @@ theorem termSum_append_inl (ℓ : Log) (e : Bytes × Digest256) :
 
 end Terms
 
-/-! ## The supermartingale property of old records -/
+/-! ### The supermartingale property of old records -/
 
 /-- **Old records are supermartingales** at a fresh permutation answer. -/
 theorem term_step_old (D : List Ev → Prop) {ℓ : Log} {t : KeccakState} (ht : lookF ℓ t = none)
@@ -1034,6 +1035,7 @@ theorem term_step_old (D : List Ev → Prop) {ℓ : Log} {t : KeccakState} (ht :
     exact gv1_step D ht d h p
 
 end
-end LeanVM.Protocol.Compile.Rom
 
 end
+
+end LeanVM.Protocol.Compile.Rom

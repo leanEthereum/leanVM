@@ -198,7 +198,8 @@ theorem simulateQ_look_of_mem_support {β : Type} (oa : OracleComp KeccakCalls �
   induction oa using OracleComp.inductionOn with
   | pure x =>
     intro ℓ z hz
-    simp at hz
+    simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+        Set.mem_singleton_iff] at hz
     subst hz
     exact ⟨List.prefix_refl _, fun _ _ ↦ rfl⟩
   | query_bind t mx ih =>

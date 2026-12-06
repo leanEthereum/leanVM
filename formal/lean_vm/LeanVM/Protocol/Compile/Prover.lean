@@ -711,7 +711,7 @@ theorem runProof_prove (H : Bytes → Digest256) (F : KeccakState → KeccakStat
   show (match runWithHash (m := Id) H F P ⟨⟨seed, [], none⟩, π, rootsOf H (commits []) [], {}⟩ with
     | some (true, s) => _ | _ => _) = true
   rw [hrun]
-  simp [hs1]
+  simp only [hs1, List.isEmpty_nil]
   rfl
 
 /-! ## When the prover produces a proof -/
