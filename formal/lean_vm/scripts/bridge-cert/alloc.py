@@ -1,13 +1,12 @@
 """The allocation hints' check of every compiled function (`LeanVM/Guest/Bridge/AllocChk/*.lean`).
 
 Per module of alignment checks `align.py` writes, each function's `Bridge.allocChk` over its alignment context,
-plumbing, body, code and advice, by `decide +kernel`, a window's in modules of their own, and the others' with
-their witness and computed hints' checks (`wit.py`, `pair.py`) in one declaration (`Bridge/ChkLit.lean`'s
+plumbing, body, code and advice, by `decide +kernel`, a window's one by one in a module of its own, and the others'
+with their witness, computed hints' and jump cells' checks in one declaration (`Bridge/ChkLit.lean`'s
 `bridge_chk%`); per link module of `Guest/Checked`, each function's
 `Bridge.AllocJ` (`Bridge.allocJ_of`, reusing the `Checked` and `ProgAl` link equations); and the assembly over every
 function (`AllocChk/All.lean`). The check is mirrored here (`chk`), so that a function failing it fails here, naming
-why. `checks.py` writes them, a hash pack's and a link module's checks in one module with the other checks'
-(`Bridge/Chk/`).
+why. `checks.py` writes them, a link module's checks in one module with the other checks' (`Bridge/Chk/`).
 """
 import os, re, sys, glob
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -553,11 +552,11 @@ def gen():
 
         def thm1(j, k):
             if win:
-                # a window's shape, body and frame checks are modules of their own (below); the code's check runs
-                # its kernel form (`Bridge.allocRest_of_K`)
-                return [(k, 'allocOk',
+                # a window's checks one by one in one module: its shape, its code's check by its kernel form
+                # (`Bridge.allocRest_of_K`), its body's, its frame hints'
+                return shape(k) + [(k, 'allocOk',
                          f'Bridge.allocRest alignCtx fs core.loop plumb core.body code.code Fn.«{k}».advice = true',
-                         'rw [alignCtxEq]\napply Bridge.allocRest_of_K\ndecide +kernel')]
+                         'rw [alignCtxEq]\napply Bridge.allocRest_of_K\ndecide +kernel')] + body_thm(j, k) + fr_thm(j, k)
             # the four checks with the witness and computed hints' in one command (`Bridge/ChkLit.lean`)
             return ['bridge_chk%% «%s» [%s] (%s)%s\n' % (k, ', '.join('«%s»' % lk[c][0] for c in frd[j][0]), ctxs[k][0],
                                                      ' fast' if pair.by_trie(k, cores, bund) else '')]
@@ -565,34 +564,14 @@ def gen():
         files[os.path.join(OUT, mod.split('AllocChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' allocation hints pass the check.")
             + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
-            + ('' if win else 'public import LeanVM.Guest.Bridge.FnChkFast\npublic import LeanVM.Guest.Bridge.ChkLit\n')
+            + ('public import LeanVM.Guest.Bridge.CalRows\n' if win else
+               'public import LeanVM.Guest.Bridge.FnChkFast\npublic import LeanVM.Guest.Bridge.ChkLit\n')
             + f'public import {cm}\n'
             + ''.join(f'public import {m}\n' for m in imps)
             + '\n' + body.rstrip('\n') + '\n')
         if win:
             for j, k in jks:
-                fmod = f'LeanVM.Guest.Bridge.AllocChk.«F_{k}»'
-                fr_mods[k] = fmod
-                files[os.path.join(OUT, f'F_{k}.lean')] = (
-                    HEAD(mod=fmod, what=f"The kernel's check of `{k}`'s frame hints' sizes.")
-                    + 'public import LeanVM.Guest.Bridge.CalRows\nimport all Statement.Data.AdviceHints\n'
-                    + f'public import {cm}\n' + ''.join(f'public import {m}\n' for m in imps)
-                    + '\n' + ns(k, fr_thm(j, k)).rstrip('\n') + '\n')
-                smod = f'LeanVM.Guest.Bridge.AllocChk.«S_{k}»'
-                shape_mods[k] = smod
-                bmod = f'LeanVM.Guest.Bridge.AllocChk.«B_{k}»'
-                body_mods[k] = bmod
-                files[os.path.join(OUT, f'B_{k}.lean')] = (
-                    HEAD(mod=bmod, what=f"The kernel's check of `{k}`'s body for the bump pointer.")
-                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n' + f'public import {cm}\n'
-                    + f'public import {mod}\npublic import {smod}\n'
-                    + ''.join(f'public import {m}\n' for m in imps)
-                    + '\n' + ns(k, body_thm(j, k)).rstrip('\n') + '\n')
-                files[os.path.join(OUT, f'S_{k}.lean')] = (
-                    HEAD(mod=smod, what=f"The kernel's check that `{k}`'s body allocates its top-level allocation atoms on every path.")
-                    + 'public import LeanVM.Guest.Bridge.AllocFast\nimport all Statement.Data.AdviceHints\n'
-                    + ''.join(f'public import {m}\n' for m in imps if m.endswith('.Core'))
-                    + '\n' + ns(k, shape(k)).rstrip('\n') + '\n')
+                shape_mods[k] = body_mods[k] = fr_mods[k] = mod
     groups = {}
     for j in sorted(lk):
         groups.setdefault(lk[j][1], []).append(j)
@@ -613,16 +592,25 @@ def gen():
             if j not in fsq:
                 body.append(f'kernel_rfl fsEq{j} : B2C.fsN {j} = Fn.«{k}».fs using Bridge.fsN_of_idx\n')
                 fe = f'fsEq{j}'
-            sfx = '' if pair.windowed(ctxs[k][2]) else '_fnChk'
-            body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of{sfx} Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
+            if not pair.windowed(ctxs[k][2]):
+                # the function's checks by index from its `FnChk` and jump cells' check (`bridge_chk%`) at once, which
+                # every family's assembly reads (`pair.by_index`)
+                body.append(f'theorem len{j} : Data.adviceFn{j}.2.1 = Fn.«{k}».code.instructionCount := by decide +kernel\n')
+                body.append(f'theorem bok{j} : Bridge.AllocJ {j} ∧ Bridge.FrJ {j} ∧ Bridge.WitJ {j} ∧ Bridge.PairJ {j} ∧ '
+                            f'Bridge.jcData {j} = true := Bridge.bridgeJ_of_fnChk Checked.code{j} Checked.core{j} Checked.cert{j} '
+                            f'{pe} Bridge.ProgAl.tab{j} rfl {fe} Fn.«{k}».chk.1 Fn.«{k}».chk.2 (by decide) len{j}\n')
+                continue
+            body.append(f'theorem fok{j} : Bridge.FrJ {j} := Bridge.frJ_of Checked.code{j} Checked.core{j} Checked.cert{j} {pe} '
                         f'Bridge.ProgAl.tab{j} rfl {fe} {pair.link_facts(k, ctxs[k][2], ["frOk"])}\n')
-            body.append(f'theorem aok{j} : Bridge.AllocJ {j} := Bridge.allocJ_of{sfx} Checked.code{j} Checked.core{j} '
+            body.append(f'theorem aok{j} : Bridge.AllocJ {j} := Bridge.allocJ_of Checked.code{j} Checked.core{j} '
                         f'Checked.cert{j} {pe} Bridge.ProgAl.tab{j} rfl {fe} '
                         f'{pair.link_facts(k, ctxs[k][2], ["allocShapeOk", "curBodyOk", "allocOk"])}\n')
         files[os.path.join(OUT, f'{lmod}.lean')] = (
             HEAD(mod=f'LeanVM.Guest.Bridge.AllocChk.{lmod}',
                         what=f"The functions of `Checked.{lmod}` pass the allocation hints' check over their alignment's context.")
             + ''.join(f'public import {m}\n' for m in sorted(imps)) + '''meta import LeanVM.Guest.KernelLit
+import all LeanVM.Guest.Data.Functions
+import all Statement.Data.AdviceHints
 
 namespace LeanVM.Guest.Bridge.AllocChk
 
@@ -639,13 +627,13 @@ end LeanVM.Guest.Bridge.AllocChk
     step = 256
     parts = [(lo, min(lo + step, n)) for lo in range(1, n, step)]
     thms = ''.join(f'''theorem allocJ_{m} : ∀ j, {lo} ≤ j → j < {hi} → Bridge.AllocJ j := fun j h1 h2 ↦
-  {progal.bisect(list(range(lo, hi + 1)), lambda a, la, lb: f"(at_of_bounds (P := {pred}) {la} {lb} aok{lo + a})")}
+  {progal.bisect(list(range(lo, hi + 1)), lambda a, la, lb: f"(at_of_bounds (P := {pred}) {la} {lb} {pair.by_index(lk, ctxs, lo + a, 'aok', '.1')})")}
 
 ''' for m, (lo, hi) in enumerate(parts))
     top = progal.bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(allocJ_{a} j {la} {lb})')
     fpred = 'fun j ↦ Bridge.FrJ j'
     fthms = ''.join(f'''theorem frJ_{m} : ∀ j, {lo} ≤ j → j < {hi} → Bridge.FrJ j := fun j h1 h2 ↦
-  {progal.bisect(list(range(lo, hi + 1)), lambda a, la, lb: f"(at_of_bounds (P := {fpred}) {la} {lb} fok{lo + a})")}
+  {progal.bisect(list(range(lo, hi + 1)), lambda a, la, lb: f"(at_of_bounds (P := {fpred}) {la} {lb} {pair.by_index(lk, ctxs, lo + a, 'fok', '.2.1')})")}
 
 ''' for m, (lo, hi) in enumerate(parts))
     ftop = progal.bisect([lo for lo, _ in parts] + [n], lambda a, la, lb: f'(frJ_{a} j {la} {lb})')

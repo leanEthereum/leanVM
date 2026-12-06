@@ -171,7 +171,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         let offsets: Vec<String> = chunks.iter().map(|c| format!("Offsets.{c}")).collect();
         writeln!(
             records,
-            "/-- `{name}`: pc {entry} to {}. -/\ndef f{index} : CompiledFunction :=\n  CompiledFunction.mk \"{name}\" {entry} {len} [{}]\n",
+            "/-- `{name}`: pc {entry} to {}. -/\ndef f{index} : CompiledFunction :=\n  data% CompiledFunction.mk \"{name}\" {entry} {len} [{}]\n",
             entry + len,
             offsets.join(", ")
         )
@@ -249,7 +249,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
     let rows: Vec<String> = table.chunks(16).map(|row| format!("  {}", row.join(", "))).collect();
     writeln!(
         body,
-        "/-- The compiled functions, in layout order. -/\ndef functions : List CompiledFunction := [\n{}]\n",
+        "/-- The compiled functions, in layout order. -/\ndef functions : List CompiledFunction := data% [\n{}]\n",
         rows.join(",\n")
     )
     .unwrap();
@@ -258,7 +258,7 @@ pub fn files(guest: &isa::CompiledProgram) -> Vec<File> {
         "The function table of the aggregation guest, over the offset-form blocks of `Offsets*`.",
         &(offset_imports.join("\n")
             + "\npublic import Statement.Data.Bytecode\nimport all Statement.Data.Bytecode\n\
-               public import LeanVM.Guest.Compiled"),
+               public import LeanVM.Guest.Compiled\nmeta import LeanVM.Guest.DataLit"),
     ) + &body
         + FOOTER;
     files.push(File {

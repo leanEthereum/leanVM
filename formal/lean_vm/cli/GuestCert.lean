@@ -2687,14 +2687,15 @@ def powsFile (T : Tables) : String :=
   let (top, subs) := powTop ps powCut 0
   let jt := trieLit ((T.jt.toList.mergeSort (·.1 ≤ ·.1)).map fun (s, e) => (s, toString e))
   header "Pows" "The powers of `g` the guest's constants name, and its jump table." ++
-  "public import LeanVM.Guest.ExecCore\npublic import LeanVM.Guest.Data.GTab\n" ++ preamble ++
+  "public import LeanVM.Guest.ExecCore\npublic import LeanVM.Guest.Data.GTab\nmeta import LeanVM.Guest.DataLit\n" ++
+  preamble ++
   String.join (subs.zipIdx.map fun (sub, i) =>
-    s!"/-- Subtree {i} of `powTree`. -/\nnoncomputable def powT{i} : PowTree := {nodeLines (powTreeText sub)}\n\n") ++
+    s!"/-- Subtree {i} of `powTree`. -/\nnoncomputable def powT{i} : PowTree := data% {nodeLines (powTreeText sub)}\n\n") ++
   s!"/-- The powers of `g` the guest's `SET`s name, bits to exponent, a search tree. -/
-noncomputable def powTree : PowTree := {top}
+noncomputable def powTree : PowTree := data% {top}
 
 /-- The jump table: slot of `main`'s frame to the pc it holds (`__jump_tables`). -/
-noncomputable def jtTrie : Trie ℕ := {jt}
+noncomputable def jtTrie : Trie ℕ := data% {jt}
 " ++ tail
 
 /-! ## The functions' own modules -/
@@ -3094,12 +3095,12 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
   -- nesting)
   let defs := String.join ((rows.take n).zipIdx.flatMap fun (r, j) =>
     r.toList.zipIdx.map fun ((_, cs), k) =>
-      s!"/-- Function {j}'s counted `match` {k}: its arms' counts. -/\nnoncomputable def cplArms{j}_{k} : List (List ℕ) :=\n  (" ++
+      s!"/-- Function {j}'s counted `match` {k}: its arms' counts. -/\nnoncomputable def cplArms{j}_{k} : List (List ℕ) :=\n  data% (" ++
         " ::\n    ".intercalate (cs.map partText) ++ " :: [])\n\n")
   let rowText (r : Array (ℕ × List (List ℕ))) (j : ℕ) : String :=
     listText (r.toList.zipIdx.map fun ((x, _), k) => s!"({x}, cplArms{j}_{k})")
   header "Data.CplArms" "The per-arm instruction counts of the `match`es whose arms the completeness walk counts\n  separately." ++
-    "public import LeanVM.Guest.Code\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
+    "public import LeanVM.Guest.Code\nmeta import LeanVM.Guest.DataLit\n\n/-!\nFunction `j`'s entry is a list of `(x, costs)`: the `match` on the renumbered value `x` has its\n" ++
     "arms counted separately, arm `k` at most `costs[k]` instructions of each opcode (in `Opcode`'s\n" ++
     "order) from its segment to the join, the callees' apart. Every other `match` counts its arms by\n" ++
     "their maximum. Read by the verified emitter's completeness check (`Emit.CplK`).\n-/\n\nnamespace LeanVM.Guest.Data\n\nset_option maxRecDepth 100000\n\n@[expose] public section\n\n" ++
@@ -3109,7 +3110,7 @@ def armsText (rows : List (Array (ℕ × List (List ℕ)))) (armFn : ℕ) (armMa
     "/-- The most a path through its body passes of those arms, per opcode, in the order of `Opcode`. -/\n" ++
     s!"def armMax : List ℕ := {listText (armMax.map toString)}\n\n" ++
     "/-- The per-arm counts, by function. -/\nnoncomputable def cplArms : List (List (ℕ × List (List ℕ))) := " ++
-    (if n == 0 then "[]" else "[\n  " ++ ",\n  ".intercalate ((rows.take n).zipIdx.map fun (r, j) => rowText r j) ++ "]") ++
+    (if n == 0 then "[]" else "data% [\n  " ++ ",\n  ".intercalate ((rows.take n).zipIdx.map fun (r, j) => rowText r j) ++ "]") ++
     "\n\nend\nend LeanVM.Guest.Data\n"
 
 /-- `Data/CplArms.lean`: by compiled function, its separately counted `match`es, the counts of

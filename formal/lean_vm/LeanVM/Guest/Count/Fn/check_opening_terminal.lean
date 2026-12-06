@@ -26,9 +26,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 noncomputable def kCsW (op : Opcode) : ℕ :=
   B1.lmax ((List.range 31).map fun κ => kuSB op (B1.Tables.lName B1.columnSelectorS κ))
 
+/-- The column selectors' certificates at every opcode, in one decision: the opcodes share the selectors' names. -/
+theorem cs_okW_all : [Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak].all (fun op =>
+    (List.range 31).all fun κ => kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) =
+      true := by
+  decide +kernel
+
 theorem cs_okW (op : Opcode) : (List.range 31).all (fun κ =>
-    kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) = true := by
-  cases op <;> decide +kernel
+    kuOkB op (idx% column_selector__L0 + κ) (B1.Tables.lName B1.columnSelectorS κ)) = true :=
+  List.all_eq_true.mp cs_okW_all op (by cases op <;> simp)
 
 theorem cs_weightLe (op : Opcode) : ∀ κ < 31, WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op)
     (B1.Tables.lName B1.columnSelectorS κ) (fun _ => kCsW op) := by

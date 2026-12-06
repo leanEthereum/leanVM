@@ -38,7 +38,7 @@ def load():
     t = open(os.path.join(STATEMENT, 'Data', 'Bytecode00.lean')).read()
     blk = t[t.index('def f0c0'):]
     t0 = open(os.path.join(ROOT, 'Data', 'Functions.lean')).read()
-    n0 = int(re.search(r'def f0 : CompiledFunction :=\s*CompiledFunction.mk "[^"]*" \d+ (\d+)', t0).group(1))
+    n0 = int(re.search(r'def f0 : CompiledFunction :=\s*data% CompiledFunction.mk "[^"]*" \d+ (\d+)', t0).group(1))
     sets = re.findall(r'LeanIsaInstruction\.setConstant \(a (\d+)\) \(k (\d+) (\d+)\)', blk)
     f0 = [(int(a), int(b)) for a, b, _ in sets][:n0]
     assert len(f0) == n0, 'the jump table is not the first %d instructions of Bytecode00 as SETs' % n0

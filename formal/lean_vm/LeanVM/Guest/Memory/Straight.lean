@@ -169,7 +169,11 @@ theorem allocDsts_atoms {as : List Atom} (h : as.all (fun a => !atomAllocB a) = 
     simp only [allocDsts, List.map_cons, List.filterMap_cons] at ih ⊢
     rw [ih h.2]
     cases a with
-    | hint hh => cases hh <;> simp_all [Ev.allocDst?, atomAllocB]
+    | hint hh =>
+      cases hh with
+      | alloc => simp [atomAllocB] at h
+      | allocDyn => simp [atomAllocB] at h
+      | _ => rfl
     | _ => rfl
 
 theorem allocs_atoms (σ : Val) {as : List Atom} (h : as.all (fun a => !atomAllocB a) = true) :
@@ -181,7 +185,11 @@ theorem allocs_atoms (σ : Val) {as : List Atom} (h : as.all (fun a => !atomAllo
     simp only [allocs, List.map_cons, List.filterMap_cons] at ih ⊢
     rw [ih h.2]
     cases a with
-    | hint hh => cases hh <;> simp_all [Ev.alloc?, atomAllocB]
+    | hint hh =>
+      cases hh with
+      | alloc => simp [atomAllocB] at h
+      | allocDyn => simp [atomAllocB] at h
+      | _ => rfl
     | _ => rfl
 
 theorem addrs_atoms (as : List Atom) : addrs (as.map Ev.atom) = as.filterMap atomAddr? := by

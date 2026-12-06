@@ -14,8 +14,9 @@ open LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
+set_option maxRecDepth 100000 in
 theorem hintsRange_920 : RangeOk chkH 920 (core_count% - 920) := by
-  unfold RangeOk; decide +kernel
+  unfold RangeOk; rw [← chkH.kc_eq]; decide +kernel
 
 end
 end LeanVM.Guest.Memory

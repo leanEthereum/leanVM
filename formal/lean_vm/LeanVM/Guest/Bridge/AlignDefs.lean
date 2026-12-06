@@ -354,6 +354,16 @@ def keyOfSt (st : St) : KSt :=
 noncomputable def alignPre (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   X.locOk && Nat.beq d.1 X.entry && pcsUp d.2.2 && d.2.2.all (fun p ↦ Nat.ble X.entry p.1)
 
+/-- The pcs of `l` increase from `p`, by the recursor. -/
+noncomputable def pcsFrom (l : List (ℕ × List Prover.Exec.Hint)) : ℕ → Bool :=
+  List.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true) (fun a _ r p ↦ andB (Nat.blt p a.1) (r a.1)) l
+
+/-- `alignPre` by the recursors (`alignPreK_eq`), for the kernel. -/
+noncomputable def alignPreK (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
+  X.locOk && Nat.beq d.1 X.entry &&
+    List.rec (motive := fun _ ↦ Bool) true (fun a l _ ↦ pcsFrom l a.1) d.2.2 &&
+    List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ andB (Nat.ble X.entry p.1) r) d.2.2
+
 end
 
 public section
@@ -379,6 +389,31 @@ theorem locOkK_eq : ∀ l : List ℕ, locOkK l = l.all (fun c ↦ Nat.blt c (2 ^
     show andB (Nat.blt c 1048576) (locOkK l) = _
     rw [locOkK_eq l, List.all_cons, show (2 : ℕ) ^ cellBits = 1048576 from rfl]
     cases Nat.blt c 1048576 <;> rfl
+
+private theorem andB_eq (b r : Bool) : andB b r = (b && r) := by cases b <;> rfl
+
+private theorem pcsFrom_eq : ∀ (l : List (ℕ × List Prover.Exec.Hint)) (a : ℕ × List Prover.Exec.Hint),
+    pcsFrom l a.1 = pcsUp (a :: l)
+  | [], _ => rfl
+  | b :: l, a => by
+    show andB (Nat.blt a.1 b.1) (pcsFrom l b.1) = _
+    rw [andB_eq, pcsFrom_eq l b, pcsUp]
+    congr 1
+
+private theorem pcsUpK_eq : ∀ l : List (ℕ × List Prover.Exec.Hint),
+    List.rec (motive := fun _ ↦ Bool) true (fun a l _ ↦ pcsFrom l a.1) l = pcsUp l
+  | [] => rfl
+  | a :: l => pcsFrom_eq l a
+
+private theorem entryAllK_eq (e : ℕ) : ∀ l : List (ℕ × List Prover.Exec.Hint),
+    List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ andB (Nat.ble e p.1) r) l = l.all (fun p ↦ Nat.ble e p.1)
+  | [] => rfl
+  | p :: l => by
+    show andB _ (List.rec (motive := fun _ ↦ Bool) true (fun p _ r ↦ andB (Nat.ble e p.1) r) l) = _
+    rw [andB_eq, entryAllK_eq e l, List.all_cons]
+
+theorem alignPreK_eq (X : AlignCtx) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : alignPreK X d = alignPre X d := by
+  rw [alignPreK, pcsUpK_eq, entryAllK_eq]; rfl
 
 theorem AlignCtx.seq_eq {β : Type} (X : AlignCtx) (k : AlignCtx → β) : X.seq k = k X := by
   obtain ⟨loc, locOk, extra, entry, main, stat, sites, arms, pows, jt, ents, halt, len, fuel⟩ := X
