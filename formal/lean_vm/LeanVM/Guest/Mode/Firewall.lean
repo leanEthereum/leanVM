@@ -17,7 +17,8 @@ open Lean Elab Command in
   let forbidden := [`LeanVM.Prover, `LeanVM.Guest.B1, `LeanVM.Protocol,
     `LeanVM.Facts.Verifier, `LeanVM.Guest.Logic, `LeanVM.Guest.Bytecode, `LeanXmss, `Sphincs, `LeanDa,
     `Common, `Statement.LeanVm, `Statement.LeanVmGuest, `Statement.LeanXmss, `Statement.LeanSphincs,
-    `Statement.LeanDa, `Statement.CostMachine, `Statement.Theorems,
+    `Statement.LeanXmssScheme, `Statement.LeanSphincsScheme, `Statement.LeanDa,
+    `Statement.CostMachine, `Statement.Theorems,
     `Statement.Corollaries]
   let reached := env.header.moduleNames.filter fun m ↦
     forbidden.any (·.isPrefixOf m) ||

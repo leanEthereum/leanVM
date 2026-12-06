@@ -1,7 +1,7 @@
 module
 
 public import Common.Codec
-public import Statement.LeanXmss
+public import Statement.LeanXmssScheme
 
 /-!
 # leanXMSS's byte codecs
