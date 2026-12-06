@@ -1971,7 +1971,7 @@ theorem cont_locs {n : ℕ} (h : Cont C n) {j : ℕ} (hj : j ≤ n) {m : ℕ}
     rw [nth_of_le (by omega)] at hm
     exact absurd hm (Nat.not_lt_zero _)
   have hc : listElementOrDefault C.cells j [] = C.cells[j] := nth_eq hl
-  rw [cont_lo h j hj]
+  rw [cont_lo h j hj, Cert.locs_eq]
   simp only [hc] at hm ⊢
   exact flatten_getD C.cells j hl m hm
 

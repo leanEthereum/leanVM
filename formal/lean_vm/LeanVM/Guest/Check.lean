@@ -1330,8 +1330,11 @@ noncomputable def winEnd (C : Cert) (i : ℕ) (idx : Trie Exec.Seg) (r : Res) : 
       | none => true)
   else r == .done
 
-/-- The frame cell of each core value: the windows' cells in order. -/
-def Cert.locs (C : Cert) : List ℕ := C.cells.flatten
+/-- The frame cell of each core value: the windows' cells in order, joined by the recursors (`Core.flatR`, a
+step a cell for the kernel, where `List.flatten` goes through its structural encoding). -/
+def Cert.locs (C : Cert) : List ℕ := Core.flatR C.cells
+
+theorem Cert.locs_eq (C : Cert) : C.locs = C.cells.flatten := Core.flatR_eq C.cells
 
 /-- Store the cells of `ps` into `t`. -/
 noncomputable def insTrie : List (ℕ × ℕ × ℕ) → Trie ℕ → Trie ℕ

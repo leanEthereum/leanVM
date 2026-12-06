@@ -560,6 +560,7 @@ theorem alignPreOk : Bridge.alignPre alignCtxP Fn.«{k}».advice = true := by
 
 /-- `{k}`: its cells, piece by piece. -/
 theorem alignLocs : Fn.«{k}».cert.locs = {grp} := by
+  rw [Check.Cert.locs_eq]
   show List.flatten [{wl}] = _
   simp only [List.flatten_cons, List.flatten_nil, List.append_assoc, List.append_nil]
 
