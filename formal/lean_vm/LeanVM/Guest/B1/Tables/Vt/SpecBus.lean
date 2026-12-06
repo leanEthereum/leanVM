@@ -123,10 +123,11 @@ def vtAcc2 (layout : Layout) (weights : List E) (beta : E) (point memory : List 
   accumulateSide (vtAcc1 layout weights beta point memory mf bf share tv0 tv1).1 2 layout.count
     (busLayout [] layout.count) [] [1] 0 point tv2
 
-/-- **The bus result**, the bytecode's share `share` and the slot sumcheck's point `slots`. -/
+/-- **The bus result**, the bytecode's share `share`, the slot sumcheck's point `slots` and the
+bytecode's value `bv` there. -/
 def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues memory : List E)
-    (mf bf share : E) (slots : List E) : BusResult :=
-  ⟨vtBusClaims layout point memory mf bf, point.take layout.logBytecode ++ slots, point,
+    (mf bf share : E) (slots : List E) (bv : E) : BusResult :=
+  ⟨vtBusClaims layout point memory mf bf, point.take layout.logBytecode ++ slots, bv, point,
     (vtAcc2 layout weights beta point memory mf bf share (treeValues.getD 0 0)
       (treeValues.getD 1 0) (treeValues.getD 2 0)).1,
     [(vtAcc0 layout weights beta point memory share (treeValues.getD 0 0)).2,
@@ -145,7 +146,7 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
       (share, point.take layout.logBytecode ++ slots, bv) s')
     (hbv : BytecodeAt ev layout.bytecode (point.take layout.logBytecode ++ slots) bv) :
     RunsTo (busRest ev layout weights beta point treeValues) s (memory ++ [mf, bf] ++ bcWords)
-      (vtBus layout weights beta point treeValues memory mf bf share slots) s' := by
+      (vtBus layout weights beta point treeValues memory mf bf share slots bv) s' := by
   have h1 := runsTo_readN s memory
   rw [hm] at h1
   have h2 := runsTo_readE (s.absorbAll memory dsObserve) mf
@@ -156,7 +157,7 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
   rw [hs] at hsh
   have h5 := vt_runsTo_const (p := ev layout.bytecode (point.take layout.logBytecode ++ slots) bv)
     hbv s'
-  have h6 := runsTo_ret (vtBus layout weights beta point treeValues memory mf bf share slots) s'
+  have h6 := runsTo_ret (vtBus layout weights beta point treeValues memory mf bf share slots bv) s'
   have hx : memory ++ [mf, bf] ++ bcWords =
       memory ++ ([mf] ++ ([bf] ++ (bcWords ++ ([] ++ [])))) := by simp
   rw [hx]

@@ -456,7 +456,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
       (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
       (Coverage.childVerifierStart bytecode iv c), Limits.OpeningsAgree b.1 b.2) :
     Nonempty (ChildSegs bytecode iv c) := by
-  obtain ⟨q, stq, t, hpre, hop, ht1, ht2⟩ := accept_deferred hvd
+  obtain ⟨q, stq, t, hpre, hop, ht1, ht2, hclaim⟩ := accept_deferred hvd
   have hpre0 := hpre
   unfold flatPre at hpre
   -- the announced sizes
@@ -501,7 +501,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨bc, st6, hF, h⟩ := runId_bind_some h
   obtain ⟨bus, claims⟩ := bc
   obtain ⟨xsT, hxsT, hO6, hR6, hg6, runT⟩ :=
-    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
+    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
   -- the Keccak reduction
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
@@ -513,6 +513,7 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
   obtain ⟨hq, hst⟩ := runId_ret_inv h
   subst q
   subst stq
+  simp only at hclaim
   -- the stacked opening
   simp only at hop
   obtain ⟨hcl, w, hW, hacc⟩ := opening_run hop
@@ -560,8 +561,9 @@ theorem child_segments {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) (iv 
     exact List.mem_append_left _ hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
-    hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _, runT, xsK, kc, _,
-    runK, xsR, rs, s7, runR, hcl, stream8, w, _, _, runW,
+    hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsR, rs, s7, runR, hcl, stream8, w, _, _,
+    runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩⟩
   have h0 : Coverage.childStream bytecode iv c =
     (Coverage.childVerifierStart bytecode iv c).stream := rfl

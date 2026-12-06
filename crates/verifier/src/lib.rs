@@ -374,6 +374,14 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         log_inverse_rate as usize,
         &stack_claims,
     )?;
+
+    // 8] The bus's bytecode claim, last: a pass over the bytecode.
+    if transcript.checked() {
+        require(
+            layout.bytecode.evaluate(&bus.bytecode_point)? == bus.bytecode_value,
+            VerifierError::BytecodeValue,
+        )?;
+    }
     let read = transcript.finish()?;
     Ok(Summary {
         log_memory: layout.log_memory,

@@ -285,7 +285,7 @@ def sB : Fs := bcEnd H.s1 H.bcW
 /-- The bus result. -/
 noncomputable def busH : BusResult :=
   vtBus H.L H.weights H.beta H.point H.values (H.xs4.take 2) (H.xs4.getD 2 0) (H.xs4.getD 3 0)
-    H.share H.slots
+    H.share H.slots H.bv
 
 /-- The constraints' count. -/
 abbrev nC : ℕ := (tables.map Table.nConstraints).sum

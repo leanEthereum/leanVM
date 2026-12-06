@@ -48,7 +48,7 @@ def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest256) : Script Uni
   (Script.sendList (W.announce ρ)).bind fun _ ↦
   (Script.commitS (stackWordFast layout.stackLog ρ W.stack)).bind fun _ ↦
   (oodFast layout.stackLog W.stack).bind fun ood ↦
-  (Script.alongside (verifyBusBalance computedBytecodeValue layout) (busFast layout W.cols)).bind
+  (Script.alongside (verifyBusBalance layout) (busFast layout W.cols)).bind
     fun bus ↦
   (Script.alongside (tablePhase layout bus) (tableFast W.cols layout.tableLogHeights bus)).bind
     fun evaluations ↦

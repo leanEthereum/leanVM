@@ -354,10 +354,9 @@ theorem reads_bytecodeShare (weights bytecodeLow : List E) :
         (Nat.zero_le _)) (by rw [List.length_replicate]; omega)
   all_goals (try simp only [List.length_replicate]); omega
 
-theorem reads_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, Reads (ev w p v) 0 fun _ ↦ True) (layout : Layout)
+theorem reads_verifyBusBalance (layout : Layout)
     (hm : layout.logMemory ≤ 30) (hb : layout.logBytecode ≤ 30) :
-    Reads (verifyBusBalance ev layout)
+    Reads (verifyBusBalance layout)
       (1 + 0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
         layout.push).depth 0) + 4 + (1 + busBits * roundReads 3 + 1))
       fun r ↦ ClaimsShort r.claims := by
@@ -375,7 +374,6 @@ theorem reads_verifyBusBalance (ev : List K → List E → E → VerifierProgram
             Reads.seq (reads_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_)
         (Nat.zero_le _)
     · obtain ⟨share, bytecodePoint, value⟩ := r
-      refine Reads.seq (hev _ _ _) (fun _ _ ↦ ?_) (Nat.zero_le _)
       intro c hc _
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with hc | rfl | rfl
@@ -398,12 +396,10 @@ theorem reads_readSizes (bytecode : List K) :
 
 /-- The push side of a built layout has depth at most `36`. -/
 
-theorem reads_verifyBusBalance_le (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, Reads (ev w p v) 0 fun _ ↦ True) {layout : Layout}
-    (h : LayoutBounds layout) :
-    Reads (verifyBusBalance ev layout) busReads
+theorem reads_verifyBusBalance_le {layout : Layout} (h : LayoutBounds layout) :
+    Reads (verifyBusBalance layout) busReads
       fun r ↦ ClaimsShort r.claims :=
-  (reads_verifyBusBalance ev hev layout h.logMemory_le h.logBytecode_le).mono
+  (reads_verifyBusBalance layout h.logMemory_le h.logBytecode_le).mono
     (by have := gkrReads_le _ (pushDepth_le h); unfold busReads; omega) fun _ h ↦ h
 
 
@@ -768,7 +764,7 @@ theorem reads_verifyExecution (ev : List K → List E → E → VerifierProgram 
   obtain ⟨layout, logInverseRate⟩ := p
   obtain ⟨hl, -, -, -, -⟩ := hp
   refine Reads.seq (reads_commitStack _ _ _) (fun _ _ ↦ Reads.seq (reads_readOod _) (fun ood _ ↦
-    Reads.seq (reads_verifyBusBalance_le ev hev hl) (fun bus hbus ↦
+    Reads.seq (reads_verifyBusBalance_le hl) (fun bus hbus ↦
         Reads.seq
       (reads_tablePhase hl bus hbus) (fun claims hcl ↦ Reads.seq
         (reads_publicInputPhase layout publicInput) (fun publicClaims hpc ↦
@@ -781,8 +777,9 @@ theorem reads_verifyExecution (ev : List K → List E → E → VerifierProgram 
   · obtain ⟨claims', keccakPoint, keccakSlices⟩ := r
     refine Reads.seq (reads_ringSwitch keccakPoint keccakSlices) (fun r _ ↦ ?_) ?_
     · obtain ⟨ringTarget, ringWeight⟩ := r
-      exact reads_verifyStackedOpening _ _ _ whirReadsBound fun levels h ↦
-        ladder_reads _ _ levels h
+      refine Reads.seq (reads_verifyStackedOpening _ _ _ whirReadsBound fun levels h ↦
+        ladder_reads _ _ levels h) (fun _ _ ↦ (hev _ _ _).mono (Nat.zero_le _) fun _ _ ↦ trivial) ?_
+      omega
     · omega
   all_goals omega
 

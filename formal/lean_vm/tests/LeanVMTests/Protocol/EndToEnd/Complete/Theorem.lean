@@ -266,7 +266,7 @@ example : ∀ {prog : LeanIsaProgram} {s : Sizes} {input : PublicInput} {q : Col
     prog s)},
     busDepth prog s < 64 → M3Honest (inst prog s) input q → ∀ (cs : Commits),
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) (hBus prog s q)
-      (verifyBusBalance computedBytecodeValue (verifierLayout prog s)) cs :=
+      (verifyBusBalance (verifierLayout prog s)) cs :=
   follows_verifyBusBalance
 
 example : ∀ {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)} {input :
@@ -479,7 +479,7 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 example (layout : LeanVM.Protocol.Verifier.Layout) :
     RetOK (fun claims : List LeanVM.Protocol.Verifier.ColumnClaim ↦ claims.length ≤ 157)
-      ((LeanVM.Protocol.Verifier.verifyBusBalance LeanVM.Protocol.Verifier.computedBytecodeValue layout).bind
+      ((LeanVM.Protocol.Verifier.verifyBusBalanceEv LeanVM.Protocol.Verifier.computedBytecodeValue layout).bind
         (LeanVM.Protocol.Verifier.tablePhaseClaims layout)) :=
   retOK_busTable _ layout
 

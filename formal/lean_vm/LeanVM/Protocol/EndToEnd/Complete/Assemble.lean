@@ -4,7 +4,7 @@
   The honest run of the whole verifier program assembled from honest phases: the announcement,
   the stack's commitment, the bus, the table sumcheck, the public input, the Keccak reduction, ring
   switching and the stacked opening, each following its sub-program to true data, compose into a
-  run that accepts.
+  run that accepts, the bytecode's value checked last.
 -/
 
 module
@@ -35,6 +35,7 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | `keccakPhase` | `Phases.keccak` | true claims on no output lane, the true slices of `q_keccak` |
 | `ringSwitch` | `Phases.ring` | the ring-switching claim holds and is multilinear |
 | `verifyStackedOpening` | `Whir.Complete.honestOpening` | accepts (`openingComplete`) |
+| `computedBytecodeValue` | nothing | holds (`BusGood.bytecodeValue`) |
 
 `Phases` packages the four phase scripts whose proofs live in their own modules, and
 `Phases.Honest` their simulation statements; `follows_verifyExecution` composes them with the
@@ -76,7 +77,7 @@ structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa
     (P : Phases) : Prop where
   /-- The bus phase ends in a true result. -/
   bus : ∀ cs, Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) P.bus
-    (verifyBusBalance computedBytecodeValue (verifierLayout prog s)) cs
+    (verifyBusBalance (verifierLayout prog s)) cs
   /-- The table sumcheck, from a true bus result, ends in true claims, its claims on the output
   lanes the honest ones. -/
   table : ∀ bus, BusGood prog s q bus → ∀ cs,
@@ -108,7 +109,7 @@ def openingClaims (prog : LeanIsaProgram) (s : Sizes) (rs : E × (List E → E))
 
 /-- **The honest run of `verify_execution`**: announce, commit, take the commitment's
 out-of-domain sample, then the phases in order, then the stacked opening of every claim the run
-accumulated. -/
+accumulated. The bytecode's check, last, takes no move. -/
 noncomputable def honestRun (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (q : Column (leanIsaμ
     prog s))
     (P : Phases) : Script Unit :=
@@ -157,7 +158,9 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   obtain ⟨rfl, rfl, hkc, hsl, hkl⟩ := hc
   refine Follows.bind (fun cs₇ rs rs' hc ↦ ?_) _ _ _ (hP.ring (kr.2.1, kr.2.2) hsl _)
   obtain ⟨rfl, rfl, hrh, hrm⟩ := hc
-  refine (follows_verifyStackedOpening Whir.Complete.openingComplete hadm q _ ?_ ?_ ?_)
+  rw [← Script.bind_ret (honestOpening _ _ _ _)]
+  refine Follows.bind (fun _ _ _ _ ↦ Follows.ret_require hbus.bytecodeValue.symm trivial) _ _ _
+    (follows_verifyStackedOpening Whir.Complete.openingComplete hadm q _ ?_ ?_ ?_)
   · have hl : (openingClaims prog s rs kr.1 ood).length = kr.1.length + 2 := by
       simp [openingClaims]
     rw [hl]

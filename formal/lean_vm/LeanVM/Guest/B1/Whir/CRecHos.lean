@@ -121,7 +121,7 @@ theorem noQuery_commitStack (μ r lanes : ℕ) : NoQuery (commitStack μ r lanes
     | nil => trivial
     | cons level _ => trivial
 
-theorem noQuery_flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : NoQuery (flatPre c bytecode pi) := by
+theorem noQuery_flatPre (bytecode : List K) (pi : Digest256) : NoQuery (flatPre bytecode pi) := by
   unfold flatPre
   refine NoQuery.bind (noQuery_of_nc (noCommit_readSizes bytecode)) fun ls ↦ ?_
   refine NoQuery.bind (noQuery_commitStack ls.1.stackLog ls.2 ls.1.stackLanes) fun _ ↦ ?_
@@ -129,7 +129,7 @@ theorem noQuery_flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256)
   refine NoQuery.bind (noQuery_of_nc (noCommit_require (busDepth ls.1 < 64))) fun _ ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_busChallenges (busDepth ls.1))) fun wb ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_gkrPhase (busDepth ls.1))) fun rg ↦ ?_
-  refine NoQuery.bind (noQuery_of_nc (noCommit_tablesSeg c ls.1 pi wb.1 wb.2 rg.2.1
+  refine NoQuery.bind (noQuery_of_nc (noCommit_tablesSeg ls.1 pi wb.1 wb.2 rg.2.1
     rg.2.2)) fun bc ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_keccakPhaseClaims ls.1 bc.2)) fun kc ↦ ?_
   refine NoQuery.bind (noQuery_of_nc (noCommit_ringSwitch kc.2.1 kc.2.2)) fun rs ↦ ?_
@@ -161,7 +161,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
       (deferringVerifierProgram c.freshClaim bytecode (Node.statementDigest iv c.statement))
       (Coverage.childVerifierStart bytecode iv c), Limits.OpeningsAgree b.1 b.2) :
     ∃ S : ChildSegs bytecode iv c, SegSteps S := by
-  obtain ⟨q, stq, t, hpre, hop, ht1, ht2⟩ := accept_deferred hvd
+  obtain ⟨q, stq, t, hpre, hop, ht1, ht2, hclaim⟩ := accept_deferred hvd
   have hpre0 := hpre
   unfold flatPre at hpre
   obtain ⟨ls, st1, hA, h⟩ := runId_bind_some hpre
@@ -199,7 +199,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   obtain ⟨bc, st6, hF, h⟩ := runId_bind_some h
   obtain ⟨bus, claims⟩ := bc
   obtain ⟨xsT, hxsT, hO6, hR6, hg6, runT⟩ :=
-    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
+    seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
     seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
@@ -209,6 +209,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   obtain ⟨hq, hst⟩ := runId_ret_inv h
   subst q
   subst stq
+  simp only at hclaim
   simp only at hop
   obtain ⟨hcl, w, hW, hacc⟩ := opening_run hop
   set s7 := Tables.fsOfT st8.sponge with hs7
@@ -237,8 +238,10 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
           Whir.stackRow L.stackLog r L.stackLanes)]⟩ := by
     have hvs := hop
     rw [deferred_pre, queryStepsOf_bind _ _ _ _ _ hpre0,
-      queryStepsOf_nil_of_nq _ ((noQuery_iff _).1 (noQuery_flatPre _ _ _)), List.nil_append]
-    rw [queryStepsOf_bind _ _ _ _ _ hvs, queryStepsOf_nil_of_nq (VerifierProgram.ret true) trivial,
+      queryStepsOf_nil_of_nq _ ((noQuery_iff _).1 (noQuery_flatPre _ _)), List.nil_append]
+    rw [queryStepsOf_bind _ _ _ _ _ hvs, queryStepsOf_nil_of_nq
+      ((claimedBytecodeValue _ _ _ _).bind fun _ ↦ VerifierProgram.ret true) ((noQuery_iff _).1
+        (NoQuery.bind (noQuery_of_nc (noCommit_require _)) fun _ ↦ (noQuery_iff _).2 trivial)),
       List.append_nil]
     have hreq : runId (VerifierProgram.require (StackedOk (stackClaims L kc.1 rs.1 rs.2 ood)))
         ⟨sp8, stream8, (Coverage.childOpenings bytecode iv c), [(digestFromHalves (x0, x1),
@@ -262,8 +265,9 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     exact hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
-    hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _, runT, xsK, kc, _,
-    runK, xsR, rs, s7, runR, hcl, stream8, w, _, _, runW,
+    hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, xsR, rs, s7, runR, hcl, stream8, w, _, _,
+    runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩, hsteps⟩
   have h0 : Coverage.childStream bytecode iv c =
     (Coverage.childVerifierStart bytecode iv c).stream := rfl

@@ -233,7 +233,7 @@ def bndPushAgrees (w : BusWit) : Bool :=
 /-- A read whose share is the bytecode's. -/
 def r₁₆ : BusWit :=
   ⟨α₁₆, yE, [yE, 1, yE + 1, 1], [0, 1, yE], [1, yE], yE, 1,
-    trueShare sTiny [yE, 1, yE + 1, 1], []⟩
+    trueShare sTiny [yE, 1, yE + 1, 1], [], 0⟩
 
 /-- The same read with another share. -/
 def rWrong : BusWit := { r₁₆ with share := r₁₆.share + 1 }
@@ -253,7 +253,7 @@ example : bndPushAgrees r₁₆ = true := by
 /-- A read of the bus phase of the right shape at the test's sizes. -/
 def w₀ : BusWit :=
   ⟨α₁₆, yE, List.replicate I₁.μBus yE, [0, 1, yE], [1, yE], yE, 1,
-    trueShare s₁ (List.replicate I₁.μBus yE), []⟩
+    trueShare s₁ (List.replicate I₁.μBus yE), [], 0⟩
 
 example : w₀.Shaped I₁ (verifierLayout prog4 s₁) := ⟨by simp [w₀], rfl, rfl, rfl⟩
 

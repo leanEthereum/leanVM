@@ -274,11 +274,10 @@ theorem noCommit_bytecodeShare (weights low : List E) : NoCommit (bytecodeShare 
   refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
   nc
 
-theorem noCommit_busRest (c : BytecodeClaim) (L : Layout) (weights : List E) (beta : E)
-    (point tv : List E) :
-    NoCommit (Tables.busRest (claimedBytecodeValue c) L weights beta point tv) := by
+theorem noCommit_busRest (L : Layout) (weights : List E) (beta : E) (point tv : List E) :
+    NoCommit (Tables.busRest noCheck L weights beta point tv) := by
   unfold Tables.busRest
-  simp only [claimedBytecodeValue, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  simp only [noCheck, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_
   refine NoCommit.bind noCommit_readE fun _ ↦ ?_
@@ -290,15 +289,20 @@ theorem noCommit_publicInputPhase (layout : Layout) (pi : Digest256) :
   unfold publicInputPhase
   nc
 
-theorem noCommit_tablesSeg (c : BytecodeClaim) (L : Layout) (pi : Digest256) (weights : List E)
-    (beta : E) (point tv : List E) :
-    NoCommit (Tables.tablesSeg (claimedBytecodeValue c) L pi weights beta point tv) := by
+theorem noCommit_tablesSeg (L : Layout) (pi : Digest256) (weights : List E) (beta : E)
+    (point tv : List E) : NoCommit (Tables.tablesSeg noCheck L pi weights beta point tv) := by
   unfold Tables.tablesSeg
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine NoCommit.bind (noCommit_busRest _ _ _ _ _ _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_busRest _ _ _ _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_tablePhase _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_publicInputPhase _ _) fun _ ↦ ?_
   exact noCommit_ret _
+
+theorem noCommit_verifyBusBalance (layout : Layout) : NoCommit (verifyBusBalance layout) := by
+  rw [verifyBusBalance_split]
+  exact NoCommit.bind (noCommit_require _) fun _ ↦ NoCommit.bind (noCommit_grind _) fun _ ↦
+    NoCommit.bind (noCommit_sampleN _) fun _ ↦ NoCommit.bind noCommit_sampleE fun _ ↦
+    NoCommit.bind (noCommit_gkrPhase _) fun _ ↦ noCommit_busRest _ _ _ _ _
 
 theorem noCommit_keccakPackRounds : ∀ (rs : List E) (value : E),
     NoCommit (keccakPackRounds rs value)
@@ -396,13 +400,13 @@ end LeanVM.Guest.B1.VerifySub
 /-!
 # The deferring verifier's runs, split at the stacked opening
 
-`flatPre c bytecode pi`: the deferring verifier up to its stacked opening, its phases grouped as
-`verify_sub` runs them (Split.lean's `deferredFlat`), returning the layout, the rate and the
-claims. The deferring verifier is `flatPre`, then `verifyStackedOpening` (`deferred_pre`).
+`flatPre bytecode pi`: the deferring verifier up to its stacked opening, grouped as `verify_sub`
+runs it (`deferredFlat`); then the opening and the bus's claim (`deferred_pre`).
 
 `accept_deferred`: an accepted run is a run of `flatPre` from the child's start, then of its
-stacked opening to the stream's and the openings' end. `opening_run`: the stacked opening is the
-claims' check, the batching challenge, then `Whir.whirOpen`, then the terminal's check.
+stacked opening to the stream's and the openings' end, its bus at the claim. `opening_run`: the
+stacked opening is the claims' check, the batching challenge, then `Whir.whirOpen`, then the
+terminal's check.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -416,23 +420,25 @@ open LeanVM.Protocol.Verifier.Claims
 /-! ## The prefix -/
 
 /-- **The deferring verifier up to its stacked opening**, grouped as `verify_sub` runs it. -/
-def flatPre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
-    VerifierProgram (Layout × ℕ × List StackClaim) :=
+def flatPre (bytecode : List K) (pi : Digest256) :
+    VerifierProgram ((Layout × ℕ × List StackClaim) × BusResult) :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
   (readOod ls.1.stackLog).bind fun ood ↦
   (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
   (busChallenges (busDepth ls.1)).bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
-  (Tables.tablesSeg (claimedBytecodeValue c) ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
+  (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
   (keccakPhaseClaims ls.1 bc.2).bind fun kc ↦
   (ringSwitch kc.2.1 kc.2.2).bind fun rs ↦
-  VerifierProgram.ret (ls.1, ls.2, stackClaims ls.1 kc.1 rs.1 rs.2 ood)
+  VerifierProgram.ret ((ls.1, ls.2, stackClaims ls.1 kc.1 rs.1 rs.2 ood), bc.1)
 
-/-- **The deferring verifier: the prefix, then the stacked opening.** -/
+/-- **The deferring verifier: the prefix, the stacked opening, then the bus's claim.** -/
 theorem deferred_pre (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) :
-    deferringVerifierProgram c bytecode pi = (flatPre c bytecode pi).bind fun q ↦
-      (verifyStackedOpening q.1.stackLog q.2.1 q.2.2).bind fun _ ↦ VerifierProgram.ret true := by
+    deferringVerifierProgram c bytecode pi = (flatPre bytecode pi).bind fun q ↦
+      (verifyStackedOpening q.1.1.stackLog q.1.2.1 q.1.2.2).bind fun _ ↦
+      (claimedBytecodeValue c q.1.1.bytecode q.2.bytecodePoint q.2.bytecodeValue).bind fun _ ↦
+        VerifierProgram.ret true := by
   rw [deferred_eq]
   simp only [deferredFlat, flatPre, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
@@ -513,32 +519,6 @@ theorem childRead_isSome {bytecode : List K} {iv : Digest256} {c : Node.Child}
   rw [hread]
   rfl
 
-/-- A run of `p`, then `ret`, is a run of `p`. -/
-theorem runId_bind_ret {α β : Type} {p : VerifierProgram α} {b : β}
-    {st : TypedState} {r : β × TypedState}
-    (h : runId (p.bind fun _ ↦ VerifierProgram.ret b) st = some r) :
-    ∃ a, runId p st = some (a, r.2) := by
-  obtain ⟨a, st', h1, h2⟩ := runId_bind_some h
-  have e : runId (VerifierProgram.ret b) st' = some (b, st') := rfl
-  rw [e, Option.some.injEq] at h2
-  subst h2
-  exact ⟨a, h1⟩
-
-/-- **A child the deferring verifier accepts**: a typed run of the prefix on what was read of its
-proof, then of its stacked opening, to the stream's and the openings' end. -/
-theorem accept_deferred {bytecode : List K} {iv : Digest256} {c : Node.Child}
-    (h : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof =
-      true) :
-    ∃ q stq t, runId (flatPre c.freshClaim bytecode (Node.statementDigest iv c.statement))
-        (Coverage.childVerifierStart bytecode iv c) = some (q, stq) ∧
-      runId (verifyStackedOpening q.1.stackLog q.2.1 q.2.2) stq = some ((), t) ∧
-      t.stream = [] ∧ t.openings = [] := by
-  obtain ⟨-, t, -, -, -, hrun, ht1, ht2, -, -⟩ := child_accepts h
-  rw [deferred_pre] at hrun
-  obtain ⟨q, stq, h1, h2⟩ := runId_bind_some hrun
-  obtain ⟨u, h3⟩ := runId_bind_ret h2
-  exact ⟨q, stq, t, h1, h3, ht1, ht2⟩
-
 /-- A sample's run. -/
 theorem runId_sample_bind {α : Type} (g : E → VerifierProgram α) (st : TypedState) :
     runId (VerifierProgram.sampleChallenge.bind g) st =
@@ -553,6 +533,27 @@ theorem runId_require_bind {α : Type} {c : Prop} [Decidable c] {k : Unit → Ve
   split at h
   · exact ⟨by assumption, h⟩
   · exact absurd h (by rintro ⟨⟩)
+
+/-- **A child the deferring verifier accepts**: a typed run of the prefix and of its stacked opening
+on what was read, to the end, the bus at the child's claim. -/
+theorem accept_deferred {bytecode : List K} {iv : Digest256} {c : Node.Child}
+    (h : verifyDeferred bytecode iv (Node.statementDigest iv c.statement) c.freshClaim c.proof =
+      true) :
+    ∃ q stq t, runId (flatPre bytecode (Node.statementDigest iv c.statement))
+        (Coverage.childVerifierStart bytecode iv c) = some (q, stq) ∧
+      runId (verifyStackedOpening q.1.1.stackLog q.1.2.1 q.1.2.2) stq = some ((), t) ∧
+      t.stream = [] ∧ t.openings = [] ∧
+      q.2.bytecodePoint = c.freshClaim.bytecodePoint ∧
+        q.2.bytecodeValue = c.freshClaim.bytecodeValue := by
+  obtain ⟨-, t, -, -, -, hrun, ht1, ht2, -, -⟩ := child_accepts h
+  rw [deferred_pre] at hrun
+  obtain ⟨q, stq, h1, h2⟩ := runId_bind_some hrun
+  obtain ⟨u, t', h3, h4⟩ := runId_bind_some h2
+  obtain ⟨hc, h5⟩ := runId_require_bind h4
+  have e : runId (VerifierProgram.ret true) t' = some (true, t') := rfl
+  rw [e, Option.some.injEq, Prod.mk.injEq] at h5
+  obtain ⟨-, rfl⟩ := h5
+  exact ⟨q, stq, t', h1, h3, ht1, ht2, hc⟩
 
 /-- **The stacked opening**: the claims' check, the batching challenge, then `whirOpen` to an end
 passing the terminal's check. -/

@@ -32,8 +32,8 @@ does, or fails), and an accepted run of it is an accepted run of the deployed ve
 (`verify_of_verifyDeferred`).
 
 The refinement is proved through the verifier's text: `verifyExecution` reads the fixed
-polynomials only through `ev` (`verifyBusBalance`), and every other
-program it runs is the same on both sides.
+polynomials only through `ev`, its last step, and every other program it runs is the same on both
+sides.
 -/
 
 namespace LeanVM.Protocol.Compile
@@ -237,18 +237,6 @@ theorem readSizes_bytecode {bytecode : List K} {x : Layout × ℕ}
       · simp only [Option.some.injEq] at hb; rw [← hb]
       · simp at hb
 
-theorem verifyBusBalance_le {ev ev' : List K → List E → E → VerifierProgram Unit}
-    {layout : Layout} (hev : Evaluations.Le layout.bytecode ev ev') :
-    VerifierProgram.Le (verifyBusBalance ev layout) (verifyBusBalance ev' layout) := by
-  unfold verifyBusBalance
-  refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
-  obtain ⟨_, _, _⟩ := x
-  refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (.refl _) fun _ ↦ .bind (.refl _) fun y ↦ ?_
-  obtain ⟨_, _, _⟩ := y
-  exact .bind (hev _ _) fun _ ↦ .refl _
-
 /-- **The verifier's run refines with its evaluations.** -/
 theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram Unit} {bytecode : List K}
     (hev : Evaluations.Le bytecode ev ev') (publicInput : Digest256) :
@@ -257,8 +245,12 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
   refine (VerifierProgram.Le.refl _).bind_of fun x hx ↦ ?_
   obtain ⟨layout, r⟩ := x
   have hb : layout.bytecode = bytecode := readSizes_bytecode hx
-  exact .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (verifyBusBalance_le (hb ▸ hev)) fun _ ↦ .refl _
+  refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
+    .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
+  obtain ⟨_, _, _⟩ := x
+  refine .bind (.refl _) fun y ↦ ?_
+  obtain ⟨_, _⟩ := y
+  exact .bind (.refl _) fun _ ↦ hb ▸ hev _ _
 
 /-- **The deferring verifier, its claims true, is the deployed verifier**: a proof the deferring
 verifier accepts under the deployed IV, with a true claim of the bytecode,

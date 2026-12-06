@@ -291,7 +291,7 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
   obtain ⟨layout, logInverseRate⟩ := p
   refine WidthsLE.seq (widthsLE_commitStack _ _ _) fun _ ↦
     WidthsLE.seq (widthsLE_readOod _) fun _ ↦
-    WidthsLE.seq (WidthsLE.of_moves (moves_verifyBusBalance moves_computedBytecodeValue layout))
+    WidthsLE.seq (WidthsLE.of_moves (moves_verifyBusBalance layout))
       fun bus ↦
       WidthsLE.seq (WidthsLE.of_moves (moves_tablePhase layout bus)) fun _ ↦
         WidthsLE.seq (WidthsLE.of_moves (moves_publicInputPhase layout publicInput)) fun _ ↦
@@ -300,6 +300,7 @@ theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
   refine WidthsLE.seq (WidthsLE.of_moves (moves_ringSwitch keccakPoint keccakSlices)) fun r ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
   dsimp only
+  refine WidthsLE.seq ?_ fun _ ↦ WidthsLE.of_moves (moves_computedBytecodeValue _ _ _)
   rw [verifyStackedOpening_nf]
   exact WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
     (Moves.require _)) fun _ ↦

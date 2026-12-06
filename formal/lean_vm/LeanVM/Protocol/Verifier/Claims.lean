@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.Verifier.BusEv
 
 /-!
 # The claim-list form of `verify_execution`
@@ -100,7 +101,7 @@ def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
-  let bus ← verifyBusBalance ev layout
+  let bus ← verifyBusBalance layout
   let claims ← tablePhaseClaims layout bus
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
@@ -108,6 +109,7 @@ def verifyExecutionClaims (ev : List K → List E → E → VerifierProgram Unit
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
+  ev layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ## Every value a program returns -/
 
@@ -285,8 +287,7 @@ theorem zipWith_columns {β : Type} (pt : List E) :
     · exact List.mem_cons_self ..
     · exact List.mem_cons_of_mem _ (zipWith_columns pt cols vals g c h)
 
-theorem allRet_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout) :
-    AllRet (verifyBusBalance ev layout) BusOk := by
+theorem allRet_verifyBusBalance (layout : Layout) : AllRet (verifyBusBalance layout) BusOk := by
   unfold verifyBusBalance
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   allret_chain
@@ -614,7 +615,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   refine bind_congr (Q := fun x ↦ LayoutOk x.1) (fun x hl ↦ ?_) _ (allRet_readSizes bytecode)
   refine bind_congr (Q := fun _ ↦ True) (fun _ _ ↦ ?_) _ (allRet_true _)
   refine bind_congr (Q := fun _ ↦ True) (fun ood _ ↦ ?_) _ (allRet_true _)
-  refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance ev x.1)
+  refine bind_congr (fun bus hb ↦ ?_) _ (allRet_verifyBusBalance x.1)
   rw [tablePhaseClaims_eq, VerifierProgram.bind_assoc]
   refine bind_congr (fun rows hr ↦ ?_) _ (allRet_tablePhase hl hb)
   rw [VerifierProgram.ret_bind]
@@ -639,7 +640,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   have hfm := filterMap_onStack hl _ hlt
   rw [List.filter_append,
     (List.filter_eq_self (l := r.1)).mpr fun c hc ↦ by rw [hout c hc]; decide] at hfm
-  exact congrArg (fun l ↦ verifyStackedOpening x.1.stackLog x.2 (_ :: l ++ [ood])) hfm
+  rw [hfm]
 
 
 /-- The verifier program on the claim-list form. -/

@@ -22,7 +22,9 @@ rate.
 * **`fits_verifyExecution_ret`**, `fits_deferringVerifierProgram`:
   along a history on which the verifier returns, the history gives the announced sizes
   (`decSizes`) and the verifier performs `skSizes ++ skBodyFull` at them, so the replay of that
-  skeleton is the verifier's replay (`skelReplay_of_replayU`).
+  skeleton is the verifier's replay (`skelReplay_of_replayU`). The verifier checks the bytecode's
+  value last, the body right after the bus phase: the verifier performs the body's operations
+  wherever it returns (`fits_of_bind_neverRet`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -126,8 +128,65 @@ theorem skel_veBodyG (ev : List K → List E → E → VerifierProgram Unit)
     (skel_frontProg ev hev layout pd).bind fun r _ ↦ (skel_ringSwitch _ _).bind fun y _ ↦
     skel_verifyStackedOpeningG _ _ _).mono (by simp [skBodyFull, List.append_assoc]) fun _ h ↦ h
 
+/-- A program whose skeleton is empty returns at once or never. -/
+theorem SkelP.eq_ret_or {e : VerifierProgram Unit} {Q : Unit → Prop} (he : SkelP e [] Q) :
+    e = .ret () ∨ e.NeverRet := by
+  by_cases hn : e.NeverRet
+  · exact .inr hn
+  · simp only [VerifierProgram.NeverRet, not_forall, not_not] at hn
+    obtain ⟨l, u, hl⟩ := hn
+    have hfit := he.1 [] l u hl
+    cases l with
+    | nil =>
+      simp only [VerifierProgram.after, Option.some.injEq] at hl
+      exact .inl hl
+    | cons _ _ =>
+      rw [Fits] at hfit
+      exact hfit.elim
+
+/-- Nodes of the same kind perform the same operation. -/
+theorem opFits_of_sameNode {α : Type} {cs : List E} {q q' : VerifierProgram α} {op : Op}
+    (hs : VerifierProgram.SameNode q q') (h : opFits cs q op) : opFits cs q' op := by
+  cases q <;> cases q' <;> try exact (hs : False).elim
+  all_goals cases op <;> try exact (h : False).elim
+  all_goals first
+    | trivial
+    | (obtain rfl := (hs : _ = _); exact h)
+    | (obtain ⟨rfl, rfl, rfl⟩ := (hs : _ ∧ _ ∧ _); exact h)
+    | (obtain ⟨rfl, rfl⟩ := (hs : _ ∧ _); exact h)
+
+/-- **Replacing continuations by ones that never return keeps the operations** along a history on
+which the new program returns. -/
+theorem fits_of_bind_neverRet {α β : Type} {p : VerifierProgram α} {f g : α → VerifierProgram β}
+    (hfg : ∀ a, g a = f a ∨ (g a).NeverRet) {b : β} :
+    ∀ (h l : List Ev) {cs : List E} {sk : List Op} {q₁ q₂ : VerifierProgram β},
+      (p.bind g).after (l ++ h) = some (.ret b) → (p.bind f).after l = some q₁ →
+      (p.bind g).after l = some q₂ → Fits cs q₁ h sk → Fits cs q₂ h sk
+  | [], _, _, _, _, _, _, _, _, hfit => by rw [Fits] at hfit ⊢; exact hfit
+  | _ :: _, _, _, [], _, _, _, _, _, hfit => by rw [Fits] at hfit; exact hfit.elim
+  | e :: h, l, cs, op :: sk, q₁, q₂, hret, hq₁, hq₂, hfit => by
+    rw [Fits] at hfit ⊢
+    obtain ⟨hop, q₁', hq₁', hfit⟩ := hfit
+    have hb : ¬ VerifierProgram.BadAt p f g l := fun hb ↦
+      VerifierProgram.not_badAt_of_ret hfg hret (VerifierProgram.badAt_append _ hb)
+    obtain ⟨q, hq, hs⟩ := VerifierProgram.sameNode_of_not_badAt hb hq₂
+    rw [hq₁, Option.some.injEq] at hq
+    subst hq
+    have hret' : (p.bind g).after ((l ++ [e]) ++ h) = some (.ret b) := by
+      rwa [List.append_assoc, List.singleton_append]
+    obtain ⟨q₂', hq₂'⟩ : ∃ q₂', q₂.after [e] = some q₂' := by
+      rw [VerifierProgram.after_append, VerifierProgram.after_append, hq₂, Option.bind_some] at hret'
+      rcases hq₂e : q₂.after [e] with _ | q₂'
+      · rw [hq₂e] at hret'
+        simp at hret'
+      · exact ⟨q₂', rfl⟩
+    exact ⟨opFits_of_sameNode hs hop, q₂', hq₂',
+      fits_of_bind_neverRet hfg h (l ++ [e]) hret' (by rw [VerifierProgram.after_append, hq₁,
+        Option.bind_some, hq₁']) (by rw [VerifierProgram.after_append, hq₂, Option.bind_some, hq₂'])
+        hfit⟩
+
 /-- **The verifier, then a verdict, performs its skeleton**: the announced sizes', then the
-body's at the sizes the history gives. -/
+body's at the sizes the history gives; the check moved last by `fits_of_bind_neverRet`. -/
 theorem fits_verifyExecution_ret {γ : Type} (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, SkelP (ev w p v) [] fun _ ↦ True) (bytecode : List K) (pd : Digest256)
     (c : γ) {hist : List Ev} {c' : γ}
@@ -136,11 +195,35 @@ theorem fits_verifyExecution_ret {γ : Type} (ev : List K → List E → E → V
     ∃ a, decSizes bytecode (hist.take skSizes.length) = some a ∧
       Fits [] ((verifyExecution ev bytecode pd).bind fun _ ↦ VerifierProgram.ret c) hist
         (skSizes ++ skBodyFull a.1 a.2) := by
-  rw [verifyExecution_claims, ← verifyExecutionClaimsG_unit] at h ⊢
-  unfold verifyExecutionClaimsG at h ⊢
-  simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind] at h ⊢
-  exact fits_sizes_bind bytecode (g := fun _ _ ↦ c)
-    (fun a ↦ (skel_veBodyG ev hev pd a.1 a.2).1) h
+  have hcont : ∀ x, ((veRestG pd x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
+      VerifierProgram.ret c) = ((veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
+      VerifierProgram.ret c) ∨ ((veRestG pd x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
+      VerifierProgram.ret c).NeverRet := fun x ↦
+    VerifierProgram.bind_postpone (SkelP.eq_ret_or (hev _ _ _)) _ _
+  have hlate : (verifyExecution ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret c) =
+      (vePre bytecode).bind fun x ↦ (veRestG pd x).bind fun _ ↦ (veCheck ev x).bind fun _ ↦
+        VerifierProgram.ret c := by
+    rw [verifyExecution_eq]
+    simp only [VerifierProgram.bind_assoc]
+  have hearly : (verifyExecutionClaimsG ev bytecode pd).bind (fun _ ↦ VerifierProgram.ret c) =
+      (vePre bytecode).bind fun x ↦ (veCheck ev x).bind fun _ ↦ (veRestG pd x).bind fun _ ↦
+        VerifierProgram.ret c := by
+    rw [verifyExecutionClaimsG_eq]
+    simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+  have hghost : ∀ {hist : List Ev},
+      ((verifyExecutionClaimsG ev bytecode pd).bind fun _ ↦ VerifierProgram.ret c).after hist =
+        some (.ret c') → ∃ a, decSizes bytecode (hist.take skSizes.length) = some a ∧
+          Fits [] ((verifyExecutionClaimsG ev bytecode pd).bind fun _ ↦ VerifierProgram.ret c)
+            hist (skSizes ++ skBodyFull a.1 a.2) := by
+    intro hist h
+    unfold verifyExecutionClaimsG at h ⊢
+    simp only [VerifierProgram.bind_assoc, VerifierProgram.ret_bind] at h ⊢
+    exact fits_sizes_bind bytecode (g := fun _ _ ↦ c)
+      (fun a ↦ (skel_veBodyG ev hev pd a.1 a.2).1) h
+  rw [hlate] at h ⊢
+  obtain ⟨a, hdec, hfits⟩ := hghost (by rw [hearly]; exact VerifierProgram.after_ret_of_bind hcont h)
+  rw [hearly] at hfits
+  exact ⟨a, hdec, fits_of_bind_neverRet hcont hist [] (by rwa [List.nil_append]) rfl rfl hfits⟩
 
 /-- **The deferring verifier performs its skeleton.** -/
 theorem fits_deferringVerifierProgram (claim : BytecodeClaim) (bytecode : List K) (pd : Digest256)

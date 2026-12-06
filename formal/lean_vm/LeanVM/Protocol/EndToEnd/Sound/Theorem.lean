@@ -504,8 +504,8 @@ theorem leanVmSpec_D_commit {l₁ : List Ev} {s : Sizes} {ρ : ℕ}
   rw [VerifierProgram.bind_ret] at hq₂
   have hs₂ := retSplit_eq_none_of_after hq₂ hne₂
   rw [leanVmSpec]
-  erw [Spec.congr_D]
-  refine (Spec.bindD_none hs₀).2 ⟨?_, rfl⟩
+  erw [Spec.congr_D, Spec.bindNeverRet_D, Spec.congr_D]
+  refine Or.inl ((Spec.bindD_none hs₀).2 ⟨?_, rfl⟩)
   refine (Spec.bindD_none hs₁).2 ?_
   rw [veSpec]
   refine (Spec.bindD_after (VerifierProgram.retSplit_of_after _ l₁ [e] hl₁)
@@ -602,8 +602,7 @@ theorem goodRun_cand {hist : List Ev}
     ∃ s ρ W, s.Admissible prog ∧ announced prog hist = some (s, ρ) ∧ firstWord hist = some W ∧
       ∃ q ∈ Candidates (leanIsaμ prog s) ρ (O.thr₀ (leanIsaμ prog s) ρ) W,
         M3Holds (leanIsaInstance prog s) input q := by
-  rw [← leanVmProgramG_eq] at hafter
-  obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret hafter
+  obtain ⟨r, m, m', rfl, hg, hret⟩ := after_bind_ret (leanVmProgramG_ret hafter)
   obtain ⟨rfl, hr1⟩ := after_ret_eq hret
   rw [List.append_nil] at hG ⊢
   -- The ghost's data: the announced value and the trace.
@@ -653,17 +652,19 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
     (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π with hhist
   obtain ⟨hafter, hws⟩ := after_extractedHistory (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s)) hv
   rw [← hhist] at hafter hws
-  rw [leanVmProgram_eq] at hafter
-  -- The run: the announced sizes, the root, the rest.
-  obtain ⟨u, m, m', hm, hve, -⟩ := after_bind_ret hafter
-  rw [verifyExecutionClaims_eq, VerifierProgram.bind_eq] at hve
+  -- The ghost's run: the announced sizes, the root, the rest.
+  obtain ⟨u, m, m', hm, hve, -⟩ := after_bind_ret (leanVmProgramG_ret hafter)
+  rw [leanVmProgramG] at hve
+  obtain ⟨d, m₁, m₂, rfl, hve, -⟩ := after_bind_ret hve
+  rw [verifyExecutionClaimsG] at hve
   obtain ⟨a, l₁, r, rfl, hl₁, hbody⟩ := after_bind_ret hve
+  obtain ⟨tr, r₀, r₃, rfl, hbody, -⟩ := after_bind_ret hbody
   obtain ⟨lay, ρ⟩ := a
   obtain ⟨s, hg, hreads⟩ := good_of_readSizes hl₁
   obtain ⟨hlay, hs, hadm⟩ := hg
   simp only at hlay hadm
   subst hlay
-  simp only [veBody, VerifierProgram.bind_eq] at hbody
+  simp only [veBodyG, VerifierProgram.bind_eq] at hbody
   obtain ⟨v, r₁, r₂, rfl, hce, -⟩ := after_bind_ret hbody
   obtain ⟨level, rest, W', -, rfl⟩ := commitStack_after_ret hce
   set e := Ev.commit (levelHeight (verifierLayout prog s).stackLog level)
@@ -672,7 +673,7 @@ theorem doomedRun_of_verify {c : KeccakCalls.QueryCache} {π : Proof}
       some (.ret ()) := by cases v; exact hce
   have hpre : l₁ ++ [e] <+: hist := by
     rw [hm]
-    exact ⟨r₂ ++ m', by simp⟩
+    exact ⟨r₂ ++ r₃ ++ m₂ ++ m', by simp⟩
   -- The root's shape and word.
   have hcomm : commits (l₁ ++ [e]) = commits [e] := by
     rw [Compile.commits_append, hreads, commits_map_read, List.nil_append]

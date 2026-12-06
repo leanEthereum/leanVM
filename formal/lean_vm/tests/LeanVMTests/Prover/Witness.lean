@@ -95,9 +95,9 @@ def cols : Array (Array K) := Array.ofFn (n := 158) fun c ↦
 def form (k : ℕ) : Form :=
   ⟨[([0], el (k + 1)), ([0, 1], el (k + 2)), ([], el (k + 3)), ([2, 2], el (k + 4))]⟩
 
-/-- A bus result: its point and forms (its claims, bytecode point and totals unused). -/
+/-- A bus result: its point and forms (its claims, bytecode point and value, and totals unused). -/
 def bus : BusResult :=
-  ⟨[], [], [el 10, el 11, el 12, el 13], (List.range 6).map fun t ↦ [form t, form (t + 7), form (t + 13)],
+  ⟨[], [], 0, [el 10, el 11, el 12, el 13], (List.range 6).map fun t ↦ [form t, form (t + 7), form (t + 13)],
     [0, 0, 0]⟩
 
 def xi : E := el 99

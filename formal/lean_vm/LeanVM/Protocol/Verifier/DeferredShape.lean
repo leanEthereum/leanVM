@@ -276,27 +276,21 @@ theorem readSizes_shape {bytecode : List K} {x : Layout × ℕ}
       omega
     · simp at ho
 
-/-- The bus asks for the bytecode at a point of length `logBytecode + busBits`. -/
-theorem verifyBusBalance_bytecodePoint {c : BytecodeClaim} {layout : Layout} {b : BusResult}
-    (h : VerifierProgram.Returns (verifyBusBalance (claimedBytecodeValue c) layout) b) :
-    c.bytecodePoint.length = layout.logBytecode + busBits := by
+/-- The bus returns its bytecode point of length `logBytecode + busBits`. -/
+theorem verifyBusBalance_bytecodePoint {layout : Layout} {b : BusResult}
+    (h : VerifierProgram.Returns (verifyBusBalance layout) b) :
+    b.bytecodePoint.length = layout.logBytecode + busBits := by
   unfold verifyBusBalance at h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨cr, point, tv⟩, hg, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  iterate 4 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨share, bp, value⟩, hs, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, hv, -⟩ := VerifierProgram.returns_bind h
+  rw [VerifierProgram.returns_ret h]
   have hd := busLayout_depth_ge layout.logMemory layout.logBytecode layout.push
   have hp : point.length = _ := returns_verifyGkrGrandProducts hg
   have hb := returns_bytecodeShare hs
-  simp only at hb
-  rw [← returns_claimed_bytecode hv, hb, List.length_take, hp]
+  simp only at hb ⊢
+  rw [hb, List.length_take, hp]
   omega
 
 /-- **The verifier's claims, of the verifier's shapes**: a run of the verifier on the claimed
@@ -309,11 +303,14 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
       2 ^ c.bytecodePoint.length = bytecode.length := by
   unfold verifyExecutionClaims at h
   obtain ⟨⟨layout, r⟩, hl, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, hb, -⟩ := VerifierProgram.returns_bind h
+  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, hb, h⟩ := VerifierProgram.returns_bind h
+  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨⟨_, _, _⟩, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨⟨_, _⟩, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, -, hv⟩ := VerifierProgram.returns_bind h
   obtain ⟨hlog, hpow⟩ := readSizes_shape hl
-  rw [verifyBusBalance_bytecodePoint hb, hlog]
+  rw [← returns_claimed_bytecode hv, verifyBusBalance_bytecodePoint hb, hlog]
   exact ⟨rfl, hpow⟩
 
 /-- **An accepted proof's claims are of the verifier's shapes**: a proof the deferring verifier

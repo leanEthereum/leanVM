@@ -870,12 +870,10 @@ theorem skel_claimedBytecodeValue (claim : BytecodeClaim) (w : List K) (p : List
     SkelP (claimedBytecodeValue claim w p v) [] fun _ ↦ True :=
   (skel_require _).weaken
 
-/-- **The bus phase's skeleton**, at the push side's depth, the bytecode's value checked by `ev`
-without a transcript operation: its forms one per table, its claims on no `KECCAK` output
-column. -/
-theorem skel_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, SkelP (ev w p v) [] fun _ ↦ True) (layout : Verifier.Layout) :
-    SkelP (verifyBusBalance ev layout)
+/-- **The bus phase's skeleton**, at the push side's depth: its forms one per table, its claims on
+no `KECCAK` output column. -/
+theorem skel_verifyBusBalance (layout : Verifier.Layout) :
+    SkelP (verifyBusBalance layout)
       (skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
       fun r ↦ r.forms.length = tables.length ∧ OffKeccak r.claims := by
   unfold verifyBusBalance
@@ -885,7 +883,7 @@ theorem skel_verifyBusBalance (ev : List K → List E → E → VerifierProgram 
     (skel_verifyGkrGrandProducts _).bind fun r _ ↦
     (skel_require _).bind fun _ _ ↦ (skel_readScalars 2).bind fun memory _ ↦
     skel_readScalar.bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
-    (skel_bytecodeShare _ _).bind fun r' _ ↦ (hev _ _ _).bind fun _ _ ↦
+    (skel_bytecodeShare _ _).bind fun r' _ ↦
     SkelP.ret (Q := fun r : BusResult ↦ r.forms.length = tables.length ∧ OffKeccak r.claims)
       ⟨by simp only [Claims.accumulateSide_length, List.length_map], by
         obtain ⟨h0, h1, h2, h3⟩ := bus_columns_off
@@ -901,6 +899,19 @@ theorem skel_verifyBusBalance (ev : List K → List E → E → VerifierProgram 
           · exact h1
         · exact h2
         · exact h3⟩).mono (by simp [skBus, List.append_assoc]) fun _ h ↦ h
+
+/-- The bus phase's skeleton with its bytecode value checked by `ev` without a transcript
+operation. -/
+theorem skel_verifyBusBalanceEv (ev : List K → List E → E → VerifierProgram Unit)
+    (hev : ∀ w p v, SkelP (ev w p v) [] fun _ ↦ True) (layout : Verifier.Layout) :
+    SkelP (verifyBusBalanceEv ev layout)
+      (skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
+      fun r ↦ r.forms.length = tables.length ∧ OffKeccak r.claims := by
+  unfold verifyBusBalanceEv
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  exact ((skel_verifyBusBalance layout).bind fun _ hr ↦ (hev _ _ _).bind fun _ _ ↦
+    SkelP.ret (Q := fun r : BusResult ↦ r.forms.length = tables.length ∧ OffKeccak r.claims)
+      hr).mono (by simp) fun _ h ↦ h
 
 end
 end LeanVM.Protocol.EndToEnd.Sound
@@ -1191,7 +1202,7 @@ theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
     (pd : Digest256) : SkelP (frontProg ev layout pd) (skFront layout) fun _ ↦ True := by
   unfold frontProg
   simp only [VerifierProgram.bind_eq]
-  exact ((skel_verifyBusBalance ev hev layout).bind fun bus hbus ↦
+  exact ((skel_verifyBusBalanceEv ev hev layout).bind fun bus hbus ↦
     (skel_tablePhaseClaims layout bus hbus).bind fun cl hcl ↦
     (skel_publicInputPhase layout pd).bind fun pc hpc ↦
     skel_keccakPhaseClaims layout _ (KL.append hcl (KL.of_off hpc))).mono

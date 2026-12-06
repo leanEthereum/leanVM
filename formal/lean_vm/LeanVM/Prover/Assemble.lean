@@ -2778,7 +2778,7 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   -- the bus, beside `verifyBusBalance`
   refine Corr.bind (fun _ bus hb ↦ ?_) _ _ (corr_alongside _ _ _ [] (noQuery_hBus prog s q)
     (corr_busFast hcols) (follows_and_allRet _ _ _
-      (follows_retOK _ _ _ (hP.bus []) (retOK_busColumns _)) (Claims.allRet_verifyBusBalance _ _)))
+      (follows_retOK _ _ _ (hP.bus []) (retOK_busColumns _)) (Claims.allRet_verifyBusBalance _)))
   obtain ⟨_, ⟨⟨-, rfl, hbg⟩, hbcol⟩, hbok⟩ := hb
   -- the table sumcheck, beside `tablePhase`
   have htab := hP.table bus hbg []

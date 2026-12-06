@@ -676,7 +676,7 @@ noncomputable def busTableSpec_leanIsa {L₀ : ℕ} (hfin : ∀ W, (cands W).Fin
     (he3 : roundError L₀ 3 ≤ εmax) (hTf : T ≤ εmax)
     (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError (leanIsaWith prog s fl) L₀ + sumcheckLead
       (List.replicate ((verifierLayout prog s).tableLogHeights.foldl max 0) none) T) ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind
+    Spec ((verifyBusBalanceEv computedBytecodeValue (verifierLayout prog s)).bind
         (tablePhaseClaims (verifierLayout prog s)))
       (HDoom cands (Seam.commit (leanIsaWith prog s fl)) input)
       (TablePost (leanIsaWith prog s fl) cands input refCol) εmax

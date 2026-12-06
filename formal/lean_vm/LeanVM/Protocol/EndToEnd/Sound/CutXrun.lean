@@ -381,13 +381,29 @@ theorem rowsFit_leanVmProgramCut (bytecode : List K) (pd : Digest256) :
 
 /-! ## The replay of the cut -/
 
+/-- **Where the extracted run of `p.bind g` returns, so does `p.bind f`'s**, every `g a` being
+`f a` or never returning. -/
+theorem xrun_of_bind_neverRet {α β : Type} {p : VerifierProgram α} {f g : α → VerifierProgram β}
+    (hfg : ∀ a, g a = f a ∨ (g a).NeverRet) {s : VerifierProgramState} {h : List Ev} {b : β}
+    {s' : VerifierProgramState} {hist : List Ev}
+    (hx : xrun H F (p.bind g) s h = some (b, s', hist)) :
+    xrun H F (p.bind f) s h = some (b, s', hist) := by
+  rw [xrun_bind] at hx ⊢
+  obtain ⟨r, hr, hg⟩ := Option.bind_eq_some_iff.mp hx
+  obtain ⟨l, -, hl, -⟩ := xrun_after H F _ _ _ hg
+  rcases hfg r.1 with he | hn
+  · rw [hr, Option.bind_some, ← he, hg]
+  · exact absurd hl (hn l b)
+
 /-- An accepting extracted run of the verifier is one of the ghost verifier, with its data. -/
 theorem xrun_leanVmProgramG {bytecode : List K} {pd : Digest256} {s : VerifierProgramState}
     {h : List Ev} {s' : VerifierProgramState} {hist : List Ev}
     (hx : xrun H F (leanVmVerifierProgram bytecode pd) s h = some (true, s', hist)) :
     ∃ d, xrun H F (leanVmProgramG bytecode pd) s h = some ((true, d), s', hist) := by
-  rw [← leanVmProgramG_eq, xrun_bind] at hx
-  obtain ⟨⟨⟨b, d⟩, s₁, h₁⟩, hr, hf⟩ := Option.bind_eq_some_iff.mp hx
+  rw [leanVmVerifierProgram_eq] at hx
+  have hx' := xrun_of_bind_neverRet (leanVmVerifierProgram_cont pd) hx
+  rw [← leanVmProgramG_eq, xrun_bind] at hx'
+  obtain ⟨⟨⟨b, d⟩, s₁, h₁⟩, hr, hf⟩ := Option.bind_eq_some_iff.mp hx'
   simp only [xrun, Option.some.injEq, Prod.mk.injEq] at hf
   obtain ⟨rfl, rfl, rfl⟩ := hf
   exact ⟨d, hr⟩

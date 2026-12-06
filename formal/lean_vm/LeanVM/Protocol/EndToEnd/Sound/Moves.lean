@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Protocol.Compile.SpecRules.Grind
 import LeanVM.Protocol.Verifier.Phases
+public import LeanVM.Protocol.Verifier.BusEv
 import LeanVM.Facts.Layout
 public import LeanVM.Protocol.Verifier.KeccakPack
 public import LeanVM.Protocol.Compile.Spec
@@ -419,13 +420,9 @@ theorem moves_bytecodeShare_le (hB : grindCap ≤ B) (weights bytecodeLow : List
   obtain ⟨slotPoint, claim⟩ := r
   exact Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦ Moves.pure trivial
 
-/-- **The bus**, for a check of the fixed polynomial's value that makes no prover move, at a
-layout whose bus grind has at most `B` bits. -/
-theorem moves_verifyBusBalance_le (hB : grindCap ≤ B)
-    {bytecodeValue : List K → List E → E → VerifierProgram Unit}
-    (hb : ∀ w p v, Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (bytecodeValue w p v))
-    (layout : Layout) (hl : BusGrindLE B layout) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance bytecodeValue layout) := by
+/-- **The bus**, at a layout whose bus grind has at most `B` bits. -/
+theorem moves_verifyBusBalance_le (hB : grindCap ≤ B) (layout : Layout) (hl : BusGrindLE B layout) :
+    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout) := by
   refine Moves.seq' (Moves.require _) fun _ hd ↦
     Moves.seq (Moves.grindP fun _ ↦ hl hd)
       (fun _ _ ↦ Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦
@@ -434,9 +431,7 @@ theorem moves_verifyBusBalance_le (hB : grindCap ≤ B)
   obtain ⟨countRoot, point, treeValues⟩ := r
   refine Moves.seq' (Moves.require _) fun _ _ ↦ Moves.seq' (Moves.readN 2) fun _ _ ↦
     Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-      Moves.seq' (moves_bytecodeShare_le hB _ _) fun r _ ↦ ?_
-  obtain ⟨share, bytecodePoint, value⟩ := r
-  exact Moves.seq' (hb _ _ _) fun _ _ ↦ Moves.pure trivial
+      Moves.seq' (moves_bytecodeShare_le hB _ _) fun _ _ ↦ Moves.pure trivial
 
 /-! ### The sizes, the table sumcheck and the public input -/
 
@@ -761,7 +756,7 @@ theorem moves_verifyExecution_le (hB : grindCap ≤ B)
     omega
   refine Moves.seq' (moves_commitStack_le _ _ _) fun _ _ ↦
     Moves.seq' (Moves.liftTrue (moves_readOod_le hB h0)) fun _ _ ↦
-      Moves.seq' (Moves.liftTrue (moves_verifyBusBalance_le hB hb layout
+      Moves.seq' (Moves.liftTrue (moves_verifyBusBalance_le hB layout
         (hl _ _ _ hbuild hmax))) fun bus _ ↦
         Moves.seq' (Moves.liftTrue (moves_tablePhase_le hB layout bus)) fun _ _ ↦
           Moves.seq' (Moves.liftTrue (moves_publicInputPhase_le layout publicInput)) fun _ _ ↦
@@ -769,7 +764,7 @@ theorem moves_verifyExecution_le (hB : grindCap ≤ B)
   obtain ⟨outputs, keccakPoint, keccakSlices⟩ := r
   refine Moves.seq' (Moves.liftTrue (moves_ringSwitch_le hB keccakPoint keccakSlices)) fun r _ ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
-  exact moves_verifyStackedOpening_le hB _ _ _
+  exact Moves.seq' (moves_verifyStackedOpening_le hB _ _ _) fun _ _ ↦ Moves.liftTrue (hb _ _ _)
 
 theorem moves_computedBytecodeValue_le {g : ℕ → Prop} (w : List K) (p : List E) (v : E) :
     Moves g False (fun _ ↦ True) (fun _ ↦ False) (computedBytecodeValue w p v) :=
@@ -791,12 +786,16 @@ theorem moves_sumcheck {count : ℕ} (hc : count ≤ 2 ^ 67) (claim : E) (eqs : 
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (sumcheck claim count eqs) :=
   moves_sumcheck_le hc claim eqs
 
-/-- **The bus**, for a check of the fixed polynomial's value that makes no prover move. -/
-theorem moves_verifyBusBalance {bytecodeValue : List K → List E → E → VerifierProgram Unit}
-    (hb : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (bytecodeValue w p v))
-    (layout : Layout) :
-    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance bytecodeValue layout) :=
-  moves_verifyBusBalance_le (by decide) hb layout (busGrindLE_sixtyFour layout)
+/-- **The bus.** -/
+theorem moves_verifyBusBalance (layout : Layout) :
+    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalance layout) :=
+  moves_verifyBusBalance_le (by decide) layout (busGrindLE_sixtyFour layout)
+
+/-- **The bus with its bytecode check**, for a check that makes no prover move. -/
+theorem moves_verifyBusBalanceEv {ev : List K → List E → E → VerifierProgram Unit}
+    (hb : ∀ w p v, Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (ev w p v)) (layout : Layout) :
+    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (verifyBusBalanceEv ev layout) :=
+  Moves.seq' (moves_verifyBusBalance layout) fun _ _ ↦ Moves.seq' (hb _ _ _) fun _ _ ↦ Moves.pure trivial
 
 /-- **The announced sizes**: reads; the stack has at least `minLogStack` variables. -/
 theorem moves_readSizes (bytecode : List K) :
@@ -1034,14 +1033,14 @@ theorem rows_verifyExecution {bytecodeValue : List K → List E → E → Verifi
     omega
   refine Rows.bind (rows_commitStack _ _ (buildLayout_stackLanes_le hbuild)) fun _ _ ↦
     Rows.bind (Moves.rows (moves_readOod_le (B := 64) (by decide) h0)) fun _ _ ↦
-      Rows.bind (Moves.rows (moves_verifyBusBalance hb layout)) fun bus _ ↦
+      Rows.bind (Moves.rows (moves_verifyBusBalance layout)) fun bus _ ↦
         Rows.bind (Moves.rows (moves_tablePhase layout bus)) fun _ _ ↦
           Rows.bind (Moves.rows (moves_publicInputPhase layout publicInput)) fun _ _ ↦
             Rows.bind (Moves.rows (moves_keccakPhase _ _)) fun r _ ↦ ?_
   obtain ⟨outputs, keccakPoint, keccakSlices⟩ := r
   refine Rows.bind (Moves.rows (moves_ringSwitch keccakPoint keccakSlices)) fun r _ ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
-  exact rows_verifyStackedOpening _ _ _
+  exact Rows.bind (rows_verifyStackedOpening _ _ _) fun _ _ ↦ Moves.rows (hb _ _ _)
 
 /-- The leanVM verifier program's commitments carry rows that fit. -/
 theorem rows_leanVmProgram (bytecode : List K) (publicInput : Digest256) :

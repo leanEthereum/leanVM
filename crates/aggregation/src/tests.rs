@@ -1832,8 +1832,8 @@ fn bytecode_values_are_the_bytecode_evaluation() {
     }
 }
 
-/// The guest never checks a leaf's deferred value, so a leaf proves under a false one and its VM proof verifies for that
-/// statement: only the comparison that ends [`AggregateProof::verify`] rejects it.
+/// The guest never checks a leaf's deferred value, so a leaf proves under a false one and its VM proof verifies for
+/// that statement: only the comparison that ends [`AggregateProof::verify`] rejects it.
 #[test]
 fn a_forged_deferred_value_is_rejected() {
     let captured = std::rc::Rc::new(std::cell::RefCell::new(None));

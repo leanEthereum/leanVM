@@ -112,9 +112,17 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
         some (true, st') ∧ st'.stream = [] := by
   have hrun0 : RunsWith (deferredFlat c bytecode pi) s0
       (xs0 ++ ([x0, x1] ++ (xsO ++ ([] ++ (xsB ++ (xsG ++ (xsT ++ (xsK ++ (xsR ++
-        (xsW ++ []))))))))))
-      ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ (os ++ []))))))))))
+        (xsW ++ ([] ++ [])))))))))))
+      ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ ([] ++ (os ++ ([] ++ [])))))))))))
       [] true s8 roots' := by
+    -- the claim holds: the tables' carried run from the IV's sponge returns it
+    have hcl : bc.1.bytecodePoint = c.bytecodePoint ∧ bc.1.bytecodeValue = c.bytecodeValue := by
+      obtain ⟨sp1, hs1, -⟩ := h1 _ hs0 [] [] []
+      obtain ⟨sp2, hs2, -⟩ := h2 _ (carries_absorb (carries_absorb hs1 x0 dsObserve) x1 dsObserve)
+        [] [] []
+      obtain ⟨sp3, hs3, -⟩ := h3 _ hs2 [] [] []
+      obtain ⟨sp4, hs4, -⟩ := h4 _ hs3 [] [] []
+      exact RunsTo.tablesSeg_claim h5 hs4
     have hc : RunsWith (commitStack L.stackLog lir L.stackLanes) s1 [x0, x1] [] []
         () ((s1.absorb x0 dsObserve).absorb x1 dsObserve)
         [(digestFromHalves (x0, x1), stackRow L.stackLog lir L.stackLanes)] := by
@@ -129,10 +137,13 @@ theorem deferred_accepts {bytecode : List K} {iv pi : Digest256} {c : BytecodeCl
       exact RunsTo.withRoots (runsTo_ret () s2) _
     refine RunsWith.bind' (RunsTo.withRoots h3 _) ?_
     refine RunsWith.bind' (RunsTo.withRoots h4 _) ?_
-    refine RunsWith.bind' (RunsTo.withRoots h5 _) ?_
+    refine RunsWith.bind' (RunsTo.withRoots (RunsTo.tablesSeg_noCheck h5) _) ?_
     refine RunsWith.bind' (RunsTo.withRoots h6 _) ?_
     refine RunsWith.bind' (RunsTo.withRoots h7 _) ?_
     refine RunsWith.bind' h8 ?_
+    refine RunsWith.bind' (a := ()) (s1 := s8) (xs := []) (os1 := []) (r1 := roots') ?_ ?_
+    · rw [claimedBytecodeValue, require_true hcl]
+      exact runsWith_ret () s8 roots'
     exact runsWith_ret true s8 roots'
   have hrun : RunsWith (deferredFlat c bytecode pi) s0
       (xs0 ++ [x0, x1] ++ xsO ++ xsB ++ xsG ++ xsT ++ xsK ++ xsR ++ xsW) os [] true s8 roots' :=

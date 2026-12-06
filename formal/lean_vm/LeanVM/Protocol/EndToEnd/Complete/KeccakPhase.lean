@@ -110,14 +110,14 @@ open LeanVM.Protocol.EndToEnd.Sound (RetOK RetOK.ret RetOK.bind_true) in
 /-- The bus phase claims the framework's columns only. -/
 theorem retOK_busColumns (layout : Verifier.Layout) :
     RetOK (fun bus : BusResult ↦ ∀ c ∈ bus.claims, c.column < 6)
-      (verifyBusBalance computedBytecodeValue layout) := by
+      (verifyBusBalance layout) := by
   rw [verifyBusBalance_eq]
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
     RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
       RetOK.bind_true fun memory ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
         RetOK.bind_true fun r ↦ ?_
   obtain ⟨share, bp, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.ret ?_
+  refine RetOK.ret ?_
   intro c hc
   simp only [busOut, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
   rcases hc with hc | rfl | rfl

@@ -127,6 +127,7 @@ type Side<'a> = (&'a [BusBlock], &'a BusLayout, Vec<E>, &'a [E], E);
 pub struct BusResult {
     pub claims: Vec<ColumnClaim>,
     pub bytecode_point: Vec<E>, // where the bytecode sumcheck leaves the stacked bytecode: zeta's low coordinates, then its point
+    pub bytecode_value: E,      // the value the proof claims there, checked last
     pub point: Vec<E>,          // the GKR point zeta, which the table sumcheck reuses
     pub forms: Vec<Vec<Form>>,  // forms[table][tree]
     pub totals: Vec<E>,         // what the tables owe each tree, derived
@@ -171,8 +172,8 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     let bytecode_index = index_mle(bytecode_low);
 
     // The program's share of a bytecode leaf, `sum_x weights[x] P(bytecode_low, x)` over the stacked bytecode's slots,
-    // then a sumcheck over `x`, its low bit first, down to one evaluation of `P`, the claim an aggregate defers. A replay
-    // leaves the one pass over the table out.
+    // then a sumcheck over `x`, its low bit first, down to one evaluation of `P`, the claim an aggregate defers,
+    // checked last.
     let bytecode_share = transcript.next_scalar()?;
     let (slot_point, claim) = sumcheck(transcript, bytecode_share, 3, &[None; BUS_BITS])?;
     let bytecode_value = transcript.next_scalar()?;
@@ -181,10 +182,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         require(
             claim == dot(&eq_kernel(&slot_point), &weights) * bytecode_value,
             VerifierError::BytecodeShare,
-        )?;
-        require(
-            layout.bytecode.evaluate(&bytecode_point)? == bytecode_value,
-            VerifierError::BytecodeValue,
         )?;
     }
 
@@ -251,6 +248,7 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     Ok(BusResult {
         claims,
         bytecode_point,
+        bytecode_value,
         point,
         forms,
         totals,

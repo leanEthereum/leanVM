@@ -318,8 +318,7 @@ theorem multilinearEval_eq_slotValues {words : List K} {low slot : List E}
 
 variable {εmax T : ℝ≥0∞}
 
-/-- The share's sub-program, as the deployed verifier runs it: the share and its sumcheck, then
-the evaluation of the bytecode at the point. -/
+/-- The share and its sumcheck, then the bytecode's evaluation at the point. -/
 def shareProg (weights low : List E) (words : List K) : VerifierProgram (E × List E × E) :=
   bytecodeShare weights low >>= fun r ↦ computedBytecodeValue words r.2.1 r.2.2 >>= fun _ ↦
     VerifierProgram.ret r

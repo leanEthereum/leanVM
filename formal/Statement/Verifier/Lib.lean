@@ -84,7 +84,7 @@ def ringSwitchClaim (layout : Layout) (target : E) (weight : List E → E) : Sta
   (fun x ↦ qkeccakPlacement.eqAbove x * weight (x.take qkeccakPlacement.variableCount), target)
 
 /-- The verifier's steps, without the check that the proof is consumed (`runProof`), the fixed
-polynomial's claimed value checked by `bytecodeValue`. The stacked opening's claims are the
+polynomial's claimed value checked last by `bytecodeValue`. The stacked opening's claims are the
 ring-switched one, every column claim with a placement, then the stack commitment's out-of-domain
 claim. -/
 def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram Unit)
@@ -95,7 +95,7 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   commitStack layout.stackLog logInverseRate layout.stackLanes
   let ood ← readOod layout.stackLog
   -- 3] the bus
-  let bus ← verifyBusBalance bytecodeValue layout
+  let bus ← verifyBusBalance layout
   -- 4] the table sumcheck, and the tables' column claims
   let evaluations ← tablePhase layout bus
   let claims := bus.claims ++ tableColumnClaims evaluations
@@ -109,6 +109,8 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout ringTarget ringWeight :: claims.filterMap (·.onStack layout) ++ [ood])
+  -- 8] the bus's bytecode claim
+  bytecodeValue layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
 /-! ### The fixed polynomial's value -/
 

@@ -288,12 +288,10 @@ theorem costs_bytecodeShare (weights bytecodeLow : List E) :
 def ClaimsShort (claims : List ColumnClaim) : Prop :=
   ∀ c ∈ claims, c.column ∈ keccakOutputColumns → c.point.length ≤ 30
 
-/-- The bus phase, at the push side's depth, for a check of the fixed polynomial's value that
-costs nothing. -/
-theorem costs_verifyBusBalance (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, VerifierProgram.Costs height (ev w p v) 0 fun _ ↦ True) (layout : Layout)
+/-- The bus phase, at the push side's depth. -/
+theorem costs_verifyBusBalance (layout : Layout)
     (hm : layout.logMemory ≤ 30) (hb : layout.logBytecode ≤ 30) :
-    VerifierProgram.Costs height (verifyBusBalance ev layout)
+    VerifierProgram.Costs height (verifyBusBalance layout)
       (5 + 4 * 2 ^ busBits + 4 + (2 + gkrCost (busLayout [0, layout.logMemory, layout.logBytecode]
         layout.push).depth 0) + 4 + (1 + busBits * roundCost 3 + 1))
       fun r ↦ ClaimsShort r.claims := by
@@ -311,7 +309,6 @@ theorem costs_verifyBusBalance (ev : List K → List E → E → VerifierProgram
             VerifierProgram.Costs.seq (costs_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_)
         (Nat.zero_le _)
     · obtain ⟨share, bytecodePoint, value⟩ := r
-      refine VerifierProgram.Costs.seq (hev _ _ _) (fun _ _ ↦ ?_) (Nat.zero_le _)
       intro c hc _
       simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
       rcases hc with hc | rfl | rfl
@@ -462,12 +459,10 @@ theorem gkrCost_le : ∀ D ≤ 36, gkrCost D 0 ≤ gkrBound := by decide
 
 
 /-- **The bus phase** on a built layout. -/
-theorem costs_verifyBusBalance_le {height : ℕ} (ev : List K → List E → E → VerifierProgram Unit)
-    (hev : ∀ w p v, VerifierProgram.Costs height (ev w p v) 0 fun _ ↦ True) {layout : Layout}
-    (h : LayoutBounds layout) :
-    VerifierProgram.Costs height (verifyBusBalance ev layout) busCost
+theorem costs_verifyBusBalance_le {height : ℕ} {layout : Layout} (h : LayoutBounds layout) :
+    VerifierProgram.Costs height (verifyBusBalance layout) busCost
       fun r ↦ ClaimsShort r.claims :=
-  (costs_verifyBusBalance ev hev layout h.logMemory_le h.logBytecode_le).mono
+  (costs_verifyBusBalance layout h.logMemory_le h.logBytecode_le).mono
     (by have := gkrCost_le _ (pushDepth_le h); unfold busCost; omega) fun _ h ↦ h
 
 /-! ## The table sumcheck and the public input -/
@@ -952,7 +947,7 @@ theorem costs_verifyExecution (ev : List K → List E → E → VerifierProgram 
   obtain ⟨hl, -, -, -, hmax⟩ := hp
   refine VerifierProgram.Costs.seq (costs_commitStack _ _ (fun levels h ↦ (ladder_cost _ _ levels
       h).2.1) hl.stackLanes_le) (fun _ _ ↦ VerifierProgram.Costs.seq (costs_readOod _ hmax) (fun ood _ ↦
-    VerifierProgram.Costs.seq (costs_verifyBusBalance_le ev hev hl) (fun bus hbus ↦
+    VerifierProgram.Costs.seq (costs_verifyBusBalance_le hl) (fun bus hbus ↦
         VerifierProgram.Costs.seq
       (costs_tablePhase hl bus hbus) (fun claims hcl ↦ VerifierProgram.Costs.seq
         (costs_publicInputPhase layout publicInput) (fun publicClaims hpc ↦
@@ -965,9 +960,11 @@ theorem costs_verifyExecution (ev : List K → List E → E → VerifierProgram 
   · obtain ⟨claims', keccakPoint, keccakSlices⟩ := r
     refine VerifierProgram.Costs.seq (costs_ringSwitch keccakPoint keccakSlices) (fun r _ ↦ ?_) ?_
     · obtain ⟨ringTarget, ringWeight⟩ := r
-      exact costs_verifyStackedOpening _ _ _ whirBound fun levels h ↦
+      refine VerifierProgram.Costs.seq (costs_verifyStackedOpening _ _ _ whirBound fun levels h ↦
         ⟨(ladder_cost _ _ levels h).1, (ladder_cost _ _ levels h).2.2.1,
-          (ladder_cost _ _ levels h).2.2.2⟩
+          (ladder_cost _ _ levels h).2.2.2⟩) (fun _ _ ↦ (hev _ _ _).mono (Nat.zero_le _)
+            fun _ _ ↦ trivial) ?_
+      omega
     · omega
   all_goals omega
 

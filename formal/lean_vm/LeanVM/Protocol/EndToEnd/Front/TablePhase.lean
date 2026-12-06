@@ -503,7 +503,8 @@ end Gkr
 section Phase
 
 /-- What the bus phase reads after the fingerprint challenges: the sixteen slot weights and `β`,
-the grand product's point and values, the boundary values, and the bytecode's share and point. -/
+the grand product's point and values, the boundary values, and the bytecode's share, point and
+claimed value. -/
 structure BusWit where
   /-- The sixteen slot weights. -/
   alphas : List E
@@ -523,11 +524,13 @@ structure BusWit where
   share : E
   /-- The point the share's sumcheck leaves the bytecode at. -/
   bytecodePoint : List E
+  /-- The bytecode's value there, as the proof claims it. -/
+  value : E
 
 /-- The bus phase's result on what it read (`Complete.busOut`). -/
 def BusWit.result (layout : Verifier.Layout) (w : BusWit) : BusResult :=
   Complete.busOut layout w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
-    w.bytecodePoint
+    w.bytecodePoint w.value
 
 /-- The bus phase after the grand product, followed by `k`: the count root's check, the boundary
 values, the bytecode's share and its evaluation (`shareProg`), and `k` of what was read. -/
@@ -539,15 +542,15 @@ def busTailK {β : Type} (layout : Verifier.Layout) (k : BusWit → VerifierProg
   let bf ← VerifierProgram.readScalar
   let (share, bytecodePoint, value) ← bytecodeShare alphas (r.2.1.take layout.logBytecode)
   computedBytecodeValue layout.bytecode bytecodePoint value
-  k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint⟩
+  k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint, value⟩
 
 /-- The share and its evaluation, the share's triple taken apart, are `shareProg`. -/
 theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
-    (k : E → List E → VerifierProgram β) :
+    (k : E → List E → E → VerifierProgram β) :
     (bytecodeShare weights low >>= fun x ↦ match x with
       | (share, bytecodePoint, value) =>
-        computedBytecodeValue words bytecodePoint value >>= fun _ ↦ k share bytecodePoint) =
-      shareProg weights low words >>= fun r ↦ k r.1 r.2.1 := by
+        computedBytecodeValue words bytecodePoint value >>= fun _ ↦ k share bytecodePoint value) =
+      shareProg weights low words >>= fun r ↦ k r.1 r.2.1 r.2.2 := by
   unfold shareProg
   simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   congr 1
@@ -557,7 +560,7 @@ challenges, the grand product at the push side's depth, and the tail followed by
 result. -/
 theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : BusResult →
     VerifierProgram β) :
-    (verifyBusBalance computedBytecodeValue layout).bind f =
+    (verifyBusBalanceEv computedBytecodeValue layout).bind f =
       (VerifierProgram.require
         ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)).bind
         fun _ ↦ (VerifierProgram.grindProofOfWork
@@ -566,7 +569,7 @@ theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : Bus
       abProg.bind fun ab ↦ (verifyGkrGrandProducts
         (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth).bind
         fun r ↦ busTailK layout (fun w ↦ f (w.result layout)) ab.1 ab.2 r := by
-  rw [Complete.verifyBusBalance_eq]
+  rw [Complete.verifyBusBalanceEv_eq]
   simp only [abProg, busTailK, BusWit.result, VerifierProgram.bind_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind, VerifierProgram.pure_eq]
 
@@ -641,7 +644,7 @@ def BusAt (w : BusWit) (h : List Ev) : Prop :=
 
 /-- `BusAt` from its parts. -/
 theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf bf share : E}
-    {bytecodePoint : List E} {h : List Ev} (h1 : point.length = I.μBus) (h2 : values.length = 3)
+    {bytecodePoint : List E} {value : E} {h : List Ev} (h1 : point.length = I.μBus) (h2 : values.length = 3)
     (h3 : memory.length = 2)
     (h4 : share = shareTotal (vecOf (2 ^ 4) alphas)
       (slotValues layout.bytecode (point.take layout.logBytecode)))
@@ -649,7 +652,7 @@ theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf
       (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩)
       (vecOf I.busClaims (memory ++ [mf, bf]))) h) :
     BusAt I hI cands input layout ⟨alphas, beta, point, values, memory, mf, bf, share,
-      bytecodePoint⟩ h :=
+      bytecodePoint, value⟩ h :=
   ⟨h1, h2, h3, h4, h5⟩
 
 variable {εmax : ℝ≥0∞}
@@ -691,13 +694,13 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
     fun bf ↦
   if hl : r.2.1.length = I.μBus then
     Spec.congr (shareProg_bind alphas (r.2.1.take layout.logBytecode) layout.bytecode
-      fun share bytecodePoint ↦
-        k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint⟩).symm <|
+      fun share bytecodePoint value ↦
+        k ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, share, bytecodePoint, value⟩).symm <|
     ((shareCheckSpec (T := Lk) I o₀
       (by rw [hbc, List.length_take, hl, Nat.min_eq_left hlb]; rfl) (P' bf)
       (fun _ l hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.append l⟩)
       (fun _ hp ↦ by obtain ⟨W, hW, -⟩ := hp.2.2.2; exact ⟨W, hW⟩) hLk he).bind' fun s ↦
-      (K ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, s.1, s.2.1⟩ halpha).mono
+      (K ⟨alphas, beta, r.2.1, r.2.2, memory, mf, bf, s.1, s.2.1, s.2.2⟩ halpha).mono
         (fun _ hp ↦ busAt_of I hI cands input layout hp.1.1 hp.1.2.1 hp.1.2.2.1 hp.2 hp.1.2.2.2)
         (fun _ _ h ↦ h) le_rfl
         le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl zero_le le_rfl
@@ -723,7 +726,7 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits I.μBus * (abError I L₀ + 0) ≤ εmax)
     (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
     (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) :
-    Spec ((verifyBusBalance computedBytecodeValue layout).bind f)
+    Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind f)
       (HDoom cands (Seam.commit I) input) Q εmax
       (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
   Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|

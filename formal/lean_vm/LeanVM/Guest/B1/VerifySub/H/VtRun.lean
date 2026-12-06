@@ -283,7 +283,7 @@ theorem vt_inv {cl : BytecodeClaim} {bc : List K} {lm : ℕ} {rows : List ℕ} (
   have cZ := runsG_carries m1 cS
   dsimp only at m2
   obtain ⟨⟨fin, cls⟩, x1, x2, w4, h4, hx, n1, n2⟩ := RunsG.unbind m2 cZ
-  have hf : (vtBus L weights beta point values xm mf bf sh (bcSlots u3' bcW)).forms.length = 6 := by
+  have hf : (vtBus L weights beta point values xm mf bf sh (bcSlots u3' bcW) val).forms.length = 6 := by
     rw [← hL]
     exact (vt_forms3_shape bc lm hr weights beta point xm mf bf sh (values.getD 0 0)
       (values.getD 1 0) (values.getD 2 0)).1

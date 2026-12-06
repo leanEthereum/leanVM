@@ -678,7 +678,7 @@ variable (prog : LeanIsaProgram) (s : Sizes)
 /-- The bus phase's result on what it read is the tail of `verify_bus_balance` on those reads. -/
 theorem result_eq_busOut (L : Verifier.Layout) (w : BusWit) :
     w.result L = Complete.busOut L w.alphas w.beta w.point w.values w.memory w.mf w.bf w.share
-      w.bytecodePoint := rfl
+      w.bytecodePoint w.value := rfl
 
 /-- **The verifier's forms**: the three sides' folds over their blocks with their selectors. -/
 theorem result_forms (w : BusWit) :

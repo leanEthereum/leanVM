@@ -129,7 +129,7 @@ def busRest (ev : List K → List E → E → VerifierProgram Unit) (layout : La
     (fp pcFinal memoryFinal bytecodeFinal) weights beta point (treeValues.getD 1 0)
   let (forms3, total2) := accumulateSide forms2 2 layout.count countLayout [] [1] 0 point
     (treeValues.getD 2 0)
-  return ⟨claims, bytecodePoint, point, forms3, [total0, total1, total2]⟩
+  return ⟨claims, bytecodePoint, value, point, forms3, [total0, total1, total2]⟩
 
 /-- What `verify_tables` runs: the bus after GKR, the table phase and the public input's binding
 ; the bus result and every column claim, the public input's last. -/

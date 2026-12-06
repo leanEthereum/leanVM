@@ -284,9 +284,10 @@ theorem inRange_verifyStackedOpening {μ r : ℕ} {level : Whir.Level} {rest : L
   simp
 
 /-- **`verifyExecutionClaims ev` opens in range**, from no commitment, for a bytecode evaluation
-`ev` whose bus phase commits nothing. -/
+`ev` that commits nothing. -/
 theorem inRange_verifyExecutionClaims {ev : List K → List E → E → VerifierProgram Unit}
-    (hev : ∀ layout, NoCommit (verifyBusBalance ev layout)) (bytecode : List K) (publicInput : Digest256) :
+    (hev : ∀ words point value, NoCommit (ev words point value)) (bytecode : List K)
+    (publicInput : Digest256) :
     InRange (verifyExecutionClaims ev bytecode publicInput) [] fun _ _ ↦ True := by
   unfold verifyExecutionClaims
   simp only [VerifierProgram.bind_eq]
@@ -297,7 +298,7 @@ theorem inRange_verifyExecutionClaims {ev : List K → List E → E → Verifier
   obtain ⟨level, rest, hcfg, rfl⟩ := hc
   rw [List.nil_append]
   refine InRange.nc_bind (noCommit_readOod _) fun ood _ ↦ ?_
-  refine InRange.nc_bind (hev _) fun _ _ ↦ ?_
+  refine InRange.nc_bind (noCommit_verifyBusBalance _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_tablePhase _ _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_publicInputPhase _ _) fun _ _ ↦ ?_
   refine InRange.nc_bind (noCommit_keccakPhaseClaims _ _) fun kc _ ↦ ?_
@@ -306,7 +307,8 @@ theorem inRange_verifyExecutionClaims {ev : List K → List E → E → Verifier
   -- Elaborating `InRange` at `ringSwitch kp ks` itself is slow: name it first.
   have hrs := noCommit_ringSwitch kp ks
   generalize ringSwitch kp ks = rsw at hrs ⊢
-  exact InRange.nc_bind hrs fun _ _ ↦ inRange_verifyStackedOpening hcfg _
+  exact InRange.nc_bind hrs fun _ _ ↦ InRange.bind (inRange_verifyStackedOpening hcfg _)
+    fun _ _ _ ↦ (InRange.of_noCommit (hev _ _ _)).mono fun _ _ _ ↦ trivial
 
 end
 end LeanVM.Guest.Child
