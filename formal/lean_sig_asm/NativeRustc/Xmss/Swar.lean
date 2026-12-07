@@ -1,6 +1,7 @@
 module
 
 public import NativeRustc.Xmss.Model
+public import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # `is_codeword`'s bit counts as rustc computes them

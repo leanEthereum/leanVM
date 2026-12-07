@@ -70,7 +70,7 @@ theorem digestDigits_val {n : Nat} (D : Digest) (i : Fin n) :
 theorem isCodeword_iff (D : Digest) : isCodeword D.toNat = true ↔ Codeword.Valid D := by
   have hsum : HashSig.digitSum (digestDigits (n := chainCount) D) =
       ∑ i ∈ Finset.range 64, D.toNat / 4 ^ i % 4 := by
-    rw [HashSig.digitSum]
+    rw [HashSig.digitSum, List.sum_ofFn]
     simp only [digestDigits_val]
     exact Fin.sum_univ_eq_sum_range (fun i ↦ D.toNat / 4 ^ i % 4) 64
   unfold Codeword.Valid
