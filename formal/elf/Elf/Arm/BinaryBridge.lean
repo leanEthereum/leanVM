@@ -368,20 +368,20 @@ def checkLinkedElfArm (spec : ArmElfSpec) (elfBytes : ByteArray)
   verifyArmElf spec elfBytes lay allowAdrpRelax
   pure lay
 
-/-- The functions of `fns` of which `elf` holds more than one copy (`armFuncCopies` over every
-executable segment, relaxed `adrp; add` pairs included), each with the addresses of its copies.
-Applied to the entry points a binding calls: a second copy of one is code that `verifyArmElf`
-checks against nothing, so a caller could reach it in place of the checked one. A callee needs no
-such check, as the checked entry points call the checked callee addresses; rustc can also emit a
-callee such as `keccak_f` again for unrelated Rust code. -/
+/-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
+copies. It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`, at every
+4-byte-aligned position of every executable segment, writable ones included): words that decode
+to the instructions of the function, any target for its calls to other functions, or to the same
+with `adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr xN`. Applied to the entry points a
+binding calls: a second copy of one is code that `verifyArmElf` checks against nothing, so a caller
+could reach it in place of the checked one. A callee needs no such check, as the checked entry
+points call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
+unrelated Rust code. -/
 def armDuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
     match armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true) with
     | copies@(_ :: _ :: _) => some (name, copies)
     | _ => none
-
-/-- `R_AARCH64_RELATIVE`. -/
-def R_AARCH64_RELATIVE : UInt32 := 1027
 
 /-- How many instructions `armCallersOf` looks ahead from `adrp` to `ldr`, and from `ldr` to `blr`. -/
 def armGotWindow : Nat := 8
@@ -393,9 +393,10 @@ instructions, by `ldr xM, [xN, #imm]` and then, within as many again, by `blr xM
 (compilers schedule other instructions between them), whose slot value, as the loader leaves it, is
 `target` (`File.resolveGotSlot` with `R_AARCH64_RELATIVE`: the relocation addend, or the file
 content of a slot without a relocation in `ET_EXEC`), on a page that is read-only at run time (a
-segment without `PF_W`, or RELRO with 64 KiB pages). The scan does not check that the instructions
-between keep `xN` and `xM`. This is an accident gate, not a proof: it shows that the binary holds
-such an edge, not that the edge ever runs. -/
+segment without `PF_W`, or RELRO with 64 KiB pages in a file that a dynamic loader starts,
+`File.runsWithoutLoader`). The scan does not check that the instructions between keep `xN` and
+`xM`. This is an accident gate, not a proof: it shows that the binary holds such an edge, not that
+the edge ever runs. -/
 def armCallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
   let relSlots := elf.relas.filterMap fun r =>
     if r.rType == R_AARCH64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none

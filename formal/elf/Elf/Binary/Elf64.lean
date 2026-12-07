@@ -17,10 +17,14 @@ Provides:
   validation (`loadSegmentsDisjoint`).
 - Security checks for linked binaries: executable non-writable code (`PF_X && !PF_W`), read-only
   `.rodata` (`PF_R && !PF_W`), mandatory non-executable `PT_GNU_STACK`, absence of dynamic
-  relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`), `PT_GNU_RELRO`
-  coverage of writable GOT slots, absence of internal verifier symbols from `PT_DYNAMIC` `.dynsym`,
-  and hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`) or local static GOT slot
+  relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`, each relocation
+  type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots in
+  a file that a dynamic loader starts (read-only GOT slots in one that none starts,
+  `runsWithoutLoader`), absence of internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and
+  hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`) or local static GOT slot
   resolution.
+- Rejection of dynamic relocation types outside a per-machine allow list, and of a static
+  `ET_EXEC` whose relocation sections it cannot rule out.
 -/
 
 namespace NativeRustc.Binary
@@ -39,6 +43,7 @@ def EM_AARCH64 : UInt16 := 0xB7
 -- Program header types
 def PT_LOAD      : UInt32 := 1
 def PT_DYNAMIC   : UInt32 := 2
+def PT_INTERP    : UInt32 := 3
 def PT_GNU_STACK : UInt32 := 0x6474E551
 def PT_GNU_RELRO : UInt32 := 0x6474E552
 
@@ -54,6 +59,9 @@ def SHT_NOBITS : UInt32 := 8
 def SHT_REL    : UInt32 := 9
 def SHT_DYNSYM : UInt32 := 11
 def SHT_RELR   : UInt32 := 19
+
+-- Section header flags
+def SHF_ALLOC : UInt64 := 2
 
 -- Dynamic tags (`PT_DYNAMIC`)
 def DT_NULL     : UInt64 := 0
@@ -75,14 +83,38 @@ def DT_FLAGS    : UInt64 := 30
 def DT_RELRSZ   : UInt64 := 35
 def DT_RELR     : UInt64 := 36
 def DT_GNU_HASH : UInt64 := 0x6FFFFEF5
+def DT_FLAGS_1  : UInt64 := 0x6FFFFFFB
 def DF_TEXTREL  : UInt64 := 0x4
+def DF_1_PIE    : UInt64 := 0x08000000
 
 -- Symbol constants
 def SHN_UNDEF : UInt16 := 0
 def STB_LOCAL : UInt8  := 0
 
 -- Relocation types
-def R_X86_64_RELATIVE : UInt32 := 8
+def R_X86_64_NONE      : UInt32 := 0
+def R_X86_64_64        : UInt32 := 1
+def R_X86_64_COPY      : UInt32 := 5
+def R_X86_64_GLOB_DAT  : UInt32 := 6
+def R_X86_64_JUMP_SLOT : UInt32 := 7
+def R_X86_64_RELATIVE  : UInt32 := 8
+def R_X86_64_DTPMOD64  : UInt32 := 16
+def R_X86_64_DTPOFF64  : UInt32 := 17
+def R_X86_64_TPOFF64   : UInt32 := 18
+def R_X86_64_TLSDESC   : UInt32 := 36
+def R_X86_64_IRELATIVE : UInt32 := 37
+
+def R_AARCH64_NONE       : UInt32 := 0
+def R_AARCH64_ABS64      : UInt32 := 257
+def R_AARCH64_COPY       : UInt32 := 1024
+def R_AARCH64_GLOB_DAT   : UInt32 := 1025
+def R_AARCH64_JUMP_SLOT  : UInt32 := 1026
+def R_AARCH64_RELATIVE   : UInt32 := 1027
+def R_AARCH64_TLS_DTPMOD : UInt32 := 1028
+def R_AARCH64_TLS_DTPREL : UInt32 := 1029
+def R_AARCH64_TLS_TPREL  : UInt32 := 1030
+def R_AARCH64_TLSDESC    : UInt32 := 1031
+def R_AARCH64_IRELATIVE  : UInt32 := 1032
 
 /-- Read an unsigned 8-bit integer at `off`. -/
 def readU8 (bs : ByteArray) (off : Nat) : Option UInt8 :=
@@ -431,12 +463,17 @@ def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : Lis
   | [] =>
     if ehdr.eType == ET_DYN then
       throw "ET_DYN binary missing PT_DYNAMIC segment"
-    -- Pure static ET_EXEC: reject unexpected dynamic relocation sections if shdrs exist.
+    -- A static ET_EXEC's startup code applies its `IRELATIVE` records, which it finds through
+    -- link-time symbols, not program headers: only the section headers can show there are none.
+    -- Without them, only the absence of a writable `PT_LOAD` leaves nothing for a record to write.
+    if shdrs.isEmpty && phdrs.any (fun p => p.pType == PT_LOAD && (p.pFlags &&& PF_W) != 0) then
+      throw "static ET_EXEC without section headers has a writable PT_LOAD segment"
     for sh in shdrs do
       if sh.shType == SHT_REL || sh.shType == SHT_RELR then
         throw s!"unsupported relocation section type {sh.shType} in static ET_EXEC"
-      if sh.shType == SHT_RELA && (sh.shName == ".rela.dyn" || sh.shName == ".rela.plt") && sh.shSize > 0 then
-        throw s!"static ET_EXEC without PT_DYNAMIC has non-empty {sh.shName}"
+      if sh.shType == SHT_RELA && sh.shSize > 0 &&
+          ((sh.shFlags &&& SHF_ALLOC) != 0 || sh.shName == ".rela.dyn" || sh.shName == ".rela.plt") then
+        throw s!"static ET_EXEC without PT_DYNAMIC has non-empty relocation section {sh.shName}"
     pure ([], [])
   | [dynPh] =>
     if dynPh.pFilesz != dynPh.pMemsz then
@@ -549,7 +586,32 @@ def collectSymtab (bs : ByteArray) (shdrs : List Shdr) : Except String (List Sym
         let syms ← parseSymsAux bs sh.shOffset strSec.shOffset strSec.shSize (sh.shSize / 24) 0 []
         pure (acc ++ syms)) []
 
-/-- Parse a complete little-endian ELF64 binary (`ET_EXEC` or `ET_DYN`). -/
+/-- The number of bytes that the dynamic loader writes at `r.offset` for relocation `r` on
+`machine`, whose dynamic symbols are `dynsym`, or `none` for a type outside the accepted ones:
+`*_TLSDESC` writes a 16-byte descriptor, `*_COPY` its symbol's `st_size` bytes, every other
+accepted type one 8-byte word. `*_NONE`, which the loader skips and a linker can leave after
+discarding a section, writes nothing; one strictly inside a checked range still fails closed. -/
+def relaWidth (machine : UInt16) (dynsym : List Sym) (r : Rela) : Option Nat :=
+  let copySize := dynsym[r.symIdx.toNat]?.map (·.size)
+  if machine == EM_X86_64 then
+    if r.rType == R_X86_64_NONE then some 0
+    else if r.rType == R_X86_64_TLSDESC then some 16
+    else if r.rType == R_X86_64_COPY then copySize
+    else if [R_X86_64_64, R_X86_64_GLOB_DAT, R_X86_64_JUMP_SLOT, R_X86_64_RELATIVE, R_X86_64_IRELATIVE,
+        R_X86_64_DTPMOD64, R_X86_64_DTPOFF64, R_X86_64_TPOFF64].contains r.rType then some 8
+    else none
+  else if machine == EM_AARCH64 then
+    if r.rType == R_AARCH64_NONE then some 0
+    else if r.rType == R_AARCH64_TLSDESC then some 16
+    else if r.rType == R_AARCH64_COPY then copySize
+    else if [R_AARCH64_ABS64, R_AARCH64_GLOB_DAT, R_AARCH64_JUMP_SLOT, R_AARCH64_RELATIVE,
+        R_AARCH64_IRELATIVE, R_AARCH64_TLS_DTPMOD, R_AARCH64_TLS_DTPREL, R_AARCH64_TLS_TPREL].contains r.rType
+    then some 8
+    else none
+  else none
+
+/-- Parse a complete little-endian ELF64 binary (`ET_EXEC` or `ET_DYN`), rejecting a dynamic
+relocation whose type has no `relaWidth`. -/
 def parse (bs : ByteArray) : Except String File := do
   let ehdr ← parseEhdr bs
   if ehdr.eType != ET_EXEC && ehdr.eType != ET_DYN then
@@ -574,6 +636,9 @@ def parse (bs : ByteArray) : Except String File := do
           { sh with shName := readCStr bs shstr.shOffset shstr.shSize sh.shNameOff })
   let symtab ← collectSymtab bs shdrs
   let (dynsym, relas) ← parseDynamic bs ehdr phdrs shdrs
+  for r in relas do
+    if (relaWidth ehdr.eMachine dynsym r).isNone then
+      throw s!"unsupported dynamic relocation type {r.rType} at {hexNat r.offset}"
   pure { bytes := bs, ehdr, phdrs, shdrs, symtab, dynsym, relas }
 
 /-- Minimum Linux page size (`4096` bytes) for `PT_LOAD` and `PT_GNU_RELRO` page checks. -/
@@ -683,11 +748,16 @@ def File.inRelro (f : File) (vaddr size : Nat) (page : Nat := PAGE_SIZE) : Bool 
     decide (slotEnd ≤ relroEnd)
   | _ => false
 
-/-- Check that no dynamic relocation touches `[vaddr, vaddr + size)` (conservatively treating every
-relocation as writing 8 bytes at `[r.offset, r.offset + 8)`). -/
+/-- Whether relocation `r`, which writes `relaWidth` bytes at `r.offset`, may write a byte of
+`[vaddr, vaddr + size)`. A type without a width touches every range. -/
+def File.relaTouches (f : File) (vaddr size : Nat) (r : Rela) : Bool :=
+  match relaWidth f.ehdr.eMachine f.dynsym r with
+  | some w => !decide (r.offset + w ≤ vaddr ∨ vaddr + size ≤ r.offset)
+  | none => true
+
+/-- Check that no dynamic relocation touches `[vaddr, vaddr + size)` (`relaTouches`). -/
 def File.noRelasInRange (f : File) (vaddr size : Nat) : Bool :=
-  f.relas.all fun r =>
-    decide (r.offset + 8 ≤ vaddr ∨ vaddr + size ≤ r.offset)
+  f.relas.all fun r => !f.relaTouches vaddr size r
 
 /-- Check that no defined symbol in `PT_DYNAMIC` `.dynsym` exports `name`. Compares raw UTF-8 bytes
 so non-UTF-8 string table entries never panic or alias. -/
@@ -718,18 +788,37 @@ def validateRelativeRela (slotVaddr : Nat) (r : Rela) (relativeType : UInt32 := 
     throw s!"negative addend {r.addend} in R_X86_64_RELATIVE at GOT slot {hexNat slotVaddr}"
   pure r.addend.toBitVec.toNat
 
+/-- Whether no dynamic loader starts `f`: it has no `PT_INTERP` and is an executable, an `ET_EXEC`
+or a position-independent one (`DF_1_PIE` in `DT_FLAGS_1`, which a shared library does not set),
+such as a static PIE. Its own startup code alone can apply `PT_GNU_RELRO`: glibc's does, musl's
+(`crt1.o`, `rcrt1.o`) does not, and the file does not show which libc it holds. -/
+def File.runsWithoutLoader (f : File) : Bool :=
+  !f.phdrs.any (·.pType == PT_INTERP) &&
+    (f.ehdr.eType == ET_EXEC ||
+      match f.phdrs.find? (·.pType == PT_DYNAMIC) with
+      | some p =>
+        match parseDynEntriesAux f.bytes p.pOffset (p.pFilesz / 16) 0 [] with
+        | .ok es => es.any fun (tag, val) => tag == DT_FLAGS_1 && (val &&& DF_1_PIE) != 0
+        | .error _ => true
+      | none => true)
+
 /-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, enforcing
 `PT_GNU_RELRO` (with `page`-sized pages) on writable segments and `relativeType`-only (`symIdx == 0`,
 `addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most one on `ET_EXEC`, whose slot without a
-relocation holds its value in the file (never `GLOB_DAT` or `JUMP_SLOT`). -/
+relocation holds its value in the file (never `GLOB_DAT` or `JUMP_SLOT`). In a file that no dynamic
+loader starts (`runsWithoutLoader`), whose startup code may not apply `PT_GNU_RELRO`, the slot must
+lie in a segment without `PF_W`. -/
 def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R_X86_64_RELATIVE)
     (page : Nat := PAGE_SIZE) : Except String Nat := do
   let some flags := f.vaddrFlags slotVaddr 8
     | throw s!"GOT slot {hexNat slotVaddr} not in any PT_LOAD segment"
-  if (flags &&& PF_W) != 0 && !f.inRelro slotVaddr 8 page then
-    throw s!"writable GOT slot {hexNat slotVaddr} is not covered by PT_GNU_RELRO"
-  let touching := f.relas.filter fun r =>
-    decide (r.offset < slotVaddr + 8) && decide (slotVaddr < r.offset + 8)
+  if (flags &&& PF_W) != 0 then
+    if f.runsWithoutLoader then
+      throw s!"GOT slot {hexNat slotVaddr} of an executable without PT_INTERP is in a writable \
+        PT_LOAD segment"
+    if !f.inRelro slotVaddr 8 page then
+      throw s!"writable GOT slot {hexNat slotVaddr} is not covered by PT_GNU_RELRO"
+  let touching := f.relas.filter (f.relaTouches slotVaddr 8)
   if f.ehdr.eType == ET_DYN then
     match touching with
     | [r] => validateRelativeRela slotVaddr r relativeType

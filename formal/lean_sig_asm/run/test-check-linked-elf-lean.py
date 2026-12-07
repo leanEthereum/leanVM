@@ -5,9 +5,18 @@
 Verifies:
 - Positive: real `bindings/target/release/liblean_pq_native.so` (if built), freshly linked
   x86-64 and AArch64 shared libraries (`ld.lld` and GNU `ld.bfd`), static `ET_EXEC` binaries
-  (x86-64 `ld.bfd` and AArch64 `ld.lld`), and section-header-stripped (`e_shnum = 0`) versions
-  of each (using only `--entry-hint` on the two wrappers so all callees, `.rodata` tables, and
-  GOT slots are discovered purely by decoding).
+  (x86-64 `ld.bfd` and `ld.lld`, AArch64 `ld.lld`) whose GOT lies in a read-only segment, and
+  section-header-stripped (`e_shnum = 0`) versions of the shared libraries and of the x86-64
+  `ld.bfd` and AArch64 static binaries (using only `--entry-hint` on the two wrappers so all
+  callees, `.rodata` tables, and GOT slots are discovered purely by decoding).
+- GOT of an executable without `PT_INTERP`: musl's static startup (`crt1.o`, `rcrt1.o`) does not
+  apply `PT_GNU_RELRO`, so a static `ET_EXEC` or static PIE (`DF_1_PIE`) whose GOT slots lie in a
+  writable segment MUST fail, covered by `PT_GNU_RELRO` (the linkers' default layout) or not
+  (`-z norelro`), while the same PIE with a `PT_INTERP` MUST pass. Without section headers, nothing
+  shows that a static binary has no `IRELATIVE` records, so one with a writable segment MUST fail.
+- Relocation write widths: `R_X86_64_TLSDESC` (16 bytes) at a GOT slot or a `.rodata` table less
+  8, a relocation type outside the allow list, and a static `ET_EXEC` with an `IRELATIVE` record,
+  with and without section headers, MUST fail.
 - Negative (35+ targeted mutations + 100 randomized `PT_DYNAMIC` fuzz cases, every targeted one
   MUST fail with non-zero exit and zero panics under `LEAN_ABORT_ON_PANIC=1`):
   1-18. Code/rodata flips, relaxed `GOTPCRELX`, GOT relocation tampering, writable `.rodata`,
@@ -22,7 +31,9 @@ Verifies:
 - Caller check and copies: every synthetic binary links an exported entry that calls both wrappers
   (`run/linked-elf-caller.c`); `run/linked-elf-evil.c`, an entry that never calls them, MUST fail
   (and pass with `--no-require-caller`); a second, renamed copy of the proved objects MUST fail; a
-  caller compiled with `-fno-plt` (calls through the GOT) MUST pass on x86-64.
+  caller that calls through the GOT MUST pass: on x86-64 `linked-elf-caller.c` compiled with
+  `-fno-plt`, on AArch64 an assembly caller (`adrp`, `ldr`, `blr`), as a compiler can emit direct
+  calls despite `-fno-plt`.
 """
 
 import glob
@@ -199,9 +210,61 @@ def build_shared(
     return out
 
 
-def build_static_exec(
-    clang: str, linker: str, arch: str, d: Path, tag: str, no_plt: bool = False, relro: bool = True
-) -> Path:
+# The linkers leave the GOT of a static `ET_EXEC` in a writable segment, under `-z relro` too, and no
+# flag moves it. This script puts it, with the `.data.rel.ro` that a static link never relocates, in
+# the read-only segment of `.rodata`.
+RO_GOT_SCRIPT = """PHDRS {
+  text PT_LOAD FILEHDR PHDRS FLAGS(5);
+  rodata PT_LOAD FLAGS(4);
+  stack PT_GNU_STACK FLAGS(6);
+}
+SECTIONS {
+  . = 0x400000 + SIZEOF_HEADERS;
+  .text : { *(.text .text.*) } :text
+  . = ALIGN(CONSTANT(MAXPAGESIZE));
+  .rodata : { *(.rodata .rodata.*) } :rodata
+  .data.rel.ro : { *(.data.rel.ro .data.rel.ro.*) } :rodata
+  .got : { *(.got) } :rodata
+}
+"""
+
+# An AArch64 entry that calls both wrappers through their GOT slots (`adrp`, `ldr`, `blr`), and only
+# so: compiled C can call them directly despite `-fno-plt`. It holds the call edges only, as the
+# checkers do not run it.
+ARM_GOT_CALLER = """.text
+.globl lpq_sphincs_verify
+.type lpq_sphincs_verify, %function
+lpq_sphincs_verify:
+\tstp x29, x30, [sp, #-16]!
+\tadrp x16, :got:sphincs_verify_checked
+\tldr x16, [x16, :got_lo12:sphincs_verify_checked]
+\tblr x16
+\tadrp x16, :got:sphincs_verify_bool
+\tldr x16, [x16, :got_lo12:sphincs_verify_bool]
+\tblr x16
+\tldp x29, x30, [sp], #16
+\tret
+.size lpq_sphincs_verify, .-lpq_sphincs_verify
+"""
+
+R_AARCH64_ADR_GOT_PAGE = 311
+R_AARCH64_LD64_GOT_LO12_NC = 312
+
+
+def arm_got_caller(clang: str, d: Path) -> Path:
+    """`ARM_GOT_CALLER` assembled, after a check that each of its two calls loads its target through
+    a GOT relocation pair (`R_AARCH64_ADR_GOT_PAGE`, `R_AARCH64_LD64_GOT_LO12_NC`)."""
+    o = assemble(clang, "aarch64", d, "got-caller-aarch64", ARM_GOT_CALLER)
+    types = [info & 0xFFFFFFFF for _, _, info in rela_entries(o.read_bytes(), ".rela.text")]
+    assert types.count(R_AARCH64_ADR_GOT_PAGE) == 2 and types.count(R_AARCH64_LD64_GOT_LO12_NC) == 2, (
+        f"expected two GOT relocation pairs in {o}, got types {types}"
+    )
+    return o
+
+
+def exec_objects(clang: str, arch: str, d: Path, tag: str, no_plt: bool) -> list[Path]:
+    """The objects of an executable: a `_start` stub, the proved objects, and a caller (with
+    `no_plt`, one that calls through the GOT)."""
     target = f"{arch}-unknown-linux-musl"
     s1 = ASM_DIR / f"signatures-{arch}.s"
     s2 = ASM_DIR / f"wrapper-{arch}.s"
@@ -210,17 +273,60 @@ def build_static_exec(
     o1 = d / f"sig-static-{arch}-{tag}.o"
     o2 = d / f"wrap-static-{arch}-{tag}.o"
     o3 = d / f"stub-static-{arch}-{tag}.o"
-    out = d / f"sphincs-static-{arch}-{tag}{'-noplt' if no_plt else ''}{'' if relro else '-norelro'}.elf"
     asm_extra = ["-Wa,-mrelax-relocations=no"] if arch == "x86_64" else []
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s1), "-o", str(o1)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(s2), "-o", str(o2)], check=True)
     subprocess.run([clang, f"--target={target}"] + asm_extra + ["-c", str(stub), "-o", str(o3)], check=True)
-    o4 = compile_c(clang, arch, d, "caller", no_plt)
+    o4 = arm_got_caller(clang, d) if no_plt and arch == "aarch64" else compile_c(clang, arch, d, "caller", no_plt)
+    return [o3, o1, o2, o4]
+
+
+def page_flags(arch: str) -> list[str]:
+    """AArch64 kernels can run with 64 KiB pages, so RELRO must end on a 64 KiB boundary to cover
+    the GOT."""
+    return ["-z", "common-page-size=65536"] if arch == "aarch64" else []
+
+
+def build_static_exec(
+    clang: str,
+    linker: str,
+    arch: str,
+    d: Path,
+    tag: str,
+    no_plt: bool = False,
+    ro_got: bool = True,
+    relro: bool = True,
+    extra_objs: tuple[Path, ...] = (),
+) -> Path:
+    """A static `ET_EXEC` of `exec_objects`, its GOT in a read-only segment (`RO_GOT_SCRIPT`) unless
+    `ro_got` is off, in which case the linker's own layout leaves it writable, covered by
+    `PT_GNU_RELRO` if `relro`."""
+    layout = "-rogot" if ro_got else "" if relro else "-norelro"
+    kind = f"{'-noplt' if no_plt else ''}{layout}{'-extra' if extra_objs else ''}"
+    out = d / f"sphincs-static-{arch}-{tag}{kind}.elf"
+    objs = exec_objects(clang, arch, d, tag, no_plt) + list(extra_objs)
+    script = d / "ro-got.ld"
+    script.write_text(RO_GOT_SCRIPT)
     subprocess.run(
-        # AArch64 kernels can run with 64 KiB pages, so RELRO must end on a 64 KiB boundary to cover the GOT.
         [linker, "-static", "-z", "noexecstack", "-z", "relro" if relro else "norelro", "-z", "now", "--no-relax"]
-        + (["-z", "common-page-size=65536"] if arch == "aarch64" else [])
-        + [str(o3), str(o1), str(o2), str(o4), "-o", str(out)],
+        + page_flags(arch)
+        + (["-T", str(script)] if ro_got else [])
+        + [str(o) for o in objs] + ["-o", str(out)],
+        check=True,
+    )
+    return out
+
+
+def build_pie(clang: str, linker: str, arch: str, d: Path, static: bool) -> Path:
+    """A position-independent executable (`-pie`, which sets `DF_1_PIE`) of `exec_objects` with a
+    caller that calls through the GOT, its GOT writable and covered by `PT_GNU_RELRO`: with
+    `static`, a static PIE without `PT_INTERP` (`--no-dynamic-linker`, as `-static-pie` links),
+    else one whose `PT_INTERP` names musl's dynamic loader."""
+    out = d / f"sphincs-{'static-' if static else ''}pie-{arch}.elf"
+    interp = ["--no-dynamic-linker"] if static else [f"--dynamic-linker=/lib/ld-musl-{arch}.so.1"]
+    subprocess.run(
+        [linker, "-pie", "-z", "noexecstack", "-z", "relro", "-z", "now", "--no-relax"] + interp + page_flags(arch)
+        + [str(o) for o in exec_objects(clang, arch, d, "pie", no_plt=True)] + ["-o", str(out)],
         check=True,
     )
     return out
@@ -239,6 +345,71 @@ def dup_objects(clang: str, arch: str, d: Path) -> tuple[Path, Path]:
         subprocess.run([objcopy, "--prefix-symbols=dup_", str(o)], check=True)
         outs.append(o)
     return outs[0], outs[1]
+
+
+def assemble(clang: str, arch: str, d: Path, name: str, src: str) -> Path:
+    """Assemble `src` for `arch` into `d/<name>.o`."""
+    s = d / f"{name}.s"
+    s.write_text(src + '.section .note.GNU-stack,"",@progbits\n')
+    o = d / f"{name}.o"
+    subprocess.run([clang, f"--target={arch}-unknown-linux-musl", "-c", str(s), "-o", str(o)], check=True)
+    return o
+
+
+def rela_entries(buf: bytes, section: str = ".rela.dyn") -> list[tuple[int, int, int]]:
+    """`(file offset, r_offset, r_info)` of each record of the `SHT_RELA` section `section`."""
+    _, shdrs = parse_elf_phdrs(buf)
+    sec = [s for s in shdrs if s[0] == section][0]
+    return [(r, *struct.unpack_from("<QQ", buf, r)) for r in range(sec[6], sec[6] + sec[7], 24)]
+
+
+# Keccak's first two round constants, with which the round constant table starts.
+KECCAK_RC_HEAD = struct.pack("<QQ", 0x1, 0x8082)
+
+
+def rodata_tables(buf: bytes, rodata: dict[str, int]) -> tuple[int, int]:
+    """The addresses of the round constants and of `LAYER_HEIGHTS`, the two `.rodata` tables of a
+    checker summary (`parse_summary_addrs`), told apart by their bytes in the linked file `buf`."""
+    phdrs, _ = parse_elf_phdrs(buf)
+    (rc,) = [va for va in rodata.values() if buf.startswith(KECCAK_RC_HEAD, vaddr_to_file_off(phdrs, va))]
+    (lh,) = [va for va in rodata.values() if va != rc]
+    return rc, lh
+
+
+def symbol_values(buf: bytes, names: tuple[str, ...]) -> dict[str, int]:
+    """The `.symtab` value of each of `names`."""
+    _, shdrs = parse_elf_phdrs(buf)
+    symtab = [s for s in shdrs if s[3] == 2][0]
+    strtab = shdrs[struct.unpack_from("<I", buf, symtab[1] + 40)[0]]  # sh_link
+    out = {}
+    for j in range(symtab[7] // 24):
+        st_name, _, _, _, st_value, _ = struct.unpack_from("<IBBHQQ", buf, symtab[6] + j * 24)
+        nm = buf[strtab[6] + st_name : buf.index(b"\x00", strtab[6] + st_name)].decode("ascii", "replace")
+        if nm in names:
+            out[nm] = st_value
+    return out
+
+
+def wrapper_hints(exe: Path) -> list[str]:
+    """`--entry-hint` arguments that place the two wrappers at their `.symtab` addresses in `exe`."""
+    names = ("sphincs_verify_bool", "sphincs_verify_checked")
+    code = symbol_values(exe.read_bytes(), names)
+    return [arg for name in names for arg in ("--entry-hint", f"{name}={code[name]:#x}")]
+
+
+DT_FLAGS_1 = 0x6FFFFFFB
+DF_1_PIE = 0x08000000
+PT_INTERP = 3
+
+
+def pie_shape(exe: Path) -> tuple[bool, bool]:
+    """Whether `exe` sets `DF_1_PIE` in its `DT_FLAGS_1`, and whether it has a `PT_INTERP`."""
+    buf = exe.read_bytes()
+    phdrs, _ = parse_elf_phdrs(buf)
+    (dyn,) = [p for p in phdrs if p[1] == 2]  # PT_DYNAMIC
+    entries = [struct.unpack_from("<QQ", buf, dyn[3] + i * 16) for i in range(dyn[5] // 16)]
+    pie = any(tag == DT_FLAGS_1 and val & DF_1_PIE for tag, val in entries)
+    return pie, any(p[1] == PT_INTERP for p in phdrs)
 
 
 def strip_shdrs(src: Path, dst: Path) -> None:
@@ -333,7 +504,7 @@ def main() -> int:
 
         # Caller check (on by default): an exported entry that never calls the proved wrappers
         # (`run/linked-elf-evil.c`) MUST fail; `--no-require-caller` turns the check off; a caller
-        # that reaches the wrappers through the GOT (`-fno-plt`) MUST pass on x86-64.
+        # that reaches the wrappers through the GOT MUST pass.
         for arch, binp, msg in (("x86_64", BIN_X64, "no call or jump"), ("aarch64", BIN_ARM, "no call outside")):
             evil = build_shared(clang, lld, arch, d, hide_all=True, caller="evil")
             expect_fail(f"{arch} evil.so: exported entry never calls the proved wrappers", binp, [str(evil)], msg)
@@ -343,21 +514,37 @@ def main() -> int:
             expect_fail(f"{arch} two copies of the proved code", binp, [str(dup)], "copies of proved function")
         x64_noplt = build_shared(clang, lld, "x86_64", d, hide_all=True, no_plt=True)
         expect_ok("x86-64 .so whose caller reaches the wrappers through the GOT (-fno-plt)", BIN_X64, [str(x64_noplt)])
-        # Static consumers (as Go, Nim and Zig link the static archive): the caller reaches the
-        # wrappers through a GOT slot that holds the wrapper address in the file (`-fno-plt`), with no
-        # relocation. A writable slot (no RELRO) MUST fail: on x86-64 the proved code's own GOT check
-        # rejects it first, on AArch64 (whose proved code has no GOT slot) the caller check does.
-        for arch, binp, msg in (("x86_64", BIN_X64, "not covered by PT_GNU_RELRO"), ("aarch64", BIN_ARM, "no call outside")):
+        # Executables that no dynamic loader starts (no `PT_INTERP`): the caller reaches the wrappers
+        # through a GOT slot (x86-64 `-fno-plt`, AArch64 `ARM_GOT_CALLER`, which holds no direct
+        # call). Their startup code alone can apply `PT_GNU_RELRO`, and musl's (`crt1.o`,
+        # `rcrt1.o`) does not, so a slot in a writable segment MUST fail, covered by `PT_GNU_RELRO`
+        # or not: on x86-64 the proved code's own GOT check rejects it first, on AArch64 (whose
+        # proved code has no GOT slot) the caller check does. A static `ET_EXEC` holds the slot
+        # values in the file; a static PIE (`DF_1_PIE`) has `R_*_RELATIVE` relocations for them. The
+        # same PIE with musl's dynamic loader as `PT_INTERP` MUST pass.
+        for arch, binp, msg in (
+            ("x86_64", BIN_X64, "executable without PT_INTERP is in a writable PT_LOAD segment"),
+            ("aarch64", BIN_ARM, "no call outside"),
+        ):
             st = build_static_exec(clang, lld, arch, d, tag="lld", no_plt=True)
-            expect_ok(f"{arch} static ET_EXEC whose caller reaches the wrappers through the GOT", binp, [str(st)])
-            st_w = build_static_exec(clang, lld, arch, d, tag="lld", no_plt=True, relro=False)
-            expect_fail(f"{arch} static ET_EXEC whose GOT slots are writable (-z norelro)", binp, [str(st_w)], msg)
-        pos_extra_caller = 5
-        neg_extra_caller = 6
+            expect_ok(f"{arch} static ET_EXEC whose caller reaches the wrappers through a read-only GOT", binp, [str(st)])
+            for relro in (True, False):
+                st_w = build_static_exec(clang, lld, arch, d, tag="lld", no_plt=True, ro_got=False, relro=relro)
+                how = "covered by PT_GNU_RELRO" if relro else "-z norelro"
+                expect_fail(f"{arch} static ET_EXEC whose GOT slots are writable ({how})", binp, [str(st_w)], msg)
+            pie = build_pie(clang, lld, arch, d, static=False)
+            assert pie_shape(pie) == (True, True), f"expected DF_1_PIE and PT_INTERP in {pie}"
+            expect_ok(f"{arch} PIE with PT_INTERP whose GOT slots are writable (covered by PT_GNU_RELRO)", binp, [str(pie)])
+            spie = build_pie(clang, lld, arch, d, static=True)
+            assert pie_shape(spie) == (True, False), f"expected DF_1_PIE and no PT_INTERP in {spie}"
+            expect_fail(f"{arch} static PIE whose GOT slots are writable (covered by PT_GNU_RELRO)", binp, [str(spie)], msg)
+        pos_extra_caller = 7
+        neg_extra_caller = 10
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
         x64_phdrs, x64_shdrs = parse_elf_phdrs(x64_bytes)
+        x64_rc, x64_lh = rodata_tables(x64_bytes, x64_ro)
 
         # Mut 1: 1-byte code flip inside `sphincs_verify`
         b = bytearray(x64_bytes)
@@ -377,7 +564,7 @@ def main() -> int:
 
         # Mut 3: 1-byte `.rodata` flip inside `keccakRC`
         b = bytearray(x64_bytes)
-        off = vaddr_to_file_off(x64_phdrs, x64_ro[".Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5"] + 8)
+        off = vaddr_to_file_off(x64_phdrs, x64_rc + 8)
         b[off] ^= 0x80
         p = d / "mut3_rodata_rc.so"
         p.write_bytes(b)
@@ -385,7 +572,7 @@ def main() -> int:
 
         # Mut 4: 1-byte `.rodata` flip inside `LAYER_HEIGHTS`
         b = bytearray(x64_bytes)
-        off = vaddr_to_file_off(x64_phdrs, x64_ro[".Lanon.bee145f0cb2eac5728ff95be1b200579.2"] + 0)
+        off = vaddr_to_file_off(x64_phdrs, x64_lh + 0)
         b[off] ^= 0x01
         p = d / "mut4_rodata_lh.so"
         p.write_bytes(b)
@@ -432,10 +619,9 @@ def main() -> int:
 
         # Mut 8: writable `.rodata` segment (`PF_W = 2` set on `.rodata` `PT_LOAD`)
         b = bytearray(x64_bytes)
-        rc_va = x64_ro[".Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5"]
         patched = False
         for ph_off, p_type, p_flags, _, p_vaddr, p_filesz, _ in x64_phdrs:
-            if p_type == 1 and p_vaddr <= rc_va < p_vaddr + p_filesz:
+            if p_type == 1 and p_vaddr <= x64_rc < p_vaddr + p_filesz:
                 struct.pack_into("<I", b, ph_off + 4, p_flags | 2)
                 patched = True
                 break
@@ -464,10 +650,11 @@ def main() -> int:
         # 3. Negative mutation tests (AArch64)
         arm_bytes = arm_so.read_bytes()
         arm_phdrs, _ = parse_elf_phdrs(arm_bytes)
+        arm_rc, _ = rodata_tables(arm_bytes, arm_ro)
 
         # Mut 11: 1-byte `.rodata` flip inside AArch64 `keccakRC`
         b = bytearray(arm_bytes)
-        off = vaddr_to_file_off(arm_phdrs, arm_ro[".Lanon.a3eab490d7bb79746d86208fa5d3786c.6"] + 16)
+        off = vaddr_to_file_off(arm_phdrs, arm_rc + 16)
         b[off] ^= 0x40
         p = d / "mut11_arm_rodata_rc.so"
         p.write_bytes(b)
@@ -538,7 +725,7 @@ def main() -> int:
 
         # Mut 16: dynamic relocation overlapping verified `.rodata` (`keccakRC`)
         b = bytearray(x64_bytes)
-        struct.pack_into("<Q", b, memcpy_rela_off, x64_ro[".Lanon.d9de0f74e5092ce4fc2069d197adfd4c.5"] + 8)
+        struct.pack_into("<Q", b, memcpy_rela_off, x64_rc + 8)
         p = d / "mut16_rela_in_rodata.so"
         p.write_bytes(b)
         expect_fail("x86-64 mut 16: dynamic relocation overlapping .rodata", BIN_X64, [str(p)], "relocation overlaps verified rodata")
@@ -579,20 +766,34 @@ def main() -> int:
                 ],
             )
             bfd_exec = build_static_exec(clang, ld_bfd, "x86_64", d, tag="bfd")
-            bfd_exec_out = expect_ok("x86-64 GNU ld.bfd static ET_EXEC (e_type=2, no PT_DYNAMIC)", BIN_X64, [str(bfd_exec)])
-            bfd_exec_code, _, _ = parse_summary_addrs(bfd_exec_out)
+            expect_ok("x86-64 GNU ld.bfd static ET_EXEC (e_type=2, no PT_DYNAMIC, read-only GOT)", BIN_X64, [str(bfd_exec)])
             bfd_exec_s = d / "bfd-static-stripped.elf"
             strip_shdrs(bfd_exec, bfd_exec_s)
             expect_ok(
                 "x86-64 GNU ld.bfd static ET_EXEC (e_shnum=0, wrapper entry hints)",
                 BIN_X64,
-                [
-                    "--entry-hint", f"sphincs_verify_bool={bfd_exec_code['sphincs_verify_bool']:#x}",
-                    "--entry-hint", f"sphincs_verify_checked={bfd_exec_code['sphincs_verify_checked']:#x}",
-                    str(bfd_exec_s),
-                ],
+                wrapper_hints(bfd_exec) + [str(bfd_exec_s)],
+            )
+            # ld.bfd's own layout leaves the GOT writable, covered by `PT_GNU_RELRO`.
+            bfd_exec_w = build_static_exec(clang, ld_bfd, "x86_64", d, tag="bfd", ro_got=False)
+            expect_fail(
+                "x86-64 GNU ld.bfd static ET_EXEC whose GOT slots are writable (covered by PT_GNU_RELRO)",
+                BIN_X64,
+                [str(bfd_exec_w)],
+                "executable without PT_INTERP is in a writable PT_LOAD segment",
+            )
+            # Without section headers, nothing shows that a static ET_EXEC has no `IRELATIVE` records,
+            # which a writable segment gives something to write.
+            bfd_exec_ws = d / "bfd-static-writable-stripped.elf"
+            strip_shdrs(bfd_exec_w, bfd_exec_ws)
+            expect_fail(
+                "x86-64 GNU ld.bfd static ET_EXEC with a writable segment (e_shnum=0, wrapper entry hints)",
+                BIN_X64,
+                wrapper_hints(bfd_exec_w) + [str(bfd_exec_ws)],
+                "without section headers",
             )
             pos_extra += 4
+            neg_extra += 2
 
             # Mut 19: Real GNU ld.bfd GOTPCRELX relaxation (`movq@GOTPCREL -> leaq` / `addr32 call`)
             bfd_relaxed = build_shared(clang, ld_bfd, "x86_64", d, hide_all=True, no_relax=False, tag="bfd")
@@ -600,20 +801,78 @@ def main() -> int:
             neg_extra += 1
 
         arm_exec = build_static_exec(clang, lld, "aarch64", d, tag="lld")
-        arm_exec_out = expect_ok("AArch64 ld.lld static ET_EXEC (e_type=2, no PT_DYNAMIC)", BIN_ARM, [str(arm_exec)])
-        arm_exec_code, _, _ = parse_summary_addrs(arm_exec_out)
+        expect_ok("AArch64 ld.lld static ET_EXEC (e_type=2, no PT_DYNAMIC, read-only GOT)", BIN_ARM, [str(arm_exec)])
         arm_exec_s = d / "arm-static-stripped.elf"
         strip_shdrs(arm_exec, arm_exec_s)
         expect_ok(
             "AArch64 ld.lld static ET_EXEC (e_shnum=0, wrapper entry hints)",
             BIN_ARM,
-            [
-                "--entry-hint", f"sphincs_verify_bool={arm_exec_code['sphincs_verify_bool']:#x}",
-                "--entry-hint", f"sphincs_verify_checked={arm_exec_code['sphincs_verify_checked']:#x}",
-                str(arm_exec_s),
-            ],
+            wrapper_hints(arm_exec) + [str(arm_exec_s)],
+        )
+        arm_exec_w = build_static_exec(clang, lld, "aarch64", d, tag="lld", ro_got=False)
+        arm_exec_ws = d / "arm-static-writable-stripped.elf"
+        strip_shdrs(arm_exec_w, arm_exec_ws)
+        expect_fail(
+            "AArch64 ld.lld static ET_EXEC with a writable segment (e_shnum=0, wrapper entry hints)",
+            BIN_ARM,
+            wrapper_hints(arm_exec_w) + [str(arm_exec_ws)],
+            "without section headers",
         )
         pos_extra += 2
+        neg_extra += 1
+
+        # Relocation write widths. A `.so` with one more relocation, `R_X86_64_64` on a data word,
+        # which each case rewrites.
+        extra = assemble(clang, "x86_64", d, "rel-extra", ".data\n.p2align 3\n.quad lpq_extra_target\n")
+        rel_so = build_shared(clang, lld, "x86_64", d, hide_all=True, tag="relw", extra_objs=(extra,))
+        rel_out = expect_ok(
+            "x86-64 .so with an R_X86_64_64 relocation outside the proved code", BIN_X64, [str(rel_so)]
+        )
+        _, rel_ro, rel_got = parse_summary_addrs(rel_out)
+        rel_bytes = rel_so.read_bytes()
+        rel_rec = next(r for r, _, info in rela_entries(rel_bytes) if info & 0xFFFFFFFF == 1)
+
+        def mutate_rela(name: str, r_offset: int, r_type: int, substr: str) -> None:
+            b = bytearray(rel_bytes)
+            r_info = struct.unpack_from("<Q", b, rel_rec + 8)[0]
+            struct.pack_into("<QQ", b, rel_rec, r_offset, (r_info & ~0xFFFFFFFF) | r_type)
+            p = d / f"rela-{r_type}-{r_offset:x}.so"
+            p.write_bytes(b)
+            expect_fail(f"relocation {name}", BIN_X64, [str(p)], substr)
+
+        # `R_X86_64_TLSDESC` (36) writes 16 bytes: placed 8 bytes below a GOT slot, it writes the slot.
+        mutate_rela("TLSDESC at GOT slot - 8", min(rel_got.values()) - 8, 36, "multiple relocations touching")
+        mutate_rela(
+            "TLSDESC at keccakRC - 8",
+            rodata_tables(rel_bytes, rel_ro)[0] - 8,
+            36,
+            "relocation overlaps verified rodata",
+        )
+        # `R_X86_64_PC32` (2) is outside the allow list, wherever it points.
+        rel_offset = struct.unpack_from("<Q", rel_bytes, rel_rec)[0]
+        mutate_rela("type R_X86_64_PC32", rel_offset, 2, "unsupported dynamic relocation type")
+        # A static ET_EXEC with an `IRELATIVE` record (an ifunc), its section headers removed.
+        ifunc = assemble(
+            clang,
+            "x86_64",
+            d,
+            "ifunc",
+            ".text\nimpl: ret\nresolver: leaq impl(%rip), %rax\n\tret\n"
+            ".type lpq_ifunc, @gnu_indirect_function\n.set lpq_ifunc, resolver\n"
+            ".data\n.p2align 3\n.quad lpq_ifunc\n",
+        )
+        ifunc_exec = build_static_exec(clang, lld, "x86_64", d, tag="lld", ro_got=False, extra_objs=(ifunc,))
+        expect_fail("x86-64 static ET_EXEC with an IRELATIVE record", BIN_X64, [str(ifunc_exec)], ".rela.dyn")
+        ifunc_exec_s = d / "ifunc-static-stripped.elf"
+        strip_shdrs(ifunc_exec, ifunc_exec_s)
+        expect_fail(
+            "x86-64 static ET_EXEC with an IRELATIVE record (e_shnum=0, wrapper entry hints)",
+            BIN_X64,
+            wrapper_hints(ifunc_exec) + [str(ifunc_exec_s)],
+            "without section headers",
+        )
+        pos_extra += 1
+        neg_extra += 5
 
         # 5. Targeted & randomized PT_DYNAMIC header fuzzing (16 targeted corruptions + 100 fuzz cases)
         dyn_ph = [p for p in x64_phdrs if p[1] == 2][0]  # PT_DYNAMIC = 2

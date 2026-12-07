@@ -457,12 +457,14 @@ def checkLinkedElfX64 (spec : X64ElfSpec) (elfBytes : ByteArray)
   verifyX64Elf spec elfBytes lay
   pure lay
 
-/-- The functions of `fns` of which `elf` holds more than one copy (`x64FuncCopies` over every
-executable segment), each with the addresses of its copies. Applied to the entry points a binding
-calls: a second copy of one is code that `verifyX64Elf` checks against nothing, so a caller could
-reach it in place of the checked one. A callee needs no such check, as the checked entry points
-call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
-unrelated Rust code. -/
+/-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
+copies. It counts strict copies only (`x64FuncCopies` at every byte offset of every executable
+segment, writable ones included): bytes that decode to the instructions of the function, any
+target for its calls to other functions. A copy whose GOT loads or calls a linker relaxed (`lea`,
+`addr32 call`) is not counted. Applied to the entry points a binding calls: a second copy of one is
+code that `verifyX64Elf` checks against nothing, so a caller could reach it in place of the checked
+one. A callee needs no such check, as the checked entry points call the checked callee addresses;
+rustc can also emit a callee such as `keccak_f` again for unrelated Rust code. -/
 def x64DuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
     match x64FuncCopies elf prog [] (writable := true) with
@@ -474,9 +476,10 @@ address of each `call` or `jmp` with a 32-bit displacement (`E8`, `E9`) to `targ
 `call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) whose value, as the loader leaves it,
 is `target` (`File.resolveGotSlot`: the `R_X86_64_RELATIVE` addend, or the file content of a slot
 without a relocation in `ET_EXEC`), on a page that is read-only at run time (a segment without
-`PF_W`, or RELRO). A byte scan of every executable `PT_LOAD` segment finds them, so a match can also
-lie inside the bytes of another instruction. This is an accident gate, not a proof: it shows that
-the binary holds such an edge, not that the edge ever runs. -/
+`PF_W`, or RELRO in a file that a dynamic loader starts, `File.runsWithoutLoader`). A byte scan of
+every executable `PT_LOAD` segment finds them, so a match can also lie inside the bytes of another
+instruction. This is an accident gate, not a proof: it shows that the binary holds such an edge, not
+that the edge ever runs. -/
 def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
   let relSlots := elf.relas.filterMap fun r =>
     if r.rType == R_X86_64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none
