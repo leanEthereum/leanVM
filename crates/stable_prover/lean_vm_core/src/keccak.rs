@@ -3,7 +3,7 @@
 //! The VM's `KECCAK` is Keccak-f\[1600\] of the 25 lanes thirteen cells hold, read and written each in one of two
 //! layouts ([`keccak_cell_lanes`]). The committed column `q_keccak` holds every step's input lanes, a slot per lane
 //! and a word per step; the output is not committed. The `KECCAK` table commits no lane of its own: a claim on an
-//! input lane is a claim on its slot of `q_keccak`, and the claims on the output lanes are the reduction's claim on
+//! input lane is a claim on its slot of `q_keccak`, and the claims on the output words are the reduction's claim on
 //! the permutation's output ([`keccak_gkr::OutputClaim`]). The reduction proves the rounds between, and its claim on
 //! `q_keccak` joins the one opening.
 
@@ -158,7 +158,7 @@ mod tests {
         }
     }
 
-    /// The committed column holds every step's input lanes, a word per step. The output lanes
+    /// The committed column holds every step's input lanes, a word per step. The output words
     /// have no slot.
     #[test]
     fn qkeccak_words_match_layout() {

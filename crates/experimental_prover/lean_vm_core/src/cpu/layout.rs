@@ -105,7 +105,7 @@ pub struct Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
-    /// The KECCAK output lanes' values as `(global column index, values)`. They carry
+    /// The KECCAK output words' values as `(global column index, values)`. They carry
     /// data for the bus but are not committed, so they are not in `q`.
     pub(crate) virt: Vec<(usize, Vec<F64>)>,
     pub(crate) layout: Layout,
@@ -117,7 +117,7 @@ pub(crate) struct Witness {
 impl Witness {
     /// One read-only view per column, in global column order: the window into the
     /// stack for a committed column or a KECCAK input lane (its slot of `q_keccak`),
-    /// the private buffer for an output lane.
+    /// the private buffer for an output word.
     pub(crate) fn columns(&self) -> Vec<&[F64]> {
         let q_keccak = self.layout.placements[QKECCAK].offset;
         let steps = 1 << self.layout.taus[verifier::layout::OP_KECCAK];
@@ -175,7 +175,7 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     // The columns `q_keccak` carries are ALWAYS virtual: it already holds the input words at
     // fixed slots and the KECCAK columns riding its spare ones, and the output words are the
     // reduction's to prove. A slot column's bus claims route directly to the matching
-    // `q_keccak` slot evaluation (`slot_claims`), the output lanes' to the reduction's output
+    // `q_keccak` slot evaluation (`slot_claims`), the output words' to the reduction's output
     // claim, which binds both to the proven witness with no separate value-binding
     // sub-protocol.
     for (col, k) in k.iter_mut().enumerate() {
@@ -349,7 +349,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_input
     // `fill_table` checks that each table wrote every window it was given, and the
     // shared columns below write theirs.
     let mut q = witness::alloc_stack(l.shape);
-    // An output lane is neither in the stack nor in `q_keccak`, so its values need
+    // An output word is neither in the stack nor in `q_keccak`, so its values need
     // storage of their own: it carries data for the bus. Every other column `q_keccak`
     // carries ([`Witness::columns`]) is filled through the slot window handed out below.
     let steps = 1 << l.taus[verifier::layout::OP_KECCAK];
@@ -443,8 +443,8 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout, keccak_input
 
     // (`execute` already asserts the run halts at the sentinel (pc, fp) =
     // (g^{B-1}, 0), exactly the boundary the public layout derives.)
-    drop(windows); // release the borrow of `q` and of the output lanes' buffers
-    // SAFETY: the windows tile `q` past the zeroed tail, and the output lanes' buffers are windows too: each table's
+    drop(windows); // release the borrow of `q` and of the output words' buffers
+    // SAFETY: the windows tile `q` past the zeroed tail, and the output words' buffers are windows too: each table's
     // fill wrote every window it was given (`fill_table` checks), the shared columns and `q_keccak` theirs above.
     let (q, virt) = unsafe {
         (

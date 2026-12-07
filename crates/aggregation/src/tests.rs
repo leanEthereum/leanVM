@@ -227,7 +227,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (8, "fcdd469f37a5b8d50f4a1e711d77ed0b623b8f7d8cdf790a64b6016920fcda48"),
+        (9, "07d40bd5ab43b915424b1925c7f2d1b1849f1dfb816ef1e80a7250dacae28870"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -338,6 +338,38 @@ fn bytes_past_a_hinted_value_are_dropped() {
         &get_signers::<StableProver>(2),
         &get_lean_sphincs_signers::<StableProver>(1),
     );
+}
+
+/// A claim's tail cells hold their value's last two bytes and zeros, as the statement's claim lists do: a node whose
+/// `claims` or `dup_claims` hints put junk past a pubkey value's 18 bytes, in either scheme, fails the guest's run at
+/// that value's check, the first value's before any hash of the signature reads it.
+#[test]
+fn bytes_past_a_claims_value_are_refused() {
+    let junk = F128::new(0xA5A5_A5A5_A5A5_0000, u64::MAX);
+    let lean_xmss = get_signers::<StableProver>(2);
+    let lean_sphincs = get_lean_sphincs_signers::<StableProver>(2);
+    // Each scheme's second claim declared, its first in a duplicate slot.
+    let declare = AggregateClaims {
+        lean_xmss: vec![(lean_xmss[1].0, lean_xmss[1].1)],
+        lean_sphincs: vec![(lean_sphincs[1].0, lean_sphincs[1].1)],
+        ..AggregateClaims::default()
+    };
+    // The check that refuses junk in a root's tail cell, per entry (leanXMSS first). The first value's is `claim_tail`.
+    let roots = [
+        "path[2 * LX_HEIGHT + 1] = signer[GEN ** 3]",
+        "root[1] = signer[GEN ** 3]",
+    ];
+    for stream in ["claims", "dup_claims"] {
+        for (entry, root) in roots.into_iter().enumerate() {
+            for (cell, check) in [(1, "signer[GEN] = tail"), (3, root)] {
+                let forgery: Forgery = Box::new(move |hints: &mut Hints| hints.entry_mut(stream, entry)[cell] += junk);
+                FORGE.with(|forge| *forge.borrow_mut() = Some(forgery));
+                let (raw, sphincs) = (lean_xmss.clone(), lean_sphincs.clone());
+                let node = aggregate(&[], raw, sphincs, None, OutputClaims::Only(&declare));
+                assert_refused_at(&refusal(node, stream), "", check);
+            }
+        }
+    }
 }
 
 /// A leanXMSS key of one leaf whose chain starts the test holds: the one-time key at leaf index `e`, under a path of

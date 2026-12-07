@@ -10,7 +10,7 @@ use std::mem::MaybeUninit;
 /// Where a column sits in the stacked witness. A [`Placement::VIRTUAL`] column has no
 /// placement of its own: either its words are committed inside another column, and its
 /// evaluation claims settle there (the KECCAK columns `q_keccak` carries), or they are not
-/// committed at all and something else proves them (the KECCAK output lanes).
+/// committed at all and something else proves them (the KECCAK output words).
 #[derive(Clone, Copy, Debug)]
 pub struct Placement {
     pub n_vars: usize,

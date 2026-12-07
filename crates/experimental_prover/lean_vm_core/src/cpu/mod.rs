@@ -169,7 +169,7 @@ pub fn n_xi_powers() -> usize {
     xi_form_base() + verifier::N_BUS_TREES
 }
 
-/// The KECCAK table's claims on its output lanes, which are the Keccak reduction's claim on
+/// The KECCAK table's claims on its output words, which are the Keccak reduction's claim on
 /// the permutation's output: the batch claims every column of the table at one point.
 fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
     let claims = &table_claims[verifier::layout::OP_KECCAK];
@@ -239,7 +239,7 @@ pub fn prove(
     // KECCAK table is filled to the reduction's floor, so the proof shape is uniform
     // and there is no has/hasn't-KECCAK fork). The Keccak reduction's claims and
     // EVERY leanVM point claim are discharged together by ONE
-    // WHIR over this commitment (below). Input and output lanes bind through the
+    // WHIR over this commitment (below). Input lanes and output words bind through the
     // memory bus: their virtual value columns route to q_keccak (inputs) and to the
     // reduction's output claim (outputs), so no separate pin claims are needed.
     let (owners, spans) = bus_wiring(program, &w.layout);
@@ -271,7 +271,7 @@ pub fn prove(
         });
         (bus, table_claims)
     };
-    // The bus and the constraints were the output lanes' last readers.
+    // The bus and the constraints were the output words' last readers.
     drop(std::mem::take(&mut w.virt));
     let l = &w.layout;
 
@@ -310,7 +310,7 @@ pub fn prove(
 
 /// Everything the PCS has to open, in the ORDER that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// `KECCAK` output lanes', which go to the reduction), then the two public-input limb
+/// `KECCAK` output words', which go to the reduction), then the two public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order.
 fn finish_claims(

@@ -115,7 +115,7 @@ pub fn n_xi_powers() -> usize {
     xi_form_base() + verifier::N_BUS_TREES
 }
 
-/// The KECCAK table's claims on its output lanes, which are the Keccak reduction's claim on the permutation's
+/// The KECCAK table's claims on its output words, which are the Keccak reduction's claim on the permutation's
 /// output: the table sumcheck claims every column of the table at one point.
 fn keccak_output_claim(table_claims: &[constraints::Claims]) -> keccak_gkr::OutputClaim {
     let claims = &table_claims[verifier::layout::OP_KECCAK];
@@ -188,7 +188,7 @@ pub fn prove(
         });
         (bus, table_claims)
     };
-    // The output lanes' last readers were the bus and the table sumcheck.
+    // The output words' last readers were the bus and the table sumcheck.
     drop(std::mem::take(&mut w.virt));
 
     // The public input's binding (§sec:e2e-pi) sends nothing: its claims are lines in `r_pi` the verifier evaluates
@@ -213,7 +213,7 @@ pub fn prove(
 
 /// Everything the PCS has to open, in the order that feeds the batch's weights:
 /// the bus's framework claims, then the table sumcheck's per-table column claims (less the
-/// `KECCAK` output lanes', which go to the reduction), then the two public-input limb
+/// `KECCAK` output words', which go to the reduction), then the two public-input limb
 /// claims, each located in its committed slot. Every verifier assembles the same list in
 /// the same order. The opening needs only each claim's column and point: the values were
 /// sent with the claims, or are the verifier's own.

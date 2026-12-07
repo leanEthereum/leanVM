@@ -135,7 +135,7 @@ impl SecretKey {
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 36 bytes long.
+    /// Fails when the input is not 32 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let seed = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::SphincsSecretKey,

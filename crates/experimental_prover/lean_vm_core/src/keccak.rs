@@ -3,7 +3,7 @@
 //! The inputs of every `KECCAK` step are one column of leanVM's ONE stacked `F64` witness
 //! (§sec:stacking), a lane per slot and a word per step, with no separate commitment. The output
 //! is not committed. The VM's `KECCAK` table commits no value column of its own: a claim on an
-//! input lane is a claim on its slot of that column, and the claims on the output lanes are the
+//! input lane is a claim on its slot of that column, and the claims on the output words are the
 //! reduction's claim on the permutation's output ([`keccak_gkr::OutputClaim`]). The GKR reduction
 //! proves the rounds between, and its opening joins the batch-mixed opening
 //! ([`::pcs::stack_open`]) as the ring-switched claim on the column's bit slices.
@@ -259,7 +259,7 @@ mod tests {
         }
     }
 
-    /// The committed column holds every step's input lanes, a word per step. The output lanes
+    /// The committed column holds every step's input lanes, a word per step. The output words
     /// have no slot.
     #[test]
     fn qkeccak_words_match_layout() {

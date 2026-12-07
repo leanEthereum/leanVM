@@ -44,7 +44,8 @@ pub(crate) struct Jrow {
 /// `KECCAK` row: the per-cell memory access counts, in the order the table flushes
 /// them (`tables::KeccakOp::cell`): the four `m` cells, the four `tail` cells, `b8`, the
 /// four `cap` cells, then the thirteen output cells, zero for one the row does not write.
-/// The input lanes are read back from the final memory image, the output lanes their permutation.
+/// The lanes it reads are read back from the final memory image, the others are their permutation or, in place
+/// mode, their preimage (`KeccakOp::input_output`).
 pub(crate) struct Krow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,

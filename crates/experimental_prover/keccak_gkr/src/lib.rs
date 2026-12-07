@@ -22,7 +22,7 @@
 //! difference of two bit tables. The caller's word values give its value. One layer per round turns the claim into one on the
 //! committed inputs, which ends as an opening of the commitment (`open`): the inputs as their 64
 //! bit slices at one point. The caller's instance point is a challenge drawn after the
-//! commitment, and the claim's lane challenges after the caller's lane values are bound, so a
+//! commitment, and the claim's word challenges after the caller's word values are bound, so a
 //! batch that breaks the permutation anywhere makes the first claim false of what the inputs
 //! imply, except with the probability a nonzero multilinear vanishes at a random point.
 //!

@@ -804,11 +804,11 @@ impl Table for JumpTable {
 /// The cells read and written hold the lanes in the layout their flag names
 /// ([`verifier::layout::keccak_cell_lanes`]), the flags bound by the bytecode read, so a cell's limb is the
 /// form `a + flag·(a + b)` of its lane in either layout, of degree two. The one limb of a read
-/// cell that holds no lane is the column `FREE`; written, it is zero. The fifty lanes are
-/// value columns, listed in `n_committed_columns` (they need a local index for the flushes), but
-/// `cpu` treats them as virtual ([`crate::cpu::keccak_value`]): the input lanes are `q_keccak`'s
-/// slots, which hold those words, so their claims route there and the fill leaves them alone,
-/// and the output lanes' claims are the Keccak reduction's claim on the output.
+/// cell that holds no lane is the column `FREE`; written, it is zero. The input lanes and the
+/// output words are value columns, listed in `n_committed_columns` (they need a local index for
+/// the flushes), but `cpu` treats them as virtual ([`crate::cpu::keccak_value`]): the input lanes
+/// are `q_keccak`'s slots, which hold those words, so their claims route there and the fill leaves
+/// them alone, and the output words' claims are the Keccak reduction's claim on the output.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -951,8 +951,8 @@ impl Table for KeccakTable {
             }
         }
     }
-    /// Every column but the input lanes, which are `q_keccak`'s and have no window here. The output lanes are the
-    /// input permuted again, since a row writes only the output cells its bytecode requests.
+    /// Every column but the input lanes, which are `q_keccak`'s and have no window here. The output words are the
+    /// state read, permuted or, in place mode, as read, since a row writes only the output cells its bytecode requests.
     fn fill(&self, ctx: &FillCtx, out: &mut [&mut [F64]]) {
         use crate::keccak::state_of_cells;
         use keccakt::*;

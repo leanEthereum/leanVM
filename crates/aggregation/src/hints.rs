@@ -130,10 +130,9 @@ pub(super) fn digit_hints(codeword: &[u8], size: usize) -> impl Iterator<Item = 
     })
 }
 
-/// One leanXMSS signature's witness: its leaf index shifted to each path window's first
-/// level, then the sibling of every node on the path, the randomizer, the codeword's
-/// digits and the chain values they start from, each value as its two cells
-/// ([`value_cells`]).
+/// One leanXMSS signature's witness: the public parameter's last two bytes, in the exponent, its leaf index shifted
+/// to each path window's first level, then the sibling of every node on the path, the randomizer, the codeword's
+/// digits and the chain values they start from, each value as its two cells ([`value_cells`]).
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
@@ -142,7 +141,10 @@ pub(super) fn lean_xmss_hints(
     use lean_xmss::internals::{codeword, message_digest, pk_public_param, sig_chain_values, sig_path, sig_randomizer};
     let index = u64::from(sig.leaf_index());
     let shifted = lx_window_starts().map(|z| F128::new(index >> z, 0));
-    let mut hints: SubHints = vec![("lx_index", shifted.collect())];
+    let mut hints: SubHints = vec![
+        ("claim_tail", exponent_bytes(&pk_public_param(pk)[16..])),
+        ("lx_index", shifted.collect()),
+    ];
     // The root is the key's, which the guest checks against the claim: only the codeword is needed.
     let digest = message_digest(pk_public_param(pk), sig.leaf_index(), sig_randomizer(sig), message);
     let codeword = codeword(&digest).ok_or(AggregateError::InvalidSignature)?;
@@ -157,12 +159,12 @@ pub(super) fn lean_xmss_hints(
     Ok(hints)
 }
 
-/// One leanSPHINCS signature's witness: the randomizer, the bytes of `H_msg`'s
+/// One leanSPHINCS signature's witness: `PK.seed`'s last two bytes, the randomizer, the bytes of `H_msg`'s
 /// second call's low lane past the digest, each FORS tree's secret and the sibling
 /// of every node on its climb, then per layer, bottom first, the encoding counter's
 /// bytes, the codeword digits (three at a time, in the exponent), the chain values
 /// they start from, and the sibling of every node on the key's path, each value as
-/// its two cells ([`value_cells`]).
+/// its two cells ([`value_cells`]). Bytes are in the exponent ([`exponent_bytes`]).
 ///
 /// The guest derives the index and every FORS leaf from the digest itself, so
 /// nothing here carries them. The signer's message is not hinted either: it rides
@@ -174,7 +176,10 @@ pub(super) fn lean_sphincs_hints(
 ) -> Result<SubHints, AggregateError> {
     use lean_sphincs::internals::{FORS_HEIGHT, sig_fors, sig_randomizer};
     let pk_seed = lean_sphincs::internals::pk_seed(pk);
-    let mut hints: SubHints = vec![("sp_rand", value_cells(sig_randomizer(sig)))];
+    let mut hints: SubHints = vec![
+        ("claim_tail", exponent_bytes(&pk_seed[16..])),
+        ("sp_rand", value_cells(sig_randomizer(sig))),
+    ];
     let digest = lean_sphincs::internals::h_msg(
         sig_randomizer(sig),
         pk_seed,

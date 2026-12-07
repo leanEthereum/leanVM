@@ -4099,6 +4099,18 @@ def zero_from(t, k: Const):
 
 
 @inline
+def claim_tail(byte_bits, signer):
+    # A claim's first value's tail cell, which its scheme's addresses read: rebuilt from
+    # the value's last bytes (`sp_from_bytes`) and stored where the claim's already is,
+    # so that cell holds them and zeros.
+    marks = StackBuf(VALUE_BYTES - 16)
+    hint_witness(marks, "claim_tail")
+    tail = sp_from_bytes(byte_bits, marks, VALUE_BYTES - 16)
+    signer[GEN] = tail
+    return tail
+
+
+@inline
 def pad_last(cap):
     # The five cells after a block's eight: the padding's last byte, then the capacity.
     cap[0] = PAD_LAST
@@ -4223,11 +4235,11 @@ def lx_levels(p_lo, p_tail, his, high, powers, sides, path, cap, w: Const, k: Co
 
 
 @inline
-def verify_lean_xmss(signer):
+def verify_lean_xmss(signer, byte_bits):
     # `signer` is one CLAIM_CELLS-cell entry of the leanXMSS coverage table: the pubkey's
     # public parameter P and merkle root, then the message that pubkey signed.
     p_lo = signer[1]
-    p_tail = signer[GEN]
+    p_tail = claim_tail(byte_bits, signer)
 
     # The leaf index rides the signature, so every address is derived here from it. It is
     # advice: his[w] is `leaf_index >> z0`, z0 window w's first level, a field's value,
@@ -4661,7 +4673,7 @@ def verify_sig_lean_sphincs(signer, byte_bits):
     # pubkey's PK.seed and PK.root, then the message THAT signer signed, the two bound
     # together by the scheme's claim-list digest, as for leanXMSS.
     seed_lo = signer[1]
-    seed_tail = signer[GEN]
+    seed_tail = claim_tail(byte_bits, signer)
 
     # ---- H_msg, which picks the index and every FORS leaf ----
     # H(R | PK.seed | PK.root | M | BE_32(i)) for i = 0, 1: R hinted, the claim's values
@@ -5314,7 +5326,7 @@ def main():
         # leanXMSS region, so a raw leanXMSS signature covers no leanSPHINCS claim.
         assert log(idx) < log(lx_slots_g)
         cover[idx] = xi
-        verify_lean_xmss(lx_table * (idx ** CLAIM_CELLS))
+        verify_lean_xmss(lx_table * (idx ** CLAIM_CELLS), byte_bits)
     for xj in mul_range(1, n_raw_s_g):
         off_hint = hint_witness("sp_raw_index")
         assert log(off_hint) < log(lean_sphincs_slots_g)
