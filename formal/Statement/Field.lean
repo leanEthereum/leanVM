@@ -1,105 +1,175 @@
 module
 
 public import Statement.Keccak
-public import CompPoly.Fields.Binary.BF64
-public import CompPoly.Fields.Extension
-public import FastFields.FieldWords
-public import FastFields.QuadExt
+-- Its `@[csimp]` lemma compiles Keccak-f[1600] scalar wherever the statement is compiled.
 public import Statement.Fast.Keccak
-public import Statement.Lemmas.FieldModulus
+-- `K` and its product (`FieldK.lean`), with the `@[csimp]` lemma that compiles the product four
+-- bits at a time: every definition below compiles on it.
+public import Statement.Fast.Field
 
 /-!
 # The fields
 
 `K = GF(2^64)`, `E = GF(2^128)` and the generator `g` of leanVM (specification §2,
-`doc/leanvm/body/02-vm-specification.tex`), on CompPoly's computable carriers:
+`doc/leanvm/body/02-vm-specification.tex`), on machine words:
 
 ```text
-K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      CompPoly's BF64
-E = K[y]/(y^2 + x·y + 1)                     CompPoly's extension framework, `eParams`
+K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      a 64-bit lane, bit i the coefficient of x^i
+E = K[y]/(y^2 + x·y + 1)                     two K limbs, limb i the coefficient of y^i
 g = x                                        a generator of K^× (order 2^64 - 1)
 ```
 
-`K` wraps a `BitVec 64` whose bit `i` is the coefficient of `x^i`; `E` is a `Vector K 2` whose
-limb `i` is the coefficient of `y^i`. Natural-number casts follow characteristic two
-(`2 : K = 0`); wire words go through `K.ofBits`. Then the field encodings of Keccak: a lane as
-a `K` word, a `K` word as bytes, and a digest as two `E` elements.
+`K` adds by `xor` and multiplies by the carry-less product of the lanes reduced by
+`x^64 = x^4 + x^3 + x + 1` (`FieldK.lean`); `E` multiplies by `y^2 = x·y + 1` (characteristic
+two). `K` inverts by Fermat, `a⁻¹ = a^(2^64 - 2)`, by Itoh and Tsujii's chain, and `E` by its norm
+to `K`; both send `0` to `0`. Negation is the identity and subtraction is addition. Wire words go
+through `K.ofBits`. Then the field encodings of Keccak: a lane as a `K` word, a `K` word as bytes,
+and a digest as two `E` elements.
 
-`E`'s field instance needs its modulus irreducible (`ePoly_irreducible`), proved in
-`Statement/Lemmas/FieldModulus.lean`.
+These are the operations only. That they make fields, and that `y^2 + x·y + 1` is irreducible
+over `K`, is proved outside the statement (`common`), by ring isomorphisms with CompPoly's `BF64`
+and its degree-two extension.
 -/
 
 @[expose] public section
 
 namespace LeanVM.Parameters
 
-open CompPoly.Extension Polynomial
+/-! ## Powers by squaring -/
 
-abbrev K : Type := BF64
+/-- `acc · b^n` by squaring, `n`'s bits from the lowest. `fuel` bounds the steps; `n` steps
+suffice. -/
+def powBySquaring {α : Type} [Mul α] : (fuel : Nat) → α → Nat → α → α
+  | 0, _, _, acc => acc
+  | fuel + 1, b, n, acc =>
+    if n = 0 then acc
+    else powBySquaring fuel (b * b) (n / 2) (if n % 2 = 1 then acc * b else acc)
 
-/-- Decode a polynomial-basis word, reducing its integer representation modulo `2^64`.
-This is a wire encoding, distinct from the characteristic-two natural-number cast. -/
-def K.ofBits (n : ℕ) : K := BF64.ofBitVec (BitVec.ofNat 64 n)
+/-! ## `K` -/
 
-/-- Decide equality through bit coordinates, keeping kernel comparisons of computed words
-free of the dependent transport introduced by the upstream derived instance. -/
-instance instDecidableEqK : DecidableEq K := fun a b ↦
-  decidable_of_iff (a.toBitVec = b.toBitVec) BF64.toBitVec_injective.eq_iff
+instance : Zero K := ⟨⟨0⟩⟩
+instance : One K := ⟨⟨1⟩⟩
+
+/-- The sum: the lanes' `xor`. -/
+def K.add (a b : K) : K := ⟨a.lane ^^^ b.lane⟩
+
+instance : Add K := ⟨K.add⟩
+
+/-- In characteristic two, `-a = a`. -/
+instance : Neg K := ⟨fun a ↦ a⟩
+
+/-- In characteristic two, `a - b = a + b`. -/
+instance : Sub K := ⟨fun a b ↦ a + b⟩
+
+instance : Mul K := ⟨K.mul⟩
+
+/-- Powers by squaring, rebuilt from the lane so that unfolding a power stops at the constructor. -/
+def K.pow (a : K) (n : Nat) : K := ⟨(powBySquaring n a n 1).lane⟩
+
+instance : Pow K Nat := ⟨K.pow⟩
+
+/-- `a^(2^k)`, by `k` squarings. -/
+def K.powTwoPow (a : K) : Nat → K
+  | 0 => a
+  | k + 1 => K.powTwoPow (a * a) k
+
+/-- The inverse, `a^(2^64 - 2)` (Fermat), and `0` at `0`, computed by Itoh and Tsujii's addition
+chain: with `u_n = a^(2^n - 1)`, `u_(m+n) = u_m^(2^n) · u_n` climbs from `u_1 = a` to `u_63`, and
+`a^(2^64 - 2) = u_63^2`. -/
+def K.inv (a : K) : K :=
+  if a = 0 then 0 else
+    let u1 := a
+    let u2 := K.powTwoPow u1 1 * u1
+    let u3 := K.powTwoPow u2 1 * u1
+    let u6 := K.powTwoPow u3 3 * u3
+    let u7 := K.powTwoPow u6 1 * u1
+    let u14 := K.powTwoPow u7 7 * u7
+    let u15 := K.powTwoPow u14 1 * u1
+    let u30 := K.powTwoPow u15 15 * u15
+    let u31 := K.powTwoPow u30 1 * u1
+    let u62 := K.powTwoPow u31 31 * u31
+    let u63 := K.powTwoPow u62 1 * u1
+    u63 * u63
+
+instance : Inv K := ⟨K.inv⟩
+
+/-- Decode a polynomial-basis word, reducing its integer representation modulo `2^64`. -/
+def K.ofBits (n : Nat) : K := ⟨UInt64.ofNat n⟩
 
 /-- `g = x`, the word `0x2`. Its order `2^64 - 1` is proved (`orderOf_g`), not assumed. -/
 def g : K := K.ofBits 0x2
 
-/-! ## `E`'s modulus -/
-
-noncomputable def ePoly : Polynomial K := X ^ 2 + C g * X + 1
-
-def eParams : ExtensionParams K where
-  d := 2
-  two_le := le_rfl
-  lower := #v[1, g]
-  q := 2 ^ 64
-
-instance : Fact (Nat.card K = eParams.q) := ⟨BF64.nat_card_bf64⟩
-
-theorem eParams_poly : eParams.poly = ePoly := by
-  have h0 : eParams.lowerCoeff ⟨0, by decide⟩ = 1 := rfl
-  have h1 : eParams.lowerCoeff ⟨1, by decide⟩ = g := rfl
-  rw [ExtensionParams.poly, ePoly]
-  show X ^ 2 + (∑ i : Fin 2, C (eParams.lowerCoeff i) * X ^ (i : ℕ)) = X ^ 2 + C g * X + 1
-  rw [Fin.sum_univ_two, show eParams.lowerCoeff (0 : Fin 2) = 1 from h0,
-    show eParams.lowerCoeff (1 : Fin 2) = g from h1]
-  simp only [map_one, pow_zero, Fin.val_zero, Fin.val_one, pow_one, one_mul]
-  ring
-
-theorem ePoly_irreducible : Irreducible ePoly := FieldModulus.irreducible
-
-instance : Fact (Irreducible eParams.poly) := ⟨eParams_poly ▸ ePoly_irreducible⟩
-
 /-! ## `E` and its limbs -/
 
-abbrev E : Type := Ext eParams
-
-/-- The embedding `K ↪ E` as the `y^0` limb; it is `algebraMap K E` by `rfl`. -/
-abbrev ofK (a : K) : E := Ext.ofBase a
+/-- `E = K[y]/(y^2 + x·y + 1)`: the word `c0 + c1·y`. -/
+structure E where
+  /-- The word `c0 + c1·y`. -/
+  ofLimbs ::
+  /-- The coefficient of `y^0`. -/
+  c0 : K
+  /-- The coefficient of `y^1`. -/
+  c1 : K
+  deriving DecidableEq, Inhabited
 
 /-- Limb `i` of a word: the coefficient of `y^i`. -/
-abbrev E.limb (x : E) (i : Fin 2) : K := Ext.coeff x i
+def E.limb (x : E) (i : Fin 2) : K := if i = 0 then x.c0 else x.c1
 
-/-- The word `c0 + c1·y`. -/
-def E.ofLimbs (c0 c1 : K) : E := Ext.ofVector #v[c0, c1]
+/-! ## `E`'s arithmetic
+
+Named definitions, so that unfolding one never runs a loop on a symbolic word. -/
+
+/-- The embedding `K ↪ E` as the `y^0` limb. -/
+def ofK (a : K) : E := ⟨a, 0⟩
+
+/-- `0` of `E`. -/
+def E.zero : E := ⟨0, 0⟩
+
+/-- `1` of `E`. -/
+def E.one : E := ⟨1, 0⟩
+
+/-- The sum, limb by limb. -/
+def E.add (x y : E) : E := ⟨x.c0 + y.c0, x.c1 + y.c1⟩
+
+/-- The product, `y^2` reduced to `x·y + 1`:
+`(a0 + a1·y)(b0 + b1·y) = a0·b0 + a1·b1 + (a0·b1 + a1·b0 + a1·b1·x)·y`. -/
+def E.mul (x y : E) : E :=
+  let c := x.c1 * y.c1
+  ⟨x.c0 * y.c0 + c, x.c0 * y.c1 + x.c1 * y.c0 + c * g⟩
+
+instance : Zero E := ⟨E.zero⟩
+instance : One E := ⟨E.one⟩
+instance : Add E := ⟨E.add⟩
+
+/-- In characteristic two, `-x = x`. -/
+instance : Neg E := ⟨fun x ↦ x⟩
+
+/-- In characteristic two, `x - y = x + y`. -/
+instance : Sub E := ⟨fun x y ↦ x + y⟩
+
+instance : Mul E := ⟨E.mul⟩
+
+/-- Powers by squaring. -/
+def E.pow (x : E) (n : Nat) : E := powBySquaring n x n 1
+
+instance : Pow E Nat := ⟨E.pow⟩
+
+/-- The norm to `K`, `N(x) = x·x̄ = c0^2 + g·c0·c1 + c1^2`, with the conjugate
+`x̄ = (c0 + g·c1) + c1·y`. -/
+def E.norm (x : E) : K := x.c0 * x.c0 + g * x.c0 * x.c1 + x.c1 * x.c1
+
+/-- The inverse by the norm, `x⁻¹ = x̄ · N(x)⁻¹`; `0⁻¹ = 0`. -/
+def E.inv (x : E) : E :=
+  let n := (E.norm x)⁻¹
+  ⟨(x.c0 + g * x.c1) * n, x.c1 * n⟩
+
+instance : Inv E := ⟨E.inv⟩
 
 def IsInK (x : E) : Prop := x.limb 1 = 0
 
 instance : DecidablePred IsInK :=
   fun x ↦ inferInstanceAs (Decidable (x.limb 1 = 0))
 
-abbrev addressOfIndex (i : ℕ) : K := g ^ i
-
-/-- A `K` word from a 64-bit lane: bit `i` of the lane is the coefficient of `x^i`. -/
-def K.ofLane (w : UInt64) : K := BF64.ofBitVec w.toBitVec
-
-/-- The 64-bit lane of a `K` word: bit `i` is the coefficient of `x^i`. -/
-def K.lane (a : K) : UInt64 := ⟨a.toBitVec⟩
+abbrev addressOfIndex (i : Nat) : K := g ^ i
 
 /-- The eight little-endian bytes of a `K` word. -/
 def K.toBytes (a : K) : List UInt8 := Protocol.KeccakHash.wordBytes a.lane
@@ -133,7 +203,7 @@ namespace LeanVM.Protocol.Verifier
 
 open LeanVM.Parameters
 
-def eOfNat (n : ℕ) : E := ofK (K.ofBits n)
+def eOfNat (n : Nat) : E := ofK (K.ofBits n)
 
 /-- The generator `x` whose powers index the bytecode and the memory: `g` in limb `0`. -/
 def gen : E := eOfNat 2

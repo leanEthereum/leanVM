@@ -6,8 +6,6 @@
 
 module
 
-import FastFields.QuadExt
-import FastFields.FieldWords
 public import LeanVM.Protocol.Field
 public import LeanVM.Semantics.KeccakCells
 public import LeanVM.Protocol.ToArkLib.Oracles

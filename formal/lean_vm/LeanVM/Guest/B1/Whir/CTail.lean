@@ -119,7 +119,7 @@ theorem osTailRound_complete {tch j : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c
       have hargs : (st.fs ++ [cu.2.1, st.claim, osTabs]).map (fun i ↦ σ1 (.n i)) =
           st.fsv σ ++ [st.cur σ, σ (.n st.claim), σ (.n osTabs)] := by
         simp only [List.map_append, List.map_cons, List.map_nil, OsSt.fsv]
-        congr 1
+        refine congrArg₂ (· ++ ·) ?_ ?_
         · exact List.map_congr_left fun f hf ↦ ha1 f (hsf.below.fs f hf)
         · rw [e, ha1 _ hsf.below.claim, ha1 osTabs (by have := hsf.k; show 11 < st.k; omega)]; rfl
       rw [hargs]

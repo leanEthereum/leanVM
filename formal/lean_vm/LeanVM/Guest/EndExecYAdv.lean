@@ -11,6 +11,7 @@ public import Statement.Data.AdviceHints
 import all Statement.Data.AdviceHints
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.B2C.KernelList
+import Mathlib.Data.Nat.Notation
 public import Statement.LeanVmGuest
 
 /-!

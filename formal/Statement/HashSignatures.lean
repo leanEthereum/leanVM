@@ -12,12 +12,10 @@ encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPay
 each scheme laying out its own address; and, over a permutation `π` in any monad (namespace
 `HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths every
 chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle trees
-(`buildTree`).
+(`buildTree`); and uniform bytes from coins (`uniformBytes`), both schemes' secret keys.
 -/
 
 @[expose] public section
-
-open OracleComp OracleSpec ENNReal
 
 namespace HashSig
 
@@ -72,7 +70,8 @@ def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
-def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
+def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat :=
+  (List.ofFn fun i ↦ (word i).val).sum
 
 /-- `prefix || address || payload`: the input of both schemes' tweakable hash
 `Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
@@ -144,5 +143,9 @@ def keccakHash (input : HashInput) : m HashOutput :=
     <$> keccak256With π input
 
 end OverPermutation
+
+/-- **`n` uniform bytes**: one coin over the `256` values of each byte, in index order. -/
+def uniformBytes (n : Nat) : Rpm.Coins (Vector UInt8 n) :=
+  Vector.ofFnM fun _ ↦ (UInt8.ofNat ∘ Fin.val) <$> Rpm.coin 255
 
 end HashSig

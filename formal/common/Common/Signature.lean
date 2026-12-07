@@ -23,8 +23,8 @@ in leanXMSS and leanSPHINCS, is `digestBytesEquivBitVec`, the bytes read little 
   included. These are the games of `lean_xmss` and `lean_sphincs`, written for any scheme.
 * **The RPM game** (`rpmGameH`, `rpmExperimentH`, `Common.HashOracle`): the same game where `H` is
   Keccak-256, the sponge over the random permutation `π` read through `e`, and the adversary also
-  queries `π` and `π⁻¹` and Keccak-256 itself. The statement's game, whose adversary queries `π`
-  and `π⁻¹` alone, is this one with each hash call expanded into its permutation calls
+  queries `π` and `π⁻¹` and Keccak-256 itself. The SUF-CMA game (`Common.SufCma`), whose adversary
+  queries `π` and `π⁻¹` alone, is this one with each hash call expanded into its permutation calls
   (`Common.PiOnly`).
 
 `rpm_le_romB` (on the bytes of the states): for an RPM adversary `A`, the ROM adversary `romAdv A`

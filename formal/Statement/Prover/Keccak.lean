@@ -36,12 +36,12 @@ def openFold (st : OpenState) (c : E) : OpenState :=
 /-! ## The column at a point -/
 
 /-- The column's `64` slots at the steps' point `inst`: `Σ_x eq(inst, x)·col(x + 2^h·o)`. -/
-def slotWords (col : ℕ → K) (h : ℕ) (inst : List E) : Array E :=
+def slotWords (col : Nat → K) (h : Nat) (inst : List E) : Array E :=
   let eq := eqTable inst
   Array.ofFn (n := 64) fun o ↦ sumRange (2 ^ h) fun x ↦ eq.getD x 0 * ofK (col (x + 2 ^ h * o.val))
 
 /-- The weight the opening puts at slot `o`, slice `z`. -/
-def slotWeightOf (segments : List E) (w : Array E) (first count o z : ℕ) : E :=
+def slotWeightOf (segments : List E) (w : Array E) (first count o z : Nat) : E :=
   if 25 * first ≤ o ∧ o < 25 * (first + count) ∧ z < 64 then
     segments.getD (o / 25 - first) 0 * w.getD (64 * (o % 25) + z) 0 else 0
 
@@ -50,24 +50,24 @@ def slotWeightOf (segments : List E) (w : Array E) (first count o z : ℕ) : E :
 /-- The claim at depth `12` restricted to each instance `i < 16`:
 `Σ_z eq(point, z) Σ_j w_j·[bit j of instance i's committed input]`, the words read by byte
 tables of the weights. -/
-def phiTable (col : ℕ → K) (P : ℕ) (claim : KeccakClaim) : Array E :=
+def phiTable (col : Nat → K) (P : Nat) (claim : KeccakClaim) : Array E :=
   let eq := eqTable claim.point
   let w := claim.weights.toArray
   let tabs : Array (Array (Array E)) :=
     Array.ofFn (n := 25) fun l ↦ laneTabs (fun j ↦ w.getD j 0) l.val
   Array.ofFn (n := 16) fun i ↦ sumRange (2 ^ (P + 1)) fun z ↦
     eq.getD z 0 * sumRange 25 fun l ↦ wordDot (tabs.getD l #[])
-      (col (i.val + 16 * (z % 2 ^ P) + 2 ^ (P + 4) * (25 * (z / 2 ^ P) + l))).toBitVec.toNat
+      (col (i.val + 16 * (z % 2 ^ P) + 2 ^ (P + 4) * (25 * (z / 2 ^ P) + l))).lane.toNat
 
 /-- The slices of the column's slots at the steps' point `a`: entry `(o, z)` is
 `Σ_x eq(a, x)·[bit z of col(x + 2^h·o)]`. -/
-def sliceTable (col : ℕ → K) (h : ℕ) (a : List E) : Array (Array E) :=
+def sliceTable (col : Nat → K) (h : Nat) (a : List E) : Array (Array E) :=
   let eq := eqTable a
   Array.ofFn (n := 64) fun o ↦ (List.range (2 ^ h)).foldl (fun acc x ↦
-    addBits (eq.getD x 0) (col (x + 2 ^ h * o.val)).toBitVec.toNat 64 acc) (Array.replicate 64 0)
+    addBits (eq.getD x 0) (col (x + 2 ^ h * o.val)).lane.toNat 64 acc) (Array.replicate 64 0)
 
 /-- **The inputs' opening**: the instance rounds, the slot rounds, the `64` slices. -/
-def inputProve (col : ℕ → K) (P : ℕ) (claim : KeccakClaim) : Script Unit :=
+def inputProve (col : Nat → K) (P : Nat) (claim : KeccakClaim) : Script Unit :=
   let mu : Array E := Array.ofFn (n := 16) fun i ↦ claim.mu.getD i.val 0
   (sumcheckBy openRound openFold (List.replicate 4 none) ⟨1, [(mu, phiTable col P claim)]⟩).bind
     fun y ↦
@@ -86,7 +86,7 @@ def inputProve (col : ℕ → K) (P : ℕ) (claim : KeccakClaim) : Script Unit :
 
 /-- **The honest prover of `verifyKeccak`** on the column `col` (`2^(P + 4)` steps), the output
 lanes' claims `output` at `inst`. -/
-def keccakProve (col : ℕ → K) (P : ℕ) (inst output : List E) : Script Unit :=
+def keccakProve (col : Nat → K) (P : Nat) (inst output : List E) : Script Unit :=
   let V := slotWords col (P + 4) inst
   (Script.grindBits (grindingBits (keccakSegmentBits + keccakLaneBits))).bind fun _ ↦
   (Script.sampleN keccakSegmentBits).bind fun segment ↦
@@ -106,7 +106,7 @@ def keccakProve (col : ℕ → K) (P : ℕ) (inst output : List E) : Script Unit
 /-- **The honest prover of the Keccak phase** (`keccakPhase`):
 the reduction on `q_keccak`'s words (the column `qkeccak` of `cols`), the `KECCAK` table of
 log-height `τ`, at its point and output lanes (`evaluations`). -/
-def keccakPhaseProve (τ : ℕ) (cols : Array (Array K)) (evaluations : List (List E × List E)) :
+def keccakPhaseProve (τ : Nat) (cols : Array (Array K)) (evaluations : List (List E × List E)) :
     Script Unit :=
   let qk := cols.getD qkeccak #[]
   let table := evaluations.getD opKeccak ([], [])

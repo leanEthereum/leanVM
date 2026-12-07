@@ -36,12 +36,12 @@ namespace LeanVM.Protocol.Compile
 
 open LeanVM.Parameters LeanVM.Semantics
 
-def dsObserve : ℕ := 1
+def dsObserve : Nat := 1
 
-def dsPowNonce : ℕ := 4
+def dsPowNonce : Nat := 4
 
 /-- At most this many scalars wait to be absorbed: the rate's `16` lanes, four per scalar. -/
-def rateScalars : ℕ := 4
+def rateScalars : Nat := 4
 
 /-- The duplex sponge: the Keccak state, the scalars waiting to be absorbed (at most
 `rateScalars`), each with its tag, and the challenge a grind drew. -/
@@ -49,11 +49,11 @@ structure Sponge where
   /-- The Keccak state the last permutation left. -/
   state : KeccakState
   /-- The scalars waiting to be absorbed, each with its tag, in order. -/
-  pending : List (E × ℕ)
+  pending : List (E × Nat)
   /-- The challenge a grind's permutation drew, which the next squeeze returns. -/
   ground : Option E := none
 
-def pendingLanes (pending : List (E × ℕ)) : List UInt64 :=
+def pendingLanes (pending : List (E × Nat)) : List UInt64 :=
   pending.flatMap fun (x, tag) ↦ [(x.limb 0).lane, (x.limb 1).lane, 0, tag.toUInt64]
 
 def duplexInput (sponge : Sponge) : KeccakState :=
@@ -77,7 +77,7 @@ def duplex (sponge : Sponge) : m Sponge := do
 
 /-- Absorb a scalar with a tag: a full queue is permuted first. No ground challenge may wait:
 the verifier's runs (`run`, below) reject there. -/
-def absorb (sponge : Sponge) (x : E) (tag : ℕ) : m Sponge := do
+def absorb (sponge : Sponge) (x : E) (tag : Nat) : m Sponge := do
   let sponge ← if sponge.pending.length = rateScalars then duplex π sponge else pure sponge
   pure { sponge with pending := sponge.pending ++ [(x, tag)] }
 
@@ -114,12 +114,12 @@ inductive VerifierProgram (α : Type) : Type where
   | sample (k : E → VerifierProgram α)
   /-- Check a proof of work of `bits` bits, the nonce read, absorbed and permuted. The programs
   build it with `bits ≥ 1` only (`grindProofOfWork`). -/
-  | grind (bits : ℕ) (k : VerifierProgram α)
+  | grind (bits : Nat) (k : VerifierProgram α)
   /-- Read a Merkle root as two scalars (`digestFromHalves`), the committed matrix being
   `2^height` leaves of `width` words, each `width - row` zeros then its row of `row` words. -/
-  | commit (height width row : ℕ) (k : VerifierProgram α)
+  | commit (height width row : Nat) (k : VerifierProgram α)
   /-- Open the `i`-th commitment at `positions` (`openWith`); continue with the leaves. -/
-  | query (i : ℕ) (positions : List ℕ) (k : List (List K) → VerifierProgram α)
+  | query (i : Nat) (positions : List Nat) (k : List (List K) → VerifierProgram α)
 
 namespace VerifierProgram
 
@@ -140,7 +140,7 @@ instance : Monad VerifierProgram where
 
 def readScalar : VerifierProgram E := read ret
 
-def readScalars : ℕ → VerifierProgram (List E)
+def readScalars : Nat → VerifierProgram (List E)
   | 0 => ret []
   | n + 1 => do
     let x ← readScalar
@@ -149,7 +149,7 @@ def readScalars : ℕ → VerifierProgram (List E)
 
 def sampleChallenge : VerifierProgram E := sample ret
 
-def sampleChallenges : ℕ → VerifierProgram (List E)
+def sampleChallenges : Nat → VerifierProgram (List E)
   | 0 => ret []
   | n + 1 => do
     let x ← sampleChallenge
@@ -158,13 +158,14 @@ def sampleChallenges : ℕ → VerifierProgram (List E)
 
 /-- Check a proof of work of `bits` bits. A grind of zero bits is nothing: no nonce, no
 permutation, no step of the program. -/
-def grindProofOfWork (bits : ℕ) : VerifierProgram Unit :=
+def grindProofOfWork (bits : Nat) : VerifierProgram Unit :=
   if bits = 0 then ret () else grind bits (ret ())
 
 /-- Read a commitment to `2^height` leaves of `width` words, each zeros then a row of `row`. -/
-def readCommitment (height width row : ℕ) : VerifierProgram Unit := commit height width row (ret ())
+def readCommitment (height width row : Nat) : VerifierProgram Unit :=
+  commit height width row (ret ())
 
-def queryOpenings (i : ℕ) (positions : List ℕ) : VerifierProgram (List (List K)) :=
+def queryOpenings (i : Nat) (positions : List Nat) : VerifierProgram (List (List K)) :=
   query i positions ret
 
 def require (c : Prop) [Decidable c] : VerifierProgram Unit := if c then ret () else fail
@@ -180,12 +181,12 @@ abbrev Proof : Type := Bytes
 
 /-- The proof-of-work predicate on the third lane of the permutation that absorbed the nonce: its
 low `bits` bits are zero, all `64` of them from `64` bits on. -/
-def powOk (bits : ℕ) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0)
+def powOk (bits : Nat) (pow : UInt64) : Bool := decide (pow.toNat % 2 ^ bits = 0)
 
 /-- One query's opening as the verifier rebuilds it: the position, the leaf's words and the
 siblings from the leaf up. -/
 structure Opening where
-  leafIndex : ℕ
+  leafIndex : Nat
   leaf : List K
   /-- The siblings from the leaf up. -/
   path : List Digest256
@@ -202,13 +203,13 @@ structure VerifierProgramState where
   sponge : Sponge
   /-- The bytes not yet read: absorbed items are read from the front, openings from the back. -/
   proof : Bytes
-  roots : List (Digest256 × ℕ × ℕ × ℕ)
+  roots : List (Digest256 × Nat × Nat × Nat)
   read : Read := {}
 
 /-! ## Reading bytes -/
 
 /-- The first `n` bytes and the rest, if there are `n`. -/
-def takeBytes (n : ℕ) (bytes : Bytes) : Option (Bytes × Bytes) :=
+def takeBytes (n : Nat) (bytes : Bytes) : Option (Bytes × Bytes) :=
   if (bytes.take n).length = n then some (bytes.take n, bytes.drop n) else none
 
 /-- A word: eight bytes, little-endian. -/
@@ -222,7 +223,7 @@ def takeScalar (bytes : Bytes) : Option (E × Bytes) := do
   pure (E.ofLimbs c0 c1, bytes)
 
 /-- `n` words. -/
-def takeWords : ℕ → Bytes → Option (List K × Bytes)
+def takeWords : Nat → Bytes → Option (List K × Bytes)
   | 0, bytes => some ([], bytes)
   | n + 1, bytes => do
     let (w, bytes) ← takeWord bytes
@@ -230,12 +231,12 @@ def takeWords : ℕ → Bytes → Option (List K × Bytes)
     pure (w :: ws, bytes)
 
 /-- The last `n` bytes and the bytes before them, if there are `n`. -/
-def takeBytesBack (n : ℕ) (bytes : Bytes) : Option (Bytes × Bytes) :=
+def takeBytesBack (n : Nat) (bytes : Bytes) : Option (Bytes × Bytes) :=
   if n ≤ bytes.length then some (bytes.drop (bytes.length - n), bytes.take (bytes.length - n))
   else none
 
 /-- A row of `n` words from the back: the last `8n` bytes, its words little-endian in order. -/
-def takeRowBack (n : ℕ) (bytes : Bytes) : Option (List K × Bytes) := do
+def takeRowBack (n : Nat) (bytes : Bytes) : Option (List K × Bytes) := do
   let (row, rest) ← takeBytesBack (8 * n) bytes
   let (words, _) ← takeWords n row
   pure (words, rest)
@@ -247,12 +248,12 @@ def takeDigestBack (bytes : Bytes) : Option (Digest256 × Bytes) :=
       rest)
 
 /-- Node `i` beside its sibling: the parent's index, the left node and the right one. -/
-def beside (i : ℕ) (node sibling : Digest256) : ℕ × Digest256 × Digest256 :=
+def beside (i : Nat) (node sibling : Digest256) : Nat × Digest256 × Digest256 :=
   if i % 2 = 0 then (i / 2, node, sibling) else (i / 2, sibling, node)
 
 /-- One level of an opening's nodes, ascending, each beside its sibling: the next node where it is
 the sibling, else a digest read from the back. -/
-def pairUp : List (ℕ × Digest256) → Bytes → Option (List (ℕ × Digest256 × Digest256) × Bytes)
+def pairUp : List (Nat × Digest256) → Bytes → Option (List (Nat × Digest256 × Digest256) × Bytes)
   | [], bytes => some ([], bytes)
   | [(i, node)], bytes =>
     (takeDigestBack bytes).map fun (sibling, bytes) ↦ ([beside i node sibling], bytes)
@@ -269,11 +270,12 @@ section Run
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 := keccak256With π (leaf.flatMap K.toBytes)
+abbrev merkleLeafDigestWith (leaf : List K) : m Digest256 :=
+  keccak256With π (leaf.flatMap K.toBytes)
 
 /-- Climb a Merkle path from `node` at position `q`: at each level the position's low bit says
 whether `node` is the left child. -/
-def climb : Digest256 → ℕ → List Digest256 → m Digest256
+def climb : Digest256 → Nat → List Digest256 → m Digest256
   | node, _, [] => pure node
   | node, q, s :: ss => do
     let parent ← if q % 2 = 0 then keccak256With π (digestBytes node ++ digestBytes s)
@@ -282,8 +284,8 @@ def climb : Digest256 → ℕ → List Digest256 → m Digest256
 
 /-- Climb `height` levels from `nodes`, ascending, reading from the back each sibling no node gives:
 every level's pairs, leaves first, and the nodes they reach. -/
-def climbLevels : ℕ → List (ℕ × Digest256) → Bytes →
-    m (Option (List (List (ℕ × Digest256 × Digest256)) × List (ℕ × Digest256) × Bytes))
+def climbLevels : Nat → List (Nat × Digest256) → Bytes →
+    m (Option (List (List (Nat × Digest256 × Digest256)) × List (Nat × Digest256) × Bytes))
   | 0, nodes, bytes => pure (some ([], nodes, bytes))
   | height + 1, nodes, bytes => match pairUp nodes bytes with
     | none => pure none
@@ -295,7 +297,7 @@ def climbLevels : ℕ → List (ℕ × Digest256) → Bytes →
       | some (levels, top, bytes) => pure (some (pairs :: levels, top, bytes))
 
 /-- The sibling of node `q` among a level's pairs. -/
-def siblingIn (pairs : List (ℕ × Digest256 × Digest256)) (q : ℕ) : Digest256 :=
+def siblingIn (pairs : List (Nat × Digest256 × Digest256)) (q : Nat) : Digest256 :=
   match pairs.find? (·.1 = q / 2) with
   | some (_, l, r) => if q % 2 = 0 then r else l
   | none => default
@@ -305,10 +307,10 @@ the leaves at the distinct positions, ascending, each `width - row` zeros then a
 read; then, a level at a time from the leaves up, each node beside its sibling, a digest read where
 no other node gives it; reject unless every node reached at the top is `root`, or if the bytes run
 out. Each query's opening, in order, and the bytes left before those read. -/
-def openWith (root : Digest256) (height width row : ℕ) (positions : List ℕ) (bytes : Bytes) :
+def openWith (root : Digest256) (height width row : Nat) (positions : List Nat) (bytes : Bytes) :
     m (Option (List Opening × Bytes)) := do
   let distinct := positions.eraseDups.mergeSort (· ≤ ·)
-  let leaves? := distinct.foldlM (m := Option) (init := (([] : List (ℕ × List K)), bytes))
+  let leaves? := distinct.foldlM (m := Option) (init := (([] : List (Nat × List K)), bytes))
     fun (acc, bytes) q ↦
     (takeRowBack row bytes).map fun (words, bytes) ↦
       (acc ++ [(q, List.replicate (width - row) 0 ++ words)], bytes)

@@ -25,6 +25,15 @@ public import Common.UniformBytes
 public import Common.KnownAnswers
 public import Common.Transport
 public import Common.Codeword
+public import Common.RandomPermutation
+public import Common.Probability
+public import Common.FieldModulus
+public import Common.FieldBridge
+public import Common.Log2Ceil
+public import Common.SufCma
+public import Common.SufCmaRpm
+public import Common.MonadMorphism
+public import Common.SchemeNaturality
 
 /-! The random-permutation model and the indifferentiability of the sponge (Keccak-256) from a
 random oracle, with one oracle (`H`) or two (`H` and direct permutation calls `F`), the transfer of
@@ -34,8 +43,9 @@ expanded into permutation calls (`Common.PiOnly`), the duplex lemma: challenges 
 over the random function `F` are a random oracle of the roots, up to capacity collisions
 (`Common.SeedDuplex.duplex_le`), the laws of the statement's byte codecs (`Common.Codec`), the
 number of target-sum codewords (`Common.Codeword`) and the lazy random oracle's fresh tables
-(`Common.FreshTable`). The build fails if the axiom footprint of the main theorems ever grows beyond
-Lean's three standard axioms. -/
+(`Common.FreshTable`), and the statement's fields and probabilities as CompPoly's and VCVio's
+(`Common.FieldBridge`, `Common.Probability`). The build fails if the axiom footprint of the main
+theorems ever grows beyond Lean's three standard axioms. -/
 
 /-- info: 'Common.indifferentiability' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -116,3 +126,31 @@ Lean's three standard axioms. -/
 #guard_msgs (whitespace := lax) in
 #print axioms Common.run_rerun
 
+/-- info: 'Rpm.Pr_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Rpm.Pr_run
+
+/-- info: 'LeanVM.Parameters.K.ringEquivBF' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanVM.Parameters.K.ringEquivBF
+
+/-- info: 'LeanVM.Parameters.E.ringEquivExt' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanVM.Parameters.E.ringEquivExt
+
+/-- info: 'LeanVM.Parameters.instFieldE' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanVM.Parameters.instFieldE
+
+/-- info: 'LeanVM.Parameters.instFieldK' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanVM.Parameters.instFieldK
+
+/-- info: 'Rpm.SufCma.stronglyUnforgeable_iff_vcv' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Rpm.SufCma.stronglyUnforgeable_iff_vcv

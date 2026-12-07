@@ -7,6 +7,7 @@
 module
 
 public import Statement.LeanVmGuest
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The statement's encodings, unfolded
@@ -19,7 +20,7 @@ rather than unfold the instances.
 
 namespace LeanVM.CostMachine
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
 public section

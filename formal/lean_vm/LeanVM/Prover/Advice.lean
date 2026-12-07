@@ -6,6 +6,7 @@
 
 module
 
+import Common.FieldBridge
 public import Statement.Prover.Execute
 
 /-!

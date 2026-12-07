@@ -223,7 +223,7 @@ example (cntFin : K) (m : Vector K 2) : ¬ MemSpec ⟨m, 0, cntFin⟩ bData := b
 /-- An address past the image, `g^4` at `κ = 2`, is no address either. -/
 example (cntFin : K) (m : Vector K 2) : ¬ MemSpec ⟨m, addressOfIndex 4, cntFin⟩ bData := by
   rintro ⟨h⟩
-  rw [MemoryImage.read, gLog?_gpow_eq_none (by rw [bData_logSize]; decide) (by decide),
+  rw [MemoryImage.read, gLog?_gpow_eq_none (by rw [bData_logSize]) (by decide),
     Option.map_none] at h
   cases h
 

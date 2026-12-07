@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.ToMathlib.Finset
+public import Common.FieldBridge
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # `novel_eval` in closed form

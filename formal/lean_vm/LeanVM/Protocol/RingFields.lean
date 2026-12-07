@@ -43,27 +43,26 @@ The declarations live in `LeanVM.Protocol.Ring`.
 
 namespace LeanVM.Protocol.Ring
 
-open LeanVM.Parameters CompPoly.Extension Finset
+open LeanVM.Parameters Finset
 open scoped ENNReal
 
 @[expose] public section
 
 /-- `|E| = 2^128`, counted with `Nat.card`. -/
-theorem natCard_E : Nat.card E = 2 ^ 128 := by
-  rw [Ext.nat_card_ext]
-  rfl
+theorem natCard_E : Nat.card E = 2 ^ 128 := E.nat_card
 
 /-! ## Packing bits into `K` -/
 
-/-- A cell of `K` is its bits packed by the powers of `x`: `a = Σ_{i < 64} a_i · x^i`. -/
-theorem K.eq_sum_bits (a : K) :
-    a = ∑ i : Fin 64, if a.toBitVec.getLsbD i then g ^ (i : ℕ) else 0 := by
+/-- A `BF64` word is its bits packed by the powers of `x`. -/
+theorem bf64_eq_sum_bits (a : BF64) :
+    a = ∑ i : Fin 64, if a.toBitVec.getLsbD i then g.toBF ^ (i : ℕ) else 0 := by
   apply BF64.toQuot_injective
-  have hg : BF64.toQuot g = AdjoinRoot.root BF64.basePoly := by
-    rw [BF64.toQuot, BF64.toPolyBF64, g, K.ofBits, BF64.toBitVec_ofBitVec,
+  have hg : BF64.toQuot g.toBF = AdjoinRoot.root BF64.basePoly := by
+    rw [show g.toBF = BF64.ofBitVec (BitVec.ofNat 64 2) from rfl, BF64.toQuot, BF64.toPolyBF64,
+      BF64.toBitVec_ofBitVec,
       show BitVec.ofNat 64 2 = (1 <<< 1 : BitVec 64) by decide,
       BinaryField.toPoly_one_shiftLeft 1 (by norm_num), pow_one, AdjoinRoot.mk_X]
-  have hsum : ∀ (s : Finset (Fin 64)) (f : Fin 64 → K),
+  have hsum : ∀ (s : Finset (Fin 64)) (f : Fin 64 → BF64),
       BF64.toQuot (∑ i ∈ s, f i) = ∑ i ∈ s, BF64.toQuot (f i) := fun s f ↦ by
     classical
     induction s using Finset.induction_on with
@@ -76,6 +75,19 @@ theorem K.eq_sum_bits (a : K) :
   split
   · rw [map_pow, AdjoinRoot.mk_X, BF64.toQuot_npow, hg]
   · rw [map_zero, BF64.toQuot_zero]
+
+/-- A cell of `K` is its bits packed by the powers of `x`: `a = Σ_{i < 64} a_i · x^i`. -/
+theorem K.eq_sum_bits (a : K) :
+    a = ∑ i : Fin 64, if a.toBitVec.getLsbD i then g ^ (i : ℕ) else 0 := by
+  apply K.toBF_injective
+  have hmap : ∀ (f : Fin 64 → K), (∑ i, f i).toBF = ∑ i, (f i).toBF :=
+    fun f ↦ map_sum K.ringEquivBF f Finset.univ
+  rw [hmap]
+  conv_lhs => rw [bf64_eq_sum_bits a.toBF]
+  refine Finset.sum_congr rfl fun i _ ↦ ?_
+  by_cases h : a.toBitVec.getLsbD i = true
+  · rw [ite_eq_left (show a.toBF.toBitVec.getLsbD i = true from h), ite_eq_left h, K.toBF_pow]
+  · rw [ite_eq_right (show ¬a.toBF.toBitVec.getLsbD i = true from h), ite_eq_right h, K.toBF_zero]
 
 /-! ## `ofK` as a ring hom -/
 
@@ -139,14 +151,6 @@ theorem eq_zero_of_frob_sums_K (d : Fin 64 → K)
 
 /-! ## The limbs of `E` -/
 
-/-- `y ∉ K`. -/
-theorem y_ne_ofK (a : K) : y ≠ ofK a := by
-  intro h
-  have h1 : Ext.coeff (Ext.gen : E) ⟨1, eParams.two_le⟩ =
-      Ext.coeff (ofK a) ⟨1, eParams.two_le⟩ := congrArg (fun z : E ↦ Ext.coeff z _) h
-  rw [Ext.coeff_gen, Ext.coeff_ofBase] at h1
-  simp at h1
-
 /-- `y^(2^k) ∉ K`: the Frobenius maps `K` onto itself and is injective on `E`. -/
 theorem y_frob_ne_ofK (k : ℕ) (a : K) : y ^ 2 ^ k ≠ ofK a := by
   intro h
@@ -201,8 +205,8 @@ theorem ringSwitch_injective (δ : Fin 64 → E)
   have ha := eq_zero_of_frob_sums_K (fun i ↦ (δ i).limb 0) fun k hk ↦ (hsplit k hk).1
   have hb := eq_zero_of_frob_sums_K (fun i ↦ (δ i).limb 1) fun k hk ↦ (hsplit k hk).2
   intro i
-  refine Ext.ext fun j ↦ ?_
-  rw [show Ext.coeff (0 : E) j = 0 from Ext.coeff_zero (P := eParams) j]
+  refine E.ext fun j ↦ ?_
+  rw [limb_zero]
   fin_cases j
   exacts [ha i, hb i]
 

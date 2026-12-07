@@ -9,6 +9,7 @@ module
 public import Statement.LeanVmVerifier
 public import Mathlib.Tactic.ToAdditive
 public import Mathlib.Tactic.ToDual
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The ladders' rates and queries

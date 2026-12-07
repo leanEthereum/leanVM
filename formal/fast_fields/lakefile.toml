@@ -21,8 +21,8 @@ git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
 
 # CompPoly's `GF(2^64)` on machine words (`FastFields/FieldWords.lean`) and its degree-two
-# extensions unrolled (`FastFields/QuadExt.lean`): proved `@[csimp]` lemmas that make the
-# statement's field arithmetic compile fast and change nothing it means.
+# extensions unrolled (`FastFields/QuadExt.lean`): proved `@[csimp]` lemmas that make CompPoly's
+# field arithmetic compile fast where the proofs compute on it, and change nothing it means.
 [[lean_lib]]
 name = "FastFields"
 globs = ["FastFields.+"]

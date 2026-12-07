@@ -11,6 +11,7 @@ public import LeanVM.Guest.Vc
 public meta import Lean.Elab.Tactic.Simp
 public import Mathlib.Tactic.Attr.Core
 public import Lean.Meta.Tactic.Simp.Simproc
+public import Std.Data.HashMap
 
 /-!
 # The `vc` tactic

@@ -1,6 +1,7 @@
 module
 
-public import Statement.RandomPermutation
+public import Common.RandomPermutation
+public import Common.FieldBridge
 public import Statement.Prover.Witness
 
 /-!
@@ -36,7 +37,8 @@ size bound and a budget (`LeanVM.extractorComputedBy`, `Statement/CostMachine.le
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 `Statement/Prover/Witness.lean`) are the statement's, for the honest prover.
 
-**Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
+**Credits.** `K`'s field structure is pulled back from CompPoly's `BF64` (`Common.FieldBridge`;
+github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher). The inverse
 novel-basis transform is the inverse additive NTT of Lin, Chung and Han (FOCS 2014), as in
 Diamond and Posen, *Polylogarithmic proofs for multilinears over binary towers* (2024),

@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Lang
+public import Mathlib.Logic.Function.Basic
 
 /-!
 # The RAM simulation's interface
@@ -48,6 +49,15 @@ open LeanVM.Ram.Lang (MachineValue MachineProgram Term PrimitiveOperation)
 open LeanVM.CostMachine (Instruction Program State Op limbs)
 
 @[expose] public section
+
+/-- The statement's memory update is `Function.update`. -/
+@[simp] theorem _root_.LeanVM.CostMachine.update_eq_update (m : ℕ → ℕ) (d v : ℕ) :
+    LeanVM.CostMachine.update m d v = Function.update m d v := by
+  funext a
+  by_cases h : a = d
+  · subst h
+    simp [LeanVM.CostMachine.update]
+  · simp [LeanVM.CostMachine.update, h]
 
 /-! ## Registers -/
 

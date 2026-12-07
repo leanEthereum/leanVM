@@ -11,6 +11,7 @@ public import LeanVM.Guest.Code
 public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Data.Functions
 import all LeanVM.Guest.Data.Functions
+import Mathlib.Data.List.Nodup
 
 namespace LeanVM.Guest.Memory
 

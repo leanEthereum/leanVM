@@ -195,12 +195,12 @@ theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
   obtain ⟨d, n⟩ := r
   dsimp only at hF hS hW hH' hp hm hc ⊢
   rw [seedHD_eq, hH', hF, bytecodeWordsF_eq]
-  cases seedWithHash (keccak256With (m := Option) (fwdF (fwdIndex qs))) (Rpm.fwdF0 qs)
+  cases seedWithHash (keccak256With (m := Option) (fwdF (fwdIndex qs))) (RpmVcv.fwdF0 qs)
     (bytecodeWords prog) (publicInputDigest input) with
   | none => rfl
   | some seed =>
     simp only [Option.bind_some, hs seed, upToF_eq, hF]
-    rcases hu : replayUpToS (Rpm.fwdF0 qs) (bytecodeWords prog) (startState π seed) with _ | u
+    rcases hu : replayUpToS (RpmVcv.fwdF0 qs) (bytecodeWords prog) (startState π seed) with _ | u
     · rfl
     obtain ⟨hist, ha⟩ := sizes_of_replayUpToS hu
     obtain ⟨lm, rows, hb⟩ := built_of_decSizes ha

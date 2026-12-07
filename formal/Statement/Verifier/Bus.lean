@@ -32,7 +32,7 @@ def liftOption {α : Type} : Option α → VerifierProgram α
 /-- Read a round polynomial of `count` coefficients, deriving the one the claim fixes, then grind
 for its degree; its coefficients, constant first. The last argument is the equality factor,
 `none` in plain mode. -/
-def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (List E)
+def sumcheckRoundPoly (count : Nat) (claim : E) : Option E → VerifierProgram (List E)
   | none => do
     let constant ← VerifierProgram.readScalar
     let tail ← VerifierProgram.readScalars (count - 2)
@@ -45,7 +45,7 @@ def sumcheckRoundPoly (count : ℕ) (claim : E) : Option E → VerifierProgram (
 
 /-- A sumcheck from `claim`, a round per equality factor (`none` in plain mode), each reading its
 polynomial and sampling its challenge; the challenges in order, and the final claim. -/
-def sumcheck (claim : E) (count : ℕ) : List (Option E) → VerifierProgram (List E × E)
+def sumcheck (claim : E) (count : Nat) : List (Option E) → VerifierProgram (List E × E)
   | [] => return ([], claim)
   | equality :: equalities => do
     let message ← sumcheckRoundPoly count claim equality
@@ -67,11 +67,11 @@ side, and the side's total is the GKR value less the framework and the padding.
 -/
 
 /-- The trees the bus GKR batches: push, pull and count. -/
-def nTrees : ℕ := 3
+def nTrees : Nat := 3
 
 /-- The grind before the fingerprint, unequal push and pull multisets passing the product check
 with probability at most `2^mu / |E|`, `mu` the push depth. -/
-def busGrindingBits (mu : ℕ) : ℕ := grindingBits (2 ^ mu)
+def busGrindingBits (mu : Nat) : Nat := grindingBits (2 ^ mu)
 
 /-- The state of the GKR walk: the push, pull and count trees' values at `point`. -/
 structure GkrState where
@@ -82,7 +82,7 @@ structure GkrState where
 /-- One step of `step` levels of the GKR walk: a grind and the combiner, the sumcheck, every
 tree's children, then a grind for the children's degree `step` in `y`, doubled on the `last`
 layer, whose `y` the table sumcheck's zerocheck reads too. -/
-def gkrStep (step : ℕ) (last : Bool) (state : GkrState) : VerifierProgram GkrState := do
+def gkrStep (step : Nat) (last : Bool) (state : GkrState) : VerifierProgram GkrState := do
   VerifierProgram.grindProofOfWork (grindingBits (nTrees - 1))
   let combiner ← VerifierProgram.sampleChallenge
   let claim := polyEval state.values combiner
@@ -100,7 +100,7 @@ def gkrStep (step : ℕ) (last : Bool) (state : GkrState) : VerifierProgram GkrS
 
 /-- The GKR walk down the remaining depth: one level when it is odd, two otherwise; the step
 that ends the walk is the last. -/
-def gkrLayers : ℕ → GkrState → VerifierProgram GkrState
+def gkrLayers : Nat → GkrState → VerifierProgram GkrState
   | 0, s => return s
   | 1, s => do
     let s ← gkrStep 1 true s
@@ -115,7 +115,7 @@ def gkrLayers : ℕ → GkrState → VerifierProgram GkrState
 
 /-- The GKR walk over trees of depth `depth`: the count root, the GKR point, and the three
 trees' values there. -/
-def verifyGkrGrandProducts (depth : ℕ) : VerifierProgram (E × List E × List E) := do
+def verifyGkrGrandProducts (depth : Nat) : VerifierProgram (E × List E × List E) := do
   let shared ← VerifierProgram.readScalar
   let count ← VerifierProgram.readScalar
   let s ← gkrLayers depth ⟨[shared, shared, count], []⟩
@@ -155,7 +155,7 @@ def blockForm (block : BusBlock) (sideWeights : List E) (sideBeta : E) : Form :=
 /-- One side of the leaf decomposition: the forms with the side's table blocks added, and the
 side's total. A table's form is summed over its padding rows too, whose leaves hold `1` instead:
 the difference, `paddingRows`, is public. -/
-def accumulateSide (forms : List (List Form)) (side : ℕ) (blocks : List BusBlock)
+def accumulateSide (forms : List (List Form)) (side : Nat) (blocks : List BusBlock)
     (sideLayout : BusLayout) (frameworkFingerprints sideWeights : List E) (sideBeta : E)
     (point : List E) (treeValue : E) : List (List Form) × E :=
   let frameworkSelectors := sideLayout.framework.map (·.eqAbove point)
@@ -227,7 +227,7 @@ evaluations at the point's first `h` coordinates.
 
 /-- The tables' weights at the point: coordinate `v` contributes `1 + equalityPoint[v] + r_v`
 to a table taller than `v`, and `r_v` to the others. -/
-def tableWeights (heights : List ℕ) (equalityPoint point : List E) : List E :=
+def tableWeights (heights : List Nat) (equalityPoint point : List E) : List E :=
   point.zipIdx.foldl (fun weights (challenge, coord) ↦
     let equality := 1 + equalityPoint.getD coord 0 + challenge
     List.zipWith (fun weight height ↦ weight * if coord < height then equality else challenge)
@@ -237,7 +237,7 @@ def tableWeights (heights : List ℕ) (equalityPoint point : List E) : List E :=
 terms to `final`, and collect its point and evaluations. Summing as it reads gives the same reads,
 in the same order, as reading every table first. -/
 def tableTerms (constraintPowers formPowers point : List E) :
-    List (Table × ℕ × List Form × E) → ℕ → E → VerifierProgram (E × List (List E × List E))
+    List (Table × Nat × List Form × E) → Nat → E → VerifierProgram (E × List (List E × List E))
   | [], _, final => return (final, [])
   | (table, height, forms, weight) :: rest, cursor, final => do
     let evaluations ← VerifierProgram.readScalars table.width
@@ -251,7 +251,7 @@ def tableTerms (constraintPowers formPowers point : List E) :
 
 /-- The table sumcheck from `target`: each table's point and its columns' evaluations
 there. -/
-def tableSumcheck (heights : List ℕ) (busForms : List (List Form))
+def tableSumcheck (heights : List Nat) (busForms : List (List Form))
     (constraintPowers formPowers equalityPoint : List E) (target : E) : VerifierProgram
     (List (List E × List E)) := do
   let nRounds := heights.foldl max 0

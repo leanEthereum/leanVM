@@ -11,6 +11,7 @@ import LeanVM.Protocol.Verifier.EqKernel
 public import Statement.Verifier.Multilinear
 public import CompPoly.Multilinear.Basic
 import LeanVM.Parameters.Field
+public import Common.FieldBridge
 
 /-!
 # The equality kernel

@@ -185,7 +185,6 @@ theorem asgHint_exact {rd : Reader} {σ : Val} {e : ℕ} (he : e < 2 ^ 36) (e0 :
   have hj : j < 9 := List.mem_range.mp hj
   rw [ed j hj, gen_pow_eq_ofK, ite_eq_right (show ¬ 128 ≤ 0 + 4 * j by omega), Nat.zero_add, Nat.shiftRight_eq_div_pow,
     show 2 ^ (4 * j) = 16 ^ j by rw [pow_mul]; rfl]
-  rfl
 
 /-- **`assert_small_g_power`'s tree on a memory holding the exponent table**: of its frame's words, popping nothing,
 every node exact on the memory. -/

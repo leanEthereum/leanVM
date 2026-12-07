@@ -11,6 +11,7 @@ module
 
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.Coverage
+public import Common.RandomPermutation
 
 namespace LeanVM.Guest
 

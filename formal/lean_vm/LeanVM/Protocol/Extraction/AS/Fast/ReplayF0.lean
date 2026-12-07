@@ -7,7 +7,7 @@ public import LeanVM.Protocol.Extraction.AS.Fast.Replay
 /-!
 # The transcript's `F` answers, in the dictionary
 
-`Rpm.fwdF0` (the forward queries the simulator answers by querying `F`) on the dictionary's table
+`RpmVcv.fwdF0` (the forward queries the simulator answers by querying `F`) on the dictionary's table
 `tagFwd`, written by the transcript's replay as it goes: a forward query at an input no edge holds,
 whose capacity's newest path extended by the block to the input pads no message (`booksD`), books
 its answer (`f0StepD`) before the replay's step (`replayStepD`, together `replayF0StepD`).
@@ -15,11 +15,11 @@ its answer (`f0StepD`) before the replay's step (`replayStepD`, together `replay
 * `Sim.congr`, `WF.congr`: the replay's simulation and invariant read only the replay's tables, so
   a write to another table keeps them; the replay with the bookings simulates `ReplayFast`
   (**`replayF0D_sim`**).
-* `booksD_eq`: on a dictionary simulating the transcript's replay, `booksD` is `Rpm.answersByF`
-  (`Rpm.answersByF_block`: a path's bytes are whole blocks, so the test is on the last block,
+* `booksD_eq`: on a dictionary simulating the transcript's replay, `booksD` is `RpmVcv.answersByF`
+  (`RpmVcv.answersByF_block`: a path's bytes are whole blocks, so the test is on the last block,
   `unpadLenP`).
 * **`fwdD_replayF0D`**: from a dictionary whose replay tables and `tagFwd` are empty, `fwdD` of the
-  replay is `Rpm.fwdF0`.
+  replay is `RpmVcv.fwdF0`.
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -148,8 +148,8 @@ of whole blocks. -/
 theorem booksD_eq {B : ℕ} {σ : TranscriptReplay} {τ : ReplayFast} {d : Dict} {n : ℕ}
     (hστ : ReplayFast.Sim B σ τ) (hs : Sim B τ d n)
     (hσ : ∀ p ∈ σ.spongePaths, p.2.length % rate = 0) (x : KeccakState) :
-    booksD d x = Rpm.answersByF σ x := by
-  rw [Rpm.answersByF_block hσ x]
+    booksD d x = RpmVcv.answersByF σ x := by
+  rw [RpmVcv.answersByF_block hσ x]
   have hf : (Common.forwardLookup σ.edges x).isNone = (d.get (tagKey tagIn (packState x)) == 0) := by
     have h1 := hστ.fwd x
     rw [hs.fwd] at h1
@@ -179,20 +179,20 @@ theorem booksD_eq {B : ℕ} {σ : TranscriptReplay} {τ : ReplayFast} {d : Dict}
 theorem spongePaths_mod (T : List (PermutationQuery KeccakState × KeccakState)) :
     ∀ p ∈ (T.foldl TranscriptReplay.step ⟨[], [(Vector.replicate 25 0, [])]⟩).spongePaths,
       p.2.length % rate = 0 :=
-  Rpm.spongePaths_length_mod T
+  RpmVcv.spongePaths_length_mod T
 
 /-- **The table answers as the transcript's `F` answers**, from a dictionary whose replay tables
 and `tagFwd` are empty. -/
 theorem fwdD_replayF0D (T : List (PermutationQuery KeccakState × KeccakState)) {d : Dict}
     (hf : ∀ t ∈ replayTags, Fresh d t) (hF : Fresh d tagFwd) :
-    fwdD (replayF0D T (replayInitD d).1 (replayInitD d).2).1 = Rpm.fwdF0 T := by
+    fwdD (replayF0D T (replayInitD d).1 (replayInitD d).2).1 = RpmVcv.fwdF0 T := by
   suffices h : ∀ L : List (PermutationQuery KeccakState × KeccakState),
       Sim 0 (L.foldl (ReplayFast.step 0) ReplayFast.init)
         (replayF0D L (replayInitD d).1 (replayInitD d).2).1
         (replayF0D L (replayInitD d).1 (replayInitD d).2).2 ∧
       WF (replayF0D L (replayInitD d).1 (replayInitD d).2).1
         (replayF0D L (replayInitD d).1 (replayInitD d).2).2 ∧
-      fwdD (replayF0D L (replayInitD d).1 (replayInitD d).2).1 = Rpm.fwdF0 L from (h T).2.2
+      fwdD (replayF0D L (replayInitD d).1 (replayInitD d).2).1 = RpmVcv.fwdF0 L from (h T).2.2
   intro L
   induction L using List.reverseRecOn with
   | nil =>
@@ -200,7 +200,7 @@ theorem fwdD_replayF0D (T : List (PermutationQuery KeccakState × KeccakState)) 
     have h0 : (replayInitD d).1.get (tagKey tagFwd (packState z)) = 0 := by
       rw [replayInitD, get_set_ne_tag _ (by decide) (by decide) (by decide)]
       exact hF _
-    simp [replayF0D, fwdD, h0, Rpm.fwdF0]
+    simp [replayF0D, fwdD, h0, RpmVcv.fwdF0]
   | append_singleton L q ih =>
     obtain ⟨hs, hw, hfw⟩ := ih
     rw [replayF0D_append, List.foldl_append, List.foldl_cons, List.foldl_nil]
@@ -219,11 +219,11 @@ theorem fwdD_replayF0D (T : List (PermutationQuery KeccakState × KeccakState)) 
     cases q with
     | inverse w =>
       funext z
-      rw [Rpm.fwdF0_append_inverse, ← hfw]
+      rw [RpmVcv.fwdF0_append_inverse, ← hfw]
       rfl
     | forward x =>
       funext z
-      rw [Rpm.fwdF0_append_forward, ← booksD_eq
+      rw [RpmVcv.fwdF0_append_forward, ← booksD_eq
         (ReplayFast.Sim.foldl L (ReplayFast.Sim.init 0)) hs (spongePaths_mod L) x]
       simp only [f0StepD]
       by_cases hb : booksD dL x

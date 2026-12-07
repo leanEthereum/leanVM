@@ -10,6 +10,7 @@ module
 
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
+import Mathlib.Data.Nat.Init
 
 @[expose] public section
 

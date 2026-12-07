@@ -15,6 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Facts.Guest
 public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.Memory
+import LeanVM.Facts.CommittedSize
 
 /-!
 # Completeness
@@ -51,7 +52,7 @@ placed at the certificates' cells `cert` (`Memory.HonestAt`):
 `guest_complete_within` gives `GuestCompleteWithin b`. `aggregate_complete_of`
 (`LeanVM/Guest/EndRpm.lean`) composes with the protocol's completeness in the random-permutation
 model: the honest prover's proof of that execution is rejected with probability at most
-`completenessError fuel + rpmError (completenessPermCalls fuel)` (`Rpm.completenessRpm`).
+`completenessError fuel + rpmError (completenessPermCalls fuel)` (`RpmVcv.completenessRpm`).
 -/
 
 namespace LeanVM.Guest.End
@@ -139,7 +140,8 @@ theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 30) :
 /-- The committed size of a run on `2^logMem n` words is `sizeOf n` at its counts. -/
 theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ) :
     (⟨_, L, steps⟩ : Execution guestProgram).committedSize =
-      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := rfl
+      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := by
+  simp only [Execution.committedSize_eq_clog, sizeOf]
 
 /-! ## The statement -/
 

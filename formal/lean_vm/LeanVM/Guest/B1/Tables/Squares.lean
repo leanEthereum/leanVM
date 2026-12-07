@@ -12,6 +12,7 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 public import Statement.Field
 import LeanVM.Parameters.Field
+public import Mathlib.Algebra.Group.Defs
 
 /-!
 # The squares of `g`

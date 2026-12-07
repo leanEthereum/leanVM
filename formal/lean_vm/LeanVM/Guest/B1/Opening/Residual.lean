@@ -8,6 +8,7 @@
 module
 
 public import Statement.Field
+public import Common.FieldBridge
 
 /-!
 # `residual_query`

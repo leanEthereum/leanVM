@@ -61,7 +61,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 
 namespace Batch
 
-open LeanVM.Rpm OracleComp OracleSpec in
+open LeanVM.RpmVcv OracleComp OracleSpec in
 /-- **The batching in the random-permutation model.** For a bytecode of power-of-two length and
 a bound `M ≤ 2^64 - 1` on the children's count: an adversary of `QA` queries to `π` and `π⁻¹`
 outputs a proof; the probability that the batching's verifier, Keccak-256 the sponge over `π` and

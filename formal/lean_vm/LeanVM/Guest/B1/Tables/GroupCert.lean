@@ -11,6 +11,8 @@ import LeanVM.Guest.B1.Placement.Common
 public import Statement.Verifier.Layout
 import Cslib.Tactic.Membership
 import Mathlib.Data.List.GetD
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Tactic.Set
 
 /-!
 # Certification by groups (at 40f877dc)

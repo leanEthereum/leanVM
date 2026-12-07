@@ -13,6 +13,7 @@ public import LeanVM.Protocol.Compile.Cost
 public import Statement.Prover.Run
 public import LeanVM.Protocol.WithHash
 import LeanVM.ToMathlib.List
+import Common.MonadMorphism
 
 /-!
 # The honest prover against the random oracles
@@ -292,12 +293,10 @@ section Commute
 
 variable {r : Type → Type} [Monad r] [LawfulMonad r] (impl : QueryImpl KeccakCalls r)
 
-theorem simulateQ_mapM {α β : Type} (f : α → OracleComp KeccakCalls β) :
-    ∀ l : List α, simulateQ impl (l.mapM f) = l.mapM fun a ↦ simulateQ impl (f a)
-  | [] => by simp
-  | a :: l => by
-    simp only [List.mapM_cons, simulateQ_bind, simulateQ_pure]
-    congr 1; funext b; rw [simulateQ_mapM f l]
+theorem simulateQ_mapM {α β : Type} (f : α → OracleComp KeccakCalls β) (l : List α) :
+    simulateQ impl (l.mapM f) = l.mapM fun a ↦ simulateQ impl (f a) :=
+  HashSig.OverPermutation.mapM_natural (fun x ↦ simulateQ impl x) (fun _ ↦ simulateQ_pure ..)
+    (fun _ _ ↦ simulateQ_bind ..) f l
 
 theorem simulateQ_arrayMapM {α β : Type} (f : α → OracleComp KeccakCalls β) (xs : Array α) :
     simulateQ impl (xs.mapM f) = xs.mapM fun a ↦ simulateQ impl (f a) := by

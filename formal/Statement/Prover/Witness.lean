@@ -1,6 +1,7 @@
 module
 
 public import Statement.Verifier.Lib
+public import Std.Data.HashMap
 
 /-!
 # The witness of an execution, executable
@@ -23,22 +24,23 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 /-- Insert `g^i ↦ i` into `m`, keyed by the lane of `g^i`, for the `n` indices `i` from `i₀`,
 where `x = g^i₀`: one multiplication and one insertion per index. -/
-def powIndexFrom : ℕ → ℕ → K → Std.HashMap UInt64 ℕ → Std.HashMap UInt64 ℕ
+def powIndexFrom : Nat → Nat → K → Std.HashMap UInt64 Nat → Std.HashMap UInt64 Nat
   | 0, _, _, m => m
   | n + 1, i, x, m => powIndexFrom n (i + 1) (x * g) (m.insert x.lane i)
 
 /-- **The index of the address space of `2^κ` words**: the lane of `g^i` ↦ `i`, for `i < 2^κ`. -/
-def powIndex (κ : ℕ) : Std.HashMap UInt64 ℕ := powIndexFrom (2 ^ κ) 0 1 ∅
+def powIndex (κ : Nat) : Std.HashMap UInt64 Nat := powIndexFrom (2 ^ κ) 0 1 ∅
 
 /-- The index of address `a` among `2^κ` words, looked up in `idx`: `some i` when `idx` maps the
 lane of `a` to `i < 2^κ` (`addressIndex?`, computed). -/
-def gLogIn (idx : Std.HashMap UInt64 ℕ) (κ : ℕ) (a : K) : Option (Fin (2 ^ κ)) :=
+def gLogIn (idx : Std.HashMap UInt64 Nat) (κ : Nat) (a : K) : Option (Fin (2 ^ κ)) :=
   match idx[a.lane]? with
   | some i => if h : i < 2 ^ κ then some ⟨i, h⟩ else none
   | none => none
 
 /-- **The public boundary** (`HoldsPublicInput`), decided: the memory has between `2^minLogMem`
-and `2^maxLogMem` words, and words `0` and `1` (at the addresses `g^0`, `g^1`) hold the public input. -/
+and `2^maxLogMem` words, and words `0` and `1` (at the addresses `g^0`, `g^1`) hold the public
+input. -/
 def boundaryOK {prog : LeanIsaProgram} (input : PublicInput) (t : Execution prog) : Bool :=
   if h : minLogMem ≤ t.logMemorySize ∧ t.logMemorySize ≤ maxLogMem then
     decide (t.memory ⟨0, Nat.two_pow_pos t.logMemorySize⟩ = input.word0) &&
@@ -62,20 +64,20 @@ structure Step where
   /-- The frame pointer stepped from. -/
   fp : K
   /-- The bytecode slot of `pc`: `pc = g^slot`. -/
-  slot : ℕ
+  slot : Nat
   /-- The instruction fetched at `pc`. -/
   ins : LeanIsaInstruction
 
 /-- The memory reader through the index `memIdx` (`MemoryImage.read`, computed). -/
-def readIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (a : K) : Option E :=
+def readIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) : Option E :=
   (gLogIn memIdx κ a).map img
 
 /-- `n` steps from `r` (`run`, computed through the indices, the instruction of slot `i` read
 from `code`, `prog.code` tabulated), the steps taken pushed on `acc`: the steps and the state
 reached; `none` if a step fails or the machine halts first. -/
-def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram)
-    (code : Vector LeanIsaInstruction (2 ^ prog.logSize)) {κ : ℕ} (img : MemoryImage κ) :
-    ℕ → Registers K → Array Step → Option (Array Step × Registers K)
+def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
+    (code : Vector LeanIsaInstruction (2 ^ prog.logSize)) {κ : Nat} (img : MemoryImage κ) :
+    Nat → Registers K → Array Step → Option (Array Step × Registers K)
   | 0, r, acc => some (acc, r)
   | n + 1, r, acc =>
     if r = Registers.final prog then none
@@ -90,8 +92,8 @@ def stepsFrom (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram)
 
 /-- **The run of a trace**: its `t.steps` steps from the initial state, when they end in the
 final state; `none` otherwise. The program's instructions are tabulated once. -/
-def runSteps (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) (t : Execution prog) :
-    Option (Array Step) :=
+def runSteps (memIdx codeIdx : Std.HashMap UInt64 Nat) (prog : LeanIsaProgram)
+    (t : Execution prog) : Option (Array Step) :=
   match stepsFrom memIdx codeIdx prog (Vector.ofFn prog.instructions) t.memory t.stepCount
       Registers.initial
     #[] with
@@ -99,25 +101,26 @@ def runSteps (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) (
   | none => none
 
 /-- The number of steps of opcode `op` (`Execution.opcodeCount`, computed). -/
-def opCount (steps : Array Step) (op : Opcode) : ℕ :=
+def opCount (steps : Array Step) (op : Opcode) : Nat :=
   steps.countP fun st ↦ decide (st.ins.opcode = op)
 
 /-- The committed size of an execution from its memory log-size and its counts
-(`Execution.committedSize`, with `log2Ceil` for `Nat.clog 2`). -/
-def committedSizeOf (logSize κ : ℕ) (count : Opcode → ℕ) : ℕ :=
-  let height (op : Opcode) : ℕ := 2 ^ log2Ceil (count op)
-  let keccakHeight : ℕ := 2 ^ max (log2Ceil (count .keccak)) 9
+(`Execution.committedSize`). -/
+def committedSizeOf (logSize κ : Nat) (count : Opcode → Nat) : Nat :=
+  let height (op : Opcode) : Nat := 2 ^ log2Ceil (count op)
+  let keccakHeight : Nat := 2 ^ max (log2Ceil (count .keccak)) 9
   3 * 2 ^ κ + 2 ^ logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
     14 * height .jump + 28 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- The greatest committed size the verifier admits, `2^30`. -/
-def maxCommitted : ℕ := 2 ^ 30
+def maxCommitted : Nat := 2 ^ 30
 
 /-! ## The rows -/
 
 /-- The limbs of the word at `a`, zero when there is none (`MemoryImage.limbsAt`, computed). -/
-def limbsIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (a : K) : Vector K 2 :=
+def limbsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (a : K) :
+    Vector K 2 :=
   match readIn memIdx img a with
   | some v => #v[v.limb 0, v.limb 1]
   | none => #v[0, 0]
@@ -125,7 +128,7 @@ def limbsIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) 
 /-- The cells an instruction reads, in the order its row's reads carry them (`readAddrs`,
 computed): a `KECCAK`'s thirteen cells read, then the output cells it writes, the first
 `outCells.cellCount` (a cell it does not write keeps its count). -/
-def addrsIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (fp : K) :
+def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K) :
     LeanIsaInstruction → List K
   | .xor oA oB oC | .mulNative oA oB oC | .jump oA oB oC => [fp * oA, fp * oB, fp * oC]
   | .setConstant o _ => [fp * o]
@@ -136,7 +139,7 @@ def addrsIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) 
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
 `g`, in place; the counts are pushed on `cs`. -/
-def countReads (memIdx : Std.HashMap UInt64 ℕ) (κ : ℕ) :
+def countReads (memIdx : Std.HashMap UInt64 Nat) (κ : Nat) :
     List K → Array K → Array K → Array K × Array K
   | [], cs, ctr => (cs, ctr)
   | a :: rest, cs, ctr =>
@@ -146,17 +149,17 @@ def countReads (memIdx : Std.HashMap UInt64 ℕ) (κ : ℕ) :
 
 /-- The cells a `KECCAK` with these operands reads at `fp`, the zero word where a read fails
 (`keccakInputCells`, computed). -/
-def keccakInputIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (fp : K)
+def keccakInputIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (fp : K)
     (om : Fin 4 → K) (otail ob8 ocap : K) (c : Fin 13) : E :=
   (readIn memIdx img (fp * keccakInputCellOffset om otail ob8 ocap c)).getD 0
 
 /-- The lane `l` of a state, as a `K` word. -/
-def laneK (S : KeccakState) (l : ℕ) : K := K.ofLane (Keccak.lane S l)
+def laneK (S : KeccakState) (l : Nat) : K := K.ofLane (Keccak.lane S l)
 
 /-- The raw row of an instruction executed from `(pc, fp)` (`rowOf`, computed): the typed row of
 its table as an array, with the read counts `c 0, c 1, …` and the bytecode count `rbc`. -/
-def rowIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (pc fp : K) (c : ℕ → K)
-    (rbc : K) : LeanIsaInstruction → Array K
+def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (pc fp : K)
+    (c : Nat → K) (rbc : K) : LeanIsaInstruction → Array K
   | .xor oA oB oC | .mulNative oA oB oC =>
     let vA := limbsIn memIdx img (fp * oA)
     let vB := limbsIn memIdx img (fp * oB)
@@ -182,7 +185,7 @@ def rowIn (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (p
       Array.ofFn (fun j : Fin 26 ↦ c j) ++ #[rbc]
 
 /-- The table of an opcode, in the ensemble's order. -/
-def opTableIdx : Opcode → ℕ
+def opTableIdx : Opcode → Nat
   | .xor => 0
   | .mulNative => 1
   | .setConstant => 2
@@ -202,7 +205,7 @@ structure Rows where
 
 /-- The rows of one more step: its reads take their cells' counts, its bytecode read its slot's,
 and its row is pushed on its table. -/
-def stepRows (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (acc : Rows)
+def stepRows (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (acc : Rows)
     (st : Step) : Rows :=
   -- the fields taken out first, so that each counter array is updated in place
   let ⟨tabs, mem, bc⟩ := acc
@@ -211,7 +214,7 @@ def stepRows (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ)
   ⟨tabs.modify (opTableIdx st.ins.opcode) (·.push row), mem, bc.modify st.slot (g * ·)⟩
 
 /-- **The rows of a run**: one pass over its steps, from empty tables and every counter `1`. -/
-def rowsOf (memIdx : Std.HashMap UInt64 ℕ) {κ : ℕ} (img : MemoryImage κ) (logSize : ℕ)
+def rowsOf (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (logSize : Nat)
     (steps : Array Step) : Rows :=
   steps.foldl (stepRows memIdx img)
     ⟨Array.replicate 6 #[], Array.replicate (2 ^ κ) 1, Array.replicate (2 ^ logSize) 1⟩

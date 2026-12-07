@@ -11,7 +11,6 @@ module
 public import LeanVM.Protocol.EndToEnd.Complete.Claims
 public import LeanVM.Protocol.Whir.Complete.Script
 public import LeanVM.Protocol.PublicInput
-import FastFields.FieldWords
 import LeanVM.Semantics.Lemmas
 
 /-!
