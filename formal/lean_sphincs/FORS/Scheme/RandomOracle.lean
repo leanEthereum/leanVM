@@ -934,7 +934,7 @@ indicator) is monotone but not supermodular, so the lemmas that add coins by the
 not apply. Instead a list of `ℓ` coins of probability `w` dominates any disclosure of a single item
 of the list with probability `e` per item, `e (1 + w ℓ) ≤ w`, together with the base value: a coin
 coupling that gives each item the leftover mass of the coins before it. For the grinding signer
-`w = 1/R` and `e = 1/(ℓ + R)` with `R = (2^128 - Cmax) landing`. -/
+`w = 1/R` and `e = 1/(ℓ + R)` with `R = (2^144 - Cmax) landing`. -/
 
 open ENNReal
 
@@ -1850,7 +1850,7 @@ the top have one height (`lowerHeight`, at least 6); key generation builds the w
 `k = forsTrees` trees of height `a = forsHeight`, as FIPS 205 has it:
 
 * a FORS leaf is `F` of a secret, and every secret is one `PRF` call on `SK.seed`;
-* a tree is hashed up to its root, and the FORS public key is `T_k` of the `k` roots, the 16-byte
+* a tree is hashed up to its root, and the FORS public key is `T_k` of the `k` roots, the 18-byte
   message the bottom WOTS+C key signs;
 * the digest `H_msg` is `⌈m / 32⌉` calls on `R || PK.seed || PK.root || M || BE_32(i)`, the message unframed
   (only `PRF_msg` frames it as `M'`), split as FIPS 205's
@@ -1858,13 +1858,14 @@ the top have one height (`lowerHeight`, at least 6); key generation builds the w
   leaf as big-endian integers;
 * an opening reveals, per tree, the secret of the selected leaf and its `a` auth nodes.
 
-At every layer a WOTS+C key (64 chains of length 4, target sum 128) signs the 16-byte message of the
+At every layer a WOTS+C key (72 chains of length 4, target sum 142) signs the 18-byte message of the
 layer below: the FORS public key at the bottom layer, the root of the tree below at a layer above.
 Layers are numbered from the top (`topLayer = 0`), as in leanVM. The secret key is a 32-byte seed
-`SK.seed`, which is also FIPS 205's `SK.seed`: `PK.seed = Trunc_16(H(leanSPHINCS || SK.seed || 0))` and
+`SK.seed`, which is also FIPS 205's `SK.seed`: `PK.seed = Trunc_18(H(leanSPHINCS || SK.seed || 0))` and
 `SK.prf = H(leanSPHINCS || SK.seed || 1)`. An addressed hash input is `PK.seed || ADRS || payload`, ADRS
 being FIPS 205's 32-byte address of eight big-endian words: layer, three words of tree, type, key pair,
-chain or height, hash or index. The randomizer is `R = Trunc_16(H(SK.prf || PK.seed || M'))`, with
+chain or height, hash or index. Every hash value (`PK.seed`, `PK.root`, `R`, a node, a chain value, a
+secret) has `n = 18` bytes. The randomizer is `R = Trunc_18(H(SK.prf || PK.seed || M'))`, with
 `M' = 0x00 || 11 || leanSPHINCS || M`.
 
 The model is one random oracle on these inputs; only the costs depend on the hash
@@ -1877,14 +1878,14 @@ namespace FORS
 
 /-! ## The instance: parameters, types, and hash-input layout -/
 
-def digestBits : Nat := 128
+def digestBits : Nat := 144
 def hashOutputBits : Nat := 256
-def publicParameterBits : Nat := 128
+def publicParameterBits : Nat := 144
 def counterBits : Nat := 32
 def winternitzBits : Nat := 2
 def chainLength : Nat := 2 ^ winternitzBits
-def numChains : Nat := 64
-def targetSum : Nat := 128
+def numChains : Nat := 72
+def targetSum : Nat := 142
 /-- Randomizers tried per signature (`ctr` is a `u32`), `A_max`. -/
 def digestAttemptLimit : Nat := 2 ^ 32
 /-- Encoding counters tried per signature, `C_max`. -/
@@ -1997,12 +1998,12 @@ def topLayer : Layer := ⟨0, Params.numLayers_pos⟩
 /-- `sum_{j > lay} h_j`, the index bits below layer `lay`. -/
 def heightBelow (lay : Layer) : Nat := lowerHeight * (numLayers - 1 - lay.val)
 
-/-- The first 16 bytes of a hash output (`bytesLE 32` lays it out): its low 128 bits. -/
+/-- The first 18 bytes of a hash output (`bytesLE 32` lays it out): its low 144 bits. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
 
-/-- The second 16 bytes of a hash output (bytes 16 to 31): the step of the randomizer walk, which a
-full key never takes. -/
+/-- The hash output's bits from bit 144 on, zero above its 256 bits: the step of the randomizer walk,
+which a full key never takes. -/
 def upperHash (output : HashOutput) : Digest :=
   output.extractLsb' digestBits digestBits
 
@@ -2065,7 +2066,7 @@ structure TreeOpening where
 deriving DecidableEq
 
 /-- The randomizer, the FORS opening, and the WOTS+C signature with its path at every layer:
-`16 + 16 k (a + 1) + 1028 d + 16 h` bytes (`Layout.signature_size`). -/
+`18 + 18 k (a + 1) + 1300 d + 18 h` bytes (`Layout.signature_size`). -/
 structure Signature where
   randomness : Randomness
   fors : FTree → TreeOpening
@@ -2191,7 +2192,7 @@ def tweakBytes (domain : HashDomain) : HashInput :=
 /-- The random-oracle input `PK.seed || ADRS || payload` of every tweakable hash call. -/
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (message : HashInput) : HashInput :=
-  bytesLE 16 parameter ++ tweakBytes domain ++ message
+  bytesLE 18 parameter ++ tweakBytes domain ++ message
 
 /-- The seed derivations: `ots` gives the start of one chain of the one-time key at a leaf
 (`WOTS_PRF = 5`), `fors` the secret of one leaf of tree `κ` of instance `idx` (`FORS_PRF = 6`), and
@@ -2210,7 +2211,7 @@ def keygenDomainFields : KeygenDomain → TweakFields
 /-- `SEED_TAG`, the 11 ASCII bytes of `leanSPHINCS`. -/
 def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
 
-/-- `leanSPHINCS || SK.seed || domain`, 44 bytes: domain `0` gives `PK.seed`, its first 16 bytes, and
+/-- `leanSPHINCS || SK.seed || domain`, 44 bytes: domain `0` gives `PK.seed`, its first 18 bytes, and
 domain `1` gives `SK.prf`, all 32 (`ExpandedKey::new`). It has no parameter and no address. -/
 def keySeedInput (seed : MasterSeed) (domain : Nat) : HashInput :=
   seedTag ++ seed.toList ++ [UInt8.ofNat domain]
@@ -2218,29 +2219,29 @@ def keySeedInput (seed : MasterSeed) (domain : Nat) : HashInput :=
 /-- `PRF(PK.seed, SK.seed, ADRS)`'s input, `PK.seed || ADRS || SK.seed`. -/
 def keygenHashInput (parameter : PublicParameter) (domain : KeygenDomain)
     (seed : MasterSeed) : HashInput :=
-  bytesLE 16 parameter ++ fieldBytes (keygenDomainFields domain) ++ seed.toList
+  bytesLE 18 parameter ++ fieldBytes (keygenDomainFields domain) ++ seed.toList
 
 /-- `M' = 0x00 || 11 || leanSPHINCS || M`, pure SLH-DSA's framing of the message under the context
 `leanSPHINCS` (FIPS 205 Algorithms 22 and 24), 45 bytes. -/
 def framedMessage (message : Message) : HashInput :=
   [0x00, 0x0b] ++ seedTag ++ message.bytes.toList
 
-/-- `PRF_msg(SK.prf, PK.seed, M')`'s input, `SK.prf || PK.seed || M'`, 93 bytes: the randomizer of a
+/-- `PRF_msg(SK.prf, PK.seed, M')`'s input, `SK.prf || PK.seed || M'`, 95 bytes: the randomizer of a
 message. -/
 def randomizerHashInput (prf : HashOutput) (parameter : PublicParameter) (message : Message) : HashInput :=
-  bytesLE 32 prf ++ bytesLE 16 parameter ++ framedMessage message
+  bytesLE 32 prf ++ bytesLE 18 parameter ++ framedMessage message
 
 /-- Call `call` of `H_msg(R, PK.seed, PK.root, M)`: `R || PK.seed || PK.root || M || BE_32(call)`,
-84 bytes, the 32-byte message unframed. -/
+90 bytes, the 32-byte message unframed. -/
 def messageDigestInput (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) : HashInput :=
-  bytesLE 16 randomness ++ bytesLE 16 parameter ++ bytesLE 16 root ++ message.bytes.toList ++
+  bytesLE 18 randomness ++ bytesLE 18 parameter ++ bytesLE 18 root ++ message.bytes.toList ++
     bytesBE 4 (BitVec.ofNat 32 call.val)
 
 /-! ### The target-sum code
 
-`v = 64` chunks of `w = 2` bits covering the 128 digest bits, and the code is the words of digit sum
-`T = 128`. -/
+`v = 72` chunks of `w = 2` bits covering the 144 digest bits, and the code is the words of digit sum
+`T = 142`. -/
 
 namespace TargetSum
 
@@ -2261,7 +2262,7 @@ def digitOffset (i : ChainIndex) : Nat := 8 * (i.val / 4) + 6 - winternitzBits *
 def digestEncoding (digest : Digest) : Encoding :=
   fun i => (digest.extractLsb' (digitOffset i) winternitzBits).toFin
 
-/-- A digest decodes exactly when its 64 digits reach the target sum. -/
+/-- A digest decodes exactly when its 72 digits reach the target sum. -/
 def decodeDigest (digest : Digest) : Option Encoding :=
   if Valid (digestEncoding digest) then some (digestEncoding digest) else none
 
@@ -2296,7 +2297,7 @@ variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 def oracleHash (input : HashInput) : m HashOutput :=
   HasQuery.query (spec := HashSpec) (m := m) input
 
-/-- `Th(PK.seed, ADRS, M) = Trunc_16(H(PK.seed || ADRS || M))`. -/
+/-- `Th(PK.seed, ADRS, M) = Trunc_18(H(PK.seed || ADRS || M))`. -/
 def tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
     m Digest := do
   let output ← oracleHash (tweakableHashInput parameter domain payload)
@@ -2346,7 +2347,7 @@ def chainWalk (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (le
       let previous ← chainWalk parameter lay tree leaf chainIdx start steps value
       if hstep : start + steps < chainLength - 1 then
         tweakableHash parameter (.chain lay tree leaf chainIdx ⟨start + steps, hstep⟩)
-          (bytesLE 16 previous)
+          (bytesLE 18 previous)
       else
         pure 0
 
@@ -2357,7 +2358,7 @@ def recoverChain (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) 
 
 /-- `pk_0 || ... || pk_{v-1}`. -/
 def leafPayload (endpoints : ChainIndex → Digest) : HashInput :=
-  (List.ofFn endpoints).flatMap (bytesLE 16)
+  (List.ofFn endpoints).flatMap (bytesLE 18)
 
 /-- The one-time leaf: the hash of the `v` chain ends (`wots_leaf_hash`). -/
 def leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
@@ -2366,18 +2367,18 @@ def leafHash (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (lea
 
 /-- The two children of a Merkle node. -/
 def nodePayload (left right : Digest) : HashInput :=
-  bytesLE 16 left ++ bytesLE 16 right
+  bytesLE 18 left ++ bytesLE 18 right
 
 /-- `root_0 || ... || root_{k-1}`, the FORS key as bytes: what `T_k` compresses. -/
 def rootsPayload (roots : ForsKey) : HashInput :=
-  (List.ofFn roots).flatMap (bytesLE 16)
+  (List.ofFn roots).flatMap (bytesLE 18)
 
-/-- The message a layer's WOTS+C key signs, as bytes: the 16-byte FORS public key at the bottom layer,
-the 16-byte root of the tree below at a layer above. -/
-def rootPayload (root : Digest) : HashInput := bytesLE 16 root
+/-- The message a layer's WOTS+C key signs, as bytes: the 18-byte FORS public key at the bottom layer,
+the 18-byte root of the tree below at a layer above. -/
+def rootPayload (root : Digest) : HashInput := bytesLE 18 root
 
 /-- `Enc(K, M, c)`: hash the message, then the counter, `BE_32(c)`, under the leaf's encoding address,
-and decode: `PK.seed || ADRS || M || BE_32(c)`, 68 bytes. -/
+and decode: `PK.seed || ADRS || M || BE_32(c)`, 72 bytes. -/
 def encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : HashInput) (counter : Counter) : m (Option Encoding) := do
   let digest ← tweakableHash parameter (.encoding lay tree leaf)
@@ -2413,7 +2414,7 @@ def treeFold (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (lea
 /-- A FORS leaf: the hash of its secret. -/
 def forsLeafHash (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
     (secret : Digest) : m Digest :=
-  tweakableHash parameter (.forsLeaf index κ leaf) (bytesLE 16 secret)
+  tweakableHash parameter (.forsLeaf index κ leaf) (bytesLE 18 secret)
 
 /-- Fold a FORS leaf and a path over `levels` levels. -/
 def forsFold (parameter : PublicParameter) (index : Index) (κ : FTree) (leaf : FLeaf)
@@ -2588,13 +2589,13 @@ def keptPosition (parameter : PublicParameter) (lay : Layer) : Nat :=
 
 end Pruning
 
-/-- `PRF(PK.seed, SK.seed, ADRS)`: one seed derivation, the first 16 bytes of its hash. -/
+/-- `PRF(PK.seed, SK.seed, ADRS)`: one seed derivation, the first 18 bytes of its hash. -/
 def deriveKey {m : Type → Type} [Monad m] [HasQuery HashSpec m]
     (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) : m Digest := do
   return truncateHash (← Concrete.oracleHash (keygenHashInput parameter domain seed))
 
 /-- The step of a randomizer walk: its lowest bit is set, so the walk `R0 + i * step` does not come
-back before `2^128` attempts. -/
+back before `2^144` attempts. -/
 def walkStep (half : Randomness) : Randomness := half ||| 1#digestBits
 
 /-- `PRF_msg(SK.prf, PK.seed, M')`, one hash per message: its first half is the randomizer `R`; its
@@ -2605,7 +2606,7 @@ def deriveRandomizer {m : Type → Type} [Monad m] [HasQuery HashSpec m]
   let output ← Concrete.oracleHash (randomizerHashInput prf parameter message)
   return (truncateHash output, walkStep (upperHash output))
 
-/-- `PK.seed`, the first 16 bytes of the hash of `leanSPHINCS || SK.seed || 0`. -/
+/-- `PK.seed`, the first 18 bytes of the hash of `leanSPHINCS || SK.seed || 0`. -/
 def derivePublicSeed {m : Type → Type} [Monad m] [HasQuery HashSpec m] (seed : MasterSeed) :
     m PublicParameter := do
   return truncateHash (← Concrete.oracleHash (keySeedInput seed 0))
@@ -2631,7 +2632,7 @@ structure SecretKey where
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
-/-- `wots_secrets`: the starts of the 64 chains of the one-time key at a leaf, one `PRF` each. -/
+/-- `wots_secrets`: the starts of the 72 chains of the one-time key at a leaf, one `PRF` each. -/
 def otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) : m (ChainIndex → Digest) :=
   sequenceFin fun chainIdx => deriveKey parameter (.ots lay tree leaf chainIdx) seed
@@ -2892,7 +2893,7 @@ structure ExpandedKey where
   publicSeed : PublicParameter
 
 /-- `ExpandedKey::new`: `SK.prf = H(leanSPHINCS ‖ SK.seed ‖ 1)`, then
-`PK.seed = Trunc_16(H(leanSPHINCS ‖ SK.seed ‖ 0))`, in the order of the crate's struct literal. -/
+`PK.seed = Trunc_18(H(leanSPHINCS ‖ SK.seed ‖ 0))`, in the order of the crate's struct literal. -/
 def expandKey (seed : MasterSeed) : m ExpandedKey := do
   let secretPrfKey ← oracleHash (keySeedInput seed 1)
   let publicSeedOutput ← oracleHash (keySeedInput seed 0)
@@ -2937,7 +2938,7 @@ def otsPublicLeaf (key : ExpandedKey) (lay : Layer) (tree : TreeIndex) (leaf : L
   let endpoints ← Seeded.oneTimePublicKey key.publicSeed lay tree leaf key.secretSeed
   leafHash key.publicSeed lay tree leaf endpoints
 
-/-- `wots_sign`: the least admissible counter, then the opened chain values, signing the 16 bytes
+/-- `wots_sign`: the least admissible counter, then the opened chain values, signing the 18 bytes
 of `message`. -/
 def otsSign (key : ExpandedKey) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : Digest) : m (Option (Counter × (ChainIndex → Digest))) :=
@@ -3045,7 +3046,7 @@ the deterministic `Seeded.sign` (`Scheme.lean`; the Rust signer's), whose random
 from `SK.prf`, `PK.seed` and the message (a repeated request returns the same signature). Every hash
 call counts, including repeated calls and the calls of the honest parties, the two that derive
 `PK.seed` and `SK.prf` among them. The module ends with the forgery advantage; the security target,
-which charges only the adversary's own hash queries (`Security.AdvCount.AdvHash`), is `Secure127` of
+which charges only the adversary's own hash queries (`Security.AdvCount.AdvHash`), is `Secure143` of
 `Main.lean`.
 -/
 
@@ -3697,7 +3698,7 @@ end
 @[expose] public section
 
 /-! Facts about the specification (`Scheme.lean`): the definitions that only the proofs use, the
-randomizer walk, which does not come back within `2^128` steps (`walk_iterate_ne`), and the bounds
+randomizer walk, which does not come back within `2^144` steps (`walk_iterate_ne`), and the bounds
 that the parameters (`Params`) give. -/
 
 namespace FORS
@@ -3775,8 +3776,8 @@ theorem walk_iterate (step y : Randomness) (j : Nat) :
       rw [Function.iterate_succ_apply', ih, Nat.cast_succ]
       ring
 
-/-- A walk with an odd step does not come back within `2^128` steps. -/
-theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 128) :
+/-- A walk with an odd step does not come back within `2^144` steps. -/
+theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 144) :
     (fun x : Randomness => x + walkStep half)^[j] (y + walkStep half) ≠ y := by
   rw [walk_iterate]
   intro h
@@ -3784,11 +3785,11 @@ theorem walk_iterate_ne (half y : Randomness) (j : Nat) (hj : j + 1 < 2 ^ 128) :
     rw [Nat.cast_succ]
     linear_combination h
   have h2 := congrArg BitVec.toNat hzero
-  have hd : (2 : Nat) ^ digestBits = 2 ^ 128 := rfl
+  have hd : (2 : Nat) ^ digestBits = 2 ^ 144 := rfl
   rw [BitVec.toNat_mul, BitVec.natCast_eq_ofNat, BitVec.toNat_ofNat, hd, Nat.mod_eq_of_lt hj] at h2
-  have hdvd : 2 ^ 128 ∣ (j + 1) * (walkStep half).toNat := Nat.dvd_of_mod_eq_zero h2
-  have hcop : Nat.Coprime (2 ^ 128) (walkStep half).toNat :=
-    Nat.Coprime.pow_left 128 (Nat.coprime_two_left.mpr (Nat.odd_iff.mpr (walkStep_toNat_mod_two half)))
+  have hdvd : 2 ^ 144 ∣ (j + 1) * (walkStep half).toNat := Nat.dvd_of_mod_eq_zero h2
+  have hcop : Nat.Coprime (2 ^ 144) (walkStep half).toNat :=
+    Nat.Coprime.pow_left 144 (Nat.coprime_two_left.mpr (Nat.odd_iff.mpr (walkStep_toNat_mod_two half)))
   have := Nat.le_of_dvd (Nat.succ_pos j) (hcop.dvd_of_dvd_mul_right hdvd)
   omega
 
@@ -3930,11 +3931,11 @@ theorem bytesBE_injective {n : Nat} {x y : BitVec (8 * n)} (h : bytesBE n x = by
   have hsum : 8 * (i / 8) + i % 8 = i := by omega
   simpa [hmod, hsum] using hlsb
 
-theorem bytesLE_digest_length (x : Digest) : (bytesLE 16 x).length = 16 :=
-  bytesLE_length 16 x
+theorem bytesLE_digest_length (x : Digest) : (bytesLE 18 x).length = 18 :=
+  bytesLE_length 18 x
 
-theorem bytesLE_parameter_length (x : PublicParameter) : (bytesLE 16 x).length = 16 :=
-  bytesLE_length 16 x
+theorem bytesLE_parameter_length (x : PublicParameter) : (bytesLE 18 x).length = 18 :=
+  bytesLE_length 18 x
 
 theorem flatMap_bytesLE_length_of {n : Nat} (values : List (BitVec (8 * n))) :
     (values.flatMap (bytesLE n)).length = n * values.length := by
@@ -3945,33 +3946,33 @@ theorem flatMap_bytesLE_length_of {n : Nat} (values : List (BitVec (8 * n))) :
     ring
 
 theorem flatMap_bytesLE_length (values : List Digest) :
-    (values.flatMap (bytesLE 16)).length = 16 * values.length :=
-  flatMap_bytesLE_length_of (n := 16) values
+    (values.flatMap (bytesLE 18)).length = 18 * values.length :=
+  flatMap_bytesLE_length_of (n := 18) values
 
 theorem ofFn_flatMap_bytesLE_length {n : Nat} (values : Fin n → Digest) :
-    ((List.ofFn values).flatMap (bytesLE 16)).length = 16 * n := by
+    ((List.ofFn values).flatMap (bytesLE 18)).length = 18 * n := by
   rw [flatMap_bytesLE_length, List.length_ofFn]
 
-theorem nodePayload_length (left right : Digest) : (Concrete.nodePayload left right).length = 32 := by
+theorem nodePayload_length (left right : Digest) : (Concrete.nodePayload left right).length = 36 := by
   simp [Concrete.nodePayload, bytesLE_digest_length]
 
-theorem leafPayload_length (endpoints : ChainIndex → Digest) : (Concrete.leafPayload endpoints).length = 1024 := by
+theorem leafPayload_length (endpoints : ChainIndex → Digest) : (Concrete.leafPayload endpoints).length = 1296 := by
   rw [Concrete.leafPayload, ofFn_flatMap_bytesLE_length]
   rfl
 
-theorem rootsPayload_length (roots : ForsKey) : (Concrete.rootsPayload roots).length = 16 * forsTrees := by
+theorem rootsPayload_length (roots : ForsKey) : (Concrete.rootsPayload roots).length = 18 * forsTrees := by
   rw [Concrete.rootsPayload, ofFn_flatMap_bytesLE_length]
 
-theorem rootPayload_length (root : Digest) : (Concrete.rootPayload root).length = 16 :=
-  bytesLE_length 16 root
+theorem rootPayload_length (root : Digest) : (Concrete.rootPayload root).length = 18 :=
+  bytesLE_length 18 root
 
 theorem tweakableHashInput_length (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
-    (tweakableHashInput parameter domain payload).length = 48 + payload.length := by
+    (tweakableHashInput parameter domain payload).length = 50 + payload.length := by
   simp only [tweakableHashInput, tweakBytes, fieldBytes, List.length_append, bytesLE_parameter_length,
     bytesBE_length]
 
 theorem keygenHashInput_length (parameter : PublicParameter) (domain : KeygenDomain) (seed : MasterSeed) :
-    (keygenHashInput parameter domain seed).length = 80 := by
+    (keygenHashInput parameter domain seed).length = 82 := by
   simp only [keygenHashInput, fieldBytes, List.length_append, bytesLE_parameter_length,
     bytesBE_length, Vector.length_toList]
 
@@ -3996,9 +3997,9 @@ end
 /-!
 ## How many digests the target-sum code accepts
 
-The signer's counter search succeeds on a digest whose 64 two-bit digits sum to `T = 128` with no
-padding bits, so the search's failure probability is governed by how many of the `2^128` digests
-that is: the coefficient of `z^128` in `(1 + z + z^2 + z^3)^64`, a digit of a power
+The signer's counter search succeeds on a digest whose 72 two-bit digits sum to `T = 142` with no
+padding bits, so the search's failure probability is governed by how many of the `2^144` digests
+that is: the coefficient of `z^142` in `(1 + z + z^2 + z^3)^72`, a digit of a power
 (`Common.Codeword.codeCount_eq_digit`), which the kernel evaluates as arithmetic on one numeral.
 -/
 
@@ -4012,7 +4013,7 @@ open TargetSum Common.Codeword
 
 theorem weight_eq : (∑ d : Digit, base ^ d.val) = (base ^ 4 - 1) / (base - 1) := by decide
 
-theorem two_pow_le_codeCount : 2 ^ 114 ≤ codeCount chainLength numChains targetSum := by
+theorem two_pow_le_codeCount : 2 ^ 130 ≤ codeCount chainLength numChains targetSum := by
   rw [codeCount_eq_digit (by decide) _ (by decide), weight_eq]
   decide
 
@@ -4040,7 +4041,7 @@ def packNat (x : Encoding) : Nat := ∑ j ∈ range numChains, digit x (digitSlo
 
 def pack (x : Encoding) : Digest := BitVec.ofNat digestBits (packNat x)
 
-theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 128 := by
+theorem packNat_lt (x : Encoding) : packNat x < 2 ^ 144 := by
   exact (sum_digits_lt 4 (by decide) (fun j => digit x (digitSlot j)) (fun j => digit_lt x _) numChains)
 
 theorem toNat_pack (x : Encoding) : (pack x).toNat = packNat x := by
@@ -4066,9 +4067,9 @@ theorem decodeDigest_pack (x : Encoding) (hx : Valid x) : decodeDigest (pack x) 
   rw [decodeDigest, digestEncoding_pack, ite_eq_left hx]
 
 set_option maxRecDepth 2000 in
-/-- At least one in 16384 uniformly sampled 128-bit digests is an admissible WOTS+C codeword. -/
+/-- At least one in 16384 uniformly sampled 144-bit digests is an admissible WOTS+C codeword. -/
 theorem two_pow_le_card_accepting :
-    2 ^ 114 ≤ (Finset.univ.filter fun d : Digest => (decodeDigest d).isSome).card := by
+    2 ^ 130 ≤ (Finset.univ.filter fun d : Digest => (decodeDigest d).isSome).card := by
   refine le_trans two_pow_le_codeCount ?_
   rw [codeCount]
   apply Finset.card_le_card_of_injOn pack
@@ -4091,9 +4092,9 @@ theorem encoding_antichain {x y : Encoding} (hx : Valid x) (hy : Valid y)
     Finset.sum_lt_sum (fun j _ => hle j) ⟨i, Finset.mem_univ i, hstrict⟩
   omega
 
-/-- Every admissible WOTS+C encoding leaves exactly 64 hash steps for its verifier. -/
+/-- Every admissible WOTS+C encoding leaves exactly 74 hash steps for its verifier. -/
 theorem verification_chain_steps (word : Encoding) (hword : Valid word) :
-    (∑ i : ChainIndex, (chainLength - 1 - (word i).val)) = 64 := by
+    (∑ i : ChainIndex, (chainLength - 1 - (word i).val)) = 74 := by
   have hle : ∀ i ∈ (Finset.univ : Finset ChainIndex), (word i).val ≤ chainLength - 1 :=
     fun i _ => Nat.le_of_lt_succ (word i).isLt
   rw [Finset.sum_tsub_distrib Finset.univ hle,
@@ -4116,27 +4117,27 @@ variable [Params]
 
 /-- One tree's opening: the secret, then the path. -/
 def serializeTree (opening : TreeOpening) : List UInt8 :=
-  bytesLE 16 opening.secret ++ (List.ofFn opening.path).flatMap (bytesLE 16)
+  bytesLE 18 opening.secret ++ (List.ofFn opening.path).flatMap (bytesLE 18)
 
-/-- One layer: the counter (big-endian), the 64 chain values, the path. -/
+/-- One layer: the counter (big-endian), the 72 chain values, the path. -/
 def serializeLayer {lay : Layer} (part : LayerSignature lay) : List UInt8 :=
-  bytesBE 4 part.counter ++ (List.ofFn part.chainValues).flatMap (bytesLE 16) ++
-    (List.ofFn part.path).flatMap (bytesLE 16)
+  bytesBE 4 part.counter ++ (List.ofFn part.chainValues).flatMap (bytesLE 18) ++
+    (List.ofFn part.path).flatMap (bytesLE 18)
 
 def serializeSignature (signature : Signature) : List UInt8 :=
-  bytesLE 16 signature.randomness ++
+  bytesLE 18 signature.randomness ++
   (List.ofFn fun κ : FTree => serializeTree (signature.fors κ)).flatten ++
   (List.ofFn fun k : Fin numLayers => serializeLayer (signature.layers (layerUp k.val))).flatten
 
 theorem serializeTree_length (opening : TreeOpening) :
-    (serializeTree opening).length = 16 * (forsHeight + 1) := by
+    (serializeTree opening).length = 18 * (forsHeight + 1) := by
   simp only [serializeTree, List.length_append, bytesLE_digest_length, ofFn_flatMap_bytesLE_length]
   ring
 
 theorem serializeLayer_length {lay : Layer} (part : LayerSignature lay) :
-    (serializeLayer part).length = 1028 + 16 * layerHeight lay := by
+    (serializeLayer part).length = 1300 + 18 * layerHeight lay := by
   simp only [serializeLayer, List.length_append, ofFn_flatMap_bytesLE_length]
-  change 4 + 16 * 64 + 16 * layerHeight lay = _
+  change 4 + 18 * 72 + 18 * layerHeight lay = _
   omega
 
 /-- The layer heights add up to the height. -/
@@ -4176,10 +4177,10 @@ theorem layerUp_bijective : Function.Bijective fun k : Fin numLayers => layerUp 
   exact Fin.ext (by omega)
 
 /-- **Serialized size.** Every signature, malformed or not, serializes to
-`16 + 16 k (a + 1) + 1028 d + 16 h` bytes. -/
+`18 + 18 k (a + 1) + 1300 d + 18 h` bytes. -/
 theorem signature_size (signature : Signature) :
     (serializeSignature signature).length =
-      16 + 16 * forsTrees * (forsHeight + 1) + 1028 * numLayers + 16 * totalHeight := by
+      18 + 18 * forsTrees * (forsHeight + 1) + 1300 * numLayers + 18 * totalHeight := by
   simp only [serializeSignature, List.length_append, bytesLE, List.length_ofFn, List.length_flatten,
     List.map_ofFn, Function.comp_def, serializeTree_length, serializeLayer_length, List.sum_ofFn,
     Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]

@@ -6,13 +6,12 @@ public import Statement.Fast.Keccak
 /-!
 # Hash-based signatures: what leanXMSS and leanSPHINCS share
 
-The sizes and types both schemes use, messages (`Message`, 32 bytes) among them; their byte
-encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`, `digestsPayload`,
-`digestsOfPayload`); their tweakable hash's input and truncation (`hasherInput`, `truncateHash`),
-each scheme laying out its own address; and, over a permutation `π` in any monad (namespace
-`HashSig.OverPermutation`), the hash `H` (`keccakHash`), the hash chains and Merkle paths every
-chain and path of both schemes instantiates (`walkChain`, `foldPath`), and leanXMSS's Merkle trees
-(`buildTree`).
+The types both schemes use, messages (`Message`, 32 bytes), hash outputs and Winternitz digits among
+them; their byte encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`); and, over a
+permutation `π` in any monad (namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`).
+The 18-byte values below (`Digest`, `PublicParameter`, `digestsPayload`, `digestsOfPayload`,
+`hasherInput`, `truncateHash`, `walkChain`, `foldPath`, `buildTree`) are leanXMSS's; leanSPHINCS's
+hash values also have 18 bytes, with their own definitions in `Statement/LeanSphincs.lean`.
 -/
 
 @[expose] public section
@@ -23,8 +22,8 @@ namespace HashSig
 
 /-! ## The sizes and types both schemes share -/
 
-/-- `n`: a digest's bits (`128`, `16` bytes, in both schemes). -/
-def digestBits : Nat := 128
+/-- `8 n`: a digest's bits (`144`, `n = 18` bytes), leanXMSS's. -/
+def digestBits : Nat := 144
 /-- `w`: the bits of a Winternitz digit (`2`). -/
 def winternitzBits : Nat := 2
 def chainLength : Nat := 2 ^ winternitzBits
@@ -32,8 +31,8 @@ def chainLength : Nat := 2 ^ winternitzBits
 abbrev Digest := BitVec digestBits
 /-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
 abbrev HashOutput := BitVec 256
-/-- The public parameter `P`, `128` bits, prefixed to every addressed (tweakable) hash call. -/
-abbrev PublicParameter := BitVec 128
+/-- The public parameter `P`, `144` bits, prefixed to every addressed (tweakable) hash call. -/
+abbrev PublicParameter := BitVec 144
 abbrev Randomizer := Digest
 /-- A Winternitz digit: a position on a hash chain. -/
 abbrev WinternitzDigit := Fin chainLength
@@ -41,7 +40,7 @@ abbrev WinternitzDigit := Fin chainLength
 abbrev ChainStep := Fin (chainLength - 1)
 abbrev HashInput := List UInt8
 
-/-- `Truncate_16`: keep the first 16 bytes of a hash output, the low 128 bits of the
+/-- `Truncate_18`: keep the first 18 bytes of a hash output, the low 144 bits of the
 little-endian bit vector. -/
 def truncateHash (output : HashOutput) : Digest :=
   output.extractLsb' 0 digestBits
@@ -59,13 +58,13 @@ def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List 
 def ofLittleEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
   BitVec.ofNat (8 * byteCount) (bytes.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0)
 
-/-- `d_0 || ... || d_{n-1}`, 16 bytes each: a one-time key's chain ends, which its leaf hashes. -/
+/-- `d_0 || ... || d_{n-1}`, 18 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
-  (List.ofFn digests).flatMap (littleEndianBytes 16)
+  (List.ofFn digests).flatMap (littleEndianBytes 18)
 
-/-- The `n` digests `digestsPayload` lays out: digest `i` is bytes `16 i` to `16 i + 15`. -/
+/-- The `n` digests `digestsPayload` lays out: digest `i` is bytes `18 i` to `18 i + 17`. -/
 def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
-  fun i ↦ ofLittleEndianBytes 16 ((bytes.drop (16 * i.val)).take 16)
+  fun i ↦ ofLittleEndianBytes 18 ((bytes.drop (18 * i.val)).take 18)
 
 /-- The first `n` base-`2^w` digits of a digest, little endian: digit `i` is bits `w i` to
 `w i + w - 1`, how far a WOTS+C signature opens chain `i`. -/
@@ -74,11 +73,10 @@ def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
 
 def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
 
-/-- `prefix || address || payload`: the input of both schemes' tweakable hash
-`Truncate_16(H(prefix || address || payload))`. The prefix is a scheme's 16-byte public value
-(leanXMSS's public parameter `P`), the address each scheme's own. -/
+/-- `prefix || address || payload`: the input of leanXMSS's tweakable hash
+`Truncate_18(H(prefix || address || payload))`, the prefix its 18-byte public parameter `P`. -/
 def hasherInput (hashPrefix : PublicParameter) (address payload : HashInput) : HashInput :=
-  littleEndianBytes 16 hashPrefix ++ address ++ payload
+  littleEndianBytes 18 hashPrefix ++ address ++ payload
 
 namespace OverPermutation
 
@@ -110,7 +108,7 @@ def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
       if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
 
 def nodePayload (left right : Digest) : HashInput :=
-  littleEndianBytes 16 left ++ littleEndianBytes 16 right
+  littleEndianBytes 18 left ++ littleEndianBytes 18 right
 
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is

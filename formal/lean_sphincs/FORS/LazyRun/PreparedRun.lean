@@ -7,7 +7,7 @@ public import FORS.CoverPotential.GenericWitness
 
 /-! Shared pieces of the routes that run saturation and the FORS potential on the same lazy run:
 the start state, from the stopped experiment to the interpreted run, failing indices of the
-prepared encoding searches and their expected share (at most `2^-201`), the prepared cache holding
+prepared encoding searches and their expected share (at most `2^-217`), the prepared cache holding
 no message-digest input, and the targeting facts of one prepared sample. -/
 
 open OracleComp OracleSpec ENNReal
@@ -374,9 +374,9 @@ theorem noQ_sequenceFin {bad : HashInput → Prop} [DecidablePred bad] {α : Typ
       exact noQ_bind (h 0) fun _ => noQ_bind (noQ_sequenceFin (fun i : Fin n => f i.succ) fun i => h i.succ)
         fun _ => trivial
 
-/-- A message-digest input is no tweakable input with a payload of other than 36 bytes. -/
+/-- A message-digest input is no tweakable input with a payload of other than 40 bytes. -/
 theorem msg_not_graph (parameter : PublicParameter) (position : Position) (payload x : HashInput)
-    (hpayload : payload.length ≠ 36) (hx : IsMsgInput x) :
+    (hpayload : payload.length ≠ 40) (hx : IsMsgInput x) :
     x ≠ tweakableHashInput parameter position.domain payload := by
   obtain ⟨p', root', message', randomness', call', rfl⟩ := hx
   exact messageDigestInput_ne_tweakableHashInput _ _ _ _ _ _ _ hpayload
@@ -587,10 +587,10 @@ theorem tsum_elim_le {β : Type} (mx : ProbComp ((OtsKey → Option β) × Query
   | some v => simp
 
 /-- **Expected share of failing indices.** -/
-theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 217 := by
   have hinner : ∀ parameterOutput fixed highs remaining,
       ∑' prepared, Pr{let x ← preparation parameterOutput fixed highs remaining}[x = prepared] *
-        failMass (failSet prepared.1) ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+        failMass (failSet prepared.1) ≤ (2 : ℝ≥0∞)⁻¹ ^ 217 := by
     intro parameterOutput fixed highs remaining
     calc _ ≤ ∑' prepared, Pr{let x ← preparation parameterOutput fixed highs remaining}[x = prepared] *
           ∑ i : OtsKey, (prepared.1 i).elim (1 : ℝ≥0∞) (fun _ => 0) :=
@@ -612,9 +612,9 @@ theorem expectedFail_le : expectedFail ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
                 Nat.mul_le_mul numLayers_le (Nat.mul_le_mul two_pow_totalHeight_le
                   (Nat.pow_le_pow_right (by norm_num) (maxLayerHeight_le.trans totalHeight_le_28)))
             _ = 2 ^ 58 := by norm_num
-      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
-          have hsplit : (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) = (2 : ℝ≥0∞)⁻¹ ^ 58 * ((2 : ℝ≥0∞)⁻¹ ^ 201 *
-              (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18 - 259)) := by
+      _ ≤ (2 : ℝ≥0∞)⁻¹ ^ 217 := by
+          have hsplit : (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18) = (2 : ℝ≥0∞)⁻¹ ^ 58 * ((2 : ℝ≥0∞)⁻¹ ^ 217 *
+              (2 : ℝ≥0∞)⁻¹ ^ (2 ^ 18 - 275)) := by
             rw [← pow_add, ← pow_add]
             congr 1
           rw [hsplit, Nat.cast_pow, Nat.cast_ofNat, ← mul_assoc, ← mul_pow,

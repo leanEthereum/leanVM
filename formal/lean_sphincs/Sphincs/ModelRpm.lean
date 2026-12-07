@@ -16,7 +16,7 @@ subtrees, the verifier's recomputation of each layer's root) is the generic SUF-
 model's call for call; their copy in the model's hash monad is `FORS.Crate.keygen` /
 `FORS.Crate.sign` (`crateScheme`, the seed as the secret key). On every answer function the crate's
 copy gives the model's public key and signatures (`FORS.Crate.eval_keygen`, `eval_sign`), and both query only
-inputs of at most 2084 bytes (`Sphincs.Queries`): `staticSwap`, which `Sphincs/AdvRpm.lean` uses to
+inputs of at most 2086 bytes (`Sphincs.Queries`): `staticSwap`, which `Sphincs/AdvRpm.lean` uses to
 move the model's bound to the crate's copy.
 -/
 

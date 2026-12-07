@@ -29,6 +29,7 @@
 \newcommand{\addr}{\mathsf{A}}
 \newcommand{\amax}{A_{\max}}
 
+\newtheorem{theorem}{Theorem}
 
 \emergencystretch=1.5em
 \setlist[enumerate]{leftmargin=2em, itemsep=4pt}
@@ -43,7 +44,7 @@
 \begin{abstract}
 leanXMSS is a stateful hash-based signature scheme: XMSS~\cite{RFC8391} of height 32 over WOTS$^+$C one-time keys~\cite{HK22C,DKKW25}. A key signs at $2^{32}$ leaf indices.
 \begin{itemize}
-  \item \textbf{Target: NIST security level~1}~\cite{NISTPQC}, with about 143 bits of classical security per hash call of the adversary itself (Section~\ref{sec:security}).
+  \item \textbf{Target: NIST security level~1}~\cite{NISTPQC}, with 143 bits of classical security proved in Lean, per hash call of the adversary itself (Section~\ref{sec:security}).
   \item \textbf{Public key: 36 bytes.}
   \item \textbf{Signature: 1894 bytes} ($4+18+1296+576$: the leaf index, the randomizer, the chain values and the path).
   \item \textbf{Verification: 112 permutations} of Keccak-f.
@@ -243,13 +244,15 @@ so a signature takes about $2^{17.0}$ trials on average, one permutation each, a
 
 Model $\hash$ as one shared random oracle. The challenger generates a key pair and gives $\pk$ to a classical probabilistic adversary, which may adaptively query the hash and request signatures $\Sig(\sk,\idx,m)$ on messages $m$ at leaf indices $\idx$ of its choice, never the same leaf index twice. It finally returns $(m^*,\sigma^*)$ and wins exactly when $\Ver(\pk,m^*,\sigma^*)=1$ and no signing request for $m^*$ returned $\sigma^*$: \emph{strong unforgeability}. The adversary has a budget $q$: in every run of the game it makes at most $q$ hash calls itself, a bound on the worst case and not on the average. The hash calls of key generation, of the signer answering its requests and of the final verification do not count toward $q$. The adversary makes at most $2^{32}$ signing requests.
 
-\paragraph{Target bound.} For every $q$ and every adversary with budget $q$, the adversary wins with probability at most $(q+2^{10}-1)/2^{143}$.
+\begin{theorem}
+For every $q$ and every adversary with budget $q$, the adversary wins with probability at most $(q+2^{32}-1)/2^{143}$.
+\end{theorem}
 
-This bound is a target, not a theorem: no proof covers the parameters of this document. The Lean~4 proof over VCVio~\cite{VCVio} in \texttt{formal/lean\_xmss/} (\texttt{XmssSecurity.leanXmss\_rom\_adversary\_bound}) is to establish it, with only Lean's three standard axioms, for the scheme of this document byte for byte: its hash inputs, its codewords and its signer. Its end statement, \texttt{LeanXmssStronglyUnforgeable} in \texttt{formal/Statement/LeanXmss.lean}, is to move it to the model where Keccak-f[1600] is a random permutation that the adversary queries forward and inverse, and bound the winning probability by $(q+2^{10})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself.
+The theorem is proved in Lean~4 over VCVio~\cite{VCVio}, with only Lean's three standard axioms, in \texttt{formal/lean\_xmss/} (\texttt{XmssSecurity.leanXmss\_rom\_adversary\_bound}), for the scheme of this document byte for byte: its hash inputs, its codewords and its signer. It is a step of the proof: the end statement, \texttt{LeanXmssStronglyUnforgeable} in \texttt{formal/Statement/LeanXmss.lean}, moves it to the model where Keccak-f[1600] is a random permutation that the adversary queries forward and inverse, and bounds the winning probability by $(q+2^{32})\cdot2^{-143}$ for an adversary making $q$ calls of the permutation and its inverse itself.
 
-\paragraph{What the budget counts.} Only the adversary's own calls: the signer's grinding, up to $\amax=2^{32}$ trials per signature, costs the adversary nothing, so the bound is to hold for any number of signatures, up to one per leaf index. The constant $2^{10}$ pays for the final verification's calls and the proof's lower-order terms. The game has one key.
+\paragraph{What the budget counts.} Only the adversary's own calls: the signer's grinding, up to $\amax=2^{32}$ trials per signature, costs the adversary nothing, so the bound holds for any number of signatures, up to one per leaf index. The constant $2^{32}$ pays for the final verification's calls, the proof's lower-order terms and the guesses of the 256-bit seeds $S_0$ and $S$: a hash call hits one with probability $2^{-256}$, so the game's calls, fewer than $2^{144}$ when $q<2^{143}$, hit them with probability below $2^{32}\cdot2^{-144}$. The game has one key.
 
-\paragraph{Using a key.} The bound covers a signer that uses each leaf index at most once, which the signer's state must enforce. Signing is deterministic, so signing the same message again at the same leaf index returns the same signature, but the game counts no run that repeats a leaf index as a win, so the bound does not cover it. Two different messages at one leaf index break the key (Section~\ref{sec:scheme}).
+\paragraph{Using a key.} The theorem covers a signer that uses each leaf index at most once, which the signer's state must enforce. Signing is deterministic, so signing the same message again at the same leaf index returns the same signature, but the game counts no run that repeats a leaf index as a win, so the theorem does not cover it. Two different messages at one leaf index break the key (Section~\ref{sec:scheme}).
 
 \paragraph{Tightness.} The following classical attack shows that the security is at most about $143.2$ bits.
 \begin{enumerate}
@@ -269,7 +272,7 @@ Key generation and signing add a negligible number of calls, so
   \frac{q}{\Pr[\text{success}]}\approx\frac{2^{136}+2^{140}}{0.985\cdot0.1193}\approx1.13\cdot2^{143}\approx2^{143.2}.
 \]
 
-\paragraph{Quantum security.} Only a classical bound is targeted. We expect about 72 quantum bits, above NIST category~1, which FIPS~205 assigns to the SLH-DSA parameter sets with a 128-bit digest~\cite{FIPS205}. The hypertree of SPHINCS$^+$, of which this tree is the case of one layer, has a QROM bound against an adversary that does not choose the signed messages~\cite{HK22}, and hash-then-sign reduces chosen messages to random ones~\cite{GHHM21}. This remains a conjecture: the first bound is proved for the WOTS$^+$ encoding rather than for a target sum, and the second reduction loses around 1.5 bits.
+\paragraph{Quantum security.} Only the classical bound is proved. We expect about 72 quantum bits, above NIST category~1, which FIPS~205 assigns to the SLH-DSA parameter sets with a 128-bit digest~\cite{FIPS205}. The hypertree of SPHINCS$^+$, of which this tree is the case of one layer, has a QROM bound against an adversary that does not choose the signed messages~\cite{HK22}, and hash-then-sign reduces chosen messages to random ones~\cite{GHHM21}. This remains a conjecture: the first bound is proved for the WOTS$^+$ encoding rather than for a target sum, and the second reduction loses around 1.5 bits.
 
 \section{Address encoding}
 \label{sec:addresses}

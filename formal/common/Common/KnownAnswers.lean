@@ -33,7 +33,7 @@ public def LeanXmss.Signature.ofBytes? (bytes : List UInt8) : Option LeanXmss.Si
 public def Sphincs.SecretKey.ofBytes? (bytes : List UInt8) : Option Sphincs.SecretKey :=
   (vector? _ bytes).map .mk
 
-/-- leanSPHINCS's public key of 32 bytes. -/
+/-- leanSPHINCS's public key of 36 bytes. -/
 public def Sphincs.PublicKey.ofBytes? (bytes : List UInt8) : Option Sphincs.PublicKey :=
   (vector? _ bytes).map .mk
 

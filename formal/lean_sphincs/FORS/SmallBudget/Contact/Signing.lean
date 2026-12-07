@@ -10,7 +10,7 @@ it records no FORS leaf query, keeps every FORS leaf answer, and exposes the lea
 writes only by revealing that leaf. A contact whose leaf the call opens (an event of chance at most
 the reveal rate plus the mass off the identity of the message, over every run) is paid by the drop
 of the reveal rate; otherwise its weight does not move. A latent contact exposed by the call is
-decided with chance `2^-128`, whatever the call does. -/
+decided with chance `2^-144`, whatever the call does. -/
 
 open OracleComp OracleSpec ENNReal
 
@@ -188,7 +188,7 @@ theorem sign_cw_mean {m : Message} {budget : ℕ} {s : State} {R : List Coordina
   have hfacts := fun o1 (ho1 : o1 ∈ support run) => sign_step_facts (R := R) hMp hMi hMo o1 ho1 f
   have hmass : ∑' o1, Pr{let x ← run}[x = o1] = 1 := HiddenDebt.interp_mass _ _ _ _ _ _
   by_cases hlat : K.Lat s f
-  · -- a latent contact: decided only through an exposure, with chance `2^-128`
+  · -- a latent contact: decided only through an exposure, with chance `2^-144`
     obtain ⟨⟨u0, hu0⟩, hk⟩ := hlat
     have hfc : ¬K.FC s f := fun ⟨_, w, _, hw, _⟩ => by rw [hk] at hw; cases hw
     have hcw : K.cw s f = ν := by

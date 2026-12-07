@@ -152,7 +152,7 @@ theorem otsSecret_eq (parameter : PublicParameter) (lay : Layer) (tree : TreeInd
       truncateHash (f (keygenHashInput parameter (.ots lay tree leaf chainIdx) seed)) := by
   simp only [otsSecret, otsStart, eval_deriveKey]
 
-/-- The 64 derivations of a one-time key give the secret of each of its 64 chains. -/
+/-- The 72 derivations of a one-time key give the secret of each of its 72 chains. -/
 @[simp] theorem eval_otsSecrets (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex)
     (leaf : LeafIndex) (seed : MasterSeed) :
     evalWithAnswerFn f (otsSecrets parameter lay tree leaf seed : OracleComp HashSpec (ChainIndex → Digest))
@@ -345,7 +345,7 @@ def forsNodeValue (level node : Nat) : Digest :=
 /-- The honest leaf of a FORS tree: the hash of its secret. -/
 def forsLeafValue (leaf : FLeaf) : Digest :=
   truncateHash (f (tweakableHashInput parameter (.forsLeaf index κ leaf)
-    (bytesLE 16 (forsSecretValue f parameter index κ seed leaf))))
+    (bytesLE 18 (forsSecretValue f parameter index κ seed leaf))))
 
 private theorem forsNodeValue_zero_mod (node : Nat) :
     forsNodeValue f parameter index κ seed 0 node =
@@ -1378,9 +1378,9 @@ end
 /-!
 ## What one encoding trial rejects
 
-A trial keeps the low `128` bits of a uniform answer, and that truncation is uniform on digests
+A trial keeps the low `144` bits of a uniform answer, and that truncation is uniform on digests
 (`probEvent_uniform_truncateHash_mem`). So one trial accepts exactly as often as a uniform digest
-decodes, which by `Scheme/RandomOracle.lean` is at least `2 ^ 114` times in `2 ^ 128`.
+decodes, which by `Scheme/RandomOracle.lean` is at least `2 ^ 130` times in `2 ^ 144`.
 -/
 
 open Finset ENNReal OracleComp OracleSpec
@@ -1405,9 +1405,9 @@ theorem failMass_encoding_add_le :
     failMass (fun out => decodeDigest (truncateHash out)) + ((2 : ℝ≥0∞) ^ 14)⁻¹ ≤ 1 := by
   obtain ⟨accepted, haccepted⟩ :
       ∃ n, (univ.filter fun d : Digest => (decodeDigest d).isSome).card = n := ⟨_, rfl⟩
-  have hnat : (2 : Nat) ^ 114 ≤ accepted := haccepted ▸ two_pow_le_card_accepting
-  have hcard : (Fintype.card Digest : ℝ≥0∞) = (2 : ℝ≥0∞) ^ 128 := by
-    rw [show Fintype.card Digest = 2 ^ 128 by simp [digestBits], Nat.cast_pow, Nat.cast_ofNat]
+  have hnat : (2 : Nat) ^ 130 ≤ accepted := haccepted ▸ two_pow_le_card_accepting
+  have hcard : (Fintype.card Digest : ℝ≥0∞) = (2 : ℝ≥0∞) ^ 144 := by
+    rw [show Fintype.card Digest = 2 ^ 144 by simp [digestBits], Nat.cast_pow, Nat.cast_ofNat]
   have hcompl : Pr{let u ← ($ᵗ HashOutput : ProbComp HashOutput)}[(decodeDigest (truncateHash u)).isSome]
       + Pr{let u ← ($ᵗ HashOutput : ProbComp HashOutput)}[¬ (decodeDigest (truncateHash u)).isSome = true]
       = 1 := by
@@ -1418,9 +1418,9 @@ theorem failMass_encoding_add_le :
     rw [failMass_eq_probEvent]
     exact prEvent_congr _ _ _ fun u => by cases decodeDigest (truncateHash u) <;> simp
   rw [hreject, probEvent_accept, hcard, haccepted] at hcompl
-  have hshare : ((2 : ℝ≥0∞) ^ 14)⁻¹ ≤ (accepted : ℝ≥0∞) / (2 : ℝ≥0∞) ^ 128 := by
+  have hshare : ((2 : ℝ≥0∞) ^ 14)⁻¹ ≤ (accepted : ℝ≥0∞) / (2 : ℝ≥0∞) ^ 144 := by
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by simp)) (Or.inl (by simp)),
-      show (2 : ℝ≥0∞) ^ 128 = 2 ^ 14 * 2 ^ 114 by rw [← pow_add],
+      show (2 : ℝ≥0∞) ^ 144 = 2 ^ 14 * 2 ^ 130 by rw [← pow_add],
       ← mul_assoc, ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
     exact_mod_cast hnat
   exact (add_le_add le_rfl hshare).trans_eq ((add_comm _ _).trans hcompl)
@@ -1444,8 +1444,8 @@ variable [Params]
 on payload. -/
 theorem fieldInput_injective {fields fields' : TweakFields}
     {parameter parameter' : PublicParameter} {payload payload' : HashInput}
-    (h : bytesLE 16 parameter ++ fieldBytes fields ++ payload =
-      bytesLE 16 parameter' ++ fieldBytes fields' ++ payload') :
+    (h : bytesLE 18 parameter ++ fieldBytes fields ++ payload =
+      bytesLE 18 parameter' ++ fieldBytes fields' ++ payload') :
     fields = fields' ∧ parameter = parameter' ∧ payload = payload' := by
   obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp [fieldBytes, bytesLE_length, bytesBE_length])
   obtain ⟨hparameter, hfields⟩ := List.append_inj hprefix (by simp [bytesLE_length])
@@ -1462,8 +1462,8 @@ bytes 32 to 35 of every addressed input. -/
 theorem fieldInput_ne_of_tag_ne_across (parameter parameter' : PublicParameter)
     {fields1 fields2 : TweakFields} (htag : fields1.tag ≠ fields2.tag)
     (payload1 payload2 : HashInput) :
-    bytesLE 16 parameter ++ fieldBytes fields1 ++ payload1 ≠
-      bytesLE 16 parameter' ++ fieldBytes fields2 ++ payload2 := fun h =>
+    bytesLE 18 parameter ++ fieldBytes fields1 ++ payload1 ≠
+      bytesLE 18 parameter' ++ fieldBytes fields2 ++ payload2 := fun h =>
   htag (congrArg TweakFields.tag (Security.fieldInput_injective h).1)
 
 end FORS.Completeness
@@ -1607,8 +1607,8 @@ theorem keygenInput_ne_hashInput (parameter parameter' : PublicParameter)
 /-! ### Separation by length
 
 The unaddressed inputs (`keySeedInput`, `randomizerHashInput`, `messageDigestInput`) have no address,
-so they are told apart from each other and from the addressed ones by their lengths: 44, 93 and 84
-bytes, against `48 + payload` for a tweakable hash and 80 for a seed derivation. -/
+so they are told apart from each other and from the addressed ones by their lengths: 44, 95 and 90
+bytes, against `50 + payload` for a tweakable hash and 82 for a seed derivation. -/
 
 theorem keySeedInput_length (seed : MasterSeed) (domain : Nat) : (keySeedInput seed domain).length = 44 := by
   simp [keySeedInput, seedTag]
@@ -1617,12 +1617,12 @@ theorem framedMessage_length (message : Message) : (framedMessage message).lengt
   simp [framedMessage, seedTag]
 
 theorem randomizerHashInput_length (prf : HashOutput) (parameter : PublicParameter) (message : Message) :
-    (randomizerHashInput prf parameter message).length = 93 := by
+    (randomizerHashInput prf parameter message).length = 95 := by
   simp only [randomizerHashInput, List.length_append, bytesLE_length, framedMessage_length]
 
 theorem messageDigestInput_length (parameter : PublicParameter) (root : Digest) (message : Message)
     (randomness : Randomness) (call : DigestCall) :
-    (messageDigestInput parameter root message randomness call).length = 84 := by
+    (messageDigestInput parameter root message randomness call).length = 90 := by
   simp only [messageDigestInput, List.length_append, bytesLE_length, bytesBE_length,
     Vector.length_toList]
 
@@ -1642,7 +1642,7 @@ theorem randomizerHashInput_ne_tweakableHashInput (prf : HashOutput) (parameter 
 
 theorem messageDigestInput_ne_tweakableHashInput (parameter parameter' : PublicParameter) (root : Digest)
     (message : Message) (randomness : Randomness) (call : DigestCall) (domain : HashDomain)
-    {payload : HashInput} (hpayload : payload.length ≠ 36) :
+    {payload : HashInput} (hpayload : payload.length ≠ 40) :
     messageDigestInput parameter root message randomness call ≠ tweakableHashInput parameter' domain payload :=
   fun h => by
     have := congrArg List.length h
@@ -2220,7 +2220,7 @@ set_option backward.isDefEq.respectTransparency false
 
 /-!
 Compression counts of the actual verifier's logged hash inputs, for each of three hashes. An
-addressed input is `PK.seed || ADRS || payload` (`48 + |payload|` bytes), a digest call 84 bytes, and
+addressed input is `PK.seed || ADRS || payload` (`50 + |payload|` bytes), a digest call 90 bytes, and
 every hash takes an `n`-byte input as it is:
 
 * Keccak-256: `n / 136 + 1` Keccak-f permutations (the padding takes at least one byte);
@@ -2301,7 +2301,7 @@ theorem compressions_bind {α β : Type} (f : QueryImpl HashSpec Id)
 @[simp] theorem compressions_tweakableHash (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
     compressions H f (Concrete.tweakableHash parameter domain payload) =
-      H.cost (48 + payload.length) := by
+      H.cost (50 + payload.length) := by
   rw [Concrete.tweakableHash, compressions_bind, compressions_oracleHash,
     compressions_pure, Nat.add_zero, tweakableHashInput_length]
 
@@ -2314,9 +2314,9 @@ theorem compressions_sequenceFin {α : Type} {n : Nat} (f : QueryImpl HashSpec I
       rw [sequenceFin, compressions_bind]
       simp only [compressions_bind, compressions_pure, Nat.add_zero, ih, Fin.sum_univ_succ]
 
-/-- A chain step hashes 64 bytes, a node 80. -/
-abbrev stepCost : Nat := H.cost 64
-abbrev nodeCost : Nat := H.cost 80
+/-- A chain step hashes 68 bytes, a node 86. -/
+abbrev stepCost : Nat := H.cost 68
+abbrev nodeCost : Nat := H.cost 86
 
 theorem compressions_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex) (chain : ChainIndex)
@@ -2337,19 +2337,19 @@ theorem compressions_chainWalk (f : QueryImpl HashSpec Id) (parameter : PublicPa
   have := digit.isLt
   omega
 
-/-- A one-time leaf hashes its 64 chain ends: 1,072 bytes. -/
+/-- A one-time leaf hashes its 72 chain ends: 1,346 bytes. -/
 @[simp] theorem compressions_leafHash (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (endpoints : ChainIndex → Digest) :
-    compressions H f (leafHash parameter lay tree leaf endpoints) = H.cost 1072 := by
+    compressions H f (leafHash parameter lay tree leaf endpoints) = H.cost 1346 := by
   rw [leafHash, compressions_tweakableHash, leafPayload_length]
 
-/-- The encoding hashes the message and the counter: `48 + |M| + 4` bytes. -/
+/-- The encoding hashes the message and the counter: `50 + |M| + 4` bytes. -/
 @[simp] theorem compressions_encode (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
     (message : HashInput) (counter : Counter) :
     compressions H f (encode parameter lay tree leaf message counter) =
-      H.cost (48 + (message.length + 4)) := by
+      H.cost (50 + (message.length + 4)) := by
   simp only [encode, compressions_bind, compressions_tweakableHash, List.length_append,
     bytesBE_length, compressions_pure, Nat.add_zero]
 
@@ -2364,7 +2364,7 @@ theorem compressions_treeFold (f : QueryImpl HashSpec Id) (parameter : PublicPar
       dsimp only
       split <;> simp [compressions_tweakableHash, nodePayload, bytesLE_length]
 
-/-- One FORS tree: the leaf (64 bytes) and `a` folds up to the root. -/
+/-- One FORS tree: the leaf (68 bytes) and `a` folds up to the root. -/
 def treeCost : Nat := stepCost H + forsHeight * nodeCost H
 
 section Tree
@@ -2400,16 +2400,16 @@ end Tree
   simp only [compressions_treeRecover, Finset.sum_const,
     Finset.card_univ, Fintype.card_fin, smul_eq_mul]
 
-/-- `T_k` hashes the `k` roots: `48 + 16 k` bytes. -/
+/-- `T_k` hashes the `k` roots: `50 + 18 k` bytes. -/
 @[simp] theorem compressions_forsPublicKey (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (roots : ForsKey) :
-    compressions H f (forsPublicKey parameter index roots) = H.cost (48 + 16 * forsTrees) := by
+    compressions H f (forsPublicKey parameter index roots) = H.cost (50 + 18 * forsTrees) := by
   rw [forsPublicKey, compressions_tweakableHash, rootsPayload_length]
 
-/-- Every digest call hashes 84 bytes. -/
+/-- Every digest call hashes 90 bytes. -/
 @[simp] theorem compressions_messageDigest (f : QueryImpl HashSpec Id)
     (parameter : PublicParameter) (root : Digest) (message : Message) (randomness : Randomness) :
-    compressions H f (messageDigest parameter root message randomness) = digestCalls * H.cost 84 := by
+    compressions H f (messageDigest parameter root message randomness) = digestCalls * H.cost 90 := by
   simp only [messageDigest, compressions_bind, compressions_sequenceFin, messageDigestCall,
     compressions_oracleHash, messageDigestInput, List.length_append,
     bytesLE_length, bytesBE_length, Vector.length_toList, compressions_pure, Nat.add_zero,
@@ -2428,10 +2428,10 @@ theorem encode_valid (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     exact hvalid
   next => simp at hword
 
-/-- Recovery after an admissible encoding: the encoding, the 64 chain steps that complete the 128
+/-- Recovery after an admissible encoding: the encoding, the 74 chain steps that complete the 142
 signed positions, the leaf. -/
 def otsCost (messageLength : Nat) : Nat :=
-  H.cost (48 + (messageLength + 4)) + 64 * stepCost H + H.cost 1072
+  H.cost (50 + (messageLength + 4)) + 74 * stepCost H + H.cost 1346
 
 /-- Recovery spends `otsCost` after an admissible encoding, or the encoding alone on rejection. -/
 theorem compressions_otsLeaf (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
@@ -2440,7 +2440,7 @@ theorem compressions_otsLeaf (f : QueryImpl HashSpec Id) (parameter : PublicPara
     compressions H f (otsLeaf parameter lay tree leaf message counter values) =
       if (evalWithAnswerFn f (otsLeaf parameter lay tree leaf message counter values
         : OracleComp HashSpec (Option Digest))).isSome then otsCost H message.length
-      else H.cost (48 + (message.length + 4)) := by
+      else H.cost (50 + (message.length + 4)) := by
   cases henc : evalWithAnswerFn f (encode parameter lay tree leaf message counter
       : OracleComp HashSpec (Option Encoding)) with
   | none =>
@@ -2456,9 +2456,9 @@ theorem compressions_otsLeaf (f : QueryImpl HashSpec Id) (parameter : PublicPara
         Completeness.verification_chain_steps word hvalid, otsCost]
       ring
 
-/-- One layer of the walk: the one-time recovery of its 16-byte message and the fold of its path. -/
+/-- One layer of the walk: the one-time recovery of its 18-byte message and the fold of its path. -/
 def layerCost (lay : Layer) : Nat :=
-  otsCost H 16 + layerHeight lay * nodeCost H
+  otsCost H 18 + layerHeight lay * nodeCost H
 
 attribute [local irreducible] otsLeaf encode sequenceFin chainWalk recoverChain leafHash
   forsRecover forsPublicKey treeFold messageDigest
@@ -2467,7 +2467,7 @@ attribute [local irreducible] otsLeaf encode sequenceFin chainWalk recoverChain 
 and at most that sum otherwise. -/
 theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (index : Index) (signature : Signature) :
-    ∀ n k (message : HashInput), k + n = numLayers → 0 < n → message.length = 16 →
+    ∀ n k (message : HashInput), k + n = numLayers → 0 < n → message.length = 18 →
       (compressions H f (verifyLayers parameter index signature n message) ≤
         ∑ j ∈ Finset.Ico k numLayers, layerCost H (layerUp j)) ∧
       ((evalWithAnswerFn f (verifyLayers parameter index signature n message
@@ -2511,7 +2511,7 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
             have hmsg : (rootPayload (evalWithAnswerFn f (treeFold parameter (layerUp k)
                 (treeIndexAt index (layerUp k)) (leafIndexAt index (layerUp k))
                 (signaturePath signature (layerUp k)) (layerHeight (layerUp k)) value
-                  : OracleComp HashSpec Digest))).length = 16 := rootPayload_length _
+                  : OracleComp HashSpec Digest))).length = 18 := rootPayload_length _
             obtain ⟨hle, heq⟩ := ih (k + 1) _ (by omega) (Nat.pos_of_ne_zero hzero) hmsg
             rw [hsplit, layerCost, hlen]
             refine ⟨by omega, fun hsome => ?_⟩
@@ -2519,17 +2519,17 @@ theorem compressions_verifyLayers (f : QueryImpl HashSpec Id) (parameter : Publi
             rw [heq hsome]
             ring
 
-/-- The verifier's cost of an accepted signature: the 84-byte digest calls, the `k` FORS trees,
-`T_k` of their roots (`48 + 16 k` bytes), at every layer the encoding of its 16-byte message (68
-bytes), the 64 chain steps and the one-time leaf, and one node per level of the hypertree. -/
+/-- The verifier's cost of an accepted signature: the 90-byte digest calls, the `k` FORS trees,
+`T_k` of their roots (`50 + 18 k` bytes), at every layer the encoding of its 18-byte message (72
+bytes), the 74 chain steps and the one-time leaf, and one node per level of the hypertree. -/
 def verifyCost : Nat :=
-  digestCalls * H.cost 84 + forsTrees * treeCost H + H.cost (48 + 16 * forsTrees) +
-    numLayers * (H.cost 68 + 64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H
+  digestCalls * H.cost 90 + forsTrees * treeCost H + H.cost (50 + 18 * forsTrees) +
+    numLayers * (H.cost 72 + 74 * stepCost H + H.cost 1346) + totalHeight * nodeCost H
 
 /-- The cost of every layer of the walk, in closed form. -/
 theorem sum_layerCost :
     ∑ j ∈ Finset.Ico 0 numLayers, layerCost H (layerUp j) =
-      numLayers * (H.cost 68 + 64 * stepCost H + H.cost 1072) + totalHeight * nodeCost H := by
+      numLayers * (H.cost 72 + 74 * stepCost H + H.cost 1346) + totalHeight * nodeCost H := by
   have hheights : ∑ j ∈ Finset.Ico 0 numLayers, layerHeight (layerUp j) = totalHeight := by
     rw [← Finset.range_eq_Ico, ← Fin.sum_univ_eq_sum_range (fun j => layerHeight (layerUp j))]
     rw [Function.Bijective.sum_comp layerUp_bijective (fun lay => layerHeight lay), sum_layerHeight]
@@ -2547,7 +2547,7 @@ def verifyCompressions (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : M
 theorem verify_compressions_split (f : QueryImpl HashSpec Id) (pk : PublicKey)
     (message : Message) (signature : Signature) :
     verifyCompressions H f pk message signature =
-      digestCalls * H.cost 84 + forsTrees * treeCost H + H.cost (48 + 16 * forsTrees) +
+      digestCalls * H.cost 90 + forsTrees * treeCost H + H.cost (50 + 18 * forsTrees) +
         compressions H f (verifyLayers pk.parameter
           (digestIndex (evalWithAnswerFn f (messageDigest pk.parameter pk.root message
             signature.randomness : OracleComp HashSpec MessageDigest))) signature numLayers
@@ -2594,7 +2594,7 @@ end
 @[expose] public section
 
 /-! Candidate WOTS+C encoding classification and exact small-neighborhood bounds.
-The code uses 64 two-bit digits without padding. -/
+The code uses 72 two-bit digits without padding. -/
 
 namespace FORS.Security.EncodingCode
 
@@ -2729,11 +2729,11 @@ theorem allUnitNeighbors_card_le (reference : Encoding) : (allUnitNeighbors refe
 
 /-! ### Values, for the closing arithmetic only -/
 
-theorem unitNeighborBound_eq : unitNeighborBound = 63 := by
+theorem unitNeighborBound_eq : unitNeighborBound = 71 := by
   rw [unitNeighborBound]
   rfl
 
-theorem neighborBound_eq : neighborBound = 4032 := by
+theorem neighborBound_eq : neighborBound = 5112 := by
   rw [neighborBound]
   rfl
 
@@ -2801,13 +2801,13 @@ theorem valid_encoding_classification {reference candidate : Encoding} (hreferen
   · exact Or.inr (Or.inl (unitNeighbor_of_backwardWeight_one hreference hcandidate hone))
   exact Or.inr (Or.inr (backwardWeight_two_witness (by omega)))
 
-/-- All 128 digest bits occur in the candidate's 64 two-bit digits, in `base_2b` order. -/
+/-- All 144 digest bits occur in the candidate's 72 two-bit digits, in `base_2b` order. -/
 theorem digestEncoding_injective : Function.Injective digestEncoding := by
   intro left right hencoding
   apply BitVec.eq_of_getLsbD_eq
   intro bit hbit
-  have hbound : bit < 128 := hbit
-  let index : ChainIndex := ⟨Completeness.digitSlot (bit / 2), by unfold Completeness.digitSlot; change _ < 64; omega⟩
+  have hbound : bit < 144 := hbit
+  let index : ChainIndex := ⟨Completeness.digitSlot (bit / 2), by unfold Completeness.digitSlot; change _ < 72; omega⟩
   have hdigit : left.extractLsb' (digitOffset index) 2 = right.extractLsb' (digitOffset index) 2 := by
     apply BitVec.eq_of_toNat_eq
     exact congrArg Fin.val (congrFun hencoding index)
@@ -2945,7 +2945,7 @@ theorem flatMap_ofFn_injective {α β : Type} (g : α → List β) (len : Nat)
 
 theorem rootsPayload_injective {roots roots' : ForsKey}
     (h : rootsPayload roots = rootsPayload roots') : roots = roots' :=
-  flatMap_ofFn_injective (bytesLE 16) 16 (bytesLE_length 16)
+  flatMap_ofFn_injective (bytesLE 18) 18 (bytesLE_length 18)
     (fun _ _ hroot => bytesLE_injective hroot) h
 
 def orderedPayload (bit : Bool) (current sibling : Digest) : HashInput :=
@@ -3273,7 +3273,7 @@ theorem honestChain_succ (position : Nat) (hposition : position < chainLength - 
     honestChain f parameter lay tree leaf chainIdx secret (position + 1)
       = truncateHash (f (tweakableHashInput parameter
           (.chain lay tree leaf chainIdx ⟨position, hposition⟩)
-          ((bytesLE 16) (honestChain f parameter lay tree leaf chainIdx secret position)))) := by
+          ((bytesLE 18) (honestChain f parameter lay tree leaf chainIdx secret position)))) := by
   simp only [honestChain, chainWalk, evalWithAnswerFn_bind, Nat.zero_add, dite_eq_left hposition,
     Completeness.eval_tweakableHash]
 
@@ -3282,7 +3282,7 @@ theorem walkValue_succ (start : Nat) (value : Digest) (steps : Nat)
     walkValue f parameter lay tree leaf chainIdx start value (steps + 1)
       = truncateHash (f (tweakableHashInput parameter
           (.chain lay tree leaf chainIdx ⟨start + steps, hrange⟩)
-          ((bytesLE 16) (walkValue f parameter lay tree leaf chainIdx start value steps)))) := by
+          ((bytesLE 18) (walkValue f parameter lay tree leaf chainIdx start value steps)))) := by
   simp only [walkValue, chainWalk, evalWithAnswerFn_bind, dite_eq_left hrange, Completeness.eval_tweakableHash]
 
 /-- A hit at a chain step: something other than the honest value at `position` hashing to the honest
@@ -3290,7 +3290,7 @@ value at `position + 1`. -/
 def ChainHit (position : Nat) (hposition : position < chainLength - 1) (payload : Digest) : Prop :=
   payload ≠ honestChain f parameter lay tree leaf chainIdx secret position
     ∧ truncateHash (f (tweakableHashInput parameter
-        (.chain lay tree leaf chainIdx ⟨position, hposition⟩) ((bytesLE 16) payload)))
+        (.chain lay tree leaf chainIdx ⟨position, hposition⟩) ((bytesLE 18) payload)))
       = honestChain f parameter lay tree leaf chainIdx secret (position + 1)
 
 theorem chainWalk_extract_above (start : Nat) (value : Digest) (steps cutoff : Nat)
@@ -3326,7 +3326,7 @@ theorem chainWalk_query_mem (lay : Layer) (tree : TreeIndex) (leafIdx : LeafInde
     (chainIdx : ChainIndex) (start steps : Nat) (value : Digest) (offset : Nat)
     (hoffset : offset < steps) (hrange : start + offset < chainLength - 1) :
     tweakableHashInput parameter (.chain lay tree leafIdx chainIdx ⟨start + offset, hrange⟩)
-        ((bytesLE 16) (walkValue f parameter lay tree leafIdx chainIdx start value offset))
+        ((bytesLE 18) (walkValue f parameter lay tree leafIdx chainIdx start value offset))
       ∈ queriedInputs f (chainWalk parameter lay tree leafIdx chainIdx start steps value) := by
   induction steps generalizing offset with
   | zero => omega
@@ -3346,26 +3346,26 @@ theorem chainWalk_query_mem (lay : Layer) (tree : TreeIndex) (leafIdx : LeafInde
 /-- A different predecessor queried at or above the published chain position. -/
 def ForwardMatch (reference : Digit) (trace : List HashInput) : Prop :=
   ∃ (step : ChainStep) (payload : Digest), reference.val ≤ step.val ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE 16 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE 18 payload) ∈ trace ∧
     ChainHit f parameter lay tree leaf chainIdx secret step.val step.isLt payload
 
 /-- One queried edge immediately below a published chain position reaches that frontier. -/
 def Contact (reference : Digit) (frontier : Digest) (trace : List HashInput) : Prop :=
   ∃ (step : ChainStep) (payload : Digest), step.val + 1 = reference.val ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE 16 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx step) (bytesLE 18 payload) ∈ trace ∧
     truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf chainIdx step)
-      (bytesLE 16 payload))) = frontier
+      (bytesLE 18 payload))) = frontier
 
 /-- Two consecutive queried edges below a published position reach its frontier. -/
 def TwoEdge (reference : Digit) (frontier : Digest) (trace : List HashInput) : Prop :=
   ∃ (first second : ChainStep) (payload middle : Digest),
     first.val + 1 = second.val ∧ second.val + 1 = reference.val ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx first) (bytesLE 16 payload) ∈ trace ∧
-    tweakableHashInput parameter (.chain lay tree leaf chainIdx second) (bytesLE 16 middle) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx first) (bytesLE 18 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf chainIdx second) (bytesLE 18 middle) ∈ trace ∧
     truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf chainIdx first)
-      (bytesLE 16 payload))) = middle ∧
+      (bytesLE 18 payload))) = middle ∧
     truncateHash (f (tweakableHashInput parameter (.chain lay tree leaf chainIdx second)
-      (bytesLE 16 middle))) = frontier
+      (bytesLE 18 middle))) = frontier
 
 attribute [local irreducible] chainWalk
 
@@ -3646,7 +3646,7 @@ theorem recover_classification (leaves : FTree → FLeaf) (opening : FTree → T
 
 /-- Every selected secret is explicitly hashed during recovery. -/
 theorem leafInput_mem (leaves : FTree → FLeaf) (opening : FTree → TreeOpening) (κ : FTree) :
-    tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 16 (opening κ).secret) ∈
+    tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 18 (opening κ).secret) ∈
       queriedInputs f (forsRecover parameter index leaves opening : OracleComp HashSpec ForsKey) := by
   rw [forsRecover]
   apply queriedInputs_sequenceFin_component f _ κ
@@ -3684,9 +3684,9 @@ theorem Exception.queried_output_match (leaves : FTree → FLeaf) (opening : FTr
         : OracleComp HashSpec Digest) ∧
       input ≠ canonicalInput ∧ truncateHash (f input) = truncateHash (f canonicalInput) := by
   rcases hexception with ⟨κ, hne, heq⟩ | ⟨κ, level, hlevel, hnode⟩ | ⟨hne, heq⟩
-  · refine ⟨tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 16 (opening κ).secret),
+  · refine ⟨tweakableHashInput parameter (.forsLeaf index κ (leaves κ)) (bytesLE 18 (opening κ).secret),
       tweakableHashInput parameter (.forsLeaf index κ (leaves κ))
-        (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed (leaves κ))),
+        (bytesLE 18 (Completeness.forsSecretValue f parameter index κ seed (leaves κ))),
       queriedInputs_mono_bind_left f _ _ (leafInput_mem f parameter index leaves opening κ), ?_, ?_⟩
     · intro hinput
       exact hne (bytesLE_injective (List.append_cancel_left hinput))
@@ -3969,13 +3969,13 @@ attribute [local irreducible] chainWalk
 
 theorem leafPayload_injective {endpoints endpoints' : ChainIndex → Digest}
     (h : leafPayload endpoints = leafPayload endpoints') : endpoints = endpoints' :=
-  flatMap_ofFn_injective (bytesLE 16) 16 (bytesLE_length 16)
+  flatMap_ofFn_injective (bytesLE 18) 18 (bytesLE_length 18)
     (fun _ _ => bytesLE_injective) h
 
 variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
 
-/-- The encoding's input: the message (a 16-byte root payload), then the counter, `BE_32(c)`. -/
+/-- The encoding's input: the message (an 18-byte root payload), then the counter, `BE_32(c)`. -/
 def encodingInput (message : HashInput) (counter : Counter) : HashInput :=
   tweakableHashInput parameter (.encoding lay tree leaf) (message ++ bytesBE 4 counter)
 
@@ -4028,16 +4028,16 @@ theorem otsLeaf_leaf_query_mem (message : HashInput) (counter : Counter)
   simp only [Completeness.eval_sequenceFin, leafHash, queriedInputs_tweakableHash,
     List.mem_singleton]
 
-/-- A queried encoding output, at a 16-byte message as every verifier encodes, is a unit neighbor
+/-- A queried encoding output, at an 18-byte message as every verifier encodes, is a unit neighbor
 of the reference at this lowered chain. -/
 def EncodingMarker (reference : Encoding) (lowered : ChainIndex) (trace : List HashInput) : Prop :=
-  ∃ message counter candidate, message.length = 16 ∧
+  ∃ message counter candidate, message.length = 18 ∧
     encodingInput parameter lay tree leaf message counter ∈ trace ∧
     TargetSum.decodeDigest
       (truncateHash (f (encodingInput parameter lay tree leaf message counter))) = some candidate ∧
     EncodingCode.UnitNeighborAt reference candidate lowered
 
-theorem otsLeaf_marker (reference : Encoding) (message : HashInput) (hmessage : message.length = 16)
+theorem otsLeaf_marker (reference : Encoding) (message : HashInput) (hmessage : message.length = 18)
     (counter : Counter)
     (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hencode : evalWithAnswerFn f (encode parameter lay tree leaf message counter
@@ -4067,7 +4067,7 @@ def ChainException (trace : List HashInput) : Prop :=
     Contact f parameter lay tree leaf index (reference index)
       (frontier f parameter lay tree leaf reference secret index) trace)
 
-theorem otsLeaf_chain_classification (message : HashInput) (hmessage : message.length = 16) (counter : Counter)
+theorem otsLeaf_chain_classification (message : HashInput) (hmessage : message.length = 18) (counter : Counter)
     (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hvalid : TargetSum.Valid reference)
     (hencode : evalWithAnswerFn f (encode parameter lay tree leaf message counter
@@ -4133,7 +4133,7 @@ def LeafOutputMatch (trace : List HashInput) : Prop :=
 
 /-- The complete WOTS verifier either recovers the reference word and frontier, or exposes
 one of the explicit leaf, chain, prefix-contact, or encoding-neighbor witnesses. -/
-theorem otsLeaf_classification (message : HashInput) (hmessage : message.length = 16) (counter : Counter)
+theorem otsLeaf_classification (message : HashInput) (hmessage : message.length = 18) (counter : Counter)
     (values : ChainIndex → Digest) (candidate : Encoding) (trace : List HashInput)
     (hvalid : TargetSum.Valid reference)
     (hencode : evalWithAnswerFn f (encode parameter lay tree leaf message counter
@@ -4183,11 +4183,11 @@ variable (f : QueryImpl HashSpec Id) (parameter : PublicParameter) (lay : Layer)
 def HiddenPredecessor (trace : List HashInput) : Prop :=
   ∃ (index : ChainIndex) (step : ChainStep), step.val < (reference index).val ∧
     tweakableHashInput parameter (.chain lay tree leaf index step)
-      (bytesLE 16 (honestChain f parameter lay tree leaf index (secret index) step.val)) ∈ trace
+      (bytesLE 18 (honestChain f parameter lay tree leaf index (secret index) step.val)) ∈ trace
 
 def ChainOutputMatch (trace : List HashInput) : Prop :=
   ∃ (index : ChainIndex) (step : ChainStep) (payload : Digest),
-    tweakableHashInput parameter (.chain lay tree leaf index step) (bytesLE 16 payload) ∈ trace ∧
+    tweakableHashInput parameter (.chain lay tree leaf index step) (bytesLE 18 payload) ∈ trace ∧
     ChainHit f parameter lay tree leaf index (secret index) step.val step.isLt payload
 
 theorem contact_hidden_or_output (trace : List HashInput) (index : ChainIndex)
@@ -4228,7 +4228,7 @@ def HiddenSecretQuery (f : QueryImpl HashSpec Id) (parameter : PublicParameter)
     (seed : MasterSeed) (revealed : Disclosures) (trace : List HashInput) : Prop :=
   ∃ (index : Index) (κ : FTree) (leaf : FLeaf), leaf ∉ revealed index κ ∧
     tweakableHashInput parameter (.forsLeaf index κ leaf)
-      (bytesLE 16 (Completeness.forsSecretValue f parameter index κ seed leaf)) ∈ trace
+      (bytesLE 18 (Completeness.forsSecretValue f parameter index κ seed leaf)) ∈ trace
 
 /-- A canonical opening outside the disclosure coverage hashes an unrevealed honest secret during
 the actual verification. The disclosure table can depend on the whole past. -/
@@ -4498,7 +4498,7 @@ end
 @[expose] public section
 
 /-! **The configuration's size and verification cost.** Height 26, three layers of 10 + 8 + 8, FORS
-of 24 trees of height 10, Keccak-256 (`Layout.signature_size`, `Ram.Lang.verification_compressions`): the
+of 28 trees of height 10, Keccak-256 (`Layout.signature_size`, `Ram.Lang.verification_compressions`): the
 theorems below hold for every `Params` of the configuration, whatever its signature limit. -/
 
 open OracleComp
@@ -4509,20 +4509,20 @@ variable [Params]
 
 open Concrete Cost
 
-section h26_layered_k24
+section h26_layered_k28
 
-variable (hH : totalHeight = 26) (hd : numLayers = 3) (hk : forsTrees = 24) (ha : forsHeight = 10)
+variable (hH : totalHeight = 26) (hd : numLayers = 3) (hk : forsTrees = 28) (ha : forsHeight = 10)
 include hH hd hk ha
 
-/-- Signature size, height 26, layers 10 + 8 + 8, `k = 24`: 7,740 bytes. -/
-theorem size_h26_layered_k24 (signature : Signature) : (serializeSignature signature).length = 7740 := by
+/-- Signature size, height 26, layers 10 + 8 + 8, `k = 28`: 9,930 bytes. -/
+theorem size_h26_layered_k28 (signature : Signature) : (serializeSignature signature).length = 9930 := by
   rw [signature_size, hH, hd, hk, ha]
 
-/-- Keccak-256, height 26, layers 10 + 8 + 8, `k = 24`: an accepted signature costs 515 Keccak-f permutations. -/
-theorem keccak256_h26_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
+/-- Keccak-256, height 26, layers 10 + 8 + 8, `k = 28`: an accepted signature costs 596 Keccak-f permutations. -/
+theorem keccak256_h26_layered_k28 (f : QueryImpl HashSpec Id) (pk : PublicKey) (message : Message)
     (signature : Signature) (haccept : evalWithAnswerFn f (Concrete.verify pk message signature
       : OracleComp HashSpec Bool) = true) :
-    verifyCompressions .keccak256 f pk message signature = 515 := by
+    verifyCompressions .keccak256 f pk message signature = 596 := by
   have hcalls : digestCalls = 2 := by
     have hℓ := Params.lowerHeight_ge
     have hle := Params.lower_le
@@ -4536,7 +4536,7 @@ theorem keccak256_h26_layered_k24 (f : QueryImpl HashSpec Id) (pk : PublicKey) (
   rw [verification_compressions _ f pk message signature haccept, verifyCost, treeCost, hcalls, hH, hd, hk, ha]
   rfl
 
-end h26_layered_k24
+end h26_layered_k28
 
 end FORS.Configurations
 end

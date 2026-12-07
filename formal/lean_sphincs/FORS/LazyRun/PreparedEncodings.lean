@@ -581,7 +581,7 @@ end
 @[expose] public section
 
 /-! Long adversarial hash inputs are simulated privately by the adversary. No honest party or
-verifier queries an input longer than 2084 bytes, so the adversary can answer its long inputs from
+verifier queries an input longer than 2086 bytes, so the adversary can answer its long inputs from
 a private cache. This file defines the internalized adversary, the run relation (`Block`) between
 the original and the internalized executions with their short and total query counts, and shows
 that the internalized game only queries short inputs. `Reduction/InternalizeGame` applies it to the
@@ -1632,7 +1632,7 @@ end
 
 /-! Internalizing long adversarial hash inputs for the deterministic-randomizer game, and the
 fixed-function form of the game from its uniform `SK.seed`. `Seeded.sign` only makes short queries
-(its randomizer derivation is 93 bytes), so the argument of `Reduction/Internalize` applies verbatim
+(its randomizer derivation is 95 bytes), so the argument of `Reduction/Internalize` applies verbatim
 with `signingOracle`. -/
 
 open OracleComp OracleSpec ENNReal
@@ -2027,52 +2027,77 @@ abbrev RTable := Message → HashOutput
 halves. -/
 abbrev LTable := Message → Randomness
 
-/-- The hash output whose low half is `low` and whose high half is `high`. -/
+/-- The hash output whose first 18 bytes are `low`, followed by the low `256 - 144 = 112` bits of
+`high` (the bits of `high` past the output are dropped). -/
 def joinHalves (low high : Digest) : HashOutput :=
   BitVec.ofNat hashOutputBits (high.toNat * 2 ^ digestBits + low.toNat)
 
+/-- The part of a step half that a hash output holds after its first 18 bytes: its low 112 bits,
+zero-extended. -/
+def clipHigh (high : Randomness) : Randomness := upperHash (joinHalves 0 high)
+
 theorem joinHalves_toNat (low high : Digest) :
-    (joinHalves low high).toNat = high.toNat * 2 ^ 128 + low.toNat := by
+    (joinHalves low high).toNat = (high.toNat * 2 ^ 144 + low.toNat) % 2 ^ 256 := by
   rw [joinHalves, BitVec.toNat_ofNat]
-  exact Nat.mod_eq_of_lt (by simp only [hashOutputBits, digestBits]; omega)
+  rfl
+
+theorem truncateHash_toNat (output : HashOutput) : (truncateHash output).toNat = output.toNat % 2 ^ 144 := by
+  rw [truncateHash, BitVec.extractLsb'_toNat, Nat.shiftRight_zero]
+  rfl
+
+theorem upperHash_toNat (output : HashOutput) :
+    (upperHash output).toNat = output.toNat / 2 ^ 144 % 2 ^ 144 := by
+  rw [upperHash, BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow]
+  rfl
+
+/-- The kept part of a step half is its low 112 bits. -/
+theorem clipHigh_toNat (high : Randomness) : (clipHigh high).toNat = high.toNat % 2 ^ 112 := by
+  rw [clipHigh, upperHash_toNat, joinHalves_toNat, show (0 : Digest).toNat = 0 from rfl]
+  omega
 
 theorem truncateHash_joinHalves (low high : Digest) : truncateHash (joinHalves low high) = low := by
   apply BitVec.eq_of_toNat_eq
-  rw [truncateHash, BitVec.extractLsb'_toNat, joinHalves_toNat, Nat.shiftRight_zero]
-  show (high.toNat * 2 ^ 128 + low.toNat) % 2 ^ 128 = low.toNat
-  have hl : low.toNat < 2 ^ 128 := low.isLt
+  rw [truncateHash_toNat, joinHalves_toNat]
+  have hl : low.toNat < 2 ^ 144 := low.isLt
   omega
 
-theorem upperHash_joinHalves (low high : Digest) : upperHash (joinHalves low high) = high := by
+theorem upperHash_joinHalves (low high : Digest) : upperHash (joinHalves low high) = clipHigh high := by
   apply BitVec.eq_of_toNat_eq
-  rw [upperHash, BitVec.extractLsb'_toNat, joinHalves_toNat, Nat.shiftRight_eq_div_pow]
-  show (high.toNat * 2 ^ 128 + low.toNat) / 2 ^ 128 % 2 ^ 128 = high.toNat
-  have hl : low.toNat < 2 ^ 128 := low.isLt
-  have hh : high.toNat < 2 ^ 128 := high.isLt
+  rw [clipHigh_toNat, upperHash_toNat, joinHalves_toNat]
+  have hl : low.toNat < 2 ^ 144 := low.isLt
   omega
 
 theorem joinHalves_truncate (x : HashOutput) : joinHalves (truncateHash x) (upperHash x) = x := by
   apply BitVec.eq_of_toNat_eq
-  rw [joinHalves_toNat, truncateHash, upperHash, BitVec.extractLsb'_toNat, BitVec.extractLsb'_toNat,
-    Nat.shiftRight_zero, Nat.shiftRight_eq_div_pow]
+  rw [joinHalves_toNat, truncateHash_toNat, upperHash_toNat]
   have hx : x.toNat < 2 ^ 256 := x.isLt
-  show x.toNat / 2 ^ 128 % 2 ^ 128 * 2 ^ 128 + x.toNat % 2 ^ 128 = x.toNat
   omega
+
+/-- Only the kept part of the step half matters. -/
+theorem joinHalves_clipHigh (low high : Digest) : joinHalves low (clipHigh high) = joinHalves low high := by
+  apply BitVec.eq_of_toNat_eq
+  rw [joinHalves_toNat, joinHalves_toNat, clipHigh_toNat]
+  omega
+
+/-- Adding a step half changes the kept part of another one exactly when its own kept part is not
+zero. -/
+theorem clipHigh_add_eq_iff (high other : Randomness) :
+    clipHigh (high + other) = clipHigh other ↔ clipHigh high = 0 := by
+  rw [← BitVec.toNat_inj, ← BitVec.toNat_inj, clipHigh_toNat, clipHigh_toNat, clipHigh_toNat,
+    BitVec.toNat_add, show (0 : Randomness).toNat = 0 from rfl]
+  show (high.toNat + other.toNat) % 2 ^ 144 % 2 ^ 112 = other.toNat % 2 ^ 112 ↔ high.toNat % 2 ^ 112 = 0
+  omega
+
+theorem clipHigh_upperHash (x : HashOutput) : clipHigh (upperHash x) = upperHash x := by
+  have h := upperHash_joinHalves (truncateHash x) (upperHash x)
+  rw [joinHalves_truncate] at h
+  exact h.symm
+
+theorem clipHigh_clipHigh (high : Randomness) : clipHigh (clipHigh high) = clipHigh high :=
+  clipHigh_upperHash _
 
 /-- The randomizer table with base randomizers `lows` and step halves `highs`. -/
 def joinTable (lows highs : LTable) : RTable := fun message => joinHalves (lows message) (highs message)
-
-theorem joinTable_bijective : Function.Bijective (fun pair : LTable × LTable => joinTable pair.1 pair.2) := by
-  refine ⟨fun a b h => ?_, fun rnd => ⟨(fun m => truncateHash (rnd m), fun m => upperHash (rnd m)), ?_⟩⟩
-  · have hl : ∀ m, a.1 m = b.1 m := fun m => by
-      have := congrArg (fun t : RTable => truncateHash (t m)) h
-      simpa only [joinTable, truncateHash_joinHalves] using this
-    have hh : ∀ m, a.2 m = b.2 m := fun m => by
-      have := congrArg (fun t : RTable => upperHash (t m)) h
-      simpa only [joinTable, upperHash_joinHalves] using this
-    exact Prod.ext (funext hl) (funext hh)
-  · funext m
-    exact joinHalves_truncate (rnd m)
 
 theorem joinTable_update (lows highs : LTable) (message : Message) (low : Randomness) :
     joinTable (Function.update lows message low) highs =
@@ -2571,12 +2596,80 @@ theorem evalDist_table_split {β : Type} (prf : HashOutput) (parameter : PublicP
 /-- The step halves of a randomizer table. -/
 def highsOf (rnd : RTable) : LTable := fun message => upperHash (rnd message)
 
-theorem highsOf_joinTable (lows highs : LTable) : highsOf (joinTable lows highs) = highs := by
+/-- The step halves read back from a table are the kept parts of the given ones. -/
+theorem highsOf_joinTable (lows highs : LTable) :
+    highsOf (joinTable lows highs) = fun message => clipHigh (highs message) := by
   funext message
   exact upperHash_joinHalves _ _
 
+theorem joinTable_clipHigh (lows highs : LTable) :
+    joinTable lows (fun message => clipHigh (highs message)) = joinTable lows highs := by
+  funext message
+  exact joinHalves_clipHigh _ _
+
 noncomputable local instance halvesSampleable : SampleableType (LTable × LTable) :=
   SampleableType.ofFintype _
+
+/-- A map all of whose fibres have one size sends the uniform distribution to the uniform
+distribution. -/
+theorem map_uniformSample_evalDistEq_of_fiber {A B : Type} [Fintype A] [Fintype B] [DecidableEq B]
+    [Nonempty A] [SampleableType A] [SampleableType B] (g : A → B) {k : ℕ}
+    (hk : ∀ b, (Finset.univ.filter fun a => g a = b).card = k) :
+    g <$> ($ᵗ A : ProbComp A) =ᵈ ($ᵗ B : ProbComp B) := by
+  have hfib : ∀ b, Fintype.card {a // g a = b} = k := fun b => by
+    rw [Fintype.card_subtype]
+    exact hk b
+  have hk0 : 0 < k := by
+    obtain ⟨a⟩ := ‹Nonempty A›
+    rw [← hfib (g a)]
+    exact Fintype.card_pos_iff.2 ⟨⟨a, rfl⟩⟩
+  have : NeZero k := ⟨hk0.ne'⟩
+  let : SampleableType (Fin k) := SampleableType.ofFintype (Fin k)
+  let e : A ≃ B × Fin k := (Equiv.sigmaFiberEquiv g).symm.trans
+    ((Equiv.sigmaCongrRight fun b => Fintype.equivFinOfCardEq (hfib b)).trans (Equiv.sigmaEquivProd B (Fin k)))
+  have hg : g = Prod.fst ∘ e := funext fun _ => rfl
+  have hsplit : e <$> ($ᵗ A : ProbComp A) =ᵈ ($ᵗ (B × Fin k) : ProbComp (B × Fin k)) :=
+    SampleableType.map_uniformSample_evalDistEq_of_bijective e.bijective
+  rw [hg, comp_map]
+  refine (hsplit.map Prod.fst).trans (EvalDistEq.of_forall_prEvent_eq fun p => ?_)
+  rw [prEvent_map]
+  exact SampleableType.prEvent_uniformSample_fst p
+
+/-- Every randomizer table is the join of the same number of pairs of tables: its base randomizers
+are read back, and so are its step halves up to the bits that a hash output drops. -/
+theorem card_fiber_joinTable (rnd : RTable) :
+    (Finset.univ.filter fun pair : LTable × LTable => joinTable pair.1 pair.2 = rnd).card =
+      (Finset.univ.filter fun highs : LTable => ∀ message, clipHigh (highs message) = 0).card := by
+  have h : (Finset.univ.filter fun pair : LTable × LTable => joinTable pair.1 pair.2 = rnd) =
+      (Finset.univ.filter fun highs : LTable => ∀ message, clipHigh (highs message) = 0).map
+        ⟨fun highs => ((fun message => truncateHash (rnd message)),
+            (fun message => highs message + upperHash (rnd message))),
+          fun left right heq => funext fun message => by
+            have h := congrArg (· - upperHash (rnd message))
+              (congrFun (congrArg Prod.snd heq) message)
+            simpa only [BitVec.add_sub_cancel] using h⟩ := by
+    ext pair
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
+      Function.Embedding.coeFn_mk]
+    constructor
+    · intro hpair
+      have hjoin : ∀ message, joinHalves (pair.1 message) (pair.2 message) = rnd message :=
+        fun message => congrFun hpair message
+      refine ⟨fun message => pair.2 message - upperHash (rnd message), fun message => ?_, ?_⟩
+      · rw [← clipHigh_add_eq_iff _ (upperHash (rnd message)), BitVec.sub_add_cancel,
+          clipHigh_upperHash, ← hjoin message, upperHash_joinHalves]
+      · refine Prod.ext (funext fun message => ?_) (funext fun message => ?_)
+        · show truncateHash (rnd message) = pair.1 message
+          rw [← hjoin message, truncateHash_joinHalves]
+        · show pair.2 message - upperHash (rnd message) + upperHash (rnd message) = pair.2 message
+          exact BitVec.sub_add_cancel _ _
+    · rintro ⟨highs, hzero, rfl⟩
+      funext message
+      show joinHalves (truncateHash (rnd message)) (highs message + upperHash (rnd message)) =
+        rnd message
+      rw [← joinHalves_clipHigh, (clipHigh_add_eq_iff _ _).2 (hzero message), joinHalves_clipHigh,
+        joinHalves_truncate]
+  rw [h, Finset.card_map]
 
 /-- A uniform randomizer table is a uniform table of step halves and an independent uniform table
 of base randomizers. -/
@@ -2587,7 +2680,8 @@ theorem evalDist_rtable_split {β : Type} (F : RTable → ProbComp β) :
         F (joinTable lows highs)) := by
   have hjoin : ((fun pair : LTable × LTable => joinTable pair.1 pair.2) <$>
       ($ᵗ (LTable × LTable) : ProbComp (LTable × LTable))) =ᵈ ($ᵗ RTable : ProbComp RTable) :=
-    SampleableType.map_uniformSample_evalDistEq_of_bijective joinTable_bijective
+    map_uniformSample_evalDistEq_of_fiber (fun pair : LTable × LTable => joinTable pair.1 pair.2)
+      (fun rnd => card_fiber_joinTable rnd)
   have hpair := Common.evalDist_independent_uniform_pair (α := LTable) (β := LTable)
   refine (hjoin.bind_left F).symm.trans ?_
   rw [bind_map_left]
@@ -2649,7 +2743,7 @@ end
 ## The crate's algorithms make short queries only
 
 Every hash input of the crate's key generation and signer (`RandomOracle.lean`) has at most
-`Short.bound = 2084` bytes, as FORS's own (`Short.Seeded.Only.keygen`, `Det.Only.seededSign`).
+`Short.bound = 2086` bytes, as FORS's own (`Short.Seeded.Only.keygen`, `Det.Only.seededSign`).
 -/
 
 open OracleComp

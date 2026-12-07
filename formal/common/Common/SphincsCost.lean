@@ -13,32 +13,79 @@ import VCVio.EvalDist.List
 Bounds on every path (`QueryCostAtMost`, in calls of `π`) of the statement's leanSPHINCS over `π`:
 key generation (`keygen_cost`), the signer of one message, its WOTS+C counter search at the
 cap of `2^32` trials per layer included (`signFields_cost`), and the verifier
-(`verifyFields_cost`). Every addressed hash hashes at most `16 + 32 + 1024` bytes, so makes at most
-`8` calls (`addressedHash_cost`); the bounds are crude, and only serve to keep the whole game's
+(`verifyFields_cost`). Every addressed hash hashes at most `18 + 32 + 1296` bytes, so makes at most
+`10` calls (`addressedHash_cost`); the bounds are crude, and only serve to keep the whole game's
 calls below `2^128` (`Common.SufCma.stronglyUnforgeable_of_romBoundAdv`).
 -/
 
 open OracleComp OracleSpec
-open HashSig HashSig.OverPermutation
+open HashSig (HashInput HashOutput Message littleEndianBytes chainLength winternitzBits
+  WinternitzDigit)
+open HashSig.OverPermutation (sequenceFin keccakHash)
 
 namespace Common.SphincsCost
 
 open Sphincs
 
 -- Elaborating a combinator's bound at a literal size otherwise unfolds the combinator.
-attribute [local irreducible] sequenceFin walkChain foldPath List.mapM List.range
+attribute [local irreducible] sequenceFin Sphincs.walkChain Sphincs.foldPath List.mapM List.range
   KeyGenerationAndSigning.merkleLevelsFrom KeyGenerationAndSigning.treeLevels
   KeyGenerationAndSigning.forsTreeOpen KeyGenerationAndSigning.keygenInternal
   KeyGenerationAndSigning.expandKey KeyGenerationAndSigning.signLayer
   KeyGenerationAndSigning.otsSignFrom KeyGenerationAndSigning.forsOpen
 
+section Combinators
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {w : ι → ℕ}
+
+/-- `Common.walkChain_cost` for leanSPHINCS's chains (`Sphincs.walkChain`). -/
+theorem sphincsWalkChain_cost {S : ℕ} (step : Fin S → Digest → OracleComp spec Digest)
+    (b : ℕ) (h : ∀ t v, QueryCostAtMost (step t v) w b) :
+    ∀ start steps v, QueryCostAtMost (Sphincs.walkChain step start steps v) w (steps * b)
+  | _, 0, v => by
+    simp only [Sphincs.walkChain]
+    exact isWeightBound_pure _ _ _
+  | start, steps + 1, v => by
+    simp only [Sphincs.walkChain]
+    refine ((sphincsWalkChain_cost step b h start steps v).bind fun prev ↦ ?_).mono
+      (Q := steps * b + b) (by rw [Nat.succ_mul])
+    split
+    · exact h _ _
+    · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le _)
+
+/-- `Common.foldPath_cost` for leanSPHINCS's paths (`Sphincs.foldPath`). -/
+theorem sphincsFoldPath_cost (node : ℕ → ℕ → HashInput → OracleComp spec Digest)
+    (b : ℕ) (h : ∀ l j left right, QueryCostAtMost (node l j (Sphincs.nodePayload left right)) w b)
+    (leafIndex : ℕ) (sibling : ℕ → Digest) :
+    ∀ levels v, QueryCostAtMost (Sphincs.foldPath node leafIndex sibling levels v) w (levels * b)
+  | 0, v => by
+    simp only [Sphincs.foldPath]
+    exact isWeightBound_pure _ _ _
+  | l + 1, v => by
+    simp only [Sphincs.foldPath]
+    refine ((sphincsFoldPath_cost node b h leafIndex sibling l v).bind fun _ ↦ ?_).mono
+      (by rw [Nat.succ_mul])
+    split
+    · exact h _ _ _ _
+    · exact h _ _ _ _
+
+end Combinators
+
+/-- The payload of `n` hash values has `18 n` bytes. -/
+private theorem digestsPayload_length {n : ℕ} (digests : Fin n → Digest) :
+    (digestsPayload digests).length = 18 * n := by
+  have h : digestsPayload digests = (List.ofFn fun i ↦ littleEndianBytes 18 (digests i)).flatten :=
+    congrArg List.flatten List.map_ofFn
+  rw [h]
+  exact HashSig.length_flatten_ofFn_const _ fun _ ↦ HashSig.length_littleEndianBytes _ _
+
 /-- The permutation calls of an addressed hash. -/
-def thCost : ℕ := 8
+def thCost : ℕ := 10
 
 theorem addressedHashInput_length (publicSeed : PublicParameter) (address : Address)
     (payload : HashInput) :
-    (addressedHashInput publicSeed address payload).length = 48 + payload.length := by
-  simp [addressedHashInput, hasherInput, Address.toBytes, bigEndianBytes, littleEndianBytes]
+    (addressedHashInput publicSeed address payload).length = 50 + payload.length := by
+  simp [addressedHashInput, Address.toBytes, bigEndianBytes, littleEndianBytes]
   omega
 
 namespace Verification
@@ -46,18 +93,18 @@ namespace Verification
 open Sphincs.Verification
 
 theorem addressedHash_cost (publicSeed : PublicParameter) (address : Address) (payload : HashInput)
-    (h : payload.length ≤ 1024) :
+    (h : payload.length ≤ 1296) :
     QueryCostAtMost (addressedHash queryPermutation publicSeed address payload) permutationCallCost
       thCost := by
   unfold addressedHash
-  exact ((keccakHash_cost_le _ (k := 7) (by rw [addressedHashInput_length]; omega)).bind fun _ ↦
+  exact ((keccakHash_cost_le _ (k := 9) (by rw [addressedHashInput_length]; omega)).bind fun _ ↦
     isWeightBound_pure _ _ 0).mono (by simp [thCost])
 
 theorem chainWalk_cost (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
     (leaf : TreeLeafIndex) (chainIndex : ChainIndex) (start steps : ℕ) (v : Digest) :
     QueryCostAtMost (chainWalk queryPermutation publicSeed layer tree leaf chainIndex start steps v)
       permutationCallCost (steps * thCost) :=
-  walkChain_cost _ thCost (fun _ _ ↦ addressedHash_cost _ _ _ (by simp [littleEndianBytes]))
+  sphincsWalkChain_cost _ thCost (fun _ _ ↦ addressedHash_cost _ _ _ (by simp [littleEndianBytes]))
     start steps v
 
 theorem recoverChain_cost (publicSeed : PublicParameter) (layer : Layer) (tree : TreeIndex)
@@ -102,7 +149,7 @@ theorem treeFold_cost (publicSeed : PublicParameter) (layer : Layer) (tree : Tre
     (leaf : TreeLeafIndex) (path : ℕ → Digest) (levels : ℕ) (v : Digest) :
     QueryCostAtMost (treeFold queryPermutation publicSeed layer tree leaf path levels v)
       permutationCallCost (levels * thCost) :=
-  foldPath_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
+  sphincsFoldPath_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
     simp [nodePayload, littleEndianBytes])) _ _ levels v
 
 theorem layerHeight_le (layer : Layer) : layerHeight layer ≤ 10 := by
@@ -118,7 +165,7 @@ theorem forsTreeRecover_cost (publicSeed : PublicParameter) (index : Index)
       permutationCallCost forsTreeRecoverCost := by
   unfold forsTreeRecover forsLeafHash
   exact (addressedHash_cost _ _ _ (by simp [littleEndianBytes])).bind fun _ ↦
-    foldPath_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
+    sphincsFoldPath_cost _ thCost (fun _ _ _ _ ↦ addressedHash_cost _ _ _ (by
       simp [nodePayload, littleEndianBytes])) _ _ _ _
 
 /-- The calls of the FORS key's recovery. -/

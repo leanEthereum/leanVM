@@ -9,7 +9,7 @@ public import Common.WithHash
 # leanXMSS security statement
 
 Strong unforgeability under chosen-message attacks (SUF-CMA) in the classical random-oracle model,
-with a 127-bit target, for the scheme of `Scheme.lean`. The adversary picks each request's leaf index
+with a 143-bit target, for the scheme of `Scheme.lean`. The adversary picks each request's leaf index
 and may not reuse one: the scheme is stateful.
 -/
 

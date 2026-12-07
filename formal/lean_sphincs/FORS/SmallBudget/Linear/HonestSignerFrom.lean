@@ -201,11 +201,11 @@ theorem queried_fleaf_revealedA (table : HiddenGraph.Table) (reveals : List Coor
     (hguess : NoHiddenGuess (sampleModel parameterOutput highs) table known reveals entries)
     (index : Index) (κ : FTree) (leaf : FLeaf)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-      (bytesLE 16 (table (.fors index κ leaf 0)))) ∈ entries) :
+      (bytesLE 18 (table (.fors index κ leaf 0)))) ∈ entries) :
     Coordinate.fors index κ leaf 0 ∈ reveals := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.forsLeaf index κ leaf)
-        (bytesLE 16 (table (.fors index κ leaf 0)))) =
+        (bytesLE 18 (table (.fors index κ leaf 0)))) =
       some (.fleaf index κ leaf, table (.fors index κ leaf 0)) := by
     rw [sampleModel_parse]
     exact parse_input _ _ (.fleaf index κ leaf, _) trivial
@@ -228,12 +228,12 @@ theorem queried_chain_reachA (table : HiddenGraph.Table) (reveals : List Coordin
         (preparedWord results key chain).val ≤ position.val)
     (chain : ChainIndex) (step : ChainStep)
     (hmem : Sum.inl (tweakableHashInput (truncateHash parameterOutput) (.chain key.1 key.2.1 key.2.2 chain step)
-      (bytesLE 16 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
+      (bytesLE 18 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) ∈
         entries) :
     (preparedWord results key chain).val ≤ step.val := by
   have hparse : (sampleModel parameterOutput highs).parse
       (tweakableHashInput (truncateHash parameterOutput) (.chain key.1 key.2.1 key.2.2 chain step)
-        (bytesLE 16 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) =
+        (bytesLE 18 (table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)))) =
       some (.chain key.1 key.2.1 key.2.2 chain step,
         table (.chain key.1 key.2.1 key.2.2 chain ⟨step.val, by have := step.isLt; omega⟩)) := by
     rw [sampleModel_parse]
@@ -603,7 +603,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
       · obtain ⟨input, hinput, hhit', hmsgC⟩ := chainOutput_hit f (truncateHash parameterOutput) seed _ hcons _ _ _
           hactive
           [tweakableHashInput (truncateHash parameterOutput)
-            (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 16 payload)]
+            (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 18 payload)]
           ⟨chain, step, payload, List.mem_singleton_self _, hhit⟩
         rw [List.mem_singleton] at hinput
         subst hinput
@@ -611,7 +611,7 @@ theorem badA_of_accepted (hb : 0 < keptHeight topLayer) (parameterOutput : HashO
           rw [← hwordK]; exact hle
         have hns : ¬SecondOrderInput (truncateHash parameterOutput) results
             (tweakableHashInput (truncateHash parameterOutput)
-              (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 16 payload)) :=
+              (.chain lay (treeIndexAt idx lay) (leafIndexAt idx lay) chain step) (bytesLE 18 payload)) :=
           not_secondOrder_chain _ _ (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain step payload ⟨hactive, hle'⟩
         exact hfirst _ hmem hhit' hns hmsgC
       · have hsw' : second.val + 1 = (preparedWord results (lay, treeIndexAt idx lay, leafIndexAt idx lay) chain).val := by
@@ -726,7 +726,7 @@ end
 /-! **The linear potential on the small-budget route: the sample's setting.** The targeting,
 context and payoff of the linear potential for the sample's comparison, started from the prepared
 cache and the above-word exposure, and the start: the invariant holds and the potential with total
-budget `q` is `ρ q / 2^128`. The payoff counts a hit of the first-order targeting (a correct guess,
+budget `q` is `ρ q / 2^144`. The payoff counts a hit of the first-order targeting (a correct guess,
 a decided first-order hit, or a debt completed by the remaining table), the WOTS events and the
 FORS contact events against the completed table. -/
 
@@ -850,7 +850,7 @@ end Sample
 
 /-- The potential at the start: the plain rate of the whole budget. -/
 theorem pot_start (K : Ctx) (known : Knowledge Coordinate) (_hρ : 0 ≤ K.ρ) (total : ℕ) :
-    K.pot total (DebtState.start K.initial known) = ENNReal.ofReal (K.ρ * total / 2 ^ 128) := by
+    K.pot total (DebtState.start K.initial known) = ENNReal.ofReal (K.ρ * total / 2 ^ 144) := by
   have hfr : ∀ x u, ¬K.Fr (DebtState.start K.initial known) x u := fun x u => fr_start K known x u
   have hCB : ∀ l i, K.ContactB (DebtState.start K.initial known) l i = ∅ := fun l i => by
     ext v
@@ -917,7 +917,7 @@ theorem pot_start (K : Ctx) (known : Knowledge Coordinate) (_hρ : 0 ≤ K.ρ) (
     rw [hdone, hpend, hlat, hUA, hrate, Set.encard_empty, ENat.toENNReal_zero, mul_zero, add_zero, zero_add, zero_add,
       zero_add]
   rw [hmain, budget_ofReal, ← ENNReal.ofReal_mul (by positivity),
-    show (total : ℝ) / 2 ^ 128 * K.ρ = K.ρ * total / 2 ^ 128 by ring]
+    show (total : ℝ) / 2 ^ 144 * K.ρ = K.ρ * total / 2 ^ 144 by ring]
 
 end FORS.Security.PotentialA
 end
@@ -1109,16 +1109,16 @@ theorem smallRoute_potentialHFrom {H : Type} [HonestInputs H HashInput]
     (hknown : known ∈ support (exposeR (aboveList (truncateHash parameterOutput) prepared.1)
       (knownOf (truncateHash parameterOutput) fixed)))
     (tg : Targeting HashInput HashOutput Coordinate) (hdigest : tg.digest = ForsSigner.IsMsgInput)
-    (total : ℕ) (hN : Numeric ρ ((total : ℝ) / 2 ^ 128))
+    (total : ℕ) (hN : Numeric ρ ((total : ℝ) / 2 ^ 144))
     {α : Type} (comp : OracleComp (SourceCostSpec HashInput HashOutput Coordinate H) α)
     (hhonest : HonestWithFrom prepared.2 (SmallHonest parameterOutput highs prepared) comp) :
     ∑' out, Pr{let x ← (interp tg prepared.2 (sampleModel parameterOutput highs) comp total
         (DebtState.start prepared.2 known))}[x = out] *
       (endValue (payoffA parameterOutput fixed highs remaining prepared known ρ) out.2 +
-        ENNReal.ofReal (ρ / 2 ^ 128) * digestCount tg out.1.2.2.1 +
-        ENNReal.ofReal ((ρ - 1 - (total : ℝ) / 2 ^ 128) / 2 ^ 128) *
+        ENNReal.ofReal (ρ / 2 ^ 144) * digestCount tg out.1.2.2.1 +
+        ENNReal.ofReal ((ρ - 1 - (total : ℝ) / 2 ^ 144) / 2 ^ 144) *
           fleafCount (IsFleafIn (truncateHash parameterOutput)) out.1.2.2.1) ≤
-      ENNReal.ofReal (ρ * total / 2 ^ 128) := by
+      ENNReal.ofReal (ρ * total / 2 ^ 144) := by
   set K := ctxA parameterOutput fixed highs remaining prepared known ρ
   have hMp : (sampleModel parameterOutput highs).parse = HiddenGraph.parse K.p (candidateActive K.p) :=
     sampleModel_parse parameterOutput highs
@@ -1127,8 +1127,8 @@ theorem smallRoute_potentialHFrom {H : Type} [HonestInputs H HashInput]
   have h := interp_potential2 tg prepared.2 (sampleModel parameterOutput highs)
     (SmallHonest parameterOutput highs prepared) (fun _ hx => hx.1) (IsFleafIn K.p) K.Inv
     (fun _ hs => hs.prepared)
-    (K.potCap total) K.payoff (ENNReal.ofReal (K.ρ / 2 ^ 128))
-    (ENNReal.ofReal ((K.ρ - 1 - (total : ℝ) / 2 ^ 128) / 2 ^ 128))
+    (K.potCap total) K.payoff (ENNReal.ofReal (K.ρ / 2 ^ 144))
+    (ENNReal.ofReal ((K.ρ - 1 - (total : ℝ) / 2 ^ 144) / 2 ^ 144))
     (fun budget state _ => K.endValue_le_cap total budget state)
     (fun input budget state hinv hcost hgood => K.stepFH (sampleModel parameterOutput highs) hMp hMi hMo tg
       hdigest hN (ctxA_sec parameterOutput fixed highs remaining prepared known ρ)

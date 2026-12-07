@@ -23,8 +23,8 @@ In parts:
 ## Coupling key generation and the signer with the causal simulation
 
 `coupledGlobalChainKeygenWithBaseHighFull` draws, beside the coupled key generation, an independent
-base table and a table of high halves. Key generation with presampled trajectories couples with it
-so that its table is the base and its cached chain outputs have the drawn high halves
+base table and a table of high parts. Key generation with presampled trajectories couples with it
+so that its table is the base and its cached chain outputs have the drawn high parts
 (`relTriple_trajectoryProgrammedGlobalChainKeygen_withBaseHigh_stable`). The causal side starts from
 key generation's cache restricted to the inputs `MerkleHashInput` keeps
 (`globalFilteredCausalKeygenState`) and signs with `globalFilteredCausalSigningQuery`, which reveals
@@ -41,7 +41,7 @@ noncomputable def programmedGlobalChainTrajectoryMaterialWithBaseHigh
     (parameter : PublicParameter) :
     ProbComp ((GlobalChainTrajectoryMaterial ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) := do
+      (GlobalChainEdgeIndex → HighPart)) := do
   let materialBase ←
     programmedGlobalChainTrajectoryMaterialWithBase parameter
   let high ← independentGlobalChainHigh
@@ -50,9 +50,9 @@ noncomputable def programmedGlobalChainTrajectoryMaterialWithBaseHigh
 def programmedGlobalChainMaterialBaseHighView
     (result : (GlobalChainTrajectoryMaterial ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) :
+      (GlobalChainEdgeIndex → HighPart)) :
     (GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest) :=
+      (GlobalChainEdgeIndex → HighPart) :=
   (result.1.2, result.2)
 
 theorem evalDist_programmedGlobalChainMaterialBaseHighView_eq_independent
@@ -89,7 +89,7 @@ def ProgrammedGlobalChainMaterialBaseHighRelation
     (left : GlobalChainTrajectoryMaterial)
     (right : (GlobalChainTrajectoryMaterial ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) : Prop :=
+      (GlobalChainEdgeIndex → HighPart)) : Prop :=
   globalChainTrajectoryMaterialTable left = right.1.2 ∧
     globalChainEdgeHighTableOfCache left.2.2 parameter
       (globalChainTrajectoryMaterialTable left) = right.2
@@ -102,7 +102,7 @@ theorem relTriple_programmedGlobalChainTrajectoryMaterial_withBaseHigh
       (ProgrammedGlobalChainMaterialBaseHighRelation parameter) := by
   classical
   let : DecidableEq ((GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest)) := Classical.decEq _
+      (GlobalChainEdgeIndex → HighPart)) := Classical.decEq _
   have hprojection :
       ((fun material : GlobalChainTrajectoryMaterial =>
         (globalChainTrajectoryMaterialTable material,
@@ -158,7 +158,7 @@ noncomputable def coupledGlobalChainKeygenWithBaseHigh
     (parameter : PublicParameter) :
     ProbComp ((CoupledGlobalChainKeygenView ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) := do
+      (GlobalChainEdgeIndex → HighPart)) := do
   let materialBaseHigh ←
     programmedGlobalChainTrajectoryMaterialWithBaseHigh parameter
   let material := materialBaseHigh.1.1
@@ -189,7 +189,7 @@ def CoupledGlobalChainKeygenBaseHighRelation
     (left : CoupledGlobalChainKeygenView)
     (right : (CoupledGlobalChainKeygenView ×
       (GlobalChainValueIndex → Digest)) ×
-      (GlobalChainEdgeIndex → Digest)) : Prop :=
+      (GlobalChainEdgeIndex → HighPart)) : Prop :=
   CoupledGlobalChainKeygenRunRelation parameter left right.1 ∧
     globalChainEdgeHighTableOfCache left.run.2 parameter left.table = right.2 ∧
     GlobalChainTableEdgesMatch left.run.2 parameter left.table
@@ -840,8 +840,8 @@ theorem programmedGlobal_filteredKeygen_stateRelation
     simp [globalFilteredCausalKeygenState] at hvalue
 
 noncomputable def globalChainValueHighTableOfEdges
-    (high : GlobalChainEdgeIndex → Digest) :
-    GlobalChainValueIndex → Digest := fun index =>
+    (high : GlobalChainEdgeIndex → HighPart) :
+    GlobalChainValueIndex → HighPart := fun index =>
   if hzero : index.2.2.val = 0 then
     0
   else
@@ -849,7 +849,7 @@ noncomputable def globalChainValueHighTableOfEdges
 
 @[simp]
 theorem globalChainValueHighTableOfEdges_next
-    (high : GlobalChainEdgeIndex → Digest)
+    (high : GlobalChainEdgeIndex → HighPart)
     (edge : GlobalChainEdgeIndex) :
     globalChainValueHighTableOfEdges high
         (edge.1, edge.2.1, chainStepNextDigit edge.2.2) =
@@ -862,7 +862,7 @@ theorem globalChainValueHighTableOfEdges_next
     congr 3
 
 noncomputable def globalCausalRevealHashQueryFromHigh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex) :
     OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex)
@@ -873,7 +873,7 @@ noncomputable def globalCausalRevealHashQueryFromHigh
     index value output)
 
 theorem simulate_eagerTrace_globalCausalRevealHashQueryFromHigh
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex) :
     (simulateQ (RevealProbeOracleSimulation.eagerTraceImpl table)
@@ -892,7 +892,7 @@ theorem simulate_eagerTrace_globalCausalRevealHashQueryFromHigh
   simp
 
 theorem globalChainEdgeOutputFromHigh_eq_revealOutput
-    (high : GlobalChainEdgeIndex → Digest)
+    (high : GlobalChainEdgeIndex → HighPart)
     (table : GlobalChainValueIndex → Digest)
     (edge : GlobalChainEdgeIndex) :
     Rom.hashOutputEquivDigestPair.symm
@@ -1348,7 +1348,7 @@ end
 the next one (`reveal`); a chain step or a leaf input over a hidden value, which probes that value
 first (`probeThenFresh`); a leaf input over revealed endpoints, redirected to key generation's
 answer (`redirect`); or fresh. `globalCausalAttackerHashQueryFromHigh` answers by that plan, the
-high halves read from a table. The `relTriple_programmed_globalFilteredHashQuery_*` theorems couple
+high parts read from a table. The `relTriple_programmed_globalFilteredHashQuery_*` theorems couple
 each case with the real random oracle, the probing ones until the monitor hits
 (`relTriple_programmed_globalFilteredChainHashQuery_until_hit` for chain inputs), and
 `programmedGlobal_leaf_cache_pair_of_reveals_match` gives the redirect's answer on both sides.
@@ -1616,7 +1616,7 @@ theorem globalFilteredCausalRedirectResultState_revealed
     globalCausalRecordedState_revealed]
 
 noncomputable def globalCausalAttackerHashQueryFromHigh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput) :
     StateT GlobalCausalHashState
       (OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex))
@@ -1635,7 +1635,7 @@ noncomputable def globalCausalAttackerHashQueryFromHigh
       globalCausalRevealHashQueryFromHigh high secretKey input state index
 
 theorem globalCausalAttackerHashQueryFromHigh_run
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     (globalCausalAttackerHashQueryFromHigh high secretKey input).run state =
@@ -1655,7 +1655,7 @@ theorem globalCausalAttackerHashQueryFromHigh_run
              index) := rfl
 
 theorem globalCausalRevealHashQueryFromHigh_isProbeQueryBoundP
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex) :
     (globalCausalRevealHashQueryFromHigh high secretKey input state index)
@@ -1668,7 +1668,7 @@ theorem globalCausalRevealHashQueryFromHigh_isProbeQueryBoundP
     (p := RevealProbeOracleSimulation.IsProbeQuery) _ 0
 
 theorem globalCausalAttackerHashQueryFromHigh_isProbeQueryBoundP
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     (globalCausalAttackerHashQueryFromHigh high secretKey input).run state
@@ -1944,7 +1944,7 @@ theorem globalRunObserved_probe_hit_hidden
   simp [AdaptiveRevealMonitor.State.addPending, hhit]
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_probeThenFresh
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex)
     (target : Digest)
@@ -2484,7 +2484,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 theorem globalFilteredCausalAttackerHashPlan_eq_leafProbeThenFresh
     (secretKey : SecretKey) (state : GlobalCausalHashState)
@@ -2983,7 +2983,7 @@ theorem globalFilteredCausalUncachedAttackerHashPlan_ne_cached
         · contradiction
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_merkleRetained
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hretained : GlobalMerkleKeygenCacheRetained secretKey state)
@@ -3340,7 +3340,7 @@ theorem relTriple_monitorGlobalCausalTrace_of_filtered_until_hit {α : Type _}
   simpa only [id_map] using hmapped
 
 theorem globalCausalAttackerHashQueryFromHigh_cached_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (output : HashOutput)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3360,7 +3360,7 @@ theorem globalCausalAttackerHashQueryFromHigh_cached_replays
     ReplaysCausalReveals.nil state.revealed
 
 theorem globalCausalAttackerHashQueryFromHigh_redirect_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (output : HashOutput)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3379,7 +3379,7 @@ theorem globalCausalAttackerHashQueryFromHigh_redirect_replays
   simpa using ReplaysCausalReveals.nil state.revealed
 
 theorem globalCausalAttackerHashQueryFromHigh_fresh_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3399,7 +3399,7 @@ theorem globalCausalAttackerHashQueryFromHigh_fresh_replays
   exact ReplaysCausalReveals.nil state.revealed
 
 theorem globalCausalAttackerHashQueryFromHigh_reveal_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3424,7 +3424,7 @@ theorem globalCausalAttackerHashQueryFromHigh_reveal_replays
   · exact ReplaysCausalReveals.nil _
 
 theorem globalCausalAttackerHashQueryFromHigh_probeThenFresh_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (index : GlobalChainValueIndex)
     (target : Digest)
@@ -3446,7 +3446,7 @@ theorem globalCausalAttackerHashQueryFromHigh_probeThenFresh_replays
   exact ReplaysCausalReveals.nil state.revealed
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_support_replays
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (result : (HashOutput × GlobalCausalHashState) ×

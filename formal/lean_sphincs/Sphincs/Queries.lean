@@ -10,7 +10,7 @@ public import Mathlib.Data.Set.Finite.List
 # The honest algorithms query a finite part of the random oracle
 
 The honest part of the random oracle that `Common.SufCma.StaticSwap` samples in advance: the
-inputs of at most `FORS.Security.Short.bound = 2084` bytes (`Honest`, a finite set). Key generation
+inputs of at most `FORS.Security.Short.bound = 2086` bytes (`Honest`, a finite set). Key generation
 and the signer of FORS's model (`FORS.Seeded.keygen`, `FORS.Seeded.sign`) and of the crate
 (`FORS.Crate.keygen`, `FORS.Crate.sign`) only query it (`queriesIn_*`), from FORS's short-input
 facts (`FORS.Security.Short.Only`; the crate's in `LazyRun/PreparedEncodings.lean`).
@@ -20,7 +20,7 @@ open OracleComp OracleSpec Common.SufCma
 
 namespace Sphincs.Queries
 
-/-- The honest inputs: at most `2084` bytes. -/
+/-- The honest inputs: at most `2086` bytes. -/
 def Honest (input : List UInt8) : Prop := input.length ≤ FORS.Security.Short.bound
 
 instance : DecidablePred Honest := fun input =>

@@ -179,10 +179,10 @@ theorem liftM_tableSignFrom (base : Randomness) (secretKey : XmssSecurity.Secret
       | none => exact ih (trial + 1)
       | some signature => simp
 
-def randomizerHalves : HashOutput ≃ (BitVec 128 × Randomness) where
-  toFun output := (output.extractLsb' randomnessBits 128, output.extractLsb' 0 randomnessBits)
+def randomizerHalves : HashOutput ≃ (BitVec 112 × Randomness) where
+  toFun output := (output.extractLsb' randomnessBits 112, output.extractLsb' 0 randomnessBits)
   invFun pair := pair.1 ++ pair.2
-  left_inv output := BitVec.extractLsb'_append_extractLsb' (w := 128) (len := 128) (x := output)
+  left_inv output := BitVec.extractLsb'_append_extractLsb' (w := 112) (len := 144) (x := output)
   right_inv pair := by
     apply Prod.ext
     · exact BitVec.extractLsb'_append_eq_left
@@ -194,24 +194,24 @@ theorem evalDist_uniform_discard {A B : Type} [SampleableType A] (next : ProbCom
     (do let _ ← $ᵗ A; next) =ᵈ (next) :=
   OracleComp.EvalDistEq.bind_const _ _
 
-/-- The first 16 bytes of a uniform hash output are a uniform randomizer base. -/
+/-- The first 18 bytes of a uniform hash output are a uniform randomizer base. -/
 theorem evalDist_randomizer :
     ((fun output : HashOutput => output.extractLsb' 0 randomnessBits) <$> ($ᵗ HashOutput)) =ᵈ
       (Concrete.signingRandomness) := by
   have h := SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (α := HashOutput) (β := BitVec 128 × Randomness) randomizerHalves.bijective
-  have hpair := Common.evalDist_independent_uniform_pair (α := BitVec 128) (β := Randomness)
+    (α := HashOutput) (β := BitVec 112 × Randomness) randomizerHalves.bijective
+  have hpair := Common.evalDist_independent_uniform_pair (α := BitVec 112) (β := Randomness)
   calc
     _ =ᵈ (Prod.snd <$> (randomizerHalves <$> ($ᵗ HashOutput))) := by
       simp only [Functor.map_map]; rfl
-    _ =ᵈ (Prod.snd <$> ($ᵗ (BitVec 128 × Randomness))) := h.map _
+    _ =ᵈ (Prod.snd <$> ($ᵗ (BitVec 112 × Randomness))) := h.map _
     _ =ᵈ (Prod.snd <$> (do
-        let high ← $ᵗ (BitVec 128)
+        let high ← $ᵗ (BitVec 112)
         let low ← $ᵗ Randomness
         pure (high, low))) := hpair.symm.map _
     _ =ᵈ _ := by
       simp only [map_bind, bind_pure_comp, Functor.map_map, id_map', Concrete.signingRandomness_eq]
-      exact evalDist_uniform_discard (A := BitVec 128) ($ᵗ Randomness)
+      exact evalDist_uniform_discard (A := BitVec 112) ($ᵗ Randomness)
 
 /-- A uniform table entry as the randomizer base gives the reference signer. -/
 theorem evalDist_tableSign (hash : QueryImpl HashSpec (StateT State ProbComp))
@@ -235,7 +235,7 @@ end
 /-!
 ## The seed derivations of the real scheme
 
-Every input of the real scheme that contains the scheme's seed `S`: the parameter, the 32 pair
+Every input of the real scheme that contains the scheme's seed `S`: the parameter, the 72 chain
 derivations of each one-time key and the randomizer base `R0(idx, m)` of every request. Their
 answers are presampled into a programmed cache; no tweakable hash input is one of them.
 -/
@@ -246,8 +246,8 @@ namespace XmssSecurity.Bridge
 
 open Seeded
 
-/-- A one-time key and a pair of its chains. -/
-abbrev OtsPos := LeafIndex × ChainPair
+/-- A one-time key and one of its chains. -/
+abbrev OtsPos := LeafIndex × ChainIndex
 /-- Every derivation answer. -/
 structure Derivations where
   param : HashOutput
@@ -263,7 +263,7 @@ def paramSuffix : HashInput :=
   bytesLE 4 (BitVec.ofNat 32 0) ++ bytesLE 4 (BitVec.ofNat 32 (LeanXmss.lifetime - 1))
 
 def otsInput (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) : HashInput :=
-  LeanXmss.keygenHashInput parameter (.oneTimeChainPair pos.1 pos.2) seed
+  LeanXmss.keygenHashInput parameter (.oneTimeChain pos.1 pos.2) seed
 
 def rndInput (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
     HashInput :=
@@ -273,37 +273,37 @@ def rndInput (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRe
 
 theorem paramInput_eq (seed : SchemeSeed) :
     paramInput seed =
-      bytesLE 16 0 ++ fieldBytes (tweakFields 5 0 0 0) ++ (bytesLE 32 seed ++ paramSuffix) := by
+      bytesLE 18 0 ++ fieldBytes (tweakFields 5 0 0 0) ++ (bytesLE 32 seed ++ paramSuffix) := by
   simp only [paramInput, LeanXmss.thInput, LeanXmss.KeyGenerationAndSigning.parameterPayload, paramSuffix,
     List.append_assoc]
   rfl
 
 theorem otsInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (pos : OtsPos) :
     otsInput parameter seed pos =
-      bytesLE 16 parameter ++ fieldBytes (tweakFields 0 0 pos.2.val pos.1.val) ++ bytesLE 32 seed :=
+      bytesLE 18 parameter ++ fieldBytes (tweakFields 0 0 pos.2.val pos.1.val) ++ bytesLE 32 seed :=
   rfl
 
 theorem rndInput_eq (parameter : PublicParameter) (seed : SchemeSeed) (request : SignRequest) :
     rndInput parameter seed request =
-      bytesLE 16 parameter ++ fieldBytes (tweakFields 7 0 0 request.leafIndex.val) ++
+      bytesLE 18 parameter ++ fieldBytes (tweakFields 7 0 0 request.leafIndex.val) ++
         (bytesLE 32 seed ++ request.message.bytes.toList) := by
   simp only [rndInput, LeanXmss.randomizerHashInput, List.append_assoc]
   rfl
 
 theorem tweakableHashInput_eq (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput) :
     tweakableHashInput parameter domain payload =
-      bytesLE 16 parameter ++ fieldBytes (hashDomainFields domain) ++ (payload ++ domainSuffix domain) := by
-  simp only [tweakableHashInput, tweakBytes, List.append_assoc]
+      bytesLE 18 parameter ++ fieldBytes (hashDomainFields domain) ++ payload :=
+  rfl
 
 /-- `P || A || payload` determines `P`, the address and the payload. -/
 theorem prefix_inj {parameter parameter' : PublicParameter} {fields fields' : TweakFields}
     {payload payload' : HashInput}
-    (h : bytesLE 16 parameter ++ fieldBytes fields ++ payload =
-      bytesLE 16 parameter' ++ fieldBytes fields' ++ payload') :
+    (h : bytesLE 18 parameter ++ fieldBytes fields ++ payload =
+      bytesLE 18 parameter' ++ fieldBytes fields' ++ payload') :
     parameter = parameter' ∧ fields = fields' ∧ payload = payload' := by
   obtain ⟨hprefix, hpayload⟩ := List.append_inj h (by simp)
   obtain ⟨hparameter, hfields⟩ := List.append_inj hprefix (by simp)
-  exact ⟨bytesLE_injective 16 hparameter, fieldBytes_injective hfields, hpayload⟩
+  exact ⟨bytesLE_injective 18 hparameter, fieldBytes_injective hfields, hpayload⟩
 
 theorem ofNat_inj {w a b : Nat} (ha : a < 2 ^ w) (hb : b < 2 ^ w)
     (h : BitVec.ofNat w a = BitVec.ofNat w b) : a = b := by
@@ -318,7 +318,7 @@ theorem lo_of_fields {a b c d a' b' c' d' : Nat} (h : tweakFields a b c d = twea
 
 theorem leaf_lt (index : LeafIndex) : index.val < 2 ^ 32 := index.isLt
 
-theorem pair_lt (pair : ChainPair) : pair.val < 32 := pair.isLt
+theorem chain_lt (chain : ChainIndex) : chain.val < 72 := chain.isLt
 
 /-! ## Distinct inputs -/
 
@@ -328,7 +328,7 @@ def Tweakable (input : HashInput) : Prop :=
 
 theorem tweakable_tag {input : HashInput} (h : Tweakable input) {parameter : PublicParameter}
     {fields : TweakFields} {payload : HashInput}
-    (hinput : input = bytesLE 16 parameter ++ fieldBytes fields ++ payload) :
+    (hinput : input = bytesLE 18 parameter ++ fieldBytes fields ++ payload) :
     fields.tag = 1 ∨ fields.tag = 2 ∨ fields.tag = 3 ∨ fields.tag = 12 := by
   obtain ⟨parameter', domain, payload', rfl⟩ := h
   rw [tweakableHashInput_eq] at hinput
@@ -337,7 +337,7 @@ theorem tweakable_tag {input : HashInput} (h : Tweakable input) {parameter : Pub
   cases domain <;> simp [hashDomainTag]
 
 theorem not_tweakable_of_tag {input : HashInput} {parameter : PublicParameter} {fields : TweakFields}
-    {payload : HashInput} (hinput : input = bytesLE 16 parameter ++ fieldBytes fields ++ payload)
+    {payload : HashInput} (hinput : input = bytesLE 18 parameter ++ fieldBytes fields ++ payload)
     (htag : fields.tag = 0 ∨ fields.tag = 5 ∨ fields.tag = 7) : ¬Tweakable input := by
   intro h
   have := tweakable_tag h hinput
@@ -360,7 +360,7 @@ theorem otsInput_injective (parameter : PublicParameter) (seed : SchemeSeed) :
   intro left right h
   rw [otsInput_eq, otsInput_eq] at h
   have hf := (prefix_inj h).2.1
-  have hhi := hi_of_fields hf (by have := pair_lt left.2; omega) (by have := pair_lt right.2; omega)
+  have hhi := hi_of_fields hf (by have := chain_lt left.2; omega) (by have := chain_lt right.2; omega)
   have hlo := lo_of_fields hf (leaf_lt left.1) (leaf_lt right.1)
   exact Prod.ext (Fin.ext hlo) (Fin.ext hhi)
 
@@ -386,7 +386,7 @@ theorem otsInput_ne_param (parameter : PublicParameter) (seed seed' : SchemeSeed
 theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : SchemeSeed)
     (request : SignRequest) (fields : TweakFields) (payload : HashInput)
     (hfields : fields.tag = 0 ∨ fields.tag = 5) :
-    rndInput parameter seed request ≠ bytesLE 16 parameter' ++ fieldBytes fields ++ payload := by
+    rndInput parameter seed request ≠ bytesLE 18 parameter' ++ fieldBytes fields ++ payload := by
   intro h
   rw [rndInput_eq] at h
   have h' : BitVec.ofNat 5 7 = fields.tag := congrArg TweakFields.tag (prefix_inj h).2.1
@@ -396,12 +396,12 @@ theorem rndInput_ne_keygen (parameter parameter' : PublicParameter) (seed : Sche
 
 theorem seedHit_of_prefix {parameter : PublicParameter} {fields : TweakFields} {seed : SchemeSeed}
     {rest : HashInput} :
-    DerivationSeedHit (bytesLE 16 parameter ++ fieldBytes fields ++ (bytesLE 32 seed ++ rest)) seed := by
+    DerivationSeedHit (bytesLE 18 parameter ++ fieldBytes fields ++ (bytesLE 32 seed ++ rest)) seed := by
   simp [DerivationSeedHit, List.drop_append, List.take_append]
 
 theorem seedHit_of_prefix' {parameter : PublicParameter} {fields : TweakFields}
     {seed : SchemeSeed} :
-    DerivationSeedHit (bytesLE 16 parameter ++ fieldBytes fields ++ bytesLE 32 seed) seed := by
+    DerivationSeedHit (bytesLE 18 parameter ++ fieldBytes fields ++ bytesLE 32 seed) seed := by
   have := seedHit_of_prefix (parameter := parameter) (fields := fields) (seed := seed) (rest := [])
   rwa [List.append_nil] at this
 
@@ -1828,9 +1828,9 @@ open Seeded DeterministicSigning
 
 /-! ## The model key over a table -/
 
-/-- The chain starts: chain `i` of key `idx` is half `i mod 2` of derivation `(idx, i / 2)`. -/
+/-- The chain starts: chain `i` of key `idx` is derivation `(idx, i)`, truncated. -/
 def Derivations.secret (d : Derivations) : LeafIndex → ChainIndex → Digest :=
-  fun index chain => hashHalf chain.val (d.ots (index, chainPair chain))
+  fun index chain => truncateHash (d.ots (index, chain))
 
 /-- The model's key generation with the table's secrets. -/
 def honestRun (d : Derivations) : OracleComp HashSpec Digest :=
@@ -2097,45 +2097,24 @@ namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
 
-/-! ## Chain starts from pair derivations -/
+/-! ## Chain starts from their derivations -/
 
-/-- The two halves of a derivation start chains `2t` and `2t + 1`. -/
-def pairEquiv (K : Type) : (K × ChainPair → HashOutput) ≃ (K → ChainIndex → Digest) where
-  toFun outputs key chain := hashHalf chain.val (outputs (key, chainPair chain))
-  invFun starts pos := Rom.hashOutputEquivDigestPair.symm
-    (starts pos.1 ⟨2 * pos.2.val + 1, by have := pos.2.isLt; simp [numChains] at *; omega⟩,
-     starts pos.1 ⟨2 * pos.2.val, by have := pos.2.isLt; simp [numChains] at *; omega⟩)
-  left_inv outputs := by
-    funext pos
-    obtain ⟨key, t⟩ := pos
-    have h1 : ∀ h, chainPair (⟨2 * t.val + 1, h⟩ : ChainIndex) = t := fun h =>
-      Fin.ext (by simp only [chainPair]; omega)
-    have h0 : ∀ h, chainPair (⟨2 * t.val, h⟩ : ChainIndex) = t := fun h =>
-      Fin.ext (by simp only [chainPair]; omega)
-    simp only [hashHalf, h1, h0, show (2 * t.val + 1) % 2 ≠ 0 by omega, show 2 * t.val % 2 = 0 by omega,
-      ite_true, ite_false]
-    exact Rom.hashOutputEquivDigestPair.symm_apply_apply (outputs (key, t))
-  right_inv starts := by
-    funext key chain
-    simp only [hashHalf]
-    have hc := chain.isLt
-    rcases Nat.mod_two_eq_zero_or_one chain.val with h | h
-    · rw [ite_eq_left h]
-      have := congrArg Prod.snd (Rom.hashOutputEquivDigestPair.apply_symm_apply
-        (starts key ⟨2 * (chainPair chain).val + 1, by simp [chainPair, numChains] at *; omega⟩,
-         starts key ⟨2 * (chainPair chain).val, by simp [chainPair, numChains] at *; omega⟩))
-      refine this.trans (congrArg _ (Fin.ext ?_))
-      simp only [chainPair]
-      omega
-    · rw [ite_eq_right (by omega)]
-      have := congrArg Prod.fst (Rom.hashOutputEquivDigestPair.apply_symm_apply
-        (starts key ⟨2 * (chainPair chain).val + 1, by simp [chainPair, numChains] at *; omega⟩,
-         starts key ⟨2 * (chainPair chain).val, by simp [chainPair, numChains] at *; omega⟩))
-      refine this.trans (congrArg _ (Fin.ext ?_))
-      simp only [chainPair]
-      omega
+/-- The derivations split into their high parts and the chain starts, their digests. -/
+def startsEquiv (K : Type) :
+    (K × ChainIndex → HashOutput) ≃ (K × ChainIndex → HighPart) × (K → ChainIndex → Digest) where
+  toFun outputs := (fun pos => (Rom.hashOutputEquivDigestPair (outputs pos)).1,
+    fun key chain => (Rom.hashOutputEquivDigestPair (outputs (key, chain))).2)
+  invFun parts pos := Rom.hashOutputEquivDigestPair.symm (parts.1 pos, parts.2 pos.1 pos.2)
+  left_inv outputs := funext fun pos => Rom.hashOutputEquivDigestPair.symm_apply_apply (outputs pos)
+  right_inv parts := by
+    obtain ⟨high, starts⟩ := parts
+    refine Prod.ext (funext fun pos => ?_) (funext fun key => funext fun chain => ?_)
+    · exact congrArg Prod.fst
+        (Rom.hashOutputEquivDigestPair.apply_symm_apply (high pos, starts pos.1 pos.2))
+    · exact congrArg Prod.snd
+        (Rom.hashOutputEquivDigestPair.apply_symm_apply (high (key, chain), starts key chain))
 
-theorem secret_eq (d : Derivations) : d.secret = pairEquiv LeafIndex d.ots := rfl
+theorem secret_eq (d : Derivations) : d.secret = (startsEquiv LeafIndex d.ots).2 := rfl
 
 /-! ## Samplers -/
 
@@ -2155,16 +2134,31 @@ theorem evalDist_samplePublicParameter_bind {γ : Type} (F : PublicParameter →
     (Rom.evalDist_truncate_uniformHashOutput.trans evalDist_samplePublicParameter.symm) F
 
 theorem evalDist_sampleSecret_bind {γ : Type} (F : (LeafIndex → ChainIndex → Digest) → ProbComp γ) :
-    (Concrete.sampleSecret >>= F) =ᵈ (sampleOts >>= fun b => F (pairEquiv LeafIndex b)) := by
-  refine evalDist_bind_of_map (pairEquiv LeafIndex) ?_ F
+    (Concrete.sampleSecret >>= F) =ᵈ (sampleOts >>= fun b => F (startsEquiv LeafIndex b).2) := by
+  refine evalDist_bind_of_map (fun b => (startsEquiv LeafIndex b).2) ?_ F
   let := otsSampleable
   let : SampleableType (LeafIndex → ChainIndex → Digest) := SampleableType.ofFintype _
+  let : SampleableType (OtsPos → HighPart) := SampleableType.ofFintype _
   rw [show sampleOts = $ᵗ (OtsPos → HashOutput) from rfl]
-  refine (SampleableType.map_uniformSample_evalDistEq_of_bijective
-    (pairEquiv LeafIndex).bijective).trans ?_
-  unfold Concrete.sampleSecret
-  exact EvalDistEq.of_forall_prEvent_eq fun p =>
-    SampleableType.prEvent_uniformSample_inst_irrel (α := LeafIndex → ChainIndex → Digest) _ _ p
+  have h := SampleableType.map_uniformSample_evalDistEq_of_bijective
+    (startsEquiv LeafIndex).bijective
+  have hpair := Common.evalDist_independent_uniform_pair (α := OtsPos → HighPart)
+    (β := LeafIndex → ChainIndex → Digest)
+  calc
+    _ =ᵈ (Prod.snd <$> (startsEquiv LeafIndex <$> ($ᵗ (OtsPos → HashOutput)))) := by
+      simp only [Functor.map_map]; rfl
+    _ =ᵈ (Prod.snd <$> ($ᵗ ((OtsPos → HighPart) × (LeafIndex → ChainIndex → Digest)))) := h.map _
+    _ =ᵈ (Prod.snd <$> (do
+        let high ← $ᵗ (OtsPos → HighPart)
+        let low ← $ᵗ (LeafIndex → ChainIndex → Digest)
+        pure (high, low))) := hpair.symm.map _
+    _ =ᵈ ($ᵗ (LeafIndex → ChainIndex → Digest)) := by
+      simp only [map_bind, map_pure, bind_pure]
+      exact evalDist_uniform_discard (A := OtsPos → HighPart) _
+    _ =ᵈ _ := by
+      unfold Concrete.sampleSecret
+      exact EvalDistEq.of_forall_prEvent_eq fun p =>
+        SampleableType.prEvent_uniformSample_inst_irrel (α := LeafIndex → ChainIndex → Digest) _ _ p
 
 theorem evalDist_drop_randomizers {γ : Type} (X : ProbComp γ) :
     (sampleRandomizerOutputs >>= fun _ => X) =ᵈ (X) :=
@@ -2836,9 +2830,9 @@ open Seeded DeterministicSigning
 set_option backward.isDefEq.respectTransparency false
 
 /-- The hash calls of the real key generation: the seed hash, the parameter and the tree. -/
-def keygenQueries : Nat := 2 + 2 ^ 32 * (32 + 192 + 1) + 2 ^ 32 - 1
+def keygenQueries : Nat := 2 + 2 ^ 32 * (72 + 216 + 1) + 2 ^ 32 - 1
 
-theorem keygenQueries_eq : keygenQueries = 2 ^ 32 * 226 + 1 := by decide
+theorem keygenQueries_eq : keygenQueries = 2 ^ 32 * 290 + 1 := by decide
 
 /-- The real key generation from the scheme's seed `S`, after the seed hash. -/
 def realKeygen (seed : SchemeSeed) :
@@ -2890,19 +2884,16 @@ theorem queryCount_realChainWalk (parameter : PublicParameter)
 theorem queryCount_otsSecrets (parameter : PublicParameter)
     (key : LeanXmss.LeafIndex) (seed : SchemeSeed) :
     QueryCount (LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash parameter key seed :
-      OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) 32 := by
+      OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) 72 := by
   unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
   rw [sequenceFin_eq]
-  have h := (QueryCount.sequenceFin (n := 1) fun pair : ChainPair =>
-    queryCount_oracleHash (LeanXmss.keygenHashInput parameter (.oneTimeChainPair key pair)
-        seed)).bind
-      (f := fun outputs => (pure fun chainIdx : LeanXmss.ChainIndex =>
-        LeanXmss.hashHalfForChain chainIdx.val (outputs (LeanXmss.chainPair chainIdx)) :
-          OracleComp HashSpec (LeanXmss.ChainIndex → HashSig.Digest))) fun _ => QueryCount.pure _
-  exact h
+  exact QueryCount.sequenceFin (n := 1) fun chain : ChainIndex =>
+    (queryCount_oracleHash (LeanXmss.keygenHashInput parameter (.oneTimeChain key chain) seed)).bind
+      (f := fun output => (pure (HashSig.truncateHash output) : OracleComp HashSpec HashSig.Digest))
+      fun _ => QueryCount.pure _
 
 /-- The hash calls of a real node at `level`, its subtree's one-time keys included. -/
-def nodeQueries (level : Nat) : Nat := 2 ^ level * (32 + 192 + 1) + 2 ^ level - 1
+def nodeQueries (level : Nat) : Nat := 2 ^ level * (72 + 216 + 1) + 2 ^ level - 1
 
 theorem queryCount_realTreeNode (parameter : PublicParameter) (seed : SchemeSeed)
     (level node : Nat) :
@@ -2914,7 +2905,7 @@ theorem queryCount_realTreeNode (parameter : PublicParameter) (seed : SchemeSeed
       unfold LeanXmss.KeyGenerationAndSigning.oneTimePublicKeyWithHash
           LeanXmss.Verification.leafHashWithHash
       simp only [sequenceFin_eq, bind_assoc]
-      rw [show nodeQueries 0 = 32 + (numChains * 3 + 1) by decide]
+      rw [show nodeQueries 0 = 72 + (numChains * 3 + 1) by decide]
       refine (queryCount_otsSecrets parameter _ seed).bind fun secrets => ?_
       refine (QueryCount.sequenceFin fun chain => queryCount_realChainWalk parameter _ chain 0
         (HashSig.chainLength - 1) (by decide) (secrets chain)).bind fun endpoints => ?_
@@ -2942,11 +2933,10 @@ theorem otsSecrets_resolves (seed : SchemeSeed) (d : Derivations) (index : LeafI
       OracleComp LeanXmss.HashSpec (LeanXmss.ChainIndex → HashSig.Digest)) (d.secret index) := by
   unfold LeanXmss.KeyGenerationAndSigning.otsSecretsWithHash
   rw [sequenceFin_eq]
-  refine (Resolves.sequenceFin (v := fun pair => d.ots (index, pair)) fun pair => ?_).bind (.pure _)
-  have h := progCache_ots seed d (index, pair)
-  change Resolves _ (liftM (HashSpec.query (otsInput d.parameter seed (index, pair))) :
-    OracleComp HashSpec HashOutput) _
-  rw [← bind_pure (liftM (HashSpec.query _) : OracleComp HashSpec HashOutput)]
+  refine Resolves.sequenceFin (v := fun chain => truncateHash (d.ots (index, chain))) fun chain => ?_
+  have h := progCache_ots seed d (index, chain)
+  change Resolves _ (liftM (HashSpec.query (otsInput d.parameter seed (index, chain))) >>=
+    fun output => (pure (truncateHash output) : OracleComp HashSpec Digest)) _
   exact .query _ _ h _ _ (.pure _)
 
 theorem leafKey_eq (j : Nat) :
@@ -3148,11 +3138,12 @@ theorem erases_otsSignFrom (h : Prepared seed d result cache) (index : LeafIndex
         attempts trial : OracleComp HashSpec (Option Signature))) := by
   induction attempts generalizing trial with
   | zero =>
-      simp only [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash, tableSignFrom, pure_bind, hnone, map_pure,
+      simp only [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash_zero, tableSignFrom, pure_bind, hnone,
+        map_pure,
         Option.map_none]
       exact .pure _
   | succ attempts ih =>
-      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash, tableSignFrom]
+      rw [LeanXmss.KeyGenerationAndSigning.otsSignFromWithHash_succ, tableSignFrom]
       simp only [Concrete.precomputedSignAttempt, bind_assoc, map_bind]
       rw [messageDigest_eq]
       refine (Erases.refl cache _).bind _ _ fun digest => ?_

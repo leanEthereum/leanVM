@@ -13,7 +13,7 @@ public import Sphincs.Queries
 
 From FORS's model at the adversary's own count (`AdvBound c`: an adversary of `FORS.Security`
 that itself makes at most `q` hash calls on every path forges with probability at most
-`(q + c) / 2^127`; key generation, the signer and the final verification are not charged), the
+`(q + c) / 2^143`; key generation, the signer and the final verification are not charged), the
 route is the leanXMSS one (`XmssSecurity/Rpm.lean`):
 
 * the model's experiment is the generic one (`experiment_eq`), so `AdvBound c` is
@@ -36,19 +36,19 @@ namespace Sphincs.Model
 
 attribute [local instance] params
 
-/-- **FORS's model at the adversary's own count**, at 127 bits with the constant `c`: every
+/-- **FORS's model at the adversary's own count**, at 143 bits with the constant `c`: every
 adversary that itself makes at most `q` hash calls on every path, whatever the answers
 (`FORS.Security.AdvCount.AdvHash`: a call of `H`; coins and signing requests free), forges with
-probability at most `(q + c) / 2^127`. -/
+probability at most `(q + c) / 2^143`. -/
 def AdvBound (c : ℕ) : Prop :=
   ∀ (adversary : FORS.Security.Adversary) (q : ℕ),
     (∀ pk, (adversary.main pk).IsQueryBoundP FORS.Security.AdvCount.AdvHash q) →
-      FORS.Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + c) / ((2 ^ 127 : ℕ) : ℝ≥0∞)
+      FORS.Security.forgeAdvantage adversary ≤ ((q : ℝ≥0∞) + c) / ((2 ^ 143 : ℕ) : ℝ≥0∞)
 
 /-- **The model's bound in the form of `Common.SufCma.RomBoundAdv`**, at any number of signing
 requests (FORS's game loses past its signature limit). -/
 theorem modelScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
-    RomBoundAdv modelScheme 127 c maxRequests := by
+    RomBoundAdv modelScheme 143 c maxRequests := by
   intro q main hq _
   rw [← experiment_eq]
   exact h ⟨main⟩ q fun pk ↦ isQueryBoundP_of_costAtMost _ advHashCalls
@@ -56,7 +56,7 @@ theorem modelScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
 
 /-- **The crate's copy at the adversary's own count**, from the model's. -/
 theorem crateScheme_romBoundAdv {c : ℕ} (h : AdvBound c) (maxRequests : ℕ) :
-    RomBoundAdv crateScheme 127 c maxRequests :=
+    RomBoundAdv crateScheme 143 c maxRequests :=
   StaticSwap.romBoundAdv staticSwap Queries.Honest Queries.queriesIn_seededKeygen
     Queries.queriesIn_crateKeygen Queries.queriesIn_seededSign Queries.queriesIn_crateSign
     (modelScheme_romBoundAdv h maxRequests)
@@ -105,7 +105,7 @@ theorem crate_verify_cost (publicKey : FORS.PublicKey) (forgery : FORS.Forgery) 
 /-- **The crate's copy over `π` at the adversary's own count**: `StronglyUnforgeable` with the
 constant `c + 1`, up to `signatureLimit` signing requests. -/
 theorem crateScheme_stronglyUnforgeableAdv {c : ℕ} (h : AdvBound c) :
-    StronglyUnforgeable crateScheme.overPermutation signatureLimit (c + 1) 127 :=
+    StronglyUnforgeable crateScheme.overPermutation signatureLimit (c + 1) 143 :=
   stronglyUnforgeable_of_romBoundAdv crateScheme (by norm_num) (crateScheme_romBoundAdv h _)
     crate_keygen_cost (fun seed message ↦ crate_sign_cost seed message) crate_verify_cost
     SphincsCost.total_le
@@ -116,7 +116,7 @@ theorem crateScheme_stronglyUnforgeableAdv {c : ℕ} (h : AdvBound c) :
 statement's game is the crate's copy's against the mapped adversary, which makes the same calls of
 `π` and `π⁻¹` and the same signing requests. -/
 theorem stronglyUnforgeableAdv_of_model {c : ℕ} (h : AdvBound c) :
-    StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit (c + 1) 127 := by
+    StronglyUnforgeable RandomPermutationModel.sufCmaScheme signatureLimit (c + 1) 143 := by
   intro q main hq hn
   have hgame := Transport.forgeryGame_eq crateScheme limitedScheme SecretKey.mk
     ofModelPublicKeyBytes SecretKey.mk (Option.map ofModelSignatureBytes) toModelForgery rfl

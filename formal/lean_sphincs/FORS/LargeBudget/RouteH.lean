@@ -376,20 +376,20 @@ theorem large_seedFree_boundW (hb : 0 < keptHeight topLayer) (adversary : Advers
   exact tsum_bound_le _ _ A C _ fun prepared hprepared =>
     hsample parameterOutput fixed highs remaining prepared hprepared
 
-/-- The negligible terms of a large-budget route fit in a `2^-200` slack: the failing searches, the
-`3 q / 2^256` of the reduction and a cap term below `2^-201`. -/
-theorem large_slack_le (q' : ℕ) (cap : ℝ≥0∞) (hcap : cap ≤ (2 : ℝ≥0∞)⁻¹ ^ 201) :
+/-- The negligible terms of a large-budget route fit in a `2^-216` slack: the failing searches, the
+`3 q / 2^256` of the reduction and a cap term below `2^-217`. -/
+theorem large_slack_le (q' : ℕ) (cap : ℝ≥0∞) (hcap : cap ≤ (2 : ℝ≥0∞)⁻¹ ^ 217) :
     ((q' : ℝ≥0∞) + signatureLimit) * expectedFail + 3 * (((q' + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 256) + cap ≤
-      ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := by
+      ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216 := by
   have h256 : 3 * (((q' + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 256) ≤
-      (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+      (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 217 := by
     rw [div_two_pow, mul_left_comm]
     refine mul_le_mul' le_rfl ?_
-    rw [show (256 : ℕ) = 55 + 201 by norm_num, pow_add, ← mul_assoc]
-    calc 3 * (2 : ℝ≥0∞)⁻¹ ^ 55 * (2 : ℝ≥0∞)⁻¹ ^ 201 ≤ 1 * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+    rw [show (256 : ℕ) = 39 + 217 by norm_num, pow_add, ← mul_assoc]
+    calc 3 * (2 : ℝ≥0∞)⁻¹ ^ 39 * (2 : ℝ≥0∞)⁻¹ ^ 217 ≤ 1 * (2 : ℝ≥0∞)⁻¹ ^ 217 := by
           refine mul_le_mul' ?_ le_rfl
-          rw [show (55 : ℕ) = 2 + 53 by norm_num, pow_add, ← mul_assoc]
-          calc 3 * (2 : ℝ≥0∞)⁻¹ ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 53 ≤ 1 * 1 := by
+          rw [show (39 : ℕ) = 2 + 37 by norm_num, pow_add, ← mul_assoc]
+          calc 3 * (2 : ℝ≥0∞)⁻¹ ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 37 ≤ 1 * 1 := by
                 refine mul_le_mul' ?_ (pow_le_one₀ (by norm_num) (by norm_num))
                 rw [← ENNReal.inv_pow, ← div_eq_mul_inv, ENNReal.div_le_iff (by norm_num) (by norm_num), one_mul]
                 norm_num
@@ -406,37 +406,37 @@ theorem large_slack_le (q' : ℕ) (cap : ℝ≥0∞) (hcap : cap ≤ (2 : ℝ≥
         ((2 * (q' + keygenCost + signatureLimit) : ℕ) : ℝ≥0∞) := by exact_mod_cast h
     push_cast at h' ⊢
     exact h'
-  calc _ ≤ ((q' : ℝ≥0∞) + signatureLimit) * (2 : ℝ≥0∞)⁻¹ ^ 201 +
-        (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 + 1 * (2 : ℝ≥0∞)⁻¹ ^ 201 :=
+  calc _ ≤ ((q' : ℝ≥0∞) + signatureLimit) * (2 : ℝ≥0∞)⁻¹ ^ 217 +
+        (((q' + keygenCost : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 217 + 1 * (2 : ℝ≥0∞)⁻¹ ^ 217 :=
         add_le_add (add_le_add (mul_le_mul' le_rfl expectedFail_le) h256) (by rw [one_mul]; exact hcap)
-    _ = (((q' : ℝ≥0∞) + signatureLimit) + ((q' + keygenCost : ℕ) : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+    _ = (((q' : ℝ≥0∞) + signatureLimit) + ((q' + keygenCost : ℕ) : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ 217 := by
         ring
-    _ ≤ (2 * ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 201 :=
+    _ ≤ (2 * ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞)) * (2 : ℝ≥0∞)⁻¹ ^ 217 :=
         mul_le_mul' hnat le_rfl
     _ = _ := by rw [mul_comm (2 : ℝ≥0∞), mul_assoc, two_mul_inv_pow_succ]
 
 /-- **Large budgets, weighted baseline, honest-reading game.** For an adversary making at most `qA`
 hash queries and a verifier making at most `V`, at the budget `q = keygenHashCost + qA + V`: if the
 large-budget inequality `hH0` with the weighted baseline holds at `q`,
-the forging advantage is at most `q / 2^127`. -/
+the forging advantage is at most `q / 2^143`. -/
 theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (adversary : Adversary)
     (qA V : ℕ) (hqA : ∀ pk, (adversary.main pk).IsQueryBoundP AdvCount.AdvHash qA)
     (hV : ∀ pk message signature,
       (Concrete.verify pk message signature : OracleComp HashSpec Bool).IsQueryBoundP (fun _ => True) V)
-    (q : ℕ) (hqdef : q = Prefix.keygenHashCost + qA + V) (hq : q < 2 ^ 127)
-    (hfairq : q - keygenCost + 2 ^ 32 + (H0.scanM - 1) * H0.LmaxOf (q - keygenCost) + (2 * H0.scanM - 1) ≤ 2 ^ 128)
+    (q : ℕ) (hqdef : q = Prefix.keygenHashCost + qA + V) (hq : q < 2 ^ 143)
+    (hfairq : q - keygenCost + 2 ^ 32 + (H0.scanM - 1) * H0.LmaxOf (q - keygenCost) + (2 * H0.scanM - 1) ≤ 2 ^ 144)
     (hH0 : (1 - budget 0 (q - keygenCost)) + ((q - keygenCost : ℕ) : ℝ≥0∞) *
         startExcessO (H0.wbarOf (q - keygenCost)) (baselineW (q - keygenCost)) (q - keygenCost) +
-        ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 ≤
-      ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127) :
-    forgeAdvantage adversary ≤ q / 2 ^ 127 := by
+        ((q - keygenCost + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216 ≤
+      ((q - keygenCost + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 143) :
+    forgeAdvantage adversary ≤ q / 2 ^ 143 := by
   have hK : keygenCost ≤ q := by unfold keygenCost; omega
   set q' := q - keygenCost
   have hsum : q' + keygenCost = q := by omega
-  have hq'le : 2 * q' ≤ 2 ^ 128 := by omega
+  have hq'le : 2 * q' ≤ 2 ^ 144 := by omega
   have htotal : 2 * ((q' : ℕ) : ℝ) + 2 ≤ spaceReal := by
     unfold spaceReal
-    have : (2 * q' + 2 : ℕ) ≤ 2 ^ 128 := by omega
+    have : (2 * q' + 2 : ℕ) ≤ 2 ^ 144 := by omega
     exact_mod_cast this
   have hmain := fun steps => large_seedFree_boundW hb (Memo.memoAdv adversary) (Memo.memoAdv_noRepeat adversary) q
     steps (by omega) (fun _ _ _ _ _ hprep => targetingAll hb _ _ _ _ _ hprep)
@@ -445,18 +445,18 @@ theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (adversary : Ad
   rw [← hqdef] at hF
   refine le_trans hF (le_trans (add_le_add le_rfl (mul_le_mul_left (by norm_num : (2 : ℝ≥0∞) ≤ 3) _)) ?_)
   -- the negligible terms fit in the slack
-  have hlam : lam (H0.LmaxOf q') 0 q' ≤ (2 : ℝ≥0∞)⁻¹ ^ 201 := by
+  have hlam : lam (H0.LmaxOf q') 0 q' ≤ (2 : ℝ≥0∞)⁻¹ ^ 217 := by
     refine le_trans (H0.lam_start q') ?_
-    have h2 : (2 : ℝ≥0∞)⁻¹ ^ 201 = ENNReal.ofReal ((1 / 2 : ℝ) ^ 201) := by
+    have h2 : (2 : ℝ≥0∞)⁻¹ ^ 217 = ENNReal.ofReal ((1 / 2 : ℝ) ^ 217) := by
       rw [ENNReal.ofReal_pow (by norm_num), one_div, ENNReal.ofReal_inv_of_pos (by norm_num)]
       norm_num
     rw [h2]
     refine ENNReal.ofReal_le_ofReal ?_
     calc (64 / 65 : ℝ) ^ (2 ^ 15 : ℕ) = ((64 / 65 : ℝ) ^ 64) ^ 512 := by rw [← pow_mul]; norm_num
       _ ≤ (1 / 2 : ℝ) ^ 512 := pow_le_pow_left₀ (by norm_num) (by norm_num) 512
-      _ ≤ (1 / 2 : ℝ) ^ 201 := pow_le_pow_of_le_one (by norm_num) (by norm_num) (by norm_num)
+      _ ≤ (1 / 2 : ℝ) ^ 217 := pow_le_pow_of_le_one (by norm_num) (by norm_num) (by norm_num)
   have hslack : ((q' : ℝ≥0∞) + signatureLimit) * expectedFail + 3 * ((q : ℝ≥0∞) / 2 ^ 256) +
-      lam (H0.LmaxOf q') 0 q' ≤ ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := by
+      lam (H0.LmaxOf q') 0 q' ≤ ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216 := by
     rw [← hsum]
     exact large_slack_le q' _ hlam
   calc _ ≤ (((1 - budget 0 q') + (q' : ℝ≥0∞) * startExcessO (H0.wbarOf q') (baselineW q') q' +
@@ -467,9 +467,9 @@ theorem forgeAdvantage_le_largeWH (hb : 0 < keptHeight topLayer) (adversary : Ad
             lam (H0.LmaxOf q') 0 q') := by
         ring
     _ ≤ ((1 - budget 0 q') + (q' : ℝ≥0∞) * startExcessO (H0.wbarOf q') (baselineW q') q') +
-          ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 200 := add_le_add le_rfl hslack
-    _ ≤ ((q' + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 127 := hH0
-    _ = (q : ℝ≥0∞) / 2 ^ 127 := by rw [hsum]
+          ((q' + keygenCost + signatureLimit : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 216 := add_le_add le_rfl hslack
+    _ ≤ ((q' + keygenCost : ℕ) : ℝ≥0∞) / 2 ^ 143 := hH0
+    _ = (q : ℝ≥0∞) / 2 ^ 143 := by rw [hsum]
 
 end ChainW
 

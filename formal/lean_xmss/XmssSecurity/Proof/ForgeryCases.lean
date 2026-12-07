@@ -1944,7 +1944,7 @@ open OracleComp ENNReal
 
 namespace XmssSecurity.Rom
 
-/-- A uniform 256-bit oracle output has any fixed 128-bit truncation with probability exactly `2^-128`. -/
+/-- A uniform 256-bit oracle output has any fixed 144-bit truncation with probability exactly `2^-144`. -/
 theorem uniform_truncate_probability (target : Digest) :
     Pr{let output ← $ᵗ HashOutput}[truncateHash output = target] =
       ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
@@ -1953,18 +1953,10 @@ theorem uniform_truncate_probability (target : Digest) :
       (Fintype.card HashOutput : ℝ≥0∞) = _
   rw [card_matchingOutputs, card_hashOutput, hashOutputBits_eq, Nat.pow_add,
     Nat.cast_mul, div_eq_mul_inv]
-  have hzero : ((2 ^ digestBits : Nat) : ℝ≥0∞) ≠ 0 := by positivity
-  have htop : ((2 ^ digestBits : Nat) : ℝ≥0∞) ≠ ∞ := by simp
-  rw [ENNReal.mul_inv (Or.inl hzero) (Or.inl htop)]
-  calc
-    ((2 ^ digestBits : Nat) : ℝ≥0∞) *
-        (((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ *
-          ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹) =
-      (((2 ^ digestBits : Nat) : ℝ≥0∞) *
-        ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹) *
-        ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by ac_rfl
-    _ = ((2 ^ digestBits : Nat) : ℝ≥0∞)⁻¹ := by
-      rw [ENNReal.mul_inv_cancel hzero htop, one_mul]
+  have hzero : ((2 ^ highBits : Nat) : ℝ≥0∞) ≠ 0 := by positivity
+  have htop : ((2 ^ highBits : Nat) : ℝ≥0∞) ≠ ∞ := by simp
+  rw [ENNReal.mul_inv (Or.inl hzero) (Or.inl (by simp)), ← mul_assoc,
+    ENNReal.mul_inv_cancel hzero htop, one_mul]
 
 open OracleSpec
 
@@ -1988,8 +1980,8 @@ end
 ## Hash inputs determine their domain and payload
 
 The byte layout of a tweakable hash input is injective: equal inputs under one parameter have the
-same domain (`domain_eq_of_tweakableHashInput_eq`, through the address fields `hashDomainFields` and
-the domain suffix) and the same payload (`payload_eq_of_tweakableHashInput_eq`), and the encoding,
+same domain (`domain_eq_of_tweakableHashInput_eq`, through the address fields `hashDomainFields`)
+and the same payload (`payload_eq_of_tweakableHashInput_eq`), and the encoding,
 leaf and node payloads are injective. The `CacheView` input builders inherit this:
 `encodingInput_eq_iff` separates encoding inputs by leaf index, message and randomness.
 -/
@@ -2006,7 +1998,7 @@ def hashDomainTag : HashDomain → Nat
 
 /-- The step, `hi` and `lo` fields of a domain, as naturals. -/
 def hashDomainNats : HashDomain → Nat × Nat × Nat
-  | .chain leafIndex _ step => (step, 0, leafIndex)
+  | .chain leafIndex chain step => (step, chain, leafIndex)
   | .leaf leafIndex => (0, 0, leafIndex)
   | .merkle level node => (0, level.val + 1, node)
   | .encoding leafIndex => (0, 0, leafIndex)
@@ -2018,8 +2010,8 @@ theorem length_bytesLE (byteCount : Nat) (value : BitVec (8 * byteCount)) :
 
 @[simp]
 theorem length_bytesLE_publicParameter (value : PublicParameter) :
-    (bytesLE 16 value).length = 16 :=
-  length_bytesLE 16 value
+    (bytesLE 18 value).length = 18 :=
+  length_bytesLE 18 value
 
 
 theorem bytesLE_injective (byteCount : Nat) : Function.Injective (bytesLE byteCount) := by
@@ -2095,9 +2087,9 @@ private theorem hashDomainNats_lt (domain : HashDomain) :
     (hashDomainNats domain).1 < 2 ^ 3 ∧ (hashDomainNats domain).2.1 < 2 ^ 24 ∧
       (hashDomainNats domain).2.2 < 2 ^ 32 := by
   cases domain with
-  | chain leafIndex _ step =>
-      have := leafIndex.isLt; have := step.isLt
-      simp only [lifetime, treeHeight, chainLength, winternitzBits] at *
+  | chain leafIndex chain step =>
+      have := leafIndex.isLt; have := chain.isLt; have := step.isLt
+      simp only [lifetime, treeHeight, chainLength, winternitzBits, numChains] at *
       simp [hashDomainNats]; omega
   | leaf leafIndex => have := leafIndex.isLt; simp only [lifetime, treeHeight] at *; simp [hashDomainNats]; omega
   | merkle level node =>
@@ -2105,12 +2097,9 @@ private theorem hashDomainNats_lt (domain : HashDomain) :
       simp only [lifetime, treeHeight] at *; simp [hashDomainNats]; omega
   | encoding leafIndex => have := leafIndex.isLt; simp only [lifetime, treeHeight] at *; simp [hashDomainNats]; omega
 
-/-- The address fixes a domain up to its chain index: domains with equal address fields have suffixes
-of equal length, and are equal once their suffixes are. -/
+/-- The address fixes the domain. -/
 theorem domain_eq_of_hashDomainFields_eq {left right : HashDomain}
-    (heq : hashDomainFields left = hashDomainFields right) :
-    (domainSuffix left).length = (domainSuffix right).length ∧
-      (domainSuffix left = domainSuffix right → left = right) := by
+    (heq : hashDomainFields left = hashDomainFields right) : left = right := by
   have htagBits := congrArg TweakFields.tag heq
   rw [hashDomainFields_tag, hashDomainFields_tag] at htagBits
   have htag := ofNat_eq_of_lt (hashDomainTag_lt left) (hashDomainTag_lt right) htagBits
@@ -2120,57 +2109,37 @@ theorem domain_eq_of_hashDomainFields_eq {left right : HashDomain}
   have hstep := ofNat_eq_of_lt hls hrs (congrArg TweakFields.step heq)
   have hhi := ofNat_eq_of_lt hlh hrh (congrArg TweakFields.hi heq)
   have hlo := ofNat_eq_of_lt hll hrl (congrArg TweakFields.lo heq)
-  have chain_eq : ∀ left right : ChainIndex,
-      bytesLE 16 (BitVec.ofNat 128 left.val) = bytesLE 16 (BitVec.ofNat 128 right.val) →
-        left = right := by
-    intro left right h
-    have := congrArg BitVec.toNat (bytesLE_injective 16 h)
-    have hl := left.isLt; have hr := right.isLt
-    norm_num [numChains] at this hl hr
-    exact Fin.ext (by omega)
   cases left <;> cases right <;>
     simp only [hashDomainTag, hashDomainNats] at htag hstep hhi hlo hll hrl hlh hrh <;>
     (try omega) <;>
-    refine ⟨by simp [domainSuffix], fun hsuffix => ?_⟩ <;>
-    simp only [domainSuffix] at hsuffix
-  all_goals (try obtain rfl := chain_eq _ _ hsuffix)
-  all_goals (congr 1 <;> apply Fin.ext <;> omega)
+    (congr 1 <;> apply Fin.ext <;> omega)
 
 theorem domain_eq_of_tweakableHashInput_eq (parameter : PublicParameter)
     {leftDomain rightDomain : HashDomain} {leftMessage rightMessage : HashInput}
     (heq : tweakableHashInput parameter leftDomain leftMessage =
       tweakableHashInput parameter rightDomain rightMessage) :
     leftDomain = rightDomain := by
-  have hfront :
-      (bytesLE 16 parameter ++ tweakBytes leftDomain) ++ (leftMessage ++ domainSuffix leftDomain) =
-        (bytesLE 16 parameter ++ tweakBytes rightDomain) ++
-          (rightMessage ++ domainSuffix rightDomain) := by
-    simpa [tweakableHashInput, List.append_assoc] using heq
-  have hprefix := (List.append_inj hfront (by simp [tweakBytes])).1
-  obtain ⟨hlength, hdomain⟩ := domain_eq_of_hashDomainFields_eq
-    (fieldBytes_injective (List.append_right_injective (bytesLE 16 parameter) hprefix))
-  unfold tweakableHashInput at heq
-  exact hdomain (List.append_inj' heq hlength).2
+  have hprefix := (List.append_inj heq (by simp [tweakBytes])).1
+  exact domain_eq_of_hashDomainFields_eq
+    (fieldBytes_injective (List.append_right_injective (bytesLE 18 parameter) hprefix))
 
 theorem payload_eq_of_tweakableHashInput_eq (parameter : PublicParameter)
     (domain : HashDomain) {left right : HashInput}
     (heq : tweakableHashInput parameter domain left =
       tweakableHashInput parameter domain right) :
-    left = right := by
-  unfold tweakableHashInput at heq
-  exact List.append_right_injective (bytesLE 16 parameter ++ tweakBytes domain)
-    (List.append_left_injective (domainSuffix domain) heq)
+    left = right :=
+  List.append_right_injective (bytesLE 18 parameter ++ tweakBytes domain) heq
 
 namespace Concrete
 
 theorem digestBytes_injective : Function.Injective digestBytes :=
-  bytesLE_injective 16
+  bytesLE_injective 18
 
 theorem messageBytes_injective : Function.Injective messageBytes :=
   HashSig.Message.toList_bytes_injective
 
 theorem randomnessBytes_injective : Function.Injective randomnessBytes :=
-  bytesLE_injective 16
+  bytesLE_injective 18
 
 private theorem flatMap_injective_of_eq_length {α β : Type}
     (encode : α → List β) (hinjective : Function.Injective encode)
@@ -2207,14 +2176,14 @@ theorem encodingPayload_injective :
 theorem leafPayload_injective : Function.Injective leafPayload := by
   intro left right heq
   apply List.ofFn_injective
-  exact flatMap_injective_of_eq_length digestBytes digestBytes_injective 16
-    (fun value => length_bytesLE 16 value) (by simp) heq
+  exact flatMap_injective_of_eq_length digestBytes digestBytes_injective 18
+    (fun value => length_bytesLE 18 value) (by simp) heq
 
 theorem nodePayload_injective :
     Function.Injective fun input : Digest × Digest => nodePayload input.1 input.2 := by
   rintro ⟨leftFirst, leftSecond⟩ ⟨rightFirst, rightSecond⟩ heq
   obtain ⟨hfirst, hsecond⟩ := List.append_inj heq
-    ((length_bytesLE 16 leftFirst).trans (length_bytesLE 16 rightFirst).symm)
+    ((length_bytesLE 18 leftFirst).trans (length_bytesLE 18 rightFirst).symm)
   exact Prod.ext (digestBytes_injective hfirst) (digestBytes_injective hsecond)
 
 namespace CacheView
@@ -2826,8 +2795,8 @@ end
 /-!
 ## Hash addresses
 
-`AtHashAddress parameter domain` holds of the inputs whose 32-byte prefix is the parameter and the
-domain's tweak and which end with the domain's suffix. An input lies at one address at most
+`AtHashAddress parameter domain` holds of the inputs whose 34-byte prefix is the parameter and the
+domain's tweak. An input lies at one address at most
 (`atHashAddress_unique`), a tweakable hash input at its own domain's, so one tweakable-hash call
 makes one query at its address and none at any other.
 -/
@@ -2836,19 +2805,14 @@ open OracleComp OracleSpec
 
 namespace XmssSecurity
 
-/-- Inputs of one concrete hash address: the 32-byte prefix `P || A`, ending with the domain's suffix. -/
+/-- Inputs of one concrete hash address: the 34-byte prefix `P || A`. -/
 def AtHashAddress (parameter : PublicParameter) (domain : HashDomain)
     (input : HashInput) : Prop :=
-  input.take 32 = bytesLE 16 parameter ++ tweakBytes domain ∧ domainSuffix domain <:+ input
+  input.take 34 = bytesLE 18 parameter ++ tweakBytes domain
 
 noncomputable instance (parameter : PublicParameter) (domain : HashDomain) :
     DecidablePred (AtHashAddress parameter domain) :=
   Classical.decPred _
-
-private theorem suffix_eq_of_length_eq {left right input : HashInput}
-    (hleft : left <:+ input) (hright : right <:+ input) (hlength : left.length = right.length) :
-    left = right :=
-  (List.suffix_of_suffix_length_le hleft hright hlength.le).eq_of_length hlength
 
 theorem atHashAddress_unique
     (parameter : PublicParameter) (left right : HashDomain)
@@ -2857,10 +2821,8 @@ theorem atHashAddress_unique
     (hright : AtHashAddress parameter right input) :
     left = right := by
   have htweaks : tweakBytes left = tweakBytes right :=
-    List.append_right_injective (bytesLE 16 parameter)
-      (hleft.1.symm.trans hright.1)
-  obtain ⟨hlength, hdomain⟩ := domain_eq_of_hashDomainFields_eq (fieldBytes_injective htweaks)
-  exact hdomain (suffix_eq_of_length_eq hleft.2 hright.2 hlength)
+    List.append_right_injective (bytesLE 18 parameter) (hleft.symm.trans hright)
+  exact domain_eq_of_hashDomainFields_eq (fieldBytes_injective htweaks)
 
 @[simp]
 theorem atHashAddress_tweakableHashInput_iff (parameter : PublicParameter)
@@ -2870,12 +2832,10 @@ theorem atHashAddress_tweakableHashInput_iff (parameter : PublicParameter)
       calledDomain = targetDomain := by
   have hcalled : AtHashAddress parameter calledDomain
       (tweakableHashInput parameter calledDomain payload) := by
-    have hprefix : (bytesLE 16 parameter ++ tweakBytes calledDomain).length = 32 := by
+    have hprefix : (bytesLE 18 parameter ++ tweakBytes calledDomain).length = 34 := by
       simp [tweakBytes]
-    refine ⟨?_, List.suffix_append _ _⟩
-    rw [tweakableHashInput, List.append_assoc, List.append_assoc,
-      ← List.append_assoc (bytesLE 16 parameter),
-      List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)]
+    rw [AtHashAddress, tweakableHashInput, List.take_append_of_le_length (by omega),
+      List.take_of_length_le (by omega)]
   exact ⟨fun htarget => atHashAddress_unique parameter _ _ _ hcalled htarget,
     fun h => h ▸ hcalled⟩
 
@@ -2942,7 +2902,7 @@ variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 /-- One chain step of a key. -/
 def keyChainHash (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex)
     (step : ChainStep) (value : Digest) : m Digest :=
-  tweakableHash parameter (key.chainDomain chain step) (bytesLE 16 value)
+  tweakableHash parameter (key.chainDomain chain step) (bytesLE 18 value)
 
 /-- A chain walk of a key, as `chainWalk`. -/
 def keyChainWalk (parameter : PublicParameter) (key : ChainKey) (chain : ChainIndex) :
@@ -3240,9 +3200,7 @@ noncomputable def validDigests : Finset Digest :=
   Finset.univ.filter ValidDigest
 
 def exampleValidEncoding : Encoding := fun chain =>
-  if chain.val < 44 then ⟨3, by decide⟩
-  else if chain.val = 44 then ⟨1, by decide⟩
-  else ⟨0, by decide⟩
+  if chain.val < 49 then ⟨3, by decide⟩ else ⟨0, by decide⟩
 
 theorem exampleValidEncoding_valid : Valid exampleValidEncoding := by
   unfold Valid sum

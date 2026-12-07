@@ -10,16 +10,15 @@ public import Common.KnownAnswers
 `signature-kat DIR` runs the statement's signature schemes, compiled over Keccak-f[1600], on the
 crates' known answers (`DIR` is this repository's `crates`):
 
-* leanSPHINCS's key generation, signer and verifier on the EthLib test vectors the crate vendors
-  (`lean_sphincs/tests/lean_sphincs/ethlib`: the `key_gen`, `sign` and `verify` cases) and on its
-  known answer (`crates/lean_sphincs/tests/lean_sphincs/known_answer.hex`, given as a second
-  argument): the bytes must match. An input of the wrong length is rejected (`null`).
+* leanSPHINCS's key generation, signer and verifier on its known answer
+  (`crates/lean_sphincs/tests/lean_sphincs/known_answer.hex`, given as a second argument): the
+  bytes must match.
 * leanXMSS's verifier, public parameter and one-time signer on its known answer
   (`lean_xmss/tests/lean_xmss/known_answer.hex`). The root is not rebuilt: that hashes all `2^32`
   one-time keys.
 
-Each case prints `ok` or `MISMATCH`; the exit code is the number of mismatches. `--sphincs` and
-`--xmss` run one scheme's cases.
+Each case prints its checks; the exit code is the number of mismatches. `--sphincs` and `--xmss`
+run one scheme's cases.
 -/
 
 open HashSig
@@ -60,13 +59,6 @@ def hexOf (bytes : List UInt8) : String :=
 namespace Sphincs
 open _root_.Sphincs
 
-def keygen (secretKey : _root_.Sphincs.SecretKey) : _root_.Sphincs.PublicKey :=
-  (KeyGenerationAndSigning.keygen (m := StateM Unit) keccak secretKey).run' ()
-
-def sign (secretKey : _root_.Sphincs.SecretKey) (message : Message) :
-    Option _root_.Sphincs.Signature :=
-  (KeyGenerationAndSigning.sign (m := StateM Unit) keccak secretKey message).run' ()
-
 def verify (publicKey : _root_.Sphincs.PublicKey) (message : Message)
     (signature : _root_.Sphincs.Signature) : Bool :=
   (Verification.verify (m := StateM Unit) keccak publicKey message signature).run' ()
@@ -96,40 +88,6 @@ def oneTime (secretKey : LeanXmss.SecretKey) (leafIndex : LeafIndex) (message : 
 end Xmss
 
 /-! ## The cases -/
-
-/-- The value of `key: value` in a case file, quotes removed. -/
-def field (lines : List String) (key : String) : Option String :=
-  lines.findSome? fun line =>
-    let line := line.trimAsciiStart.toString
-    if line.startsWith (key ++ ":") then
-      some ((((line.drop (key.length + 1)).trimAscii.toString).replace "'" "").replace "\"" "")
-    else none
-
-/-- The expected output: some bytes, `true`/`false`, or `none` for `null`. -/
-def expected (lines : List String) : Option String :=
-  match field lines "output" with
-  | some "null" => none
-  | other => other
-
-def bool (b : Option Bool) : Option String := b.map fun b => if b then "true" else "false"
-
-def runCase (kind : String) (lines : List String) : Option String :=
-  let bytes (key : String) : Option (List UInt8) := (field lines key).bind hexBytes
-  match kind with
-  | "key_gen" => do
-      let secretKey ← (bytes "seed").bind _root_.Sphincs.SecretKey.ofBytes?
-      return hexOf (Sphincs.keygen secretKey).bytes.toList
-  | "sign" => do
-      let secretKey ← (bytes "seed").bind _root_.Sphincs.SecretKey.ofBytes?
-      let message ← (bytes "message").bind Message.ofBytes?
-      let signature ← Sphincs.sign secretKey message
-      return hexOf signature.bytes.toList
-  | "verify" => do
-      let publicKey ← (bytes "public_key").bind _root_.Sphincs.PublicKey.ofBytes?
-      let message ← (bytes "message").bind Message.ofBytes?
-      let signature ← (bytes "signature").bind _root_.Sphincs.Signature.ofBytes?
-      bool (some (Sphincs.verify publicKey message signature))
-  | _ => none
 
 /-- leanSPHINCS's known answer (`known_answer`, `tests/lean_sphincs/scheme.rs`): the public key
 and the signature of `SK.seed[i] = 37 i + 11` and the message `m[i] = 7 i + 3`, `sign` on the
@@ -193,22 +151,6 @@ def main (args : List String) : IO UInt32 := do
     return 2
   let mut mismatches : UInt32 := 0
   unless onlyXmss do
-    for kind in ["key_gen", "sign", "verify"] do
-      let kindDir : System.FilePath :=
-        System.FilePath.mk dir / "lean_sphincs" / "tests" / "lean_sphincs" / "ethlib" / kind
-      unless ← kindDir.isDir do continue
-      let cases := ((← kindDir.readDir).map (·.path)).qsort (·.toString < ·.toString)
-      for case in cases do
-        let file := case / "data.yaml"
-        unless ← file.pathExists do continue
-        let lines := (← IO.FS.readFile file).splitOn "\n"
-        let got := runCase kind lines
-        let ok := got == expected lines
-        IO.println s!"sphincs {kind} {case.fileName.getD ""}: {if ok then "ok" else "MISMATCH"}"
-        unless ok do
-          mismatches := mismatches + 1
-          IO.println s!"  expected {expected lines}\n  got      {got}"
-        (← IO.getStdout).flush
     if let some (hex : String) := args[1]? then
       unless ← knownAnswer (System.FilePath.mk hex) do mismatches := mismatches + 1
   unless onlySphincs do

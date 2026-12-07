@@ -23,21 +23,21 @@ open OracleComp OracleSpec ENNReal
 The scheme specified in `doc/lean_xmss`: one Merkle tree of height 32 over the `2^32` WOTS+C
 one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 
-* Secret keys, messages, public keys and signatures are 32, 32, 32 and 1556 bytes (`SecretKey`,
+* Secret keys, messages, public keys and signatures are 32, 32, 36 and 1894 bytes (`SecretKey`,
   `Message`, `PublicKey`, `Signature`); the algorithms read and write the fields
   (`PublicKeyFields`, `SignatureFields`).
-* WOTS+C: 64 chains of 4 positions. A 16-byte digest is read as 64 base-4 digits, little endian,
-  one per chain; it is a codeword when they sum to 133.
-* Every hash input is `P || A || payload`: the 16-byte public parameter, leanXMSS's 16-byte address
-  `lo (4 bytes) || hi (3 bytes) || (type + 32 step) || 0^64`, then the payload. A chain step's
-  address carries the step but not the chain, whose index follows the value in the payload.
+* WOTS+C: 72 chains of 4 positions. An 18-byte digest is read as 72 base-4 digits, little endian,
+  one per chain; it is a codeword when they sum to 147.
+* Every hash input is `P || A || payload`: the 18-byte public parameter, leanXMSS's 16-byte address
+  `lo (4 bytes) || hi (3 bytes) || (type + 32 step) || 0^64`, then the payload. The address of a
+  chain's start and of its steps carries the chain in `hi`, a step's its step too.
 * `H` is the leanVM hash, Keccak-256 on the bytes of its input, over a permutation `π` of the Keccak
   state (`keccakHash`): in the end statement (the last section) the random permutation.
 * The secret key is the 32-byte seed `S_0`. Every secret derives from `S = H("leanXMSS" || S_0)`,
   all 32 bytes, and `P` from `S` and the key's first and last leaf index, `0` and `2^32 - 1`; key
   generation and every signature derive both from `S_0`.
 * Signing a message `M` with key `e`: `R0 = Th(P, A_rnd(e), S || M)`, then the least `c < 2^32`
-  such that `Th(P, A_msg(e), M || (R0 + c))` is a codeword.
+  such that `Th(P, A_msg(e), M || (R0 + c mod 2^144))` is a codeword.
 -/
 
 namespace LeanXmss
@@ -47,9 +47,9 @@ open HashSig
 /-! ### leanXMSS's parameters, types and hash-input layout -/
 
 /-- `v`, the chains of a one-time key. -/
-def chainCount : Nat := 64
+def chainCount : Nat := 72
 /-- `T`, the sum of a codeword's `v` digits. -/
-def targetSum : Nat := 133
+def targetSum : Nat := 147
 /-- `h`, the height of the tree. -/
 def logLifetime : Nat := 32
 def lifetime : Nat := 2 ^ logLifetime
@@ -60,8 +60,6 @@ def randomizerAttemptLimit : Nat := 2 ^ 32
 abbrev LeafIndex := Fin lifetime
 /-- `i`, a chain of a one-time key. -/
 abbrev ChainIndex := Fin chainCount
-/-- A pair of chains `(2t, 2t + 1)`, `t < 32`: one seed derivation. -/
-abbrev ChainPairIndex := Fin (chainCount / 2)
 /-- The `v` digits a codeword assigns to the chains: how far each chain is opened. -/
 abbrev Encoding := ChainIndex → WinternitzDigit
 
@@ -83,14 +81,14 @@ structure PublicKeyFields where
   parameter : PublicParameter
 deriving DecidableEq
 
-/-- The fields' 32 bytes: the root, then the parameter. -/
+/-- The fields' 36 bytes: the root, then the parameter. -/
 def PublicKeyFields.toBytes (fields : PublicKeyFields) : List UInt8 :=
-  littleEndianBytes 16 fields.root ++ littleEndianBytes 16 fields.parameter
+  littleEndianBytes 18 fields.root ++ littleEndianBytes 18 fields.parameter
 
-/-- **The public key**: 32 bytes, read by `PublicKey.fields`, written by
+/-- **The public key**: 36 bytes, read by `PublicKey.fields`, written by
 `PublicKeyFields.toPublicKey`. -/
 structure PublicKey where
-  bytes : Vector UInt8 32
+  bytes : Vector UInt8 36
 deriving DecidableEq
 
 /-- The public key whose bytes are the fields'. -/
@@ -99,8 +97,8 @@ def PublicKeyFields.toPublicKey (fields : PublicKeyFields) : PublicKey :=
 
 /-- The public key's fields, read where `PublicKeyFields.toBytes` writes them. -/
 def PublicKey.fields (publicKey : PublicKey) : PublicKeyFields :=
-  ⟨ofLittleEndianBytes 16 (publicKey.bytes.toList.take 16),
-    ofLittleEndianBytes 16 (publicKey.bytes.toList.drop 16)⟩
+  ⟨ofLittleEndianBytes 18 (publicKey.bytes.toList.take 18),
+    ofLittleEndianBytes 18 (publicKey.bytes.toList.drop 18)⟩
 
 /-- A signature's fields: the leaf index, the randomizer, the chain values, then the path. -/
 structure SignatureFields where
@@ -117,11 +115,11 @@ deriving DecidableEq
 (`doc/lean_xmss` §sec:scheme). -/
 def SignatureFields.toBytes (fields : SignatureFields) : List UInt8 :=
   littleEndianBytes 4 (BitVec.ofNat 32 fields.leafIndex.val) ++
-    littleEndianBytes 16 fields.randomizer ++
+    littleEndianBytes 18 fields.randomizer ++
     digestsPayload fields.chainValues ++ digestsPayload fields.authenticationPath
 
-/-- A signature's bytes, `4 + 16 (1 + v + h) = 1556`. -/
-def signatureByteCount : Nat := 4 + 16 * (1 + chainCount + logLifetime)
+/-- A signature's bytes, `4 + 18 (1 + v + h) = 1894`. -/
+def signatureByteCount : Nat := 4 + 18 * (1 + chainCount + logLifetime)
 
 /-- **A signature**: `signatureByteCount` bytes, read by `Signature.fields`, written by
 `SignatureFields.toSignature`. -/
@@ -137,9 +135,9 @@ def SignatureFields.toSignature (fields : SignatureFields) : Signature :=
 def Signature.fields (signature : Signature) : SignatureFields :=
   let bytes := signature.bytes.toList
   let leafIndex := ofLittleEndianBytes 4 (bytes.take 4)
-  ⟨⟨leafIndex.toNat, leafIndex.isLt⟩, ofLittleEndianBytes 16 ((bytes.drop 4).take 16),
-    digestsOfPayload chainCount ((bytes.drop 20).take (16 * chainCount)),
-    digestsOfPayload logLifetime (bytes.drop (20 + 16 * chainCount))⟩
+  ⟨⟨leafIndex.toNat, leafIndex.isLt⟩, ofLittleEndianBytes 18 ((bytes.drop 4).take 18),
+    digestsOfPayload chainCount ((bytes.drop 22).take (18 * chainCount)),
+    digestsOfPayload logLifetime (bytes.drop (22 + 18 * chainCount))⟩
 
 /-- A hash call's address `A`, field by field; `addressBytes` lays it out in 16 bytes. -/
 structure TweakFields where
@@ -147,7 +145,8 @@ structure TweakFields where
   tag : BitVec 5
   /-- The chain step, for a chain's hash. -/
   step : BitVec 3
-  /-- The high field, `24` bits, which each hash type fills (`hashDomainFields`). -/
+  /-- The high field, `24` bits, which each hash type fills (`hashDomainFields`,
+  `keygenDomainFields`). -/
   hi : BitVec 24
   /-- The low field, `32` bits, likewise (a key or node index). -/
   lo : BitVec 32
@@ -168,7 +167,8 @@ def thInput (parameter : PublicParameter) (fields : TweakFields) (payload : Hash
 /-- The verification hash domains. A node at `level` is node `nodeIndex` of tree level `level`,
 above the leaf indices `idx` with `idx / 2^level = nodeIndex`. -/
 inductive HashDomain where
-  | chain (key : LeafIndex) (step : ChainStep)
+  /-- Chain `chain` of key `key`, the step leaving position `step`. -/
+  | chain (key : LeafIndex) (chain : ChainIndex) (step : ChainStep)
   /-- Key `key`'s leaf, the hash of its chain ends. -/
   | leaf (key : LeafIndex)
   | node (level : Nat) (nodeIndex : Nat)
@@ -176,7 +176,7 @@ inductive HashDomain where
 deriving DecidableEq
 
 def hashDomainFields : HashDomain → TweakFields
-  | .chain key step => tweakFields 1 step 0 key
+  | .chain key chain step => tweakFields 1 step chain key
   | .leaf key => tweakFields 2 0 0 key
   | .node level nodeIndex => tweakFields 3 0 level nodeIndex
   | .message key => tweakFields 12 0 0 key
@@ -184,26 +184,16 @@ def hashDomainFields : HashDomain → TweakFields
 /-- `leanXMSS`, the 8 ASCII bytes hashed before the secret key. -/
 def seedTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53]
 
-/-- The seed derivations: the parameter (under `P = 0`), and the starts of chains `2t` and `2t + 1`
-of a one-time key, the two halves of one hash. -/
+/-- The seed derivations: the parameter (under `P = 0`), and the start of each chain of a one-time
+key. -/
 inductive KeygenDomain where
   | parameter
-  | oneTimeChainPair (key : LeafIndex) (chainPairIndex : ChainPairIndex)
+  | oneTimeChain (key : LeafIndex) (chain : ChainIndex)
 deriving DecidableEq
 
 def keygenDomainFields : KeygenDomain → TweakFields
   | .parameter => tweakFields 5 0 0 0
-  | .oneTimeChainPair key chainPairIndex => tweakFields 0 0 chainPairIndex key
-
-def chainPair (chain : ChainIndex) : ChainPairIndex :=
-  ⟨chain.val / 2, by have h : chain.val < 64 := chain.isLt; show chain.val / 2 < 32; omega⟩
-
-/-- The second 16 bytes of a hash output. Only the seed derivations of chain starts use them. -/
-def upperHalfOfHash (output : HashOutput) : Digest :=
-  output.extractLsb' digestBits digestBits
-
-def hashHalfForChain (chainIndex : Nat) (output : HashOutput) : Digest :=
-  if chainIndex % 2 = 0 then truncateHash output else upperHalfOfHash output
+  | .oneTimeChain key chain => tweakFields 0 0 chain key
 
 section TweakableHash
 
@@ -212,14 +202,9 @@ open HashSig.OverPermutation
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- `Th(P, A, M) = Truncate_16(H(P || A || M))`. -/
+/-- `Th(P, A, M) = Truncate_18(H(P || A || M))`. -/
 def th (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) : m Digest := do
   return truncateHash (← keccakHash π (thInput parameter fields payload))
-
-/-- `H(P || A || M)`, untruncated: two secrets for one hash. -/
-def thPair (parameter : PublicParameter) (fields : TweakFields) (payload : HashInput) :
-    m HashOutput :=
-  keccakHash π (thInput parameter fields payload)
 
 /-- `S = H("leanXMSS" || S_0)`, all 32 bytes: the seed the scheme derives every secret from. -/
 def schemeSeedOf (secretKey : SecretKey) : m HashOutput :=
@@ -231,7 +216,7 @@ end TweakableHash
 
 namespace Codeword
 
-/-- A codeword: its `v = 64` digits (`digestDigits`), which are all of its bits, sum to `T`. -/
+/-- A codeword: its `v = 72` digits (`digestDigits`), which are all of its bits, sum to `T`. -/
 abbrev Valid (digest : Digest) : Prop :=
   digitSum (digestDigits digest : Encoding) = targetSum
 
@@ -255,14 +240,12 @@ abbrev tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payloa
 
 /-! #### The one-time signature -/
 
-def chainPayload (chainIndex : ChainIndex) (value : Digest) : HashInput :=
-  littleEndianBytes 16 value ++ littleEndianBytes 16 (BitVec.ofNat 128 chainIndex.val)
-
-/-- Chain `i` of a one-time key; the step leaving position `s` carries step `s`. -/
+/-- Chain `i` of a one-time key: the step leaving position `s` hashes the value at chain `i`'s
+address of step `s`. -/
 def chainWalk (parameter : PublicParameter) (key : LeafIndex) (chainIndex : ChainIndex) :
     Nat → Nat → Digest → m Digest :=
   walkChain fun step value ↦
-    tweakableHash π parameter (.chain key step) (chainPayload chainIndex value)
+    tweakableHash π parameter (.chain key chainIndex step) (littleEndianBytes 18 value)
 
 /-- The verifier's half of a chain: walk the remaining `3 - x_i` steps. -/
 def recoverChain (parameter : PublicParameter) (key : LeafIndex) (chainIndex : ChainIndex)
@@ -277,7 +260,7 @@ def leafHash (parameter : PublicParameter) (key : LeafIndex) (endpoints : ChainI
 def messageDigest (parameter : PublicParameter) (key : LeafIndex) (message : Message)
     (randomizer : Randomizer) : m Digest :=
   tweakableHash π parameter (.message key)
-    (message.bytes.toList ++ littleEndianBytes 16 randomizer)
+    (message.bytes.toList ++ littleEndianBytes 18 randomizer)
 
 /-- `Ots.leaf`: the leaf a claimed one-time signature recovers, or nothing if its
 digest is not a codeword. -/
@@ -328,14 +311,12 @@ open LeanVM.Semantics (KeccakState)
 
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
-/-- The starts of the `v` chains of a one-time key, from 32 seed derivations.
-Chains `2t` and `2t + 1` start at the two halves of derivation `t`. -/
+/-- The starts of the `v` chains of a one-time key: chain `i` starts at
+`Th(P, A_prf(e, i), S)`. -/
 def otsSecrets (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
-    m (ChainIndex → Digest) := do
-  let outputs ← sequenceFin fun chainPairIndex : ChainPairIndex =>
-    thPair π parameter (keygenDomainFields (.oneTimeChainPair key chainPairIndex))
-      (littleEndianBytes 32 seed)
-  return fun chainIndex => hashHalfForChain chainIndex.val (outputs (chainPair chainIndex))
+    m (ChainIndex → Digest) :=
+  sequenceFin fun chainIndex =>
+    th π parameter (keygenDomainFields (.oneTimeChain key chainIndex)) (littleEndianBytes 32 seed)
 
 def oneTimePublicKey (parameter : PublicParameter) (key : LeafIndex) (seed : HashOutput) :
     m (ChainIndex → Digest) := do
@@ -381,7 +362,7 @@ def treePath (parameter : PublicParameter) (seed : HashOutput) (key : LeafIndex)
     treeNode π parameter seed level.val (Nat.xor (key.val / 2 ^ level.val) 1)
 
 /-- The public parameter of the scheme seed `S`:
-`Th(0^128, A_param, S || LE_32(0) || LE_32(2^32 - 1))`, the seed, then the first and the last leaf
+`Th(0^144, A_param, S || LE_32(0) || LE_32(2^32 - 1))`, the seed, then the first and the last leaf
 index of the key, which has them all. -/
 def publicParameterOf (seed : HashOutput) : m PublicParameter :=
   th π 0 (keygenDomainFields .parameter)
@@ -466,19 +447,19 @@ noncomputable def sufCmaScheme :
     decide (SigningTranscript.NoLeafIndexReused log ∧
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
-/-- The additive constant of leanXMSS's bound, in units of `2^-127`. -/
-def securitySlack : Nat := 2 ^ 10
+/-- The additive constant of leanXMSS's bound, in units of `2^-143`. -/
+def securitySlack : Nat := 2 ^ 32
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls
 of `π` and `π⁻¹` and at most `lifetime = 2^32` signing requests forges with probability at most
-`(q + 2^10) · 2^-127` (`StronglyUnforgeable` at 127 bits). The signer's hashing, its randomizer
+`(q + 2^32) · 2^-143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its randomizer
 grinding included, key generation and the forgery's verification are not charged to `q`. The
 adversary chooses each request's leaf index, and a run that requests one twice is a loss
 (`NoLeafIndexReused`), which makes the bound of `2^32` requests implied. Keys, messages and
-signatures are bytes, the secret key uniform: a forgery may be any `signatureByteCount = 1556`
+signatures are bytes, the secret key uniform: a forgery may be any `signatureByteCount = 1894`
 bytes the signer did not return for its message. -/
 abbrev LeanXmssStronglyUnforgeable : Prop :=
-  StronglyUnforgeable sufCmaScheme lifetime securitySlack 127
+  StronglyUnforgeable sufCmaScheme lifetime securitySlack 143
 
 end RandomPermutationModel
 

@@ -12,7 +12,7 @@ import Common.SequenceFin
 
 The proof of this project (`FORS`, leanVM's `formal/lean_sphincs` at `40f877dc`) is about
 `FORS.Scheme.RandomOracle`, a model of leanSPHINCS generic in its shape (`FORS.Params`), the hash a random oracle
-(`FORS.HashSpec`). At the deployed configuration, `.layered 26 3 8 24 10 1182000000` (`params`), its
+(`FORS.HashSpec`). At the deployed configuration, `.layered 26 3 8 28 10 1182000000` (`params`), its
 verifier, its queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), is the
 statement's (`simulateQ_verify`), through the maps of the keys and signatures. The two differ in
 presentation only:
@@ -32,9 +32,9 @@ namespace Sphincs.Model
 
 open HashSig HashSig.OverPermutation Common Common.SufCma
 
-/-- The deployed configuration: height 26, three layers of 10 + 8 + 8 from the top, FORS of 24
+/-- The deployed configuration: height 26, three layers of 10 + 8 + 8 from the top, FORS of 28
 trees of height 10, `N = 1,182,000,000`. -/
-abbrev params : FORS.Params := .layered 26 3 8 24 10 1182000000
+abbrev params : FORS.Params := .layered 26 3 8 28 10 1182000000
 
 attribute [local instance] params
 
@@ -180,7 +180,7 @@ theorem tweakableHashInput_eq (parameter : FORS.PublicParameter) (domain : FORS.
     FORS.tweakableHashInput parameter domain payload =
       addressedHashInput parameter (hashDomainFields (toDomain domain)) payload := by
   simp only [FORS.tweakableHashInput, FORS.tweakBytes, fieldBytes_hashDomainFields domain h,
-    addressedHashInput, hasherInput]
+    addressedHashInput]
   rfl
 
 /-! ## The hash -/
@@ -304,7 +304,7 @@ def signatureEquiv : FORS.Signature ≃ SignatureFields where
 /-! ## The digest's fields
 
 The model packs the index and the FORS leaves into one bit vector (`FORS.truncateMessageDigest`),
-the statement keeps the 34 bytes and reads the fields off them: both read the bytes of the calls
+the statement keeps the 39 bytes and reads the fields off them: both read the bytes of the calls
 (`FORS.digestOutputBytes`) as FIPS 205's Algorithm 19 does. -/
 
 section Digest
@@ -318,7 +318,7 @@ theorem digestCalls_eq : FORS.digestCalls = 2 := rfl
 /-- The statement's digest calls as the model's (the same type at `params`). -/
 abbrev asModel (outputs : DigestCall → HashOutput) : FORS.DigestCall → FORS.HashOutput := outputs
 
-theorem mdBytes_eq : FORS.mdBytes = 30 := rfl
+theorem mdBytes_eq : FORS.mdBytes = 35 := rfl
 
 theorem treeIndexBytes_eq : FORS.treeIndexBytes = 3 := rfl
 
@@ -351,7 +351,7 @@ theorem testBit_digestValue (outputs : DigestCall → HashOutput) (g : ℕ) (hg 
     rfl
 
 /-- Byte `p` of the statement's digest is byte `p` of the calls. -/
-theorem messageDigestByte_eq (outputs : DigestCall → HashOutput) (p : ℕ) (hp : p < 34) :
+theorem messageDigestByte_eq (outputs : DigestCall → HashOutput) (p : ℕ) (hp : p < 39) :
     messageDigestByte (truncateMessageDigest outputs) p =
       ((FORS.digestOutputBytes (asModel outputs)).getD p 0).toNat := by
   apply Nat.eq_of_testBit_eq
@@ -379,7 +379,7 @@ theorem messageDigestBigEndian_succ (digest : MessageDigest) (start count : ℕ)
 
 /-- The statement's big-endian reading of the digest's bytes is the model's of the calls'. -/
 theorem messageDigestBigEndian_eq (outputs : DigestCall → HashOutput) (start : ℕ) :
-    ∀ count, start + count ≤ 34 →
+    ∀ count, start + count ≤ 39 →
       messageDigestBigEndian (truncateMessageDigest outputs) start count =
         FORS.beInt (((FORS.digestOutputBytes (asModel outputs)).drop start).take count)
   | 0, _ => by simp [messageDigestBigEndian, FORS.beInt]
@@ -400,8 +400,8 @@ theorem digestIndex_val (outputs : DigestCall → HashOutput) :
       FORS.digestIndexValue (FORS.digestOutputBytes (asModel outputs)) := by
   simp only [digestIndex, FORS.digestIndexValue, mdBytes_eq, treeIndexBytes_eq, leafIndexBytes_eq,
     bottomHeight_eq, totalHeight_eq, forsMessageByteCount, treeIndexByteCount, leafIndexByteCount,
-    messageDigestBigEndian_eq outputs 30 3 (by omega),
-    messageDigestBigEndian_eq outputs 33 1 (by omega)]
+    messageDigestBigEndian_eq outputs 35 3 (by omega),
+    messageDigestBigEndian_eq outputs 38 1 (by omega)]
 
 /-- The model's index is its value of the index bytes (at every shape). -/
 theorem modelDigestIndex_val {P : FORS.Params} (outputs : FORS.DigestCall → FORS.HashOutput) :
@@ -458,7 +458,7 @@ theorem modelDigestLeaves_val {P : FORS.Params} (outputs : FORS.DigestCall → F
     simp [ht, Nat.testBit_lt_two_pow hlt]
 
 /-- Bit `p` of the statement's digest, read most significant bit first, is the calls'. -/
-theorem messageDigestBit_eq (outputs : DigestCall → HashOutput) (p : ℕ) (hp : p < 272) :
+theorem messageDigestBit_eq (outputs : DigestCall → HashOutput) (p : ℕ) (hp : p < 312) :
     messageDigestBit (truncateMessageDigest outputs) p =
       FORS.msbBit (FORS.digestOutputBytes (asModel outputs)) p := by
   rw [messageDigestBit, messageDigestByte_eq outputs _ (by omega), FORS.msbBit]
@@ -479,7 +479,7 @@ theorem digestLeaves_eq (outputs : DigestCall → HashOutput) :
     have hκ := κ.isLt
     have hj' := List.mem_range.mp hj
     change j < 10 at hj'
-    change κ.val < 24 at hκ
+    change κ.val < 28 at hκ
     rw [messageDigestBit_eq outputs _ (by unfold forsTreeHeight; omega)]
     rfl
   have hlt := msbField_lt (FORS.digestOutputBytes (asModel outputs)) (FORS.forsHeight * κ.val)

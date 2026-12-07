@@ -82,7 +82,7 @@ theorem keygenHashInput_ots (parameter : FORS.PublicParameter) (lay : FORS.Layer
         (keygenDomainFields (.oneTimeChain (toLayer lay) tree (toLeaf leaf) chain))
         seed.toList := by
   simp only [FORS.keygenHashInput, FORS.keygenDomainFields, FORS.treeFields,
-    keygenDomainFields, addressedHashInput, hasherInput,
+    keygenDomainFields, addressedHashInput,
     ← fieldBytes_tweakFields .wotsPrf _ _ _ _ _ (lt_trans tree.isLt (by decide))]
   rfl
 
@@ -98,7 +98,7 @@ theorem keygenHashInput_fors (parameter : FORS.PublicParameter) (index : FORS.In
     · rfl
     · next hn => exact absurd (by simp) hn
   simp only [FORS.keygenHashInput, FORS.keygenDomainFields, FORS.forsFields, hidx,
-    keygenDomainFields, addressedHashInput, hasherInput, Model.treeOfIndex_zero,
+    keygenDomainFields, addressedHashInput, Model.treeOfIndex_zero,
     Model.leafOfIndex_zero,
     ← fieldBytes_tweakFields .forsPrf _ _ _ _ _ (Model.forsTree_lt index)]
   rfl

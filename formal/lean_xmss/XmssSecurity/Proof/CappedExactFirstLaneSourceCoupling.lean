@@ -651,7 +651,7 @@ theorem globalFilteredCausalAttackerHashPlan_reveal_mem_of_covered
     omega
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_support_covered
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (covered : Set GlobalChainValueIndex)
@@ -929,7 +929,7 @@ theorem simulate_eagerTrace_globalCausalHashQuery_support_cache_le
     sample hsample'
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_support_cache_le
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (result : (HashOutput × GlobalCausalHashState) ×
@@ -1814,7 +1814,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 noncomputable def globalHighDirectUniformImpl :
     QueryImpl unifSpec
@@ -1864,11 +1864,11 @@ noncomputable def globalHighDirectVerifierImpl :
   globalHighDirectOracleImpl keyView edgeHigh
 
 abbrev GlobalHighDirectKeyResult :=
-  ProgrammedGlobalChainKeygenView × (GlobalChainEdgeIndex → Digest)
+  ProgrammedGlobalChainKeygenView × (GlobalChainEdgeIndex → HighPart)
 
 noncomputable def globalHighDirectKeygenAfterMaterial
     (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+    (edgeHigh : GlobalChainEdgeIndex → HighPart) :
     ProbComp GlobalHighDirectKeyResult := do
   let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1)).run
     material.2.2
@@ -2022,7 +2022,7 @@ theorem map_globalHighMonitored_erased_base
 theorem map_simulate_globalHighMonitored_verifier_erased_projection {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalMonitoredCausalState)
     (attackerTrace : AttackerActionTrace) :
@@ -2217,7 +2217,7 @@ theorem globalHighMonitoredMappedAdversaryImpl_support_actionTrace_eq
 
 theorem map_globalHighMonitored_adversary_full_query
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : (OracleWorld + SigningSpec).Domain)
     (state : GlobalMonitoredCausalState)
     (attackerTrace : AttackerActionTrace) :
@@ -2272,7 +2272,7 @@ theorem map_globalHighMonitored_adversary_full_query
 
 theorem globalHighDirectTracedVerifierImpl_run_eq {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (initialState : GlobalHighDirectTracedState) :
     (simulateQ (globalHighDirectTracedVerifierImpl keyView edgeHigh)
@@ -2307,7 +2307,7 @@ theorem globalHighMonitoredVerifierImpl_run_eq {α : Type _}
 theorem map_simulate_globalHighMonitored_verifier_full_projection {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalMonitoredCausalState)
     (attackerTrace : AttackerActionTrace) :
@@ -2367,7 +2367,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 abbrev GlobalFirstLaneWorld :=
   FirstLaneOracleSimulation.World GlobalChainValueIndex
@@ -2408,7 +2408,7 @@ noncomputable def globalFirstLaneAttackerHashQueryAtLeafIndex
 
 @[irreducible]
 noncomputable def globalFirstLaneAttackerHashQueryByLeafIndex
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) : Option LeafIndex →
       OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState)
@@ -2419,7 +2419,7 @@ noncomputable def globalFirstLaneAttackerHashQueryByLeafIndex
 
 @[irreducible]
 noncomputable def globalFirstLaneAttackerHashQueryFromHighRun
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput) :
     GlobalCausalHashState →
       OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState) :=
@@ -2427,7 +2427,7 @@ noncomputable def globalFirstLaneAttackerHashQueryFromHighRun
     (encodingInputLeafIndex? secretKey.parameter input)
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_some
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (leafIndex : LeafIndex)
     (hleafIndex : encodingInputLeafIndex? secretKey.parameter input = some leafIndex) :
@@ -2439,7 +2439,7 @@ theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_some
   rfl
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_none
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hleafIndex : encodingInputLeafIndex? secretKey.parameter input = none) :
@@ -2524,7 +2524,7 @@ def globalFirstLaneUniformImpl :
   pure (output, state)
 
 noncomputable abbrev globalFirstLaneHashFromHighImpl
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) :
     QueryImpl HashSpec
       (StateT GlobalCausalHashState
@@ -2673,7 +2673,7 @@ theorem globalFirstLaneFreshEncodingQuery_hazardBound
         (p := FirstLaneOracleSimulation.IsHazardQuery) _ 0
 
 theorem globalFirstLaneAttackerHashQueryFromHigh_hazardBound
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     (globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state)
@@ -2992,7 +2992,7 @@ theorem globalFirstLane_globalLeafInputData_encodingInput
   · rfl
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_cached
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState) (output : HashOutput)
     (hcache : state.cache
@@ -3021,7 +3021,7 @@ theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_cached
   simp [globalFirstLaneErase]
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_source
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState)
     (hcache : state.cache
@@ -3053,7 +3053,7 @@ theorem globalCausalHashQuery_eq_globalFirstLaneErasedFreshQuery
     Functor.map_map]
 
 theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_hashQuery
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3064,7 +3064,7 @@ theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_hashQuery
   rw [globalCausalAttackerHashQueryFromHigh_run, hplan]
 
 theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_erasedFresh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3079,7 +3079,7 @@ theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_erasedFresh
         (globalCausalRecordedState secretKey input state) (by simpa using hcache))
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_target
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState)
     (hcache : state.cache
@@ -3107,7 +3107,7 @@ theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_target
     input state hplan hcache'
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState)
     (hcache : state.cache
@@ -3126,7 +3126,7 @@ theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh
     high secretKey leafIndex payload state hcache).symm
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState) :
     GlobalFirstLaneErases (α := HashOutput × GlobalCausalHashState)
@@ -3335,7 +3335,7 @@ theorem globalFirstLaneErase_signingQuery
     request state
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hleafIndex : encodingInputLeafIndex? secretKey.parameter input = none) :
@@ -3347,7 +3347,7 @@ theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none
     state hleafIndex
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     GlobalFirstLaneErases (α := HashOutput × GlobalCausalHashState)

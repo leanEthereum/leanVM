@@ -7,11 +7,11 @@ public import FORS.LargeBudget.RouteH
 
 @[expose] public section
 
-/-! **127 bits at the adversary's own count.** The certificates, read at the budget
+/-! **143 bits at the adversary's own count.** The certificates, read at the budget
 `q = keygenHashCost + qA + V` of an adversary making at most `qA` hash calls against a verifier making
 at most `V`: the honest signer's small route (`det_smallF`, its program bridge `smallBridgeH_holds`)
 and the large route (`forgeAdvantage_le_largeWH`, over a chain of covers `H0.checkCovers`) close as
-the charged ones do, and the forging chance is at most `(qA + keygenHashCost + V) / 2^127`. -/
+the charged ones do, and the forging chance is at most `(qA + keygenHashCost + V) / 2^143`. -/
 
 open OracleComp OracleSpec ENNReal NNReal
 
@@ -23,7 +23,7 @@ open Concrete HiddenGraph HiddenCost HiddenDebt GraphView Domination ForsPrice F
   FORS.Base.Domination
 open HiddenBridge PotentialA
 
-/-- **127 bits at the adversary's own count**, from the certificates and a verifier making
+/-- **143 bits at the adversary's own count**, from the certificates and a verifier making
 at most `V` hash calls on every path. -/
 theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : totalHeight = H)
     (hb : subtreeHeight = b) (hk : forsTrees = k) (ha : forsHeight = a)
@@ -36,12 +36,12 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
     (V : ℕ) (hV : ∀ pk message signature,
       (Concrete.verify pk message signature : OracleComp HashSpec Bool).IsQueryBoundP (fun _ => True) V)
     (adversary : Adversary) (qA : ℕ) (hqA : ∀ pk, (adversary.main pk).IsQueryBoundP AdvCount.AdvHash qA) :
-    forgeAdvantage adversary ≤ ((qA : ℝ≥0∞) + ((K + V : ℕ) : ℝ≥0∞)) / ((2 ^ 127 : ℕ) : ℝ≥0∞) := by
+    forgeAdvantage adversary ≤ ((qA : ℝ≥0∞) + ((K + V : ℕ) : ℝ≥0∞)) / ((2 ^ 143 : ℕ) : ℝ≥0∞) := by
   obtain ⟨hnum, hqh, hN70, hcthr, hB, hc, hpayR, hcheck⟩ := checkSmallF_sound hsmall
   have hN70' : signatureLimit ≤ 2 ^ 70 := hN ▸ hN70
   set c : ℚ := (2 ^ b * on.En : ℚ) / 2
-  set κ : ℚ := 2 - ρ + (qh : ℚ) / 2 ^ 128 + (N : ℚ) / (2 ^ b * 2 ^ a) with hκdef
-  have hκR : (κ : ℝ) = 2 - (ρ : ℝ) + (qh : ℝ) / 2 ^ 128 + (N : ℝ) / (2 ^ b * 2 ^ a) := by
+  set κ : ℚ := 2 - ρ + (qh : ℚ) / 2 ^ 144 + (N : ℚ) / (2 ^ b * 2 ^ a) with hκdef
+  have hκR : (κ : ℝ) = 2 - (ρ : ℝ) + (qh : ℝ) / 2 ^ 144 + (N : ℝ) / (2 ^ b * 2 ^ a) := by
     rw [hκdef]
     push_cast
     ring
@@ -58,8 +58,8 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
       linarith
     exact_mod_cast hR
   have hc2 : (0 : ℚ) ≤ κ * c := mul_nonneg hκ0 hc
-  have hcheck' : (ρ : ℝ) + 2 ^ 128 * (o.B : ℝ) +
-      (2 * (H0.scanM : ℝ) - 1) * (qh : ℝ) / ((H0.scanM : ℝ) * 2 ^ 129) +
+  have hcheck' : (ρ : ℝ) + 2 ^ 144 * (o.B : ℝ) +
+      (2 * (H0.scanM : ℝ) - 1) * (qh : ℝ) / ((H0.scanM : ℝ) * 2 ^ 145) +
       qh * ((κ * c : ℚ) : ℝ) + 1 / 2 ^ 60 ≤ 2 := by
     rw [Rat.cast_mul, hκR, ← H0.scanMb_eq H b hH hb]
     refine le_of_eq_of_le ?_ hcheck
@@ -74,17 +74,17 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
   have hq1 : 1 ≤ q := by
     have := one_le_keygenCostF
     omega
-  by_cases hbig : 2 ^ 127 ≤ q
+  by_cases hbig : 2 ^ 143 ≤ q
   · refine le_trans (prEvent_le_one _) ?_
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (ENNReal.natCast_ne_top _)), one_mul]
     exact_mod_cast hbig
-  have hq127 : q < 2 ^ 127 := Nat.lt_of_not_le hbig
+  have hq143 : q < 2 ^ 143 := Nat.lt_of_not_le hbig
   by_cases hs : q - keygenCost ≤ qh
-  · have hx : ((q - keygenCost : ℕ) : ℝ) / 2 ^ 128 ≤ (qh : ℝ) / 2 ^ 128 :=
+  · have hx : ((q - keygenCost : ℕ) : ℝ) / 2 ^ 144 ≤ (qh : ℝ) / 2 ^ 144 :=
       div_le_div_of_nonneg_right (Nat.cast_le.mpr hs) (by positivity)
-    have hnum' : Numeric (ρ : ℝ) (((q - keygenCost : ℕ) : ℝ) / 2 ^ 128) :=
+    have hnum' : Numeric (ρ : ℝ) (((q - keygenCost : ℕ) : ℝ) / 2 ^ 144) :=
       numeric_monoF hnum hx (by positivity)
-    have hκq : 2 - (ρ : ℝ) + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 128 +
+    have hκq : 2 - (ρ : ℝ) + ((q - keygenCost : ℕ) : ℝ) / 2 ^ 144 +
         (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) ≤ (κ : ℝ) := by
       have he : (signatureLimit : ℝ) * (((2 : ℝ) ^ subtreeHeight * 2 ^ forsHeight)⁻¹) =
           (N : ℝ) / (2 ^ b * 2 ^ a) := by
@@ -103,7 +103,7 @@ theorem det_bitsF (hb0 : 0 < keptHeight topLayer) (H b k a K N : ℕ) (hH : tota
       (q - keygenCost) (by omega) (by rw [← hkg]; omega)
     have hcovb := H0.h0W_bound_of_cover H b k a K N qs cover hcv hH hb hk ha hK hN (q - keygenCost) hqs hqt
     have hfairq := H0.fair_of_cover H b k a K N qs cover hcv hH hb (q - keygenCost) hqt
-    have h := forgeAdvantage_le_largeWH hb0 adversary qA V hqA hV q hqdef hq127 hfairq (by
+    have h := forgeAdvantage_le_largeWH hb0 adversary qA V hqA hV q hqdef hq143 hfairq (by
       rw [e1] at hcovb
       exact hcovb)
     refine le_trans h (le_of_eq ?_)

@@ -39,7 +39,7 @@ generations over different tables that `CappedGlobalTreeCacheCorrespondence` and
 
 namespace XmssSecurity
 
-def hashOutputHigh (output : HashOutput) : Digest :=
+def hashOutputHigh (output : HashOutput) : HighPart :=
   (Rom.hashOutputEquivDigestPair output).1
 
 end XmssSecurity
@@ -167,7 +167,7 @@ structure ProgrammedGlobalChainKeygenView where
 abbrev KeygenViewWithBase := ProgrammedGlobalChainKeygenView × (GlobalChainValueIndex → Digest)
 
 /-- A `KeygenViewWithBase` with a table of chain step outputs. -/
-abbrev KeygenViewWithBaseHigh := KeygenViewWithBase × (GlobalChainEdgeIndex → Digest)
+abbrev KeygenViewWithBaseHigh := KeygenViewWithBase × (GlobalChainEdgeIndex → HighPart)
 
 def globalChainTableEdgeInput
     (parameter : PublicParameter) (table : GlobalChainValueIndex → Digest)
@@ -374,13 +374,13 @@ theorem evalDist_actualGlobalChainKeygen_eq_explicit :
 noncomputable def globalChainEdgeHighTableOfCache
     (cache : QueryCache HashSpec) (parameter : PublicParameter)
     (table : GlobalChainValueIndex → Digest) :
-    GlobalChainEdgeIndex → Digest := fun edge =>
+    GlobalChainEdgeIndex → HighPart := fun edge =>
   match cache (globalChainTableEdgeInput parameter table edge) with
   | none => 0
   | some output => XmssSecurity.hashOutputHigh output
 
 def globalChainEdgeOutputFromHigh
-    (high : GlobalChainEdgeIndex → Digest)
+    (high : GlobalChainEdgeIndex → HighPart)
     (table : GlobalChainValueIndex → Digest)
     (edge : GlobalChainEdgeIndex) : HashOutput :=
   Rom.hashOutputEquivDigestPair.symm
@@ -527,8 +527,8 @@ noncomputable local instance secretTableSampleable :
   SampleableType.ofFintype (ChainKey → ChainIndex → Digest)
 
 noncomputable local instance highTableSampleable :
-    SampleableType (GlobalChainEdgeIndex → Digest) :=
-  SampleableType.ofFintype (GlobalChainEdgeIndex → Digest)
+    SampleableType (GlobalChainEdgeIndex → HighPart) :=
+  SampleableType.ofFintype (GlobalChainEdgeIndex → HighPart)
 
 noncomputable def globalChainValueTableOfRandomness
     (randomness : (ChainKey → ChainIndex → Digest) ×
@@ -540,20 +540,20 @@ noncomputable def globalChainValueTableOfRandomness
 def globalChainHighTableOfRandomness
     (randomness : (ChainKey → ChainIndex → Digest) ×
       GlobalChainEdgeOutputTable) :
-    GlobalChainEdgeIndex → Digest :=
+    GlobalChainEdgeIndex → HighPart :=
   fun edge => hashOutputHigh (randomness.2 edge)
 
 noncomputable def globalChainKeygenRandomnessView
     (randomness : (ChainKey → ChainIndex → Digest) ×
       GlobalChainEdgeOutputTable) :
     (GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest) :=
+      (GlobalChainEdgeIndex → HighPart) :=
   (globalChainValueTableOfRandomness randomness,
     globalChainHighTableOfRandomness randomness)
 
 noncomputable def globalChainKeygenRandomnessOfView
     (view : (GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest)) :
+      (GlobalChainEdgeIndex → HighPart)) :
     (ChainKey → ChainIndex → Digest) × GlobalChainEdgeOutputTable :=
   let material := globalChainTableMaterialEquiv view.1
   (material.1, fun edge =>
@@ -586,7 +586,7 @@ theorem globalChainKeygenRandomnessOfView_view
 
 theorem globalChainKeygenRandomnessView_ofView
     (view : (GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest)) :
+      (GlobalChainEdgeIndex → HighPart)) :
     globalChainKeygenRandomnessView
       (globalChainKeygenRandomnessOfView view) = view := by
   apply Prod.ext
@@ -623,8 +623,8 @@ noncomputable def independentGlobalChainValueTable :
   $ᵗ (GlobalChainValueIndex → Digest)
 
 noncomputable def independentGlobalChainHigh :
-    ProbComp (GlobalChainEdgeIndex → Digest) :=
-  $ᵗ (GlobalChainEdgeIndex → Digest)
+    ProbComp (GlobalChainEdgeIndex → HighPart) :=
+  $ᵗ (GlobalChainEdgeIndex → HighPart)
 
 theorem independentGlobalChainValueTable_eq_uniform :
     independentGlobalChainValueTable =
@@ -632,7 +632,7 @@ theorem independentGlobalChainValueTable_eq_uniform :
 
 noncomputable def independentGlobalChainTableHigh :
     ProbComp ((GlobalChainValueIndex → Digest) ×
-      (GlobalChainEdgeIndex → Digest)) := do
+      (GlobalChainEdgeIndex → HighPart)) := do
   let table ← independentGlobalChainValueTable
   let high ← independentGlobalChainHigh
   pure (table, high)
@@ -658,7 +658,7 @@ theorem evalDist_uniformGlobalChainKeygenRandomness_eq_independent :
   calc
     (globalChainKeygenRandomnessView <$>
         ($ᵗ ((ChainKey → ChainIndex → Digest) × GlobalChainEdgeOutputTable))) =ᵈ
-        ($ᵗ ((GlobalChainValueIndex → Digest) × (GlobalChainEdgeIndex → Digest))) :=
+        ($ᵗ ((GlobalChainValueIndex → Digest) × (GlobalChainEdgeIndex → HighPart))) :=
       SampleableType.map_uniformSample_evalDistEq_of_bijective
         globalChainKeygenRandomnessView_bijective
     _ =ᵈ independentGlobalChainTableHigh := by
@@ -3791,7 +3791,7 @@ namespace XmssSecurity.CappedChain
 
 noncomputable def globalChainTableHighViewOfMaterial
     (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial) :
-    (GlobalChainValueIndex → Digest) × (GlobalChainEdgeIndex → Digest) :=
+    (GlobalChainValueIndex → Digest) × (GlobalChainEdgeIndex → HighPart) :=
   let table := globalChainTrajectoryMaterialTable material
   (table, globalChainEdgeHighTableOfCache material.2.2 parameter table)
 

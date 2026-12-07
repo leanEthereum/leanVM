@@ -54,13 +54,12 @@ theorem one_le_mul_inv_two_pow {x : ℝ≥0∞} {b : ℕ} (h : (2 : ℝ≥0∞) 
         rw [← mul_pow, ENNReal.mul_inv_cancel two_ne_zero ENNReal.ofNat_ne_top, one_pow]
     _ ≤ x * (2 : ℝ≥0∞)⁻¹ ^ b := mul_le_mul_left h _
 
-/-- **The bound `(Q + 1) · 2^-bits` past `Q = 2^128`**, for `bits ≤ 128`: it is at least one, so
-every probability `p` meets it. -/
-theorem le_succ_mul_inv_two_pow_of_lt {p : ℝ≥0∞} (hp : p ≤ 1) {Q bits : ℕ} (hb : bits ≤ 128)
-    (hQ : 2 ^ 128 < Q) : p ≤ ((Q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
+/-- **The bound `(Q + 1) · 2^-bits` past `Q = 2^bits`**: it is at least one, so every probability
+`p` meets it. -/
+theorem le_succ_mul_inv_two_pow_of_lt {p : ℝ≥0∞} (hp : p ≤ 1) {Q bits : ℕ}
+    (hQ : 2 ^ bits < Q) : p ≤ ((Q : ℝ≥0∞) + 1) * (2 : ℝ≥0∞)⁻¹ ^ bits := by
   refine hp.trans (one_le_mul_inv_two_pow ?_)
-  calc (2 : ℝ≥0∞) ^ bits ≤ 2 ^ 128 := pow_le_pow_right₀ one_le_two hb
-    _ ≤ (Q : ℝ≥0∞) := by exact_mod_cast hQ.le
+  calc (2 : ℝ≥0∞) ^ bits ≤ (Q : ℝ≥0∞) := by exact_mod_cast hQ.le
     _ ≤ (Q : ℝ≥0∞) + 1 := le_self_add
 
 /-- **A birthday bound and a transfer term in bits**: for `Q ≤ 2^128`,
