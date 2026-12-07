@@ -21,7 +21,6 @@
 /formal/lean_sig_asm/Native/Bytes.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Codec.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/Native/Keccak/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
-/formal/lean_sig_asm/Native/Xmss/Layout.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcArm/Rodata/Names.lean @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Code/ @kevaundray @tcoratger @TomWambsgans @codygunton @dhsorens

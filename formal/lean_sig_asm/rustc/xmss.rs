@@ -1,5 +1,6 @@
-//! `xmss_verify(ctx)`: the deployed `lean_xmss::verify` on the context of `Native/Context.lean`, its input words (from
-//! byte 1024) laid out as `Native/Xmss/Layout.lean` says; returns 1 when the signature verifies, else 0.
+//! `xmss_verify(ctx)`: the deployed `lean_xmss::verify` on the input words from byte 1024 of the context at `ctx`, each
+//! word's bytes little-endian: the public key (words 0 to 3), the message (words 4 to 7), the leaf index (the low 32
+//! bits of word 8), then the signature's other bytes; returns 1 when the signature verifies, else 0.
 
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature, MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE, verify};
 
