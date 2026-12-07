@@ -15,6 +15,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.shared_selector_tables_loop0
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `shared_selector_tables` is complete

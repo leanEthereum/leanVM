@@ -12,6 +12,7 @@ public import Statement.Verifier.Transcript
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Value.KeccakEval
 public import Statement.LeanIsa
+import Mathlib.Tactic.Ring
 
 /-!
 # The duplex sponge in cells

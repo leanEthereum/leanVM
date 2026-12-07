@@ -11,6 +11,7 @@ import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.RunWithHash
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.FinCases
 
 /-!
 # The claim-list form of `verify_execution`

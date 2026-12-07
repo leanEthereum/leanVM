@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
 
 /-!
 # The queries' openings

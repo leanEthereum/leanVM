@@ -19,6 +19,9 @@ public import LeanVM.Guest.B1.Sumcheck.MeaningP
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.Vc
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.Ring
 
 /-!
 # The table sumcheck's rounds (`verify_tables_loop0`)

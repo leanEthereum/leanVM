@@ -13,6 +13,7 @@ public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 import VCVio.EvalDist.ProbabilityNotation
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # GKR rounds between records

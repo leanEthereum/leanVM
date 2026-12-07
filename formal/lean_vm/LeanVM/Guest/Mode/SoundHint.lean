@@ -6,6 +6,8 @@ public import LeanVM.Prover.ExecuteHint
 import LeanVM.Guest.Mode.SoundStep
 import LeanVM.Prover.ExecuteOp
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 /-!
 # One hint of the walk is sound
 

@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Gkr.GlHead
 import LeanVM.Guest.B1.Gkr.GlTail
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
 
 /-!
 # A layer's cursors

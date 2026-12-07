@@ -10,7 +10,6 @@ public import LeanVM.Guest.Data.FrameSizes
 public import LeanVM.Guest.Data.Pows
 public import LeanVM.Guest.Data.Functions
 import Mathlib.Tactic.Ring
-import Mathlib.Tactic.SplitIfs
 
 /-!
 # The entries of the jump table

@@ -20,6 +20,7 @@ import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # Loops of atoms, placed with their pops

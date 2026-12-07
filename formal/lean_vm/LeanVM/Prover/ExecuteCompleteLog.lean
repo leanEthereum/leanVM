@@ -5,6 +5,7 @@ public import LeanVM.Prover.ExecuteDlog
 import LeanVM.Parameters.Generator
 import Common.Log2Ceil
 public import Mathlib.Data.Nat.Log
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's logarithms are complete

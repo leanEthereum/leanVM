@@ -10,6 +10,8 @@ module
 public import Statement.LeanIsa
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.FinCases
 
 /-!
 # Lemmas about leanISA

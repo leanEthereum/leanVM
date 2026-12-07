@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Main.FramesP
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.DataSpecP
+import Mathlib.Tactic.NormNum
 
 /-!
 # `level_queries`, unfolded

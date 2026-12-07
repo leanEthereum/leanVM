@@ -9,7 +9,7 @@ module
 
 import LeanVM.Guest.SoundBase
 import LeanVM.Guest.Emit.All
-public import LeanVM.Guest.CheckStatic
+public import LeanVM.Guest.CheckStaticSound
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.JumpTable
 import LeanVM.Guest.Checked.PowTree

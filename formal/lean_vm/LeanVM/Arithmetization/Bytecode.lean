@@ -10,6 +10,8 @@ module
 public import Statement.LeanIsa
 import LeanVM.Parameters.Isa
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The bytecode encoding

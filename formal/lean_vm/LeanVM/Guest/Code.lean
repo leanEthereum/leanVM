@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Semantics.Lemmas
-import Common.FieldBridge
+import Common.FieldLaws
 import Mathlib.Tactic.FinCases
 public import Statement.LeanIsa
 public import LeanVM.Guest.Compiled

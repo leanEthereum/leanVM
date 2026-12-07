@@ -14,6 +14,8 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Tables.VtC.SBase
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # Statements `s17.u0.s0#0 ..< block_index_mle`

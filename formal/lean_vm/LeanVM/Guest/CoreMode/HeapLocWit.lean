@@ -13,6 +13,8 @@ public import LeanVM.Guest.CoreMode.HeapLocSig
 public import LeanVM.Guest.CoreMode.HeapLocStep
 import LeanVM.Guest.CoreMode.HeapLocSpec
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # Witnesses

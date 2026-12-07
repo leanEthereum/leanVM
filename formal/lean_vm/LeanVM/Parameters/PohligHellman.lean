@@ -10,6 +10,7 @@ module
 
 import LeanVM.Parameters.PowN
 public import Statement.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # The Pohlig–Hellman constants

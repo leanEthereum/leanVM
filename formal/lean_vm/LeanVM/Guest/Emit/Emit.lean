@@ -8,6 +8,9 @@
 module
 
 public import LeanVM.Guest.Emit.Types
+import Mathlib.Data.Nat.Init
+import Mathlib.Util.CompileInductive
+import Batteries.Logic
 
 /-!
 # The emitter

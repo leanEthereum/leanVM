@@ -6,6 +6,7 @@ public import LeanVM.Prover.ExecuteCompleteHint
 public import LeanVM.Prover.ExecuteHint
 import LeanVM.Prover.ExecuteOp
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
 
 /-!
 # A function's certificate, and a `JUMP`'s values

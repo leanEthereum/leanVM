@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Ram.Price.Extractor.AsmKeccak
+import Mathlib.Tactic.Ring
 
 /-!
 # Price models: the sponge, the seed, the skeleton's replay

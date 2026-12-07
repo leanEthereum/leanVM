@@ -31,6 +31,7 @@ import LeanVM.Guest.Value.FieldBits
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Bool
 import LeanVM.Guest.B2C.CplSpec
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_bus_gkr`'s cursors

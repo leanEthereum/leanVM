@@ -8,7 +8,6 @@
 module
 
 public import LeanVM.Guest.Memory.Alloc
-import Mathlib.Data.List.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.List
 import Mathlib.Algebra.Order.Group.Nat
 import Mathlib.Data.List.Pairwise

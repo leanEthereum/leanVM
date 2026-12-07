@@ -25,6 +25,7 @@ import LeanVM.Guest.Vc
 import LeanVM.Guest.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `claim_list_digest`

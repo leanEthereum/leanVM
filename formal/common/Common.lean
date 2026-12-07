@@ -43,9 +43,9 @@ expanded into permutation calls (`Common.PiOnly`), the duplex lemma: challenges 
 over the random function `F` are a random oracle of the roots, up to capacity collisions
 (`Common.SeedDuplex.duplex_le`), the laws of the statement's byte codecs (`Common.Codec`), the
 number of target-sum codewords (`Common.Codeword`) and the lazy random oracle's fresh tables
-(`Common.FreshTable`), and the statement's fields and probabilities as CompPoly's and VCVio's
-(`Common.FieldBridge`, `Common.Probability`). The build fails if the axiom footprint of the main
-theorems ever grows beyond Lean's three standard axioms. -/
+(`Common.FreshTable`), the statement's fields' laws (`Common.FieldLaws`), and the statement's fields
+and probabilities as CompPoly's and VCVio's (`Common.FieldBridge`, `Common.Probability`). The build
+fails if the axiom footprint of the main theorems ever grows beyond Lean's three standard axioms. -/
 
 /-- info: 'Common.indifferentiability' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/

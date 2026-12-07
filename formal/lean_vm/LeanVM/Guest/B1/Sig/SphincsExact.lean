@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
 public import LeanVM.Guest.Exact.SphincsPinned
 import LeanVM.Guest.Exact.Free
+import Mathlib.Tactic.Ring
 
 /-!
 # `verify_sig_lean_sphincs`, exact

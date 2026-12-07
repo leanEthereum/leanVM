@@ -4,7 +4,7 @@ public import CompPoly.Fields.Binary.AdditiveNTT.NovelPolynomialBasis
 public import VCVio.OracleComp.Constructions.SampleableType
 public import Mathlib.Algebra.Algebra.ZMod
 public import Statement.LeanDa
-public import Common.FieldBridge
+public import Common.FieldLaws
 public import LeanDa.WithHash
 
 /-!
@@ -24,8 +24,8 @@ section
 The statement's fields (`formal/Statement/Field.lean`): `K`, a 64-bit word whose bit `i` is the
 coefficient of `x^i` in `GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`
 (`crates/primitives/src/field/gf2_64.rs`, `F64`), and `E = K[y]/(y^2 + x·y + 1)` (`F128`, limbs
-`c0 + c1·y`). `Common.FieldBridge` makes them Mathlib fields, through CompPoly's `BF64` and
-`Ext`, the modulus of `E` proved irreducible in `Common.FieldModulus`.
+`c0 + c1·y`). `Common.FieldLaws` makes them Mathlib fields, `K` through CompPoly's `BF64` and
+`E` on its limbs, the modulus of `E` having no root in `K` (`Common.FieldModulus`).
 
 The domain of the Reed-Solomon code is spanned over `GF(2)` by `e_c = x^c`
 (`doc/leanvm/body/d-novel-basis.tex`, the basis of Annex D), so its point of index `b` is the

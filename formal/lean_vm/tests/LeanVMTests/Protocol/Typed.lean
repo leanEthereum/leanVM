@@ -1,6 +1,6 @@
 import LeanVM.Protocol.ToArkLib.Typed.Batch
 import LeanVM.Protocol.ToArkLib.Oracles
-import LeanVM.Protocol.Field
+import LeanVM.Protocol.FieldOracle
 import Mathlib.Data.ZMod.Defs
 import LeanVM.Protocol.ToClean.ComponentPolynomial
 import LeanVM.Arithmetization.Statement
@@ -215,29 +215,30 @@ def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
 example : components.map Component.width = [13, 13, 7, 14, 14, 92, 4, 15] := by decide +kernel
 
--- The facts that read the eight components' messages, in one kernel evaluation, which builds each
--- component's messages once:
+-- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
+-- widths, read counts); their constraints' widths are checked below. The memory and bytecode
+-- blocks' (the ensemble's last two components) are decided here, in one kernel evaluation:
 example :
-    -- the count columns are `count_columns()`, in its order; the memory block's finalize count is
-    -- its column `3` (after the word's two limbs and the address), the bytecode block's its
-    -- column `1`;
-    components.map (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) =
-        [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11],
-          (List.range 27).map (65 + ·), [3], [1]] ∧
+    -- the count columns are `count_columns()`: the memory block's finalize count is its column `3`
+    -- (after the word's two limbs and the address), the bytecode block's its column `1`;
+    (components.drop 6).map
+        (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) = [[3], [1]] ∧
     -- every message coordinate has syntactic degree at most two;
-    (components.all fun c ↦ c.rowOperations.interactions.all fun i ↦
+    ((components.drop 6).all fun c ↦ c.rowOperations.interactions.all fun i ↦
       i.msg.toList.all fun e ↦ e.degreeBound ≤ 2) ∧
-    -- every read count of the eight components is a column: no count column is lost;
-    (components.all fun c ↦ decide (CountsAreVariables c counted)) ∧
-    -- every expression of the eight components is within its width.
-    (components.all fun c ↦ (c.rowOperations.constraints.all fun e ↦
-      decide (e.WithinWidth c.width)) && c.rowOperations.interactions.all fun i ↦
-        i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
+    -- every read count is a column: no count column is lost;
+    ((components.drop 6).all fun c ↦ decide (CountsAreVariables c counted)) ∧
+    -- every expression is within its width.
+    ((components.drop 6).all fun c ↦
+      (c.rowOperations.constraints.all fun e ↦ decide (e.WithinWidth c.width)) &&
+        c.rowOperations.interactions.all fun i ↦
+          i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
   decide +kernel
 
--- Only `JUMP` has constraints: two, of degree two. No component has a lookup.
-example : components.map (fun c ↦ c.rowOperations.constraints.map Expression.degreeBound) =
-    [[], [], [], [], [2, 2], [], [], []] := by
+-- Only `JUMP` has constraints: two, of degree two, within its width. No component has a lookup.
+example : components.map (fun c ↦ c.rowOperations.constraints.map fun e ↦
+      (e.degreeBound, decide (e.WithinWidth c.width))) =
+    [[], [], [], [], [(2, true), (2, true)], [], [], []] := by
   decide +kernel
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
   decide +kernel
@@ -1302,7 +1303,7 @@ end LeanVMTests.Guest.ProverComplete
 ## Clean's field interface, and kernel reduction of `E`
 
 A classic test for kernel evaluation. Guards on `instFiniteFieldK`; the check that instance
-search for `Field K` still finds `Common.FieldBridge`'s structure now that Clean's
+search for `Field K` still finds `Common.FieldLaws`' structure with Clean's
 `FiniteField.toField` is in scope; and kernel checks of `E` arithmetic.
 -/
 

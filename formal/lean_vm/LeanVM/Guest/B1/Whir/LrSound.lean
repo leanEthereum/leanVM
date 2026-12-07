@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.Whir.ResLoop
 public import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Whir.DataSpecP
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # `level_residual`, soundly

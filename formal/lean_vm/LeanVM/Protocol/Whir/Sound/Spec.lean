@@ -10,7 +10,7 @@ public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-import ArkLib.Data.CodingTheory.ReedSolomon
+import LeanVM.Protocol.Whir.NovelCode
 public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis

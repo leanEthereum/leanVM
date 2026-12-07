@@ -4,8 +4,9 @@ public import LeanVM.Semantics.Lemmas
 meta import Statement.LeanIsa
 import Mathlib.Data.Fin.VecNotation
 meta import Mathlib.Data.Fin.VecNotation
-import Common.FieldBridge
+import Common.FieldLaws
 public import LeanVM.Parameters.Isa
+import Mathlib.Tactic.FinCases
 
 /-!
 # Tests: the semantics

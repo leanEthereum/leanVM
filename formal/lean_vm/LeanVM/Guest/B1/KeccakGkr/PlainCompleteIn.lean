@@ -15,6 +15,7 @@ public import LeanVM.Guest.Memory.LiftPure
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 import LeanVM.Guest.B1.KeccakGkr.PlainComplete60
 import LeanVM.Guest.B1.KeccakGkr.Plain
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_plain_rounds`' loads

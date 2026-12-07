@@ -8,11 +8,12 @@
 
 module
 
-public import Common.FieldBridge
+public import Common.FieldLaws
 import LeanVM.Parameters.Field
-import Mathlib.Algebra.Polynomial.BigOperators
+public import Mathlib.Algebra.Polynomial.BigOperators
 import Mathlib.Algebra.CharP.Two
 public import Statement.Field
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Subspace vanishing polynomials

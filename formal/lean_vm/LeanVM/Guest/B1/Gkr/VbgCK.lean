@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Fwd.Eval
 public import Mathlib.Tactic.Continuity
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Tables
 

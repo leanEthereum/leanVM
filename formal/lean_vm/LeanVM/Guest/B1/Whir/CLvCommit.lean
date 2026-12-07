@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Whir.CLow
 public import LeanVM.Guest.B1.Whir.RoundComplete
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # A non-final level's message, honestly

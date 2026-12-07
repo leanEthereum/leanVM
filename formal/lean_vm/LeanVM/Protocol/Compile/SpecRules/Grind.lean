@@ -11,6 +11,7 @@ public import LeanVM.Parameters.Field
 import LeanVM.Protocol.Field
 public import Statement.Verifier.Transcript
 public import Statement.LeanVmVerifier
+public import Mathlib.Basic.ENNReal.Basic
 
 /-!
 # Grinds

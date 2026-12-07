@@ -2,8 +2,9 @@
   LeanVM.Guest.WithHash
 
   The guest's definitions with Keccak-256 a call or a function of its own, beside the permutation:
-  the batching's run with a hash `H`, the deployed hashes as LeanDA's bytes and the schemes' bits,
-  and the batching's statement in the experiment with the two calls (`LeanVM.Protocol.WithHash`). The statement's are over the permutation alone
+  the batching's run with a hash `H` (the deployed hashes as LeanDA's bytes and the schemes' bits
+  are in `LeanVM.Guest.KeccakBytes`), and the batching's statement in the experiment with the two
+  calls (`LeanVM.Protocol.WithHash`). The statement's are over the permutation alone
   (`Statement/LeanVmGuest.lean`); `LeanVM.Guest.WithHashBridge` proves them these.
 -/
 
@@ -11,33 +12,11 @@ module
 
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.Batch.Bounded
-public import Common.DigestBytes
+public import LeanVM.Guest.KeccakBytes
 
 @[expose] public section
 
 open scoped ENNReal
-
-namespace LeanVM.Da
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-/-- Keccak-256 as LeanDA's hash: the digest's 32 bytes (`Digest256.toBytes`). -/
-def keccak256Bytes (input : List UInt8) : Common.DigestBytes := (keccak256 input).toBytes
-
-end LeanVM.Da
-
-namespace LeanVM.Node
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-
-/-- A digest as the schemes' 256-bit hash output: its 32 bytes as a little-endian number. -/
-def digestBits (d : Digest256) : BitVec 256 :=
-  BitVec.ofNat 256 ((digestBytes d).foldr (fun b acc ↦ b.toNat + 256 * acc) 0)
-
-/-- Keccak-256 as the schemes' hash. -/
-def keccakBits (input : List UInt8) : BitVec 256 := digestBits (keccak256 input)
-
-end LeanVM.Node
 
 namespace LeanVM.Guest.Batch
 

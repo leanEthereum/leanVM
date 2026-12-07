@@ -15,6 +15,8 @@ import LeanVM.Facts.Lanes
 import LeanVM.Semantics.Lemmas
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # The pruned opening of a labelled tree

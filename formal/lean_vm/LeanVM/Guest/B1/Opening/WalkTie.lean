@@ -12,6 +12,7 @@ import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.B1.Bits.SplitTie
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # A walk's tie (`walk_link`)

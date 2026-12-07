@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.Core
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
-import Mathlib.Tactic.Tauto
 
 /-!
 # The forward verification condition

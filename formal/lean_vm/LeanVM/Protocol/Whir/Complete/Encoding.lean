@@ -12,6 +12,7 @@ public import LeanVM.Protocol.Whir.Complete.Tables
 public import LeanVM.Protocol.EndToEnd.Candidates
 import LeanVM.Protocol.Whir.SubspaceAt
 public import LeanVM.Protocol.Compile.Prog
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The honest words

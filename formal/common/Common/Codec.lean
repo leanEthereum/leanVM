@@ -3,7 +3,6 @@ module
 public import Statement.HashSignatures
 public import Common.MessageValue
 import Mathlib.Data.List.OfFn
-import Mathlib.Order.Basic
 
 /-!
 # Byte codecs: the laws of the statement's encoders and decoders

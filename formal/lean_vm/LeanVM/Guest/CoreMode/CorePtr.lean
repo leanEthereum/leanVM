@@ -12,6 +12,7 @@ import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.Mode.SoundOp
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
 
 /-!
 # Exponent bounds and pointer runs

@@ -12,7 +12,7 @@ reaches the guest's data, as `ViewFirewall.lean` does. -/
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  let fieldBridge := [`Common.FieldBridge, `Common.FieldModulus]
+  let fieldBridge := [`Common.KBits, `Common.FieldLaws, `Common.FieldBridgeK, `Common.FieldModulus]
   let forbidden := [`LeanVM.Guest.Bridge.Prefix, `LeanVM.Guest.Bridge.Cells, `LeanVM.Guest.Bridge.Track,
     `LeanVM.Guest.Bridge.RefTrace,
     `LeanVM.Guest.Bridge.RefHonest, `LeanVM.Guest.Bridge.TrackHonest, `LeanVM.Guest.Mode,

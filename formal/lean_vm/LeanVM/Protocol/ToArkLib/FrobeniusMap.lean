@@ -9,9 +9,7 @@
 
 module
 
-import Mathlib.Algebra.CharP.Lemmas
 import Mathlib.Algebra.CharP.Reduced
-import Mathlib.Algebra.Field.Basic
 import Mathlib.Data.Fintype.BigOperators
 import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 public import Mathlib.Algebra.Field.Defs

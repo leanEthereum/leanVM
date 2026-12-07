@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Tables.Base
 import LeanVM.Guest.B1.Tables.Vt.Sort
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The selector tables

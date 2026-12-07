@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Bridge.AllocDefs
 import LeanVM.Guest.Bridge.Track
 public import LeanVM.Guest.Memory.Placed
+import Mathlib.Data.List.Basic
 
 /-!
 # The allocation check's soundness

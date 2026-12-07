@@ -35,16 +35,12 @@ name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 
-# The fields' bridge (`Common.FieldBridge`): CompPoly's `GF(2^64)` and its extension, and the proved
-# `@[csimp]` lemmas that compile CompPoly's fields on machine words.
+# The fields' bridge (`Common.FieldBridgeK`, `Common.FieldBridge`): CompPoly's `GF(2^64)` and its
+# extension.
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
 rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
-
-[[require]]
-name = "fast_fields"
-path = "../fast_fields"
 
 [[lean_lib]]
 name = "Common"

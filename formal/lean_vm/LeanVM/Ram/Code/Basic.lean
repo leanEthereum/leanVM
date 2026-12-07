@@ -3,6 +3,10 @@ module
 public import LeanVM.Ram.Compile
 public import LeanVM.Ram.Steps
 import LeanVM.Ram.Repr
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
+public import Mathlib.Algebra.NeZero
 
 /-!
 # Running compiled code

@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # A radix-four layer's middle, completely

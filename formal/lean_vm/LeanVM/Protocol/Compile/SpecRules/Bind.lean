@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Basic
+import Mathlib.Tactic.GCongr
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
 
 /-!
 # Structural rules for specifications

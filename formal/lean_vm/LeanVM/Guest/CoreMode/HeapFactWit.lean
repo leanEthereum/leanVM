@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.CoreMode.HeapFact
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Witnesses on facts

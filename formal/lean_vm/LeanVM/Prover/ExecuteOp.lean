@@ -2,6 +2,8 @@ module
 
 public import LeanVM.Prover.ExecuteHint
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Order.SuccPred.Nat
 
 /-!
 # The executor's instructions are steps

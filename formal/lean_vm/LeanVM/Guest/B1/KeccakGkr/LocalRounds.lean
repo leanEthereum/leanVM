@@ -13,6 +13,9 @@ public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.KeccakGkr.Plain
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The rounds over the bit position

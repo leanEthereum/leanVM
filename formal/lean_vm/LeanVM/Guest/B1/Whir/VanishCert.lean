@@ -9,6 +9,7 @@ module
 import LeanVM.Parameters.MulN
 public import Statement.Field
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The subspace roots, certified

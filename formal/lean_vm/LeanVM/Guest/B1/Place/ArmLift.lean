@@ -255,11 +255,11 @@ def NamesOk (m : ℕ) : Prop :=
   ∀ f ∈ osPosNames m ++ osResNames m ++ osSlowNames m,
     f ∉ osKindTable.map (·.1) ∧ f ∉ lqTable.map (·.1)
 
-/-- `f` is not among `l`, by raw comparisons and the list's recursor (`B2C.anyR`). -/
-noncomputable def notInB (l : List FnId) (f : FnId) : Bool := !B2C.anyR (Nat.beq f) l
+/-- `f` is not among `l`, by raw comparisons and the list's recursor (`ListK.anyK`). -/
+noncomputable def notInB (l : List FnId) (f : FnId) : Bool := !ListK.anyK l (Nat.beq f)
 
 theorem notIn_of {l : List FnId} {f : FnId} (h : notInB l f = true) : f ∉ l := fun hf ↦ by
-  simp only [notInB, B2C.anyR_eq, Bool.not_eq_true', List.any_eq_false] at h
+  simp only [notInB, ListK.anyK_eq, Bool.not_eq_true', List.any_eq_false] at h
   exact h f hf (Nat.beq_refl f)
 
 /-- `NamesOk` by raw comparisons, for the kernel (`namesOk_of`). -/

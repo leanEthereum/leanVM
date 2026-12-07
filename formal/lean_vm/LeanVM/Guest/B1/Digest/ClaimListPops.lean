@@ -22,6 +22,7 @@ import LeanVM.Guest.B1.Common.MutePops
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # `claim_list_digest`'s pops

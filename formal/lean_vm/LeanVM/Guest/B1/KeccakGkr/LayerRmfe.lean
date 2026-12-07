@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.KeccakGkr.Lib
 public import LeanVM.Protocol.Keccak.Rmfe
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Data.Nat.Bitwise
 
 /-!
 # The instance weights

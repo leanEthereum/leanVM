@@ -12,6 +12,7 @@ public import LeanVM.Guest.Emit.Cpl.Seg
 public import LeanVM.Guest.B2C.ShareWSound
 public import LeanVM.Guest.B2C.ShareFacts
 import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # One word per cell, from the emitter's walk

@@ -11,6 +11,7 @@ public import LeanVM.Protocol.ToCompPoly.BitProductTable
 import LeanVM.Arithmetization.Bytecode
 public import LeanVM.Protocol.ToCompPoly.Multilinear
 public import Statement.LeanIsa
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Fixed public columns

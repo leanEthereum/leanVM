@@ -16,6 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.RefDefs
 import LeanVM.Guest.Bytecode
 import Clean.Circuit.Expression
+import Mathlib.Tactic.NormNum
 
 /-!
 # The tree track along the reference run

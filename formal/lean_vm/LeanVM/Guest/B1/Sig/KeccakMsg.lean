@@ -12,6 +12,8 @@ public import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Value.KeccakSponge
 import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The Keccak message, sound
@@ -291,7 +293,8 @@ theorem getD_ins13 {a0 a1 a2 a3 a8 : V} {T R : List V} (hT : T.length = 4)
     (([a0, a1, a2, a3] ++ T ++ [a8] ++ R).getD c default) =
       if c = 0 then a0 else if c = 1 then a1 else if c = 2 then a2 else if c = 3 then a3
       else if c < 8 then T.getD (c - 4) default else if c = 8 then a8 else R.getD (c - 9) default := by
-  interval_cases c <;> simp [List.getD_eq_getElem?_getD, hT, List.getElem?_append_right]
+  interval_cases c <;>
+    simp [List.getD_eq_getElem?_getD, hT, List.getElem?_append_right, List.getElem?_append_left]
 
 theorem getD_ins13' {a0 a1 a2 a3 a8 r9 r10 r11 r12 : V} {T : List V} (hT : T.length = 4)
     (c : Nat) (hc : c < 13) :

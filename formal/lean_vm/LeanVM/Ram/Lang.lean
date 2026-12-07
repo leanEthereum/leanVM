@@ -1,8 +1,10 @@
 module
 
 public import Statement.LeanVmGuest
-public import Common.RandomPermutation
 public import Mathlib.Data.Nat.Notation
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.Nat.Basic
+public import Mathlib.Algebra.Group.Nat.Defs
 
 /-!
 # The compiler's language
@@ -234,7 +236,7 @@ class MachineEncoding (α : Type) where
 
 export MachineEncoding (encodeValue)
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
 
 /-- A byte: its number. -/
 instance : MachineEncoding UInt8 := ⟨fun x ↦ .nat x.toNat⟩
@@ -268,11 +270,6 @@ def encodeFiniteFunction {α : Type} [MachineEncoding α] {n : ℕ} (f : Fin n �
 /-- A function of a finite domain: the array of its values. -/
 instance {α : Type} [MachineEncoding α] {n : ℕ} : MachineEncoding (Fin n → α) :=
   ⟨encodeFiniteFunction⟩
-
-instance {S : Type} [MachineEncoding S] : MachineEncoding (PermutationQuery S) where
-  encodeValue
-    | .forward x => .constructor 0 [encodeValue x]
-    | .inverse y => .constructor 1 [encodeValue y]
 
 instance : MachineEncoding PublicInput := ⟨fun p ↦ .constructor 0 [encodeFiniteFunction p.lanes]⟩
 
@@ -310,7 +307,7 @@ end LeanVM.Ram.Lang
 namespace LeanVM.Ram.Lang
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Node Common
+open LeanVM.Node
 
 @[expose] public section
 

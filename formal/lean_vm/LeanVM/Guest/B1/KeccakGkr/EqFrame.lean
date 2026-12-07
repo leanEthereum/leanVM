@@ -11,6 +11,7 @@ public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Protocol.Keccak.Multilinear
 public import LeanVM.Guest.Renumber
 import LeanVM.Guest.B1.Common.Basic
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `eqtree_frame`

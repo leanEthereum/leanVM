@@ -8,6 +8,8 @@ module
 
 import LeanVM.Guest.Bridge.AlignRun
 public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The pass's parts, sound

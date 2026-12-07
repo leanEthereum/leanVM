@@ -11,6 +11,8 @@ public import LeanVM.Guest.CoreMode.Heap
 import LeanVM.Guest.Exec
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.TrieFacts
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The heap check is sound

@@ -19,6 +19,8 @@ import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.StmtsAppend
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # `gkr_layer__L{p}_L{o}_loop0`, completely

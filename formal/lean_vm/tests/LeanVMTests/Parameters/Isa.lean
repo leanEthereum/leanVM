@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Parameters.Field
 meta import LeanVM.Parameters.Field
-meta import CompPoly.Fields.Binary.BF64
+import Common.FieldBridgeK
 public import LeanVM.Parameters.Generator
 meta import LeanVM.Parameters.Generator
 public import LeanVM.Parameters.Isa
@@ -63,7 +63,7 @@ example : IsInK (E.ofLimbs (K.ofBits 7) 0) ∧ ¬ IsInK (E.ofLimbs (K.ofBits 7) 
 #guard K.ofBits 2 ≠ (2 : K)
 #guard (K.ofBits 2).toBitVec = 2#64
 
-/-- Instance search finds the bridge's field structure on `K`; nothing else is installed. -/
+/-- Instance search finds `Common.FieldLaws`' field structure on `K`; nothing else is installed. -/
 example : (inferInstance : Field K) = LeanVM.Parameters.instFieldK := rfl
 
 end
@@ -77,8 +77,8 @@ The statement's `K` and `E` arithmetic is on machine words (`Statement.Field`). 
 checks (`#guard`) below run the product, the inverse and the quadratic product against vectors
 computed independently (arbitrary-precision integers: the carry-less product reduced by
 `x^64 + x^4 + x^3 + x + 1`, and `y^2 = x·y + 1`), including the operands `1` and `2^64 - 1` (a
-top bit). The kernel checks evaluate the statement's product and `fast_fields`' `BF64.mulWords` on
-the same words, independently of the compiler. A wrong vector is a mutation each check rejects
+top bit). The kernel checks evaluate the statement's product and CompPoly's `BF64` product on the
+same words, independently of the compiler. A wrong vector is a mutation each check rejects
 (`K.ofBits 0x1A ≠ …` below).
 -/
 
@@ -101,14 +101,13 @@ public section
 #guard K.ofBits 0xDEADBEEFCAFEBABE * (K.ofBits 0xDEADBEEFCAFEBABE)⁻¹ = 1
 #guard (0 : K)⁻¹ = 0
 
-/-- `fast_fields`' word-level product and the statement's agree in the kernel on a full-length
-operand. -/
-example : BF64.mulWords (K.ofBits 0xDEADBEEFCAFEBABE).toBF (K.ofBits 0x0123456789ABCDEF).toBF =
+/-- CompPoly's product and the statement's agree in the kernel on a full-length operand. -/
+example : (K.ofBits 0xDEADBEEFCAFEBABE).toBF * (K.ofBits 0x0123456789ABCDEF).toBF =
     (K.ofBits 0xDEADBEEFCAFEBABE * K.ofBits 0x0123456789ABCDEF).toBF := by
   decide +kernel
 
 /-- … and on the reduction's edge: the top bit times `x`. -/
-example : BF64.mulWords (K.ofBits 0x8000000000000000).toBF (K.ofBits 2).toBF =
+example : (K.ofBits 0x8000000000000000).toBF * (K.ofBits 2).toBF =
     (K.ofBits 0x1B).toBF := by
   decide +kernel
 

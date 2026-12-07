@@ -13,6 +13,8 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # An opened position's walk (`walk_path`, `walk_link`)

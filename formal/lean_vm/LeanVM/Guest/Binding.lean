@@ -11,7 +11,7 @@ public import Statement.LeanVmGuest
 public import Statement.LeanSphincs
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Semantics.Lemmas
-import Common.FieldBridge
+import Common.FieldLaws
 
 /-!
 # The statement's digest binds

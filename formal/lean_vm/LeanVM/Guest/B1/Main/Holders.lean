@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Main.Decode
 public import LeanVM.Guest.B1.Main.World
 import LeanVM.Guest.B1.Main.Basic
 import LeanVM.Guest.B1.Digest.Range
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # Decoded digests

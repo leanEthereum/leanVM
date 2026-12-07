@@ -28,6 +28,7 @@ import LeanVM.Guest.B1.Main.RelAtInE
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
 
 /-!
 # `assert_small_g_power` and `log2_ceil_in_the_exponent`, placed

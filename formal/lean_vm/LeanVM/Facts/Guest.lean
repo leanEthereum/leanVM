@@ -10,8 +10,8 @@
 module
 
 public import Statement.LeanVmGuest
+public import Mathlib.Data.Nat.Notation
 public import LeanVM.Guest.Coverage
-public import Common.RandomPermutation
 
 namespace LeanVM.Guest
 

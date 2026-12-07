@@ -8,7 +8,7 @@ module
 
 public import Clean.Utils.FiniteField
 public import Statement.Field
-public import Common.FieldBridge
+public import Common.FieldLaws
 
 @[expose] public section
 
@@ -22,8 +22,8 @@ never consumes `val` or `size`; only its witness-IR
 bridge does, and for a 64-bit field its `UInt64` truncation is the identity.
 
 Clean's `FiniteField.toField` is an instance, so
-`tests/LeanVMTests/Parameters/Whir.lean` guards that instance search for `Field K` still
-lands on CompPoly's.
+`tests/LeanVMTests/Protocol/Typed.lean` guards that instance search for `Field K` still
+lands on `instFieldK`.
 
 Clean's current source uses Lean's module system, as does this bridge. The field carrier stays
 separate in `LeanVM.Parameters.Field` for the Semantics layer.

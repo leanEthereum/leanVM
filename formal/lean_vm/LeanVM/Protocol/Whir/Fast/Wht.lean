@@ -7,12 +7,9 @@
 
 module
 
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-public import Mathlib.Algebra.Group.Int.Defs
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Tactic.NormNum
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
-import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 import Mathlib.Tactic.Ring
 import Mathlib.Data.LawfulXor.Basic
 public import Mathlib.Algebra.BigOperators.Group.Finset.Defs

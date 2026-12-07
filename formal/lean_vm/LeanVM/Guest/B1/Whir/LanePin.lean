@@ -13,6 +13,7 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.ExpTables
 public import LeanVM.Guest.CoreLemmas
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # The lane count's pin

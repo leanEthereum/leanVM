@@ -14,6 +14,7 @@ public import LeanVM.Guest.Memory.Placed
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Memory.Uniform
 import LeanVM.Guest.Budget.Bounded
+import Mathlib.Tactic.Ring
 
 /-!
 # The frames of child claims, placed

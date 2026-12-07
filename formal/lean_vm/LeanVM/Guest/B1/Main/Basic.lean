@@ -13,6 +13,9 @@ public import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.Value.Tower
 import LeanXmss.Codec
 import Sphincs.Codec
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `main`: claims, digests and cells

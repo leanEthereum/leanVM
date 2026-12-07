@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # The level's message

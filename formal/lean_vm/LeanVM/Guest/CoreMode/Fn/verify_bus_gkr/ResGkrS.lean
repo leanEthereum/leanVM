@@ -32,6 +32,8 @@ import LeanVM.Guest.B1.Placement.Common
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The radix-four layers' code

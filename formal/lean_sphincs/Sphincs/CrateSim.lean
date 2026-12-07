@@ -18,7 +18,7 @@ queries answered by Keccak-256 over `π` (`schemeHashOverPermutation`), they are
 (`toDomain`), and a FORS node's index in its tree, as every tree built level by level computes it
 (`simulateQ_merkleLevelsFrom`: the levels' lengths halve). Mapped back to the statement's types
 (`ofModelPublicKeyBytes`, `ofModelSignature`) they are `Sphincs.Model.simulateQ_crateKeygen` and
-`Sphincs.Model.simulateQ_crateSign`, which `Sphincs/Bridge.lean` reads.
+`Sphincs.Model.simulateQ_crateSign`, which `Sphincs/Security.lean` reads.
 -/
 
 open OracleComp OracleSpec

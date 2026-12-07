@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Tables.Vt.Sort
 public import LeanVM.Guest.Value.Pigeonhole
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The block certification, honestly

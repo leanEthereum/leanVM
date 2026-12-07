@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Core
-public import Common.FieldBridge
+public import Common.KBits
 import Mathlib.Util.CompileInductive
 
 /-!
