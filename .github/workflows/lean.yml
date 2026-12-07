@@ -28,7 +28,7 @@ jobs:
   # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
   # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
   statement:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -99,7 +99,7 @@ jobs:
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   common:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -149,7 +149,7 @@ jobs:
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
 
   lean-xmss-formalization:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       # Cheap first pass: the axiom guard in `XmssSecurity.lean` catches a `sorry`
@@ -210,7 +210,7 @@ jobs:
           path: ${{ runner.temp }}/axioms.txt
 
   lean-sphincs-formalization:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -272,7 +272,7 @@ jobs:
           path: ${{ runner.temp }}/axioms.txt
 
   lean-da-formalization:
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Forbid proof escapes
@@ -336,8 +336,8 @@ jobs:
   # request is filtered: a push to main always runs it, as a run replaced in the queue (`concurrency`) may have held
   # the change, and the diff from `github.event.before` would not show it (#892).
   lean-vm-changes:
-    # On `h1` like the job it gates, which then waits on no other runner's queue.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
+    # On `lean-ax162` like the job it gates, which then waits on no other runner's queue.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     outputs:
       changed: ${{ steps.diff.outputs.changed }}
     steps:
@@ -360,9 +360,9 @@ jobs:
   lean-vm-formalization:
     needs: lean-vm-changes
     if: needs.lean-vm-changes.outputs.changed == 'true'
-    # On the self-hosted runner `h1` (a VM per job, one job at a time), except a pull request from a fork, which
+    # On the self-hosted runner `lean-ax162`, except a pull request from a fork, which
     # stays on GitHub's. The line is a convenience: a fork's pull request runs nothing before a maintainer approves.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'h1' || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     # A build from a cold cache is several CPU-hours of kernel checks, on the runner's cores.
     timeout-minutes: 360
     defaults:
