@@ -94,7 +94,7 @@ Let $a_e(j;\kperm)$ be bit $j$ after $e$ rounds \eqref{keccak:eq:round} of permu
 \begin{equation}\label{keccak:eq:claim}
 c=\sum_{p\in\cube{\kbatch-4}}\ \sum_{i\in\cube{4}}\ \sum_{j<1600}\eq(r,p)\,\kw_i\,\kpw_j\;a_{24-d}\bigl(j;(i,p)\bigr).
 \end{equation}
-For the first, at depth $0$, the verifier samples $r_{\mathrm{word}}\in\E^{7}$ once the $\koutv{w}$ are in the transcript and sets $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack}}$, $c=\sum_{w<34}\eq(r_{\mathrm{word}},w)\,\koutv{w}$ and, weighing each bit by every word it lies in,
+For the first, at depth $0$, the verifier samples $r_{\mathrm{word}}\in\E^{7}$ once the $\koutv{w}$ are in the transcript and sets $\kw_i=\eq(r_{\mathrm{low}},i)$, $r=r_{\mathrm{pack}}$, $c=\sum_{w<79}\eq(r_{\mathrm{word}},w)\,\koutv{w}$ and, weighing each bit by every word it lies in,
 \[
 \kpw_{j}=\eq\bigl(r_{\mathrm{word}},\lfloor j/64\rfloor\bigr)\,x^{j\bmod64}+\sum_{p<54}[\,b_p\le j<b_p+16\,]\,\eq\bigl(r_{\mathrm{word}},25+p\bigr)\,x^{j-b_p}:
 \]
