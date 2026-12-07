@@ -16,6 +16,7 @@ import LeanVM.Guest.Bridge.TrackHonest
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Guest.Bytecode
 import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.NormNum
 
 /-!
 # The witness streams' track along the run

@@ -34,11 +34,11 @@ theorem dec_atoms : field = 18 ∧ ctor 0 = 13 ∧ ctor 3 = 49 ∧ ctor 4 = 61 �
 
 /-- `bitLength n`, `n < 2^64`. -/
 theorem bitLength_le {n : ℕ} (hn : n < 2 ^ 64) :
-    LeanVM.Protocol.Verifier.bitLength.c0.price n ≤ 12000 := by
+    LeanVM.bitLength.c0.price n ≤ 12000 := by
   have := op_eq0_le_word hn
   have := log2Rec_le 64 n le_rfl hn
   have := op_le_word (o := .add) ((Nat.log2_le_self n).trans_lt hn) (b := 1) (by decide)
-  rw [LeanVM.Protocol.Verifier.bitLength.c0.price_eq]
+  rw [LeanVM.bitLength.c0.price_eq]
   split <;> kit_omega [dec_atoms]
 
 /-- `grindingBits n`, `n < 2^64`. -/
@@ -866,8 +866,8 @@ theorem skGkrLayers_le : ∀ (n L : ℕ), L + n ≤ 64 →
       show n < n + 2 by omega, ↓reduceIte]
     split <;> kit_omega [dec_atoms]
 
-theorem log2Ceil_le_pow {v k : ℕ} (h : v ≤ 2 ^ k) : LeanVM.Protocol.Verifier.log2Ceil v ≤ k := by
-  unfold LeanVM.Protocol.Verifier.log2Ceil LeanVM.Protocol.Verifier.bitLength
+theorem log2Ceil_le_pow {v k : ℕ} (h : v ≤ 2 ^ k) : LeanVM.log2Ceil v ≤ k := by
+  unfold LeanVM.log2Ceil LeanVM.bitLength
   split
   · exact Nat.zero_le _
   · rename_i hv
@@ -2180,7 +2180,7 @@ theorem layoutOfLength_le {n lm : ℕ} {rows : List ℕ} (hn : n < 2 ^ 64) (hr :
       repeat' split
       all_goals kit_omega [dec_atoms]
 
-theorem kToNat_lt (a : LeanVM.Parameters.K) : kToNat a < 2 ^ 64 := a.toBitVec.isLt
+theorem kToNat_lt (a : LeanVM.Parameters.K) : kToNat a < 2 ^ 64 := a.lane.toNat_lt
 
 /-- **The announced sizes' check from the bytecode's length** (`sizesOfN`), at most `8` announced
 values. -/

@@ -6,6 +6,7 @@
 
 module
 
+import Common.FieldLaws
 public import Statement.Prover.Execute
 
 /-!

@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.B1.Eq.EqTree
 import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.B1.Fwd.Eval
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `eqtree`, completely

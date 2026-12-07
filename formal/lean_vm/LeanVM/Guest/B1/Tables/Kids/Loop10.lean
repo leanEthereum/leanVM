@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.verify_tables_loop0
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `verify_tables_loop0`, loading from a region

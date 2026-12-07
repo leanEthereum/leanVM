@@ -14,6 +14,9 @@ import LeanVM.Guest.Data.ValNames.sel_partial_nibble__L
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
 
 /-!
 # `sel_partial_nibble` is complete

@@ -2,6 +2,7 @@ module
 
 public import LeanDa.WithHash
 public import Common.Lanes
+public import Common.WithHash
 
 /-!
 # The statement's LeanDA is the hash-parameter form, the hash over the permutation
@@ -46,10 +47,10 @@ theorem pairBytes_toBytes (a b : Digest256) :
 theorem digestOfBytes_toBytes (d : Digest256) : digestOfBytes d.toBytes = d := by
   apply Vector.ext
   intro i hi
-  have hd : d.toBytes.toList = LeanVM.Rpm.lanesBytes d.toList := by
-    simp [LeanVM.Protocol.Digest256.toBytes, digestBytes, LeanVM.Rpm.lanesBytes, Vector.toList]
+  have hd : d.toBytes.toList = LeanVM.RpmVcv.lanesBytes d.toList := by
+    simp [LeanVM.Protocol.Digest256.toBytes, digestBytes, LeanVM.RpmVcv.lanesBytes, Vector.toList]
   simp only [digestOfBytes, Vector.getElem_ofFn]
-  rw [hd, LeanVM.Rpm.leLane_lanesBytes _ _ (by simpa using hi), Vector.getElem_toList]
+  rw [hd, LeanVM.RpmVcv.leLane_lanesBytes _ _ (by simpa using hi), Vector.getElem_toList]
 
 theorem toBytes_injective : Function.Injective LeanVM.Protocol.Digest256.toBytes := fun a b h ↦ by
   rw [← digestOfBytes_toBytes a, h, digestOfBytes_toBytes]
@@ -138,7 +139,7 @@ theorem pendingLanes_toCompile (pending : List (E × K)) :
   | cons x xs ih =>
     simp only [List.map_cons, pendingLanes, List.flatMap_cons, rateWords, List.map_append] at ih ⊢
     rw [ih]
-    simp only [List.map_nil, limb, UInt64.ofNat_toNat, Nat.toUInt64_eq]
+    simp only [List.map_nil, UInt64.ofNat_toNat, Nat.toUInt64_eq]
     rfl
 
 theorem duplexInput_toCompile (s : Sponge) :
@@ -154,7 +155,6 @@ theorem duplexInput_toCompile (s : Sponge) :
 
 theorem challengeOf_eq (state : KeccakState) : challengeOf state = chalOfState state := by
   simp [challengeOf, chalOfState, LeanVM.Semantics.Keccak.lane]
-  rfl
 
 /-- The state a nonce is permuted from, in the statement's sponge. -/
 theorem duplexInput_nonce (y : KeccakState) (nonce : ℕ) :
@@ -188,13 +188,12 @@ theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest256) (root : Digest
     freshSpongeInput iv.toBytes root = seedInput iv (digestOfBytes root) := by
   apply Vector.ext
   intro i hi
-  have hiv : iv.toBytes.toList = LeanVM.Rpm.lanesBytes iv.toList := by
+  have hiv : iv.toBytes.toList = LeanVM.RpmVcv.lanesBytes iv.toList := by
     simp [LeanVM.Protocol.Digest256.toBytes, LeanVM.Protocol.KeccakHash.digestBytes,
-      LeanVM.Rpm.lanesBytes, Vector.toList]
+      LeanVM.RpmVcv.lanesBytes, Vector.toList]
   simp only [freshSpongeInput, seedInput, Vector.getElem_ofFn, digestWord, digestOfBytes]
   split_ifs with h1 h2 <;> try rfl
-  rw [hiv, LeanVM.Rpm.leLane_lanesBytes _ _ (by simpa using h1), Vector.getElem_toList]
-  rfl
+  rw [hiv, LeanVM.RpmVcv.leLane_lanesBytes _ _ (by simpa using h1), Vector.getElem_toList]
 
 /-- **The statement's challenge is the proofs' duplex's.** -/
 theorem membershipChallengeM_eq_withHash [LawfulMonad m] (root : Digest256) :

@@ -59,35 +59,38 @@ noncomputable def atomAllR (p : V → Bool) (a : Core.Atom) : Bool :=
     (fun d _ ↦ p d) (fun d x y ↦ p d && (p x && p y)) (fun d x y ↦ p d && (p x && p y))
     (fun d s ↦ p d && p s) (fun d x _ ↦ p d && p x) (fun x y ↦ p x && p y)
     (fun x i y ↦ p x && (p i && p y)) (fun x y _ _ k ↦ p x && (p y && p k)) (fun x y ↦ p x && p y)
-    (fun ins outs _ _ ↦ allR p ins && allR p outs) (fun x run ↦ p x && allR p run)
-    (fun h ↦ allR p (hintUses h)) (fun _ x ↦ p x)
+    (fun ins outs _ _ ↦ ListK.allK ins p && ListK.allK outs p) (fun x run ↦ p x && ListK.allK run p)
+    (fun h ↦ ListK.allK (hintUses h) p) (fun _ x ↦ p x)
 
 /-- `(Stmt.uses s).all p` by the recursors. -/
 noncomputable def usesAllR (p : V → Bool) (s : Stmt) : Bool :=
   Stmt.rec (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ atomAllR p a) (fun c _ _ rz rn ↦ p c && (rz && rn)) (fun x _ ra ↦ p x && ra)
-    (fun _ args rets ↦ allR p args && allR p rets) (fun c _ args ↦ p c && allR p args)
-    (fun x _ args rets ↦ p x && (allR p args && allR p rets)) (fun vs ↦ allR p vs)
+    (fun _ args rets ↦ ListK.allK args p && ListK.allK rets p)
+    (fun c _ args ↦ p c && ListK.allK args p)
+    (fun x _ args rets ↦ p x && (ListK.allK args p && ListK.allK rets p)) (fun vs ↦ ListK.allK vs p)
     true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) s
 
 @[inherit_doc usesAllR]
 noncomputable def usesAllLR (p : V → Bool) (ss : List Stmt) : Bool :=
   Stmt.rec_1 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ atomAllR p a) (fun c _ _ rz rn ↦ p c && (rz && rn)) (fun x _ ra ↦ p x && ra)
-    (fun _ args rets ↦ allR p args && allR p rets) (fun c _ args ↦ p c && allR p args)
-    (fun x _ args rets ↦ p x && (allR p args && allR p rets)) (fun vs ↦ allR p vs)
+    (fun _ args rets ↦ ListK.allK args p && ListK.allK rets p)
+    (fun c _ args ↦ p c && ListK.allK args p)
+    (fun x _ args rets ↦ p x && (ListK.allK args p && ListK.allK rets p)) (fun vs ↦ ListK.allK vs p)
     true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) ss
 
 @[inherit_doc usesAllR]
 noncomputable def usesAllAR (p : V → Bool) (bs : List (List Stmt)) : Bool :=
   Stmt.rec_2 (motive_1 := fun _ ↦ Bool) (motive_2 := fun _ ↦ Bool) (motive_3 := fun _ ↦ Bool)
     (fun a ↦ atomAllR p a) (fun c _ _ rz rn ↦ p c && (rz && rn)) (fun x _ ra ↦ p x && ra)
-    (fun _ args rets ↦ allR p args && allR p rets) (fun c _ args ↦ p c && allR p args)
-    (fun x _ args rets ↦ p x && (allR p args && allR p rets)) (fun vs ↦ allR p vs)
+    (fun _ args rets ↦ ListK.allK args p && ListK.allK rets p)
+    (fun c _ args ↦ p c && ListK.allK args p)
+    (fun x _ args rets ↦ p x && (ListK.allK args p && ListK.allK rets p)) (fun vs ↦ ListK.allK vs p)
     true (fun _ _ r rs ↦ r && rs) true (fun _ _ rb rbs ↦ rb && rbs) bs
 
 theorem atomAllR_eq (p : V → Bool) (a : Core.Atom) : atomAllR p a = (atomUses a).all p := by
-  cases a <;> simp [atomAllR, atomUses, allR_eq]
+  cases a <;> simp [atomAllR, atomUses, ListK.allK_eq]
 
 mutual
 theorem usesAllR_eq (p : V → Bool) : ∀ s : Stmt, usesAllR p s = (Stmt.uses s).all p
@@ -98,10 +101,12 @@ theorem usesAllR_eq (p : V → Bool) : ∀ s : Stmt, usesAllR p s = (Stmt.uses s
   | .match_ x arms => by
     show (p x && usesAllAR p arms) = _
     rw [usesAllAR_eq p arms]; simp [Stmt.uses]
-  | .call _ args rets => by show (allR p args && allR p rets) = _; simp [allR_eq, Stmt.uses]
-  | .callIf c _ args => by show (p c && allR p args) = _; simp [allR_eq, Stmt.uses]
-  | .dispatch x _ args rets => by show (p x && (allR p args && allR p rets)) = _; simp [allR_eq, Stmt.uses]
-  | .ret vs => by show allR p vs = _; simp [allR_eq, Stmt.uses]
+  | .call _ args rets => by
+    show (ListK.allK args p && ListK.allK rets p) = _; simp [ListK.allK_eq, Stmt.uses]
+  | .callIf c _ args => by show (p c && ListK.allK args p) = _; simp [ListK.allK_eq, Stmt.uses]
+  | .dispatch x _ args rets => by
+    show (p x && (ListK.allK args p && ListK.allK rets p)) = _; simp [ListK.allK_eq, Stmt.uses]
+  | .ret vs => by show ListK.allK vs p = _; simp [ListK.allK_eq, Stmt.uses]
 
 theorem usesAllLR_eq (p : V → Bool) : ∀ ss : List Stmt, usesAllLR p ss = (Stmt.usesList ss).all p
   | [] => rfl

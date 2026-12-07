@@ -202,7 +202,7 @@ if __name__ == '__main__':
                 '  interval_cases m\n  exacts [%s]\n' % (', '.join(map(str, total)), ARMS,
                                                         ', '.join('osC_%d' % m for m in range(ARMS))))
     imports = 'public import LeanVM.Guest.Count.VsBoundBase\npublic import LeanVM.Guest.Count.VsOsLeaf\n' + ''.join(
-        'public import LeanVM.Guest.Count.OsCnt%02d\n' % m for m in range(ARMS))
+        'public import LeanVM.Guest.Count.OsCnt%02d\n' % m for m in range(ARMS)) + 'import Mathlib.Tactic.IntervalCases\n'
     body = '\n' + '\n'.join(comb) + '''
     /-- Every arm's callees' certificates check within `wSBos`. -/
     theorem osNames_ok {m : ℕ} (hm : m < B1.osArms) :
@@ -217,7 +217,8 @@ if __name__ == '__main__':
     ''' % ', '.join(names)
     mod('VsOsAll', '`open_stacked`\'s words at each arm (`osC m`), and its callees\' words bounds.', imports, body)
     mod('OsCntAll', '`open_stacked`\'s instructions at each arm (`osCnt op m`), its callees checked.',
-        ''.join('public import LeanVM.Guest.Count.OsCnt%02d\n' % m for m in range(ARMS)),
+        ''.join('public import LeanVM.Guest.Count.OsCnt%02d\n' % m for m in range(ARMS)) +
+        'import Mathlib.Tactic.IntervalCases\n',
         '\n/-- **Every arm counts `kcOsT`\'s entries, its callees checked.** -/\n'
         'theorem osCnt_ok {m : ℕ} (hm : m < B1.osArms) (op : LeanVM.Parameters.Opcode) :\n'
         '    osCnt op m = (kcOsT op).getD m 0 ∧ (osKids m).flatten.all (kidOkB op) = true := by\n'

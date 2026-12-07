@@ -16,6 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The ring map's challenges and `c_table`

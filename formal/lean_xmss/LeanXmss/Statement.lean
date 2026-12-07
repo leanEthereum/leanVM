@@ -37,7 +37,7 @@ def signingOracle (sk : LeanXmss.SchemeSeedKey) :
 
 /-- Sample the secret key, then run all parties with one shared hash oracle. -/
 noncomputable def gameCore (adversary : Adversary) : OracleComp OracleWorld Bool := do
-  let secretKey ← liftM sampleSecretKey
+  let secretKey ← liftM sampleSecretKeyVcv
   let (pk, sk) ← liftM (KeyGenerationAndSigning.keygenWithHash secretKey)
   let ((forgery, log) : ForgeryFields × QueryLog SigningOracleSpecFields) ←
     (simulateQ (QueryImpl.ofLift OracleWorld

@@ -9,6 +9,7 @@
 module
 
 public import Statement.LeanIsa
+public import Mathlib.Data.Nat.Notation
 
 /-!
 # The core IR

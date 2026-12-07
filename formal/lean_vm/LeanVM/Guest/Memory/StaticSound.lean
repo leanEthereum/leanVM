@@ -16,6 +16,9 @@ public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Memory.Size
 import LeanVM.Parameters.Generator
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.NormNum
 
 /-!
 # Soundness of the static checker

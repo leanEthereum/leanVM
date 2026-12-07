@@ -5,6 +5,7 @@ import LeanVM.Protocol.ToArkLib.Whir.Ood
 import LeanVM.Protocol.ToArkLib.Whir.Counting
 public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
+import LeanVM.Protocol.Whir.NovelCode
 import LeanVM.Protocol.ToCompPoly.Multilinear
 import LeanVM.Protocol.Whir.SubspaceAt
 import LeanVM.Parameters.Field

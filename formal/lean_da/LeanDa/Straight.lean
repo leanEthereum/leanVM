@@ -1394,7 +1394,7 @@ theorem prob_fresh_step_le {β : Type} {r : ℕ} (hr : r ≤ maxRows) {c : GCach
           Pr{let x ← ($ᵗ Draw : ProbComp Draw)}[¬ powValid x.2.lane = true] :=
         prEvent_mono _ _ _ fun x hx h ↦ by rw [(hopen x hx).2 hj0] at h; cases h
       have hAε : (A.card : ℝ≥0∞) / Fintype.card E ≤ ε := by
-        rw [card_E, Nat.cast_pow, Nat.cast_ofNat]
+        rw [LeanVM.Parameters.E.card, Nat.cast_pow, Nat.cast_ofNat]
         refine ENNReal.div_le_div_right ?_ _
         calc (A.card : ℝ≥0∞) ≤ ((2 ^ 13 - 1 : ℕ) : ℝ≥0∞) := Nat.cast_le.mpr hA
           _ = 2 ^ 13 - 1 := by rw [ENNReal.natCast_sub]; norm_num
@@ -1857,7 +1857,7 @@ theorem not_good_of_tail (hr : r ≤ maxRows) (L : List (Fin nLabels)) (hlen : L
       simulateQ (lookupH z.2) (x >>= f) =
         simulateQ (lookupH z.2) x >>= fun a ↦ simulateQ (lookupH z.2) (f a) :=
     fun x f ↦ simulateQ_bind _ x f
-  rw [tailH, hbO, commitCellsM_map (fun x ↦ simulateQ (lookupH z.2) x) hpO hbO] at hrep
+  rw [tailH, hbO, commitCellsM_natural (fun x ↦ simulateQ (lookupH z.2) x) hpO hbO] at hrep
   simp only [hHg] at hrep
   change (commitCellsMWithHash g (ext crs ((), out.1.1, l) out.1.2) >>= fun root ↦ _) = some true at hrep
   simp only [Option.bind_eq_bind', Option.bind_eq_some_iff] at hrep
@@ -1881,7 +1881,8 @@ theorem not_good_of_tail (hr : r ≤ maxRows) (L : List (Fin nLabels)) (hlen : L
     · simp [hfb, hpO] at hrep
     · simp only [hfb] at hrep
       by_cases hlen' : o.2.2.path.length = 7 + logMaxRows
-      · rw [ite_eq_left hlen', verifyCellM_map (fun x ↦ simulateQ (lookupH z.2) x) hpO hbO] at hrep
+      · rw [ite_eq_left hlen',
+          verifyCellM_natural (fun x ↦ simulateQ (lookupH z.2) x) hpO hbO] at hrep
         simp only [hHg] at hrep
         obtain ⟨hb, hvin⟩ := verifyCellM_some (fOf z.2) hg out.1.1 o.1 o.2.1 o.2.2 true hrep
         have hag := verifyCell_agree hr hgood.1 hin' (fun a ha ↦ hvin a ha)

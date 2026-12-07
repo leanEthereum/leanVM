@@ -5,6 +5,7 @@ import LeanVM.Guest.Mode.InvStep
 public import LeanVM.Guest.CoreMode.Spec
 public import Statement.LeanVm
 import LeanVM.Prover.ExecuteSound
+import Mathlib.Tactic.NormNum
 
 /-!
 # The invariant and its rule

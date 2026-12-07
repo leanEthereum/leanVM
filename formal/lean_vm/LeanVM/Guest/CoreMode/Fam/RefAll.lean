@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.Fam.Down
 import LeanVM.Guest.Memory.HonestX
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B2C.Cells
+import Mathlib.Tactic.NormNum
 
 /-!
 # Carried down from the root

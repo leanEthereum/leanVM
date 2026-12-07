@@ -20,19 +20,29 @@ constructor's case with its type) and the recursor; `bif`, `&&`, `||` and `!` th
 rebuilds the state with each field it keeps as a projection of the old one, which a later read walks
 back through every state since the field was written.
 
-`kernel_copy r₁ … within p₁ … keep k₁ … unfold u₁ … matches_kept m₁ … rebuild s₁ … replace h₁ … lift_lambdas n` copies
-each definition the roots `rᵢ` reach whose name starts with a prefix `pᵢ` (but the `kᵢ`), as `d.kc`, its value with: the
-matchers and sparse `casesOn`s (but those of the `mᵢ`), the `casesOn`s, `cond`, `and`, `or`, `not` and the `uᵢ`
-unfolded, the results beta-reduced; the projection functions as projections; a structure `sᵢ` built from fields of one
-value, some of them kept, as that value's recursor binding all its fields at once; and references to copied definitions
-to their copies. A matcher is kept when unfolding it would make the kernel's lazy evaluation of a long walk recurse
-deeper, each statement's state being demanded by the next. Each copy is definitionally its original, and has its
-equation `d.kc_eq : @d.kc = @d`, proved from the equations of the copies it uses by congruence, so that the kernel
-checks each against its original locally. A definition an earlier `kernel_copy` copied (`d.kc` and `d.kc_eq` imported)
-is not copied again: its users take that copy, so that modules holding copies can be imported together. That copy, and
-the copies it uses, keep the options of the command that made them: this command's `within`, `unfold`, `matches_kept`,
-`rebuild`, `replace` and `lift_lambdas` do not reach them. Reshape a shared copy where it is made, or `keep` it here to
-read the original.
+`kernel_copy r₁ … within p₁ … keep k₁ … unfold u₁ … matches_kept m₁ … rebuild s₁ … replace h₁ …
+lift_lambdas n` copies each definition the roots `rᵢ` reach whose name starts with a prefix `pᵢ`
+(but the `kᵢ`), as `d.kc`, its value with: the matchers and sparse `casesOn`s (but those of the
+`mᵢ`), the `casesOn`s, `cond`, `and`, `or`, `not` and the `uᵢ` unfolded, the results beta-reduced;
+the projection functions as projections; a structure `sᵢ` built from fields of one value, some of
+them kept, as that value's recursor binding all its fields at once; references to copied definitions
+to their copies; and each `c` of a replacement `hᵢ : @c' = @c` as `c'`, which the original may read
+itself. A matcher is kept when unfolding it would make the kernel's lazy evaluation of a long walk
+recurse deeper, each statement's state being demanded by the next. Each copy is definitionally its
+original, and has its equation `d.kc_eq : @d.kc = @d`, proved from the equations of the copies it
+uses by congruence, so that the kernel checks each against its original locally. A definition an
+earlier `kernel_copy` copied (`d.kc` and `d.kc_eq` imported) is not copied again: its users take
+that copy, so that modules holding copies can be imported together. That copy, and the copies it
+uses, keep the options of the command that made them: this command's `within`, `unfold`,
+`matches_kept`, `rebuild`, `replace` and `lift_lambdas` do not reach them. Reshape a shared copy
+where it is made, or `keep` it here to read the original. Two modules that copy one definition,
+neither importing the other, both declare `d.kc` and cannot be imported together: such a definition
+is copied by one of them, and the other imports that module or `keep`s it.
+
+With `kernel_copy verbatim r₁ …`, each copy is its original's value with the replacements alone:
+nothing is unfolded or rebuilt, so that each equation compares two terms that differ only there. It
+speeds up a template whose cost is in the replaced definitions (`++` by `ListK.appendK`) without the
+kernel comparing reshaped values.
 
 With `lift_lambdas n`, each lambda passed to a constant in a copy (a recursor's case, a continuation) that reads the
 enclosing binders and has more than `n` nodes becomes a definition of its own, `d.kc.lift{i}`, applied to the binders
@@ -59,6 +69,8 @@ structure Cfg where
   repl : Array (Name × Name × Name) := #[]
   /-- Lift each lambda argument larger than this into a definition of its own (`liftArgs`). -/
   liftOver : Option Nat := none
+  /-- Copy each value as it is, with the replacements alone (`verbatim`). -/
+  verbatim : Bool := false
 
 /-- A definition unfolded where it is used. -/
 def inlined (env : Environment) (c : Cfg) (n : Name) : Bool :=
@@ -129,6 +141,11 @@ def recSteps (structs : NameSet) (e : Expr) : CoreM Expr :=
 
 /-- The copy's name. -/
 def copyName (n : Name) : Name := Name.str n "kc"
+
+/-- Where a replacement `c'` of `c` stands in a copy while its equation is built: a name of no
+declaration, so that the equation abstracts the replaced occurrences alone, not those of `c'` the
+original already reads. -/
+def replMark (c : Name) : Name := Name.str c "_kernel_copy_repl"
 
 /-- Whether `e` has more than `k` nodes. -/
 partial def sizeOver (k : Nat) (e : Expr) : Bool :=
@@ -217,9 +234,9 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
     seen := seen.insert n
     let some (.defnInfo d) := env.find? n | throwError "kernel_copy: `{n}` is not a definition"
     let v₀ := d.value.replace fun t => match t with
-      | .const m us => (c.repl.find? (·.1 == m)).map fun r ↦ .const r.2.1 us
+      | .const m us => (c.repl.find? (·.1 == m)).map fun r ↦ .const (replMark r.1) us
       | _ => none
-    let v ← recSteps c.structs (← unfoldSteps c v₀)
+    let v ← if c.verbatim then pure v₀ else recSteps c.structs (← unfoldSteps c v₀)
     vals := vals.insert n v
     stack := stack.push (n, true)
     for m in v.getUsedConstants do
@@ -228,12 +245,16 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
   let ren := fun (e : Expr) ↦ e.replace fun t => match t with
     | .const m us => if seen.contains m || prior env c m then some (.const (copyName m) us) else none
     | _ => none
+  -- each replacement's mark as the replacement
+  let unmark := fun (e : Expr) ↦ e.replace fun t => match t with
+    | .const m us => (c.repl.find? (replMark ·.1 == m)).map fun r ↦ .const r.2.1 us
+    | _ => none
   -- each copy's equation, from those of the copies it uses (a copy's `kc_eq`, a replacement's `h`) by congruence,
   -- so that the kernel checks it against the original's value locally (a root's `rfl` alone would unfold every copy
-  -- below it): the copy's or replacement's name, the equation's name and the original
+  -- below it): the copy's or replacement's mark, the equation's name and the original
   let mut prop : Std.HashMap Name (Name × Name) := {}
-  for (o, r, h) in c.repl do
-    prop := prop.insert r (h, o)
+  for (o, _, h) in c.repl do
+    prop := prop.insert (replMark o) (h, o)
   for n in order do
     for m in (vals[n]!).getUsedConstants do
       if !seen.contains m && prior env c m then
@@ -243,8 +264,8 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
     let v := ren vals[n]!
     -- the copy lifted; its equation built from the value before lifting, which unfolding the lifted parts gives
     let vl ← match c.liftOver with
-      | some k => liftArgs k d.levelParams (copyName n) v
-      | none => pure v
+      | some k => liftArgs k d.levelParams (copyName n) (unmark v)
+      | none => pure (unmark v)
     addDecl (.defnDecl { d with name := copyName n, value := vl, safety := .safe }) (forceExpose := true)
     let qs := v.getUsedConstants.filter prop.contains
     let lvl ← Meta.MetaM.run' (Meta.getLevel d.type)
@@ -255,7 +276,8 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
       else Meta.MetaM.run' do
         -- each at the universe levels of its first use (a replacement of a universe-polymorphic definition)
         let decls ← qs.mapM fun q ↦ do
-          let some qi := (← getEnv).find? q | unreachable!
+          let some qi := (← getEnv).find? ((c.repl.find? (replMark ·.1 == q)).elim q (·.2.1)) |
+            unreachable!
           let ls := ((v.find? (·.isConstOf q)).map Expr.constLevels!).getD []
           return (q, qi.instantiateTypeLevelParams ls, ls)
         Meta.withLocalDeclsDND (decls.map fun (q, t, _) ↦ (q.eraseMacroScopes, t)) fun xs ↦ do
@@ -278,7 +300,8 @@ def run (roots : Array Name) (c : Cfg) : CoreM Unit := do
     if abstracted n d then
       prop := prop.insert (copyName n) (Name.str n "kc_eq", n)
 
-syntax (name := kernelCopy) "kernel_copy " ident+ " within " ident+ (" keep " ident+)? (" unfold " ident+)?
+syntax (name := kernelCopy) "kernel_copy " (&"verbatim ")? ident+ " within " ident+
+  (" keep " ident+)? (" unfold " ident+)?
   (" matches_kept " ident+)? (" rebuild " ident+)? (" replace " ident+)? (" lift_lambdas " num)? : command
 
 @[command_elab kernelCopy] def elabKernelCopy : CommandElab := fun stx => do
@@ -286,13 +309,13 @@ syntax (name := kernelCopy) "kernel_copy " ident+ " within " ident+ (" keep " id
     if stx[i].isNone then return {}
     let ns ← stx[i][1].getArgs.mapM fun s => liftCoreM (realizeGlobalConstNoOverload s)
     return .ofList ns.toList
-  let roots ← stx[1].getArgs.mapM fun s => liftCoreM (realizeGlobalConstNoOverload s)
-  let kept ← names 4
-  let extra ← names 5
-  let matchKept ← names 6
-  let structs ← names 7
+  let roots ← stx[2].getArgs.mapM fun s => liftCoreM (realizeGlobalConstNoOverload s)
+  let kept ← names 5
+  let extra ← names 6
+  let matchKept ← names 7
+  let structs ← names 8
   -- each replacement by its equation `@c' = @c`
-  let hs : Array Syntax := if stx[8].isNone then #[] else stx[8][1].getArgs
+  let hs : Array Syntax := if stx[9].isNone then #[] else stx[9][1].getArgs
   let repl ← hs.mapM fun h ↦ liftCoreM do
     let hn ← realizeGlobalConstNoOverload h
     -- an imported theorem's value is hidden: its type alone is read
@@ -300,13 +323,14 @@ syntax (name := kernelCopy) "kernel_copy " ident+ " within " ident+ (" keep " id
     let some (_, .const c' _, .const c _) := t.type.eq? | throwError "kernel_copy: `{hn}` is not `@c' = @c`"
     return (c, c', hn)
   let cfg : Cfg :=
-    { pre := stx[3].getArgs.map (·.getId)
+    { pre := stx[4].getArgs.map (·.getId)
       kept := kept
       extra := extra
       matchKept := matchKept
       structs := structs
       repl := repl
-      liftOver := if stx[9].isNone then none else some stx[9][1].isNatLit?.get! }
+      liftOver := if stx[10].isNone then none else some stx[10][1].isNatLit?.get!
+      verbatim := !stx[1].isNone }
   liftCoreM <| run roots cfg
 
 end LeanVM.Guest.KernelCopy

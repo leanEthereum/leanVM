@@ -3,7 +3,7 @@
 
   The random-permutation model's transfer from the two-oracle random-oracle model, and
   completeness for the specification's honest prover; knowledge soundness is assembled from it in
-  `LeanVM/Protocol/LeanVMRpmAS.lean`.
+  `LeanVM/Protocol/KnowledgeSoundness.lean`.
 -/
 
 module
@@ -27,7 +27,7 @@ The statements are in `Statement/LeanVm.lean`: Keccak-256 the sponge over one un
 permutation `π` of the Keccak state, Keccak-f[1600] `π` itself, the adversary querying `π` and
 `π⁻¹` and flipping coins.
 
-**Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/LeanVMRpmAS.lean`
+**Knowledge soundness.** The pieces of the transfer, which `LeanVM/Protocol/KnowledgeSoundness.lean`
 assembles for the agreement-set extractor (`knowledgeSoundnessAS_holds`): the adversary's coins do
 not help (`rpmExperiment_le_det`, `Game.lean`); a deterministic adversary's experiment is
 `common`'s real world of a transfer game (`detExperiment_evalDistEq`, `RpmRelabel.lean`); the
@@ -46,7 +46,7 @@ prover of `CompletenessRom` followed by the verifier, both following the duplex 
 permutation calls (`isWeightBound_romHonest`): the rejection probability is at most
 `completenessError fuel + completenessPermCalls fuel² / 2^508`. -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -269,7 +269,7 @@ theorem completenessRpm {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
   simp only [hex, ↓reduceDIte]
   exact completenessRpm_at hex.choose_spec.choose_spec hfuel
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 namespace LeanVM
 
@@ -280,8 +280,8 @@ Keccak-256 sponge over it, read on bytes. -/
 theorem keccak256_eq_rpm (data : Protocol.Compile.Bytes) :
     Protocol.KeccakHash.keccak256With (m := Id) Semantics.keccakF1600 data = Protocol.KeccakHash.keccak256 data ∧
       Protocol.KeccakHash.keccak256 data = Digest256.ofRpm (Common.keccak256With (m := Id)
-        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (Rpm.KState.ofRpm x))) data) :=
-  ⟨Rpm.keccak256With_keccakF data, Rpm.keccak256_eq_rpm data⟩
+        (fun x ↦ KState.toRpm (Semantics.keccakF1600 (RpmVcv.KState.ofRpm x))) data) :=
+  ⟨RpmVcv.keccak256With_keccakF data, RpmVcv.keccak256_eq_rpm data⟩
 
 end LeanVM
 

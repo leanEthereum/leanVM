@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Memory.Eval
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.Renumber
+import Mathlib.Util.CompileInductive
 
 /-!
 # The core route's heap data

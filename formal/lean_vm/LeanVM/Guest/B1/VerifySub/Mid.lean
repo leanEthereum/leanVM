@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.verify_sub
 public import LeanVM.Guest.CoreData
 import LeanVM.Parameters.Generator
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The sizes, `kappa_base`, the push total

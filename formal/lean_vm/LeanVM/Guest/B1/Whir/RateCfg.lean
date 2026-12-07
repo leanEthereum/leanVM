@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A size's body at a rate

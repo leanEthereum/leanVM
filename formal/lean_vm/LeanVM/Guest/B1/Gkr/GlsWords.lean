@@ -21,6 +21,7 @@ import LeanVM.ToMathlib.List
 import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The radix-four layers' words

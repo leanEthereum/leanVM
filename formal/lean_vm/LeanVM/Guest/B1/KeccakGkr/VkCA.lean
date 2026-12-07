@@ -16,6 +16,7 @@ public import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The head, completely

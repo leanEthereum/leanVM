@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Core
 public import LeanVM.Guest.CoreRef
 public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B2C.KernelList
 
 /-!
 # Specializations by their numbers
@@ -25,34 +26,13 @@ a lookup by numbers.
 namespace LeanVM.Guest.B1
 
 open LeanVM.Guest.Core
+open LeanVM.Guest.B2C (natsBeq natsBeq_iff)
 
 @[expose] public section
 
 /-- A family's specializations by their numbers: `(ns, f)` for the function `f` of stable name
 `base__L{n₁}_L{n₂}…`, `ns = [n₁, n₂, …]` (`spec% «base»`). -/
 abbrev SpecTab := List (List ℕ × FnId)
-
-/-- `a = b` on lists of numbers, by the recursors and `Nat.beq` (`natsBeq_iff`). -/
-noncomputable def natsBeq (a : List ℕ) : List ℕ → Bool :=
-  List.rec (motive := fun _ ↦ List ℕ → Bool)
-    (fun b ↦ List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) b)
-    (fun x _ r b ↦ List.rec (motive := fun _ ↦ Bool) false
-      (fun y ys _ ↦ Bool.rec (motive := fun _ ↦ Bool) false (r ys) (Nat.beq x y)) b) a
-
-theorem natsBeq_iff : ∀ {a b : List ℕ}, natsBeq a b = true ↔ a = b
-  | [], [] => by simp [natsBeq]
-  | [], _ :: _ => by simp [natsBeq]
-  | _ :: _, [] => by simp [natsBeq]
-  | x :: a, y :: b => by
-    show Bool.rec (motive := fun _ ↦ Bool) false (natsBeq a b) (Nat.beq x y) = true ↔ _
-    cases h : Nat.beq x y
-    · have hne : x ≠ y := fun hxy ↦ by rw [hxy, Nat.beq_refl] at h; cases h
-      show false = true ↔ _
-      simp [hne]
-    · show natsBeq a b = true ↔ _
-      rw [Nat.eq_of_beq_eq_true h, List.cons.injEq]
-      simp only [true_and]
-      exact natsBeq_iff
 
 /-- The specialization of numbers `ns`: `0`, no function's index, if there is none. Walked by the
 recursor, the numbers compared by `natsBeq` (`specId_eq`). -/
@@ -141,7 +121,7 @@ theorem find_name_key {α : Type} {S : SpecTab} (hS : S.Ok) (T : List (FnId × �
       rw [he]
       by_cases h : key e.2 = ns
       · simp [h]
-      · simpa [h] using fun e ↦ h (specId_inj hS hk e)
+      · rw [beq_false_of_ne fun e' ↦ h (specId_inj hS hk e'), beq_false_of_ne h]
     rw [List.find?_cons, List.find?_cons, this, ih fun x hx ↦ hT x (List.mem_cons_of_mem _ hx)]
 
 /-- `find_name_key`, the indices compared by `decide`. -/

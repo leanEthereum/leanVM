@@ -14,6 +14,8 @@ import LeanVM.Guest.Data.ValNames.rs_eq_run
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.B1.Common.Find
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `rs_eq_run`, exact

@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import Cslib.Tactic.Membership
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # A fold round

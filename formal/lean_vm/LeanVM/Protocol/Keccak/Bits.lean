@@ -10,6 +10,8 @@ module
 
 import Statement.Fast.Keccak
 public import Statement.Verifier.Keccak
+import Mathlib.Data.Nat.Notation
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Keccak-f on bits

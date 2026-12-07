@@ -16,6 +16,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Exact.Atoms
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # The squeeze loop, placed and exact

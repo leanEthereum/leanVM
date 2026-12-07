@@ -15,6 +15,7 @@ public import LeanVM.Guest.B1.Fwd.Eval
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 public import LeanVM.Guest.CoreData
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_plain_rounds__L6_L0`, completely

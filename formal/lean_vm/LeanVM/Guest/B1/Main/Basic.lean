@@ -13,6 +13,9 @@ public import LeanVM.Guest.B1.Digest.Steps
 import LeanVM.Guest.Value.Tower
 import LeanXmss.Codec
 import Sphincs.Codec
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `main`: claims, digests and cells
@@ -140,7 +143,7 @@ theorem digestOfCells_scalars (d : Digest256) :
   apply Vector.ext
   intro i hi
   simp only [digestOfCells, digestHalves]
-  interval_cases i <;> simp [K.ofLane, K.lane]
+  interval_cases i <;> simp
 
 theorem digestBytes_eq_cells (d : Digest256) :
     digestBytes d = cellsBytes [(digestHalves d).1, (digestHalves d).2] := by

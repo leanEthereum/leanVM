@@ -1,17 +1,18 @@
 module
 
-public import XmssSecurity.Rpm
+public import XmssSecurity.EndRpm
 public import Common.WithHash
 
 /-! # The end theorem of leanXMSS
 
-`XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/Rpm.lean`) proves
+`XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/EndRpm.lean`) proves
 `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`Statement/LeanXmss.lean`): in the
 random-permutation model, an adversary that itself makes at most `q` calls of `π` and `π⁻¹` and at
-most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^10) · 2^-127`; key
+most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^10) / 2^127`; key
 generation, the signer's hashing (its randomizer grinding included) and the forgery's verification
 are not charged to `q`. Its proof passes through the random-oracle model at the adversary's own
-count (`leanXmss_rom_adversary_bound`, a step). -/
+count (`leanXmss_rom_adversary_bound`, a step), then VCVio's game (`leanXmss_rpm_security_vcv`),
+which the statement's is once read in VCVio (`leanXmssStronglyUnforgeable_iff_vcv`). -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security
@@ -33,7 +34,8 @@ public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Secu
 
 example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securitySlack := rfl
 
-/-! The build fails if the axiom footprint ever grows beyond Lean's three standard axioms, so a `sorry` or `native_decide` anywhere in the proof cannot go unnoticed. -/
+/-! The build fails if the axiom footprint ever grows beyond Lean's three standard axioms, so a
+`sorry` or a natively compiled proof anywhere cannot go unnoticed. -/
 
 /-- info: 'XmssSecurity.leanXmss_rom_adversary_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -42,5 +44,10 @@ example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securit
 /-- info: 'XmssSecurity.leanXmss_rpm_security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms leanXmss_rpm_security
+
+/-- info: 'XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms leanXmssStronglyUnforgeable_iff_vcv
 
 end XmssSecurity

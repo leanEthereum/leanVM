@@ -14,6 +14,8 @@ import LeanVM.Guest.Bridge.Prefix
 public import LeanVM.Guest.CoreMode.PairDefs
 public import LeanVM.Guest.Bridge.AlignSound
 public import LeanVM.Guest.Bridge.AlignRun
+public import Batteries.Data.List.Basic
+import Mathlib.Data.List.Forall2
 
 /-!
 # The pairing by positions

@@ -22,6 +22,7 @@ public import LeanVM.Guest.B2C.Table
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Place.ArmExactDef
 public import LeanVM.Guest.B1.Whir.Flat
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The arms, exact at every node

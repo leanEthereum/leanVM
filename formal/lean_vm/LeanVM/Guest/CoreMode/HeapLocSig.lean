@@ -10,6 +10,7 @@ module
 import LeanVM.Guest.CoreMode.HeapLocRows
 public import LeanVM.Guest.CoreMode.HeapLocItem
 public import LeanVM.Guest.CoreMode.HeapLocFrame
+import Mathlib.Tactic.Ring
 
 /-!
 # Signature cells at a site

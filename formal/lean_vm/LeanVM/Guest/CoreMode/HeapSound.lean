@@ -11,6 +11,8 @@ public import LeanVM.Guest.CoreMode.Heap
 import LeanVM.Guest.Exec
 import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.TrieFacts
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The heap check is sound
@@ -219,7 +221,7 @@ theorem powOf_ok {pows : PowTree} (hp : pows.Ok) {c : E} {e : ℕ} (h : powOf po
     c = ofK (addressOfIndex e) := by
   unfold powOf at h
   have hc : c = E.ofLimbs (K.ofBits (limbNat c 0)) (K.ofBits (limbNat c 1)) := by
-    simp only [limbNat, K.ofBits, BitVec.ofNat_toNat, BitVec.setWidth_eq]
+    simp only [limbNat, K.ofBits_toNat]
     exact (ofLimbs_limb c).symm
   cases h1 : Nat.beq (limbNat c 1) 0
   · simp [h1] at h

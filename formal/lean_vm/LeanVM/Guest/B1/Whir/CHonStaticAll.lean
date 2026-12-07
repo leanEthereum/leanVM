@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonStatic
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.B1.Whir
 

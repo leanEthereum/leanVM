@@ -10,7 +10,6 @@ module
 public import Statement.LeanVmGuest
 public import LeanVM.Facts.ClaimBytes
 import Statement.Fast.Keccak
-import FastFields.FieldWords
 public import LeanVM.Protocol.Verifier
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.AcceptableChild

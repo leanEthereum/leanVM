@@ -30,7 +30,7 @@ fn lean_literal(rows: &[Vec<String>]) -> String {
 #[test]
 fn lean_query_table_matches_rust() {
     let source = read_formal(LEAN_VERIFIER);
-    let head = "def queryTable : List (List (List ℕ)) :=";
+    let head = "def queryTable : List (List (List Nat)) :=";
     let body = &source[source.find(head).expect("`queryTable` in the Lean verifier") + head.len()..];
     let lean: String = body[..body.find("\n\n").unwrap_or(body.len())]
         .chars()
@@ -95,7 +95,7 @@ fn lean_constants_match_rust() {
         ("maxStackedClaims", verifier::MAX_STACKED_CLAIMS),
     ] {
         assert!(
-            source.contains(&format!("def {name} : ℕ := {value}\n")),
+            source.contains(&format!("def {name} : Nat := {value}\n")),
             "set {name} in formal/{LEAN_VERIFIER} to {value}"
         );
     }

@@ -14,6 +14,7 @@ import LeanVM.Guest.CoreMode.Fn.opening_queries.Count
 import LeanVM.Guest.CoreMode.Fn.opening_queries.SemWalk
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.NormNum
 
 /-!
 # `opening_queries`: the opened folds

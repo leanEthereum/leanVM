@@ -11,7 +11,6 @@ module
 import LeanVM.Arithmetization.Completeness.Bus
 public import Statement.LeanIsa
 public import LeanVM.Facts.IsaWith
-import FastFields.FieldWords
 public import LeanVM.Arithmetization.Completeness.Rows
 import LeanVM.Parameters.Field
 

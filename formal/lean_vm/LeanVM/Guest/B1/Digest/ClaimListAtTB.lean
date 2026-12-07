@@ -26,6 +26,7 @@ import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Sig.CwComplete
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # `claim_list_digest`, within bounds

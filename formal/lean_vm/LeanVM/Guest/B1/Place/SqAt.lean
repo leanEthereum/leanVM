@@ -13,6 +13,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.level_positions__L_loop0
 import LeanVM.Guest.StmtsAppend
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The squeeze loop, placed

@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.Opening.QueriesPlaced2
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The loops, placed with their pops

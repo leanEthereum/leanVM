@@ -12,6 +12,8 @@ import LeanVM.Facts.Layout
 import LeanVM.Guest.KernelLit
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # The committed columns' sizes

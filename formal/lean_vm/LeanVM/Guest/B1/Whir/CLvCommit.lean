@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Whir.CLow
 public import LeanVM.Guest.B1.Whir.RoundComplete
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # A non-final level's message, honestly
@@ -284,7 +285,7 @@ theorem osCommit_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : 
         Nat.reduceSub, List.getD_cons_zero, List.getD_cons_succ]
       conv_rhs => rw [five_getD hsl]
       simp [pendCells, Keccak.scalarCells, dsObserve, dsPowNonce, word]
-      exact ⟨rfl, rfl⟩
+      rfl
   have ek : (osCommit c lvl lv st).2.k = j + 13 := rfl
   rw [ek]
   refine BlkA.congr (BlkA.monoH b9.agree fun C rd hH σ' ha ⟨ho, hag⟩ ↦ ?_) (by

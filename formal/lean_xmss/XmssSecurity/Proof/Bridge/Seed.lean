@@ -3341,7 +3341,7 @@ noncomputable def realRest (adversary : LeanXmss.Security.Adversary)
 
 theorem gameCore_eq (adversary : LeanXmss.Security.Adversary) :
     LeanXmss.Security.gameCore adversary = (do
-      let secretKey ← liftM LeanXmss.sampleSecretKey
+      let secretKey ← liftM LeanXmss.sampleSecretKeyVcv
       let keys ← liftM (LeanXmss.KeyGenerationAndSigning.keygenWithHash secretKey)
       realRest adversary keys.1 keys.2) := rfl
 
@@ -3579,9 +3579,9 @@ set_option backward.isDefEq.respectTransparency false
 def SecretKeyHit (input : HashInput) (secretKey : LeanXmss.SecretKey) : Prop :=
   input = LeanXmss.seedHashInput secretKey
 
-theorem guessBound_secretKeyHit : GuessBound LeanXmss.sampleSecretKey SecretKeyHit := by
+theorem guessBound_secretKeyHit : GuessBound LeanXmss.sampleSecretKeyVcv SecretKeyHit := by
   intro input
-  rw [LeanXmss.sampleSecretKey, prEvent_map]
+  rw [LeanXmss.sampleSecretKeyVcv, prEvent_map]
   exact HashSig.probEvent_uniformBytes_le 32 _ fun _ _ hx hy ↦
     Vector.toList_inj.mp (List.append_cancel_left (hx.symm.trans hy))
 
@@ -3596,11 +3596,11 @@ theorem agreeOutside_secretKeyCache (secretKey : LeanXmss.SecretKey) (seed : Sch
 /-- The real game: sample `S_0`, hash it into `S`, then play the real game from `S`. -/
 theorem gameCore_eq_seedHash (adversary : LeanXmss.Security.Adversary) :
     (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool) =
-      (liftM LeanXmss.sampleSecretKey : OracleComp OracleWorld _) >>= fun secretKey =>
+      (liftM LeanXmss.sampleSecretKeyVcv : OracleComp OracleWorld _) >>= fun secretKey =>
         liftM (OracleWorld.query (.inr (LeanXmss.seedHashInput secretKey))) >>=
           realAfterSeed adversary := by
   rw [gameCore_eq]
-  refine congrArg (fun k => (liftM LeanXmss.sampleSecretKey : OracleComp OracleWorld _) >>= k)
+  refine congrArg (fun k => (liftM LeanXmss.sampleSecretKeyVcv : OracleComp OracleWorld _) >>= k)
     (funext fun secretKey => ?_)
   rw [keygen_eq, liftM_bind, bind_assoc]
   rfl
@@ -3628,8 +3628,8 @@ theorem seededBudget (adversary : LeanXmss.Security.Adversary) (q : Nat) (hq : q
   refine hashQueryBound_of_seed_caches guessBound_secretKeyHit _ (q - 1) [] (secretKeyCache · seed)
     ∅ (by simp only [List.length_nil]; omega)
     (fun secretKey _ => agreeOutside_secretKeyCache secretKey seed) fun secretKey _ => ?_
-  have hkey := hashQueryBound_of_sampling_bind LeanXmss.sampleSecretKey _ ∅ q hgame secretKey (by
-    rw [LeanXmss.sampleSecretKey, support_map]
+  have hkey := hashQueryBound_of_sampling_bind LeanXmss.sampleSecretKeyVcv _ ∅ q hgame secretKey (by
+    rw [LeanXmss.sampleSecretKeyVcv, support_map]
     exact ⟨secretKey.bytes, mem_support_uniformSample _, rfl⟩)
   exact (hashQueryBound_query_bind _ _ ∅ q hkey (seed, secretKeyCache secretKey seed) (by
     rw [run_seedHash, support_map]
@@ -3647,7 +3647,7 @@ theorem forgeAdvantage_le_inner (adversary : LeanXmss.Security.Adversary) (q : N
     rw [← probOutput_countHashQueries, simulateQ_countHashQueries]
     rfl
   have hreal : ((simulateQ romImpl (LeanXmss.Security.gameCore adversary : OracleComp OracleWorld Bool)).run' ∅) =ᵈ
-      (sampleSchemeSeed >>= fun seed => LeanXmss.sampleSecretKey >>= fun secretKey =>
+      (sampleSchemeSeed >>= fun seed => LeanXmss.sampleSecretKeyVcv >>= fun secretKey =>
         (simulateQ romImpl (realAfterSeed adversary seed)).run'
           (secretKeyCache secretKey seed)) := by
     rw [gameCore_eq_seedHash, run'_lift_sample_bind]

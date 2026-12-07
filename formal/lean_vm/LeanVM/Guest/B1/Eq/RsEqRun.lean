@@ -22,6 +22,8 @@ import LeanVM.Guest.B1.Bits.GPowerP
 import LeanVM.Guest.Vc
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `rs_eq_run` (lean_ethereum.py)

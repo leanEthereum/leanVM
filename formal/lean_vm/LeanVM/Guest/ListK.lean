@@ -1,8 +1,9 @@
 /-
   LeanVM.Guest.ListK
 
-  `List.all`, `List.any`, `List.filter`, `List.find?` and `List.foldl` on the recursor, each equal to its original:
-  the replacements `kernel_copy` makes in its copies.
+  `List.all`, `List.any`, `List.filter`, `List.find?`, `List.foldl`, `List.range` and `++` on the
+  recursor, each equal to its original: the replacements `kernel_copy` makes in its copies (with
+  `B2C.mapR` for `List.map`).
 -/
 
 module
@@ -43,6 +44,16 @@ noncomputable def findK {α : Type u} (p : α → Bool) (l : List α) : Option �
 noncomputable def foldlK {α : Type u} {β : Type v} (f : α → β → α) (init : α) (l : List β) : α :=
   List.rec (motive := fun _ ↦ α → α) (fun a ↦ a) (fun b _ r a ↦ r (f a b)) l init
 
+/-- `++` on lists by the recursor: `xs ++ ys` reads its instance, which `kernel_copy` replaces by
+this. -/
+@[instance_reducible] noncomputable def appendK {α : Type u} : Append (List α) :=
+  ⟨fun xs ys ↦ List.rec (motive := fun _ ↦ List α) ys (fun a _ r ↦ a :: r) xs⟩
+
+/-- `List.range` on the recursor. -/
+noncomputable def rangeK (n : Nat) : List Nat :=
+  Nat.rec (motive := fun _ ↦ List Nat → List Nat) (fun acc ↦ acc) (fun k r acc ↦ r (k :: acc))
+    n []
+
 theorem allK_eq : @allK = @List.all := by
   funext α l p
   induction l with
@@ -54,6 +65,25 @@ theorem anyK_eq : @anyK = @List.any := by
   induction l with
   | nil => rfl
   | cons a l ih => exact congrArg (p a || ·) ih
+
+theorem appendK_eq : @appendK = @List.instAppend := by
+  funext α
+  show (⟨_⟩ : Append (List α)) = ⟨List.append⟩
+  congr 1
+  funext xs ys
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => exact congrArg (a :: ·) ih
+
+theorem rangeK_eq : @rangeK = @List.range := by
+  funext n
+  have h : ∀ n acc, Nat.rec (motive := fun _ ↦ List Nat → List Nat) (fun acc ↦ acc)
+      (fun k r acc ↦ r (k :: acc)) n acc = List.range.loop n acc := by
+    intro n
+    induction n with
+    | zero => intro acc; rfl
+    | succ k ih => intro acc; exact ih (k :: acc)
+  exact h n []
 
 theorem filterK_eq : @filterK = @List.filter := by
   funext α p l

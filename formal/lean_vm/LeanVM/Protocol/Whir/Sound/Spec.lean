@@ -10,7 +10,7 @@ public import LeanVM.Protocol.Whir.Sound.Weights
 public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.ToMathlib.List
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
-import ArkLib.Data.CodingTheory.ReedSolomon
+import LeanVM.Protocol.Whir.NovelCode
 public import LeanVM.Protocol.Whir.Sound.Novel
 public import LeanVM.Protocol.Whir.Sound.Lanes
 public import LeanVM.Protocol.Whir.NovelBasis
@@ -269,12 +269,13 @@ theorem limbDigits_injective : Function.Injective limbDigits := by
   refine E.ext fun i ↦ ?_
   have := congrFun h i
   simp only [limbDigits] at this
-  exact BF64.toBitVec_injective (BitVec.toFin_inj.mp this)
+  exact K.toBitVec_injective (BitVec.toFin_inj.mp this)
 
 /-- `int(e)` as a digit expansion. -/
 theorem eToNat_eq (e : E) : eToNat e = (finFunctionFinEquiv (limbDigits e) : ℕ) := by
   rw [finFunctionFinEquiv_apply, Fin.sum_univ_two]
-  simp only [eToNat, kToNat, limbDigits, BitVec.val_toFin, Fin.val_zero, Fin.val_one]
+  simp only [eToNat, kToNat, limbDigits, BitVec.val_toFin, Fin.val_zero, Fin.val_one, K.toBitVec,
+    UInt64.toNat_toBitVec]
   ring
 
 /-- **`int` is a bijection `E ≃ [0, 2^128)`.** -/

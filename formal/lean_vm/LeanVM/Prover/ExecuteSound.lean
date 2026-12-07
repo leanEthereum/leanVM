@@ -6,6 +6,7 @@ public import LeanVM.Prover.ExecuteOp
 import LeanVM.Prover.ExecuteKeccak
 import LeanVM.Semantics.Lemmas
 import LeanVM.Parameters.Generator
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor is sound

@@ -2,15 +2,17 @@ module
 
 public import LeanVM.Ram.End.Budget
 public import LeanVM.Protocol.KnowledgeSoundness
+public import LeanVM.Protocol.ExperimentVcv
+public import LeanVM.Ram.ExtractorVcv
 import LeanVM.Ram.Side
 
 /-!
 # The extractor's end theorem on the RAM
 
-`extractorComputedBy (compile P) = transcriptExtractor` on every input of at most `2^128`
+`extractorComputedByVcv (compile P) = transcriptExtractor` on every input of at most `2^128`
 permutation queries whose proof the verifier can accept (`extractorComputedBy_eq`), hence
-`KnowledgeSoundness (extractorComputedBy (compile P))` (`knowledgeSoundness_of_facts`), for any
-program `P` with the facts its compilation must provide (`ExtractorFacts`) and the stack's facts
+`KnowledgeSoundnessVcv (extractorComputedByVcv (compile P))` (`knowledgeSoundness_of_facts`), for
+any program `P` with the facts its compilation must provide (`ExtractorFacts`) and the stack's facts
 (`StackFacts`, from the layout).
 
 Its function `0` runs from the input array to `extractorOutput (transcriptExtractor …)` (the
@@ -118,12 +120,12 @@ structure ExtractorFacts (P : MachineProgram) where
   layout : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24
   price : (prog : LeanIsaProgram) → PublicInput → OracleQueryLog → Proof → ℕ
   spec : ∀ prog input T π, ∃ d, RunsBodyS P 0 Dict.empty
-    [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
+    [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray]
     (encodeValue (extractorOutput (transcriptExtractor prog input T π))) d
     (price prog input T π)
-  price_le : ∀ prog input T π, Accepts prog input π → (permutationQueries T).length ≤ 2 ^ 128 →
+  price_le : ∀ prog input T π, Accepts prog input π → (permutationQueriesVcv T).length ≤ 2 ^ 128 →
     price prog input T π ≤
-      extractorPriceBound (CostMachine.announcedStackLog prog π) (permutationQueries T).length
+      extractorPriceBound (CostMachine.announcedStackLog prog π) (permutationQueriesVcv T).length
 
 /-! ## The end theorems -/
 
@@ -133,17 +135,17 @@ variable {P : MachineProgram}
 encoding. -/
 theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
-    (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
+    (hN : (permutationQueriesVcv T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
     CostMachine.output (compile P)
         (CostMachine.leanVmKnowledgeExtractorBudget (CostMachine.announcedStackLog prog π)
-          (permutationQueries T).length)
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π) =
+          (permutationQueriesVcv T).length)
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π) =
       some (extractorOutput (transcriptExtractor prog input T π)) := by
   obtain ⟨d, hrun⟩ := F.spec prog input T π
   have hμ := hS.stackLog_le prog input π hacc
   have hM := Nat.pow_le_pow_right (show 0 < 2 by norm_num) (hS.logSize_le prog input π hacc)
-  have hn : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).length ≤
-      inputBoundAt (CostMachine.announcedStackLog prog π) (permutationQueries T).length := by
+  have hn : (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).length ≤
+      inputBoundAt (CostMachine.announcedStackLog prog π) (permutationQueriesVcv T).length := by
     have := extractorInput_length_le_at queryPermutation T hacc
     unfold inputBoundAt at *
     omega
@@ -165,18 +167,18 @@ theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIs
 most `2^128` permutation queries whose proof the verifier can accept. -/
 theorem extractorComputedBy_eq (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIsaProgram}
     {input : PublicInput} {T : OracleQueryLog} {π : Proof}
-    (hN : (permutationQueries T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
-    extractorComputedBy (compile P) prog input T π = transcriptExtractor prog input T π := by
+    (hN : (permutationQueriesVcv T).length ≤ 2 ^ 128) (hacc : Accepts prog input π) :
+    extractorComputedByVcv (compile P) prog input T π = transcriptExtractor prog input T π := by
   change (CostMachine.output (compile P) _ _).bind (CostMachine.decodeExecution prog) = _
   rw [output_extractor F hS hN hacc]
   exact decodeExecution_extractorOutput _
 
 /-- **Knowledge soundness of the compiled extractor**: it agrees with `transcriptExtractor`
-(`knowledgeSoundness_holds`) on every accepted input of at most `2^128` queries. -/
+(`knowledgeSoundness_holds_vcv`) on every accepted input of at most `2^128` queries. -/
 theorem knowledgeSoundness_of_facts (F : ExtractorFacts P) (hS : StackFacts) :
-    KnowledgeSoundness (extractorComputedBy (compile P)) :=
-  knowledgeSoundness_of_agree (fun _ _ _ _ hN hacc ↦ extractorComputedBy_eq F hS hN hacc)
-    knowledgeSoundness_holds
+    KnowledgeSoundnessVcv (extractorComputedByVcv (compile P)) :=
+  knowledgeSoundness_of_agree_vcv (fun _ _ _ _ hN hacc ↦ extractorComputedBy_eq F hS hN hacc)
+    knowledgeSoundness_holds_vcv
 
 end
 

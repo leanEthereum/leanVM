@@ -1,6 +1,6 @@
 module
 
-public import Statement.RandomPermutation
+public import Common.RandomPermutation
 public import Common.DigestBytes
 
 @[expose] public section
@@ -14,8 +14,8 @@ its decoder (`spongeWith`, `Padding`); the Keccak state as `200` bytes, `32 + 10
 byte `8i + k` byte `k` of lane `i`), its blocks and Keccak-256's padding (`keccakPadding`); the real
 world of the indifferentiability game (`realGame`), the model's oracles on byte states (`KSpecB`,
 `permCallsB`, `runKB`); and the simulator's bookkeeping replayed from a transcript of permutation
-queries (`pathsOf`). The statement's own model is on lanes (`KState` of
-`Statement/RandomPermutation.lean`); `Common/Lanes.lean` relates the two.
+queries (`pathsOf`). The statement's own model is on lanes (`KeccakState` of
+`Statement/Keccak.lean`); `Common/Lanes.lean` relates the two.
 -/
 
 open OracleComp OracleSpec MeasureTheory

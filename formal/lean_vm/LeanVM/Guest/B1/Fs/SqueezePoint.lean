@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.CoreData
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `squeeze_point_from`

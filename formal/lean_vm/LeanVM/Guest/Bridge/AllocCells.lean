@@ -64,7 +64,7 @@ noncomputable def hintCellsK (fs : ℕ) (h : Prover.Exec.Hint) : Bool :=
 /-- **`cellsChk` of the `n` functions from index `j`**, by the recursors, for the kernel (`cellsFrom_spec`). -/
 noncomputable def cellsFrom (n : ℕ) : ℕ → Bool :=
   Nat.rec (motive := fun _ ↦ ℕ → Bool) (fun _ ↦ true)
-    (fun _ r j ↦ B2C.allR (fun p ↦ B2C.allR (hintCellsK (fsNAt j)) p.2) (fnAl j).d.2.2 &&
+    (fun _ r j ↦ ListK.allK (fnAl j).d.2.2 (fun p ↦ ListK.allK p.2 (hintCellsK (fsNAt j))) &&
       Exec.natSeq (Nat.succ j) r) n
 
 end
@@ -83,9 +83,9 @@ theorem cellsFrom_spec : ∀ (n j : ℕ), cellsFrom n j = true → ∀ i, j ≤ 
     change (_ && Exec.natSeq (Nat.succ j) (cellsFrom n)) = true at h
     rw [Exec.natSeq_eq, Bool.and_eq_true] at h
     rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
-    · rw [cellsChk, ← B2C.allR_eq, show hintCellsOk (fsNAt j) = hintCellsK (fsNAt j) from
+    · rw [cellsChk, ← ListK.allK_eq, show hintCellsOk (fsNAt j) = hintCellsK (fsNAt j) from
         funext fun h ↦ (hintCellsK_eq _ h).symm]
-      simpa only [← B2C.allR_eq] using h.1
+      simpa only [← ListK.allK_eq] using h.1
     · exact cellsFrom_spec n (j + 1) h.2 i hlt (by omega)
 
 /-- The functions from `0` to `nFns` pass the check, in three ranges. -/

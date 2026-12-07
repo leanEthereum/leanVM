@@ -16,6 +16,8 @@ import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # The radix-four layers' dispatch, soundly

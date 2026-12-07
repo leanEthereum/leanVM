@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Merkle.Meaning
+import Mathlib.Tactic.Ring
 
 /-!
 # `verify_merkle_cap`, from its source

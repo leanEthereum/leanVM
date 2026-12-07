@@ -9,7 +9,7 @@ import LeanVM.Ram.Decoder.CompiledReplay
 /-!
 # The fast decoder compiled: the signatures, the DA matrix, the hints
 
-`Guest/DecodeR/Xmss.lean`, `Sphincs.lean`, `Da.lean`, `Main.lean`: a leanXMSS and a leanSPHINCS
+`Guest/DecodeR/Main.lean`, `Sphincs.lean`, `Da.lean`: a leanXMSS and a leanSPHINCS
 signature off their frames (`xmssSigR`, `sphincsSigR`), the direct DA check's matrix (`dvWitR`),
 the batching's hints (`aggHintsR`).
 -/

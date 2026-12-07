@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Protocol.OpenWithHash
+import Mathlib.Tactic.Ring
 
 /-!
 # An opening skipped

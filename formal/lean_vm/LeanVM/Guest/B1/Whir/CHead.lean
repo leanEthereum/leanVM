@@ -12,6 +12,9 @@ public import LeanVM.Guest.B1.Whir.CLow
 import LeanVM.Guest.B1.Bits.GrindRc
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # The head, honestly

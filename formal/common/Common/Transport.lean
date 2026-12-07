@@ -9,10 +9,10 @@ public import Common.Rerun
 /-!
 # A SUF-CMA game through maps of the seeds, the keys, the answers and the forgeries
 
-A scheme of the statement (`Common.SufCma.Scheme`, over `π`) whose algorithms are a hash-query
+A scheme (`Common.SufCma.Scheme`, over `π`) whose algorithms are a hash-query
 scheme's (`Common.SufCma.SchemeWithHash`) with each query answered by Keccak-256 over `π`, through
 maps of the seeds, the keys, the signing answers and the forgeries, has the hash-query scheme's
-game, adversary by adversary (`forgeryGame_eq`: the adversary against the statement's scheme, its
+game, adversary by adversary (`forgeryGame_eq`: the adversary against the scheme, its
 public key, its signing answers and its forgery read through the maps, is one against the hash-query
 scheme, with the same queries, `mapAdversary_cost`).
 -/
@@ -88,7 +88,7 @@ abbrev hashGameImpl (S : SchemeWithHash Seed PK₁ SK₁ Req Resp₁ F₁) (sk :
       (WriterT (QueryLog (Req →ₒ Resp₁)) (OracleComp RandomPermutationOracles)) +
     loggedSigningOracleWithHash S sk
 
-/-- **The adversary's run, through the map**: run against the statement's scheme with the key
+/-- **The adversary's run, through the map**: run against the scheme with the key
 `skMap sk`, an adversary's run is its run against the hash-query scheme with the key `sk`, the
 signing answers read through `φ`, the log read through `φ`. -/
 theorem run_gameImpl (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁)
@@ -132,7 +132,7 @@ theorem run_gameImpl (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁
       refine bind_congr fun u ↦ ?_
       congr 1
 
-/-- The adversary against the hash-query scheme that runs `main` against the statement's: the
+/-- The adversary against the hash-query scheme that runs `main` against the scheme: the
 public key read through `pkMap`, the signing answers through `φ`, the forgery through `ψ`. -/
 def mapAdversary (pkMap : PK₁ → PK₂) (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁)
     (main : PK₂ → OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) F₂) (pk : PK₁) :
@@ -151,11 +151,11 @@ theorem mapAdversary_cost (pkMap : PK₁ → PK₂) (φ : Resp₁ → Resp₂) (
   · exact (isWeightBound_query _ _).mono le_rfl
   · exact isWeightBound_map _ ((isWeightBound_query _ _).mono le_rfl)
 
-/-- **The same game**: when the statement's scheme samples the hash-query scheme's seeds through
+/-- **The same game**: when the scheme samples the hash-query scheme's seeds through
 `seedMap`, generates the keys of `seedMap seed` as the hash-query scheme does of `seed` through
 `pkMap` and `skMap`, signs with `skMap sk` as it signs with `sk` through
 `φ`, verifies a forgery under `pkMap pk` as it verifies the forgery through `ψ` under `pk`, and
-wins on a log read through `φ` as it wins on the log with the forgery through `ψ`, the statement's
+wins on a log read through `φ` as it wins on the log with the forgery through `ψ`, the scheme's
 game against `main` is the hash-query game against `mapAdversary pkMap φ ψ main`. -/
 theorem forgeryGame_eq (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁)
     (S₂ : Scheme Seed₂ PK₂ SK₂ Req Resp₂ F₂) (seedMap : Seed₁ → Seed₂) (pkMap : PK₁ → PK₂)

@@ -9,6 +9,8 @@
 module
 
 public import LeanVM.Protocol.Compile.SpecRules.Bind
+import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Algebra.BigOperators.Ring.Finset
 
 /-!
 # Leaf specifications

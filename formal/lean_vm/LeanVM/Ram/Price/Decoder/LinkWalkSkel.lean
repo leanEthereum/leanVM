@@ -8,7 +8,7 @@ import LeanVM.Ram.Price.Decoder.LinkConst
 /-!
 # The decoder compiled: the deferring verifier's skeleton
 
-`decoderSkelN` (`Ram/Decoder/Walk.lean`) within its bounds, from the extractor's
+`decoderSkelN` (`Ram/Decoder/CompiledWalk.lean`) within its bounds, from the extractor's
 (`Ram/Price/Extractor/LinkAsmDecode.lean`): the announced sizes from the bytecode's length, the
 extractor's own compiled `sizesOfN` (`sizesOfN_le`), the final level's operations
 (`finalExtraFrom_le`), the whole body (`skBodyFullL_price_le`). **`decoderSkelN_price_le`**, and

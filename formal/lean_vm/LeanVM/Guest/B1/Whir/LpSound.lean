@@ -16,6 +16,8 @@ public import LeanVM.Guest.B1.Whir.DataSpecP
 import LeanVM.Guest.B1.Whir.Commit
 import LeanVM.Guest.B1.Whir.SqLoop
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `level_positions`, soundly

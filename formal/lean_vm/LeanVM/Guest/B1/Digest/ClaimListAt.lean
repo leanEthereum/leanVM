@@ -22,6 +22,8 @@ import LeanVM.Guest.B1.Sig.CwComplete
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # `claim_list_digest`, placed

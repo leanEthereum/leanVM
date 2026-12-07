@@ -25,8 +25,8 @@ env:
   LEAN_ABORT_ON_PANIC: "1"
 
 jobs:
-  # The statement: definitions and end statements only (`Statement/`), what every other job proves, and the
-  # `@[csimp]` lemmas of `fast_fields/`, which it requires.
+  # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
+  # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
   statement:
     runs-on: ubuntu-latest
     steps:
@@ -43,32 +43,37 @@ jobs:
         run: cargo run --release --manifest-path scripts/guest-export/Cargo.toml -- .
       - name: Forbid proof escapes
         run: |
-          python3 -I formal/tools/escape-scan.py formal/Statement formal/fast_fields
-      # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option), read
-      # as TOML so that no escape hides one, and no project's lakefile is Lean (`lakefile-scan.py`).
-      - name: Forbid kernel-skipping options in the lakefiles
+          python3 -I formal/tools/escape-scan.py formal/Statement
+      # No lakefile sets an option that skips the kernel (`debug.skipKernelTC`, any `debug.` option) or
+      # loads native code, read as TOML so that no escape hides one, no lakefile is Lean, the statement
+      # requires no package, and each proof project builds against `Statement/` alone: by its lakefile,
+      # by the manifest Lake materializes it from, and by no module of its own named as the statement's
+      # (`lakefile-scan.py`).
+      - name: Forbid kernel-skipping options in the lakefiles, the statement's requirements, and a shadow statement
         run: |
           bash formal/tools/test-lakefile-scan.sh
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
-      # The statement imports Mathlib, VCVio, CompPoly, `fast_fields` and itself, nothing of the proofs (and `fast_fields` only Mathlib, CompPoly and itself), and
-      # `import all` only of its own generated data (`Statement.Data`); an indented import line counts too.
-      - name: Keep the statement apart from the proofs
+      # The statement imports `Std.Data.HashMap` (beside Lean's prelude) and itself, nothing of the proofs or of any library, and
+      # `import all` only of its own generated data (`Statement.Data`), read as Lean reads a header.
+      - name: Keep the statement apart from the proofs and the libraries
         run: |
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/Statement \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+((Mathlib|VCVio|CompPoly|FastFields|Statement)\.|all[[:space:]]+Statement\.Data\.)' &&
-          ! grep -rnE '^[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import([[:space:]]|$)' --include='*.lean' --exclude-dir=.lake formal/fast_fields \
-              | grep -vE ':[0-9]+:[[:space:]]*((public|private)[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(Mathlib|CompPoly|FastFields)\.'
+          bash formal/tools/test-escape-scan.sh
+          bash formal/tools/test-import-scan.sh
+          python3 -I formal/tools/import-scan.py formal/Statement --allow Std.Data.HashMap Statement. --allow-all Statement.Data.
+      # `Statement/Fast/` holds proved `@[csimp]` fast forms of the statement's definitions and nothing else.
+      - name: Check that Statement/Fast holds only proved fast forms
+        run: |
+          bash formal/tools/test-fast-scan.sh
+          python3 -I formal/tools/fast-scan.py formal/Statement/Fast
       - name: Restore the Lake build
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
           path: |
             formal/Statement/.lake
-            !formal/Statement/.lake/packages/mathlib/.lake
-            formal/fast_fields/.lake/build
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/Statement/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Statement
@@ -77,7 +82,7 @@ jobs:
           test: false
           lint: false
           use-github-cache: false
-          use-mathlib-cache: auto
+          use-mathlib-cache: false
       # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
       - name: Huge pages without synchronous compaction
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
@@ -92,8 +97,6 @@ jobs:
         with:
           path: |
             formal/Statement/.lake
-            !formal/Statement/.lake/packages/mathlib/.lake
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
   common:
@@ -112,9 +115,8 @@ jobs:
             formal/common/.lake
             !formal/common/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
+          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/common
@@ -127,7 +129,6 @@ jobs:
             formal/common/.lake
             !formal/common/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - name: Test the axiom footprint checker
         run: bash formal/tools/test-axiom-footprint.sh
@@ -144,7 +145,9 @@ jobs:
             Common.indifferentiability Common.transfer Common.transfer2 \
             Common.keccak256_transfer Common.keccak256_transfer2 \
             Common.SufCma.rpm_le_romB Common.SufCma.stronglyUnforgeable_of_romBoundAdv \
-            Common.SeedDuplex.duplex_le 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            Common.SeedDuplex.duplex_le Rpm.Pr_run Rpm.SufCma.stronglyUnforgeable_iff_vcv \
+            LeanVM.Parameters.K.ringEquivBF LeanVM.Parameters.E.ringEquivExt \
+            LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
 
   lean-xmss-formalization:
     runs-on: ubuntu-latest
@@ -166,9 +169,8 @@ jobs:
             !formal/lean_xmss/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
+          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
       # elaborate the root module and with it the `#guard_msgs` check, and
@@ -187,7 +189,6 @@ jobs:
             !formal/lean_xmss/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # Lake replays a cached module's warnings, so a second build lists every one.
       - name: Forbid deprecated API
@@ -202,6 +203,7 @@ jobs:
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_xmss XmssSecurity \
             XmssSecurity.leanXmss_rom_adversary_bound XmssSecurity.leanXmss_rpm_security \
+            XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - uses: actions/upload-artifact@v4
         with:
@@ -227,9 +229,8 @@ jobs:
             !formal/lean_sphincs/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
+          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sphincs
@@ -253,7 +254,8 @@ jobs:
         run: |
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs FORS' \
-            Sphincs.leanSphincsStronglyUnforgeable FORS.Lifetimes.h26_layered_adversary \
+            Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
+            FORS.Lifetimes.h26_layered_adversary \
             FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
@@ -264,7 +266,6 @@ jobs:
             !formal/lean_sphincs/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
@@ -289,9 +290,8 @@ jobs:
             !formal/lean_da/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
+          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Builds the default target, whose root module checks the front-page theorems' axioms with
       # `#guard_msgs`.
       - uses: leanprover/lean-action@v1
@@ -312,7 +312,8 @@ jobs:
           set -o pipefail
           lake env bash ../tools/axiom-footprint.sh lean_da LeanDa \
             LeanDa.leanDa_complete LeanDa.leanDa_positionBinding_rpm LeanDa.leanDa_membershipSound_rpm \
-            LeanDa.commitCodewords_eq_commitCells 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            LeanDa.commitCodewords_eq_commitCells LeanDa.leanDaPositionBinding_iff_vcv \
+            LeanDa.leanDaMembershipSound_iff_vcv 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Save the Lake build
         if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -322,7 +323,6 @@ jobs:
             !formal/lean_da/.lake/packages/mathlib/.lake
             formal/common/.lake/build
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
@@ -381,11 +381,11 @@ jobs:
         if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         env:
-          KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/lean_vm/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*', 'formal/lean_xmss/lakefile.*', 'formal/lean_sphincs/lakefile.*', 'formal/lean_da/lakefile.*') }}
+          KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/lean_vm/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/lean_xmss/lakefile.*', 'formal/lean_sphincs/lakefile.*', 'formal/lean_da/lakefile.*') }}
         run: |
           [ -d /cache ] || exit 0
           sudo find /cache -mindepth 1 -maxdepth 1 ! -name "$KEY" ! -name lost+found -exec rm -rf {} +
-          for project in lean_vm common Statement fast_fields lean_xmss lean_sphincs lean_da; do
+          for project in lean_vm common Statement lean_xmss lean_sphincs lean_da; do
             sudo install -d -o "$(id -u)" -g "$(id -g)" "/cache/$KEY/$project"
             mkdir -p "formal/$project/.lake"
             sudo mount --bind "/cache/$KEY/$project" "formal/$project/.lake"

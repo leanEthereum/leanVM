@@ -14,6 +14,7 @@ public import LeanVM.Guest.B2C.Tail
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.Memory.Alloc
 public import LeanVM.Guest.Emit.Cells
+import Mathlib.Util.CompileInductive
 
 /-!
 # Completeness's checks on the kernel's walk
@@ -205,14 +206,6 @@ end Checks
 
 /-! ## The hooks -/
 
-/-- The companion with the fields every statement updates by a computation evaluated: the counts, the selectors
-named and the verdict. A statement sets `pend` to a literal, so it is left as it is. -/
-def forceC (c : CS) : CS :=
-  CS.casesOn (motive := fun _ ↦ CS) c fun cnt base nm ok ac pend ↦
-  C6.casesOn (motive := fun _ ↦ CS) cnt fun a b d e f g ↦
-  nseqK a fun a ↦ nseqK b fun b ↦ nseqK d fun d ↦ nseqK e fun e ↦ nseqK f fun f ↦ nseqK g fun g ↦
-  nseqK nm fun nm ↦ bseqK ok fun ok ↦ ⟨⟨a, b, d, e, f, g⟩, base, nm, ok, ac, pend⟩
-
 section Hooks
 
 variable (X : Ctx) (cl : Core.V → ℕ) (np : ℕ) (q : Q)
@@ -338,7 +331,6 @@ noncomputable def hooks : Hooks CS where
     | b :: bs => ⟨r.cnt, sJ, c0.nm, a.ok && pendOk r.pend && C6.le (spanAdd sA sJ a.cnt) b, bs, Nat.pred r.pend⟩
   matchOut c r := ⟨r.cnt, r.base, c.nm, r.ok, c.ac, r.pend⟩
   nil st c := ⟨spanAdd c.base st c.cnt, st, c.nm, c.ok, c.ac, 0⟩
-  force := forceC
 
 end Hooks
 
@@ -381,7 +373,8 @@ noncomputable def walkCutsH {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → 
   List.rec (motive := fun _ ↦ ℕ → List Check.Cut → Bool → St × C → (St × C) × Bool)
     (fun i cs ok p ↦ ((lNil p.1, H.nil p.1 p.2), ok && (cutsHere i p.1 cs).1 && (cutsHere i p.1 cs).2.isEmpty))
     (fun s _ r i cs ok p ↦ bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦
-      r (Nat.succ i) (cutsHere i p.1 cs).2 ok' (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2)))
+      r (Nat.succ i) (cutsHere i p.1 cs).2 ok'
+        (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2)))
 
 /-- `walkCutsH`'s pair is `walkLH`'s. -/
 theorem walkCutsH_fst {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) :
@@ -390,8 +383,8 @@ theorem walkCutsH_fst {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (
   | [], _, _, _, _ => rfl
   | s :: ss, i, cs, ok, p => by
     show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
-      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).1 =
-        walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))).1 =
+        walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))
     simp only [bseqK_eq]
     exact walkCutsH_fst H X cl fs np ss _ _ _ _
 
@@ -402,7 +395,7 @@ theorem walkCutsH_snd {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (
   | [], _, _, _, _ => rfl
   | s :: ss, i, cs, ok, p => by
     show (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCutsH H X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
-      (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).2 =
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))).2 =
         (bseqK (ok && (cutsHere i p.1 cs).1) fun ok' ↦ walkCuts X cl fs np ss (Nat.succ i) (cutsHere i p.1 cs).2 ok'
           (walkS X cl fs np s (chainOk s (forceS p.1)))).2
     simp only [bseqK_eq]

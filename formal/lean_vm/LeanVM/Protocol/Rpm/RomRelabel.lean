@@ -28,7 +28,7 @@ public import LeanVM.Protocol.WithHash
   one oracle query per query of the adversary to `π` or `π⁻¹`.
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -264,6 +264,6 @@ theorem isWeightBound_romAdv {A : DetAdversary} {Q : ℕ} (hA : A.IsTotalQueryBo
   exact Common.isWeightBound_map _ (Common.isWeightBound_run_simulateQ _ wR wHF
     isWeightBound_advImpl2 (isWeightBound_advR hA) _)
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

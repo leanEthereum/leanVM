@@ -25,6 +25,7 @@ public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Opening.LeafRun
 %s
 import LeanVM.Guest.KernelLit
+import LeanVM.Guest.B1.Opening.TemplatesK
 
 namespace LeanVM.Guest.B1
 
@@ -41,7 +42,8 @@ for k in range(4):
     part = [sp for sp in specs if gen.chunk_of(sp[0], 4) == k]
     out = [HEAD % (k, k, gen.pack_imports(sp[0] for sp in part).rstrip('\n'))]
     for n, tmpl, thm, _, _, _ in part:
-        out.append('/-- `%s`. -/\nkernel_rfl %s : (Fn.«%s».core).body = %s\n' % (n, thm, gen.key_of(n), tmpl))
+        out.append('/-- `%s`. -/\nkernel_rfl %s : (Fn.«%s».core).body = %s on_copies\n'
+                   % (n, thm, gen.key_of(n), tmpl))
     # one declaration for the module's leaf runs: the kernel's cache then serves every body
     out.append('/-- The bodies are leaf runs: one decision, in which the kernel reads a value\'s number once. -/\n'
                'theorem l0Runs_%d :\n    (%s\n      true%s) = true := by\n  decide +kernel\n'

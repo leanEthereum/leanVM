@@ -1,8 +1,6 @@
 module
 
 public import ArkLib.Data.Polynomial.UniversalHenselNumerator
-public import Mathlib.Algebra.MvPolynomial.Degrees
-public import Mathlib.FieldTheory.RatFunc.Basic
 public import Mathlib.Algebra.MvPolynomial.PDeriv
 public import Mathlib.FieldTheory.RatFunc.AsPolynomial
 import Mathlib.Tactic.Polynomial.Basic

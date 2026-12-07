@@ -29,6 +29,7 @@ import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # Flat bodies, exact

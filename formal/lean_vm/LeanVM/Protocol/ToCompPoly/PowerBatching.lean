@@ -16,7 +16,6 @@ module
 
 public import LeanVM.Protocol.ToCompPoly.Multilinear
 import Mathlib.Algebra.Polynomial.Roots
-import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.Polynomial.Eval.Defs
 public import Mathlib.Algebra.Polynomial.Degree.Defs
 

@@ -11,6 +11,7 @@ import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Common.Run
 import VCVio.EvalDist.ProbabilityNotation
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The GKR walk on the carried sponge

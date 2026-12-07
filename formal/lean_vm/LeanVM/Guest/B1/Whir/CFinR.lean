@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CFinEval
 import LeanVM.Guest.B1.Whir.ResLoop
+import Mathlib.Tactic.Ring
 
 /-!
 # The residual steps, in order

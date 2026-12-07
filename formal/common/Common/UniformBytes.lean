@@ -2,7 +2,7 @@ module
 
 public import Statement.HashSignatures
 public import Mathlib.Data.Fintype.EquivFin
-public import VCVio.OracleComp.Constructions.SampleableType.Basic
+public import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 @[expose] public section
 

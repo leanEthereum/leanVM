@@ -17,6 +17,8 @@ public import LeanVM.Guest.CoreMode.StmtWalk
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Guest.CoreIds
+import Mathlib.Tactic.NormNum
+public import LeanVM.Guest.Memory.Size
 
 /-!
 # Counts within a ratio of the words, by index
@@ -110,7 +112,8 @@ noncomputable def idxMask (l : List ℕ) : ℕ :=
 /-- **`krClosedAt` for the kernel** (`krClosedAtK_eq`): the calls listed by the recursor, compared by `natsBeq`,
 membership in `J` a bit of `idxMask J`, which a check computes once. -/
 noncomputable def krClosedAtK (J : List ℕ) (C : ℕ → List ℕ) (i : ℕ) : Bool :=
-  B1.natsBeq (CoreMode.stmtsFold ownCalleesK (elemR coreProgram i default).body []) ((C i).map krName) &&
+  B2C.natsBeq (CoreMode.stmtsFold ownCalleesK (elemR coreProgram i default).body [])
+      ((C i).map krName) &&
     (C i).all fun k => Nat.beq (Nat.land (Nat.shiftRight (idxMask J) k) 1) 1 && Nat.blt k coreProgram.length
 
 theorem ownCalleesK_eq : ownCalleesK = fun s acc => ownCallees s ++ acc := by
@@ -133,8 +136,7 @@ theorem krClosedAtK_eq : @krClosedAtK = @krClosedAt := by
     rcases Nat.mod_two_eq_zero_or_one (idxMask J / 2 ^ k) with h | h
     · simp [h]; rfl
     · simp [h]
-  have hb (a b : List ℕ) : B1.natsBeq a b = (a == b) := Bool.eq_iff_iff.mpr (by simp [B1.natsBeq_iff])
-  simp only [krClosedAtK, krClosedAt, hm, hb, ownCalleesK_eq, blockCalleesK]
+  simp only [krClosedAtK, krClosedAt, hm, B2C.natsBeq_eq, ownCalleesK_eq, blockCalleesK]
 
 theorem krRatioAt_spec {A : Opcode → ℕ} {i : ℕ} (h : krRatioAt A i = true) (op : Opcode) :
     1000 * (plumbOf (i + 1)).pmax.getD (opIdx op) 0 ≤ A op * fsN (i + 1) := by

@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Common.Sponge
 import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.Vc
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `opening_tail_round`

@@ -14,6 +14,7 @@ public import LeanVM.Prover.WhirTables
 import LeanVM.Protocol.Whir.SubspaceAt
 import LeanVM.Prover.Mle
 import LeanVM.Prover.Ntt
+import Mathlib.Algebra.CharP.Two
 
 namespace LeanVM.Protocol.Whir.Complete
 
@@ -146,8 +147,9 @@ private theorem samplesOnly_sampleQueriesAux (depth : ℕ) : ∀ (fuel rem : ℕ
     · simp only [sampleQueriesAux, h0, ite_false, VerifierProgram.bind_eq,
         VerifierProgram.pure_eq, VerifierProgram.sampleChallenge, VerifierProgram.bind]
       intro c
-      refine Follows.samplesOnly_bind (fun b hb q hq ↦ ?_) _
+      refine Follows.samplesOnly_bind (fun b hb ↦ ?_) _
         (samplesOnly_sampleQueriesAux depth fuel _)
+      intro q hq
       rcases List.mem_append.mp hq with hq | hq
       · obtain ⟨c, -, rfl⟩ := List.mem_map.mp hq
         exact Nat.mod_lt _ (Nat.two_pow_pos _)

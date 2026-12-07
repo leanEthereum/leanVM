@@ -11,6 +11,8 @@ public import LeanVM.Guest.CoreMode.HeapLocSig
 import LeanVM.Guest.CoreMode.HeapLocDef
 public import LeanVM.Guest.CoreMode.HeapLocStep
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # Along a statement's items

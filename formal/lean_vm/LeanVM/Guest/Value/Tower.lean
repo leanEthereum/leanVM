@@ -10,8 +10,11 @@ module
 
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
-import CompPoly.Fields.Binary.BF64.Impl
 public import Statement.Verifier.Multilinear
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The tower, as the guest reads it
@@ -150,11 +153,9 @@ def coordBasis (i : ℕ) : E := eOfNat128 (2 ^ i)
 theorem kToNat_ofBits (n : ℕ) : kToNat (K.ofBits n) = n % 2 ^ 64 := by
   simp [kToNat, K.ofBits]
 
-theorem ofBits_kToNat (a : K) : K.ofBits (kToNat a) = a := by
-  apply BF64.toBitVec_injective
-  simp [K.ofBits, kToNat]
+theorem ofBits_kToNat (a : K) : K.ofBits (kToNat a) = a := K.ofBits_toNat a
 
-theorem kToNat_lt (a : K) : kToNat a < 2 ^ 64 := a.toBitVec.isLt
+theorem kToNat_lt (a : K) : kToNat a < 2 ^ 64 := a.lane.toBitVec.isLt
 
 theorem eOfNat_eq_ofLimbs (n : ℕ) : eOfNat n = E.ofLimbs (K.ofBits n) 0 := ofK_eq_ofLimbs _
 

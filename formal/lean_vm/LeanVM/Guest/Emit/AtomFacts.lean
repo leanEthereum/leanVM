@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CheckSound
 public import LeanVM.Guest.Local.Step
 import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # An atom's instructions

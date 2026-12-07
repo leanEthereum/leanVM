@@ -13,6 +13,9 @@ import LeanVM.Guest.Value.KeccakEval
 import LeanVM.Guest.Value.Tower
 import LeanVM.KernelRfl
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The cells of a Keccak state

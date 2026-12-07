@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapLocRow
 public import LeanVM.Guest.CoreMode.HeapFactWit
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Items against the rows live at their position
