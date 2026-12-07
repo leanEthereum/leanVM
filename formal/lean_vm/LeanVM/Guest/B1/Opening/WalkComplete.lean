@@ -17,6 +17,8 @@ import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A walk, completeness

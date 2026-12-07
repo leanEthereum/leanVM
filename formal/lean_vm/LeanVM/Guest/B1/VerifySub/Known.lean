@@ -19,6 +19,8 @@ public import LeanVM.Guest.B1.VerifySub.Template
 import LeanVM.Guest.B1.Bits.Log2
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Algebra.Order.BigOperators.Group.List
 
 /-!
 # The columns' logs, from the placement and the stack's log

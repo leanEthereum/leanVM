@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.Sig.SphincsSoundDigest
 import LeanVM.Guest.B1.Sig.CompleteKit
 import LeanVM.Guest.B1.Sig.CodewordComplete
 import LeanVM.Guest.B1.Sig.CwComplete
+import Mathlib.Tactic.NormNum
 
 /-!
 # The digest's fields and check, complete

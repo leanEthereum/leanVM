@@ -15,6 +15,7 @@ import LeanVM.Guest.B1.Sig.SphincsSoundWots
 import LeanVM.Guest.B1.Sig.SpWotsLinksAll
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.sp_wots
+import Common.SequenceFin
 public import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
 import LeanVM.Guest.B1.Sig.SphincsHash
 import LeanVM.Guest.B1.Sig.CwComplete
@@ -106,7 +107,8 @@ theorem spDigitsOf_eq (digest : Digest) (i : Sphincs.ChainIndex) :
 theorem spDigitsOf_sum {digest : Digest}
     (hT : Sphincs.TargetSum.Valid (Sphincs.TargetSum.base2bDigits digest)) :
     ∑ i ∈ Finset.range 64, spDigitsOf digest i = 128 := by
-  unfold Sphincs.TargetSum.Valid HashSig.digitSum at hT
+  unfold Sphincs.TargetSum.Valid at hT
+  rw [Common.digitSum_eq_sum] at hT
   simp only [spDigitsOf_eq] at hT
   rw [Fin.sum_univ_eq_sum_range (fun i => spDigitsOf digest i)] at hT
   exact hT

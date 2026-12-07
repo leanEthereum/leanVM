@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.CoreMode.Frame
 public import LeanVM.Guest.Check
 public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Util.CompileInductive
 
 /-!
 # The frame walk, for the kernel

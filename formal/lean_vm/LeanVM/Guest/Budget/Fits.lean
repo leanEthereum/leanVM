@@ -105,8 +105,8 @@ theorem coverageSlots_le (hlim : DeployedLimitsB s w) : coverageSlots w ≤ 2048
 /-- The declared claims, at most the claims held (`SignatureClaimsHeld`'s sub-multisets). -/
 theorem declared_le (held : SignatureClaimsHeld s w) :
     s.claims.xmss.length + s.claims.sphincs.length ≤ coverageSlots w := by
-  have h1 := held.2.2.1.length_le
-  have h2 := held.2.2.2.length_le
+  have h1 := List.Subperm.length_le held.2.2.1
+  have h2 := List.Subperm.length_le held.2.2.2
   simp only [List.length_append, List.length_map, List.length_flatten, List.map_map,
     Function.comp_def] at h1 h2
   simp only [coverageSlots, List.sum_map_add]

@@ -27,34 +27,15 @@ name = "statement"
 path = "../Statement"
 
 [[require]]
-name = "fast_fields"
-path = "../fast_fields"
-
-[[require]]
 name = "Kraken"
 git = "https://github.com/kevaundray/kraken"
 rev = "6930e39c710ac5e5307612e985f97520858023ab"
-
-[[require]]
-name = "CompPoly"
-git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "afb9b1363984a70f10e24bd597f6ff40ebc8afbb"
 
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
 git = "https://github.com/leanprover-community/mathlib4"
 rev = "v4.36.0"
-
-[[require]]
-name = "VCVio"
-git = "https://github.com/Verified-zkEVM/VCVio.git"
-rev = "f1e63c780de398fb62206dd5890f27e1ad64e0e6"
-
-[[require]]
-name = "PolyFun"
-git = "https://github.com/Verified-zkEVM/PolyFun"
-rev = "528b3b1fda285487e55704409bd1b058dc18fcad"
 
 [[input_file]]
 name = "rustcArmInputs"

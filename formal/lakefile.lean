@@ -2,10 +2,10 @@ import Lake
 open Lake DSL
 
 /-!
-The root is no Lean project: the statement package `Statement`, its dependency `fast_fields`, and the seven proof
-projects `common`, `lean_vm`, `lean_xmss`, `lean_sphincs`, `lean_da`, `elf` and `lean_sig_asm` are each built in
-its own directory. `lake build` here runs `check-all.sh`, which builds and checks them one after another as
-`.github/workflows/lean.yml` does.
+The root is no Lean project: the statement package `Statement` and the seven proof projects
+`common`, `lean_vm`, `lean_xmss`, `lean_sphincs`, `lean_da`, `elf` and `lean_sig_asm` are each
+built in its own directory. `lake build` here runs `check-all.sh`, which builds and checks them
+one after another as `.github/workflows/lean.yml` does.
 -/
 
 package leanerVM

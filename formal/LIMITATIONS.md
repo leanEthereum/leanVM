@@ -16,3 +16,4 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.
 - The proofs of the leanSPHINCS verifier's x86-64 and AArch64 machine code (`lean_sig_asm`) rest on what [`lean_sig_asm/TCB.md`](lean_sig_asm/TCB.md) lists as checked or trusted, not proved.
+- The kernel checks each declaration once, when the build adds it; nothing replays the compiled modules but those of the machine-code proofs (`elf`, `lean_sig_asm`, by `tools/kernel-replay.sh`). The scans (`formal/tools`) forbid the ways to skip that check they can see in the source, but a metaprogram that builds an option name from pieces is out of their reach.

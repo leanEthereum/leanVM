@@ -2,6 +2,10 @@ module
 
 public import LeanVM.Ram.Code.Basic
 import LeanVM.Ram.Repr
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Order.Basic
+import Batteries.Tactic.PermuteGoals
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Arrays at the heap pointer

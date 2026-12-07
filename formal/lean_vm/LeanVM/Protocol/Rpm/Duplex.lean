@@ -33,7 +33,7 @@ The proofs carry a postcondition (`DuplexP`): a computation follows the discipli
 answers `hist`, and each of its outcomes satisfies `Q` with the answers at its end.
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
@@ -442,6 +442,6 @@ theorem duplexVm_romHonestComp (prog : LeanIsaProgram) (input : PublicInput) (S 
   exact (duplexP_seedWith _ _ []).bind fun seed h' hs ↦
     (duplexP_proveFromM _ _ _ _ _ _ _ hs).bind fun _ _ _ ↦ duplexP_pure trivial
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv
 
 end

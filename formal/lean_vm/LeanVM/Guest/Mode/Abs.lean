@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Mode.Bucket
 public import Statement.Prover.Execute
+import Mathlib.Util.CompileInductive
 
 /-!
 # The frame walk's domain

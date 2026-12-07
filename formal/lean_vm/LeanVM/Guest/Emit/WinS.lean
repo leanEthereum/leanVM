@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Emit.WinC
 public import LeanVM.Guest.Emit.ShareK
+import Mathlib.Tactic.Set
 
 /-!
 # Sharing in windows
@@ -188,8 +189,8 @@ theorem walkLH_apS : ∀ (ss : List Core.Stmt), ApS o tb (walkLH H X cl fs np ss
     rw [lNil_app]
     rfl
   | s :: ss, st, c => by
-    show walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), (H).force c)) =
-      papS o tb (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c)))
+    show walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), c)) =
+      papS o tb (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c)))
     rw [forceS_eq, forceS_eq, chainOk_app, walkSH_apS s]
     exact walkLH_apS ss _ _
 
@@ -212,8 +213,8 @@ end
 theorem walkPH_apS : ∀ (ss : List Core.Stmt), ApS o tb (walkPH H X cl fs np ss)
   | [], _, _ => rfl
   | s :: ss, st, c => by
-    show walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), (H).force c)) =
-      papS o tb (walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c)))
+    show walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), c)) =
+      papS o tb (walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c)))
     rw [forceS_eq, forceS_eq, chainOk_app, walkSH_apS X loc q fs np o tb s]
     exact walkPH_apS ss _ _
 

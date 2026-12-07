@@ -7,6 +7,7 @@
 module
 
 public import Statement.Field
+import Mathlib.Data.Nat.Notation
 
 /-!
 # The readers over a logarithm

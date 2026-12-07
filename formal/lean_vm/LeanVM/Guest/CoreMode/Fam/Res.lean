@@ -16,6 +16,7 @@ public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.EndExecEntry
 import LeanVM.Guest.ExecDecodable
 import LeanVM.Guest.Bytecode
+import Mathlib.Tactic.NormNum
 
 /-!
 # The residuals at the honest frames

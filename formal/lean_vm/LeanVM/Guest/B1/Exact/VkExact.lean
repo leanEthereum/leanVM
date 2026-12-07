@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_keccak`'s own hints

@@ -34,7 +34,7 @@ for k, part in enumerate(parts):
                    "The bodies of the `opening_queries` specializations in the core packs `P{j}`, `j %% 4 = %d`, of their loop\n  helpers and, at level 0, of `opening_first`, are the templates (definitional equalities the kernel checks,\n  `kernel_rfl`)." % k,
                    'public import LeanVM.Guest.B1.Opening.QueriesLoops\n'
                    + gen.pack_imports(x for d in part for x in (d['name'], d['loop'], d['first']) if x).rstrip('\n')
-                   + '\nimport LeanVM.Guest.KernelLit')]
+                   + '\nimport LeanVM.Guest.KernelLit\nimport LeanVM.Guest.B1.Opening.TemplatesK')]
     for d in part:
         sh = shape(d)
         key, loop = gen.key_of(d['name']), gen.stable[d['loop']]
@@ -42,14 +42,14 @@ for k, part in enumerate(parts):
         loopT = ('oqLoop1T %s.oq level0RowsFns fn_idx%% «%s»' % (sh, loop)) if d['base'] == 1 else \
                 ('oqLoop0T %s.oq fn_idx%% «%s»' % (sh, loop))
         out.append('''/-- `%s`. -/
-kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq %s fn_idx%% «%s»
+kernel_rfl oqBody_%s : (Fn.«%s».core).body = oqMainT %s.oq %s fn_idx%% «%s» on_copies
 
 /-- `%s`. -/
-kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s
+kernel_rfl oqLoopBody_%s : (Fn.«%s».core).body = %s on_copies
 ''' % (d['name'], key, key, sh, first, loop, loop, key, loop, loopT))
         if d['first']:
             out.append('''/-- `%s`. -/
-kernel_rfl oqFirstBody_%s : (Fn.«%s».core).body = oqFirstT %s.oq level0RowFns
+kernel_rfl oqFirstBody_%s : (Fn.«%s».core).body = oqFirstT %s.oq level0RowFns on_copies
 ''' % (d['first'], key, gen.stable[d['first']], sh))
     out.append('end\nend LeanVM.Guest.B1\n')
     genfiles.write(D + 'QueriesBody%d.lean' % k, gen.wrap('\n'.join(out)))

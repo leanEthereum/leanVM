@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.B1.Sig.XmssGroups
 public import LeanVM.Guest.B1.Sig.Codeword
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.NormNum
 
 /-!
 # The codeword's groups of four, sound

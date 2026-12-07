@@ -8,6 +8,8 @@
 module
 
 public import Statement.Verifier.Whir
+import Common.FieldLaws
+import Mathlib.Tactic.Positivity
 
 /-!
 # A query's fold, algebraically

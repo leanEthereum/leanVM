@@ -21,6 +21,7 @@ import LeanVM.Guest.B1.Fwd.PureIn
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_layer`, complete and placed

@@ -1,6 +1,6 @@
 module
 
-public import Statement.RandomPermutation
+public import Common.RandomPermutation
 public import VCVio.OracleComp.QueryTracking.WriterCost
 
 @[expose] public section

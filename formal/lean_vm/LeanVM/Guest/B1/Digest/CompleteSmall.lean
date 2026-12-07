@@ -16,6 +16,7 @@ public import LeanVM.Guest.B1.Digest.Interface
 import LeanVM.Guest.Vc
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # Small functions, completely

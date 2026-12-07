@@ -50,16 +50,16 @@ theorem fwdHD_set (d : Dict) (x x' y : KeccakState) :
 
 theorem fwdHD_foldl_or (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
     (x : KeccakState) :
-    fwdHD (qs.foldl fwdHStepD d) x = (fwdHD d x).or (Rpm.firstForward qs x) := by
+    fwdHD (qs.foldl fwdHStepD d) x = (fwdHD d x).or (RpmVcv.firstForward qs x) := by
   induction qs generalizing d with
-  | nil => simp [Rpm.firstForward]
+  | nil => simp [RpmVcv.firstForward]
   | cons q qs ih =>
     rw [List.foldl_cons, ih]
     obtain ⟨q, y⟩ := q
     cases q with
-    | inverse z => simp [fwdHStepD, Rpm.firstForward]
+    | inverse z => simp [fwdHStepD, RpmVcv.firstForward]
     | forward z =>
-      simp only [fwdHStepD, Rpm.firstForward, List.find?_cons]
+      simp only [fwdHStepD, RpmVcv.firstForward, List.find?_cons]
       by_cases hd : d.get (tagKey tagHash (packState z)) = 0
       · simp only [hd, ↓reduceIte, fwdHD_set]
         by_cases hx : z = x

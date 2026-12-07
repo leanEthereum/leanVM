@@ -13,6 +13,7 @@ import LeanVM.ToMathlib.List
 import LeanVM.Guest.B1.Da.AtBase
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Main.KidsT
+import Mathlib.Tactic.Ring
 
 /-!
 # `main` on an honest run, its callees discharged

@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.da_levels__L
 public import LeanVM.Guest.B1.Main.Loops
 public import LeanVM.Guest.B1.Da.Interface
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # The specializations of `da_levels`

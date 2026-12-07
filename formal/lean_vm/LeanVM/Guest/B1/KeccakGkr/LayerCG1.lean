@@ -14,6 +14,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.keccak_layer__L
 public import LeanVM.Guest.B1.KeccakGkr.LayerCB
 public import LeanVM.Guest.B1.KeccakGkr.LayerCA
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The sections and the stores

@@ -12,6 +12,9 @@ public import Statement.Verifier.Transcript
 public import LeanVM.Guest.Word
 import LeanVM.ToMathlib.List
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The sponge over message cells

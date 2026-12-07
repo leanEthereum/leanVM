@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.B1.Eq.PlusOne
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The index factors, `1 + ζ` and the shared tables

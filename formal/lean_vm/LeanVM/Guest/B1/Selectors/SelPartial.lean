@@ -15,6 +15,8 @@ public import LeanVM.Guest.B1.Selectors.ColumnSelector
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Positivity
 
 /-!
 # `sel_partial_nibble`

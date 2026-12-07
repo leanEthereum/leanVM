@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Whir.CBlk
 public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.CCalls
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Positivity
 
 /-!
 # A level's message, honestly
@@ -91,7 +92,7 @@ theorem osFinalMsg_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf 
       have hargs : (st.fs ++ [cu.2.1, (osFmsg c)]).map (fun i ↦ σ1 (.n i)) =
           st.fsv σ ++ [st.cur σ, σ (.n (osFmsg c))] := by
         simp only [List.map_append, List.map_cons, List.map_nil, OsSt.fsv]
-        congr 1
+        refine congrArg₂ (· ++ ·) ?_ ?_
         · exact List.map_congr_left fun f hf ↦ ha1 f (hsf.below.fs f hf)
         · rw [e, ha1 (osFmsg c) (by have := hsf.k; show osB c + 12 < st.k; omega)]; rfl
       rw [hargs]

@@ -20,6 +20,8 @@ import LeanVM.Guest.B1.Gkr.VbgC
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # `verify_bus_gkr`, placed

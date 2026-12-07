@@ -13,7 +13,7 @@ public import CompPoly.Univariate.Basic
 
 namespace LeanVM.Ram.Lang
 
-open LeanVM LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile
 
 @[expose] public section
 

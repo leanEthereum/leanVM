@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Bridge.AlignDefs
 public import LeanVM.Guest.B2C.KernelList
 public import LeanVM.Guest.Memory.Alloc
+import Mathlib.Util.CompileInductive
 
 /-!
 # The jump cells' data
@@ -168,14 +169,8 @@ noncomputable def jcDataD (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (
 
 /-! ## The kernel form -/
 
-/-- Lists of numbers compared by `Nat.beq`. -/
-def natsBeq : List ℕ → List ℕ → Bool
-  | [], [] => true
-  | a :: as, b :: bs => Nat.beq a b && natsBeq as bs
-  | _, _ => false
-
 /-- `sitesUniq`, the lists compared by `natsBeq`. -/
-def sitesUniqK : List Site → Bool
+noncomputable def sitesUniqK : List Site → Bool
   | [] => true
   | s :: ss => ss.all (fun s' ↦ !(natsBeq s'.args s.args && natsBeq s'.rets s.rets)) && sitesUniqK ss
 
@@ -220,9 +215,9 @@ noncomputable def jcDataK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (
   (!loopK fn || (!main && loopChkK fn p)) &&
   (p.stat.all (fun q ↦ match q.2 with
     | .fpg S => S == 0 || (loopK fn && S == n)
-    | _ => true) || B2C.allR (fun
+    | _ => true) || ListK.allK code (fun
     | .jump _ _ q => !((badNext p n (loopK fn)).contains q)
-    | _ => true) code) &&
+    | _ => true)) &&
   p.nxt.all (nxtChk n C (loopK fn) main)
 
 /-- `jcDataK` but the walk of the body's conditions and selectors (`blockB`), which a caller fuses with its own walk
@@ -239,22 +234,14 @@ noncomputable def jcRestK (p : Plumb) (n : ℕ) (C : Check.Cert) (extra : List (
   (!loopK fn || (!main && loopChkK fn p)) &&
   (p.stat.all (fun q ↦ match q.2 with
     | .fpg S => S == 0 || (loopK fn && S == n)
-    | _ => true) || B2C.allR (fun
+    | _ => true) || ListK.allK code (fun
     | .jump _ _ q => !((badNext p n (loopK fn)).contains q)
-    | _ => true) code) &&
+    | _ => true)) &&
   p.nxt.all (nxtChk n C (loopK fn) main)
 
 end
 
 public section
-
-private theorem natsBeq_eq : ∀ a b : List ℕ, natsBeq a b = (a == b)
-  | [], [] => rfl
-  | a :: as, b :: bs => by
-    simp only [natsBeq, natsBeq_eq as bs, List.cons_beq_cons]
-    congr 1
-  | [], _ :: _ => rfl
-  | _ :: _, [] => rfl
 
 private theorem sitesUniqK_eq : ∀ ss : List Site, sitesUniqK ss = sitesUniq ss
   | [] => rfl
@@ -311,7 +298,7 @@ theorem jcDataD_of_K {p : Plumb} {n : ℕ} {C : Check.Cert} {extra : List (ℕ �
   rw [loopChkK_eq, loopK_eq]
   congr
   · exact (sitesUniqK_eq _).symm
-  · rw [B2C.allR_eq]
+  · rw [ListK.allK_eq]
     congr 1
     funext ins
     cases ins <;> simp only [nextChk_eq]

@@ -8,6 +8,7 @@ module
 
 import LeanVM.Guest.Bridge.AlignRun
 public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Tactic.Conv
 
 /-!
 # Slices

@@ -25,7 +25,7 @@ namespace LeanVM.Guest.Limits
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 
 /-- The digest an opening's climb reaches from `node` at `leafPosition` over `path`. -/
-def climbTo (node : Digest256) (leafPosition : ℕ) (path : List Digest256) : Digest256 :=
+def climbTo (node : Digest256) (leafPosition : Nat) (path : List Digest256) : Digest256 :=
   Id.run (climb (m := Id) keccakF1600 node leafPosition path)
 
 end LeanVM.Guest.Limits

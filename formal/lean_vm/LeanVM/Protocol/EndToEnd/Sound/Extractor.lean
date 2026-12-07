@@ -14,10 +14,9 @@ public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.WithHash
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 public import LeanVM.Protocol.Compile.Rom.History
-import Mathlib.Tactic.Basify
 import VCVio.EvalDist.Monad.Basic
-public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
-public import ArkLib.Data.CodingTheory.ReedSolomon
+import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
+import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Univariate.Lagrange
 import LeanVM.Protocol.EndToEnd.Sound.Theorem
 import LeanVM.Protocol.WithHashBridge

@@ -20,6 +20,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerW
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The position rounds, completely

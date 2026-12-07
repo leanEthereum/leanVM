@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkCM
 import LeanVM.Guest.B1.KeccakGkr.FlatGI
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The frames

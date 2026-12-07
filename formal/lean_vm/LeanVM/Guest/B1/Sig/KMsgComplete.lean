@@ -9,6 +9,10 @@ module
 
 public import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.CompleteBasic
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Tactic.SplitIfs
+import Mathlib.Tactic.Set
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The Keccak message, complete

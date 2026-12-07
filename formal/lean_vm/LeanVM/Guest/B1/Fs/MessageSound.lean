@@ -19,6 +19,8 @@ import LeanVM.Guest.Data.ValNames.opening_message__L8_L1
 meta import LeanVM.KernelRfl
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `opening_message`: groups and soundness

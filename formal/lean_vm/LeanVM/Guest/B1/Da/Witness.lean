@@ -73,7 +73,7 @@ theorem witness_eq {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw 
   simp only [daRows, List.getElem_map, List.getElem_range]
   have hl := hrow _ (List.getElem_mem h1)
   simp only [LeanDa.logM] at hl
-  refine (flatMap_blocks rows[i] 0 (by rw [hl]; norm_num) _ (wSyms_length ⟨rows⟩ hrow i)
+  refine (flatMap_blocks rows[i] 0 (by rw [hl]) _ (wSyms_length ⟨rows⟩ hrow i)
     fun j hj => ?_).symm
   simp only [wSyms, h1, hj, and_self, ite_true, LeanDa.listCell, LeanDa.cellSymbols,
     List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, Option.getD_some, mul_comm j 128]
@@ -97,7 +97,7 @@ theorem wDot {w : LeanVM.Da.MatrixWitness} {root : Digest256} {z : E} (hw : w.Op
       ((List.range 128).flatMap (wSyms w i)).getD b 0 =
       dualAt z b * ((List.range 128).flatMap (wSyms w i)).getD b 0 := fun b => by
     rw [dualAt_eq]
-  rw [he, LeanDa.innerProduct, Finset.sum_congr rfl fun b _ => hfun b,
+  rw [he, LeanDa.innerProduct_eq_sum, Finset.sum_congr rfl fun b _ => hfun b,
     Fin.sum_univ_eq_sum_range (fun b => dualAt z b *
       ((List.range 128).flatMap (wSyms w i)).getD b 0) (2 ^ 14),
     show 2 ^ 14 = 128 * 128 by norm_num, Finset.sum_range_mul 128 128] at hrow

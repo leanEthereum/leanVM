@@ -21,6 +21,8 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Bridge.AlignDefs
 import LeanVM.Guest.Bridge.AlignRun
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `exponent_tables`

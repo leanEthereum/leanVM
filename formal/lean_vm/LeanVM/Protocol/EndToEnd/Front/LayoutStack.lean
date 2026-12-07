@@ -20,7 +20,6 @@ Facts about the transcriptions of `crates/verifier/src/multilinear.rs` at leanVM
 * `stackOffsets_eq`: the order of `stack_offsets`, sorted by "larger first, ties by index", is
   the *stable* sort of the indices by size (`mergeSort_range_stackLe`), and the offsets are the
   prefix sums of the heights in that order (`placeFold_getElem?`, `placeFold_snd`);
-* `log2Ceil_eq_clog`: `log2_ceil` is `Nat.clog 2`;
 * `stackPoint_aligned`, `stackPoint_slice`: a placed point is the claim's point followed by the
   bits of the index above the window, the slot bits below the window for a slice placement.
 -/
@@ -162,26 +161,6 @@ theorem stackOffsets_eq (sizes : List ℕ) :
   simp only
   rw [← mergeSort_range_stackLe]
   rfl
-
-/-! ## `log2_ceil` -/
-
-/-- `log2_ceil` is the ceiling logarithm. -/
-theorem log2Ceil_eq_clog (t : ℕ) : log2Ceil t = Nat.clog 2 t := by
-  rcases Nat.lt_or_ge t 2 with ht | ht
-  · interval_cases t <;> rfl
-  · have hm : t - 1 ≠ 0 := by omega
-    have hL : log2Ceil t = Nat.log2 (t - 1) + 1 := by
-      simp [log2Ceil, bitLength, hm]
-    have hup : t - 1 < 2 ^ (Nat.log2 (t - 1) + 1) := Nat.lt_log2_self
-    have hlo : 2 ^ Nat.log2 (t - 1) ≤ t - 1 := Nat.log2_self_le hm
-    rw [hL]
-    apply le_antisymm
-    · by_contra h
-      have h' : Nat.clog 2 t ≤ Nat.log2 (t - 1) := by omega
-      rw [Nat.clog_le_iff_le_pow (by norm_num)] at h'
-      omega
-    · rw [Nat.clog_le_iff_le_pow (by norm_num)]
-      omega
 
 /-! ## Placed points -/
 

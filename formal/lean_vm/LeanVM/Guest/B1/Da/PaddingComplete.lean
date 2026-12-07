@@ -19,6 +19,7 @@ public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.NormNum
 
 /-!
 # `da_padding`, completely

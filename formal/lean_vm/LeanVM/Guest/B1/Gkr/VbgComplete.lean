@@ -18,6 +18,8 @@ public import LeanVM.Guest.B1.Gkr.VbgOdd
 public import LeanVM.Guest.B1.Selectors.LayoutBasic
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The walk, read back

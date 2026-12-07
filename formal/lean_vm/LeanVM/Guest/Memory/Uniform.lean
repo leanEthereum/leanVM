@@ -19,6 +19,7 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory.LowDef
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # Layouts and uniform placed completeness

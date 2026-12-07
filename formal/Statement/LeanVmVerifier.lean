@@ -1,6 +1,5 @@
 module
 
-public import Mathlib.Data.Nat.Notation
 
 /-!
 # The leanVM verifier: its constants
@@ -37,56 +36,56 @@ commits its folded lane; the final level closes the variables that remain with a
 namespace LeanVM.Parameters.Whir
 
 /-- Variables folded at level 0: the lane fold. -/
-def initialFold : ℕ := 6
+def initialFold : Nat := 6
 
 /-- Variables folded at every later level. -/
-def subsequentFold : ℕ := 4
+def subsequentFold : Nat := 4
 
 /-- Bits the Reed-Solomon domain shrinks by after level 0, so that the rate exponent rises by
 `initialFold - initialReduction`. -/
-def initialReduction : ℕ := 3
+def initialReduction : Nat := 3
 
 /-- Bits the domain shrinks by after every later level. -/
-def subsequentReduction : ℕ := 1
+def subsequentReduction : Nat := 1
 
 /-- Folding stops once at most this many variables remain; the final level closes them with a
 sumcheck. -/
-def residualMaxLog : ℕ := 5
+def residualMaxLog : Nat := 5
 
 /-- Grinding bits before each level's query positions are sampled. -/
-def queryGrindingBits : ℕ := 17
+def queryGrindingBits : Nat := 17
 
 /-- Grinding bits before each fold round's `(α, β)`. -/
-def foldGrindingBits : ℕ := 7
+def foldGrindingBits : Nat := 7
 
 /-- Grinding bits before the stacked opening's batching: the ring-switching map and `λ`. A
 non-final level's `λ` is drawn with its query positions, in the same message, after their grind. -/
-def batchGrindingBits : ℕ := 13
+def batchGrindingBits : Nat := 13
 
 /-- Grinding bits before every commitment's out-of-domain point, the stack's (`readOod`) and
 each later level's. -/
-def oodGrindingBits : ℕ := 15
+def oodGrindingBits : Nat := 15
 
 /-- The smallest stack the PCS commits, a smaller witness padded up to it. -/
-def minLogStack : ℕ := 16
+def minLogStack : Nat := 16
 
-def maxLogStack : ℕ := 30
+def maxLogStack : Nat := 30
 
 /-- One level of an opening, in the notation of Annex B. -/
 structure Level where
   /-- `ℓ_i`: the fold rounds it makes. -/
-  fold : ℕ
+  fold : Nat
   /-- `ν_i`: the rate exponent of its commitment's code. -/
-  logInvRate : ℕ
+  logInvRate : Nat
   /-- `ω_i`: the positions queried. -/
-  queries : ℕ
+  queries : Nat
   deriving DecidableEq
 
 /-- The levels after the first, as pairs (fold, rate exponent): while more than `residualMaxLog`
 variables remain, fold `subsequentFold` of them (or all that remain) at the rate exponent the
 previous level's fold and the pending domain reduction give. `fuel` bounds the recursion; every
 level folds at least one variable, so `remaining` fuel is enough. -/
-def levelsFrom : (fuel remaining prevFold prevRate reduction : ℕ) → List (ℕ × ℕ)
+def levelsFrom : (fuel remaining prevFold prevRate reduction : Nat) → List (Nat × Nat)
   | 0, _, _, _, _ => []
   | fuel + 1, remaining, prevFold, prevRate, reduction =>
     if remaining ≤ residualMaxLog then []
@@ -97,7 +96,7 @@ def levelsFrom : (fuel remaining prevFold prevRate reduction : ℕ) → List (�
 
 /-- The ladder's geometry, a pair (fold, rate exponent) per level, for a stack of `2^μ` elements at
 rate exponent `logInvRate`. -/
-def ladderShape (μ logInvRate : ℕ) : List (ℕ × ℕ) :=
+def ladderShape (μ logInvRate : Nat) : List (Nat × Nat) :=
   (initialFold, logInvRate) ::
     levelsFrom μ (μ - initialFold) initialFold logInvRate initialReduction
 
@@ -105,7 +104,7 @@ def ladderShape (μ logInvRate : ℕ) : List (ℕ × ℕ) :=
 stack size `μ`, one count per level. They are tabulated, not derived: a search minimises each
 level's queries subject to the round-by-round target `2^-securityBits` of Annex B's Theorem
 `thm:rbr`, through an exact integer check of each count, which this file does not restate. -/
-def queryTable : List (List (List ℕ)) := [
+def queryTable : List (List (List Nat)) := [
   [[230, 60, 42], [225, 58, 38], [222, 57, 35], [220, 56, 34], [219, 55, 33, 27],
    [218, 55, 32, 25], [218, 55, 32, 24], [218, 55, 32, 23], [218, 55, 32, 23, 20],
    [218, 55, 32, 23, 19], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18], [218, 55, 32, 23, 18, 16],
@@ -123,22 +122,22 @@ def queryTable : List (List (List ℕ)) := [
    [55, 32, 23, 18, 15], [55, 32, 23, 18, 15], [55, 32, 23, 18, 15, 14], [55, 32, 23, 18, 16, 14],
    [55, 32, 23, 18, 16, 14]]]
 
-def Admissible (μ logInvRate : ℕ) : Prop :=
+def Admissible (μ logInvRate : Nat) : Prop :=
   minLogStack ≤ μ ∧ μ ≤ maxLogStack ∧ 1 ≤ logInvRate ∧ logInvRate ≤ 4
 
-instance {μ logInvRate : ℕ} : Decidable (Admissible μ logInvRate) :=
+instance {μ logInvRate : Nat} : Decidable (Admissible μ logInvRate) :=
   inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
 
 /-- The ladder of an admissible stack size and rate: the geometry of `ladderShape` paired with
 the tabulated query counts, level by level. `none` outside the window, and `none` if the table did
 not have one count per level, so that no level is silently dropped. It takes the stack size `μ`;
 the proof announces the rate exponent with the sizes. -/
-def ladder (μ logInvRate : ℕ) : Option (List Level) :=
+def ladder (μ logInvRate : Nat) : Option (List Level) :=
   if Admissible μ logInvRate then
     let geometry := ladderShape μ logInvRate
     let queries := (queryTable.getD (logInvRate - 1) []).getD (μ - minLogStack) []
     if geometry.length = queries.length then
-      some (List.zipWith (fun (g : ℕ × ℕ) q ↦ ⟨g.1, g.2, q⟩) geometry queries)
+      some (List.zipWith (fun (g : Nat × Nat) q ↦ ⟨g.1, g.2, q⟩) geometry queries)
     else none
   else none
 
@@ -152,11 +151,11 @@ open LeanVM.Parameters
 
 /-- Every verifier message's round-by-round error, after its grind, is at most
 `2^-securityBits`. -/
-def securityBits : ℕ := 125
+def securityBits : Nat := 125
 
 /-- The grind before a verifier message whose round-by-round error is `numerator / |E|`,
 `|E| = 2^128`: the fewest bits that bring it to `2^-securityBits`. -/
-def grindingBits (numerator : ℕ) : ℕ :=
+def grindingBits (numerator : Nat) : Nat :=
   (if numerator ≤ 1 then 0 else Nat.log2 (numerator - 1) + 1) - (128 - securityBits)
 
 end LeanVM.Protocol.Compile
@@ -165,7 +164,7 @@ namespace LeanVM.Protocol.Verifier
 
 /-- The stacked opening's batching is accounted for up to this many claims, the ring-switched
 one included. -/
-def maxStackedClaims : ℕ := 512
+def maxStackedClaims : Nat := 512
 
 end LeanVM.Protocol.Verifier
 

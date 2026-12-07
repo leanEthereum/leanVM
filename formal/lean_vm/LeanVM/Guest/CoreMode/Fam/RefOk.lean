@@ -10,7 +10,7 @@ module
 
 public import LeanVM.Guest.Mode.Frame
 public import LeanVM.Prover.ExecuteComplete
-public import Clean.Utils.Field
+import Clean.Utils.Field
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Semantics.KeccakCells
 import LeanVM.Semantics.Lemmas

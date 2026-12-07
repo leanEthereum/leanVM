@@ -12,6 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.CBlk
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The basis rows, honestly

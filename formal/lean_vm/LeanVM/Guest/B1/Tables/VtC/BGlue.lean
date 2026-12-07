@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # Tools for the bus sides

@@ -15,6 +15,7 @@ import LeanVM.Guest.Data.ValNames.open_stacked__L
 public import LeanVM.Guest.WalkOsDefs
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
 
 /-!
 # `open_stacked`'s walk obligations

@@ -21,6 +21,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerSecB
 import LeanVM.Guest.B1.KeccakGkr.PackChain
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The pack rounds, honestly

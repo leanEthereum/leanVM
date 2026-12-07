@@ -18,6 +18,7 @@ public import LeanVM.Guest.B1.Bits.MeaningP
 public import LeanVM.Guest.CoreData
 public import Statement.Verifier.Bus
 import LeanVM.Guest.B1.Bits.GrindData
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `bus_grind_check`

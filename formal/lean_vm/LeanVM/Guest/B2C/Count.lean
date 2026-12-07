@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.Logic
 public import LeanVM.Guest.ExecCore
 import LeanVM.Semantics.Lemmas
+public import Mathlib.Algebra.Group.Pi.Basic
 
 /-!
 # Counted runs
@@ -88,7 +89,7 @@ theorem runC_step {pc : ℕ} {fp : K} {ins : OffsetInstruction} {r : Registers K
   refine ⟨1, ?_, fun op ↦ ?_⟩
   · rw [run_succ_of_ne (gpow_ne_pcFinal hpc), hs]
     rfl
-  · simp only [opcodeCountInRun, hf', hs, add_zero]
+  · simp only [opcodeCountInRun, hf', hs]
     by_cases ho : op = ins.toLeanIsaInstruction.opcode
     · simp [ho]
     · simp [ho, Ne.symm ho]

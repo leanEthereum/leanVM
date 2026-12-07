@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.Glob
 public import LeanVM.Guest.Pow
+import Mathlib.Tactic.NormNum
 
 /-!
 # The walks' certificates, checked

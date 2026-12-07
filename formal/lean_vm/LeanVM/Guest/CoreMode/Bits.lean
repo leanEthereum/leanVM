@@ -1,6 +1,7 @@
 module
 
 public import LeanVM.Guest.ExecCore
+import Mathlib.Tactic.SplitIfs
 
 /-!
 # Sets of frame offsets as the bits of a number
@@ -67,7 +68,8 @@ private theorem has_or_pow {s o m : ℕ} (h : has (s ||| 2 ^ o) m = true) : m = 
 theorem has_add {s o m : ℕ} (h : has (add s o) m = true) : m = o ∨ has s m = true := by
   unfold add at h
   split_ifs at h
-  exacts [has_or_pow h, .inr h]
+  · exact has_or_pow h
+  · exact .inr h
 
 theorem has_addRun {s base n j : ℕ} (h : has (addRun s base n) j = true) :
     has s j = true ∨ (base ≤ j ∧ j < base + n ∧ j < lim) := by

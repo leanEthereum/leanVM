@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.PairDefs
 public import LeanVM.Guest.Bridge.AlignSpec
 import LeanVM.Guest.CoreMode.PairHeap
 import LeanVM.Guest.CoreMode.PairSound
+import Batteries.Tactic.PermuteGoals
 
 /-!
 # The pairing's interface

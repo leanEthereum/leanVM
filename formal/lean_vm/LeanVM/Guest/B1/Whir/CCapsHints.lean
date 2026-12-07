@@ -14,6 +14,9 @@ public import LeanVM.Facts.MerkleLeaf
 public import LeanVM.Guest.Hints
 import LeanVM.Guest.B1.Merkle.Climb
 import LeanVM.Guest.Value.Tower
+import Mathlib.Tactic.Ring
+import Mathlib.Data.Nat.Bitwise
+import Mathlib.Tactic.Positivity
 
 /-!
 # The honest cap is the generator's

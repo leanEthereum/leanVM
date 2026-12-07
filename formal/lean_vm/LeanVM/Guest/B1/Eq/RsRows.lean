@@ -16,6 +16,7 @@ meta import LeanVM.KernelRfl
 public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # `rs_eq_rows` (lean_ethereum.py)

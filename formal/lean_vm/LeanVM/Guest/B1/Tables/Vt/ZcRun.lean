@@ -21,6 +21,8 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The table sumcheck's rounds as a run

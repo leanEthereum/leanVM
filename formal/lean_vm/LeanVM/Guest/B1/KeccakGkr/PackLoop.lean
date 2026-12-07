@@ -20,6 +20,8 @@ public import LeanVM.Guest.B1.KeccakGkr.Lib
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Common.Find
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The pack rounds' loops (`keccak_layer`)

@@ -37,8 +37,9 @@ def derefCellI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfInd
 def derefPcI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .pc
 def derefFpI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .fp
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
-def keccakI : LeanIsaInstruction := .keccak ![addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7] (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
-  false true .two
+def keccakI : LeanIsaInstruction :=
+  .keccak (quad (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 6) (addressOfIndex 7))
+    (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17) false true .two
 
 /-! ## The flags and the codes -/
 
@@ -108,9 +109,10 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry derefFpI) = some derefFpI
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .all)) =
-  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
-      (addressOfIndex 9) (addressOfIndex 13) true false .all)
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4)
+    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .all)) =
+  some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4)
+    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .all)
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/
 example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
@@ -162,9 +164,10 @@ example : derefPcI ≠ derefFpI := fun h ↦ by cases h
 #guard outCells? 0 1 = none
 #guard outCells? g 0 = none
 #guard outCells? 1 g = none
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .one)) =
-  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
-      (addressOfIndex 9) (addressOfIndex 13) true false .one)
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4)
+    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .one)) =
+  some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4)
+    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .one)
 -- The output flag pair `(0, 1)` is no `OutCells`, nor is a non-bit output flag: no `KECCAK` entry
 -- has them, so no `KECCAK` row reads them off the bytecode bus.
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
@@ -184,7 +187,7 @@ example : decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5,
   have h5 := congrArg (fun v : Vector K 13 ↦ v[5]) h
   cases i <;> simp [busEntry, Opcode.code_injective.eq_iff] at h0 h4 h5
   rename_i mode
-  cases mode <;> simp [derefFlags] at h4 h5
+  cases mode <;> simp [derefFlags, show (1 : K) ≠ 0 by decide] at h4 h5
 
 /-- The same, decided by the kernel. -/
 example : decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5, 1, 1, 0, 0, 0, 0,

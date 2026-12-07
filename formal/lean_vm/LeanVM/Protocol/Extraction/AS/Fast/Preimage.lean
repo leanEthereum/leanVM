@@ -48,12 +48,12 @@ theorem keccakUnpadded_append {pre blk : Bytes} (hp : pre.length % rate = 0)
     (hb : blk.length = rate) :
     keccakUnpadded (pre ++ blk) = (keccakUnpadded blk).map (pre ++ ·) := by
   ext m
-  rw [Rpm.unpad_eq_some_iff, Option.map_eq_some_iff]
-  simp only [Rpm.unpad_eq_some_iff]
+  rw [RpmVcv.unpad_eq_some_iff, Option.map_eq_some_iff]
+  simp only [RpmVcv.unpad_eq_some_iff]
   constructor
   · intro h
     have hl := congrArg List.length h
-    rw [Rpm.length_padded, List.length_append, hb] at hl
+    rw [RpmVcv.length_padded, List.length_append, hb] at hl
     have hR : rate = 136 := rfl
     rw [hR] at hp hl
     have hle : pre.length ≤ m.length := by omega
@@ -68,8 +68,8 @@ theorem keccakUnpadded_append {pre blk : Bytes} (hp : pre.length % rate = 0)
 
 theorem keccakUnpadded_nil : keccakUnpadded [] = none := by
   refine Option.eq_none_iff_forall_ne_some.mpr fun m h ↦ ?_
-  have hl := congrArg List.length ((Rpm.unpad_eq_some_iff _ _).mp h)
-  rw [Rpm.length_padded] at hl
+  have hl := congrArg List.length ((RpmVcv.unpad_eq_some_iff _ _).mp h)
+  rw [RpmVcv.length_padded] at hl
   simp at hl
 
 /-! ## The paths' evaluations -/
@@ -137,7 +137,7 @@ theorem padded_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
     split at hbs <;> simp_all
   split at h
   · cases h
-    rw [keccakUnpaddedFast_eq, Rpm.unpad_eq_some_iff] at hm
+    rw [keccakUnpaddedFast_eq, RpmVcv.unpad_eq_some_iff] at hm
     rw [hm, hcut]
   · cases h
 
@@ -188,7 +188,7 @@ theorem WF.evalAtD_eq {d : Dict} {n : ℕ} (hw : WF d n) (L : ℕ) {i : ℕ} (hi
 /-- An evaluation's message is its path's bytes' prefix. -/
 theorem take_of_evalOf {d : Dict} {L B i : ℕ} {e : Bytes × Digest256}
     (h : evalOf L (view d B i) = some e) : (pathBytesD d i []).take e.1.length = e.1 := by
-  rw [← padded_of_evalOf h, Rpm.padded_prefix]
+  rw [← padded_of_evalOf h, RpmVcv.padded_prefix]
 
 /-! ## The index -/
 

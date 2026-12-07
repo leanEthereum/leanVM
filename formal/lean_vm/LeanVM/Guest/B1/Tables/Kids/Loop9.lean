@@ -16,6 +16,7 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables_loop0` and `shared_selector_tables`, loading from a region

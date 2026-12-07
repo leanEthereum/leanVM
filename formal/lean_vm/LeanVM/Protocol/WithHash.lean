@@ -11,6 +11,7 @@ module
 
 public import LeanVM.Protocol.RunWithHash
 public import Statement.LeanVm
+public import LeanVM.Protocol.ExperimentVcv
 
 /-!
 # The verifier, the prover and the experiments with a hash of their own
@@ -228,7 +229,7 @@ abbrev ExperimentOutcomeWithHash.transcript (z : ExperimentOutcomeWithHash) :
 against the lazily sampled permutation from no edge, its queries recorded; then a computation `V`
 over the verifier's calls on its output, with Keccak-256 the sponge over the same permutation and
 Keccak-f[1600] the permutation. The outputs, and the transcript. -/
-noncomputable def Rpm.runAdversaryThen {α β : Type}
+noncomputable def RpmVcv.runAdversaryThen {α β : Type}
     (A : OracleComp Common.RandomPermutationOracles α)
     (V : α → OracleComp KeccakCalls β) : ProbComp ((α × β) × PermutationTranscript) := do
   let (z, perms, transcript) ← (simulateQ loggedRandomPermutationOracles A).run ([], [])
@@ -236,9 +237,9 @@ noncomputable def Rpm.runAdversaryThen {α β : Type}
   return ((z, v), transcript)
 
 /-- **The random-permutation experiment**: the verifier on the adversary's statement and proof. -/
-noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversary) :
+noncomputable abbrev soundnessExperimentWithHash (A : RandomPermutationAdversaryVcv) :
     ProbComp ExperimentOutcomeWithHash :=
-  Rpm.runAdversaryThen A fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2
+  RpmVcv.runAdversaryThen A fun z ↦ verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2
 
 
 /-! ### Completeness -/

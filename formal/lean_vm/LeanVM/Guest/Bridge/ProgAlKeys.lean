@@ -13,6 +13,7 @@ public import LeanVM.Guest.Bridge.ProgAlDefs
 import LeanVM.Guest.B2C.FnIdx
 import LeanVM.Guest.TrieExact
 import LeanVM.Guest.Bytecode
+import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.Bridge
 

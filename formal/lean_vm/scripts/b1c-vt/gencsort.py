@@ -132,6 +132,9 @@ HDR = '''/-
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.SBase
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The block groups' keys and sizes, honestly

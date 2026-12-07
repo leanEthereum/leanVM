@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.B1.Opening.QueriesRow
 import LeanVM.Guest.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # A level-0 row's leaf digest and fold (`level0_row`, `level0_rows`)

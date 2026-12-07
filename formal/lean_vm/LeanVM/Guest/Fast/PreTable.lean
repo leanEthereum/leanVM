@@ -3,6 +3,7 @@ module
 public import LeanVM.Guest.Fast.PreSig
 public import LeanVM.Guest.Glob
 public meta import LeanVM.Guest.KernelLit
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The functions' preconditions, a literal table

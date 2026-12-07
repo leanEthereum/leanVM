@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Whir.DataSpecP
 public import LeanVM.Guest.B1.Common.Sponge
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # The squeeze loop

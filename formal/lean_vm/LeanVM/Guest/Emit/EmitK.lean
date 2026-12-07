@@ -9,6 +9,8 @@ module
 
 public import LeanVM.Guest.Emit.Check
 import LeanVM.Guest.TrieFacts
+import LeanVM.Guest.TrieExact
+import Mathlib.Util.CompileInductive
 
 /-!
 # The kernel's form of the emitter's check
@@ -672,33 +674,12 @@ theorem get_mkT {α : Type} : ∀ (f : ℕ) (l : List α), l.length < 2 ^ f → 
           rw [get_mkT f _ (by omega), (evOd_get rest _).2]
           congr 1; omega
 
-theorem getF_setF_eqK {α : Type} (a : α) {d : ℕ} (t : Trie α) {n : ℕ} (m : ℕ)
-    (h : n + 1 < 2 ^ d) : getF (setF a d t n) m = if m = n then some a else getF t m := by
-  rw [getF_eq, setF_eq, get_set_eq a d t n m h, getF_eq]
-
-theorem locTrieFrom_getK : ∀ (cs : List ℕ) (k : ℕ) (t : Trie ℕ) (x : ℕ),
-    k + cs.length < 2 ^ indexDepth →
-      getF (locTrieFrom cs k t) x = if k ≤ x ∧ x < k + cs.length then cs[x - k]? else getF t x
-  | [], k, t, x, _ => by simp [locTrieFrom]
-  | c :: cs, k, t, x, h => by
-    simp only [locTrieFrom, natSeq_eq, Trie.seq_eq]
-    rw [locTrieFrom_getK cs (k + 1) _ x (by simp at h; omega), getF_setF_eqK c t x (by simp at h; omega)]
-    simp only [List.length_cons]
-    by_cases hx : x = k
-    · subst hx; simp
-    · by_cases hr : k + 1 ≤ x ∧ x < k + 1 + cs.length
-      · have h2 : k ≤ x ∧ x < k + (cs.length + 1) := ⟨by omega, by omega⟩
-        simp only [hr, h2, and_self, ↓reduceIte]
-        rw [show x - k = (x - (k + 1)) + 1 by omega, List.getElem?_cons_succ]
-      · have h2 : ¬ (k ≤ x ∧ x < k + (cs.length + 1)) := by omega
-        simp only [hr, h2, hx, ↓reduceIte]
-
 /-- **The two tries read the same cells.** -/
 theorem cellOf_mkT {l : List ℕ} (h : l.length < 2 ^ indexDepth) :
     cellOf (mkT indexDepth l) = cellOf (locTrieFrom l 0 .nil) := by
   funext v
   simp only [cellOf]
-  rw [getF_eq, get_mkT _ _ h, locTrieFrom_getK l 0 .nil v.idx (by omega)]
+  rw [getF_eq, get_mkT _ _ h, locTrieFrom_getF l 0 .nil v.idx (by omega)]
   by_cases hv : v.idx < l.length
   · simp [hv]
   · simp [hv, getF_eq]

@@ -26,13 +26,13 @@ namespace LeanVM.Cli
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover.Exec
 
 /-- The program's instructions decoded: the part of `Ctx.of` that depends on the program alone. -/
-def opsOf (prog : LeanIsaProgram) : Except (ℕ × Fault) (List Op) :=
+def opsOf (prog : LeanIsaProgram) : Except (Nat × Fault) (List Op) :=
   (List.finRange (2 ^ prog.logSize)).mapM fun i ↦
     (decode (prog.instructions i)).elim (throw (i.val, .badInstruction)) pure
 
 /-- `Ctx.of`, the program's decoded instructions given. -/
-def ctxWith (ops : Except (ℕ × Fault) (List Op)) (prog : LeanIsaProgram) (adv : Advice) :
-    Except (ℕ × Fault) Ctx := do
+def ctxWith (ops : Except (Nat × Fault) (List Op)) (prog : LeanIsaProgram) (adv : Advice) :
+    Except (Nat × Fault) Ctx := do
   let ops ← ops
   let hints := adv.hints.foldl (fun hs (pc, h) ↦ hs.setIfInBounds pc h)
     (Array.replicate (2 ^ prog.logSize) [])
@@ -43,8 +43,8 @@ theorem ctxOf_eq (prog : LeanIsaProgram) (adv : Advice) :
   simp only [Ctx.of, ctxWith, opsOf]
 
 /-- `execute`, the program's decoded instructions given. -/
-def executeWith (ops : Except (ℕ × Fault) (List Op)) (prog : LeanIsaProgram) (input : PublicInput)
-    (adv : Advice) : Except (ℕ × Fault) (Execution prog) := do
+def executeWith (ops : Except (Nat × Fault) (List Op)) (prog : LeanIsaProgram)
+    (input : PublicInput) (adv : Advice) : Except (Nat × Fault) (Execution prog) := do
   let C ← ctxWith ops prog adv
   if maxCells ≤ adv.mainFrame then throw (0, .outOfMemory)
   let mem : Mem := ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩

@@ -12,6 +12,7 @@ import LeanVM.Guest.Value.KeccakLayout
 import LeanVM.Guest.Value.Tower
 import LeanVM.Semantics.Lemmas
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.FinCases
 
 /-!
 # Runs on the carried sponge

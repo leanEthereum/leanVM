@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCI
 public import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.B1.KeccakGkr.VkCDK
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The head and the first record, on the layout

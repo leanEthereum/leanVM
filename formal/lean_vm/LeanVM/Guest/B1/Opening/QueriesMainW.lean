@@ -15,6 +15,8 @@ import LeanVM.Guest.B1.Opening.LoopFrames
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `opening_queries`, its opened positions named

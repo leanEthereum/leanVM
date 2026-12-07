@@ -17,6 +17,8 @@ import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Digest.PairComplete
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.Budget.Bounded
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A frame of the gap walk, completely

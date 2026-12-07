@@ -9,7 +9,7 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 The dictionary's table `tagFwd`: a forward query's input, packed, holds its answer's number plus
 one. Read back by `fwdD`; a write answers at its input (`fwdD_set`). The replay books
-`Rpm.fwdF0` into it (`ReplayF0.lean`).
+`RpmVcv.fwdF0` into it (`ExtractL.lean`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct

@@ -3,6 +3,9 @@ module
 public import LeanVM.Ram.Rules.Prim
 public import LeanVM.Ram.Code.Arrays
 import LeanVM.Ram.Repr
+import Mathlib.Tactic.Set
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # Core rules: the array primitives

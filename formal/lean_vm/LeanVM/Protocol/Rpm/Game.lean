@@ -17,7 +17,7 @@ In order:
 * the experiment as a game of `common`'s two-oracle transfer (`game`, `romAdv`).
 -/
 
-namespace LeanVM.Rpm
+namespace LeanVM.RpmVcv
 
 @[expose] public section
 
@@ -159,7 +159,8 @@ noncomputable def loggedPermDet : QueryImpl (Common.permutationOracleSpec Keccak
 no coins. -/
 abbrev DetAdversary : Type := OracleComp (Common.permutationOracleSpec KeccakState) (ProgramAndInput × Proof)
 
-/-- `knowledgeSoundnessExperiment` (`Statement/LeanVm.lean`) for a deterministic adversary. -/
+/-- `knowledgeSoundnessExperimentVcv` (`LeanVM/Protocol/ExperimentVcv.lean`) for a deterministic
+adversary. -/
 noncomputable def detExperiment (A : DetAdversary) : ProbComp ExperimentOutcomeWithHash := do
   let (z, perms, transcript) ← (simulateQ loggedPermDet A).run ([], [])
   let verdict ← (simulateQ keccakCallsOverRandomPermutation (verifierWithHash callKeccak256 callKeccakF1600 z.1.1 z.1.2 z.2)).run' perms
@@ -229,7 +230,7 @@ theorem exists_det_rpm {α γ : Type} (g : α × (Common.PermutationEdges Keccak
 
 /-- **The experiment against an adversary with coins is bounded by a deterministic one's**:
 for every event, some deterministic adversary of as many queries to `π` and `π⁻¹`. -/
-theorem rpmExperiment_le_det {B : RandomPermutationAdversary} {Q : ℕ}
+theorem rpmExperiment_le_det {B : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) (E : ExperimentOutcomeWithHash → Prop) :
     ∃ A : DetAdversary, A.IsTotalQueryBound Q ∧
       Pr{let z ← soundnessExperimentWithHash B}[E z] ≤ Pr{let z ← detExperiment A}[E z] :=
@@ -348,4 +349,4 @@ end
 
 end
 
-end LeanVM.Rpm
+end LeanVM.RpmVcv

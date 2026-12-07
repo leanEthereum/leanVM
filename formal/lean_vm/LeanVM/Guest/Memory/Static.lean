@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Pow
 public import LeanVM.Guest.Memory.SelArm
 public import LeanVM.Guest.Memory.Tree
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # Static weight bounds

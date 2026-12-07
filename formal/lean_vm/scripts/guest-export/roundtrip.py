@@ -21,7 +21,7 @@ def offset_form(line):
     """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
     ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ..."""
     line = re.sub(r"\b(?:LeanIsaInstruction|DerefMode|KeccakOutputCells)\.", ".", line)
-    line = re.sub(r"!\[a (\d+), a (\d+), a (\d+), a (\d+)\]", r"\1 \2 \3 \4", line)
+    line = re.sub(r"\(quad \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\)\)", r"\1 \2 \3 \4", line)
     line = re.sub(r"\((?:a|k) ([\d ]+)\)", r"\1", line)
     return line.replace(".mulNative ", ".mul ").replace(".setConstant ", ".set ")
 
@@ -41,8 +41,8 @@ for m in re.finditer(r'def f(\d+) : CompiledFunction :=\n  data% CompiledFunctio
 table = ftext
 blocks = re.findall(r"f\d+c\d+", re.search(r"def blocks : List \(List LeanIsaInstruction\) := \[(.*?)\]",
                     (bc / "Bytecode.lean").read_text(), re.S).group(1))
-log_size = int(re.search(r"def logSize : ℕ := (\d+)", table).group(1))
-code_len = int(re.search(r"def codeLen : ℕ := (\d+)", table).group(1))
+log_size = int(re.search(r"def logSize : Nat := (\d+)", table).group(1))
+code_len = int(re.search(r"def codeLen : Nat := (\d+)", table).group(1))
 order = re.findall(r"f(\d+)", re.search(r"def functions : List CompiledFunction := data% \[(.*?)\]", table, re.S).group(1))
 fns.sort()
 assert [str(i) for i, *_ in fns] == order, "function table order"

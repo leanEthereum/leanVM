@@ -14,6 +14,7 @@ import LeanVM.Prover.ExecuteLinked
 import LeanVM.Prover.ExecuteKeccak
 import LeanVM.Semantics.KeccakCells
 import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.NormNum
 
 /-!
 # An executor instruction along the reference

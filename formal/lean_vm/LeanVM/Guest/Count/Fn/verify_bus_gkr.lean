@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Gkr.VbgWords
 public import LeanVM.Guest.B1.Gkr.GlsWords
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Count.Words
+import Mathlib.Tactic.IntervalCases
 
 namespace LeanVM.Guest.Count
 

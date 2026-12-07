@@ -19,6 +19,7 @@ import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.NormNum
 
 /-!
 # `main`'s facts

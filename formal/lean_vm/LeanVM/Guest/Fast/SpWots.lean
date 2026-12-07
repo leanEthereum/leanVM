@@ -4,6 +4,7 @@ import LeanVM.Guest.Fast.SpWotsTablesCheck
 public import LeanVM.Guest.Fast.Wots
 public import LeanVM.Guest.Fast.SpWotsTables
 public import LeanVM.Guest.B1.Sig.SpWotsLayout
+import Mathlib.Tactic.NormNum
 
 /-!
 # `sp_wots`' chain starts, computable

@@ -11,6 +11,8 @@ module
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Tables on the cube

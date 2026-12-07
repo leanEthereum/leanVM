@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Whir.Fast.NovelPoly
 import LeanVM.ToMathlib.Array
 import LeanVM.ToMathlib.Nat
 import LeanVM.Prover.Ntt
+public import Mathlib.Algebra.Polynomial.Derivative
 
 /-!
 # The derivative in the novel basis
