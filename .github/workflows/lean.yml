@@ -67,8 +67,8 @@ jobs:
             formal/Statement/.lake
             !formal/Statement/.lake/packages/mathlib/.lake
             formal/fast_fields/.lake/build
-          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          restore-keys: lake-statement-${{ runner.os }}-${{ hashFiles('formal/Statement/lean-toolchain', 'formal/Statement/lake-manifest.json', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/Statement
@@ -113,8 +113,8 @@ jobs:
             !formal/common/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/common
@@ -167,8 +167,8 @@ jobs:
             formal/common/.lake/build
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
       # elaborate the root module and with it the `#guard_msgs` check, and
@@ -228,8 +228,8 @@ jobs:
             formal/common/.lake/build
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sphincs
@@ -290,8 +290,8 @@ jobs:
             formal/common/.lake/build
             formal/Statement/.lake/build
             formal/fast_fields/.lake/build
-          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/*/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
-          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/*/lakefile.*') }}-
+          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean', 'formal/fast_fields/**/*.lean') }}
+          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*') }}-
       # Builds the default target, whose root module checks the front-page theorems' axioms with
       # `#guard_msgs`.
       - uses: leanprover/lean-action@v1
@@ -351,8 +351,9 @@ jobs:
             echo changed=true >> "$GITHUB_OUTPUT"
           # `LeanVM.lean` proves `Statement.Theorems` with the other projects' end theorems, so it
           # builds all of them.
-          elif git diff --name-only "$BASE" HEAD -- formal crates guests Cargo.toml Cargo.lock .cargo/config.toml \
-              .github/workflows/lean.yml | grep -q .; then
+          # `formal/elf` and `formal/lean_sig_asm` are no project's dependency here (`sig-asm-proofs.yml` checks them).
+          elif git diff --name-only "$BASE" HEAD -- formal ':!formal/elf' ':!formal/lean_sig_asm' crates guests \
+              Cargo.toml Cargo.lock .cargo/config.toml .github/workflows/lean.yml | grep -q .; then
             echo changed=true >> "$GITHUB_OUTPUT"
           else
             echo changed=false >> "$GITHUB_OUTPUT"
@@ -373,13 +374,14 @@ jobs:
       - uses: actions/checkout@v4
       # The Lake builds stay on a disk of the self-hosted runner (`/cache`), as the last successful run of this job
       # on `main` left them: GitHub's cache is too small to hold them. This job builds on a private copy of that
-      # disk, and the runner keeps the copy only of such a run. A toolchain or a manifest has builds of its own.
+      # disk, and the runner keeps the copy only of such a run. A toolchain, a manifest or the lakefile of a project
+      # this job builds has builds of its own.
       # A pull request from a fork runs on GitHub's runners, where it builds from nothing.
       - name: Use the runner's Lake builds
         if: runner.environment == 'self-hosted'
         working-directory: ${{ github.workspace }}
         env:
-          KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/*/lakefile.*') }}
+          KEY: ${{ hashFiles('formal/lean_vm/lean-toolchain', 'formal/lean_vm/lake-manifest.json', 'formal/lean_vm/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*', 'formal/fast_fields/lakefile.*', 'formal/lean_xmss/lakefile.*', 'formal/lean_sphincs/lakefile.*', 'formal/lean_da/lakefile.*') }}
         run: |
           [ -d /cache ] || exit 0
           sudo find /cache -mindepth 1 -maxdepth 1 ! -name "$KEY" ! -name lost+found -exec rm -rf {} +
