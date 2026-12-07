@@ -60,14 +60,34 @@ private def d4 : DataMem := storeBytes d3 pk.toBitVec pkV.toList
 private def d5 : DataMem := storeBytes d4 msg.toBitVec msgV.toList
 private def dm : DataMem := storeBytes d5 sig.toBitVec sigV.toList
 
-/-- Entry state of `sphincs_verify` and `sphincs_verify_bool`. -/
-private def sv : MachineData := { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig }, dmem := dm }
+/-- A return address 4 bytes past `e`, so that a run from `e` cannot stop at step 0. -/
+private def retPast (e : Int64) : UInt64 := UInt64.ofBitVec (e.toBitVec + 4)
+
+private theorem retOf_ne (s : MachineData) (e : Int64) (h : s.regs.X30 = retPast e) : retOf s ≠ e := by
+  intro hr
+  have h' := congrArg Int64.toBitVec hr
+  simp only [retOf, h, retPast, Int64.toBitVec_ofInt, BitVec.ofInt_toInt, UInt64.toBitVec_ofBitVec] at h'
+  bv_omega
+
+/-- Entry state of `sphincs_verify`. -/
+private def sv : MachineData :=
+  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig,
+              X30 := retPast (label Sphincs.SphincsVerify.entryLabel) },
+    dmem := dm }
+/-- Entry state of `sphincs_verify_bool`. -/
+private def sb : MachineData :=
+  { regs := { SP := sp, X0 := pk, X1 := msg, X2 := sig, X30 := retPast (label Wrapper.Bool.entryLabel) },
+    dmem := dm }
 /-- Entry state of `sphincs_verify_checked` with valid arguments. -/
 private def sc : MachineData :=
-  { regs := { SP := sp, X0 := pk, X1 := 32, X2 := msg, X3 := 32, X4 := sig, X5 := 7740 }, dmem := dm }
+  { regs := { SP := sp, X0 := pk, X1 := 32, X2 := msg, X3 := 32, X4 := sig, X5 := 7740,
+              X30 := retPast (label Wrapper.Checked.entryLabel) },
+    dmem := dm }
 
 private theorem sv_dmem : sv.dmem = dm := by simp only [sv]
 private theorem sv_sp : sv.regs.SP = sp := by simp only [sv]
+private theorem sb_dmem : sb.dmem = dm := by simp only [sb]
+private theorem sb_sp : sb.regs.SP = sp := by simp only [sb]
 private theorem sc_dmem : sc.dmem = dm := by simp only [sc]
 private theorem sc_sp : sc.regs.SP = sp := by simp only [sc]
 
@@ -176,7 +196,7 @@ theorem hypotheses_hold_together :
       Placed Wrapper.Bool.code kB ∧ Placed Wrapper.Checked.code kC ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        StackOk s sphincsStackSize ∧
+        retOf s ≠ label Sphincs.SphincsVerify.entryLabel ∧ StackOk s sphincsStackSize ∧
         ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s sphincsStackSize ∧
         ReadOnlyBuf s.dmem layerHeightsAddr layerHeightsBytes s sphincsStackSize ∧
         ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s sphincsStackSize ∧
@@ -184,7 +204,7 @@ theorem hypotheses_hold_together :
         ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s sphincsStackSize) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        StackOk s wrapperStackSize ∧
+        retOf s ≠ label Wrapper.Bool.entryLabel ∧ StackOk s wrapperStackSize ∧
         WrapperReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s ∧
         WrapperReadOnlyBuf s.dmem layerHeightsAddr layerHeightsBytes s ∧
         WrapperReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s ∧
@@ -192,6 +212,7 @@ theorem hypotheses_hold_together :
         WrapperReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s) ∧
       (∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
           (sigBytes : Vector UInt8 sigSize) (s : MachineData),
+        retOf s ≠ label Wrapper.Checked.entryLabel ∧
         Native.SphincsVerifier.checkedErrorCode s.regs.X0.toBitVec s.regs.X1.toBitVec
           s.regs.X2.toBitVec s.regs.X3.toBitVec s.regs.X4.toBitVec s.regs.X5.toBitVec = none ∧
         StackOk s wrapperStackSize ∧
@@ -218,20 +239,23 @@ theorem hypotheses_hold_together :
   have hlhN : (0x6afe8 : BitVec 64).toNat + layerHeightsBytes.length ≤ 2 ^ 64 := by rw [lhLen]; decide
   have hlhA : (0x6afe8 : BitVec 64).toNat + layerHeightsBytes.length ≤ 0x70000000 - 22208 ∨
       0x70000000 ≤ (0x6afe8 : BitVec 64).toNat := by rw [lhLen]; decide
+  have hretV : retOf sv ≠ _ := retOf_ne sv _ rfl
+  have hretB : retOf sb ≠ _ := retOf_ne sb _ rfl
+  have hretC : retOf sc ≠ _ := retOf_ne sc _ rfl
   refine ⟨_, _, _, _, _, _, _, _, hV, hMc, hMs, hK, hU, hF, hB, hC, ?_, ?_, ?_⟩
-  · refine ⟨pkV, msgV, sigV, sv, stackOk sv sv_dmem sv_sp _ (by decide), ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨pkV, msgV, sigV, sv, hretV, stackOk sv sv_dmem sv_sp _ (by decide), ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact rbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA
     · rw [lhAddr]; exact rbuf sv sv_dmem sv_sp _ _ hlh hlhN hlhA
     · exact rbuf sv sv_dmem sv_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
     · exact rbuf sv sv_dmem sv_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
     · exact rbuf sv sv_dmem sv_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
-  · refine ⟨pkV, msgV, sigV, sv, stackOk sv sv_dmem sv_sp _ (Nat.le_refl _), ?_, ?_, ?_, ?_, ?_⟩
-    · rw [rcAddr]; exact wbuf sv sv_dmem sv_sp _ _ hrc hrcN hrcA
-    · rw [lhAddr]; exact wbuf sv sv_dmem sv_sp _ _ hlh hlhN hlhA
-    · exact wbuf sv sv_dmem sv_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
-    · exact wbuf sv sv_dmem sv_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
-    · exact wbuf sv sv_dmem sv_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
-  · refine ⟨pkV, msgV, sigV, sc, by decide, stackOk sc sc_dmem sc_sp _ (Nat.le_refl _), ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨pkV, msgV, sigV, sb, hretB, stackOk sb sb_dmem sb_sp _ (Nat.le_refl _), ?_, ?_, ?_, ?_, ?_⟩
+    · rw [rcAddr]; exact wbuf sb sb_dmem sb_sp _ _ hrc hrcN hrcA
+    · rw [lhAddr]; exact wbuf sb sb_dmem sb_sp _ _ hlh hlhN hlhA
+    · exact wbuf sb sb_dmem sb_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)
+    · exact wbuf sb sb_dmem sb_sp _ _ hmsgB (by rw [hmsgL]; decide) (by rw [hmsgL]; decide)
+    · exact wbuf sb sb_dmem sb_sp _ _ hsigB (by rw [hsigL]; decide) (by rw [hsigL]; decide)
+  · refine ⟨pkV, msgV, sigV, sc, hretC, by decide, stackOk sc sc_dmem sc_sp _ (Nat.le_refl _), ?_, ?_, ?_, ?_, ?_⟩
     · rw [rcAddr]; exact wbuf sc sc_dmem sc_sp _ _ hrc hrcN hrcA
     · rw [lhAddr]; exact wbuf sc sc_dmem sc_sp _ _ hlh hlhN hlhA
     · exact wbuf sc sc_dmem sc_sp _ _ hpkB (by rw [hpkL]; decide) (by rw [hpkL]; decide)

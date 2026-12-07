@@ -507,10 +507,7 @@ theorem {p}_correct :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf {p}_state + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk {pk_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeMsg {msg_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept {p}_state finalState.data ∧
@@ -534,10 +531,7 @@ theorem {p}_confined :
       (fun finalState ↦
         finalState.pc = {p}_ret ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk {pk_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeMsg {msg_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data ∧
@@ -664,6 +658,7 @@ private def {p}_state : MachineData :=
      dmem := {p}_dmem }}
 
 private theorem {p}_premises :
+    retOf {p}_state ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel ∧
     StackOk {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem roundConstsAddr roundConstsBytes {p}_state sphincsStackSize ∧
     ReadOnlyBuf {p}_state.dmem layerHeightsAddr layerHeightsBytes {p}_state sphincsStackSize ∧
@@ -701,7 +696,13 @@ private theorem {p}_premises :
     rw [hsp, hdmem]
     have hb := hstackLowB i (by simpa using hi)
     rw [hb]; rfl
-  refine ⟨hStackOk, ?_, ?_, ?_, ?_, ?_⟩
+  have hRet : retOf {p}_state ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel := by
+    intro h
+    have h' := congrArg Int64.toBitVec h
+    rw [real_entryAddr] at h'
+    revert h'
+    decide
+  refine ⟨hRet, hStackOk, ?_, ?_, ?_, ?_, ?_⟩
   · refine ⟨by rw [hdmem, real_rcAddr]; exact hrcB, by rw [real_rcAddr]; unfold NoWrap; omega,
       by rw [real_rcAddr]; unfold SphincsVerifier.Disjoint Apart stackBottomAddr stackBelow; rw [hsp]; omega⟩
   · refine ⟨by rw [hdmem, real_lhAddr]; exact hlhB, by rw [real_lhAddr]; unfold NoWrap; omega,
@@ -717,17 +718,14 @@ theorem {p}_correct :
     Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf {p}_state ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk {pk_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeMsg {msg_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside {p}_state.dmem finalState.data.dmem
           (InRange (stackBottomAddr {p}_state sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept {p}_state finalState.data)
       ⟨{p}_state, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := {p}_premises
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := {p}_premises
   exact real_elf_verify_correct {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
-    {p}_state h1 h2 h3 h4 h5 h6
+    {p}_state h0 h1 h2 h3 h4 h5 h6
 
 theorem {p}_confined :
     let allowedRegions := [
@@ -741,17 +739,14 @@ theorem {p}_confined :
     Eventually (step1 Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk {pk_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeMsg {msg_vec_expr}.toList)
-          (Native.SphincsVerifier.decodeSig {sig_vec_expr}.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨{pk_vec_expr}⟩ ⟨{msg_vec_expr}⟩ ⟨{sig_vec_expr}⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩ := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := {p}_premises
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6⟩ := {p}_premises
   exact real_elf_verify_confined {pk_vec_expr} {msg_vec_expr} {sig_vec_expr}
-    {p}_state h1 h2 h3 h4 h5 h6
+    {p}_state h0 h1 h2 h3 h4 h5 h6
 """
 
 
@@ -1049,10 +1044,7 @@ theorem real_elf_verify_correct
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf initState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk pkBytes.toList)
-          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
-          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept initState finalState.data ∧
@@ -1088,10 +1080,7 @@ theorem real_elf_verify_confined
       (fun finalState ↦
         finalState.pc = retAddr ∧
         rspOf finalState.data = rspOf confinedState + 8#64 ∧
-        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk pkBytes.toList)
-          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
-          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        reg finalState.data .rax = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data ∧
@@ -1138,6 +1127,9 @@ def emit_arm64_lean(
     ]
     rc_vaddr = rodata["rc"]
     lh_vaddr = rodata["lh"]
+    sv_vaddr = funcs["sphincs_verify"][0]
+    if ret_addr == sv_vaddr:
+        raise SystemExit("the AArch64 return address is the entry of sphincs_verify")
     raw_secs = []
     for sym, lean_code in fn_order:
         vaddr, rsize = funcs[sym]
@@ -1357,9 +1349,21 @@ theorem real_lhAddr : layerHeightsAddr = ({lh_vaddr:#x} : BitVec 64) := by
   rw [haddr]
   decide
 
+theorem real_entryAddr :
+    (label NativeRustcArm.Sphincs.SphincsVerify.entryLabel).toBitVec = ({sv_vaddr:#x} : BitVec 64) := by
+  have hlab := placed_sphincs.label (j := 0) (l := Sphincs.SphincsVerify.entryLabel) Sphincs.SphincsVerify.entry_at
+  have haddr := flatSecsOk_addrOf realLayout (ConstExpr.int64 0) realSecs rfl realSecs_ok (m := {idx_of['sphincs_verify']}) (by decide)
+  change (Labels.label Sphincs.SphincsVerify.entryLabel).toBitVec = _
+  rw [hlab, Nat.add_zero]
+  change ((Kraken.Layout.apply realLayout (flattenProg (ConstExpr.int64 0) realSecs)).addrOf (flatOffsetOf realSecs {idx_of['sphincs_verify']})).toBitVec = _
+  rw [haddr]
+  decide
+
 theorem real_elf_verify_correct
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (hStackOk : StackOk initState sphincsStackSize)
+    (initState : MachineData)
+    (hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
+    (hStackOk : StackOk initState sphincsStackSize)
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState sphincsStackSize)
     (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState sphincsStackSize)
     (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState sphincsStackSize)
@@ -1368,10 +1372,7 @@ theorem real_elf_verify_correct
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf initState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk pkBytes.toList)
-          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
-          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside initState.dmem finalState.data.dmem
           (InRange (stackBottomAddr initState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept initState finalState.data)
@@ -1379,12 +1380,14 @@ theorem real_elf_verify_correct
   @SphincsAsm.Arm.theorems_hold.verifyCorrect realHost
     _ _ _ _ _ _
     placed_sphincs placed_memcpy placed_memset placed_keccakF placed_update placed_finalize
-    pkBytes msgBytes sigBytes initState hStackOk
+    pkBytes msgBytes sigBytes initState hRet hStackOk
     hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
 
 theorem real_elf_verify_confined
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
-    (initState : MachineData) (hStackOk : StackOk initState sphincsStackSize)
+    (initState : MachineData)
+    (hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
+    (hStackOk : StackOk initState sphincsStackSize)
     (hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState sphincsStackSize)
     (hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState sphincsStackSize)
     (hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState sphincsStackSize)
@@ -1401,10 +1404,7 @@ theorem real_elf_verify_confined
     Eventually (step1 NativeRustcArm.Host.exe)
       (fun finalState ↦
         finalState.pc = returnAddrOf confinedState ∧
-        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak
-          (Native.SphincsVerifier.decodePk pkBytes.toList)
-          (Native.SphincsVerifier.decodeMsg msgBytes.toList)
-          (Native.SphincsVerifier.decodeSig sigBytes.toList) then 1 else 0) ∧
+        finalState.data.regs.X0 = (if _root_.Sphincs.verifyWithKeccak ⟨pkBytes⟩ ⟨msgBytes⟩ ⟨sigBytes⟩ then 1 else 0) ∧
         SameOutside confinedState.dmem finalState.data.dmem
           (InRange (stackBottomAddr confinedState sphincsStackSize) sphincsStackSize) ∧
         CalleeSavedAndMemKept confinedState finalState.data)
@@ -1412,7 +1412,7 @@ theorem real_elf_verify_confined
   @SphincsAsm.Arm.theorems_hold.verifyConfined realHost
     _ _ _ _ _ _
     placed_sphincs placed_memcpy placed_memset placed_keccakF placed_update placed_finalize
-    pkBytes msgBytes sigBytes initState hStackOk
+    pkBytes msgBytes sigBytes initState hRet hStackOk
     hRoundConsts hLayerHeights hPkBuf hMsgBuf hSigBuf
 
 {COMMON_STORE_HELPERS}

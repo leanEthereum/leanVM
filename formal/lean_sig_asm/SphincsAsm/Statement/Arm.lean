@@ -84,6 +84,7 @@ def VerifyCorrect : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
@@ -118,6 +119,7 @@ def VerifyConfined : Prop :=
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Sphincs.SphincsVerify.entryLabel)
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
@@ -168,6 +170,7 @@ def WrapperBoolConfined : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Bool.entryLabel)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
@@ -194,7 +197,9 @@ def WrapperBoolConfined : Prop :=
 def WrapperCheckedInvalid : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
-    (initState : MachineData) (errCode : Nat)
+    (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
+    (errCode : Nat)
     (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
@@ -221,6 +226,7 @@ def WrapperCheckedValidConfined : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
     (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
@@ -259,6 +265,7 @@ def WrapperBoolCorrect : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Bool.entryLabel)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
     (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
@@ -278,7 +285,9 @@ def WrapperBoolCorrect : Prop :=
 def WrapperCheckedInvalidCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
     {kChk : Nat} (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
-    (initState : MachineData) (errCode : Nat)
+    (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
+    (errCode : Nat)
     (_hErr : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = some errCode),
@@ -303,6 +312,7 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
+    (_hRet : retOf initState ≠ label NativeRustcArm.Wrapper.Checked.entryLabel)
     (_hValid : Native.SphincsVerifier.checkedErrorCode initState.regs.X0.toBitVec initState.regs.X1.toBitVec
       initState.regs.X2.toBitVec initState.regs.X3.toBitVec
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
