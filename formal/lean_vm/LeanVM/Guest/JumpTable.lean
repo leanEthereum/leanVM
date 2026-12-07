@@ -15,7 +15,7 @@ public import LeanVM.Guest.JumpTable.Keys
 import LeanVM.Guest.Mode.JumpTables
 import all LeanVM.Guest.Data.Functions
 public import Statement.LeanVmGuest
-import Common.FieldBridge
+import Common.FieldLaws
 
 /-!
 # The jump table

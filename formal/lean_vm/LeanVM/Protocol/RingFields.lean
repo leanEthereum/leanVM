@@ -10,6 +10,7 @@
 module
 
 public import LeanVM.Parameters.Field
+public import Common.FieldBridge
 public import LeanVM.Protocol.ToArkLib.FrobeniusMap
 import LeanVM.Parameters.PowN
 import Mathlib.Algebra.CharP.Reduced

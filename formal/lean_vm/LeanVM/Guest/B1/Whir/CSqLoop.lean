@@ -13,6 +13,7 @@ import LeanVM.Guest.B1.Fs.Templates
 import VCVio.EvalDist.ProbabilityNotation
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The squeeze loop's iteration, honestly

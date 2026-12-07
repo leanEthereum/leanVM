@@ -244,12 +244,6 @@ statement() {
 
 common() {
   no_escapes common
-  no_escapes fast_fields
-  if once "imports:fast_fields"; then
-    step "fast_fields: imports only Mathlib, CompPoly and itself"
-    python3 -I tools/import-scan.py fast_fields --allow Mathlib. CompPoly. FastFields. \
-      || fail "fast_fields imports more than Mathlib, CompPoly and itself"
-  fi
   cache_get common
   build common 'Common'
   axioms common Common Common.indifferentiability Common.transfer Common.transfer2 \
@@ -292,8 +286,8 @@ lean_da() {
 EXES=(node-vectors guest-core guest-cert guest-memory scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run test-runs)
 RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-execute guest-run)
 
-# The projects' targets (`fast_fields`' through common's) and lean_vm's executables in one build from
-# lean_vm, whose workspace holds the other six, so that their modules build beside lean_vm's instead of one
+# The projects' targets (`Statement`'s through common's) and lean_vm's executables in one build from
+# lean_vm, whose workspace holds the other five, so that their modules build beside lean_vm's instead of one
 # project after another. The projects' own builds below are then skipped, but `Statement`'s: it always
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
@@ -302,7 +296,7 @@ TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
 together() {
   local p
   lakefiles
-  for p in Statement fast_fields common lean_xmss lean_sphincs lean_da lean_vm; do
+  for p in Statement common lean_xmss lean_sphincs lean_da lean_vm; do
     no_escapes "$p"
   done
   # Mathlib's cache in lean_vm's workspace alone: the other projects build in it, from its packages, and their axioms
@@ -314,7 +308,7 @@ together() {
   if wants leanvm; then vectors; fi
   regen
   early_wait
-  step "all seven projects: one build, its modules admitted by memory"
+  step "all six projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
   if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
@@ -356,11 +350,26 @@ lean_vm() {
   # checks after it say (`lean.yml`)
   [ -z "${CHECK_ALL_BUILT:-}" ] || touch "$CHECK_ALL_BUILT"
   bg "lean_vm: the private-import firewall holds (firewall-canary)" python3 -I tools/firewall-canary.py
+  bg "lean_vm: the firewalls' bases reach no CompPoly or heavy library publicly (public-closure)" public_closure
   # The tests' runs too slow for the interpreter (`tests/LeanVMTests/Runs.lean`), compiled; `lake env`
   # for the `.olean` it reads.
   bg "lean_vm: the tests' runs (test-runs)" in_lean_vm lake env .lake/build/bin/test-runs
 }
 in_lean_vm() { (cd lean_vm && capped "$@"); }
+# What the firewalls' bases import publicly, every certificate loads: no CompPoly, whose fields the
+# firewalls allow through the fields' bridge's private import, and none of the heavy libraries. Nor
+# do the light layers' hubs reach ArkLib or VCVio. After the regeneration, which writes some bases'
+# imports.
+public_closure() {
+  bash tools/test-public-closure.sh || fail "public-closure.py misses a planted violation"
+  python3 -I tools/public-closure.py --forbid CompPoly. ArkLib. VCVio. Mathlib.Algebra.Polynomial. \
+    Mathlib.RingTheory. Mathlib.LinearAlgebra. Mathlib.Analysis. Mathlib.Topology. \
+    Mathlib.MeasureTheory. Mathlib.Probability. --firewalls \
+    lean_vm/LeanVM/Guest/{B2C/CertFirewall,B2C/CertFirewallVerifier}.lean \
+    lean_vm/LeanVM/Guest/{Bridge/Firewall,Mode/Firewall,ViewFirewall,GenericFirewall}.lean
+  python3 -I tools/public-closure.py --forbid ArkLib. VCVio. --bases LeanVM.Protocol.Whir.NovelBasis \
+    LeanVM.Protocol.Field LeanVM.Parameters.MulN LeanVM.Guest.KeccakBytes
+}
 # lean_vm's checks that read no build but their executable, once it is built (`exes`)
 lean_vm_runs() {
   once lean_vm_runs || return 0
@@ -422,7 +431,7 @@ prover_diff() {
   rm -rf "$pd"
 }
 
-# `lean`: the seven Lean projects; `vectors`: the checks against leanVM's Rust.
+# `lean`: the six Lean projects; `vectors`: the checks against leanVM's Rust.
 projects=()
 for p in "$@"; do
   case $p in

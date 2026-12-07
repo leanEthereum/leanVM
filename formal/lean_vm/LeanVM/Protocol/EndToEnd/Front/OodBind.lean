@@ -14,6 +14,7 @@ import LeanVM.Protocol.Whir.Sound.Prob
 public import LeanVM.Protocol.EndToEnd.Claims
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 import Mathlib.RingTheory.SimpleRing.Principal
+public import Mathlib.Data.Set.Card
 
 /-!
 # The commitment's OOD binding

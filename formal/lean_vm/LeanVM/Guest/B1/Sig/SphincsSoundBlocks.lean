@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.SphincsT
 public import LeanVM.Guest.B1.Sig.KeccakMsg
 import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `verify_sig_lean_sphincs` around its calls

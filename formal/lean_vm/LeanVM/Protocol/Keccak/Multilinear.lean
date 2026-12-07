@@ -13,6 +13,7 @@ import LeanVM.ToMathlib.Finset
 import LeanVM.Protocol.Verifier.EqKernel
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Multilinear sums

@@ -13,6 +13,8 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Whir.CLvMsg
 import LeanVM.Guest.B1.Whir.CAtoms
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # The closing rounds, honestly

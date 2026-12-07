@@ -13,6 +13,7 @@ public import LeanVM.Guest.B1.Main.MainLocChk
 import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # `main`'s honest valuation holds

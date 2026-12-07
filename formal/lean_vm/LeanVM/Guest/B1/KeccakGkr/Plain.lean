@@ -19,6 +19,7 @@ public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `keccak_plain_rounds`

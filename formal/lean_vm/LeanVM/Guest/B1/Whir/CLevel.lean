@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Whir.CLvLam
 public import LeanVM.Guest.B1.Whir.CRoundsA
 public import LeanVM.Guest.B1.Whir.CDisp
 public import LeanVM.Guest.B1.Whir.CLvCommit
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A level, honestly

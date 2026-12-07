@@ -12,6 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.Vt.Base
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The table sumcheck's rounds

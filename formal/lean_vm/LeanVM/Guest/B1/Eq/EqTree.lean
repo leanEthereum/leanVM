@@ -13,6 +13,7 @@ public import LeanVM.Guest.StmtsAppend
 import LeanVM.Protocol.Verifier.EqKernel
 public import Statement.Verifier.Multilinear
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `eqtree`

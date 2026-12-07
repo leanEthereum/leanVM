@@ -18,6 +18,9 @@ import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
+import Mathlib.Order.SuccPred.Nat
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # `opening_queries`' loop: the folds it writes

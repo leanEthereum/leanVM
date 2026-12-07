@@ -1226,6 +1226,7 @@ def main(check=False):
         data = ('import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'
                 'meta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.KernelRfl\n\nset_option Elab.async false\n')
         pub = lambda ms: ''.join('public import %s\n' % m for m in sorted(ms))
+        tac = lambda t: 'import Mathlib.Tactic.IntervalCases\n' if 'interval_cases' in t else ''
         # past `SPLIT_W`, the core data apart (`Defs`) and the independent checks in windows beside each other
         cut = split_pack(decls_of(''.join(t for _, t in body)), core_leaf)
         if cut:
@@ -1238,7 +1239,7 @@ def main(check=False):
                 ws = sorted({re.search(r'Fn\.«([^»]+)»', d).group(1) for d in ds})
                 files[os.path.join(GEN, p, f'CoreW{w}.lean')] = (
                     HEADER(mod=f'{base}.CoreW{w}', what='Window %d of the core route\'s checks of `%s`\'s pack.' % (w, ks[0])) +
-                    pub({f'{base}.Defs'}) + data + core_file(ws, [('', ''.join(ds))]))
+                    pub({f'{base}.Defs'}) + tac(''.join(ds)) + data + core_file(ws, [('', ''.join(ds))]))
             imps = {f'{base}.Defs'} | {f'{base}.CoreW{w}' for w in range(len(cwins))} | imps | pimps
             text = core_file(ks, [('', ''.join(rest))])
         else:
@@ -1246,7 +1247,7 @@ def main(check=False):
             text = core_file(ks, body)
         files[os.path.join(GEN, p, 'Core.lean')] = (
             HEADER(mod=mod, what='The core route\'s checks of `%s` and %d more.' % (ks[0], len(ks) - 1)) +
-            pub(imps) + data + text +
+            pub(imps) + tac(text) + data + text +
             f'\nnamespace LeanVM.Guest.ModePack.«{p}»\n\n@[expose] public section\n\n'
             f'/-- The core data of the pack\'s functions on the core route. -/\n'
             f'noncomputable def coreFns : List CoreMode.CFun :=\n  [%s]\n\nend\n\nend LeanVM.Guest.ModePack.«{p}»\n'

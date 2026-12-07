@@ -27,8 +27,8 @@ through `K.ofBits`. Then the field encodings of Keccak: a lane as a `K` word, a 
 and a digest as two `E` elements.
 
 These are the operations only. That they make fields, and that `y^2 + x·y + 1` is irreducible
-over `K`, is proved outside the statement (`common`), by ring isomorphisms with CompPoly's `BF64`
-and its degree-two extension.
+over `K`, is proved outside the statement (`common`), which also gives ring isomorphisms with
+CompPoly's `BF64` and its degree-two extension.
 -/
 
 @[expose] public section

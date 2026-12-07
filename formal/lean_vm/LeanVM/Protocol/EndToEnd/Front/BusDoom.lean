@@ -11,7 +11,7 @@ module
 public import LeanVM.Protocol.ToArkLib.Typed.SampleChallenge
 public import LeanVM.Protocol.ToArkLib.Typed.SendChecked
 import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import LeanVM.Protocol.Field
+public import LeanVM.Protocol.FieldOracle
 
 /-!
 # Doom on a relation

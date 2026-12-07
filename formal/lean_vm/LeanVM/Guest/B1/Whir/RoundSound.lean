@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Common.Vc
 public import LeanVM.Guest.B1.Whir.Flat
 public import LeanVM.Guest.B1.Bits.MeaningP
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The inline fold round, soundly

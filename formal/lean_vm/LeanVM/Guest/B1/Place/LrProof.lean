@@ -23,6 +23,8 @@ import LeanVM.Guest.Memory.GuestFresh
 import LeanVM.Guest.Value.Bits
 import Statement.LeanDa
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # The residuals, placed

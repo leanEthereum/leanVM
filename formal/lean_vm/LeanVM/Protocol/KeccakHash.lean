@@ -9,6 +9,7 @@ module
 import LeanVM.Semantics.Lemmas
 public import Statement.Field
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Lemmas about the digest encoding

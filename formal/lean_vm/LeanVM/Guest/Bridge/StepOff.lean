@@ -12,6 +12,8 @@ import LeanVM.Guest.Bridge.AlignJump
 import LeanVM.Guest.Bridge.AlignTrack
 import LeanVM.Guest.Logic
 import LeanVM.Semantics.Lemmas
+import Mathlib.Tactic.Set
+import Mathlib.Tactic.ClearExcept
 
 /-!
 # What a step did at its offset

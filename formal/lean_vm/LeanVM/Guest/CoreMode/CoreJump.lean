@@ -22,6 +22,7 @@ import LeanVM.Guest.Mode.SoundStep
 import LeanVM.Guest.Bridge.Track
 import LeanVM.Prover.ExecuteSound
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # Jumps and calls

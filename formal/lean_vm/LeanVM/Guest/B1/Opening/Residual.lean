@@ -8,7 +8,10 @@
 module
 
 public import Statement.Field
-public import Common.FieldBridge
+public import Common.FieldLaws
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 
 /-!
 # `residual_query`

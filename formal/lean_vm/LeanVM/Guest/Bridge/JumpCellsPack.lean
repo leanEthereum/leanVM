@@ -7,6 +7,8 @@
 module
 
 public import LeanVM.Guest.Bridge.AlignDefs
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Positivity
 
 /-!
 # The alignment context's tables
@@ -31,8 +33,8 @@ theorem digit_eq (ch t : ℕ) : digit ch t = ch / 2 ^ (20 * t) % 2 ^ 20 := by
   rw [Nat.shiftRight_eq_div_pow]
 
 theorem digit_high {acc j t : ℕ} (h : acc < 2 ^ (20 * j)) (ht : j ≤ t) : digit acc t = 0 := by
-  rw [digit_eq, Nat.div_eq_of_lt (lt_of_lt_of_le h (Nat.pow_le_pow_right (by norm_num) (by omega)))]
-  rfl
+  rw [digit_eq, Nat.div_eq_of_lt (lt_of_lt_of_le h (Nat.pow_le_pow_right (by norm_num) (by omega))),
+    Nat.zero_mod]
 
 theorem digit_low (acc c : ℕ) {j t : ℕ} (ht : t < j) : digit (acc + c * 2 ^ (20 * j)) t = digit acc t := by
   rw [digit_eq, digit_eq]

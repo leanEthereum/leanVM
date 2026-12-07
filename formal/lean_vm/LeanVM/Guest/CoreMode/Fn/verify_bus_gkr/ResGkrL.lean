@@ -23,6 +23,7 @@ import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Gkr.GlCurs
 import LeanVM.Guest.B2C.FrameAll
 import Clean.Circuit.Explicit
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A layer's loop's cursor

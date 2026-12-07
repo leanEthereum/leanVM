@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
+import Mathlib.Order.Interval.Finset.Nat
 
 /-!
 # Counting the marked queries by position

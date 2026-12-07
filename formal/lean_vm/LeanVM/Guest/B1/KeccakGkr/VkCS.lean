@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.KeccakGkr.VkCL
 import LeanVM.Guest.B1.KeccakGkr.VkCQ
 import LeanVM.Guest.B1.KeccakGkr.LayerCG
 import LeanVM.Protocol.Verifier.EqKernel
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The callees' words

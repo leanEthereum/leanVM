@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.Emit.CplK
 public import LeanVM.Guest.Emit.HooksMap
 public import LeanVM.Guest.B2C.ShareW
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Set
 
 /-!
 # Sharing on the emitter's walk
@@ -39,7 +41,7 @@ their output, and the cells through the emitter's own cell function.
 Written for the kernel, whose cost is its reduction steps and the terms it instantiates: `Bool.rec`
 for every test; a hit tested first and returning the companion unchanged, a miss taken apart in
 `nmMiss`; an atom's and a statement's cases closed terms (`atomS`, `stmtS`), so that unfolding
-them copies none; the companion never forced (the identity `force`).
+them copies none; the companion never forced.
 
 Each statement's site is checked as the walk pops it (`chk`): its pooled constants are fixed cells
 of those constants, so their `SET`s hold of the cells' words.
@@ -223,7 +225,6 @@ noncomputable def hooks (q : SQ) (cl : Core.V → ℕ) : Hooks SC where
   armOut _ _ c0 r a := ⟨bif r.top then a.vn else Nat.land r.vn a.vn, Nat.lor r.pend a.pend, c0.lk, a.ok, false⟩
   matchOut c r := ⟨r.vn, r.pend, c.lk, r.ok, false⟩
   nil _ c := c
-  force c := c
 
 /-- The fixed cells with a constant, as a bit set. -/
 noncomputable def statKOf (P : B2C.Plumb) : ℕ :=

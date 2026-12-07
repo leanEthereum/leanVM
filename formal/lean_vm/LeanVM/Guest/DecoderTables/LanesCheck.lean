@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Guest.DecoderTables.Lanes
 import LeanVM.Guest.DecoderTables.Locs
+import Mathlib.Tactic.NormNum
 
 /-!
 # The guest's packed frame cells, checked

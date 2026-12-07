@@ -123,7 +123,7 @@ HDR = '''/-
 module
 
 public import %(imp)s
-
+%(tactics)s
 /-!
 %(body_doc)s
 -/
@@ -141,9 +141,11 @@ end
 end LeanVM.Guest.B1.Tables
 '''
 
-def write(mod, doc, imp, body_doc, body):
+def write(mod, doc, imp, body_doc, body, tactics):
+    """Module `mod`, importing the `Mathlib.Tactic` modules `tactics` its proofs run."""
     open(os.path.join(VT_LEAN, f'{mod}.lean'), 'w').write(
-        HDR % dict(mod=mod, doc=doc, imp=imp, body_doc=body_doc) + body + FTR)
+        HDR % dict(mod=mod, doc=doc, imp=imp, body_doc=body_doc,
+                   tactics=''.join(f'import Mathlib.Tactic.{t}\n' for t in tactics)) + body + FTR)
 
 HYP = '{rd : Reader} {σ : Val} (h : VtP rd σ) {W : ℕ → E}\n    (hw : ∀ i < 16, LoadHolds rd (σ (.n 13)) i (W i))'
 
@@ -251,7 +253,7 @@ theorem vt_push_sel {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) : σ (.n {sel0}
     write('PushPad', "`verify_tables`' push side's padding sum and total: the tables' blocks' padding terms, the\n  selector sum and the GKR leaf value.",
           'LeanVM.Guest.B1.Tables.Vt.SelFw',
           "# The push side's padding and total\n\n`vtPushPadData` lists the push side's table blocks with their table, the value of their eq weight's\ncopy (`block_eq_hi[b]`) and their nonzero `COORD_PADDING` terms (slot, value). `vt_push_pad`: the\npadding sum is `Σ_t pad_weight[t]·Σ_b eq_b·(β + 1 + Σ w_i·pad_i)`; `vt_push_total`:\n`bus_table_total[PUSH]` is the framework accumulator, the padding sum, `1 + selector_sum` and the\nGKR push leaf value.",
-          '\n'.join(body))
+          '\n'.join(body), ('NormNum', 'Ring'))
 
 FW_NOTE = "The framework blocks' coordinate values are the first loop's (`coord_vals`): constants, the index\nextensions and the stream words."
 
@@ -269,7 +271,7 @@ def gen_rest():
     write('PushFw', "`verify_tables`' push side's framework blocks: their fingerprints' accumulator and the\n  bytecode share's public term.",
           'LeanVM.Guest.B1.Tables.Vt.PushPad',
           "# The push side's framework blocks\n\n`vt_push_fw`: the accumulator after the state, memory and bytecode blocks is\n`Σ_f eq_f·(β + Σ_i w_i·coord_i)`, the bytecode block's public slots left out, plus\n`public_eq·S`. " + FW_NOTE,
-          'theorem vt_word4 : word 4 0 = gen ^ 2 := by\n  rw [show (4 : ℕ) = 2 ^ 2 by norm_num, word_two_pow (by norm_num)]\n\n' + fwP)
+          'theorem vt_word4 : word 4 0 = gen ^ 2 := by\n  rw [show (4 : ℕ) = 2 ^ 2 by norm_num, word_two_pow (by norm_num)]\n\n' + fwP, ('NormNum', 'Ring'))
     # ---- PullTotal ----
     fwQ_leaves = {14, 1155, 1160, 1174, 1162, 1166, 1168, 1170, 1176, 1180, 1297, 1540}
     constsQ = [def_pos(v, 'const') for v in (1156, 1157, 1158, 1161, 1175)]
@@ -298,7 +300,7 @@ theorem vt_pull_total {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :
     write('PullTotal', "`verify_tables`' pull side total: its framework blocks' fingerprints (with the final memory and\n  bytecode counts), the push side's padding sum, the selector sum and the GKR pull value.",
           'LeanVM.Guest.B1.Tables.Vt.PushFw',
           "# The pull side's total\n\nThe pull side's blocks mirror the push side's: their eq weights are the push blocks' copies, and\ntheir padding sum is the push side's. `vt_pull_total`: `bus_table_total[PULL]`. " + FW_NOTE,
-          '/-- `g^(2^19 - 1)`, the final `pc`, as the data writes it. -/\nabbrev vtWFinalPc : E := word 12261764870545049476 0\n\n' + '\n'.join([fwQ, sumQ, totQ]))
+          '/-- `g^(2^19 - 1)`, the final `pc`, as the data writes it. -/\nabbrev vtWFinalPc : E := word 12261764870545049476 0\n\n' + '\n'.join([fwQ, sumQ, totQ]), ('NormNum', 'Ring'))
     # ---- CountTotal ----
     leavesC = {c for _, _, c, _ in count_data} | set(PW)
     body = ['/-- The count side\'s blocks: block, table, copy value, no padding terms. -/\ndef vtCountPadData : List (ℕ × ℕ × ℕ × List (ℕ × ℕ)) :=\n' + data_lit(count_data) + '\n']
@@ -326,7 +328,7 @@ theorem vt_count_sel {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) : σ (.n {sel2
     write('CountTotal', "`verify_tables`' count side total: the padding sum over its blocks (counts alone, at `β = 0`),\n  the selector sum and the GKR count value.",
           'LeanVM.Guest.B1.Tables.Vt.PullTotal',
           "# The count side's total\n\n`vtCountPadData` lists the count side's blocks with their table and copy. `vt_count_total`:\n`bus_table_total[COUNT]` is the padding sum, `1 + selector_sum` and the GKR count value.",
-          '\n'.join(body))
+          '\n'.join(body), ('Ring',))
 
 if __name__ == '__main__':
     gen_rest()

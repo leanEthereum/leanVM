@@ -7,6 +7,8 @@ public import LeanVM.Ram.Runs
 import LeanVM.Ram.Rules.Kit
 import LeanVM.Ram.Code.Data
 import LeanVM.Ram.Repr
+import Mathlib.Data.Nat.Basic
+import Mathlib.Order.Basic
 
 /-!
 # Core rules: the dictionary

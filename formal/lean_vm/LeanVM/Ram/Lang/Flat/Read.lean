@@ -5,6 +5,7 @@ public import LeanVM.Protocol.ExperimentVcv
 public import LeanVM.Ram.ExtractorVcv
 import LeanVM.Facts.Encode
 import LeanVM.Parameters.Field
+public import LeanVM.Ram.Lang.Query
 
 /-!
 # The input readers, for the compiler

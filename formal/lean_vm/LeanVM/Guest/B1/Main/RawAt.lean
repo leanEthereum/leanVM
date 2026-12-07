@@ -23,6 +23,7 @@ import LeanVM.Guest.B1.Sig.XmssSegData
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
 
 /-!
 # The raw-signature loops, placed

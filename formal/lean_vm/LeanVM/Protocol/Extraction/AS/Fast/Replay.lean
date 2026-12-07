@@ -21,7 +21,7 @@ length is kept, so its cut is a length test.
   absorbed distinct bytes.
 * `Sim.init`, `WF.init`: `replayInitD` on a dictionary whose tables `replayTags` are empty starts
   the simulation; a step keeps the other tables (`keeps_replayStepD`). The replay over a
-  transcript is `replayF0D` (`ReplayF0.lean`).
+  transcript is `replayF0D` (`ExtractL.lean`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct

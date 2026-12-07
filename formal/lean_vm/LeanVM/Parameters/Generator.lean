@@ -12,7 +12,8 @@ public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 import LeanVM.Parameters.PohligHellman
 public import Statement.Field
-public import Common.FieldBridge
+public import Common.FieldLaws
+import Mathlib.FieldTheory.Finite.Basic
 
 /-!
 # The generator `g` and exponent addressing

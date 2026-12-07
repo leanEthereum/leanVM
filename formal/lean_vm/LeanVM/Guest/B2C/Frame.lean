@@ -8,7 +8,7 @@
 module
 
 import LeanVM.Guest.B2C.Static
-public import LeanVM.Guest.CheckStatic
+public import LeanVM.Guest.CheckStaticSound
 import LeanVM.Guest.Value.Tower
 public import LeanVM.Guest.Memory.HonestX
 import Mathlib.Data.List.GetD

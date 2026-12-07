@@ -10,6 +10,10 @@ module
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
+public import Mathlib.Algebra.BigOperators.Group.Finset.Defs
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.GroupWithZero.Finset
 
 /-!
 # The basis rows

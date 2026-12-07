@@ -20,6 +20,7 @@ public import LeanVM.Guest.B1.Gkr.GlCLayers
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The radix-four layers' dispatch, loading from a region

@@ -15,6 +15,8 @@ import LeanVM.Guest.Value.FieldBits
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `shared_selector_tables`, loading from a region

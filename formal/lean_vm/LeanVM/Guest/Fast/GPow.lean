@@ -7,7 +7,7 @@
 module
 
 public import Statement.Field
-import Common.FieldBridge
+import Common.FieldLaws
 
 /-!
 # Powers of `g`, compiled

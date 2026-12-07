@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Bits.QueryWindows
+import Mathlib.Tactic.Positivity
 
 /-!
 # `decode_query_windows`' honest values (`guests/lean_ethereum.py`)

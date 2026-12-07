@@ -1,8 +1,10 @@
 module
 
 public import Statement.Field
-import Common.FieldBridge
+import Common.FieldLaws
 import Mathlib.Tactic.Ring
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # Products in `E` on machine words

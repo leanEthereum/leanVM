@@ -13,6 +13,7 @@ public import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Fs.Templates
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Continuity
+import Mathlib.Tactic.Ring
 
 /-!
 # A layer's children (`gkr_children`)

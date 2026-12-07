@@ -17,6 +17,7 @@ public import LeanVM.Guest.Budget.Kids
 public import LeanVM.Guest.B1.Tables.FlatAt
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
 
 /-!
 # `certify_placement`, placed

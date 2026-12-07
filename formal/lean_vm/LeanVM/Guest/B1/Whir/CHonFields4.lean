@@ -17,6 +17,7 @@ public import LeanVM.Guest.B1.Whir.CHonBodyRun
 public import LeanVM.Facts.MerkleLeaf
 import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.Guest.B1.Whir.CHonLvP
+import Mathlib.Algebra.CharP.Two
 
 /-!
 ## The honest data's point buffers, squeeze capacities, rounds, final lane and positions: OsHonest's  simpler fields.

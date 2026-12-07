@@ -18,6 +18,9 @@ import LeanVM.Guest.B1.Gkr.Layer
 import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.Value.Bits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # The table sumcheck's setup, completely

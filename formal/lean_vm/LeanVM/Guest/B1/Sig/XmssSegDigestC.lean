@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.CompleteKit
 import LeanVM.Guest.B1.Sig.CodewordComplete
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # The prologue and the digest, complete

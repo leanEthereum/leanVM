@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.ExecCore
 public import LeanVM.Guest.Data.GTab
 public import LeanVM.Parameters.MulN
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # Powers of `g` by digits

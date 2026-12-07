@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Common.Run
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Common.Sponge
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The bus's first stream words

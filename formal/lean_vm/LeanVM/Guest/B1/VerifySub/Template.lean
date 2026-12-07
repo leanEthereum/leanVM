@@ -18,6 +18,8 @@ public import Mathlib.Tactic.Continuity
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.B1.Sig.Frame
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `grind_check` inlined, its tables folded into the reads

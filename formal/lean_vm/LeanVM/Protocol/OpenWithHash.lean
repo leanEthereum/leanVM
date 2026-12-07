@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.RunWithHash
 import Common.MonadMorphism
+import Mathlib.Tactic.Ring
 
 /-!
 # An opening read off the bytes

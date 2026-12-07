@@ -10,8 +10,11 @@ module
 
 public import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
-import CompPoly.Fields.Binary.BF64.Impl
 public import Statement.Verifier.Multilinear
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The tower, as the guest reads it

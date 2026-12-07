@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Tables.Basic
 public import LeanVM.Guest.StmtsAppend
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # One GKR round (`gkr_round`)

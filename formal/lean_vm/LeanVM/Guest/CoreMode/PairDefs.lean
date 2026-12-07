@@ -429,15 +429,11 @@ noncomputable def nextAtK (X : AlignCtx) (o : ℕ) : Bool :=
 noncomputable def entOkK (X : AlignCtx) (t : ℕ) (f : FnId) : Bool :=
   Option.rec (motive := fun _ ↦ Bool) false (fun f' ↦ Nat.beq f' f) (getF X.ents t)
 
-/-- `l` lists the values `vs`' numbers. -/
-noncomputable def idxsEqK (l : List ℕ) (vs : List V) : Bool :=
-  List.rec (motive := fun _ ↦ List V → Bool) (fun m ↦ List.casesOn (motive := fun _ ↦ Bool) m true fun _ _ ↦ false)
-    (fun x _ ih m ↦ List.casesOn (motive := fun _ ↦ Bool) m false fun v m ↦ Nat.beq x v.idx && ih m) l vs
-
 /-- `AlignCtx.siteAt`. -/
 noncomputable def siteAtK (X : AlignCtx) (q : ℕ) (args rets : List V) : Option B2C.Site :=
   Option.rec (motive := fun _ ↦ Option B2C.Site) none
-    (fun s ↦ Bool.rec none (some s) (idxsEqK s.args args && idxsEqK s.rets rets)) (getF X.sites q)
+    (fun s ↦ Bool.rec none (some s)
+      (B2C.natsBeqOn V.idx s.args args && B2C.natsBeqOn V.idx s.rets rets)) (getF X.sites q)
 
 /-- `fwdJ`. -/
 noncomputable def fwdJK (X : AlignCtx) (i oc od of : ℕ) : Bool :=

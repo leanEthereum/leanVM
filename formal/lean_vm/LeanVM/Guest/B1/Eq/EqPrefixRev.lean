@@ -20,6 +20,7 @@ public import LeanVM.Guest.CoreData
 import LeanVM.Guest.Vc
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # `eq_prefix_run_rev`, `eq_prefix_chain_rev`

@@ -12,6 +12,7 @@ public import LeanVM.Guest.Memory.HintsIn
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
 
 /-!
 # Heap hints resting on the path

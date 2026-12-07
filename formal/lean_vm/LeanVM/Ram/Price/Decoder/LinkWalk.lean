@@ -10,7 +10,7 @@ import LeanVM.Ram.Price.Decoder.LinkKit
 # The decoder compiled: a child's walk
 
 The walk of the deferring verifier's skeleton over what a child's frame read (`skelBytesK`,
-`Ram/Decoder/Walk.lean`) within its bound, on a skeleton that fits (`SkelFit`) and openings whose
+`Ram/Decoder/CompiledWalk.lean`) within its bound, on a skeleton that fits (`SkelFit`) and openings whose
 leaves have at most `128` words and positions below `2^64`, at most `512` in all
 (**`skelBytesK_price_le`**): `7000` an operation, `20000` a commitment, `60000` an opening's
 operation, and for the `N` openings read, `926000` each (its part of the pruned bytes: its row and

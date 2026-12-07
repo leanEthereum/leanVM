@@ -8,20 +8,23 @@
 module
 
 public import Statement.Field
-public import Common.FieldBridge
+public import Common.FieldLaws
 public import LeanVM.GetElemDecide
-import Mathlib.Tactic.LinearCombination
+public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+public import Mathlib.Data.Fin.VecNotation
+import Mathlib.FieldTheory.Finite.Basic
 
 /-!
 # The fields `K` and `E`
 
 The moduli and the limb order are transcribed from specification §2,
-`doc/leanvm/body/02-vm-specification.tex`; `Common.FieldBridge` proves `K` isomorphic
-to CompPoly's `BF64` and `E` to its extension at `eParams`, and pulls their fields back:
+`doc/leanvm/body/02-vm-specification.tex`; `Common.FieldLaws` makes them fields, `K`'s laws
+read through its isomorphism with CompPoly's `BF64` and `E`'s on its limbs, and
+`Common.FieldBridge` proves `E` isomorphic to CompPoly's extension of `BF64` at `eParams`:
 
 ```text
 K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)      BF64.basePoly_eq, BF64.basePoly_irreducible
-E = K[y]/(y^2 + x·y + 1),  |E| = 2^128       eParams_poly, ePoly_irreducible (Common.FieldBridge)
+E = K[y]/(y^2 + x·y + 1),  |E| = 2^128       K.no_root (Common.FieldLaws), ePoly_irreducible
 ```
 
 `K` is a 64-bit lane whose bit `i` is the coefficient of `x^i`
@@ -59,9 +62,6 @@ namespace LeanVM.Parameters
 @[expose] public section
 
 /-! ## The fields -/
-
-/-- `E` has characteristic two, as its base field does. -/
-instance instCharPE : CharP E 2 := charP_of_injective_algebraMap' (R := K) (A := E) 2
 
 /-- The adjoined root `y` of `y^2 + x·y + 1`. -/
 def y : E := E.ofLimbs 0 1

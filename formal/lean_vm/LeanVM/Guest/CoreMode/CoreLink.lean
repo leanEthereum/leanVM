@@ -11,6 +11,8 @@ import LeanVM.Guest.CoreMode.CorePtr
 public import LeanVM.Guest.CoreMode.Core
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # The caller's cells, linked to slots

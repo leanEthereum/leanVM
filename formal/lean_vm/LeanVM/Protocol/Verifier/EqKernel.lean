@@ -6,7 +6,7 @@
 
 module
 
-import Common.FieldBridge
+import Common.FieldLaws
 public import Statement.Verifier.Multilinear
 public import Mathlib.Tactic.Ring
 

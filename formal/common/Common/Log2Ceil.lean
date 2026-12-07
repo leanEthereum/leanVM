@@ -3,7 +3,6 @@ module
 public import Statement.Keccak
 public import Mathlib.Data.Nat.Log
 import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.NormNum
 
 /-!
 # The statement's ceiling logarithm

@@ -10,7 +10,7 @@ public import LeanVM.Guest.B1.Sig.Bytes
 public import LeanVM.Guest.B1.Sig.Shapes
 public import Common.WithHash
 import LeanVM.Guest.WithHashBridge
-public import LeanVM.Guest.WithHash
+public import LeanVM.Guest.KeccakBytes
 import Common.SequenceFin
 public import LeanXmss.Compat
 import LeanXmss.Scheme

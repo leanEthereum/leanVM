@@ -14,6 +14,9 @@ import LeanVM.Guest.Value.FieldBits
 public import Statement.Prover.Execute
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
 
 /-!
 # `decode_query_windows`, complete (`guests/lean_ethereum.py`)

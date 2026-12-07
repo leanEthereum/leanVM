@@ -13,6 +13,7 @@ public import LeanVM.Protocol.ToCompPoly.PowerBatching
 public import LeanVM.Guest.AcceptableChild
 public import LeanVM.Guest.Batch.Sound
 import LeanVM.Protocol.Whir.Complete.Tables
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The batching's doom specification

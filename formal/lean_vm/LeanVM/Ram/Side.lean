@@ -1,7 +1,7 @@
 module
 
 public import LeanVM.Protocol.ExperimentVcv
-public import Common.FieldBridge
+public import Common.FieldLaws
 import LeanVM.Semantics.Lemmas
 import Common.Linear
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation

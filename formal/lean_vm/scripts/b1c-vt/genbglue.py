@@ -82,6 +82,7 @@ module
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Tables.VtC.BGlue
 public import LeanVM.Guest.B1.Tables.Vt.SelFw
+import Mathlib.Tactic.NormNum
 
 namespace LeanVM.Guest.B1.Tables
 

@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.VanishCert
 import LeanVM.ToMathlib.List
-import Common.FieldBridge
+import Common.FieldLaws
 public import LeanVM.Guest.B1.Whir.Config
 public import Statement.Verifier.Whir
 

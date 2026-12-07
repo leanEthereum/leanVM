@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Sig.WotsGroup
+import Mathlib.Tactic.NormNum
 
 /-!
 # A group's arm, complete

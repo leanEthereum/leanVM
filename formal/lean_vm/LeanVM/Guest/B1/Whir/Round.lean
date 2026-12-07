@@ -8,6 +8,7 @@ module
 
 import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Common.Sponge
+import Mathlib.Tactic.Ring
 
 /-!
 # `opening_round` (`lean_ethereum.py`, G below)

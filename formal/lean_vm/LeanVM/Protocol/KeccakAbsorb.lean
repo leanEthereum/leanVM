@@ -9,7 +9,7 @@ module
 
 import Statement.Fast.Keccak
 public import Statement.Keccak
-public import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # Keccak-256 without the monad

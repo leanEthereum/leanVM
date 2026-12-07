@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Placement.Common
 import Mathlib.Data.List.GetD
+import Mathlib.Algebra.BigOperators.Ring.List
 
 /-!
 # Aligned stacks

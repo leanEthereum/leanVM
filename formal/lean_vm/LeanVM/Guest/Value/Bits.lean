@@ -11,6 +11,7 @@ module
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Generator
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Tactic.Linarith
 
 /-!
 # Bits, counts and logs

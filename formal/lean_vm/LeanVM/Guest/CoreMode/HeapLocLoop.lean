@@ -16,6 +16,7 @@ import LeanVM.Guest.CoreMode.HeapLocFact
 import LeanVM.Guest.CoreMode.HeapLocSpec
 import LeanVM.Guest.CoreMode.HeapCRet
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
 
 /-!
 # `okLoop` meets `HeapCSpec`

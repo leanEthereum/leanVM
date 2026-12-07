@@ -30,14 +30,19 @@ theorem getF_setF_eq {α : Type} (a : α) {d : ℕ} (t : Exec.Trie α) {n : ℕ}
 theorem locTrieFrom_getF : ∀ (cs : List ℕ) (k : ℕ) (t : Exec.Trie ℕ) (x : ℕ),
     k + cs.length < 2 ^ indexDepth →
       getF (locTrieFrom cs k t) x = if k ≤ x ∧ x < k + cs.length then cs[x - k]? else getF t x
-  | [], k, t, x, _ => by simp [locTrieFrom]
+  | [], k, t, x, _ => by
+    rw [ite_eq_right (show ¬(k ≤ x ∧ x < k + [].length) by simp only [List.length_nil]; omega)]
+    rfl
   | c :: cs, k, t, x, h => by
     simp only [locTrieFrom, natSeq_eq, Exec.Trie.seq_eq]
     rw [locTrieFrom_getF cs (k + 1) _ x (by simp at h; omega),
       getF_setF_eq c t x (by simp at h; omega)]
     simp only [List.length_cons]
     by_cases hx : x = k
-    · subst hx; simp
+    · subst hx
+      rw [ite_eq_right (show ¬(x + 1 ≤ x ∧ x < x + 1 + cs.length) by omega), ite_eq_left rfl,
+        ite_eq_left (show x ≤ x ∧ x < x + (cs.length + 1) by omega), Nat.sub_self]
+      rfl
     · by_cases hr : k + 1 ≤ x ∧ x < k + 1 + cs.length
       · have h2 : k ≤ x ∧ x < k + (cs.length + 1) := ⟨by omega, by omega⟩
         simp only [hr, h2, and_self, ↓reduceIte]

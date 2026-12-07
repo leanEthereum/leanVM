@@ -4,7 +4,7 @@ import LeanVM.Semantics.Lemmas
 public import Mathlib.Data.List.Forall2
 import Mathlib.Tactic.Ring
 public import Statement.Prover.Execute
-import Common.FieldBridge
+import Common.FieldLaws
 
 /-!
 # The executor's logarithms are right

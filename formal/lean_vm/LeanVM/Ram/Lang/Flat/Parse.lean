@@ -23,7 +23,7 @@ and `::` (`At.append`, `At.cons`).
 
 namespace LeanVM.Ram.Lang
 
-open LeanVM.Parameters LeanVM.Semantics Common LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 open LeanVM.Node
 
 @[expose] public section

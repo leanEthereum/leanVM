@@ -16,6 +16,7 @@ public import LeanVM.Facts.Guest
 public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.Memory
 import LeanVM.Facts.CommittedSize
+import Mathlib.Tactic.NormNum
 
 /-!
 # Completeness
@@ -59,7 +60,6 @@ namespace LeanVM.Guest.End
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Node
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open scoped ENNReal
 
 @[expose] public section
 

@@ -12,6 +12,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Bridge.AlignRun
 import LeanVM.Guest.Data.ValNames.«check_opening_terminal»
 public import Statement.LeanDa
+import Mathlib.Tactic.Ring
 
 /-!
 # The claims' blocks

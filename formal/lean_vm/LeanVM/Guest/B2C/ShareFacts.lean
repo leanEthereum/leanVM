@@ -11,6 +11,7 @@ public import LeanVM.Guest.B2C.ShareDefs
 import LeanVM.Guest.Local.Pos
 public import LeanVM.Guest.Memory.Fresh
 public import LeanVM.Guest.CoreLemmas
+import Mathlib.Tactic.NormNum
 
 /-!
 # The sharing check's facts

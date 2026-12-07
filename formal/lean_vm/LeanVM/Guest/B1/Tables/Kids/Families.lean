@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.Kids.Direct
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Eq.MeaningP
 public import LeanVM.Guest.B1.Selectors.InterfaceP
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # Leaf callees, loading from a region

@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.FwdComplete
 public import LeanVM.Guest.B1.Sig.SeqComplete
 public import LeanVM.Guest.B1.Sig.WotsSound
+import Mathlib.Tactic.NormNum
 
 /-!
 # The walks, in single-assignment form

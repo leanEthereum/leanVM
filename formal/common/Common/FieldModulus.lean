@@ -1,8 +1,9 @@
 /-
   Common.FieldModulus
 
-  `y^2 + x·y + 1` is irreducible over `GF(2^64)`, on CompPoly's `BF64`: the law that makes
-  `E = K[y]/(y^2 + x·y + 1)` a field (`ePoly_irreducible`, `Common.FieldBridge`).
+  `y^2 + x·y + 1` has no root and is irreducible over `GF(2^64)`, on CompPoly's `BF64`: the law
+  that makes `E = K[y]/(y^2 + x·y + 1)` a field (`K.no_root`, `Common.FieldLaws`) and CompPoly's
+  extension at its parameters one (`ePoly_irreducible`, `Common.FieldBridge`).
 -/
 
 module
@@ -46,7 +47,8 @@ theorem trace_sq_add_self (t : BF64) : ∑ i ∈ Finset.range 64, (t ^ 2 + t) ^ 
   let := Fintype.ofFinite BF64
   have hadd : ∀ i : ℕ, (t ^ 2 + t) ^ 2 ^ i = t ^ 2 ^ (i + 1) + t ^ 2 ^ i := fun i ↦ by
     rw [add_pow_char_pow, ← pow_mul, ← pow_succ']
-  have tel : ∀ n : ℕ, ∑ i ∈ Finset.range n, (t ^ 2 ^ (i + 1) + t ^ 2 ^ i) = t ^ 2 ^ n + t := by
+  have tel : ∀ n : ℕ,
+      ∑ i ∈ Finset.range n, (t ^ 2 ^ (i + 1) + t ^ 2 ^ i) = t ^ 2 ^ n + t := by
     intro n
     induction n with
     | zero => simp [CharTwo.add_self_eq_zero]
@@ -63,11 +65,9 @@ theorem trace_sq_add_self (t : BF64) : ∑ i ∈ Finset.range 64, (t ^ 2 + t) ^ 
 
 /-- `y^2 + x·y + 1` has no root in `GF(2^64)`: a root `a` gives `t = a/x` with `t^2 + t = x^-2`,
 whose trace is then zero, while the kernel computes it to be one. -/
-theorem no_root (a : BF64) :
-    ¬ (X ^ 2 + C (BF64.ofBitVec (BitVec.ofNat 64 2)) * X + 1 : Polynomial BF64).IsRoot a := by
-  intro h
-  have ha : a ^ 2 + BF64.ofBitVec (BitVec.ofNat 64 2) * a + 1 = 0 := by
-    simpa [Polynomial.IsRoot] using h
+theorem sq_add_mul_add_one_ne_zero (a : BF64) :
+    a ^ 2 + BF64.ofBitVec (BitVec.ofNat 64 2) * a + 1 ≠ 0 := by
+  intro ha
   set gi : BF64 := BF64.ofBitVec (BitVec.ofNat 64 0x800000000000000D)
   have hg : BF64.ofBitVec (BitVec.ofNat 64 2) * gi = 1 := x_mul_inv_word
   have key : (a * gi) ^ 2 + a * gi + gi * gi = 0 := by
@@ -83,6 +83,11 @@ theorem no_root (a : BF64) :
   rw [traceIter_eq, zero_add] at h1
   rw [h1] at h0
   exact one_ne_zero h0
+
+/-- The same, as a polynomial's root. -/
+theorem no_root (a : BF64) :
+    ¬ (X ^ 2 + C (BF64.ofBitVec (BitVec.ofNat 64 2)) * X + 1 : Polynomial BF64).IsRoot a :=
+  fun h ↦ sq_add_mul_add_one_ne_zero a (by simpa [Polynomial.IsRoot] using h)
 
 /-- **`y^2 + x·y + 1` is irreducible over `GF(2^64)`.** -/
 theorem irreducible :

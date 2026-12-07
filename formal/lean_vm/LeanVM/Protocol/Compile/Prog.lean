@@ -13,6 +13,7 @@ public import Statement.Prover.Script
 public import Mathlib.Data.FinEnum
 public import Mathlib.Data.Fintype.Pi
 public import LeanVM.Parameters.Field
+public import Mathlib.Data.ENNReal.Inv
 
 /-!
 # The interactive reading of the verifier language

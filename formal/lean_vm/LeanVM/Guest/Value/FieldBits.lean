@@ -8,6 +8,7 @@ module
 
 public import Statement.Field
 import LeanVM.Parameters.Field
+import Common.FieldBridgeK
 
 /-!
 # Field words as bits

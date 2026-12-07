@@ -14,6 +14,7 @@ import LeanVM.Guest.Data.ValNames.keccak_layer__L_loop1
 public import LeanVM.Guest.CoreMode.Fam.FamDefs
 public import LeanVM.Guest.B1.Sig.Decide
 import LeanVM.Guest.B2C.CplSpec
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The stream loops' cursors

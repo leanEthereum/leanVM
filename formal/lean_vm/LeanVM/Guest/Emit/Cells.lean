@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Emit.EmitK
 public import LeanVM.Guest.Packed.Lanes
+import Mathlib.Tactic.NormNum
 
 /-!
 # The value cells, as lanes

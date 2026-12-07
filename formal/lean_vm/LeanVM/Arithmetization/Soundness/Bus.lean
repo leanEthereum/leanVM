@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Arithmetization.Soundness.Rows
 public import LeanVM.Arithmetization.Completeness.Satisfied
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 

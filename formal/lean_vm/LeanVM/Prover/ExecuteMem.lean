@@ -1,6 +1,6 @@
 module
 
-public import Common.FieldBridge
+public import Common.FieldLaws
 public import Statement.Prover.Execute
 
 /-!

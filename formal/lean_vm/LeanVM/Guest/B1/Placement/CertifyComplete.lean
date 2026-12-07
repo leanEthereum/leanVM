@@ -23,6 +23,8 @@ import LeanVM.Guest.Value.Bits
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 # `certify_placement`, completely

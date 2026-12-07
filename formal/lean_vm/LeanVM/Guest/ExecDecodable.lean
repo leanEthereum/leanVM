@@ -50,9 +50,10 @@ private theorem offSmall_of_offSmallR {ins : OffsetInstruction} (h : offSmallR i
 /-- **Every instruction of every guest function has its operands below `2^28`**, by one kernel
 walk of the functions' chunks (`offSmallR`). -/
 theorem functions_offSmall : Data.functions.all (fun f ↦ f.chunks.all (·.all offSmall)) = true := by
-  have h : B2C.allR (fun f ↦ B2C.allR (B2C.allR offSmallR) f.chunks) Data.functions = true := by
+  have h : ListK.allK Data.functions
+      (fun f ↦ ListK.allK f.chunks (fun c ↦ ListK.allK c offSmallR)) = true := by
     decide +kernel
-  simp only [B2C.allR_eq, List.all_eq_true] at h ⊢
+  simp only [ListK.allK_eq, List.all_eq_true] at h ⊢
   exact fun f hf c hc ins hi ↦ offSmall_of_offSmallR (h f hf c hc ins hi)
 
 theorem listElementOrDefault_of {α : Type} {p : α → Prop} {d : α} (hd : p d) :
