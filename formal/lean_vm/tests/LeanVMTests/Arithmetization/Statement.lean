@@ -134,8 +134,8 @@ def walkProg : LeanIsaProgram :=
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
     | 6 => .deref (addressOfIndex 6) 1 1 .cell
     | 7 => .jump g (addressOfIndex 3) (addressOfIndex 6)
-    | 8 => .keccak ![1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 11) false true
-        .all
+    | 8 => .keccak ![1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 11)
+        (.cells false true .all)
     | 9 => .jump (addressOfIndex 24) (addressOfIndex 25) (addressOfIndex 26)
     | _ => .xor 1 1 1⟩
 
@@ -224,12 +224,12 @@ def jumpRow7 : JumpRow K := ⟨addressOfIndex 7, addressOfIndex 5, g, addressOfI
 def kCnt : Vector K 26 :=
   #v[1, 1, g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 /-- Slot `8`, the executor's `KECCAK` row in frame `g^14`, with output lanes `L` (`kLout` for the
-honest prover): even layout in (flag `0`), odd layout out (flag `1`), all thirteen output cells
-written (flags `1, 1`), the free limb `0x5555`. -/
+honest prover) and their pieces: even layout in (flag `0`), odd layout out (flag `1`), all thirteen
+output cells written (flags `1, 1`), no place mode and no window, the free limb `0x5555`. -/
 def kRow (L : Vector K 25) : KeccakRow K :=
   ⟨addressOfIndex 8, addressOfIndex 14, #v[1, g, 1, g], addressOfIndex 2, addressOfIndex 6,
-      addressOfIndex 7, addressOfIndex 11, 0, 1, 1, 1, K.ofBits 0x5555, kLin,
-    L, kCnt, 1⟩
+      addressOfIndex 7, addressOfIndex 11, 0, 1, 1, 1, 0, Vector.replicate 8 0, K.ofBits 0x5555,
+    kLin, L, Vector.ofFn (statePieces (laneState L.get)), kCnt, 1⟩
 /-- Slot `9`, the `JUMP` back to slot `8`. -/
 def jumpRow9 : JumpRow K :=
   ⟨addressOfIndex 9, addressOfIndex 14, addressOfIndex 24, addressOfIndex 25, addressOfIndex 26, 1,
@@ -792,7 +792,11 @@ theorem walk_constraints (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
       List.not_mem_nil, or_false] at hr
     rcases hr with rfl | rfl | rfl | rfl <;>
       exact jumpRaw_constraints _ 1 1 (by decide +kernel) (by decide +kernel) _
-  · exact fun _ _ _ ↦ keccak_constraints _
+  · intro r hr d
+    simp only [kT, opT, ownTable, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
+      or_false] at hr
+    subst hr
+    exact keccak_constraints (by simp [KeccakRow.FlagBits, kRow, CharTwo.add_self_eq_zero]) _
   · exact fun _ _ _ ↦ mem_constraints _ _
   · exact fun _ _ _ ↦ bytecode_constraints _ _
 
@@ -952,8 +956,13 @@ theorem keccak_lanes :
 
 /-- The honest `KECCAK` row satisfies the relation. -/
 theorem kRow_relation : KeccakRelation (kRow kLout) := by
-  funext l
-  exact (keccak_lanes l).symm
+  have hS : keccakF1600 (laneState (kRow kLout).inLanes) = laneState kLout.get := by
+    rw [← laneState_stateLanes (keccakF1600 _)]
+    exact congrArg laneState (funext keccak_lanes)
+  refine ⟨funext fun l ↦ (keccak_lanes l).symm, ?_⟩
+  rw [hS]
+  funext p
+  simp [kRow, KeccakRow.pieceWords]
 
 /-- The `KECCAK` table is valid, for every count. -/
 theorem walk_keccakValid (c rA : K) (cnt : ℕ → K) : KeccakRowsValid (walkW kLout c rA cnt) := by

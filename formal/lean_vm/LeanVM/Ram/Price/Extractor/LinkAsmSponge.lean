@@ -424,17 +424,12 @@ theorem publicInputDigest_price_le (input : PublicInput) :
 
 /-! ## The bytecode's words -/
 
-theorem layoutFlagWord_price_le (b : Bool) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price b ≤ 54 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price_eq]; split <;> price_omega
-
 theorem busEntry_price_le (i : LeanIsaInstruction) :
     LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 2193 := by
   have h0 := finOfNat_price_le (a := 0) (by decide)
   have h1 := finOfNat_price_le (a := 1) (by decide)
   have h2 := finOfNat_price_le (a := 2) (by decide)
   have h3 := finOfNat_price_le (a := 3) (by decide)
-  have hf := layoutFlagWord_price_le
   have hd (m : DerefMode) :
       LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price m ≤ 91 := by
     rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price_eq]
@@ -442,9 +437,22 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-    have := hf inOdd; have := hf outOdd; have := hf true; have := hf false
-    cases outCells <;> dsimp only <;> price_omega
+  | keccak om otail ob8 ocap oout mode =>
+    have hs (k : Fin 8) : 1 <<< (5 + k.val) < 2 ^ 13 := by
+      rw [Nat.one_shiftLeft]; exact Nat.pow_lt_pow_right (by omega) (by omega)
+    cases mode with
+    | cells i o n =>
+      cases i <;> cases o <;> cases n <;> dsimp only <;> simp only [ite_self] <;> bound_ops <;>
+        price_omega
+    | window i k =>
+      have := k.isLt; have := hs k
+      have : 2 ^ (5 + k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
+      cases i <;> dsimp only <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
+        bound_ops <;> price_omega
+    | place k =>
+      have := k.isLt; have := hs k
+      have : 2 ^ (5 + k.val) ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) (by omega)
+      dsimp only; bound_ops; price_omega
   | _ => dsimp only; price_omega
 
 /-- `instructionSlots`: its bus entry, sixteen slots. -/

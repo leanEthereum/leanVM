@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Arithmetization.Completeness.Witness
 import LeanVM.Parameters.Generator
+import LeanVM.Facts.KeccakInv
 import LeanVM.GetElemDecide
 
 @[expose] public section
@@ -526,8 +527,19 @@ theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {�
     | mulNative _ _ _ => simp [LeanIsaInstruction.opcode] at h
     | setConstant _ _ => simp [LeanIsaInstruction.opcode] at h
     | deref _ _ _ _ => simp [LeanIsaInstruction.opcode] at h
-    | keccak _ _ _ _ _ _ _ => simp [LeanIsaInstruction.opcode] at h
-  · exact keccak_constraints _
+    | keccak _ _ _ _ _ _ => simp [LeanIsaInstruction.opcode] at h
+  · obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hrow
+    have h := (List.mem_filter.mp hr).2
+    simp only [decide_eq_true_eq] at h
+    cases ins with
+    | keccak om otail ob8 ocap oout mode =>
+      exact keccak_constraints ((KeccakRow.flagBits_iff _).mpr
+        (keccakRowOf_flags img pc fp om otail ob8 ocap oout mode _ _).bits) _
+    | xor _ _ _ => simp [LeanIsaInstruction.opcode] at h
+    | mulNative _ _ _ => simp [LeanIsaInstruction.opcode] at h
+    | setConstant _ _ => simp [LeanIsaInstruction.opcode] at h
+    | deref _ _ _ _ => simp [LeanIsaInstruction.opcode] at h
+    | jump _ _ _ => simp [LeanIsaInstruction.opcode] at h
   · exact mem_constraints κ _
   · exact bytecode_constraints prog _
 
@@ -632,10 +644,10 @@ theorem skelWitness_keccak_valid (prog : LeanIsaProgram) (input : PublicInput) {
   simp only [decide_eq_true_eq] at hr2
   obtain ⟨next, hn⟩ := hS _ (mem_mkRows_sk hr1)
   cases ins with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout mode =>
     simp only [PRow.raw, rowOf, rawRow]
     rw [keccakRowAt_toElements]
-    exact keccakRowOf_relation ..
+    exact keccakRowOf_relation _ _ _ _ _ _ _ _ _ _ _ LeanVM.Prover.keccakF1600_keccakF1600Inv
   | xor _ _ _ => simp [LeanIsaInstruction.opcode] at hr2
   | mulNative _ _ _ => simp [LeanIsaInstruction.opcode] at hr2
   | setConstant _ _ => simp [LeanIsaInstruction.opcode] at hr2

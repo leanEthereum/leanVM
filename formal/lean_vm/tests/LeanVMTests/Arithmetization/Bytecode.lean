@@ -38,7 +38,7 @@ def derefPcI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex
 def derefFpI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .fp
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction := .keccak ![addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7] (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
-  false true .two
+  (.cells false true .two)
 
 /-! ## The flags and the codes -/
 
@@ -80,7 +80,7 @@ def keccakI : LeanIsaInstruction := .keccak ![addressOfIndex 6, addressOfIndex 7
     addressOfIndex 4, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 #guard (busEntry keccakI).toList =
   [Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7,
-      addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17, 0, 1, 1, 0]
+      addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17, K.ofBits 6, 0, 0, 0]
 
 -- The sixteen slots: the opcode at 3, the operands at 4 to 15, zero at 0 to 2.
 #guard (instructionSlots setI).toList =
@@ -88,7 +88,7 @@ def keccakI : LeanIsaInstruction := .keccak ![addressOfIndex 6, addressOfIndex 7
 #guard (instructionSlots keccakI).toList =
   [0, 0, 0, Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6,
       addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-    0, 1, 1, 0]
+    K.ofBits 6, 0, 0, 0]
 
 /-- Slot 3 is the opcode, through `encodeSlots_getElem` and `entry_getElem_zero`. -/
 example : (instructionSlots setI)[3] = Opcode.setConstant.busCode := by
@@ -108,9 +108,9 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry derefFpI) = some derefFpI
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .all)) =
+#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .all))) =
   some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
-      (addressOfIndex 9) (addressOfIndex 13) true false .all)
+      (addressOfIndex 9) (addressOfIndex 13) (.cells true false .all))
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/
 example : decode #v[Opcode.setConstant.busCode, addressOfIndex 2, K.ofBits 7, K.ofBits 8, 0, 0, 0, 0, 0, 0, 0, 0, 0] =
@@ -144,35 +144,46 @@ example : derefPcI ≠ derefFpI := fun h ↦ by cases h
     1, 0, 0, 0, 0, 0] = none
 #guard decode #v[Opcode.jump.busCode, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, 0, 0, 0,
     0, 0, 0, 1, 0, 0] = none
--- A `KECCAK` layout flag must be `0` or `1`.
-#guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-  g, 1, 1, 0] = none
-#guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-  0, g, 1, 0] = none
-
--- `KECCAK`'s output flags `(out_two, out_all)`: `one = (0, 0)`, `two = (1, 0)`, `all = (1, 1)`
--- (`OutCells::flags`, `isa.rs` at leanVM main `40f877dc`); `(0, 1)` and a non-bit
--- are none.
-#guard keccakOutputFlags .one = (0, 0)
-#guard keccakOutputFlags .two = (1, 0)
-#guard keccakOutputFlags .all = (1, 1)
-#guard outCells? 0 0 = some .one
-#guard outCells? 1 0 = some .two
-#guard outCells? 1 1 = some .all
-#guard outCells? 0 1 = none
-#guard outCells? g 0 = none
-#guard outCells? 1 g = none
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true false .one)) =
+-- `KECCAK`'s flag word, bit `k` flag `k` (`keccak_flags_are_valid`, `bytecode.rs`): the layouts, the
+-- output flags `out_two`, `out_all`, place mode, then the window at byte `2k` at bit `5 + k`.
+#guard keccakFlagWord (.cells false false .one) = 0
+#guard keccakFlagWord (.cells true true .one) = K.ofBits 3
+#guard keccakFlagWord (.cells false false .two) = K.ofBits 4
+#guard keccakFlagWord (.cells false false .all) = K.ofBits 12
+#guard keccakFlagWord (.window false 3) = K.ofBits (4 + 2 ^ 8)
+#guard keccakFlagWord (.window true 0) = K.ofBits (1 + 4 + 2 ^ 5)
+#guard keccakFlagWord (.place 7) = K.ofBits (4 + 16 + 2 ^ 12)
+#guard keccakMode? (K.ofBits (4 + 16 + 2 ^ 6)) = some (.place 1)
+#guard keccakModes.length = 36
+-- No mode: `out_all` without `out_two`, two windows, a window in the odd layout or writing all the
+-- cells or none past the first, place mode without a window or in the odd layout, a bit past 12.
+#guard keccakMode? (K.ofBits 8) = none
+#guard keccakMode? (K.ofBits (4 + 2 ^ 5 + 2 ^ 6)) = none
+#guard keccakMode? (K.ofBits (2 + 4 + 2 ^ 5)) = none
+#guard keccakMode? (K.ofBits (4 + 8 + 2 ^ 5)) = none
+#guard keccakMode? (K.ofBits (2 ^ 5)) = none
+#guard keccakMode? (K.ofBits (4 + 16)) = none
+#guard keccakMode? (K.ofBits (1 + 4 + 16 + 2 ^ 5)) = none
+#guard keccakMode? (K.ofBits (2 ^ 13)) = none
+#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.window true 5))) =
   some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
-      (addressOfIndex 9) (addressOfIndex 13) true false .one)
--- The output flag pair `(0, 1)` is no `OutCells`, nor is a non-bit output flag: no `KECCAK` entry
--- has them, so no `KECCAK` row reads them off the bytecode bus.
+      (addressOfIndex 9) (addressOfIndex 13) (.window true 5))
+#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.place 2))) =
+  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
+      (addressOfIndex 9) (addressOfIndex 13) (.place 2))
+#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))) =
+  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
+      (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))
+-- A flag word that is no mode's, or a nonzero slot past it, is no `KECCAK` entry.
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-  0, 1, 0, 1] = none
+  K.ofBits 8, 0, 0, 0] = none
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-  0, 1, g, 0] = none
+  g, 0, 0, 0] = decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
+  K.ofBits 2, 0, 0, 0]
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
-  0, 1, 1, g] = none
+  K.ofBits 6, 1, 0, 0] = none
+#guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
+  K.ofBits 6, 0, 0, g] = none
 
 /-- As a theorem: the flag pair `(1, 1)` is no mode's flags, so the vector is no instruction's
 entry. -/

@@ -37,7 +37,7 @@ vector:
 * `stackLog_verifierLayout`: its stacked size is the instance's `μ`.
 * `placement_committed`, `placement_slot`: every committed column at its block's offset, every
   `KECCAK` input lane and column riding a spare slot at its slot of `QKECCAK` (`qSlot`, the
-  verifier's `qkeccak_slot`); an output lane has no placement (`placements_outLane`), as the
+  verifier's `qkeccak_slot`); an output word has no placement (`placements_outLane`), as the
   instance commits none.
 * `stackPoint_eq_extend`: a point placed by the verifier's layout is the instance layout's lift
   of that point; hence `onStack_holds_iff`: a verifier column claim on a column that is not an
@@ -128,16 +128,16 @@ theorem logHeights_tableRows (s : Sizes) :
 order. -/
 def refCol (c : Col) : ℕ := columns.idxOf c
 
-/-- The instance has `158` columns, as the verifier. -/
-theorem length_columns : columns.length = 158 := by decide +kernel
+/-- The instance has `176` columns, as the verifier. -/
+theorem length_columns : columns.length = 176 := by decide +kernel
 
 /-- Every column is in the global order. -/
 theorem mem_columns (c : Col) : c ∈ columns := by
   simp only [columns, List.mem_flatMap, List.mem_finRange, List.mem_map, true_and]
   exact ⟨c.1, c.2, rfl⟩
 
-/-- A global column number is below `158`. -/
-theorem refCol_lt (c : Col) : refCol c < 158 :=
+/-- A global column number is below `176`. -/
+theorem refCol_lt (c : Col) : refCol c < 176 :=
   length_columns ▸ List.idxOf_lt_length_of_mem (mem_columns c)
 
 /-- The column at a global number. -/
@@ -262,7 +262,7 @@ theorem buildLayout_eq (prog : LeanIsaProgram) (s : Sizes) :
 
 /-- The instance's widths, table by table. -/
 theorem width_vals : width 0 = 3 ∧ width 1 = 1 ∧ width 2 = 1 ∧ width 3 = 13 ∧ width 4 = 13 ∧
-    width 5 = 7 ∧ width 6 = 14 ∧ width 7 = 14 ∧ width 8 = 92 := by
+    width 5 = 7 ∧ width 6 = 14 ∧ width 7 = 14 ∧ width 8 = 110 := by
   decide +kernel
 
 /-- A function of the table, along the global order. -/
@@ -284,8 +284,8 @@ theorem refKappas_eq (prog : LeanIsaProgram) (s : Sizes) :
     h7, h8]
   simp only [refKappas, columnKappas, tables, List.flatMap_cons, List.flatMap_nil,
     List.append_nil]
-  have hq : (tableLogs s).getD opKeccak 0 + qkeccakSlotBits = height prog s 2 := by
-    rw [show qkeccakSlotBits = 6 by decide]
+  have hq : (tableLogs s).getD opKeccak 0 + keccakLaneBits = height prog s 2 := by
+    rw [show keccakLaneBits = 5 from rfl]
     rfl
   rw [hq]
   rfl
@@ -298,34 +298,34 @@ theorem getD_pyKappas (prog : LeanIsaProgram) (s : Sizes) (c : Col) :
     exact refCol_lt c
   rw [refKappas_eq, List.getD_eq_getElem _ _ h, List.getElem_map, getElem_columns_pyCol]
 
-/-- The verifier has `158` columns. -/
-theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) : (refKappas prog s).length = 158 := by
+/-- The verifier has `176` columns. -/
+theorem length_pyKappas (prog : LeanIsaProgram) (s : Sizes) : (refKappas prog s).length = 176 := by
   rw [refKappas_eq, List.length_map, length_columns]
 
-/-- The `q_keccak` slot of a global column below `158`: lane `l`'s for input lane `l` (global
-columns `81 … 105`), `50 + k` for the `KECCAK` table's column `k < 14` (global `66 … 79`), none
+/-- The `q_keccak` slot of a global column below `176`: lane `l`'s for input lane `l` (global
+columns `90 … 114`), `25 + k` for the `KECCAK` table's column `k < 7` (global `66 … 72`), none
 otherwise. Checked in the kernel. -/
-theorem keccakSlot_lt : ∀ c : Fin 158,
-    keccakSlot c = if 81 ≤ c.val ∧ c.val < 106 then some (c.val - 81)
-      else if 66 ≤ c.val ∧ c.val < 80 then some (c.val - 16) else none := by
+theorem keccakSlot_lt : ∀ c : Fin 176,
+    keccakSlot c = if 90 ≤ c.val ∧ c.val < 115 then some (c.val - 90)
+      else if 66 ≤ c.val ∧ c.val < 73 then some (c.val - 41) else none := by
   decide +kernel
 
-/-- The output lanes are global columns `106 … 130`. -/
-theorem keccakOutputColumns_eq : keccakOutputColumns = (List.range 25).map (106 + ·) := by
+/-- The output words are global columns `115 … 148`. -/
+theorem keccakOutputColumns_eq : keccakOutputColumns = (List.range 34).map (115 + ·) := by
   decide +kernel
 
-/-- The instance's input lanes are global columns `81 … 105`, its output lanes `106 … 130`, its
-spare columns `66 … 79`. -/
-theorem refCol_lanes : ∀ c : Col, (IsLane c ∧ ¬ IsOut c ↔ 81 ≤ refCol c ∧ refCol c < 106) ∧
-    (IsOut c ↔ 106 ≤ refCol c ∧ refCol c < 131) ∧
-    (IsSpare c ↔ 66 ≤ refCol c ∧ refCol c < 80) ∧
+/-- The instance's input lanes are global columns `90 … 114`, its output words `115 … 148`, its
+spare columns `66 … 72`. -/
+theorem refCol_lanes : ∀ c : Col, (IsLane c ∧ ¬ IsOut c ↔ 90 ≤ refCol c ∧ refCol c < 115) ∧
+    (IsOut c ↔ 115 ≤ refCol c ∧ refCol c < 149) ∧
+    (IsSpare c ↔ 66 ≤ refCol c ∧ refCol c < 73) ∧
     (IsVirtual c → refCol c = 66 + c.2.val) := by
   rintro ⟨j, i⟩
   rw [refCol_mk]
   revert j i
   decide +kernel
 
-/-- The `q_keccak` slot of a global column: its `qSlot` for a virtual column but an output lane
+/-- The `q_keccak` slot of a global column: its `qSlot` for a virtual column but an output word
 (an input lane or a spare column), none otherwise. -/
 theorem keccakSlot_pyCol (c : Col) :
     keccakSlot (refCol c) = if IsVirtual c ∧ ¬ IsOut c then some (qSlot c).val else none := by
@@ -336,8 +336,8 @@ theorem keccakSlot_pyCol (c : Col) :
   by_cases h : IsVirtual c ∧ ¬ IsOut c
   · rw [ite_eq_left h]
     have hv := hval h.1
-    have hq : (qSlot c).val = if c.2.val < 14 then 50 + c.2.val else
-        if c.2.val < 65 then (c.2.val - 15) % 25 else 0 := rfl
+    have hq : (qSlot c).val = if c.2.val < 7 then 25 + c.2.val else
+        if c.2.val < 83 then (c.2.val - 24) % 25 else 0 := rfl
     rw [hq]
     rcases h.1.lane_or_spare with hl | hs
     · have h88 := hin.mp ⟨hl, h.2⟩
@@ -352,19 +352,19 @@ theorem keccakSlot_pyCol (c : Col) :
   · rw [ite_eq_right h, ite_eq_right (fun h' ↦ h ⟨(hin.mpr h').1.isVirtual, (hin.mpr h').2⟩),
       ite_eq_right (fun h' ↦ h ⟨(hsp.mpr h').isVirtual, (hsp.mpr h').not_isOut⟩)]
 
-/-- A global column is an output lane exactly when its instance column is. -/
+/-- A global column is an output word exactly when its instance column is. -/
 theorem mem_keccakOutputColumns_pyCol (c : Col) :
     refCol c ∈ keccakOutputColumns ↔ IsOut c := by
   rw [keccakOutputColumns_eq, (refCol_lanes c).2.1]
   simp only [List.mem_map, List.mem_range]
   constructor
   · rintro ⟨l, hl, he⟩; omega
-  · intro h; exact ⟨refCol c - 106, by omega, by omega⟩
+  · intro h; exact ⟨refCol c - 115, by omega, by omega⟩
 
 /-- The verifier's committed columns (`blocks` in `build_layout`) are the instance's, in global
 order. -/
 theorem blockCols_eq :
-    (List.range 158).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns) =
+    (List.range 176).filter (fun c ↦ (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns) =
       committedColumns.map refCol := by
   decide +kernel
 
@@ -598,7 +598,7 @@ theorem placement_committed (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : �
   simp only [(mem_keccakOutputColumns_pyCol c).not.mpr hno, ↓reduceIte, Option.getD_some]
   rw [refOffset_pyCol prog s c h]
 
-/-- **An output lane has no placement**: the instance commits none. -/
+/-- **An output word has no placement**: the instance commits none. -/
 theorem placements_outLane (prog : LeanIsaProgram) (s : Sizes) (c : Col) (h : IsOut c) :
     (verifierLayout prog s).placements.getD (refCol c) none = none := by
   have hns : ¬ (IsVirtual c ∧ ¬ IsOut c) := fun h' ↦ h'.2 h
@@ -648,8 +648,8 @@ theorem extend_committed (prog : LeanIsaProgram) (s : Sizes) (c : Col)
         ((blocks prog s).offset (blockOf c h) / 2 ^ kappa prog s c) := by
   have e : (LeanIsa.layout prog s).extend c z =
       (((blocks prog s).layout (blocks_fits prog s)).piecewise
-        ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 6
-          (fun l : Fin 64 ↦ (⟨l, by omega⟩ : Fin (2 ^ 6)))
+        ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 5
+          (fun l : Fin 32 ↦ (⟨l, by omega⟩ : Fin (2 ^ 5)))
           (κ := fun _ ↦ s.τ 5) fun _ ↦ size_keccakBlock prog s)).extend (route prog s c)
         (Vector.cast (route_kappa prog s c).symm z) := rfl
   have hr : route prog s c = .inl (blockOf c h) := by simp [route, h]
@@ -662,13 +662,13 @@ theorem extend_committed (prog : LeanIsaProgram) (s : Sizes) (c : Col)
 theorem extend_virtual (prog : LeanIsaProgram) (s : Sizes) (c : Col)
     (h : IsVirtual c) (z : Vector E (kappa prog s c)) :
     ((LeanIsa.layout prog s).extend c z).toList =
-      z.toList ++ boolPoint 6 (qSlot c).val ++
-        boolPoint (leanIsaμ prog s - (s.τ 5 + 6))
-          ((blocks prog s).offset (keccakBlock prog s) / 2 ^ (s.τ 5 + 6)) := by
+      z.toList ++ boolPoint 5 (qSlot c).val ++
+        boolPoint (leanIsaμ prog s - (s.τ 5 + 5))
+          ((blocks prog s).offset (keccakBlock prog s) / 2 ^ (s.τ 5 + 5)) := by
   have e : (LeanIsa.layout prog s).extend c z =
       (((blocks prog s).layout (blocks_fits prog s)).piecewise
-        ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 6
-          (fun l : Fin 64 ↦ (⟨l, by omega⟩ : Fin (2 ^ 6)))
+        ((blocks prog s).sliceLayout (blocks_fits prog s) (keccakBlock prog s) 5
+          (fun l : Fin 32 ↦ (⟨l, by omega⟩ : Fin (2 ^ 5)))
           (κ := fun _ ↦ s.τ 5) fun _ ↦ size_keccakBlock prog s)).extend (route prog s c)
         (Vector.cast (route_kappa prog s c).symm z) := rfl
   have hr : route prog s c = .inr (qSlot c) := by simp [route, h]
@@ -676,7 +676,7 @@ theorem extend_virtual (prog : LeanIsaProgram) (s : Sizes) (c : Col)
   simp only [Blocks.sliceLayout, Blocks.extendPoint, Vector.toList_cast, Vector.toList_append,
     toList_boolVec, Blocks.selector_val, size_keccakBlock, List.append_assoc]
 
-/-- **A placed point is the instance's lifted point**: for a column that is not an output lane,
+/-- **A placed point is the instance's lifted point**: for a column that is not an output word,
 the verifier's layout places a point of column `refCol c` where the instance's layout lifts it. -/
 theorem stackPoint_eq_extend (prog : LeanIsaProgram) (s : Sizes) (c : Col) (hc : ¬ IsOut c)
     (z : Vector E (kappa prog s c)) :

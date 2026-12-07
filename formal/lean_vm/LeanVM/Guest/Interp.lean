@@ -273,6 +273,12 @@ def execAtom (fr : Nat) : Atom → IM Unit
       let xs ← ins.mapM (needV fr)
       let out := keccakF1600 (stateOfCells (fun c => xs.getD c.val 0) inOdd)
       ((List.finRange 13).zip outs).forM fun (c, v) => setV fr v (cellsOfState out outOdd c)
+  | .keccakMode ins outs mode => do
+      if ins.length != 13 || outs.length != mode.cellCount then
+        throw "a KECCAK atom not of thirteen cells read and its mode's cells written"
+      let xs ← ins.mapM (needV fr)
+      let out := keccakWrittenCells mode fun c => xs.getD c.val 0
+      ((List.finRange 13).zip outs).forM fun (c, v) => setV fr v (out c)
   | .frameAddr p run => do
       let p' ← alloc run.length
       setV fr p p'
@@ -432,6 +438,14 @@ def showAtom : Atom → String
   | .keccak ins outs inOdd outOdd =>
       let layout := fun (odd : Bool) => if odd then "odd" else "even"
       s!"[{showVs outs}] {layout outOdd} = keccak_f([{showVs ins}] {layout inOdd})"
+  | .keccakMode ins outs mode =>
+      let layout := fun (odd : Bool) => if odd then "odd" else "even"
+      match mode with
+      | .cells inOdd outOdd _ =>
+          s!"[{showVs outs}] {layout outOdd} = keccak_f([{showVs ins}] {layout inOdd})"
+      | .window inOdd k =>
+          s!"[{showVs outs}] window@{2 * k.val} = keccak_f([{showVs ins}] {layout inOdd})"
+      | .place k => s!"[{showVs outs}] window@{2 * k.val} = place([{showVs ins}] even)"
   | .frameAddr p run => s!"{showV p} = addr [{showVs run}]"
   | .touch t p => s!"{showV t} = mem[{showV p}] (touch)"
   | .hint h => match h with

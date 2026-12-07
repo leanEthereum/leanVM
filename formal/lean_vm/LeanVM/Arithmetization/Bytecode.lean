@@ -21,21 +21,21 @@ Transcribed from:
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
   twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
-  two limbs, the `DEREF` store-mode flags and `KECCAK`'s layout and output flags as `0` or `1`,
-  unused slots zero; `Program::from` stacks them at slots `3..16` (`OPCODE_SLOT = 3`);
+  two limbs, the `DEREF` store-mode flags as `0` or `1`, `KECCAK`'s thirteen flags in one slot as
+  the word whose bit `k` is flag `k` (`keccakFlagWord`), unused slots zero; `Program::from` stacks
+  them at slots `3..16` (`OPCODE_SLOT = 3`);
 * `crates/isa/src/lib.rs`: the `DEREF` store mode as the flag pair
   `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`, `fp = (0, 1)`;
-* `crates/isa/src/lib.rs`: `KECCAK`'s output cells as the flag pair
-  `(out_two, out_all)`, `one = (0, 0)`, `two = (1, 0)`, `all = (1, 1)`.
+* `crates/verifier/src/bytecode.rs` (`keccak_flags_are_valid`): a `KECCAK` flag word is a mode's
+  (`KeccakMode`), the thirty-six valid combinations.
 
 `entry i` is the bus entry of an instruction, the row `encode` gives; `instructionSlots i` is
 its sixteen-slot row, the entry at slots 3 to 15. Both are defined in `Statement.LeanIsa`, since
 the verifier receives a program through them; `decode`, here, consumes a thirteen-coordinate
 entry. It is exact: `decode v = some i ↔ v = entry i` (`decode_eq_some_iff`); on a `DEREF`
 tuple with free flags it names the mode whose flags they are (`decode_deref_eq_some_iff`).
-Unknown opcodes, invalid `DEREF` flag pairs, `KECCAK` layout flags other than `0` and `1`,
-`KECCAK` output flag pairs that are none of the three (`(0, 1)` among them), and nonzero spare
-entry coordinates decode to `none`. These results establish the canonical entry
+Unknown opcodes, invalid `DEREF` flag pairs, `KECCAK` flag words that are no mode's (`keccakMode?`),
+and nonzero spare entry coordinates decode to `none`. These results establish the canonical entry
 boundary.
 
 `Program` already contains typed `LeanIsaInstruction` values, and `LeanIsaProgram.fetch` looks them
@@ -46,13 +46,14 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 ## Wrong readings excluded
 
 * `SET_CONSTANT`'s two limbs ride slots 5 and 6, coordinates 2 and 3 of the entry; coordinate 4,
-  the slot `DEREF` uses for `f_pc`, is a spare zero; `KECCAK`'s twelve operands ride slots 4 to 15
-  (`decode_entry` on every constructor).
+  the slot `DEREF` uses for `f_pc`, is a spare zero; `KECCAK`'s eight offsets and its flag word
+  ride slots 4 to 12, slots 13 to 15 zero (`decode_entry` on every constructor).
 * The flag pair `(1, 1)` decodes to nothing, and so does every pair that is not one of the
-  three. Likewise `KECCAK`'s output flag pair `(0, 1)`, which would write cells `2..13` and not
-  cell `1`, and is no `OutCells`'s.
-* An output flag of `KECCAK` is `0` or `1`: that is what makes its gated memory pair either a
-  read or a cancelled pair (`Tables.Keccak`), and `decode` is where it comes from.
+  three. Likewise a `KECCAK` flag word that is no mode's: `out_all` without `out_two`, two
+  windows, a window in the odd layout or writing all cells, place mode without a window or reading
+  the odd layout.
+* The flag word does not make the row's flag columns bits: the table's constraints do, and then
+  the word pins them (`Tables.Keccak`).
 * A nonzero spare entry coordinate is not ignored. Each opcode table's bytecode tuple carries
   literal zeros in its spare coordinates (`flushes_*`, `crates/verifier/src/layout.rs`),
   and `decode` rejects a tuple that violates that opcode's canonical entry shape. This is a
@@ -76,10 +77,6 @@ def derefMode? (fpc ffp : K) : Option DerefMode :=
 
 /-! ## The decoder -/
 
-/-- A `KECCAK` layout flag, if the word is `0` or `1`. -/
-def flag? (a : K) : Option Bool :=
-  if a = 0 then some false else if a = 1 then some true else none
-
 /-- The opcode of a code, if it is one of the six. -/
 def opcode? (a : K) : Option Opcode :=
   if a = Opcode.xor.busCode then some .xor
@@ -90,12 +87,49 @@ def opcode? (a : K) : Option Opcode :=
   else if a = Opcode.keccak.busCode then some .keccak
   else none
 
-/-- `KECCAK`'s output cells of a flag pair `(out_two, out_all)`, if it is one of the three. -/
-def outCells? (two all : K) : Option KeccakOutputCells :=
-  if two = 0 ∧ all = 0 then some .one
-  else if two = 1 ∧ all = 0 then some .two
-  else if two = 1 ∧ all = 1 then some .all
-  else none
+/-- The thirty-six `KECCAK` modes. -/
+def keccakModes : List KeccakMode :=
+  ([false, true].flatMap fun i ↦ [false, true].flatMap fun o ↦
+      [KeccakOutputCells.one, .two, .all].map (.cells i o)) ++
+    ([false, true].flatMap fun i ↦ (List.finRange 8).map (.window i)) ++
+    (List.finRange 8).map .place
+
+/-- Every mode is one of the thirty-six. -/
+theorem mem_keccakModes (m : KeccakMode) : m ∈ keccakModes := by
+  rcases m with ⟨i, o, c⟩ | ⟨i, k⟩ | k
+  · cases i <;> cases o <;> cases c <;> decide
+  · cases i <;> fin_cases k <;> decide
+  · fin_cases k <;> decide
+
+/-- Distinct modes have distinct flag words, checked on the thirty-six. -/
+private theorem keccakFlagWord_injOn : ∀ a ∈ keccakModes, ∀ b ∈ keccakModes,
+    keccakFlagWord a = keccakFlagWord b → a = b := by
+  decide +kernel
+
+/-- **A mode is its flag word.** -/
+theorem keccakFlagWord_injective : Function.Injective keccakFlagWord :=
+  fun a b h ↦ keccakFlagWord_injOn a (mem_keccakModes a) b (mem_keccakModes b) h
+
+/-- The `KECCAK` mode whose flag word is `w`, if any. -/
+def keccakMode? (w : K) : Option KeccakMode := keccakModes.find? (keccakFlagWord · = w)
+
+/-- A word decodes to a mode exactly when it is that mode's flag word. -/
+theorem keccakMode?_eq_some_iff {w : K} {m : KeccakMode} :
+    keccakMode? w = some m ↔ w = keccakFlagWord m := by
+  unfold keccakMode?
+  constructor
+  · intro h
+    have := List.find?_some h
+    simp only [decide_eq_true_eq] at this
+    exact this.symm
+  · rintro rfl
+    obtain ⟨m', hm'⟩ := Option.isSome_iff_exists.mp
+      ((List.find?_isSome (p := fun x ↦ decide (keccakFlagWord x = keccakFlagWord m))).mpr
+        ⟨m, mem_keccakModes m, decide_eq_true rfl⟩)
+    have h' : keccakFlagWord m' = keccakFlagWord m := by
+      have := List.find?_some hm'
+      simpa using this
+    rw [hm', keccakFlagWord_injective h']
 
 /-- The spare coordinates `5..12` of an entry are zero. -/
 def Spare5 (v : Vector K 13) : Prop :=
@@ -121,10 +155,12 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
       | none => none
   | some .jump => if v[4] = 0 ∧ Spare5 v then some (.jump v[1] v[2] v[3]) else none
   | some .keccak =>
-      match flag? v[9], flag? v[10], outCells? v[11] v[12] with
-      | some inOdd, some outOdd, some outCells =>
-          some (.keccak ![v[1], v[2], v[3], v[4]] v[5] v[6] v[7] v[8] inOdd outOdd outCells)
-      | _, _, _ => none
+      match keccakMode? v[9] with
+      | some mode =>
+        if v[10] = 0 ∧ v[11] = 0 ∧ v[12] = 0 then
+          some (.keccak ![v[1], v[2], v[3], v[4]] v[5] v[6] v[7] v[8] mode)
+        else none
+      | none => none
   | none => none
 
 /-! ## Proof helpers -/
@@ -172,51 +208,12 @@ theorem opcode?_eq_some_iff {a : K} {o : Opcode} : opcode? a = some o ↔ a = o.
 theorem entry_getElem_zero (i : LeanIsaInstruction) : (busEntry i)[0] = i.opcode.busCode := by
   cases i <;> rfl
 
-/-- A flag decodes to itself. -/
-theorem flag?_flagK (b : Bool) : flag? (layoutFlagWord b) = some b := by
-  cases b <;> simp [flag?, layoutFlagWord]
-
-/-- A word decodes to a flag exactly when it is that flag's word. -/
-theorem flag?_eq_some_iff {a : K} {b : Bool} : flag? a = some b ↔ a = layoutFlagWord b := by
-  constructor
-  · intro h
-    unfold flag? at h
-    split_ifs at h with h0 h1 <;> cases h
-    · exact h0
-    · exact h1
-  · rintro rfl
-    exact flag?_flagK b
-
-/-- The output flags of an output-cell choice decode to it. -/
-theorem outCells?_flags (o : KeccakOutputCells) :
-    outCells? (keccakOutputFlags o).1 (keccakOutputFlags o).2 = some o := by
-  cases o <;> simp [outCells?, keccakOutputFlags, layoutFlagWord]
-
-/-- An output flag pair decodes to a choice exactly when it is that choice's flags. -/
-theorem outCells?_eq_some_iff {two all : K} {o : KeccakOutputCells} :
-    outCells? two all = some o ↔ (two, all) = keccakOutputFlags o := by
-  constructor
-  · intro h
-    unfold outCells? at h
-    split_ifs at h with h1 h2 h3 <;> cases h
-    · simp [keccakOutputFlags, layoutFlagWord, h1.1, h1.2]
-    · simp [keccakOutputFlags, layoutFlagWord, h2.1, h2.2]
-    · simp [keccakOutputFlags, layoutFlagWord, h3.1, h3.2]
-  · intro h
-    rw [← outCells?_flags o, ← h]
-
-/-- Each output flag of a choice is `0` or `1`. -/
-theorem keccakOutputFlags_bits (o : KeccakOutputCells) :
-    ((keccakOutputFlags o).1 = 0 ∨ (keccakOutputFlags o).1 = 1) ∧
-      ((keccakOutputFlags o).2 = 0 ∨ (keccakOutputFlags o).2 = 1) := by
-  cases o <;> simp [keccakOutputFlags, layoutFlagWord]
-
 /-- Every instruction's entry decodes to it. -/
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout mode =>
     have h := vecCons_apply om
-    simp [decode, busEntry, opcode?_code, h, flag?_flagK, outCells?_flags]
+    simp [decode, busEntry, opcode?_code, h, keccakMode?_eq_some_iff.mpr rfl]
   | _ => simp [decode, busEntry, opcode?_code, derefMode?_flags, ofLimbs_limb, Spare5]
 
 /-- `decode` is the exact inverse of `entry`: a vector decodes to an instruction only when it is
@@ -245,13 +242,15 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
           refine Vector.ext fun j hj ↦ ?_
           interval_cases j <;> simp [busEntry, hop, hm.1, hm.2, z6, z7, z8, z9, z10, z11, z12]
       case keccak =>
-        rcases h9 : flag? v[9] with _ | inOdd <;> rcases h10 : flag? v[10] with _ | outOdd <;>
-          rcases h11 : outCells? v[11] v[12] with _ | outCells <;>
-          rw [h9, h10, h11] at h <;> cases h
-        rw [flag?_eq_some_iff] at h9 h10
-        rw [outCells?_eq_some_iff, Prod.mk.injEq] at h11
+        rcases h9 : keccakMode? v[9] with _ | mode <;> rw [h9] at h
+        · cases h
+        dsimp only at h
+        split_ifs at h with hz
+        cases h
+        obtain ⟨z10, z11, z12⟩ := hz
+        rw [keccakMode?_eq_some_iff] at h9
         refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [busEntry, hop, h9, h10, h11.1, h11.2]
+        interval_cases j <;> simp [busEntry, hop, h9, z10, z11, z12]
       all_goals
         split_ifs at h with hz
         cases h

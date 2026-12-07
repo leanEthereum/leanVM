@@ -296,6 +296,62 @@ theorem readKOut_price {i : ℕ} {x : KeccakOutputCells} (h : At A i (CostMachin
   · change At A i [2] at h
     rw [get_at h]; dsimp only; tags; ops3; kit_omega [read_atoms]
 
+theorem readFin8_price {i : ℕ} {x : Fin 8} (h : At A i (CostMachine.encode x))
+    (hA : A.size < 2 ^ 190) : readFin8.c0.price A i ≤ 600 := by
+  have hs := at_le_size h
+  simp only [len_fin8] at hs
+  change At A i [x.val] at h
+  rw [readFin8.c0.price_eq]
+  simp only [show i < A.size by omega, ↓reduceIte, get_at h, x.isLt, ↓reduceDIte]
+  ops3
+  kit_omega [read_atoms]
+
+theorem readKMode_price {i : ℕ} {x : KeccakMode} (h : At A i (CostMachine.encode x))
+    (hA : A.size < 2 ^ 190) : readKMode.c0.price A i ≤ 750 * (CostMachine.encode x).length := by
+  have hs := at_le_size h
+  rw [readKMode.c0.price_eq]
+  cases x with
+  | cells ii jj n =>
+    have : (CostMachine.encode (KeccakMode.cells ii jj n)).length = 4 := by
+      cases ii <;> cases jj <;> cases n <;> rfl
+    change At A i (0 :: (CostMachine.encode ii ++ (CostMachine.encode jj ++ CostMachine.encode n)))
+      at h
+    simp only [At.cons, At.append, len_bool] at h
+    have := readBool_price h.2.1 hA
+    have := readBool_price h.2.2.1 hA
+    have := readKOut_price h.2.2.2 hA
+    have := at_le_size h.2.2.2
+    simp only [show i < A.size by omega, ↓reduceIte, h.1, readBool_at h.2.1, len_bool,
+      readBool_at h.2.2.1, readKOut_at h.2.2.2]
+    tags
+    ops3
+    kit_omega [read_atoms]
+  | window ii k =>
+    have : (CostMachine.encode (KeccakMode.window ii k)).length = 3 := by cases ii <;> rfl
+    change At A i (1 :: (CostMachine.encode ii ++ CostMachine.encode k)) at h
+    simp only [At.cons, At.append, len_bool] at h
+    have := readBool_price h.2.1 hA
+    have := readFin8_price h.2.2 hA
+    have := at_le_size h.2.2
+    simp only [show i < A.size by omega, ↓reduceIte, h.1, readBool_at h.2.1, len_bool,
+      readFin8_at h.2.2]
+    tags
+    ops3
+    kit_omega [read_atoms]
+  | place k =>
+    have : (CostMachine.encode (KeccakMode.place k)).length = 2 := rfl
+    change At A i (2 :: CostMachine.encode k) at h
+    simp only [At.cons] at h
+    have := readFin8_price h.2 hA
+    have := at_le_size h.2
+    simp only [show i < A.size by omega, ↓reduceIte, h.1, readFin8_at h.2]
+    tags
+    ops3
+    kit_omega [read_atoms]
+
+theorem len_kmode_ge (x : KeccakMode) : 2 ≤ (CostMachine.encode x).length := by
+  cases x <;> simp [CostMachine.encode]
+
 theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode x))
     (hA : A.size < 2 ^ 190) : readK3.c0.price A i ≤ 1600 := by
   obtain ⟨⟨x, y⟩, z⟩ := x
@@ -309,14 +365,14 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Bool}
-    {n : KeccakOutputCells}
+theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {m : KeccakMode}
     (h : At A i (CostMachine.encode om ++ CostMachine.encode t ++ CostMachine.encode b ++ CostMachine.encode c ++
-      CostMachine.encode o ++ CostMachine.encode ii ++ CostMachine.encode jj ++ CostMachine.encode n))
-    (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 9000 := by
-  simp only [List.append_assoc, At.append, len_k, len_k4, len_bool, Nat.add_assoc,
+      CostMachine.encode o ++ CostMachine.encode m))
+    (hA : A.size < 2 ^ 190) :
+    readKeccak.c0.price A i ≤ 7100 + 750 * (CostMachine.encode m).length := by
+  simp only [List.append_assoc, At.append, len_k, len_k4, Nat.add_assoc,
     Nat.reduceAdd] at h
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
   have h234 : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
     change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
     simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
@@ -324,13 +380,11 @@ theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {ii jj : Boo
   have c1 := readK4_price h1 hA
   have c2 := readK3_price h234 hA
   have c3 := readK_price h5 hA
-  have c4 := readBool_price h6 hA
-  have c5 := readBool_price h7 hA
-  have c6 := readKOut_price h8 hA
+  have c4 := readKMode_price h6 hA
   rw [readKeccak.c0.price_eq]
-  simp only [readK4_at h1, readK3_at h234, readK_at h5, readBool_at h6, readBool_at h7,
-    readKOut_at h8, len_k4, len_k3, len_k, len_bool, Nat.add_assoc, Nat.reduceAdd]
-  kit_omega [read_atoms]
+  simp only [readK4_at h1, readK3_at h234, readK_at h5, readKMode_at h6, len_k4, len_k3, len_k,
+    Nat.add_assoc, Nat.reduceAdd]
+  kit_omega [read_atoms, show ctor 6 = 85 from rfl]
 
 theorem len_instr_ge (x : LeanIsaInstruction) : 4 ≤ (CostMachine.encode x).length := by
   cases x <;> simp [CostMachine.encode]
@@ -386,14 +440,15 @@ theorem readInstr_price {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMach
     tags
     ops3
     kit_omega [read_atoms]
-  | keccak om t b c o ii jj n =>
+  | keccak om t b c o m =>
     change At A i (5 :: (CostMachine.encode om ++ CostMachine.encode t ++ CostMachine.encode b ++
-      CostMachine.encode c ++ CostMachine.encode o ++ CostMachine.encode ii ++ CostMachine.encode jj ++
-      CostMachine.encode n)) at h
+      CostMachine.encode c ++ CostMachine.encode o ++ CostMachine.encode m)) at h
     rw [At.cons] at h
     have := readKeccak_price h.2 hA
-    have : (CostMachine.encode (LeanIsaInstruction.keccak om t b c o ii jj n)).length = 12 := by
-      simp [CostMachine.encode]
+    have := len_kmode_ge m
+    have : (CostMachine.encode (LeanIsaInstruction.keccak om t b c o m)).length =
+        9 + (CostMachine.encode m).length := by
+      simp [CostMachine.encode]; omega
     simp only [h.1]
     tags
     ops3

@@ -84,7 +84,8 @@ theorem flushes_opIdx_length_pos : ∀ t : Fin 6, 0 < (LeanIsa.flushes (opIdx t)
 
 /-- `JUMP` has two constraints, the other opcode tables none. -/
 theorem constraints_opIdx_length :
-    ∀ t : Fin 6, (LeanIsa.constraints (opIdx t)).length = if t = 4 then 2 else 0 := by
+    ∀ t : Fin 6, (LeanIsa.constraints (opIdx t)).length =
+      if t = 4 then 2 else if t = 5 then 13 else 0 := by
   decide +kernel
 
 variable (prog : LeanIsaProgram) (s : Sizes) {fl : Option (KeccakRegion (shape prog s))}
@@ -129,12 +130,12 @@ theorem τmax_leanIsa : (leanIsaWith prog s fl).τmax = (tableLogs s).foldl max 
     exact (leanIsaWith prog s fl).τ_le_τmax (stEquiv prog s fl t)
 
 /-- **The number of constraints** of the sumcheck tables is two, `JUMP`'s. -/
-theorem sumcheckB_leanIsa : (leanIsaWith prog s fl).B = 2 := by
+theorem sumcheckB_leanIsa : (leanIsaWith prog s fl).B = 15 := by
   unfold M3Instance.B
   rw [← (stEquiv prog s fl).sum_comp]
   simp only [stEquiv_apply_val]
-  change ∑ t : Fin 6, (LeanIsa.constraints (opIdx t)).length = 2
-  simp [constraints_opIdx_length]
+  change ∑ t : Fin 6, (LeanIsa.constraints (opIdx t)).length = 15
+  simp [constraints_opIdx_length, Fin.sum_univ_six]
 
 /-- **The boundary columns**: the memory columns, then `BYTECODE_FINAL_COUNTERS`. -/
 theorem boundaryColumns_leanIsa : (leanIsaWith prog s fl).boundaryColumns =

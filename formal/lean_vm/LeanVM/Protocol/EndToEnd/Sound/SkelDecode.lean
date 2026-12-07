@@ -1074,8 +1074,8 @@ def skLayer (P : ℕ) : List Op :=
     skSum 3 (List.replicate P true) ++ skSum 4 (List.replicate keccakLocalBits false) ++
     List.replicate 3 Op.read ++ skGrind (grindingBits 2) ++ [Op.sample]
 
-theorem skel_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
-    SkelP (verifyKeccakLayer logSteps step claim) (skLayer claim.point.length)
+theorem skel_verifyKeccakLayer (step : ℕ) (claim : KeccakClaim) :
+    SkelP (verifyKeccakLayer step claim) (skLayer claim.point.length)
       fun c ↦ c.point.length = claim.point.length := by
   unfold verifyKeccakLayer
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
@@ -1088,66 +1088,50 @@ theorem skel_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
       (by simpa using hr)).mono
     (by simp [skLayer, map_comp_isSome_some, List.append_assoc]) fun _ h ↦ h
 
-theorem skel_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaim),
-    SkelP (keccakLayers logSteps steps claim) (steps.flatMap fun _ ↦ skLayer claim.point.length)
+theorem skel_keccakLayers : ∀ (steps : List ℕ) (claim : KeccakClaim),
+    SkelP (keccakLayers steps claim) (steps.flatMap fun _ ↦ skLayer claim.point.length)
       fun c ↦ c.point.length = claim.point.length
   | [], claim => SkelP.ret rfl
   | step :: steps, claim => by
     unfold keccakLayers
     simp only [VerifierProgram.bind_eq]
-    exact ((skel_verifyKeccakLayer logSteps step claim).bind fun c hc ↦
-      ((skel_keccakLayers logSteps steps c).mono (by rw [hc]) fun _ h ↦ h.trans hc)).mono
+    exact ((skel_verifyKeccakLayer step claim).bind fun c hc ↦
+      ((skel_keccakLayers steps c).mono (by rw [hc]) fun _ h ↦ h.trans hc)).mono
       (by simp) fun _ h ↦ h
-
-/-- The skeleton of `open`. -/
-def skOpen : List Op := skSum 3 (List.replicate qkeccakSlotBits false)
-
-theorem skel_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
-    SkelP (keccakOpen logSteps claim first count value) skOpen fun _ ↦ True := by
-  unfold keccakOpen
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_sumcheck 3 _ _).bind fun _ _ ↦
-    SkelP.ret (Q := fun _ : List E × List E × E ↦ True) trivial).mono (by simp [skOpen])
-    fun _ h ↦ h
 
 /-- The skeleton of the Keccak reduction at an instance point of `L` coordinates. -/
 def skKeccak (L : ℕ) : List Op :=
-  skGrind (grindingBits (keccakSegmentBits + keccakLaneBits)) ++
-    List.replicate keccakSegmentBits Op.sample ++ List.replicate keccakLaneBits Op.sample ++ [Op.read] ++
-    (List.range keccakDepth).flatMap (fun _ ↦ skLayer (L - 4 + keccakSegmentBits)) ++
-    skOpen ++ [Op.read] ++ skSum 3 (List.replicate 4 false) ++ skOpen ++ List.replicate kBits Op.read
+  skGrind (grindingBits keccakOutputWordBits) ++ List.replicate keccakOutputWordBits Op.sample ++
+    (List.range 24).flatMap (fun _ ↦ skLayer (L - 4)) ++ skSum 3 (List.replicate 4 false) ++
+    skSum 3 (List.replicate keccakLaneBits false) ++ List.replicate kBits Op.read
 
-theorem skel_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    SkelP (verifyKeccak logSteps inst output) (skKeccak inst.length) fun _ ↦ True := by
+theorem skel_verifyKeccak (inst output : List E) :
+    SkelP (verifyKeccak inst output) (skKeccak inst.length) fun _ ↦ True := by
   unfold verifyKeccak
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun seg hseg ↦
-    (skel_sampleChallenges _).bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
-    ((skel_keccakLayers logSteps (List.range keccakDepth) _).mono
-      (sk' := (List.range keccakDepth).flatMap fun _ ↦ skLayer (inst.length - 4 + keccakSegmentBits))
-      (by simp [keccakFirstClaim, hseg]) fun _ h ↦ h).bind fun claim _ ↦
-    (skel_keccakOpen _ _ _ _ _).bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
-    (skel_require _).bind fun _ _ ↦ (skel_sumcheck 3 _ _).bind fun _ _ ↦
-    (skel_keccakOpen _ _ _ _ _).bind fun _ _ ↦ (skel_readScalars kBits).bind fun _ _ ↦
-    (skel_require _).bind fun _ _ ↦
-    SkelP.ret (Q := fun _ : List Verifier.ColumnClaim × List E × List E ↦ True) trivial).mono
-    (by simp only [skKeccak, List.append_assoc, List.cons_append,
-      List.nil_append, List.append_nil, List.map_replicate, Option.isSome_none]) fun _ h ↦ h
+  exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun _ _ ↦
+    ((skel_keccakLayers (List.range 24) _).mono
+      (sk' := (List.range 24).flatMap fun _ ↦ skLayer (inst.length - 4))
+      (by simp [keccakFirstClaim]) fun _ h ↦ h).bind fun claim _ ↦
+    (skel_sumcheck 3 _ _).bind fun _ _ ↦ (skel_sumcheck 3 _ _).bind fun _ _ ↦
+    (skel_readScalars kBits).bind fun _ _ ↦ (skel_require _).bind fun _ _ ↦
+    SkelP.ret (Q := fun _ : List E × List E ↦ True) trivial).mono
+    (by simp only [skKeccak, List.append_assoc, List.append_nil, List.map_replicate,
+      Option.isSome_none]) fun _ h ↦ h
 
-theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim)
-    {L : ℕ} (hc : KL L claims) :
-    SkelP (keccakPhaseClaims layout claims) (skKeccak L) fun _ ↦ True := by
+theorem skel_keccakPhaseClaims (claims : List Verifier.ColumnClaim) {L : ℕ} (hc : KL L claims) :
+    SkelP (keccakPhaseClaims claims) (skKeccak L) fun _ ↦ True := by
   unfold keccakPhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact ((skel_require _).bind fun _ hreq ↦
-    ((skel_verifyKeccak _ _ _).mono (sk' := skKeccak L) (by
+    ((skel_verifyKeccak _ _).mono (sk' := skKeccak L) (by
       have hlen : ((claims.filter fun c ↦ decide (c.column ∈ keccakOutputColumns)).headD
           default).point.length = L := by
         obtain ⟨hmap, -⟩ := hreq
         rcases hl : claims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) with
           _ | ⟨c, rest⟩
         · rw [hl] at hmap
-          simp [keccakOutputColumns] at hmap
+          simp [keccakOutputColumns, keccakOutputWords, keccakPieces] at hmap
         · have hcm : c ∈ claims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) := by
             rw [hl]; exact List.mem_cons_self
           obtain ⟨hcm, hck⟩ := List.mem_filter.mp hcm
@@ -1192,7 +1176,7 @@ theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
   exact ((skel_verifyBusBalanceEv ev hev layout).bind fun bus hbus ↦
     (skel_tablePhaseClaims layout bus hbus).bind fun cl hcl ↦
     (skel_publicInputPhase layout pd).bind fun pc hpc ↦
-    skel_keccakPhaseClaims layout _ (KL.append hcl (KL.of_off hpc))).mono
+    skel_keccakPhaseClaims _ (KL.append hcl (KL.of_off hpc))).mono
     (by simp [skFront, List.append_assoc]) fun _ h ↦ h
 
 end

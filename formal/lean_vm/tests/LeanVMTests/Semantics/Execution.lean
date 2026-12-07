@@ -444,7 +444,7 @@ def keccakImage (out0 : E) : MemoryImage 5 := fun i ↦
 input layout, odd output layout, all thirteen output cells written. -/
 def keccakIns : LeanIsaInstruction := .keccak ![addressOfIndex 2, addressOfIndex 3, addressOfIndex
     2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)
-  (addressOfIndex 13) false true .all
+  (addressOfIndex 13) (.cells false true .all)
 
 /-- The cells the row reads. -/
 def kIn : Fin 13 → E := ![kA, kB, kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0]
@@ -467,8 +467,7 @@ theorem keccakOutOffset_eq : ∀ c : Fin 13, 1 * (g ^ c.val * addressOfIndex 13)
 /-- The row's reads, on the image with output cell `0` set to `out0`. -/
 theorem keccak_reads (out0 : E) :
     execute (keccakImage out0) ⟨1, 1⟩ keccakIns =
-      (do guard (KeccakCellsRelation kIn false (Function.update kOut 0 out0) true
-            KeccakOutputCells.all);
+      (do guard (KeccakCellsRelation kIn (Function.update kOut 0 out0) (.cells false true .all));
           pure ⟨g, 1⟩) := by
   have hin : readFirstCells (keccakImage out0).read 1 (keccakInputCellOffset ![addressOfIndex 2,
       addressOfIndex 3, addressOfIndex 2, addressOfIndex 3]
@@ -481,7 +480,7 @@ theorem keccak_reads (out0 : E) :
     refine (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c _ ↦ ?_, fun c hc ↦ absurd c.isLt (by omega)⟩
     rw [keccakOutOffset_eq c]
     fin_cases c <;> exact (read_lit (keccakImage out0) _ (by decide) (by decide)).trans rfl
-  simp only [keccakIns, execute, executeWith, KeccakOutputCells.cellCount, hin, hout,
+  simp only [keccakIns, execute, executeWith, KeccakMode.cellCount, KeccakOutputCells.cellCount, hin, hout,
     Option.bind_eq_bind, Option.bind_some, Registers.next, mul_one]
 
 /-- Keccak-f[1600] of the row's input cells, in the odd layout, is `kOut`: one kernel evaluation
@@ -496,7 +495,7 @@ example : step (oneStep keccakIns) (keccakImage (kOut 0)) ⟨1, 1⟩ = some ⟨g
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute (keccakImage (kOut 0)) ⟨1, 1⟩ keccakIns = _
   rw [keccak_reads]
-  simp only [KeccakCellsRelation, kOut_eq]
+  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
   decide +kernel
 
 /-- Mutation: output cell `0` holds lane `0` in its high limb (odd layout); with a nonzero low
@@ -505,14 +504,14 @@ example : step (oneStep keccakIns) (keccakImage (kOut 0 + ofK 1)) ⟨1, 1⟩ = n
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute (keccakImage _) ⟨1, 1⟩ keccakIns = _
   rw [keccak_reads]
-  simp only [KeccakCellsRelation, kOut_eq]
+  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
   decide +kernel
 
 /-- The same row writing only output cell `0` (`out_cells = One`, leanVM main `40f877dc`,
 `keccak_writes_only_requested_cells`, `cpu/mod.rs`): it reads cell `13` alone of the output. -/
 def keccakIns1 : LeanIsaInstruction := .keccak ![addressOfIndex 2, addressOfIndex 3, addressOfIndex
     2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)
-  (addressOfIndex 13) false true .one
+  (addressOfIndex 13) (.cells false true .one)
 
 /-- The image of the one-cell row: output cell `0` at `13`, then anything at `14..25`, here `w`. -/
 def keccakImage1 (out0 w : E) : MemoryImage 5 := fun i ↦
@@ -530,8 +529,8 @@ def keccakImage1 (out0 w : E) : MemoryImage 5 := fun i ↦
 /-- The one-cell row's reads: the input cells, and output cell `0` only. -/
 theorem keccak_reads_one (out0 w : E) :
     execute (keccakImage1 out0 w) ⟨1, 1⟩ keccakIns1 =
-      (do guard (KeccakCellsRelation kIn false (fun c ↦ if c.val < 1 then out0 else 0) true
-            KeccakOutputCells.one);
+      (do guard (KeccakCellsRelation kIn (fun c ↦ if c.val < 1 then out0 else 0)
+            (.cells false true .one));
           pure ⟨g, 1⟩) := by
   have hin : readFirstCells (keccakImage1 out0 w).read 1 (keccakInputCellOffset ![addressOfIndex 2,
       addressOfIndex 3, addressOfIndex 2, addressOfIndex 3]
@@ -546,7 +545,7 @@ theorem keccak_reads_one (out0 w : E) :
       rw [keccakOutOffset_eq 0]
       exact (read_lit (keccakImage1 out0 w) _ (by decide) (by decide)).trans rfl
     · split_ifs <;> first | omega | rfl
-  simp only [keccakIns1, execute, executeWith, KeccakOutputCells.cellCount, hin, hout,
+  simp only [keccakIns1, execute, executeWith, KeccakMode.cellCount, KeccakOutputCells.cellCount, hin, hout,
     Option.bind_eq_bind, Option.bind_some, Registers.next, mul_one]
 
 /-- The one-cell row steps whatever the cells past output cell `0` hold: it does not write them. -/
@@ -554,7 +553,7 @@ example (w : E) : step (oneStep keccakIns1) (keccakImage1 (kOut 0) w) ⟨1, 1⟩
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute (keccakImage1 (kOut 0) w) ⟨1, 1⟩ keccakIns1 = _
   rw [keccak_reads_one]
-  simp only [KeccakCellsRelation, kOut_eq]
+  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
   decide +kernel
 
 /-- … but not with a wrong output cell `0`, the one it writes. -/
@@ -562,7 +561,7 @@ example (w : E) : step (oneStep keccakIns1) (keccakImage1 (kOut 0 + ofK 1) w) �
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
   show execute (keccakImage1 _ w) ⟨1, 1⟩ keccakIns1 = _
   rw [keccak_reads_one]
-  simp only [KeccakCellsRelation, kOut_eq]
+  simp only [KeccakCellsRelation, keccakWrittenCells, kOut_eq]
   decide +kernel
 
 /-! ## `halts_in_the_final_state` (`cpu/mod.rs`)

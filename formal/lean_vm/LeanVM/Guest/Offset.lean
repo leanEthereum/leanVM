@@ -31,10 +31,9 @@ inductive OffsetInstruction
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
   /-- `KECCAK`: the thirteen cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`,
-  `fp[cap + k]` (`k < 4`), in that order, hold a Keccak state in the layout `inOdd`, and the
-  cells `fp[out + k]` (`k < outCells.cellCount`) hold the first `outCells.cellCount` of the
-  thirteen cells of its Keccak-f[1600] in the layout `outOdd` (`KeccakCellsRelation`). -/
-  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
+  `fp[cap + k]` (`k < 4`), in that order, are read, and the cells `fp[out + k]`
+  (`k < mode.cellCount`) are written, as the mode says (`KeccakMode`, `KeccakCellsRelation`). -/
+  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (mode : KeccakMode)
   deriving DecidableEq
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
@@ -50,10 +49,10 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .set o k0 k1 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1)
   | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out mode =>
       .keccak ![addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3]
           (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-        inOdd outOdd outCells
+        mode
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :

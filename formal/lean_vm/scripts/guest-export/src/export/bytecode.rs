@@ -77,14 +77,23 @@ pub fn lean_op(op: &Op) -> String {
             in_odd,
             out_odd,
             out_cells,
+            read_out,
         } => {
-            let out_cells = match out_cells {
-                OutCells::One => "one",
-                OutCells::Two => "two",
-                OutCells::All => "all",
+            // The Lean mode: the layouts and the cells written, a window at byte `2 k`, or place mode.
+            let mode = match (out_cells, read_out) {
+                (OutCells::Window(s), false) => format!("KeccakMode.window {in_odd} {}", s / 2),
+                (OutCells::Window(s), true) => format!("KeccakMode.place {}", s / 2),
+                (cells, _) => {
+                    let cells = match cells {
+                        OutCells::One => "one",
+                        OutCells::Two => "two",
+                        _ => "all",
+                    };
+                    format!("KeccakMode.cells {in_odd} {out_odd} KeccakOutputCells.{cells}")
+                }
             };
             format!(
-                "LeanIsaInstruction.keccak ![a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) {in_odd} {out_odd} KeccakOutputCells.{out_cells}"
+                "LeanIsaInstruction.keccak ![a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) ({mode})"
             )
         }
     }

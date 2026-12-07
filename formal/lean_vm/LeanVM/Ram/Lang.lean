@@ -280,6 +280,12 @@ instance : MachineEncoding DerefMode where
 instance : MachineEncoding KeccakOutputCells where
   encodeValue | .one => .constructor 0 [] | .two => .constructor 1 [] | .all => .constructor 2 []
 
+instance : MachineEncoding KeccakMode where
+  encodeValue
+    | .cells i o n => .constructor 0 [encodeValue i, encodeValue o, encodeValue n]
+    | .window i k => .constructor 1 [encodeValue i, encodeValue k]
+    | .place k => .constructor 2 [encodeValue k]
+
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue
     | .xor a b c => .constructor 0 [encodeValue a, encodeValue b, encodeValue c]
@@ -287,9 +293,9 @@ instance : MachineEncoding LeanIsaInstruction where
     | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
     | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om t b c o i j n =>
+    | .keccak om t b c o m =>
       .constructor 5 [encodeFiniteFunction om, encodeValue t, encodeValue b, encodeValue c,
-        encodeValue o, encodeValue i, encodeValue j, encodeValue n]
+        encodeValue o, encodeValue m]
 
 instance : MachineEncoding Semantics.LeanIsaProgram :=
   ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩

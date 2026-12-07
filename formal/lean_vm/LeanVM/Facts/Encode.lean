@@ -85,9 +85,20 @@ theorem encode_keccakOutputCells (c : KeccakOutputCells) : encode c = [c.ctorIdx
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
 
-@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (i j : Bool) (n : KeccakOutputCells) :
-    encode (LeanIsaInstruction.keccak om t b c o i j n) = 5 :: encode (om, t, b, c, o, i, j, n) :=
+@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (m : KeccakMode) :
+    encode (LeanIsaInstruction.keccak om t b c o m) = 5 :: encode (om, t, b, c, o, m) :=
   rfl
+
+/-! The `KECCAK` modes: the tag, then the tuple of the mode's fields. -/
+
+@[simp] theorem encode_keccakMode_cells (i o : Bool) (n : KeccakOutputCells) :
+    encode (KeccakMode.cells i o n) = 0 :: encode (i, o, n) := rfl
+
+@[simp] theorem encode_keccakMode_window (i : Bool) (k : Fin 8) :
+    encode (KeccakMode.window i k) = 1 :: encode (i, k) := rfl
+
+@[simp] theorem encode_keccakMode_place (k : Fin 8) :
+    encode (KeccakMode.place k) = 2 :: encode k := rfl
 
 /-! ## The proof -/
 

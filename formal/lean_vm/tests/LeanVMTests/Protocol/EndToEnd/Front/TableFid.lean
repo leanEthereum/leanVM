@@ -187,9 +187,14 @@ example (t : Fin 6) (side : Side) : refVals t side = instVals t side := refFlush
   (LeanIsa.constraints (opIdx 4)).map fun P ↦
     P.eval₂ (algebraMap K E) fun i ↦ yE * (i.val : E) + 1
 
+-- `KECCAK`'s constraints (its thirteen flags are bits) at values outside `K`.
+#guard keccakConstraints ((List.finRange 110).map fun i ↦ yE * (i.val : E) + 1) ==
+  (LeanIsa.constraints (opIdx 5)).map fun P ↦
+    P.eval₂ (algebraMap K E) fun i ↦ yE * (i.val : E) + 1
+
 /-! ### The instance's shape -/
 
-example : I₁.B = 2 := sumcheckB_leanIsa _ _
+example : I₁.B = 15 := sumcheckB_leanIsa _ _
 example : I₁.boundaryColumns = [memCol 0, memCol 1, memCol 2, bfcntCol] :=
   boundaryColumns_leanIsa _ _
 example (j : Fin 9) (h : I₁.SumcheckTable j) : 3 ≤ j.val := three_le_of_sumcheckTable _ _ j h
@@ -264,7 +269,7 @@ example (input : PublicInput) (ξ : E) :
       powerBatch (claimed I₁ (busStmt I₁ (leanIsa_conditions _ _) input w₀)) ξ :=
   target_leanIsa _ _ input w₀ (by simp [w₀]) rfl rfl rfl ξ
 
-#guard cpsOf yE == [1, yE]
-#guard fpsOf yE == [yE ^ 2, yE ^ 3, yE ^ 4]
+#guard cpsOf yE == (List.range 15).map (yE ^ ·)
+#guard fpsOf yE == [yE ^ 15, yE ^ 16, yE ^ 17]
 
 end LeanVMTests.Protocol.EndToEnd.Front.TableFid

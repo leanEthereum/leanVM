@@ -306,15 +306,15 @@ def Mem.link (m : Mem) (a b : ℕ) : Mem :=
 
 /-! ## The run -/
 
-/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s thirteen input cells and
-its first output cell, from `fp`. -/
+/-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s thirteen input cells, its
+first output cell, from `fp`, and its mode. -/
 inductive Op where
   | xor (a b c : ℕ)
   | mul (a b c : ℕ)
   | set (o : ℕ) (k : E)
   | deref (o1 o2 o3 : ℕ) (mode : DerefMode)
   | jump (c d f : ℕ)
-  | keccak (ins : Array ℕ) (out : ℕ) (inOdd outOdd : Bool) (count : ℕ)
+  | keccak (ins : Array ℕ) (out : ℕ) (mode : KeccakMode)
   deriving Inhabited
 
 /-- An operand's offset. -/
@@ -327,9 +327,9 @@ def decode : LeanIsaInstruction → Option Op
   | .setConstant o k => return .set (← offOf o) k
   | .deref o1 o2 o3 mode => return .deref (← offOf o1) (← offOf o2) (← offOf o3) mode
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells => do
+  | .keccak om otail ob8 ocap oout mode => do
     let ins ← (List.finRange 13).mapM fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap c)
-    return .keccak ins.toArray (← offOf oout) inOdd outOdd outCells.cellCount
+    return .keccak ins.toArray (← offOf oout) mode
 
 /-- The program and advice, tabulated. -/
 structure Ctx where
@@ -566,12 +566,12 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let (pc, s) ← s.logOr vd C.ops.size (.notAGPower "JUMP target" vd)
     let (fp, s) ← s.logOr vf maxCells (.notAGPower "JUMP fp" vf)
     pure { s with pc, fp }
-  | .keccak ins out inOdd outOdd count => do
+  | .keccak ins out mode => do
     let cells ← ins.toList.mapM (cellAt s.fp)
     let input ← cells.mapM s.mem.read
     let cellOf (c : Fin 13) : E := input.getD c.val 0
-    let output := cellsOfState (keccakF1600 (stateOfCells cellOf inOdd)) outOdd
-    let outs ← (List.range count).mapM fun k ↦ cellAt s.fp (out + k)
+    let output := keccakWrittenCells mode cellOf
+    let outs ← (List.range mode.cellCount).mapM fun k ↦ cellAt s.fp (out + k)
     let s ← s.withMem fun m ↦ do
       let m ← outs.zipIdx.foldlM (fun m (c, k) ↦ m.put c (output ⟨k % 13, Nat.mod_lt _ (by decide)⟩)) m
       return (cells ++ outs).foldl Mem.ensure m

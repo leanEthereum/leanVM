@@ -64,8 +64,9 @@ fn corpus(checkout: &Path) -> Vec<(String, Case, usize)> {
 }
 
 // The fixed cases: three per rate, the chain at three loop counts and suite programs that hash
-// (`hash_*`, `wots_walk`), branch (`conditionals`, `match_arms`), read hints (`hint`), allocate
-// (`heapbuf_dyn`) and unroll (`unroll`).
+// (`hash_*`, `wots_walk`, `keccak_windows`, which writes `KECCAK` windows and runs place mode),
+// branch (`conditionals`, `match_arms`), read hints (`hint`), allocate (`heapbuf_dyn`) and unroll
+// (`unroll`).
 fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
     let suite = |name: &str| {
         suite_program(&checkout.join(format!("crates/zkdsl_compiler/tests/programs/{name}.py")))
@@ -78,6 +79,7 @@ fn fixed(checkout: &Path) -> Vec<(String, Case, usize)> {
         ("chain300-rate2".to_string(), chain_case(300), 2),
         ("conditionals-rate2".to_string(), suite("conditionals"), 2),
         ("heapbuf-dyn-rate2".to_string(), suite("heapbuf_dyn"), 2),
+        ("keccak-windows-rate2".to_string(), suite("keccak_windows"), 2),
         ("hash-heap-chain-rate3".to_string(), suite("hash_heap_chain"), 3),
         ("match-arms-rate3".to_string(), suite("match_arms"), 3),
         ("chain1000-rate3".to_string(), chain_case(1000), 3),

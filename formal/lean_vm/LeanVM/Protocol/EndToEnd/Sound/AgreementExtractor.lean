@@ -217,7 +217,10 @@ theorem prEvent_logged2_roots_le {α : Type} (A : OracleComp KeccakCalls α)
     rcases hev with hn | hr
     · exact absurd hpre hn
     · exact (ind_of hr).ge
-  · simp [Φ, ind]
+  · have h0 : Φ p.2 = 0 := ind_of_not fun ⟨_, _, _, hx⟩ ↦ by
+      rw [List.drop_length] at hx
+      exact List.not_mem_nil hx
+    rw [h0, zero_add]
 
 end
 

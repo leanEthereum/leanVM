@@ -120,7 +120,7 @@ def wrongLout : Vector K 25 := kLout.set 0 (kLout[0] + 1)
 /-- The wrong row fails the relation: its lane `0` is not Keccak-f[1600]'s. -/
 theorem kRow_wrong_no_relation : ¬ KeccakRelation (kRow wrongLout) := by
   intro h
-  exact absurd ((congrFun h 0).trans (keccak_lanes 0)) (by decide +kernel)
+  exact absurd ((congrFun h.1 0).trans (keccak_lanes 0)) (by decide +kernel)
 
 /-- The permutation is checked (§8.6): the wrong output lane fails `KeccakRowsValid`. -/
 theorem wrong_lane_not_valid : ¬ KeccakRowsValid (walkW wrongLout 1 g memCnt) := fun h ↦
@@ -163,7 +163,7 @@ theorem wrong_bytecode_balanced :
 
 /-- The permutation is the Keccak reduction's alone (§8.6): the witness with the wrong output
 lane, consistent in the row and in the image, satisfies every other conjunct of `SatisfiedBy`
-and fails `KeccakRowsValid`. It fails no constraint: the table has none (`keccak_constraints`),
+and fails `KeccakRowsValid`. It fails no constraint: its flags are bits (`keccak_constraints`),
 and the bus binds the lanes to the cells, which hold the wrong lane too. -/
 theorem wrong_lane_witness :
     (walkW wrongLout 1 g memCnt).publicInput = PublicIO.ofInput mulInput ∧

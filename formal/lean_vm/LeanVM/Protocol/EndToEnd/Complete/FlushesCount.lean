@@ -47,7 +47,7 @@ theorem refCountColumns : ∀ t : Fin 6,
     simp [countCols, Table.countColumns, tables, jumpColumns]
   | 5 => by
     rw [counts_eq 5]
-    simp [countCols, Table.countColumns, tables, keccakColumns, laneNames, decimalNumeral,
+    simp [countCols, Table.countColumns, tables, keccakColumns, laneNames, decimalNumeral, keccakPieces,
       List.range_succ]
 
 end

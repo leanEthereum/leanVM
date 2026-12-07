@@ -448,30 +448,46 @@ def flushesKeccakC : FlushesC :=
   let c := columnIndexByName keccakColumns
   let oM := ["o_m0", "o_m1", "o_m2", "o_m3"].map c
   let fp := c "fp"
+  let readOut := c "read_out"
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") fp
+  let flags := FormC.sum ((List.range 13).map fun k ↦ FormC.col (keccakFlag + k) k)
   let f := f.bytecode (c "pc") (c "cnt_bc") opKeccak
-    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out", "odd_in", "odd_out", "out_two",
-      "out_all"].map c).map (FormC.col ·))
+    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out"].map c).map (FormC.col ·) ++ [flags])
   let address := fun (cell : ℕ) ↦
     if cell < 4 then FormC.prod fp (oM.getD cell 0)
     else if cell < 8 then FormC.prod fp (c "o_tail") (cell - 4)
     else if cell = 8 then FormC.prod fp (c "o_b8")
     else FormC.prod fp (c "o_cap") (cell - 9)
-  let sides : List (ℕ × ℕ × Option ℕ) := [(keccakIn, c "odd_in", some (c "free")),
-    (keccakOut, c "odd_out", none)]
-  sides.zipIdx.foldl (fun f ((lanes, flag, missing), side) ↦
-    let lane := fun (l : Option ℕ) ↦ l.map (lanes + ·)
-    (List.range 13).foldl (fun f cell ↦
-      let values := ([0, 1] : List ℕ).map (fun h ↦
-        let pick := fun (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
-        layoutLimbC (lane (pick (LeanVM.Semantics.cellLanes false cell)))
-          (lane (pick (LeanVM.Semantics.cellLanes true cell))) flag missing)
-      let count := keccakCnt + 13 * side + cell
-      if side = 0 then f.memory (address cell) count values
-      else if cell = 0 then f.memory (FormC.prod fp (c "o_out")) count values
-      else f.memoryIf (if cell = 1 then c "out_two" else c "out_all")
-        (FormC.prod fp (c "o_out") cell) count values) f) f
+  let window := fun (t lane : ℕ) ↦ FormC.sum ((List.range 8).flatMap fun k ↦
+    let win := keccakFlag + 5 + k
+    (windowPieces t k).map (fun (piece, m) ↦ FormC.prod win (keccakPiece + piece) (16 * m)) ++
+      [FormC.prod win (keccakOut + lane)])
+  let pick := fun (h : ℕ) (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
+  let lane := fun (base : ℕ) (l : Option ℕ) ↦ l.map (base + ·)
+  let f := (List.range 13).foldl (fun f cell ↦
+    let values := ([0, 1] : List ℕ).map fun h ↦
+      let e := pick h (LeanVM.Semantics.cellLanes false cell)
+      let limb := layoutLimbC (lane keccakIn e)
+        (lane keccakIn (pick h (LeanVM.Semantics.cellLanes true cell))) (c "odd_in")
+        (some (c "free"))
+      match e with
+      | some e => (limb.add (FormC.prod readOut (keccakIn + e))).add
+          (FormC.prod readOut (keccakOut + e))
+      | none => limb
+    f.memory (address cell) (keccakCnt + cell) values) f
+  (List.range 13).foldl (fun f cell ↦
+    let values := ([0, 1] : List ℕ).map fun h ↦
+      let e := pick h (LeanVM.Semantics.cellLanes false cell)
+      let layout := layoutLimbC (lane keccakOut e)
+        (lane keccakOut (pick h (LeanVM.Semantics.cellLanes true cell))) (c "odd_out") none
+      match e with
+      | some l => if cell < 2 then layout.add (window (2 * cell + h) l) else layout
+      | none => layout
+    let count := keccakCnt + 13 + cell
+    if cell = 0 then f.memory (FormC.prod fp (c "o_out")) count values
+    else f.memoryIf (if cell = 1 then c "out_two" else c "out_all")
+      (FormC.prod fp (c "o_out") cell) count values) f
 
 /-- The tables' flushes, symbolically, in opcode order. -/
 def flushesC : Fin 6 → FlushesC
@@ -550,8 +566,8 @@ theorem refSide_eval (t : Fin 6) (side : Side) {n : ℕ} (row : Fin n → K) :
     cases coords[k]? <;> rfl
   rw [Function.comp_apply, hd, evaluate_toForm]
 
-/-- Only `JUMP` has constraints, two. -/
-theorem refNConstraints : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 0] := by
+/-- Only `JUMP` and `KECCAK` have constraints, two and thirteen. -/
+theorem refNConstraints : tables.map Table.nConstraints = [0, 0, 0, 0, 2, 13] := by
   decide +kernel
 
 end

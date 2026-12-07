@@ -369,7 +369,7 @@ theorem runOp_sound {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (h : s.mem.Sou
       show s3.mem.Sound
       rw [St.logOr_mem e3, St.logOr_mem e2]
       exact h1
-  | keccak ins out inOdd outOdd count =>
+  | keccak ins out mode =>
     simp only [runOp, bind_ok] at e
     obtain ⟨cells, hcells, input, -, outs, houts, s1, hs1, e⟩ := e
     simp only [pure_ok] at e; subst e

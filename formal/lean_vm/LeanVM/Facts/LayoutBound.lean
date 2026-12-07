@@ -16,7 +16,7 @@ import LeanVM.ToMathlib.List
 # The layout bound
 
 Every block the step cap counts sits in the stack (`stackLog_columnKappas`, `Facts/Layout.lean`):
-the memory's three columns, the bytecode's counters, `q_keccak` (`2^6` times `KECCAK`'s height)
+the memory's three columns, the bytecode's counters, `q_keccak` (`2^5` times `KECCAK`'s height)
 and each other table's columns. So wherever the verifier admits a layout (`buildLayoutLite`),
 `stepCapLite ≤ 2^stackLog` (`stepCapLite_le_stack`), and the memory's and bytecode's log-sizes
 are below `stackLog` (`logMemory_lt_stackLog`, `logBytecode_lt_stackLog`). And such a layout's
@@ -52,7 +52,7 @@ private theorem stack_covers {L : LayoutLite}
       List.sum_nil]
     refine le_trans ?_ (Nat.pow_le_pow_right two_pos (le_max_right _ _))
     refine le_trans ?_ (le_two_pow_log2Ceil _)
-    have := Nat.pow_le_pow_right two_pos (Nat.le_add_right h5 6)
+    have := Nat.pow_le_pow_right two_pos (Nat.le_add_right h5 5)
     omega
 
 /-- **The step cap is at most the stack**, wherever the verifier admits the layout. -/
@@ -88,7 +88,7 @@ theorem logBytecode_lt_stackLog {L : LayoutLite}
 What the run's price assumes of a layout, proved for every layout `buildLayoutLite` returns
 (`buildLayoutLite_facts`): `logMemory ≤ 30`, `logBytecode ≤ 30`, at most six tables of
 log-height at most `30`, every placement's offset below `2^48` (`placementsOf_index_lt`: at most
-`165` columns of log-size at most `40`, a Keccak slot below `64`). -/
+`176` columns of log-size at most `40`, a Keccak slot below `32`). -/
 
 /-- `stackOffsets`' fold: each offset at most the running total, the total grown by at most `2^s`
 per block. -/
@@ -134,8 +134,8 @@ theorem stackOffsets_le (sizes : List ℕ) (s : ℕ) (hs : ∀ x ∈ sizes, x �
   simp only [List.length_mergeSort, List.length_range, Nat.zero_add] at h2
   omega
 
-/-- A Keccak slot is below `64`. -/
-theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
+/-- A Keccak slot is below `32`. -/
+theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 32 := by
   unfold keccakSlot at h
   split at h
   · unfold keccakSlotOf at h
@@ -144,20 +144,20 @@ theorem keccakSlot_lt {c v : ℕ} (h : keccakSlot c = some v) : v < 64 := by
     · obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
       obtain ⟨hlt, -⟩ := List.idxOf?_eq_some_iff.mp hi
       have : (keccakCommitted.take qkeccakSpare).length ≤ qkeccakSpare := List.length_take_le _ _
-      have : qkeccakSlots + qkeccakSpare = 64 := by decide
+      have : qkeccakSlots + qkeccakSpare = 32 := by decide
       omega
   · cases h
 
-/-- **The placements' offsets**: at most `165` columns of log-size at most `40`: every placement's
+/-- **The placements' offsets**: at most `176` columns of log-size at most `40`: every placement's
 offset below `2^48`. -/
-theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 165)
+theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 176)
     (hk : ∀ x ∈ kappas, x ≤ 40) :
     ∀ o ∈ (placementsOf kappas).1, ∀ p : Placement, o = some p → p.index < 2 ^ 48 := by
   unfold placementsOf
   dsimp only
   set cols := (List.range kappas.length).filter fun c ↦
     decide ((keccakSlot c).isNone = true ∧ c ∉ keccakOutputColumns)
-  have hcl : cols.length ≤ 165 := (List.length_filter_le _ _).trans (by simp; omega)
+  have hcl : cols.length ≤ 176 := (List.length_filter_le _ _).trans (by simp; omega)
   have hoff := stackOffsets_le (cols.map (kappas.getD · 0)) 40 (fun x hx ↦ by
     obtain ⟨i, -, rfl⟩ := List.mem_map.1 hx
     rcases List.getD_mem_or kappas i 0 with h | h
@@ -166,8 +166,8 @@ theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 165)
   generalize stackOffsets (cols.map (kappas.getD · 0)) = so at hoff
   obtain ⟨offs, tl⟩ := so
   simp only [List.length_map] at hoff
-  have hT : 2 ^ 40 * cols.length ≤ 165 * 2 ^ 40 := by omega
-  have hget : ∀ c, offs.getD (cols.idxOf c) 0 ≤ 165 * 2 ^ 40 := fun c ↦ by
+  have hT : 2 ^ 40 * cols.length ≤ 176 * 2 ^ 40 := by omega
+  have hget : ∀ c, offs.getD (cols.idxOf c) 0 ≤ 176 * 2 ^ 40 := fun c ↦ by
     rcases List.getD_mem_or offs (cols.idxOf c) 0 with h | h
     · have := hoff _ h; omega
     · rw [h]; omega
@@ -180,7 +180,7 @@ theorem placementsOf_index_lt (kappas : List ℕ) (hn : kappas.length ≤ 165)
   | some slot =>
     obtain rfl := Option.some.inj hp.symm
     have hslot := keccakSlot_lt hks
-    have h1 : slot * 2 ^ kappa ≤ 63 * 2 ^ 40 :=
+    have h1 : slot * 2 ^ kappa ≤ 31 * 2 ^ 40 :=
       Nat.mul_le_mul (by omega) (Nat.pow_le_pow_right (by norm_num) hkap)
     have := hget qkeccak
     show offs.getD (cols.idxOf qkeccak) 0 + slot * 2 ^ kappa < 2 ^ 48
@@ -222,10 +222,10 @@ theorem heights_facts (rows : List ℕ) (hr : ∀ r ∈ rows, r ≤ 2 ^ 30) :
   have hfl : tableLogFloors = [0, 0, 0, 0, 0, 9] := rfl
   refine ⟨by simp [hfl], key rows tableLogFloors hr (by rw [hfl]; intro f hf; simp at hf; omega)⟩
 
-/-- The columns' log-sizes: `158` of them, each at most `40`. -/
+/-- The columns' log-sizes: `176` of them, each at most `40`. -/
 theorem columnKappas_facts {lm lb : ℕ} {hs : List ℕ} (hm : lm ≤ 30) (hb : lb ≤ 30)
     (hh : ∀ h ∈ hs, h ≤ 30) :
-    (columnKappas lm lb hs).length = 158 ∧ ∀ k ∈ columnKappas lm lb hs, k ≤ 40 := by
+    (columnKappas lm lb hs).length = 176 ∧ ∀ k ∈ columnKappas lm lb hs, k ≤ 40 := by
   have hg (i : ℕ) : hs.getD i 0 ≤ 30 := by
     rcases List.getD_mem_or hs i 0 with h | h
     · exact hh _ h
@@ -233,7 +233,7 @@ theorem columnKappas_facts {lm lb : ℕ} {hs : List ℕ} (hm : lm ≤ 30) (hb : 
   refine ⟨by simp [columnKappas, tables]; decide, fun k hk ↦ ?_⟩
   simp only [columnKappas, List.cons_append, List.mem_cons, List.nil_append, List.mem_flatMap,
     List.mem_replicate] at hk
-  have : qkeccakSlotBits = 6 := rfl
+  have : keccakLaneBits = 5 := rfl
   have := hg opKeccak
   rcases hk with rfl | rfl | rfl | rfl | rfl | ⟨t, -, -, rfl⟩
   · omega

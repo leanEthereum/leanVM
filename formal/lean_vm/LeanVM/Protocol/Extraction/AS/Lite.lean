@@ -37,7 +37,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 92]
+def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 110]
 
 /-- The tables' push counts. -/
 def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 28]
@@ -56,7 +56,7 @@ theorem skTables_take (k : ℕ) : skTables (tables.take k) = skTablesL k := by
 
 /-- The table phase's skeleton. -/
 def skTablePhaseL (heights : List ℕ) : List Op :=
-  skGrind (grindingBits (2 + nTrees - 1)) ++ [.sample] ++
+  skGrind (grindingBits (15 + nTrees - 1)) ++ [.sample] ++
     (skSum 4 (List.replicate (heights.foldl max 0) false) ++ skTablesL (min heights.length 6))
 
 theorem skTablePhase_eq (heights : List ℕ) : skTablePhase heights = skTablePhaseL heights := by

@@ -9,17 +9,19 @@ module
 
 import LeanVM.Semantics.Lemmas
 public import Statement.LeanIsa
+public import Statement.Verifier.Layout
 public import LeanVM.Facts.IsaWith
 import LeanVM.KernelRfl
 import LeanVM.Parameters.Field
+import LeanVM.Guest.Value.FieldBits
 
 /-!
 # The cells of `KECCAK`
 
 `KECCAK` reads thirteen cells holding a Keccak state, two lanes to a cell, in one of two layouts
 (`cellLanes`), and writes the first one, two or thirteen of the thirteen cells of the
-permutation (`Statement.LeanIsa`). This module names the cells holding given
-lanes in a layout (`laneCells`: a limb holding no lane reads `free`), and proves the three facts
+permutation, or a window of it (`Statement.LeanIsa`). This module names the cells holding given
+lanes in a layout (`laneCells`: a limb holding no lane reads `free`), and proves the facts
 the arithmetization needs:
 
 * `stateOfCells_laneCells`: the state the cells hold is the lanes, whatever the free limb;
@@ -27,13 +29,16 @@ the arithmetization needs:
   the free limb zero;
 * `laneCells_eq_iff`: two such cell lists (free limb zero) are equal exactly when their lanes
   are, since every lane sits in exactly one limb;
+* `windowCells_eq_pieceCells`: a window is the output's pieces (`statePieces`, the output words
+  past the lanes) at their bits, `x^(16m)` times a piece in limb `t` (`pieceCells`, the forms
+  `flushes_keccak` writes);
 
 and `execute_keccak_eq_some_iff`, `execute` of a `KECCAK` as reads and the relation.
 -/
 
 namespace LeanVM.Semantics
 
-open LeanVM.Parameters
+open LeanVM.Parameters LeanVM.Protocol.Verifier
 
 @[expose] public section
 
@@ -102,33 +107,151 @@ theorem laneCells_stateOfCells (cells : Fin 13 → E) (odd : Bool) :
   -- each limb of each cell reduces to the limb it was read from
   cases odd <;> fin_cases c <;> fin_cases i <;> kernel_rfl
 
+/-! ## Windows
+
+A window at byte `2k` (`windowCells`) holds the output's first `18` bytes, its nine pieces of
+sixteen bits (`keccakOutputWord`'s words past the lanes), from byte `2k` of four limbs on: limb
+`t` is `Σ x^(16m)·piece_p` over the pieces `p = 4t + m - k` it holds (`windowPieces`), the form
+`flushes_keccak` writes. -/
+
+/-- The nine pieces of a state, bits `16p … 16p + 15` of its lanes, as `K` words: the output words
+`25 + p` (`keccakOutputWord`). -/
+def statePieces (S : KeccakState) (p : Fin 9) : K := K.ofBits (keccakOutputWord S (25 + p))
+
+/-- Piece `p` of the nine pieces `P`, zero past them. -/
+def pieceAt (P : Fin 9 → K) (p : ℕ) : K := if h : p < 9 then P ⟨p, h⟩ else 0
+
+/-- Limb `t` of a window at byte `2k` of the pieces `P`: each piece it holds at its bits
+(`windowPieces`). -/
+def pieceLimb (P : Fin 9 → K) (k t : ℕ) : K :=
+  ((windowPieces t k).map fun pm ↦ g ^ (16 * pm.2) * pieceAt P pm.1).sum
+
+/-- The two cells of a window at byte `2k` of the pieces `P`, zero past them. -/
+def pieceCells (P : Fin 9 → K) (k : Fin 8) (c : Fin 13) : E :=
+  if c.val < 2 then E.ofLimbs (pieceLimb P k (2 * c.val)) (pieceLimb P k (2 * c.val + 1)) else 0
+
+/-- A sum of words with disjoint bits is their exclusive or. -/
+theorem two_pow_mul_add_eq_xor {s a b : ℕ} (ha : a < 2 ^ s) :
+    2 ^ s * b + a = 2 ^ s * b ^^^ a := by
+  have h := Nat.two_pow_add_eq_or_of_lt ha b
+  rw [h]
+  apply Nat.eq_of_testBit_eq
+  intro j
+  rw [Nat.testBit_or, Nat.testBit_xor]
+  by_cases hj : j < s
+  · rw [Nat.testBit_two_pow_mul, show decide (s ≤ j) = false by simp; omega]
+    simp
+  · rw [Nat.testBit_lt_two_pow (lt_of_lt_of_le ha (Nat.pow_le_pow_right (by norm_num) (by omega)))]
+    simp
+
+/-- `x^s · q` for `q` below `2^(64 - s)` is the shifted word. -/
+private theorem ofBits_shift {s q : ℕ} (hq : 2 ^ s * q < 2 ^ 64) :
+    K.ofBits (2 ^ s * q) = g ^ s * K.ofBits q := by
+  have hs : s < 64 ∨ q = 0 := by
+    rcases Nat.eq_zero_or_pos q with h | h
+    · exact Or.inr h
+    · left
+      by_contra hs
+      have : 2 ^ 64 ≤ 2 ^ s * q :=
+        le_trans (Nat.pow_le_pow_right (by decide) (by omega)) (Nat.le_mul_of_pos_right _ h)
+      omega
+  rcases hs with hs | rfl
+  · rw [LeanVM.Guest.Value.g_pow_eq_ofBits hs, LeanVM.Guest.Value.ofBits_two_pow_mul hq]
+  · simp [K.ofBits_zero]
+
+/-- A word below `2^s` plus `x^s` times a word: their bits are disjoint. -/
+theorem ofBits_add_two_pow_mul {s a b : ℕ} (ha : a < 2 ^ s) (hb : 2 ^ s * b < 2 ^ 64) :
+    K.ofBits (a + 2 ^ s * b) = K.ofBits a + g ^ s * K.ofBits b := by
+  rw [add_comm, two_pow_mul_add_eq_xor ha, K.ofBits_xor, ofBits_shift hb, add_comm]
+
+/-- Four sixteen-bit words, as one word: `Σ x^(16m)·d_m`. -/
+theorem ofBits_quad {d0 d1 d2 d3 : ℕ} (h0 : d0 < 2 ^ 16) (h1 : d1 < 2 ^ 16) (h2 : d2 < 2 ^ 16)
+    (h3 : d3 < 2 ^ 16) :
+    K.ofBits (d0 + 2 ^ 16 * d1 + 2 ^ 32 * d2 + 2 ^ 48 * d3) =
+      K.ofBits d0 + g ^ 16 * K.ofBits d1 + g ^ 32 * K.ofBits d2 + g ^ 48 * K.ofBits d3 := by
+  rw [ofBits_add_two_pow_mul (by omega) (by omega), ofBits_add_two_pow_mul (by omega) (by omega),
+    ofBits_add_two_pow_mul (by omega) (by omega)]
+
+/-- Piece `p` of the lanes `a0, a1, a2`, bits `16p … 16p + 15`, as a number. -/
+private def pieceNat (a0 a1 a2 p : ℕ) : ℕ := [a0, a1, a2].getD (p / 4) 0 / 2 ^ (16 * (p % 4)) % 2 ^ 16
+
+/-- The piece at bit `16m` of limb `t` of a window at byte `2k`, `piece_{4t + m - k}`, zero where
+there is none. -/
+private def windowDigit (a0 a1 a2 k t m : ℕ) : ℕ :=
+  if k ≤ 4 * t + m ∧ 4 * t + m - k < 9 then pieceNat a0 a1 a2 (4 * t + m - k) else 0
+
+private theorem windowDigit_lt (a0 a1 a2 k t m : ℕ) : windowDigit a0 a1 a2 k t m < 2 ^ 16 := by
+  unfold windowDigit pieceNat; split <;> omega
+
+/-- The window's limb `t` at byte `2k` as numbers: `Σ 2^(16m)·d_m`, the bits `64t … 64t + 63` of the
+window's value. -/
+private theorem windowLimb_nat (a0 a1 a2 : ℕ) (h0 : a0 < 2 ^ 64) (h1 : a1 < 2 ^ 64)
+    (k t : ℕ) (hk : k < 8) (ht : t < 4) :
+    (a0 + 2 ^ 64 * a1 + 2 ^ 128 * (a2 % 2 ^ 16)) * 2 ^ (16 * k) / 2 ^ (64 * t) % 2 ^ 64 =
+      windowDigit a0 a1 a2 k t 0 + 2 ^ 16 * windowDigit a0 a1 a2 k t 1 +
+        2 ^ 32 * windowDigit a0 a1 a2 k t 2 + 2 ^ 48 * windowDigit a0 a1 a2 k t 3 := by
+  interval_cases k <;> interval_cases t <;> simp [windowDigit, pieceNat] <;> omega
+
+/-- **A window is its pieces at their bits**: limb `t` of the window at byte `2k` of a state is
+`pieceLimb` of its pieces. -/
+theorem windowCells_eq_pieceCells (k : Fin 8) (S : KeccakState) :
+    windowCells k S = pieceCells (statePieces S) k := by
+  have hq : ∀ w : ℕ, 25 ≤ w → w < 34 → keccakOutputWord S w =
+      pieceNat (Keccak.lane S 0).toNat (Keccak.lane S 1).toNat (Keccak.lane S 2).toNat (w - 25) := by
+    intro w h1 h2
+    simp only [keccakOutputWord, show ¬ (w < 25) by omega, ↓reduceIte, pieceNat]
+    interval_cases w <;> rfl
+  have hlimb : ∀ t, t < 4 →
+      K.ofBits (windowValue S * 2 ^ (16 * k.val) / 2 ^ (64 * t)) = pieceLimb (statePieces S) k t := by
+    intro t ht
+    rw [← K.ofBits_mod, windowValue,
+      windowLimb_nat _ _ _ (Keccak.lane S 0).toNat_lt (Keccak.lane S 1).toNat_lt _ _ k.isLt ht,
+      ofBits_quad (windowDigit_lt ..) (windowDigit_lt ..) (windowDigit_lt ..) (windowDigit_lt ..)]
+    obtain ⟨k, hk⟩ := k
+    simp only [pieceLimb, pieceAt, statePieces]
+    interval_cases k <;> interval_cases t <;>
+      simp [windowPieces, windowDigit, hq, keccakPieces, K.ofBits_zero, List.range_succ] <;> ring
+  funext c
+  unfold windowCells pieceCells
+  dsimp only
+  split
+  · rw [hlimb _ (by omega), hlimb _ (by omega)]
+  · rfl
+
+/-- A window's limb that holds no piece is zero: the last for `k < 4`, the first otherwise. -/
+theorem pieceCells_free (P : Fin 9 → K) (k : Fin 8) :
+    if k.val < 4 then (pieceCells P k 1).limb 1 = 0 else (pieceCells P k 0).limb 0 = 0 := by
+  obtain ⟨k, hk⟩ := k
+  interval_cases k <;>
+    simp [pieceCells, pieceLimb, windowPieces, keccakPieces, limb_ofLimbs, List.range_succ]
+
 /-- **The deployed check implies the reduction-blind one**: the cells Keccak-f writes have their
-free limb zero. -/
-theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {inOdd outOdd : Bool}
-    {outCells : KeccakOutputCells} (h : KeccakCellsRelation input inOdd output outOdd outCells) :
-    FreeLimbZero output outOdd outCells := by
-  have ho : ∀ c : Fin 13, c.val < outCells.cellCount →
-      output c = laneCells (stateLanes (keccakF1600 (stateOfCells input inOdd))) outOdd 0 c := by
-    intro c hc; rw [h c hc, cellsOfState_eq_laneCells]
-  have h0 : 0 < outCells.cellCount := by cases outCells <;> decide
-  cases outOdd
-  · intro h8
-    rw [ho 8 h8]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
-  · show (output 0).limb 0 = 0
-    rw [ho 0 h0]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
-
-/-! ## Segments of the permutation -/
-
-/-- Segment `m` of Keccak-f[1600]: its rounds `12m` to `12m + 11` (the Keccak reduction's
-`KECCAK_DEPTH = 12`, `crates/verifier/src/layout.rs`). -/
-def keccakSegment (m : ℕ) (a : KeccakState) : KeccakState :=
-  ((keccakRC.drop (12 * m)).take 12).foldl Keccak.round a
-
-/-- **Keccak-f[1600] is its two segments.** -/
-theorem keccakF_eq_segments (a : KeccakState) : keccakF1600 a = keccakSegment 1 (keccakSegment 0 a) := by
-  unfold keccakF1600 keccakSegment
-  rw [← List.foldl_append]
-  rfl
+free limb zero, and so has a window its limb that holds no piece. -/
+theorem freeLimbZero_of_keccakCells {input output : Fin 13 → E} {mode : KeccakMode}
+    (h : KeccakCellsRelation input output mode) : FreeLimbZero output mode := by
+  cases mode with
+  | cells inOdd outOdd outCells =>
+    have ho : ∀ c : Fin 13, c.val < outCells.cellCount →
+        output c = laneCells (stateLanes (keccakF1600 (stateOfCells input inOdd))) outOdd 0 c := by
+      intro c hc; rw [h c hc]; simp only [keccakWrittenCells]; rw [cellsOfState_eq_laneCells]
+    have h0 : 0 < outCells.cellCount := by cases outCells <;> decide
+    cases outOdd
+    · intro h8
+      rw [ho 8 h8]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
+    · show (output 0).limb 0 = 0
+      rw [ho 0 h0]; simp [laneCells, cellLanes, laneLimb, limb_ofLimbs]
+  | window inOdd k =>
+    have hw := pieceCells_free (statePieces (keccakF1600 (stateOfCells input inOdd))) k
+    simp only [FreeLimbZero]
+    rw [h 0 (by simp [KeccakMode.cellCount]), h 1 (by simp [KeccakMode.cellCount])]
+    simp only [keccakWrittenCells, windowCells_eq_pieceCells]
+    exact hw
+  | place k =>
+    have hw := pieceCells_free (statePieces (stateOfCells input false)) k
+    simp only [FreeLimbZero]
+    rw [h 0 (by simp [KeccakMode.cellCount]), h 1 (by simp [KeccakMode.cellCount])]
+    simp only [keccakWrittenCells, windowCells_eq_pieceCells]
+    exact hw
 
 /-! ## Reading the cells -/
 
@@ -232,18 +355,17 @@ theorem readAllCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 
   rw [readFirstCells_eq_some_iff]
   exact ⟨fun h c ↦ h.1 c c.isLt, fun h ↦ ⟨fun c _ ↦ h c, fun c hc ↦ absurd c.isLt (by omega)⟩⟩
 
-/-- **`execute` of a `KECCAK`**: the thirteen cells read and the first `outCells.cellCount` cells
+/-- **`execute` of a `KECCAK`**: the thirteen cells read and the first `mode.cellCount` cells
 written exist, and the relation holds of them; the successor is the next instruction. A cell past
 them is not read. -/
 theorem execute_keccak_eq_some_iff {κ : ℕ} (mem : MemoryImage κ) (r : Registers K) (om : Fin 4 → K)
-    (otail ob8 ocap oout : K) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
-    (next : Registers K) :
-    execute mem r (.keccak om otail ob8 ocap oout inOdd outOdd outCells) = some next ↔
+    (otail ob8 ocap oout : K) (mode : KeccakMode) (next : Registers K) :
+    execute mem r (.keccak om otail ob8 ocap oout mode) = some next ↔
       ∃ input output : Fin 13 → E,
         (∀ c, mem.read (r.fp * keccakInputCellOffset om otail ob8 ocap c) = some (input c)) ∧
-        (∀ c : Fin 13, c.val < outCells.cellCount →
+        (∀ c : Fin 13, c.val < mode.cellCount →
           mem.read (r.fp * (g ^ c.val * oout)) = some (output c)) ∧
-        KeccakCellsRelation input inOdd output outOdd outCells ∧ next = r.next := by
+        KeccakCellsRelation input output mode ∧ next = r.next := by
   simp only [execute, executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff]
   constructor
   · rintro ⟨input, hin, output, hout, u, hu, hn⟩
@@ -253,8 +375,8 @@ theorem execute_keccak_eq_some_iff {κ : ℕ} (mem : MemoryImage κ) (r : Regist
     exact ⟨input, output, (readAllCells_eq_some_iff _ _ _ _).mp hin,
       ((readFirstCells_eq_some_iff _ _ _ _ _).mp hout).1, hc, hn.symm⟩
   · rintro ⟨input, output, hin, hout, hc, rfl⟩
-    let output' : Fin 13 → E := fun c ↦ if c.val < outCells.cellCount then output c else 0
-    have hc' : KeccakCellsRelation input inOdd output' outOdd outCells :=
+    let output' : Fin 13 → E := fun c ↦ if c.val < mode.cellCount then output c else 0
+    have hc' : KeccakCellsRelation input output' mode :=
       fun c h ↦ by simp only [output', h, ↓reduceIte]; exact hc c h
     refine ⟨input, (readAllCells_eq_some_iff _ _ _ _).mpr hin, output',
       (readFirstCells_eq_some_iff _ _ _ _ _).mpr ⟨fun c h ↦ ?_, fun c h ↦ ?_⟩, (), ?_, rfl⟩

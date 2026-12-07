@@ -15,7 +15,8 @@ maps the lane of `g^i` to `i + 1` for the memory's `2^κ` indices, table `tagCod
 bytecode's (`powTableD`), so a lookup is one read (`gLogD`, the statement's `addressIndex?`:
 `gLogD_powTableD`). The step is written first-order, the dictionary read and never captured
 (`readD`, `readCellsD`, `execD`, `stepD`), a `KECCAK` step computing Keccak-f once, without
-array updates (`keccakCellsOK`, `Keccak.lean`); the halting loop is `haltLoopD`.
+array updates, and a window's limbs by shifts (`keccakCellsOK`, `Keccak.lean`); the halting loop is
+`haltLoopD`.
 
 **`candidateD_eq`**: from a dictionary whose two tables are empty, the run is `candidateRunner`'s;
 the other tables are kept.
@@ -156,11 +157,31 @@ def cellsAgree (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count 
     (!decide (c.val < count) || decide (output c = cellsOfState s outOdd c)) &&
       cellsAgree s outOdd output count cs
 
-/-- `KeccakCellsRelation`, Keccak-f computed once. -/
-def keccakCellsOK (kc : KConsts) (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E)
-    (outOdd : Bool) (outCells : KeccakOutputCells) : Bool :=
-  let s := keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)
-  cellsAgree s outOdd output outCells.cellCount kc.cells
+/-- `windowValue`, by shifts. -/
+def windowValueD (s : KeccakState) : ℕ :=
+  (Keccak.lane s 0).toNat + ((Keccak.lane s 1).toNat <<< 64) +
+    (((Keccak.lane s 2).toNat % 2 ^ 16) <<< 128)
+
+/-- Limb `t` of the window at byte `2k` of a state whose `windowValue` is `v`, by shifts. -/
+def windowLimbD (k : Fin 8) (v t : ℕ) : K := K.ofBits ((v <<< (16 * k.val)) >>> (64 * t))
+
+/-- The two cells `o0`, `o1` hold the window at byte `2k` of `s` (`windowCells`). -/
+def windowAgree (k : Fin 8) (s : KeccakState) (o0 o1 : E) : Bool :=
+  let v := windowValueD s
+  decide (o0 = E.ofLimbs (windowLimbD k v 0) (windowLimbD k v 1)) &&
+    decide (o1 = E.ofLimbs (windowLimbD k v 2) (windowLimbD k v 3))
+
+/-- `KeccakCellsRelation`, Keccak-f computed once: the cells written in a layout, or a window of
+the output, or in place mode of the state read. -/
+def keccakCellsOK (kc : KConsts) (input output : Fin 13 → E) : KeccakMode → Bool
+  | .cells inOdd outOdd outCells =>
+    cellsAgree (keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)) outOdd output
+      outCells.cellCount kc.cells
+  | .window inOdd k =>
+    windowAgree k (keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)) (output ⟨0, by decide⟩)
+      (output ⟨1, by decide⟩)
+  | .place k => windowAgree k (stateOfCellsD input false) (output ⟨0, by decide⟩)
+      (output ⟨1, by decide⟩)
 
 theorem cellsAgree_iff (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
     ∀ cs : List (Fin 13), cellsAgree s outOdd output count cs = true ↔
@@ -170,15 +191,48 @@ theorem cellsAgree_iff (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E)
     rw [cellsAgree, Bool.and_eq_true, cellsAgree_iff s outOdd output count cs, List.forall_mem_cons]
     by_cases hc : c.val < count <;> simp [hc]
 
-theorem keccakCellsOK_iff (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E)
-    (outOdd : Bool) (outCells : KeccakOutputCells) :
-    keccakCellsOK KConsts.std input inOdd output outOdd outCells = true ↔
-      KeccakCellsRelation input inOdd output outOdd outCells := by
-  rw [keccakCellsOK, show KConsts.std.pi = piTable from rfl,
-    show KConsts.std.rho = rhoTable from rfl, show KConsts.std.rc = keccakRC from rfl,
-    show KConsts.std.cells = List.finRange 13 from rfl, keccakFD_eq, stateOfCellsD_eq,
-    cellsAgree_iff, KeccakCellsRelation]
-  simp
+theorem windowValueD_eq (s : KeccakState) : windowValueD s = windowValue s := by
+  unfold windowValueD windowValue
+  rw [Nat.shiftLeft_eq _ 64, Nat.shiftLeft_eq _ 128, Nat.mul_comm _ (2 ^ 64),
+    Nat.mul_comm _ (2 ^ 128)]
+
+theorem windowAgree_iff (k : Fin 8) (s : KeccakState) (output : Fin 13 → E) :
+    windowAgree k s (output ⟨0, by decide⟩) (output ⟨1, by decide⟩) = true ↔
+      ∀ c : Fin 13, c.val < 2 → output c = windowCells k s c := by
+  have hl (t : ℕ) : windowLimbD k (windowValueD s) t =
+      K.ofBits (windowValue s * 2 ^ (16 * k.val) / 2 ^ (64 * t)) := by
+    rw [windowLimbD, windowValueD_eq, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]
+  simp only [windowAgree, hl, Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · rintro ⟨h0, h1⟩ c hc
+    obtain ⟨c, hc'⟩ := c
+    simp only at hc
+    interval_cases c
+    · rw [h0]; simp [windowCells]
+    · rw [h1]; simp [windowCells]
+  · intro h
+    exact ⟨(h ⟨0, by decide⟩ (by decide)).trans (by simp [windowCells]),
+      (h ⟨1, by decide⟩ (by decide)).trans (by simp [windowCells])⟩
+
+theorem keccakCellsOK_iff (input output : Fin 13 → E) (mode : KeccakMode) :
+    keccakCellsOK KConsts.std input output mode = true ↔
+      KeccakCellsRelation input output mode := by
+  have hpi : KConsts.std.pi = piTable := rfl
+  have hrho : KConsts.std.rho = rhoTable := rfl
+  have hrc : KConsts.std.rc = keccakRC := rfl
+  have hcs : KConsts.std.cells = List.finRange 13 := rfl
+  cases mode with
+  | cells inOdd outOdd outCells =>
+    rw [keccakCellsOK, hpi, hrho, hrc, hcs, keccakFD_eq, stateOfCellsD_eq, cellsAgree_iff,
+      KeccakCellsRelation]
+    simp [KeccakMode.cellCount, keccakWrittenCells]
+  | window inOdd k =>
+    rw [keccakCellsOK, hpi, hrho, hrc, keccakFD_eq, stateOfCellsD_eq, windowAgree_iff,
+      KeccakCellsRelation]
+    rfl
+  | place k =>
+    rw [keccakCellsOK, stateOfCellsD_eq, windowAgree_iff, KeccakCellsRelation]
+    rfl
 
 /-- The address a `DEREF` reads through the pointer `p`. -/
 def derefAddr (p : E) (o : K) : K := p.limb 0 * o
@@ -217,11 +271,11 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
         some (if c = 0 then r.next else ⟨e.limb 0, f.limb 0⟩)
       else none
     | _, _, _ => none
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | .keccak om otail ob8 ocap oout mode =>
     match readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap) 13 kc.cells,
-      readCellsD d κ mem r.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount kc.cells with
+      readCellsD d κ mem r.fp (fun c ↦ g ^ c.val * oout) mode.cellCount kc.cells with
     | some input, some output =>
-      if keccakCellsOK kc input inOdd output outOdd outCells then some r.next else none
+      if keccakCellsOK kc input output mode then some r.next else none
     | _, _ => none
 
 private theorem guard_bind {p : Prop} [Decidable p] {α : Type} (a : α) :
@@ -257,11 +311,11 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout mode =>
     simp only [execD, executeWith, ← readCellsD_eq]
     cases readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap) 13
         KConsts.std.cells <;>
-      cases readCellsD d κ mem r.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount
+      cases readCellsD d κ mem r.fp (fun c ↦ g ^ c.val * oout) mode.cellCount
         KConsts.std.cells <;>
       simp [guard_bind, ← keccakCellsOK_iff]
 

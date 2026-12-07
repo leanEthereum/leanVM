@@ -51,8 +51,8 @@ open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Whir.Complete LeanVM.Protocol.Kecca
 where the layout places `q_keccak`, the program's ring claim holds of the stack, for any sixteen
 challenges. -/
 theorem ringClaim_holds_of_slicesTrue {layout : Verifier.Layout} {h₅ off μ : ℕ}
-    (hpl : layout.placement qkeccak = { variableCount := h₅ + 6, index := off })
-    (hal : 2 ^ (h₅ + 6) ∣ off) (hfit : off + 2 ^ (h₅ + 6) ≤ 2 ^ μ) (q : Column μ)
+    (hpl : layout.placement qkeccak = { variableCount := h₅ + 5, index := off })
+    (hal : 2 ^ (h₅ + 5) ∣ off) (hfit : off + 2 ^ (h₅ + 5) ≤ 2 ^ μ) (q : Column μ)
     {pt sv ch : List E} (hs : slicesTrue h₅ (Front.qkAt off q) pt sv) (hch : ch.length = 16) :
     StackClaim.Holds μ (ringSwitchClaim layout (Ring.ringTarget sv (ch.take 8) (ch.drop 8))
       fun rPrime ↦ ringWeight pt rPrime (Ring.ringCoefficients (ch.take 8) (ch.drop 8))) q := by
@@ -82,8 +82,8 @@ attribute [local irreducible] Follows in
 for every challenge, and the claim the program opens on the stack holds of it with a multilinear
 weight. -/
 theorem follows_ringSwitch {layout : Verifier.Layout} {h₅ off μ : ℕ}
-    (hpl : layout.placement qkeccak = { variableCount := h₅ + 6, index := off })
-    (hal : 2 ^ (h₅ + 6) ∣ off) (hfit : off + 2 ^ (h₅ + 6) ≤ 2 ^ μ) {q : Column μ}
+    (hpl : layout.placement qkeccak = { variableCount := h₅ + 5, index := off })
+    (hal : 2 ^ (h₅ + 5) ∣ off) (hfit : off + 2 ^ (h₅ + 5) ≤ 2 ^ μ) {q : Column μ}
     (r : List E × List E) (hr : slicesTrue h₅ (Front.qkAt off q) r.1 r.2) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧
         StackClaim.Holds μ (ringSwitchClaim layout b.1 b.2) q ∧
@@ -99,7 +99,7 @@ theorem follows_ringSwitch {layout : Verifier.Layout} {h₅ off μ : ℕ}
 
 attribute [local irreducible] Follows in
 /-- **Completeness of ring switching at the verifier's layout**, for a stack of the leanISA
-instance: the true slices of its `q_keccak` block (`τ_KECCAK + 6` variables at the block's
+instance: the true slices of its `q_keccak` block (`τ_KECCAK + 5` variables at the block's
 offset). -/
 theorem follows_ringSwitch_leanIsa {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ
     prog s)}

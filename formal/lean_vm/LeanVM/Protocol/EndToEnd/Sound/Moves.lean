@@ -492,8 +492,8 @@ theorem moves_keccakPackRounds_le (hB : grindCap ≤ B) : ∀ (rs : List E) (val
           exact Moves.pure trivial)
       fun _ _ _ ↦ Moves.startsSample_sampleChallenge _
 
-theorem moves_verifyKeccakLayer_le (hB : grindCap ≤ B) (logSteps step : ℕ) (claim : KeccakClaim) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyKeccakLayer logSteps step claim) := by
+theorem moves_verifyKeccakLayer_le (hB : grindCap ≤ B) (step : ℕ) (claim : KeccakClaim) :
+    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyKeccakLayer step claim) := by
   rw [verifyKeccakLayer_packed]
   refine Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
     Moves.seq (Moves.grindP fun _ ↦ grindingBits_le_of (le_two_pow_of_le hB (by decide)))
@@ -508,49 +508,30 @@ theorem moves_verifyKeccakLayer_le (hB : grindCap ≤ B) (logSteps step : ℕ) (
       (fun _ _ ↦ Moves.seq' Moves.sampleE fun _ _ ↦ Moves.pure trivial)
       fun _ _ _ ↦ Moves.startsSample_sampleChallenge _
 
-theorem moves_keccakLayers_le (hB : grindCap ≤ B) (logSteps : ℕ) :
+theorem moves_keccakLayers_le (hB : grindCap ≤ B) :
     ∀ (steps : List ℕ) (claim : KeccakClaim),
-      Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (keccakLayers logSteps steps claim)
+      Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (keccakLayers steps claim)
   | [], _ => Moves.pure trivial
   | step :: steps, claim =>
-    Moves.seq' (moves_verifyKeccakLayer_le hB logSteps step claim) fun c _ ↦
-      moves_keccakLayers_le hB logSteps steps c
+    Moves.seq' (moves_verifyKeccakLayer_le hB step claim) fun c _ ↦
+      moves_keccakLayers_le hB steps c
 
-theorem moves_keccakOpen_le (hB : grindCap ≤ B) (logSteps : ℕ) (claim : KeccakClaim)
-    (first count : ℕ) (value : E) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False)
-      (keccakOpen logSteps claim first count value) := by
-  refine Moves.seq' (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num)) _ _) fun r _ ↦ ?_
-  obtain ⟨slot, value⟩ := r
-  exact Moves.pure trivial
-
-theorem moves_verifyKeccak_le (hB : grindCap ≤ B) (logSteps : ℕ) (inst output : List E) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyKeccak logSteps inst output) := by
-  have hopen : ∀ (claim : KeccakClaim) (first count : ℕ) (value : E) (f : List E × List E × E →
-      VerifierProgram (List ColumnClaim × List E × List E)),
-      (∀ r, Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (f r)) →
-      Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False)
-        (keccakOpen logSteps claim first count value >>= f) :=
-    fun _ _ _ _ _ hf ↦ Moves.seq' (moves_keccakOpen_le hB _ _ _ _ _) fun r _ ↦ hf r
+theorem moves_verifyKeccak_le (hB : grindCap ≤ B) (inst output : List E) :
+    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (verifyKeccak inst output) := by
   refine Moves.seq (Moves.grindP fun _ ↦ grindingBits_le_of (le_two_pow_of_le hB (by decide)))
     (fun _ _ ↦ ?_) fun _ _ _ ↦ Moves.startsSample_sampleChallenges (by decide) _
-  refine Moves.seq' (Moves.sampleN _) fun segment _ ↦ Moves.seq' (Moves.sampleN _) fun lanePoint _ ↦ ?_
-  refine Moves.seq' Moves.readE fun committed _ ↦ ?_
-  refine Moves.seq' (moves_keccakLayers_le hB _ _ _) fun claim _ ↦ ?_
-  refine hopen _ _ _ _ _ fun r ↦ ?_
-  obtain ⟨slot, weights, value⟩ := r
-  refine Moves.seq' Moves.readE fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦ ?_
+  refine Moves.seq' (Moves.sampleN _) fun wordPoint _ ↦ ?_
+  refine Moves.seq' (moves_keccakLayers_le hB _ _) fun claim _ ↦ ?_
   refine Moves.seq' (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num)) _ _) fun r _ ↦ ?_
   obtain ⟨low, value⟩ := r
-  refine hopen _ _ _ _ _ fun r ↦ ?_
-  obtain ⟨slot, weights, value⟩ := r
+  refine Moves.seq' (moves_sumcheck_le (le_two_pow_of_le hB (by norm_num)) _ _) fun r _ ↦ ?_
+  obtain ⟨slot, value⟩ := r
   exact Moves.seq' (Moves.readN _) fun _ _ ↦ Moves.seq' (Moves.require _) fun _ _ ↦
     Moves.pure trivial
 
-theorem moves_keccakPhase_le (hB : grindCap ≤ B) (layout : Layout)
-    (evaluations : List (List E × List E)) :
-    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase layout evaluations) :=
-  moves_verifyKeccak_le hB _ _ _
+theorem moves_keccakPhase_le (hB : grindCap ≤ B) (evaluations : List (List E × List E)) :
+    Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase evaluations) :=
+  moves_verifyKeccak_le hB _ _
 
 theorem moves_ringSwitch_le (hB : grindCap ≤ B) (point s : List E) :
     Moves (· ≤ B) False (fun _ ↦ True) (fun _ ↦ False) (ringSwitch point s) := by
@@ -761,8 +742,8 @@ theorem moves_verifyExecution_le (hB : grindCap ≤ B)
         (hl _ _ _ hbuild hmax))) fun bus _ ↦
         Moves.seq' (Moves.liftTrue (moves_tablePhase_le hB layout bus)) fun _ _ ↦
           Moves.seq' (Moves.liftTrue (moves_publicInputPhase_le layout publicInput)) fun _ _ ↦
-            Moves.seq' (Moves.liftTrue (moves_keccakPhase_le hB _ _)) fun r _ ↦ ?_
-  obtain ⟨outputs, keccakPoint, keccakSlices⟩ := r
+            Moves.seq' (Moves.liftTrue (moves_keccakPhase_le hB _)) fun r _ ↦ ?_
+  obtain ⟨keccakPoint, keccakSlices⟩ := r
   refine Moves.seq' (Moves.liftTrue (moves_ringSwitch_le hB keccakPoint keccakSlices)) fun r _ ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
   exact Moves.seq' (moves_verifyStackedOpening_le hB _ _ _) fun _ _ ↦ Moves.liftTrue (hb _ _ _)
@@ -813,14 +794,14 @@ theorem moves_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (publicInputPhase layout publicInput) :=
   moves_publicInputPhase_le layout publicInput
 
-/-- **The Keccak reduction**: its first grind followed by the segment. -/
-theorem moves_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (verifyKeccak logSteps inst output) :=
-  moves_verifyKeccak_le (by decide) logSteps inst output
+/-- **The Keccak reduction**: its first grind followed by the output word's challenges. -/
+theorem moves_verifyKeccak (inst output : List E) :
+    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (verifyKeccak inst output) :=
+  moves_verifyKeccak_le (by decide) inst output
 
-theorem moves_keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
-    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase layout evaluations) :=
-  moves_keccakPhase_le (by decide) layout evaluations
+theorem moves_keccakPhase (evaluations : List (List E × List E)) :
+    Moves G64 False (fun _ ↦ True) (fun _ ↦ False) (keccakPhase evaluations) :=
+  moves_keccakPhase_le (by decide) evaluations
 
 /-- **Ring switching**: its grind followed by the map's sixteen challenges. -/
 theorem moves_ringSwitch (point s : List E) :
@@ -1037,8 +1018,8 @@ theorem rows_verifyExecution {bytecodeValue : List K → List E → E → Verifi
       Rows.bind (Moves.rows (moves_verifyBusBalance layout)) fun bus _ ↦
         Rows.bind (Moves.rows (moves_tablePhase layout bus)) fun _ _ ↦
           Rows.bind (Moves.rows (moves_publicInputPhase layout publicInput)) fun _ _ ↦
-            Rows.bind (Moves.rows (moves_keccakPhase _ _)) fun r _ ↦ ?_
-  obtain ⟨outputs, keccakPoint, keccakSlices⟩ := r
+            Rows.bind (Moves.rows (moves_keccakPhase _)) fun r _ ↦ ?_
+  obtain ⟨keccakPoint, keccakSlices⟩ := r
   refine Rows.bind (Moves.rows (moves_ringSwitch keccakPoint keccakSlices)) fun r _ ↦ ?_
   obtain ⟨ringTarget, ringWeight⟩ := r
   exact Rows.bind (rows_verifyStackedOpening _ _ _) fun _ _ ↦ Moves.rows (hb _ _ _)

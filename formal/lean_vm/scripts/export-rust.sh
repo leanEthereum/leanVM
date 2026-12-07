@@ -22,7 +22,7 @@
 #
 # The proof is the honest proof of the Rust `prove`. The guests (`fixed`) are the program of
 # crates/stable_prover/lean_vm_core/tests/verifiers/fixture.rs at 4, 300 and 1000 loop steps,
-# crates/zkdsl_compiler/tests/programs/fibonacci.py, and eight more programs of that suite, three
+# crates/zkdsl_compiler/tests/programs/fibonacci.py, and nine more programs of that suite, three or four
 # at each of the four rates, read from the source tree. Every proof is verified by the Rust
 # `cpu::verify` before it is written. In `fixtures` mode `scripts/rust-verifier-cli` must also
 # accept it from the written files before the script returns; the fixtures are consumed by

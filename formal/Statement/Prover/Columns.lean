@@ -7,8 +7,8 @@ public import Statement.Prover.Witness
 
 From the rows of a run (`rowsOf`, `Witness.lean`) and the verifier's layout of its sizes
 (`buildLayout`): every column of the instance as an array, by the verifier's global column number
-(`colsOf`), the `KECCAK` states computed once per row for `qkeccak` and the output lanes; and the
-stack, each column written at its placement.
+(`colsOf`), the `KECCAK` outputs computed once per row for the output words; and the stack, each
+column written at its placement.
 `witness?` puts them together.
 -/
 
@@ -35,32 +35,24 @@ def roundsOf (start e : ℕ) (a : KeccakState) : KeccakState :=
 /-- The zero state. -/
 def zeroState : KeccakState := Vector.replicate 25 0
 
-/-- The input state of row `x` of the `KECCAK` table: its cells `15 … 39`. -/
+/-- The input state of row `x` of the `KECCAK` table: its cells `24 … 48`. -/
 def inState (R : Array (Array K)) (x : ℕ) : KeccakState :=
-  Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (15 + l.val)).lane
+  Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (24 + l.val)).lane
 
-/-- The state after twelve rounds of every step of the `KECCAK` table at the height `2^h`, once
-per row; a padding row's is that of the zero state, computed once. -/
-def midStates (R : Array (Array K)) (h : ℕ) : Array KeccakState :=
-  let zMid := roundsOf 0 12 zeroState
-  Array.ofFn (n := 2 ^ h) fun x ↦ if x.val < R.size then roundsOf 0 12 (inState R x.val) else zMid
-
-/-- The state after twenty-four rounds of every step, from its state after twelve. -/
-def outStates (R : Array (Array K)) (mids : Array KeccakState) : Array KeccakState :=
-  let zOut := roundsOf 12 12 (roundsOf 0 12 zeroState)
-  Array.ofFn (n := mids.size) fun x ↦ if x.val < R.size then roundsOf 12 12 mids[x] else zOut
+/-- The output of every step of the `KECCAK` table at the height `2^h`, once per row; a padding
+row's is that of the zero state, computed once. -/
+def outStates (R : Array (Array K)) (h : ℕ) : Array KeccakState :=
+  let zOut := keccakF1600 zeroState
+  Array.ofFn (n := 2 ^ h) fun x ↦ if x.val < R.size then keccakF1600 (inState R x.val) else zOut
 
 /-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
-`l` of row `x`, slot `25 + l` lane `l` of its state after twelve rounds, slot `50 + k` its cell of
-the column `k`, `pc` through `out_all`. -/
-def qkeccakColumn (R : Array (Array K)) (h : ℕ) (mids : Array KeccakState) : Array K :=
+`l` of row `x`, slot `25 + k` its cell of the column `k`, `pc` through `o_tail`. -/
+def qkeccakColumn (R : Array (Array K)) (h : ℕ) : Array K :=
   let p := 2 ^ h
-  Array.ofFn (n := 2 ^ (h + 6)) fun i ↦
+  Array.ofFn (n := 2 ^ (h + 5)) fun i ↦
     let x := i.val % p
     let k := i.val / p
-    if k < 25 then cellAt R x (15 + k)
-    else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
-    else cellAt R x (k - 50)
+    if k < 25 then cellAt R x (24 + k) else cellAt R x (k - 25)
 
 /-- The opcode table of a global column from `5` on (by `globalColumnBases`). -/
 def tableIndexOf (c : ℕ) : ℕ :=
@@ -69,28 +61,27 @@ def tableIndexOf (c : ℕ) : ℕ :=
 
 /-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
 `bytecodeFinalCounters` `3`, `qkeccak` `4`, then column `c - base` of the opcode table `c` falls
-in, the `KECCAK` output lanes (its columns `40 … 64`) derived from the twelve-round states `mids`,
-through the twenty-four-round states `outs`. -/
+in, the `KECCAK` output words (its columns `49 … 82`) derived from the outputs `outs`. -/
 def columnAt {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids outs : Array KeccakState) (c : ℕ) : Array K :=
+    (outs : Array KeccakState) (c : ℕ) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
   else if c = 1 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 1
   else if c = 2 then acc.mem
   else if c = 3 then acc.bc
-  else if c = 4 then qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids
+  else if c = 4 then qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0)
   else
     let j := tableIndexOf c
     let i := c - globalColumnBases.getD j 0
-    if j = 5 ∧ 40 ≤ i ∧ i < 65 then
-      Array.ofFn (n := 2 ^ logs.getD 5 0) fun x ↦ laneK (outs.getD x.val zeroState) (i - 40)
+    if j = 5 ∧ 49 ≤ i ∧ i < 83 then
+      Array.ofFn (n := 2 ^ logs.getD 5 0) fun x ↦
+        K.ofBits (keccakOutputWord (outs.getD x.val zeroState) (i - 49))
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
-/-- **Every column of the instance**, by its global column number (`158` of them); the
-`KECCAK` states computed once per row, for `qkeccak` and the output lanes. -/
+/-- **Every column of the instance**, by its global column number (`176` of them); the
+`KECCAK` outputs computed once per row, for the output words. -/
 def colsOf {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) : Array (Array K) :=
-  let mids := midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
-  let outs := outStates (acc.tabs.getD 5 #[]) mids
-  Array.ofFn (n := 158) fun c ↦ columnAt img acc logs mids outs c.val
+  let outs := outStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
+  Array.ofFn (n := 176) fun c ↦ columnAt img acc logs outs c.val
 
 /-! ## The stack -/
 

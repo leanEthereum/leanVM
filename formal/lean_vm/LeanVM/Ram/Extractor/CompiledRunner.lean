@@ -29,6 +29,8 @@ ram_compile readCellsDC measure fun _ _ _ _ _ _ cs ↦ cs.length := readCellsD
 
 ram_compile cellsAgreeC measure fun _ _ _ _ cs ↦ cs.length := cellsAgree
 
+ram_compile windowAgreeC := windowAgree
+
 ram_compile keccakCellsOKC := keccakCellsOK
 
 ram_compile execDC := execD

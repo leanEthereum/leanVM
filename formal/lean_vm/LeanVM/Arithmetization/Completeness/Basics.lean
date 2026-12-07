@@ -103,14 +103,6 @@ theorem deref_constraints (env : Environment K) :
   rw [Component.constraintsHold_iff]
   simp only [circuit_norm, opcodeComponent, derefTable, memRead, bytecodeRead, -BitVec.reduceNeg]
 
-/-- The `KECCAK` table asserts nothing: the permutation is the Keccak reduction's
-(`KeccakRowsValid`). -/
-theorem keccak_constraints (env : Environment K) :
-    (opcodeComponent keccakTable).operations.ConstraintsHold env := by
-  rw [Component.constraintsHold_iff]
-  simp only [circuit_norm, opcodeComponent, keccakTable, keccakTableFree,
-      memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg]
-
 /-- The memory block asserts nothing. -/
 theorem mem_constraints (κ : ℕ) (env : Environment K) :
     (memComponent κ).operations.ConstraintsHold env := by

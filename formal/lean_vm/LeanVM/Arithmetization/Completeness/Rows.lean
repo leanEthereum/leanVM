@@ -114,7 +114,7 @@ theorem rowSends_bytecodeComponent (prog : LeanIsaProgram) (env : Environment K)
 /-! ## The cells an instruction reads -/
 
 /-- The cells an instruction reads, in the order its row's reads carry them (the circuits'
-order): the operand cells (for `KECCAK` the thirteen read, then the `outCells.cellCount` written,
+order): the operand cells (for `KECCAK` the thirteen read, then the `mode.cellCount` written,
 as the Rust's execution bumps the counts of exactly these, `execute.rs`), and for
 `DEREF` the pointer cell `fp·o₁`, the pointer's target `p·o₂`
 (`p` the low limb of the word at `fp·o₁`) and the local cell `fp·o₃`. -/
@@ -124,7 +124,7 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
   | .setConstant o _ => [fp * o]
   | .deref o1 o2 o3 _ => [fp * o1, (mem.limbsAt (fp * o1))[0] * o2, fp * o3]
   | .jump oc od of => [fp * oc, fp * od, fp * of]
-  | .keccak om otail ob8 ocap oout _ _ outCells =>
+  | .keccak om otail ob8 ocap oout mode =>
       [fp * om 0,
         fp * om 1,
         fp * om 2,
@@ -138,7 +138,7 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
         fp * (g ^ 1 * ocap),
         fp * (g ^ 2 * ocap),
         fp * (g ^ 3 * ocap)] ++
-        (List.range outCells.cellCount).map fun k ↦ fp * (g ^ k * oout)
+        (List.range mode.cellCount).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The reads of an instruction's row: each cell it reads, with its count (`cnt` at its position)
 and the limbs the image holds there. -/
@@ -147,25 +147,24 @@ noncomputable def readsOf {κ : ℕ} (mem : MemoryImage κ) (fp : K) (cnt : ℕ 
     List (K × K × Vector K 2) :=
   (readAddrs mem fp ins).mapIdx fun j a ↦ (a, cnt j, mem.limbsAt a)
 
-/-- The output lanes of a `KECCAK` with these operands at `fp` over the image: Keccak-f[1600] of
-the state its input cells hold in the layout `inOdd` (`keccakRowOf`'s output lanes). -/
-noncomputable def keccakOutLanes {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
-    (otail ob8 ocap : K) (inOdd : Bool) : Fin 25 → K :=
-  stateLanes (keccakF1600 (stateOfCells (keccakInputCells mem fp om otail ob8 ocap) inOdd))
+/-- The `KECCAK` row of an execution with these operands at `fp` over the image, its registers and
+counts zero: what its written limbs (`KeccakRow.writeLo`, `writeHi`) read, which no register or count
+enters. -/
+noncomputable def keccakRow0 {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
+    (otail ob8 ocap oout : K) (mode : KeccakMode) : KeccakRow K :=
+  keccakRowOf mem 0 fp om otail ob8 ocap oout mode (Vector.replicate 26 0) 0
 
 /-- The cancelled pairs of an instruction's row: for a `KECCAK`, each output cell `c` it does not
-write (`outCells.cellCount ≤ c`), at its address, with its count (`cnt (13 + c)`, the circuit's
-position) and the limbs of the output lanes in the layout `outOdd`, which the row pushes and pulls
-alike; none for any other instruction. -/
+write (`mode.cellCount ≤ c`), at its address, with its count (`cnt (13 + c)`, the circuit's
+position) and the limbs its row forms there, the output lanes' in the layout written, which the row
+pushes and pulls alike; none for any other instruction. -/
 noncomputable def skipsOf {κ : ℕ} (mem : MemoryImage κ) (fp : K) (cnt : ℕ → K) :
     LeanIsaInstruction → List (K × K × Vector K 2)
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-      ((List.range 13).filter (outCells.cellCount ≤ ·)).map fun c ↦
+  | .keccak om otail ob8 ocap oout mode =>
+      ((List.range 13).filter (mode.cellCount ≤ ·)).map fun c ↦
         (fp * (g ^ c * oout), cnt (13 + c),
-          #v[laneLimb (keccakOutLanes mem fp om otail ob8 ocap inOdd) 0
-              (cellLanes outOdd (Fin.ofNat 13 c)).1,
-            laneLimb (keccakOutLanes mem fp om otail ob8 ocap inOdd) 0
-              (cellLanes outOdd (Fin.ofNat 13 c)).2])
+          #v[(keccakRow0 mem fp om otail ob8 ocap oout mode).writeLo c,
+            (keccakRow0 mem fp om otail ob8 ocap oout mode).writeHi c])
   | _ => []
 
 /-! ## The six instructions -/
@@ -312,178 +311,162 @@ theorem memMsgOf_eq (a c : K) (v : Vector K 2) : memMsgOf a c v = #[a, c] ++ v.t
   match l, hl with
   | [_, _], _ => rfl
 
-/-- The limbs the image holds at an address that holds a cell of lanes. -/
-theorem limbsAt_laneCells {κ : ℕ} {mem : MemoryImage κ} {a : K} {L : Fin 25 → K} {odd : Bool}
-    {free : K} {c : Fin 13} (h : mem.read a = some (laneCells L odd free c)) :
-    mem.limbsAt a = #v[laneLimb L free (cellLanes odd c).1, laneLimb L free (cellLanes odd c).2] := by
-  rw [MemImage.limbsAt_eq_of_read h]
-  simp [laneCells, limb_ofLimbs]
+/-- A gated read at gate `1` pushes `g·count`. -/
+private theorem gated_one (c : K) : c + g * c + c = g * c := by
+  rw [add_comm c, add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
-/-- The low limb of cell `c` as the `KECCAK` circuit writes it, from the layout flag `o` (`layoutFlagWord`): the lane before it joins in the odd layout. -/
-def cellLo (L : Fin 25 → K) (free o : K) : ℕ → K
-  | 0 => L 0 + o * L 0 + o * free
-  | 1 => L 2 + o * L 2 + o * L 1
-  | 2 => L 4 + o * L 4 + o * L 3
-  | 3 => L 6 + o * L 6 + o * L 5
-  | 4 => L 8 + o * L 8 + o * L 7
-  | 5 => L 10 + o * L 10 + o * L 9
-  | 6 => L 12 + o * L 12 + o * L 11
-  | 7 => L 14 + o * L 14 + o * L 13
-  | 8 => L 16 + o * L 16 + o * L 15
-  | 9 => L 17
-  | 10 => L 19
-  | 11 => L 21
-  | 12 => L 23
-  | _ => 0
-
-/-- The high limb of cell `c`, as `cellLo`. -/
-def cellHi (L : Fin 25 → K) (free o : K) : ℕ → K
-  | 0 => L 1 + o * L 1 + o * L 0
-  | 1 => L 3 + o * L 3 + o * L 2
-  | 2 => L 5 + o * L 5 + o * L 4
-  | 3 => L 7 + o * L 7 + o * L 6
-  | 4 => L 9 + o * L 9 + o * L 8
-  | 5 => L 11 + o * L 11 + o * L 10
-  | 6 => L 13 + o * L 13 + o * L 12
-  | 7 => L 15 + o * L 15 + o * L 14
-  | 8 => free + o * free + o * L 16
-  | 9 => L 18
-  | 10 => L 20
-  | 11 => L 22
-  | 12 => L 24
-  | _ => 0
-
-/-- The limbs of the cells of lanes in the layout `b` are the circuit's, at the flag of `b`. -/
-theorem laneLimb_cellLanes (L : Fin 25 → K) (free : K) (b : Bool) {c : ℕ} (hc : c < 13) :
-    laneLimb L free (cellLanes b c).1 = cellLo L free (layoutFlagWord b) c ∧
-      laneLimb L free (cellLanes b c).2 = cellHi L free (layoutFlagWord b) c := by
-  cases b <;> interval_cases c <;>
-    simp [cellLanes, laneLimb, cellLo, cellHi, layoutFlagWord, CharTwo.add_self_eq_zero]
-
-
-theorem laneLimb_lo (L : Fin 25 → K) (free : K) (b : Bool) {c : ℕ} (hc : c < 13) :
-    laneLimb L free (cellLanes b c).1 = cellLo L free (layoutFlagWord b) c :=
-  (laneLimb_cellLanes L free b hc).1
-
-theorem laneLimb_hi (L : Fin 25 → K) (free : K) (b : Bool) {c : ℕ} (hc : c < 13) :
-    laneLimb L free (cellLanes b c).2 = cellHi L free (layoutFlagWord b) c :=
-  (laneLimb_cellLanes L free b hc).2
-
-/-- The limbs the image holds at an address that holds a cell of lanes, as the circuit writes
-them. -/
-theorem limbsAt_laneCells' {κ : ℕ} {mem : MemoryImage κ} {a : K} {L : Fin 25 → K} {odd : Bool}
-    {free : K} {c : Fin 13} (h : mem.read a = some (laneCells L odd free c)) :
-    mem.limbsAt a =
-      #v[cellLo L free (layoutFlagWord odd) c, cellHi L free (layoutFlagWord odd) c] := by
-  rw [limbsAt_laneCells h, (laneLimb_cellLanes L free odd c.isLt).1,
-    (laneLimb_cellLanes L free odd c.isLt).2]
-
-/-- `x + y + x = y` in characteristic two. -/
-theorem add_add_self_left (x y : K) : x + y + x = y := by
-  rw [add_comm x y, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+/-- A gated read at gate `0` pushes its own count. -/
+private theorem gated_zero (c : K) : c + g * 0 + 0 = c := by simp
 
 /-- The `KECCAK` row of an execution sends the `KECCAK` messages: each of the cells it reads and
-writes carries the limbs of its lanes in its layout, its reads numbered by
-`cnt` in the circuit's order; each output cell it does not write is a cancelled pair carrying the
-output lanes' limbs (`skipsOf`). -/
+writes carries the limbs the image holds there, its reads numbered by `cnt` in the circuit's order;
+each output cell it does not write is a cancelled pair carrying the limbs its row forms there
+(`skipsOf`). -/
 theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fin 4 → K}
-    {otail ob8 ocap oout : K} {inOdd outOdd : Bool} {outCells : KeccakOutputCells}
-    {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout inOdd outOdd outCells) =
-      some next)
+    {otail ob8 ocap oout : K} {mode : KeccakMode} {next : Registers K}
+    (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout mode) = some next)
     (cnt : ℕ → K) (rbc : K) (data : ProverData K) :
     rowSends (opcodeComponent keccakTable)
-        (Environment.fromArray (rawRow (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd
-          outCells (Vector.ofFn fun j ↦ cnt j) rbc)) data) =
-      sendsOf pc fp next rbc (busEntry (.keccak om otail ob8 ocap oout inOdd outOdd outCells))
-          (readsOf mem fp cnt (.keccak om otail ob8 ocap oout inOdd outOdd outCells)) ++
-        skipSends (skipsOf mem fp cnt (.keccak om otail ob8 ocap oout inOdd outOdd outCells)) := by
-  have hb := keccakRowOf_bindings hexec (Vector.ofFn fun j ↦ cnt j) rbc
-  obtain ⟨-, -, -, -, -, rfl⟩ := (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
-  set R := keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells
-    (Vector.ofFn fun j ↦ cnt j) rbc with hR
+        (Environment.fromArray (rawRow (keccakRowOf mem pc fp om otail ob8 ocap oout mode
+          (Vector.ofFn fun j ↦ cnt j) rbc)) data) =
+      sendsOf pc fp next rbc (busEntry (.keccak om otail ob8 ocap oout mode))
+          (readsOf mem fp cnt (.keccak om otail ob8 ocap oout mode)) ++
+        skipSends (skipsOf mem fp cnt (.keccak om otail ob8 ocap oout mode)) := by
+  have hb := keccakRowOf_bindings _ _ _ _ _ _ _ _ _ (Vector.ofFn fun j ↦ cnt j) rbc hexec
+  have hf := keccakRowOf_flags mem pc fp om otail ob8 ocap oout mode (Vector.ofFn fun j ↦ cnt j) rbc
+  obtain ⟨-, -, -, -, -, rfl⟩ := (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _).mp hexec
+  set R := keccakRowOf mem pc fp om otail ob8 ocap oout mode (Vector.ofFn fun j ↦ cnt j) rbc
+    with hR
   have hRoms : R.oms = om := keccakRowOf_oms ..
-  have hRf : R.fp = fp := rfl
-  have hRt : R.otail = otail := rfl
-  have hRb : R.ob8 = ob8 := rfl
-  have hRc : R.ocap = ocap := rfl
-  have hRo : R.oout = oout := rfl
-  have hLs : ∀ c (hc : c < 13), mem.limbsAt (fp * keccakInputCellOffset om otail ob8 ocap ⟨c, hc⟩) =
-      #v[cellLo R.inLanes R.free (layoutFlagWord inOdd) c,
-        cellHi R.inLanes R.free (layoutFlagWord inOdd) c] := fun c hc ↦ by
-    have := limbsAt_laneCells' (hb.in_eq ⟨c, hc⟩)
-    rwa [hRoms] at this
-  have hL0 : mem.limbsAt (fp * om 0) = _ := hLs 0 (by norm_num)
-  have hL1 : mem.limbsAt (fp * om 1) = _ := hLs 1 (by norm_num)
-  have hL2 : mem.limbsAt (fp * om 2) = _ := hLs 2 (by norm_num)
-  have hL3 : mem.limbsAt (fp * om 3) = _ := hLs 3 (by norm_num)
-  have hL4 : mem.limbsAt (fp * (g ^ 0 * otail)) = _ := hLs 4 (by norm_num)
-  have hL5 : mem.limbsAt (fp * (g ^ 1 * otail)) = _ := hLs 5 (by norm_num)
-  have hL6 : mem.limbsAt (fp * (g ^ 2 * otail)) = _ := hLs 6 (by norm_num)
-  have hL7 : mem.limbsAt (fp * (g ^ 3 * otail)) = _ := hLs 7 (by norm_num)
-  have hL8 : mem.limbsAt (fp * ob8) = _ := hLs 8 (by norm_num)
-  have hL9 : mem.limbsAt (fp * (g ^ 0 * ocap)) = _ := hLs 9 (by norm_num)
-  have hL10 : mem.limbsAt (fp * (g ^ 1 * ocap)) = _ := hLs 10 (by norm_num)
-  have hL11 : mem.limbsAt (fp * (g ^ 2 * ocap)) = _ := hLs 11 (by norm_num)
-  have hL12 : mem.limbsAt (fp * (g ^ 3 * ocap)) = _ := hLs 12 (by norm_num)
-  have hOs : ∀ c (hc : c < 13), c < outCells.cellCount →
-      mem.limbsAt (fp * (g ^ c * oout)) =
-        #v[cellLo R.outLanes 0 (layoutFlagWord outOdd) c,
-          cellHi R.outLanes 0 (layoutFlagWord outOdd) c] := fun c hc hco ↦
-    limbsAt_laneCells' (hb.out_eq ⟨c, hc⟩ hco)
-  rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data)]
-  cases outCells
-  · -- `one`: the first 1 output cell written
-    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) = _ := hOs 0 (by norm_num) (by decide)
-    simp only [cellLo, cellHi, mul_zero, add_zero] at hO0
-    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakOutputCells.cellCount,
-      List.range_succ, List.range_zero, List.filter, List.map, List.mapIdx_cons, List.mapIdx_nil,
-      List.nil_append, List.cons_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      memMsgOf_eq]
-    simp only [Nat.reduceLeDiff, decide_true, decide_false] at *
-    rw [hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8, hL9, hL10, hL11, hL12, hO0]
-    simp only [cellLo, cellHi]
-    simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes, bcMsgOf, busEntry, Registers.next,
-      keccakOutputFlags, keccakOutLanes, laneLimb_lo, laneLimb_hi, cellLo, cellHi, layoutFlagWord,
-      CharTwo.add_self_eq_zero]
-  · -- `two`: the first 2 output cells written
-    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) = _ := hOs 0 (by norm_num) (by decide)
-    have hO1 : mem.limbsAt (fp * (g ^ 1 * oout)) = _ := hOs 1 (by norm_num) (by decide)
-    simp only [cellLo, cellHi, mul_zero, add_zero] at hO0 hO1
-    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakOutputCells.cellCount,
-      List.range_succ, List.range_zero, List.filter, List.map, List.mapIdx_cons, List.mapIdx_nil,
-      List.nil_append, List.cons_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      memMsgOf_eq]
-    simp only [Nat.reduceLeDiff, decide_true, decide_false] at *
-    rw [hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8, hL9, hL10, hL11, hL12, hO0, hO1]
-    simp only [cellLo, cellHi]
-    simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes, bcMsgOf, busEntry, Registers.next,
-      keccakOutputFlags, keccakOutLanes, laneLimb_lo, laneLimb_hi, cellLo, cellHi, layoutFlagWord,
-      CharTwo.add_self_eq_zero, add_add_self_left]
-  · -- `all`: the first 13 output cells written
-    have hO0 : mem.limbsAt (fp * (g ^ 0 * oout)) = _ := hOs 0 (by norm_num) (by decide)
-    have hO1 : mem.limbsAt (fp * (g ^ 1 * oout)) = _ := hOs 1 (by norm_num) (by decide)
-    have hO2 : mem.limbsAt (fp * (g ^ 2 * oout)) = _ := hOs 2 (by norm_num) (by decide)
-    have hO3 : mem.limbsAt (fp * (g ^ 3 * oout)) = _ := hOs 3 (by norm_num) (by decide)
-    have hO4 : mem.limbsAt (fp * (g ^ 4 * oout)) = _ := hOs 4 (by norm_num) (by decide)
-    have hO5 : mem.limbsAt (fp * (g ^ 5 * oout)) = _ := hOs 5 (by norm_num) (by decide)
-    have hO6 : mem.limbsAt (fp * (g ^ 6 * oout)) = _ := hOs 6 (by norm_num) (by decide)
-    have hO7 : mem.limbsAt (fp * (g ^ 7 * oout)) = _ := hOs 7 (by norm_num) (by decide)
-    have hO8 : mem.limbsAt (fp * (g ^ 8 * oout)) = _ := hOs 8 (by norm_num) (by decide)
-    have hO9 : mem.limbsAt (fp * (g ^ 9 * oout)) = _ := hOs 9 (by norm_num) (by decide)
-    have hO10 : mem.limbsAt (fp * (g ^ 10 * oout)) = _ := hOs 10 (by norm_num) (by decide)
-    have hO11 : mem.limbsAt (fp * (g ^ 11 * oout)) = _ := hOs 11 (by norm_num) (by decide)
-    have hO12 : mem.limbsAt (fp * (g ^ 12 * oout)) = _ := hOs 12 (by norm_num) (by decide)
-    simp only [cellLo, cellHi, mul_zero, add_zero, zero_add] at hO0 hO1 hO2 hO3 hO4 hO5 hO6 hO7 hO8 hO9 hO10 hO11 hO12
-    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakOutputCells.cellCount,
-      List.range_succ, List.range_zero, List.filter, List.map, List.mapIdx_cons, List.mapIdx_nil,
-      List.nil_append, List.cons_append, List.flatMap_cons, List.flatMap_nil, List.append_nil,
-      memMsgOf_eq]
-    simp only [Nat.reduceLeDiff, decide_false] at *
-    rw [hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8, hL9, hL10, hL11, hL12, hO0, hO1, hO2, hO3, hO4, hO5, hO6, hO7, hO8, hO9, hO10, hO11, hO12]
-    simp only [cellLo, cellHi]
-    simp [hR, keccakRowOf, KeccakRow.inLanes, KeccakRow.outLanes, bcMsgOf, busEntry, Registers.next,
-      keccakOutputFlags, keccakOutLanes, layoutFlagWord, add_add_self_left]
+  have hin : ∀ c : Fin 13, mem.limbsAt (fp * keccakInputCellOffset om otail ob8 ocap c) =
+      #v[R.readLo c, R.readHi c] := fun c ↦ by
+    have h := (hb.in_eq c).trans (congrArg some (readCells_eq hf c).symm)
+    rw [hRoms] at h
+    have h' : mem.read (fp * keccakInputCellOffset om otail ob8 ocap c) =
+        some (E.ofLimbs (R.readLo c) (R.readHi c)) := h
+    rw [MemImage.limbsAt_eq_of_read h']
+    simp [limb_ofLimbs]
+  have hout : ∀ c : Fin 13, c.val < mode.cellCount →
+      mem.limbsAt (fp * (g ^ c.val * oout)) = #v[R.writeLo c, R.writeHi c] := fun c hc ↦ by
+    have h : mem.read (fp * (g ^ c.val * oout)) = some (E.ofLimbs (R.writeLo c) (R.writeHi c)) :=
+      (hb.out_eq c hc).trans (congrArg some (writtenCells_eq hf c hc).symm)
+    rw [MemImage.limbsAt_eq_of_read h]
+    simp [limb_ofLimbs]
+  have hL0 : mem.limbsAt (fp * om 0) = #v[R.readLo 0, R.readHi 0] := hin ⟨0, by decide⟩
+  have hL1 : mem.limbsAt (fp * om 1) = #v[R.readLo 1, R.readHi 1] := hin ⟨1, by decide⟩
+  have hL2 : mem.limbsAt (fp * om 2) = #v[R.readLo 2, R.readHi 2] := hin ⟨2, by decide⟩
+  have hL3 : mem.limbsAt (fp * om 3) = #v[R.readLo 3, R.readHi 3] := hin ⟨3, by decide⟩
+  have hL4 : mem.limbsAt (fp * (g ^ 0 * otail)) = #v[R.readLo 4, R.readHi 4] := hin ⟨4, by decide⟩
+  have hL5 : mem.limbsAt (fp * (g ^ 1 * otail)) = #v[R.readLo 5, R.readHi 5] := hin ⟨5, by decide⟩
+  have hL6 : mem.limbsAt (fp * (g ^ 2 * otail)) = #v[R.readLo 6, R.readHi 6] := hin ⟨6, by decide⟩
+  have hL7 : mem.limbsAt (fp * (g ^ 3 * otail)) = #v[R.readLo 7, R.readHi 7] := hin ⟨7, by decide⟩
+  have hL8 : mem.limbsAt (fp * ob8) = #v[R.readLo 8, R.readHi 8] := hin ⟨8, by decide⟩
+  have hL9 : mem.limbsAt (fp * (g ^ 0 * ocap)) = #v[R.readLo 9, R.readHi 9] := hin ⟨9, by decide⟩
+  have hL10 : mem.limbsAt (fp * (g ^ 1 * ocap)) = #v[R.readLo 10, R.readHi 10] := hin ⟨10, by decide⟩
+  have hL11 : mem.limbsAt (fp * (g ^ 2 * ocap)) = #v[R.readLo 11, R.readHi 11] := hin ⟨11, by decide⟩
+  have hL12 : mem.limbsAt (fp * (g ^ 3 * ocap)) = #v[R.readLo 12, R.readHi 12] := hin ⟨12, by decide⟩
+  have hw0 : (keccakRow0 mem fp om otail ob8 ocap oout mode).writeLo = R.writeLo := rfl
+  have hw1 : (keccakRow0 mem fp om otail ob8 ocap oout mode).writeHi = R.writeHi := rfl
+  have hentry : busEntry (.keccak om otail ob8 ocap oout mode) =
+      #v[Opcode.keccak.busCode, R.om[0], R.om[1], R.om[2], R.om[3], R.otail, R.ob8, R.ocap, R.oout,
+        R.flagWord, 0, 0, 0] := by
+    rw [hf.flagWord]; rfl
+  obtain ⟨-, -, h2, h3, -⟩ := hf.cols
+  have hpc : R.pc = pc := rfl
+  have hfp : R.fp = fp := rfl
+  have hom : R.om = #v[om 0, om 1, om 2, om 3] := rfl
+  have hot : R.otail = otail := rfl
+  have hob : R.ob8 = ob8 := rfl
+  have hoc : R.ocap = ocap := rfl
+  have hoo : R.oout = oout := rfl
+  have hrbc : R.rbc = rbc := rfl
+  have hcnt : R.cnt = Vector.ofFn fun j ↦ cnt j := rfl
+  rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data), hentry]
+  rcases mode with ⟨i, o, _ | _ | _⟩ | ⟨i, k⟩ | k
+  · -- one cell
+    simp [KeccakMode.flags, layoutFlagWord] at h2 h3
+    have hO0 : mem.limbsAt (fp * oout) = #v[R.writeLo 0, R.writeHi 0] := by
+      simpa using hout 0 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakMode.cellCount,
+      KeccakOutputCells.cellCount, List.range_succ, List.range_zero, List.filter, List.map,
+      List.mapIdx_cons, List.mapIdx_nil, List.nil_append, List.cons_append, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil, memMsgOf_eq, hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8,
+      hL9, hL10, hL11, hL12, hw0, hw1]
+    simp [hO0, h2, h3, hpc, hfp, hom, hot, hob, hoc, hoo, hrbc, hcnt, bcMsgOf, Registers.next]
+  · -- two cells
+    simp [KeccakMode.flags, layoutFlagWord] at h2 h3
+    have hO0 : mem.limbsAt (fp * oout) = #v[R.writeLo 0, R.writeHi 0] := by
+      simpa using hout 0 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO1 : mem.limbsAt (fp * (g * oout)) = #v[R.writeLo 1, R.writeHi 1] := by
+      simpa using hout 1 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakMode.cellCount,
+      KeccakOutputCells.cellCount, List.range_succ, List.range_zero, List.filter, List.map,
+      List.mapIdx_cons, List.mapIdx_nil, List.nil_append, List.cons_append, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil, memMsgOf_eq, hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8,
+      hL9, hL10, hL11, hL12, hw0, hw1]
+    simp [hO0, hO1, h2, h3, hpc, hfp, hom, hot, hob, hoc, hoo, hrbc, hcnt, bcMsgOf, Registers.next,
+      gated_one]
+  · -- all thirteen
+    simp [KeccakMode.flags, layoutFlagWord] at h2 h3
+    have hO0 : mem.limbsAt (fp * oout) = #v[R.writeLo 0, R.writeHi 0] := by
+      simpa using hout 0 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO1 : mem.limbsAt (fp * (g * oout)) = #v[R.writeLo 1, R.writeHi 1] := by
+      simpa using hout 1 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO2 : mem.limbsAt (fp * (g ^ 2 * oout)) = #v[R.writeLo 2, R.writeHi 2] := by
+      simpa using hout 2 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO3 : mem.limbsAt (fp * (g ^ 3 * oout)) = #v[R.writeLo 3, R.writeHi 3] := by
+      simpa using hout 3 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO4 : mem.limbsAt (fp * (g ^ 4 * oout)) = #v[R.writeLo 4, R.writeHi 4] := by
+      simpa using hout 4 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO5 : mem.limbsAt (fp * (g ^ 5 * oout)) = #v[R.writeLo 5, R.writeHi 5] := by
+      simpa using hout 5 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO6 : mem.limbsAt (fp * (g ^ 6 * oout)) = #v[R.writeLo 6, R.writeHi 6] := by
+      simpa using hout 6 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO7 : mem.limbsAt (fp * (g ^ 7 * oout)) = #v[R.writeLo 7, R.writeHi 7] := by
+      simpa using hout 7 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO8 : mem.limbsAt (fp * (g ^ 8 * oout)) = #v[R.writeLo 8, R.writeHi 8] := by
+      simpa using hout 8 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO9 : mem.limbsAt (fp * (g ^ 9 * oout)) = #v[R.writeLo 9, R.writeHi 9] := by
+      simpa using hout 9 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO10 : mem.limbsAt (fp * (g ^ 10 * oout)) = #v[R.writeLo 10, R.writeHi 10] := by
+      simpa using hout 10 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO11 : mem.limbsAt (fp * (g ^ 11 * oout)) = #v[R.writeLo 11, R.writeHi 11] := by
+      simpa using hout 11 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    have hO12 : mem.limbsAt (fp * (g ^ 12 * oout)) = #v[R.writeLo 12, R.writeHi 12] := by
+      simpa using hout 12 (by simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
+    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakMode.cellCount,
+      KeccakOutputCells.cellCount, List.range_succ, List.range_zero, List.filter, List.map,
+      List.mapIdx_cons, List.mapIdx_nil, List.nil_append, List.cons_append, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil, memMsgOf_eq, hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8,
+      hL9, hL10, hL11, hL12, hw0, hw1]
+    simp [hO0, hO1, hO2, hO3, hO4, hO5, hO6, hO7, hO8, hO9, hO10, hO11, hO12, h2, h3, hpc, hfp, hom, hot, hob, hoc, hoo, hrbc, hcnt, bcMsgOf, Registers.next,
+      gated_one]
+  · -- a window
+    simp [KeccakMode.flags, layoutFlagWord] at h2 h3
+    have hO0 : mem.limbsAt (fp * oout) = #v[R.writeLo 0, R.writeHi 0] := by
+      simpa using hout 0 (by simp [KeccakMode.cellCount])
+    have hO1 : mem.limbsAt (fp * (g * oout)) = #v[R.writeLo 1, R.writeHi 1] := by
+      simpa using hout 1 (by simp [KeccakMode.cellCount])
+    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakMode.cellCount,
+      List.range_succ, List.range_zero, List.filter, List.map,
+      List.mapIdx_cons, List.mapIdx_nil, List.nil_append, List.cons_append, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil, memMsgOf_eq, hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8,
+      hL9, hL10, hL11, hL12, hw0, hw1]
+    simp [hO0, hO1, h2, h3, hpc, hfp, hom, hot, hob, hoc, hoo, hrbc, hcnt, bcMsgOf, Registers.next,
+      gated_one]
+  · -- place mode
+    simp [KeccakMode.flags, layoutFlagWord] at h2 h3
+    have hO0 : mem.limbsAt (fp * oout) = #v[R.writeLo 0, R.writeHi 0] := by
+      simpa using hout 0 (by simp [KeccakMode.cellCount])
+    have hO1 : mem.limbsAt (fp * (g * oout)) = #v[R.writeLo 1, R.writeHi 1] := by
+      simpa using hout 1 (by simp [KeccakMode.cellCount])
+    simp only [sendsOf, skipSends, readsOf, readAddrs, skipsOf, KeccakMode.cellCount,
+      List.range_succ, List.range_zero, List.filter, List.map,
+      List.mapIdx_cons, List.mapIdx_nil, List.nil_append, List.cons_append, List.flatMap_cons,
+      List.flatMap_nil, List.append_nil, memMsgOf_eq, hL0, hL1, hL2, hL3, hL4, hL5, hL6, hL7, hL8,
+      hL9, hL10, hL11, hL12, hw0, hw1]
+    simp [hO0, hO1, h2, h3, hpc, hfp, hom, hot, hob, hoc, hoo, hrbc, hcnt, bcMsgOf, Registers.next,
+      gated_one]
 
 /-! ## Every cell an instruction reads is an address -/
 
@@ -520,9 +503,9 @@ theorem readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {ins : Lea
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a (rfl | rfl | rfl)
     exacts [⟨_, hc⟩, ⟨_, hd⟩, ⟨_, hf⟩]
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout mode =>
     obtain ⟨input, output, hin, hout, -, -⟩ :=
-      (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
+      (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _).mp hexec
     intro a ha
     simp only [readAddrs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
       List.mem_map, List.mem_range] at ha
@@ -541,7 +524,9 @@ theorem readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {ins : Lea
     · exact ⟨_, by simpa [keccakInputCellOffset] using hin ⟨10, by decide⟩⟩
     · exact ⟨_, by simpa [keccakInputCellOffset] using hin ⟨11, by decide⟩⟩
     · exact ⟨_, by simpa [keccakInputCellOffset] using hin ⟨12, by decide⟩⟩
-    · have hk13 : k < 13 := lt_of_lt_of_le hk (by cases outCells <;> decide)
+    · have hk13 : k < 13 := lt_of_lt_of_le hk
+        (by rcases mode with ⟨_, _, _ | _ | _⟩ | _ | _ <;>
+          simp [KeccakMode.cellCount, KeccakOutputCells.cellCount])
       exact ⟨_, hout ⟨k, hk13⟩ hk⟩
 
 /-! ## The row of an instruction -/
@@ -579,9 +564,8 @@ noncomputable def rowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (cnt : ℕ
       jumpRaw (jumpRowOf mem pc fp oc od of (cnt 0) (cnt 1) (cnt 2) rbc)
         (if (mem.limbsAt (fp * oc))[0] = 0 then 0 else ((mem.limbsAt (fp * oc))[0])⁻¹)
         (if (mem.limbsAt (fp * oc))[0] = 0 then 0 else 1)
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-      rawRow (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells
-        (Vector.ofFn fun j ↦ cnt j) rbc)
+  | .keccak om otail ob8 ocap oout mode =>
+      rawRow (keccakRowOf mem pc fp om otail ob8 ocap oout mode (Vector.ofFn fun j ↦ cnt j) rbc)
 
 /-- The raw row of an instruction has the width of its table. -/
 theorem rowOf_size {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (cnt : ℕ → K) (rbc : K) (ins :
@@ -623,7 +607,7 @@ theorem rowOf_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {ins : LeanIsa
     simp only [LeanIsaInstruction.opcode, opComponent]
     rw [rowOf, jump_exec_sends hexec]
     simp [readsOf, readAddrs, skipsOf, skipSends]
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout mode =>
     simp only [LeanIsaInstruction.opcode, opComponent]
     rw [rowOf, keccak_exec_sends hexec]
 

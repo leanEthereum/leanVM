@@ -11,8 +11,8 @@ import LeanVMTests.Runs
   verifier's `build_layout`, announced as full tables, the verifier program builds its layout, its
   stacked size is the instance's, every committed column's placement is at the instance's block
   offset with the instance's log-size, every `KECCAK` input lane and every column riding a spare
-  slot (the table's columns `0 … 12` and `cnt_0`) is the column of `QKECCAK`'s block at its slot,
-  and every output lane has no placement (it is derived, never opened).
+  slot (the table's columns `0 … 6`) is the column of `QKECCAK`'s block at its slot, and every
+  output word has no placement (it is derived, never opened).
 * **Row counts.** Row counts that are not powers of two give the placements and the stacked size
   of the least powers of two holding them.
 * **The announced sizes.** `readAnnouncedSizes` returns on the announcement of admissible sizes, and
@@ -54,20 +54,20 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
 #guard (buildLayout (bytecodeWords prog4) s₁.logMem (tableRows s₁)).isSome
 #guard (buildLayout (bytecodeWords prog4) s₂.logMem (tableRows s₂)).isSome
 #guard (buildLayout (bytecodeWords prog4) s₃.logMem (tableRows s₃)).isSome
-#guard (verifierLayout prog4 s₁).stackLog = 24
+#guard (verifierLayout prog4 s₁).stackLog = 23
 #guard (verifierLayout prog4 s₂).stackLog = 23
 #guard (verifierLayout prog4 s₃).stackLog = 23
 #guard decide ((verifierLayout prog4 s₃).placements = (verifierLayout prog4 s₂).placements)
 #guard decide (LayoutOk s₁)
 
-/-- The placement the instance gives a column: none for an output lane; for an input lane or a
-column riding a spare slot, the column of `QKECCAK`'s block at its slot (input lane `l`: `l`;
-the `KECCAK` table's columns `0 … 13`: `50 … 63`, written out here rather than read off
-`qSlot`); otherwise its block's offset. -/
+/-- The placement the instance gives a column: none for an output word; for an input lane or a
+column riding a spare slot, the column of `QKECCAK`'s block at its slot (input lane `l`, the
+table's column `24 + l`: `l`; the `KECCAK` table's columns `0 … 6`: `25 … 31`, written out here
+rather than read off `qSlot`); otherwise its block's offset. -/
 def instancePlacement (prog : LeanIsaProgram) (s : Sizes) (c : Col) : Option Placement :=
   if IsOut c then none
   else if h : IsVirtual c then
-    let slot := if c.2.val < 14 then 50 + c.2.val else c.2.val - 15
+    let slot := if c.2.val < 7 then 25 + c.2.val else c.2.val - 24
     some
       { variableCount := s.τ 5,
         index := (blocks prog s).offset (keccakBlock prog s) + slot * 2 ^ s.τ 5 }
@@ -115,7 +115,7 @@ def rejects (s : Sizes) (ρ : ℕ) : Bool :=
   | some .fail => true
   | _ => false
 
-#guard readsTo s₁ 2 24
+#guard readsTo s₁ 2 23
 #guard readsTo s₂ 4 23
 #guard readsTo s₃ 4 23
 #guard readsTo ⟨16, by decide, ![65536, 8, 65536, 16, 65536, 2]⟩ 2 22

@@ -23,25 +23,22 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 /-!
 # The Keccak phase on doom
 
-Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs` at leanVM
-`40f877dc`): the table's 25 claims on the `KECCAK` output lanes,
-all at one point `inst`, leave the batch and are the Keccak reduction's claim on the permutation's
-output; the reduction (`verifyKeccak`) adds its claims on `q_keccak` to the batch and leaves a point
-and 64 bit-slice claims of `q_keccak` for ring switching.
+Step 6 of `verify_execution` (`keccakPhase`, `crates/verifier/src/lib.rs`): the table's 34 claims
+on the `KECCAK` output words, all at one point `inst`, leave the batch and are the Keccak
+reduction's claim on the permutation's output; the reduction (`verifyKeccak`) leaves a point and 64
+bit-slice claims of `q_keccak` for ring switching.
 
 **The doom carried in.** After the table sumcheck and the public input, no candidate satisfies the
-program's claims read on it (`WireHolds`: an output lane's claim on the derived column, the
-second segment of the committed middle state; every other claim on the stack) and the Keccak
-predicate at the table sumcheck's point `pt` (`M3Instance.auxAt`), the output lanes' claims being
-at `pt`'s low `τ_KECCAK` coordinates (`OutLanesAt`). `tablePost_pubPre` reads the table seam so.
+program's claims read on it (`WireHolds`: an output word's claim on the derived column, the word
+of Keccak-f[1600] of the committed input; every other claim on the stack) and the Keccak predicate
+at the table sumcheck's point `pt` (`M3Instance.auxAt`, which asks nothing), the output words'
+claims being at `pt`'s low `τ_KECCAK` coordinates (`OutWordsAt`). `tablePost_pubPre` reads the
+table seam so.
 
-**The bridge.** Once the program's check on the lanes passes, `inst` is `pt`'s low coordinates
-(`inst_eq`), the lanes' claims are the reduction's `outClaimsTrueMid` (`laneHolds_iff`), and the
-Keccak predicate at `pt` is the reduction's `midAgree` (`auxAt_iff_midAgree`): the reduction's
-precondition is the doom carried in. Its postcondition, the column claims it returns on `q_keccak`
-(`colTrue`, which `qkHolds_iff` reads as the program's claims on the stack, the returned claims
-being on `QKECCAK` at `τ_KECCAK + 6` coordinates, `retOK_verifyKeccak`) and the slices, is the doom
-ring switching starts from (`KeccakOut`).
+**The bridge.** Once the program's check on the words passes, `inst` is `pt`'s low coordinates
+(`inst_eq`), and the words' claims are the reduction's `outClaimsTrue` (`wordHolds_iff`): the
+reduction's precondition is the doom carried in. Its postcondition, the slices, with the claims
+left on the stack, is the doom ring switching starts from (`KeccakOut`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -64,58 +61,11 @@ theorem retOK_sumcheck (count : ℕ) : ∀ (eqs : List (Option E)) (claim : E),
   | _ :: eqs, _ => RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
       (retOK_sumcheck count eqs _).bind fun r hr ↦ RetOK.ret (by simp [hr])
 
-/-- `keccakOpen` returns a slot of six challenges. -/
-theorem retOK_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
-    RetOK (fun r : List E × List E × E ↦ r.1.length = qkeccakSlotBits)
-      (keccakOpen logSteps claim first count value) :=
-  (retOK_sumcheck 3 _ value).bind fun r hr ↦ RetOK.ret (by simpa using hr)
-
-/-- **The Keccak reduction's column claims are on `QKECCAK`**, at `|inst| + 6` coordinates. -/
-theorem retOK_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
-      ∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = inst.length + 6)
-      (verifyKeccak logSteps inst output) := by
-  unfold verifyKeccak
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
-  refine (retOK_keccakOpen _ _ _ _ _).bind fun r hr ↦ ?_
-  obtain ⟨slot, weights, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
-  obtain ⟨low, v⟩ := r
-  refine RetOK.bind_true fun r ↦ ?_
-  obtain ⟨slot', weights', value'⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret ?_
-  intro c hc
-  simp only [List.mem_singleton] at hc
-  subst hc
-  refine ⟨rfl, ?_⟩
-  simp only [List.length_append]
-  rw [show (slot, weights, value).1 = slot from rfl] at hr
-  rw [hr, show qkeccakSlotBits = 6 by decide]
-
-/-- The Keccak reduction returns one column claim. -/
-theorem retOK_verifyKeccak_count (logSteps : ℕ) (inst output : List E) :
-    RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦ r.1.length ≤ 1)
-      (verifyKeccak logSteps inst output) := by
-  unfold verifyKeccak
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
-  refine RetOK.bind_true fun r ↦ ?_
-  obtain ⟨slot, weights, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun r ↦ ?_
-  obtain ⟨low, v⟩ := r
-  refine RetOK.bind_true fun r ↦ ?_
-  obtain ⟨slot', weights', value'⟩ := r
-  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret (by simp)
-
-/-- The Keccak phase returns at most one claim more than it receives. -/
-theorem retOK_keccakPhase (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
-    RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
-      r.1.length ≤ claims.length + 1) (keccakPhaseClaims layout claims) := by
-  refine RetOK.bind_true fun _ ↦ (retOK_verifyKeccak_count _ _ _).bind fun r hr ↦ RetOK.ret ?_
-  simp only [List.length_append]
-  have := List.length_filter_le (fun c : Verifier.ColumnClaim ↦ decide (c.column ∉ keccakOutputColumns)) claims
-  omega
+/-- The Keccak phase returns at most the claims it receives. -/
+theorem retOK_keccakPhase (claims : List Verifier.ColumnClaim) :
+    RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦ r.1.length ≤ claims.length)
+      (keccakPhaseClaims claims) :=
+  RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret (List.length_filter_le _ _)
 
 /-- `sampleN n` returns `n` challenges. -/
 theorem retOK_sampleN : ∀ n : ℕ, RetOK (fun xs : List E ↦ xs.length = n)
@@ -132,9 +82,9 @@ theorem retOK_keccakPackRounds : ∀ (rs : List E) (value : E),
       (retOK_keccakPackRounds rs _).bind fun r hr ↦ RetOK.ret (by simp [hr])
 
 /-- A layer keeps the length of the claim's point. -/
-theorem retOK_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
+theorem retOK_verifyKeccakLayer (step : ℕ) (claim : KeccakClaim) :
     RetOK (fun c : KeccakClaim ↦ c.point.length = claim.point.length)
-      (verifyKeccakLayer logSteps step claim) := by
+      (verifyKeccakLayer step claim) := by
   rw [verifyKeccakLayer_packed]
   unfold verifyKeccakLayerPacked
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
@@ -147,40 +97,31 @@ theorem retOK_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
     RetOK.bind_true fun _ ↦ RetOK.ret hr
 
 /-- The layers keep the length of the claim's point. -/
-theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaim),
+theorem retOK_keccakLayers : ∀ (steps : List ℕ) (claim : KeccakClaim),
     RetOK (fun c : KeccakClaim ↦ c.point.length = claim.point.length)
-      (keccakLayers logSteps steps claim)
+      (keccakLayers steps claim)
   | [], _ => RetOK.ret rfl
-  | _ :: steps, _ => (retOK_verifyKeccakLayer _ _ _).bind fun c hc ↦
-      (retOK_keccakLayers logSteps steps c).mono fun _ h ↦ h.trans hc
+  | _ :: steps, _ => (retOK_verifyKeccakLayer _ _).bind fun c hc ↦
+      (retOK_keccakLayers steps c).mono fun _ h ↦ h.trans hc
 
 /-- **The Keccak reduction's point and slices**: the point it leaves for ring switching has
-`|inst| + 6` coordinates, and it leaves 64 slices, when `inst` has at least four. -/
-theorem retOK_verifyKeccak_point (logSteps : ℕ) (inst output : List E)
-    (hi : 4 ≤ inst.length) (hl : inst.length = logSteps) :
-    RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
-      r.2.1.length = inst.length + 6 ∧ r.2.2.length = 64)
-      (verifyKeccak logSteps inst output) := by
+`|inst| + 5` coordinates, and it leaves 64 slices, when `inst` has at least four. -/
+theorem retOK_verifyKeccak_point (inst output : List E) (hi : 4 ≤ inst.length) :
+    RetOK (fun r : List E × List E ↦ r.1.length = inst.length + 5 ∧ r.2.length = 64)
+      (verifyKeccak inst output) := by
   unfold verifyKeccak
-  refine (retOK_sampleN _).bind fun segment hseg ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ ?_
-  refine (retOK_keccakLayers _ _ _).bind fun claim hclaim ↦ ?_
-  refine RetOK.bind_true fun r ↦ ?_
-  obtain ⟨slot, weights, value⟩ := r
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
+  refine RetOK.bind_true fun _ ↦ (retOK_sampleN _).bind fun _ _ ↦ ?_
+  refine (retOK_keccakLayers _ _).bind fun claim hclaim ↦ ?_
   refine (retOK_sumcheck 3 _ _).bind fun r hr ↦ ?_
   obtain ⟨low, v⟩ := r
-  refine (retOK_keccakOpen _ _ _ _ _).bind fun r hr' ↦ ?_
-  obtain ⟨slot', weights', value'⟩ := r
-  refine (RetOK.readN _).bind fun slices hs ↦ RetOK.bind_true fun _ ↦ RetOK.ret ⟨?_, ?_⟩
-  · simp only [List.length_append, List.length_take] at hr hr' ⊢
-    rw [hclaim]
-    simp only [keccakFirstClaim, List.length_append, List.length_drop, List.length_replicate]
-      at hr ⊢
-    rw [hseg, hr, hr', show qkeccakSlotBits = 6 by decide,
-      show keccakSegmentBits = 1 by decide]
-    omega
-  · exact hs
+  refine (retOK_sumcheck 3 _ _).bind fun r hr' ↦ ?_
+  obtain ⟨slot, v'⟩ := r
+  refine (RetOK.readN _).bind fun slices hs ↦ RetOK.bind_true fun _ ↦ RetOK.ret ⟨?_, hs⟩
+  simp only [List.length_append, List.length_replicate] at hr hr' ⊢
+  rw [hclaim]
+  simp only [keccakFirstClaim, List.length_drop]
+  rw [hr, hr', show keccakLaneBits = 5 from rfl]
+  omega
 
 /-! ## Equality weights -/
 
@@ -237,7 +178,7 @@ theorem qkOf_eq (q : Column (verifierLayout prog s).stackLog) (n : ℕ) :
 
 /-- Word `x` of slot `slot` of the Keccak region of a candidate's reading is `q_keccak`'s word
 `x + 2^τ · slot`. -/
-theorem word_eq_qkOf (q : Column (verifierLayout prog s).stackLog) (slot : ℕ) (hslot : slot < 64)
+theorem word_eq_qkOf (q : Column (verifierLayout prog s).stackLog) (slot : ℕ) (hslot : slot < 32)
     (x : Fin (2 ^ s.τ 5)) :
     (keccakRegion prog s).word ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s)
         (toI prog s q)) slot x =
@@ -245,7 +186,7 @@ theorem word_eq_qkOf (q : Column (verifierLayout prog s).stackLog) (slot : ℕ) 
   have hlt := (blocks prog s).offset_add_pow_le_total (keccakBlock prog s)
   have hfit := blocks_fits prog s
   have h1 := slot_lt x slot hslot
-  have h2 : 2 ^ (s.τ 5 + 6) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
+  have h2 : 2 ^ (s.τ 5 + 5) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
     rw [size_keccakBlock]
   rw [word_keccakColumn prog s _ slot hslot, qkOf_eq, Array.getD_eq_getD_getElem?,
     Array.getElem?_eq_getElem (by rw [Vector.size_toArray]; omega), Option.getD_some]
@@ -253,59 +194,59 @@ theorem word_eq_qkOf (q : Column (verifierLayout prog s).stackLog) (slot : ℕ) 
   congr 1
   omega
 
-/-- The state a slot range of the Keccak region of a candidate's reading holds is the Keccak
-reduction's `inState` of `q_keccak`. -/
-theorem state_eq_inState (q : Column (verifierLayout prog s).stackLog) (m : ℕ) (hm : m < 2)
-    (x : Fin (2 ^ s.τ 5)) :
+/-- The input state of the Keccak region of a candidate's reading is the Keccak reduction's
+`inState` of `q_keccak`. -/
+theorem state_eq_inState (q : Column (verifierLayout prog s).stackLog) (x : Fin (2 ^ s.τ 5)) :
     (keccakRegion prog s).state ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s)
-        (toI prog s q)) (25 * m) x =
-      KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) m x.val := by
+        (toI prog s q)) 0 x =
+      KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) x.val := by
   unfold KeccakRegion.state laneState KeccakGkr.inState
-  exact congrArg Vector.ofFn (funext fun l ↦
-    congrArg K.lane (word_eq_qkOf prog s q (25 * m + l) (by omega) x))
+  exact congrArg Vector.ofFn (funext fun l ↦ by
+    simp only [Nat.zero_add]
+    exact congrArg K.lane (word_eq_qkOf prog s q l (by omega) x))
 
-/-- Cell `x` of a derived output lane of a candidate's reading is lane `l` of the second segment
-of the committed middle state `q_keccak` holds at step `x`. -/
-theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (l : Fin 25) {x : ℕ}
+/-- Cell `x` of a derived output word of a candidate's reading is that word of Keccak-f[1600] of
+the input state `q_keccak` holds at step `x`. -/
+theorem outCol_getD (q : Column (verifierLayout prog s).stackLog) (v : Fin 34) {x : ℕ}
     (hx : x < 2 ^ s.τ 5) :
-    ((leanIsaInstance prog s).column (toI prog s q) (outCol l)).values.getD x 0 =
-      KeccakGkr.laneWord (KeccakGkr.roundsFrom 12 12
-        (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 1 x)) l := by
-  have h := column_outCol prog s (toI prog s q) l ⟨x, hx⟩
-  rw [show (25 : ℕ) = 25 * 1 from rfl, state_eq_inState prog s q 1 (by norm_num)] at h
+    ((leanIsaInstance prog s).column (toI prog s q) (outCol v)).values.getD x 0 =
+      KeccakGkr.outWord (keccakF1600
+        (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) x)) v := by
+  have h := column_outCol prog s (toI prog s q) v ⟨x, hx⟩
+  rw [state_eq_inState prog s q] at h
   rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
     (by rw [Vector.size_toArray]; exact hx), Option.getD_some]
   exact h
 
-/-- The global column of output lane `l` is `106 + l`. -/
-theorem refCol_outCol (l : Fin 25) : refCol (outCol l) = 106 + l.val := by
+/-- The global column of output word `v` is `115 + v`. -/
+theorem refCol_outCol (v : Fin 34) : refCol (outCol v) = 115 + v.val := by
   rw [outCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 by decide]
   dsimp only
   omega
 
-/-- **A lane's claim is the Keccak reduction's output claim**: the program's claim on output lane
-`l` at `inst` (on `τ_KECCAK` coordinates) holds of a candidate, read on the derived column, exactly
-when the extension over the steps of lane `l` of the second segment of the committed middle state
-is the claimed value. -/
-theorem laneHolds_iff (q : Column (verifierLayout prog s).stackLog) (l : Fin 25) (inst : List E)
-    (hi : inst.length = s.τ 5) (v : E) :
-    WireHolds prog s ⟨106 + l.val, inst, v⟩ q ↔
-      KeccakGkr.stepMle (s.τ 5) inst (fun x ↦ KeccakGkr.laneWord (KeccakGkr.roundsFrom 12 12
-        (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 1 x)) l) = v := by
+/-- **A word's claim is the Keccak reduction's output claim**: the program's claim on output word
+`v` at `inst` (on `τ_KECCAK` coordinates) holds of a candidate, read on the derived column, exactly
+when the extension over the steps of word `v` of Keccak-f[1600] of the committed input is the
+claimed value. -/
+theorem wordHolds_iff (q : Column (verifierLayout prog s).stackLog) (v : Fin 34) (inst : List E)
+    (hi : inst.length = s.τ 5) (val : E) :
+    WireHolds prog s ⟨115 + v.val, inst, val⟩ q ↔
+      KeccakGkr.stepMle (s.τ 5) inst (fun x ↦ KeccakGkr.outWord (keccakF1600
+        (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) x)) v) = val := by
   let z : Vector E (s.τ 5) := ⟨inst.toArray, by simpa using hi⟩
   have hz : z.toList = inst := by simp [z]
-  have h := wireHolds_iff prog s (outCol l) z v q
+  have h := wireHolds_iff prog s (outCol v) z val q
   rw [refCol_outCol] at h
-  refine (show WireHolds prog s ⟨106 + l.val, inst, v⟩ q ↔ _ from h).trans ?_
+  refine (show WireHolds prog s ⟨115 + v.val, inst, val⟩ q ↔ _ from h).trans ?_
   have hs : ∀ x ∈ range (2 ^ s.τ 5), KeccakGkr.eqAt inst x *
-      ofK (((leanIsaInstance prog s).column (toI prog s q) (outCol l)).values.getD x 0) =
-      KeccakGkr.eqAt inst x * ofK (KeccakGkr.laneWord (KeccakGkr.roundsFrom 12 12
-        (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 1 x)) l) :=
-    fun x hx ↦ by rw [outCol_getD prog s q l (Finset.mem_range.1 hx)]
+      ofK (((leanIsaInstance prog s).column (toI prog s q) (outCol v)).values.getD x 0) =
+      KeccakGkr.eqAt inst x * ofK (KeccakGkr.outWord (keccakF1600
+        (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) x)) v) :=
+    fun x hx ↦ by rw [outCol_getD prog s q v (Finset.mem_range.1 hx)]
   have hsum := (eval₂Mle_eq_sum_eqAt
-    (((leanIsaInstance prog s).column (toI prog s q) (outCol l)).values) z).trans
+    (((leanIsaInstance prog s).column (toI prog s q) (outCol v)).values) z).trans
     ((congrArg (fun p ↦ ∑ x ∈ range (2 ^ s.τ 5), KeccakGkr.eqAt p x *
-      ofK (((leanIsaInstance prog s).column (toI prog s q) (outCol l)).values.getD x 0)) hz).trans
+      ofK (((leanIsaInstance prog s).column (toI prog s q) (outCol v)).values.getD x 0)) hz).trans
       (Finset.sum_congr rfl hs))
   constructor
   · intro h'
@@ -313,60 +254,14 @@ theorem laneHolds_iff (q : Column (verifierLayout prog s).stackLog) (l : Fin 25)
   · intro h'
     exact hsum.trans h'
 
-/-- The region's difference at step `w` of a candidate's reading, in the Keccak reduction's
-terms. -/
-theorem delta_eq (q : Column (verifierLayout prog s).stackLog) (l : Fin 25) {w : ℕ}
-    (hw : w < 2 ^ s.τ 5) :
-    (keccakRegion prog s).delta ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s)
-        (toI prog s q)) l w =
-      ofK (KeccakGkr.laneWord (KeccakGkr.roundsFrom 0 12
-          (KeccakGkr.inState (s.τ 5) (qkOf (verifierLayout prog s) q) 0 w)) l) -
-        ofK (qkOf (verifierLayout prog s) q (w + 2 ^ s.τ 5 * (25 + l.val))) := by
-  unfold KeccakRegion.delta
-  rw [dite_eq_left (show w < 2 ^ (keccakRegion prog s).logSteps from hw)]
-  have h0 := state_eq_inState prog s q 0 (by norm_num) ⟨w, hw⟩
-  have h1 := word_eq_qkOf prog s q (25 + l.val) (by omega) ⟨w, hw⟩
-  simp only [Nat.mul_zero] at h0
-  refine congrArg₂ (fun a b ↦ ofK a - ofK b) ?_ ?_
-  · exact congrArg (fun S ↦ stateLanes (keccakSegment 0 S) l) h0
-  · exact h1
-
-/-- **The Keccak predicate at the table sumcheck's point is the Keccak reduction's `midAgree`**
-at the point's low `τ_KECCAK` coordinates. -/
-theorem auxAt_iff_midAgree (q : Column (verifierLayout prog s).stackLog) (pt : List E)
-    (hpt : s.τ 5 ≤ pt.length) (hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax) :
-    (leanIsaInstance prog s).auxAt pt (toI prog s q) ↔
-      KeccakGkr.midAgree (s.τ 5) (qkOf (verifierLayout prog s) q) (pt.take (s.τ 5)) := by
-  have hmin : min (keccakRegion prog s).logSteps (leanIsaInstance prog s).τmax = s.τ 5 :=
-    min_eq_left hτ
-  have hlen : (pt.take (s.τ 5)).length = s.τ 5 := by simp [hpt]
-  show (∀ r ∈ some (keccakRegion prog s), _) ↔ _
-  simp only [Option.mem_def, Option.some.injEq, forall_eq']
-  rw [hmin]
-  unfold KeccakRegion.HoldsOn KeccakGkr.midAgree
-  constructor
-  · intro h l hl
-    have hz := (KeccakZero.zeroOnHi_full _ hlen).mp (h ⟨l, hl⟩)
-    unfold KeccakGkr.stepMle
-    rw [← sub_eq_zero, ← Finset.sum_sub_distrib]
-    refine Eq.trans (Finset.sum_congr rfl fun w hw ↦ ?_) hz
-    rw [keccakZero_eqAt, delta_eq prog s q ⟨l, hl⟩ (Finset.mem_range.1 hw), mul_sub]
-  · intro h l
-    refine (KeccakZero.zeroOnHi_full _ hlen).mpr ?_
-    have hz := h l.val l.isLt
-    unfold KeccakGkr.stepMle at hz
-    rw [← sub_eq_zero, ← Finset.sum_sub_distrib] at hz
-    refine Eq.trans (Finset.sum_congr rfl fun w hw ↦ ?_) hz
-    rw [keccakZero_eqAt, delta_eq prog s q l (Finset.mem_range.1 hw), mul_sub]
-
 /-- Cell `n` of `QKECCAK` of a candidate's reading is `q_keccak`'s word `n`. -/
 theorem keccakCol_getD (q : Column (verifierLayout prog s).stackLog) {n : ℕ}
-    (hn : n < 2 ^ (s.τ 5 + 6)) :
+    (hn : n < 2 ^ (s.τ 5 + 5)) :
     ((leanIsaInstance prog s).column (toI prog s q) keccakCol).values.getD n 0 =
       qkOf (verifierLayout prog s) q n := by
   have hlt := (blocks prog s).offset_add_pow_le_total (keccakBlock prog s)
   have hfit := blocks_fits prog s
-  have h2 : 2 ^ (s.τ 5 + 6) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
+  have h2 : 2 ^ (s.τ 5 + 5) = 2 ^ (blocks prog s).size (keccakBlock prog s) := by
     rw [size_keccakBlock]
   have h := column_committed prog s (toI prog s q) keccakCol not_isVirtual_keccakCol ⟨n, hn⟩
   rw [Vector.getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem
@@ -379,36 +274,6 @@ theorem keccakCol_getD (q : Column (verifierLayout prog s).stackLog) {n : ℕ}
   rw [Nat.add_comm]
   rfl
 
-/-- **A claim on `QKECCAK` is the Keccak reduction's column claim**: at `τ_KECCAK + 6`
-coordinates, the program's claim on `QKECCAK` holds of a candidate on the stack exactly when its
-value is the extension of `q_keccak`'s words at its point. -/
-theorem qkHolds_iff (q : Column (verifierLayout prog s).stackLog) (c : Verifier.ColumnClaim)
-    (hc : c.column = qkeccak) (hl : c.point.length = s.τ 5 + 6) :
-    StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q ↔
-      c.value = ∑ n ∈ range (2 ^ (s.τ 5 + 6)),
-        KeccakGkr.eqAt c.point n * ofK (qkOf (verifierLayout prog s) q n) := by
-  obtain ⟨col, pt, v⟩ := c
-  simp only at hc hl ⊢
-  subst hc
-  let z : Vector E (s.τ 5 + 6) := ⟨pt.toArray, by simpa using hl⟩
-  have hnm : refCol keccakCol ∉ keccakOutputColumns := by rw [refCol_keccakCol]; decide +kernel
-  have h := wireHolds_iff prog s keccakCol z v q
-  rw [refCol_keccakCol, wireHolds_of_not_mem prog s hnm] at h
-  refine (show StackClaim.Holds _ ((⟨qkeccak, pt, v⟩ : Verifier.ColumnClaim).stackClaim _) q ↔ _
-    from h).trans ?_
-  have hs : ∀ n ∈ range (2 ^ (s.τ 5 + 6)), KeccakGkr.eqAt pt n *
-      ofK (((leanIsaInstance prog s).column (toI prog s q) keccakCol).values.getD n 0) =
-      KeccakGkr.eqAt pt n * ofK (qkOf (verifierLayout prog s) q n) :=
-    fun n hn ↦ by rw [keccakCol_getD prog s q (Finset.mem_range.1 hn)]
-  have hsum := (eval₂Mle_eq_sum_eqAt
-    (((leanIsaInstance prog s).column (toI prog s q) keccakCol).values) z).trans
-    (Finset.sum_congr rfl hs)
-  constructor
-  · intro h'
-    exact h'.symm.trans hsum
-  · intro h'
-    exact hsum.trans h'.symm
-
 end Reading
 
 /-! ## The table seam as the public input's doom -/
@@ -417,22 +282,22 @@ section TablePub
 
 variable (prog : LeanIsaProgram) (s : Sizes)
 
-/-- The program's claims hold claims on all 25 output lanes at the low `τ_KECCAK` coordinates of
+/-- The program's claims hold claims on all 34 output words at the low `τ_KECCAK` coordinates of
 the point `pt`. -/
-def OutLanesAt (claims : List Verifier.ColumnClaim) (pt : List E) : Prop :=
-  ∀ l : Fin 25, ∃ v, (⟨106 + l.val, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈ claims
+def OutWordsAt (claims : List Verifier.ColumnClaim) (pt : List E) : Prop :=
+  ∀ v : Fin 34, ∃ val, (⟨115 + v.val, pt.take (s.τ 5), val⟩ : Verifier.ColumnClaim) ∈ claims
 
 /-- The `KECCAK` table is a sumcheck table. -/
 theorem keccak_sumcheckTable : (leanIsaInstance prog s).SumcheckTable (opIdx 5) :=
   sumcheckTable_opIdx (fl := some (keccakRegion prog s)) prog s 5
 
-/-- The table sumcheck's output holds a claim on every output lane at the point's low `τ_KECCAK`
+/-- The table sumcheck's output holds a claim on every output word at the point's low `τ_KECCAK`
 coordinates. -/
-theorem outLane_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance prog s)) E
+theorem outWord_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance prog s)) E
       (leanIsaInstance prog s).τmax)
-    (v : Vector E (leanIsaInstance prog s).tableColumns) (l : Fin 25) :
+    (v : Vector E (leanIsaInstance prog s).tableColumns) (l : Fin 34) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
-      refCol c.col = 106 + l.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
+      refCol c.col = 115 + l.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   let i : Fin ((leanIsaInstance prog s).width j.1) := (outCol l).2
   let k := TableSumcheck.columnPos (leanIsaInstance prog s) ⟨j, i⟩
@@ -455,17 +320,17 @@ theorem outLane_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
 if the table seam holds of no candidate at the protocol's output, then, at the table sumcheck's
 point `pt`, no candidate of `C` satisfies the program's claims read on it (`WireHolds`), the public
 lines and the Keccak predicate at `pt`, `C` being read off the same commitment; and the program's
-claims hold claims on every output lane at `pt`'s low `τ_KECCAK` coordinates. -/
+claims hold claims on every output word at `pt`'s low `τ_KECCAK` coordinates. -/
 theorem tablePost_pubPre (cands' : Word → Set (∀ i, TheOracle (leanIsaInstance prog s) i))
     (input' : PublicInput) (C : List Ev → Set (Column (verifierLayout prog s).stackLog))
     (hC : ∀ h q, q ∈ C h → ∀ W, firstWord h = some W → (fun _ ↦ toI prog s q) ∈ cands' W)
     (claims : List Verifier.ColumnClaim) (h : List Ev)
     (hpost : TablePost (leanIsaInstance prog s) cands' input' refCol claims h) :
-    ∃ pt : Vector E (leanIsaInstance prog s).τmax, OutLanesAt s claims pt.toList ∧
+    ∃ pt : Vector E (leanIsaInstance prog s).τmax, OutWordsAt s claims pt.toList ∧
       PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) claims input' pt h := by
   obtain ⟨W, tout, hW, hR, hin, hcl, st, v, rfl⟩ := hpost
   refine ⟨st.2.1.reverse, fun l ↦ ?_, ?_⟩
-  · obtain ⟨c, hc, hcol, hpt⟩ := outLane_mem_tableOut prog s st v l
+  · obtain ⟨c, hc, hcol, hpt⟩ := outWord_mem_tableOut prog s st v l
     refine ⟨c.value, ?_⟩
     have := hcl c hc
     rw [hcol, hpt] at this
@@ -484,157 +349,141 @@ variable (prog : LeanIsaProgram) (s : Sizes) (C : List Ev → Set (Column (verif
     s).stackLog))
 
 /-- **The Keccak phase's precondition**: at some point `pt` of the table sumcheck at whose low
-`τ_KECCAK` coordinates the claims hold claims on every output lane, no candidate satisfies the
+`τ_KECCAK` coordinates the claims hold claims on every output word, no candidate satisfies the
 claims read on it (`WireHolds`) and the Keccak predicate at `pt`. -/
 def KeccakPre (claims : List Verifier.ColumnClaim) (h : List Ev) : Prop :=
-  ∃ pt : Vector E (leanIsaInstance prog s).τmax, OutLanesAt s claims pt.toList ∧
+  ∃ pt : Vector E (leanIsaInstance prog s).τmax, OutWordsAt s claims pt.toList ∧
     Doomed C (fun q ↦ ClaimsHoldBy (WireHolds prog s) claims q ∧
       (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)) h
 
 /-- **The Keccak phase's postcondition**, ring switching's precondition: the point has
-`τ_KECCAK + 6` coordinates and there are 64 slices, and no candidate satisfies the claims left on
+`τ_KECCAK + 5` coordinates and there are 64 slices, and no candidate satisfies the claims left on
 the stack and the slices of its `q_keccak`. -/
 def KeccakOut (r : List Verifier.ColumnClaim × List E × List E) (h : List Ev) : Prop :=
-  (r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64) ∧
+  (r.2.1.length = s.τ 5 + 5 ∧ r.2.2.length = 64) ∧
     Doomed C (fun q ↦ ColumnClaimsHold (verifierLayout prog s) r.1 q ∧
       KeccakGkr.slicesTrue (s.τ 5) (qkOf (verifierLayout prog s) q) r.2.1 r.2.2) h
 
-/-- The output lanes' claims of a claim list. -/
+/-- The output words' claims of a claim list. -/
 abbrev lanesOf (claims : List Verifier.ColumnClaim) : List Verifier.ColumnClaim :=
   claims.filter fun c ↦ c.column ∈ keccakOutputColumns
 
-/-- The program's check on the lanes. -/
+/-- The program's check on the words. -/
 abbrev LanesOk (claims : List Verifier.ColumnClaim) : Prop :=
   (lanesOf claims).map (·.column) = keccakOutputColumns ∧
     ∀ c ∈ lanesOf claims, c.point = ((lanesOf claims).headD default).point
 
-/-- The Keccak phase is the check on the lanes, then the reduction on them. -/
-theorem keccakPhase_eq (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim) :
-    keccakPhaseClaims layout claims = (VerifierProgram.require (LanesOk claims)).bind fun _ ↦
-      (verifyKeccak (layout.tableLogHeights.getD opKeccak 0) ((lanesOf claims).headD default).point
+/-- The Keccak phase is the check on the words, then the reduction on them. -/
+theorem keccakPhase_eq (claims : List Verifier.ColumnClaim) :
+    keccakPhaseClaims claims = (VerifierProgram.require (LanesOk claims)).bind fun _ ↦
+      (verifyKeccak ((lanesOf claims).headD default).point
         ((lanesOf claims).map (·.value))).bind fun r ↦
-        VerifierProgram.ret (claims.filter (fun c ↦ c.column ∉ keccakOutputColumns) ++ r.1, r.2.1,
-            r.2.2) :=
+        VerifierProgram.ret (claims.filter (fun c ↦ c.column ∉ keccakOutputColumns), r.1, r.2) :=
   rfl
 
-/-- Once the check passes, the lanes' common point is the low `τ_KECCAK` coordinates of `pt`. -/
+/-- Once the check passes, the words' common point is the low `τ_KECCAK` coordinates of `pt`. -/
 theorem inst_eq {claims : List Verifier.ColumnClaim} {pt : List E} (hok : LanesOk claims)
-    (hout : OutLanesAt s claims pt) :
+    (hout : OutWordsAt s claims pt) :
     ((lanesOf claims).headD default).point = pt.take (s.τ 5) := by
   obtain ⟨v, hv⟩ := hout 0
-  have hmem : (⟨106 + (0 : Fin 25).val, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈
+  have hmem : (⟨115 + (0 : Fin 34).val, pt.take (s.τ 5), v⟩ : Verifier.ColumnClaim) ∈
       lanesOf claims := by
     rw [List.mem_filter]
     refine ⟨hv, ?_⟩
     simp [keccakOutputColumns_eq]
   exact (hok.2 _ hmem).symm
 
-/-- The lanes are 25. -/
+/-- The words are 34. -/
 theorem length_lanesOf {claims : List Verifier.ColumnClaim} (hok : LanesOk claims) :
-    (lanesOf claims).length = 25 := by
+    (lanesOf claims).length = 34 := by
   have := congrArg List.length hok.1
   rw [List.length_map, keccakOutputColumns_eq] at this
   simpa using this
 
-/-- The column of lane `i` is `106 + i`. -/
+/-- The column of word `i` is `115 + i`. -/
 theorem column_lanesOf {claims : List Verifier.ColumnClaim} (hok : LanesOk claims) (i : ℕ)
-    (hi : i < (lanesOf claims).length) : ((lanesOf claims)[i]).column = 106 + i := by
+    (hi : i < (lanesOf claims).length) : ((lanesOf claims)[i]).column = 115 + i := by
   have h := congrArg (·[i]?) hok.1
   simp only [List.getElem?_map, List.getElem?_eq_getElem hi, keccakOutputColumns_eq,
     Option.map_some] at h
   rw [List.getElem?_range (by rw [length_lanesOf hok] at hi; exact hi)] at h
   simpa using h
 
-/-- **The doom carried in is the reduction's precondition**: once the check on the lanes passes,
-a candidate satisfying the reduction's output claims against the committed middle state,
-`midAgree` and the claims off the lanes satisfies the claims and the Keccak predicate at `pt`. -/
+/-- **The doom carried in is the reduction's precondition**: once the check on the words passes,
+a candidate satisfying the reduction's output claims and the claims off the words satisfies the
+claims and the Keccak predicate at `pt`. -/
 theorem gkrPre_of_keccakPre {claims : List Verifier.ColumnClaim} {h : List Ev}
     (hpre : KeccakPre prog s C claims h) (hok : LanesOk claims) :
-    Doomed C (fun q ↦ KeccakGkr.outClaimsTrueMid (s.τ 5) (qkOf (verifierLayout prog s) q)
+    Doomed C (fun q ↦ KeccakGkr.outClaimsTrue (s.τ 5) (qkOf (verifierLayout prog s) q)
         ((lanesOf claims).headD default).point ((lanesOf claims).map (·.value)) ∧
-      KeccakGkr.midAgree (s.τ 5) (qkOf (verifierLayout prog s) q)
-        ((lanesOf claims).headD default).point ∧
       ColumnClaimsHold (verifierLayout prog s)
         (claims.filter fun c ↦ c.column ∉ keccakOutputColumns) q) h := by
   obtain ⟨pt, hout, hdoom⟩ := hpre
   have hinst := inst_eq s hok hout
   have hτ : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=
     (leanIsaInstance prog s).τ_le_τmax ⟨opIdx 5, keccak_sumcheckTable prog s⟩
-  have hptl : s.τ 5 ≤ pt.toList.length := by simpa using hτ
   have hil : ((lanesOf claims).headD default).point.length = s.τ 5 := by
     rw [hinst]; simpa using hτ
-  intro q hq ⟨hmid, hagree, hR⟩
-  refine hdoom q hq ⟨fun c hc ↦ ?_, ?_⟩
-  · by_cases hm : c.column ∈ keccakOutputColumns
-    · have hcl : c ∈ lanesOf claims := List.mem_filter.mpr ⟨hc, by simpa using hm⟩
-      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hcl
-      have hi25 : i < 25 := by rw [length_lanesOf hok] at hi; exact hi
-      have hcol := column_lanesOf hok i hi
-      have hpt := hok.2 _ hcl
-      have hval : ((lanesOf claims).map (·.value)).getD i 0 = ((lanesOf claims)[i]).value := by
-        simp [hi]
-      have e : (lanesOf claims)[i] = ⟨106 + (⟨i, hi25⟩ : Fin 25).val,
-          ((lanesOf claims).headD default).point, ((lanesOf claims)[i]).value⟩ := by
-        rw [← hcol, ← hpt]
-      rw [e, laneHolds_iff prog s q ⟨i, hi25⟩ _ hil]
-      exact (hmid i hi25).trans hval
-    · rw [wireHolds_of_not_mem prog s hm]
-      exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
-  · rw [auxAt_iff_midAgree prog s q pt.toList hptl hτ, ← hinst]
-    exact hagree
+  intro q hq ⟨hout', hR⟩
+  refine hdoom q hq ⟨fun c hc ↦ ?_, M3Instance.auxAt_of_aux _ (fun _ _ ↦ trivial) _⟩
+  by_cases hm : c.column ∈ keccakOutputColumns
+  · have hcl : c ∈ lanesOf claims := List.mem_filter.mpr ⟨hc, by simpa using hm⟩
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hcl
+    have hi34 : i < 34 := by rw [length_lanesOf hok] at hi; exact hi
+    have hcol := column_lanesOf hok i hi
+    have hpt := hok.2 _ hcl
+    have hval : ((lanesOf claims).map (·.value)).getD i 0 = ((lanesOf claims)[i]).value := by
+      simp [hi]
+    have e : (lanesOf claims)[i] = ⟨115 + (⟨i, hi34⟩ : Fin 34).val,
+        ((lanesOf claims).headD default).point, ((lanesOf claims)[i]).value⟩ := by
+      rw [← hcol, ← hpt]
+    rw [e, wordHolds_iff prog s q ⟨i, hi34⟩ _ hil]
+    exact (hout' i (by rw [KeccakGkr.keccakOutputWords_eq]; exact hi34)).trans hval
+  · rw [wireHolds_of_not_mem prog s hm]
+    exact hR c (List.mem_filter.mpr ⟨hc, by simpa using hm⟩)
 
 open Classical in
 /-- **The Keccak phase's specification**: from the doom the table sumcheck and the public input
 leave (`KeccakPre`) to the doom ring switching starts from (`KeccakOut`), by the Keccak
-reduction's specification (`KeccakGkr.gkrSpec`): lead `L₀ · 6/|E|` (the segment and lane
-challenges, after a grind of zero bits), the evaluation points `L₀ · 46/|E|` after their grinds
-(`h46`), every other group at most `L₀ · 3/|E|` (`h3`). -/
+reduction's specification (`KeccakGkr.gkrSpec`): lead `L₀ · 6/|E|` (the output word's challenges,
+after a grind of zero bits), the evaluation points `L₀ · 46/|E|` after their grinds (`h46`), every
+other group at most `L₀ · 3/|E|` (`h3`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} (hT : T ≤ εmax)
     (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * KeccakGkr.errE 46) ≤
       εmax)
     (h3 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmax) (claims : List Verifier.ColumnClaim) :
-    Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s C claims)
+    Spec (keccakPhaseClaims claims) (KeccakPre prog s C claims)
       (KeccakOut prog s C) εmax ((L₀ : ℝ≥0∞) * KeccakGkr.errE 6) T :=
   haveI := finite_column (verifierLayout prog s).stackLog
   have hP : s.τ 5 - 4 + 4 = s.τ 5 := by
     have := s.minSteps_le
     simp only [keccakMinStepsLog] at this
     omega
-  have hτ : (verifierLayout prog s).tableLogHeights.getD opKeccak 0 = s.τ 5 - 4 + 4 := by
-    rw [tableLogHeights_keccak, hP]
   let inst := ((lanesOf claims).headD default).point
   let output := (lanesOf claims).map (·.value)
   let claims' := claims.filter fun c ↦ c.column ∉ keccakOutputColumns
   let qk := qkOf (verifierLayout prog s)
   let R := fun q ↦ ColumnClaimsHold (verifierLayout prog s) claims' q
-  Spec.congr (keccakPhase_eq _ claims).symm <|
+  Spec.congr (keccakPhase_eq claims).symm <|
   (Spec.require (Post := fun _ h ↦ LanesOk claims ∧ KeccakPre prog s C claims h)
       (fun _ hp hc ↦ ⟨hc, hp⟩)).bind' fun _ ↦
   if hi : inst.length = s.τ 5 - 4 + 4 then
-    if ho : output.length = 25 then
-      Spec.congr (by rw [hτ]; rfl) <|
+    if ho : output.length = keccakOutputWords then
       ((Sound.Spec.retInv ((KeccakGkr.gkrSpec hst hcard R qk (s.τ 5 - 4) hi ho hT h46 h3).mono
           (Pre' := fun h ↦ LanesOk claims ∧ KeccakPre prog s C claims h)
           (fun h hp ↦ by rw [hP]; exact gkrPre_of_keccakPre prog s C hp.2 hp.1)
           (fun _ _ hq ↦ hq) le_rfl le_rfl le_rfl)
-        (fun r ↦ (∀ c ∈ r.1, c.column = qkeccak ∧ c.point.length = inst.length + 6) ∧
-          r.2.1.length = inst.length + 6 ∧ r.2.2.length = 64)
-        (fun l r hl ↦ ⟨retOK_verifyKeccak _ _ _ l r hl,
-          retOK_verifyKeccak_point _ _ _ (by omega) hi l r hl⟩)).bind' fun r ↦
-        (Spec.ret (Post := KeccakOut prog s C) (claims' ++ r.1, r.2.1, r.2.2)).mono
-          (fun h ⟨hpost, hshape, hpl, hsl⟩ ↦ by
-            rw [hi, hP] at hpl hshape
-            refine ⟨⟨hpl, hsl⟩, fun q hq ⟨hcl, hsq⟩ ↦ hpost q hq ⟨fun c hc ↦ ?_, ?_, ?_⟩⟩
-            · obtain ⟨hcc, hcp⟩ := hshape c hc
-              rw [hP]
-              refine ⟨hcc, hcp, ?_⟩
-              exact (qkHolds_iff prog s q c hcc hcp).mp
-                (hcl c (List.mem_append_right _ hc))
-            · rw [hP]; exact hsq
-            · exact fun c hc ↦ hcl c (List.mem_append_left _ hc))
+        (fun r ↦ r.1.length = inst.length + 5 ∧ r.2.length = 64)
+        (fun l r hl ↦ retOK_verifyKeccak_point _ _ (by omega) l r hl)).bind' fun r ↦
+        (Spec.ret (Post := KeccakOut prog s C) (claims', r.1, r.2)).mono
+          (fun h ⟨hpost, hpl, hsl⟩ ↦ by
+            rw [hi, hP] at hpl
+            refine ⟨⟨hpl, hsl⟩, fun q hq ⟨hcl, hsq⟩ ↦ hpost q hq ⟨?_, hcl⟩⟩
+            rw [hP]; exact hsq)
           (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
-    else specOfFalse fun _ hp ↦ ho (by simp [output, length_lanesOf hp.1])
+    else specOfFalse fun _ hp ↦ ho (by
+      simp [output, length_lanesOf hp.1, KeccakGkr.keccakOutputWords_eq])
   else specOfFalse fun _ hp ↦ by
     obtain ⟨pt, hout, -⟩ := hp.2
     have hτ' : s.τ 5 ≤ (leanIsaInstance prog s).τmax :=

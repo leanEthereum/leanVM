@@ -21,24 +21,23 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol
 
 /-! ## The states -/
 
-/-- Segment `m`'s committed input at step `x` (slots `25m .. 25m + 24` of `2^h` words). -/
-def inStateOf (col : ℕ → K) (h m x : ℕ) : KeccakState :=
-  Vector.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * (25 * m + l)))
+/-- The committed input at step `x` (slots `0 .. 24` of `2^h` words). -/
+def inStateOf (col : ℕ → K) (h x : ℕ) : KeccakState :=
+  Vector.ofFn fun l : Fin 25 ↦ K.lane (col (x + 2 ^ h * l))
 
 /-- Bit `j = z + 64ℓ` of a state: bit `z` of lane `ℓ`. -/
 def bitOf (a : KeccakState) (j : ℕ) : Bool := (Keccak.lane a (j / 64)).toBitVec.getLsbD (j % 64)
 
-/-- The bits entering χ in pack `z` (segment `z / 2^P`, steps `16·(z mod 2^P) + i`), `e` rounds
-into the segment: per position `j`, the sixteen instances' bits as a mask. -/
+/-- The bits entering χ in pack `z` (steps `16·z + i`), `e` rounds into the permutation: per
+position `j`, the sixteen instances' bits as a mask. -/
 def packMasks (col : ℕ → K) (P e z : ℕ) : Array ℕ :=
-  let m := z / 2 ^ P
   let ls : Array KeccakState := Array.ofFn (n := 16) fun i ↦
-    Keccak.linear (roundsOf (12 * m) e (inStateOf col (P + 4) m (i.val + 16 * (z % 2 ^ P))))
+    Keccak.linear (roundsOf 0 e (inStateOf col (P + 4) (i.val + 16 * z)))
   Array.ofFn (n := 1600) fun j ↦ packBits (fun i ↦ bitOf (ls.getD i default) j.val) 16
 
 /-- The masks of every pack. -/
 def layerMasks (col : ℕ → K) (P e : ℕ) : Array (Array ℕ) :=
-  Array.ofFn (n := 2 ^ (P + 1)) fun z ↦ packMasks col P e z.val
+  Array.ofFn (n := 2 ^ P) fun z ↦ packMasks col P e z.val
 
 /-! ## The product polynomial -/
 
@@ -89,13 +88,13 @@ def gPack (wT : Array (Array E)) (S : Array ℕ) : Array E :=
 def gCoeffs (P : ℕ) (masks : Array (Array ℕ)) (point w : List E) : List E :=
   let eq := eqTable point
   let wT := weightTabs w.toArray
-  let G := (List.range (2 ^ (P + 1))).foldl (fun G z ↦
+  let G := (List.range (2 ^ P)).foldl (fun G z ↦
     let gz := gPack wT ((masks.getD z #[]).map embedMask)
     let e := eq.getD z 0
     Array.ofFn (n := 47) fun c ↦ G.getD c.val 0 + e * gz.getD c.val 0) (Array.replicate 47 0)
   (List.range 47).map fun c ↦ G.getD c 0
 
-/-! ## The pack and segment rounds -/
+/-! ## The pack rounds -/
 
 /-- The packs' state entering χ at `s` at pack `z` and position `j`,
 `Σ_i μ_i·[bit i of the mask]`, by two byte tables (`lo` of `μ_0 .. μ_7`, `hi` of
@@ -180,11 +179,12 @@ def batchWeights (p : List E) (beta : E) : List E :=
   (List.range keccakBits).map fun j ↦
     e.getD j 0 + beta * (e.getD (keccakAlong j 4) 0 + beta * e.getD (keccakAlong j 3) 0)
 
-/-- **The honest prover of layer `d`** on the column `col` (the states `11 - d` rounds into each
-segment), from `claim`: `G`'s coefficients, a grind and `s` outside `K` (the prover's power basis
-needing it), the pack rounds, the position rounds, `t`, a grind and `β`, and the next claim. -/
+/-- **The honest prover of layer `d`** on the column `col` (the states `23 - d` rounds into each
+permutation), from `claim`: `G`'s coefficients, a grind and `s` outside `K` (the prover's power
+basis needing it), the pack rounds, the position rounds, `t`, a grind and `β`, and the next
+claim. -/
 def layerProve (col : ℕ → K) (P d : ℕ) (claim : KeccakClaim) : Script KeccakClaim :=
-  let masks := layerMasks col P (11 - d)
+  let masks := layerMasks col P (23 - d)
   (Script.sendList (gCoeffs P masks claim.point claim.weights)).bind fun _ ↦
   (Script.grindSample (grindingBits (productBits - 1))).bind fun s ↦
   let mu := keccakInstanceWeights s

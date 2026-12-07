@@ -34,24 +34,11 @@ def memory1 : ℕ := 1
 def memoryFinalCounters : ℕ := 2
 def bytecodeFinalCounters : ℕ := 3
 /-- Global column `QKECCAK`, the Keccak reduction's committed column: per step, its input state's
-lanes and the state after every `keccakDepth` rounds but the last, a lane per slot, and in the
-slots left over the `KECCAK` table's own first committed columns (`keccakSlot`). -/
+lanes, a lane per slot, and in the slots left over the `KECCAK` table's own first committed columns
+(`keccakSlot`). -/
 def qkeccak : ℕ := 4
 
 def kBits : ℕ := 64
-
-/-- The Keccak reduction commits a step's state every `12` rounds. -/
-def keccakDepth : ℕ := 12
-
-/-- The segments of a permutation's `24` rounds, `keccakDepth` rounds each. -/
-def keccakSegments : ℕ := 24 / keccakDepth
-
-def keccakSegmentBits : ℕ := log2Ceil keccakSegments
-
-/-- The bits of a `q_keccak` slot index, for `25` lanes in each of `keccakSegments` states: lane
-`l` of the state after `keccakDepth · m` rounds is slot `25m + l`; the `2^6 - 50` slots above the
-states carry `KECCAK` columns (`keccakSlot`). -/
-def qkeccakSlotBits : ℕ := log2Ceil (25 * keccakSegments)
 
 /-- The Keccak reduction is sized for at least one block of `512` steps. -/
 def keccakMinStepsLog : ℕ := 9
@@ -61,8 +48,25 @@ def keccakBits : ℕ := 1600
 /-- A bit position is `z + 64 · lane`, in a cube of `2^11`. -/
 def keccakLocalBits : ℕ := 11
 
-/-- The bits of a lane index, `25 ≤ 2^5`. -/
+/-- The bits of a lane index, `25 ≤ 2^5`, and of a `q_keccak` slot: lane `l` of a step's input is
+slot `l`, and the `2^5 - 25` slots above the lanes carry `KECCAK` columns (`keccakSlot`). -/
 def keccakLaneBits : ℕ := 5
+
+/-- The output's first `16 · keccakPieces` bits, sixteen to a piece: the `18` bytes a `KECCAK`
+window writes (`windowCells`). -/
+def keccakPieces : ℕ := 9
+
+/-- The words a claim on the output weighs: its `25` lanes, then its `keccakPieces` pieces. -/
+def keccakOutputWords : ℕ := 25 + keccakPieces
+
+/-- The bits of an output word's index, `keccakOutputWords ≤ 2^6`. -/
+def keccakOutputWordBits : ℕ := 6
+
+/-- A step's output word `w < keccakOutputWords`, as a number: lane `w`, or for `w = 25 + i` the
+piece `i`, bits `16i … 16i + 15` of the output. -/
+def keccakOutputWord (output : KeccakState) (w : ℕ) : ℕ :=
+  if w < 25 then (Keccak.lane output w).toNat
+  else (Keccak.lane output ((w - 25) / 4)).toNat / 2 ^ (16 * ((w - 25) % 4)) % 2 ^ 16
 
 /-- The domain separator of the state tuples on the bus; `sepMem` and `sepBytecode` are the
 memory's and the bytecode's (`doc/leanvm`, `sec:m3`). -/
@@ -216,29 +220,39 @@ def decimalNumeral (n : ℕ) : String :=
 def laneNames (namePrefix : String) : List String :=
   (List.range 25).map fun l ↦ namePrefix ++ "_" ++ decimalNumeral l
 
-/-- The `KECCAK` table's columns: the operands, the layout flags, the bytecode's flags for the
-output cells written (`out_two`: cell `1`; `out_all`: cells `2…12`), the read limb that holds no
-lane (`free`), the fifty value lanes (`in_l`, one of `q_keccak`'s slots each; `out_l`, claimed by
-the Keccak reduction, committed nowhere), then the read counts. The first `qkeccakSpare` (`14`)
-committed columns, `pc` through `out_all`, ride `q_keccak`'s spare slots `50…63`
-(`keccakSlotOf`). -/
+/-- The `KECCAK` table's columns: the operands, its thirteen flags in the order of their bits in
+the bytecode (`KeccakMode.flags`: the layout flags, the output flags `out_two` for cell `1` and
+`out_all` for cells `2…12`, place mode `read_out`, the window flags `win_0 … win_14`), the read
+limb that holds no lane (`free`), the input lanes (`in_l`, one of `q_keccak`'s slots each), the
+output words (the lanes `out_l`, then the pieces `piece_i`, claimed by the Keccak reduction,
+committed nowhere), then the read counts. The first `qkeccakSpare` (`7`) committed columns, `pc`
+through `o_tail`, ride `q_keccak`'s spare slots `25…31` (`keccakSlotOf`). -/
 def keccakColumns : List String :=
   ["pc", "fp", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out", "odd_in",
-    "odd_out", "out_two", "out_all", "free"] ++ laneNames "in" ++ laneNames "out" ++
+    "odd_out", "out_two", "out_all", "read_out"] ++
+    (List.range 8).map (fun k ↦ "win_" ++ decimalNumeral (2 * k)) ++ ["free"] ++
+    laneNames "in" ++ laneNames "out" ++
+    (List.range keccakPieces).map (fun i ↦ "piece_" ++ decimalNumeral i) ++
     (List.range 26).map (fun c ↦ "cnt_" ++ decimalNumeral c) ++ ["cnt_bc"]
 
 def keccakIn : ℕ := columnIndexByName keccakColumns "in_0"
 
 def keccakOut : ℕ := columnIndexByName keccakColumns "out_0"
 
+def keccakPiece : ℕ := columnIndexByName keccakColumns "piece_0"
+
 def keccakCnt : ℕ := columnIndexByName keccakColumns "cnt_0"
 
-/-- The slots of `q_keccak` the states take, `25` lanes per segment. -/
-def qkeccakSlots : ℕ := 25 * keccakSegments
+/-- The first of the thirteen flag columns, `odd_in`: flag `k` (`KeccakMode.flags`) is the column
+`keccakFlag + k`. -/
+def keccakFlag : ℕ := columnIndexByName keccakColumns "odd_in"
 
-/-- The slots of `q_keccak` left over, `2^qkeccakSlotBits - qkeccakSlots`, which carry
-`KECCAK` columns. -/
-def qkeccakSpare : ℕ := 2 ^ qkeccakSlotBits - qkeccakSlots
+/-- The slots of `q_keccak` the input lanes take. -/
+def qkeccakSlots : ℕ := 25
+
+/-- The slots of `q_keccak` left over, `2^keccakLaneBits - qkeccakSlots`, which carry `KECCAK`
+columns. -/
+def qkeccakSpare : ℕ := 2 ^ keccakLaneBits - qkeccakSlots
 
 /-- The local `KECCAK` columns outside the value lanes (`keccakIn ≤ l < keccakCnt`), in
 order. -/
@@ -354,39 +368,73 @@ def layoutLimb (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : For
       | some b => [Form.prod flag b]
       | none => []))
 
-/-- The `KECCAK` table's flushes: the state step, the bytecode read, then the thirteen cells
-read (four addressed ones, the tail run, `b8`, the cap run) and the thirteen written, each
-holding its lanes in the layout its flag names (`cellLanes`, `LeanIsa.lean`): a read cell's free
-limb is the column `free`, a written one's zero. Output cell `0` is always written, cell `1`
-when `out_two` is `1`, and cells `2…12` when `out_all` is `1` (`memoryIf`). -/
+/-- The pieces in limb `t < 4` of a `KECCAK` window at byte `2k`, as `(piece, m)`: piece `piece` at
+bit `16m` of the limb. The window holds the output's first `2 · keccakPieces` bytes from byte `2k`
+of the four limbs on. -/
+def windowPieces (t k : ℕ) : List (ℕ × ℕ) :=
+  (List.range 4).filterMap fun m ↦
+    if k ≤ 4 * t + m ∧ 4 * t + m - k < keccakPieces then some (4 * t + m - k, m) else none
+
+/-- The `KECCAK` table's flushes: the state step, the bytecode read (the offsets, then the flags
+in one slot, flag `k` as `g^k`, which the constraints make bits), then the thirteen cells read
+(four addressed ones, the tail run, `b8`, the cap run) and the thirteen written, each holding its
+lanes in the layout its flag names (`cellLanes`, `LeanIsa.lean`): a read cell's free limb is the
+column `free`, a written one's zero. In place mode a read limb holding lane `e` in the even layout
+adds `read_out · (in_e + out_e)`: the output lane. Under the window flag `win_{2k}` written limb
+`t` of cells `0` and `1`, which holds lane `t` in the even layout, adds `win_{2k} · (out_t + w)`,
+`w` the window's limb, its pieces at their bits (`windowPieces`). Output cell `0` is always
+written, cell `1` when `out_two` is `1`, and cells `2…12` when `out_all` is `1` (`memoryIf`). -/
 def flushesKeccak : Flushes :=
   let c := columnIndexByName keccakColumns
   let oM := ["o_m0", "o_m1", "o_m2", "o_m3"].map c
   let fp := c "fp"
+  let readOut := c "read_out"
   let f : Flushes := {}
   let f := f.stateStep (c "pc") fp
+  let flags := Form.sum ((List.range 13).map fun k ↦ Form.col (keccakFlag + k) k)
   let f := f.bytecode (c "pc") (c "cnt_bc") opKeccak
-    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out", "odd_in", "odd_out", "out_two",
-      "out_all"].map c).map (Form.col ·))
+    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out"].map c).map (Form.col ·) ++ [flags])
   let address := fun (cell : ℕ) ↦
     if cell < 4 then Form.prod fp (oM.getD cell 0)
     else if cell < 8 then Form.prod fp (c "o_tail") (cell - 4)
     else if cell = 8 then Form.prod fp (c "o_b8")
     else Form.prod fp (c "o_cap") (cell - 9)
-  let sides : List (ℕ × ℕ × Option ℕ) := [(keccakIn, c "odd_in", some (c "free")),
-    (keccakOut, c "odd_out", none)]
-  sides.zipIdx.foldl (fun f ((lanes, flag, missing), side) ↦
-    let lane := fun (l : Option ℕ) ↦ l.map (lanes + ·)
-    (List.range 13).foldl (fun f cell ↦
-      let values := ([0, 1] : List ℕ).map (fun h ↦
-        let pick := fun (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
-        layoutLimb (lane (pick (cellLanes false cell)))
-          (lane (pick (cellLanes true cell))) flag missing)
-      let count := keccakCnt + 13 * side + cell
-      if side = 0 then f.memory (address cell) count values
-      else if cell = 0 then f.memory (Form.prod fp (c "o_out")) count values
-      else f.memoryIf (if cell = 1 then c "out_two" else c "out_all")
-        (Form.prod fp (c "o_out") cell) count values) f) f
+  let window := fun (t lane : ℕ) ↦ Form.sum ((List.range 8).flatMap fun k ↦
+    let win := keccakFlag + 5 + k
+    (windowPieces t k).map (fun (piece, m) ↦ Form.prod win (keccakPiece + piece) (16 * m)) ++
+      [Form.prod win (keccakOut + lane)])
+  let pick := fun (h : ℕ) (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
+  let lane := fun (base : ℕ) (l : Option ℕ) ↦ l.map (base + ·)
+  let f := (List.range 13).foldl (fun f cell ↦
+    let values := ([0, 1] : List ℕ).map fun h ↦
+      let e := pick h (cellLanes false cell)
+      let limb := layoutLimb (lane keccakIn e) (lane keccakIn (pick h (cellLanes true cell)))
+        (c "odd_in") (some (c "free"))
+      match e with
+      | some e => (limb.add (Form.prod readOut (keccakIn + e))).add
+          (Form.prod readOut (keccakOut + e))
+      | none => limb
+    f.memory (address cell) (keccakCnt + cell) values) f
+  (List.range 13).foldl (fun f cell ↦
+    let values := ([0, 1] : List ℕ).map fun h ↦
+      let e := pick h (cellLanes false cell)
+      let layout := layoutLimb (lane keccakOut e) (lane keccakOut (pick h (cellLanes true cell)))
+        (c "odd_out") none
+      match e with
+      | some l => if cell < 2 then layout.add (window (2 * cell + h) l) else layout
+      | none => layout
+    let count := keccakCnt + 13 + cell
+    if cell = 0 then f.memory (Form.prod fp (c "o_out")) count values
+    else f.memoryIf (if cell = 1 then c "out_two" else c "out_all")
+      (Form.prod fp (c "o_out") cell) count values) f
+
+/-- The `KECCAK` table's constraints, `f·(f + 1)` for each of its thirteen flags `f`: the flags are
+bits. The bytecode read binds only their combination `Σ_k g^k f_k`, which pins bits alone, as
+`1, g, …, g^12` are independent over `GF(2)` (`doc/leanvm`, `sec:tab-keccak`). -/
+def keccakConstraints (columns : List E) : List E :=
+  (List.range 13).map fun k ↦
+    let flag := columns.getD (keccakFlag + k) 0
+    flag * flag + flag
 
 /-- One instruction's table: its columns, its bus flushes, its constraints. -/
 structure Table where
@@ -413,15 +461,15 @@ def tables : List Table :=
     ⟨opSet, setColumns, flushesSet, fun _ ↦ []⟩,
     ⟨opDeref, derefColumns, flushesDeref, fun _ ↦ []⟩,
     ⟨opJump, jumpColumns, flushesJump, jumpConstraints⟩,
-    ⟨opKeccak, keccakColumns, flushesKeccak, fun _ ↦ []⟩]
+    ⟨opKeccak, keccakColumns, flushesKeccak, keccakConstraints⟩]
 
-/-- The row a padding row holds, zero but for `KECCAK`'s output lanes from `keccakOut` on, a
+/-- The row a padding row holds, zero but for `KECCAK`'s output words from `keccakOut` on, a
 padding row permuting zeros (`keccakF1600` of the zero state). -/
 def Table.padding (t : Table) : List E :=
   let output := keccakF1600 (Vector.replicate 25 0)
   (List.range t.width).map fun i ↦
-    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + 25 then
-      eOfNat (Keccak.lane output (i - keccakOut)).toNat
+    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + keccakOutputWords then
+      eOfNat (keccakOutputWord output (i - keccakOut))
     else 0
 
 def tableWidths : List ℕ := tables.map Table.width
@@ -491,7 +539,7 @@ structure Layout where
   push : List BusBlock
   pull : List BusBlock
   count : List BusBlock
-  /-- Every global column's placement; `none` for a `KECCAK` output lane. -/
+  /-- Every global column's placement; `none` for a `KECCAK` output word. -/
   placements : List (Option Placement)
   /-- The stack's log-size: the committed columns stacked in one cube. -/
   stackLog : ℕ
@@ -506,7 +554,7 @@ def Layout.placement (layout : Layout) (column : ℕ) : Placement :=
   (layout.placements.getD column none).getD default
 
 /-- The claim as an equality weight on the stack; `none` for a column nothing commits (a
-`KECCAK` output lane), whose claim never reaches the stack. -/
+`KECCAK` output word), whose claim never reaches the stack. -/
 def ColumnClaim.onStack (c : ColumnClaim) (layout : Layout) : Option StackClaim :=
   (layout.placements.getD c.column none).map fun placement ↦
     (fun x ↦ eqEval (placement.stackPoint c.point layout.stackLog) x, c.value)
@@ -528,13 +576,14 @@ def keccakSlot (column : ℕ) : Option ℕ :=
     keccakSlotOf (column - globalColumnBases.getD opKeccak 0)
   else none
 
+/-- The `KECCAK` output words' global columns. -/
 def keccakOutputColumns : List ℕ :=
-  (List.range 25).map (globalColumnBases.getD opKeccak 0 + keccakOut + ·)
+  (List.range keccakOutputWords).map (globalColumnBases.getD opKeccak 0 + keccakOut + ·)
 
 /-- Every column's log-size, in global order: the framework's, `q_keccak`'s, then each table's
 block. -/
 def columnKappas (logMemory logBytecode : ℕ) (tableLogHeights : List ℕ) : List ℕ :=
-  let qkeccakKappa := tableLogHeights.getD opKeccak 0 + qkeccakSlotBits
+  let qkeccakKappa := tableLogHeights.getD opKeccak 0 + keccakLaneBits
   [logMemory, logMemory, logMemory, logBytecode, qkeccakKappa] ++
     tables.flatMap fun t ↦ List.replicate t.width (tableLogHeights.getD t.opcode 0)
 
@@ -546,8 +595,8 @@ def committedLanes (placed stackLog : ℕ) : ℕ :=
 
 /-- The placements of every column, the stack's log-size and its committed lanes: the committed
 columns (every column but those with a `q_keccak` slot, the `KECCAK` input lanes and the table's
-first fourteen committed columns, and the `KECCAK` output lanes) stacked by `stackOffsets`, a
-column with a slot at `q_keccak`'s offset plus its slot's `2^κ` words, an output lane nowhere. -/
+first seven committed columns, and the `KECCAK` output words) stacked by `stackOffsets`, a column
+with a slot at `q_keccak`'s offset plus its slot's `2^κ` words, an output word nowhere. -/
 def placementsOf (kappas : List ℕ) : List (Option Placement) × ℕ × ℕ :=
   let blockCols := (List.range kappas.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns

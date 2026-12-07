@@ -214,7 +214,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [13, 13, 7, 14, 14, 92, 4, 15] := by decide +kernel
+example : components.map Component.width = [13, 13, 7, 14, 14, 110, 4, 15] := by decide +kernel
 
 -- The facts that read the eight components' messages, in one kernel evaluation, which builds each
 -- component's messages once:
@@ -224,7 +224,7 @@ example :
     -- column `1`;
     components.map (fun c ↦ (c.toM3 channelSep channelDir counted).count.map (·.val)) =
         [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11],
-          (List.range 27).map (65 + ·), [3], [1]] ∧
+          (List.range 27).map (83 + ·), [3], [1]] ∧
     -- every message coordinate has syntactic degree at most two;
     (components.all fun c ↦ c.rowOperations.interactions.all fun i ↦
       i.msg.toList.all fun e ↦ e.degreeBound ≤ 2) ∧
@@ -236,9 +236,10 @@ example :
         i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
   decide +kernel
 
--- Only `JUMP` has constraints: two, of degree two. No component has a lookup.
+-- Only `JUMP` and `KECCAK` have constraints: two and thirteen (its flags are bits), of degree two.
+-- No component has a lookup.
 example : components.map (fun c ↦ c.rowOperations.constraints.map Expression.degreeBound) =
-    [[], [], [], [], [2, 2], [], [], []] := by
+    [[], [], [], [], [2, 2], List.replicate 13 2, [], []] := by
   decide +kernel
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
   decide +kernel
@@ -414,7 +415,7 @@ end LeanVMTests.Protocol.KeccakHash
 
 * **The stack against the pinned verifier.** For two announced size vectors, the stacked size and
   every column's offset (a `KECCAK` input lane or a column riding a spare slot: `QKECCAK`'s offset
-  plus its slot times the table's height; an output lane, derived: none) equal the placement indices
+  plus its slot times the table's height; an output word, derived: none) equal the placement indices
   of the verifier's `build_layout` as the statement transcribes it (`placementsOf`,
   `crates/verifier/src/layout.rs`), for a program of four `XOR` instructions; the first
   offsets are pinned too. The first has a table as tall
@@ -460,7 +461,7 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
 
 /-- Every column's offset in the stack, in global order: its block's; a `KECCAK` input lane's or
 spare column's, `QKECCAK`'s offset plus its slot times the table's height (the column is the
-column of `QKECCAK`'s block at that slot); `none` for an output lane, which is derived. -/
+column of `QKECCAK`'s block at that slot); `none` for an output word, which is derived. -/
 def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
   let bs := blocks prog s
   let kb := bs.offset (keccakBlock prog s)
@@ -471,23 +472,24 @@ def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
     else some (bs.offset (blockOf c h))
 
 /-- The pinned verifier's offsets (`build_layout`, `placementsOf` of the statement's
-transcription): a placement's index, `none` for an output lane. -/
+transcription): a placement's index, `none` for an output word. -/
 def verifierOffsets (s : Sizes) : List (Option ℕ) :=
   (placementsOf (refKappas prog4 s)).1.map (·.map (·.index))
 
-#guard leanIsaμ prog4 s₁ = 24
-#guard (placementsOf (refKappas prog4 s₁)).2.1 = 24
-#guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
+#guard leanIsaμ prog4 s₁ = 23
+#guard (placementsOf (refKappas prog4 s₁)).2.1 = 23
+#guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 17 - 1) / 2 ^ 17
+#guard (placementsOf (refKappas prog4 s₁)).2.2 = 57
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 8454472, some 0, some 4390912]
+  [some 2097152, some 2162688, some 2228224, some 7405896, some 0, some 2293760]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 4243424, some 4194304, some 4243428]
+  [some 0, some 262144, some 524288, some 4235232, some 4194304, some 4235236]
 
 /-! ### Admissible sizes -/
 
@@ -539,9 +541,8 @@ end LeanVMTests.Protocol.LeanIsa
 
 * **The statement, by type**: admissible sizes and `M3Holds` of the leanISA instance give
   `SatisfiedBy` of the witness read off the stack, with no other hypothesis. Its `KECCAK` conjunct
-  alone needs only the Keccak clause (the output lanes, derived as the second twelve rounds of the
-  committed middle state, are Keccak-f[1600] of the input lanes when the middle state is the first
-  twelve rounds of them).
+  holds on any stack (the output words, derived columns, are those of Keccak-f[1600] of the input
+  lanes).
 * **The bus as one bus.** On any witness of the ensemble, the two sides' tuples are one multiset
   exactly when the three channel pairs balance, and the instance's balance is that of a witness
   agreeing with the stack.
@@ -567,10 +568,10 @@ example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) (inp
     SatisfiedBy prog input (witnessOf prog s q) :=
   satisfiedBy_witnessOf prog s q hs h
 
-/-- The `KECCAK` validity needs the Keccak clause alone. -/
-example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
-    (h : (leanIsaInstance prog s).aux q) : KeccakRowsValid (witnessOf prog s q) :=
-  keccakRowsValid_witnessOf prog s q h
+/-- The `KECCAK` validity holds on any stack: the output words are derived columns. -/
+example (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
+    KeccakRowsValid (witnessOf prog s q) :=
+  keccakRowsValid_witnessOf prog s q
 
 /-- The bus as one bus, on any witness. -/
 example (prog : LeanIsaProgram) (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
@@ -665,10 +666,10 @@ example {A : RandomPermutationAdversary} {Q : ℕ}
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds A Q hA
 
-/-- The numbers: `13708 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `15118 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13708 * 2 ^ 30 := rfl
+example : verifierPermCalls = 15118 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundness transcriptExtractor := knowledgeSoundness_holds
 

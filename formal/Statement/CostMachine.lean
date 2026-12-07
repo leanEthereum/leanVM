@@ -171,6 +171,11 @@ instance {n : ℕ} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
 instance : Encode DerefMode := .via (·.ctorIdx)
 instance : Encode KeccakOutputCells := .via (·.ctorIdx)
+instance : Encode KeccakMode where
+  encode
+    | .cells i o n => 0 :: encode (i, o, n)
+    | .window i k => 1 :: encode (i, k)
+    | .place k => 2 :: encode k
 instance {S : Type} [Encode S] : Encode (PermutationQuery S) :=
   .via fun | .forward x => (0, x) | .inverse y => (1, y)
 
@@ -181,7 +186,7 @@ instance : Encode LeanIsaInstruction where
     | .setConstant o k => 2 :: encode (o, k)
     | .deref a b c m => 3 :: encode (a, b, c, m)
     | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om t b c o i j n => 5 :: encode (om, t, b, c, o, i, j, n)
+    | .keccak om t b c o m => 5 :: encode (om, t, b, c, o, m)
 
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/

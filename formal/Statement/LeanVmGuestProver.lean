@@ -385,7 +385,8 @@ def blockGroupOrder (layout : Layout) : Entry :=
     (acc.1 ++ (runHeads ((blockOrder side.1).map (groups.getD · 0))).map count,
       acc.2 + (runHeads groups).length)) ([], 0)).1
 
-/-- The committed columns: every global column but the `KECCAK` value lanes. -/
+/-- The committed columns: every global column but those with a `q_keccak` slot and the `KECCAK`
+output words. -/
 def committedColumns (layout : Layout) : List ℕ :=
   (List.range layout.placements.length).filter fun c ↦
     (keccakSlot c).isNone ∧ c ∉ keccakOutputColumns

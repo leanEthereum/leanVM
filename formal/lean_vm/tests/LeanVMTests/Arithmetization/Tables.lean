@@ -1229,13 +1229,21 @@ def kMemOf (L : Vector K 25) : Array (Vector K 2) :=
 
 def kMem : Array (Vector K 2) := kMemOf kLout
 
+/-- The output's nine pieces: bits `16p … 16p + 15` of `kLout`'s lanes `0, 1, 2`. -/
+def kPieces : Vector K 9 :=
+  #v[K.ofBits 0x6d45, K.ofBits 0x17b6, K.ofBits 0xafed, K.ofBits 0x8dbf, K.ofBits 0xb935,
+    K.ofBits 0x3bf8, K.ofBits 0x63be, K.ofBits 0x30fd, K.ofBits 0x2a5a]
+
 /-- The honest `KECCAK` row at `pc = g^5`, `fp = 1`: `m = [2, 3, 2, 3]`, `tail = 4`, `b8 = 8`,
 `cap = 9`, `out = 13`, even in, odd out, all thirteen output cells written, the free limb
 `0x5555`, every count `1`. -/
 def keccakRow : KeccakRow K :=
   ⟨addressOfIndex 5, 1, #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 2, addressOfIndex 3],
-      addressOfIndex 4, addressOfIndex 8, addressOfIndex 9, addressOfIndex 13, 0, 1, 1, 1,
-    K.ofBits 0x5555, kLin, kLout, Vector.replicate 26 1, 1⟩
+      addressOfIndex 4, addressOfIndex 8, addressOfIndex 9, addressOfIndex 13, 0, 1, 1, 1, 0,
+    Vector.replicate 8 0, K.ofBits 0x5555, kLin, kLout, kPieces, Vector.replicate 26 1, 1⟩
+
+/-- The honest row's mode: even in, odd out, all thirteen cells. -/
+def kMode : KeccakMode := .cells false true .all
 
 /-- The word at `g^k` of a thirty-two-word image, as a value `e` of its limbs. -/
 theorem readMem (mem : Array (Vector K 2)) (hs : mem.size = 32) (k : ℕ) (hk : k < 32) (e : E)
@@ -1262,7 +1270,7 @@ theorem keccakRow_outOffset : ∀ c : Fin 13,
   decide +kernel
 
 /-- The honest row is bound to the image. -/
-theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow false true .all := by
+theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow kMode := by
   refine ⟨fun c ↦ ?_, fun c _ ↦ ?_⟩
   · refine (congrArg (imageOf (dataOf kMem)).2.read (keccakRow_inOffset c)).trans ?_
     fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
@@ -1276,33 +1284,42 @@ theorem keccak_lanes :
   rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
-/-- The named assumption holds of the honest row. -/
-theorem keccak_relation : KeccakRelation keccakRow := by
-  funext l
-  exact (keccak_lanes l).symm
+/-- Keccak-f[1600] of the input lanes is the state of `kLout`. -/
+theorem keccak_state : keccakF1600 (laneState keccakRow.inLanes) = laneState kLout.get := by
+  rw [← laneState_stateLanes (keccakF1600 _)]
+  exact congrArg laneState (funext keccak_lanes)
 
-/-- The honest row's flags: even in, odd out, all thirteen cells. -/
-theorem keccak_flags : KeccakFlags keccakRow false true .all := ⟨rfl, rfl, rfl, rfl⟩
+/-- The named assumption holds of the honest row: its lanes, and its pieces those of `kLout`. -/
+theorem keccak_relation : KeccakRelation keccakRow := by
+  refine ⟨funext fun l ↦ (keccak_lanes l).symm, ?_⟩
+  rw [keccak_state]
+  funext p
+  revert p
+  decide +kernel
+
+/-- The honest row's flags are its mode's. -/
+theorem keccak_flags : KeccakFlags keccakRow kMode := by
+  intro k
+  fin_cases k <;> rfl
+
+/-- A mode whose flags the honest row's are is its mode. -/
+theorem keccak_mode {mode : KeccakMode} (hf : KeccakFlags keccakRow mode) : mode = kMode :=
+  keccakFlagWord_injective (hf.flagWord.symm.trans keccak_flags.flagWord)
 
 /-- `KeccakSpec` on the honest row, through `keccak_refines_of`: bound, permuting, and the
 successor is `(g · g^5, 1)`. -/
 theorem keccak_spec : KeccakSpec keccakRow ⟨g * addressOfIndex 5, 1⟩ (dataOf kMem) :=
-  keccak_refines_of ⟨false, true, .all, keccak_flags, keccak_bindings⟩ keccak_relation
+  keccak_refines_of ⟨kMode, keccak_flags, keccak_bindings⟩ keccak_relation
 
 /-- The valid execution alone yields a satisfying row, with any counts. -/
 example : ConstraintsHold.Completeness (rowEnv (dataOf kMem))
     ((keccakTable.main (const (keccakRowOf (imageOf (dataOf kMem)).2 (addressOfIndex 5) 1
         keccakRow.oms
-      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all
+      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) kMode
         (Vector.replicate 26 1) 1))).operations 0) := by
-  obtain ⟨i, o, oc, ⟨hi, ho, ht, ha⟩, -, hexec⟩ := keccak_spec
-  cases i <;> cases o <;> cases oc <;>
-    first
-    | exact absurd hi (by decide +kernel)
-    | exact absurd ho (by decide +kernel)
-    | exact absurd ht (by decide +kernel)
-    | exact absurd ha (by decide +kernel)
-    | exact keccak_exec_complete hexec _ _
+  obtain ⟨mode, hf, -, hexec⟩ := keccak_spec
+  obtain rfl := keccak_mode hf
+  exact keccak_exec_complete hexec _ _
 
 /-- A nonzero free limb is rejected: an image whose first output cell (odd layout) has a nonzero
 low limb, which holds no lane, does not balance the row's read of it, so the constraints `main`
@@ -1316,14 +1333,13 @@ example (get : ℕ → K) :
   have hs : KeccakSpec keccakRow _ (dataOf badMem) :=
     (keccakTable.soundness 0 ⟨get, dataOf badMem⟩ (const keccakRow) keccakRow
       ProvableType.eval_const keccak_relation h).1
-  obtain ⟨i, o, oc, ⟨-, ho, -, -⟩, hb, -⟩ := hs
-  have h0 := hb.out_eq 0 (by cases oc <;> decide)
+  obtain ⟨mode, hf, hb, -⟩ := hs
+  obtain rfl := keccak_mode hf
+  have h0 := hb.out_eq 0 (by decide)
   rw [keccakRow_outOffset 0] at h0
   change (imageOf (dataOf badMem)).2.read (addressOfIndex 13) = _ at h0
   rw [readMem badMem (by decide +kernel) 13 (by decide) _ rfl] at h0
-  cases o
-  · exact absurd ho (by decide +kernel)
-  · exact absurd (Option.some.inj h0) (by decide +kernel)
+  exact absurd (Option.some.inj h0) (by decide +kernel)
 
 /-- The boundary with the Keccak reduction: an output lane holding a wrong but canonical word,
 consistently in the row and in the image. The row is bound and locally complete, and it fails
@@ -1335,7 +1351,7 @@ def keccakRow' : KeccakRow K := { keccakRow with lout := wrongLout }
 
 /-- The wrong row is bound to the image holding its output lanes. -/
 theorem keccak'_bindings :
-    KeccakBindings (imageOf (dataOf (kMemOf wrongLout))).2 keccakRow' false true .all := by
+    KeccakBindings (imageOf (dataOf (kMemOf wrongLout))).2 keccakRow' kMode := by
   refine ⟨fun c ↦ ?_, fun c _ ↦ ?_⟩
   · refine (congrArg (imageOf (dataOf (kMemOf wrongLout))).2.read (keccakRow_inOffset c)).trans ?_
     fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
@@ -1344,18 +1360,23 @@ theorem keccak'_bindings :
 
 example : ConstraintsHold.Completeness (rowEnv (dataOf (kMemOf wrongLout)))
     ((keccakTable.main (const keccakRow')).operations 0) :=
-  (keccakTable.completeness 0 (rowEnv (dataOf (kMemOf wrongLout))) (const _)
-    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
-    _ ProvableType.eval_const_prover ⟨false, true, .all, ⟨rfl, rfl, rfl, rfl⟩, keccak'_bindings⟩).1
+  have hf : KeccakFlags keccakRow' kMode := keccak_flags
+  (keccakTable.completeness 0 (rowEnv (dataOf (kMemOf wrongLout))) (const keccakRow')
+    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead,
+      -BitVec.reduceNeg])
+    keccakRow' ProvableType.eval_const_prover ⟨kMode, hf, keccak'_bindings⟩).1
 
 theorem keccak'_no_relation : ¬ KeccakRelation keccakRow' := by
   intro h
-  exact absurd ((congrFun h 0).trans (keccak_lanes 0)) (by decide +kernel)
+  exact absurd ((congrFun h.1 0).trans (keccak_lanes 0)) (by decide +kernel)
 
 /-- Writing all thirteen cells, the wrong row fails the functional specification: every output lane
 is bound to a written cell, which the execution checks against Keccak-f[1600]. -/
-example (next : Registers K) : ¬ KeccakSpec keccakRow' next (dataOf (kMemOf wrongLout)) := fun h ↦
-  keccak'_no_relation (KeccakRefines.relation_of_all h rfl)
+example (next : Registers K) : ¬ KeccakSpec keccakRow' next (dataOf (kMemOf wrongLout)) := by
+  rintro ⟨mode, hf, hb, hexec⟩
+  obtain rfl := keccak_mode hf
+  exact absurd ((congrFun (KeccakRefines.lanes_of_all hb hexec) 0).trans (keccak_lanes 0))
+    (by decide +kernel)
 
 /-- The same wrong lanes in a row writing output cell `0` alone (`out_cells = One`): lane `0` is
 in cell `0` (odd layout), so the row still fails; a wrong lane the row writes to no cell would not
@@ -1363,22 +1384,26 @@ be seen by memory at all, and is the Keccak reduction's to reject (`KeccakRelati
 def keccakRowOne : KeccakRow K := { keccakRow' with outTwo := 0, outAll := 0 }
 
 example (next : Registers K) : ¬ KeccakSpec keccakRowOne next (dataOf (kMemOf wrongLout)) := by
-  rintro ⟨i, o, oc, ⟨-, ho, -, -⟩, hb, hexec⟩
+  rintro ⟨mode, hf, hb, hexec⟩
+  have hm : mode = .cells false true .one := by
+    have hone : KeccakFlags keccakRowOne (.cells false true .one) := by
+      intro k; fin_cases k <;> rfl
+    exact keccakFlagWord_injective (hf.flagWord.symm.trans hone.flagWord)
+  subst hm
   obtain ⟨input, output, hin, hout, hcells, -⟩ :=
-    (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
-  have h0 : output 0 = laneCells keccakRowOne.outLanes o 0 0 :=
-    Option.some.inj ((hout 0 (by cases oc <;> decide)).symm.trans (hb.out_eq 0 (by cases oc <;> decide)))
-  have hc := hcells 0 (by cases oc <;> decide)
-  have hinput : input = laneCells keccakRowOne.inLanes i keccakRowOne.free := by
+    (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _).mp hexec
+  have h0 : output 0 = laneCells keccakRowOne.outLanes true 0 0 :=
+    Option.some.inj ((hout 0 (by decide)).symm.trans (hb.out_eq 0 (by decide)))
+  have hc := hcells 0 (by decide)
+  have hinput : input = laneCells keccakRowOne.inLanes false keccakRowOne.free := by
     funext c; exact Option.some.inj ((hin c).symm.trans (hb.in_eq c))
+  simp only [keccakWrittenCells] at hc
   rw [h0, hinput, stateOfCells_laneCells, cellsOfState_eq_laneCells] at hc
-  cases o
-  · exact absurd ho (by decide +kernel)
-  · revert hc
-    show ¬ laneCells wrongLout.get true 0 0 =
-      laneCells (stateLanes (keccakF1600 (laneState keccakRow.inLanes))) true 0 0
-    rw [show stateLanes (keccakF1600 (laneState keccakRow.inLanes)) = kLout.get from
-      funext keccak_lanes]
-    decide +kernel
+  revert hc
+  show ¬ laneCells wrongLout.get true 0 0 =
+    laneCells (stateLanes (keccakF1600 (laneState keccakRow.inLanes))) true 0 0
+  rw [show stateLanes (keccakF1600 (laneState keccakRow.inLanes)) = kLout.get from
+    funext keccak_lanes]
+  decide +kernel
 
 end LeanVMTests.Arithmetization.Tables
