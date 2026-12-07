@@ -32,8 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/proved-assembly
-        with:
-          check: "true"
 
   # The leanSPHINCS proofs (build, scans, axioms, kernel replay) and the pure Lean linked-ELF
   # checkers they upload as `check-linked-elf-bins`, so a tag cannot publish with broken proofs.
@@ -429,6 +427,14 @@ jobs:
           (cd "$tmp" && "$llvm_bin/llvm-ar" x "$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a" proved_sphincs_asm.o proved_sphincs_wrapper.o)
           test -f "$tmp/proved_sphincs_asm.o"
           test -f "$tmp/proved_sphincs_wrapper.o"
+          # build.rs assembles in bindings/proved_sphincs, and the assembler records its working
+          # directory in the debug line table, so the debug sections differ from this step's. The
+          # copies are compared without them: code, data, relocations and symbols, byte for byte.
+          same() {
+            "$llvm_bin/llvm-objcopy" --strip-debug --keep-file-symbols "$1" "$1.nodebug"
+            "$llvm_bin/llvm-objcopy" --strip-debug --keep-file-symbols "$2" "$2.nodebug"
+            cmp "$1.nodebug" "$2.nodebug"
+          }
           extra=""
           if [ "$arch" = "x86_64" ]; then extra="-Wa,-mrelax-relocations=no"; fi
           clang --target="${arch}-unknown-linux-musl" $extra -c "formal/lean_sig_asm/rustc/asm/signatures-${arch}.s" -o "$tmp/ref.o"
@@ -437,7 +443,7 @@ jobs:
             --keep-global-symbol=__leanvm_proved_sphincs_verify \
             --set-symbol-visibility=__leanvm_proved_sphincs_verify=hidden \
             "$tmp/ref.o"
-          cmp "$tmp/proved_sphincs_asm.o" "$tmp/ref.o"
+          same "$tmp/proved_sphincs_asm.o" "$tmp/ref.o"
           clang --target="${arch}-unknown-linux-musl" $extra -c "formal/lean_sig_asm/rustc/asm/wrapper-${arch}.s" -o "$tmp/ref_wrap.o"
           "$llvm_bin/llvm-objcopy" \
             --redefine-sym=sphincs_verify=__leanvm_proved_sphincs_verify \
@@ -450,8 +456,8 @@ jobs:
             --set-symbol-visibility=__leanvm_proved_sphincs_verify_bool=hidden \
             --set-symbol-visibility=__leanvm_proved_sphincs_verify_checked=hidden \
             "$tmp/ref_wrap.o"
-          cmp "$tmp/proved_sphincs_wrapper.o" "$tmp/ref_wrap.o"
-          echo "OK: proved_sphincs_asm.o and proved_sphincs_wrapper.o in liblean_pq_native.a match assembly byte-for-byte"
+          same "$tmp/proved_sphincs_wrapper.o" "$tmp/ref_wrap.o"
+          echo "OK: proved_sphincs_asm.o and proved_sphincs_wrapper.o in liblean_pq_native.a match the assembly outside the debug sections"
       - uses: actions/upload-artifact@v4
         with:
           name: zig-native-${{ matrix.platform.bundle_dir }}
@@ -1342,6 +1348,19 @@ jobs:
           for file in "$dir"/*.jar "$dir"/*.pom; do
             gpg --verify "$file.asc" "$file"
           done
+      # publishToMavenCentral uploads build/libs's jar, the one publishToMavenLocal copied and signed
+      # above; its Linux libraries must be the ones verify-java-native-elfs checked.
+      - name: Check the jar's Linux libraries are the checked ones
+        run: |
+          version=${RELEASE_TAG#bindings-v}
+          jar="bindings/java/build/libs/lean-pq-$version.jar"
+          cmp "$jar" "$RUNNER_TEMP/m2/io/github/crate-crypto/lean-pq/$version/lean-pq-$version.jar"
+          for platform in linux-x86_64 linux-aarch64; do
+            checked=$(sha256sum < "native/$platform/liblean_pq_native.so" | cut -d ' ' -f 1)
+            packaged=$(unzip -p "$jar" "org/ethereum/leanpq/native/$platform/liblean_pq_native.so" | sha256sum | cut -d ' ' -f 1)
+            echo "$platform: packaged $packaged, checked $checked"
+            test "$packaged" = "$checked"
+          done
       - name: Publish to Maven Central
         if: startsWith(github.ref, 'refs/tags/bindings-v')
         env:
@@ -1375,6 +1394,20 @@ jobs:
           unzip -Z1 "dist/Ethereum.LeanPq.$version.nupkg" | tee nupkg-contents.txt
           for library in linux-x64/native/liblean_pq_native.so linux-arm64/native/liblean_pq_native.so osx/native/liblean_pq_native.dylib win-x64/native/lean_pq_native.dll; do
             grep -qx "runtimes/$library" nupkg-contents.txt
+          done
+      # dotnet-publish pushes dist/*.nupkg, so this package must be the only one, and its Linux
+      # libraries must be the ones verify-java-native-elfs checked.
+      - name: Check the package's Linux libraries are the checked ones
+        run: |
+          nupkg="dist/Ethereum.LeanPq.${RELEASE_TAG#bindings-v}.nupkg"
+          test "$(ls dist/*.nupkg)" = "$nupkg"
+          for pair in linux-x64:linux-x86_64 linux-arm64:linux-aarch64; do
+            rid=${pair%%:*}
+            platform=${pair#*:}
+            checked=$(sha256sum < "native/$platform/liblean_pq_native.so" | cut -d ' ' -f 1)
+            packaged=$(unzip -p "$nupkg" "runtimes/$rid/native/liblean_pq_native.so" | sha256sum | cut -d ' ' -f 1)
+            echo "$rid: packaged $packaged, checked $checked"
+            test "$packaged" = "$checked"
           done
       - uses: actions/upload-artifact@v4
         with:

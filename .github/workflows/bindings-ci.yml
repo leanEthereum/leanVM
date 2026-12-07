@@ -161,8 +161,6 @@ jobs:
 
       - name: Check proved assembly reproducibility
         uses: ./.github/actions/proved-assembly
-        with:
-          check: "true"
 
       - name: Test Rust bindings
         run: cargo test --release -p lean-pq

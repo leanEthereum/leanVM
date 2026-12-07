@@ -45,8 +45,6 @@ jobs:
           python3 -m pip install unicorn==2.1.4 capstone==5.0.7
       - name: Check proved assembly reproducibility
         uses: ./.github/actions/proved-assembly
-        with:
-          check: "true"
       - name: Test the scanners
         run: |
           formal/tools/test-statement-scan.sh
