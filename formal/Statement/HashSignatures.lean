@@ -11,12 +11,11 @@ them; their byte encodings and decodings (`littleEndianBytes`, `ofLittleEndianBy
 permutation `π` in any monad (namespace `HashSig.OverPermutation`), the hash `H` (`keccakHash`).
 The 18-byte values below (`Digest`, `PublicParameter`, `digestsPayload`, `digestsOfPayload`,
 `hasherInput`, `truncateHash`, `walkChain`, `foldPath`, `buildTree`) are leanXMSS's; leanSPHINCS's
-hash values also have 18 bytes, with their own definitions in `Statement/LeanSphincs.lean`.
+hash values also have 18 bytes, with their own definitions in `Statement/LeanSphincs.lean`. Uniform
+bytes from coins (`uniformBytes`) are both schemes' secret keys.
 -/
 
 @[expose] public section
-
-open OracleComp OracleSpec ENNReal
 
 namespace HashSig
 
@@ -71,7 +70,8 @@ def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (winternitzBits * i.val) winternitzBits).toFin
 
-def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat := ∑ i, (word i).val
+def digitSum {n : Nat} (word : Fin n → WinternitzDigit) : Nat :=
+  (List.ofFn fun i ↦ (word i).val).sum
 
 /-- `prefix || address || payload`: the input of leanXMSS's tweakable hash
 `Truncate_18(H(prefix || address || payload))`, the prefix its 18-byte public parameter `P`. -/
@@ -142,5 +142,9 @@ def keccakHash (input : HashInput) : m HashOutput :=
     <$> keccak256With π input
 
 end OverPermutation
+
+/-- **`n` uniform bytes**: one coin over the `256` values of each byte, in index order. -/
+def uniformBytes (n : Nat) : Rpm.Coins (Vector UInt8 n) :=
+  Vector.ofFnM fun _ ↦ (UInt8.ofNat ∘ Fin.val) <$> Rpm.coin 255
 
 end HashSig

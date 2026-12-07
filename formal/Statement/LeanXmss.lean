@@ -15,8 +15,6 @@ instantiated with it, and the end statement
 
 @[expose] public section
 
-open OracleComp OracleSpec ENNReal
-
 /-!
 ## leanXMSS
 
@@ -43,6 +41,8 @@ one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 namespace LeanXmss
 
 open HashSig
+
+attribute [local instance] LeanVM.decEqFinFunction
 
 /-! ### leanXMSS's parameters, types and hash-input layout -/
 
@@ -71,8 +71,8 @@ structure SecretKey where
 deriving DecidableEq
 
 /-- A uniform secret key. -/
-noncomputable def sampleSecretKey : ProbComp SecretKey :=
-  SecretKey.mk <$> ($ᵗ Vector UInt8 32)
+def sampleSecretKey : Rpm.Coins SecretKey :=
+  SecretKey.mk <$> uniformBytes 32
 
 /-- The public key's fields, the root then `P`. -/
 structure PublicKeyFields where
@@ -417,11 +417,9 @@ structure Forgery where
   signature : Signature
 deriving DecidableEq
 
-abbrev SigningOracleSpec := SigningRequest →ₒ Option Signature
-
 namespace SigningTranscript
 
-abbrev NoLeafIndexReused (log : QueryLog SigningOracleSpec) : Prop :=
+abbrev NoLeafIndexReused (log : Rpm.SufCma.SigningLog SigningRequest (Option Signature)) : Prop :=
   (log.map fun entry => entry.1.leafIndex).Nodup
 
 end SigningTranscript
@@ -430,12 +428,12 @@ end SigningTranscript
 
 namespace RandomPermutationModel
 
-open Common Common.SufCma
+open Rpm Rpm.SufCma
 
 /-- leanXMSS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key, its
 public key, the signer of a request, the verifier, and the winning condition: a valid transcript
 without the forgery (`SignerReturnedForgery`). -/
-noncomputable def sufCmaScheme :
+def sufCmaScheme :
     Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery where
   sampleSeed := sampleSecretKey
   generateKeys secretKey :=
@@ -452,7 +450,7 @@ def securitySlack : Nat := 2 ^ 32
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls
 of `π` and `π⁻¹` and at most `lifetime = 2^32` signing requests forges with probability at most
-`(q + 2^32) · 2^-143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its randomizer
+`(q + 2^32) / 2^143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its randomizer
 grinding included, key generation and the forgery's verification are not charged to `q`. The
 adversary chooses each request's leaf index, and a run that requests one twice is a loss
 (`NoLeafIndexReused`), which makes the bound of `2^32` requests implied. Keys, messages and

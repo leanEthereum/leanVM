@@ -2,6 +2,10 @@ module
 
 public import LeanVM.Ram.Compile
 import LeanVM.Ram.Steps
+import Mathlib.Order.Defs.LinearOrder
+import Mathlib.Order.Defs.PartialOrder
+import Mathlib.Data.List.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The compiled program's size

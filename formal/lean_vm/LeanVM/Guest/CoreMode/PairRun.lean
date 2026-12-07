@@ -10,6 +10,7 @@ module
 
 public import LeanVM.Guest.CoreMode.PairDefs
 public import LeanVM.Guest.Bridge.AlignRun
+import Mathlib.Tactic.Ring
 
 /-!
 # The pairing pass's invariants

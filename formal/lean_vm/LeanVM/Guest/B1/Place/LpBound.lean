@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Selectors.LayoutBasic
 public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Place.Lp
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # A fresh memory

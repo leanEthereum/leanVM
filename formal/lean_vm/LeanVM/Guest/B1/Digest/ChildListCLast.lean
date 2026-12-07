@@ -16,6 +16,8 @@ import LeanVM.Guest.B1.Digest.ClaimListCLast
 import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Digest.ChildList
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A frame of child claims, completely

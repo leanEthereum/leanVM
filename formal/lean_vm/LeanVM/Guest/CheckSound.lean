@@ -13,6 +13,9 @@ public import LeanVM.Guest.CoreLoc
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.Positivity
+import Mathlib.Algebra.GroupWithZero.Idempotent
 
 /-!
 # Soundness of the checker

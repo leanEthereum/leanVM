@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.CorePtr
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.Ring
 
 /-!
 # A loop helper's signature, translated

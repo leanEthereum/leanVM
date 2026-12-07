@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Bridge.AllocCur
 import LeanVM.Guest.Bridge.AlignSound
+import Mathlib.Tactic.Set
 
 /-!
 # A hint among the function's hints

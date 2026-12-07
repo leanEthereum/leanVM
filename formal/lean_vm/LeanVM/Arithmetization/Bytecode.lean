@@ -10,6 +10,8 @@ module
 public import Statement.LeanIsa
 import LeanVM.Parameters.Isa
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The bytecode encoding
@@ -158,7 +160,7 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
       match keccakMode? v[9] with
       | some mode =>
         if v[10] = 0 ∧ v[11] = 0 ∧ v[12] = 0 then
-          some (.keccak ![v[1], v[2], v[3], v[4]] v[5] v[6] v[7] v[8] mode)
+          some (.keccak (quad v[1] v[2] v[3] v[4]) v[5] v[6] v[7] v[8] mode)
         else none
       | none => none
   | none => none
@@ -166,7 +168,7 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
 /-! ## Proof helpers -/
 
 /-- A four-vector is its four entries. -/
-private theorem vecCons_apply (om : Fin 4 → K) : ![om 0, om 1, om 2, om 3] = om := by
+private theorem quad_self (om : Fin 4 → K) : quad (om 0) (om 1) (om 2) (om 3) = om := by
   funext i
   fin_cases i <;> rfl
 
@@ -212,7 +214,7 @@ theorem entry_getElem_zero (i : LeanIsaInstruction) : (busEntry i)[0] = i.opcode
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
   | keccak om otail ob8 ocap oout mode =>
-    have h := vecCons_apply om
+    have h := quad_self om
     simp [decode, busEntry, opcode?_code, h, keccakMode?_eq_some_iff.mpr rfl]
   | _ => simp [decode, busEntry, opcode?_code, derefMode?_flags, ofLimbs_limb, Spare5]
 
@@ -250,7 +252,7 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
         obtain ⟨z10, z11, z12⟩ := hz
         rw [keccakMode?_eq_some_iff] at h9
         refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [busEntry, hop, h9, z10, z11, z12]
+        interval_cases j <;> simp [busEntry, hop, h9, z10, z11, z12, quad]
       all_goals
         split_ifs at h with hz
         cases h

@@ -12,6 +12,8 @@ public import LeanVM.Guest.B1.Selectors.ColumnSelector
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # `column_selector` is complete

@@ -21,6 +21,8 @@ import LeanVM.Guest.B1.Gkr.GlHead
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # A radix-four layer, loading from a region

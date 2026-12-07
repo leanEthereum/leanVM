@@ -705,7 +705,7 @@ theorem positionsOf_append (depth : ℕ) : ∀ (fuel remaining : ℕ) (cs extra 
       · rw [List.length_nil] at h
         omega
       · simp only [List.cons_append, positionsOf, hr, ↓reduceIte]
-        rw [positionsOf_append depth fuel _ cs extra (by simpa [Nat.add_comm] using h)]
+        rw [positionsOf_append depth fuel _ cs extra (by rw [List.length_cons] at h; omega)]
 
 /-- A proof of work of at least a bit, then a continuation from the empty context. -/
 theorem SkelAt.grindProofOfWork_bind {β : Type} {cs : List E} {bits : ℕ} (hbits : bits ≠ 0)

@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Sig.Shapes
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Generator
+import Mathlib.Tactic.Ring
 
 /-!
 # A codeword's groups

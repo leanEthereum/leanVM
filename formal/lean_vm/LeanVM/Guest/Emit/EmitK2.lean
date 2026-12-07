@@ -9,6 +9,9 @@ module
 
 import LeanVM.Guest.TrieFacts
 public import LeanVM.Guest.Emit.EmitK
+import Mathlib.Util.CompileInductive
+import Mathlib.Order.Basic
+import Mathlib.Data.Nat.Basic
 
 /-!
 # The pack's check, for the kernel

@@ -166,7 +166,7 @@ theorem logBytecode_of_built {prog : LeanIsaProgram} {lm : ℕ} {rows : List ℕ
 theorem logMemory_lt_of_extract {prog : LeanIsaProgram} {input : PublicInput} {T : OracleQueryLog}
     {π : Proof} {t : Execution prog} (ht : transcriptExtractor prog input T π = some t) :
     t.logMemorySize < CostMachine.announcedStackLog prog π := by
-  change extractML prog input (permutationQueries T) π = some t at ht
+  change extractML prog input (permutationQueriesVcv T) π = some t at ht
   rw [← Direct.extractFL_eq] at ht
   exact (Ram.Price.Ext.extractFDL_logMemory_lt ht).1
 
@@ -190,32 +190,34 @@ public theorem stackFacts : StackFacts where
 theorem extractorProgram_spec (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
     (π : Proof) :
     RunsBodyS extractorProgram 0 Dict.empty
-      [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray]
+      [encodeValue (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray]
       (encodeValue (extractorOutput (transcriptExtractor prog input T π)))
       (extractorFlatD Dict.empty
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).1
-      (extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray) := by
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).1
+      (extractorPrice
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray) := by
   have e : (extractorFlatD Dict.empty
-      (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray).2 =
+      (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray).2 =
         extractorOutput (transcriptExtractor prog input T π) := by
     rw [extractorFlatD_encode]
-    change _ = extractorOutput (extractML prog input (permutationQueries T) π)
-    cases extractML prog input (permutationQueries T) π <;> rfl
+    change _ = extractorOutput (extractML prog input (permutationQueriesVcv T) π)
+    cases extractML prog input (permutationQueriesVcv T) π <;> rfl
   rw [← e]
   exact extractorProgram_runs _
 
 /-- **The compiled extractor's price**, where the verifier accepts with at most `2^128`
 queries: within `extractorPriceBound`, the parts' bounds (`linkParts`) assembled. -/
 theorem extractor_price_le (prog : LeanIsaProgram) (input : PublicInput) (T : OracleQueryLog)
-    (π : Proof) (hacc : Accepts prog input π) (hN : (permutationQueries T).length ≤ 2 ^ 128) :
-    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
-      extractorPriceBound (CostMachine.announcedStackLog prog π) (permutationQueries T).length := by
+    (π : Proof) (hacc : Accepts prog input π) (hN : (permutationQueriesVcv T).length ≤ 2 ^ 128) :
+    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
+      extractorPriceBound (CostMachine.announcedStackLog prog π)
+        (permutationQueriesVcv T).length := by
   have h := Ram.Price.Ext.extractorFlatD_price_le Ram.Price.Ext.linkParts prog input T π hacc hN
     (stackFacts.logSize_le prog input π hacc)
   have hm : mainPrice ≤ 2 ^ 12 := by decide
   unfold extractorPrice extractorPriceBound
   generalize CostMachine.announcedStackLog prog π = μ at *
-  generalize (permutationQueries T).length = n at *
+  generalize (permutationQueriesVcv T).length = n at *
   have : (1740000 + 2500) * μ * 2 ^ μ = 1742500 * (μ * 2 ^ μ) := by ring
   omega
 
@@ -229,7 +231,7 @@ noncomputable def extractorFacts : ExtractorFacts extractorProgram where
     rw [extractorProgram_layout]
     decide
   price prog input T π :=
-    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
+    extractorPrice (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray
   spec prog input T π := ⟨_, extractorProgram_spec prog input T π⟩
   price_le := extractor_price_le
 
@@ -245,7 +247,7 @@ statement's machine. -/
 
 /-- **Knowledge soundness of the extractor's program.** -/
 public theorem knowledgeExtractorProgram_sound :
-    KnowledgeSoundness (extractorComputedBy knowledgeExtractorProgram) :=
+    KnowledgeSoundnessVcv (extractorComputedByVcv knowledgeExtractorProgram) :=
   Ram.End.knowledgeSoundness_of_facts Ram.End.extractorFacts Ram.End.stackFacts
 
 end LeanVM.CostMachine

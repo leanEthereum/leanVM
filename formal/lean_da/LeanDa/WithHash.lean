@@ -1,7 +1,6 @@
 module
 
 public import Statement.LeanDa
-public import Common.WithHash
 public import Common.DigestBytes
 
 /-!
@@ -21,7 +20,7 @@ The framework is Benedikt Wagner's (https://github.com/b-wagn/fv-pq-da, Apache-2
 
 @[expose] public section
 
-open Polynomial OracleComp OracleSpec ENNReal Common MeasureTheory
+open Common
 
 set_option linter.unusedSectionVars false
 
@@ -48,7 +47,7 @@ def keccakDigestBytes {m : Type → Type} [Monad m] (π : KeccakState → m Kecc
 def pairBytes (a b : DigestBytes) : List UInt8 := a.toList ++ b.toList
 
 /-- The row count as the commitment hashes it, as bytes (`countDigest`, `mix_in_count`). -/
-def countBytes (r : ℕ) : DigestBytes := (countDigest r).toBytes
+def countBytes (r : Nat) : DigestBytes := (countDigest r).toBytes
 
 /-- The digest of 32 bytes: its four little-endian words (`Digest::words`). -/
 def digestOfBytes (bytes : DigestBytes) : LeanVM.Protocol.Digest256 :=
@@ -76,16 +75,10 @@ challenge it draws. The statement draws the challenge with the leanVM verifier's
 (`LeanDa.WithHashBridge`) proves the two the same. -/
 
 /-- Lanes of the rate. -/
-def rateLanes : ℕ := 16
+def rateLanes : Nat := 16
 
 /-- Word `i` of a digest, its little-endian bytes `8 i … 8 i + 7` (`Digest::words`). -/
-def digestWord (d : DigestBytes) (i : ℕ) : K := K.ofLane (littleEndianLane d.toList i)
-
-/-- The element `c0 + c1·y` (`E::new`). -/
-def ofLimbs (c0 c1 : K) : E := CompPoly.Extension.Ext.ofVector #v[c0, c1]
-
-/-- Limb `i` of an element, the coefficient of `y^i`. -/
-def limb (x : E) (i : Fin 2) : K := CompPoly.Extension.Ext.coeff x i
+def digestWord (d : DigestBytes) (i : Nat) : K := K.ofLane (littleEndianLane d.toList i)
 
 /-- **The sponge** (`Sponge`): the lanes the last permutation left, and the scalars absorbed
 since with their tags (`pending[..n_pending]`; the challenge absorbs one nonce at a time). -/
@@ -98,19 +91,19 @@ structure Sponge where
 /-- The rate lanes the waiting scalars fill: scalar `i`'s two limbs, a zero lane and its tag in
 lanes `4 i … 4 i + 3`. -/
 def rateWords (pending : List (E × K)) : List K :=
-  pending.flatMap fun x ↦ [limb x.1 0, limb x.1 1, 0, x.2]
+  pending.flatMap fun x ↦ [x.1.limb 0, x.1.limb 1, 0, x.2]
 
 /-- The lanes a duplexing permutes: the waiting scalars over the rate, the rest of the rate zero,
 the capacity kept (`duplex`). -/
 def duplexInput (s : Sponge) : KeccakState :=
   Vector.ofFn fun i : Fin 25 ↦
-    if (i : ℕ) < rateLanes then ((rateWords s.pending).getD i 0).lane else s.state[i]
+    if (i : Nat) < rateLanes then ((rateWords s.pending).getD i 0).lane else s.state[i]
 
 /-- The lanes of a fresh sponge: the IV's words in lanes `0 … 3`, the public input's in `4 … 7`. -/
 def freshSpongeInput (iv publicInput : DigestBytes) : KeccakState :=
   Vector.ofFn fun i : Fin 25 ↦
-    if (i : ℕ) < 4 then (digestWord iv i).lane
-    else if (i : ℕ) < 8 then (digestWord publicInput (i - 4)).lane
+    if (i : Nat) < 4 then (digestWord iv i).lane
+    else if (i : Nat) < 8 then (digestWord publicInput (i - 4)).lane
     else 0
 
 /-- `DS_POW_NONCE`, the tag of a grinding nonce (`transcript.rs`). -/
@@ -118,11 +111,11 @@ def powTag : K := K.ofBits 4
 
 /-- **The state a nonce is permuted from** (`absorb_nonce` on a copy of the seeded sponge whose
 last state is `y`): the nonce `E::new(nonce, 0)` with its tag over the rate, `y`'s capacity kept. -/
-def nonceInput (y : KeccakState) (nonce : ℕ) : KeccakState :=
+def nonceInput (y : KeccakState) (nonce : Nat) : KeccakState :=
   duplexInput ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, powTag)]⟩
 
 /-- The challenge an answer draws: its lanes `0, 1` (`E::new(state[0], state[1])`). -/
-def chalOfState (y : KeccakState) : E := ofLimbs (K.ofLane y[0]) (K.ofLane y[1])
+def chalOfState (y : KeccakState) : E := ⟨K.ofLane y[0], K.ofLane y[1]⟩
 
 section Duplex
 
@@ -136,7 +129,7 @@ def Sponge.newWith (iv publicInput : DigestBytes) : m Sponge := do
 /-- **The nonce search** from the seeded state `y`, from `nonce` with `fuel` nonces left
 (`membership_challenge`, `verifier/src/da.rs`): the first nonce whose answer's lane `2` has
 a valid proof of work gives the challenge its answer draws; past the last nonce, none. -/
-def grindMWithHash (y : KeccakState) : ℕ → ℕ → m (Option E)
+def grindMWithHash (y : KeccakState) : Nat → Nat → m (Option E)
   | _, 0 => pure none
   | nonce, fuel + 1 => do
     let o ← π (nonceInput y nonce)
@@ -152,7 +145,7 @@ abbrev hashOver (π : KeccakState → KeccakState) (bytes : List UInt8) : Digest
   Id.run (keccakDigestBytes π bytes)
 
 /-- Cell `j` of a codeword given as a list of symbols. -/
-def listCell (row : List E) (j : ℕ) : List E := (row.drop (j * cellSymbols)).take cellSymbols
+def listCell (row : List E) (j : Nat) : List E := (row.drop (j * cellSymbols)).take cellSymbols
 
 section Pure
 
@@ -162,35 +155,35 @@ variable (H : List UInt8 → DigestBytes)
 def cellDigestWithHash (x : Cell) : DigestBytes := H (cellBytes x)
 
 /-- One level up a Merkle tree: node `i` hashes nodes `2i` and `2i + 1`. -/
-def upWithHash (f : ℕ → DigestBytes) (i : ℕ) : DigestBytes :=
+def upWithHash (f : Nat → DigestBytes) (i : Nat) : DigestBytes :=
   H (pairBytes (f (2 * i)) (f (2 * i + 1)))
 
 /-- The root of the Merkle tree over the leaves `f 0 … f (2^d - 1)` (`merkle_nodes_from_leaves`). -/
-def merkleRootWithHash : ℕ → (ℕ → DigestBytes) → DigestBytes
+def merkleRootWithHash : Nat → (Nat → DigestBytes) → DigestBytes
   | 0, f => f 0
   | d + 1, f => merkleRootWithHash d (upWithHash H f)
 
 /-- The authentication path of leaf `idx`, siblings from the bottom. -/
-def merklePathWithHash : ℕ → (ℕ → DigestBytes) → ℕ → List DigestBytes
+def merklePathWithHash : Nat → (Nat → DigestBytes) → Nat → List DigestBytes
   | 0, _, _ => []
   | d + 1, f, idx => f (sibling idx) :: merklePathWithHash d (upWithHash H f) (idx / 2)
 
 /-- The leaves of padded row `i`'s tree: its `128` cell digests (`blob_merkle_nodes`). -/
-def cellLeavesWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i j : ℕ) : DigestBytes :=
+def cellLeavesWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i j : Nat) : DigestBytes :=
   cellDigestWithHash H (paddedCell c i j)
 
 /-- The blob root of padded row `i`: the Merkle root of its cell digests (`blob_merkle_nodes`). -/
-def blobRootWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i : ℕ) : DigestBytes :=
+def blobRootWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i : Nat) : DigestBytes :=
   merkleRootWithHash H 7 (cellLeavesWithHash H c i)
 
 /-- **The commitment to a matrix** (`BlobMatrix::commitment`): the Merkle root of the padded rows'
 blob roots, hashed with the row count. -/
-def commitCellsWithHash {r : ℕ} (c : Fin (r * 128) → Cell) : DigestBytes :=
+def commitCellsWithHash {r : Nat} (c : Fin (r * 128) → Cell) : DigestBytes :=
   H (pairBytes (merkleRootWithHash H logMaxRows (blobRootWithHash H c)) (countBytes r))
 
 /-- The honest opening of a position: the cell's path in its blob's tree, then its blob root's in
 the tree over the blob roots. -/
-def openCellWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (p : Fin (r * 128)) : ByteOpening :=
+def openCellWithHash {r : Nat} (c : Fin (r * 128) → Cell) (p : Fin (r * 128)) : ByteOpening :=
   ⟨merklePathWithHash H 7 (cellLeavesWithHash H c (positionRow p)) (positionCell p) ++
     merklePathWithHash H logMaxRows (blobRootWithHash H c) (positionRow p)⟩
 
@@ -206,7 +199,7 @@ termination_by nodes.length
 decreasing_by simp only [treeLevelWithHash, List.length_map, List.length_range]; omega
 
 /-- The digest of cell `j` of a codeword (`hash_cells`). -/
-def listCellDigestWithHash (row : List E) (j : ℕ) : DigestBytes :=
+def listCellDigestWithHash (row : List E) (j : Nat) : DigestBytes :=
   H ((listCell row j).flatMap E.toBytes)
 
 /-- The blob root of a codeword: the Merkle root of its `128` cell digests, built level by level
@@ -254,7 +247,7 @@ def membershipChallengeMWithHash (root : DigestBytes) : m (Option E) := do
   grindMWithHash P s.state 0 nonceCount
 
 /-- Climb from `node` at index `idx` along the siblings `path`. -/
-def walkMWithHash : ℕ → DigestBytes → List DigestBytes → m DigestBytes
+def walkMWithHash : Nat → DigestBytes → List DigestBytes → m DigestBytes
   | _, node, [] => pure node
   | idx, node, s :: rest => do
     let d ← H (if idx % 2 = 0 then pairBytes node s else pairBytes s node)
@@ -262,34 +255,34 @@ def walkMWithHash : ℕ → DigestBytes → List DigestBytes → m DigestBytes
 
 /-- **Verification of a cell opening**: a path of `7 + logMaxRows` siblings, then the row count's
 word, that climbs from the cell's digest, at index `128 i + j` (the position), to the commitment. -/
-def verifyCellMWithHash (r : ℕ) (com : DigestBytes) (p : Fin (r * 128)) (x : Cell)
+def verifyCellMWithHash (r : Nat) (com : DigestBytes) (p : Fin (r * 128)) (x : Cell)
     (τ : ByteOpening) : m Bool := do
   let d ← H (cellBytes x)
-  let root ← walkMWithHash H (p : ℕ) d (τ.path ++ [countBytes r])
+  let root ← walkMWithHash H (p : Nat) d (τ.path ++ [countBytes r])
   pure (decide (τ.path.length = 7 + logMaxRows) && decide (root = com))
 
 /-- One level up a Merkle tree over an oracle (`up`). -/
-def upMWithHash (f : ℕ → m DigestBytes) (i : ℕ) : m DigestBytes := do
+def upMWithHash (f : Nat → m DigestBytes) (i : Nat) : m DigestBytes := do
   let a ← f (2 * i)
   let b ← f (2 * i + 1)
   H (pairBytes a b)
 
 /-- The root of a Merkle tree over an oracle (`merkleRoot`). -/
-def merkleRootMWithHash : ℕ → (ℕ → m DigestBytes) → m DigestBytes
+def merkleRootMWithHash : Nat → (Nat → m DigestBytes) → m DigestBytes
   | 0, f => f 0
   | d + 1, f => merkleRootMWithHash d (upMWithHash H f)
 
 /-- The leaves of padded row `i`'s tree over an oracle (`cellLeavesWithHash`). -/
-def cellLeavesMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i j : ℕ) : m DigestBytes :=
+def cellLeavesMWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i j : Nat) : m DigestBytes :=
   H (cellBytes (paddedCell c i j))
 
 /-- The blob root of padded row `i` over an oracle (`blobRootWithHash`). -/
-def blobRootMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) (i : ℕ) : m DigestBytes :=
+def blobRootMWithHash {r : Nat} (c : Fin (r * 128) → Cell) (i : Nat) : m DigestBytes :=
   merkleRootMWithHash H 7 (cellLeavesMWithHash H c i)
 
 /-- **The commitment to a matrix over an oracle** (`commitCells`): the tree over the blob roots,
 hashed with the row count. -/
-def commitCellsMWithHash {r : ℕ} (c : Fin (r * 128) → Cell) : m DigestBytes := do
+def commitCellsMWithHash {r : Nat} (c : Fin (r * 128) → Cell) : m DigestBytes := do
   let t ← merkleRootMWithHash H logMaxRows (blobRootMWithHash H c)
   H (pairBytes t (countBytes r))
 
@@ -300,7 +293,7 @@ monad: the cells commit to the root and pass the membership test on the root's c
 by the deployed duplex (`membershipChallengeWith`). In the games `H` is Keccak-256 over `π`
 (`keccak256OverPermutation`) and `P` is `π` (`queryPermutation`). -/
 noncomputable def relationMWithHash {m : Type → Type} [Monad m] (H : List UInt8 → m DigestBytes)
-    (P : KeccakState → m KeccakState) {r : ℕ} (root : DigestBytes) (c : Fin (r * 128) → Cell) :
+    (P : KeccakState → m KeccakState) {r : Nat} (root : DigestBytes) (c : Fin (r * 128) → Cell) :
       m Bool := do
   let z ← membershipChallengeMWithHash H P root
   let d ← commitCellsMWithHash H c

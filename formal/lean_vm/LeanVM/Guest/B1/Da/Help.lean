@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Digest.LoopsDefs
 import LeanVM.Guest.B1.Da.LevelsSound
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # LeanDA's shared lemmas

@@ -15,6 +15,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Common.Spec
 public import LeanVM.Guest.B1.Common.Basic
 public import LeanVM.Guest.Value.Bits
+public import Mathlib.Order.Interval.Finset.Nat
 
 /-!
 # The selectors: the interface

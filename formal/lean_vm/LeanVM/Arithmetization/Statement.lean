@@ -20,6 +20,7 @@ public import LeanVM.Arithmetization.Tables.Jump
 public import LeanVM.Arithmetization.Tables.Keccak
 public import Clean.Air.FlatEnsemble
 public import LeanVM.Parameters.Isa
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 
@@ -700,7 +701,7 @@ end SatisfiedBy
 
 The three bus-soundness statements, as first specified; they are proved in
 `LeanVM.Arithmetization.Soundness` (`Soundness/MemChannel.lean`, `BytecodeChannel.lean`,
-`StateWalk.lean`), with no condition on the program. Channels are identified by name
+`Theorem.lean`), with no condition on the program. Channels are identified by name
 and a pulled message is read as its typed form, as the module does (`messagesOn`, `memRowAt`):
 
 ```lean

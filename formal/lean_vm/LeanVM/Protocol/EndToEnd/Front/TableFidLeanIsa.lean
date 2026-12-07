@@ -14,6 +14,7 @@ public import LeanVM.Protocol.EndToEnd.Front.BusTable
 import LeanVM.Protocol.EndToEnd.Complete.TableMath
 import LeanVM.Protocol.EndToEnd.Front.LayoutStack
 import LeanVM.Protocol.Whir.Complete.Tables
+import Common.Log2Ceil
 
 /-!
 # The table phase's identities at leanISA

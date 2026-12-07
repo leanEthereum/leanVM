@@ -27,6 +27,8 @@ import LeanVM.Guest.B1.Placement.Kappas
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Facts.Layout
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 
 /-!
 ## `check_opening_terminal`'s body is the template `termT`, by kernel evaluation.

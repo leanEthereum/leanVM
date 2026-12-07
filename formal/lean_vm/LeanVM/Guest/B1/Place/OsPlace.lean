@@ -11,6 +11,8 @@ public import LeanVM.Guest.Memory.Uniform
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.B1.Opening.WalkMatch
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Ring
 
 /-!
 # Straight-line bodies returning buffers, placed

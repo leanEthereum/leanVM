@@ -13,7 +13,7 @@ public import Statement.Prover.Whir
 
 `LeanVM.Prover.prove F prog input t ρ fuel`: leanVM's honest prover over the permutation `F` in any
 monad, Keccak-256 the sponge over `F`. With Keccak-f[1600] in `Id` it is the executable
-(`lake exe leanvm-prove`); with the model's permutation (`Common.queryPermutation`) it is the
+(`lake exe leanvm-prove`); with the model's permutation (`Rpm.queryPermutation`) it is the
 prover the completeness statements name (`LeanVm.lean`, `LeanVmGuestCompleteness.lean`).
 
 It computes the witness from the trace (`witness?`: one run of the program) and runs the honest
@@ -31,7 +31,7 @@ open LeanVM.Protocol.Verifier
 
 /-- **The honest prover of the commitment's out-of-domain sample** (`readOod`): a grind, the point
 `z` of the stack's `μ` variables, then the stack's multilinear at `z`; the point and the value. -/
-def oodFast (μ : ℕ) (stack : Array K) : Script (List E × E) :=
+def oodFast (μ : Nat) (stack : Array K) : Script (List E × E) :=
   (Script.grindBits Whir.oodGrindingBits).bind fun _ ↦
   (Script.sampleN μ).bind fun z ↦
   let value := mleK stack z
@@ -43,7 +43,7 @@ verifier's phase (`Script.alongside`), which hands the next phase its result. Th
 phase sends nothing; the output words' claims, on no committed column, do not reach the stack
 (`ColumnClaim.onStack`); the commitment's out-of-domain claim joins the stacked opening's claims
 last. -/
-def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest256) : Script Unit :=
+def honestScript (W : Witness) (ρ : Nat) (publicInput : Digest256) : Script Unit :=
   let layout := W.layout
   (Script.sendList (W.announce ρ)).bind fun _ ↦
   (Script.commitS (stackWordFast layout.stackLog ρ W.stack)).bind fun _ ↦
@@ -65,7 +65,7 @@ def honestScript (W : Witness) (ρ : ℕ) (publicInput : Digest256) : Script Uni
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution
 within the cap, an invalid rate, or a proof-of-work search that finds no nonce. -/
 def prove {m : Type → Type} [Monad m] (F : KeccakState → m KeccakState) (prog : LeanIsaProgram)
-    (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ) : m (Option Proof) :=
+    (input : PublicInput) (t : Execution prog) (ρ fuel : Nat) : m (Option Proof) :=
   match witness? prog input t with
   | none => pure none
   | some W =>

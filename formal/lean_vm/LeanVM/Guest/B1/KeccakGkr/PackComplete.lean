@@ -17,6 +17,8 @@ public import LeanVM.Guest.B1.Fwd.Eval
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # The pack rounds' loops, completely

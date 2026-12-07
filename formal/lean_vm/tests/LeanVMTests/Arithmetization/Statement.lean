@@ -1055,7 +1055,7 @@ theorem walk_regs_embed :
 by hand. -/
 theorem walk_represents : AssignmentRepresents (walkW kLout 1 g memCnt) walkTrace where
   κ_eq := imageOf_fst _ (by decide)
-  image_eq i _ := imageOf_apply_of_memRows (walk_memRows kLout 1 g memCnt) (by decide) i _
+  image_eq i hi := imageOf_apply_of_memRows (walk_memRows kLout 1 g memCnt) (by decide) i hi
   regs_embed := walk_regs_embed
 
 /-- The completeness instance for this program: the trace is a valid execution, the

@@ -12,6 +12,7 @@ public import LeanVM.Guest.Core
 import Statement.Fast.Keccak
 public import Std.Data.HashMap
 public import LeanVM.Guest.Word
+public import Common.KBits
 
 /-!
 # The core IR interpreter

@@ -29,11 +29,11 @@ namespace LeanVM.Cli
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 /-- The offset `i` of each address `g^i`, `i < 2^16`, by the address's word. -/
-def offsetOfAddress : Std.HashMap UInt64 ℕ :=
+def offsetOfAddress : Std.HashMap UInt64 Nat :=
   (List.range (2 ^ 16)).foldl (fun m i ↦ m.insertIfNew (Fast.gpowFast i).lane i) {}
 
 /-- The offset of an address. -/
-def offsetOf (x : K) : Except String ℕ :=
+def offsetOf (x : K) : Except String Nat :=
   match offsetOfAddress[x.lane]? with
   | some i => .ok i
   | none => .error s!"no offset below 2^16 has the address {x.lane}"

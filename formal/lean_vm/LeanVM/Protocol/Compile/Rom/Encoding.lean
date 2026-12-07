@@ -11,8 +11,9 @@ module
 public import LeanVM.Protocol.Compile.Prog
 import LeanVM.Protocol.KeccakHash
 public import LeanVM.Parameters.Field
-import LeanVM.Protocol.Field
+import LeanVM.Protocol.FieldOracle
 import LeanVM.Semantics.Lemmas
+public import Mathlib.Logic.Equiv.Fin.Basic
 
 /-!
 # Encodings and uniformity for the random-oracle theorem

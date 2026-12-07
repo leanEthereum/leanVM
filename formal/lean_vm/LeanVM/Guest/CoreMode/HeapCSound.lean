@@ -17,6 +17,7 @@ public import LeanVM.Guest.CoreMode.HeapCSpec
 import LeanVM.Guest.TrieFacts
 import LeanVM.Parameters.Field
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # The heap check with calls and loops is sound

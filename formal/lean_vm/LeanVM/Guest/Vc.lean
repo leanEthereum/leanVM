@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.Core
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.Fintype.Basic
 
 /-!
 # The forward verification condition

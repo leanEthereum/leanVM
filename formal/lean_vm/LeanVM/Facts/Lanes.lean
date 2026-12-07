@@ -22,7 +22,7 @@ namespace LeanVM.Protocol.KeccakHash
 
 public section
 
-open LeanVM.Rpm
+open LeanVM.RpmVcv
 
 theorem littleEndianLane_eq_drop (bs : List UInt8) (i : ℕ) :
     littleEndianLane bs i = littleEndianLane (bs.drop (8 * i)) 0 := by

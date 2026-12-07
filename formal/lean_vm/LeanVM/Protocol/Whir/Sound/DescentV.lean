@@ -4,6 +4,7 @@ public import LeanVM.Protocol.Whir.Sound.Tuple
 import LeanVM.Protocol.Extraction.Novel
 public import LeanVM.Protocol.Extraction.Extractor
 public import LeanVM.Protocol.Whir.Sound.Descent
+import Mathlib.Algebra.Polynomial.Eval.SMul
 
 /-!
 # The descent over values

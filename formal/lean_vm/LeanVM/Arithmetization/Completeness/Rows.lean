@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Arithmetization.Completeness.Messages
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 

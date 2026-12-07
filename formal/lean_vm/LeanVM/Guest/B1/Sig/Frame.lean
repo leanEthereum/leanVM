@@ -9,6 +9,7 @@ module
 
 import LeanVM.Guest.CoreLemmas
 public import LeanVM.Guest.Renumber
+public import Mathlib.Logic.Function.Basic
 
 /-!
 # Frames

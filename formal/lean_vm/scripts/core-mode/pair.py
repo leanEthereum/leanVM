@@ -355,17 +355,25 @@ def data_mod(pack, f):
 
 def ctx_mod(f):
     """The module of the function's alignment context: its own (`Bridge/AlignCtx/<k>/`), or its pack's."""
-    if os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', f['key'])):
+    if not has_alit(f):
         return f'LeanVM.Guest.Bridge.AlignCtx.«{f["key"]}».Ctx'
     return genfiles.pack_module('Bridge.Align', f['bpack'])
+
+
+def has_alit(f):
+    """Whether the function's alignment context is its pack's, its tables written out
+    (`alignLit`)."""
+    return not os.path.isdir(os.path.join(GUEST, 'Bridge', 'AlignCtx', f['key']))
 
 
 def render_pack(pack, fs):
     mod = f'LeanVM.Guest.CoreMode.GenPair.«{pack}»'
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
                    f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
+    # a context with its tables written out (`alignLit`, `Bridge/Align/`) is read as that one
+    lit = lambda f: '  rw [alignLit_eq]\n' if has_alit(f) else ''
     thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
-                   f'advice = true :=\n  CoreMode.pairOk_of_BC rfl rfl\n'
+                   f'advice = true := by\n{lit(f)}  exact CoreMode.pairOk_of_BC rfl rfl\n'
                    '    (by unfold CoreMode.pairOkB CoreMode.pairRunK; rw [← CoreMode.pairGoK.kc_eq]; decide +kernel)\n'
                    for f in fs)
     return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([

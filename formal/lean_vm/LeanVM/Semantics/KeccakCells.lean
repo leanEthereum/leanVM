@@ -14,6 +14,10 @@ public import LeanVM.Facts.IsaWith
 import LeanVM.KernelRfl
 import LeanVM.Parameters.Field
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.FinCases
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The cells of `KECCAK`

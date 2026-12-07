@@ -1,13 +1,14 @@
 module
 
 public import Statement.LeanXmss
+public import Common.SufCma
 public import Common.Defs
 
 /-!
 # The SUF-CMA game and leanXMSS with a hash oracle
 
-The statement's SUF-CMA game and leanXMSS are over the permutation `π` alone
-(`Statement/RandomPermutation.lean`, `Statement/LeanXmss.lean`): every hash is Keccak-256 over `π`.
+The SUF-CMA game in VCVio (`Common/SufCma.lean`) and leanXMSS are over the permutation `π` alone
+(`Statement/LeanXmss.lean`): every hash is Keccak-256 over `π`.
 The proofs reason with the hash a query of its own (`LeanXmss.HashSpec`, the game's
 `SufCma.SchemeHashSpec`), which a random oracle answers in the random-oracle steps and Keccak-256
 over `π` in the random-permutation model (`SufCma.schemeHashOverPermutation`). These are those
@@ -138,6 +139,10 @@ structure ForgeryFields where
   message : Message
   signature : SignatureFields
 deriving DecidableEq
+
+/-- A uniform secret key, in VCVio. -/
+noncomputable def sampleSecretKeyVcv : ProbComp SecretKey :=
+  SecretKey.mk <$> ($ᵗ Vector UInt8 32)
 
 /-- The proofs' signing oracle, answering with the signature's fields. -/
 abbrev SigningOracleSpecFields := SigningRequest →ₒ Option SignatureFields
@@ -376,7 +381,7 @@ the verifier, and the winning condition: a valid transcript without the forgery
 noncomputable def schemeWithHash :
     SchemeWithHash SecretKey PublicKeyFields SchemeSeedKey SigningRequest
       (Option SignatureFields) ForgeryFields where
-  sample := sampleSecretKey
+  sample := sampleSecretKeyVcv
   keygen := KeyGenerationAndSigning.keygenWithHash
   sign sk request :=
     KeyGenerationAndSigning.signWithHash (m := OracleComp HashSpec) sk request.leafIndex

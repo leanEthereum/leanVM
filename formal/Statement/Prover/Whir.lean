@@ -91,7 +91,7 @@ def tensorA (ws : List K) : Array K := ws.foldl (fun v w ↦ v ++ v.map (· * w)
 
 /-- A level's query table (`queryTable`): entry `i < 2^m` is `Σ_q w_q·X_i(x_q)`, the tensor
 products of `(1, Ŵ_c(x_q))`, `c < m`, summed with the weights. -/
-def queryTableA (m : ℕ) (queries : List ℕ) (queryWeights : List E) : Array E :=
+def queryTableA (m : Nat) (queries : List Nat) (queryWeights : List E) : Array E :=
   (List.zip queryWeights queries).foldl (fun acc wq ↦
       let t := tensorA ((List.range m).map fun c ↦ hatAt c wq.2)
       Array.zipWith (fun a b ↦ a + wq.1 * ofK b) acc t)
@@ -100,25 +100,25 @@ def queryTableA (m : ℕ) (queries : List ℕ) (queryWeights : List E) : Array E
 /-! ## The starting claim -/
 
 /-- The cube point of `y` on `m` coordinates, bit `0` first (`boolPoint`). -/
-def cubePoint (m y : ℕ) : List E := (List.range m).map fun i ↦ if y.testBit i then 1 else 0
+def cubePoint (m y : Nat) : List E := (List.range m).map fun i ↦ if y.testBit i then 1 else 0
 
 /-- The block of `2^v` positions a placement at `index` selects on a cube of `2^μ` positions: its
 first position. -/
-def blockOff (μ v index : ℕ) : ℕ := index / 2 ^ v % 2 ^ (μ - v) * 2 ^ v
+def blockOff (μ v index : Nat) : Nat := index / 2 ^ v % 2 ^ (μ - v) * 2 ^ v
 
 /-- Add `s·vals[j]` at the positions `off + j`, `j < n`, in place. -/
-def addSlice (off : ℕ) (vals : Array E) (s : E) : ℕ → Array E → Array E
+def addSlice (off : Nat) (vals : Array E) (s : E) : Nat → Array E → Array E
   | 0, acc => acc
   | n + 1, acc => addSlice off vals s n (acc.modify (off + n) (· + s * vals.getD n 0))
 
 /-- Add `s·w(y)` at every position `y` (the weight's formula; a claim of no other shape). -/
-def addFull (μ : ℕ) (w : List E → E) (s : E) (acc : Array E) : Array E :=
+def addFull (μ : Nat) (w : List E → E) (s : E) (acc : Array E) : Array E :=
   Array.ofFn (n := acc.size) fun y ↦ acc.getD y.val 0 + s * w (cubePoint μ y.val)
 
 /-- Add `s` times a claim's weight on the cube of `2^μ` positions, in the stack's order: a column
 claim's equality kernel on its block, the ring claim's `Φ ∘ eq` on the block of `q_keccak`, the
 out-of-domain claim's equality kernel on the whole stack. -/
-def addClaim (μ : ℕ) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
+def addClaim (μ : Nat) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
   match d with
   | .column layout c =>
     let pl := layout.placement c.column
@@ -140,13 +140,13 @@ def addClaim (μ : ℕ) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
     else addFull μ d.denote.1 s acc
 
 /-- The batched weight `Σ_k s_k·w_k` on the cube, in the stack's order. -/
-def basisNat (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E :=
+def basisNat (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E :=
   (List.zip scales claims).foldl (fun acc sd ↦ addClaim μ acc sd.1 sd.2)
     (Array.replicate (2 ^ μ) 0)
 
 /-- **The weight table of the starting claim** (`basisTable`): the batched weight at the rotated
 cube point, entry `i` at the stack position `⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
-def basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E :=
+def basisTableA (μ : Nat) (scales : List E) (claims : List ClaimDesc) : Array E :=
   if 6 ≤ μ then
     let N := basisNat μ scales claims
     Array.ofFn (n := 2 ^ μ) fun i ↦ N.getD (i.val / 2 ^ 6 + 2 ^ (μ - 6) * (i.val % 2 ^ 6)) 0
@@ -157,14 +157,14 @@ def basisTableA (μ : ℕ) (scales : List E) (claims : List ClaimDesc) : Array E
 
 /-- The stack in the WHIR variable order (`stackTable`): entry `i` is the cell
 `⌊i / 64⌋ + 2^(μ-6)·(i mod 64)`. -/
-def stackTableA (μ : ℕ) (stack : Array K) : Array E :=
+def stackTableA (μ : Nat) (stack : Array K) : Array E :=
   Array.ofFn (n := 2 ^ μ) fun i ↦
     ofK (stack.getD (i.val / 2 ^ 6 + 2 ^ (μ - 6) * (i.val % 2 ^ 6)) 0)
 
 /-! ## Multiplication by `X` in the novel basis -/
 
 /-- `W_t(β_t)`, `t < 64`: the normalizer of `Ŵ_t`. -/
-def subspaceRoot (t : ℕ) : K := (vanRow t).getD t 0
+def subspaceRoot (t : Nat) : K := (vanRow t).getD t 0
 
 /-- `A_t = a_0 ⋯ a_(t-1)`, `a_i = W_(i+1)(β_(i+1)) / W_i(β_i)^2`, for `t < 64`: `X_c` times `X`
 has the coefficient `A_t` on the two basis elements it reaches, `t` the trailing zeros of `c`. -/
@@ -173,13 +173,13 @@ def xmulConsts : Array K :=
     a.push (a.getD t 1 * subspaceRoot (t + 1) * (subspaceRoot t * subspaceRoot t)⁻¹)) #[1]
 
 /-- The trailing zeros of `c ≥ 1`: `c xor (c - 1) = 2^(t+1) - 1`. -/
-def trailingZeros (c : ℕ) : ℕ := Nat.log2 (c ^^^ (c - 1))
+def trailingZeros (c : Nat) : Nat := Nat.log2 (c ^^^ (c - 1))
 
 /-- **`X` times every lane** of a table of `stride` lanes, coefficient `c` of lane `l` at
 `c·stride + l`, one coefficient longer: `(X h)[0] = 0`,
 `(X h)[c] = A_t (h[c - 1] + h[c + 2^t - 1])`, `t` the trailing zeros of `c`, zero past `h`
 (Annex D, Lemma `lem:mulx`). -/
-def mulXA (h : Array E) (stride : ℕ) : Array E :=
+def mulXA (h : Array E) (stride : Nat) : Array E :=
   Array.ofFn (n := (h.size / stride + 1) * stride) fun i ↦
     let c := i.val / stride
     let l := i.val % stride
@@ -196,14 +196,14 @@ def dotA (a b : Array E) : E := sumRange (min a.size b.size) fun i ↦ a.getD i 
 
 /-- The half `F` of a table `f` of `s` lanes, coefficient by coefficient: `F`, `G` the lanes
 `2m`, `2m + 1`. -/
-def halfA (f : Array E) (s : ℕ) : Array E :=
+def halfA (f : Array E) (s : Nat) : Array E :=
   Array.ofFn (n := f.size / s * (s / 2)) fun i ↦
     f.getD (i.val / (s / 2) * s + 2 * (i.val % (s / 2))) 0
 
 /-- **A fold round's table** `[u₀, w, c₀, c₁] = [⟨W₀, G⟩, ⟨W₀ + W₁, F⟩, ⟨W₀, XF⟩, ⟨W₁, XF⟩]`
 over the low coefficients the weight `w` covers, from the halves' table `f`, `H = F` and
 `XH = X F`. -/
-def roundTableA (f w : Array E) (s : ℕ) (H XH : Array E) : List E :=
+def roundTableA (f w : Array E) (s : Nat) (H XH : Array E) : List E :=
   let n := w.size / s * (s / 2)
   let at_ := fun i ↦ (i / (s / 2)) * s + 2 * (i % (s / 2))
   [sumRange n fun i ↦ w.getD (at_ i) 0 * f.getD (at_ i + 1) 0,
@@ -212,7 +212,7 @@ def roundTableA (f w : Array E) (s : ℕ) (H XH : Array E) : List E :=
    sumRange n fun i ↦ w.getD (at_ i + 1) 0 * XH.getD i 0]
 
 /-- The folded lanes `P = G + α F + β X F`, one coefficient longer. -/
-def foldLanesA (f : Array E) (s : ℕ) (H XH : Array E) (α β : E) : Array E :=
+def foldLanesA (f : Array E) (s : Nat) (H XH : Array E) (α β : E) : Array E :=
   Array.ofFn (n := XH.size) fun i ↦
     let c := i.val / (s / 2)
     let m := i.val % (s / 2)
@@ -220,7 +220,7 @@ def foldLanesA (f : Array E) (s : ℕ) (H XH : Array E) (α β : E) : Array E :=
 
 /-- **One fold round**: the table, a grind and `(α, β)`; the folded lanes and the weight folded
 by `α`. -/
-def foldRoundA (f w : Array E) (s : ℕ) : Script (Array E × Array E) := do
+def foldRoundA (f w : Array E) (s : Nat) : Script (Array E × Array E) := do
   let H := halfA f s
   let XH := mulXA H (s / 2)
   Script.sendList (roundTableA f w s H XH)
@@ -230,7 +230,7 @@ def foldRoundA (f w : Array E) (s : ℕ) : Script (Array E × Array E) := do
   return (foldLanesA f s H XH α β, foldPairsA α w)
 
 /-- A level's fold rounds, the lanes halving each round. -/
-def foldRoundsA : ℕ → ℕ → Array E → Array E → Script (Array E × Array E)
+def foldRoundsA : Nat → Nat → Array E → Array E → Script (Array E × Array E)
   | 0, _, f, w => return (f, w)
   | n + 1, s, f, w => do
     let (f, w) ← foldRoundA f w s
@@ -239,7 +239,7 @@ def foldRoundsA : ℕ → ℕ → Array E → Array E → Script (Array E × Arr
 /-! ## The levels -/
 
 /-- The tail sumcheck on the final level's low part, the product of the weight and the lane. -/
-def tailA (mu : ℕ) (w g : Array E) : Script Unit :=
+def tailA (mu : Nat) (w g : Array E) : Script Unit :=
   (sumcheckBy prodRound prodFold (List.replicate mu none) (w, g)).bind
     fun _ ↦ .ret ()
 
@@ -248,7 +248,7 @@ variables before its folds: its fold rounds; then on the final level the folded 
 and the tail; on another the next level's commitment to the folded lane's low part, its high part,
 a grind, the out-of-domain point and value, a grind, the queries and `λ`, the openings, and the
 claims glued into the weight. -/
-def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
+def levelsA : Nat → List Whir.Level → Array E → Array E → Script Unit
   | _, [], _, _ => return ()
   | mu, level :: rest, f, w => do
     let (p, w) ← foldRoundsA level.fold (2 ^ level.fold) f w
@@ -273,12 +273,13 @@ def levelsA : ℕ → List Whir.Level → Array E → Array E → Script Unit
       let queries ← Script.follow (sampleQueries depth level.queries)
       let lam ← Script.sampleE
       let _ ← Script.queryS
-      levelsA mu rest low (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
+      levelsA mu rest low
+        (glueTablesA lam w [e, queryTableA mu queries (powers lam queries.length)])
 
 /-- **The honest prover of the stacked opening** (`verifyStackedOpening`):
 receive the batching challenge, then run the levels from the stack table and the weight table of
 the claims. -/
-def openingFast (μ R : ℕ) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do
+def openingFast (μ R : Nat) (stack : Array K) (claims : List ClaimDesc) : Script Unit := do
   let c ← Script.sampleE
   let scales := powers c claims.length
   match Whir.ladder μ R with

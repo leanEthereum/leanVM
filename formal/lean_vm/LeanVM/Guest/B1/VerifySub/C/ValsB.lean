@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.VerifySub.Mid
 import Clean.Circuit.Explicit
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The back, honestly

@@ -13,6 +13,8 @@ public import LeanVM.Guest.B2C.ShareOk
 import LeanVM.Guest.B2C.CplPath
 import LeanVM.Guest.B2C.Static
 import LeanVM.Guest.TrieFacts
+import Mathlib.Data.Nat.Bitwise
+import Mathlib.Data.List.Basic
 
 /-!
 # Sharing from the emitter's check

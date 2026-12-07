@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Bits.Grind
 public import LeanVM.Guest.Exact.Defs
 import LeanVM.Guest.B1.Bits.GrindData
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Positivity
 
 /-!
 # `grind_check` inlined, exact at its honest values

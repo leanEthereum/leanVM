@@ -13,6 +13,8 @@ public import LeanVM.Guest.WalkKnownDefs
 import LeanVM.Guest.B1.Digest.Range
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.NormNum
 
 /-!
 # The walks' obligations

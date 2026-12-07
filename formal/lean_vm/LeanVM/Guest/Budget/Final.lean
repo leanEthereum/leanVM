@@ -13,6 +13,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainWords
 public import LeanVM.Guest.B1.Main.MainGoalsDvT
 import LeanVM.Guest.B1.Main.MainGoalsG
+import LeanVM.Facts.SubMultiset
 
 /-!
 # `main`'s budget
@@ -47,8 +48,8 @@ def mainBudget (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bvf : ℕ → ℕ →
 children's claims (`SignatureClaimsHeld`), so are fewer than the coverage slots, below `2^23`. -/
 theorem claims_lt {s : NodeStatement} {w : NodeWitness} (hl : GuestLimits s w) :
     s.claims.xmss.length < 2 ^ 23 ∧ s.claims.sphincs.length < 2 ^ 23 := by
-  have hx := hl.signatureClaimsHeld.2.2.1.length_le
-  have hs := hl.signatureClaimsHeld.2.2.2.length_le
+  have hx := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.1).length_le
+  have hs := (isSubMultiset_iff_subperm.1 hl.signatureClaimsHeld.2.2.2).length_le
   have hc := hl.coverageSlotsBelow2Pow23
   have hx' := List.sum_le_sum (l := w.children)
     (f := fun ch ↦ ch.statement.claims.xmss.length)

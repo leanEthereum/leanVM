@@ -25,22 +25,22 @@ open LeanVM.Protocol.Compile
 /-! ### Constants -/
 
 /-- A pack's bits embed in a polynomial of `24` coefficients. -/
-def embedBits : ℕ := 24
+def embedBits : Nat := 24
 
 /-- `2 · embedBits − 1`: the product of two embeddings has `47` coefficients. -/
-def productBits : ℕ := 2 * embedBits - 1
+def productBits : Nat := 2 * embedBits - 1
 
 /-! ### The embedding -/
 
 /-- Sixteen bits embed in a binary polynomial of degree at most `23`,
 bit `i` of a number the coefficient of `x^i`; entry `i` is the embedding of unit vector `i`. -/
-def rmfeEmbed : List ℕ :=
+def rmfeEmbed : List Nat :=
   [0x40c50b, 0x7f79f2, 0x4b4e0a, 0x72740c, 0x5357da, 0x1d1c9e, 0x04be6e, 0x785246, 0x097cdc,
     0x109e7e, 0x1f1454, 0x213cfc, 0x4cfcc8, 0x775770, 0x187386, 0x818a16]
 
 /-- A product of two embeddings projects to the AND of what they embed; bit `i` of the projection
 is the parity of the product's coefficients in mask `i`. -/
-def rmfeProject : List ℕ :=
+def rmfeProject : List Nat :=
   [0x1, 0x7fffffffffff, 0x274e9d3a74e9, 0x1d3a74e9d3a7, 0x65cb972e5cb9, 0x5cb972e5cb97,
     0x6690aec7cd21, 0x5d8f9a42bb1f, 0x73485763e690, 0x3750967c6ea1, 0x12cf8dd4259f,
     0x1ba84b3e3750, 0x0ad0c9f715a1, 0x064fb8ad0c9f, 0x456864fb8ad0, 0x400000000000]
@@ -58,7 +58,7 @@ structure KeccakClaim where
   deriving Inhabited
 
 /-- The position `k` columns along from `j`, in the same row and slice. -/
-def keccakAlong (j k : ℕ) : ℕ :=
+def keccakAlong (j k : Nat) : Nat :=
   let lane := j / 64
   let z := j % 64
   64 * ((lane % 5 + k) % 5 + 5 * (lane / 5)) + z
@@ -89,7 +89,7 @@ def keccakInstanceWeights (s : E) : List E :=
 
 /-- A layer: a claim on the states `step` layers below the output becomes one on the states a
 layer further down. -/
-def verifyKeccakLayer (step : ℕ) (claim : KeccakClaim) : VerifierProgram KeccakClaim := do
+def verifyKeccakLayer (step : Nat) (claim : KeccakClaim) : VerifierProgram KeccakClaim := do
   -- 1] The product polynomial: the claim's weighted sum of the packs' unprojected chi.
   let product ← VerifierProgram.readScalars productBits
   let projected := sumE ((List.range productBits).map fun c ↦
@@ -126,7 +126,7 @@ def verifyKeccakLayer (step : ℕ) (claim : KeccakClaim) : VerifierProgram Kecca
   return ⟨t0 + beta * (t1 + beta * t2), mu, point, keccakLinearTranspose weights⟩
 
 /-- The layers `steps`, in order. -/
-def keccakLayers : List ℕ → KeccakClaim → VerifierProgram KeccakClaim
+def keccakLayers : List Nat → KeccakClaim → VerifierProgram KeccakClaim
   | [], claim => return claim
   | step :: steps, claim => do
     let claim ← verifyKeccakLayer step claim

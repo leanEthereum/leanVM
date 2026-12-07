@@ -11,6 +11,8 @@ public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 public import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Value.FieldBits
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The pack rounds (`keccak_layer`)

@@ -1,17 +1,18 @@
 module
 
-public import XmssSecurity.Rpm
+public import XmssSecurity.EndRpm
 public import Common.WithHash
 
 /-! # The end theorem of leanXMSS
 
-`XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/Rpm.lean`) proves
+`XmssSecurity.leanXmss_rpm_security` (`XmssSecurity/EndRpm.lean`) proves
 `LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable` (`Statement/LeanXmss.lean`): in the
 random-permutation model, an adversary that itself makes at most `q` calls of `π` and `π⁻¹` and at
-most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^32) · 2^-143`; key
+most `lifetime = 2^32` signing requests forges with probability at most `(q + 2^32) / 2^143`; key
 generation, the signer's hashing (its randomizer grinding included) and the forgery's verification
 are not charged to `q`. Its proof passes through the random-oracle model at the adversary's own
-count (`leanXmss_rom_adversary_bound`, a step). -/
+count (`leanXmss_rom_adversary_bound`, a step), then VCVio's game (`leanXmss_rpm_security_vcv`),
+which the statement's is once read in VCVio (`leanXmssStronglyUnforgeable_iff_vcv`). -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security
@@ -34,14 +35,13 @@ public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Secu
 example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securitySlack := rfl
 
 /-- The end statement's bound is below one at the deployed slack: without calls of its own, an
-adversary forges with probability at most `2^32 · 2^-143 = 2^-111`. -/
-example : ((0 : ℕ) + (LeanXmss.RandomPermutationModel.securitySlack : ENNReal)) *
-    (2 : ENNReal)⁻¹ ^ 143 < 1 := by
-  rw [Nat.cast_zero, zero_add, LeanXmss.RandomPermutationModel.securitySlack, Nat.cast_pow,
-    Nat.cast_ofNat, show 143 = 32 + 111 from rfl, Common.two_pow_mul_inv_pow]
-  exact pow_lt_one₀ zero_le (ENNReal.inv_lt_one.2 ENNReal.one_lt_two) (by norm_num)
+adversary forges with probability at most `2^32 / 2^143 = 2^-111`. -/
+example : ((0 : Nat) + (LeanXmss.RandomPermutationModel.securitySlack : Rat)) / 2 ^ 143 < 1 := by
+  rw [LeanXmss.RandomPermutationModel.securitySlack]
+  norm_num
 
-/-! The build fails if the axiom footprint ever grows beyond Lean's three standard axioms, so a `sorry` or `native_decide` anywhere in the proof cannot go unnoticed. -/
+/-! The build fails if the axiom footprint ever grows beyond Lean's three standard axioms, so a
+`sorry` or a natively compiled proof anywhere cannot go unnoticed. -/
 
 /-- info: 'XmssSecurity.leanXmss_rom_adversary_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -50,5 +50,10 @@ example : ((0 : ℕ) + (LeanXmss.RandomPermutationModel.securitySlack : ENNReal)
 /-- info: 'XmssSecurity.leanXmss_rpm_security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms leanXmss_rpm_security
+
+/-- info: 'XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms leanXmssStronglyUnforgeable_iff_vcv
 
 end XmssSecurity

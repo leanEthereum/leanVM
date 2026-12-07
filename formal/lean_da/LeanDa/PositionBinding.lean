@@ -69,7 +69,7 @@ theorem relabel_posBindingGame (A : PosBindingAdvRpmH r Crs Proof) :
   simp only [simulateQ_pure, pure_bind]
   refine bind_congr fun ok ↦ ?_
   simp only [posPostV, simulateQ_bind, simulateQ_pure, relabel_verifyCellM,
-    verifyCellM_map (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
+    verifyCellM_natural (fun x ↦ simulateQ toK x) (fun _ ↦ simulateQ_pure _ _)
       (fun _ _ ↦ simulateQ_bind _ _ _), toK_hR]
 
 end Virtual

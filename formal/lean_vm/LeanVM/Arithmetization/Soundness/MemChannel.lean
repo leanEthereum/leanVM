@@ -11,6 +11,7 @@ import LeanVM.Arithmetization.Soundness.BytecodeChannel
 import LeanVM.Arithmetization.Soundness.Lookup
 public import LeanVM.Arithmetization.Soundness.Bus
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 

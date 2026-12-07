@@ -97,7 +97,7 @@ end
 `LeanVM.Prover.prove`, the statement's executable honest prover with the oracle calls, is the
 specification's honest prover at the execution's witness (`prove_eq_honestComp`, from
 `corr_honestScript`, `LeanVM/Prover/Assemble.lean`), which the completeness theorem uses
-(`LeanVM.completeness_holds`, `Protocol/EndToEnd/Complete/Rpm.lean`).
+(`LeanVM.completeness_holds_vcv`, `Protocol/EndToEnd/Complete/Rpm.lean`).
 -/
 
 section

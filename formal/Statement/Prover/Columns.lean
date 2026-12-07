@@ -22,32 +22,32 @@ open LeanVM.Protocol.Verifier
 /-! ## Columns -/
 
 /-- Cell `i` of row `x` of a table, `0` when missing. -/
-def cellAt (R : Array (Array K)) (x i : ℕ) : K := ((R[x]?).bind (·[i]?)).getD 0
+def cellAt (R : Array (Array K)) (x i : Nat) : K := ((R[x]?).bind (·[i]?)).getD 0
 
 /-- Column `i` of a table at the height `2^h`: its rows' cells, zero past them. -/
-def tableColumn (R : Array (Array K)) (h i : ℕ) : Array K :=
+def tableColumn (R : Array (Array K)) (h i : Nat) : Array K :=
   Array.ofFn (n := 2 ^ h) fun x ↦ cellAt R x.val i
 
 /-- `e` rounds of `keccakF1600` from round `start`. -/
-def roundsOf (start e : ℕ) (a : KeccakState) : KeccakState :=
+def roundsOf (start e : Nat) (a : KeccakState) : KeccakState :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
 
 /-- The zero state. -/
 def zeroState : KeccakState := Vector.replicate 25 0
 
 /-- The input state of row `x` of the `KECCAK` table: its cells `24 … 48`. -/
-def inState (R : Array (Array K)) (x : ℕ) : KeccakState :=
+def inState (R : Array (Array K)) (x : Nat) : KeccakState :=
   Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (24 + l.val)).lane
 
 /-- The output of every step of the `KECCAK` table at the height `2^h`, once per row; a padding
 row's is that of the zero state, computed once. -/
-def outStates (R : Array (Array K)) (h : ℕ) : Array KeccakState :=
+def outStates (R : Array (Array K)) (h : Nat) : Array KeccakState :=
   let zOut := keccakF1600 zeroState
   Array.ofFn (n := 2 ^ h) fun x ↦ if x.val < R.size then keccakF1600 (inState R x.val) else zOut
 
 /-- `qkeccak` of the `KECCAK` table at the height `2^h`: slot `l < 25` of step `x` is input lane
 `l` of row `x`, slot `25 + k` its cell of the column `k`, `pc` through `o_tail`. -/
-def qkeccakColumn (R : Array (Array K)) (h : ℕ) : Array K :=
+def qkeccakColumn (R : Array (Array K)) (h : Nat) : Array K :=
   let p := 2 ^ h
   Array.ofFn (n := 2 ^ (h + 5)) fun i ↦
     let x := i.val % p
@@ -55,15 +55,15 @@ def qkeccakColumn (R : Array (Array K)) (h : ℕ) : Array K :=
     if k < 25 then cellAt R x (24 + k) else cellAt R x (k - 25)
 
 /-- The opcode table of a global column from `5` on (by `globalColumnBases`). -/
-def tableIndexOf (c : ℕ) : ℕ :=
+def tableIndexOf (c : Nat) : Nat :=
   if c < 18 then 0 else if c < 31 then 1 else if c < 38 then 2 else if c < 52 then 3
   else if c < 66 then 4 else 5
 
 /-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
 `bytecodeFinalCounters` `3`, `qkeccak` `4`, then column `c - base` of the opcode table `c` falls
 in, the `KECCAK` output words (its columns `49 … 82`) derived from the outputs `outs`. -/
-def columnAt {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (outs : Array KeccakState) (c : ℕ) : Array K :=
+def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
+    (outs : Array KeccakState) (c : Nat) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
   else if c = 1 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 1
   else if c = 2 then acc.mem
@@ -79,7 +79,7 @@ def columnAt {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
 
 /-- **Every column of the instance**, by its global column number (`176` of them); the
 `KECCAK` outputs computed once per row, for the output words. -/
-def colsOf {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) : Array (Array K) :=
+def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Array (Array K) :=
   let outs := outStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
   Array.ofFn (n := 176) fun c ↦ columnAt img acc logs outs c.val
 
@@ -101,7 +101,7 @@ def stackArray (layout : Layout) (cols : Array (Array K)) : Array K :=
 column by global number, and the stack. -/
 structure Witness where
   /-- The six opcode tables' row counts, in the ensemble's order. -/
-  rows : List ℕ
+  rows : List Nat
   /-- The verifier's layout of the announced sizes. -/
   layout : Layout
   /-- Every column, by global column number. -/
@@ -110,7 +110,7 @@ structure Witness where
   stack : Array K
 
 /-- The prover's data of the rows `acc` of a run on the memory `img`, at the layout `layout`. -/
-def buildWitness {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (layout : Layout) : Witness :=
+def buildWitness {κ : Nat} (img : MemoryImage κ) (acc : Rows) (layout : Layout) : Witness :=
   let cols := colsOf img acc layout.tableLogHeights
   ⟨acc.tabs.toList.map (·.size), layout, cols, stackArray layout cols⟩
 
@@ -132,7 +132,7 @@ def witness? (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) 
 
 /-- The eight scalars announcing the sizes and the rate `ρ` (`announce`): the memory log-size,
 the six row counts, the rate, each the word `n` in limb `0` (`eOfNat`). -/
-def Witness.announce (W : Witness) (ρ : ℕ) : List E :=
+def Witness.announce (W : Witness) (ρ : Nat) : List E :=
   (W.layout.logMemory :: W.rows ++ [ρ]).map eOfNat
 
 end LeanVM.Prover

@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.GetElemDecide
+import Mathlib.Tactic.IntervalCases
 
 @[expose] public section
 

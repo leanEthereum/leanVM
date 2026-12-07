@@ -10,6 +10,8 @@ module
 public import LeanVM.Guest.Emit.Win
 public import LeanVM.Guest.Emit.Cpl.Hook
 public import LeanVM.Guest.Emit.HooksMap
+import Mathlib.Util.CompileInductive
+import Mathlib.Tactic.Set
 
 /-!
 # Completeness in windows
@@ -27,6 +29,9 @@ A long function's `emitOkK2CL` (`CplK.lean`) is one evaluation of the walk with 
   companions alike but for their bases (`walkPH_norm`, by `Hooks.hom_post` and `walkPH_map`). A window is an
   equation under `CS.norm` (`WinEqC`), and it starts from the companion of its counts, its named values and its
   `pend` based at its state: past a `match`, whose companion is based at its last arm's join, as anywhere else.
+  Those are literals (`scripts/emit/win.py`): the walk leaves the companion's fields
+  unevaluated, which the kernel evaluates against a literal but would compare with another term
+  by unfolding both.
 -/
 
 namespace LeanVM.Guest.Emit
@@ -42,7 +47,7 @@ open LeanVM.Guest.B2C LeanVM.Guest.Memory LeanVM.Guest.Emit.CplK
 noncomputable def walkPH {C : Type} (H : Hooks C) (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (ss : List Core.Stmt) :
     St × C → St × C :=
   List.rec (motive := fun _ ↦ St × C → St × C) (fun p ↦ p)
-    (fun s _ r p ↦ r (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))) ss
+    (fun s _ r p ↦ r (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))) ss
 
 section Prefix
 
@@ -59,7 +64,7 @@ theorem walkLH_walkPH : ∀ (ss : List Core.Stmt) (p : St × C),
   | [], _ => rfl
   | s :: ss, p => by
     rw [show walkLH H X cl fs np (s :: ss) p =
-      walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2)) from rfl,
+      walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2)) from rfl,
       walkLH_walkPH ss]
     rfl
 
@@ -67,7 +72,7 @@ theorem walkLH_walkPH : ∀ (ss : List Core.Stmt) (p : St × C),
 theorem walkPH_fst : ∀ (ss : List Core.Stmt) (p : St × C), (walkPH H X cl fs np ss p).1 = walkP X cl fs np ss p.1
   | [], _ => rfl
   | s :: ss, p => by
-    show (walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2))).1 =
+    show (walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2))).1 =
       walkP X cl fs np ss (walkS X cl fs np s (chainOk s (forceS p.1)))
     rw [walkPH_fst ss, walkSH_fst]
 
@@ -76,7 +81,8 @@ theorem walkCutsH_noCuts : ∀ (ss : List Core.Stmt) (i : ℕ) (p : St × C),
     walkCutsH H X cl fs np ss i [] true p = (walkLH H X cl fs np ss p, true)
   | [], _, _ => rfl
   | s :: ss, i, p => by
-    show walkCutsH H X cl fs np ss (Nat.succ i) [] true (walkSH H X cl fs np s (chainOk s (forceS p.1), H.force p.2)) = _
+    show walkCutsH H X cl fs np ss (Nat.succ i) [] true
+      (walkSH H X cl fs np s (chainOk s (forceS p.1), p.2)) = _
     rw [walkCutsH_noCuts ss]
     rfl
 
@@ -88,10 +94,10 @@ theorem walkPH_map {C₁ C₂ : Type} {H₁ : Hooks C₁} {H₂ : Hooks C₂} {�
     ∀ (ss : List Core.Stmt) (p : St × C₂), mapP π (walkPH H₂ X cl fs np ss p) = walkPH H₁ X cl fs np ss (mapP π p)
   | [], _ => rfl
   | s :: ss, p => by
-    show mapP π (walkPH H₂ X cl fs np ss (walkSH H₂ X cl fs np s (chainOk s (forceS p.1), H₂.force p.2))) =
-      walkPH H₁ X cl fs np ss (walkSH H₁ X cl fs np s (chainOk s (forceS p.1), H₁.force (π p.2)))
+    show mapP π (walkPH H₂ X cl fs np ss (walkSH H₂ X cl fs np s (chainOk s (forceS p.1), p.2))) =
+      walkPH H₁ X cl fs np ss (walkSH H₁ X cl fs np s (chainOk s (forceS p.1), π p.2))
     rw [walkPH_map hm X cl fs np ss, walkSH_map hm X cl fs np s]
-    simp only [mapP, hm.force]
+    simp only [mapP]
 
 namespace CplK
 
@@ -193,15 +199,10 @@ theorem nil_ap {st : St} (c : CS) (hb : Grows c.base st) : (H).nil (st.app o tb)
     ⟨spanAdd c.base st c.cnt, st.app o tb, c.nm, c.ok, c.ac, 0⟩
   rw [spanAdd_app hb]
 
-theorem force_ap (c : CS) : (H).force (c.ap o tb) = ((H).force c).ap o tb := by
-  show forceC (c.ap o tb) = (forceC c).ap o tb
-  rw [forceC_eq, forceC_eq]
-
 /-- **The hooks read the companion's base by its offset alone.** -/
 theorem hooks_resp : (H).Resp CS.norm :=
   ⟨fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ _ ↦ rfl, fun _ _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl,
-    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl,
-    fun c ↦ by show CS.norm (forceC (CS.norm c)) = CS.norm (forceC c); rw [forceC_eq, forceC_eq]; rfl⟩
+    fun _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ _ _ _ ↦ rfl, fun _ _ ↦ rfl, fun _ _ ↦ rfl⟩
 
 end Hooks
 
@@ -340,9 +341,10 @@ theorem walkLH_ap : ∀ (ss : List Core.Stmt), ApW o tb (walkLH H X cl fs np ss)
     rw [lNil_app, nil_ap X cl np q o tb c hb]
     rfl
   | s :: ss, st, c, hb => by
-    show walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), (H).force (c.ap o tb))) =
-      pap o tb (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c)))
-    rw [forceS_eq, forceS_eq, force_ap, show (H).force c = c from forceC_eq c, chainOk_app]
+    show walkLH H X cl fs np ss
+        (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), c.ap o tb)) =
+      pap o tb (walkLH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c)))
+    rw [forceS_eq, forceS_eq, chainOk_app]
     have g0 : Grows c.base (chainOk s st) := hb.trans (adv_chainOk s st).gr
     rw [walkSH_ap s _ _ g0]
     exact walkLH_ap ss _ _ (mono_walkSH X cl np q fs s (chainOk s st) c g0).1.base
@@ -370,9 +372,10 @@ end
 theorem walkPH_ap : ∀ (ss : List Core.Stmt), ApW o tb (walkPH H X cl fs np ss)
   | [], _, _, _ => rfl
   | s :: ss, st, c, hb => by
-    show walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), (H).force (c.ap o tb))) =
-      pap o tb (walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), (H).force c)))
-    rw [forceS_eq, forceS_eq, force_ap, show (H).force c = c from forceC_eq c, chainOk_app]
+    show walkPH H X cl fs np ss
+        (walkSH H X cl fs np s (chainOk s (forceS (st.app o tb)), c.ap o tb)) =
+      pap o tb (walkPH H X cl fs np ss (walkSH H X cl fs np s (chainOk s (forceS st), c)))
+    rw [forceS_eq, forceS_eq, chainOk_app]
     have g0 : Grows c.base (chainOk s st) := hb.trans (adv_chainOk s st).gr
     rw [walkSH_ap X loc np q fs o tb s _ _ g0]
     exact walkPH_ap ss _ _ (mono_walkSH X cl np q fs s (chainOk s st) c g0).1.base
@@ -417,21 +420,6 @@ theorem pap_pap (o o' : List EInstr) (t t' : List (ℕ × Imm)) (p : St × CS) :
 theorem spanAdd_self (st : St) (c : C6) : spanAdd st st c = c := by
   show outCnt st.out (Nat.sub st.pc st.pc) c = c
   rw [show Nat.sub st.pc st.pc = 0 from Nat.sub_self _, outCnt_zero]
-
-/-- A top-level statement's named values from `nm`, as the hooks name them on a path without failures (`stmtStep`'s,
-an `ite`'s selector). -/
-def nmStmt (q : Q) : Core.Stmt → ℕ → ℕ
-  | .atom a, nm => addN q nm (atomUses a)
-  | .ite cv _ _, nm => addN q nm [cv]
-  | .call _ args rets, nm => addN q (addN q nm args) rets
-  | .callIf cv _ args, nm => addN q nm (cv :: args)
-  | .dispatch _ _ args rets, nm => addN q (addN q nm args) rets
-  | _, nm => nm
-
-/-- The named values past top-level statements `ss` from `nm`: the windows' named values, which the kernel compares
-with the walk's. -/
-def nmTop (q : Q) (ss : List Core.Stmt) (nm : ℕ) : ℕ :=
-  List.rec (motive := fun _ ↦ ℕ → ℕ) (fun nm ↦ nm) (fun s _ r nm ↦ r (nmStmt q s nm)) ss nm
 
 end CplK
 

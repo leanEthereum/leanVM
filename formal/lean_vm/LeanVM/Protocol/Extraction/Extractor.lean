@@ -1,6 +1,7 @@
 module
 
-public import Statement.RandomPermutation
+public import Common.RandomPermutation
+public import Common.FieldLaws
 public import Statement.Prover.Witness
 
 /-!
@@ -36,7 +37,8 @@ size bound and a budget (`LeanVM.extractorComputedBy`, `Statement/CostMachine.le
 indices and the public boundary (`powIndex`, `gLogIn`, `boundaryOK`,
 `Statement/Prover/Witness.lean`) are the statement's, for the honest prover.
 
-**Credits.** `K` is CompPoly's `BF64` (github.com/Verified-zkEVM/CompPoly at
+**Credits.** `K`'s field laws are read through CompPoly's `BF64` (`Common.FieldLaws`;
+github.com/Verified-zkEVM/CompPoly at
 `572f997390aa4fc131ef30b1186fa1dcf292ca10`, Apache-2.0, Nicolas Schleicher). The inverse
 novel-basis transform is the inverse additive NTT of Lin, Chung and Han (FOCS 2014), as in
 Diamond and Posen, *Polylogarithmic proofs for multilinears over binary towers* (2024),
@@ -50,8 +52,6 @@ namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-open CompPoly
-
 /-! ### 1. The announced sizes and the stack's root -/
 
 /-- `verify_execution`'s steps 1 and 2 (`lib.rs`): read the announced sizes, then
@@ -165,8 +165,6 @@ namespace LeanVM.Extraction
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Parameters.Whir LeanVM.Protocol.KeccakHash
-open CompPoly
-
 /-- The stack of `2^μ` words whose lane `u` is `cs[u]`: cell `i` is entry `i mod 2^κ` of lane
 `⌊i / 2^κ⌋`, `κ = μ − 6` (of a decoded lane's `2^(κ+1)` coefficients, its low part). -/
 def stackOf (μ : ℕ) (cs : List (Array K)) : Vector K (2 ^ μ) :=

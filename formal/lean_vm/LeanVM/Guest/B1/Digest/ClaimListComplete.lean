@@ -17,6 +17,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Digest.ClaimListCBigDefs
 public import LeanVM.Guest.B1.Digest.ClaimListCChk
 public import LeanVM.Guest.B1.Digest.LoopComplete
+import Mathlib.Tactic.Ring
 
 /-!
 # `claim_list_digest`, completely

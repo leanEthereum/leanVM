@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Pops
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.StmtsAppend
+import Mathlib.Data.List.Basic
 
 /-!
 # Pops, generically

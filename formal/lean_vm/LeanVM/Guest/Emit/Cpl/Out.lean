@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.Emit.EmitK
+import Mathlib.Data.Nat.Bitwise
+import Mathlib.Order.Basic
 
 /-!
 # The emitter's output

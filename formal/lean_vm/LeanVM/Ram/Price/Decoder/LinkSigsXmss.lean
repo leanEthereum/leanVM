@@ -7,7 +7,7 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 /-!
 # Compiled prices: leanXMSS's signature off its frame
 
-`xmssSigR` (`Guest/DecodeR/Xmss.lean`) reads `117` cells of `main_loop2`'s frame and the
+`xmssSigR` (`Guest/DecodeR/Main.lean`) reads `117` cells of `main_loop2`'s frame and the
 exponents of `20` of them off the lane table: **`xmssSig_le`**.
 -/
 

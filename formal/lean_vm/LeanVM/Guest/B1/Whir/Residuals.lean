@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.ResLoop
 public import LeanVM.Guest.B1.Whir.LrSound
 public import LeanVM.Guest.B1.Whir.SlowSpec
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Tactic.Ring
 
 /-!
 # The residuals

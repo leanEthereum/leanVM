@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Gkr.Round
 public import LeanVM.Guest.B1.Sumcheck.Gkr
 import LeanVM.Guest.B1.Tables.Basic
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
 
 /-!
 # GKR rounds, completely

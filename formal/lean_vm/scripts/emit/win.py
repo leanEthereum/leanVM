@@ -208,6 +208,36 @@ def sels(body, acc=0):
     return acc
 
 
+def named(params, body, at):
+    """The selectors named (`CplK.addN`) before each top-level statement offset in `at`, as
+    `CplK.hooks` names them."""
+    sl = sels(body)
+
+    def add(nm, vs):
+        for v in vs:
+            if sl >> v & 1:
+                nm |= 1 << v
+        return nm
+
+    def stmt(nm, x):
+        t = x[0]
+        if t == 'a':
+            return add(nm, K._atom_uses(x[1]))
+        if t == 'ite':
+            return add(nm, [x[1]])
+        if t == 'call':
+            return add(add(nm, x[2]), x[3])
+        if t == 'callIf':
+            return add(nm, [x[1]] + list(x[3]))
+        if t == 'dispatch':
+            return add(add(nm, x[3]), x[4])
+        return nm
+    pre = [add(0, params)]
+    for x in body:
+        pre.append(stmt(pre[-1], x))
+    return [pre[a] for a in at]
+
+
 def next_cells(prog, k):
     """The next frame's cells of the tail call's arguments (`B2C.nextCells`), as `cplk.Chk` has them."""
     D = prog.D
@@ -266,9 +296,13 @@ def texts(P, k, header, guest, sig_imports, site):
                  'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i][0]))) for i in range(len(ws)))
     d += ('/-- `%s`: the named values at the entry. -/\n' % k +
           'noncomputable def emitN0 : ℕ := Emit.CplK.addN emitQ 0 core.params\n\n')
+    # the named values as literals: a window's walk leaves them unevaluated (`CplK.hooks` forces
+    # nothing), and the kernel compares them with a literal by evaluating them, with a term by
+    # unfolding both
+    nms = named(*P.prog.D['core'][k], [w[0] for w in ws])
     d += ''.join('/-- `%s`: the named values at window %d. -/\n' % (k, i) +
-                 'noncomputable def emitN%d : ℕ := Emit.CplK.nmTop emitQ (Emit.seg core.body %d %d) emitN%d\n\n'
-                 % (i, ws[i - 1][0], ws[i][0], i - 1) for i in range(1, len(ws)))
+                 'noncomputable def emitN%d : ℕ := nat_hex%% "%x"\n\n' % (i, nms[i])
+                 for i in range(1, len(ws)))
     # sharing's companion at each window (`WinEqCS`): the entry's from `ShareK.c0Of`, the others read off `sharek.py`
     lkc = P.lkc(k)
     D = P.prog.D

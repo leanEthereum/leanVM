@@ -14,6 +14,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.B1.Da.LevelsCDefs
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.NormNum
 
 /-!
 # Placed completeness, the shared part

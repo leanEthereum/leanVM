@@ -18,6 +18,7 @@ import LeanVM.Guest.B1.Digest.ClaimListCLast
 import LeanVM.Guest.B1.Sig.CwComplete
 import LeanVM.Guest.Value.Bits
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.Ring
 
 /-!
 # The gap walk, the parts

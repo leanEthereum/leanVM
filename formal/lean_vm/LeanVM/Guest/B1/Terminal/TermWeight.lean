@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Terminal.TermCompleteB
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.LitRef
 public import LeanVM.Guest.Budget.FlatShape
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The terminal within its weights

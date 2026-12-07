@@ -14,6 +14,7 @@ import LeanVM.Guest.CoreMode.PairJumpC
 import LeanVM.Guest.CoreMode.HeapCRun
 import LeanVM.Guest.CoreMode.PairC
 import LeanVM.Parameters.Field
+import Mathlib.Tactic.NormNum
 
 /-!
 # The core route's frame interface, proved

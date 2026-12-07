@@ -14,6 +14,8 @@ public import LeanVM.Guest.B1.Da.AtBase
 public import LeanVM.Guest.B1.Main.RelAtInP
 import LeanVM.Guest.B1.Digest.ChildListComplete
 import LeanVM.Guest.Memory.GuestWf
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # The gap walk's helpers, with their pops

@@ -18,6 +18,9 @@ public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 public import LeanVM.Guest.Data.NameStrings
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Group.Nat.Defs
+import Mathlib.Algebra.Order.Group.Nat
 
 namespace LeanVM.Guest.B1.Main
 

@@ -13,6 +13,8 @@ public import LeanVM.Guest.B1.Digest.LoopAtP
 import LeanVM.Guest.B1.Digest.MonoAtP
 import LeanVM.Guest.B1.Digest.ChildListComplete
 import LeanVM.Guest.B1.Digest.ChildListCLast
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Ring
 
 /-!
 # The walk by hinted indices' helpers, with their pops

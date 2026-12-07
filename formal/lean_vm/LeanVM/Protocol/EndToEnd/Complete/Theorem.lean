@@ -10,6 +10,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.Ring
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
 public import LeanVM.Facts.Verifier
+import Common.Log2Ceil
 
 /-!
 # Perfect completeness of the leanVM verifier

@@ -87,7 +87,7 @@ end
 
 * `rounds_sound`, `batch_sound`, `children_sound`, `runProof_batchAny`, `batch_rom`,
   `batch_rom_bits`, and in the random-permutation model `batch_rpm`, `batch_rpm_bits` and the
-  transfer they use, `LeanVM.Rpm.detRun_le_rom`, rest on Lean's three standard axioms.
+  transfer they use, `LeanVM.RpmVcv.detRun_le_rom`, rest on Lean's three standard axioms.
 * The random-oracle theorem's seeding is the batching's seed (`FiatShamirState::from_label`), and
   has no hash answer carried by a later hash step (so `failBound` is `5N / 2^256`).
 * The count is absorbed as `g^n` and three zeros, a whole rate.
@@ -136,9 +136,10 @@ open LeanVM.Guest.Batch
 #guard_msgs in
 #print axioms LeanVM.Guest.Batch.batch_rpm_bits
 
-/-- info: 'LeanVM.Rpm.detRun_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms LeanVM.Rpm.detRun_le_rom
+/-- info: 'LeanVM.RpmVcv.detRun_le_rom' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanVM.RpmVcv.detRun_le_rom
 
 /-- The seeding, deployed, is `batchSeed`; no hash answer is carried by a later step. -/
 example : Id.run (batchSeedOf.run keccak256 keccakF1600) = LeanVM.Guest.Batch.batchSeed ∧
@@ -301,8 +302,9 @@ example : keccakOuts 844 1 = [844] := rfl
 
 /-- The instruction's read addresses are the offsets `keccakIns`, its written ones `keccakOuts`. -/
 example (c : Fin 13) :
-    keccakInputCellOffset ![addressOfIndex 139, addressOfIndex 140, addressOfIndex 141,
-        addressOfIndex 142] (addressOfIndex 143) (addressOfIndex 147) (addressOfIndex 29) c =
+    keccakInputCellOffset (LeanVM.Semantics.quad (addressOfIndex 139) (addressOfIndex 140)
+        (addressOfIndex 141) (addressOfIndex 142)) (addressOfIndex 143) (addressOfIndex 147)
+        (addressOfIndex 29) c =
       addressOfIndex ((keccakIns 139 140 141 142 143 147 29).getD c 0) := by
   rw [keccakInOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
 
@@ -708,7 +710,8 @@ example (iv : Digest256) (v : E) (hints : BatchingHints) :
   have hlog : Nat.log2 bytecode.length = 23 := by rw [bytecode_length, Nat.log2_two_pow]
   refine ⟨⟨[], [], [], none, hints⟩, ?_⟩
   unfold NodeRelation SignatureClaimsHeld DaDigestHeld ChildrenProven DeferredClaimBatched
-  refine ⟨⟨by simp, by simp, by simp [emptyStatement], by simp [emptyStatement]⟩,
+  refine ⟨⟨by simp, by simp, ⟨[], by simp [emptyStatement], by simp⟩,
+    ⟨[], by simp [emptyStatement], by simp⟩⟩,
     by simp [emptyStatement], by simp, ?_⟩
   simp [emptyStatement, BytecodeClaim.HasZeroPoint, hlog]
 
@@ -1497,7 +1500,8 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
 
 /-! ### `verify_log2_ceil` -/
 
-example : max 0 (log2Ceil 5) = 3 ∧ max 4 (log2Ceil 5) = 4 ∧ log2Ceil 8 = 3 ∧ log2Ceil 0 = 0 := by
+example : max 0 (LeanVM.log2Ceil 5) = 3 ∧ max 4 (LeanVM.log2Ceil 5) = 4 ∧ LeanVM.log2Ceil 8 = 3 ∧
+    LeanVM.log2Ceil 0 = 0 := by
   decide
 -- For `W = 5` the guest's product `(E(W mod 2^L) + E(W))·(E(W) + E(2^L))` vanishes at `L = 3`
 -- and not at `L = 2`: so `L = 3` passes the upper bound and the minimality (at

@@ -16,6 +16,8 @@ public import Statement.Prover.Witness
 public import Clean.Circuit.Formal
 public import Clean.Utils.Tactics.CircuitProofStart
 import Mathlib.Algebra.CharP.Two
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
 public import LeanVM.Arithmetization.Channels
 import LeanVM.GetElemDecide
 import LeanVM.Parameters.Field
@@ -659,6 +661,12 @@ theorem keccak_free_complete {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
     hwr 0 (by rcases mode with ⟨_, _, _ | _ | _⟩ | _ | _ <;>
       simp [KeccakMode.cellCount, KeccakOutputCells.cellCount]),
     fun h ↦ hwr 1 (hf.outTwo_iff.mp h), fun h c hc ↦ hwr c ((hf.outAll_iff hc c.isLt).mp h)⟩
+
+/-- Fix a layout: its flag is `0` or `1`, and each limb `a + flag·a + flag·b` a read carries
+(`layout_limb`) is the lane `a` of the even layout or `b` of the odd one. -/
+local macro "layout_limbs" loc:(Lean.Parser.Tactic.location)? : tactic =>
+  `(tactic| simp only [layoutFlagWord, Bool.false_eq_true, ↓reduceIte, zero_mul, one_mul,
+    add_zero, zero_add, CharTwo.add_self_eq_zero] $[$loc]?)
 
 /-! ## The table -/
 

@@ -9,6 +9,8 @@ module
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.VkKidsB
 public import LeanVM.Guest.Count.Words
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Algebra.Order.BigOperators.Group.List
 
 /-!
 # `verify_keccak` within its words

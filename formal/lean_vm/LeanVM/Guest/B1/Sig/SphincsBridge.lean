@@ -9,6 +9,7 @@ module
 
 import Sphincs.Codec
 public import Statement.LeanSphincs
+import Mathlib.Tactic.Conv
 
 /-!
 # leanSPHINCS's verification by stages

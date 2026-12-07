@@ -241,7 +241,7 @@ theorem skelWitness_represents (prog : LeanIsaProgram) (input : PublicInput) {T 
     AssignmentRepresents (skelWitness prog input T.memory S hκ hrows) T where
   κ_eq := imageOf_fst_of_memRows (memRows_skelWitness prog input T.memory S hκ hrows) hκ
   image_eq := fun i hi ↦
-    imageOf_apply_of_memRows (memRows_skelWitness prog input T.memory S hκ hrows) hκ i _
+    imageOf_apply_of_memRows (memRows_skelWitness prog input T.memory S hκ hrows) hκ i hi
   regs_embed := by
     intro k hk
     have hlen : T.regs.length = T.stepCount + 1 := Execution.regs_length hv

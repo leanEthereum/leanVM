@@ -1,9 +1,6 @@
 module
 
 public import Mathlib.Basic.ENNReal.Inv
-public import Mathlib.Tactic.GCongr
-public import Mathlib.Tactic.Ring
-public import Mathlib.Tactic.NormNum
 
 @[expose] public section
 

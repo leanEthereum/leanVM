@@ -209,10 +209,8 @@ theorem keccakColumn_eq :
 /-- A lane word is the lane (`keccakOutputWord` below `25`). -/
 theorem outWord_lane (S : KeccakState) (l : Fin 25) :
     K.ofBits (Verifier.keccakOutputWord S l) = stateLanes S l := by
-  simp only [Verifier.keccakOutputWord, ite_eq_left l.isLt, stateLanes, K.ofLane, K.ofBits]
-  congr 1
-  apply BitVec.eq_of_toNat_eq
-  simp
+  simp only [Verifier.keccakOutputWord, ite_eq_left l.isLt, stateLanes, K.ofBits,
+    UInt64.ofNat_toNat]
 
 /-- **The output words are the permutation of the input slots**: cell `x` of output word `w` is
 word `w` of Keccak-f[1600] of the state the region's slots `0 … 24` hold at step `x`. -/

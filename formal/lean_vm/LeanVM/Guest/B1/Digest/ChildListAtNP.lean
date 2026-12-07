@@ -22,6 +22,7 @@ import LeanVM.Guest.B1.Digest.ClaimListCLast
 import LeanVM.Guest.B1.Digest.PlacedLib
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Value.Bits
+import Mathlib.Tactic.Ring
 
 /-!
 # The walk by hinted indices, placed with its pops

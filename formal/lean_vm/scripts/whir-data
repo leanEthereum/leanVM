@@ -98,7 +98,7 @@ def data(m):
     fn = f"(Fn.«{key}».core)"
     out = [HDR.format(mod=f"Data{m}", doc=f"`open_stacked__L{m}` is its template, by the kernel.",
                       imports="public import LeanVM.Guest.B1.Whir.DataSpecP\n" + fn_import(key)
-                      + "import LeanVM.Guest.KernelLit\n")]
+                      + "import LeanVM.Guest.KernelLit\nimport LeanVM.Guest.B1.Whir.TemplatesK\n")]
     out.append(f"""
 /-!
 # Size {m}
@@ -109,7 +109,7 @@ def data(m):
 
 open LeanVM.Guest.KernelLit in
 /-- The body is the template: what reads it evaluates the body's data, not the template. -/
-kernel_rfl os_body_{m} : {fn}.body = osBody (osCfg {m})
+kernel_rfl os_body_{m} : {fn}.body = osBody (osCfg {m}) on_copies
 
 theorem osData_{m} (P : Program) [Finds P {fid(name)} Fn.«{key}».core] : OsDataP P {m} :=
   fnIsP_of P {fid(name)} Fn.«{key}».core (by decide +kernel) os_body_{m} (by decide +kernel)
@@ -138,7 +138,8 @@ def thm(fname, nparams, body):
     """Function `fname`'s data theorem, for any program that finds it, and its instance at
     `coreProgram`, each its own declaration."""
     key, t = KEY[fname], tname(fname)
-    return (f'\nprivate kernel_rfl {t}_body : (Fn.«{key}».core).body = {body}\n\n/-- `{fname}`. -/\n'
+    return (f'\nprivate kernel_rfl {t}_body : (Fn.«{key}».core).body = {body} on_copies\n'
+            f'\n/-- `{fname}`. -/\n'
             f'theorem {t} (P : Program) [Finds P {fid(fname)} Fn.«{key}».core] :\n'
             f'    FnIsP P {fid(fname)} (osParams {nparams}) ({body}) :=\n'
             f'  fnIsP_of P {fid(fname)} Fn.«{key}».core (by decide +kernel) {t}_body\n',
@@ -241,7 +242,8 @@ def helpers(idx):
             mod=f"HelperData{c}", doc="Specializations of `open_stacked`'s helpers are their templates, by the kernel.",
             imports="public import LeanVM.Guest.B1.Whir.HelperT\npublic import LeanVM.Guest.B1.Whir.SlowT\n"
             "public import LeanVM.Guest.B1.Whir.DataSpecP\n"
-            + "".join(dict.fromkeys(fn_import(KEY[f]) for f, _ in chunk)) + "meta import LeanVM.Guest.KernelLit\n")
+            + "".join(dict.fromkeys(fn_import(KEY[f]) for f, _ in chunk)) + "meta import LeanVM.Guest.KernelLit\n"
+            + "import LeanVM.Guest.B1.Whir.TemplatesK\n")
             + "".join(x for _, (x, _) in chunk) + FTR)
     for c in finds:
         ks = [k for k in files if k % FIND_CHUNKS == c]

@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Digest.PairComplete
 import LeanVM.Guest.B1.Digest.MonoLasts
 import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.Budget.Bounded
+import Mathlib.Tactic.NormNum
 
 /-!
 # The walk's last claims, completely

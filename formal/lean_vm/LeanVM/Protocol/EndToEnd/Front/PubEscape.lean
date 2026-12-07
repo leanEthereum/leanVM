@@ -9,7 +9,7 @@
 module
 
 import VCVio.OracleComp.Constructions.SampleableType.Measure
-public import LeanVM.Protocol.Field
+public import LeanVM.Protocol.FieldOracle
 
 /-!
 # Escape averages of front phases

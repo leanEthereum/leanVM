@@ -37,7 +37,7 @@ def derefCellI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfInd
 def derefPcI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .pc
 def derefFpI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .fp
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
-def keccakI : LeanIsaInstruction := .keccak ![addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7] (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
+def keccakI : LeanIsaInstruction := .keccak (quad (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 6) (addressOfIndex 7)) (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
   (.cells false true .two)
 
 /-! ## The flags and the codes -/
@@ -108,8 +108,8 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry derefFpI) = some derefFpI
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .all))) =
-  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .all))) =
+  some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
       (addressOfIndex 9) (addressOfIndex 13) (.cells true false .all))
 
 /-- The literal entry of `SET_CONSTANT` decodes to it: `decode` is exact. -/
@@ -165,14 +165,14 @@ example : derefPcI ≠ derefFpI := fun h ↦ by cases h
 #guard keccakMode? (K.ofBits (4 + 16)) = none
 #guard keccakMode? (K.ofBits (1 + 4 + 16 + 2 ^ 5)) = none
 #guard keccakMode? (K.ofBits (2 ^ 13)) = none
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.window true 5))) =
-  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.window true 5))) =
+  some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
       (addressOfIndex 9) (addressOfIndex 13) (.window true 5))
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.place 2))) =
-  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.place 2))) =
+  some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
       (addressOfIndex 9) (addressOfIndex 13) (.place 2))
-#guard decode (busEntry (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))) =
-  some (.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8)
+#guard decode (busEntry (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))) =
+  some (.keccak (quad 1 g (addressOfIndex 2) (addressOfIndex 3)) (addressOfIndex 4) (addressOfIndex 8)
       (addressOfIndex 9) (addressOfIndex 13) (.cells true false .one))
 -- A flag word that is no mode's, or a nonzero slot past it, is no `KECCAK` entry.
 #guard decode #v[Opcode.keccak.busCode, addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7, addressOfIndex 8, addressOfIndex 12, addressOfIndex 13, addressOfIndex 17,
@@ -195,7 +195,7 @@ example : decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5,
   have h5 := congrArg (fun v : Vector K 13 ↦ v[5]) h
   cases i <;> simp [busEntry, Opcode.code_injective.eq_iff] at h0 h4 h5
   rename_i mode
-  cases mode <;> simp [derefFlags] at h4 h5
+  cases mode <;> simp [derefFlags, show (1 : K) ≠ 0 by decide] at h4 h5
 
 /-- The same, decided by the kernel. -/
 example : decode #v[Opcode.deref.busCode, addressOfIndex 4, 1, addressOfIndex 5, 1, 1, 0, 0, 0, 0,

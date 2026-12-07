@@ -9,6 +9,7 @@
 
 module
 
+public import Common.FieldLaws
 public import Statement.Verifier.Lib
 
 /-!

@@ -693,13 +693,8 @@ ram_compile useDep := useDep
 
 open LeanVM.Parameters (K E) in
 /-- `K`'s embedding in `E`, through its limbs. -/
-def embed (a : K) : E := CompPoly.Extension.Ext.ofBase a
+def embed (a : K) : E := LeanVM.Parameters.ofK a
 
-open LeanVM.Parameters (K E) in
-theorem ofBase_eq (a : K) : (CompPoly.Extension.Ext.ofBase a : E) = E.ofLimbs a 0 :=
-  LeanVM.Parameters.ofK_eq_ofLimbs a
-
-ram_rewrite ofBase_eq
 ram_compile embed := embed
 
 #check @readNz.costSpec

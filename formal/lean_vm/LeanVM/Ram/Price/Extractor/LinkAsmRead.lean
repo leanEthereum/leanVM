@@ -589,35 +589,35 @@ theorem readProof_price {i : ℕ} {π : Proof} (h : At A i (CostMachine.encode �
 queries, `600` of the proof. -/
 theorem readExtractorInput_price_le (prog : LeanIsaProgram) (input : PublicInput)
     (T : OracleQueryLog) (π : Proof)
-    (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).length < 2 ^ 190) :
+    (hA : (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).length < 2 ^ 190) :
     LeanVM.Ram.Extractor.readExtractorInputC.price
-        (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray ≤
+        (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
       1100 * (CostMachine.encode prog).length +
-        1000 * ((permutationQueries T).flatMap CostMachine.encode).length +
+        1000 * ((permutationQueriesVcv T).flatMap CostMachine.encode).length +
         600 * (CostMachine.encode π).length + 7000 := by
-  have h := at_whole (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π)
-  have hA' : (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray.size <
+  have h := at_whole (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π)
+  have hA' : (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray.size <
       2 ^ 190 := by simpa using hA
   change At _ 0 (CostMachine.encode prog ++ CostMachine.encode input.lanes ++
-    ((permutationQueries T).length :: (permutationQueries T).flatMap CostMachine.encode) ++
+    ((permutationQueriesVcv T).length :: (permutationQueriesVcv T).flatMap CostMachine.encode) ++
     CostMachine.encode π) at h
   simp only [At.append, At.cons, Nat.zero_add, List.length_append, List.length_cons,
     len_k4] at h
   obtain ⟨⟨⟨h0, h1⟩, h2, h3⟩, h4⟩ := h
-  have h4' : At (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray
+  have h4' : At (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray
       ((CostMachine.encode prog).length + 4 + 1 +
-      ((permutationQueries T).flatMap CostMachine.encode).length) (CostMachine.encode π) := by
+      ((permutationQueriesVcv T).flatMap CostMachine.encode).length) (CostMachine.encode π) := by
     rw [show ∀ a b : ℕ, a + 4 + 1 + b = a + 4 + (b + 1) from fun _ _ ↦ by omega]
     exact h4
   have hs := at_le_size h4'
   have hq := length_le_flatMap (fun x : PermutationQuery KeccakState × KeccakState ↦ by
-    rw [len_query]; omega) (permutationQueries T)
+    rw [len_query]; omega) (permutationQueriesVcv T)
   have c1 := readProgram_price h0 hA'
   have c2 := readK4_price h1 hA'
   have c3 := readQueries_price hA' _ _ h3
   have c4 := readProof_price h4' hA'
   have hlt : (CostMachine.encode prog).length + 4 <
-      (CostMachine.encodeLeanVmKnowledgeExtractorInput prog input T π).toArray.size := by omega
+      (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray.size := by omega
   rw [LeanVM.Ram.Extractor.readExtractorInputC.price_eq]
   simp only [readProgram_at h0, Nat.zero_add, readK4_at h1, len_k4, hlt, ↓reduceIte, h2,
     readQueries_at h3, readProof_at h4']

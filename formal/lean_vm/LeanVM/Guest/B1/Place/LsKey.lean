@@ -17,6 +17,8 @@ import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Whir.HelperAll
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.NormNum
 
 /-!
 # `level_residual_slow`, placed

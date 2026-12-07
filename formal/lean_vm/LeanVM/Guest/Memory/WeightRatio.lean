@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Memory.SizeTotal
 public import LeanVM.Guest.Memory.Size
+import Mathlib.Tactic.Linarith
 
 /-!
 # Weights within a ratio of the words

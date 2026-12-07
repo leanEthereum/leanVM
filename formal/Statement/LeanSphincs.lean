@@ -51,12 +51,12 @@ Then the SUF-CMA game of `Statement/SufCma.lean` with that signer, and the end s
 
 @[expose] public section
 
-open OracleComp OracleSpec ENNReal
-
 namespace Sphincs
 
 open HashSig (Message HashOutput HashInput littleEndianBytes ofLittleEndianBytes winternitzBits chainLength
   WinternitzDigit ChainStep digitSum)
+
+attribute [local instance] LeanVM.decEqFinFunction
 
 /-! ### The instance: parameters, types, and hash-input layout -/
 
@@ -141,8 +141,8 @@ structure SecretKey where
 deriving DecidableEq
 
 /-- A uniform secret key. -/
-noncomputable def sampleSecretKey : ProbComp SecretKey :=
-  SecretKey.mk <$> ($ᵗ Vector UInt8 32)
+def sampleSecretKey : Rpm.Coins SecretKey :=
+  SecretKey.mk <$> HashSig.uniformBytes 32
 
 /-- `κ`, a tree of a FORS instance. -/
 abbrev ForsTreeIndex := Fin forsTreeCount
@@ -459,7 +459,7 @@ abbrev MessageDigest := BitVec (8 * digestByteCount)
 
 /-- `D_0 ‖ D_1` as one little-endian number, call `0` in the low `256` bits. -/
 def digestValue (outputs : DigestCall → HashOutput) : Nat :=
-  ∑ call : DigestCall, (outputs call).toNat * 2 ^ (256 * call.val)
+  (List.ofFn fun call : DigestCall ↦ (outputs call).toNat * 2 ^ (256 * call.val)).sum
 
 /-- `Trunc_m(D_0 ‖ D_1)`, the first 39 bytes of the calls. -/
 def truncateMessageDigest (outputs : DigestCall → HashOutput) : MessageDigest :=
@@ -918,13 +918,13 @@ deriving DecidableEq
 
 namespace RandomPermutationModel
 
-open Common Common.SufCma
+open Rpm Rpm.SufCma
 
 /-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key,
 its public key, the deterministic signer, the verifier, and the winning condition: a forgery the
 signer did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on
 the signing requests. -/
-noncomputable def sufCmaScheme :
+def sufCmaScheme :
     Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleSecretKey
   generateKeys secretKey :=
@@ -940,14 +940,14 @@ end RandomPermutationModel
 
 section EndStatement
 
-open Common.SufCma
+open Rpm.SufCma
 
 /-- The additive constant of leanSPHINCS's bound, in units of `2^-143`. -/
 def securitySlack : Nat := 2 ^ 19
 
 /-- **leanSPHINCS in the random-permutation model**: an adversary that itself makes at most `q`
 calls of `π` and `π⁻¹` and at most `N = 1,182,000,000` signing requests forges with probability at
-most `(q + 2^19) · 2^-143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its WOTS+C
+most `(q + 2^19) / 2^143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its WOTS+C
 counter search included, key generation and the forgery's verification are not charged to `q`.
 Keys, messages and signatures are bytes, the secret key uniform: a forgery may be any
 `signatureByteCount = 9930` bytes the signer did not return for its message. Proved by

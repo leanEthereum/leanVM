@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Guest.ListK
 import Mathlib.Init
 
 /-!
@@ -13,9 +14,10 @@ import Mathlib.Init
 
 The kernel reduces a function defined by structural recursion through its `brecOn` encoding and
 its `match`, slower per element than the same function written with `List.rec`:
-`List.all`, `List.any`, `List.map`, `List.foldl`, `List.zipIdx` and `List.drop` cost the checkers
-that the kernel evaluates (`decide +kernel`) more than the work they do. `allR`, `anyR`, `mapR`,
-`foldlR`, `zipIdxR` and `dropR` are those functions by the recursor, equal to them (`allR_eq`, …).
+`List.map`, `List.zipIdx`, `List.drop` and `==` cost the checkers that the kernel evaluates
+(`decide +kernel`) more than the work they do. `mapR`, `zipIdxR`, `dropR` and `natsBeqOn` are those
+functions by the recursor, equal to them (`mapR_eq`, …); `ListK` has `List.all`, `List.any` and
+`List.foldl`'s.
 `dropR l k` is the tail of `dropR l (k - 1)`, so suffixes of one list read in increasing order cost
 the kernel a step each beyond the first, whose terms it caches within a declaration. A checker uses
 them in its hot steps, and an equation lemma states the step in the structural form its proofs
@@ -30,37 +32,28 @@ universe u v
 
 variable {α : Type u} {β : Type v}
 
-/-- `List.all`, by the recursor. -/
-noncomputable def allR (p : α → Bool) (l : List α) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) true (fun a _ r ↦ p a && r) l
-
-/-- `List.any`, by the recursor. -/
-noncomputable def anyR (p : α → Bool) (l : List α) : Bool :=
-  List.rec (motive := fun _ ↦ Bool) false (fun a _ r ↦ p a || r) l
-
 /-- `List.map`, by the recursor. -/
 noncomputable def mapR (f : α → β) (l : List α) : List β :=
   List.rec (motive := fun _ ↦ List β) [] (fun a _ r ↦ f a :: r) l
-
-/-- `List.foldl`, by the recursor. -/
-noncomputable def foldlR (f : β → α → β) (b : β) (l : List α) : β :=
-  List.rec (motive := fun _ ↦ β → β) (fun b ↦ b) (fun a _ r b ↦ r (f b a)) l b
 
 /-- `List.zipIdx`, by the recursor. -/
 noncomputable def zipIdxR (l : List α) (n : Nat) : List (α × Nat) :=
   List.rec (motive := fun _ ↦ Nat → List (α × Nat)) (fun _ ↦ []) (fun a _ r n ↦ (a, n) :: r (n + 1)) l n
 
+/-- `l = m.map f` on lists of numbers, by the recursors and `Nat.beq`: a mismatch ends the walk
+(`natsBeqOn_eq`). -/
+noncomputable def natsBeqOn (f : α → Nat) (l : List Nat) (m : List α) : Bool :=
+  List.rec (motive := fun _ ↦ List α → Bool)
+    (fun m ↦ List.rec (motive := fun _ ↦ Bool) true (fun _ _ _ ↦ false) m)
+    (fun x _ r m ↦ List.rec (motive := fun _ ↦ Bool) false
+      (fun v m _ ↦ Bool.rec (motive := fun _ ↦ Bool) false (r m) (Nat.beq x (f v))) m) l m
+
+/-- `l = m` on lists of numbers (`natsBeq_eq`). -/
+noncomputable abbrev natsBeq (l m : List Nat) : Bool := natsBeqOn (fun n ↦ n) l m
+
 /-- `List.drop`, by the recursor on the count. -/
 noncomputable def dropR (l : List α) (k : Nat) : List α :=
   Nat.rec (motive := fun _ ↦ List α) l (fun _ r ↦ r.tail) k
-
-theorem allR_eq (p : α → Bool) : ∀ l : List α, allR p l = l.all p
-  | [] => rfl
-  | a :: l => by show (p a && allR p l) = _; rw [allR_eq p l]; rfl
-
-theorem anyR_eq (p : α → Bool) : ∀ l : List α, anyR p l = l.any p
-  | [] => rfl
-  | a :: l => by show (p a || anyR p l) = _; rw [anyR_eq p l]; rfl
 
 theorem mapR_eq (f : α → β) : ∀ l : List α, mapR f l = l.map f
   | [] => rfl
@@ -69,6 +62,23 @@ theorem mapR_eq (f : α → β) : ∀ l : List α, mapR f l = l.map f
 /-- Compiled code maps by `List.map`. -/
 @[csimp] theorem mapR_eq_map : @mapR.{u, v} = @List.map.{u, v} := by
   funext α β f l; exact mapR_eq f l
+
+theorem natsBeqOn_eq (f : α → Nat) : ∀ (l : List Nat) (m : List α), natsBeqOn f l m = (l == m.map f)
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | x :: l, v :: m => by
+    show Bool.rec (motive := fun _ ↦ Bool) false (natsBeqOn f l m) (Nat.beq x (f v)) = _
+    rw [natsBeqOn_eq f l m, List.map_cons, List.cons_beq_cons]
+    cases h : Nat.beq x (f v)
+    · simp [Nat.ne_of_beq_eq_false h]
+    · simp [Nat.eq_of_beq_eq_true h]
+
+theorem natsBeq_eq (l m : List Nat) : natsBeq l m = (l == m) := by
+  rw [natsBeq, natsBeqOn_eq, List.map_id']
+
+theorem natsBeq_iff {l m : List Nat} : natsBeq l m = true ↔ l = m := by
+  rw [natsBeq_eq, beq_iff_eq]
 
 theorem dropR_eq (l : List α) : ∀ k : Nat, dropR l k = l.drop k
   | 0 => rfl

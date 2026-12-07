@@ -11,6 +11,8 @@ public import LeanVM.Guest.Memory.LoopPath
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 public import LeanVM.Guest.Memory.StaticSound
 import LeanVM.Parameters.Field
+import Mathlib.Algebra.Order.BigOperators.Group.List
+import Mathlib.Algebra.Order.Group.Nat
 
 /-!
 # Loop entries on a path

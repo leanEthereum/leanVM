@@ -21,6 +21,9 @@ import LeanVM.Guest.Value.FieldBits
 import LeanVM.Parameters.Generator
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 /-!
 # `sel_eq_nibble`, `sel_g_nibble`

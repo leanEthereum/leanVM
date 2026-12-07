@@ -8,6 +8,8 @@
 module
 
 public import Statement.Prover.Witness
+import Mathlib.Algebra.Group.Fin.Basic
+import Mathlib.Data.Fintype.Basic
 import Mathlib.Tactic.Abel
 import Mathlib.Tactic.FinCases
 

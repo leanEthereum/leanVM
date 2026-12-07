@@ -16,6 +16,7 @@ public import Common.XmssCost
 public import Common.StaticSwap
 public import Common.Transport
 public import LeanXmss.Codec
+public import LeanXmss.Vcv
 
 /-!
 # Rpm
@@ -4561,9 +4562,10 @@ calls of the adversary itself and `lifetime` signing requests, success at most
 (`romBoundAdv`), passes to the secret key `S_0` kept (`romBoundAdvFromSeed`), and moves
 to the random-permutation model by `Common.SufCma.stronglyUnforgeable_of_romBoundAdv`, whose
 indifferentiability term the worst-case costs of key generation, the signer and the verifier
-(`Common.XmssCost`) keep below one unit `2^-143`. The statement's scheme, on bytes, is the
+(`Common.XmssCost`) keep below one unit `2^-143`. The scheme in VCVio's game, on bytes, is the
 hash-query scheme through the codecs
-(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`).
+(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`), and the
+statement's game is VCVio's once read in VCVio (`XmssSecurity/Natural.lean`).
 -/
 open OracleComp OracleSpec ENNReal Common Common.SufCma
 
@@ -4577,13 +4579,13 @@ namespace RandomPermutationModel
 
 /-- **The same winning condition**, the log's answers written as bytes. -/
 theorem win_eq (log : QueryLog SigningOracleSpecFields) (forgery : Forgery) :
-    sufCmaScheme.winningCondition
+    sufCmaSchemeVcv.winningCondition
         (Transport.mapLog (Option.map SignatureFields.toSignature) log) forgery =
       schemeWithHash.win log forgery.fields := by
-  simp only [sufCmaScheme, schemeWithHash, Forgery.fields,
+  simp only [sufCmaSchemeVcv, schemeWithHash, Forgery.fields,
     Transport.signerReturnedForgery_mapLog (φ := SignatureFields.toSignature)
       SignatureFields.toSignature_fields Signature.fields_toSignature]
-  simp only [SigningTranscript.NoLeafIndexReused, SigningTranscript.NoLeafIndexReusedFields,
+  simp only [SigningTranscript.NoLeafIndexReusedVcv, SigningTranscript.NoLeafIndexReusedFields,
     Transport.mapLog, List.map_map, Function.comp_def]
 
 /-- **leanXMSS in the random-permutation model, from the hash-query scheme over `π`**: the
@@ -4591,17 +4593,17 @@ statement's game is the hash-query scheme's against the adversary read through t
 makes the same queries. -/
 theorem leanXmssStronglyUnforgeable_of_overPermutation
     (h : StronglyUnforgeable schemeWithHashFromSeed.overPermutation lifetime securitySlack 143) :
-    LeanXmssStronglyUnforgeable := by
+    LeanXmssStronglyUnforgeableVcv := by
   intro q main hq hn
-  have hgame := Transport.forgeryGame_eq schemeWithHashFromSeed sufCmaScheme id
+  have hgame := Transport.forgeryGame_eq schemeWithHashFromSeed sufCmaSchemeVcv id
     LeanXmss.PublicKeyFields.toPublicKey id (Option.map SignatureFields.toSignature)
     Forgery.fields (id_map _).symm
     (fun secretKey ↦ by
       change _ = _ <$> schemeWithHashFromSeed.overPermutation.generateKeys secretKey
       rw [overPermutation_generateKeys]
-      simp only [sufCmaScheme, KeyGenerationAndSigning.keygen, Functor.map_map, id])
+      simp only [sufCmaSchemeVcv, KeyGenerationAndSigning.keygen, Functor.map_map, id])
     (fun secretKey request ↦ by
-      simp only [sufCmaScheme, id]
+      simp only [sufCmaSchemeVcv, id]
       exact congrArg (Option.map SignatureFields.toSignature <$> ·)
         (overPermutation_sign secretKey request).symm)
     (fun publicKey forgery ↦ (Verification.verify_toPublicKey queryPermutation publicKey
@@ -4660,13 +4662,14 @@ theorem romBoundAdvFromSeed : RomBoundAdv LeanXmss.RandomPermutationModel.scheme
     Bridge.romAdversarySlack LeanXmss.lifetime :=
   LeanXmss.RandomPermutationModel.keptKey.romBoundAdv keptKey_reruns romBoundAdv
 
-/-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls of
-`π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
-`(q + 2^32) · 2^-143`. The statement's scheme is the hash-query scheme over `π` through the
-codecs (`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`), whose key
+/-- **leanXMSS in the random-permutation model, in VCVio**: an adversary that itself makes at most
+`q` calls of `π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
+`(q + 2^32) / 2^143`. The scheme is the hash-query scheme over `π` through the codecs
+(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`), whose key
 generation, signer and verifier make at most `Common.XmssCost.keygenCost`, `signCost` and
 `verifyCost` permutation calls. -/
-theorem leanXmss_rpm_security : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable := by
+theorem leanXmss_rpm_security_vcv :
+    LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeableVcv := by
   apply LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation
   have h := stronglyUnforgeable_of_romBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed
     (by norm_num) romBoundAdvFromSeed

@@ -20,6 +20,7 @@ import LeanVM.Guest.B1.KeccakGkr.LayerCG1
 import LeanVM.Guest.B1.KeccakGkr.LayerHolds
 import LeanVM.Guest.B1.KeccakGkr.LayerBody265
 import LeanVM.Guest.B1.KeccakGkr.LayerBody264
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # A layer's placement facts

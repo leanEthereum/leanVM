@@ -14,6 +14,8 @@ import LeanVM.Guest.Data.ValNames.check_opening_terminal
 public import LeanVM.Guest.B1.Terminal.Sum
 public import LeanVM.Guest.B1.Terminal.EqMath
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
 
 /-!
 # The claims' terms

@@ -21,7 +21,7 @@ length is kept, so its cut is a length test.
   absorbed distinct bytes.
 * `Sim.init`, `WF.init`: `replayInitD` on a dictionary whose tables `replayTags` are empty starts
   the simulation; a step keeps the other tables (`keeps_replayStepD`). The replay over a
-  transcript is `replayF0D` (`ReplayF0.lean`).
+  transcript is `replayF0D` (`ExtractL.lean`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -62,7 +62,7 @@ theorem eq_of_blockBytes {s x x' : KeccakState} (h : blockBytes s x = blockBytes
   by_cases hi : i < 17
   · have h' := wordBytes_injective (hl i hi)
     simp only [UInt64.xor_right_inj] at h'
-    rw [Rpm.lane_eq_getElem _ _ (by omega), Rpm.lane_eq_getElem _ _ (by omega)] at h'
+    rw [RpmVcv.lane_eq_getElem _ _ (by omega), RpmVcv.lane_eq_getElem _ _ (by omega)] at h'
     simp [h', show i < 25 by omega]
   · have h' := congrArg (·[i - 17]?) hc
     simp only [List.getElem?_drop] at h'

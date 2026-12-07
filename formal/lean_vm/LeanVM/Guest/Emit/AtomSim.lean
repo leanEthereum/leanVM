@@ -11,6 +11,7 @@ public import LeanVM.Guest.Emit.RunSim
 import LeanVM.Guest.TrieFacts
 import LeanVM.Guest.Emit.SelOk
 import LeanVM.Parameters.Field
+import Mathlib.Algebra.CharP.Two
 
 /-!
 # Straight-line code

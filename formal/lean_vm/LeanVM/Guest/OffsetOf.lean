@@ -31,16 +31,11 @@ def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
 /-- `i` of an operand `a i`. -/
 def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
 
-/-- The four operands of `![a m0, a m1, a m2, a m3]`. -/
+/-- The four operands of `quad (a m0) (a m1) (a m2) (a m3)`. -/
 def operands4 (e : Expr) : Except String (Array Expr) := do
-  let mut e := e.consumeMData
-  let mut xs := #[]
-  while e.isAppOfArity `Matrix.vecCons 4 do
-    xs := xs.push (← operand e.appFn!.appArg!)
-    e := e.appArg!.consumeMData
-  unless e.isAppOfArity `Matrix.vecEmpty 1 && xs.size == 4 do
-    throw s!"not four operands: {e}"
-  return xs
+  let e := e.consumeMData
+  unless e.isAppOfArity `LeanVM.Semantics.quad 5 do throw s!"not four operands: {e}"
+  e.getAppArgs[1:5].toArray.mapM operand
 
 /-- The offset form of one instruction of the statement, `.xor (a i) (a j) (a l)` and so on: the
 operands' and limbs' terms. -/

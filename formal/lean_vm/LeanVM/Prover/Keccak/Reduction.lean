@@ -542,18 +542,18 @@ theorem phiTable_getD (hcol : ColAgree P col' col) (claim : KeccakClaim)
   have hj : 64 * l + b < 1600 := by omega
   rw [stAt, statesAt_24 P col _ hj, show (64 * l + b) / 64 = l by omega,
     show (64 * l + b) % 64 = b by omega, array_getD_toArray, ite_bitE,
-    hcol _ (slot_lt hx (show l < 32 by omega)), BitVec.testBit_toNat]
+    hcol _ (slot_lt hx (show l < 32 by omega)), K.testBit_lane_toNat]
 
 theorem sliceTable_getD (hcol : ColAgree P col' col) {a : List E} (ha : a.length = P + 4)
     {o z : ℕ} (ho : o < 32) (hz : z < 64) :
     ((sliceTable col' (P + 4) a).getD o #[]).getD z 0 = sliceMle P col a o z := by
   rw [sliceTable, array_getD_ofFn_lt _ ho]
   rw [(foldl_addBits (2 ^ (P + 4)) 64 (fun x ↦ (eqTable a).getD x 0)
-    (fun x ↦ (col' (x + 2 ^ (P + 4) * o)).toBitVec.toNat)).2 z hz, sliceMle]
+    (fun x ↦ (col' (x + 2 ^ (P + 4) * o)).lane.toNat)).2 z hz, sliceMle]
   refine Finset.sum_congr rfl fun x hx ↦ ?_
   have hx' := Finset.mem_range.1 hx
   rw [eqTable_getD_lt _ (by rw [ha]; exact hx'), ite_bitE, hcol _ (slot_lt hx' ho),
-    BitVec.testBit_toNat]
+    K.testBit_lane_toNat]
 
 theorem slotWeightOf_eq (w : List E) (o z : ℕ) : slotWeightOf w.toArray o z = slotW w o z := by
   simp only [slotWeightOf, slotW, array_getD_toArray]

@@ -456,14 +456,14 @@ private theorem evalMle_coordCell (q : Column I.μ) {κ : ℕ} (co : Coord I.toS
     exact evalMle_replicate _ z
   | known col =>
     refine congrArg (evalMle · z) (Vector.ext fun i hi ↦ ?_)
-    simp [M3Instance.coordCell, CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase,
+    simp [M3Instance.coordCell, CMlPolynomialEval.map,
       Vector.get_eq_getElem]
   | committed c h =>
     have ht : (Vector.ofFn fun x ↦ ofK (I.coordCell q (.committed c h) x)) =
         Vector.cast (congrArg (2 ^ ·) h)
           (CMlPolynomialEval.map (algebraMap K E) (I.column q c).values) :=
       Vector.ext fun i hi ↦ by
-        simp [M3Instance.coordCell, CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase,
+        simp [M3Instance.coordCell, CMlPolynomialEval.map,
           Vector.get_eq_getElem]
     rw [ht, coordEval, eval₂Mle, ← evalMle_cast h _ (Vector.cast h.symm z), Vector.cast_cast,
       Vector.cast_rfl]
@@ -512,7 +512,7 @@ private theorem evalMle_leaf_count (α : Fin 16 → E) (β : E) (q : Column I.μ
       (if I.rows j ≤ x.val then (1 : E) else 0) * (1 - ofK (I.padRow j c))) z = _
   refine (evalMle_add_padInd _ _ _ z).trans (congrArg (· + _) ?_)
   refine congrArg (evalMle · z) (Vector.ext fun i hi ↦ ?_)
-  simp [CMlPolynomialEval.map, Extension.Ext.algebraMap_eq_ofBase, Vector.get_eq_getElem]
+  simp [CMlPolynomialEval.map, Vector.get_eq_getElem]
 
 /-- A block's leaves have the extension `leafEval`. -/
 private theorem Source.evalMle_leaf (α : Fin 16 → E) (β : E) (q : Column I.μ) (src : Source I)
