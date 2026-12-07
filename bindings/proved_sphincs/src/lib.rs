@@ -13,9 +13,11 @@ pub const USING_PROVED_ASM: bool = cfg!(proved_sphincs_asm);
 /// Outcome of checking raw C-ABI pointer/length arguments and verifying a leanSPHINCS signature.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RawVerifyResult {
-    /// All pointers and lengths are valid and the signature verified.
+    /// All pointers were non-null and all lengths matched, and the signature verified. The caller
+    /// supplies readability and lifetime under the safety contract of [`verify_raw`].
     Valid,
-    /// All pointers and lengths are valid and the signature did not verify.
+    /// All pointers were non-null and all lengths matched, and the signature did not verify. The
+    /// caller supplies readability and lifetime under the safety contract of [`verify_raw`].
     InvalidSignature,
     /// The public key pointer was null with a non-zero length.
     PkNull,
@@ -105,6 +107,10 @@ pub unsafe fn verify_raw(
 ) -> RawVerifyResult {
     #[cfg(proved_sphincs_asm)]
     {
+        // SAFETY: `sphincs_verify_checked` dereferences the pointers only after its own null and
+        // length checks pass; then the `# Safety` contract of this function makes them point to
+        // readable buffers of those lengths, provides the stack it needs and upholds the three
+        // premises of its proof.
         match unsafe { sphincs_verify_checked(pk, pk_len, msg, msg_len, sig, sig_len) } {
             0 => RawVerifyResult::Valid,
             1 => RawVerifyResult::InvalidSignature,
@@ -145,8 +151,13 @@ pub unsafe fn verify_raw(
         if sig_len != SIG_SIZE {
             return RawVerifyResult::SigLen;
         }
+        // SAFETY: the checks above found each pointer non-null with exactly the array's length, and
+        // the `# Safety` contract of this function makes those bytes readable and unchanged for the
+        // call; `[u8; N]` has alignment 1, so any non-null pointer is aligned for it.
         let pk_arr = unsafe { &*pk.cast::<[u8; PUB_KEY_SIZE]>() };
+        // SAFETY: as for `pk_arr`, with `msg_len == MESSAGE_LEN`.
         let msg_arr = unsafe { &*msg.cast::<[u8; MESSAGE_LEN]>() };
+        // SAFETY: as for `pk_arr`, with `sig_len == SIG_SIZE`.
         let sig_arr = unsafe { &*sig.cast::<[u8; SIG_SIZE]>() };
         if verify_bytes(pk_arr, msg_arr, sig_arr) {
             RawVerifyResult::Valid

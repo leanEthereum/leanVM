@@ -519,12 +519,19 @@ fn lpq_sphincs_verify_respects_guard_pages_on_all_three_inputs() {
 
     impl Drop for GuardedBuf {
         fn drop(&mut self) {
+            // SAFETY: `GuardedBuf::new` mapped `total` bytes at `base` with `mmap`, nothing else
+            // unmaps them, and no pointer into the mapping outlives `self`.
             unsafe {
                 let _ = munmap(self.base.cast(), self.total);
             }
         }
     }
 
+    // SAFETY: each `GuardedBuf::new` copies `data` into a fresh mapping it checked succeeded, and
+    // keeps the copy within the mapping's read-write pages. The FFI calls get pointers to live
+    // local arrays or to `GuardedBuf` copies of their stated lengths, which stay mapped and
+    // unchanged until the guards drop at the end of each iteration; `take` gets buffers the
+    // library filled, and the key is destroyed once.
     unsafe {
         let message = [0x42u8; 32];
         let mut bad_message = message;

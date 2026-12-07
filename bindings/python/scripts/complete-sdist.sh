@@ -8,8 +8,9 @@
 #   At the sdist's root, it applies to the build that pip runs there.
 # - crates/experimental_tiers' manifests, whose [lib] sections maturin drops: their sources lie
 #   outside them.
-# - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s}: bindings/proved_sphincs/build.rs
-#   assembles and verifies the proved Linux leanSPHINCS assembly from these files.
+# - formal/lean_sig_asm/rustc/{SHA256SUMS,asm/signatures-*.s,asm/wrapper-*.s}:
+#   bindings/proved_sphincs/build.rs assembles and verifies the proved Linux leanSPHINCS
+#   assembly and its wrappers from these files.
 set -eu
 
 if [ "$#" -ne 1 ]; then
