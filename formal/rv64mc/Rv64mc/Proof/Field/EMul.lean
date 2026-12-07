@@ -1,26 +1,64 @@
 /-
   Rv64mc.Proof.Field.EMul
 
-  `<E as Mul>::mul` keeps its contract (`Spec.Field.EMul.spec`), over any program holding its template, from its
-  callees' contracts: Karatsuba over `clmul`, the three products folded by `reduce`.
+  **`<E as Mul>::mul` meets `EMulC`** over any program holding its template, from `clmul`'s `ClmulC`; and at the
+  faithful image (`total_image`).
+
+  The three products go through `ClmulC` (with `keepAbove`, so that the saved registers read back through the
+  calls); `reduce` is inlined, without the high words' top-bit terms the compiler knows are zero. Each limb closes by
+  `eMul_eq_halves`, `field_norm` and `ac_rfl` (`Shared/Lemmas/FieldBlocks.lean`).
+
+  ## Main results
+
+  * `total`, `total_image`
 -/
 
-import Rv64mc.Spec.Field.EMul
-import Rv64mc.Proof.Field.U128
-import Rv64mc.Gen.Tmpl.Verifier.Field.E.AsMul.Mul
-import Rv64mc.Tactic.Sym
+import Rv64mc.Proof.Shared.Contracts.Field
+import Rv64mc.Proof.Shared.Lemmas.Exec
+import Rv64mc.Proof.Shared.Lemmas.FieldBlocks
+import Rv64mc.Proof.Field.Clmul
+import Rv64mc.Gen.Link.Verifier.Field.E
+import Rv64mc.TacticH.SymTH
 
 namespace Rv64mc.Proof.Field.EMul
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Field Rv64mc.Proof.Shared
+open Rv64mc.Proof.Shared.Contracts (ClmulC EMulC)
 open Rv64mc.Gen.Verifier.Field.E.AsMul.Mul (Link tmpl)
 
-theorem ok (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Link) (hp : p[i]? = some (tmpl L)) (hL : L.WF p)
-    {need needC needR : Nat} (hnC : 80 + needC ≤ need) (hnR : 80 + needR ≤ need)
-    (hcl : Clmul.spec env p L.clmul.idx needC) (hrd : Reduce.spec env p L.reduce.idx needR) :
-    EMul.spec env p i need := by
-  rv_auto hp with [hL] using [hcl, hrd]
-  all_goals simp only [Model.eMul, ← hi128_xor, ← lo128_xor, ← hi128_shl1, ← lo128_shl1]
-  all_goals simp only [BitVec.xor_assoc, BitVec.xor_comm, xor_left_comm, append_hi_lo]
+set_option rv_sym.heap true in
+/-- **`E::mul` meets `EMulC`**, with its 80 bytes of frame above `clmul`'s need. -/
+theorem total {env : EnvH} {p : Lprog (Op Reg) Reg} {i need needC : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) (hC : ClmulC env p L.clmul.idx needC) (hn : 80 + needC ≤ need) :
+    EMulC env p i need := by
+  have hC' := keepAbove hC
+  rv_autoTH hp with [hL] using [hC']
+  · have f1 : FrameW _ _ _ := hret1_14
+    have f2 : FrameW _ _ _ := hret2_14
+    have f3 : FrameW _ _ _ := hret3_14
+    show FrameW _ _ _
+    rv_frameTH
+    all_goals simp only [hpre_2]; exact stackW_sub 80 rfl (by omega)
+  all_goals
+    rw [eMul_eq_halves]
+    field_norm
+    ac_rfl
+
+open MachineChecked.RiscV.Lift in
+/-- **`E::mul` of the faithful image meets `EMulC`**, for every `need` at least its own (`Gen.Needs`' 240), given
+`clmul`'s class mask in `env.data`. -/
+theorem total_image (env : EnvH) (hd : (0xa0000348#64, 0x8888888888888888#64) ∈ env.data) {need : Nat}
+    (hn : 240 ≤ need) :
+    EMulC env (liftProg Gen.fns) Gen.Idx.Verifier.Field.E.AsMul.Mul need :=
+  total Gen.Verifier.Field.E.AsMul.Mul.tmpl_eq Gen.Verifier.Field.E.AsMul.Mul.wf
+    (Clmul.total_image env hd le_rfl) hn
 
 end Rv64mc.Proof.Field.EMul
+
+/-- info: 'Rv64mc.Proof.Field.EMul.total_image' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Field.EMul.total_image
+
+/-- info: 'Rv64mc.Proof.Field.EMul.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Field.EMul.total

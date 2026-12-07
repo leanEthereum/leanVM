@@ -15,7 +15,7 @@
 -/
 
 import Rv64mc.Model.Whir
-import Rv64mc.Spec.Whir.Basic
+import Rv64mc.Spec.Transcript.Repr
 
 namespace Rv64mc.Proof.Whir.SubspaceAtW
 
@@ -62,14 +62,6 @@ theorem elt_eq (rs is : List K) (x : K) (j : Nat) (h : j < (Model.subspaceAtLoop
       | succ j =>
         simp only [Model.subspaceAtLoop, List.getElem_cons_succ]
         exact ih is (step r x) j (by simpa [Model.subspaceAtLoop, step] using h)
-
-/-- The words of the first `j + 1` elements: those of the first `j`, then `bas j * inverses[j]`. -/
-theorem take_succ (rs is : List K) (x : K) (j : Nat) (hr : j < rs.length) (hi : j < is.length) :
-    Spec.Whir.kWords ((Model.subspaceAtLoop rs is x).take (j + 1)) =
-      Spec.Whir.kWords ((Model.subspaceAtLoop rs is x).take j) ++ [(bas rs x j * is[j]).toBitVec] := by
-  have hl : j < (Model.subspaceAtLoop rs is x).length := by rw [length_at]; omega
-  rw [List.take_add_one, List.getElem?_eq_getElem hl, elt_eq rs is x j hl]
-  simp [Spec.Whir.kWords]
 
 theorem toBitVec_add (a b : K) : (a + b).toBitVec = a.toBitVec ^^^ b.toBitVec := rfl
 

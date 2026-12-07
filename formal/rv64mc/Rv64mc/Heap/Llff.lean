@@ -14,7 +14,7 @@
 
   **The exception**: `HoleList.deallocate` of a block at `bottom + 8` in front of the first hole. There 0.10.6's
   `try_insert_back` merges the node down to `bottom` but returns the cursor at the unmerged block, and the code merges
-  on from a node the model does not have (`Rv64mcFaithful/ProofF/Alloc/DeallocateCex.lean`). No block in use starts
+  on from a node the model does not have (`Rv64mcFaithful/Proof/Alloc/DeallocateCex.lean`). No block in use starts
   there (`Canon.addr_ne`), so the model is exact on every state a canonical heap reaches; the corrected contract of
   `deallocate` (`DeallocateDefs.DeallocSpecTC`) excludes that pointer.
 

@@ -54,7 +54,6 @@ import Rv64mc.Tactic.Steps
 import Rv64mc.Tactic.Addr
 import Rv64mc.Tactic.Frame
 import Rv64mc.Tactic.Heap
-import Rv64mc.Core.ReprLemmas
 import Rv64mc.Core.ReprBytes
 
 namespace Rv64mc.Tactic.Sym

@@ -1,35 +1,48 @@
 /-
   Rv64mc.Proof.Hash.KeccakF.Loop
 
-  `keccak_f`'s round loop, from its head (instruction 116) with `k` rounds left, composed of the parts `R1` to `R4`.
+  `keccak_f`'s round loop on the faithful image, from its head (label 58) with `k` rounds left: `Total.loop` with
+  the rounds left as the measure, each round θ's `d` (`Theta1.theta1_ok`), θ's first twenty lanes stored
+  (`Theta2.theta2_ok`), the last five and `memset` (`Theta3.theta3_ok`),
+  the `π` loop (`PiLoop.pi_entry`, `PiLoop.pi_loop`), χ and ι to the head with a round fewer or to the epilogue
+  (`Chi.chi_ok`).
 
   ## Main results
 
   * `loop_ok`
 -/
 
-import Rv64mc.Proof.Hash.KeccakF.R1
-import Rv64mc.Proof.Hash.KeccakF.R2
-import Rv64mc.Proof.Hash.KeccakF.R3
-import Rv64mc.Proof.Hash.KeccakF.R4
+import Rv64mc.Proof.Hash.KeccakF.Theta1
+import Rv64mc.Proof.Hash.KeccakF.Theta2
+import Rv64mc.Proof.Hash.KeccakF.Theta3
+import Rv64mc.Proof.Hash.KeccakF.PiLoop
+import Rv64mc.Proof.Hash.KeccakF.Chi
 
 namespace Rv64mc.Proof.Hash.KeccakF
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Proof.Hash.KeccakFT
-open Rv64mc.Gen.Verifier.Hash.KeccakF
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV
+open Rv64mc.Gen.Verifier.Hash.KeccakF (Link tmpl)
+open Rv64mc.Proof.Mem (MemsetGH)
 
-variable {env : Env} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} {needC : Nat} {Q : State rvIsa → Prop}
-  {ws : List Word} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-
-/-- **The round loop**, by `Total.loop` with the rounds left as the measure: each round θ (`r1_ok`), the `π` loop
-    (`r2_ok`), χ and ι (`r3_ok`), the test (`r4_ok`). -/
-theorem loop_ok (C : CtxF env p i L needC Q ws ret top rest regs m) :
-    ∀ k r M, HeadF env ret top regs m ws k r M → k ≤ 24 →
-      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 116, ret, top⟩ :: rest, r, M⟩ := by
-  intro k r M hH hk
-  refine Total.loop (I := rvIsa) (fun k r M => HeadF env ret top regs m ws k r M ∧ k ≤ 24)
-    (fun k r M ⟨hH, hk⟩ ih => r1_ok C (r2_ok C (fun r M hB => r3_ok C hk (fun r M hP => r4_ok C
-      (fun r M hH' => ih (k - 1) r M (by have := hH.1.2.2.2; omega) ⟨hH', by omega⟩) hP) hB) 25) hH)
-    k r M ⟨hH, hk⟩
+/-- **The round loop**, from its head with `k` rounds left, to the epilogue. -/
+theorem loop_ok {env : EnvH} {p : Lprog (Op Reg) Reg} {i : Nat} {L : Link} (hp : p[i]? = some (tmpl L))
+    (hL : L.WF p) {needS : Nat} (hset : MemsetGH env p L.memset.idx needS)
+    {Q : State rvIsa → Prop} {ret top : Word} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
+    {ws : List Word} (C : Ctx env L top regs m) (hneed : env.stackLimit.toNat + (640 + needS) ≤ top.toNat)
+    (hws : ws.length = 25)
+    (hexit : ∀ R M, ExitIn env ret top regs m ws R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 750, ret, top⟩ :: rest, R, M⟩) :
+    ∀ k R M, Head env L ret top regs m ws k R M →
+      rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨i, 116, ret, top⟩ :: rest, R, M⟩ := by
+  intro k R M hH
+  refine Total.loop (I := rvIsa) (Head env L ret top regs m ws) (fun k R M hH ih => ?_) k R M hH
+  have hk0 := hH.2.2.1
+  exact theta1_ok hp C (fun R M hD => theta2_ok hp C hws (fun R M hT => theta3_ok hp hL hset C hneed hws
+    (fun R M hO => pi_entry hp C (fun R M hI => pi_loop hp C hws (fun R M hC => chi_ok hp C hws
+      (fun R M hH' => ih (k - 1) R M (by omega) hH') hexit hC) 25 R M hI) hO) hT) hD) hH
 
 end Rv64mc.Proof.Hash.KeccakF
+
+/-- info: 'Rv64mc.Proof.Hash.KeccakF.loop_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Rv64mc.Proof.Hash.KeccakF.loop_ok

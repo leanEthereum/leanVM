@@ -2,7 +2,7 @@
   Rv64mc.Heap.Frame
 
   The heap framework's contract shape: what replaces today's bump-pointer frame (`Env.Frame`, `Fits`, `BudgetStop`,
-  the word `NEXT`) once the guest allocates with `linked_list_allocator`. `campaign/faithful/heap-framework.md`
+  the word `NEXT`) once the guest allocates with `linked_list_allocator`. `notes/heap-framework.md`
   section 5 is the argument; this module states the definitions and proves how they compose, on the model.
 
   **Ghost state.** A contract quantifies, outside `HoldsT`, over the ghost allocator `h : LHeap` and the blocks in

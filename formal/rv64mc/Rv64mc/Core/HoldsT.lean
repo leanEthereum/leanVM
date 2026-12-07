@@ -95,9 +95,6 @@ theorem of_set {d : Reg} {e : Expr Reg} (hf : p[fn]? = some fd) (hi : fd.body[pc
     WinOk p ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
   of_opn hf hi trivial
 
-/-- A returned program is at no instruction. -/
-theorem nil : WinOk p ⟨[], regs, m⟩ := fun _ h => nomatch h
-
 end WinOk
 
 /-! ## Where the windows lie -/
@@ -128,49 +125,6 @@ structure Windows (env : Env) (top : Word) (m : MachineState) : Prop where
 namespace Windows
 
 variable {env : Env} {top a : Word} {w : Nat} {m : MachineState}
-
-/-- An access on the stack, from `stackLimit` to the stack window's end, is in a window: the callee's own frame, or an
-    object of a caller's at or above the callee's stack top. -/
-theorem stackObj (h : Windows env top m) (hlo : env.stackLimit.toNat ≤ a.toNat) (hhi : a.toNat + w ≤ 0xc0000000) :
-    inWindow a w = true := by
-  have := env.layout
-  have := h.nextAddr_ge
-  exact inWindow_iff.2 <| .inr ⟨by omega, by omega⟩
-
-/-- An access within the stack, between `stackLimit` and the stack top, is in a window. -/
-theorem stack (h : Windows env top m) (hlo : env.stackLimit.toNat ≤ a.toNat) (hhi : a.toNat + w ≤ top.toNat) :
-    inWindow a w = true :=
-  h.stackObj hlo (by have := h.top_le; omega)
-
-/-- An access from the input and heap window's start to the heap's end is in a window: the input, an object allocated
-    before the call, or the heap from `NEXT` on. -/
-theorem heapObj (h : Windows env top m) (hlo : 0x10000000 ≤ a.toNat) (hhi : a.toNat + w ≤ env.heapEnd.toNat) :
-    inWindow a w = true := by
-  have := h.heapEnd_le
-  exact inWindow_iff.2 <| .inl ⟨by omega, by omega⟩
-
-/-- An access within the heap, from `NEXT` to the heap's end, is in a window. -/
-theorem heap (h : Windows env top m) (hlo : (env.next m).toNat ≤ a.toNat) (hhi : a.toNat + w ≤ env.heapEnd.toNat) :
-    inWindow a w = true :=
-  h.heapObj (by have := h.next_ge; omega) hhi
-
-/-- `NEXT` itself is in a window, below a stack top at least `stackLimit`. -/
-theorem nextAddr (h : Windows env top m) (hs : env.stackLimit.toNat ≤ top.toNat) :
-    inWindow env.nextAddr 8 = true := by
-  have := env.layout
-  have := h.top_le
-  have := h.nextAddr_ge
-  exact inWindow_iff.2 <| .inr ⟨by omega, by omega⟩
-
-/-- A static data word is in a window. -/
-theorem data (h : Windows env top m) {q : Word × Word} (hq : q ∈ env.data) : inWindow q.1 8 = true :=
-  (h.data_ok q hq).1
-
-/-- An access within a static data word is in a window. -/
-theorem dataSub (h : Windows env top m) {q : Word × Word} (hq : q ∈ env.data) (hlo : q.1.toNat ≤ a.toNat)
-    (hhi : a.toNat + w ≤ q.1.toNat + 8) : inWindow a w = true := by
-  have := inWindow_iff.1 (h.data hq)
-  exact inWindow_iff.2 (by omega)
 
 /-- **A store in a window hits no code**: SP1's `noCodeAt` holds. From machine-checked's `noCodeAt_of_codeWithin`. -/
 theorem noCodeAt (h : Windows env top m) (ha : inWindow a w = true) (hw : 0 < w) :
@@ -220,53 +174,5 @@ def HoldsT (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (need : Nat)
     (Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop := fun _ _ _ _ => False) : Prop :=
   rvIsa.TContract p stmtCtx (WinOk p) i (HoldsT.pre env need Pre) (HoldsT.post env Post Out)
     (fun _ _ regs m r' m' => Stop regs m r' m')
-
-namespace HoldsT
-
-variable {env : Env} {p : Lprog (Op Reg) Reg} {f : Nat} {need : Nat}
-  {Pre : (Reg → Word) → MachineState → Prop}
-  {Post : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-  {Out : (Reg → Word) → MachineState → Word → Prop}
-  {Stop : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-
-/-- The contract as `Total/Contract.lean`'s. -/
-theorem contract (h : HoldsT env p f need Pre Post Out Stop) :
-    rvIsa.TContract p stmtCtx (WinOk p) f (HoldsT.pre env need Pre) (HoldsT.post env Post Out)
-      (fun _ _ regs m r' m' => Stop regs m r' m') := h
-
-/-- **A call through a total contract**: the target reaches the callee, the stack has `need` bytes, the invariants,
-    `Windows` at the stack pointer and `Pre` hold with `ra` the return address, `Q` holds at every halt with a nonempty
-    stack and `Stop`, and the run is total from every state the callee returns in, after the call. -/
-theorem call (h : HoldsT env p f need Pre Post Out Stop) {fn pc : Nat} {fd : Lfundef (Op Reg) Reg}
-    {ret rv top : Word} {tgt : Target Reg} {rest : List Frame} {regs : Reg → Word} {m : MachineState}
-    {Q : State rvIsa → Prop} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lcall ret tgt))
-    (hc : rvIsa.callee p regs tgt = some f) (hstack : env.stackLimit.toNat + need ≤ (regs .x2).toNat)
-    (hst : env.Static m) (hnext : (env.next m).toNat ≤ env.heapEnd.toNat) (hpre : Pre (updReg regs .x1 ret) m)
-    (halign : (regs .x2).toNat % 16 = 0) (hwin : Windows env (regs .x2) m)
-    (hstop : ∀ fr st r' m', Stop (updReg regs .x1 ret) m r' m' → rvIsa.accept p stmtCtx ⟨fr :: st, r', m'⟩ →
-      Q ⟨fr :: st, r', m'⟩)
-    (hk : ∀ r' m', AbiRegs (regs .x2) (updReg regs .x1 ret) r' →
-      env.Frame (regs .x2) (Out (updReg regs .x1 ret) m) m m' → env.Static m' → m'.code = m.code →
-      Post (updReg regs .x1 ret) m r' m' → rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.call_contract hf hi h hc (WinOk.of_ne hf hi nofun)
-    ⟨⟨⟨by simp [updReg_apply], by simp [updReg_apply]⟩, hstack, hst, hnext, hpre, halign⟩, hwin⟩
-    hstop fun r' m' ⟨⟨ha, hfr, hs, hp⟩, hc⟩ => hk r' m' ha hfr hs hc hp
-
-/-- **More stack than a contract needs is enough.** -/
-theorem mono_need (h : HoldsT env p f need Pre Post Out Stop) {need' : Nat} (hn : need ≤ need') :
-    HoldsT env p f need' Pre Post Out Stop :=
-  fun Q ret top rest regs m ⟨⟨he, hs, hrest⟩, hw⟩ hstop hk =>
-    h Q ret top rest regs m ⟨⟨he, by omega, hrest⟩, hw⟩ hstop hk
-
-/-- **A larger stopping set**, where the precondition holds. -/
-theorem mono_stop (h : HoldsT env p f need Pre Post Out Stop)
-    {Stop' : (Reg → Word) → MachineState → (Reg → Word) → MachineState → Prop}
-    (hs : ∀ regs m r' m', Pre regs m → Stop regs m r' m' → Stop' regs m r' m') :
-    HoldsT env p f need Pre Post Out Stop' :=
-  Isa.TContract.mono h (fun _ _ _ _ hp => hp) (fun _ _ _ _ _ _ _ hp => hp)
-    fun _ _ _ _ _ _ hp hst => hs _ _ _ _ hp.1.2.2.2.2.1 hst
-
-end HoldsT
 
 end Rv64mc

@@ -1,12 +1,13 @@
-# The types whose layouts `scripts/type-layouts.sh --legacy` writes to Rv64mc/Gen/Layouts.lean (namespace
-# Rv64mc.Layouts), for the legacy guest; layoutsF.txt names the faithful guest's.
+# The types whose layouts `scripts/type-layouts.sh` writes to Rv64mc/GenF/Layouts.lean (namespace
+# Rv64mc.GenF.Layouts), for the faithful guest (guest/, crates/verifier itself).
 #
-#   dump NAME MODULE TYPE   the layout rustc computes for TYPE, as written in MODULE (a file of the verifier's no_std
-#                           copy, `main` for the guest's own), read from `#[rustc_dump_layout(debug)]`: size, alignment,
+#   dump NAME MODULE TYPE   the layout rustc computes for TYPE, as written in MODULE (a file of the verifier,
+#                           `main` for the guest's own), read from `#[rustc_dump_layout(debug)]`: size, alignment,
 #                           each field's offset (named from the source's declaration), and for an enum its tag's
 #                           offset, size and encoding with each variant's tag value and field offsets
 #   pts NAME TYPE           the layout `-Zprint-type-sizes` prints for TYPE (its printed name), for the types no
-#                           module can name (alloc's internals): size, alignment, each field's offset
+#                           module can name (alloc's internals): size, alignment, each field's offset; TYPE as
+#                           `[CRATE] NAME` is the one CRATE prints (rustc prints a crate's own types without its name)
 #   family NAME PREFIX      every type `-Zprint-type-sizes` prints whose name starts with PREFIX has NAME's fields
 #                           at NAME's offsets
 #   path NAME STEP...       the offset of a nested field: the sum of the steps' offsets (each `TYPE.FIELD` of a NAME
@@ -101,6 +102,18 @@ dump ResultTableEvaluations bus Result<Vec<(Vec<E>, Vec<E>)>, VerifierError>
 
 # the guest's input reader
 dump Input main Input<'static>
+
+# the allocator: the guest's static `ALLOCATOR` (`Heap`, around linked_list_allocator's `Heap`), the hole list and a
+# hole's header
+dump Allocator main Heap
+pts AllocHeap [linked_list_allocator] Heap
+pts HoleList [linked_list_allocator] hole::HoleList
+pts Hole [linked_list_allocator] hole::Hole
+path AllocHeap.firstSize AllocHeap.holes HoleList.first Hole.size
+path AllocHeap.firstNext AllocHeap.holes HoleList.first Hole.next
+path AllocHeap.bottom AllocHeap.holes HoleList.bottom
+path AllocHeap.top AllocHeap.holes HoleList.top
+path AllocHeap.pendingExtend AllocHeap.holes HoleList.pending_extend
 
 # what `walk` and `verify_execution` return
 dump Summary lib Summary

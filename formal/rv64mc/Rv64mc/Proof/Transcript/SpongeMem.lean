@@ -23,11 +23,11 @@ theorem OptionEAt.congr {m M : MachineState} {a : Word} {o : Option LeanVM.Param
     OptionEAt M a o := by
   cases o with
   | none =>
-    simp only [OptionEAt, Layouts.OptionE.tagOffset, Layouts.OptionE.None.tag] at h ⊢
+    simp only [OptionEAt, Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.None.tag] at h ⊢
     rw [hk 0 (by decide)]; exact h
   | some e =>
-    simp only [OptionEAt, EAt, Layouts.OptionE.tagOffset, Layouts.OptionE.Some.tag, Layouts.OptionE.Some.f0,
-      Layouts.E.c0, Layouts.E.c1] at h ⊢
+    simp only [OptionEAt, EAt, Gen.Layouts.OptionE.tagOffset, Gen.Layouts.OptionE.Some.tag, Gen.Layouts.OptionE.Some.f0,
+      Gen.Layouts.E.c0, Gen.Layouts.E.c1] at h ⊢
     have h1 := h.2.1; have h2 := h.2.2
     simp only [add_ofNat_lit] at h1 h2 ⊢
     exact ⟨by rw [hk 0 (by decide)]; exact h.1, by rw [hk _ (by decide)]; exact h1, by rw [hk _ (by decide)]; exact h2⟩
@@ -94,6 +94,6 @@ theorem digest_keep {m P : MachineState} {x : Word} {d : List (BitVec 8)} (hd : 
   refine ⟨hl, hb.keep fun k hk => getByte_congr (h _ ?_ ?_)⟩
   · rw [toNat_alignToDword, toNat_alignToDword, toNat_add_ofNat (by have := hb.1; omega)]; omega
   · rw [toNat_alignToDword, toNat_add_ofNat (by have := hb.1; omega)]
-    simp only [Layouts.Digest.byteSize] at hl; omega
+    simp only [Gen.Layouts.Digest.byteSize] at hl; omega
 
 end Rv64mc.Proof.Transcript

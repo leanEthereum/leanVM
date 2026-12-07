@@ -87,25 +87,6 @@ theorem mono (h : I.TContract p c G f Pre Post Stop)
     (fun _ _ _ _ h' ha => hs _ _ _ _ (hstop _ _ _ _ _ _ hp h') ha)
     (fun _ _ h' => hk _ _ (hpost _ _ _ _ _ _ hp h'))
 
-/-- **A recursive function**, by strong induction on a measure `k` in its precondition: the
-    contract at `k` from the contract at every `k' < k`. -/
-theorem measure {Pre : Nat → BitVec 64 → BitVec 64 → (I.Reg → BitVec 64) → I.M → Prop}
-    (h : ∀ k, (∀ k' < k, I.TContract p c G f (Pre k') Post Stop) →
-      I.TContract p c G f (Pre k) Post Stop) :
-    ∀ k, I.TContract p c G f (Pre k) Post Stop :=
-  fun k => Nat.strongRecOn k h
-
-/-- **What a contract says of a run from the entry** of an outermost call: it is total, and
-    ends either returned, with `Post`, or at an accepting state with a nonempty stack, in
-    `Stop`. -/
-theorem total (h : I.TContract p c G f Pre Post Stop) {ret top : BitVec 64}
-    {regs : I.Reg → BitVec 64} {m : I.M} (hpre : Pre ret top regs m)
-    (hG : ∀ r' m', G ⟨[], r', m'⟩) :
-    I.Total p c G (fun s => (s.stack = [] ∧ Post ret top regs m s.regs s.m) ∨
-      (s.stack ≠ [] ∧ Stop ret top regs m s.regs s.m)) ⟨[⟨f, 0, ret, top⟩], regs, m⟩ :=
-  h.run hpre (fun _ _ _ _ hs _ => .inr ⟨nofun, hs⟩)
-    (fun _ _ hp => Total.returned (hG _ _) (.inl ⟨rfl, hp⟩))
-
 end Isa.TContract
 
 namespace Total

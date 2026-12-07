@@ -2,7 +2,7 @@
   Rv64mc.Heap.BlockMembers.NewT
 
   `Bytecode::new`'s whole allocation trace on `linked_list_allocator`'s model, cut where the machine proof of
-  `Rv64mc.GenF.Verifier.Bytecode.Bytecode.New` cuts it (`scratchpad/runP1/C-map.md` sections 4 and 5).
+  `Rv64mc.Gen.Verifier.Bytecode.Bytecode.New` cuts it (`scratchpad/runP1/C-map.md` sections 4 and 5).
 
   **The function's trace** (`newFullT`): on a valid bytecode (`validEncodingRust`; an invalid one allocates nothing),
   the IV preimage (`TAG` and the words' bytes: `__rust_alloc(9 + 8 len, 1)`), freed after `keccak_hash`, then the

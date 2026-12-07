@@ -1,0 +1,113 @@
+/-
+  Rv64mc.Proof.Shared.Repr.Layout
+
+  **`layout.rs`'s values in the faithful image's memory, with the heap blocks they own** (`waves.md` section 2.2,
+  owned by track L), over `Repr/Vec.lean`'s `VecAtH`. Every offset is `Gen.Layouts`'; the values are the Model's
+  (`Rv64mc.Model.Layout`: the statement's `Form`, `Flushes`, `BusBlock`, and `TableRust`, `LayoutRust`).
+
+  * a term `(Vec<usize>, E)` (40 bytes): its monomial's `Vec<usize>` (owning its buffer) and its coefficient's limbs;
+  * a `Form` (24 bytes): its `terms: Vec<(Vec<usize>, E)>`, owning the terms' buffer and every monomial's;
+  * a `Vec<Form>`, a `Vec<Vec<Form>>`, and a slice `&[Form]` (which owns no buffer, only its elements' blocks);
+  * a `Flushes` (`push`, `pull`, each a `Vec<Vec<Form>>`), a `Table` (`opcode`, `padding: Vec<E>`, `flushes`), a
+    `BusBlock` (`log_rows`, `rows`, `coordinates: Vec<Form>`, `owner`), and a `Layout` (borrowing its bytecode).
+
+  A list of blocks is what the value owns, in `VecAtH`'s order (a buffer before its elements' blocks), so that a
+  caller can name it in a live set, hand it to a callee or free it. A drop frees in another order (each element's
+  blocks, then the buffer): its contract names its blocks by its own function of memory (`Drop/…Defs.lean`).
+
+  ## Main definitions
+
+  * `TermAtH`, `FormAtH`, `FormsAtH`, `FormVecsAtH`, `FormSliceAtH`
+  * `FlushesAtH`, `TableAtH`, `BusBlockAtH`, `OptPlacementAtH`, `LayoutAtH`
+-/
+
+import Rv64mc.Proof.Shared.Repr.Vec
+import Rv64mc.Model.Layout
+
+namespace Rv64mc.Proof.Shared
+
+open RiscvZkvm.Rv64 Rv64mc.Heap.Llff LeanVM.Protocol.Verifier
+open Rv64mc.Gen (Layouts.Vec.cap Layouts.Vec.ptr Layouts.Vec.len)
+
+/-- **A term `(monomial, coefficient)` at `a`**, owning `bs`: the monomial's `Vec<usize>` at `VecUsizeE.f0` (owning
+its buffer), the coefficient's limbs at `VecUsizeE.f1`. -/
+def TermAtH (M : MachineState) (a : Word) (t : List Nat × LeanVM.Parameters.E) (bs : List Hole) : Prop :=
+  UsizeVecAtH M (a + BitVec.ofNat 64 Gen.Layouts.VecUsizeE.f0) t.1 bs ∧
+    EAtH M (a + BitVec.ofNat 64 Gen.Layouts.VecUsizeE.f1) (Model.limbs t.2)
+
+/-- **A `Form` at `a`**, owning `bs`: its `terms` vector, the terms' buffer first, then each monomial's. -/
+def FormAtH (M : MachineState) (a : Word) (f : Form) (bs : List Hole) : Prop :=
+  VecAtH Gen.Layouts.VecUsizeE.byteSize TermAtH M (a + BitVec.ofNat 64 Gen.Layouts.Form.terms) f.terms bs
+
+/-- **A `Vec<Form>` at `a`**, owning `bs`. -/
+def FormsAtH (M : MachineState) (a : Word) (fs : List Form) (bs : List Hole) : Prop :=
+  VecAtH Gen.Layouts.Form.byteSize FormAtH M a fs bs
+
+/-- **A `Vec<Vec<Form>>` at `a`**, owning `bs`. -/
+def FormVecsAtH (M : MachineState) (a : Word) (fss : List (List Form)) (bs : List Hole) : Prop :=
+  VecAtH Gen.Layouts.Vec.byteSize FormsAtH M a fss bs
+
+/-- **A slice `&[Form]` from `p`**: `fs.length` `Form`s of 24 bytes, owning only their own blocks `bs` (the slice
+borrows its buffer). -/
+def FormSliceAtH (M : MachineState) (p : Word) (fs : List Form) (bs : List Hole) : Prop :=
+  ∃ ebs : List (List Hole), p.toNat + Gen.Layouts.Form.byteSize * fs.length < 2 ^ 64 ∧ ebs.length = fs.length ∧
+    (∀ k (h : k < fs.length) (h' : k < ebs.length),
+      FormAtH M (p + BitVec.ofNat 64 (Gen.Layouts.Form.byteSize * k)) fs[k] ebs[k]) ∧
+    bs = ebs.flatten
+
+/-- **A `Flushes` at `a`**, owning `bs`: its `push`, then its `pull`. -/
+def FlushesAtH (M : MachineState) (a : Word) (f : Flushes) (bs : List Hole) : Prop :=
+  ∃ b1 b2, FormVecsAtH M (a + BitVec.ofNat 64 Gen.Layouts.Flushes.push) f.push b1 ∧
+    FormVecsAtH M (a + BitVec.ofNat 64 Gen.Layouts.Flushes.pull) f.pull b2 ∧ bs = b1 ++ b2
+
+/-- **A `Table` at `a`**, owning `bs`: its `opcode`, its `padding` row (`Vec<E>`), then its `flushes`. -/
+def TableAtH (M : MachineState) (a : Word) (t : Model.TableRust) (bs : List Hole) : Prop :=
+  t.opcode < 2 ^ 64 ∧ M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Table.opcode) = BitVec.ofNat 64 t.opcode ∧
+    ∃ b1 b2, EVecAtH M (a + BitVec.ofNat 64 Gen.Layouts.Table.padding) (t.padding.map Model.limbs) b1 ∧
+      FlushesAtH M (a + BitVec.ofNat 64 Gen.Layouts.Table.flushes) t.flushes b2 ∧ bs = b1 ++ b2
+
+/-- **A `BusBlock` at `a`**, owning its `coordinates`' blocks `bs`: `log_rows`, `rows`, `owner` as words. -/
+def BusBlockAtH (M : MachineState) (a : Word) (b : BusBlock) (bs : List Hole) : Prop :=
+  b.logRows < 2 ^ 64 ∧ b.rows < 2 ^ 64 ∧ b.owner < 2 ^ 64 ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.BusBlock.log_rows) = BitVec.ofNat 64 b.logRows ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.BusBlock.rows) = BitVec.ofNat 64 b.rows ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.BusBlock.owner) = BitVec.ofNat 64 b.owner ∧
+    FormsAtH M (a + BitVec.ofNat 64 Gen.Layouts.BusBlock.coordinates) b.coordinates bs
+
+/-- **An `Option<Placement>` at `a`** (`Gen.Layouts.OptionPlacement`): tag `None` for `none`; else tag `Some` and
+the placement at the payload, its `variables` below `2^64` and its `index` (the shape of track F's `PlacementAtH`,
+inline until that is in the base). -/
+def OptPlacementAtH (M : MachineState) (a : Word) : Option Model.PlacementRust → Prop
+  | none => M.getMem (a + BitVec.ofNat 64 Gen.Layouts.OptionPlacement.tagOffset) =
+      BitVec.ofNat 64 Gen.Layouts.OptionPlacement.None.tag
+  | some p => M.getMem (a + BitVec.ofNat 64 Gen.Layouts.OptionPlacement.tagOffset) =
+        BitVec.ofNat 64 Gen.Layouts.OptionPlacement.Some.tag ∧ p.variableCount < 2 ^ 64 ∧
+      M.getMem (a + BitVec.ofNat 64 (Gen.Layouts.OptionPlacement.Some.f0 + Gen.Layouts.Placement.variables)) =
+        BitVec.ofNat 64 p.variableCount ∧
+      M.getMem (a + BitVec.ofNat 64 (Gen.Layouts.OptionPlacement.Some.f0 + Gen.Layouts.Placement.index)) = p.index
+
+/-- **A `Layout` at `a`**, borrowing the bytecode at `bc`, owning `bs`: its tables', then its push, pull and count
+blocks', then its placements' and table heights' buffers. -/
+def LayoutAtH (M : MachineState) (a : Word) (l : Model.LayoutRust) (bc : Word) (bs : List Hole) : Prop :=
+  l.logMemory < 2 ^ 64 ∧ l.logBytecode < 2 ^ 64 ∧ l.stackLog < 2 ^ 64 ∧ l.keccak.logSteps < 2 ^ 64 ∧
+    l.keccak.depth < 2 ^ 64 ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Layout.log_memory) = BitVec.ofNat 64 l.logMemory ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Layout.log_bytecode) = BitVec.ofNat 64 l.logBytecode ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Layout.bytecode) = bc ∧
+    M.getMem (a + BitVec.ofNat 64 Gen.Layouts.Layout.stack_log) = BitVec.ofNat 64 l.stackLog ∧
+    M.getMem (a + BitVec.ofNat 64 (Gen.Layouts.Layout.keccak + Gen.Layouts.KeccakShape.log_steps)) =
+      BitVec.ofNat 64 l.keccak.logSteps ∧
+    M.getMem (a + BitVec.ofNat 64 (Gen.Layouts.Layout.keccak + Gen.Layouts.KeccakShape.depth)) =
+      BitVec.ofNat 64 l.keccak.depth ∧
+    ∃ bt bp bl bc' bpl bh,
+      VecAtH Gen.Layouts.Table.byteSize TableAtH M (a + BitVec.ofNat 64 Gen.Layouts.Layout.tables) l.tables bt ∧
+      VecAtH Gen.Layouts.BusBlock.byteSize BusBlockAtH M (a + BitVec.ofNat 64 Gen.Layouts.Layout.push) l.push bp ∧
+      VecAtH Gen.Layouts.BusBlock.byteSize BusBlockAtH M (a + BitVec.ofNat 64 Gen.Layouts.Layout.pull) l.pull bl ∧
+      VecAtH Gen.Layouts.BusBlock.byteSize BusBlockAtH M (a + BitVec.ofNat 64 Gen.Layouts.Layout.count) l.count
+        bc' ∧
+      PVecAtH Gen.Layouts.OptionPlacement.byteSize OptPlacementAtH M
+        (a + BitVec.ofNat 64 Gen.Layouts.Layout.placements) l.placements bpl ∧
+      UsizeVecAtH M (a + BitVec.ofNat 64 Gen.Layouts.Layout.table_log_heights) l.tableLogHeights bh ∧
+      bs = bt ++ bp ++ bl ++ bc' ++ bpl ++ bh
+
+end Rv64mc.Proof.Shared

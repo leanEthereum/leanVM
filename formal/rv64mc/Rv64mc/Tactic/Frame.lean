@@ -87,26 +87,6 @@ abbrev F : Word → Prop := fun _ => False
 
 variable {env : Env}
 
-theorem frame_refl {top : Word} {m : MachineState} (h : (env.next m).toNat ≤ env.heapEnd.toNat) :
-    env.Frame top F m m := Env.Frame.refl h
-
-theorem frame_store {top a v : Word} {m N : MachineState} (h1 : env.Frame top F m N)
-    (hlo : env.stackLimit.toNat ≤ a.toNat) (hhi : a.toNat < top.toNat) : env.Frame top F m (N.setMem a v) :=
-  h1.trans (Env.Frame.setMem_stack h1.2.1 hlo hhi) (Nat.le_refl _) fun _ h => False.elim h
-
-theorem frame_call {top top' : Word} {m N X : MachineState} (h1 : env.Frame top F m N) (h2 : env.Frame top' F N X)
-    (ht : top'.toNat ≤ top.toNat) : env.Frame top F m X :=
-  h1.trans h2 ht fun _ h => False.elim h
-
-theorem frame_weaken {top : Word} {out : Word → Prop} {m X : MachineState} (h : env.Frame top F m X) :
-    env.Frame top out m X := by
-  refine ⟨h.1, h.2.1, fun a ha => h.2.2 a fun hw => ha ?_⟩
-  rcases hw with hw | hw | hw | hw
-  · exact Or.inl hw
-  · exact Or.inr (Or.inl hw)
-  · exact Or.inr (Or.inr (Or.inl hw))
-  · exact hw.elim
-
 theorem frame_next {top : Word} {out : Word → Prop} {m X : MachineState} (h : env.Frame top out m X) :
     (env.next X).toNat ≤ env.heapEnd.toNat := h.2.1
 

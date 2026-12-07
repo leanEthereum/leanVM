@@ -29,21 +29,4 @@ theorem nextWeightsRust_eq (eqZ eqLane : List E) (beta : E) :
     Model.nextWeightsRust eqZ eqLane beta =
       (List.range 1600).map fun j => (laneWeights eqLane beta).getD (j / 64) 0 * eqZ.getD (j % 64) 0 := rfl
 
-def Pre (env : Env) (eqLane : List E) (beta : E) (regs : Reg → Word) (m : MachineState) : Prop :=
-  env.Owned m (regs .x2) (regs .x10) 400 ∧ EListAt m (regs .x11) (eqLane.map Model.limbs) ∧
-    env.Owned m (regs .x2) (regs .x11) (16 * eqLane.length) ∧
-    regs .x12 = BitVec.ofNat 64 eqLane.length ∧ regs .x13 = (Model.limbs beta).1 ∧ regs .x14 = (Model.limbs beta).2
-
-def Post (eqLane : List E) (beta : E) (regs : Reg → Word) (_m : MachineState) (_r' : Reg → Word) (m' : MachineState) :
-    Prop :=
-  EListAt m' (regs .x10) ((laneWeights eqLane beta).map Model.limbs)
-
-/-- What it writes besides its stack: the array at `sret`. -/
-def Out (regs : Reg → Word) (_m : MachineState) (b : Word) : Prop := InRange (regs .x10) 400 b
-
-/-- **The contract of `verify_layer`'s `try_from_fn`**, function `i` of `p` with `need` bytes of stack, for every
-    `eq_lane` and `beta`. -/
-def spec (env : Env) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  ∀ eqLane beta, Holds env p i need (Pre env eqLane beta) (Post eqLane beta) Out
-
 end Rv64mc.Spec.Keccak.LaneWeights

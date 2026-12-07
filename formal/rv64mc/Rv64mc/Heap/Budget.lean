@@ -4,7 +4,7 @@
   The heap budget of the guest at `2^24` input words under `linked_list_allocator`, as checked arithmetic: the
   parametric bound of one `block_members` call (`blockBound`), `Bytecode::new`'s bound over every valid bytecode of
   `2^k` instructions (`newBound`), decoding and `verify_execution`'s allowances, and the total against the heap.
-  `campaign/faithful/heap-framework.md` derives each term; this module only evaluates them (`decide`).
+  `notes/heap-framework.md` derives each term; this module only evaluates them (`decide`).
 
   **`blockBound m d L`** bounds the top above `block_members`' entry top, during the call and on return, for a block of
   `L` words with `m` nonzero words and `d` distinct ones. It is the vtop sum of every allocation, with the eight

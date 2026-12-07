@@ -79,11 +79,6 @@ theorem cnt_succ_ne (f : Nat → Nat) {b j : Nat} (h : f j ≠ b) : cnt f b (j +
 theorem cnt_succ_eq (f : Nat → Nat) (j : Nat) : cnt f (f j) (j + 1) = cnt f (f j) j + 1 := by
   simp [cnt]
 
-theorem cnt_le (f : Nat → Nat) (b j : Nat) : cnt f b j ≤ j := by
-  induction j with
-  | zero => exact Nat.le_refl 0
-  | succ j ih => simp only [cnt]; split <;> omega
-
 /-- The block after the counting loop's first `j` items: word `b + 1` counts the keys `b`. -/
 def cntG (f : Nat → Nat) (j b : Nat) : Nat := if b = 0 then 0 else cnt f (b - 1) j
 
@@ -172,20 +167,6 @@ theorem StartsAt.store {b v : Nat} (h : StartsAt K M S g) (hS : S.toNat + 8 * (K
       omega)]
     simp only [e, ↓reduceIte]
     exact h c hc
-
-/-- **A call keeps the block** when the block is below `NEXT` at the call and apart from what it may write. -/
-theorem StartsAt.frame {env : Env} {M' : MachineState} {top' : Word} {out' : Word → Prop}
-    (h : StartsAt K M S g) (hF : env.Frame top' out' M M') (hS1 : S.toNat + 8 * (K + 1) ≤ (env.next M).toNat)
-    (hnx : (env.next M).toNat ≤ env.heapEnd.toNat) (hout : ∀ a, out' a → S.toNat + 8 * (K + 1) ≤ a.toNat) :
-    StartsAt K M' S g :=
-  h.keep fun b hb => hF.2.2 _ fun hw => by
-    have hlay := env.layout
-    have e := addr_toNat (S := S) (K := K) (by omega) hb
-    rcases hw with ⟨h1, -⟩ | ⟨h1, -⟩ | h | h
-    · rw [e] at h1; omega
-    · rw [e] at h1; omega
-    · have := congrArg BitVec.toNat h; rw [e] at this; omega
-    · have := hout _ h; rw [e] at this; omega
 
 /-- A block whose `8 (K + 1)` bytes are zero holds zeros. -/
 theorem starts_zero (hS8 : S.toNat % 8 = 0) (hS : S.toNat + 8 * (K + 1) < 2 ^ 64)

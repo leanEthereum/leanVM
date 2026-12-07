@@ -34,10 +34,6 @@ variable {p : Lprog rvIsa.Op rvIsa.Reg} {E : Type} {c : Context rvIsa E} {Q : St
 theorem alignedFor_of_mod {w : Width} {x : Word} (h : x.toNat % w.bytes = 0) : alignedFor w.bytes x = true := by
   cases w <;> simp_all [alignedFor, isAligned8, isAligned4, isAligned2, Width.bytes]
 
-/-- A store of any width keeps the code map. -/
-theorem code_storeMem (w : Width) (m : MachineState) (x v : Word) : (storeMem w m x v).code = m.code := by
-  cases w <;> simp [storeMem]
-
 /-- **A store in a window hits no code**, in a memory whose code map is the entry's, where `Windows` held. -/
 theorem noCodeAt_of_windows {env : Env} {top0 : Word} {m0 M : MachineState} (hw : Windows env top0 m0)
     (hc : M.code = m0.code) {x : Word} {n : Nat} (hx : inWindow x n = true) (hn : 0 < n) : noCodeAt M x n = true := by

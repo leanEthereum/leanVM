@@ -1,374 +1,286 @@
 /-
   Rv64mc.Final.EnvFacts
 
-  The static-data facts `rv64_haltsSafely` (`Final/MainSpecTProof.lean`) takes, proved at the image's environment
-  `env` by the kernel's evaluation of checks on the image (`kernel_eq`). A table's words in the static data
-  (`DataRef.InData`, and the `abbrev`s over it) follow from `inDataCheck`: each of its address and word pairs
-  (`DataRef.pairs`) is one of `image.data`'s, at an address other than `NEXT`'s, so one of `env.data`'s. The
-  `COUNT_COLUMNS` slices (`CountColumnsData`, `CountColumnsIn`) follow from `countColumnsCheck`, which reads each
-  slice's pointer and length from the image's data and finds the slice's words there, and `KECCAK_RHO` as `u32`s
-  (`RhoAt`) from its doublewords (`hrhoD`) and `rhoCheck`, which splits them into halves.
+  **The static-data facts `Main.closed_image` takes, at the faithful image's environment `envF`**, each proved by the
+  kernel's evaluation of a check on the image (`kernel_eq`), as `Final/EnvFacts.lean` does for the legacy image. The
+  words `ws` from `a` are in `envF.data` (`DataWords`) when `wordsCheck a ws` holds: walking the image's data from the
+  index of `a`, each word has the next address and the next value of `ws`, below the allocator's static
+  (`dataWords_of_check`). The starting index only makes the check cheap: the lemma needs no fact about where the
+  image's words lie.
 
   ## Main definitions
 
-  * `inEnvData`, `inDataCheck`, `countColumnsCheck`, `rhoCheck`
+  * `walkCheck`, `wordsCheck`
 
   ## Main results
 
-  * one theorem per hypothesis of `rv64_haltsSafely`, named as it: `hk` to `hst`
+  * `mem_of_check`, `dataWords_of_check`
+  * one theorem per static-data hypothesis of `Main.closed_image`, named as it, in `EnvFacts`
+  * `mainC_envF`: `main`'s contract `MainC` at `envF`, with no hypothesis
 -/
 
-import Rv64mc.Final.MainSpecTProof
+import Rv64mc.Final.Env
+import Rv64mc.Proof.Main.ClosedImage
 
-namespace Rv64mc.EnvFacts
+namespace Rv64mc.Final
 
-open RiscvZkvm.Rv64 MachineChecked.RiscV.Lift Rv64mc.Gen Rv64mc.Proof Rv64mc.Table Tools.ToLean
+open RiscvZkvm.Rv64 MachineChecked.RiscV.Lift Rv64mc.Proof Rv64mc.Proof.Shared Tools.ToLean
+open Rv64mc.Proof.BytecodeNew (tblW)
 
-/-! ## Words of `env.data` -/
+/-! ## Words of `envF.data` -/
 
-/-- `q` is a word of the image's data at an address other than `NEXT`'s. -/
-noncomputable def inEnvData (q : Word × Word) : Bool :=
-  image.data.any (fun p => p.1.toNat == q.1.toNat && p.2.toNat == q.2.toNat) && q.1.toNat != nextAddr.toNat
+/-- The words `ws` from `a` are the first words of `ps`, address and value, below the allocator's static. -/
+def walkCheck : List (Word × Word) → Word → List Word → Bool
+  | _, _, [] => true
+  | [], _, _ :: _ => false
+  | p :: ps, a, w :: ws =>
+    p.1.toNat == a.toNat && p.2.toNat == w.toNat && decide (a.toNat < 0xa0002008) && walkCheck ps (a + 8#64) ws
 
-theorem mem_of_inEnvData {q : Word × Word} (h : inEnvData q = true) : q ∈ env.data := by
-  simp only [inEnvData, Bool.and_eq_true, List.any_eq_true, beq_iff_eq, bne_iff_ne, ne_eq] at h
-  obtain ⟨⟨p, hp, h1, h2⟩, hn⟩ := h
-  have e : p = q := Prod.ext (BitVec.eq_of_toNat_eq h1) (BitVec.eq_of_toNat_eq h2)
-  subst e
-  exact List.mem_filter.2 ⟨hp, by simpa using fun e => hn (congrArg BitVec.toNat e)⟩
+theorem mem_of_walkCheck {l : List (Word × Word)} :
+    ∀ {ps : List (Word × Word)} {a : Word} {ws : List Word}, (∀ p ∈ ps, p ∈ l) → walkCheck ps a ws = true →
+      ∀ k (hk : k < ws.length),
+        (a + BitVec.ofNat 64 (8 * k), ws[k]) ∈ l.filter fun p => decide (p.1.toNat < 0xa0002008)
+  | _, _, [], _, _, _, hk => absurd hk (Nat.not_lt_zero _)
+  | [], _, _ :: _, _, h, _, _ => absurd h Bool.false_ne_true
+  | p :: ps, a, w :: ws, hl, h, k, hk => by
+    simp only [walkCheck, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+    cases k with
+    | zero =>
+      have e : p = (a, w) := Prod.ext (BitVec.eq_of_toNat_eq h1) (BitVec.eq_of_toNat_eq h2)
+      have hm := (List.mem_filter (p := fun q : Word × Word => decide (q.1.toNat < 0xa0002008))).2
+        ⟨hl p (List.mem_cons_self ..), by simpa [h1] using h3⟩
+      rw [e] at hm
+      simpa using hm
+    | succ k =>
+      have := mem_of_walkCheck (fun q hq => hl q (List.mem_cons_of_mem _ hq)) h4 k (by simpa using hk)
+      have e : a + 8#64 + BitVec.ofNat 64 (8 * k) = a + BitVec.ofNat 64 (8 * (k + 1)) := by
+        rw [BitVec.add_assoc]; congr 1; apply BitVec.eq_of_toNat_eq; simp; omega
+      simpa [e] using this
 
-/-- Every address and word pair of the tables `ts` is a word of `env.data`. -/
-noncomputable def inDataCheck (ts : List (DataRef × List Word)) : Bool := (DataRef.pairs ts).all inEnvData
+/-- Every word of `ws` from `a` is a static word of the image, found by walking the image's data from the index of
+`a`. -/
+noncomputable def wordsCheck (a : Word) (ws : List Word) : Bool :=
+  walkCheck (image.data.drop ((a.toNat - 0xa0000000) / 8)) a ws
 
-theorem inData_of_check {ts : List (DataRef × List Word)} (h : inDataCheck ts = true) : DataRef.InData env ts := by
-  intro t ht k hk
-  apply mem_of_inEnvData
-  refine List.all_eq_true.1 h _ ?_
-  simp only [DataRef.pairs, List.mem_flatMap, List.mem_map, List.mem_range]
-  exact ⟨t, ht, k, hk, by simp [List.getD, List.getElem?_eq_getElem hk]⟩
+theorem dataWords_of_check {a : Word} {ws : List Word} (h : wordsCheck a ws = true) : DataWords envF a ws :=
+  mem_of_walkCheck (fun _ hp => List.mem_of_mem_drop hp) h
 
-/-! ## The tables' words -/
+theorem mem_of_check {a w : Word} (h : wordsCheck a [w] = true) : (a, w) ∈ envF.data := by
+  simpa using dataWords_of_check h 0 (by simp)
 
-kernel_eq hk_check : inDataCheck (Proof.Hash.KeccakFT.tables Verifier.Hash.KeccakF.link) = true
+/-- A word of `tblW a ws` is one of `ws` at its address. -/
+theorem of_mem_tblW {a : Word} {ws : List Word} {q : Word × Word} (h : q ∈ tblW a ws) :
+    ∃ k, ∃ hk : k < ws.length, q = (a + BitVec.ofNat 64 (8 * k), ws[k]) := by
+  obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.1 h
+  simp only [tblW, List.length_mapIdx] at hk
+  exact ⟨k, hk, by simp [tblW]⟩
 
-theorem hk : HashT.KeccakTables env :=
-  inData_of_check hk_check
+namespace EnvFacts
 
-kernel_eq hc_check : inDataCheck [(Verifier.Field.ClmulLow.link.d_c8_d07a1b83,
-    Verifier.Field.ClmulLow.d_c8_d07a1b83_words)] = true
+open Gen.Verifier.Layout.BuildLayout (d_c8_14ca7de5_words d_c96_da3654e1_words
+  d_c48_a47cc263_words d_c32_26fb1651_words d_c32_20f51232_words d_c32_f1efd351_words d_c216_55964384_words)
 
-theorem hc : FieldT.ClmulTable env :=
-  inData_of_check hc_check
+/-! ## Single words -/
 
-kernel_eq hdata_check : inDataCheck (Layout.BuildLayoutT.tables Verifier.Layout.BuildLayout.link) = true
+kernel_eq htag0_check : wordsCheck 0xa0000fc0#64 [0x762d6d766e61656c#64] = true
 
-theorem hdata : DataRef.InData env (Layout.BuildLayoutT.tables Verifier.Layout.BuildLayout.link) :=
-  inData_of_check hdata_check
+theorem htag0 : (0xa0000fc0#64, 0x762d6d766e61656c#64) ∈ envF.data := mem_of_check htag0_check
 
-kernel_eq hdk_check : inDataCheck [(Verifier.Layout.FlushesKeccak.link.d_c32_b0e6f25f,
-    Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words)] = true
+kernel_eq htag1_check : wordsCheck 0xa0000fc8#64 [0x31#64] = true
 
-theorem hdk : DataRef.InData env [(Verifier.Layout.FlushesKeccak.link.d_c32_b0e6f25f,
-    Verifier.Layout.FlushesKeccak.d_c32_b0e6f25f_words)] :=
-  inData_of_check hdk_check
+theorem htag1 : (0xa0000fc8#64, 0x31#64) ∈ envF.data := mem_of_check htag1_check
 
-kernel_eq hdb_check : inDataCheck [(Verifier.Layout.Flushes.Bytecode.link.d_c8_d6dfd6bc,
-    Verifier.Layout.Flushes.Bytecode.d_c8_d6dfd6bc_words)] = true
+kernel_eq hd2_check : wordsCheck 0xa0000330#64 [0x0249249249249249#64] = true
 
-theorem hdb : DataRef.InData env [(Verifier.Layout.Flushes.Bytecode.link.d_c8_d6dfd6bc,
-    Verifier.Layout.Flushes.Bytecode.d_c8_d6dfd6bc_words)] :=
-  inData_of_check hdb_check
+theorem hd2 : (0xa0000330#64, 0x0249249249249249#64) ∈ envF.data := mem_of_check hd2_check
 
-kernel_eq hdc_check : inDataCheck [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
-    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)] = true
+kernel_eq hd8_check : wordsCheck 0xa0000348#64 [0x8888888888888888#64] = true
 
-theorem hdc : DataRef.InData env [(Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.link.d_c8_d6dfd6bc,
-    Alloc.Slice.SliceRefSliceForm.AsConcatForm.Concat.d_c8_d6dfd6bc_words)] :=
-  inData_of_check hdc_check
+theorem hd8 : (0xa0000348#64, 0x8888888888888888#64) ∈ envF.data := mem_of_check hd8_check
 
-kernel_eq hds_check : inDataCheck
-    [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
-    Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)] = true
+kernel_eq hda_check : wordsCheck 0xa00003e0#64 [0xaaaaaaaaaaaaaaaa#64] = true
 
-theorem hds : DataRef.InData env
-    [(Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.link.d_c8_51ab739d,
-    Alloc.Vec.SpecExtend.VecForm.AsSpecExtendRefFormIterForm.SpecExtend.d_c8_51ab739d_words)] :=
-  inData_of_check hds_check
+theorem hda : (0xa00003e0#64, 0xaaaaaaaaaaaaaaaa#64) ∈ envF.data := mem_of_check hda_check
 
-kernel_eq hm0_check : inDataCheck [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_493630ab,
-    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_493630ab_words)] = true
+/-! ## Tables -/
 
-theorem hm0 : DataRef.InData env [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_493630ab,
-    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_493630ab_words)] :=
-  inData_of_check hm0_check
+kernel_eq hdata_check : (wordsCheck T.link.d_c192_f8e6964a.addr T.d_c192_f8e6964a_words &&
+  (wordsCheck T.link.d_c200_f4afdee4.addr T.d_c200_f4afdee4_words &&
+    wordsCheck T.link.d_c100_179d68cc.addr T.d_c100_179d68cc_words)) = true
 
-kernel_eq hm1_check : inDataCheck [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_1f281a4e,
-    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_1f281a4e_words)] = true
+theorem hdata : KeccakFData envF := by
+  have h := hdata_check
+  simp only [Bool.and_eq_true] at h
+  exact ⟨dataWords_of_check h.1, dataWords_of_check h.2.1, dataWords_of_check h.2.2⟩
 
-theorem hm1 : DataRef.InData env [(Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.link.d_c16_1f281a4e,
-    Verifier.Layout.Form.SumMapIterTUsizeUsizeU64H42051e64.d_c16_1f281a4e_words)] :=
-  inData_of_check hm1_check
+section
+open Rv64mc.Gen.Verifier.Layout
 
-kernel_eq ha0_check : inDataCheck [(Verifier.Layout.FlushesArith.link.d_c16_493630ab,
-    Verifier.Layout.FlushesArith.d_c16_493630ab_words)] = true
+kernel_eq hT_check : (wordsCheck Tables.link.d_c32_b0e6f25f.addr Tables.d_c32_b0e6f25f_words &&
+  (wordsCheck Tables.link.d_c16_fd223b85.addr Tables.d_c16_fd223b85_words &&
+  (wordsCheck Tables.link.d_c8_aae89fc0.addr Tables.d_c8_aae89fc0_words &&
+  (wordsCheck Tables.link.d_c16_5ec0616d.addr Tables.d_c16_5ec0616d_words &&
+  (wordsCheck Tables.link.d_c8_f13ee6ed.addr Tables.d_c8_f13ee6ed_words &&
+  (wordsCheck Tables.link.d_c8_23d7f42b.addr Tables.d_c8_23d7f42b_words &&
+  (wordsCheck Tables.link.d_c8_aae89fc0_1.addr Tables.d_c8_aae89fc0_1_words &&
+  (wordsCheck FlushesArith.link.d_c16_493630ab.addr FlushesArith.d_c16_493630ab_words &&
+  (wordsCheck FlushesArith.link.d_c16_1f281a4e.addr FlushesArith.d_c16_1f281a4e_words &&
+  wordsCheck 0xa0000388#64 [0x0555555555555555#64]))))))))) = true
 
-theorem ha0 : DataRef.InData env [(Verifier.Layout.FlushesArith.link.d_c16_493630ab,
-    Verifier.Layout.FlushesArith.d_c16_493630ab_words)] :=
-  inData_of_check ha0_check
+end
 
-kernel_eq ha1_check : inDataCheck [(Verifier.Layout.FlushesArith.link.d_c16_1f281a4e,
-    Verifier.Layout.FlushesArith.d_c16_1f281a4e_words)] = true
+theorem hT : TablesData envF := by
+  have h := hT_check
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := h
+  exact ⟨dataWords_of_check h1, dataWords_of_check h2, dataWords_of_check h3, dataWords_of_check h4,
+    dataWords_of_check h5, dataWords_of_check h6, dataWords_of_check h7, dataWords_of_check h8,
+    dataWords_of_check h9, mem_of_check h10⟩
+
+kernel_eq dDB_check :
+  wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c8_14ca7de5.addr d_c8_14ca7de5_words = true
+
+theorem dDB : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c8_14ca7de5.addr d_c8_14ca7de5_words :=
+  dataWords_of_check dDB_check
 
-theorem ha1 : DataRef.InData env [(Verifier.Layout.FlushesArith.link.d_c16_1f281a4e,
-    Verifier.Layout.FlushesArith.d_c16_1f281a4e_words)] :=
-  inData_of_check ha1_check
+kernel_eq dCC_check : wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c96_da3654e1.addr
+  (d_c96_da3654e1_words Gen.Verifier.Layout.BuildLayout.link) = true
 
-kernel_eq ha2_check : inDataCheck [(Verifier.Layout.FlushesArith.link.d_c48_d54022a9,
-    Verifier.Layout.FlushesArith.d_c48_d54022a9_words)] = true
+theorem dCC : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c96_da3654e1.addr
+    (d_c96_da3654e1_words Gen.Verifier.Layout.BuildLayout.link) :=
+  dataWords_of_check dCC_check
 
-theorem ha2 : DataRef.InData env [(Verifier.Layout.FlushesArith.link.d_c48_d54022a9,
-    Verifier.Layout.FlushesArith.d_c48_d54022a9_words)] :=
-  inData_of_check ha2_check
+kernel_eq dW_check :
+  wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c48_a47cc263.addr d_c48_a47cc263_words = true
 
-kernel_eq ha3_check : inDataCheck [(Verifier.Layout.FlushesArith.link.d_c72_414ecd3a,
-    Verifier.Layout.FlushesArith.d_c72_414ecd3a_words)] = true
+theorem dW : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c48_a47cc263.addr d_c48_a47cc263_words :=
+  dataWords_of_check dW_check
 
-theorem ha3 : DataRef.InData env [(Verifier.Layout.FlushesArith.link.d_c72_414ecd3a,
-    Verifier.Layout.FlushesArith.d_c72_414ecd3a_words)] :=
-  inData_of_check ha3_check
+kernel_eq dDT_check : wordsCheck 0xa0000680#64 Layout.BuildLayout.dtW = true
 
-kernel_eq hdf_check : inDataCheck [(Verifier.Layout.FlushesSet.link.d_c16_fd223b85,
-    Verifier.Layout.FlushesSet.d_c16_fd223b85_words)] = true
+theorem dDT : DataWords envF 0xa0000680#64 Layout.BuildLayout.dtW :=
+  dataWords_of_check dDT_check
 
-theorem hdf : DataRef.InData env [(Verifier.Layout.FlushesSet.link.d_c16_fd223b85,
-    Verifier.Layout.FlushesSet.d_c16_fd223b85_words)] :=
-  inData_of_check hdf_check
+kernel_eq dC0_check :
+  wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c32_26fb1651.addr d_c32_26fb1651_words = true
+
+theorem dC0 : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c32_26fb1651.addr d_c32_26fb1651_words :=
+  dataWords_of_check dC0_check
 
-kernel_eq hdd_check : inDataCheck [(Verifier.Layout.FlushesDeref.link.d_c8_aae89fc0,
-    Verifier.Layout.FlushesDeref.d_c8_aae89fc0_words), (Verifier.Layout.FlushesDeref.link.d_c16_5ec0616d,
-    Verifier.Layout.FlushesDeref.d_c16_5ec0616d_words)] = true
+kernel_eq dC3_check :
+  wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c32_20f51232.addr d_c32_20f51232_words = true
 
-theorem hdd : DataRef.InData env [(Verifier.Layout.FlushesDeref.link.d_c8_aae89fc0,
-    Verifier.Layout.FlushesDeref.d_c8_aae89fc0_words), (Verifier.Layout.FlushesDeref.link.d_c16_5ec0616d,
-    Verifier.Layout.FlushesDeref.d_c16_5ec0616d_words)] :=
-  inData_of_check hdd_check
+theorem dC3 : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c32_20f51232.addr d_c32_20f51232_words :=
+  dataWords_of_check dC3_check
 
-kernel_eq hd1_check : inDataCheck [(Verifier.Layout.FlushesJump.link.d_c8_f13ee6ed,
-    Verifier.Layout.FlushesJump.d_c8_f13ee6ed_words)] = true
+kernel_eq dC4_check :
+  wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c32_f1efd351.addr d_c32_f1efd351_words = true
+
+theorem dC4 : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c32_f1efd351.addr d_c32_f1efd351_words :=
+  dataWords_of_check dC4_check
+
+kernel_eq dC5_check :
+  wordsCheck Gen.Verifier.Layout.BuildLayout.link.d_c216_55964384.addr d_c216_55964384_words = true
 
-theorem hd1 : DataRef.InData env [(Verifier.Layout.FlushesJump.link.d_c8_f13ee6ed,
-    Verifier.Layout.FlushesJump.d_c8_f13ee6ed_words)] :=
-  inData_of_check hd1_check
-
-kernel_eq hd2_check : inDataCheck [(Verifier.Layout.FlushesJump.link.d_c8_23d7f42b,
-    Verifier.Layout.FlushesJump.d_c8_23d7f42b_words)] = true
-
-theorem hd2 : DataRef.InData env [(Verifier.Layout.FlushesJump.link.d_c8_23d7f42b,
-    Verifier.Layout.FlushesJump.d_c8_23d7f42b_words)] :=
-  inData_of_check hd2_check
-
-kernel_eq hd3_check : inDataCheck [(Verifier.Layout.FlushesJump.link.d_c8_aae89fc0,
-    Verifier.Layout.FlushesJump.d_c8_aae89fc0_words)] = true
-
-theorem hd3 : DataRef.InData env [(Verifier.Layout.FlushesJump.link.d_c8_aae89fc0,
-    Verifier.Layout.FlushesJump.d_c8_aae89fc0_words)] :=
-  inData_of_check hd3_check
-
-kernel_eq hck_check : inDataCheck [(Verifier.Layout.ColumnKappas.link.d_c48_a47cc263,
-    Verifier.Layout.ColumnKappas.d_c48_a47cc263_words)] = true
-
-theorem hck : DataRef.InData env [(Verifier.Layout.ColumnKappas.link.d_c48_a47cc263,
-    Verifier.Layout.ColumnKappas.d_c48_a47cc263_words)] :=
-  inData_of_check hck_check
-
-kernel_eq hfv_check : inDataCheck [(Alloc.Vec.VecForm.AsClone.Clone.link.d_c8_d6dfd6bc,
-    Alloc.Vec.VecForm.AsClone.Clone.d_c8_d6dfd6bc_words), (Alloc.Vec.VecForm.AsClone.Clone.link.d_c8_51ab739d,
-    Alloc.Vec.VecForm.AsClone.Clone.d_c8_51ab739d_words)] = true
-
-theorem hfv : DataRef.InData env [(Alloc.Vec.VecForm.AsClone.Clone.link.d_c8_d6dfd6bc,
-    Alloc.Vec.VecForm.AsClone.Clone.d_c8_d6dfd6bc_words), (Alloc.Vec.VecForm.AsClone.Clone.link.d_c8_51ab739d,
-    Alloc.Vec.VecForm.AsClone.Clone.d_c8_51ab739d_words)] :=
-  inData_of_check hfv_check
-
-kernel_eq hin_check : inDataCheck [(Verifier.Layout.Table.CountColumns.link.d_c96_da3654e1,
-    Verifier.Layout.Table.CountColumns.d_c96_da3654e1_words Verifier.Layout.Table.CountColumns.link)] = true
-
-theorem hin : DataRef.InData env [(Verifier.Layout.Table.CountColumns.link.d_c96_da3654e1,
-    Verifier.Layout.Table.CountColumns.d_c96_da3654e1_words Verifier.Layout.Table.CountColumns.link)] :=
-  inData_of_check hin_check
-
-kernel_eq hdiv_check : inDataCheck [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
-    Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)] = true
-
-theorem hdiv : DataRef.InData env [(Verifier.Field.Scaled.New.link.d_c8_a4f5b9af,
-    Verifier.Field.Scaled.New.d_c8_a4f5b9af_words)] :=
-  inData_of_check hdiv_check
-
-kernel_eq hfd_check : inDataCheck
-    [(Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.link.d_c8_131d94e1,
-    Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.d_c8_131d94e1_words)] = true
-
-theorem hfd : DataRef.InData env
-    [(Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.link.d_c8_131d94e1,
-    Alloc.Vec.SpecFromIterNested.VecOptionE.AsSpecFromIterNestedOptiH0c7a0891.FromIter.d_c8_131d94e1_words)] :=
-  inData_of_check hfd_check
-
-kernel_eq hfe_check : inDataCheck [(Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.link.d_c8_51ab739d,
-    Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.d_c8_51ab739d_words)] = true
-
-theorem hfe : DataRef.InData env [(Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.link.d_c8_51ab739d,
-    Alloc.Vec.SpecFromElem.Form.AsSpecFromElem.FromElemGlobal.d_c8_51ab739d_words)] :=
-  inData_of_check hfe_check
-
-kernel_eq hnc_check : inDataCheck [(Verifier.Layout.Table.NConstraints.link.d_c48_401b839e,
-    Verifier.Layout.Table.NConstraints.d_c48_401b839e_words)] = true
-
-theorem hnc : DataRef.InData env [(Verifier.Layout.Table.NConstraints.link.d_c48_401b839e,
-    Verifier.Layout.Table.NConstraints.d_c48_401b839e_words)] :=
-  inData_of_check hnc_check
-
-kernel_eq hopt_check : inDataCheck [(Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.link.d_c8_d6dfd6bc,
-    Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.d_c8_d6dfd6bc_words)] = true
-
-theorem hopt : DataRef.InData env [(Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.link.d_c8_d6dfd6bc,
-    Alloc.Vec.SpecFromElem.OptionE.AsSpecFromElem.FromElemGlobal.d_c8_d6dfd6bc_words)] :=
-  inData_of_check hopt_check
-
-kernel_eq hw_check : inDataCheck [(Verifier.Bus.TableSumcheck.link.d_c48_a47cc263,
-    Verifier.Bus.TableSumcheck.d_c48_a47cc263_words)] = true
-
-theorem hw : DataRef.InData env [(Verifier.Bus.TableSumcheck.link.d_c48_a47cc263,
-    Verifier.Bus.TableSumcheck.d_c48_a47cc263_words)] :=
-  inData_of_check hw_check
-
-kernel_eq hpr_check : inDataCheck [(Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link.d_c128_bf6fc22b,
-    Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.d_c128_bf6fc22b_words)] = true
-
-theorem hpr : Field.ESumProjectT.Tab env Verifier.Field.E.SumMapFilterRangeUsizeVeHf05a01b5.link :=
-  inData_of_check hpr_check
-
-kernel_eq hemb_check : inDataCheck [(Verifier.Keccak.InstanceWeights.link.d_c64_a72ced70,
-    Verifier.Keccak.InstanceWeights.d_c64_a72ced70_words)] = true
-
-theorem hemb : DataRef.InData env [(Verifier.Keccak.InstanceWeights.link.d_c64_a72ced70,
-    Verifier.Keccak.InstanceWeights.d_c64_a72ced70_words)] :=
-  inData_of_check hemb_check
-
-kernel_eq hlc_check : inDataCheck [(Core.Array.TryFromFnNeverShortCircuHc949fc7d.link.d_c8_e5d50e4a,
-    Core.Array.TryFromFnNeverShortCircuHc949fc7d.d_c8_e5d50e4a_words)] = true
-
-theorem hlc : DataRef.InData env [(Core.Array.TryFromFnNeverShortCircuHc949fc7d.link.d_c8_e5d50e4a,
-    Core.Array.TryFromFnNeverShortCircuHc949fc7d.d_c8_e5d50e4a_words)] :=
-  inData_of_check hlc_check
-
-kernel_eq hpi_check : inDataCheck [(Verifier.Keccak.LinearTransposeE.link.d_c200_f4afdee4,
-    Verifier.Keccak.LinearTransposeE.d_c200_f4afdee4_words)] = true
-
-theorem hpi : DataRef.InData env [(Verifier.Keccak.LinearTransposeE.link.d_c200_f4afdee4,
-    Verifier.Keccak.LinearTransposeE.d_c200_f4afdee4_words)] :=
-  inData_of_check hpi_check
-
-kernel_eq hrhoD_check : inDataCheck [(Verifier.Keccak.LinearTransposeE.link.d_c100_179d68cc,
-    Verifier.Keccak.LinearTransposeE.d_c100_179d68cc_words)] = true
-
-theorem hrhoD : DataRef.InData env [(Verifier.Keccak.LinearTransposeE.link.d_c100_179d68cc,
-    Verifier.Keccak.LinearTransposeE.d_c100_179d68cc_words)] :=
-  inData_of_check hrhoD_check
-
-kernel_eq hmagic_check : inDataCheck [(Verifier.Keccak.LinearTransposeE.link.d_c8_e5d50e4a,
-    Verifier.Keccak.LinearTransposeE.d_c8_e5d50e4a_words)] = true
-
-theorem hmagic : DataRef.InData env [(Verifier.Keccak.LinearTransposeE.link.d_c8_e5d50e4a,
-    Verifier.Keccak.LinearTransposeE.d_c8_e5d50e4a_words)] :=
-  inData_of_check hmagic_check
-
-kernel_eq hq_check : inDataCheck (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link) = true
-
-theorem hq : DataRef.InData env (Verifier.Whir.WhirQueries.tables Verifier.Whir.WhirQueries.link) :=
-  inData_of_check hq_check
-
-kernel_eq hmt_check : inDataCheck (Transcript.MerkleT.tables Verifier.Transcript.Transcript.Merkle.link) = true
-
-theorem hmt : DataRef.InData env (Transcript.MerkleT.tables Verifier.Transcript.Transcript.Merkle.link) :=
-  inData_of_check hmt_check
-
-kernel_eq hst_check : inDataCheck (Whir.SampleQueriesT.tables Verifier.Whir.SampleQueries.link) = true
-
-theorem hst : DataRef.InData env (Whir.SampleQueriesT.tables Verifier.Whir.SampleQueries.link) :=
-  inData_of_check hst_check
-/-! ## `COUNT_COLUMNS` -/
-
-/-- For each table `k < 6`, the pointer `q` and length at `d + 16 k` in `env.data`, the slice not wrapping, and the
-    slice's words in `env.data`. -/
-noncomputable def countColumnsCheck : Bool :=
-  let d := Verifier.Layout.Table.CountColumns.link.d_c96_da3654e1
-  let ws := Verifier.Layout.Table.CountColumns.d_c96_da3654e1_words Verifier.Layout.Table.CountColumns.link
-  (List.range 6).all fun k =>
-    let q := ws.getD (2 * k) 0
-    let cs := Model.countColumnsRust.getD k []
-    inEnvData (d.hi + d.lo + BitVec.ofNat 64 (16 * k), q) &&
-      inEnvData (d.hi + d.lo + BitVec.ofNat 64 (16 * k + 8), BitVec.ofNat 64 cs.length) &&
-      decide (q.toNat + 8 * cs.length < 2 ^ 64) &&
-      (List.range cs.length).all fun j => inEnvData (q + BitVec.ofNat 64 (8 * j), BitVec.ofNat 64 (cs.getD j 0))
-
-kernel_eq countColumns_check : countColumnsCheck = true
-
-theorem countColumns_at {k : Nat} (hk : k < 6) :
-    let d := Verifier.Layout.Table.CountColumns.link.d_c96_da3654e1
-    let q := (Verifier.Layout.Table.CountColumns.d_c96_da3654e1_words
-      Verifier.Layout.Table.CountColumns.link).getD (2 * k) 0
-    let cs := Model.countColumnsRust.getD k []
-    (d.hi + d.lo + BitVec.ofNat 64 (16 * k), q) ∈ env.data ∧
-      (d.hi + d.lo + BitVec.ofNat 64 (16 * k + 8), BitVec.ofNat 64 cs.length) ∈ env.data ∧
-      q.toNat + 8 * cs.length < 2 ^ 64 ∧
-      ∀ j, j < cs.length → (q + BitVec.ofNat 64 (8 * j), BitVec.ofNat 64 (cs.getD j 0)) ∈ env.data := by
-  have h := List.all_eq_true.1 countColumns_check k (List.mem_range.2 hk)
-  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at h
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-  exact ⟨mem_of_inEnvData h1, mem_of_inEnvData h2, h3, fun j hj => mem_of_inEnvData (h4 j hj)⟩
-
-theorem hcd : Spec.Layout.Table.CountColumnsData env Verifier.Layout.Table.CountColumns.link.d_c96_da3654e1 := by
-  intro k hk
-  obtain ⟨h1, h2, h3, h4⟩ := countColumns_at hk
-  refine ⟨_, fun m hs => ⟨env.static_data m hs _ h1, env.static_data m hs _ h2,
-    ⟨by simpa using h3, fun j hj => ?_⟩⟩⟩
-  rw [List.length_map] at hj
-  rw [List.getElem_map, ← List.getD_eq_getElem _ 0 hj]
-  exact env.static_data m hs _ (h4 j hj)
-
-theorem hcc : Layout.CountColumnsWinT.CountColumnsIn env Verifier.Layout.Table.CountColumns.link.d_c96_da3654e1 := by
-  intro k hk m hs j hj
-  obtain ⟨h1, -, -, h4⟩ := countColumns_at hk
-  exact ⟨_, by rw [env.static_data m hs _ h1]; exact h4 j hj⟩
-
-/-! ## `KECCAK_RHO` as `u32`s -/
-
-/-- `KECCAK_RHO`'s doublewords aligned and not wrapping, and the low and high halves of doubleword `k / 2` entry `k`
-    of `KECCAK_RHO`. -/
-noncomputable def rhoCheck : Bool :=
-  let d := Verifier.Keccak.LinearTransposeE.link.d_c100_179d68cc
-  let ws := Verifier.Keccak.LinearTransposeE.d_c100_179d68cc_words
-  decide ((d.hi + d.lo).toNat % 8 = 0) && decide ((d.hi + d.lo).toNat + 8 * ws.length ≤ 2 ^ 64) &&
-    (List.range 25).all fun k => decide (k / 2 < ws.length) &&
-      extractWord32 (ws.getD (k / 2) 0) (k % 2) == BitVec.ofNat 32 (Model.keccakRhoRust.getD k 0)
-
-kernel_eq rho_check : rhoCheck = true
-
-theorem hrho : Keccak.LinearTranspose.RhoAt env Verifier.Keccak.LinearTransposeE.link.d_c100_179d68cc := by
-  intro M hs k hk
-  have h := rho_check
-  simp only [rhoCheck, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, beq_iff_eq] at h
-  obtain ⟨⟨ha, hn⟩, hall⟩ := h
-  obtain ⟨hl, he⟩ := hall k hk
-  have := DataRef.Words.load (w := .b4) (hrhoD.words (List.mem_singleton_self _)) hs ⟨ha, hn⟩ (k := k / 2)
-    (o := 4 * (k % 2)) (c := 4 * k) (v := Verifier.Keccak.LinearTransposeE.d_c100_179d68cc_words.getD (k / 2) 0)
-    (by rw [List.getD_eq_getElem _ _ hl, List.getElem?_eq_getElem hl]) (by omega) (by omega) (by decide)
-  simp only [Tactic.loadVal, dwLoad] at this
-  rw [show 4 * (k % 2) / 4 = k % 2 by omega, he] at this
-  have h32 := congrArg BitVec.toNat this
-  simp only [BitVec.toNat_setWidth] at h32
-  rw [Nat.mod_eq_of_lt (Nat.lt_trans (BitVec.isLt _) (by decide)),
-    Nat.mod_eq_of_lt (Nat.lt_trans (BitVec.isLt _) (by decide))] at h32
-  exact BitVec.eq_of_toNat_eq h32
-
-end Rv64mc.EnvFacts
+theorem dC5 : DataWords envF Gen.Verifier.Layout.BuildLayout.link.d_c216_55964384.addr d_c216_55964384_words :=
+  dataWords_of_check dC5_check
+
+kernel_eq hd16_check : wordsCheck 0xa0000420#64 Gen.Verifier.Bus.VerifyBusBalance.d_c16_4cbbd8ca_words = true
+
+theorem hd16 : DataWords envF 0xa0000420#64 Gen.Verifier.Bus.VerifyBusBalance.d_c16_4cbbd8ca_words :=
+  dataWords_of_check hd16_check
+
+kernel_eq hd96_check : wordsCheck 0xa00012b8#64 Gen.Verifier.Bus.VerifyBusBalance.d_c96_2ea9ab91_words = true
+
+theorem hd96 : DataWords envF 0xa00012b8#64 Gen.Verifier.Bus.VerifyBusBalance.d_c96_2ea9ab91_words :=
+  dataWords_of_check hd96_check
+
+kernel_eq hdN_check : wordsCheck 0xa0000a08#64 Gen.Verifier.Bus.TableSumcheck.d_c48_401b839e_words = true
+
+theorem hdN : DataWords envF 0xa0000a08#64 Gen.Verifier.Bus.TableSumcheck.d_c48_401b839e_words :=
+  dataWords_of_check hdN_check
+
+kernel_eq hlt_check :
+  (wordsCheck Keccak.LinearTranspose.T.link.d_c200_f4afdee4.addr Keccak.LinearTranspose.T.d_c200_f4afdee4_words &&
+  (wordsCheck Keccak.LinearTranspose.T.link.d_c100_179d68cc.addr Keccak.LinearTranspose.T.d_c100_179d68cc_words &&
+  wordsCheck 0xa0000338#64 [0x3333333333333334#64])) = true
+
+theorem hlt : Keccak.LinearTranspose.LtData envF := by
+  have h := hlt_check
+  simp only [Bool.and_eq_true] at h
+  exact ⟨dataWords_of_check h.1, dataWords_of_check h.2.1, mem_of_check h.2.2⟩
+
+section
+open Keccak.VerifyLayer
+
+kernel_eq hVD_check : (wordsCheck TV.link.d_c8_d403398f.addr TV.d_c8_d403398f_words &&
+  (wordsCheck TV.link.d_c8_c68c9e46.addr TV.d_c8_c68c9e46_words &&
+  (wordsCheck TV.link.d_c8_643ade9a.addr TV.d_c8_643ade9a_words &&
+  (wordsCheck TV.link.d_c8_5a825392.addr TV.d_c8_5a825392_words &&
+  (wordsCheck TV.link.d_c8_f070df58.addr TV.d_c8_f070df58_words &&
+  (wordsCheck TV.link.d_c8_b6ddaff9.addr TV.d_c8_b6ddaff9_words &&
+  (wordsCheck TV.link.d_c8_9f8f4f66.addr TV.d_c8_9f8f4f66_words &&
+  (wordsCheck TV.link.d_c8_7de68d47.addr TV.d_c8_7de68d47_words &&
+  (wordsCheck TV.link.d_c8_1367658d.addr TV.d_c8_1367658d_words &&
+  (wordsCheck TV.link.d_c8_31a4ce0e.addr TV.d_c8_31a4ce0e_words &&
+  (wordsCheck TV.link.d_c8_b6a62acd.addr TV.d_c8_b6a62acd_words &&
+  (wordsCheck TV.link.d_c8_709dd58d.addr TV.d_c8_709dd58d_words &&
+  (wordsCheck TV.link.d_c192_f8e6964a.addr TV.d_c192_f8e6964a_words &&
+  (wordsCheck TV.link.d_c8_d6dfd6bc.addr TV.d_c8_d6dfd6bc_words &&
+  wordsCheck TV.link.d_c264_44b8aa4d.addr TV.d_c264_44b8aa4d_words)))))))))))))) = true
+
+theorem hVD : VlData envF := by
+  have h := hVD_check
+  simp only [Bool.and_eq_true] at h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := h
+  exact ⟨dataWords_of_check h1, dataWords_of_check h2, dataWords_of_check h3, dataWords_of_check h4,
+    dataWords_of_check h5, dataWords_of_check h6, dataWords_of_check h7, dataWords_of_check h8,
+    dataWords_of_check h9, dataWords_of_check h10, dataWords_of_check h11, dataWords_of_check h12,
+    dataWords_of_check h13, dataWords_of_check h14, dataWords_of_check h15⟩
+
+end
+
+kernel_eq htabS_check : wordsCheck 0xa0000640#64 Whir.SampleQueries.tabW = true
+
+theorem htabS : ∀ k (h : k < 9),
+    (0xa0000640#64 + BitVec.ofNat 64 (8 * k), Whir.SampleQueries.tabW[k]) ∈ envF.data :=
+  fun k h => dataWords_of_check htabS_check k h
+
+kernel_eq htabM_check : wordsCheck 0xa0000600#64 Transcript.Merkle.tabW = true
+
+theorem htabM : ∀ k (h : k < 9),
+    (0xa0000600#64 + BitVec.ofNat 64 (8 * k), Transcript.Merkle.tabW[k]) ∈ envF.data :=
+  fun k h => dataWords_of_check htabM_check k h
+
+kernel_eq hcfg_check : (wordsCheck Gen.Verifier.Whir.DeriveConfig.link.d_c960_dba1010e.addr
+  Whir.DeriveConfig.tableW && Whir.DeriveConfig.slices.all fun s => wordsCheck s.1 s.2) = true
+
+theorem hcfg : ∀ q ∈ Whir.DeriveConfig.data, q ∈ envF.data := by
+  have h := hcfg_check
+  simp only [Bool.and_eq_true, List.all_eq_true] at h
+  intro q hq
+  simp only [Whir.DeriveConfig.data, List.mem_append, List.mem_flatten, List.mem_map] at hq
+  rcases hq with hq | ⟨_, ⟨s, hs, rfl⟩, hq⟩
+  · obtain ⟨k, hk, rfl⟩ := of_mem_tblW hq
+    exact dataWords_of_check h.1 k hk
+  · obtain ⟨k, hk, rfl⟩ := of_mem_tblW hq
+    exact dataWords_of_check (h.2 s hs) k hk
+
+end EnvFacts
+
+/-! ## `main`'s contract at `envF` -/
+
+open EnvFacts in
+/-- **`main` of the faithful image meets `MainC` at `envF`**, with the stack from `stackTopF` down to `stackLimitF`:
+`Main.closed_image` with every one of its environment hypotheses proved of `envF` by a check on the image. Since
+`envF` also meets `WindowsH` (`envF_windows`) and `Loaded` gives its static data (`envF_static`), this theorem having no
+hypothesis is the witness that `closed_image`'s environment facts are satisfiable together. -/
+theorem mainC_envF : Main.MainC envF (liftProg Gen.fns) Gen.Idx.Main needF :=
+  Main.closed_image envF htag0 htag1 hdata envF_sl hd2 hd8 hda hT dDB dDT dCC dW dC0 dC3 dC4 dC5 hd16 hd96 hdN hlt
+    hVD htabS htabM hcfg needF_ge
+
+end Rv64mc.Final
+
+/-- info: 'Rv64mc.Final.mainC_envF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Rv64mc.Final.mainC_envF

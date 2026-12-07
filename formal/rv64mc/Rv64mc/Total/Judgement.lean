@@ -51,64 +51,6 @@ inductive Total (R : σ → Outcome σ → Prop) (accept : σ → Prop) (G : σ 
   | next {s : σ} : G s → ¬ R s .trap → ¬ R s .wrong → (∃ t, R s (.ok t)) →
       (∀ t, R s (.ok t) → Total R accept G Q t) → Total R accept G Q s
 
-namespace Total
-
-variable {R : σ → Outcome σ → Prop} {accept : σ → Prop} {G : σ → Prop} {Q : σ → Prop}
-
-/-- The obligation holds where the judgement does. -/
-theorem guard {s : σ} (h : Total R accept G Q s) : G s := by
-  cases h <;> assumption
-
-/-- Monotonicity in the obligation and in `Q`. -/
-theorem mono {G' Q' : σ → Prop} {s : σ} (h : Total R accept G Q s) (hG : ∀ t, G t → G' t)
-    (hQ : ∀ t, accept t → Q t → Q' t) : Total R accept G' Q' s := by
-  induction h with
-  | done hg ha hq => exact .done (hG _ hg) ha (hQ _ ha hq)
-  | next hg ht hw hex _ ih => exact .next (hG _ hg) ht hw hex ih
-
-/-- A state where the run does not end neither traps nor goes `wrong`, and the judgement holds
-    at its successors. -/
-theorem of_not_end {s : σ} (h : Total R accept G Q s) (hn : ¬ (accept s ∧ Q s)) :
-    ¬ R s .trap ∧ ¬ R s .wrong ∧ ∀ t, R s (.ok t) → Total R accept G Q t := by
-  cases h with
-  | done _ ha hq => exact absurd ⟨ha, hq⟩ hn
-  | next _ ht hw _ hk => exact ⟨ht, hw, hk⟩
-
-/-- **No run stops early.** A run along which no state accepts with `Q` neither traps nor goes
-    `wrong`: it ends in a state, where the judgement still holds. -/
-theorem run {s : σ} (h : Total R accept G Q s) {n : Nat} {o : Outcome σ}
-    (hr : Run R (fun t => ¬ (accept t ∧ Q t)) n s o) : ∃ t, o = .ok t ∧ Total R accept G Q t := by
-  induction hr with
-  | done _ => exact ⟨_, rfl, h⟩
-  | next hg hs _ ih => exact ih ((h.of_not_end hg).2.2 _ hs)
-  | trap hg hs => exact absurd hs (h.of_not_end hg).1
-  | wrong hg hs => exact absurd hs (h.of_not_end hg).2.1
-
-/-- **No run diverges.** Every infinite run from `s` meets an accepting state satisfying `Q`. -/
-theorem diverge {s : σ} (h : Total R accept G Q s) (f : Nat → σ) (h0 : f 0 = s)
-    (hf : ∀ i, R (f i) (.ok (f (i + 1)))) : ∃ i, accept (f i) ∧ Q (f i) := by
-  induction h generalizing f with
-  | done _ ha hq => exact ⟨0, h0 ▸ ha, h0 ▸ hq⟩
-  | next _ _ _ _ _ ih =>
-    obtain ⟨i, hi⟩ := ih (f 1) (by rw [← h0]; exact hf 0) (fun i => f (i + 1)) rfl fun i => hf (i + 1)
-    exact ⟨i + 1, hi⟩
-
-/-- **On a deterministic machine, the run reaches** an accepting state satisfying `Q`. -/
-theorem reaches {f : σ → Option σ} {s : σ} (h : Total (detStep f) accept G Q s) :
-    Reaches f (fun t => accept t ∧ Q t) s := by
-  induction h with
-  | done _ ha hq => exact .done ⟨ha, hq⟩
-  | next _ _ _ hex _ ih =>
-    obtain ⟨t, ht⟩ := hex
-    cases hf : f _ with
-    | none => rw [detStep_of_none hf] at ht; cases ht
-    | some u =>
-      rw [detStep_of_some hf] at ht
-      cases ht
-      exact .step hf (ih _ ((detStep_of_some hf).2 rfl))
-
-end Total
-
 end Lprog.Ascent
 
 namespace Lprog
@@ -219,36 +161,12 @@ theorem ret (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some .Lret)
   of_one hf hi (fun o ho => by simpa [Frame.at, Isa.stepI, hra, hsp] using ho)
     (by simp [Isa.stepI, hra, hsp]) hg h
 
-/-- An external call the run goes on from: it neither traps nor goes `wrong`, it has a result,
-    and every state it may continue in is total. -/
-theorem ext {k : Nat} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lext k))
-    (ht : ¬ c.ext k regs m .trap) (hw : ¬ c.ext k regs m .wrong)
-    (hex : ∃ r' m' es, c.ext k regs m (.ok ((r', m'), es)))
-    (hg : G ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩)
-    (h : ∀ r' m' es, c.ext k regs m (.ok ((r', m'), es)) →
-      I.Total p c G Q ⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩) :
-    I.Total p c G Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ := by
-  have hst := fun o => SafeN.step_eq (c := c) (fr := ⟨fn, pc, rv, top⟩) (rest := rest) (regs := regs)
-    (m := m) hf hi o
-  obtain ⟨r', m', es, he⟩ := hex
-  refine .next hg (fun h' => ht ((hst _).1 h')) (fun h' => hw ((hst _).1 h'))
-    ⟨⟨⟨fn, pc + 1, rv, top⟩ :: rest, r', m'⟩, es, (hst _).2 ⟨rfl, he⟩⟩ fun t ⟨es', ht'⟩ => ?_
-  obtain ⟨hstk, he'⟩ := (hst _).1 ht'
-  obtain ⟨stk, r'', m''⟩ := t
-  simp only at hstk
-  subst hstk
-  exact h r'' m'' es' he'
-
 /-- **An accepting external call ends the run**, where `Q` holds. -/
 theorem ext_done {k : Nat} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lext k))
     (hacc : c.accept k regs m) (hg : G ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩)
     (hq : Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩) :
     I.Total p c G Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
   .done hg (.inr ⟨k, SafeN.fetch_eq (fr := ⟨fn, pc, rv, top⟩) hf hi, hacc⟩) hq
-
-/-- **A returned program ends the run**, where `Q` holds. -/
-theorem returned (hg : G ⟨[], regs, m⟩) (hq : Q ⟨[], regs, m⟩) : I.Total p c G Q ⟨[], regs, m⟩ :=
-  .done hg (.inl rfl) hq
 
 /-- A returned program has no step: the judgement holds there only by `returned`. -/
 theorem of_nil (h : I.Total p c G Q ⟨[], regs, m⟩) : Q ⟨[], regs, m⟩ := by

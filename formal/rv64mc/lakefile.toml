@@ -33,12 +33,6 @@ rev = "v4.36.0"
 name = "Rv64mc"
 globs = ["Rv64mc.+"]
 
-# The faithful image's checks, not a default target until the switch: they import `Rv64mc/GenF/`, which
-# `scripts/regen.sh` writes (`lake build Rv64mcFaithful`).
-[[lean_lib]]
-name = "Rv64mcFaithful"
-globs = ["Rv64mcFaithful.+"]
-
 # The end statement's machine run on an image and an input (`notes/non-vacuity.md`).
 [[lean_exe]]
 name = "rv64mc-run"

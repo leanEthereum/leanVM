@@ -23,84 +23,29 @@
   * `next_setMem_win`, `next_setMem_win0`: `NEXT` kept by a store into a range in a window
 -/
 
-import Rv64mc.Proof.Runtime.AllocT
 import Rv64mc.Proof.Runtime.FinishGrow
-import Rv64mc.Proof.Runtime.MemcpyT
-import Rv64mc.Proof.Runtime.VecReprT
-import Rv64mc.Spec.Runtime.Vec
-import Rv64mc.Core.AbortStop
-import Rv64mc.Gen.Tmpl.Alloc.Vec.VecUsize.AsClone.Clone
-import Rv64mc.Gen.Tmpl.Alloc.Vec.VecE.AsClone.Clone
 import Rv64mc.Tactic.SymT
+import Rv64mc.Proof.Runtime.Alloc
+import Rv64mc.Proof.Runtime.CopyT
 
 namespace Rv64mc.Proof.Runtime.CloneT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Spec.Runtime
-open Rv64mc.Proof.Runtime.MemsetT (InWin)
-open Rv64mc.Proof.Runtime.VecReprT (BufT VecT)
-open Rv64mc.Proof.Runtime.AllocT (AllocSpecT)
-open Rv64mc.Proof.Runtime.MemcpyT (MemcpySpecT)
 
-/-- `clone`'s total precondition, for `T` of `size` bytes: the result's slot a caller's, in a window and 8-byte
-    aligned; the source `len` elements of a vector's buffer. -/
-def ClonePreT (env : Env) (size : Nat) (regs : Reg → Word) (m : MachineState) : Prop :=
-  SretPre env regs m ∧ InWin env (regs .x10) Layouts.Vec.byteSize ∧ (regs .x10).toNat % 8 = 0 ∧
-    BufT env m (regs .x12) (regs .x11) size
 
-/-- `clone`'s total postcondition: the result a vector's of the source's length, its buffer fresh unless empty. -/
-def ClonePostT (env : Env) (size : Nat) (regs : Reg → Word) (m : MachineState) (_r' : Reg → Word)
-    (m' : MachineState) : Prop :=
-  VecT env m' (regs .x10) size ∧ vecLen m' (regs .x10) = regs .x12 ∧
-    ((regs .x12).toNat = 0 ∨ env.Fresh m m' (vecPtr m' (regs .x10)) ((regs .x12).toNat * size))
 
-/-- **The total contract of `<Vec<T> as Clone>::clone`**, `T` of `size` bytes. -/
-def CloneSpecT (env : Env) (size : Nat) (p : Lprog (Op Reg) Reg) (i need : Nat) : Prop :=
-  HoldsT env p i need (ClonePreT env size) (ClonePostT env size) SretVecOut AbortStop
 
-/-- The size check's two tests passed: `x << s` exact and at most `c`. -/
-theorem shl_ok {x c : Word} {s : Nat} (hs : s < 64)
-    (h : (BinOp.ult.eval 0#64 (x >>> (64 - s)) ||| BinOp.ult.eval c (x <<< s)) = 0#64) :
-    (x <<< s).toNat = x.toNat * 2 ^ s ∧ x.toNat * 2 ^ s ≤ c.toNat := by
-  obtain ⟨h1, h2⟩ := FinishGrow.ult_or_zero h
-  rw [BitVec.toNat_ushiftRight, show (0#64 : Word).toNat = 0 from rfl, Nat.le_zero, Nat.shiftRight_eq_div_pow,
-    Nat.div_eq_zero_iff] at h1
-  have hlt : x.toNat * 2 ^ s < 2 ^ 64 := by
-    rcases h1 with h1 | h1
-    · exact absurd h1 (Nat.two_pow_pos _).ne'
-    · calc x.toNat * 2 ^ s < 2 ^ (64 - s) * 2 ^ s := Nat.mul_lt_mul_of_pos_right h1 (Nat.two_pow_pos _)
-        _ = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
-  have he : (x <<< s).toNat = x.toNat * 2 ^ s := by
-    rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mod_eq_of_lt hlt]
-  exact ⟨he, he ▸ h2⟩
-
-/-- A doubleword wholly below an aligned destination, or at or after its end, is not one it may write. -/
-theorem not_dwordsOf {dst a : Word} {n : Nat} (hd : dst.toNat % 8 = 0)
-    (h : a.toNat + 8 ≤ dst.toNat ∨ dst.toNat + n ≤ a.toNat) : ¬ DwordsOf dst n a := by
-  unfold DwordsOf InRange
-  rw [toNat_alignToDword]
-  omega
 
 /-- `t + c` as a number, for `c` the word of `-k` and `k ≤ t`. -/
 theorem toNat_add_neg {t c : Word} {k : Nat} (hc : c.toNat + k = 2 ^ 64) (hk : k ≤ t.toNat) :
     (t + c).toNat = t.toNat - k := by
   rw [BitVec.toNat_add]; omega
 
-/-- `NEXT` is kept by a store into a range in a window. -/
-theorem next_setMem_win {env : Env} {M : MachineState} {q v : Word} {n o : Nat} (hW : InWin env q n) (ho : o < n) :
-    env.next (M.setMem (q + BitVec.ofNat 64 o) v) = env.next M := by
-  unfold Env.next
-  rw [MachineState.getMem_setMem_ne (Ne.symm (hW.ne_next_add ho))]
-
-/-- `NEXT` is kept by a store at the start of a range in a window. -/
-theorem next_setMem_win0 {env : Env} {M : MachineState} {q v : Word} {n : Nat} (hW : InWin env q n) (ho : 0 < n) :
-    env.next (M.setMem q v) = env.next M := by
-  simpa using next_setMem_win (M := M) (v := v) hW ho
-
 set_option hygiene false in
 /-- What is left after `rv_autoT` of either template, for `T` of `2 ^ s` bytes. -/
 local macro "clone_close " s:num : tactic => `(tactic| (
-    all_goals try simp only [rvCapAt, rvPtrAt, vecLen, Layouts.RawVecInner.cap, Layouts.RawVecInner.ptr,
-      Layouts.Vec.len] at *
+    all_goals try simp only [rvCapAt, rvPtrAt, vecLen, Gen.Layouts.RawVecInner.cap, Gen.Layouts.RawVecInner.ptr,
+      Gen.Layouts.Vec.len] at *
     all_goals try rv_closeT
     all_goals
       obtain ⟨hsh, hle⟩ := shl_ok (s := $s) (by decide) hc_1
@@ -167,36 +112,4 @@ local macro "clone_close " s:num : tactic => `(tactic| (
     · rw [hc3]
     · exact .inr ⟨by rw [hp3]; omega, by rw [hp3, hnF]; omega⟩))
 
-set_option rv_sym.heap true in
-/-- **`<Vec<usize> as Clone>::clone` is total**, with 48 bytes of stack beyond its callees'. -/
-theorem usize_total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.Alloc.Vec.VecUsize.AsClone.Clone.Link)
-    (hp : p[i]? = some (Gen.Alloc.Vec.VecUsize.AsClone.Clone.tmpl L)) (hL : L.WF p)
-    {need needA needM needH : Nat} (hnA : 48 + needA ≤ need) (hnM : 48 + needM ≤ need) (hnH : 48 + needH ≤ need)
-    (hal : AllocSpecT env p L.alloc.idx needA) (hcp : MemcpySpecT env p L.memcpy.idx needM)
-    (hhe : Aborts env p L.handleError.idx needH) : CloneSpecT env 8 p i need := by
-  have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
-    hal.mono_stop fun _ _ _ _ _ h => h.1
-  rv_autoT hp with [hL] using [hal', hcp, hhe]
-  clone_close 3
-
-set_option rv_sym.heap true in
-/-- **`<Vec<E> as Clone>::clone` is total**, with 48 bytes of stack beyond its callees'. -/
-theorem e_total (env : Env) (p : Lprog (Op Reg) Reg) (i : Nat) (L : Gen.Alloc.Vec.VecE.AsClone.Clone.Link)
-    (hp : p[i]? = some (Gen.Alloc.Vec.VecE.AsClone.Clone.tmpl L)) (hL : L.WF p)
-    {need needA needM needH : Nat} (hnA : 48 + needA ≤ need) (hnM : 48 + needM ≤ need) (hnH : 48 + needH ≤ need)
-    (hal : AllocSpecT env p L.alloc.idx needA) (hcp : MemcpySpecT env p L.memcpy.idx needM)
-    (hhe : Aborts env p L.handleError.idx needH) : CloneSpecT env 16 p i need := by
-  have hal' : HoldsT env p L.alloc.idx needA AllocPre (AllocPost env) (Stop := AbortStop) :=
-    hal.mono_stop fun _ _ _ _ _ h => h.1
-  rv_autoT hp with [hL] using [hal', hcp, hhe]
-  clone_close 4
-
 end Rv64mc.Proof.Runtime.CloneT
-
-/-- info: 'Rv64mc.Proof.Runtime.CloneT.usize_total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Rv64mc.Proof.Runtime.CloneT.usize_total
-
-/-- info: 'Rv64mc.Proof.Runtime.CloneT.e_total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Rv64mc.Proof.Runtime.CloneT.e_total

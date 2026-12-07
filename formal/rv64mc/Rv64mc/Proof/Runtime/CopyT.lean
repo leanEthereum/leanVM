@@ -17,15 +17,16 @@
   * `Inv.start`, `Inv.byte`, `Inv.word`, `Inv.slot`, `Inv.src`, `slot_copy`, `slot_copy_from`
 -/
 
-import Rv64mc.Proof.Runtime.MemsetT
-import Rv64mc.Spec.Runtime.MemT
 import Rv64mc.Tactic.StepsT
 import RiscvZkvm.Rv64.Logic.MemRegionWriteWide
+import Rv64mc.Spec.Runtime.Mem
+import Rv64mc.Proof.Runtime.Alloc
+import Rv64mc.Core.ReprBytes
 
 namespace Rv64mc.Proof.Runtime.CopyT
 
 open RiscvZkvm.Rv64 Lprog Lprog.RiscV Rv64mc.Tactic Rv64mc.Spec.Runtime
-open Rv64mc.Proof.Runtime.MemsetT (InWin Kept)
+
 
 /-- The byte at address `x`, a number. -/
 abbrev bat (M : MachineState) (x : Nat) : BitVec 8 := M.getByte (BitVec.ofNat 64 x)
@@ -197,80 +198,7 @@ theorem storeMem_eq_setMem (w : Width) (M : MachineState) {x : Word} (v : Word) 
 
 variable {env : Env}
 
-/-- A store into the stack slot below `top` keeps `Kept`. -/
-theorem Kept.slot {top dst x v : Word} {n : Nat} {w : Width} {m M : MachineState} (h : Kept env top dst n m M)
-    (hroom : env.stackLimit.toNat + 16 ≤ top.toNat) (hx1 : top.toNat - 16 ≤ x.toNat) (hx2 : x.toNat < top.toNat)
-    (hal : x.toNat % w.bytes = 0) (htop : top.toNat % 8 = 0) : Kept env top dst n m (storeMem w M x v) := by
-  obtain ⟨v', hv⟩ := storeMem_eq_setMem w M v hal
-  rw [hv]
-  have ha := toNat_alignToDword x
-  have hl := env.layout
-  exact ⟨frame_slot h.1 (by omega) (by omega), static_store h.2.1 (by omega), by simp [h.2.2]⟩
-
 /-! ## The copy's invariant -/
-
-/-- **The copy so far**: `j` bytes of `[src, src + n)` copied to `[dst, dst + n)`, every byte outside the copied
-    ones and apart from the stack below `top` kept, and `Kept`. -/
-def Inv (env : Env) (top dst src : Word) (n : Nat) (m M : MachineState) (j : Nat) : Prop :=
-  Kept env top dst n m M ∧ (∀ k, k < j → bat M (dst.toNat + k) = bat m (src.toNat + k)) ∧
-    ∀ b, b < 2 ^ 64 → ¬ (dst.toNat ≤ b ∧ b < dst.toNat + j) → (b < env.stackLimit.toNat ∨ top.toNat ≤ b) →
-      bat M b = bat m b
-
-theorem Inv.start {top dst src : Word} {n : Nat} {m : MachineState} (hst : env.Static m)
-    (hnx : (env.next m).toNat ≤ env.heapEnd.toNat) : Inv env top dst src n m m 0 :=
-  ⟨⟨Env.Frame.refl hnx, hst, rfl⟩, fun _ h => absurd h (Nat.not_lt_zero _), fun _ _ _ _ => rfl⟩
-
-/-- A store into the stack slot keeps `Inv`. -/
-theorem Inv.slot {top dst src x v : Word} {n j : Nat} {w : Width} {m M : MachineState}
-    (h : Inv env top dst src n m M j) (hdoff : OffStack env top dst n) (hj : j ≤ n) (hdn : dst.toNat + n < 2 ^ 64)
-    (hroom : env.stackLimit.toNat + 16 ≤ top.toNat) (htop : top.toNat % 8 = 0)
-    (hx1 : top.toNat - 16 ≤ x.toNat) (hx2 : x.toNat + w.bytes ≤ top.toNat) (hal : x.toNat % w.bytes = 0) :
-    Inv env top dst src n m (storeMem w M x v) j := by
-  have hw : 0 < w.bytes := by cases w <;> decide
-  refine ⟨Kept.slot h.1 hroom hx1 (by omega) hal htop, fun k hk => ?_, fun b hb h1 h2 => ?_⟩
-  · unfold OffStack at hdoff
-    rw [bat_storeMem hal (by omega), ite_eq_right (by omega)]
-    exact h.2.1 k hk
-  · rw [bat_storeMem hal hb, ite_eq_right (by omega)]
-    exact h.2.2 b hb h1 h2
-
-/-- A byte store of the next byte keeps `Inv`, one byte further. -/
-theorem Inv.byte {top dst src x v : Word} {n j : Nat} {m M : MachineState} (h : Inv env top dst src n m M j)
-    (hw : InWin env dst n) (hx : x.toNat = dst.toNat + j) (hjn : j < n)
-    (hv : extractByte v 0 = bat m (src.toNat + j)) : Inv env top dst src n m (storeMem .b1 M x v) (j + 1) := by
-  have h1 : x.toNat % Width.b1.bytes = 0 := Nat.mod_one _
-  have hwb : Width.b1.bytes = 1 := rfl
-  have hdn : dst.toNat + n < 2 ^ 64 := by have := env.heapEnd.isLt; unfold InWin at hw; omega
-  refine ⟨Kept.setByte h.1 hw (by omega) (by omega) _, fun k hk => ?_, fun b hb hn hs => ?_⟩
-  · rw [bat_storeMem h1 (by omega)]
-    by_cases hkj : k = j
-    · rw [ite_eq_left (by omega), show dst.toNat + k - x.toNat = 0 by omega, hv, hkj]
-    · rw [ite_eq_right (by omega)]; exact h.2.1 k (by omega)
-  · rw [bat_storeMem h1 hb, ite_eq_right (by omega)]
-    exact h.2.2 b hb (by omega) hs
-
-/-- An aligned doubleword store of the next eight bytes keeps `Inv`, eight bytes further. -/
-theorem Inv.word {top dst src x v : Word} {n j : Nat} {m M : MachineState} (h : Inv env top dst src n m M j)
-    (hw : InWin env dst n) (hx : x.toNat = dst.toNat + j) (hal : x.toNat % 8 = 0) (hjn : j + 8 ≤ n)
-    (hv : ∀ t, t < 8 → extractByte v t = bat m (src.toNat + j + t)) :
-    Inv env top dst src n m (storeMem .b8 M x v) (j + 8) := by
-  have h1 : x.toNat % Width.b8.bytes = 0 := hal
-  have hwb : Width.b8.bytes = 8 := rfl
-  have hdn : dst.toNat + n < 2 ^ 64 := by have := env.heapEnd.isLt; unfold InWin at hw; omega
-  refine ⟨Kept.setMem h.1 hw hal (by omega) (by omega) _, fun k hk => ?_, fun b hb hn hs => ?_⟩
-  · rw [bat_storeMem h1 (by omega)]
-    by_cases hkj : j ≤ k
-    · rw [ite_eq_left (by omega), hv _ (by omega)]; congr 1; omega
-    · rw [ite_eq_right (by omega)]; exact h.2.1 k (by omega)
-  · rw [bat_storeMem h1 hb, ite_eq_right (by omega)]
-    exact h.2.2 b hb (by omega) hs
-
-/-- A source byte apart from the copied ones and from the stack below `top` reads as at entry. -/
-theorem Inv.src {top dst src : Word} {n j k : Nat} {m M : MachineState} (h : Inv env top dst src n m M j)
-    (hk : src.toNat + k < 2 ^ 64) (hn : ¬ (dst.toNat ≤ src.toNat + k ∧ src.toNat + k < dst.toNat + j))
-    (hs : src.toNat + k < env.stackLimit.toNat ∨ top.toNat ≤ src.toNat + k) :
-    bat M (src.toNat + k) = bat m (src.toNat + k) :=
-  h.2.2 _ hk hn hs
 
 /-- The shift amounts of a reassembly by `o` bytes, as the code masks them. -/
 theorem shamt {x : Word} {o : Nat} (hx : x.toNat = 8 * o) (h1 : 0 < o) (h8 : o < 8) :
@@ -304,35 +232,6 @@ theorem and_low {x c : Word} {o : Nat} (h : x.toNat % 8 = o) (hc : c &&& 7#64 = 
     rw [Proof.Runtime.Alloc.and7, BitVec.toNat_ofNat]; omega
   calc x &&& c = x &&& (7#64 &&& c) := by rw [BitVec.and_comm 7#64, hc]
     _ = BitVec.ofNat 64 o &&& c := by rw [← BitVec.and_assoc, h7]
-
-/-- **A narrow copy into the stack slot**: `w` bytes of the source at `i` into byte `i` of the slot at `top - 8`, bytes
-    `lo` to `i` already copied, keeps `Inv` and copies bytes `lo` to `i + w`. -/
-theorem slot_copy_from {top dst src X v : Word} {n j lo i B : Nat} {w : Width} {m M : MachineState}
-    (hI : Inv env top dst src n m M j) (hdoff : OffStack env top dst n) (hj : j ≤ n) (hdn : dst.toNat + n < 2 ^ 64)
-    (hroom : env.stackLimit.toNat + 16 ≤ top.toNat) (htop : top.toNat % 8 = 0)
-    (hS : ∀ t, lo ≤ t → t < i → bat M (top.toNat - 8 + t) = bat m (B + t)) (hX : X.toNat = top.toNat - 8 + i)
-    (hal : X.toNat % w.bytes = 0) (hiw : i + w.bytes ≤ 8)
-    (hv : ∀ u, u < w.bytes → extractByte v u = bat m (B + i + u)) :
-    Inv env top dst src n m (storeMem w M X v) j ∧
-      ∀ t, lo ≤ t → t < i + w.bytes → bat (storeMem w M X v) (top.toNat - 8 + t) = bat m (B + t) := by
-  have htl := top.isLt
-  refine ⟨hI.slot hdoff hj hdn hroom htop (by omega) (by omega) hal, fun t ht0 ht => ?_⟩
-  rw [bat_storeMem hal (by omega)]
-  by_cases hti : i ≤ t
-  · rw [ite_eq_left (by omega), hv _ (by omega)]; congr 1; omega
-  · rw [ite_eq_right (by omega)]; exact hS t ht0 (by omega)
-
-/-- `slot_copy_from` from the slot's first byte. -/
-theorem slot_copy {top dst src X v : Word} {n j i B : Nat} {w : Width} {m M : MachineState}
-    (hI : Inv env top dst src n m M j) (hdoff : OffStack env top dst n) (hj : j ≤ n) (hdn : dst.toNat + n < 2 ^ 64)
-    (hroom : env.stackLimit.toNat + 16 ≤ top.toNat) (htop : top.toNat % 8 = 0)
-    (hS : ∀ t, t < i → bat M (top.toNat - 8 + t) = bat m (B + t)) (hX : X.toNat = top.toNat - 8 + i)
-    (hal : X.toNat % w.bytes = 0) (hiw : i + w.bytes ≤ 8)
-    (hv : ∀ u, u < w.bytes → extractByte v u = bat m (B + i + u)) :
-    Inv env top dst src n m (storeMem w M X v) j ∧
-      ∀ t, t < i + w.bytes → bat (storeMem w M X v) (top.toNat - 8 + t) = bat m (B + t) :=
-  let ⟨h1, h2⟩ := slot_copy_from (lo := 0) hI hdoff hj hdn hroom htop (fun t _ => hS t) hX hal hiw hv
-  ⟨h1, fun t => h2 t (Nat.zero_le t)⟩
 
 /-- A load of width `w`, sign-extended or not, reads byte `u` of it from `x + u`. -/
 theorem extractByte_load {w : Width} {M : MachineState} {x : Word} {u : Nat} (sg : Bool)

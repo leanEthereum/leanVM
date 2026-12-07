@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The layouts of the types a spec (`layouts.txt`, `layoutsF.txt`) names, as Lean constants (`Layouts.lean`).
+"""The layouts of the types a spec (`layouts.txt`) names, as Lean constants (`Layouts.lean`).
 
   type-layouts.py probe SPEC SRC MAIN WHICH   add to the verifier's copy SRC (WHICH = lib) or to the guest's
                                               MAIN (WHICH = main) one `#[rustc_dump_layout(debug)]` alias per `dump`
@@ -7,7 +7,7 @@
   type-layouts.py gen SPEC SRC MAIN PTS DUMP OUT [--module M] [--ns N] [--check]
                                               read `-Zprint-type-sizes`'s output PTS and the dumps' DUMP (rustc's
                                               stderr) and write OUT, the Lean module M (default Rv64mc.Gen.Layouts)
-                                              in namespace N (default Rv64mc.Layouts); with --check, write nothing
+                                              in namespace N (default Rv64mc.Gen.Layouts); with --check, write nothing
                                               and exit 1 if OUT would change
 
 Field and variant names come from the source's declarations (rustc numbers them in declaration order), except for
@@ -436,7 +436,7 @@ if __name__ == "__main__":
     if len(a) == 5 and a[0] == "probe":
         probe(*a[1:])
     elif len(a) >= 7 and a[0] == "gen":
-        opts = {"--module": "Rv64mc.Gen.Layouts", "--ns": "Rv64mc.Layouts"}
+        opts = {"--module": "Rv64mc.Gen.Layouts", "--ns": "Rv64mc.Gen.Layouts"}
         check, rest = False, a[7:]
         while rest:
             if rest[0] == "--check":

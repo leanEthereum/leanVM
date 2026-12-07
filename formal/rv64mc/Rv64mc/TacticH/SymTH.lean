@@ -153,7 +153,7 @@ def envFacts : MetaM (Array (Expr × Expr)) := do
         pure (some (← mkAppM ``Rv64mc.WindowsH.winFacts #[d.toExpr]))
       else if ty.isAppOfArity ``Eq 3 && ty.appArg!.consumeMData.isConstOf ``Rv64mc.AllocEnv.image then
         pure (some (← mkAppM ``Rv64mc.imgFacts #[d.toExpr]))
-      else if ty.isAppOfArity `Rv64mc.ProofF.Heap.Offs 1 then pure (some d.toExpr)
+      else if ty.isAppOfArity `Rv64mc.Proof.Heap.Offs 1 then pure (some d.toExpr)
       else pure none
     let some p := fact? | continue
     let t ← instantiateMVars (← inferType p)

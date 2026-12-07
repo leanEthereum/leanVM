@@ -63,12 +63,6 @@ theorem cond {cnd : LOperand Reg} {l : LLabel} (hf : p[fn]? = some fd) (hi : fd.
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
   Total.cond hf hi hc hl (WinOk.of_ne hf hi nofun) ht hn
 
-/-- `Total.ret` with `WinOk` discharged. -/
-theorem ret (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some .Lret) (hra : regs .x1 = rv) (hsp : regs .x2 = top)
-    (h : rvIsa.Total p stmtCtx (WinOk p) Q ⟨rest, regs, m⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.ret hf hi hra hsp (WinOk.of_ne hf hi nofun) h
-
 /-- A doubleword load, in a window and 8-byte aligned. -/
 theorem ld8 {d : Reg} {a : Expr Reg} (hf : p[fn]? = some fd)
     (hi : fd.body[pc]? = some (.Lopn (.load d .b8 false a))) (hw : inWindow (a.eval regs) 8 = true)
@@ -78,26 +72,6 @@ theorem ld8 {d : Reg} {a : Expr Reg} (hf : p[fn]? = some fd)
     rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
   Total.opn hf hi
     (by simp [Op.eval, rvMem, valid_of_inWindow hw, alignedFor, isAligned8, hal, Width.bytes])
-    (WinOk.of_opn hf hi (by simpa [opWin, Width.bytes] using hw)) h
-
-/-- A doubleword store, in a window, 8-byte aligned and over no code. -/
-theorem sd8 {a e : Expr Reg} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lopn (.store .b8 a e)))
-    (hw : inWindow (a.eval regs) 8 = true) (hal : (a.eval regs).toNat % 8 = 0)
-    (hnc : noCodeAt m (a.eval regs) 8 = true)
-    (h : rvIsa.Total p stmtCtx (WinOk p) Q
-      ⟨⟨fn, pc + 1, rv, top⟩ :: rest, regs, m.setMem (a.eval regs) (e.eval regs)⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.opn hf hi
-    (by simp [Op.eval, rvMem, valid_of_inWindow hw, alignedFor, isAligned8, hal, hnc, Width.bytes])
-    (WinOk.of_opn hf hi (by simpa [opWin, Width.bytes] using hw)) h
-
-/-- A byte store, in a window and over no code. -/
-theorem sb {a e : Expr Reg} (hf : p[fn]? = some fd) (hi : fd.body[pc]? = some (.Lopn (.store .b1 a e)))
-    (hw : inWindow (a.eval regs) 1 = true) (hnc : noCodeAt m (a.eval regs) 1 = true)
-    (h : rvIsa.Total p stmtCtx (WinOk p) Q
-      ⟨⟨fn, pc + 1, rv, top⟩ :: rest, regs, m.setByte (a.eval regs) ((e.eval regs).truncate 8)⟩) :
-    rvIsa.Total p stmtCtx (WinOk p) Q ⟨⟨fn, pc, rv, top⟩ :: rest, regs, m⟩ :=
-  Total.opn hf hi (by simp [Op.eval, rvMem, valid_of_inWindow hw, alignedFor, hnc, Width.bytes])
     (WinOk.of_opn hf hi (by simpa [opWin, Width.bytes] using hw)) h
 
 /-! ## A branch's outcome as a fact about numbers -/

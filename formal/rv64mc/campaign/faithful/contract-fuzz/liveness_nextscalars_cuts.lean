@@ -1,8 +1,8 @@
 /-
-  Rv64mcFaithful.ProofF.Transcript.NextScalars.Defs
+  Rv64mc.Proof.Transcript.NextScalars.Defs
 
   **What the proof of `Transcript::next_scalars` cuts at** (template
-  `GenF/Tmpl/Verifier/Transcript/Transcript/NextScalars`, 195 instructions, a frame of 160 bytes, wave T3).
+  `Gen/Tmpl/Verifier/Transcript/Transcript/NextScalars`, 195 instructions, a frame of 160 bytes, wave T3).
   `NextScalarsC`'s postcondition and write set by name (`Spec`, `Out`); the entry's facts as numbers (`Cx`); the
   thirteen saves (`Saves`); the frame every point keeps (`Frame`: every word outside the entry's write set, the slot
   and the transcript); the buffer of the first `j` scalars (`Buf`). The cuts, at template labels:
@@ -22,24 +22,24 @@
   * `Out`, `Spec`, `Post`, `Cx`, `Saves`, `Frame`, `Buf`, `Fst`, `Hd`, `Pu`, `Er`, `Ret`
 -/
 
-import Rv64mcFaithful.ProofF.Shared.Lemmas.TranscriptStep
-import Rv64mcFaithful.ProofF.Shared.Contracts.Transcript
-import Rv64mcFaithful.ProofF.Runtime.FromElemOpt.Defs
-import Rv64mcFaithful.ProofF.Auto.SiteGrow
-import Rv64mc.GenF.Tmpl.Verifier.Transcript.Transcript.NextScalars
+import Rv64mc.Proof.Shared.Lemmas.TranscriptStep
+import Rv64mc.Proof.Shared.Contracts.Transcript
+import Rv64mc.Proof.Runtime.FromElemOpt.Defs
+import Rv64mc.Proof.Auto.SiteGrow
+import Rv64mc.Gen.Tmpl.Verifier.Transcript.Transcript.NextScalars
 import Rv64mc.Model.Extra.NextScalars
 import Rv64mc.TacticH.SymTH
 
-namespace Rv64mc.ProofF.Transcript.NextScalars
+namespace Rv64mc.Proof.Transcript.NextScalars
 
-open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.ProofF.Heap
-open Rv64mc.ProofF.Shared
-open Rv64mc.ProofF.Runtime.FromElemOpt (Unwritten)
+open RiscvZkvm.Rv64 Lprog Lprog.RiscV LeanVM.Parameters Rv64mc.Heap Rv64mc.Heap.Llff Rv64mc.Proof.Heap
+open Rv64mc.Proof.Shared
+open Rv64mc.Proof.Runtime.FromElemOpt (Unwritten)
 
 /-- `NextScalarsC`'s write set beyond the heap's: the slot's 24 bytes and the transcript's 360. -/
 abbrev Out : (Reg → Word) → MachineState → Word → Prop :=
-  fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + GenF.Layouts.ResultVecE.byteSize) ∨
-    ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + GenF.Layouts.Transcript.byteSize)
+  fun regs _ a => ((regs .x10).toNat ≤ a.toNat ∧ a.toNat < (regs .x10).toNat + Gen.Layouts.ResultVecE.byteSize) ∨
+    ((regs .x11).toNat ≤ a.toNat ∧ a.toNat < (regs .x11).toNat + Gen.Layouts.Transcript.byteSize)
 
 /-- `NextScalarsC`'s postcondition on the live set `live'` (its unused result registers dropped). -/
 abbrev Spec (env : EnvH) (t : Model.TState) (bs live : List Hole) (regs : Reg → Word) (m m' : MachineState)
@@ -47,12 +47,12 @@ abbrev Spec (env : EnvH) (t : Model.TState) (bs live : List Hole) (regs : Reg �
   match (Model.TM.nextScalars (regs .x12).toNat).run t with
   | some (vs, t') => ∃ bufs, live'.Perm (bufs ++ live) ∧ (∀ b ∈ bufs, b ∉ live) ∧
       ResultVecEAt m' (regs .x10) (some (vs.map Model.limbs)) bufs ∧
-      m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap (regs .x12).toNat) ∧
+      m'.getMem (regs .x10 + BitVec.ofNat 64 Gen.Layouts.Vec.cap) = BitVec.ofNat 64 (collectCap (regs .x12).toNat) ∧
       TranscriptAtH env m' (regs .x11) t' bs ∧
       proofAddr m' (regs .x11) = proofAddr m (regs .x11)
   | none => live'.Perm live ∧ ResultVecEAt m' (regs .x10) none [] ∧
-      m'.getMem (regs .x10 + BitVec.ofNat 64 GenF.Layouts.ResultVecE.Err.f0) =
-        BitVec.ofNat 64 GenF.Layouts.VerifierError.StreamExhausted.tag ∧
+      m'.getMem (regs .x10 + BitVec.ofNat 64 Gen.Layouts.ResultVecE.Err.f0) =
+        BitVec.ofNat 64 Gen.Layouts.VerifierError.StreamExhausted.tag ∧
       ¬ nextScalarsFail (regs .x12).toNat t
 
 /-- `NextScalarsC`'s heap post, over the entry's live set `live` and top `τ`. -/
@@ -177,5 +177,5 @@ def Ret (env : EnvH) (live bs : List Hole) (τ : Nat) (ret top : Word) (regs : R
   r .x2 = top + 18446744073709551456#64 ∧ Saves ret top regs M ∧ Post env t bs live τ regs m M ∧
     Frame env live top regs m M
 
-end Rv64mc.ProofF.Transcript.NextScalars
+end Rv64mc.Proof.Transcript.NextScalars
 

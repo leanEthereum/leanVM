@@ -43,11 +43,6 @@ def stF (ws : List Word) (j : Nat) : List Word × Word :=
 def stIn (ws : List Word) (s j : Nat) : List Word × Word :=
   (List.range j).foldl (stackStep (ns ws) s) (stF ws (s + 1))
 
-theorem foldl_max_ge (l : List Nat) (a : Nat) : a ≤ l.foldl max a := by
-  induction l generalizing a with
-  | nil => exact Nat.le_refl _
-  | cons x xs ih => exact (Nat.le_max_left a x).trans (ih _)
-
 /-- The running maximum after one more size. -/
 theorem max_take (ws : List Word) {j : Nat} (h : j < ws.length) :
     ((ns ws).take (j + 1)).foldl max 0 = max (((ns ws).take j).foldl max 0) ws[j].toNat := by
@@ -66,12 +61,6 @@ theorem big_one (ws : List Word) (h : ws.length = 1) : big ws = (ws[0]'(by omega
 theorem max_one (ws : List Word) (h : 0 < ws.length) :
     ((ns ws).take (0 + 1)).foldl max 0 = (ws[0]'h).toNat := by
   rw [max_take ws h]; simp
-
-/-- Every size is at most the largest. -/
-theorem le_big (ws : List Word) {j : Nat} (h : j < ws.length) : ws[j].toNat ≤ big ws := by
-  have e : ns ws = (ns ws).take (j + 1) ++ (ns ws).drop (j + 1) := (List.take_append_drop _ _).symm
-  rw [big, e, List.foldl_append, max_take ws h]
-  exact (Nat.le_max_right _ _).trans (foldl_max_ge _ _)
 
 theorem stF_top (ws : List Word) : stF ws (big ws + 1) = init ws := by
   simp [stF]
@@ -112,10 +101,6 @@ theorem stIn_succ (ws : List Word) (s j : Nat) :
 theorem stIn_all (ws : List Word) {s : Nat} (h : s ≤ big ws) : stIn ws s ws.length = stF ws s := by
   rw [stF_succ ws h, stackPass, stIn, List.length_map]
 
-/-- No sizes: a pass changes nothing. -/
-theorem stF_nil (ws : List Word) (h : ws.length = 0) {s : Nat} (hs : s ≤ big ws) : stF ws s = stF ws (s + 1) := by
-  rw [← stIn_all ws hs, h]; rfl
-
 theorem rust_eq (ws : List Word) : stackOffsetsRust (ns ws) = ((stF ws 0).1, log2CeilRust (stF ws 0).2) := by
   simp only [stackOffsetsRust, stF, init, Nat.sub_zero, ← List.range_eq_range', List.length_map]
 
@@ -148,16 +133,6 @@ theorem log_pos (c : Word) :
   apply BitVec.eq_of_toNat_eq
   rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, BitVec.toNat_ofNat]
   omega
-
-/-- A store apart from a buffer of words keeps it. -/
-theorem wordsAt_apart {M : MachineState} {P a v : Word} {l : List Word} (h : WordsAt M P l)
-    (ha : l.length = 0 ∨ a.toNat + 8 ≤ P.toNat ∨ P.toNat + 8 * l.length ≤ a.toNat) :
-    WordsAt (M.setMem a v) P l := by
-  refine ⟨h.1, fun k hk => ?_⟩
-  have h1 := h.1
-  rw [MachineState.getMem_setMem_ne fun e => by
-    have := congrArg BitVec.toNat e; rw [toNat_add_ofNat (by omega)] at this; omega]
-  exact h.2 k hk
 
 /-- **A store at index `j`** of a buffer of words. -/
 theorem wordsAt_set {M : MachineState} {P a v : Word} {l : List Word} {j : Nat} (h : WordsAt M P l)

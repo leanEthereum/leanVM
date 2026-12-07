@@ -35,11 +35,6 @@ theorem slot_eq {S need k : Nat} {t c : BitVec 64} (h : S + need ≤ t.toNat) (h
   rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt (by have := t.isLt; omega)]
   omega
 
-/-- **A callee's stack top is 16-aligned** when the caller's is and its frame a multiple of 16. -/
-theorem align_slot {S need k : Nat} {t c : BitVec 64} (h : S + need ≤ t.toNat) (ht : t.toNat % 16 = 0)
-    (hc : slotK need c k = true) (hk : k % 16 = 0) : (t + c).toNat % 16 = 0 := by
-  have := slot_eq h hc; omega
-
 /-- **`t - k` is 16-aligned** when `t` and `k` are (`c` is `-k`). -/
 theorem align_off {t c : BitVec 64} {k : Nat} (ht : t.toNat % 16 = 0) (hc : c.toNat + k = 2 ^ 64)
     (h16 : k % 16 = 0) : (t + c).toNat % 16 = 0 := by
@@ -63,10 +58,6 @@ theorem toNat_add_negk (b c : BitVec 64) (k : Nat) (h : c.toNat + k = 2 ^ 64) :
   rw [BitVec.toNat_add]; have := b.isLt; omega
 
 theorem ne_of_toNat {a b : BitVec 64} (h : a.toNat ≠ b.toNat) : a ≠ b := fun e => h (congrArg BitVec.toNat e)
-
-theorem le_of_toNat {a b : BitVec 64} (h : a.toNat ≤ b.toNat) : a ≤ b := BitVec.le_def.2 h
-
-theorem lt_of_toNat {a b : BitVec 64} (h : a.toNat < b.toNat) : a < b := BitVec.lt_def.2 h
 
 theorem toNat_congr {a b : BitVec 64} (h : a = b) : a.toNat = b.toNat := congrArg BitVec.toNat h
 
@@ -126,18 +117,6 @@ theorem mw_fresh {top a : Word} {out : Word → Prop} {m X : MachineState}
 
 theorem mw_out {top a : Word} {out : Word → Prop} {m X : MachineState} (h : out a) : env.MayWrite top out m X a :=
   Or.inr (Or.inr (Or.inr h))
-
-/-- **A frame whose `out` misses the static data keeps them.** -/
-theorem static_out {top : Word} {out : Word → Prop} {m X : MachineState} (hs : env.Static m)
-    (h : env.Frame top out m X) (hout : ∀ a, out a → a.toNat < env.staticLo.toNat ∨ env.staticHi.toNat ≤ a.toNat) :
-    env.Static X := by
-  have := env.layout
-  refine env.static_frame m X (fun a h1 h2 => h.2.2 a fun hw => ?_) hs
-  rcases hw with hw | hw | hw | hw
-  · omega
-  · have := h.2.1; omega
-  · rw [hw] at h2; omega
-  · rcases hout a hw with h3 | h3 <;> omega
 
 theorem static_store {N : MachineState} {a v : Word} (hs : env.Static N)
     (h : a.toNat < env.staticLo.toNat ∨ env.staticHi.toNat ≤ a.toNat) : env.Static (N.setMem a v) :=

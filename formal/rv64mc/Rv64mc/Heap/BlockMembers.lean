@@ -4,7 +4,7 @@
   `block_members`' allocation trace (`crates/verifier/src/bytecode.rs`) on `linked_list_allocator`'s model, and the
   composition theorem: its top stays within `blockBound m d L` (`Rv64mc.Heap.Budget`) above the entry top.
 
-  **The trace** (`membersOps cs L`, `campaign/faithful/heap-framework.md` 3.1, items 1 to 7 in order), for a block of
+  **The trace** (`membersOps cs L`, `notes/heap-framework.md` 3.1, items 1 to 7 in order), for a block of
   `L` words whose groups have the position counts `cs` (in `group_by_word`'s order), `m = cs.sum`, `d = cs.length`:
 
   1. the `Filter` collect of the `(u64, u16)` pairs (key `kPairs`): `SpecFromIterNested` takes the first item, then
