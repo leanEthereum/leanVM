@@ -47,7 +47,7 @@ public sealed unsafe class Aggregate : IDisposable
     /// <inheritdoc/>
     public void Dispose() => Handle.Dispose();
 
-    /// <summary>Packs claims as the native side takes them: concatenated 64-byte <c>pk|msg</c> records.</summary>
+    /// <summary>Packs claims as the native side takes them: concatenated 68-byte <c>pk|msg</c> records.</summary>
     internal static byte[] ClaimRecords(IReadOnlyList<SignatureClaim> claims)
     {
         ArgumentNullException.ThrowIfNull(claims);

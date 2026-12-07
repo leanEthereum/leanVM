@@ -31,9 +31,9 @@ const
 suite "lean_pq":
   test "native record layouts":
     check:
-      sizeof(XmssSignedMessage) == 1620
-      sizeof(SphincsSignedMessage) == 7804
-      sizeof(LeanPqClaim) == 64
+      sizeof(XmssSignedMessage) == 1962
+      sizeof(SphincsSignedMessage) == 9998
+      sizeof(LeanPqClaim) == 68
 
   test "leanXMSS signs and verifies":
     let

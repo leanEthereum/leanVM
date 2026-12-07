@@ -11,17 +11,17 @@ import (
 )
 
 func TestEncodingLengths(t *testing.T) {
-	if got := len(SphincsSignature{}); got != 7740 {
-		t.Fatalf("leanSPHINCS signature length = %d, want 7740", got)
+	if got := len(SphincsSignature{}); got != 9930 {
+		t.Fatalf("leanSPHINCS signature length = %d, want 9930", got)
 	}
-	if sphincsRecordLen != 7804 {
-		t.Fatalf("leanSPHINCS record length = %d, want 7804", sphincsRecordLen)
+	if sphincsRecordLen != 9998 {
+		t.Fatalf("leanSPHINCS record length = %d, want 9998", sphincsRecordLen)
 	}
-	if got := len(XmssSignature{}); got != 1556 {
-		t.Fatalf("leanXMSS signature length = %d, want 1556", got)
+	if got := len(XmssSignature{}); got != 1894 {
+		t.Fatalf("leanXMSS signature length = %d, want 1894", got)
 	}
-	if xmssRecordLen != 1620 {
-		t.Fatalf("leanXMSS record length = %d, want 1620", xmssRecordLen)
+	if xmssRecordLen != 1962 {
+		t.Fatalf("leanXMSS record length = %d, want 1962", xmssRecordLen)
 	}
 	if got := len(VrfProof{}); got != 1024 {
 		t.Fatalf("VRF proof length = %d, want 1024", got)
@@ -564,7 +564,7 @@ func mustSphincsKey(t *testing.T, seed [32]byte) *SphincsSecretKey {
 	return key
 }
 
-func mustXmssPublicKey(t *testing.T, key *XmssSecretKey) [32]byte {
+func mustXmssPublicKey(t *testing.T, key *XmssSecretKey) [36]byte {
 	t.Helper()
 	publicKey, err := key.PublicKey()
 	if err != nil {
@@ -573,7 +573,7 @@ func mustXmssPublicKey(t *testing.T, key *XmssSecretKey) [32]byte {
 	return publicKey
 }
 
-func mustSphincsPublicKey(t *testing.T, key *SphincsSecretKey) [32]byte {
+func mustSphincsPublicKey(t *testing.T, key *SphincsSecretKey) [36]byte {
 	t.Helper()
 	publicKey, err := key.PublicKey()
 	if err != nil {

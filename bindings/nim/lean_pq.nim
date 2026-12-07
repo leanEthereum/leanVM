@@ -5,7 +5,7 @@
 ## - **leanSPHINCS** is stateless: a key signs at most `2^30` messages; signing is deterministic.
 ## - **VRF** builds the consensus `pq` tree from the seed by default. `initPruned` takes an explicit testnet range.
 ##
-## Public keys and messages are 32 bytes; signatures are fixed-size byte arrays. Fallible calls
+## Public keys are 36 bytes and messages 32 bytes; signatures are fixed-size byte arrays. Fallible calls
 ## return `Result[T, string]` and never raise; verification returns `bool`.
 ##
 ## `XmssSecretKey`, `SphincsSecretKey`, `VrfKey` and `LeanPqAggregate` are
@@ -23,12 +23,12 @@ export results
 
 const
   LeanPqMessageLen* = 32
-  LeanPqPublicKeyLen* = 32
+  LeanPqPublicKeyLen* = 36
   LeanPqSeedLen* = 32
   XmssSecretKeyLen* = 32
-  XmssSignatureLen* = 1556
+  XmssSignatureLen* = 1894
   SphincsSecretKeyLen* = 32
-  SphincsSignatureLen* = 7740
+  SphincsSignatureLen* = 9930
   VrfRootLen* = 32
   VrfProofLen* = 1024
     ## The slot's secret, then its leaf's 31 siblings.
@@ -88,9 +88,9 @@ type
 
 # The native records are these objects' bytes, so slices of them pass to the bridge as they are.
 static:
-  doAssert sizeof(XmssSignedMessage) == 1620
-  doAssert sizeof(SphincsSignedMessage) == 7804
-  doAssert sizeof(LeanPqClaim) == 64
+  doAssert sizeof(XmssSignedMessage) == 1962
+  doAssert sizeof(SphincsSignedMessage) == 9998
+  doAssert sizeof(LeanPqClaim) == 68
 
 # The `var` parameter is the hook signature both `--mm:refc` and `--mm:orc` accept.
 proc `=destroy`(key: var XmssSecretKeyObj) =
@@ -204,7 +204,7 @@ func nativeHandle(aggregate: LeanPqAggregate): Result[ptr LpqAggregate, string] 
 
 proc generate*(T: type XmssSecretKey): Result[XmssSecretKey, string] =
   ## A fresh key from the operating system's randomness. Hashes all `2^32` one-time keys, about
-  ## `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+  ## `299 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
   ## `fromCacheBytes`.
   var handle: ptr LpqXmssSecretKey
   ? check(lpqXmssSecretKeyGenerate(addr handle))
@@ -260,7 +260,7 @@ proc toBytes*(key: XmssSecretKey): Result[array[XmssSecretKeyLen, byte], string]
 
 proc cacheToBytes*(key: XmssSecretKey): Result[seq[byte], string] =
   ## The key's cache, without any secret: its range, then the lowest level of its tree it stores
-  ## (64 MiB for the specification's key).
+  ## (72 MiB for the specification's key).
   let handle = ? key.nativeHandle()
   var buffer: LpqBuffer
   ? check(lpqXmssSecretKeyCacheToBytes(handle, addr buffer))

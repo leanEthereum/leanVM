@@ -1,6 +1,6 @@
 namespace Ethereum.PostQuantum;
 
-/// <summary>A raw signature with the 32-byte public key and 32-byte message it signs.</summary>
+/// <summary>A raw signature with the 36-byte public key and 32-byte message it signs.</summary>
 public sealed class SignedMessage : IEquatable<SignedMessage>
 {
     private readonly byte[] _publicKey;
@@ -8,7 +8,7 @@ public sealed class SignedMessage : IEquatable<SignedMessage>
     private readonly byte[] _signature;
 
     /// <summary>Creates a signed message from a copy of the public key, message and signature.</summary>
-    /// <exception cref="ArgumentException">The public key or message is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 32 bytes.</exception>
     public SignedMessage(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
     {
         Native.RequireLength(publicKey, LeanPq.PublicKeyLength, nameof(publicKey));
@@ -18,7 +18,7 @@ public sealed class SignedMessage : IEquatable<SignedMessage>
         _signature = signature.ToArray();
     }
 
-    /// <summary>The 32-byte public key.</summary>
+    /// <summary>The 36-byte public key.</summary>
     public ReadOnlySpan<byte> PublicKey => _publicKey;
 
     /// <summary>The 32-byte message.</summary>

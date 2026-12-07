@@ -4,13 +4,13 @@
 //! layout of FIPS 205 (SLH-DSA) with Keccak-256 as the hash.
 //!
 //! ```text
-//!     hash         Keccak-256, truncated to n = 16 bytes
-//!     few-time     FORS: 24 trees of height 10 sign the message
-//!     one-time     WOTS+C: w = 2, v = 64 chains, digit sum T = 128
+//!     hash         Keccak-256, truncated to n = 18 bytes
+//!     few-time     FORS: 28 trees of height 10 sign the message
+//!     one-time     WOTS+C: w = 2, v = 72 chains, digit sum T = 142
 //!     hypertree    three layers of WOTS+C trees, heights 8, 8 and 10 from the bottom,
 //!                  sign the FORS key up to the public key
 //!     lifetime     at most 2^30 messages per key
-//!     verify       515 Keccak permutations
+//!     verify       596 Keccak permutations
 //! ```
 //!
 //! The message digest picks the FORS instance and its leaves, so no state is kept between
@@ -39,14 +39,14 @@ pub const SECRET_KEY_LEN: usize = SEED_LEN;
 /// Byte length of an encoded signature.
 ///
 /// ```text
-///     randomizer        16
-///     FORS openings   4224 = 24 trees * (secret 16 + 10 path nodes * 16)
-///     bottom layer    1156 = counter 4 + 64 chain values * 16 + 8 path nodes * 16
-///     middle layer    1156   same layout
-///     top layer       1188 = counter 4 + 64 chain values * 16 + 10 path nodes * 16
-///     total           7740
+///     randomizer        18
+///     FORS openings   5544 = 28 trees * (secret 18 + 10 path nodes * 18)
+///     bottom layer    1444 = counter 4 + 72 chain values * 18 + 8 path nodes * 18
+///     middle layer    1444   same layout
+///     top layer       1480 = counter 4 + 72 chain values * 18 + 10 path nodes * 18
+///     total           9930
 /// ```
-pub const SIGNATURE_LEN: usize = 7740;
+pub const SIGNATURE_LEN: usize = 9930;
 
 /// The seed a key is derived from.
 pub type Seed = [u8; SEED_LEN];
@@ -67,11 +67,11 @@ pub struct PublicKey(pub(crate) LeanSphincsPublicKey);
 impl PublicKey {
     /// Decodes a public key.
     ///
-    /// Every 32-byte string is a well-formed key.
+    /// Every 36-byte string is a well-formed key.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 32 bytes long.
+    /// Fails when the input is not 36 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::SphincsPublicKey,
@@ -135,7 +135,7 @@ impl SecretKey {
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 32 bytes long.
+    /// Fails when the input is not 36 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let seed = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::SphincsSecretKey,
@@ -189,11 +189,11 @@ pub struct Signature(pub(crate) LeanSphincsSignature);
 impl Signature {
     /// Decodes a signature.
     ///
-    /// Every 7740-byte string decodes, and re-encodes to the same bytes.
+    /// Every 9930-byte string decodes, and re-encodes to the same bytes.
     ///
     /// # Errors
     ///
-    /// Fails when the input is not 7740 bytes long.
+    /// Fails when the input is not 9930 bytes long.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let array = bytes.try_into().map_err(|_| Error::InvalidLength {
             encoding: Encoding::SphincsSignature,
@@ -212,7 +212,7 @@ impl Signature {
 
 impl fmt::Debug for Signature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // 7740 bytes would drown a log line.
+        // 9930 bytes would drown a log line.
         f.debug_struct("Signature").finish_non_exhaustive()
     }
 }

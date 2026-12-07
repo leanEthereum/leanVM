@@ -119,7 +119,7 @@ fn proves_only_the_claims_asked_for() {
 #[test]
 fn rejects_claims_the_proof_does_not_prove() {
     let xmss_key = SIGNERS.xmss.public_key();
-    // The same 32 bytes, read as a leanSPHINCS key.
+    // The same 36 bytes, read as a leanSPHINCS key.
     let as_sphincs = sphincs::PublicKey::from_bytes(&xmss_key.to_bytes()).unwrap();
     let bytes = LEAF.to_bytes();
     Aggregate::from_bytes(&bytes, &[(xmss_key, FIRST)], &[]).unwrap();

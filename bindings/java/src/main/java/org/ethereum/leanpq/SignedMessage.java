@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Objects;
 
-/** A raw signature with the 32-byte public key and 32-byte message it signs. */
+/** A raw signature with the 36-byte public key and 32-byte message it signs. */
 public final class SignedMessage {
     private final byte[] publicKey;
     private final byte[] message;

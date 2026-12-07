@@ -11,7 +11,7 @@ public sealed unsafe class XmssSecretKey : IDisposable
     private XmssSecretKey(XmssKeyHandle handle) => _handle = handle;
 
     /// <summary>
-    /// Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 233 * 2^32 Keccak
+    /// Generates a key from fresh randomness. Hashes all 2^32 one-time keys, about 299 * 2^32 Keccak
     /// permutations: keep its cache (<see cref="CacheToBytes"/>) to load it with <see cref="FromCacheBytes"/>.
     /// </summary>
     public static XmssSecretKey Generate() =>
@@ -59,10 +59,10 @@ public sealed unsafe class XmssSecretKey : IDisposable
     }
 
     /// <summary>
-    /// Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of
+    /// Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of
     /// <see cref="CacheToBytes"/>, building no tree. The cache is checked against the public key.
     /// </summary>
-    /// <exception cref="ArgumentException">The seed or public key is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The seed is not 32 bytes or the public key is not 36 bytes.</exception>
     /// <exception cref="LeanPqException">The cache is not this key's.</exception>
     public static XmssSecretKey FromCacheBytes(ReadOnlySpan<byte> seed, ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> cache)
     {
@@ -86,11 +86,11 @@ public sealed unsafe class XmssSecretKey : IDisposable
 
     /// <summary>
     /// Returns the key's cache, without any secret: its range, then the lowest level of its tree it
-    /// stores (64 MiB for the specification's key).
+    /// stores (72 MiB for the specification's key).
     /// </summary>
     public byte[] CacheToBytes() => Native.Take(Native.XmssCacheToBytes(_handle, out Native.Buffer buffer), buffer);
 
-    /// <summary>Returns the 32-byte public key.</summary>
+    /// <summary>Returns the 36-byte public key.</summary>
     public byte[] GetPublicKey() => Native.Take(Native.XmssPublicKey(_handle, out Native.Buffer buffer), buffer);
 
     /// <summary>Returns the first and the last leaf index the key signs at: every one unless pruned.</summary>
@@ -100,7 +100,7 @@ public sealed unsafe class XmssSecretKey : IDisposable
         return (first, last);
     }
 
-    /// <summary>Signs a 32-byte message at a leaf index, returning a 1556-byte signature.</summary>
+    /// <summary>Signs a 32-byte message at a leaf index, returning a 1894-byte signature.</summary>
     /// <exception cref="ArgumentException">The message is not 32 bytes.</exception>
     /// <exception cref="LeanPqException">The leaf index is outside the key's range.</exception>
     public byte[] Sign(ReadOnlySpan<byte> message, uint leafIndex)

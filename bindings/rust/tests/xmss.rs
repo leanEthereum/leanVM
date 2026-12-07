@@ -142,14 +142,14 @@ fn debug_output_never_contains_the_seed() {
 proptest! {
     #[test]
     fn public_key_bytes_round_trip(bytes in any::<[u8; PUBLIC_KEY_LEN]>()) {
-        // Decoding is a plain split, so every 32-byte string round-trips exactly.
+        // Decoding is a plain split, so every 36-byte string round-trips exactly.
         let key = PublicKey::from_bytes(&bytes).unwrap();
         prop_assert_eq!(key.to_bytes(), bytes);
     }
 
     #[test]
     fn signature_bytes_round_trip(bytes in vec(any::<u8>(), SIGNATURE_LEN)) {
-        // Every 1556-byte string decodes, and re-encodes to itself.
+        // Every 1894-byte string decodes, and re-encodes to itself.
         let signature = Signature::from_bytes(&bytes).unwrap();
         prop_assert_eq!(&signature.to_bytes()[..], &bytes[..]);
 
@@ -164,9 +164,9 @@ proptest! {
 
         // Fixture state: each decoder accepts exactly one length.
         //
-        //     public key   32
+        //     public key   36
         //     secret key   32
-        //     signature    1556
+        //     signature    1894
         // A 32-byte secret key is left undecoded: decoding it builds the whole tree.
         let secret_key = (len != 32).then(|| SecretKey::from_bytes(&bytes).err()).flatten();
         let cases = [

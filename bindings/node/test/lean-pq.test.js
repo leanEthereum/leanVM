@@ -11,7 +11,7 @@ test('signs and verifies with both schemes', async () => {
 
   const xmssKey = await lpq.XmssSecretKey.fromSeedPruned(seed(1), 4, 9)
   const xmssSignature = await xmssKey.sign(message, 7)
-  assert.equal(xmssSignature.length, 1556)
+  assert.equal(xmssSignature.length, 1894)
   lpq.xmssVerify(xmssKey.publicKey, message, xmssSignature)
   assert.throws(() => lpq.xmssVerify(xmssKey.publicKey, other, xmssSignature), /leanXMSS/)
 
@@ -31,7 +31,7 @@ test('signs and verifies with both schemes', async () => {
 
   const sphincsKey = await lpq.SphincsSecretKey.fromSeed(seed(2))
   const sphincsSignature = await sphincsKey.sign(message)
-  assert.equal(sphincsSignature.length, 7740)
+  assert.equal(sphincsSignature.length, 9930)
   lpq.sphincsVerify(sphincsKey.publicKey, message, sphincsSignature)
   assert.throws(() => lpq.sphincsVerify(sphincsKey.publicKey, other, sphincsSignature), /leanSPHINCS/)
 })
